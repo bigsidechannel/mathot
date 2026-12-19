@@ -23,14 +23,24 @@ pencere açılmaz ve bırakılacak kaynak oluşmaz.
 ## Pencere ömrü
 
 Masaüstünde `./build-sdl/mathot_sdl_window` çalıştır. Örnek 640 × 480
-pencere oluşturur, olayları bir kez toplar ve hemen pencereyi yok eder.
-Pencere ekranda fark edilmeyecek kadar kısa süre açık kalabilir.
-Sürekli olay döngüsü ve boyut değiştirme henüz yok.
+pencere oluşturur. Ana iş parçacığı yeni olay gelene kadar
+`SDL_WaitEvent` içinde bekler. Pencerenin kapatma düğmesiyle çıkabilirsin.
+Döngü yalnızca kendi penceresine gelen `SDL_EVENT_WINDOW_CLOSE_REQUESTED`
+veya uygulama genelindeki `SDL_EVENT_QUIT` ile başarıyla biter.
+Boyut değiştirme henüz yok.
 
-Örnek SDL'nin sahibidir. Video başlatılamazsa veya pencere oluşturulamazsa
-SDL hata metnini yazıp başarısız döner. Her yolda `SDL_Quit` çağırır ve
-`SDL_WasInit(0)` ile etkin alt sistem kalmadığını doğrular.
+Örnek pencerenin ve SDL'nin sahibidir. Başlatma, pencere oluşturma veya
+olay işleme başarısız olursa SDL hata metnini yazıp hata koduyla çıkar.
+Oluşturduğu pencereyi yok eder. Başlatmayı denediği her yolda `SDL_Quit`
+çağırır ve `SDL_WasInit(0)` ile etkin alt sistem kalmadığını doğrular.
 
-- `platform.sdl_window` ekransız ortamda `dummy` sürücüsünü kullanır.
+## Otomatik pencere testleri
+
+İlk iki test `dummy` sürücüsüyle aynı olay döngüsünü çalıştırır ve gelen
+kapatma olayının türünü doğrular. Her testin zaman sınırı 10 saniyedir.
+
+- `platform.sdl_window` (`--test-close`) pencereye kapatma isteği gönderir.
+- `platform.sdl_quit` (`--test-quit`) önce farklı bir pencere kimliğine
+  kapatma isteği, ardından uygulamaya çıkış isteği gönderir.
 - `platform.sdl_init_failure` bulunmayan bir video sürücüsü seçer.
   Başlatma hatasını, kapanış mesajını ve 1 çıkış kodunu birlikte denetler.

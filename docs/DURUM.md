@@ -28,14 +28,14 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 [mathot #4](https://github.com/bigsidechannel/mathot/issues/4) açık ve
 önkoşulu #3 tamamlandı. [SDL 3.4.22 arşivi ve lisansı](../third_party/README.md)
 Linux'ta doğrulandı. [Pencere örneği](../src/platform/README.md)
-Fedora 45'te Wayland ve X11 ile açılıp kapandı. Vulkan kullanılmadı.
-Varsayılan Debug 4/4, SDL3 açıkken Debug ve Clang ASan 7/7 geçti.
-Otomatik testler dummy sürücüsünü ve geçersiz sürücüyle başlatma
-hatasından sonra SDL'nin kapanmasını kapsıyor. Bağımsız örnek motor
-API'sini değiştirmediği için sürüm 0.1.0 kaldı.
+Fedora 45'te istek gelene kadar açık kaldı. X11'de pencere yöneticisinin
+kapatma isteği, Wayland'da SIGINT ile SDL çıkış olayı sınandı. İki deneme
+de 0 koduyla bitti. Vulkan kullanılmadı. Varsayılan Debug 4/4, SDL3
+açıkken Debug ve Clang ASan 8/8 geçti. Bağımsız örnek motor API'sini
+değiştirmediği için sürüm 0.1.0 kaldı.
 
-Sıradaki adım pencereyi kapatma isteğine kadar açık tutan olay döngüsü.
-Boyut değiştirme, pencere oluşturma hatasının ayrı sınanması ve Windows
+Sıradaki adım pencerenin yeniden boyutlandırılmasını ve boyut değişikliği
+olayını doğrulamak. Pencere oluşturma hatasının ayrı sınanması ve Windows
 SDL3 doğrulaması bekliyor.
 Tüm kabul ölçütleri sağlanmadan #4'ü kapatma. Vulkan #7 kapsamındadır.
 Yörünge Lab #4 farklı bir bakım işidir.

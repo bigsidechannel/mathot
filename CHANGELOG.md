@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #4 pencere örneği artık pencereye ait kapatma isteğini veya uygulama
+  çıkış olayını bekliyor. Her iki yol için otomatik test eklendi.
+
 - #4 için SDL3 pencere açma, kapatma ve başlatma hatası testleri eklendi.
 
 - #4 için isteğe bağlı SDL3 bağlantı örneği ve sürüm testi eklendi.
