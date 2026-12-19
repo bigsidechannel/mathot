@@ -17,29 +17,25 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   [Sekiz kontrol](https://github.com/bigsidechannel/mathot/actions/runs/50495887452)
   geçti. Linux GCC ve Windows Clang Debug/Release doğrulandı. ASan ve
   UBSan yalnızca Linux'ta sınandı. [Profil kapsamı](KALITE.md).
-- Devir sırasında yarım kod işi, bekleyen çevrimdışı kayıt veya bilinen
-  engel yok. 17 motor işinin 3'ü kapalı. Güncel sayıyı GitHub'dan oku.
+- Açık ve kapalı kayıtları GitHub üzerinden doğrula.
 - [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab) ayrı özel
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. mathot henüz oyuna bağlanmadı.
 
 ## Sıradaki iş · 0.2.0 kilometre taşı
 
-[mathot #4](https://github.com/bigsidechannel/mathot/issues/4) açık ve
-önkoşulu #3 tamamlandı. [SDL 3.4.22 arşivi ve lisansı](../third_party/README.md)
-Linux'ta doğrulandı. [Pencere örneği](../src/platform/README.md)
-Fedora 45'te Wayland ve X11 ile 640 × 480'den 800 × 600'e geçti.
-X11'de pencere yöneticisiyle 820 × 520 ve 700 × 460 boyutları da
-sınandı. Örnek iki olayı da bildirdi ve kapatma isteğiyle çıktı.
-Vulkan kullanılmadı. Varsayılan Debug 4/4, SDL3 açıkken Debug ve
-Clang ASan 9/9 geçti. Bağımsız örnek motor API'sini değiştirmediği
-için sürüm 0.1.0 kaldı.
+[#4 SDL3 pencere örneği](https://github.com/bigsidechannel/mathot/issues/4)
+için [SDL 3.4.22](../third_party/README.md) ile [pencere örneği](../src/platform/README.md)
+Fedora 45’te Wayland ve X11 üzerinde 640 × 480’den 800 × 600’e geçti.
+X11'de 820 × 520 ve 700 × 460 değişiklikleri de doğrulandı. Vulkan kullanılmadı.
+Video başlatma ve pencere oluşturma hataları ayrı ayrı sınandı.
+Linux GCC Debug 4/4, SDL3 ile Debug, Clang ASan ve UBSan 10/10 geçti.
+[Windows x64 Debug ve Release](https://github.com/bigsidechannel/mathot/actions/runs/50515404950)
+üzerinde Clang ve SDL dummy sürücüsüyle 10/10 test geçti.
+Bağımsız örnek motor API’sini değiştirmediği için sürüm 0.1.0 kaldı.
 
-Sıradaki adım video başlatıldıktan sonra pencere oluşturma hatasında
-kaynakların bırakıldığını ayrı bir testle doğrulamak. Windows SDL3
-doğrulaması bekliyor.
-Tüm kabul ölçütleri sağlanmadan #4'ü kapatma. Vulkan #7 kapsamındadır.
-Yörünge Lab #4 farklı bir bakım işidir.
+Kontroller geçip iş kapandığında [#5](https://github.com/bigsidechannel/mathot/issues/5)
+kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
 
@@ -48,7 +44,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 4 --repo bigsidechannel/mathot --comments
+gh issue view 5 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

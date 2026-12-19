@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- #4 Pencere oluşturma hatasında kapanış denetimi ve Windows SDL3 testleri.
+
 - #4 pencere örneği yeniden boyutlandırılabiliyor. SDL3 boyut olayları
   terminale yazılıyor ve otomatik testle doğrulanıyor.
 
