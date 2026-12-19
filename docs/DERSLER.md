@@ -49,3 +49,9 @@ regresyon kontrolünü ekle.
   clang-format 23 ile CI clang-format 18 arasında hizalama farkı üretti.
   Satır içi alan yorumlarını 70 sütunun altında tut; uzun açıklamaları
   yapının üstündeki Doxygen bloğuna yaz.
+
+- 0.7.0 sürüm hazırlığında `VERSION` güncellenince bağımsız tüketici
+  örneğindeki `required_version` alanı eski sürümde kaldığı için
+  `scripts/tuketici-kontrol.py` reddetti. Sürüm artışında
+  `examples/consumer/CMakeLists.txt` dosyasını birlikte güncelle ve
+  tüketici betiğini yerelde sına.
