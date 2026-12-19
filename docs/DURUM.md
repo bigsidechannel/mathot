@@ -10,6 +10,12 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 20 Aralık 2026
 
+- [v0.5.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
+  `0db8e70` ile yayımlandı. #1–#17 ve beş kilometre taşı kapalı.
+  Açık iş ve çevrimdışı kayıt yok. Yeni hedefi kullanıcı belirleyecek.
+  [Sürüm CI sonuçları](https://github.com/bigsidechannel/mathot/actions/runs/50545291433)
+  8/8 geçti. [Platform sonuçları ve paketler](DAGITIM.md).
+
 - [v0.4.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.4.0)
   `27ff182` ile yayımlandı. #11–#14 ve dördüncü kilometre taşı kapalı.
   [CI](https://github.com/bigsidechannel/mathot/actions/runs/50519950042)
@@ -38,15 +44,15 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 - [#15 sahne ve arayüz](../src/scene/README.md) ve
   [#16 konsol ve Tracy](../src/debug/README.md) kapalı. Son ölçümde 443
   kare örneği, kare başına iki çizim doğrulandı.
-- [#17](https://github.com/bigsidechannel/mathot/issues/17) son kayıttır.
-  [Dağıtım ve geçiş](DAGITIM.md) ile ayrı C23 projesini doğrula.
+- [#17](https://github.com/bigsidechannel/mathot/issues/17) son tamamlanan kayıttır.
+  [Dağıtım ve geçiş](DAGITIM.md) ile ayrı C23 projesi doğrulandı.
   Yerelde Linux GCC Release 13/13, Clang ASan ve UBSan 14/14 geçti.
   RTX 5070 Laptop Debug 31/31, Release 30/30, llvmpipe Debug 31/31 geçti.
   Doxygen 1.18.0 ile 13 başlık ve 82 işlev doğrulandı.
-- Windows ve Linux sonuçları için #17 kapanış kanıtını ve
-  [v0.5.0 sürümünü](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
-  kontrol et. Beşinci kilometre taşı kapanınca kayıtlı başka hedef yok.
-  Yol haritasındaki adaylar ve oyun geçişi için yeni kullanıcı kararı gerekir.
+- GitHub'daki Linux ve Windows arşivleri, HTML belgeleri ve SHA256SUMS
+  dosyası yerel özetlerle eşleşti. Sürüm etiketinden temiz Linux kurulumu
+  ve tüketici testi tekrar geçti. Yol haritasındaki adaylar ve oyun geçişi
+  için yeni kullanıcı kararı gerekir.
 
 ## Oturum kontrolü
 
@@ -59,8 +65,7 @@ gh issue view 17 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 
-İş kapanmışsa [yol haritasından](YOL_HARITASI.md) önkoşulları tamamlanan
-sonraki işi seç. Erişim yoksa [bekleyenleri](BEKLEYEN.md) kontrol et.
+Yeni kayıt varsa [yol haritasını](YOL_HARITASI.md) ve önkoşulları doğrula. Erişim yoksa [bekleyenleri](BEKLEYEN.md) kontrol et.
 Çalışma başlamadan çekirdeği doğrulamak için depo kökünde
 
 ```sh

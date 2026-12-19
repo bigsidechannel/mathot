@@ -58,3 +58,21 @@ Türkçe çevirisi bazı yerleşik menüleri İngilizce bırakabilir.
    Sorunda önceki kurulum köküne veya kayıtlı alt modül commit'ine dön.
 
 Bu adımlar bağımsız örnek içindir. Yörünge Lab geçişi ayrı bir karardır.
+
+## 0.5.0 doğrulama sonuçları
+
+[Etiket](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
+`0db8e70` commit'ini gösterir. [CI](https://github.com/bigsidechannel/mathot/actions/runs/50545291433)
+20 Aralık 2026'da sekiz kontrolü tamamladı.
+
+| Platform | Debug | Release | Arşivden C23 tüketicisi |
+|---|---:|---:|---:|
+| Ubuntu 24.04 x86-64 GCC | 14/14 | 13/13 | 1/1 |
+| Windows Server 2022 x64 Clang | 21/21 | 20/20 | 1/1 |
+
+Her iki tüketici 0.5.0 ile bağlandı, PNG okudu, FLAC karıştırdı ve 99.0.0
+isteğini reddetti. Windows SDL testleri ekransızdı. Linux Clang ASan ve
+UBSan 14/14 geçti. Fedora 45 üzerinde etiketin temiz kaynak ağacından
+GCC Release, kurulum ve tüketici yeniden doğrulandı. Doxygen HTML'de
+13 genel başlık ve 82 işlev bulundu. GitHub'daki dört sürüm dosyasının
+SHA-256 özetleri yayımlanan kopyalarla karşılaştırıldı.
