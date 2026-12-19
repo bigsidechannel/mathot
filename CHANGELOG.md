@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #23 AMD RADV 26.2.8 X11/Wayland sunum zinciri tanısı bağımsız `vkcube`,
+  NVIDIA Wayland ve llvmpipe Wayland karşılaştırmasıyla belgelendi.
+
 ## 0.8.0 — 2026-12-20
 
 Asenkron varlık yükleme, iptal, sıkıştırılmamış 2D RGBA8 KTX2 çözme ve CPU

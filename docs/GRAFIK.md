@@ -151,3 +151,26 @@ sabitliğini doğruladı. [Yazı ve panel testi](../tests/ui_text.c) `I/İ`,
 UTF-8 reddini ve 400 × 300 ile 640 × 360 pencere boyutlarında sağ-alt
 panel ile ortalanmış Türkçe metnin tek çizim çağrısında konumlandığını
 doğruladı. Windows GPU testi yapılmadı.
+
+## #23 · AMD RADV X11 ve Wayland tanısı
+
+20 Aralık 2026, Fedora 45 (Wayland oturumu + XWayland), Mesa RADV 26.2.8
+(AMD Radeon 860M Graphics KRACKAN1, Vulkan 1.4.354) ile aynı sistemdeki
+NVIDIA RTX 5070 Laptop (Vulkan 1.4.357) ve bağımsız `vkcube` karşılaştırıldı:
+
+| Sürücü ve pencere | Bağımsız `vkcube` | mathot |
+|---|---|---|
+| AMD RADV 26.2.8 · X11 (XWayland) | `vkcube --wsi xcb --c 5` → `Segmentation fault` (çıkış 139) | `vkCreateSwapchainKHR` → `VkResult -3`, çökmeden `MT_ERROR_UNSUPPORTED` ve aygıt adı |
+| AMD RADV 26.2.8 · Wayland | `vkcube --wsi wayland --c 5` ilk karede asılı kaldı | `mathot_clear --resize` ilk 640×480 sonrası `Wayland display connection closed by server`; `mathot_sprites --test` `VkResult -1000000000` (`VK_ERROR_SURFACE_LOST_KHR`) |
+| NVIDIA RTX 5070 Laptop · Wayland | — | Aynı ikili ve Khronos doğrulama+eşzamanlama ile 11/11 GPU testi geçti |
+| NVIDIA RTX 5070 Laptop · X11 | — | 35/35 Debug (12/12 GPU), 34/34 Release geçti |
+| llvmpipe (LLVM 23.1.5) · X11 | — | 35/35 Debug (12/12 GPU) geçti |
+| llvmpipe (LLVM 23.1.5) · Wayland | — | 11/11 GPU testi (Khronos doğrulama+eşzamanlama) geçti |
+
+**Sonuç ve destek sınırı**: Aynı motor ikilisi aynı Wayland oturumunda
+NVIDIA ile 11/11 GPU testini sıfır doğrulama hatasıyla geçerken, bağımsız
+`vkcube` dahi RADV 26.2.8 üzerinde XWayland'de segfault vermekte ve
+Wayland'de sunumu tamamlayamamaktadır. Hata motor kaynaklı değil, hibrit
+sistemdeki RADV/WSI sürücü etkileşimi kaynaklıdır; motor bu durumda çökmeden
+tanı mesajı ve hata koduyla çıkış yapar. Windows fiziksel GPU testi `#22`
+kapsamında açıktır.

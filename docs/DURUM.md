@@ -52,12 +52,20 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.9.0 hedefi
 
-[Motor #23](https://github.com/bigsidechannel/mathot/issues/23) (AMD RADV
-X11/Wayland sunum zinciri tanısı) ve [Motor #22](https://github.com/bigsidechannel/mathot/issues/22)
-(Linux ve Windows kararlılığı, gerçek donanım doğrulaması). İlk adım: bu
-sistemde AMD RADV ICD ile X11 ve Wayland sunum zinciri çıktısını bağımsız
-örnekle karşılaştırıp motor/sürücü kök nedenini ayrıştırmak. Oyun alt
-modülünü değiştirme.
+- [Motor #23](https://github.com/bigsidechannel/mathot/issues/23) (AMD RADV
+  X11/Wayland tanısı) tamamlandı ve kapatıldı. Aynı Fedora 45 oturumunda
+  bağımsız `vkcube` dahi RADV 26.2.8 üzerinde XWayland'de segfault ve
+  Wayland'de kilitlenme verirken, aynı `mathot` ikilisi NVIDIA RTX 5070
+  Laptop ve llvmpipe üzerinde hem X11 (35/35) hem Wayland (11/11 GPU) ile
+  Khronos doğrulama+eşzamanlama denetiminden sıfır hatayla geçti.
+  [Ayrıntılı kanıtlar](GRAFIK.md).
+- **Kalan engel · [Motor #22](https://github.com/bigsidechannel/mathot/issues/22)**:
+  Linux sürücü matrisi (X11/Wayland, NVIDIA, llvmpipe, RADV) tamamlandı;
+  ancak bu makinede **Windows fiziksel GPU** ortamına erişim yoktur.
+  `#22` ve `0.9.0` kilometre taşının kapanışı (ve ardından önkoşulu `0.9.0`
+  olan `1.0.0` / `#24`) için gerçek Windows fiziksel GPU üzerinde
+  `MATHOT_GRAPHICS=ON -DMATHOT_GPU_TESTS=ON` test sonucu gerekir.
+  Oyun alt modülünü değiştirme.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 
