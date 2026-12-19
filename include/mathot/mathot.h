@@ -5,6 +5,9 @@
 #include <mathot/input.h>
 #include <mathot/math2.h>
 #include <mathot/ui.h>
+#ifdef MATHOT_HAS_DEBUG
+#include <mathot/debug.h>
+#endif
 #ifdef MATHOT_HAS_FILES
 #include <mathot/files.h>
 #include <mathot/resources.h>

@@ -1,4 +1,4 @@
-#include "view.h"
+#include "overlay.h"
 #include <SDL3/SDL_scancode.h>
 #include <math.h>
 #include <stdio.h>
@@ -13,23 +13,27 @@ typedef struct {
   MtMenu menu;
   const char *request;
   bool external;
+#ifdef MATHOT_HAS_DEBUG
+  Overlay overlay;
+  struct View *views;
+#endif
 } Viewer;
 
-typedef struct {
+typedef struct View {
   Viewer *viewer;
   bool night;
   MtAsset asset;
   MtTexture texture;
 } View;
 
-static MtResult load_view(View *view) {
+static MtResult load_view(View *view, MtTexture *out) {
   Viewer *v = view->viewer;
   if (!v->external)
-    return landscape(v->canvas.renderer, view->night, &view->texture);
+    return landscape(v->canvas.renderer, view->night, out);
   const MtImage *image = mt_asset_image(v->resources, view->asset);
   if (!image)
     return MT_ERROR_IO;
-  return mt_texture_create(v->canvas.renderer, *image, &view->texture);
+  return mt_texture_create(v->canvas.renderer, *image, out);
 }
 
 static MtResult enter_view(MtSceneScope *scope, void *user) {
@@ -41,7 +45,7 @@ static MtResult enter_view(MtSceneScope *scope, void *user) {
     if (result != MT_SUCCESS)
       return result;
   }
-  return load_view(view);
+  return load_view(view, &view->texture);
 }
 
 static void exit_view(void *user) {
@@ -111,11 +115,65 @@ static bool setup_input(MtInput **input, bool test) {
              MT_SUCCESS;
 }
 
+#ifdef MATHOT_HAS_DEBUG
+static MtResult select_scene(void *user, const char *name) {
+  Viewer *v = user;
+  MtResult result = mt_scenes_switch(v->scenes, name);
+  if (result == MT_SUCCESS)
+    v->menu.selected = strcmp(name, "night") == 0 ? 1u : 0u;
+  return result;
+}
+
+static MtResult reload_view(void *user) {
+  Viewer *v = user;
+  MtResult result = mt_resources_refresh(v->resources);
+  if (result != MT_SUCCESS)
+    return result;
+  View *view =
+      &v->views[strcmp(mt_scenes_active(v->scenes), "night") == 0 ? 1 : 0];
+  MtTexture replacement;
+  result = load_view(view, &replacement);
+  if (result == MT_SUCCESS) {
+    mt_texture_release(v->canvas.renderer, view->texture);
+    view->texture = replacement;
+  }
+  return result;
+}
+
+static bool open_overlay(Viewer *v, View *views) {
+  v->views = views;
+  MtConsoleActions actions = {v, select_scene, reload_view};
+  if (mt_console_create(actions, &v->overlay.console) != MT_SUCCESS)
+    return false;
+  MtLogger logger = mt_console_logger(v->overlay.console);
+  MT_LOG(&logger, MT_LOG_INFO, "example", "open", "SCENES READY");
+  puts("F1: console / fps / log / scene dusk / scene night / reload");
+  return true;
+}
+
+static bool verify_commands(Viewer *v) {
+  MtConsole *c = v->overlay.console;
+  return mt_console_command(c, "scene unknown") == MT_ERROR_INVALID_ARGUMENT &&
+         strcmp(mt_scenes_active(v->scenes), "night") == 0 &&
+         mt_console_command(c, "scene dusk") == MT_SUCCESS &&
+         strcmp(mt_scenes_active(v->scenes), "dusk") == 0 &&
+         mt_console_command(c, "reload") == MT_SUCCESS &&
+         mt_console_command(c, "scene night") == MT_SUCCESS &&
+         mt_console_command(c, "log") == MT_SUCCESS &&
+         mt_console_command(c, "fps") == MT_SUCCESS;
+}
+#endif
+
 static bool run(MtWindow *window, Viewer *v, View views[2], MtInput *input,
                 bool test) {
   const uint64_t start = mt_time_ns();
   MtRenderer *r = v->canvas.renderer;
   for (;;) {
+#ifdef MATHOT_HAS_DEBUG
+    MtConsole *console = v->overlay.console;
+    if (mt_console_begin_frame(console, mt_time_ns()) != MT_SUCCESS)
+      return false;
+#endif
     MtEvent event;
     while (mt_window_poll(window, &event)) {
       if (event.type == MT_EVENT_CLOSE)
@@ -123,6 +181,13 @@ static bool run(MtWindow *window, Viewer *v, View views[2], MtInput *input,
       if (test ||
           (event.type != MT_EVENT_KEY_DOWN && event.type != MT_EVENT_KEY_UP))
         continue;
+#ifdef MATHOT_HAS_DEBUG
+      // Açılıştan önce basılan oyun tuşlarının bırakılmasını da eşleyiciye
+      // ilet.
+      if (event.type == MT_EVENT_KEY_DOWN &&
+          overlay_key(&v->overlay, event.key))
+        continue;
+#endif
       uint64_t stamp = event.time_ns > start ? event.time_ns - start : 0;
       if (mt_input_push(input, (MtKeyEvent){stamp, event.key,
                                             event.type == MT_EVENT_KEY_DOWN}) !=
@@ -140,15 +205,41 @@ static bool run(MtWindow *window, Viewer *v, View views[2], MtInput *input,
         v->request = NULL;
       }
     }
+#ifdef MATHOT_HAS_DEBUG
+    if (test && frames == 3 && !verify_commands(v))
+      return false;
+#endif
     bool night = strcmp(mt_scenes_active(v->scenes), "night") == 0;
     if (test && (night != (frames >= 2)))
       return false;
-    if (!draw(&views[night ? 1 : 0], (float)now * 1e-9f) ||
-        mt_renderer_present(r, (MtColor){0, 0, 0, 1}) != MT_SUCCESS)
+    if (!draw(&views[night ? 1 : 0], (float)now * 1e-9f))
       return false;
+#ifdef MATHOT_HAS_DEBUG
+    if (!overlay_draw(&v->overlay, v->canvas))
+      return false;
+#endif
+    if (mt_renderer_present(r, (MtColor){0, 0, 0, 1}) != MT_SUCCESS)
+      return false;
+#ifdef MATHOT_HAS_DEBUG
+    MtFrameStats end = mt_renderer_stats(r);
+    if (end.frames == frames)
+      mt_console_cancel_frame(console);
+    else if (mt_console_end_frame(console,
+                                  (MtFrameEnd){mt_time_ns(), end.draw_calls}) !=
+             MT_SUCCESS)
+      return false;
+#endif
     if (mt_window_minimized(window))
       mt_delay_ms(20);
     if (test && mt_renderer_stats(r).frames >= 6) {
+#ifdef MATHOT_HAS_DEBUG
+      MtMetrics m = mt_console_metrics(console);
+      printf("CPU frame: %.4f ms, %.2f FPS, %u draws\n", m.milliseconds, m.fps,
+             m.draw_calls);
+      if (m.frames != 6 || m.draw_calls != 2 || m.milliseconds <= 0 ||
+          !mt_console_fps_visible(console))
+        return false;
+#endif
       printf("Scene: %s, draw calls: %u\n", mt_scenes_active(v->scenes),
              mt_renderer_stats(r).draw_calls);
       return mt_renderer_stats(r).draw_calls == 2;
@@ -178,7 +269,13 @@ int main(int argc, char **argv) {
             setup_input(&input, test) &&
             mt_scenes_create(v.resources, scenes, 2, &v.scenes) == MT_SUCCESS &&
             mt_scenes_switch(v.scenes, "dusk") == MT_SUCCESS &&
+#ifdef MATHOT_HAS_DEBUG
+            open_overlay(&v, views) &&
+#endif
             run(window, &v, views, input, test);
+#ifdef MATHOT_HAS_DEBUG
+  mt_console_destroy(v.overlay.console);
+#endif
   mt_scenes_destroy(v.scenes);
   mt_input_destroy(input);
   if (v.canvas.pixel.id)

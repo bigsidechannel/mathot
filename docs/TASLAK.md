@@ -77,7 +77,7 @@ merkezi varlık yönetimi ve [sıkıştırmasız .pak v1](PAK.md) dağıtımın�
 ## Kalite ve geliştirme araçları
 
 [Test ve kalite planı](KALITE.md) CTest, hata denetimi, Tracy, geliştirici
-konsolu, dört derleme profili ve aşamalı GitHub kontrollerini tanımlar.
+[konsolu ve Tracy ölçümlerini](../src/debug/README.md), dört derleme profili ve aşamalı GitHub kontrollerini tanımlar.
 
 ## Açık kararlar
 

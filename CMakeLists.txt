@@ -236,10 +236,13 @@ endif()
 
 if(MATHOT_BUILD_EXAMPLES AND MATHOT_GRAPHICS AND MATHOT_FILES)
   add_executable(mathot_scenes examples/scenes.c examples/landscape.c examples/label.c)
-  target_link_libraries(mathot_scenes PRIVATE mathot::mathot SDL3::Headers)
+  target_sources(mathot_scenes PRIVATE "$<$<CONFIG:Debug,RelWithDebInfo>:examples/overlay.c>")
+  target_link_libraries(mathot_scenes PRIVATE mathot::mathot SDL3::SDL3)
   if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND MATHOT_GPU_TESTS)
     add_test(NAME example.scenes COMMAND mathot_scenes --test)
     set_tests_properties(example.scenes PROPERTIES LABELS gpu TIMEOUT 30
       FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
   endif()
 endif()
+
+include(cmake/Debug.cmake)

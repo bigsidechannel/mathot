@@ -61,6 +61,14 @@ jobs:
           ./consumer > actual
           diff -u VERSION actual
 
+      - name: Release arşivinde geliştirici araçları bulunmasın
+        if: runner.os == 'Linux' && matrix.preset == 'release'
+        run: |
+          nm -g --defined-only build-release/libmathot.a > "$RUNNER_TEMP/symbols"
+          if grep -iE 'mt_console_|tracy|mt_renderer_watch_fragment' "$RUNNER_TEMP/symbols"; then
+            exit 1
+          fi
+
   analysis:
     name: Statik analiz / clang-tidy
     runs-on: ubuntu-24.04

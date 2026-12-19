@@ -8,7 +8,7 @@ Bu mesajı mathot kökünde kullan. Bu bilgisayarda dizin `~/Projects/mathot`.
 Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/bigsidechannel/mathot.git`
 çalıştırıp `mathot` dizinini aç. Eski sohbet gerekmez.
 
-## Doğrulanmış durum · 19 Aralık 2026
+## Doğrulanmış durum · 20 Aralık 2026
 
 - [v0.4.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.4.0)
   `27ff182` ile yayımlandı. #11–#14 ve dördüncü kilometre taşı kapalı.
@@ -35,12 +35,12 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.5.0 kilometre taşı
 
-[#15 Sahne ve arayüz](https://github.com/bigsidechannel/mathot/issues/15)
-[Sahne ve arayüz denemeleri](../src/scene/README.md) tamamlandı.
-Linux ASan ve UBSan 13/13, Vulkan profilleri 30/30 geçti. Aynı adım
-ikinci kez iletilmedi. Bekleyen kare ve panel pikselleri doğrulandı.
+[#16 Konsol ve Tracy](https://github.com/bigsidechannel/mathot/issues/16)
+[Tracy denemesinde](../src/debug/README.md) 443 ölçüm ve kare başına iki
+çizim doğrulandı. Hatalı PNG son görüntüyü korudu. Linux grafik profilleri
+31/31, Release 30/30 geçti. #14 ve #15 kapalı.
 
-Kontroller geçip iş kapandığında [#16](https://github.com/bigsidechannel/mathot/issues/16)
+Kontroller geçip iş kapandığında [#17](https://github.com/bigsidechannel/mathot/issues/17)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -50,7 +50,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 16 --repo bigsidechannel/mathot --comments
+gh issue view 17 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

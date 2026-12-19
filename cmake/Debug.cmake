@@ -1,0 +1,47 @@
+option(MATHOT_TRACY "Use local, on-demand Tracy profiling in Debug and RelWithDebInfo" OFF)
+string(TOUPPER "${CMAKE_BUILD_TYPE}" mathot_profile)
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT mathot_profile MATCHES "^(DEBUG|RELWITHDEBINFO)$")
+  return()
+endif()
+
+set(mathot_development "$<CONFIG:Debug,RelWithDebInfo>")
+add_library(mathot_debug OBJECT EXCLUDE_FROM_ALL "$<${mathot_development}:src/debug/console.c>")
+target_compile_features(mathot_debug PRIVATE c_std_23)
+target_compile_definitions(mathot_debug PRIVATE MATHOT_HAS_DEBUG)
+target_include_directories(mathot_debug PRIVATE include)
+target_sources(mathot PRIVATE "$<${mathot_development}:$<TARGET_OBJECTS:mathot_debug>>")
+target_compile_definitions(mathot PUBLIC "$<${mathot_development}:MATHOT_HAS_DEBUG>")
+
+if(MATHOT_TRACY)
+  enable_language(CXX)
+  find_package(Threads REQUIRED)
+  mathot_download(tracy-0.15.1.tar.gz
+    https://codeload.github.com/wolfpld/tracy/tar.gz/refs/tags/v0.15.1
+    a76f40ad734dcbf1f0fcb9b010b20be7aa61799ccd1f0cfd9204d741055625a4)
+  set(tracy_root "${CMAKE_CURRENT_BINARY_DIR}/tracy-0.15.1")
+  if(NOT EXISTS "${tracy_root}/.unpacked")
+    file(ARCHIVE_EXTRACT INPUT "${MATHOT_DEPS_DIR}/tracy-0.15.1.tar.gz"
+      DESTINATION "${CMAKE_CURRENT_BINARY_DIR}" PATTERNS "tracy-0.15.1/public/*")
+    file(TOUCH "${tracy_root}/.unpacked")
+  endif()
+  target_sources(mathot_debug PRIVATE "$<${mathot_development}:${tracy_root}/public/TracyClient.cpp>")
+  target_include_directories(mathot_debug SYSTEM PRIVATE "${tracy_root}/public")
+  target_compile_features(mathot_debug PRIVATE cxx_std_17)
+  target_compile_definitions(mathot_debug PRIVATE TRACY_ENABLE TRACY_ON_DEMAND
+    TRACY_ONLY_LOCALHOST TRACY_NO_BROADCAST TRACY_NO_CALLSTACK TRACY_NO_SAMPLING
+    TRACY_NO_SYSTEM_TRACING TRACY_NO_CONTEXT_SWITCH TRACY_NO_FRAME_IMAGE TRACY_NO_CRASH_HANDLER)
+  target_link_libraries(mathot PRIVATE "$<${mathot_development}:Threads::Threads;${CMAKE_DL_LIBS}>")
+  if(WIN32)
+    target_link_libraries(mathot PRIVATE "$<${mathot_development}:ws2_32;dbghelp;secur32>")
+  endif()
+endif()
+
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+  add_executable(mathot_console_test tests/console.c)
+  target_link_libraries(mathot_console_test PRIVATE mathot::mathot)
+  if(CMAKE_CONFIGURATION_TYPES)
+    add_test(NAME debug.console COMMAND mathot_console_test CONFIGURATIONS Debug RelWithDebInfo)
+  else()
+    add_test(NAME debug.console COMMAND mathot_console_test)
+  endif()
+endif()

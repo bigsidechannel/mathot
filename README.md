@@ -22,6 +22,9 @@ aynı yolları içeren tek bir dağıtım dosyası üretir.
 [Sahne örneğinde](src/scene/README.md) oklarla manzarayı seçip Enter ile
 geçiş yapabilirsin. [Menü](src/ui/README.md) kamera hareketinden bağımsızdır.
 
+Debug ve Profile derlemelerinde F1 ile [konsolu](src/debug/README.md)
+açabilirsin. `fps` komutu kare süresi, FPS ve çizim sayısını gösterir.
+
 ## Derleme ve doğrulama
 
 [Linux ve Windows profilleri](docs/KALITE.md) ile doğrulama adımları belgelenmiştir.

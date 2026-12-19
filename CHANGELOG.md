@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #16 Geliştirici konsolu, kare ölçümleri, yerel Tracy kaydı ve CSV
+  denetimi eklendi. Release geliştirici araçlarını içermez.
+
 - #15 Tek etkin sahne, başarısız geçişte geri dönüş, sahne varlıklarının
   otomatik bırakılması, eylem menüsü ve kameradan bağımsız paneller eklendi.
 

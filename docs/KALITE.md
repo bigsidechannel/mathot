@@ -1,8 +1,7 @@
 # Test, hata ayıklama ve performans
 
 [GitHub Actions](../.github/workflows/check.yml) çekirdeği Linux ve Windows
-üzerinde Debug ve Release olarak derler. Grafik katmanı yerel GPU ile sınanıyor. Tracy ve konsol
-henüz uygulanmadı.
+üzerinde Debug ve Release olarak derler. Grafik katmanı yerel GPU ile sınanıyor. [Konsol ve Tracy](../src/debug/README.md) Linux üzerinde doğrulandı.
 
 ## 1 · Test altyapısı
 
@@ -24,7 +23,7 @@ kaydet. Desteklenmeyen kontrolü gerekçesiyle atlandı olarak bildir.
 
 ## 3 · Performans ölçümü
 
-Tracy Profiler entegrasyonu ve motorun kendi ölçümleri planlandı.
+Tracy Profiler 0.15.1 ile CPU kareleri ve üç uygulama sayacı kaydedilir.
 Önce kare süresi (ms), FPS ve kare başına çizim çağrısı sayısını izle.
 CPU ile GPU sürelerini ayrı etiketle. Aynı sahne, çözünürlük, aygıt ve
 profilde karşılaştırma yap. Örneğin toplu çizimden önce ve sonra çizim
@@ -33,8 +32,8 @@ profilde karşılaştırma yap. Örneğin toplu çizimden önce ve sonra çizim
 ## 4 · Geliştirici konsolu
 
 Uygulama içinden FPS görünümünü açıp kapatma, sahne değiştirme,
-varlıkları yeniden yükleme ve günlükleri görüntüleme desteklenecek.
-Komutlar kayıtlı motor işlemleriyle sınırlı olacak. Geçersiz bir sahne
+varlıkları yeniden yükleme ve günlükleri görüntüleme desteklenir.
+Komutlar kayıtlı işlemlerle sınırlıdır. Geçersiz bir sahne
 isteği etkin sahneyi koruyup anlaşılır bir açıklama göstermeli.
 
 ## 5 · Derleme profilleri

@@ -92,3 +92,28 @@ WAV, FLAC ve MP3 çözme, karıştırma ve sistem ses çıkışı için kullanı
 MATHOT_AUDIO açıkken `MATHOT_DEPS_DIR/miniaudio/miniaudio.h` dosyası
 SHA-256 ile doğrulanır. Kaynak yöneticisi olarak mathot kullanılır.
 Linux ve Windows CI ses aygıtı açmaz. [Örnek dosyalar](../tests/fixtures/README.md)
+
+## Tracy 0.15.1
+
+[Kaynak](https://github.com/wolfpld/tracy/tree/v0.15.1) ve
+[resmî araçlar](https://github.com/wolfpld/tracy/releases/tag/v0.15.1)
+aynı sürümdedir. [BSD-3-Clause bildirimi](licenses/Tracy.txt) kaynakta
+korunur. İstemci içeren ikili dağıtımda bildirimi ve sorumluluk reddini
+belgelerle ilet. İsimleri tanıtım onayı gibi kullanma.
+
+[Debug yapılandırması](../cmake/Debug.cmake) isteğe bağlı C++17 istemcisini
+yalnız Debug ve RelWithDebInfo için derler. C API'ye Tracy türü çıkmaz.
+Kayıt yalnız yerel makineden istekle etkinleşir. Ağ duyurusu, sistem izleme,
+çağrı yığını, örnekleme ve kare görüntüsü kapalıdır. Release arşivine girmez.
+Linux x86-64 Clang Profile ile [kayıt ve CSV denetimi](../src/debug/README.md)
+yapıldı. Windows Tracy oturumu sınanmadı.
+
+| Dosya | SHA-256 |
+|---|---|
+| [Kaynak arşivi](https://codeload.github.com/wolfpld/tracy/tar.gz/refs/tags/v0.15.1) | `a76f40ad734dcbf1f0fcb9b010b20be7aa61799ccd1f0cfd9204d741055625a4` |
+| [Linux araçları](https://github.com/wolfpld/tracy/releases/download/v0.15.1/linux-0.15.1.zip) | `c12aee5fef5ccdd0fa5f63e972e9d27a914854214b3fe6b357c1acbc814735fb` |
+
+Çevrimdışı yapılandırmada kaynak arşivini `MATHOT_DEPS_DIR/tracy-0.15.1.tar.gz`
+olarak yerleştir. Komut satırı araçlarını ayrıca doğrula ve PATH üzerinden
+`tracy-capture` ile `tracy-csvexport` çalıştır. Ham kayıtlar yerel derleme
+dizininde kalır.

@@ -28,3 +28,12 @@ regresyon kontrolünü ekle.
   Grafik kapalı derleme eksik bağımlılığı gösterdi. Kullanılan standart
   tanımın başlığını doğrudan ekle. [Menü testini](../tests/menu.c)
   varsayılan profilde de derle.
+
+- #16 örneğinde fiziksel harf kodlarını doğrudan İngilizce tuş dizisine
+  eşlemek Türkçe düzende `night` sözcüğünü `nght` yaptı. Komut harfini
+  SDL'nin etkin düzeninden al. Oyun eylemlerini fiziksel tuşlarda tut.
+  Pencere denemesinde F1 ile `scene night` girip etkin sahneyi doğrula.
+- Çok yapılandırmalı CMake üreticisinde yalnız nesne eklemeyi koşullamak
+  Release arşivini temiz tuttu ama Tracy kaynağını yine derledi. Kaynak
+  listesini de koşullandır. Temiz Release derleme günlüğünü ve simgeleri
+  denetle.

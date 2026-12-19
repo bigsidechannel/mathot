@@ -16,6 +16,7 @@
 | 2D dönüşümlerde birimler nelerdir? | [math modülü](../src/math/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
+| Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |
 | Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |
 | Sürüm, hata kodları ve günlükleme nasıl kullanılır? | [core modülü](../src/core/README.md) |
 | Vulkan penceresi nasıl açılır? | [renderer modülü](../src/renderer/README.md) |
