@@ -30,12 +30,12 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.4.0 kilometre taşı
 
-[#12 Paylaşılan varlıklar](https://github.com/bigsidechannel/mathot/issues/12)
-[dosya ve GPU testleri](VARLIKLAR.md) ile sınandı. Linux ASan ve
-UBSan 9/9, X11 grafik yapılandırması 23/23 geçti. Bu API 0.4.0
-kapsamındaki ses ve paket işleriyle birlikte sürümlenecek.
+[#13 Ses ve müzik](https://github.com/bigsidechannel/mathot/issues/13)
+[PCM ve sessiz aygıt denemeleri](VARLIKLAR.md) geçti. Linux GCC Debug,
+Clang ASan ve UBSan ses ve dosya yapılandırmasında 10/10 geçti.
+0.4.0 için paket oluşturma ve okuma işi kaldı.
 
-Kontroller geçip iş kapandığında [#13](https://github.com/bigsidechannel/mathot/issues/13)
+Kontroller geçip iş kapandığında [#14](https://github.com/bigsidechannel/mathot/issues/14)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -45,7 +45,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 13 --repo bigsidechannel/mathot --comments
+gh issue view 14 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

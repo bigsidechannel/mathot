@@ -17,3 +17,9 @@ regresyon kontrolünü ekle.
   kurulumu sürücüde başarısız olabilir. Sonucu denetle, başarısız
   çağrının çıktısını sahiplenme. Aygıt adı ve sürücü ile hatayı kaydet.
   [Ayrı ICD denemeleri](GRAFIK.md) regresyon kontrolüdür.
+
+- #13 ilk karıştırma denemesinde son ses durunca MT_ERROR_IO oluştu.
+  miniaudio 0.11.26 başarılı okumada kalan tamponu sessizlikle doldurup
+  daha az etkin kare bildirebilir. Başarılı durum kodunu esas al.
+  [Regresyon testi](../tests/audio.c) hem oynatmadan önce hem de son
+  durdurmadan sonra sessiz PCM bekler.

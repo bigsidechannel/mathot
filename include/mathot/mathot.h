@@ -7,6 +7,9 @@
 #ifdef MATHOT_HAS_FILES
 #include <mathot/files.h>
 #include <mathot/resources.h>
+#ifdef MATHOT_HAS_AUDIO
+#include <mathot/audio.h>
+#endif
 #endif
 #ifdef MATHOT_HAS_GRAPHICS
 #include <mathot/renderer.h>

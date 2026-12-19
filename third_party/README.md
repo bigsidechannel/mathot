@@ -83,3 +83,12 @@ sabitlendi. İki lisans seçeneğinden [MIT](licenses/stb_image.txt) kullanılı
 Bildirimi kopyalarda koru. CMake `MATHOT_DEPS_DIR/stb/stb_image.h` içeriğini
 SHA-256 ile doğrular. Yalnız PNG ve JPEG bellekten çözülür. Linux ve
 Windows'ta aynı küçük [test verileri](../tests/fixtures/README.md) kullanılır.
+
+## miniaudio 0.11.26
+
+[David Reid, 0.11.26](https://github.com/mackron/miniaudio/releases/tag/0.11.26)
+WAV, FLAC ve MP3 çözme, karıştırma ve sistem ses çıkışı için kullanılır.
+[MIT-0](licenses/miniaudio.txt) seçildi. Atıf zorunlu değildir.
+MATHOT_AUDIO açıkken `MATHOT_DEPS_DIR/miniaudio/miniaudio.h` dosyası
+SHA-256 ile doğrulanır. Kaynak yöneticisi olarak mathot kullanılır.
+Linux ve Windows CI ses aygıtı açmaz. [Örnek dosyalar](../tests/fixtures/README.md)

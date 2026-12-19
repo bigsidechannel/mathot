@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #13 miniaudio ile bağımsız oynatım, döngü, ses düzeyi ve
+  aygıtsız stereo karıştırma eklendi.
+
 - #12 Paylaşılan ikili içerik, PNG ve JPEG çözme, sahip kimlikleri
   ve bozuk yenilemede son görüntüyü koruma eklendi.
 

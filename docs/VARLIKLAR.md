@@ -1,11 +1,11 @@
 # Ses, dosyalar ve varlık yönetimi
 
 Bu belge onaylanan tasarımı ve ileride sınanacak davranışları tanımlar.
-[Görsel yükleme](../src/resources/README.md) ve klasör desteği hazır. Ses ve paket oluşturma bekliyor.
+[Görsel yükleme](../src/resources/README.md) ve klasör desteği hazır. [Ses](../src/audio/README.md) hazır. Paket oluşturma bekliyor.
 
 ## Ses ve görsel biçimleri
 
-Ses katmanı miniaudio kullanacak. Oyun, ses efekti ve müzik oynatma
+Ses katmanı miniaudio kullanır. Oyun, ses efekti ve müzik oynatma
 ile ses seviyesini mathot arayüzünden yönetecek. miniaudio türleri
 motorun genel C başlıklarına taşınmayacak.
 
@@ -64,3 +64,10 @@ Linux Clang ASan ve UBSan ile sahiplik ve yenileme testleri geçti.
 Fedora 45 X11 üzerinde RTX 5070 Laptop ve llvmpipe ile mavi, kırmızı,
 yeşil kanal denetimleri yapıldı. Geçersiz içerik önceki piksel adresini
 korudu ve düzeltme yalnız bir yenileme sayıldı.
+
+## #13 · Ses doğrulaması
+
+Linux GCC Debug aygıtsız 2400 karede doğrusal kazanç 1'den 0,5'e
+indirildiğinde RMS değerleri WAV ve FLAC için 0,0884 → 0,0442, MP3
+için 0,0839 → 0,0420 oldu. Sistem aygıtı yolunda ses düzeyi 0 iken üç
+biçim de başlatılıp doğal olarak bitti. İşitsel değerlendirme yapılmadı.

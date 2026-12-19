@@ -96,7 +96,7 @@ Bu çağrılar hedef olarak sabit boyutlu bir bellek tamponu kullanmıyor.
 
 ## Dosya testleri
 
-CI derlemelerinde `MATHOT_FILES=ON`. Linux ve Windows aynı mantıksal
+CI derlemelerinde `MATHOT_FILES=ON` ve `MATHOT_AUDIO=ON`. Linux ve Windows aynı mantıksal
 yol, tür ve [tanı testlerini](../tests/file_diagnostics.cmake) çalıştırır.
 Statik analiz derleme veritabanındaki proje kaynaklarıyla sınırlandırılır.
 Üçüncü taraf kaynakları SHA-256 ile doğrulanır. Ayar tanısındaki tek
