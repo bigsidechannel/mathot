@@ -28,15 +28,16 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 [mathot #4](https://github.com/bigsidechannel/mathot/issues/4) açık ve
 önkoşulu #3 tamamlandı. [SDL 3.4.22 arşivi ve lisansı](../third_party/README.md)
 Linux'ta doğrulandı. [Pencere örneği](../src/platform/README.md)
-Fedora 45'te istek gelene kadar açık kaldı. X11'de pencere yöneticisinin
-kapatma isteği, Wayland'da SIGINT ile SDL çıkış olayı sınandı. İki deneme
-de 0 koduyla bitti. Vulkan kullanılmadı. Varsayılan Debug 4/4, SDL3
-açıkken Debug ve Clang ASan 8/8 geçti. Bağımsız örnek motor API'sini
-değiştirmediği için sürüm 0.1.0 kaldı.
+Fedora 45'te Wayland ve X11 ile 640 × 480'den 800 × 600'e geçti.
+X11'de pencere yöneticisiyle 820 × 520 ve 700 × 460 boyutları da
+sınandı. Örnek iki olayı da bildirdi ve kapatma isteğiyle çıktı.
+Vulkan kullanılmadı. Varsayılan Debug 4/4, SDL3 açıkken Debug ve
+Clang ASan 9/9 geçti. Bağımsız örnek motor API'sini değiştirmediği
+için sürüm 0.1.0 kaldı.
 
-Sıradaki adım pencerenin yeniden boyutlandırılmasını ve boyut değişikliği
-olayını doğrulamak. Pencere oluşturma hatasının ayrı sınanması ve Windows
-SDL3 doğrulaması bekliyor.
+Sıradaki adım video başlatıldıktan sonra pencere oluşturma hatasında
+kaynakların bırakıldığını ayrı bir testle doğrulamak. Windows SDL3
+doğrulaması bekliyor.
 Tüm kabul ölçütleri sağlanmadan #4'ü kapatma. Vulkan #7 kapsamındadır.
 Yörünge Lab #4 farklı bir bakım işidir.
 

@@ -27,7 +27,10 @@ pencere oluşturur. Ana iş parçacığı yeni olay gelene kadar
 `SDL_WaitEvent` içinde bekler. Pencerenin kapatma düğmesiyle çıkabilirsin.
 Döngü yalnızca kendi penceresine gelen `SDL_EVENT_WINDOW_CLOSE_REQUESTED`
 veya uygulama genelindeki `SDL_EVENT_QUIT` ile başarıyla biter.
-Boyut değiştirme henüz yok.
+Pencerenin kenarını sürüklediğinde örnek kendi penceresine gelen
+`SDL_EVENT_WINDOW_RESIZED` olayındaki genişliği ve yüksekliği terminale
+yazar. Değerler SDL pencere koordinatlarıyla ölçülür. Yüksek piksel
+yoğunluğunda çizim yüzeyinin piksel sayısı farklı olabilir.
 
 Örnek pencerenin ve SDL'nin sahibidir. Başlatma, pencere oluşturma veya
 olay işleme başarısız olursa SDL hata metnini yazıp hata koduyla çıkar.
@@ -36,11 +39,14 @@ Oluşturduğu pencereyi yok eder. Başlatmayı denediği her yolda `SDL_Quit`
 
 ## Otomatik pencere testleri
 
-İlk iki test `dummy` sürücüsüyle aynı olay döngüsünü çalıştırır ve gelen
+İlk üç test `dummy` sürücüsüyle aynı olay döngüsünü çalıştırır ve gelen
 kapatma olayının türünü doğrular. Her testin zaman sınırı 10 saniyedir.
 
 - `platform.sdl_window` (`--test-close`) pencereye kapatma isteği gönderir.
 - `platform.sdl_quit` (`--test-quit`) önce farklı bir pencere kimliğine
   kapatma isteği, ardından uygulamaya çıkış isteği gönderir.
+- `platform.sdl_resize` (`--test-resize`) yeniden boyutlandırma bayrağını
+  denetler ve `SDL_SetWindowSize` ile 800 × 600 ister. İstenen boyutu
+  SDL olayında gördükten sonra kapatma isteği gönderir.
 - `platform.sdl_init_failure` bulunmayan bir video sürücüsü seçer.
   Başlatma hatasını, kapanış mesajını ve 1 çıkış kodunu birlikte denetler.

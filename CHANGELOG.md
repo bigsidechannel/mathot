@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #4 pencere örneği yeniden boyutlandırılabiliyor. SDL3 boyut olayları
+  terminale yazılıyor ve otomatik testle doğrulanıyor.
+
 - #4 pencere örneği artık pencereye ait kapatma isteğini veya uygulama
   çıkış olayını bekliyor. Her iki yol için otomatik test eklendi.
 

@@ -56,7 +56,8 @@ if(MATHOT_CHECK_SDL)
     add_test(NAME platform.sdl_version COMMAND mathot_sdl_version)
     add_test(NAME platform.sdl_window COMMAND mathot_sdl_window --test-close)
     add_test(NAME platform.sdl_quit COMMAND mathot_sdl_window --test-quit)
-    set_tests_properties(platform.sdl_window platform.sdl_quit PROPERTIES
+    add_test(NAME platform.sdl_resize COMMAND mathot_sdl_window --test-resize)
+    set_tests_properties(platform.sdl_window platform.sdl_quit platform.sdl_resize PROPERTIES
       ENVIRONMENT "SDL_VIDEO_DRIVER=dummy" TIMEOUT 10)
     add_test(NAME platform.sdl_init_failure
       COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:mathot_sdl_window>"
