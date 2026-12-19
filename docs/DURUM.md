@@ -10,7 +10,8 @@ fizik adımı, sahne yönetimi ve TOML henüz uygulanmadı.
 [Grafik mimarisi](GRAFIK.md) onaylandı. Çizim kuyruğu, komut kopyalama,
 ertelenmiş silme, 2D kamera ve oyun arayüzü tasarıma işlendi.
 [Ses, dosya sistemi ve varlık yönetimi](VARLIKLAR.md) tasarıma işlendi.
-Sırada test, hata ayıklama ve performans ölçümü kararları var.
+[Test ve kalite planı](KALITE.md) onaylandı. Sırada önerilen dizinleri,
+modül bağımlılıklarını ve geliştirme yol haritasını kesinleştirmek var.
 Yarım kod işi veya eksik varlık yok. CI belgeleri ve kod biçimini denetler. Motor derlemesi henüz yok.
 
 İlk deneme önerisi, oyundan bağımsız bir SDL3 penceresinde Vulkan ile tek

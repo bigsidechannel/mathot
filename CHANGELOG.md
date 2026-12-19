@@ -2,6 +2,16 @@
 
 ## Yayımlanmamış
 
+## 0.1.0-design.6 — 2026-12-19
+
+Altıncı tasarım aşaması, motorun hangi profillerde nasıl sınanacağını
+tanımlar. Bu aşamada belge, sürüm ve biçim denetimleri çalışır.
+
+- CTest, C birim testleri, ASan, UBSan ve Vulkan doğrulama planı.
+- Tracy, motor sayaçları ve geliştirici konsolu.
+- Debug, Development, Profile ve Release profilleri ile aşamalı Linux ve
+  Windows kalite kontrolleri. Derlenebilir motor henüz yok.
+
 ## 0.1.0-design.5 — 2026-12-19
 
 Beşinci tasarım aşaması, varlıkların dosyadan yüklenmesinden son kullanıma

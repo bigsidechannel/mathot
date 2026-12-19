@@ -4,6 +4,7 @@
 |---|---|
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
+| Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |
 | Grafik katmanı nasıl çalışacak? | [Grafik mimarisi](GRAFIK.md) |
 | Hangi kararları aldık? | [Tasarım ve modüller](TASLAK.md) |
 | Arayüzleri nasıl belgeleyeceğiz? | [Geliştirme kuralları](GELISTIRME.md) |

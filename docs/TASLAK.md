@@ -80,6 +80,11 @@ statik kütüphane sunmuyor.
 [Ses ve varlık tasarımı](VARLIKLAR.md) miniaudio, sanal dosya sistemi,
 merkezi varlık yönetimi ve dağıtım paketlerini kapsar.
 
+## Kalite ve geliştirme araçları
+
+[Test ve kalite planı](KALITE.md) CTest, hata denetimi, Tracy, geliştirici
+konsolu, dört derleme profili ve aşamalı GitHub kontrollerini tanımlar.
+
 ## Açık kararlar
 
 Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem API’sinin biçimi ve .pak dosyalarının iç yapısı henüz belirlenmedi. Motorun bir oyuna özel
