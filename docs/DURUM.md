@@ -26,9 +26,13 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 ## Sıradaki iş · 0.2.0 kilometre taşı
 
 [mathot #4](https://github.com/bigsidechannel/mathot/issues/4) açık ve
-önkoşulu #3 tamamlandı. İlk küçük adım SDL3'ün sürümünü, kaynağını,
-lisansını ve edinme yöntemini doğrulayıp belgelemek. Sonra pencere
-açma, boyut değiştirme, olay döngüsü ve kapatma örneğini aşamalı geliştir.
+önkoşulu #3 tamamlandı. [SDL 3.4.22 arşivi ve lisansı](../third_party/README.md)
+Linux'ta doğrulandı. Debug CTest 4/4 geçti. Bu adım yalnızca belge
+değişikliği olduğu için motor sürümü 0.1.0 kaldı.
+
+Sıradaki adım platform modülünde SDL3 bağlantısını en küçük derleme
+örneğiyle doğrulamak. Ardından pencere açma, boyut değiştirme, olay
+döngüsü ve kapatma örneğini aşamalı geliştir.
 Başlatma hatasında kaynak temizliğini ve iki platformun sonuçlarını kaydet.
 Tüm kabul ölçütleri sağlanmadan #4'ü kapatma. Vulkan #7 kapsamındadır.
 Yörünge Lab #4 farklı bir bakım işidir.

@@ -1,6 +1,6 @@
 # mathot modül mimarisi
 
-Onaylanan hedef yapı aşağıdadır. Şu anda yalnızca core modülünün sürüm işlevi uygulanmıştır. Dizinler,
+Onaylanan hedef yapı aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır. Dizinler,
 ilgili modülün ilk uygulama adımında kendi README.md dosyasıyla açılır.
 Mevcut yönetim ve sürüm dosyaları korunur.
 
@@ -84,6 +84,6 @@ debug modülünü başlatmak zorunda kalmaz.
 için kaynak bağlantısı, sabit sürüm veya commit, lisans ve atıf koşulları,
 kullanım gerekçesi, derleme kapsamı ve doğrulanan platformları kaydet.
 Güncellemede eski ve yeni sürümü karşılaştır, ilgili testleri çalıştır.
-Henüz motor bağımlılıkları indirilmedi veya sabitlenmedi.
+[SDL3 kaynak sürümü](../third_party/README.md) sabitlendi. Derlemeye henüz eklenmedi.
 
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)
