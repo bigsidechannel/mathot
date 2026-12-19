@@ -56,6 +56,45 @@ Bağımsız sahne örneği, kalite ölçümleri ve ayrı tüketici projesi doğr
 | [#16 Geliştirici konsolu ve Tracy ölçümlerini doğrula](https://github.com/bigsidechannel/mathot/issues/16) | #15 |
 | [#17 Bağımsız tüketici ve dağıtım testini tamamla](https://github.com/bigsidechannel/mathot/issues/17) | #14, #16 |
 
-## Sonraki adaylar
+## [0.6.0 · Yörünge Lab entegrasyonu](https://github.com/bigsidechannel/mathot/milestone/6)
 
-ECS, 3D, görsel editör, KTX2, asenkron yükleme ve özel bellek yöneticileri için sürüm belirlenmedi. 1.0 kararı genel API kararlılığı değerlendirildikten sonra verilecek.
+İlk oyun test edilmiş v0.5.0 etiketinden başlar. 0.6.0, geçişte gerekli
+motor işlerinin hedefidir. Oyun kodu ve Git alt modülü oyun deposunda kalır.
+
+| Sıra | Kayıt | Doğrulama |
+|---|---|---|
+| 1 | [mathot #18](https://github.com/bigsidechannel/mathot/issues/18) ve [oyun #5](https://github.com/bigsidechannel/yorunge-lab/issues/5) | Gereksinim analizi, sabit alt modül, temiz klonda iki derleme |
+| 2 | [oyun #6](https://github.com/bigsidechannel/yorunge-lab/issues/6) | Girdi ve sabit adımla aynı atış sonuçları |
+| 3 | [oyun #7](https://github.com/bigsidechannel/yorunge-lab/issues/7) | Vulkan penceresi, grafik ve kullanıcı arayüzü |
+| 4 | [oyun #8](https://github.com/bigsidechannel/yorunge-lab/issues/8) | Ses ve prototip karşılaştırması |
+| 5 | [mathot #19](https://github.com/bigsidechannel/mathot/issues/19) | Uyumluluk, ölçümler ve motor sürüm kararı |
+
+### İlk inceleme · 20 Aralık 2026
+
+[Prototipte](https://github.com/bigsidechannel/yorunge-lab/tree/3e6d007)
+oyun kuralları SDL'den bağımsızdır. [İlk bağlantı](https://github.com/bigsidechannel/yorunge-lab/commit/b74820c)
+uygulama hedefinde genel başlıktan sürüm okur. Mantık hedefi motora bağlanmaz.
+Fedora 45 temiz klonda önceki yol 1/1, motorlu yol 2/2 geçti. Her ikisi
+offscreen llvmpipe ve X11 RTX 5070 Laptop ile üç kare sundu. Bu aşamada
+iki derleme de SDL_Renderer üzerinden Vulkan kullanır. Performans kazanımı
+ve Windows oyun uyumluluğu henüz ölçülmedi.
+
+| Alan | Geçişte korunacak davranış ve eksik |
+|---|---|
+| Girdi | Boşluk ve Enter tek fırlatma üretir. Ok tekrarını ayrıca sına. Motorun pencere katmanı tekrar olaylarını süzer. |
+| Zaman | Prototip değişken adımı 50 ms ile sınırlar. Sabit adımda küçültme sonrası zaman birikimini, engel çarpışmasını, yatay hatayı ve son 12 kaydı karşılaştır. |
+| Pencere | SDL_Renderer ve motor aynı pencereye birlikte sunum yapmamalı. Tek sahipli yolu seçip boyut, küçültme, geri açma ve kapanışı sına. |
+| Çizim | Cairo metin ve eğrileri ARGB8888 üretir. Motor RGBA8 bekler. Geçişte kanal sırası, alfa, Türkçe yazı, 1200 × 760 oran ve panel konumu görüntüyle doğrulanmalı. Dinamik dokunun maliyetini ölç. |
+| Ses | Prototip sessizdir. Yeni oyun içeriği seçmeden aygıtsız test sesi, durdurma ve sessiz açılışı doğrula. |
+| Ölçüm | Aynı görev, girdi dizisi, çözünürlük, aygıt ve profilde kare sürelerini karşılaştır. Beklemede çizilmeyen kareleri ayrı say. |
+
+## Onaylanan sonraki kilometre taşları
+
+| Hedef | Kayıt | Kabul odağı |
+|---|---|---|
+| [0.7.0](https://github.com/bigsidechannel/mathot/milestone/7) | [#20](https://github.com/bigsidechannel/mathot/issues/20) | 2D çizim, Türkçe metin, ölçeklenen arayüz |
+| [0.8.0](https://github.com/bigsidechannel/mathot/milestone/8) | [#21](https://github.com/bigsidechannel/mathot/issues/21) | Asenkron yükleme, KTX2, bellek ve süre ölçümleri |
+| [0.9.0](https://github.com/bigsidechannel/mathot/milestone/9) | [#22](https://github.com/bigsidechannel/mathot/issues/22) ve [#23](https://github.com/bigsidechannel/mathot/issues/23) | Linux ve Windows kararlılığı, gerçek GPU testi ve AMD RADV tanısı |
+| [1.0.0](https://github.com/bigsidechannel/mathot/milestone/10) | [#24](https://github.com/bigsidechannel/mathot/issues/24) | Genel API kararlılığı, geçiş ve geriye uyumluluk sözleşmesi |
+
+ECS, 3D ve görsel editör için sürüm belirlenmedi.

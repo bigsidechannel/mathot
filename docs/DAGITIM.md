@@ -57,7 +57,7 @@ Türkçe çevirisi bazı yerleşik menüleri İngilizce bırakabilir.
 4. Motoru değiştirmeden önce ve sonra aynı tüketici testlerini çalıştır.
    Sorunda önceki kurulum köküne veya kayıtlı alt modül commit'ine dön.
 
-Bu adımlar bağımsız örnek içindir. Yörünge Lab geçişi ayrı bir karardır.
+Bu adımlar bağımsız örnek içindir. Yörünge Lab için [ayrı alt modül geçişi](YOL_HARITASI.md) başladı.
 
 ## 0.5.0 doğrulama sonuçları
 

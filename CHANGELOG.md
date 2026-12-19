@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #18 İlk oyun bağlantısı ve 0.6.0–1.0.0 planı belgelendi.
+  Motor API’si değişmediği için v0.5.0 korunuyor.
+
 ## 0.5.0 — 2026-12-20
 
 Sahne, arayüz ve geliştirici API'leri eklendiği için orta sürüm artırıldı.

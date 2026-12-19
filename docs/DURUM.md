@@ -12,7 +12,7 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 - [v0.5.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
   `0db8e70` ile yayımlandı. #1–#17 ve beş kilometre taşı kapalı.
-  Açık iş ve çevrimdışı kayıt yok. Yeni hedefi kullanıcı belirleyecek.
+  İlk plan tamamlandı. Yeni [0.6.0–1.0.0 planı](YOL_HARITASI.md) onaylandı.
   [Sürüm CI sonuçları](https://github.com/bigsidechannel/mathot/actions/runs/50545291433)
   8/8 geçti. [Platform sonuçları ve paketler](DAGITIM.md).
 
@@ -37,9 +37,18 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 - Açık ve kapalı kayıtları GitHub üzerinden doğrula.
 - [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab) ayrı özel
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
-  Cairo ve Vulkan kullanıyor. mathot henüz oyuna bağlanmadı.
+  Cairo ve Vulkan kullanıyor. İlk motor bağlantısı oyun commit’i `b74820c` içinde.
 
-## 0.5.0 · Kayıtlı kapsamın sonu
+## Sıradaki iş · 0.6.0 entegrasyonu
+
+[mathot #18](https://github.com/bigsidechannel/mathot/issues/18) ve
+[oyun #5](https://github.com/bigsidechannel/yorunge-lab/issues/5) kapsamında
+v0.5.0 sabitlendi. Temiz klon ve iki sunum ortamının sonuçları
+[yol haritasında](YOL_HARITASI.md). Sırada [oyun #6](https://github.com/bigsidechannel/yorunge-lab/issues/6)
+var. Oyunun kendi deposunda kuralları, önkoşulları ve yorumları oku.
+Motor tarafında #19 için oyun #8 sonuçlarını bekle.
+
+## 0.5.0 · İlk planın kapanışı
 
 - [#15 sahne ve arayüz](../src/scene/README.md) ve
   [#16 konsol ve Tracy](../src/debug/README.md) kapalı. Son ölçümde 443
@@ -51,8 +60,7 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   Doxygen 1.18.0 ile 13 başlık ve 82 işlev doğrulandı.
 - GitHub'daki Linux ve Windows arşivleri, HTML belgeleri ve SHA256SUMS
   dosyası yerel özetlerle eşleşti. Sürüm etiketinden temiz Linux kurulumu
-  ve tüketici testi tekrar geçti. Yol haritasındaki adaylar ve oyun geçişi
-  için yeni kullanıcı kararı gerekir.
+  ve tüketici testi tekrar geçti.
 
 ## Oturum kontrolü
 
@@ -61,7 +69,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 17 --repo bigsidechannel/mathot --comments
+gh issue view 6 --repo bigsidechannel/yorunge-lab --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 
