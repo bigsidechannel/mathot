@@ -58,8 +58,8 @@ Bağımsız sahne örneği, kalite ölçümleri ve ayrı tüketici projesi doğr
 
 ## [0.6.0 · Yörünge Lab entegrasyonu](https://github.com/bigsidechannel/mathot/milestone/6)
 
-İlk oyun test edilmiş v0.5.0 etiketinden başlar. 0.6.0, geçişte gerekli
-motor işlerinin hedefidir. Oyun kodu ve Git alt modülü oyun deposunda kalır.
+İlk oyun v0.5.0 ile doğrulandı. 0.6.0 kilometre taşı [sürüm kararı](#uyum)
+ile tamamlandı. Oyun kodu ve Git alt modülü oyun deposunda kalır.
 
 | Sıra | Kayıt | Doğrulama |
 |---|---|---|
@@ -138,6 +138,33 @@ sayıları eşleşti. Doku yükleme dahil mathot hazırlık medyanı 3,039 ms.
 Normal döngünün 16 ms beklemesi ölçüm dışında. Sonuçlar tek sahne
 ve aygıtla sınırlı. [#19](https://github.com/bigsidechannel/mathot/issues/19)
 uyumluluk, eksikler ve sürüm kararını kapsar.
+
+<a id="uyum"></a>
+### #19 · Uyumluluk ve sürüm kararı · 20 Aralık 2026
+
+[Oyun #8](https://github.com/bigsidechannel/yorunge-lab/issues/8) kapandı.
+[Oyun 56c8007](https://github.com/bigsidechannel/yorunge-lab/tree/56c8007)
+içindeki `external/mathot` ve uzak v0.5.0 etiketi aynı commit'i gösteriyor
+(`0db8e70822369ec4ce4f0ad6610b79671d06ec6f`). Motor deposunda
+`git diff --name-only v0.5.0..41f6ecc` yalnız belgeleri listeliyor.
+Genel API, çalışma zamanı ve dağıtım paketi değişmedi. [Sürüm politikasına](SURUMLER.md)
+göre **v0.5.0 korunur**. 0.6.0 entegrasyon hedefi için yeni etiket,
+paket veya oyun alt modülü güncellemesi gerekmiyor. Sonraki motor
+sürümü, teslim edilen işlevlerin etkisine göre seçilecek.
+
+| Alan | Sonuç ve izleme |
+|---|---|
+| Girdi | Sabit fizik ve eylemler uyumlu. Ok tekrarı için oyun SDL olaylarını doğrudan tüketiyor. #4 ve #5 tek basış davranışını kapsıyor. İsteğe bağlı tekrar iletimi [#25](https://github.com/bigsidechannel/mathot/issues/25) önerisinde. |
+| Çizim | Vulkan sunumu doğrulandı. Türkçe metin ve eğrileri hâlâ Cairo çiziyor. Motorun kendi 2D çizimi ve panel denetimleri [#20](https://github.com/bigsidechannel/mathot/issues/20) kapsamında. |
+| Doku | #8 ve #10 kaynak ömrünü ve çizim sırasını kapsıyor. Sık değişen RGBA8 verisinin yeniden kullanımı [#26](https://github.com/bigsidechannel/mathot/issues/26) önerisinde. Mevcut ölçüm tek başına aktarım darboğazını kanıtlamıyor. |
+| Ses ve platform | Aygıtsız karışım doğrulandı. Oyun sessiz. Windows sanal masaüstü sonucu fiziksel GPU kapsamına girmez. Donanım doğrulaması [#22](https://github.com/bigsidechannel/mathot/issues/22), RADV X11 sorunu [#23](https://github.com/bigsidechannel/mathot/issues/23) ile izleniyor. |
+
+Açık ve kapalı kayıtlarla yorumları taradık. #25 ve #26 bir sürüme
+atanmamış önerilerdir. Geçişte yeni bir motor hatası doğrulanmadı.
+Kapanışta Fedora 45 üzerinde motor dosya profili 14/14 ve çekirdek
+Release 7/7 geçti. Motorlu oyun Release testleri X11 llvmpipe ve
+RTX 5070 Laptop üzerinde ayrı ayrı 5/5 geçti. Her iki sürücüde üç
+karelik sunum da başarılı oldu.
 
 ## Onaylanan sonraki kilometre taşları
 

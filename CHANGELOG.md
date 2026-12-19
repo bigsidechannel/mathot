@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- #19 [Yörünge Lab uyumluluk değerlendirmesi](docs/YOL_HARITASI.md#uyum)
+  tamamlandı. 0.6.0 entegrasyon hedefinde motor kodu ve genel API
+  değişmediği için v0.5.0 korunuyor. Yeni dağıtım yapılmadı.
+
 - #18 İlk oyun bağlantısı ve 0.6.0–1.0.0 planı belgelendi.
   Motor API’si değişmediği için v0.5.0 korunuyor.
 

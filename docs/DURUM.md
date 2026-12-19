@@ -39,7 +39,15 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. İlk motor bağlantısı oyun commit’i `b74820c` içinde.
 
-## Sıradaki iş · 0.6.0 entegrasyonu
+## Sıradaki iş · 0.7.0 hedefi
+
+[Motor #20](https://github.com/bigsidechannel/mathot/issues/20) için
+[önceki kilometre taşının](https://github.com/bigsidechannel/mathot/milestone/6)
+kapanışını, açıklamayı ve yorumları doğrula. İlk küçük adım 2D çizgi
+örneğinin piksel denetimi. Eğri, Türkçe metin ve panel hizası da #20
+kapsamında. Oyun alt modülünü değiştirme.
+
+## 0.6.0 entegrasyon değerlendirmesi
 
 [mathot #18](https://github.com/bigsidechannel/mathot/issues/18) ve
 [oyun #5](https://github.com/bigsidechannel/yorunge-lab/issues/5) kapsamında
@@ -58,10 +66,9 @@ ve [sunum karşılaştırması](https://github.com/bigsidechannel/yorunge-lab/bl
 tamamlandı. Oyun sessiz kalıyor. Fedora 45 üzerinde aynı atışta süre
 medyanı SDL ile 11,889 ms, mathot ile 6,953 ms oldu.
 
-Sırada [motor #19](https://github.com/bigsidechannel/mathot/issues/19)
-var. #8 kapanışını ve #19 yorumlarını doğrula. Uyumluluğu değerlendir,
-eksikler için açık ve kapalı kayıtlarda mükerrer ara, motor sürüm kararını
-belgele. 0.6.0 kilometre taşı henüz açık.
+[Motor #19 kararı](YOL_HARITASI.md#uyum) v0.5.0 sürümünü koruyor.
+Motor kodu değişmediği için v0.6.0 etiketi oluşturulmadı. Tuş tekrarları
+ve sık güncellenen dokular için #25 ve #26 önerileri kayıtlı.
 
 ## 0.5.0 · İlk planın kapanışı
 
