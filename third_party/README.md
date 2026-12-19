@@ -21,8 +21,7 @@ tar -xOf SDL3-3.4.22.tar.gz SDL3-3.4.22/LICENSE.txt
 ```
 
 19 Aralık 2026'da Linux'ta arşiv özeti ve lisans metni doğrulandı.
-`pkg-config --modversion sdl3` çıktısı `3.4.22` oldu. Kaynaktan derleme,
-Windows doğrulaması henüz yapılmadı.
+`pkg-config --modversion sdl3` çıktısı `3.4.22` oldu. SDL kaynaktan derlenmedi.
 
 ### Lisans ve atıf
 
@@ -30,3 +29,11 @@ Windows doğrulaması henüz yapılmadı.
 ticari kullanıma izin verir. Kaynağın kökenini doğru belirt, değiştirilmiş
 kaynakları açıkça işaretle ve kaynak dağıtımlarında lisans bildirimini
 aynen koru. Ürün belgelerinde atıf isteğe bağlıdır.
+
+### Windows geliştirme paketi
+
+CI, aynı sürümün [VC arşivini](https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-VC.zip)
+indirir. SHA-256 değeri
+`8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b`.
+Çıkarılan `SDL3-3.4.22` altında `cmake` dizinini SDL3_DIR, `lib/x64`
+dizinini PATH içinde kullan. Çalıştırma sırasında SDL3.dll gerekir.

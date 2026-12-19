@@ -50,3 +50,8 @@ kapatma olayının türünü doğrular. Her testin zaman sınırı 10 saniyedir.
   SDL olayında gördükten sonra kapatma isteği gönderir.
 - `platform.sdl_init_failure` bulunmayan bir video sürücüsü seçer.
   Başlatma hatasını, kapanış mesajını ve 1 çıkış kodunu birlikte denetler.
+- `platform.sdl_create_failure` (`--test-create-failure`) video sistemi
+  açıldıktan sonra SDL'ye birbiriyle çelişen OpenGL ve Vulkan pencere
+  bayrakları verir. SDL pencere oluşturmadan isteği reddeder. Sınama
+  grafik bağlamı gerektirmez. [Ortak hata denetimi](../../tests/sdl_failure.cmake)
+  hata veren çağrıyı, etkin alt sistem kalmadığını ve çıkış kodunu doğrular.

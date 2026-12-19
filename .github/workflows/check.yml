@@ -33,9 +33,22 @@ jobs:
       - name: Linux GCC
         if: runner.os == 'Linux'
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=gcc
+      - name: SDL3 geliştirme paketini doğrula
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = "$env:RUNNER_TEMP/SDL3.zip"
+          Invoke-WebRequest https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-VC.zip -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b') {
+            throw 'SDL3 archive hash mismatch'
+          }
+          Expand-Archive $archive "$env:RUNNER_TEMP/sdl"
+          $root = "$env:RUNNER_TEMP/sdl/SDL3-3.4.22"
+          "SDL3_DIR=$root/cmake" >> $env:GITHUB_ENV
+          "$root/lib/x64" >> $env:GITHUB_PATH
       - name: Windows Clang
         if: runner.os == 'Windows'
-        run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang -DMATHOT_CHECK_SDL=ON
       - run: cmake --build build-${{ matrix.preset }}
       - run: ctest --test-dir build-${{ matrix.preset }} --output-on-failure --no-tests=error
       - name: Genel başlık ve statik arşivi tek başına sına

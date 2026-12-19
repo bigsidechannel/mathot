@@ -87,14 +87,19 @@ static int run_window(SDL_Window *window, SDL_EventType expected) {
 
 int main(int argc, char **argv) {
   SDL_EventType expected = SDL_EVENT_FIRST;
+  SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
   if (argc == 2 && SDL_strcmp(argv[1], "--test-close") == 0) {
     expected = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
   } else if (argc == 2 && SDL_strcmp(argv[1], "--test-quit") == 0) {
     expected = SDL_EVENT_QUIT;
   } else if (argc == 2 && SDL_strcmp(argv[1], "--test-resize") == 0) {
     expected = SDL_EVENT_WINDOW_RESIZED;
+  } else if (argc == 2 && SDL_strcmp(argv[1], "--test-create-failure") == 0) {
+    // Birbirini dışlayan bayraklarla sürücüden bağımsız gerçek bir SDL hatası.
+    flags |= SDL_WINDOW_OPENGL | SDL_WINDOW_VULKAN;
   } else if (argc != 1) {
-    puts("Usage: mathot_sdl_window [--test-close|--test-quit|--test-resize]");
+    puts("Usage: mathot_sdl_window "
+         "[--test-close|--test-quit|--test-resize|--test-create-failure]");
     return EXIT_FAILURE;
   }
   int result = EXIT_FAILURE;
@@ -102,8 +107,7 @@ int main(int argc, char **argv) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     printf("SDL_Init failed: %s\n", SDL_GetError());
   } else {
-    SDL_Window *window =
-        SDL_CreateWindow("mathot", 640, 480, SDL_WINDOW_RESIZABLE);
+    SDL_Window *window = SDL_CreateWindow("mathot", 640, 480, flags);
     if (window == NULL) {
       printf("SDL_CreateWindow failed: %s\n", SDL_GetError());
     } else {

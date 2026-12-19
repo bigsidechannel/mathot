@@ -59,9 +59,11 @@ if(MATHOT_CHECK_SDL)
     add_test(NAME platform.sdl_resize COMMAND mathot_sdl_window --test-resize)
     set_tests_properties(platform.sdl_window platform.sdl_quit platform.sdl_resize PROPERTIES
       ENVIRONMENT "SDL_VIDEO_DRIVER=dummy" TIMEOUT 10)
-    add_test(NAME platform.sdl_init_failure
-      COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:mathot_sdl_window>"
-              -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sdl_init_failure.cmake")
-    set_tests_properties(platform.sdl_init_failure PROPERTIES TIMEOUT 10)
+    foreach(stage IN ITEMS init create)
+      add_test(NAME platform.sdl_${stage}_failure
+        COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:mathot_sdl_window>"
+                "-DSTAGE=${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/sdl_failure.cmake")
+      set_tests_properties(platform.sdl_${stage}_failure PROPERTIES TIMEOUT 10)
+    endforeach()
   endif()
 endif()

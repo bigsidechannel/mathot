@@ -69,7 +69,7 @@ için hazır ayarlardır. Özel profillerin Windows doğrulaması henüz yapılm
 | İş | Çalıştığı ortam | Ölçüt |
 |---|---|---|
 | Belgeler, sürüm ve biçim | Ubuntu | Bağlantılar, VERSION ve clang-format |
-| Debug ve Release | Ubuntu GCC, Windows Clang | Her yapılandırmada dört CTest testi |
+| Debug ve Release | Ubuntu GCC, Windows Clang | Çekirdek testleri ve Windows üzerinde SDL3 testleri |
 | Bağımsız tüketici | Ubuntu | Sadece genel başlıklarla arşive bağlan, VERSION çıktısını karşılaştır |
 | Statik analiz | Ubuntu Clang | clang-tidy ile clang-analyzer ve bugprone kontrolleri |
 | asan | Ubuntu Clang | Adres denetimiyle CTest |
@@ -86,7 +86,8 @@ run-clang-tidy -p build-sdl  # SDL3 denemesi yapılandırıldıysa
 ```
 
 CI varsayılan Debug derlemesinin kaynaklarını inceler. İsteğe bağlı
-[SDL3 denemesi](../src/platform/README.md) yerel olarak sınanır.
+[SDL3 denemesi](../src/platform/README.md) Linux’ta yerel, Windows x64
+üzerinde CI ile sınanır. CI pencere testleri ekransız çalışır.
 
 [Analiz ayarları](../.clang-tidy) etkin uyarıları hata sayar. Günlükte ve
 test yardımcısında sabit biçimle stderr'e yazan iki fprintf çağrısında
