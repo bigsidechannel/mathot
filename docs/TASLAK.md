@@ -51,7 +51,8 @@ kontrolü otomatik çalışacak. [Uygulama ve belgeleme kuralları](GELISTIRME.m
 
 Örnek olarak bir karede fizik adımı gerçekleşmezse tek basışın bir sonraki
 adıma ulaşması gerekir. Tek basış ile basılı tutma ayrımı bu yüzden önemlidir.
-Fizik adımının süresi, sahne geçişlerinin ayrıntıları ve TOML ayrıştırıcısı
+[Fizik adımının süresini](../src/input/README.md) çağıran seçer.
+Sahne geçişlerinin ayrıntıları ve TOML ayrıştırıcısı
 henüz seçilmedi.
 
 ## Dizinler ve bağımlılıklar
@@ -79,5 +80,5 @@ konsolu, dört derleme profili ve aşamalı GitHub kontrollerini tanımlar.
 
 ## Açık kararlar
 
-Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem API’sinin biçimi ve .pak dosyalarının iç yapısı henüz belirlenmedi. Motorun bir oyuna özel
+Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem numaralarını oyun seçer. .pak dosyalarının iç yapısı henüz belirlenmedi. Motorun bir oyuna özel
 atış, görev veya istatistik verilerini bilmemesi hedefleniyor.

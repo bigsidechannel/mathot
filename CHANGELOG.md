@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #5 Fiziksel tuşları zaman damgalarıyla [sabit adımlara](src/input/README.md)
+  dağıtan C23 arayüzü ve SDL3 Boşluk/Enter örneği.
+
 - #4 Pencere oluşturma hatasında kapanış denetimi ve Windows SDL3 testleri.
 
 - #4 pencere örneği yeniden boyutlandırılabiliyor. SDL3 boyut olayları

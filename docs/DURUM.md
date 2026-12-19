@@ -24,17 +24,14 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.2.0 kilometre taşı
 
-[#4 SDL3 pencere örneği](https://github.com/bigsidechannel/mathot/issues/4)
-için [SDL 3.4.22](../third_party/README.md) ile [pencere örneği](../src/platform/README.md)
-Fedora 45’te Wayland ve X11 üzerinde 640 × 480’den 800 × 600’e geçti.
-X11'de 820 × 520 ve 700 × 460 değişiklikleri de doğrulandı. Vulkan kullanılmadı.
-Video başlatma ve pencere oluşturma hataları ayrı ayrı sınandı.
-Linux GCC Debug 4/4, SDL3 ile Debug, Clang ASan ve UBSan 10/10 geçti.
-[Windows x64 Debug ve Release](https://github.com/bigsidechannel/mathot/actions/runs/50515404950)
-üzerinde Clang ve SDL dummy sürücüsüyle 10/10 test geçti.
-Bağımsız örnek motor API’sini değiştirmediği için sürüm 0.1.0 kaldı.
+[#5 Eylem eşleme ve sabit adım](https://github.com/bigsidechannel/mathot/issues/5)
+için [input](../src/input/README.md) testleri sıfır ve üç adımı, çoklu
+tuşları, olay sırasını ve farklı görüntü hızlarını kapsıyor.
+Linux Debug 5/5, SDL3 etkin Debug, ASan ve UBSan 12/12 geçti.
+#4 [Windows ve Linux kontrolleri](https://github.com/bigsidechannel/mathot/actions/runs/50515404950)
+tamamlandı. Yeni API 0.2.0 kilometre taşında sürümlenecek.
 
-Kontroller geçip iş kapandığında [#5](https://github.com/bigsidechannel/mathot/issues/5)
+Kontroller geçip iş kapandığında [#6](https://github.com/bigsidechannel/mathot/issues/6)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -44,7 +41,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 5 --repo bigsidechannel/mathot --comments
+gh issue view 6 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

@@ -2,6 +2,7 @@
 #define MATHOT_MATHOT_H
 
 #include <mathot/log.h>
+#include <mathot/input.h>
 
 /** @file mathot.h
  * @brief mathot kütüphanesinin genel C23 arayüzü.

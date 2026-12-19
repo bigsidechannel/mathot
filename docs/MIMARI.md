@@ -1,6 +1,7 @@
 # mathot modül mimarisi
 
 Onaylanan hedef yapı aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır.
+[Girdi ve sabit adım](../src/input/README.md) statik kütüphaneye dahildir.
 [platform örnekleri](../src/platform/README.md) ayrı hedeflerdir. Dizinler,
 ilgili modülün ilk uygulama adımında kendi README.md dosyasıyla açılır.
 Mevcut yönetim ve sürüm dosyaları korunur.
