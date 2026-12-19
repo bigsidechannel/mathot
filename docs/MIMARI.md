@@ -1,0 +1,89 @@
+# mathot modül mimarisi
+
+Onaylanan hedef yapı aşağıdadır. Şu an tasarım aşamasındayız. Dizinler,
+ilgili modülün ilk uygulama adımında kendi README.md dosyasıyla açılır.
+Mevcut yönetim ve sürüm dosyaları korunur.
+
+```text
+mathot/
+├── .github/
+├── assets/
+├── cmake/
+├── docs/
+├── examples/
+├── include/mathot/
+│   └── mathot.h
+├── src/
+│   ├── core/
+│   ├── platform/
+│   ├── memory/
+│   ├── math/
+│   ├── renderer/
+│   │   └── vulkan/
+│   ├── input/
+│   ├── audio/
+│   ├── filesystem/
+│   ├── resources/
+│   ├── scene/
+│   ├── ui/
+│   └── debug/
+├── shaders/
+├── tests/
+├── third_party/
+├── tools/
+├── AGENTS.md
+├── CHANGELOG.md
+├── CMakeLists.txt
+├── README.md
+└── VERSION
+```
+
+## Genel arayüz ve derleme
+
+Tüketici C23 kodu `#include <mathot/mathot.h>` ile başlar. Genel başlıklar
+`include/mathot/` içinde bulunur. İç başlıklar ve uygulama ayrıntıları
+`src/` altında kalır. Motor bağımsız bir statik kütüphane olarak sunulur.
+Örneğin bir tüketici örneği, motorun src dizinini eklemeden derlenmeli.
+
+Her modül ayrı bir CMake hedefi ve bağımsız testlerle yönetilir. Hedefin
+kendi derleme ayarlarını ve uygulama bağımlılıklarını PRIVATE tut.
+Tüketiciye gereken kullanım koşullarını PUBLIC veya INTERFACE ile tanımla.
+Statik kütüphane kullanan son programın bağlantı gereksinimlerini temiz
+bir tüketici projesiyle sına. Vulkan ve VMA türlerini genel API'ye çıkarma.
+
+## İlk bağımlılık planı
+
+Tablo ilk uygulama için önerilen doğrudan motor bağımlılıklarını gösterir.
+Her satır sağdaki modülleri kullanır. Ters yönde bağımlılık kurulmaz.
+Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
+
+| Modül | Kullandığı modüller | Sorumluluk |
+|---|---|---|
+| core | Yok | Sürüm, hata kodları ve günlük altyapısı |
+| math | Yok | Vektörler ve dönüşümler |
+| memory | core | Standart bellek işlemleri ve sahiplik |
+| platform | core | SDL3 penceresi, zaman ve olaylar |
+| filesystem | core, memory | Mantıksal yollar ve veri okuma |
+| input | core, platform | Girdileri eylemlere eşleme |
+| renderer | core, math, memory, platform | Çizim kuyruğu, kamera ve özel Vulkan uygulaması |
+| audio | core, memory | Ses oynatma ve miniaudio arayüzü |
+| resources | filesystem, renderer, audio | Yükleme, paylaşım ve kaynak ömrü |
+| scene | core, input, resources | Etkin sahne ve geçişler |
+| ui | renderer, input, resources | Arayüz çizimi ve kullanıcı etkileşimi |
+| debug | core | Sayaçlar, ölçüm ve geliştirici komutları |
+
+Örnek veri akışında resources dosyayı filesystem üzerinden okur ve dokuyu
+renderer ile oluşturur. Renderer çizim sırasında kendi kaynak kimliğini
+kullanır. Böylece resources modülüne geri bağımlılık oluşmaz. Benzer şekilde
+debug komutlarını uygulama kaydedebilir. Core kendi günlüğünü yazmak için
+debug modülünü başlatmak zorunda kalmaz.
+
+## Dış bağımlılıklar
+
+Üçüncü taraf içerik eklendiğinde third_party/README.md içinde her bileşen
+için kaynak bağlantısı, sabit sürüm veya commit, lisans ve atıf koşulları,
+kullanım gerekçesi, derleme kapsamı ve doğrulanan platformları kaydet.
+Güncellemede eski ve yeni sürümü karşılaştır, ilgili testleri çalıştır.
+Henüz motor bağımlılıkları indirilmedi veya sabitlenmedi.
+
+[Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)

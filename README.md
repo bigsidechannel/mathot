@@ -1,5 +1,7 @@
 # mathot
 
+[Mimari](docs/MIMARI.md) · [Yol haritası](docs/YOL_HARITASI.md) · [Kilometre taşları](https://github.com/bigsidechannel/mathot/milestones)
+
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
 
 Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.

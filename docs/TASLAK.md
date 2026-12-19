@@ -54,19 +54,11 @@ adıma ulaşması gerekir. Tek basış ile basılı tutma ayrımı bu yüzden ö
 Fizik adımının süresi, sahne geçişlerinin ayrıntıları ve TOML ayrıştırıcısı
 henüz seçilmedi.
 
-## Önerilen dizinler
+## Dizinler ve bağımlılıklar
 
-| Hedef dizin | İçerik |
-|---|---|
-| `engine/core/` | Motorun başlatılması, kapatılması ve ortak hata yönetimi |
-| `engine/platform/` | SDL3 penceresi ve işletim sistemi olayları |
-| `engine/input/` | Aygıt olaylarından üretilen girdi durumu |
-| `engine/renderer/` | Vulkan kaynakları ve ilk aşamada 2D çizim |
-| `engine/math/` | Oyunlar arasında paylaşılabilen matematik işlemleri |
-| `engine/audio/` | Ses oynatma |
-| `engine/resources/` | Varlık yükleme ve kaynak ömrü |
-| `examples/` | Oyundan bağımsız motor örnekleri |
-| `tests/`, `tools/`, `docs/` | Testler, geliştirme araçları ve belgeler |
+[Modül mimarisi](MIMARI.md) genel ve özel API ayrımını, CMake hedeflerini
+ve bağımlılık kurallarını açıklar. [Yol haritası](YOL_HARITASI.md)
+her kilometre taşını GitHub kayıtlarına bağlar.
 
 ## Yörünge Lab entegrasyonu
 

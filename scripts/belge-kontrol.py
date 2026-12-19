@@ -12,7 +12,7 @@ if not latest or latest[1] != version:
     errors.append(f'Son sürüm kaydı {version} ile uyuşmuyor.')
 if len(sys.argv) > 1 and sys.argv[1] != 'v' + version:
     errors.append('Etiket ile proje sürümü uyuşmuyor.')
-for page in [*root.glob('*.md'), *root.glob('docs/**/*.md'), *root.glob('engine/**/README.md')]:
+for page in [*root.glob('*.md'), *root.glob('docs/**/*.md'), *root.glob('src/**/README.md'), *root.glob('include/mathot/**/README.md')]:
     for link in re.findall(r'\]\(([^)]+)\)', page.read_text(encoding='utf-8')):
         target = link.split('#')[0]
         if target and '://' not in target and not (page.parent / target).is_file():

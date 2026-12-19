@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+## 0.1.0-design.7 — 2026-12-19
+
+Yedinci tasarım aşaması modül sınırlarını ve uygulama sırasını kaydeder.
+Genel başlık, modül başına CMake hedefi ve bağımlılık sürümlerini sabitleme
+kararları belgelenmiştir. Beş kilometre taşı ve 17 iş planlandı.
+Belge ve biçim denetimi mevcut. Henüz derlenebilir motor yok.
+
 ## 0.1.0-design.6 — 2026-12-19
 
 Altıncı tasarım aşaması, motorun hangi profillerde nasıl sınanacağını

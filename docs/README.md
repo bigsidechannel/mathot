@@ -3,6 +3,8 @@
 | Soru | Belge |
 |---|---|
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
+| Modüller nasıl ayrılır? | [Mimari](MIMARI.md) |
+| Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |
 | Grafik katmanı nasıl çalışacak? | [Grafik mimarisi](GRAFIK.md) |

@@ -5,6 +5,10 @@ docs/DERSLER.md ve docs/BEKLEYEN.md dosyalarını oku. Git durumunu,
 son commit'leri ve bigsidechannel/mathot GitHub Issues kayıtlarını kontrol et.
 Erişilemeyen kayıtları boş kabul etme. Başka bir sohbeti varsayma.
 
+[Mimariyi](docs/MIMARI.md) ve [yol haritasını](docs/YOL_HARITASI.md) oku.
+İş seçerken canlı GitHub kaydını, yorumları ve önkoşulları denetle.
+Tamamlanan işin test kanıtını kaydet ve ilgili kilometre taşını kontrol et.
+
 Mimariyi kullanıcı belirler. Şu an tasarım aşamasındayız. Kullanıcı uygulamaya
 geçmeyi istemeden motor kodu yazma. Her turda tek, küçük ve doğrulanabilir
 bir adım at. Oyunun kaynaklarını motor deposuna ekleme.
