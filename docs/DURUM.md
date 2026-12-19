@@ -28,14 +28,15 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. mathot henüz oyuna bağlanmadı.
 
-## Sıradaki iş · 0.4.0 kilometre taşı
+## Sıradaki iş · 0.5.0 kilometre taşı
 
-[#13 Ses ve müzik](https://github.com/bigsidechannel/mathot/issues/13)
-[PCM ve sessiz aygıt denemeleri](VARLIKLAR.md) geçti. Linux GCC Debug,
-Clang ASan ve UBSan ses ve dosya yapılandırmasında 10/10 geçti.
-0.4.0 için paket oluşturma ve okuma işi kaldı.
+[#14 Paketleme ve dağıtım](https://github.com/bigsidechannel/mathot/issues/14)
+[Paket denetimleri](PAK.md) klasör ve paket için aynı RGBA ve PCM
+sonucunu verdi. Linux dosya ve ses yapılandırması 11/11, tam grafik
+yapılandırması 26/26 geçti. #11–#13 kapalı. #14 kapandıktan sonra
+0.4.0 sürümünü yayımla.
 
-Kontroller geçip iş kapandığında [#14](https://github.com/bigsidechannel/mathot/issues/14)
+Kontroller geçip iş kapandığında [#15](https://github.com/bigsidechannel/mathot/issues/15)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -45,7 +46,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 14 --repo bigsidechannel/mathot --comments
+gh issue view 15 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

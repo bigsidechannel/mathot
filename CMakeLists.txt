@@ -153,7 +153,7 @@ if(MATHOT_FILES)
     41cedef3c1214a5bbfac750bd2017ac7ba2952429b436af50f2582decf6e29cf)
   mathot_download(toml/tomlc17.h "${toml_url}/tomlc17.h"
     29c0909092f4b23c7edce705167064f4a90548db5334b4aa2cd95d7ad801adb9)
-  mathot_module(filesystem src/filesystem/files.c src/filesystem/settings.c
+  mathot_module(filesystem src/filesystem/files.c src/filesystem/package.c src/filesystem/settings.c
     "${MATHOT_DEPS_DIR}/toml/tomlc17.c")
   target_include_directories(mathot_filesystem SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/toml")
   target_compile_definitions(mathot PUBLIC MATHOT_HAS_FILES)
@@ -163,6 +163,11 @@ if(MATHOT_FILES)
   mathot_module(resources src/resources/resources.c)
   target_include_directories(mathot_resources SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/stb")
   if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+    add_executable(mathot_package_test tests/package.c)
+    target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
+    add_test(NAME filesystem.package COMMAND Python3::Interpreter
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/package.py" "$<TARGET_FILE:mathot_package_test>")
     add_executable(mathot_resources_test tests/resources.c)
     target_link_libraries(mathot_resources_test PRIVATE mathot::mathot)
     add_test(NAME resources.image COMMAND mathot_resources_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
@@ -204,5 +209,17 @@ if(MATHOT_AUDIO)
     add_executable(mathot_audio_test tests/audio.c)
     target_link_libraries(mathot_audio_test PRIVATE mathot::mathot)
     add_test(NAME audio.playback COMMAND mathot_audio_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  endif()
+endif()
+
+if(MATHOT_BUILD_EXAMPLES AND MATHOT_GRAPHICS AND MATHOT_AUDIO)
+  add_executable(mathot_media examples/media.c)
+  target_link_libraries(mathot_media PRIVATE mathot::mathot)
+  if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND MATHOT_GPU_TESTS)
+    add_test(NAME example.media COMMAND Python3::Interpreter
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/package.py" "$<TARGET_FILE:mathot_package_test>"
+      "$<TARGET_FILE:mathot_media>")
+    set_tests_properties(example.media PROPERTIES LABELS gpu TIMEOUT 30
+      FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
   endif()
 endif()

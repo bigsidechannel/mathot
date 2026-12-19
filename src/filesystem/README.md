@@ -35,3 +35,12 @@ cmake --preset debug -B build-files -DMATHOT_FILES=ON
 cmake --build build-files
 ctest --test-dir build-files -R filesystem -V
 ```
+
+## Paketten okuma
+
+Klasör açma satırında `mt_vfs_open_package("media.pak", &files)`
+kullanmak yeterlidir. Aynı kökle ayarlar ve varlık deposu çalışır.
+Paketi kapatmadan önce depoyu bırak. [Paket biçimi](../../docs/PAK.md)
+ve [üretim komutları](../../tools/README.md) belgelendi.
+[Test](../../tests/package.c) boş dosyayı, UTF-8 yolu, eksik paket
+tanısını, bozuk kayıtları ve iki kaynağın bayt eşitliğini denetler.

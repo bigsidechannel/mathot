@@ -2,6 +2,16 @@
 
 ## Yayımlanmamış
 
+## 0.4.0 — 2026-12-19
+
+Yeni dosya, varlık ve ses API'leri için orta sürüm artırıldı. Klasör ve
+paket okuma, TOML, görsel ve aygıtsız ses testleri Linux ve Windows CI
+kapsamındadır. GPU görüntüsü ve aygıt yolu Linux'ta sınandı. Küçük,
+güvenilen paketler bütünüyle belleğe alınır.
+
+- #14 Sıkıştırmasız .pak v1, tekrarlanabilir paketleme aracı, klasörle
+  bayt, görüntü ve ses eşitliği denetimi eklendi.
+
 - #13 miniaudio ile bağımsız oynatım, döngü, ses düzeyi ve
   aygıtsız stereo karıştırma eklendi.
 

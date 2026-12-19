@@ -1,7 +1,7 @@
 # Ses, dosyalar ve varlık yönetimi
 
 Bu belge onaylanan tasarımı ve ileride sınanacak davranışları tanımlar.
-[Görsel yükleme](../src/resources/README.md) ve klasör desteği hazır. [Ses](../src/audio/README.md) hazır. Paket oluşturma bekliyor.
+[Görsel yükleme](../src/resources/README.md) ve klasör desteği hazır. [Ses](../src/audio/README.md) hazır. [Paketleme aracı](../tools/README.md) aynı kaynakları dağıtım için saklar.
 
 ## Ses ve görsel biçimleri
 
@@ -29,8 +29,7 @@ testlerinde aynı mantıksal yolu kullanır. Klasörden okuma eşzamanlıdır.
 Oyun bir varlığı örneğin `audio/launch.wav` mantıksal yoluyla ister.
 Sanal dosya sistemi (VFS) bu yolu geliştirmede açık klasörlerden,
 dağıtımda .pak paketlerinden okur. Oyun, işletim sistemine veya paketin
-diskteki yerine göre farklı yollar üretmez. Paket iç yapısı, sıkıştırma
-yöntemi ve paketleme aracı henüz seçilmedi.
+diskteki yerine göre farklı yollar üretmez. [.pak v1](PAK.md) küçük dosyaları sıkıştırmadan saklar.
 
 ## Merkezi varlık yöneticisi
 

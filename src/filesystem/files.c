@@ -16,8 +16,27 @@ char *mt_path_copy(const char *name) {
   return copy;
 }
 
+// Devam baytlarını okumadan önce sırayla denetle. NUL diziyi keser.
+static bool valid_utf8(const unsigned char *p) {
+  while (*p) {
+    unsigned lead = *p++;
+    if (lead < 0x80)
+      continue;
+    if (lead < 0xc2 || lead > 0xf4)
+      return false;
+    unsigned count = lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
+    if ((lead == 0xe0 && *p < 0xa0) || (lead == 0xed && *p >= 0xa0) ||
+        (lead == 0xf0 && *p < 0x90) || (lead == 0xf4 && *p >= 0x90))
+      return false;
+    for (unsigned i = 0; i < count; ++i)
+      if ((*p++ & 0xc0u) != 0x80)
+        return false;
+  }
+  return true;
+}
+
 bool mt_valid_path(const char *path) {
-  if (!path)
+  if (!path || !valid_utf8((const unsigned char *)path))
     return false;
   const char *start = path;
   for (const char *p = path;; ++p) {
@@ -70,6 +89,8 @@ MtResult mt_vfs_open(const char *root, MtVfs **out) {
 
 void mt_vfs_close(MtVfs *files) {
   if (files) {
+    free(files->entries);
+    mt_blob_free(&files->package);
     free(files->root);
     free(files);
   }
@@ -82,7 +103,8 @@ void mt_blob_free(MtBlob *blob) {
   }
 }
 
-MtResult mt_file_read(const char *local, MtBlob *out, const char *logical) {
+MtResult mt_file_read(const char *local, MtBlob *out, const char *logical,
+                      size_t limit) {
   FILE *file = open_file(local);
   if (!file)
     return MT_FAIL(NULL, MT_ERROR_IO, "filesystem", logical,
@@ -90,10 +112,10 @@ MtResult mt_file_read(const char *local, MtBlob *out, const char *logical) {
   long length = -1;
   if (!fseek(file, 0, SEEK_END))
     length = ftell(file);
-  if (length < 0 || (uintmax_t)length >= SIZE_MAX || fseek(file, 0, SEEK_SET)) {
+  if (length < 0 || (uintmax_t)length > limit || fseek(file, 0, SEEK_SET)) {
     fclose(file);
     return MT_FAIL(NULL, MT_ERROR_IO, "filesystem", logical,
-                   "Cannot determine file size");
+                   "Invalid or unsupported file size");
   }
   size_t size = (size_t)length;
   uint8_t *bytes = calloc(size + 1, 1);
@@ -116,6 +138,8 @@ MtResult mt_vfs_read(const MtVfs *files, const char *path, MtBlob *out) {
   if (!files || !out || !mt_valid_path(path))
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "filesystem", "read",
                    "Expected a relative path with / separators");
+  if (files->package.bytes)
+    return mt_package_read(files, path, out);
   size_t a = strlen(files->root);
   size_t b = strlen(path);
   if (a > SIZE_MAX - b - 2)
@@ -130,7 +154,7 @@ MtResult mt_vfs_read(const MtVfs *files, const char *path, MtBlob *out) {
   local[a] = '/';
   for (size_t i = 0; i <= b; ++i)
     local[a + 1 + i] = path[i];
-  MtResult result = mt_file_read(local, out, path);
+  MtResult result = mt_file_read(local, out, path, SIZE_MAX - 1);
   free(local);
   return result;
 }

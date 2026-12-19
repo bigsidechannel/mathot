@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /** @file files.h
- * @brief Klasör tabanlı mantıksal yollar ve TOML değerleri.
+ * @brief Klasör ve paket tabanlı mantıksal yollar ve TOML değerleri.
  */
 
 /** @brief Salt okunur dosya kökü. */
@@ -32,6 +32,11 @@ typedef union {
  * Başarıda out sahipliği alır. NULL, boş kök veya tahsis hatası çıktıyı korur.
  */
 MtResult mt_vfs_open(const char *root, MtVfs **out);
+/** @brief Yerel UTF-8 yoldan küçük bir .pak v1 arşivini belleğe alır.
+ * Başarıda out çağırana ait kökü alır. mt_vfs_close ile bırakılır.
+ * Geçersiz girdi, tahsis, eksik veya bozuk paket hatası çıktıyı korur.
+ */
+MtResult mt_vfs_open_package(const char *path, MtVfs **out);
 /** @brief Dosya kökünü bırakır. NULL etkisizdir. */
 void mt_vfs_close(MtVfs *files);
 /** @brief Bağıl UTF-8 yolu okur. Ayraç eğik çizgidir.

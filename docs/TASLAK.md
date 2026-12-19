@@ -71,7 +71,7 @@ Oyun entegrasyonu henüz yapılmadı.
 ## Varlıklar
 
 [Ses ve varlık tasarımı](VARLIKLAR.md) miniaudio, sanal dosya sistemi,
-merkezi varlık yönetimi ve dağıtım paketlerini kapsar.
+merkezi varlık yönetimi ve [sıkıştırmasız .pak v1](PAK.md) dağıtımını kapsar.
 
 ## Kalite ve geliştirme araçları
 

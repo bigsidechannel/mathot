@@ -15,6 +15,10 @@ Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
 ile [2D dönüşümler](src/math/README.md) statik kütüphanededir.
 [SDL3 örnekleri](src/platform/README.md) ve [Vulkan 1.3](src/renderer/README.md) isteğe bağlıdır.
 
+[Dosya, görsel ve ses](docs/VARLIKLAR.md) için `MATHOT_FILES=ON`
+ve `MATHOT_AUDIO=ON` seç. [Paketleme aracı](tools/README.md) klasörle
+aynı yolları içeren tek bir dağıtım dosyası üretir.
+
 ## Derleme ve doğrulama
 
 [Linux ve Windows profilleri](docs/KALITE.md) ile doğrulama adımları belgelenmiştir.
