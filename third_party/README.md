@@ -75,3 +75,11 @@ kopyalarla birlikte korunur. MATHOT_FILES açıkken tomlc17.c ve tomlc17.h
 [CMake içindeki SHA-256 değerleriyle](../CMakeLists.txt) doğrulanır.
 Çevrimdışı dizin `MATHOT_DEPS_DIR/toml`. Linux ve Windows dosya
 testleri aynı [ayar belgesini](../tests/fixtures/config/app.toml) okur.
+
+## stb_image 2.34
+
+[1da9ade1](https://github.com/nothings/stb/blob/1da9ade1e66195252114f5da497f244704a6c58d/stb_image.h)
+sabitlendi. İki lisans seçeneğinden [MIT](licenses/stb_image.txt) kullanılır.
+Bildirimi kopyalarda koru. CMake `MATHOT_DEPS_DIR/stb/stb_image.h` içeriğini
+SHA-256 ile doğrular. Yalnız PNG ve JPEG bellekten çözülür. Linux ve
+Windows'ta aynı küçük [test verileri](../tests/fixtures/README.md) kullanılır.

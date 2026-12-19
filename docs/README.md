@@ -8,6 +8,7 @@
 | SDL3 bağlantısı ve pencere ömrü nasıl sınanır? | [platform modülü](../src/platform/README.md) |
 | Tuşlar fizik adımına nasıl aktarılır? | [input modülü](../src/input/README.md) |
 | Mantıksal dosya ve TOML nasıl okunur? | [filesystem modülü](../src/filesystem/README.md) |
+| Görsel sahipliği ve yenileme nasıl çalışır? | [resources modülü](../src/resources/README.md) |
 | 2D dönüşümlerde birimler nelerdir? | [math modülü](../src/math/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |

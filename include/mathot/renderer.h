@@ -2,6 +2,7 @@
 #define MATHOT_RENDERER_H
 #include <mathot/window.h>
 #include <mathot/math2.h>
+#include <mathot/image.h>
 #include <stddef.h>
 
 /** @file renderer.h
@@ -50,12 +51,6 @@ MtFrameStats mt_renderer_stats(const MtRenderer *renderer);
 typedef struct {
   uint64_t id;
 } MtTexture;
-
-/** @brief Sol üstten satır sırasıyla sıkı RGBA8 sRGB piksel dizisi. */
-typedef struct {
-  unsigned width, height;
-  uint8_t *rgba;
-} MtImage;
 
 /** @brief Görseli GPU'ya kopyalar. Piksel belleği yalnız çağrıda ödünçtür.
  * Boyutlar pozitiftir. Adres en az 4 × genişlik × yükseklik bayt sunar.

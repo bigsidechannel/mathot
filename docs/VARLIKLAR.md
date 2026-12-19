@@ -1,7 +1,7 @@
 # Ses, dosyalar ve varlık yönetimi
 
 Bu belge onaylanan tasarımı ve ileride sınanacak davranışları tanımlar.
-Henüz ses kütüphanesi, yükleyici veya paket oluşturma aracı eklenmedi.
+[Görsel yükleme](../src/resources/README.md) ve klasör desteği hazır. Ses ve paket oluşturma bekliyor.
 
 ## Ses ve görsel biçimleri
 
@@ -57,3 +57,10 @@ modeli veya zamanlama stratejisi seçilmedi.
   hata sırasında korunsun ve düzeltmeden sonra yeniden başlatmadan yenilensin.
 - Aynı mantıksal yolu Linux ve Windows'ta klasörden ve paketten aç.
   Dört durumda da aynı varlık okunmalı. Eksik dosyada ilgili yol bildirilmeli.
+
+## #12 · Görsel doğrulaması
+
+Linux Clang ASan ve UBSan ile sahiplik ve yenileme testleri geçti.
+Fedora 45 X11 üzerinde RTX 5070 Laptop ve llvmpipe ile mavi, kırmızı,
+yeşil kanal denetimleri yapıldı. Geçersiz içerik önceki piksel adresini
+korudu ve düzeltme yalnız bir yenileme sayıldı.

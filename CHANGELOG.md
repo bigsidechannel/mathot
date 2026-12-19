@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #12 Paylaşılan ikili içerik, PNG ve JPEG çözme, sahip kimlikleri
+  ve bozuk yenilemede son görüntüyü koruma eklendi.
+
 - #11 Mantıksal dosya sistemi, tomlc17 R261116 ile tür denetimli
   ayar okuma ve tanı testleri eklendi.
 
