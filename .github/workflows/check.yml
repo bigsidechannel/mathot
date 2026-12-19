@@ -1,4 +1,4 @@
-name: Çekirdek, belge ve biçim kontrolü
+name: Çekirdek kalite kontrolleri
 on:
   push:
     branches: ["**"]
@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   check:
+    name: Belgeler, sürüm ve biçim
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -14,20 +15,61 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/belge-kontrol.py
       - run: sudo apt-get update && sudo apt-get install -y clang-format-18
-      - name: Biçim ayarını ve izlenen C kaynaklarını denetle
-        run: |
-          clang-format-18 --style=file --assume-filename=sample.c --dump-config > /dev/null
-          git ls-files -z -- '*.c' '*.h' | xargs -0 -r clang-format-18 --dry-run --Werror
-      - name: C23 çekirdeğini ve örneği derle
-        run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-          cmake --build build
-          ctest --test-dir build --output-on-failure --no-tests=error
+      - name: C kaynaklarını denetle
+        run: git ls-files -z -- '*.c' '*.h' | xargs -0 -r clang-format-18 --dry-run --Werror
+
+  build:
+    name: ${{ matrix.os }} / ${{ matrix.preset }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+        preset: [debug, release]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Linux GCC
+        if: runner.os == 'Linux'
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=gcc
+      - name: Windows Clang
+        if: runner.os == 'Windows'
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang
+      - run: cmake --build build-${{ matrix.preset }}
+      - run: ctest --test-dir build-${{ matrix.preset }} --output-on-failure --no-tests=error
       - name: Genel başlık ve statik arşivi tek başına sına
+        if: runner.os == 'Linux'
         run: |
           work=$(mktemp -d)
-          cp -r include examples/version.c build/libmathot.a VERSION "$work/"
+          cp -r include examples/version.c build-${{ matrix.preset }}/libmathot.a VERSION "$work/"
           cd "$work"
           cc -std=c2x -Iinclude version.c libmathot.a -o consumer
           ./consumer > actual
           diff -u VERSION actual
+
+  analysis:
+    name: Statik analiz / clang-tidy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y clang-tidy-18
+      - run: cmake --preset debug -DCMAKE_C_COMPILER=clang-18
+      - run: git ls-files -z -- '*.c' | xargs -0 clang-tidy-18 -p build-debug
+
+  sanitizer:
+    name: Linux / ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan, ubsan]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang-18
+      - run: cmake --build build-${{ matrix.preset }}
+      - run: ctest --test-dir build-${{ matrix.preset }} --output-on-failure --no-tests=error

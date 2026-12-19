@@ -1,0 +1,4 @@
+Checks: '-*,clang-analyzer-*,bugprone-*'
+# Sabit biçimli stderr yazımlarında taşınabilir fprintf kullanıyoruz.
+WarningsAsErrors: '*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling'
+HeaderFilterRegex: '.*[\\/](include|src)[\\/].*'
