@@ -10,6 +10,12 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 20 Aralık 2026
 
+- **0.7.0** (#20) tamamlandı. 2D çizgi, çoklu doğru, kuadratik Bézier
+  eğrisi, Türkçe UTF-8 yazı ölçümü/çizimi ve hizalı panel API'leri
+  eklendi. Fedora 45 X11 NVIDIA RTX 5070 Laptop Debug 35/35, Release
+  34/34 ve llvmpipe Debug 35/35 (Khronos doğrulama + eşzamanlama) geçti.
+  CI 8/8 geçti. [GPU kanıtları](GRAFIK.md).
+
 - [v0.5.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
   `0db8e70` ile yayımlandı. #1–#17 ve beş kilometre taşı kapalı.
   İlk plan tamamlandı. Yeni [0.6.0–1.0.0 planı](YOL_HARITASI.md) onaylandı.
@@ -39,25 +45,13 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. İlk motor bağlantısı oyun commit’i `b74820c` içinde.
 
-## Sıradaki iş · 0.7.0 hedefi
+## Sıradaki iş · 0.8.0 hedefi
 
-[Motor #20](https://github.com/bigsidechannel/mathot/issues/20) kapsamındaki
-tüm geliştirme ve doğrulama adımları tamamlandı:
-- 2D çizgi (`MtLine2`, `mt_renderer_lines`), açık/kapalı çoklu doğru
-  (`MtPolyline2`, `mt_renderer_polyline`) ve kuadratik Bézier eğrisi
-  (`MtCurve2`, `mt_renderer_curve`) ile [çizgi](../tests/lines.c) ve
-  [eğri](../tests/curves.c) piksel testleri.
-- Türkçe UTF-8 yazı ölçümü/çizimi (`mt_ui_text_measure`, `mt_ui_text`),
-  dokusuz renkli dikdörtgen (`mt_ui_rect`) ve hizalı panel yerleştirme
-  (`MtAlign`, `mt_ui_anchor_rect`) ile [yerleşim](../tests/ui_layout.c) ve
-  [yazı/panel](../tests/ui_text.c) testleri.
-- Fedora 45 X11: NVIDIA RTX 5070 Laptop Debug 35/35, Release 34/34 ve
-  llvmpipe Debug 35/35 (Khronos doğrulama + eşzamanlama); çekirdek Debug
-  9/9, dosya/ses 15/15, `clang-tidy` (Debug ve grafik) ve `belge-kontrol.py`
-  geçti.
-
-Sıradaki adım: CI doğrulaması ardından `0.7.0` sürüm hazırlığı, `#20` ve
-`0.7.0` kilometre taşı kapanışı, ardından `0.8.0` (`#21`) başlangıcı.
+[Motor #21](https://github.com/bigsidechannel/mathot/issues/21) kapsamında
+asenkron yükleme, KTX2 desteği, hatalı içerik ve iptal davranışı ile yükleme
+süresi ve tepe bellek ölçümleri yapılacak. İlk küçük adım: KTX2 başlık/veri
+çözücüsü (`resources` modülü) ve hatalı içerik testleri. Oyun alt modülünü
+değiştirme.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 

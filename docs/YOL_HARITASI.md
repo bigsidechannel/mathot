@@ -170,7 +170,7 @@ karelik sunum da başarılı oldu.
 
 | Hedef | Kayıt | Kabul odağı |
 |---|---|---|
-| [0.7.0](https://github.com/bigsidechannel/mathot/milestone/7) | [#20](https://github.com/bigsidechannel/mathot/issues/20) | 2D çizim, Türkçe metin, ölçeklenen arayüz |
+| [0.7.0](https://github.com/bigsidechannel/mathot/milestone/7) | [#20](https://github.com/bigsidechannel/mathot/issues/20) (tamamlandı) | 2D çizgi/eğri, Türkçe UTF-8 yazı, hizalı panel ve piksel denetimi |
 | [0.8.0](https://github.com/bigsidechannel/mathot/milestone/8) | [#21](https://github.com/bigsidechannel/mathot/issues/21) | Asenkron yükleme, KTX2, bellek ve süre ölçümleri |
 | [0.9.0](https://github.com/bigsidechannel/mathot/milestone/9) | [#22](https://github.com/bigsidechannel/mathot/issues/22) ve [#23](https://github.com/bigsidechannel/mathot/issues/23) | Linux ve Windows kararlılığı, gerçek GPU testi ve AMD RADV tanısı |
 | [1.0.0](https://github.com/bigsidechannel/mathot/milestone/10) | [#24](https://github.com/bigsidechannel/mathot/issues/24) | Genel API kararlılığı, geçiş ve geriye uyumluluk sözleşmesi |

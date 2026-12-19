@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 0.7.0 — 2026-12-20
+
+Yeni 2D çizgi, çoklu doğru, kuadratik Bézier eğrisi, Türkçe UTF-8 yazı ve
+hizalı panel API'leri eklendiği için orta sürüm artırıldı. 0.6.0 entegrasyon
+kilometre taşında motor kodu değişmediği için v0.6.0 etiketi oluşturulmadı.
+Linux GCC, Windows Clang, ASan, UBSan, clang-tidy-18 ve Doxygen CI üzerinde;
+Vulkan 1.3 piksel testleri Fedora 45 X11'de NVIDIA RTX 5070 Laptop ve
+llvmpipe üzerinde doğrulandı. Windows fiziksel GPU testi yapılmadı.
+
 - #20 Türkçe UTF-8 yazı ölçümü/çizimi (`mt_ui_text_measure`, `mt_ui_text`),
   dokusuz panel (`mt_ui_rect`), hizalı yerleşim (`MtAlign`,
   `mt_ui_anchor_rect`) ile çoklu pencere boyutunda piksel doğrulaması eklendi.
@@ -15,10 +24,9 @@
 
 - #19 [Yörünge Lab uyumluluk değerlendirmesi](docs/YOL_HARITASI.md#uyum)
   tamamlandı. 0.6.0 entegrasyon hedefinde motor kodu ve genel API
-  değişmediği için v0.5.0 korunuyor. Yeni dağıtım yapılmadı.
+  değişmediği için v0.5.0 korundu.
 
 - #18 İlk oyun bağlantısı ve 0.6.0–1.0.0 planı belgelendi.
-  Motor API’si değişmediği için v0.5.0 korunuyor.
 
 ## 0.5.0 — 2026-12-20
 
