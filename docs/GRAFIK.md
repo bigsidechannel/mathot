@@ -44,7 +44,43 @@ nesnelerin çizim sırasını koru. Sınama için aynı sahneyi tekil ve toplu
 çizimle karşılaştır. Görüntü aynı kalmalı ve uyumlu nesneler içeren örnekte
 çizim çağrısı sayısı düşmeli.
 
-## Sıradaki kararlar
+## 6 · Çizim kuyruğu (Render Queue)
 
-Çizim verilerini motor mu kopyalayacak, çağıran mı saklayacak?
-Kare bitmeden bırakılan bir doku kimliği için hangi davranış garanti edilecek?
+Oyun her kare için çizim isteklerini motora iletir. Motor bu istekleri
+kendi kuyruğunda toplar ve çizim sırasını koruyarak uyumlu işleri birleştirir.
+Bu kuyruk CPU tarafındaki çizim isteklerini tutar. Vulkan komutlarının
+GPU'ya gönderilmesi sonraki aşamadır.
+
+## 7 · Komut verisinin sahibi
+
+Başarılı kuyruk çağrısı dönmeden önce motor, komutu ve geçici verilerini
+kendi belleğine kopyalar. Örneğin bir çizginin noktaları geçici bir dizideyse
+yalnızca dizinin adresini saklamak yeterli olmaz. Çağıran dönüşte diziyi
+değiştirebilir veya bırakabilir. Kalıcı doku verisi her çizimde kopyalanmaz.
+Motor kaynak kimliği üzerinden ilgili kaynağı kullanımda tutar.
+
+## 8 · Ertelenmiş kaynak silme (Deferred Destruction)
+
+Oyun bir dokuyu bıraktığında kimliği yeni istekler için geçersiz olur.
+Daha önce kabul edilen çizimler geçerliliğini korur. Kaynak, hem henüz
+gönderilmemiş kuyruk kullanımları sonuçlandıktan hem de ilgili bütün GPU
+işlerinin bittiği doğrulandıktan sonra serbest bırakılır. İptal edilen
+karelerin kuyruk referansları da bırakılmalıdır.
+
+**Kabul senaryosu** — Bir doku ile çizim isteği gönder. Kare sunulmadan
+dokuyu bırak ve aynı kimlikle tekrar çizim iste. İlk çizim doğru dokuyu
+kullanmalı, ikinci istek geçersiz kimlik hatası vermeli. GPU tamamlandığında
+kaynak bir kez bırakılmalı. Aynı senaryoyu kare iptaliyle de sına.
+
+## 9 · Ortografik 2D kamera
+
+Kamera konum, yakınlaştırma ve döndürmeyi destekleyecek. Kamera hareketi
+dünya koordinatlarını ve fizik sonuçlarını değiştirmemeli. Aynı sahnede
+kamerayı taşıyıp döndürerek ve yakınlaştırmayı değiştirerek bunu doğrula.
+
+## 10 · Oyun arayüzü ve geliştirici araçları
+
+Oyun içi arayüz mathot çizim sistemiyle geliştirilecek. Ekrana sabitlenen
+öğeler dünya kamerası hareket ederken yerini korumalı. Dear ImGui ileride
+geliştirici araçları ve hata ayıklama için değerlendirilebilir. Şu anda
+bağımlılık olarak seçilmedi.

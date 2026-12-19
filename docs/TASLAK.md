@@ -77,5 +77,5 @@ statik kütüphane sunmuyor.
 
 ## Açık kararlar
 
-Eylem API’sinin biçimi ve çizim komutlarının sahipliği henüz belirlenmedi. Motorun bir oyuna özel
+Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem API’sinin biçimi, ses altyapısı ve varlıkların dosyalardan yüklenme yöntemi henüz belirlenmedi. Motorun bir oyuna özel
 atış, görev veya istatistik verilerini bilmemesi hedefleniyor.

@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 0.1.0-design.4 — 2026-12-19
+
+Dördüncü tasarım aşaması oyun ile çizim katmanı arasındaki veri ömrünü
+tanımlar. Kontroller belge ve biçim kapsamındadır. Kod henüz uygulanmadı.
+
+- Çizim kuyruğu, geçici verilerin kopyalanması ve ertelenmiş kaynak silme.
+- Ortografik 2D kamera ve motorun kendi oyun arayüzü. Dear ImGui kararı açık.
+
 ## 0.1.0-design.3 — 2026-12-19
 
 Üçüncü tasarım aşaması grafik modülünün sınırlarını ve derleme gereksinimlerini
