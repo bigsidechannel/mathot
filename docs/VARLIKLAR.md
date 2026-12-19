@@ -23,6 +23,9 @@ seslere ihtiyaç duyduğu kendi deposunda belirlenir.
 
 ## Sanal dosya sistemi ve dağıtım
 
+[Klasör ve TOML desteği](../src/filesystem/README.md) Linux ve Windows
+testlerinde aynı mantıksal yolu kullanır. Klasörden okuma eşzamanlıdır.
+
 Oyun bir varlığı örneğin `audio/launch.wav` mantıksal yoluyla ister.
 Sanal dosya sistemi (VFS) bu yolu geliştirmede açık klasörlerden,
 dağıtımda .pak paketlerinden okur. Oyun, işletim sistemine veya paketin

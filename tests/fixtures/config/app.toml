@@ -1,0 +1,7 @@
+[window]
+title = "mathot"
+width = 960
+fullscreen = false
+
+[audio]
+volume = 0.75

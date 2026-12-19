@@ -10,6 +10,9 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 19 Aralık 2026
 
+- [v0.3.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.3.0)
+  `a37a493` ile yayımlandı. #7–#10 kapalı. [GPU kanıtları](GRAFIK.md).
+
 - [v0.2.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.2.0)
   `b94ff1b` ile yayımlandı. #4–#6 ve ikinci kilometre taşı kapalı.
 
@@ -27,12 +30,12 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.4.0 kilometre taşı
 
-[#10 2D çizim kuyruğu](https://github.com/bigsidechannel/mathot/issues/10)
-[GPU testlerinde](GRAFIK.md) 19/19 geçti. Çizim sayısı 6'dan 3'e indi.
-[Örnek kare](sprites.png) gerçek X11 çıktısıdır. 0.3.0 yeni Vulkan ve
-2D arayüzlerini sunar. Grafik doğrulaması bu aşamada Linux ile sınırlı.
+[#11 Dosya sistemi ve TOML](https://github.com/bigsidechannel/mathot/issues/11)
+[dosya testlerinde](../src/filesystem/README.md) Linux GCC Debug,
+Clang ASan ve UBSan 8/8 geçti. Windows için aynı testler CI'a eklendi.
+Yeni API 0.4.0'a hazırlanıyor.
 
-Kontroller geçip iş kapandığında [#11](https://github.com/bigsidechannel/mathot/issues/11)
+Kontroller geçip iş kapandığında [#12](https://github.com/bigsidechannel/mathot/issues/12)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -42,7 +45,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 11 --repo bigsidechannel/mathot --comments
+gh issue view 12 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

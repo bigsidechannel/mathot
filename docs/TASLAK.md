@@ -52,8 +52,8 @@ kontrolü otomatik çalışacak. [Uygulama ve belgeleme kuralları](GELISTIRME.m
 Örnek olarak bir karede fizik adımı gerçekleşmezse tek basışın bir sonraki
 adıma ulaşması gerekir. Tek basış ile basılı tutma ayrımı bu yüzden önemlidir.
 [Fizik adımının süresini](../src/input/README.md) çağıran seçer.
-Sahne geçişlerinin ayrıntıları ve TOML ayrıştırıcısı
-henüz seçilmedi.
+Sahne geçişlerinin ayrıntıları
+henüz seçilmedi. Ayarlarda [tomlc17](../src/filesystem/README.md) kullanılır.
 
 ## Dizinler ve bağımlılıklar
 

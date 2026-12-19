@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #11 Mantıksal dosya sistemi, tomlc17 R261116 ile tür denetimli
+  ayar okuma ve tanı testleri eklendi.
+
 ## 0.3.0 — 2026-12-19
 
 Yeni pencere ve çizim arayüzleri nedeniyle orta sürüm artırıldı.

@@ -66,3 +66,12 @@ doğrulanan sürümü 2026.4, lisansı Apache-2.0. Vulkan SDK veya sistem
 paketinden CMake Vulkan::glslc hedefiyle bulunur. Yalnızca grafik
 derlemesi ve geliştirmede canlı yenileme için kullanılır. Araç
 dağıtılmaz. Dağıtılırsa Apache-2.0 lisansını ve bildirimleri koru.
+
+## tomlc17 R261116
+
+[CK Tan, R261116](https://github.com/cktan/tomlc17/releases/tag/R261116)
+TOML ayrıştırmasını C ile yapar. [MIT bildirimi](licenses/tomlc17.txt)
+kopyalarla birlikte korunur. MATHOT_FILES açıkken tomlc17.c ve tomlc17.h
+[CMake içindeki SHA-256 değerleriyle](../CMakeLists.txt) doğrulanır.
+Çevrimdışı dizin `MATHOT_DEPS_DIR/toml`. Linux ve Windows dosya
+testleri aynı [ayar belgesini](../tests/fixtures/config/app.toml) okur.

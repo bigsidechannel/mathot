@@ -145,3 +145,24 @@ if(MATHOT_GRAPHICS)
     endif()
   endif()
 endif()
+
+option(MATHOT_FILES "Build the virtual filesystem and TOML reader" OFF)
+if(MATHOT_FILES)
+  set(toml_url https://raw.githubusercontent.com/cktan/tomlc17/R261116/src)
+  mathot_download(toml/tomlc17.c "${toml_url}/tomlc17.c"
+    41cedef3c1214a5bbfac750bd2017ac7ba2952429b436af50f2582decf6e29cf)
+  mathot_download(toml/tomlc17.h "${toml_url}/tomlc17.h"
+    29c0909092f4b23c7edce705167064f4a90548db5334b4aa2cd95d7ad801adb9)
+  mathot_module(filesystem src/filesystem/files.c src/filesystem/settings.c
+    "${MATHOT_DEPS_DIR}/toml/tomlc17.c")
+  target_include_directories(mathot_filesystem SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/toml")
+  target_compile_definitions(mathot PUBLIC MATHOT_HAS_FILES)
+  if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    add_executable(mathot_files_test tests/files.c)
+    target_link_libraries(mathot_files_test PRIVATE mathot::mathot)
+    add_test(NAME filesystem.files COMMAND mathot_files_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+    add_test(NAME filesystem.diagnostics COMMAND "${CMAKE_COMMAND}"
+      "-DPROGRAM=$<TARGET_FILE:mathot_files_test>" "-DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/file_diagnostics.cmake")
+  endif()
+endif()

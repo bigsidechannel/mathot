@@ -4,6 +4,9 @@
 #include <mathot/log.h>
 #include <mathot/input.h>
 #include <mathot/math2.h>
+#ifdef MATHOT_HAS_FILES
+#include <mathot/files.h>
+#endif
 #ifdef MATHOT_HAS_GRAPHICS
 #include <mathot/renderer.h>
 #endif

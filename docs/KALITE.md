@@ -81,7 +81,7 @@ Linux Clang çalışma zamanı için yapılandırıldı. Statik analiz için Cla
 debug profilini oluşturduktan sonra Bash içinde aşağıdaki komutu kullan.
 
 ```sh
-run-clang-tidy -p build-debug
+run-clang-tidy -p build-debug "^$PWD/(examples|src|tests)/"
 run-clang-tidy -p build-sdl  # SDL3 denemesi yapılandırıldıysa
 ```
 
@@ -93,3 +93,12 @@ CI varsayılan Debug derlemesinin kaynaklarını inceler. İsteğe bağlı
 test yardımcısında sabit biçimle stderr'e yazan iki fprintf çağrısında
 yalnızca DeprecatedOrUnsafeBufferHandling uyarısı yerel olarak hariç tutuldu.
 Bu çağrılar hedef olarak sabit boyutlu bir bellek tamponu kullanmıyor.
+
+## Dosya testleri
+
+CI derlemelerinde `MATHOT_FILES=ON`. Linux ve Windows aynı mantıksal
+yol, tür ve [tanı testlerini](../tests/file_diagnostics.cmake) çalıştırır.
+Statik analiz derleme veritabanındaki proje kaynaklarıyla sınırlandırılır.
+Üçüncü taraf kaynakları SHA-256 ile doğrulanır. Ayar tanısındaki tek
+snprintf çağrısı için sabit biçim, 255 bayt anahtar sınırı ve 320 bayt
+hedef nedeniyle DeprecatedOrUnsafeBufferHandling yerel olarak hariçtir.
