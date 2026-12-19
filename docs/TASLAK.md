@@ -62,10 +62,10 @@ her kilometre taşını GitHub kayıtlarına bağlar.
 
 ## Yörünge Lab entegrasyonu
 
-İlk derlenebilir motor sürümünden sonra oyun, Git alt modülüyle test edilmiş
+Entegrasyon aşamasında oyun, Git alt modülüyle test edilmiş
 bir motor etiketinin commit kimliğini sabitleyecek. Alt modül referansı oyun
-deposuna aittir. Motor bağımsız derlenebilmeli. Tasarım sürümü henüz
-statik kütüphane sunmuyor.
+deposuna aittir. Motor v0.1.0 bağımsız bir statik kütüphane sunuyor.
+Oyun entegrasyonu henüz yapılmadı.
 
 ## Varlıklar
 

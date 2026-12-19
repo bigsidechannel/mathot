@@ -1,5 +1,7 @@
 # mathot
 
+**[Yeni oturumda buradan başla](docs/DURUM.md)** · Kopyalanacak mesaj, son doğrulama ve sıradaki iş.
+
 [Mimari](docs/MIMARI.md) · [Yol haritası](docs/YOL_HARITASI.md) · [Kilometre taşları](https://github.com/bigsidechannel/mathot/milestones)
 
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
