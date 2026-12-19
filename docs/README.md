@@ -7,6 +7,7 @@
 | SDL3 kaynağı nasıl doğrulanır? | [Dış bağımlılıklar](../third_party/README.md) |
 | SDL3 bağlantısı ve pencere ömrü nasıl sınanır? | [platform modülü](../src/platform/README.md) |
 | Tuşlar fizik adımına nasıl aktarılır? | [input modülü](../src/input/README.md) |
+| 2D dönüşümlerde birimler nelerdir? | [math modülü](../src/math/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |

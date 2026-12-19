@@ -22,16 +22,16 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. mathot henüz oyuna bağlanmadı.
 
-## Sıradaki iş · 0.2.0 kilometre taşı
+## Sıradaki iş · 0.3.0 kilometre taşı
 
-[#5 Eylem eşleme ve sabit adım](https://github.com/bigsidechannel/mathot/issues/5)
-için [input](../src/input/README.md) testleri sıfır ve üç adımı, çoklu
-tuşları, olay sırasını ve farklı görüntü hızlarını kapsıyor.
-Linux Debug 5/5, SDL3 etkin Debug, ASan ve UBSan 12/12 geçti.
-#4 [Windows ve Linux kontrolleri](https://github.com/bigsidechannel/mathot/actions/runs/50515404950)
-tamamlandı. Yeni API 0.2.0 kilometre taşında sürümlenecek.
+[#6 2D vektörler ve dönüşümler](https://github.com/bigsidechannel/mathot/issues/6)
+ile 0.2.0 kapsamı tamamlanıyor. [Girdi](../src/input/README.md) ve
+[2D matematik](../src/math/README.md) yeni genel işlevler eklediği için
+orta sürüm numarası arttı. Linux Debug 6/6, SDL3 etkin Debug, Clang
+ASan ve UBSan 13/13 geçti. SDL3 masaüstü X11 ve Wayland denemeleri
+Linux üzerinde yapıldı. Windows CI ekransız SDL kullanıyor.
 
-Kontroller geçip iş kapandığında [#6](https://github.com/bigsidechannel/mathot/issues/6)
+Kontroller geçip iş kapandığında [#7](https://github.com/bigsidechannel/mathot/issues/7)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -41,7 +41,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 6 --repo bigsidechannel/mathot --comments
+gh issue view 7 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

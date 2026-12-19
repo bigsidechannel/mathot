@@ -9,7 +9,9 @@
 Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
 İlk hedef 2D çizim. İleride 3D desteğine genişleyebilecek.
 
-**Çekirdek** — Sürüm bilgisi, hata kodları ve günlükleme hazır. Bu adımda SDL3, Vulkan veya editör gerekmiyor.
+**0.2.0** · Sürüm, günlük, [eylem eşleme ve sabit adım](src/input/README.md)
+ile [2D dönüşümler](src/math/README.md) statik kütüphanededir.
+[Pencere ve SDL3 örnekleri](src/platform/README.md) isteğe bağlıdır.
 
 ## Derleme ve doğrulama
 

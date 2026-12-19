@@ -25,7 +25,7 @@ veriler için arena, aynı boyuttaki nesnelerin sık oluşturulup bırakıldığ
 durumlar için havuz (pool) değerlendirilecek.
 
 **Adlandırma** — Motorun C arayüzünde aşağıdaki biçimler kullanılacak.
-Örnekler adlandırmayı gösterir. İşlev imzaları henüz belirlenmedi.
+Örnekler adlandırmayı gösterir. Uygulanan imzalar genel başlıklardadır.
 
 | Öğe | Biçim | Örnekler |
 |---|---|---|
@@ -65,7 +65,7 @@ her kilometre taşını GitHub kayıtlarına bağlar.
 
 Entegrasyon aşamasında oyun, Git alt modülüyle test edilmiş
 bir motor etiketinin commit kimliğini sabitleyecek. Alt modül referansı oyun
-deposuna aittir. Motor v0.1.0 bağımsız bir statik kütüphane sunuyor.
+deposuna aittir. Motor bağımsız bir statik kütüphane sunuyor.
 Oyun entegrasyonu henüz yapılmadı.
 
 ## Varlıklar

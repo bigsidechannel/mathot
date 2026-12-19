@@ -3,6 +3,7 @@
 
 #include <mathot/log.h>
 #include <mathot/input.h>
+#include <mathot/math2.h>
 
 /** @file mathot.h
  * @brief mathot kütüphanesinin genel C23 arayüzü.

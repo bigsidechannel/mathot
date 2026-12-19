@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 0.2.0 — 2026-12-19
+
+Yeni girdi ve 2D matematik işlevleri orta sürüm artışını gerektiriyor.
+Çekirdek tüketicisi SDL3 kurmadan derlenebilir. Fedora 45'te X11 ve
+Wayland, Windows CI'da ekransız SDL3 kullanıldı. Vulkan bu sürümde yok.
+
+- #6 [2D dönüşüm ve vektörler](src/math/README.md), sınır değerleri ve
+  sıfır vektörü için hata sözleşmesi.
+
 - #5 Fiziksel tuşları zaman damgalarıyla [sabit adımlara](src/input/README.md)
   dağıtan C23 arayüzü ve SDL3 Boşluk/Enter örneği.
 
