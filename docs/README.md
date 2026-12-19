@@ -1,0 +1,14 @@
+# mathot belge rehberi
+
+| Soru | Belge |
+|---|---|
+| Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
+| Hangi kararları aldık? | [Tasarım ve modüller](TASLAK.md) |
+| Arayüzleri nasıl belgeleyeceğiz? | [Geliştirme kuralları](GELISTIRME.md) |
+| Son sürüm ne içeriyor? | [Değişiklik günlüğü](../CHANGELOG.md) ve [sürüm kuralları](SURUMLER.md) |
+| Hangi hata nasıl önlenir? | [Dersler](DERSLER.md) ve [motor kayıtları](https://github.com/bigsidechannel/mathot/issues) |
+| GitHub'a aktarılmamış kayıt var mı? | [Bekleyenler](BEKLEYEN.md) |
+
+Bu sayfadan yeni modül belgelerine bağlantı ver. Bir kuralı tek yerde tut.
+Plan, uygulama ve doğrulama durumlarını ayırt et. Kod geldiğinde örnekleri
+ilgili testlere ve bildirimlere bağla.

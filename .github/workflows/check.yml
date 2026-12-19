@@ -1,0 +1,20 @@
+name: Belge ve biçim kontrolü
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 scripts/belge-kontrol.py
+      - run: sudo apt-get update && sudo apt-get install -y clang-format-18
+      - name: Biçim ayarını ve izlenen C kaynaklarını denetle
+        run: |
+          clang-format-18 --style=file --assume-filename=sample.c --dump-config > /dev/null
+          git ls-files -z -- '*.c' '*.h' | xargs -0 -r clang-format-18 --dry-run --Werror

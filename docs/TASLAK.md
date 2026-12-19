@@ -33,6 +33,13 @@ durumlar için havuz (pool) değerlendirilecek.
 | İşlevler | `mt_` + snake_case | `mt_window_create`, `mt_renderer_init`, `mt_texture_load` |
 | Sabitler | `MT_` + büyük harf ve alt çizgi | `MT_SUCCESS`, `MT_ERROR`, `MT_VERSION_MAJOR` |
 
+## Matematik, hata yönetimi ve kaynaklar
+
+Vektör, matris ve dönüşümleri kendimiz yazacağız. Hata kodları, ayrıntılı
+mesajlar ve merkezi günlük birlikte kullanılacak. Doku, model ve ses
+kaynaklarına kimliklerle (handle) erişilecek. Projeye özel clang-format
+kontrolü otomatik çalışacak. [Uygulama ve belgeleme kuralları](GELISTIRME.md)
+
 ## Önerilen dizinler
 
 | Hedef dizin | İçerik |

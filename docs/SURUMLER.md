@@ -1,0 +1,29 @@
+# mathot sürümleri
+
+Sürüm kaynağı [VERSION](../VERSION), geçmiş [CHANGELOG.md](../CHANGELOG.md)
+dosyasıdır. Motorun sürümü oyun sürümünden bağımsızdır.
+
+| Örnek | Ne zaman? |
+|---|---|
+| 0.1.0-design.1 | İlk belgelenmiş tasarım. Kütüphane yok. |
+| 0.1.0-design.2 | Uygulama öncesi önemli yeni tasarım aşaması gerekirse |
+| 0.1.0 | İlk derlenebilir statik kütüphane, çalışan örnek ve doğrulama testleri |
+| 0.1.1 | Mevcut sözleşmeyi koruyan hata düzeltmesi |
+| 0.2.0 | Yeni işlev veya 0.x döneminde uyumsuz arayüz değişikliği |
+| 1.0.0 | Belgelenmiş genel API için geriye uyumluluk taahhüdü |
+
+1.0 sonrasında uyumsuz API değişikliği ana sayıyı, geriye uyumlu özellik
+orta sayıyı, düzeltme son sayıyı artırır. En yüksek etkili değişiklik
+belirleyicidir. Uyumsuzluk varsa geçiş örneği ver. Her commit, yazım
+düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
+
+## Sürüm çıkarma
+
+1. Değişiklikleri Yayımlanmamış altında biriktir. Kilometre taşında VERSION
+   ve günlük başlığını birlikte güncelle. Neden bu artışın seçildiğini,
+   hangi ortamların doğrulandığını ve açık sınırlamaları yaz.
+2. Aday etiketi denetle. Örneğin `python3 scripts/belge-kontrol.py v0.1.0-design.1`.
+3. Main üzerindeki ilgili commit'in kontrolleri geçince aynı commit'e
+   açıklamalı v etiketi oluştur. Yalnız bu etiketi gönder. Uzak hedefini
+   doğrula, yayımlanmış etiketleri taşıma. Tasarım etiketini çalıştırılabilir
+   sürüm olarak tanıtma.

@@ -6,7 +6,7 @@ Prosedürel C temeli, başlangıçta standart bellek yönetimi ve
 ECS, arena ve havuz ilk sürümün kapsamı dışında.
 
 Sırada motorun uygulamaya sunduğu girdi ve çizim arayüzünü tanımlamak var.
-Yarım kod işi veya eksik varlık yok. Derleme ve CI henüz kurulmadı.
+Yarım kod işi veya eksik varlık yok. CI belgeleri ve kod biçimini denetler. Motor derlemesi henüz yok.
 
 İlk deneme önerisi, oyundan bağımsız bir SDL3 penceresinde Vulkan ile tek
 renk sunup yeniden boyutlandırmayı sınamak. Linux ve Windows sonuçlarını

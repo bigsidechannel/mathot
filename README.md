@@ -1,5 +1,7 @@
 # mathot
 
+[Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
+
 Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
 İlk hedef 2D çizim. İleride 3D desteğine genişleyebilecek.
 

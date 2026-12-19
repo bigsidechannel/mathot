@@ -21,3 +21,8 @@ dosyaları commit et ve origin'e push et. İş dalı açtıysan test ve güvenli
 birleştirmeyi kendin tamamla. Geçmişi yeniden yazma. Ana dalda
 bash scripts/senkron-kontrol.sh ile uzak commit'i ve varsa CI sonucunu
 kontrol et. Eşitleme engellenirse bekleyen işi açıkça bildir.
+
+[Belge rehberini](docs/README.md), [geliştirme kurallarını](docs/GELISTIRME.md)
+ve [sürüm geçmişini](CHANGELOG.md) oku. Belgeleri davranışla aynı adımda
+güncelle. Sürüm numarasını [politikaya](docs/SURUMLER.md) göre sen seç,
+gerekçesini kaydet ve kullanıcıya açıkla. Her push sürüm anlamına gelmez.
