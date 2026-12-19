@@ -117,6 +117,16 @@ Vulkan yükleyicisi llvmpipe (LLVM 23.1.7) seçimini kaydetti. Bu sonuç
 fiziksel Windows GPU performansını kapsamaz.
 Motor API'si ve sürümü değişmedi.
 
+### Aygıtsız ses · 20 Aralık 2026
+
+[Oyun testi](https://github.com/bigsidechannel/yorunge-lab/commit/17581cf)
+v0.5.0 test tonunu 10 ms adımlarla belleğe karıştırır. İlk sessizlik,
+iki kanalda 100 ms sinyal, durdurma ve kaynak bırakma doğrulandı.
+Fedora 45 GCC Debug ve Release ile ses testi ekransız geçti. X11
+llvmpipe ve RTX 5070 Laptop ile iki profilde de 5/5 geçti. Windows ses
+testi yapılmadı. Normal oyun ses motorunu başlatmıyor. Oyun #8 için
+karşılaştırmalı kare süreleri ve davranış raporu bekleniyor.
+
 ## Onaylanan sonraki kilometre taşları
 
 | Hedef | Kayıt | Kabul odağı |

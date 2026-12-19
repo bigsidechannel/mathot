@@ -50,9 +50,14 @@ klonda Debug ve Release 3/3 geçti. [Oyun #7](https://github.com/bigsidechannel/
 kapsamında pencere ve Vulkan sunumu mathot'a geçti. Fedora 45 X11
 üzerinde iki sürücüde 4/4 geçti. Windows 10 x64 sanal masaüstünde
 [oyun pencere testi](https://github.com/bigsidechannel/yorunge-lab/blob/main/docs/IHTIYACLAR.md)
-llvmpipe ile iki tur geçti. Sırada [oyun #8](https://github.com/bigsidechannel/yorunge-lab/issues/8)
-var. Oyunun kendi deposunda kuralları, önkoşulu ve yorumları oku.
-Motor tarafında #19 için oyun #8 sonuçlarını bekle.
+llvmpipe ile iki tur geçti. #7 kapalı.
+
+[Oyun #8](https://github.com/bigsidechannel/yorunge-lab/issues/8)
+açık. [Aygıtsız ses testi](https://github.com/bigsidechannel/yorunge-lab/commit/17581cf)
+Fedora 45 üzerinde geçti. Oyun sessiz kalıyor. Sıradaki adım oyun
+deposunda prototip ve motorlu hedefin aynı koşullarda kare sürelerini
+ve davranışlarını karşılaştırmak. Önce oradaki AGENTS.md, docs/DURUM.md
+ve #8 yorumlarını oku. Motor #19 bu ölçümleri bekliyor.
 
 ## 0.5.0 · İlk planın kapanışı
 
