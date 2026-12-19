@@ -1,7 +1,7 @@
 # mathot modül mimarisi
 
 Onaylanan hedef yapı aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır.
-[platform bağlantı denemesi](../src/platform/README.md) ayrı bir hedeftir. Dizinler,
+[platform örnekleri](../src/platform/README.md) ayrı hedeflerdir. Dizinler,
 ilgili modülün ilk uygulama adımında kendi README.md dosyasıyla açılır.
 Mevcut yönetim ve sürüm dosyaları korunur.
 
@@ -85,6 +85,6 @@ debug modülünü başlatmak zorunda kalmaz.
 için kaynak bağlantısı, sabit sürüm veya commit, lisans ve atıf koşulları,
 kullanım gerekçesi, derleme kapsamı ve doğrulanan platformları kaydet.
 Güncellemede eski ve yeni sürümü karşılaştır, ilgili testleri çalıştır.
-[SDL3 kaynak sürümü](../third_party/README.md) sabitlendi. Yalnızca isteğe bağlı bağlantı denemesinde kullanılıyor.
+[SDL3 kaynak sürümü](../third_party/README.md) sabitlendi. Yalnızca isteğe bağlı platform örneklerinde kullanılıyor.
 
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)

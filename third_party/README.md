@@ -7,7 +7,7 @@
 kaynak arşivini seçtik. Linux'ta kurulu geliştirme paketi de aynı sürümde.
 Planlanan platform modülü SDL3'ü pencere ve olay yönetimi için özel
 bağımlılık olarak kullanacak. Çekirdek SDL3 gerektirmiyor. CMake yalnızca
-[bağlantı denemesi](../src/platform/README.md) açıldığında kurulu paketi arar.
+[platform örnekleri](../src/platform/README.md) açıldığında kurulu paketi arar.
 
 ### Kaynağı edinme ve doğrulama
 
@@ -22,7 +22,7 @@ tar -xOf SDL3-3.4.22.tar.gz SDL3-3.4.22/LICENSE.txt
 
 19 Aralık 2026'da Linux'ta arşiv özeti ve lisans metni doğrulandı.
 `pkg-config --modversion sdl3` çıktısı `3.4.22` oldu. Kaynaktan derleme,
-Windows doğrulaması ve pencere testleri henüz yapılmadı.
+Windows doğrulaması henüz yapılmadı.
 
 ### Lisans ve atıf
 
