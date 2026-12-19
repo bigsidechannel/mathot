@@ -1,6 +1,10 @@
 # Projeye dönüş
 
 Tasarım görüşmesi sürüyor. İlk uygulama adımı için karar bekleniyor.
+Prosedürel C temeli, başlangıçta standart bellek yönetimi ve
+`Mt` / `mt_` / `MT_` adlandırması [taslakta](TASLAK.md) onaylandı.
+ECS, arena ve havuz ilk sürümün kapsamı dışında.
+
 Sırada motorun uygulamaya sunduğu girdi ve çizim arayüzünü tanımlamak var.
 Yarım kod işi veya eksik varlık yok. Derleme ve CI henüz kurulmadı.
 

@@ -12,6 +12,27 @@
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
 - Görsel editör ileride geliştirilecek. İlk sürümde sahneler kodla tanımlanacak.
 
+## C23 arayüzü ve bellek yönetimi
+
+**Mimari** — İlk sürüm prosedürel C işlevleriyle kullanılacak. Pencere açmak,
+girdi okumak ve çizim yapmak için bir varlık-bileşen sistemi (ECS) kurmak
+gerekmeyecek. İleride ECS desteği bu temel üzerinde ayrı bir katman olarak
+eklenebilecek.
+
+**Bellek** — Dinamik bellek için başlangıçta standart `malloc` ve `free`
+kullanılacak. İhtiyaç ortaya çıkarsa birlikte serbest bırakılan geçici
+veriler için arena, aynı boyuttaki nesnelerin sık oluşturulup bırakıldığı
+durumlar için havuz (pool) değerlendirilecek.
+
+**Adlandırma** — Motorun C arayüzünde aşağıdaki biçimler kullanılacak.
+Örnekler adlandırmayı gösterir. İşlev imzaları henüz belirlenmedi.
+
+| Öğe | Biçim | Örnekler |
+|---|---|---|
+| Türler | `Mt` + PascalCase | `MtWindow`, `MtRenderer`, `MtTexture` |
+| İşlevler | `mt_` + snake_case | `mt_window_create`, `mt_renderer_init`, `mt_texture_load` |
+| Sabitler | `MT_` + büyük harf ve alt çizgi | `MT_SUCCESS`, `MT_ERROR`, `MT_VERSION_MAJOR` |
+
 ## Önerilen dizinler
 
 | Hedef dizin | İçerik |
