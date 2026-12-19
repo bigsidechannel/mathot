@@ -44,7 +44,9 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 [mathot #18](https://github.com/bigsidechannel/mathot/issues/18) ve
 [oyun #5](https://github.com/bigsidechannel/yorunge-lab/issues/5) kapsamında
 v0.5.0 sabitlendi. Temiz klon ve iki sunum ortamının sonuçları
-[yol haritasında](YOL_HARITASI.md). Sırada [oyun #6](https://github.com/bigsidechannel/yorunge-lab/issues/6)
+[yol haritasında](YOL_HARITASI.md). [Oyun #6](https://github.com/bigsidechannel/yorunge-lab/issues/6)
+ile motorlu hedef 10 ms sabit adım ve eylem eşlemesine geçti. Temiz
+klonda Debug ve Release 3/3 geçti. Sırada [oyun #7](https://github.com/bigsidechannel/yorunge-lab/issues/7)
 var. Oyunun kendi deposunda kuralları, önkoşulları ve yorumları oku.
 Motor tarafında #19 için oyun #8 sonuçlarını bekle.
 
@@ -69,7 +71,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 6 --repo bigsidechannel/yorunge-lab --comments
+gh issue view 7 --repo bigsidechannel/yorunge-lab --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

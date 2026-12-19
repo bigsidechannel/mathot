@@ -88,6 +88,16 @@ ve Windows oyun uyumluluğu henüz ölçülmedi.
 | Ses | Prototip sessizdir. Yeni oyun içeriği seçmeden aygıtsız test sesi, durdurma ve sessiz açılışı doğrula. |
 | Ölçüm | Aynı görev, girdi dizisi, çözünürlük, aygıt ve profilde kare sürelerini karşılaştır. Beklemede çizilmeyen kareleri ayrı say. |
 
+### Girdi ve zaman · 20 Aralık 2026
+
+[Oyun bağlantısı](https://github.com/bigsidechannel/yorunge-lab/commit/4ae2463)
+v0.5.0 üzerindeki MtInput ile 10 ms adımlar kullanıyor. 4, 17, 33 ve
+50 ms kare aralıklarında 20 tur boyunca görev, engel, konum ve son
+12 kayıt doğrudan kurallarla eşleşti. Temiz klonda Fedora 45 GCC Debug
+ve Release 3/3, yerelde Clang ASan ve UBSan birlikte 3/3 geçti.
+Sunum hâlâ SDL_Renderer kullanıyor. Pencere geçişinde SDL tuş tekrarları
+korunmalı. Motorun pencere olayları tekrarları süzüyor.
+
 ## Onaylanan sonraki kilometre taşları
 
 | Hedef | Kayıt | Kabul odağı |
