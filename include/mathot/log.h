@@ -27,13 +27,13 @@ typedef enum {
 
 /** @brief Metinler yalnızca alıcı çağrısı boyunca ödünç verilir. */
 typedef struct {
-  MtLogLevel level;
-  MtResult result;
-  const char *module;
-  const char *operation;
-  const char *message;
-  const char *file;
-  int line;
+  MtLogLevel level;      /**< Önem düzeyi. */
+  MtResult result;       /**< İşlem sonucu. */
+  const char *module;    /**< Kaynak modül. */
+  const char *operation; /**< İşlem adı. */
+  const char *message;   /**< Tanı metni. */
+  const char *file;      /**< Kaynak dosya. */
+  int line;              /**< Kaynak satırı. */
 } MtLogEvent;
 
 /** @brief Olayı çağıranın iş parçacığında tüketir. */
@@ -41,9 +41,9 @@ typedef void (*MtLogSink)(const MtLogEvent *event, void *user);
 
 /** @brief Alıcı ve kullanıcı verisinin ömrünü çağıran yönetir. */
 typedef struct {
-  MtLogLevel minimum;
-  MtLogSink sink;
-  void *user;
+  MtLogLevel minimum; /**< En düşük önem düzeyi. */
+  MtLogSink sink;     /**< Eşzamanlı alıcı. */
+  void *user;         /**< Alıcının ödünç bağlamı. */
 } MtLogger;
 
 /** @brief Salt okunur, statik kod adını veya MT_ERROR_UNKNOWN döndürür. */

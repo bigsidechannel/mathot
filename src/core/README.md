@@ -53,3 +53,11 @@ core.log, example.version ve example.log testleri geçti. Linux'ta ASan
 ve UBSan ayrı çalıştırıldı. [Profil komutları](../../docs/KALITE.md)
 ve [CI sonuçları](https://github.com/bigsidechannel/mathot/actions/workflows/check.yml)
 üzerinden aynı testler izlenebilir.
+
+## Kurulu kütüphane
+
+[Dağıtım denetimi](../../docs/DAGITIM.md) CMake'in seçtiği tam sürümle
+`mt_version()` sonucunu ayrı bir C23 projesinde karşılaştırır.
+[Örnek](../../examples/consumer/main.c) genel başlığı ve kurulu hedefi
+kullanır. Sürüm değiştiğinde [örneğin sabitlediği değeri](../../examples/consumer/CMakeLists.txt)
+ve [VERSION](../../VERSION) dosyasını birlikte güncelle.

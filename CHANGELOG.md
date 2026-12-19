@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 0.5.0 — 2026-12-20
+
+Sahne, arayüz ve geliştirici API'leri eklendiği için orta sürüm artırıldı.
+Linux GCC ve Windows Clang dağıtım denemeleri dosya ve ses desteği içerir.
+Grafik ve Tracy ayrıca Linux'ta sınandı. Oyun geçişi ayrı tutuldu.
+
+- #17 Taşınabilir CMake paketi, sürümü sabitlenmiş bağımsız tüketici,
+  Doxygen HTML denetimi ve [geçiş rehberi](docs/DAGITIM.md) eklendi.
+
 - #16 Geliştirici konsolu, kare ölçümleri, yerel Tracy kaydı ve CSV
   denetimi eklendi. Release geliştirici araçlarını içermez.
 

@@ -10,7 +10,8 @@
  * Sahipliği veriyi sağlayan işlev tanımlar.
  */
 typedef struct {
-  unsigned width, height;
-  uint8_t *rgba;
+  unsigned width;  /**< Piksel genişliği. */
+  unsigned height; /**< Piksel yüksekliği. */
+  uint8_t *rgba;   /**< Sıkı RGBA8 piksel belleği. */
 } MtImage;
 #endif

@@ -11,13 +11,15 @@
 typedef struct MtResources MtResources;
 /** @brief Tek sahiplik hakkı. Değer kopyası yeni sahip oluşturmaz. */
 typedef struct {
-  uint64_t id;
+  uint64_t id; /**< Sahip kimliği, sıfır geçersiz. */
 } MtAsset;
 /** @brief Aynı yolun ikili ve çözülmüş biçimleri ayrı kaynaklardır. */
 typedef enum { MT_ASSET_BYTES, MT_ASSET_IMAGE } MtAssetKind;
 /** @brief İlk yükleme, son bırakma ve başarılı içerik değişikliği sayıları. */
 typedef struct {
-  uint64_t loaded, released, reloaded;
+  uint64_t loaded;   /**< İlk yükleme sayısı. */
+  uint64_t released; /**< Son sahip bırakma sayısı. */
+  uint64_t reloaded; /**< Başarılı yenileme sayısı. */
 } MtResourceStats;
 
 /** @brief Yaşayan dosya kökünü ödünç alır. Başarıda out yeni depoyu alır.

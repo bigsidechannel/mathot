@@ -14,15 +14,19 @@ typedef struct MtRenderer MtRenderer;
 
 /** @brief Doğrusal RGBA. Her bileşen [0, 1] aralığında. */
 typedef struct {
-  float r, g, b, a;
+  float r; /**< Kırmızı. */
+  float g; /**< Yeşil. */
+  float b; /**< Mavi. */
+  float a; /**< Opaklık. */
 } MtColor;
 
 /** @brief Sunulan toplam kare ve son kurulan yüzeyin piksel boyutları. */
 typedef struct {
-  uint64_t frames;
-  uint64_t textures_destroyed;
-  unsigned width, height;
-  unsigned draw_calls;
+  uint64_t frames;             /**< Sunulan kare toplamı. */
+  uint64_t textures_destroyed; /**< Silinen doku toplamı. */
+  unsigned width;              /**< Yüzey genişliği (piksel). */
+  unsigned height;             /**< Yüzey yüksekliği (piksel). */
+  unsigned draw_calls;         /**< Son karenin çizim sayısı. */
 } MtFrameStats;
 
 /**
@@ -49,7 +53,7 @@ MtResult mt_renderer_present(MtRenderer *renderer, MtColor clear);
 MtFrameStats mt_renderer_stats(const MtRenderer *renderer);
 /** @brief Çiziciye özel doku kimliği. Sıfır geçersizdir. */
 typedef struct {
-  uint64_t id;
+  uint64_t id; /**< Çiziciye özgü kimlik, sıfır geçersiz. */
 } MtTexture;
 
 /** @brief Görseli GPU'ya kopyalar. Piksel belleği yalnız çağrıda ödünçtür.
@@ -96,9 +100,9 @@ MtResult mt_renderer_effect(MtRenderer *renderer, bool enabled);
  * dünya birimi başına pozitif piksel sayısıdır.
  */
 typedef struct {
-  MtVec2 position;
-  float radians;
-  float zoom;
+  MtVec2 position; /**< Dünya merkez konumu. */
+  float radians;   /**< Kamera açısı (radyan). */
+  float zoom;      /**< Birim başına pozitif piksel sayısı. */
 } MtCamera2;
 
 /** @brief Merkez, pozitif boyut, saat yönünün tersine radyan ve RGBA çarpanı.
@@ -106,12 +110,12 @@ typedef struct {
  * Aksi halde merkez ve boyut dünya birimindedir.
  */
 typedef struct {
-  MtTexture texture;
-  MtVec2 center;
-  MtVec2 size;
-  MtColor tint;
-  float radians;
-  bool screen_space;
+  MtTexture texture; /**< Çiziciye ait doku. */
+  MtVec2 center;     /**< Merkezin konumu. */
+  MtVec2 size;       /**< Pozitif genişlik ve yükseklik. */
+  MtColor tint;      /**< Doğrusal renk çarpanı. */
+  float radians;     /**< Dönüş açısı (radyan). */
+  bool screen_space; /**< Ekran pikseli kullanma seçimi. */
 } MtSprite;
 
 /**

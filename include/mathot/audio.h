@@ -10,12 +10,12 @@
 typedef struct MtAudio MtAudio;
 /** @brief Tek oynatım kimliği. Sıfır geçersizdir. */
 typedef struct {
-  uint64_t id;
+  uint64_t id; /**< Oynatım kimliği, sıfır geçersiz. */
 } MtVoice;
 /** @brief Doğrusal [0,1] ses düzeyi ve sona gelince tekrar seçimi. */
 typedef struct {
-  float volume;
-  bool loop;
+  float volume; /**< Doğrusal ses düzeyi [0,1]. */
+  bool loop;    /**< Sonda yeniden başlatma seçimi. */
 } MtPlayback;
 /** @brief Varsayılan sistem çıkışı veya belleğe karıştırma. */
 typedef enum { MT_AUDIO_DEVICE, MT_AUDIO_OFFLINE } MtAudioMode;

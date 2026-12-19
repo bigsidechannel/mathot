@@ -9,16 +9,17 @@
 
 /** @brief Aynı birimde sonlu iki bileşen. */
 typedef struct {
-  float x, y;
+  float x; /**< Yatay bileşen. */
+  float y; /**< Dikey bileşen. */
 } MtVec2;
 
 /** @brief Yerel ölçek, radyan cinsinden saat yönünün tersine dönüş ve
  * dünya biriminde öteleme. Ölçek boyutsuzdur ve sıfır olabilir.
  */
 typedef struct {
-  MtVec2 scale;
-  float radians;
-  MtVec2 translation;
+  MtVec2 scale;       /**< Boyutsuz yerel ölçek. */
+  float radians;      /**< Dönüş açısı (radyan). */
+  MtVec2 translation; /**< Dünya biriminde öteleme. */
 } MtTransform2;
 
 /** @brief İki vektörün toplamını aynı birimde döndürür. Sonuç sonlu olmalı. */

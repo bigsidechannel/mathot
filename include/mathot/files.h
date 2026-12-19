@@ -15,17 +15,17 @@ typedef struct MtVfs MtVfs;
 typedef struct MtSettings MtSettings;
 /** @brief Sonuna sıfır eklenmiş ikili veri ve sıfır hariç bayt sayısı. */
 typedef struct {
-  uint8_t *bytes;
-  size_t size;
+  uint8_t *bytes; /**< Sıfır sonlandırıcılı içerik. */
+  size_t size;    /**< Sonlandırıcı hariç bayt sayısı. */
 } MtBlob;
 /** @brief Desteklenen TOML skaler türleri. */
 typedef enum { MT_INTEGER, MT_NUMBER, MT_BOOLEAN, MT_STRING } MtValueType;
 /** @brief Türü sorguda seçilen değer. Metin ayar nesnesine aittir. */
 typedef union {
-  int64_t integer;
-  double number;
-  bool boolean;
-  const char *string;
+  int64_t integer;    /**< İşaretli tam sayı. */
+  double number;      /**< Sonlu ondalık sayı. */
+  bool boolean;       /**< Mantıksal değer. */
+  const char *string; /**< Ayarlardan ödünç metin. */
 } MtValue;
 
 /** @brief Yerel UTF-8 klasör yolunu kopyalar. Dosyalar okumada açılır.

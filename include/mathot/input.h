@@ -17,21 +17,21 @@ typedef struct MtInput MtInput;
 
 /** @brief Fiziksel tuşun başlangıca göre nanosaniye cinsinden değişimi. */
 typedef struct {
-  uint64_t time_ns;
-  uint32_t key;
-  bool down;
+  uint64_t time_ns; /**< Başlangıca göre zaman (ns). */
+  uint32_t key;     /**< Fiziksel tuş kodu. */
+  bool down;        /**< Basışta doğru, bırakmada yanlış. */
 } MtKeyEvent;
 
 /** @brief Bir adımda oluşan basış sayısı ve adım sonundaki durum. */
 typedef struct {
-  unsigned presses;
-  bool held;
+  unsigned presses; /**< Adımdaki basış sayısı. */
+  bool held;        /**< Adım sonunda basılı mı? */
 } MtAction;
 
 /** @brief Tamamlanan adımın bitiş zamanı ve bağımsız eylem kopyaları. */
 typedef struct {
-  uint64_t end_ns;
-  MtAction actions[MT_ACTIONS];
+  uint64_t end_ns;              /**< Adım sonu (ns). */
+  MtAction actions[MT_ACTIONS]; /**< Eylem dizinine göre durumlar. */
 } MtStep;
 
 /**

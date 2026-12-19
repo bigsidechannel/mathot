@@ -14,7 +14,13 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/belge-kontrol.py
-      - run: sudo apt-get update && sudo apt-get install -y clang-format-18
+      - run: sudo apt-get update && sudo apt-get install -y clang-format-18 doxygen
+      - run: python3 scripts/api-belgesi.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mathot-api
+          path: build-api/html/
+          if-no-files-found: error
       - name: C kaynaklarını denetle
         run: git ls-files -z -- '*.c' '*.h' | xargs -0 -r clang-format-18 --dry-run --Werror
 
@@ -51,6 +57,20 @@ jobs:
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang -DMATHOT_CHECK_SDL=ON -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON
       - run: cmake --build build-${{ matrix.preset }}
       - run: ctest --test-dir build-${{ matrix.preset }} --output-on-failure --no-tests=error
+      - name: Linux dağıtım arşivini bağımsız C23 tüketicisiyle doğrula
+        if: runner.os == 'Linux' && matrix.preset == 'release'
+        run: python3 scripts/tuketici-kontrol.py build-release --cc gcc
+      - name: Windows dağıtım arşivini bağımsız C23 tüketicisiyle doğrula
+        if: runner.os == 'Windows' && matrix.preset == 'release'
+        run: python scripts/tuketici-kontrol.py build-release --cc clang
+      - uses: actions/upload-artifact@v4
+        if: matrix.preset == 'release'
+        with:
+          name: mathot-${{ runner.os }}
+          path: |
+            build-release/mathot-*.tar.gz
+            build-release/mathot-*.zip
+          if-no-files-found: error
       - name: Genel başlık ve statik arşivi tek başına sına
         if: runner.os == 'Linux'
         run: |

@@ -47,7 +47,7 @@ mathot/
 Tüketici C23 kodu `#include <mathot/mathot.h>` ile başlar. Genel başlıklar
 `include/mathot/` içinde bulunur. İç başlıklar ve uygulama ayrıntıları
 `src/` altında kalır. Motor bağımsız bir statik kütüphane olarak sunulur.
-Örneğin bir tüketici örneği, motorun src dizinini eklemeden derlenmeli.
+[Bağımsız tüketici](../examples/consumer/README.md) kurulu mathot::mathot hedefine bağlanır. [Dağıtım](DAGITIM.md) iç başlıkları içermez.
 
 Her modül ayrı bir CMake hedefi ve bağımsız testlerle yönetilir. Hedefin
 kendi derleme ayarlarını ve uygulama bağımlılıklarını PRIVATE tut.
@@ -70,14 +70,14 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 | filesystem | core, memory | Mantıksal yollar ve veri okuma |
 | input | core, platform | Girdileri eylemlere eşleme |
 | renderer | core, math, memory, platform | Çizim kuyruğu, kamera ve özel Vulkan uygulaması |
-| audio | core, memory | Ses oynatma ve miniaudio arayüzü |
-| resources | filesystem, renderer, audio | Yükleme, paylaşım ve kaynak ömrü |
+| audio | core, resources | Ses oynatma ve miniaudio arayüzü |
+| resources | filesystem | Yükleme, paylaşım ve kaynak ömrü |
 | scene | core, input, resources | Etkin sahne ve geçişler |
 | ui | renderer, input, resources | Arayüz çizimi ve kullanıcı etkileşimi |
 | debug | core | Sayaçlar, ölçüm ve geliştirici komutları |
 
-Örnek veri akışında resources dosyayı filesystem üzerinden okur ve dokuyu
-renderer ile oluşturur. Renderer çizim sırasında kendi kaynak kimliğini
+Uygulamada resources dosyayı filesystem üzerinden okur. Tüketici görseli
+renderer ile GPU’ya kopyalar. Ses katmanı ikili varlığın sahibini tutar. Renderer çizim sırasında kendi kaynak kimliğini
 kullanır. Böylece resources modülüne geri bağımlılık oluşmaz. Benzer şekilde
 debug komutlarını uygulama kaydedebilir. Core kendi günlüğünü yazmak için
 debug modülünü başlatmak zorunda kalmaz.

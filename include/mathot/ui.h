@@ -10,8 +10,9 @@
 typedef struct {
   unsigned count;    /**< Pozitif seçenek sayısı. */
   unsigned selected; /**< [0, count) aralığında seçili dizin. */
-  unsigned previous, next,
-      confirm; /**< [0, MT_ACTIONS) aralığında ayrı eylemler. */
+  unsigned previous; /**< Önceki seçenek eylemi. */
+  unsigned next;     /**< Sonraki seçenek eylemi. */
+  unsigned confirm;  /**< Onay eylemi. */
 } MtMenu;
 
 /** @brief Adım başına bir kez çağır. Basışlarla seçimi döngüsel ilerletir.
@@ -27,7 +28,10 @@ MtResult mt_ui_menu_step(MtMenu *menu, const MtStep *step, bool *confirmed);
 #include <mathot/renderer.h>
 /** @brief Sol üstten sağa ve aşağı piksel konumu ile pozitif boyutlar. */
 typedef struct {
-  float x, y, width, height;
+  float x;      /**< Soldan uzaklık (piksel). */
+  float y;      /**< Üstten uzaklık (piksel). */
+  float width;  /**< Genişlik (piksel). */
+  float height; /**< Yükseklik (piksel). */
 } MtRect;
 
 /** @brief Ekrana sabit bir dikdörtgeni çizim sırasına ekler.

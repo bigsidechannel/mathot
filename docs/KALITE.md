@@ -69,7 +69,8 @@ için hazır ayarlardır. Özel profillerin Windows doğrulaması henüz yapılm
 |---|---|---|
 | Belgeler, sürüm ve biçim | Ubuntu | Bağlantılar, VERSION ve clang-format |
 | Debug ve Release | Ubuntu GCC, Windows Clang | Çekirdek testleri ve Windows üzerinde SDL3 testleri |
-| Bağımsız tüketici | Ubuntu | Sadece genel başlıklarla arşive bağlan, VERSION çıktısını karşılaştır |
+| Bağımsız tüketici | Ubuntu GCC ve Windows Clang | [Release paketini aç, ayrı C23 örneğini bağla, tam sürüm, PNG ve FLAC denetle](DAGITIM.md) |
+| API belgeleri | Ubuntu | Doxygen HTML üret, genel başlık ve işlevleri doğrula |
 | Statik analiz | Ubuntu Clang | clang-tidy ile clang-analyzer ve bugprone kontrolleri |
 | asan | Ubuntu Clang | Adres denetimiyle CTest |
 | ubsan | Ubuntu Clang | Tanımsız davranışta durarak CTest |

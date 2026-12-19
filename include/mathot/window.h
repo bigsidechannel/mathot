@@ -13,9 +13,9 @@ typedef struct MtWindow MtWindow;
 
 /** @brief Pencere başlığı ve pencere birimiyle başlangıç boyutları. */
 typedef struct {
-  const char *title;
-  int width;
-  int height;
+  const char *title; /**< Çağrıda ödünç UTF-8 başlık. */
+  int width;         /**< Pencere biriminde genişlik. */
+  int height;        /**< Pencere biriminde yükseklik. */
 } MtWindowConfig;
 
 /** @brief Uygulamanın tek penceresinden alınabilen olaylar. */
@@ -32,11 +32,11 @@ typedef enum {
  * tarama kodudur. Olayla ilgisiz alanlar sıfırdır.
  */
 typedef struct {
-  MtEventType type;
-  uint64_t time_ns;
-  int width;
-  int height;
-  uint32_t key;
+  MtEventType type; /**< Olay türü. */
+  uint64_t time_ns; /**< SDL zaman tabanında nanosaniye. */
+  int width;        /**< Piksel genişliği. */
+  int height;       /**< Piksel yüksekliği. */
+  uint32_t key;     /**< Fiziksel tarama kodu. */
 } MtEvent;
 
 /**

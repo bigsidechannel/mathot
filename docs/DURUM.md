@@ -2,7 +2,7 @@
 
 ## Yeni modele verilecek mesaj
 
-> mathot deposunda AGENTS.md ve docs/DURUM.md dosyalarını oku. Yerel Git durumunu ve GitHub'daki güncel işi doğrula. Sıradaki açık işten tek bir küçük adımla devam et. Testleri, belgeleri ve GitHub eşitlemesini tamamla.
+> mathot deposunda AGENTS.md ve docs/DURUM.md dosyalarını oku. Yerel Git durumunu ve GitHub'daki güncel işi doğrula. Açık iş varsa önkoşullarını doğrulayıp tek küçük adımla devam et. Kayıtlı hedefler bittiyse yeni hedef için kullanıcı kararını bekle. Testleri, belgeleri ve GitHub eşitlemesini tamamla.
 
 Bu mesajı mathot kökünde kullan. Bu bilgisayarda dizin `~/Projects/mathot`.
 Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/bigsidechannel/mathot.git`
@@ -33,16 +33,20 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. mathot henüz oyuna bağlanmadı.
 
-## Sıradaki iş · 0.5.0 kilometre taşı
+## 0.5.0 · Kayıtlı kapsamın sonu
 
-[#16 Konsol ve Tracy](https://github.com/bigsidechannel/mathot/issues/16)
-[Tracy denemesinde](../src/debug/README.md) 443 ölçüm ve kare başına iki
-çizim doğrulandı. Hatalı PNG son görüntüyü korudu. Linux grafik profilleri
-31/31, Release 30/30 geçti. #14 ve #15 kapalı. İlk CI denemesinin
-clang-tidy 18 uyarısı için kontrol karakterleri ve UTF-8 testi eklendi.
-
-Kontroller geçip iş kapandığında [#17](https://github.com/bigsidechannel/mathot/issues/17)
-kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
+- [#15 sahne ve arayüz](../src/scene/README.md) ve
+  [#16 konsol ve Tracy](../src/debug/README.md) kapalı. Son ölçümde 443
+  kare örneği, kare başına iki çizim doğrulandı.
+- [#17](https://github.com/bigsidechannel/mathot/issues/17) son kayıttır.
+  [Dağıtım ve geçiş](DAGITIM.md) ile ayrı C23 projesini doğrula.
+  Yerelde Linux GCC Release 13/13, Clang ASan ve UBSan 14/14 geçti.
+  RTX 5070 Laptop Debug 31/31, Release 30/30, llvmpipe Debug 31/31 geçti.
+  Doxygen 1.18.0 ile 13 başlık ve 82 işlev doğrulandı.
+- Windows ve Linux sonuçları için #17 kapanış kanıtını ve
+  [v0.5.0 sürümünü](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
+  kontrol et. Beşinci kilometre taşı kapanınca kayıtlı başka hedef yok.
+  Yol haritasındaki adaylar ve oyun geçişi için yeni kullanıcı kararı gerekir.
 
 ## Oturum kontrolü
 

@@ -17,7 +17,9 @@ target_include_directories(mathot_core PRIVATE include)
 
 add_library(mathot STATIC $<TARGET_OBJECTS:mathot_core>)
 add_library(mathot::mathot ALIAS mathot)
-target_include_directories(mathot PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(mathot PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+  "$<INSTALL_INTERFACE:include>")
 target_compile_features(mathot PUBLIC c_std_23)
 
 function(mathot_module name)
@@ -246,3 +248,7 @@ if(MATHOT_BUILD_EXAMPLES AND MATHOT_GRAPHICS AND MATHOT_FILES)
 endif()
 
 include(cmake/Debug.cmake)
+
+if(PROJECT_IS_TOP_LEVEL)
+  include(cmake/Install.cmake)
+endif()

@@ -67,7 +67,7 @@ aşağıdaki yorum yalnızca biçimi gösterir, kesinleşmiş bir işlev önerme
 ```
 
 Geçerli olduğunda sahiplik, yaşam süresi, hata kodu ve önkoşulları belirt.
-Otomatik HTML üretimi ileride eklenecek. Kaynak başlıklarındaki açıklama
+HTML için [API denetimini](DAGITIM.md) çalıştır. Kaynak başlıklarındaki açıklama
 ile README'deki örnek birbirini tamamlamalı.
 
 ## Modül belgeleri
