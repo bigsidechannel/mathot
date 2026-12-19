@@ -7,7 +7,8 @@ ECS, arena ve havuz ilk sürümün kapsamı dışında.
 
 [Çalışma zamanı kararları](TASLAK.md) onaylandı. Eylem eşleme, sabit
 fizik adımı, sahne yönetimi ve TOML henüz uygulanmadı.
-Sırada 2D çizim arayüzünün sınırlarını ve çizim komutlarının ömrünü belirlemek var.
+[Grafik mimarisi](GRAFIK.md) onaylandı. Sırada kare boyunca çizim verilerinin
+ve doku kimliklerinin sahipliğini netleştirmek var.
 Yarım kod işi veya eksik varlık yok. CI belgeleri ve kod biçimini denetler. Motor derlemesi henüz yok.
 
 İlk deneme önerisi, oyundan bağımsız bir SDL3 penceresinde Vulkan ile tek

@@ -3,6 +3,7 @@
 | Soru | Belge |
 |---|---|
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
+| Grafik katmanı nasıl çalışacak? | [Grafik mimarisi](GRAFIK.md) |
 | Hangi kararları aldık? | [Tasarım ve modüller](TASLAK.md) |
 | Arayüzleri nasıl belgeleyeceğiz? | [Geliştirme kuralları](GELISTIRME.md) |
 | Son sürüm ne içeriyor? | [Değişiklik günlüğü](../CHANGELOG.md) ve [sürüm kuralları](SURUMLER.md) |

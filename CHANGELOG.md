@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 0.1.0-design.3 — 2026-12-19
+
+Üçüncü tasarım aşaması grafik modülünün sınırlarını ve derleme gereksinimlerini
+belirler. Belge ve biçim kontrolleri uygulanır. Motor henüz derlenebilir değil.
+
+- Vulkan 1.3 tabanı, ayrı grafik modülü ve VMA ile GPU belleği yönetimi.
+- C23 arayüzü korunur. VMA uygulaması C++ derleyicisi gerektirecek.
+- Derleme sırasında GLSL → SPIR-V, geliştirmede canlı yenileme ve toplu 2D çizim.
+
 ## 0.1.0-design.2 — 2026-12-19
 
 İkinci tasarım aşaması motorun çalışma zamanını tanımlar. Henüz
