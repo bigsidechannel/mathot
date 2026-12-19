@@ -38,7 +38,8 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 [#16 Konsol ve Tracy](https://github.com/bigsidechannel/mathot/issues/16)
 [Tracy denemesinde](../src/debug/README.md) 443 ölçüm ve kare başına iki
 çizim doğrulandı. Hatalı PNG son görüntüyü korudu. Linux grafik profilleri
-31/31, Release 30/30 geçti. #14 ve #15 kapalı.
+31/31, Release 30/30 geçti. #14 ve #15 kapalı. İlk CI denemesinin
+clang-tidy 18 uyarısı için kontrol karakterleri ve UTF-8 testi eklendi.
 
 Kontroller geçip iş kapandığında [#17](https://github.com/bigsidechannel/mathot/issues/17)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.

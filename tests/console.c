@@ -65,6 +65,8 @@ int main(void) {
   CHECK(strcmp(mt_console_line(c, 0), "ERROR  temporary") == 0);
   CHECK(strcmp(mt_console_line(c, 15), "LOG  entry") == 0 &&
         !mt_console_line(c, 16));
+  MT_LOG(&logger, MT_LOG_INFO, "test", "push", "a\nb\t\xc3\xa7");
+  CHECK(strcmp(mt_console_line(c, 0), "LOG  a b \xc3\xa7") == 0);
   char large[240];
   for (size_t i = 0; i < sizeof(large) - 1; ++i)
     large[i] = 'x';

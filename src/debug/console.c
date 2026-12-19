@@ -50,7 +50,9 @@ static void record(MtConsole *console, LineKind kind, const char *message) {
     line[n++] = *prefix;
   while (*message && n < CAPACITY - 1) {
     char c = *message++;
-    line[n++] = (unsigned char)c < 32 ? ' ' : c;
+    if ((unsigned char)c < 32)
+      c = ' ';
+    line[n++] = c;
   }
   // Yarım kalan UTF-8 karakterini satırın sonundan çıkar.
   if (((unsigned char)*message & 0xc0u) == 0x80u) {

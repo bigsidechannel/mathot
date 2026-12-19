@@ -37,3 +37,9 @@ regresyon kontrolünü ekle.
   Release arşivini temiz tuttu ama Tracy kaynağını yine derledi. Kaynak
   listesini de koşullandır. Temiz Release derleme günlüğünü ve simgeleri
   denetle.
+
+- #16 [ilk CI denemesinde](https://github.com/bigsidechannel/mathot/actions/runs/50544667276)
+  clang-tidy 18, iki karakterden birini seçen koşullu ifadenin `int`
+  sonucunu `char` alanına daraltmayı reddetti. Yerel sürüm 23 bu uyarıyı
+  vermedi. Dönüşüm gerektirmeyen ayrı atama kullan. [Konsol testi](../tests/console.c)
+  satır sonu ve sekmeyi boşluğa çevirirken UTF-8 baytlarını korumalı.

@@ -76,10 +76,10 @@ merkezi varlık yönetimi ve [sıkıştırmasız .pak v1](PAK.md) dağıtımın�
 
 ## Kalite ve geliştirme araçları
 
-[Test ve kalite planı](KALITE.md) CTest, hata denetimi, Tracy, geliştirici
+[Test ve kalite planı](KALITE.md) CTest, hata denetimi, geliştirici
 [konsolu ve Tracy ölçümlerini](../src/debug/README.md), dört derleme profili ve aşamalı GitHub kontrollerini tanımlar.
 
-## Açık kararlar
+## Oyun ve motor sınırı
 
-Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem numaralarını oyun seçer. .pak dosyalarının iç yapısı henüz belirlenmedi. Motorun bir oyuna özel
-atış, görev veya istatistik verilerini bilmemesi hedefleniyor.
+Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem numaralarını oyun seçer.
+Oyuna özgü atış, görev ve istatistik verileri motorun dışında kalır.
