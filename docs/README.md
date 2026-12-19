@@ -5,6 +5,7 @@
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
 | Modüller nasıl ayrılır? | [Mimari](MIMARI.md) |
 | SDL3 kaynağı nasıl doğrulanır? | [Dış bağımlılıklar](../third_party/README.md) |
+| SDL3 bağlantısı nasıl sınanır? | [platform modülü](../src/platform/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |

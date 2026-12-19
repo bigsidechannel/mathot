@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y clang-tidy-18
       - run: cmake --preset debug -DCMAKE_C_COMPILER=clang-18
-      - run: git ls-files -z -- '*.c' | xargs -0 clang-tidy-18 -p build-debug
+      - run: run-clang-tidy-18 -p build-debug
 
   sanitizer:
     name: Linux / ${{ matrix.preset }}

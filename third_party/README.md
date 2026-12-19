@@ -6,8 +6,8 @@
 [resmî sürümün](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22)
 kaynak arşivini seçtik. Linux'ta kurulu geliştirme paketi de aynı sürümde.
 Planlanan platform modülü SDL3'ü pencere ve olay yönetimi için özel
-bağımlılık olarak kullanacak. Çekirdek SDL3 gerektirmiyor. CMake henüz
-SDL3 indirmiyor veya bağlamıyor.
+bağımlılık olarak kullanacak. Çekirdek SDL3 gerektirmiyor. CMake yalnızca
+[bağlantı denemesi](../src/platform/README.md) açıldığında kurulu paketi arar.
 
 ### Kaynağı edinme ve doğrulama
 

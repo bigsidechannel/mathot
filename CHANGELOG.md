@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- #4 için isteğe bağlı SDL3 bağlantı örneği ve sürüm testi eklendi.
+
 - #4 için [SDL3 kaynak arşivi ve lisans koşulları](third_party/README.md) belgelendi.
 
 ## 0.1.0 — 2026-12-19

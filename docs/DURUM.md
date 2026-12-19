@@ -27,12 +27,14 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 [mathot #4](https://github.com/bigsidechannel/mathot/issues/4) açık ve
 önkoşulu #3 tamamlandı. [SDL 3.4.22 arşivi ve lisansı](../third_party/README.md)
-Linux'ta doğrulandı. Debug CTest 4/4 geçti. Bu adım yalnızca belge
-değişikliği olduğu için motor sürümü 0.1.0 kaldı.
+Linux'ta doğrulandı. [Bağlantı örneği](../src/platform/README.md)
+SDL 3.4.22 yazdı. Linux Debug CTest varsayılan ayarda 4/4, SDL3 açıkken
+5/5 geçti. SDL3 araması engellendiğinde açık seçenekle yapılandırma
+beklendiği gibi durdu. Windows'ta SDL3 henüz sınanmadı. Bağımsız örnek
+motor API'sini değiştirmediği için sürüm 0.1.0 kaldı.
 
-Sıradaki adım platform modülünde SDL3 bağlantısını en küçük derleme
-örneğiyle doğrulamak. Ardından pencere açma, boyut değiştirme, olay
-döngüsü ve kapatma örneğini aşamalı geliştir.
+Sıradaki adım SDL3 ile en küçük pencere açma ve kapatma örneğini
+doğrulamak. Sonra boyut değiştirme ve olay döngüsünü ekle.
 Başlatma hatasında kaynak temizliğini ve iki platformun sonuçlarını kaydet.
 Tüm kabul ölçütleri sağlanmadan #4'ü kapatma. Vulkan #7 kapsamındadır.
 Yörünge Lab #4 farklı bir bakım işidir.

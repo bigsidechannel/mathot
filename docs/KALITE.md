@@ -81,8 +81,12 @@ Linux Clang çalışma zamanı için yapılandırıldı. Statik analiz için Cla
 debug profilini oluşturduktan sonra Bash içinde aşağıdaki komutu kullan.
 
 ```sh
-git ls-files -z -- '*.c' | xargs -0 clang-tidy -p build-debug
+run-clang-tidy -p build-debug
+run-clang-tidy -p build-sdl  # SDL3 denemesi yapılandırıldıysa
 ```
+
+CI varsayılan Debug derlemesinin kaynaklarını inceler. İsteğe bağlı
+[SDL3 denemesi](../src/platform/README.md) yerel olarak sınanır.
 
 [Analiz ayarları](../.clang-tidy) etkin uyarıları hata sayar. Günlükte ve
 test yardımcısında sabit biçimle stderr'e yazan iki fprintf çağrısında
