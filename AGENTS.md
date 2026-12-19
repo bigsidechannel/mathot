@@ -1,0 +1,23 @@
+# mathot ile çalışma
+
+Türkçe çalış. Yeni oturumda README.md, docs/DURUM.md, docs/TASLAK.md,
+docs/DERSLER.md ve docs/BEKLEYEN.md dosyalarını oku. Git durumunu,
+son commit'leri ve bigsidechannel/mathot GitHub Issues kayıtlarını kontrol et.
+Erişilemeyen kayıtları boş kabul etme. Başka bir sohbeti varsayma.
+
+Mimariyi kullanıcı belirler. Şu an tasarım aşamasındayız. Kullanıcı uygulamaya
+geçmeyi istemeden motor kodu yazma. Her turda tek, küçük ve doğrulanabilir
+bir adım at. Oyunun kaynaklarını motor deposuna ekleme.
+
+Açık ve kapalı işlerde mükerrer kayıt ara. Motor hatalarını bug, somut önerileri
+enhancement etiketiyle kaydet. Çevrimdışı kayıtlar docs/BEKLEYEN.md içinde
+bekler. Kök neden ve tekrarını önleyen kontrolü docs/DERSLER.md içine yaz.
+Erişemediğin bir araç veya varlık gerekirse kullanımını, teknik biçimini,
+sürümünü, lisansını, hedef konumunu ve doğrulama yolunu kullanıcıya bildir.
+
+Değişiklikten önce git fetch origin ile karşılaştır. Çalışmayı koru.
+Tasarım kararlarını ve devri güncelle. Her adımı doğrula, yalnızca ilgili
+dosyaları commit et ve origin'e push et. İş dalı açtıysan test ve güvenli
+birleştirmeyi kendin tamamla. Geçmişi yeniden yazma. Ana dalda
+bash scripts/senkron-kontrol.sh ile uzak commit'i ve varsa CI sonucunu
+kontrol et. Eşitleme engellenirse bekleyen işi açıkça bildir.

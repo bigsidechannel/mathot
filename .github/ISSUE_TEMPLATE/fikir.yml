@@ -1,0 +1,20 @@
+name: Yeni fikir
+description: Yeni bir özellik veya deney öner
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Öneri
+      description: Geliştirici ne yapabilecek ve neden faydalı olacak?
+    validations:
+      required: true
+  - type: textarea
+    id: learning
+    attributes:
+      label: Etkilenen motor modülü
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Nasıl doğrularız?
+      description: Önerinin çalıştığını gösteren bir örnek ver.

@@ -1,0 +1,28 @@
+name: Hata bildirimi
+description: Tekrarlanabilen bir sorunu kaydet
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Tekrar adımları
+      description: Örnek uygulamayı, motor sürümünü ve kullanılan girdileri belirt.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Beklenen sonuç
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Gerçekleşen sonuç
+      description: Varsa kişisel bilgileri temizlenmiş hata çıktısını ekle.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: İşletim sistemi, GPU ve motor sürümü
