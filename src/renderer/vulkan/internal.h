@@ -61,6 +61,7 @@ struct MtRenderer {
   VkDescriptorPool descriptors;
   VkSampler sampler;
   MtGpuBuffer instances;
+  MtGpuTexture white_texture;
   VkPipelineLayout effect_layout;
   VkPipeline effect;
   char *watch_path;
@@ -111,6 +112,7 @@ MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
                       VkBufferUsageFlags usage, MtGpuBuffer *out);
 void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer);
 void mt_vk_free_textures(MtRenderer *r);
+MtResult mt_vk_upload_image(MtRenderer *r, MtImage image, MtGpuTexture *item);
 MtGpuTexture *mt_vk_texture(MtRenderer *r, MtTexture texture);
 void mt_vk_unref(MtRenderer *r, MtGpuTexture *item);
 void mt_vk_frame_release(MtRenderer *r, MtFrame *frame);

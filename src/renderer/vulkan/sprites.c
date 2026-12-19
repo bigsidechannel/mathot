@@ -18,35 +18,49 @@ static bool finite_point(MtVec2 point) {
   return isfinite(point.x) && isfinite(point.y);
 }
 
-static bool valid_sprite(const MtSprite *s) {
-  const MtColor c = s->tint;
-  return finite_point(s->center) && finite_point(s->size) && s->size.x > 0 &&
-         s->size.y > 0 && isfinite(s->radians) && c.r >= 0 && c.r <= 1 &&
-         c.g >= 0 && c.g <= 1 && c.b >= 0 && c.b <= 1 && c.a >= 0 && c.a <= 1;
+static bool valid_color(MtColor c) {
+  return c.r >= 0 && c.r <= 1 && c.g >= 0 && c.g <= 1 && c.b >= 0 && c.b <= 1 &&
+         c.a >= 0 && c.a <= 1;
 }
 
-MtResult mt_renderer_sprites(MtRenderer *r, MtCamera2 camera,
-                             const MtSprite *sprites, size_t count) {
-  if (!r || (!sprites && count) || !finite_point(camera.position) ||
-      !isfinite(camera.radians) || !isfinite(camera.zoom) || camera.zoom <= 0 ||
-      count > UINT32_MAX - r->queued.count)
-    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "sprites",
-                      "Invalid camera, renderer or array");
-  MtFrame *frame = &r->queued;
+static bool valid_camera(MtCamera2 camera) {
+  return finite_point(camera.position) && isfinite(camera.radians) &&
+         isfinite(camera.zoom) && camera.zoom > 0;
+}
+
+static bool valid_sprite(const MtSprite *s) {
+  return finite_point(s->center) && finite_point(s->size) && s->size.x > 0 &&
+         s->size.y > 0 && isfinite(s->radians) && valid_color(s->tint);
+}
+
+static MtResult reserve_jobs(MtFrame *frame, size_t count, const char *op) {
   const size_t total = count + frame->count;
   if (total > SIZE_MAX / sizeof(MtSpriteJob))
-    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "sprites", "Queue too large");
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, op, "Queue too large");
   if (total > frame->capacity) {
     size_t capacity = total;
     if (total <= UINT32_MAX / 2 && total <= SIZE_MAX / sizeof(MtSpriteJob) / 2)
       capacity = total * 2;
     MtSpriteJob *jobs = realloc(frame->jobs, capacity * sizeof(*jobs));
     if (!jobs)
-      return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "sprites",
-                        "Cannot grow sprite queue");
+      return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, op, "Cannot grow draw queue");
     frame->jobs = jobs;
     frame->capacity = (uint32_t)capacity;
   }
+  return MT_SUCCESS;
+}
+
+MtResult mt_renderer_sprites(MtRenderer *r, MtCamera2 camera,
+                             const MtSprite *sprites, size_t count) {
+  if (!r || (!sprites && count) || !valid_camera(camera) ||
+      count > UINT32_MAX - r->queued.count)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "sprites",
+                      "Invalid camera, renderer or array");
+  MtFrame *frame = &r->queued;
+  MtResult reserved = reserve_jobs(frame, count, "sprites");
+  if (reserved != MT_SUCCESS)
+    return reserved;
+  const size_t total = count + frame->count;
   // Bütün kimlikler doğrulanmadan kuyruk sayacı ve başvurular değişmez.
   for (size_t i = 0; i < count; ++i) {
     const MtSprite sprite = sprites[i];
@@ -60,6 +74,53 @@ MtResult mt_renderer_sprites(MtRenderer *r, MtCamera2 camera,
   for (size_t i = frame->count; i < total; ++i)
     ++frame->jobs[i].texture->references;
   frame->count = (uint32_t)total;
+  return MT_SUCCESS;
+}
+
+static bool line_to_sprite(const MtLine2 *line, MtSprite *out) {
+  if (!finite_point(line->start) || !finite_point(line->end) ||
+      !isfinite(line->thickness) || line->thickness <= 0 ||
+      !valid_color(line->color))
+    return false;
+  const float dx = line->end.x - line->start.x;
+  const float dy = line->end.y - line->start.y;
+  const float length = hypotf(dx, dy);
+  const MtVec2 center = {0.5f * (line->start.x + line->end.x),
+                         0.5f * (line->start.y + line->end.y)};
+  if (!isfinite(length) || !finite_point(center))
+    return false;
+  const float width = length > 0 ? length : line->thickness;
+  const float radians =
+      length > 0 ? (line->screen_space ? atan2f(-dy, dx) : atan2f(dy, dx))
+                 : 0.0f;
+  *out = (MtSprite){.center = center,
+                    .size = {width, line->thickness},
+                    .tint = line->color,
+                    .radians = radians,
+                    .screen_space = line->screen_space};
+  return true;
+}
+
+MtResult mt_renderer_lines(MtRenderer *r, MtCamera2 camera,
+                           const MtLine2 *lines, size_t count) {
+  if (!r || (!lines && count) || !valid_camera(camera) ||
+      count > UINT32_MAX - r->queued.count)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "lines",
+                      "Invalid camera, renderer or array");
+  MtFrame *frame = &r->queued;
+  MtResult reserved = reserve_jobs(frame, count, "lines");
+  if (reserved != MT_SUCCESS)
+    return reserved;
+  // Bütün çizgiler doğrulanmadan kuyruk sayacı değişmez.
+  for (size_t i = 0; i < count; ++i) {
+    MtSprite sprite = {0};
+    if (!line_to_sprite(&lines[i], &sprite))
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "lines",
+                        "Invalid endpoints, thickness or color");
+    frame->jobs[frame->count + i] =
+        (MtSpriteJob){.sprite = sprite, .camera = camera, .texture = NULL};
+  }
+  frame->count += (uint32_t)count;
   return MT_SUCCESS;
 }
 
@@ -151,8 +212,33 @@ static MtResult setup(MtRenderer *r) {
   return result;
 }
 
+static MtResult ensure_white_texture(MtRenderer *r) {
+  if (r->white_texture.view)
+    return MT_SUCCESS;
+  uint8_t pixel[] = {255, 255, 255, 255};
+  MtGpuTexture white = {0};
+  MtResult result = mt_vk_upload_image(r, (MtImage){1, 1, pixel}, &white);
+  if (result != MT_SUCCESS) {
+    if (white.view)
+      vkDestroyImageView(r->device, white.view, NULL);
+    if (white.image)
+      vmaDestroyImage(r->allocator, white.image, white.allocation);
+    return result;
+  }
+  r->white_texture = white;
+  return MT_SUCCESS;
+}
+
 static MtResult bind_textures(MtRenderer *r) {
   MtFrame *frame = &r->queued;
+  for (uint32_t i = 0; i < frame->count; ++i) {
+    if (!frame->jobs[i].texture) {
+      MtResult white = ensure_white_texture(r);
+      if (white != MT_SUCCESS)
+        return white;
+      break;
+    }
+  }
   if (frame->count > r->descriptor_count) {
     const VkDescriptorPoolSize size = {
         VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, frame->count};
@@ -176,14 +262,19 @@ static MtResult bind_textures(MtRenderer *r) {
       .pSetLayouts = &r->descriptor_layout};
   for (uint32_t i = 0; i < frame->count; ++i) {
     MtSpriteJob *job = &frame->jobs[i];
-    if (i && frame->jobs[i - 1].texture == job->texture) {
+    const MtGpuTexture *tex = job->texture ? job->texture : &r->white_texture;
+    const MtGpuTexture *prev =
+        i ? (frame->jobs[i - 1].texture ? frame->jobs[i - 1].texture
+                                        : &r->white_texture)
+          : NULL;
+    if (i && prev == tex) {
       job->descriptor = frame->jobs[i - 1].descriptor;
       continue;
     }
     MT_VK_TRY(vkAllocateDescriptorSets(r->device, &alloc, &job->descriptor));
     const VkDescriptorImageInfo image = {
         .sampler = r->sampler,
-        .imageView = job->texture->view,
+        .imageView = tex->view,
         .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     const VkWriteDescriptorSet write = {
         .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
@@ -256,4 +347,10 @@ void mt_vk_drop_sprites(MtRenderer *r) {
   vkDestroyDescriptorSetLayout(r->device, r->descriptor_layout, NULL);
   vkDestroySampler(r->device, r->sampler, NULL);
   mt_vk_free_buffer(r, &r->instances);
+  if (r->white_texture.view)
+    vkDestroyImageView(r->device, r->white_texture.view, NULL);
+  if (r->white_texture.image)
+    vmaDestroyImage(r->allocator, r->white_texture.image,
+                    r->white_texture.allocation);
+  r->white_texture = (MtGpuTexture){0};
 }

@@ -116,3 +116,27 @@ kullanımları örneklemeli tek çizimde birleşir. Doku sırası değiştirilme
 `mt_renderer_batching(renderer, false)` her sprite için ayrı çağrı yaptırır.
 [Karşılaştırma testi](../../tests/sprites.c) için
 `ctest --test-dir build-gfx -R sprites -V` çalıştır.
+
+## 2D çizgiler
+
+`mt_renderer_lines` iki nokta arasında pozitif kalınlıklı 2D çizgileri aynı
+çizim kuyruğuna kopyalar. Çizgiler dahili 1 × 1 beyaz dokuyla örneklemeli
+dörtgen olarak sunulur; bu yüzden `wideLines` cihaz özelliği gerekmez, ardışık
+çizgiler tek çizim çağrısında birleşir ve sprite'larla çağrı sırası korunur.
+
+```c
+MtCamera2 camera = {.zoom = 1};
+MtLine2 line = {.start = {-100, 0},
+                .end = {100, 0},
+                .color = {1, 0, 0, 1},
+                .thickness = 4};
+mt_renderer_lines(renderer, camera, &line, 1);
+mt_renderer_present(renderer, (MtColor){0, 0, 0, 1});
+```
+
+`screen_space` açıksa uç noktalar ve kalınlık sol üstten sağa ve aşağı piksel
+cinsindendir; aksi halde dünya birimindedir ve kamera dönüşümü uygulanır.
+Başlangıç ile bitiş aynıysa kalınlık boyutunda eksen hizalı nokta çizilir.
+Dahili beyaz doku kullanıcı doku sayaçlarını etkilemez.
+[Piksel doğrulama testi](../../tests/lines.c) için
+`ctest --test-dir build-gfx -R renderer.lines -V` çalıştır.

@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #20 Dünya ve ekran uzayında pozitif kalınlıklı, toplu çizilen 2D çizgi
+  API'si (`MtLine2`, `mt_renderer_lines`) ve piksel doğrulama testi eklendi.
+
 - #19 [Yörünge Lab uyumluluk değerlendirmesi](docs/YOL_HARITASI.md#uyum)
   tamamlandı. 0.6.0 entegrasyon hedefinde motor kodu ve genel API
   değişmediği için v0.5.0 korunuyor. Yeni dağıtım yapılmadı.

@@ -131,6 +131,30 @@ typedef struct {
 MtResult mt_renderer_sprites(MtRenderer *renderer, MtCamera2 camera,
                              const MtSprite *sprites, size_t count);
 
+/** @brief İki nokta arasında pozitif kalınlıklı 2D çizgi parçası.
+ * screen_space açıksa uç noktalar ve kalınlık sol üstten sağa ve aşağı piksel
+ * cinsindendir. Aksi halde dünya birimindedir.
+ */
+typedef struct {
+  MtVec2 start;      /**< Başlangıç noktası. */
+  MtVec2 end;        /**< Bitiş noktası. */
+  MtColor color;     /**< Doğrusal RGBA renk. */
+  float thickness;   /**< Pozitif çizgi kalınlığı. */
+  bool screen_space; /**< Ekran pikseli kullanma seçimi. */
+} MtLine2;
+
+/**
+ * @brief Çağrı dönmeden tüm 2D çizgi komutlarını ve kamerayı kopyalar.
+ * @param renderer Açık çizici.
+ * @param camera Sonlu değerler, pozitif yakınlık.
+ * @param lines Çağrı boyunca geçerli dizi. Boşsa NULL olabilir.
+ * @param count Öğe sayısı. Toplam kare sayacı uint32_t aralığında kalmalı.
+ * @return MT_SUCCESS veya geçersiz girdi ya da tahsis hatası. Hata önceki
+ * kuyruğu korur. Çizgiler sprite'larla aynı çizim sırasını koruyarak sunulur.
+ */
+MtResult mt_renderer_lines(MtRenderer *renderer, MtCamera2 camera,
+                           const MtLine2 *lines, size_t count);
+
 /** @brief Sonraki sunumlarda ardışık uyumlu komutları birleştirir.
  * Başlangıçta açık. NULL işlem yapmaz.
  */

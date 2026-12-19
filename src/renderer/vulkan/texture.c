@@ -162,6 +162,17 @@ static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
   return MT_SUCCESS;
 }
 
+MtResult mt_vk_upload_image(MtRenderer *r, MtImage image, MtGpuTexture *item) {
+  MtGpuBuffer staging = {0};
+  MtResult result =
+      mt_vk_buffer(r, (VkDeviceSize)image.width * image.height * 4,
+                   VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &staging);
+  if (result == MT_SUCCESS)
+    result = upload(r, item, staging, image);
+  mt_vk_free_buffer(r, &staging);
+  return result;
+}
+
 MtResult mt_texture_create(MtRenderer *r, MtImage image, MtTexture *out) {
   if (!r || !out || !image.rgba || !image.width || !image.height ||
       image.width > SIZE_MAX / 4 / image.height || !next_texture)
@@ -180,12 +191,7 @@ MtResult mt_texture_create(MtRenderer *r, MtImage image, MtTexture *out) {
   if (!item)
     return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "texture_create",
                       "Texture allocation failed");
-  MtGpuBuffer staging = {0};
-  result = mt_vk_buffer(r, (VkDeviceSize)image.width * image.height * 4,
-                        VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &staging);
-  if (result == MT_SUCCESS)
-    result = upload(r, item, staging, image);
-  mt_vk_free_buffer(r, &staging);
+  result = mt_vk_upload_image(r, image, item);
   if (result != MT_SUCCESS) {
     destroy_texture(r, item);
     return result;

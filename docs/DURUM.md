@@ -41,11 +41,18 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.7.0 hedefi
 
-[Motor #20](https://github.com/bigsidechannel/mathot/issues/20) için
-[önceki kilometre taşının](https://github.com/bigsidechannel/mathot/milestone/6)
-kapanışını, açıklamayı ve yorumları doğrula. İlk küçük adım 2D çizgi
-örneğinin piksel denetimi. Eğri, Türkçe metin ve panel hizası da #20
-kapsamında. Oyun alt modülünü değiştirme.
+[Motor #20](https://github.com/bigsidechannel/mathot/issues/20) kapsamındaki
+ilk küçük adım olan 2D çizgi çizimi (`MtLine2` ve `mt_renderer_lines`) ve
+[piksel doğrulama testi](../tests/lines.c) tamamlandı. Fedora 45 X11 üzerinde
+NVIDIA RTX 5070 Laptop Debug 32/32, Release 31/31 ve llvmpipe Debug 32/32
+Khronos doğrulama ve eşzamanlama denetimiyle geçti. Dosya/ses profili 14/14,
+çekirdek Debug 8/8 ve `clang-tidy` geçti. Yerel ortamda `doxygen` kurulu
+olmadığı için API belgeleri CI üzerinde doğrulanır.
+
+Sıradaki küçük adım: #20 kapsamında 2D çoklu doğru / eğri çizimi (polyline
+veya eğri örneği) ve piksel denetimi. Ardından Türkçe metin ve farklı
+boyutlarda panel hizası sınanacak. #20 tüm kabul ölçütleriyle tamamlanmadan
+yeni sürüm etiketi oluşturulmaz ve oyun alt modülü değiştirilmez.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 

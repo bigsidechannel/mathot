@@ -139,7 +139,8 @@ if(MATHOT_GRAPHICS)
       mathot_test(renderer texture)
       mathot_test(renderer shader)
       mathot_test(renderer sprites)
-      set_tests_properties(renderer.texture renderer.shader renderer.sprites PROPERTIES TIMEOUT 30 LABELS gpu
+      mathot_test(renderer lines)
+      set_tests_properties(renderer.texture renderer.shader renderer.sprites renderer.lines PROPERTIES TIMEOUT 30 LABELS gpu
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()
     if(MATHOT_GPU_TESTS AND MATHOT_BUILD_EXAMPLES)
