@@ -4,9 +4,11 @@
 #include <mathot/log.h>
 #include <mathot/input.h>
 #include <mathot/math2.h>
+#include <mathot/ui.h>
 #ifdef MATHOT_HAS_FILES
 #include <mathot/files.h>
 #include <mathot/resources.h>
+#include <mathot/scene.h>
 #ifdef MATHOT_HAS_AUDIO
 #include <mathot/audio.h>
 #endif

@@ -10,6 +10,11 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 19 Aralık 2026
 
+- [v0.4.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.4.0)
+  `27ff182` ile yayımlandı. #11–#14 ve dördüncü kilometre taşı kapalı.
+  [CI](https://github.com/bigsidechannel/mathot/actions/runs/50519950042)
+  Linux 11/11, Windows 18/18. [Paket ve görüntü eşitliği](PAK.md).
+
 - [v0.3.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.3.0)
   `a37a493` ile yayımlandı. #7–#10 kapalı. [GPU kanıtları](GRAFIK.md).
 
@@ -30,13 +35,12 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.5.0 kilometre taşı
 
-[#14 Paketleme ve dağıtım](https://github.com/bigsidechannel/mathot/issues/14)
-[Paket denetimleri](PAK.md) klasör ve paket için aynı RGBA ve PCM
-sonucunu verdi. Linux dosya ve ses yapılandırması 11/11, tam grafik
-yapılandırması 26/26 geçti. #11–#13 kapalı. #14 kapandıktan sonra
-0.4.0 sürümünü yayımla.
+[#15 Sahne ve arayüz](https://github.com/bigsidechannel/mathot/issues/15)
+[Sahne ve arayüz denemeleri](../src/scene/README.md) tamamlandı.
+Linux ASan ve UBSan 13/13, Vulkan profilleri 30/30 geçti. Aynı adım
+ikinci kez iletilmedi. Bekleyen kare ve panel pikselleri doğrulandı.
 
-Kontroller geçip iş kapandığında [#15](https://github.com/bigsidechannel/mathot/issues/15)
+Kontroller geçip iş kapandığında [#16](https://github.com/bigsidechannel/mathot/issues/16)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -46,7 +50,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 15 --repo bigsidechannel/mathot --comments
+gh issue view 16 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

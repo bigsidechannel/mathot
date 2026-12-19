@@ -23,3 +23,8 @@ regresyon kontrolünü ekle.
   daha az etkin kare bildirebilir. Başarılı durum kodunu esas al.
   [Regresyon testi](../tests/audio.c) hem oynatmadan önce hem de son
   durdurmadan sonra sessiz PCM bekler.
+
+- #15 menü kodunda NULL tanımı grafik başlıklarından dolaylı gelebiliyordu.
+  Grafik kapalı derleme eksik bağımlılığı gösterdi. Kullanılan standart
+  tanımın başlığını doğrudan ekle. [Menü testini](../tests/menu.c)
+  varsayılan profilde de derle.

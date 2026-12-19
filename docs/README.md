@@ -11,6 +11,8 @@
 | Dağıtım paketi nasıl hazırlanır? | [Araç](../tools/README.md) ve [.pak v1 biçimi](PAK.md) |
 | Görsel sahipliği ve yenileme nasıl çalışır? | [resources modülü](../src/resources/README.md) |
 | Müzik ve ses efektleri nasıl oynatılır? | [audio modülü](../src/audio/README.md) |
+| Sahne ve varlık ömrü nasıl yönetilir? | [scene modülü](../src/scene/README.md) |
+| Menü ve sabit paneller nasıl çalışır? | [ui modülü](../src/ui/README.md) |
 | 2D dönüşümlerde birimler nelerdir? | [math modülü](../src/math/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |

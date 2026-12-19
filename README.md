@@ -19,6 +19,9 @@ ile [2D dönüşümler](src/math/README.md) statik kütüphanededir.
 ve `MATHOT_AUDIO=ON` seç. [Paketleme aracı](tools/README.md) klasörle
 aynı yolları içeren tek bir dağıtım dosyası üretir.
 
+[Sahne örneğinde](src/scene/README.md) oklarla manzarayı seçip Enter ile
+geçiş yapabilirsin. [Menü](src/ui/README.md) kamera hareketinden bağımsızdır.
+
 ## Derleme ve doğrulama
 
 [Linux ve Windows profilleri](docs/KALITE.md) ile doğrulama adımları belgelenmiştir.

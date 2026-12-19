@@ -2,6 +2,8 @@
 
 Onaylanan hedef yapı aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır.
 [Girdi ve sabit adım](../src/input/README.md) ile [2D matematik](../src/math/README.md) statik kütüphaneye dahildir.
+[Sahne yöneticisi](../src/scene/README.md) varlık deposuyla derlenir.
+[Menü](../src/ui/README.md) grafik gerektirmez. Paneller grafik seçeneğiyle açılır.
 [platform örnekleri](../src/platform/README.md) ayrı hedeflerdir. Dizinler,
 ilgili modülün ilk uygulama adımında kendi README.md dosyasıyla açılır.
 Mevcut yönetim ve sürüm dosyaları korunur.

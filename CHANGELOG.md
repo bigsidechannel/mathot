@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #15 Tek etkin sahne, başarısız geçişte geri dönüş, sahne varlıklarının
+  otomatik bırakılması, eylem menüsü ve kameradan bağımsız paneller eklendi.
+
 ## 0.4.0 — 2026-12-19
 
 Yeni dosya, varlık ve ses API'leri için orta sürüm artırıldı. Klasör ve
