@@ -48,9 +48,10 @@ v0.5.0 sabitlendi. Temiz klon ve iki sunum ortamının sonuçları
 ile motorlu hedef 10 ms sabit adım ve eylem eşlemesine geçti. Temiz
 klonda Debug ve Release 3/3 geçti. [Oyun #7](https://github.com/bigsidechannel/yorunge-lab/issues/7)
 kapsamında pencere ve Vulkan sunumu mathot'a geçti. Fedora 45 X11
-üzerinde iki sürücüde 4/4 geçti. Windows masaüstünde
+üzerinde iki sürücüde 4/4 geçti. Windows 10 x64 sanal masaüstünde
 [oyun pencere testi](https://github.com/bigsidechannel/yorunge-lab/blob/main/docs/IHTIYACLAR.md)
-bekliyor. Devam etmeden önce oyunun kendi deposunda kuralları ve yorumları oku.
+llvmpipe ile iki tur geçti. Sırada [oyun #8](https://github.com/bigsidechannel/yorunge-lab/issues/8)
+var. Oyunun kendi deposunda kuralları, önkoşulu ve yorumları oku.
 Motor tarafında #19 için oyun #8 sonuçlarını bekle.
 
 ## 0.5.0 · İlk planın kapanışı

@@ -107,7 +107,14 @@ yeni RGBA8 dokusu yükleniyor. Maliyeti oyun #8 kapsamında ölçülecek.
 Fedora 45 X11, llvmpipe ve RTX 5070 Laptop ile Debug ve Release 4/4 geçti.
 Temiz klonda Release sonucu tekrarlandı. Üç oyun durumunda GPU çıktısı
 kanal başına bir birim toleransla Cairo ile eşleşti. İki farklı pencere
-oranı, küçültme ve geri dönüş sınandı. Windows sonucu bekleniyor.
+oranı, küçültme ve geri dönüş sınandı.
+
+[Windows doğrulaması](https://github.com/bigsidechannel/yorunge-lab/commit/0ae1d39)
+Windows 10 x64 10.0.19044.7846 sanal masaüstünde yapıldı. LLVM-MinGW
+ile çapraz derlenen Release hedefinde dört kontrol ve üç karelik oyun
+testi iki tur geçti. Boyut değişimi, küçültme ve geri dönüş doğrulandı.
+Vulkan yükleyicisi llvmpipe (LLVM 23.1.7) seçimini kaydetti. Bu sonuç
+fiziksel Windows GPU performansını kapsamaz.
 Motor API'si ve sürümü değişmedi.
 
 ## Onaylanan sonraki kilometre taşları
