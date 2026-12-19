@@ -1,12 +1,11 @@
 # Projeye dönüş
 
-**0.1.0-dev.2** — Statik çekirdek [sürüm, hata kodları ve günlükleme](../src/core/README.md)
-sunuyor. [#1](https://github.com/bigsidechannel/mathot/issues/1) ve
-[#2](https://github.com/bigsidechannel/mathot/issues/2) uygulandı.
-Linux Debug ve Release profillerinde sürüm ve günlük örnekleriyle
-birlikte dört test çalıştırıldı. Windows henüz doğrulanmadı.
+**0.1.0 · Statik çekirdek** — [Genel API](../src/core/README.md)
+sürüm bilgisi, hata kodları ve günlükleme sunar. [#3 test matrisi](https://github.com/bigsidechannel/mathot/issues/3)
+Linux ve Windows üzerinde Debug ve Release profillerini kapsıyor.
+[Kalite belgesi](KALITE.md) analiz araçlarının kapsamını açıklar.
 
-**Sıradaki adım** — [#3](https://github.com/bigsidechannel/mathot/issues/3)
-için iki platformun derleme matrisini planla ve küçük adımlarla ilerle.
-Pencere #4, Vulkan #7 kapsamındadır. [Uygulama sırasını](YOL_HARITASI.md)
-izle. Oyun entegrasyonu henüz yapılmadı.
+**Sıradaki adım** — [#4 SDL3 pencere ve olay döngüsü](https://github.com/bigsidechannel/mathot/issues/4).
+Önce SDL3 sürümünü, lisansını ve bağımlılığı edinme yöntemini kaydet.
+Vulkan #7 kapsamında. [Yol haritası](YOL_HARITASI.md) geçerlidir.
+Oyun entegrasyonu henüz yapılmadı.

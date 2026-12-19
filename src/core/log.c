@@ -30,6 +30,8 @@ static void stderr_sink(const MtLogEvent *event, void *user) {
   for (const char *p = name; *p; ++p)
     if (*p == '/' || *p == '\\')
       name = p + 1;
+  // Biçim sabit. Çıktı doğrudan stderr akışına gider.
+  // NOLINTNEXTLINE(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling)
   fprintf(stderr, "[%s] [%s] %s (%s:%d) %s%s%s\n", level_name(event->level),
           event->module, event->operation, name, event->line,
           event->result == MT_SUCCESS ? "" : mt_result_name(event->result),

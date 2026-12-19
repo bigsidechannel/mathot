@@ -45,3 +45,11 @@ user verisini çağıran yönetir. Paylaşılan alıcının eşzamanlamasını s
 [Test](../../tests/log.c) iki katmandan geçen hatayı, filtreleri, altı
 seviyeyi ve tekrarlanan bağımsız hataları sınar. Çalıştırmak için
 `ctest --test-dir build -R log --output-on-failure` kullan.
+
+## 0.1.0 doğrulaması
+
+Linux GCC ve Windows Clang ile Debug ve Release derlemelerinde core.version,
+core.log, example.version ve example.log testleri geçti. Linux'ta ASan
+ve UBSan ayrı çalıştırıldı. [Profil komutları](../../docs/KALITE.md)
+ve [CI sonuçları](https://github.com/bigsidechannel/mathot/actions/workflows/check.yml)
+üzerinden aynı testler izlenebilir.

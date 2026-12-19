@@ -2,6 +2,16 @@
 
 ## Yayımlanmamış
 
+## 0.1.0 — 2026-12-19
+
+İlk statik çekirdek kilometre taşı. Genel C23 başlığı, sürüm bilgisi,
+hata kodları ve günlükleme artık Linux ve Windows'ta doğrulanıyor.
+Pencere ve grafik sistemi henüz yok.
+
+- Linux GCC ve Windows Clang ile Debug ve Release test matrisi.
+- Ayrı statik analiz, Linux ASan ve UBSan kontrolleri.
+- Ninja için Debug, Development, Profile ve Release hazır ayarları.
+
 ## 0.1.0-dev.2 — 2026-12-19
 
 İkinci geliştirme sürümü çekirdeğin hata ve günlük arayüzünü ekler.

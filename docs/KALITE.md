@@ -1,9 +1,8 @@
 # Test, hata ayıklama ve performans
 
-Bu sayfa onaylanan hedefleri ve uygulama sırasını gösterir. Şu anda
-[GitHub Actions](../.github/workflows/check.yml) belge bağlantılarını,
-sürüm tutarlılığını ve clang-format ayarlarını denetliyor. Linux üzerinde C23 çekirdeği,
-CTest ve ayrı bir tüketici derlemesi de denetlenir. Windows ve diğer profiller #3 kapsamındadır.
+[GitHub Actions](../.github/workflows/check.yml) çekirdeği Linux ve Windows
+üzerinde Debug ve Release olarak derler. Grafik katmanı, Tracy ve konsol
+henüz uygulanmadı.
 
 ## 1 · Test altyapısı
 
@@ -40,27 +39,52 @@ isteği etkin sahneyi koruyup anlaşılır bir açıklama göstermeli.
 
 ## 5 · Derleme profilleri
 
-| Profil | Amaç | Örnek kontrol |
-|---|---|---|
-| Debug | Hata ayıklama | Birim testleri ve desteklenen doğrulama araçları |
-| Development | Günlük geliştirme | Konsol ve canlı kaynak yenileme |
-| Profile | Performans karşılaştırması | Tracy kaydı ve motor sayaçları |
-| Release | Son kullanıcı dağıtımı | Geliştirici araçlarına ihtiyaç duymadan açılış |
+[CMake profilleri](../CMakePresets.json) için CMake 3.25 veya üzeri ve
+Ninja gerekir. Aşağıdaki komutlar depo kökünde çalıştırılır. Linux üzerinde
+GCC için `gcc`, Windows üzerinde LLVM Clang için `clang` kullan. Windows
+ortamında Windows SDK ve Visual Studio C++ derleme araçları bulunmalıdır.
 
-Bunlar hedef profillerdir. CMake ayarları ve platforma özgü seçenekler
-uygulama aşamasında belirlenecek.
+```sh
+cmake --preset debug -DCMAKE_C_COMPILER=clang
+cmake --build build-debug
+ctest --test-dir build-debug --output-on-failure --no-tests=error
+```
+
+Başka profile geçerken üç komutta da debug yerine aynı profil adını yaz.
+Derleyici değiştirirken ilk yapılandırmada `cmake --fresh --preset debug`
+kullanarak eski önbelleği yenile.
+
+| Profil | CMake ayarı | Amaç |
+|---|---|---|
+| debug | Debug | Semboller ve TRACE günlük eşiği |
+| development | Debug, -O1 ve -g | Günlük geliştirme, sınırlı optimizasyon |
+| profile | RelWithDebInfo, -O2 ve çerçeve işaretçisi | Performans incelemesi için sembollü derleme |
+| release | Release | Optimize edilmiş sürüm ve WARN günlük eşiği |
+
+Development ve Profile, GCC ve Clang seçeneklerini kullanır. Bunlar Ninja
+için hazır ayarlardır. Özel profillerin Windows doğrulaması henüz yapılmadı.
 
 ## 6 · GitHub kalite kontrolleri
 
-Her dal gönderiminde ve birleştirme isteğinde aşağıdaki kontroller,
-ilgili bileşen hazır oldukça çalıştırılacak.
+| İş | Çalıştığı ortam | Ölçüt |
+|---|---|---|
+| Belgeler, sürüm ve biçim | Ubuntu | Bağlantılar, VERSION ve clang-format |
+| Debug ve Release | Ubuntu GCC, Windows Clang | Her yapılandırmada dört CTest testi |
+| Bağımsız tüketici | Ubuntu | Sadece genel başlıklarla arşive bağlan, VERSION çıktısını karşılaştır |
+| Statik analiz | Ubuntu Clang | clang-tidy ile clang-analyzer ve bugprone kontrolleri |
+| asan | Ubuntu Clang | Adres denetimiyle CTest |
+| ubsan | Ubuntu Clang | Tanımsız davranışta durarak CTest |
 
-| Aşama | Doğrulama |
-|---|---|
-| Bugün | Belgeler, sürüm, biçim, Linux Debug, CTest ve bağımsız tüketici |
-| #3 | Linux ve Windows derleme matrisi, CTest ve statik analiz |
-| Uygun test ortamı | Desteklenen sanitizer kontrolleri ve Vulkan doğrulaması |
-| İlk dağıtım | Release açılışı ve gereken varlıkların yüklenmesi |
+Sanitizer testlerini yerelde çalıştırmak için debug yerine asan veya ubsan
+profilini Clang ile kullan. Windows'ta sanitizer çalıştırılmıyor. Bu profiller
+Linux Clang çalışma zamanı için yapılandırıldı. Statik analiz için Clang ile
+debug profilini oluşturduktan sonra Bash içinde aşağıdaki komutu kullan.
 
-Bir testin geçmesi başka bir platformun veya profilin doğrulandığı anlamına
-gelmez. Hata kayıtlarını ilgili commit ve test çıktısıyla ilişkilendir.
+```sh
+git ls-files -z -- '*.c' | xargs -0 clang-tidy -p build-debug
+```
+
+[Analiz ayarları](../.clang-tidy) etkin uyarıları hata sayar. Günlükte ve
+test yardımcısında sabit biçimle stderr'e yazan iki fprintf çağrısında
+yalnızca DeprecatedOrUnsafeBufferHandling uyarısı yerel olarak hariç tutuldu.
+Bu çağrılar hedef olarak sabit boyutlu bir bellek tamponu kullanmıyor.

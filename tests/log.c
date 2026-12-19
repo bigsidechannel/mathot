@@ -2,10 +2,16 @@
 #include <stdio.h>
 #include <string.h>
 
+static void report_failure(int line, const char *condition) {
+  // Biçim sabit. Çıktı doğrudan stderr akışına gider.
+  // NOLINTNEXTLINE(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling)
+  fprintf(stderr, "line %d: %s\n", line, condition);
+}
+
 #define CHECK(condition)                                                       \
   do {                                                                         \
     if (!(condition)) {                                                        \
-      fprintf(stderr, "line %d: %s\n", __LINE__, #condition);                  \
+      report_failure(__LINE__, #condition);                                    \
       return 1;                                                                \
     }                                                                          \
   } while (0)

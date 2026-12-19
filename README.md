@@ -11,6 +11,7 @@ Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
 
 ## Derleme ve doğrulama
 
+[Linux ve Windows profilleri](docs/KALITE.md) ile doğrulama adımları belgelenmiştir.
 Linux'ta C23 destekli C derleyicisi, CMake 3.25 veya üstü ve Ninja ile
 
 ```sh
