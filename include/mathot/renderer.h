@@ -164,7 +164,7 @@ typedef struct {
   size_t count;         /**< Nokta sayısı (en az 2). */
   MtColor color;        /**< Doğrusal RGBA renk. */
   float thickness;      /**< Pozitif çizgi kalınlığı. */
-  bool closed;          /**< true ve count >= 3 ise son nokta ilke bağlanır. */
+  bool closed;          /**< Kapalı döngü (count >= 3). */
   bool screen_space;    /**< Ekran pikseli kullanma seçimi. */
 } MtPolyline2;
 

@@ -43,3 +43,9 @@ regresyon kontrolünü ekle.
   sonucunu `char` alanına daraltmayı reddetti. Yerel sürüm 23 bu uyarıyı
   vermedi. Dönüşüm gerektirmeyen ayrı atama kullan. [Konsol testi](../tests/console.c)
   satır sonu ve sekmeyi boşluğa çevirirken UTF-8 baytlarını korumalı.
+
+- #20 [CI biçim denemesinde](https://github.com/bigsidechannel/mathot/actions/runs/50551760612)
+  yapı alanı yanındaki 80 sütuna yakın UTF-8 Türkçe Doxygen yorumu yerel
+  clang-format 23 ile CI clang-format 18 arasında hizalama farkı üretti.
+  Satır içi alan yorumlarını 70 sütunun altında tut; uzun açıklamaları
+  yapının üstündeki Doxygen bloğuna yaz.
