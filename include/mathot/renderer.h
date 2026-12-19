@@ -155,6 +155,55 @@ typedef struct {
 MtResult mt_renderer_lines(MtRenderer *renderer, MtCamera2 camera,
                            const MtLine2 *lines, size_t count);
 
+/** @brief Ardışık noktaları birleştiren 2D çoklu doğru.
+ * screen_space açıksa noktalar ve kalınlık sol üstten sağa ve aşağı piksel
+ * cinsindendir. Aksi halde dünya birimindedir.
+ */
+typedef struct {
+  const MtVec2 *points; /**< En az iki sonlu nokta içeren dizi. */
+  size_t count;         /**< Nokta sayısı (en az 2). */
+  MtColor color;        /**< Doğrusal RGBA renk. */
+  float thickness;      /**< Pozitif çizgi kalınlığı. */
+  bool closed;          /**< true ve count >= 3 ise son nokta ilke bağlanır. */
+  bool screen_space;    /**< Ekran pikseli kullanma seçimi. */
+} MtPolyline2;
+
+/**
+ * @brief Çoklu doğruyu çağrı dönmeden kuyruğa kopyalar.
+ * @param renderer Açık çizici.
+ * @param camera Sonlu değerler, pozitif yakınlık.
+ * @param polyline En az iki sonlu nokta, pozitif kalınlık ve geçerli renk.
+ * @return MT_SUCCESS veya geçersiz girdi ya da tahsis hatası. Hata önceki
+ * kuyruğu korur.
+ */
+MtResult mt_renderer_polyline(MtRenderer *renderer, MtCamera2 camera,
+                              MtPolyline2 polyline);
+
+/** @brief Kuadratik Bézier 2D eğrisi (B(t) = (1-t)²P0 + 2(1-t)tP1 + t²P2).
+ * screen_space açıksa noktalar ve kalınlık ekran pikseli, aksi halde dünya
+ * birimindedir.
+ */
+typedef struct {
+  MtVec2 start;      /**< Başlangıç noktası (P0). */
+  MtVec2 control;    /**< Kontrol noktası (P1). */
+  MtVec2 end;        /**< Bitiş noktası (P2). */
+  MtColor color;     /**< Doğrusal RGBA renk. */
+  float thickness;   /**< Pozitif çizgi kalınlığı. */
+  unsigned segments; /**< Pozitif parça sayısı (en fazla 4096). */
+  bool screen_space; /**< Ekran pikseli kullanma seçimi. */
+} MtCurve2;
+
+/**
+ * @brief Kuadratik Bézier eğrisini parçalara bölerek kuyruğa kopyalar.
+ * @param renderer Açık çizici.
+ * @param camera Sonlu değerler, pozitif yakınlık.
+ * @param curve Sonlu noktalar, pozitif kalınlık ve [1, 4096] parça sayısı.
+ * @return MT_SUCCESS veya geçersiz girdi ya da tahsis hatası. Hata önceki
+ * kuyruğu korur.
+ */
+MtResult mt_renderer_curve(MtRenderer *renderer, MtCamera2 camera,
+                           MtCurve2 curve);
+
 /** @brief Sonraki sunumlarda ardışık uyumlu komutları birleştirir.
  * Başlangıçta açık. NULL işlem yapmaz.
  */

@@ -132,14 +132,18 @@ denetimi hata bildirmedi. İki dokulu altı saydam sprite için çağrılar
 kat yakınlaştırılan kamerada görüntü değişirken on adımın fizik sonucu
 her iki denemede (18, 9) oldu. [Örnek kare](sprites.png)
 
-## #20 · 2D çizgi kanıtı
+## #20 · 2D çizgi ve eğri kanıtı
 
 20 Aralık 2026, Fedora 45 X11, NVIDIA GeForce RTX 5070 Laptop GPU
-(Vulkan 1.4.357) Debug 32/32 ve Release 31/31, llvmpipe (LLVM 23.1.5,
-Vulkan 1.4.354) Debug 32/32 geçti. Khronos doğrulama ve eşzamanlama
+(Vulkan 1.4.357) Debug 33/33 ve Release 32/32, llvmpipe (LLVM 23.1.5,
+Vulkan 1.4.354) Debug 33/33 geçti. Khronos doğrulama ve eşzamanlama
 denetiminde hata görülmedi. [Çizgi testi](../tests/lines.c) üç dünya
 çizgisinde çağrı sayısının 3'ten 1'e düştüğünü ve tüm RGBA8 baytlarının
 eşleştiğini, kaynak dizi sıfırlanınca görüntünün korunduğunu, döndürülmüş
 ve yakınlaştırılmış kamerada dünya çizgisinin taşınıp ekran uzayı
 çizgisinin sabit kaldığını, sıfır uzunluklu çizginin nokta çizdiğini ve
-sprite-çizgi sırasının korunduğunu doğruladı. Windows GPU testi yapılmadı.
+sprite-çizgi sırasının korunduğunu doğruladı. [Eğri testi](../tests/curves.c)
+kapalı çoklu doğrunun dört kenarını, kuadratik Bézier eğrisinde 32→1 toplu
+çizim piksel eşitliğini, tepe ve çeyrek noktalarının boyanıp kiriş ile
+kontrol noktasının boş kaldığını ve hareketli kamerada ekran uzayı eğrisinin
+sabitliğini doğruladı. Windows GPU testi yapılmadı.

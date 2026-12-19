@@ -140,3 +140,13 @@ Başlangıç ile bitiş aynıysa kalınlık boyutunda eksen hizalı nokta çizil
 Dahili beyaz doku kullanıcı doku sayaçlarını etkilemez.
 [Piksel doğrulama testi](../../tests/lines.c) için
 `ctest --test-dir build-gfx -R renderer.lines -V` çalıştır.
+
+## 2D çoklu doğru ve eğriler
+
+`mt_renderer_polyline` en az iki noktayı birleştiren açık veya kapalı
+(`closed = true`, `count >= 3`) çoklu doğruları tek çizim çağrısında toplu
+çizer. `mt_renderer_curve` kuadratik Bézier eğrisini (`start`, `control`,
+`end`) `[1, 4096]` aralığındaki parça sayısına bölüp aynı kuyruğa kopyalar.
+Her iki işlev de geçersiz girdide önceki kuyruğu korur ve hem dünya hem ekran
+koordinatlarını destekler. [Eğri doğrulama testi](../../tests/curves.c) için
+`ctest --test-dir build-gfx -R renderer.curves -V` çalıştır.

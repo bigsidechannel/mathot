@@ -124,6 +124,81 @@ MtResult mt_renderer_lines(MtRenderer *r, MtCamera2 camera,
   return MT_SUCCESS;
 }
 
+MtResult mt_renderer_polyline(MtRenderer *r, MtCamera2 camera,
+                              MtPolyline2 polyline) {
+  if (!r || !polyline.points || polyline.count < 2 || !valid_camera(camera) ||
+      !isfinite(polyline.thickness) || polyline.thickness <= 0 ||
+      !valid_color(polyline.color))
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "polyline",
+                      "Invalid renderer, camera, points or style");
+  const size_t segments = polyline.closed && polyline.count >= 3
+                              ? polyline.count
+                              : polyline.count - 1;
+  if (segments > UINT32_MAX - r->queued.count)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "polyline", "Queue overflow");
+  MtFrame *frame = &r->queued;
+  MtResult reserved = reserve_jobs(frame, segments, "polyline");
+  if (reserved != MT_SUCCESS)
+    return reserved;
+  for (size_t i = 0; i < segments; ++i) {
+    const MtLine2 line = {.start = polyline.points[i],
+                          .end = polyline.points[(i + 1) % polyline.count],
+                          .color = polyline.color,
+                          .thickness = polyline.thickness,
+                          .screen_space = polyline.screen_space};
+    MtSprite sprite = {0};
+    if (!line_to_sprite(&line, &sprite))
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "polyline",
+                        "Invalid point coordinates");
+    frame->jobs[frame->count + i] =
+        (MtSpriteJob){.sprite = sprite, .camera = camera, .texture = NULL};
+  }
+  frame->count += (uint32_t)segments;
+  return MT_SUCCESS;
+}
+
+MtResult mt_renderer_curve(MtRenderer *r, MtCamera2 camera, MtCurve2 curve) {
+  enum { MAX_SEGMENTS = 4096 };
+  if (!r || !valid_camera(camera) || !finite_point(curve.start) ||
+      !finite_point(curve.control) || !finite_point(curve.end) ||
+      !isfinite(curve.thickness) || curve.thickness <= 0 ||
+      !valid_color(curve.color) || !curve.segments ||
+      curve.segments > MAX_SEGMENTS ||
+      curve.segments > UINT32_MAX - r->queued.count)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "curve",
+                      "Invalid renderer, camera, curve or segment count");
+  MtFrame *frame = &r->queued;
+  MtResult reserved = reserve_jobs(frame, curve.segments, "curve");
+  if (reserved != MT_SUCCESS)
+    return reserved;
+  MtVec2 prev = curve.start;
+  const float inv = 1.0f / (float)curve.segments;
+  for (unsigned i = 1; i <= curve.segments; ++i) {
+    const float t = (i == curve.segments) ? 1.0f : (float)i * inv;
+    const float u = 1.0f - t;
+    const MtVec2 next = {
+        u * u * curve.start.x + 2.0f * u * t * curve.control.x +
+            t * t * curve.end.x,
+        u * u * curve.start.y + 2.0f * u * t * curve.control.y +
+            t * t * curve.end.y,
+    };
+    const MtLine2 line = {.start = prev,
+                          .end = next,
+                          .color = curve.color,
+                          .thickness = curve.thickness,
+                          .screen_space = curve.screen_space};
+    MtSprite sprite = {0};
+    if (!line_to_sprite(&line, &sprite))
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "curve",
+                        "Non-finite curve segment");
+    frame->jobs[frame->count + i - 1] =
+        (MtSpriteJob){.sprite = sprite, .camera = camera, .texture = NULL};
+    prev = next;
+  }
+  frame->count += curve.segments;
+  return MT_SUCCESS;
+}
+
 void mt_renderer_batching(MtRenderer *r, bool enabled) {
   if (r)
     r->unbatched = !enabled;

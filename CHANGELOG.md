@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- #20 Açık/kapalı 2D çoklu doğru (`MtPolyline2`, `mt_renderer_polyline`),
+  kuadratik Bézier eğrisi (`MtCurve2`, `mt_renderer_curve`) ve piksel
+  doğrulama testi eklendi.
+
 - #20 Dünya ve ekran uzayında pozitif kalınlıklı, toplu çizilen 2D çizgi
   API'si (`MtLine2`, `mt_renderer_lines`) ve piksel doğrulama testi eklendi.
 

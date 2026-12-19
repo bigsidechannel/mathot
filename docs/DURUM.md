@@ -42,17 +42,18 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 ## Sıradaki iş · 0.7.0 hedefi
 
 [Motor #20](https://github.com/bigsidechannel/mathot/issues/20) kapsamındaki
-ilk küçük adım olan 2D çizgi çizimi (`MtLine2` ve `mt_renderer_lines`) ve
-[piksel doğrulama testi](../tests/lines.c) tamamlandı. Fedora 45 X11 üzerinde
-NVIDIA RTX 5070 Laptop Debug 32/32, Release 31/31 ve llvmpipe Debug 32/32
-Khronos doğrulama ve eşzamanlama denetimiyle geçti. Dosya/ses profili 14/14,
-çekirdek Debug 8/8 ve `clang-tidy` geçti. Yerel ortamda `doxygen` kurulu
-olmadığı için API belgeleri CI üzerinde doğrulanır.
+2D çizgi (`MtLine2`, `mt_renderer_lines`), çoklu doğru (`MtPolyline2`,
+`mt_renderer_polyline`) ve kuadratik Bézier eğrisi (`MtCurve2`,
+`mt_renderer_curve`) API'leri ile [çizgi](../tests/lines.c) ve
+[eğri](../tests/curves.c) piksel doğrulama testleri tamamlandı. Fedora 45
+X11 üzerinde NVIDIA RTX 5070 Laptop Debug 33/33, Release 32/32 ve llvmpipe
+Debug 33/33 Khronos doğrulama ve eşzamanlama denetimiyle geçti. `clang-tidy`
+ve `belge-kontrol.py` geçti.
 
-Sıradaki küçük adım: #20 kapsamında 2D çoklu doğru / eğri çizimi (polyline
-veya eğri örneği) ve piksel denetimi. Ardından Türkçe metin ve farklı
-boyutlarda panel hizası sınanacak. #20 tüm kabul ölçütleriyle tamamlanmadan
-yeni sürüm etiketi oluşturulmaz ve oyun alt modülü değiştirilmez.
+Sıradaki küçük adım: #20 kapsamında Türkçe UTF-8 yazı çizimi ve ölçümü
+(`ui` modülü) ile farklı pencere boyutlarında panel hizası (anchor /
+ölçeklenen düzen) ve piksel denetimleri. #20 tüm kabul ölçütleriyle
+tamamlanmadan yeni sürüm etiketi oluşturulmaz ve oyun alt modülü değiştirilmez.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 
