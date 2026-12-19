@@ -26,3 +26,6 @@ kontrol et. Eşitleme engellenirse bekleyen işi açıkça bildir.
 ve [sürüm geçmişini](CHANGELOG.md) oku. Belgeleri davranışla aynı adımda
 güncelle. Sürüm numarasını [politikaya](docs/SURUMLER.md) göre sen seç,
 gerekçesini kaydet ve kullanıcıya açıkla. Her push sürüm anlamına gelmez.
+
+API ve kod adlarını İngilizce, Doxygen açıklamalarını ve teknik belgeleri
+Türkçe yaz. Her modüle kendi README.md dosyasını ekle ve rehbere bağla.

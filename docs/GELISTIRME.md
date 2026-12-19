@@ -50,3 +50,28 @@ belgeyi, testi ve değişiklik günlüğünü birlikte güncelle.
 80 sütun ve sağa yaslı işaretçi kullanır. Kaydetmeden önce
 `clang-format -i dosya.c` çalıştırılabilir. CI, clang-format 18 ile
 izlenen C başlıklarını ve kaynaklarını değiştirmeden denetler.
+
+## Dil ve Doxygen
+
+Kod ve API adları İngilizce, açıklamalar ve teknik belgeler Türkçe olacak.
+Dışa açık C bildirimlerini ilgili başlıkta Doxygen ile belgele. Örneğin
+aşağıdaki yorum yalnızca biçimi gösterir, kesinleşmiş bir işlev önermez.
+
+```c
+/**
+ * @brief İki nokta arasındaki uzaklığı hesaplar.
+ * @param[in] start Başlangıç noktası.
+ * @param[in] end Bitiş noktası.
+ * @return Girdilerle aynı birimde, negatif olmayan uzaklık.
+ */
+```
+
+Geçerli olduğunda sahiplik, yaşam süresi, hata kodu ve önkoşulları belirt.
+Otomatik HTML üretimi ileride eklenecek. Kaynak başlıklarındaki açıklama
+ile README'deki örnek birbirini tamamlamalı.
+
+## Modül belgeleri
+
+Her yeni modül kendi dizininde README.md ile başlar. Belgeyi
+[rehbere](README.md) bağla. Sorumluluk, kapsam dışı işler, bağımlılıklar,
+kullanım örneği, kaynak ömrü, hata davranışı ve test komutlarını yaz.

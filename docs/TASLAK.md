@@ -54,8 +54,14 @@ kontrolü otomatik çalışacak. [Uygulama ve belgeleme kuralları](GELISTIRME.m
 | `examples/` | Oyundan bağımsız motor örnekleri |
 | `tests/`, `tools/`, `docs/` | Testler, geliştirme araçları ve belgeler |
 
+## Yörünge Lab entegrasyonu
+
+İlk derlenebilir motor sürümünden sonra oyun, Git alt modülüyle test edilmiş
+bir motor etiketinin commit kimliğini sabitleyecek. Alt modül referansı oyun
+deposuna aittir. Motor bağımsız derlenebilmeli. Tasarım sürümü henüz
+statik kütüphane sunmuyor.
+
 ## Açık kararlar
 
-Girdi olaylarının biçimi, çizim komutlarının sahipliği ve oyunların hangi
-motor sürümünü nasıl seçeceği henüz belirlenmedi. Motorun bir oyuna özel
+Girdi olaylarının biçimi ve çizim komutlarının sahipliği henüz belirlenmedi. Motorun bir oyuna özel
 atış, görev veya istatistik verilerini bilmemesi hedefleniyor.
