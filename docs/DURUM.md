@@ -27,12 +27,11 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.3.0 kilometre taşı
 
-[#8 Doku ömrü ve VMA](https://github.com/bigsidechannel/mathot/issues/8)
-için [doku denemesi](../tests/texture.c) ve [test kanıtı](GRAFIK.md)
-mevcut. Grafik için C++17 derleyicisi gerekiyor, tüketici C23 kalıyor.
-0.3.0 öncesi shader ve toplu çizim işleri sürüyor.
+[#9 GLSL ve canlı yenileme](https://github.com/bigsidechannel/mathot/issues/9)
+[GPU testleri](GRAFIK.md) ile sınandı. Geliştirmede kaynak izlenir.
+Release gömülü shader kullanır. #10 ile 0.3.0 kapsamı tamamlanacak.
 
-Kontroller geçip iş kapandığında [#9](https://github.com/bigsidechannel/mathot/issues/9)
+Kontroller geçip iş kapandığında [#10](https://github.com/bigsidechannel/mathot/issues/10)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -42,7 +41,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 9 --repo bigsidechannel/mathot --comments
+gh issue view 10 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

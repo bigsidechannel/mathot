@@ -257,6 +257,15 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
                                 .colorAttachmentCount = 1,
                                 .pColorAttachments = &attachment};
   vkCmdBeginRendering(r->command, &info);
+  const VkViewport viewport = {.width = (float)r->extent.width,
+                               .height = (float)r->extent.height,
+                               .maxDepth = 1};
+  vkCmdSetViewport(r->command, 0, 1, &viewport);
+  vkCmdSetScissor(r->command, 0, 1, &info.renderArea);
+  if (r->effect_enabled) {
+    vkCmdBindPipeline(r->command, VK_PIPELINE_BIND_POINT_GRAPHICS, r->effect);
+    vkCmdDraw(r->command, 3, 1, 0, 0);
+  }
   vkCmdEndRendering(r->command);
   if (r->capturing) {
     transition(r, b->image, color, source_use);
@@ -308,6 +317,9 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
         return allocation;
     }
   }
+  MtResult effect = mt_vk_prepare_effect(r);
+  if (effect != MT_SUCCESS)
+    return effect;
   uint32_t index = 0;
   VkResult status = vkAcquireNextImageKHR(r->device, r->swapchain, 100000000,
                                           r->acquired, VK_NULL_HANDLE, &index);

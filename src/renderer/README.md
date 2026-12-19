@@ -63,3 +63,28 @@ if (mt_texture_create(renderer, (MtImage){1, 1, red}, &texture) == MT_SUCCESS) {
 - `mt_renderer_capture` eşzamanlı sunar ve son görüntüyü sıkı RGBA8
   biçiminde verir. Atlanan karede görüntü boştur. Çıktının sahibi
   `mt_image_free` çağırır. Sürekli çizimde geri okuma gerekmez.
+
+## GLSL ve tam ekran efekti
+
+[Derleme kuralı](../../cmake/Shaders.cmake) glslc ile Vulkan 1.3 için
+SPIR-V üretir ve statik kütüphaneye gömer. `mt_renderer_effect(r, true)`
+[örnek efekti](../../shaders/effect.frag) arka plandan sonra çalıştırır.
+Release çalışırken kaynak dosyası ve derleyici gerekmez.
+
+Debug ve Development için `MATHOT_DEVELOPER` tanımlıdır. Aşağıdaki
+çağrı etkin efektin fragment kaynağını izler.
+
+```c
+mt_renderer_watch_fragment(renderer, "shaders/effect.frag");
+```
+
+Güvenilen yerel dosyalar içindir. Tek bir GLSL fragment dosyası,
+`main` giriş noktası ve konum 0'da tek vec4 çıkış kullan. Ek bağlayıcı
+ve push constant tanımlama. İçerik her etkin karede karşılaştırılır.
+Değişiklikte derleme eşzamanlıdır. Başarısız aday günlüğe yazılır,
+geçerli işlem hattı korunur. Derleyici veya kaynak eksikse dosya değişimi
+ya da yeniden izleme çağrısıyla tekrar denenir. NULL yol izlemeyi durdurur.
+
+[GPU testi](../../tests/shader.c) için `ctest --test-dir build-gfx -R
+renderer.shader -V` çalıştır. Debug testinde kasıtlı bir sözdizimi
+hatası ve eksik dosya tanısı beklenir.

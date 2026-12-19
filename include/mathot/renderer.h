@@ -89,4 +89,18 @@ MtResult mt_renderer_capture(MtRenderer *renderer, MtColor clear, MtImage *out);
 /** @brief Yakalanmış görselin belleğini bırakıp alanları sıfırlar. NULL
  * etkisiz. */
 void mt_image_free(MtImage *image);
+/** @brief Tam ekran efektini etkinleştirir. Gömülü SPIR-V kullanır.
+ * NULL çizicide MT_ERROR_INVALID_ARGUMENT, başarıda MT_SUCCESS döner.
+ */
+MtResult mt_renderer_effect(MtRenderer *renderer, bool enabled);
+
+#ifdef MATHOT_DEVELOPER
+/** @brief Geliştirme derlemesinde güvenilen GLSL fragment kaynağını izler.
+ * @param renderer Yaşayan çizici. Efekti ayrıca etkinleştir.
+ * @param path Kopyalanan UTF-8 dosya yolu. NULL izlemeyi durdurur.
+ * @return Başarı, geçersiz girdi veya tahsis hatası. Derleme bir sonraki
+ * etkin karede yapılır. Derleme hatası önceki çalışan efekti korur.
+ */
+MtResult mt_renderer_watch_fragment(MtRenderer *renderer, const char *path);
+#endif
 #endif

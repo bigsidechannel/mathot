@@ -112,3 +112,12 @@ llvmpipe üzerinde Clang Debug 16/16 geçti. Khronos 1.4.363 eşzamanlama
 denetiminde hata yoktu. C23 testi bırakılan dokunun her pikselini kırmızı
 okudu. Bekleyen, iptal edilen ve GPU'ya gönderilen üç doku için silme
 sayacı sırasıyla 1, 2 ve 3 oldu. Yinelenen iptal ve bekleme sayacı artırmadı.
+
+## #9 · Canlı yenileme kanıtı
+
+Fedora 45 X11, NVIDIA RTX 5070 Laptop Clang Debug ve GCC Release,
+llvmpipe Clang Debug 17/17 geçti. Khronos 1.4.363 eşzamanlama
+denetiminde hata yoktu. Gömülü mavi efekt, geçerli kırmızı kaynak,
+bozuk düzenlemede iki kırmızı kare, düzeltmede yeşil ve dosya kaybında
+yeşil piksel okundu. Release arşivinde izleme veya SDL süreç başlatma
+simgesi bulunmadı. [Kullanım ve sınırlar](../src/renderer/README.md)

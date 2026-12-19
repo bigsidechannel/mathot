@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #9 Grafik derlemesinde SPIR-V gömme ve geliştirmede tam ekran
+  fragment efektini son geçerli görüntüyü koruyarak yenileme eklendi.
+
 - #8 VMA 3.5.0 ile doku yükleme, kimlik bırakma, kare iptali, GPU
   tamamlanınca silme ve RGBA8 geri okuma eklendi.
 

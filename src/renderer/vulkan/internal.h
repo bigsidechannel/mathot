@@ -33,19 +33,32 @@ typedef struct {
   VkDeviceSize size;
 } MtGpuBuffer;
 
+typedef struct {
+  const uint32_t *data;
+  size_t bytes;
+} MtShaderCode;
+
+typedef struct {
+  VkPipelineLayout layout;
+  const VkPipelineVertexInputStateCreateInfo *input;
+  MtShaderCode vertex, fragment;
+  bool blend;
+} MtPipelineSpec;
+
 struct MtRenderer {
+  VkPipelineLayout effect_layout;
+  VkPipeline effect;
+  char *watch_path;
+  void *watch_data;
+  size_t watch_bytes;
   VmaAllocator allocator;
   MtGpuTexture *textures;
   MtFrame queued, submitted;
   MtGpuBuffer readback;
-  bool capturing;
-  bool supports_capture;
-  bool supports_blit;
   MtWindow *window;
   VkInstance instance;
   VkSurfaceKHR surface;
   VkPhysicalDevice physical;
-  uint32_t family;
   VkDevice device;
   VkQueue queue;
   VkCommandPool pool;
@@ -53,15 +66,26 @@ struct MtRenderer {
   VkFence fence;
   VkSemaphore acquired;
   VkSwapchainKHR swapchain;
+  MtBackbuffer *buffers;
+  MtFrameStats stats;
+  VkFormat effect_format;
+  uint32_t family;
   VkFormat format;
   VkExtent2D extent;
-  MtBackbuffer *buffers;
   uint32_t count;
+  bool effect_enabled;
+  bool watch_missing;
+  bool capturing;
+  bool supports_capture;
+  bool supports_blit;
   bool rebuild;
   bool failed;
-  MtFrameStats stats;
 };
 
+MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
+                        VkPipeline *out);
+MtResult mt_vk_prepare_effect(MtRenderer *r);
+void mt_vk_drop_effect(MtRenderer *r);
 MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
                       VkBufferUsageFlags usage, MtGpuBuffer *out);
 void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer);

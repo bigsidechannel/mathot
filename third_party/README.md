@@ -58,3 +58,11 @@ kopyalarda ve önemli bölümlerde korunmalıdır. Grafik açıkken CMake
 önceden yerleştir. Varsayılan kök derleme dizinindeki `_deps` klasörüdür.
 Uygulama tek C++17 dosyasında derlenir. Linux GCC 16 ve Clang 23 C23
 tüketicileri CMake ile bağlandı.
+
+## glslc
+
+[Shaderc](https://github.com/google/shaderc) aracının Fedora 45'te
+doğrulanan sürümü 2026.4, lisansı Apache-2.0. Vulkan SDK veya sistem
+paketinden CMake Vulkan::glslc hedefiyle bulunur. Yalnızca grafik
+derlemesi ve geliştirmede canlı yenileme için kullanılır. Araç
+dağıtılmaz. Dağıtılırsa Apache-2.0 lisansını ve bildirimleri koru.
