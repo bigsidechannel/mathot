@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- #21 Asenkron varlık yükleme (`mt_asset_acquire_async`, `mt_asset_job_poll`,
+  `mt_asset_job_wait`, `mt_asset_job_cancel`), CPU bellek takibi
+  (`current_bytes`, `peak_bytes`) ve PNG/KTX2 karşılaştırma testi eklendi.
+
 - #21 Sıkıştırılmamış 2D RGBA8 KTX2 (`UNORM`/`SRGB`) çözme desteği ve
   hatalı içerik / yenileme testleri eklendi.
 

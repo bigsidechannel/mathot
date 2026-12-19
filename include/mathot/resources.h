@@ -4,7 +4,7 @@
 #include <mathot/image.h>
 
 /** @file resources.h
- * @brief Eşzamanlı, tek iş parçacıklı varlık deposu.
+ * @brief Eşzamanlı ve asenkron varlık deposu.
  */
 
 /** @brief Yüklenen içerik ve sahip kayıtlarını tutar. */
@@ -13,13 +13,26 @@ typedef struct MtResources MtResources;
 typedef struct {
   uint64_t id; /**< Sahip kimliği, sıfır geçersiz. */
 } MtAsset;
+/** @brief Arka planda çalışan yükleme işi. Sıfır geçersizdir. */
+typedef struct {
+  uint64_t id; /**< İş kimliği, sıfır geçersiz. */
+} MtAssetJob;
 /** @brief Aynı yolun ikili ve çözülmüş biçimleri ayrı kaynaklardır. */
 typedef enum { MT_ASSET_BYTES, MT_ASSET_IMAGE } MtAssetKind;
-/** @brief İlk yükleme, son bırakma ve başarılı içerik değişikliği sayıları. */
+/** @brief Asenkron yükleme işinin durumu. */
+typedef enum {
+  MT_JOB_PENDING = 0,   /**< Arka planda sürüyor. */
+  MT_JOB_READY = 1,     /**< Tamamlandı, varlık hazır. */
+  MT_JOB_FAILED = 2,    /**< Okuma veya çözme başarısız. */
+  MT_JOB_CANCELLED = 3, /**< İptal edildi. */
+} MtJobState;
+/** @brief Yükleme, bırakma, yenileme ve CPU bellek sayaçları. */
 typedef struct {
-  uint64_t loaded;   /**< İlk yükleme sayısı. */
-  uint64_t released; /**< Son sahip bırakma sayısı. */
-  uint64_t reloaded; /**< Başarılı yenileme sayısı. */
+  uint64_t loaded;      /**< İlk yükleme sayısı. */
+  uint64_t released;    /**< Son sahip bırakma sayısı. */
+  uint64_t reloaded;    /**< Başarılı yenileme sayısı. */
+  size_t current_bytes; /**< Depodaki etkin bayt toplamı. */
+  size_t peak_bytes;    /**< En yüksek depolanan bayt. */
 } MtResourceStats;
 
 /** @brief Yaşayan dosya kökünü ödünç alır. Başarıda out yeni depoyu alır.
@@ -63,4 +76,40 @@ const MtBlob *mt_asset_bytes(const MtResources *resources, MtAsset asset);
 MtResult mt_resources_refresh(MtResources *resources);
 /** @brief Sayaç kopyası. NULL için tümü sıfır. */
 MtResourceStats mt_resources_stats(const MtResources *resources);
+
+/** @brief Varlığı arka plan iş parçacığında okumaya ve çözmeye başlar.
+ * @param resources Yaşayan depo.
+ * @param path Çağrı sırasında geçerli mantıksal UTF-8 yol (kopyalanır).
+ * @param kind İkili içerik veya PNG/JPEG/KTX2.
+ * @param out Başarıda yeni iş kimliği. poll, wait veya cancel ile kapat.
+ * @return MT_SUCCESS veya geçersiz girdi, tahsis ya da iş parçacığı hatası.
+ */
+MtResult mt_asset_acquire_async(MtResources *resources, const char *path,
+                                MtAssetKind kind, MtAssetJob *out);
+
+/** @brief Asenkron işin durumunu beklemeden denetler.
+ * İş tamamlandıysa sonucu ana depoya aktarır ve iş kaydını kapatır.
+ * @param resources Yaşayan depo.
+ * @param job Canlı iş kimliği.
+ * @param state Başarıda güncel iş durumu.
+ * @param out İş hazır olduğunda yeni sahip kimliği (diğer durumlarda değişmez).
+ * @return MT_SUCCESS (PENDING veya READY), işin hata kodu (FAILED) veya
+ * geçersiz girdi hatası.
+ */
+MtResult mt_asset_job_poll(MtResources *resources, MtAssetJob job,
+                           MtJobState *state, MtAsset *out);
+
+/** @brief Asenkron iş bitene kadar bekler ve sonucu ana depoya aktarır.
+ * @param resources Yaşayan depo.
+ * @param job Canlı iş kimliği. Çağrı sonunda iş kaydı kapatılır.
+ * @param out Başarıda yeni sahip kimliği. Hata çıktıyı korur.
+ * @return MT_SUCCESS veya okuma/çözme/geçersiz girdi hatası.
+ */
+MtResult mt_asset_job_wait(MtResources *resources, MtAssetJob job,
+                           MtAsset *out);
+
+/** @brief Asenkron işi iptal eder, işçiyi bekler ve geçici veriyi bırakır.
+ * Depoya yeni varlık eklenmez. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir.
+ */
+MtResult mt_asset_job_cancel(MtResources *resources, MtAssetJob job);
 #endif

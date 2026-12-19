@@ -37,3 +37,16 @@ sRGB/UNORM KTX2 yüklemeyi, hatalı içerik reddini ve bozuk yenilemede önceki
 görüntünün korunmasını doğrular. Grafik ve GPU testleri de açıksa
 `resources.pixels` mavi JPEG, bozuk yenilemeden sonra kırmızı PNG ve
 onarımdan sonra yeşil PNG renklerini GPU'dan okur.
+
+## Asenkron yükleme ve bellek sayaçları
+
+`mt_asset_acquire_async` dosya okuma ve PNG/JPEG/KTX2 çözmeyi arka plan iş
+parçacığında yürütür. `mt_asset_job_poll` beklemeden durumu denetler,
+`mt_asset_job_wait` tamamlanmasını bekler ve sonucu ana iş parçacığında
+depoya aktarır; aynı yol ve tür zaten yüklüyse mevcut kaynak paylaşılır.
+`mt_asset_job_cancel` işi iptal edip geçici belleği bırakır ve depoya yeni
+kayıt eklemez. `mt_resources_destroy` açık kalan işleri güvenle iptal edip
+sonlandırır. `MtResourceStats` içindeki `current_bytes` ve `peak_bytes`
+depodaki etkin ve tepe CPU bellek kullanımını izler. [Asenkron
+test](../../tests/async_load.c) için `ctest --test-dir build-files -R
+resources.async -V` çalıştır.

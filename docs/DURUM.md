@@ -47,14 +47,19 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.8.0 hedefi
 
-[Motor #21](https://github.com/bigsidechannel/mathot/issues/21) ilk adımı
-olan sıkıştırılmamış 2D RGBA8 KTX2 çözücüsü (`src/resources/ktx2.c`) ve
-[hatalı içerik testi](../tests/ktx2.c) tamamlandı (GCC Debug, ASan ve UBSan
-16/16; `clang-tidy` 0 kullanıcı uyarısı).
+[Motor #21](https://github.com/bigsidechannel/mathot/issues/21) kapsamındaki
+tüm geliştirme ve doğrulama adımları tamamlandı:
+- Sıkıştırılmamış 2D RGBA8 KTX2 (`UNORM`/`SRGB`) çözücüsü ve [hatalı içerik
+  testi](../tests/ktx2.c).
+- Asenkron yükleme (`mt_asset_acquire_async`, `mt_asset_job_poll`,
+  `mt_asset_job_wait`, `mt_asset_job_cancel`), CPU bellek sayaçları
+  (`current_bytes`, `peak_bytes`) ve aynı veriyle PNG/KTX2 karşılaştırma
+  [testi](../tests/async_load.c).
+- Fedora 45: GCC Debug, Clang ASan ve Clang UBSan 17/17; `clang-tidy` ve
+  `belge-kontrol.py` geçti.
 
-Sıradaki küçük adım: #21 kapsamında asenkron varlık yükleme, iptal
-davranışı ve aynı veri üzerinde PNG vs KTX2 yükleme süresi ile tepe bellek
-ölçümü. Oyun alt modülünü değiştirme.
+Sıradaki adım: CI doğrulaması ardından `0.8.0` sürüm hazırlığı, `#21` ve
+`0.8.0` kilometre taşı kapanışı, ardından `0.9.0` (`#22` ve `#23`) başlangıcı.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 

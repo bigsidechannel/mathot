@@ -71,11 +71,20 @@ indirildiğinde RMS değerleri WAV ve FLAC için 0,0884 → 0,0442, MP3
 için 0,0839 → 0,0420 oldu. Sistem aygıtı yolunda ses düzeyi 0 iken üç
 biçim de başlatılıp doğal olarak bitti. İşitsel değerlendirme yapılmadı.
 
-## #21 · KTX2 doğrulaması
+## #21 · KTX2, asenkron yükleme ve bellek doğrulaması
 
 20 Aralık 2026, Fedora 45 GCC Debug, Clang ASan ve Clang UBSan üzerinde
-[KTX2 testi](../tests/ktx2.c) 16/16 geçti. `VK_FORMAT_R8G8B8A8_SRGB`
-(2 mip seviyeli) ve `VK_FORMAT_R8G8B8A8_UNORM` 2D KTX2 yükleme, kesilmiş
-başlık, desteklenmeyen biçim/süpersıkıştırma, geçersiz derinlik, taşan
-ofset reddi ve bozuk yenilemede önceki görüntünün korunması doğrulandı.
-Asenkron yükleme, iptal ve bellek/süre karşılaştırması sıradaki adımdır.
+[KTX2 testi](../tests/ktx2.c) ve [asenkron yükleme testi](../tests/async_load.c)
+17/17 geçti. `VK_FORMAT_R8G8B8A8_SRGB` (2 mip seviyeli) ve
+`VK_FORMAT_R8G8B8A8_UNORM` 2D KTX2 yükleme, kesilmiş başlık, desteklenmeyen
+biçim/süpersıkıştırma, geçersiz derinlik, taşan ofset reddi ve bozuk
+yenilemede önceki görüntünün korunması doğrulandı.
+
+Asenkron yolda `mt_asset_acquire_async`, `mt_asset_job_poll`,
+`mt_asset_job_wait`, `mt_asset_job_cancel`, hatalı/eksik dosya reddi ve
+açık iş varken depo kapanışı ASan/UBSan altında sızıntısız geçti.
+Aynı 16 × 12 `images/red.png` piksel verisi üzerinde Fedora 45 GCC Debug
+ölçümünde PNG senkron 50 µs / tepe 867 B, PNG asenkron 31 µs / tepe 867 B,
+sıkıştırmasız KTX2 asenkron 145 µs (iş parçacığı başlatma dahil) / tepe
+1640 B (sıkıştırmasız 872 B kaynak + 768 B RGBA8) ölçüldü; tüm sahipler
+bırakılınca `current_bytes` sıfırlandı.
