@@ -95,8 +95,20 @@ v0.5.0 üzerindeki MtInput ile 10 ms adımlar kullanıyor. 4, 17, 33 ve
 50 ms kare aralıklarında 20 tur boyunca görev, engel, konum ve son
 12 kayıt doğrudan kurallarla eşleşti. Temiz klonda Fedora 45 GCC Debug
 ve Release 3/3, yerelde Clang ASan ve UBSan birlikte 3/3 geçti.
-Sunum hâlâ SDL_Renderer kullanıyor. Pencere geçişinde SDL tuş tekrarları
-korunmalı. Motorun pencere olayları tekrarları süzüyor.
+Bu aşamada sunum SDL_Renderer üzerinden yapıldı.
+
+### Pencere ve Vulkan sunumu · 20 Aralık 2026
+
+[Oyun değişikliği](https://github.com/bigsidechannel/yorunge-lab/commit/d1c07a2)
+ile motorlu hedef pencere ve sunumu v0.5.0'a taşıdı. Ok tekrarlarını
+korumak için SDL olaylarını yalnız oyun okuyor. Cairo sahnesi değişince
+yeni RGBA8 dokusu yükleniyor. Maliyeti oyun #8 kapsamında ölçülecek.
+
+Fedora 45 X11, llvmpipe ve RTX 5070 Laptop ile Debug ve Release 4/4 geçti.
+Temiz klonda Release sonucu tekrarlandı. Üç oyun durumunda GPU çıktısı
+kanal başına bir birim toleransla Cairo ile eşleşti. İki farklı pencere
+oranı, küçültme ve geri dönüş sınandı. Windows sonucu bekleniyor.
+Motor API'si ve sürümü değişmedi.
 
 ## Onaylanan sonraki kilometre taşları
 
