@@ -102,7 +102,7 @@ Bu aşamada sunum SDL_Renderer üzerinden yapıldı.
 [Oyun değişikliği](https://github.com/bigsidechannel/yorunge-lab/commit/d1c07a2)
 ile motorlu hedef pencere ve sunumu v0.5.0'a taşıdı. Ok tekrarlarını
 korumak için SDL olaylarını yalnız oyun okuyor. Cairo sahnesi değişince
-yeni RGBA8 dokusu yükleniyor. Maliyeti oyun #8 kapsamında ölçülecek.
+yeni RGBA8 dokusu yükleniyor. Bu işlemin süresi aşağıdaki hazırlık ölçümüne dahil.
 
 Fedora 45 X11, llvmpipe ve RTX 5070 Laptop ile Debug ve Release 4/4 geçti.
 Temiz klonda Release sonucu tekrarlandı. Üç oyun durumunda GPU çıktısı
@@ -124,8 +124,20 @@ v0.5.0 test tonunu 10 ms adımlarla belleğe karıştırır. İlk sessizlik,
 iki kanalda 100 ms sinyal, durdurma ve kaynak bırakma doğrulandı.
 Fedora 45 GCC Debug ve Release ile ses testi ekransız geçti. X11
 llvmpipe ve RTX 5070 Laptop ile iki profilde de 5/5 geçti. Windows ses
-testi yapılmadı. Normal oyun ses motorunu başlatmıyor. Oyun #8 için
-karşılaştırmalı kare süreleri ve davranış raporu bekleniyor.
+testi yapılmadı. Normal oyun ses motorunu başlatmıyor.
+
+### Sunum karşılaştırması · 20 Aralık 2026
+
+[Oyun #8 ölçümü](https://github.com/bigsidechannel/yorunge-lab/blob/56c8007/docs/PERFORMANS.md)
+Fedora 45 X11, RTX 5070 Laptop, 1200 × 760 ve Release profiliyle yapıldı.
+Her ayarda 708 kare ölçüldü, 492 bekleme adımı ayrı sayıldı.
+Çizim ve sunum toplamında p50 ve p95 değerleri SDL varsayılanında
+11,889 ve 13,894 ms, SDL VSync 1 ile 11,870 ve 13,346 ms, mathot FIFO
+ile 6,953 ve 8,060 ms oldu. Oyun durumu, yatay konum, atış ve çizim
+sayıları eşleşti. Doku yükleme dahil mathot hazırlık medyanı 3,039 ms.
+Normal döngünün 16 ms beklemesi ölçüm dışında. Sonuçlar tek sahne
+ve aygıtla sınırlı. [#19](https://github.com/bigsidechannel/mathot/issues/19)
+uyumluluk, eksikler ve sürüm kararını kapsar.
 
 ## Onaylanan sonraki kilometre taşları
 

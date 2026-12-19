@@ -53,11 +53,15 @@ kapsamında pencere ve Vulkan sunumu mathot'a geçti. Fedora 45 X11
 llvmpipe ile iki tur geçti. #7 kapalı.
 
 [Oyun #8](https://github.com/bigsidechannel/yorunge-lab/issues/8)
-açık. [Aygıtsız ses testi](https://github.com/bigsidechannel/yorunge-lab/commit/17581cf)
-Fedora 45 üzerinde geçti. Oyun sessiz kalıyor. Sıradaki adım oyun
-deposunda prototip ve motorlu hedefin aynı koşullarda kare sürelerini
-ve davranışlarını karşılaştırmak. Önce oradaki AGENTS.md, docs/DURUM.md
-ve #8 yorumlarını oku. Motor #19 bu ölçümleri bekliyor.
+kapsamında [aygıtsız ses](https://github.com/bigsidechannel/yorunge-lab/commit/17581cf)
+ve [sunum karşılaştırması](https://github.com/bigsidechannel/yorunge-lab/blob/56c8007/docs/PERFORMANS.md)
+tamamlandı. Oyun sessiz kalıyor. Fedora 45 üzerinde aynı atışta süre
+medyanı SDL ile 11,889 ms, mathot ile 6,953 ms oldu.
+
+Sırada [motor #19](https://github.com/bigsidechannel/mathot/issues/19)
+var. #8 kapanışını ve #19 yorumlarını doğrula. Uyumluluğu değerlendir,
+eksikler için açık ve kapalı kayıtlarda mükerrer ara, motor sürüm kararını
+belgele. 0.6.0 kilometre taşı henüz açık.
 
 ## 0.5.0 · İlk planın kapanışı
 
