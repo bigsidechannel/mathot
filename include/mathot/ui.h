@@ -1,9 +1,10 @@
 #ifndef MATHOT_UI_H
 #define MATHOT_UI_H
 #include <mathot/input.h>
+#include <mathot/math2.h>
 
 /** @file ui.h
- * @brief Sabit adımlı menü ve ekran pikseliyle arayüz çizimi.
+ * @brief Sabit adımlı menü, hizalı panel ve Türkçe UTF-8 yazı arayüzü.
  */
 
 /** @brief Uygulamanın tuttuğu menü. Adımlar arasında seçimi korur. */
@@ -24,8 +25,6 @@ typedef struct {
  */
 MtResult mt_ui_menu_step(MtMenu *menu, const MtStep *step, bool *confirmed);
 
-#ifdef MATHOT_HAS_GRAPHICS
-#include <mathot/renderer.h>
 /** @brief Sol üstten sağa ve aşağı piksel konumu ile pozitif boyutlar. */
 typedef struct {
   float x;      /**< Soldan uzaklık (piksel). */
@@ -33,6 +32,40 @@ typedef struct {
   float width;  /**< Genişlik (piksel). */
   float height; /**< Yükseklik (piksel). */
 } MtRect;
+
+/** @brief Yatay veya dikey hizalama seçimi. */
+typedef enum {
+  MT_ALIGN_START = 0,  /**< Sol veya üst kenar. */
+  MT_ALIGN_CENTER = 1, /**< Orta eksen. */
+  MT_ALIGN_END = 2,    /**< Sağ veya alt kenar. */
+} MtAlign;
+
+/** @brief Kapsayıcı alan içinde hizalanmış dikdörtgen hesaplar.
+ * @param viewport Sonlu konum ve pozitif boyutlu kapsayıcı alan.
+ * @param size Yerleştirilecek pozitif boyut (piksel).
+ * @param horizontal Yatay hizalama.
+ * @param vertical Dikey hizalama.
+ * @param margin Kenar boşluğu (sonlu piksel).
+ * @param out Başarıda konumlandırılmış dikdörtgen.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * Hata çıktıyı korur.
+ */
+MtResult mt_ui_anchor_rect(MtRect viewport, MtVec2 size, MtAlign horizontal,
+                           MtAlign vertical, MtVec2 margin, MtRect *out);
+
+/** @brief Geçerli UTF-8 metnin piksel genişlik ve yüksekliğini ölçer.
+ * ASCII, Türkçe harfler (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), derece (°) ve
+ * çok satırlı '\\n' desteklenir. Boş metin {0, 0} verir.
+ * @param utf8 Sıfır sonlandırmalı, geçerli UTF-8 metin.
+ * @param scale Pozitif piksel ölçeği.
+ * @param out Başarıda piksel genişliği (x) ve yüksekliği (y).
+ * @return MT_SUCCESS veya geçersiz girdi / bozuk UTF-8'de
+ * MT_ERROR_INVALID_ARGUMENT. Hata çıktıyı korur.
+ */
+MtResult mt_ui_text_measure(const char *utf8, float scale, MtVec2 *out);
+
+#ifdef MATHOT_HAS_GRAPHICS
+#include <mathot/renderer.h>
 
 /** @brief Ekrana sabit bir dikdörtgeni çizim sırasına ekler.
  * @param renderer Açık çizici.
@@ -43,5 +76,25 @@ typedef struct {
  */
 MtResult mt_ui_panel(MtRenderer *renderer, MtTexture texture, MtRect bounds,
                      MtColor tint);
+
+/** @brief Doku gerektirmeden ekrana sabit renkli dikdörtgen çizer.
+ * @param renderer Açık çizici.
+ * @param bounds Sonlu piksel koordinatları ve pozitif boyutlar.
+ * @param color Doğrusal RGBA renk.
+ * @return MT_SUCCESS veya girdi ya da tahsis hatası. Hata kuyruğu korur.
+ */
+MtResult mt_ui_rect(MtRenderer *renderer, MtRect bounds, MtColor color);
+
+/** @brief Geçerli UTF-8 Türkçe metni ekran piksellerinde çizim sırasına ekler.
+ * @param renderer Açık çizici.
+ * @param position Sol üst başlangıç konumu (ekran pikseli).
+ * @param scale Pozitif piksel ölçeği.
+ * @param utf8 Sıfır sonlandırmalı, geçerli UTF-8 metin.
+ * @param color Doğrusal RGBA renk.
+ * @return MT_SUCCESS veya geçersiz girdi, bozuk UTF-8 ya da tahsis hatası.
+ * Hata önceki kuyruğu korur.
+ */
+MtResult mt_ui_text(MtRenderer *renderer, MtVec2 position, float scale,
+                    const char *utf8, MtColor color);
 #endif
 #endif

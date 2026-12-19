@@ -132,11 +132,11 @@ denetimi hata bildirmedi. İki dokulu altı saydam sprite için çağrılar
 kat yakınlaştırılan kamerada görüntü değişirken on adımın fizik sonucu
 her iki denemede (18, 9) oldu. [Örnek kare](sprites.png)
 
-## #20 · 2D çizgi ve eğri kanıtı
+## #20 · 2D çizgi, eğri, Türkçe yazı ve panel kanıtı
 
 20 Aralık 2026, Fedora 45 X11, NVIDIA GeForce RTX 5070 Laptop GPU
-(Vulkan 1.4.357) Debug 33/33 ve Release 32/32, llvmpipe (LLVM 23.1.5,
-Vulkan 1.4.354) Debug 33/33 geçti. Khronos doğrulama ve eşzamanlama
+(Vulkan 1.4.357) Debug 35/35 ve Release 34/34, llvmpipe (LLVM 23.1.5,
+Vulkan 1.4.354) Debug 35/35 geçti. Khronos doğrulama ve eşzamanlama
 denetiminde hata görülmedi. [Çizgi testi](../tests/lines.c) üç dünya
 çizgisinde çağrı sayısının 3'ten 1'e düştüğünü ve tüm RGBA8 baytlarının
 eşleştiğini, kaynak dizi sıfırlanınca görüntünün korunduğunu, döndürülmüş
@@ -146,4 +146,8 @@ sprite-çizgi sırasının korunduğunu doğruladı. [Eğri testi](../tests/curv
 kapalı çoklu doğrunun dört kenarını, kuadratik Bézier eğrisinde 32→1 toplu
 çizim piksel eşitliğini, tepe ve çeyrek noktalarının boyanıp kiriş ile
 kontrol noktasının boş kaldığını ve hareketli kamerada ekran uzayı eğrisinin
-sabitliğini doğruladı. Windows GPU testi yapılmadı.
+sabitliğini doğruladı. [Yazı ve panel testi](../tests/ui_text.c) `I/İ`,
+`i/ı`, `C/Ç`, `S/Ş`, `G/Ğ`, `O/Ö`, `U/Ü` diakritik piksellerini, bozuk
+UTF-8 reddini ve 400 × 300 ile 640 × 360 pencere boyutlarında sağ-alt
+panel ile ortalanmış Türkçe metnin tek çizim çağrısında konumlandığını
+doğruladı. Windows GPU testi yapılmadı.

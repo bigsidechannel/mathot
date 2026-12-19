@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- #20 Türkçe UTF-8 yazı ölçümü/çizimi (`mt_ui_text_measure`, `mt_ui_text`),
+  dokusuz panel (`mt_ui_rect`), hizalı yerleşim (`MtAlign`,
+  `mt_ui_anchor_rect`) ile çoklu pencere boyutunda piksel doğrulaması eklendi.
+
 - #20 Açık/kapalı 2D çoklu doğru (`MtPolyline2`, `mt_renderer_polyline`),
   kuadratik Bézier eğrisi (`MtCurve2`, `mt_renderer_curve`) ve piksel
   doğrulama testi eklendi.

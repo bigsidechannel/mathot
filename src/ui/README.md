@@ -30,3 +30,20 @@ Dikdörtgenin başlangıcı sol üstten ölçülür. Boyutlar ekran pikselidir.
 saklar. Geçersiz girdi kuyruğu korur. [Sahne testi](../scene/README.md)
 kamerayı taşır, döndürür ve yakınlığı iki katına çıkarır. Dünya değişirken
 panelin tamamının ve bir piksel çevresinin RGBA değerleri aynı kalır.
+
+## Panel hizası ve Türkçe UTF-8 yazı
+
+`mt_ui_anchor_rect` verilen kapsayıcı alan (`MtRect`) içinde yatay ve dikey
+hizalamayla (`MT_ALIGN_START`, `MT_ALIGN_CENTER`, `MT_ALIGN_END`) kenar
+boşluklu panel konumu hesaplar. `mt_ui_text_measure` geçerli UTF-8 metnin
+piksel genişliğini ve yüksekliğini hesaplar; bozuk UTF-8 dizilerinde
+`MT_ERROR_INVALID_ARGUMENT` döndürür. İki işlev de grafik gerektirmez.
+[Yerleşim testi](../../tests/ui_layout.c) için
+`ctest --test-dir build-debug -R ui.ui_layout`.
+
+`MATHOT_GRAPHICS=ON` iken `mt_ui_rect` doku oluşturmadan ekrana sabit renkli
+dikdörtgen, `mt_ui_text` ise Türkçe harfler (`Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö,
+ş, ü`), derece (`°`), çok satırlı `\n` ve ASCII karakterlerle metin çizer.
+Ardışık panel ve metin çağrıları dahili beyaz doku üzerinden tek çizim
+çağrısında birleşir. [Piksel testi](../../tests/ui_text.c) için
+`ctest --test-dir build-gfx -R ui.ui_text -V` çalıştır.

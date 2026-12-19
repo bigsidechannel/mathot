@@ -42,18 +42,22 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 ## Sıradaki iş · 0.7.0 hedefi
 
 [Motor #20](https://github.com/bigsidechannel/mathot/issues/20) kapsamındaki
-2D çizgi (`MtLine2`, `mt_renderer_lines`), çoklu doğru (`MtPolyline2`,
-`mt_renderer_polyline`) ve kuadratik Bézier eğrisi (`MtCurve2`,
-`mt_renderer_curve`) API'leri ile [çizgi](../tests/lines.c) ve
-[eğri](../tests/curves.c) piksel doğrulama testleri tamamlandı. Fedora 45
-X11 üzerinde NVIDIA RTX 5070 Laptop Debug 33/33, Release 32/32 ve llvmpipe
-Debug 33/33 Khronos doğrulama ve eşzamanlama denetimiyle geçti. `clang-tidy`
-ve `belge-kontrol.py` geçti.
+tüm geliştirme ve doğrulama adımları tamamlandı:
+- 2D çizgi (`MtLine2`, `mt_renderer_lines`), açık/kapalı çoklu doğru
+  (`MtPolyline2`, `mt_renderer_polyline`) ve kuadratik Bézier eğrisi
+  (`MtCurve2`, `mt_renderer_curve`) ile [çizgi](../tests/lines.c) ve
+  [eğri](../tests/curves.c) piksel testleri.
+- Türkçe UTF-8 yazı ölçümü/çizimi (`mt_ui_text_measure`, `mt_ui_text`),
+  dokusuz renkli dikdörtgen (`mt_ui_rect`) ve hizalı panel yerleştirme
+  (`MtAlign`, `mt_ui_anchor_rect`) ile [yerleşim](../tests/ui_layout.c) ve
+  [yazı/panel](../tests/ui_text.c) testleri.
+- Fedora 45 X11: NVIDIA RTX 5070 Laptop Debug 35/35, Release 34/34 ve
+  llvmpipe Debug 35/35 (Khronos doğrulama + eşzamanlama); çekirdek Debug
+  9/9, dosya/ses 15/15, `clang-tidy` (Debug ve grafik) ve `belge-kontrol.py`
+  geçti.
 
-Sıradaki küçük adım: #20 kapsamında Türkçe UTF-8 yazı çizimi ve ölçümü
-(`ui` modülü) ile farklı pencere boyutlarında panel hizası (anchor /
-ölçeklenen düzen) ve piksel denetimleri. #20 tüm kabul ölçütleriyle
-tamamlanmadan yeni sürüm etiketi oluşturulmaz ve oyun alt modülü değiştirilmez.
+Sıradaki adım: CI doğrulaması ardından `0.7.0` sürüm hazırlığı, `#20` ve
+`0.7.0` kilometre taşı kapanışı, ardından `0.8.0` (`#21`) başlangıcı.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 
