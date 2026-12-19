@@ -4,6 +4,9 @@
 #include <mathot/log.h>
 #include <mathot/input.h>
 #include <mathot/math2.h>
+#ifdef MATHOT_HAS_GRAPHICS
+#include <mathot/renderer.h>
+#endif
 
 /** @file mathot.h
  * @brief mathot kütüphanesinin genel C23 arayüzü.

@@ -1,6 +1,6 @@
 # mathot grafik mimarisi
 
-Bu belge hedef tasarımı tanımlar. Grafik modülü henüz uygulanmadı.
+Bu belge hedef tasarımı tanımlar. [Tek renk sunum](../src/renderer/README.md) uygulandı.
 Aşağıdaki kontroller uygulama aşamasında sınanacak davranışları gösterir.
 
 ## 1 · Vulkan 1.3 tabanı
@@ -84,3 +84,23 @@ Oyun içi arayüz mathot çizim sistemiyle geliştirilecek. Ekrana sabitlenen
 öğeler dünya kamerası hareket ederken yerini korumalı. Dear ImGui ileride
 geliştirici araçları ve hata ayıklama için değerlendirilebilir. Şu anda
 bağımlılık olarak seçilmedi.
+
+## #7 · Tek renk sunum kanıtı
+
+19 Aralık 2026, Fedora 45, Clang 23.1.6 Debug, SDL 3.4.22, Khronos
+doğrulama katmanı 1.4.363. X11'de eşzamanlama denetimi açıkken
+yeniden boyutlandırma, küçültme ve geri açma doğrulandı.
+Yükleyici günlüğünde katmanın aygıta eklendiği kontrol edildi.
+[Sunum semaforu ömrü](https://docs.vulkan.org/guide/latest/swapchain_semaphore_reuse.html)
+görüntüye bağlıdır.
+
+| Aygıt | Vulkan | Sonuç |
+|---|---|---|
+| NVIDIA GeForce RTX 5070 Laptop, 620.85.02 | 1.4.357 | X11 15/15, doğrulama hatası yok. Wayland boyut denemesi geçti. |
+| llvmpipe LLVM 23.1.5, yazılım | 1.4.354 | X11 15/15, doğrulama hatası yok. |
+| AMD Radeon 860M, RADV 26.2.8 tek başına | 1.4.354 | X11 sunum zinciri başlatılamadı. Aygıt adı ve VkResult -3 ile MT_ERROR_UNSUPPORTED doğrulandı. Wayland denemesi tamamlanmadı. |
+
+Bu oturumda yalnızca RADV sürücüsünü seçen bağımsız Xlib vkcube da
+başarısız oldu. Kök neden belirlenmedi. AMD üzerinde başarı iddiası yok.
+Sürücüleri ayrı sınamak için yalnızca ilgili süreçte VK_DRIVER_FILES
+değerini aygıtın ICD JSON dosyasına ayarla.

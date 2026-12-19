@@ -86,6 +86,6 @@ debug modülünü başlatmak zorunda kalmaz.
 için kaynak bağlantısı, sabit sürüm veya commit, lisans ve atıf koşulları,
 kullanım gerekçesi, derleme kapsamı ve doğrulanan platformları kaydet.
 Güncellemede eski ve yeni sürümü karşılaştır, ilgili testleri çalıştır.
-[SDL3 kaynak sürümü](../third_party/README.md) sabitlendi. Yalnızca isteğe bağlı platform örneklerinde kullanılıyor.
+[SDL3 kaynak sürümü](../third_party/README.md) sabitlendi. Platform örnekleri ve isteğe bağlı grafik modülünde kullanılıyor.
 
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)

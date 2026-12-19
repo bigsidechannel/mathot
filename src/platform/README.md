@@ -55,3 +55,13 @@ kapatma olayının türünü doğrular. Her testin zaman sınırı 10 saniyedir.
   bayrakları verir. SDL pencere oluşturmadan isteği reddeder. Sınama
   grafik bağlamı gerektirmez. [Ortak hata denetimi](../../tests/sdl_failure.cmake)
   hata veren çağrıyı, etkin alt sistem kalmadığını ve çıkış kodunu doğrular.
+
+## Grafik penceresi
+
+`MATHOT_GRAPHICS=ON` ile [pencere API'si](../../include/mathot/window.h)
+statik kütüphaneye girer. [Kullanım ve test](../renderer/README.md).
+Tek pencereli uygulama ana iş parçacığında pencereyi açar, olayları
+okur ve çiziciyi kapattıktan sonra pencereyi bırakır. Modül SDL video
+başvurusunu dengeler. Diğer SDL alt sistemlerine sahip değildir.
+Boyut isteği pencere birimi, MT_EVENT_RESIZE sonucu piksel cinsindendir.
+Tuş damgaları ve mt_time_ns aynı SDL zaman tabanını kullanır.

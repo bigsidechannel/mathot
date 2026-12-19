@@ -12,3 +12,8 @@
 
 Yeni ders için ilgili issue, belirti, kanıtlanmış neden, düzeltme ve
 regresyon kontrolünü ekle.
+
+- #7 için yüzey desteği sorgusu başarılı olsa da sunum zincirinin
+  kurulumu sürücüde başarısız olabilir. Sonucu denetle, başarısız
+  çağrının çıktısını sahiplenme. Aygıt adı ve sürücü ile hatayı kaydet.
+  [Ayrı ICD denemeleri](GRAFIK.md) regresyon kontrolüdür.

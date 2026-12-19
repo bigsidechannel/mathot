@@ -1,7 +1,7 @@
 # Test, hata ayıklama ve performans
 
 [GitHub Actions](../.github/workflows/check.yml) çekirdeği Linux ve Windows
-üzerinde Debug ve Release olarak derler. Grafik katmanı, Tracy ve konsol
+üzerinde Debug ve Release olarak derler. Grafik katmanı yerel GPU ile sınanıyor. Tracy ve konsol
 henüz uygulanmadı.
 
 ## 1 · Test altyapısı

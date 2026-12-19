@@ -5,9 +5,9 @@
 [#4](https://github.com/bigsidechannel/mathot/issues/4) için
 [resmî sürümün](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22)
 kaynak arşivini seçtik. Linux'ta kurulu geliştirme paketi de aynı sürümde.
-Planlanan platform modülü SDL3'ü pencere ve olay yönetimi için özel
-bağımlılık olarak kullanacak. Çekirdek SDL3 gerektirmiyor. CMake yalnızca
-[platform örnekleri](../src/platform/README.md) açıldığında kurulu paketi arar.
+Platform modülü SDL3'ü pencere ve olay yönetimi için özel
+bağımlılık olarak kullanıyor. Çekirdek SDL3 gerektirmiyor. CMake yalnızca
+[platform örnekleri](../src/platform/README.md) veya grafik modülü açıldığında kurulu paketi arar.
 
 ### Kaynağı edinme ve doğrulama
 
@@ -37,3 +37,13 @@ indirir. SHA-256 değeri
 `8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b`.
 Çıkarılan `SDL3-3.4.22` altında `cmake` dizinini SDL3_DIR, `lib/x64`
 dizinini PATH içinde kullan. Çalıştırma sırasında SDL3.dll gerekir.
+
+## Vulkan
+
+[Başlıklar](https://github.com/KhronosGroup/Vulkan-Headers/tree/v1.4.363)
+ve [yükleyici](https://github.com/KhronosGroup/Vulkan-Loader) sistemden
+`find_package(Vulkan 1.3)` ile alınır. Uygulama 1.3 API ister.
+Fedora 45 geliştirme ortamı ve Khronos doğrulama katmanı 1.4.363.
+Üçü de sistemde kalır. Başlık ve yükleyici Apache-2.0 lisanslıdır.
+Dağıtıma katılırsa telif, lisans ve varsa NOTICE bildirimlerini koru,
+değişiklikleri belirt. Sürücü işletim sistemine aittir.

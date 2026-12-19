@@ -11,7 +11,8 @@ typedef enum {
   MT_ERROR_INVALID_ARGUMENT,
   MT_ERROR_OUT_OF_MEMORY,
   MT_ERROR_IO,
-  MT_ERROR_INTERNAL
+  MT_ERROR_INTERNAL,
+  MT_ERROR_UNSUPPORTED
 } MtResult;
 
 /** @brief Artan önem sırası. FATAL kendiliğinden programı kapatmaz. */

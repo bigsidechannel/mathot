@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #7 İsteğe bağlı SDL3 grafik penceresi, Vulkan 1.3 tek renk sunumu,
+  yüzeyin yeniden kurulması ve MT_ERROR_UNSUPPORTED eklendi.
+
 ## 0.2.0 — 2026-12-19
 
 Yeni girdi ve 2D matematik işlevleri orta sürüm artışını gerektiriyor.

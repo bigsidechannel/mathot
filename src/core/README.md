@@ -17,7 +17,7 @@ Derlemeden sonra depo kökünde `ctest --test-dir build -R version --output-on-f
 ## Hata ve günlük
 
 [Genel günlük başlığı](../../include/mathot/log.h) ana başlıktan gelir.
-Başarı MT_SUCCESS değeridir. Geçersiz argüman, yetersiz bellek, G/Ç ve iç
+Başarı MT_SUCCESS değeridir. Geçersiz argüman, yetersiz bellek, G/Ç, destek ve iç
 hatalar için ayrı kodlar vardır. `mt_result_name` statik metin döndürür.
 
 ```c

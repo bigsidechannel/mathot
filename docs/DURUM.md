@@ -10,6 +10,9 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 19 Aralık 2026
 
+- [v0.2.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.2.0)
+  `b94ff1b` ile yayımlandı. #4–#6 ve ikinci kilometre taşı kapalı.
+
 - [v0.1.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.1.0)
   sürüm commit'i `ab6a13c`. [İlk kilometre taşı](https://github.com/bigsidechannel/mathot/milestone/1)
   kapalı. #1 statik kütüphane, #2 günlükleme ve #3 platform testleri tamamlandı.
@@ -24,14 +27,13 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.3.0 kilometre taşı
 
-[#6 2D vektörler ve dönüşümler](https://github.com/bigsidechannel/mathot/issues/6)
-ile 0.2.0 kapsamı tamamlanıyor. [Girdi](../src/input/README.md) ve
-[2D matematik](../src/math/README.md) yeni genel işlevler eklediği için
-orta sürüm numarası arttı. Linux Debug 6/6, SDL3 etkin Debug, Clang
-ASan ve UBSan 13/13 geçti. SDL3 masaüstü X11 ve Wayland denemeleri
-Linux üzerinde yapıldı. Windows CI ekransız SDL kullanıyor.
+[#7 Vulkan 1.3 sunum](https://github.com/bigsidechannel/mathot/issues/7)
+için [aygıt kayıtları](GRAFIK.md) ve [test komutları](../src/renderer/README.md)
+mevcut. Fedora 45 X11, NVIDIA ve llvmpipe 15/15 geçti. AMD tek başına
+seçildiğinde X11 sunum zinciri hatası bildirildi. Grafik katmanı isteğe
+bağlı. Yeni işlevler 0.3.0 için birikiyor.
 
-Kontroller geçip iş kapandığında [#7](https://github.com/bigsidechannel/mathot/issues/7)
+Kontroller geçip iş kapandığında [#8](https://github.com/bigsidechannel/mathot/issues/8)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -41,7 +43,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 7 --repo bigsidechannel/mathot --comments
+gh issue view 8 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

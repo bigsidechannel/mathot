@@ -13,6 +13,8 @@ const char *mt_result_name(MtResult result) {
     return "MT_ERROR_IO";
   case MT_ERROR_INTERNAL:
     return "MT_ERROR_INTERNAL";
+  case MT_ERROR_UNSUPPORTED:
+    return "MT_ERROR_UNSUPPORTED";
   default:
     return "MT_ERROR_UNKNOWN";
   }
