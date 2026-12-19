@@ -12,4 +12,36 @@ derleme tanımı aktarılmaz.
 [Kullanım örneği](../../examples/version.c) sürümü terminale yazar.
 [CTest testi](../../tests/version.c) dönen metni sürüm kaydıyla karşılaştırır.
 Derlemeden sonra depo kökünde `ctest --test-dir build -R version --output-on-failure`
-çalıştır. Hata kodları ve günlük sistemi ayrı bir işte ele alınacak.
+çalıştır.
+
+## Hata ve günlük
+
+[Genel günlük başlığı](../../include/mathot/log.h) ana başlıktan gelir.
+Başarı MT_SUCCESS değeridir. Geçersiz argüman, yetersiz bellek, G/Ç ve iç
+hatalar için ayrı kodlar vardır. `mt_result_name` statik metin döndürür.
+
+```c
+MtLogger logger = mt_logger_default();
+logger.minimum = MT_LOG_INFO;
+MT_LOG(&logger, MT_LOG_INFO, "app", "start", "Uygulama hazır.");
+```
+
+Hatayı ilk belirleyen işlev `return MT_FAIL(...);` kullanır. Çağıran
+aynı sonucu doğrudan döndürür. Aynı mesajla oluşan bağımsız hatalar
+ayrı kaydedilir. MT_SUCCESS ile MT_FAIL çağrısı çıktı üretmez. Eşik
+veya alıcı değişse de hata kodu korunur.
+
+Önem sırası TRACE, DEBUG, INFO, WARN, ERROR, FATAL şeklindedir. NDEBUG
+tanımlı derlemede varsayılan eşik WARN, diğerlerinde TRACE olur. FATAL
+uygulamayı kendiliğinden sonlandırmaz. Varsayılan alıcı stderr'e modül,
+işlem, dosya adı, satır ve mesajı yazar. Mesaj düz metindir.
+
+Günlük işaretçisi NULL ise varsayılan yapılandırma kullanılır. Yapıdaki
+sink alanı NULL ise çıktı kapanır. Özel alıcı çağıranın iş parçacığında
+çalışır. Olayı saklamak için gerekli metinleri çağrı bitmeden kopyala.
+user verisini çağıran yönetir. Paylaşılan alıcının eşzamanlamasını sağla.
+
+[Örnek](../../examples/log.c) ses donanımı kullanmadan değer denetler.
+[Test](../../tests/log.c) iki katmandan geçen hatayı, filtreleri, altı
+seviyeyi ve tekrarlanan bağımsız hataları sınar. Çalıştırmak için
+`ctest --test-dir build -R log --output-on-failure` kullan.

@@ -2,6 +2,16 @@
 
 ## Yayımlanmamış
 
+## 0.1.0-dev.2 — 2026-12-19
+
+İkinci geliştirme sürümü çekirdeğin hata ve günlük arayüzünü ekler.
+İlk kilometre taşının iki platformlu doğrulaması henüz tamamlanmadı.
+
+- MtResult hata kodları ve kalıcı kod adları.
+- Altı önem seviyesi, ayarlanabilir eşik ve özel kayıt alıcısı.
+- Kaynak konumu, modül ve işlem bilgisiyle hata döndüren MT_FAIL.
+- Linux Debug ve Release için örnek uygulama ve CTest kontrolleri.
+
 ## 0.1.0-dev.1 — 2026-12-19
 
 İlk derlenebilir çekirdek. Tasarımdan uygulamaya geçildi. Hata yönetimi ve

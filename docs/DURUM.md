@@ -1,14 +1,12 @@
 # Projeye dönüş
 
-**Uygulama aşaması başladı.** [#1](https://github.com/bigsidechannel/mathot/issues/1)
-kapsamında statik kütüphane ve [sürüm örneği](../examples/version.c)
-oluşturuldu. [Derleme adımları](../README.md) ve [core](../src/core/README.md)
-genel arayüzü açıklar.
+**0.1.0-dev.2** — Statik çekirdek [sürüm, hata kodları ve günlükleme](../src/core/README.md)
+sunuyor. [#1](https://github.com/bigsidechannel/mathot/issues/1) ve
+[#2](https://github.com/bigsidechannel/mathot/issues/2) uygulandı.
+Linux Debug ve Release profillerinde sürüm ve günlük örnekleriyle
+birlikte dört test çalıştırıldı. Windows henüz doğrulanmadı.
 
-Linux Debug derlemesi, iki CTest testi ve temiz dizinde yalnızca genel
-başlıkla statik arşivi kullanan tüketici doğrulandı. Windows henüz sınanmadı.
-
-**Sıradaki küçük adım** — [#2](https://github.com/bigsidechannel/mathot/issues/2)
-için hata kodları ve merkezi günlükleme. [#3](https://github.com/bigsidechannel/mathot/issues/3)
-iki platformun derleme matrisini kapsar. Pencere #4, Vulkan #7 kapsamında.
-[Uygulama sırasını](YOL_HARITASI.md) izle. Oyun entegrasyonu henüz yapılmadı.
+**Sıradaki adım** — [#3](https://github.com/bigsidechannel/mathot/issues/3)
+için iki platformun derleme matrisini planla ve küçük adımlarla ilerle.
+Pencere #4, Vulkan #7 kapsamındadır. [Uygulama sırasını](YOL_HARITASI.md)
+izle. Oyun entegrasyonu henüz yapılmadı.

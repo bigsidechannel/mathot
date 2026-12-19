@@ -1,6 +1,6 @@
 # mathot geliştirme kuralları
 
-Aşağıdaki motor davranışları tasarım kararıdır. Uygulanan ilk işlev [mt_version](../src/core/README.md) oldu.
+Aşağıdaki motor davranışları tasarım kararıdır. Sürüm ve [günlük arayüzü](../src/core/README.md) uygulanmıştır.
 
 ## Matematik
 
@@ -17,10 +17,10 @@ ayrıntılı açıklamayla birlikte sun. Merkezi günlük her olayın kaynağın
 önem düzeyini, işlemi ve nedenini göstermeli. Aynı hatayı her katmanda
 yeniden yazma. Hassas veri kaydetme.
 
-Örnek tanı metni (henüz bir API tanımı yok)
+Örnek tanı metni
 
 ```text
-[ERROR] [resources] texture_load — atlas.png okunamadı, dosya bulunamadı
+[ERROR] [resources] texture_load (texture.c:42) MT_ERROR_IO: atlas.png okunamadı
 ```
 
 ## Kaynak kimlikleri

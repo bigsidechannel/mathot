@@ -7,7 +7,7 @@
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |
-| Sürüm nasıl okunur? | [core modülü](../src/core/README.md) |
+| Sürüm, hata kodları ve günlükleme nasıl kullanılır? | [core modülü](../src/core/README.md) |
 | Grafik katmanı nasıl çalışacak? | [Grafik mimarisi](GRAFIK.md) |
 | Hangi kararları aldık? | [Tasarım ve modüller](TASLAK.md) |
 | Arayüzleri nasıl belgeleyeceğiz? | [Geliştirme kuralları](GELISTIRME.md) |
