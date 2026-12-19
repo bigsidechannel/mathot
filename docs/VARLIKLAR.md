@@ -16,7 +16,7 @@ motorun genel C başlıklarına taşınmayacak.
 | Sıkıştırılmış müzik | MP3 | İlk ses desteği |
 | Sprite ve arayüz görselleri | PNG | İlk görsel desteği |
 | Arka planlar | JPEG | İlk görsel desteği |
-| GPU için hazırlanmış dokular | KTX2 | İleride |
+| GPU için hazırlanmış dokular | KTX2 | Sıkıştırılmamış 2D RGBA8 uygulandı (#21) |
 
 Biçim seçimi bir içerik talebi değildir. Her oyunun hangi görsel ve
 seslere ihtiyaç duyduğu kendi deposunda belirlenir.
@@ -70,3 +70,12 @@ Linux GCC Debug aygıtsız 2400 karede doğrusal kazanç 1'den 0,5'e
 indirildiğinde RMS değerleri WAV ve FLAC için 0,0884 → 0,0442, MP3
 için 0,0839 → 0,0420 oldu. Sistem aygıtı yolunda ses düzeyi 0 iken üç
 biçim de başlatılıp doğal olarak bitti. İşitsel değerlendirme yapılmadı.
+
+## #21 · KTX2 doğrulaması
+
+20 Aralık 2026, Fedora 45 GCC Debug, Clang ASan ve Clang UBSan üzerinde
+[KTX2 testi](../tests/ktx2.c) 16/16 geçti. `VK_FORMAT_R8G8B8A8_SRGB`
+(2 mip seviyeli) ve `VK_FORMAT_R8G8B8A8_UNORM` 2D KTX2 yükleme, kesilmiş
+başlık, desteklenmeyen biçim/süpersıkıştırma, geçersiz derinlik, taşan
+ofset reddi ve bozuk yenilemede önceki görüntünün korunması doğrulandı.
+Asenkron yükleme, iptal ve bellek/süre karşılaştırması sıradaki adımdır.

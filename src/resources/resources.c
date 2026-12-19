@@ -1,4 +1,4 @@
-#include <mathot/resources.h>
+#include "internal.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +17,7 @@ typedef struct Entry {
   MtImage image;
   size_t references;
   MtAssetKind kind;
+  bool libc_pixels;
   char path[];
 } Entry;
 
@@ -48,8 +49,16 @@ MtResult mt_resources_create(const MtVfs *files, MtResources **out) {
   return MT_SUCCESS;
 }
 
+static void free_pixels(MtImage *image, bool libc_pixels) {
+  if (libc_pixels)
+    free(image->rgba);
+  else
+    stbi_image_free(image->rgba);
+  *image = (MtImage){0};
+}
+
 static void discard(Entry *entry) {
-  stbi_image_free(entry->image.rgba);
+  free_pixels(&entry->image, entry->libc_pixels);
   mt_blob_free(&entry->source);
   free(entry);
 }
@@ -81,18 +90,32 @@ static MtResult update(MtResources *resources, Entry *entry) {
     return MT_SUCCESS;
   }
   if (entry->kind == MT_ASSET_IMAGE) {
-    int width = 0, height = 0;
-    uint8_t *rgba = NULL;
-    if (next.size > 0 && next.size <= INT_MAX)
-      rgba = stbi_load_from_memory(next.bytes, (int)next.size, &width, &height,
-                                   NULL, STBI_rgb_alpha);
-    if (!rgba) {
-      mt_blob_free(&next);
-      return MT_FAIL(NULL, MT_ERROR_IO, "resources", entry->path,
-                     "Cannot decode PNG or JPEG");
+    MtImage decoded = {0};
+    bool libc_pixels = false;
+    if (mt_is_ktx2(next.bytes, next.size)) {
+      MtResult ktx =
+          mt_decode_ktx2(next.bytes, next.size, entry->path, &decoded);
+      if (ktx != MT_SUCCESS) {
+        mt_blob_free(&next);
+        return ktx;
+      }
+      libc_pixels = true;
+    } else {
+      int width = 0, height = 0;
+      uint8_t *rgba = NULL;
+      if (next.size > 0 && next.size <= INT_MAX)
+        rgba = stbi_load_from_memory(next.bytes, (int)next.size, &width,
+                                     &height, NULL, STBI_rgb_alpha);
+      if (!rgba) {
+        mt_blob_free(&next);
+        return MT_FAIL(NULL, MT_ERROR_IO, "resources", entry->path,
+                       "Cannot decode PNG, JPEG or KTX2");
+      }
+      decoded = (MtImage){(unsigned)width, (unsigned)height, rgba};
     }
-    stbi_image_free(entry->image.rgba);
-    entry->image = (MtImage){(unsigned)width, (unsigned)height, rgba};
+    free_pixels(&entry->image, entry->libc_pixels);
+    entry->image = decoded;
+    entry->libc_pixels = libc_pixels;
   }
   if (entry->source.bytes)
     resources->stats.reloaded++;

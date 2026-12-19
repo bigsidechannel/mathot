@@ -47,11 +47,14 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.8.0 hedefi
 
-[Motor #21](https://github.com/bigsidechannel/mathot/issues/21) kapsamında
-asenkron yükleme, KTX2 desteği, hatalı içerik ve iptal davranışı ile yükleme
-süresi ve tepe bellek ölçümleri yapılacak. İlk küçük adım: KTX2 başlık/veri
-çözücüsü (`resources` modülü) ve hatalı içerik testleri. Oyun alt modülünü
-değiştirme.
+[Motor #21](https://github.com/bigsidechannel/mathot/issues/21) ilk adımı
+olan sıkıştırılmamış 2D RGBA8 KTX2 çözücüsü (`src/resources/ktx2.c`) ve
+[hatalı içerik testi](../tests/ktx2.c) tamamlandı (GCC Debug, ASan ve UBSan
+16/16; `clang-tidy` 0 kullanıcı uyarısı).
+
+Sıradaki küçük adım: #21 kapsamında asenkron varlık yükleme, iptal
+davranışı ve aynı veri üzerinde PNG vs KTX2 yükleme süresi ile tepe bellek
+ölçümü. Oyun alt modülünü değiştirme.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 

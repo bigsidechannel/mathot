@@ -169,7 +169,7 @@ if(MATHOT_FILES)
   mathot_download(stb/stb_image.h
     https://raw.githubusercontent.com/nothings/stb/1da9ade1e66195252114f5da497f244704a6c58d/stb_image.h
     dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020)
-  mathot_module(resources src/resources/resources.c)
+  mathot_module(resources src/resources/resources.c src/resources/ktx2.c)
   mathot_module(scene src/scene/scene.c)
   target_include_directories(mathot_resources SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/stb")
   if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -185,6 +185,9 @@ if(MATHOT_FILES)
     target_link_libraries(mathot_resources_test PRIVATE mathot::mathot)
     add_test(NAME resources.image COMMAND mathot_resources_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
     set_tests_properties(resources.image PROPERTIES RESOURCE_LOCK reload_file)
+    add_executable(mathot_ktx2_test tests/ktx2.c)
+    target_link_libraries(mathot_ktx2_test PRIVATE mathot::mathot)
+    add_test(NAME resources.ktx2 COMMAND mathot_ktx2_test)
     if(MATHOT_GRAPHICS AND MATHOT_GPU_TESTS)
       add_test(NAME scene.pixels COMMAND mathot_scene_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" --gpu)
       set_tests_properties(scene.pixels PROPERTIES LABELS gpu TIMEOUT 30

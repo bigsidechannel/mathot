@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #21 Sıkıştırılmamış 2D RGBA8 KTX2 (`UNORM`/`SRGB`) çözme desteği ve
+  hatalı içerik / yenileme testleri eklendi.
+
 ## 0.7.0 — 2026-12-20
 
 Yeni 2D çizgi, çoklu doğru, kuadratik Bézier eğrisi, Türkçe UTF-8 yazı ve
