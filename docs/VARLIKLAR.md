@@ -1,0 +1,56 @@
+# Ses, dosyalar ve varlık yönetimi
+
+Bu belge onaylanan tasarımı ve ileride sınanacak davranışları tanımlar.
+Henüz ses kütüphanesi, yükleyici veya paket oluşturma aracı eklenmedi.
+
+## Ses ve görsel biçimleri
+
+Ses katmanı miniaudio kullanacak. Oyun, ses efekti ve müzik oynatma
+ile ses seviyesini mathot arayüzünden yönetecek. miniaudio türleri
+motorun genel C başlıklarına taşınmayacak.
+
+| Kullanım | Biçim | Aşama |
+|---|---|---|
+| Kısa ses efektleri | WAV | İlk ses desteği |
+| Kayıpsız müzik | FLAC | İlk ses desteği |
+| Sıkıştırılmış müzik | MP3 | İlk ses desteği |
+| Sprite ve arayüz görselleri | PNG | İlk görsel desteği |
+| Arka planlar | JPEG | İlk görsel desteği |
+| GPU için hazırlanmış dokular | KTX2 | İleride |
+
+Biçim seçimi bir içerik talebi değildir. Her oyunun hangi görsel ve
+seslere ihtiyaç duyduğu kendi deposunda belirlenir.
+
+## Sanal dosya sistemi ve dağıtım
+
+Oyun bir varlığı örneğin `audio/launch.wav` mantıksal yoluyla ister.
+Sanal dosya sistemi (VFS) bu yolu geliştirmede açık klasörlerden,
+dağıtımda .pak paketlerinden okur. Oyun, işletim sistemine veya paketin
+diskteki yerine göre farklı yollar üretmez. Paket iç yapısı, sıkıştırma
+yöntemi ve paketleme aracı henüz seçilmedi.
+
+## Merkezi varlık yöneticisi
+
+1. Bir istekte varlığın kimliğini bul. Aynı içeriği aynı yükleme ayarlarıyla
+   isteyen kullanıcılar çözülmüş kaynağı paylaşır. Bir sesin her oynatımı
+   kendi oynatma konumunu korur.
+2. Her sahip için referans sayısını artır. Bir sahip kaynağı bıraktığında
+   diğer sahipler kaynağı kullanmaya devam edebilir.
+3. Son sahip bıraktığında otomatik temizliği başlat. Devam eden ses
+   oynatımı veya [çizim kuyruğu ve GPU](GRAFIK.md) kullanımı bitmeden
+   ilgili veriyi silme.
+4. Geliştirmede değişen dosyayı yeniden yükle. Yeni içerik doğrulanırsa
+   kullanıma al. Hata halinde son çalışan içeriği koru ve yolu günlüğe yaz.
+
+Asenkron yükleme ileride ele alınacak. İlk uygulama için iş parçacığı
+modeli veya zamanlama stratejisi seçilmedi.
+
+## Kabul örnekleri
+
+- Aynı görseli iki sahne istesin. Tek yükleme yapılsın. İlk sahne kapanınca
+  ikincisi çizmeye devam etsin. Son kullanım bitince tek temizleme yapılsın.
+- Aynı sesi iki kez başlat. İlkini durdurmak ikincinin konumunu değiştirmesin.
+- Bir PNG dosyasını hatalı içerikle değiştir, sonra düzelt. Çalışan görüntü
+  hata sırasında korunsun ve düzeltmeden sonra yeniden başlatmadan yenilensin.
+- Aynı mantıksal yolu Linux ve Windows'ta klasörden ve paketten aç.
+  Dört durumda da aynı varlık okunmalı. Eksik dosyada ilgili yol bildirilmeli.

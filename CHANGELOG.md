@@ -2,6 +2,17 @@
 
 ## Yayımlanmamış
 
+## 0.1.0-design.5 — 2026-12-19
+
+Beşinci tasarım aşaması, varlıkların dosyadan yüklenmesinden son kullanıma
+kadar olan süreci tanımlar. Kontroller belge ve biçim kapsamındadır.
+Derlenebilir motor henüz yok.
+
+- miniaudio, WAV, FLAC, MP3, PNG ve JPEG seçildi. KTX2 ileride ele alınacak.
+- Geliştirmede klasörlerden, dağıtımda .pak dosyalarından okuyan VFS.
+- Referans sayımı, otomatik temizlik ve geliştirme sırasında canlı yenileme.
+  Asenkron yükleme sonraki aşamaya bırakıldı.
+
 ## 0.1.0-design.4 — 2026-12-19
 
 Dördüncü tasarım aşaması oyun ile çizim katmanı arasındaki veri ömrünü

@@ -75,7 +75,12 @@ bir motor etiketinin commit kimliğini sabitleyecek. Alt modül referansı oyun
 deposuna aittir. Motor bağımsız derlenebilmeli. Tasarım sürümü henüz
 statik kütüphane sunmuyor.
 
+## Varlıklar
+
+[Ses ve varlık tasarımı](VARLIKLAR.md) miniaudio, sanal dosya sistemi,
+merkezi varlık yönetimi ve dağıtım paketlerini kapsar.
+
 ## Açık kararlar
 
-Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem API’sinin biçimi, ses altyapısı ve varlıkların dosyalardan yüklenme yöntemi henüz belirlenmedi. Motorun bir oyuna özel
+Çizim komutlarının sahibi [motordur](GRAFIK.md). Eylem API’sinin biçimi ve .pak dosyalarının iç yapısı henüz belirlenmedi. Motorun bir oyuna özel
 atış, görev veya istatistik verilerini bilmemesi hedefleniyor.
