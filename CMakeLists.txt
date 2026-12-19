@@ -109,7 +109,8 @@ if(MATHOT_GRAPHICS)
     https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/v3.5.0/include/vk_mem_alloc.h
     41a5897caee36a46d636873a1f6a2518371d4d419cd299d40457e63bde64ecea)
   mathot_module(renderer src/renderer/vulkan/device.c src/renderer/vulkan/present.c
-    src/renderer/vulkan/texture.c src/renderer/vulkan/vma.cpp src/renderer/vulkan/shader.c)
+    src/renderer/vulkan/texture.c src/renderer/vulkan/vma.cpp src/renderer/vulkan/shader.c
+    src/renderer/vulkan/sprites.c)
   include(cmake/Shaders.cmake)
   target_compile_definitions(mathot PUBLIC "$<$<CONFIG:Debug>:MATHOT_DEVELOPER>")
   target_compile_definitions(mathot_renderer PRIVATE "$<$<CONFIG:Debug>:MATHOT_DEVELOPER>"
@@ -120,6 +121,8 @@ if(MATHOT_GRAPHICS)
   target_link_libraries(mathot PRIVATE SDL3::SDL3 Vulkan::Vulkan)
   target_compile_definitions(mathot PUBLIC MATHOT_HAS_GRAPHICS)
   if(MATHOT_BUILD_EXAMPLES)
+    add_executable(mathot_sprites examples/sprites.c)
+    target_link_libraries(mathot_sprites PRIVATE mathot::mathot)
     add_executable(mathot_clear examples/clear.c)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
   endif()
@@ -130,12 +133,14 @@ if(MATHOT_GRAPHICS)
     if(MATHOT_GPU_TESTS)
       mathot_test(renderer texture)
       mathot_test(renderer shader)
-      set_tests_properties(renderer.texture renderer.shader PROPERTIES TIMEOUT 30 LABELS gpu
+      mathot_test(renderer sprites)
+      set_tests_properties(renderer.texture renderer.shader renderer.sprites PROPERTIES TIMEOUT 30 LABELS gpu
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()
     if(MATHOT_GPU_TESTS AND MATHOT_BUILD_EXAMPLES)
       add_test(NAME renderer.present COMMAND mathot_clear --test)
-      set_tests_properties(renderer.present PROPERTIES TIMEOUT 30 LABELS gpu
+      add_test(NAME example.sprites COMMAND mathot_sprites --test)
+      set_tests_properties(renderer.present example.sprites PROPERTIES TIMEOUT 30 LABELS gpu
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()
   endif()

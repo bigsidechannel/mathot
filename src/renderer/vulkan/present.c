@@ -262,10 +262,13 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
                                .maxDepth = 1};
   vkCmdSetViewport(r->command, 0, 1, &viewport);
   vkCmdSetScissor(r->command, 0, 1, &info.renderArea);
+  r->stats.draw_calls = 0;
   if (r->effect_enabled) {
     vkCmdBindPipeline(r->command, VK_PIPELINE_BIND_POINT_GRAPHICS, r->effect);
     vkCmdDraw(r->command, 3, 1, 0, 0);
+    r->stats.draw_calls++;
   }
+  mt_vk_record_sprites(r);
   vkCmdEndRendering(r->command);
   if (r->capturing) {
     transition(r, b->image, color, source_use);
@@ -320,6 +323,9 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
   MtResult effect = mt_vk_prepare_effect(r);
   if (effect != MT_SUCCESS)
     return effect;
+  MtResult sprites = mt_vk_prepare_sprites(r);
+  if (sprites != MT_SUCCESS)
+    return sprites;
   uint32_t index = 0;
   VkResult status = vkAcquireNextImageKHR(r->device, r->swapchain, 100000000,
                                           r->acquired, VK_NULL_HANDLE, &index);
@@ -353,8 +359,9 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
   // sıfırla.
   MT_VK_TRY(vkResetFences(r->device, 1, &r->fence));
   MT_VK_TRY(vkQueueSubmit(r->queue, 1, &submit, r->fence));
+  MtFrame recycled = r->submitted;
   r->submitted = r->queued;
-  r->queued = (MtFrame){0};
+  r->queued = recycled;
   const VkPresentInfoKHR present = {.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
                                     .waitSemaphoreCount = 1,
                                     .pWaitSemaphores = &b->ready,

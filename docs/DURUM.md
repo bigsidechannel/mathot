@@ -25,13 +25,14 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. mathot henüz oyuna bağlanmadı.
 
-## Sıradaki iş · 0.3.0 kilometre taşı
+## Sıradaki iş · 0.4.0 kilometre taşı
 
-[#9 GLSL ve canlı yenileme](https://github.com/bigsidechannel/mathot/issues/9)
-[GPU testleri](GRAFIK.md) ile sınandı. Geliştirmede kaynak izlenir.
-Release gömülü shader kullanır. #10 ile 0.3.0 kapsamı tamamlanacak.
+[#10 2D çizim kuyruğu](https://github.com/bigsidechannel/mathot/issues/10)
+[GPU testlerinde](GRAFIK.md) 19/19 geçti. Çizim sayısı 6'dan 3'e indi.
+[Örnek kare](sprites.png) gerçek X11 çıktısıdır. 0.3.0 yeni Vulkan ve
+2D arayüzlerini sunar. Grafik doğrulaması bu aşamada Linux ile sınırlı.
 
-Kontroller geçip iş kapandığında [#10](https://github.com/bigsidechannel/mathot/issues/10)
+Kontroller geçip iş kapandığında [#11](https://github.com/bigsidechannel/mathot/issues/11)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -41,7 +42,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 10 --repo bigsidechannel/mathot --comments
+gh issue view 11 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

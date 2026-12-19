@@ -88,3 +88,31 @@ ya da yeniden izleme çağrısıyla tekrar denenir. NULL yol izlemeyi durdurur.
 [GPU testi](../../tests/shader.c) için `ctest --test-dir build-gfx -R
 renderer.shader -V` çalıştır. Debug testinde kasıtlı bir sözdizimi
 hatası ve eksik dosya tanısı beklenir.
+
+## 2D kuyruk ve kamera
+
+[Bağımsız örnek](../../examples/sprites.c) için `./build-gfx/mathot_sprites`
+çalıştır. Tüm nesneler aynı disk dokusunu kullanır. Yörünge, yıldızlar
+ve iki gökcismi tek Vulkan çizim çağrısında sunulur.
+
+![Örneğin X11 üzerinde yakalanmış karesi](../../docs/sprites.png)
+
+```c
+MtCamera2 camera = {.zoom = 1};
+MtSprite sprite = {.texture = texture, .size = {80, 64},
+                   .tint = {1, 1, 1, 0.8f}};
+mt_renderer_sprites(renderer, camera, &sprite, 1);
+mt_renderer_present(renderer, (MtColor){0, 0, 0, 1});
+```
+
+Kamera merkezi ekranın ortasına gelir. Zoom dünya birimi başına piksel
+sayısıdır. [Dünya eksenleri](../math/README.md) X sağa ve Y yukarıdır.
+`screen_space` açıksa sol üstten itibaren sağa ve aşağı piksel kullanılır,
+kamera uygulanmaz. Sonlu dönüşümler ve ara sonuçlar float aralığında olmalı.
+
+Kuyruk diziyi kopyalar. Geçersiz dizinin hiçbir komutu kabul edilmez.
+Renkler doğrusal, alfa önceden çarpılmamıştır. Aynı dokunun ardışık
+kullanımları örneklemeli tek çizimde birleşir. Doku sırası değiştirilmez.
+`mt_renderer_batching(renderer, false)` her sprite için ayrı çağrı yaptırır.
+[Karşılaştırma testi](../../tests/sprites.c) için
+`ctest --test-dir build-gfx -R sprites -V` çalıştır.

@@ -2,6 +2,17 @@
 
 ## Yayımlanmamış
 
+## 0.3.0 — 2026-12-19
+
+Yeni pencere ve çizim arayüzleri nedeniyle orta sürüm artırıldı.
+Grafik seçeneği kapalıyken çekirdek C23 ile çalışır. Grafik açıkken
+SDL3, Vulkan 1.3, glslc ve VMA için C++17 gerekir. Linux GPU testleri
+[aygıt ve sürücü kısıtlarıyla](docs/GRAFIK.md) kaydedildi. Windows
+kontrolleri bu sürümde çekirdek ve ekransız SDL3 örneklerini kapsar.
+
+- #10 Kopyalanan çizim komutları, ortografik kamera, sıralı sprite
+  toplama, çizim sayacı ve bağımsız [örnek](examples/sprites.c).
+
 - #9 Grafik derlemesinde SPIR-V gömme ve geliştirmede tam ekran
   fragment efektini son geçerli görüntüyü koruyarak yenileme eklendi.
 

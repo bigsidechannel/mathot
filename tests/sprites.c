@@ -1,0 +1,91 @@
+#include <mathot/mathot.h>
+#include "check.h"
+#include <string.h>
+
+static MtImage render(MtRenderer *r, const MtTexture textures[2],
+                      MtCamera2 camera) {
+  MtSprite sprites[6] = {0};
+  for (unsigned i = 0; i < 6; ++i) {
+    sprites[i] = (MtSprite){.texture = textures[i == 3 || i == 4],
+                            .center = {0, 0},
+                            .size = {96, 64},
+                            .tint = {1, 0, 0, 0.5f}};
+  }
+  sprites[3].tint = (MtColor){0, 1, 0, 0.5f};
+  sprites[4].tint = (MtColor){0, 1, 0, 0.5f};
+  sprites[5].tint = (MtColor){0, 0, 1, 0.5f};
+  CHECK(mt_renderer_sprites(r, camera, sprites, 2) == MT_SUCCESS);
+  CHECK(mt_renderer_sprites(r, camera, sprites + 2, 4) == MT_SUCCESS);
+  for (unsigned i = 0; i < 6; ++i)
+    sprites[i] = (MtSprite){0};
+  CHECK(mt_renderer_sprites(r, camera, sprites, 1) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  MtImage image = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &image) == MT_SUCCESS);
+  CHECK(image.rgba && image.width >= 200 && image.height >= 120);
+  return image;
+}
+
+static MtVec2 simulate(MtRenderer *r, MtTexture texture, MtCamera2 camera) {
+  MtInput *input = NULL;
+  CHECK(mt_input_create(10, &input) == MT_SUCCESS);
+  CHECK(mt_input_bind(input, 44, 0) == MT_SUCCESS);
+  CHECK(mt_input_push(input, (MtKeyEvent){12, 44, true}) == MT_SUCCESS);
+  MtStep step;
+  MtSprite body = {.texture = texture, .size = {4, 4}, .tint = {1, 1, 1, 1}};
+  while (mt_input_step(input, 100, &step)) {
+    if (step.actions[0].held)
+      body.center = mt_vec2_add(body.center, (MtVec2){2, 1});
+    CHECK(mt_renderer_sprites(r, camera, &body, 1) == MT_SUCCESS);
+  }
+  CHECK(mt_renderer_present(r, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);
+  mt_input_destroy(input);
+  return body.center;
+}
+
+int main(void) {
+  MtWindow *w = NULL;
+  MtRenderer *r = NULL;
+  CHECK(mt_window_create((MtWindowConfig){"mathot sprites", 320, 240}, &w) ==
+        MT_SUCCESS);
+  CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
+  uint8_t white[] = {255, 255, 255, 255};
+  MtTexture textures[2];
+  for (unsigned i = 0; i < 2; ++i)
+    CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &textures[i]) ==
+          MT_SUCCESS);
+  const MtCamera2 camera = {.zoom = 1};
+  mt_renderer_batching(r, false);
+  MtImage single = render(r, textures, camera);
+  CHECK(mt_renderer_stats(r).draw_calls == 6);
+  mt_renderer_batching(r, true);
+  MtImage batch = render(r, textures, camera);
+  CHECK(mt_renderer_stats(r).draw_calls == 3);
+  CHECK(single.width == batch.width && single.height == batch.height);
+  CHECK(memcmp(single.rgba, batch.rgba,
+               (size_t)batch.width * batch.height * 4) == 0);
+  const size_t mid =
+      ((size_t)(batch.height / 2) * batch.width + batch.width / 2) * 4;
+  // Son yarı saydam mavi katmanın altında iki yeşil ve üç kırmızı katman var.
+  CHECK(batch.rgba[mid + 2] > batch.rgba[mid + 1] &&
+        batch.rgba[mid + 1] > batch.rgba[mid] && batch.rgba[mid] > 0);
+  const MtCamera2 moved = {
+      .position = {70, 0}, .radians = 1.57079632679f, .zoom = 1.25f};
+  MtImage shifted = render(r, textures, moved);
+  CHECK(shifted.width == batch.width && shifted.height == batch.height);
+  CHECK(shifted.rgba[mid + 2] == 0);
+  CHECK(shifted.rgba[mid - ((size_t)shifted.width * 4 * 75) + 2] > 0);
+  MtVec2 a = simulate(r, textures[0], camera);
+  MtVec2 b = simulate(r, textures[0], moved);
+  CHECK(a.x == 18 && a.y == 9 && a.x == b.x && a.y == b.y);
+  mt_image_free(&single);
+  mt_image_free(&batch);
+  mt_image_free(&shifted);
+  for (unsigned i = 0; i < 2; ++i)
+    CHECK(mt_texture_release(r, textures[i]) == MT_SUCCESS);
+  CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).textures_destroyed == 2);
+  mt_renderer_destroy(r);
+  mt_window_destroy(w);
+  return 0;
+}

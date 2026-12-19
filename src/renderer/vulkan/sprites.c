@@ -1,0 +1,259 @@
+#include "internal.h"
+#include <math.h>
+#include <stddef.h>
+
+static const uint32_t vertex[] =
+#include "sprite.vert.inc"
+    ;
+static const uint32_t fragment[] =
+#include "sprite.frag.inc"
+    ;
+
+typedef struct {
+  MtVec2 center, axis_x, axis_y;
+  MtColor tint;
+} Instance;
+
+static bool finite_point(MtVec2 point) {
+  return isfinite(point.x) && isfinite(point.y);
+}
+
+static bool valid_sprite(const MtSprite *s) {
+  const MtColor c = s->tint;
+  return finite_point(s->center) && finite_point(s->size) && s->size.x > 0 &&
+         s->size.y > 0 && isfinite(s->radians) && c.r >= 0 && c.r <= 1 &&
+         c.g >= 0 && c.g <= 1 && c.b >= 0 && c.b <= 1 && c.a >= 0 && c.a <= 1;
+}
+
+MtResult mt_renderer_sprites(MtRenderer *r, MtCamera2 camera,
+                             const MtSprite *sprites, size_t count) {
+  if (!r || (!sprites && count) || !finite_point(camera.position) ||
+      !isfinite(camera.radians) || !isfinite(camera.zoom) || camera.zoom <= 0 ||
+      count > UINT32_MAX - r->queued.count)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "sprites",
+                      "Invalid camera, renderer or array");
+  MtFrame *frame = &r->queued;
+  const size_t total = count + frame->count;
+  if (total > SIZE_MAX / sizeof(MtSpriteJob))
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "sprites", "Queue too large");
+  if (total > frame->capacity) {
+    size_t capacity = total;
+    if (total <= UINT32_MAX / 2 && total <= SIZE_MAX / sizeof(MtSpriteJob) / 2)
+      capacity = total * 2;
+    MtSpriteJob *jobs = realloc(frame->jobs, capacity * sizeof(*jobs));
+    if (!jobs)
+      return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "sprites",
+                        "Cannot grow sprite queue");
+    frame->jobs = jobs;
+    frame->capacity = (uint32_t)capacity;
+  }
+  // Bütün kimlikler doğrulanmadan kuyruk sayacı ve başvurular değişmez.
+  for (size_t i = 0; i < count; ++i) {
+    const MtSprite sprite = sprites[i];
+    MtGpuTexture *texture = mt_vk_texture(r, sprite.texture);
+    if (!texture || !valid_sprite(&sprite))
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "sprites",
+                        "Invalid texture, size, position or color");
+    frame->jobs[frame->count + i] =
+        (MtSpriteJob){.sprite = sprite, .camera = camera, .texture = texture};
+  }
+  for (size_t i = frame->count; i < total; ++i)
+    ++frame->jobs[i].texture->references;
+  frame->count = (uint32_t)total;
+  return MT_SUCCESS;
+}
+
+void mt_renderer_batching(MtRenderer *r, bool enabled) {
+  if (r)
+    r->unbatched = !enabled;
+}
+
+static Instance project(const MtSpriteJob *job, VkExtent2D extent) {
+  const MtSprite s = job->sprite;
+  MtVec2 p = s.center;
+  float angle = s.radians;
+  float zoom = 1;
+  if (s.screen_space) {
+    p.x -= (float)extent.width * 0.5f;
+    p.y = (float)extent.height * 0.5f - p.y;
+  } else {
+    const MtCamera2 camera = job->camera;
+    MtTransform2 inverse = mt_transform2_identity();
+    inverse.radians = -camera.radians;
+    p = mt_transform2_point(inverse, mt_vec2_sub(p, camera.position));
+    zoom = camera.zoom;
+    angle -= camera.radians;
+  }
+  const float x = 2 * zoom / (float)extent.width;
+  const float y = -2 * zoom / (float)extent.height;
+  const float c = cosf(angle), v = sinf(angle);
+  return (Instance){.center = {p.x * x, p.y * y},
+                    .axis_x = {c * s.size.x * x, v * s.size.x * y},
+                    .axis_y = {-v * s.size.y * x, c * s.size.y * y},
+                    .tint = s.tint};
+}
+
+static MtResult setup(MtRenderer *r) {
+  if (!r->sprite_layout) {
+    const VkSamplerCreateInfo sampler = {
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .magFilter = VK_FILTER_LINEAR,
+        .minFilter = VK_FILTER_LINEAR,
+        .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
+    MT_VK_TRY(vkCreateSampler(r->device, &sampler, NULL, &r->sampler));
+    const VkDescriptorSetLayoutBinding binding = {
+        .binding = 0,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .descriptorCount = 1,
+        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT};
+    const VkDescriptorSetLayoutCreateInfo descriptors = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .bindingCount = 1,
+        .pBindings = &binding};
+    MT_VK_TRY(vkCreateDescriptorSetLayout(r->device, &descriptors, NULL,
+                                          &r->descriptor_layout));
+    const VkPipelineLayoutCreateInfo layout = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount = 1,
+        .pSetLayouts = &r->descriptor_layout};
+    MT_VK_TRY(
+        vkCreatePipelineLayout(r->device, &layout, NULL, &r->sprite_layout));
+  }
+  if (r->sprite_format == r->format && r->sprite_pipeline)
+    return MT_SUCCESS;
+  const VkVertexInputBindingDescription binding = {
+      .stride = sizeof(Instance), .inputRate = VK_VERTEX_INPUT_RATE_INSTANCE};
+  const VkVertexInputAttributeDescription attributes[] = {
+      {0, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Instance, center)},
+      {1, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Instance, axis_x)},
+      {2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Instance, axis_y)},
+      {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Instance, tint)}};
+  const VkPipelineVertexInputStateCreateInfo input = {
+      .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+      .vertexBindingDescriptionCount = 1,
+      .pVertexBindingDescriptions = &binding,
+      .vertexAttributeDescriptionCount = 4,
+      .pVertexAttributeDescriptions = attributes};
+  const MtPipelineSpec spec = {.layout = r->sprite_layout,
+                               .input = &input,
+                               .vertex = {vertex, sizeof(vertex)},
+                               .fragment = {fragment, sizeof(fragment)},
+                               .blend = true};
+  VkPipeline next = VK_NULL_HANDLE;
+  MtResult result = mt_vk_pipeline(r, &spec, &next);
+  if (result == MT_SUCCESS) {
+    vkDestroyPipeline(r->device, r->sprite_pipeline, NULL);
+    r->sprite_pipeline = next;
+    r->sprite_format = r->format;
+  }
+  return result;
+}
+
+static MtResult bind_textures(MtRenderer *r) {
+  MtFrame *frame = &r->queued;
+  if (frame->count > r->descriptor_count) {
+    const VkDescriptorPoolSize size = {
+        VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, frame->count};
+    const VkDescriptorPoolCreateInfo info = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .maxSets = frame->count,
+        .poolSizeCount = 1,
+        .pPoolSizes = &size};
+    VkDescriptorPool pool;
+    MT_VK_TRY(vkCreateDescriptorPool(r->device, &info, NULL, &pool));
+    vkDestroyDescriptorPool(r->device, r->descriptors, NULL);
+    r->descriptors = pool;
+    r->descriptor_count = frame->count;
+  } else {
+    MT_VK_TRY(vkResetDescriptorPool(r->device, r->descriptors, 0));
+  }
+  const VkDescriptorSetAllocateInfo alloc = {
+      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+      .descriptorPool = r->descriptors,
+      .descriptorSetCount = 1,
+      .pSetLayouts = &r->descriptor_layout};
+  for (uint32_t i = 0; i < frame->count; ++i) {
+    MtSpriteJob *job = &frame->jobs[i];
+    if (i && frame->jobs[i - 1].texture == job->texture) {
+      job->descriptor = frame->jobs[i - 1].descriptor;
+      continue;
+    }
+    MT_VK_TRY(vkAllocateDescriptorSets(r->device, &alloc, &job->descriptor));
+    const VkDescriptorImageInfo image = {
+        .sampler = r->sampler,
+        .imageView = job->texture->view,
+        .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    const VkWriteDescriptorSet write = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = job->descriptor,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .pImageInfo = &image};
+    vkUpdateDescriptorSets(r->device, 1, &write, 0, NULL);
+  }
+  return MT_SUCCESS;
+}
+
+MtResult mt_vk_prepare_sprites(MtRenderer *r) {
+  MtFrame *frame = &r->queued;
+  if (!frame->count)
+    return MT_SUCCESS;
+  MtResult result = setup(r);
+  if (result != MT_SUCCESS)
+    return result;
+  result = bind_textures(r);
+  if (result != MT_SUCCESS)
+    return result;
+  const size_t size = sizeof(Instance) * frame->count;
+  if (size > r->instances.size) {
+    mt_vk_free_buffer(r, &r->instances);
+    result =
+        mt_vk_buffer(r, size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &r->instances);
+    if (result != MT_SUCCESS)
+      return result;
+  }
+  void *mapped = NULL;
+  MT_VK_TRY(vmaMapMemory(r->allocator, r->instances.allocation, &mapped));
+  Instance *instances = mapped;
+  for (uint32_t i = 0; i < frame->count; ++i)
+    instances[i] = project(&frame->jobs[i], r->extent);
+  VkResult status =
+      vmaFlushAllocation(r->allocator, r->instances.allocation, 0, size);
+  vmaUnmapMemory(r->allocator, r->instances.allocation);
+  if (status != VK_SUCCESS)
+    return mt_vk_error("vmaFlushAllocation", status);
+  return MT_SUCCESS;
+}
+
+void mt_vk_record_sprites(MtRenderer *r) {
+  const MtFrame *frame = &r->queued;
+  if (!frame->count)
+    return;
+  vkCmdBindPipeline(r->command, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    r->sprite_pipeline);
+  const VkDeviceSize offset = 0;
+  vkCmdBindVertexBuffers(r->command, 0, 1, &r->instances.buffer, &offset);
+  for (uint32_t first = 0; first < frame->count;) {
+    uint32_t end = first + 1;
+    const VkDescriptorSet set = frame->jobs[first].descriptor;
+    while (!r->unbatched && end < frame->count &&
+           frame->jobs[end].descriptor == set)
+      ++end;
+    vkCmdBindDescriptorSets(r->command, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            r->sprite_layout, 0, 1, &set, 0, NULL);
+    vkCmdDraw(r->command, 6, end - first, 0, first);
+    ++r->stats.draw_calls;
+    first = end;
+  }
+}
+
+void mt_vk_drop_sprites(MtRenderer *r) {
+  vkDestroyPipeline(r->device, r->sprite_pipeline, NULL);
+  vkDestroyPipelineLayout(r->device, r->sprite_layout, NULL);
+  vkDestroyDescriptorPool(r->device, r->descriptors, NULL);
+  vkDestroyDescriptorSetLayout(r->device, r->descriptor_layout, NULL);
+  vkDestroySampler(r->device, r->sampler, NULL);
+  mt_vk_free_buffer(r, &r->instances);
+}

@@ -55,7 +55,10 @@ void mt_vk_unref(MtRenderer *r, MtGpuTexture *item) {
 
 void mt_vk_frame_release(MtRenderer *r, MtFrame *frame) {
   mt_vk_unref(r, frame->background);
-  *frame = (MtFrame){0};
+  for (uint32_t i = 0; i < frame->count; ++i)
+    mt_vk_unref(r, frame->jobs[i].texture);
+  frame->background = NULL;
+  frame->count = 0;
 }
 
 void mt_renderer_cancel(MtRenderer *r) {
@@ -74,6 +77,8 @@ MtResult mt_renderer_wait(MtRenderer *r) {
 void mt_vk_free_textures(MtRenderer *r) {
   mt_renderer_cancel(r);
   mt_vk_frame_release(r, &r->submitted);
+  free(r->submitted.jobs);
+  free(r->queued.jobs);
   while (r->textures) {
     MtGpuTexture *t = r->textures;
     r->textures = t->next;

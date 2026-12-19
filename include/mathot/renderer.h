@@ -1,6 +1,8 @@
 #ifndef MATHOT_RENDERER_H
 #define MATHOT_RENDERER_H
 #include <mathot/window.h>
+#include <mathot/math2.h>
+#include <stddef.h>
 
 /** @file renderer.h
  * @brief Tek pencereli çizim arayüzü. Ana iş parçacığında kullanılır.
@@ -19,6 +21,7 @@ typedef struct {
   uint64_t frames;
   uint64_t textures_destroyed;
   unsigned width, height;
+  unsigned draw_calls;
 } MtFrameStats;
 
 /**
@@ -93,6 +96,46 @@ void mt_image_free(MtImage *image);
  * NULL çizicide MT_ERROR_INVALID_ARGUMENT, başarıda MT_SUCCESS döner.
  */
 MtResult mt_renderer_effect(MtRenderer *renderer, bool enabled);
+
+/** @brief Ortografik kamera. Konum dünya biriminde, açı radyan, yakınlık
+ * dünya birimi başına pozitif piksel sayısıdır.
+ */
+typedef struct {
+  MtVec2 position;
+  float radians;
+  float zoom;
+} MtCamera2;
+
+/** @brief Merkez, pozitif boyut, saat yönünün tersine radyan ve RGBA çarpanı.
+ * screen_space açıksa konum sol üstten sağa ve aşağı piksel olarak ölçülür.
+ * Aksi halde merkez ve boyut dünya birimindedir.
+ */
+typedef struct {
+  MtTexture texture;
+  MtVec2 center;
+  MtVec2 size;
+  MtColor tint;
+  float radians;
+  bool screen_space;
+} MtSprite;
+
+/**
+ * @brief Çağrı dönmeden tüm komutları ve kamerayı kopyalayıp doku
+ * başvurularını tutar. İptal veya GPU tamamlanmasıyla bırakır.
+ * @param renderer Açık çizici.
+ * @param camera Sonlu değerler, pozitif yakınlık.
+ * @param sprites Çağrı boyunca geçerli dizi. Boşsa NULL olabilir.
+ * @param count Öğe sayısı. Toplam kare sayacı uint32_t aralığında kalmalı.
+ * @return MT_SUCCESS veya geçersiz girdi ya da tahsis hatası. Hata
+ * önceki kuyruğu korur. Saydamlık sırası çağrılar arasında da korunur.
+ */
+MtResult mt_renderer_sprites(MtRenderer *renderer, MtCamera2 camera,
+                             const MtSprite *sprites, size_t count);
+
+/** @brief Sonraki sunumlarda ardışık uyumlu komutları birleştirir.
+ * Başlangıçta açık. NULL işlem yapmaz.
+ */
+void mt_renderer_batching(MtRenderer *renderer, bool enabled);
 
 #ifdef MATHOT_DEVELOPER
 /** @brief Geliştirme derlemesinde güvenilen GLSL fragment kaynağını izler.

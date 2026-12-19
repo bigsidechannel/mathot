@@ -1,7 +1,7 @@
 # mathot grafik mimarisi
 
-Bu belge hedef tasarımı tanımlar. [Tek renk sunum](../src/renderer/README.md) uygulandı.
-Aşağıdaki kontroller uygulama aşamasında sınanacak davranışları gösterir.
+Bu belge hedef tasarımı tanımlar. [2D çizim yolu](../src/renderer/README.md) uygulandı.
+Gerçekleşen denemeler en alttaki iş kayıtlarında listelenir.
 
 ## 1 · Vulkan 1.3 tabanı
 
@@ -121,3 +121,13 @@ denetiminde hata yoktu. Gömülü mavi efekt, geçerli kırmızı kaynak,
 bozuk düzenlemede iki kırmızı kare, düzeltmede yeşil ve dosya kaybında
 yeşil piksel okundu. Release arşivinde izleme veya SDL süreç başlatma
 simgesi bulunmadı. [Kullanım ve sınırlar](../src/renderer/README.md)
+
+## #10 · Toplu çizim kanıtı
+
+Fedora 45 X11, RTX 5070 Laptop Clang Debug ve GCC Release, llvmpipe
+Clang Debug 19/19 geçti. Vulkan doğrulama katmanı ve eşzamanlama
+denetimi hata bildirmedi. İki dokulu altı saydam sprite için çağrılar
+6'dan 3'e düştü. Tüm RGBA8 baytları eşleşti. Kaynak dizi kuyruk
+çağrısından sonra sıfırlandı. Taşınan, çeyrek tur döndürülen ve 1,25
+kat yakınlaştırılan kamerada görüntü değişirken on adımın fizik sonucu
+her iki denemede (18, 9) oldu. [Örnek kare](sprites.png)

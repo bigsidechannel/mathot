@@ -24,7 +24,16 @@ typedef struct MtGpuTexture {
 } MtGpuTexture;
 
 typedef struct {
+  MtGpuTexture *texture;
+  VkDescriptorSet descriptor;
+  MtSprite sprite;
+  MtCamera2 camera;
+} MtSpriteJob;
+
+typedef struct {
   MtGpuTexture *background;
+  MtSpriteJob *jobs;
+  uint32_t count, capacity;
 } MtFrame;
 
 typedef struct {
@@ -46,6 +55,12 @@ typedef struct {
 } MtPipelineSpec;
 
 struct MtRenderer {
+  VkPipelineLayout sprite_layout;
+  VkPipeline sprite_pipeline;
+  VkDescriptorSetLayout descriptor_layout;
+  VkDescriptorPool descriptors;
+  VkSampler sampler;
+  MtGpuBuffer instances;
   VkPipelineLayout effect_layout;
   VkPipeline effect;
   char *watch_path;
@@ -68,11 +83,14 @@ struct MtRenderer {
   VkSwapchainKHR swapchain;
   MtBackbuffer *buffers;
   MtFrameStats stats;
+  uint32_t descriptor_count;
+  VkFormat sprite_format;
   VkFormat effect_format;
   uint32_t family;
   VkFormat format;
   VkExtent2D extent;
   uint32_t count;
+  bool unbatched;
   bool effect_enabled;
   bool watch_missing;
   bool capturing;
@@ -82,6 +100,9 @@ struct MtRenderer {
   bool failed;
 };
 
+MtResult mt_vk_prepare_sprites(MtRenderer *r);
+void mt_vk_record_sprites(MtRenderer *r);
+void mt_vk_drop_sprites(MtRenderer *r);
 MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
                         VkPipeline *out);
 MtResult mt_vk_prepare_effect(MtRenderer *r);

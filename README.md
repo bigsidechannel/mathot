@@ -7,7 +7,9 @@
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
 
 Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
-İlk hedef 2D çizim. İleride 3D desteğine genişleyebilecek.
+İsteğe bağlı Vulkan 1.3 çizicisi 2D sahneler sunar.
+
+[![mathot 2D örneği](docs/sprites.png)](examples/sprites.c)
 
 **Statik kütüphane** · Sürüm, günlük, [eylem eşleme ve sabit adım](src/input/README.md)
 ile [2D dönüşümler](src/math/README.md) statik kütüphanededir.
