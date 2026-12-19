@@ -10,11 +10,16 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 20 Aralık 2026
 
-- **0.7.0** (#20) tamamlandı. 2D çizgi, çoklu doğru, kuadratik Bézier
-  eğrisi, Türkçe UTF-8 yazı ölçümü/çizimi ve hizalı panel API'leri
-  eklendi. Fedora 45 X11 NVIDIA RTX 5070 Laptop Debug 35/35, Release
-  34/34 ve llvmpipe Debug 35/35 (Khronos doğrulama + eşzamanlama) geçti.
-  CI 8/8 geçti. [GPU kanıtları](GRAFIK.md).
+- **0.8.0** (#21) tamamlandı. Sıkıştırılmamış 2D RGBA8 KTX2 çözücüsü,
+  asenkron varlık yükleme/iptal (`pthread` + Win32) ve CPU bellek sayaçları
+  eklendi. Fedora 45 GCC Debug, ASan ve UBSan 17/17; CI 8/8 geçti.
+  [Varlık ve ölçüm kanıtları](VARLIKLAR.md).
+
+- [v0.7.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.7.0)
+  `a607157` ile etiketlendi (#20 kapalı). 2D çizgi, çoklu doğru, kuadratik
+  Bézier eğrisi, Türkçe UTF-8 yazı ve hizalı panel API'leri eklendi.
+  Fedora 45 X11 NVIDIA RTX 5070 Laptop Debug 35/35, Release 34/34 ve
+  llvmpipe Debug 35/35 geçti. CI 8/8 geçti. [GPU kanıtları](GRAFIK.md).
 
 - [v0.5.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
   `0db8e70` ile yayımlandı. #1–#17 ve beş kilometre taşı kapalı.
@@ -45,21 +50,14 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. İlk motor bağlantısı oyun commit’i `b74820c` içinde.
 
-## Sıradaki iş · 0.8.0 hedefi
+## Sıradaki iş · 0.9.0 hedefi
 
-[Motor #21](https://github.com/bigsidechannel/mathot/issues/21) kapsamındaki
-tüm geliştirme ve doğrulama adımları tamamlandı:
-- Sıkıştırılmamış 2D RGBA8 KTX2 (`UNORM`/`SRGB`) çözücüsü ve [hatalı içerik
-  testi](../tests/ktx2.c).
-- Asenkron yükleme (`mt_asset_acquire_async`, `mt_asset_job_poll`,
-  `mt_asset_job_wait`, `mt_asset_job_cancel`), CPU bellek sayaçları
-  (`current_bytes`, `peak_bytes`) ve aynı veriyle PNG/KTX2 karşılaştırma
-  [testi](../tests/async_load.c).
-- Fedora 45: GCC Debug, Clang ASan ve Clang UBSan 17/17; `clang-tidy` ve
-  `belge-kontrol.py` geçti.
-
-Sıradaki adım: CI doğrulaması ardından `0.8.0` sürüm hazırlığı, `#21` ve
-`0.8.0` kilometre taşı kapanışı, ardından `0.9.0` (`#22` ve `#23`) başlangıcı.
+[Motor #23](https://github.com/bigsidechannel/mathot/issues/23) (AMD RADV
+X11/Wayland sunum zinciri tanısı) ve [Motor #22](https://github.com/bigsidechannel/mathot/issues/22)
+(Linux ve Windows kararlılığı, gerçek donanım doğrulaması). İlk adım: bu
+sistemde AMD RADV ICD ile X11 ve Wayland sunum zinciri çıktısını bağımsız
+örnekle karşılaştırıp motor/sürücü kök nedenini ayrıştırmak. Oyun alt
+modülünü değiştirme.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 

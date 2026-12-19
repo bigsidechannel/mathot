@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(mathot_consumer LANGUAGES C)
 set(CMAKE_C_EXTENSIONS OFF)
-set(required_version 0.7.0)
+set(required_version 0.8.0)
 find_package(mathot ${required_version} EXACT CONFIG REQUIRED)
 if(mathot_GRAPHICS)
   enable_language(CXX)

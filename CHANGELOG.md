@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+## 0.8.0 — 2026-12-20
+
+Asenkron varlık yükleme, iptal, sıkıştırılmamış 2D RGBA8 KTX2 çözme ve CPU
+bellek takibi API'leri eklendiği için orta sürüm artırıldı. Linux GCC/Clang
+(Debug, Release, ASan, UBSan, clang-tidy-18, Doxygen) ve Windows Clang
+(Debug, Release, Win32 iş parçacığı) üzerinde CI 8/8 doğrulandı.
+
 - #21 Asenkron varlık yükleme (`mt_asset_acquire_async`, `mt_asset_job_poll`,
   `mt_asset_job_wait`, `mt_asset_job_cancel`), CPU bellek takibi
   (`current_bytes`, `peak_bytes`) ve PNG/KTX2 karşılaştırma testi eklendi.
