@@ -29,7 +29,7 @@ Doku, model ve ses gibi motor kaynakları dışarıya kimlik (handle) ile
 sunulacak. Belleği ve yerel GPU nesnelerini motor yönetecek. Kaynağı
 oluşturan, kullanan ve serbest bırakan tarafları her arayüzde belirt.
 Geçersiz, bırakılmış ve yeniden kullanılan kimlikler için test planla.
-Kimliğin veri biçimi ve geçersiz kullanımın hata kodu henüz seçilmedi.
+[Doku kimliği](../src/renderer/README.md) 64 bit, geçersiz kullanım kodu MT_ERROR_INVALID_ARGUMENT olarak seçildi.
 
 ## Belgeleme ve biçim
 

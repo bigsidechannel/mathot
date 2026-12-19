@@ -17,6 +17,7 @@ typedef struct {
 /** @brief Sunulan toplam kare ve son kurulan yüzeyin piksel boyutları. */
 typedef struct {
   uint64_t frames;
+  uint64_t textures_destroyed;
   unsigned width, height;
 } MtFrameStats;
 
@@ -42,4 +43,50 @@ MtResult mt_renderer_present(MtRenderer *renderer, MtColor clear);
 
 /** @brief Son sayaçların kopyasını verir. NULL için tümü sıfırdır. */
 MtFrameStats mt_renderer_stats(const MtRenderer *renderer);
+/** @brief Çiziciye özel doku kimliği. Sıfır geçersizdir. */
+typedef struct {
+  uint64_t id;
+} MtTexture;
+
+/** @brief Sol üstten satır sırasıyla sıkı RGBA8 sRGB piksel dizisi. */
+typedef struct {
+  unsigned width, height;
+  uint8_t *rgba;
+} MtImage;
+
+/** @brief Görseli GPU'ya kopyalar. Piksel belleği yalnız çağrıda ödünçtür.
+ * Boyutlar pozitiftir. Adres en az 4 × genişlik × yükseklik bayt sunar.
+ * Başarıda out yeni kimliği alır. mt_texture_release ile bırakılır.
+ * Geçersiz girdi, tahsis veya sürücü hatası çıktıyı değiştirmez.
+ */
+MtResult mt_texture_create(MtRenderer *renderer, MtImage image, MtTexture *out);
+
+/** @brief Canlı kimliği hemen geçersiz kılar. Bekleyen işler kaynağı korur.
+ * Başarı MT_SUCCESS, geçersiz kimlik MT_ERROR_INVALID_ARGUMENT döndürür.
+ */
+MtResult mt_texture_release(MtRenderer *renderer, MtTexture texture);
+
+/** @brief Sonraki karede pencereyi dolduran dokuyu seçer. En son istek
+ * geçerlidir. Geçersiz kimlik önceki isteği korur ve hata döndürür.
+ */
+MtResult mt_renderer_background(MtRenderer *renderer, MtTexture texture);
+
+/** @brief Gönderilmemiş kareyi ve tutulan kaynaklarını bırakır. NULL etkisiz.
+ */
+void mt_renderer_cancel(MtRenderer *renderer);
+
+/** @brief Gönderilmiş kareyi bekler ve işi biten kaynakları toplar.
+ * Geçersiz çizicide veya sürücü hatasında hata kodu verir.
+ */
+MtResult mt_renderer_wait(MtRenderer *renderer);
+
+/** @brief Bir kare sunup GPU görüntüsünü kopyalar. Renk aralığı [0,1].
+ * Başarıda out sahipliği alır. Atlanan karede boş görsel döner.
+ * Hata çıktıyı korur. mt_image_free ile bırak.
+ */
+MtResult mt_renderer_capture(MtRenderer *renderer, MtColor clear, MtImage *out);
+
+/** @brief Yakalanmış görselin belleğini bırakıp alanları sıfırlar. NULL
+ * etkisiz. */
+void mt_image_free(MtImage *image);
 #endif

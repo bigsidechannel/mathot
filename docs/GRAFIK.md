@@ -16,7 +16,7 @@ Vulkan kaynaklarının bellek tahsisinde Vulkan Memory Allocator (VMA)
 kullanılacak. [VMA'nın C arayüzü](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/blob/master/include/vk_mem_alloc.h)
 motorun C23 kodundan çağrılabilir. VMA uygulamasını ayrı bir C++ derleme
 biriminde tut. C++ derleyicisi ve gereken bağlama ayarları bu bağımlılığın
-derleme gereksinimleridir. VMA sürümü entegrasyonda sabitlenecek.
+derleme gereksinimleridir. [VMA 3.5.0](../third_party/README.md) sabitlendi.
 
 CPU tarafında standart malloc/free kararı sürüyor. VMA tahsisleri motor
 içinde kalacak. Kaynak yok edilirken GPU'nun bekleyen kullanımını gözet.
@@ -104,3 +104,11 @@ Bu oturumda yalnızca RADV sürücüsünü seçen bağımsız Xlib vkcube da
 başarısız oldu. Kök neden belirlenmedi. AMD üzerinde başarı iddiası yok.
 Sürücüleri ayrı sınamak için yalnızca ilgili süreçte VK_DRIVER_FILES
 değerini aygıtın ICD JSON dosyasına ayarla.
+
+## #8 · Ertelenmiş silme kanıtı
+
+Fedora 45, X11, RTX 5070 Laptop üzerinde Clang Debug ve GCC Release,
+llvmpipe üzerinde Clang Debug 16/16 geçti. Khronos 1.4.363 eşzamanlama
+denetiminde hata yoktu. C23 testi bırakılan dokunun her pikselini kırmızı
+okudu. Bekleyen, iptal edilen ve GPU'ya gönderilen üç doku için silme
+sayacı sırasıyla 1, 2 ve 3 oldu. Yinelenen iptal ve bekleme sayacı artırmadı.

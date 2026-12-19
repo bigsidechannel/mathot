@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- #8 VMA 3.5.0 ile doku yükleme, kimlik bırakma, kare iptali, GPU
+  tamamlanınca silme ve RGBA8 geri okuma eklendi.
+
 - #7 İsteğe bağlı SDL3 grafik penceresi, Vulkan 1.3 tek renk sunumu,
   yüzeyin yeniden kurulması ve MT_ERROR_UNSUPPORTED eklendi.
 

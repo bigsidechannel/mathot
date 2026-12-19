@@ -27,13 +27,12 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.3.0 kilometre taşı
 
-[#7 Vulkan 1.3 sunum](https://github.com/bigsidechannel/mathot/issues/7)
-için [aygıt kayıtları](GRAFIK.md) ve [test komutları](../src/renderer/README.md)
-mevcut. Fedora 45 X11, NVIDIA ve llvmpipe 15/15 geçti. AMD tek başına
-seçildiğinde X11 sunum zinciri hatası bildirildi. Grafik katmanı isteğe
-bağlı. Yeni işlevler 0.3.0 için birikiyor.
+[#8 Doku ömrü ve VMA](https://github.com/bigsidechannel/mathot/issues/8)
+için [doku denemesi](../tests/texture.c) ve [test kanıtı](GRAFIK.md)
+mevcut. Grafik için C++17 derleyicisi gerekiyor, tüketici C23 kalıyor.
+0.3.0 öncesi shader ve toplu çizim işleri sürüyor.
 
-Kontroller geçip iş kapandığında [#8](https://github.com/bigsidechannel/mathot/issues/8)
+Kontroller geçip iş kapandığında [#9](https://github.com/bigsidechannel/mathot/issues/9)
 kaydını ve önkoşullarını doğrula. Sonuçları iş yorumlarında takip et.
 
 ## Oturum kontrolü
@@ -43,7 +42,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 8 --repo bigsidechannel/mathot --comments
+gh issue view 9 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

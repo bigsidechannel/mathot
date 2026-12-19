@@ -165,6 +165,12 @@ static MtResult initialize(MtRenderer *r) {
                                      .enabledExtensionCount = 1,
                                      .ppEnabledExtensionNames = &extension};
   MT_VK_TRY(vkCreateDevice(r->physical, &device, NULL, &r->device));
+  const VmaAllocatorCreateInfo allocator = {.physicalDevice = r->physical,
+                                            .device = r->device,
+                                            .instance = r->instance,
+                                            .vulkanApiVersion =
+                                                VK_API_VERSION_1_3};
+  MT_VK_TRY(vmaCreateAllocator(&allocator, &r->allocator));
   vkGetDeviceQueue(r->device, r->family, 0, &r->queue);
   const VkCommandPoolCreateInfo pool = {
       .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
@@ -209,6 +215,11 @@ void mt_renderer_destroy(MtRenderer *r) {
     return;
   if (r->device) {
     vkDeviceWaitIdle(r->device);
+    if (r->allocator) {
+      mt_vk_free_textures(r);
+      mt_vk_free_buffer(r, &r->readback);
+      vmaDestroyAllocator(r->allocator);
+    }
     mt_vk_drop_swapchain(r);
     vkDestroySemaphore(r->device, r->acquired, NULL);
     vkDestroyFence(r->device, r->fence, NULL);

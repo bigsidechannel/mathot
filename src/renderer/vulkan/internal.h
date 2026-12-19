@@ -5,6 +5,7 @@
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
 #include <stdlib.h>
+#include <vk_mem_alloc.h>
 
 typedef struct {
   VkImage image;
@@ -12,7 +13,34 @@ typedef struct {
   VkSemaphore ready;
 } MtBackbuffer;
 
+typedef struct MtGpuTexture {
+  MtTexture handle;
+  unsigned references;
+  VkImage image;
+  VkImageView view;
+  VmaAllocation allocation;
+  VkExtent2D size;
+  struct MtGpuTexture *next;
+} MtGpuTexture;
+
+typedef struct {
+  MtGpuTexture *background;
+} MtFrame;
+
+typedef struct {
+  VkBuffer buffer;
+  VmaAllocation allocation;
+  VkDeviceSize size;
+} MtGpuBuffer;
+
 struct MtRenderer {
+  VmaAllocator allocator;
+  MtGpuTexture *textures;
+  MtFrame queued, submitted;
+  MtGpuBuffer readback;
+  bool capturing;
+  bool supports_capture;
+  bool supports_blit;
   MtWindow *window;
   VkInstance instance;
   VkSurfaceKHR surface;
@@ -34,6 +62,13 @@ struct MtRenderer {
   MtFrameStats stats;
 };
 
+MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
+                      VkBufferUsageFlags usage, MtGpuBuffer *out);
+void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer);
+void mt_vk_free_textures(MtRenderer *r);
+MtGpuTexture *mt_vk_texture(MtRenderer *r, MtTexture texture);
+void mt_vk_unref(MtRenderer *r, MtGpuTexture *item);
+void mt_vk_frame_release(MtRenderer *r, MtFrame *frame);
 MtResult mt_vk_error(const char *operation, VkResult result);
 typedef struct {
   uint32_t version;

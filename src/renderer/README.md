@@ -35,3 +35,31 @@ sayacın durduğunu ve geri açınca en az üç kare ilerlediğini sınar.
 `--resize` programla geri açmayı desteklemeyen ortamlarda yalnızca
 boyut değişimini sınar. CTest zaman sınırı 30 saniyedir.
 [Donanım kayıtları](../../docs/GRAFIK.md)
+
+## Doku ömrü ve geri okuma
+
+[GPU bellek yöneticisi](../../third_party/README.md) C++17 derleyicisi
+gerektirir. C23'te `mathot::mathot` hedefine bağlan. [Örnek ve test](../../tests/texture.c)
+aynı kuyruğu kullanır. `ctest --test-dir build-gfx -R renderer.texture -V`
+için aktarım destekli sRGB yüzey gerekir.
+
+```c
+uint8_t red[] = {255, 0, 0, 255};
+MtTexture texture;
+if (mt_texture_create(renderer, (MtImage){1, 1, red}, &texture) == MT_SUCCESS) {
+  mt_renderer_background(renderer, texture);
+  mt_texture_release(renderer, texture);
+  mt_renderer_present(renderer, (MtColor){0, 0, 0, 1});
+}
+```
+
+- Yükleme eşzamanlıdır. CPU piksel belleğinin sahibi çağırandır.
+  Kimlik sıfırdan farklıdır ve tekrar dağıtılmaz. Başarılı bırakma
+  sonrasında yeni istekler MT_ERROR_INVALID_ARGUMENT alır.
+- Son arka plan isteği kare için dokuyu tutar. İptalde veya kare atlanırsa
+  gönderilmemiş başvurular bırakılır. Gönderilen kareye ait başvurular
+  çit tamamlanana kadar korunur. `mt_renderer_wait`, yeni kare, yeni
+  yükleme veya kapanış beklemeyi tamamlar.
+- `mt_renderer_capture` eşzamanlı sunar ve son görüntüyü sıkı RGBA8
+  biçiminde verir. Atlanan karede görüntü boştur. Çıktının sahibi
+  `mt_image_free` çağırır. Sürekli çizimde geri okuma gerekmez.

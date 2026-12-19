@@ -110,6 +110,24 @@ static MtResult rebuild(MtRenderer *r, VkExtent2D extent) {
   if (caps.maxImageCount && count > caps.maxImageCount)
     count = caps.maxImageCount;
   VkCompositeAlphaFlagsKHR alpha = caps.supportedCompositeAlpha;
+  VkFormatProperties source, destination;
+  vkGetPhysicalDeviceFormatProperties(r->physical, VK_FORMAT_R8G8B8A8_SRGB,
+                                      &source);
+  vkGetPhysicalDeviceFormatProperties(r->physical, format.format, &destination);
+  r->supports_capture =
+      (caps.supportedUsageFlags &
+       (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+  r->supports_blit = (caps.supportedUsageFlags &
+                      (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT) &&
+                     (source.optimalTilingFeatures &
+                      (VkFormatFeatureFlags)VK_FORMAT_FEATURE_BLIT_SRC_BIT) &&
+                     (destination.optimalTilingFeatures &
+                      (VkFormatFeatureFlags)VK_FORMAT_FEATURE_BLIT_DST_BIT);
+  VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+  if (r->supports_capture)
+    usage |= (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+  if (r->supports_blit)
+    usage |= (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT;
   const VkSwapchainCreateInfoKHR create = {
       .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
       .surface = r->surface,
@@ -118,12 +136,12 @@ static MtResult rebuild(MtRenderer *r, VkExtent2D extent) {
       .imageColorSpace = format.colorSpace,
       .imageExtent = extent,
       .imageArrayLayers = 1,
-      .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+      .imageUsage = usage,
       .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
       .preTransform = caps.currentTransform,
       .compositeAlpha = (VkCompositeAlphaFlagBitsKHR)(alpha & (~alpha + 1u)),
       .presentMode = VK_PRESENT_MODE_FIFO_KHR,
-      .clipped = VK_TRUE};
+      .clipped = VK_FALSE};
   MT_VK_TRY(vkDeviceWaitIdle(r->device));
   mt_vk_drop_swapchain(r);
   VkSwapchainKHR chain = VK_NULL_HANDLE;
@@ -157,20 +175,40 @@ static MtResult rebuild(MtRenderer *r, VkExtent2D extent) {
   return result;
 }
 
-static void transition(MtRenderer *r, VkImage image, bool present) {
-  const VkPipelineStageFlags2 stage =
-      VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-  const VkAccessFlags2 write = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+typedef struct {
+  VkImageLayout layout;
+  VkPipelineStageFlags2 stage;
+  VkAccessFlags2 access;
+} ImageUse;
+
+static const ImageUse discard = {VK_IMAGE_LAYOUT_UNDEFINED,
+                                 VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0};
+static const ImageUse color = {VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                               VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
+                                   VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT};
+static const ImageUse sample = {VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT};
+static const ImageUse source_use = {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                    VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                                    VK_ACCESS_2_TRANSFER_READ_BIT};
+static const ImageUse target_use = {VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                    VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                                    VK_ACCESS_2_TRANSFER_WRITE_BIT};
+static const ImageUse display = {VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                                 VK_PIPELINE_STAGE_2_NONE, 0};
+
+static void transition(MtRenderer *r, VkImage image, ImageUse from,
+                       ImageUse to) {
   const VkImageMemoryBarrier2 barrier = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-      .srcStageMask = stage,
-      .srcAccessMask = present ? write : 0,
-      .dstStageMask = present ? VK_PIPELINE_STAGE_2_NONE : stage,
-      .dstAccessMask = present ? 0 : write,
-      .oldLayout = present ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
-                           : VK_IMAGE_LAYOUT_UNDEFINED,
-      .newLayout = present ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
-                           : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+      .srcStageMask = from.stage,
+      .srcAccessMask = from.access,
+      .dstStageMask = to.stage,
+      .dstAccessMask = to.access,
+      .oldLayout = from.layout,
+      .newLayout = to.layout,
       .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
       .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
       .image = image,
@@ -187,12 +225,30 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
       .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
       .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
   MT_VK_TRY(vkBeginCommandBuffer(r->command, &begin));
-  transition(r, b->image, false);
+  const MtGpuTexture *bg = r->queued.background;
+  if (bg) {
+    transition(r, b->image, discard, target_use);
+    transition(r, bg->image, sample, source_use);
+    const VkImageSubresourceLayers layer = {
+        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .layerCount = 1};
+    const VkImageBlit blit = {
+        .srcSubresource = layer,
+        .dstSubresource = layer,
+        .srcOffsets[1] = {(int32_t)bg->size.width, (int32_t)bg->size.height, 1},
+        .dstOffsets[1] = {(int32_t)r->extent.width, (int32_t)r->extent.height,
+                          1}};
+    vkCmdBlitImage(r->command, bg->image, source_use.layout, b->image,
+                   target_use.layout, 1, &blit, VK_FILTER_NEAREST);
+    transition(r, bg->image, source_use, sample);
+    transition(r, b->image, target_use, color);
+  } else {
+    transition(r, b->image, discard, color);
+  }
   const VkRenderingAttachmentInfo attachment = {
       .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
       .imageView = b->view,
       .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-      .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+      .loadOp = bg ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR,
       .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
       .clearValue.color.float32 = {clear.r, clear.g, clear.b, clear.a}};
   const VkRenderingInfo info = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
@@ -202,7 +258,18 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
                                 .pColorAttachments = &attachment};
   vkCmdBeginRendering(r->command, &info);
   vkCmdEndRendering(r->command);
-  transition(r, b->image, true);
+  if (r->capturing) {
+    transition(r, b->image, color, source_use);
+    const VkBufferImageCopy copy = {
+        .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                             .layerCount = 1},
+        .imageExtent = {r->extent.width, r->extent.height, 1}};
+    vkCmdCopyImageToBuffer(r->command, b->image, source_use.layout,
+                           r->readback.buffer, 1, &copy);
+    transition(r, b->image, source_use, display);
+  } else {
+    transition(r, b->image, color, display);
+  }
   MT_VK_TRY(vkEndCommandBuffer(r->command));
   return MT_SUCCESS;
 }
@@ -215,13 +282,31 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
     r->rebuild = true;
     return MT_SUCCESS;
   }
-  MT_VK_TRY(vkWaitForFences(r->device, 1, &r->fence, VK_TRUE, UINT64_MAX));
+  MtResult waited = mt_renderer_wait(r);
+  if (waited != MT_SUCCESS)
+    return waited;
   if (r->rebuild || r->extent.width != (uint32_t)width ||
       r->extent.height != (uint32_t)height) {
     MtResult result =
         rebuild(r, (VkExtent2D){(uint32_t)width, (uint32_t)height});
     if (result != MT_SUCCESS || r->rebuild)
       return result;
+  }
+  if (r->queued.background && !r->supports_blit)
+    return MT_VK_FAIL(MT_ERROR_UNSUPPORTED, "background",
+                      "Surface does not support blitting");
+  if (r->capturing) {
+    if (!r->supports_capture)
+      return MT_VK_FAIL(MT_ERROR_UNSUPPORTED, "capture",
+                        "Surface cannot be copied");
+    VkDeviceSize size = (VkDeviceSize)r->extent.width * r->extent.height * 4;
+    if (size != r->readback.size) {
+      mt_vk_free_buffer(r, &r->readback);
+      MtResult allocation =
+          mt_vk_buffer(r, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &r->readback);
+      if (allocation != MT_SUCCESS)
+        return allocation;
+    }
   }
   uint32_t index = 0;
   VkResult status = vkAcquireNextImageKHR(r->device, r->swapchain, 100000000,
@@ -243,8 +328,7 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
   MtResult result = record(r, b, clear);
   if (result != MT_SUCCESS)
     return result;
-  const VkPipelineStageFlags wait =
-      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+  const VkPipelineStageFlags wait = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
   const VkSubmitInfo submit = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                                .waitSemaphoreCount = 1,
                                .pWaitSemaphores = &r->acquired,
@@ -257,6 +341,8 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
   // sıfırla.
   MT_VK_TRY(vkResetFences(r->device, 1, &r->fence));
   MT_VK_TRY(vkQueueSubmit(r->queue, 1, &submit, r->fence));
+  r->submitted = r->queued;
+  r->queued = (MtFrame){0};
   const VkPresentInfoKHR present = {.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
                                     .waitSemaphoreCount = 1,
                                     .pWaitSemaphores = &b->ready,
@@ -282,6 +368,7 @@ MtResult mt_renderer_present(MtRenderer *r, MtColor clear) {
     return MT_VK_FAIL(MT_ERROR_INTERNAL, "present",
                       "Renderer needs recreation");
   MtResult result = draw(r, clear);
+  mt_renderer_cancel(r);
   r->failed = result != MT_SUCCESS;
   return result;
 }
