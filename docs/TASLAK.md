@@ -40,6 +40,20 @@ mesajlar ve merkezi günlük birlikte kullanılacak. Doku, model ve ses
 kaynaklarına kimliklerle (handle) erişilecek. Projeye özel clang-format
 kontrolü otomatik çalışacak. [Uygulama ve belgeleme kuralları](GELISTIRME.md)
 
+## Çalışma zamanı kararları
+
+| Alan | Karar | Uygulamada doğrulanacak davranış |
+|---|---|---|
+| Girdi | Fiziksel girdileri oyun tarafından adlandırılan eylemlere eşle. | İki farklı tuş aynı eylemi tetikleyebilir. Tek basış, aynı görüntü karesindeki birden fazla fizik adımında yinelenmez. |
+| Zaman | Fiziği sabit süreli adımlarla ilerlet. Görüntü üretimini bu sıklıktan bağımsız tut. | Aynı başlangıç ve aynı adımlara uygulanan girdiler, farklı görüntü hızlarında aynı simülasyon sonucunu verir. |
+| Sahne | Sahne yöneticisi etkin sahneyi ve geçişleri yönetir. Sahne içeriğini oyun tanımlar. | Geçişten sonra önceki sahneye yanlışlıkla girdi gitmez. |
+| Ayarlar | Yapılandırma dosyalarında TOML kullan. | Geçersiz bir ayarda dosya ve ilgili alan anlaşılır bir hatayla bildirilir. |
+
+Örnek olarak bir karede fizik adımı gerçekleşmezse tek basışın bir sonraki
+adıma ulaşması gerekir. Tek basış ile basılı tutma ayrımı bu yüzden önemlidir.
+Fizik adımının süresi, sahne geçişlerinin ayrıntıları ve TOML ayrıştırıcısı
+henüz seçilmedi.
+
 ## Önerilen dizinler
 
 | Hedef dizin | İçerik |
@@ -63,5 +77,5 @@ statik kütüphane sunmuyor.
 
 ## Açık kararlar
 
-Girdi olaylarının biçimi ve çizim komutlarının sahipliği henüz belirlenmedi. Motorun bir oyuna özel
+Eylem API’sinin biçimi ve çizim komutlarının sahipliği henüz belirlenmedi. Motorun bir oyuna özel
 atış, görev veya istatistik verilerini bilmemesi hedefleniyor.

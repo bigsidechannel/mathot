@@ -5,7 +5,9 @@ Prosedürel C temeli, başlangıçta standart bellek yönetimi ve
 `Mt` / `mt_` / `MT_` adlandırması [taslakta](TASLAK.md) onaylandı.
 ECS, arena ve havuz ilk sürümün kapsamı dışında.
 
-Sırada motorun uygulamaya sunduğu girdi ve çizim arayüzünü tanımlamak var.
+[Çalışma zamanı kararları](TASLAK.md) onaylandı. Eylem eşleme, sabit
+fizik adımı, sahne yönetimi ve TOML henüz uygulanmadı.
+Sırada 2D çizim arayüzünün sınırlarını ve çizim komutlarının ömrünü belirlemek var.
 Yarım kod işi veya eksik varlık yok. CI belgeleri ve kod biçimini denetler. Motor derlemesi henüz yok.
 
 İlk deneme önerisi, oyundan bağımsız bir SDL3 penceresinde Vulkan ile tek
