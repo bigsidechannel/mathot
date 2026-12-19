@@ -7,7 +7,8 @@ dosyasıdır. Motorun sürümü oyun sürümünden bağımsızdır.
 |---|---|
 | 0.1.0-design.1 | İlk belgelenmiş tasarım. Kütüphane yok. |
 | 0.1.0-design.2 | Uygulama öncesi önemli yeni tasarım aşaması gerekirse |
-| 0.1.0 | İlk derlenebilir statik kütüphane, çalışan örnek ve doğrulama testleri |
+| 0.1.0-dev.1 | İlk derlenebilir çekirdek ve bağımsız sürüm örneği |
+| 0.1.0 | İlk kilometre taşı, hata yönetimi ve iki platformun doğrulaması tamamlandığında |
 | 0.1.1 | Mevcut sözleşmeyi koruyan hata düzeltmesi |
 | 0.2.0 | Yeni işlev veya 0.x döneminde uyumsuz arayüz değişikliği |
 | 1.0.0 | Belgelenmiş genel API için geriye uyumluluk taahhüdü |

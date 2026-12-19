@@ -1,22 +1,14 @@
 # Projeye dönüş
 
-Tasarım görüşmesi sürüyor. İlk uygulama adımı için karar bekleniyor.
-Prosedürel C temeli, başlangıçta standart bellek yönetimi ve
-`Mt` / `mt_` / `MT_` adlandırması [taslakta](TASLAK.md) onaylandı.
-ECS, arena ve havuz ilk sürümün kapsamı dışında.
+**Uygulama aşaması başladı.** [#1](https://github.com/bigsidechannel/mathot/issues/1)
+kapsamında statik kütüphane ve [sürüm örneği](../examples/version.c)
+oluşturuldu. [Derleme adımları](../README.md) ve [core](../src/core/README.md)
+genel arayüzü açıklar.
 
-[Çalışma zamanı kararları](TASLAK.md) onaylandı. Eylem eşleme, sabit
-fizik adımı, sahne yönetimi ve TOML henüz uygulanmadı.
-[Grafik mimarisi](GRAFIK.md) onaylandı. Çizim kuyruğu, komut kopyalama,
-ertelenmiş silme, 2D kamera ve oyun arayüzü tasarıma işlendi.
-[Ses, dosya sistemi ve varlık yönetimi](VARLIKLAR.md) tasarıma işlendi.
-[Test ve kalite planı](KALITE.md) onaylandı.
+Linux Debug derlemesi, iki CTest testi ve temiz dizinde yalnızca genel
+başlıkla statik arşivi kullanan tüketici doğrulandı. Windows henüz sınanmadı.
 
-[Mimari](MIMARI.md) ve [yol haritası](YOL_HARITASI.md) hazır.
-Yarım kod işi yok. Motor henüz derlenebilir değil. CI belge, sürüm ve
-biçim denetimleri yapıyor.
-
-Kullanıcı uygulamaya geçmeyi istediğinde önce [#1](https://github.com/bigsidechannel/mathot/issues/1)
-kapsamında statik hedefi ve genel başlıkla çalışan sürüm örneğini doğrula.
-Pencere #4, Vulkan denemesi #7 kapsamındadır. Uygulama onayı gelene
-kadar tasarımda kal.
+**Sıradaki küçük adım** — [#2](https://github.com/bigsidechannel/mathot/issues/2)
+için hata kodları ve merkezi günlükleme. [#3](https://github.com/bigsidechannel/mathot/issues/3)
+iki platformun derleme matrisini kapsar. Pencere #4, Vulkan #7 kapsamında.
+[Uygulama sırasını](YOL_HARITASI.md) izle. Oyun entegrasyonu henüz yapılmadı.

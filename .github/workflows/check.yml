@@ -1,4 +1,4 @@
-name: Belge ve biçim kontrolü
+name: Çekirdek, belge ve biçim kontrolü
 on:
   push:
     branches: ["**"]
@@ -18,3 +18,16 @@ jobs:
         run: |
           clang-format-18 --style=file --assume-filename=sample.c --dump-config > /dev/null
           git ls-files -z -- '*.c' '*.h' | xargs -0 -r clang-format-18 --dry-run --Werror
+      - name: C23 çekirdeğini ve örneği derle
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build
+          ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Genel başlık ve statik arşivi tek başına sına
+        run: |
+          work=$(mktemp -d)
+          cp -r include examples/version.c build/libmathot.a VERSION "$work/"
+          cd "$work"
+          cc -std=c2x -Iinclude version.c libmathot.a -o consumer
+          ./consumer > actual
+          diff -u VERSION actual

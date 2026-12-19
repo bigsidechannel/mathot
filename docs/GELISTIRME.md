@@ -1,6 +1,6 @@
 # mathot geliştirme kuralları
 
-Aşağıdaki motor davranışları tasarım kararıdır. Henüz çalışan C API'si yok.
+Aşağıdaki motor davranışları tasarım kararıdır. Uygulanan ilk işlev [mt_version](../src/core/README.md) oldu.
 
 ## Matematik
 

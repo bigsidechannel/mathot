@@ -9,8 +9,8 @@ Erişilemeyen kayıtları boş kabul etme. Başka bir sohbeti varsayma.
 İş seçerken canlı GitHub kaydını, yorumları ve önkoşulları denetle.
 Tamamlanan işin test kanıtını kaydet ve ilgili kilometre taşını kontrol et.
 
-Mimariyi kullanıcı belirler. Şu an tasarım aşamasındayız. Kullanıcı uygulamaya
-geçmeyi istemeden motor kodu yazma. Her turda tek, küçük ve doğrulanabilir
+Mimariyi kullanıcı belirler. Uygulama aşaması başladı. Güncel kapsamı
+docs/DURUM.md ve ilgili iş kaydından doğrula. Her turda tek, küçük ve doğrulanabilir
 bir adım at. Oyunun kaynaklarını motor deposuna ekleme.
 
 Açık ve kapalı işlerde mükerrer kayıt ara. Motor hatalarını bug, somut önerileri

@@ -2,8 +2,8 @@
 
 Bu sayfa onaylanan hedefleri ve uygulama sırasını gösterir. Şu anda
 [GitHub Actions](../.github/workflows/check.yml) belge bağlantılarını,
-sürüm tutarlılığını ve clang-format ayarlarını denetliyor. İzlenen C
-kaynakları eklendikçe biçimleri de kontrol edilecek. Henüz motor derlemesi yok.
+sürüm tutarlılığını ve clang-format ayarlarını denetliyor. Linux üzerinde C23 çekirdeği,
+CTest ve ayrı bir tüketici derlemesi de denetlenir. Windows ve diğer profiller #3 kapsamındadır.
 
 ## 1 · Test altyapısı
 
@@ -57,8 +57,8 @@ ilgili bileşen hazır oldukça çalıştırılacak.
 
 | Aşama | Doğrulama |
 |---|---|
-| Bugün | Belge yolları, sürüm kaydı ve biçim yapılandırması |
-| İlk C hedefi | Linux ve Windows derlemesi, CTest, kod biçimi ve statik analiz |
+| Bugün | Belgeler, sürüm, biçim, Linux Debug, CTest ve bağımsız tüketici |
+| #3 | Linux ve Windows derleme matrisi, CTest ve statik analiz |
 | Uygun test ortamı | Desteklenen sanitizer kontrolleri ve Vulkan doğrulaması |
 | İlk dağıtım | Release açılışı ve gereken varlıkların yüklenmesi |
 

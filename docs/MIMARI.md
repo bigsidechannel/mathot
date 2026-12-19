@@ -1,6 +1,6 @@
 # mathot modül mimarisi
 
-Onaylanan hedef yapı aşağıdadır. Şu an tasarım aşamasındayız. Dizinler,
+Onaylanan hedef yapı aşağıdadır. Şu anda yalnızca core modülünün sürüm işlevi uygulanmıştır. Dizinler,
 ilgili modülün ilk uygulama adımında kendi README.md dosyasıyla açılır.
 Mevcut yönetim ve sürüm dosyaları korunur.
 

@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 0.1.0-dev.1 — 2026-12-19
+
+İlk derlenebilir çekirdek. Tasarımdan uygulamaya geçildi. Hata yönetimi ve
+Windows doğrulaması beklediği için 0.1.0 kilometre taşı henüz tamamlanmadı.
+
+- Statik mathot kütüphanesi ve genel C23 başlığından erişilen mt_version().
+- Linux üzerinde CTest ve yalnızca genel başlıkla arşivi kullanan örnek.
+- Oyun, pencere ve grafik bağımlılığı yok.
+
 ## 0.1.0-design.7 — 2026-12-19
 
 Yedinci tasarım aşaması modül sınırlarını ve uygulama sırasını kaydeder.

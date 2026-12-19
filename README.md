@@ -7,7 +7,26 @@
 Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
 İlk hedef 2D çizim. İleride 3D desteğine genişleyebilecek.
 
-**Tasarım aşaması** — Henüz derlenebilir bir motor veya editör yok.
+**İlk çalışan çekirdek** — Statik kütüphane sürümünü okuyan C23 örneği
+hazır. Bu adımda SDL3, Vulkan veya editör gerekmiyor.
+
+## Derleme ve doğrulama
+
+Linux'ta C23 destekli C derleyicisi, CMake 3.25 veya üstü ve Ninja ile
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+ctest --test-dir build --output-on-failure
+./build/mathot_version
+```
+
+Örnek [VERSION](VERSION) içindeki tam sürümü yazıp kapanır. Arşiv
+`build/libmathot.a` olarak üretilir. Bir üst CMake projesi mathot dizinini
+`add_subdirectory` ile ekleyip `mathot::mathot` hedefine bağlanabilir.
+[core belgeleri](src/core/README.md) · [Örnek kaynak](examples/version.c)
+
+
 [Kararlar ve modüller](docs/TASLAK.md) · [Proje durumu](docs/DURUM.md) · [Çalışma kuralları](AGENTS.md)
 
 İlk kullanıcı [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab)

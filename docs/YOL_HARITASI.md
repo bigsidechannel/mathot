@@ -1,6 +1,6 @@
 # mathot geliştirme yol haritası
 
-Bu hedefler planlanan sürümlerdir. Güncel durum [GitHub kilometre taşlarında](https://github.com/bigsidechannel/mathot/milestones) izlenir. Tarih veya uygulamaya başlama onayı verilmedi. Bir iş kaydı birden fazla küçük adıma bölünebilir. Her adımda ilgili belge ve testi birlikte güncelle.
+Bu hedefler planlanan sürümlerdir. Güncel durum [GitHub kilometre taşlarında](https://github.com/bigsidechannel/mathot/milestones) izlenir. Çekirdek uygulamasına başlandı. Teslim tarihi belirlenmedi. Bir iş kaydı birden fazla küçük adıma bölünebilir. Her adımda ilgili belge ve testi birlikte güncelle.
 
 [Mimari](MIMARI.md) · [Kalite kontrolleri](KALITE.md) · [Sürüm politikası](SURUMLER.md)
 
