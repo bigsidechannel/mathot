@@ -149,6 +149,10 @@ ile sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası
 [1.30.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.30.0)
 ile 2D kübik Bézier, 2D/3D Catmull-Rom eğrileri ve yay uzunluğu parametreli
 2D yol takipçisi (`MtPath2`, `spline.h`) eklendi.
+
+[1.31.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.31.0)
+ile sabit kapasiteli pub/sub olay veri yolu (`MtEventBus`) ve deterministik
+sonlu durum makinesi (`MtFsm`, `events.h`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

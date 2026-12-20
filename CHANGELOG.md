@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.31.0 — 2026-12-20
+
+Sabit kapasiteli pub/sub olay veri yolu (`MtEventBus`: `mt_event_bus_init`,
+`mt_event_bus_subscribe`, `mt_event_bus_publish`, `mt_event_bus_dispatch`) ve
+deterministik sonlu durum makinesi (`MtFsm`: `mt_fsm_init`,
+`mt_fsm_add_transition`, `mt_fsm_trigger`, `include/mathot/events.h`) eklendi.
+1.x genel API sözleşmesi korundu.
+
 ## 1.30.0 — 2026-12-20
 
 2D kübik Bézier (`mt_bezier2_eval`, `mt_bezier2_tangent`), 2D/3D Catmull-Rom

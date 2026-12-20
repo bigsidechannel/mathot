@@ -11,6 +11,7 @@
 #include <mathot/editor_runtime.h>
 #include <mathot/editor_scene.h>
 #include <mathot/editor_tools.h>
+#include <mathot/events.h>
 #include <mathot/gltf_mesh.h>
 #include <mathot/graphics2_adv.h>
 #include <mathot/i18n.h>
