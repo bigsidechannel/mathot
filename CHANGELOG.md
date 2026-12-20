@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.11.0 — 2026-12-20
+
+#41, #42, #43, #44 Editör Aşama 2 (görsel sahne düzenleme çekirdeği)
+tamamlandı. `editor_tools.h` ile varlık sağlık denetimi ve yeniden bağlama,
+kamera tabanlı üstten alta nesne seçimi, döngü korumalı hiyerarşi
+düzenleme, ızgara hizalama ve sürükleme birleştirmeli geri al/yinele
+(`MtEditorHistory`) eklendi. 1.x genel API sözleşmesi korundu.
+
 ## 1.10.0 — 2026-12-20
 
 #38, #39, #40 Editör Aşama 1 (proje ve sürümlü sahne dosyaları) ile
