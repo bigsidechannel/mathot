@@ -22,7 +22,7 @@ typedef enum {
   MT_BT_LEAF = 0,     /**< Yaprak görev/koşul işlevi. */
   MT_BT_SEQUENCE = 1, /**< Tüm alt düğümler başarılı olmalı (AND). */
   MT_BT_SELECTOR = 2, /**< İlk başarılı alt düğümde durur (OR). */
-  MT_BT_INVERTER = 3  /**< İlk alt düğümün Success/Failure sonucunu çevirir. */
+  MT_BT_INVERTER = 3  /**< Alt düğüm sonucunu çevirir. */
 } MtBtNodeKind;
 
 /** @brief Yaprak düğüm yürütme geri çağrı işlevi. */
