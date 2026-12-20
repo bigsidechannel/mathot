@@ -1,0 +1,71 @@
+#ifndef MATHOT_AI_PHYSICS2_H
+#define MATHOT_AI_PHYSICS2_H
+
+#include <mathot/log.h>
+#include <mathot/math2.h>
+#include <mathot/physics2.h>
+#include <mathot/tilemap.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/** @file ai_physics2.h
+ * @brief 2D ışın izleme, OBB çarpışma (SAT), A* yol bulma ve AI yapıları.
+ */
+
+/** @brief Başlangıç noktası, yön ve azami uzunluklu 2D ışın. */
+typedef struct {
+  MtVec2 origin;    /**< Başlangıç noktası. */
+  MtVec2 direction; /**< Sıfırdan farklı yön vektörü. */
+  float max_dist;   /**< Pozitif azami mesafe. */
+} MtRay2;
+
+/** @brief 2D ışın çarpışma sonucu. */
+typedef struct {
+  bool hit;       /**< Çarpışma oldu mu? */
+  float distance; /**< Başlangıçtan mesafe. */
+  MtVec2 point;   /**< Çarpma noktası. */
+  MtVec2 normal;  /**< Yüzey normali. */
+} MtRayHit2;
+
+/** @brief Döndürülmüş 2D kutu (OBB). */
+typedef struct {
+  MtVec2 center;       /**< Merkez konumu. */
+  MtVec2 half_extents; /**< Pozitif yarı boyutlar. */
+  float radians;       /**< Dönüş açısı (radyan). */
+} MtObb2;
+
+/** @brief A* yol bulma başlangıç ve hedef hücreleri. */
+typedef struct {
+  MtTileCoord start; /**< Başlangıç hücresi. */
+  MtTileCoord goal;  /**< Hedef hücresi. */
+} MtPathQuery;
+
+/** @brief Davranış ağacı düğüm dönüş durumu. */
+typedef enum {
+  MT_BT_SUCCESS = 0, /**< Başarılı. */
+  MT_BT_FAILURE = 1, /**< Başarısız. */
+  MT_BT_RUNNING = 2, /**< Sürüyor. */
+} MtBtStatus;
+
+/** @brief Işının eksen hizalı kutuyla en yakın kesişimini hesaplar. */
+MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out);
+
+/** @brief İki döndürülmüş 2D kutunun (OBB) SAT çarpışma testini yapar. */
+MtResult mt_collide_obb2(MtObb2 a, MtObb2 b, bool *out_hit);
+
+/**
+ * @brief Karo haritasında boş (tile == 0) hücreler üzerinden 4-komşulu A*
+ * en kısa yolunu bulur.
+ */
+MtResult mt_astar_tilemap(MtTilemap2 map, MtPathQuery query,
+                          MtTileCoord *out_path, size_t max_steps,
+                          size_t *out_len);
+
+/** @brief Sıralı davranış ağacı (Sequence): tümü başarılıysa SUCCESS. */
+MtBtStatus mt_bt_sequence(const MtBtStatus *children, size_t count);
+
+/** @brief Seçici davranış ağacı (Selector): biri başarılıysa SUCCESS. */
+MtBtStatus mt_bt_selector(const MtBtStatus *children, size_t count);
+
+#endif

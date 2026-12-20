@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.14.0 — 2026-12-20
+
+Uzun vadeli plan Aşama 7–8 tamamlandı: `graphics2_adv.h` (2D noktasal
+ışık/gölge görüş hattı, 2D iskelet hiyerarşisi ve poz karışımı, renk
+etiketi destekli UTF-8 zengin metin satır kırma) ile `ai_physics2.h` (2D
+AABB ışın izleme, döndürülmüş OBB SAT çarpışma, karo haritasında A* yol
+bulma ve davranış ağacı birleştiricileri) eklendi. 1.x genel API sözleşmesi
+korundu.
+
 ## 1.13.0 — 2026-12-20
 
 #51, #52, #53, #54, #55, #56, #57 Editör Aşama 5–6 (kodsuz görsel
