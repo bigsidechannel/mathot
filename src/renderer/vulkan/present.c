@@ -2,8 +2,19 @@
 
 static const VkImageSubresourceRange color_range = {
     .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1};
+static const VkImageSubresourceRange depth_range = {
+    .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT, .levelCount = 1, .layerCount = 1};
 
 void mt_vk_drop_swapchain(MtRenderer *r) {
+  if (r->depth_view) {
+    vkDestroyImageView(r->device, r->depth_view, NULL);
+    r->depth_view = VK_NULL_HANDLE;
+  }
+  if (r->depth_image && r->allocator) {
+    vmaDestroyImage(r->allocator, r->depth_image, r->depth_alloc);
+    r->depth_image = VK_NULL_HANDLE;
+    r->depth_alloc = VK_NULL_HANDLE;
+  }
   for (uint32_t i = 0; i < r->count; ++i) {
     vkDestroyImageView(r->device, r->buffers[i].view, NULL);
     vkDestroySemaphore(r->device, r->buffers[i].ready, NULL);
@@ -166,6 +177,28 @@ static MtResult rebuild(MtRenderer *r, VkExtent2D extent) {
   r->swapchain = chain;
   r->extent = extent;
   r->format = format.format;
+  r->depth_format = VK_FORMAT_D32_SFLOAT;
+  const VkImageCreateInfo depth_ci = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+      .imageType = VK_IMAGE_TYPE_2D,
+      .format = r->depth_format,
+      .extent = {extent.width, extent.height, 1},
+      .mipLevels = 1,
+      .arrayLayers = 1,
+      .samples = VK_SAMPLE_COUNT_1_BIT,
+      .tiling = VK_IMAGE_TILING_OPTIMAL,
+      .usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+      .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+  const VmaAllocationCreateInfo depth_ai = {.usage = VMA_MEMORY_USAGE_AUTO};
+  MT_VK_TRY(vmaCreateImage(r->allocator, &depth_ci, &depth_ai, &r->depth_image,
+                           &r->depth_alloc, NULL));
+  const VkImageViewCreateInfo depth_vi = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+      .image = r->depth_image,
+      .viewType = VK_IMAGE_VIEW_TYPE_2D,
+      .format = r->depth_format,
+      .subresourceRange = depth_range};
+  MT_VK_TRY(vkCreateImageView(r->device, &depth_vi, NULL, &r->depth_view));
   result = backbuffers(r);
   if (result == MT_SUCCESS) {
     r->stats.width = extent.width;
@@ -244,6 +277,26 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
   } else {
     transition(r, b->image, discard, color);
   }
+  const VkImageMemoryBarrier2 depth_barrier = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+      .srcStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+                      VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+      .srcAccessMask = 0,
+      .dstStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+                      VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+      .dstAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                       VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+      .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+      .newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+      .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .image = r->depth_image,
+      .subresourceRange = depth_range};
+  const VkDependencyInfo depth_dep = {.sType =
+                                          VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                                      .imageMemoryBarrierCount = 1,
+                                      .pImageMemoryBarriers = &depth_barrier};
+  vkCmdPipelineBarrier2(r->command, &depth_dep);
   const VkRenderingAttachmentInfo attachment = {
       .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
       .imageView = b->view,
@@ -251,11 +304,19 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
       .loadOp = bg ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR,
       .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
       .clearValue.color.float32 = {clear.r, clear.g, clear.b, clear.a}};
+  const VkRenderingAttachmentInfo depth_att = {
+      .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+      .imageView = r->depth_view,
+      .imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+      .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+      .storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+      .clearValue.depthStencil = {1.0F, 0}};
   const VkRenderingInfo info = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
                                 .renderArea.extent = r->extent,
                                 .layerCount = 1,
                                 .colorAttachmentCount = 1,
-                                .pColorAttachments = &attachment};
+                                .pColorAttachments = &attachment,
+                                .pDepthAttachment = &depth_att};
   vkCmdBeginRendering(r->command, &info);
   const VkViewport viewport = {.width = (float)r->extent.width,
                                .height = (float)r->extent.height,

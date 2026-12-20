@@ -66,15 +66,34 @@ int main(int argc, char **argv) {
     }
 
     const float t = (float)(mt_time_ns() - start) * 1e-9F;
-    const MtDraw3Params params = {
+    const MtDraw3Params planet = {
         .model = rot_yx((MtVec2){0.45F + (0.25F * sinf(t)), t * 1.1F}),
         .material = {{0.24F, 0.78F, 0.92F, 1.0F}, 0.35F, 0.30F},
         .light = light,
     };
+    MtMat4 moon_m = rot_yx((MtVec2){t * 1.7F, t * 2.1F});
+    moon_m.m[0] *= 0.32F;
+    moon_m.m[1] *= 0.32F;
+    moon_m.m[2] *= 0.32F;
+    moon_m.m[4] *= 0.32F;
+    moon_m.m[5] *= 0.32F;
+    moon_m.m[6] *= 0.32F;
+    moon_m.m[8] *= 0.32F;
+    moon_m.m[9] *= 0.32F;
+    moon_m.m[10] *= 0.32F;
+    moon_m.m[12] = 1.25F * cosf(t * 1.4F);
+    moon_m.m[13] = 0.25F * sinf(t * 1.4F);
+    moon_m.m[14] = 1.25F * sinf(t * 1.4F);
+    const MtDraw3Params moon = {
+        .model = moon_m,
+        .material = {{0.98F, 0.72F, 0.25F, 1.0F}, 0.55F, 0.25F},
+        .light = light,
+    };
 
-    ok = mt_renderer_mesh3(ren, &cam, &cube, &params) == MT_SUCCESS &&
+    ok = mt_renderer_mesh3(ren, &cam, &cube, &planet) == MT_SUCCESS &&
+         mt_renderer_mesh3(ren, &cam, &cube, &moon) == MT_SUCCESS &&
          mt_ui_text(ren, (MtVec2){16.0F, 16.0F}, 2.0F,
-                    "mathot 3D GPU PBR (Vulkan 1.3)",
+                    "mathot 3D GPU PBR + Z-Buffer (Vulkan 1.3)",
                     (MtColor){0.92F, 0.96F, 1.0F, 1.0F}) == MT_SUCCESS &&
          mt_renderer_present(ren, (MtColor){0.04F, 0.06F, 0.11F, 1.0F}) ==
              MT_SUCCESS;

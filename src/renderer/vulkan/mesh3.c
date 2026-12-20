@@ -92,6 +92,7 @@ MtResult mt_vk_prepare_mesh3(MtRenderer *r) {
       .fragment = {mesh3_frag_spv, sizeof(mesh3_frag_spv)},
       .blend = false,
       .cull_back = true,
+      .depth_test = true,
   };
   const MtResult res = mt_vk_pipeline(r, &spec, &r->mesh3_pipeline);
   if (res == MT_SUCCESS) {
@@ -211,11 +212,15 @@ MtResult mt_renderer_mesh3(MtRenderer *renderer, const MtCamera3 *camera,
   if (cr != MT_SUCCESS) {
     return cr;
   }
-  /* Vulkan clip uzayinda Y asagi artar: projeksiyon Y eksenini ters cevir */
+  /* Vulkan clip uzayi: Y asagi artar ve Z [0, 1] araligindadir */
   vp.m[1] = -vp.m[1];
   vp.m[5] = -vp.m[5];
   vp.m[9] = -vp.m[9];
   vp.m[13] = -vp.m[13];
+  vp.m[2] = (0.5F * vp.m[2]) + (0.5F * vp.m[3]);
+  vp.m[6] = (0.5F * vp.m[6]) + (0.5F * vp.m[7]);
+  vp.m[10] = (0.5F * vp.m[10]) + (0.5F * vp.m[11]);
+  vp.m[14] = (0.5F * vp.m[14]) + (0.5F * vp.m[15]);
 
   if (renderer->mesh3_count == renderer->mesh3_capacity) {
     const uint32_t next_cap =

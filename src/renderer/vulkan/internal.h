@@ -53,6 +53,7 @@ typedef struct {
   MtShaderCode vertex, fragment;
   bool blend;
   bool cull_back;
+  bool depth_test;
 } MtPipelineSpec;
 
 struct MtRenderer {
@@ -92,6 +93,10 @@ struct MtRenderer {
   VkSemaphore acquired;
   VkSwapchainKHR swapchain;
   MtBackbuffer *buffers;
+  VkImage depth_image;
+  VkImageView depth_view;
+  VmaAllocation depth_alloc;
+  VkFormat depth_format;
   MtFrameStats stats;
   uint64_t upload_wait_ns; // Yalnız GPU testlerinde ölçülür.
   uint32_t descriptor_count;

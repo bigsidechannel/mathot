@@ -218,12 +218,12 @@ void mt_renderer_destroy(MtRenderer *r) {
     mt_vk_drop_effect(r);
     mt_vk_drop_mesh3(r);
     mt_vk_drop_sprites(r);
+    mt_vk_drop_swapchain(r);
     if (r->allocator) {
       mt_vk_free_textures(r);
       mt_vk_free_buffer(r, &r->readback);
       vmaDestroyAllocator(r->allocator);
     }
-    mt_vk_drop_swapchain(r);
     vkDestroySemaphore(r->device, r->acquired, NULL);
     vkDestroyFence(r->device, r->fence, NULL);
     vkDestroyCommandPool(r->device, r->pool, NULL);

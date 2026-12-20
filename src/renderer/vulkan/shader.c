@@ -52,6 +52,11 @@ MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
   const VkPipelineMultisampleStateCreateInfo samples = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
       .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT};
+  const VkPipelineDepthStencilStateCreateInfo depth_state = {
+      .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+      .depthTestEnable = spec->depth_test ? VK_TRUE : VK_FALSE,
+      .depthWriteEnable = spec->depth_test ? VK_TRUE : VK_FALSE,
+      .depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL};
   const VkPipelineColorBlendAttachmentState blend = {
       .blendEnable = spec->blend,
       .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
@@ -72,7 +77,8 @@ MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
   const VkPipelineRenderingCreateInfo rendering = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
       .colorAttachmentCount = 1,
-      .pColorAttachmentFormats = &r->format};
+      .pColorAttachmentFormats = &r->format,
+      .depthAttachmentFormat = r->depth_format};
   const VkGraphicsPipelineCreateInfo create = {
       .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
       .pNext = &rendering,
@@ -83,6 +89,7 @@ MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
       .pViewportState = &viewport,
       .pRasterizationState = &raster,
       .pMultisampleState = &samples,
+      .pDepthStencilState = &depth_state,
       .pColorBlendState = &colors,
       .pDynamicState = &state,
       .layout = spec->layout};

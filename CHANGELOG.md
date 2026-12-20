@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.24.0 — 2026-12-20
+
+Donanım Vulkan 1.3 GPU derinlik arabelleği (`VK_FORMAT_D32_SFLOAT` Z-Buffer)
+eklendi. `mt_renderer_mesh3` çoklu 3B nesneler arasında gerçek GPU derinlik
+testi (`VK_COMPARE_OP_LESS_OR_EQUAL`) ve `[0, 1]` Vulkan Z projeksiyonu
+uygular; `mathot-cube3d` dönen gezegen ve yörünge uydusuyla derinlik
+sıralamasını sergiler. 1.x genel API sözleşmesi korundu.
+
 ## 1.23.0 — 2026-12-20
 
 Donanım hızlandırmalı Vulkan 1.3 3B PBR grafik hattı (`mt_renderer_mesh3`,
