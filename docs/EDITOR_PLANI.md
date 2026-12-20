@@ -241,7 +241,13 @@ bağımlılık uyarısı doğrulandı.
 - Her hedefte örneği paketle. Gerekli varlıkları, lisansları ve sürüm bilgisini doğrula.
 - Temiz sistemde editör ve kaynak dizini olmadan çalıştır. Eksik bağımlılıkta kullanıcıya düzeltme yolu göster.
 
-### [#55 · Otomatik kayıt, kurtarma ve eski proje geçişini sına](https://github.com/bigsidechannel/mathot/issues/55)
+### [#55 · Otomatik kayıt, kurtarma ve eski proje geçişini sına](https://github.com/bigsidechannel/mathot/issues/55) (tamamlandı)
+
+[Kurtarma kontrolü](../scripts/studyo-kurtarma.py) kaydetme sırasında
+kontrollü kesinti sonrası son geçerli sürümün açılmasını, `.autosave`
+kurtarma seçimini (`Yoksay` ve `Kurtar`), eski projenin (`1.28.0`)
+yedeklenip `1.36.0` sürümüne taşınmasını ve yedekten önceki sürüme
+dönüşü doğruladı.
 
 Önce [#54](https://github.com/bigsidechannel/mathot/issues/54) tamamlanır.
 

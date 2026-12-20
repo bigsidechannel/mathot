@@ -64,6 +64,8 @@ static bool initial_scene(Studio *s) {
 static void record(Studio *s) {
   if (mt_editor_history_push(s->app.history, &s->app.scene, 0) != MT_SUCCESS)
     studio_status(s, "İşlem geçmişe eklenemedi.");
+  else if (s->has_project)
+    (void)studio_autosave_write(s);
 }
 
 static void update_title(Studio *s) {
@@ -269,8 +271,11 @@ bool studio_open_project(Studio *s, const char *path) {
   studio_reload_assets(s);
   frame_scene(s);
   mark_clean(s);
+  s->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
-  studio_status(s, "Proje açıldı.");
+  studio_status(s, s->has_recovery
+                       ? "Proje açıldı. Otomatik kayıt kurtarma mevcut."
+                       : "Proje açıldı.");
   for (size_t i = 0; i < a->scene.count; ++i)
     if (!studio_find(s, a->scene.nodes[i].asset)) {
       studio_status(
@@ -347,6 +352,7 @@ static bool save_current(Studio *s) {
     }
     s->opened = true;
     mark_clean(s);
+    studio_autosave_discard(s);
     studio_anim_save(&s->timeline, s->scene_path);
     studio_fx_save(&s->fx, s->scene_path);
     studio_status(s, "Proje sahnesi kaydedildi.");
@@ -1588,6 +1594,17 @@ int main(int argc, char **argv) {
   const bool nocode_play =
       argc == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
   const bool nocode_test = nocode_build || nocode_play;
+  int recovery_mode = 0;
+  if (argc == 3 && strcmp(argv[1], "--test-recovery-prep") == 0)
+    recovery_mode = 1;
+  else if (argc == 3 && strcmp(argv[1], "--test-recovery-discard") == 0)
+    recovery_mode = 2;
+  else if (argc == 3 && strcmp(argv[1], "--test-recovery-apply") == 0)
+    recovery_mode = 3;
+  else if (argc == 3 && strcmp(argv[1], "--test-recovery-migrate") == 0)
+    recovery_mode = 4;
+  else if (argc == 3 && strcmp(argv[1], "--test-recovery-verify") == 0)
+    recovery_mode = 5;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1775,6 +1792,13 @@ int main(int argc, char **argv) {
       if (++frames == nlim)
         break;
     }
+    if (recovery_mode > 0 && ok) {
+      ok = studio_check_recovery(&s, frames, argv + 2, recovery_mode);
+      if (!ok)
+        SDL_SetError("Kurtarma adımı %d başarısız", frames);
+      if (++frames == 3)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1797,7 +1821,8 @@ int main(int argc, char **argv) {
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) || (rules_test && frames < 9) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
-      (nocode_test && frames < (nocode_play ? 3 : 4)) || (test && frames < 5))
+      (nocode_test && frames < (nocode_play ? 3 : 4)) ||
+      (recovery_mode > 0 && frames < 3) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

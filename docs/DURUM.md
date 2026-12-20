@@ -4,12 +4,24 @@
 
 ## Sıradaki iş
 
-[#55 · Otomatik kayıt, kurtarma ve eski proje geçişini sına](https://github.com/bigsidechannel/mathot/issues/55)
+[#56 · Editör adayını gerçek kullanım ve performans testinden geçir](https://github.com/bigsidechannel/mathot/issues/56)
 [Plan 6](https://github.com/bigsidechannel/mathot/milestone/25) kapsamında.
-Önkoşul [#54](https://github.com/bigsidechannel/mathot/issues/54).
-Sıradaki adımda kaydetme sırasında kontrollü kesinti ile son geçerli
-sürümün açılması, otomatik kayıt kurtarma seçimi ve eski proje
-yedekleme/taşıma/geri dönüş akışı doğrulanacak.
+Önkoşul [#55](https://github.com/bigsidechannel/mathot/issues/55).
+Sıradaki adımda küçük ve büyük sahnelerde açılış, seçim, kaydetme,
+bellek ve kare süresi ölçülüp önceden tanımlanan sınırlarla
+karşılaştırılacak ve sonuçlar aygıtlarıyla kaydedilecek.
+
+## Kaynak ağacı · #55
+
+[Otomatik kayıt, kurtarma ve eski proje geçişi kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Kaydetme sırasında yarım bırakılan `.tmp` dosyaları sonrası son geçerli
+sürüm `(0.00, 0.00)` açıldı; `.autosave` kurtarma seçiminde `Yoksay`
+`(0.00, 0.00)` durumunu korudu, `Kurtar` `(4.25, -1.50)` değişikliğini
+geri getirdi. Eski proje (`engine=1.28.0`) yedeklenip `1.36.0` sürümüne
+taşındı ve yedekten birebir SHA-256 eşleşmesiyle `1.28.0` sürümüne geri
+dönüldü. Windows sınanmadı. Genel C23 API değişmediği için sürüm
+`1.36.0` kaldı.
 
 ## Kaynak ağacı · #54
 

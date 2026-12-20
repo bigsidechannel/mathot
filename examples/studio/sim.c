@@ -367,3 +367,65 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
   *out_count = count;
   return 1;
 }
+
+static bool autosave_path_for(const char *scene_path, char *out, size_t cap) {
+  if (!scene_path || !scene_path[0])
+    return false;
+  return SDL_snprintf(out, cap, "%s.autosave", scene_path) < (int)cap;
+}
+
+bool studio_autosave_write(const Studio *s) {
+  if (!s || !s->has_project || !s->scene_path[0])
+    return false;
+  char path[1100];
+  if (!autosave_path_for(s->scene_path, path, sizeof(path)))
+    return false;
+  return mt_editor_scene_save(&s->app.scene, path) == MT_SUCCESS;
+}
+
+bool studio_autosave_exists(const char *scene_path) {
+  char path[1100];
+  if (!autosave_path_for(scene_path, path, sizeof(path)))
+    return false;
+  MtEditorScene probe = {0};
+  mt_editor_scene_init(&probe);
+  const bool ok = mt_editor_scene_load(path, &probe) == MT_SUCCESS;
+  mt_editor_scene_free(&probe);
+  return ok;
+}
+
+bool studio_autosave_apply(Studio *s) {
+  if (!s || !s->has_project || !s->scene_path[0])
+    return false;
+  char path[1100];
+  if (!autosave_path_for(s->scene_path, path, sizeof(path)))
+    return false;
+  MtEditorScene recovered = {0};
+  mt_editor_scene_init(&recovered);
+  if (mt_editor_scene_load(path, &recovered) != MT_SUCCESS) {
+    mt_editor_scene_free(&recovered);
+    return false;
+  }
+  mt_editor_scene_free(&s->app.scene);
+  s->app.scene = recovered;
+  s->app.selected = s->app.scene.count > 0 ? 0 : SIZE_MAX;
+  uint64_t max_id = 0;
+  for (size_t i = 0; i < s->app.scene.count; ++i)
+    if (s->app.scene.nodes[i].id > max_id)
+      max_id = s->app.scene.nodes[i].id;
+  s->app.next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
+  (void)remove(path);
+  s->has_recovery = false;
+  return true;
+}
+
+void studio_autosave_discard(Studio *s) {
+  if (!s)
+    return;
+  if (s->scene_path[0]) {
+    char path[1100];
+    if (autosave_path_for(s->scene_path, path, sizeof(path)))
+      (void)remove(path);
+  }
+  s->has_recovery = false;
+}
