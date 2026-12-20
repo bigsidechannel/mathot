@@ -674,9 +674,8 @@ static void prompt_dialog(Studio *s) {
   const char *detail =
       s->pending == PENDING_QUIT
           ? "Çıkmadan önce değişiklikleri kaydetmek ister misiniz?"
-      : s->pending == PENDING_LOAD
-          ? "Diskten yüklemeden önce değişiklikleri kaydetmek ister misiniz?"
-          : "Proje değiştirmeden önce değişiklikleri kaydetmek ister misiniz?";
+      : s->pending == PENDING_LOAD ? "Yeniden yüklemeden önce kaydedilsin mi?"
+                                   : "Proje değiştirmeden önce kaydedilsin mi?";
   label(s, cx + 22, cy + 62, 0, DIM, detail, cw - 44);
   button(s, area(cx + 22, cy + 100, 118, 34), PROMPT_SAVE, 0, 5, "Kaydet",
          true);

@@ -231,7 +231,7 @@ bool studio_listen(Studio *s, const Media *m);
 bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
-uint64_t studio_scene_hash(const MtEditorScene *scene);
+uint64_t studio_edit_hash(const Studio *s);
 bool studio_dirty(const Studio *s);
 bool studio_new_project(Studio *s, const char *dir, const char *name);
 bool studio_open_project(Studio *s, const char *path);

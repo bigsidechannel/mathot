@@ -25,7 +25,7 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
       s->app.selected = 0;
       if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS)
         return false;
-      s->saved_hash = studio_scene_hash(&s->app.scene);
+      s->saved_hash = studio_edit_hash(s);
       s->app.scene.nodes[0].transform.translation = (MtVec2){4.25f, -1.50f};
       return studio_autosave_write(s) && studio_dirty(s);
     }

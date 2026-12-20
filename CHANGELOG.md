@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- Proje kurallarını ekleme ve temizleme işlemleri kapatma ve proje
+  değişiminde kaydetme uyarısı verir. Başarısız kural kaydı düzenlemeyi açık tutar (#88).
+
 - Özellikler paneli toplam kural sayısını, proje ve yerleşik kural sayılarını ayrı gösteriyor (#87).
 
 - Bağımsız oynatıcı kaydedilen proje kurallarını her adımda çalıştırıyor.

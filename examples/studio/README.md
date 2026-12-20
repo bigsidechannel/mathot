@@ -241,8 +241,10 @@ Sistem dosya seçici penceresi ve Windows sınanmadı.
 
 ## Kaydedilmemiş değişiklik koruması
 
-#65 ile eklenen kontrol, sahne içeriğinin FNV-1a parmak izini son
-kayıtla karşılaştırır. Değişiklik varken pencere kapatma, `Esc`, `L`
+#65 ve #88 ile sahne nesneleri ve proje kurallarının FNV-1a parmak izi
+son kayıtla karşılaştırılır. Kural sırası, türü, kaynak ve hedefi, hız,
+zaman aralığı ve içerik değişiklikleri izlenir. Önizlemede geçen süre
+ve temas durumu bu karşılaştırmaya girmez. Değişiklik varken pencere kapatma, `Esc`, `L`
 ile yükleme veya proje değiştirmede `Kaydet / Vazgeç / İptal` onay
 kartı açılır. Geri alıp son kayıt durumuna dönünce gereksiz uyarı
 oluşmaz; yazma hatasında (`chmod 0555` ile sınandı) pencere kapanmaz
@@ -252,7 +254,15 @@ ve düzenleme açık kalır.
 python3 scripts/studyo-koruma.py build-gpu/mathot-editor
 ```
 
-[Koruma testi](guard.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+[Koruma testi](guard.c) Kural sekmesini doğrudan seçip SDL olaylarıyla
+süre kuralı ekler. Kapatmayı iptal eder, diğer projeye geçerken kaydeder
+ve geri döner. Geçici alanları ve zaman aralığını doğrudan değiştirerek
+karşılaştırmayı sınar. Temizleme sonrasında `.rules.tmp` yolunu bir
+dizinle engeller. Kaydet başarısız olunca önceki kural dosyasının hâlâ
+okunduğunu ve düzenlemenin açık kaldığını denetler. Bu sınama birden çok
+dosyanın tek işlemde kaydedildiğini kanıtlamaz.
+
+#65 kapsamındaki ilk test Fedora 45 X11 üzerinde RTX 5070 Laptop ve
 llvmpipe ile geçti. Windows dosya izni yazma hatası sınanmadı.
 
 ## Önizleme izolasyonu ve 20 tur kaynak kontrolü
@@ -368,8 +378,8 @@ ses çıkışı ve Windows sınanmadı.
 Bir nesne seçtiğinde **Kurallar** başlığı tüm sahnedeki toplamı gösterir.
 **Proje** alt raftaki Kural sekmesinde düzenlenen kuralları, **Yerleşik**
 ise B veya **Puan kuralı ekle** ile eklenen oturum kurallarını sayar.
-**Temizle** yalnız proje kurallarını kaldırır. Kural değişikliklerinden
-sonra kapatmadan önce **S** ile kaydet ([#88](https://github.com/bigsidechannel/mathot/issues/88)).
+**Temizle** yalnız proje kurallarını kaldırır. **S** ile kaydet veya
+kapatırken onay kartından **Kaydet** seç.
 
 ![Normal ve dar pencerede kural sayacı](../../docs/editor-kural-sayaci.png)
 

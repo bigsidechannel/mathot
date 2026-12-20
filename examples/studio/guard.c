@@ -50,6 +50,7 @@ static bool find_hit(const Studio *s, Action action, MtVec2 *out) {
 /* args: [0]=projA_dir [1]=projB_dir */
 bool studio_check_guard(Studio *s, int step, char **args) {
   static char scenes_a[1280];
+  static char blocked[1100];
   static char mtproj_a[1280];
   static char mtproj_b[1280];
   MtVec2 p = {0};
@@ -111,7 +112,10 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     /* Proje A'da 1 nesne var. Yeni nesne ekle ve yazma hatası oluştur. */
     if (SDL_strcmp(s->project.name, "Proje A") != 0 || s->app.scene.count != 1)
       return false;
-#ifndef _WIN32
+#ifdef _WIN32
+    /* Windows'ta dosyanın altına yazma girişimiyle hatayı tetikle. */
+    SDL_strlcat(s->scene_path, "/invalid", sizeof(s->scene_path));
+#else
     if (chmod(scenes_a, 0555) != 0)
       return false;
 #endif
@@ -127,8 +131,65 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     if (s->quit_now || s->pending != PENDING_NONE || s->app.scene.count != 2 ||
         !studio_dirty(s) || !SDL_strstr(s->app.status, "kaydedilemedi"))
       return false;
-    printf("guard_ok count=%zu dirty=%d status=%s\n", s->app.scene.count,
-           (int)studio_dirty(s), s->app.status);
+    /* Başarısız nesne düzenlemesini at. Yalnız kuralları değiştir. */
+    if (!studio_open_project(s, mtproj_a))
+      return false;
+    s->filter = 6;
+    return !studio_dirty(s);
+  case 17:
+    return find_hit(s, RULE_ADD_TIMER_SCENE, &p) && push_click(p) &&
+           push_close();
+  case 18:
+    return s->pending == PENDING_QUIT && s->studio_rule_count == 1 &&
+           find_hit(s, PROMPT_CANCEL, &p) && push_click(p);
+  case 19:
+    return studio_dirty(s) && s->pending == PENDING_NONE && push_drop(mtproj_b);
+  case 20:
+    return s->pending == PENDING_OPEN_PROJECT && find_hit(s, PROMPT_SAVE, &p) &&
+           push_click(p);
+  case 21:
+    return !studio_dirty(s) && SDL_strcmp(s->project.name, "Proje B") == 0 &&
+           push_drop(mtproj_a);
+  case 22:
+    if (studio_dirty(s) || s->studio_rule_count != 1)
+      return false;
+    /* Geçici oynatma alanlarını ve aynı sayıda kural düzenlemeyi ayır. */
+    s->studio_rules[0].elapsed_ns = 42;
+    s->studio_rules[0].contact_latch = true;
+    if (studio_dirty(s))
+      return false;
+    ++s->studio_rules[0].interval_ms;
+    if (!studio_dirty(s))
+      return false;
+    --s->studio_rules[0].interval_ms;
+    s->filter = 6;
+    return !studio_dirty(s);
+  case 23:
+    return find_hit(s, RULE_CLEAR, &p) && push_click(p) && push_drop(mtproj_b);
+  case 24:
+    /* Önceki .rules dosyasına dokunmadan yalnız geçici yazmayı engelle. */
+    SDL_snprintf(blocked, sizeof(blocked), "%s.rules.tmp", s->scene_path);
+    return s->pending == PENDING_OPEN_PROJECT && SDL_CreateDirectory(blocked) &&
+           find_hit(s, PROMPT_SAVE, &p) && push_click(p);
+  case 25: {
+    StudioRule saved[STUDIO_RULES_MAX] = {0};
+    int count = 0;
+    return SDL_RemovePath(blocked) && s->pending == PENDING_NONE &&
+           SDL_strcmp(s->project.name, "Proje A") == 0 &&
+           s->studio_rule_count == 0 && studio_dirty(s) &&
+           SDL_strstr(s->app.status, "kaydedilemedi") &&
+           studio_rules_load(saved, STUDIO_RULES_MAX, s->scene_path, &count) ==
+               1 &&
+           count == 1 && saved[0].trigger == SR_TRIG_TIMER &&
+           push_drop(mtproj_b);
+  }
+  case 26:
+    return s->pending == PENDING_OPEN_PROJECT &&
+           find_hit(s, PROMPT_DISCARD, &p) && push_click(p);
+  case 27:
+    if (SDL_strcmp(s->project.name, "Proje B") != 0 || studio_dirty(s))
+      return false;
+    puts("guard_ok rules=protected");
     return true;
   default:
     return false;

@@ -1,5 +1,11 @@
 # Tekrarı önleme
 
+- #88 için son kayıt karşılaştırması proje kuralı alanlarını da içerir.
+  Kural sayısı değişmeden süreyi değiştir, geçici oynatma verisini ayrı
+  sına ve yalnız kural yazımı başarısız olduğunda eski dosyayı tekrar oku.
+- #89 sırasında Wayland soketi hazırken Mutter DisplayConfig hizmeti
+  henüz bulunamadı. İki koşulu ayrı denetle ve ilk başarısızlığı kaydet.
+
 - #87 başlığı yalnız yerleşik kuralları sayıyordu. Proje ve yerleşik
   kurallarını birlikte ekleyip temizleme ve yeniden açma sonrası ayrı doğrula.
   #88 için sahne özeti tek başına yeterli değil. Yalnız kural değiştirip

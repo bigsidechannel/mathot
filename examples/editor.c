@@ -17,9 +17,7 @@ static void frame_scene(Studio *s) {
   s->app.camera = (MtCamera2){.zoom = s->home_zoom};
 }
 
-static void mark_clean(Studio *s) {
-  s->saved_hash = studio_scene_hash(&s->app.scene);
-}
+static void mark_clean(Studio *s) { s->saved_hash = studio_edit_hash(s); }
 
 static bool initial_scene(Studio *s) {
   // Örnek içerik yalnız masaüstü uygulamasına aittir.
@@ -370,13 +368,16 @@ static bool save_current(Studio *s) {
     return false;
   }
   s->opened = true;
+  if (!studio_rules_save(s->studio_rules, s->studio_rule_count,
+                         s->app.save_path)) {
+    studio_status(s, "Kurallar kaydedilemedi. Düzenleme açık bırakıldı.");
+    return false;
+  }
   mark_clean(s);
   studio_anim_save(&s->timeline, s->app.save_path);
   studio_tiles_save(&s->tiles, s->app.save_path);
   studio_fx_save(&s->fx, s->app.save_path);
-  studio_rules_save(s->studio_rules, s->studio_rule_count, s->app.save_path);
-  studio_status(
-      s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
+  studio_status(s, "Sahne kaydedildi.");
   return true;
 }
 
@@ -1709,7 +1710,7 @@ int main(int argc, char **argv) {
       ok = studio_check_guard(&s, frames, argv + 2);
       if (!ok)
         SDL_SetError("Koruma adımı %d başarısız", frames);
-      if (++frames == 17)
+      if (++frames == 28)
         break;
     }
     if (preview_test && ok) {
@@ -1875,7 +1876,7 @@ int main(int argc, char **argv) {
   }
   if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
       (history && frames < 20) || (proj_flow && frames < 9) ||
-      (proj_reopen && frames < 3) || (guard && frames < 16) ||
+      (proj_reopen && frames < 3) || (guard && frames < 28) ||
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||

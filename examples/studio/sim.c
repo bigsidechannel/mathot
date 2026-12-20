@@ -11,7 +11,8 @@ static uint64_t hash_bytes(uint64_t h, const void *data, size_t n) {
   return h;
 }
 
-uint64_t studio_scene_hash(const MtEditorScene *scene) {
+uint64_t studio_edit_hash(const Studio *s) {
+  const MtEditorScene *scene = &s->app.scene;
   uint64_t h = 14695981039346656037ULL;
   h = hash_bytes(h, &scene->count, sizeof(scene->count));
   for (size_t i = 0; i < scene->count; ++i) {
@@ -23,11 +24,23 @@ uint64_t studio_scene_hash(const MtEditorScene *scene) {
     h = hash_bytes(h, n->name, SDL_strlen(n->name) + 1);
     h = hash_bytes(h, n->asset, SDL_strlen(n->asset) + 1);
   }
+  /* Yalnız .rules dosyasındaki alanlar. Oynatma süresi ve temas geçicidir. */
+  h = hash_bytes(h, &s->studio_rule_count, sizeof(s->studio_rule_count));
+  for (int i = 0; i < s->studio_rule_count; ++i) {
+    const StudioRule *r = &s->studio_rules[i];
+    h = hash_bytes(h, &r->trigger, sizeof(r->trigger));
+    h = hash_bytes(h, &r->effect, sizeof(r->effect));
+    h = hash_bytes(h, &r->source_id, sizeof(r->source_id));
+    h = hash_bytes(h, &r->target_id, sizeof(r->target_id));
+    h = hash_bytes(h, &r->speed, sizeof(r->speed));
+    h = hash_bytes(h, &r->interval_ms, sizeof(r->interval_ms));
+    h = hash_bytes(h, r->payload, SDL_strlen(r->payload) + 1);
+  }
   return h;
 }
 
 bool studio_dirty(const Studio *s) {
-  return studio_scene_hash(&s->app.scene) != s->saved_hash;
+  return studio_edit_hash(s) != s->saved_hash;
 }
 
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale) {
@@ -300,10 +313,10 @@ bool studio_rules_save(const StudioRule *rules, int count,
   FILE *fp = fopen(tmp, "wb");
   if (!fp)
     return false;
-  fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s", (unsigned long long)sum,
-          body);
-  const bool ok =
-      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  const bool written = fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s",
+                               (unsigned long long)sum, body) >= 0;
+  const bool closed = fclose(fp) == 0;
+  const bool ok = written && closed && SDL_RenamePath(tmp, path);
   if (!ok)
     (void)remove(tmp);
   return ok;

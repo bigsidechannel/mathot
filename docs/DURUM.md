@@ -4,12 +4,29 @@
 
 ## Sıradaki iş
 
-[#88 Kural değişikliklerini kapatma ve proje geçişinde koru](https://github.com/bigsidechannel/mathot/issues/88)
+[#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Yalnız hareket kuralı eklenince kapatma uyarısı çıkmadı. Pencereyi kapatıp
-yeniden açınca beş kuraldan dördü kaldı. Şimdilik **S** ile kaydet.
-Ardından [#86 görsel kurulum](https://github.com/bigsidechannel/mathot/issues/86)
-sınamasına dön. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+Boş projede hareket, engel, hedef sesi, puan ve yeniden başlatmayı yalnız
+görsel denetimlerle kur. Eksik işlemleri [onaylı sıraya](YOL_HARITASI.md)
+göre kaydet.
+
+## Proje kurallarını koruma · #88
+
+[Koruma testi](../examples/studio/README.md) Fedora 45 X11 Release,
+Vulkan llvmpipe ve sanal sesle geçti. Eski sürümde yalnız kural ekleyince
+pencere uyarısız kapanıyordu. Artık ekleme ve temizleme kapatmada ve
+proje geçişinde onay istiyor. 1360×824 ve 960×660 pencerelerde 16 deneme
+geçti. Önce İptal, ardından Kaydet veya Vazgeç seçildi. Yeni süreçte
+Kaydet için 5 veya 0, Vazgeç için başlangıçtaki 4 kural okundu. Oynat
+ve durdur sonrasında gereksiz uyarı çıkmadı. Geçici kural dosyası
+yazılamadığında düzenleme ve önceki geçerli kurallar korundu.
+
+Kural, kalıcılık, kurtarma, proje, kodsuz örnek ve önizleme testleri geçti.
+Teslim kontrolü [Mutter hizmeti hazır olmadığı için](https://github.com/bigsidechannel/mathot/issues/89)
+aralıklı olarak kesildi, aynı ikiliyle tekrar geçti. Windows test sonucu
+[iş kaydında](https://github.com/bigsidechannel/mathot/issues/88) izlenir.
+API ve kayıt biçimi korunuyor. Yama düzeyindeki düzeltme için ayrı
+yayın yapılmadı, sürüm 1.36.0 kaldı.
 
 ## Özellikler paneli · #87
 

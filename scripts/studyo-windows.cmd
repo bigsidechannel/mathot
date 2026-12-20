@@ -14,6 +14,9 @@ if exist mathot_device_test.exe (
   if errorlevel 1 goto fail
   type "%run%\device.log"
 )
+mathot-editor.exe --test-guard "%run%\a" "%run%\b" >"%run%\guard.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"guard_ok rules=protected" "%run%\guard.log" || goto fail
 mathot-editor.exe --test-nocode-build "%project%" "%CD%\fixtures\images\red.png" "%CD%\fixtures\images\green.png" "%CD%\fixtures\audio\tone.wav" >"%run%\build.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"nocode_build %expected%" "%run%\build.log" || goto fail
