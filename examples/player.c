@@ -120,7 +120,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
          mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
              MT_SUCCESS;
     if (test_right && s.app.preview.runtime.count)
-      max_x = fmaxf(max_x, s.app.preview.runtime.nodes[0].transform.translation.x);
+      max_x =
+          fmaxf(max_x, s.app.preview.runtime.nodes[0].transform.translation.x);
     ++frames;
     if (smoke_frames > 0 && frames >= smoke_frames)
       break;
@@ -131,7 +132,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
            s.app.preview.runtime.count, s.studio_rule_count, frames,
            (long long)s.app.preview_score);
     if (test_right && s.app.preview.runtime.count)
-      printf("nocode_player max_x=%.3f final_x=%.3f audio=%d score=%lld restarts=%d\n",
+      printf("nocode_player max_x=%.3f final_x=%.3f audio=%d score=%lld "
+             "restarts=%d\n",
              (double)max_x,
              (double)s.app.preview.runtime.nodes[0].transform.translation.x,
              s.rule_audio_fires, (long long)s.app.preview_score,
@@ -150,8 +152,8 @@ int main(int argc, char **argv) {
     int smoke_frames = 0;
     if (argc >= 5 && strcmp(argv[3], "--smoke-frames") == 0)
       smoke_frames = atoi(argv[4]);
-    const bool test_right = argc == 6 && smoke_frames > 0 &&
-                            strcmp(argv[5], "--test-right") == 0;
+    const bool test_right =
+        argc == 6 && smoke_frames > 0 && strcmp(argv[5], "--test-right") == 0;
     return run_project_mode(argv[2], smoke_frames, test_right);
   }
   if (argc != 6) {

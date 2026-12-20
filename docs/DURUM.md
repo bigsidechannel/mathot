@@ -11,6 +11,7 @@ eksik işlemleri saptamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
 
 ## Kaynak ağacı · #86
 
+
 Fedora 45 X11 Release, Vulkan llvmpipe, SDL sanal ses. Eski oynatıcı
 dört kuralı yüklüyor ancak çalıştırmıyordu. Yeni [teslim kontrolünde](../examples/studio/README.md)
 60 adımın sonuçları eşleşti. Kural, kalıcılık, kodsuz örnek ve 20 tur

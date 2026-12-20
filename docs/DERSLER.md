@@ -1,5 +1,6 @@
 # Tekrarı önleme
 
+- #86 sırasında git diff --check C biçim hatalarını yakalamadı. Göndermeden önce değişen C dosyalarında clang-format --dry-run --Werror çalıştır.
 - #86 ile dosyadan okunan kural sayısının yürütmeyi kanıtlamadığı görüldü.
   İki uygulamada aynı proje adımını kullan. Sabit girdiyle hareket, temas,
   puan ve yeniden başlatma sonuçlarını sınayıp kural kaldırılınca sonucu karşılaştır.
