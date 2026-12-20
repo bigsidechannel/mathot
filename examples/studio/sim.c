@@ -178,7 +178,8 @@ bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
       fprintf(fp, "cell %d %u %u %u\n", i, (unsigned)t->bg[i],
               (unsigned)t->fg[i], (unsigned)t->col[i]);
   }
-  const bool ok = fflush(fp) == 0 && fclose(fp) == 0 && rename(tmp, path) == 0;
+  const bool ok =
+      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
   if (!ok)
     (void)remove(tmp);
   return ok;
@@ -301,7 +302,8 @@ bool studio_rules_save(const StudioRule *rules, int count,
     return false;
   fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s", (unsigned long long)sum,
           body);
-  const bool ok = fflush(fp) == 0 && fclose(fp) == 0 && rename(tmp, path) == 0;
+  const bool ok =
+      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
   if (!ok)
     (void)remove(tmp);
   return ok;

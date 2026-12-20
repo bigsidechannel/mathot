@@ -135,3 +135,9 @@ regresyon kontrolünü ekle.
   birleşiyordu. Yeni sürükleme başlangıcında (`mt_editor_app_click`) son
   geçmiş kaydının birleştirme etiketi sıfırlandı; [oturum testi](../tests/editor_app.c)
   aynı nesnede iki ayrı sürüklemenin iki ayrı geri alma adımı olduğunu sınar.
+- #56 Windows 2022 koşusunda (`50662411543`) `studio_tiles_save` ve
+  `studio_rules_save` içindeki standart C `rename(tmp, path)` çağrısı,
+  hedef dosya zaten mevcut olduğunda Windows UCRT üzerinde `EEXIST` ile
+  başarısız oldu. İki yerde de platformlar arası mevcut dosyanın üzerine
+  yazan `SDL_RenamePath(tmp, path)` kullanıldı; `.github/workflows/windows-gpu.yml`
+  aynı projeyi açıp yeniden kaydetmeyi (`--test-perf`) Windows 2022'de sınar.
