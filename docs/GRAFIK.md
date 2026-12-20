@@ -172,8 +172,7 @@ NVIDIA ile 11/11 GPU testini sıfır doğrulama hatasıyla geçerken, bağımsı
 `vkcube` dahi RADV 26.2.8 üzerinde XWayland'de segfault vermekte ve
 Wayland'de sunumu tamamlayamamaktadır. Hata motor kaynaklı değil, hibrit
 sistemdeki RADV/WSI sürücü etkileşimi kaynaklıdır; motor bu durumda çökmeden
-tanı mesajı ve hata koduyla çıkış yapar. Windows fiziksel GPU testi
-[#27](https://github.com/bigsidechannel/mathot/issues/27) kapsamında açıktır.
+tanı mesajı ve hata koduyla çıkış yapar.
 
 ## #22 · Windows için taşınabilir test ve Linux doğrulaması
 
@@ -191,8 +190,7 @@ dahil 13 GPU testi var. Wayland'da pencere yöneticisine bağlı
 [Windows x64 Release paketi](WINDOWS_GPU.md) Wine 11.23 ile NVIDIA
 üzerinde 13/13 geçti. llvmpipe ile 12 çizim denetimi geçti ve
 `renderer.device --hardware` beklendiği gibi reddedildi. Bu sonuçlar
-Linux sürücülerine aittir. Doğrudan Windows üzerinde fiziksel GPU
-sonucu alınmadı. Bu doğrulama #22 kapsamından ayrılıp #27 kaydına taşındı.
+Linux sürücülerine aittir. Fiziksel Windows denemesi #27 ile ayrı kaydedildi.
 
 ### Windows Server 2022 · Yazılım sürücüsü
 
@@ -204,6 +202,29 @@ yalnız `renderer.device --hardware` CPU'yu reddetti. Bu nedenle CTest
 çıkış kodu 8 oldu. Aynı ZIP indirildikten sonra SHA-256 özeti, commit
 ve Wine sonuçları tekrar doğrulandı. [Ana CI](https://github.com/bigsidechannel/mathot/actions/runs/50586068484)
 8/8 geçti.
+
+## #27 · Fiziksel Windows GPU sonucu
+
+20 Aralık 2026 tarihinde [1.0.0 Windows x64 Release paketinin](https://github.com/bigsidechannel/mathot/releases/tag/v1.0.0)
+[donanım denemesi](https://github.com/bigsidechannel/mathot/issues/27)
+doğrulandı. Testi yapan kullanıcı paketi fiziksel Windows masaüstünde
+temiz bir klasöre çıkarıp çalıştırdığını teyit etti.
+
+| Sistem ve SDL | Aygıt | Vulkan ve üretici sürücüsü | Sonuç |
+|---|---|---|---|
+| Windows x64 10.0.26300.10251 · Windows / windows | Intel(R) Graphics (integrated) | 1.4.323 · Intel Corporation 101.7092 (raw 1661876) | 13/13 geçti, CTest 0 |
+
+- Kaynak `242722f0e8a909b175825c4173b3a02aa28e65de`, Clang 23.1.8 (LLVM-MinGW UCRT).
+- `mathot-1.0.0-Windows-GPU.zip` SHA-256 değeri
+  `35b3e628b632b2b96c4d54f7a53368a0fb058cfaefa7edc9f9c711aa1ed5f845`
+  yayımlanan arşivle eşleşti.
+- `gpu-result.txt` SHA-256 değeri
+  `39a7637a7f24d8d73048047d95ce205058273efb76bdec45aa8e9cabad1348b6`.
+  Rapordaki sürüm, commit, derleyici ve 13 testin adı ile sırası arşivle
+  eşleşti. `renderer.device` donanım koşuluyla ve diğer 12 testle geçti.
+
+Bu kanıt yalnızca belirtilen motor sürümü ve aygıt için geçerlidir.
+1.1.0 kamera değişikliklerini, başka Windows sürücülerini veya oyunu kapsamaz.
 
 ## #26 · Değişen RGBA8 dokusunun maliyeti
 

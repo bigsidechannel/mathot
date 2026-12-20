@@ -9,7 +9,7 @@
 20 Aralık 2026 tarihinde onaylandı. [Oyun #9](https://github.com/bigsidechannel/yorunge-lab/issues/9)
 ile gerçek tüketici 1.0.0'a taşındı. 1.0.x bakım kapsamında doğrulanan
 hatalar için ayrıldı. Motor kodu değişmediği için bu geçişe yama sürümü
-verilmedi. [Windows donanım testi](WINDOWS_GPU.md) bağımsız sürüyor.
+verilmedi. [Windows donanım testi](WINDOWS_GPU.md) 1.0.0 ile tamamlandı.
 
 Her satır önceki hedefin doğrulanmasına bağlıdır. İlk işin önkoşulları
 oyun #9 ve motor #24. Kayıtlardaki kabul ölçütlerini küçük adımlarla
@@ -181,7 +181,7 @@ sürümü, teslim edilen işlevlerin etkisine göre seçilecek.
 | Girdi | Sabit fizik ve eylemler uyumlu. Ok tekrarı için oyun SDL olaylarını doğrudan tüketiyor. #4 ve #5 tek basış davranışını kapsıyor. İsteğe bağlı tekrar iletimi [#25](https://github.com/bigsidechannel/mathot/issues/25) önerisinde. |
 | Çizim | Vulkan sunumu doğrulandı. Türkçe metin ve eğrileri hâlâ Cairo çiziyor. Motorun kendi 2D çizimi ve panel denetimleri [#20](https://github.com/bigsidechannel/mathot/issues/20) kapsamında. |
 | Doku | #8 ve #10 kaynak ömrünü ve çizim sırasını kapsıyor. Sık değişen RGBA8 verisinin yeniden kullanımı [#26](https://github.com/bigsidechannel/mathot/issues/26) önerisinde. Mevcut ölçüm tek başına aktarım darboğazını kanıtlamıyor. |
-| Ses ve platform | Aygıtsız karışım doğrulandı. Oyun sessiz. Windows sanal masaüstü sonucu fiziksel GPU kapsamına girmez. Donanım doğrulaması [#27](https://github.com/bigsidechannel/mathot/issues/27), RADV X11 sorunu [#23](https://github.com/bigsidechannel/mathot/issues/23) ile izleniyor. |
+| Ses ve platform | Aygıtsız karışım doğrulandı. Oyun sessiz. Windows sanal masaüstü sonucu fiziksel GPU kapsamına girmez. Motorun donanım sonucu [#27](https://github.com/bigsidechannel/mathot/issues/27), RADV X11 tanısı [#23](https://github.com/bigsidechannel/mathot/issues/23) kaydındadır. |
 
 Açık ve kapalı kayıtlarla yorumları taradık. #25 ve #26 bir sürüme
 atanmamış önerilerdir. Geçişte yeni bir motor hatası doğrulanmadı.
@@ -214,7 +214,7 @@ kullanmak toplam kare medyanını düşürmedi. Doku API'si korundu.
 
 [Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
 kullanıcı kararıyla #22 içinden ayrıldı. 0.9.0 ve 1.0.0'ın kapanışından
-bağımsızdır. Windows'ta Vulkan donanım desteği henüz doğrulanmadı.
+bağımsızdır. 1.0.0 ile [Intel Graphics üzerinde 13/13](GRAFIK.md) geçti.
 [Çalıştırma rehberi](WINDOWS_GPU.md) gerekli ortamı ve raporu tanımlar.
 
 ECS, 3D ve görsel editör için sürüm belirlenmedi.

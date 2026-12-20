@@ -26,8 +26,10 @@ UBSan 25/25 geçti. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/m
 
 [Sıradaki hedef](YOL_HARITASI.md) 1.2.0 için
 [#30 sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/30).
-Önce #29 kapanışını doğrula. #27 bağımsız. 1.0.0 test paketiyle alınan
-donanım raporunu kendi commit'iyle değerlendir.
+#29 kapalı. [#27](https://github.com/bigsidechannel/mathot/issues/27)
+için 1.0.0 Windows x64 Release paketi fiziksel Intel Graphics üzerinde
+13/13 geçti. CTest çıkış kodu 0. [Sürücü ve doğrulama](GRAFIK.md).
+Bu kayıt yalnızca test kanıtı ekler. Motor sürümü 1.1.0 olarak kaldı.
 
 ## Doğrulanmış durum · 20 Aralık 2026
 
@@ -39,13 +41,12 @@ donanım raporunu kendi commit'iyle değerlendir.
   38/38, Wayland alt kümesi 12/12 geçti. Dört eski örnek yalnızca
   CMake sürüm seçimi değiştirilerek yeni paketle çalıştı.
   [#24 geçiş sonuçları](https://github.com/bigsidechannel/mathot/issues/24)
-  Linux ve Windows CI kanıtlarını içerir. Tek bağımsız iş #27 için
-  fiziksel Windows GPU erişimi bekleniyor. Yeni kapsamı kullanıcı belirler.
+  Linux ve Windows CI kanıtlarını içerir. Fiziksel GPU sonucu #27 ile kaydedildi.
 
 - [0.9.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.9.0)
   platform denetimleri ve isteğe bağlı tuş tekrarını kapsar. #22, #23,
   #25, #26 ve #28 kapalı. [Dağıtım](DAGITIM.md) ve [ölçümler](GRAFIK.md)
-  güncel. Windows fiziksel GPU doğrulaması #27 ile açık.
+  güncel.
 
 - [v0.8.0](https://github.com/bigsidechannel/mathot/tree/v0.8.0)
   `97bf44c` ile etiketlendi (#21 kapalı). Sıkıştırılmamış 2D RGBA8 KTX2 çözücüsü,
@@ -110,9 +111,8 @@ Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
 
 **Bağımsız donanım kaydı.** 20 Aralık 2026 tarihli kullanıcı kararıyla
 [Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
-0.9.0 ve 1.0.0 önkoşullarından çıkarıldı. Bu sonuç hâlâ bekleniyor.
-[Windows paketi](WINDOWS_GPU.md) için gerçek Windows masaüstü, üretici
-sürücüsü, uygun GPU ve tüm testlerin sonucu birlikte doğrulanmalı.
+0.9.0 ve 1.0.0 önkoşullarından çıkarıldı. [Test rehberi](WINDOWS_GPU.md)
+ve [donanım sonucu](GRAFIK.md) birlikte tutulur.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 

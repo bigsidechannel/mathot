@@ -31,8 +31,9 @@ açabilirsin. `fps` komutu kare süresi, FPS ve çizim sayısını gösterir.
 1.1.0 ile [dünya ve ekran dönüşümleri](src/math/README.md) grafik kapalıyken de kullanılabilir.
 Hazır Linux ve Windows arşivleri çekirdek, dosya, sahne ve ses desteği sunar.
 Grafik için kaynak derlemesi gerekir. Linux'ta NVIDIA ve llvmpipe,
-Windows'ta llvmpipe ile [grafik testleri](docs/GRAFIK.md) yapıldı.
-[Windows fiziksel GPU doğrulaması](docs/WINDOWS_GPU.md) açık.
+Windows'ta llvmpipe ve Intel Graphics ile [grafik testleri](docs/GRAFIK.md)
+yapıldı. [Windows x64 test paketinin](docs/WINDOWS_GPU.md) 1.0.0 sürümü
+fiziksel Intel GPU üzerinde 13/13 geçti.
 
 [Kurulum ve geçiş](docs/DAGITIM.md) · [Bağımsız C23 örneği](examples/consumer/README.md) · [Sürüm dosyaları](https://github.com/bigsidechannel/mathot/releases/tag/v1.1.0)
 
