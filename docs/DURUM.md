@@ -4,11 +4,21 @@
 
 ## Sıradaki iş
 
-[#81 · Büyük haritalarda görünür alanı ve yükleme maliyetini ölç](https://github.com/bigsidechannel/mathot/issues/81)
-kapsamında. Sıradaki adımda küçük ve büyük harita oluşturma, sabit
-kamera rotasında kare p95 ölçümü, bölge sınırında kayıp/çift karo
-sayımı (`0`), geri dönüşte bellek karşılaştırması ve bütçe aşımında en
-pahalı işlemin kaydı doğrulanacak.
+[#82 · Oyun güncellemesini eski kayıtlarla doğrula](https://github.com/bigsidechannel/mathot/issues/82)
+kapsamında. Sıradaki adımda önceki paket sürümüyle üç farklı ilerleme
+kaydı üretme, yeni pakette bölüm ve envanter eşliği, bozuk kaydı sağlam
+kayıtlardan ayırma, yarım kalan geçişten yedekle dönme ve iki platformda
+eski sürümün özgün kaydı açması doğrulanacak.
+
+## Kaynak ağacı · #81
+
+[Büyük harita görünürlük ve yükleme ölçümü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. `32×32` ve `256×256` haritada sabit kamera rotası
+(`small_p95=0.0003 ms`, `large_p95=0.0003 ms`), bölge sınırında
+`missing=0 dup=0`, geri dönüşte bellek (`262144 -> 4096 bayt`) ve en
+pahalı işlem kaydı (`top_op`) doğrulandı. Windows sınanmadı. Genel C23
+API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #80
 

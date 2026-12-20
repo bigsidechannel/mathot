@@ -653,3 +653,20 @@ python3 scripts/studyo-dil-arayuz.py build-gpu/mathot-editor
 
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. Fiziksel oyun kumandası ve Windows sınanmadı.
+
+## Büyük harita görünürlük ve yükleme ölçümü
+
+#81 ile [harita ölçüm testi](map_perf_test.c) ve
+[studyo-harita-olcum.py](../../scripts/studyo-harita-olcum.py) küçük
+(`32×32`) ve büyük (`256×256`) haritalarda sabit 60 adımlı kamera
+rotasında `mt_tilemap_visible_bounds` ile kare `p95` süresini, `32×32`
+bölge sınırlarında kayıp/çift karo sayısını (`missing=0 dup=0`), geri
+dönüşte bellek düşüşünü (`262144 -> 4096 bayt`) ve bütçe aşımında en
+pahalı işlemi (`top_op`) ölçer.
+
+```sh
+python3 scripts/studyo-harita-olcum.py build-gpu/mathot-editor
+```
+
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti (`small_p95=0.0003 ms`, `large_p95=0.0003 ms`). Windows sınanmadı.
