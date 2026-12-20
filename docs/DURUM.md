@@ -6,9 +6,23 @@
 
 [#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Boş projede hareket, engel, hedef sesi, puan ve yeniden başlatmayı yalnız
-görsel denetimlerle kur. Eksik işlemleri [onaylı sıraya](YOL_HARITASI.md)
-göre kaydet.
+Kural sekmesinden temas puanı eklenebiliyor. Sırada hareket hızını
+ve yeniden başlatma süresini kodsuz ayarlamak, ardından bütün örneği
+yalnız editör işlemleriyle üretmek var. [Onaylı sıra](YOL_HARITASI.md)
+korunuyor.
+
+## Temas puanı · [#90](https://github.com/bigsidechannel/mathot/issues/90)
+
+Fedora 45 X11 Release, llvmpipe ve sanal ses ile 960×660 ve 1360×824
+pencerelerde [temas düğmesi ve dördüncü satır](../examples/studio/README.md)
+doğrulandı. SDL fare olaylarıyla ekleme, S, süreci kapatıp yeniden açma,
+Oynat ve sağ ok geçti. Boş seçim ve tek nesne reddedildi. Beşinci satıra
+ve ilk satıra erişildi. Bağımsız oyunda aynı 60 adımda puan kuralı
+olmadan 0, kural eklenince 10 puan alındı. Oturumluk B kuralı ayrı kaldı.
+Kural, koruma, kalıcılık, örnek, oyun paketi ve teslim testleri geçti.
+Windows sonuçları iş kaydında izlenir. Mevcut dosya biçimi ve C23 API
+korundu. Geriye uyumlu editör özelliği sonraki küçük sürüme biriktirildi.
+Yayın yapılmadığı için sürüm 1.36.0.
 
 ## Proje kurallarını koruma · #88
 

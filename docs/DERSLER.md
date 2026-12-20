@@ -1,5 +1,10 @@
 # Tekrarı önleme
 
+- #90 ile örnek testinin kural dizisine doğrudan puan eklediği, kullanıcının
+  ise yalnız geçici zamanlayıcıya erişebildiği görüldü. Kuralı düğmeyle
+  ekle, yeni süreçte ilk ve sürekli temas puanlarını karşılaştır. Dördüncü
+  ve sonraki kuralları dar pencerede de görünürlük denetimine kat.
+
 - #88 için son kayıt karşılaştırması proje kuralı alanlarını da içerir.
   Kural sayısı değişmeden süreyi değiştir, geçici oynatma verisini ayrı
   sına ve yalnız kural yazımı başarısız olduğunda eski dosyayı tekrar oku.

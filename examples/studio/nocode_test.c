@@ -30,8 +30,8 @@ static bool run_playthrough(Studio *s, const char *tag) {
       max_x = cur_x;
   }
   const float final_x = a->preview.runtime.nodes[0].transform.translation.x;
-  if (!(max_x > -0.6f) || s->rule_audio_fires < 1 || a->preview_score < 10 ||
-      s->rule_scene_switches < 1 || !(final_x < max_x - 0.5f))
+  if (!(max_x > -0.6f) || s->rule_audio_fires != 1 || a->preview_score != 10 ||
+      s->rule_scene_switches != 1 || !(final_x < max_x - 0.5f))
     return false;
   printf("%s max_x=%.3f final_x=%.3f audio=%d score=%lld restarts=%d\n", tag,
          (double)max_x, (double)final_x, s->rule_audio_fires,
@@ -101,22 +101,25 @@ bool studio_check_nocode(Studio *s, int step, char **args, bool play_only) {
                         .target_id = 2};
     SDL_strlcpy(r_aud.payload, "assets/tone.wav", sizeof(r_aud.payload));
     s->studio_rules[s->studio_rule_count++] = r_aud;
-    s->studio_rules[s->studio_rule_count++] =
-        (StudioRule){.trigger = SR_TRIG_COLLIDE,
-                     .effect = SR_ACT_ADD_SCORE,
-                     .source_id = 1,
-                     .target_id = 2};
     StudioRule r_rst = {.trigger = SR_TRIG_TIMER,
                         .effect = SR_ACT_SWITCH_SCENE,
                         .source_id = 1,
                         .interval_ms = 800};
     SDL_strlcpy(r_rst.payload, "restart", sizeof(r_rst.payload));
     s->studio_rules[s->studio_rule_count++] = r_rst;
-    return push_key(SDLK_S);
+    return studio_test_click(s, FILTER, 6);
   }
   if (step == 1)
-    return s->opened && push_key(SDLK_SPACE);
-  if (step == 2)
+    return s->filter == 6 && studio_test_click(s, RULE_ADD_COLLIDE_SCORE, 0);
+  if (step == 2) {
+    const StudioRule *score = &s->studio_rules[3];
+    return s->studio_rule_count == 4 && score->trigger == SR_TRIG_COLLIDE &&
+           score->effect == SR_ACT_ADD_SCORE && score->source_id == 1 &&
+           score->target_id == 2 && a->rule_count == 0 && push_key(SDLK_S);
+  }
+  if (step == 3)
+    return s->opened && !studio_dirty(s) && push_key(SDLK_SPACE);
+  if (step == 4)
     return run_playthrough(s, "nocode_build") && push_key(SDLK_SPACE);
-  return step == 3 && !a->playing;
+  return step == 5 && !a->playing;
 }

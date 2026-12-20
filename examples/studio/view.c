@@ -493,6 +493,66 @@ static void inspector(Studio *s, MtEditorScene *scene) {
            MT_ECMD_EXPORT_MANIFEST, 21, "Varlık listesi yaz", false);
 }
 
+static const char *rule_node_name(const Studio *s, uint64_t id) {
+  for (size_t i = 0; i < s->app.scene.count; ++i)
+    if (s->app.scene.nodes[i].id == id)
+      return s->app.scene.nodes[i].name;
+  return id ? "Eksik nesne" : "Sahne";
+}
+
+static void rule_browser(Studio *s, float w, float y, float height) {
+  button(s, area(14, y + 44, 96, 26), RULE_ADD_MOVE, 0, -1, "+ Hareket", false);
+  button(s, area(116, y + 44, 118, 26), RULE_ADD_COLLIDE_AUDIO, 0, -1,
+         "+ Temas Sesi", false);
+  button(s, area(240, y + 44, 132, 26), RULE_ADD_COLLIDE_SCORE, 0, -1,
+         "+ Temas Puanı", false);
+  button(s, area(378, y + 44, 148, 26), RULE_ADD_TIMER_SCENE, 0, -1,
+         "+ Yeniden Başlat", false);
+  button(s, area(532, y + 44, 84, 26), RULE_CLEAR, 0, -1, "Temizle", false);
+  const int visible = SDL_max(1, (int)((height - 80) / 22));
+  const int count = s->studio_rule_count;
+  s->offset = SDL_clamp(s->offset, 0, SDL_max(count - visible, 0));
+  if (!count) {
+    label(s, 18, y + 96, 0, DIM, "Nesne seçin ve bir kural ekleyin.", w - 36);
+    return;
+  }
+  if (count > visible) {
+    button(s, area(w - 84, y + 9, 32, 28), BROWSER_PREV, 0, -1, "<", false);
+    button(s, area(w - 46, y + 9, 32, 28), BROWSER_NEXT, 0, -1, ">", false);
+  }
+  static const char *trigs[] = {"Girdi", "Temas", "Süre"};
+  static const char *acts[] = {"Hareket", "Ses", "Sahne", "+10 puan"};
+  for (int j = 0; j < visible && j + s->offset < count; ++j) {
+    int i = j + s->offset;
+    const StudioRule *r = &s->studio_rules[i];
+    const char *trigger = r->trigger >= 0 && r->trigger <= SR_TRIG_TIMER
+                              ? trigs[r->trigger]
+                              : "Geçersiz";
+    const char *action = r->effect >= 0 && r->effect <= SR_ACT_ADD_SCORE
+                             ? acts[r->effect]
+                             : "Geçersiz";
+    char num[12], detail[320];
+    SDL_snprintf(num, sizeof(num), "%d", i + 1);
+    const char *name = rule_node_name(s, r->source_id);
+    if (r->trigger == SR_TRIG_COLLIDE)
+      SDL_snprintf(detail, sizeof(detail), "%s + %s   %s", name,
+                   rule_node_name(s, r->target_id), r->payload);
+    else if (r->trigger == SR_TRIG_TIMER)
+      SDL_snprintf(detail, sizeof(detail), "%u ms   %s", r->interval_ms,
+                   SDL_strcmp(r->payload, "restart") == 0 ? "Yeniden başlat"
+                                                          : r->payload);
+    else
+      SDL_snprintf(detail, sizeof(detail), "%s   %.1f birim/sn", name,
+                   (double)r->speed);
+    const float mid = y + 86 + (float)j * 22;
+    pill(s, area(14, mid - 10, w - 28, 20), BAR);
+    label(s, 23, mid, 0, DIM, num, 24);
+    label(s, 54, mid, 0, ACCENT, trigger, 78);
+    label(s, 138, mid, 0, LIGHT, action, 92);
+    label(s, 236, mid, 0, LIGHT, detail, w - 260);
+  }
+}
+
 static void browser(Studio *s) {
   float sh = s->layout.statusbar.y -
              (s->layout.viewport.y + s->layout.viewport.height);
@@ -515,31 +575,7 @@ static void browser(Studio *s) {
   button(s, area(501, y + 10, 62, 26), FILTER, 5, -1, "Efekt", s->filter == 5);
   button(s, area(569, y + 10, 62, 26), FILTER, 6, -1, "Kural", s->filter == 6);
   if (s->filter == 6) {
-    button(s, area(14, y + 44, 92, 26), RULE_ADD_MOVE, 0, -1, "+ Hareket",
-           false);
-    button(s, area(112, y + 44, 108, 26), RULE_ADD_COLLIDE_AUDIO, 0, -1,
-           "+ Temas Ses", false);
-    button(s, area(226, y + 44, 114, 26), RULE_ADD_TIMER_SCENE, 0, -1,
-           "+ Süre Geçiş", false);
-    button(s, area(346, y + 44, 76, 26), RULE_CLEAR, 0, -1, "Temizle", false);
-    if (!s->studio_rule_count) {
-      label(s, 18, y + 102, 0, DIM, "Kural eklemek için üstten seçin.", 320);
-      return;
-    }
-    const char *trigs[] = {"Girdi", "Temas", "Süre"};
-    const char *acts[] = {"Hareket", "Ses", "Sahne", "Puan"};
-    for (int j = 0; j < s->studio_rule_count && j < 3; ++j) {
-      const StudioRule *r = &s->studio_rules[j];
-      const char *tn =
-          (r->trigger >= 0 && r->trigger <= 2) ? trigs[r->trigger] : "Geçersiz";
-      const char *an =
-          (r->effect >= 0 && r->effect <= 3) ? acts[r->effect] : "Geçersiz";
-      char row_txt[128];
-      SDL_snprintf(row_txt, sizeof(row_txt), "#%d %s -> %s (nesne %llu) %s",
-                   j + 1, tn, an, (unsigned long long)r->source_id, r->payload);
-      pill(s, area(14, y + 78 + (float)j * 28, w - 28, 24), BAR);
-      label(s, 24, y + 90 + (float)j * 28, 0, LIGHT, row_txt, w - 48);
-    }
+    rule_browser(s, w, y, sh);
     return;
   }
   if (s->filter == 5) {

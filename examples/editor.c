@@ -701,6 +701,50 @@ static void finish_edit(Studio *s, bool commit) {
   s->edit_field = -1;
 }
 
+static void add_contact_rule(Studio *s, StudioEffect effect) {
+  const MtEditorNode *source = selection(s);
+  if (!source) {
+    studio_status(s, "Temas kuralı için önce bir nesne seçin.");
+    return;
+  }
+  if (s->studio_rule_count >= STUDIO_RULES_MAX) {
+    studio_status(s, "Proje kuralı sınırına ulaşıldı.");
+    return;
+  }
+  const MtEditorNode *target = NULL;
+  for (size_t k = s->app.scene.count; k > 0; --k) {
+    if (s->app.scene.nodes[k - 1].id != source->id) {
+      target = &s->app.scene.nodes[k - 1];
+      break;
+    }
+  }
+  if (!target) {
+    studio_status(s, "Temas hedefi için sahneye ikinci bir nesne ekleyin.");
+    return;
+  }
+  StudioRule rule = {.trigger = SR_TRIG_COLLIDE,
+                     .effect = effect,
+                     .source_id = source->id,
+                     .target_id = target->id};
+  if (effect == SR_ACT_PLAY_AUDIO) {
+    for (int m = 0; m < s->count; ++m) {
+      if (s->media[m].audio && !s->media[m].broken) {
+        SDL_strlcpy(rule.payload, s->media[m].path, sizeof(rule.payload));
+        break;
+      }
+    }
+    if (!rule.payload[0]) {
+      studio_status(s, "Temas sesi için önce bir WAV dosyası ekleyin.");
+      return;
+    }
+  }
+  s->studio_rules[s->studio_rule_count++] = rule;
+  s->offset = s->studio_rule_count;
+  SDL_snprintf(s->app.status, sizeof(s->app.status), "%s · %s ile temasta %s",
+               source->name, target->name,
+               effect == SR_ACT_ADD_SCORE ? "+10 puan" : "ses çal");
+}
+
 static void activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
@@ -977,27 +1021,15 @@ static void activate(Studio *s, Hit h) {
                        .effect = SR_ACT_MOVE,
                        .source_id = selection(s)->id,
                        .speed = 3.0f};
+      s->offset = s->studio_rule_count;
       studio_status(s, "Girdiyle hareket kuralı eklendi.");
     }
     break;
   case RULE_ADD_COLLIDE_AUDIO:
-    if (s->studio_rule_count < STUDIO_RULES_MAX && selection(s)) {
-      uint64_t tid = 0;
-      for (size_t k = 0; k < a->scene.count; ++k)
-        if (a->scene.nodes[k].id != selection(s)->id)
-          tid = a->scene.nodes[k].id;
-      StudioRule r = {.trigger = SR_TRIG_COLLIDE,
-                      .effect = SR_ACT_PLAY_AUDIO,
-                      .source_id = selection(s)->id,
-                      .target_id = tid};
-      for (int m = 0; m < s->count; ++m)
-        if (s->media[m].audio && !s->media[m].broken) {
-          SDL_strlcpy(r.payload, s->media[m].path, sizeof(r.payload));
-          break;
-        }
-      s->studio_rules[s->studio_rule_count++] = r;
-      studio_status(s, "Temasla ses kuralı eklendi.");
-    }
+    add_contact_rule(s, SR_ACT_PLAY_AUDIO);
+    break;
+  case RULE_ADD_COLLIDE_SCORE:
+    add_contact_rule(s, SR_ACT_ADD_SCORE);
     break;
   case RULE_ADD_TIMER_SCENE:
     if (s->studio_rule_count < STUDIO_RULES_MAX) {
@@ -1007,6 +1039,7 @@ static void activate(Studio *s, Hit h) {
                       .interval_ms = 200};
       SDL_strlcpy(r.payload, "restart", sizeof(r.payload));
       s->studio_rules[s->studio_rule_count++] = r;
+      s->offset = s->studio_rule_count;
       studio_status(s, "Süre sonunda sahne geçiş kuralı eklendi.");
     }
     break;
@@ -1544,6 +1577,7 @@ int main(int argc, char **argv) {
   const bool nocode_play =
       argc == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
   const bool nocode_test = nocode_build || nocode_play;
+  const int nocode_steps = nocode_play ? 3 : 6;
   int recovery_mode = 0;
   if (argc == 3 && strcmp(argv[1], "--test-recovery-prep") == 0)
     recovery_mode = 1;
@@ -1767,11 +1801,10 @@ int main(int argc, char **argv) {
         break;
     }
     if (nocode_test && ok) {
-      const int nlim = nocode_play ? 3 : 4;
       ok = studio_check_nocode(&s, frames, argv + 2, nocode_play);
       if (!ok)
         SDL_SetError("Kodsuz örnek adımı %d başarısız", frames);
-      if (++frames == nlim)
+      if (++frames == nocode_steps)
         break;
     }
     if (recovery_mode > 0 && ok) {
@@ -1882,7 +1915,7 @@ int main(int argc, char **argv) {
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) || (rules_test && frames < 9) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
-      (nocode_test && frames < (nocode_play ? 3 : 4)) ||
+      (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||

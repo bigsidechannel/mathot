@@ -35,13 +35,18 @@ static bool find_hit(const Studio *s, Action action, int index, MtVec2 *out) {
   return false;
 }
 
+bool studio_test_click(const Studio *s, Action action, int index) {
+  MtVec2 point = {0};
+  return find_hit(s, action, index, &point) && push_click(point);
+}
+
 bool studio_check_rules(Studio *s, int step, const char *wav_path) {
   MtVec2 p = {0};
   switch (step) {
   case 0:
     studio_import(s, wav_path);
     return studio_find(s, "assets/tone.wav") != NULL &&
-           find_hit(s, FILTER, 6, &p) && push_click(p);
+           studio_test_click(s, FILTER, 6);
   case 1:
     /* Gezgin (id=7) seçili: + Hareket, + Temas Ses, + Süre Geçiş ekle. */
     if (s->filter != 6 || s->app.selected != 6)

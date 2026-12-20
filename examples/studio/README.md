@@ -66,7 +66,8 @@ oynatıcı 16.666.667 ns kullanır. Sabit adım testi için paket dizininde
 `./mathot-player --project "/tam/yol/Kodsuz Örnek" --smoke-frames 60 --test-right`
 çalıştır. Test sağ yönü doğrudan verir ve ilk nesnenin konumunu izler.
 Teslim testi aynı örneği editörde oluşturup yeni süreçte açar. İki nesne,
-engel ve dört kural koddan atanır. Beklenen en büyük X 0,500, son X
+engel ve üç kural koddan atanır. Temas puanı için editörde Kural
+sekmesine ve ekleme düğmesine SDL tıklamaları gönderilir. Beklenen en büyük X 0,500, son X
 −1,700, ses olayı 1, puan 10 ve yeniden başlatma 1. Ses sayacı fiziksel
 çıkışı ölçmez. Görsel kurulum [#86](https://github.com/bigsidechannel/mathot/issues/86)
 kapsamında ayrıca doğrulanacak.
@@ -390,8 +391,20 @@ tekrar kaydedip yeniden açma gösteriliyor.
 
 ### Proje kuralları
 
-#52 ile alt raftaki `Kural` sekmesine `+ Hareket`, `+ Temas Ses`,
-`+ Süre Geçiş` ve `Temizle` eklendi. Kurallar adım başına 64 tetikleme
+Alt raftaki **Kural** sekmesini aç. İki nesneli bir projede oyuncuyu
+seç ve **+ Temas Puanı** düğmesine bas. Hedefle temas başladığında
+10 puan eklenir. Temas sürerken puan artmaz. Ayrılıp tekrar dokunmak
+yeni bir temas sayılır. **S** ile kaydedince kural projede kalır.
+**+ Temas Sesi** için önceden bir WAV dosyası ekle.
+
+![Temas puanı ve diğer üç proje kuralı](../../docs/editor-temas-puani.png)
+
+Hedef, sahnedeki seçili nesne dışındaki son nesnedir. Listede kaynak
+ve hedef adlarını kontrol et. Nesne veya hedef yoksa yeni temas kuralı
+oluşturulmaz. Dört satırdan uzun listelerde okları veya tekerleği kullan.
+**+ Hareket** yön tuşlarına, **+ Yeniden Başlat** zamanlayıcıya bağlıdır.
+
+Kurallar adım başına 64 tetikleme
 bütçesiyle çalışır ve sürümlü `<sahne>.rules` (`mathot-rules-v1`, FNV-1a)
 dosyasına kaydedilir. Kopuk kaynak/hedef nesne, kopuk ses varlığı,
 geçersiz tür ve sıfır süreli sonsuz döngü `Tanı` sekmesine raporlanır.

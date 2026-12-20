@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- Kural sekmesinden hedefe temasta 10 puan veren kalıcı kural eklenebilir.
+  Dört satır görünür ve uzun listelerde ileri geri gezinilebilir (#90).
+
 - Proje kurallarını ekleme ve temizleme işlemleri kapatma ve proje
   değişiminde kaydetme uyarısı verir. Başarısız kural kaydı düzenlemeyi açık tutar (#88).
 

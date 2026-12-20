@@ -126,6 +126,7 @@ typedef enum {
   FX_HUD_H,
   FX_HUD_V,
   FX_BURST,
+  RULE_ADD_COLLIDE_SCORE,
   RULE_ADD_MOVE,
   RULE_ADD_COLLIDE_AUDIO,
   RULE_ADD_TIMER_SCENE,
@@ -257,6 +258,7 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
                       int *out_count);
 bool studio_check_tiles(Studio *s, int step, bool reload);
 bool studio_check_fx(Studio *s, int step, bool reload);
+bool studio_test_click(const Studio *s, Action action, int index);
 bool studio_check_rules(Studio *s, int step, const char *wav_path);
 bool studio_check_persist(Studio *s, int step, char **args, bool reload);
 bool studio_check_nocode(Studio *s, int step, char **args, bool play_only);
