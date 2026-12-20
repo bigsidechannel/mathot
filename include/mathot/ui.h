@@ -2,6 +2,8 @@
 #define MATHOT_UI_H
 #include <mathot/input.h>
 #include <mathot/math2.h>
+#include <stddef.h>
+#include <stdint.h>
 
 /** @file ui.h
  * @brief Sabit adımlı menü, hizalı panel ve Türkçe UTF-8 yazı arayüzü.
@@ -63,6 +65,73 @@ MtResult mt_ui_anchor_rect(MtRect viewport, MtVec2 size, MtAlign horizontal,
  * MT_ERROR_INVALID_ARGUMENT. Hata çıktıyı korur.
  */
 MtResult mt_ui_text_measure(const char *utf8, float scale, MtVec2 *out);
+
+/** @brief Etkin odak bulunmadığını gösteren dizin değeri. */
+#define MT_UI_NO_FOCUS SIZE_MAX
+
+/** @brief Etkileşimli arayüz denetiminin kimliği, alanı ve etkinliği. */
+typedef struct {
+  uint32_t id;   /**< Uygulamanın denetim kimliği. */
+  MtRect bounds; /**< Ekran pikseli etkileşim alanı. */
+  bool enabled;  /**< Devre dışıysa odaklanmaz ve etkinleşmez. */
+} MtUiWidget;
+
+/** @brief Klavye/eylem tabanlı arayüz odak durumu ve eylem eşlemesi. */
+typedef struct {
+  size_t focused;    /**< Odak dizini veya MT_UI_NO_FOCUS. */
+  unsigned previous; /**< Önceki odak eylemi. */
+  unsigned next;     /**< Sonraki odak eylemi. */
+  unsigned confirm;  /**< Etkinleştirme eylemi. */
+} MtUiFocus;
+
+/** @brief Arayüz odak veya işaretçi adımının etkileşim sonucu. */
+typedef struct {
+  bool activated;         /**< Etkin bir denetim tetiklendi mi? */
+  size_t activated_index; /**< Tetiklenen dizin veya MT_UI_NO_FOCUS. */
+  uint32_t activated_id;  /**< Tetiklenen kimlik (yoksa 0). */
+  size_t focused_index;   /**< Adım sonundaki odak dizini. */
+} MtUiEvent;
+
+/**
+ * @brief Etkin denetimler arasında odak geçişi ve onay değerlendirmesi yapar.
+ * Devre dışı denetimler otomatik atlanır; hiç etkin denetim yoksa odak
+ * MT_UI_NO_FOCUS olur.
+ * @param focus Geçerli eylem eşlemeli odak durumu. Hatada değişmez.
+ * @param widgets Denetim dizisi. count == 0 ise NULL olabilir.
+ * @param count Denetim sayısı.
+ * @param step Sabit zaman adımı.
+ * @param out Başarıda etkileşim sonucunu alan bellek. Hatada değişmez.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_ui_focus_step(MtUiFocus *focus, const MtUiWidget *widgets,
+                          size_t count, const MtStep *step, MtUiEvent *out);
+
+/**
+ * @brief Ekran işaretçisi ile etkin denetim seçimi ve tıklama değerlendirir.
+ * Devre dışı denetimler isabet üretmez.
+ * @param widgets Denetim dizisi. count == 0 ise NULL olabilir.
+ * @param count Denetim sayısı.
+ * @param pointer Sol üstten piksel konumu (sonlu).
+ * @param pressed Tıklama etkinse odak güncellenir ve denetim etkinleşir.
+ * @param focus İsteğe bağlı odak durumu. NULL olabilir.
+ * @param out Başarıda etkileşim sonucunu alan bellek. Hatada değişmez.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_ui_pointer_hit(const MtUiWidget *widgets, size_t count,
+                           MtVec2 pointer, bool pressed, MtUiFocus *focus,
+                           MtUiEvent *out);
+
+/**
+ * @brief UTF-8 etiket metni, ölçek ve iç boşluktan etkileşim alanı hesaplar.
+ * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
+ * @param scale Pozitif arayüz ölçeği.
+ * @param padding Ölçek 1.0 için yatay ve dikey iç boşluk (negatif olamaz).
+ * @param origin Dikdörtgenin sol üst ekran konumu (sonlu).
+ * @param out Başarıda hesaplanan etkileşim alanı. Hatada değişmez.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_ui_control_rect(const char *utf8, float scale, MtVec2 padding,
+                            MtVec2 origin, MtRect *out);
 
 #ifdef MATHOT_HAS_GRAPHICS
 #include <mathot/renderer.h>

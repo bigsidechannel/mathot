@@ -54,6 +54,11 @@ int main(int argc, char **argv) {
   mt_particles2_destroy(particles);
   if (mt_particles2_live_bytes() != 0)
     return 1;
+  MtRect ctrl;
+  if (mt_ui_control_rect("Başlat", 1.5f, (MtVec2){4, 2}, (MtVec2){0, 0},
+                         &ctrl) != MT_SUCCESS ||
+      ctrl.width <= 0 || ctrl.height <= 0)
+    return 1;
   printf("mathot %s\n", mt_version());
 #ifdef MATHOT_HAS_GRAPHICS
   if (mt_renderer_stats(NULL).frames)

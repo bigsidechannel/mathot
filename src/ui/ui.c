@@ -62,6 +62,135 @@ MtResult mt_ui_anchor_rect(MtRect viewport, MtVec2 size, MtAlign horizontal,
   return MT_SUCCESS;
 }
 
+static bool widgets_valid(const MtUiWidget *widgets, size_t count) {
+  if (count > 0 && widgets == NULL)
+    return false;
+  for (size_t i = 0; i < count; ++i) {
+    if (!finite_rect(widgets[i].bounds))
+      return false;
+  }
+  return true;
+}
+
+static size_t first_enabled(const MtUiWidget *widgets, size_t count) {
+  for (size_t i = 0; i < count; ++i) {
+    if (widgets[i].enabled)
+      return i;
+  }
+  return MT_UI_NO_FOCUS;
+}
+
+static size_t step_enabled(const MtUiWidget *widgets, size_t count,
+                           size_t start, int dir) {
+  for (size_t offset = 1; offset <= count; ++offset) {
+    const size_t idx = dir > 0 ? (start + offset) % count
+                               : (start + count - (offset % count)) % count;
+    if (widgets[idx].enabled)
+      return idx;
+  }
+  return MT_UI_NO_FOCUS;
+}
+
+MtResult mt_ui_focus_step(MtUiFocus *focus, const MtUiWidget *widgets,
+                          size_t count, const MtStep *step, MtUiEvent *out) {
+  if (!focus || !step || !out || !widgets_valid(widgets, count) ||
+      focus->previous >= MT_ACTIONS || focus->next >= MT_ACTIONS ||
+      focus->confirm >= MT_ACTIONS || focus->previous == focus->next ||
+      focus->confirm == focus->previous || focus->confirm == focus->next)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "focus_step",
+                   "Invalid focus state, widgets or step");
+
+  size_t current = focus->focused;
+  if (current >= count || !widgets[current].enabled) {
+    current = first_enabled(widgets, count);
+  }
+  if (current == MT_UI_NO_FOCUS) {
+    focus->focused = MT_UI_NO_FOCUS;
+    *out = (MtUiEvent){
+        .activated = false,
+        .activated_index = MT_UI_NO_FOCUS,
+        .activated_id = 0,
+        .focused_index = MT_UI_NO_FOCUS,
+    };
+    return MT_SUCCESS;
+  }
+
+  const unsigned next_p = step->actions[focus->next].presses;
+  const unsigned prev_p = step->actions[focus->previous].presses;
+  if (next_p > prev_p) {
+    for (unsigned i = 0; i < next_p - prev_p; ++i)
+      current = step_enabled(widgets, count, current, 1);
+  } else if (prev_p > next_p) {
+    for (unsigned i = 0; i < prev_p - next_p; ++i)
+      current = step_enabled(widgets, count, current, -1);
+  }
+
+  focus->focused = current;
+  const bool activated = step->actions[focus->confirm].presses != 0;
+  *out = (MtUiEvent){
+      .activated = activated,
+      .activated_index = activated ? current : MT_UI_NO_FOCUS,
+      .activated_id = activated ? widgets[current].id : 0,
+      .focused_index = current,
+  };
+  return MT_SUCCESS;
+}
+
+MtResult mt_ui_pointer_hit(const MtUiWidget *widgets, size_t count,
+                           MtVec2 pointer, bool pressed, MtUiFocus *focus,
+                           MtUiEvent *out) {
+  if (!out || !widgets_valid(widgets, count) || !isfinite(pointer.x) ||
+      !isfinite(pointer.y))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "pointer_hit",
+                   "Invalid widgets or pointer");
+
+  size_t hit_index = MT_UI_NO_FOCUS;
+  for (size_t i = 0; i < count; ++i) {
+    if (!widgets[i].enabled)
+      continue;
+    const MtRect r = widgets[i].bounds;
+    if (pointer.x >= r.x && pointer.x < r.x + r.width && pointer.y >= r.y &&
+        pointer.y < r.y + r.height) {
+      hit_index = i;
+      break;
+    }
+  }
+
+  size_t focused = focus ? focus->focused : MT_UI_NO_FOCUS;
+  const bool activated = pressed && hit_index != MT_UI_NO_FOCUS;
+  if (activated && focus) {
+    focus->focused = hit_index;
+    focused = hit_index;
+  }
+  *out = (MtUiEvent){
+      .activated = activated,
+      .activated_index = activated ? hit_index : MT_UI_NO_FOCUS,
+      .activated_id = activated ? widgets[hit_index].id : 0,
+      .focused_index = focused,
+  };
+  return MT_SUCCESS;
+}
+
+MtResult mt_ui_control_rect(const char *utf8, float scale, MtVec2 padding,
+                            MtVec2 origin, MtRect *out) {
+  if (!out || !isfinite(padding.x) || !isfinite(padding.y) || padding.x < 0 ||
+      padding.y < 0 || !isfinite(origin.x) || !isfinite(origin.y))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "control_rect",
+                   "Invalid padding or origin");
+  MtVec2 text_size = {0};
+  const MtResult res = mt_ui_text_measure(utf8, scale, &text_size);
+  if (res != MT_SUCCESS)
+    return res;
+  const float w = text_size.x + 2.0f * padding.x * scale;
+  const float h = text_size.y + 2.0f * padding.y * scale;
+  const MtRect rect = {origin.x, origin.y, w, h};
+  if (!finite_rect(rect))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "control_rect",
+                   "Control rectangle must have positive finite size");
+  *out = rect;
+  return MT_SUCCESS;
+}
+
 #ifdef MATHOT_HAS_GRAPHICS
 MtResult mt_ui_panel(MtRenderer *renderer, MtTexture texture, MtRect bounds,
                      MtColor tint) {

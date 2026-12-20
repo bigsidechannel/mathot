@@ -47,3 +47,14 @@ dikdörtgen, `mt_ui_text` ise Türkçe harfler (`Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ,
 Ardışık panel ve metin çağrıları dahili beyaz doku üzerinden tek çizim
 çağrısında birleşir. [Piksel testi](../../tests/ui_text.c) için
 `ctest --test-dir build-gfx -R ui.ui_text -V` çalıştır.
+
+## Odak geçişi ve ölçeklenebilir etkileşim alanları
+
+1.6.0 ile `MtUiWidget`, `MtUiFocus`, `MtUiEvent`, `mt_ui_focus_step`,
+`mt_ui_pointer_hit` ve `mt_ui_control_rect` eklendi. `mt_ui_focus_step`
+yalnızca etkin (`enabled == true`) denetimler arasında döngüsel gezinir,
+devre dışı denetimleri otomatik atlar ve tüm denetimler devre dışıysa
+`MT_UI_NO_FOCUS` döndürür. `mt_ui_control_rect` UTF-8 metin ölçümünü
+ölçeklenmiş iç boşlukla birleştirerek farklı ölçeklerde orantılı etkileşim
+alanları üretir. [Odak testi](../../tests/ui_focus.c) için
+`ctest --test-dir build-debug -R ui.ui_focus` çalıştır.

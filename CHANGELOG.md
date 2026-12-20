@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.6.0 — 2026-12-20
+
+#34 Arayüz odak geçişi, devre dışı denetim atlama, işaretçi etkileşimi ve
+ölçeklenebilir denetim alanı (`MtUiWidget`, `MtUiFocus`, `MtUiEvent`,
+`MT_UI_NO_FOCUS`, `mt_ui_focus_step`, `mt_ui_pointer_hit`,
+`mt_ui_control_rect`) eklendi. 1.x genel API sözleşmesi korunduğu için
+orta sürüm artırıldı. Odak geçişi, etkinleştirme, devre dışı denetimler ve
+farklı ölçeklerde yazı ile etkileşim alanları doğrulandı.
+
 ## 1.5.0 — 2026-12-20
 
 #33 Sabit kapasiteli, deterministik 2D parçacık havuzu (`MtParticlePool2`,
