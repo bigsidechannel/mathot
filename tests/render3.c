@@ -78,6 +78,43 @@ int main(void) {
     return 4;
   }
 
+  /* v1.21.0: .glb 3B ag yazma, yukleme ve cizme gidis-donusu */
+  const char *glb_path = "mathot_test_cube.glb";
+  if (mt_gltf_mesh_write_glb(&cube, glb_path) != MT_SUCCESS) {
+    free(rgba);
+    free(depth);
+    return 5;
+  }
+  MtOwnedMesh3 loaded = {0};
+  if (mt_gltf_mesh_load_glb(glb_path, &loaded) != MT_SUCCESS ||
+      loaded.vertex_count != cube.vertex_count ||
+      loaded.index_count != cube.index_count) {
+    (void)remove(glb_path);
+    mt_gltf_mesh_free(&loaded);
+    free(rgba);
+    free(depth);
+    return 6;
+  }
+  const MtMesh3 loaded_view = {
+      .vertices = loaded.vertices,
+      .vertex_count = loaded.vertex_count,
+      .indices = loaded.indices,
+      .index_count = loaded.index_count,
+  };
+  if (mt_render3_clear(&target, (MtColor){0.02F, 0.02F, 0.04F, 1.0F}) !=
+          MT_SUCCESS ||
+      mt_render3_draw_mesh(&target, &cam, &loaded_view, &near_p) !=
+          MT_SUCCESS ||
+      depth[center] >= 1.0F) {
+    (void)remove(glb_path);
+    mt_gltf_mesh_free(&loaded);
+    free(rgba);
+    free(depth);
+    return 7;
+  }
+  (void)remove(glb_path);
+  mt_gltf_mesh_free(&loaded);
+
   free(rgba);
   free(depth);
   return 0;

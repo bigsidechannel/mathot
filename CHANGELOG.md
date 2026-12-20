@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.21.0 — 2026-12-20
+
+glTF 2.0 `.glb` 3B üçgen ağı yazma/yükleme (`gltf_mesh.h`), Vulkan 1.3 için
+`glslc` ile SPIR-V'e derlenen 3B PBR shader'lar (`shaders/mesh3d.vert`,
+`shaders/mesh3d.frag`) ve son kullanıcı çalıştırılabilir uygulama paketleme
+betiği (`scripts/paketle-uygulamalar.sh`) eklendi. 1.x genel API sözleşmesi
+korundu.
+
 ## 1.20.0 — 2026-12-20
 
 Görsel 2D editör stüdyo özellikleri (`mathot-editor v2`, `editor_app.h`)
