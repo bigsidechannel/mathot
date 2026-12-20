@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+## 1.27.0 — 2026-12-20
+
+Deterministik 2D değer gürültüsü (`mt_noise_value2`), çok katmanlı fBm
+(`mt_noise_fbm2`) ve prosedürel RGBA8 doku üreticileri (`mt_proc_tex_checker`,
+`mt_proc_tex_noise`, `include/mathot/noise.h`) eklendi. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.26.0 — 2026-12-20
 
 Yumuşatma (easing) ve değer animasyonu (`tween.h`: 12 standart easing eğrisi,

@@ -19,6 +19,7 @@
 #include <mathot/math2.h>
 #include <mathot/math3.h>
 #include <mathot/net_replay.h>
+#include <mathot/noise.h>
 #include <mathot/particles2.h>
 #include <mathot/physics2.h>
 #include <mathot/physics3.h>
