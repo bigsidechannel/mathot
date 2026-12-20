@@ -586,3 +586,19 @@ python3 scripts/studyo-atlas.py
 [Atlas testi](../../scripts/studyo-atlas.py) Fedora 45 üzerinde geçti
 (`grid=32x32+m2s4`, `reorder=yurume[2,1]`, `broken=ziplama[jump_0]`,
 `bad_rollback=sha_match`). Windows sınanmadı.
+
+## Bölüm kamerası ve sinematik geçiş kontrolü
+
+#77 ile [kamera testi](camera_test.c) ve
+[studyo-kamera.py](../../scripts/studyo-kamera.py) takip hedefi + ölü
+bölge, harita kenar sınırlaması, iki kamera arası süreli geçiş, geçişi
+yarıda kesince kontrolün oyuncuya dönmesi ve `16:9` ile `4:3` en boy
+oranlarında hedefin görünür kalmasını doğrular.
+
+```sh
+python3 scripts/studyo-kamera.py build-gpu/mathot-editor
+```
+
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti (`deadzone=(0,0)->(2,1)`, `clamp=(4.0,3.5)`, `blend=(3.0,1.0)`,
+`abort=(-2.0,0.5)`, `aspects=16:9+4:3`). Windows sınanmadı.

@@ -299,6 +299,7 @@ int studio_search_nodes(const Studio *s, const char *name_q, const char *tag_q,
 uint64_t studio_pick_overlap_next(Studio *s, MtVec2 world_pos);
 bool studio_check_layers(Studio *s, int step, const char *proj_dir,
                          bool reload);
+bool studio_check_camera(Studio *s, int step);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);

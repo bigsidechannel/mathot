@@ -1675,6 +1675,7 @@ int main(int argc, char **argv) {
   const bool layers_reload =
       argc == 3 && strcmp(argv[1], "--test-layers-reload") == 0;
   const bool layers_test = layers_save || layers_reload;
+  const bool camera_test = argc == 2 && strcmp(argv[1], "--test-camera") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1914,6 +1915,13 @@ int main(int argc, char **argv) {
       if (++frames == 3)
         break;
     }
+    if (camera_test && ok) {
+      ok = studio_check_camera(&s, frames);
+      if (!ok)
+        SDL_SetError("Kamera adımı %d başarısız", frames);
+      if (++frames == 3)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1941,7 +1949,8 @@ int main(int argc, char **argv) {
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||
       (prefab_test && frames < (prefab_verify ? 3 : 5)) ||
-      (layers_test && frames < 3) || (test && frames < 5))
+      (layers_test && frames < 3) || (camera_test && frames < 3) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

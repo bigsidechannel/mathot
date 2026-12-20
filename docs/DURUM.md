@@ -4,11 +4,22 @@
 
 ## Sıradaki iş
 
-[#77 · Bölüm kamerası ve sinematik geçişleri düzenle](https://github.com/bigsidechannel/mathot/issues/77)
-kapsamında. Sıradaki adımda takip hedefi ve ölü bölge, harita kenar
-sınırlaması, iki kamera arası süreli geçiş, geçişi yarıda kesince
-kontrolün oyuncuya dönmesi ve iki en boy oranında (`16:9`, `4:3`)
-hedefin görünür kalması doğrulanacak.
+[#78 · Kural çalışmasını adım adım izle](https://github.com/bigsidechannel/mathot/issues/78)
+kapsamında. Sıradaki adımda seçilen olayda oynatmayı duraklatma,
+tetikleyen nesne ve koşul değerlerini gösterme, tek eylem ilerletip
+değişen alanları vurgulama, tekrarlanan olay zincirini kaynağına kadar
+izleme ve izleme açık/kapalı aynı girdinin sonucunu karşılaştırma
+doğrulanacak.
+
+## Kaynak ağacı · #77
+
+[Bölüm kamerası ve sinematik geçiş kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. Ölü bölge (`(0,0)->(2,1)`), harita kenar sınırı (`(4.0,3.5)`),
+iki kamera arası süreli geçiş (`(3.0,1.0)`), yarıda kesince oyuncuya
+dönüş (`(-2.0,0.5)`) ve `16:9` + `4:3` en boy oranlarında görünürlük
+doğrulandı. Windows sınanmadı. Genel C23 API değişmediği için sürüm
+`1.36.0` kaldı.
 
 ## Kaynak ağacı · #76
 
