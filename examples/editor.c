@@ -463,7 +463,7 @@ static void request_guard(Studio *s, PendingAction act, const char *path,
       s, "Kaydedilmemiş değişiklikler var. Kaydet, Vazgeç veya İptal seçin.");
 }
 
-static bool preview_step_once(MtEditorApp *a, uint64_t step_ns);
+static bool preview_step_once(Studio *s, uint64_t step_ns);
 
 static void push_diag(Studio *s, uint64_t node_id, const char *text) {
   if (s->diag_count >= DIAG_MAX) {
@@ -516,98 +516,6 @@ static void diagnose_rules(Studio *s) {
       SDL_snprintf(msg, sizeof(msg),
                    "Kural #%d · Sıfır süreli sonsuz döngü reddedildi", i + 1);
       push_diag(s, r->source_id, msg);
-    }
-  }
-}
-
-void studio_step_rules_test(Studio *s, uint64_t step_ns, int dx, int dy) {
-  if (!s->app.playing || s->studio_rule_count <= 0)
-    return;
-  int budget = 64;
-  const float dt = (float)((double)step_ns * 1e-9);
-  for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
-    StudioRule *r = &s->studio_rules[i];
-    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_ADD_SCORE)
-      continue;
-    if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
-      MtEditorNode *src =
-          find_node_by_id(&s->app.preview.runtime, r->source_id);
-      if (src && (dx != 0 || dy != 0)) {
-        const float spd = r->speed > 0.0f ? r->speed : 3.0f;
-        MtVec2 cur = src->transform.translation;
-        MtVec2 nx = {cur.x + spd * dt * (float)dx, cur.y};
-        if (!studio_collides_solid(&s->app, nx, src->transform.scale))
-          cur.x = nx.x;
-        MtVec2 ny = {cur.x, cur.y + spd * dt * (float)dy};
-        if (!studio_collides_solid(&s->app, ny, src->transform.scale))
-          cur.y = ny.y;
-        src->transform.translation = cur;
-        --budget;
-      }
-    } else if (r->trigger == SR_TRIG_COLLIDE) {
-      MtEditorNode *src =
-          find_node_by_id(&s->app.preview.runtime, r->source_id);
-      MtEditorNode *dst =
-          find_node_by_id(&s->app.preview.runtime, r->target_id);
-      if (!src || !dst)
-        continue;
-      const MtAabb2 a = {.min = {src->transform.translation.x -
-                                     fabsf(src->transform.scale.x) * 0.5f,
-                                 src->transform.translation.y -
-                                     fabsf(src->transform.scale.y) * 0.5f},
-                         .max = {src->transform.translation.x +
-                                     fabsf(src->transform.scale.x) * 0.5f,
-                                 src->transform.translation.y +
-                                     fabsf(src->transform.scale.y) * 0.5f}};
-      const MtAabb2 b = {.min = {dst->transform.translation.x -
-                                     fabsf(dst->transform.scale.x) * 0.5f,
-                                 dst->transform.translation.y -
-                                     fabsf(dst->transform.scale.y) * 0.5f},
-                         .max = {dst->transform.translation.x +
-                                     fabsf(dst->transform.scale.x) * 0.5f,
-                                 dst->transform.translation.y +
-                                     fabsf(dst->transform.scale.y) * 0.5f}};
-      MtHit2 hit = {0};
-      const bool touching =
-          mt_collide_aabb2(a, b, &hit) == MT_SUCCESS && hit.hit;
-      if (touching && !r->contact_latch) {
-        r->contact_latch = true;
-        --budget;
-        if (r->effect == SR_ACT_PLAY_AUDIO) {
-          Media *m = studio_find(s, r->payload);
-          if (m && m->audio && !m->broken) {
-            (void)studio_listen(s, m);
-            ++s->rule_audio_fires;
-          }
-        } else if (r->effect == SR_ACT_ADD_SCORE) {
-          s->app.preview_score += 10;
-        }
-      } else if (!touching) {
-        r->contact_latch = false;
-      }
-    } else if (r->trigger == SR_TRIG_TIMER) {
-      if (r->interval_ms == 0)
-        continue;
-      r->elapsed_ns += step_ns;
-      const uint64_t period = (uint64_t)r->interval_ms * UINT64_C(1000000);
-      while (r->elapsed_ns >= period && budget > 0) {
-        r->elapsed_ns -= period;
-        --budget;
-        if (r->effect == SR_ACT_SWITCH_SCENE) {
-          ++s->rule_scene_switches;
-          SDL_strlcpy(s->switched_scene, r->payload, sizeof(s->switched_scene));
-          if (SDL_strcmp(r->payload, "restart") == 0) {
-            for (size_t k = 0;
-                 k < s->app.preview.runtime.count && k < s->app.scene.count;
-                 ++k)
-              s->app.preview.runtime.nodes[k].transform =
-                  s->app.scene.nodes[k].transform;
-          }
-        } else if (r->effect == SR_ACT_ADD_SCORE) {
-          s->app.preview_score += 10;
-        }
-      }
     }
   }
 }
@@ -934,7 +842,7 @@ static void activate(Studio *s, Hit h) {
     if (a->playing) {
       if (a->preview.mode == MT_PREVIEW_PLAYING)
         mt_editor_preview_pause(&a->preview);
-      preview_step_once(a, UINT64_C(16666667));
+      preview_step_once(s, UINT64_C(16666667));
       studio_status(s, "Önizleme tek sabit adım ilerletildi.");
     }
     break;
@@ -1459,20 +1367,21 @@ static bool event(Studio *s, SDL_Event ev) {
   return true;
 }
 
-static bool preview_step_once(MtEditorApp *a, uint64_t step_ns) {
+static bool preview_step_once(Studio *s, uint64_t step_ns) {
   const bool *keys = SDL_GetKeyboardState(NULL);
   const int dx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
   const int dy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
-  return studio_sim_step(a, step_ns, dx, dy);
+  return studio_project_step(s, step_ns, dx, dy);
 }
 
-static bool preview(MtEditorApp *a, float dt) {
+static bool preview(Studio *s, float dt) {
+  MtEditorApp *a = &s->app;
   if (!a->playing || a->preview.mode != MT_PREVIEW_PLAYING)
     return true;
   uint64_t ns = (uint64_t)((double)dt * 1e9);
   if (ns == 0)
     ns = 1;
-  return preview_step_once(a, ns);
+  return preview_step_once(s, ns);
 }
 
 static bool exercise(Studio *s) {
@@ -1749,14 +1658,7 @@ int main(int argc, char **argv) {
       if (frames == 2 || frames == 4)
         command(&s, MT_ECMD_TOGGLE_PLAY);
     }
-    ok = ok && preview(&s.app, dt);
-    if (ok && s.app.playing && s.app.preview.mode == MT_PREVIEW_PLAYING) {
-      const bool *ks = SDL_GetKeyboardState(NULL);
-      studio_step_rules_test(
-          &s, (uint64_t)((double)dt * 1e9),
-          (int)ks[SDL_SCANCODE_RIGHT] - (int)ks[SDL_SCANCODE_LEFT],
-          (int)ks[SDL_SCANCODE_UP] - (int)ks[SDL_SCANCODE_DOWN]);
-    }
+    ok = ok && preview(&s, dt);
     if (ok && s.anim_playing && s.timeline.count > 0) {
       MtAnimClip clip = {0};
       if (mt_editor_timeline_clip(&s.timeline, &clip) == MT_SUCCESS)

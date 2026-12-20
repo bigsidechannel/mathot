@@ -128,11 +128,13 @@ printf '%s\\n' "$@"
         raise RuntimeError(f"Örnek akışı eşleşmedi:\n{r1.stdout}\n{r2.stdout}")
 
     player = subprocess.run(
-        [app_dir / "mathot-player", "--project", proj, "--smoke-frames", "5"],
+        [app_dir / "mathot-player", "--project", proj, "--smoke-frames", "60", "--test-right"],
         cwd=app_dir, env=env, capture_output=True, text=True, timeout=30,
     )
-    if player.returncode or "PLAYER_PROJECT_OK" not in player.stdout or "frames=5 " not in player.stdout:
+    if player.returncode or "PLAYER_PROJECT_OK" not in player.stdout or "frames=60 " not in player.stdout:
         raise RuntimeError(f"Oynatıcı projeyi açamadı: {player.stdout} {player.stderr}")
+    if f"nocode_player {expected}" not in player.stdout:
+        raise RuntimeError(f"Bağımsız oyun önizlemeden farklı: {player.stdout}")
     print(player.stdout.strip())
 
     # 3. İki ekran ölçeği (1x ve 2x) kontrolü (temiz kurulum ikilisiyle)

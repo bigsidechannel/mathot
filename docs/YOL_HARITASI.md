@@ -4,6 +4,20 @@
 
 ## Görsel 2D editör
 
+### Onaylanan geliştirme sırası · 20 Aralık 2026
+
+1. Hataları gider, veriyi koru ve yinelenen kodu azalt.
+2. [Önizleme ve bağımsız oyun](https://github.com/bigsidechannel/mathot/issues/86) sonuçlarını aynı kayıt ve girdilerle karşılaştır.
+3. Sahne ağacını, özellikleri ve varlık yönetimini birlikte iyileştir.
+4. Panellerin taşınmasını ve yeniden boyutlandırılmasını sağla.
+5. Olay ve eylemleri görsel olarak düzenlemeyi geliştir.
+6. Editörden tek işlemle bağımsız oyun paketi üret.
+7. Performans inceleme ve hata ayıklama araçlarını geliştir.
+8. Onaylanan mimari çerçevesinde 3B düzenleme araçlarını geliştir.
+
+Unreal Engine çalışma akışı bir referanstır. Bu sıra mevcut 1.x C23
+sözleşmesini korur. Yeni mimari ve veri biçimi kararları ayrıca ele alınır.
+
 [Editör planı](EDITOR_PLANI.md) temel sırayı ve kabul ölçütlerini verir.
 [Uzun vadeli plan](UZUN_VADELI_PLAN.md) #64–#67 destek işlerini,
 #57 kararından sonraki koşullu seçenekleri ve vazgeçme ölçütlerini içerir.

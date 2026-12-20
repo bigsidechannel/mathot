@@ -1,5 +1,9 @@
 # Tekrarı önleme
 
+- #86 ile dosyadan okunan kural sayısının yürütmeyi kanıtlamadığı görüldü.
+  İki uygulamada aynı proje adımını kullan. Sabit girdiyle hareket, temas,
+  puan ve yeniden başlatma sonuçlarını sınayıp kural kaldırılınca sonucu karşılaştır.
+
 - #85 kapsamında paketleyici ve teslim testi aynı zorunlu dosyayı atlıyordu. Derleme dizininden bir uygulamayı eksilterek paketlemeyi sına ve temiz arşivdeki ikiliyi ayrı süreçte çalıştır.
 
 - Başlatıcı dizin değiştirmeden göreli proje yolunu çözmelidir. Mutlak yollarla çalışan teslim testi bu hatayı gizledi. Başka dizinden boşluklu yol ve ayrı proje adıyla argümanları denetle (#84).

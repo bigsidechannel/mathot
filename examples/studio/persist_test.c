@@ -5,8 +5,6 @@
 #include <sys/stat.h>
 #endif
 
-extern void studio_step_rules_test(Studio *s, uint64_t step_ns, int dx, int dy);
-
 static bool push_key(SDL_Keycode code) {
   SDL_Event e = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = code, .down = 1}};
   return SDL_PushEvent(&e);
@@ -65,7 +63,7 @@ bool studio_check_persist(Studio *s, int step, char **args, bool reload) {
       mt_editor_preview_pause(&a->preview);
       for (int k = 0; k < 40; ++k) {
         studio_sim_step(a, UINT64_C(16666667), 0, 0);
-        studio_step_rules_test(s, UINT64_C(16666667), 1, 0);
+        studio_step_rules(s, UINT64_C(16666667), 1, 0);
       }
       printf("persist_save x=%.4f score=%lld\n",
              (double)a->preview.runtime.nodes[0].transform.translation.x,
@@ -100,7 +98,7 @@ bool studio_check_persist(Studio *s, int step, char **args, bool reload) {
     mt_editor_preview_pause(&a->preview);
     for (int k = 0; k < 40; ++k) {
       studio_sim_step(a, UINT64_C(16666667), 0, 0);
-      studio_step_rules_test(s, UINT64_C(16666667), 1, 0);
+      studio_step_rules(s, UINT64_C(16666667), 1, 0);
     }
     printf("persist_reload x=%.4f score=%lld\n",
            (double)a->preview.runtime.nodes[0].transform.translation.x,

@@ -17,9 +17,20 @@ ve mathot-arcade çalıştırılabilir olmalı. Paket dizininde
 `./mathot-player --project "/tam/yol/İlk Proje"` ile kayıtlı projeyi aç.
 `python3 scripts/studyo-teslim.py build-gpu` eksik oynatıcıyı ve
 çalıştırma iznini sınar. Temiz arşivde editörün test kipinde ürettiği
-projeyi ayrı oynatıcı sürecinde beş kare çalıştırır. Oyun davranışını
-karşılaştırmak için [#86](https://github.com/bigsidechannel/mathot/issues/86)
-ayrıca izlenir.
+projeyi ayrı oynatıcı sürecinde 60 kare çalıştırır.
+
+### Proje kurallarının eşliği · #86
+
+Oynat, tek adım ve bağımsız oyun `studio_project_step` ile önce sahneyi,
+sonra proje kurallarını işler. Editör normal oynatmada kare süresini,
+oynatıcı 16.666.667 ns kullanır. Sabit adım testi için paket dizininde
+`./mathot-player --project "/tam/yol/Kodsuz Örnek" --smoke-frames 60 --test-right`
+çalıştır. Test sağ yönü doğrudan verir ve ilk nesnenin konumunu izler.
+Teslim testi aynı örneği editörde oluşturup yeni süreçte açar. İki nesne,
+engel ve dört kural koddan atanır. Beklenen en büyük X 0,500, son X
+−1,700, ses olayı 1, puan 10 ve yeniden başlatma 1. Ses sayacı fiziksel
+çıkışı ölçmez. Görsel kurulum [#86](https://github.com/bigsidechannel/mathot/issues/86)
+kapsamında ayrıca doğrulanacak.
 
 Aşağıdaki proje komutları için güncel kaynaktan üretilen Apps paketini
 kullan. Yayımlanmış v1.36.0 Linux Apps paketinde bağımsız oynatıcı yok.

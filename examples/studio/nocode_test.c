@@ -2,8 +2,6 @@
 #include <math.h>
 #include <stdio.h>
 
-extern void studio_step_rules_test(Studio *s, uint64_t step_ns, int dx, int dy);
-
 static bool push_key(SDL_Keycode code) {
   SDL_Event e = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = code, .down = 1}};
   return SDL_PushEvent(&e);
@@ -25,8 +23,8 @@ static bool run_playthrough(Studio *s, const char *tag) {
    * - Hedefe (0.0) ulaşınca WAV çalar + 10 puan alır,
    * - 800 ms sonunda 'restart' kuralıyla başlangıç konumuna (-2.5) döner! */
   for (int k = 0; k < 60; ++k) {
-    studio_sim_step(a, UINT64_C(16666667), 0, 0);
-    studio_step_rules_test(s, UINT64_C(16666667), 1, 0);
+    if (!studio_project_step(s, UINT64_C(16666667), 1, 0))
+      return false;
     const float cur_x = a->preview.runtime.nodes[0].transform.translation.x;
     if (cur_x > max_x)
       max_x = cur_x;

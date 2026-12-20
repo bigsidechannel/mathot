@@ -4,7 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int run_project_mode(const char *project_dir, int smoke_frames) {
+static int run_project_mode(const char *project_dir, int smoke_frames,
+                            bool test_right) {
   char proj_file[1024];
   if (SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
                    project_dir) >= (int)sizeof(proj_file)) {
@@ -94,6 +95,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames) {
     ok = mt_editor_app_command(&s.app, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS;
   }
 
+  float max_x = -INFINITY;
   int frames = 0;
   bool running = true;
   const MtRect full = {0, 0, (float)width, (float)height};
@@ -112,10 +114,13 @@ static int run_project_mode(const char *project_dir, int smoke_frames) {
                    (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT] ? 1 : 0);
     const int dy = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP] ? 1 : 0) -
                    (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN] ? 1 : 0);
-    ok = studio_sim_step(&s.app, 16666667ULL, dx, dy) &&
+    ok = studio_project_step(&s, UINT64_C(16666667), test_right ? 1 : dx,
+                             test_right ? 0 : dy) &&
          studio_draw_scene_only(&s, &s.app.preview.runtime, full) &&
          mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
              MT_SUCCESS;
+    if (test_right && s.app.preview.runtime.count)
+      max_x = fmaxf(max_x, s.app.preview.runtime.nodes[0].transform.translation.x);
     ++frames;
     if (smoke_frames > 0 && frames >= smoke_frames)
       break;
@@ -125,6 +130,12 @@ static int run_project_mode(const char *project_dir, int smoke_frames) {
     printf("PLAYER_PROJECT_OK nodes=%zu rules=%d frames=%d score=%lld\n",
            s.app.preview.runtime.count, s.studio_rule_count, frames,
            (long long)s.app.preview_score);
+    if (test_right && s.app.preview.runtime.count)
+      printf("nocode_player max_x=%.3f final_x=%.3f audio=%d score=%lld restarts=%d\n",
+             (double)max_x,
+             (double)s.app.preview.runtime.nodes[0].transform.translation.x,
+             s.rule_audio_fires, (long long)s.app.preview_score,
+             s.rule_scene_switches);
     fflush(stdout);
   }
   studio_unload(&s);
@@ -139,7 +150,9 @@ int main(int argc, char **argv) {
     int smoke_frames = 0;
     if (argc >= 5 && strcmp(argv[3], "--smoke-frames") == 0)
       smoke_frames = atoi(argv[4]);
-    return run_project_mode(argv[2], smoke_frames);
+    const bool test_right = argc == 6 && smoke_frames > 0 &&
+                            strcmp(argv[5], "--test-right") == 0;
+    return run_project_mode(argv[2], smoke_frames, test_right);
   }
   if (argc != 6) {
     fprintf(stderr,

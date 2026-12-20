@@ -971,3 +971,111 @@ uint64_t studio_pick_overlap_next(Studio *s, MtVec2 world_pos) {
   s->overlap_cursor = (s->overlap_cursor + 1) % hcount;
   return pick;
 }
+
+static MtEditorNode *sim_find_node_by_id(MtEditorScene *scene, uint64_t id) {
+  if (!scene || !id)
+    return NULL;
+  for (size_t i = 0; i < scene->count; ++i)
+    if (scene->nodes[i].id == id)
+      return &scene->nodes[i];
+  return NULL;
+}
+
+void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
+  if (!s || !s->app.playing || s->studio_rule_count <= 0)
+    return;
+  int budget = 64;
+  const float dt = (float)((double)step_ns * 1e-9);
+  for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
+    StudioRule *r = &s->studio_rules[i];
+    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_ADD_SCORE)
+      continue;
+    if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
+      MtEditorNode *src =
+          sim_find_node_by_id(&s->app.preview.runtime, r->source_id);
+      if (src && (dx != 0 || dy != 0)) {
+        const float spd = r->speed > 0.0f ? r->speed : 3.0f;
+        MtVec2 cur = src->transform.translation;
+        MtVec2 nx = {cur.x + spd * dt * (float)dx, cur.y};
+        if (!studio_collides_solid(&s->app, nx, src->transform.scale))
+          cur.x = nx.x;
+        MtVec2 ny = {cur.x, cur.y + spd * dt * (float)dy};
+        if (!studio_collides_solid(&s->app, ny, src->transform.scale))
+          cur.y = ny.y;
+        src->transform.translation = cur;
+        --budget;
+      }
+    } else if (r->trigger == SR_TRIG_COLLIDE) {
+      MtEditorNode *src =
+          sim_find_node_by_id(&s->app.preview.runtime, r->source_id);
+      MtEditorNode *dst =
+          sim_find_node_by_id(&s->app.preview.runtime, r->target_id);
+      if (!src || !dst)
+        continue;
+      const MtAabb2 a = {.min = {src->transform.translation.x -
+                                     fabsf(src->transform.scale.x) * 0.5f,
+                                 src->transform.translation.y -
+                                     fabsf(src->transform.scale.y) * 0.5f},
+                         .max = {src->transform.translation.x +
+                                     fabsf(src->transform.scale.x) * 0.5f,
+                                 src->transform.translation.y +
+                                     fabsf(src->transform.scale.y) * 0.5f}};
+      const MtAabb2 b = {.min = {dst->transform.translation.x -
+                                     fabsf(dst->transform.scale.x) * 0.5f,
+                                 dst->transform.translation.y -
+                                     fabsf(dst->transform.scale.y) * 0.5f},
+                         .max = {dst->transform.translation.x +
+                                     fabsf(dst->transform.scale.x) * 0.5f,
+                                 dst->transform.translation.y +
+                                     fabsf(dst->transform.scale.y) * 0.5f}};
+      MtHit2 hit = {0};
+      const bool touching =
+          mt_collide_aabb2(a, b, &hit) == MT_SUCCESS && hit.hit;
+      if (touching && !r->contact_latch) {
+        r->contact_latch = true;
+        --budget;
+        if (r->effect == SR_ACT_PLAY_AUDIO) {
+          Media *m = studio_find(s, r->payload);
+          if (m && m->audio && !m->broken) {
+            (void)studio_listen(s, m);
+            ++s->rule_audio_fires;
+          }
+        } else if (r->effect == SR_ACT_ADD_SCORE) {
+          s->app.preview_score += 10;
+        }
+      } else if (!touching) {
+        r->contact_latch = false;
+      }
+    } else if (r->trigger == SR_TRIG_TIMER) {
+      if (r->interval_ms == 0)
+        continue;
+      r->elapsed_ns += step_ns;
+      const uint64_t period = (uint64_t)r->interval_ms * UINT64_C(1000000);
+      while (r->elapsed_ns >= period && budget > 0) {
+        r->elapsed_ns -= period;
+        --budget;
+        if (r->effect == SR_ACT_SWITCH_SCENE) {
+          ++s->rule_scene_switches;
+          SDL_strlcpy(s->switched_scene, r->payload, sizeof(s->switched_scene));
+          if (SDL_strcmp(r->payload, "restart") == 0) {
+            for (size_t k = 0;
+                 k < s->app.preview.runtime.count && k < s->app.scene.count;
+                 ++k)
+              s->app.preview.runtime.nodes[k].transform =
+                  s->app.scene.nodes[k].transform;
+          }
+        } else if (r->effect == SR_ACT_ADD_SCORE) {
+          s->app.preview_score += 10;
+        }
+      }
+    }
+  }
+}
+
+bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
+  if (!studio_sim_step(&s->app, step_ns, dx, dy))
+    return false;
+  studio_step_rules(s, step_ns, dx, dy);
+  return true;
+}

@@ -2,8 +2,6 @@
 #include <math.h>
 #include <stdio.h>
 
-extern void studio_step_rules_test(Studio *s, uint64_t step_ns, int dx, int dy);
-
 static bool push_button(MtVec2 point, Uint8 key, bool down) {
   SDL_Event e = {.button = {.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN
                                          : SDL_EVENT_MOUSE_BUTTON_UP,
@@ -74,7 +72,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
      * geçişi tetiklenmeli. */
     bool moved = false;
     for (int k = 0; k < 50; ++k) {
-      studio_step_rules_test(s, UINT64_C(16666667), -1, 0);
+      studio_step_rules(s, UINT64_C(16666667), -1, 0);
       if (s->app.preview.runtime.nodes[6].transform.translation.x < x0 - 0.1f)
         moved = true;
     }
@@ -118,7 +116,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
     if (!has_broken || !has_invalid || !has_loop)
       return false;
     for (int k = 0; k < 10; ++k)
-      studio_step_rules_test(s, UINT64_C(16666667), 1, 0);
+      studio_step_rules(s, UINT64_C(16666667), 1, 0);
     return push_key(SDLK_SPACE);
   }
   case 6:

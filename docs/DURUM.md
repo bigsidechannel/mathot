@@ -6,9 +6,21 @@
 
 [#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Önce mevcut yerel editör ve oynatıcı değişikliklerini ana dalla karşılaştır.
-Aynı projede Oynat ve bağımsız oyunda hedefe ulaşmayı sınayarak başla.
-#47 sahne sınaması proje kurallarını kapsamıyor.
+Sırada boş projede dört kuralı yalnız görsel denetimlerle kurmak ve
+eksik işlemleri saptamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+
+## Kaynak ağacı · #86
+
+Fedora 45 X11 Release, Vulkan llvmpipe, SDL sanal ses. Eski oynatıcı
+dört kuralı yüklüyor ancak çalıştırmıyordu. Yeni [teslim kontrolünde](../examples/studio/README.md)
+60 adımın sonuçları eşleşti. Kural, kalıcılık, kodsuz örnek ve 20 tur
+önizleme testleri geçti. Normal pencerelere X11 ile Boşluk (editör) ve
+600 ms sağ ok gönderildi. Her iki ekranda puan 10 oldu. Geçici kopyada
+puan kuralını dosyadan kaldırınca iki ekranda da 0 kaldı. Durdurunca
+oyuncu X −2,50 konumuna döndü. Panel sayacı yanlış
+([#87](https://github.com/bigsidechannel/mathot/issues/87)). Görsel
+kurulum, fiziksel ses ve Windows sınanmadı. Genel API ve dosya biçimi
+korundu. Yama düzeyindeki düzeltme yayımlanmadığı için sürüm 1.36.0.
 
 ## Kaynak ağacı · [#85](https://github.com/bigsidechannel/mathot/issues/85)
 
