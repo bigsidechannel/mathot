@@ -80,3 +80,9 @@ regresyon kontrolünü ekle.
   bağımlılığı aradığından ses kapalı tüketicide hedef bulunamadı.
   Modülün en küçük yapılandırmasını da paketleyip yeni dizinde bağımsız
   tüketiciyle sına. [Regresyon](DAGITIM.md) CI'da Linux Release ile çalışır.
+
+- #39 CI Doxygen denetiminde alt çizgi içeren başlık adı (`editor_project.h`)
+  Doxygen tarafından `editor__project_8h.html` olarak üretildi;
+  `scripts/api-belgesi.py` doğrudan `header.stem` aradığı için dosya
+  bulunamadı. Betikte `header.stem.replace("_", "__")` ile Doxygen kaçış
+  kuralı uygulandı.

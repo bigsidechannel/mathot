@@ -16,7 +16,8 @@ if version not in (html / "index.html").read_text(encoding="utf-8"):
     sys.exit("HTML sürümü uyuşmuyor.")
 total = 0
 for header in (root / "include/mathot").glob("*.h"):
-    page = (html / f"{header.stem}_8h.html").read_text(encoding="utf-8")
+    escaped = header.stem.replace("_", "__")
+    page = (html / f"{escaped}_8h.html").read_text(encoding="utf-8")
     code = re.sub(r"/\*.*?\*/", "", header.read_text(encoding="utf-8"), flags=re.S)
     names = set(re.findall(r"^(?:const\s+)?\w+\s+\**(mt_\w+)\(", code, re.M))
     for name in names:
