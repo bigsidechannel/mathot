@@ -78,9 +78,10 @@ kararlılık testi (`stability.soak`) tamamlandı. Onaylı ikinci dönem
 (`#29–#37`, `1.1.0–1.9.0`) eksiksiz kapandı.
 [Doğrulama ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/37).
 
-[1.12.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.12.0)
-ile Editör Aşama 3–4 (`#45–#50`) tamamlandı. Sıradaki adım Aşama 5–6
-(`v1.13.0`, `#51–#57` kodsuz etkileşim, paketleme ve autosave).
+[1.13.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.13.0)
+ile Editör Aşama 5–6 (`#51–#57`) tamamlandı; tüm görsel 2D editör
+çekirdek aşamaları (`#38–#57`) kapandı. Sıradaki adım [uzun vadeli plan](UZUN_VADELI_PLAN.md)
+Aşama 7 (`v1.14.0`: ileri 2D ışıklandırma, 2D iskelet animasyonu ve zengin metin).
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

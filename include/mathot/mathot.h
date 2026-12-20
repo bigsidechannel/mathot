@@ -2,6 +2,7 @@
 #define MATHOT_MATHOT_H
 
 #include <mathot/animation.h>
+#include <mathot/editor_logic.h>
 #include <mathot/editor_project.h>
 #include <mathot/editor_runtime.h>
 #include <mathot/editor_scene.h>

@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.13.0 — 2026-12-20
+
+#51, #52, #53, #54, #55, #56, #57 Editör Aşama 5–6 (kodsuz görsel
+davranış kural motoru, girdi/temas/zamanlayıcı olayları, otomatik kayıt ve
+kurtarma ile dağıtım manifesti) `editor_logic.h` ile eklendi. Görsel 2D
+editör çekirdeğinin tüm altı aşaması (`#38–#57`) tamamlandı. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.12.0 — 2026-12-20
 
 #45, #46, #47, #48, #49, #50 Editör Aşama 3–4 (izole oynatılabilir
