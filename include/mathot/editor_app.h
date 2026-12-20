@@ -64,26 +64,29 @@ typedef struct {
 
 /** @brief Görsel 2D editör oturum durumu. */
 typedef struct {
-  MtEditorScene scene;                       /**< Düzenlenen sahne. */
-  MtEditorHistory *history;                  /**< Geri al / yinele yığını. */
-  MtEditorPreview preview;                   /**< İzole oynatma önizlemesi. */
-  MtCamera2 camera;                          /**< Viewport 2D kamerası. */
-  uint32_t width;                            /**< Pencere genişliği (px). */
-  uint32_t height;                           /**< Pencere yüksekliği (px). */
-  size_t selected;                           /**< Seçili düğüm veya SIZE_MAX. */
-  bool playing;                              /**< Canlı önizleme etkin mi? */
-  bool grid_snap;                            /**< Izgara hizalama etkin mi? */
-  bool dragging;                             /**< Fare sürükleme etkin mi? */
-  float grid_size;                           /**< Izgara adımı (dünya). */
-  uint64_t next_id;                          /**< Yeni düğüm kimlik sayacı. */
-  char save_path[128];                       /**< Etkin sahne dosya yolu. */
-  char status[MT_EDITOR_STATUS_MAX];         /**< Son durum mesajı. */
-  MtEditorTool tool;                         /**< Etkin viewport aracı. */
-  uint8_t tiles[MT_EDITOR_TILE_CELLS];       /**< Karo ve çarpışma ağı. */
-  MtBehaviorRule rules[MT_EDITOR_MAX_RULES]; /**< Kodsuz kurallar. */
-  size_t rule_count;                         /**< Etkin kural sayısı. */
-  int64_t preview_score;                     /**< Önizleme puanı. */
-  char export_path[128];                     /**< Manifest yolu. */
+  MtEditorScene scene;               /**< Düzenlenen sahne. */
+  MtEditorHistory *history;          /**< Geri al / yinele yığını. */
+  MtEditorPreview preview;           /**< İzole oynatma önizlemesi. */
+  MtCamera2 camera;                  /**< Viewport 2D kamerası. */
+  uint32_t width;                    /**< Pencere genişliği (px). */
+  uint32_t height;                   /**< Pencere yüksekliği (px). */
+  size_t selected;                   /**< Seçili düğüm veya SIZE_MAX. */
+  bool playing;                      /**< Canlı önizleme etkin mi? */
+  bool grid_snap;                    /**< Izgara hizalama etkin mi? */
+  bool dragging;                     /**< Fare sürükleme etkin mi? */
+  float grid_size;                   /**< Izgara adımı (dünya). */
+  uint64_t next_id;                  /**< Yeni düğüm kimlik sayacı. */
+  char save_path[128];               /**< Etkin sahne dosya yolu. */
+  char status[MT_EDITOR_STATUS_MAX]; /**< Son durum mesajı. */
+  MtEditorTool tool;                 /**< Etkin viewport aracı. */
+
+  /** Karo ve çarpışma ızgarası (0=boş, 1=karo, 2=çarpışma). */
+  uint8_t tiles[MT_EDITOR_TILE_CELLS];
+  /** Kodsuz davranış kural dizisi. */
+  MtBehaviorRule rules[MT_EDITOR_MAX_RULES];
+  size_t rule_count;     /**< Etkin kural sayısı. */
+  int64_t preview_score; /**< Önizleme puanı. */
+  char export_path[128]; /**< Manifest yolu. */
 } MtEditorApp;
 
 /**
