@@ -78,8 +78,9 @@ kararlılık testi (`stability.soak`) tamamlandı. Onaylı ikinci dönem
 (`#29–#37`, `1.1.0–1.9.0`) eksiksiz kapandı.
 [Doğrulama ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/37).
 
-[Sıradaki aşama](EDITOR_PLANI.md): `#38–#57` görsel editör planı.
-`#38` için ilk mimari kararlar kullanıcı onayına sunulmayı bekliyor.
+[Sıradaki aşama](EDITOR_PLANI.md): `#38` mimari kararları kaydedildi ve
+`#39` sürümlü [proje oluşturma/açma](../src/editor/README.md) tamamlandı.
+Sıradaki küçük adım `#40` (sahne verisini sürümlü olarak kaydet ve geri yükle).
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

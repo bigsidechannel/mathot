@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+- #38 Görsel 2D editör için ilk mimari kararlar (C23 `mathot` UI + Vulkan,
+  `mathot` içi bağımsız `editor` modülü, sürümlü ve bütünlük doğrulamalı
+  metin biçimi) [EDITOR_PLANI.md](docs/EDITOR_PLANI.md) içinde kaydedildi.
+- #39 Sürümlü proje oluşturma, taşıma ve yeniden açma arayüzü
+  (`MtProjectCreateSpec`, `MtEditorProject`, `mt_editor_project_create`,
+  `mt_editor_project_open`) ve UTF-8 Türkçe yol / dolu klasör koruması
+  testleri eklendi. Motor sürümü bu ara adımda 1.9.0 olarak korundu.
+
 ## 1.9.0 — 2026-12-20
 
 #37 İkinci dönem (1.x) kararlılık doğrulaması tamamlandı. Tüm 1.x

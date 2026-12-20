@@ -13,6 +13,7 @@
 | SDL3 bağlantısı ve pencere ömrü nasıl sınanır? | [platform modülü](../src/platform/README.md) |
 | Tuşlar fizik adımına nasıl aktarılır? | [input modülü](../src/input/README.md) |
 | Kayıt ve ayar dosyaları nasıl doğrulanır? | [save modülü](../src/save/README.md) |
+| Editör projesi nasıl oluşturulur ve açılır? | [editor modülü](../src/editor/README.md) |
 | Mantıksal dosya ve TOML nasıl okunur? | [filesystem modülü](../src/filesystem/README.md) |
 | Dağıtım paketi nasıl hazırlanır? | [Araç](../tools/README.md) ve [.pak v1 biçimi](PAK.md) |
 | Görsel sahipliği ve yenileme nasıl çalışır? | [resources modülü](../src/resources/README.md) |

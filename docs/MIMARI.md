@@ -30,6 +30,7 @@ mathot/
 │   │   └── vulkan/
 │   ├── input/
 │   ├── save/
+│   ├── editor/
 │   ├── audio/
 │   ├── filesystem/
 │   ├── resources/
@@ -79,6 +80,7 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 | filesystem | core, memory | Mantıksal yollar ve veri okuma |
 | input | core, platform | Girdileri eylemlere eşleme |
 | save | core | Sürümlü ve bütünlük doğrulamalı kayıt/ayar deposu |
+| editor | core | Sürümlü proje ve sahne yönetimi (editör çekirdeği) |
 | renderer | core, math, memory, platform | Çizim kuyruğu, kamera ve özel Vulkan uygulaması |
 | audio | core, resources | Ses oynatma ve miniaudio arayüzü |
 | resources | filesystem | Yükleme, paylaşım ve kaynak ömrü |

@@ -25,19 +25,38 @@ geçerlidir. Mevcut kodla geliştirme yolu korunur.
 
 **Aşama sonunda** boş projeyi oluştur, kaydet ve başka bir dizinde yeniden aç.
 
-### [#38 · İlk editörün kullanıcı akışını ve mimari seçeneklerini kararlaştır](https://github.com/bigsidechannel/mathot/issues/38)
+### [#38 · İlk editörün kullanıcı akışını ve mimari seçeneklerini kararlaştır](https://github.com/bigsidechannel/mathot/issues/38) (tamamlandı)
 
-Önce [#37](https://github.com/bigsidechannel/mathot/issues/37) tamamlanır.
+20 Aralık 2026 tarihinde kullanıcı onayıyla kararlaştırılan editör mimarisi:
 
-- Boş projeden oynanabilir 2D sahneye kadar işlemleri ve ilk kapsam dışında kalanları çiz.
-- Arayüz araçlarını, lisansları, dağıtım maliyetini, depo ve süreç sınırlarını karşılaştır. Kullanıcının seçimini kaydet.
+- **Arayüz araç takımı:** `mathot`'un kendi C23 2D arayüz ve Vulkan çizim
+  katmanı kullanılır. Harici GUI kütüphanesi veya C++ bağımlılığı eklenmez;
+  lisans yükü sıfırdır ve Linux/Windows tek derleme hattında kalır.
+- **Depo ve süreç sınırı:** Editör çekirdeği (`src/editor/`,
+  `include/mathot/editor_project.h`) `mathot` deposu içinde bağımsız bir
+  modül olarak geliştirilir; mevcut 1.x C23 tüketicileri korunur. Oynatma
+  önizlemesi düzenlenen sahne durumunu bozmayan izole durum kopyası
+  üzerinde çalışır.
+- **Proje ve sahne dosya biçimi:** Mutlak yol içermeyen, sürümlü
+  (`mathot-project-v1`, `mathot-scene-v1`) ve 64 bit FNV-1a bütünlük
+  doğrulamalı metin biçimi kullanılır. Desteklenmeyen sürüm
+  `MT_ERROR_UNSUPPORTED`, eksik dosya `MT_ERROR_IO`, bozuk bütünlük
+  `MT_ERROR_INVALID_ARGUMENT` döndürür.
+- **İlk kapsam:** Boş proje oluşturma, taşıma/açma, sürümlü sahne kaydı,
+  varlık önizleme, 2D nesne yerleştirme/seçme/düzenleme, geri al/yinele ve
+  izole oynatma önizlemesi. 3D editör ve harici eklenti API'si ilk kapsam
+  dışındadır.
 
-### [#39 · Yeni proje oluşturma ve yeniden açma akışını doğrula](https://github.com/bigsidechannel/mathot/issues/39)
+### [#39 · Yeni proje oluşturma ve yeniden açma akışını doğrula](https://github.com/bigsidechannel/mathot/issues/39) (tamamlandı)
 
 Önce [#38](https://github.com/bigsidechannel/mathot/issues/38) tamamlanır.
 
-- Türkçe karakter ve boşluk içeren bir yolda oluşturulan projeyi taşı ve aç.
-- Dolu klasörde mevcut dosyaların korunduğunu, eksik veya desteklenmeyen sürümde anlaşılır hata verildiğini göster.
+- [editor modülü](../src/editor/README.md) ile `mt_editor_project_create` ve
+  `mt_editor_project_open` eklendi.
+- [tests/editor_project.c](../tests/editor_project.c) Türkçe karakter ve boşluk
+  içeren yolda oluşturma, başka dizine taşıma, dolu klasör koruması, eksik dosya
+  (`MT_ERROR_IO`), desteklenmeyen sürüm (`MT_ERROR_UNSUPPORTED`) ve bozuk
+  bütünlük (`MT_ERROR_INVALID_ARGUMENT`) durumlarını doğrular.
 
 ### [#40 · Sahne verisini sürümlü olarak kaydet ve geri yükle](https://github.com/bigsidechannel/mathot/issues/40)
 
