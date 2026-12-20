@@ -3,17 +3,10 @@
 Hedef, boş projeden başlayıp kod yazmadan küçük bir 2D oyun oluşturmak
 ve Linux ile Windows üzerinde editöre ihtiyaç duymadan çalıştırmak.
 [Masaüstü prototipi](../examples/editor.c) C23 ve Vulkan kullanır.
-#38–#40 için kararlar, uygulama ve test kayıtları mevcut. #42–#57 için
-kısmi uygulamalar bulunuyor. Her kaydın son yorumunda eksik kanıt belirtilir.
 
-## Sıradaki iş
-
-[2D çalışma alanı](../examples/studio/README.md) #41 için PNG ve WAV
-dosyalarını SDL ile çözer. Genel varlık inceleme API'si başlık kontrolü
-yapmayı sürdürür. [Test](../scripts/studyo-kontrol.py) bozuk içeriği ve
-yeniden bağlamayı da sınar. Sırada #42 için kamera hareketinden sonra
-bırakılan nesnenin konumunu iki ekran ölçeğinde doğrulamak var.
-#51 ve #57 kapsamındaki mimari tercihleri kullanıcıyla netleştir.
+[Güncel iş](DURUM.md) ve [destek hedefleri](UZUN_VADELI_PLAN.md)
+temel planla birlikte izlenir. #51 ve #57 yeni kullanıcı kararı gerektirir.
+[Her kabul maddesinin kanıtı](GELISTIRME.md) ayrı kaydedilir.
 
 Aşağıdaki sıra bağımlılıkları ve önerilen teslim sırasını birlikte gösterir.
 Her satırın GitHub kaydında kabul ölçütleri ve belge sorumluluğu bulunur.
@@ -31,7 +24,7 @@ geçerlidir. Mevcut kodla geliştirme yolu korunur.
 
 - **Arayüz araç takımı:** `mathot`'un kendi C23 2D arayüz ve Vulkan çizim
   katmanı kullanılır. Harici GUI kütüphanesi veya C++ bağımlılığı eklenmez;
-  lisans yükü sıfırdır ve Linux/Windows tek derleme hattında kalır.
+  Linux ve Windows aynı derleme yolunu paylaşır. [Yazı lisansı](../third_party/README.md) paketle taşınır.
 - **Depo ve süreç sınırı:** Editör çekirdeği (`src/editor/`,
   `include/mathot/editor_project.h`) `mathot` deposu içinde bağımsız bir
   modül olarak geliştirilir; mevcut 1.x C23 tüketicileri korunur. Oynatma
@@ -71,7 +64,9 @@ geçerlidir. Mevcut kodla geliştirme yolu korunur.
 
 **Aşama sonunda** bir görseli içe aktar, yerleştir, düzenle ve değişikliği geri al.
 
-### [#41 · Varlık tarayıcısında görsel ve sesi önizle](https://github.com/bigsidechannel/mathot/issues/41)
+### [#41 · Varlık tarayıcısında görsel ve sesi önizle](https://github.com/bigsidechannel/mathot/issues/41) (tamamlandı)
+
+[1.36.0 masaüstü kontrolü](../scripts/studyo-kontrol.py) PNG ve WAV çözme, filtreleme, sanal aygıtta ses ve eksik bağlantının onarımını sınar. Genel varlık inceleme API’si yalnız başlığa bakar.
 
 Önce [#40](https://github.com/bigsidechannel/mathot/issues/40) tamamlanır.
 

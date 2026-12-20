@@ -110,3 +110,17 @@ regresyon kontrolünü ekle.
   [Masaüstü kontrolü](../scripts/studyo-kontrol.py) PNG'nin yalnız başlık
   bölümünü bırakır. Editörün bunu reddetmesini ve yeniden bağlanan
   gerçek görselin kayıt turunu geçmesini bekler.
+
+## Plan ve teslim hataları
+
+- #63 kapanan #41 başka bir belgede sıradaki iş olarak kalmıştı.
+  Güncel iş yalnız [durumda](DURUM.md) seçilir. Teslimde açık kayıt,
+  son yorum, önkoşul ve kilometre taşı birlikte kontrol edilir.
+- #39–#40 proje ve sahne katmanını sınadı. Masaüstünde boş proje
+  seçimi ve tekrar açma ayrıca #64 ile izlenir. Yeni süreçte açma
+  testini aynı bellekteki geri yüklemeden ayır.
+- #42 için iki pencere boyutu aynı piksel yoğunluğunda çalışabilir.
+  Pencere ve yüzey ölçüsünü, oranı ve seçilen kimliği birlikte kaydet.
+- #27 fiziksel GPU sonucu yalnız sınanan pakete aittir. Yeni sürümün
+  yazılım sürücüsü sonucunu ayrı yaz. #54 için varlık listesinin
+  oluşmasıyla oyunun temiz makinede açılmasını ayrı doğrula.

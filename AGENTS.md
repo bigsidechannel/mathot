@@ -5,9 +5,12 @@ docs/DERSLER.md ve docs/BEKLEYEN.md dosyalarını oku. Git durumunu,
 son commit'leri ve bigsidechannel/mathot GitHub Issues kayıtlarını kontrol et.
 Erişilemeyen kayıtları boş kabul etme. Başka bir sohbeti varsayma.
 
-[Mimariyi](docs/MIMARI.md) ve [yol haritasını](docs/YOL_HARITASI.md) oku.
-İş seçerken canlı GitHub kaydını, yorumları ve önkoşulları denetle.
-Tamamlanan işin test kanıtını kaydet ve ilgili kilometre taşını kontrol et.
+[Ürün vizyonunu](docs/VIZYON.md), [mimariyi](docs/MIMARI.md) ve [yol haritasını](docs/YOL_HARITASI.md) oku.
+İş seçerken `python3 scripts/belge-kontrol.py --canli` çalıştır. Canlı GitHub kaydını, yorumları ve önkoşulları denetle.
+[Uzun vadeli plandaki](docs/UZUN_VADELI_PLAN.md) koşullu öneriler uygulama
+onayı taşımaz. Kabul maddelerini [teslim kurallarıyla](docs/GELISTIRME.md)
+tek tek doğrula ve kilometre taşını kontrol et. Kişisel başlangıç metinlerini
+ve sohbet dökümlerini proje belgelerinden ayrı tut.
 
 Mimariyi kullanıcı belirler. Uygulama aşaması başladı. Güncel kapsamı
 docs/DURUM.md ve ilgili iş kaydından doğrula. Her turda tek, küçük ve doğrulanabilir

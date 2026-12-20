@@ -1,8 +1,6 @@
 # mathot
 
-**[Yeni oturumda buradan başla](docs/DURUM.md)** · Kopyalanacak mesaj, son doğrulama ve sıradaki iş.
-
-[Mimari](docs/MIMARI.md) · [Yol haritası](docs/YOL_HARITASI.md) · [Kilometre taşları](https://github.com/bigsidechannel/mathot/milestones)
+[Ürün vizyonu](docs/VIZYON.md) · [Mimari](docs/MIMARI.md) · [Yol haritası](docs/YOL_HARITASI.md) · [Kilometre taşları](https://github.com/bigsidechannel/mathot/milestones)
 
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
 
@@ -63,7 +61,7 @@ Sürüm örneği [VERSION](VERSION) içindeki tam sürümü yazıp kapanır. Ar�
 [core belgeleri](src/core/README.md) · [Örnek kaynak](examples/version.c)
 
 
-[Kararlar ve modüller](docs/TASLAK.md) · [Proje durumu](docs/DURUM.md) · [Çalışma kuralları](AGENTS.md)
+[Kararlar ve modüller](docs/TASLAK.md) · [Proje durumu](docs/DURUM.md)
 
 İlk kullanıcı [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab)
 ayrı bir depoda geliştiriliyor. Bu depoyu tek başına açabilirsin.

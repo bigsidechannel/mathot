@@ -75,3 +75,43 @@ ile README'deki örnek birbirini tamamlamalı.
 Her yeni modül kendi dizininde README.md ile başlar. Belgeyi
 [rehbere](README.md) bağla. Sorumluluk, kapsam dışı işler, bağımlılıklar,
 kullanım örneği, kaynak ömrü, hata davranışı ve test komutlarını yaz.
+
+## Bir işi teslim etme
+
+İşe başlamadan önce [ürün yönü](VIZYON.md), [güncel hedef](DURUM.md)
+ve işin son yorumlarını karşılaştır. Değişecek davranışı ve başarısız
+durumu yaz. Her kabul maddesi için ilgili kanıtı iş kaydına ekle.
+
+| İddia | Gerekli kanıt |
+|---|---|
+| Modül çalışıyor | İlgili birim testi, hata yolu ve değişiyorsa eski tüketici sonucu |
+| Editörde kullanılabiliyor | Gerçek uygulamada başlangıç durumu, kullanıcı eylemi ve gözlenen sonuç. Testin doğrudan atadığı iç durumları belirt. |
+| Görünüm uygun | Dar ve normal pencere çıktıları, odak ve okunabilirlik kontrolü. Ölçek iddiası için ayrıca gerçek piksel yoğunluğu ve seçim sonucu. |
+| Veri kalıcı | Kaydet, süreci sonlandır, yeniden aç, değerleri karşılaştır. Geçersiz dosya ve önceki kaydın korunmasını sına. |
+| Dağıtılabiliyor | İndirilen arşivin özeti, boş dizinde çalıştırma, bağımlılık ve lisans kontrolü, hedef platform sonucu |
+
+Kayıtta commit, işletim sistemi, profil, ilgili aygıt ve sürücü, komut
+veya tekrarlama adımları, beklenen ve gözlenen sonuç yer alır. Geçti,
+başarısız ve sınanmadı ayrımını koru. Bir ölçüt eksikse iş açık kalır.
+Ölçüt değiştirmek veya önkoşulu kaldırmak kullanıcı kararı gerektirir.
+
+Aynı değişiklikte ilgili modül belgesini ve güncel durumu güncelle.
+Geçmiş kanıtları [arşivde](DOGRULAMA_GECMISI.md) tut. Ana dalda
+`bash scripts/senkron-kontrol.sh` ile dal uçlarını, GitHub Actions ile
+aynı commit'in sonucunu ayrı kontrol et. Yayın ve sürüm artışı
+[sürüm politikasına](SURUMLER.md) bağlıdır.
+
+### Plan denetimi
+
+`python3 scripts/belge-kontrol.py` CI içinde ağ kullanmadan yerel
+bağlantıları, iş numarası ile bağlantı hedefini ve güncel iş alanını
+sınar. [Durumda](DURUM.md) tek bir `## Sıradaki iş` başlığı bulunur.
+İlk satır ilgili GitHub işinin numaralı bağlantısıdır. Sırada onaylı iş
+yoksa satıra `Beklemede — ` ile başlayan somut gerekçeyi yaz.
+
+İş seçerken ve son durumu kaydederken GitHub CLI erişimiyle
+`python3 scripts/belge-kontrol.py --canli` çalıştır. Ek kontrol seçilen
+işin açık olduğunu ve GitHub gövdesinde `## Önkoşul` altındaki ilk
+satırın ilk cümlesinde geçen numaraların tamamlanarak kapandığını
+denetler. Erişim hatası doğrulama sayılmaz. Yorumları, kullanıcı
+kararlarını ve kilometre taşını ayrıca incele.

@@ -1,6 +1,13 @@
 # mathot modül mimarisi
 
-Onaylanan hedef yapı aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır.
+[Ürün vizyonu](VIZYON.md) öncelik ve karar sınırlarını açıklar.
+[#38](https://github.com/bigsidechannel/mathot/issues/38) kapsamında
+[editör çekirdeği](../src/editor/README.md) grafik kapalıyken çalışır.
+[Masaüstü uygulaması](../examples/studio/README.md) SDL3 olaylarını alır
+ve Vulkan ile çizer. Düzenlenen veriyi oynatma kopyasından ayırır.
+[Sahne biçimi ve kararlar](EDITOR_PLANI.md) bu sınırların parçasıdır.
+
+İlk hedef yapının özeti aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır.
 [Girdi ve sabit adım](../src/input/README.md), [2D matematik](../src/math/README.md) ve [sprite animasyonu](../src/animation/README.md) statik kütüphaneye dahildir.
 [Sahne yöneticisi](../src/scene/README.md) varlık deposuyla derlenir.
 [Menü](../src/ui/README.md) grafik gerektirmez. Paneller grafik seçeneğiyle açılır.

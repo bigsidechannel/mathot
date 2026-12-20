@@ -1,8 +1,29 @@
 # mathot geliştirme yol haritası
 
-İlk beş sürümün işleri ve önkoşulları aşağıdadır. Kapanışları [GitHub kilometre taşlarından](https://github.com/bigsidechannel/mathot/milestones?state=closed) doğrula. [Güncel dağıtım ve geçiş adımları](DAGITIM.md) bağımsız tüketiciyi kapsar. Bir iş kaydı birden fazla küçük adıma bölünebilir. Her adımda ilgili belge ve testi birlikte güncelle.
+[Ürün vizyonu](VIZYON.md) · [Güncel durum ve sıradaki iş](DURUM.md) · [Mimari](MIMARI.md) · [Kalite kontrolleri](KALITE.md) · [Sürüm politikası](SURUMLER.md)
 
-[Mimari](MIMARI.md) · [Kalite kontrolleri](KALITE.md) · [Sürüm politikası](SURUMLER.md)
+## Görsel 2D editör
+
+[Editör planı](EDITOR_PLANI.md) temel sırayı ve kabul ölçütlerini verir.
+[Uzun vadeli plan](UZUN_VADELI_PLAN.md) #64–#67 destek işlerini,
+#57 kararından sonraki koşullu seçenekleri ve vazgeçme ölçütlerini içerir.
+Aşağıdaki tablo teslim hedeflerini gösterir. Bir sürümde modülün
+bulunması aşamanın tamamlandığını göstermez.
+
+| Aşama | Hedefler | Gösterilecek sonuç |
+|---|---|---|
+| [Editör kapsamı ve proje dosyaları](https://github.com/bigsidechannel/mathot/milestone/20) | #38–#40 | Boş projeyi oluştur, kaydet ve başka bir dizinde yeniden aç. |
+| [Görsel sahne düzenleme](https://github.com/bigsidechannel/mathot/milestone/21) | #41–#44 | Bir görseli içe aktar, yerleştir, düzenle ve değişikliği geri al. |
+| [Oynatılabilir önizleme](https://github.com/bigsidechannel/mathot/milestone/22) | #45–#47 | Sahneyi editörden oynat, durdur ve hataları kaynağında gör. |
+| [2D içerik araçları](https://github.com/bigsidechannel/mathot/milestone/23) | #48–#50 | Animasyon, harita, çarpışma ve efektleri kod yazmadan düzenle. |
+| [Kodsuz etkileşimler](https://github.com/bigsidechannel/mathot/milestone/24) | #51–#53 | Girdi ve sahne olaylarını bağlayarak küçük bir 2D örnek oluştur. |
+| [Dağıtım ve editör kararlılığı](https://github.com/bigsidechannel/mathot/milestone/25) | #54–#57 | Örneği iki platforma dağıt ve sonraki kapsamı ölçümlerle belirle. |
+
+## Geçmiş yol haritaları
+
+Aşağıdaki öncelikler ait oldukları dönemi anlatır.
+[Kapalı kilometre taşları](https://github.com/bigsidechannel/mathot/milestones?state=closed)
+ve [doğrulama geçmişi](DOGRULAMA_GECMISI.md) sonuçları içerir.
 
 ## İkinci dönem · 1.x
 
@@ -27,21 +48,6 @@ gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
 | [1.7.0](https://github.com/bigsidechannel/mathot/milestone/17) | [#35 Kayıt, ayarlar ve oyun kumandası desteğini doğrula](https://github.com/bigsidechannel/mathot/issues/35) (tamamlandı) |
 | [1.8.0](https://github.com/bigsidechannel/mathot/milestone/18) | [#36 Gerçek iş yükünü profille ve ölçülen darboğazları iyileştir](https://github.com/bigsidechannel/mathot/issues/36) (tamamlandı) |
 | [1.9.0](https://github.com/bigsidechannel/mathot/milestone/19) | [#37 Gerçek oyunla 1.x kararlılık matrisini doğrula](https://github.com/bigsidechannel/mathot/issues/37) (tamamlandı) |
-
-## 1.9.0 sonrası · Plan önerileri
-
-[Editör planında](EDITOR_PLANI.md) her hedefin kabul ölçütleri ve
-önkoşulları var. #38–#40 tamamlandı. #41–#57 için eksik kabul
-kanıtları her işin yorumunda kayıtlıdır. Önce #41 ele alınır.
-
-| Aşama | Hedefler | Gösterilecek sonuç |
-|---|---|---|
-| [Editör kapsamı ve proje dosyaları](https://github.com/bigsidechannel/mathot/milestone/20) | #38–#40 | Boş projeyi oluştur, kaydet ve başka bir dizinde yeniden aç. |
-| [Görsel sahne düzenleme](https://github.com/bigsidechannel/mathot/milestone/21) | #41–#44 | Bir görseli içe aktar, yerleştir, düzenle ve değişikliği geri al. |
-| [Oynatılabilir önizleme](https://github.com/bigsidechannel/mathot/milestone/22) | #45–#47 | Sahneyi editörden oynat, durdur ve hataları kaynağında gör. |
-| [2D içerik araçları](https://github.com/bigsidechannel/mathot/milestone/23) | #48–#50 | Animasyon, harita, çarpışma ve efektleri kod yazmadan düzenle. |
-| [Kodsuz etkileşimler](https://github.com/bigsidechannel/mathot/milestone/24) | #51–#53 | Girdi ve sahne olaylarını bağlayarak küçük bir 2D örnek oluştur. |
-| [Dağıtım ve editör kararlılığı](https://github.com/bigsidechannel/mathot/milestone/25) | #54–#57 | Örneği iki platforma dağıt ve sonraki kapsamı ölçümlerle belirle. |
 
 ## [0.1.0 · Statik çekirdek](https://github.com/bigsidechannel/mathot/milestone/1)
 

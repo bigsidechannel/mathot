@@ -1,13 +1,70 @@
-# mathot uzun vadeli geliştirme planı
+# mathot · Uzun vadeli plan
+
+[Ürün vizyonu](VIZYON.md) · [Güncel iş](DURUM.md) · [Temel sıra](EDITOR_PLANI.md)
+
+## Mevcut dönem · Tek bir oyunu baştan sona üretmek
+
+İlk altı aşama #38–#57 ile izlenir. [Proje bütünlüğü ve teslim](https://github.com/bigsidechannel/mathot/milestone/27)
+aynı hedefi destekler. Aşağıdaki sıra mevcut işlerin kabul ölçütlerini
+korur. Her satırın bağlantısında kullanıcı işlemi ve hata deneyi yer alır.
+
+| Destek işi | Önkoşul | Son kontrol |
+|---|---|---|
+| [#64 Masaüstü editöründe boş proje oluştur, aç ve taşı](https://github.com/bigsidechannel/mathot/issues/64) | #44 ve #39 | Süreci kapat, projeyi taşı ve .mtproj ile yeniden aç. Eksik veya bozuk seçimde açık çalışma korunur. |
+| [#65 Kaydedilmemiş değişiklikleri kapatma ve proje geçişinde koru](https://github.com/bigsidechannel/mathot/issues/65) | #64 | Yazma hatasında düzenleme açık kalır. Geri alıp son kayıt durumuna dönünce gereksiz uyarı oluşmaz. |
+| [#66 Karo, çarpışma ve davranış verilerini proje ile kalıcı sakla](https://github.com/bigsidechannel/mathot/issues/66) | #49, #52 ve #65 | Eski nesne dosyasını veri kaybetmeden aç. Desteklenmeyen sürümde kaynağı ve açık çalışmayı koru. Kayıt hatasında yarım proje bırakma. |
+| [#67 Editör tesliminde temiz kurulumdan kullanıcı akışını tekrar et](https://github.com/bigsidechannel/mathot/issues/67) | #53 ve #66 | Aynı örneği oluştur, kaydet, kapat, aç ve oynat. İki ekran ölçeğinin görüntülerini ve fiziksel ya da yazılımsal aygıt bilgisini kaydet. |
+
+Önerilen sıra, #44 sonrasında #64–#65 ile temiz proje akışını kurmak,
+#45–#52 boyunca yeni içeriğin kayıt davranışını sınamak ve #66 ile
+#53 örneğini kalıcı hale getirmektir. #67 editör kurulumunu, #54 ise
+üretilen oyunu doğrular. #55–#56 ile kurtarma ve performans sonuçlarını
+#57 kararına taşı. Veri kaybında yeni özellik eklemeyi ertele ve önce
+kaybı tekrar üreten kontrolü kur.
+
+## #57 kararında değerlendirilecek yönler
+
+Öncelik önerisi 2D üretim araçlarıdır. Aşağıdaki deneyler bir yönü
+seçmeye yardımcı olur. Her deneyden önce karşılaştırılacak örnek,
+ölçüm yöntemi ve başarı sınırı kaydedilir. Kullanıcı seçimi olmadan
+yeni mimari veya sürüm takvimi kesinleşmez.
+
+| Yön | İlk deney | Ne zaman ertelenir? |
+|---|---|---|
+| 2D düzenleme | Aynı sahneyi iki düzende kurarken görev süresini, hataları ve yardımı say. | Süre ve hata iyileşmiyorsa veya dar ekranda araç kayboluyorsa. |
+| İsteğe bağlı ECS | #56 büyük sahnesinde aynı güncellemeyi mevcut yolla karşılaştır. | Ölçülmüş işlemci sorunu yoksa veya C23 tüketicisi değişmek zorundaysa. |
+| 3B editör | Mevcut ağ çizicisiyle bir modeli seçme, taşıma ve yeniden açma maliyetini ölç. | Gerçek kullanım ihtiyacı yoksa veya 2D kayıt ve dağıtım geriliyorsa. |
+| Eklentiler | İki farklı aracın ihtiyaç duyduğu ortak işlemleri ve sürüm sınırını çıkar. | Tek bir kullanım varsa veya bir araç hatası projeyi bozabiliyorsa. |
+
+## Koşullu dönem · 2D üretim araçları seçilirse
+
+#68–#73 birer öneridir. #57 sonucu ve ilgili hedefin onayı gerekir.
+Bunlar bağımsız bir sürüm sözü taşımaz. Farklı yön seçilirse gerekçeyi
+kaydet ve uygulanmayacak kayıtları tamamlandı olarak işaretleme.
+
+| Öneri | Önkoşul | Son kontrol |
+|---|---|---|
+| [#68 Panel boyutlarını değiştir, düzeni sakla ve sıfırla](https://github.com/bigsidechannel/mathot/issues/68) | #57 | Yeniden başlat ve ekranı küçült. Pencere dışına taşan veya bozuk düzen tek işlemle erişilebilir varsayılana döner. |
+| [#69 Editörde klavye erişimini ve ekran ölçeklendirmesini tamamla](https://github.com/bigsidechannel/mathot/issues/69) | #68 | %100 ve %200 ölçekte Türkçe metinleri, tıklama sınırlarını ve renk dışı hata işaretlerini karşılaştır. |
+| [#70 Çoklu seçim ve hizalamayı tek işlem olarak geri al](https://github.com/bigsidechannel/mathot/issues/70) | #69 ve #44 | Grubu taşı, geri al ve yinele. Kimlikler, aralıklar ve ebeveynler yeniden açıldığında korunur. |
+| [#71 Yeniden kullanılabilir nesne gruplarıyla iki sahne düzenle](https://github.com/bigsidechannel/mathot/issues/71) | #70 | Kopuk bağlantı ve döngüde hatanın kaynağını göster. Geri alma ve yeniden açma sonrası iki sahneyi karşılaştır. |
+| [#72 Projeyi ikinci bilgisayara taşı ve varlık bağımlılıklarını denetle](https://github.com/bigsidechannel/mathot/issues/72) | #71 | Projeyi başka işletim sisteminde aç. Büyük küçük harf çakışmalarını ve eksik varlıkları bildir. Onarımdan sonra sahne ve ses yollarını doğrula. |
+| [#73 İki sahneli örneği dış kullanıcıyla baştan sona doğrula](https://github.com/bigsidechannel/mathot/issues/73) | #72 | İki platformda dağıtılan çıktıyı çalıştır. Önceden belirlenen başarı ölçütlerine göre sonraki ürün kararını ve ertelenecek işleri kaydet. |
+
+#73 sonrasında destek taleplerini, tamamlanamayan kullanıcı işlemlerini
+ve performans farklarını sırala. En çok tekrarlanan engel için küçük
+bir deney ve bırakma ölçütü öner. Sonraki dönemi bu sonuçla belirle.
+
+## Tarihsel modül envanteri
 
 Bu tablo ilk uygulamaların hangi sürümlerde eklendiğini özetler.
 [Editör kabul durumu](EDITOR_PLANI.md) ve GitHub yorumları iş akışı
 bazında esas alınır. Çekirdek CI, görsel editörün uçtan uca testini
 ve gerçek Windows GPU denemesini kapsamaz.
 
-| Aşama | Gerçekleşen Sürüm | Durum | Kapsam |
+| Aşama | İlk sürüm | Durum | Kapsam |
 |---|---|---|---|
-| Aşama 1 | `v1.10.0` | Tamamlandı | Editör mimarisi (`#38`), proje oluşturma/açma (`#39`), sürümlü atomik sahne kaydı (`#40`) |
+| Aşama 1 | `v1.10.0` | Çekirdek doğrulandı | Editör mimarisi (`#38`), proje oluşturma/açma (`#39`), sürümlü atomik sahne kaydı (`#40`) |
 | Aşama 2 | `v1.11.0` | Kısmi | Varlık tarayıcısı (`#41`), sahne seçimi (`#42`), hiyerarşi/özellik eşleştirme (`#43`), Undo/Redo (`#44`) |
 | Aşama 3–4 | `v1.12.0` | Kısmi | İzole oynatılabilir önizleme (`#45–#47`), animasyon zaman çizelgesi ve karo/çarpışma tuvali (`#48–#50`) |
 | Aşama 5–6 | `v1.13.0` | Kısmi | Kodsuz görsel davranış kural motoru (`#51–#53`), dışa aktarım manifesti ve otomatik kayıt/kurtarma (`#54–#57`) |

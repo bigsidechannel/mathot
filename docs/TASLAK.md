@@ -7,7 +7,7 @@
   Windows için MSVC ile .lib hedefleniyor. Bu karar bütün bağımlılıkların
   statik bağlanmasını gerektirmez.
 - SDL3 pencere ve girdiyi yönetir. Çizim [Vulkan 1.3 ve GLSL](GRAFIK.md) kullanır. VMA uygulaması için ayrı bir C++ derleme birimi gerekecek.
-- Önce 2D geliştirilecek. Platform ve girdi kodu ilerideki 3D çizimden bağımsız kalmalı.
+- Önce 2D geliştirilecek. Platform ve girdi kodu mevcut 3B çizimden bağımsız kalmalı.
 - Temel sistemleri kendimiz yazacağız. Yardımcı kütüphanelerde lisansı,
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
 - Kodla sahne oluşturma korunur. [Görsel editör](EDITOR_PLANI.md)
