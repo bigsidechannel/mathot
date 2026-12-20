@@ -73,3 +73,9 @@ regresyon kontrolünü ekle.
 - #22 CTest özetinde `1 tests failed` araması `11 tests failed` ile de
   eşleşir. Yazılım sürücüsü denemesinde özet satırının tamamını, hatalı
   testin adını, CPU türünü ve CTest çıkış kodunu birlikte denetle.
+
+- #28 Asenkron yükleme ile Threads bağımlılığı dosya modülüne de
+  eklendi. Kurulu CMake yapılandırması yalnız ses veya Tracy için
+  bağımlılığı aradığından ses kapalı tüketicide hedef bulunamadı.
+  Modülün en küçük yapılandırmasını da paketleyip yeni dizinde bağımsız
+  tüketiciyle sına. [Regresyon](DAGITIM.md) CI'da Linux Release ile çalışır.

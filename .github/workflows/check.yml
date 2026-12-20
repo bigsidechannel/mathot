@@ -60,6 +60,13 @@ jobs:
       - name: Linux dağıtım arşivini bağımsız C23 tüketicisiyle doğrula
         if: runner.os == 'Linux' && matrix.preset == 'release'
         run: python3 scripts/tuketici-kontrol.py build-release --cc gcc
+      - name: Ses kapalı dosya paketinde iş parçacığı bağımlılığını doğrula
+        if: runner.os == 'Linux' && matrix.preset == 'release'
+        run: |
+          cmake --preset release -B build-files-only -DCMAKE_C_COMPILER=gcc -DMATHOT_FILES=ON -DMATHOT_AUDIO=OFF -DMATHOT_DEPS_DIR="$PWD/build-release/_deps"
+          cmake --build build-files-only
+          ctest --test-dir build-files-only -R '^resources\.async$' --output-on-failure --no-tests=error
+          python3 scripts/tuketici-kontrol.py build-files-only --cc gcc
       - name: Windows dağıtım arşivini bağımsız C23 tüketicisiyle doğrula
         if: runner.os == 'Windows' && matrix.preset == 'release'
         run: python scripts/tuketici-kontrol.py build-release --cc clang

@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- #28 UNIX dosya paketinin asenkron yükleme için gereken Threads
+  bağımlılığını ses kapalıyken de bulması sağlandı. Düzeltme
+  ilk platform kararlılığı sürümüne dahil edilecek.
+
 - #22 Çizicinin seçtiği Vulkan aygıtını ve sürücüyü raporlayan test,
   [Windows x64 test paketi](docs/WINDOWS_GPU.md) ve donanım koşulu eklendi.
   Motor API'si ve çalışma zamanı bu adımda değişmedi.

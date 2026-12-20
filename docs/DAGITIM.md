@@ -59,6 +59,24 @@ Türkçe çevirisi bazı yerleşik menüleri İngilizce bırakabilir.
 
 Bu adımlar bağımsız örnek içindir. Yörünge Lab v0.5.0 ile [alt modül geçişini](YOL_HARITASI.md#uyum) tamamladı.
 
+## Dosya modülü ve iş parçacıkları
+
+Asenkron yükleme kullanan UNIX paketlerinde `MATHOT_FILES=ON` ile
+`Threads::Threads` gerekir. Paket bunu ses kapalıyken de bulur.
+Uygulama `mathot::mathot` hedefine bağlanır. [#28](https://github.com/bigsidechannel/mathot/issues/28)
+regresyonunu güncel kaynakta sınamak için ayrı bir dizin kullan.
+
+```sh
+cmake --fresh --preset release -B build-files-only -DCMAKE_C_COMPILER=gcc -DMATHOT_FILES=ON -DMATHOT_AUDIO=OFF
+cmake --build build-files-only
+ctest --test-dir build-files-only --output-on-failure --no-tests=error
+python3 scripts/tuketici-kontrol.py build-files-only --cc gcc
+```
+
+Fedora 45 x86-64, GCC 16.2.1 Release üzerinde çekirdek 8/8, dosya
+15/15, dosya ve ses 16/16 geçti. Her üç arşiv ayrı bir konuma
+çıkarıldı. C23 tüketicisi her biriyle 1/1 geçti, hatalı sürüm reddedildi.
+
 ## 0.5.0 doğrulama sonuçları
 
 [Etiket](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)

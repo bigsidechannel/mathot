@@ -64,7 +64,8 @@ Debug 38/38, Release 37/37 ve Wayland Debug 12/12 GPU denetimi geçti.
 Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
 
 1. [Ses kapalı paket hatası #28](https://github.com/bigsidechannel/mathot/issues/28)
-   için bağımsız tüketici denetimini düzelt ve CI'a ekle.
+   düzeltildi. [Üç Release paketi](DAGITIM.md) bağımsız C23 tüketicisiyle
+   geçti. Ses kapalı paket CI'da ayrıca denetleniyor.
 2. [Tuş tekrarı #25](https://github.com/bigsidechannel/mathot/issues/25) ve
    [doku ölçümü #26](https://github.com/bigsidechannel/mathot/issues/26)
    onaylandı. Mevcut API davranışını ve oyun alt modülünü koru.
