@@ -4,11 +4,21 @@
 
 ## Sıradaki iş
 
-[#79 · Oyun içi ses gruplarını ve geçişlerini düzenle](https://github.com/bigsidechannel/mathot/issues/79)
-kapsamında. Sıradaki adımda müzik ve efekt ayrı grupları, tek grubu
-solo dinleme, diyalog sırasında müziği geçici azaltma (ducking), bölüm
-değişiminde eski seslerin bitmesi ve sessiz aygıt / dummy çıkış
-karşılaştırması doğrulanacak.
+[#80 · Oyun arayüzünü farklı dil ve ekranlarda sına](https://github.com/bigsidechannel/mathot/issues/80)
+kapsamında. Sıradaki adımda metin anahtarlarıyla iki dil (`tr`/`en`),
+eksik çeviri ekranı+anahtarı bildirimi, uzun metin taşma işareti,
+kumanda/yön tuşuyla menü odağı dolaşma ve yazı ölçeğinde düğme/tıklama
+sınırı karşılaştırması doğrulanacak.
+
+## Kaynak ağacı · #79
+
+[Ses grupları, ducking ve bölüm geçişi kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. Müzik/efekt grupları, solo (`solo_sfx=0.90`), diyalog ducking
+(`0.20->0.80`) ve bölüm geçişinde eski ses temizliği
+(`transition_voices=0`) sessiz aygıt (`device_ready=0`) ve `dummy`
+çıkış (`device_ready=1`) ile ayrı doğrulandı. Fiziksel hoparlör ve
+Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #78
 

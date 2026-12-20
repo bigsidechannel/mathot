@@ -619,3 +619,20 @@ python3 scripts/studyo-kural-izle.py build-gpu/mathot-editor
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti (`parity_x=3.00`, `score=10`, `cond_dist=0.20`). Windows
 sınanmadı.
+
+## Ses grupları, ducking ve bölüm geçişi kontrolü
+
+#79 ile [ses grubu testi](audio_group_test.c) ve
+[studyo-ses-grup.py](../../scripts/studyo-ses-grup.py) müzik/efekt ayrı
+gruplarını, tek grup solo dinlemeyi (`solo_sfx=0.90`), diyalog sırasında
+müzik azaltmayı (`duck_music=0.20->0.80`) ve bölüm geçişinde eski
+seslerin sonlandırılmasını (`transition_voices=0`) sessiz aygıt
+(`SDL_AUDIO_DRIVER=invalid_none`, `device_ready=0`) ve sanal çıkış
+(`SDL_AUDIO_DRIVER=dummy`, `device_ready=1`) ile ayrı doğrular.
+
+```sh
+python3 scripts/studyo-ses-grup.py build-gpu/mathot-editor
+```
+
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. Fiziksel hoparlör çıkışı ve Windows sınanmadı.

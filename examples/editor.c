@@ -1678,6 +1678,8 @@ int main(int argc, char **argv) {
   const bool camera_test = argc == 2 && strcmp(argv[1], "--test-camera") == 0;
   const bool rule_dbg_test =
       argc == 2 && strcmp(argv[1], "--test-rule-debug") == 0;
+  const bool audio_grp_test =
+      argc == 3 && strcmp(argv[1], "--test-audio-groups") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1931,6 +1933,13 @@ int main(int argc, char **argv) {
       if (++frames == 3)
         break;
     }
+    if (audio_grp_test && ok) {
+      ok = studio_check_audio_groups(&s, frames, argv[2]);
+      if (!ok)
+        SDL_SetError("Ses grubu adımı %d başarısız", frames);
+      if (++frames == 3)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1959,7 +1968,8 @@ int main(int argc, char **argv) {
       (multi_test && frames < (multi_reload ? 3 : 8)) ||
       (prefab_test && frames < (prefab_verify ? 3 : 5)) ||
       (layers_test && frames < 3) || (camera_test && frames < 3) ||
-      (rule_dbg_test && frames < 3) || (test && frames < 5))
+      (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
