@@ -6,10 +6,29 @@
 
 [#56 · Editör adayını gerçek kullanım ve performans testinden geçir](https://github.com/bigsidechannel/mathot/issues/56)
 [Plan 6](https://github.com/bigsidechannel/mathot/milestone/25) kapsamında.
-Önkoşul [#55](https://github.com/bigsidechannel/mathot/issues/55).
-Sıradaki adımda küçük ve büyük sahnelerde açılış, seçim, kaydetme,
-bellek ve kare süresi ölçülüp önceden tanımlanan sınırlarla
-karşılaştırılacak ve sonuçlar aygıtlarıyla kaydedilecek.
+Önkoşul [#55](https://github.com/bigsidechannel/mathot/issues/55) kapandı.
+Linux (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve Windows Server 2022
+(Mesa llvmpipe, koşu `50662681239`) küçük (`8` nesne) ve büyük (`256`
+nesne) sahne performans ölçümleri tamamlandı ve tüm eşikleri geçti
+([PERFORMANS.md](PERFORMANS.md)). Açık sınırlar, geçiş adımları ve
+dağıtım kararı kullanıcı değerlendirmesi bekliyor; ardından
+[#57](https://github.com/bigsidechannel/mathot/issues/57) ile sonraki
+dönem öncelikleri kullanıcı kararıyla belirlenecek.
+
+## Kaynak ağacı · #67
+
+[Temiz kurulumdan editör teslim kontrolü](../examples/studio/README.md)
+Fedora 45 (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve Windows Server
+2022 (Mesa llvmpipe, koşu `50662681239`) üzerinde geçti. Linux
+(`scripts/paketle-uygulamalar.sh`) ve Windows
+(`scripts/paketle-windows-editor.py`) hazır editör arşivleri SDK ve GPU
+testlerinden ayrı üretildi; `VERSION.txt`, `LICENSES/third_party.md`,
+`editor-data/`, bağımlılıklar ve kaynak ağacı olmadan `#53` örneğini
+oluşturma/kaydetme/kapatma/açma/oynatma akışı (`nocode=matched`,
+`WIN_CLEAN_EDITOR_DELIVERY_OK`) doğrulandı. Linux'ta iki ekran ölçeği
+(`1×` ve `2×`, `two_scales=ok`) temiz kurulum ikilisiyle geçti.
+Fiziksel Windows GPU ve Windows `2×` ölçek sınanmadı. Genel C23 API
+değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #55
 

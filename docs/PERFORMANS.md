@@ -64,6 +64,13 @@ ortalaması, atomik kaydetme, 60 gerçek Vulkan çizim+sunum karesi
 | Mesa llvmpipe (Vulkan 1.4.354) | 8 | 0,10 ms | 0,0003 ms | 0,07 ms | 6,71 ms | 8,79 ms | 178,6 MB | Geçti |
 | Mesa llvmpipe (Vulkan 1.4.354) | 256 | 0,32 ms | 0,0026 ms | 0,23 ms | 9,34 ms | 11,57 ms | 191,4 MB | Geçti |
 
+### Windows Server 2022 sonuçları · 20 Aralık 2026 (CI `50662681239`)
+
+| Aygıt / Sürücü | Nesne | Açılış | Seçim | Kaydetme | Kare p50 | Kare p95 | Bellek | Sonuç |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Mesa llvmpipe 26.3.2 / LLVM 23.1.7 (Vulkan 1.4.363, CPU) | 8 | 0,71 ms | 0,0003 ms | 12,01 ms | 34,69 ms | 35,86 ms | 114,1 MB | Geçti |
+| Mesa llvmpipe 26.3.2 / LLVM 23.1.7 (Vulkan 1.4.363, CPU) | 256 | 0,75 ms | 0,0020 ms | 13,41 ms | 40,85 ms | 44,17 ms | 128,2 MB | Geçti |
+
 Fiziksel Windows GPU makinesi yerel ortamda bulunmadığı için Windows
 ölçümü `.github/workflows/windows-gpu.yml` (`windows-2022`, Mesa
-llvmpipe) üzerinden doğrulanır.
+llvmpipe) üzerinde doğrulandı; fiziksel Windows GPU ayrıca sınanmadı.
