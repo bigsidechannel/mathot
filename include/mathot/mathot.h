@@ -3,6 +3,7 @@
 
 #include <mathot/animation.h>
 #include <mathot/editor_project.h>
+#include <mathot/editor_scene.h>
 #include <mathot/log.h>
 #include <mathot/input.h>
 #include <mathot/math2.h>

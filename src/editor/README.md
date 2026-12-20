@@ -19,5 +19,12 @@ Mevcut 1.x C23 tüketicilerini etkilemez, SDL veya GPU gerektirmez.
 
 ## Testler
 
-[CTest](../../tests/editor_project.c) için `ctest --test-dir build-debug -R
-editor.editor_project --output-on-failure` çalıştır.
+[Proje testi](../../tests/editor_project.c) ve [sahne testi](../../tests/editor_scene.c)
+için `ctest --test-dir build-debug -R editor --output-on-failure` çalıştır.
+
+## Sürümlü sahne verisi (`editor_scene.h`)
+
+`mt_editor_scene_save` önce `.tmp` dosyasına yazar, ardından atomik olarak
+hedef dosyayla değiştirir. `mt_editor_scene_load` yarım yazma, bozuk
+sağlama toplamı, bilinmeyen sürüm (`MT_ERROR_UNSUPPORTED`) veya yinelenen
+kimlikte mevcut geçerli sahneyi korur.

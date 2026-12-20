@@ -58,12 +58,14 @@ geçerlidir. Mevcut kodla geliştirme yolu korunur.
   (`MT_ERROR_IO`), desteklenmeyen sürüm (`MT_ERROR_UNSUPPORTED`) ve bozuk
   bütünlük (`MT_ERROR_INVALID_ARGUMENT`) durumlarını doğrular.
 
-### [#40 · Sahne verisini sürümlü olarak kaydet ve geri yükle](https://github.com/bigsidechannel/mathot/issues/40)
+### [#40 · Sahne verisini sürümlü olarak kaydet ve geri yükle](https://github.com/bigsidechannel/mathot/issues/40) (tamamlandı)
 
 Önce [#39](https://github.com/bigsidechannel/mathot/issues/39) tamamlanır.
 
-- İki nesnenin kimliğini, konumunu ve varlık bağlantısını kaydet, yeniden aç ve karşılaştır.
-- Yarım yazma, bilinmeyen sürüm ve yinelenen kimlikte son geçerli kaydı koru.
+- [editor_scene.h](../include/mathot/editor_scene.h) ve
+  [tests/editor_scene.c](../tests/editor_scene.c) ile atomik `.tmp` yazma,
+  sürümlü `mathot-scene-v1` + FNV-1a doğrulaması, yarım yazma / bilinmeyen
+  sürüm / yinelenen kimlik koruması doğrulandı.
 
 ## [2 · Görsel sahne düzenleme](https://github.com/bigsidechannel/mathot/milestone/21)
 

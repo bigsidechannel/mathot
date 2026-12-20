@@ -6,7 +6,7 @@
 | Sürümü nasıl kurar, tüketiciyi ve API belgelerini nasıl sınarım? | [Dağıtım ve geçiş](DAGITIM.md) |
 | Oyun geçişinde hangi sınırlar ve sürüm kararı kaydedildi? | [Uyumluluk](YOL_HARITASI.md#uyum) |
 | Yeni asistana ne göndermeliyim? | [Başlangıç komutu](BASLANGIC.md) |
-| 1.9.0 sonrasında neler öneriliyor? | [Görsel editör planı](EDITOR_PLANI.md) |
+| 1.9.0 sonrasında neler öneriliyor? | [Görsel editör planı](EDITOR_PLANI.md) ve [Uzun vadeli plan](UZUN_VADELI_PLAN.md) |
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
 | Modüller nasıl ayrılır? | [Mimari](MIMARI.md) |
 | SDL3 kaynağı nasıl doğrulanır? | [Dış bağımlılıklar](../third_party/README.md) |
