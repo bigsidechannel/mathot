@@ -1,5 +1,7 @@
 # Tekrarı önleme
 
+- #86 denemesinde Windows 10 bölümsüz FAT görüntüsüne sürücü harfi vermedi. MBR üzerinde FAT32 bölümünü 2048. sektörde başlat. Betiği çalıştırmadan önce konukta disk etiketini ve iki paketin commit kaydını doğrula.
+
 - #86 sırasında git diff --check C biçim hatalarını yakalamadı. Göndermeden önce değişen C dosyalarında clang-format --dry-run --Werror çalıştır.
 - #86 ile dosyadan okunan kural sayısının yürütmeyi kanıtlamadığı görüldü.
   İki uygulamada aynı proje adımını kullan. Sabit girdiyle hareket, temas,

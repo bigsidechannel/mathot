@@ -11,12 +11,20 @@ eksik işlemleri saptamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
 
 ## Windows proje kontrolü · #86
 
-Windows x64 Release derlemesi geçti. [Ortak Windows testi](../examples/studio/README.md)
-editörü ve bağımsız oyunu ayrı süreçlerde karşılaştırır. Yerel Windows
-10 sanal makinesinde QXL ve yazılım Vulkan sürücüsü için test paketi
-hazırlandı. Masaüstü oturumu kilitli olduğundan ilk yerel deneme bekliyor.
-Windows CI ve yerel sonuçlar [iş kaydında](https://github.com/bigsidechannel/mathot/issues/86)
-ayrı izlenir. Yalnız test ve belge değiştiği için sürüm 1.36.0 kaldı.
+[260c76a Windows paketleri](https://github.com/bigsidechannel/mathot/actions/runs/50680312539)
+Windows 10 x64 19044.7846 sanal makinesinde geçti. Release, SDL 3.4.22,
+sanal ses, Mesa 26.3.2 llvmpipe (CPU), Vulkan 1.4.363. [Test diski ve
+komutlar](../examples/studio/README.md) ile iki kez WINDOWS_PROJECT_OK
+görüldü. Son çıkış kodu 0. 60 adımda en büyük X 0,500, son X −1,700,
+ses olayı 1, puan 10 ve yeniden başlatma 1. Windows Server CI ile aynı.
+
+Aynı kayıtlı projeyi normal editörde açıp Boşluk ile başlattıktan sonra
+sağ ok 1,25 s basılı tutuldu. Puan 20 oldu. Durdurunca X −2,50 ve
+Y −0,50 geri geldi. Bağımsız oyunda aynı süreyle sağ ok 20 puan verdi.
+Bu deneme kare sürelerinin eşitliğini ölçmez. #87 sayaç hatası görüldü.
+Proje test kipinde oluşturuldu. Tamamen görsel kurulum, fiziksel GPU ve
+ses çıkışı sınanmadı. Test aracı ve belge değişikliği sürümü etkilemedi
+(1.36.0).
 
 ## Kaynak ağacı · #86
 

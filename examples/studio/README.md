@@ -36,6 +36,28 @@ oynatıcıda 60 kare sınar. Başarı için `WINDOWS_PROJECT_OK` ve çıkış ko
 `mathot_device_test.exe` aygıtı raporlar. Yazılım sürücüsüyle yapılan
 kontrol fiziksel GPU, ses çıkışı veya performans kanıtı sağlamaz.
 
+#### Linux üzerinde geçici test diski hazırlama
+
+Aynı Windows CI çalışmasının açılmış Studio ve GPU paketlerini kullan.
+Örnekte MSYS2 UCRT64 Mesa 26.3.2 ve Vulkan Loader 1.4.370.0 için
+`build-windows-gpu/vm-runtime` altında yalnız testte kullanılan DLL'ler
+ve `library_path` alanı `.\vulkan_lvp.dll` olan JSON gerekir.
+Bu dizin ve disk görüntüsü dağıtım paketine girmez.
+
+```sh
+work=$(mktemp -d)
+gh run download 50680312539 -n mathot-windows-studio.zip -n mathot-windows-gpu.zip -D "$work"
+image=$(bash scripts/windows-test-diski.sh "$work/mathot-windows-studio.zip" "$work/mathot-windows-gpu.zip" build-windows-gpu/vm-runtime)
+```
+
+[Test diski betiği](../../scripts/windows-test-diski.sh) iki COMMIT
+kaydını karşılaştırır. `sfdisk`, `mkfs.fat` ve `mcopy` ile yeni bir
+geçici dosyada 320 MiB FAT32 bölümü oluşturur. Görüntüyü sanal makineye
+salt okunur USB disk olarak yalnız çalışan oturum için bağla.
+Windows komut isteminde disk harfini doğrula. Örneğin D sürücüsünde
+`D:\studyo-windows.cmd` çalıştırıp hemen ardından `echo %errorlevel%`
+ile sonucu oku. Pencereleri kapatıp diski ayır.
+
 ### Proje kurallarının eşliği · #86
 
 Oynat, tek adım ve bağımsız oyun `studio_project_step` ile önce sahneyi,
