@@ -4,15 +4,21 @@
 
 ## Sıradaki iş
 
-[#42 · Sahne görünümünde nesne yerleştir ve seç](https://github.com/bigsidechannel/mathot/issues/42)
+[#43 · Hiyerarşi ve özellik panelini eşleştir](https://github.com/bigsidechannel/mathot/issues/43)
 [Plan 2](https://github.com/bigsidechannel/mathot/milestone/21) kapsamında.
-Önkoşul [#41](https://github.com/bigsidechannel/mathot/issues/41) kapandı.
+Önkoşul [#42](https://github.com/bigsidechannel/mathot/issues/42).
+İlk adımda panelden ad, konum, açı ve ölçeği değiştirip seçili
+kimliğin tuval ile ağaçta aynı kaldığını sına. Üst nesneyi değiştirme,
+döngü ve geçersiz sayı reddi, yeni süreçte açma da kabul için gerekli.
 
-İlk deneyde kamerayı kaydırıp yakınlaştır, raftan tuvale bir görsel
-bırak. Bırakma noktasını #29 kamera dönüşümüyle karşılaştır. Sonra
-iki ayrı ekran ölçeğinde üst üste nesneleri ve boş alanı tıkla.
-Pencere ve yüzey boyutlarını, kamera değerlerini, beklenen ve seçilen
-kimlikleri kaydet. Bu uçtan uca kanıt henüz yok.
+## Kaynak ağacı · #42
+
+[Yerleştirme testi ve ölçümler](../examples/studio/README.md) Fedora
+Wayland üzerinde NVIDIA ve llvmpipe ile 1× ve 2× yoğunlukta geçti.
+Raftan bırakılan iki nesnede konum farkı 0,00000 piksel, seçim sırası
+boş, 9, 8 oldu. SDL olayları otomatik üretildi. Windows ve kesirli ölçek
+sınanmadı. Genel API ve normal pencere davranışı korunduğu için yalnız
+test ve doğrulama ekleyen bu adımda yeni sürüm çıkarılmadı.
 
 ## Yayımlanan sürüm · 20 Aralık 2026
 

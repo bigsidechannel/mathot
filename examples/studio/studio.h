@@ -48,6 +48,7 @@ typedef struct {
   SDL_AudioStream *sound;
   Hit hits[HIT_MAX];
   int hit_count;
+  int expected_density;
 } Studio;
 
 bool studio_load(Studio *s);
@@ -59,4 +60,5 @@ bool studio_listen(Studio *s, const Media *m);
 bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
+bool studio_check_placement(const Studio *s, int step);
 #endif

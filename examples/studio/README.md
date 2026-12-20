@@ -55,3 +55,45 @@ eksik bağlantıyı düzeltme ve kayıt turunu sınar.
 build-gpu/mathot-editor --test
 python3 scripts/studyo-kontrol.py build-gpu/mathot-editor
 ```
+
+## Kamera ve yerleştirme kontrolü
+
+#42 ile eklenen bu kontrol kaynak ağacından derlenmiş editör gerektirir.
+Fedora'da Python 3, PyGObject (Gio), dbus-run-session ve Mutter 51.2
+ile çalıştırıldı. Bir Vulkan sürücüsü seçip depo kökünden çalıştır.
+
+```sh
+python3 scripts/studyo-olcek.py build-gpu/mathot-editor
+```
+
+[Denetim](../../scripts/studyo-olcek.py) geçici bir dizinde ayrı D-Bus
+ve Wayland oturumu açar. 3840×2160 sanal ekranı sırasıyla %100 ve
+%200 ölçeğe getirir. Açık masaüstünün ayarlarını değiştirmez.
+İki yoğunluk ayrı ayrı da sınanabilir. Uygun ekranda
+`mathot-editor --test-placement 1` veya `mathot-editor --test-placement 2`
+çalıştır. İstenen yoğunluk ve gerçek piksel boyutu uyuşmazsa test durur.
+Yüksek yoğunluklu pencere yalnız bu testte istenir.
+
+[Yerleştirme testi](placement.c) SDL kuyruğuna fare olayları ekler.
+Kamerayı sağ tuşla kaydırır, tekerlekle yakınlaştırır, raftaki robot
+ve çamı aynı noktaya bırakır. Yeni nesnelerin konumunu
+[#29 kamera dönüşümü](../../src/math/README.md) ile yüzeye geri
+yansıtır. Bırakma noktasıyla fark en fazla yarım piksel olmalı.
+Boş alana tıklayınca seçim kalkmalı, üst üste gelenlerden son eklenen
+seçilmeli, göz simgesiyle gizlenince alttaki seçilmeli.
+
+### Fedora Wayland sonuçları · 20 Aralık 2026
+
+Pencere iki koşulda da 1360×824 birim. RTX 5070 Laptop (620.85.02)
+ve llvmpipe (Mesa 26.2.8) aynı sonucu verdi. Konumlar yüzeyin sol
+üstünden ölçüldü. Kamera koordinatları dünya biriminde.
+
+| Yoğunluk | Yüzey | Kamera (X, Y) | Yakınlık | Bırakma (px) | Fark (px) |
+|---|---|---|---|---|---|
+| 1 | 1360×824 | −0.6275, −0.3137 | 63.750 | 583, 250 | 0.00000 |
+| 2 | 2720×1648 | −0.5000, −0.2500 | 160.000 | 1193, 552 | 0.00000 |
+
+Her iki yoğunlukta beklenen ve gözlenen seçim sırası boş, 9, 8.
+X11'de yoğunluğu 1 olan pencerede 2 isteyen deneme ilk adımda reddedildi.
+Test gerçek Vulkan penceresini ve uygulama olay döngüsünü kullanır.
+Fiziksel fare, kesirli ölçek, Windows ve görüntüden piksel okuma kapsam dışıdır.

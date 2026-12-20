@@ -7,4 +7,6 @@ struct MtWindow {
   SDL_Window *handle;
   SDL_WindowID id;
 };
+MtResult mt_window_create_internal(MtWindowConfig config, bool high_density,
+                                   MtWindow **out);
 #endif

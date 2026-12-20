@@ -73,7 +73,10 @@ geçerlidir. Mevcut kodla geliştirme yolu korunur.
 - PNG ve ses dosyasını projeye ekle, filtrele ve önizle.
 - Taşınan, eksik veya bozuk varlığı göster. Yeniden bağlayınca sahne bağlantısını doğrula.
 
-### [#42 · Sahne görünümünde nesne yerleştir ve seç](https://github.com/bigsidechannel/mathot/issues/42)
+### [#42 · Sahne görünümünde nesne yerleştir ve seç](https://github.com/bigsidechannel/mathot/issues/42) (tamamlandı)
+
+[SDL olaylarıyla kamera ve seçim sonuçları](../examples/studio/README.md)
+iki yüzey yoğunluğunda aynı seçim sırasını doğruladı.
 
 Önce [#41](https://github.com/bigsidechannel/mathot/issues/41) tamamlanır.
 

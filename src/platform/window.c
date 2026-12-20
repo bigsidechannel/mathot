@@ -7,6 +7,11 @@ static MtResult video_failure(const char *operation) {
 }
 
 MtResult mt_window_create(MtWindowConfig config, MtWindow **out) {
+  return mt_window_create_internal(config, false, out);
+}
+
+MtResult mt_window_create_internal(MtWindowConfig config, bool high_density,
+                                   MtWindow **out) {
   if (!out || !config.title || config.width <= 0 || config.height <= 0)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "create",
                    "Invalid window parameters");
@@ -18,8 +23,10 @@ MtResult mt_window_create(MtWindowConfig config, MtWindow **out) {
     free(w);
     return video_failure("SDL_InitSubSystem");
   }
-  w->handle = SDL_CreateWindow(config.title, config.width, config.height,
-                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
+  w->handle =
+      SDL_CreateWindow(config.title, config.width, config.height,
+                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN |
+                           (high_density ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
   if (w->handle)
     w->id = SDL_GetWindowID(w->handle);
   if (!w->id) {

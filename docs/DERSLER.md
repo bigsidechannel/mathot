@@ -124,3 +124,9 @@ regresyon kontrolünü ekle.
 - #27 fiziksel GPU sonucu yalnız sınanan pakete aittir. Yeni sürümün
   yazılım sürücüsü sonucunu ayrı yaz. #54 için varlık listesinin
   oluşmasıyla oyunun temiz makinede açılmasını ayrı doğrula.
+
+- #42 için sanal ekran %200 olsa bile varsayılan SDL penceresi 1360×824
+  pikselde kaldı. [Yerleştirme kontrolü](../examples/studio/README.md)
+  yüksek yoğunluk ister. Pencere boyutu, piksel boyutu ve SDL yoğunluğu
+  beklenen oranı vermeden sonuç kabul edilmez. Ayrı oturumda otomatik
+  portal başlatmayı kapatmak geçici dizinde dosya sistemi bağlanmasını önler.

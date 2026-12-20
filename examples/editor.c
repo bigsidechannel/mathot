@@ -1,4 +1,5 @@
 #include "studio/studio.h"
+#include "../src/platform/window.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -534,16 +535,24 @@ static bool check_media(Studio *s, char **files) {
 }
 
 int main(int argc, char **argv) {
+  const bool placement = argc >= 2 && strcmp(argv[1], "--test-placement") == 0;
+  int scale = 0;
+  if (placement) {
+    if (argc != 3 || (strcmp(argv[2], "1") && strcmp(argv[2], "2")))
+      return EXIT_FAILURE;
+    scale = argv[2][0] - '0';
+  }
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = argc == 2 && strcmp(argv[1], "--compact") == 0;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
-  Studio s = {.drag_asset = -1, .field = -1, .sky = true};
+  Studio s = {
+      .drag_asset = -1, .field = -1, .sky = true, .expected_density = scale};
   bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
-            mt_window_create(
+            mt_window_create_internal(
                 (MtWindowConfig){"mathot   ·   2D Editör", width, height},
-                &window) == MT_SUCCESS &&
+                placement, &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
   if (ok) {
     int count = 0;
@@ -579,11 +588,19 @@ int main(int argc, char **argv) {
       ok = studio_draw(&s) &&
            mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
                MT_SUCCESS;
+    if (placement && ok) {
+      ok = studio_check_placement(&s, frames);
+      if (!ok)
+        SDL_SetError("Yerleştirme adımı %d başarısız (beklenen yoğunluk %d)",
+                     frames, scale);
+      if (++frames == 9)
+        break;
+    }
     if (test && ++frames >= 5)
       break;
     SDL_Delay(16);
   }
-  if (test && frames < 5)
+  if ((placement && frames < 9) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
