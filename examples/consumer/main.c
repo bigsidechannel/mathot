@@ -31,6 +31,11 @@ int main(int argc, char **argv) {
       mt_anim_current_frame(clip, &anim, &anim_frame) != MT_SUCCESS ||
       anim_frame != 5)
     return 1;
+  MtHit2 hit;
+  if (mt_collide_aabb2((MtAabb2){{0, 0}, {2, 2}}, (MtAabb2){{2, 0}, {4, 2}},
+                       &hit) != MT_SUCCESS ||
+      !hit.hit || !hit.touching)
+    return 1;
   printf("mathot %s\n", mt_version());
 #ifdef MATHOT_HAS_GRAPHICS
   if (mt_renderer_stats(NULL).frames)

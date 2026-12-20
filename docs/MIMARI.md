@@ -23,6 +23,7 @@ mathot/
 │   ├── platform/
 │   ├── memory/
 │   ├── math/
+│   ├── physics/
 │   ├── renderer/
 │   │   └── vulkan/
 │   ├── input/
@@ -67,6 +68,7 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 | core | Yok | Sürüm, hata kodları ve günlük altyapısı |
 | math | Yok | Vektörler ve dönüşümler |
 | animation | core | Sprite animasyon zamanlaması ve durum geçişleri |
+| physics | core, math | Temel 2D çarpışma sorguları ve sabit adımlı hareket |
 | memory | core | Standart bellek işlemleri ve sahiplik |
 | platform | core | SDL3 penceresi, zaman ve olaylar |
 | filesystem | core, memory | Mantıksal yollar ve veri okuma |

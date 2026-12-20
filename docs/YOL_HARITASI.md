@@ -20,7 +20,7 @@ gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
 |---|---|
 | [1.1.0](https://github.com/bigsidechannel/mathot/milestone/11) | [#29 MtCamera2 ile dünya ve ekran dönüşümlerini ekle](https://github.com/bigsidechannel/mathot/issues/29) (tamamlandı) |
 | [1.2.0](https://github.com/bigsidechannel/mathot/milestone/12) | [#30 Sprite animasyonlarında zaman ve durum geçişlerini yönet](https://github.com/bigsidechannel/mathot/issues/30) (tamamlandı) |
-| [1.3.0](https://github.com/bigsidechannel/mathot/milestone/13) | [#31 Temel 2D çarpışma ve hareketi doğrula](https://github.com/bigsidechannel/mathot/issues/31) |
+| [1.3.0](https://github.com/bigsidechannel/mathot/milestone/13) | [#31 Temel 2D çarpışma ve hareketi doğrula](https://github.com/bigsidechannel/mathot/issues/31) (tamamlandı) |
 | [1.4.0](https://github.com/bigsidechannel/mathot/milestone/14) | [#32 Karo haritasını dünya koordinatlarıyla çiz](https://github.com/bigsidechannel/mathot/issues/32) |
 | [1.5.0](https://github.com/bigsidechannel/mathot/milestone/15) | [#33 2D parçacık efektlerinin yaşam döngüsünü yönet](https://github.com/bigsidechannel/mathot/issues/33) |
 | [1.6.0](https://github.com/bigsidechannel/mathot/milestone/16) | [#34 Arayüzde odak ve etkileşimleri genişlet](https://github.com/bigsidechannel/mathot/issues/34) |

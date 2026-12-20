@@ -34,9 +34,15 @@ Tek seferlik ve döngüsel kiplerde farklı kare aralıkları, duraklatma,
 yeniden başlatma ve geçersiz süre sınırları doğrulandı.
 [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/30).
 
-[Sıradaki hedef](YOL_HARITASI.md) 1.3.0 için
-[#31 temel 2D çarpışma ve hareket](https://github.com/bigsidechannel/mathot/issues/31).
-#30 ve 1.2.0 kilometre taşı kapalı. #31–#37 onaylı sıradır.
+[1.3.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.3.0)
+ile [2D çarpışma ve sabit adımlı hareket](../src/physics/README.md) eklendi.
+1.x sözleşmesi korunduğu için orta sürüm artırıldı. Ayrık, temas eden,
+kesişen ve sınır durumları ile farklı kare aralıklarındaki hareket eşitliği
+doğrulandı. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/31).
+
+[Sıradaki hedef](YOL_HARITASI.md) 1.4.0 için
+[#32 karo haritası (tilemap)](https://github.com/bigsidechannel/mathot/issues/32).
+#31 ve 1.3.0 kilometre taşı kapalı. #32–#37 onaylı sıradır.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

@@ -2,6 +2,16 @@
 
 ## Yayımlanmamış
 
+## 1.3.0 — 2026-12-20
+
+#31 Temel 2D çarpışma sorguları (`MtAabb2`, `MtCircle2`, `MtHit2`,
+`mt_collide_aabb2`, `mt_collide_circle2`, `mt_collide_aabb2_circle2`) ve
+sabit adımlı deterministik hareket (`MtBody2`, `MtStepper2`,
+`mt_stepper2_init`, `mt_body2_step`, `mt_body2_advance`) grafik bağımlılığı
+olmadan eklendi. 1.x genel API sözleşmesi korunduğu için orta sürüm
+artırıldı. Ayrık, temas eden, kesişen ve sınır durumları ile farklı kare
+aralıklarındaki hareket eşitliği doğrulandı.
+
 ## 1.2.0 — 2026-12-20
 
 #30 Deterministik sprite animasyon zamanlaması ve durum geçişleri
