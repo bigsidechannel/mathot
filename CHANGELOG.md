@@ -2,6 +2,16 @@
 
 ## Yayımlanmamış
 
+## 1.4.0 — 2026-12-20
+
+#32 Dünya koordinatlı 2D karo haritası (`MtTilemap2`, `MtTileCoord`,
+`MtTileBounds`, `mt_tilemap_validate`, `mt_tilemap_world_to_cell`,
+`mt_tilemap_cell_to_world`, `mt_tilemap_cell_bounds`, `mt_tilemap_get`,
+`mt_tilemap_visible_bounds` ve grafik açıkken `mt_renderer_tilemap`)
+eklendi. 1.x genel API sözleşmesi korunduğu için orta sürüm artırıldı.
+Hücre-dünya sınır koordinatları ve kamera hareketinde görünen karoların
+referans görüntüyle eşleşmesi doğrulandı.
+
 ## 1.3.0 — 2026-12-20
 
 #31 Temel 2D çarpışma sorguları (`MtAabb2`, `MtCircle2`, `MtHit2`,

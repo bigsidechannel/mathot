@@ -21,6 +21,7 @@
 | 2D dönüşümlerde birimler nelerdir? | [math modülü](../src/math/README.md) |
 | Sprite animasyon zamanlaması nasıl çalışır? | [animation modülü](../src/animation/README.md) |
 | 2D çarpışma ve sabit adımlı hareket nasıl çalışır? | [physics modülü](../src/physics/README.md) |
+| Karo haritası dönüşümleri ve görünürlük nasıl çalışır? | [tilemap modülü](../src/tilemap/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |

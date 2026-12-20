@@ -6,6 +6,7 @@
 #include <mathot/input.h>
 #include <mathot/math2.h>
 #include <mathot/physics2.h>
+#include <mathot/tilemap.h>
 #include <mathot/ui.h>
 #ifdef MATHOT_HAS_DEBUG
 #include <mathot/debug.h>

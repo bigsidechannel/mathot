@@ -36,6 +36,17 @@ int main(int argc, char **argv) {
                        &hit) != MT_SUCCESS ||
       !hit.hit || !hit.touching)
     return 1;
+  static const uint32_t tile_data[4] = {1, 2, 0, 3};
+  const MtTilemap2 map = {.tiles = tile_data,
+                          .columns = 2,
+                          .rows = 2,
+                          .origin = {0, 0},
+                          .tile_size = {2, 2}};
+  MtTileCoord cell;
+  if (mt_tilemap_world_to_cell(map, (MtVec2){2.5f, 2.5f}, &cell) !=
+          MT_SUCCESS ||
+      cell.column != 1 || cell.row != 1)
+    return 1;
   printf("mathot %s\n", mt_version());
 #ifdef MATHOT_HAS_GRAPHICS
   if (mt_renderer_stats(NULL).frames)
