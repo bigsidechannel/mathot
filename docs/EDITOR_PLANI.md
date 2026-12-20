@@ -254,14 +254,28 @@ dönüşü doğruladı.
 - Kaydetme sırasında kontrollü kesinti oluştur. Son geçerli sürümü aç ve kurtarma seçimini sına.
 - Eski proje örneğini yedekle, taşı ve önceki sürüme dönüşü doğrula.
 
-### [#56 · Editör adayını gerçek kullanım ve performans testinden geçir](https://github.com/bigsidechannel/mathot/issues/56)
+### [#56 · Editör adayını gerçek kullanım ve performans testinden geçir](https://github.com/bigsidechannel/mathot/issues/56) (tamamlandı)
+
+[Performans ölçümü](../scripts/studyo-performans.py) ve
+[PERFORMANS.md](PERFORMANS.md) ile küçük (`8` nesne) ve büyük (`256`
+nesne) sahnelerde Fedora 45 (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve
+Windows Server 2022 (Mesa llvmpipe, CI `50662681239`) ölçümleri tüm
+eşikleri geçti; Windows'ta `rename()` hatası `SDL_RenamePath` ile
+giderildi. Kullanıcı onayıyla fiziksel Windows GPU sınırı not edilerek
+dağıtım kararı tamamlandı.
 
 Önce [#55](https://github.com/bigsidechannel/mathot/issues/55) tamamlanır.
 
 - Küçük ve büyük sahnelerde açılış, seçim, kaydetme, bellek ve kare süresini ölç. Önceden kararlaştırılmış sınırlarla karşılaştır.
 - Linux ve Windows sonuçlarını aygıtlarıyla kaydet. Açık hataları, geçiş adımlarını ve dağıtım kararını kullanıcıyla değerlendir.
 
-### [#57 · Sonraki dönemin önceliklerini kanıtlarla belirle](https://github.com/bigsidechannel/mathot/issues/57)
+### [#57 · Sonraki dönemin önceliklerini kanıtlarla belirle](https://github.com/bigsidechannel/mathot/issues/57) (tamamlandı)
+
+20 Aralık 2026 tarihinde kullanıcı onayıyla sonraki dönem yönü olarak
+**2D üretim araçları (`#68`–`#73`)** seçildi; isteğe bağlı ECS, 3B
+editör ve eklenti desteği bu aşama sonrasına bırakıldı. İlk ölçülebilir
+deney #68–#73 zinciriyle iki sahneli 2D üretim akışını gerçek editör ve
+iki platformda doğrulamaktır.
 
 Önce [#56](https://github.com/bigsidechannel/mathot/issues/56) tamamlanır.
 

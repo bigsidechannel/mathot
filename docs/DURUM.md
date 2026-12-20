@@ -4,16 +4,24 @@
 
 ## Sıradaki iş
 
-[#56 · Editör adayını gerçek kullanım ve performans testinden geçir](https://github.com/bigsidechannel/mathot/issues/56)
-[Plan 6](https://github.com/bigsidechannel/mathot/milestone/25) kapsamında.
-Önkoşul [#55](https://github.com/bigsidechannel/mathot/issues/55) kapandı.
-Linux (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve Windows Server 2022
-(Mesa llvmpipe, koşu `50662681239`) küçük (`8` nesne) ve büyük (`256`
-nesne) sahne performans ölçümleri tamamlandı ve tüm eşikleri geçti
-([PERFORMANS.md](PERFORMANS.md)). Açık sınırlar, geçiş adımları ve
-dağıtım kararı kullanıcı değerlendirmesi bekliyor; ardından
-[#57](https://github.com/bigsidechannel/mathot/issues/57) ile sonraki
-dönem öncelikleri kullanıcı kararıyla belirlenecek.
+[#68 · Panel boyutlarını değiştir, düzeni sakla ve sıfırla](https://github.com/bigsidechannel/mathot/issues/68)
+kapsamında. Önkoşul [#57](https://github.com/bigsidechannel/mathot/issues/57)
+kapandı (kullanıcı onayıyla 2D üretim araçları seçildi). Sıradaki
+adımda sahne, ağaç, özellikler ve raf panellerinin iki boyutta
+boyutlandırılması, düzenin saklanıp yeniden başlatmada yüklenmesi,
+daraltmada seçim/odak korunumu ve bozuk/taşan düzende tek işlemle
+varsayılana sıfırlama eklenecek.
+
+## Karar ve ölçüm · #56 ve #57
+
+- **#56:** Linux (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve Windows
+  Server 2022 (Mesa llvmpipe, CI `50662681239`) küçük (`8` nesne) ve
+  büyük (`256` nesne) sahne ölçümleri tüm eşikleri geçti
+  ([PERFORMANS.md](PERFORMANS.md)). Fiziksel Windows GPU sınırı not
+  edilerek kullanıcı onayıyla tamamlandı.
+- **#57:** Kullanıcı onayıyla sonraki dönem için **2D üretim araçları
+  (`#68`–`#73`)** seçildi; isteğe bağlı ECS, 3B editör ve eklenti desteği
+  ertelendi. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #67
 
