@@ -4,10 +4,148 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int run_project_mode(const char *project_dir, int smoke_frames) {
+  char proj_file[1024];
+  if (SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
+                   project_dir) >= (int)sizeof(proj_file)) {
+    fprintf(stderr, "Hata: Proje yolu cok uzun.\n");
+    return EXIT_FAILURE;
+  }
+  FILE *check = fopen(proj_file, "r");
+  if (!check) {
+    fprintf(stderr,
+            "Hata: Proje dosyasi bulunamadi (%s).\n"
+            "Cozum: Paketi oyna.sh/oyna.bat ile acin veya --project ile "
+            "project.mtproj iceren klasoru verin.\n",
+            proj_file);
+    return EXIT_FAILURE;
+  }
+  fclose(check);
+
+  const uint32_t width = 960;
+  const uint32_t height = 600;
+  MtWindow *window = NULL;
+  Studio s = {.drag_asset = -1, .field = -1, .edit_field = -1, .sky = true};
+  if (mt_editor_app_init(&s.app, width, height) != MT_SUCCESS ||
+      mt_window_create((MtWindowConfig){"mathot   ·   Oyun", width, height},
+                       &window) != MT_SUCCESS ||
+      mt_renderer_create(window, &s.renderer) != MT_SUCCESS) {
+    fprintf(stderr,
+            "Hata: Pencere veya Vulkan cizici baslatilamadi.\n"
+            "Cozum: Vulkan 1.2+ surucusunun ve SDL3 kutuphanesinin kurulu "
+            "oldugunu dogrulayin.\n");
+    mt_editor_app_shutdown(&s.app);
+    if (s.renderer)
+      mt_renderer_destroy(s.renderer);
+    if (window)
+      mt_window_destroy(window);
+    return EXIT_FAILURE;
+  }
+  if (!studio_load(&s)) {
+    fprintf(stderr, "Hata: Paket verisi (editor-data) eksik veya bozuk.\n"
+                    "Cozum: Arsivi tam cikarin ve editor-data klasorunu "
+                    "mathot-player ile ayni dizinde tutun.\n");
+    studio_unload(&s);
+    mt_editor_app_shutdown(&s.app);
+    mt_renderer_destroy(s.renderer);
+    mt_window_destroy(window);
+    return EXIT_FAILURE;
+  }
+
+  MtEditorProject proj = {0};
+  MtEditorScene loaded = {0};
+  mt_editor_scene_init(&loaded);
+  char scene_file[1024] = {0};
+  bool ok = mt_editor_project_open(project_dir, &proj) == MT_SUCCESS &&
+            SDL_snprintf(scene_file, sizeof(scene_file), "%s/%s", project_dir,
+                         proj.main_scene) < (int)sizeof(scene_file) &&
+            mt_editor_scene_load(scene_file, &loaded) == MT_SUCCESS;
+  if (ok) {
+    SDL_strlcpy(s.project_dir, project_dir, sizeof(s.project_dir));
+    SDL_strlcpy(s.scene_path, scene_file, sizeof(s.scene_path));
+    s.project = proj;
+    s.has_project = true;
+    mt_editor_scene_free(&s.app.scene);
+    s.app.scene = loaded;
+    s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
+    studio_reload_assets(&s);
+    if (studio_tiles_load(&s.tiles, scene_file) == -1 ||
+        studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,
+                          &s.studio_rule_count) == -1) {
+      ok = false;
+    } else {
+      studio_tiles_sync(&s);
+      studio_fx_load(&s.fx, scene_file);
+      studio_anim_load(&s.timeline, scene_file);
+    }
+  } else {
+    mt_editor_scene_free(&loaded);
+  }
+  if (!ok) {
+    fprintf(stderr,
+            "Hata: Proje veya sahne yuklenemedi (%s).\n"
+            "Cozum: project/ altindaki sahne ve assets dosyalarinin "
+            "eksiksiz oldugunu kontrol edin.\n",
+            project_dir);
+  }
+  if (ok) {
+    s.home_zoom = fminf((float)width / 16.0f, (float)height / 9.0f);
+    s.app.camera = (MtCamera2){.zoom = s.home_zoom};
+    ok = mt_editor_app_command(&s.app, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS;
+  }
+
+  int frames = 0;
+  bool running = true;
+  const MtRect full = {0, 0, (float)width, (float)height};
+  while (ok && running) {
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+      if (ev.type == SDL_EVENT_QUIT ||
+          ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
+          (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE))
+        running = false;
+    }
+    if (!running)
+      break;
+    const bool *keys = SDL_GetKeyboardState(NULL);
+    const int dx = (keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT] ? 1 : 0) -
+                   (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT] ? 1 : 0);
+    const int dy = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP] ? 1 : 0) -
+                   (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN] ? 1 : 0);
+    ok = studio_sim_step(&s.app, 16666667ULL, dx, dy) &&
+         studio_draw_scene_only(&s, &s.app.preview.runtime, full) &&
+         mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
+             MT_SUCCESS;
+    ++frames;
+    if (smoke_frames > 0 && frames >= smoke_frames)
+      break;
+    SDL_Delay(16);
+  }
+  if (ok) {
+    printf("PLAYER_PROJECT_OK nodes=%zu rules=%d frames=%d score=%lld\n",
+           s.app.preview.runtime.count, s.studio_rule_count, frames,
+           (long long)s.app.preview_score);
+    fflush(stdout);
+  }
+  studio_unload(&s);
+  mt_editor_app_shutdown(&s.app);
+  mt_renderer_destroy(s.renderer);
+  mt_window_destroy(window);
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 3 && strcmp(argv[1], "--project") == 0) {
+    int smoke_frames = 0;
+    if (argc >= 5 && strcmp(argv[3], "--smoke-frames") == 0)
+      smoke_frames = atoi(argv[4]);
+    return run_project_mode(argv[2], smoke_frames);
+  }
   if (argc != 6) {
     fprintf(stderr,
-            "Kullanim: mathot-player <scene> <input> <state> <w> <h>\n");
+            "Kullanim: mathot-player --project <proje_dizini> [--smoke-frames "
+            "N]\n"
+            "      veya mathot-player <scene> <input> <state> <w> <h>\n");
     return EXIT_FAILURE;
   }
   const uint32_t width = (uint32_t)atoi(argv[4]);

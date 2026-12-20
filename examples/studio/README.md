@@ -337,3 +337,26 @@ python3 scripts/studyo-ornek.py build-gpu/mathot-editor
 [Kodsuz örnek testi](nocode_test.c) Fedora 45 X11 üzerinde RTX 5070
 Laptop ve llvmpipe ile geçti (`max_x=0.500 final_x=-1.700 audio=1
 score=10 restarts=1`). Gerçek ses çıkışı ve Windows sınanmadı.
+
+## Bağımsız oyun paketi kontrolü
+
+#54 ile [paketleyici](../../scripts/oyun-paketle.py) bir kullanıcı
+projesini Linux (`.tar.gz` + `oyna.sh`) ve Windows (`.zip` + `oyna.bat`
++ `SDL3.dll`) için bağımsız arşive dönüştürür; [mathot-player](../player.c)
+`--project <dizin>` kipiyle projeyi kaynak ağacı ve editör olmadan
+çalıştırır. Her pakette `VERSION.txt`, `LICENSES/third_party.md`,
+`editor-data/`, `project/` ve `.sha256` bulunur; eksik bağımlılıkta
+kullanıcıya Türkçe düzeltme mesajı verilir.
+
+```sh
+python3 scripts/studyo-paket.py build-gpu/mathot-editor build-gpu/mathot-player \
+  --win-player build-windows-gpu/cross/mathot-player.exe \
+  --win-sdl-dll build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll
+```
+
+[Paket kontrolü](../../scripts/studyo-paket.py) Fedora 45 X11 üzerinde
+RTX 5070 Laptop ve llvmpipe ile geçti (`PLAYER_PROJECT_OK nodes=2
+rules=4 frames=5 score=0 missing_dep_rc=3`, Windows `.zip` içeriği ve
+`.sha256` doğrulandı). Fiziksel Windows GPU makinesi sınanmadı; Windows
+temiz sistem çalıştırması `.github/workflows/windows-gpu.yml` içindeki
+`windows-2022` (llvmpipe) akışıyla doğrulanır.

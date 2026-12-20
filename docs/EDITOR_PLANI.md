@@ -228,7 +228,13 @@ restarts=1`) doğrulandı.
 
 **Aşama sonunda** örneği iki platforma dağıt ve sonraki kapsamı ölçümlerle belirle.
 
-### [#54 · Editörden Linux ve Windows için çalıştırılabilir paket üret](https://github.com/bigsidechannel/mathot/issues/54)
+### [#54 · Editörden Linux ve Windows için çalıştırılabilir paket üret](https://github.com/bigsidechannel/mathot/issues/54) (tamamlandı)
+
+[Paketleyici](../scripts/oyun-paketle.py) ve [paket kontrolü](../scripts/studyo-paket.py)
+#53 örneğini Linux (`.tar.gz` + `oyna.sh`) ve Windows (`.zip` +
+`oyna.bat` + `SDL3.dll`) için bağımsız paketledi; varlıklar, lisanslar,
+`VERSION.txt`, kaynak ağacı olmadan temiz dizinde çalıştırma ve eksik
+bağımlılık uyarısı doğrulandı.
 
 Önce [#53](https://github.com/bigsidechannel/mathot/issues/53) tamamlanır.
 

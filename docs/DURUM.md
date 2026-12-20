@@ -4,13 +4,25 @@
 
 ## Sıradaki iş
 
-[#54 · Editörden Linux ve Windows için çalıştırılabilir paket üret](https://github.com/bigsidechannel/mathot/issues/54)
+[#55 · Otomatik kayıt, kurtarma ve eski proje geçişini sına](https://github.com/bigsidechannel/mathot/issues/55)
 [Plan 6](https://github.com/bigsidechannel/mathot/milestone/25) kapsamında.
-Önkoşul [#53](https://github.com/bigsidechannel/mathot/issues/53).
-Plan 5 tamamlandı. Sıradaki adımda editörden/paketleyiciden bağımsız
-oyun paketi (`mathot-player` + proje dosyaları + lisanslar + sürüm
-bilgisi) üretilip kaynak dizini olmadan boş dizinde çalıştırılacak;
-eksik bağımlılıkta kullanıcıya anlaşılır düzeltme yolu gösterilecek.
+Önkoşul [#54](https://github.com/bigsidechannel/mathot/issues/54).
+Sıradaki adımda kaydetme sırasında kontrollü kesinti ile son geçerli
+sürümün açılması, otomatik kayıt kurtarma seçimi ve eski proje
+yedekleme/taşıma/geri dönüş akışı doğrulanacak.
+
+## Kaynak ağacı · #54
+
+[Bağımsız oyun paketi kontrolü](../examples/studio/README.md) Fedora 45
+X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti. #53 örneği
+`scripts/oyun-paketle.py` ile Linux (`.tar.gz` + `oyna.sh`) ve Windows
+(`.zip` + `oyna.bat` + `SDL3.dll`) hedeflerinde paketlendi; `VERSION.txt`,
+`LICENSES/third_party.md`, proje varlıkları, boş dizinde kaynak ağacı ve
+editör olmadan çalıştırma (`PLAYER_PROJECT_OK nodes=2 rules=4 frames=5`)
+ve eksik `editor-data` uyarısı (`missing_dep_rc=3`) doğrulandı. Windows
+çalıştırması `.github/workflows/windows-gpu.yml` (`windows-2022` llvmpipe)
+akışıyla sınanır; fiziksel Windows GPU sınanmadı. Genel C23 API
+değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #53
 

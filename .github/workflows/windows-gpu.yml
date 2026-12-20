@@ -13,9 +13,34 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y glslc ninja-build
       - run: bash scripts/windows-gpu.sh
+      - name: Windows editör ve oyuncu ikililerini paketle
+        run: |
+          python3 -c "
+          from pathlib import Path
+          import zipfile
+          with zipfile.ZipFile('build-windows-gpu/mathot-windows-studio.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+            zf.write('build-windows-gpu/cross/mathot-editor.exe', 'mathot-editor.exe')
+            zf.write('build-windows-gpu/cross/mathot-player.exe', 'mathot-player.exe')
+            zf.write('build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll', 'SDL3.dll')
+            for p in sorted(Path('assets/editor').rglob('*')):
+              if p.is_file():
+                zf.write(p, Path('editor-data') / p.relative_to('assets/editor'))
+            for p in sorted(Path('tests/fixtures').rglob('*')):
+              if p.is_file():
+                zf.write(p, Path('fixtures') / p.relative_to('tests/fixtures'))
+            zf.write('scripts/oyun-paketle.py', 'scripts/oyun-paketle.py')
+            zf.write('VERSION', 'VERSION')
+            zf.write('third_party/README.md', 'third_party/README.md')
+          "
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: build-windows-gpu/mathot-windows-gpu.zip
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mathot-windows-studio.zip
+          path: build-windows-gpu/mathot-windows-studio.zip
           archive: false
           if-no-files-found: error
 
@@ -28,6 +53,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mathot-windows-gpu.zip
+          skip-decompress: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mathot-windows-studio.zip
           skip-decompress: true
       - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         id: msys
@@ -62,6 +91,30 @@ jobs:
                 $report -notmatch '(?m)^92% tests passed, 1 tests failed out of 13\r?$') {
               Get-Content gpu-details.txt
               throw 'Yalnız donanım koşulunun reddedilmesi bekleniyordu'
+            }
+            # Bağımsız Windows oyun paketini temiz klasörde çalıştır ve eksik bağımlılığı sına
+            $env:SDL_AUDIO_DRIVER = 'dummy'
+            Expand-Archive ..\mathot-windows-studio.zip ..\studio_kit
+            $studio = (Resolve-Path ..\studio_kit).Path
+            $proj = Join-Path $studio 'ornek-proje'
+            $dist = Join-Path $studio 'dist'
+            $clean = Join-Path $studio 'temiz-oyun'
+            & "$studio\mathot-editor.exe" --test-nocode-build $proj "$studio\fixtures\images\red.png" "$studio\fixtures\images\green.png" "$studio\fixtures\audio\tone.wav"
+            if ($LASTEXITCODE -ne 0) { throw 'Windows editör örnek proje oluşturamadı' }
+            python "$studio\scripts\oyun-paketle.py" --target windows --project $proj --player "$studio\mathot-player.exe" --editor-data "$studio\editor-data" --sdl-dll "$studio\SDL3.dll" --out $dist --name kodsuz-ornek
+            if ($LASTEXITCODE -ne 0) { throw 'Windows oyun paketi üretilemedi' }
+            $zip = Get-ChildItem "$dist\kodsuz-ornek-*-windows-x86_64.zip" | Select-Object -First 1
+            Expand-Archive $zip.FullName $clean
+            $pkg = Get-ChildItem $clean -Directory | Select-Object -First 1
+            $out = & "$($pkg.FullName)\oyna.bat" --smoke-frames 5
+            if ($LASTEXITCODE -ne 0 -or ($out -join "`n") -notmatch 'PLAYER_PROJECT_OK') {
+              Write-Host ($out -join "`n")
+              throw 'Windows temiz paket çalıştırılamadı'
+            }
+            Remove-Item -Recurse -Force "$($pkg.FullName)\editor-data"
+            $bad = & "$($pkg.FullName)\oyna.bat" --smoke-frames 5 2>&1
+            if ($LASTEXITCODE -eq 0 -or ($bad -join "`n") -notmatch 'eksik') {
+              throw 'Windows eksik bağımlılık uyarısı üretilmedi'
             }
           } finally {
             Remove-ItemProperty $drivers -Name $manifest
