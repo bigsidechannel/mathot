@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- #25 İsteğe bağlı `mt_window_poll_with_repeat` ile tek kuyrukta tuş
+  tekrarlarını ayırt etme eklendi. Mevcut `mt_window_poll` ve sabit
+  adım davranışları korundu.
+
 - #28 UNIX dosya paketinin asenkron yükleme için gereken Threads
   bağımlılığını ses kapalıyken de bulması sağlandı. Düzeltme
   ilk platform kararlılığı sürümüne dahil edilecek.

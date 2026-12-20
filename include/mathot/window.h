@@ -53,10 +53,21 @@ MtResult mt_window_create(MtWindowConfig config, MtWindow **out);
  */
 void mt_window_destroy(MtWindow *window);
 
-/** @brief Beklemeden sıradaki olayı çağırana kopyalar. Geçerli pencere ve
- * çıkış gerekir. Olay yoksa veya NULL girdide false döner, çıktı korunur.
+/** @brief Sıradaki olayı beklemeden kopyalar. Otomatik tuş tekrarlarını
+ * süzer. Olay yoksa veya NULL girdide false döner, çıktı korunur.
  */
 bool mt_window_poll(MtWindow *window, MtEvent *out);
+
+/**
+ * @brief Ana iş parçacığında aynı kuyruktan otomatik tekrarları da okur.
+ * @param window Uygulamanın açık penceresi.
+ * @param out Başarıda zaman damgalı olayın değer kopyasını alır.
+ * @param repeated Başarıda yalnız yinelenen MT_EVENT_KEY_DOWN için true.
+ * NULL verilirse mt_window_poll gibi otomatik tekrarlar süzülür.
+ * @return Olay alındıysa true. Olay yoksa veya window ya da out NULL ise
+ * false döner, iki çıktı da korunur. Aynı kuyruk için tek okuyucu kullan.
+ */
+bool mt_window_poll_with_repeat(MtWindow *window, MtEvent *out, bool *repeated);
 
 /** @brief Geçerli pencere için pozitif pencere birimleriyle boyut ister.
  * MT_SUCCESS isteğin kabulüdür. Sonuç eşzamansızdır. Geçersiz girdi veya

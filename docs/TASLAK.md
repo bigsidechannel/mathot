@@ -52,6 +52,8 @@ kontrolü otomatik çalışacak. [Uygulama ve belgeleme kuralları](GELISTIRME.m
 Örnek olarak bir karede fizik adımı gerçekleşmezse tek basışın bir sonraki
 adıma ulaşması gerekir. Tek basış ile basılı tutma ayrımı bu yüzden önemlidir.
 [Fizik adımının süresini](../src/input/README.md) çağıran seçer.
+[Pencere kuyruğu](../src/platform/README.md) otomatik tekrarı varsayılan
+olarak eler. Ayrı çağrıyla istenen tekrar bilgisini uygulama değerlendirir.
 [Sahne yöneticisi](../src/scene/README.md) geçişi adımlar arasında
 yapar. Yeni sahne hazır olunca eskisini bırakır. [Oyun arayüzü](../src/ui/README.md)
 seçimi fizik adımında günceller ve panelleri ekran pikseliyle çizer. Ayarlarda [tomlc17](../src/filesystem/README.md) kullanılır.

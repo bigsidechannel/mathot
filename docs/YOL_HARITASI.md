@@ -182,6 +182,10 @@ ve [değişen RGBA8 dokuları #26](https://github.com/bigsidechannel/mathot/issu
 için mevcut API davranışını koruyan ölçüm ve doğrulamaları onayladı.
 Oyun alt modülü v0.5.0 olarak kalır.
 
+[#25 denemesinde](../src/platform/README.md) tek olay okuyucusu 18
+tekrarı ayırt etti. Varsayılan çağrı 12 basış ve bırakma olayını korudu.
+Boşluk ve Enter basılı tutulduğunda ek onay oluşmadı.
+
 [Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
 kullanıcı kararıyla #22 içinden ayrıldı. 0.9.0 ve 1.0.0'ın kapanışından
 bağımsızdır. Windows'ta Vulkan donanım desteği henüz doğrulanmadı.

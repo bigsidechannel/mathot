@@ -44,3 +44,7 @@ görüntü hızındaki her adımını karşılaştırır. [Test](../../tests/inp
 çalıştır. Boşluk ve Enter aynı onay sayacını ilerletir. Ekransız
 `ctest --test-dir build-sdl -R example.actions --output-on-failure`
 iki tuşu SDL kuyruğuna gönderir ve iki onay bekler.
+
+[Pencere tekrar testi](../platform/README.md) otomatik tekrarı tek
+okuyucuyla ayırt eder. Basılı bir tuşun yinelenen olayları eşleyiciye
+de iletilse bile yeni fizik basışı oluşmaz.

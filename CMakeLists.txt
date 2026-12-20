@@ -159,6 +159,16 @@ if(MATHOT_GRAPHICS)
   endif()
 endif()
 
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND (MATHOT_CHECK_SDL OR MATHOT_GRAPHICS))
+  mathot_test(platform window_repeat)
+  if(NOT MATHOT_GRAPHICS)
+    # Ekransız SDL denetiminde platform kodunu yalnız test programına bağla.
+    target_sources(mathot_window_repeat_test PRIVATE src/platform/window.c)
+  endif()
+  target_link_libraries(mathot_window_repeat_test PRIVATE SDL3::SDL3)
+  set_tests_properties(platform.window_repeat PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy" TIMEOUT 10)
+endif()
+
 option(MATHOT_FILES "Build the virtual filesystem and TOML reader" OFF)
 if(MATHOT_FILES)
   set(toml_url https://raw.githubusercontent.com/cktan/tomlc17/R261116/src)

@@ -65,3 +65,38 @@ okur ve çiziciyi kapattıktan sonra pencereyi bırakır. Modül SDL video
 başvurusunu dengeler. Diğer SDL alt sistemlerine sahip değildir.
 Boyut isteği pencere birimi, MT_EVENT_RESIZE sonucu piksel cinsindendir.
 Tuş damgaları ve mt_time_ns aynı SDL zaman tabanını kullanır.
+
+## Tek kuyruğa bağlı tuş tekrarları
+
+`mt_window_poll` otomatik tekrarı süzer. Okları basılı tutarak menüde
+ilerlemek isteyen uygulama aynı döngüde `mt_window_poll_with_repeat`
+kullanabilir. `MtEvent` yapısı ve tuş kodları değişmez. Tekrar damgası
+SDL'den gelir, motor kendi zamanlayıcısıyla tekrar üretmez.
+
+```c
+MtEvent event;
+bool repeated;
+while (mt_window_poll_with_repeat(window, &event, &repeated)) {
+  if (repeated) {
+    /* Yalnız tekrarlanması istenen eylemi işle. */
+    continue;
+  }
+  /* Normal tuş, boyut ve kapatma olaylarını burada işle. */
+}
+```
+
+Tekrar adresi NULL ise eski süzme davranışı geçerlidir. Uygulama aynı
+kuyruğu ayrıca SDL üzerinden okumamalı. Tekrarları [sabit adım](../input/README.md)
+kuyruğuna eklemek gerekmez. İlk basışı ve bırakmayı iletmek yeterlidir.
+
+[#25 testi](../../tests/window_repeat.c) gerçek SDL olay kuyruğuna dört
+ok, Boşluk ve Enter için ayrı ayrı basış, üç tekrar ve bırakma gönderir.
+Olay sayısı varsayılan okuyucuda 12, tekrarlar açıkken 30 oldu. 18 tekrar
+zaman damgasıyla ayrıldı. Her tuş 10 ms'lik beş fizik adımında toplam bir
+basış üretti. Yabancı pencere, boş tarama kodu, NULL ve kapatma da sınandı.
+Bu deneme işletim sisteminin tekrar hızı ayarını ölçmez.
+
+Fedora 45, SDL 3.4.22, GCC Debug 17/17, Release 16/16, Clang ASan ve
+UBSan 17/17 geçti. `ctest --test-dir build-sdl -R platform.window_repeat
+--repeat until-fail:100` ile Release'te 100 tur geçti. Grafik açık ve
+kapalı derlemeler aynı pencere kodunu sınar.

@@ -42,18 +42,25 @@ void mt_window_destroy(MtWindow *window) {
 }
 
 bool mt_window_poll(MtWindow *window, MtEvent *out) {
+  return mt_window_poll_with_repeat(window, out, NULL);
+}
+
+bool mt_window_poll_with_repeat(MtWindow *window, MtEvent *out,
+                                bool *repeated) {
   if (!window || !out)
     return false;
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
+    bool repeat = false;
     MtEvent next = {.time_ns = event.common.timestamp};
     if (event.type == SDL_EVENT_QUIT) {
       next.type = MT_EVENT_CLOSE;
     } else if (event.type == SDL_EVENT_KEY_DOWN ||
                event.type == SDL_EVENT_KEY_UP) {
-      if (event.key.windowID != window->id || event.key.repeat ||
-          !event.key.scancode)
+      if (event.key.windowID != window->id || !event.key.scancode ||
+          (event.key.repeat && (!repeated || !event.key.down)))
         continue;
+      repeat = event.key.repeat;
       next.type = event.key.down ? MT_EVENT_KEY_DOWN : MT_EVENT_KEY_UP;
       next.key = event.key.scancode;
     } else {
@@ -81,6 +88,8 @@ bool mt_window_poll(MtWindow *window, MtEvent *out) {
       }
     }
     *out = next;
+    if (repeated)
+      *repeated = repeat;
     return true;
   }
   return false;

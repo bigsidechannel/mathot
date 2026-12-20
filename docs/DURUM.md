@@ -66,8 +66,8 @@ Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
 1. [Ses kapalı paket hatası #28](https://github.com/bigsidechannel/mathot/issues/28)
    düzeltildi. [Üç Release paketi](DAGITIM.md) bağımsız C23 tüketicisiyle
    geçti. Ses kapalı paket CI'da ayrıca denetleniyor.
-2. [Tuş tekrarı #25](https://github.com/bigsidechannel/mathot/issues/25) ve
-   [doku ölçümü #26](https://github.com/bigsidechannel/mathot/issues/26)
+2. [Tuş tekrarı #25](../src/platform/README.md) için ayrı okuma çağrısı
+   ve tek basış regresyonu eklendi. [Doku ölçümü #26](https://github.com/bigsidechannel/mathot/issues/26)
    onaylandı. Mevcut API davranışını ve oyun alt modülünü koru.
 3. #22 ve 0.9.0 tamamlanınca [#24](https://github.com/bigsidechannel/mathot/issues/24)
    için geriye uyumluluğu ve eski tüketicilerin geçişini doğrula.
