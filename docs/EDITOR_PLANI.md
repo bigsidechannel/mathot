@@ -147,7 +147,11 @@ sıfır durum farkı ve aynı sürücüde `<= 1/255` piksel farkı doğruladı.
 
 **Aşama sonunda** animasyon, harita, çarpışma ve efektleri kod yazmadan düzenle.
 
-### [#48 · Animasyon zaman çizelgesini #30 ile eşleştir](https://github.com/bigsidechannel/mathot/issues/48)
+### [#48 · Animasyon zaman çizelgesini #30 ile eşleştir](https://github.com/bigsidechannel/mathot/issues/48) (tamamlandı)
+
+[Animasyon kontrolü](../scripts/studyo-anim.py) kare ekleme, sıralama,
+süre değiştirme, tek seferlik/döngü önizleme, yeni süreçte yeniden açma
+ve 18 zaman örneğinde motor #30 eşleşmesini doğruladı.
 
 Önce [#47](https://github.com/bigsidechannel/mathot/issues/47) tamamlanır.
 

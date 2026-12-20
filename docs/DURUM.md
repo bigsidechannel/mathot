@@ -4,13 +4,23 @@
 
 ## Sıradaki iş
 
-[#48 · Animasyon zaman çizelgesini #30 ile eşleştir](https://github.com/bigsidechannel/mathot/issues/48)
+[#49 · Harita boyama ve çarpışma alanı düzenlemeyi birleştir](https://github.com/bigsidechannel/mathot/issues/49)
 [Plan 4](https://github.com/bigsidechannel/mathot/milestone/23) kapsamında.
-Önkoşul [#47](https://github.com/bigsidechannel/mathot/issues/47).
-Plan 3 tamamlandı. Sıradaki adımda editörde kare ekleme, sıralama, süre
-değiştirme, döngü/tek seferlik önizleme ve kaydet/yükle sonrasında
-seçili zamanlardaki karelerin #30 (`MtAnimPlayer`) ile eşleşmesi
-doğrulanacak.
+Önkoşul [#48](https://github.com/bigsidechannel/mathot/issues/48).
+Sıradaki adımda farklı katmanlarda karo boyama, silme ve geri alma,
+hücre sınırlarının #32 (`mt_tilemap_cell_bounds`) ile karşılaştırılması
+ve oynatmada temas/çarpışma sonucunun #31 (`mt_collide_aabb2`) ile
+doğrulanması gerçek editörde sınanacak.
+
+## Kaynak ağacı · #48
+
+[Animasyon zaman çizelgesi kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Alt rafta `Anim` sekmesi ile kare ekleme, sıralama (`0, 2, 1`), süre
+değiştirme (`150/200/100 ms`), `Döngü`/`Tek` önizleme ve `<sahne>.anim`
+kaydı eklendi; yeni süreçte yükleme sonrası 18 zaman örneğinde motor #30
+ile birebir eşleşti. Windows sınanmadı. Genel C23 API değişmediği için
+sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #47
 

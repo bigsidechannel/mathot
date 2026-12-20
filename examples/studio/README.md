@@ -232,3 +232,20 @@ python3 scripts/studyo-eslik.py build-gpu/mathot-editor build-gpu/mathot-player
 
 Kabul sınırı kanal başına en fazla `1/255` yuvarlama farkıdır. Ses
 karşılaştırması ve Windows sınanmadı.
+
+## Animasyon zaman çizelgesi kontrolü
+
+#48 ile alt raftaki `Anim` sekmesine kare ekleme (`+ Kare`), sıralama
+(`<`, `>`), süre değiştirme (`-ms`, `+ms`), kip seçimi (`Döngü`/`Tek`) ve
+önizleme eklendi. Sahne kaydıyla birlikte `<sahne>.anim` dosyasına
+yazılır ve yeni süreçte yeniden açılır.
+
+```sh
+python3 scripts/studyo-anim.py build-gpu/mathot-editor
+```
+
+[Animasyon testi](anim_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+llvmpipe ile geçti: 3 kare (`[0, 2, 1]`, `150/200/100 ms`), yeni süreçte
+yükleme ve 18 zaman örneğinde (`MT_ANIM_ONCE` ve `MT_ANIM_LOOP`) motor
+#30 (`mt_anim_step` / `mt_anim_current_frame`) ile birebir eşleşti.
+Windows sınanmadı.

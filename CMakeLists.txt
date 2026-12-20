@@ -194,7 +194,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/inspector.c examples/studio/history.c
       examples/studio/project_flow.c examples/studio/guard.c
       examples/studio/preview_test.c examples/studio/diag_test.c
-      examples/studio/sim.c)
+      examples/studio/anim_test.c examples/studio/sim.c)
     add_custom_target(mathot_editor_assets
       COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor" "$<TARGET_FILE_DIR:mathot_editor_app>/editor-data" VERBATIM)

@@ -38,7 +38,15 @@ typedef enum {
   PROMPT_CANCEL,
   PREVIEW_PAUSE,
   PREVIEW_STEP,
-  DIAG_JUMP
+  DIAG_JUMP,
+  ANIM_ADD,
+  ANIM_MOVE_LEFT,
+  ANIM_MOVE_RIGHT,
+  ANIM_DEC_MS,
+  ANIM_INC_MS,
+  ANIM_MODE,
+  ANIM_PLAY,
+  ANIM_SELECT
 } Action;
 
 typedef enum {
@@ -80,6 +88,10 @@ typedef struct {
   int hit_count;
   DiagEntry diags[DIAG_MAX];
   int diag_count;
+  MtEditorTimeline timeline;
+  MtAnimState anim_state;
+  bool anim_playing;
+  int anim_selected;
   int expected_density;
 } Studio;
 
@@ -105,6 +117,9 @@ bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
 bool studio_check_guard(Studio *s, int step, char **args);
 bool studio_check_preview(Studio *s, int step, const char *wav_path);
 bool studio_check_diag(Studio *s, int step, const char *secret_token);
+bool studio_check_anim(Studio *s, int step, bool reload);
+bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path);
+bool studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 #endif

@@ -478,6 +478,41 @@ static void browser(Studio *s) {
   SDL_snprintf(diag_label, sizeof(diag_label), "Tanı %d", s->diag_count);
   button(s, area(357, y + 10, 74, 26), FILTER, 3, -1, diag_label,
          s->filter == 3);
+  button(s, area(437, y + 10, 58, 26), FILTER, 4, -1, "Anim", s->filter == 4);
+  if (s->filter == 4) {
+    button(s, area(14, y + 44, 68, 26), ANIM_ADD, 0, -1, "+ Kare", false);
+    button(s, area(88, y + 44, 32, 26), ANIM_MOVE_LEFT, 0, -1, "<", false);
+    button(s, area(124, y + 44, 32, 26), ANIM_MOVE_RIGHT, 0, -1, ">", false);
+    button(s, area(164, y + 44, 46, 26), ANIM_DEC_MS, 0, -1, "-ms", false);
+    button(s, area(214, y + 44, 48, 26), ANIM_INC_MS, 0, -1, "+ms", false);
+    button(s, area(270, y + 44, 68, 26), ANIM_MODE, 0, -1,
+           s->timeline.mode == MT_ANIM_LOOP ? "Döngü" : "Tek",
+           s->timeline.mode == MT_ANIM_LOOP);
+    button(s, area(344, y + 44, 68, 26), ANIM_PLAY, 0, -1,
+           s->anim_playing ? "Dur" : "Oynat", s->anim_playing);
+    if (!s->timeline.count) {
+      label(s, 18, y + 108, 0, DIM, "Kare eklemek için + Kare tıklayın.", 320);
+      return;
+    }
+    const int cols = SDL_max(1, (int)((w - 28) / 86));
+    for (size_t j = 0; j < s->timeline.count && (int)j < cols; ++j) {
+      const MtAnimFrame f = s->timeline.frames[j];
+      const MtRect card = area(14 + (float)j * 86, y + 80, 80, 74);
+      const bool hover = hot(s, card, ANIM_SELECT, (int)j);
+      const bool active = s->anim_playing && s->anim_state.current == j;
+      const bool sel = (int)j == s->anim_selected;
+      pill(s, card, active ? SELECTED : hover ? HOVER : BAR);
+      if (sel || active)
+        border(s, card, active ? GOLD : ACCENT);
+      char t1[24], t2[24];
+      SDL_snprintf(t1, sizeof(t1), "Kare %u", f.frame_index);
+      SDL_snprintf(t2, sizeof(t2), "%llu ms",
+                   (unsigned long long)(f.duration_ns / UINT64_C(1000000)));
+      label(s, card.x + 8, card.y + 24, 1, active ? GOLD : LIGHT, t1, 68);
+      label(s, card.x + 8, card.y + 50, 0, DIM, t2, 68);
+    }
+    return;
+  }
   if (s->filter == 3) {
     if (!s->diag_count) {
       label(s, 22, y + 88, 0, DIM, "Önizleme tanısı temiz.", 340);
@@ -499,10 +534,10 @@ static void browser(Studio *s) {
     }
     return;
   }
-  if (w >= 640)
-    label(s, 444, y + 23, 0, DIM,
-          w < 860 ? "PNG/WAV bırak" : "PNG veya WAV dosyasını buraya bırak",
-          w - 552);
+  if (w >= 720)
+    label(s, 508, y + 23, 0, DIM,
+          w < 920 ? "PNG/WAV bırak" : "PNG veya WAV dosyasını buraya bırak",
+          w - 616);
   const int columns = (int)((w - 20) / 118);
   int indices[LIB_MAX], count = 0;
   for (int i = 0; i < s->count; ++i)

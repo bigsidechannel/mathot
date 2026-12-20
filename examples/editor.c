@@ -275,6 +275,7 @@ static bool save_current(Studio *s) {
     }
     s->opened = true;
     mark_clean(s);
+    studio_anim_save(&s->timeline, s->scene_path);
     studio_status(s, "Proje sahnesi kaydedildi.");
     return true;
   }
@@ -291,6 +292,7 @@ static bool save_current(Studio *s) {
   }
   s->opened = true;
   mark_clean(s);
+  studio_anim_save(&s->timeline, s->app.save_path);
   studio_status(
       s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
   return true;
@@ -299,8 +301,12 @@ static bool save_current(Studio *s) {
 static bool load_current(Studio *s) {
   if (s->app.playing)
     return false;
-  if (s->has_project)
-    return studio_open_project(s, s->project_dir);
+  if (s->has_project) {
+    const bool ok = studio_open_project(s, s->project_dir);
+    if (ok)
+      studio_anim_load(&s->timeline, s->scene_path);
+    return ok;
+  }
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
     studio_status(
         s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
@@ -308,6 +314,7 @@ static bool load_current(Studio *s) {
   }
   s->opened = true;
   s->row = 0;
+  studio_anim_load(&s->timeline, s->app.save_path);
   mark_clean(s);
   for (size_t i = 0; i < s->app.scene.count; ++i)
     if (!studio_find(s, s->app.scene.nodes[i].asset))
@@ -705,6 +712,64 @@ static void activate(Studio *s, Hit h) {
           break;
         }
       }
+    }
+    break;
+  case ANIM_ADD: {
+    const MtAnimFrame f = {.frame_index = (uint32_t)s->timeline.count,
+                           .duration_ns = UINT64_C(100000000)};
+    if (mt_editor_timeline_add(&s->timeline, f) == MT_SUCCESS) {
+      s->anim_selected = (int)s->timeline.count - 1;
+      studio_status(s, "Animasyon karesi eklendi.");
+    }
+    break;
+  }
+  case ANIM_SELECT:
+    if (i >= 0 && (size_t)i < s->timeline.count)
+      s->anim_selected = i;
+    break;
+  case ANIM_MOVE_LEFT:
+    if (s->anim_selected > 0 && (size_t)s->anim_selected < s->timeline.count) {
+      const MtAnimFrame tmp = s->timeline.frames[s->anim_selected - 1];
+      s->timeline.frames[s->anim_selected - 1] =
+          s->timeline.frames[s->anim_selected];
+      s->timeline.frames[s->anim_selected] = tmp;
+      --s->anim_selected;
+    }
+    break;
+  case ANIM_MOVE_RIGHT:
+    if (s->anim_selected >= 0 &&
+        (size_t)(s->anim_selected + 1) < s->timeline.count) {
+      const MtAnimFrame tmp = s->timeline.frames[s->anim_selected + 1];
+      s->timeline.frames[s->anim_selected + 1] =
+          s->timeline.frames[s->anim_selected];
+      s->timeline.frames[s->anim_selected] = tmp;
+      ++s->anim_selected;
+    }
+    break;
+  case ANIM_DEC_MS:
+    if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count) {
+      uint64_t *d = &s->timeline.frames[s->anim_selected].duration_ns;
+      if (*d > UINT64_C(50000000))
+        *d -= UINT64_C(50000000);
+    }
+    break;
+  case ANIM_INC_MS:
+    if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count)
+      s->timeline.frames[s->anim_selected].duration_ns += UINT64_C(50000000);
+    break;
+  case ANIM_MODE:
+    s->timeline.mode =
+        s->timeline.mode == MT_ANIM_LOOP ? MT_ANIM_ONCE : MT_ANIM_LOOP;
+    s->anim_playing = false;
+    break;
+  case ANIM_PLAY:
+    if (s->anim_playing) {
+      s->anim_playing = false;
+    } else if (s->timeline.count > 0) {
+      MtAnimClip clip = {0};
+      if (mt_editor_timeline_clip(&s->timeline, &clip) == MT_SUCCESS &&
+          mt_anim_init(clip, &s->anim_state) == MT_SUCCESS)
+        s->anim_playing = true;
     }
     break;
   case ASSET:
@@ -1162,6 +1227,10 @@ int main(int argc, char **argv) {
   const bool guard = argc == 4 && strcmp(argv[1], "--test-guard") == 0;
   const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
   const bool diag_test = argc == 3 && strcmp(argv[1], "--test-diag") == 0;
+  const bool anim_save = argc == 2 && strcmp(argv[1], "--test-anim-save") == 0;
+  const bool anim_reload =
+      argc == 2 && strcmp(argv[1], "--test-anim-reload") == 0;
+  const bool anim_test = anim_save || anim_reload;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1222,6 +1291,11 @@ int main(int argc, char **argv) {
         command(&s, MT_ECMD_TOGGLE_PLAY);
     }
     ok = ok && preview(&s.app, dt);
+    if (ok && s.anim_playing && s.timeline.count > 0) {
+      MtAnimClip clip = {0};
+      if (mt_editor_timeline_clip(&s.timeline, &clip) == MT_SUCCESS)
+        mt_anim_step(clip, &s.anim_state, (uint64_t)((double)dt * 1e9));
+    }
     if (ok && !mt_window_minimized(window))
       ok = studio_draw(&s) &&
            mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
@@ -1284,6 +1358,14 @@ int main(int argc, char **argv) {
       if (++frames == 8)
         break;
     }
+    if (anim_test && ok) {
+      const int anim_limit = anim_reload ? 2 : 11;
+      ok = studio_check_anim(&s, frames, anim_reload);
+      if (!ok)
+        SDL_SetError("Animasyon adımı %d başarısız", frames);
+      if (++frames == anim_limit)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1302,7 +1384,7 @@ int main(int argc, char **argv) {
       (history && frames < 20) || (proj_flow && frames < 9) ||
       (proj_reopen && frames < 3) || (guard && frames < 16) ||
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
-      (test && frames < 5))
+      (anim_test && frames < (anim_reload ? 2 : 11)) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
