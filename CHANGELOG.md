@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.29.0 — 2026-12-20
+
+Sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası
+(`include/mathot/spatial2.h`: `MtSpatialGrid2`, `mt_spatial2_init`,
+`mt_spatial2_clear`, `mt_spatial2_insert`, `mt_spatial2_query`) eklendi.
+Çoklu hücreye yayılan öğeler alan sorgusunda tekilleştirilerek döner.
+1.x genel API sözleşmesi korundu.
+
 ## 1.28.0 — 2026-12-20
 
 2D fizik genişletmeleri (`include/mathot/physics2_ext.h`) eklendi:

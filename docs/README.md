@@ -38,6 +38,7 @@
 | Erişilebilirlik profili ve renk körlüğü dönüşümü nasıl çalışır? | [accessibility modülü](../src/accessibility/README.md) |
 | Easing/tween animasyonu ve 2D kamera takibi/sarsıntı nasıl çalışır? | [tween modülü](../src/tween/README.md) |
 | Deterministik 2D gürültü ve prosedürel RGBA8 dokular nasıl üretilir? | [noise modülü](../src/noise/README.md) |
+| Broad-phase 2D uzamsal hash ızgarası nasıl çalışır? | [spatial modülü](../src/spatial/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |

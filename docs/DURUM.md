@@ -141,6 +141,10 @@ doku üreticileri (`noise.h`) eklendi.
 ile 2D çarpışma katmanı/maskesi (`mt_layers_match`), Enter/Stay/Exit
 tetikleyici bölgeleri (`MtTriggerZone2`) ve daire-doğru parçası çarpışması
 (`mt_collide_circle_segment2`, `physics2_ext.h`) eklendi.
+
+[1.29.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.29.0)
+ile sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası
+(`MtSpatialGrid2`, `spatial2.h`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.
