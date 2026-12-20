@@ -39,6 +39,7 @@
 | Easing/tween animasyonu ve 2D kamera takibi/sarsıntı nasıl çalışır? | [tween modülü](../src/tween/README.md) |
 | Deterministik 2D gürültü ve prosedürel RGBA8 dokular nasıl üretilir? | [noise modülü](../src/noise/README.md) |
 | Broad-phase 2D uzamsal hash ızgarası nasıl çalışır? | [spatial modülü](../src/spatial/README.md) |
+| 2D/3D spline eğrileri ve sabit hızlı 2D yol takipçisi nasıl çalışır? | [spline modülü](../src/spline/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |

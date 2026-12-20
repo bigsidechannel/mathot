@@ -29,6 +29,7 @@
 #include <mathot/scene3.h>
 #include <mathot/script_vm.h>
 #include <mathot/spatial2.h>
+#include <mathot/spline.h>
 #include <mathot/tilemap.h>
 #include <mathot/tween.h>
 #include <mathot/ui.h>

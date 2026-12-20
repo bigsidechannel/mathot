@@ -145,6 +145,10 @@ tetikleyici bölgeleri (`MtTriggerZone2`) ve daire-doğru parçası çarpışmas
 [1.29.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.29.0)
 ile sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası
 (`MtSpatialGrid2`, `spatial2.h`) eklendi.
+
+[1.30.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.30.0)
+ile 2D kübik Bézier, 2D/3D Catmull-Rom eğrileri ve yay uzunluğu parametreli
+2D yol takipçisi (`MtPath2`, `spline.h`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

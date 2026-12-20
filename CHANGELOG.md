@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.30.0 — 2026-12-20
+
+2D kübik Bézier (`mt_bezier2_eval`, `mt_bezier2_tangent`), 2D/3D Catmull-Rom
+eğrileri (`mt_catmull_rom2_eval`, `mt_catmull_rom3_eval`) ve sabit hızlı yay
+uzunluğu parametreli 2D yol takipçisi (`MtPath2`, `mt_path2_init`,
+`mt_path2_sample_distance`, `include/mathot/spline.h`) eklendi. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.29.0 — 2026-12-20
 
 Sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası
