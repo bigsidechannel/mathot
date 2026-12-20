@@ -4,15 +4,24 @@
 
 ## Sıradaki iş
 
-[#66 · Karo, çarpışma ve davranış verilerini proje ile kalıcı sakla](https://github.com/bigsidechannel/mathot/issues/66)
-[Proje bütünlüğü ve teslim](https://github.com/bigsidechannel/mathot/milestone/27)
-kapsamında. Önkoşul [#49](https://github.com/bigsidechannel/mathot/issues/49),
-[#52](https://github.com/bigsidechannel/mathot/issues/52) ve
-[#65](https://github.com/bigsidechannel/mathot/issues/65).
-Sıradaki adımda nesne, karo, çarpışma ve kural içeren projenin yeni
-süreçte açılıp aynı oynatma sonucunu vermesi, eski nesne dosyasının
-veri kaybetmeden açılması, desteklenmeyen sürümde açık çalışmanın
-korunması ve kayıt hatasında yarım proje bırakılmaması doğrulanacak.
+[#53 · Boş projeden kod yazmadan oynanabilir örnek üret](https://github.com/bigsidechannel/mathot/issues/53)
+[Plan 5](https://github.com/bigsidechannel/mathot/milestone/24) kapsamında.
+Önkoşul [#52](https://github.com/bigsidechannel/mathot/issues/52).
+Sıradaki adımda kendi test varlıklarıyla (Yörünge Lab kaynakları
+kullanılmadan) boş projeden hareket, engel, hedefe ulaşma (ses/puan)
+ve yeniden başlatma içeren örnek kurulacak; kayıt sonrası yeni süreçte
+yeniden açılıp aynı akış doğrulanacak.
+
+## Kaynak ağacı · #66
+
+[Kalıcı proje kaydı ve sürüm koruma kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+`mathot-scene-v1` uyumluluğu korunarak `.tiles` ve `.rules` yan dosyaları
+atomik kaydedildi; nesne+karo+çarpışma+kural projesi yeni süreçte aynı
+oynatma sonucunu (`x=0.6667 score=10`) verdi. Yan dosyasız eski proje
+veri kaybı olmadan açıldı; `mathot-rules-v99` reddedilip açık çalışma ve
+kaynak korundu; salt okunur yazma hatasında `.tmp` artığı kalmadı.
+Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #52
 

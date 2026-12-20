@@ -160,6 +160,12 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   a->scene = empty;
   mt_editor_history_destroy(a->history);
   a->history = hist;
+  s->tiles = (TileSnap){0};
+  s->tile_hist_count = 0;
+  s->tile_hist_cursor = 0;
+  studio_tiles_sync(s);
+  s->studio_rule_count = 0;
+  s->timeline = (MtEditorTimeline){0};
   a->next_id = 1;
   a->selected = SIZE_MAX;
   a->dragging = false;
@@ -207,6 +213,22 @@ bool studio_open_project(Studio *s, const char *path) {
       return false;
     }
   }
+  TileSnap next_tiles = {0};
+  if (studio_tiles_load(&next_tiles, scene_full) < 0) {
+    mt_editor_scene_free(&loaded);
+    studio_status(
+        s, "Desteklenmeyen veya bozuk karo dosyası. Mevcut çalışma korundu.");
+    return false;
+  }
+  StudioRule next_rules[STUDIO_RULES_MAX] = {0};
+  int next_rule_count = 0;
+  if (studio_rules_load(next_rules, STUDIO_RULES_MAX, scene_full,
+                        &next_rule_count) < 0) {
+    mt_editor_scene_free(&loaded);
+    studio_status(
+        s, "Desteklenmeyen veya bozuk kural dosyası. Mevcut çalışma korundu.");
+    return false;
+  }
   MtEditorHistory *hist = NULL;
   if (mt_editor_history_create(64, &hist) != MT_SUCCESS ||
       mt_editor_history_push(hist, &loaded, 0) != MT_SUCCESS) {
@@ -220,6 +242,15 @@ bool studio_open_project(Studio *s, const char *path) {
   a->scene = loaded;
   mt_editor_history_destroy(a->history);
   a->history = hist;
+  s->tiles = next_tiles;
+  s->tile_hist_count = 0;
+  s->tile_hist_cursor = 0;
+  studio_tiles_sync(s);
+  s->studio_rule_count = next_rule_count;
+  for (int i = 0; i < next_rule_count; ++i)
+    s->studio_rules[i] = next_rules[i];
+  studio_anim_load(&s->timeline, scene_full);
+  studio_fx_load(&s->fx, scene_full);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)
@@ -306,7 +337,10 @@ static bool tile_paint_cell(Studio *s, MtVec2 world_pos) {
 
 static bool save_current(Studio *s) {
   if (s->has_project) {
-    if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS) {
+    if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS ||
+        !studio_tiles_save(&s->tiles, s->scene_path) ||
+        !studio_rules_save(s->studio_rules, s->studio_rule_count,
+                           s->scene_path)) {
       studio_status(s,
                     "Proje sahnesi kaydedilemedi. Düzenleme açık bırakıldı.");
       return false;
@@ -314,9 +348,7 @@ static bool save_current(Studio *s) {
     s->opened = true;
     mark_clean(s);
     studio_anim_save(&s->timeline, s->scene_path);
-    studio_tiles_save(&s->tiles, s->scene_path);
     studio_fx_save(&s->fx, s->scene_path);
-    studio_rules_save(s->studio_rules, s->studio_rule_count, s->scene_path);
     studio_status(s, "Proje sahnesi kaydedildi.");
     return true;
   }
@@ -345,18 +377,8 @@ static bool save_current(Studio *s) {
 static bool load_current(Studio *s) {
   if (s->app.playing)
     return false;
-  if (s->has_project) {
-    const bool ok = studio_open_project(s, s->project_dir);
-    if (ok) {
-      studio_anim_load(&s->timeline, s->scene_path);
-      if (studio_tiles_load(&s->tiles, s->scene_path))
-        studio_tiles_sync(s);
-      studio_fx_load(&s->fx, s->scene_path);
-      (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->scene_path,
-                              &s->studio_rule_count);
-    }
-    return ok;
-  }
+  if (s->has_project)
+    return studio_open_project(s, s->project_dir);
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
     studio_status(
         s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
@@ -365,7 +387,7 @@ static bool load_current(Studio *s) {
   s->opened = true;
   s->row = 0;
   studio_anim_load(&s->timeline, s->app.save_path);
-  if (studio_tiles_load(&s->tiles, s->app.save_path))
+  if (studio_tiles_load(&s->tiles, s->app.save_path) > 0)
     studio_tiles_sync(s);
   studio_fx_load(&s->fx, s->app.save_path);
   (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->app.save_path,
@@ -1550,6 +1572,11 @@ int main(int argc, char **argv) {
   const bool fx_reload = argc == 2 && strcmp(argv[1], "--test-fx-reload") == 0;
   const bool fx_test = fx_save || fx_reload;
   const bool rules_test = argc == 3 && strcmp(argv[1], "--test-rules") == 0;
+  const bool persist_save =
+      argc == 5 && strcmp(argv[1], "--test-persist-save") == 0;
+  const bool persist_reload =
+      argc == 5 && strcmp(argv[1], "--test-persist-reload") == 0;
+  const bool persist_test = persist_save || persist_reload;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1721,6 +1748,14 @@ int main(int argc, char **argv) {
       if (++frames == 9)
         break;
     }
+    if (persist_test && ok) {
+      const int plim = persist_reload ? 4 : 5;
+      ok = studio_check_persist(&s, frames, argv + 2, persist_reload);
+      if (!ok)
+        SDL_SetError("Kalıcılık adımı %d başarısız", frames);
+      if (++frames == plim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1742,6 +1777,7 @@ int main(int argc, char **argv) {
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) || (rules_test && frames < 9) ||
+      (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

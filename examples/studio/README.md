@@ -304,3 +304,20 @@ tetikleme (`SDL_AUDIO_DRIVER=dummy`), `600 ms` sonunda `restart` sahne
 geçişi ve 3 hatalı kuralın (`Kopuk`, `Geçersiz`, `döngü`) editörü
 dondurmadan raporlanması doğrulandı. Gerçek ses çıkışı ve Windows
 sınanmadı.
+
+## Kalıcı proje kaydı ve sürüm koruma kontrolü
+
+#66 ile karo, çarpışma ve kural yan dosyaları (`.tiles`, `.rules`)
+atomik `.tmp` + `rename` ile kaydedilir ve proje açılışında sahne
+değiştirilmeden önce doğrulanır. Eski `mathot-scene-v1` dosyaları yan
+dosya olmadan açılır; desteklenmeyen sürüm (`mathot-rules-v99`) açık
+çalışmayı ve kaynağı korur; yazma hatasında mevcut proje bozulmaz ve
+`.tmp` artığı kalmaz.
+
+```sh
+python3 scripts/studyo-kalici.py build-gpu/mathot-editor
+```
+
+[Kalıcılık testi](persist_test.c) Fedora 45 X11 üzerinde RTX 5070
+Laptop ve llvmpipe ile geçti (`x=0.6667 score=10`, eski proje, yeni
+süreç eşliği, sürüm reddi ve salt okunur yazma hatası). Windows sınanmadı.

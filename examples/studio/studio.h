@@ -192,7 +192,7 @@ bool studio_check_anim(Studio *s, int step, bool reload);
 bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path);
 bool studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
 bool studio_tiles_save(const TileSnap *t, const char *scene_path);
-bool studio_tiles_load(TileSnap *t, const char *scene_path);
+int studio_tiles_load(TileSnap *t, const char *scene_path);
 void studio_tiles_sync(Studio *s);
 bool studio_fx_save(const SceneEffects *fx, const char *scene_path);
 bool studio_fx_load(SceneEffects *fx, const char *scene_path);
@@ -203,6 +203,7 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
 bool studio_check_tiles(Studio *s, int step, bool reload);
 bool studio_check_fx(Studio *s, int step, bool reload);
 bool studio_check_rules(Studio *s, int step, const char *wav_path);
+bool studio_check_persist(Studio *s, int step, char **args, bool reload);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 #endif

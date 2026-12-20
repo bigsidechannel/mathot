@@ -165,11 +165,12 @@ void studio_tiles_sync(Studio *s) {
 bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
   if (!t || !scene_path || !scene_path[0])
     return false;
-  char path[1100];
+  char path[1100], tmp[1110];
   if (SDL_snprintf(path, sizeof(path), "%s.tiles", scene_path) >=
-      (int)sizeof(path))
+          (int)sizeof(path) ||
+      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
     return false;
-  FILE *fp = fopen(path, "w");
+  FILE *fp = fopen(tmp, "wb");
   if (!fp)
     return false;
   fprintf(fp, "mathot-tiles-v1\n");
@@ -178,24 +179,28 @@ bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
       fprintf(fp, "cell %d %u %u %u\n", i, (unsigned)t->bg[i],
               (unsigned)t->fg[i], (unsigned)t->col[i]);
   }
-  return fflush(fp) == 0 && fclose(fp) == 0;
+  const bool ok = fflush(fp) == 0 && fclose(fp) == 0 && rename(tmp, path) == 0;
+  if (!ok)
+    (void)remove(tmp);
+  return ok;
 }
 
-bool studio_tiles_load(TileSnap *t, const char *scene_path) {
+/* Dönüş: 1 = yüklendi, 0 = dosya yok, -1 = desteklenmeyen sürüm veya bozuk. */
+int studio_tiles_load(TileSnap *t, const char *scene_path) {
   if (!t || !scene_path || !scene_path[0])
-    return false;
+    return -1;
   char path[1100];
   if (SDL_snprintf(path, sizeof(path), "%s.tiles", scene_path) >=
       (int)sizeof(path))
-    return false;
-  FILE *fp = fopen(path, "r");
+    return -1;
+  FILE *fp = fopen(path, "rb");
   if (!fp)
-    return false;
+    return 0;
   char hdr[32] = {0};
   if (fscanf(fp, "%31s\n", hdr) != 1 ||
       SDL_strcmp(hdr, "mathot-tiles-v1") != 0) {
     fclose(fp);
-    return false;
+    return -1;
   }
   TileSnap next = {0};
   int idx = 0;
@@ -209,7 +214,7 @@ bool studio_tiles_load(TileSnap *t, const char *scene_path) {
   }
   fclose(fp);
   *t = next;
-  return true;
+  return 1;
 }
 
 bool studio_fx_save(const SceneEffects *fx, const char *scene_path) {

@@ -38,8 +38,13 @@ Aynı sahneye eşzamanlı yazanlar için son başarılı değiştirme geçerli o
 
 [Oturum testi](../../tests/editor_app.c) yeni oturumda sahne yükledikten
 sonra nesne eklemeyi sınar. Kimlik sayacı kullanılan değerleri atlar.
-Sahne dosyası düğümleri saklar. Oturumdaki kurallar ve karo düzeni bu
-biçime dahil değildir. Dışa aktarma komutu varlık listesi yazar.
+Sahne dosyası (`mathot-scene-v1`) düğümleri saklar; eski okuyucularla
+uyumluluğu korumak için masaüstü editörü karo/çarpışma (`.tiles`,
+`mathot-tiles-v1`), animasyon (`.anim`, `mathot-anim-v1`), efekt (`.fx`,
+`mathot-fx-v1`) ve kuralları (`.rules`, `mathot-rules-v1`, FNV-1a)
+isteğe bağlı yan dosyalar olarak atomik kaydeder. Yan dosyası olmayan
+eski projeler veri kaybetmeden açılır; desteklenmeyen yan dosya sürümü
+reddedilip açık çalışma korunur.
 [Bağımsız oyun dağıtımı](https://github.com/bigsidechannel/mathot/issues/54) açıktır.
 
 ## Masaüstü
