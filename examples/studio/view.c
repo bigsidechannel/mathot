@@ -492,6 +492,35 @@ static void browser(Studio *s) {
          s->filter == 3);
   button(s, area(437, y + 10, 58, 26), FILTER, 4, -1, "Anim", s->filter == 4);
   button(s, area(501, y + 10, 62, 26), FILTER, 5, -1, "Efekt", s->filter == 5);
+  button(s, area(569, y + 10, 62, 26), FILTER, 6, -1, "Kural", s->filter == 6);
+  if (s->filter == 6) {
+    button(s, area(14, y + 44, 92, 26), RULE_ADD_MOVE, 0, -1, "+ Hareket",
+           false);
+    button(s, area(112, y + 44, 108, 26), RULE_ADD_COLLIDE_AUDIO, 0, -1,
+           "+ Temas Ses", false);
+    button(s, area(226, y + 44, 114, 26), RULE_ADD_TIMER_SCENE, 0, -1,
+           "+ Süre Geçiş", false);
+    button(s, area(346, y + 44, 76, 26), RULE_CLEAR, 0, -1, "Temizle", false);
+    if (!s->studio_rule_count) {
+      label(s, 18, y + 102, 0, DIM, "Kural eklemek için üstten seçin.", 320);
+      return;
+    }
+    const char *trigs[] = {"Girdi", "Temas", "Süre"};
+    const char *acts[] = {"Hareket", "Ses", "Sahne", "Puan"};
+    for (int j = 0; j < s->studio_rule_count && j < 3; ++j) {
+      const StudioRule *r = &s->studio_rules[j];
+      const char *tn =
+          (r->trigger >= 0 && r->trigger <= 2) ? trigs[r->trigger] : "Geçersiz";
+      const char *an =
+          (r->effect >= 0 && r->effect <= 3) ? acts[r->effect] : "Geçersiz";
+      char row_txt[128];
+      SDL_snprintf(row_txt, sizeof(row_txt), "#%d %s -> %s (nesne %llu) %s",
+                   j + 1, tn, an, (unsigned long long)r->source_id, r->payload);
+      pill(s, area(14, y + 78 + (float)j * 28, w - 28, 24), BAR);
+      label(s, 24, y + 90 + (float)j * 28, 0, LIGHT, row_txt, w - 48);
+    }
+    return;
+  }
   if (s->filter == 5) {
     const char *align_h[] = {"Sol", "Orta", "Sağ"};
     const char *align_v[] = {"Üst", "Orta", "Alt"};

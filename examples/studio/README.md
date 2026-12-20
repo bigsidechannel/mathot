@@ -285,3 +285,22 @@ llvmpipe ile geçti: `life=800 ms`, `vol=0.40`, `hud=(Sağ, Alt)` kaydı
 (`mt_particles2_burst`/`step`/`stats`, 8 canlı -> 0 canlı/8 expired) ve
 #34 (`mt_ui_anchor_rect`, `(954.0, 584.0)`) ile birebir eşleşti. Gerçek
 ses çıkışı ve Windows sınanmadı.
+
+## Kodsuz olay ve eylem kuralları kontrolü
+
+#52 ile alt raftaki `Kural` sekmesine `+ Hareket`, `+ Temas Ses`,
+`+ Süre Geçiş` ve `Temizle` eklendi. Kurallar adım başına 64 tetikleme
+bütçesiyle çalışır ve sürümlü `<sahne>.rules` (`mathot-rules-v1`, FNV-1a)
+dosyasına kaydedilir. Kopuk kaynak/hedef nesne, kopuk ses varlığı,
+geçersiz tür ve sıfır süreli sonsuz döngü `Tanı` sekmesine raporlanır.
+
+```sh
+python3 scripts/studyo-kurallar.py build-gpu/mathot-editor
+```
+
+[Kural testi](rules_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+llvmpipe ile geçti: girdiyle hareket, `Sandık` ile temasla WAV
+tetikleme (`SDL_AUDIO_DRIVER=dummy`), `600 ms` sonunda `restart` sahne
+geçişi ve 3 hatalı kuralın (`Kopuk`, `Geçersiz`, `döngü`) editörü
+dondurmadan raporlanması doğrulandı. Gerçek ses çıkışı ve Windows
+sınanmadı.

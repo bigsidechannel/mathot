@@ -4,13 +4,26 @@
 
 ## Sıradaki iş
 
-[#52 · Girdi, temas ve zamanlayıcı olaylarına eylem bağla](https://github.com/bigsidechannel/mathot/issues/52)
-[Plan 5](https://github.com/bigsidechannel/mathot/milestone/24) kapsamında.
-Önkoşul [#51](https://github.com/bigsidechannel/mathot/issues/51).
-Sıradaki adımda onaylanan Olay ve Eylem Listesi modeliyle girdiyle
-hareket, temasla ses/puan ve süre sonunda sahne yenileme/geçişi
-editörden düzenlenecek; kopuk bağlantı, geçersiz tür ve adım/döngü
-sınırında editörün yanıt verdiği ve hatayı gösterdiği doğrulanacak.
+[#66 · Karo, çarpışma ve davranış verilerini proje ile kalıcı sakla](https://github.com/bigsidechannel/mathot/issues/66)
+[Proje bütünlüğü ve teslim](https://github.com/bigsidechannel/mathot/milestone/27)
+kapsamında. Önkoşul [#49](https://github.com/bigsidechannel/mathot/issues/49),
+[#52](https://github.com/bigsidechannel/mathot/issues/52) ve
+[#65](https://github.com/bigsidechannel/mathot/issues/65).
+Sıradaki adımda nesne, karo, çarpışma ve kural içeren projenin yeni
+süreçte açılıp aynı oynatma sonucunu vermesi, eski nesne dosyasının
+veri kaybetmeden açılması, desteklenmeyen sürümde açık çalışmanın
+korunması ve kayıt hatasında yarım proje bırakılmaması doğrulanacak.
+
+## Kaynak ağacı · #52
+
+[Kodsuz olay ve eylem kuralları kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Alt rafta `Kural` sekmesi ve `mathot-rules-v1` (FNV-1a) eklendi; girdiyle
+hareket, temasla ses (`SDL_AUDIO_DRIVER=dummy`), `600 ms` sonunda
+`restart` sahne geçişi ve 3 hatalı kuralın (kopuk bağlantı, geçersiz tür,
+sıfır süreli döngü) `Tanı` sekmesine düşmesi doğrulandı. Gerçek ses
+çıkışı ve Windows sınanmadı. Genel C23 API değişmediği için sürüm
+`1.36.0` kaldı.
 
 ## Karar · #51
 

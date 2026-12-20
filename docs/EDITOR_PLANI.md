@@ -200,7 +200,11 @@ listenin okunamaz hâle gelmesidir.
 - Aynı örnek için olay ve eylem listesi ile düğüm grafiğini anlaşılabilirlik, hata ayıklama ve maliyet açısından karşılaştır.
 - Kullanıcının seçimini, C23 ile birlikte çalışma sınırını ve veri sürümünü belgeleyerek onay al.
 
-### [#52 · Girdi, temas ve zamanlayıcı olaylarına eylem bağla](https://github.com/bigsidechannel/mathot/issues/52)
+### [#52 · Girdi, temas ve zamanlayıcı olaylarına eylem bağla](https://github.com/bigsidechannel/mathot/issues/52) (tamamlandı)
+
+[Kural kontrolü](../scripts/studyo-kurallar.py) girdiyle hareket,
+temasla ses, süre sonunda sahne geçişi ve kopuk bağlantı, geçersiz tür
+ve sonsuz döngüde editörün donmadan tanı üretmesini doğruladı.
 
 Önce [#51](https://github.com/bigsidechannel/mathot/issues/51) tamamlanır.
 

@@ -257,3 +257,109 @@ bool studio_fx_load(SceneEffects *fx, const char *scene_path) {
                        .hud_v = (MtAlign)hv};
   return true;
 }
+
+static uint64_t rules_fnv1a(const char *data, size_t len) {
+  uint64_t h = 14695981039346656037ULL;
+  for (size_t i = 0; i < len; ++i) {
+    h ^= (uint64_t)(unsigned char)data[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+bool studio_rules_save(const StudioRule *rules, int count,
+                       const char *scene_path) {
+  if (!rules || count < 0 || count > STUDIO_RULES_MAX || !scene_path ||
+      !scene_path[0])
+    return false;
+  char path[1100], tmp[1110];
+  if (SDL_snprintf(path, sizeof(path), "%s.rules", scene_path) >=
+          (int)sizeof(path) ||
+      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+    return false;
+  char body[8192];
+  size_t pos = 0;
+  body[0] = '\0';
+  for (int i = 0; i < count; ++i) {
+    const StudioRule *r = &rules[i];
+    int n = SDL_snprintf(body + pos, sizeof(body) - pos,
+                         "rule|%d|%d|%llu|%llu|%.4f|%u|%s\n", r->trigger,
+                         r->effect, (unsigned long long)r->source_id,
+                         (unsigned long long)r->target_id, (double)r->speed,
+                         r->interval_ms, r->payload);
+    if (n < 0 || pos + (size_t)n >= sizeof(body))
+      return false;
+    pos += (size_t)n;
+  }
+  const uint64_t sum = rules_fnv1a(body, pos);
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s", (unsigned long long)sum,
+          body);
+  const bool ok = fflush(fp) == 0 && fclose(fp) == 0 && rename(tmp, path) == 0;
+  if (!ok)
+    (void)remove(tmp);
+  return ok;
+}
+
+/* Dönüş: 1 = yüklendi, 0 = dosya yok, -1 = desteklenmeyen sürüm veya bozuk. */
+int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
+                      int *out_count) {
+  if (!rules || cap <= 0 || !scene_path || !scene_path[0] || !out_count)
+    return -1;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.rules", scene_path) >=
+      (int)sizeof(path))
+    return -1;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return 0;
+  char buf[9216];
+  const size_t got = fread(buf, 1, sizeof(buf) - 1, fp);
+  fclose(fp);
+  buf[got] = '\0';
+  if (SDL_strncmp(buf, "mathot-rules-v1\nchecksum=", 25) != 0)
+    return -1;
+  unsigned long long expected_sum = 0;
+  if (sscanf(buf + 25, "%16llx", &expected_sum) != 1)
+    return -1;
+  const char *nl = SDL_strchr(buf + 25, '\n');
+  if (!nl)
+    return -1;
+  const char *body = nl + 1;
+  const size_t body_len = got - (size_t)(body - buf);
+  if (rules_fnv1a(body, body_len) != (uint64_t)expected_sum)
+    return -1;
+  StudioRule next[STUDIO_RULES_MAX] = {0};
+  int count = 0;
+  const char *p = body;
+  while (*p && count < cap && count < STUDIO_RULES_MAX) {
+    const char *end = SDL_strchr(p, '\n');
+    if (!end)
+      break;
+    char line[512];
+    const size_t len = (size_t)(end - p);
+    if (len >= sizeof(line))
+      return -1;
+    SDL_memcpy(line, p, len);
+    line[len] = '\0';
+    StudioRule r = {0};
+    unsigned long long sid = 0, tid = 0;
+    unsigned iv = 0;
+    int scanned =
+        sscanf(line, "rule|%d|%d|%llu|%llu|%f|%u|%255[^\n]", &r.trigger,
+               &r.effect, &sid, &tid, &r.speed, &iv, r.payload);
+    if (scanned < 6)
+      return -1;
+    r.source_id = (uint64_t)sid;
+    r.target_id = (uint64_t)tid;
+    r.interval_ms = iv;
+    next[count++] = r;
+    p = end + 1;
+  }
+  for (int i = 0; i < count; ++i)
+    rules[i] = next[i];
+  *out_count = count;
+  return 1;
+}

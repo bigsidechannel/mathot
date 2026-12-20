@@ -3,7 +3,39 @@
 #include <SDL3/SDL.h>
 #include <mathot/mathot.h>
 
-enum { LIB_MAX = 64, GLYPHS = 128, ICONS = 24, HIT_MAX = 256, DIAG_MAX = 16 };
+enum {
+  LIB_MAX = 64,
+  GLYPHS = 128,
+  ICONS = 24,
+  HIT_MAX = 256,
+  DIAG_MAX = 16,
+  STUDIO_RULES_MAX = 32
+};
+
+typedef enum {
+  SR_TRIG_INPUT = 0,
+  SR_TRIG_COLLIDE = 1,
+  SR_TRIG_TIMER = 2
+} StudioTrigger;
+
+typedef enum {
+  SR_ACT_MOVE = 0,
+  SR_ACT_PLAY_AUDIO = 1,
+  SR_ACT_SWITCH_SCENE = 2,
+  SR_ACT_ADD_SCORE = 3
+} StudioEffect;
+
+typedef struct {
+  int trigger;
+  int effect;
+  uint64_t source_id;
+  uint64_t target_id;
+  float speed;
+  uint32_t interval_ms;
+  uint64_t elapsed_ns;
+  bool contact_latch;
+  char payload[MT_SCENE_ASSET_PATH_MAX];
+} StudioRule;
 typedef struct {
   uint64_t node_id;
   char message[128];
@@ -55,7 +87,11 @@ typedef enum {
   FX_VOL_INC,
   FX_HUD_H,
   FX_HUD_V,
-  FX_BURST
+  FX_BURST,
+  RULE_ADD_MOVE,
+  RULE_ADD_COLLIDE_AUDIO,
+  RULE_ADD_TIMER_SCENE,
+  RULE_CLEAR
 } Action;
 
 typedef struct {
@@ -122,6 +158,11 @@ typedef struct {
   SceneEffects fx;
   MtParticlePool2 *particles;
   MtRect last_hud_rect;
+  StudioRule studio_rules[STUDIO_RULES_MAX];
+  int studio_rule_count;
+  int rule_audio_fires;
+  int rule_scene_switches;
+  char switched_scene[MT_SCENE_ASSET_PATH_MAX];
   int expected_density;
 } Studio;
 
@@ -155,8 +196,13 @@ bool studio_tiles_load(TileSnap *t, const char *scene_path);
 void studio_tiles_sync(Studio *s);
 bool studio_fx_save(const SceneEffects *fx, const char *scene_path);
 bool studio_fx_load(SceneEffects *fx, const char *scene_path);
+bool studio_rules_save(const StudioRule *rules, int count,
+                       const char *scene_path);
+int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
+                      int *out_count);
 bool studio_check_tiles(Studio *s, int step, bool reload);
 bool studio_check_fx(Studio *s, int step, bool reload);
+bool studio_check_rules(Studio *s, int step, const char *wav_path);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 #endif

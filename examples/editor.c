@@ -316,6 +316,7 @@ static bool save_current(Studio *s) {
     studio_anim_save(&s->timeline, s->scene_path);
     studio_tiles_save(&s->tiles, s->scene_path);
     studio_fx_save(&s->fx, s->scene_path);
+    studio_rules_save(s->studio_rules, s->studio_rule_count, s->scene_path);
     studio_status(s, "Proje sahnesi kaydedildi.");
     return true;
   }
@@ -335,6 +336,7 @@ static bool save_current(Studio *s) {
   studio_anim_save(&s->timeline, s->app.save_path);
   studio_tiles_save(&s->tiles, s->app.save_path);
   studio_fx_save(&s->fx, s->app.save_path);
+  studio_rules_save(s->studio_rules, s->studio_rule_count, s->app.save_path);
   studio_status(
       s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
   return true;
@@ -350,6 +352,8 @@ static bool load_current(Studio *s) {
       if (studio_tiles_load(&s->tiles, s->scene_path))
         studio_tiles_sync(s);
       studio_fx_load(&s->fx, s->scene_path);
+      (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->scene_path,
+                              &s->studio_rule_count);
     }
     return ok;
   }
@@ -364,6 +368,8 @@ static bool load_current(Studio *s) {
   if (studio_tiles_load(&s->tiles, s->app.save_path))
     studio_tiles_sync(s);
   studio_fx_load(&s->fx, s->app.save_path);
+  (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->app.save_path,
+                          &s->studio_rule_count);
   mark_clean(s);
   for (size_t i = 0; i < s->app.scene.count; ++i)
     if (!studio_find(s, s->app.scene.nodes[i].asset))
@@ -442,6 +448,136 @@ static void push_diag(Studio *s, uint64_t node_id, const char *text) {
   SDL_strlcpy(e->message, text, sizeof(e->message));
 }
 
+static MtEditorNode *find_node_by_id(MtEditorScene *scene, uint64_t id) {
+  for (size_t i = 0; i < scene->count; ++i)
+    if (scene->nodes[i].id == id)
+      return &scene->nodes[i];
+  return NULL;
+}
+
+static void diagnose_rules(Studio *s) {
+  for (int i = 0; i < s->studio_rule_count; ++i) {
+    const StudioRule *r = &s->studio_rules[i];
+    char msg[128];
+    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_ADD_SCORE) {
+      SDL_snprintf(msg, sizeof(msg), "Kural #%d · Geçersiz kural türü", i + 1);
+      push_diag(s, r->source_id, msg);
+      continue;
+    }
+    if (r->source_id != 0 && !find_node_by_id(&s->app.scene, r->source_id)) {
+      SDL_snprintf(msg, sizeof(msg), "Kural #%d · Kopuk kaynak nesne #%llu",
+                   i + 1, (unsigned long long)r->source_id);
+      push_diag(s, 0, msg);
+    }
+    if (r->trigger == SR_TRIG_COLLIDE &&
+        !find_node_by_id(&s->app.scene, r->target_id)) {
+      SDL_snprintf(msg, sizeof(msg), "Kural #%d · Kopuk hedef nesne #%llu",
+                   i + 1, (unsigned long long)r->target_id);
+      push_diag(s, r->source_id, msg);
+    }
+    if (r->effect == SR_ACT_PLAY_AUDIO) {
+      Media *m = studio_find(s, r->payload);
+      if (!m || !m->audio || m->broken) {
+        SDL_snprintf(msg, sizeof(msg), "Kural #%d · Kopuk ses varlığı: %s",
+                     i + 1, r->payload);
+        push_diag(s, r->source_id, msg);
+      }
+    }
+    if (r->trigger == SR_TRIG_TIMER && r->interval_ms == 0) {
+      SDL_snprintf(msg, sizeof(msg),
+                   "Kural #%d · Sıfır süreli sonsuz döngü reddedildi", i + 1);
+      push_diag(s, r->source_id, msg);
+    }
+  }
+}
+
+void studio_step_rules_test(Studio *s, uint64_t step_ns, int dx, int dy) {
+  if (!s->app.playing || s->studio_rule_count <= 0)
+    return;
+  int budget = 64;
+  const float dt = (float)((double)step_ns * 1e-9);
+  for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
+    StudioRule *r = &s->studio_rules[i];
+    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_ADD_SCORE)
+      continue;
+    if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
+      MtEditorNode *src =
+          find_node_by_id(&s->app.preview.runtime, r->source_id);
+      if (src && (dx != 0 || dy != 0)) {
+        const float spd = r->speed > 0.0f ? r->speed : 3.0f;
+        src->transform.translation.x += spd * dt * (float)dx;
+        src->transform.translation.y += spd * dt * (float)dy;
+        --budget;
+      }
+    } else if (r->trigger == SR_TRIG_COLLIDE) {
+      MtEditorNode *src =
+          find_node_by_id(&s->app.preview.runtime, r->source_id);
+      MtEditorNode *dst =
+          find_node_by_id(&s->app.preview.runtime, r->target_id);
+      if (!src || !dst)
+        continue;
+      const MtAabb2 a = {.min = {src->transform.translation.x -
+                                     fabsf(src->transform.scale.x) * 0.5f,
+                                 src->transform.translation.y -
+                                     fabsf(src->transform.scale.y) * 0.5f},
+                         .max = {src->transform.translation.x +
+                                     fabsf(src->transform.scale.x) * 0.5f,
+                                 src->transform.translation.y +
+                                     fabsf(src->transform.scale.y) * 0.5f}};
+      const MtAabb2 b = {.min = {dst->transform.translation.x -
+                                     fabsf(dst->transform.scale.x) * 0.5f,
+                                 dst->transform.translation.y -
+                                     fabsf(dst->transform.scale.y) * 0.5f},
+                         .max = {dst->transform.translation.x +
+                                     fabsf(dst->transform.scale.x) * 0.5f,
+                                 dst->transform.translation.y +
+                                     fabsf(dst->transform.scale.y) * 0.5f}};
+      MtHit2 hit = {0};
+      const bool touching =
+          mt_collide_aabb2(a, b, &hit) == MT_SUCCESS && hit.hit;
+      if (touching && !r->contact_latch) {
+        r->contact_latch = true;
+        --budget;
+        if (r->effect == SR_ACT_PLAY_AUDIO) {
+          Media *m = studio_find(s, r->payload);
+          if (m && m->audio && !m->broken) {
+            (void)studio_listen(s, m);
+            ++s->rule_audio_fires;
+          }
+        } else if (r->effect == SR_ACT_ADD_SCORE) {
+          s->app.preview_score += 10;
+        }
+      } else if (!touching) {
+        r->contact_latch = false;
+      }
+    } else if (r->trigger == SR_TRIG_TIMER) {
+      if (r->interval_ms == 0)
+        continue;
+      r->elapsed_ns += step_ns;
+      const uint64_t period = (uint64_t)r->interval_ms * UINT64_C(1000000);
+      while (r->elapsed_ns >= period && budget > 0) {
+        r->elapsed_ns -= period;
+        --budget;
+        if (r->effect == SR_ACT_SWITCH_SCENE) {
+          ++s->rule_scene_switches;
+          SDL_strlcpy(s->switched_scene, r->payload, sizeof(s->switched_scene));
+          if (SDL_strcmp(r->payload, "restart") == 0) {
+            for (size_t k = 0;
+                 k < s->app.preview.runtime.count && k < s->app.scene.count;
+                 ++k)
+              s->app.preview.runtime.nodes[k].transform =
+                  s->app.scene.nodes[k].transform;
+          }
+        } else if (r->effect == SR_ACT_ADD_SCORE) {
+          s->app.preview_score += 10;
+        }
+      }
+    }
+  }
+}
+
 static void diagnose_scene(Studio *s) {
   s->diag_count = 0;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
@@ -468,6 +604,7 @@ static void diagnose_scene(Studio *s) {
       push_diag(s, n->id, msg);
     }
   }
+  diagnose_rules(s);
 }
 
 static void command(Studio *s, MtEditorCmd cmd) {
@@ -501,8 +638,16 @@ static void command(Studio *s, MtEditorCmd cmd) {
     s->drag_asset = -1;
     s->field = -1;
     s->picking_parent = false;
-    if (!s->app.playing)
+    if (!s->app.playing) {
+      s->rule_audio_fires = 0;
+      s->rule_scene_switches = 0;
+      s->switched_scene[0] = '\0';
+      for (int k = 0; k < s->studio_rule_count; ++k) {
+        s->studio_rules[k].elapsed_ns = 0;
+        s->studio_rules[k].contact_latch = false;
+      }
       diagnose_scene(s);
+    }
   }
   if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
     studio_status(
@@ -881,6 +1026,50 @@ static void activate(Studio *s, Hit h) {
                              .size = 0.2f};
       mt_particles2_burst(s->particles, em, 8, NULL);
     }
+    break;
+  case RULE_ADD_MOVE:
+    if (s->studio_rule_count < STUDIO_RULES_MAX && selection(s)) {
+      s->studio_rules[s->studio_rule_count++] =
+          (StudioRule){.trigger = SR_TRIG_INPUT,
+                       .effect = SR_ACT_MOVE,
+                       .source_id = selection(s)->id,
+                       .speed = 3.0f};
+      studio_status(s, "Girdiyle hareket kuralı eklendi.");
+    }
+    break;
+  case RULE_ADD_COLLIDE_AUDIO:
+    if (s->studio_rule_count < STUDIO_RULES_MAX && selection(s)) {
+      uint64_t tid = 0;
+      for (size_t k = 0; k < a->scene.count; ++k)
+        if (a->scene.nodes[k].id != selection(s)->id)
+          tid = a->scene.nodes[k].id;
+      StudioRule r = {.trigger = SR_TRIG_COLLIDE,
+                      .effect = SR_ACT_PLAY_AUDIO,
+                      .source_id = selection(s)->id,
+                      .target_id = tid};
+      for (int m = 0; m < s->count; ++m)
+        if (s->media[m].audio && !s->media[m].broken) {
+          SDL_strlcpy(r.payload, s->media[m].path, sizeof(r.payload));
+          break;
+        }
+      s->studio_rules[s->studio_rule_count++] = r;
+      studio_status(s, "Temasla ses kuralı eklendi.");
+    }
+    break;
+  case RULE_ADD_TIMER_SCENE:
+    if (s->studio_rule_count < STUDIO_RULES_MAX) {
+      StudioRule r = {.trigger = SR_TRIG_TIMER,
+                      .effect = SR_ACT_SWITCH_SCENE,
+                      .source_id = selection(s) ? selection(s)->id : 0,
+                      .interval_ms = 200};
+      SDL_strlcpy(r.payload, "restart", sizeof(r.payload));
+      s->studio_rules[s->studio_rule_count++] = r;
+      studio_status(s, "Süre sonunda sahne geçiş kuralı eklendi.");
+    }
+    break;
+  case RULE_CLEAR:
+    s->studio_rule_count = 0;
+    studio_status(s, "Kurallar temizlendi.");
     break;
   case ASSET:
     if (s->media[i].broken)
@@ -1360,6 +1549,7 @@ int main(int argc, char **argv) {
   const bool fx_save = argc == 2 && strcmp(argv[1], "--test-fx-save") == 0;
   const bool fx_reload = argc == 2 && strcmp(argv[1], "--test-fx-reload") == 0;
   const bool fx_test = fx_save || fx_reload;
+  const bool rules_test = argc == 3 && strcmp(argv[1], "--test-rules") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1426,6 +1616,13 @@ int main(int argc, char **argv) {
         command(&s, MT_ECMD_TOGGLE_PLAY);
     }
     ok = ok && preview(&s.app, dt);
+    if (ok && s.app.playing && s.app.preview.mode == MT_PREVIEW_PLAYING) {
+      const bool *ks = SDL_GetKeyboardState(NULL);
+      studio_step_rules_test(
+          &s, (uint64_t)((double)dt * 1e9),
+          (int)ks[SDL_SCANCODE_RIGHT] - (int)ks[SDL_SCANCODE_LEFT],
+          (int)ks[SDL_SCANCODE_UP] - (int)ks[SDL_SCANCODE_DOWN]);
+    }
     if (ok && s.anim_playing && s.timeline.count > 0) {
       MtAnimClip clip = {0};
       if (mt_editor_timeline_clip(&s.timeline, &clip) == MT_SUCCESS)
@@ -1517,6 +1714,13 @@ int main(int argc, char **argv) {
       if (++frames == fx_limit)
         break;
     }
+    if (rules_test && ok) {
+      ok = studio_check_rules(&s, frames, argv[2]);
+      if (!ok)
+        SDL_SetError("Kural adımı %d başarısız", frames);
+      if (++frames == 9)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1537,7 +1741,8 @@ int main(int argc, char **argv) {
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
-      (fx_test && frames < (fx_reload ? 4 : 8)) || (test && frames < 5))
+      (fx_test && frames < (fx_reload ? 4 : 8)) || (rules_test && frames < 9) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
