@@ -27,13 +27,16 @@ Wayland alt kümesi 12/12 geçti. Yatay ve dikey Vulkan görüntüsünde
 işaret merkezi her eksende yarım piksel toleransını karşıladı. ASan ve
 UBSan 25/25 geçti. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/29).
 
-[Sıradaki hedef](YOL_HARITASI.md) 1.2.0 için
-[#30 sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/30).
-#29 ve 1.1.0 kilometre taşı kapalı. İlk küçük adımda [animation modülü](../src/animation/README.md)
-ile tek seferlik ve döngüsel oynatma, farklı kare aralıkları, duraklatma,
-yeniden başlatma ve geçersiz süre sınırları tanımlanıp sınandı. Motor sürümü
-1.1.0 korundu; sonraki adımda 1.2.0 sürüm hazırlığı ve paket/tüketici
-doğrulaması veya istenen görsel sprite örneği tamamlanacak. #30–#37 onaylı sıradır.
+[1.2.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.2.0)
+ile [sprite animasyon zamanlaması](../src/animation/README.md) eklendi.
+1.x sözleşmesi korunarak yeni işlevler eklendiği için orta sürüm artırıldı.
+Tek seferlik ve döngüsel kiplerde farklı kare aralıkları, duraklatma,
+yeniden başlatma ve geçersiz süre sınırları doğrulandı.
+[Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/30).
+
+[Sıradaki hedef](YOL_HARITASI.md) 1.3.0 için
+[#31 temel 2D çarpışma ve hareket](https://github.com/bigsidechannel/mathot/issues/31).
+#30 ve 1.2.0 kilometre taşı kapalı. #31–#37 onaylı sıradır.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.
