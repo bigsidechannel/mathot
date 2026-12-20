@@ -32,6 +32,7 @@ jobs:
             zf.write('scripts/studyo-performans.py', 'scripts/studyo-performans.py')
             zf.write('scripts/varlik-denetle.py', 'scripts/varlik-denetle.py')
             zf.write('scripts/studyo-varlik-denetimi.py', 'scripts/studyo-varlik-denetimi.py')
+            zf.write('scripts/studyo-guncelleme.py', 'scripts/studyo-guncelleme.py')
             zf.write('VERSION', 'VERSION')
             zf.write('third_party/README.md', 'third_party/README.md')
           "
@@ -154,6 +155,9 @@ jobs:
             # #72: İkinci işletim sisteminde varlık bağımlılık denetimi, harf çakışması ve onarım
             python "$studio\scripts\studyo-varlik-denetimi.py" "$studio\mathot-editor.exe"
             if ($LASTEXITCODE -ne 0) { throw 'Windows varlık denetimi başarısız' }
+            # #82: İkinci işletim sisteminde eski kayıtların açılması ve yedekle dönüş
+            python "$studio\scripts\studyo-guncelleme.py"
+            if ($LASTEXITCODE -ne 0) { throw 'Windows eski kayıt doğrulaması başarısız' }
           } finally {
             Remove-ItemProperty $drivers -Name $manifest
           }

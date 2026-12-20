@@ -670,3 +670,20 @@ python3 scripts/studyo-harita-olcum.py build-gpu/mathot-editor
 
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti (`small_p95=0.0003 ms`, `large_p95=0.0003 ms`). Windows sınanmadı.
+
+## Oyun güncellemesi ve eski kayıt doğrulama kontrolü
+
+#82 ile [studyo-guncelleme.py](../../scripts/studyo-guncelleme.py)
+önceki sürüm (`v1`) biçiminde 3 farklı ilerleme kaydı (bölüm, puan,
+envanter) üretir, yeni pakette eşliğini doğrular, bozuk kaydı sağlam
+kayıtlardan ayırır (`valid=3 corrupted=1`), yarım kalan geçişten `.bak`
+yedeğiyle SHA-256 eşleşmesiyle döner ve eski sürüm okuyucunun özgün
+kayıtları açtığını doğrular.
+
+```sh
+python3 scripts/studyo-guncelleme.py
+```
+
+Fedora 45 Linux üzerinde geçti (`os=Linux slots=3 valid=3 corrupted=1
+rollback=sha_match legacy_reopen=3`); Windows Server 2022 doğrulaması
+`.github/workflows/windows-gpu.yml` akışında yürütülür.

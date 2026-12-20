@@ -4,11 +4,19 @@
 
 ## Sıradaki iş
 
-[#82 · Oyun güncellemesini eski kayıtlarla doğrula](https://github.com/bigsidechannel/mathot/issues/82)
-kapsamında. Sıradaki adımda önceki paket sürümüyle üç farklı ilerleme
-kaydı üretme, yeni pakette bölüm ve envanter eşliği, bozuk kaydı sağlam
-kayıtlardan ayırma, yarım kalan geçişten yedekle dönme ve iki platformda
-eski sürümün özgün kaydı açması doğrulanacak.
+[#83 · Yayımlanan oyundan gelen hatayı editörde yeniden üret](https://github.com/bigsidechannel/mathot/issues/83)
+kapsamında. Sıradaki adımda kullanıcı onayıyla kısa girdi kaydı alma,
+paylaşmadan önce kişisel yol ve metinleri ayıklama, sürüm/varlık
+uyuşmazlığını oynatmadan bildirme, ilk farklı kareyi ve nesneyi bulma
+ve en küçük tekrarı otomatik gerileme testine dönüştürme doğrulanacak.
+
+## Kaynak ağacı · #82
+
+[Oyun güncellemesi ve eski kayıt doğrulama kontrolü](../examples/studio/README.md)
+Fedora 45 üzerinde geçti (`slots=3 valid=3 corrupted=1
+rollback=sha_match legacy_reopen=3`) ve Windows Server 2022
+(`.github/workflows/windows-gpu.yml`) akışına eklendi. Genel C23 API
+değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #81
 
