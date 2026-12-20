@@ -536,3 +536,21 @@ Teknik hazırlık duman testi (`scripts/studyo-iki-sahne.py`) Fedora 45
 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile geçti; gerçek
 **dış kullanıcı denemesi** henüz yapılmadığı için #73 ve önkoşulu #73
 olan #74–#83 açık bırakıldı.
+
+## Proje değişikliği karşılaştırma ve birleştirme kontrolü
+
+#74 ile [sahne-birlestir.py](../../scripts/sahne-birlestir.py) iki sahne
+kopyasını kimlikle karşılaştırır, ayrı nesnelerdeki değişiklikleri
+birleştirir, aynı alandaki çakışmaları yan yana (`base`, `left`, `right`)
+gösterir, silme/düzenleme çakışmasında seçimi kullanıcıya (`--choose`)
+bırakır ve iptalde özgün dosyalara dokunmaz.
+
+```sh
+python3 scripts/studyo-birlestir.py build-gpu/mathot-editor
+```
+
+[Birleştirme testi](../../scripts/studyo-birlestir.py) Fedora 45 X11
+üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile geçti
+(`changed=[1,2,3,4]`, `field_conflict=(4.0 vs 5.0)`, `keep=4`, `del=3`,
+`cancel_bytes=unchanged`, birleşik sahneler yeni süreçte editörde
+açıldı). Windows sınanmadı.

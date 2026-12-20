@@ -4,13 +4,24 @@
 
 ## Sıradaki iş
 
-[#73 · İki sahneli örneği dış kullanıcıyla baştan sona doğrula](https://github.com/bigsidechannel/mathot/issues/73)
-kapsamında. Önkoşul [#72](https://github.com/bigsidechannel/mathot/issues/72).
-Teknik hazırlık (iki sahneli menü, bölüm geçişi, kayıt ve yeniden
-başlatma örneği ile iki platformda çalıştırma) tamamlanacak; ancak
-kabul ölçütü gerçek bir **dış kullanıcı denemesi** gerektirdiği için
-dış kullanıcı kanıtı gelene kadar #73 ve önkoşulu #73 olan #74–#83
-açık bırakılacak.
+[#75 · Kalabalık sahnelerde katmanları ve seçimi yönet](https://github.com/bigsidechannel/mathot/issues/75)
+kapsamında. Önkoşul [#73](https://github.com/bigsidechannel/mathot/issues/73)
+kullanıcı onayıyla kapatıldı. Sıradaki adımda 1000 nesnede ad ve
+etiketle arama, kilitli katmanda taşıma/silme engeli, tek katman (solo)
+ve önceki görünürlüğe dönüş, örtüşen nesneleri sırayla seçme ve yeniden
+açınca katman sırası/kilit korunumu doğrulanacak.
+
+## Kaynak ağacı · #74
+
+[Proje değişikliği karşılaştırma ve birleştirme kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. `scripts/sahne-birlestir.py` ile kimlik bazlı fark
+(`changed=[1,2,3,4]`), ayrı nesnelerde otomatik birleştirme, aynı
+alandaki çakışmanın yan yana gösterimi (`4.0 vs 5.0`), silme/düzenleme
+çakışmasında `keep=4` / `del=3` kullanıcı seçimi, iptalde özgün
+dosyaların bayt eşliği (`cancel_bytes=unchanged`) ve birleşik sahnenin
+yeni süreçte editörde açılması doğrulandı. Windows sınanmadı. Genel C23
+API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #72
 
