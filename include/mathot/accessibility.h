@@ -12,10 +12,10 @@
 
 /** @brief Renk körlüğü uyarlama kipleri. */
 typedef enum {
-  MT_COLORBLIND_NONE = 0,         /**< Renk dönüşümü yok. */
-  MT_COLORBLIND_PROTANOPIA = 1,   /**< Kırmızı duyarsızlığı uyarlaması. */
-  MT_COLORBLIND_DEUTERANOPIA = 2, /**< Yeşil duyarsızlığı uyarlaması. */
-  MT_COLORBLIND_TRITANOPIA = 3    /**< Mavi duyarsızlığı uyarlaması. */
+  MT_COLORBLIND_NONE = 0,         /**< Dönüşüm yok. */
+  MT_COLORBLIND_PROTANOPIA = 1,   /**< Kırmızı duyarsızlığı. */
+  MT_COLORBLIND_DEUTERANOPIA = 2, /**< Yeşil duyarsızlığı. */
+  MT_COLORBLIND_TRITANOPIA = 3    /**< Mavi duyarsızlığı. */
 } MtColorblindMode;
 
 /** @brief Kullanıcı erişilebilirlik profili. */
