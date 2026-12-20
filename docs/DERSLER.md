@@ -61,3 +61,11 @@ regresyon kontrolünü ekle.
   VC arşivinin x64 SDL3.dll dosyasını kullan. Paketi derleme dizini
   dışında açıp CTest ile doğrula. Wine, SDL platformunu Windows olarak
   bildirebildiğinden raporu yorumlarken işletim sistemini ayrıca doğrula.
+
+- #22 [İlk Windows koşusunda](https://github.com/bigsidechannel/mathot/actions/runs/50585758713)
+  yalnız `VK_DRIVER_FILES` ayarlandığında SDL tüm testlerde
+  `VK_KHR_surface` eksikliği bildirdi. Windows Vulkan yükleyicisinin
+  ayrıntılı günlüğü yükseltilmiş oturumda bu değişkeni yok saydığını
+  gösterdi. CI'da Mesa bildirimini geçici koşucunun Vulkan sürücü
+  kaydına ekle, bir kare sunulduğunu doğrula ve çıkışta kaydı kaldır.
+  Bu adımı kullanıcının test paketine taşıma.

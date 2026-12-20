@@ -126,5 +126,8 @@ pakette donanım koşuluyla çağrılır. İzlenen commit'ten farklı yerel
 değişiklikler varsa raporda `-dirty` görünür.
 
 İş akışının ikinci işi Windows Server 2022'de MSYS2 UCRT64 Mesa
-llvmpipe kullanır. 12 işlev testi geçmeli ve yalnız donanım koşulu
-CPU türünü reddetmelidir. Bu işin başarısı fiziksel GPU kanıtı sağlamaz.
+llvmpipe kullanır. İş, geçici GitHub makinesine Mesa sürücüsünü tanıtır
+ve sonunda eklediği kaydı kaldırır. İndirilen ZIP bu ayarı yapmaz.
+Önce normal aygıt testi bir kare sunmalı. Ardından paketteki 12 işlev
+testi geçmeli ve yalnız donanım koşulu CPU türünü reddetmelidir.
+Bu işin başarısı fiziksel GPU kanıtı sağlamaz.

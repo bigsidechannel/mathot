@@ -44,14 +44,25 @@ jobs:
           if ((Get-Content COMMIT -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Yanlış commit' }
           $ucrt = Join-Path $env:MSYS_ROOT ucrt64
           $env:PATH = "$ucrt\bin;$env:PATH"
-          $env:VK_DRIVER_FILES = (Resolve-Path "$ucrt\share\vulkan\icd.d\lvp_icd.x86_64.json").Path
-          .\gpu-test.cmd --batch
-          $status = $LASTEXITCODE
-          $report = Get-Content gpu-result.txt -Raw
-          if ($status -ne 8 -or $report -notmatch 'GPU: llvmpipe.*\(cpu\)' -or
-              $report -notmatch 'renderer\.device.*Failed' -or
-              $report -notmatch '1 tests failed out of 13') {
-            Get-Content gpu-details.txt
-            throw 'Yalnız donanım koşulunun reddedilmesi bekleniyordu'
+          # Yükseltilmiş oturumda Vulkan yükleyicisi VK_DRIVER_FILES'i yok sayar.
+          # Yalnız geçici GitHub makinesinde, kurulu Mesa sürücüsünü kaydet.
+          $manifest = (Resolve-Path "$ucrt\share\vulkan\icd.d\lvp_icd.x86_64.json").Path
+          $drivers = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+          if (!(Test-Path $drivers)) { New-Item $drivers -Force | Out-Null }
+          New-ItemProperty $drivers -Name $manifest -PropertyType DWord -Value 0 | Out-Null
+          try {
+            .\mathot_device_test.exe
+            if ($LASTEXITCODE -ne 0) { throw 'llvmpipe ile kare sunulamadı' }
+            .\gpu-test.cmd --batch
+            $status = $LASTEXITCODE
+            $report = Get-Content gpu-result.txt -Raw
+            if ($status -ne 8 -or $report -notmatch 'GPU: llvmpipe.*\(cpu\)' -or
+                $report -notmatch 'renderer\.device.*Failed' -or
+                $report -notmatch '1 tests failed out of 13') {
+              Get-Content gpu-details.txt
+              throw 'Yalnız donanım koşulunun reddedilmesi bekleniyordu'
+            }
+          } finally {
+            Remove-ItemProperty $drivers -Name $manifest
           }
           exit 0
