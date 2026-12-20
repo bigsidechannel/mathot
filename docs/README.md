@@ -41,6 +41,7 @@
 | Broad-phase 2D uzamsal hash ızgarası nasıl çalışır? | [spatial modülü](../src/spatial/README.md) |
 | 2D/3D spline eğrileri ve sabit hızlı 2D yol takipçisi nasıl çalışır? | [spline modülü](../src/spline/README.md) |
 | Sabit kapasiteli olay veri yolu ve sonlu durum makinesi nasıl çalışır? | [events modülü](../src/events/README.md) |
+| Deterministik PCG32 rastgele sayı, ağırlıklı seçim ve karıştırma nasıl çalışır? | [rng modülü](../src/rng/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |

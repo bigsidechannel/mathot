@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.32.0 — 2026-12-20
+
+PCG32 tabanlı deterministik rastgele sayı üreteci (`MtRng`: `mt_rng_seed`,
+`mt_rng_u32`, `mt_rng_unit`, `mt_rng_range_i32`, `mt_rng_range_f32`),
+ağırlıklı seçim (`mt_rng_weighted_index`) ve Fisher-Yates karıştırma
+(`mt_rng_shuffle_u32`, `include/mathot/rng.h`) eklendi. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.31.0 — 2026-12-20
 
 Sabit kapasiteli pub/sub olay veri yolu (`MtEventBus`: `mt_event_bus_init`,
