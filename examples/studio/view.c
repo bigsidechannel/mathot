@@ -216,6 +216,13 @@ static void top(Studio *s) {
          s->app.grid_snap);
   button(s, l.buttons[4], COMMAND, MT_ECMD_TOGGLE_PLAY, s->app.playing ? 18 : 4,
          s->app.playing ? "Durdur" : "Oynat", true);
+  if (s->app.playing) {
+    const float px = l.buttons[4].x + l.buttons[4].width + 6;
+    const bool paused = s->app.preview.mode == MT_PREVIEW_PAUSED;
+    button(s, area(px, 11, 76, 34), PREVIEW_PAUSE, 0, -1,
+           paused ? "Sürdür" : "Duraklat", paused);
+    button(s, area(px + 82, 11, 56, 34), PREVIEW_STEP, 0, -1, "Adım", false);
+  }
   button(s, l.buttons[5], COMMAND, MT_ECMD_SAVE_SCENE, 5, "Kaydet", false);
   button(s, area(l.toolbar.width - 160, 11, 36, 34), COMMAND,
          MT_ECMD_LOAD_SCENE, 6, NULL, false);
@@ -551,6 +558,12 @@ bool studio_draw(Studio *s) {
       break;
     case PROJECT_OPEN:
       hint = "Proje (.mtproj) aç";
+      break;
+    case PREVIEW_PAUSE:
+      hint = "Önizlemeyi duraklat veya sürdür   ·   P";
+      break;
+    case PREVIEW_STEP:
+      hint = "Tek sabit adım ilerlet   ·   .";
       break;
     case PROPERTY:
       hint = "Tıkla: yaz   ·   Sürükle: ayarla";

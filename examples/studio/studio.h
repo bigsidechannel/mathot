@@ -31,7 +31,9 @@ typedef enum {
   PROJECT_OPEN,
   PROMPT_SAVE,
   PROMPT_DISCARD,
-  PROMPT_CANCEL
+  PROMPT_CANCEL,
+  PREVIEW_PAUSE,
+  PREVIEW_STEP
 } Action;
 
 typedef enum {
@@ -93,4 +95,5 @@ bool studio_check_history(const Studio *s, int step);
 bool studio_check_project_flow(Studio *s, int step, char **args);
 bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
 bool studio_check_guard(Studio *s, int step, char **args);
+bool studio_check_preview(Studio *s, int step, const char *wav_path);
 #endif

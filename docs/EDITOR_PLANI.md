@@ -109,7 +109,12 @@ bağlantı korumayı ve yeni değişiklikte yineleme dalı temizliğini doğrula
 
 **Aşama sonunda** sahneyi editörden oynat, durdur ve hataları kaynağında gör.
 
-### [#45 · Düzenleme ve oynatma durumlarını ayır](https://github.com/bigsidechannel/mathot/issues/45)
+### [#45 · Düzenleme ve oynatma durumlarını ayır](https://github.com/bigsidechannel/mathot/issues/45) (tamamlandı)
+
+[Önizleme kontrolü](../scripts/studyo-onizleme.py) 20 ardışık turda
+oynat/duraklat/tek adım/durdur döngüsünü, düzenlenen sahnenin
+korunduğunu ve pencere, girdi, ses ve canlı doku sayılarının sabit
+kaldığını doğruladı.
 
 Önce [#44](https://github.com/bigsidechannel/mathot/issues/44) tamamlanır.
 

@@ -34,7 +34,7 @@ aç. Fedora x86-64 üzerinde SDL3 3.4.22 ve Vulkan 1.3 ile sınandı.
 | Sağ sürükleme, tekerlek, F | Kaydır, imleçte yakınlaş, kamerayı sıfırla |
 | 1, 2, 3 ve G | Seç, karo çiz, çarpışma alanı çiz ve hizalamayı değiştir |
 | N, Delete, Z, Y | Nesne ekle, sil, geri al, yinele |
-| Boşluk, B | Oynat veya durdur, puan kuralı ekle |
+| Boşluk, P, . , B | Oynat/durdur, duraklat/sürdür, tek adım, puan kuralı ekle |
 | S, L, E | Kaydet, diskten aç, varlık listesini yaz |
 
 ## Kayıt ve sınırlar
@@ -179,3 +179,20 @@ python3 scripts/studyo-koruma.py build-gpu/mathot-editor
 
 [Koruma testi](guard.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
 llvmpipe ile geçti. Windows dosya izni yazma hatası sınanmadı.
+
+## Önizleme izolasyonu ve 20 tur kaynak kontrolü
+
+#45 ile eklenen kontrol, gerçek editör penceresinde 20 ardışık turda
+oynat (`Space`), duraklat (`P`), tek sabit adım (`.`, `16,666,667 ns`),
+sürdür (`P`) ve durdur (`Space`) adımlarını uygular. Her turda düzenlenen
+sahnenin parmak izinin değişmediğini, pencere sayısının (`1`), canlı doku
+sayısının (`361`), sanal aygıtta açılan ses akışının kapanmasının (`0`) ve
+girdi durumunun sabit kaldığını doğrular.
+
+```sh
+python3 scripts/studyo-onizleme.py build-gpu/mathot-editor
+```
+
+[Önizleme testi](preview_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop
+ve llvmpipe ile geçti (`rounds=20 windows=1 textures=361 audio=0 dirty=0`).
+Gerçek ses çıkışı ve Windows sınanmadı.

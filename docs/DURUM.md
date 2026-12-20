@@ -4,13 +4,23 @@
 
 ## Sıradaki iş
 
-[#45 · Düzenleme ve oynatma durumlarını ayır](https://github.com/bigsidechannel/mathot/issues/45)
+[#46 · Önizleme hatasını ilgili nesne ve varlıkla ilişkilendir](https://github.com/bigsidechannel/mathot/issues/46)
 [Plan 3](https://github.com/bigsidechannel/mathot/milestone/22) kapsamında.
-Önkoşul [#44](https://github.com/bigsidechannel/mathot/issues/44).
-Sıradaki adımda oynat, duraklat, tek adım ilerlet ve durdur işlemleri
-gerçek editörde eklenecek; düzenlenen sahnenin ilk halinde kaldığı ve
-art arda 20 turda pencere, giriş, ses ve canlı kaynak sayılarının
-korunduğu doğrulanacak.
+Önkoşul [#45](https://github.com/bigsidechannel/mathot/issues/45).
+Sıradaki adımda eksik doku ve geçersiz veri için editör içi sınırlı
+tanı günlüğü eklenecek, günlük satırına tıklayınca ilgili nesneye
+gidileceği, sorunun giderilip yeniden çalıştırılabileceği ve özel
+yolların dışa aktarılmadığı doğrulanacak.
+
+## Kaynak ağacı · #45
+
+[Önizleme izolasyonu ve 20 tur kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Masaüstü editörüne `Duraklat/Sürdür` (`P`) ve `Adım` (`.`) kontrolleri
+eklendi. 20 ardışık turda düzenlenen sahne ilk halinde kaldı; pencere
+(`1`), canlı doku (`361`), sanal ses akışı (`0`) ve girdi durumu sabit
+kaldı. Gerçek ses çıkışı ve Windows sınanmadı. Genel C23 API değişmediği
+için sürüm `1.36.0` olarak kaldı.
 
 ## Kaynak ağacı · #65
 

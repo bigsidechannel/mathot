@@ -401,6 +401,8 @@ static void request_guard(Studio *s, PendingAction act, const char *path,
       s, "Kaydedilmemiş değişiklikler var. Kaydet, Vazgeç veya İptal seçin.");
 }
 
+static bool preview_step_once(MtEditorApp *a, uint64_t step_ns);
+
 static void command(Studio *s, MtEditorCmd cmd) {
   if (cmd == MT_ECMD_SAVE_SCENE) {
     save_current(s);
@@ -409,6 +411,14 @@ static void command(Studio *s, MtEditorCmd cmd) {
   if (cmd == MT_ECMD_LOAD_SCENE) {
     request_guard(s, PENDING_LOAD, NULL, NULL);
     return;
+  }
+  if (cmd == MT_ECMD_TOGGLE_PLAY) {
+    SDL_DestroyAudioStream(s->sound);
+    s->sound = NULL;
+    s->pan = false;
+    s->drag_asset = -1;
+    s->field = -1;
+    s->picking_parent = false;
   }
   if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
     studio_status(
@@ -514,7 +524,9 @@ static void activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
   if (a->playing && h.action != COMMAND && h.action != GRID &&
-      h.action != CENTER && h.action != BACKDROP)
+      h.action != CENTER && h.action != BACKDROP && h.action != PREVIEW_PAUSE &&
+      h.action != PREVIEW_STEP && h.action != PROMPT_SAVE &&
+      h.action != PROMPT_DISCARD && h.action != PROMPT_CANCEL)
     return;
   switch (h.action) {
   case COMMAND:
@@ -632,6 +644,25 @@ static void activate(Studio *s, Hit h) {
     s->pending_path[0] = '\0';
     s->pending_name[0] = '\0';
     studio_status(s, "İşlem iptal edildi. Düzenleme açık.");
+    break;
+  case PREVIEW_PAUSE:
+    if (a->playing) {
+      if (a->preview.mode == MT_PREVIEW_PAUSED) {
+        mt_editor_preview_resume(&a->preview);
+        studio_status(s, "Önizleme sürüyor.");
+      } else {
+        mt_editor_preview_pause(&a->preview);
+        studio_status(s, "Önizleme duraklatıldı. Tek adım için '.' basın.");
+      }
+    }
+    break;
+  case PREVIEW_STEP:
+    if (a->playing) {
+      if (a->preview.mode == MT_PREVIEW_PLAYING)
+        mt_editor_preview_pause(&a->preview);
+      preview_step_once(a, UINT64_C(16666667));
+      studio_status(s, "Önizleme tek sabit adım ilerletildi.");
+    }
     break;
   case ASSET:
     if (s->media[i].broken)
@@ -812,6 +843,14 @@ static bool key(Studio *s, SDL_Keycode code) {
   case SDLK_SPACE:
     command(s, MT_ECMD_TOGGLE_PLAY);
     break;
+  case SDLK_P:
+    if (s->app.playing)
+      activate(s, (Hit){.action = PREVIEW_PAUSE});
+    break;
+  case SDLK_PERIOD:
+    if (s->app.playing)
+      activate(s, (Hit){.action = PREVIEW_STEP});
+    break;
   case SDLK_G:
     command(s, MT_ECMD_TOGGLE_SNAP);
     break;
@@ -928,13 +967,12 @@ static bool event(Studio *s, SDL_Event ev) {
   return true;
 }
 
-// Örnek sahnede yalnız robot ve kristal hareket eder.
-static bool preview(MtEditorApp *a, float dt) {
+static bool preview_step_once(MtEditorApp *a, uint64_t step_ns) {
   if (!a->playing)
     return true;
-  uint64_t ns = (uint64_t)((double)dt * 1e9);
-  if (mt_editor_preview_step(&a->preview, ns, (MtVec2){0}) != MT_SUCCESS)
+  if (mt_editor_preview_step(&a->preview, step_ns, (MtVec2){0}) != MT_SUCCESS)
     return false;
+  const float dt = (float)((double)step_ns * 1e-9);
   const bool *keys = SDL_GetKeyboardState(NULL);
   for (size_t i = 0; i < a->preview.runtime.count; ++i) {
     MtEditorNode *n = &a->preview.runtime.nodes[i];
@@ -953,11 +991,20 @@ static bool preview(MtEditorApp *a, float dt) {
     return true;
   MtRuleContext ctx = {
       .rules = a->rules, .count = a->rule_count, .score = a->preview_score};
-  if (mt_editor_rules_step(&ctx, &a->preview.runtime, &(MtStep){0}, ns) !=
+  if (mt_editor_rules_step(&ctx, &a->preview.runtime, &(MtStep){0}, step_ns) !=
       MT_SUCCESS)
     return false;
   a->preview_score = ctx.score;
   return true;
+}
+
+static bool preview(MtEditorApp *a, float dt) {
+  if (!a->playing || a->preview.mode != MT_PREVIEW_PLAYING)
+    return true;
+  uint64_t ns = (uint64_t)((double)dt * 1e9);
+  if (ns == 0)
+    ns = 1;
+  return preview_step_once(a, ns);
 }
 
 static bool exercise(Studio *s) {
@@ -1054,6 +1101,7 @@ int main(int argc, char **argv) {
   const bool proj_reopen =
       argc == 4 && strcmp(argv[1], "--test-project-reopen") == 0;
   const bool guard = argc == 4 && strcmp(argv[1], "--test-guard") == 0;
+  const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
   const bool open_proj_cli = (argc == 3 && strcmp(argv[1], "--project") == 0) ||
@@ -1159,6 +1207,13 @@ int main(int argc, char **argv) {
       if (++frames == 17)
         break;
     }
+    if (preview_test && ok) {
+      ok = studio_check_preview(&s, frames, argv[2]);
+      if (!ok)
+        SDL_SetError("Önizleme adımı %d başarısız", frames);
+      if (++frames == 141)
+        break;
+    }
     if (test && ++frames >= 5)
       break;
     SDL_Delay(16);
@@ -1166,7 +1221,7 @@ int main(int argc, char **argv) {
   if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
       (history && frames < 20) || (proj_flow && frames < 9) ||
       (proj_reopen && frames < 3) || (guard && frames < 16) ||
-      (test && frames < 5))
+      (preview_test && frames < 141) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
