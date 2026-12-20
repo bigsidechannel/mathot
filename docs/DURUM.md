@@ -18,7 +18,12 @@ Son yayımlanan [1.35.0](https://github.com/bigsidechannel/mathot/releases/tag/v
 beş yeni genel işlev sunduğu için orta sürüm artırıldı. [Editör](../src/editor/README.md)
 kayıt ve kimlik düzeltmeleri #58–#59, sayısal sınırlar #60 ile izlenir.
 
-Önceki 47 test geçerken üç yeni regresyon önce başarısız oldu.
+1.35.0 GitHub sürümündeki dört arşivin SHA-256 özetleri doğrulandı.
+1.36.0 adayı Linux Release ile 40 eski paket tüketicisini çalıştırdı.
+Yeni kodda clang-tidy 18 denetimi için geçici adın sonlandırması
+açıkça yazıldı ve çift duyarlıklı vektör bileşenleri birlikte taşındı.
+
+Mevcut 47 test geçerken üç yeni sınır denemesi hataları yeniden üretti.
 Düzeltme sonrası Fedora Debug 47/47, ASan ve UBSan ayrı ayrı 55/55,
 X11 NVIDIA ve llvmpipe üzerinde Debug 69/69, Release 68/68, Wayland
 alt kümesi 12/12 geçti. X11 Release ile iki sürücüde de editör, küp

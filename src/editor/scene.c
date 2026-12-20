@@ -398,8 +398,12 @@ MtResult mt_editor_scene_save(const MtEditorScene *scene, const char *path) {
     free(full.data);
     return MT_ERROR_OUT_OF_MEMORY;
   }
-  memcpy(tmp_path, path, plen);
-  memcpy(tmp_path + plen, ".tmp", 4);
+  for (size_t i = 0; i < plen; ++i)
+    tmp_path[i] = path[i];
+  static const char suffix[] = ".tmp";
+  for (size_t i = 0; i < sizeof(suffix); ++i)
+    tmp_path[plen + i] = suffix[i];
+  tmp_path[plen + 5] = '\0';
   FILE *fp = NULL;
   for (int attempt = 0; attempt <= 10; ++attempt) {
     if (attempt > 0)

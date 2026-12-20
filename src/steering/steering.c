@@ -12,15 +12,20 @@ static bool valid_agent(MtSteerAgent2 a) {
 }
 
 // İki sonlu float değerinin farkı ve ivme ile sürenin çarpımı float'ı aşabilir.
-static MtVec2 limited(double x, double y, double limit) {
-  const double length = hypot(x, y);
+typedef struct {
+  double x, y;
+} WideVec2;
+
+static MtVec2 limited(WideVec2 v, double limit) {
+  const double length = hypot(v.x, v.y);
   const double scale = length > limit ? limit / length : 1.0;
-  return (MtVec2){(float)(x * scale), (float)(y * scale)};
+  return (MtVec2){(float)(v.x * scale), (float)(v.y * scale)};
 }
 
 static MtVec2 steer(MtSteerAgent2 agent, double x, double y) {
-  return limited(x * agent.max_speed - agent.velocity.x,
-                 y * agent.max_speed - agent.velocity.y, agent.max_force);
+  return limited((WideVec2){x * agent.max_speed - agent.velocity.x,
+                            y * agent.max_speed - agent.velocity.y},
+                 agent.max_force);
 }
 
 static MtResult toward(MtSteerAgent2 agent, MtVec2 point, double radius,
@@ -89,10 +94,11 @@ MtResult mt_steer2_integrate(MtSteerAgent2 *agent, MtVec2 steering_force,
   if (dt == 0)
     return MT_SUCCESS;
   const MtVec2 force =
-      limited(steering_force.x, steering_force.y, agent->max_force);
+      limited((WideVec2){steering_force.x, steering_force.y}, agent->max_force);
   const MtVec2 velocity =
-      limited(agent->velocity.x + (double)force.x * dt,
-              agent->velocity.y + (double)force.y * dt, agent->max_speed);
+      limited((WideVec2){agent->velocity.x + (double)force.x * dt,
+                         agent->velocity.y + (double)force.y * dt},
+              agent->max_speed);
   const double x = agent->position.x + (double)velocity.x * dt;
   const double y = agent->position.y + (double)velocity.y * dt;
   if (fabs(x) > FLT_MAX || fabs(y) > FLT_MAX)
