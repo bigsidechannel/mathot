@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 0.9.0 — 2026-12-20
+
+Yeni isteğe bağlı pencere işlevi nedeniyle orta sürüm artırıldı.
+Linux üzerinde NVIDIA ve llvmpipe, Windows Server 2022 üzerinde
+llvmpipe sınandı. Windows fiziksel GPU doğrulaması #27 ile açık.
+Linux ve Windows dağıtım arşivleri dosya ve ses desteğini içerir.
+Grafik kullanımı için kaynak derlemesi gerekir.
+
 - #26 Aynı RGBA8 verisinde oluşturma ve yeniden kullanım maliyetini
   ayrı ölçen test ile bekleyen kare ve piksel regresyonları eklendi.
   Doku API'si korundu.
@@ -11,14 +19,12 @@
   adım davranışları korundu.
 
 - #28 UNIX dosya paketinin asenkron yükleme için gereken Threads
-  bağımlılığını ses kapalıyken de bulması sağlandı. Düzeltme
-  ilk platform kararlılığı sürümüne dahil edilecek.
+  bağımlılığını ses kapalıyken de bulması sağlandı.
 
 - #22 Çizicinin seçtiği Vulkan aygıtını ve sürücüyü raporlayan test,
   [Windows x64 test paketi](docs/WINDOWS_GPU.md) ve donanım koşulu eklendi.
-  Motor API'si ve çalışma zamanı bu adımda değişmedi.
   [Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
-  ayrı izleniyor. Sürüm kararı 0.9.0 kilometre taşında verilecek.
+  ayrı izleniyor.
 
 - #23 AMD RADV 26.2.8 X11/Wayland sunum zinciri tanısı bağımsız `vkcube`,
   NVIDIA Wayland ve llvmpipe Wayland karşılaştırmasıyla belgelendi.

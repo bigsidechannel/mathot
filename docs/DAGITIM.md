@@ -1,14 +1,16 @@
-# mathot 0.5.0 dağıtımı ve geçiş
+# mathot 0.9.0 dağıtımı ve geçiş
 
 ## Hazır arşiv
 
-[Sürüm sayfasından](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
+[Sürüm sayfasından](https://github.com/bigsidechannel/mathot/releases/tag/v0.9.0)
 hedef sistemin arşivini al. Linux x86-64 için GCC ile üretilen tar.gz,
 Windows x64 için Clang ile üretilen zip kullanılır. İki Release paketi de
 çekirdek, matematik, girdi, menü, dosya, sahne, görsel ve ses içerir.
 Grafik, geliştirici araçları ve oyun dosyaları bu paketlere girmez.
 [Ayrı tüketici](../examples/consumer/README.md) paketin içinde de bulunur.
 Arşivi açarken dizin yapısını ve `share/mathot/licenses` bildirimlerini koru.
+İndirdiğin dosyaların SHA-256 özetlerini sürümdeki `SHA256SUMS` ile
+karşılaştır. `Windows-GPU.zip` [ayrı bir test paketidir](WINDOWS_GPU.md).
 
 ## Kaynaktan doğrulama
 
@@ -16,7 +18,7 @@ Yeni bir dizinde etiketin işaret ettiği commit'i kaydet. Özel depoya
 okuma yetkisi gerekir. Linux için aşağıdaki adımları uygula.
 
 ```sh
-git clone --branch v0.5.0 --depth 1 https://github.com/bigsidechannel/mathot.git
+git clone --branch v0.9.0 --depth 1 https://github.com/bigsidechannel/mathot.git
 cd mathot
 git rev-parse HEAD
 cmake --preset release -DCMAKE_C_COMPILER=gcc -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON
@@ -46,10 +48,10 @@ Türkçe çevirisi bazı yerleşik menüleri İngilizce bırakabilir.
 ## Tüketiciye geçiş
 
 1. Kurulu motor için [CMake örneğindeki](../examples/consumer/CMakeLists.txt)
-   gibi `find_package(mathot 0.5.0 EXACT CONFIG REQUIRED)` kullan.
+   gibi `find_package(mathot 0.9.0 EXACT CONFIG REQUIRED)` kullan.
    Hedefi `mathot::mathot` ile bağla. Dahili başlık dizinlerini ekleme.
 2. Kaynağı alt modülle yöneten projede alt modülün işaret ettiği commit'i
-   `v0.5.0` etiketinin çözümlenen commit'iyle karşılaştır. Aynı hedefi
+   `v0.9.0` etiketinin çözümlenen commit'iyle karşılaştır. Aynı hedefi
    `add_subdirectory` üzerinden bağla. İki yöntemi birlikte kullanma.
 3. Başlangıçta `mt_version()` sonucunu denetle. İsteğe bağlı özellikleri
    hedefin sağladığı `MATHOT_HAS_*` tanımlarından oku. Önceki çekirdek
@@ -76,6 +78,14 @@ python3 scripts/tuketici-kontrol.py build-files-only --cc gcc
 Fedora 45 x86-64, GCC 16.2.1 Release üzerinde çekirdek 8/8, dosya
 15/15, dosya ve ses 16/16 geçti. Her üç arşiv ayrı bir konuma
 çıkarıldı. C23 tüketicisi her biriyle 1/1 geçti, hatalı sürüm reddedildi.
+
+## 0.9.0 doğrulama sonuçları
+
+Fedora 45 GCC Release üzerinde çekirdek 8/8, dosya 15/15, dosya ve ses
+16/16 geçti. Üç arşivde de bağımsız C23 tüketicisi 1/1 geçti. SDL,
+dosya ve ses ile Clang ASan ve UBSan ayrı ayrı 25/25 geçti. Doxygen
+1.18.0 ile 13 genel başlık ve 94 işlev doğrulandı. [Grafik matrisi](GRAFIK.md)
+NVIDIA, llvmpipe ve Windows donanım sınırını kapsar.
 
 ## 0.5.0 doğrulama sonuçları
 

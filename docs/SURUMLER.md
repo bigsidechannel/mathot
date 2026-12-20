@@ -20,8 +20,9 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 
 ## Sürüm çıkarma
 
-1. Değişiklikleri Yayımlanmamış altında biriktir. Kilometre taşında VERSION
-   ve günlük başlığını birlikte güncelle. Neden bu artışın seçildiğini,
+1. Değişiklikleri Yayımlanmamış altında biriktir. Kilometre taşında VERSION,
+   [tüketici sürümü](../examples/consumer/CMakeLists.txt) ve günlük
+   başlığını birlikte güncelle. Neden bu artışın seçildiğini,
    hangi ortamların doğrulandığını ve açık sınırlamaları yaz.
 2. Aday etiketi denetle. Örneğin `python3 scripts/belge-kontrol.py v0.1.0-design.1`.
 3. Main üzerindeki ilgili commit'in kontrolleri geçince aynı commit'e

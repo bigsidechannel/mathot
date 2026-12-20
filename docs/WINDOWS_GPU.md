@@ -7,7 +7,10 @@ gerekmez. Yönetici yetkisi istemez ve raporu kendiliğinden göndermez.
 
 ## Çalıştırma
 
-1. [GitHub Actions](https://github.com/bigsidechannel/mathot/actions/workflows/windows-gpu.yml)
+1. [Sürümler](https://github.com/bigsidechannel/mathot/releases)
+   sayfasından `mathot-<sürüm>-Windows-GPU.zip` dosyasını al ve
+   SHA-256 özetini `SHA256SUMS` ile karşılaştır. Geliştirme sürümü için
+   [GitHub Actions](https://github.com/bigsidechannel/mathot/actions/workflows/windows-gpu.yml)
    içinde sınanacak commit'in başarılı çalışmasından
    `mathot-windows-gpu.zip` dosyasını indir. Arşivi yazılabilir yeni bir
    klasöre çıkar. `COMMIT` dosyasını ve sürümü kontrol et.

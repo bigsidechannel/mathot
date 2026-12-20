@@ -54,7 +54,8 @@ regresyon kontrolünü ekle.
   örneğindeki `required_version` alanı eski sürümde kaldığı için
   `scripts/tuketici-kontrol.py` reddetti. Sürüm artışında
   `examples/consumer/CMakeLists.txt` dosyasını birlikte güncelle ve
-  tüketici betiğini yerelde sına.
+  tüketici betiğini yerelde sına. `scripts/belge-kontrol.py` artık
+  örnekteki sürümü de denetler.
 
 - #22 Windows paketinde MSYS2 SDL3.dll ilk denemede libiconv-2.dll
   aradığı için pencere açılmadan süreç sonlandı. Test ZIP'inde sabit

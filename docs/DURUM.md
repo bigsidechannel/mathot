@@ -10,6 +10,11 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 20 Aralık 2026
 
+- [0.9.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.9.0)
+  platform denetimleri ve isteğe bağlı tuş tekrarını kapsar. #22, #23,
+  #25, #26 ve #28 kapalı. [Dağıtım](DAGITIM.md) ve [ölçümler](GRAFIK.md)
+  güncel. Windows fiziksel GPU doğrulaması #27 ile açık.
+
 - [v0.8.0](https://github.com/bigsidechannel/mathot/tree/v0.8.0)
   `97bf44c` ile etiketlendi (#21 kapalı). Sıkıştırılmamış 2D RGBA8 KTX2 çözücüsü,
   asenkron varlık yükleme/iptal (`pthread` + Win32) ve CPU bellek sayaçları
@@ -51,15 +56,15 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. İlk motor bağlantısı oyun commit’i `b74820c` içinde.
 
-## Sıradaki iş · 0.9.0 hedefi
+## 0.9.0 sonuçları ve sıradaki iş
 
-[Motor #22](https://github.com/bigsidechannel/mathot/issues/22) açık.
+[Motor #22](https://github.com/bigsidechannel/mathot/issues/22) tamamlandı.
 [Önkoşul #21](https://github.com/bigsidechannel/mathot/issues/21) ve
 [RADV tanısı #23](https://github.com/bigsidechannel/mathot/issues/23)
 kapalı. [Linux matrisi ve sürücü sınırları](GRAFIK.md) kayıtlı.
 Yeni aygıt testiyle Fedora 45 X11'de NVIDIA ve llvmpipe için ayrı ayrı
 Debug 39/39, Release 38/38 ve Wayland Debug 12/12 GPU denetimi geçti.
-[Windows Server 2022](https://github.com/bigsidechannel/mathot/actions/runs/50586081055)
+[Windows Server 2022](https://github.com/bigsidechannel/mathot/actions/runs/50614454488)
 üzerinde llvmpipe ile 12 işlev testi geçti. Donanım koşulu CPU'yu reddetti.
 Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
 
@@ -70,7 +75,7 @@ Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
    ve tek basış regresyonu eklendi. [Doku ölçümü #26](https://github.com/bigsidechannel/mathot/issues/26)
    tamamlandı. [Yeniden kullanım](GRAFIK.md) toplam kare medyanını
    iyileştirmedi. Doku API'si ve oyun alt modülü korundu.
-3. #22 ve 0.9.0 tamamlanınca [#24](https://github.com/bigsidechannel/mathot/issues/24)
+3. 0.9.0 kilometre taşı kapanınca [#24](https://github.com/bigsidechannel/mathot/issues/24)
    için geriye uyumluluğu ve eski tüketicilerin geçişini doğrula.
 
 **Bağımsız donanım kaydı.** 20 Aralık 2026 tarihli kullanıcı kararıyla

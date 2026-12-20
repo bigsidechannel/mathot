@@ -27,12 +27,13 @@ açabilirsin. `fps` komutu kare süresi, FPS ve çizim sayısını gösterir.
 
 ## Sürüm ve platform doğrulaması
 
-[Son kaynak etiketi v0.8.0](https://github.com/bigsidechannel/mathot/tree/v0.8.0)
-2D çizgi, eğri, Türkçe yazı, KTX2 ve asenkron yüklemeyi içerir.
-[Windows x64 Vulkan test paketi](docs/WINDOWS_GPU.md) masaüstünde
-donanım kontrolü içindir. Hazır kütüphane arşivleri v0.5.0'a aittir.
+0.9.0, isteğe bağlı tuş tekrarı ve ses kapalı paket düzeltmesini içerir.
+Hazır Linux ve Windows arşivleri çekirdek, dosya, sahne ve ses desteği sunar.
+Grafik için kaynak derlemesi gerekir. Linux'ta NVIDIA ve llvmpipe,
+Windows'ta llvmpipe ile [grafik testleri](docs/GRAFIK.md) yapıldı.
+[Windows fiziksel GPU doğrulaması](docs/WINDOWS_GPU.md) açık.
 
-[Kurulum ve geçiş](docs/DAGITIM.md) · [Bağımsız C23 örneği](examples/consumer/README.md) · [Sürüm dosyaları](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
+[Kurulum ve geçiş](docs/DAGITIM.md) · [Bağımsız C23 örneği](examples/consumer/README.md) · [Sürüm dosyaları](https://github.com/bigsidechannel/mathot/releases/tag/v0.9.0)
 
 ## Derleme ve doğrulama
 
