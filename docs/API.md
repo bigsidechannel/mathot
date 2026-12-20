@@ -34,9 +34,9 @@ sonra aşağıdaki komutu çalıştır. Windows'ta `python` ve `--cc clang` kull
 python3 scripts/tuketici-kontrol.py build-release --cc gcc --migration
 ```
 
-Denetim arşivi ayrı bir köke açar. Asgari sürüm 1 kabul edilmeli, 0.9
-reddedilmelidir. 0.5.0, 0.7.0, 0.8.0 ve 0.9.0 örneklerinin her birinde
+Denetim arşivi ayrı bir köke açar. Asgari sürüm 1.0 kabul edilmeli, 0.9
+reddedilmelidir. 0.5.0, 0.7.0, 0.8.0, 0.9.0 ve 1.0.0 örneklerinin her birinde
 eski EXACT isteği reddedilir. Yalnızca CMake sürüm sabitlemesi güncellenir.
 Aynı C kaynağı yeniden derlenir, sürüm testi ve paketli PNG ile FLAC
-okumaları çalıştırılır. Dört örnek aynı C kodunu paylaşır. Bu test
+okumaları çalıştırılır. Beş eski örnek aynı C kodunu paylaşır. Bu test
 genel API'nin tüm çağrılarını veya fiziksel Windows GPU'sunu doğrulamaz.

@@ -16,10 +16,18 @@ mathot 1.0.0 kullanıyor. Fedora 45 X11 üzerinde NVIDIA ve llvmpipe için
 Debug ve Release ayrı ayrı 5/5 ve üç karelik sunum geçti. Bağımsız
 prototip 1/1 geçti. Windows oyun denemesi eski motor sürümüne ait.
 
-[1.1.0–1.9.0 hedefleri](YOL_HARITASI.md) onaylandı. İlk adımda
-[#29](https://github.com/bigsidechannel/mathot/issues/29) önkoşullarını
-doğrula. Mevcut `MtCamera2` ve çizicinin dönüşümünü incele. Önce
-dünya ile ekran arasındaki dönüşümü sayısal örnekle sına. #27 bağımsız.
+[1.1.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.1.0)
+ile [kamera dönüşümleri](../src/math/README.md) eklendi. Yeni işlevler
+1.x sözleşmesine uyduğu için orta sürüm artırıldı. #29 için Fedora 45
+X11 NVIDIA ve llvmpipe üzerinde ayrı ayrı Debug 39/39, Release 38/38,
+Wayland alt kümesi 12/12 geçti. Yatay ve dikey Vulkan görüntüsünde
+işaret merkezi her eksende yarım piksel toleransını karşıladı. ASan ve
+UBSan 25/25 geçti. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/29).
+
+[Sıradaki hedef](YOL_HARITASI.md) 1.2.0 için
+[#30 sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/30).
+Önce #29 kapanışını doğrula. #27 bağımsız. 1.0.0 test paketiyle alınan
+donanım raporunu kendi commit'iyle değerlendir.
 
 ## Doğrulanmış durum · 20 Aralık 2026
 

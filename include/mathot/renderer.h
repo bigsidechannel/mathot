@@ -96,15 +96,6 @@ void mt_image_free(MtImage *image);
  */
 MtResult mt_renderer_effect(MtRenderer *renderer, bool enabled);
 
-/** @brief Ortografik kamera. Konum dünya biriminde, açı radyan, yakınlık
- * dünya birimi başına pozitif piksel sayısıdır.
- */
-typedef struct {
-  MtVec2 position; /**< Dünya merkez konumu. */
-  float radians;   /**< Kamera açısı (radyan). */
-  float zoom;      /**< Birim başına pozitif piksel sayısı. */
-} MtCamera2;
-
 /** @brief Merkez, pozitif boyut, saat yönünün tersine radyan ve RGBA çarpanı.
  * screen_space açıksa konum sol üstten sağa ve aşağı piksel olarak ölçülür.
  * Aksi halde merkez ve boyut dünya birimindedir.

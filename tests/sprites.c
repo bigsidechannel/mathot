@@ -1,6 +1,7 @@
 #include <mathot/mathot.h>
 #include "check.h"
 #include <string.h>
+#include <math.h>
 
 static MtImage render(MtRenderer *r, const MtTexture textures[2],
                       MtCamera2 camera) {
@@ -43,6 +44,34 @@ static MtVec2 simulate(MtRenderer *r, MtTexture texture, MtCamera2 camera) {
   return body.center;
 }
 
+// Gerçek piksel merkezlerinin ortalamasını hesaplanan konumla karşılaştır.
+static void check_projection(MtRenderer *r, MtTexture texture, bool portrait) {
+  const MtCamera2 camera = {{-8, 12}, 0.63f, 1.75f};
+  const MtSprite marker = {.texture = texture,
+                           .center = {27, 19},
+                           .size = {16, 10},
+                           .tint = {1, 1, 1, 1}};
+  CHECK(mt_renderer_sprites(r, camera, &marker, 1) == MT_SUCCESS);
+  MtImage image = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &image) == MT_SUCCESS);
+  CHECK(portrait ? image.width < image.height : image.width > image.height);
+  MtVec2 expected;
+  CHECK(mt_camera2_world_to_screen(camera, image.width, image.height,
+                                   marker.center, &expected) == MT_SUCCESS);
+  double x = 0, y = 0, count = 0;
+  for (uint32_t j = 0; j < image.height; ++j)
+    for (uint32_t i = 0; i < image.width; ++i)
+      if (image.rgba[((size_t)j * image.width + i) * 4] > 127) {
+        x += i + 0.5;
+        y += j + 0.5;
+        ++count;
+      }
+  CHECK(count > 0);
+  CHECK(fabs(x / count - expected.x) <= 0.5 &&
+        fabs(y / count - expected.y) <= 0.5);
+  mt_image_free(&image);
+}
+
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
@@ -78,6 +107,7 @@ int main(void) {
   MtVec2 a = simulate(r, textures[0], camera);
   MtVec2 b = simulate(r, textures[0], moved);
   CHECK(a.x == 18 && a.y == 9 && a.x == b.x && a.y == b.y);
+  check_projection(r, textures[0], false);
   mt_image_free(&single);
   mt_image_free(&batch);
   mt_image_free(&shifted);
@@ -85,6 +115,15 @@ int main(void) {
     CHECK(mt_texture_release(r, textures[i]) == MT_SUCCESS);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(mt_renderer_stats(r).textures_destroyed == 2);
+  mt_renderer_destroy(r);
+  mt_window_destroy(w);
+  CHECK(mt_window_create((MtWindowConfig){"mathot portrait", 240, 320}, &w) ==
+        MT_SUCCESS);
+  CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
+  CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &textures[0]) ==
+        MT_SUCCESS);
+  check_projection(r, textures[0], true);
+  CHECK(mt_texture_release(r, textures[0]) == MT_SUCCESS);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
   return 0;

@@ -7,7 +7,50 @@ static bool near_point(MtVec2 a, MtVec2 b) {
   return fabsf(a.x - b.x) < 1e-5f && fabsf(a.y - b.y) < 1e-5f;
 }
 
+static void check_camera(void) {
+  const MtCamera2 camera = {{10, -3}, 1.57079632679f, 2};
+  const MtVec2 point = {13, 1};
+  MtVec2 pixel, world;
+  CHECK(mt_camera2_world_to_screen(camera, 321, 181, point, &pixel) ==
+        MT_SUCCESS);
+  CHECK(near_point(pixel, (MtVec2){168.5f, 96.5f}));
+  CHECK(mt_camera2_screen_to_world(camera, 321, 181, pixel, &world) ==
+        MT_SUCCESS);
+  CHECK(near_point(world, point));
+  MtCamera2 c = {.zoom = 0.5f};
+  CHECK(mt_camera2_screen_to_world(c, 100, 200, (MtVec2){-10, 220}, &world) ==
+        MT_SUCCESS);
+  CHECK(near_point(world, (MtVec2){-120, -240}));
+  CHECK(mt_camera2_world_to_screen(c, 100, 200, world, &pixel) == MT_SUCCESS);
+  CHECK(near_point(pixel, (MtVec2){-10, 220}));
+  MtVec2 result = {42, 17};
+  CHECK(mt_camera2_world_to_screen(c, 0, 1, point, &result) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_camera2_screen_to_world(c, 1, 0, point, &result) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_camera2_world_to_screen(c, 1, 1, point, NULL) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_camera2_screen_to_world(c, 1, 1, (MtVec2){NAN, 0}, &result) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const float invalid[] = {0, -1, NAN, INFINITY};
+  for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+    c.zoom = invalid[i];
+    CHECK(mt_camera2_screen_to_world(c, 1, 1, point, &result) ==
+          MT_ERROR_INVALID_ARGUMENT);
+    CHECK(mt_camera2_world_to_screen(c, 1, 1, point, &result) ==
+          MT_ERROR_INVALID_ARGUMENT);
+  }
+  c.zoom = FLT_MAX;
+  CHECK(mt_camera2_world_to_screen(c, 1, 1, point, &result) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  c.zoom = FLT_MIN;
+  CHECK(mt_camera2_screen_to_world(c, 1, 1, point, &result) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(near_point(result, (MtVec2){42, 17}));
+}
+
 int main(void) {
+  check_camera();
   MtTransform2 t = mt_transform2_identity();
   const MtVec2 p = {3, 4};
   CHECK(near_point(mt_transform2_point(t, p), p));

@@ -2,6 +2,12 @@
 
 ## Yayımlanmamış
 
+## 1.1.0 — 2026-12-20
+
+#29 Dünya ile ekran arasında iki yönlü dönüşüm eklendi. MtCamera2 artık
+grafik kapalıyken de kullanılabilir. Mevcut çizim arayüzü korunarak yeni
+işlevler eklendiği için orta sürüm artırıldı.
+
 ## 1.0.0 — 2026-12-20
 
 #24 C23 kaynak uyumluluğu taahhüdüyle ana sürüm 1 oldu. Genel çağrılar

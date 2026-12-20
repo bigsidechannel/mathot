@@ -70,19 +70,20 @@ with tempfile.TemporaryDirectory() as tmp:
     if args.migration:
         minimum = work / "minimum"
         minimum.mkdir()
-        for requested in ("1", "0.9"):
+        for requested in ("1.0", "0.9"):
             (minimum / "CMakeLists.txt").write_text(
                 "cmake_minimum_required(VERSION 3.25)\n"
                 "project(minimum LANGUAGES C)\n"
                 f'find_package(mathot {requested} CONFIG REQUIRED PATHS "${{mathot_DIR}}" NO_DEFAULT_PATH)\n',
                 encoding="utf-8")
-            if requested == "1":
+            if requested == "1.0":
                 subprocess.run(configure(minimum, work / "compatible"), check=True)
             else:
                 reject(minimum, requested)
 
         # Etiket taşınsa bile doğrulanmış tüketicinin kaynaklarını kullan.
         previous = {
+            "1.0.0": "242722f0e8a909b175825c4173b3a02aa28e65de",
             "0.5.0": "0db8e70822369ec4ce4f0ad6610b79671d06ec6f",
             "0.7.0": "a60715792ef5acb6e21894667797af043a3348bc",
             "0.8.0": "97bf44cc1d344e8ada12ee5888372a78318181a6",

@@ -120,6 +120,9 @@ Kamera merkezi ekranın ortasına gelir. Zoom dünya birimi başına piksel
 sayısıdır. [Dünya eksenleri](../math/README.md) X sağa ve Y yukarıdır.
 `screen_space` açıksa sol üstten itibaren sağa ve aşağı piksel kullanılır,
 kamera uygulanmaz. Sonlu dönüşümler ve ara sonuçlar float aralığında olmalı.
+`mt_renderer_stats` ile aldığın yüzey boyutlarını [kamera dönüşümüne](../math/README.md)
+ver. Yatay ve dikey yüzeylerde test, çizilen işaretin piksel merkezlerinin
+ortalamasını hesaplanan konumla her eksende yarım piksel toleransla karşılaştırır.
 
 Kuyruk diziyi kopyalar. Geçersiz dizinin hiçbir komutu kabul edilmez.
 Renkler doğrusal, alfa önceden çarpılmamıştır. Aynı dokunun ardışık

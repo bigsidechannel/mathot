@@ -18,7 +18,7 @@ gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
 
 | Kilometre taşı | İş ve kabul ölçütleri |
 |---|---|
-| [1.1.0](https://github.com/bigsidechannel/mathot/milestone/11) | [#29 MtCamera2 ile dünya ve ekran dönüşümlerini ekle](https://github.com/bigsidechannel/mathot/issues/29) |
+| [1.1.0](https://github.com/bigsidechannel/mathot/milestone/11) | [#29 MtCamera2 ile dünya ve ekran dönüşümlerini ekle](https://github.com/bigsidechannel/mathot/issues/29) (tamamlandı) |
 | [1.2.0](https://github.com/bigsidechannel/mathot/milestone/12) | [#30 Sprite animasyonlarında zaman ve durum geçişlerini yönet](https://github.com/bigsidechannel/mathot/issues/30) |
 | [1.3.0](https://github.com/bigsidechannel/mathot/milestone/13) | [#31 Temel 2D çarpışma ve hareketi doğrula](https://github.com/bigsidechannel/mathot/issues/31) |
 | [1.4.0](https://github.com/bigsidechannel/mathot/milestone/14) | [#32 Karo haritasını dünya koordinatlarıyla çiz](https://github.com/bigsidechannel/mathot/issues/32) |

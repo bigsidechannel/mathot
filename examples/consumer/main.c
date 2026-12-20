@@ -9,6 +9,15 @@ int main(int argc, char **argv) {
   if (mt_vec2_normalize((MtVec2){3, 4}, &direction) != MT_SUCCESS ||
       direction.x < 0.59f)
     return 1;
+  const MtCamera2 camera = {.position = {10, 20}, .zoom = 2};
+  MtVec2 pixel, world;
+  if (mt_camera2_world_to_screen(camera, 640, 360, (MtVec2){15, 23}, &pixel) !=
+          MT_SUCCESS ||
+      pixel.x != 330 || pixel.y != 174 ||
+      mt_camera2_screen_to_world(camera, 640, 360, pixel, &world) !=
+          MT_SUCCESS ||
+      world.x != 15 || world.y != 23)
+    return 1;
   printf("mathot %s\n", mt_version());
 #ifdef MATHOT_HAS_GRAPHICS
   if (mt_renderer_stats(NULL).frames)
