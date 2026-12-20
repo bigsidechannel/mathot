@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- Özellikler paneli toplam kural sayısını, proje ve yerleşik kural sayılarını ayrı gösteriyor (#87).
+
 - Bağımsız oynatıcı kaydedilen proje kurallarını her adımda çalıştırıyor.
   Önizleme ve duraklatılmış tek adım aynı yürütmeyi kullanıyor (#86).
 

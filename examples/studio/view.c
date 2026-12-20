@@ -475,14 +475,18 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   box(s, area(r.x, y + 432, r.width, 1), LINE);
   icon(s, 19, x, y + 446, ACCENT);
   char rules[80];
-  SDL_snprintf(rules, sizeof(rules), "Kurallar  ·  %zu", s->app.rule_count);
+  const size_t total = (size_t)s->studio_rule_count + s->app.rule_count;
+  SDL_snprintf(rules, sizeof(rules), "Kurallar  ·  %zu", total);
   label(s, x + 28, y + 456, 1, LIGHT, rules, w - 28);
+  SDL_snprintf(rules, sizeof(rules), "Proje %d   ·   Yerleşik %zu",
+               s->studio_rule_count, s->app.rule_count);
+  label(s, x, y + 481, 0, DIM, rules, w);
   if (s->app.playing) {
     SDL_snprintf(rules, sizeof(rules), "Puan  %lld",
                  (long long)s->app.preview_score);
-    label(s, x, y + 495, 1, GOLD, rules, w);
+    label(s, x, y + 513, 1, GOLD, rules, w);
   } else
-    button(s, area(x, y + 478, w, 34), COMMAND, MT_ECMD_ADD_RULE, 0,
+    button(s, area(x, y + 496, w, 34), COMMAND, MT_ECMD_ADD_RULE, 0,
            "Puan kuralı ekle", false);
   if (r.height >= 580)
     button(s, area(x, y + r.height - 46, w, 34), COMMAND,

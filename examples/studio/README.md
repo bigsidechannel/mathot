@@ -363,6 +363,23 @@ ses çıkışı ve Windows sınanmadı.
 
 ## Kodsuz olay ve eylem kuralları kontrolü
 
+### Özellikler panelinde kural sayıları
+
+Bir nesne seçtiğinde **Kurallar** başlığı tüm sahnedeki toplamı gösterir.
+**Proje** alt raftaki Kural sekmesinde düzenlenen kuralları, **Yerleşik**
+ise B veya **Puan kuralı ekle** ile eklenen oturum kurallarını sayar.
+**Temizle** yalnız proje kurallarını kaldırır. Kural değişikliklerinden
+sonra kapatmadan önce **S** ile kaydet ([#88](https://github.com/bigsidechannel/mathot/issues/88)).
+
+![Normal ve dar pencerede kural sayacı](../../docs/editor-kural-sayaci.png)
+
+Solda 1360×824, sağda 960×660 pencereden alınan kesitler bulunur.
+Yukarıdan aşağıya eski görünüm, düzeltilmiş açılış, Oynat, hareket
+ekleme, kaydedip yeniden açma, yerleşik puan ekleme, temizleme ve
+tekrar kaydedip yeniden açma gösteriliyor.
+
+### Proje kuralları
+
 #52 ile alt raftaki `Kural` sekmesine `+ Hareket`, `+ Temas Ses`,
 `+ Süre Geçiş` ve `Temizle` eklendi. Kurallar adım başına 64 tetikleme
 bütçesiyle çalışır ve sürümlü `<sahne>.rules` (`mathot-rules-v1`, FNV-1a)

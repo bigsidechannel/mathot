@@ -4,10 +4,24 @@
 
 ## Sıradaki iş
 
-[#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
+[#88 Kural değişikliklerini kapatma ve proje geçişinde koru](https://github.com/bigsidechannel/mathot/issues/88)
 
-Sırada boş projede dört kuralı yalnız görsel denetimlerle kurmak ve
-eksik işlemleri saptamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+Yalnız hareket kuralı eklenince kapatma uyarısı çıkmadı. Pencereyi kapatıp
+yeniden açınca beş kuraldan dördü kaldı. Şimdilik **S** ile kaydet.
+Ardından [#86 görsel kurulum](https://github.com/bigsidechannel/mathot/issues/86)
+sınamasına dön. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+
+## Özellikler paneli · #87
+
+Fedora 45 X11 Release, Vulkan llvmpipe ve sanal sesle 1360×824 ve
+960×660 pencerelerde [sayaç karşılaştırması](../examples/studio/README.md)
+geçti. Dört kurallı proje test kipinde oluşturuldu. Gerçek editöre SDL
+fare olayları ve X11 tuşları gönderildi. Açılış ve Oynat 4, hareket
+ekleme ve yeni süreçte açma 5, yerleşik puan ekleme 6, temizleme 1,
+kaydedip yeni süreçte açma 0. Panel, kurallar, kalıcılık ve düzen
+testleri geçti. Windows görsel kontrolü bu aşamada sınanmadı. Yalnız
+gösterim düzeltildi. Yama düzeyindeki değişiklik için ayrı yayın
+yapılmadı, sürüm 1.36.0 kaldı.
 
 ## Windows proje kontrolü · #86
 
