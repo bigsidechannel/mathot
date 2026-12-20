@@ -36,3 +36,34 @@ Bu ölçüm CPU simülasyon ve görünürlük yolunu kapsar. Vulkan GPU kare
 süresi ve sunum karşılaştırması [GRAFIK.md](GRAFIK.md) ve Yörünge Lab
 [PERFORMANS.md](https://github.com/bigsidechannel/yorunge-lab/blob/main/docs/PERFORMANS.md)
 belgelerinde ayrı tutulur.
+
+## Editör performans ölçümleri (#56)
+
+[#56](https://github.com/bigsidechannel/mathot/issues/56) kapsamında
+[perf_test.c](../examples/studio/perf_test.c) ve
+[studyo-performans.py](../scripts/studyo-performans.py) ile küçük (`8`
+nesne) ve büyük (`256` nesne) sahnelerde proje açılış, 100 seçim
+ortalaması, atomik kaydetme, 60 gerçek Vulkan çizim+sunum karesi
+(`p50`/`p95`) ve süreç belleği (`RSS` / `WorkingSet`) ölçülür.
+
+### Eşikler
+
+| Profil | Nesne | Açılış | Seçim (ort.) | Kaydetme | Kare p95 | Bellek |
+|---|---:|---:|---:|---:|---:|---:|
+| Donanım GPU | 8 | `<= 50 ms` | `<= 2 ms` | `<= 20 ms` | `<= 20 ms` | `<= 256 MB` |
+| Donanım GPU | 256 | `<= 100 ms` | `<= 5 ms` | `<= 50 ms` | `<= 20 ms` | `<= 384 MB` |
+| Yazılım (llvmpipe) | 8 | `<= 150 ms` | `<= 10 ms` | `<= 80 ms` | `<= 250 ms` | `<= 512 MB` |
+| Yazılım (llvmpipe) | 256 | `<= 250 ms` | `<= 15 ms` | `<= 120 ms` | `<= 300 ms` | `<= 512 MB` |
+
+### Fedora 45 X11 sonuçları · 20 Aralık 2026
+
+| Aygıt / Sürücü | Nesne | Açılış | Seçim | Kaydetme | Kare p50 | Kare p95 | Bellek | Sonuç |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| NVIDIA GeForce RTX 5070 Laptop GPU (Vulkan 1.4.357) | 8 | 0,10 ms | 0,0003 ms | 0,05 ms | 7,05 ms | 10,71 ms | 191,9 MB | Geçti |
+| NVIDIA GeForce RTX 5070 Laptop GPU (Vulkan 1.4.357) | 256 | 0,34 ms | 0,0026 ms | 0,19 ms | 7,05 ms | 12,57 ms | 193,3 MB | Geçti |
+| Mesa llvmpipe (Vulkan 1.4.354) | 8 | 0,10 ms | 0,0003 ms | 0,07 ms | 6,71 ms | 8,79 ms | 178,6 MB | Geçti |
+| Mesa llvmpipe (Vulkan 1.4.354) | 256 | 0,32 ms | 0,0026 ms | 0,23 ms | 9,34 ms | 11,57 ms | 191,4 MB | Geçti |
+
+Fiziksel Windows GPU makinesi yerel ortamda bulunmadığı için Windows
+ölçümü `.github/workflows/windows-gpu.yml` (`windows-2022`, Mesa
+llvmpipe) üzerinden doğrulanır.

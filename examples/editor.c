@@ -1605,6 +1605,8 @@ int main(int argc, char **argv) {
     recovery_mode = 4;
   else if (argc == 3 && strcmp(argv[1], "--test-recovery-verify") == 0)
     recovery_mode = 5;
+  const bool perf_test = argc == 4 && strcmp(argv[1], "--test-perf") == 0;
+  const int perf_count = perf_test ? atoi(argv[3]) : 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1799,6 +1801,13 @@ int main(int argc, char **argv) {
       if (++frames == 3)
         break;
     }
+    if (perf_test && ok) {
+      ok = studio_check_perf(&s, frames, argv[2], perf_count);
+      if (!ok)
+        SDL_SetError("Performans adımı %d başarısız", frames);
+      if (++frames == 4)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1822,7 +1831,8 @@ int main(int argc, char **argv) {
       (fx_test && frames < (fx_reload ? 4 : 8)) || (rules_test && frames < 9) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < (nocode_play ? 3 : 4)) ||
-      (recovery_mode > 0 && frames < 3) || (test && frames < 5))
+      (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

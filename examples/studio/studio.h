@@ -210,6 +210,7 @@ bool studio_autosave_exists(const char *scene_path);
 bool studio_autosave_apply(Studio *s);
 void studio_autosave_discard(Studio *s);
 bool studio_check_recovery(Studio *s, int step, char **args, int mode);
+bool studio_check_perf(Studio *s, int step, const char *proj_dir, int count);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);

@@ -377,3 +377,20 @@ python3 scripts/studyo-kurtarma.py build-gpu/mathot-editor
 Laptop ve llvmpipe ile geçti (`discard=(0.00,0.00)`,
 `apply=(4.25,-1.50)`, `migrated=1.36.0`, `rollback=1.28.0`). Windows
 sınanmadı.
+
+## Editör performans kontrolü
+
+#56 ile [performans testi](perf_test.c) ve
+[ölçüm betiği](../../scripts/studyo-performans.py) küçük (`8` nesne) ve
+büyük (`256` nesne) sahnelerde açılış, seçim, kaydetme, 60 kare
+`p50`/`p95` ve bellek (`RSS`/`WorkingSet`) değerlerini önceden
+tanımlanan sınırlarla karşılaştırır.
+
+```sh
+python3 scripts/studyo-performans.py build-gpu/mathot-editor
+```
+
+Ayrıntılı tablo ve sınırlar [PERFORMANS.md](../../docs/PERFORMANS.md)
+içindedir. Windows 2022 yazılım sürücüsü (llvmpipe) ölçümü
+`.github/workflows/windows-gpu.yml` akışında yürütülür; fiziksel
+Windows GPU sınanmadı.
