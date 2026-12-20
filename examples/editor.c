@@ -259,6 +259,23 @@ static bool draw_editor_frame(MtRenderer *r, const MtEditorApp *app) {
                    c_text);
   (void)mt_ui_text(r, (MtVec2){ix, iy + 312.0F}, 1.3F, "B: +Kural  E: DisaAkt",
                    c_text);
+  (void)mt_ui_text(r, (MtVec2){ix, iy + 332.0F}, 1.3F, "L: Yukle  SagTik: Pan",
+                   c_text);
+  {
+    char info[64];
+    char num[24];
+    info[0] = '\0';
+    append_str(info, sizeof(info), "Kurallar: ");
+    fmt_float1((float)app->rule_count, num, sizeof(num));
+    append_str(info, sizeof(info), num);
+    (void)mt_ui_text(r, (MtVec2){ix, iy + 364.0F}, 1.4F, info, c_mint);
+
+    info[0] = '\0';
+    append_str(info, sizeof(info), "Puan: ");
+    fmt_float1((float)app->preview_score, num, sizeof(num));
+    append_str(info, sizeof(info), num);
+    (void)mt_ui_text(r, (MtVec2){ix, iy + 388.0F}, 1.4F, info, c_amber);
+  }
 
   /* 6. Alt durum cubugu */
   (void)mt_ui_text(r, (MtVec2){12.0F, lay.statusbar.y + 9.0F}, 1.4F,
@@ -279,6 +296,7 @@ int main(int argc, char **argv) {
             mt_renderer_create(win, &ren) == MT_SUCCESS;
 
   bool closed = false;
+  bool panning = false;
   uint64_t last_ns = mt_time_ns();
   uint32_t test_frames = 0;
 
@@ -296,9 +314,17 @@ int main(int argc, char **argv) {
       } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                  ev.button.button == SDL_BUTTON_LEFT) {
         (void)mt_editor_app_click(&app, (MtVec2){ev.button.x, ev.button.y});
+      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                 ev.button.button == SDL_BUTTON_RIGHT) {
+        panning = true;
       } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP &&
                  ev.button.button == SDL_BUTTON_LEFT) {
         app.dragging = false;
+      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                 ev.button.button == SDL_BUTTON_RIGHT) {
+        panning = false;
+      } else if (ev.type == SDL_EVENT_MOUSE_MOTION && panning) {
+        (void)mt_editor_app_pan(&app, (MtVec2){ev.motion.xrel, ev.motion.yrel});
       } else if (ev.type == SDL_EVENT_MOUSE_MOTION && app.dragging) {
         (void)mt_editor_app_drag(&app, (MtVec2){ev.motion.x, ev.motion.y});
       } else if (ev.type == SDL_EVENT_MOUSE_WHEEL) {
@@ -329,6 +355,9 @@ int main(int argc, char **argv) {
           break;
         case SDLK_S:
           (void)mt_editor_app_command(&app, MT_ECMD_SAVE_SCENE);
+          break;
+        case SDLK_L:
+          (void)mt_editor_app_command(&app, MT_ECMD_LOAD_SCENE);
           break;
         case SDLK_E:
           (void)mt_editor_app_command(&app, MT_ECMD_EXPORT_MANIFEST);

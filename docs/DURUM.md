@@ -110,6 +110,11 @@ ekleme ve önizleme yürütme, ince ayar, tek tıkla manifest dışa aktarma) ek
 ile glTF 2.0 `.glb` 3B ağ yazma/yükleme (`gltf_mesh.h`), Vulkan 1.3 3B PBR
 GLSL shader'ları (`shaders/mesh3d.vert`, `shaders/mesh3d.frag`) ve son
 kullanıcı uygulama paketleyici (`scripts/paketle-uygulamalar.sh`) eklendi.
+
+[1.22.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.22.0)
+ile `mathot-editor v3` (sağ tık pan, `L` sahne yükleme, canlı kural/puan
+göstergesi) ve ikinci oynanabilir 2D oyun örneği (`mathot-arcade`,
+`examples/arcade.c`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

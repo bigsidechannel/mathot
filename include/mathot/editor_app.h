@@ -27,7 +27,8 @@ typedef enum {
   MT_ECMD_ZOOM_OUT = 7,        /**< Görünümü uzaklaştır. */
   MT_ECMD_SAVE_SCENE = 8,      /**< Sahneyi diske atomik kaydet. */
   MT_ECMD_EXPORT_MANIFEST = 9, /**< Dağıtım manifestini dışa aktar. */
-  MT_ECMD_ADD_RULE = 10        /**< Seçili düğüme örnek kural ekle. */
+  MT_ECMD_ADD_RULE = 10,       /**< Seçili düğüme örnek kural ekle. */
+  MT_ECMD_LOAD_SCENE = 11      /**< Kayıtlı sahneyi diskten yükle. */
 } MtEditorCmd;
 
 /** @brief Viewport etkileşim aracı seçimi. */
@@ -155,6 +156,14 @@ MtResult mt_editor_app_add_rule(MtEditorApp *app, MtBehaviorRule rule);
  * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
  */
 MtResult mt_editor_app_nudge(MtEditorApp *app, MtEditorNudgeSpec spec);
+
+/**
+ * @brief Viewport kamerasını ekran piksel farkıyla kaydırır (pan).
+ * @param app Etkin editör oturumu.
+ * @param delta_px Ekran piksel cinsinden kaydırma farkı.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_editor_app_pan(MtEditorApp *app, MtVec2 delta_px);
 
 /**
  * @brief Sol fare tıklamasını araç çubuğu, hiyerarşi veya 2D viewport'ta

@@ -115,6 +115,23 @@ int main(void) {
     return 18;
   }
   (void)remove(app.export_path);
+
+  /* v1.22.0: Kamera kaydirma (pan) ve sahne kaydet/yukle gidis-donusu */
+  const float old_cam_x = app.camera.position.x;
+  if (mt_editor_app_pan(&app, (MtVec2){40.0F, 20.0F}) != MT_SUCCESS ||
+      fabsf(app.camera.position.x - (old_cam_x - (40.0F / app.camera.zoom))) >
+          1e-4F) {
+    mt_editor_app_shutdown(&app);
+    return 19;
+  }
+  if (mt_editor_app_command(&app, MT_ECMD_SAVE_SCENE) != MT_SUCCESS ||
+      mt_editor_app_command(&app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS ||
+      app.scene.count != 3U) {
+    (void)remove(app.save_path);
+    mt_editor_app_shutdown(&app);
+    return 20;
+  }
+  (void)remove(app.save_path);
   mt_editor_app_shutdown(&app);
   return 0;
 }

@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.22.0 — 2026-12-20
+
+`mathot-editor v3` kullanılabilirlik güncellemesi (`mt_editor_app_pan` ile
+sağ tık kamera kaydırma, `MT_ECMD_LOAD_SCENE` ile `L` tuşundan sahne yükleme,
+sağ panelde canlı kural ve puan göstergesi) ile ikinci oynanabilir 2D örnek
+oyun (`mathot-arcade`, `examples/arcade.c`: Star Hopper 2D — `physics2`,
+`particles2`, `ui` ve Vulkan 1.3) eklendi. 1.x genel API sözleşmesi korundu.
+
 ## 1.21.0 — 2026-12-20
 
 glTF 2.0 `.glb` 3B üçgen ağı yazma/yükleme (`gltf_mesh.h`), Vulkan 1.3 için

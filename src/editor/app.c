@@ -267,6 +267,25 @@ MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
     return r;
   }
 
+  if (cmd == MT_ECMD_LOAD_SCENE) {
+    if (app->playing) {
+      return MT_SUCCESS;
+    }
+    MtEditorScene loaded = {0};
+    mt_editor_scene_init(&loaded);
+    const MtResult r = mt_editor_scene_load(app->save_path, &loaded);
+    if (r == MT_SUCCESS) {
+      mt_editor_scene_free(&app->scene);
+      app->scene = loaded;
+      app->selected = app->scene.count > 0U ? 0U : SIZE_MAX;
+      (void)mt_editor_history_push(app->history, &app->scene, 0U);
+      set_msg(app->status, sizeof(app->status), "Sahne diskten yüklendi.");
+    } else {
+      mt_editor_scene_free(&loaded);
+    }
+    return r;
+  }
+
   if (cmd == MT_ECMD_EXPORT_MANIFEST) {
     const MtResult r = mt_editor_export_manifest(&app->scene, app->export_path);
     if (r == MT_SUCCESS) {
@@ -368,6 +387,16 @@ MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
   }
 
   return MT_ERROR_INVALID_ARGUMENT;
+}
+
+MtResult mt_editor_app_pan(MtEditorApp *app, MtVec2 delta_px) {
+  if (!app || !isfinite(delta_px.x) || !isfinite(delta_px.y) ||
+      app->camera.zoom <= 0.0F) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  app->camera.position.x -= delta_px.x / app->camera.zoom;
+  app->camera.position.y += delta_px.y / app->camera.zoom;
+  return MT_SUCCESS;
 }
 
 MtResult mt_editor_app_click(MtEditorApp *app, MtVec2 pointer) {
