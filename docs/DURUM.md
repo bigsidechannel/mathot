@@ -4,12 +4,25 @@
 
 ## Sıradaki iş
 
-[#43 · Hiyerarşi ve özellik panelini eşleştir](https://github.com/bigsidechannel/mathot/issues/43)
+[#44 · Taşıma, döndürme ve ölçekleme işlemlerini geri al](https://github.com/bigsidechannel/mathot/issues/44)
 [Plan 2](https://github.com/bigsidechannel/mathot/milestone/21) kapsamında.
-Önkoşul [#42](https://github.com/bigsidechannel/mathot/issues/42).
-İlk adımda panelden ad, konum, açı ve ölçeği değiştirip seçili
-kimliğin tuval ile ağaçta aynı kaldığını sına. Üst nesneyi değiştirme,
-döngü ve geçersiz sayı reddi, yeni süreçte açma da kabul için gerekli.
+Önkoşul [#43](https://github.com/bigsidechannel/mathot/issues/43).
+İlk adımda bir sürüklemenin tek geri alma adımı olmasını, ızgaraya
+hizalama ile serbest hareketi, silme ve geri alma sonrası bağlantıların
+korunmasını ve yeni değişiklikte eski yineleme dalının temizlenmesini
+gerçek uygulamada doğrula.
+
+## Kaynak ağacı · #43
+
+[Özellik paneli ve hiyerarşi kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Panelden ad, konum, ölçek, açı ve üst nesne düzenlendi; `bozuk|ad`,
+`abc`, `nan`, `inf`, `<= 0` ölçek ve döngü oluşturan üst nesne reddedildi.
+Tuval ve ağaçta aynı kimlik (7) seçili kaldı. Sahne kaydedilip süreç
+kapatıldı, yeni süreçte açılınca tüm alanlar ve `parent_id = 3` korundu.
+1360×824 ve 960×660 görünümleri incelendi. Fiziksel klavye/fare ve
+Windows sınanmadı. Genel C23 API değişmediği için
+[sürüm politikasına](SURUMLER.md) göre sürüm `1.36.0` olarak kaldı.
 
 ## Plan kapsamı · #74–#83
 

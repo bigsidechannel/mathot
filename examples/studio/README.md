@@ -13,8 +13,11 @@ aç. Fedora x86-64 üzerinde SDL3 3.4.22 ve Vulkan 1.3 ile sınandı.
 ## İlk sahnen
 
 1. Gezgin'i tuvalde sürükle. Ağacın göz simgesi nesneyi gizler.
-   Özelliklerde ada tıklayıp düzenle ve Enter'a bas. Sayıları yatay
-   sürükle. Shift daha küçük adımlara geçer.
+   Özelliklerde ada veya sayı alanlarına tıklayıp düzenle ve Enter'a bas;
+   sayıları yatay sürükleyerek de değiştirebilirsin (Shift hassas adıma
+   geçer). `Üst` kutusuna tıklayıp sahne ağacından bir üst nesne seç,
+   `×` ile tekrar `Kök` yap. Geçersiz sayılar ve döngü oluşturan üst
+   nesneler reddedilir, önceki değer korunur.
 2. Dosya yöneticisinden bir PNG veya WAV bırak. Editör dosyayı
    `assets/` altına kopyalar. Aynı adlı dosyayı korur. Alt rafta
    Görsel veya Ses'i seç. WAV kartına tıklayınca ses çalar.
@@ -97,3 +100,28 @@ Her iki yoğunlukta beklenen ve gözlenen seçim sırası boş, 9, 8.
 X11'de yoğunluğu 1 olan pencerede 2 isteyen deneme ilk adımda reddedildi.
 Test gerçek Vulkan penceresini ve uygulama olay döngüsünü kullanır.
 Fiziksel fare, kesirli ölçek, Windows ve görüntüden piksel okuma kapsam dışıdır.
+
+## Özellik paneli ve hiyerarşi kontrolü
+
+#43 ile eklenen kontrol, gerçek editör penceresinde panelden ad, konum,
+ölçek, açı ve üst nesne değişikliklerini, geçersiz sayı ve döngü reddini
+ve sahnenin süreci kapatıp yeni süreçte yeniden açılmasını doğrular.
+
+```sh
+python3 scripts/studyo-panel.py build-gpu/mathot-editor
+```
+
+[Panel testi](inspector.c) ilk süreçte `Gezgin` (kimlik 7) için adı
+`Öncü`, konumu `(1.25, -0.75)`, ölçeği `(2.40, 1.20)` ve açıyı `35°`
+yapar; `bozuk|ad`, `abc`, `nan`, `inf`, `0` ve `-2` girdilerini
+reddedip önceki değerin korunduğunu denetler. Tuvalde yeni konumdan
+tıklayınca aynı kimliğin (7) seçildiğini doğrular. Üst nesneyi `Ana ada`
+(kimlik 3) yapar, ağaçta alt sırada girintilendiğini denetler, ardından
+`Ana ada` için `Öncü`'yü üst nesne yapma (döngü) denemesini reddeder ve
+sahneyi kaydeder. İkinci süreç aynı dizinde `L` ile kaydı açıp tüm
+değerlerin, `parent_id = 3` bağlantısının ve tuval seçiminin korunduğunu
+doğrular.
+
+Fedora 45 X11 üzerinde RTX 5070 Laptop (620.85.02) ve llvmpipe
+(Mesa 26.2.8) ile geçti. 1360×824 ve 960×660 görünümleri karşılaştırıldı.
+Fiziksel klavye/fare girişi ve Windows sınanmadı.

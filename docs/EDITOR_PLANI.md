@@ -83,7 +83,11 @@ iki yüzey yoğunluğunda aynı seçim sırasını doğruladı.
 - Görseli sürükleyip bırak. Kamera kaydırma ve yakınlaştırmada seçimin konumunu #29 ile karşılaştır.
 - İki ekran ölçeğinde üst üste gelen nesnelerin seçim sırasını ve boş alana tıklamayı sına.
 
-### [#43 · Hiyerarşi ve özellik panelini eşleştir](https://github.com/bigsidechannel/mathot/issues/43)
+### [#43 · Hiyerarşi ve özellik panelini eşleştir](https://github.com/bigsidechannel/mathot/issues/43) (tamamlandı)
+
+[Panel ve hiyerarşi kontrolü](../scripts/studyo-panel.py) ad, konum,
+ölçek, açı ve üst nesne değişikliklerini, geçersiz sayı ve döngü reddini
+ve yeni süreçte yeniden açmayı doğruladı.
 
 Önce [#42](https://github.com/bigsidechannel/mathot/issues/42) tamamlanır.
 

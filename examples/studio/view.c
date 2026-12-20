@@ -235,19 +235,66 @@ static void top(Studio *s) {
   label(s, end - 82, v.y - 20, 1, DIM, zoom, 78);
 }
 
+static int find_node_index(const MtEditorScene *scene, uint64_t id) {
+  if (!id)
+    return -1;
+  for (size_t i = 0; i < scene->count; ++i)
+    if (scene->nodes[i].id == id)
+      return (int)i;
+  return -1;
+}
+
+typedef struct {
+  int index;
+  int depth;
+} TreeRow;
+
+static void tree_collect(const MtEditorScene *scene, uint64_t parent_id,
+                         int depth, bool *visited, TreeRow *rows, int *count,
+                         int cap) {
+  if (depth > 8)
+    return;
+  for (size_t i = 0; i < scene->count && *count < cap; ++i) {
+    if (visited[i])
+      continue;
+    const uint64_t pid = scene->nodes[i].parent_id;
+    const bool match = parent_id == 0
+                           ? (pid == 0 || find_node_index(scene, pid) < 0)
+                           : (pid == parent_id);
+    if (!match)
+      continue;
+    visited[i] = true;
+    rows[(*count)++] = (TreeRow){(int)i, depth};
+    tree_collect(scene, scene->nodes[i].id, depth + 1, visited, rows, count,
+                 cap);
+  }
+}
+
 static void tree(Studio *s, MtEditorScene *scene) {
   MtRect r = s->layout.hierarchy;
   box(s, r, PANEL);
-  box(s, area(r.x, r.y, r.width, 1), LINE);
-  icon(s, 7, 14, r.y + 12, DIM);
-  label(s, 43, r.y + 22, 1, LIGHT, "Sahne ağacı", 130);
+  box(s, area(r.x, r.y, r.width, 1), s->picking_parent ? ACCENT : LINE);
+  icon(s, 7, 14, r.y + 12, s->picking_parent ? ACCENT : DIM);
+  label(s, 43, r.y + 22, 1, s->picking_parent ? ACCENT : LIGHT,
+        s->picking_parent ? "Üst nesne seç" : "Sahne ağacı", 136);
   char number[32];
   SDL_snprintf(number, sizeof(number), "%zu", scene->count);
   label(s, r.width - 35, r.y + 22, 1, DIM, number, 34);
+  enum { TREE_CAP = 256 };
+  TreeRow order[TREE_CAP];
+  bool visited[TREE_CAP] = {0};
+  int total = 0;
+  const int cap = (int)SDL_min(scene->count, (size_t)TREE_CAP);
+  tree_collect(scene, 0, 0, visited, order, &total, cap);
+  for (int i = 0; i < cap && total < cap; ++i)
+    if (!visited[i])
+      order[total++] = (TreeRow){i, 0};
   int rows = (int)((r.height - 104) / 32);
-  s->row = SDL_clamp(s->row, 0, SDL_max(0, (int)scene->count - rows));
-  for (int j = 0; j < rows && s->row + j < (int)scene->count; ++j) {
-    int i = s->row + j;
+  s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
+  for (int j = 0; j < rows && s->row + j < total; ++j) {
+    const int i = order[s->row + j].index;
+    const int depth = SDL_min(order[s->row + j].depth, 4);
+    const float indent = (float)depth * 14.0f;
     const MtEditorNode *n = &scene->nodes[i];
     const float y = r.y + 44 + (float)j * 32;
     const MtRect item = area(8, y, r.width - 16, 30);
@@ -255,13 +302,17 @@ static void tree(Studio *s, MtEditorScene *scene) {
     bool selected = (size_t)i == s->app.selected;
     if (selected || hover)
       pill(s, item, selected ? SELECTED : HOVER);
+    if (depth > 0) {
+      box(s, area(13 + indent - 8, y + 4, 1, 14), LINE);
+      box(s, area(13 + indent - 8, y + 17, 7, 1), LINE);
+    }
     Media *m = studio_find(s, n->asset);
-    thumbnail(s, m, area(17, y + 4, 24, 22));
-    label(s, 50, y + 15, selected,
+    thumbnail(s, m, area(17 + indent, y + 4, 24, 22));
+    label(s, 50 + indent, y + 15, selected,
           selected     ? ACCENT
           : n->visible ? LIGHT
                        : DIM,
-          n->name, r.width - 98);
+          n->name, fmaxf(20, r.width - 98 - indent));
     hover = hot(s, area(r.width - 41, y, 32, 30), VISIBLE, i);
     icon(s, n->visible ? 8 : 23, r.width - 35, y + 5, hover ? ACCENT : DIM);
   }
@@ -288,29 +339,53 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   const MtEditorNode *n = &scene->nodes[s->app.selected];
   const MtTransform2 t = n->transform;
   Media *m = studio_find(s, n->asset);
-  MtRect field = area(x, y + 61, w - 40, 36);
+  MtRect field = area(x, y + 56, w - 40, 34);
   bool hover = hot(s, field, RENAME, 0);
   pill(s, field, hover ? HOVER : FIELD);
-  if (s->editing)
+  if (s->editing && s->edit_field < 0)
     border(s, field, ACCENT);
-  icon(s, 22, x + 9, y + 69, ACCENT);
-  label(s, x + 37, y + 79, 1, LIGHT, s->editing ? s->input : n->name, w - 86);
-  button(s, area(x + w - 34, y + 61, 34, 36), COMMAND, MT_ECMD_DELETE_NODE, 16,
+  icon(s, 22, x + 9, y + 63, ACCENT);
+  label(s, x + 37, y + 73, 1, LIGHT,
+        s->editing && s->edit_field < 0 ? s->input : n->name, w - 86);
+  button(s, area(x + w - 34, y + 56, 34, 34), COMMAND, MT_ECMD_DELETE_NODE, 16,
          NULL, false);
-  icon(s, 12, x, y + 117, ACCENT);
-  label(s, x + 28, y + 127, 1, LIGHT, "Dönüşüm", w - 28);
+  const int pindex = find_node_index(scene, n->parent_id);
+  const char *pname = s->picking_parent ? "Ağaçtan seç..."
+                      : pindex >= 0     ? scene->nodes[pindex].name
+                                        : "Kök";
+  label(s, x, y + 113, 0, DIM, "Üst", 64);
+  const bool has_parent = n->parent_id != 0;
+  const float pw = has_parent ? w - 102 : w - 68;
+  MtRect pbox = area(x + 68, y + 98, pw, 30);
+  hover = hot(s, pbox, PARENT_PICK, 0);
+  pill(s, pbox, hover || s->picking_parent ? HOVER : FIELD);
+  if (s->picking_parent)
+    border(s, pbox, ACCENT);
+  label(s, x + 78, y + 113, s->picking_parent,
+        s->picking_parent ? ACCENT
+        : has_parent      ? LIGHT
+                          : DIM,
+        pname, pw - 16);
+  if (has_parent)
+    button(s, area(x + w - 28, y + 98, 28, 30), PARENT_CLEAR, 0, -1, "×",
+           false);
+  icon(s, 12, x, y + 138, ACCENT);
+  label(s, x + 28, y + 148, 1, LIGHT, "Dönüşüm", w - 28);
   const char *names[] = {"Konum", "Ölçek", "Dönüş"};
   float vals[] = {t.translation.x, t.translation.y, t.scale.x, t.scale.y,
                   t.radians * 57.29578f};
   const float bw = floorf((w - 74) / 2);
   for (int i = 0; i < 5; ++i) {
-    float fy = y + 149 + 40 * (float)(i / 2);
+    float fy = y + 166 + 36 * (float)(i / 2);
     float fx = x + 68 + (float)(i % 2) * (bw + 6);
     if (i % 2 == 0)
       label(s, x, fy + 15, 0, DIM, names[i / 2], 67);
     MtRect b = area(fx, fy, i == 4 ? w - 68 : bw, 30);
     hover = hot(s, b, PROPERTY, i);
-    pill(s, b, hover || s->field == i ? HOVER : FIELD);
+    const bool active_edit = s->editing && s->edit_field == i;
+    pill(s, b, hover || s->field == i || active_edit ? HOVER : FIELD);
+    if (active_edit)
+      border(s, b, ACCENT);
     label(s, fx + 8, fy + 15, 1,
           i == 4  ? GOLD
           : i % 2 ? ACCENT
@@ -320,29 +395,32 @@ static void inspector(Studio *s, MtEditorScene *scene) {
                   : "X",
           18);
     char value[40];
-    SDL_snprintf(value, sizeof(value), "%.2f", (double)vals[i]);
+    if (active_edit)
+      SDL_strlcpy(value, s->input, sizeof(value));
+    else
+      SDL_snprintf(value, sizeof(value), "%.2f", (double)vals[i]);
     label(s, fx + 26, fy + 15, 0, LIGHT, value, b.width - 27);
   }
   box(s, area(r.x, y + 280, r.width, 1), LINE);
-  icon(s, 13, x, y + 296, ACCENT);
-  label(s, x + 28, y + 306, 1, LIGHT, "Görsel", w - 28);
-  pill(s, area(x, y + 329, w, 92), FIELD);
-  thumbnail(s, m, area(x + 10, y + 338, w - 20, 74));
-  label(s, x, y + 440, 0, m && !m->broken ? DIM : RED, n->asset, w);
-  box(s, area(r.x, y + 463, r.width, 1), LINE);
-  icon(s, 19, x, y + 480, ACCENT);
+  icon(s, 13, x, y + 292, ACCENT);
+  label(s, x + 28, y + 302, 1, LIGHT, "Görsel", w - 28);
+  pill(s, area(x, y + 320, w, 76), FIELD);
+  thumbnail(s, m, area(x + 10, y + 328, w - 20, 60));
+  label(s, x, y + 412, 0, m && !m->broken ? DIM : RED, n->asset, w);
+  box(s, area(r.x, y + 432, r.width, 1), LINE);
+  icon(s, 19, x, y + 446, ACCENT);
   char rules[80];
   SDL_snprintf(rules, sizeof(rules), "Kurallar  ·  %zu", s->app.rule_count);
-  label(s, x + 28, y + 490, 1, LIGHT, rules, w - 28);
+  label(s, x + 28, y + 456, 1, LIGHT, rules, w - 28);
   if (s->app.playing) {
     SDL_snprintf(rules, sizeof(rules), "Puan  %lld",
                  (long long)s->app.preview_score);
-    label(s, x, y + 531, 1, GOLD, rules, w);
+    label(s, x, y + 495, 1, GOLD, rules, w);
   } else
-    button(s, area(x, y + 514, w, 34), COMMAND, MT_ECMD_ADD_RULE, 0,
+    button(s, area(x, y + 478, w, 34), COMMAND, MT_ECMD_ADD_RULE, 0,
            "Puan kuralı ekle", false);
-  if (r.height >= 620)
-    button(s, area(x, y + r.height - 50, w, 34), COMMAND,
+  if (r.height >= 580)
+    button(s, area(x, y + r.height - 46, w, 34), COMMAND,
            MT_ECMD_EXPORT_MANIFEST, 21, "Varlık listesi yaz", false);
 }
 
@@ -415,8 +493,14 @@ bool studio_draw(Studio *s) {
     case RENAME:
       hint = "Nesne adını düzenle";
       break;
+    case PARENT_PICK:
+      hint = "Üst nesneyi ağaçtan seç";
+      break;
+    case PARENT_CLEAR:
+      hint = "Üst nesneyi Kök yap";
+      break;
     case PROPERTY:
-      hint = "Yatay sürükle   ·   Shift ile ince ayar";
+      hint = "Tıkla: yaz   ·   Sürükle: ayarla";
       break;
     case ASSET:
       hint = s->media[h.index].broken  ? "Bozuk dosya"

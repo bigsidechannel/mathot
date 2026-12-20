@@ -116,16 +116,71 @@ static float *property(MtEditorNode *n, int i) {
   }
 }
 
-static void edit_name(Studio *s, bool commit) {
+static bool parse_number(const char *text, float *out) {
+  while (*text == ' ' || *text == '\t')
+    ++text;
+  if (!*text)
+    return false;
+  const char *p = text;
+  if (*p == '+' || *p == '-')
+    ++p;
+  bool digits = false;
+  while (*p >= '0' && *p <= '9') {
+    digits = true;
+    ++p;
+  }
+  if (*p == '.') {
+    ++p;
+    while (*p >= '0' && *p <= '9') {
+      digits = true;
+      ++p;
+    }
+  }
+  if (!digits)
+    return false;
+  while (*p == ' ' || *p == '\t')
+    ++p;
+  if (*p != '\0')
+    return false;
+  char *end = NULL;
+  double value = strtod(text, &end);
+  if (end == text || !isfinite(value) || fabs(value) > 100000.0)
+    return false;
+  *out = (float)value;
+  return true;
+}
+
+static void finish_edit(Studio *s, bool commit) {
   if (!s->editing)
     return;
   MtEditorNode *n = selection(s);
-  if (commit && n && s->input[0] && !SDL_strpbrk(s->input, "|\r\n")) {
-    SDL_strlcpy(n->name, s->input, sizeof(n->name));
-    record(s);
+  if (commit && n) {
+    if (s->edit_field < 0) {
+      if (s->input[0] && !SDL_strpbrk(s->input, "|\r\n")) {
+        SDL_strlcpy(n->name, s->input, sizeof(n->name));
+        record(s);
+        studio_status(s, "Nesne adı güncellendi.");
+      } else {
+        studio_status(s, "Geçersiz ad. Önceki ad korundu.");
+      }
+    } else {
+      float value = 0.0f;
+      if (!parse_number(s->input, &value)) {
+        studio_status(s, "Geçersiz sayı. Önceki değer korundu.");
+      } else if ((s->edit_field == 2 || s->edit_field == 3) && value < 0.1f) {
+        studio_status(s, "Ölçek en az 0.10 olmalı. Önceki değer korundu.");
+      } else {
+        if (s->edit_field == 4)
+          value *= 0.017453293f;
+        *property(n, s->edit_field) = value;
+        record(s);
+        studio_status(s, "Özellik güncellendi.");
+      }
+    }
   }
   SDL_StopTextInput(s->window);
   s->editing = false;
+  s->edit_field = -1;
 }
 
 static void activate(Studio *s, Hit h) {
@@ -161,8 +216,22 @@ static void activate(Studio *s, Hit h) {
     ++s->offset;
     break;
   case SELECT:
-    if ((size_t)i < a->scene.count)
-      a->selected = (size_t)i;
+    if ((size_t)i < a->scene.count) {
+      if (s->picking_parent && selection(s)) {
+        MtEditorNode *n = selection(s);
+        const MtReparentSpec spec = {.node_id = n->id,
+                                     .new_parent_id = a->scene.nodes[i].id};
+        s->picking_parent = false;
+        if (mt_editor_scene_reparent(&a->scene, spec) == MT_SUCCESS) {
+          record(s);
+          studio_status(s, "Üst nesne güncellendi.");
+        } else {
+          studio_status(s, "Üst nesne reddedildi: döngü veya geçersiz seçim.");
+        }
+      } else {
+        a->selected = (size_t)i;
+      }
+    }
     break;
   case VISIBLE:
     if ((size_t)i < a->scene.count) {
@@ -172,19 +241,42 @@ static void activate(Studio *s, Hit h) {
     break;
   case RENAME:
     if (selection(s)) {
+      s->picking_parent = false;
       SDL_strlcpy(s->input, selection(s)->name, sizeof(s->input));
+      s->edit_field = -1;
       s->editing = SDL_StartTextInput(s->window);
       studio_status(s,
                     "Adı düzenleyin. Enter ile onaylayın, Esc ile iptal edin.");
     }
     break;
+  case PARENT_PICK:
+    if (selection(s)) {
+      s->picking_parent = !s->picking_parent;
+      studio_status(s, s->picking_parent
+                           ? "Sahne ağacından üst nesneyi seçin. Esc ile "
+                             "iptal edin."
+                           : "Üst nesne seçimi iptal edildi.");
+    }
+    break;
+  case PARENT_CLEAR:
+    if (selection(s) && selection(s)->parent_id != 0) {
+      s->picking_parent = false;
+      const MtReparentSpec spec = {.node_id = selection(s)->id,
+                                   .new_parent_id = 0};
+      if (mt_editor_scene_reparent(&a->scene, spec) == MT_SUCCESS) {
+        record(s);
+        studio_status(s, "Üst nesne Kök yapıldı.");
+      }
+    }
+    break;
   case PROPERTY:
     if (selection(s)) {
+      s->picking_parent = false;
       s->field = i;
+      s->dragged_field = false;
       s->start_x = s->mouse.x;
       s->start_value = *property(selection(s), i);
-      studio_status(s, "Değeri değiştirmek için yatay sürükleyin. Shift ile "
-                       "hassas ayarlayın.");
+      studio_status(s, "Yazmak için bırakın veya değer için yatay sürükleyin.");
     }
     break;
   case ASSET:
@@ -201,12 +293,13 @@ static void activate(Studio *s, Hit h) {
 }
 
 static void press(Studio *s) {
-  edit_name(s, true);
+  finish_edit(s, true);
   for (int i = s->hit_count - 1; i >= 0; --i)
     if (studio_inside(s->hits[i].area, s->mouse)) {
       activate(s, s->hits[i]);
       return;
     }
+  s->picking_parent = false;
   if (!studio_inside(s->layout.viewport, s->mouse))
     return;
   mt_editor_app_click(&s->app, s->mouse);
@@ -224,6 +317,10 @@ static void move(Studio *s, MtVec2 delta) {
   if (a->playing)
     return;
   if (s->field >= 0 && n) {
+    if (!s->dragged_field && fabsf(s->mouse.x - s->start_x) >= 3.0f)
+      s->dragged_field = true;
+    if (!s->dragged_field)
+      return;
     float speed = s->field == 4 ? .017453293f : .025f;
     if (SDL_GetModState() & SDL_KMOD_SHIFT)
       speed *= .1f;
@@ -247,10 +344,24 @@ static void move(Studio *s, MtVec2 delta) {
 
 static void release(Studio *s) {
   MtEditorApp *a = &s->app;
+  if (s->field >= 0 && !s->dragged_field && !a->playing && selection(s)) {
+    const int f = s->field;
+    float v = *property(selection(s), f);
+    if (f == 4)
+      v *= 57.29578f;
+    SDL_snprintf(s->input, sizeof(s->input), "%.2f", (double)v);
+    s->edit_field = f;
+    s->editing = SDL_StartTextInput(s->window);
+    s->field = -1;
+    s->gesture = 0;
+    studio_status(s, "Sayı girin. Enter ile onaylayın, Esc ile iptal edin.");
+    return;
+  }
   if (s->gesture)
     record(s);
   s->gesture = 0;
   s->field = -1;
+  s->dragged_field = false;
   a->dragging = false;
   if (s->drag_asset < 0)
     return;
@@ -295,9 +406,11 @@ static void release(Studio *s) {
 
 static bool key(Studio *s, SDL_Keycode code) {
   if (s->editing) {
-    if (code == SDLK_RETURN || code == SDLK_ESCAPE)
-      edit_name(s, code == SDLK_RETURN);
-    if (code == SDLK_BACKSPACE) {
+    if (code == SDLK_RETURN || code == SDLK_KP_ENTER || code == SDLK_ESCAPE)
+      finish_edit(s, code != SDLK_ESCAPE);
+    else if (code == SDLK_DELETE)
+      s->input[0] = 0;
+    else if (code == SDLK_BACKSPACE) {
       size_t n = SDL_strlen(s->input);
       if (n) {
         do {
@@ -306,6 +419,11 @@ static bool key(Studio *s, SDL_Keycode code) {
         s->input[n] = 0;
       }
     }
+    return true;
+  }
+  if (s->picking_parent && code == SDLK_ESCAPE) {
+    s->picking_parent = false;
+    studio_status(s, "Üst nesne seçimi iptal edildi.");
     return true;
   }
   if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
@@ -418,8 +536,9 @@ static bool event(Studio *s, SDL_Event ev) {
   case SDL_EVENT_WINDOW_FOCUS_LOST:
     s->pan = false;
     s->drag_asset = -1;
+    s->picking_parent = false;
     release(s);
-    edit_name(s, false);
+    finish_edit(s, false);
     break;
   default:
     break;
@@ -542,13 +661,21 @@ int main(int argc, char **argv) {
       return EXIT_FAILURE;
     scale = argv[2][0] - '0';
   }
+  const bool inspect_save =
+      argc == 2 && strcmp(argv[1], "--test-inspector-save") == 0;
+  const bool inspect_reload =
+      argc == 2 && strcmp(argv[1], "--test-inspector-reload") == 0;
+  const bool inspect = inspect_save || inspect_reload;
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = argc == 2 && strcmp(argv[1], "--compact") == 0;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
-  Studio s = {
-      .drag_asset = -1, .field = -1, .sky = true, .expected_density = scale};
+  Studio s = {.drag_asset = -1,
+              .field = -1,
+              .edit_field = -1,
+              .sky = true,
+              .expected_density = scale};
   bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
             mt_window_create_internal(
                 (MtWindowConfig){"mathot   ·   2D Editör", width, height},
@@ -568,6 +695,7 @@ int main(int argc, char **argv) {
   uint64_t last = mt_time_ns();
   int frames = 0;
   bool running = true;
+  const int inspect_limit = inspect_reload ? 3 : 18;
   while (ok && running) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev) && running)
@@ -596,11 +724,20 @@ int main(int argc, char **argv) {
       if (++frames == 9)
         break;
     }
+    if (inspect && ok) {
+      ok = studio_check_inspector(&s, frames, inspect_reload);
+      if (!ok)
+        SDL_SetError("Panel adımı %d başarısız (%s)", frames,
+                     inspect_reload ? "yeniden açma" : "kayıt");
+      if (++frames == inspect_limit)
+        break;
+    }
     if (test && ++frames >= 5)
       break;
     SDL_Delay(16);
   }
-  if ((placement && frames < 9) || (test && frames < 5))
+  if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

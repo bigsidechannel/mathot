@@ -24,7 +24,9 @@ typedef enum {
   BACKDROP,
   BROWSER_PREV,
   BROWSER_NEXT,
-  RENAME
+  RENAME,
+  PARENT_PICK,
+  PARENT_CLEAR
 } Action;
 typedef struct {
   MtRect area;
@@ -37,12 +39,12 @@ typedef struct {
   SDL_Window *window;
   MtEditorLayout layout;
   MtVec2 mouse, grab;
-  bool pan, grid, sky, ok, editing, opened;
+  bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
   char input[MT_SCENE_NODE_NAME_MAX];
   MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
   int advances[3][GLYPHS];
   Media media[LIB_MAX];
-  int count, filter, offset, row, drag_asset, field;
+  int count, filter, offset, row, drag_asset, field, edit_field;
   float start_x, start_value, home_zoom;
   uint64_t gesture;
   SDL_AudioStream *sound;
@@ -61,4 +63,5 @@ bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
 bool studio_check_placement(const Studio *s, int step);
+bool studio_check_inspector(const Studio *s, int step, bool reload);
 #endif
