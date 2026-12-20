@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- #26 Aynı RGBA8 verisinde oluşturma ve yeniden kullanım maliyetini
+  ayrı ölçen test ile bekleyen kare ve piksel regresyonları eklendi.
+  Doku API'si korundu.
+
 - #25 İsteğe bağlı `mt_window_poll_with_repeat` ile tek kuyrukta tuş
   tekrarlarını ayırt etme eklendi. Mevcut `mt_window_poll` ve sabit
   adım davranışları korundu.

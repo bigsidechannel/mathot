@@ -84,6 +84,7 @@ struct MtRenderer {
   VkSwapchainKHR swapchain;
   MtBackbuffer *buffers;
   MtFrameStats stats;
+  uint64_t upload_wait_ns; // Yalnız GPU testlerinde ölçülür.
   uint32_t descriptor_count;
   VkFormat sprite_format;
   VkFormat effect_format;

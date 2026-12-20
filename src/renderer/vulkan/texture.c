@@ -86,13 +86,11 @@ void mt_vk_free_textures(MtRenderer *r) {
   }
 }
 
-static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
-                       MtImage image) {
-  if (!buffer.allocation)
-    return MT_VK_FAIL(MT_ERROR_INTERNAL, "upload",
-                      "Missing staging allocation");
-  MT_VK_TRY(vmaCopyMemoryToAllocation(r->allocator, image.rgba,
-                                      buffer.allocation, 0, buffer.size));
+static const VkImageSubresourceRange color_range = {
+    .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1};
+
+static MtResult allocate_image(MtRenderer *r, MtGpuTexture *item,
+                               MtImage image) {
   const VkImageCreateInfo info = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
       .imageType = VK_IMAGE_TYPE_2D,
@@ -115,10 +113,24 @@ static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
       .image = item->image,
       .viewType = VK_IMAGE_VIEW_TYPE_2D,
       .format = info.format,
-      .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                           .levelCount = 1,
-                           .layerCount = 1}};
+      .subresourceRange = color_range};
   MT_VK_TRY(vkCreateImageView(r->device, &view, NULL, &item->view));
+
+  return MT_SUCCESS;
+}
+
+static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
+                       MtImage image) {
+  if (!buffer.allocation)
+    return MT_VK_FAIL(MT_ERROR_INTERNAL, "upload",
+                      "Missing staging allocation");
+  MT_VK_TRY(vmaCopyMemoryToAllocation(r->allocator, image.rgba,
+                                      buffer.allocation, 0, buffer.size));
+  if (!item->image) {
+    MtResult created = allocate_image(r, item, image);
+    if (created != MT_SUCCESS)
+      return created;
+  }
 
   // Ana komut tamponu ancak önceki kare tamamlandıktan sonra yeniden yazılır.
   MT_VK_TRY(vkResetCommandBuffer(r->command, 0));
@@ -130,12 +142,13 @@ static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
       .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
       .dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
       .dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+      // Tamamı değişir. Önceki okuma çit ile bitirildi, eski içerik atılır.
       .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
       .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
       .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
       .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
       .image = item->image,
-      .subresourceRange = view.subresourceRange};
+      .subresourceRange = color_range};
   const VkDependencyInfo dep = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
                                 .imageMemoryBarrierCount = 1,
                                 .pImageMemoryBarriers = &barrier};
@@ -143,7 +156,7 @@ static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
   const VkBufferImageCopy copy = {
       .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
                            .layerCount = 1},
-      .imageExtent = info.extent};
+      .imageExtent = {image.width, image.height, 1}};
   vkCmdCopyBufferToImage(r->command, buffer.buffer, item->image,
                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
   barrier.oldLayout = barrier.newLayout;
@@ -158,11 +171,30 @@ static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
                                .commandBufferCount = 1,
                                .pCommandBuffers = &r->command};
   MT_VK_TRY(vkQueueSubmit(r->queue, 1, &submit, VK_NULL_HANDLE));
+#ifdef MT_MEASURE_UPLOAD
+  const uint64_t wait_start = mt_time_ns();
+#endif
   MT_VK_TRY(vkQueueWaitIdle(r->queue));
+#ifdef MT_MEASURE_UPLOAD
+  r->upload_wait_ns = mt_time_ns() - wait_start;
+#endif
   return MT_SUCCESS;
 }
 
 MtResult mt_vk_upload_image(MtRenderer *r, MtImage image, MtGpuTexture *item) {
+  if (item->image) {
+    if (!image.rgba || image.width != item->size.width ||
+        image.height != item->size.height || !item->handle.id)
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "upload",
+                        "Different dimensions or invalid pixels");
+    MtResult waited = mt_renderer_wait(r);
+    if (waited != MT_SUCCESS)
+      return waited;
+    // Gönderilmiş kare bırakıldı. Kuyruktaki işler eski pikselleri görmeli.
+    if (item->references != 1)
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "upload",
+                        "Texture is still queued");
+  }
   MtGpuBuffer staging = {0};
   MtResult result =
       mt_vk_buffer(r, (VkDeviceSize)image.width * image.height * 4,

@@ -43,6 +43,12 @@ kare sunup bekler ve yalnız ayrık veya tümleşik GPU'yu kabul eder.
 
 ## Doku ömrü ve geri okuma
 
+[Değişen RGBA8 deneyi](../../docs/GRAFIK.md) için Release
+`mathot_texture_test --measure` kullanılır. Deneysel yol, gönderilmiş
+karenin tamamlanmasını bekler ve kuyruktaki komutların tuttuğu dokuyu
+değiştirmez. Uygulamalar `mt_texture_create` ve `mt_texture_release`
+çağrılarını kullanmaya devam eder.
+
 [GPU bellek yöneticisi](../../third_party/README.md) C++17 derleyicisi
 gerektirir. C23'te `mathot::mathot` hedefine bağlan. [Örnek ve test](../../tests/texture.c)
 aynı kuyruğu kullanır. `ctest --test-dir build-gfx -R renderer.texture -V`

@@ -58,7 +58,7 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 [RADV tanısı #23](https://github.com/bigsidechannel/mathot/issues/23)
 kapalı. [Linux matrisi ve sürücü sınırları](GRAFIK.md) kayıtlı.
 Yeni aygıt testiyle Fedora 45 X11'de NVIDIA ve llvmpipe için ayrı ayrı
-Debug 38/38, Release 37/37 ve Wayland Debug 12/12 GPU denetimi geçti.
+Debug 39/39, Release 38/38 ve Wayland Debug 12/12 GPU denetimi geçti.
 [Windows Server 2022](https://github.com/bigsidechannel/mathot/actions/runs/50586081055)
 üzerinde llvmpipe ile 12 işlev testi geçti. Donanım koşulu CPU'yu reddetti.
 Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
@@ -68,7 +68,8 @@ Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
    geçti. Ses kapalı paket CI'da ayrıca denetleniyor.
 2. [Tuş tekrarı #25](../src/platform/README.md) için ayrı okuma çağrısı
    ve tek basış regresyonu eklendi. [Doku ölçümü #26](https://github.com/bigsidechannel/mathot/issues/26)
-   onaylandı. Mevcut API davranışını ve oyun alt modülünü koru.
+   tamamlandı. [Yeniden kullanım](GRAFIK.md) toplam kare medyanını
+   iyileştirmedi. Doku API'si ve oyun alt modülü korundu.
 3. #22 ve 0.9.0 tamamlanınca [#24](https://github.com/bigsidechannel/mathot/issues/24)
    için geriye uyumluluğu ve eski tüketicilerin geçişini doğrula.
 

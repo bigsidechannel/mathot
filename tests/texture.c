@@ -1,11 +1,18 @@
 #include <mathot/mathot.h>
 #include "check.h"
+#include <string.h>
 
-int main(void) {
+void test_texture_reuse(MtRenderer *renderer, bool measure);
+
+int main(int argc, char **argv) {
+  const bool measure = argc == 2 && strcmp(argv[1], "--measure") == 0;
+  CHECK(argc == 1 || measure);
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot texture", 320, 200}, &w) ==
-        MT_SUCCESS);
+  CHECK(
+      mt_window_create((MtWindowConfig){"mathot texture", measure ? 1200 : 320,
+                                        measure ? 760 : 200},
+                       &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
   uint8_t pixels[] = {255, 0, 0, 255};
   MtImage source = {1, 1, pixels};
@@ -46,6 +53,7 @@ int main(void) {
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(mt_renderer_stats(r).textures_destroyed == 3);
+  test_texture_reuse(r, measure);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
   return 0;

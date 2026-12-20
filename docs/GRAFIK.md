@@ -204,3 +204,60 @@ yalnız `renderer.device --hardware` CPU'yu reddetti. Bu nedenle CTest
 çıkış kodu 8 oldu. Aynı ZIP indirildikten sonra SHA-256 özeti, commit
 ve Wine sonuçları tekrar doğrulandı. [Ana CI](https://github.com/bigsidechannel/mathot/actions/runs/50586068484)
 8/8 geçti.
+
+## #26 · Değişen RGBA8 dokusunun maliyeti
+
+20 Aralık 2026, Fedora 45 X11, GCC 16.2.1 Release, SDL 3.4.22, FIFO.
+[Ölçüm](../tests/texture_reuse.c) aynı 1200 × 760 yüzeyde önceden
+hazırlanan iki RGBA8 dizisini sırayla yükler. Her dizide 3.648.000 bayt
+vardır. Oluşturma yolunda her karede yeni bir kimlik alınır ve sunumdan
+sonra bırakılır. Deneysel yol aynı Vulkan görselini, görünümünü ve kimliğini
+tutar. İki yolda da aktarım tamponu her güncellemede ayrılıp bırakılır.
+Piksel üretimi, oyun kodu ve geri okuma zaman ölçümüne girmez.
+
+Her turda dört karşılaştırma çifti var. Önce çalışan yöntem her çiftte
+değişir. Her blokta 12 ısınma karesi atılır, 60 kare ölçülür. Yöntem ve
+aygıt başına her turda 240, üç turda 720 kare ölçüldü. Tablodaki her
+hücre, üç turun p50 ve p95 değerlerinin ayrı ayrı medyanıdır. Örnekler
+sıralanıp yüzdelik sırası yukarı yuvarlandı.
+
+| Aygıt ve yöntem | Önceki kare | Yükleme | Kuyruk bekleme | Sunum | Toplam |
+|---|---:|---:|---:|---:|---:|
+| RTX 5070 Laptop 620.85.02 · oluştur/bırak | 0,008 / 0,179 | 0,309 / 0,505 | 0,336 / 0,362 | 6,229 / 7,338 | 6,949 / 7,978 |
+| RTX 5070 Laptop · yeniden kullan | 0,002 / 0,202 | 0,299 / 0,487 | 0,340 / 0,380 | 6,241 / 6,990 | 6,952 / 7,804 |
+| llvmpipe Mesa 26.2.8 · oluştur/bırak | 0,002 / 0,006 | 0,186 / 0,240 | 0,113 / 0,205 | 6,636 / 8,428 | 6,957 / 8,700 |
+| llvmpipe · yeniden kullan | 0,000 / 0,001 | 0,178 / 0,223 | 0,107 / 0,200 | 6,680 / 8,737 | 6,978 / 9,030 |
+
+Süreler CPU tarafında geçen milisaniyelerdir. 0,000 değeri yuvarlanmıştır.
+Önceki kare sütunu çiti ve ömrü biten kaynakların temizliğini içerir.
+Yüklemeden `vkQueueWaitIdle` süresi çıkarılıp ayrı sütuna yazıldı. Sunum
+arka plan seçimini, kare gönderimini, FIFO sunumunu ve varsa kimliği
+bırakmayı kapsar. Toplam doğrudan her karede ölçüldü. Yüzdelikleri toplama.
+
+**Karar.** NVIDIA yükleme medyanı 0,010 ms kısaldı. Toplam medyan
+6,949 ms ile 6,952 ms arasında kaldı. llvmpipe üzerinde de toplam süre
+kazancı görülmedi. Bu senaryoda genel bir güncelleme API'si eklemek için
+yeterli kazanç yok. Yeniden kullanım motorun içinde sınanan bir deney
+olarak kaldı. Oyun hazırlık süresine ilişkin sonuç çıkarılmadı.
+
+Denemeyi tekrarlamak için [GPU testlerini](../src/renderer/README.md)
+Release profiliyle derle. Masaüstünde 1200 × 760 piksel alan bırak.
+Doğrulama ve eşzamanlama denetimini ayrı çalıştır. Zamanlama turunda
+etkin Vulkan doğrulama katmanı kullanma.
+
+```sh
+cmake --preset release -B build-measure -DMATHOT_GRAPHICS=ON -DMATHOT_GPU_TESTS=ON
+cmake --build build-measure --target mathot_texture_test
+SDL_VIDEO_DRIVER=x11 ./build-measure/mathot_texture_test --measure
+```
+
+Normal `renderer.texture` testi de aynı denetimleri süre eşiği olmadan
+çalıştırır. Yeni ve güncellenmiş görsellerin tüm RGBA8 baytları eşleşti.
+Kuyruktaki sprite ve arka plan yenilemeyi reddetti. İptal, gönderilen
+kareyi bekleme, boyut uyuşmazlığı, boş veri, bırakılmış kimlik ve tam
+bir kez temizleme sınandı. NVIDIA ve llvmpipe üzerinde Khronos doğrulaması
+ve eşzamanlama denetimi açıkken X11 Debug 39/39, Release 38/38, Wayland
+Debug 12/12 GPU testi geçti. Wayland'da `renderer.present` hariç tutuldu.
+Grafik, dosya ve ses açık Release kurulumunda GPU testleri kapatıldığında
+18/18 test ve arşivden kurulan C23 tüketicisi 1/1 geçti. Bu derlemenin
+komutlarında `MT_MEASURE_UPLOAD` bulunmadığı doğrulandı.

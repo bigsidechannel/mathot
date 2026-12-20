@@ -185,6 +185,8 @@ Oyun alt modülü v0.5.0 olarak kalır.
 [#25 denemesinde](../src/platform/README.md) tek olay okuyucusu 18
 tekrarı ayırt etti. Varsayılan çağrı 12 basış ve bırakma olayını korudu.
 Boşluk ve Enter basılı tutulduğunda ek onay oluşmadı.
+[#26 karşılaştırmasında](GRAFIK.md) aynı Vulkan görselini yeniden
+kullanmak toplam kare medyanını düşürmedi. Doku API'si korundu.
 
 [Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
 kullanıcı kararıyla #22 içinden ayrıldı. 0.9.0 ve 1.0.0'ın kapanışından
