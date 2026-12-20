@@ -34,7 +34,12 @@ sürüm ve özellik eksikliklerini donanım gerektirmeden sınar.
 sayacın durduğunu ve geri açınca en az üç kare ilerlediğini sınar.
 `--resize` programla geri açmayı desteklemeyen ortamlarda yalnızca
 boyut değişimini sınar. CTest zaman sınırı 30 saniyedir.
-[Donanım kayıtları](../../docs/GRAFIK.md)
+[Aygıt testi](../../tests/device.c) seçilen Vulkan aygıtını, sürücü
+bilgisini ve SDL video sürücüsünü Release profilinde de bildirir.
+`ctest --test-dir build-gfx -R '^renderer[.]device$' -V` yazılımsal
+çizime izin verir. `./build-gfx/mathot_device_test --hardware` bir
+kare sunup bekler ve yalnız ayrık veya tümleşik GPU'yu kabul eder.
+[Donanım kayıtları](../../docs/GRAFIK.md) · [Windows testi](../../docs/WINDOWS_GPU.md)
 
 ## Doku ömrü ve geri okuma
 

@@ -102,3 +102,29 @@ Statik analiz derleme veritabanındaki proje kaynaklarıyla sınırlandırılır
 Üçüncü taraf kaynakları SHA-256 ile doğrulanır. Ayar tanısındaki tek
 snprintf çağrısı için sabit biçim, 255 bayt anahtar sınırı ve 320 bayt
 hedef nedeniyle DeprecatedOrUnsafeBufferHandling yerel olarak hariçtir.
+
+## Windows Vulkan test paketini üretme
+
+[Elle başlatılan iş akışı](../.github/workflows/windows-gpu.yml)
+Windows x64 Release paketini üretir. Normal CI'dan bağımsızdır.
+[Çalıştırma ve kabul ölçütleri](WINDOWS_GPU.md) ZIP içinde de bulunur.
+Linux x86-64 üzerinde CMake 3.25+, Ninja, Python 3.9+, glslc, curl,
+tar, xz, unzip ve sha256sum ile depo kökünde çalıştır.
+
+```sh
+bash scripts/windows-gpu.sh
+(cd build-windows-gpu && sha256sum -c SHA256SUMS)
+```
+
+[Derleme betiği](../scripts/windows-gpu.sh) araçların özetlerini
+denetler. [Paketleyici](../scripts/gpu-paketi.py) CTest'in GPU
+etiketli komutlarını, hata desenlerini ve süre sınırlarını aktarır.
+Liste değişirse eksik paket üretmek yerine durur. `example.media`
+için Python paketleyici önce derleme makinesinde çalışır. Windows'ta
+oynatım ve piksel karşılaştırması aynı verilerle yapılır. `renderer.device`
+pakette donanım koşuluyla çağrılır. İzlenen commit'ten farklı yerel
+değişiklikler varsa raporda `-dirty` görünür.
+
+İş akışının ikinci işi Windows Server 2022'de MSYS2 UCRT64 Mesa
+llvmpipe kullanır. 12 işlev testi geçmeli ve yalnız donanım koşulu
+CPU türünü reddetmelidir. Bu işin başarısı fiziksel GPU kanıtı sağlamaz.

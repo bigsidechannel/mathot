@@ -22,6 +22,7 @@
 | Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |
 | Sürüm, hata kodları ve günlükleme nasıl kullanılır? | [core modülü](../src/core/README.md) |
 | Vulkan penceresi nasıl açılır? | [renderer modülü](../src/renderer/README.md) |
+| Windows fiziksel GPU testi nasıl çalışır? | [Windows x64 Vulkan paketi](WINDOWS_GPU.md) |
 | Grafik katmanı nasıl çalışacak? | [Grafik mimarisi](GRAFIK.md) |
 | Hangi kararları aldık? | [Tasarım ve modüller](TASLAK.md) |
 | Arayüzleri nasıl belgeleyeceğiz? | [Geliştirme kuralları](GELISTIRME.md) |

@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- #22 Çizicinin seçtiği Vulkan aygıtını ve sürücüyü raporlayan test,
+  [Windows x64 test paketi](docs/WINDOWS_GPU.md) ve donanım koşulu eklendi.
+  Motor API'si ve çalışma zamanı değişmedi. Windows fiziksel GPU
+  doğrulaması beklediği için sürüm 0.8.0 kaldı.
+
 - #23 AMD RADV 26.2.8 X11/Wayland sunum zinciri tanısı bağımsız `vkcube`,
   NVIDIA Wayland ve llvmpipe Wayland karşılaştırmasıyla belgelendi.
 

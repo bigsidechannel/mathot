@@ -55,3 +55,9 @@ regresyon kontrolünü ekle.
   `scripts/tuketici-kontrol.py` reddetti. Sürüm artışında
   `examples/consumer/CMakeLists.txt` dosyasını birlikte güncelle ve
   tüketici betiğini yerelde sına.
+
+- #22 Windows paketinde MSYS2 SDL3.dll ilk denemede libiconv-2.dll
+  aradığı için pencere açılmadan süreç sonlandı. Test ZIP'inde sabit
+  VC arşivinin x64 SDL3.dll dosyasını kullan. Paketi derleme dizini
+  dışında açıp CTest ile doğrula. Wine, SDL platformunu Windows olarak
+  bildirebildiğinden raporu yorumlarken işletim sistemini ayrıca doğrula.

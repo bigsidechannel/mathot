@@ -137,13 +137,17 @@ if(MATHOT_GRAPHICS)
     target_link_libraries(mathot_capabilities_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
     target_include_directories(mathot_capabilities_test SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/vma")
     if(MATHOT_GPU_TESTS)
+      mathot_test(renderer device)
+      target_link_libraries(mathot_device_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
+      target_include_directories(mathot_device_test SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/vma")
       mathot_test(renderer texture)
       mathot_test(renderer shader)
       mathot_test(renderer sprites)
       mathot_test(renderer lines)
       mathot_test(renderer curves)
       mathot_test(ui ui_text)
-      set_tests_properties(renderer.texture renderer.shader renderer.sprites renderer.lines renderer.curves ui.ui_text PROPERTIES TIMEOUT 30 LABELS gpu
+      set_tests_properties(renderer.device renderer.texture renderer.shader renderer.sprites
+        renderer.lines renderer.curves ui.ui_text PROPERTIES TIMEOUT 30 LABELS gpu
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()
     if(MATHOT_GPU_TESTS AND MATHOT_BUILD_EXAMPLES)

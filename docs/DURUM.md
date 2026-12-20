@@ -10,12 +10,13 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 20 Aralık 2026
 
-- **0.8.0** (#21) tamamlandı. Sıkıştırılmamış 2D RGBA8 KTX2 çözücüsü,
+- [v0.8.0](https://github.com/bigsidechannel/mathot/tree/v0.8.0)
+  `97bf44c` ile etiketlendi (#21 kapalı). Sıkıştırılmamış 2D RGBA8 KTX2 çözücüsü,
   asenkron varlık yükleme/iptal (`pthread` + Win32) ve CPU bellek sayaçları
   eklendi. Fedora 45 GCC Debug, ASan ve UBSan 17/17; CI 8/8 geçti.
   [Varlık ve ölçüm kanıtları](VARLIKLAR.md).
 
-- [v0.7.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.7.0)
+- [v0.7.0](https://github.com/bigsidechannel/mathot/tree/v0.7.0)
   `a607157` ile etiketlendi (#20 kapalı). 2D çizgi, çoklu doğru, kuadratik
   Bézier eğrisi, Türkçe UTF-8 yazı ve hizalı panel API'leri eklendi.
   Fedora 45 X11 NVIDIA RTX 5070 Laptop Debug 35/35, Release 34/34 ve
@@ -52,20 +53,20 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Sıradaki iş · 0.9.0 hedefi
 
-- [Motor #23](https://github.com/bigsidechannel/mathot/issues/23) (AMD RADV
-  X11/Wayland tanısı) tamamlandı ve kapatıldı. Aynı Fedora 45 oturumunda
-  bağımsız `vkcube` dahi RADV 26.2.8 üzerinde XWayland'de segfault ve
-  Wayland'de kilitlenme verirken, aynı `mathot` ikilisi NVIDIA RTX 5070
-  Laptop ve llvmpipe üzerinde hem X11 (35/35) hem Wayland (11/11 GPU) ile
-  Khronos doğrulama+eşzamanlama denetiminden sıfır hatayla geçti.
-  [Ayrıntılı kanıtlar](GRAFIK.md).
-- **Kalan engel · [Motor #22](https://github.com/bigsidechannel/mathot/issues/22)**:
-  Linux sürücü matrisi (X11/Wayland, NVIDIA, llvmpipe, RADV) tamamlandı;
-  ancak bu makinede **Windows fiziksel GPU** ortamına erişim yoktur.
-  `#22` ve `0.9.0` kilometre taşının kapanışı (ve ardından önkoşulu `0.9.0`
-  olan `1.0.0` / `#24`) için gerçek Windows fiziksel GPU üzerinde
-  `MATHOT_GRAPHICS=ON -DMATHOT_GPU_TESTS=ON` test sonucu gerekir.
-  Oyun alt modülünü değiştirme.
+[Motor #22](https://github.com/bigsidechannel/mathot/issues/22) açık.
+[Önkoşul #21](https://github.com/bigsidechannel/mathot/issues/21) ve
+[RADV tanısı #23](https://github.com/bigsidechannel/mathot/issues/23)
+kapalı. [Linux matrisi ve sürücü sınırları](GRAFIK.md) kayıtlı.
+Yeni aygıt testiyle Fedora 45 X11'de NVIDIA ve llvmpipe için ayrı ayrı
+Debug 38/38, Release 37/37 ve Wayland Debug 12/12 GPU denetimi geçti.
+
+1. #22 yorumlarında yeni bir fiziksel Windows raporu olup olmadığını kontrol et.
+2. [Windows x64 test paketinin](WINDOWS_GPU.md) kaynak commit'ini,
+   gerçek Windows masaüstünü, sürücüyü, ayrık veya tümleşik aygıtı ve
+   13/13 sonucu doğrula. Wine ile NVIDIA testi geçti. Windows fiziksel
+   GPU kanıtı hâlâ bekleniyor. Hata varsa yeniden üret ve regresyonu sına.
+3. Kanıt tamamlanmadan #22 ve 0.9.0 açık kalır. [#24](https://github.com/bigsidechannel/mathot/issues/24)
+   önceki kilometre taşının kapanışını bekler. Oyun alt modülünü değiştirme.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 
@@ -111,7 +112,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 7 --repo bigsidechannel/yorunge-lab --comments
+gh issue view 22 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

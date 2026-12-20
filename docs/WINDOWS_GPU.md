@@ -1,0 +1,41 @@
+# Windows x64 Vulkan testi · mathot #22
+
+Bu paket Windows'un kendi Vulkan sürücüsünü sınar. Bir Windows 10 veya
+11 x64 masaüstü, Vulkan 1.3 destekli ayrık veya tümleşik GPU ve güncel
+üretici sürücüsü gerekir. CMake, Python, derleyici ve Vulkan SDK kurulumu
+gerekmez. Yönetici yetkisi istemez ve raporu kendiliğinden göndermez.
+
+## Çalıştırma
+
+1. [GitHub Actions](https://github.com/bigsidechannel/mathot/actions/workflows/windows-gpu.yml)
+   içinde sınanacak commit'in başarılı çalışmasından
+   `mathot-windows-gpu.zip` dosyasını indir. Arşivi yazılabilir yeni bir
+   klasöre çıkar. `COMMIT` dosyasını ve sürümü kontrol et.
+2. Yerel Windows masaüstünde ekran ölçeğini %100 seç. Pencereler için
+   yeterli alan bırak. Test sırasında küçültme veya boyut değiştirme.
+3. `gpu-test.cmd` dosyasını çalıştır. Açılıp kapanan pencereler ve
+   küçültme denemesi beklenir. Her testin 30 saniye süresi vardır.
+4. `gpu-result.txt` içinde Windows sürümü, kaynak commit'i, Vulkan aygıtı,
+   sürücü bilgisi ve 13 sonuç yer almalı. Başarıda 13/13 ve
+   `CTest exit code 0` beklenir. Sonucu hangi sistemde çalıştırdığınla
+   birlikte [#22](https://github.com/bigsidechannel/mathot/issues/22)
+   kaydına ekle veya proje sorumlusuna ilet.
+
+Ayrıntılar aynı dizindeki `gpu-details.txt` dosyasındadır. Yerel klasör
+yollarını paylaşmadan önce gözden geçir. Kasıtlı geçersiz girdi denemeleri
+hata günlüğü üretir. Kararı CTest sonucuna göre ver. Yeniden çalıştırma
+önceki raporları değiştirir.
+
+## Kapsam
+
+`renderer.device` bir kare sunar ve çizicinin seçtiği Vulkan aygıtını
+bildirir. Bu pakette `--hardware` yalnız `discrete` ve `integrated`
+türlerini kabul eder. Diğer 12 denetim dokuları, gömülü shader'ı,
+sprite, çizgi, eğri, Türkçe metin, panel, pencere, sahne, varlık ve
+medya örneklerini sınar. Medya örneği hazır paketi ve aynı verilerin
+klasörünü karşılaştırır. Test paketi Vulkan sürücüsü içermez.
+
+Aygıt türü tek başına işletim sistemini kanıtlamaz. Wine üzerinde SDL
+Windows bildirebilir. Wine, llvmpipe veya sanal GPU sonuçlarını ayrı
+kaydet. Fiziksel Windows koşulu için doğrudan Windows sürücüsünü kullanan
+donanımın ve 13 testin birlikte doğrulanması gerekir.

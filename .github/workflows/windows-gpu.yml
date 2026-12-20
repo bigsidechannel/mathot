@@ -1,0 +1,57 @@
+name: Windows x64 Vulkan test paketi
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y glslc ninja-build
+      - run: bash scripts/windows-gpu.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build-windows-gpu/mathot-windows-gpu.zip
+          archive: false
+          if-no-files-found: error
+
+  software:
+    name: Windows llvmpipe ve donanım koşulu
+    runs-on: windows-2022
+    needs: package
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mathot-windows-gpu.zip
+          skip-decompress: true
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        id: msys
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-mesa
+      - name: Yazılım sürücüsü fiziksel GPU kabul edilmemeli
+        shell: pwsh
+        env:
+          MSYS_ROOT: ${{ steps.msys.outputs.msys2-location }}
+        run: |
+          Expand-Archive mathot-windows-gpu.zip kit
+          Set-Location kit
+          if ((Get-Content COMMIT -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Yanlış commit' }
+          $ucrt = Join-Path $env:MSYS_ROOT ucrt64
+          $env:PATH = "$ucrt\bin;$env:PATH"
+          $env:VK_DRIVER_FILES = (Resolve-Path "$ucrt\share\vulkan\icd.d\lvp_icd.x86_64.json").Path
+          .\gpu-test.cmd --batch
+          $status = $LASTEXITCODE
+          $report = Get-Content gpu-result.txt -Raw
+          if ($status -ne 8 -or $report -notmatch 'GPU: llvmpipe.*\(cpu\)' -or
+              $report -notmatch 'renderer\.device.*Failed' -or
+              $report -notmatch '1 tests failed out of 13') {
+            Get-Content gpu-details.txt
+            throw 'Yalnız donanım koşulunun reddedilmesi bekleniyordu'
+          }
+          exit 0

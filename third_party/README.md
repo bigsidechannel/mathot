@@ -117,3 +117,22 @@ yapıldı. Windows Tracy oturumu sınanmadı.
 olarak yerleştir. Komut satırı araçlarını ayrıca doğrula ve PATH üzerinden
 `tracy-capture` ile `tracy-csvexport` çalıştır. Ham kayıtlar yerel derleme
 dizininde kalır.
+
+## Windows x64 GPU test paketine özgü araçlar
+
+[Özetler ve kaynak adresleri](../scripts/windows-gpu.sh) sabittir.
+Bunlar yalnız [test paketi](../docs/WINDOWS_GPU.md) içindir.
+
+- LLVM-MinGW 20261215 UCRT (Apache-2.0, LLVM istisnaları) Linux x86-64
+  üzerinde Windows programlarını üretir. Araç zinciri dağıtılmaz.
+  Bildirim `licenses/LLVM.txt` içinde bulunur.
+- Khronos Vulkan-Headers ve Vulkan-Loader `vulkan-sdk-1.4.370.0`
+  (Apache-2.0) başlıkları ve `vulkan-1.def` bağlama sırasında kullanılır.
+  Bildirimler `licenses` altındadır. Yükleyici ve üretici sürücüsü hedef
+  sisteme aittir. SDL3.dll yukarıda sabitlenen VC arşivinden alınır.
+- Kitware CMake 4.2.3 Windows x86-64 paketinin CTest aracı (BSD-3-Clause)
+  test süresini ve hata desenlerini denetler. `bin/ctest.exe` ile
+  `doc/cmake` altındaki lisanslar ve bildirimler birlikte taşınır.
+- GitHub'daki Windows yazılım denemesi MSYS2 UCRT64 paket deposundaki
+  Mesa llvmpipe sürücüsünü yalnız koşucuda kullanır. Sürümü test
+  çıktısında kaydedilir. Bu sürücü test ZIP'ine eklenmez.

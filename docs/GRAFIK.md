@@ -174,3 +174,22 @@ Wayland'de sunumu tamamlayamamaktadır. Hata motor kaynaklı değil, hibrit
 sistemdeki RADV/WSI sürücü etkileşimi kaynaklıdır; motor bu durumda çökmeden
 tanı mesajı ve hata koduyla çıkış yapar. Windows fiziksel GPU testi `#22`
 kapsamında açıktır.
+
+## #22 · Windows için taşınabilir test ve Linux doğrulaması
+
+20 Aralık 2026, Fedora 45, GCC 16, SDL 3.4.22. Grafik, GPU, SDL,
+dosya ve ses seçenekleri açık. Khronos doğrulama ve eşzamanlama
+denetiminde hata görülmedi. [Aygıt denetimi](../tests/device.c)
+dahil 13 GPU testi var. Wayland'da pencere yöneticisine bağlı
+`renderer.present` dışarıda bırakıldı. Küçültme ve geri açma X11'de sınandı.
+
+| Aygıt | X11 Debug | X11 Release | Wayland Debug GPU | Donanım koşulu |
+|---|---|---|---|---|
+| RTX 5070 Laptop, NVIDIA 620.85.02 | 38/38 | 37/37 | 12/12 | Ayrık GPU kabul edildi |
+| llvmpipe, Mesa 26.2.8 LLVM 23.1.5 | 38/38 | 37/37 | 12/12 | CPU reddedildi |
+
+[Windows x64 Release paketi](WINDOWS_GPU.md) Wine 11.23 ile NVIDIA
+üzerinde 13/13 geçti. llvmpipe ile 12 çizim denetimi geçti ve
+`renderer.device --hardware` beklendiği gibi reddedildi. Bu sonuçlar
+Linux sürücülerine aittir. Doğrudan Windows üzerinde fiziksel GPU
+sonucu alınana kadar #22 açıktır.
