@@ -47,8 +47,11 @@ dahil 64 öğe alır. WAV önizlenebilir. Sahneye ses bağlama henüz yoktur.
 
 [Uygulama](../editor.c) SDL olaylarını işler. [Çizim](view.c) Vulkan
 üzerinde panel ve tuvali oluşturur. [Kütüphane](library.c) açılışta
-çalışma dizinindeki dosyaları tarar. Proje kökünü seçmek için o dizinde
-`mathot-editor` ikilisini doğrudan çalıştır. Bu sürüm `.mtproj` seçmez.
+etkin projenin `assets/` dizinini tarar. Sahne çubuğundaki `Yeni` ile
+boş klasörde proje oluşturabilir, `Aç` ile veya `.mtproj` / proje
+klasörünü pencereye bırakarak mevcut projeyi açabilirsin. Komut satırından
+`mathot-editor --new-project <dizin> [ad]` veya
+`mathot-editor <dizin/project.mtproj>` ile doğrudan açılır.
 
 Grafik etkin derlemede aşağıdaki kontroller seçim, sürükleme, geri alma,
 önizleme ve geçici projede gerçek dosya çözme, filtre, sanal ses aygıtı,
@@ -143,3 +146,20 @@ build-gpu/mathot-editor --test-history
 llvmpipe ile geçti (`free=(-1.537,-0.290)`, `snap=(-1.00,-1.00)`,
 `rad=0.698`, `scale=2.56`, `restored_parent=3`, `count=8`).
 Fiziksel fare/klavye ve Windows sınanmadı.
+
+## Proje oluşturma, taşıma ve yeniden açma kontrolü
+
+#64 ile eklenen kontrol, örnek sahne ile boş projenin ayrı açıldığını,
+Türkçe ve boşluk içeren dizinlerde (`Çalışma Alanı/İlk Proje` ve
+`İkinci Proje`) iki proje arasında geçişte kayıtların ve varlıkların
+karışmadığını, eksik/bozuk `.mtproj` veya dolu klasör seçiminde açık
+çalışmanın korunduğunu ve klasör fiziksel olarak taşındıktan sonra yeni
+süreçte `.mtproj` ile açıldığını doğrular.
+
+```sh
+python3 scripts/studyo-proje.py build-gpu/mathot-editor
+```
+
+[Proje akışı testi](project_flow.c) Fedora 45 X11 üzerinde RTX 5070
+Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
+Sistem dosya seçici penceresi ve Windows sınanmadı.

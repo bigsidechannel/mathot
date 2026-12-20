@@ -61,7 +61,220 @@ static void record(Studio *s) {
     studio_status(s, "İşlem geçmişe eklenemedi.");
 }
 
+static void update_title(Studio *s) {
+  if (!s->window)
+    return;
+  char title[256];
+  if (s->has_project)
+    SDL_snprintf(title, sizeof(title), "mathot   ·   %s", s->project.name);
+  else
+    SDL_strlcpy(title, "mathot   ·   2D Editör", sizeof(title));
+  SDL_SetWindowTitle(s->window, title);
+}
+
+static const char *dir_basename(const char *path) {
+  const char *base = path;
+  for (const char *p = path; *p; ++p)
+    if ((*p == '/' || *p == '\\') && p[1] != '\0')
+      base = p + 1;
+  return base[0] ? base : "Yeni Proje";
+}
+
+static bool ends_with_mtproj(const char *path) {
+  const size_t n = SDL_strlen(path);
+  return n >= 7 && SDL_strcasecmp(path + n - 7, ".mtproj") == 0;
+}
+
+static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
+  if (!input || !input[0])
+    return false;
+  SDL_PathInfo info;
+  if (ends_with_mtproj(input)) {
+    if (!SDL_GetPathInfo(input, &info) || info.type != SDL_PATHTYPE_FILE)
+      return false;
+    const char *slash = NULL;
+    for (const char *p = input; *p; ++p)
+      if (*p == '/' || *p == '\\')
+        slash = p;
+    const char *file = slash ? slash + 1 : input;
+    if (SDL_strcmp(file, "project.mtproj") != 0)
+      return false;
+    const size_t len = slash ? (size_t)(slash - input) : 1;
+    if (len == 0 || len >= cap)
+      return false;
+    if (slash) {
+      SDL_memcpy(out_dir, input, len);
+      out_dir[len] = '\0';
+    } else {
+      SDL_strlcpy(out_dir, ".", cap);
+    }
+    return true;
+  }
+  size_t len = SDL_strlen(input);
+  while (len > 1 && (input[len - 1] == '/' || input[len - 1] == '\\'))
+    --len;
+  if (len >= cap)
+    return false;
+  SDL_memcpy(out_dir, input, len);
+  out_dir[len] = '\0';
+  return true;
+}
+
+bool studio_new_project(Studio *s, const char *dir, const char *name) {
+  if (!s || !dir || !dir[0] || s->app.playing)
+    return false;
+  const char *proj_name = (name && name[0]) ? name : dir_basename(dir);
+  MtEditorProject proj = {0};
+  const MtResult res = mt_editor_project_create(
+      (MtProjectCreateSpec){.directory = dir, .name = proj_name}, &proj);
+  if (res != MT_SUCCESS) {
+    studio_status(
+        s, "Yeni proje oluşturulamadı. Boş bir klasör seçin; mevcut çalışma "
+           "korundu.");
+    return false;
+  }
+  char scene_full[1024];
+  if (SDL_snprintf(scene_full, sizeof(scene_full), "%s/%s", dir,
+                   proj.main_scene) >= (int)sizeof(scene_full)) {
+    studio_status(s, "Proje yolu çok uzun; mevcut çalışma korundu.");
+    return false;
+  }
+  MtEditorScene empty = {0};
+  mt_editor_scene_init(&empty);
+  MtEditorHistory *hist = NULL;
+  if (mt_editor_scene_save(&empty, scene_full) != MT_SUCCESS ||
+      mt_editor_history_create(64, &hist) != MT_SUCCESS ||
+      mt_editor_history_push(hist, &empty, 0) != MT_SUCCESS) {
+    mt_editor_history_destroy(hist);
+    mt_editor_scene_free(&empty);
+    studio_status(s, "Boş sahne diske yazılamadı; mevcut çalışma korundu.");
+    return false;
+  }
+  MtEditorApp *a = &s->app;
+  mt_editor_scene_free(&a->scene);
+  a->scene = empty;
+  mt_editor_history_destroy(a->history);
+  a->history = hist;
+  a->next_id = 1;
+  a->selected = SIZE_MAX;
+  a->dragging = false;
+  s->row = 0;
+  s->editing = false;
+  s->picking_parent = false;
+  s->has_project = true;
+  s->opened = true;
+  s->project = proj;
+  SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
+  SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
+  studio_reload_assets(s);
+  frame_scene(s);
+  update_title(s);
+  studio_status(s, "Boş proje oluşturuldu.");
+  return true;
+}
+
+bool studio_open_project(Studio *s, const char *path) {
+  if (!s || !path || !path[0] || s->app.playing)
+    return false;
+  char dir[1024];
+  if (!resolve_project_dir(path, dir, sizeof(dir))) {
+    studio_status(s, "Proje dosyası açılamadı. Mevcut çalışma korundu.");
+    return false;
+  }
+  MtEditorProject proj = {0};
+  if (mt_editor_project_open(dir, &proj) != MT_SUCCESS) {
+    studio_status(s, "Geçersiz veya eksik proje. Mevcut çalışma korundu.");
+    return false;
+  }
+  char scene_full[1024];
+  if (SDL_snprintf(scene_full, sizeof(scene_full), "%s/%s", dir,
+                   proj.main_scene) >= (int)sizeof(scene_full)) {
+    studio_status(s, "Sahne yolu çok uzun. Mevcut çalışma korundu.");
+    return false;
+  }
+  MtEditorScene loaded = {0};
+  mt_editor_scene_init(&loaded);
+  if (SDL_GetPathInfo(scene_full, NULL)) {
+    if (mt_editor_scene_load(scene_full, &loaded) != MT_SUCCESS) {
+      mt_editor_scene_free(&loaded);
+      studio_status(s, "Sahne dosyası bozuk. Mevcut çalışma korundu.");
+      return false;
+    }
+  }
+  MtEditorHistory *hist = NULL;
+  if (mt_editor_history_create(64, &hist) != MT_SUCCESS ||
+      mt_editor_history_push(hist, &loaded, 0) != MT_SUCCESS) {
+    mt_editor_history_destroy(hist);
+    mt_editor_scene_free(&loaded);
+    studio_status(s, "Geçmiş başlatılamadı. Mevcut çalışma korundu.");
+    return false;
+  }
+  MtEditorApp *a = &s->app;
+  mt_editor_scene_free(&a->scene);
+  a->scene = loaded;
+  mt_editor_history_destroy(a->history);
+  a->history = hist;
+  uint64_t max_id = 0;
+  for (size_t i = 0; i < a->scene.count; ++i)
+    if (a->scene.nodes[i].id > max_id)
+      max_id = a->scene.nodes[i].id;
+  a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
+  a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
+  a->dragging = false;
+  s->row = 0;
+  s->editing = false;
+  s->picking_parent = false;
+  s->has_project = true;
+  s->opened = true;
+  s->project = proj;
+  SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
+  SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
+  studio_reload_assets(s);
+  frame_scene(s);
+  update_title(s);
+  studio_status(s, "Proje açıldı.");
+  for (size_t i = 0; i < a->scene.count; ++i)
+    if (!studio_find(s, a->scene.nodes[i].asset)) {
+      studio_status(
+          s, "Proje açıldı, eksik görsel var. Raftan yeni görsel atayın.");
+      break;
+    }
+  return true;
+}
+
+static Uint32 dialog_event_type = 0;
+
+static void SDLCALL on_dialog_path(void *userdata, const char *const *filelist,
+                                   int filter) {
+  (void)filter;
+  if (!filelist || !filelist[0] || !dialog_event_type)
+    return;
+  char *copy = SDL_strdup(filelist[0]);
+  if (!copy)
+    return;
+  SDL_Event e = {.user = {.type = dialog_event_type,
+                          .code = (Sint32)(intptr_t)userdata,
+                          .data1 = copy}};
+  if (!SDL_PushEvent(&e))
+    SDL_free(copy);
+}
+
 static void command(Studio *s, MtEditorCmd cmd) {
+  if (cmd == MT_ECMD_SAVE_SCENE && s->has_project) {
+    if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS) {
+      studio_status(s, "Proje sahnesi kaydedilemedi.");
+      return;
+    }
+    s->opened = true;
+    studio_status(s, "Proje sahnesi kaydedildi.");
+    return;
+  }
+  if (cmd == MT_ECMD_LOAD_SCENE && s->has_project) {
+    if (s->app.playing)
+      return;
+    studio_open_project(s, s->project_dir);
+    return;
+  }
   if (cmd == MT_ECMD_SAVE_SCENE && !s->opened &&
       SDL_GetPathInfo(s->app.save_path, NULL)) {
     studio_status(
@@ -277,6 +490,23 @@ static void activate(Studio *s, Hit h) {
       s->start_x = s->mouse.x;
       s->start_value = *property(selection(s), i);
       studio_status(s, "Yazmak için bırakın veya değer için yatay sürükleyin.");
+    }
+    break;
+  case PROJECT_NEW:
+    if (!a->playing) {
+      SDL_ShowOpenFolderDialog(on_dialog_path, (void *)(intptr_t)1, s->window,
+                               s->has_project ? s->project_dir : NULL, false);
+      studio_status(s, "Yeni boş proje için boş bir klasör seçin.");
+    }
+    break;
+  case PROJECT_OPEN:
+    if (!a->playing) {
+      static const SDL_DialogFileFilter filters[] = {
+          {"mathot Projesi", "mtproj"}};
+      SDL_ShowOpenFileDialog(on_dialog_path, (void *)(intptr_t)2, s->window,
+                             filters, 1, s->has_project ? s->project_dir : NULL,
+                             false);
+      studio_status(s, "Açılacak project.mtproj dosyasını seçin.");
     }
     break;
   case ASSET:
@@ -530,8 +760,15 @@ static bool event(Studio *s, SDL_Event ev) {
       SDL_strlcat(s->input, ev.text.text, sizeof(s->input));
     break;
   case SDL_EVENT_DROP_FILE:
-    if (ev.drop.data)
-      studio_import(s, ev.drop.data);
+    if (ev.drop.data) {
+      SDL_PathInfo info;
+      if (ends_with_mtproj(ev.drop.data) ||
+          (SDL_GetPathInfo(ev.drop.data, &info) &&
+           info.type == SDL_PATHTYPE_DIRECTORY))
+        studio_open_project(s, ev.drop.data);
+      else
+        studio_import(s, ev.drop.data);
+    }
     break;
   case SDL_EVENT_WINDOW_FOCUS_LOST:
     s->pan = false;
@@ -541,6 +778,14 @@ static bool event(Studio *s, SDL_Event ev) {
     finish_edit(s, false);
     break;
   default:
+    if (dialog_event_type && ev.type == dialog_event_type && ev.user.data1) {
+      char *chosen = (char *)ev.user.data1;
+      if (ev.user.code == 1)
+        studio_new_project(s, chosen, NULL);
+      else if (ev.user.code == 2)
+        studio_open_project(s, chosen);
+      SDL_free(chosen);
+    }
     break;
   }
   return true;
@@ -667,6 +912,14 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-inspector-reload") == 0;
   const bool inspect = inspect_save || inspect_reload;
   const bool history = argc == 2 && strcmp(argv[1], "--test-history") == 0;
+  const bool proj_flow =
+      argc == 7 && strcmp(argv[1], "--test-project-flow") == 0;
+  const bool proj_reopen =
+      argc == 4 && strcmp(argv[1], "--test-project-reopen") == 0;
+  const bool new_proj_cli =
+      (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
+  const bool open_proj_cli = (argc == 3 && strcmp(argv[1], "--project") == 0) ||
+                             (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = argc == 2 && strcmp(argv[1], "--compact") == 0;
@@ -683,6 +936,7 @@ int main(int argc, char **argv) {
                 placement, &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
   if (ok) {
+    dialog_event_type = SDL_RegisterEvents(1);
     int count = 0;
     SDL_Window **windows = SDL_GetWindows(&count);
     if (count == 1)
@@ -692,6 +946,12 @@ int main(int argc, char **argv) {
          mt_editor_app_layout(s.app.width, s.app.height, &s.layout) ==
              MT_SUCCESS &&
          studio_load(&s) && initial_scene(&s);
+    if (ok && new_proj_cli)
+      ok = studio_new_project(&s, argv[2], argc == 4 ? argv[3] : NULL);
+    if (ok && open_proj_cli)
+      ok = studio_open_project(&s, argc == 3 ? argv[2] : argv[1]);
+    if (ok && proj_reopen)
+      ok = studio_open_project(&s, argv[2]);
   }
   uint64_t last = mt_time_ns();
   int frames = 0;
@@ -740,12 +1000,27 @@ int main(int argc, char **argv) {
       if (++frames == 20)
         break;
     }
+    if (proj_flow && ok) {
+      ok = studio_check_project_flow(&s, frames, argv + 2);
+      if (!ok)
+        SDL_SetError("Proje akışı adımı %d başarısız", frames);
+      if (++frames == 9)
+        break;
+    }
+    if (proj_reopen && ok) {
+      ok = studio_check_project_reopen(&s, frames, argv[3]);
+      if (!ok)
+        SDL_SetError("Taşınan proje açma adımı %d başarısız", frames);
+      if (++frames == 3)
+        break;
+    }
     if (test && ++frames >= 5)
       break;
     SDL_Delay(16);
   }
   if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
-      (history && frames < 20) || (test && frames < 5))
+      (history && frames < 20) || (proj_flow && frames < 9) ||
+      (proj_reopen && frames < 3) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

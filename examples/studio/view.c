@@ -223,9 +223,17 @@ static void top(Studio *s) {
   box(s, area(v.x, v.y - 40, v.width, 40), BASE);
   box(s, area(v.x, v.y - 40, v.width, 1), LINE);
   icon(s, 7, v.x + 14, v.y - 30, ACCENT);
-  label(s, v.x + 42, v.y - 20, 1, LIGHT,
-        s->app.playing ? "Önizleme" : "Sahne 2D", 106);
+  const char *title = s->app.playing   ? "Önizleme"
+                      : s->has_project ? s->project.name
+                                       : "Örnek sahne";
   const float end = v.x + v.width;
+  const float title_limit = fmaxf(72, end - 344 - (v.x + 42));
+  label(s, v.x + 42, v.y - 20, 1, s->has_project ? ACCENT : LIGHT, title,
+        title_limit);
+  button(s, area(end - 332, v.y - 34, 56, 28), PROJECT_NEW, 0, -1, "Yeni",
+         false);
+  button(s, area(end - 270, v.y - 34, 48, 28), PROJECT_OPEN, 0, -1, "Aç",
+         s->has_project);
   char zoom[32];
   SDL_snprintf(zoom, sizeof(zoom), "%%%d",
                (int)roundf(s->app.camera.zoom / s->home_zoom * 100));
@@ -498,6 +506,12 @@ bool studio_draw(Studio *s) {
       break;
     case PARENT_CLEAR:
       hint = "Üst nesneyi Kök yap";
+      break;
+    case PROJECT_NEW:
+      hint = "Boş klasörde yeni proje oluştur";
+      break;
+    case PROJECT_OPEN:
+      hint = "Proje (.mtproj) aç";
       break;
     case PROPERTY:
       hint = "Tıkla: yaz   ·   Sürükle: ayarla";

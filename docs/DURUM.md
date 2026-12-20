@@ -4,13 +4,25 @@
 
 ## Sıradaki iş
 
-[#64 · Masaüstü editöründe boş proje oluştur, aç ve taşı](https://github.com/bigsidechannel/mathot/issues/64)
+[#65 · Kaydedilmemiş değişiklikleri kapatma ve proje geçişinde koru](https://github.com/bigsidechannel/mathot/issues/65)
 [Proje bütünlüğü ve teslim](https://github.com/bigsidechannel/mathot/milestone/27)
-kapsamında. Önkoşul [#44](https://github.com/bigsidechannel/mathot/issues/44)
-ve [#39](https://github.com/bigsidechannel/mathot/issues/39).
-Plan 2 tamamlandı. Sıradaki adımda masaüstü editöründe boş proje oluşturma,
-`.mtproj` ile açma, başka dizine taşıyıp yeni süreçte yeniden açma ve
-eksik/bozuk seçimde açık çalışmayı koruma eklenecek.
+kapsamında. Önkoşul [#64](https://github.com/bigsidechannel/mathot/issues/64).
+Sıradaki adımda kirli (kaydedilmemiş) durum takibi, kapatma/proje
+geçişinde koruma onayı, yazma hatasında düzenlemenin açık kalması ve
+geri alıp son kayıt durumuna dönünce gereksiz uyarının oluşmaması
+gerçek uygulamada doğrulanacak.
+
+## Kaynak ağacı · #64
+
+[Proje oluşturma, taşıma ve yeniden açma kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Örnek sahne ile boş proje ayrı açıldı; `Çalışma Alanı/İlk Proje` ve
+`İkinci Proje` arasında geçişte sahneler ve varlıklar karışmadı; eksik,
+bozuk `.mtproj` ve dolu klasör seçiminde açık çalışma korundu; klasör
+`Taşınan Klasör/İlk Proje` altına taşındıktan sonra yeni süreçte
+`.mtproj` ile açılıp görsel bağlantısı doğrulandı. 1360×824 ve 960×660
+görünümleri incelendi. Sistem dosya seçici diyalogu ve Windows sınanmadı.
+Genel C23 API değişmediği için sürüm `1.36.0` olarak kaldı.
 
 ## Kaynak ağacı · #44
 

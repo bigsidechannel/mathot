@@ -26,7 +26,9 @@ typedef enum {
   BROWSER_NEXT,
   RENAME,
   PARENT_PICK,
-  PARENT_CLEAR
+  PARENT_CLEAR,
+  PROJECT_NEW,
+  PROJECT_OPEN
 } Action;
 typedef struct {
   MtRect area;
@@ -40,11 +42,15 @@ typedef struct {
   MtEditorLayout layout;
   MtVec2 mouse, grab;
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
+  bool has_project;
+  MtEditorProject project;
+  char project_dir[1024];
+  char scene_path[1024];
   char input[MT_SCENE_NODE_NAME_MAX];
   MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
   int advances[3][GLYPHS];
   Media media[LIB_MAX];
-  int count, filter, offset, row, drag_asset, field, edit_field;
+  int builtin_count, count, filter, offset, row, drag_asset, field, edit_field;
   float start_x, start_value, home_zoom;
   uint64_t gesture;
   SDL_AudioStream *sound;
@@ -54,6 +60,7 @@ typedef struct {
 } Studio;
 
 bool studio_load(Studio *s);
+void studio_reload_assets(Studio *s);
 void studio_unload(Studio *s);
 int studio_glyph(Uint32 ch);
 Media *studio_find(Studio *s, const char *path);
@@ -62,7 +69,11 @@ bool studio_listen(Studio *s, const Media *m);
 bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
+bool studio_new_project(Studio *s, const char *dir, const char *name);
+bool studio_open_project(Studio *s, const char *path);
 bool studio_check_placement(const Studio *s, int step);
 bool studio_check_inspector(const Studio *s, int step, bool reload);
 bool studio_check_history(const Studio *s, int step);
+bool studio_check_project_flow(Studio *s, int step, char **args);
+bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
 #endif

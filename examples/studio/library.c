@@ -103,6 +103,12 @@ static bool decode(Studio *s, Media *m, const char *path) {
   return ok;
 }
 
+static bool full_path(const Studio *s, const char *rel, char *out, size_t cap) {
+  if (s->has_project && s->project_dir[0])
+    return SDL_snprintf(out, cap, "%s/%s", s->project_dir, rel) < (int)cap;
+  return SDL_snprintf(out, cap, "%s", rel) < (int)cap;
+}
+
 static void add_file(Studio *s, const char *file, const char *src) {
   if (s->count >= LIB_MAX) {
     studio_status(s, "Kütüphane sınırına ulaşıldı.");
@@ -125,15 +131,22 @@ static void add_file(Studio *s, const char *file, const char *src) {
     studio_status(s, "Bu ad zaten kullanılıyor.");
     return;
   }
-  m.broken = !decode(s, &m, src ? src : m.path);
+  char dst[1280];
+  char dir[1280];
+  if (!full_path(s, m.path, dst, sizeof(dst)) ||
+      !full_path(s, "assets", dir, sizeof(dir))) {
+    studio_status(s, "Dosya yolu çok uzun.");
+    return;
+  }
+  m.broken = !decode(s, &m, src ? src : dst);
   if (src) {
     if (m.broken) {
       studio_status(s, "Dosya çözülemedi.");
       return;
     }
     SDL_PathInfo info;
-    if (!SDL_CreateDirectory("assets") || SDL_GetPathInfo(m.path, &info) ||
-        !SDL_CopyFile(src, m.path)) {
+    if (!SDL_CreateDirectory(dir) || SDL_GetPathInfo(dst, &info) ||
+        !SDL_CopyFile(src, dst)) {
       if (m.texture.id)
         mt_texture_release(s->renderer, m.texture);
       studio_status(s, "Dosya kopyalanamadı. Adı veya klasörü kontrol edin.");
@@ -157,10 +170,13 @@ void studio_import(Studio *s, const char *path) {
 bool studio_listen(Studio *s, const Media *m) {
   SDL_DestroyAudioStream(s->sound);
   s->sound = NULL;
+  char full[1280];
+  if (!full_path(s, m->path, full, sizeof(full)))
+    return false;
   SDL_AudioSpec spec;
   Uint8 *buf = NULL;
   Uint32 len = 0;
-  if (!SDL_LoadWAV(m->path, &spec, &buf, &len))
+  if (!SDL_LoadWAV(full, &spec, &buf, &len))
     return false;
   if (len <= INT_MAX &&
       (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO)))
@@ -171,6 +187,27 @@ bool studio_listen(Studio *s, const Media *m) {
             SDL_ResumeAudioStreamDevice(s->sound);
   SDL_free(buf);
   return ok;
+}
+
+void studio_reload_assets(Studio *s) {
+  SDL_DestroyAudioStream(s->sound);
+  s->sound = NULL;
+  for (int i = s->builtin_count; i < s->count; ++i)
+    if (s->media[i].texture.id)
+      mt_texture_release(s->renderer, s->media[i].texture);
+  s->count = s->builtin_count;
+  s->filter = 0;
+  s->offset = 0;
+  s->drag_asset = -1;
+  char dir[1280];
+  if (!full_path(s, "assets", dir, sizeof(dir)))
+    return;
+  int n = 0;
+  char **paths = SDL_GlobDirectory(dir, "*", 0, &n);
+  for (int i = 0; i < n && s->count < LIB_MAX; ++i)
+    if (extension(paths[i], ".png") || extension(paths[i], ".wav"))
+      add_file(s, paths[i], NULL);
+  SDL_free(paths);
 }
 
 bool studio_load(Studio *s) {
@@ -195,12 +232,8 @@ bool studio_load(Studio *s) {
     if (!ok)
       return false;
   }
-  int n = 0;
-  char **paths = SDL_GlobDirectory("assets", "*", 0, &n);
-  for (int i = 0; i < n && s->count < LIB_MAX; ++i)
-    if (extension(paths[i], ".png") || extension(paths[i], ".wav"))
-      add_file(s, paths[i], NULL);
-  SDL_free(paths);
+  s->builtin_count = s->count;
+  studio_reload_assets(s);
   return true;
 }
 
