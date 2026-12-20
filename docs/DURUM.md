@@ -8,6 +8,19 @@ Bu mesajı mathot kökünde kullan. Bu bilgisayarda dizin `~/Projects/mathot`.
 Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/bigsidechannel/mathot.git`
 çalıştırıp `mathot` dizinini aç. Eski sohbet gerekmez.
 
+## İkinci dönem · sıradaki iş
+
+[Yörünge Lab #9](https://github.com/bigsidechannel/yorunge-lab/issues/9)
+ile [oyun 32db2ef](https://github.com/bigsidechannel/yorunge-lab/commit/32db2ef)
+mathot 1.0.0 kullanıyor. Fedora 45 X11 üzerinde NVIDIA ve llvmpipe için
+Debug ve Release ayrı ayrı 5/5 ve üç karelik sunum geçti. Bağımsız
+prototip 1/1 geçti. Windows oyun denemesi eski motor sürümüne ait.
+
+[1.1.0–1.9.0 hedefleri](YOL_HARITASI.md) onaylandı. İlk adımda
+[#29](https://github.com/bigsidechannel/mathot/issues/29) önkoşullarını
+doğrula. Mevcut `MtCamera2` ve çizicinin dönüşümünü incele. Önce
+dünya ile ekran arasındaki dönüşümü sayısal örnekle sına. #27 bağımsız.
+
 ## Doğrulanmış durum · 20 Aralık 2026
 
 - [1.0.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.0.0)
@@ -112,9 +125,9 @@ ve [sunum karşılaştırması](https://github.com/bigsidechannel/yorunge-lab/bl
 tamamlandı. Oyun sessiz kalıyor. Fedora 45 üzerinde aynı atışta süre
 medyanı SDL ile 11,889 ms, mathot ile 6,953 ms oldu.
 
-[Motor #19 kararı](YOL_HARITASI.md#uyum) v0.5.0 sürümünü koruyor.
+[Motor #19 kararı](YOL_HARITASI.md#uyum) o aşamada v0.5.0 sürümünü korudu.
 Motor kodu değişmediği için v0.6.0 etiketi oluşturulmadı. Tuş tekrarları
-ve sık güncellenen dokular için #25 ve #26 önerileri kayıtlı.
+ve sık güncellenen dokular için #25 ve #26 tamamlandı.
 
 ## 0.5.0 · İlk planın kapanışı
 

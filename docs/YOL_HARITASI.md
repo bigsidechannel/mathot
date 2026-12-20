@@ -1,8 +1,32 @@
 # mathot geliştirme yol haritası
 
-İlk beş sürümün işleri ve önkoşulları aşağıdadır. Kapanışları [GitHub kilometre taşlarından](https://github.com/bigsidechannel/mathot/milestones?state=closed) doğrula. [0.5.0 dağıtım ve geçiş adımları](DAGITIM.md) bağımsız tüketiciyi kapsar. Bir iş kaydı birden fazla küçük adıma bölünebilir. Her adımda ilgili belge ve testi birlikte güncelle.
+İlk beş sürümün işleri ve önkoşulları aşağıdadır. Kapanışları [GitHub kilometre taşlarından](https://github.com/bigsidechannel/mathot/milestones?state=closed) doğrula. [Güncel dağıtım ve geçiş adımları](DAGITIM.md) bağımsız tüketiciyi kapsar. Bir iş kaydı birden fazla küçük adıma bölünebilir. Her adımda ilgili belge ve testi birlikte güncelle.
 
 [Mimari](MIMARI.md) · [Kalite kontrolleri](KALITE.md) · [Sürüm politikası](SURUMLER.md)
+
+## İkinci dönem · 1.x
+
+20 Aralık 2026 tarihinde onaylandı. [Oyun #9](https://github.com/bigsidechannel/yorunge-lab/issues/9)
+ile gerçek tüketici 1.0.0'a taşındı. 1.0.x bakım kapsamında doğrulanan
+hatalar için ayrıldı. Motor kodu değişmediği için bu geçişe yama sürümü
+verilmedi. [Windows donanım testi](WINDOWS_GPU.md) bağımsız sürüyor.
+
+Her satır önceki hedefin doğrulanmasına bağlıdır. İlk işin önkoşulları
+oyun #9 ve motor #24. Kayıtlardaki kabul ölçütlerini küçük adımlarla
+doğrula. [1.x sözleşmesini](API.md) koru. Hedef sürümleri yayımlarken
+gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
+
+| Kilometre taşı | İş ve kabul ölçütleri |
+|---|---|
+| [1.1.0](https://github.com/bigsidechannel/mathot/milestone/11) | [#29 MtCamera2 ile dünya ve ekran dönüşümlerini ekle](https://github.com/bigsidechannel/mathot/issues/29) |
+| [1.2.0](https://github.com/bigsidechannel/mathot/milestone/12) | [#30 Sprite animasyonlarında zaman ve durum geçişlerini yönet](https://github.com/bigsidechannel/mathot/issues/30) |
+| [1.3.0](https://github.com/bigsidechannel/mathot/milestone/13) | [#31 Temel 2D çarpışma ve hareketi doğrula](https://github.com/bigsidechannel/mathot/issues/31) |
+| [1.4.0](https://github.com/bigsidechannel/mathot/milestone/14) | [#32 Karo haritasını dünya koordinatlarıyla çiz](https://github.com/bigsidechannel/mathot/issues/32) |
+| [1.5.0](https://github.com/bigsidechannel/mathot/milestone/15) | [#33 2D parçacık efektlerinin yaşam döngüsünü yönet](https://github.com/bigsidechannel/mathot/issues/33) |
+| [1.6.0](https://github.com/bigsidechannel/mathot/milestone/16) | [#34 Arayüzde odak ve etkileşimleri genişlet](https://github.com/bigsidechannel/mathot/issues/34) |
+| [1.7.0](https://github.com/bigsidechannel/mathot/milestone/17) | [#35 Kayıt, ayarlar ve oyun kumandası desteğini doğrula](https://github.com/bigsidechannel/mathot/issues/35) |
+| [1.8.0](https://github.com/bigsidechannel/mathot/milestone/18) | [#36 Gerçek iş yükünü profille ve ölçülen darboğazları iyileştir](https://github.com/bigsidechannel/mathot/issues/36) |
+| [1.9.0](https://github.com/bigsidechannel/mathot/milestone/19) | [#37 Gerçek oyunla 1.x kararlılık matrisini doğrula](https://github.com/bigsidechannel/mathot/issues/37) |
 
 ## [0.1.0 · Statik çekirdek](https://github.com/bigsidechannel/mathot/milestone/1)
 
@@ -180,7 +204,7 @@ karelik sunum da başarılı oldu.
 Kullanıcı, [tuş tekrarı #25](https://github.com/bigsidechannel/mathot/issues/25)
 ve [değişen RGBA8 dokuları #26](https://github.com/bigsidechannel/mathot/issues/26)
 için mevcut API davranışını koruyan ölçüm ve doğrulamaları onayladı.
-Oyun alt modülü v0.5.0 olarak kalır.
+Bu iki ölçüm sırasında oyun alt modülü v0.5.0 olarak kaldı.
 
 [#25 denemesinde](../src/platform/README.md) tek olay okuyucusu 18
 tekrarı ayırt etti. Varsayılan çağrı 12 basış ve bırakma olayını korudu.
