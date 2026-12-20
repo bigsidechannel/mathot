@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+## 1.12.0 — 2026-12-20
+
+#45, #46, #47, #48, #49, #50 Editör Aşama 3–4 (izole oynatılabilir
+önizleme, nesne/varlık kaynaklı tanı raporu, animasyon zaman çizelgesi ve
+karo boyama/çarpışma tuvali) `editor_runtime.h` ile eklendi. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.11.0 — 2026-12-20
 
 #41, #42, #43, #44 Editör Aşama 2 (görsel sahne düzenleme çekirdeği)

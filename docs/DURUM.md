@@ -78,9 +78,9 @@ kararlılık testi (`stability.soak`) tamamlandı. Onaylı ikinci dönem
 (`#29–#37`, `1.1.0–1.9.0`) eksiksiz kapandı.
 [Doğrulama ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/37).
 
-[1.11.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.11.0)
-ile Editör Aşama 2 (`#41–#44`) tamamlandı. Sıradaki adım Aşama 3
-(`v1.12.0`, `#45–#47` oynatılabilir önizleme).
+[1.12.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.12.0)
+ile Editör Aşama 3–4 (`#45–#50`) tamamlandı. Sıradaki adım Aşama 5–6
+(`v1.13.0`, `#51–#57` kodsuz etkileşim, paketleme ve autosave).
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.
