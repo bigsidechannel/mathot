@@ -4,11 +4,21 @@
 
 ## Sıradaki iş
 
-[#80 · Oyun arayüzünü farklı dil ve ekranlarda sına](https://github.com/bigsidechannel/mathot/issues/80)
-kapsamında. Sıradaki adımda metin anahtarlarıyla iki dil (`tr`/`en`),
-eksik çeviri ekranı+anahtarı bildirimi, uzun metin taşma işareti,
-kumanda/yön tuşuyla menü odağı dolaşma ve yazı ölçeğinde düğme/tıklama
-sınırı karşılaştırması doğrulanacak.
+[#81 · Büyük haritalarda görünür alanı ve yükleme maliyetini ölç](https://github.com/bigsidechannel/mathot/issues/81)
+kapsamında. Sıradaki adımda küçük ve büyük harita oluşturma, sabit
+kamera rotasında kare p95 ölçümü, bölge sınırında kayıp/çift karo
+sayımı (`0`), geri dönüşte bellek karşılaştırması ve bütçe aşımında en
+pahalı işlemin kaydı doğrulanacak.
+
+## Kaynak ağacı · #80
+
+[Çoklu dil ve ekran arayüz kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. İki dil (`tr=Oyna`, `en=Play`), eksik çeviri bildirimi
+(`AnaMenu / menu.credits`), uzun metin taşma işareti (`351>124`),
+kumanda odağı (`0..3->0`) ve yazı ölçeği düğme sınırları (`34->51`)
+doğrulandı. Fiziksel oyun kumandası ve Windows sınanmadı. Genel C23
+API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #79
 

@@ -636,3 +636,20 @@ python3 scripts/studyo-ses-grup.py build-gpu/mathot-editor
 
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. Fiziksel hoparlör çıkışı ve Windows sınanmadı.
+
+## Çoklu dil ve ekran arayüz kontrolü
+
+#80 ile [dil/arayüz testi](i18n_ui_test.c) ve
+[studyo-dil-arayuz.py](../../scripts/studyo-dil-arayuz.py) anahtar
+üzerinden iki dil (`tr=Oyna`, `en=Play`), eksik çeviri ekran/anahtar
+bildirimi (`screen=AnaMenu key=menu.credits lang=en`), uzun metin taşma
+işaretlemesi (`351>124 px`), kumanda odağının baştan sona dolaşması
+(`0..3->0`) ve yazı ölçeğinde (`1.0× -> 1.5×`, `34 -> 51 px`) düğme
+sınırlarını doğrular.
+
+```sh
+python3 scripts/studyo-dil-arayuz.py build-gpu/mathot-editor
+```
+
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. Fiziksel oyun kumandası ve Windows sınanmadı.

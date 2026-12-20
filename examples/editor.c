@@ -1680,6 +1680,7 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-rule-debug") == 0;
   const bool audio_grp_test =
       argc == 3 && strcmp(argv[1], "--test-audio-groups") == 0;
+  const bool i18n_ui_test = argc == 2 && strcmp(argv[1], "--test-i18n-ui") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1940,6 +1941,13 @@ int main(int argc, char **argv) {
       if (++frames == 3)
         break;
     }
+    if (i18n_ui_test && ok) {
+      ok = studio_check_i18n_ui(&s, frames);
+      if (!ok)
+        SDL_SetError("Dil/arayüz adımı %d başarısız", frames);
+      if (++frames == 3)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1969,7 +1977,7 @@ int main(int argc, char **argv) {
       (prefab_test && frames < (prefab_verify ? 3 : 5)) ||
       (layers_test && frames < 3) || (camera_test && frames < 3) ||
       (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
-      (test && frames < 5))
+      (i18n_ui_test && frames < 3) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

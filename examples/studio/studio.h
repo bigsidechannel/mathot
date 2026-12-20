@@ -302,6 +302,7 @@ bool studio_check_layers(Studio *s, int step, const char *proj_dir,
 bool studio_check_camera(Studio *s, int step);
 bool studio_check_rule_debug(Studio *s, int step);
 bool studio_check_audio_groups(Studio *s, int step, const char *wav_path);
+bool studio_check_i18n_ui(Studio *s, int step);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
