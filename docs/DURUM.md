@@ -165,6 +165,10 @@ ile kuşaklı tutamaç havuzu (`MtHandlePool`) ve hizalı doğrusal bellek arena
 [1.34.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.34.0)
 ile sabit kapasiteli zamanlayıcı çizelgeleyici (`MtTimerScheduler`) ve
 bekleme süresi sayacı (`MtCooldown`, `timers.h`) eklendi.
+
+[1.35.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.35.0)
+ile sabit kapasiteli yapay zekâ davranış ağacı (`MtBtTree`, `behavior.h`)
+eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

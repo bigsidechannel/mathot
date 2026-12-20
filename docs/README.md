@@ -44,6 +44,7 @@
 | Deterministik PCG32 rastgele sayı, ağırlıklı seçim ve karıştırma nasıl çalışır? | [rng modülü](../src/rng/README.md) |
 | Kuşaklı tutamaç havuzu ve hizalı doğrusal arena nasıl çalışır? | [pool modülü](../src/pool/README.md) |
 | Deterministik zamanlayıcı çizelgeleyici ve cooldown sayacı nasıl çalışır? | [timers modülü](../src/timers/README.md) |
+| Sabit kapasiteli yapay zekâ davranış ağacı nasıl çalışır? | [behavior modülü](../src/behavior/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |

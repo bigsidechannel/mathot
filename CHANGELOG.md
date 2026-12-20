@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.35.0 — 2026-12-20
+
+Sabit kapasiteli yapay zekâ davranış ağacı (`include/mathot/behavior.h`:
+`MtBtTree`, `MT_BT_LEAF`, `MT_BT_SEQUENCE`, `MT_BT_SELECTOR`,
+`MT_BT_INVERTER`, `mt_bt_init`, `mt_bt_add_leaf`, `mt_bt_add_composite`,
+`mt_bt_attach`, `mt_bt_set_root`, `mt_bt_tick`) eklendi. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.34.0 — 2026-12-20
 
 Sabit kapasiteli deterministik zamanlayıcı çizelgeleyici (`MtTimerScheduler`:
