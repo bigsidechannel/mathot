@@ -223,13 +223,21 @@ static void top(Studio *s) {
   box(s, area(v.x, v.y - 40, v.width, 40), BASE);
   box(s, area(v.x, v.y - 40, v.width, 1), LINE);
   icon(s, 7, v.x + 14, v.y - 30, ACCENT);
-  const char *title = s->app.playing   ? "Önizleme"
-                      : s->has_project ? s->project.name
-                                       : "Örnek sahne";
+  char title_buf[160];
+  const char *base_title = s->app.playing   ? "Önizleme"
+                           : s->has_project ? s->project.name
+                                            : "Örnek sahne";
+  if (studio_dirty(s) && !s->app.playing)
+    SDL_snprintf(title_buf, sizeof(title_buf), "%s · *", base_title);
+  else
+    SDL_strlcpy(title_buf, base_title, sizeof(title_buf));
   const float end = v.x + v.width;
   const float title_limit = fmaxf(72, end - 344 - (v.x + 42));
-  label(s, v.x + 42, v.y - 20, 1, s->has_project ? ACCENT : LIGHT, title,
-        title_limit);
+  label(s, v.x + 42, v.y - 20, 1,
+        studio_dirty(s) && !s->app.playing ? GOLD
+        : s->has_project                   ? ACCENT
+                                           : LIGHT,
+        title_buf, title_limit);
   button(s, area(end - 332, v.y - 34, 56, 28), PROJECT_NEW, 0, -1, "Yeni",
          false);
   button(s, area(end - 270, v.y - 34, 48, 28), PROJECT_OPEN, 0, -1, "Aç",
@@ -479,6 +487,37 @@ static void browser(Studio *s) {
   }
 }
 
+static void prompt_dialog(Studio *s) {
+  if (s->pending == PENDING_NONE)
+    return;
+  const float sw = (float)s->app.width, sh = (float)s->app.height;
+  MtColor dim = {0.0f, 0.0f, 0.0f, 0.58f};
+  if (mt_ui_rect(s->renderer, area(0, 0, sw, sh), dim) != MT_SUCCESS)
+    s->ok = false;
+  const float cw = 432, ch = 154;
+  const float cx = floorf((sw - cw) * 0.5f);
+  const float cy = floorf((sh - ch) * 0.5f);
+  const MtRect card = area(cx, cy, cw, ch);
+  s->hit_count = 0;
+  pill(s, card, PANEL);
+  border(s, card, GOLD);
+  label(s, cx + 22, cy + 30, 1, LIGHT, "Kaydedilmemiş değişiklikler var",
+        cw - 44);
+  const char *detail =
+      s->pending == PENDING_QUIT
+          ? "Çıkmadan önce değişiklikleri kaydetmek ister misiniz?"
+      : s->pending == PENDING_LOAD
+          ? "Diskten yüklemeden önce değişiklikleri kaydetmek ister misiniz?"
+          : "Proje değiştirmeden önce değişiklikleri kaydetmek ister misiniz?";
+  label(s, cx + 22, cy + 62, 0, DIM, detail, cw - 44);
+  button(s, area(cx + 22, cy + 100, 118, 34), PROMPT_SAVE, 0, 5, "Kaydet",
+         true);
+  button(s, area(cx + 152, cy + 100, 116, 34), PROMPT_DISCARD, 0, -1, "Vazgeç",
+         false);
+  button(s, area(cx + 280, cy + 100, 130, 34), PROMPT_CANCEL, 0, -1, "İptal",
+         false);
+}
+
 bool studio_draw(Studio *s) {
   s->hit_count = 0;
   s->ok = true;
@@ -555,5 +594,6 @@ bool studio_draw(Studio *s) {
   if (s->drag_asset >= 0)
     thumbnail(s, &s->media[s->drag_asset],
               area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));
+  prompt_dialog(s);
   return s->ok;
 }

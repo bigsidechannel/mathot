@@ -28,8 +28,19 @@ typedef enum {
   PARENT_PICK,
   PARENT_CLEAR,
   PROJECT_NEW,
-  PROJECT_OPEN
+  PROJECT_OPEN,
+  PROMPT_SAVE,
+  PROMPT_DISCARD,
+  PROMPT_CANCEL
 } Action;
+
+typedef enum {
+  PENDING_NONE = 0,
+  PENDING_QUIT = 1,
+  PENDING_LOAD = 2,
+  PENDING_NEW_PROJECT = 3,
+  PENDING_OPEN_PROJECT = 4
+} PendingAction;
 typedef struct {
   MtRect area;
   Action action;
@@ -42,7 +53,11 @@ typedef struct {
   MtEditorLayout layout;
   MtVec2 mouse, grab;
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
-  bool has_project;
+  bool has_project, quit_now;
+  uint64_t saved_hash;
+  PendingAction pending;
+  char pending_path[1024];
+  char pending_name[MT_PROJECT_NAME_MAX];
   MtEditorProject project;
   char project_dir[1024];
   char scene_path[1024];
@@ -69,6 +84,7 @@ bool studio_listen(Studio *s, const Media *m);
 bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
+bool studio_dirty(const Studio *s);
 bool studio_new_project(Studio *s, const char *dir, const char *name);
 bool studio_open_project(Studio *s, const char *path);
 bool studio_check_placement(const Studio *s, int step);
@@ -76,4 +92,5 @@ bool studio_check_inspector(const Studio *s, int step, bool reload);
 bool studio_check_history(const Studio *s, int step);
 bool studio_check_project_flow(Studio *s, int step, char **args);
 bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
+bool studio_check_guard(Studio *s, int step, char **args);
 #endif

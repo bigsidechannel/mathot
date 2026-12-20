@@ -4,13 +4,25 @@
 
 ## Sıradaki iş
 
-[#65 · Kaydedilmemiş değişiklikleri kapatma ve proje geçişinde koru](https://github.com/bigsidechannel/mathot/issues/65)
-[Proje bütünlüğü ve teslim](https://github.com/bigsidechannel/mathot/milestone/27)
-kapsamında. Önkoşul [#64](https://github.com/bigsidechannel/mathot/issues/64).
-Sıradaki adımda kirli (kaydedilmemiş) durum takibi, kapatma/proje
-geçişinde koruma onayı, yazma hatasında düzenlemenin açık kalması ve
-geri alıp son kayıt durumuna dönünce gereksiz uyarının oluşmaması
-gerçek uygulamada doğrulanacak.
+[#45 · Düzenleme ve oynatma durumlarını ayır](https://github.com/bigsidechannel/mathot/issues/45)
+[Plan 3](https://github.com/bigsidechannel/mathot/milestone/22) kapsamında.
+Önkoşul [#44](https://github.com/bigsidechannel/mathot/issues/44).
+Sıradaki adımda oynat, duraklat, tek adım ilerlet ve durdur işlemleri
+gerçek editörde eklenecek; düzenlenen sahnenin ilk halinde kaldığı ve
+art arda 20 turda pencere, giriş, ses ve canlı kaynak sayılarının
+korunduğu doğrulanacak.
+
+## Kaynak ağacı · #65
+
+[Kaydedilmemiş değişiklik koruması](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Düzenleme sonrası pencere kapatma, `Esc`, `L` ile yükleme ve `.mtproj`
+bırakarak proje değiştirmede `Kaydet / Vazgeç / İptal` onay kartı
+doğrulandı. Geri alıp son kayıt durumuna dönünce gereksiz uyarı
+oluşmadı. Salt okunur `scenes/` dizininde yazma hatasında kapatma
+durdu, düzenleme açık kaldı (`count=2`, `dirty=1`). Windows dosya izni
+yazma hatası sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0`
+olarak kaldı.
 
 ## Kaynak ağacı · #64
 

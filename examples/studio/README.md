@@ -163,3 +163,19 @@ python3 scripts/studyo-proje.py build-gpu/mathot-editor
 [Proje akışı testi](project_flow.c) Fedora 45 X11 üzerinde RTX 5070
 Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
 Sistem dosya seçici penceresi ve Windows sınanmadı.
+
+## Kaydedilmemiş değişiklik koruması
+
+#65 ile eklenen kontrol, sahne içeriğinin FNV-1a parmak izini son
+kayıtla karşılaştırır. Değişiklik varken pencere kapatma, `Esc`, `L`
+ile yükleme veya proje değiştirmede `Kaydet / Vazgeç / İptal` onay
+kartı açılır. Geri alıp son kayıt durumuna dönünce gereksiz uyarı
+oluşmaz; yazma hatasında (`chmod 0555` ile sınandı) pencere kapanmaz
+ve düzenleme açık kalır.
+
+```sh
+python3 scripts/studyo-koruma.py build-gpu/mathot-editor
+```
+
+[Koruma testi](guard.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+llvmpipe ile geçti. Windows dosya izni yazma hatası sınanmadı.

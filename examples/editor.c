@@ -17,6 +17,38 @@ static void frame_scene(Studio *s) {
   s->app.camera = (MtCamera2){.zoom = s->home_zoom};
 }
 
+static uint64_t hash_bytes(uint64_t h, const void *data, size_t n) {
+  const unsigned char *p = (const unsigned char *)data;
+  for (size_t i = 0; i < n; ++i) {
+    h ^= (uint64_t)p[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+static uint64_t scene_fingerprint(const MtEditorScene *scene) {
+  uint64_t h = 14695981039346656037ULL;
+  h = hash_bytes(h, &scene->count, sizeof(scene->count));
+  for (size_t i = 0; i < scene->count; ++i) {
+    const MtEditorNode *n = &scene->nodes[i];
+    h = hash_bytes(h, &n->id, sizeof(n->id));
+    h = hash_bytes(h, &n->parent_id, sizeof(n->parent_id));
+    h = hash_bytes(h, &n->visible, sizeof(n->visible));
+    h = hash_bytes(h, &n->transform, sizeof(n->transform));
+    h = hash_bytes(h, n->name, SDL_strlen(n->name) + 1);
+    h = hash_bytes(h, n->asset, SDL_strlen(n->asset) + 1);
+  }
+  return h;
+}
+
+bool studio_dirty(const Studio *s) {
+  return scene_fingerprint(&s->app.scene) != s->saved_hash;
+}
+
+static void mark_clean(Studio *s) {
+  s->saved_hash = scene_fingerprint(&s->app.scene);
+}
+
 static bool initial_scene(Studio *s) {
   // Örnek içerik yalnız masaüstü uygulamasına aittir.
   MtEditorApp *a = &s->app;
@@ -51,6 +83,7 @@ static bool initial_scene(Studio *s) {
   a->selected = a->scene.count - 1;
   a->grid_snap = false;
   frame_scene(s);
+  mark_clean(s);
   studio_status(
       s, "Gün batımı   ·   Nesneyi taşıyın veya raftan bir görsel sürükleyin.");
   return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
@@ -168,6 +201,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   studio_reload_assets(s);
   frame_scene(s);
+  mark_clean(s);
   update_title(s);
   studio_status(s, "Boş proje oluşturuldu.");
   return true;
@@ -231,6 +265,7 @@ bool studio_open_project(Studio *s, const char *path) {
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   studio_reload_assets(s);
   frame_scene(s);
+  mark_clean(s);
   update_title(s);
   studio_status(s, "Proje açıldı.");
   for (size_t i = 0; i < a->scene.count; ++i)
@@ -259,47 +294,126 @@ static void SDLCALL on_dialog_path(void *userdata, const char *const *filelist,
     SDL_free(copy);
 }
 
-static void command(Studio *s, MtEditorCmd cmd) {
-  if (cmd == MT_ECMD_SAVE_SCENE && s->has_project) {
+static bool save_current(Studio *s) {
+  if (s->has_project) {
     if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS) {
-      studio_status(s, "Proje sahnesi kaydedilemedi.");
-      return;
+      studio_status(s,
+                    "Proje sahnesi kaydedilemedi. Düzenleme açık bırakıldı.");
+      return false;
     }
     s->opened = true;
+    mark_clean(s);
     studio_status(s, "Proje sahnesi kaydedildi.");
-    return;
+    return true;
   }
-  if (cmd == MT_ECMD_LOAD_SCENE && s->has_project) {
-    if (s->app.playing)
-      return;
-    studio_open_project(s, s->project_dir);
-    return;
-  }
-  if (cmd == MT_ECMD_SAVE_SCENE && !s->opened &&
-      SDL_GetPathInfo(s->app.save_path, NULL)) {
+  if (!s->opened && SDL_GetPathInfo(s->app.save_path, NULL)) {
     studio_status(
         s,
         "Kayıt zaten var. Önce L ile açın veya dosyayı başka klasöre taşıyın.");
+    return false;
+  }
+  if (mt_editor_app_command(&s->app, MT_ECMD_SAVE_SCENE) != MT_SUCCESS) {
+    studio_status(
+        s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
+    return false;
+  }
+  s->opened = true;
+  mark_clean(s);
+  studio_status(
+      s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
+  return true;
+}
+
+static bool load_current(Studio *s) {
+  if (s->app.playing)
+    return false;
+  if (s->has_project)
+    return studio_open_project(s, s->project_dir);
+  if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
+    studio_status(
+        s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
+    return false;
+  }
+  s->opened = true;
+  s->row = 0;
+  mark_clean(s);
+  for (size_t i = 0; i < s->app.scene.count; ++i)
+    if (!studio_find(s, s->app.scene.nodes[i].asset))
+      studio_status(
+          s, "Eksik görsel var. Nesneyi seçip raftan yeni görsel atayın.");
+  return true;
+}
+
+static void execute_pending(Studio *s) {
+  const PendingAction act = s->pending;
+  char path[1024];
+  char name[MT_PROJECT_NAME_MAX];
+  SDL_strlcpy(path, s->pending_path, sizeof(path));
+  SDL_strlcpy(name, s->pending_name, sizeof(name));
+  s->pending = PENDING_NONE;
+  s->pending_path[0] = '\0';
+  s->pending_name[0] = '\0';
+  switch (act) {
+  case PENDING_QUIT:
+    s->quit_now = true;
+    break;
+  case PENDING_LOAD:
+    load_current(s);
+    break;
+  case PENDING_NEW_PROJECT:
+    if (path[0])
+      studio_new_project(s, path, name[0] ? name : NULL);
+    else {
+      SDL_ShowOpenFolderDialog(on_dialog_path, (void *)(intptr_t)1, s->window,
+                               s->has_project ? s->project_dir : NULL, false);
+      studio_status(s, "Yeni boş proje için boş bir klasör seçin.");
+    }
+    break;
+  case PENDING_OPEN_PROJECT:
+    if (path[0])
+      studio_open_project(s, path);
+    else {
+      static const SDL_DialogFileFilter filters[] = {
+          {"mathot Projesi", "mtproj"}};
+      SDL_ShowOpenFileDialog(on_dialog_path, (void *)(intptr_t)2, s->window,
+                             filters, 1, s->has_project ? s->project_dir : NULL,
+                             false);
+      studio_status(s, "Açılacak project.mtproj dosyasını seçin.");
+    }
+    break;
+  default:
+    break;
+  }
+}
+
+static void request_guard(Studio *s, PendingAction act, const char *path,
+                          const char *name) {
+  if (s->app.playing && act != PENDING_QUIT)
+    return;
+  s->pending = act;
+  SDL_strlcpy(s->pending_path, path ? path : "", sizeof(s->pending_path));
+  SDL_strlcpy(s->pending_name, name ? name : "", sizeof(s->pending_name));
+  if (!studio_dirty(s)) {
+    execute_pending(s);
     return;
   }
-  if (cmd == MT_ECMD_LOAD_SCENE && s->app.playing)
+  studio_status(
+      s, "Kaydedilmemiş değişiklikler var. Kaydet, Vazgeç veya İptal seçin.");
+}
+
+static void command(Studio *s, MtEditorCmd cmd) {
+  if (cmd == MT_ECMD_SAVE_SCENE) {
+    save_current(s);
     return;
+  }
+  if (cmd == MT_ECMD_LOAD_SCENE) {
+    request_guard(s, PENDING_LOAD, NULL, NULL);
+    return;
+  }
   if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
     studio_status(
         s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
     return;
-  }
-  if (cmd == MT_ECMD_SAVE_SCENE || cmd == MT_ECMD_LOAD_SCENE)
-    s->opened = true;
-  if (cmd == MT_ECMD_SAVE_SCENE)
-    studio_status(
-        s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
-  if (cmd == MT_ECMD_LOAD_SCENE) {
-    s->row = 0;
-    for (size_t i = 0; i < s->app.scene.count; ++i)
-      if (!studio_find(s, s->app.scene.nodes[i].asset))
-        studio_status(
-            s, "Eksik görsel var. Nesneyi seçip raftan yeni görsel atayın.");
   }
   if (cmd == MT_ECMD_ADD_NODE)
     s->row = SDL_max(0, (int)s->app.scene.count - 1);
@@ -493,21 +607,31 @@ static void activate(Studio *s, Hit h) {
     }
     break;
   case PROJECT_NEW:
-    if (!a->playing) {
-      SDL_ShowOpenFolderDialog(on_dialog_path, (void *)(intptr_t)1, s->window,
-                               s->has_project ? s->project_dir : NULL, false);
-      studio_status(s, "Yeni boş proje için boş bir klasör seçin.");
-    }
+    request_guard(s, PENDING_NEW_PROJECT, NULL, NULL);
     break;
   case PROJECT_OPEN:
-    if (!a->playing) {
-      static const SDL_DialogFileFilter filters[] = {
-          {"mathot Projesi", "mtproj"}};
-      SDL_ShowOpenFileDialog(on_dialog_path, (void *)(intptr_t)2, s->window,
-                             filters, 1, s->has_project ? s->project_dir : NULL,
-                             false);
-      studio_status(s, "Açılacak project.mtproj dosyasını seçin.");
+    request_guard(s, PENDING_OPEN_PROJECT, NULL, NULL);
+    break;
+  case PROMPT_SAVE:
+    if (s->pending != PENDING_NONE) {
+      if (save_current(s)) {
+        execute_pending(s);
+      } else {
+        s->pending = PENDING_NONE;
+        s->pending_path[0] = '\0';
+        s->pending_name[0] = '\0';
+      }
     }
+    break;
+  case PROMPT_DISCARD:
+    if (s->pending != PENDING_NONE)
+      execute_pending(s);
+    break;
+  case PROMPT_CANCEL:
+    s->pending = PENDING_NONE;
+    s->pending_path[0] = '\0';
+    s->pending_name[0] = '\0';
+    studio_status(s, "İşlem iptal edildi. Düzenleme açık.");
     break;
   case ASSET:
     if (s->media[i].broken)
@@ -529,6 +653,8 @@ static void press(Studio *s) {
       activate(s, s->hits[i]);
       return;
     }
+  if (s->pending != PENDING_NONE)
+    return;
   s->picking_parent = false;
   if (!studio_inside(s->layout.viewport, s->mouse))
     return;
@@ -635,6 +761,15 @@ static void release(Studio *s) {
 }
 
 static bool key(Studio *s, SDL_Keycode code) {
+  if (s->pending != PENDING_NONE) {
+    if (code == SDLK_ESCAPE) {
+      s->pending = PENDING_NONE;
+      s->pending_path[0] = '\0';
+      s->pending_name[0] = '\0';
+      studio_status(s, "İşlem iptal edildi. Düzenleme açık.");
+    }
+    return true;
+  }
   if (s->editing) {
     if (code == SDLK_RETURN || code == SDLK_KP_ENTER || code == SDLK_ESCAPE)
       finish_edit(s, code != SDLK_ESCAPE);
@@ -660,7 +795,8 @@ static bool key(Studio *s, SDL_Keycode code) {
     return true;
   switch (code) {
   case SDLK_ESCAPE:
-    return false;
+    request_guard(s, PENDING_QUIT, NULL, NULL);
+    return !s->quit_now;
   case SDLK_N:
     command(s, MT_ECMD_ADD_NODE);
     break;
@@ -710,7 +846,8 @@ static bool event(Studio *s, SDL_Event ev) {
   switch (ev.type) {
   case SDL_EVENT_QUIT:
   case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-    return false;
+    request_guard(s, PENDING_QUIT, NULL, NULL);
+    return !s->quit_now;
   case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     if (ev.window.data1 >= 960 && ev.window.data2 >= 660) {
       s->app.width = (uint32_t)ev.window.data1;
@@ -765,7 +902,7 @@ static bool event(Studio *s, SDL_Event ev) {
       if (ends_with_mtproj(ev.drop.data) ||
           (SDL_GetPathInfo(ev.drop.data, &info) &&
            info.type == SDL_PATHTYPE_DIRECTORY))
-        studio_open_project(s, ev.drop.data);
+        request_guard(s, PENDING_OPEN_PROJECT, ev.drop.data, NULL);
       else
         studio_import(s, ev.drop.data);
     }
@@ -893,7 +1030,7 @@ static bool check_media(Studio *s, char **files) {
   key(s, SDLK_Z);
   if (SDL_strcmp(s->app.scene.nodes[6].asset, "assets/missing.png") != 0)
     return false;
-  command(s, MT_ECMD_LOAD_SCENE);
+  load_current(s);
   return s->app.scene.count == 7 &&
          studio_find(s, s->app.scene.nodes[6].asset) == &s->media[i];
 }
@@ -916,6 +1053,7 @@ int main(int argc, char **argv) {
       argc == 7 && strcmp(argv[1], "--test-project-flow") == 0;
   const bool proj_reopen =
       argc == 4 && strcmp(argv[1], "--test-project-reopen") == 0;
+  const bool guard = argc == 4 && strcmp(argv[1], "--test-guard") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
   const bool open_proj_cli = (argc == 3 && strcmp(argv[1], "--project") == 0) ||
@@ -957,11 +1095,11 @@ int main(int argc, char **argv) {
   int frames = 0;
   bool running = true;
   const int inspect_limit = inspect_reload ? 3 : 18;
-  while (ok && running) {
+  while (ok && running && !s.quit_now) {
     SDL_Event ev;
-    while (SDL_PollEvent(&ev) && running)
+    while (SDL_PollEvent(&ev) && running && !s.quit_now)
       running = event(&s, ev);
-    if (!running)
+    if (!running || s.quit_now)
       break;
     uint64_t now = mt_time_ns();
     float dt = fminf(.05f, fmaxf(.001f, (float)(now - last) * 1e-9f));
@@ -1014,13 +1152,21 @@ int main(int argc, char **argv) {
       if (++frames == 3)
         break;
     }
+    if (guard && ok) {
+      ok = studio_check_guard(&s, frames, argv + 2);
+      if (!ok)
+        SDL_SetError("Koruma adımı %d başarısız", frames);
+      if (++frames == 17)
+        break;
+    }
     if (test && ++frames >= 5)
       break;
     SDL_Delay(16);
   }
   if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
       (history && frames < 20) || (proj_flow && frames < 9) ||
-      (proj_reopen && frames < 3) || (test && frames < 5))
+      (proj_reopen && frames < 3) || (guard && frames < 16) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
