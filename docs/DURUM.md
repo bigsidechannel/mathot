@@ -85,7 +85,11 @@ iskelet, zengin metin, raycast, OBB SAT, A* ve davranış ağacı) tamamlandı.
 [1.15.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.15.0)
 ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 9–10 (adım sınırlı baytkod
 betik VM, hot-reload, deterministik tekrar oynatma ve ağ benzetimi) tamamlandı.
-Sıradaki adım Aşama 11 (`v1.16.0`: 3B matematik, 3B fizik ve 3B sahne/glTF).
+
+[1.16.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.16.0)
+ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 11 (3B matematik, 3B fizik
+ve 3B sahne/PBR/glTF doğrulaması) tamamlandı. Sıradaki adım Aşama 12
+(`v1.17.0`: uzamsal ses/DSP, çoklu dil i18n ve erişilebilirlik).
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

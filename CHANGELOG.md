@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.16.0 — 2026-12-20
+
+Uzun vadeli plan Aşama 11 tamamlandı: 3B çekirdek modülleri `math3.h`
+(3B vektör, dörtlü/quaternion, 4x4 matris, perspektif kamera ve frustum
+budaması), `physics3.h` (3B AABB/küre çarpışma ve 3B ışın izleme) ile
+`scene3.h` (3B düğüm hiyerarşisi, PBR malzeme ve glTF 2.0 `.glb` başlık/JSON
+doğrulaması) eklendi. 1.x genel API sözleşmesi korundu.
+
 ## 1.15.0 — 2026-12-20
 
 Uzun vadeli plan Aşama 9–10 tamamlandı: `script_vm.h` (adım sınırlı yığın

@@ -29,6 +29,9 @@
 | 2D raycast, OBB ve A* yol bulma nasıl çalışır? | [ai_physics2 modülü](../src/ai_physics2/README.md) |
 | Baytkod betik VM ve hot-reload nasıl çalışır? | [script modülü](../src/script/README.md) |
 | Deterministik tekrar oynatma ve ağ benzetimi nasıl çalışır? | [net modülü](../src/net/README.md) |
+| 3B vektör, dörtlü, 4x4 matris ve kamera nasıl çalışır? | [math3 modülü](../src/math3/README.md) |
+| 3B AABB/küre çarpışmaları ve ışın izleme nasıl çalışır? | [physics3 modülü](../src/physics3/README.md) |
+| 3B sahne hiyerarşisi, PBR ve glTF incelemesi nasıl çalışır? | [scene3 modülü](../src/scene3/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |
