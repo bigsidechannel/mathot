@@ -488,3 +488,22 @@ python3 scripts/studyo-prefab.py build-gpu/mathot-editor
 Mesa llvmpipe ile geçti (`errs=2 diag0=10 diag1=11`, yeni süreçte
 Sahne 1 `scale=1.50` ve Sahne 2 yerel `scale=2.50`, ortak
 `asset=sprites/goal.png`). Windows sınanmadı.
+
+## Varlık bağımlılık denetimi ve ikinci sistem taşıma kontrolü
+
+#72 ile [varlik-denetle.py](../../scripts/varlik-denetle.py) bir
+projedeki kullanılan, eksik, yinelenen (SHA-256), kullanılmayan
+varlıkları ve büyük/küçük harf çakışmalarını silme yapmadan bağımlı
+sahneleriyle listeler; `--repair` ve `--remap` ile sahne/kural
+yollarını atomik onarır.
+
+```sh
+python3 scripts/studyo-varlik-denetimi.py build-gpu/mathot-editor
+```
+
+[Varlık denetim testi](../../scripts/studyo-varlik-denetimi.py) Fedora
+45 X11 üzerinde RTX 5070 Laptop ve Mesa llvmpipe ile geçti
+(`before=(missing=1,dup=1,unused=2,case=2)`, `after=(missing=0,case=0)`,
+onarım sonrası yeni süreçte `audio=1`). İkinci işletim sistemi (Windows
+Server 2022, Mesa llvmpipe) doğrulaması `.github/workflows/windows-gpu.yml`
+akışında çalışır; fiziksel Windows GPU ve gerçek ses çıkışı sınanmadı.

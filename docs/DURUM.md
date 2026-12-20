@@ -4,13 +4,25 @@
 
 ## Sıradaki iş
 
-[#72 · Projeyi ikinci bilgisayara taşı ve varlık bağımlılıklarını denetle](https://github.com/bigsidechannel/mathot/issues/72)
-kapsamında. Önkoşul [#71](https://github.com/bigsidechannel/mathot/issues/71).
-Sıradaki adımda kullanılan, eksik, yinelenen ve kullanılmayan varlıkları
-bağımlı sahnelerle listeleyen denetleyici eklenecek; proje başka
-işletim sisteminde (Windows 2022) açılıp büyük/küçük harf çakışmaları
-ve eksik varlıklar bildirilip onarım sonrası sahne/ses yolları
-doğrulanacak.
+[#73 · İki sahneli örneği dış kullanıcıyla baştan sona doğrula](https://github.com/bigsidechannel/mathot/issues/73)
+kapsamında. Önkoşul [#72](https://github.com/bigsidechannel/mathot/issues/72).
+Teknik hazırlık (iki sahneli menü, bölüm geçişi, kayıt ve yeniden
+başlatma örneği ile iki platformda çalıştırma) tamamlanacak; ancak
+kabul ölçütü gerçek bir **dış kullanıcı denemesi** gerektirdiği için
+dış kullanıcı kanıtı gelene kadar #73 ve önkoşulu #73 olan #74–#83
+açık bırakılacak.
+
+## Kaynak ağacı · #72
+
+[Varlık bağımlılık denetimi ve ikinci sistem taşıma kontrolü](../examples/studio/README.md)
+Fedora 45 X11 (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve Windows
+Server 2022 (`.github/workflows/windows-gpu.yml`, Mesa llvmpipe)
+üzerinde geçti. Kullanılan, eksik (`missing=1`), yinelenen (`dup=1`),
+kullanılmayan (`unused=2`, silinmeden) ve büyük/küçük harf uyuşmazlığı
+(`case=2`) bağımlı sahneleriyle raporlandı; onarım sonrası
+(`missing=0, case=0`) yeni süreçte görsel ve ses (`audio=1`) yolları
+doğrulandı. Fiziksel Windows GPU ve gerçek ses çıkışı sınanmadı. Genel
+C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #71
 
