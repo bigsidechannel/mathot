@@ -128,6 +128,10 @@ ile donanım Vulkan 1.3 GPU Z-buffer (`VK_FORMAT_D32_SFLOAT`) eklendi ve
 [1.25.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.25.0)
 ile 3B yörünge kamerası (`MtOrbitCamera3`) ve 3B sahne grafiği çizicileri
 (`mt_render3_draw_scene`, `mt_renderer_scene3`) eklendi.
+
+[1.26.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.26.0)
+ile 12 standart easing eğrisi, `MtTween` animasyon motoru ve yumuşak takip/
+sarsıntılı `MtCameraRig2` (`tween.h`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+## 1.26.0 — 2026-12-20
+
+Yumuşatma (easing) ve değer animasyonu (`tween.h`: 12 standart easing eğrisi,
+tek seferlik/döngülü/ping-pong `MtTween`) ile yumuşak hedef takipli ve
+travma tabanlı kamera sarsıntılı 2D kamera kontrolörü (`MtCameraRig2`)
+eklendi. 1.x genel API sözleşmesi korundu.
+
 ## 1.25.0 — 2026-12-20
 
 3B yörünge kamerası kontrolörü (`MtOrbitCamera3`: `mt_orbit_camera3_rotate`,
