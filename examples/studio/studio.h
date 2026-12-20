@@ -204,6 +204,8 @@ bool studio_check_tiles(Studio *s, int step, bool reload);
 bool studio_check_fx(Studio *s, int step, bool reload);
 bool studio_check_rules(Studio *s, int step, const char *wav_path);
 bool studio_check_persist(Studio *s, int step, char **args, bool reload);
+bool studio_check_nocode(Studio *s, int step, char **args, bool play_only);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
+bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 #endif

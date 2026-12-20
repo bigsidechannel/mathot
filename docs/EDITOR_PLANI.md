@@ -211,7 +211,13 @@ ve sonsuz döngüde editörün donmadan tanı üretmesini doğruladı.
 - Girdiyle hareket, temasla ses ve süre sonunda sahne geçişini düzenle.
 - Kopuk bağlantı, geçersiz tür ve sonsuz döngüde editörün yanıt verdiğini ve hatayı gösterdiğini sına.
 
-### [#53 · Boş projeden kod yazmadan oynanabilir örnek üret](https://github.com/bigsidechannel/mathot/issues/53)
+### [#53 · Boş projeden kod yazmadan oynanabilir örnek üret](https://github.com/bigsidechannel/mathot/issues/53) (tamamlandı)
+
+[Kodsuz örnek kontrolü](../scripts/studyo-ornek.py) kendi test
+varlıklarıyla boş projeden hareket, katı engel, hedefe ulaşma (ses/puan)
+ve yeniden başlatma içeren 2D örneği kurdu; yeni süreçte `.mtproj` ile
+açılınca aynı akış (`max_x=0.500 final_x=-1.700 audio=1 score=10
+restarts=1`) doğrulandı.
 
 Önce [#52](https://github.com/bigsidechannel/mathot/issues/52) tamamlanır.
 

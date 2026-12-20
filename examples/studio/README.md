@@ -321,3 +321,19 @@ python3 scripts/studyo-kalici.py build-gpu/mathot-editor
 [Kalıcılık testi](persist_test.c) Fedora 45 X11 üzerinde RTX 5070
 Laptop ve llvmpipe ile geçti (`x=0.6667 score=10`, eski proje, yeni
 süreç eşliği, sürüm reddi ve salt okunur yazma hatası). Windows sınanmadı.
+
+## Boş projeden kodsuz örnek kontrolü
+
+#53 ile kendi bağımsız test varlıklarıyla (`red.png`, `green.png`,
+`tone.wav`; Yörünge Lab kaynakları kullanılmadan) boş projeden hareket,
+katı engel, hedefe temasla ses/puan ve `800 ms` sonunda yeniden başlatma
+içeren 2D örnek kurulup kaydedilir; ardından yeni süreçte `.mtproj` ile
+yeniden açılıp aynı oynatma akışı doğrulanır.
+
+```sh
+python3 scripts/studyo-ornek.py build-gpu/mathot-editor
+```
+
+[Kodsuz örnek testi](nocode_test.c) Fedora 45 X11 üzerinde RTX 5070
+Laptop ve llvmpipe ile geçti (`max_x=0.500 final_x=-1.700 audio=1
+score=10 restarts=1`). Gerçek ses çıkışı ve Windows sınanmadı.

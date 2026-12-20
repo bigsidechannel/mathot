@@ -529,8 +529,14 @@ void studio_step_rules_test(Studio *s, uint64_t step_ns, int dx, int dy) {
           find_node_by_id(&s->app.preview.runtime, r->source_id);
       if (src && (dx != 0 || dy != 0)) {
         const float spd = r->speed > 0.0f ? r->speed : 3.0f;
-        src->transform.translation.x += spd * dt * (float)dx;
-        src->transform.translation.y += spd * dt * (float)dy;
+        MtVec2 cur = src->transform.translation;
+        MtVec2 nx = {cur.x + spd * dt * (float)dx, cur.y};
+        if (!studio_collides_solid(&s->app, nx, src->transform.scale))
+          cur.x = nx.x;
+        MtVec2 ny = {cur.x, cur.y + spd * dt * (float)dy};
+        if (!studio_collides_solid(&s->app, ny, src->transform.scale))
+          cur.y = ny.y;
+        src->transform.translation = cur;
         --budget;
       }
     } else if (r->trigger == SR_TRIG_COLLIDE) {
@@ -1577,6 +1583,11 @@ int main(int argc, char **argv) {
   const bool persist_reload =
       argc == 5 && strcmp(argv[1], "--test-persist-reload") == 0;
   const bool persist_test = persist_save || persist_reload;
+  const bool nocode_build =
+      argc == 6 && strcmp(argv[1], "--test-nocode-build") == 0;
+  const bool nocode_play =
+      argc == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
+  const bool nocode_test = nocode_build || nocode_play;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1756,6 +1767,14 @@ int main(int argc, char **argv) {
       if (++frames == plim)
         break;
     }
+    if (nocode_test && ok) {
+      const int nlim = nocode_play ? 3 : 4;
+      ok = studio_check_nocode(&s, frames, argv + 2, nocode_play);
+      if (!ok)
+        SDL_SetError("Kodsuz örnek adımı %d başarısız", frames);
+      if (++frames == nlim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1778,7 +1797,7 @@ int main(int argc, char **argv) {
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) || (rules_test && frames < 9) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
-      (test && frames < 5))
+      (nocode_test && frames < (nocode_play ? 3 : 4)) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

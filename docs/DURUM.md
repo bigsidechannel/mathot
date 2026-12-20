@@ -4,13 +4,24 @@
 
 ## Sıradaki iş
 
-[#53 · Boş projeden kod yazmadan oynanabilir örnek üret](https://github.com/bigsidechannel/mathot/issues/53)
-[Plan 5](https://github.com/bigsidechannel/mathot/milestone/24) kapsamında.
-Önkoşul [#52](https://github.com/bigsidechannel/mathot/issues/52).
-Sıradaki adımda kendi test varlıklarıyla (Yörünge Lab kaynakları
-kullanılmadan) boş projeden hareket, engel, hedefe ulaşma (ses/puan)
-ve yeniden başlatma içeren örnek kurulacak; kayıt sonrası yeni süreçte
-yeniden açılıp aynı akış doğrulanacak.
+[#54 · Editörden Linux ve Windows için çalıştırılabilir paket üret](https://github.com/bigsidechannel/mathot/issues/54)
+[Plan 6](https://github.com/bigsidechannel/mathot/milestone/25) kapsamında.
+Önkoşul [#53](https://github.com/bigsidechannel/mathot/issues/53).
+Plan 5 tamamlandı. Sıradaki adımda editörden/paketleyiciden bağımsız
+oyun paketi (`mathot-player` + proje dosyaları + lisanslar + sürüm
+bilgisi) üretilip kaynak dizini olmadan boş dizinde çalıştırılacak;
+eksik bağımlılıkta kullanıcıya anlaşılır düzeltme yolu gösterilecek.
+
+## Kaynak ağacı · #53
+
+[Boş projeden kodsuz örnek kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Yörünge Lab kaynakları kullanılmadan `red.png`, `green.png` ve
+`tone.wav` ile boş projeden hareket, katı engel, hedefe temasla ses/puan
+ve `800 ms` yeniden başlatma kuruldu; yeni süreçte `.mtproj` ile açılınca
+aynı akış (`max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1`)
+doğrulandı. Gerçek ses çıkışı ve Windows sınanmadı. Genel C23 API
+değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #66
 

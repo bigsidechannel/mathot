@@ -30,8 +30,7 @@ bool studio_dirty(const Studio *s) {
   return studio_scene_hash(&s->app.scene) != s->saved_hash;
 }
 
-static bool collides_solid_tile(const MtEditorApp *a, MtVec2 center,
-                                MtVec2 scale) {
+bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale) {
   const MtVec2 half = {fabsf(scale.x) * 0.45f, fabsf(scale.y) * 0.45f};
   const MtAabb2 player_box = {.min = {center.x - half.x, center.y - half.y},
                               .max = {center.x + half.x, center.y + half.y}};
@@ -69,10 +68,10 @@ bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy) {
     if (SDL_strcmp(n->asset, "sprites/player.png") == 0) {
       MtVec2 cur = n->transform.translation;
       MtVec2 next_x = {cur.x + 3.0f * dt * (float)dx, cur.y};
-      if (!collides_solid_tile(a, next_x, n->transform.scale))
+      if (!studio_collides_solid(a, next_x, n->transform.scale))
         cur.x = next_x.x;
       MtVec2 next_y = {cur.x, cur.y + 3.0f * dt * (float)dy};
-      if (!collides_solid_tile(a, next_y, n->transform.scale))
+      if (!studio_collides_solid(a, next_y, n->transform.scale))
         cur.y = next_y.y;
       n->transform.translation = cur;
     } else if (SDL_strcmp(n->asset, "sprites/goal.png") == 0) {
