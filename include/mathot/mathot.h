@@ -5,6 +5,7 @@
 #include <mathot/ai_physics2.h>
 #include <mathot/animation.h>
 #include <mathot/audio_dsp.h>
+#include <mathot/editor_app.h>
 #include <mathot/editor_logic.h>
 #include <mathot/editor_project.h>
 #include <mathot/editor_runtime.h>

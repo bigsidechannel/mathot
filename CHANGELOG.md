@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.18.0 — 2026-12-20
+
+Görsel 2D editör masaüstü uygulaması (`mathot-editor`) ve grafikten bağımsız
+oturum API'si (`editor_app.h`) eklendi. Araç çubuğu (`+ Nesne`, `Geri Al`,
+`Yinele`, `Izgara`, `Oynat/Durdur`, `Kaydet`), sol sahne hiyerarşisi, orta 2D
+viewport (fareyle seçim, sürükleme, ızgara hizalama, yakınlaştırma) ve sağ
+özellikler (Inspector) paneli SDL3 + Vulkan üzerinde çalışır. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.17.0 — 2026-12-20
 
 Uzun vadeli plan Aşama 12 tamamlandı: `audio_dsp.h` (3B/2D mesafe zayıflama,
