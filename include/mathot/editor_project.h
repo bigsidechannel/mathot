@@ -23,10 +23,10 @@ typedef struct {
 
 /** @brief Açılan veya oluşturulan projenin mutlak yol içermeyen üstverisi. */
 typedef struct {
-  uint32_t format_version;                     /**< Proje biçim sürümü (1). */
-  char name[MT_PROJECT_NAME_MAX];              /**< Proje adı (UTF-8). */
+  uint32_t format_version;                     /**< Biçim sürümü (1). */
+  char name[MT_PROJECT_NAME_MAX];              /**< Proje adı. */
   char engine_version[MT_PROJECT_VERSION_MAX]; /**< Motor sürümü. */
-  char main_scene[MT_PROJECT_SCENE_MAX];       /**< Göreli başlangıç sahnesi. */
+  char main_scene[MT_PROJECT_SCENE_MAX];       /**< Ana sahne yolu. */
 } MtEditorProject;
 
 /**
