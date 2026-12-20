@@ -27,7 +27,7 @@
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |
-| Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) |
+| Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md) ve [Performans ölçümleri](PERFORMANS.md) |
 | Sürüm, hata kodları ve günlükleme nasıl kullanılır? | [core modülü](../src/core/README.md) |
 | Vulkan penceresi nasıl açılır? | [renderer modülü](../src/renderer/README.md) |
 | Windows fiziksel GPU testi nasıl çalışır? | [Windows x64 Vulkan paketi](WINDOWS_GPU.md) |

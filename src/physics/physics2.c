@@ -192,13 +192,9 @@ static MtAabb2 body_aabb(const MtBody2 *body) {
   };
 }
 
-MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns,
-                       const MtAabb2 *obstacles, size_t obstacle_count,
-                       bool *out_collided) {
-  if (!body_valid(body) || step_ns == 0 ||
-      !obstacles_valid(obstacles, obstacle_count)) {
-    return MT_ERROR_INVALID_ARGUMENT;
-  }
+static MtResult body_step_validated(MtBody2 *body, uint64_t step_ns,
+                                    const MtAabb2 *obstacles,
+                                    size_t obstacle_count, bool *out_collided) {
   const double dt = (double)step_ns * 1e-9;
   MtBody2 next = *body;
   next.velocity.x =
@@ -214,13 +210,18 @@ MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns,
   }
 
   bool collided = false;
+  MtAabb2 box = body_aabb(&next);
+  if (obstacle_count > 0 && !aabb_valid(box)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
   for (size_t i = 0; i < obstacle_count; ++i) {
-    const MtAabb2 box = body_aabb(&next);
-    if (!aabb_valid(box)) {
-      return MT_ERROR_INVALID_ARGUMENT;
+    const MtAabb2 obs = obstacles[i];
+    if (box.max.x < obs.min.x || box.min.x > obs.max.x ||
+        box.max.y < obs.min.y || box.min.y > obs.max.y) {
+      continue;
     }
     MtHit2 hit = {0};
-    const MtResult res = mt_collide_aabb2(box, obstacles[i], &hit);
+    const MtResult res = mt_collide_aabb2(box, obs, &hit);
     if (res != MT_SUCCESS) {
       return res;
     }
@@ -237,6 +238,10 @@ MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns,
       if (!body_valid(&next)) {
         return MT_ERROR_INVALID_ARGUMENT;
       }
+      box = body_aabb(&next);
+      if (!aabb_valid(box)) {
+        return MT_ERROR_INVALID_ARGUMENT;
+      }
     }
   }
 
@@ -245,6 +250,17 @@ MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns,
     *out_collided = collided;
   }
   return MT_SUCCESS;
+}
+
+MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns,
+                       const MtAabb2 *obstacles, size_t obstacle_count,
+                       bool *out_collided) {
+  if (!body_valid(body) || step_ns == 0 ||
+      !obstacles_valid(obstacles, obstacle_count)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  return body_step_validated(body, step_ns, obstacles, obstacle_count,
+                             out_collided);
 }
 
 MtResult mt_body2_advance(MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body,
@@ -270,8 +286,8 @@ MtResult mt_body2_advance(MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body,
     }
     bool step_collided = false;
     const MtResult res =
-        mt_body2_step(&next_body, next_stepper.fixed_step_ns, obstacles,
-                      obstacle_count, &step_collided);
+        body_step_validated(&next_body, next_stepper.fixed_step_ns, obstacles,
+                            obstacle_count, &step_collided);
     if (res != MT_SUCCESS) {
       return res;
     }

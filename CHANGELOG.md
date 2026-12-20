@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.8.0 — 2026-12-20
+
+#36 Karma 2D oyun iş yükü için tekrarlanabilir profilleme testi
+(`perf.benchmark`) eklendi ve `mt_body2_advance` / `mt_body2_step` içindeki
+tekrarlı engel doğrulaması ile ayrık AABB kontrolü iyileştirildi. Aynı
+Release ortamında medyan kare süresi 173,31 µs'den 27,54 µs'ye düştü,
+deterministik durum özeti (`3d838767a889d2f2`) ve 1.x genel API sözleşmesi
+birebir korundu. Ölçüm kapsamı genişlediği için orta sürüm artırıldı.
+
 ## 1.7.0 — 2026-12-20
 
 #35 Sürümlü ve FNV-1a bütünlük doğrulamalı kayıt/ayar deposu (`MtSave`,
