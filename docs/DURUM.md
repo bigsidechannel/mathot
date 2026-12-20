@@ -9,6 +9,15 @@
 Sırada boş projede dört kuralı yalnız görsel denetimlerle kurmak ve
 eksik işlemleri saptamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
 
+## Windows proje kontrolü · #86
+
+Windows x64 Release derlemesi geçti. [Ortak Windows testi](../examples/studio/README.md)
+editörü ve bağımsız oyunu ayrı süreçlerde karşılaştırır. Yerel Windows
+10 sanal makinesinde QXL ve yazılım Vulkan sürücüsü için test paketi
+hazırlandı. Masaüstü oturumu kilitli olduğundan ilk yerel deneme bekliyor.
+Windows CI ve yerel sonuçlar [iş kaydında](https://github.com/bigsidechannel/mathot/issues/86)
+ayrı izlenir. Yalnız test ve belge değiştiği için sürüm 1.36.0 kaldı.
+
 ## Kaynak ağacı · #86
 
 

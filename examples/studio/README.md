@@ -19,6 +19,23 @@ ve mathot-arcade çalıştırılabilir olmalı. Paket dizininde
 çalıştırma iznini sınar. Temiz arşivde editörün test kipinde ürettiği
 projeyi ayrı oynatıcı sürecinde 60 kare çalıştırır.
 
+### Windows sanal makinesinde proje kontrolü
+
+[Windows iş akışından](../../.github/workflows/windows-gpu.yml) aynı commit
+için üretilen `mathot-windows-studio.zip` dosyasını aç. Normal masaüstü
+oturumunda Vulkan 1.3 destekleyen bir sürücüyle arşiv kökünden
+[studyo-windows.cmd](../../scripts/studyo-windows.cmd) çalıştır.
+Sanal ekran kartı Vulkan sunmuyorsa test dizinine uyumlu x64 Vulkan
+yükleyicisi, Mesa lavapipe DLL ve bağımlılıkları ile göreli DLL yolunu
+içeren `lvp_icd.x86_64.json` eklenebilir. Betik bu dosyayı yalnız test
+sürecinde seçer. Yönetici yetkisi gerekmez.
+
+Betik geçici bir klasörde proje oluşturur, ayrı süreçte yeniden açar ve
+oynatıcıda 60 kare sınar. Başarı için `WINDOWS_PROJECT_OK` ve çıkış kodu
+0 birlikte aranır. Günlükler ekranda belirtilen klasörde kalır. Varsa
+`mathot_device_test.exe` aygıtı raporlar. Yazılım sürücüsüyle yapılan
+kontrol fiziksel GPU, ses çıkışı veya performans kanıtı sağlamaz.
+
 ### Proje kurallarının eşliği · #86
 
 Oynat, tek adım ve bağımsız oyun `studio_project_step` ile önce sahneyi,

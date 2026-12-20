@@ -17,7 +17,7 @@ jobs:
         run: |
           python3 -c "
           from pathlib import Path
-          import zipfile
+          import os, zipfile
           with zipfile.ZipFile('build-windows-gpu/mathot-windows-studio.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
             zf.write('build-windows-gpu/cross/mathot-editor.exe', 'mathot-editor.exe')
             zf.write('build-windows-gpu/cross/mathot-player.exe', 'mathot-player.exe')
@@ -33,6 +33,8 @@ jobs:
             zf.write('scripts/varlik-denetle.py', 'scripts/varlik-denetle.py')
             zf.write('scripts/studyo-varlik-denetimi.py', 'scripts/studyo-varlik-denetimi.py')
             zf.write('scripts/studyo-guncelleme.py', 'scripts/studyo-guncelleme.py')
+            zf.write('scripts/studyo-windows.cmd', 'studyo-windows.cmd')
+            zf.writestr('COMMIT', os.environ['GITHUB_SHA'] + chr(10))
             zf.write('VERSION', 'VERSION')
             zf.write('third_party/README.md', 'third_party/README.md')
           "
@@ -112,6 +114,8 @@ jobs:
             $env:SDL_AUDIO_DRIVER = 'dummy'
             Expand-Archive ..\mathot-windows-studio.zip ..\studio_kit
             $studio = (Resolve-Path ..\studio_kit).Path
+            & "$studio\studyo-windows.cmd"
+            if ($LASTEXITCODE -ne 0) { throw 'Windows proje eşliği başarısız' }
             $proj = Join-Path $studio 'ornek-proje'
             $dist = Join-Path $studio 'dist'
             $clean = Join-Path $studio 'temiz-oyun'
