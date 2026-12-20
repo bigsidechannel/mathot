@@ -84,8 +84,10 @@ MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height) {
       .dragging = false,
       .grid_size = 0.5F,
       .next_id = 4U,
+      .tool = MT_ETOOL_SELECT,
   };
   set_msg(app->save_path, sizeof(app->save_path), "editor_scene.mtscene");
+  set_msg(app->export_path, sizeof(app->export_path), "export_manifest.txt");
   mt_editor_scene_init(&app->scene);
   const MtResult hr = mt_editor_history_create(32U, &app->history);
   if (hr != MT_SUCCESS) {
@@ -131,7 +133,7 @@ MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height) {
   (void)mt_editor_history_push(app->history, &app->scene, 0U);
   app->selected = 1U;
   set_msg(app->status, sizeof(app->status),
-          "Editör hazır: Sol tık seç, sürükle taşı, Boşluk oynat.");
+          "Editör hazır: Sol tık seç, 1/2/3 araç, Boşluk oynat, E dışa aktar.");
   return MT_SUCCESS;
 }
 
@@ -148,6 +150,67 @@ void mt_editor_app_shutdown(MtEditorApp *app) {
   mt_editor_scene_free(&app->scene);
 }
 
+MtResult mt_editor_app_set_tool(MtEditorApp *app, MtEditorTool tool) {
+  if (!app || (tool != MT_ETOOL_SELECT && tool != MT_ETOOL_TILE_PAINT &&
+               tool != MT_ETOOL_COLLIDER_PAINT)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  app->tool = tool;
+  app->dragging = false;
+  if (tool == MT_ETOOL_SELECT) {
+    set_msg(app->status, sizeof(app->status), "Araç: Seçim / Taşıma.");
+  } else if (tool == MT_ETOOL_TILE_PAINT) {
+    set_msg(app->status, sizeof(app->status), "Araç: Karo Boyama Fırçası.");
+  } else {
+    set_msg(app->status, sizeof(app->status), "Araç: Çarpışma Boyama Fırçası.");
+  }
+  return MT_SUCCESS;
+}
+
+MtResult mt_editor_app_paint_at(MtEditorApp *app, MtVec2 world_pos) {
+  if (!app || !isfinite(world_pos.x) || !isfinite(world_pos.y)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const int col =
+      (int)floorf(world_pos.x + ((float)MT_EDITOR_TILE_COLS * 0.5F));
+  const int row =
+      (int)floorf(world_pos.y + ((float)MT_EDITOR_TILE_ROWS * 0.5F));
+  if (col < 0 || col >= MT_EDITOR_TILE_COLS || row < 0 ||
+      row >= MT_EDITOR_TILE_ROWS) {
+    return MT_SUCCESS;
+  }
+  const size_t idx = ((size_t)row * (size_t)MT_EDITOR_TILE_COLS) + (size_t)col;
+  app->tiles[idx] = (app->tool == MT_ETOOL_COLLIDER_PAINT) ? 2U : 1U;
+  return MT_SUCCESS;
+}
+
+MtResult mt_editor_app_add_rule(MtEditorApp *app, MtBehaviorRule rule) {
+  if (!app || app->rule_count >= MT_EDITOR_MAX_RULES) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  app->rules[app->rule_count++] = rule;
+  set_msg(app->status, sizeof(app->status), "Kodsuz davranış kuralı eklendi.");
+  return MT_SUCCESS;
+}
+
+MtResult mt_editor_app_nudge(MtEditorApp *app, MtEditorNudgeSpec spec) {
+  if (!app || !isfinite(spec.delta_pos.x) || !isfinite(spec.delta_pos.y) ||
+      !isfinite(spec.delta_scale.x) || !isfinite(spec.delta_scale.y)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  if (app->playing || app->selected >= app->scene.count) {
+    return MT_SUCCESS;
+  }
+  MtEditorNode *n = &app->scene.nodes[app->selected];
+  n->transform.translation.x += spec.delta_pos.x;
+  n->transform.translation.y += spec.delta_pos.y;
+  n->transform.scale.x = fmaxf(0.2F, n->transform.scale.x + spec.delta_scale.x);
+  n->transform.scale.y = fmaxf(0.2F, n->transform.scale.y + spec.delta_scale.y);
+  (void)mt_editor_history_push(app->history, &app->scene, n->id);
+  set_msg(app->status, sizeof(app->status), "Seçili düğüm güncellendi.");
+  return MT_SUCCESS;
+}
+
 MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
   if (!app) {
     return MT_ERROR_INVALID_ARGUMENT;
@@ -160,6 +223,10 @@ MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
       }
       app->playing = true;
       app->dragging = false;
+      app->preview_score = 0;
+      for (size_t i = 0; i < app->rule_count; ++i) {
+        app->rules[i].elapsed_ns = 0U;
+      }
       set_msg(app->status, sizeof(app->status),
               "Canlı önizleme çalışıyor (düzenleme kilitli).");
     } else {
@@ -200,10 +267,34 @@ MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
     return r;
   }
 
+  if (cmd == MT_ECMD_EXPORT_MANIFEST) {
+    const MtResult r = mt_editor_export_manifest(&app->scene, app->export_path);
+    if (r == MT_SUCCESS) {
+      set_msg(app->status, sizeof(app->status),
+              "Dağıtım manifesti dışa aktarıldı.");
+    }
+    return r;
+  }
+
   if (app->playing) {
     set_msg(app->status, sizeof(app->status),
             "Önizleme açıkken sahne değiştirilemez.");
     return MT_SUCCESS;
+  }
+
+  if (cmd == MT_ECMD_ADD_RULE) {
+    const uint64_t target =
+        app->selected < app->scene.count
+            ? app->scene.nodes[app->selected].id
+            : (app->scene.count > 0U ? app->scene.nodes[0].id : 1U);
+    const MtBehaviorRule rule = {
+        .trigger = MT_TRIGGER_TIMER,
+        .interval_ns = UINT64_C(250000000),
+        .effect = MT_EFFECT_ADD_SCORE,
+        .target_node = target,
+        .score_delta = 10,
+    };
+    return mt_editor_app_add_rule(app, rule);
   }
 
   if (cmd == MT_ECMD_ADD_NODE) {
@@ -314,10 +405,21 @@ MtResult mt_editor_app_click(MtEditorApp *app, MtVec2 pointer) {
     return MT_SUCCESS;
   }
 
-  /* 3. Orta 2D viewport nesne secimi */
+  /* 3. Orta 2D viewport: arac moduna gore boya veya sec */
   if (rect_contains(lay.viewport, pointer) && !app->playing) {
     const MtVec2 local = {pointer.x - lay.viewport.x,
                           pointer.y - lay.viewport.y};
+    if (app->tool != MT_ETOOL_SELECT) {
+      MtVec2 world = {0};
+      if (mt_camera2_screen_to_world(app->camera, (uint32_t)lay.viewport.width,
+                                     (uint32_t)lay.viewport.height, local,
+                                     &world) == MT_SUCCESS) {
+        app->dragging = true;
+        return mt_editor_app_paint_at(app, world);
+      }
+      return MT_SUCCESS;
+    }
+
     const MtEditorPickQuery q = {
         .camera = app->camera,
         .width = (uint32_t)lay.viewport.width,
@@ -348,7 +450,7 @@ MtResult mt_editor_app_drag(MtEditorApp *app, MtVec2 pointer) {
   if (!app || !isfinite(pointer.x) || !isfinite(pointer.y)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  if (!app->dragging || app->playing || app->selected >= app->scene.count) {
+  if (!app->dragging || app->playing) {
     return MT_SUCCESS;
   }
   MtEditorLayout lay = {0};
@@ -361,6 +463,12 @@ MtResult mt_editor_app_drag(MtEditorApp *app, MtVec2 pointer) {
   if (mt_camera2_screen_to_world(app->camera, (uint32_t)lay.viewport.width,
                                  (uint32_t)lay.viewport.height, local,
                                  &world) == MT_SUCCESS) {
+    if (app->tool != MT_ETOOL_SELECT) {
+      return mt_editor_app_paint_at(app, world);
+    }
+    if (app->selected >= app->scene.count) {
+      return MT_SUCCESS;
+    }
     if (app->grid_snap) {
       (void)mt_editor_snap_grid(world, app->grid_size, &world);
     }
@@ -379,6 +487,21 @@ MtResult mt_editor_app_tick(MtEditorApp *app, float dt) {
     return MT_SUCCESS;
   }
   const uint64_t step_ns = (uint64_t)((double)dt * 1e9);
-  return mt_editor_preview_step(&app->preview, step_ns > 0U ? step_ns : 1U,
-                                (MtVec2){1.5F, 0.0F});
+  const uint64_t ns = step_ns > 0U ? step_ns : 1U;
+  const MtResult r =
+      mt_editor_preview_step(&app->preview, ns, (MtVec2){1.5F, 0.0F});
+  if (r != MT_SUCCESS) {
+    return r;
+  }
+  if (app->rule_count > 0U) {
+    MtRuleContext ctx = {
+        .rules = app->rules,
+        .count = app->rule_count,
+        .score = app->preview_score,
+    };
+    const MtStep empty_step = {0};
+    (void)mt_editor_rules_step(&ctx, &app->preview.runtime, &empty_step, ns);
+    app->preview_score = ctx.score;
+  }
+  return MT_SUCCESS;
 }

@@ -101,6 +101,10 @@ ve grafikten bağımsız oturum API'si (`editor_app.h`) eklendi.
 [1.19.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.19.0)
 ile 3B çizim hattı (`render3.h`: PBR ışıklandırma, Z-buffer, arka yüz budaması)
 ve Vulkan 3B PBR küp demosu (`mathot-cube3d`, `examples/cube3d.c`) eklendi.
+
+[1.20.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.20.0)
+ile `mathot-editor v2` stüdyo özellikleri (karo/çarpışma boyama, kodsuz kural
+ekleme ve önizleme yürütme, ince ayar, tek tıkla manifest dışa aktarma) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

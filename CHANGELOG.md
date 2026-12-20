@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.20.0 — 2026-12-20
+
+Görsel 2D editör stüdyo özellikleri (`mathot-editor v2`, `editor_app.h`)
+eklendi: viewport üzerinde karo ve çarpışma boyama fırçaları
+(`mt_editor_app_set_tool`, `mt_editor_app_paint_at`), kodsuz davranış kuralı
+ekleme ve canlı önizlemede yürütme (`mt_editor_app_add_rule`), düğüm ince
+ayarı (`mt_editor_app_nudge`) ve tek tıkla dağıtım manifesti dışa aktarma
+(`MT_ECMD_EXPORT_MANIFEST`). 1.x genel API sözleşmesi korundu.
+
 ## 1.19.0 — 2026-12-20
 
 3B çizim hattı (`render3.h`) ve Vulkan 3B PBR küp demosu (`mathot-cube3d`,

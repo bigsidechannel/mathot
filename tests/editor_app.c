@@ -81,6 +81,40 @@ int main(void) {
     mt_editor_app_shutdown(&app);
     return 12;
   }
+
+  /* v1.20.0: Karo/carpisma boyama, ince ayar, kural ve manifest disa aktarma */
+  if (mt_editor_app_set_tool(&app, MT_ETOOL_TILE_PAINT) != MT_SUCCESS ||
+      mt_editor_app_paint_at(&app, (MtVec2){0.0F, 0.0F}) != MT_SUCCESS) {
+    mt_editor_app_shutdown(&app);
+    return 13;
+  }
+  if (mt_editor_app_set_tool(&app, MT_ETOOL_COLLIDER_PAINT) != MT_SUCCESS ||
+      mt_editor_app_paint_at(&app, (MtVec2){1.0F, 0.0F}) != MT_SUCCESS) {
+    mt_editor_app_shutdown(&app);
+    return 14;
+  }
+  if (mt_editor_app_command(&app, MT_ECMD_ADD_RULE) != MT_SUCCESS ||
+      app.rule_count != 1U) {
+    mt_editor_app_shutdown(&app);
+    return 15;
+  }
+  if (mt_editor_app_nudge(&app,
+                          (MtEditorNudgeSpec){{0.5F, 0.0F}, {0.2F, 0.0F}}) !=
+      MT_SUCCESS) {
+    mt_editor_app_shutdown(&app);
+    return 16;
+  }
+  if (mt_editor_app_command(&app, MT_ECMD_TOGGLE_PLAY) != MT_SUCCESS ||
+      mt_editor_app_tick(&app, 0.3F) != MT_SUCCESS || app.preview_score < 10) {
+    mt_editor_app_shutdown(&app);
+    return 17;
+  }
+  (void)mt_editor_app_command(&app, MT_ECMD_TOGGLE_PLAY);
+  if (mt_editor_app_command(&app, MT_ECMD_EXPORT_MANIFEST) != MT_SUCCESS) {
+    mt_editor_app_shutdown(&app);
+    return 18;
+  }
+  (void)remove(app.export_path);
   mt_editor_app_shutdown(&app);
   return 0;
 }

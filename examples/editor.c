@@ -105,6 +105,31 @@ static bool draw_editor_frame(MtRenderer *r, const MtEditorApp *app) {
     return false;
   }
 
+  /* Boyanan karolari ve carpisma kutularini ciz */
+  for (int row = 0; row < MT_EDITOR_TILE_ROWS; ++row) {
+    for (int col = 0; col < MT_EDITOR_TILE_COLS; ++col) {
+      const uint8_t cell =
+          app->tiles[((size_t)row * (size_t)MT_EDITOR_TILE_COLS) + (size_t)col];
+      if (cell == 0U) {
+        continue;
+      }
+      const float wx =
+          ((float)col - ((float)MT_EDITOR_TILE_COLS * 0.5F)) + 0.5F;
+      const float wy =
+          ((float)row - ((float)MT_EDITOR_TILE_ROWS * 0.5F)) + 0.5F;
+      MtVec2 sp = {0};
+      if (mt_camera2_world_to_screen(app->camera, vp_w, vp_h, (MtVec2){wx, wy},
+                                     &sp) == MT_SUCCESS) {
+        const float sz = app->camera.zoom;
+        const MtRect tr = {lay.viewport.x + sp.x - (sz * 0.5F),
+                           lay.viewport.y + sp.y - (sz * 0.5F), sz, sz};
+        const MtColor tc = cell == 2U ? (MtColor){0.92F, 0.35F, 0.25F, 0.55F}
+                                      : (MtColor){0.25F, 0.65F, 0.55F, 0.45F};
+        (void)mt_ui_rect(r, tr, tc);
+      }
+    }
+  }
+
   /* Sahne dugumlerini ciz (oynatma kipinde onizleme kopyasini goster) */
   const MtEditorScene *active_scene =
       app->playing ? &app->preview.runtime : &app->scene;
@@ -230,6 +255,10 @@ static bool draw_editor_frame(MtRenderer *r, const MtEditorApp *app) {
   (void)mt_ui_text(r, (MtVec2){ix, iy + 252.0F}, 1.3F, "Bosluk: Oynat", c_text);
   (void)mt_ui_text(r, (MtVec2){ix, iy + 272.0F}, 1.3F, "G: Izgara  S: Kaydet",
                    c_text);
+  (void)mt_ui_text(r, (MtVec2){ix, iy + 292.0F}, 1.3F, "1/2/3: Sec/Karo/Carps",
+                   c_text);
+  (void)mt_ui_text(r, (MtVec2){ix, iy + 312.0F}, 1.3F, "B: +Kural  E: DisaAkt",
+                   c_text);
 
   /* 6. Alt durum cubugu */
   (void)mt_ui_text(r, (MtVec2){12.0F, lay.statusbar.y + 9.0F}, 1.4F,
@@ -300,6 +329,21 @@ int main(int argc, char **argv) {
           break;
         case SDLK_S:
           (void)mt_editor_app_command(&app, MT_ECMD_SAVE_SCENE);
+          break;
+        case SDLK_E:
+          (void)mt_editor_app_command(&app, MT_ECMD_EXPORT_MANIFEST);
+          break;
+        case SDLK_B:
+          (void)mt_editor_app_command(&app, MT_ECMD_ADD_RULE);
+          break;
+        case SDLK_1:
+          (void)mt_editor_app_set_tool(&app, MT_ETOOL_SELECT);
+          break;
+        case SDLK_2:
+          (void)mt_editor_app_set_tool(&app, MT_ETOOL_TILE_PAINT);
+          break;
+        case SDLK_3:
+          (void)mt_editor_app_set_tool(&app, MT_ETOOL_COLLIDER_PAINT);
           break;
         default:
           break;
