@@ -17,36 +17,8 @@ static void frame_scene(Studio *s) {
   s->app.camera = (MtCamera2){.zoom = s->home_zoom};
 }
 
-static uint64_t hash_bytes(uint64_t h, const void *data, size_t n) {
-  const unsigned char *p = (const unsigned char *)data;
-  for (size_t i = 0; i < n; ++i) {
-    h ^= (uint64_t)p[i];
-    h *= 1099511628211ULL;
-  }
-  return h;
-}
-
-static uint64_t scene_fingerprint(const MtEditorScene *scene) {
-  uint64_t h = 14695981039346656037ULL;
-  h = hash_bytes(h, &scene->count, sizeof(scene->count));
-  for (size_t i = 0; i < scene->count; ++i) {
-    const MtEditorNode *n = &scene->nodes[i];
-    h = hash_bytes(h, &n->id, sizeof(n->id));
-    h = hash_bytes(h, &n->parent_id, sizeof(n->parent_id));
-    h = hash_bytes(h, &n->visible, sizeof(n->visible));
-    h = hash_bytes(h, &n->transform, sizeof(n->transform));
-    h = hash_bytes(h, n->name, SDL_strlen(n->name) + 1);
-    h = hash_bytes(h, n->asset, SDL_strlen(n->asset) + 1);
-  }
-  return h;
-}
-
-bool studio_dirty(const Studio *s) {
-  return scene_fingerprint(&s->app.scene) != s->saved_hash;
-}
-
 static void mark_clean(Studio *s) {
-  s->saved_hash = scene_fingerprint(&s->app.scene);
+  s->saved_hash = studio_scene_hash(&s->app.scene);
 }
 
 static bool initial_scene(Studio *s) {
@@ -1039,34 +1011,10 @@ static bool event(Studio *s, SDL_Event ev) {
 }
 
 static bool preview_step_once(MtEditorApp *a, uint64_t step_ns) {
-  if (!a->playing)
-    return true;
-  if (mt_editor_preview_step(&a->preview, step_ns, (MtVec2){0}) != MT_SUCCESS)
-    return false;
-  const float dt = (float)((double)step_ns * 1e-9);
   const bool *keys = SDL_GetKeyboardState(NULL);
-  for (size_t i = 0; i < a->preview.runtime.count; ++i) {
-    MtEditorNode *n = &a->preview.runtime.nodes[i];
-    if (SDL_strcmp(n->asset, "sprites/player.png") == 0) {
-      n->transform.translation.x +=
-          3 * dt * (float)(keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT]);
-      n->transform.translation.y +=
-          3 * dt * (float)(keys[SDL_SCANCODE_UP] - keys[SDL_SCANCODE_DOWN]);
-    } else if (SDL_strcmp(n->asset, "sprites/goal.png") == 0) {
-      n->transform.translation.y =
-          a->scene.nodes[i].transform.translation.y +
-          .14f * sinf((float)a->preview.elapsed_ns * 3e-9f);
-    }
-  }
-  if (!a->rule_count)
-    return true;
-  MtRuleContext ctx = {
-      .rules = a->rules, .count = a->rule_count, .score = a->preview_score};
-  if (mt_editor_rules_step(&ctx, &a->preview.runtime, &(MtStep){0}, step_ns) !=
-      MT_SUCCESS)
-    return false;
-  a->preview_score = ctx.score;
-  return true;
+  const int dx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
+  const int dy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
+  return studio_sim_step(a, step_ns, dx, dy);
 }
 
 static bool preview(MtEditorApp *a, float dt) {
@@ -1153,6 +1101,46 @@ static bool check_media(Studio *s, char **files) {
          studio_find(s, s->app.scene.nodes[6].asset) == &s->media[i];
 }
 
+static bool run_parity_input(Studio *s, const char *scene_out,
+                             const char *input_path, const char *state_path) {
+  if (mt_editor_scene_save(&s->app.scene, scene_out) != MT_SUCCESS)
+    return false;
+  command(s, MT_ECMD_ADD_RULE);
+  command(s, MT_ECMD_TOGGLE_PLAY);
+  if (!s->app.playing)
+    return false;
+  mt_editor_preview_pause(&s->app.preview);
+  FILE *fp = fopen(input_path, "r");
+  if (!fp)
+    return false;
+  unsigned long long step_ns = 0;
+  int dx = 0, dy = 0;
+  while (fscanf(fp, "%llu %d %d", &step_ns, &dx, &dy) == 3) {
+    if (!studio_sim_step(&s->app, (uint64_t)step_ns, dx, dy)) {
+      fclose(fp);
+      return false;
+    }
+  }
+  fclose(fp);
+  FILE *out = fopen(state_path, "w");
+  if (!out)
+    return false;
+  const MtRect v = s->layout.viewport;
+  fprintf(out, "viewport %d %d %d %d\n", (int)v.x, (int)v.y, (int)v.width,
+          (int)v.height);
+  fprintf(out, "score %lld\n", (long long)s->app.preview_score);
+  fprintf(out, "steps %llu\n", (unsigned long long)s->app.preview.step_count);
+  for (size_t i = 0; i < s->app.preview.runtime.count; ++i) {
+    const MtEditorNode *n = &s->app.preview.runtime.nodes[i];
+    fprintf(out, "node %llu %.6f %.6f %.6f %.6f %.6f\n",
+            (unsigned long long)n->id, (double)n->transform.translation.x,
+            (double)n->transform.translation.y, (double)n->transform.scale.x,
+            (double)n->transform.scale.y, (double)n->transform.radians);
+  }
+  fclose(out);
+  return true;
+}
+
 int main(int argc, char **argv) {
   const bool placement = argc >= 2 && strcmp(argv[1], "--test-placement") == 0;
   int scale = 0;
@@ -1174,6 +1162,7 @@ int main(int argc, char **argv) {
   const bool guard = argc == 4 && strcmp(argv[1], "--test-guard") == 0;
   const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
   const bool diag_test = argc == 3 && strcmp(argv[1], "--test-diag") == 0;
+  const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
   const bool open_proj_cli = (argc == 3 && strcmp(argv[1], "--project") == 0) ||
@@ -1210,6 +1199,8 @@ int main(int argc, char **argv) {
       ok = studio_open_project(&s, argc == 3 ? argv[2] : argv[1]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
+    if (ok && parity)
+      ok = run_parity_input(&s, argv[2], argv[3], argv[4]);
   }
   uint64_t last = mt_time_ns();
   int frames = 0;
@@ -1291,6 +1282,16 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Tanı adımı %d başarısız", frames);
       if (++frames == 8)
+        break;
+    }
+    if (parity && ok) {
+      if (frames == 2) {
+        const MtRect v = s.layout.viewport;
+        printf("PARITY_READY %d %d %d %d\n", (int)v.x, (int)v.y, (int)v.width,
+               (int)v.height);
+        fflush(stdout);
+      }
+      if (++frames >= 180)
         break;
     }
     if (test && ++frames >= 5)

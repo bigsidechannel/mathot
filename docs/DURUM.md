@@ -4,12 +4,23 @@
 
 ## Sıradaki iş
 
-[#47 · Sahne ve bağımsız çalıştırma sonuçlarını karşılaştır](https://github.com/bigsidechannel/mathot/issues/47)
-[Plan 3](https://github.com/bigsidechannel/mathot/milestone/22) kapsamında.
-Önkoşul [#46](https://github.com/bigsidechannel/mathot/issues/46).
-Sıradaki adımda aynı kaydedilmiş girdiyle editör önizlemesi ve bağımsız
-çalıştırmada sabit adım durumları ile kamera, katman ve metin çıktıları
-aynı sürücüde karşılaştırılacak, toleranslar ve farklar kaydedilecek.
+[#48 · Animasyon zaman çizelgesini #30 ile eşleştir](https://github.com/bigsidechannel/mathot/issues/48)
+[Plan 4](https://github.com/bigsidechannel/mathot/milestone/23) kapsamında.
+Önkoşul [#47](https://github.com/bigsidechannel/mathot/issues/47).
+Plan 3 tamamlandı. Sıradaki adımda editörde kare ekleme, sıralama, süre
+değiştirme, döngü/tek seferlik önizleme ve kaydet/yükle sonrasında
+seçili zamanlardaki karelerin #30 (`MtAnimPlayer`) ile eşleşmesi
+doğrulanacak.
+
+## Kaynak ağacı · #47
+
+[Önizleme ve bağımsız çalıştırma eşliği](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Bağımsız [mathot-player](../examples/player.c) ile editör önizlemesi
+60 sabit adımda sıfır durum farkı verdi; `850×528` kamera, katman ve
+`Puan` metin çıktılarında en büyük kanal farkı `1/255`, MAE NVIDIA'da
+`4.66e-08`, llvmpipe'da `1.01e-06` ölçüldü. Ses karşılaştırması ve
+Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #46
 

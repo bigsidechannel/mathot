@@ -193,13 +193,19 @@ if(MATHOT_GRAPHICS)
       examples/studio/library.c examples/studio/placement.c
       examples/studio/inspector.c examples/studio/history.c
       examples/studio/project_flow.c examples/studio/guard.c
-      examples/studio/preview_test.c examples/studio/diag_test.c)
+      examples/studio/preview_test.c examples/studio/diag_test.c
+      examples/studio/sim.c)
     add_custom_target(mathot_editor_assets
       COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor" "$<TARGET_FILE_DIR:mathot_editor_app>/editor-data" VERBATIM)
     add_dependencies(mathot_editor_app mathot_editor_assets)
     set_target_properties(mathot_editor_app PROPERTIES OUTPUT_NAME mathot-editor)
     target_link_libraries(mathot_editor_app PRIVATE mathot::mathot SDL3::SDL3)
+    add_executable(mathot_player examples/player.c examples/studio/view.c
+      examples/studio/library.c examples/studio/sim.c)
+    add_dependencies(mathot_player mathot_editor_assets)
+    set_target_properties(mathot_player PROPERTIES OUTPUT_NAME mathot-player)
+    target_link_libraries(mathot_player PRIVATE mathot::mathot SDL3::SDL3)
     add_executable(mathot_cube3d examples/cube3d.c)
     set_target_properties(mathot_cube3d PROPERTIES OUTPUT_NAME mathot-cube3d)
     target_link_libraries(mathot_cube3d PRIVATE mathot::mathot SDL3::SDL3)

@@ -132,7 +132,11 @@ kayıt sınırını ve özel yolların dışa aktarılmadığını doğruladı.
 - Eksik doku ve geçersiz veri için günlükten doğru nesneye git.
 - Sorunu giderip yeniden çalıştır. Günlüğün sınırlı kaldığını ve özel yolların dışa aktarılmadığını sına.
 
-### [#47 · Sahne ve bağımsız çalıştırma sonuçlarını karşılaştır](https://github.com/bigsidechannel/mathot/issues/47)
+### [#47 · Sahne ve bağımsız çalıştırma sonuçlarını karşılaştır](https://github.com/bigsidechannel/mathot/issues/47) (tamamlandı)
+
+[Eşlik kontrolü](../scripts/studyo-eslik.py) editör önizlemesi ile
+bağımsız [mathot-player](../examples/player.c) arasında 60 sabit adımda
+sıfır durum farkı ve aynı sürücüde `<= 1/255` piksel farkı doğruladı.
 
 Önce [#46](https://github.com/bigsidechannel/mathot/issues/46) tamamlanır.
 

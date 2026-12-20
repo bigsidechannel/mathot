@@ -93,6 +93,7 @@ bool studio_listen(Studio *s, const Media *m);
 bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
+uint64_t studio_scene_hash(const MtEditorScene *scene);
 bool studio_dirty(const Studio *s);
 bool studio_new_project(Studio *s, const char *dir, const char *name);
 bool studio_open_project(Studio *s, const char *path);
@@ -104,4 +105,6 @@ bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
 bool studio_check_guard(Studio *s, int step, char **args);
 bool studio_check_preview(Studio *s, int step, const char *wav_path);
 bool studio_check_diag(Studio *s, int step, const char *secret_token);
+bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
+bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 #endif

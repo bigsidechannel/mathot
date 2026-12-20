@@ -212,3 +212,23 @@ python3 scripts/studyo-tani.py build-gpu/mathot-editor
 
 [Tanı testi](diag_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
 llvmpipe ile geçti (`cap=16 fixed_count=0`). Windows sınanmadı.
+
+## Önizleme ve bağımsız çalıştırma eşliği
+
+#47 ile bağımsız [mathot-player](../player.c) hedefi ve eşlik kontrolü
+eklendi. Aynı sahne ve 60 adımlık kaydedilmiş girdiyle (`16,666,667 ns`)
+editör önizlemesi ve bağımsız çalıştırıcı karşılaştırılır; sabit adım
+durumları ve `850×528` kamera, katman ve `Puan` metin çıktıları aynı
+sürücüde ölçülür.
+
+```sh
+python3 scripts/studyo-eslik.py build-gpu/mathot-editor build-gpu/mathot-player
+```
+
+| Sürücü (Fedora 45 X11) | Durum farkı | En büyük kanal farkı (PAE) | Ortalama hata (MAE) |
+|---|---|---|---|
+| NVIDIA RTX 5070 Laptop | `0` | `1/255` (`0.00392`) | `4.66e-08` |
+| llvmpipe (Mesa 26.2.8) | `0` | `1/255` (`0.00392`) | `1.01e-06` |
+
+Kabul sınırı kanal başına en fazla `1/255` yuvarlama farkıdır. Ses
+karşılaştırması ve Windows sınanmadı.

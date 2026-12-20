@@ -125,9 +125,9 @@ static void thumbnail(Studio *s, Media *m, MtRect r) {
         0xffffff);
 }
 
-static void viewport(Studio *s, MtEditorScene *scene) {
+static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
+                           bool draw_grid_and_sel) {
   MtEditorApp *a = &s->app;
-  MtRect v = s->layout.viewport;
   float cx = v.x + v.width / 2, cy = v.y + v.height / 2, z = a->camera.zoom;
   if (s->sky) {
     float w = fmaxf(v.width, v.height * 4 / 3);
@@ -136,7 +136,7 @@ static void viewport(Studio *s, MtEditorScene *scene) {
   }
   const float ox = cx - a->camera.position.x * z,
               oy = cy + a->camera.position.y * z;
-  if (s->grid && !a->playing) {
+  if (draw_grid_and_sel && s->grid && !a->playing) {
     const MtColor faint = {.8f, .9f, 1, .085f};
     float d = z * a->grid_size;
     while (d < 24)
@@ -183,7 +183,13 @@ static void viewport(Studio *s, MtEditorScene *scene) {
       label(s, center.x - 14, center.y, 1, LIGHT, "Eksik", 40);
     }
   }
-  if (!a->playing && a->selected < scene->count &&
+  if (a->playing) {
+    char hud[64];
+    SDL_snprintf(hud, sizeof(hud), "Puan %lld", (long long)a->preview_score);
+    pill(s, area(v.x + 12, v.y + 12, 112, 28), FIELD);
+    label(s, v.x + 24, v.y + 26, 1, GOLD, hud, 96);
+  }
+  if (draw_grid_and_sel && !a->playing && a->selected < scene->count &&
       scene->nodes[a->selected].visible) {
     MtTransform2 t = scene->nodes[a->selected].transform;
     MtVec2 p[4];
@@ -199,6 +205,17 @@ static void viewport(Studio *s, MtEditorScene *scene) {
       box(s, area(roundf(p[i].x) - 3, roundf(p[i].y) - 3, 6, 6), ACCENT);
     }
   }
+}
+
+bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect v) {
+  s->hit_count = 0;
+  s->ok = true;
+  viewport_scene(s, scene, v, false);
+  return s->ok;
+}
+
+static void viewport(Studio *s, MtEditorScene *scene) {
+  viewport_scene(s, scene, s->layout.viewport, true);
 }
 
 static void top(Studio *s) {
