@@ -2,6 +2,18 @@
 
 ## Yayımlanmamış
 
+## 1.7.0 — 2026-12-20
+
+#35 Sürümlü ve FNV-1a bütünlük doğrulamalı kayıt/ayar deposu (`MtSave`,
+`MtSaveType`, `MtSaveValue`, `mt_save_create`, `mt_save_destroy`,
+`mt_save_set`, `mt_save_get_*`, `mt_save_write_file`, `mt_save_read_file`)
+ile oyun kumandası bağlama, ayırma, düğme eşleme ve klavye ile birlikte
+çalışma (`MtGamepadButton`, `MtGamepadEvent`, `MtGamepadDisconnect`,
+`mt_input_bind_gamepad`, `mt_input_gamepad_connect`,
+`mt_input_gamepad_disconnect`, `mt_input_gamepad_connected`,
+`mt_input_push_gamepad`) eklendi. 1.x genel API sözleşmesi korunduğu için
+orta sürüm artırıldı.
+
 ## 1.6.0 — 2026-12-20
 
 #34 Arayüz odak geçişi, devre dışı denetim atlama, işaretçi etkileşimi ve

@@ -7,6 +7,7 @@
 #include <mathot/math2.h>
 #include <mathot/particles2.h>
 #include <mathot/physics2.h>
+#include <mathot/save.h>
 #include <mathot/tilemap.h>
 #include <mathot/ui.h>
 #ifdef MATHOT_HAS_DEBUG

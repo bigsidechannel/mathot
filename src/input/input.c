@@ -1,11 +1,19 @@
 #include <mathot/input.h>
 #include <stdlib.h>
 
+enum { MT_GAMEPAD_KEY_BASE = 0x80000000U };
+
 typedef struct {
   uint32_t key;
   unsigned action;
   bool down;
 } Binding;
+
+typedef struct {
+  uint32_t device_id;
+  bool connected;
+  uint32_t pressed_mask;
+} GamepadSlot;
 
 struct MtInput {
   uint64_t interval_ns;
@@ -16,7 +24,37 @@ struct MtInput {
   MtKeyEvent events[MT_INPUT_EVENTS];
   unsigned head;
   unsigned count;
+  GamepadSlot gamepads[MT_GAMEPADS];
 };
+
+static bool gamepad_button_valid(MtGamepadButton button) {
+  return button >= MT_PAD_SOUTH && button <= MT_PAD_DPAD_RIGHT;
+}
+
+static uint32_t gamepad_key_code(MtGamepadButton button) {
+  return MT_GAMEPAD_KEY_BASE + (uint32_t)button;
+}
+
+static uint32_t gamepad_button_bit(MtGamepadButton button) {
+  return 1U << (unsigned)(button - MT_PAD_SOUTH);
+}
+
+static GamepadSlot *find_gamepad(MtInput *input, uint32_t device_id) {
+  for (unsigned i = 0; i < MT_GAMEPADS; ++i)
+    if (input->gamepads[i].connected &&
+        input->gamepads[i].device_id == device_id)
+      return &input->gamepads[i];
+  return NULL;
+}
+
+static const GamepadSlot *find_gamepad_const(const MtInput *input,
+                                             uint32_t device_id) {
+  for (unsigned i = 0; i < MT_GAMEPADS; ++i)
+    if (input->gamepads[i].connected &&
+        input->gamepads[i].device_id == device_id)
+      return &input->gamepads[i];
+  return NULL;
+}
 
 MtResult mt_input_create(uint64_t interval_ns, MtInput **out) {
   if (!interval_ns || !out)
@@ -57,6 +95,48 @@ MtResult mt_input_bind(MtInput *input, uint32_t key, unsigned action) {
   return MT_SUCCESS;
 }
 
+MtResult mt_input_bind_gamepad(MtInput *input, MtGamepadButton button,
+                               unsigned action) {
+  if (!input || !gamepad_button_valid(button) || action >= MT_ACTIONS)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "bind_gamepad",
+                   "Invalid gamepad button or action");
+  return mt_input_bind(input, gamepad_key_code(button), action);
+}
+
+MtResult mt_input_gamepad_connect(MtInput *input, uint32_t device_id) {
+  if (!input || !device_id)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "gamepad_connect",
+                   "Invalid input or gamepad id");
+  if (find_gamepad(input, device_id))
+    return MT_SUCCESS;
+  for (unsigned i = 0; i < MT_GAMEPADS; ++i) {
+    if (!input->gamepads[i].connected) {
+      input->gamepads[i] =
+          (GamepadSlot){.device_id = device_id, .connected = true};
+      return MT_SUCCESS;
+    }
+  }
+  return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "input", "gamepad_connect",
+                 "Gamepad table full");
+}
+
+bool mt_input_gamepad_connected(const MtInput *input, uint32_t device_id) {
+  if (!input || !device_id)
+    return false;
+  return find_gamepad_const(input, device_id) != NULL;
+}
+
+static bool any_other_gamepad_holds(const MtInput *input, uint32_t ignore_id,
+                                    uint32_t bit) {
+  for (unsigned i = 0; i < MT_GAMEPADS; ++i) {
+    if (input->gamepads[i].connected &&
+        input->gamepads[i].device_id != ignore_id &&
+        (input->gamepads[i].pressed_mask & bit) != 0)
+      return true;
+  }
+  return false;
+}
+
 MtResult mt_input_push(MtInput *input, MtKeyEvent event) {
   if (!input || !event.key)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "push",
@@ -74,6 +154,68 @@ MtResult mt_input_push(MtInput *input, MtKeyEvent event) {
                    "Event queue full");
   input->events[tail] = event;
   input->count++;
+  return MT_SUCCESS;
+}
+
+MtResult mt_input_push_gamepad(MtInput *input, MtGamepadEvent event) {
+  if (!input || !event.device_id || !gamepad_button_valid(event.button))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "push_gamepad",
+                   "Invalid gamepad event");
+  GamepadSlot *slot = find_gamepad(input, event.device_id);
+  if (!slot)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "push_gamepad",
+                   "Gamepad not connected");
+  const uint32_t bit = gamepad_button_bit(event.button);
+  const bool was_down = (slot->pressed_mask & bit) != 0;
+  if (was_down == event.down)
+    return MT_SUCCESS;
+
+  const bool other_holds = any_other_gamepad_holds(input, event.device_id, bit);
+  if (!other_holds) {
+    const MtKeyEvent mapped = {
+        .time_ns = event.time_ns,
+        .key = gamepad_key_code(event.button),
+        .down = event.down,
+    };
+    const MtResult res = mt_input_push(input, mapped);
+    if (res != MT_SUCCESS)
+      return res;
+  }
+  if (event.down)
+    slot->pressed_mask |= bit;
+  else
+    slot->pressed_mask &= ~bit;
+  return MT_SUCCESS;
+}
+
+MtResult mt_input_gamepad_disconnect(MtInput *input,
+                                     MtGamepadDisconnect event) {
+  if (!input || !event.device_id)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input",
+                   "gamepad_disconnect", "Invalid input or gamepad id");
+  GamepadSlot *slot = find_gamepad(input, event.device_id);
+  if (!slot)
+    return MT_ERROR_INVALID_ARGUMENT;
+
+  for (int b = MT_PAD_SOUTH; b <= MT_PAD_DPAD_RIGHT; ++b) {
+    const MtGamepadButton button = (MtGamepadButton)b;
+    const uint32_t bit = gamepad_button_bit(button);
+    if ((slot->pressed_mask & bit) == 0)
+      continue;
+    if (!any_other_gamepad_holds(input, event.device_id, bit)) {
+      const MtKeyEvent release = {
+          .time_ns = event.time_ns,
+          .key = gamepad_key_code(button),
+          .down = false,
+      };
+      const MtResult res = mt_input_push(input, release);
+      if (res != MT_SUCCESS)
+        return res;
+    }
+    slot->pressed_mask &= ~bit;
+  }
+  slot->connected = false;
+  slot->device_id = 0;
   return MT_SUCCESS;
 }
 

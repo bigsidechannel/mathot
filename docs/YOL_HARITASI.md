@@ -24,7 +24,7 @@ gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
 | [1.4.0](https://github.com/bigsidechannel/mathot/milestone/14) | [#32 Karo haritasını dünya koordinatlarıyla çiz](https://github.com/bigsidechannel/mathot/issues/32) (tamamlandı) |
 | [1.5.0](https://github.com/bigsidechannel/mathot/milestone/15) | [#33 2D parçacık efektlerinin yaşam döngüsünü yönet](https://github.com/bigsidechannel/mathot/issues/33) (tamamlandı) |
 | [1.6.0](https://github.com/bigsidechannel/mathot/milestone/16) | [#34 Arayüzde odak ve etkileşimleri genişlet](https://github.com/bigsidechannel/mathot/issues/34) (tamamlandı) |
-| [1.7.0](https://github.com/bigsidechannel/mathot/milestone/17) | [#35 Kayıt, ayarlar ve oyun kumandası desteğini doğrula](https://github.com/bigsidechannel/mathot/issues/35) |
+| [1.7.0](https://github.com/bigsidechannel/mathot/milestone/17) | [#35 Kayıt, ayarlar ve oyun kumandası desteğini doğrula](https://github.com/bigsidechannel/mathot/issues/35) (tamamlandı) |
 | [1.8.0](https://github.com/bigsidechannel/mathot/milestone/18) | [#36 Gerçek iş yükünü profille ve ölçülen darboğazları iyileştir](https://github.com/bigsidechannel/mathot/issues/36) |
 | [1.9.0](https://github.com/bigsidechannel/mathot/milestone/19) | [#37 Gerçek oyunla 1.x kararlılık matrisini doğrula](https://github.com/bigsidechannel/mathot/issues/37) |
 

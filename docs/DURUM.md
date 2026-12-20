@@ -59,9 +59,16 @@ sözleşmesi korunduğu için orta sürüm artırıldı. Devre dışı denetimle
 atlanması, onay/tıklama etkileşimi ve farklı ölçeklerde yazı ile etkileşim
 alanları doğrulandı. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/34).
 
-[Sıradaki hedef](YOL_HARITASI.md) 1.7.0 için
-[#35 kayıt, ayarlar ve oyun kumandası](https://github.com/bigsidechannel/mathot/issues/35).
-#34 ve 1.6.0 kilometre taşı kapalı. #35–#37 onaylı sıradır.
+[1.7.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.7.0)
+ile [kayıt/ayar deposu](../src/save/README.md) ve oyun kumandası desteği
+eklendi. 1.x sözleşmesi korunduğu için orta sürüm artırıldı. Kayıt/ayar
+gidiş-dönüşü, eksik ve bozuk dosya denetimi, kumanda bağlama/ayırma ve
+klavye ile ortak eylem eşleme doğrulandı.
+[Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/35).
+
+[Sıradaki hedef](YOL_HARITASI.md) 1.8.0 için
+[#36 gerçek iş yükünü profille ve iyileştir](https://github.com/bigsidechannel/mathot/issues/36).
+#35 ve 1.7.0 kilometre taşı kapalı. #36–#37 onaylı sıradır.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

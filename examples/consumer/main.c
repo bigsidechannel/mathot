@@ -59,6 +59,15 @@ int main(int argc, char **argv) {
                          &ctrl) != MT_SUCCESS ||
       ctrl.width <= 0 || ctrl.height <= 0)
     return 1;
+  MtSave *save = NULL;
+  int64_t val = 0;
+  if (mt_save_create(&save) != MT_SUCCESS ||
+      mt_save_set(save, "k",
+                  (MtSaveValue){.type = MT_SAVE_INT, .integer = 7}) !=
+          MT_SUCCESS ||
+      mt_save_get_int(save, "k", &val) != MT_SUCCESS || val != 7)
+    return 1;
+  mt_save_destroy(save);
   printf("mathot %s\n", mt_version());
 #ifdef MATHOT_HAS_GRAPHICS
   if (mt_renderer_stats(NULL).frames)

@@ -29,6 +29,7 @@ mathot/
 │   ├── renderer/
 │   │   └── vulkan/
 │   ├── input/
+│   ├── save/
 │   ├── audio/
 │   ├── filesystem/
 │   ├── resources/
@@ -77,6 +78,7 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 | platform | core | SDL3 penceresi, zaman ve olaylar |
 | filesystem | core, memory | Mantıksal yollar ve veri okuma |
 | input | core, platform | Girdileri eylemlere eşleme |
+| save | core | Sürümlü ve bütünlük doğrulamalı kayıt/ayar deposu |
 | renderer | core, math, memory, platform | Çizim kuyruğu, kamera ve özel Vulkan uygulaması |
 | audio | core, resources | Ses oynatma ve miniaudio arayüzü |
 | resources | filesystem | Yükleme, paylaşım ve kaynak ömrü |

@@ -10,7 +10,42 @@
  */
 
 /** @brief Bir eşleyicideki eylem, tuş ve bekleyen olay sınırları. */
-enum { MT_ACTIONS = 32, MT_BINDINGS = 64, MT_INPUT_EVENTS = 256 };
+enum {
+  MT_ACTIONS = 32,
+  MT_BINDINGS = 64,
+  MT_INPUT_EVENTS = 256,
+  MT_GAMEPADS = 8
+};
+
+/** @brief Standart oyun kumandası düğme kimlikleri. */
+typedef enum {
+  MT_PAD_SOUTH = 1,          /**< Alt yüz düğmesi (A / Cross). */
+  MT_PAD_EAST = 2,           /**< Sağ yüz düğmesi (B / Circle). */
+  MT_PAD_WEST = 3,           /**< Sol yüz düğmesi (X / Square). */
+  MT_PAD_NORTH = 4,          /**< Üst yüz düğmesi (Y / Triangle). */
+  MT_PAD_LEFT_SHOULDER = 5,  /**< Sol omuz düğmesi (LB / L1). */
+  MT_PAD_RIGHT_SHOULDER = 6, /**< Sağ omuz düğmesi (RB / R1). */
+  MT_PAD_START = 7,          /**< Başlat / menü düğmesi. */
+  MT_PAD_BACK = 8,           /**< Geri / seçim düğmesi. */
+  MT_PAD_DPAD_UP = 9,        /**< Yön tuşu yukarı. */
+  MT_PAD_DPAD_DOWN = 10,     /**< Yön tuşu aşağı. */
+  MT_PAD_DPAD_LEFT = 11,     /**< Yön tuşu sol. */
+  MT_PAD_DPAD_RIGHT = 12,    /**< Yön tuşu sağ. */
+} MtGamepadButton;
+
+/** @brief Oyun kumandası ayrılma olayı. */
+typedef struct {
+  uint32_t device_id; /**< Ayrılan kumanda kimliği. */
+  uint64_t time_ns;   /**< Ayrılma zaman damgası (ns). */
+} MtGamepadDisconnect;
+
+/** @brief Oyun kumandası düğmesinin zaman damgalı değişimi. */
+typedef struct {
+  uint64_t time_ns;       /**< Başlangıca göre zaman (ns). */
+  uint32_t device_id;     /**< Pozitif kumanda kimliği. */
+  MtGamepadButton button; /**< Geçerli kumanda düğmesi. */
+  bool down;              /**< Basışta doğru, bırakmada yanlış. */
+} MtGamepadEvent;
 
 /** @brief Tek iş parçacığında kullanılan, uygulamaya ait eşleyici. */
 typedef struct MtInput MtInput;
@@ -77,5 +112,48 @@ MtResult mt_input_push(MtInput *input, MtKeyEvent event);
  * false döner, durumu ve çıktıyı korur. Sınır anındaki olay adıma dahildir.
  */
 bool mt_input_step(MtInput *input, uint64_t elapsed_ns, MtStep *out);
+
+/**
+ * @brief Kumanda düğmesini seçilen eyleme bağlar. Klavye tuşlarıyla aynı
+ * eylemi paylaşabilir.
+ * @param input Yaşayan eşleyici.
+ * @param button Geçerli kumanda düğmesi.
+ * @param action [0, MT_ACTIONS) aralığında eylem dizini.
+ * @return MT_SUCCESS, çakışma/geçersiz girdide MT_ERROR_INVALID_ARGUMENT veya
+ * tablo doluysa MT_ERROR_OUT_OF_MEMORY.
+ */
+MtResult mt_input_bind_gamepad(MtInput *input, MtGamepadButton button,
+                               unsigned action);
+
+/**
+ * @brief Pozitif kimlikli oyun kumandasını bağlı olarak kaydeder.
+ * @param input Yaşayan eşleyici.
+ * @param device_id Sıfırdan farklı kumanda kimliği.
+ * @return MT_SUCCESS (zaten bağlıysa da), geçersiz girdide
+ * MT_ERROR_INVALID_ARGUMENT veya kapasite doluysa MT_ERROR_OUT_OF_MEMORY.
+ */
+MtResult mt_input_gamepad_connect(MtInput *input, uint32_t device_id);
+
+/**
+ * @brief Bağlı oyun kumandasını ayırır ve basılı bıraktığı düğmeler için
+ * verilen zamanda bırakma olayları üretir.
+ * @param input Yaşayan eşleyici.
+ * @param event Ayrılan kumanda kimliği ve azalmayan zaman damgası.
+ * @return MT_SUCCESS veya geçersiz girdi/sıra hatasında
+ * MT_ERROR_INVALID_ARGUMENT ya da kuyruk doluysa MT_ERROR_OUT_OF_MEMORY.
+ */
+MtResult mt_input_gamepad_disconnect(MtInput *input, MtGamepadDisconnect event);
+
+/** @brief Verilen kumanda kimliğinin bağlı olup olmadığını döndürür. */
+bool mt_input_gamepad_connected(const MtInput *input, uint32_t device_id);
+
+/**
+ * @brief Bağlı kumandadan gelen düğme olayını zaman sırasıyla kuyruğa ekler.
+ * @param input Yaşayan eşleyici.
+ * @param event Bağlı kumandaya ait geçerli düğme olayı.
+ * @return MT_SUCCESS, geçersiz/bağlı olmayan kumanda veya sıra hatasında
+ * MT_ERROR_INVALID_ARGUMENT, kuyruk doluysa MT_ERROR_OUT_OF_MEMORY.
+ */
+MtResult mt_input_push_gamepad(MtInput *input, MtGamepadEvent event);
 
 #endif
