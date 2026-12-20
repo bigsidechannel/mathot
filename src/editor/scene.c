@@ -387,26 +387,31 @@ MtResult mt_editor_scene_save(const MtEditorScene *scene, const char *path) {
     return r;
   }
 
-  /* Atomik yazım: önce .tmp dosyasına yaz, sonra hedefle değiştir. */
+  // Yalnızca bu çağrının oluşturduğu dosya değiştirilebilir veya silinebilir.
   const size_t plen = strlen(path);
-  char *tmp_path = calloc(plen + 5, 1);
+  if (plen > SIZE_MAX - 6) {
+    free(full.data);
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  char *tmp_path = calloc(plen + 6, 1);
   if (tmp_path == NULL) {
     free(full.data);
     return MT_ERROR_OUT_OF_MEMORY;
   }
-  for (size_t i = 0; i < plen; ++i)
-    tmp_path[i] = path[i];
-  tmp_path[plen] = '.';
-  tmp_path[plen + 1] = 't';
-  tmp_path[plen + 2] = 'm';
-  tmp_path[plen + 3] = 'p';
-  tmp_path[plen + 4] = '\0';
-
+  memcpy(tmp_path, path, plen);
+  memcpy(tmp_path + plen, ".tmp", 4);
+  FILE *fp = NULL;
+  for (int attempt = 0; attempt <= 10; ++attempt) {
+    if (attempt > 0)
+      tmp_path[plen + 4] = (char)('0' + attempt - 1);
 #ifdef _WIN32
-  FILE *fp = open_u8(tmp_path, L"wb");
+    fp = open_u8(tmp_path, L"wbx");
 #else
-  FILE *fp = open_u8(tmp_path, "wb");
+    fp = open_u8(tmp_path, "wbx");
 #endif
+    if (fp || errno != EEXIST)
+      break;
+  }
   if (fp == NULL) {
     free(tmp_path);
     free(full.data);

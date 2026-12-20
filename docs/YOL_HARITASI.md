@@ -31,7 +31,8 @@ gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
 ## 1.9.0 sonrası · Plan önerileri
 
 [Editör planında](EDITOR_PLANI.md) her hedefin kabul ölçütleri ve
-önkoşulları var. #37 sonrasında #38 ile tasarım görüşmesi başlar.
+önkoşulları var. #38–#40 tamamlandı. #41–#57 için eksik kabul
+kanıtları her işin yorumunda kayıtlıdır. Önce #41 ele alınır.
 
 | Aşama | Hedefler | Gösterilecek sonuç |
 |---|---|---|

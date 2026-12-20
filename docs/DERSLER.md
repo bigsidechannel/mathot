@@ -86,3 +86,18 @@ regresyon kontrolünü ekle.
   `scripts/api-belgesi.py` doğrudan `header.stem` aradığı için dosya
   bulunamadı. Betikte `header.stem.replace("_", "__")` ile Doxygen kaçış
   kuralı uygulandı.
+
+## Editör ve yönlendirme denetimi · 20 Aralık 2026
+
+- #58 Sabit geçici adın yazma kipinde açılması komşu dosyayı sıfırlıyordu.
+  Dosyayı yalnız yoksa oluştur ve kayıt sonrasında önceden var olan
+  işaret dosyasının özgün içeriğini doğrula.
+- #59 Aynı oturumdaki yükleme testi başlangıç sayacının kayıtlı kimlikle
+  çakışmasını saklıyordu. Sahneyi yeni bir oturumda açıp düğüm ekle.
+- #60 Sonlu float değerlerin farkı veya karesi taşabiliyor. Sabit alt eşik
+  de küçük kuvvet sınırını yok sayıyordu. Ara hesabı double ile yap,
+  sonucu daraltmadan sınırla ve hata durumunda girdinin korunduğunu sına.
+- #41–#57 Modül testlerinin geçmesi editör iş akışının çalıştığını tek
+  başına göstermez. Her kabul ölçütünü ilgili işlem, ortam ve gözlenebilir
+  sonuçla eşleştir. Örneğin varlık listesi testi bağımsız oyun dağıtımını
+  doğrulamaz.

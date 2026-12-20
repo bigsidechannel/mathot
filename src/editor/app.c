@@ -317,7 +317,16 @@ MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
   }
 
   if (cmd == MT_ECMD_ADD_NODE) {
-    const uint64_t new_id = app->next_id++;
+    // Yükleme ve geri alma, sayacın önceden verdiği kimlikleri geri
+    // getirebilir.
+    uint64_t new_id = app->next_id ? app->next_id : 1;
+    size_t i = 0;
+    while (i < app->scene.count) {
+      if (app->scene.nodes[i++].id == new_id) {
+        new_id = new_id == UINT64_MAX ? 1 : new_id + 1;
+        i = 0;
+      }
+    }
     MtEditorNode node = {
         .id = new_id,
         .parent_id = 0U,
@@ -330,6 +339,7 @@ MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
     format_node_name(&node, new_id);
     const MtResult r = mt_editor_scene_add(&app->scene, node);
     if (r == MT_SUCCESS) {
+      app->next_id = new_id == UINT64_MAX ? 1 : new_id + 1;
       app->selected = app->scene.count - 1U;
       (void)mt_editor_history_push(app->history, &app->scene, 0U);
       set_msg(app->status, sizeof(app->status), "Yeni düğüm eklendi.");

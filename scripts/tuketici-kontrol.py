@@ -83,6 +83,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
         # Etiket taşınsa bile doğrulanmış tüketicinin kaynaklarını kullan.
         previous = {
+            "1.35.0": "459b0e86c170be2214a63c4bde4462a530d23191",
             "1.34.0": "7ce6674858c2c9a263cb59c4a247f0d59f26fdd1",
             "1.33.0": "2d6e48fa6d659b6cef9ec5f1df88ed0a85b23147",
             "1.32.0": "16cda5abc90ec8c7abdb3fefdcd659c75ce73c6a",

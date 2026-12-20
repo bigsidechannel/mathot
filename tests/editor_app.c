@@ -1,3 +1,4 @@
+#include "check.h"
 #include <math.h>
 #include <mathot/mathot.h>
 #include <stdio.h>
@@ -131,6 +132,17 @@ int main(void) {
     mt_editor_app_shutdown(&app);
     return 20;
   }
+  // Yeni oturum, kayıtlı 4 numaralı nesneyle çakışmamalı.
+  mt_editor_app_shutdown(&app);
+  CHECK(mt_editor_app_init(&app, 1280U, 760U) == MT_SUCCESS);
+  CHECK(mt_editor_app_command(&app, MT_ECMD_ADD_NODE) == MT_SUCCESS);
+  CHECK(mt_editor_app_command(&app, MT_ECMD_SAVE_SCENE) == MT_SUCCESS);
+  mt_editor_app_shutdown(&app);
+  CHECK(mt_editor_app_init(&app, 1280U, 760U) == MT_SUCCESS);
+  CHECK(mt_editor_app_command(&app, MT_ECMD_LOAD_SCENE) == MT_SUCCESS);
+  CHECK(mt_editor_app_command(&app, MT_ECMD_ADD_NODE) == MT_SUCCESS);
+  CHECK(app.scene.count == 5 &&
+        mt_editor_scene_validate(&app.scene) == MT_SUCCESS);
   (void)remove(app.save_path);
   mt_editor_app_shutdown(&app);
   return 0;

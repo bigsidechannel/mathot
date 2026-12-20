@@ -11,7 +11,26 @@ Bu mesajı mathot kökünde kullan. Bu bilgisayarda dizin `~/Projects/mathot`.
 Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/bigsidechannel/mathot.git`
 çalıştırıp `mathot` dizinini aç. Eski sohbet gerekmez.
 
-## İkinci dönem · sıradaki iş
+## Güncel durum · 20 Aralık 2026
+
+Son yayımlanan [1.35.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.35.0).
+Çalışma sürümü 1.36.0 adayıdır. [Yönlendirme](../src/steering/README.md)
+beş yeni genel işlev sunduğu için orta sürüm artırıldı. [Editör](../src/editor/README.md)
+kayıt ve kimlik düzeltmeleri #58–#59, sayısal sınırlar #60 ile izlenir.
+
+Önceki 47 test geçerken üç yeni regresyon önce başarısız oldu.
+Düzeltme sonrası Fedora Debug 47/47, ASan ve UBSan ayrı ayrı 55/55,
+X11 NVIDIA ve llvmpipe üzerinde Debug 69/69, Release 68/68, Wayland
+alt kümesi 12/12 geçti. X11 Release ile iki sürücüde de editör, küp
+ve arcade uygulamalarının `--test` çalıştırmaları 0 döndü. Bunlar
+kısa açılış testleridir. Fiziksel Windows sonucu yalnız 1.0.0 için geçerli.
+
+[Editör planında](EDITOR_PLANI.md) #41–#57 için tam kabul kanıtı
+eksik. Sıradaki iş [#41](https://github.com/bigsidechannel/mathot/issues/41).
+Önce dosya üstbilgisi geçerli olup verisi bozuk PNG örneğiyle önizleme
+davranışını doğrula. [Dersler](DERSLER.md) ve GitHub yorumlarına bak.
+
+## Geçmiş dönemler
 
 [Yörünge Lab #9](https://github.com/bigsidechannel/yorunge-lab/issues/9)
 ile [oyun 32db2ef](https://github.com/bigsidechannel/yorunge-lab/commit/32db2ef)
@@ -169,9 +188,6 @@ bekleme süresi sayacı (`MtCooldown`, `timers.h`) eklendi.
 [1.35.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.35.0)
 ile sabit kapasiteli yapay zekâ davranış ağacı (`MtBtTree`, `behavior.h`)
 eklendi.
-[Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
-#37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
-motor kodu değişmedi, 1.1.0 korundu.
 
 [#27](https://github.com/bigsidechannel/mathot/issues/27)
 için 1.0.0 Windows x64 Release paketi fiziksel Intel Graphics üzerinde

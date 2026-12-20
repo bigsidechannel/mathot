@@ -45,6 +45,7 @@
 | Kuşaklı tutamaç havuzu ve hizalı doğrusal arena nasıl çalışır? | [pool modülü](../src/pool/README.md) |
 | Deterministik zamanlayıcı çizelgeleyici ve cooldown sayacı nasıl çalışır? | [timers modülü](../src/timers/README.md) |
 | Sabit kapasiteli yapay zekâ davranış ağacı nasıl çalışır? | [behavior modülü](../src/behavior/README.md) |
+| 2D ajan yönlendirme (Seek, Flee, Arrive, Separation) nasıl çalışır? | [steering modülü](../src/steering/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |

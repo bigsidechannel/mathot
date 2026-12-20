@@ -2,6 +2,18 @@
 
 ## Yayımlanmamış
 
+## 1.36.0 — sürüm adayı
+
+#58 Sahne kaydında mevcut geçici dosyalar korunur. #59 Yeniden açılan
+sahnede eklenen düğüm boş bir kimlik alır. #60 Yönlendirme hesapları
+aşırı büyük ve küçük değerlerde sınanır. Yeni genel çağrılar nedeniyle
+orta sürüm artırıldı.
+
+2D özerk ajan yönlendirme davranışları (`include/mathot/steering.h`:
+`mt_steer2_seek`, `mt_steer2_flee`, `mt_steer2_arrive`,
+`mt_steer2_separation`, `mt_steer2_integrate`) eklendi. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.35.0 — 2026-12-20
 
 Sabit kapasiteli yapay zekâ davranış ağacı (`include/mathot/behavior.h`:

@@ -10,9 +10,9 @@
 - Önce 2D geliştirilecek. Platform ve girdi kodu ilerideki 3D çizimden bağımsız kalmalı.
 - Temel sistemleri kendimiz yazacağız. Yardımcı kütüphanelerde lisansı,
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
-- Görsel editör ileride geliştirilecek. Bugün sahneler kodla tanımlanıyor.
-  [Editör planı](EDITOR_PLANI.md) 1.9.0 sonrasındaki önerileri ve
-  kullanıcıya ait mimari kararları ayırır.
+- Kodla sahne oluşturma korunur. [Görsel editör](EDITOR_PLANI.md)
+  mevcut C23 ve Vulkan altyapısını kullanır. Masaüstü prototipi ile
+  tamamlanması beklenen iş akışlarını ayrı değerlendir.
 
 ## C23 arayüzü ve bellek yönetimi
 

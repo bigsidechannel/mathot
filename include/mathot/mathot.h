@@ -34,6 +34,7 @@
 #include <mathot/script_vm.h>
 #include <mathot/spatial2.h>
 #include <mathot/spline.h>
+#include <mathot/steering.h>
 #include <mathot/tilemap.h>
 #include <mathot/timers.h>
 #include <mathot/tween.h>

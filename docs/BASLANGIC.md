@@ -8,7 +8,7 @@ mathot motorunun geliştirmesini devral. Türkçe çalış. Önce AGENTS.md ve d
 
 Değişiklik yapmadan git fetch origin çalıştır. Dalı, çalışma ağacını, son commit'leri ve origin/main farkını denetle. bigsidechannel/mathot üzerindeki açık ve kapalı işleri, sıradaki işin yorumlarını, kilometre taşını, önkoşullarını ve son CI sonucunu kontrol et. Erişemediğin kayıtları boş sayma. Kullanıcının değişikliklerini koru.
 
-Bana önce kısaca mevcut sürümü, seçtiğin işi ve bu turdaki kabul ölçütünü söyle. Ardından rutin onay beklemeden tek küçük, doğrulanabilir adımı uygula ve test et. Hâlâ açıksa ve önkoşulları sağlanıyorsa ilk hedef #30, 1.2.0 sprite animasyonu. Önce aynı toplam sürenin farklı kare aralıklarında aynı animasyon karesine ulaştığını sına. İş ilerlemişse güncel kayıttaki ilk eksik ölçütten devam et.
+Bana önce kısaca mevcut sürümü, seçtiğin işi ve bu turdaki kabul ölçütünü söyle. Ardından rutin onay beklemeden tek küçük, doğrulanabilir adımı uygula ve test et. Güncel sırayı docs/DURUM.md ile canlı GitHub kayıtlarından doğrula. Modül testi geçen bir editör işinin kullanıcı akışını da kabul ölçütlerine göre ayrıca sına.
 
 Mimariyi kullanıcı belirler. 1.x C23 kaynak uyumluluğunu koru. API adlarını İngilizce, Doxygen ve belgeleri Türkçe yaz. Oyun kaynaklarını motor deposuna ekleme. Uzun vadeli editör önerilerini uygulama yetkisi sayma.
 

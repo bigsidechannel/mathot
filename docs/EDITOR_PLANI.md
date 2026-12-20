@@ -2,18 +2,17 @@
 
 Hedef, boş projeden başlayıp kod yazmadan küçük bir 2D oyun oluşturmak
 ve Linux ile Windows üzerinde editöre ihtiyaç duymadan çalıştırmak.
-Bugün mathot bir C23 kütüphanesidir. Bu sayfa gelecekteki işleri tanımlar.
+[Masaüstü prototipi](../examples/editor.c) C23 ve Vulkan kullanır.
+#38–#40 için kararlar, uygulama ve test kayıtları mevcut. #41–#57 için
+kısmi uygulamalar bulunuyor. Her kaydın son yorumunda eksik kanıt belirtilir.
 
-## Ne zaman başlanır?
+## Sıradaki iş
 
-1. [Onaylı 1.x işlerini](YOL_HARITASI.md) #30–#37 sırasıyla tamamla.
-   En yeni açılan kaydı otomatik olarak sıradaki iş kabul etme.
-2. #37 kapanınca #38 için kullanıcıya ilk iş akışını ve mimari seçenekleri sun.
-   Araç takımı, dosya biçimi, depo düzeni ve süreç sınırları henüz seçilmedi.
-   Uygulamaya geçmeden kullanıcının kararını taslak ve mimaride kaydet.
-3. Her hedefi küçük adımlara böl. Bir önceki kaydın kanıtını denetle.
-   Yeni bir mimari seçim çıkarsa kullanıcıyla netleştir. #51 ve #57 ayrıca
-   karar gerektirir. Uzun vadeli kayıtlar plan önerisidir.
+#41 ile PNG ve ses dosyalarını içe alma, filtreleme ve önizleme akışından
+başla. [Varlık inceleme](../src/editor/tools.c) ilk 16 bayta bakıyor.
+Gerçek görüntüyü çözme ve sesi dinleme ayrıca sınanmalı. [Editör
+oturumu](../src/editor/README.md) dosya kaydı ve dağıtım sınırlarını açıklar.
+#51 ve #57 kapsamındaki mimari tercihleri kullanıcıyla netleştir.
 
 Aşağıdaki sıra bağımlılıkları ve önerilen teslim sırasını birlikte gösterir.
 Her satırın GitHub kaydında kabul ölçütleri ve belge sorumluluğu bulunur.

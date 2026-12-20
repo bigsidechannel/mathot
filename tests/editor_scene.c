@@ -41,6 +41,15 @@ static void check_scene_roundtrip_and_guards(void) {
   CHECK(mt_editor_scene_save(&scene, path) == MT_SUCCESS);
 
   /* Geri yükle ve iki nesneyi birebir karşılaştır. */
+  // Önceki çalışmadan veya başka bir yazıcıdan kalan dosya korunmalı.
+  const char *busy = "mathot_editor_scene_v1.mtscene.tmp";
+  FILE *other = fopen(busy, "wb");
+  CHECK(other && fputs("keep", other) >= 0 && fclose(other) == 0);
+  CHECK(mt_editor_scene_save(&scene, path) == MT_SUCCESS);
+  other = fopen(busy, "rb");
+  char marker[5] = {0};
+  CHECK(other && fread(marker, 1, 4, other) == 4 && fclose(other) == 0);
+  CHECK(strcmp(marker, "keep") == 0 && remove(busy) == 0);
   MtEditorScene loaded = {0};
   mt_editor_scene_init(&loaded);
   CHECK(mt_editor_scene_load(path, &loaded) == MT_SUCCESS);

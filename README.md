@@ -7,7 +7,9 @@
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
 
 Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
-İsteğe bağlı Vulkan 1.3 çizicisi 2D sahneler sunar.
+İsteğe bağlı Vulkan 1.3 çizicisi 2D sahneler ve 3D ağlar çizer.
+[Editör prototipi](src/editor/README.md) sahne düzenleme ve oynatma
+sunar. [Eksik iş akışları](docs/EDITOR_PLANI.md) ayrı izlenir.
 
 [![mathot 2D örneği](docs/sprites.png)](examples/sprites.c)
 
@@ -35,7 +37,7 @@ Windows'ta llvmpipe ve Intel Graphics ile [grafik testleri](docs/GRAFIK.md)
 yapıldı. [Windows x64 test paketinin](docs/WINDOWS_GPU.md) 1.0.0 sürümü
 fiziksel Intel GPU üzerinde 13/13 geçti.
 
-[Kurulum ve geçiş](docs/DAGITIM.md) · [Bağımsız C23 örneği](examples/consumer/README.md) · [Sürüm dosyaları](https://github.com/bigsidechannel/mathot/releases/tag/v1.1.0)
+[Kurulum ve geçiş](docs/DAGITIM.md) · [Bağımsız C23 örneği](examples/consumer/README.md) · [Sürüm dosyaları](https://github.com/bigsidechannel/mathot/releases/latest)
 
 ## Derleme ve doğrulama
 

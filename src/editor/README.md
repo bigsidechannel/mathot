@@ -28,3 +28,16 @@ için `ctest --test-dir build-debug -R editor --output-on-failure` çalıştır.
 hedef dosyayla değiştirir. `mt_editor_scene_load` yarım yazma, bozuk
 sağlama toplamı, bilinmeyen sürüm (`MT_ERROR_UNSUPPORTED`) veya yinelenen
 kimlikte mevcut geçerli sahneyi korur.
+
+## Kayıt ve yeniden açma
+
+Sahne kaydı aynı dizinde yalnız yeni oluşturduğu geçici dosyayı kullanır.
+`.tmp` doluysa sırayla `.tmp0`–`.tmp9` denenir. Hiçbiri açılamazsa işlem
+`MT_ERROR_IO` ile durur. Var olan geçici dosyalar ve hedef korunur.
+Aynı sahneye eşzamanlı yazanlar için son başarılı değiştirme geçerli olur.
+
+[Oturum testi](../../tests/editor_app.c) yeni oturumda sahne yükledikten
+sonra nesne eklemeyi sınar. Kimlik sayacı kullanılan değerleri atlar.
+Sahne dosyası düğümleri saklar. Oturumdaki kurallar ve karo düzeni bu
+biçime dahil değildir. Dışa aktarma komutu varlık listesi yazar.
+[Bağımsız oyun dağıtımı](https://github.com/bigsidechannel/mathot/issues/54) açıktır.
