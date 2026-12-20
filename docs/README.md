@@ -19,6 +19,7 @@
 | Sahne ve varlık ömrü nasıl yönetilir? | [scene modülü](../src/scene/README.md) |
 | Menü ve sabit paneller nasıl çalışır? | [ui modülü](../src/ui/README.md) |
 | 2D dönüşümlerde birimler nelerdir? | [math modülü](../src/math/README.md) |
+| Sprite animasyon zamanlaması nasıl çalışır? | [animation modülü](../src/animation/README.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |

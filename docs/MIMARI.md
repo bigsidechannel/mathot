@@ -1,7 +1,7 @@
 # mathot modül mimarisi
 
 Onaylanan hedef yapı aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır.
-[Girdi ve sabit adım](../src/input/README.md) ile [2D matematik](../src/math/README.md) statik kütüphaneye dahildir.
+[Girdi ve sabit adım](../src/input/README.md), [2D matematik](../src/math/README.md) ve [sprite animasyonu](../src/animation/README.md) statik kütüphaneye dahildir.
 [Sahne yöneticisi](../src/scene/README.md) varlık deposuyla derlenir.
 [Menü](../src/ui/README.md) grafik gerektirmez. Paneller grafik seçeneğiyle açılır.
 [platform örnekleri](../src/platform/README.md) ayrı hedeflerdir. Dizinler,
@@ -19,6 +19,7 @@ mathot/
 │   └── mathot.h
 ├── src/
 │   ├── core/
+│   ├── animation/
 │   ├── platform/
 │   ├── memory/
 │   ├── math/
@@ -65,6 +66,7 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 |---|---|---|
 | core | Yok | Sürüm, hata kodları ve günlük altyapısı |
 | math | Yok | Vektörler ve dönüşümler |
+| animation | core | Sprite animasyon zamanlaması ve durum geçişleri |
 | memory | core | Standart bellek işlemleri ve sahiplik |
 | platform | core | SDL3 penceresi, zaman ve olaylar |
 | filesystem | core, memory | Mantıksal yollar ve veri okuma |

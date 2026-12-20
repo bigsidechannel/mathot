@@ -29,9 +29,11 @@ UBSan 25/25 geçti. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/m
 
 [Sıradaki hedef](YOL_HARITASI.md) 1.2.0 için
 [#30 sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/30).
-#29 ve 1.1.0 kilometre taşı kapalı. İlk küçük adımda tek seferlik ve
-döngüsel animasyonların aynı toplam sürede farklı kare aralıklarında hangi
-kareyi göstermesi gerektiğini tanımla ve sına. #30–#37 onaylı sıradır.
+#29 ve 1.1.0 kilometre taşı kapalı. İlk küçük adımda [animation modülü](../src/animation/README.md)
+ile tek seferlik ve döngüsel oynatma, farklı kare aralıkları, duraklatma,
+yeniden başlatma ve geçersiz süre sınırları tanımlanıp sınandı. Motor sürümü
+1.1.0 korundu; sonraki adımda 1.2.0 sürüm hazırlığı ve paket/tüketici
+doğrulaması veya istenen görsel sprite örneği tamamlanacak. #30–#37 onaylı sıradır.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

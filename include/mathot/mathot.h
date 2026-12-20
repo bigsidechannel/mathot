@@ -1,6 +1,7 @@
 #ifndef MATHOT_MATHOT_H
 #define MATHOT_MATHOT_H
 
+#include <mathot/animation.h>
 #include <mathot/log.h>
 #include <mathot/input.h>
 #include <mathot/math2.h>

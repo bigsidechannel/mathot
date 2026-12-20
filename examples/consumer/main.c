@@ -18,6 +18,19 @@ int main(int argc, char **argv) {
           MT_SUCCESS ||
       world.x != 15 || world.y != 23)
     return 1;
+  static const MtAnimFrame frames[] = {
+      {.frame_index = 2, .duration_ns = 100000000ULL},
+      {.frame_index = 5, .duration_ns = 100000000ULL},
+  };
+  const MtAnimClip clip = {
+      .frames = frames, .frame_count = 2, .mode = MT_ANIM_LOOP};
+  MtAnimState anim;
+  uint32_t anim_frame = 0;
+  if (mt_anim_init(clip, &anim) != MT_SUCCESS ||
+      mt_anim_step(clip, &anim, 150000000ULL) != MT_SUCCESS ||
+      mt_anim_current_frame(clip, &anim, &anim_frame) != MT_SUCCESS ||
+      anim_frame != 5)
+    return 1;
   printf("mathot %s\n", mt_version());
 #ifdef MATHOT_HAS_GRAPHICS
   if (mt_renderer_stats(NULL).frames)

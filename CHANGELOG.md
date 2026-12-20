@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+- #30 Deterministik sprite animasyon zamanlaması ve durum geçişleri
+  (`MtAnimClip`, `MtAnimState`, `mt_anim_validate`, `mt_anim_init`,
+  `mt_anim_restart`, `mt_anim_pause`, `mt_anim_resume`, `mt_anim_step`,
+  `mt_anim_current_frame`) grafik bağımlılığı olmadan eklendi. Tek seferlik
+  ve döngüsel kiplerde farklı kare aralıkları, duraklatma, yeniden başlatma
+  ve geçersiz süre sınırları doğrulandı. Motor sürümü bu ara adımda 1.1.0
+  olarak korundu.
+
 ## 1.1.0 — 2026-12-20
 
 #29 Dünya ile ekran arasında iki yönlü dönüşüm eklendi. MtCamera2 artık
