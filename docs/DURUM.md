@@ -72,9 +72,14 @@ tamamlandı. Karma 300 karelik iş yükünde medyan kare süresi 173,31 µs'den
 27,54 µs'ye düştü, durum özeti bit düzeyinde korundu.
 [Ölçüm ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/36).
 
-[Sıradaki hedef](YOL_HARITASI.md) 1.9.0 için
-[#37 gerçek oyunla 1.x kararlılık matrisi](https://github.com/bigsidechannel/mathot/issues/37).
-#36 ve 1.8.0 kilometre taşı kapalı. #37 onaylı 1.x sırasının son adımıdır.
+[1.9.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.9.0)
+ile [1.x kararlılık matrisi](KARARLILIK.md) ve 10.000 karelik uzun süreli
+kararlılık testi (`stability.soak`) tamamlandı. Onaylı ikinci dönem
+(`#29–#37`, `1.1.0–1.9.0`) eksiksiz kapandı.
+[Doğrulama ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/37).
+
+[Sıradaki aşama](EDITOR_PLANI.md): `#38–#57` görsel editör planı.
+`#38` için ilk mimari kararlar kullanıcı onayına sunulmayı bekliyor.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

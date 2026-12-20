@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.9.0 — 2026-12-20
+
+#37 İkinci dönem (1.x) kararlılık doğrulaması tamamlandı. Tüm 1.x
+modüllerini 10.000 kare boyunca birlikte çalıştıran uzun süreli kararlılık
+testi (`stability.soak`) ve [kararlılık matrisi](docs/KARARLILIK.md)
+eklendi. Temiz kurulum, 0.5.0–1.8.0 tüketici geçişleri, ASan/UBSan,
+Linux/Windows CI ve Yörünge Lab oyun senaryoları doğrulandı. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.8.0 — 2026-12-20
 
 #36 Karma 2D oyun iş yükü için tekrarlanabilir profilleme testi
