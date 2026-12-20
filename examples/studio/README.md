@@ -507,3 +507,32 @@ python3 scripts/studyo-varlik-denetimi.py build-gpu/mathot-editor
 onarım sonrası yeni süreçte `audio=1`). İkinci işletim sistemi (Windows
 Server 2022, Mesa llvmpipe) doğrulaması `.github/workflows/windows-gpu.yml`
 akışında çalışır; fiziksel Windows GPU ve gerçek ses çıkışı sınanmadı.
+
+## İki sahneli örnek rehberi ve dış kullanıcı doğrulama hazırlığı (#73)
+
+Yeni bir kullanıcının yalnız bu rehberle menü (`scenes/main.mtscene`),
+bölüm (`scenes/level2.mtscene`), kayıt ve yeniden başlatma içeren iki
+sahneli örneği üretmesi için adımlar:
+
+1. `./editor.sh` (veya Windows'ta `editor.bat`) ile editörü aç, `Yeni`
+   düğmesiyle boş bir klasörde proje oluştur.
+2. İki görsel (`PNG`) ve bir ses (`WAV`) dosyasını pencereye sürükle;
+   `assets/` altına kopyalandığını alt raftan doğrula.
+3. `scenes/main.mtscene` içinde başlangıç nesnelerini yerleştir, `Kural`
+   sekmesinde hareket, hedefe temasla ses/puan ve yeniden başlatma/sahne
+   geçişi kurallarını ekle, `S` ile kaydet.
+4. İkinci sahneyi (`scenes/level2.mtscene`) oluşturup kaydet;
+   `python3 scripts/varlik-denetle.py <proje>` ile eksik veya harf
+   uyuşmazlığı olmadığını doğrula.
+5. `python3 scripts/oyun-paketle.py` ile Linux ve Windows paketlerini
+   üretip temiz dizinde `./oyna.sh` ve `oyna.bat` ile çalıştır.
+
+Önceden belirlenen başarı ölçütleri (dış kullanıcı oturumu için):
+- Toplam tamamlama süresi `<= 45 dakika`.
+- Kritik veri kaybı veya çökme `0`.
+- Geliştirici müdahalesi gerektiren engel sayısı `<= 2`.
+
+Teknik hazırlık duman testi (`scripts/studyo-iki-sahne.py`) Fedora 45
+X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile geçti; gerçek
+**dış kullanıcı denemesi** henüz yapılmadığı için #73 ve önkoşulu #73
+olan #74–#83 açık bırakıldı.
