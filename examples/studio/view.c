@@ -362,6 +362,14 @@ static void tree(Studio *s, MtEditorScene *scene) {
   for (int i = 0; i < 3; ++i)
     button(s, area(12 + spacing * (float)i, base, spacing - 4, 34), TOOL, i,
            i + 9, NULL, s->app.tool == (MtEditorTool)i);
+  if (s->app.tool != MT_ETOOL_SELECT) {
+    const float sub_y = base - 38;
+    button(s, area(12, sub_y, (r.width - 28) * 0.5f, 26), TILE_LAYER, 0, -1,
+           s->tile_layer ? "Katman: Ön" : "Katman: Arka", s->tile_layer != 0);
+    button(s,
+           area(16 + (r.width - 28) * 0.5f, sub_y, (r.width - 28) * 0.5f, 26),
+           TILE_ERASE, 0, -1, s->tile_erase ? "Silgi" : "Fırça", s->tile_erase);
+  }
 }
 
 static void inspector(Studio *s, MtEditorScene *scene) {

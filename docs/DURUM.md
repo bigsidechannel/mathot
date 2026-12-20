@@ -4,13 +4,24 @@
 
 ## Sıradaki iş
 
-[#49 · Harita boyama ve çarpışma alanı düzenlemeyi birleştir](https://github.com/bigsidechannel/mathot/issues/49)
+[#50 · Parçacık, ses ve arayüz özelliklerini önizle](https://github.com/bigsidechannel/mathot/issues/50)
 [Plan 4](https://github.com/bigsidechannel/mathot/milestone/23) kapsamında.
-Önkoşul [#48](https://github.com/bigsidechannel/mathot/issues/48).
-Sıradaki adımda farklı katmanlarda karo boyama, silme ve geri alma,
-hücre sınırlarının #32 (`mt_tilemap_cell_bounds`) ile karşılaştırılması
-ve oynatmada temas/çarpışma sonucunun #31 (`mt_collide_aabb2`) ile
-doğrulanması gerçek editörde sınanacak.
+Önkoşul [#49](https://github.com/bigsidechannel/mathot/issues/49).
+Sıradaki adımda efekt ömrü, ses seviyesi ve panel hizalamasının
+editörde düzenlenip yeni süreçte yeniden açılması, önizlemede #33 ve #34
+sonuçlarıyla karşılaştırılması ve ses aygıtı olmadan projenin açılması
+doğrulanacak.
+
+## Kaynak ağacı · #49
+
+[Harita boyama ve çarpışma kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Arka/Ön karo katmanı, silgi, karo geri al/yinele ve `<sahne>.tiles`
+kalıcı kaydı eklendi; yeni süreçte yükleme sonrası `(7, 4)` hücre sınırı
+#32 (`mt_tilemap_cell_bounds`) ile, oynatmada robot-duvar çarpışması
+#31 (`mt_collide_aabb2`, `start_x=-1.970`, `stop_x=-1.720`, `overlap=0`)
+ile doğrulandı. Windows sınanmadı. Genel C23 API değişmediği için sürüm
+`1.36.0` kaldı.
 
 ## Kaynak ağacı · #48
 

@@ -46,8 +46,16 @@ typedef enum {
   ANIM_INC_MS,
   ANIM_MODE,
   ANIM_PLAY,
-  ANIM_SELECT
+  ANIM_SELECT,
+  TILE_LAYER,
+  TILE_ERASE
 } Action;
+
+typedef struct {
+  uint8_t bg[MT_EDITOR_TILE_CELLS];
+  uint8_t fg[MT_EDITOR_TILE_CELLS];
+  uint8_t col[MT_EDITOR_TILE_CELLS];
+} TileSnap;
 
 typedef enum {
   PENDING_NONE = 0,
@@ -92,6 +100,11 @@ typedef struct {
   MtAnimState anim_state;
   bool anim_playing;
   int anim_selected;
+  TileSnap tiles;
+  TileSnap tile_hist[32];
+  int tile_hist_count, tile_hist_cursor;
+  int tile_layer;
+  bool tile_erase;
   int expected_density;
 } Studio;
 
@@ -120,6 +133,10 @@ bool studio_check_diag(Studio *s, int step, const char *secret_token);
 bool studio_check_anim(Studio *s, int step, bool reload);
 bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path);
 bool studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
+bool studio_tiles_save(const TileSnap *t, const char *scene_path);
+bool studio_tiles_load(TileSnap *t, const char *scene_path);
+void studio_tiles_sync(Studio *s);
+bool studio_check_tiles(Studio *s, int step, bool reload);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 #endif

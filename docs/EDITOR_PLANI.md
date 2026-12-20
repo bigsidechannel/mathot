@@ -158,7 +158,11 @@ ve 18 zaman örneğinde motor #30 eşleşmesini doğruladı.
 - Kare ekle, sırala ve sürelerini değiştir. Döngü ile tek seferlik oynatmayı önizle.
 - Kaydet ve yükle sonrasında seçili zamanlardaki kareleri motorla karşılaştır.
 
-### [#49 · Harita boyama ve çarpışma alanı düzenlemeyi birleştir](https://github.com/bigsidechannel/mathot/issues/49)
+### [#49 · Harita boyama ve çarpışma alanı düzenlemeyi birleştir](https://github.com/bigsidechannel/mathot/issues/49) (tamamlandı)
+
+[Harita kontrolü](../scripts/studyo-harita.py) iki katmanda boyama, silme,
+geri alma/yineleme, yeni süreçte yükleme, #32 hücre sınırları ve oynatmada
+#31 çarpışma sonucunu doğruladı.
 
 Önce [#48](https://github.com/bigsidechannel/mathot/issues/48) tamamlanır.
 

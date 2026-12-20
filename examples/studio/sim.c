@@ -30,6 +30,34 @@ bool studio_dirty(const Studio *s) {
   return studio_scene_hash(&s->app.scene) != s->saved_hash;
 }
 
+static bool collides_solid_tile(const MtEditorApp *a, MtVec2 center,
+                                MtVec2 scale) {
+  const MtVec2 half = {fabsf(scale.x) * 0.45f, fabsf(scale.y) * 0.45f};
+  const MtAabb2 player_box = {.min = {center.x - half.x, center.y - half.y},
+                              .max = {center.x + half.x, center.y + half.y}};
+  static const uint32_t dummy_tiles[MT_EDITOR_TILE_CELLS] = {0};
+  const MtTilemap2 map = {
+      .tiles = dummy_tiles,
+      .columns = MT_EDITOR_TILE_COLS,
+      .rows = MT_EDITOR_TILE_ROWS,
+      .origin = {-(float)MT_EDITOR_TILE_COLS * 0.5f,
+                 -(float)MT_EDITOR_TILE_ROWS * 0.5f},
+      .tile_size = {1.0f, 1.0f},
+  };
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    if (a->tiles[i] != 2)
+      continue;
+    MtAabb2 cell = {0};
+    MtHit2 hit = {0};
+    const MtTileCoord coord = {.column = i % MT_EDITOR_TILE_COLS,
+                               .row = i / MT_EDITOR_TILE_COLS};
+    if (mt_tilemap_cell_bounds(map, coord, &cell) == MT_SUCCESS &&
+        mt_collide_aabb2(player_box, cell, &hit) == MT_SUCCESS && hit.hit)
+      return true;
+  }
+  return false;
+}
+
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy) {
   if (!a->playing)
     return true;
@@ -39,8 +67,14 @@ bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy) {
   for (size_t i = 0; i < a->preview.runtime.count; ++i) {
     MtEditorNode *n = &a->preview.runtime.nodes[i];
     if (SDL_strcmp(n->asset, "sprites/player.png") == 0) {
-      n->transform.translation.x += 3.0f * dt * (float)dx;
-      n->transform.translation.y += 3.0f * dt * (float)dy;
+      MtVec2 cur = n->transform.translation;
+      MtVec2 next_x = {cur.x + 3.0f * dt * (float)dx, cur.y};
+      if (!collides_solid_tile(a, next_x, n->transform.scale))
+        cur.x = next_x.x;
+      MtVec2 next_y = {cur.x, cur.y + 3.0f * dt * (float)dy};
+      if (!collides_solid_tile(a, next_y, n->transform.scale))
+        cur.y = next_y.y;
+      n->transform.translation = cur;
     } else if (SDL_strcmp(n->asset, "sprites/goal.png") == 0) {
       n->transform.translation.y =
           a->scene.nodes[i].transform.translation.y +
@@ -114,5 +148,66 @@ bool studio_anim_load(MtEditorTimeline *tl, const char *scene_path) {
       return false;
   }
   *tl = next;
+  return true;
+}
+
+void studio_tiles_sync(Studio *s) {
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    if (s->tiles.col[i])
+      s->app.tiles[i] = 2;
+    else if (s->tiles.fg[i] || s->tiles.bg[i])
+      s->app.tiles[i] = 1;
+    else
+      s->app.tiles[i] = 0;
+  }
+}
+
+bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
+  if (!t || !scene_path || !scene_path[0])
+    return false;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.tiles", scene_path) >=
+      (int)sizeof(path))
+    return false;
+  FILE *fp = fopen(path, "w");
+  if (!fp)
+    return false;
+  fprintf(fp, "mathot-tiles-v1\n");
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    if (t->bg[i] || t->fg[i] || t->col[i])
+      fprintf(fp, "cell %d %u %u %u\n", i, (unsigned)t->bg[i],
+              (unsigned)t->fg[i], (unsigned)t->col[i]);
+  }
+  return fflush(fp) == 0 && fclose(fp) == 0;
+}
+
+bool studio_tiles_load(TileSnap *t, const char *scene_path) {
+  if (!t || !scene_path || !scene_path[0])
+    return false;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.tiles", scene_path) >=
+      (int)sizeof(path))
+    return false;
+  FILE *fp = fopen(path, "r");
+  if (!fp)
+    return false;
+  char hdr[32] = {0};
+  if (fscanf(fp, "%31s\n", hdr) != 1 ||
+      SDL_strcmp(hdr, "mathot-tiles-v1") != 0) {
+    fclose(fp);
+    return false;
+  }
+  TileSnap next = {0};
+  int idx = 0;
+  unsigned bg = 0, fg = 0, col = 0;
+  while (fscanf(fp, "cell %d %u %u %u\n", &idx, &bg, &fg, &col) == 4) {
+    if (idx >= 0 && idx < MT_EDITOR_TILE_CELLS) {
+      next.bg[idx] = (uint8_t)(bg ? 1 : 0);
+      next.fg[idx] = (uint8_t)(fg ? 1 : 0);
+      next.col[idx] = (uint8_t)(col ? 1 : 0);
+    }
+  }
+  fclose(fp);
+  *t = next;
   return true;
 }

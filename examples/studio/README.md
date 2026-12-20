@@ -249,3 +249,21 @@ llvmpipe ile geçti: 3 kare (`[0, 2, 1]`, `150/200/100 ms`), yeni süreçte
 yükleme ve 18 zaman örneğinde (`MT_ANIM_ONCE` ve `MT_ANIM_LOOP`) motor
 #30 (`mt_anim_step` / `mt_anim_current_frame`) ile birebir eşleşti.
 Windows sınanmadı.
+
+## Harita boyama ve çarpışma kontrolü
+
+#49 ile karo boyama aracına `Katman: Arka / Ön` ve `Fırça / Silgi`
+seçimi, karo geçmişinde geri al/yinele (`Z`/`Y`), `<sahne>.tiles`
+kalıcı kaydı ve oynatmada katı çarpışma karolarıyla #31 (`mt_collide_aabb2`)
+temas çözümü eklendi.
+
+```sh
+python3 scripts/studyo-harita.py build-gpu/mathot-editor
+```
+
+[Harita testi](tile_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+llvmpipe ile geçti: iki katmanda boyama/silme/geri alma/yineleme,
+yeni süreçte yükleme, `(7, 4)` hücre sınırının #32 (`mt_tilemap_cell_bounds`,
+`[-1, 0] × [-1, 0]`) ile eşleşmesi ve oynatmada robotun katı karoya
+çarparak durması (`start_x=-1.970`, `stop_x=-1.720`, `overlap=0`)
+doğrulandı. Windows sınanmadı.

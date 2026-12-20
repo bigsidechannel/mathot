@@ -266,6 +266,44 @@ static void SDLCALL on_dialog_path(void *userdata, const char *const *filelist,
     SDL_free(copy);
 }
 
+static void tile_record(Studio *s) {
+  if (s->tile_hist_count == 0) {
+    s->tile_hist[0] = s->tiles;
+    s->tile_hist_count = 1;
+    s->tile_hist_cursor = 1;
+    return;
+  }
+  if (s->tile_hist_cursor < s->tile_hist_count)
+    s->tile_hist_count = s->tile_hist_cursor;
+  if (s->tile_hist_count >= 32) {
+    for (int i = 1; i < 32; ++i)
+      s->tile_hist[i - 1] = s->tile_hist[i];
+    s->tile_hist_count = 31;
+  }
+  s->tile_hist[s->tile_hist_count++] = s->tiles;
+  s->tile_hist_cursor = s->tile_hist_count;
+}
+
+static bool tile_paint_cell(Studio *s, MtVec2 world_pos) {
+  const int col =
+      (int)floorf(world_pos.x + ((float)MT_EDITOR_TILE_COLS * 0.5f));
+  const int row =
+      (int)floorf(world_pos.y + ((float)MT_EDITOR_TILE_ROWS * 0.5f));
+  if (col < 0 || col >= MT_EDITOR_TILE_COLS || row < 0 ||
+      row >= MT_EDITOR_TILE_ROWS)
+    return false;
+  const int idx = row * MT_EDITOR_TILE_COLS + col;
+  const uint8_t val = s->tile_erase ? 0 : 1;
+  if (s->app.tool == MT_ETOOL_COLLIDER_PAINT)
+    s->tiles.col[idx] = val;
+  else if (s->tile_layer == 0)
+    s->tiles.bg[idx] = val;
+  else
+    s->tiles.fg[idx] = val;
+  studio_tiles_sync(s);
+  return true;
+}
+
 static bool save_current(Studio *s) {
   if (s->has_project) {
     if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS) {
@@ -276,6 +314,7 @@ static bool save_current(Studio *s) {
     s->opened = true;
     mark_clean(s);
     studio_anim_save(&s->timeline, s->scene_path);
+    studio_tiles_save(&s->tiles, s->scene_path);
     studio_status(s, "Proje sahnesi kaydedildi.");
     return true;
   }
@@ -293,6 +332,7 @@ static bool save_current(Studio *s) {
   s->opened = true;
   mark_clean(s);
   studio_anim_save(&s->timeline, s->app.save_path);
+  studio_tiles_save(&s->tiles, s->app.save_path);
   studio_status(
       s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
   return true;
@@ -303,8 +343,11 @@ static bool load_current(Studio *s) {
     return false;
   if (s->has_project) {
     const bool ok = studio_open_project(s, s->project_dir);
-    if (ok)
+    if (ok) {
       studio_anim_load(&s->timeline, s->scene_path);
+      if (studio_tiles_load(&s->tiles, s->scene_path))
+        studio_tiles_sync(s);
+    }
     return ok;
   }
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
@@ -315,6 +358,8 @@ static bool load_current(Studio *s) {
   s->opened = true;
   s->row = 0;
   studio_anim_load(&s->timeline, s->app.save_path);
+  if (studio_tiles_load(&s->tiles, s->app.save_path))
+    studio_tiles_sync(s);
   mark_clean(s);
   for (size_t i = 0; i < s->app.scene.count; ++i)
     if (!studio_find(s, s->app.scene.nodes[i].asset))
@@ -422,6 +467,21 @@ static void diagnose_scene(Studio *s) {
 }
 
 static void command(Studio *s, MtEditorCmd cmd) {
+  if (cmd == MT_ECMD_UNDO && s->app.tool != MT_ETOOL_SELECT &&
+      s->tile_hist_cursor >= 2) {
+    --s->tile_hist_cursor;
+    s->tiles = s->tile_hist[s->tile_hist_cursor - 1];
+    studio_tiles_sync(s);
+    studio_status(s, "Karo işlemi geri alındı.");
+    return;
+  }
+  if (cmd == MT_ECMD_REDO && s->app.tool != MT_ETOOL_SELECT &&
+      s->tile_hist_cursor < s->tile_hist_count) {
+    s->tiles = s->tile_hist[s->tile_hist_cursor++];
+    studio_tiles_sync(s);
+    studio_status(s, "Karo işlemi yinelendi.");
+    return;
+  }
   if (cmd == MT_ECMD_SAVE_SCENE) {
     save_current(s);
     return;
@@ -772,6 +832,16 @@ static void activate(Studio *s, Hit h) {
         s->anim_playing = true;
     }
     break;
+  case TILE_LAYER:
+    s->tile_layer = s->tile_layer ? 0 : 1;
+    studio_status(s,
+                  s->tile_layer ? "Karo katmanı: Ön." : "Karo katmanı: Arka.");
+    break;
+  case TILE_ERASE:
+    s->tile_erase = !s->tile_erase;
+    studio_status(s,
+                  s->tile_erase ? "Karo aracı: Silgi." : "Karo aracı: Fırça.");
+    break;
   case ASSET:
     if (s->media[i].broken)
       studio_status(s, "Dosya çözülemedi.");
@@ -797,6 +867,14 @@ static void press(Studio *s) {
   s->picking_parent = false;
   if (!studio_inside(s->layout.viewport, s->mouse))
     return;
+  if (s->app.tool != MT_ETOOL_SELECT && !s->app.playing) {
+    if (s->tile_hist_count == 0)
+      tile_record(s);
+    s->app.dragging = true;
+    if (tile_paint_cell(s, world(s)))
+      s->gesture = 2;
+    return;
+  }
   mt_editor_app_click(&s->app, s->mouse);
   if (selection(s))
     s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
@@ -825,9 +903,10 @@ static void move(Studio *s, MtVec2 delta) {
     *property(n, s->field) = value;
     s->gesture = 1;
   } else if (a->dragging && studio_inside(s->layout.viewport, s->mouse)) {
-    if (a->tool != MT_ETOOL_SELECT)
-      mt_editor_app_drag(a, s->mouse);
-    else if (n) {
+    if (a->tool != MT_ETOOL_SELECT) {
+      if (tile_paint_cell(s, world(s)))
+        s->gesture = 2;
+    } else if (n) {
       MtVec2 pos = mt_vec2_add(world(s), s->grab);
       if (a->grid_snap)
         mt_editor_snap_grid(pos, a->grid_size, &pos);
@@ -852,7 +931,9 @@ static void release(Studio *s) {
     studio_status(s, "Sayı girin. Enter ile onaylayın, Esc ile iptal edin.");
     return;
   }
-  if (s->gesture)
+  if (s->gesture == 2)
+    tile_record(s);
+  else if (s->gesture)
     record(s);
   s->gesture = 0;
   s->field = -1;
@@ -1231,6 +1312,11 @@ int main(int argc, char **argv) {
   const bool anim_reload =
       argc == 2 && strcmp(argv[1], "--test-anim-reload") == 0;
   const bool anim_test = anim_save || anim_reload;
+  const bool tiles_save =
+      argc == 2 && strcmp(argv[1], "--test-tiles-save") == 0;
+  const bool tiles_reload =
+      argc == 2 && strcmp(argv[1], "--test-tiles-reload") == 0;
+  const bool tiles_test = tiles_save || tiles_reload;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1366,6 +1452,14 @@ int main(int argc, char **argv) {
       if (++frames == anim_limit)
         break;
     }
+    if (tiles_test && ok) {
+      const int tile_limit = tiles_reload ? 3 : 12;
+      ok = studio_check_tiles(&s, frames, tiles_reload);
+      if (!ok)
+        SDL_SetError("Harita adımı %d başarısız", frames);
+      if (++frames == tile_limit)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1384,7 +1478,8 @@ int main(int argc, char **argv) {
       (history && frames < 20) || (proj_flow && frames < 9) ||
       (proj_reopen && frames < 3) || (guard && frames < 16) ||
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
-      (anim_test && frames < (anim_reload ? 2 : 11)) || (test && frames < 5))
+      (anim_test && frames < (anim_reload ? 2 : 11)) ||
+      (tiles_test && frames < (tiles_reload ? 3 : 12)) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
