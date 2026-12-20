@@ -115,4 +115,14 @@ kullanım gerekçesi, derleme kapsamı ve doğrulanan platformları kaydet.
 Güncellemede eski ve yeni sürümü karşılaştır, ilgili testleri çalıştır.
 [SDL3 kaynak sürümü](../third_party/README.md) sabitlendi. Platform örnekleri ve isteğe bağlı grafik modülünde kullanılıyor.
 
+## Paylaşılan nesne grupları (Prefab) veri modeli · #71
+
+1.x C23 uyumluluğunu ve `mathot-scene-v1` biçimini korumak için paylaşılan
+nesne grupları proje altında `prefabs/<ad>.mtprefab` (`mathot-prefab-v1`)
+dosyalarında, sahne örnekleri ve yerel farklılık bit maskeleri ise
+`<sahne>.prefabs` (`mathot-prefab-refs-v1`) yan dosyasında saklanır.
+Kaynak prefab güncellendiğinde yalnızca yerel geçersiz kılma (`override_mask`)
+işaretli olmayan alanlar sahneye yansıtılır; eksik dosya ve prefab
+döngüleri (`A -> B -> A`) `Tanı` sekmesinde kaynak kimliğiyle bildirilir.
+
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)

@@ -1665,6 +1665,11 @@ int main(int argc, char **argv) {
   const bool multi_reload =
       argc == 3 && strcmp(argv[1], "--test-multi-reload") == 0;
   const bool multi_test = multi_save || multi_reload;
+  const bool prefab_build =
+      argc == 3 && strcmp(argv[1], "--test-prefab-build") == 0;
+  const bool prefab_verify =
+      argc == 3 && strcmp(argv[1], "--test-prefab-verify") == 0;
+  const bool prefab_test = prefab_build || prefab_verify;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1889,6 +1894,14 @@ int main(int argc, char **argv) {
       if (++frames == mlim)
         break;
     }
+    if (prefab_test && ok) {
+      const int pflim = prefab_verify ? 3 : 5;
+      ok = studio_check_prefab(&s, frames, argv[2], prefab_verify);
+      if (!ok)
+        SDL_SetError("Prefab adımı %d başarısız", frames);
+      if (++frames == pflim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1914,7 +1927,8 @@ int main(int argc, char **argv) {
       (nocode_test && frames < (nocode_play ? 3 : 4)) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
-      (multi_test && frames < (multi_reload ? 3 : 8)) || (test && frames < 5))
+      (multi_test && frames < (multi_reload ? 3 : 8)) ||
+      (prefab_test && frames < (prefab_verify ? 3 : 5)) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

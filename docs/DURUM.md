@@ -4,12 +4,25 @@
 
 ## Sıradaki iş
 
-[#71 · Yeniden kullanılabilir nesne gruplarıyla iki sahne düzenle](https://github.com/bigsidechannel/mathot/issues/71)
-kapsamında. Önkoşul [#70](https://github.com/bigsidechannel/mathot/issues/70).
-Sıradaki adımda paylaşılan nesne grubu (`mathot-prefab-v1`) veri modeli
-kararı kaydedilecek; grup iki sahneye yerleştirilecek, kaynak
-değiştirilirken yerel farklılıklar korunacak, kopuk bağlantı ve döngü
-tanılanacak, geri alma ve yeniden açma sonrası iki sahne karşılaştırılacak.
+[#72 · Projeyi ikinci bilgisayara taşı ve varlık bağımlılıklarını denetle](https://github.com/bigsidechannel/mathot/issues/72)
+kapsamında. Önkoşul [#71](https://github.com/bigsidechannel/mathot/issues/71).
+Sıradaki adımda kullanılan, eksik, yinelenen ve kullanılmayan varlıkları
+bağımlı sahnelerle listeleyen denetleyici eklenecek; proje başka
+işletim sisteminde (Windows 2022) açılıp büyük/küçük harf çakışmaları
+ve eksik varlıklar bildirilip onarım sonrası sahne/ses yolları
+doğrulanacak.
+
+## Kaynak ağacı · #71
+
+[Paylaşılan nesne grupları (Prefab) ve iki sahne kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. Veri modeli kararı [MIMARI.md](MIMARI.md) içine işlendi
+(`mathot-prefab-v1` + `mathot-prefab-refs-v1`). Kaynak prefab
+güncellenince Sahne 1 (`scale=1.50`, `asset=goal`) ve Sahne 2 yerel
+farklılığı (`scale=2.50`, `asset=goal`) geri alma ve yeni süreçte
+yeniden açma sonrası doğrulandı; kopuk prefab (`id=10`) ve prefab
+döngüsü (`id=11`) `Tanı` sekmesine raporlandı. Windows sınanmadı.
+Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #70
 

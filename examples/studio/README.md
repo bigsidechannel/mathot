@@ -469,3 +469,22 @@ python3 scripts/studyo-coklu.py build-gpu/mathot-editor
 Laptop ve Mesa llvmpipe ile geçti (`count=3`, `ids=1..5`, `parent=2->1`,
 `x=0.25`, `gap=1.00`, `locked_x=0.50`, `hidden_x=0.50`). Windows
 sınanmadı.
+
+## Paylaşılan nesne grupları (Prefab) ve iki sahne kontrolü
+
+#71 ile paylaşılan nesne grupları `prefabs/<ad>.mtprefab`
+(`mathot-prefab-v1`) ve sahne örnek referansları `<sahne>.prefabs`
+(`mathot-prefab-refs-v1`) biçiminde saklanır (karar:
+[MIMARI.md](../../docs/MIMARI.md)). Kaynak prefab değiştiğinde
+`override_mask` içindeki yerel farklılıklar korunur; kopuk prefab ve
+prefab döngüsü (`A -> B -> A`) `Tanı` sekmesine kaynak kimliğiyle
+düşer.
+
+```sh
+python3 scripts/studyo-prefab.py build-gpu/mathot-editor
+```
+
+[Prefab testi](prefab_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+Mesa llvmpipe ile geçti (`errs=2 diag0=10 diag1=11`, yeni süreçte
+Sahne 1 `scale=1.50` ve Sahne 2 yerel `scale=2.50`, ortak
+`asset=sprites/goal.png`). Windows sınanmadı.

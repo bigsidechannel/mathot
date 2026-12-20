@@ -653,3 +653,179 @@ bool studio_move_selected(Studio *s, MtVec2 delta) {
     return false;
   return mt_editor_history_push(s->app.history, &s->app.scene, 0) == MT_SUCCESS;
 }
+
+bool studio_prefab_save(const StudioPrefab *pf, const char *path) {
+  if (!pf || !path || !path[0])
+    return false;
+  char tmp[1100];
+  if (SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  fprintf(fp,
+          "mathot-prefab-v1\nname=%s\nasset=%s\nscale=%.4f %.4f\nchild=%s\n",
+          pf->name, pf->asset, (double)pf->scale.x, (double)pf->scale.y,
+          pf->child_prefab[0] ? pf->child_prefab : "-");
+  const bool ok =
+      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  if (!ok)
+    (void)remove(tmp);
+  return ok;
+}
+
+bool studio_prefab_load(StudioPrefab *pf, const char *path) {
+  if (!pf || !path || !path[0])
+    return false;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return false;
+  StudioPrefab tmp = {0};
+  char hdr[32] = {0}, child[MT_SCENE_ASSET_PATH_MAX] = {0};
+  const bool ok = fscanf(fp,
+                         "%31s\nname=%95[^\n]\nasset=%255[^\n]\nscale=%f %f\n"
+                         "child=%255[^\n]\n",
+                         hdr, tmp.name, tmp.asset, &tmp.scale.x, &tmp.scale.y,
+                         child) == 6 &&
+                  SDL_strcmp(hdr, "mathot-prefab-v1") == 0 &&
+                  isfinite(tmp.scale.x) && isfinite(tmp.scale.y) &&
+                  tmp.scale.x > 0.0f && tmp.scale.y > 0.0f;
+  fclose(fp);
+  if (!ok)
+    return false;
+  if (SDL_strcmp(child, "-") != 0)
+    SDL_strlcpy(tmp.child_prefab, child, sizeof(tmp.child_prefab));
+  *pf = tmp;
+  return true;
+}
+
+bool studio_prefab_refs_save(const StudioPrefabRef *refs, int count,
+                             const char *scene_path) {
+  if (!refs || count < 0 || count > STUDIO_PREFAB_REFS_MAX || !scene_path ||
+      !scene_path[0])
+    return false;
+  char path[1100], tmp[1110];
+  if (SDL_snprintf(path, sizeof(path), "%s.prefabs", scene_path) >=
+          (int)sizeof(path) ||
+      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  fprintf(fp, "mathot-prefab-refs-v1\n");
+  for (int i = 0; i < count; ++i)
+    fprintf(fp, "ref|%llu|%u|%s\n", (unsigned long long)refs[i].node_id,
+            refs[i].override_mask, refs[i].prefab_path);
+  const bool ok =
+      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  if (!ok)
+    (void)remove(tmp);
+  return ok;
+}
+
+int studio_prefab_refs_load(StudioPrefabRef *refs, int cap,
+                            const char *scene_path, int *out_count) {
+  if (!refs || cap <= 0 || !scene_path || !scene_path[0] || !out_count)
+    return -1;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.prefabs", scene_path) >=
+      (int)sizeof(path))
+    return -1;
+  FILE *fp = fopen(path, "rb");
+  if (!fp) {
+    *out_count = 0;
+    return 0;
+  }
+  char hdr[32] = {0};
+  if (fscanf(fp, "%31s\n", hdr) != 1 ||
+      SDL_strcmp(hdr, "mathot-prefab-refs-v1") != 0) {
+    fclose(fp);
+    return -1;
+  }
+  int count = 0;
+  unsigned long long nid = 0;
+  unsigned mask = 0;
+  char ppath[MT_SCENE_ASSET_PATH_MAX] = {0};
+  while (count < cap &&
+         fscanf(fp, "ref|%llu|%u|%255[^\n]\n", &nid, &mask, ppath) == 3) {
+    refs[count].node_id = (uint64_t)nid;
+    refs[count].override_mask = mask;
+    SDL_strlcpy(refs[count].prefab_path, ppath,
+                sizeof(refs[count].prefab_path));
+    ++count;
+  }
+  fclose(fp);
+  *out_count = count;
+  return 1;
+}
+
+static bool prefab_has_cycle(const char *proj_dir, const char *start_rel) {
+  char visited[16][MT_SCENE_ASSET_PATH_MAX];
+  int vcount = 0;
+  char cur[MT_SCENE_ASSET_PATH_MAX];
+  SDL_strlcpy(cur, start_rel, sizeof(cur));
+  while (cur[0] && vcount < 16) {
+    for (int i = 0; i < vcount; ++i)
+      if (SDL_strcmp(visited[i], cur) == 0)
+        return true;
+    SDL_strlcpy(visited[vcount++], cur, sizeof(visited[0]));
+    char full[1100];
+    if (SDL_snprintf(full, sizeof(full), "%s/%s", proj_dir, cur) >=
+        (int)sizeof(full))
+      return false;
+    StudioPrefab pf = {0};
+    if (!studio_prefab_load(&pf, full))
+      return false;
+    SDL_strlcpy(cur, pf.child_prefab, sizeof(cur));
+  }
+  return false;
+}
+
+static void add_prefab_diag(Studio *s, uint64_t nid, const char *msg) {
+  if (s->diag_count < DIAG_MAX) {
+    s->diags[s->diag_count].node_id = nid;
+    SDL_strlcpy(s->diags[s->diag_count].message, msg,
+                sizeof(s->diags[0].message));
+    ++s->diag_count;
+  }
+}
+
+int studio_prefab_sync(Studio *s) {
+  if (!s || !s->has_project)
+    return 0;
+  int errors = 0;
+  for (int r = 0; r < s->prefab_ref_count; ++r) {
+    const StudioPrefabRef *ref = &s->prefab_refs[r];
+    char full[1100];
+    if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
+                     ref->prefab_path) >= (int)sizeof(full))
+      continue;
+    StudioPrefab pf = {0};
+    if (!studio_prefab_load(&pf, full)) {
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Kopuk prefab: %s", ref->prefab_path);
+      add_prefab_diag(s, ref->node_id, msg);
+      ++errors;
+      continue;
+    }
+    if (prefab_has_cycle(s->project_dir, ref->prefab_path)) {
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Prefab dongusu: %s", ref->prefab_path);
+      add_prefab_diag(s, ref->node_id, msg);
+      ++errors;
+      continue;
+    }
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      MtEditorNode *n = &s->app.scene.nodes[i];
+      if (n->id != ref->node_id)
+        continue;
+      if (!(ref->override_mask & PREFAB_OVR_NAME))
+        SDL_strlcpy(n->name, pf.name, sizeof(n->name));
+      if (!(ref->override_mask & PREFAB_OVR_ASSET))
+        SDL_strlcpy(n->asset, pf.asset, sizeof(n->asset));
+      if (!(ref->override_mask & PREFAB_OVR_SCALE))
+        n->transform.scale = pf.scale;
+    }
+  }
+  return errors;
+}

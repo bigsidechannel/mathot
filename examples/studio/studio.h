@@ -10,8 +10,29 @@ enum {
   HIT_MAX = 256,
   DIAG_MAX = 16,
   STUDIO_RULES_MAX = 32,
-  STUDIO_SEL_MAX = 256
+  STUDIO_SEL_MAX = 256,
+  STUDIO_PREFAB_REFS_MAX = 64
 };
+
+enum {
+  PREFAB_OVR_POS = 1 << 0,
+  PREFAB_OVR_SCALE = 1 << 1,
+  PREFAB_OVR_ASSET = 1 << 2,
+  PREFAB_OVR_NAME = 1 << 3
+};
+
+typedef struct {
+  char name[MT_SCENE_NODE_NAME_MAX];
+  char asset[MT_SCENE_ASSET_PATH_MAX];
+  MtVec2 scale;
+  char child_prefab[MT_SCENE_ASSET_PATH_MAX];
+} StudioPrefab;
+
+typedef struct {
+  uint64_t node_id;
+  char prefab_path[MT_SCENE_ASSET_PATH_MAX];
+  uint32_t override_mask;
+} StudioPrefabRef;
 
 typedef enum {
   SR_TRIG_INPUT = 0,
@@ -174,6 +195,8 @@ typedef struct {
   int multi_sel_count;
   uint64_t locked_ids[STUDIO_SEL_MAX];
   int locked_count;
+  StudioPrefabRef prefab_refs[STUDIO_PREFAB_REFS_MAX];
+  int prefab_ref_count;
 } Studio;
 
 bool studio_load(Studio *s);
@@ -236,6 +259,15 @@ int studio_sel_box(Studio *s, MtRect screen_box, bool additive);
 bool studio_align_selected(Studio *s, int mode);
 bool studio_move_selected(Studio *s, MtVec2 delta);
 bool studio_check_multi(Studio *s, int step, const char *proj_dir, bool reload);
+bool studio_prefab_save(const StudioPrefab *pf, const char *path);
+bool studio_prefab_load(StudioPrefab *pf, const char *path);
+bool studio_prefab_refs_save(const StudioPrefabRef *refs, int count,
+                             const char *scene_path);
+int studio_prefab_refs_load(StudioPrefabRef *refs, int cap,
+                            const char *scene_path, int *out_count);
+int studio_prefab_sync(Studio *s);
+bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
+                         bool verify);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
