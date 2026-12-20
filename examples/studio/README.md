@@ -687,3 +687,21 @@ python3 scripts/studyo-guncelleme.py
 Fedora 45 Linux üzerinde geçti (`os=Linux slots=3 valid=3 corrupted=1
 rollback=sha_match legacy_reopen=3`); Windows Server 2022 doğrulaması
 `.github/workflows/windows-gpu.yml` akışında yürütülür.
+
+## Yayımlanan oyundan gelen hatayı yeniden üretme kontrolü
+
+#83 ile [hata-tekrar.py](../../scripts/hata-tekrar.py) ve
+[studyo-hata-tekrar.py](../../scripts/studyo-hata-tekrar.py) kullanıcı
+onaylı (`consent=True`) kısa girdi kaydı almayı, paylaşmadan önce
+kişisel yol ve e-posta/not metinlerini ayıklamayı, oynatmadan önce
+sürüm/varlık uyuşmazlıklarını bildirmeyi, ilk farklı kare ve nesneyi
+(`step=4, node=1`) bulmayı ve en küçük tekrarı (`5` adım) otomatik
+gerileme testine dönüştürmeyi doğrular.
+
+```sh
+python3 scripts/studyo-hata-tekrar.py
+```
+
+Fedora 45 Linux üzerinde geçti (`consent=enforced`, `pii=redacted`,
+`mismatch=2`, `div=(step=4,node=1)`, `minimal_steps=5`). Windows
+sınanmadı.

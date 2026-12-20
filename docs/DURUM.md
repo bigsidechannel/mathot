@@ -4,11 +4,19 @@
 
 ## Sıradaki iş
 
-[#83 · Yayımlanan oyundan gelen hatayı editörde yeniden üret](https://github.com/bigsidechannel/mathot/issues/83)
-kapsamında. Sıradaki adımda kullanıcı onayıyla kısa girdi kaydı alma,
-paylaşmadan önce kişisel yol ve metinleri ayıklama, sürüm/varlık
-uyuşmazlığını oynatmadan bildirme, ilk farklı kareyi ve nesneyi bulma
-ve en küçük tekrarı otomatik gerileme testine dönüştürme doğrulanacak.
+Beklemede — Tüm açık GitHub işleri (`#41`–`#83`) tamamlandı ve
+kapatıldı. Yeni dönem hedefleri kullanıcı tarafından tanımlandığında
+çalışma buradan devam eder.
+
+## Kaynak ağacı · #83
+
+[Yayımlanan oyundan gelen hatayı yeniden üretme kontrolü](../examples/studio/README.md)
+Fedora 45 üzerinde geçti (`consent=enforced`, `pii=redacted`,
+`mismatch=2`, `div=(step=4,node=1)`, `minimal_steps=5`). Kullanıcı
+onaysız kayıt reddedildi, kişisel yol ve e-posta ayıklandı, sürüm ve
+varlık uyuşmazlığı oynatmadan bildirildi, ilk farklı kare/nesne bulundu
+ve en küçük tekrar otomatik gerileme testine dönüştürülüp çalıştırıldı.
+Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #82
 
