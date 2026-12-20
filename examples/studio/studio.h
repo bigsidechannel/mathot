@@ -11,8 +11,24 @@ enum {
   DIAG_MAX = 16,
   STUDIO_RULES_MAX = 32,
   STUDIO_SEL_MAX = 256,
-  STUDIO_PREFAB_REFS_MAX = 64
+  STUDIO_PREFAB_REFS_MAX = 64,
+  STUDIO_LAYERS_MAX = 8,
+  STUDIO_META_MAX = 1200
 };
+
+typedef struct {
+  char name[32];
+  int order;
+  bool visible;
+  bool locked;
+  bool prev_visible;
+} StudioLayer;
+
+typedef struct {
+  uint64_t node_id;
+  int layer_index;
+  char tag[32];
+} StudioNodeMeta;
 
 enum {
   PREFAB_OVR_POS = 1 << 0,
@@ -197,6 +213,12 @@ typedef struct {
   int locked_count;
   StudioPrefabRef prefab_refs[STUDIO_PREFAB_REFS_MAX];
   int prefab_ref_count;
+  StudioLayer layers[STUDIO_LAYERS_MAX];
+  int layer_count;
+  bool solo_active;
+  StudioNodeMeta node_meta[STUDIO_META_MAX];
+  int node_meta_count;
+  int overlap_cursor;
 } Studio;
 
 bool studio_load(Studio *s);
@@ -268,6 +290,15 @@ int studio_prefab_refs_load(StudioPrefabRef *refs, int cap,
 int studio_prefab_sync(Studio *s);
 bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
                          bool verify);
+bool studio_layers_save(const Studio *s, const char *scene_path);
+int studio_layers_load(Studio *s, const char *scene_path);
+bool studio_node_layer_locked(const Studio *s, uint64_t node_id);
+void studio_layer_solo(Studio *s, int layer_index);
+int studio_search_nodes(const Studio *s, const char *name_q, const char *tag_q,
+                        uint64_t *out_ids, int cap);
+uint64_t studio_pick_overlap_next(Studio *s, MtVec2 world_pos);
+bool studio_check_layers(Studio *s, int step, const char *proj_dir,
+                         bool reload);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);

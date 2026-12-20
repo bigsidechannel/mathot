@@ -829,3 +829,145 @@ int studio_prefab_sync(Studio *s) {
   }
   return errors;
 }
+
+bool studio_layers_save(const Studio *s, const char *scene_path) {
+  if (!s || !scene_path || !scene_path[0])
+    return false;
+  char path[1100], tmp[1110];
+  if (SDL_snprintf(path, sizeof(path), "%s.layers", scene_path) >=
+          (int)sizeof(path) ||
+      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  fprintf(fp, "mathot-layers-v1\nlayers=%d\n", s->layer_count);
+  for (int i = 0; i < s->layer_count; ++i) {
+    const StudioLayer *l = &s->layers[i];
+    fprintf(fp, "layer|%d|%d|%d|%s\n", l->order, l->visible ? 1 : 0,
+            l->locked ? 1 : 0, l->name);
+  }
+  const bool ok =
+      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  if (!ok)
+    (void)remove(tmp);
+  return ok;
+}
+
+int studio_layers_load(Studio *s, const char *scene_path) {
+  if (!s || !scene_path || !scene_path[0])
+    return -1;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.layers", scene_path) >=
+      (int)sizeof(path))
+    return -1;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return 0;
+  char hdr[32] = {0};
+  int count = 0;
+  if (fscanf(fp, "%31s\nlayers=%d\n", hdr, &count) != 2 ||
+      SDL_strcmp(hdr, "mathot-layers-v1") != 0 || count < 0 ||
+      count > STUDIO_LAYERS_MAX) {
+    fclose(fp);
+    return -1;
+  }
+  s->layer_count = 0;
+  for (int i = 0; i < count; ++i) {
+    int ord = 0, vis = 1, lck = 0;
+    char nm[32] = {0};
+    if (fscanf(fp, "layer|%d|%d|%d|%31[^\n]\n", &ord, &vis, &lck, nm) != 4) {
+      fclose(fp);
+      return -1;
+    }
+    StudioLayer *l = &s->layers[s->layer_count++];
+    l->order = ord;
+    l->visible = vis != 0;
+    l->locked = lck != 0;
+    l->prev_visible = l->visible;
+    SDL_strlcpy(l->name, nm, sizeof(l->name));
+  }
+  fclose(fp);
+  return 1;
+}
+
+bool studio_node_layer_locked(const Studio *s, uint64_t node_id) {
+  if (!s)
+    return false;
+  for (int i = 0; i < s->node_meta_count; ++i) {
+    if (s->node_meta[i].node_id == node_id) {
+      const int li = s->node_meta[i].layer_index;
+      return li >= 0 && li < s->layer_count && s->layers[li].locked;
+    }
+  }
+  return false;
+}
+
+void studio_layer_solo(Studio *s, int layer_index) {
+  if (!s || s->layer_count <= 0)
+    return;
+  if (layer_index < 0) {
+    if (!s->solo_active)
+      return;
+    for (int i = 0; i < s->layer_count; ++i)
+      s->layers[i].visible = s->layers[i].prev_visible;
+    s->solo_active = false;
+    return;
+  }
+  if (!s->solo_active) {
+    for (int i = 0; i < s->layer_count; ++i)
+      s->layers[i].prev_visible = s->layers[i].visible;
+    s->solo_active = true;
+  }
+  for (int i = 0; i < s->layer_count; ++i)
+    s->layers[i].visible = (i == layer_index);
+}
+
+int studio_search_nodes(const Studio *s, const char *name_q, const char *tag_q,
+                        uint64_t *out_ids, int cap) {
+  if (!s || !out_ids || cap <= 0)
+    return 0;
+  int found = 0;
+  for (size_t i = 0; i < s->app.scene.count && found < cap; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (name_q && name_q[0] && !SDL_strstr(n->name, name_q))
+      continue;
+    if (tag_q && tag_q[0]) {
+      bool tag_ok = false;
+      for (int m = 0; m < s->node_meta_count; ++m) {
+        if (s->node_meta[m].node_id == n->id &&
+            SDL_strstr(s->node_meta[m].tag, tag_q)) {
+          tag_ok = true;
+          break;
+        }
+      }
+      if (!tag_ok)
+        continue;
+    }
+    out_ids[found++] = n->id;
+  }
+  return found;
+}
+
+uint64_t studio_pick_overlap_next(Studio *s, MtVec2 world_pos) {
+  if (!s)
+    return 0;
+  uint64_t hits[64];
+  int hcount = 0;
+  for (size_t i = 0; i < s->app.scene.count && hcount < 64; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->visible)
+      continue;
+    const float hx = fabsf(n->transform.scale.x) * 0.5f;
+    const float hy = fabsf(n->transform.scale.y) * 0.5f;
+    if (fabsf(world_pos.x - n->transform.translation.x) <= hx &&
+        fabsf(world_pos.y - n->transform.translation.y) <= hy) {
+      hits[hcount++] = n->id;
+    }
+  }
+  if (hcount == 0)
+    return 0;
+  const uint64_t pick = hits[s->overlap_cursor % hcount];
+  s->overlap_cursor = (s->overlap_cursor + 1) % hcount;
+  return pick;
+}

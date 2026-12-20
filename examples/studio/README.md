@@ -554,3 +554,19 @@ python3 scripts/studyo-birlestir.py build-gpu/mathot-editor
 (`changed=[1,2,3,4]`, `field_conflict=(4.0 vs 5.0)`, `keep=4`, `del=3`,
 `cancel_bytes=unchanged`, birleşik sahneler yeni süreçte editörde
 açıldı). Windows sınanmadı.
+
+## Kalabalık sahnede katman ve seçim kontrolü
+
+#75 ile 1000 nesneli sahnede ad ve etiketle arama, kilitli katmanda
+taşıma/silme engeli, tek katman (`solo`) ve önceki görünürlüğe dönüş,
+örtüşen nesneleri sırayla seçme ve `<sahne>.layers` (`mathot-layers-v1`)
+kalıcı katman kaydı desteklenir.
+
+```sh
+python3 scripts/studyo-katman.py build-gpu/mathot-editor
+```
+
+[Katman testi](layers_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+Mesa llvmpipe ile geçti (`count=1000`, `search=777`, `locked_guard=1`,
+`solo=ok`, `overlap=1,2,3,1`, yeni süreçte `order=0,1,2`, `locks=1,0,0`,
+`vis=1,1,0`). Windows sınanmadı.

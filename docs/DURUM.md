@@ -4,12 +4,22 @@
 
 ## Sıradaki iş
 
-[#75 · Kalabalık sahnelerde katmanları ve seçimi yönet](https://github.com/bigsidechannel/mathot/issues/75)
-kapsamında. Önkoşul [#73](https://github.com/bigsidechannel/mathot/issues/73)
-kullanıcı onayıyla kapatıldı. Sıradaki adımda 1000 nesnede ad ve
-etiketle arama, kilitli katmanda taşıma/silme engeli, tek katman (solo)
-ve önceki görünürlüğe dönüş, örtüşen nesneleri sırayla seçme ve yeniden
-açınca katman sırası/kilit korunumu doğrulanacak.
+[#76 · Görsel atlasını bağlantıları koruyarak yeniden içe aktar](https://github.com/bigsidechannel/mathot/issues/76)
+kapsamında. Sıradaki adımda ızgara+kenar boşluğuyla kare ayırma, kare
+başına dönme merkezi (pivot), atlas sırası değişince animasyon kare
+kimliği koruma, silinen kareye bağlı klipleri listeleme ve hatalı
+aktarımda geri alma/önceki görüntü karşılaştırması eklenecek.
+
+## Kaynak ağacı · #75
+
+[Kalabalık sahnede katman ve seçim kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. 1000 nesnede ad+etiket araması (`search=777`), kilitli katmanda
+taşıma/silme engeli (`locked_guard=1`), tek katman solo ve önceki
+görünürlüğe dönüş (`1,1,0`), örtüşen nesneleri sırayla seçme
+(`1,2,3,1`) ve yeni süreçte `.layers` sırası/kilitleri (`order=0,1,2`,
+`locks=1,0,0`) doğrulandı. Windows sınanmadı. Genel C23 API değişmediği
+için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #74
 
