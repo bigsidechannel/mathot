@@ -96,8 +96,11 @@ ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 12 (uzamsal ses/DSP,
 
 [1.18.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.18.0)
 ile görsel 2D editör masaüstü uygulaması (`mathot-editor`, `examples/editor.c`)
-ve grafikten bağımsız oturum API'si (`editor_app.h`) eklendi. Sıradaki adım
-Yörünge Lab `v1.0.0` ve 3B Vulkan çizici (`v1.19.0`).
+ve grafikten bağımsız oturum API'si (`editor_app.h`) eklendi.
+
+[1.19.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.19.0)
+ile 3B çizim hattı (`render3.h`: PBR ışıklandırma, Z-buffer, arka yüz budaması)
+ve Vulkan 3B PBR küp demosu (`mathot-cube3d`, `examples/cube3d.c`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

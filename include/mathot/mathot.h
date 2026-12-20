@@ -21,6 +21,7 @@
 #include <mathot/particles2.h>
 #include <mathot/physics2.h>
 #include <mathot/physics3.h>
+#include <mathot/render3.h>
 #include <mathot/save.h>
 #include <mathot/scene3.h>
 #include <mathot/script_vm.h>

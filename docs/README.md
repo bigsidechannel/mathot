@@ -32,6 +32,7 @@
 | 3B vektör, dörtlü, 4x4 matris ve kamera nasıl çalışır? | [math3 modülü](../src/math3/README.md) |
 | 3B AABB/küre çarpışmaları ve ışın izleme nasıl çalışır? | [physics3 modülü](../src/physics3/README.md) |
 | 3B sahne hiyerarşisi, PBR ve glTF incelemesi nasıl çalışır? | [scene3 modülü](../src/scene3/README.md) |
+| 3B üçgen ağı, Z-buffer ve PBR çizimi nasıl çalışır? | [render3 modülü](../src/render3/README.md) |
 | Uzamsal ses panning, mikser ve DSP filtresi nasıl çalışır? | [audio_dsp modülü](../src/audio_dsp/README.md) |
 | Çalışma zamanı çoklu dil (i18n) nasıl çalışır? | [i18n modülü](../src/i18n/README.md) |
 | Erişilebilirlik profili ve renk körlüğü dönüşümü nasıl çalışır? | [accessibility modülü](../src/accessibility/README.md) |

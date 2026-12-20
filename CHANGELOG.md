@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.19.0 — 2026-12-20
+
+3B çizim hattı (`render3.h`) ve Vulkan 3B PBR küp demosu (`mathot-cube3d`,
+`examples/cube3d.c`) eklendi. Hazır birim küp ağı (`mt_mesh3_unit_cube`),
+yönlü PBR yüzey gölgeleme (`mt_pbr_shade`), arka yüz budaması ve Z-buffer
+derinlik testiyle 3B sahne çizimi (`mt_render3_clear`, `mt_render3_draw_mesh`)
+sağlanır. 1.x genel API sözleşmesi korundu.
+
 ## 1.18.0 — 2026-12-20
 
 Görsel 2D editör masaüstü uygulaması (`mathot-editor`) ve grafikten bağımsız
