@@ -1,5 +1,7 @@
 # Tekrarı önleme
 
+- #85 kapsamında paketleyici ve teslim testi aynı zorunlu dosyayı atlıyordu. Derleme dizininden bir uygulamayı eksilterek paketlemeyi sına ve temiz arşivdeki ikiliyi ayrı süreçte çalıştır.
+
 - Başlatıcı dizin değiştirmeden göreli proje yolunu çözmelidir. Mutlak yollarla çalışan teslim testi bu hatayı gizledi. Başka dizinden boşluklu yol ve ayrı proje adıyla argümanları denetle (#84).
 
 - Yapılandırma ile gerçek erişimi ayır. GitHub erişimini ve yerel Git

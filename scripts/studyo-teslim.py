@@ -26,6 +26,21 @@ with tempfile.TemporaryDirectory() as root_str:
     clean = root / "temiz-kurulum"
     clean.mkdir()
 
+    # Eksik derleme, kullanılabilir bir dağıtım gibi paketlenmemeli.
+    incomplete = root / "eksik"
+    incomplete.mkdir()
+    for name in ("mathot-editor", "mathot-cube3d", "mathot-arcade", "editor-data"):
+        (incomplete / name).symlink_to(build_dir / name)
+    for case in ("eksik", "çalıştırılamaz"):
+        if case == "çalıştırılamaz":
+            (incomplete / "mathot-player").touch(mode=0o644)
+        failed = subprocess.run(
+            ["bash", repo / "scripts/paketle-uygulamalar.sh", incomplete, dist],
+            capture_output=True, text=True, timeout=60,
+        )
+        if not failed.returncode or "mathot-player" not in failed.stderr or any(dist.glob("*.tar.gz")):
+            raise RuntimeError(f"Oynatıcı {case} iken paketleme denetimi başarısız")
+
     # 1. Linux hazır editör uygulamasını SDK ve GPU testlerinden ayrı paketle
     subprocess.run(
         ["bash", repo / "scripts/paketle-uygulamalar.sh", build_dir, dist],
@@ -48,9 +63,14 @@ with tempfile.TemporaryDirectory() as root_str:
         if (app_dir / forbidden).exists():
             raise RuntimeError(f"SDK/test dosyası editör arşivine sızmış: {forbidden}")
 
-    ldd = subprocess.run(["ldd", app_dir / "mathot-editor"], capture_output=True, text=True, check=True)
-    if "not found" in ldd.stdout:
-        raise RuntimeError(f"Eksik dinamik bağımlılık:\n{ldd.stdout}")
+    for name in ("mathot-editor", "mathot-player"):
+        binary = app_dir / name
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            raise RuntimeError(f"Çalıştırılabilir dosya eksik: {binary}")
+        ldd = subprocess.run(["ldd", binary], capture_output=True, text=True, check=True,
+                             env={**os.environ, "LC_ALL": "C"})
+        if "not found" in ldd.stdout:
+            raise RuntimeError(f"{name} için eksik dinamik bağımlılık:\n{ldd.stdout}")
 
     # Grafik penceresi açmadan başlatıcının ikiliye aktardığı yolları denetle.
     probe = root / "Başlatıcı"
@@ -106,6 +126,14 @@ printf '%s\\n' "$@"
     expected = "max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"
     if expected not in r1.stdout or expected not in r2.stdout:
         raise RuntimeError(f"Örnek akışı eşleşmedi:\n{r1.stdout}\n{r2.stdout}")
+
+    player = subprocess.run(
+        [app_dir / "mathot-player", "--project", proj, "--smoke-frames", "5"],
+        cwd=app_dir, env=env, capture_output=True, text=True, timeout=30,
+    )
+    if player.returncode or "PLAYER_PROJECT_OK" not in player.stdout or "frames=5 " not in player.stdout:
+        raise RuntimeError(f"Oynatıcı projeyi açamadı: {player.stdout} {player.stderr}")
+    print(player.stdout.strip())
 
     # 3. İki ekran ölçeği (1x ve 2x) kontrolü (temiz kurulum ikilisiyle)
     scale_run = subprocess.run(

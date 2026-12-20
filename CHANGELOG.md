@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- Linux Apps paketlemesi bağımsız oynatıcı eksikse veya çalıştırılamıyorsa hata veriyor (#85).
+
 - Linux Apps başlatıcısı göreli proje yollarını komutun çalıştırıldığı dizinde çözüyor (#84).
 
 ## 1.36.0 — 2026-12-20

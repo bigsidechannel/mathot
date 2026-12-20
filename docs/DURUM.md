@@ -4,14 +4,29 @@
 
 ## Sıradaki iş
 
-[#84 Linux başlatıcısında göreli proje yolları](https://github.com/bigsidechannel/mathot/issues/84)
+[#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Kaynak ağacındaki düzeltmenin ana dal CI sonucunu doğrula. Sonrasında
-onaylı yeni iş yok. Yayımlanan v1.36.0 Linux Apps arşivinin SHA-256
+Önce mevcut yerel editör ve oynatıcı değişikliklerini ana dalla karşılaştır.
+Aynı projede Oynat ve bağımsız oyunda hedefe ulaşmayı sınayarak başla.
+#47 sahne sınaması proje kurallarını kapsamıyor.
+
+## Kaynak ağacı · [#85](https://github.com/bigsidechannel/mathot/issues/85)
+
+Fedora 45 X11 Release, Vulkan llvmpipe, sanal ses. Eski paketleyici
+oynatıcı eksikken arşiv üretti. Yeni teslim kontrolü eksik ve yürütme
+izni olmayan dosyaları reddetti. Temiz arşivde iki uygulamanın bağımlılık
+denetimi, iki ölçek ve [oynatıcı kontrolü](../examples/studio/README.md)
+geçti (2 nesne, 4 kural, 5 kare). Ayrı oyun paketinde eksik veri çıkış
+kodu 3 oldu. Windows ve etkileşimli oyun eşliği sınanmadı. Paketleme
+düzeltmesi yama düzeyinde. Yeni yayın olmadığı için sürüm 1.36.0 kaldı.
+
+Yayımlanan v1.36.0 Linux Apps arşivinin SHA-256
 özeti doğrulandı. Arşivde mathot-player yok ve --new-project denemesinde
 proje oluşmadı. #67 teslim testi yeni kaynak ağacına aittir.
 
 ## Kaynak ağacı · #84
+
+[5e9a01f ana dal kontrolleri](https://github.com/bigsidechannel/mathot/actions/runs/50677202462) geçti ve iş kapandı.
 
 Fedora 45 X11 Release, Vulkan llvmpipe, sanal ses. e43bcbd temiz
 derlemesinde proje paket altında oluşuyordu. Düzeltilen başlatıcıyla

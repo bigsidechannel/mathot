@@ -12,6 +12,15 @@ aç. Fedora x86-64 üzerinde SDL3 3.4.22 ve Vulkan 1.3 ile sınandı.
 
 ## Kaynak ağacından üretilen Linux paketi
 
+Linux Apps derlemesinde mathot-editor, mathot-player, mathot-cube3d
+ve mathot-arcade çalıştırılabilir olmalı. Paket dizininde
+`./mathot-player --project "/tam/yol/İlk Proje"` ile kayıtlı projeyi aç.
+`python3 scripts/studyo-teslim.py build-gpu` eksik oynatıcıyı ve
+çalıştırma iznini sınar. Temiz arşivde editörün test kipinde ürettiği
+projeyi ayrı oynatıcı sürecinde beş kare çalıştırır. Oyun davranışını
+karşılaştırmak için [#86](https://github.com/bigsidechannel/mathot/issues/86)
+ayrıca izlenir.
+
 Aşağıdaki proje komutları için güncel kaynaktan üretilen Apps paketini
 kullan. Yayımlanmış v1.36.0 Linux Apps paketinde bağımsız oynatıcı yok.
 Yeni pakette göreli yollar komutu çalıştırdığın dizinden başlar.

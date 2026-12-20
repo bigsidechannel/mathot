@@ -6,22 +6,22 @@ VER="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 BUILD="${1:-$ROOT/build-gpu}"
 OUT_DIR="${2:-$ROOT/dist}"
 
-if [[ ! -x "$BUILD/mathot-editor" || ! -x "$BUILD/mathot-cube3d" || ! -x "$BUILD/mathot-arcade" ]]; then
-  echo "Hata: $BUILD icinde mathot-editor, mathot-cube3d ve mathot-arcade bulunamadi." >&2
-  exit 1
-fi
+apps=(mathot-editor mathot-player mathot-cube3d mathot-arcade)
+for app in "${apps[@]}"; do
+  if [[ ! -f "$BUILD/$app" || ! -x "$BUILD/$app" ]]; then
+    echo "Hata: $BUILD/$app eksik veya çalıştırılamıyor." >&2
+    exit 1
+  fi
+done
 
 mkdir -p "$OUT_DIR"
 STAGE="$(mktemp -d)"
 PKG="mathot-${VER}-Apps-Linux-x86_64"
 mkdir -p "$STAGE/$PKG"
-cp "$BUILD/mathot-editor" "$STAGE/$PKG/"
-if [[ -x "$BUILD/mathot-player" ]]; then
-  cp "$BUILD/mathot-player" "$STAGE/$PKG/"
-fi
+for app in "${apps[@]}"; do
+  cp "$BUILD/$app" "$STAGE/$PKG/"
+done
 cp -R "$BUILD/editor-data" "$STAGE/$PKG/"
-cp "$BUILD/mathot-cube3d" "$STAGE/$PKG/"
-cp "$BUILD/mathot-arcade" "$STAGE/$PKG/"
 mkdir -p "$STAGE/$PKG/LICENSES"
 cp "$ROOT/third_party/README.md" "$STAGE/$PKG/LICENSES/third_party.md"
 if [[ -f "$ROOT/LICENSE" ]]; then
@@ -58,8 +58,9 @@ cat > "$STAGE/$PKG/README.txt" <<EOF
 mathot ${VER} Son Kullanici Uygulamalari (Linux x86_64)
 - ./editor.sh     : Görsel 2D editör (SDL3 3.4.22 + Vulkan 1.3)
   Sahneye bir resim sürükleyin. S ile kaydedin, L ile açın.
-  Kayıt yalnız sahne nesnelerini içerir. editor-data klasörünü koruyun.
+  editor-data klasörünü koruyun.
   https://github.com/bigsidechannel/mathot/blob/v${VER}/examples/studio/README.md
+- ./mathot-player --project "/tam/yol/İlk Proje" ile proje klasörünü açın.
 - ./mathot-cube3d  : 3B PBR Kup Demosu (SDL3 + Vulkan 1.3)
 - ./mathot-arcade  : Star Hopper 2D Ornek Oyun (SDL3 + Vulkan 1.3)
 EOF
