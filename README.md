@@ -27,13 +27,13 @@ açabilirsin. `fps` komutu kare süresi, FPS ve çizim sayısını gösterir.
 
 ## Sürüm ve platform doğrulaması
 
-0.9.0, isteğe bağlı tuş tekrarı ve ses kapalı paket düzeltmesini içerir.
+1.0.0 ile [C23 kaynak uyumluluğu taahhüdü](docs/API.md) başlar.
 Hazır Linux ve Windows arşivleri çekirdek, dosya, sahne ve ses desteği sunar.
 Grafik için kaynak derlemesi gerekir. Linux'ta NVIDIA ve llvmpipe,
 Windows'ta llvmpipe ile [grafik testleri](docs/GRAFIK.md) yapıldı.
 [Windows fiziksel GPU doğrulaması](docs/WINDOWS_GPU.md) açık.
 
-[Kurulum ve geçiş](docs/DAGITIM.md) · [Bağımsız C23 örneği](examples/consumer/README.md) · [Sürüm dosyaları](https://github.com/bigsidechannel/mathot/releases/tag/v0.9.0)
+[Kurulum ve geçiş](docs/DAGITIM.md) · [Bağımsız C23 örneği](examples/consumer/README.md) · [Sürüm dosyaları](https://github.com/bigsidechannel/mathot/releases/tag/v1.0.0)
 
 ## Derleme ve doğrulama
 

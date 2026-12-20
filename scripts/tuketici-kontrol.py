@@ -11,6 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("build", type=Path)
 parser.add_argument("--cc", required=True)
 parser.add_argument("--config", default="Release")
+parser.add_argument("--migration", action="store_true",
+                    help="Önceki tüketicileri Git geçmişinden alıp yeni arşivle sına.")
 args = parser.parse_args()
 build = args.build.resolve()
 root = Path(__file__).resolve().parents[1]
@@ -29,29 +31,79 @@ with tempfile.TemporaryDirectory() as tmp:
         if root.as_posix() in text or "_deps/" in text:
             sys.exit(f"Yerel yol sızıntısı {file}")
     share = prefix / "share/mathot"
-    source = work / "consumer"
-    shutil.copytree(share / "consumer", source)
-    settings = ["cmake", "-G", "Ninja", "-S", source, f"-Dmathot_DIR={package}",
-                f"-DCMAKE_C_COMPILER={args.cc}", f"-DCMAKE_BUILD_TYPE={args.config}"]
-    binary = work / "bin"
-    subprocess.run([*settings, "-B", binary], check=True)
-    subprocess.run(["cmake", "--build", binary], check=True)
-    subprocess.run(["ctest", "--test-dir", binary, "--output-on-failure"], check=True)
     media = work / "sample.pak"
     subprocess.run([sys.executable, share / "tools/pack.py", root / "tests/fixtures", media], check=True)
-    exe = binary / ("consumer.exe" if sys.platform == "win32" else "consumer")
-    lines = subprocess.check_output([exe, media], cwd=work, text=True).splitlines()
     expected = [f"mathot {version}"]
     for opt in ("GRAPHICS", "AUDIO", "FILES"):
         if f"MATHOT_{opt}:BOOL=ON" in cache:
             expected.append(opt.lower())
-    if lines != expected:
-        sys.exit(f"Beklenen {expected}, alınan {lines}")
+
+    def configure(source, binary):
+        return ["cmake", "-G", "Ninja", "-S", source, "-B", binary,
+                f"-Dmathot_DIR={package}", f"-DCMAKE_C_COMPILER={args.cc}",
+                f"-DCMAKE_BUILD_TYPE={args.config}"]
+
+    def verify(source, binary):
+        subprocess.run(configure(source, binary), check=True)
+        subprocess.run(["cmake", "--build", binary], check=True)
+        subprocess.run(["ctest", "--test-dir", binary, "--output-on-failure",
+                        "--no-tests=error"], check=True)
+        exe = binary / ("consumer.exe" if sys.platform == "win32" else "consumer")
+        lines = subprocess.check_output([exe, media], cwd=work, text=True).splitlines()
+        if lines != expected:
+            sys.exit(f"Beklenen {expected}, alınan {lines}")
+
+    def reject(source, requested):
+        result = subprocess.run(configure(source, work / f"reject-{requested}"),
+                                text=True, capture_output=True)
+        if not result.returncode or requested not in result.stderr or "mathotConfig.cmake" not in result.stderr:
+            sys.exit(f"Sürüm reddi doğrulanamadı ({requested})\n{result.stderr}")
+
+    source = work / "consumer"
+    shutil.copytree(share / "consumer", source)
+    verify(source, work / "bin")
     cmake_file = source / "CMakeLists.txt"
     cmake_file.write_text(cmake_file.read_text().replace(f"required_version {version}",
                                                         "required_version 99.0.0"))
-    rejected = subprocess.run([*settings, "-B", work / "wrong"], text=True, capture_output=True)
-    if not rejected.returncode or "99.0.0" not in rejected.stderr:
-        sys.exit("Uyumsuz sürüm reddedilmedi.")
+    reject(source, "99.0.0")
+
+    if args.migration:
+        minimum = work / "minimum"
+        minimum.mkdir()
+        for requested in ("1", "0.9"):
+            (minimum / "CMakeLists.txt").write_text(
+                "cmake_minimum_required(VERSION 3.25)\n"
+                "project(minimum LANGUAGES C)\n"
+                f'find_package(mathot {requested} CONFIG REQUIRED PATHS "${{mathot_DIR}}" NO_DEFAULT_PATH)\n',
+                encoding="utf-8")
+            if requested == "1":
+                subprocess.run(configure(minimum, work / "compatible"), check=True)
+            else:
+                reject(minimum, requested)
+
+        # Etiket taşınsa bile doğrulanmış tüketicinin kaynaklarını kullan.
+        previous = {
+            "0.5.0": "0db8e70822369ec4ce4f0ad6610b79671d06ec6f",
+            "0.7.0": "a60715792ef5acb6e21894667797af043a3348bc",
+            "0.8.0": "97bf44cc1d344e8ada12ee5888372a78318181a6",
+            "0.9.0": "e47206630b57ef6fea28fb8f4645cd032dcdffb7",
+        }
+        for old, commit in previous.items():
+            client = work / f"consumer-{old}"
+            client.mkdir()
+            for name in ("main.c", "CMakeLists.txt"):
+                data = subprocess.check_output(
+                    ["git", "show", f"{commit}:examples/consumer/{name}"], cwd=root)
+                (client / name).write_bytes(data)
+            config = client / "CMakeLists.txt"
+            original = config.read_text(encoding="utf-8")
+            pin = f"set(required_version {old})"
+            if original.count(pin) != 1:
+                sys.exit(f"Beklenmeyen sürüm sabitlemesi {old}")
+            reject(client, old)
+            config.write_text(original.replace(pin, f"set(required_version {version})"),
+                              encoding="utf-8")
+            verify(client, work / f"bin-{old}")
+            print(f"Migration {old} -> {version} OK", expected)
     shutil.copy2(archive, build / archive.name)
-    print(platform.system(), args.config, lines, "99.0.0 reddedildi", archive.name)
+    print(platform.system(), args.config, expected, "99.0.0 reddedildi", archive.name)

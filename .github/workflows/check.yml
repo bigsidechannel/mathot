@@ -16,7 +16,7 @@ jobs:
       - run: python3 scripts/belge-kontrol.py
       - run: sudo apt-get update && sudo apt-get install -y clang-format-18 doxygen
       - run: python3 scripts/api-belgesi.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mathot-api
           path: build-api/html/
@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Linux GCC
         if: runner.os == 'Linux'
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=gcc -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON
@@ -59,7 +60,7 @@ jobs:
       - run: ctest --test-dir build-${{ matrix.preset }} --output-on-failure --no-tests=error
       - name: Linux dağıtım arşivini bağımsız C23 tüketicisiyle doğrula
         if: runner.os == 'Linux' && matrix.preset == 'release'
-        run: python3 scripts/tuketici-kontrol.py build-release --cc gcc
+        run: python3 scripts/tuketici-kontrol.py build-release --migration --cc gcc
       - name: Ses kapalı dosya paketinde iş parçacığı bağımlılığını doğrula
         if: runner.os == 'Linux' && matrix.preset == 'release'
         run: |
@@ -69,8 +70,8 @@ jobs:
           python3 scripts/tuketici-kontrol.py build-files-only --cc gcc
       - name: Windows dağıtım arşivini bağımsız C23 tüketicisiyle doğrula
         if: runner.os == 'Windows' && matrix.preset == 'release'
-        run: python scripts/tuketici-kontrol.py build-release --cc clang
-      - uses: actions/upload-artifact@v4
+        run: python scripts/tuketici-kontrol.py build-release --migration --cc clang
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.preset == 'release'
         with:
           name: mathot-${{ runner.os }}

@@ -2,6 +2,7 @@
 
 | Soru | Belge |
 |---|---|
+| 1.x hangi uyumluluğu sağlar? | [Genel API sözleşmesi](API.md) |
 | Sürümü nasıl kurar, tüketiciyi ve API belgelerini nasıl sınarım? | [Dağıtım ve geçiş](DAGITIM.md) |
 | Oyun geçişinde hangi sınırlar ve sürüm kararı kaydedildi? | [Uyumluluk](YOL_HARITASI.md#uyum) |
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |

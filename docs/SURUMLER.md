@@ -13,7 +13,7 @@ dosyasıdır. Motorun sürümü oyun sürümünden bağımsızdır.
 | 0.2.0 | Yeni işlev veya 0.x döneminde uyumsuz arayüz değişikliği |
 | 1.0.0 | Belgelenmiş genel API için geriye uyumluluk taahhüdü |
 
-1.0 sonrasında uyumsuz API değişikliği ana sayıyı, geriye uyumlu özellik
+[1.x sözleşmesine](API.md) göre uyumsuz API değişikliği ana sayıyı, geriye uyumlu özellik
 orta sayıyı, düzeltme son sayıyı artırır. En yüksek etkili değişiklik
 belirleyicidir. Uyumsuzluk varsa geçiş örneği ver. Her commit, yazım
 düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.

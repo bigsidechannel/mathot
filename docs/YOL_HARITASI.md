@@ -173,7 +173,7 @@ karelik sunum da başarılı oldu.
 | [0.7.0](https://github.com/bigsidechannel/mathot/milestone/7) | [#20](https://github.com/bigsidechannel/mathot/issues/20) (tamamlandı) | 2D çizgi/eğri, Türkçe UTF-8 yazı, hizalı panel ve piksel denetimi |
 | [0.8.0](https://github.com/bigsidechannel/mathot/milestone/8) | [#21](https://github.com/bigsidechannel/mathot/issues/21) (tamamlandı) | Asenkron yükleme, KTX2, bellek ve süre ölçümleri |
 | [0.9.0](https://github.com/bigsidechannel/mathot/milestone/9) | [#22](https://github.com/bigsidechannel/mathot/issues/22), [#23](https://github.com/bigsidechannel/mathot/issues/23) ve [#28](https://github.com/bigsidechannel/mathot/issues/28) (tamamlandı) | Linux GPU matrisi, Windows yazılım sürücüsü, RADV tanısı ve dağıtım regresyonları |
-| [1.0.0](https://github.com/bigsidechannel/mathot/milestone/10) | [#24](https://github.com/bigsidechannel/mathot/issues/24) | Genel API kararlılığı, geçiş ve geriye uyumluluk sözleşmesi |
+| [1.0.0](https://github.com/bigsidechannel/mathot/milestone/10) | [#24](https://github.com/bigsidechannel/mathot/issues/24) (tamamlandı) | [Genel API kararlılığı](API.md), geçiş ve geriye uyumluluk sözleşmesi |
 
 ### Kapsam kararı · 20 Aralık 2026
 

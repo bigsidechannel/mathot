@@ -10,6 +10,17 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Doğrulanmış durum · 20 Aralık 2026
 
+- [1.0.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.0.0)
+  [C23 kaynak uyumluluğu](API.md) taahhüdünü başlatır. Bu nedenle ana
+  sürüm artırıldı. 0.9.0 genel başlıkları korundu. Fedora 45 üzerinde
+  çekirdek 8/8, dosya 15/15, sesli paket 16/16, ASan ve UBSan ayrı ayrı
+  25/25 geçti. X11 NVIDIA ve llvmpipe üzerinde Debug 39/39, Release
+  38/38, Wayland alt kümesi 12/12 geçti. Dört eski örnek yalnızca
+  CMake sürüm seçimi değiştirilerek yeni paketle çalıştı.
+  [#24 geçiş sonuçları](https://github.com/bigsidechannel/mathot/issues/24)
+  Linux ve Windows CI kanıtlarını içerir. Tek bağımsız iş #27 için
+  fiziksel Windows GPU erişimi bekleniyor. Yeni kapsamı kullanıcı belirler.
+
 - [0.9.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.9.0)
   platform denetimleri ve isteğe bağlı tuş tekrarını kapsar. #22, #23,
   #25, #26 ve #28 kapalı. [Dağıtım](DAGITIM.md) ve [ölçümler](GRAFIK.md)
@@ -56,7 +67,7 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
   depoda. Bu bilgisayarda `~/Projects/codex-work`. Oyun prototipi SDL3,
   Cairo ve Vulkan kullanıyor. İlk motor bağlantısı oyun commit’i `b74820c` içinde.
 
-## 0.9.0 sonuçları ve sıradaki iş
+## 0.9.0 sonuçları ve bağımsız donanım testi
 
 [Motor #22](https://github.com/bigsidechannel/mathot/issues/22) tamamlandı.
 [Önkoşul #21](https://github.com/bigsidechannel/mathot/issues/21) ve
@@ -75,8 +86,6 @@ Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
    ve tek basış regresyonu eklendi. [Doku ölçümü #26](https://github.com/bigsidechannel/mathot/issues/26)
    tamamlandı. [Yeniden kullanım](GRAFIK.md) toplam kare medyanını
    iyileştirmedi. Doku API'si ve oyun alt modülü korundu.
-3. 0.9.0 kilometre taşı kapanınca [#24](https://github.com/bigsidechannel/mathot/issues/24)
-   için geriye uyumluluğu ve eski tüketicilerin geçişini doğrula.
 
 **Bağımsız donanım kaydı.** 20 Aralık 2026 tarihli kullanıcı kararıyla
 [Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)

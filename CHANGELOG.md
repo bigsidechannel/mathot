@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+## 1.0.0 — 2026-12-20
+
+#24 C23 kaynak uyumluluğu taahhüdüyle ana sürüm 1 oldu. Genel çağrılar
+0.9.0 ile aynı kaldı. CMake aynı ana sürümde uyumlu paketleri seçebilir.
+Tam sürüm isteyen EXACT çağrıları korunur. Windows fiziksel GPU denemesi
+#27 ile açık.
+
 ## 0.9.0 — 2026-12-20
 
 Yeni isteğe bağlı pencere işlevi nedeniyle orta sürüm artırıldı.
