@@ -22,6 +22,7 @@
 #include <mathot/noise.h>
 #include <mathot/particles2.h>
 #include <mathot/physics2.h>
+#include <mathot/physics2_ext.h>
 #include <mathot/physics3.h>
 #include <mathot/render3.h>
 #include <mathot/save.h>

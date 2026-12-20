@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.28.0 — 2026-12-20
+
+2D fizik genişletmeleri (`include/mathot/physics2_ext.h`) eklendi:
+32-bit çarpışma katmanı/maske filtreleme (`mt_layers_match`), Enter/Stay/Exit
+tetikleyici bölgeleri (`MtTriggerZone2`, `mt_trigger2_init`,
+`mt_trigger2_update`) ve daire-doğru parçası çarpışma sorgusu
+(`mt_collide_circle_segment2`). 1.x genel API sözleşmesi korundu.
+
 ## 1.27.0 — 2026-12-20
 
 Deterministik 2D değer gürültüsü (`mt_noise_value2`), çok katmanlı fBm

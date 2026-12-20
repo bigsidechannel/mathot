@@ -37,9 +37,14 @@ if (mt_stepper2_init(10000000ULL, &stepper) == MT_SUCCESS) {
 }
 ```
 
+## Katmanlar, tetikleyici bölgeler ve doğru parçası (1.28.0)
+
+[Genişletilmiş arayüz](../../include/mathot/physics2_ext.h) 32-bit
+katman/maske eşleşmesini (`mt_layers_match`), AABB tabanlı
+`Enter`/`Stay`/`Exit` tetikleyici bölgelerini (`MtTriggerZone2`) ve
+daire-doğru parçası çarpışma sorgusunu (`mt_collide_circle_segment2`) ekler.
+
 ## Testler
 
-[CTest](../../tests/physics2.c) için `ctest --test-dir build-debug -R physics
---output-on-failure` çalıştır. Ayrık, temas eden, kesişen ve iç içe geçen
-şekilleri, sınır durumlarını ve farklı kare aralıklarındaki hareket
-eşitliğini doğrular.
+[CTest](../../tests/physics2.c) ve [genişletme testi](../../tests/physics2_ext.c)
+için `ctest --test-dir build-debug -R physics --output-on-failure` çalıştır.

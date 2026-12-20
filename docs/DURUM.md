@@ -136,6 +136,11 @@ sarsıntılı `MtCameraRig2` (`tween.h`) eklendi.
 [1.27.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.27.0)
 ile deterministik 2D değer gürültüsü, çok katmanlı fBm ve prosedürel RGBA8
 doku üreticileri (`noise.h`) eklendi.
+
+[1.28.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.28.0)
+ile 2D çarpışma katmanı/maskesi (`mt_layers_match`), Enter/Stay/Exit
+tetikleyici bölgeleri (`MtTriggerZone2`) ve daire-doğru parçası çarpışması
+(`mt_collide_circle_segment2`, `physics2_ext.h`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.
