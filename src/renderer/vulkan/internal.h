@@ -52,6 +52,7 @@ typedef struct {
   const VkPipelineVertexInputStateCreateInfo *input;
   MtShaderCode vertex, fragment;
   bool blend;
+  bool cull_back;
 } MtPipelineSpec;
 
 struct MtRenderer {
@@ -64,6 +65,14 @@ struct MtRenderer {
   MtGpuTexture white_texture;
   VkPipelineLayout effect_layout;
   VkPipeline effect;
+  VkPipelineLayout mesh3_layout;
+  VkPipeline mesh3_pipeline;
+  VkFormat mesh3_format;
+  MtGpuBuffer mesh3_vb;
+  MtGpuBuffer mesh3_ib;
+  void *mesh3_jobs;
+  uint32_t mesh3_count;
+  uint32_t mesh3_capacity;
   char *watch_path;
   void *watch_data;
   size_t watch_bytes;
@@ -109,6 +118,9 @@ MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
                         VkPipeline *out);
 MtResult mt_vk_prepare_effect(MtRenderer *r);
 void mt_vk_drop_effect(MtRenderer *r);
+MtResult mt_vk_prepare_mesh3(MtRenderer *r);
+void mt_vk_record_mesh3(MtRenderer *r);
+void mt_vk_drop_mesh3(MtRenderer *r);
 MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
                       VkBufferUsageFlags usage, MtGpuBuffer *out);
 void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer);

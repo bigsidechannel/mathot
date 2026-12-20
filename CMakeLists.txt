@@ -151,7 +151,7 @@ if(MATHOT_GRAPHICS)
     41a5897caee36a46d636873a1f6a2518371d4d419cd299d40457e63bde64ecea)
   mathot_module(renderer src/renderer/vulkan/device.c src/renderer/vulkan/present.c
     src/renderer/vulkan/texture.c src/renderer/vulkan/vma.cpp src/renderer/vulkan/shader.c
-    src/renderer/vulkan/sprites.c)
+    src/renderer/vulkan/sprites.c src/renderer/vulkan/mesh3.c)
   include(cmake/Shaders.cmake)
   target_compile_definitions(mathot PUBLIC "$<$<CONFIG:Debug>:MATHOT_DEVELOPER>")
   target_compile_definitions(mathot_renderer PRIVATE "$<$<CONFIG:Debug>:MATHOT_DEVELOPER>"

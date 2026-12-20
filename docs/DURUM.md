@@ -115,6 +115,11 @@ kullanıcı uygulama paketleyici (`scripts/paketle-uygulamalar.sh`) eklendi.
 ile `mathot-editor v3` (sağ tık pan, `L` sahne yükleme, canlı kural/puan
 göstergesi) ve ikinci oynanabilir 2D oyun örneği (`mathot-arcade`,
 `examples/arcade.c`) eklendi.
+
+[1.23.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.23.0)
+ile donanım Vulkan 1.3 3B PBR grafik hattı (`mt_renderer_mesh3`,
+`src/renderer/vulkan/mesh3.c`) eklendi ve `mathot-cube3d` doğrudan GPU 3B
+çizimine geçirildi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

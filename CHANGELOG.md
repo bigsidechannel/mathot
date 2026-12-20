@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.23.0 — 2026-12-20
+
+Donanım hızlandırmalı Vulkan 1.3 3B PBR grafik hattı (`mt_renderer_mesh3`,
+`src/renderer/vulkan/mesh3.c`) eklendi. `mesh3d.vert` ve `mesh3d.frag`
+SPIR-V shader'ları 112 bayt push constant, VMA vertex/index arabelleği ve
+arka yüz budamasıyla doğrudan GPU üzerinde 3B ağları çizer; `mathot-cube3d`
+tam GPU 3B PBR sunumuna geçirildi. 1.x genel API sözleşmesi korundu.
+
 ## 1.22.0 — 2026-12-20
 
 `mathot-editor v3` kullanılabilirlik güncellemesi (`mt_editor_app_pan` ile

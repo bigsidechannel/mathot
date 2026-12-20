@@ -26,30 +26,20 @@ static MtMat4 rot_yx(MtVec2 angles) {
 
 int main(int argc, char **argv) {
   const bool test_mode = (argc == 2 && strcmp(argv[1], "--test") == 0);
-  enum { FB_W = 320, FB_H = 180 };
-
-  uint8_t *rgba = calloc((size_t)FB_W * (size_t)FB_H * 4U, sizeof(uint8_t));
-  float *depth = calloc((size_t)FB_W * (size_t)FB_H, sizeof(float));
-  if (!rgba || !depth) {
-    free(rgba);
-    free(depth);
-    return EXIT_FAILURE;
-  }
-
   MtWindow *win = NULL;
   MtRenderer *ren = NULL;
-  bool ok = mt_window_create((MtWindowConfig){"mathot 3D PBR Cube", 960, 540},
-                             &win) == MT_SUCCESS &&
-            mt_renderer_create(win, &ren) == MT_SUCCESS;
+  bool ok =
+      mt_window_create((MtWindowConfig){"mathot 3D GPU PBR Cube", 960, 540},
+                       &win) == MT_SUCCESS &&
+      mt_renderer_create(win, &ren) == MT_SUCCESS;
 
-  MtRender3Target target = {FB_W, FB_H, rgba, depth};
   const MtMesh3 cube = mt_mesh3_unit_cube();
   const MtCamera3 cam = {
-      .position = {0.0F, 0.3F, 2.8F},
+      .position = {0.0F, 0.35F, 2.8F},
       .target = {0.0F, 0.0F, 0.0F},
       .up = {0.0F, 1.0F, 0.0F},
       .fov_radians = 1.0471975F,
-      .aspect = (float)FB_W / (float)FB_H,
+      .aspect = 960.0F / 540.0F,
       .near_plane = 0.1F,
       .far_plane = 20.0F,
   };
@@ -82,29 +72,12 @@ int main(int argc, char **argv) {
         .light = light,
     };
 
-    MtTexture tex = {0};
-    ok =
-        mt_render3_clear(&target, (MtColor){0.04F, 0.06F, 0.11F, 1.0F}) ==
-            MT_SUCCESS &&
-        mt_render3_draw_mesh(&target, &cam, &cube, &params) == MT_SUCCESS &&
-        mt_texture_create(ren, (MtImage){FB_W, FB_H, rgba}, &tex) == MT_SUCCESS;
-    if (ok) {
-      const MtSprite quad = {
-          .texture = tex,
-          .center = {480.0F, 270.0F},
-          .size = {960.0F, 540.0F},
-          .tint = {1.0F, 1.0F, 1.0F, 1.0F},
-          .screen_space = true,
-      };
-      const MtCamera2 cam2 = {.zoom = 1.0F};
-      ok = mt_renderer_sprites(ren, cam2, &quad, 1U) == MT_SUCCESS &&
-           mt_ui_text(ren, (MtVec2){16.0F, 16.0F}, 2.0F,
-                      "mathot 3D PBR + Vulkan",
-                      (MtColor){0.92F, 0.96F, 1.0F, 1.0F}) == MT_SUCCESS &&
-           mt_renderer_present(ren, (MtColor){0.04F, 0.06F, 0.11F, 1.0F}) ==
-               MT_SUCCESS;
-      mt_texture_release(ren, tex);
-    }
+    ok = mt_renderer_mesh3(ren, &cam, &cube, &params) == MT_SUCCESS &&
+         mt_ui_text(ren, (MtVec2){16.0F, 16.0F}, 2.0F,
+                    "mathot 3D GPU PBR (Vulkan 1.3)",
+                    (MtColor){0.92F, 0.96F, 1.0F, 1.0F}) == MT_SUCCESS &&
+         mt_renderer_present(ren, (MtColor){0.04F, 0.06F, 0.11F, 1.0F}) ==
+             MT_SUCCESS;
 
     if (test_mode && ++frames >= 4U) {
       break;
@@ -114,7 +87,5 @@ int main(int argc, char **argv) {
 
   mt_renderer_destroy(ren);
   mt_window_destroy(win);
-  free(rgba);
-  free(depth);
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

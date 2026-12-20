@@ -268,6 +268,7 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
     vkCmdDraw(r->command, 3, 1, 0, 0);
     r->stats.draw_calls++;
   }
+  mt_vk_record_mesh3(r);
   mt_vk_record_sprites(r);
   vkCmdEndRendering(r->command);
   if (r->capturing) {
@@ -326,6 +327,9 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
   MtResult sprites = mt_vk_prepare_sprites(r);
   if (sprites != MT_SUCCESS)
     return sprites;
+  MtResult mesh3 = mt_vk_prepare_mesh3(r);
+  if (mesh3 != MT_SUCCESS)
+    return mesh3;
   uint32_t index = 0;
   VkResult status = vkAcquireNextImageKHR(r->device, r->swapchain, 100000000,
                                           r->acquired, VK_NULL_HANDLE, &index);

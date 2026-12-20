@@ -83,4 +83,18 @@ MtResult mt_render3_clear(MtRender3Target *target, MtColor clear);
 MtResult mt_render3_draw_mesh(MtRender3Target *target, const MtCamera3 *camera,
                               const MtMesh3 *mesh, const MtDraw3Params *params);
 
+#ifdef MATHOT_HAS_GRAPHICS
+/**
+ * @brief 3B üçgen ağını doğrudan donanım Vulkan 1.3 PBR boru hattıyla
+ * çizim kuyruğuna ekler.
+ * @param renderer Açık Vulkan çizici.
+ * @param camera Geçerli 3B perspektif kamera.
+ * @param mesh Geçerli 3B üçgen ağı.
+ * @param params Model matrisi, PBR malzeme ve yönlü ışık.
+ * @return MT_SUCCESS veya geçersiz girdi/tahsis hatasında ilgili hata kodu.
+ */
+MtResult mt_renderer_mesh3(MtRenderer *renderer, const MtCamera3 *camera,
+                           const MtMesh3 *mesh, const MtDraw3Params *params);
+#endif
+
 #endif
