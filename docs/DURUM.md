@@ -4,9 +4,23 @@
 
 ## Sıradaki iş
 
-Beklemede — Tüm açık GitHub işleri (`#41`–`#83`) tamamlandı ve
-kapatıldı. Yeni dönem hedefleri kullanıcı tarafından tanımlandığında
-çalışma buradan devam eder.
+[#84 Linux başlatıcısında göreli proje yolları](https://github.com/bigsidechannel/mathot/issues/84)
+
+Kaynak ağacındaki düzeltmenin ana dal CI sonucunu doğrula. Sonrasında
+onaylı yeni iş yok. Yayımlanan v1.36.0 Linux Apps arşivinin SHA-256
+özeti doğrulandı. Arşivde mathot-player yok ve --new-project denemesinde
+proje oluşmadı. #67 teslim testi yeni kaynak ağacına aittir.
+
+## Kaynak ağacı · #84
+
+Fedora 45 X11 Release, Vulkan llvmpipe, sanal ses. e43bcbd temiz
+derlemesinde proje paket altında oluşuyordu. Düzeltilen başlatıcıyla
+[oluşturma ve iki ayrı süreçte açma](../examples/studio/README.md)
+geçti. İlk doğrudan açma X11 BadAccess verdi, tekrarda iki yolda da
+sahne erişimi izlendi (strace openat, süreçler timeout ile durduruldu).
+`python3 scripts/studyo-teslim.py <derleme>` geçti (nocode=matched,
+two_scales=ok). Windows sınanmadı. Geriye uyumlu Linux paket düzeltmesi
+yama düzeyinde, ayrı yayın yapılmadığı için VERSION 1.36.0 kaldı.
 
 ## Kaynak ağacı · #83
 

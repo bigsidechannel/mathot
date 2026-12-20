@@ -1,5 +1,7 @@
 # Tekrarı önleme
 
+- Başlatıcı dizin değiştirmeden göreli proje yolunu çözmelidir. Mutlak yollarla çalışan teslim testi bu hatayı gizledi. Başka dizinden boşluklu yol ve ayrı proje adıyla argümanları denetle (#84).
+
 - Yapılandırma ile gerçek erişimi ayır. GitHub erişimini ve yerel Git
   yazma iznini komutun çalışacağı ortamda ayrı doğrula.
 - Grafik denemelerinde işletim sistemini, SDL video sürücüsünü ve Vulkan

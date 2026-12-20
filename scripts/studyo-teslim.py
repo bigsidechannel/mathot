@@ -52,6 +52,29 @@ with tempfile.TemporaryDirectory() as root_str:
     if "not found" in ldd.stdout:
         raise RuntimeError(f"Eksik dinamik bağımlılık:\n{ldd.stdout}")
 
+    # Grafik penceresi açmadan başlatıcının ikiliye aktardığı yolları denetle.
+    probe = root / "Başlatıcı"
+    probe.mkdir()
+    shutil.copy2(app_dir / "editor.sh", probe)
+    binary = probe / "mathot-editor"
+    binary.write_text("""#!/bin/sh
+pwd
+printf '%s\\n' "$@"
+""", encoding="utf-8")
+    binary.chmod(0o755)
+    relative = Path("İlk Proje")
+    scene = relative / "project.mtproj"
+    for params, expected_args in [
+        (["--new-project", relative, "Oyun Adı"], ["--new-project", clean / relative, "Oyun Adı"]),
+        ([scene], [clean / scene]),
+        (["--project", scene], ["--project", clean / scene]),
+        ([clean / scene], [clean / scene]),
+        (["--compact"], ["--compact"]),
+    ]:
+        output = subprocess.check_output([probe / "editor.sh", *params], cwd=clean, text=True)
+        if output.splitlines() != [str(probe), *map(str, expected_args)]:
+            raise RuntimeError(f"Başlatıcı yolu veya argümanları değişti: {output}")
+
     # 2. Kaynak ağacı olmadan boş dizinde aynı örneği oluştur, kaydet, kapat, aç ve oynat
     proj = root / "Temiz Kurulum Ornek"
     env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}

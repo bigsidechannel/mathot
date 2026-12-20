@@ -34,7 +34,23 @@ target=linux-x86_64
 EOF
 cat > "$STAGE/$PKG/editor.sh" <<'SCRIPT'
 #!/usr/bin/env sh
-cd "$(dirname "$0")" || exit 1
+# Proje yollarını paket dizinine geçmeden önce çağıranın dizininde çöz.
+case "${1-}" in
+  --new-project|--project)
+    case "${2-}" in
+      ""|/*) ;;
+      *)
+        option=$1
+        project=$PWD/$2
+        shift 2
+        set -- "$option" "$project" "$@"
+        ;;
+    esac
+    ;;
+  /*) ;;
+  *.[mM][tT][pP][rR][oO][jJ]) [ "$#" -ne 1 ] || set -- "$PWD/$1" ;;
+esac
+CDPATH='' cd "$(dirname "$0")" || exit 1
 exec ./mathot-editor "$@"
 SCRIPT
 chmod +x "$STAGE/$PKG/editor.sh"

@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- Linux Apps başlatıcısı göreli proje yollarını komutun çalıştırıldığı dizinde çözüyor (#84).
+
 ## 1.36.0 — 2026-12-20
 
 #61 Tuvalde seçim ve dar yerleşim düzeltildi. #62 Türkçe 2D

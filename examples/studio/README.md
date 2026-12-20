@@ -10,6 +10,22 @@ aç. Fedora x86-64 üzerinde SDL3 3.4.22 ve Vulkan 1.3 ile sınandı.
 
 [960 × 660 görünümü](../../docs/editor-compact.png) · [1.35.0 görünümü](../../docs/editor-before.png)
 
+## Kaynak ağacından üretilen Linux paketi
+
+Aşağıdaki proje komutları için güncel kaynaktan üretilen Apps paketini
+kullan. Yayımlanmış v1.36.0 Linux Apps paketinde bağımsız oynatıcı yok.
+Yeni pakette göreli yollar komutu çalıştırdığın dizinden başlar.
+Boş bir çalışma dizininde her komuttan sonra editörü kapat.
+
+```sh
+/paket/editor.sh --new-project "İlk Proje" "Oyun Adı"
+/paket/editor.sh "İlk Proje/project.mtproj"
+/paket/editor.sh --project "İlk Proje/project.mtproj"
+```
+
+İki açılışta da çalışma dizinindeki `İlk Proje/scenes/main.mtscene`
+okunur. Başlatıcı uygulama verilerini paket dizininden yükler.
+
 ## İlk sahnen
 
 1. Gezgin'i tuvalde sürükle. Ağacın göz simgesi nesneyi gizler.
