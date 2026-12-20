@@ -4,12 +4,23 @@
 
 ## Sıradaki iş
 
-[#69 · Editörde klavye erişimini ve ekran ölçeklendirmesini tamamla](https://github.com/bigsidechannel/mathot/issues/69)
-kapsamında. Önkoşul [#68](https://github.com/bigsidechannel/mathot/issues/68).
-Sıradaki adımda fare kullanmadan nesne seçme, yeniden adlandırma,
-özellik değiştirme, geri alma ve kaydetme ile `%100` ve `%200` ölçekte
-Türkçe metinler, tıklama sınırları ve renk dışı hata işaretleri
-doğrulanacak.
+[#70 · Çoklu seçim ve hizalamayı tek işlem olarak geri al](https://github.com/bigsidechannel/mathot/issues/70)
+kapsamında. Önkoşullar [#69](https://github.com/bigsidechannel/mathot/issues/69)
+ve [#44](https://github.com/bigsidechannel/mathot/issues/44).
+Sıradaki adımda kutuyla çoklu seçim, seçime ekleme/çıkarma, kilitli ve
+gizli nesneler için kural, kaydırılmış/yakınlaştırılmış sahnede
+hizalama, grup taşıma ve tek işlemde geri alma/yineleme eklenecek.
+
+## Kaynak ağacı · #69
+
+[Klavye erişimi ve ekran ölçeklendirme kontrolü](../examples/studio/README.md)
+Fedora 45 Wayland (geçici Mutter oturumu) üzerinde NVIDIA RTX 5070
+Laptop ve Mesa llvmpipe ile geçti. Fare kullanmadan `Down` → `F2`
+(`Şehir_Öncü`) → `F3` (`3.25`) → `Z` → `S` akışı her adımda görünür
+odak çerçevesiyle (`212×30`) tamamlandı; `%100` (`1360×824`) ve `%200`
+(`2720×1648`) ölçeklerde Türkçe glifler, tıklama sınırları (`hits=42`)
+ve renk dışı `! Eksik` hata işareti (`non_color_err=1`) doğrulandı.
+Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #68
 

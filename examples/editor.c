@@ -1321,6 +1321,40 @@ static bool key(Studio *s, SDL_Keycode code) {
   case SDLK_F:
     frame_scene(s);
     break;
+  case SDLK_DOWN:
+  case SDLK_TAB:
+    if (!s->app.playing && s->app.scene.count > 0) {
+      s->app.selected = s->app.selected < s->app.scene.count
+                            ? (s->app.selected + 1) % s->app.scene.count
+                            : 0;
+    }
+    break;
+  case SDLK_UP:
+    if (!s->app.playing && s->app.scene.count > 0) {
+      s->app.selected =
+          s->app.selected < s->app.scene.count && s->app.selected > 0
+              ? s->app.selected - 1
+              : s->app.scene.count - 1;
+    }
+    break;
+  case SDLK_F2:
+    if (!s->app.playing && selection(s)) {
+      s->picking_parent = false;
+      s->input[0] = '\0';
+      s->edit_field = -1;
+      s->editing = true;
+      (void)SDL_StartTextInput(s->window);
+    }
+    break;
+  case SDLK_F3:
+    if (!s->app.playing && selection(s)) {
+      s->picking_parent = false;
+      s->input[0] = '\0';
+      s->edit_field = 0;
+      s->editing = true;
+      (void)SDL_StartTextInput(s->window);
+    }
+    break;
   case SDLK_F8:
     studio_layout_reset(s);
     if (s->layout_cfg_path[0])
@@ -1620,6 +1654,12 @@ int main(int argc, char **argv) {
     layout_mode = 2;
   else if (argc == 3 && strcmp(argv[1], "--test-layout-corrupt") == 0)
     layout_mode = 3;
+  const bool a11y_test = argc == 4 && strcmp(argv[1], "--test-a11y") == 0;
+  if (a11y_test) {
+    if (strcmp(argv[2], "1") && strcmp(argv[2], "2"))
+      return EXIT_FAILURE;
+    scale = argv[2][0] - '0';
+  }
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1645,7 +1685,7 @@ int main(int argc, char **argv) {
                                  &s.particles) == MT_SUCCESS &&
             mt_window_create_internal(
                 (MtWindowConfig){"mathot   ·   2D Editör", width, height},
-                placement, &window) == MT_SUCCESS &&
+                placement || a11y_test, &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
   if (ok) {
     dialog_event_type = SDL_RegisterEvents(1);
@@ -1829,6 +1869,13 @@ int main(int argc, char **argv) {
       if (++frames == 4)
         break;
     }
+    if (a11y_test && ok) {
+      ok = studio_check_a11y(&s, frames, argv[3], scale);
+      if (!ok)
+        SDL_SetError("Erişilebilirlik adımı %d başarısız", frames);
+      if (++frames == 9)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1853,7 +1900,8 @@ int main(int argc, char **argv) {
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < (nocode_play ? 3 : 4)) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
-      (layout_mode > 0 && frames < 4) || (test && frames < 5))
+      (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

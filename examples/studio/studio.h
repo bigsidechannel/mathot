@@ -167,6 +167,8 @@ typedef struct {
   float panel_left_w, panel_right_w, panel_bottom_h;
   bool layout_custom, layout_overflow;
   char layout_cfg_path[1024];
+  MtRect focus_rect;
+  bool focus_visible, non_color_error_drawn;
 } Studio;
 
 bool studio_load(Studio *s);
@@ -219,6 +221,7 @@ void studio_layout_reset(Studio *s);
 bool studio_layout_save(const Studio *s, const char *path);
 int studio_layout_load(Studio *s, const char *path);
 bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode);
+bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);

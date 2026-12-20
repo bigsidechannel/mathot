@@ -178,9 +178,13 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
                               1) != MT_SUCCESS)
         s->ok = false;
     } else {
-      box(s, area(center.x - size.x / 2, center.y - size.y / 2, size.x, size.y),
-          0x973b65);
-      label(s, center.x - 14, center.y, 1, LIGHT, "Eksik", 40);
+      const MtRect miss =
+          area(center.x - size.x / 2, center.y - size.y / 2, size.x, size.y);
+      box(s, miss, 0x973b65);
+      box(s, area(miss.x, miss.y, miss.width, 2), LIGHT);
+      box(s, area(miss.x, miss.y + miss.height - 2, miss.width, 2), LIGHT);
+      label(s, center.x - 22, center.y, 1, LIGHT, "! Eksik", 56);
+      s->non_color_error_drawn = true;
     }
   }
   if (a->playing) {
@@ -213,6 +217,8 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
 
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect v) {
   s->hit_count = 0;
+  s->focus_visible = false;
+  s->non_color_error_drawn = false;
   s->ok = true;
   viewport_scene(s, scene, v, false);
   return s->ok;
@@ -346,6 +352,13 @@ static void tree(Studio *s, MtEditorScene *scene) {
     bool selected = (size_t)i == s->app.selected;
     if (selected || hover)
       pill(s, item, selected ? SELECTED : HOVER);
+    if (selected) {
+      box(s, area(item.x, item.y, item.width, 2), ACCENT);
+      box(s, area(item.x, item.y + item.height - 2, item.width, 2), ACCENT);
+      box(s, area(item.x, item.y, 2, item.height), ACCENT);
+      s->focus_rect = item;
+      s->focus_visible = true;
+    }
     if (depth > 0) {
       box(s, area(13 + indent - 8, y + 4, 1, 14), LINE);
       box(s, area(13 + indent - 8, y + 17, 7, 1), LINE);
@@ -671,6 +684,8 @@ static void prompt_dialog(Studio *s) {
 
 bool studio_draw(Studio *s) {
   s->hit_count = 0;
+  s->focus_visible = false;
+  s->non_color_error_drawn = false;
   s->ok = true;
   MtEditorScene *scene =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;

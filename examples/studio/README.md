@@ -436,3 +436,20 @@ python3 scripts/studyo-duzen.py build-gpu/mathot-editor
 Mesa llvmpipe ile geçti (`lw=260 rw=310 vw=790 vh=530 sel=2 focus=1`,
 `960×660` taşma ve bozuk dosyada `F8` ile `vw=519 vh=364` varsayılana
 dönüş). Windows sınanmadı.
+
+## Klavye erişimi ve ekran ölçeklendirme kontrolü
+
+#69 ile fare kullanmadan `Down`/`Up`/`Tab` ile nesne seçme, `F2` ile
+yeniden adlandırma, `F3` ile sayısal özellik düzenleme, `Z` ile geri
+alma ve `S` ile kaydetme desteklenir; her adımda yüksek kontrastlı odak
+çerçevesi görünür kalır ve eksik varlıklar renkten bağımsız `! Eksik`
+işaretiyle gösterilir.
+
+```sh
+python3 scripts/studyo-erisim.py build-gpu/mathot-editor
+```
+
+[Erişilebilirlik testi](a11y_test.c) Fedora 45 Wayland (geçici Mutter
+oturumu) üzerinde RTX 5070 Laptop ve Mesa llvmpipe ile `%100`
+(`1360×824`) ve `%200` (`2720×1648`) ölçeklerinde geçti (`name=Şehir_Öncü`,
+`focus=212×30`, `non_color_err=1`, `hits=42`). Windows sınanmadı.
