@@ -29,11 +29,16 @@ with tempfile.TemporaryDirectory() as root_str:
         proj = root / f"sahne_{count}"
         run = subprocess.run(
             [editor, "--test-perf", proj, str(count)],
+            cwd=editor.parent,
             capture_output=True,
             text=True,
-            check=True,
             timeout=60,
         )
+        if run.returncode != 0:
+            raise RuntimeError(
+                f"mathot-editor --test-perf başarısız (rc={run.returncode}):\n"
+                f"STDOUT: {run.stdout}\nSTDERR: {run.stderr}"
+            )
         m = re.search(
             r"PERF_OK nodes=(\d+) open_ms=([\d.]+) select_ms=([\d.]+) "
             r"save_ms=([\d.]+) frame_p50_ms=([\d.]+) frame_p95_ms=([\d.]+) rss_mb=([\d.]+)",

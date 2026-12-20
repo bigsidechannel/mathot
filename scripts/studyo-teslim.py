@@ -1,0 +1,129 @@
+"""#67: Temiz kurulum editör arşivinden bağımlılık, lisans, örnek akışı ve iki ölçek testi."""
+import argparse
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+p = argparse.ArgumentParser()
+p.add_argument("build_dir")
+p.add_argument("--win-cross-dir", default="")
+p.add_argument("--win-sdl-dll", default="")
+args = p.parse_args()
+
+repo = Path(__file__).resolve().parents[1]
+build_dir = Path(args.build_dir).resolve()
+version = (repo / "VERSION").read_text(encoding="utf-8").strip()
+fixtures = repo / "tests/fixtures"
+
+with tempfile.TemporaryDirectory() as root_str:
+    root = Path(root_str)
+    dist = root / "dist"
+    clean = root / "temiz-kurulum"
+    clean.mkdir()
+
+    # 1. Linux hazır editör uygulamasını SDK ve GPU testlerinden ayrı paketle
+    subprocess.run(
+        ["bash", repo / "scripts/paketle-uygulamalar.sh", build_dir, dist],
+        check=True,
+        timeout=60,
+    )
+    archive = dist / f"mathot-{version}-Apps-Linux-x86_64.tar.gz"
+    if not archive.exists():
+        raise RuntimeError("Linux editör arşivi üretilmedi")
+
+    with tarfile.open(archive, "r:gz") as tf:
+        tf.extractall(clean)
+    app_dir = clean / f"mathot-{version}-Apps-Linux-x86_64"
+
+    # Lisans, sürüm ve bağımlılık kontrolü (SDK/GPU testleri arşivde olmamalı)
+    for rel in ("editor.sh", "mathot-editor", "editor-data", "VERSION.txt", "LICENSES/third_party.md"):
+        if not (app_dir / rel).exists():
+            raise RuntimeError(f"Temiz kurulum öğesi eksik: {rel}")
+    for forbidden in ("include", "libmathot.a", "CTestTestfile.cmake"):
+        if (app_dir / forbidden).exists():
+            raise RuntimeError(f"SDK/test dosyası editör arşivine sızmış: {forbidden}")
+
+    ldd = subprocess.run(["ldd", app_dir / "mathot-editor"], capture_output=True, text=True, check=True)
+    if "not found" in ldd.stdout:
+        raise RuntimeError(f"Eksik dinamik bağımlılık:\n{ldd.stdout}")
+
+    # 2. Kaynak ağacı olmadan boş dizinde aynı örneği oluştur, kaydet, kapat, aç ve oynat
+    proj = root / "Temiz Kurulum Ornek"
+    env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}
+    r1 = subprocess.run(
+        [
+            app_dir / "editor.sh",
+            "--test-nocode-build",
+            proj,
+            fixtures / "images/red.png",
+            fixtures / "images/green.png",
+            fixtures / "audio/tone.wav",
+        ],
+        cwd=clean,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    r2 = subprocess.run(
+        [app_dir / "editor.sh", "--test-nocode-play", proj],
+        cwd=clean,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    expected = "max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"
+    if expected not in r1.stdout or expected not in r2.stdout:
+        raise RuntimeError(f"Örnek akışı eşleşmedi:\n{r1.stdout}\n{r2.stdout}")
+
+    # 3. İki ekran ölçeği (1x ve 2x) kontrolü (temiz kurulum ikilisiyle)
+    scale_run = subprocess.run(
+        [sys.executable, repo / "scripts/studyo-olcek.py", app_dir / "mathot-editor"],
+        cwd=app_dir,
+        env=os.environ,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    scale_ok = scale_run.returncode == 0
+
+    # 4. Windows hazır editör arşivi (SDK ve GPU testlerinden ayrı)
+    win_msg = ""
+    if args.win_cross_dir and args.win_sdl_dll:
+        subprocess.run(
+            [
+                sys.executable,
+                repo / "scripts/paketle-windows-editor.py",
+                "--cross-dir",
+                args.win_cross_dir,
+                "--sdl-dll",
+                args.win_sdl_dll,
+                "--out",
+                dist,
+            ],
+            check=True,
+            timeout=60,
+        )
+        wzip = dist / f"mathot-{version}-Apps-Windows-x86_64.zip"
+        with zipfile.ZipFile(wzip, "r") as zf:
+            names = set(zf.namelist())
+        pref = f"mathot-{version}-Apps-Windows-x86_64/"
+        for rel in ("editor.bat", "mathot-editor.exe", "mathot-player.exe", "SDL3.dll", "VERSION.txt", "LICENSES/third_party.md"):
+            if pref + rel not in names:
+                raise RuntimeError(f"Windows editör arşivinde eksik: {rel}")
+        win_msg = f" win_app={wzip.name}"
+
+    print(
+        f"delivery_ok linux_app={archive.name} nocode=matched "
+        f"two_scales={'ok' if scale_ok else 'skipped'}{win_msg}"
+    )
+    if not scale_ok:
+        raise RuntimeError(f"İki ekran ölçeği kontrolü başarısız:\n{scale_run.stdout}\n{scale_run.stderr}")

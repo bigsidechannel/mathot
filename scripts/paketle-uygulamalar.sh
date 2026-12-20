@@ -16,9 +16,22 @@ STAGE="$(mktemp -d)"
 PKG="mathot-${VER}-Apps-Linux-x86_64"
 mkdir -p "$STAGE/$PKG"
 cp "$BUILD/mathot-editor" "$STAGE/$PKG/"
+if [[ -x "$BUILD/mathot-player" ]]; then
+  cp "$BUILD/mathot-player" "$STAGE/$PKG/"
+fi
 cp -R "$BUILD/editor-data" "$STAGE/$PKG/"
 cp "$BUILD/mathot-cube3d" "$STAGE/$PKG/"
 cp "$BUILD/mathot-arcade" "$STAGE/$PKG/"
+mkdir -p "$STAGE/$PKG/LICENSES"
+cp "$ROOT/third_party/README.md" "$STAGE/$PKG/LICENSES/third_party.md"
+if [[ -f "$ROOT/LICENSE" ]]; then
+  cp "$ROOT/LICENSE" "$STAGE/$PKG/LICENSES/LICENSE"
+fi
+cat > "$STAGE/$PKG/VERSION.txt" <<EOF
+app=mathot-editor
+mathot=${VER}
+target=linux-x86_64
+EOF
 cat > "$STAGE/$PKG/editor.sh" <<'SCRIPT'
 #!/usr/bin/env sh
 cd "$(dirname "$0")" || exit 1

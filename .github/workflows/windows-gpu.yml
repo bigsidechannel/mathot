@@ -33,6 +33,7 @@ jobs:
             zf.write('VERSION', 'VERSION')
             zf.write('third_party/README.md', 'third_party/README.md')
           "
+          python3 scripts/paketle-windows-editor.py --cross-dir build-windows-gpu/cross --sdl-dll build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll --out build-windows-gpu/dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: build-windows-gpu/mathot-windows-gpu.zip
@@ -42,6 +43,12 @@ jobs:
         with:
           name: mathot-windows-studio.zip
           path: build-windows-gpu/mathot-windows-studio.zip
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mathot-windows-editor-app
+          path: build-windows-gpu/dist/mathot-*-Apps-Windows-x86_64.zip
           archive: false
           if-no-files-found: error
 
@@ -58,6 +65,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mathot-windows-studio.zip
+          skip-decompress: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mathot-windows-editor-app
+          path: editor-app-zip
           skip-decompress: true
       - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         id: msys
@@ -120,6 +132,24 @@ jobs:
             # Windows editör performans ölçümü (küçük 8 ve büyük 256 sahne)
             python "$studio\scripts\studyo-performans.py" "$studio\mathot-editor.exe" --software
             if ($LASTEXITCODE -ne 0) { throw 'Windows performans ölçümü başarısız' }
+            # #67: Temiz Windows editör uygulaması arşivi (SDK ve GPU testlerinden ayrı)
+            $appZip = Get-ChildItem ..\editor-app-zip\mathot-*-Apps-Windows-x86_64.zip | Select-Object -First 1
+            $cleanApp = Join-Path $studio 'temiz-editor-app'
+            Expand-Archive $appZip.FullName $cleanApp
+            $appDir = Get-ChildItem $cleanApp -Directory | Select-Object -First 1
+            foreach ($f in @('editor.bat','mathot-editor.exe','SDL3.dll','VERSION.txt','LICENSES\third_party.md')) {
+              if (!(Test-Path (Join-Path $appDir.FullName $f))) { throw "Windows editör arşivinde eksik: $f" }
+            }
+            $proj2 = Join-Path $studio 'temiz-ornek-win'
+            $b = & "$($appDir.FullName)\editor.bat" --test-nocode-build $proj2 "$studio\fixtures\images\red.png" "$studio\fixtures\images\green.png" "$studio\fixtures\audio\tone.wav"
+            if ($LASTEXITCODE -ne 0 -or ($b -join "`n") -notmatch 'max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1') {
+              throw "Windows temiz editör build başarısız: $b"
+            }
+            $p = & "$($appDir.FullName)\editor.bat" --test-nocode-play $proj2
+            if ($LASTEXITCODE -ne 0 -or ($p -join "`n") -notmatch 'max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1') {
+              throw "Windows temiz editör play başarısız: $p"
+            }
+            Write-Host 'WIN_CLEAN_EDITOR_DELIVERY_OK'
           } finally {
             Remove-ItemProperty $drivers -Name $manifest
           }

@@ -394,3 +394,28 @@ Ayrıntılı tablo ve sınırlar [PERFORMANS.md](../../docs/PERFORMANS.md)
 içindedir. Windows 2022 yazılım sürücüsü (llvmpipe) ölçümü
 `.github/workflows/windows-gpu.yml` akışında yürütülür; fiziksel
 Windows GPU sınanmadı.
+
+## Temiz kurulumdan editör teslim kontrolü
+
+#67 ile Linux ([paketle-uygulamalar.sh](../../scripts/paketle-uygulamalar.sh))
+ve Windows ([paketle-windows-editor.py](../../scripts/paketle-windows-editor.py))
+hazır editör arşivi SDK başlıkları ve GPU testlerinden ayrı üretilir;
+`VERSION.txt`, `LICENSES/third_party.md`, `editor-data/` ve platform
+başlatıcısı (`editor.sh` / `editor.bat`) içerir.
+
+```sh
+python3 scripts/studyo-teslim.py build-gpu \
+  --win-cross-dir build-windows-gpu/cross \
+  --win-sdl-dll build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll
+```
+
+[Teslim kontrolü](../../scripts/studyo-teslim.py) Fedora 45 üzerinde
+NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile geçti: temiz dizinde
+`ldd` bağımlılık ve lisans denetimi, `#53` örneğini oluşturma,
+kaydetme, kapatıp yeni süreçte açıp oynatma (`nocode=matched`) ve iki
+ekran ölçeği (`1×` ve `2×`, `two_scales=ok`, görseller:
+[1360×824](../../docs/editor.png) ve
+[960×660](../../docs/editor-compact.png)) doğrulandı. Windows
+temiz kurulum akışı `.github/workflows/windows-gpu.yml` (`windows-2022`
+Mesa llvmpipe) ile doğrulanır; fiziksel Windows GPU ve Windows `2×`
+ölçek sınanmadı.
