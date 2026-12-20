@@ -4,13 +4,23 @@
 
 ## Sıradaki iş
 
-[#68 · Panel boyutlarını değiştir, düzeni sakla ve sıfırla](https://github.com/bigsidechannel/mathot/issues/68)
-kapsamında. Önkoşul [#57](https://github.com/bigsidechannel/mathot/issues/57)
-kapandı (kullanıcı onayıyla 2D üretim araçları seçildi). Sıradaki
-adımda sahne, ağaç, özellikler ve raf panellerinin iki boyutta
-boyutlandırılması, düzenin saklanıp yeniden başlatmada yüklenmesi,
-daraltmada seçim/odak korunumu ve bozuk/taşan düzende tek işlemle
-varsayılana sıfırlama eklenecek.
+[#69 · Editörde klavye erişimini ve ekran ölçeklendirmesini tamamla](https://github.com/bigsidechannel/mathot/issues/69)
+kapsamında. Önkoşul [#68](https://github.com/bigsidechannel/mathot/issues/68).
+Sıradaki adımda fare kullanmadan nesne seçme, yeniden adlandırma,
+özellik değiştirme, geri alma ve kaydetme ile `%100` ve `%200` ölçekte
+Türkçe metinler, tıklama sınırları ve renk dışı hata işaretleri
+doğrulanacak.
+
+## Kaynak ağacı · #68
+
+[Panel düzeni, saklama ve sıfırlama kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. Dört panel iki boyutta yeniden düzenlendi (`lw=260 rw=310
+vw=790 vh=530`), daraltmada seçili nesne (`sel=2`) ve odak (`focus=1`)
+korundu; `960×660` küçültülmüş ekranda yeniden başlatma, taşan düzen ve
+bozuk düzen dosyasında `F8` ile tek işlemde varsayılana dönüş
+(`vw=519 vh=364`) doğrulandı. Windows sınanmadı. Genel C23 API
+değişmediği için sürüm `1.36.0` kaldı.
 
 ## Karar ve ölçüm · #56 ve #57
 

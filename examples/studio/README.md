@@ -419,3 +419,20 @@ ekran ölçeği (`1×` ve `2×`, `two_scales=ok`, görseller:
 temiz kurulum akışı `.github/workflows/windows-gpu.yml` (`windows-2022`
 Mesa llvmpipe) ile doğrulanır; fiziksel Windows GPU ve Windows `2×`
 ölçek sınanmadı.
+
+## Panel düzeni, saklama ve sıfırlama kontrolü
+
+#68 ile sol ağaç, sağ özellikler, orta sahne ve alt raf panelleri iki
+boyutta yeniden düzenlenebilir, `mathot-layout-v1` biçiminde atomik
+saklanır ve yeniden başlatmada yüklenir; daraltmada seçili nesne ve
+odak korunur, pencere dışına taşan veya bozuk düzen `F8` ile tek
+işlemde erişilebilir varsayılana döner.
+
+```sh
+python3 scripts/studyo-duzen.py build-gpu/mathot-editor
+```
+
+[Düzen testi](layout_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+Mesa llvmpipe ile geçti (`lw=260 rw=310 vw=790 vh=530 sel=2 focus=1`,
+`960×660` taşma ve bozuk dosyada `F8` ile `vw=519 vh=364` varsayılana
+dönüş). Windows sınanmadı.

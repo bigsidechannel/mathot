@@ -477,8 +477,12 @@ static void inspector(Studio *s, MtEditorScene *scene) {
 }
 
 static void browser(Studio *s) {
-  float w = s->layout.inspector.x, y = s->layout.statusbar.y - 172;
-  box(s, area(0, y, w, 172), BASE);
+  float sh = s->layout.statusbar.y -
+             (s->layout.viewport.y + s->layout.viewport.height);
+  if (sh < 120.0f)
+    sh = 172.0f;
+  float w = s->layout.inspector.x, y = s->layout.statusbar.y - sh;
+  box(s, area(0, y, w, sh), BASE);
   box(s, area(0, y, w, 1), LINE);
   icon(s, 6, 15, y + 13, ACCENT);
   label(s, 44, y + 23, 1, LIGHT, "Varlıklar", 100);

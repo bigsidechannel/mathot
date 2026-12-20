@@ -1321,6 +1321,12 @@ static bool key(Studio *s, SDL_Keycode code) {
   case SDLK_F:
     frame_scene(s);
     break;
+  case SDLK_F8:
+    studio_layout_reset(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, "Panel düzeni varsayılana sıfırlandı.");
+    break;
   case SDLK_1:
   case SDLK_2:
   case SDLK_3:
@@ -1343,7 +1349,7 @@ static bool event(Studio *s, SDL_Event ev) {
     if (ev.window.data1 >= 960 && ev.window.data2 >= 660) {
       s->app.width = (uint32_t)ev.window.data1;
       s->app.height = (uint32_t)ev.window.data2;
-      mt_editor_app_layout(s->app.width, s->app.height, &s->layout);
+      studio_apply_layout(s);
       if (s->app.camera.zoom == s->home_zoom && !s->app.camera.position.x &&
           !s->app.camera.position.y)
         frame_scene(s);
@@ -1607,6 +1613,13 @@ int main(int argc, char **argv) {
     recovery_mode = 5;
   const bool perf_test = argc == 4 && strcmp(argv[1], "--test-perf") == 0;
   const int perf_count = perf_test ? atoi(argv[3]) : 0;
+  int layout_mode = 0;
+  if (argc == 3 && strcmp(argv[1], "--test-layout-save") == 0)
+    layout_mode = 1;
+  else if (argc == 3 && strcmp(argv[1], "--test-layout-reload") == 0)
+    layout_mode = 2;
+  else if (argc == 3 && strcmp(argv[1], "--test-layout-corrupt") == 0)
+    layout_mode = 3;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1614,7 +1627,8 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact = argc == 2 && strcmp(argv[1], "--compact") == 0;
+  const bool compact = (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
+                       layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
@@ -1808,6 +1822,13 @@ int main(int argc, char **argv) {
       if (++frames == 4)
         break;
     }
+    if (layout_mode > 0 && ok) {
+      ok = studio_check_layout(&s, frames, argv[2], layout_mode);
+      if (!ok)
+        SDL_SetError("Düzen adımı %d başarısız", frames);
+      if (++frames == 4)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1832,7 +1853,7 @@ int main(int argc, char **argv) {
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < (nocode_play ? 3 : 4)) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
-      (test && frames < 5))
+      (layout_mode > 0 && frames < 4) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

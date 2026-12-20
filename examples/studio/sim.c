@@ -431,3 +431,89 @@ void studio_autosave_discard(Studio *s) {
   }
   s->has_recovery = false;
 }
+
+void studio_apply_layout(Studio *s) {
+  if (!s)
+    return;
+  mt_editor_app_layout(s->app.width, s->app.height, &s->layout);
+  s->layout_overflow = false;
+  if (!s->layout_custom)
+    return;
+  const float w = (float)s->app.width;
+  const float h = (float)s->app.height;
+  const float top = s->layout.toolbar.y + s->layout.toolbar.height;
+  const float body_h = s->layout.statusbar.y - top;
+  float lw = s->panel_left_w;
+  float rw = s->panel_right_w;
+  float bh = s->panel_bottom_h;
+  if (!isfinite(lw) || !isfinite(rw) || !isfinite(bh) || lw < 120.0f ||
+      rw < 180.0f || bh < 120.0f || lw + rw + 240.0f > w ||
+      bh + 180.0f > body_h) {
+    s->layout_overflow = true;
+    lw = fminf(fmaxf(isfinite(lw) ? lw : 220.0f, 140.0f), w * 0.30f);
+    rw = fminf(fmaxf(isfinite(rw) ? rw : 280.0f, 200.0f), w * 0.35f);
+    bh = fminf(fmaxf(isfinite(bh) ? bh : 172.0f, 120.0f), body_h * 0.45f);
+  }
+  s->layout.hierarchy = (MtRect){0.0f, top, lw, body_h - bh};
+  s->layout.viewport = (MtRect){lw, top, w - lw - rw, body_h - bh};
+  s->layout.inspector = (MtRect){w - rw, top, rw, body_h};
+  (void)h;
+}
+
+void studio_layout_reset(Studio *s) {
+  if (!s)
+    return;
+  s->layout_custom = false;
+  s->layout_overflow = false;
+  s->panel_left_w = 0.0f;
+  s->panel_right_w = 0.0f;
+  s->panel_bottom_h = 0.0f;
+  mt_editor_app_layout(s->app.width, s->app.height, &s->layout);
+}
+
+bool studio_layout_save(const Studio *s, const char *path) {
+  if (!s || !path || !path[0])
+    return false;
+  char tmp[1100];
+  if (SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  fprintf(fp,
+          "mathot-layout-v1\ncustom=%d\nleft_w=%.2f\nright_w=%.2f\n"
+          "bottom_h=%.2f\n",
+          s->layout_custom ? 1 : 0, (double)s->panel_left_w,
+          (double)s->panel_right_w, (double)s->panel_bottom_h);
+  const bool ok =
+      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  if (!ok)
+    (void)remove(tmp);
+  return ok;
+}
+
+int studio_layout_load(Studio *s, const char *path) {
+  if (!s || !path || !path[0])
+    return -1;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return 0;
+  char hdr[32] = {0};
+  int custom = 0;
+  float lw = 0.0f, rw = 0.0f, bh = 0.0f;
+  const bool ok =
+      fscanf(fp, "%31s\ncustom=%d\nleft_w=%f\nright_w=%f\nbottom_h=%f\n", hdr,
+             &custom, &lw, &rw, &bh) == 5 &&
+      SDL_strcmp(hdr, "mathot-layout-v1") == 0 && (custom == 0 || custom == 1);
+  fclose(fp);
+  if (!ok) {
+    s->layout_overflow = true;
+    return -1;
+  }
+  s->layout_custom = custom != 0;
+  s->panel_left_w = lw;
+  s->panel_right_w = rw;
+  s->panel_bottom_h = bh;
+  studio_apply_layout(s);
+  return 1;
+}
