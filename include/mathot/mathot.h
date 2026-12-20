@@ -34,6 +34,7 @@
 #include <mathot/spatial2.h>
 #include <mathot/spline.h>
 #include <mathot/tilemap.h>
+#include <mathot/timers.h>
 #include <mathot/tween.h>
 #include <mathot/ui.h>
 #ifdef MATHOT_HAS_DEBUG

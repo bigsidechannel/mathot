@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.34.0 — 2026-12-20
+
+Sabit kapasiteli deterministik zamanlayıcı çizelgeleyici (`MtTimerScheduler`:
+`mt_timer_scheduler_init`, `mt_timer_scheduler_add`,
+`mt_timer_scheduler_cancel`, `mt_timer_scheduler_step`) ve bekleme süresi
+sayacı (`MtCooldown`: `mt_cooldown_init`, `mt_cooldown_ready`,
+`mt_cooldown_trigger`, `mt_cooldown_step`, `include/mathot/timers.h`) eklendi.
+1.x genel API sözleşmesi korundu.
+
 ## 1.33.0 — 2026-12-20
 
 Kuşaklı (generational) tutamaç havuzu (`MtHandlePool`: `mt_handle_pool_init`,

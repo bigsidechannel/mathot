@@ -161,6 +161,10 @@ Fisher-Yates karıştırma (`MtRng`, `rng.h`) eklendi.
 [1.33.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.33.0)
 ile kuşaklı tutamaç havuzu (`MtHandlePool`) ve hizalı doğrusal bellek arenası
 (`MtArena`, `pool.h`) eklendi.
+
+[1.34.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.34.0)
+ile sabit kapasiteli zamanlayıcı çizelgeleyici (`MtTimerScheduler`) ve
+bekleme süresi sayacı (`MtCooldown`, `timers.h`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.
