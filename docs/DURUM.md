@@ -4,11 +4,21 @@
 
 ## Sıradaki iş
 
-[#76 · Görsel atlasını bağlantıları koruyarak yeniden içe aktar](https://github.com/bigsidechannel/mathot/issues/76)
-kapsamında. Sıradaki adımda ızgara+kenar boşluğuyla kare ayırma, kare
-başına dönme merkezi (pivot), atlas sırası değişince animasyon kare
-kimliği koruma, silinen kareye bağlı klipleri listeleme ve hatalı
-aktarımda geri alma/önceki görüntü karşılaştırması eklenecek.
+[#77 · Bölüm kamerası ve sinematik geçişleri düzenle](https://github.com/bigsidechannel/mathot/issues/77)
+kapsamında. Sıradaki adımda takip hedefi ve ölü bölge, harita kenar
+sınırlaması, iki kamera arası süreli geçiş, geçişi yarıda kesince
+kontrolün oyuncuya dönmesi ve iki en boy oranında (`16:9`, `4:3`)
+hedefin görünür kalması doğrulanacak.
+
+## Kaynak ağacı · #76
+
+[Görsel atlası yeniden içe aktarma kontrolü](../examples/studio/README.md)
+Fedora 45 üzerinde geçti. `scripts/atlas-aktar.py` ile ızgara+boşluk
+(`32×32`, `margin=2`, `spacing=4`), kare başına dönme merkezi, yeniden
+sıralamada klip kare kimliği koruma (`yurume[2,1]`), silinen kareye
+bağlı klip bildirimi (`ziplama[jump_0]`) ve hatalı aktarım/rollback
+sonrası SHA-256 görüntü eşliği doğrulandı. Windows sınanmadı. Genel C23
+API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #75
 

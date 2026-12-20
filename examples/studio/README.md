@@ -570,3 +570,19 @@ python3 scripts/studyo-katman.py build-gpu/mathot-editor
 Mesa llvmpipe ile geçti (`count=1000`, `search=777`, `locked_guard=1`,
 `solo=ok`, `overlap=1,2,3,1`, yeni süreçte `order=0,1,2`, `locks=1,0,0`,
 `vis=1,1,0`). Windows sınanmadı.
+
+## Görsel atlası yeniden içe aktarma kontrolü
+
+#76 ile [atlas-aktar.py](../../scripts/atlas-aktar.py) PNG atlasını
+ızgara + kenar boşluğu (`margin`, `spacing`) ile dilimler, kare başına
+dönme merkezi (`pivot`) tutar, yeniden sıralamada animasyon klibi kare
+kimliklerini korur, silinen kareye bağlı klipleri listeler ve hatalı
+aktarımda yedekten önceki görüntüyü geri yükler.
+
+```sh
+python3 scripts/studyo-atlas.py
+```
+
+[Atlas testi](../../scripts/studyo-atlas.py) Fedora 45 üzerinde geçti
+(`grid=32x32+m2s4`, `reorder=yurume[2,1]`, `broken=ziplama[jump_0]`,
+`bad_rollback=sha_match`). Windows sınanmadı.
