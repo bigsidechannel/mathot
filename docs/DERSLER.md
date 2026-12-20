@@ -69,3 +69,7 @@ regresyon kontrolünü ekle.
   gösterdi. CI'da Mesa bildirimini geçici koşucunun Vulkan sürücü
   kaydına ekle, bir kare sunulduğunu doğrula ve çıkışta kaydı kaldır.
   Bu adımı kullanıcının test paketine taşıma.
+
+- #22 CTest özetinde `1 tests failed` araması `11 tests failed` ile de
+  eşleşir. Yazılım sürücüsü denemesinde özet satırının tamamını, hatalı
+  testin adını, CPU türünü ve CTest çıkış kodunu birlikte denetle.

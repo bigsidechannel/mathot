@@ -59,6 +59,9 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 kapalı. [Linux matrisi ve sürücü sınırları](GRAFIK.md) kayıtlı.
 Yeni aygıt testiyle Fedora 45 X11'de NVIDIA ve llvmpipe için ayrı ayrı
 Debug 38/38, Release 37/37 ve Wayland Debug 12/12 GPU denetimi geçti.
+[Windows Server 2022](https://github.com/bigsidechannel/mathot/actions/runs/50586081055)
+üzerinde llvmpipe ile 12 işlev testi geçti. Donanım koşulu CPU'yu reddetti.
+Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
 
 1. #22 yorumlarında yeni bir fiziksel Windows raporu olup olmadığını kontrol et.
 2. [Windows x64 test paketinin](WINDOWS_GPU.md) kaynak commit'ini,
@@ -96,7 +99,7 @@ ve sık güncellenen dokular için #25 ve #26 önerileri kayıtlı.
 - [#15 sahne ve arayüz](../src/scene/README.md) ve
   [#16 konsol ve Tracy](../src/debug/README.md) kapalı. Son ölçümde 443
   kare örneği, kare başına iki çizim doğrulandı.
-- [#17](https://github.com/bigsidechannel/mathot/issues/17) son tamamlanan kayıttır.
+- [#17](https://github.com/bigsidechannel/mathot/issues/17) ilk planın son kaydıdır.
   [Dağıtım ve geçiş](DAGITIM.md) ile ayrı C23 projesi doğrulandı.
   Yerelde Linux GCC Release 13/13, Clang ASan ve UBSan 14/14 geçti.
   RTX 5070 Laptop Debug 31/31, Release 30/30, llvmpipe Debug 31/31 geçti.

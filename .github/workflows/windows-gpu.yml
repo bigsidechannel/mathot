@@ -56,9 +56,10 @@ jobs:
             .\gpu-test.cmd --batch
             $status = $LASTEXITCODE
             $report = Get-Content gpu-result.txt -Raw
-            if ($status -ne 8 -or $report -notmatch 'GPU: llvmpipe.*\(cpu\)' -or
+            if ($status -ne 8 -or $report -notmatch 'Clang \d+\.\d+\.\d+' -or
+                $report -notmatch 'GPU: llvmpipe.*\(cpu\)' -or
                 $report -notmatch 'renderer\.device.*Failed' -or
-                $report -notmatch '1 tests failed out of 13') {
+                $report -notmatch '(?m)^92% tests passed, 1 tests failed out of 13\r?$') {
               Get-Content gpu-details.txt
               throw 'Yalnız donanım koşulunun reddedilmesi bekleniyordu'
             }

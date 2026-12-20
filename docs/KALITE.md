@@ -1,7 +1,10 @@
 # Test, hata ayıklama ve performans
 
 [GitHub Actions](../.github/workflows/check.yml) çekirdeği Linux ve Windows
-üzerinde Debug ve Release olarak derler. Grafik katmanı yerel GPU ile sınanıyor. [Konsol ve Tracy](../src/debug/README.md) Linux üzerinde doğrulandı.
+üzerinde Debug ve Release olarak derler. Grafik katmanı yerel GPU ile
+ve ayrı [Windows iş akışında](../.github/workflows/windows-gpu.yml)
+llvmpipe ile sınanır. [Konsol ve Tracy](../src/debug/README.md) Linux
+üzerinde doğrulandı.
 
 ## 1 · Test altyapısı
 

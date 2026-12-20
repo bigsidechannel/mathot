@@ -4,6 +4,7 @@ pushd "%~dp0" || exit /b 2
 echo mathot Windows x64 GPU Release > gpu-result.txt
 type VERSION >> gpu-result.txt
 type COMMIT >> gpu-result.txt
+type COMPILER >> gpu-result.txt
 ver >> gpu-result.txt
 echo GPU testleri calisiyor. Pencereleri kapatmayin.
 bin\ctest.exe --no-tests=error -V -j 1 > gpu-details.txt 2>&1

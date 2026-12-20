@@ -15,8 +15,8 @@ gerekmez. Yönetici yetkisi istemez ve raporu kendiliğinden göndermez.
    yeterli alan bırak. Test sırasında küçültme veya boyut değiştirme.
 3. `gpu-test.cmd` dosyasını çalıştır. Açılıp kapanan pencereler ve
    küçültme denemesi beklenir. Her testin 30 saniye süresi vardır.
-4. `gpu-result.txt` içinde Windows sürümü, kaynak commit'i, Vulkan aygıtı,
-   sürücü bilgisi ve 13 sonuç yer almalı. Başarıda 13/13 ve
+4. `gpu-result.txt` içinde Windows sürümü, kaynak commit'i, derleyici,
+   Vulkan aygıtı, sürücü ve 13 sonuç yer almalı. Başarıda 13/13 ve
    `CTest exit code 0` beklenir. Sonucu hangi sistemde çalıştırdığınla
    birlikte [#22](https://github.com/bigsidechannel/mathot/issues/22)
    kaydına ekle veya proje sorumlusuna ilet.

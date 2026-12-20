@@ -193,3 +193,14 @@ dahil 13 GPU testi var. Wayland'da pencere yöneticisine bağlı
 `renderer.device --hardware` beklendiği gibi reddedildi. Bu sonuçlar
 Linux sürücülerine aittir. Doğrudan Windows üzerinde fiziksel GPU
 sonucu alınana kadar #22 açıktır.
+
+### Windows Server 2022 · Yazılım sürücüsü
+
+[356b35d için paket ve Windows denemesi](https://github.com/bigsidechannel/mathot/actions/runs/50586081055)
+iki işi de geçti. Windows 10.0.20348.6019 x64, Clang 23.1.8 Release,
+SDL 3.4.22, Vulkan 1.4.363, Mesa 26.3.2 llvmpipe (LLVM 23.1.7).
+Normal aygıt testi bir kare sundu. Pakette 12/12 işlev testi geçti,
+yalnız `renderer.device --hardware` CPU'yu reddetti. Bu nedenle CTest
+çıkış kodu 8 oldu. Aynı ZIP indirildikten sonra SHA-256 özeti, commit
+ve Wine sonuçları tekrar doğrulandı. [Ana CI](https://github.com/bigsidechannel/mathot/actions/runs/50586068484)
+8/8 geçti.

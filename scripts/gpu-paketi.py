@@ -50,6 +50,8 @@ def gpu_tests(archive):
 
 
 def package(llvm, headers):
+    clang = subprocess.check_output(
+        [llvm / "bin/x86_64-w64-mingw32-clang", "-dumpversion"], text=True).strip()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=root):
         revision += "-dirty"
@@ -68,6 +70,7 @@ def package(llvm, headers):
             archive.write(root / "docs/WINDOWS_GPU.md", "WINDOWS_GPU.md")
             archive.write(root / "VERSION", "VERSION")
             archive.writestr("COMMIT", revision + "\n")
+            archive.writestr("COMPILER", f"Clang {clang} (LLVM-MinGW UCRT)\n")
             archive.write("SDL3-3.4.22/lib/x64/SDL3.dll", "SDL3.dll")
             archive.write("SDL3-3.4.22/LICENSE.txt", "licenses/SDL3.txt")
             archive.write(llvm / "LICENSE.TXT", "licenses/LLVM.txt")
