@@ -457,9 +457,35 @@ static void browser(Studio *s) {
   for (int i = 0; i < 3; ++i)
     button(s, area(141 + (float)i * 72, y + 10, 66, 26), FILTER, i, -1,
            filters[i], s->filter == i);
-  label(s, 380, y + 23, 0, DIM,
-        w < 800 ? "PNG veya WAV bırak" : "PNG veya WAV dosyasını buraya bırak",
-        w - 488);
+  char diag_label[32];
+  SDL_snprintf(diag_label, sizeof(diag_label), "Tanı %d", s->diag_count);
+  button(s, area(357, y + 10, 74, 26), FILTER, 3, -1, diag_label,
+         s->filter == 3);
+  if (s->filter == 3) {
+    if (!s->diag_count) {
+      label(s, 22, y + 88, 0, DIM, "Önizleme tanısı temiz.", 340);
+      return;
+    }
+    const int visible = 4;
+    s->offset = SDL_clamp(s->offset, 0, SDL_max(s->diag_count - visible, 0));
+    if (s->diag_count > visible) {
+      button(s, area(w - 84, y + 9, 32, 28), BROWSER_PREV, 0, -1, "<", false);
+      button(s, area(w - 46, y + 9, 32, 28), BROWSER_NEXT, 0, -1, ">", false);
+    }
+    for (int j = 0; j < visible && j + s->offset < s->diag_count; ++j) {
+      const int idx = j + s->offset;
+      const MtRect row_r = area(14, y + 46 + (float)j * 29, w - 28, 26);
+      const bool hover = hot(s, row_r, DIAG_JUMP, idx);
+      pill(s, row_r, hover ? HOVER : BAR);
+      label(s, row_r.x + 12, row_r.y + 13, 0, RED, s->diags[idx].message,
+            row_r.width - 24);
+    }
+    return;
+  }
+  if (w >= 640)
+    label(s, 444, y + 23, 0, DIM,
+          w < 860 ? "PNG/WAV bırak" : "PNG veya WAV dosyasını buraya bırak",
+          w - 552);
   const int columns = (int)((w - 20) / 118);
   int indices[LIB_MAX], count = 0;
   for (int i = 0; i < s->count; ++i)
@@ -564,6 +590,9 @@ bool studio_draw(Studio *s) {
       break;
     case PREVIEW_STEP:
       hint = "Tek sabit adım ilerlet   ·   .";
+      break;
+    case DIAG_JUMP:
+      hint = "İlgili nesneye git ve seç";
       break;
     case PROPERTY:
       hint = "Tıkla: yaz   ·   Sürükle: ayarla";

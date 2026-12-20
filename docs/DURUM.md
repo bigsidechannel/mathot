@@ -4,13 +4,22 @@
 
 ## Sıradaki iş
 
-[#46 · Önizleme hatasını ilgili nesne ve varlıkla ilişkilendir](https://github.com/bigsidechannel/mathot/issues/46)
+[#47 · Sahne ve bağımsız çalıştırma sonuçlarını karşılaştır](https://github.com/bigsidechannel/mathot/issues/47)
 [Plan 3](https://github.com/bigsidechannel/mathot/milestone/22) kapsamında.
-Önkoşul [#45](https://github.com/bigsidechannel/mathot/issues/45).
-Sıradaki adımda eksik doku ve geçersiz veri için editör içi sınırlı
-tanı günlüğü eklenecek, günlük satırına tıklayınca ilgili nesneye
-gidileceği, sorunun giderilip yeniden çalıştırılabileceği ve özel
-yolların dışa aktarılmadığı doğrulanacak.
+Önkoşul [#46](https://github.com/bigsidechannel/mathot/issues/46).
+Sıradaki adımda aynı kaydedilmiş girdiyle editör önizlemesi ve bağımsız
+çalıştırmada sabit adım durumları ile kamera, katman ve metin çıktıları
+aynı sürücüde karşılaştırılacak, toleranslar ve farklar kaydedilecek.
+
+## Kaynak ağacı · #46
+
+[Önizleme tanısı ve nesneye gitme kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Alt raftaki `Tanı` sekmesi 16 kayıtla sınırlı tutuldu; eksik doku (`id=2`)
+ve geçersiz dönüşüm (`id=4`) satırlarına tıklanınca doğru nesne seçilip
+kamera odaklandı; sorun giderilip yeniden oynatılınca `fixed_count=0`
+oldu. Günlük mesajları ve manifest özel dizin yollarını sızdırmadı.
+Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #45
 

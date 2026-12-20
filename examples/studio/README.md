@@ -196,3 +196,19 @@ python3 scripts/studyo-onizleme.py build-gpu/mathot-editor
 [Önizleme testi](preview_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop
 ve llvmpipe ile geçti (`rounds=20 windows=1 textures=361 audio=0 dirty=0`).
 Gerçek ses çıkışı ve Windows sınanmadı.
+
+## Önizleme tanısı ve nesneye gitme kontrolü
+
+#46 ile eklenen kontrol, önizleme başlangıcında eksik doku, bozuk varlık
+ve geçersiz dönüşüm verisini alt raftaki `Tanı` sekmesinde (en fazla 16
+kayıt) toplar. Günlük satırına tıklayınca önizleme durur, ilgili nesne
+seçilir ve kamera nesneye odaklanır; sorun giderilip yeniden oynatılınca
+tanı sayısı sıfırlanır. Günlük mesajları ve dışa aktarılan manifest
+yalnız göreli yolları içerir, mutlak/özel dizin yollarını sızdırmaz.
+
+```sh
+python3 scripts/studyo-tani.py build-gpu/mathot-editor
+```
+
+[Tanı testi](diag_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+llvmpipe ile geçti (`cap=16 fixed_count=0`). Windows sınanmadı.

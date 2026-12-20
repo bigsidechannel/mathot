@@ -403,6 +403,45 @@ static void request_guard(Studio *s, PendingAction act, const char *path,
 
 static bool preview_step_once(MtEditorApp *a, uint64_t step_ns);
 
+static void push_diag(Studio *s, uint64_t node_id, const char *text) {
+  if (s->diag_count >= DIAG_MAX) {
+    for (int i = 1; i < DIAG_MAX; ++i)
+      s->diags[i - 1] = s->diags[i];
+    s->diag_count = DIAG_MAX - 1;
+  }
+  DiagEntry *e = &s->diags[s->diag_count++];
+  e->node_id = node_id;
+  SDL_strlcpy(e->message, text, sizeof(e->message));
+}
+
+static void diagnose_scene(Studio *s) {
+  s->diag_count = 0;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    char msg[128];
+    if (n->asset[0] != '\0') {
+      Media *m = studio_find(s, n->asset);
+      if (!m) {
+        SDL_snprintf(msg, sizeof(msg), "#%llu %s · Eksik doku: %s",
+                     (unsigned long long)n->id, n->name, n->asset);
+        push_diag(s, n->id, msg);
+      } else if (m->broken) {
+        SDL_snprintf(msg, sizeof(msg), "#%llu %s · Bozuk varlık: %s",
+                     (unsigned long long)n->id, n->name, n->asset);
+        push_diag(s, n->id, msg);
+      }
+    }
+    const MtTransform2 t = n->transform;
+    if (!isfinite(t.translation.x) || !isfinite(t.translation.y) ||
+        !isfinite(t.scale.x) || !isfinite(t.scale.y) || !isfinite(t.radians) ||
+        fabsf(t.scale.x) < 0.05f || fabsf(t.scale.y) < 0.05f) {
+      SDL_snprintf(msg, sizeof(msg), "#%llu %s · Geçersiz dönüşüm verisi",
+                   (unsigned long long)n->id, n->name);
+      push_diag(s, n->id, msg);
+    }
+  }
+}
+
 static void command(Studio *s, MtEditorCmd cmd) {
   if (cmd == MT_ECMD_SAVE_SCENE) {
     save_current(s);
@@ -419,11 +458,22 @@ static void command(Studio *s, MtEditorCmd cmd) {
     s->drag_asset = -1;
     s->field = -1;
     s->picking_parent = false;
+    if (!s->app.playing)
+      diagnose_scene(s);
   }
   if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
     studio_status(
         s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
     return;
+  }
+  if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->diag_count > 0) {
+    s->filter = 3;
+    s->offset = 0;
+    char note[128];
+    SDL_snprintf(note, sizeof(note),
+                 "Önizlemede %d tanı uyarısı var. Günlükten nesneye gidin.",
+                 s->diag_count);
+    studio_status(s, note);
   }
   if (cmd == MT_ECMD_ADD_NODE)
     s->row = SDL_max(0, (int)s->app.scene.count - 1);
@@ -525,7 +575,9 @@ static void activate(Studio *s, Hit h) {
   const int i = h.index;
   if (a->playing && h.action != COMMAND && h.action != GRID &&
       h.action != CENTER && h.action != BACKDROP && h.action != PREVIEW_PAUSE &&
-      h.action != PREVIEW_STEP && h.action != PROMPT_SAVE &&
+      h.action != PREVIEW_STEP && h.action != FILTER &&
+      h.action != BROWSER_PREV && h.action != BROWSER_NEXT &&
+      h.action != DIAG_JUMP && h.action != PROMPT_SAVE &&
       h.action != PROMPT_DISCARD && h.action != PROMPT_CANCEL)
     return;
   switch (h.action) {
@@ -662,6 +714,25 @@ static void activate(Studio *s, Hit h) {
         mt_editor_preview_pause(&a->preview);
       preview_step_once(a, UINT64_C(16666667));
       studio_status(s, "Önizleme tek sabit adım ilerletildi.");
+    }
+    break;
+  case DIAG_JUMP:
+    if (i >= 0 && i < s->diag_count) {
+      const uint64_t target_id = s->diags[i].node_id;
+      if (a->playing)
+        command(s, MT_ECMD_TOGGLE_PLAY);
+      for (size_t k = 0; k < a->scene.count; ++k) {
+        if (a->scene.nodes[k].id == target_id) {
+          a->selected = k;
+          s->row = (int)k;
+          a->camera.position = a->scene.nodes[k].transform.translation;
+          char note[128];
+          SDL_snprintf(note, sizeof(note), "Tanıdan nesneye gidildi: %s",
+                       a->scene.nodes[k].name);
+          studio_status(s, note);
+          break;
+        }
+      }
     }
     break;
   case ASSET:
@@ -1102,6 +1173,7 @@ int main(int argc, char **argv) {
       argc == 4 && strcmp(argv[1], "--test-project-reopen") == 0;
   const bool guard = argc == 4 && strcmp(argv[1], "--test-guard") == 0;
   const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
+  const bool diag_test = argc == 3 && strcmp(argv[1], "--test-diag") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
   const bool open_proj_cli = (argc == 3 && strcmp(argv[1], "--project") == 0) ||
@@ -1214,6 +1286,13 @@ int main(int argc, char **argv) {
       if (++frames == 141)
         break;
     }
+    if (diag_test && ok) {
+      ok = studio_check_diag(&s, frames, argv[2]);
+      if (!ok)
+        SDL_SetError("Tanı adımı %d başarısız", frames);
+      if (++frames == 8)
+        break;
+    }
     if (test && ++frames >= 5)
       break;
     SDL_Delay(16);
@@ -1221,7 +1300,8 @@ int main(int argc, char **argv) {
   if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
       (history && frames < 20) || (proj_flow && frames < 9) ||
       (proj_reopen && frames < 3) || (guard && frames < 16) ||
-      (preview_test && frames < 141) || (test && frames < 5))
+      (preview_test && frames < 141) || (diag_test && frames < 8) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

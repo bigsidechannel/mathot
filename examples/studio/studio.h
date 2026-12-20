@@ -3,7 +3,11 @@
 #include <SDL3/SDL.h>
 #include <mathot/mathot.h>
 
-enum { LIB_MAX = 64, GLYPHS = 128, ICONS = 24, HIT_MAX = 256 };
+enum { LIB_MAX = 64, GLYPHS = 128, ICONS = 24, HIT_MAX = 256, DIAG_MAX = 16 };
+typedef struct {
+  uint64_t node_id;
+  char message[128];
+} DiagEntry;
 typedef struct {
   char path[MT_SCENE_ASSET_PATH_MAX], name[MT_SCENE_ASSET_PATH_MAX];
   MtTexture texture;
@@ -33,7 +37,8 @@ typedef enum {
   PROMPT_DISCARD,
   PROMPT_CANCEL,
   PREVIEW_PAUSE,
-  PREVIEW_STEP
+  PREVIEW_STEP,
+  DIAG_JUMP
 } Action;
 
 typedef enum {
@@ -73,6 +78,8 @@ typedef struct {
   SDL_AudioStream *sound;
   Hit hits[HIT_MAX];
   int hit_count;
+  DiagEntry diags[DIAG_MAX];
+  int diag_count;
   int expected_density;
 } Studio;
 
@@ -96,4 +103,5 @@ bool studio_check_project_flow(Studio *s, int step, char **args);
 bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
 bool studio_check_guard(Studio *s, int step, char **args);
 bool studio_check_preview(Studio *s, int step, const char *wav_path);
+bool studio_check_diag(Studio *s, int step, const char *secret_token);
 #endif

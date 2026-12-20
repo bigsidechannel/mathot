@@ -121,7 +121,11 @@ kaldığını doğruladı.
 - Oynat, duraklat, tek adım ilerlet ve durdur. Düzenlenen sahne ilk halinde kalmalı.
 - Art arda 20 turda pencere, giriş, ses ve canlı kaynak sayılarını karşılaştır.
 
-### [#46 · Önizleme hatasını ilgili nesne ve varlıkla ilişkilendir](https://github.com/bigsidechannel/mathot/issues/46)
+### [#46 · Önizleme hatasını ilgili nesne ve varlıkla ilişkilendir](https://github.com/bigsidechannel/mathot/issues/46) (tamamlandı)
+
+[Tanı kontrolü](../scripts/studyo-tani.py) eksik doku ve geçersiz veri
+için günlükten doğru nesneye gitmeyi, düzeltip yeniden oynatmayı, 16
+kayıt sınırını ve özel yolların dışa aktarılmadığını doğruladı.
 
 Önce [#45](https://github.com/bigsidechannel/mathot/issues/45) tamamlanır.
 
