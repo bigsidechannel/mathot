@@ -68,8 +68,8 @@ her kilometre taşını GitHub kayıtlarına bağlar.
 
 ## Yörünge Lab entegrasyonu
 
-Oyun, Git alt modülüyle test edilmiş v1.0.0 etiketinin
-commit kimliğini sabitler. Alt modül referansı oyun
+[Yörünge Lab 1.2.0](https://github.com/bigsidechannel/yorunge-lab/commit/f7d9744)
+motorun v1.31.0 etiketini (`4eb71b6`) sabitler. Alt modül referansı oyun
 deposuna aittir. Motor bağımsız bir statik kütüphane sunuyor.
 Sürüm sabitlemesi [ayrı C23 tüketicisinde](DAGITIM.md) doğrulanır. İlk bağlantı [oyun deposunda](https://github.com/bigsidechannel/yorunge-lab/commit/b74820c) v0.5.0 ile kuruldu. [İlk uyumluluk değerlendirmesinden](YOL_HARITASI.md#uyum) sonra
 [oyun #9](https://github.com/bigsidechannel/yorunge-lab/issues/9) ile v1.0.0'a geçildi.

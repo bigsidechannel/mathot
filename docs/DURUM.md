@@ -35,11 +35,22 @@ eksik. Sıradaki iş [#41](https://github.com/bigsidechannel/mathot/issues/41).
 Önce dosya üstbilgisi geçerli olup verisi bozuk PNG örneğiyle önizleme
 davranışını doğrula. [Dersler](DERSLER.md) ve GitHub yorumlarına bak.
 
+## Güncel oyun uyumluluğu
+
+[Yörünge Lab f7d9744](https://github.com/bigsidechannel/yorunge-lab/commit/f7d9744)
+mathot 1.31.0 kullanıyor. Bu commit'in geçici kopyalarında hem sabit
+1.31.0 hem de [1.36.0 adayı a95e8cc](https://github.com/bigsidechannel/mathot/commit/a95e8cc)
+ile Fedora X11 Release sınandı. Aday için yalnız CMake sürüm beklentileri
+değiştirildi. NVIDIA ve llvmpipe üzerinde iki sürümle de 5/5 ve üç karelik
+`--smoke` geçti. Oyun deposunun alt modülü ve C kaynakları korunuyor.
+[Windows grafik kontrolü](https://github.com/bigsidechannel/mathot/actions/runs/50645098362)
+aday için yazılım sürücüsünde çalıştı.
+
 ## Geçmiş dönemler
 
 [Yörünge Lab #9](https://github.com/bigsidechannel/yorunge-lab/issues/9)
 ile [oyun 32db2ef](https://github.com/bigsidechannel/yorunge-lab/commit/32db2ef)
-mathot 1.0.0 kullanıyor. Fedora 45 X11 üzerinde NVIDIA ve llvmpipe için
+mathot 1.0.0 kullanıyordu. Fedora 45 X11 üzerinde NVIDIA ve llvmpipe için
 Debug ve Release ayrı ayrı 5/5 ve üç karelik sunum geçti. Bağımsız
 prototip 1/1 geçti. Windows oyun denemesi eski motor sürümüne ait.
 
