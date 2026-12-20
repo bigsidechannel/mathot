@@ -83,6 +83,20 @@ MtResult mt_render3_clear(MtRender3Target *target, MtColor clear);
 MtResult mt_render3_draw_mesh(MtRender3Target *target, const MtCamera3 *camera,
                               const MtMesh3 *mesh, const MtDraw3Params *params);
 
+/**
+ * @brief 3B sahnedeki tüm düğümleri kendi dünya matrisi ve PBR malzemesiyle
+ * CPU Z-buffer hedefine çizer.
+ * @param target Geçerli 3B hedef.
+ * @param camera Geçerli 3B kamera.
+ * @param scene Geçerli 3B sahne grafiği.
+ * @param mesh Düğümler için kullanılacak 3B ağ.
+ * @param light Yönlü ışık tanımı.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_render3_draw_scene(MtRender3Target *target, const MtCamera3 *camera,
+                               const MtScene3 *scene, const MtMesh3 *mesh,
+                               MtDirLight3 light);
+
 #ifdef MATHOT_HAS_GRAPHICS
 /**
  * @brief 3B üçgen ağını doğrudan donanım Vulkan 1.3 PBR boru hattıyla
@@ -95,6 +109,20 @@ MtResult mt_render3_draw_mesh(MtRender3Target *target, const MtCamera3 *camera,
  */
 MtResult mt_renderer_mesh3(MtRenderer *renderer, const MtCamera3 *camera,
                            const MtMesh3 *mesh, const MtDraw3Params *params);
+
+/**
+ * @brief 3B sahnedeki tüm düğümleri dünya matrisleriyle doğrudan GPU Vulkan
+ * 1.3 Z-buffer boru hattıyla çizim kuyruğuna ekler.
+ * @param renderer Açık Vulkan çizici.
+ * @param camera Geçerli 3B kamera.
+ * @param scene Geçerli 3B sahne grafiği.
+ * @param mesh Düğümler için kullanılacak 3B ağ.
+ * @param light Yönlü ışık tanımı.
+ * @return MT_SUCCESS veya geçersiz girdi/tahsis hatasında ilgili hata kodu.
+ */
+MtResult mt_renderer_scene3(MtRenderer *renderer, const MtCamera3 *camera,
+                            const MtScene3 *scene, const MtMesh3 *mesh,
+                            MtDirLight3 light);
 #endif
 
 #endif

@@ -204,3 +204,63 @@ MtResult mt_camera3_in_frustum(const MtCamera3 *camera, MtVec3 center,
   *out_visible = true;
   return MT_SUCCESS;
 }
+
+MtResult mt_orbit_camera3_rotate(MtOrbitCamera3 *orbit, MtVec2 delta_angles) {
+  if (!orbit || !isfinite(delta_angles.x) || !isfinite(delta_angles.y) ||
+      !isfinite(orbit->yaw) || !isfinite(orbit->pitch)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  orbit->yaw += delta_angles.x;
+  orbit->pitch += delta_angles.y;
+  if (orbit->pitch > 1.50F) {
+    orbit->pitch = 1.50F;
+  } else if (orbit->pitch < -1.50F) {
+    orbit->pitch = -1.50F;
+  }
+  return MT_SUCCESS;
+}
+
+MtResult mt_orbit_camera3_zoom(MtOrbitCamera3 *orbit, float factor) {
+  if (!orbit || !isfinite(factor) || factor <= 0.0F ||
+      !isfinite(orbit->distance) || orbit->distance <= 0.0F) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  float d = orbit->distance * factor;
+  if (d < 0.25F) {
+    d = 0.25F;
+  } else if (d > 200.0F) {
+    d = 200.0F;
+  }
+  orbit->distance = d;
+  return MT_SUCCESS;
+}
+
+MtResult mt_orbit_camera3_to_camera(const MtOrbitCamera3 *orbit,
+                                    MtCamera3 *out) {
+  if (!orbit || !out || !vec3_finite(orbit->target) || !isfinite(orbit->yaw) ||
+      !isfinite(orbit->pitch) || !isfinite(orbit->distance) ||
+      orbit->distance <= 0.1F || !isfinite(orbit->fov_radians) ||
+      !isfinite(orbit->aspect) || !isfinite(orbit->near_plane) ||
+      !isfinite(orbit->far_plane)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const float cp = cosf(orbit->pitch);
+  const float sp = sinf(orbit->pitch);
+  const float cy = cosf(orbit->yaw);
+  const float sy = sinf(orbit->yaw);
+  const MtVec3 pos = {
+      orbit->target.x + (orbit->distance * cp * sy),
+      orbit->target.y + (orbit->distance * sp),
+      orbit->target.z + (orbit->distance * cp * cy),
+  };
+  *out = (MtCamera3){
+      .position = pos,
+      .target = orbit->target,
+      .up = {0.0F, 1.0F, 0.0F},
+      .fov_radians = orbit->fov_radians,
+      .aspect = orbit->aspect,
+      .near_plane = orbit->near_plane,
+      .far_plane = orbit->far_plane,
+  };
+  return MT_SUCCESS;
+}

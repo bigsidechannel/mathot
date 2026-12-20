@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.25.0 — 2026-12-20
+
+3B yörünge kamerası kontrolörü (`MtOrbitCamera3`: `mt_orbit_camera3_rotate`,
+`mt_orbit_camera3_zoom`, `mt_orbit_camera3_to_camera`) ile 3B sahne grafiği
+çizicileri (`mt_render3_draw_scene` CPU ve `mt_renderer_scene3` GPU Vulkan)
+eklendi. `mathot-cube3d` artık fareyle döndürülen yörünge kamerası ve üst-alt
+hiyerarşili 3B sahne grafiği kullanır. 1.x genel API sözleşmesi korundu.
+
 ## 1.24.0 — 2026-12-20
 
 Donanım Vulkan 1.3 GPU derinlik arabelleği (`VK_FORMAT_D32_SFLOAT` Z-Buffer)

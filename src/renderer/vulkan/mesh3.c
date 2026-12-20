@@ -282,3 +282,28 @@ MtResult mt_renderer_mesh3(MtRenderer *renderer, const MtCamera3 *camera,
   };
   return MT_SUCCESS;
 }
+
+MtResult mt_renderer_scene3(MtRenderer *renderer, const MtCamera3 *camera,
+                            const MtScene3 *scene, const MtMesh3 *mesh,
+                            MtDirLight3 light) {
+  if (!renderer || !camera || !scene || !mesh) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  for (size_t i = 0; i < scene->count; ++i) {
+    MtMat4 world = {0};
+    const MtResult wr = mt_scene3_world_matrix(scene, i, &world);
+    if (wr != MT_SUCCESS) {
+      return wr;
+    }
+    const MtDraw3Params params = {
+        .model = world,
+        .material = scene->nodes[i].material,
+        .light = light,
+    };
+    const MtResult dr = mt_renderer_mesh3(renderer, camera, mesh, &params);
+    if (dr != MT_SUCCESS) {
+      return dr;
+    }
+  }
+  return MT_SUCCESS;
+}

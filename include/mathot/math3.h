@@ -2,6 +2,7 @@
 #define MATHOT_MATH3_H
 
 #include <mathot/log.h>
+#include <mathot/math2.h>
 #include <stdbool.h>
 
 /** @file math3.h
@@ -111,5 +112,42 @@ MtResult mt_camera3_view_proj(const MtCamera3 *camera, MtMat4 *out);
  */
 MtResult mt_camera3_in_frustum(const MtCamera3 *camera, MtVec3 center,
                                float radius, bool *out_visible);
+
+/** @brief Hedef çevresinde dönen 3B yörünge kamerası kontrolörü. */
+typedef struct {
+  MtVec3 target;     /**< Odak noktası. */
+  float yaw;         /**< Yatay dönüş açısı (radyan). */
+  float pitch;       /**< Dikey eğim açısı (radyan, -1.5..1.5). */
+  float distance;    /**< Hedefe uzaklık (> 0.1). */
+  float fov_radians; /**< Dikey görüş açısı (radyan). */
+  float aspect;      /**< En-boy oranı (> 0). */
+  float near_plane;  /**< Yakın kırpma düzlemi (> 0). */
+  float far_plane;   /**< Uzak kırpma düzlemi (> near). */
+} MtOrbitCamera3;
+
+/**
+ * @brief Yörünge kamerasının yaw/pitch açılarını sınırlar dahilinde günceller.
+ * @param orbit Güncellenecek yörünge kamerası.
+ * @param delta_angles x=yaw farkı, y=pitch farkı (radyan).
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_orbit_camera3_rotate(MtOrbitCamera3 *orbit, MtVec2 delta_angles);
+
+/**
+ * @brief Yörünge kamerasının hedefe uzaklığını güvenli aralıkta değiştirir.
+ * @param orbit Güncellenecek yörünge kamerası.
+ * @param factor Pozitif yakınlaşma çarpanı (ör. 0.9 yakınlaştırır).
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_orbit_camera3_zoom(MtOrbitCamera3 *orbit, float factor);
+
+/**
+ * @brief Yörünge kamerasını standart MtCamera3 yapısına dönüştürür.
+ * @param orbit Geçerli yörünge kamerası.
+ * @param out Hesaplanan 3B kamera.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_orbit_camera3_to_camera(const MtOrbitCamera3 *orbit,
+                                    MtCamera3 *out);
 
 #endif

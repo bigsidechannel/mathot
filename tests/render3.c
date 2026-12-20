@@ -115,6 +115,55 @@ int main(void) {
   (void)remove(glb_path);
   mt_gltf_mesh_free(&loaded);
 
+  /* v1.25.0: MtOrbitCamera3 + mt_render3_draw_scene testi */
+  MtOrbitCamera3 orbit = {
+      .target = {0.0F, 0.0F, 0.0F},
+      .yaw = 0.0F,
+      .pitch = 0.2F,
+      .distance = 3.5F,
+      .fov_radians = 1.0471975F,
+      .aspect = 1.0F,
+      .near_plane = 0.1F,
+      .far_plane = 30.0F,
+  };
+  MtCamera3 ocam = {0};
+  if (mt_orbit_camera3_rotate(&orbit, (MtVec2){0.4F, 0.2F}) != MT_SUCCESS ||
+      mt_orbit_camera3_zoom(&orbit, 0.9F) != MT_SUCCESS ||
+      mt_orbit_camera3_to_camera(&orbit, &ocam) != MT_SUCCESS) {
+    free(rgba);
+    free(depth);
+    return 8;
+  }
+
+  MtScene3 sc = {0};
+  (void)mt_scene3_init(&sc);
+  const MtScene3Node parent = {
+      .name = "gezegen",
+      .parent = -1,
+      .position = {0.0F, 0.0F, 0.0F},
+      .rotation = {0.0F, 0.0F, 0.0F, 1.0F},
+      .scale = {1.0F, 1.0F, 1.0F},
+      .material = {{0.2F, 0.8F, 0.9F, 1.0F}, 0.3F, 0.3F},
+  };
+  const MtScene3Node child = {
+      .name = "uydu",
+      .parent = 0,
+      .position = {1.2F, 0.0F, 0.0F},
+      .rotation = {0.0F, 0.0F, 0.0F, 1.0F},
+      .scale = {0.3F, 0.3F, 0.3F},
+      .material = {{0.95F, 0.7F, 0.2F, 1.0F}, 0.5F, 0.3F},
+  };
+  if (mt_scene3_add_node(&sc, &parent, NULL) != MT_SUCCESS ||
+      mt_scene3_add_node(&sc, &child, NULL) != MT_SUCCESS ||
+      mt_render3_clear(&target, (MtColor){0.02F, 0.02F, 0.05F, 1.0F}) !=
+          MT_SUCCESS ||
+      mt_render3_draw_scene(&target, &ocam, &sc, &cube, light) != MT_SUCCESS ||
+      depth[center] >= 1.0F) {
+    free(rgba);
+    free(depth);
+    return 9;
+  }
+
   free(rgba);
   free(depth);
   return 0;
