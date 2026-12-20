@@ -1,8 +1,8 @@
-# mathot 1.35.0 dağıtımı ve geçiş
+# mathot 1.36.0 dağıtımı ve geçiş
 
 ## Hazır arşiv
 
-[Sürüm sayfasından](https://github.com/bigsidechannel/mathot/releases/tag/v1.35.0)
+[Sürüm sayfasından](https://github.com/bigsidechannel/mathot/releases/tag/v1.36.0)
 hedef sistemin arşivini al. Linux x86-64 için GCC ile üretilen tar.gz,
 Windows x64 için Clang ile üretilen zip kullanılır. İki Release paketi de
 çekirdek, matematik, girdi, menü, dosya, sahne, görsel ve ses içerir.
@@ -10,8 +10,11 @@ Grafik, geliştirici araçları ve oyun dosyaları bu paketlere girmez.
 [Ayrı tüketici](../examples/consumer/README.md) paketin içinde de bulunur.
 Arşivi açarken dizin yapısını ve `share/mathot/licenses` bildirimlerini koru.
 İndirdiğin dosyaların SHA-256 özetlerini sürümdeki `SHA256SUMS` ile
-karşılaştır. 1.35.0 sürümünde Linux Apps arşivi üç hazır uygulama
-içerir. [Windows GPU denemesi](WINDOWS_GPU.md) için 1.0.0 sürümüne ait
+karşılaştır. 1.36.0 sürümünde Linux Apps arşivi üç hazır uygulama
+içerir. SDL3 3.4.22 ve Vulkan 1.3 kurulu sistemde arşivi açıp
+`./editor.sh` çalıştır. [Kayıt ve kullanım](../examples/studio/README.md).
+
+[Windows GPU denemesi](WINDOWS_GPU.md) için 1.0.0 sürümüne ait
 test paketi veya ilgili commit için başarılı Windows GPU iş akışı gerekir.
 
 ## Kaynaktan doğrulama
@@ -20,7 +23,7 @@ Yeni bir dizinde etiketin işaret ettiği commit'i kaydet. Özel depoya
 okuma yetkisi gerekir. Linux için aşağıdaki adımları uygula.
 
 ```sh
-git clone --branch v1.35.0 --depth 1 https://github.com/bigsidechannel/mathot.git
+git clone --branch v1.36.0 --depth 1 https://github.com/bigsidechannel/mathot.git
 cd mathot
 git rev-parse HEAD
 cmake --preset release -DCMAKE_C_COMPILER=gcc -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON
@@ -52,10 +55,10 @@ Türkçe çevirisi bazı yerleşik menüleri İngilizce bırakabilir.
 [1.x kaynak uyumluluğu ve eski sürüm testleri](API.md) pakette `share/mathot/API.md` altında da bulunur.
 
 1. Kurulu motor için [CMake örneğindeki](../examples/consumer/CMakeLists.txt)
-   gibi `find_package(mathot 1.35.0 EXACT CONFIG REQUIRED)` kullan.
+   gibi `find_package(mathot 1.36.0 EXACT CONFIG REQUIRED)` kullan.
    Hedefi `mathot::mathot` ile bağla. Dahili başlık dizinlerini ekleme.
 2. Kaynağı alt modülle yöneten projede alt modülün işaret ettiği commit'i
-   `v1.35.0` etiketinin çözümlenen commit'iyle karşılaştır. Aynı hedefi
+   `v1.36.0` etiketinin çözümlenen commit'iyle karşılaştır. Aynı hedefi
    `add_subdirectory` üzerinden bağla. İki yöntemi birlikte kullanma.
 3. Başlangıçta `mt_version()` sonucunu denetle. İsteğe bağlı özellikleri
    hedefin sağladığı `MATHOT_HAS_*` tanımlarından oku. Önceki çekirdek

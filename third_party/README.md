@@ -136,3 +136,11 @@ Bunlar yalnız [test paketi](../docs/WINDOWS_GPU.md) içindir.
 - GitHub'daki Windows yazılım denemesi MSYS2 UCRT64 paket deposundaki
   Mesa llvmpipe sürücüsünü yalnız koşucuda kullanır. Sürümü test
   çıktısında kaydedilir. Bu sürücü test ZIP'ine eklenmez.
+
+## Editör yazısı
+
+[Atölye çizimleri](../tools/editor_art.py) yalnız yeniden üretimde
+Python 3, pycairo 1.28.0 ve [Liberation Sans 2.1.5](https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5)
+kullanır. `python3 tools/editor_art.py` hazır PNG dosyalarını günceller.
+Yazı levhasıyla birlikte [SIL OFL 1.1](../assets/editor/OFL.txt) bildirimi
+dağıtılır. Çalıştırmak için yazı tipini ayrıca kurmak gerekmez.

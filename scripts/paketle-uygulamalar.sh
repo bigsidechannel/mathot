@@ -16,11 +16,21 @@ STAGE="$(mktemp -d)"
 PKG="mathot-${VER}-Apps-Linux-x86_64"
 mkdir -p "$STAGE/$PKG"
 cp "$BUILD/mathot-editor" "$STAGE/$PKG/"
+cp -R "$BUILD/editor-data" "$STAGE/$PKG/"
 cp "$BUILD/mathot-cube3d" "$STAGE/$PKG/"
 cp "$BUILD/mathot-arcade" "$STAGE/$PKG/"
+cat > "$STAGE/$PKG/editor.sh" <<'SCRIPT'
+#!/usr/bin/env sh
+cd "$(dirname "$0")" || exit 1
+exec ./mathot-editor "$@"
+SCRIPT
+chmod +x "$STAGE/$PKG/editor.sh"
 cat > "$STAGE/$PKG/README.txt" <<EOF
 mathot ${VER} Son Kullanici Uygulamalari (Linux x86_64)
-- ./mathot-editor  : Gorsel 2D Editor (SDL3 + Vulkan 1.3)
+- ./editor.sh     : Görsel 2D editör (SDL3 3.4.22 + Vulkan 1.3)
+  Sahneye bir resim sürükleyin. S ile kaydedin, L ile açın.
+  Kayıt yalnız sahne nesnelerini içerir. editor-data klasörünü koruyun.
+  https://github.com/bigsidechannel/mathot/blob/v${VER}/examples/studio/README.md
 - ./mathot-cube3d  : 3B PBR Kup Demosu (SDL3 + Vulkan 1.3)
 - ./mathot-arcade  : Star Hopper 2D Ornek Oyun (SDL3 + Vulkan 1.3)
 EOF

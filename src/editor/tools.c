@@ -168,8 +168,12 @@ MtResult mt_editor_scene_pick(const MtEditorScene *scene,
       continue;
     const float hx = fabsf(n->transform.scale.x) * query.half_size;
     const float hy = fabsf(n->transform.scale.y) * query.half_size;
-    const float dx = fabsf(world.x - n->transform.translation.x);
-    const float dy = fabsf(world.y - n->transform.translation.y);
+    MtTransform2 inverse = mt_transform2_identity();
+    inverse.radians = -n->transform.radians;
+    const MtVec2 local = mt_transform2_point(
+        inverse, mt_vec2_sub(world, n->transform.translation));
+    const float dx = fabsf(local.x);
+    const float dy = fabsf(local.y);
     if (dx <= hx && dy <= hy) {
       picked = n->id;
       break;

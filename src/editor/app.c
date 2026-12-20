@@ -49,23 +49,27 @@ MtResult mt_editor_app_layout(uint32_t width, uint32_t height,
   }
   const float w = (float)width;
   const float h = (float)height;
-  const float tb_h = 44.0F;
-  const float sb_h = 30.0F;
-  const float side_w = w >= 960.0F ? 220.0F : 160.0F;
-  const float insp_w = w >= 960.0F ? 260.0F : 180.0F;
-  const float mid_h = h - tb_h - sb_h;
-
-  out->toolbar = (MtRect){0.0F, 0.0F, w, tb_h};
-  out->hierarchy = (MtRect){0.0F, tb_h, side_w, mid_h};
-  out->inspector = (MtRect){w - insp_w, tb_h, insp_w, mid_h};
-  out->viewport = (MtRect){side_w, tb_h, w - side_w - insp_w, mid_h};
-  out->statusbar = (MtRect){0.0F, h - sb_h, w, sb_h};
-
-  const float btn_w = 104.0F;
-  const float btn_h = 28.0F;
-  for (size_t i = 0; i < MT_EDITOR_TOOLBAR_BTNS; ++i) {
-    out->buttons[i] =
-        (MtRect){12.0F + ((float)i * (btn_w + 8.0F)), 8.0F, btn_w, btn_h};
+  const float side = fminf(floorf(w * 0.21f), 228);
+  const float right = fminf(floorf(w * 0.25f), 282);
+  const float top = 56, status = 28;
+  const float bottom = h >= 600 ? 172 : 0;
+  const float vh = h - top - status - bottom;
+  out->toolbar = (MtRect){0, 0, w, top};
+  out->hierarchy = (MtRect){0, top, side, vh};
+  out->inspector = (MtRect){w - right, top, right, h - top - status};
+  out->viewport = (MtRect){side, top + 40, w - side - right, vh - 40};
+  out->statusbar = (MtRect){0, h - status, w, status};
+  if (width >= 920) {
+    out->buttons[0] = (MtRect){144, 11, 104, 34};
+    out->buttons[1] = (MtRect){270, 11, 34, 34};
+    out->buttons[2] = (MtRect){308, 11, 34, 34};
+    out->buttons[3] = (MtRect){w - 266, 11, 94, 34};
+    out->buttons[4] = (MtRect){floorf(w / 2) - 54, 11, 108, 34};
+    out->buttons[5] = (MtRect){w - 112, 11, 96, 34};
+  } else {
+    const float bw = floorf(w / MT_EDITOR_TOOLBAR_BTNS);
+    for (size_t i = 0; i < MT_EDITOR_TOOLBAR_BTNS; ++i)
+      out->buttons[i] = (MtRect){(float)i * bw, 11, bw, 34};
   }
   return MT_SUCCESS;
 }
@@ -432,9 +436,9 @@ MtResult mt_editor_app_click(MtEditorApp *app, MtVec2 pointer) {
 
   /* 2. Sol hiyerarsi listesi */
   if (rect_contains(lay.hierarchy, pointer)) {
-    const float local_y = pointer.y - (lay.hierarchy.y + 34.0F);
+    const float local_y = pointer.y - (lay.hierarchy.y + 44.0F);
     if (local_y >= 0.0F) {
-      const size_t row = (size_t)(local_y / 26.0F);
+      const size_t row = (size_t)(local_y / 32.0F);
       if (row < app->scene.count) {
         app->selected = row;
         set_msg(app->status, sizeof(app->status),
@@ -464,6 +468,7 @@ MtResult mt_editor_app_click(MtEditorApp *app, MtVec2 pointer) {
         .width = (uint32_t)lay.viewport.width,
         .height = (uint32_t)lay.viewport.height,
         .screen = local,
+        .half_size = 0.5F,
     };
     uint64_t picked_id = 0U;
     if (mt_editor_scene_pick(&app->scene, q, &picked_id) == MT_SUCCESS &&

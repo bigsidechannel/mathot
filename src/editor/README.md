@@ -41,3 +41,12 @@ sonra nesne eklemeyi sınar. Kimlik sayacı kullanılan değerleri atlar.
 Sahne dosyası düğümleri saklar. Oturumdaki kurallar ve karo düzeni bu
 biçime dahil değildir. Dışa aktarma komutu varlık listesi yazar.
 [Bağımsız oyun dağıtımı](https://github.com/bigsidechannel/mathot/issues/54) açıktır.
+
+## Masaüstü
+
+[2D editör](../../examples/studio/README.md) SDL ve Vulkan ile bu
+oturumu kullanır. Tuval seçimi birim sprite için yarı boyut 0,5 kullanır.
+İşaretçi önce kamera, sonra nesnenin ters dönüşüyle yerel eksenlere
+taşınır. Bir sürükleme tek geçmiş adımıdır. Örnek sahnenin önizlemesi
+kendi hareketlerini çalışma kopyasına uygular. Genel `mt_editor_app_tick`
+davranışı korunur.

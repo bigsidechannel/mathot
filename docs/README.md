@@ -2,6 +2,7 @@
 
 | Soru | Belge |
 |---|---|
+| Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](../examples/studio/README.md) |
 | 1.x hangi uyumluluğu sağlar? | [Genel API sözleşmesi](API.md) |
 | Sürümü nasıl kurar, tüketiciyi ve API belgelerini nasıl sınarım? | [Dağıtım ve geçiş](DAGITIM.md) |
 | Oyun geçişinde hangi sınırlar ve sürüm kararı kaydedildi? | [Uyumluluk](YOL_HARITASI.md#uyum) |

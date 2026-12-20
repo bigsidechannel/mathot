@@ -3,15 +3,16 @@
 Hedef, boş projeden başlayıp kod yazmadan küçük bir 2D oyun oluşturmak
 ve Linux ile Windows üzerinde editöre ihtiyaç duymadan çalıştırmak.
 [Masaüstü prototipi](../examples/editor.c) C23 ve Vulkan kullanır.
-#38–#40 için kararlar, uygulama ve test kayıtları mevcut. #41–#57 için
+#38–#40 için kararlar, uygulama ve test kayıtları mevcut. #42–#57 için
 kısmi uygulamalar bulunuyor. Her kaydın son yorumunda eksik kanıt belirtilir.
 
 ## Sıradaki iş
 
-#41 ile PNG ve ses dosyalarını içe alma, filtreleme ve önizleme akışından
-başla. [Varlık inceleme](../src/editor/tools.c) ilk 16 bayta bakıyor.
-Gerçek görüntüyü çözme ve sesi dinleme ayrıca sınanmalı. [Editör
-oturumu](../src/editor/README.md) dosya kaydı ve dağıtım sınırlarını açıklar.
+[2D çalışma alanı](../examples/studio/README.md) #41 için PNG ve WAV
+dosyalarını SDL ile çözer. Genel varlık inceleme API'si başlık kontrolü
+yapmayı sürdürür. [Test](../scripts/studyo-kontrol.py) bozuk içeriği ve
+yeniden bağlamayı da sınar. Sırada #42 için kamera hareketinden sonra
+bırakılan nesnenin konumunu iki ekran ölçeğinde doğrulamak var.
 #51 ve #57 kapsamındaki mimari tercihleri kullanıcıyla netleştir.
 
 Aşağıdaki sıra bağımlılıkları ve önerilen teslim sırasını birlikte gösterir.

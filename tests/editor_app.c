@@ -41,8 +41,21 @@ int main(void) {
     return 6;
   }
 
-  /* Viewport'tan surukle ve izgara hizalamasini dogrula */
-  app.dragging = true;
+  // Fare ile gerçek seçim yolunu kullan. Seçimden önce sürükleme kapalı.
+  MtVec2 pointer;
+  CHECK(mt_camera2_world_to_screen(app.camera, (uint32_t)lay.viewport.width,
+                                   (uint32_t)lay.viewport.height,
+                                   app.scene.nodes[1].transform.translation,
+                                   &pointer) == MT_SUCCESS);
+  pointer.x += lay.viewport.x;
+  pointer.y += lay.viewport.y;
+  CHECK(mt_editor_app_click(&app, pointer) == MT_SUCCESS);
+  CHECK(app.selected == 1 && app.dragging);
+  MtEditorLayout compact;
+  CHECK(mt_editor_app_layout(320, 240, &compact) == MT_SUCCESS);
+  CHECK(compact.viewport.width > 0 && compact.viewport.height > 0);
+  for (size_t i = 0; i < MT_EDITOR_TOOLBAR_BTNS; ++i)
+    CHECK(compact.buttons[i].x + compact.buttons[i].width <= 320);
   const MtVec2 drag_pt = {lay.viewport.x + (lay.viewport.width * 0.5F) + 65.0F,
                           lay.viewport.y + (lay.viewport.height * 0.5F)};
   if (mt_editor_app_drag(&app, drag_pt) != MT_SUCCESS) {

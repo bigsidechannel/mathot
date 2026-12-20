@@ -1,418 +1,595 @@
-#include <SDL3/SDL.h>
+#include "studio/studio.h"
 #include <math.h>
-#include <mathot/mathot.h>
-#include <stdbool.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static void fmt_float1(float val, char *dst, size_t cap) {
-  size_t pos = 0;
-  float v = val;
-  if (v < 0.0F && pos + 1U < cap) {
-    dst[pos++] = '-';
-    v = -v;
-  }
-  const int scaled = (int)lroundf(v * 10.0F);
-  int whole = scaled / 10;
-  const int frac = scaled % 10;
-  char rev[16];
-  size_t rlen = 0;
-  if (whole == 0) {
-    rev[rlen++] = '0';
-  } else {
-    while (whole > 0 && rlen < sizeof(rev)) {
-      rev[rlen++] = (char)('0' + (whole % 10));
-      whole /= 10;
-    }
-  }
-  while (rlen > 0U && pos + 1U < cap) {
-    dst[pos++] = rev[--rlen];
-  }
-  if (pos + 2U < cap) {
-    dst[pos++] = '.';
-    dst[pos++] = (char)('0' + frac);
-  }
-  dst[pos] = '\0';
+static MtEditorNode *selection(Studio *s) {
+  return s->app.selected < s->app.scene.count
+             ? &s->app.scene.nodes[s->app.selected]
+             : NULL;
 }
 
-static void append_str(char *dst, size_t cap, const char *src) {
-  size_t pos = strlen(dst);
-  size_t i = 0;
-  while (src[i] != '\0' && pos + 1U < cap) {
-    dst[pos++] = src[i++];
-  }
-  dst[pos] = '\0';
+static void frame_scene(Studio *s) {
+  MtRect v = s->layout.viewport;
+  s->home_zoom = fminf(v.width / 16, v.height / 9);
+  s->app.camera = (MtCamera2){.zoom = s->home_zoom};
 }
 
-static bool draw_editor_frame(MtRenderer *r, const MtEditorApp *app) {
-  MtEditorLayout lay = {0};
-  if (mt_editor_app_layout(app->width, app->height, &lay) != MT_SUCCESS) {
+static bool initial_scene(Studio *s) {
+  // Örnek içerik yalnız masaüstü uygulamasına aittir.
+  MtEditorApp *a = &s->app;
+  mt_editor_scene_free(&a->scene);
+  mt_editor_scene_init(&a->scene);
+  mt_editor_history_destroy(a->history);
+  a->history = NULL;
+  if (mt_editor_history_create(64, &a->history) != MT_SUCCESS)
     return false;
+  static const struct {
+    const char *name;
+    int asset;
+    float x, y, w, h;
+  } nodes[] = {{"Çamlar", 1, -5.6f, .43f, 2.8f, 4.2f},
+               {"Uzak çam", 1, 5.55f, 1.58f, 1.7f, 2.7f},
+               {"Ana ada", 2, -3.75f, -2.58f, 7.7f, 2.9f},
+               {"Üst geçit", 4, 4.65f, -.62f, 4.9f, 2.45f},
+               {"Sandık", 5, -4.48f, -.95f, 1.12f, 1.12f},
+               {"Kristal", 3, 3.95f, 1.31f, 1.48f, 1.86f},
+               {"Gezgin", 0, -1.97f, -.61f, 1.56f, 1.64f}};
+  for (size_t i = 0; i < SDL_arraysize(nodes); ++i) {
+    MtEditorNode n = {.id = i + 1,
+                      .visible = true,
+                      .transform = {.scale = {nodes[i].w, nodes[i].h},
+                                    .translation = {nodes[i].x, nodes[i].y}}};
+    SDL_strlcpy(n.name, nodes[i].name, sizeof(n.name));
+    SDL_strlcpy(n.asset, s->media[nodes[i].asset].path, sizeof(n.asset));
+    if (mt_editor_scene_add(&a->scene, n) != MT_SUCCESS)
+      return false;
   }
+  a->next_id = a->scene.count + 1;
+  a->selected = a->scene.count - 1;
+  a->grid_snap = false;
+  frame_scene(s);
+  studio_status(
+      s, "Gün batımı   ·   Nesneyi taşıyın veya raftan bir görsel sürükleyin.");
+  return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
+}
 
-  const MtColor c_bg = {0.06F, 0.08F, 0.12F, 1.0F};
-  const MtColor c_panel = {0.10F, 0.13F, 0.19F, 1.0F};
-  const MtColor c_bar = {0.08F, 0.10F, 0.15F, 1.0F};
-  const MtColor c_btn = {0.16F, 0.22F, 0.32F, 1.0F};
-  const MtColor c_btn_on = {0.15F, 0.56F, 0.42F, 1.0F};
-  const MtColor c_sel = {0.18F, 0.34F, 0.52F, 1.0F};
-  const MtColor c_text = {0.92F, 0.95F, 0.99F, 1.0F};
-  const MtColor c_dim = {0.62F, 0.70F, 0.82F, 1.0F};
-  const MtColor c_mint = {0.35F, 0.92F, 0.72F, 1.0F};
-  const MtColor c_amber = {0.98F, 0.70F, 0.35F, 1.0F};
-  const MtColor c_grid = {0.15F, 0.20F, 0.28F, 1.0F};
+static void record(Studio *s) {
+  if (mt_editor_history_push(s->app.history, &s->app.scene, 0) != MT_SUCCESS)
+    studio_status(s, "İşlem geçmişe eklenemedi.");
+}
 
-  /* 1. 2D Viewport izgarasi ve sahne nesneleri */
-  const MtCamera2 screen_cam = {.position = {0.0F, 0.0F}, .zoom = 1.0F};
-  const uint32_t vp_w = (uint32_t)lay.viewport.width;
-  const uint32_t vp_h = (uint32_t)lay.viewport.height;
+static void command(Studio *s, MtEditorCmd cmd) {
+  if (cmd == MT_ECMD_SAVE_SCENE && !s->opened &&
+      SDL_GetPathInfo(s->app.save_path, NULL)) {
+    studio_status(
+        s,
+        "Kayıt zaten var. Önce L ile açın veya dosyayı başka klasöre taşıyın.");
+    return;
+  }
+  if (cmd == MT_ECMD_LOAD_SCENE && s->app.playing)
+    return;
+  if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
+    studio_status(
+        s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
+    return;
+  }
+  if (cmd == MT_ECMD_SAVE_SCENE || cmd == MT_ECMD_LOAD_SCENE)
+    s->opened = true;
+  if (cmd == MT_ECMD_SAVE_SCENE)
+    studio_status(
+        s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
+  if (cmd == MT_ECMD_LOAD_SCENE) {
+    s->row = 0;
+    for (size_t i = 0; i < s->app.scene.count; ++i)
+      if (!studio_find(s, s->app.scene.nodes[i].asset))
+        studio_status(
+            s, "Eksik görsel var. Nesneyi seçip raftan yeni görsel atayın.");
+  }
+  if (cmd == MT_ECMD_ADD_NODE)
+    s->row = SDL_max(0, (int)s->app.scene.count - 1);
+}
 
-  MtLine2 grid_lines[64];
-  size_t gcount = 0;
-  for (int i = -10; i <= 10 && gcount + 2U <= 64U; ++i) {
-    const float wpos = (float)i;
-    MtVec2 p0 = {0};
-    MtVec2 p1 = {0};
-    if (mt_camera2_world_to_screen(app->camera, vp_w, vp_h,
-                                   (MtVec2){wpos, -10.0F}, &p0) == MT_SUCCESS &&
-        mt_camera2_world_to_screen(app->camera, vp_w, vp_h,
-                                   (MtVec2){wpos, 10.0F}, &p1) == MT_SUCCESS) {
-      grid_lines[gcount++] = (MtLine2){
-          .start = {lay.viewport.x + p0.x, lay.viewport.y + p0.y},
-          .end = {lay.viewport.x + p1.x, lay.viewport.y + p1.y},
-          .color = i == 0 ? c_amber : c_grid,
-          .thickness = i == 0 ? 1.5F : 1.0F,
-          .screen_space = true,
-      };
+static MtVec2 world(Studio *s) {
+  MtRect r = s->layout.viewport;
+  MtVec2 point = {0};
+  mt_camera2_screen_to_world(
+      s->app.camera, (uint32_t)r.width, (uint32_t)r.height,
+      (MtVec2){s->mouse.x - r.x, s->mouse.y - r.y}, &point);
+  return point;
+}
+
+static float *property(MtEditorNode *n, int i) {
+  switch (i) {
+  case 0:
+    return &n->transform.translation.x;
+  case 1:
+    return &n->transform.translation.y;
+  case 2:
+    return &n->transform.scale.x;
+  case 3:
+    return &n->transform.scale.y;
+  default:
+    return &n->transform.radians;
+  }
+}
+
+static void edit_name(Studio *s, bool commit) {
+  if (!s->editing)
+    return;
+  MtEditorNode *n = selection(s);
+  if (commit && n && s->input[0] && !SDL_strpbrk(s->input, "|\r\n")) {
+    SDL_strlcpy(n->name, s->input, sizeof(n->name));
+    record(s);
+  }
+  SDL_StopTextInput(s->window);
+  s->editing = false;
+}
+
+static void activate(Studio *s, Hit h) {
+  MtEditorApp *a = &s->app;
+  const int i = h.index;
+  if (a->playing && h.action != COMMAND && h.action != GRID &&
+      h.action != CENTER && h.action != BACKDROP)
+    return;
+  switch (h.action) {
+  case COMMAND:
+    command(s, (MtEditorCmd)i);
+    break;
+  case TOOL:
+    mt_editor_app_set_tool(a, (MtEditorTool)i);
+    break;
+  case CENTER:
+    frame_scene(s);
+    break;
+  case GRID:
+    s->grid = !s->grid;
+    break;
+  case BACKDROP:
+    s->sky = !s->sky;
+    break;
+  case FILTER:
+    s->filter = i;
+    s->offset = 0;
+    break;
+  case BROWSER_PREV:
+    --s->offset;
+    break;
+  case BROWSER_NEXT:
+    ++s->offset;
+    break;
+  case SELECT:
+    if ((size_t)i < a->scene.count)
+      a->selected = (size_t)i;
+    break;
+  case VISIBLE:
+    if ((size_t)i < a->scene.count) {
+      a->scene.nodes[i].visible = !a->scene.nodes[i].visible;
+      record(s);
     }
-    if (mt_camera2_world_to_screen(app->camera, vp_w, vp_h,
-                                   (MtVec2){-10.0F, wpos}, &p0) == MT_SUCCESS &&
-        mt_camera2_world_to_screen(app->camera, vp_w, vp_h,
-                                   (MtVec2){10.0F, wpos}, &p1) == MT_SUCCESS) {
-      grid_lines[gcount++] = (MtLine2){
-          .start = {lay.viewport.x + p0.x, lay.viewport.y + p0.y},
-          .end = {lay.viewport.x + p1.x, lay.viewport.y + p1.y},
-          .color = i == 0 ? c_mint : c_grid,
-          .thickness = i == 0 ? 1.5F : 1.0F,
-          .screen_space = true,
-      };
+    break;
+  case RENAME:
+    if (selection(s)) {
+      SDL_strlcpy(s->input, selection(s)->name, sizeof(s->input));
+      s->editing = SDL_StartTextInput(s->window);
+      studio_status(s,
+                    "Adı düzenleyin. Enter ile onaylayın, Esc ile iptal edin.");
+    }
+    break;
+  case PROPERTY:
+    if (selection(s)) {
+      s->field = i;
+      s->start_x = s->mouse.x;
+      s->start_value = *property(selection(s), i);
+      studio_status(s, "Değeri değiştirmek için yatay sürükleyin. Shift ile "
+                       "hassas ayarlayın.");
+    }
+    break;
+  case ASSET:
+    if (s->media[i].broken)
+      studio_status(s, "Dosya çözülemedi.");
+    else if (s->media[i].audio)
+      studio_status(s, studio_listen(s, &s->media[i])
+                           ? "WAV önizlemesi başladı."
+                           : "Ses aygıtı veya WAV açılamadı.");
+    else
+      s->drag_asset = i;
+    break;
+  }
+}
+
+static void press(Studio *s) {
+  edit_name(s, true);
+  for (int i = s->hit_count - 1; i >= 0; --i)
+    if (studio_inside(s->hits[i].area, s->mouse)) {
+      activate(s, s->hits[i]);
+      return;
+    }
+  if (!studio_inside(s->layout.viewport, s->mouse))
+    return;
+  mt_editor_app_click(&s->app, s->mouse);
+  if (selection(s))
+    s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
+}
+
+static void move(Studio *s, MtVec2 delta) {
+  MtEditorNode *n = selection(s);
+  MtEditorApp *a = &s->app;
+  if (s->pan) {
+    mt_editor_app_pan(a, delta);
+    return;
+  }
+  if (a->playing)
+    return;
+  if (s->field >= 0 && n) {
+    float speed = s->field == 4 ? .017453293f : .025f;
+    if (SDL_GetModState() & SDL_KMOD_SHIFT)
+      speed *= .1f;
+    float value = s->start_value + (s->mouse.x - s->start_x) * speed;
+    if (s->field == 2 || s->field == 3)
+      value = fmaxf(.1f, value);
+    *property(n, s->field) = value;
+    s->gesture = 1;
+  } else if (a->dragging && studio_inside(s->layout.viewport, s->mouse)) {
+    if (a->tool != MT_ETOOL_SELECT)
+      mt_editor_app_drag(a, s->mouse);
+    else if (n) {
+      MtVec2 pos = mt_vec2_add(world(s), s->grab);
+      if (a->grid_snap)
+        mt_editor_snap_grid(pos, a->grid_size, &pos);
+      n->transform.translation = pos;
+      s->gesture = 1;
     }
   }
-  if (gcount > 0U &&
-      mt_renderer_lines(r, screen_cam, grid_lines, gcount) != MT_SUCCESS) {
+}
+
+static void release(Studio *s) {
+  MtEditorApp *a = &s->app;
+  if (s->gesture)
+    record(s);
+  s->gesture = 0;
+  s->field = -1;
+  a->dragging = false;
+  if (s->drag_asset < 0)
+    return;
+  Media *m = &s->media[s->drag_asset];
+  s->drag_asset = -1;
+  if (a->playing)
+    return;
+  if (studio_inside(s->layout.viewport, s->mouse)) {
+    MtEditorNode n = {
+        .id = a->next_id,
+        .visible = true,
+        .transform = {.translation = world(s), .scale = {m->aspect, 1}}};
+    if (a->grid_snap)
+      mt_editor_snap_grid(n.transform.translation, a->grid_size,
+                          &n.transform.translation);
+    SDL_strlcpy(n.name, m->name, sizeof(n.name));
+    SDL_strlcpy(n.asset, m->path, sizeof(n.asset));
+    for (size_t j = 0; j < a->scene.count;) {
+      if (a->scene.nodes[j++].id == n.id) {
+        n.id = n.id == UINT64_MAX ? 1 : n.id + 1;
+        j = 0;
+      }
+    }
+    if (mt_editor_scene_add(&a->scene, n) != MT_SUCCESS) {
+      studio_status(s, "Nesne eklenemedi.");
+      return;
+    }
+    a->next_id = n.id == UINT64_MAX ? 1 : n.id + 1;
+    a->selected = a->scene.count - 1;
+    s->row = (int)a->selected;
+    record(s);
+    studio_status(s, "Nesne sahneye eklendi.");
+  } else if (selection(s) && studio_inside(s->layout.inspector, s->mouse)) {
+    MtEditorNode *n = selection(s);
+    SDL_strlcpy(n->asset, m->path, sizeof(n->asset));
+    record(s);
+    studio_status(s, "Seçili nesnenin görseli değiştirildi.");
+  } else
+    studio_status(
+        s, "Görseli sahneye veya seçili nesnenin özelliklerine sürükleyin.");
+}
+
+static bool key(Studio *s, SDL_Keycode code) {
+  if (s->editing) {
+    if (code == SDLK_RETURN || code == SDLK_ESCAPE)
+      edit_name(s, code == SDLK_RETURN);
+    if (code == SDLK_BACKSPACE) {
+      size_t n = SDL_strlen(s->input);
+      if (n) {
+        do {
+          --n;
+        } while (n && ((unsigned char)s->input[n] & 0xc0) == 0x80);
+        s->input[n] = 0;
+      }
+    }
+    return true;
+  }
+  if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
+    return true;
+  switch (code) {
+  case SDLK_ESCAPE:
     return false;
+  case SDLK_N:
+    command(s, MT_ECMD_ADD_NODE);
+    break;
+  case SDLK_DELETE:
+    command(s, MT_ECMD_DELETE_NODE);
+    break;
+  case SDLK_Z:
+    command(s, MT_ECMD_UNDO);
+    break;
+  case SDLK_Y:
+    command(s, MT_ECMD_REDO);
+    break;
+  case SDLK_SPACE:
+    command(s, MT_ECMD_TOGGLE_PLAY);
+    break;
+  case SDLK_G:
+    command(s, MT_ECMD_TOGGLE_SNAP);
+    break;
+  case SDLK_S:
+    command(s, MT_ECMD_SAVE_SCENE);
+    break;
+  case SDLK_L:
+    command(s, MT_ECMD_LOAD_SCENE);
+    break;
+  case SDLK_E:
+    command(s, MT_ECMD_EXPORT_MANIFEST);
+    break;
+  case SDLK_B:
+    command(s, MT_ECMD_ADD_RULE);
+    break;
+  case SDLK_F:
+    frame_scene(s);
+    break;
+  case SDLK_1:
+  case SDLK_2:
+  case SDLK_3:
+    mt_editor_app_set_tool(&s->app, (MtEditorTool)(code - SDLK_1));
+    break;
+  default:
+    break;
   }
+  return true;
+}
 
-  /* Boyanan karolari ve carpisma kutularini ciz */
-  for (int row = 0; row < MT_EDITOR_TILE_ROWS; ++row) {
-    for (int col = 0; col < MT_EDITOR_TILE_COLS; ++col) {
-      const uint8_t cell =
-          app->tiles[((size_t)row * (size_t)MT_EDITOR_TILE_COLS) + (size_t)col];
-      if (cell == 0U) {
-        continue;
-      }
-      const float wx =
-          ((float)col - ((float)MT_EDITOR_TILE_COLS * 0.5F)) + 0.5F;
-      const float wy =
-          ((float)row - ((float)MT_EDITOR_TILE_ROWS * 0.5F)) + 0.5F;
-      MtVec2 sp = {0};
-      if (mt_camera2_world_to_screen(app->camera, vp_w, vp_h, (MtVec2){wx, wy},
-                                     &sp) == MT_SUCCESS) {
-        const float sz = app->camera.zoom;
-        const MtRect tr = {lay.viewport.x + sp.x - (sz * 0.5F),
-                           lay.viewport.y + sp.y - (sz * 0.5F), sz, sz};
-        const MtColor tc = cell == 2U ? (MtColor){0.92F, 0.35F, 0.25F, 0.55F}
-                                      : (MtColor){0.25F, 0.65F, 0.55F, 0.45F};
-        (void)mt_ui_rect(r, tr, tc);
-      }
+static bool event(Studio *s, SDL_Event ev) {
+  float ratio = SDL_GetWindowPixelDensity(s->window);
+  switch (ev.type) {
+  case SDL_EVENT_QUIT:
+  case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+    return false;
+  case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    if (ev.window.data1 >= 960 && ev.window.data2 >= 660) {
+      s->app.width = (uint32_t)ev.window.data1;
+      s->app.height = (uint32_t)ev.window.data2;
+      mt_editor_app_layout(s->app.width, s->app.height, &s->layout);
+      if (s->app.camera.zoom == s->home_zoom && !s->app.camera.position.x &&
+          !s->app.camera.position.y)
+        frame_scene(s);
+      s->hit_count = 0;
+    }
+    break;
+  case SDL_EVENT_MOUSE_BUTTON_DOWN:
+  case SDL_EVENT_MOUSE_BUTTON_UP:
+    s->mouse = (MtVec2){ev.button.x * ratio, ev.button.y * ratio};
+    if (ev.button.button == SDL_BUTTON_LEFT) {
+      if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+        press(s);
+      else
+        release(s);
+    }
+    if (ev.button.button == SDL_BUTTON_RIGHT)
+      s->pan = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+               studio_inside(s->layout.viewport, s->mouse);
+    break;
+  case SDL_EVENT_MOUSE_MOTION:
+    s->mouse = (MtVec2){ev.motion.x * ratio, ev.motion.y * ratio};
+    move(s, (MtVec2){ev.motion.xrel * ratio, ev.motion.yrel * ratio});
+    break;
+  case SDL_EVENT_MOUSE_WHEEL:
+    if (studio_inside(s->layout.viewport, s->mouse)) {
+      const MtVec2 anchor = world(s);
+      command(s, ev.wheel.y > 0 ? MT_ECMD_ZOOM_IN : MT_ECMD_ZOOM_OUT);
+      s->app.camera.position =
+          mt_vec2_add(s->app.camera.position, mt_vec2_sub(anchor, world(s)));
+    } else if (studio_inside(s->layout.hierarchy, s->mouse))
+      s->row += ev.wheel.y < 0 ? 1 : -1;
+    else if (s->mouse.y >= s->layout.statusbar.y - 172)
+      s->offset += ev.wheel.y < 0 ? 1 : -1;
+    break;
+  case SDL_EVENT_KEY_DOWN:
+    if (!ev.key.repeat || s->editing)
+      return key(s, ev.key.key);
+    break;
+  case SDL_EVENT_TEXT_INPUT:
+    if (s->editing &&
+        SDL_strlen(s->input) + SDL_strlen(ev.text.text) < sizeof(s->input))
+      SDL_strlcat(s->input, ev.text.text, sizeof(s->input));
+    break;
+  case SDL_EVENT_DROP_FILE:
+    if (ev.drop.data)
+      studio_import(s, ev.drop.data);
+    break;
+  case SDL_EVENT_WINDOW_FOCUS_LOST:
+    s->pan = false;
+    s->drag_asset = -1;
+    release(s);
+    edit_name(s, false);
+    break;
+  default:
+    break;
+  }
+  return true;
+}
+
+// Örnek sahnede yalnız robot ve kristal hareket eder.
+static bool preview(MtEditorApp *a, float dt) {
+  if (!a->playing)
+    return true;
+  uint64_t ns = (uint64_t)((double)dt * 1e9);
+  if (mt_editor_preview_step(&a->preview, ns, (MtVec2){0}) != MT_SUCCESS)
+    return false;
+  const bool *keys = SDL_GetKeyboardState(NULL);
+  for (size_t i = 0; i < a->preview.runtime.count; ++i) {
+    MtEditorNode *n = &a->preview.runtime.nodes[i];
+    if (SDL_strcmp(n->asset, "sprites/player.png") == 0) {
+      n->transform.translation.x +=
+          3 * dt * (float)(keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT]);
+      n->transform.translation.y +=
+          3 * dt * (float)(keys[SDL_SCANCODE_UP] - keys[SDL_SCANCODE_DOWN]);
+    } else if (SDL_strcmp(n->asset, "sprites/goal.png") == 0) {
+      n->transform.translation.y =
+          a->scene.nodes[i].transform.translation.y +
+          .14f * sinf((float)a->preview.elapsed_ns * 3e-9f);
     }
   }
+  if (!a->rule_count)
+    return true;
+  MtRuleContext ctx = {
+      .rules = a->rules, .count = a->rule_count, .score = a->preview_score};
+  if (mt_editor_rules_step(&ctx, &a->preview.runtime, &(MtStep){0}, ns) !=
+      MT_SUCCESS)
+    return false;
+  a->preview_score = ctx.score;
+  return true;
+}
 
-  /* Sahne dugumlerini ciz (oynatma kipinde onizleme kopyasini goster) */
-  const MtEditorScene *active_scene =
-      app->playing ? &app->preview.runtime : &app->scene;
-  for (size_t i = 0; i < active_scene->count; ++i) {
-    const MtEditorNode *n = &active_scene->nodes[i];
-    MtVec2 sp = {0};
-    if (mt_camera2_world_to_screen(app->camera, vp_w, vp_h,
-                                   n->transform.translation,
-                                   &sp) != MT_SUCCESS) {
+static bool exercise(Studio *s) {
+  MtRect r = s->layout.viewport;
+  MtVec2 p = s->app.scene.nodes[6].transform.translation;
+  s->app.selected = SIZE_MAX;
+  s->mouse = (MtVec2){r.x + r.width / 2 + p.x * s->home_zoom,
+                      r.y + r.height / 2 - p.y * s->home_zoom};
+  press(s);
+  if (!s->app.dragging || s->app.selected != 6)
+    return false;
+  s->mouse.x += 30;
+  move(s, (MtVec2){30, 0});
+  release(s);
+  if (s->app.scene.nodes[6].transform.translation.x <= p.x)
+    return false;
+  key(s, SDLK_Z);
+  if (s->app.scene.nodes[6].transform.translation.x != p.x)
+    return false;
+  key(s, SDLK_N);
+  return s->app.scene.count == 8;
+}
+
+static bool filter_visible(Studio *s, int filter, int index) {
+  activate(s, (Hit){.action = FILTER, .index = filter});
+  if (!studio_draw(s) ||
+      mt_renderer_present(s->renderer, (MtColor){0, 0, 0, 1}) != MT_SUCCESS)
+    return false;
+  bool present = false;
+  for (int i = 0; i < s->hit_count; i++) {
+    Hit h = s->hits[i];
+    if (h.action != ASSET)
       continue;
-    }
-    const float rw =
-        fmaxf(14.0F, fabsf(n->transform.scale.x) * app->camera.zoom);
-    const float rh =
-        fmaxf(14.0F, fabsf(n->transform.scale.y) * app->camera.zoom);
-    const MtRect nr = {
-        lay.viewport.x + sp.x - (rw * 0.5F),
-        lay.viewport.y + sp.y - (rh * 0.5F),
-        rw,
-        rh,
-    };
-    const bool is_sel = (!app->playing && i == app->selected);
-    const MtColor fill = is_sel
-                             ? c_mint
-                             : (i == 0U ? (MtColor){0.28F, 0.36F, 0.48F, 0.9F}
-                                        : (MtColor){0.32F, 0.55F, 0.92F, 0.9F});
-    if (mt_ui_rect(r, nr, fill) != MT_SUCCESS) {
+    if (s->media[h.index].audio != (filter == 2))
       return false;
-    }
-    (void)mt_ui_text(r, (MtVec2){nr.x + 4.0F, nr.y - 14.0F}, 1.5F, n->name,
-                     is_sel ? c_amber : c_text);
+    if (h.index == index)
+      present = true;
   }
+  return present;
+}
 
-  /* 2. Paneller (ust, sol, sag, alt) */
-  if (mt_ui_rect(r, lay.toolbar, c_bar) != MT_SUCCESS ||
-      mt_ui_rect(r, lay.hierarchy, c_panel) != MT_SUCCESS ||
-      mt_ui_rect(r, lay.inspector, c_panel) != MT_SUCCESS ||
-      mt_ui_rect(r, lay.statusbar, c_bar) != MT_SUCCESS) {
+static bool check_media(Studio *s, char **files) {
+  Media *bad = studio_find(s, "assets/bad.png");
+  if (!bad || !bad->broken || SDL_GetPathInfo(s->app.save_path, NULL))
     return false;
-  }
-
-  /* 3. Ust arac cubugu dugmeleri */
-  const char *labels[MT_EDITOR_TOOLBAR_BTNS] = {
-      "+ Nesne",
-      "Geri Al",
-      "Yinele",
-      app->grid_snap ? "Izgara:Ac" : "Izgara:Kp",
-      app->playing ? "Durdur" : "Oynat",
-      "Kaydet",
-  };
-  for (size_t i = 0; i < MT_EDITOR_TOOLBAR_BTNS; ++i) {
-    const bool active =
-        (i == 3U && app->grid_snap) || (i == 4U && app->playing);
-    if (mt_ui_rect(r, lay.buttons[i], active ? c_btn_on : c_btn) !=
-        MT_SUCCESS) {
-      return false;
-    }
-    (void)mt_ui_text(
-        r, (MtVec2){lay.buttons[i].x + 10.0F, lay.buttons[i].y + 8.0F}, 1.5F,
-        labels[i], c_text);
-  }
-  (void)mt_ui_text(r, (MtVec2){lay.toolbar.width - 210.0F, 14.0F}, 1.8F,
-                   "mathot 2D Editor", c_mint);
-
-  /* 4. Sol Sahne Hiyerarsisi */
-  (void)mt_ui_text(r,
-                   (MtVec2){lay.hierarchy.x + 12.0F, lay.hierarchy.y + 10.0F},
-                   1.6F, "SAHNE AGACI", c_dim);
-  for (size_t i = 0; i < active_scene->count; ++i) {
-    const MtRect row = {
-        lay.hierarchy.x + 8.0F,
-        lay.hierarchy.y + 34.0F + ((float)i * 26.0F),
-        lay.hierarchy.width - 16.0F,
-        22.0F,
-    };
-    if (i == app->selected) {
-      (void)mt_ui_rect(r, row, c_sel);
-    }
-    (void)mt_ui_text(r, (MtVec2){row.x + 8.0F, row.y + 5.0F}, 1.5F,
-                     active_scene->nodes[i].name,
-                     i == app->selected ? c_mint : c_text);
-  }
-
-  /* 5. Sag Ozellikler (Inspector) */
-  const float ix = lay.inspector.x + 12.0F;
-  const float iy = lay.inspector.y + 10.0F;
-  (void)mt_ui_text(r, (MtVec2){ix, iy}, 1.6F, "OZELLIKLER", c_dim);
-  if (app->selected < active_scene->count) {
-    const MtEditorNode *n = &active_scene->nodes[app->selected];
-    char line[96];
-    char num[24];
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 28.0F}, 1.8F, n->name, c_mint);
-
-    line[0] = '\0';
-    append_str(line, sizeof(line), "X: ");
-    fmt_float1(n->transform.translation.x, num, sizeof(num));
-    append_str(line, sizeof(line), num);
-    append_str(line, sizeof(line), "  Y: ");
-    fmt_float1(n->transform.translation.y, num, sizeof(num));
-    append_str(line, sizeof(line), num);
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 58.0F}, 1.5F, line, c_text);
-
-    line[0] = '\0';
-    append_str(line, sizeof(line), "Olcek: ");
-    fmt_float1(n->transform.scale.x, num, sizeof(num));
-    append_str(line, sizeof(line), num);
-    append_str(line, sizeof(line), " x ");
-    fmt_float1(n->transform.scale.y, num, sizeof(num));
-    append_str(line, sizeof(line), num);
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 84.0F}, 1.5F, line, c_text);
-
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 116.0F}, 1.4F, "Varlik:", c_dim);
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 136.0F}, 1.3F, n->asset, c_text);
-  } else {
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 32.0F}, 1.5F, "Secili dugum yok",
-                     c_dim);
-  }
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 190.0F}, 1.4F, "KISAYOLLAR:", c_dim);
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 212.0F}, 1.3F, "N: Yeni  Del: Sil",
-                   c_text);
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 232.0F}, 1.3F, "Z/Y: Geri/Ileri",
-                   c_text);
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 252.0F}, 1.3F, "Bosluk: Oynat", c_text);
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 272.0F}, 1.3F, "G: Izgara  S: Kaydet",
-                   c_text);
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 292.0F}, 1.3F, "1/2/3: Sec/Karo/Carps",
-                   c_text);
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 312.0F}, 1.3F, "B: +Kural  E: DisaAkt",
-                   c_text);
-  (void)mt_ui_text(r, (MtVec2){ix, iy + 332.0F}, 1.3F, "L: Yukle  SagTik: Pan",
-                   c_text);
-  {
-    char info[64];
-    char num[24];
-    info[0] = '\0';
-    append_str(info, sizeof(info), "Kurallar: ");
-    fmt_float1((float)app->rule_count, num, sizeof(num));
-    append_str(info, sizeof(info), num);
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 364.0F}, 1.4F, info, c_mint);
-
-    info[0] = '\0';
-    append_str(info, sizeof(info), "Puan: ");
-    fmt_float1((float)app->preview_score, num, sizeof(num));
-    append_str(info, sizeof(info), num);
-    (void)mt_ui_text(r, (MtVec2){ix, iy + 388.0F}, 1.4F, info, c_amber);
-  }
-
-  /* 6. Alt durum cubugu */
-  (void)mt_ui_text(r, (MtVec2){12.0F, lay.statusbar.y + 9.0F}, 1.4F,
-                   app->status, app->playing ? c_amber : c_text);
-
-  return mt_renderer_present(r, c_bg) == MT_SUCCESS;
+  MtEditorNode *node = selection(s);
+  SDL_strlcpy(node->asset, "assets/missing.png", sizeof(node->asset));
+  record(s);
+  command(s, MT_ECMD_SAVE_SCENE);
+  command(s, MT_ECMD_LOAD_SCENE);
+  if (!s->opened || !SDL_strstr(s->app.status, "Eksik"))
+    return false;
+  s->app.selected = 6;
+  int i = s->count;
+  studio_import(s, files[0]);
+  studio_import(s, files[1]);
+  if (s->count != i + 2 || !s->media[i].texture.id || !s->media[i + 1].audio)
+    return false;
+  if (!filter_visible(s, 2, i + 1))
+    return false;
+  activate(s, (Hit){.action = ASSET, .index = i + 1});
+  if (!s->sound || s->filter != 2)
+    return false;
+  if (!filter_visible(s, 1, i))
+    return false;
+  activate(s, (Hit){.action = ASSET, .index = i});
+  s->mouse = (MtVec2){s->layout.inspector.x + 10, s->layout.inspector.y + 100};
+  release(s);
+  command(s, MT_ECMD_SAVE_SCENE);
+  key(s, SDLK_Z);
+  if (SDL_strcmp(s->app.scene.nodes[6].asset, "assets/missing.png") != 0)
+    return false;
+  command(s, MT_ECMD_LOAD_SCENE);
+  return s->app.scene.count == 7 &&
+         studio_find(s, s->app.scene.nodes[6].asset) == &s->media[i];
 }
 
 int main(int argc, char **argv) {
-  const bool test_mode = (argc == 2 && strcmp(argv[1], "--test") == 0);
-  MtWindow *win = NULL;
-  MtRenderer *ren = NULL;
-  MtEditorApp app = {0};
-
-  bool ok = mt_editor_app_init(&app, 1280U, 760U) == MT_SUCCESS &&
-            mt_window_create((MtWindowConfig){"mathot 2D Editor", 1280, 760},
-                             &win) == MT_SUCCESS &&
-            mt_renderer_create(win, &ren) == MT_SUCCESS;
-
-  bool closed = false;
-  bool panning = false;
-  uint64_t last_ns = mt_time_ns();
-  uint32_t test_frames = 0;
-
-  while (ok && !closed) {
-    SDL_Event ev;
-    while (SDL_PollEvent(&ev)) {
-      if (ev.type == SDL_EVENT_QUIT ||
-          ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-        closed = true;
-      } else if (ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
-        if (ev.window.data1 >= 320 && ev.window.data2 >= 240) {
-          app.width = (uint32_t)ev.window.data1;
-          app.height = (uint32_t)ev.window.data2;
-        }
-      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                 ev.button.button == SDL_BUTTON_LEFT) {
-        (void)mt_editor_app_click(&app, (MtVec2){ev.button.x, ev.button.y});
-      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                 ev.button.button == SDL_BUTTON_RIGHT) {
-        panning = true;
-      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                 ev.button.button == SDL_BUTTON_LEFT) {
-        app.dragging = false;
-      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP &&
-                 ev.button.button == SDL_BUTTON_RIGHT) {
-        panning = false;
-      } else if (ev.type == SDL_EVENT_MOUSE_MOTION && panning) {
-        (void)mt_editor_app_pan(&app, (MtVec2){ev.motion.xrel, ev.motion.yrel});
-      } else if (ev.type == SDL_EVENT_MOUSE_MOTION && app.dragging) {
-        (void)mt_editor_app_drag(&app, (MtVec2){ev.motion.x, ev.motion.y});
-      } else if (ev.type == SDL_EVENT_MOUSE_WHEEL) {
-        (void)mt_editor_app_command(&app, ev.wheel.y > 0.0F ? MT_ECMD_ZOOM_IN
-                                                            : MT_ECMD_ZOOM_OUT);
-      } else if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat) {
-        switch (ev.key.key) {
-        case SDLK_ESCAPE:
-          closed = true;
-          break;
-        case SDLK_N:
-          (void)mt_editor_app_command(&app, MT_ECMD_ADD_NODE);
-          break;
-        case SDLK_DELETE:
-          (void)mt_editor_app_command(&app, MT_ECMD_DELETE_NODE);
-          break;
-        case SDLK_Z:
-          (void)mt_editor_app_command(&app, MT_ECMD_UNDO);
-          break;
-        case SDLK_Y:
-          (void)mt_editor_app_command(&app, MT_ECMD_REDO);
-          break;
-        case SDLK_SPACE:
-          (void)mt_editor_app_command(&app, MT_ECMD_TOGGLE_PLAY);
-          break;
-        case SDLK_G:
-          (void)mt_editor_app_command(&app, MT_ECMD_TOGGLE_SNAP);
-          break;
-        case SDLK_S:
-          (void)mt_editor_app_command(&app, MT_ECMD_SAVE_SCENE);
-          break;
-        case SDLK_L:
-          (void)mt_editor_app_command(&app, MT_ECMD_LOAD_SCENE);
-          break;
-        case SDLK_E:
-          (void)mt_editor_app_command(&app, MT_ECMD_EXPORT_MANIFEST);
-          break;
-        case SDLK_B:
-          (void)mt_editor_app_command(&app, MT_ECMD_ADD_RULE);
-          break;
-        case SDLK_1:
-          (void)mt_editor_app_set_tool(&app, MT_ETOOL_SELECT);
-          break;
-        case SDLK_2:
-          (void)mt_editor_app_set_tool(&app, MT_ETOOL_TILE_PAINT);
-          break;
-        case SDLK_3:
-          (void)mt_editor_app_set_tool(&app, MT_ETOOL_COLLIDER_PAINT);
-          break;
-        default:
-          break;
-        }
-      }
-    }
-    if (closed) {
-      break;
-    }
-
-    const uint64_t now_ns = mt_time_ns();
-    const float dt =
-        fminf(0.05F, fmaxf(0.001F, (float)(now_ns - last_ns) * 1e-9F));
-    last_ns = now_ns;
-
-    if (test_mode) {
-      if (test_frames == 1U) {
-        (void)mt_editor_app_command(&app, MT_ECMD_ADD_NODE);
-      } else if (test_frames == 2U) {
-        (void)mt_editor_app_command(&app, MT_ECMD_TOGGLE_PLAY);
-      } else if (test_frames == 4U) {
-        (void)mt_editor_app_command(&app, MT_ECMD_TOGGLE_PLAY);
-      }
-    }
-
-    (void)mt_editor_app_tick(&app, dt);
-    if (!mt_window_minimized(win)) {
-      ok = draw_editor_frame(ren, &app);
-    } else {
-      mt_delay_ms(20);
-    }
-
-    if (test_mode && ++test_frames >= 5U) {
-      break;
-    }
-    mt_delay_ms(16);
+  const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
+  const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
+  const bool compact = argc == 2 && strcmp(argv[1], "--compact") == 0;
+  const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
+  MtWindow *window = NULL;
+  Studio s = {.drag_asset = -1, .field = -1, .sky = true};
+  bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
+            mt_window_create(
+                (MtWindowConfig){"mathot   ·   2D Editör", width, height},
+                &window) == MT_SUCCESS &&
+            mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
+  if (ok) {
+    int count = 0;
+    SDL_Window **windows = SDL_GetWindows(&count);
+    if (count == 1)
+      s.window = windows[0];
+    SDL_free(windows);
+    ok = s.window && SDL_SetWindowMinimumSize(s.window, 960, 660) &&
+         mt_editor_app_layout(s.app.width, s.app.height, &s.layout) ==
+             MT_SUCCESS &&
+         studio_load(&s) && initial_scene(&s);
   }
-
-  mt_editor_app_shutdown(&app);
-  mt_renderer_destroy(ren);
-  mt_window_destroy(win);
+  uint64_t last = mt_time_ns();
+  int frames = 0;
+  bool running = true;
+  while (ok && running) {
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev) && running)
+      running = event(&s, ev);
+    if (!running)
+      break;
+    uint64_t now = mt_time_ns();
+    float dt = fminf(.05f, fmaxf(.001f, (float)(now - last) * 1e-9f));
+    last = now;
+    if (test) {
+      if (frames == 1)
+        ok = media ? check_media(&s, argv + 2) : exercise(&s);
+      if (frames == 2 || frames == 4)
+        command(&s, MT_ECMD_TOGGLE_PLAY);
+    }
+    ok = ok && preview(&s.app, dt);
+    if (ok && !mt_window_minimized(window))
+      ok = studio_draw(&s) &&
+           mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
+               MT_SUCCESS;
+    if (test && ++frames >= 5)
+      break;
+    SDL_Delay(16);
+  }
+  if (test && frames < 5)
+    ok = false;
+  if (!ok)
+    fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
+  studio_unload(&s);
+  mt_editor_app_shutdown(&s.app);
+  mt_renderer_destroy(s.renderer);
+  mt_window_destroy(window);
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

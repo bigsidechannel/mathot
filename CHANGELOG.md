@@ -2,7 +2,12 @@
 
 ## Yayımlanmamış
 
-## 1.36.0 — sürüm adayı
+## 1.36.0 — 2026-12-20
+
+#61 Tuvalde seçim ve dar yerleşim düzeltildi. #62 Türkçe 2D
+çalışma alanı, örnek sahne ve Linux başlatıcısı eklendi. #41 PNG ve WAV
+rafı ile görsel bağlantısı kayıt turu Fedora üzerinde sınandı.
+[Kullanım ve sınırlar](examples/studio/README.md).
 
 #58 Sahne kaydında mevcut geçici dosyalar korunur. #59 Yeniden açılan
 sahnede eklenen düğüm boş bir kimlik alır. #60 Yönlendirme hesapları

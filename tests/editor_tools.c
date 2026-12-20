@@ -107,6 +107,20 @@ static void check_pick_hierarchy_and_undo_redo(void) {
                              &picked) == MT_SUCCESS);
   CHECK(picked == 0);
 
+  // Döndürülmüş ince dikdörtgeni ikinci ölçekte yerel eksenlerde sına.
+  scene.nodes[1].transform.scale = (MtVec2){4, 1};
+  scene.nodes[1].transform.radians = 1.5707963f;
+  MtEditorPickQuery rotated = {.camera = {.zoom = 20},
+                               .width = 400,
+                               .height = 400,
+                               .screen = {200, 170},
+                               .half_size = .5f};
+  CHECK(mt_editor_scene_pick(&scene, rotated, &picked) == MT_SUCCESS &&
+        picked == 2);
+  rotated.screen = (MtVec2){230, 200};
+  CHECK(mt_editor_scene_pick(&scene, rotated, &picked) == MT_SUCCESS &&
+        picked == 0);
+
   /* Hiyerarşi: 2'yi 1'in altına al, sonra döngü (1 -> 2) reddedilmeli. */
   CHECK(mt_editor_scene_reparent(
             &scene, (MtReparentSpec){.node_id = 2, .new_parent_id = 1}) ==

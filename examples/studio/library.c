@@ -1,0 +1,221 @@
+#include "studio.h"
+#include <string.h>
+#include <limits.h>
+
+void studio_status(Studio *s, const char *text) {
+  SDL_strlcpy(s->app.status, text, sizeof(s->app.status));
+}
+
+int studio_glyph(Uint32 ch) {
+  if (ch >= 32 && ch < 127)
+    return (int)ch - 32;
+  const char *p = "çğıöşüÇĞİÖŞÜ°×·…";
+  for (int n = 95; *p; ++n)
+    if (SDL_StepUTF8(&p, NULL) == ch)
+      return n;
+  return '?' - 32;
+}
+
+static SDL_Surface *read_png(const char *path) {
+  SDL_Surface *src = SDL_LoadPNG(path);
+  if (!src)
+    return NULL;
+  SDL_Surface *rgba = SDL_ConvertSurface(src, SDL_PIXELFORMAT_RGBA32);
+  SDL_DestroySurface(src);
+  return rgba;
+}
+
+static bool upload(Studio *s, SDL_Surface *src, MtTexture *out) {
+  return src && src->pitch == src->w * 4 &&
+         mt_texture_create(
+             s->renderer,
+             (MtImage){(unsigned)src->w, (unsigned)src->h, src->pixels},
+             out) == MT_SUCCESS;
+}
+
+static SDL_Surface *builtin(const char *name) {
+  char path[4096];
+  const char *root = SDL_GetBasePath();
+  if (!root || SDL_snprintf(path, sizeof(path), "%seditor-data/%s.png", root,
+                            name) >= (int)sizeof(path))
+    return NULL;
+  return read_png(path);
+}
+
+// Her hücreyi bir kez yükle. Oyun çalışırken dosya erişimi gerekmez.
+static bool sheet(Studio *s, bool icons) {
+  SDL_Surface *src = builtin(icons ? "icons" : "type");
+  const int h = icons ? 24 : 26, cols = icons ? ICONS : 16;
+  if (!src || src->w != cols * 24 || src->h != (icons ? 24 : 624)) {
+    SDL_DestroySurface(src);
+    return false;
+  }
+  SDL_SetSurfaceBlendMode(src, SDL_BLENDMODE_NONE);
+  SDL_Surface *cell = SDL_CreateSurface(24, h, SDL_PIXELFORMAT_RGBA32);
+  bool ok = cell != NULL;
+  for (int i = 0; ok && i < (icons ? ICONS : 3 * GLYPHS); ++i) {
+    const SDL_Rect r = {i % cols * 24, i / cols * h, 24, h};
+    ok = SDL_BlitSurface(src, &r, cell, NULL);
+    if (!ok)
+      break;
+    if (icons)
+      ok = upload(s, cell, &s->icons[i]);
+    else {
+      Uint8 *pixel = cell->pixels;
+      s->advances[i / GLYPHS][i % GLYPHS] = pixel[3];
+      if (!pixel[3] || i % GLYPHS == 0)
+        continue;
+      pixel[3] = 0;
+      ok = upload(s, cell, &s->glyph[i / GLYPHS][i % GLYPHS]);
+    }
+  }
+  SDL_DestroySurface(cell);
+  SDL_DestroySurface(src);
+  return ok;
+}
+
+Media *studio_find(Studio *s, const char *path) {
+  for (int i = 0; i < s->count; ++i)
+    if (SDL_strcmp(path, s->media[i].path) == 0)
+      return &s->media[i];
+  return NULL;
+}
+
+static bool extension(const char *path, const char *suffix) {
+  const char *dot = SDL_strrchr(path, '.');
+  return dot && SDL_strcasecmp(dot, suffix) == 0;
+}
+
+static bool decode(Studio *s, Media *m, const char *path) {
+  if (m->audio) {
+    SDL_AudioSpec spec;
+    Uint8 *buf = NULL;
+    Uint32 len = 0;
+    bool ok = SDL_LoadWAV(path, &spec, &buf, &len) && len > 0;
+    SDL_free(buf);
+    return ok;
+  }
+  SDL_Surface *image = read_png(path);
+  bool ok = upload(s, image, &m->texture);
+  if (ok)
+    m->aspect = (float)image->w / (float)image->h;
+  SDL_DestroySurface(image);
+  return ok;
+}
+
+static void add_file(Studio *s, const char *file, const char *src) {
+  if (s->count >= LIB_MAX) {
+    studio_status(s, "Kütüphane sınırına ulaşıldı.");
+    return;
+  }
+  Media m = {.audio = extension(file, ".wav")};
+  if (!m.audio && !extension(file, ".png")) {
+    studio_status(s, "PNG veya WAV dosyası seçin.");
+    return;
+  }
+  if (SDL_snprintf(m.path, sizeof(m.path), "assets/%s", file) >=
+          (int)sizeof(m.path) ||
+      SDL_strpbrk(file, "|\r\n") != NULL) {
+    studio_status(s, "Dosya adı uygun değil.");
+    return;
+  }
+  SDL_strlcpy(m.name, file, sizeof(m.name));
+  *SDL_strrchr(m.name, '.') = '\0';
+  if (studio_find(s, m.path)) {
+    studio_status(s, "Bu ad zaten kullanılıyor.");
+    return;
+  }
+  m.broken = !decode(s, &m, src ? src : m.path);
+  if (src) {
+    if (m.broken) {
+      studio_status(s, "Dosya çözülemedi.");
+      return;
+    }
+    SDL_PathInfo info;
+    if (!SDL_CreateDirectory("assets") || SDL_GetPathInfo(m.path, &info) ||
+        !SDL_CopyFile(src, m.path)) {
+      if (m.texture.id)
+        mt_texture_release(s->renderer, m.texture);
+      studio_status(s, "Dosya kopyalanamadı. Adı veya klasörü kontrol edin.");
+      return;
+    }
+    s->filter = 0;
+    s->offset = s->count;
+    studio_status(s, "Dosya assets klasörüne eklendi.");
+  }
+  s->media[s->count++] = m;
+}
+
+void studio_import(Studio *s, const char *path) {
+  const char *file = path;
+  for (const char *p = path; *p; ++p)
+    if (*p == '/' || *p == '\\')
+      file = p + 1;
+  add_file(s, file, path);
+}
+
+bool studio_listen(Studio *s, const Media *m) {
+  SDL_DestroyAudioStream(s->sound);
+  s->sound = NULL;
+  SDL_AudioSpec spec;
+  Uint8 *buf = NULL;
+  Uint32 len = 0;
+  if (!SDL_LoadWAV(m->path, &spec, &buf, &len))
+    return false;
+  if (len <= INT_MAX &&
+      (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO)))
+    s->sound = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+                                         &spec, NULL, NULL);
+  bool ok = s->sound && SDL_PutAudioStreamData(s->sound, buf, (int)len) &&
+            SDL_FlushAudioStream(s->sound) &&
+            SDL_ResumeAudioStreamDevice(s->sound);
+  SDL_free(buf);
+  return ok;
+}
+
+bool studio_load(Studio *s) {
+  if (!sheet(s, false) || !sheet(s, true))
+    return false;
+  SDL_Surface *sky = builtin("valley");
+  bool ok = upload(s, sky, &s->valley);
+  SDL_DestroySurface(sky);
+  if (!ok)
+    return false;
+  const char *files[] = {"player", "pine", "ground", "goal", "ledge", "box"};
+  const char *names[] = {"Robot", "Çam", "Ada", "Kristal", "Kaya", "Sandık"};
+  for (int i = 0; i < 6; ++i) {
+    Media *m = &s->media[s->count++];
+    SDL_snprintf(m->path, sizeof(m->path), "sprites/%s.png", files[i]);
+    SDL_strlcpy(m->name, names[i], sizeof(m->name));
+    SDL_Surface *image = builtin(files[i]);
+    ok = upload(s, image, &m->texture);
+    if (ok)
+      m->aspect = (float)image->w / (float)image->h;
+    SDL_DestroySurface(image);
+    if (!ok)
+      return false;
+  }
+  int n = 0;
+  char **paths = SDL_GlobDirectory("assets", "*", 0, &n);
+  for (int i = 0; i < n && s->count < LIB_MAX; ++i)
+    if (extension(paths[i], ".png") || extension(paths[i], ".wav"))
+      add_file(s, paths[i], NULL);
+  SDL_free(paths);
+  return true;
+}
+
+void studio_unload(Studio *s) {
+  SDL_DestroyAudioStream(s->sound);
+  for (int i = 0; i < s->count; ++i)
+    if (s->media[i].texture.id)
+      mt_texture_release(s->renderer, s->media[i].texture);
+  for (int f = 0; f < 3; ++f)
+    for (int i = 0; i < GLYPHS; ++i)
+      if (s->glyph[f][i].id)
+        mt_texture_release(s->renderer, s->glyph[f][i]);
+  for (int i = 0; i < ICONS; ++i)
+    if (s->icons[i].id)
+      mt_texture_release(s->renderer, s->icons[i]);
+  if (s->valley.id)
+    mt_texture_release(s->renderer, s->valley);
+}

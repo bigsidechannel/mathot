@@ -101,3 +101,12 @@ regresyon kontrolünü ekle.
   başına göstermez. Her kabul ölçütünü ilgili işlem, ortam ve gözlenebilir
   sonuçla eşleştir. Örneğin varlık listesi testi bağımsız oyun dağıtımını
   doğrulamaz.
+
+- #61 seçim sorgusunda yarı boyut sıfırdı. Önceki test sürüklemeyi
+  doğrudan açtığından reddedilen tıklamayı kaçırdı. Kamera ile nesneyi
+  ekrana taşı, tıkla, tut ve sonucu denetle. Döndürülmüş ince dikdörtgeni
+  yerel eksenlerde sına. Dar pencerede tuvalin iki boyutu da pozitif kalmalı.
+- #41 dosya imzası görüntünün çözülebildiğini göstermez.
+  [Masaüstü kontrolü](../scripts/studyo-kontrol.py) PNG'nin yalnız başlık
+  bölümünü bırakır. Editörün bunu reddetmesini ve yeniden bağlanan
+  gerçek görselin kayıt turunu geçmesini bekler.

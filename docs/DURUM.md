@@ -13,8 +13,8 @@ Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/
 
 ## Güncel durum · 20 Aralık 2026
 
-Son yayımlanan [1.35.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.35.0).
-Çalışma sürümü 1.36.0 adayıdır. [Yönlendirme](../src/steering/README.md)
+[1.36.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.36.0)
+[2D editör çalışma alanını](../examples/studio/README.md) içerir. [Yönlendirme](../src/steering/README.md)
 beş yeni genel işlev sunduğu için orta sürüm artırıldı. [Editör](../src/editor/README.md)
 kayıt ve kimlik düzeltmeleri #58–#59, sayısal sınırlar #60 ile izlenir.
 
@@ -30,10 +30,17 @@ alt kümesi 12/12 geçti. X11 Release ile iki sürücüde de editör, küp
 ve arcade uygulamalarının `--test` çalıştırmaları 0 döndü. Bunlar
 kısa açılış testleridir. Fiziksel Windows sonucu yalnız 1.0.0 için geçerli.
 
-[Editör planında](EDITOR_PLANI.md) #41–#57 için tam kabul kanıtı
-eksik. Sıradaki iş [#41](https://github.com/bigsidechannel/mathot/issues/41).
-Önce dosya üstbilgisi geçerli olup verisi bozuk PNG örneğiyle önizleme
-davranışını doğrula. [Dersler](DERSLER.md) ve GitHub yorumlarına bak.
+#61 ve #62 için 1360×824 ve 960×660 gerçek pencere görüntüleri
+[kılavuzda](../examples/studio/README.md). #41 için X11 NVIDIA ve
+llvmpipe ile geçici projede PNG ve WAV, iki filtre, sanal ses aygıtı,
+başlığı geçerli kesik PNG, eksik görsel, yeniden bağlama, geri alma,
+kaydetme ve tekrar yükleme geçti. Çalışma dizini proje köküdür.
+Sahne kaydı nesnelerle sınırlıdır.
+
+[Editör planında](EDITOR_PLANI.md) sıradaki iş
+[#42](https://github.com/bigsidechannel/mathot/issues/42).
+İki ekran ölçeğinde kamera ve raf sürüklemesini uçtan uca doğrula.
+#42–#57 tam kabulü bekliyor.
 
 ## Güncel oyun uyumluluğu
 

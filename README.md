@@ -8,10 +8,12 @@
 
 Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
 İsteğe bağlı Vulkan 1.3 çizicisi 2D sahneler ve 3D ağlar çizer.
-[Editör prototipi](src/editor/README.md) sahne düzenleme ve oynatma
+[2D editör](examples/studio/README.md) sahne düzenleme ve oynatma
 sunar. [Eksik iş akışları](docs/EDITOR_PLANI.md) ayrı izlenir.
 
-[![mathot 2D örneği](docs/sprites.png)](examples/sprites.c)
+[![mathot editörü](docs/editor.png)](examples/studio/README.md)
+
+[Linux uygulamalarını indir](https://github.com/bigsidechannel/mathot/releases/tag/v1.36.0) · [İlk sahnen](examples/studio/README.md) · [2D kod örneği](examples/sprites.c)
 
 **Statik kütüphane** · Sürüm, günlük, [eylem eşleme ve sabit adım](src/input/README.md)
 ile [2D dönüşümler](src/math/README.md) statik kütüphanededir.
