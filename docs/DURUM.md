@@ -2,7 +2,10 @@
 
 ## Yeni modele verilecek mesaj
 
-> mathot deposunda AGENTS.md ve docs/DURUM.md dosyalarını oku. Yerel Git durumunu ve GitHub'daki güncel işi doğrula. Açık iş varsa önkoşullarını doğrulayıp tek küçük adımla devam et. Kayıtlı hedefler bittiyse yeni hedef için kullanıcı kararını bekle. Testleri, belgeleri ve GitHub eşitlemesini tamamla.
+> mathot deposunda AGENTS.md ve docs/DURUM.md dosyalarını oku. Yerel Git durumunu ve GitHub'daki güncel işi doğrula. Onaylı sıradaki işin önkoşullarını doğrulayıp tek küçük adımla devam et. Onaylı hedefler bittiyse editör planındaki ilk kararı kullanıcıya sun. Testleri, belgeleri ve GitHub eşitlemesini tamamla.
+
+[Gemini ve diğer asistanlar için başlangıç komutu](BASLANGIC.md)
+ayrıntılı çalışma ve devir adımlarını içerir.
 
 Bu mesajı mathot kökünde kullan. Bu bilgisayarda dizin `~/Projects/mathot`.
 Başka cihazda özel depoya erişimi olan hesapla `git clone https://github.com/bigsidechannel/mathot.git`
@@ -26,7 +29,14 @@ UBSan 25/25 geçti. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/m
 
 [Sıradaki hedef](YOL_HARITASI.md) 1.2.0 için
 [#30 sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/30).
-#29 kapalı. [#27](https://github.com/bigsidechannel/mathot/issues/27)
+#29 ve 1.1.0 kilometre taşı kapalı. İlk küçük adımda tek seferlik ve
+döngüsel animasyonların aynı toplam sürede farklı kare aralıklarında hangi
+kareyi göstermesi gerektiğini tanımla ve sına. #30–#37 onaylı sıradır.
+[Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
+#37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
+motor kodu değişmedi, 1.1.0 korundu.
+
+[#27](https://github.com/bigsidechannel/mathot/issues/27)
 için 1.0.0 Windows x64 Release paketi fiziksel Intel Graphics üzerinde
 13/13 geçti. CTest çıkış kodu 0. [Sürücü ve doğrulama](GRAFIK.md).
 Bu kayıt yalnızca test kanıtı ekler. Motor sürümü 1.1.0 olarak kaldı.

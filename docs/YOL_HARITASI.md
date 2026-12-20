@@ -28,6 +28,20 @@ gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
 | [1.8.0](https://github.com/bigsidechannel/mathot/milestone/18) | [#36 Gerçek iş yükünü profille ve ölçülen darboğazları iyileştir](https://github.com/bigsidechannel/mathot/issues/36) |
 | [1.9.0](https://github.com/bigsidechannel/mathot/milestone/19) | [#37 Gerçek oyunla 1.x kararlılık matrisini doğrula](https://github.com/bigsidechannel/mathot/issues/37) |
 
+## 1.9.0 sonrası · Plan önerileri
+
+[Editör planında](EDITOR_PLANI.md) her hedefin kabul ölçütleri ve
+önkoşulları var. #37 sonrasında #38 ile tasarım görüşmesi başlar.
+
+| Aşama | Hedefler | Gösterilecek sonuç |
+|---|---|---|
+| [Editör kapsamı ve proje dosyaları](https://github.com/bigsidechannel/mathot/milestone/20) | #38–#40 | Boş projeyi oluştur, kaydet ve başka bir dizinde yeniden aç. |
+| [Görsel sahne düzenleme](https://github.com/bigsidechannel/mathot/milestone/21) | #41–#44 | Bir görseli içe aktar, yerleştir, düzenle ve değişikliği geri al. |
+| [Oynatılabilir önizleme](https://github.com/bigsidechannel/mathot/milestone/22) | #45–#47 | Sahneyi editörden oynat, durdur ve hataları kaynağında gör. |
+| [2D içerik araçları](https://github.com/bigsidechannel/mathot/milestone/23) | #48–#50 | Animasyon, harita, çarpışma ve efektleri kod yazmadan düzenle. |
+| [Kodsuz etkileşimler](https://github.com/bigsidechannel/mathot/milestone/24) | #51–#53 | Girdi ve sahne olaylarını bağlayarak küçük bir 2D örnek oluştur. |
+| [Dağıtım ve editör kararlılığı](https://github.com/bigsidechannel/mathot/milestone/25) | #54–#57 | Örneği iki platforma dağıt ve sonraki kapsamı ölçümlerle belirle. |
+
 ## [0.1.0 · Statik çekirdek](https://github.com/bigsidechannel/mathot/milestone/1)
 
 Linux ve Windows üzerinde genel başlıkla derlenen bağımsız örnek ve CTest sonuçları.

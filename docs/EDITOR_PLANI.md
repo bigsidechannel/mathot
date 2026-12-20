@@ -1,0 +1,186 @@
+# 1.9.0 sonrası · Görsel 2D editör planı
+
+Hedef, boş projeden başlayıp kod yazmadan küçük bir 2D oyun oluşturmak
+ve Linux ile Windows üzerinde editöre ihtiyaç duymadan çalıştırmak.
+Bugün mathot bir C23 kütüphanesidir. Bu sayfa gelecekteki işleri tanımlar.
+
+## Ne zaman başlanır?
+
+1. [Onaylı 1.x işlerini](YOL_HARITASI.md) #30–#37 sırasıyla tamamla.
+   En yeni açılan kaydı otomatik olarak sıradaki iş kabul etme.
+2. #37 kapanınca #38 için kullanıcıya ilk iş akışını ve mimari seçenekleri sun.
+   Araç takımı, dosya biçimi, depo düzeni ve süreç sınırları henüz seçilmedi.
+   Uygulamaya geçmeden kullanıcının kararını taslak ve mimaride kaydet.
+3. Her hedefi küçük adımlara böl. Bir önceki kaydın kanıtını denetle.
+   Yeni bir mimari seçim çıkarsa kullanıcıyla netleştir. #51 ve #57 ayrıca
+   karar gerektirir. Uzun vadeli kayıtlar plan önerisidir.
+
+Aşağıdaki sıra bağımlılıkları ve önerilen teslim sırasını birlikte gösterir.
+Her satırın GitHub kaydında kabul ölçütleri ve belge sorumluluğu bulunur.
+Aşama numaraları sürüm numarası değildir. Editör eklenmesi tek başına motoru
+2.0.0 yapmaz. [Sürüm politikası](SURUMLER.md) ve [C23 sözleşmesi](API.md)
+geçerlidir. Mevcut kodla geliştirme yolu korunur.
+
+## [1 · Editör kapsamı ve proje dosyaları](https://github.com/bigsidechannel/mathot/milestone/20)
+
+**Aşama sonunda** boş projeyi oluştur, kaydet ve başka bir dizinde yeniden aç.
+
+### [#38 · İlk editörün kullanıcı akışını ve mimari seçeneklerini kararlaştır](https://github.com/bigsidechannel/mathot/issues/38)
+
+Önce [#37](https://github.com/bigsidechannel/mathot/issues/37) tamamlanır.
+
+- Boş projeden oynanabilir 2D sahneye kadar işlemleri ve ilk kapsam dışında kalanları çiz.
+- Arayüz araçlarını, lisansları, dağıtım maliyetini, depo ve süreç sınırlarını karşılaştır. Kullanıcının seçimini kaydet.
+
+### [#39 · Yeni proje oluşturma ve yeniden açma akışını doğrula](https://github.com/bigsidechannel/mathot/issues/39)
+
+Önce [#38](https://github.com/bigsidechannel/mathot/issues/38) tamamlanır.
+
+- Türkçe karakter ve boşluk içeren bir yolda oluşturulan projeyi taşı ve aç.
+- Dolu klasörde mevcut dosyaların korunduğunu, eksik veya desteklenmeyen sürümde anlaşılır hata verildiğini göster.
+
+### [#40 · Sahne verisini sürümlü olarak kaydet ve geri yükle](https://github.com/bigsidechannel/mathot/issues/40)
+
+Önce [#39](https://github.com/bigsidechannel/mathot/issues/39) tamamlanır.
+
+- İki nesnenin kimliğini, konumunu ve varlık bağlantısını kaydet, yeniden aç ve karşılaştır.
+- Yarım yazma, bilinmeyen sürüm ve yinelenen kimlikte son geçerli kaydı koru.
+
+## [2 · Görsel sahne düzenleme](https://github.com/bigsidechannel/mathot/milestone/21)
+
+**Aşama sonunda** bir görseli içe aktar, yerleştir, düzenle ve değişikliği geri al.
+
+### [#41 · Varlık tarayıcısında görsel ve sesi önizle](https://github.com/bigsidechannel/mathot/issues/41)
+
+Önce [#40](https://github.com/bigsidechannel/mathot/issues/40) tamamlanır.
+
+- PNG ve ses dosyasını projeye ekle, filtrele ve önizle.
+- Taşınan, eksik veya bozuk varlığı göster. Yeniden bağlayınca sahne bağlantısını doğrula.
+
+### [#42 · Sahne görünümünde nesne yerleştir ve seç](https://github.com/bigsidechannel/mathot/issues/42)
+
+Önce [#41](https://github.com/bigsidechannel/mathot/issues/41) tamamlanır.
+
+- Görseli sürükleyip bırak. Kamera kaydırma ve yakınlaştırmada seçimin konumunu #29 ile karşılaştır.
+- İki ekran ölçeğinde üst üste gelen nesnelerin seçim sırasını ve boş alana tıklamayı sına.
+
+### [#43 · Hiyerarşi ve özellik panelini eşleştir](https://github.com/bigsidechannel/mathot/issues/43)
+
+Önce [#42](https://github.com/bigsidechannel/mathot/issues/42) tamamlanır.
+
+- Ad, konum, açı ve ölçeği panelden değiştir. Görünüm ve seçim aynı nesneyi izlesin.
+- Üst nesneyi değiştirip kaydı yeniden aç. Döngüyü ve geçersiz sayıları reddet.
+
+### [#44 · Taşıma, döndürme ve ölçekleme işlemlerini geri al](https://github.com/bigsidechannel/mathot/issues/44)
+
+Önce [#43](https://github.com/bigsidechannel/mathot/issues/43) tamamlanır.
+
+- Bir sürüklemeyi tek işlem olarak geri al ve yinele. Izgaraya hizalama ile serbest hareketi karşılaştır.
+- Silme ve geri alma sonrasında bağlantıları koru. Yeni değişiklikte eski yineleme dalını temizle.
+
+## [3 · Oynatılabilir önizleme](https://github.com/bigsidechannel/mathot/milestone/22)
+
+**Aşama sonunda** sahneyi editörden oynat, durdur ve hataları kaynağında gör.
+
+### [#45 · Düzenleme ve oynatma durumlarını ayır](https://github.com/bigsidechannel/mathot/issues/45)
+
+Önce [#44](https://github.com/bigsidechannel/mathot/issues/44) tamamlanır.
+
+- Oynat, duraklat, tek adım ilerlet ve durdur. Düzenlenen sahne ilk halinde kalmalı.
+- Art arda 20 turda pencere, giriş, ses ve canlı kaynak sayılarını karşılaştır.
+
+### [#46 · Önizleme hatasını ilgili nesne ve varlıkla ilişkilendir](https://github.com/bigsidechannel/mathot/issues/46)
+
+Önce [#45](https://github.com/bigsidechannel/mathot/issues/45) tamamlanır.
+
+- Eksik doku ve geçersiz veri için günlükten doğru nesneye git.
+- Sorunu giderip yeniden çalıştır. Günlüğün sınırlı kaldığını ve özel yolların dışa aktarılmadığını sına.
+
+### [#47 · Sahne ve bağımsız çalıştırma sonuçlarını karşılaştır](https://github.com/bigsidechannel/mathot/issues/47)
+
+Önce [#46](https://github.com/bigsidechannel/mathot/issues/46) tamamlanır.
+
+- Aynı kaydedilmiş girdiyle iki çalıştırmada sabit adım durumlarını karşılaştır.
+- Kamera, katman ve metin çıktısını aynı sürücüde karşılaştır. Toleransları ve farkları kaydet.
+
+## [4 · 2D içerik araçları](https://github.com/bigsidechannel/mathot/milestone/23)
+
+**Aşama sonunda** animasyon, harita, çarpışma ve efektleri kod yazmadan düzenle.
+
+### [#48 · Animasyon zaman çizelgesini #30 ile eşleştir](https://github.com/bigsidechannel/mathot/issues/48)
+
+Önce [#47](https://github.com/bigsidechannel/mathot/issues/47) tamamlanır.
+
+- Kare ekle, sırala ve sürelerini değiştir. Döngü ile tek seferlik oynatmayı önizle.
+- Kaydet ve yükle sonrasında seçili zamanlardaki kareleri motorla karşılaştır.
+
+### [#49 · Harita boyama ve çarpışma alanı düzenlemeyi birleştir](https://github.com/bigsidechannel/mathot/issues/49)
+
+Önce [#48](https://github.com/bigsidechannel/mathot/issues/48) tamamlanır.
+
+- Farklı katmanlarda boya, sil ve geri al. Hücre sınırlarını #32 ile karşılaştır.
+- Temas alanını düzenle. Oynatmada çarpışma sonucunu #31 ile doğrula.
+
+### [#50 · Parçacık, ses ve arayüz özelliklerini önizle](https://github.com/bigsidechannel/mathot/issues/50)
+
+Önce [#49](https://github.com/bigsidechannel/mathot/issues/49) tamamlanır.
+
+- Efekt ömrünü, ses seviyesini ve panel hizalamasını değiştirip yeniden aç.
+- Önizlemede #33 ve #34 sonuçlarını karşılaştır. Ses aygıtı olmadan projeyi aç.
+
+## [5 · Kodsuz etkileşimler](https://github.com/bigsidechannel/mathot/milestone/24)
+
+**Aşama sonunda** girdi ve sahne olaylarını bağlayarak küçük bir 2D örnek oluştur.
+
+### [#51 · Görsel davranış modelini kullanıcıyla seç](https://github.com/bigsidechannel/mathot/issues/51)
+
+Önce [#50](https://github.com/bigsidechannel/mathot/issues/50) tamamlanır.
+
+- Aynı örnek için olay ve eylem listesi ile düğüm grafiğini anlaşılabilirlik, hata ayıklama ve maliyet açısından karşılaştır.
+- Kullanıcının seçimini, C23 ile birlikte çalışma sınırını ve veri sürümünü belgeleyerek onay al.
+
+### [#52 · Girdi, temas ve zamanlayıcı olaylarına eylem bağla](https://github.com/bigsidechannel/mathot/issues/52)
+
+Önce [#51](https://github.com/bigsidechannel/mathot/issues/51) tamamlanır.
+
+- Girdiyle hareket, temasla ses ve süre sonunda sahne geçişini düzenle.
+- Kopuk bağlantı, geçersiz tür ve sonsuz döngüde editörün yanıt verdiğini ve hatayı gösterdiğini sına.
+
+### [#53 · Boş projeden kod yazmadan oynanabilir örnek üret](https://github.com/bigsidechannel/mathot/issues/53)
+
+Önce [#52](https://github.com/bigsidechannel/mathot/issues/52) tamamlanır.
+
+- Kendi test varlıklarıyla hareket, hedefe ulaşma ve yeniden başlatma içeren örnek kur. Yörünge Lab kaynaklarını kullanma.
+- Yeni kullanıcı adımlarını temiz projede tekrarla. Kayıt sonrası yeniden açıp aynı akışı doğrula.
+
+## [6 · Dağıtım ve editör kararlılığı](https://github.com/bigsidechannel/mathot/milestone/25)
+
+**Aşama sonunda** örneği iki platforma dağıt ve sonraki kapsamı ölçümlerle belirle.
+
+### [#54 · Editörden Linux ve Windows için çalıştırılabilir paket üret](https://github.com/bigsidechannel/mathot/issues/54)
+
+Önce [#53](https://github.com/bigsidechannel/mathot/issues/53) tamamlanır.
+
+- Her hedefte örneği paketle. Gerekli varlıkları, lisansları ve sürüm bilgisini doğrula.
+- Temiz sistemde editör ve kaynak dizini olmadan çalıştır. Eksik bağımlılıkta kullanıcıya düzeltme yolu göster.
+
+### [#55 · Otomatik kayıt, kurtarma ve eski proje geçişini sına](https://github.com/bigsidechannel/mathot/issues/55)
+
+Önce [#54](https://github.com/bigsidechannel/mathot/issues/54) tamamlanır.
+
+- Kaydetme sırasında kontrollü kesinti oluştur. Son geçerli sürümü aç ve kurtarma seçimini sına.
+- Eski proje örneğini yedekle, taşı ve önceki sürüme dönüşü doğrula.
+
+### [#56 · Editör adayını gerçek kullanım ve performans testinden geçir](https://github.com/bigsidechannel/mathot/issues/56)
+
+Önce [#55](https://github.com/bigsidechannel/mathot/issues/55) tamamlanır.
+
+- Küçük ve büyük sahnelerde açılış, seçim, kaydetme, bellek ve kare süresini ölç. Önceden kararlaştırılmış sınırlarla karşılaştır.
+- Linux ve Windows sonuçlarını aygıtlarıyla kaydet. Açık hataları, geçiş adımlarını ve dağıtım kararını kullanıcıyla değerlendir.
+
+### [#57 · Sonraki dönemin önceliklerini kanıtlarla belirle](https://github.com/bigsidechannel/mathot/issues/57)
+
+Önce [#56](https://github.com/bigsidechannel/mathot/issues/56) tamamlanır.
+
+- 2D araçları geliştirme, isteğe bağlı ECS, 3D ve eklenti desteği seçeneklerini kullanıcı ihtiyacı, karmaşıklık ve uyumluluk açısından karşılaştır.
+- Seçilen yön için ilk ölçülebilir deneyi ve vazgeçme ölçütünü yaz. Kullanıcı kararı olmadan yeni mimariyi başlatma.

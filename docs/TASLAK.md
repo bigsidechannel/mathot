@@ -10,7 +10,9 @@
 - Önce 2D geliştirilecek. Platform ve girdi kodu ilerideki 3D çizimden bağımsız kalmalı.
 - Temel sistemleri kendimiz yazacağız. Yardımcı kütüphanelerde lisansı,
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
-- Görsel editör ileride geliştirilecek. İlk sürümde sahneler kodla tanımlanacak.
+- Görsel editör ileride geliştirilecek. Bugün sahneler kodla tanımlanıyor.
+  [Editör planı](EDITOR_PLANI.md) 1.9.0 sonrasındaki önerileri ve
+  kullanıcıya ait mimari kararları ayırır.
 
 ## C23 arayüzü ve bellek yönetimi
 
@@ -66,10 +68,11 @@ her kilometre taşını GitHub kayıtlarına bağlar.
 
 ## Yörünge Lab entegrasyonu
 
-Oyun, Git alt modülüyle test edilmiş v0.5.0 etiketinin
+Oyun, Git alt modülüyle test edilmiş v1.0.0 etiketinin
 commit kimliğini sabitler. Alt modül referansı oyun
 deposuna aittir. Motor bağımsız bir statik kütüphane sunuyor.
-Sürüm sabitlemesi [ayrı C23 tüketicisinde](DAGITIM.md) doğrulanır. İlk bağlantı [oyun deposunda](https://github.com/bigsidechannel/yorunge-lab/commit/b74820c) v0.5.0 ile kuruldu. [Uyumluluk kararı](YOL_HARITASI.md#uyum) bu etiketi korur.
+Sürüm sabitlemesi [ayrı C23 tüketicisinde](DAGITIM.md) doğrulanır. İlk bağlantı [oyun deposunda](https://github.com/bigsidechannel/yorunge-lab/commit/b74820c) v0.5.0 ile kuruldu. [İlk uyumluluk değerlendirmesinden](YOL_HARITASI.md#uyum) sonra
+[oyun #9](https://github.com/bigsidechannel/yorunge-lab/issues/9) ile v1.0.0'a geçildi.
 
 ## Varlıklar
 
