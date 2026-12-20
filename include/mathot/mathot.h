@@ -1,14 +1,17 @@
 #ifndef MATHOT_MATHOT_H
 #define MATHOT_MATHOT_H
 
+#include <mathot/accessibility.h>
 #include <mathot/ai_physics2.h>
 #include <mathot/animation.h>
+#include <mathot/audio_dsp.h>
 #include <mathot/editor_logic.h>
 #include <mathot/editor_project.h>
 #include <mathot/editor_runtime.h>
 #include <mathot/editor_scene.h>
 #include <mathot/editor_tools.h>
 #include <mathot/graphics2_adv.h>
+#include <mathot/i18n.h>
 #include <mathot/log.h>
 #include <mathot/input.h>
 #include <mathot/math2.h>

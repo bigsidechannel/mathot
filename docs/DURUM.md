@@ -88,8 +88,12 @@ betik VM, hot-reload, deterministik tekrar oynatma ve ağ benzetimi) tamamlandı
 
 [1.16.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.16.0)
 ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 11 (3B matematik, 3B fizik
-ve 3B sahne/PBR/glTF doğrulaması) tamamlandı. Sıradaki adım Aşama 12
-(`v1.17.0`: uzamsal ses/DSP, çoklu dil i18n ve erişilebilirlik).
+ve 3B sahne/PBR/glTF doğrulaması) tamamlandı.
+
+[1.17.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.17.0)
+ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 12 (uzamsal ses/DSP,
+çoklu dil i18n ve erişilebilirlik) tamamlandı. Böylece 12 aşamalı uzun vadeli
+planın tamamı (`v1.10.0–v1.17.0`) eksiksiz kapandı.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

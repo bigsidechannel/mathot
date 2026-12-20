@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+## 1.17.0 — 2026-12-20
+
+Uzun vadeli plan Aşama 12 tamamlandı: `audio_dsp.h` (3B/2D mesafe zayıflama,
+sabit güç stereo panning, mikser veri yolu kazancı ve alçak geçiren DSP
+filtresi), `i18n.h` (UTF-8 çalışma zamanı çoklu dil tablosu ve çoğul seçimi)
+ile `accessibility.h` (metin ölçekleme, azaltılmış hareket, yüksek karşıtlık
+ve renk körlüğü uyarlaması) eklendi. Uzun vadeli geliştirme planının tüm 12
+aşaması (`v1.10.0–v1.17.0`) tamamlandı. 1.x genel API sözleşmesi korundu.
+
 ## 1.16.0 — 2026-12-20
 
 Uzun vadeli plan Aşama 11 tamamlandı: 3B çekirdek modülleri `math3.h`
