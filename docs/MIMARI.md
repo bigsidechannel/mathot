@@ -6,6 +6,12 @@
 [Masaüstü uygulaması](../examples/studio/README.md) SDL3 olaylarını alır
 ve Vulkan ile çizer. Düzenlenen veriyi oynatma kopyasından ayırır.
 [Sahne biçimi ve kararlar](EDITOR_PLANI.md) bu sınırların parçasıdır.
+[#51](https://github.com/bigsidechannel/mathot/issues/51) kapsamında
+20 Aralık 2026 tarihinde kullanıcı onayıyla kodsuz etkileşimler için
+**Olay ve Eylem Listesi (`mathot-rules-v1`)** seçildi; düğüm grafiği
+yüksek arayüz/hata ayıklama maliyeti nedeniyle ertelendi. Mevcut 1.x C23
+tüketicileri etkilenmez; geri dönüş ölçütü karmaşık çoklu dallanmada
+doğrusal listenin yetersiz kaldığının gerçek örneklerle kanıtlanmasıdır.
 
 İlk hedef yapının özeti aşağıdadır. Şu anda core modülünde sürüm, hata kodları ve günlükleme uygulanmıştır.
 [Girdi ve sabit adım](../src/input/README.md), [2D matematik](../src/math/README.md) ve [sprite animasyonu](../src/animation/README.md) statik kütüphaneye dahildir.

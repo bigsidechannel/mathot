@@ -184,7 +184,16 @@ açıldığını ve önizlemede #33 ile #34 sonuçlarının eşleştiğini doğr
 
 **Aşama sonunda** girdi ve sahne olaylarını bağlayarak küçük bir 2D örnek oluştur.
 
-### [#51 · Görsel davranış modelini kullanıcıyla seç](https://github.com/bigsidechannel/mathot/issues/51)
+### [#51 · Görsel davranış modelini kullanıcıyla seç](https://github.com/bigsidechannel/mathot/issues/51) (tamamlandı)
+
+20 Aralık 2026 tarihinde kullanıcı onayıyla **Olay ve Eylem Listesi
+(`mathot-rules-v1`)** seçildi. Aynı 2D örnek için olay-eylem listesi ile
+düğüm grafiği anlaşılabilirlik, hata ayıklama, dar ekran (`960×660`),
+C23 uyumluluğu ve bakım maliyeti açısından karşılaştırıldı. Mevcut
+`MtBehaviorRule` üzerine oturan sürümlü metin biçimi 1.x C23
+tüketicilerini korur; C23 kodu kuralları isteğe bağlı API üzerinden
+okuyabilir. Geri dönüş ölçütü, gerçek üretim örneklerinde doğrusal
+listenin okunamaz hâle gelmesidir.
 
 Önce [#50](https://github.com/bigsidechannel/mathot/issues/50) tamamlanır.
 

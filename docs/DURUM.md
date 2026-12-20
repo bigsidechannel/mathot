@@ -4,14 +4,21 @@
 
 ## Sıradaki iş
 
-[#51 · Görsel davranış modelini kullanıcıyla seç](https://github.com/bigsidechannel/mathot/issues/51)
+[#52 · Girdi, temas ve zamanlayıcı olaylarına eylem bağla](https://github.com/bigsidechannel/mathot/issues/52)
 [Plan 5](https://github.com/bigsidechannel/mathot/milestone/24) kapsamında.
-Önkoşul [#50](https://github.com/bigsidechannel/mathot/issues/50).
-Plan 2, Plan 3, Plan 4 ve Proje Bütünlüğü (#64–#65) tamamlandı.
-`#51` yeni mimari ve veri sürümü kararı için **kullanıcı onayı** gerektirir:
-olay-eylem listesi (mevcut `MtBehaviorRule` üzerine kurulu, sade ve hızlı)
-ile düğüm grafiği (daha görsel ama yüksek karmaşıklık ve bakım maliyeti)
-arasında seçim bekleniyor.
+Önkoşul [#51](https://github.com/bigsidechannel/mathot/issues/51).
+Sıradaki adımda onaylanan Olay ve Eylem Listesi modeliyle girdiyle
+hareket, temasla ses/puan ve süre sonunda sahne yenileme/geçişi
+editörden düzenlenecek; kopuk bağlantı, geçersiz tür ve adım/döngü
+sınırında editörün yanıt verdiği ve hatayı gösterdiği doğrulanacak.
+
+## Karar · #51
+
+20 Aralık 2026 tarihinde kullanıcı onayıyla kodsuz etkileşimler için
+**Olay ve Eylem Listesi (`mathot-rules-v1`)** seçildi; düğüm grafiği
+ertelendi. Karar [MIMARI.md](MIMARI.md) ve [EDITOR_PLANI.md](EDITOR_PLANI.md)
+içinde gerekçe, C23 sınırı ve geri dönüş ölçütüyle kaydedildi. Yalnız
+belge güncellendiği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #50
 
