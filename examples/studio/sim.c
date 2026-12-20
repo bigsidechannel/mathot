@@ -517,3 +517,139 @@ int studio_layout_load(Studio *s, const char *path) {
   studio_apply_layout(s);
   return 1;
 }
+
+bool studio_is_locked(const Studio *s, uint64_t id) {
+  if (!s || id == 0)
+    return false;
+  for (int i = 0; i < s->locked_count; ++i)
+    if (s->locked_ids[i] == id)
+      return true;
+  return false;
+}
+
+void studio_set_locked(Studio *s, uint64_t id, bool locked) {
+  if (!s || id == 0)
+    return;
+  for (int i = 0; i < s->locked_count; ++i) {
+    if (s->locked_ids[i] == id) {
+      if (!locked) {
+        s->locked_ids[i] = s->locked_ids[--s->locked_count];
+      }
+      return;
+    }
+  }
+  if (locked && s->locked_count < STUDIO_SEL_MAX)
+    s->locked_ids[s->locked_count++] = id;
+}
+
+bool studio_is_selected(const Studio *s, uint64_t id) {
+  if (!s || id == 0)
+    return false;
+  for (int i = 0; i < s->multi_sel_count; ++i)
+    if (s->multi_sel[i] == id)
+      return true;
+  return false;
+}
+
+void studio_sel_clear(Studio *s) {
+  if (s)
+    s->multi_sel_count = 0;
+}
+
+void studio_sel_toggle(Studio *s, uint64_t id) {
+  if (!s || id == 0)
+    return;
+  for (int i = 0; i < s->multi_sel_count; ++i) {
+    if (s->multi_sel[i] == id) {
+      s->multi_sel[i] = s->multi_sel[--s->multi_sel_count];
+      return;
+    }
+  }
+  if (studio_is_locked(s, id) || s->multi_sel_count >= STUDIO_SEL_MAX)
+    return;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    if (s->app.scene.nodes[i].id == id && s->app.scene.nodes[i].visible) {
+      s->multi_sel[s->multi_sel_count++] = id;
+      return;
+    }
+  }
+}
+
+int studio_sel_box(Studio *s, MtRect screen_box, bool additive) {
+  if (!s)
+    return 0;
+  if (!additive)
+    s->multi_sel_count = 0;
+  const MtRect v = s->layout.viewport;
+  const float ox =
+      v.x + v.width * 0.5f - s->app.camera.position.x * s->app.camera.zoom;
+  const float oy =
+      v.y + v.height * 0.5f + s->app.camera.position.y * s->app.camera.zoom;
+  const float z = s->app.camera.zoom;
+  const float x0 = fminf(screen_box.x, screen_box.x + screen_box.width);
+  const float x1 = fmaxf(screen_box.x, screen_box.x + screen_box.width);
+  const float y0 = fminf(screen_box.y, screen_box.y + screen_box.height);
+  const float y1 = fmaxf(screen_box.y, screen_box.y + screen_box.height);
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->visible || studio_is_locked(s, n->id))
+      continue;
+    const float sx = ox + n->transform.translation.x * z;
+    const float sy = oy - n->transform.translation.y * z;
+    if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1 &&
+        !studio_is_selected(s, n->id) && s->multi_sel_count < STUDIO_SEL_MAX) {
+      s->multi_sel[s->multi_sel_count++] = n->id;
+    }
+  }
+  return s->multi_sel_count;
+}
+
+bool studio_align_selected(Studio *s, int mode) {
+  if (!s || s->multi_sel_count < 2)
+    return false;
+  float target = 0.0f;
+  bool first = true;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->visible || studio_is_locked(s, n->id) ||
+        !studio_is_selected(s, n->id))
+      continue;
+    const float val =
+        mode == 0 ? n->transform.translation.x : n->transform.translation.y;
+    if (first || (mode == 0 ? val < target : val > target)) {
+      target = val;
+      first = false;
+    }
+  }
+  if (first)
+    return false;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->visible || studio_is_locked(s, n->id) ||
+        !studio_is_selected(s, n->id))
+      continue;
+    if (mode == 0)
+      n->transform.translation.x = target;
+    else
+      n->transform.translation.y = target;
+  }
+  return mt_editor_history_push(s->app.history, &s->app.scene, 0) == MT_SUCCESS;
+}
+
+bool studio_move_selected(Studio *s, MtVec2 delta) {
+  if (!s || s->multi_sel_count <= 0)
+    return false;
+  bool moved = false;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->visible || studio_is_locked(s, n->id) ||
+        !studio_is_selected(s, n->id))
+      continue;
+    n->transform.translation.x += delta.x;
+    n->transform.translation.y += delta.y;
+    moved = true;
+  }
+  if (!moved)
+    return false;
+  return mt_editor_history_push(s->app.history, &s->app.scene, 0) == MT_SUCCESS;
+}

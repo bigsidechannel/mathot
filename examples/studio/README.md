@@ -453,3 +453,19 @@ python3 scripts/studyo-erisim.py build-gpu/mathot-editor
 oturumu) üzerinde RTX 5070 Laptop ve Mesa llvmpipe ile `%100`
 (`1360×824`) ve `%200` (`2720×1648`) ölçeklerinde geçti (`name=Şehir_Öncü`,
 `focus=212×30`, `non_color_err=1`, `hits=42`). Windows sınanmadı.
+
+## Çoklu seçim ve hizalama kontrolü
+
+#70 ile kaydırılmış ve yakınlaştırılmış kamerada kutuyla çoklu seçim,
+seçime ekleme/çıkarma, kilitli ve gizli nesnelerin seçim/taşıma/hizalama
+dışında tutulması, hizalama ve grup taşımanın tek geçmiş adımı olarak
+geri alınıp yinelenmesi desteklenir.
+
+```sh
+python3 scripts/studyo-coklu.py build-gpu/mathot-editor
+```
+
+[Çoklu seçim testi](multi_test.c) Fedora 45 X11 üzerinde RTX 5070
+Laptop ve Mesa llvmpipe ile geçti (`count=3`, `ids=1..5`, `parent=2->1`,
+`x=0.25`, `gap=1.00`, `locked_x=0.50`, `hidden_x=0.50`). Windows
+sınanmadı.

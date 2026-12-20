@@ -4,12 +4,23 @@
 
 ## Sıradaki iş
 
-[#70 · Çoklu seçim ve hizalamayı tek işlem olarak geri al](https://github.com/bigsidechannel/mathot/issues/70)
-kapsamında. Önkoşullar [#69](https://github.com/bigsidechannel/mathot/issues/69)
-ve [#44](https://github.com/bigsidechannel/mathot/issues/44).
-Sıradaki adımda kutuyla çoklu seçim, seçime ekleme/çıkarma, kilitli ve
-gizli nesneler için kural, kaydırılmış/yakınlaştırılmış sahnede
-hizalama, grup taşıma ve tek işlemde geri alma/yineleme eklenecek.
+[#71 · Yeniden kullanılabilir nesne gruplarıyla iki sahne düzenle](https://github.com/bigsidechannel/mathot/issues/71)
+kapsamında. Önkoşul [#70](https://github.com/bigsidechannel/mathot/issues/70).
+Sıradaki adımda paylaşılan nesne grubu (`mathot-prefab-v1`) veri modeli
+kararı kaydedilecek; grup iki sahneye yerleştirilecek, kaynak
+değiştirilirken yerel farklılıklar korunacak, kopuk bağlantı ve döngü
+tanılanacak, geri alma ve yeniden açma sonrası iki sahne karşılaştırılacak.
+
+## Kaynak ağacı · #70
+
+[Çoklu seçim ve hizalama kontrolü](../examples/studio/README.md) Fedora
+45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile geçti.
+Kaydırılmış ve yakınlaştırılmış kamerada kutuyla seçim, ekleme/çıkarma,
+kilitli (`id=4`) ve gizli (`id=5`) nesnelerin hariç tutulması, hizalama
+ve grup taşımanın tek `Z`/`Y` adımıyla geri alınıp yinelenmesi ve yeni
+süreçte kimlik (`1..5`), ebeveyn (`2->1`) ve aralık (`1.00`) korunumu
+doğrulandı. Windows sınanmadı. Genel C23 API değişmediği için sürüm
+`1.36.0` kaldı.
 
 ## Kaynak ağacı · #69
 

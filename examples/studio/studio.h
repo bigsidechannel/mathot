@@ -9,7 +9,8 @@ enum {
   ICONS = 24,
   HIT_MAX = 256,
   DIAG_MAX = 16,
-  STUDIO_RULES_MAX = 32
+  STUDIO_RULES_MAX = 32,
+  STUDIO_SEL_MAX = 256
 };
 
 typedef enum {
@@ -169,6 +170,10 @@ typedef struct {
   char layout_cfg_path[1024];
   MtRect focus_rect;
   bool focus_visible, non_color_error_drawn;
+  uint64_t multi_sel[STUDIO_SEL_MAX];
+  int multi_sel_count;
+  uint64_t locked_ids[STUDIO_SEL_MAX];
+  int locked_count;
 } Studio;
 
 bool studio_load(Studio *s);
@@ -222,6 +227,15 @@ bool studio_layout_save(const Studio *s, const char *path);
 int studio_layout_load(Studio *s, const char *path);
 bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode);
 bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale);
+bool studio_is_selected(const Studio *s, uint64_t id);
+bool studio_is_locked(const Studio *s, uint64_t id);
+void studio_set_locked(Studio *s, uint64_t id, bool locked);
+void studio_sel_clear(Studio *s);
+void studio_sel_toggle(Studio *s, uint64_t id);
+int studio_sel_box(Studio *s, MtRect screen_box, bool additive);
+bool studio_align_selected(Studio *s, int mode);
+bool studio_move_selected(Studio *s, MtVec2 delta);
+bool studio_check_multi(Studio *s, int step, const char *proj_dir, bool reload);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);

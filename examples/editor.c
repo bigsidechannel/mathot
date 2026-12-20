@@ -1660,6 +1660,11 @@ int main(int argc, char **argv) {
       return EXIT_FAILURE;
     scale = argv[2][0] - '0';
   }
+  const bool multi_save =
+      argc == 3 && strcmp(argv[1], "--test-multi-save") == 0;
+  const bool multi_reload =
+      argc == 3 && strcmp(argv[1], "--test-multi-reload") == 0;
+  const bool multi_test = multi_save || multi_reload;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1876,6 +1881,14 @@ int main(int argc, char **argv) {
       if (++frames == 9)
         break;
     }
+    if (multi_test && ok) {
+      const int mlim = multi_reload ? 3 : 8;
+      ok = studio_check_multi(&s, frames, argv[2], multi_reload);
+      if (!ok)
+        SDL_SetError("Çoklu seçim adımı %d başarısız", frames);
+      if (++frames == mlim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1901,7 +1914,7 @@ int main(int argc, char **argv) {
       (nocode_test && frames < (nocode_play ? 3 : 4)) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
-      (test && frames < 5))
+      (multi_test && frames < (multi_reload ? 3 : 8)) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
