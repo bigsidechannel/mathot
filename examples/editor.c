@@ -315,6 +315,7 @@ static bool save_current(Studio *s) {
     mark_clean(s);
     studio_anim_save(&s->timeline, s->scene_path);
     studio_tiles_save(&s->tiles, s->scene_path);
+    studio_fx_save(&s->fx, s->scene_path);
     studio_status(s, "Proje sahnesi kaydedildi.");
     return true;
   }
@@ -333,6 +334,7 @@ static bool save_current(Studio *s) {
   mark_clean(s);
   studio_anim_save(&s->timeline, s->app.save_path);
   studio_tiles_save(&s->tiles, s->app.save_path);
+  studio_fx_save(&s->fx, s->app.save_path);
   studio_status(
       s, "Nesneler kaydedildi. Karo ve kurallar yalnız bu oturumda kalır.");
   return true;
@@ -347,6 +349,7 @@ static bool load_current(Studio *s) {
       studio_anim_load(&s->timeline, s->scene_path);
       if (studio_tiles_load(&s->tiles, s->scene_path))
         studio_tiles_sync(s);
+      studio_fx_load(&s->fx, s->scene_path);
     }
     return ok;
   }
@@ -360,6 +363,7 @@ static bool load_current(Studio *s) {
   studio_anim_load(&s->timeline, s->app.save_path);
   if (studio_tiles_load(&s->tiles, s->app.save_path))
     studio_tiles_sync(s);
+  studio_fx_load(&s->fx, s->app.save_path);
   mark_clean(s);
   for (size_t i = 0; i < s->app.scene.count; ++i)
     if (!studio_find(s, s->app.scene.nodes[i].asset))
@@ -842,6 +846,42 @@ static void activate(Studio *s, Hit h) {
     studio_status(s,
                   s->tile_erase ? "Karo aracı: Silgi." : "Karo aracı: Fırça.");
     break;
+  case FX_LIFE_DEC:
+    if (s->fx.particle_life_ms > 100)
+      s->fx.particle_life_ms -= 100;
+    break;
+  case FX_LIFE_INC:
+    if (s->fx.particle_life_ms < 5000)
+      s->fx.particle_life_ms += 100;
+    break;
+  case FX_VOL_DEC:
+    s->fx.audio_volume =
+        fmaxf(0.0f, roundf((s->fx.audio_volume - 0.1f) * 10.0f) / 10.0f);
+    break;
+  case FX_VOL_INC:
+    s->fx.audio_volume =
+        fminf(1.0f, roundf((s->fx.audio_volume + 0.1f) * 10.0f) / 10.0f);
+    break;
+  case FX_HUD_H:
+    s->fx.hud_h = (MtAlign)((s->fx.hud_h + 1) % 3);
+    break;
+  case FX_HUD_V:
+    s->fx.hud_v = (MtAlign)((s->fx.hud_v + 1) % 3);
+    break;
+  case FX_BURST:
+    if (s->particles) {
+      const uint64_t life =
+          (uint64_t)s->fx.particle_life_ms * UINT64_C(1000000);
+      const MtEmitter2 em = {.origin = {0, 0},
+                             .velocity_min = {-1, 1},
+                             .velocity_max = {1, 2},
+                             .acceleration = {0, -2},
+                             .lifetime_min_ns = life,
+                             .lifetime_max_ns = life,
+                             .size = 0.2f};
+      mt_particles2_burst(s->particles, em, 8, NULL);
+    }
+    break;
   case ASSET:
     if (s->media[i].broken)
       studio_status(s, "Dosya çözülemedi.");
@@ -1317,6 +1357,9 @@ int main(int argc, char **argv) {
   const bool tiles_reload =
       argc == 2 && strcmp(argv[1], "--test-tiles-reload") == 0;
   const bool tiles_test = tiles_save || tiles_reload;
+  const bool fx_save = argc == 2 && strcmp(argv[1], "--test-fx-save") == 0;
+  const bool fx_reload = argc == 2 && strcmp(argv[1], "--test-fx-reload") == 0;
+  const bool fx_test = fx_save || fx_reload;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1331,8 +1374,14 @@ int main(int argc, char **argv) {
               .field = -1,
               .edit_field = -1,
               .sky = true,
+              .fx = {.particle_life_ms = 500,
+                     .audio_volume = 0.8f,
+                     .hud_h = MT_ALIGN_START,
+                     .hud_v = MT_ALIGN_START},
               .expected_density = scale};
   bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
+            mt_particles2_create((MtParticleConfig){.capacity = 64, .seed = 42},
+                                 &s.particles) == MT_SUCCESS &&
             mt_window_create_internal(
                 (MtWindowConfig){"mathot   ·   2D Editör", width, height},
                 placement, &window) == MT_SUCCESS &&
@@ -1460,6 +1509,14 @@ int main(int argc, char **argv) {
       if (++frames == tile_limit)
         break;
     }
+    if (fx_test && ok) {
+      const int fx_limit = fx_reload ? 4 : 8;
+      ok = studio_check_fx(&s, frames, fx_reload);
+      if (!ok)
+        SDL_SetError("Efekt adımı %d başarısız", frames);
+      if (++frames == fx_limit)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -1479,10 +1536,12 @@ int main(int argc, char **argv) {
       (proj_reopen && frames < 3) || (guard && frames < 16) ||
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
-      (tiles_test && frames < (tiles_reload ? 3 : 12)) || (test && frames < 5))
+      (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
+      (fx_test && frames < (fx_reload ? 4 : 8)) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
+  mt_particles2_destroy(s.particles);
   studio_unload(&s);
   mt_editor_app_shutdown(&s.app);
   mt_renderer_destroy(s.renderer);

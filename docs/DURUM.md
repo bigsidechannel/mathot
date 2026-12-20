@@ -4,13 +4,25 @@
 
 ## Sıradaki iş
 
-[#50 · Parçacık, ses ve arayüz özelliklerini önizle](https://github.com/bigsidechannel/mathot/issues/50)
-[Plan 4](https://github.com/bigsidechannel/mathot/milestone/23) kapsamında.
-Önkoşul [#49](https://github.com/bigsidechannel/mathot/issues/49).
-Sıradaki adımda efekt ömrü, ses seviyesi ve panel hizalamasının
-editörde düzenlenip yeni süreçte yeniden açılması, önizlemede #33 ve #34
-sonuçlarıyla karşılaştırılması ve ses aygıtı olmadan projenin açılması
-doğrulanacak.
+[#51 · Görsel davranış modelini kullanıcıyla seç](https://github.com/bigsidechannel/mathot/issues/51)
+[Plan 5](https://github.com/bigsidechannel/mathot/milestone/24) kapsamında.
+Önkoşul [#50](https://github.com/bigsidechannel/mathot/issues/50).
+Plan 2, Plan 3, Plan 4 ve Proje Bütünlüğü (#64–#65) tamamlandı.
+`#51` yeni mimari ve veri sürümü kararı için **kullanıcı onayı** gerektirir:
+olay-eylem listesi (mevcut `MtBehaviorRule` üzerine kurulu, sade ve hızlı)
+ile düğüm grafiği (daha görsel ama yüksek karmaşıklık ve bakım maliyeti)
+arasında seçim bekleniyor.
+
+## Kaynak ağacı · #50
+
+[Parçacık, ses ve arayüz kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
+Alt rafta `Efekt` sekmesi ile parçacık ömrü (`800 ms`), ses seviyesi
+(`0.40`) ve HUD hizalaması (`Sağ/Alt`) düzenlenip `<sahne>.fx` dosyasına
+kaydedildi; `SDL_AUDIO_DRIVER=invalid_none` ile ses aygıtı olmadan yeni
+süreçte açılıp #33 (`mt_particles2_stats`) ve #34 (`mt_ui_anchor_rect`,
+`(954.0, 584.0)`) ile birebir doğrulandı. Gerçek ses çıkışı ve Windows
+sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #49
 

@@ -169,7 +169,11 @@ geri alma/yineleme, yeni süreçte yükleme, #32 hücre sınırları ve oynatmad
 - Farklı katmanlarda boya, sil ve geri al. Hücre sınırlarını #32 ile karşılaştır.
 - Temas alanını düzenle. Oynatmada çarpışma sonucunu #31 ile doğrula.
 
-### [#50 · Parçacık, ses ve arayüz özelliklerini önizle](https://github.com/bigsidechannel/mathot/issues/50)
+### [#50 · Parçacık, ses ve arayüz özelliklerini önizle](https://github.com/bigsidechannel/mathot/issues/50) (tamamlandı)
+
+[Efekt kontrolü](../scripts/studyo-efekt.py) parçacık ömrü, ses seviyesi
+ve HUD hizalamasının kaydedilip ses aygıtı olmadan yeni süreçte
+açıldığını ve önizlemede #33 ile #34 sonuçlarının eşleştiğini doğruladı.
 
 Önce [#49](https://github.com/bigsidechannel/mathot/issues/49) tamamlanır.
 

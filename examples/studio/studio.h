@@ -48,8 +48,22 @@ typedef enum {
   ANIM_PLAY,
   ANIM_SELECT,
   TILE_LAYER,
-  TILE_ERASE
+  TILE_ERASE,
+  FX_LIFE_DEC,
+  FX_LIFE_INC,
+  FX_VOL_DEC,
+  FX_VOL_INC,
+  FX_HUD_H,
+  FX_HUD_V,
+  FX_BURST
 } Action;
+
+typedef struct {
+  uint32_t particle_life_ms;
+  float audio_volume;
+  MtAlign hud_h;
+  MtAlign hud_v;
+} SceneEffects;
 
 typedef struct {
   uint8_t bg[MT_EDITOR_TILE_CELLS];
@@ -105,6 +119,9 @@ typedef struct {
   int tile_hist_count, tile_hist_cursor;
   int tile_layer;
   bool tile_erase;
+  SceneEffects fx;
+  MtParticlePool2 *particles;
+  MtRect last_hud_rect;
   int expected_density;
 } Studio;
 
@@ -136,7 +153,10 @@ bool studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
 bool studio_tiles_save(const TileSnap *t, const char *scene_path);
 bool studio_tiles_load(TileSnap *t, const char *scene_path);
 void studio_tiles_sync(Studio *s);
+bool studio_fx_save(const SceneEffects *fx, const char *scene_path);
+bool studio_fx_load(SceneEffects *fx, const char *scene_path);
 bool studio_check_tiles(Studio *s, int step, bool reload);
+bool studio_check_fx(Studio *s, int step, bool reload);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 #endif

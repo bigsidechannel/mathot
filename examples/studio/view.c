@@ -186,8 +186,12 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
   if (a->playing) {
     char hud[64];
     SDL_snprintf(hud, sizeof(hud), "Puan %lld", (long long)a->preview_score);
-    pill(s, area(v.x + 12, v.y + 12, 112, 28), FIELD);
-    label(s, v.x + 24, v.y + 26, 1, GOLD, hud, 96);
+    MtRect hr = area(v.x + 12, v.y + 12, 112, 28);
+    (void)mt_ui_anchor_rect(v, (MtVec2){112, 28}, s->fx.hud_h, s->fx.hud_v,
+                            (MtVec2){12, 12}, &hr);
+    s->last_hud_rect = hr;
+    pill(s, hr, FIELD);
+    label(s, hr.x + 12, hr.y + 14, 1, GOLD, hud, 96);
   }
   if (draw_grid_and_sel && !a->playing && a->selected < scene->count &&
       scene->nodes[a->selected].visible) {
@@ -487,6 +491,27 @@ static void browser(Studio *s) {
   button(s, area(357, y + 10, 74, 26), FILTER, 3, -1, diag_label,
          s->filter == 3);
   button(s, area(437, y + 10, 58, 26), FILTER, 4, -1, "Anim", s->filter == 4);
+  button(s, area(501, y + 10, 62, 26), FILTER, 5, -1, "Efekt", s->filter == 5);
+  if (s->filter == 5) {
+    const char *align_h[] = {"Sol", "Orta", "Sağ"};
+    const char *align_v[] = {"Üst", "Orta", "Alt"};
+    char t1[48], t2[48], t3[48], t4[48];
+    SDL_snprintf(t1, sizeof(t1), "Ömür: %u ms", s->fx.particle_life_ms);
+    SDL_snprintf(t2, sizeof(t2), "Ses: %%%d",
+                 (int)roundf(s->fx.audio_volume * 100.0f));
+    SDL_snprintf(t3, sizeof(t3), "HUD Yatay: %s", align_h[s->fx.hud_h]);
+    SDL_snprintf(t4, sizeof(t4), "HUD Dikey: %s", align_v[s->fx.hud_v]);
+    label(s, 18, y + 60, 0, LIGHT, t1, 130);
+    button(s, area(152, y + 46, 36, 26), FX_LIFE_DEC, 0, -1, "-", false);
+    button(s, area(192, y + 46, 36, 26), FX_LIFE_INC, 0, -1, "+", false);
+    button(s, area(236, y + 46, 74, 26), FX_BURST, 0, -1, "Patlat", false);
+    label(s, 18, y + 96, 0, LIGHT, t2, 130);
+    button(s, area(152, y + 82, 36, 26), FX_VOL_DEC, 0, -1, "-", false);
+    button(s, area(192, y + 82, 36, 26), FX_VOL_INC, 0, -1, "+", false);
+    button(s, area(18, y + 118, 140, 28), FX_HUD_H, 0, -1, t3, false);
+    button(s, area(166, y + 118, 140, 28), FX_HUD_V, 0, -1, t4, false);
+    return;
+  }
   if (s->filter == 4) {
     button(s, area(14, y + 44, 68, 26), ANIM_ADD, 0, -1, "+ Kare", false);
     button(s, area(88, y + 44, 32, 26), ANIM_MOVE_LEFT, 0, -1, "<", false);

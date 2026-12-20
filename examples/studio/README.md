@@ -267,3 +267,21 @@ yeni süreçte yükleme, `(7, 4)` hücre sınırının #32 (`mt_tilemap_cell_bou
 `[-1, 0] × [-1, 0]`) ile eşleşmesi ve oynatmada robotun katı karoya
 çarparak durması (`start_x=-1.970`, `stop_x=-1.720`, `overlap=0`)
 doğrulandı. Windows sınanmadı.
+
+## Parçacık, ses ve arayüz kontrolü
+
+#50 ile alt raftaki `Efekt` sekmesine parçacık ömrü (`100–5000 ms`),
+ses seviyesi (`%0–%100`), HUD yatay/dikey hizalama (`Sol/Orta/Sağ`,
+`Üst/Orta/Alt`) ve `Patlat` önizlemesi eklendi. Ayarlar `<sahne>.fx`
+dosyasına kaydedilir ve ses aygıtı olmadan da açılır.
+
+```sh
+python3 scripts/studyo-efekt.py build-gpu/mathot-editor
+```
+
+[Efekt testi](fx_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+llvmpipe ile geçti: `life=800 ms`, `vol=0.40`, `hud=(Sağ, Alt)` kaydı
+`SDL_AUDIO_DRIVER=invalid_none` ile yeni süreçte açıldı; önizleme #33
+(`mt_particles2_burst`/`step`/`stats`, 8 canlı -> 0 canlı/8 expired) ve
+#34 (`mt_ui_anchor_rect`, `(954.0, 584.0)`) ile birebir eşleşti. Gerçek
+ses çıkışı ve Windows sınanmadı.

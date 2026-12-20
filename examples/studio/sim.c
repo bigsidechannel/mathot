@@ -211,3 +211,49 @@ bool studio_tiles_load(TileSnap *t, const char *scene_path) {
   *t = next;
   return true;
 }
+
+bool studio_fx_save(const SceneEffects *fx, const char *scene_path) {
+  if (!fx || !scene_path || !scene_path[0])
+    return false;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.fx", scene_path) >=
+      (int)sizeof(path))
+    return false;
+  FILE *fp = fopen(path, "w");
+  if (!fp)
+    return false;
+  fprintf(fp, "mathot-fx-v1\nlife_ms=%u\nvolume=%.3f\nhud_h=%d\nhud_v=%d\n",
+          fx->particle_life_ms, (double)fx->audio_volume, (int)fx->hud_h,
+          (int)fx->hud_v);
+  return fflush(fp) == 0 && fclose(fp) == 0;
+}
+
+bool studio_fx_load(SceneEffects *fx, const char *scene_path) {
+  if (!fx || !scene_path || !scene_path[0])
+    return false;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.fx", scene_path) >=
+      (int)sizeof(path))
+    return false;
+  FILE *fp = fopen(path, "r");
+  if (!fp)
+    return false;
+  char hdr[32] = {0};
+  unsigned life = 0;
+  float vol = 0.0f;
+  int hh = 0, hv = 0;
+  const bool ok =
+      fscanf(fp, "%31s\nlife_ms=%u\nvolume=%f\nhud_h=%d\nhud_v=%d\n", hdr,
+             &life, &vol, &hh, &hv) == 5 &&
+      SDL_strcmp(hdr, "mathot-fx-v1") == 0 && life >= 100 && life <= 5000 &&
+      isfinite(vol) && vol >= 0.0f && vol <= 1.0f && hh >= MT_ALIGN_START &&
+      hh <= MT_ALIGN_END && hv >= MT_ALIGN_START && hv <= MT_ALIGN_END;
+  fclose(fp);
+  if (!ok)
+    return false;
+  *fx = (SceneEffects){.particle_life_ms = life,
+                       .audio_volume = vol,
+                       .hud_h = (MtAlign)hh,
+                       .hud_v = (MtAlign)hv};
+  return true;
+}
