@@ -4,12 +4,21 @@
 
 ## Sıradaki iş
 
-[#78 · Kural çalışmasını adım adım izle](https://github.com/bigsidechannel/mathot/issues/78)
-kapsamında. Sıradaki adımda seçilen olayda oynatmayı duraklatma,
-tetikleyen nesne ve koşul değerlerini gösterme, tek eylem ilerletip
-değişen alanları vurgulama, tekrarlanan olay zincirini kaynağına kadar
-izleme ve izleme açık/kapalı aynı girdinin sonucunu karşılaştırma
-doğrulanacak.
+[#79 · Oyun içi ses gruplarını ve geçişlerini düzenle](https://github.com/bigsidechannel/mathot/issues/79)
+kapsamında. Sıradaki adımda müzik ve efekt ayrı grupları, tek grubu
+solo dinleme, diyalog sırasında müziği geçici azaltma (ducking), bölüm
+değişiminde eski seslerin bitmesi ve sessiz aygıt / dummy çıkış
+karşılaştırması doğrulanacak.
+
+## Kaynak ağacı · #78
+
+[Kural çalışmasını adım adım izleme kontrolü](../examples/studio/README.md)
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti. Seçilen çarpışma olayında duraklatma, tetikleyen nesne ve koşul
+değeri (`cond_dist=0.20`), tek eylemle değişen alan (`score:0->10`),
+kök kaynağa kadar olay zinciri (`7->8->9`) ve izleme açık/kapalı
+birebir eşlik (`parity_x=3.00`, `score=10`) doğrulandı. Windows
+sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #77
 

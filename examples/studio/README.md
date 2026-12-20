@@ -602,3 +602,20 @@ python3 scripts/studyo-kamera.py build-gpu/mathot-editor
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti (`deadzone=(0,0)->(2,1)`, `clamp=(4.0,3.5)`, `blend=(3.0,1.0)`,
 `abort=(-2.0,0.5)`, `aspects=16:9+4:3`). Windows sınanmadı.
+
+## Kural çalışmasını adım adım izleme kontrolü
+
+#78 ile [kural izleme testi](rule_debug_test.c) ve
+[studyo-kural-izle.py](../../scripts/studyo-kural-izle.py) seçilen
+olayda duraklatmayı, tetikleyen nesne ve koşul değerini, tek eylemle
+değişen alan vurgusunu (`score:0->10`), olay zincirinin kök kaynağına
+kadar izlenmesini (`7->8->9`) ve izleme açık/kapalı determinizm
+eşliğini doğrular.
+
+```sh
+python3 scripts/studyo-kural-izle.py build-gpu/mathot-editor
+```
+
+Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
+geçti (`parity_x=3.00`, `score=10`, `cond_dist=0.20`). Windows
+sınanmadı.
