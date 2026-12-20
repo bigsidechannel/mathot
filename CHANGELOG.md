@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.33.0 — 2026-12-20
+
+Kuşaklı (generational) tutamaç havuzu (`MtHandlePool`: `mt_handle_pool_init`,
+`mt_handle_pool_alloc`, `mt_handle_pool_valid`, `mt_handle_pool_free`) ve
+sabit tamponlu hizalı doğrusal arena tahsisçisi (`MtArena`: `mt_arena_init`,
+`mt_arena_alloc`, `mt_arena_reset`, `include/mathot/pool.h`) eklendi. 1.x
+genel API sözleşmesi korundu.
+
 ## 1.32.0 — 2026-12-20
 
 PCG32 tabanlı deterministik rastgele sayı üreteci (`MtRng`: `mt_rng_seed`,

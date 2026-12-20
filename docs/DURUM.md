@@ -157,6 +157,10 @@ sonlu durum makinesi (`MtFsm`, `events.h`) eklendi.
 [1.32.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.32.0)
 ile PCG32 tabanlı deterministik rastgele sayı üreteci, ağırlıklı seçim ve
 Fisher-Yates karıştırma (`MtRng`, `rng.h`) eklendi.
+
+[1.33.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.33.0)
+ile kuşaklı tutamaç havuzu (`MtHandlePool`) ve hizalı doğrusal bellek arenası
+(`MtArena`, `pool.h`) eklendi.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

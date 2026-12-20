@@ -25,6 +25,7 @@
 #include <mathot/physics2.h>
 #include <mathot/physics2_ext.h>
 #include <mathot/physics3.h>
+#include <mathot/pool.h>
 #include <mathot/render3.h>
 #include <mathot/rng.h>
 #include <mathot/save.h>
