@@ -2,6 +2,8 @@
 #include <mathot/editor_app.h>
 #include <string.h>
 
+extern void mt_editor_history_break_coalesce(MtEditorHistory *history);
+
 static void set_msg(char *dst, size_t cap, const char *src) {
   size_t i = 0;
   while (i + 1U < cap && src[i] != '\0') {
@@ -477,6 +479,7 @@ MtResult mt_editor_app_click(MtEditorApp *app, MtVec2 pointer) {
         if (app->scene.nodes[i].id == picked_id) {
           app->selected = i;
           app->dragging = true;
+          mt_editor_history_break_coalesce(app->history);
           set_msg(app->status, sizeof(app->status),
                   "Viewport'tan düğüm seçildi.");
           break;

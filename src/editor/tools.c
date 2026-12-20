@@ -290,6 +290,11 @@ void mt_editor_history_destroy(MtEditorHistory *history) {
   free(history);
 }
 
+void mt_editor_history_break_coalesce(MtEditorHistory *history) {
+  if (history != NULL && history->count > 0)
+    history->items[history->count - 1].tag = 0;
+}
+
 MtResult mt_editor_history_push(MtEditorHistory *history,
                                 const MtEditorScene *scene,
                                 uint64_t coalesce_tag) {

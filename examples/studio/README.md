@@ -125,3 +125,21 @@ doğrular.
 Fedora 45 X11 üzerinde RTX 5070 Laptop (620.85.02) ve llvmpipe
 (Mesa 26.2.8) ile geçti. 1360×824 ve 960×660 görünümleri karşılaştırıldı.
 Fiziksel klavye/fare girişi ve Windows sınanmadı.
+
+## Geri alma ve yineleme kontrolü
+
+#44 ile eklenen kontrol, gerçek editör penceresinde aynı nesnedeki iki
+ayrı sürüklemenin (serbest ve ızgaraya hizalı), döndürme ve ölçekleme
+sürüklemelerinin ayrı tek adımlar olarak geri alınıp yinelendiğini,
+ebeveyn silme + geri alma sonrasında varlık ve `parent_id` bağlantılarının
+korunduğunu ve yeni değişiklikte eski yineleme dalının temizlendiğini
+doğrular.
+
+```sh
+build-gpu/mathot-editor --test-history
+```
+
+[Geçmiş testi](history.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+llvmpipe ile geçti (`free=(-1.537,-0.290)`, `snap=(-1.00,-1.00)`,
+`rad=0.698`, `scale=2.56`, `restored_parent=3`, `count=8`).
+Fiziksel fare/klavye ve Windows sınanmadı.

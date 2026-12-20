@@ -130,3 +130,8 @@ regresyon kontrolünü ekle.
   yüksek yoğunluk ister. Pencere boyutu, piksel boyutu ve SDL yoğunluğu
   beklenen oranı vermeden sonuç kabul edilmez. Ayrı oturumda otomatik
   portal başlatmayı kapatmak geçici dizinde dosya sistemi bağlanmasını önler.
+- #44 `mt_editor_app_drag` birleştirme etiketi olarak doğrudan `node->id`
+  kullandığından aynı nesnedeki iki ayrı sürükleme tek geçmiş adımında
+  birleşiyordu. Yeni sürükleme başlangıcında (`mt_editor_app_click`) son
+  geçmiş kaydının birleştirme etiketi sıfırlandı; [oturum testi](../tests/editor_app.c)
+  aynı nesnede iki ayrı sürüklemenin iki ayrı geri alma adımı olduğunu sınar.

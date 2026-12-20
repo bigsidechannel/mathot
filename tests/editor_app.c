@@ -67,6 +67,25 @@ int main(void) {
     fputs("editor_app: izgara hizalama basarisiz\n", stderr);
     return 8;
   }
+  /* Ayni nesnede ikinci ayri surukleme ayri bir geri alma adimi olmali. */
+  app.dragging = false;
+  CHECK(mt_camera2_world_to_screen(app.camera, (uint32_t)lay.viewport.width,
+                                   (uint32_t)lay.viewport.height,
+                                   app.scene.nodes[1].transform.translation,
+                                   &pointer) == MT_SUCCESS);
+  pointer.x += lay.viewport.x;
+  pointer.y += lay.viewport.y;
+  CHECK(mt_editor_app_click(&app, pointer) == MT_SUCCESS && app.dragging);
+  const MtVec2 drag_pt2 = {drag_pt.x + 40.0F, drag_pt.y};
+  CHECK(mt_editor_app_drag(&app, drag_pt2) == MT_SUCCESS);
+  const float tx2 = app.scene.nodes[app.selected].transform.translation.x;
+  CHECK(fabsf(tx2 - tx) > 0.1F);
+  CHECK(mt_editor_app_command(&app, MT_ECMD_UNDO) == MT_SUCCESS);
+  CHECK(fabsf(app.scene.nodes[app.selected].transform.translation.x - tx) <
+        1e-4F);
+  CHECK(mt_editor_app_command(&app, MT_ECMD_REDO) == MT_SUCCESS);
+  CHECK(fabsf(app.scene.nodes[app.selected].transform.translation.x - tx2) <
+        1e-4F);
 
   /* Izole canli onizleme: oynat -> adimla -> durdur -> sahne degismemis olmali
    */

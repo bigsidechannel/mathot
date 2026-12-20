@@ -4,13 +4,26 @@
 
 ## Sıradaki iş
 
-[#44 · Taşıma, döndürme ve ölçekleme işlemlerini geri al](https://github.com/bigsidechannel/mathot/issues/44)
-[Plan 2](https://github.com/bigsidechannel/mathot/milestone/21) kapsamında.
-Önkoşul [#43](https://github.com/bigsidechannel/mathot/issues/43).
-İlk adımda bir sürüklemenin tek geri alma adımı olmasını, ızgaraya
-hizalama ile serbest hareketi, silme ve geri alma sonrası bağlantıların
-korunmasını ve yeni değişiklikte eski yineleme dalının temizlenmesini
-gerçek uygulamada doğrula.
+[#64 · Masaüstü editöründe boş proje oluştur, aç ve taşı](https://github.com/bigsidechannel/mathot/issues/64)
+[Proje bütünlüğü ve teslim](https://github.com/bigsidechannel/mathot/milestone/27)
+kapsamında. Önkoşul [#44](https://github.com/bigsidechannel/mathot/issues/44)
+ve [#39](https://github.com/bigsidechannel/mathot/issues/39).
+Plan 2 tamamlandı. Sıradaki adımda masaüstü editöründe boş proje oluşturma,
+`.mtproj` ile açma, başka dizine taşıyıp yeni süreçte yeniden açma ve
+eksik/bozuk seçimde açık çalışmayı koruma eklenecek.
+
+## Kaynak ağacı · #44
+
+[Geri alma ve yineleme kontrolü](../examples/studio/README.md) Fedora 45
+X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti. Aynı nesnedeki
+iki ayrı sürükleme (serbest `(-1.537,-0.290)` ve ızgaralı `(-1.00,-1.00)`),
+döndürme (`0.698 rad`) ve ölçekleme (`2.56`) dört ayrı adım olarak geri
+alınıp yinelendi; silinen ebeveyn geri alınınca `parent_id = 3` ve varlık
+bağlantıları korundu; yeni ekleme eski yineleme dalını temizledi.
+`mt_editor_app_click` yeni sürükleme başlatırken önceki birleştirme
+etiketini sıfırlayacak şekilde düzeltildi (`tests/editor_app.c` 6/6 geçti).
+Fiziksel fare/klavye ve Windows sınanmadı. Genel C23 API değişmediği için
+[sürüm politikasına](SURUMLER.md) göre sürüm `1.36.0` olarak kaldı.
 
 ## Kaynak ağacı · #43
 

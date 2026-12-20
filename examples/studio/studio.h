@@ -64,4 +64,5 @@ bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
 bool studio_check_placement(const Studio *s, int step);
 bool studio_check_inspector(const Studio *s, int step, bool reload);
+bool studio_check_history(const Studio *s, int step);
 #endif

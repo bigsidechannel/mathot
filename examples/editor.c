@@ -666,6 +666,7 @@ int main(int argc, char **argv) {
   const bool inspect_reload =
       argc == 2 && strcmp(argv[1], "--test-inspector-reload") == 0;
   const bool inspect = inspect_save || inspect_reload;
+  const bool history = argc == 2 && strcmp(argv[1], "--test-history") == 0;
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = argc == 2 && strcmp(argv[1], "--compact") == 0;
@@ -732,12 +733,19 @@ int main(int argc, char **argv) {
       if (++frames == inspect_limit)
         break;
     }
+    if (history && ok) {
+      ok = studio_check_history(&s, frames);
+      if (!ok)
+        SDL_SetError("Geçmiş adımı %d başarısız", frames);
+      if (++frames == 20)
+        break;
+    }
     if (test && ++frames >= 5)
       break;
     SDL_Delay(16);
   }
   if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
-      (test && frames < 5))
+      (history && frames < 20) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

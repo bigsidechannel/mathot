@@ -94,7 +94,11 @@ ve yeni süreçte yeniden açmayı doğruladı.
 - Ad, konum, açı ve ölçeği panelden değiştir. Görünüm ve seçim aynı nesneyi izlesin.
 - Üst nesneyi değiştirip kaydı yeniden aç. Döngüyü ve geçersiz sayıları reddet.
 
-### [#44 · Taşıma, döndürme ve ölçekleme işlemlerini geri al](https://github.com/bigsidechannel/mathot/issues/44)
+### [#44 · Taşıma, döndürme ve ölçekleme işlemlerini geri al](https://github.com/bigsidechannel/mathot/issues/44) (tamamlandı)
+
+[Geçmiş testi](../examples/studio/history.c) iki ayrı sürüklemeyi (serbest
+ve ızgaralı), döndürme/ölçeklemeyi, ebeveyn silme + geri alma sonrası
+bağlantı korumayı ve yeni değişiklikte yineleme dalı temizliğini doğruladı.
 
 Önce [#43](https://github.com/bigsidechannel/mathot/issues/43) tamamlanır.
 
