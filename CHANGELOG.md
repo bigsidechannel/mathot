@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+## 1.15.0 — 2026-12-20
+
+Uzun vadeli plan Aşama 9–10 tamamlandı: `script_vm.h` (adım sınırlı yığın
+tabanlı baytkod sanal makinesi ve içerik özeti tabanlı hot-reload) ile
+`net_replay.h` (deterministik girdi kaydı/tekrar oynatma, anlık görüntü
+enterpolasyonu ve gecikme/paket kaybı ağ benzetimi) eklendi. 1.x genel API
+sözleşmesi korundu.
+
 ## 1.14.0 — 2026-12-20
 
 Uzun vadeli plan Aşama 7–8 tamamlandı: `graphics2_adv.h` (2D noktasal

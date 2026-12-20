@@ -1,0 +1,167 @@
+#include <mathot/net_replay.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { NET_QUEUE_CAP = 256 };
+
+void mt_replay_init(MtReplayLog *log, uint64_t seed) {
+  if (log == NULL)
+    return;
+  *log = (MtReplayLog){.seed = seed};
+}
+
+void mt_replay_free(MtReplayLog *log) {
+  if (log == NULL)
+    return;
+  free(log->events);
+  *log = (MtReplayLog){0};
+}
+
+MtResult mt_replay_push(MtReplayLog *log, MtKeyEvent event) {
+  if (log == NULL || event.key == 0)
+    return MT_ERROR_INVALID_ARGUMENT;
+  if (log->count > 0 && log->events[log->count - 1].time_ns > event.time_ns)
+    return MT_ERROR_INVALID_ARGUMENT;
+  if (log->count == log->capacity) {
+    const size_t next = log->capacity == 0 ? 32 : log->capacity * 2;
+    if (next < log->capacity || next > SIZE_MAX / sizeof(MtKeyEvent))
+      return MT_ERROR_OUT_OF_MEMORY;
+    MtKeyEvent *grown = realloc(log->events, next * sizeof(MtKeyEvent));
+    if (grown == NULL)
+      return MT_ERROR_OUT_OF_MEMORY;
+    log->events = grown;
+    log->capacity = next;
+  }
+  log->events[log->count++] = event;
+  return MT_SUCCESS;
+}
+
+MtResult mt_replay_save(const MtReplayLog *log, const char *path) {
+  if (log == NULL || path == NULL || path[0] == '\0')
+    return MT_ERROR_INVALID_ARGUMENT;
+  FILE *fp = fopen(path, "wb");
+  if (fp == NULL)
+    return MT_ERROR_IO;
+  static const uint8_t magic[8] = {'M', 'T', 'R', 'P', 'L', 'Y', 'v', '1'};
+  const uint64_t count = (uint64_t)log->count;
+  bool ok = fwrite(magic, 1, 8, fp) == 8 &&
+            fwrite(&log->seed, sizeof(uint64_t), 1, fp) == 1 &&
+            fwrite(&count, sizeof(uint64_t), 1, fp) == 1;
+  if (ok && log->count > 0)
+    ok = fwrite(log->events, sizeof(MtKeyEvent), log->count, fp) == log->count;
+  const int closed = fclose(fp);
+  return (ok && closed == 0) ? MT_SUCCESS : MT_ERROR_IO;
+}
+
+MtResult mt_replay_load(const char *path, MtReplayLog *out) {
+  if (path == NULL || path[0] == '\0' || out == NULL)
+    return MT_ERROR_INVALID_ARGUMENT;
+  FILE *fp = fopen(path, "rb");
+  if (fp == NULL)
+    return MT_ERROR_IO;
+  uint8_t magic[8] = {0};
+  uint64_t seed = 0;
+  uint64_t count = 0;
+  static const uint8_t expected[8] = {'M', 'T', 'R', 'P', 'L', 'Y', 'v', '1'};
+  if (fread(magic, 1, 8, fp) != 8 || memcmp(magic, expected, 8) != 0 ||
+      fread(&seed, sizeof(uint64_t), 1, fp) != 1 ||
+      fread(&count, sizeof(uint64_t), 1, fp) != 1 || count > 1000000ULL) {
+    (void)fclose(fp);
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  MtReplayLog loaded = {0};
+  mt_replay_init(&loaded, seed);
+  if (count > 0) {
+    loaded.events = calloc((size_t)count, sizeof(MtKeyEvent));
+    if (loaded.events == NULL) {
+      (void)fclose(fp);
+      return MT_ERROR_OUT_OF_MEMORY;
+    }
+    if (fread(loaded.events, sizeof(MtKeyEvent), (size_t)count, fp) !=
+        (size_t)count) {
+      mt_replay_free(&loaded);
+      (void)fclose(fp);
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
+    loaded.count = (size_t)count;
+    loaded.capacity = (size_t)count;
+  }
+  (void)fclose(fp);
+  mt_replay_free(out);
+  *out = loaded;
+  return MT_SUCCESS;
+}
+
+MtResult mt_net_interpolate(MtNetSnapshot a, MtNetSnapshot b, float alpha,
+                            MtVec2 *out_pos) {
+  if (out_pos == NULL || !isfinite(alpha) || alpha < 0.0f || alpha > 1.0f ||
+      !isfinite(a.position.x) || !isfinite(a.position.y) ||
+      !isfinite(b.position.x) || !isfinite(b.position.y)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const float inv = 1.0f - alpha;
+  *out_pos = (MtVec2){
+      a.position.x * inv + b.position.x * alpha,
+      a.position.y * inv + b.position.y * alpha,
+  };
+  return MT_SUCCESS;
+}
+
+typedef struct {
+  uint64_t deliver_ns;
+  MtNetSnapshot snap;
+} QueuedPacket;
+
+struct MtNetSim {
+  MtNetSimConfig config;
+  QueuedPacket queue[NET_QUEUE_CAP];
+  size_t head;
+  size_t count;
+  uint64_t sent_seq;
+};
+
+MtResult mt_netsim_create(MtNetSimConfig config, MtNetSim **out) {
+  if (out == NULL)
+    return MT_ERROR_INVALID_ARGUMENT;
+  MtNetSim *sim = calloc(1, sizeof(*sim));
+  if (sim == NULL)
+    return MT_ERROR_OUT_OF_MEMORY;
+  sim->config = config;
+  *out = sim;
+  return MT_SUCCESS;
+}
+
+void mt_netsim_destroy(MtNetSim *sim) { free(sim); }
+
+MtResult mt_netsim_send(MtNetSim *sim, uint64_t send_time_ns,
+                        MtNetSnapshot snap) {
+  if (sim == NULL)
+    return MT_ERROR_INVALID_ARGUMENT;
+  ++sim->sent_seq;
+  if (sim->config.drop_every > 0 &&
+      (sim->sent_seq % (uint64_t)sim->config.drop_every) == 0) {
+    return MT_SUCCESS;
+  }
+  if (sim->count >= NET_QUEUE_CAP)
+    return MT_ERROR_OUT_OF_MEMORY;
+  const size_t tail = (sim->head + sim->count) % NET_QUEUE_CAP;
+  sim->queue[tail] = (QueuedPacket){
+      .deliver_ns = send_time_ns + sim->config.latency_ns,
+      .snap = snap,
+  };
+  ++sim->count;
+  return MT_SUCCESS;
+}
+
+bool mt_netsim_recv(MtNetSim *sim, uint64_t now_ns, MtNetSnapshot *out) {
+  if (sim == NULL || out == NULL || sim->count == 0)
+    return false;
+  if (sim->queue[sim->head].deliver_ns > now_ns)
+    return false;
+  *out = sim->queue[sim->head].snap;
+  sim->head = (sim->head + 1) % NET_QUEUE_CAP;
+  --sim->count;
+  return true;
+}
