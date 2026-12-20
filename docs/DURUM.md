@@ -46,9 +46,16 @@ ile [dünya koordinatlı karo haritası](../src/tilemap/README.md) eklendi.
 koordinatları ve farklı kamera konum/yakınlık/dönüşlerinde görünen karoların
 referans görüntüyle eşleşmesi doğrulandı. [Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/32).
 
-[Sıradaki hedef](YOL_HARITASI.md) 1.5.0 için
-[#33 2D parçacık efektleri](https://github.com/bigsidechannel/mathot/issues/33).
-#32 ve 1.4.0 kilometre taşı kapalı. #33–#37 onaylı sıradır.
+[1.5.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.5.0)
+ile [2D parçacık efektleri](../src/particles/README.md) eklendi. 1.x
+sözleşmesi korunduğu için orta sürüm artırıldı. Sabit başlangıç
+koşullarında üretim, hareket, ömür bitişi, kapasite sınırında sabit bellek
+ve sahne kapanışında sıfır bayt bırakma doğrulandı.
+[Geçiş ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/33).
+
+[Sıradaki hedef](YOL_HARITASI.md) 1.6.0 için
+[#34 arayüzde odak ve etkileşimler](https://github.com/bigsidechannel/mathot/issues/34).
+#33 ve 1.5.0 kilometre taşı kapalı. #34–#37 onaylı sıradır.
 [Editör planı](EDITOR_PLANI.md) #38–#57 için altı aşama önerir.
 #37 tamamlanınca ilk mimari kararı kullanıcıya sun. Bu planlama turunda
 motor kodu değişmedi, 1.1.0 korundu.

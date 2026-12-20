@@ -2,6 +2,17 @@
 
 ## Yayımlanmamış
 
+## 1.5.0 — 2026-12-20
+
+#33 Sabit kapasiteli, deterministik 2D parçacık havuzu (`MtParticlePool2`,
+`MtParticleConfig`, `MtParticle2`, `MtEmitter2`, `MtParticleStats`,
+`mt_particles2_create`, `mt_particles2_destroy`, `mt_particles2_clear`,
+`mt_particles2_burst`, `mt_particles2_step`, `mt_particles2_stats`,
+`mt_particles2_items`, `mt_particles2_live_bytes`) eklendi. 1.x genel API
+sözleşmesi korunduğu için orta sürüm artırıldı. Sabit başlangıç
+koşullarında üretim, hareket, ömür bitişi, kapasite sınırı ve sahne
+kapanışında sıfır bellek kalıntısı doğrulandı.
+
 ## 1.4.0 — 2026-12-20
 
 #32 Dünya koordinatlı 2D karo haritası (`MtTilemap2`, `MtTileCoord`,

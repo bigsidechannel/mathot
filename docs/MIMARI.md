@@ -24,6 +24,7 @@ mathot/
 │   ├── memory/
 │   ├── math/
 │   ├── physics/
+│   ├── particles/
 │   ├── tilemap/
 │   ├── renderer/
 │   │   └── vulkan/
@@ -71,6 +72,7 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 | animation | core | Sprite animasyon zamanlaması ve durum geçişleri |
 | physics | core, math | Temel 2D çarpışma sorguları ve sabit adımlı hareket |
 | tilemap | core, math, physics | Dünya koordinatlı 2D karo haritası ve görünürlük kırpması |
+| particles | core, math | Sabit kapasiteli deterministik 2D parçacık yaşam döngüsü |
 | memory | core | Standart bellek işlemleri ve sahiplik |
 | platform | core | SDL3 penceresi, zaman ve olaylar |
 | filesystem | core, memory | Mantıksal yollar ve veri okuma |

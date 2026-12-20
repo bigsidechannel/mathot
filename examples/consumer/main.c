@@ -47,6 +47,13 @@ int main(int argc, char **argv) {
           MT_SUCCESS ||
       cell.column != 1 || cell.row != 1)
     return 1;
+  MtParticlePool2 *particles = NULL;
+  if (mt_particles2_create((MtParticleConfig){.capacity = 4, .seed = 7},
+                           &particles) != MT_SUCCESS)
+    return 1;
+  mt_particles2_destroy(particles);
+  if (mt_particles2_live_bytes() != 0)
+    return 1;
   printf("mathot %s\n", mt_version());
 #ifdef MATHOT_HAS_GRAPHICS
   if (mt_renderer_stats(NULL).frames)

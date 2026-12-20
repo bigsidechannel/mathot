@@ -22,7 +22,7 @@ gerçek değişikliklere göre [sürüm politikasını](SURUMLER.md) uygula.
 | [1.2.0](https://github.com/bigsidechannel/mathot/milestone/12) | [#30 Sprite animasyonlarında zaman ve durum geçişlerini yönet](https://github.com/bigsidechannel/mathot/issues/30) (tamamlandı) |
 | [1.3.0](https://github.com/bigsidechannel/mathot/milestone/13) | [#31 Temel 2D çarpışma ve hareketi doğrula](https://github.com/bigsidechannel/mathot/issues/31) (tamamlandı) |
 | [1.4.0](https://github.com/bigsidechannel/mathot/milestone/14) | [#32 Karo haritasını dünya koordinatlarıyla çiz](https://github.com/bigsidechannel/mathot/issues/32) (tamamlandı) |
-| [1.5.0](https://github.com/bigsidechannel/mathot/milestone/15) | [#33 2D parçacık efektlerinin yaşam döngüsünü yönet](https://github.com/bigsidechannel/mathot/issues/33) |
+| [1.5.0](https://github.com/bigsidechannel/mathot/milestone/15) | [#33 2D parçacık efektlerinin yaşam döngüsünü yönet](https://github.com/bigsidechannel/mathot/issues/33) (tamamlandı) |
 | [1.6.0](https://github.com/bigsidechannel/mathot/milestone/16) | [#34 Arayüzde odak ve etkileşimleri genişlet](https://github.com/bigsidechannel/mathot/issues/34) |
 | [1.7.0](https://github.com/bigsidechannel/mathot/milestone/17) | [#35 Kayıt, ayarlar ve oyun kumandası desteğini doğrula](https://github.com/bigsidechannel/mathot/issues/35) |
 | [1.8.0](https://github.com/bigsidechannel/mathot/milestone/18) | [#36 Gerçek iş yükünü profille ve ölçülen darboğazları iyileştir](https://github.com/bigsidechannel/mathot/issues/36) |
