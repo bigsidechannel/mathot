@@ -63,13 +63,19 @@ Debug 38/38, Release 37/37 ve Wayland Debug 12/12 GPU denetimi geçti.
 üzerinde llvmpipe ile 12 işlev testi geçti. Donanım koşulu CPU'yu reddetti.
 Bu deneme fiziksel Windows GPU sonucundan ayrı kaydedildi.
 
-1. #22 yorumlarında yeni bir fiziksel Windows raporu olup olmadığını kontrol et.
-2. [Windows x64 test paketinin](WINDOWS_GPU.md) kaynak commit'ini,
-   gerçek Windows masaüstünü, sürücüyü, ayrık veya tümleşik aygıtı ve
-   13/13 sonucu doğrula. Wine ile NVIDIA testi geçti. Windows fiziksel
-   GPU kanıtı hâlâ bekleniyor. Hata varsa yeniden üret ve regresyonu sına.
-3. Kanıt tamamlanmadan #22 ve 0.9.0 açık kalır. [#24](https://github.com/bigsidechannel/mathot/issues/24)
-   önceki kilometre taşının kapanışını bekler. Oyun alt modülünü değiştirme.
+1. [Ses kapalı paket hatası #28](https://github.com/bigsidechannel/mathot/issues/28)
+   için bağımsız tüketici denetimini düzelt ve CI'a ekle.
+2. [Tuş tekrarı #25](https://github.com/bigsidechannel/mathot/issues/25) ve
+   [doku ölçümü #26](https://github.com/bigsidechannel/mathot/issues/26)
+   onaylandı. Mevcut API davranışını ve oyun alt modülünü koru.
+3. #22 ve 0.9.0 tamamlanınca [#24](https://github.com/bigsidechannel/mathot/issues/24)
+   için geriye uyumluluğu ve eski tüketicilerin geçişini doğrula.
+
+**Bağımsız donanım kaydı.** 20 Aralık 2026 tarihli kullanıcı kararıyla
+[Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
+0.9.0 ve 1.0.0 önkoşullarından çıkarıldı. Bu sonuç hâlâ bekleniyor.
+[Windows paketi](WINDOWS_GPU.md) için gerçek Windows masaüstü, üretici
+sürücüsü, uygun GPU ve tüm testlerin sonucu birlikte doğrulanmalı.
 
 ## 0.6.0 entegrasyon değerlendirmesi
 
@@ -115,7 +121,7 @@ git status -sb
 git fetch origin --tags
 git log -3 --oneline
 bash scripts/senkron-kontrol.sh
-gh issue view 22 --repo bigsidechannel/mathot --comments
+gh issue view 27 --repo bigsidechannel/mathot --comments
 gh issue list --repo bigsidechannel/mathot --state open
 ```
 

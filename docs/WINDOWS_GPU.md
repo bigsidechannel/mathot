@@ -1,4 +1,4 @@
-# Windows x64 Vulkan testi · mathot #22
+# Windows x64 Vulkan testi · mathot #27
 
 Bu paket Windows'un kendi Vulkan sürücüsünü sınar. Bir Windows 10 veya
 11 x64 masaüstü, Vulkan 1.3 destekli ayrık veya tümleşik GPU ve güncel
@@ -18,7 +18,7 @@ gerekmez. Yönetici yetkisi istemez ve raporu kendiliğinden göndermez.
 4. `gpu-result.txt` içinde Windows sürümü, kaynak commit'i, derleyici,
    Vulkan aygıtı, sürücü ve 13 sonuç yer almalı. Başarıda 13/13 ve
    `CTest exit code 0` beklenir. Sonucu hangi sistemde çalıştırdığınla
-   birlikte [#22](https://github.com/bigsidechannel/mathot/issues/22)
+   birlikte [#27](https://github.com/bigsidechannel/mathot/issues/27)
    kaydına ekle veya proje sorumlusuna ilet.
 
 Ayrıntılar aynı dizindeki `gpu-details.txt` dosyasındadır. Yerel klasör

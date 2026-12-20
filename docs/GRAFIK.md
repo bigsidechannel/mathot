@@ -172,8 +172,8 @@ NVIDIA ile 11/11 GPU testini sıfır doğrulama hatasıyla geçerken, bağımsı
 `vkcube` dahi RADV 26.2.8 üzerinde XWayland'de segfault vermekte ve
 Wayland'de sunumu tamamlayamamaktadır. Hata motor kaynaklı değil, hibrit
 sistemdeki RADV/WSI sürücü etkileşimi kaynaklıdır; motor bu durumda çökmeden
-tanı mesajı ve hata koduyla çıkış yapar. Windows fiziksel GPU testi `#22`
-kapsamında açıktır.
+tanı mesajı ve hata koduyla çıkış yapar. Windows fiziksel GPU testi
+[#27](https://github.com/bigsidechannel/mathot/issues/27) kapsamında açıktır.
 
 ## #22 · Windows için taşınabilir test ve Linux doğrulaması
 
@@ -192,7 +192,7 @@ dahil 13 GPU testi var. Wayland'da pencere yöneticisine bağlı
 üzerinde 13/13 geçti. llvmpipe ile 12 çizim denetimi geçti ve
 `renderer.device --hardware` beklendiği gibi reddedildi. Bu sonuçlar
 Linux sürücülerine aittir. Doğrudan Windows üzerinde fiziksel GPU
-sonucu alınana kadar #22 açıktır.
+sonucu alınmadı. Bu doğrulama #22 kapsamından ayrılıp #27 kaydına taşındı.
 
 ### Windows Server 2022 · Yazılım sürücüsü
 

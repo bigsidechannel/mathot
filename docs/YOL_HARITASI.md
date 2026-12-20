@@ -157,7 +157,7 @@ sürümü, teslim edilen işlevlerin etkisine göre seçilecek.
 | Girdi | Sabit fizik ve eylemler uyumlu. Ok tekrarı için oyun SDL olaylarını doğrudan tüketiyor. #4 ve #5 tek basış davranışını kapsıyor. İsteğe bağlı tekrar iletimi [#25](https://github.com/bigsidechannel/mathot/issues/25) önerisinde. |
 | Çizim | Vulkan sunumu doğrulandı. Türkçe metin ve eğrileri hâlâ Cairo çiziyor. Motorun kendi 2D çizimi ve panel denetimleri [#20](https://github.com/bigsidechannel/mathot/issues/20) kapsamında. |
 | Doku | #8 ve #10 kaynak ömrünü ve çizim sırasını kapsıyor. Sık değişen RGBA8 verisinin yeniden kullanımı [#26](https://github.com/bigsidechannel/mathot/issues/26) önerisinde. Mevcut ölçüm tek başına aktarım darboğazını kanıtlamıyor. |
-| Ses ve platform | Aygıtsız karışım doğrulandı. Oyun sessiz. Windows sanal masaüstü sonucu fiziksel GPU kapsamına girmez. Donanım doğrulaması [#22](https://github.com/bigsidechannel/mathot/issues/22), RADV X11 sorunu [#23](https://github.com/bigsidechannel/mathot/issues/23) ile izleniyor. |
+| Ses ve platform | Aygıtsız karışım doğrulandı. Oyun sessiz. Windows sanal masaüstü sonucu fiziksel GPU kapsamına girmez. Donanım doğrulaması [#27](https://github.com/bigsidechannel/mathot/issues/27), RADV X11 sorunu [#23](https://github.com/bigsidechannel/mathot/issues/23) ile izleniyor. |
 
 Açık ve kapalı kayıtlarla yorumları taradık. #25 ve #26 bir sürüme
 atanmamış önerilerdir. Geçişte yeni bir motor hatası doğrulanmadı.
@@ -172,7 +172,19 @@ karelik sunum da başarılı oldu.
 |---|---|---|
 | [0.7.0](https://github.com/bigsidechannel/mathot/milestone/7) | [#20](https://github.com/bigsidechannel/mathot/issues/20) (tamamlandı) | 2D çizgi/eğri, Türkçe UTF-8 yazı, hizalı panel ve piksel denetimi |
 | [0.8.0](https://github.com/bigsidechannel/mathot/milestone/8) | [#21](https://github.com/bigsidechannel/mathot/issues/21) (tamamlandı) | Asenkron yükleme, KTX2, bellek ve süre ölçümleri |
-| [0.9.0](https://github.com/bigsidechannel/mathot/milestone/9) | [#22](https://github.com/bigsidechannel/mathot/issues/22) ([Windows fiziksel GPU kanıtı](WINDOWS_GPU.md) bekliyor) ve [#23](https://github.com/bigsidechannel/mathot/issues/23) (tamamlandı) | Linux ve Windows kararlılığı, gerçek GPU testi ve AMD RADV tanısı |
+| [0.9.0](https://github.com/bigsidechannel/mathot/milestone/9) | [#22](https://github.com/bigsidechannel/mathot/issues/22), [#23](https://github.com/bigsidechannel/mathot/issues/23) ve [#28](https://github.com/bigsidechannel/mathot/issues/28) | Linux GPU matrisi, Windows yazılım sürücüsü, RADV tanısı ve dağıtım regresyonları |
 | [1.0.0](https://github.com/bigsidechannel/mathot/milestone/10) | [#24](https://github.com/bigsidechannel/mathot/issues/24) | Genel API kararlılığı, geçiş ve geriye uyumluluk sözleşmesi |
+
+### Kapsam kararı · 20 Aralık 2026
+
+Kullanıcı, [tuş tekrarı #25](https://github.com/bigsidechannel/mathot/issues/25)
+ve [değişen RGBA8 dokuları #26](https://github.com/bigsidechannel/mathot/issues/26)
+için mevcut API davranışını koruyan ölçüm ve doğrulamaları onayladı.
+Oyun alt modülü v0.5.0 olarak kalır.
+
+[Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
+kullanıcı kararıyla #22 içinden ayrıldı. 0.9.0 ve 1.0.0'ın kapanışından
+bağımsızdır. Windows'ta Vulkan donanım desteği henüz doğrulanmadı.
+[Çalıştırma rehberi](WINDOWS_GPU.md) gerekli ortamı ve raporu tanımlar.
 
 ECS, 3D ve görsel editör için sürüm belirlenmedi.
