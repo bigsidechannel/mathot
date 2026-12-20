@@ -55,6 +55,38 @@ kaydet ve uygulanmayacak kayıtları tamamlandı olarak işaretleme.
 ve performans farklarını sırala. En çok tekrarlanan engel için küçük
 bir deney ve bırakma ölçütü öner. Sonraki dönemi bu sonuçla belirle.
 
+## #73 sonrası · Üretim sorunlarına göre seçilecek hedefler
+
+Bu on öneri birbirinden bağımsızdır. Her bağlantıda beş ayrı kabul
+maddesi bulunur. Numaralar öncelik belirtmez. #73 tamamlanmadan ve
+kullanıcı ilgili hedefi seçmeden uygulama başlamaz.
+
+| Hedef | İlk deney | Son kontrol |
+|---|---|---|
+| [#74 Proje değişikliklerini karşılaştır ve güvenle birleştir](https://github.com/bigsidechannel/mathot/issues/74) | İki kopyada değişen nesneleri kimlikle listele | İptalde özgün dosyaların baytlarını karşılaştır |
+| [#75 Kalabalık sahnelerde katmanları ve seçimi yönet](https://github.com/bigsidechannel/mathot/issues/75) | Bin nesnede ad ve etiketle ara | Yeniden açınca katman sırasını ve kilitleri karşılaştır |
+| [#76 Görsel atlasını bağlantıları koruyarak yeniden içe aktar](https://github.com/bigsidechannel/mathot/issues/76) | Izgara ile kareleri ayır ve kenar boşluğunu ayarla | Hatalı aktarımı geri alıp önceki görüntüyü karşılaştır |
+| [#77 Bölüm kamerası ve sinematik geçişleri düzenle](https://github.com/bigsidechannel/mathot/issues/77) | Takip hedefi ve ölü bölge tanımla | İki en boy oranında hedefin görünür kaldığını ölç |
+| [#78 Kural çalışmasını adım adım izle](https://github.com/bigsidechannel/mathot/issues/78) | Seçilen olayda oynatmayı duraklat | İzleme açık ve kapalıyken aynı girdinin sonucunu karşılaştır |
+| [#79 Oyun içi ses gruplarını ve geçişlerini düzenle](https://github.com/bigsidechannel/mathot/issues/79) | Müzik ve efektleri ayrı gruplara yönlendir | Sessiz aygıtta ve gerçek çıkışta sonuçları ayrı kaydet |
+| [#80 Oyun arayüzünü farklı dil ve ekranlarda sına](https://github.com/bigsidechannel/mathot/issues/80) | Metinleri anahtar üzerinden iki dile bağla | Yazı ölçeği değişince düğme ve tıklama sınırlarını karşılaştır |
+| [#81 Büyük haritalarda görünür alanı ve yükleme maliyetini ölç](https://github.com/bigsidechannel/mathot/issues/81) | Aynı içerikle küçük ve büyük harita oluştur | Önceden belirlenen bütçe aşılırsa en pahalı işlemi kaydet |
+| [#82 Oyun güncellemesini eski kayıtlarla doğrula](https://github.com/bigsidechannel/mathot/issues/82) | Önceki paketle üç farklı ilerleme kaydı üret | İki platformda eski sürümün özgün kaydı açtığını doğrula |
+| [#83 Yayımlanan oyundan gelen hatayı editörde yeniden üret](https://github.com/bigsidechannel/mathot/issues/83) | Kullanıcı onayıyla kısa girdi kaydı al | En küçük tekrarı otomatik gerileme testine dönüştür |
+
+### Öncelik nasıl belirlenir?
+
+1. #73 denemesinde takılınan adımı, tekrar sayısını, kaybedilen süreyi
+   ve varsa veri kaybını kaydet. Doğrulanmış motor hatasını öneriden
+   ayrı izle. Hata düzeltmesini bu dönemi beklemek için erteleme.
+2. Önce veri kaybı veya teslimi engelleyen sorunu, ardından en sık
+   tekrarlanan işi ele al. İhtiyaç kanıtı olmayan öneriyi beklet.
+3. Seçilen işte başlangıç örneğini, başarı sınırını ve hangi durumda
+   değişikliği geri alacağını denemeden önce yaz. Aynı örneği tekrar
+   çalıştır. Fayda görülmezse kapsamı büyütmeden sonucu kaydet.
+4. Her kabul maddesini ayrı doğrula. İş sonunda sıradaki numaraya
+   otomatik geçmek yerine kalan ihtiyaçları yeni kanıtlarla değerlendir.
+
 ## Tarihsel modül envanteri
 
 Bu tablo ilk uygulamaların hangi sürümlerde eklendiğini özetler.

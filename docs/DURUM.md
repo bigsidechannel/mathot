@@ -11,6 +11,13 @@
 kimliğin tuval ile ağaçta aynı kaldığını sına. Üst nesneyi değiştirme,
 döngü ve geçersiz sayı reddi, yeni süreçte açma da kabul için gerekli.
 
+## Plan kapsamı · #74–#83
+
+[Uzun vadeli plana](UZUN_VADELI_PLAN.md) #73 sonrasına yönelik on
+koşullu öneri ve toplam 50 kabul maddesi eklendi. Kullanıcı denemesi
+önceliği belirleyecek. Güncel iş ve mimari kararlar korunuyor.
+Yalnız plan değiştiği için sürüm 1.36.0 olarak kaldı.
+
 ## Kaynak ağacı · #42
 
 [Yerleştirme testi ve ölçümler](../examples/studio/README.md) Fedora

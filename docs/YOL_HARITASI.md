@@ -19,6 +19,12 @@ bulunması aşamanın tamamlandığını göstermez.
 | [Kodsuz etkileşimler](https://github.com/bigsidechannel/mathot/milestone/24) | #51–#53 | Girdi ve sahne olaylarını bağlayarak küçük bir 2D örnek oluştur. |
 | [Dağıtım ve editör kararlılığı](https://github.com/bigsidechannel/mathot/milestone/25) | #54–#57 | Örneği iki platforma dağıt ve sonraki kapsamı ölçümlerle belirle. |
 
+## İki sahneli örnekten sonra
+
+[#73 kullanıcı denemesi](https://github.com/bigsidechannel/mathot/issues/73)
+sonrasında [#74–#83 önerileri](UZUN_VADELI_PLAN.md) içinden doğrulanmış
+üretim sorunlarına göre seçim yapılır. Bu işler sürüme bağlanmadı.
+
 ## Geçmiş yol haritaları
 
 Aşağıdaki öncelikler ait oldukları dönemi anlatır.
