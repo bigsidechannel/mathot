@@ -24,6 +24,10 @@ uint64_t studio_edit_hash(const Studio *s) {
     h = hash_bytes(h, n->name, SDL_strlen(n->name) + 1);
     h = hash_bytes(h, n->asset, SDL_strlen(n->asset) + 1);
   }
+  /* Tek bir görünür hücre aynı anda birden fazla katmanı örtebilir. */
+  h = hash_bytes(h, s->tiles.bg, sizeof(s->tiles.bg));
+  h = hash_bytes(h, s->tiles.fg, sizeof(s->tiles.fg));
+  h = hash_bytes(h, s->tiles.col, sizeof(s->tiles.col));
   /* Yalnız .rules dosyasındaki alanlar. Oynatma süresi ve temas geçicidir. */
   h = hash_bytes(h, &s->studio_rule_count, sizeof(s->studio_rule_count));
   for (int i = 0; i < s->studio_rule_count; ++i) {
@@ -182,7 +186,7 @@ bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
           (int)sizeof(path) ||
       SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
     return false;
-  FILE *fp = fopen(tmp, "wb");
+  FILE *fp = fopen(tmp, "wbx");
   if (!fp)
     return false;
   fprintf(fp, "mathot-tiles-v1\n");
@@ -191,8 +195,9 @@ bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
       fprintf(fp, "cell %d %u %u %u\n", i, (unsigned)t->bg[i],
               (unsigned)t->fg[i], (unsigned)t->col[i]);
   }
-  const bool ok =
-      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  const bool written = !ferror(fp);
+  const bool closed = fclose(fp) == 0;
+  const bool ok = written && closed && SDL_RenamePath(tmp, path);
   if (!ok)
     (void)remove(tmp);
   return ok;

@@ -1,5 +1,10 @@
 # Tekrarı önleme
 
+- #93 için yalnız nesne ve kuralları karşılaştırmak karo düzenlemesini
+  görünmez kılıyordu. Birleşik hücre iki katmandaki farkı gizleyebilir.
+  Kaydedilen katmanları ayrı karşılaştır. Aynı hücreyi üst üste boya,
+  eski haline dön, yazmayı engelle ve yeni süreçte çarpışmayı denetle.
+
 - #92 bağımsız oyunda her çizim karesine bir adım düşmesi nedeniyle
   yavaş sunumda zaman kayboldu. İki uygulamada da geçen süreyi biriktir.
   Kesirli süreyi, çok adımlı kareyi ve uzun beklemeyi ayrı sına. Aynı

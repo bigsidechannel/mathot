@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Yalnız karo veya çarpışma hücresi düzenlenince kapanışta ve proje
+  değişiminde kaydetme uyarısı çıkar. Aynı hücreyi tekrar boyamak
+  geçmişe gereksiz adım eklemez (#93).
+
 - Önizleme ve bağımsız oyun geçen süreyi aynı sabit adımlarla işler.
   Düşük kare hızında hareket ve zamanlayıcılar birlikte ilerler (#92).
 

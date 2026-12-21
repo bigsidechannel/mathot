@@ -4,26 +4,6 @@
 #include <sys/stat.h>
 #endif
 
-static bool push_button(MtVec2 point, Uint8 key, bool down) {
-  SDL_Event e = {.button = {.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN
-                                         : SDL_EVENT_MOUSE_BUTTON_UP,
-                            .button = key,
-                            .down = down,
-                            .x = point.x,
-                            .y = point.y}};
-  return SDL_PushEvent(&e);
-}
-
-static bool push_click(MtVec2 point) {
-  return push_button(point, SDL_BUTTON_LEFT, true) &&
-         push_button(point, SDL_BUTTON_LEFT, false);
-}
-
-static bool push_key(SDL_Keycode code) {
-  SDL_Event e = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = code, .down = 1}};
-  return SDL_PushEvent(&e);
-}
-
 static bool push_close(void) {
   SDL_Event e = {.window = {.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED}};
   return SDL_PushEvent(&e);
@@ -34,26 +14,31 @@ static bool push_drop(const char *path) {
   return SDL_PushEvent(&e);
 }
 
-static bool find_hit(const Studio *s, Action action, MtVec2 *out) {
-  const float d = SDL_GetWindowPixelDensity(s->window);
-  for (int i = 0; i < s->hit_count; ++i) {
-    const Hit h = s->hits[i];
-    if (h.action == action) {
-      *out = (MtVec2){(h.area.x + h.area.width / 2) / d,
-                      (h.area.y + h.area.height / 2) / d};
-      return true;
-    }
-  }
-  return false;
+/* Aynı hücreye iki görsel katman ve bir engel kaydedilir. */
+enum { cell = 4 * MT_EDITOR_TILE_COLS + 8 };
+static const MtVec2 center = {0.5f, -0.5f};
+
+static bool click_cell(const Studio *s) {
+  MtVec2 point;
+  return studio_test_world_point(s, center, &point) &&
+         studio_test_click_at(point);
 }
 
-/* args: [0]=projA_dir [1]=projB_dir */
+bool studio_check_guard_reopen(const Studio *s) {
+  if (studio_dirty(s) || !s->tiles.bg[cell] || !s->tiles.fg[cell] ||
+      !s->tiles.col[cell] || s->app.tiles[cell] != 2 ||
+      !studio_collides_solid(&s->app, center, (MtVec2){1, 1}))
+    return false;
+  puts("guard_tiles_ok bg=1 fg=1 col=1");
+  return true;
+}
+
+/* İki ayrı proje arasında dosya bırakarak geçiş yap. */
 bool studio_check_guard(Studio *s, int step, char **args) {
   static char scenes_a[1280];
   static char blocked[1100];
   static char mtproj_a[1280];
   static char mtproj_b[1280];
-  MtVec2 p = {0};
 
   switch (step) {
   case 0:
@@ -64,45 +49,49 @@ bool studio_check_guard(Studio *s, int step, char **args) {
            studio_new_project(s, args[0], "Proje A") && !studio_dirty(s);
   case 1:
     /* Düzenle -> dirty=true */
-    return s->app.scene.count == 0 && !studio_dirty(s) && push_key(SDLK_N);
+    return s->app.scene.count == 0 && !studio_dirty(s) &&
+           studio_test_key(SDLK_N);
   case 2:
     /* Geri al -> son kayıt durumuna dön -> dirty=false */
-    return s->app.scene.count == 1 && studio_dirty(s) && push_key(SDLK_Z);
+    return s->app.scene.count == 1 && studio_dirty(s) &&
+           studio_test_key(SDLK_Z);
   case 3:
     /* Temizken L basınca gereksiz uyarı oluşmaz. */
-    return s->app.scene.count == 0 && !studio_dirty(s) && push_key(SDLK_L);
+    return s->app.scene.count == 0 && !studio_dirty(s) &&
+           studio_test_key(SDLK_L);
   case 4:
     /* Uyarı açılmadı; şimdi tekrar düzenle (dirty=true). */
-    return s->pending == PENDING_NONE && !studio_dirty(s) && push_key(SDLK_N);
+    return s->pending == PENDING_NONE && !studio_dirty(s) &&
+           studio_test_key(SDLK_N);
   case 5:
     /* Pencere kapatma -> onay kartı açılır. */
     return s->app.scene.count == 1 && studio_dirty(s) && push_close();
   case 6:
     /* İptal düğmesine tıkla -> kapanmaz, düzenleme açık kalır. */
-    return s->pending == PENDING_QUIT && find_hit(s, PROMPT_CANCEL, &p) &&
-           push_click(p);
+    return s->pending == PENDING_QUIT && studio_test_click(s, PROMPT_CANCEL, 0);
   case 7:
     /* Esc -> onay kartı açılır. */
     return s->pending == PENDING_NONE && !s->quit_now &&
-           s->app.scene.count == 1 && push_key(SDLK_ESCAPE);
+           s->app.scene.count == 1 && studio_test_key(SDLK_ESCAPE);
   case 8:
     /* Onay kartında Esc -> iptal edilir. */
-    return s->pending == PENDING_QUIT && push_key(SDLK_ESCAPE);
+    return s->pending == PENDING_QUIT && studio_test_key(SDLK_ESCAPE);
   case 9:
     /* L (yükle) -> onay kartı açılır. */
-    return s->pending == PENDING_NONE && !s->quit_now && push_key(SDLK_L);
+    return s->pending == PENDING_NONE && !s->quit_now &&
+           studio_test_key(SDLK_L);
   case 10:
     /* Vazgeç -> diskten boş sahne yüklenir. */
-    return s->pending == PENDING_LOAD && find_hit(s, PROMPT_DISCARD, &p) &&
-           push_click(p);
+    return s->pending == PENDING_LOAD &&
+           studio_test_click(s, PROMPT_DISCARD, 0);
   case 11:
     /* Düzenle + Proje B bırak -> onay kartı açılır. */
     return s->pending == PENDING_NONE && s->app.scene.count == 0 &&
-           !studio_dirty(s) && push_key(SDLK_N) && push_drop(mtproj_b);
+           !studio_dirty(s) && studio_test_key(SDLK_N) && push_drop(mtproj_b);
   case 12:
     /* Kaydet -> Proje A diske kaydedilir ve Proje B açılır. */
-    return s->pending == PENDING_OPEN_PROJECT && find_hit(s, PROMPT_SAVE, &p) &&
-           push_click(p);
+    return s->pending == PENDING_OPEN_PROJECT &&
+           studio_test_click(s, PROMPT_SAVE, 0);
   case 13:
     /* Proje B açık ve temiz; Proje A'yı aç ve 1 nesnenin korunduğunu gör. */
     return s->pending == PENDING_NONE &&
@@ -119,11 +108,11 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     if (chmod(scenes_a, 0555) != 0)
       return false;
 #endif
-    return push_key(SDLK_N) && push_close();
+    return studio_test_key(SDLK_N) && push_close();
   case 15:
     /* Yazma hatasında Kaydet -> pencere kapanmaz, düzenleme açık kalır. */
     return s->pending == PENDING_QUIT && s->app.scene.count == 2 &&
-           find_hit(s, PROMPT_SAVE, &p) && push_click(p);
+           studio_test_click(s, PROMPT_SAVE, 0);
   case 16:
 #ifndef _WIN32
     (void)chmod(scenes_a, 0755);
@@ -137,16 +126,15 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     s->filter = 6;
     return !studio_dirty(s);
   case 17:
-    return find_hit(s, RULE_ADD_TIMER_SCENE, &p) && push_click(p) &&
-           push_close();
+    return studio_test_click(s, RULE_ADD_TIMER_SCENE, 0) && push_close();
   case 18:
     return s->pending == PENDING_QUIT && s->studio_rule_count == 1 &&
-           find_hit(s, PROMPT_CANCEL, &p) && push_click(p);
+           studio_test_click(s, PROMPT_CANCEL, 0);
   case 19:
     return studio_dirty(s) && s->pending == PENDING_NONE && push_drop(mtproj_b);
   case 20:
-    return s->pending == PENDING_OPEN_PROJECT && find_hit(s, PROMPT_SAVE, &p) &&
-           push_click(p);
+    return s->pending == PENDING_OPEN_PROJECT &&
+           studio_test_click(s, PROMPT_SAVE, 0);
   case 21:
     return !studio_dirty(s) && SDL_strcmp(s->project.name, "Proje B") == 0 &&
            push_drop(mtproj_a);
@@ -165,12 +153,12 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     s->filter = 6;
     return !studio_dirty(s);
   case 23:
-    return find_hit(s, RULE_CLEAR, &p) && push_click(p) && push_drop(mtproj_b);
+    return studio_test_click(s, RULE_CLEAR, 0) && push_drop(mtproj_b);
   case 24:
     /* Önceki .rules dosyasına dokunmadan yalnız geçici yazmayı engelle. */
     SDL_snprintf(blocked, sizeof(blocked), "%s.rules.tmp", s->scene_path);
     return s->pending == PENDING_OPEN_PROJECT && SDL_CreateDirectory(blocked) &&
-           find_hit(s, PROMPT_SAVE, &p) && push_click(p);
+           studio_test_click(s, PROMPT_SAVE, 0);
   case 25: {
     StudioRule saved[STUDIO_RULES_MAX] = {0};
     int count = 0;
@@ -185,9 +173,64 @@ bool studio_check_guard(Studio *s, int step, char **args) {
   }
   case 26:
     return s->pending == PENDING_OPEN_PROJECT &&
-           find_hit(s, PROMPT_DISCARD, &p) && push_click(p);
+           studio_test_click(s, PROMPT_DISCARD, 0);
   case 27:
-    if (SDL_strcmp(s->project.name, "Proje B") != 0 || studio_dirty(s))
+    return SDL_strcmp(s->project.name, "Proje B") == 0 && !studio_dirty(s) &&
+           studio_test_key(SDLK_2);
+  case 28:
+    return click_cell(s) && studio_test_key(SDLK_ESCAPE);
+  case 29:
+    return s->pending == PENDING_QUIT && studio_dirty(s) && s->tiles.bg[cell] &&
+           studio_test_key(SDLK_ESCAPE) && studio_test_key(SDLK_Z);
+  case 30:
+    return s->pending == PENDING_NONE && !studio_dirty(s) &&
+           !s->tiles.bg[cell] && studio_test_key(SDLK_Y) &&
+           studio_test_key(SDLK_S);
+  case 31:
+    return !studio_dirty(s) && s->tiles.bg[cell] && click_cell(s);
+  case 32:
+    /* Aynı renk yeni bir geçmiş adımı üretmemeli. */
+    return !studio_dirty(s) && s->tile_hist_count == 2 &&
+           studio_test_click(s, TILE_LAYER, 0) && click_cell(s) &&
+           push_drop(mtproj_a);
+  case 33:
+    /* Ön plan değişse de birleşik hücre değeri 1 kalır. */
+    return s->pending == PENDING_OPEN_PROJECT && s->tiles.fg[cell] &&
+           s->app.tiles[cell] == 1 && studio_test_click(s, PROMPT_SAVE, 0);
+  case 34:
+    return SDL_strcmp(s->project.name, "Proje A") == 0 && !studio_dirty(s) &&
+           push_drop(mtproj_b);
+  case 35:
+    return s->tiles.bg[cell] && s->tiles.fg[cell] && !s->tiles.col[cell] &&
+           !studio_dirty(s) && studio_test_key(SDLK_3) && click_cell(s) &&
+           push_close();
+  case 36:
+    return s->pending == PENDING_QUIT && s->tiles.col[cell] &&
+           studio_test_click(s, PROMPT_CANCEL, 0);
+  case 37:
+    return !s->quit_now && s->pending == PENDING_NONE && studio_dirty(s) &&
+           push_close();
+  case 38:
+    SDL_snprintf(blocked, sizeof(blocked), "%s.tiles.tmp", s->scene_path);
+    return s->pending == PENDING_QUIT && SDL_CreateDirectory(blocked) &&
+           studio_test_click(s, PROMPT_SAVE, 0);
+  case 39: {
+    TileSnap saved = {0};
+    return SDL_RemovePath(blocked) && !s->quit_now &&
+           s->pending == PENDING_NONE && s->tiles.col[cell] &&
+           studio_dirty(s) && SDL_strstr(s->app.status, "kaydedilemedi") &&
+           studio_tiles_load(&saved, s->scene_path) == 1 && saved.bg[cell] &&
+           saved.fg[cell] && !saved.col[cell] && studio_test_key(SDLK_S);
+  }
+  case 40:
+    return !studio_dirty(s) && s->tiles.col[cell] &&
+           studio_test_click(s, TILE_ERASE, 0) && click_cell(s) &&
+           push_drop(mtproj_a);
+  case 41:
+    return s->pending == PENDING_OPEN_PROJECT && !s->tiles.col[cell] &&
+           studio_test_click(s, PROMPT_DISCARD, 0);
+  case 42:
+    if (SDL_strcmp(s->project.name, "Proje A") != 0 || studio_dirty(s))
       return false;
     puts("guard_ok rules=protected");
     return true;

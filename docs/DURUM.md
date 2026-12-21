@@ -4,12 +4,28 @@
 
 ## Sıradaki iş
 
-[#93 Kaydedilmemiş karo ve çarpışma düzenlemelerini koru](https://github.com/bigsidechannel/mathot/issues/93)
+[#94 Zaman çizelgesi ve efekt ayarlarını koru](https://github.com/bigsidechannel/mathot/issues/94)
 
-7592bcd ile yalnız bir engel boyanıp pencere kapatıldığında uyarı
-çıkmadı. 960×660 ve 1360×824 pencerelerde yeni süreçte hücre boştu.
-Sırada katmanları kayıt karşılaştırmasına ekleyip geri alma, vazgeçme
-ve yazma hatasını sınamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+Kayıtlı projede yalnız bir animasyon karesi eklemek veya parçacık
+ömrünü 500 ms'den 600 ms'ye çıkarmak kapanışı engellemedi. Yeni
+süreçte kare yoktu, ömür 500 ms idi. Sırada bu alanların kayıt
+karşılaştırması ve yazma hatası var. #48, #50 ve #65 tamamlandı.
+
+## Karo kaydı · [#93](https://github.com/bigsidechannel/mathot/issues/93)
+
+7592bcd ile tek engel boyanınca pencere uyarısız kapanıyordu.
+[Koruma testi](../examples/studio/README.md#kaydedilmemiş-değişiklik-koruması)
+düzeltme öncesinde 29. adımı beklerken çıktı. Fedora 45 X11 Release,
+Vulkan llvmpipe ve sanal sesle 960×660 ve 1360×824 pencerelerde
+arka plan, ön plan ve çarpışma boyama ve silme geçti. Kapatma, Esc ve
+proje bırakmada İptal, Kaydet ve Vazgeç denendi. Geri alma ve aynı
+hücreyi boyama uyarı üretmedi. Yazma engelinde eski dosyanın baytları
+korundu. Tekrar kaydetme ve yeni süreçte üç katmanla çarpışma geçti.
+Projesiz sahnede yazma hatası ve yan dosyasız yükleme de denendi.
+40 çekirdek testi ve iki platformun paket denetimleri geçti.
+Bu kontrol birden çok dosyayı birlikte değiştirme güvencesi vermez.
+Biçim ve C23 API korunuyor. [Yama düzeyindeki düzeltme](SURUMLER.md)
+sonraki yayına biriktirildi, sürüm 1.36.0 kaldı.
 
 ## Kodsuz örneğin teslimi · [#86](https://github.com/bigsidechannel/mathot/issues/86)
 

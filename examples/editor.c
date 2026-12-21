@@ -328,12 +328,12 @@ static bool tile_paint_cell(Studio *s, MtVec2 world_pos) {
     return false;
   const int idx = row * MT_EDITOR_TILE_COLS + col;
   const uint8_t val = s->tile_erase ? 0 : 1;
-  if (s->app.tool == MT_ETOOL_COLLIDER_PAINT)
-    s->tiles.col[idx] = val;
-  else if (s->tile_layer == 0)
-    s->tiles.bg[idx] = val;
-  else
-    s->tiles.fg[idx] = val;
+  uint8_t *layer = s->app.tool == MT_ETOOL_COLLIDER_PAINT ? s->tiles.col
+                   : s->tile_layer == 0                   ? s->tiles.bg
+                                                          : s->tiles.fg;
+  if (layer[idx] == val)
+    return false;
+  layer[idx] = val;
   studio_tiles_sync(s);
   return true;
 }
@@ -373,9 +373,12 @@ static bool save_current(Studio *s) {
     studio_status(s, "Kurallar kaydedilemedi. Düzenleme açık bırakıldı.");
     return false;
   }
+  if (!studio_tiles_save(&s->tiles, s->app.save_path)) {
+    studio_status(s, "Karolar kaydedilemedi. Düzenleme açık bırakıldı.");
+    return false;
+  }
   mark_clean(s);
   studio_anim_save(&s->timeline, s->app.save_path);
-  studio_tiles_save(&s->tiles, s->app.save_path);
   studio_fx_save(&s->fx, s->app.save_path);
   studio_status(s, "Sahne kaydedildi.");
   return true;
@@ -386,6 +389,11 @@ static bool load_current(Studio *s) {
     return false;
   if (s->has_project)
     return studio_open_project(s, s->project_dir);
+  TileSnap next_tiles = {0};
+  if (studio_tiles_load(&next_tiles, s->app.save_path) < 0) {
+    studio_status(s, "Karo dosyası okunamadı. Mevcut çalışma korundu.");
+    return false;
+  }
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
     studio_status(
         s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
@@ -394,8 +402,10 @@ static bool load_current(Studio *s) {
   s->opened = true;
   s->row = 0;
   studio_anim_load(&s->timeline, s->app.save_path);
-  if (studio_tiles_load(&s->tiles, s->app.save_path) > 0)
-    studio_tiles_sync(s);
+  s->tiles = next_tiles;
+  s->tile_hist_count = 0;
+  s->tile_hist_cursor = 0;
+  studio_tiles_sync(s);
   studio_fx_load(&s->fx, s->app.save_path);
   (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->app.save_path,
                           &s->studio_rule_count);
@@ -1581,7 +1591,11 @@ int main(int argc, char **argv) {
       argc == 7 && strcmp(argv[1], "--test-project-flow") == 0;
   const bool proj_reopen =
       argc == 4 && strcmp(argv[1], "--test-project-reopen") == 0;
-  const bool guard = argc == 4 && strcmp(argv[1], "--test-guard") == 0;
+  const bool guard_reopen =
+      argc == 3 && strcmp(argv[1], "--test-guard-reopen") == 0;
+  const bool guard =
+      guard_reopen || (argc == 4 && strcmp(argv[1], "--test-guard") == 0);
+  const int guard_steps = guard_reopen ? 1 : 43;
   const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
   const bool diag_test = argc == 3 && strcmp(argv[1], "--test-diag") == 0;
   const bool anim_save = argc == 2 && strcmp(argv[1], "--test-anim-save") == 0;
@@ -1715,7 +1729,7 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play))
+    if (ok && (open_proj_cli || nocode_play || guard_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -1796,10 +1810,11 @@ int main(int argc, char **argv) {
         break;
     }
     if (guard && ok) {
-      ok = studio_check_guard(&s, frames, argv + 2);
+      ok = guard_reopen ? studio_check_guard_reopen(&s)
+                        : studio_check_guard(&s, frames, argv + 2);
       if (!ok)
         SDL_SetError("Koruma adımı %d başarısız", frames);
-      if (++frames == 28)
+      if (++frames == guard_steps)
         break;
     }
     if (preview_test && ok) {
@@ -1962,9 +1977,11 @@ int main(int argc, char **argv) {
       break;
     SDL_Delay(16);
   }
+  if (ok && guard && frames < guard_steps)
+    SDL_SetError("Koruma testi %d. adım beklenirken kapandı.", frames);
   if ((placement && frames < 9) || (inspect && frames < inspect_limit) ||
       (history && frames < 20) || (proj_flow && frames < 9) ||
-      (proj_reopen && frames < 3) || (guard && frames < 28) ||
+      (proj_reopen && frames < 3) || (guard && frames < guard_steps) ||
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||

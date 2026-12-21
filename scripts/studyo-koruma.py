@@ -14,4 +14,13 @@ with tempfile.TemporaryDirectory() as root_str:
         check=True,
         timeout=30,
     )
-print("Kapatma, Esc, yükleme, proje geçişi, yazma hatası ve geri alma koruması doğrulandı.")
+    tiles = proj_b / "scenes/main.mtscene.tiles"
+    saved = tiles.read_bytes()
+    subprocess.run(
+        [editor, "--test-guard-reopen", proj_b / "project.mtproj"],
+        check=True,
+        timeout=30,
+    )
+    if tiles.read_bytes() != saved:
+        raise SystemExit("Yeniden açma kayıtlı karo dosyasını değiştirdi.")
+print("Sahne, kural ve karo koruması, yazma hatası, geri alma ve yeni süreçte çarpışma doğrulandı.")

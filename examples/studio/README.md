@@ -277,14 +277,21 @@ Sistem dosya seçici penceresi ve Windows sınanmadı.
 
 ## Kaydedilmemiş değişiklik koruması
 
-#65 ve #88 ile sahne nesneleri ve proje kurallarının FNV-1a parmak izi
-son kayıtla karşılaştırılır. Kural sırası, türü, kaynak ve hedefi, hız,
+#65, #88 ve #93 ile sahne nesneleri, proje kuralları ve üç karo
+katmanının FNV-1a parmak izi son kayıtla karşılaştırılır. Kural sırası, türü, kaynak ve hedefi, hız,
 zaman aralığı ve içerik değişiklikleri izlenir. Önizlemede geçen süre
 ve temas durumu bu karşılaştırmaya girmez. Değişiklik varken pencere kapatma, `Esc`, `L`
 ile yükleme veya proje değiştirmede `Kaydet / Vazgeç / İptal` onay
 kartı açılır. Geri alıp son kayıt durumuna dönünce gereksiz uyarı
-oluşmaz; yazma hatasında (`chmod 0555` ile sınandı) pencere kapanmaz
-ve düzenleme açık kalır.
+oluşmaz. Yazma hatasında pencere kapanmaz ve düzenleme açık kalır.
+
+`2` ile arka veya ön planı, `3` ile çarpışma hücresini boya. Silmek için
+Fırça düğmesine basıp Silgi'ye geç. Aynı hücrede bir katman diğerini
+örtse de her birinin içeriği ayrı izlenir. Aynı değeri yeniden sürmek
+geçmişe adım eklemez. `Z` ile son kayda dönüldüğünde uyarı kalkar.
+Başarısız kayıtta `.tiles.tmp` yolunu ve yazma iznini denetleyip
+`S` ile yeniden dene. Proje dışında `L` ile yüklemede de karo geçmişi
+sıfırlanır. Yan dosya yoksa boş ızgarayla başlanır.
 
 ```sh
 python3 scripts/studyo-koruma.py build-gpu/mathot-editor
@@ -297,6 +304,12 @@ karşılaştırmayı sınar. Temizleme sonrasında `.rules.tmp` yolunu bir
 dizinle engeller. Kaydet başarısız olunca önceki kural dosyasının hâlâ
 okunduğunu ve düzenlemenin açık kaldığını denetler. Bu sınama birden çok
 dosyanın tek işlemde kaydedildiğini kanıtlamaz.
+
+Karo deneyi arka ve ön planı aynı hücreye boyar. Çarpışmayı ekleyip
+`.tiles.tmp` yolunu bir dizinle engeller. Eski iki katmanı diskten
+okur, engeli kaldırıp tekrar kaydeder ve silme işleminden vazgeçer.
+İkinci süreçte `--test-guard-reopen` ile üç katmanı ve katı hücrede
+çarpışmayı denetler. Windows denemesi aynı iki süreci çalıştırır.
 
 #65 kapsamındaki ilk test Fedora 45 X11 üzerinde RTX 5070 Laptop ve
 llvmpipe ile geçti. Windows dosya izni yazma hatası sınanmadı.
