@@ -27,16 +27,16 @@ int main(void) {
   const uint32_t bin_len = 16U;
   const uint32_t total = 12U + 8U + (uint32_t)pad_json + 8U + bin_len;
 
-  uint8_t glb[512];
+  uint8_t glb[512] = {0};
   if (total > sizeof(glb))
     return EXIT_FAILURE;
-  memset(glb, 0, total);
   write_u32_le(glb + 0, 0x46546C67U); /* "glTF" */
   write_u32_le(glb + 4, 2U);
   write_u32_le(glb + 8, total);
   write_u32_le(glb + 12, (uint32_t)pad_json);
   write_u32_le(glb + 16, 0x4E4F534AU); /* "JSON" */
-  memcpy(glb + 20, json, raw_json);
+  for (size_t i = 0; i < raw_json; ++i)
+    glb[20 + i] = (uint8_t)json[i];
   for (size_t i = raw_json; i < pad_json; ++i)
     glb[20 + i] = ' ';
   const size_t bin_off = 20U + pad_json;
@@ -54,7 +54,8 @@ int main(void) {
 
   /* 2. Bozuk sihirli sayi ve kesik dosya guvenle reddedilmeli. */
   uint8_t bad[32];
-  memcpy(bad, glb, sizeof(bad));
+  for (size_t i = 0; i < sizeof(bad); ++i)
+    bad[i] = glb[i];
   write_u32_le(bad, 0xDEADBEEFU);
   if (mt_gltf_inspect(bad, sizeof(bad), &info) == MT_SUCCESS)
     return EXIT_FAILURE;
@@ -106,11 +107,8 @@ int main(void) {
   const float wx = world.m[12];
   const float wy = world.m[13];
   const float wz = world.m[14];
-  if (!nearf(wx, 2.0f) || !nearf(wy, 1.0f) || !nearf(wz, -2.0f)) {
-    fprintf(stderr, "Beklenen (2,1,-2), gelen (%.2f,%.2f,%.2f)\n", (double)wx,
-            (double)wy, (double)wz);
+  if (!nearf(wx, 2.0f) || !nearf(wy, 1.0f) || !nearf(wz, -2.0f))
     return EXIT_FAILURE;
-  }
   if (!nearf(scene.nodes[idx_parent].material.metallic, 0.8f) ||
       !nearf(scene.nodes[idx_child].material.roughness, 0.7f))
     return EXIT_FAILURE;
