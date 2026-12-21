@@ -148,6 +148,10 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     printf("PLAYER_PROJECT_OK nodes=%zu rules=%d frames=%d score=%lld\n",
            s.app.preview.runtime.count, s.studio_rule_count, frames,
            (long long)s.app.preview_score);
+    if (s.switched_scene[0] && SDL_strcmp(s.switched_scene, "restart") != 0)
+      printf("PLAYER_SCENE_SWITCH target=%s count=%d nodes=%zu\n",
+             s.switched_scene, s.rule_scene_switches,
+             s.app.preview.runtime.count);
     if (test_right && s.app.preview.runtime.count)
       printf("nocode_player max_x=%.3f final_x=%.3f audio=%d score=%lld "
              "restarts=%d\n",

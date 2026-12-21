@@ -132,6 +132,7 @@ typedef enum {
   RULE_INCREASE,
   RULE_NEXT_TARGET,
   RULE_NEXT_AUDIO,
+  RULE_NEXT_SCENE,
   RULE_DELETE,
   RULE_MOVE_UP,
   RULE_UNDO,
@@ -231,6 +232,11 @@ typedef struct {
   int rule_audio_fires;
   int rule_scene_switches;
   char switched_scene[MT_SCENE_ASSET_PATH_MAX];
+  bool runtime_scene_switched;
+  RuleSnap play_backup_rules;
+  TileSnap play_backup_tiles;
+  SceneEffects play_backup_fx;
+  MtEditorTimeline play_backup_timeline;
   int expected_density;
   float panel_left_w, panel_right_w, panel_bottom_h;
   bool layout_custom, layout_overflow;

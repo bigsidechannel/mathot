@@ -319,7 +319,7 @@ korunur.
 python3 scripts/studyo-paketle-editor.py build-gpu/mathot-editor
 ```
 
-## Kural satırı düzenleme, sıralama ve geri alma · #99 ve #103
+## Kural satırı düzenleme, sıralama ve geri alma · #99, #103 ve #105
 
 `Kural` sekmesinde oynatma kapalıyken her satırın sağında tekil silme
 (`×`), 2. ve sonraki satırlarda yukarı taşıma (`^`, `RULE_MOVE_UP`) ve
@@ -327,12 +327,19 @@ python3 scripts/studyo-paketle-editor.py build-gpu/mathot-editor
 temas kurallarında `Hedef` (`RULE_NEXT_TARGET`) düğmesi hedef nesneyi
 sahnedeki kaynak dışındaki nesneler arasında değiştirir, temas sesi
 kurallarında `Ses` (`RULE_NEXT_AUDIO`) düğmesi projedeki WAV dosyaları
-arasında geçiş yapar. Oynatma sırasında bu düğmeler gizlenir ve
+arasında geçiş yapar, zamanlayıcı sahne geçiş kurallarında `Sahne`
+(`RULE_NEXT_SCENE`) düğmesi hedefi `restart` ile projedeki diğer
+sahneler (`scenes/*.mtscene`) arasında döndürür. Oynatma sırasında hedef
+bir proje sahnesiyse o sahne çalışma zamanında yüklenir (`Durdur` ile
+orijinal sahne ve kaydedilmemiş kurallar bozulmadan geri gelir); aynı
+kural bağımsız `mathot-player --project` çalıştırıcısında da ikinci
+sahneye geçer. Oynatma sırasında düzenleme düğmeleri gizlenir ve
 engellenir. Değişiklikler `studio_dirty` karşılaştırmasına girer ve
 `mathot-rules-v1` biçimi korunarak kaydedilir.
 
 ```sh
 python3 scripts/studyo-kurallar.py build-gpu/mathot-editor
+python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor
 ```
 
 ## Panel ayırıcılarını fareyle boyutlandırma · #98

@@ -1269,6 +1269,60 @@ static MtEditorNode *sim_find_node_by_id(MtEditorScene *scene, uint64_t id) {
   return NULL;
 }
 
+static bool resolve_runtime_scene_path(const Studio *s, const char *payload,
+                                       char *out, size_t cap) {
+  if (!s || !s->has_project || !s->project_dir[0] || !payload || !payload[0] ||
+      SDL_strcmp(payload, "restart") == 0 || SDL_strstr(payload, "..") ||
+      payload[0] == '/' || payload[0] == '\\' || SDL_strchr(payload, ':'))
+    return false;
+  const char *fmts[3] = {"%s/%s", "%s/scenes/%s", "%s/scenes/%s.mtscene"};
+  for (int i = 0; i < 3; ++i) {
+    if (SDL_snprintf(out, cap, fmts[i], s->project_dir, payload) < (int)cap &&
+        SDL_GetPathInfo(out, NULL))
+      return true;
+  }
+  return false;
+}
+
+static bool switch_runtime_scene(Studio *s, const char *payload) {
+  char target[1024] = {0};
+  if (!resolve_runtime_scene_path(s, payload, target, sizeof(target)))
+    return false;
+  MtEditorScene next = {0};
+  mt_editor_scene_init(&next);
+  if (mt_editor_scene_load(target, &next) != MT_SUCCESS) {
+    mt_editor_scene_free(&next);
+    return false;
+  }
+  if (!s->runtime_scene_switched) {
+    s->play_backup_rules.count = s->studio_rule_count;
+    if (s->studio_rule_count > 0)
+      SDL_memcpy(s->play_backup_rules.items, s->studio_rules,
+                 (size_t)s->studio_rule_count * sizeof(StudioRule));
+    s->play_backup_tiles = s->tiles;
+    s->play_backup_fx = s->fx;
+    s->play_backup_timeline = s->timeline;
+    s->runtime_scene_switched = true;
+  }
+  mt_editor_scene_free(&s->app.preview.runtime);
+  s->app.preview.runtime = next;
+  (void)studio_anim_load(&s->timeline, target);
+  (void)studio_fx_load(&s->fx, target);
+  if (studio_tiles_load(&s->tiles, target) == -1)
+    SDL_memset(&s->tiles, 0, sizeof(s->tiles));
+  studio_tiles_sync(s);
+  if (studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, target,
+                        &s->studio_rule_count) == -1)
+    s->studio_rule_count = 0;
+  for (int k = 0; k < s->studio_rule_count; ++k) {
+    s->studio_rules[k].elapsed_ns = 0;
+    s->studio_rules[k].contact_latch = false;
+  }
+  ++s->rule_scene_switches;
+  SDL_strlcpy(s->switched_scene, payload, sizeof(s->switched_scene));
+  return true;
+}
+
 void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   if (!s || !s->app.playing || s->studio_rule_count <= 0)
     return;
@@ -1344,14 +1398,17 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
         r->elapsed_ns -= period;
         --budget;
         if (r->effect == SR_ACT_SWITCH_SCENE) {
-          ++s->rule_scene_switches;
-          SDL_strlcpy(s->switched_scene, r->payload, sizeof(s->switched_scene));
           if (SDL_strcmp(r->payload, "restart") == 0) {
+            ++s->rule_scene_switches;
+            SDL_strlcpy(s->switched_scene, r->payload,
+                        sizeof(s->switched_scene));
             for (size_t k = 0;
                  k < s->app.preview.runtime.count && k < s->app.scene.count;
                  ++k)
               s->app.preview.runtime.nodes[k].transform =
                   s->app.scene.nodes[k].transform;
+          } else if (switch_runtime_scene(s, r->payload)) {
+            return;
           }
         } else if (r->effect == SR_ACT_ADD_SCORE) {
           s->app.preview_score += 10;

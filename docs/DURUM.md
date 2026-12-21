@@ -6,11 +6,36 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102, #103 ve #104 tamamlandı.
-`abc9b72` için GitHub Actions CI (`50836382043`) 8/8 geçti. #73 dış
-insan kullanıcı oturumu katılımcı bekler. Sırada biriken geriye uyumlu
-editör özellikleri için `v1.37.0` küçük sürüm hazırlığı veya yeni 2D
-üretim iyileştirmeleri var.
+#95, #97, #98, #99, #100, #101, #102, #103, #104 ve #105 tamamlandı.
+`77f52f7` için GitHub Actions CI (`50841188466`) 8/8 geçti. #73 dış
+insan kullanıcı oturumu katılımcı bekler. Sırada varlık rafı araması,
+panel gizleme/geri getirme veya biriken geriye uyumlu editör özellikleri
+için `v1.37.0` küçük sürüm hazırlığı var.
+
+## Kural ile proje içi sahne geçişi · [#105](https://github.com/bigsidechannel/mathot/issues/105)
+
+`SR_ACT_SWITCH_SCENE` kuralı yalnızca `restart` yerine aynı projedeki
+diğer sahnelere (`scenes/*.mtscene`) de geçiş yapacak biçimde genişletildi.
+`Kural` sekmesinde zamanlayıcı sahne geçiş satırına `Sahne`
+(`RULE_NEXT_SCENE`) düğmesi eklendi; seçim değişikliği 16 adımlı geri alma
+geçmişine (`RULE_UNDO`) girer. Editör `Oynat` önizlemesinde süre dolunca
+hedef sahne, karoları ve kuralları çalışma zamanında yüklenir; `Durdur`
+basıldığında orijinal sahne ve kaydedilmemiş kurallar bozulmadan geri
+gelir. Bağımsız `mathot-player --project` çalıştırıcısı da aynı sahne
+geçişini yürütür ve geçersiz yollar güvenli biçimde yoksayılır.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-coklu-sahne.py` (`multi_scene_ok scenes=2 s1_nodes=1
+s2_nodes=2 switch=scene2 | multi_scene_reopen_ok scenes=2 s1_nodes=1
+s2_nodes=2 | player_switch_ok`), 42/42 CTest ve regresyon testleri
+(`kurallar`, `paketle-editor`, `raf`) geçti. Windows 10 19044.7943
+sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle
+`studyo-windows.cmd` çıkış 0 ile `multi_scene_ok ... switch=scene2`,
+`PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+1.x C23 API, `mathot-rules-v1` ve `mathot-scene-v1` biçimleri korundu.
+[Geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Çoklu sahne oluşturma ve geçiş · [#104](https://github.com/bigsidechannel/mathot/issues/104)
 

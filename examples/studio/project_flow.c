@@ -290,12 +290,50 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
     if (studio_dirty(s) || s->app.scene.count != 1 ||
         !SDL_strstr(s->scene_path, "main.mtscene"))
       return false;
-    return studio_test_click(s, SCENE_NEXT, 0);
+    return studio_test_click(s, FILTER, 6);
   case 8:
+    return s->filter == 6 && studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
+  case 9:
+    if (s->studio_rule_count != 1 ||
+        SDL_strcmp(s->studio_rules[0].payload, "restart") != 0)
+      return false;
+    return studio_test_click(s, RULE_NEXT_SCENE, 0) &&
+           studio_test_click(s, RULE_NEXT_SCENE, 0);
+  case 10:
+    if (SDL_strcmp(s->studio_rules[0].payload, "scenes/scene2.mtscene") != 0)
+      return false;
+    return studio_test_click(s, RULE_UNDO, 0);
+  case 11:
+    if (SDL_strcmp(s->studio_rules[0].payload, "scenes/main.mtscene") != 0)
+      return false;
+    return studio_test_click(s, RULE_NEXT_SCENE, 0) &&
+           studio_test_key(SDLK_SPACE);
+  case 12:
+    if (!s->app.playing || s->app.preview.runtime.count != 1)
+      return false;
+    mt_editor_preview_pause(&s->app.preview);
+    for (int k = 0; k < 15; ++k)
+      studio_step_rules(s, UINT64_C(16666667), 0, 0);
+    if (s->rule_scene_switches != 1 ||
+        SDL_strcmp(s->switched_scene, "scenes/scene2.mtscene") != 0 ||
+        s->app.preview.runtime.count != 2 || s->app.scene.count != 1)
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 13:
+    if (s->app.playing || s->runtime_scene_switched ||
+        s->app.scene.count != 1 || s->studio_rule_count != 1 ||
+        SDL_strcmp(s->studio_rules[0].payload, "scenes/scene2.mtscene") != 0)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 14:
+    if (studio_dirty(s) || s->app.scene.count != 1)
+      return false;
+    return studio_test_click(s, SCENE_NEXT, 0);
+  case 15:
     if (studio_dirty(s) || s->app.scene.count != 2 ||
         !SDL_strstr(s->scene_path, "scene2.mtscene"))
       return false;
-    puts("multi_scene_ok scenes=2 s1_nodes=1 s2_nodes=2");
+    puts("multi_scene_ok scenes=2 s1_nodes=1 s2_nodes=2 switch=scene2");
     fflush(stdout);
     return true;
   default:

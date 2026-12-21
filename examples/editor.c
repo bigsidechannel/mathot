@@ -782,11 +782,22 @@ static void command(Studio *s, MtEditorCmd cmd) {
       s->rule_audio_fires = 0;
       s->rule_scene_switches = 0;
       s->switched_scene[0] = '\0';
+      s->runtime_scene_switched = false;
       for (int k = 0; k < s->studio_rule_count; ++k) {
         s->studio_rules[k].elapsed_ns = 0;
         s->studio_rules[k].contact_latch = false;
       }
       diagnose_scene(s);
+    } else if (s->runtime_scene_switched) {
+      s->studio_rule_count = s->play_backup_rules.count;
+      if (s->studio_rule_count > 0)
+        SDL_memcpy(s->studio_rules, s->play_backup_rules.items,
+                   (size_t)s->studio_rule_count * sizeof(StudioRule));
+      s->tiles = s->play_backup_tiles;
+      s->fx = s->play_backup_fx;
+      s->timeline = s->play_backup_timeline;
+      studio_tiles_sync(s);
+      s->runtime_scene_switched = false;
     }
   }
   if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
@@ -1043,6 +1054,40 @@ static void cycle_rule_audio(Studio *s, int index) {
     }
   }
   studio_status(s, "Başka WAV dosyası yok.");
+}
+
+static void cycle_rule_scene(Studio *s, int index) {
+  if (index < 0 || index >= s->studio_rule_count)
+    return;
+  StudioRule *rule = &s->studio_rules[index];
+  if (rule->effect != SR_ACT_SWITCH_SCENE)
+    return;
+  if (!s->has_project || s->project_scene_count < 1) {
+    studio_status(s, "Başka sahne yok.");
+    return;
+  }
+  char opts[17][MT_SCENE_ASSET_PATH_MAX];
+  int opt_count = 0;
+  SDL_strlcpy(opts[opt_count++], "restart", sizeof(opts[0]));
+  for (int k = 0; k < s->project_scene_count && opt_count < 17; ++k) {
+    SDL_snprintf(opts[opt_count], sizeof(opts[0]), "scenes/%s",
+                 s->scene_list[k]);
+    ++opt_count;
+  }
+  if (opt_count < 2) {
+    studio_status(s, "Başka sahne yok.");
+    return;
+  }
+  int cur = -1;
+  for (int k = 0; k < opt_count; ++k)
+    if (SDL_strcmp(opts[k], rule->payload) == 0)
+      cur = k;
+  const int next = (cur + 1) % opt_count;
+  rule_hist_push(s);
+  SDL_strlcpy(rule->payload, opts[next], sizeof(rule->payload));
+  SDL_snprintf(s->app.status, sizeof(s->app.status), "Hedef sahne: %s",
+               SDL_strcmp(rule->payload, "restart") == 0 ? "Yeniden başlat"
+                                                         : rule->payload);
 }
 
 static void delete_rule(Studio *s, int index) {
@@ -1341,6 +1386,9 @@ static void activate(Studio *s, Hit h) {
     break;
   case RULE_NEXT_AUDIO:
     cycle_rule_audio(s, i);
+    break;
+  case RULE_NEXT_SCENE:
+    cycle_rule_scene(s, i);
     break;
   case RULE_DELETE:
     delete_rule(s, i);
@@ -2407,7 +2455,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (multi_scene_test && ok) {
-      const int lim = multi_scene_reopen ? 2 : 9;
+      const int lim = multi_scene_reopen ? 2 : 16;
       ok = studio_check_multi_scene(&s, frames, argv + 2, multi_scene_reopen);
       if (!ok)
         SDL_SetError("Çoklu sahne adımı %d başarısız", frames);
@@ -2449,7 +2497,7 @@ int main(int argc, char **argv) {
       (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
       (export_game_test && frames < 3) || (tree_search_test && frames < 6) ||
-      (multi_scene_test && frames < (multi_scene_reopen ? 2 : 9)) ||
+      (multi_scene_test && frames < (multi_scene_reopen ? 2 : 16)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

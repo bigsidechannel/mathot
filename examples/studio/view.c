@@ -641,10 +641,13 @@ static void rule_browser(Studio *s, float w, float y, float height) {
     const bool has_step =
         (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) ||
         (r->trigger == SR_TRIG_TIMER && r->effect == SR_ACT_SWITCH_SCENE);
+    const bool has_scene =
+        r->trigger == SR_TRIG_TIMER && r->effect == SR_ACT_SWITCH_SCENE;
     const bool has_target = r->trigger == SR_TRIG_COLLIDE;
     const bool has_audio =
         r->trigger == SR_TRIG_COLLIDE && r->effect == SR_ACT_PLAY_AUDIO;
-    const float detail_w = value[0]     ? w - 506.0f
+    const float detail_w = has_scene    ? w - 572.0f
+                           : value[0]   ? w - 506.0f
                            : has_audio  ? w - 446.0f
                            : has_target ? w - 382.0f
                                         : w - 320.0f;
@@ -655,6 +658,9 @@ static void rule_browser(Studio *s, float w, float y, float height) {
     label(s, 236, mid, 0, LIGHT, detail, SDL_max(60.0f, detail_w));
     if (value[0]) {
       label(s, w - 218, mid, 0, LIGHT, value, 102);
+      if (editable && has_scene)
+        button(s, area(w - 326, mid - 10, 60, 20), RULE_NEXT_SCENE, i, -1,
+               "Sahne", false);
       if (editable && has_step) {
         button(s, area(w - 260, mid - 10, 32, 20), RULE_DECREASE, i, -1, "-",
                false);

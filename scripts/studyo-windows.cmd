@@ -59,10 +59,14 @@ if errorlevel 1 goto fail
 findstr /b /l /c:"tree_search_ok matches=2" "%run%\tree-search.log" || goto fail
 mathot-editor.exe --test-multi-scene "%run%\multi" >"%run%\multi.log" 2>&1
 if errorlevel 1 goto fail
-findstr /x /l /c:"multi_scene_ok scenes=2 s1_nodes=1 s2_nodes=2" "%run%\multi.log" || goto fail
+findstr /x /l /c:"multi_scene_ok scenes=2 s1_nodes=1 s2_nodes=2 switch=scene2" "%run%\multi.log" || goto fail
 mathot-editor.exe --test-multi-scene-reopen "%run%\multi\project.mtproj" >"%run%\multi-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"multi_scene_reopen_ok scenes=2 s1_nodes=1 s2_nodes=2" "%run%\multi-reopen.log" || goto fail
+mathot-player.exe --project "%run%\multi" --smoke-frames 20 >"%run%\multi-player.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"PLAYER_PROJECT_OK nodes=2 rules=0 frames=20 score=0" "%run%\multi-player.log" || goto fail
+findstr /x /l /c:"PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2" "%run%\multi-player.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0
