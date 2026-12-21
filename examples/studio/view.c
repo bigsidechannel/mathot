@@ -924,9 +924,12 @@ bool studio_draw(Studio *s) {
   MtEditorScene *scene =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;
   viewport(s, scene);
-  tree(s, scene);
-  inspector(s, scene);
-  browser(s);
+  if (!s->hide_left)
+    tree(s, scene);
+  if (!s->hide_right)
+    inspector(s, scene);
+  if (!s->hide_bottom)
+    browser(s);
   top(s);
   MtRect bar = s->layout.statusbar;
   box(s, bar, FIELD);

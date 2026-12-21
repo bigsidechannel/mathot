@@ -1833,6 +1833,30 @@ static bool key(Studio *s, SDL_Keycode code) {
       (void)studio_layout_save(s, s->layout_cfg_path);
     studio_status(s, "Panel düzeni varsayılana sıfırlandı.");
     break;
+  case SDLK_F9:
+    s->hide_left = !s->hide_left;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->hide_left ? "Sol panel gizlendi (F9)."
+                                  : "Sol panel gösterildi (F9).");
+    break;
+  case SDLK_F10:
+    s->hide_right = !s->hide_right;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->hide_right ? "Sağ panel gizlendi (F10)."
+                                   : "Sağ panel gösterildi (F10).");
+    break;
+  case SDLK_F11:
+    s->hide_bottom = !s->hide_bottom;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->hide_bottom ? "Alt panel gizlendi (F11)."
+                                    : "Alt panel gösterildi (F11).");
+    break;
   case SDLK_1:
   case SDLK_2:
   case SDLK_3:

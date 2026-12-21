@@ -6,11 +6,31 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102, #103, #104, #105 ve #106 tamamlandı.
+#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106 ve #107 tamamlandı.
 `c6f646a` için GitHub Actions CI (`50843348174`) 8/8 geçti. #73 dış
-insan kullanıcı oturumu katılımcı bekler. Sırada panel gizleme/geri
-getirme veya biriken geriye uyumlu editör özellikleri için `v1.37.0`
-küçük sürüm hazırlığı var.
+insan kullanıcı oturumu katılımcı bekler. Sırada biriken geriye uyumlu
+editör özellikleri için `v1.37.0` küçük sürüm hazırlığı veya yeni 2D
+üretim iyileştirmeleri var.
+
+## Panel gizleme/gösterme ve düzen kalıcılığı · [#107](https://github.com/bigsidechannel/mathot/issues/107)
+
+Sol (`F9`), sağ (`F10`) ve alt (`F11`) panelleri gizleyip geri getirme
+eklendi. Panel gizlendiğinde tuval alanı otomatik genişler, gizli panelin
+ayırıcısı etkileşim dışı kalır ve seçim/odak korunur. Gizleme durumu
+`mathot-layout-v1` dosyasında geriye uyumlu isteğe bağlı `hide=L,R,B`
+satırıyla saklanır; `F8` varsayılan düzene dönerek gizli panelleri de
+geri açar.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-duzen.py` (`layout_save_ok ... | layout_reload_reset_ok
+vw=519 vh=364 | layout_corrupt_reset_ok vw=519 vh=364`), `studyo-raf.py`
+(4/4), `studyo-varlik-arama.py` ve 42/42 CTest geçti. Windows 10
+19044.7943 sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve
+sanal sesle `studyo-windows.cmd` çıkış 0 ile `layout_reload_reset_ok` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+1.x C23 API ve mevcut `mathot-layout-v1` dosyalarıyla uyumluluk korundu.
+[Geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Varlık rafı araması ve göreli yol gösterimi · [#106](https://github.com/bigsidechannel/mathot/issues/106)
 

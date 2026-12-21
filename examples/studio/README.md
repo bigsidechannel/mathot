@@ -342,14 +342,18 @@ python3 scripts/studyo-kurallar.py build-gpu/mathot-editor
 python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor
 ```
 
-## Panel ayırıcılarını fareyle boyutlandırma · #98
+## Panel ayırıcılarını boyutlandırma ve gizleme/gösterme · #98 ve #107
 
 Sol panel (`Sahne ağacı`), sağ panel (`Özellikler`) ve alt varlık rafı
 arasındaki ayırıcı çizgiler (`±4 px` tutma alanı) fareyle sürüklenebilir.
 Üzerine gelindiğinde veya sürüklenirken ayırıcı 3 px vurgu rengiyle
 gösterilir. Sürükleme sırasında tuval en az `240×180` boyutunda tutulur,
 seçili nesne, odak ve nesne konumları korunur; fare bırakıldığında yeni
-düzen `studio_layout_save` ile kaydedilir ve `F8` ile varsayılana döner.
+düzen `studio_layout_save` ile kaydedilir. `F9` sol paneli, `F10` sağ
+paneli, `F11` alt varlık rafını gizleyip geri getirir ve tuvali otomatik
+genişletir; gizleme durumu `mathot-layout-v1` dosyasında isteğe bağlı
+`hide=L,R,B` satırıyla saklanır ve `F8` tüm panelleri geri açarak
+varsayılan düzene döner.
 
 ```sh
 python3 scripts/studyo-duzen.py build-gpu/mathot-editor

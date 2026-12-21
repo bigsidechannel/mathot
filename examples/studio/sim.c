@@ -706,27 +706,32 @@ void studio_apply_layout(Studio *s) {
     return;
   mt_editor_app_layout(s->app.width, s->app.height, &s->layout);
   s->layout_overflow = false;
-  if (!s->layout_custom)
+  if (!s->layout_custom && !s->hide_left && !s->hide_right && !s->hide_bottom)
     return;
   const float w = (float)s->app.width;
-  const float h = (float)s->app.height;
   const float top = s->layout.toolbar.y + s->layout.toolbar.height;
   const float body_h = s->layout.statusbar.y - top;
-  float lw = s->panel_left_w;
-  float rw = s->panel_right_w;
-  float bh = s->panel_bottom_h;
-  if (!isfinite(lw) || !isfinite(rw) || !isfinite(bh) || lw < 120.0f ||
-      rw < 180.0f || bh < 120.0f || lw + rw + 240.0f > w ||
-      bh + 180.0f > body_h) {
+  float lw = s->layout_custom ? s->panel_left_w : s->layout.hierarchy.width;
+  float rw = s->layout_custom ? s->panel_right_w : s->layout.inspector.width;
+  float bh = s->layout_custom
+                 ? s->panel_bottom_h
+                 : (s->layout.statusbar.y -
+                    (s->layout.viewport.y + s->layout.viewport.height));
+  if (s->layout_custom && (!isfinite(lw) || !isfinite(rw) || !isfinite(bh) ||
+                           lw < 120.0f || rw < 180.0f || bh < 120.0f ||
+                           lw + rw + 240.0f > w || bh + 180.0f > body_h)) {
     s->layout_overflow = true;
     lw = fminf(fmaxf(isfinite(lw) ? lw : 220.0f, 140.0f), w * 0.30f);
     rw = fminf(fmaxf(isfinite(rw) ? rw : 280.0f, 200.0f), w * 0.35f);
     bh = fminf(fmaxf(isfinite(bh) ? bh : 172.0f, 120.0f), body_h * 0.45f);
   }
-  s->layout.hierarchy = (MtRect){0.0f, top, lw, body_h - bh};
-  s->layout.viewport = (MtRect){lw, top, w - lw - rw, body_h - bh};
-  s->layout.inspector = (MtRect){w - rw, top, rw, body_h};
-  (void)h;
+  const float eff_lw = s->hide_left ? 0.0f : lw;
+  const float eff_rw = s->hide_right ? 0.0f : rw;
+  const float eff_bh = s->hide_bottom ? 0.0f : bh;
+  s->layout.hierarchy = (MtRect){0.0f, top, eff_lw, body_h - eff_bh};
+  s->layout.viewport =
+      (MtRect){eff_lw, top, w - eff_lw - eff_rw, body_h - eff_bh};
+  s->layout.inspector = (MtRect){w - eff_rw, top, eff_rw, body_h};
 }
 
 int studio_splitter_hit(const Studio *s, MtVec2 pt) {
@@ -736,14 +741,15 @@ int studio_splitter_hit(const Studio *s, MtVec2 pt) {
   const MtRect v = s->layout.viewport;
   const MtRect insp = s->layout.inspector;
   const MtRect hier = s->layout.hierarchy;
-  if (fabsf(pt.x - v.x) <= pad && pt.y >= hier.y &&
+  if (!s->hide_left && fabsf(pt.x - v.x) <= pad && pt.y >= hier.y &&
       pt.y <= hier.y + hier.height)
     return 1;
-  if (fabsf(pt.x - insp.x) <= pad && pt.y >= insp.y &&
+  if (!s->hide_right && fabsf(pt.x - insp.x) <= pad && pt.y >= insp.y &&
       pt.y <= insp.y + insp.height)
     return 2;
   const float split_y = v.y + v.height;
-  if (fabsf(pt.y - split_y) <= pad && pt.x >= 0.0f && pt.x <= insp.x)
+  if (!s->hide_bottom && fabsf(pt.y - split_y) <= pad && pt.x >= 0.0f &&
+      pt.x <= insp.x)
     return 3;
   return 0;
 }
@@ -753,6 +759,9 @@ void studio_layout_reset(Studio *s) {
     return;
   s->layout_custom = false;
   s->layout_overflow = false;
+  s->hide_left = false;
+  s->hide_right = false;
+  s->hide_bottom = false;
   s->panel_left_w = 0.0f;
   s->panel_right_w = 0.0f;
   s->panel_bottom_h = 0.0f;
@@ -770,9 +779,10 @@ bool studio_layout_save(const Studio *s, const char *path) {
     return false;
   fprintf(fp,
           "mathot-layout-v1\ncustom=%d\nleft_w=%.2f\nright_w=%.2f\n"
-          "bottom_h=%.2f\n",
+          "bottom_h=%.2f\nhide=%d,%d,%d\n",
           s->layout_custom ? 1 : 0, (double)s->panel_left_w,
-          (double)s->panel_right_w, (double)s->panel_bottom_h);
+          (double)s->panel_right_w, (double)s->panel_bottom_h,
+          s->hide_left ? 1 : 0, s->hide_right ? 1 : 0, s->hide_bottom ? 1 : 0);
   const bool ok =
       fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
   if (!ok)
@@ -789,10 +799,20 @@ int studio_layout_load(Studio *s, const char *path) {
   char hdr[32] = {0};
   int custom = 0;
   float lw = 0.0f, rw = 0.0f, bh = 0.0f;
+  int hl = 0, hr = 0, hb = 0;
   const bool ok =
       fscanf(fp, "%31s\ncustom=%d\nleft_w=%f\nright_w=%f\nbottom_h=%f\n", hdr,
              &custom, &lw, &rw, &bh) == 5 &&
       SDL_strcmp(hdr, "mathot-layout-v1") == 0 && (custom == 0 || custom == 1);
+  if (ok) {
+    const int n = fscanf(fp, "hide=%d,%d,%d\n", &hl, &hr, &hb);
+    if (n != 3 || (hl != 0 && hl != 1) || (hr != 0 && hr != 1) ||
+        (hb != 0 && hb != 1)) {
+      hl = 0;
+      hr = 0;
+      hb = 0;
+    }
+  }
   fclose(fp);
   if (!ok) {
     s->layout_overflow = true;
@@ -802,6 +822,9 @@ int studio_layout_load(Studio *s, const char *path) {
   s->panel_left_w = lw;
   s->panel_right_w = rw;
   s->panel_bottom_h = bh;
+  s->hide_left = hl != 0;
+  s->hide_right = hr != 0;
+  s->hide_bottom = hb != 0;
   studio_apply_layout(s);
   return 1;
 }

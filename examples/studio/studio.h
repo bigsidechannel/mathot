@@ -244,6 +244,7 @@ typedef struct {
   int expected_density;
   float panel_left_w, panel_right_w, panel_bottom_h;
   bool layout_custom, layout_overflow;
+  bool hide_left, hide_right, hide_bottom;
   int drag_split;
   char layout_cfg_path[1024];
   char export_out_dir[1024];
