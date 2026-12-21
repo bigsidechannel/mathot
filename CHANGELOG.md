@@ -2,6 +2,57 @@
 
 ## Yayımlanmamış
 
+## 1.37.0 — 2026-12-21
+
+Geriye uyumlu 2D editör üretim özellikleri ve 3B doğrulama testi
+eklendiği için 1.x sözleşmesine göre orta sürüm artırıldı. 1.x C23 genel
+API ve tüm dosya biçimleri korundu.
+
+Doğrulanan ortamlar: Fedora 45 (X11 + başsız Mutter Wayland, Vulkan
+`llvmpipe`, sanal ses), Windows 10 19044.7943 sanal makinesi (Mesa
+26.3.2 `llvmpipe`, Vulkan 1.4.363, sanal ses) ve GitHub Actions
+(`ubuntu-24.04` + `windows-2022`, debug/release/asan/ubsan/clang-tidy).
+Açık sınırlar: fiziksel GPU/hoparlör ve dış insan kullanıcı oturumu
+(#73) ayrı doğrulama bekler.
+
+- Sol (`F9`), sağ (`F10`) ve alt (`F11`) panelleri gizleyip geri getirme
+  ve `mathot-layout-v1` dosyasında geriye uyumlu saklama eklendi (#107).
+
+- Alt varlık rafına gerçek zamanlı ad/yol araması, `assets/` alt klasör
+  taraması ve aynı adlı varlıklarda göreli yol gösterimi eklendi (#106).
+
+- `SR_ACT_SWITCH_SCENE` kuralı proje içi sahnelere (`scenes/*.mtscene`)
+  hem editör `Oynat` önizlemesinde (`Durdur` geri yüklemeli) hem de
+  bağımsız `mathot-player` çalıştırıcısında geçiş yapar (#105).
+
+- Proje içi çoklu sahne oluşturma (`+Sahne`) ve kirli değişiklik
+  korumalı sahne geçişi (`Sahne>`) eklendi (#104).
+
+- Kural listesinde satır yukarı taşıma (`^`) ve 16 adımlı geri alma
+  (`Geri al`) eklendi (#103).
+
+- Mevcut `math3`/`scene3`/`physics3` modülleriyle 3B ışınla seçme,
+  taşıma, geri alma ve kamera yakınlaştırma/döndürme testi (`core3d.pick3d`)
+  eklendi (#102).
+
+- Sahne ağacına gerçek zamanlı ad araması (`Ctrl+F`) ve temizleme (`×`,
+  `Esc`) eklendi (#101).
+
+- Sağ panelden tek tıkla atomik bağımsız oyun paketleme (`Oyunu paketle`,
+  saf C23 + SDL3) eklendi (#100).
+
+- Kural satırlarında hedef nesne (`Hedef`), ses dosyası (`Ses`) ve tekil
+  silme (`×`) düzenlemesi eklendi (#99).
+
+- Sol, sağ ve alt panel ayırıcıları fareyle sürüklenip kaydedilebilir
+  hale getirildi (#98).
+
+- Alt varlık rafındaki bırakma ipucu geniş/dar pencere ve `%100`/`%200`
+  ölçeklerinde sekmelerle çakışmayacak biçimde düzenlendi (#97).
+
+- 5 dosyalı sahne kaydı iki aşamalı atomik taşıma, `.bak` yedeği ve geri
+  alma korumasıyla güçlendirildi (#95).
+
 - Animasyon ve efekt değişiklikleri kapanışta ve proje geçişinde korunur.
   Bozuk ayar dosyaları reddedilir. Eski projeler önceki sahnenin
   ayarlarını devralmaz (#94).

@@ -6,11 +6,11 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106 ve #107 tamamlandı.
-`c6f646a` için GitHub Actions CI (`50843348174`) 8/8 geçti. #73 dış
-insan kullanıcı oturumu katılımcı bekler. Sırada biriken geriye uyumlu
-editör özellikleri için `v1.37.0` küçük sürüm hazırlığı veya yeni 2D
-üretim iyileştirmeleri var.
+#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106 ve #107
+tamamlandı; `4d7ce75` için GitHub Actions CI (`50845122901`) 8/8 geçti.
+Biriken geriye uyumlu editör özellikleri için sürüm `1.37.0` kesildi.
+#73 dış insan kullanıcı oturumu katılımcı bekler. Sırada yeni 2D üretim
+ve kararlılık hedefleri var.
 
 ## Panel gizleme/gösterme ve düzen kalıcılığı · [#107](https://github.com/bigsidechannel/mathot/issues/107)
 
