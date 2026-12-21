@@ -67,6 +67,13 @@ mathot-player.exe --project "%run%\multi" --smoke-frames 20 >"%run%\multi-player
 if errorlevel 1 goto fail
 findstr /x /l /c:"PLAYER_PROJECT_OK nodes=2 rules=0 frames=20 score=0" "%run%\multi-player.log" || goto fail
 findstr /x /l /c:"PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2" "%run%\multi-player.log" || goto fail
+mathot-editor.exe --test-export-game "%run%\multi" "%run%\export-multi" >"%run%\export-multi.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"export_game_ok files=6 guard=preserved" "%run%\export-multi.log" || goto fail
+call "%run%\export-multi\oyna.bat" --smoke-frames 20 >"%run%\export-multi-play.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"PLAYER_PROJECT_OK nodes=2 rules=0 frames=20 score=0" "%run%\export-multi-play.log" || goto fail
+findstr /x /l /c:"PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2" "%run%\export-multi-play.log" || goto fail
 mathot-editor.exe --test-asset-search "%run%\varlik" "%CD%\fixtures\images\red.png" >"%run%\asset-search.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"asset_search_ok matches=2 dup=relative cleared=1" "%run%\asset-search.log" || goto fail

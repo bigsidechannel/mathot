@@ -6,9 +6,29 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107, #108
-ve #109 tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı oturumu
-katılımcı bekler. Sırada yeni 2D üretim ve kararlılık hedefleri var.
+#95, #97–#110 tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı
+oturumu katılımcı bekler. Sırada yeni 2D üretim ve kararlılık hedefleri
+var.
+
+## İki sahneli bağımsız oyun paketleme doğrulaması · [#110](https://github.com/bigsidechannel/mathot/issues/110)
+
+Boş projeden başlayan, iki sahneli (`main.mtscene` -> `scene2.mtscene`
+geçiş kurallı) ve alt klasör varlıklı (`assets/sub/hero.png`) bir projenin
+editörden tek tıkla (`Oyunu paketle`) dışa aktarılıp özgün proje silinerek
+temiz dizine taşınması ve bağımsız oyuncuda ikinci sahneye geçişi
+`scripts/studyo-paketle-editor.py` ve `scripts/studyo-windows.cmd` içine
+eklendi.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-paketle-editor.py` (`editor_export_game_ok moved_clean=1
+multi_scene_export=1 PLAYER_PROJECT_OK`) ve 42/42 CTest geçti. Windows 10
+19044.7943 sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve
+sanal sesle `studyo-windows.cmd` çıkış 0 ile `export-multi\oyna.bat
+--smoke-frames 20` (`PLAYER_PROJECT_OK nodes=2 rules=0 frames=20 score=0`,
+`PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2`) ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+Yalnız doğrulama betikleri güncellendiği için [sürüm](SURUMLER.md)
+`1.37.0` kaldı.
 
 ## Nesne çizim sırasını değiştirme · [#109](https://github.com/bigsidechannel/mathot/issues/109)
 
