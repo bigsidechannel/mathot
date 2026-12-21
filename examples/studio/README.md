@@ -149,7 +149,11 @@ python3 scripts/studyo-olcek.py build-gpu/mathot-editor
 ```
 
 [Denetim](../../scripts/studyo-olcek.py) geçici bir dizinde ayrı D-Bus
-ve Wayland oturumu açar. 3840×2160 sanal ekranı sırasıyla %100 ve
+ve Wayland oturumu açar. Wayland soketi ile Mutter DisplayConfig hizmeti
+için 10 saniyelik ortak süre tanır. Süreç kapanırsa çıkış kodunu, süre
+dolarsa hangi bileşenin beklediğini bildirir. Beklemeyi grafik sunucusu
+olmadan `python3 tests/studio_display.py` ile sınayabilirsin.
+Hazır olduğunda 3840×2160 sanal ekranı sırasıyla %100 ve
 %200 ölçeğe getirir. Açık masaüstünün ayarlarını değiştirmez.
 İki yoğunluk ayrı ayrı da sınanabilir. Uygun ekranda
 `mathot-editor --test-placement 1` veya `mathot-editor --test-placement 2`

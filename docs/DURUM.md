@@ -11,6 +11,17 @@ ve yeniden başlatma süresini kodsuz ayarlamak, ardından bütün örneği
 yalnız editör işlemleriyle üretmek var. [Onaylı sıra](YOL_HARITASI.md)
 korunuyor.
 
+## Ölçek denetimi · #89
+
+Fedora 45 Mutter 51.2, Release ve Vulkan llvmpipe ile
+[iki yoğunluk denetiminde](../examples/studio/README.md) Wayland soketi
+D-Bus hizmetinden önce açıldığında eski betik ServiceUnknown verdi.
+Yeni betik aynı gecikmeyle ve ardından 15 normal çalıştırmada 1× ve 2×
+denetimlerini geçti. Seçim sırası boş, 9, 8. Süre aşımı, hizmetin geç
+başlaması ve süreç kapanması için birim testleri eklendi. Başarısız
+editör komutu hata olarak döndü. Değişiklik Linux test altyapısıyla
+sınırlı. Sürüm 1.36.0 kaldı.
+
 ## Temas puanı · [#90](https://github.com/bigsidechannel/mathot/issues/90)
 
 Fedora 45 X11 Release, llvmpipe ve sanal ses ile 960×660 ve 1360×824

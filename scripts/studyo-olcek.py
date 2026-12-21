@@ -7,6 +7,23 @@ import tempfile
 import time
 
 
+def wait_for_display(compositor, socket, owns_name, timeout=10):
+    """Soket ve görüntü ayarları hizmeti birbirinden bağımsız başlar."""
+    deadline = time.monotonic() + timeout
+    while True:
+        status = compositor.poll()
+        if status is not None:
+            raise RuntimeError(f"Mutter hazır olmadan kapandı (çıkış kodu {status})")
+        ready = socket.is_socket()
+        if ready and owns_name():
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            missing = "Mutter DisplayConfig" if ready else "Wayland soketi"
+            raise TimeoutError(f"{missing} için {timeout} saniyelik bekleme süresi doldu")
+        time.sleep(min(0.05, remaining))
+
+
 def check(editor):
     from gi.repository import Gio
 
@@ -18,12 +35,13 @@ def check(editor):
     ]) as compositor:
         try:
             socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "mathot-test"
-            for _ in range(100):
-                if socket.is_socket() or compositor.poll() is not None:
-                    break
-                time.sleep(0.1)
-            if not socket.is_socket():
-                raise RuntimeError("Geçici Wayland ekranı açılamadı")
+            bus = Gio.DBusProxy.new_for_bus_sync(
+                Gio.BusType.SESSION, 0, None, "org.freedesktop.DBus",
+                "/org/freedesktop/DBus", "org.freedesktop.DBus", None
+            )
+            wait_for_display(
+                compositor, socket, lambda: bus.NameHasOwner("(s)", name, timeout=1000)
+            )
             proxy = Gio.DBusProxy.new_for_bus_sync(
                 Gio.BusType.SESSION, 0, None, name, path, name, None
             )

@@ -9,7 +9,9 @@
   Kural sayısı değişmeden süreyi değiştir, geçici oynatma verisini ayrı
   sına ve yalnız kural yazımı başarısız olduğunda eski dosyayı tekrar oku.
 - #89 sırasında Wayland soketi hazırken Mutter DisplayConfig hizmeti
-  henüz bulunamadı. İki koşulu ayrı denetle ve ilk başarısızlığı kaydet.
+  henüz bulunamadı. İki koşulu aynı süre sınırında ayrı denetle.
+  [Gecikme ve hata testini](../tests/studio_display.py) CI içinde çalıştır.
+  Ölçek ve yerleştirme hatalarını yeniden deneyerek gizleme.
 
 - #87 başlığı yalnız yerleşik kuralları sayıyordu. Proje ve yerleşik
   kurallarını birlikte ekleyip temizleme ve yeniden açma sonrası ayrı doğrula.
