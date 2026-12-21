@@ -241,3 +241,64 @@ bool studio_check_tree_search(Studio *s, int step) {
   }
   return false;
 }
+
+bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
+  if (reload) {
+    if (step == 0) {
+      if (!s->has_project || s->project_scene_count != 2 ||
+          s->app.scene.count != 1 || !SDL_strstr(s->scene_path, "main.mtscene"))
+        return false;
+      return studio_test_click(s, SCENE_NEXT, 0);
+    }
+    if (step == 1) {
+      if (s->app.scene.count != 2 ||
+          !SDL_strstr(s->scene_path, "scene2.mtscene") || studio_dirty(s))
+        return false;
+      puts("multi_scene_reopen_ok scenes=2 s1_nodes=1 s2_nodes=2");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0:
+    return studio_new_project(s, args[0], "İki Sahne") &&
+           s->project_scene_count == 1 && studio_test_key(SDLK_N);
+  case 1:
+    return s->app.scene.count == 1 && studio_dirty(s) &&
+           studio_test_click(s, SCENE_NEW, 0);
+  case 2:
+    return s->pending == PENDING_NEW_SCENE &&
+           studio_test_click(s, PROMPT_CANCEL, 0);
+  case 3:
+    return s->pending == PENDING_NONE && studio_dirty(s) &&
+           SDL_strstr(s->scene_path, "main.mtscene") != NULL &&
+           studio_test_click(s, SCENE_NEW, 0);
+  case 4:
+    return s->pending == PENDING_NEW_SCENE &&
+           studio_test_click(s, PROMPT_SAVE, 0);
+  case 5:
+    return s->pending == PENDING_NONE && !studio_dirty(s) &&
+           s->project_scene_count == 2 && s->app.scene.count == 0 &&
+           SDL_strstr(s->scene_path, "scene2.mtscene") != NULL &&
+           studio_test_key(SDLK_N) && studio_test_key(SDLK_N) &&
+           studio_test_key(SDLK_S);
+  case 6:
+    return !studio_dirty(s) && s->app.scene.count == 2 &&
+           studio_test_click(s, SCENE_NEXT, 0);
+  case 7:
+    if (studio_dirty(s) || s->app.scene.count != 1 ||
+        !SDL_strstr(s->scene_path, "main.mtscene"))
+      return false;
+    return studio_test_click(s, SCENE_NEXT, 0);
+  case 8:
+    if (studio_dirty(s) || s->app.scene.count != 2 ||
+        !SDL_strstr(s->scene_path, "scene2.mtscene"))
+      return false;
+    puts("multi_scene_ok scenes=2 s1_nodes=1 s2_nodes=2");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

@@ -6,11 +6,31 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102 ve #103 tamamlandı. #96 üretim
-akışının teknik maddeleri Linux, Windows 10 VM ve 8/8 CI ile doğrulandı;
-#73 dış insan kullanıcı oturumu katılımcı bekler. Sırada yeni 2D editör
-üretim iyileştirmeleri (ör. proje içinde çoklu sahne geçişi/oluşturma ve
-yeni küçük sürüm `1.37.0` hazırlığı) var.
+#95, #97, #98, #99, #100, #101, #102, #103 ve #104 tamamlandı.
+`abc9b72` için GitHub Actions CI (`50836382043`) 8/8 geçti. #73 dış
+insan kullanıcı oturumu katılımcı bekler. Sırada biriken geriye uyumlu
+editör özellikleri için `v1.37.0` küçük sürüm hazırlığı veya yeni 2D
+üretim iyileştirmeleri var.
+
+## Çoklu sahne oluşturma ve geçiş · [#104](https://github.com/bigsidechannel/mathot/issues/104)
+
+Açık projede `scenes/*.mtscene` dosyalarını tarayan `studio_refresh_scenes`,
+yeni sahne oluşturma (`+Sahne`, `SCENE_NEW`) ve sahneler arası geçiş
+(`Sahne>`, `SCENE_NEXT`) eklendi. İki işlem de kaydedilmemiş değişiklik
+korumasına (`PENDING_NEW_SCENE`, `PENDING_SWITCH_SCENE`) bağlıdır ve
+bozuk sahne dosyasında mevcut çalışmayı korur.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-coklu-sahne.py` (`multi_scene_ok scenes=2 s1_nodes=1
+s2_nodes=2 | multi_scene_reopen_ok scenes=2 s1_nodes=1 s2_nodes=2`),
+42/42 CTest ve 7 regresyon testi (`coklu-sahne`, `koruma`, `raf`,
+`duzen`, `kurallar`, `agac`, `paketle-editor`) geçti. Windows 10
+19044.7943 sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve
+sanal sesle `studyo-windows.cmd` çıkış 0 ile `multi_scene_ok`,
+`multi_scene_reopen_ok` ve `WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve
+fiziksel hoparlör sınanmadı. 1.x C23 API ve `mathot-scene-v1` biçimi
+korundu. [Geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük
+sürüme biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Kural sıralama ve geri alma · [#103](https://github.com/bigsidechannel/mathot/issues/103)
 

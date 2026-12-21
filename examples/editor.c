@@ -150,6 +150,8 @@ static bool load_settings(Studio *s, const char *path,
   return true;
 }
 
+static void studio_refresh_scenes(Studio *s);
+
 bool studio_new_project(Studio *s, const char *dir, const char *name) {
   if (!s || !dir || !dir[0] || s->app.playing)
     return false;
@@ -202,12 +204,170 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
+  s->rule_hist_count = 0;
+  studio_refresh_scenes(s);
   studio_reload_assets(s);
   frame_scene(s);
   mark_clean(s);
   update_title(s);
   studio_status(s, "Boş proje oluşturuldu.");
   return true;
+}
+
+static SDL_EnumerationResult SDLCALL collect_scene_cb(void *userdata,
+                                                      const char *dirname,
+                                                      const char *fname) {
+  (void)dirname;
+  Studio *s = (Studio *)userdata;
+  const size_t len = SDL_strlen(fname);
+  if (len <= 8 || SDL_strcmp(fname + len - 8, ".mtscene") != 0)
+    return SDL_ENUM_CONTINUE;
+  if (s->project_scene_count < 16)
+    SDL_strlcpy(s->scene_list[s->project_scene_count++], fname,
+                sizeof(s->scene_list[0]));
+  return SDL_ENUM_CONTINUE;
+}
+
+static void studio_refresh_scenes(Studio *s) {
+  s->project_scene_count = 0;
+  s->scene_index = 0;
+  if (!s->has_project || !s->project_dir[0])
+    return;
+  char scenes_dir[1100];
+  SDL_snprintf(scenes_dir, sizeof(scenes_dir), "%s/scenes", s->project_dir);
+  (void)SDL_EnumerateDirectory(scenes_dir, collect_scene_cb, s);
+  for (int i = 0; i < s->project_scene_count; ++i) {
+    for (int j = i + 1; j < s->project_scene_count; ++j) {
+      if (SDL_strcmp(s->scene_list[i], s->scene_list[j]) > 0) {
+        char tmp[64];
+        SDL_strlcpy(tmp, s->scene_list[i], sizeof(tmp));
+        SDL_strlcpy(s->scene_list[i], s->scene_list[j], sizeof(tmp));
+        SDL_strlcpy(s->scene_list[j], tmp, sizeof(tmp));
+      }
+    }
+  }
+  const char *cur = SDL_strrchr(s->scene_path, '/');
+  cur = cur ? cur + 1 : s->scene_path;
+  for (int i = 0; i < s->project_scene_count; ++i)
+    if (SDL_strcmp(s->scene_list[i], cur) == 0)
+      s->scene_index = i;
+}
+
+static bool open_project_scene(Studio *s, const char *scene_full) {
+  if (!s || !s->has_project || !scene_full || !scene_full[0] || s->app.playing)
+    return false;
+  MtEditorScene loaded = {0};
+  mt_editor_scene_init(&loaded);
+  if (SDL_GetPathInfo(scene_full, NULL)) {
+    if (mt_editor_scene_load(scene_full, &loaded) != MT_SUCCESS) {
+      mt_editor_scene_free(&loaded);
+      studio_status(s, "Sahne dosyası bozuk. Mevcut çalışma korundu.");
+      return false;
+    }
+  }
+  MtEditorTimeline timeline;
+  SceneEffects fx;
+  if (!load_settings(s, scene_full, &timeline, &fx)) {
+    mt_editor_scene_free(&loaded);
+    return false;
+  }
+  TileSnap next_tiles = {0};
+  if (studio_tiles_load(&next_tiles, scene_full) < 0) {
+    mt_editor_scene_free(&loaded);
+    studio_status(
+        s, "Desteklenmeyen veya bozuk karo dosyası. Mevcut çalışma korundu.");
+    return false;
+  }
+  StudioRule next_rules[STUDIO_RULES_MAX] = {0};
+  int next_rule_count = 0;
+  if (studio_rules_load(next_rules, STUDIO_RULES_MAX, scene_full,
+                        &next_rule_count) < 0) {
+    mt_editor_scene_free(&loaded);
+    studio_status(
+        s, "Desteklenmeyen veya bozuk kural dosyası. Mevcut çalışma korundu.");
+    return false;
+  }
+  MtEditorHistory *hist = NULL;
+  if (mt_editor_history_create(64, &hist) != MT_SUCCESS ||
+      mt_editor_history_push(hist, &loaded, 0) != MT_SUCCESS) {
+    mt_editor_history_destroy(hist);
+    mt_editor_scene_free(&loaded);
+    studio_status(s, "Geçmiş başlatılamadı. Mevcut çalışma korundu.");
+    return false;
+  }
+  MtEditorApp *a = &s->app;
+  mt_editor_scene_free(&a->scene);
+  a->scene = loaded;
+  mt_editor_history_destroy(a->history);
+  a->history = hist;
+  s->tiles = next_tiles;
+  s->tile_hist_count = 0;
+  s->tile_hist_cursor = 0;
+  studio_tiles_sync(s);
+  s->studio_rule_count = next_rule_count;
+  s->rule_hist_count = 0;
+  for (int i = 0; i < next_rule_count; ++i)
+    s->studio_rules[i] = next_rules[i];
+  apply_settings(s, &timeline, fx);
+  uint64_t max_id = 0;
+  for (size_t i = 0; i < a->scene.count; ++i)
+    if (a->scene.nodes[i].id > max_id)
+      max_id = a->scene.nodes[i].id;
+  a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
+  a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
+  a->dragging = false;
+  s->row = 0;
+  s->editing = false;
+  s->picking_parent = false;
+  SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
+  studio_refresh_scenes(s);
+  frame_scene(s);
+  mark_clean(s);
+  update_title(s);
+  studio_status(s, "Sahne açıldı.");
+  return true;
+}
+
+static bool create_project_scene(Studio *s) {
+  if (!s || !s->has_project || s->app.playing)
+    return false;
+  char candidate[1100];
+  bool found = false;
+  for (int n = 2; n <= 32; ++n) {
+    SDL_snprintf(candidate, sizeof(candidate), "%s/scenes/scene%d.mtscene",
+                 s->project_dir, n);
+    if (!SDL_GetPathInfo(candidate, NULL)) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    studio_status(s, "Yeni sahne adı oluşturulamadı.");
+    return false;
+  }
+  MtEditorScene empty = {0};
+  mt_editor_scene_init(&empty);
+  const bool ok = mt_editor_scene_save(&empty, candidate) == MT_SUCCESS;
+  mt_editor_scene_free(&empty);
+  if (!ok || !open_project_scene(s, candidate)) {
+    studio_status(s, "Yeni sahne oluşturulamadı. Mevcut çalışma korundu.");
+    return false;
+  }
+  studio_status(s, "Yeni sahne oluşturuldu.");
+  return true;
+}
+
+static bool switch_next_scene(Studio *s) {
+  if (!s || !s->has_project || s->app.playing)
+    return false;
+  studio_refresh_scenes(s);
+  if (s->project_scene_count < 2)
+    return false;
+  const int next = (s->scene_index + 1) % s->project_scene_count;
+  char full[1100];
+  SDL_snprintf(full, sizeof(full), "%s/scenes/%s", s->project_dir,
+               s->scene_list[next]);
+  return open_project_scene(s, full);
 }
 
 bool studio_open_project(Studio *s, const char *path) {
@@ -296,6 +456,8 @@ bool studio_open_project(Studio *s, const char *path) {
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
+  s->rule_hist_count = 0;
+  studio_refresh_scenes(s);
   studio_reload_assets(s);
   frame_scene(s);
   mark_clean(s);
@@ -403,7 +565,7 @@ static bool load_current(Studio *s) {
   if (s->app.playing)
     return false;
   if (s->has_project)
-    return studio_open_project(s, s->project_dir);
+    return open_project_scene(s, s->scene_path);
   MtEditorTimeline timeline;
   SceneEffects fx;
   if (!load_settings(s, s->app.save_path, &timeline, &fx))
@@ -471,6 +633,12 @@ static void execute_pending(Studio *s) {
                              false);
       studio_status(s, "Açılacak project.mtproj dosyasını seçin.");
     }
+    break;
+  case PENDING_NEW_SCENE:
+    (void)create_project_scene(s);
+    break;
+  case PENDING_SWITCH_SCENE:
+    (void)switch_next_scene(s);
     break;
   default:
     break;
@@ -1241,6 +1409,12 @@ static void activate(Studio *s, Hit h) {
     s->row = 0;
     studio_status(s, "Ağaç filtresi temizlendi.");
     break;
+  case SCENE_NEW:
+    request_guard(s, PENDING_NEW_SCENE, NULL, NULL);
+    break;
+  case SCENE_NEXT:
+    request_guard(s, PENDING_SWITCH_SCENE, NULL, NULL);
+    break;
   case ASSET:
     if (s->media[i].broken)
       studio_status(s, "Dosya çözülemedi.");
@@ -1577,6 +1751,12 @@ static bool key(Studio *s, SDL_Keycode code) {
   case SDLK_2:
   case SDLK_3:
     mt_editor_app_set_tool(&s->app, (MtEditorTool)(code - SDLK_1));
+    break;
+  case PENDING_NEW_SCENE:
+    (void)create_project_scene(s);
+    break;
+  case PENDING_SWITCH_SCENE:
+    (void)switch_next_scene(s);
     break;
   default:
     break;
@@ -1924,6 +2104,11 @@ int main(int argc, char **argv) {
       argc == 4 && strcmp(argv[1], "--test-export-game") == 0;
   const bool tree_search_test =
       argc == 2 && strcmp(argv[1], "--test-tree-search") == 0;
+  const bool multi_scene_reopen =
+      argc == 3 && strcmp(argv[1], "--test-multi-scene-reopen") == 0;
+  const bool multi_scene_test =
+      multi_scene_reopen ||
+      (argc == 3 && strcmp(argv[1], "--test-multi-scene") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1965,8 +2150,8 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok &&
-        (open_proj_cli || nocode_play || guard_reopen || export_game_test))
+    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
+               export_game_test || multi_scene_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2221,6 +2406,14 @@ int main(int argc, char **argv) {
       if (++frames == 6)
         break;
     }
+    if (multi_scene_test && ok) {
+      const int lim = multi_scene_reopen ? 2 : 9;
+      ok = studio_check_multi_scene(&s, frames, argv + 2, multi_scene_reopen);
+      if (!ok)
+        SDL_SetError("Çoklu sahne adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2256,6 +2449,7 @@ int main(int argc, char **argv) {
       (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
       (export_game_test && frames < 3) || (tree_search_test && frames < 6) ||
+      (multi_scene_test && frames < (multi_scene_reopen ? 2 : 9)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

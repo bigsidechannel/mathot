@@ -142,7 +142,9 @@ typedef enum {
   RULE_CLEAR,
   EXPORT_GAME,
   TREE_SEARCH,
-  TREE_SEARCH_CLEAR
+  TREE_SEARCH_CLEAR,
+  SCENE_NEW,
+  SCENE_NEXT
 } Action;
 
 typedef struct {
@@ -163,7 +165,9 @@ typedef enum {
   PENDING_QUIT = 1,
   PENDING_LOAD = 2,
   PENDING_NEW_PROJECT = 3,
-  PENDING_OPEN_PROJECT = 4
+  PENDING_OPEN_PROJECT = 4,
+  PENDING_NEW_SCENE = 5,
+  PENDING_SWITCH_SCENE = 6
 } PendingAction;
 typedef struct {
   StudioRule items[STUDIO_RULES_MAX];
@@ -192,6 +196,8 @@ typedef struct {
   MtEditorProject project;
   char project_dir[1024];
   char scene_path[1024];
+  char scene_list[16][64];
+  int project_scene_count, scene_index;
   char input[MT_SCENE_NODE_NAME_MAX];
   char tree_filter[64];
   bool searching_tree;
@@ -378,4 +384,5 @@ bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 bool studio_export_game(Studio *s, const char *out_dir);
 bool studio_check_export_game(Studio *s, int step, char **args);
 bool studio_check_tree_search(Studio *s, int step);
+bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload);
 #endif

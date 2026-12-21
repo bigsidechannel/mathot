@@ -258,20 +258,45 @@ static void top(Studio *s) {
   box(s, area(v.x, v.y - 40, v.width, 1), LINE);
   icon(s, 7, v.x + 14, v.y - 30, ACCENT);
   char title_buf[160];
+  const char *scene_base = SDL_strrchr(s->scene_path, '/');
+  scene_base = scene_base ? scene_base + 1 : s->scene_path;
+  char scene_short[64] = "";
+  if (s->has_project && scene_base[0]) {
+    SDL_strlcpy(scene_short, scene_base, sizeof(scene_short));
+    char *dot = SDL_strstr(scene_short, ".mtscene");
+    if (dot)
+      *dot = '\0';
+  }
   const char *base_title = s->app.playing   ? "Önizleme"
                            : s->has_project ? s->project.name
                                             : "Örnek sahne";
-  if (studio_dirty(s) && !s->app.playing)
+  if (s->has_project && !s->app.playing && scene_short[0]) {
+    SDL_snprintf(title_buf, sizeof(title_buf),
+                 studio_dirty(s) ? "%s / %s · *" : "%s / %s", base_title,
+                 scene_short);
+  } else if (studio_dirty(s) && !s->app.playing) {
     SDL_snprintf(title_buf, sizeof(title_buf), "%s · *", base_title);
-  else
+  } else {
     SDL_strlcpy(title_buf, base_title, sizeof(title_buf));
+  }
   const float end = v.x + v.width;
-  const float title_limit = fmaxf(72, end - 344 - (v.x + 42));
+  const bool show_scene_btns = s->has_project && !s->app.playing;
+  const bool show_next_btn = show_scene_btns && s->project_scene_count > 1;
+  const float right_used = show_next_btn     ? 476.0f
+                           : show_scene_btns ? 408.0f
+                                             : 344.0f;
+  const float title_limit = fmaxf(64, end - right_used - (v.x + 42));
   label(s, v.x + 42, v.y - 20, 1,
         studio_dirty(s) && !s->app.playing ? GOLD
         : s->has_project                   ? ACCENT
                                            : LIGHT,
         title_buf, title_limit);
+  if (show_next_btn)
+    button(s, area(end - 466, v.y - 34, 62, 28), SCENE_NEXT, 0, -1, "Sahne>",
+           false);
+  if (show_scene_btns)
+    button(s, area(end - 398, v.y - 34, 60, 28), SCENE_NEW, 0, -1, "+Sahne",
+           false);
   button(s, area(end - 332, v.y - 34, 56, 28), PROJECT_NEW, 0, -1, "Yeni",
          false);
   button(s, area(end - 270, v.y - 34, 48, 28), PROJECT_OPEN, 0, -1, "Aç",

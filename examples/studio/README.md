@@ -275,6 +275,20 @@ python3 scripts/studyo-proje.py build-gpu/mathot-editor
 Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
 Sistem dosya seçici penceresi ve Windows sınanmadı.
 
+## Proje içinde çoklu sahne oluşturma ve geçiş · #104
+
+Kayıtlı bir proje açıkken üst tuval çubuğunda etkin sahne adı
+(`<Proje> / <sahne>`), `+Sahne` (`SCENE_NEW`) ve birden fazla sahne
+varsa `Sahne>` (`SCENE_NEXT`) düğmeleri görünür. Etkin sahnede
+kaydedilmemiş değişiklik varken yeni sahne oluşturma veya başka sahneye
+geçme `Kaydet / Vazgeç / İptal` onay kartını açar; `Kaydet` beş sahne
+dosyasını birlikte kaydedip geçiş yapar. Her sahne kendi nesnelerini,
+karolarını, kurallarını, zaman çizelgesini ve efektlerini bağımsız saklar.
+
+```sh
+python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor
+```
+
 ## Sahne ağacında ad araması · #101
 
 Sol paneldeki `Sahne ağacı` başlığının altındaki arama kutusuna
