@@ -23,6 +23,6 @@ with tempfile.TemporaryDirectory() as root_str:
         [editor, "--test-quick-keys-reopen", proj / "project.mtproj"],
         env=env, capture_output=True, text=True, check=True, timeout=30,
     )
-    if "quick_keys_reopen_ok visible=0 deg=0 scale=1.0" not in r2.stdout:
+    if "quick_keys_reopen_ok visible=0 deg=0 scale=1.0 focus=1" not in r2.stdout:
         raise RuntimeError(r2.stdout + r2.stderr)
     print(r1.stdout.strip() + " | " + r2.stdout.strip())

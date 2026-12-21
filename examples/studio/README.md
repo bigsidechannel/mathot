@@ -139,7 +139,7 @@ okunur. Başlatıcı uygulama verilerini paket dizininden yükler.
 
 | Tuş | İşlem |
 |---|---|
-| Sağ sürükleme, tekerlek, F | Kaydır, imleçte yakınlaş, kamerayı sıfırla |
+| Sağ sürükleme, tekerlek, F, Shift+F | Kaydır, imleçte yakınlaş, kamerayı sıfırla, seçime odaklan |
 | 1, 2, 3 ve G | Seç, karo çiz, çarpışma alanı çiz ve hizalamayı değiştir |
 | N, Delete, Z, Y | Nesne ekle, sil (çoklu seçimde toplu sil), geri al, yinele |
 | Ctrl+A, Shift+Tık, Shift+Ok | Tüm görünürleri seç, çoklu seçime ekle/çıkar, seçilileri taşı |

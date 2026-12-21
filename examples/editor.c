@@ -17,6 +17,68 @@ static void frame_scene(Studio *s) {
   s->app.camera = (MtCamera2){.zoom = s->home_zoom};
 }
 
+static void frame_selection(Studio *s) {
+  float min_x = 0.0f, max_x = 0.0f, min_y = 0.0f, max_y = 0.0f;
+  bool any = false;
+  if (s->multi_sel_count > 0) {
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      const MtEditorNode *n = &s->app.scene.nodes[i];
+      if (!studio_is_selected(s, n->id))
+        continue;
+      const float hx = fabsf(n->transform.scale.x) * 0.5f;
+      const float hy = fabsf(n->transform.scale.y) * 0.5f;
+      const float x0 = n->transform.translation.x - hx;
+      const float x1 = n->transform.translation.x + hx;
+      const float y0 = n->transform.translation.y - hy;
+      const float y1 = n->transform.translation.y + hy;
+      if (!any) {
+        min_x = x0;
+        max_x = x1;
+        min_y = y0;
+        max_y = y1;
+        any = true;
+      } else {
+        if (x0 < min_x)
+          min_x = x0;
+        if (x1 > max_x)
+          max_x = x1;
+        if (y0 < min_y)
+          min_y = y0;
+        if (y1 > max_y)
+          max_y = y1;
+      }
+    }
+  }
+  if (!any && s->app.selected < s->app.scene.count) {
+    const MtEditorNode *n = &s->app.scene.nodes[s->app.selected];
+    const float hx = fabsf(n->transform.scale.x) * 0.5f;
+    const float hy = fabsf(n->transform.scale.y) * 0.5f;
+    min_x = n->transform.translation.x - hx;
+    max_x = n->transform.translation.x + hx;
+    min_y = n->transform.translation.y - hy;
+    max_y = n->transform.translation.y + hy;
+    any = true;
+  }
+  if (!any) {
+    frame_scene(s);
+    return;
+  }
+  const MtRect v = s->layout.viewport;
+  const float span_x = fmaxf(max_x - min_x, 2.0f);
+  const float span_y = fmaxf(max_y - min_y, 2.0f);
+  float zoom = fminf(v.width / (span_x * 2.5f), v.height / (span_y * 2.5f));
+  const float min_z = fmaxf(s->home_zoom * 0.5f, 8.0f);
+  const float max_z = fmaxf(s->home_zoom * 4.0f, min_z);
+  if (zoom < min_z)
+    zoom = min_z;
+  if (zoom > max_z)
+    zoom = max_z;
+  s->app.camera.position =
+      (MtVec2){(min_x + max_x) * 0.5f, (min_y + max_y) * 0.5f};
+  s->app.camera.zoom = zoom;
+  studio_status(s, "Kamera seçime odaklandı (F tüm sahneyi gösterir).");
+}
+
 static void load_prefab_refs_for_scene(Studio *s, const char *scene_full,
                                        bool reset_last) {
   if (reset_last)
@@ -2424,10 +2486,12 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     command(s, MT_ECMD_ADD_RULE);
     break;
   case SDLK_F:
-    if (SDL_GetModState() & SDL_KMOD_CTRL) {
+    if (mods & SDL_KMOD_CTRL) {
       s->searching_tree = true;
       (void)SDL_StartTextInput(s->window);
       studio_status(s, "Sahne ağacında arayın. Esc temizler, Enter seçer.");
+    } else if (mods & SDL_KMOD_SHIFT) {
+      frame_selection(s);
     } else {
       frame_scene(s);
     }
@@ -3285,7 +3349,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (quick_keys_test && ok) {
-      const int lim = quick_keys_reopen ? 1 : 11;
+      const int lim = quick_keys_reopen ? 4 : 11;
       ok = studio_check_quick_keys(&s, frames, argv + 2, quick_keys_reopen);
       if (!ok)
         SDL_SetError("Kısayol adımı %d başarısız", frames);
@@ -3378,7 +3442,7 @@ int main(int argc, char **argv) {
       (asset_search_test && frames < 4) ||
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
       (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||
-      (quick_keys_test && frames < (quick_keys_reopen ? 1 : 11)) ||
+      (quick_keys_test && frames < (quick_keys_reopen ? 4 : 11)) ||
       (rebind_test && frames < (rebind_reopen ? 1 : 7)) ||
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||

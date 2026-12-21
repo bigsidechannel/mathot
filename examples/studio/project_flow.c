@@ -516,17 +516,37 @@ bool studio_check_reorder(Studio *s, int step, char **args, bool reload) {
 bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
   const float rad15 = 15.0f * (3.14159265f / 180.0f);
   if (reload) {
-    if (step == 0) {
+    switch (step) {
+    case 0:
       if (s->app.scene.count != 1 || s->app.scene.nodes[0].visible ||
           fabsf(s->app.scene.nodes[0].transform.radians) > 0.01f ||
           fabsf(s->app.scene.nodes[0].transform.scale.x - 1.0f) > 0.01f ||
-          fabsf(s->app.scene.nodes[0].transform.scale.y - 1.0f) > 0.01f)
+          fabsf(s->app.scene.nodes[0].transform.scale.y - 1.0f) > 0.01f ||
+          studio_dirty(s))
         return false;
-      puts("quick_keys_reopen_ok visible=0 deg=0 scale=1.0");
+      return send_mod_key(SDLK_F, SDL_KMOD_SHIFT);
+    case 1:
+      if (studio_dirty(s) || fabsf(s->app.camera.position.x - 5.5f) > 0.05f ||
+          fabsf(s->app.camera.position.y + 3.25f) > 0.05f)
+        return false;
+      return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_F) &&
+             send_mod_key(SDLK_F, SDL_KMOD_SHIFT);
+    case 2:
+      if (!s->app.playing || fabsf(s->app.camera.position.x - 5.5f) > 0.05f ||
+          fabsf(s->app.camera.position.y + 3.25f) > 0.05f)
+        return false;
+      return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_F);
+    case 3:
+      if (s->app.playing || studio_dirty(s) ||
+          fabsf(s->app.camera.position.x) > 0.01f ||
+          fabsf(s->app.camera.position.y) > 0.01f)
+        return false;
+      puts("quick_keys_reopen_ok visible=0 deg=0 scale=1.0 focus=1");
       fflush(stdout);
       return true;
+    default:
+      return false;
     }
-    return false;
   }
   switch (step) {
   case 0:
@@ -575,6 +595,7 @@ bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
         fabsf(s->app.scene.nodes[0].transform.scale.x - 1.0f) > 0.01f ||
         fabsf(s->app.scene.nodes[0].transform.scale.y - 1.0f) > 0.01f)
       return false;
+    s->app.scene.nodes[0].transform.translation = (MtVec2){5.5f, -3.25f};
     return studio_test_key(SDLK_S);
   case 10:
     if (studio_dirty(s) || s->app.scene.nodes[0].visible ||

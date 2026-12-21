@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Editörde `Shift+F` kısayoluyla kamerayı tek veya çoklu seçili nesneye
+  odaklama (uygun yakınlaştırmayla, oynatmada da çalışır ve tasarımı
+  değiştirmez; `F` tüm sahneyi sıfırlamayı korur) eklendi (#127).
+
 - Gerçek editörde Prefab bağlantılarının (`<sahne>.prefabs`) sahneyle
   kalıcı kaydedilmesi/yüklenmesi, yerel ad/ölçek/görsel değişikliklerinin
   `override_mask` ile korunması ve `Yay` (`PREFAB_SYNC` / `Ctrl+Shift+U`,

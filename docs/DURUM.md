@@ -6,11 +6,29 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#126 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
+#95, #97–#127 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## Seçili nesneye kamera odaklama (Shift+F) · [#127](https://github.com/bigsidechannel/mathot/issues/127)
+
+`Shift+F` kısayoluyla kamerayı tek veya çoklu seçili nesnelerin merkezine
+odaklama ve seçimin boyutuna göre uygun yakınlaştırma (`frame_selection`)
+eklendi. `F` tüm sahneyi sıfırlama davranışını korur; odaklama oynatma
+sırasında da çalışır ve `studio_dirty` tetiklemez.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-kisayol.py` (`quick_keys_ok
+visible=0 deg=0 scale=1.0 undo=1 redo=1 | quick_keys_reopen_ok visible=0
+deg=0 scale=1.0 focus=1`), `scripts/studyo-prefab-ui.py`,
+`scripts/studyo-coklu-islem.py` ve 45/45 çekirdek CTest geçti.
+`scripts/studyo-windows.cmd` güncellendi; Windows VM, fiziksel Windows
+GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API ve dosya
+biçimleri korundu; [geriye uyumlu editör özelliği](SURUMLER.md) sonraki
+küçük sürüme biriktirildi, sürüm `1.40.0` kaldı.
 
 ## Gerçek editörde Prefab kalıcılığı ve sahneye yayımı · [#126](https://github.com/bigsidechannel/mathot/issues/126)
 
