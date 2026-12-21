@@ -1159,6 +1159,35 @@ static void reorder_selected(Studio *s, int delta) {
                              : "Nesne bir adım öne alındı (Alt+Aşağı).");
 }
 
+static void toggle_selected_visible(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında görünürlük değiştirilemez.");
+    return;
+  }
+  MtEditorNode *n = selection(s);
+  if (!n)
+    return;
+  n->visible = !n->visible;
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  studio_status(s,
+                n->visible ? "Nesne gösterildi (H)." : "Nesne gizlendi (H).");
+}
+
+static void rotate_selected_step(Studio *s, float deg) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında nesne döndürülemez.");
+    return;
+  }
+  MtEditorNode *n = selection(s);
+  if (!n)
+    return;
+  n->transform.radians += deg * (3.14159265f / 180.0f);
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  SDL_snprintf(s->app.status, sizeof(s->app.status),
+               "Nesne döndürüldü (%.0f°).",
+               (double)(n->transform.radians * (180.0f / 3.14159265f)));
+}
+
 static void move_rule_up(Studio *s, int index) {
   if (index <= 0 || index >= s->studio_rule_count)
     return;
@@ -1816,6 +1845,12 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     if (mods & SDL_KMOD_CTRL)
       duplicate_selected(s);
     break;
+  case SDLK_H:
+    toggle_selected_visible(s);
+    break;
+  case SDLK_R:
+    rotate_selected_step(s, (mods & SDL_KMOD_SHIFT) ? -15.0f : 15.0f);
+    break;
   case SDLK_DELETE:
     command(s, MT_ECMD_DELETE_NODE);
     break;
@@ -2316,6 +2351,11 @@ int main(int argc, char **argv) {
       argc == 3 && strcmp(argv[1], "--test-reorder-reopen") == 0;
   const bool reorder_test =
       reorder_reopen || (argc == 3 && strcmp(argv[1], "--test-reorder") == 0);
+  const bool quick_keys_reopen =
+      argc == 3 && strcmp(argv[1], "--test-quick-keys-reopen") == 0;
+  const bool quick_keys_test =
+      quick_keys_reopen ||
+      (argc == 3 && strcmp(argv[1], "--test-quick-keys") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2357,9 +2397,9 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok &&
-        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
-         multi_scene_reopen || duplicate_reopen || reorder_reopen))
+    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
+               export_game_test || multi_scene_reopen || duplicate_reopen ||
+               reorder_reopen || quick_keys_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2645,6 +2685,14 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (quick_keys_test && ok) {
+      const int lim = quick_keys_reopen ? 1 : 8;
+      ok = studio_check_quick_keys(&s, frames, argv + 2, quick_keys_reopen);
+      if (!ok)
+        SDL_SetError("Kısayol adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2684,6 +2732,7 @@ int main(int argc, char **argv) {
       (asset_search_test && frames < 4) ||
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
       (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||
+      (quick_keys_test && frames < (quick_keys_reopen ? 1 : 8)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

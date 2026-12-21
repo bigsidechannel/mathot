@@ -400,4 +400,5 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload);
 bool studio_check_asset_search(Studio *s, int step, char **args);
 bool studio_check_duplicate(Studio *s, int step, char **args, bool reload);
 bool studio_check_reorder(Studio *s, int step, char **args, bool reload);
+bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload);
 #endif

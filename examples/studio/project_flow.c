@@ -512,3 +512,56 @@ bool studio_check_reorder(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
+  const float rad15 = 15.0f * (3.14159265f / 180.0f);
+  if (reload) {
+    if (step == 0) {
+      if (s->app.scene.count != 1 || s->app.scene.nodes[0].visible ||
+          fabsf(s->app.scene.nodes[0].transform.radians + rad15) > 0.01f)
+        return false;
+      puts("quick_keys_reopen_ok visible=0 deg=-15");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0:
+    return studio_new_project(s, args[0], "Kisayol") && studio_test_key(SDLK_N);
+  case 1:
+    if (s->app.scene.count != 1 || !s->app.scene.nodes[0].visible)
+      return false;
+    return studio_test_key(SDLK_H);
+  case 2:
+    if (s->app.scene.nodes[0].visible)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 3:
+    if (!s->app.scene.nodes[0].visible)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 4:
+    if (s->app.scene.nodes[0].visible)
+      return false;
+    return studio_test_key(SDLK_R);
+  case 5:
+    if (fabsf(s->app.scene.nodes[0].transform.radians - rad15) > 0.01f)
+      return false;
+    return send_mod_key(SDLK_R, SDL_KMOD_SHIFT) &&
+           send_mod_key(SDLK_R, SDL_KMOD_SHIFT);
+  case 6:
+    if (fabsf(s->app.scene.nodes[0].transform.radians + rad15) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 7:
+    if (studio_dirty(s) || s->app.scene.nodes[0].visible ||
+        fabsf(s->app.scene.nodes[0].transform.radians + rad15) > 0.01f)
+      return false;
+    puts("quick_keys_ok visible=0 deg=-15 undo=1 redo=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

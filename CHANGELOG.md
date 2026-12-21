@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- Seçili nesne için `H` görünürlük açma/kapama ve `R` / `Shift+R` ±15°
+  döndürme kısayolları (`Ctrl+Z`/`Ctrl+Y` ve kaydetme uyumlu) eklendi (#111).
+
 - Seçili nesnenin sahne içi çizim sırasını `Alt+Yukarı` / `Alt+Aşağı`
   kısayollarıyla öne veya arkaya alma (`Ctrl+Z`/`Ctrl+Y` ve kaydetme
   uyumlu) eklendi (#109).

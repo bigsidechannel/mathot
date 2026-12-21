@@ -6,9 +6,27 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#110 tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı
+#95, #97–#111 tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı
 oturumu katılımcı bekler. Sırada yeni 2D üretim ve kararlılık hedefleri
 var.
+
+## Hızlı görünürlük (H) ve 15° döndürme (R / Shift+R) · [#111](https://github.com/bigsidechannel/mathot/issues/111)
+
+Seçili nesne için `H` (görünürlük aç/kapa) ve `R` / `Shift+R` (±15°
+döndürme) kısayolları eklendi. İki işlem de `Ctrl+Z`/`Ctrl+Y` geçmişiyle
+ve `studio_dirty` kaydetme korumasıyla uyumludur, oynatma sırasında
+engellenir ve `mathot-scene-v1` dosyasında korunur.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-kisayol.py` (`quick_keys_ok visible=0 deg=-15 undo=1
+redo=1 | quick_keys_reopen_ok visible=0 deg=-15`), `studyo-sirala.py`,
+`studyo-cogalt.py` ve 42/42 CTest geçti. Windows 10 19044.7943 sanal
+makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle
+`studyo-windows.cmd` çıkış 0 ile `quick_keys_ok`, `quick_keys_reopen_ok`
+ve `WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör
+sınanmadı. 1.x C23 API ve `mathot-scene-v1` biçimi korundu.
+[Geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.37.0` kaldı.
 
 ## İki sahneli bağımsız oyun paketleme doğrulaması · [#110](https://github.com/bigsidechannel/mathot/issues/110)
 

@@ -89,6 +89,12 @@ findstr /x /l /c:"reorder_ok nodes=2 swapped=1 undo=1 redo=1" "%run%\reorder.log
 mathot-editor.exe --test-reorder-reopen "%run%\sirala\project.mtproj" >"%run%\reorder-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"reorder_reopen_ok nodes=2 swapped=1" "%run%\reorder-reopen.log" || goto fail
+mathot-editor.exe --test-quick-keys "%run%\kisayol" >"%run%\qk.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"quick_keys_ok visible=0 deg=-15 undo=1 redo=1" "%run%\qk.log" || goto fail
+mathot-editor.exe --test-quick-keys-reopen "%run%\kisayol\project.mtproj" >"%run%\qk-reopen.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"quick_keys_reopen_ok visible=0 deg=-15" "%run%\qk-reopen.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

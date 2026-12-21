@@ -289,7 +289,7 @@ karolarını, kurallarını, zaman çizelgesini ve efektlerini bağımsız sakla
 python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor
 ```
 
-## Seçili nesneyi çoğaltma ve çizim sırasını değiştirme · #108 ve #109
+## Seçili nesneyi çoğaltma, sıralama ve hızlı kısayollar · #108, #109 ve #111
 
 Özellikler panelindeki ad alanının yanındaki `2×` düğmesiyle veya
 `Ctrl+D` kısayoluyla seçili nesne yeni benzersiz kimlikle çoğaltılır.
@@ -302,9 +302,14 @@ geri alma geçmişine kaydedilir; oynatma sırasında engellenir.
 izler, işlem geri alma/yineleme geçmişine yazılır ve sahne dosyasında
 korunur.
 
+`H` tuşu seçili nesnenin görünürlüğünü açar/kapatır; `R` ve `Shift+R`
+seçili nesneyi ±15° döndürür. İki işlem de geri alma/yineleme geçmişiyle
+ve kaydetme korumasıyla uyumludur, oynatma sırasında engellenir.
+
 ```sh
 python3 scripts/studyo-cogalt.py build-gpu/mathot-editor
 python3 scripts/studyo-sirala.py build-gpu/mathot-editor
+python3 scripts/studyo-kisayol.py build-gpu/mathot-editor
 ```
 
 ## Sahne ağacında ad araması · #101
