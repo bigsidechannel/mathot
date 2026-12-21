@@ -6,12 +6,31 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99 ve #100 tamamlandı. Sırada #96 üretim akışının
-kalan hedefleri (editör içinde sahne ağacı arama/filtreleme, aynı
-commit'te performans karşılaştırması, #73 dış kullanıcı oturumu ve
-mevcut 3B modüllerle ilk seçme/taşıma deneyi) var. GitHub Actions
-koşuları hesap harcama sınırı nedeniyle başlatılamadığı için uzak CI
-doğrulaması ayrıca bekliyor.
+#95, #97, #98, #99, #100 ve #101 tamamlandı. `1148450` için GitHub
+Actions CI (`50829995654`) 8/8 geçti. Sırada #96 üretim akışının
+kalan hedefleri (aynı commit'te performans ölçümü ve mevcut 3B
+modüllerle ilk seçme/taşıma deneyi; #73 dış kullanıcı oturumu insan
+katılımcı bekler) var.
+
+## Sahne ağacı araması · [#101](https://github.com/bigsidechannel/mathot/issues/101)
+
+Sol paneldeki `Sahne ağacı` başlığının altına gerçek zamanlı ad arama
+kutusu (`TREE_SEARCH`, `Ctrl+F`) ve temizleme düğmesi
+(`TREE_SEARCH_CLEAR`, `×`, `Esc`) eklendi. Büyük/küçük harf duyarsız
+filtreleme aynı adlı nesneleri kimlikleriyle koruyarak listeler;
+satırlara sırayla tıklandığında tuval, ağaç ve Özellikler paneli aynı
+kimliği izler. `1360×824` ve `960×660` görünümleri incelendi,
+`docs/editor.png` ve `docs/editor-compact.png` güncellendi.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-agac.py` (`tree_search_ok matches=2 ids=8,9 cleared=9`),
+41/41 CTest ve 6 regresyon testi (`erisim`, `raf`, `panel`, `koruma`,
+`duzen`, `paketle-editor`) geçti. Windows 10 19044.7943 sanal makinesinde
+Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle `studyo-windows.cmd`
+çıkış 0 ile `tree_search_ok matches=2 ids=8,9 cleared=9` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+1.x C23 API ve dosya biçimi korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Editörden oyun paketleme · [#100](https://github.com/bigsidechannel/mathot/issues/100)
 

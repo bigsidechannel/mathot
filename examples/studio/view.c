@@ -320,6 +320,31 @@ static void tree_collect(const MtEditorScene *scene, uint64_t parent_id,
   }
 }
 
+static bool tree_name_matches(const char *name, const char *query) {
+  if (!query || !query[0])
+    return true;
+  if (!name || !name[0])
+    return false;
+  const size_t qlen = SDL_strlen(query);
+  for (const char *p = name; *p; ++p) {
+    size_t k = 0;
+    while (k < qlen && p[k]) {
+      unsigned char a = (unsigned char)p[k];
+      unsigned char b = (unsigned char)query[k];
+      if (a >= 'A' && a <= 'Z')
+        a = (unsigned char)(a + 32);
+      if (b >= 'A' && b <= 'Z')
+        b = (unsigned char)(b + 32);
+      if (a != b)
+        break;
+      ++k;
+    }
+    if (k == qlen)
+      return true;
+  }
+  return false;
+}
+
 static void tree(Studio *s, MtEditorScene *scene) {
   MtRect r = s->layout.hierarchy;
   box(s, r, PANEL);
@@ -327,26 +352,47 @@ static void tree(Studio *s, MtEditorScene *scene) {
   icon(s, 7, 14, r.y + 12, s->picking_parent ? ACCENT : DIM);
   label(s, 43, r.y + 22, 1, s->picking_parent ? ACCENT : LIGHT,
         s->picking_parent ? "Üst nesne seç" : "Sahne ağacı", 136);
-  char number[32];
-  SDL_snprintf(number, sizeof(number), "%zu", scene->count);
-  label(s, r.width - 35, r.y + 22, 1, DIM, number, 34);
+  const bool has_filter = s->tree_filter[0] != '\0';
+  const float search_w = has_filter ? r.width - 42.0f : r.width - 16.0f;
+  const MtRect search_box = area(8, r.y + 40, search_w, 24);
+  const bool search_hover = hot(s, search_box, TREE_SEARCH, 0);
+  pill(s, search_box, search_hover ? HOVER : FIELD);
+  if (s->searching_tree)
+    border(s, search_box, ACCENT);
+  label(s, search_box.x + 8, search_box.y + 12, 0, has_filter ? LIGHT : DIM,
+        has_filter ? s->tree_filter : "Ara... (Ctrl+F)", search_box.width - 14);
+  if (has_filter)
+    button(s, area(r.width - 30, r.y + 40, 22, 24), TREE_SEARCH_CLEAR, 0, -1,
+           "×", false);
   enum { TREE_CAP = 256 };
   TreeRow order[TREE_CAP];
   bool visited[TREE_CAP] = {0};
-  int total = 0;
+  int raw_total = 0;
   const int cap = (int)SDL_min(scene->count, (size_t)TREE_CAP);
-  tree_collect(scene, 0, 0, visited, order, &total, cap);
-  for (int i = 0; i < cap && total < cap; ++i)
+  tree_collect(scene, 0, 0, visited, order, &raw_total, cap);
+  for (int i = 0; i < cap && raw_total < cap; ++i)
     if (!visited[i])
-      order[total++] = (TreeRow){i, 0};
-  int rows = (int)((r.height - 104) / 32);
+      order[raw_total++] = (TreeRow){i, 0};
+  int total = 0;
+  for (int i = 0; i < raw_total; ++i) {
+    if (tree_name_matches(scene->nodes[order[i].index].name, s->tree_filter))
+      order[total++] = order[i];
+  }
+  char number[32];
+  if (has_filter)
+    SDL_snprintf(number, sizeof(number), "%d/%zu", total, scene->count);
+  else
+    SDL_snprintf(number, sizeof(number), "%zu", scene->count);
+  label(s, r.width - (has_filter ? 46 : 35), r.y + 22, 1,
+        has_filter ? ACCENT : DIM, number, 44);
+  int rows = SDL_max(1, (int)((r.height - 132) / 32));
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
   for (int j = 0; j < rows && s->row + j < total; ++j) {
     const int i = order[s->row + j].index;
-    const int depth = SDL_min(order[s->row + j].depth, 4);
+    const int depth = has_filter ? 0 : SDL_min(order[s->row + j].depth, 4);
     const float indent = (float)depth * 14.0f;
     const MtEditorNode *n = &scene->nodes[i];
-    const float y = r.y + 44 + (float)j * 32;
+    const float y = r.y + 72 + (float)j * 32;
     const MtRect item = area(8, y, r.width - 16, 30);
     bool hover = hot(s, item, SELECT, i);
     bool selected = (size_t)i == s->app.selected;

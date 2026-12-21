@@ -138,7 +138,9 @@ typedef enum {
   RULE_ADD_COLLIDE_AUDIO,
   RULE_ADD_TIMER_SCENE,
   RULE_CLEAR,
-  EXPORT_GAME
+  EXPORT_GAME,
+  TREE_SEARCH,
+  TREE_SEARCH_CLEAR
 } Action;
 
 typedef struct {
@@ -184,6 +186,8 @@ typedef struct {
   char project_dir[1024];
   char scene_path[1024];
   char input[MT_SCENE_NODE_NAME_MAX];
+  char tree_filter[64];
+  bool searching_tree;
   MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
   int advances[3][GLYPHS];
   Media media[LIB_MAX];
@@ -364,4 +368,5 @@ bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 bool studio_export_game(Studio *s, const char *out_dir);
 bool studio_check_export_game(Studio *s, int step, char **args);
+bool studio_check_tree_search(Studio *s, int step);
 #endif

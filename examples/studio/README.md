@@ -275,6 +275,18 @@ python3 scripts/studyo-proje.py build-gpu/mathot-editor
 Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
 Sistem dosya seçici penceresi ve Windows sınanmadı.
 
+## Sahne ağacında ad araması · #101
+
+Sol paneldeki `Sahne ağacı` başlığının altındaki arama kutusuna
+tıklayarak veya `Ctrl+F` ile gerçek zamanlı ad filtresi girilebilir.
+Eşleşen/toplam sayı başlıkta gösterilir; aynı adlı nesneler kimlikleri
+karışmadan listelenir ve sırayla seçilebilir. `Enter` ilk eşleşeni
+seçer, `×` düğmesi veya `Esc` filtreyi temizleyip etkin seçimi korur.
+
+```sh
+python3 scripts/studyo-agac.py build-gpu/mathot-editor
+```
+
 ## Editörden tek işlemle oyun paketleme · #100
 
 Kayıtlı bir proje açıkken sağ panelin altındaki `Oyunu paketle` (dar

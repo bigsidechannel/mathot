@@ -54,6 +54,9 @@ findstr /x /l /c:"export_game_ok files=6 guard=preserved" "%run%\export.log" || 
 call "%run%\export-win\oyna.bat" --smoke-frames 5 >"%run%\export-play.log" 2>&1
 if errorlevel 1 goto fail
 findstr /b /l /c:"PLAYER_PROJECT_OK nodes=2 rules=4 frames=5" "%run%\export-play.log" || goto fail
+mathot-editor.exe --test-tree-search >"%run%\tree-search.log" 2>&1
+if errorlevel 1 goto fail
+findstr /b /l /c:"tree_search_ok matches=2" "%run%\tree-search.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

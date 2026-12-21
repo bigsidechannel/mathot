@@ -165,3 +165,79 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
   }
   return false;
 }
+
+bool studio_check_tree_search(Studio *s, int step) {
+  static uint64_t id_a = 0, id_b = 0;
+  if (step == 0) {
+    MtEditorNode a = {
+        .id = s->app.next_id++,
+        .visible = true,
+        .transform = {.translation = {-1.0f, 1.0f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(a.name, "Kutu", sizeof(a.name));
+    SDL_strlcpy(a.asset, "sprites/crate.png", sizeof(a.asset));
+    MtEditorNode b = {
+        .id = s->app.next_id++,
+        .visible = true,
+        .transform = {.translation = {1.5f, 1.0f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(b.name, "Kutu", sizeof(b.name));
+    SDL_strlcpy(b.asset, "sprites/crate.png", sizeof(b.asset));
+    if (mt_editor_scene_add(&s->app.scene, a) != MT_SUCCESS ||
+        mt_editor_scene_add(&s->app.scene, b) != MT_SUCCESS)
+      return false;
+    id_a = a.id;
+    id_b = b.id;
+    return studio_test_click(s, TREE_SEARCH, 0);
+  }
+  if (step == 1) {
+    if (!s->searching_tree)
+      return false;
+    SDL_Event e = {.text = {.type = SDL_EVENT_TEXT_INPUT, .text = "kutu"}};
+    return SDL_PushEvent(&e) && studio_test_key(SDLK_RETURN);
+  }
+  if (step == 2) {
+    int select_hits = 0;
+    int idx_a = -1, idx_b = -1;
+    for (int i = 0; i < s->hit_count; ++i) {
+      if (s->hits[i].action == SELECT) {
+        ++select_hits;
+        if (idx_a < 0)
+          idx_a = s->hits[i].index;
+        else
+          idx_b = s->hits[i].index;
+      }
+    }
+    if (s->searching_tree || select_hits != 2 || idx_a < 0 || idx_b < 0 ||
+        s->app.scene.nodes[idx_a].id != id_a ||
+        s->app.scene.nodes[idx_b].id != id_b)
+      return false;
+    return studio_test_click(s, SELECT, idx_a);
+  }
+  if (step == 3) {
+    if (s->app.selected >= s->app.scene.count ||
+        s->app.scene.nodes[s->app.selected].id != id_a)
+      return false;
+    int idx_b = -1;
+    for (int i = 0; i < s->hit_count; ++i)
+      if (s->hits[i].action == SELECT &&
+          s->app.scene.nodes[s->hits[i].index].id == id_b)
+        idx_b = s->hits[i].index;
+    return idx_b >= 0 && studio_test_click(s, SELECT, idx_b);
+  }
+  if (step == 4) {
+    if (s->app.selected >= s->app.scene.count ||
+        s->app.scene.nodes[s->app.selected].id != id_b)
+      return false;
+    return studio_test_click(s, TREE_SEARCH_CLEAR, 0);
+  }
+  if (step == 5) {
+    if (s->tree_filter[0] != '\0' || s->app.selected >= s->app.scene.count ||
+        s->app.scene.nodes[s->app.selected].id != id_b)
+      return false;
+    printf("tree_search_ok matches=2 ids=%llu,%llu cleared=%zu\n",
+           (unsigned long long)id_a, (unsigned long long)id_b,
+           s->app.scene.count);
+    fflush(stdout);
+    return true;
+  }
+  return false;
+}

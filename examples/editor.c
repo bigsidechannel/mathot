@@ -1180,6 +1180,20 @@ static void activate(Studio *s, Hit h) {
   case EXPORT_GAME:
     (void)studio_export_game(s, s->export_out_dir);
     break;
+  case TREE_SEARCH:
+    finish_edit(s, true);
+    s->searching_tree = true;
+    (void)SDL_StartTextInput(s->window);
+    studio_status(s, "Sahne ağacında arayın. Esc temizler, Enter seçer.");
+    break;
+  case TREE_SEARCH_CLEAR:
+    s->tree_filter[0] = '\0';
+    s->searching_tree = false;
+    if (!s->editing)
+      (void)SDL_StopTextInput(s->window);
+    s->row = 0;
+    studio_status(s, "Ağaç filtresi temizlendi.");
+    break;
   case ASSET:
     if (s->media[i].broken)
       studio_status(s, "Dosya çözülemedi.");
@@ -1195,6 +1209,10 @@ static void activate(Studio *s, Hit h) {
 
 static void press(Studio *s) {
   finish_edit(s, true);
+  if (s->searching_tree) {
+    s->searching_tree = false;
+    (void)SDL_StopTextInput(s->window);
+  }
   if (s->pending == PENDING_NONE) {
     const int split = studio_splitter_hit(s, s->mouse);
     if (split != 0) {
@@ -1367,6 +1385,33 @@ static bool key(Studio *s, SDL_Keycode code) {
     }
     return true;
   }
+  if (s->searching_tree) {
+    if (code == SDLK_ESCAPE) {
+      s->tree_filter[0] = '\0';
+      s->searching_tree = false;
+      (void)SDL_StopTextInput(s->window);
+      s->row = 0;
+    } else if (code == SDLK_RETURN || code == SDLK_KP_ENTER) {
+      s->searching_tree = false;
+      (void)SDL_StopTextInput(s->window);
+      for (size_t i = 0; i < s->app.scene.count; ++i) {
+        if (SDL_strcasestr(s->app.scene.nodes[i].name, s->tree_filter)) {
+          s->app.selected = i;
+          break;
+        }
+      }
+    } else if (code == SDLK_BACKSPACE) {
+      size_t n = SDL_strlen(s->tree_filter);
+      if (n) {
+        do {
+          --n;
+        } while (n && ((unsigned char)s->tree_filter[n] & 0xc0) == 0x80);
+        s->tree_filter[n] = '\0';
+        s->row = 0;
+      }
+    }
+    return true;
+  }
   if (s->editing) {
     if (code == SDLK_RETURN || code == SDLK_KP_ENTER || code == SDLK_ESCAPE)
       finish_edit(s, code != SDLK_ESCAPE);
@@ -1433,7 +1478,13 @@ static bool key(Studio *s, SDL_Keycode code) {
     command(s, MT_ECMD_ADD_RULE);
     break;
   case SDLK_F:
-    frame_scene(s);
+    if (SDL_GetModState() & SDL_KMOD_CTRL) {
+      s->searching_tree = true;
+      (void)SDL_StartTextInput(s->window);
+      studio_status(s, "Sahne ağacında arayın. Esc temizler, Enter seçer.");
+    } else {
+      frame_scene(s);
+    }
     break;
   case SDLK_DOWN:
   case SDLK_TAB:
@@ -1537,8 +1588,13 @@ static bool event(Studio *s, SDL_Event ev) {
       return key(s, ev.key.key);
     break;
   case SDL_EVENT_TEXT_INPUT:
-    if (s->editing &&
-        SDL_strlen(s->input) + SDL_strlen(ev.text.text) < sizeof(s->input))
+    if (s->searching_tree &&
+        SDL_strlen(s->tree_filter) + SDL_strlen(ev.text.text) <
+            sizeof(s->tree_filter)) {
+      SDL_strlcat(s->tree_filter, ev.text.text, sizeof(s->tree_filter));
+      s->row = 0;
+    } else if (s->editing && SDL_strlen(s->input) + SDL_strlen(ev.text.text) <
+                                 sizeof(s->input))
       SDL_strlcat(s->input, ev.text.text, sizeof(s->input));
     break;
   case SDL_EVENT_DROP_FILE:
@@ -1819,6 +1875,8 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-map-perf") == 0;
   const bool export_game_test =
       argc == 4 && strcmp(argv[1], "--test-export-game") == 0;
+  const bool tree_search_test =
+      argc == 2 && strcmp(argv[1], "--test-tree-search") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2109,6 +2167,13 @@ int main(int argc, char **argv) {
       if (++frames == 3)
         break;
     }
+    if (tree_search_test && ok) {
+      ok = studio_check_tree_search(&s, frames);
+      if (!ok)
+        SDL_SetError("Ağaç arama adımı %d başarısız", frames);
+      if (++frames == 6)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2143,7 +2208,8 @@ int main(int argc, char **argv) {
       (layers_test && frames < 3) || (camera_test && frames < 3) ||
       (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
-      (export_game_test && frames < 3) || (test && frames < 5))
+      (export_game_test && frames < 3) || (tree_search_test && frames < 6) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
