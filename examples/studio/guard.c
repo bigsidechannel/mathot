@@ -143,7 +143,149 @@ static bool guard_settings(Studio *s, int step, const char *a, const char *b) {
   }
 }
 
-bool studio_check_guard_reopen(const Studio *s) {
+static bool file_equals_bytes(const char *path, const void *expected,
+                              size_t expected_len) {
+  size_t len = 0;
+  void *data = SDL_LoadFile(path, &len);
+  const bool ok = data != NULL && len == expected_len &&
+                  SDL_memcmp(data, expected, len) == 0;
+  SDL_free(data);
+  return ok;
+}
+
+static bool guard_bundle(Studio *s, int step) {
+  static const char *const foreign_text = "FOREIGN_TMP_95";
+  static char p_scene[1100], p_tiles[1100], p_rules[1100];
+  static char p_anim[1100], p_fx[1100], p_fx_tmp[1128];
+  static char p_foreign[1128], p_scene_bak[1128];
+  static void *orig_scene = NULL, *orig_tiles = NULL, *orig_rules = NULL;
+  static size_t len_scene = 0, len_tiles = 0, len_rules = 0;
+
+  switch (step) {
+  case 0:
+    SDL_snprintf(p_scene, sizeof(p_scene), "%s", s->scene_path);
+    SDL_snprintf(p_tiles, sizeof(p_tiles), "%s.tiles", s->scene_path);
+    SDL_snprintf(p_rules, sizeof(p_rules), "%s.rules", s->scene_path);
+    SDL_snprintf(p_anim, sizeof(p_anim), "%s.anim", s->scene_path);
+    SDL_snprintf(p_fx, sizeof(p_fx), "%s.fx", s->scene_path);
+    SDL_snprintf(p_fx_tmp, sizeof(p_fx_tmp), "%s.fx.tmp", s->scene_path);
+    SDL_snprintf(p_foreign, sizeof(p_foreign), "%s.tiles.tmp", s->scene_path);
+    SDL_snprintf(p_scene_bak, sizeof(p_scene_bak), "%s.bak", s->scene_path);
+    SDL_free(orig_scene);
+    SDL_free(orig_tiles);
+    SDL_free(orig_rules);
+    orig_scene = SDL_LoadFile(p_scene, &len_scene);
+    orig_tiles = SDL_LoadFile(p_tiles, &len_tiles);
+    orig_rules = SDL_LoadFile(p_rules, &len_rules);
+    if (!orig_scene || !orig_tiles || !orig_rules ||
+        SDL_GetPathInfo(p_anim, NULL) || SDL_GetPathInfo(p_fx, NULL) ||
+        !SDL_SaveFile(p_foreign, foreign_text, SDL_strlen(foreign_text)))
+      return false;
+    return studio_test_key(SDLK_N) && studio_test_key(SDLK_3);
+  case 1:
+    return s->app.scene.count == 2 &&
+           (!s->tile_erase || studio_test_click(s, TILE_ERASE, 0));
+  case 2:
+    return !s->tile_erase && click_cell(s) && studio_test_click(s, FILTER, 6);
+  case 3:
+    return s->tiles.col[cell] &&
+           studio_test_click(s, RULE_ADD_TIMER_SCENE, 0) &&
+           studio_test_click(s, FILTER, 4);
+  case 4:
+    return s->studio_rule_count == 2 && studio_test_click(s, ANIM_ADD, 0) &&
+           studio_test_click(s, FILTER, 5);
+  case 5:
+    return s->timeline.count == 1 && studio_test_click(s, FX_LIFE_INC, 0) &&
+           SDL_CreateDirectory(p_fx_tmp) && push_close();
+  case 6:
+    return s->fx.particle_life_ms == 600 && s->pending == PENDING_QUIT &&
+           studio_test_click(s, PROMPT_SAVE, 0);
+  case 7:
+    /* Hazırlık hatası: önceki dosyalar bayt bayt aynı, eksik yan dosyalar
+     * oluşmadı, başka çalışmanın geçici dosyası korundu. */
+    if (!SDL_RemovePath(p_fx_tmp) || s->quit_now ||
+        s->pending != PENDING_NONE || !studio_dirty(s) ||
+        !SDL_strstr(s->app.status, "kaydedilemedi") ||
+        !file_equals_bytes(p_scene, orig_scene, len_scene) ||
+        !file_equals_bytes(p_tiles, orig_tiles, len_tiles) ||
+        !file_equals_bytes(p_rules, orig_rules, len_rules) ||
+        SDL_GetPathInfo(p_anim, NULL) || SDL_GetPathInfo(p_fx, NULL) ||
+        !file_equals_bytes(p_foreign, foreign_text, SDL_strlen(foreign_text)))
+      return false;
+    /* Şimdi hedefe taşıma hatası: .fx hedef yoluna dizin koy. */
+    return SDL_CreateDirectory(p_fx) && studio_test_key(SDLK_S);
+  case 8:
+    /* Taşıma hatası: taşınan 4 dosya geri alındı, .anim geri silindi. */
+    if (!SDL_RemovePath(p_fx) || !studio_dirty(s) ||
+        !SDL_strstr(s->app.status, "kaydedilemedi") ||
+        !file_equals_bytes(p_scene, orig_scene, len_scene) ||
+        !file_equals_bytes(p_tiles, orig_tiles, len_tiles) ||
+        !file_equals_bytes(p_rules, orig_rules, len_rules) ||
+        SDL_GetPathInfo(p_anim, NULL) ||
+        !file_equals_bytes(p_foreign, foreign_text, SDL_strlen(foreign_text)))
+      return false;
+    /* Geri alma da başarısızsa kurtarılabilir .bak kopyası korunmalı. */
+    s->save_fail_commit = 5;
+    s->save_fail_rollback = 1;
+    return studio_test_key(SDLK_S);
+  case 9: {
+    const bool ok =
+        studio_dirty(s) && SDL_strstr(s->app.status, "geri alma") != NULL &&
+        SDL_strstr(s->app.status, ".bak") != NULL &&
+        file_equals_bytes(p_scene_bak, orig_scene, len_scene) &&
+        file_equals_bytes(p_tiles, orig_tiles, len_tiles) &&
+        file_equals_bytes(p_rules, orig_rules, len_rules) &&
+        !SDL_GetPathInfo(p_anim, NULL) && !SDL_GetPathInfo(p_fx, NULL) &&
+        file_equals_bytes(p_foreign, foreign_text, SDL_strlen(foreign_text));
+    s->save_fail_commit = 0;
+    s->save_fail_rollback = 0;
+    if (!ok || !SDL_RenamePath(p_scene_bak, p_scene) ||
+        !SDL_RemovePath(p_foreign))
+      return false;
+    /* Engeller kalktı: şimdi beş dosyayı birlikte kaydet. */
+    return studio_test_key(SDLK_S);
+  }
+  case 10: {
+    const bool ok =
+        !studio_dirty(s) && s->app.scene.count == 2 && s->tiles.col[cell] &&
+        s->studio_rule_count == 2 && s->timeline.count == 1 &&
+        s->fx.particle_life_ms == 600 && SDL_GetPathInfo(p_scene, NULL) &&
+        SDL_GetPathInfo(p_tiles, NULL) && SDL_GetPathInfo(p_rules, NULL) &&
+        SDL_GetPathInfo(p_anim, NULL) && SDL_GetPathInfo(p_fx, NULL);
+    SDL_free(orig_scene);
+    SDL_free(orig_tiles);
+    SDL_free(orig_rules);
+    orig_scene = orig_tiles = orig_rules = NULL;
+    if (ok)
+      puts("guard_bundle_ok atomic=5");
+    return ok;
+  }
+  default:
+    return false;
+  }
+}
+
+bool studio_check_guard_reopen(Studio *s) {
+  if (SDL_strcmp(s->project.name, "Proje A") == 0) {
+    if (studio_dirty(s) || s->app.scene.count != 2 || !s->tiles.col[cell] ||
+        !studio_collides_solid(&s->app, center, (MtVec2){1, 1}) ||
+        s->studio_rule_count != 2 || s->timeline.count != 1 ||
+        s->fx.particle_life_ms != 600)
+      return false;
+    if (mt_editor_app_command(&s->app, MT_ECMD_TOGGLE_PLAY) != MT_SUCCESS ||
+        !s->app.playing)
+      return false;
+    bool stepped = true;
+    for (int i = 0; stepped && i < 10; ++i)
+      stepped = studio_project_step(s, UINT64_C(16666667), 1, 0);
+    if (!stepped ||
+        mt_editor_app_command(&s->app, MT_ECMD_TOGGLE_PLAY) != MT_SUCCESS ||
+        s->app.playing || studio_dirty(s) || s->app.scene.count != 2)
+      return false;
+    puts("guard_bundle_reopen_ok nodes=2 col=1 rules=2 frames=1 life=600 "
+         "play=ok");
+    return true;
+  }
   if (studio_dirty(s) || !s->tiles.bg[cell] || !s->tiles.fg[cell] ||
       !s->tiles.col[cell] || s->app.tiles[cell] != 2 ||
       !studio_collides_solid(&s->app, center, (MtVec2){1, 1}))
@@ -352,7 +494,11 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     return s->pending == PENDING_OPEN_PROJECT && !s->tiles.col[cell] &&
            studio_test_click(s, PROMPT_DISCARD, 0);
   default:
-    if (!guard_settings(s, step - STUDIO_GUARD_SCENE_STEPS, mtproj_a, mtproj_b))
+    if (step < STUDIO_GUARD_SCENE_STEPS + STUDIO_GUARD_SETTINGS_STEPS)
+      return guard_settings(s, step - STUDIO_GUARD_SCENE_STEPS, mtproj_a,
+                            mtproj_b);
+    if (!guard_bundle(s, step - STUDIO_GUARD_SCENE_STEPS -
+                             STUDIO_GUARD_SETTINGS_STEPS))
       return false;
     if (step == STUDIO_GUARD_STEPS - 1)
       puts("guard_ok rules=protected");

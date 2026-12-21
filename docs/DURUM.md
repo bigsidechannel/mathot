@@ -4,19 +4,46 @@
 
 ## Sıradaki iş
 
-[#95 Proje kaydının yarım kalmasını önle](https://github.com/bigsidechannel/mathot/issues/95)
+[#97 Varlık rafında dosya bırakma ipucunun Efekt ve Kural sekmelerini örtmesini önle](https://github.com/bigsidechannel/mathot/issues/97)
 
-#58 ve #66 tamamlandı. 960×660 pencerede yalnız `.fx.tmp` yolu
-engellendiğinde sahne, karo ve animasyon dosyaları değişti. Vazgeç
-sonrası yeni süreçte yeni kare göründü. Sırada tüm dosyaların önceki
-baytlarını koruma ve hedefe taşıma hatasını sınama var.
+#41 ve #62 tamamlandı. 960×660 ve 1360×824 pencerelerde varlık rafındaki
+PNG/WAV bırakma ipucu Efekt ve Kural sekmelerinin üzerine biniyor. Sırada
+iki boyutta ve iki ekran ölçeğinde çakışmayı giderme, gerçek editörde
+görsel karşılaştırma ve sınır çakışma gerileme testi ekleme var.
+
+## Çoklu dosya proje kaydı · [#95](https://github.com/bigsidechannel/mathot/issues/95)
+
+Önceki kodda yalnız `.fx.tmp` engellendiğinde `.mtscene`, `.tiles` ve
+`.anim` dosyaları değişip yarım kayıt bırakıyordu. `studio_save_bundle`
+ile beş sahne dosyası önce ayrı geçici yollara yazılır (`wbx`, başka
+çalışmaya ait `.tmp` dosyalarına dokunmadan), ardından mevcut dosyalar
+benzersiz `.bak` yollarına yedeklenip hedefe taşınır; taşımada hata
+çıkarsa önceki beş dosya geri alınır, başlangıçta olmayan yan dosyalar
+silinir, geri alma da başarısızsa kurtarılabilir `.bak` kopyaları
+korunup durum çubuğunda bildirilir.
+
+Fedora 45 X11, Vulkan `llvmpipe` ve sanal sesle `1360×824` ve `960×660`
+pencerelerde hazırlık hatası (`.fx.tmp` dizini), taşıma hatası (`.fx`
+dizini), geri alma hatası (`.bak` koruması), başka çalışmaya ait
+`.tiles.tmp` dosyasının korunması, engel kalkınca kayıt, yeni süreçte
+yeniden açma ve 10 adımlı oynatma geçti (`scripts/studyo-koruma.py`).
+41/41 CTest ve 12 stüdyo testi (`koruma`, `kurtarma`, `kurallar`,
+`harita`, `anim`, `efekt`, `panel`, `duzen`, `ornek`, `proje`, `kalici`,
+`paket`) geçti. Windows 10 19044.7943 sanal makinesinde Mesa 26.3.2
+`llvmpipe` (Vulkan 1.4.363) ve sanal sesle `scripts/studyo-windows.cmd`
+çıkış kodu 0 ile `guard_bundle_ok atomic=5`, `guard_bundle_reopen_ok`
+ve `WINDOWS_PROJECT_OK` verdi. Fiziksel GPU, fiziksel hoparlör ve
+Windows `960×660` ayrı sınanmadı. Ani kesinti (güç kaybı) ve aynı proje
+dizinine eşzamanlı erişim sınırları [çalışma alanı belgesine](../examples/studio/README.md#kaydedilmemiş-değişiklik-koruması)
+eklendi. Kamuya açık 1.x C23 API ve dosya biçimleri korundu.
+[Yama düzeyindeki düzeltme](SURUMLER.md) sonraki yayına biriktirildi,
+sürüm `1.36.0` kaldı.
 
 ## Üretim hedefleri · [#96](https://github.com/bigsidechannel/mathot/issues/96)
 
 [Geçiş planı](EDITOR_HEDEFLERI.md) sekiz aşamayı ve koşullu 3B
-deneylerini tanımlar. Öncelik #95. Varlık rafındaki ipucu ile sekmelerin
-çakışması [#97](https://github.com/bigsidechannel/mathot/issues/97)
-ile izleniyor. #54 komut satırından paketlemeyi doğruladı. Editörden
+deneylerini tanımlar. #95 tamamlandı; sırada [#97](https://github.com/bigsidechannel/mathot/issues/97)
+var. #54 komut satırından paketlemeyi doğruladı. Editörden
 tek işlemle paketleme ve #73 dış kullanıcı oturumu açık. Plan değişikliği
 çalışma zamanını etkilemediği için [sürüm](SURUMLER.md) 1.36.0 kaldı.
 

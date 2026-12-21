@@ -1,5 +1,14 @@
 # Tekrarı önleme
 
+- #95 sırasında beş sahne dosyası (`.mtscene`, `.tiles`, `.rules`, `.anim`,
+  `.fx`) sırayla hedefe taşındığından son dosyada oluşan yazma engeli
+  önceki dosyaları değiştirilmiş bırakıyordu. Tüm dosyaları önce ayrı
+  geçici yollara yazıp (`wbx`, başkasının `.tmp` dosyasına dokunmadan)
+  ardından yedekleyerek taşıyan ve hatada geri alan `studio_save_bundle`
+  eklendi; geri alma hatasında kurtarılabilir `.bak` kopyaları korunur.
+  İki boyutlu Linux (`scripts/studyo-koruma.py`) ve Windows 10 VM
+  (`scripts/studyo-windows.cmd`) kontrolleri regresyon kontrolüdür.
+
 - #94 sırasında zaman çizelgesi ve efektler kayıt karşılaştırmasının
   dışında kalıyor, yazma sonucu denetlenmiyordu. Her kalıcı alanı tek
   başına değiştir. Geçici oynatma durumunu dışarıda tut. Her yan dosyayı

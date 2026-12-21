@@ -15,11 +15,15 @@ if exist mathot_device_test.exe (
 )
 mathot-editor.exe --test-guard "%run%\a" "%run%\b" >"%run%\guard.log" 2>&1
 if errorlevel 1 goto fail
+findstr /x /l /c:"guard_bundle_ok atomic=5" "%run%\guard.log" || goto fail
 findstr /x /l /c:"guard_ok rules=protected" "%run%\guard.log" || goto fail
 mathot-editor.exe --test-guard-reopen "%run%\b\project.mtproj" >"%run%\guard-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"guard_settings_ok frames=2 life=600 volume=0.700" "%run%\guard-reopen.log" || goto fail
 findstr /x /l /c:"guard_tiles_ok bg=1 fg=1 col=1" "%run%\guard-reopen.log" || goto fail
+mathot-editor.exe --test-guard-reopen "%run%\a\project.mtproj" >"%run%\guard-reopen-a.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"guard_bundle_reopen_ok nodes=2 col=1 rules=2 frames=1 life=600 play=ok" "%run%\guard-reopen-a.log" || goto fail
 set "option="
 set "score=10"
 set "expected=max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"

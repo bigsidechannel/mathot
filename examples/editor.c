@@ -368,61 +368,34 @@ static bool tile_paint_cell(Studio *s, MtVec2 world_pos) {
   return true;
 }
 
-static bool save_settings(Studio *s, const char *path) {
-  if (!studio_anim_save(&s->timeline, path)) {
-    studio_status(s, "Animasyon kaydedilemedi. Düzenleme açık bırakıldı.");
-    return false;
-  }
-  if (!studio_fx_save(&s->fx, path)) {
-    studio_status(s, "Efektler kaydedilemedi. Düzenleme açık bırakıldı.");
-    return false;
-  }
-  return true;
-}
-
 static bool save_current(Studio *s) {
-  if (s->has_project) {
-    if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS ||
-        !studio_tiles_save(&s->tiles, s->scene_path) ||
-        !studio_rules_save(s->studio_rules, s->studio_rule_count,
-                           s->scene_path)) {
-      studio_status(s,
-                    "Proje sahnesi kaydedilemedi. Düzenleme açık bırakıldı.");
-      return false;
-    }
-    if (!save_settings(s, s->scene_path))
-      return false;
-    s->opened = true;
-    mark_clean(s);
-    studio_autosave_discard(s);
-    studio_status(s, "Proje sahnesi kaydedildi.");
-    return true;
-  }
-  if (!s->opened && SDL_GetPathInfo(s->app.save_path, NULL)) {
+  const char *target = s->has_project ? s->scene_path : s->app.save_path;
+  if (!s->has_project && !s->opened && SDL_GetPathInfo(target, NULL)) {
     studio_status(
         s,
         "Kayıt zaten var. Önce L ile açın veya dosyayı başka klasöre taşıyın.");
     return false;
   }
-  if (mt_editor_app_command(&s->app, MT_ECMD_SAVE_SCENE) != MT_SUCCESS) {
+  const StudioSaveStatus st = studio_save_bundle(s, target);
+  if (st == STUDIO_SAVE_ROLLBACK_FAILED) {
+    studio_status(s, "Sahne kaydedilemedi ve geri alma tamamlanamadı. "
+                     "Kurtarılabilir yedek (.bak) kopyalar korundu.");
+    return false;
+  }
+  if (st != STUDIO_SAVE_OK) {
     studio_status(
-        s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
+        s, s->has_project
+               ? "Proje sahnesi kaydedilemedi. Önceki kayıt ve düzenleme "
+                 "korundu."
+               : "Sahne kaydedilemedi. Önceki kayıt ve düzenleme korundu.");
     return false;
   }
   s->opened = true;
-  if (!studio_rules_save(s->studio_rules, s->studio_rule_count,
-                         s->app.save_path)) {
-    studio_status(s, "Kurallar kaydedilemedi. Düzenleme açık bırakıldı.");
-    return false;
-  }
-  if (!studio_tiles_save(&s->tiles, s->app.save_path)) {
-    studio_status(s, "Karolar kaydedilemedi. Düzenleme açık bırakıldı.");
-    return false;
-  }
-  if (!save_settings(s, s->app.save_path))
-    return false;
   mark_clean(s);
-  studio_status(s, "Sahne kaydedildi.");
+  if (s->has_project)
+    studio_autosave_discard(s);
+  studio_status(s, s->has_project ? "Proje sahnesi kaydedildi."
+                                  : "Sahne kaydedildi.");
   return true;
 }
 
@@ -1636,8 +1609,10 @@ int main(int argc, char **argv) {
       argc == 4 && strcmp(argv[1], "--test-project-reopen") == 0;
   const bool guard_reopen =
       argc == 3 && strcmp(argv[1], "--test-guard-reopen") == 0;
-  const bool guard =
-      guard_reopen || (argc == 4 && strcmp(argv[1], "--test-guard") == 0);
+  const bool guard_compact =
+      argc == 4 && strcmp(argv[1], "--test-guard-compact") == 0;
+  const bool guard = guard_reopen || guard_compact ||
+                     (argc == 4 && strcmp(argv[1], "--test-guard") == 0);
   const int guard_steps = guard_reopen ? 1 : STUDIO_GUARD_STEPS;
   const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
   const bool diag_test = argc == 3 && strcmp(argv[1], "--test-diag") == 0;
@@ -1735,7 +1710,7 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact = nocode_compact ||
+  const bool compact = nocode_compact || guard_compact ||
                        (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;

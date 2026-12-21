@@ -126,22 +126,67 @@ bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy) {
   return true;
 }
 
-/* Biçim değişmeden her yazım kendi geçici dosyasında tamamlanır. */
+/* Biçim değişmeden her yazım kendi geçici dosyasında tamamlanır.
+ * Başka çalışmaya ait mevcut geçici dosyalara dokunulmaz. */
 typedef struct {
   char path[1100];
-  char tmp[1110];
+  char tmp[1128];
   FILE *fp;
 } SideWriter;
+
+static bool reserve_stage_file(const char *dst, char *out_tmp, size_t out_cap,
+                               FILE **out_fp) {
+  if (!dst || !dst[0] || !out_tmp || out_cap < 16)
+    return false;
+  char base[1128];
+  if (SDL_snprintf(base, sizeof(base), "%s.tmp", dst) >= (int)sizeof(base))
+    return false;
+  SDL_PathInfo info;
+  if (SDL_GetPathInfo(base, &info) && info.type == SDL_PATHTYPE_DIRECTORY)
+    return false;
+  for (int attempt = 0; attempt <= 32; ++attempt) {
+    const int n = attempt == 0 ? SDL_snprintf(out_tmp, out_cap, "%s", base)
+                               : SDL_snprintf(out_tmp, out_cap, "%s.%d", base,
+                                              attempt - 1);
+    if (n < 0 || (size_t)n >= out_cap)
+      return false;
+    if (out_fp) {
+      FILE *fp = fopen(out_tmp, "wbx");
+      if (fp) {
+        *out_fp = fp;
+        return true;
+      }
+      if (errno != EEXIST)
+        return false;
+    } else {
+      if (!SDL_GetPathInfo(out_tmp, &info))
+        return true;
+      if (attempt == 0 && info.type == SDL_PATHTYPE_DIRECTORY)
+        return false;
+    }
+  }
+  return false;
+}
+
+static bool pick_backup_path(const char *dst, char *out_bak, size_t out_cap) {
+  for (int attempt = 0; attempt <= 32; ++attempt) {
+    const int n = attempt == 0 ? SDL_snprintf(out_bak, out_cap, "%s.bak", dst)
+                               : SDL_snprintf(out_bak, out_cap, "%s.bak.%d",
+                                              dst, attempt - 1);
+    if (n < 0 || (size_t)n >= out_cap)
+      return false;
+    if (!SDL_GetPathInfo(out_bak, NULL))
+      return true;
+  }
+  return false;
+}
 
 static bool begin_side(SideWriter *out, const char *scene, const char *suffix) {
   if (!scene || !scene[0] ||
       SDL_snprintf(out->path, sizeof(out->path), "%s%s", scene, suffix) >=
-          (int)sizeof(out->path) ||
-      SDL_snprintf(out->tmp, sizeof(out->tmp), "%s.tmp", out->path) >=
-          (int)sizeof(out->tmp))
+          (int)sizeof(out->path))
     return false;
-  out->fp = fopen(out->tmp, "wbx");
-  return out->fp != NULL;
+  return reserve_stage_file(out->path, out->tmp, sizeof(out->tmp), &out->fp);
 }
 
 static bool finish_side(SideWriter *out, bool written) {
@@ -205,6 +250,19 @@ static bool finish_read(FILE *fp) {
   return fclose(fp) == 0 && complete;
 }
 
+static bool write_anim_fp(const MtEditorTimeline *tl, FILE *fp) {
+  MtAnimClip clip;
+  if (!tl || tl->count > MT_TIMELINE_MAX_FRAMES ||
+      (tl->count && mt_editor_timeline_clip(tl, &clip) != MT_SUCCESS))
+    return false;
+  bool written = fprintf(fp, "mathot-anim-v1\nmode=%d\ncount=%zu\n",
+                         (int)tl->mode, tl->count) >= 0;
+  for (size_t i = 0; written && i < tl->count; ++i)
+    written = fprintf(fp, "frame %u %llu\n", tl->frames[i].frame_index,
+                      (unsigned long long)tl->frames[i].duration_ns) >= 0;
+  return written;
+}
+
 bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path) {
   SideWriter out;
   MtAnimClip clip;
@@ -212,12 +270,7 @@ bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path) {
       (tl->count && mt_editor_timeline_clip(tl, &clip) != MT_SUCCESS) ||
       !begin_side(&out, scene_path, ".anim"))
     return false;
-  bool written = fprintf(out.fp, "mathot-anim-v1\nmode=%d\ncount=%zu\n",
-                         (int)tl->mode, tl->count) >= 0;
-  for (size_t i = 0; written && i < tl->count; ++i)
-    written = fprintf(out.fp, "frame %u %llu\n", tl->frames[i].frame_index,
-                      (unsigned long long)tl->frames[i].duration_ns) >= 0;
-  return finish_side(&out, written);
+  return finish_side(&out, write_anim_fp(tl, out.fp));
 }
 
 int studio_anim_load(MtEditorTimeline *tl, const char *scene_path) {
@@ -268,29 +321,26 @@ void studio_tiles_sync(Studio *s) {
   }
 }
 
-bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
-  if (!t || !scene_path || !scene_path[0])
+static bool write_tiles_fp(const TileSnap *t, FILE *fp) {
+  if (!t)
     return false;
-  char path[1100], tmp[1110];
-  if (SDL_snprintf(path, sizeof(path), "%s.tiles", scene_path) >=
-          (int)sizeof(path) ||
-      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+  if (fprintf(fp, "mathot-tiles-v1\n") < 0)
     return false;
-  FILE *fp = fopen(tmp, "wbx");
-  if (!fp)
-    return false;
-  fprintf(fp, "mathot-tiles-v1\n");
   for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
-    if (t->bg[i] || t->fg[i] || t->col[i])
-      fprintf(fp, "cell %d %u %u %u\n", i, (unsigned)t->bg[i],
-              (unsigned)t->fg[i], (unsigned)t->col[i]);
+    if (t->bg[i] || t->fg[i] || t->col[i]) {
+      if (fprintf(fp, "cell %d %u %u %u\n", i, (unsigned)t->bg[i],
+                  (unsigned)t->fg[i], (unsigned)t->col[i]) < 0)
+        return false;
+    }
   }
-  const bool written = !ferror(fp);
-  const bool closed = fclose(fp) == 0;
-  const bool ok = written && closed && SDL_RenamePath(tmp, path);
-  if (!ok)
-    (void)remove(tmp);
-  return ok;
+  return true;
+}
+
+bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
+  SideWriter out;
+  if (!t || !begin_side(&out, scene_path, ".tiles"))
+    return false;
+  return finish_side(&out, write_tiles_fp(t, out.fp));
 }
 
 /* Dönüş: 1 = yüklendi, 0 = dosya yok, -1 = desteklenmeyen sürüm veya bozuk. */
@@ -325,16 +375,19 @@ int studio_tiles_load(TileSnap *t, const char *scene_path) {
   return 1;
 }
 
+static bool write_fx_fp(const SceneEffects *fx, FILE *fp) {
+  return fx &&
+         fprintf(fp,
+                 "mathot-fx-v1\nlife_ms=%u\nvolume=%.3f\nhud_h=%d\nhud_v=%d\n",
+                 fx->particle_life_ms, (double)fx->audio_volume, (int)fx->hud_h,
+                 (int)fx->hud_v) >= 0;
+}
+
 bool studio_fx_save(const SceneEffects *fx, const char *scene_path) {
   SideWriter out;
   if (!fx || !begin_side(&out, scene_path, ".fx"))
     return false;
-  const bool written =
-      fprintf(out.fp,
-              "mathot-fx-v1\nlife_ms=%u\nvolume=%.3f\nhud_h=%d\nhud_v=%d\n",
-              fx->particle_life_ms, (double)fx->audio_volume, (int)fx->hud_h,
-              (int)fx->hud_v) >= 0;
-  return finish_side(&out, written);
+  return finish_side(&out, write_fx_fp(fx, out.fp));
 }
 
 int studio_fx_load(SceneEffects *fx, const char *scene_path) {
@@ -371,15 +424,8 @@ static uint64_t rules_fnv1a(const char *data, size_t len) {
   return h;
 }
 
-bool studio_rules_save(const StudioRule *rules, int count,
-                       const char *scene_path) {
-  if (!rules || count < 0 || count > STUDIO_RULES_MAX || !scene_path ||
-      !scene_path[0])
-    return false;
-  char path[1100], tmp[1110];
-  if (SDL_snprintf(path, sizeof(path), "%s.rules", scene_path) >=
-          (int)sizeof(path) ||
-      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+static bool write_rules_fp(const StudioRule *rules, int count, FILE *fp) {
+  if (!rules || count < 0 || count > STUDIO_RULES_MAX)
     return false;
   char body[8192];
   size_t pos = 0;
@@ -396,16 +442,137 @@ bool studio_rules_save(const StudioRule *rules, int count,
     pos += (size_t)n;
   }
   const uint64_t sum = rules_fnv1a(body, pos);
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+  return fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s",
+                 (unsigned long long)sum, body) >= 0;
+}
+
+bool studio_rules_save(const StudioRule *rules, int count,
+                       const char *scene_path) {
+  SideWriter out;
+  if (!rules || count < 0 || count > STUDIO_RULES_MAX ||
+      !begin_side(&out, scene_path, ".rules"))
     return false;
-  const bool written = fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s",
-                               (unsigned long long)sum, body) >= 0;
-  const bool closed = fclose(fp) == 0;
-  const bool ok = written && closed && SDL_RenamePath(tmp, path);
-  if (!ok)
-    (void)remove(tmp);
-  return ok;
+  return finish_side(&out, write_rules_fp(rules, count, out.fp));
+}
+
+/* Beş sahne dosyasını önce ayrı geçici yollara yazar, ardından hedefe taşır.
+ * Taşımada hata oluşursa taşınan dosyalar yedekten geri alınır. */
+StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
+  if (!s || !scene_path || !scene_path[0])
+    return STUDIO_SAVE_FAILED;
+  static const char *const suffixes[5] = {"", ".tiles", ".rules", ".anim",
+                                          ".fx"};
+  char dst[5][1100];
+  char stage[5][1128];
+  char bak[5][1128];
+  bool staged[5] = {false};
+  bool had_orig[5] = {false};
+  bool backed_up[5] = {false};
+  bool committed[5] = {false};
+
+  for (int i = 0; i < 5; ++i) {
+    if (SDL_snprintf(dst[i], sizeof(dst[i]), "%s%s", scene_path, suffixes[i]) >=
+        (int)sizeof(dst[i]))
+      return STUDIO_SAVE_FAILED;
+  }
+
+  /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
+  bool stage_ok =
+      reserve_stage_file(dst[0], stage[0], sizeof(stage[0]), NULL) &&
+      mt_editor_scene_save(&s->app.scene, stage[0]) == MT_SUCCESS;
+  if (stage_ok)
+    staged[0] = true;
+
+  for (int i = 1; stage_ok && i < 5; ++i) {
+    FILE *fp = NULL;
+    if (!reserve_stage_file(dst[i], stage[i], sizeof(stage[i]), &fp)) {
+      stage_ok = false;
+      break;
+    }
+    staged[i] = true;
+    bool written = false;
+    if (i == 1)
+      written = write_tiles_fp(&s->tiles, fp);
+    else if (i == 2)
+      written = write_rules_fp(s->studio_rules, s->studio_rule_count, fp);
+    else if (i == 3)
+      written = write_anim_fp(&s->timeline, fp);
+    else
+      written = write_fx_fp(&s->fx, fp);
+    const bool valid = written && !ferror(fp);
+    const bool closed = fclose(fp) == 0;
+    if (!valid || !closed)
+      stage_ok = false;
+  }
+
+  if (!stage_ok) {
+    for (int i = 0; i < 5; ++i)
+      if (staged[i])
+        (void)SDL_RemovePath(stage[i]);
+    return STUDIO_SAVE_FAILED;
+  }
+
+  /* 2. Hedefe taşıma: mevcut dosyaları yedekleyip yenilerini yerleştir. */
+  bool commit_ok = true;
+  for (int i = 0; i < 5; ++i) {
+    SDL_PathInfo info;
+    const bool exists = SDL_GetPathInfo(dst[i], &info);
+    if (exists && info.type != SDL_PATHTYPE_FILE) {
+      commit_ok = false;
+      break;
+    }
+    had_orig[i] = exists;
+    if (s->save_fail_commit == i + 1) {
+      commit_ok = false;
+      break;
+    }
+    if (had_orig[i]) {
+      if (!pick_backup_path(dst[i], bak[i], sizeof(bak[i])) ||
+          !SDL_RenamePath(dst[i], bak[i])) {
+        commit_ok = false;
+        break;
+      }
+      backed_up[i] = true;
+    }
+    if (!SDL_RenamePath(stage[i], dst[i])) {
+      commit_ok = false;
+      break;
+    }
+    staged[i] = false;
+    committed[i] = true;
+  }
+
+  if (commit_ok) {
+    for (int i = 0; i < 5; ++i)
+      if (backed_up[i])
+        (void)SDL_RemovePath(bak[i]);
+    return STUDIO_SAVE_OK;
+  }
+
+  /* 3. Geri alma: taşınmamış geçicileri sil, önceki dosyaları geri koy. */
+  for (int i = 0; i < 5; ++i)
+    if (staged[i])
+      (void)SDL_RemovePath(stage[i]);
+
+  bool rollback_ok = true;
+  for (int i = 4; i >= 0; --i) {
+    if (!committed[i] && !backed_up[i])
+      continue;
+    if (s->save_fail_rollback == i + 1) {
+      rollback_ok = false;
+      continue;
+    }
+    if (backed_up[i]) {
+      if (SDL_RenamePath(bak[i], dst[i]))
+        backed_up[i] = false;
+      else
+        rollback_ok = false;
+    } else if (committed[i] && !had_orig[i]) {
+      if (!SDL_RemovePath(dst[i]))
+        rollback_ok = false;
+    }
+  }
+  return rollback_ok ? STUDIO_SAVE_FAILED : STUDIO_SAVE_ROLLBACK_FAILED;
 }
 
 /* Dönüş: 1 = yüklendi, 0 = dosya yok, -1 = desteklenmeyen sürüm veya bozuk. */

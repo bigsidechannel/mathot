@@ -315,9 +315,27 @@ python3 scripts/studyo-koruma.py build-gpu/mathot-editor
 süre kuralı ekler. Kapatmayı iptal eder, diğer projeye geçerken kaydeder
 ve geri döner. Geçici alanları ve zaman aralığını doğrudan değiştirerek
 karşılaştırmayı sınar. Temizleme sonrasında `.rules.tmp` yolunu bir
-dizinle engeller. Kaydet başarısız olunca önceki kural dosyasının hâlâ
-okunduğunu ve düzenlemenin açık kaldığını denetler. Bu sınama birden çok
-dosyanın tek işlemde kaydedildiğini kanıtlamaz.
+dizinle engeller.
+
+#95 ile beş sahne dosyası (`.mtscene`, `.tiles`, `.rules`, `.anim`, `.fx`)
+`studio_save_bundle` üzerinden iki aşamalı kaydedilir: önce tümü hedefe
+dokunmadan ayrı geçici dosyalara (`wbx`, başka çalışmaya ait mevcut `.tmp`
+dosyalarına dokunmadan) yazılır; hazırlık 5/5 geçince mevcut hedefler
+benzersiz `.bak` yollarına yedeklenip yeni dosyalar `SDL_RenamePath` ile
+yerleştirilir. Hazırlıkta veya taşımada hata oluşursa önceki beş dosya
+bayt bayt korunur, başlangıçta bulunmayan yan dosyalar silinir ve düzenleme
+kirli (`dirty`) kalır. Geri alma da başarısız olursa kurtarılabilir `.bak`
+kopyaları silinmeden bırakılır ve durum çubuğunda bildirilir.
+
+**Kesinti ve eşzamanlı erişim sınırları:** İşletim sistemi birden çok dosya
+üzerinde tek çekirdek işlemi (multi-file transaction) ve proje dizini kilidi
+sunmaz. Taşıma sırasında güç kesintisi veya ani süreç sonlanması olursa
+kalan `.bak` dosyalarından önceki kayıt elle geri yüklenebilir; aynı proje
+dizinine eşzamanlı kaydeden iki ayrı editör süreci desteklenmez.
+
+Windows betiğinde `guard_bundle_ok atomic=5` ve
+`guard_bundle_reopen_ok nodes=2 col=1 rules=2 frames=1 life=600 play=ok`
+satırları bu kontrolün sonucudur.
 
 Karo deneyi arka ve ön planı aynı hücreye boyar. Çarpışmayı ekleyip
 `.tiles.tmp` yolunu bir dizinle engeller. Eski iki katmanı diskten

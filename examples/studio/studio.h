@@ -170,6 +170,7 @@ typedef struct {
   MtVec2 mouse, grab;
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
   bool has_project, quit_now, has_recovery;
+  int save_fail_commit, save_fail_rollback;
   uint64_t saved_hash;
   uint64_t tick_remainder_ns;
   PendingAction pending;
@@ -248,9 +249,18 @@ bool studio_check_project_flow(Studio *s, int step, char **args);
 bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
 enum {
   STUDIO_GUARD_SCENE_STEPS = 42,
-  STUDIO_GUARD_STEPS = STUDIO_GUARD_SCENE_STEPS + 23
+  STUDIO_GUARD_SETTINGS_STEPS = 23,
+  STUDIO_GUARD_BUNDLE_STEPS = 11,
+  STUDIO_GUARD_STEPS = STUDIO_GUARD_SCENE_STEPS + STUDIO_GUARD_SETTINGS_STEPS +
+      STUDIO_GUARD_BUNDLE_STEPS
 };
-bool studio_check_guard_reopen(const Studio *s);
+typedef enum {
+  STUDIO_SAVE_OK = 0,
+  STUDIO_SAVE_FAILED = 1,
+  STUDIO_SAVE_ROLLBACK_FAILED = 2
+} StudioSaveStatus;
+StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path);
+bool studio_check_guard_reopen(Studio *s);
 bool studio_check_guard(Studio *s, int step, char **args);
 bool studio_check_preview(Studio *s, int step, const char *wav_path);
 bool studio_check_diag(Studio *s, int step, const char *secret_token);
