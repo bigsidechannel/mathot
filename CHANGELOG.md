@@ -2,11 +2,28 @@
 
 ## Yayımlanmamış
 
+## 1.38.0 — 2026-12-21
+
+Geriye uyumlu 2D editör üretim kısayolları ve iki sahneli bağımsız
+paketleme doğrulaması eklendiği için 1.x sözleşmesine göre orta sürüm
+artırıldı. 1.x C23 genel API ve tüm dosya biçimleri korundu.
+
+Doğrulanan ortamlar: Fedora 45 (X11 + başsız Mutter Wayland, Vulkan
+`llvmpipe`, sanal ses), Windows 10 19044.7943 sanal makinesi (Mesa
+26.3.2 `llvmpipe`, Vulkan 1.4.363, sanal ses) ve GitHub Actions
+(`ubuntu-24.04` + `windows-2022`, debug/release/asan/ubsan/clang-tidy).
+Açık sınırlar: fiziksel GPU/hoparlör ve dış insan kullanıcı oturumu
+(#73) ayrı doğrulama bekler.
+
 - Seçili nesnenin dönüş açısını ve ölçeğini `0` tuşuyla sıfırlama
   (`Ctrl+Z`/`Ctrl+Y` ve kaydetme uyumlu) eklendi (#112).
 
 - Seçili nesne için `H` görünürlük açma/kapama ve `R` / `Shift+R` ±15°
   döndürme kısayolları (`Ctrl+Z`/`Ctrl+Y` ve kaydetme uyumlu) eklendi (#111).
+
+- Boş projeden iki sahneli ve alt klasör varlıklı oyunun editörden tek
+  tıkla paketlenip temiz dizine taşınması ve bağımsız oyuncuda ikinci
+  sahneye geçişi doğrulandı (#110).
 
 - Seçili nesnenin sahne içi çizim sırasını `Alt+Yukarı` / `Alt+Aşağı`
   kısayollarıyla öne veya arkaya alma (`Ctrl+Z`/`Ctrl+Y` ve kaydetme
