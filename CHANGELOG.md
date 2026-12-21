@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- İki sahneli Prefab paylaşımı (`main.mtscene` + `scene2.mtscene`), boş
+  sahnede/seçimsiz durumda Özellikler panelinden `+Prefab` ve `Yay`
+  erişimi ile kopuk prefab yayımında `Tanı` sekmesinin otomatik açılıp
+  tek tıkla (`DIAG_JUMP`) ilgili nesneye atlaması eklendi (#130).
+
 - Gerçek editörde `F4` kısayolu ve `Kural` sekmesindeki `İzle` düğmesiyle
   canlı kural izleyici (son 8 kural tetiklemesinde adım numarası ve
   önce/sonra değer özeti, izleme açık/kapalı tam eşlik, `studio_dirty`

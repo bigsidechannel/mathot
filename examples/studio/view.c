@@ -560,6 +560,15 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   box(s, area(r.x, y + 44, r.width, 1), LINE);
   if (s->app.selected >= scene->count) {
     label(s, x, y + 80, 0, DIM, "Bir nesne seçin", w);
+    if (!s->app.playing && s->has_project) {
+      float py = y + 112;
+      if (s->last_prefab_path[0]) {
+        button(s, area(x, py, w, 28), PREFAB_PLACE, 0, -1, "+Prefab", false);
+        py += 36;
+      }
+      if (s->prefab_ref_count > 0)
+        button(s, area(x, py, w, 28), PREFAB_SYNC, 0, -1, "Yay", false);
+    }
     return;
   }
   const MtEditorNode *n = &scene->nodes[s->app.selected];

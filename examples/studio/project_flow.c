@@ -1094,8 +1094,40 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
       if (fabsf(s->app.scene.nodes[1].transform.scale.x - 2.4f) > 0.02f ||
           fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f)
         return false;
+      return studio_test_key(SDLK_S);
+    case 5:
+      if (studio_dirty(s))
+        return false;
+      return studio_test_click(s, SCENE_NEXT, 0);
+    case 6:
+      if (s->app.scene.count != 1 || s->prefab_ref_count != 1 ||
+          fabsf(s->app.scene.nodes[0].transform.scale.x - 1.8f) > 0.02f)
+        return false;
+      return studio_test_click(s, PREFAB_SYNC, 0);
+    case 7: {
+      if (fabsf(s->app.scene.nodes[0].transform.scale.x - 2.4f) > 0.02f ||
+          fabsf(s->app.scene.nodes[0].transform.scale.y - 1.6f) > 0.02f)
+        return false;
+      char full[1200];
+      if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
+                       s->prefab_refs[0].prefab_path) >= (int)sizeof(full) ||
+          !SDL_RemovePath(full))
+        return false;
+      s->app.selected = SIZE_MAX;
+      return studio_test_click(s, PREFAB_SYNC, 0);
+    }
+    case 8:
+      if (s->filter != 3 || s->diag_count <= 0 ||
+          s->diags[s->diag_count - 1].node_id != s->app.scene.nodes[0].id ||
+          SDL_strstr(s->diags[s->diag_count - 1].message, "Kopuk prefab:") ==
+              NULL)
+        return false;
+      return studio_test_click(s, DIAG_JUMP, s->diag_count - 1);
+    case 9:
+      if (s->app.selected != 0)
+        return false;
       puts("prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 "
-           "redo=1");
+           "redo=1 s2_sync=2.40 broken_jump=1");
       fflush(stdout);
       return true;
     default:
@@ -1179,8 +1211,22 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
   case 11:
     if (studio_dirty(s) || s->app.scene.count != 3 || s->prefab_ref_count != 2)
       return false;
+    return studio_test_click(s, SCENE_NEW, 0);
+  case 12:
+    if (s->app.scene.count != 0 || s->prefab_ref_count != 0 ||
+        !s->last_prefab_path[0])
+      return false;
+    return studio_test_click(s, PREFAB_PLACE, 0);
+  case 13:
+    if (s->app.scene.count != 1 || s->prefab_ref_count != 1 ||
+        fabsf(s->app.scene.nodes[0].transform.scale.x - 1.8f) > 0.02f)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 14:
+    if (studio_dirty(s) || s->app.scene.count != 1 || s->prefab_ref_count != 1)
+      return false;
     puts("prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 "
-         "redo=1 atomic=1");
+         "redo=1 atomic=1 s2=1");
     fflush(stdout);
     return true;
   default:

@@ -1635,12 +1635,14 @@ static void sync_prefabs_cmd(Studio *s) {
   const int errs = studio_prefab_sync(s);
   if (studio_edit_hash(s) != before)
     (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  if (errs > 0)
+  if (errs > 0) {
+    s->filter = 3;
     SDL_snprintf(s->app.status, sizeof(s->app.status),
                  "Prefab yayımında %d hata oluştu (Tanı sekmesine bakın).",
                  errs);
-  else
+  } else {
     studio_status(s, "Prefab değişiklikleri sahneye yayıldı.");
+  }
 }
 
 static void align_selected_cmd(Studio *s, int mode) {
@@ -3407,7 +3409,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (prefab_ui_test && ok) {
-      const int lim = prefab_ui_reopen ? 5 : 12;
+      const int lim = prefab_ui_reopen ? 10 : 15;
       ok = studio_check_prefab_ui(&s, frames, argv + 2, prefab_ui_reopen);
       if (!ok)
         SDL_SetError("Prefab arayüz adımı %d başarısız", frames);

@@ -6,11 +6,34 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#129 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
-Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
-oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
-3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
-gerektirir).
+#95, #97–#130 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
+Latest olarak yayımlandı. Kalan açık sınırlar: #124–#130 için Windows CI
+doğrulaması ve sonraki küçük sürüm yayını, #73 dış insan kullanıcı oturumu
+(katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni 3B editör
+veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı gerektirir).
+
+## İki sahneli Prefab paylaşımı, boş sahnede +Prefab ve kopuk prefab tanı atlaması · [#130](https://github.com/bigsidechannel/mathot/issues/130)
+
+Özellikler panelinde seçili nesne yokken (örneğin `+Sahne` ile açılan
+boş ikinci sahnede) açık projede kayıtlı prefab varsa `+Prefab`
+(`PREFAB_PLACE`) ve bağlı prefab varsa `Yay` (`PREFAB_SYNC`) düğmeleri
+erişilebilir hâle getirildi. `PREFAB_SYNC` sırasında kopuk prefab veya
+döngü hatası oluştuğunda `Tanı` sekmesi (`s->filter = 3`) otomatik açılır
+ve kullanıcı satıra tıklayarak (`DIAG_JUMP`) doğrudan ilgili nesneye
+gidebilir.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-prefab-ui.py` (`prefab_ui_ok
+saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1 s2=1
+| prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1
+s2_sync=2.40 broken_jump=1`), `studyo-prefab.py`, `studyo-tani.py`,
+`studyo-coklu-sahne.py`, `studyo-panel.py`, `studyo-koruma.py` ve 70/70
+CTest (`-E renderer.present`) geçti. `scripts/studyo-windows.cmd`
+güncellendi; Windows CI, fiziksel Windows GPU ve fiziksel hoparlör bu
+adımda ayrı sınanmadı. 1.x C23 API ve dosya biçimleri korundu; [geriye
+uyumlu editör iyileştirmesi](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.40.0` kaldı.
 
 ## Gerçek editörde canlı kural izleyici (F4 / İzle) · [#129](https://github.com/bigsidechannel/mathot/issues/129)
 

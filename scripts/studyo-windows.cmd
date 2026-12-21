@@ -126,10 +126,10 @@ if errorlevel 1 goto fail
 findstr /x /l /c:"rule_trace_ui_ok parity=1 move=1 score=1 step=1 clean=1" "%run%\rule-trace-ui.log" || goto fail
 mathot-editor.exe --test-prefab-ui "%run%\prefab-ui" >"%run%\prefab-ui.log" 2>&1
 if errorlevel 1 goto fail
-findstr /x /l /c:"prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1" "%run%\prefab-ui.log" || goto fail
+findstr /x /l /c:"prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1 s2=1" "%run%\prefab-ui.log" || goto fail
 mathot-editor.exe --test-prefab-ui-reopen "%run%\prefab-ui\project.mtproj" >"%run%\prefab-ui-reopen.log" 2>&1
 if errorlevel 1 goto fail
-findstr /x /l /c:"prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1" "%run%\prefab-ui-reopen.log" || goto fail
+findstr /x /l /c:"prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1 s2_sync=2.40 broken_jump=1" "%run%\prefab-ui-reopen.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0
