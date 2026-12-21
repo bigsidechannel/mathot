@@ -6,11 +6,27 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100 ve #101 tamamlandı. `1148450` için GitHub
-Actions CI (`50829995654`) 8/8 geçti. Sırada #96 üretim akışının
-kalan hedefleri (aynı commit'te performans ölçümü ve mevcut 3B
-modüllerle ilk seçme/taşıma deneyi; #73 dış kullanıcı oturumu insan
-katılımcı bekler) var.
+#95, #97, #98, #99, #100, #101 ve #102 tamamlandı. #96 üretim akışının
+teknik maddeleri Linux, Windows 10 VM ve 8/8 CI ile doğrulandı; #73 dış
+insan kullanıcı oturumu katılımcı bekler. Sırada yeni 2D editör üretim
+iyileştirmeleri (çoklu sahne seçimi/geçişi, kural geri alma/yineleme ve
+yeni küçük sürüm hazırlığı) var.
+
+## 3B ışınla seçme ve taşıma deneyi · [#102](https://github.com/bigsidechannel/mathot/issues/102)
+
+Yeni mimari veya dosya biçimi eklemeden mevcut `math3`, `scene3` ve
+`physics3` modülleriyle [tests/pick3d.c](../tests/pick3d.c) (`core3d.pick3d`)
+eklendi. Örtüşen iki küpte (`ArkaKup` `z=-3`, `OnKup` `z=0`) ışın
+sorgusu (`mt_raycast_aabb3`) ekleme sırasından bağımsız olarak öndeki
+küpü (`distance=4.5`) seçer; öndeki küp kenara taşındığında arka küpü
+(`distance=7.5`) seçer; dönüşüm geri alınınca öndeki küp tekrar seçilir;
+kamera yaklaştırılıp döndürüldüğünde dünya matrisi ve mesafe (`2.0`)
+doğrulanır (`pick3d_ok front=1 back=0 undo=1 near_dist=2.00`).
+
+Fedora 45 üzerinde 42/42 CTest geçti; 2D testleri, 1.x C23 API ve dosya
+biçimleri korundu. Yeni test `CMakeLists.txt` üzerinden grafik kapalı
+Linux/Windows CI profillerinde de çalışır. Yalnız test eklendiği için
+[sürüm](SURUMLER.md) `1.36.0` kaldı.
 
 ## Sahne ağacı araması · [#101](https://github.com/bigsidechannel/mathot/issues/101)
 
