@@ -6,10 +6,10 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#116 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
-etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
-biriken `#114`–`#116` iyileştirmeleri için `v1.39.0` sürümü veya yeni
-2D üretim hedefleri var.
+#95, #97–#116 tamamlandı; `a2b26e2` için GitHub Actions CI (`50867508856`)
+8/8 geçti ve biriken geriye uyumlu editör iyileştirmeleri için `v1.39.0`
+sürümü kesildi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
+yeni 2D üretim ve kararlılık hedefleri var.
 
 ## Eksik görsel bağlantısını tek tıkla yeniden bağlama · [#116](https://github.com/bigsidechannel/mathot/issues/116)
 

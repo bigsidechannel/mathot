@@ -2,12 +2,32 @@
 
 ## Yayımlanmamış
 
+## 1.39.0 — 2026-12-21
+
+Geriye uyumlu 2D editör hata göstergeleri, eksik görsel onarımı,
+boşluk/Türkçe yol dağıtım doğrulaması ve 3B GLB 2.0 hiyerarşi testi
+eklendiği için 1.x sözleşmesine göre orta sürüm artırıldı. 1.x C23
+genel API ve tüm dosya biçimleri korundu.
+
+Doğrulanan ortamlar: Fedora 45 (X11 + başsız Mutter Wayland, Vulkan
+`llvmpipe`, sanal ses), Windows 10 19044.7943 sanal makinesi (Mesa
+26.3.2 `llvmpipe`, Vulkan 1.4.363, sanal ses) ve GitHub Actions
+(`ubuntu-24.04` + `windows-2022`, debug/release/asan/ubsan/clang-tidy).
+Açık sınırlar: fiziksel GPU/hoparlör ve dış insan kullanıcı oturumu
+(#73) ayrı doğrulama bekler.
+
 - Özellikler panelinde eksik veya bozuk görsel bağlantısı için `[!]`
   uyarısı ve tek tıkla `Yeniden bağla` düğmesi (`Ctrl+Z`/`Ctrl+Y` ve
   kaydetme uyumlu) eklendi (#116).
 
+- Mevcut `scene3` modülüyle 3B düğüm hiyerarşisi ve glTF 2.0 `.glb`
+  inceleme testi (`core3d.scene3_glb`) eklendi (#115).
+
 - `Kural` sekmesinde eksik kaynak, eksik hedef veya eksik WAV dosyası
   olan satırlarda renk dışı `[!]` uyarısı gösterilir (#114).
+
+- Boşluk ve Türkçe karakter içeren dizine taşınan iki sahneli bağımsız
+  oyun paketi Linux ve Windows 10 VM üzerinde doğrulandı (#113).
 
 ## 1.38.0 — 2026-12-21
 
