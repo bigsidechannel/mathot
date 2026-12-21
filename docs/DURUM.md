@@ -6,11 +6,31 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#124 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
-Latest olarak yayımlandı ve fiziksel NVIDIA GeForce RTX 5070 Laptop GPU
-üzerinde doğrulandı. Kalan açık sınırlar: #73 dış insan kullanıcı oturumu
-(katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni 3B editör
-veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı gerektirir).
+#95, #97–#125 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
+Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
+oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
+3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
+gerektirir).
+
+## Gerçek editörde Prefab kaydetme ve yerleştirme · [#125](https://github.com/bigsidechannel/mathot/issues/125)
+
+Özellikler paneline (proje açıkken, `r.height >= 620`) `Prefab yaz`
+(`PREFAB_SAVE`, `Ctrl+P`) ve `+Prefab` (`PREFAB_PLACE`, `Ctrl+Shift+P`)
+eklendi. Seçili nesne açık projenin `prefabs/<ad>.mtprefab` dosyasına
+(`mathot-prefab-v1`) kaydedilir; `+Prefab` bu şablonu yeni benzersiz
+kimlik ve `StudioPrefabRef` bağlantısıyla sahneye ekler, `Z`/`Y` geri
+alma geçmişine yazar ve oynatma sırasında engellenir.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-prefab-ui.py` (`prefab_ui_ok
+saved=1 placed=2 scale=1.80 undo=1 redo=1 | prefab_ui_reopen_ok count=2
+scale=1.80`), `scripts/studyo-prefab.py` ve 44/44 CTest geçti.
+`scripts/studyo-windows.cmd` güncellendi; Windows VM, fiziksel Windows
+GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API,
+`mathot-scene-v1` ve `mathot-prefab-v1` biçimleri korundu; [geriye
+uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme biriktirildi,
+sürüm `1.40.0` kaldı.
 
 ## Editörde F1 canlı performans HUD göstergesi ve fiziksel NVIDIA GPU doğrulaması · [#124](https://github.com/bigsidechannel/mathot/issues/124)
 

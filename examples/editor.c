@@ -1424,6 +1424,105 @@ static void toggle_node_lock(Studio *s, size_t idx) {
                         : "Nesne kilidi açıldı (Ctrl+L).");
 }
 
+static void save_selected_prefab(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında prefab kaydedilemez.");
+    return;
+  }
+  if (!s->has_project || !s->project_dir[0]) {
+    studio_status(s, "Prefab için önce bir proje açın.");
+    return;
+  }
+  const MtEditorNode *n = selection(s);
+  if (!n) {
+    studio_status(s, "Prefab kaydetmek için bir nesne seçin.");
+    return;
+  }
+  char pdir[1100];
+  if (SDL_snprintf(pdir, sizeof(pdir), "%s/prefabs", s->project_dir) >=
+      (int)sizeof(pdir))
+    return;
+  (void)SDL_CreateDirectory(pdir);
+  char slug[48];
+  size_t k = 0;
+  for (size_t i = 0; n->name[i] && k + 1 < sizeof(slug); ++i) {
+    const unsigned char c = (unsigned char)n->name[i];
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' ||
+        c == '-')
+      slug[k++] = (char)c;
+    else if (c >= 'A' && c <= 'Z')
+      slug[k++] = (char)(c + 32);
+    else if (c == ' ')
+      slug[k++] = '_';
+  }
+  if (k == 0) {
+    SDL_strlcpy(slug, "prefab", sizeof(slug));
+  } else {
+    slug[k] = '\0';
+  }
+  char rel[MT_SCENE_ASSET_PATH_MAX];
+  char full[1200];
+  if (SDL_snprintf(rel, sizeof(rel), "prefabs/%s.mtprefab", slug) >=
+          (int)sizeof(rel) ||
+      SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir, rel) >=
+          (int)sizeof(full))
+    return;
+  StudioPrefab pf = {.scale = n->transform.scale};
+  SDL_strlcpy(pf.name, n->name, sizeof(pf.name));
+  SDL_strlcpy(pf.asset, n->asset, sizeof(pf.asset));
+  if (!studio_prefab_save(&pf, full)) {
+    studio_status(s, "Prefab kaydedilemedi.");
+    return;
+  }
+  SDL_strlcpy(s->last_prefab_path, rel, sizeof(s->last_prefab_path));
+  SDL_snprintf(s->app.status, sizeof(s->app.status), "Prefab kaydedildi: %s",
+               rel);
+}
+
+static void place_last_prefab(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında prefab eklenemez.");
+    return;
+  }
+  if (!s->has_project || !s->project_dir[0] || !s->last_prefab_path[0]) {
+    studio_status(s, "Önce bir nesneyi Prefab olarak kaydedin (Ctrl+P).");
+    return;
+  }
+  char full[1200];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
+                   s->last_prefab_path) >= (int)sizeof(full))
+    return;
+  StudioPrefab pf = {0};
+  if (!studio_prefab_load(&pf, full)) {
+    studio_status(s, "Prefab dosyası okunamadı.");
+    return;
+  }
+  MtEditorNode node = {
+      .id = s->app.next_id,
+      .parent_id = 0,
+      .visible = true,
+      .transform = {.translation = {0.5f, 0.0f}, .scale = pf.scale}};
+  SDL_strlcpy(node.name, pf.name, sizeof(node.name));
+  SDL_strlcpy(node.asset, pf.asset, sizeof(node.asset));
+  if (mt_editor_scene_add(&s->app.scene, node) != MT_SUCCESS) {
+    studio_status(s, "Prefab nesnesi eklenemedi.");
+    return;
+  }
+  ++s->app.next_id;
+  s->app.selected = s->app.scene.count - 1;
+  studio_sel_clear(s);
+  if (s->prefab_ref_count < STUDIO_PREFAB_REFS_MAX) {
+    StudioPrefabRef *ref = &s->prefab_refs[s->prefab_ref_count++];
+    ref->node_id = node.id;
+    ref->override_mask = 0;
+    SDL_strlcpy(ref->prefab_path, s->last_prefab_path,
+                sizeof(ref->prefab_path));
+  }
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  SDL_snprintf(s->app.status, sizeof(s->app.status), "Prefab yerleştirildi: %s",
+               pf.name);
+}
+
 static void align_selected_cmd(Studio *s, int mode) {
   if (s->app.playing) {
     studio_status(s, "Oynatma sırasında hizalama yapılamaz.");
@@ -1514,6 +1613,12 @@ static void activate(Studio *s, Hit h) {
     break;
   case LOCK_NODE:
     toggle_node_lock(s, (size_t)i);
+    break;
+  case PREFAB_SAVE:
+    save_selected_prefab(s);
+    break;
+  case PREFAB_PLACE:
+    place_last_prefab(s);
     break;
   case RENAME:
     if (selection(s)) {
@@ -2207,8 +2312,14 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     command(s, MT_ECMD_TOGGLE_PLAY);
     break;
   case SDLK_P:
-    if (s->app.playing)
+    if (mods & SDL_KMOD_CTRL) {
+      if (mods & SDL_KMOD_SHIFT)
+        place_last_prefab(s);
+      else
+        save_selected_prefab(s);
+    } else if (s->app.playing) {
       activate(s, (Hit){.action = PREVIEW_PAUSE});
+    }
     break;
   case SDLK_PERIOD:
     if (s->app.playing)
@@ -2760,6 +2871,11 @@ int main(int argc, char **argv) {
       argc == 3 && strcmp(argv[1], "--test-lock-node") == 0;
   const bool perf_hud_test =
       argc == 2 && strcmp(argv[1], "--test-perf-hud") == 0;
+  const bool prefab_ui_reopen =
+      argc == 3 && strcmp(argv[1], "--test-prefab-ui-reopen") == 0;
+  const bool prefab_ui_test =
+      prefab_ui_reopen ||
+      (argc == 3 && strcmp(argv[1], "--test-prefab-ui") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2804,7 +2920,7 @@ int main(int argc, char **argv) {
     if (ok && (open_proj_cli || nocode_play || guard_reopen ||
                export_game_test || multi_scene_reopen || duplicate_reopen ||
                reorder_reopen || quick_keys_reopen || rebind_reopen ||
-               multi_ops_reopen || marquee_align_reopen))
+               multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -3141,6 +3257,14 @@ int main(int argc, char **argv) {
       if (++frames == 6)
         break;
     }
+    if (prefab_ui_test && ok) {
+      const int lim = prefab_ui_reopen ? 1 : 9;
+      ok = studio_check_prefab_ui(&s, frames, argv + 2, prefab_ui_reopen);
+      if (!ok)
+        SDL_SetError("Prefab arayüz adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -3185,6 +3309,7 @@ int main(int argc, char **argv) {
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
       (lock_node_test && frames < 7) || (perf_hud_test && frames < 6) ||
+      (prefab_ui_test && frames < (prefab_ui_reopen ? 1 : 9)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

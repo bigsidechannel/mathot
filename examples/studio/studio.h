@@ -151,7 +151,9 @@ typedef enum {
   SCENE_NEXT,
   DUPLICATE_NODE,
   REBIND_ASSET,
-  LOCK_NODE
+  LOCK_NODE,
+  PREFAB_SAVE,
+  PREFAB_PLACE
 } Action;
 
 typedef struct {
@@ -267,6 +269,7 @@ typedef struct {
   int locked_count;
   StudioPrefabRef prefab_refs[STUDIO_PREFAB_REFS_MAX];
   int prefab_ref_count;
+  char last_prefab_path[MT_SCENE_ASSET_PATH_MAX];
   StudioLayer layers[STUDIO_LAYERS_MAX];
   int layer_count;
   bool solo_active;
@@ -413,4 +416,5 @@ bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload);
 bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload);
 bool studio_check_lock_node(Studio *s, int step, char **args);
 bool studio_check_perf_hud(Studio *s, int step);
+bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload);
 #endif

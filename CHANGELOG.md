@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde seçili nesneyi `prefabs/<ad>.mtprefab` olarak kaydetme
+  (`Prefab yaz` / `Ctrl+P`) ve sahneye yeni kimlikle yerleştirme
+  (`+Prefab` / `Ctrl+Shift+P`, `Z`/`Y` geri alma ve oynatma koruması
+  uyumlu) eklendi (#125).
+
 - Editörde `F1` kısayoluyla tuval sağ üst köşesinde canlı kare süresi
   (ms), FPS ve nesne/varlık/kural sayısını gösteren performans HUD'u
   (oynatmada da çalışır, tasarımı değiştirmez) eklendi (#124).

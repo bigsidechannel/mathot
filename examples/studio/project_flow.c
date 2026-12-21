@@ -959,3 +959,65 @@ bool studio_check_perf_hud(Studio *s, int step) {
     return false;
   }
 }
+
+bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
+  if (reload) {
+    if (step == 0) {
+      if (s->app.scene.count != 2 ||
+          fabsf(s->app.scene.nodes[1].transform.scale.x - 1.8f) > 0.02f ||
+          fabsf(s->app.scene.nodes[1].transform.scale.y - 1.2f) > 0.02f)
+        return false;
+      puts("prefab_ui_reopen_ok count=2 scale=1.80");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0:
+    if (!studio_new_project(s, args[0], "PrefabUI"))
+      return false;
+    return studio_test_key(SDLK_N);
+  case 1:
+    if (s->app.scene.count != 1)
+      return false;
+    s->app.scene.nodes[0].transform.scale = (MtVec2){1.8f, 1.2f};
+    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+    return studio_test_click(s, PREFAB_SAVE, 0);
+  case 2:
+    if (!s->last_prefab_path[0])
+      return false;
+    return studio_test_click(s, PREFAB_PLACE, 0);
+  case 3:
+    if (s->app.scene.count != 2 || s->prefab_ref_count != 1 ||
+        fabsf(s->app.scene.nodes[1].transform.scale.x - 1.8f) > 0.02f ||
+        fabsf(s->app.scene.nodes[1].transform.scale.y - 1.2f) > 0.02f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 4:
+    if (s->app.scene.count != 1)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 5:
+    if (s->app.scene.count != 2)
+      return false;
+    return studio_test_key(SDLK_SPACE) &&
+           send_mod_key(SDLK_P, SDL_KMOD_CTRL | SDL_KMOD_SHIFT);
+  case 6:
+    if (!s->app.playing || s->app.scene.count != 2)
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 7:
+    if (s->app.playing)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 8:
+    if (studio_dirty(s) || s->app.scene.count != 2)
+      return false;
+    puts("prefab_ui_ok saved=1 placed=2 scale=1.80 undo=1 redo=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

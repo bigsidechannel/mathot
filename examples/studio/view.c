@@ -632,6 +632,13 @@ static void inspector(Studio *s, MtEditorScene *scene) {
     button(s, area(x, y + 496, w, 34), COMMAND, MT_ECMD_ADD_RULE, 0,
            "Puan kuralı ekle", false);
   if (r.height >= 620) {
+    if (!s->app.playing && s->has_project) {
+      const float hw = floorf((w - 6.0f) * 0.5f);
+      button(s, area(x, y + 538, hw, 28), PREFAB_SAVE, 0, -1, "Prefab yaz",
+             false);
+      button(s, area(x + hw + 6.0f, y + 538, w - hw - 6.0f, 28), PREFAB_PLACE,
+             0, -1, "+Prefab", false);
+    }
     if (s->has_project)
       button(s, area(x, y + r.height - 86, w, 34), EXPORT_GAME, 0, -1,
              "Oyunu paketle", false);
