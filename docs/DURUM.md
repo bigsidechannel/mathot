@@ -6,22 +6,25 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#130 tamamlandı; `v1.41.0` sürüm hazırlığı yapıldı. Kalan açık
-sınırlar: #73 dış insan kullanıcı oturumu (katılımcı bekler), fiziksel
-Windows GPU/hoparlör testi ve yeni 3B editör veri modeli/mimarisi veya
-koşullu yatırımlar (kullanıcı kararı gerektirir).
+#95, #97–#130 tamamlandı; [`v1.41.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.41.0)
+Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
+oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
+3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
+gerektirir).
 
-## Sürüm 1.41.0 hazırlığı
+## Sürüm 1.41.0 yayını · [`v1.41.0`](https://github.com/bigsidechannel/mathot/releases/tag/v1.41.0)
 
 #124–#130 ile eklenen geriye uyumlu 2D editör özellikleri (`F1`
 performans HUD'u, Prefab kaydetme/yerleştirme/kalıcılık/iki sahneli
 yayım/kopuk prefab tanı atlaması, `Shift+F` seçime odaklama, `F4`/`İzle`
 canlı kural izleyici) ve `.prefabs` atomik kayıt düzeltmesi (#128)
-[sürüm politikasına](SURUMLER.md) göre orta sürüm artışıyla (`1.41.0`)
-birleştirildi. `783f547` üzerinde Fedora 45 fiziksel NVIDIA GeForce RTX
-5070 Laptop GPU (`620.85.02`, Vulkan `1.4.357`) + Mesa `llvmpipe`,
-70/70 CTest, Çekirdek CI (`50907189042`, 8/8) ve Windows Server 2022
-`windows-gpu.yml` (`50907205511`, Mesa `llvmpipe`, `studyo-windows.cmd`
+[sürüm politikasına](SURUMLER.md) göre orta sürüm artışıyla (`1.41.0`,
+`d70f6e7`) yayımlandı. `d70f6e7` üzerinde Fedora 45 fiziksel NVIDIA
+GeForce RTX 5070 Laptop GPU (`620.85.02`, Vulkan `1.4.357`) + Mesa
+`llvmpipe`, 70/70 CTest, `studyo-teslim.py` (`delivery_ok
+linux_app=mathot-1.41.0-Apps-Linux-x86_64.tar.gz nocode=matched
+two_scales=ok`), Çekirdek CI (`50907855161`, 8/8) ve Windows Server 2022
+`windows-gpu.yml` (`50907857137`, Mesa `llvmpipe`, `studyo-windows.cmd`
 -> `WINDOWS_PROJECT_OK`) geçti. 1.x C23 API ve dosya biçimleri korundu.
 
 ## İki sahneli Prefab paylaşımı, boş sahnede +Prefab ve kopuk prefab tanı atlaması · [#130](https://github.com/bigsidechannel/mathot/issues/130)

@@ -1,8 +1,8 @@
 # mathot 2D editörü
 
-[1.40.0 sürümünden](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
-`mathot-1.40.0-Apps-Linux-x86_64.tar.gz` (veya Windows için
-`mathot-1.40.0-Apps-Windows-x64.zip`) arşivini yazılabilir bir dizine
+[1.41.0 sürümünden](https://github.com/bigsidechannel/mathot/releases/tag/v1.41.0)
+`mathot-1.41.0-Apps-Linux-x86_64.tar.gz` (veya Windows için
+`mathot-1.41.0-Apps-Windows-x64.zip`) arşivini yazılabilir bir dizine
 aç. Fedora x86-64 üzerinde SDL3 3.4.22 ve Vulkan 1.3 ile sınandı.
 `editor-data` dizinini ikilinin yanında tut. `./editor.sh` aynı dizinde
 çalışır. Küçük ekran için `./editor.sh --compact` kullan.
