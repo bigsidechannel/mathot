@@ -197,6 +197,22 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     pill(s, hr, FIELD);
     label(s, hr.x + 12, hr.y + 14, 1, GOLD, hud, 96);
   }
+  if (draw_grid_and_sel && !a->playing) {
+    for (size_t k = 0; k < scene->count; ++k) {
+      if (k == a->selected || !scene->nodes[k].visible ||
+          !studio_is_selected(s, scene->nodes[k].id))
+        continue;
+      MtTransform2 t = scene->nodes[k].transform;
+      MtVec2 p[4];
+      for (int i = 0; i < 4; ++i) {
+        MtVec2 q = mt_transform2_point(
+            t, (MtVec2){i == 0 || i == 3 ? -.5f : .5f, i < 2 ? .5f : -.5f});
+        p[i] = (MtVec2){ox + q.x * z, oy - q.y * z};
+      }
+      for (int i = 0; i < 4; ++i)
+        stroke(s, p[i], p[(i + 1) % 4], 2, GOLD);
+    }
+  }
   if (draw_grid_and_sel && !a->playing && a->selected < scene->count &&
       scene->nodes[a->selected].visible) {
     MtTransform2 t = scene->nodes[a->selected].transform;
@@ -404,12 +420,15 @@ static void tree(Studio *s, MtEditorScene *scene) {
       order[total++] = order[i];
   }
   char number[32];
-  if (has_filter)
+  if (s->multi_sel_count > 1)
+    SDL_snprintf(number, sizeof(number), "%d/%zu", s->multi_sel_count,
+                 scene->count);
+  else if (has_filter)
     SDL_snprintf(number, sizeof(number), "%d/%zu", total, scene->count);
   else
     SDL_snprintf(number, sizeof(number), "%zu", scene->count);
-  label(s, r.width - (has_filter ? 46 : 35), r.y + 22, 1,
-        has_filter ? ACCENT : DIM, number, 44);
+  label(s, r.width - (has_filter || s->multi_sel_count > 1 ? 46 : 35), r.y + 22,
+        1, (has_filter || s->multi_sel_count > 1) ? ACCENT : DIM, number, 44);
   int rows = SDL_max(1, (int)((r.height - 132) / 32));
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
   for (int j = 0; j < rows && s->row + j < total; ++j) {
@@ -420,15 +439,19 @@ static void tree(Studio *s, MtEditorScene *scene) {
     const float y = r.y + 72 + (float)j * 32;
     const MtRect item = area(8, y, r.width - 16, 30);
     bool hover = hot(s, item, SELECT, i);
-    bool selected = (size_t)i == s->app.selected;
+    bool primary = (size_t)i == s->app.selected;
+    bool multi = studio_is_selected(s, n->id);
+    bool selected = primary || multi;
     if (selected || hover)
       pill(s, item, selected ? SELECTED : HOVER);
-    if (selected) {
+    if (primary) {
       box(s, area(item.x, item.y, item.width, 2), ACCENT);
       box(s, area(item.x, item.y + item.height - 2, item.width, 2), ACCENT);
       box(s, area(item.x, item.y, 2, item.height), ACCENT);
       s->focus_rect = item;
       s->focus_visible = true;
+    } else if (multi) {
+      box(s, area(item.x, item.y, 3, item.height), GOLD);
     }
     if (depth > 0) {
       box(s, area(13 + indent - 8, y + 4, 1, 14), LINE);

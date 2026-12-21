@@ -1241,6 +1241,134 @@ static void rebind_selected_asset(Studio *s) {
                "Görsel yeniden bağlandı: %s", pick->path);
 }
 
+static void prune_multi_sel(Studio *s) {
+  int dst = 0;
+  for (int i = 0; i < s->multi_sel_count; ++i) {
+    const uint64_t id = s->multi_sel[i];
+    bool found = false;
+    for (size_t j = 0; j < s->app.scene.count; ++j) {
+      if (s->app.scene.nodes[j].id == id && s->app.scene.nodes[j].visible &&
+          !studio_is_locked(s, id)) {
+        found = true;
+        break;
+      }
+    }
+    if (found)
+      s->multi_sel[dst++] = id;
+  }
+  s->multi_sel_count = dst;
+}
+
+static void toggle_select_index(Studio *s, size_t idx) {
+  if (idx >= s->app.scene.count)
+    return;
+  if (s->multi_sel_count == 0 && s->app.selected < s->app.scene.count)
+    studio_sel_toggle(s, s->app.scene.nodes[s->app.selected].id);
+  studio_sel_toggle(s, s->app.scene.nodes[idx].id);
+  if (studio_is_selected(s, s->app.scene.nodes[idx].id)) {
+    s->app.selected = idx;
+  } else if (s->multi_sel_count > 0) {
+    for (size_t j = 0; j < s->app.scene.count; ++j) {
+      if (s->app.scene.nodes[j].id == s->multi_sel[0]) {
+        s->app.selected = j;
+        break;
+      }
+    }
+  }
+  if (s->multi_sel_count > 1) {
+    SDL_snprintf(s->app.status, sizeof(s->app.status), "%d nesne seçili.",
+                 s->multi_sel_count);
+  }
+}
+
+static void select_all_visible(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında tüm nesneler seçilemez.");
+    return;
+  }
+  studio_sel_clear(s);
+  size_t first = SIZE_MAX;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->visible || studio_is_locked(s, n->id))
+      continue;
+    if (s->multi_sel_count < STUDIO_SEL_MAX) {
+      s->multi_sel[s->multi_sel_count++] = n->id;
+      if (first == SIZE_MAX)
+        first = i;
+    }
+  }
+  if (first != SIZE_MAX &&
+      (s->app.selected >= s->app.scene.count ||
+       !studio_is_selected(s, s->app.scene.nodes[s->app.selected].id))) {
+    s->app.selected = first;
+  }
+  SDL_snprintf(s->app.status, sizeof(s->app.status),
+               "%d nesne seçildi (Ctrl+A).", s->multi_sel_count);
+}
+
+static void nudge_selected(Studio *s, float dx, float dy) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında nesne taşınamaz.");
+    return;
+  }
+  const float step = s->app.grid_snap ? s->app.grid_size : 0.25f;
+  const MtVec2 delta = {dx * step, dy * step};
+  if (s->multi_sel_count > 1) {
+    if (studio_move_selected(s, delta))
+      studio_status(s, "Seçili nesneler taşındı.");
+    return;
+  }
+  MtEditorNode *n = selection(s);
+  if (!n || !n->visible || studio_is_locked(s, n->id))
+    return;
+  n->transform.translation.x += delta.x;
+  n->transform.translation.y += delta.y;
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  studio_status(s, "Nesne taşındı.");
+}
+
+static void delete_selected_nodes(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında nesne silinemez.");
+    return;
+  }
+  if (s->multi_sel_count <= 1) {
+    command(s, MT_ECMD_DELETE_NODE);
+    studio_sel_clear(s);
+    return;
+  }
+  MtEditorScene *sc = &s->app.scene;
+  int removed = 0;
+  for (size_t i = 0; i < sc->count; ++i) {
+    if (studio_is_selected(s, sc->nodes[i].id) &&
+        !studio_is_locked(s, sc->nodes[i].id))
+      ++removed;
+  }
+  if (removed == 0)
+    return;
+  for (size_t i = 0; i < sc->count; ++i) {
+    const uint64_t pid = sc->nodes[i].parent_id;
+    if (pid != 0 && studio_is_selected(s, pid) && !studio_is_locked(s, pid))
+      sc->nodes[i].parent_id = 0;
+  }
+  size_t dst = 0;
+  for (size_t i = 0; i < sc->count; ++i) {
+    if (studio_is_selected(s, sc->nodes[i].id) &&
+        !studio_is_locked(s, sc->nodes[i].id))
+      continue;
+    if (dst != i)
+      sc->nodes[dst] = sc->nodes[i];
+    ++dst;
+  }
+  sc->count = dst;
+  studio_sel_clear(s);
+  s->app.selected = sc->count > 0 ? 0 : SIZE_MAX;
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  SDL_snprintf(s->app.status, sizeof(s->app.status), "%d nesne silindi.",
+               removed);
+}
+
 static void move_rule_up(Studio *s, int index) {
   if (index <= 0 || index >= s->studio_rule_count)
     return;
@@ -1300,7 +1428,10 @@ static void activate(Studio *s, Hit h) {
         } else {
           studio_status(s, "Üst nesne reddedildi: döngü veya geçersiz seçim.");
         }
+      } else if (SDL_GetModState() & SDL_KMOD_SHIFT) {
+        toggle_select_index(s, (size_t)i);
       } else {
+        studio_sel_clear(s);
         a->selected = (size_t)i;
       }
     }
@@ -1678,6 +1809,20 @@ static void press(Studio *s) {
       s->gesture = 2;
     return;
   }
+  if ((SDL_GetModState() & SDL_KMOD_SHIFT) && !s->app.playing) {
+    const size_t prev = s->app.selected;
+    mt_editor_app_click(&s->app, s->mouse);
+    s->app.dragging = false;
+    if (s->app.selected < s->app.scene.count) {
+      const size_t picked = s->app.selected;
+      s->app.selected = prev;
+      toggle_select_index(s, picked);
+    } else {
+      s->app.selected = prev;
+    }
+    return;
+  }
+  studio_sel_clear(s);
   mt_editor_app_click(&s->app, s->mouse);
   if (selection(s))
     s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
@@ -1896,6 +2041,11 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     return !s->quit_now;
   case SDLK_N:
     command(s, MT_ECMD_ADD_NODE);
+    studio_sel_clear(s);
+    break;
+  case SDLK_A:
+    if (mods & SDL_KMOD_CTRL)
+      select_all_visible(s);
     break;
   case SDLK_D:
     if (mods & SDL_KMOD_CTRL)
@@ -1911,13 +2061,15 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     reset_selected_transform(s);
     break;
   case SDLK_DELETE:
-    command(s, MT_ECMD_DELETE_NODE);
+    delete_selected_nodes(s);
     break;
   case SDLK_Z:
     command(s, MT_ECMD_UNDO);
+    prune_multi_sel(s);
     break;
   case SDLK_Y:
     command(s, MT_ECMD_REDO);
+    prune_multi_sel(s);
     break;
   case SDLK_SPACE:
     command(s, MT_ECMD_TOGGLE_PLAY);
@@ -1954,12 +2106,25 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       frame_scene(s);
     }
     break;
+  case SDLK_LEFT:
+    if (mods & SDL_KMOD_SHIFT)
+      nudge_selected(s, -1.0f, 0.0f);
+    break;
+  case SDLK_RIGHT:
+    if (mods & SDL_KMOD_SHIFT)
+      nudge_selected(s, 1.0f, 0.0f);
+    break;
   case SDLK_DOWN:
     if (mods & SDL_KMOD_ALT) {
       reorder_selected(s, 1);
       break;
     }
+    if (mods & SDL_KMOD_SHIFT) {
+      nudge_selected(s, 0.0f, -1.0f);
+      break;
+    }
     if (!s->app.playing && s->app.scene.count > 0) {
+      studio_sel_clear(s);
       s->app.selected = s->app.selected < s->app.scene.count
                             ? (s->app.selected + 1) % s->app.scene.count
                             : 0;
@@ -1967,6 +2132,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_TAB:
     if (!s->app.playing && s->app.scene.count > 0) {
+      studio_sel_clear(s);
       s->app.selected = s->app.selected < s->app.scene.count
                             ? (s->app.selected + 1) % s->app.scene.count
                             : 0;
@@ -1977,7 +2143,12 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       reorder_selected(s, -1);
       break;
     }
+    if (mods & SDL_KMOD_SHIFT) {
+      nudge_selected(s, 0.0f, 1.0f);
+      break;
+    }
     if (!s->app.playing && s->app.scene.count > 0) {
+      studio_sel_clear(s);
       s->app.selected =
           s->app.selected < s->app.scene.count && s->app.selected > 0
               ? s->app.selected - 1
@@ -2419,6 +2590,11 @@ int main(int argc, char **argv) {
       argc == 3 && strcmp(argv[1], "--test-rebind-reopen") == 0;
   const bool rebind_test =
       rebind_reopen || (argc == 4 && strcmp(argv[1], "--test-rebind") == 0);
+  const bool multi_ops_reopen =
+      argc == 3 && strcmp(argv[1], "--test-multi-ops-reopen") == 0;
+  const bool multi_ops_test =
+      multi_ops_reopen ||
+      (argc == 3 && strcmp(argv[1], "--test-multi-ops") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2460,9 +2636,10 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
-               export_game_test || multi_scene_reopen || duplicate_reopen ||
-               reorder_reopen || quick_keys_reopen || rebind_reopen))
+    if (ok &&
+        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
+         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
+         quick_keys_reopen || rebind_reopen || multi_ops_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2764,6 +2941,14 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (multi_ops_test && ok) {
+      const int lim = multi_ops_reopen ? 1 : 12;
+      ok = studio_check_multi_ops(&s, frames, argv + 2, multi_ops_reopen);
+      if (!ok)
+        SDL_SetError("Çoklu işlem adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2804,7 +2989,9 @@ int main(int argc, char **argv) {
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
       (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||
       (quick_keys_test && frames < (quick_keys_reopen ? 1 : 11)) ||
-      (rebind_test && frames < (rebind_reopen ? 1 : 7)) || (test && frames < 5))
+      (rebind_test && frames < (rebind_reopen ? 1 : 7)) ||
+      (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

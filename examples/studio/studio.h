@@ -403,4 +403,5 @@ bool studio_check_duplicate(Studio *s, int step, char **args, bool reload);
 bool studio_check_reorder(Studio *s, int step, char **args, bool reload);
 bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload);
 bool studio_check_rebind(Studio *s, int step, char **args, bool reload);
+bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload);
 #endif

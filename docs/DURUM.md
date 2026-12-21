@@ -6,9 +6,31 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#117 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
+#95, #97–#118 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
 yeni 2D üretim ve kararlılık hedefleri var.
+
+## Gerçek editörde çoklu seçim, toplu taşıma ve toplu silme · [#118](https://github.com/bigsidechannel/mathot/issues/118)
+
+Gerçek editör olay döngüsüne `Ctrl+A` (tüm görünür ve kilitli olmayan
+nesneleri seçme), `Shift+Tık` (sahne ağacı ve tuvalde seçime ekleme/çıkarma),
+`Shift+Ok` (seçili nesneleri tek geçmiş adımında toplu taşıma; ızgara
+açıksa `grid_size`, kapalıysa `0.25` birim) ve çoklu `Delete` (seçili
+tüm nesneleri tek geçmiş adımında silme, kalan çocukların `parent_id`
+bağlantısını sıfırlama) eklendi. Çoklu seçili nesneler sahne ağacında
+kenarlık ve seçili sayacıyla, tuvalde altın renkli çerçeveyle vurgulanır;
+oynatma sırasında tüm çoklu düzenleme kısayolları engellenir.
+
+Fedora 45 X11 + başsız Mutter Wayland (Vulkan `llvmpipe`, sanal ses)
+üzerinde `scripts/studyo-coklu-islem.py` (`multi_ops_ok sel=2 move=1
+play_guard=1 del=2 undo=1 redo=1 | multi_ops_reopen_ok count=2`),
+`studyo-coklu.py`, `studyo-kisayol.py`, `studyo-panel.py`,
+`studyo-sirala.py`, `studyo-cogalt.py`, `studyo-yeniden-bagla.py`,
+`studyo-koruma.py`, `studyo-erisim.py` (1× ve 2×) ve 43/43 CTest geçti.
+`scripts/studyo-windows.cmd` güncellendi; Windows VM, fiziksel GPU ve
+fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API ve
+`mathot-scene-v1` biçimi korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.39.0` kaldı.
 
 ## Windows test diskinde sabit disk çıktı yolu · [#117](https://github.com/bigsidechannel/mathot/issues/117)
 

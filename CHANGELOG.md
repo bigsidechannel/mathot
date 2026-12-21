@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde `Ctrl+A` ve `Shift+Tık` ile çoklu nesne seçimi,
+  sahne ağacı ve tuvalde çoklu seçim vurgusu, `Shift+Ok` ile tek adımda
+  toplu taşıma ve `Delete` ile tek adımda toplu silme (`Ctrl+Z`/`Ctrl+Y`
+  ve kaydetme uyumlu) eklendi (#118).
+
 ## 1.39.0 — 2026-12-21
 
 Geriye uyumlu 2D editör hata göstergeleri, eksik görsel onarımı,

@@ -103,6 +103,12 @@ findstr /x /l /c:"rebind_ok asset=assets/red.png undo=1 redo=1" "%run%\rebind.lo
 mathot-editor.exe --test-rebind-reopen "%run%\rebind\project.mtproj" >"%run%\rebind-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"rebind_reopen_ok asset=assets/red.png" "%run%\rebind-reopen.log" || goto fail
+mathot-editor.exe --test-multi-ops "%run%\multi-ops" >"%run%\multi-ops.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"multi_ops_ok sel=2 move=1 play_guard=1 del=2 undo=1 redo=1" "%run%\multi-ops.log" || goto fail
+mathot-editor.exe --test-multi-ops-reopen "%run%\multi-ops\project.mtproj" >"%run%\multi-ops-reopen.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"multi_ops_reopen_ok count=2" "%run%\multi-ops-reopen.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

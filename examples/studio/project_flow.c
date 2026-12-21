@@ -642,3 +642,123 @@ bool studio_check_rebind(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload) {
+  if (reload) {
+    if (step == 0) {
+      if (s->app.scene.count != 2 ||
+          SDL_strcmp(s->app.scene.nodes[0].name, "Kilitli") != 0 ||
+          s->app.scene.nodes[0].parent_id != 0 ||
+          fabsf(s->app.scene.nodes[0].transform.translation.x - 2.0f) > 0.01f ||
+          SDL_strcmp(s->app.scene.nodes[1].name, "Gizli") != 0 ||
+          s->app.scene.nodes[1].visible)
+        return false;
+      puts("multi_ops_reopen_ok count=2");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0: {
+    if (!studio_new_project(s, args[0], "CokluIslem"))
+      return false;
+    s->app.grid_snap = false;
+    MtEditorNode nodes[4] = {
+        {.id = 1,
+         .parent_id = 0,
+         .visible = true,
+         .transform = {.translation = {0.0f, 0.0f}, .scale = {1.0f, 1.0f}}},
+        {.id = 2,
+         .parent_id = 0,
+         .visible = true,
+         .transform = {.translation = {1.0f, 0.0f}, .scale = {1.0f, 1.0f}}},
+        {.id = 3,
+         .parent_id = 1,
+         .visible = true,
+         .transform = {.translation = {2.0f, 0.0f}, .scale = {1.0f, 1.0f}}},
+        {.id = 4,
+         .parent_id = 0,
+         .visible = false,
+         .transform = {.translation = {3.0f, 0.0f}, .scale = {1.0f, 1.0f}}},
+    };
+    const char *names[4] = {"A", "B", "Kilitli", "Gizli"};
+    for (int i = 0; i < 4; ++i) {
+      SDL_strlcpy(nodes[i].name, names[i], sizeof(nodes[i].name));
+      SDL_strlcpy(nodes[i].asset, "sprites/player.png", sizeof(nodes[i].asset));
+      if (mt_editor_scene_add(&s->app.scene, nodes[i]) != MT_SUCCESS)
+        return false;
+    }
+    s->app.next_id = 5;
+    s->app.selected = 0;
+    studio_set_locked(s, 3, true);
+    if (mt_editor_history_push(s->app.history, &s->app.scene, 0U) != MT_SUCCESS)
+      return false;
+    return send_mod_key(SDLK_A, SDL_KMOD_CTRL);
+  }
+  case 1:
+    if (s->multi_sel_count != 2 || !studio_is_selected(s, 1) ||
+        !studio_is_selected(s, 2) || studio_is_selected(s, 3) ||
+        studio_is_selected(s, 4))
+      return false;
+    return send_mod_key(SDLK_RIGHT, SDL_KMOD_SHIFT);
+  case 2:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x - 0.25f) > 0.01f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.25f) > 0.01f ||
+        fabsf(s->app.scene.nodes[2].transform.translation.x - 2.0f) > 0.01f ||
+        fabsf(s->app.scene.nodes[3].transform.translation.x - 3.0f) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 3:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x - 0.0f) > 0.01f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.0f) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 4:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x - 0.25f) > 0.01f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.25f) > 0.01f)
+      return false;
+    SDL_SetModState(SDL_KMOD_SHIFT);
+    return studio_test_click(s, SELECT, 1);
+  case 5:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (s->multi_sel_count != 1 || !studio_is_selected(s, 1) ||
+        studio_is_selected(s, 2))
+      return false;
+    SDL_SetModState(SDL_KMOD_SHIFT);
+    return studio_test_click(s, SELECT, 1);
+  case 6:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (s->multi_sel_count != 2 || !studio_is_selected(s, 1) ||
+        !studio_is_selected(s, 2))
+      return false;
+    return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_DELETE);
+  case 7:
+    if (!s->app.playing || s->app.scene.count != 4)
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 8:
+    if (s->app.playing || s->app.scene.count != 4 || s->multi_sel_count != 2)
+      return false;
+    return studio_test_key(SDLK_DELETE);
+  case 9:
+    if (s->app.scene.count != 2 || s->app.scene.nodes[0].id != 3 ||
+        s->app.scene.nodes[0].parent_id != 0 || s->app.scene.nodes[1].id != 4)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 10:
+    if (s->app.scene.count != 4 || s->app.scene.nodes[2].parent_id != 1 ||
+        fabsf(s->app.scene.nodes[0].transform.translation.x - 0.25f) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_Y) && studio_test_key(SDLK_S);
+  case 11:
+    if (studio_dirty(s) || s->app.scene.count != 2 ||
+        s->app.scene.nodes[0].id != 3 || s->app.scene.nodes[0].parent_id != 0)
+      return false;
+    puts("multi_ops_ok sel=2 move=1 play_guard=1 del=2 undo=1 redo=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}
