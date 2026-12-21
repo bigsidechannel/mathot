@@ -115,6 +115,9 @@ findstr /x /l /c:"marquee_align_ok box=2 drag=2 align_l=1 align_t=1 undo=1 redo=
 mathot-editor.exe --test-marquee-align-reopen "%run%\marquee-align\project.mtproj" >"%run%\marquee-align-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"marquee_align_reopen_ok aligned=1 locked_intact=1" "%run%\marquee-align-reopen.log" || goto fail
+mathot-editor.exe --test-lock-node "%run%\lock-node" >"%run%\lock-node.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"lock_node_ok locked=1 guard_del=1 guard_move=1 guard_rot=1 play_guard=1 unlocked_move=1" "%run%\lock-node.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

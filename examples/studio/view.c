@@ -472,7 +472,14 @@ static void tree(Studio *s, MtEditorScene *scene) {
           selected     ? ACCENT
           : n->visible ? LIGHT
                        : DIM,
-          n->name, fmaxf(20, r.width - 98 - indent));
+          n->name, fmaxf(20, r.width - 122 - indent));
+    const bool locked = studio_is_locked(s, n->id);
+    const bool lhover = hot(s, area(r.width - 65, y, 22, 30), LOCK_NODE, i);
+    label(s, r.width - 58, y + 15, locked,
+          locked   ? GOLD
+          : lhover ? ACCENT
+                   : DIM,
+          locked ? "K" : "·", 16);
     hover = hot(s, area(r.width - 41, y, 32, 30), VISIBLE, i);
     icon(s, n->visible ? 8 : 23, r.width - 35, y + 5, hover ? ACCENT : DIM);
   }

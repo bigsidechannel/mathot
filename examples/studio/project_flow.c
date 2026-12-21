@@ -881,3 +881,48 @@ bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+bool studio_check_lock_node(Studio *s, int step, char **args) {
+  switch (step) {
+  case 0:
+    if (!studio_new_project(s, args[0], "Kilit"))
+      return false;
+    s->app.grid_snap = false;
+    return studio_test_key(SDLK_N);
+  case 1:
+    if (s->app.scene.count != 1)
+      return false;
+    return studio_test_click(s, LOCK_NODE, 0);
+  case 2:
+    if (!studio_is_locked(s, s->app.scene.nodes[0].id))
+      return false;
+    return studio_test_key(SDLK_DELETE) &&
+           send_mod_key(SDLK_RIGHT, SDL_KMOD_SHIFT) &&
+           studio_test_key(SDLK_R) && studio_test_key(SDLK_0);
+  case 3:
+    if (s->app.scene.count != 1 ||
+        fabsf(s->app.scene.nodes[0].transform.translation.x) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.radians) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_SPACE) && send_mod_key(SDLK_L, SDL_KMOD_CTRL);
+  case 4:
+    if (!s->app.playing || !studio_is_locked(s, s->app.scene.nodes[0].id))
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 5:
+    if (s->app.playing || !studio_is_locked(s, s->app.scene.nodes[0].id))
+      return false;
+    return send_mod_key(SDLK_L, SDL_KMOD_CTRL) &&
+           send_mod_key(SDLK_RIGHT, SDL_KMOD_SHIFT);
+  case 6:
+    if (studio_is_locked(s, s->app.scene.nodes[0].id) ||
+        fabsf(s->app.scene.nodes[0].transform.translation.x - 0.25f) > 0.01f)
+      return false;
+    puts("lock_node_ok locked=1 guard_del=1 guard_move=1 guard_rot=1 "
+         "play_guard=1 unlocked_move=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

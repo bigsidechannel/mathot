@@ -6,9 +6,28 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#120 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
+#95, #97–#121 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
 yeni 2D üretim ve kararlılık hedefleri var.
+
+## Sahne ağacında nesne kilitleme · [#121](https://github.com/bigsidechannel/mathot/issues/121)
+
+Sahne ağacındaki her satıra görünürlük düğmesinin soluna kilit düğmesi
+(`LOCK_NODE`, `K` işareti) ve seçili nesne için `Ctrl+L` kısayolu
+eklendi. Kilitli nesne tuval sürükleme, `Shift+Ok`, `Delete`, `R`, `0`
+ve çoklu seçim (`Ctrl+A`, kutu seçimi) işlemlerinden korunur;
+kilitlenirken çoklu seçimden çıkarılır ve oynatma sırasında kilit
+değişimi engellenir.
+
+Fedora 45 X11 + başsız Mutter Wayland (Vulkan `llvmpipe`, sanal ses)
+üzerinde `scripts/studyo-kilit.py` (`lock_node_ok locked=1 guard_del=1
+guard_move=1 guard_rot=1 play_guard=1 unlocked_move=1`),
+`studyo-hizala.py`, `studyo-coklu-islem.py`, `studyo-erisim.py` (1× ve
+2×) ve 43/43 CTest geçti. `scripts/studyo-windows.cmd` güncellendi;
+Windows VM, fiziksel GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı.
+1.x C23 API ve `mathot-scene-v1` biçimi korundu. [Geriye uyumlu editör
+özelliği](SURUMLER.md) sonraki küçük sürüme biriktirildi, sürüm
+`1.39.0` kaldı.
 
 ## Kutuyla çoklu seçim, fareyle toplu sürükleme ve Alt+L/Alt+T hizalama · [#120](https://github.com/bigsidechannel/mathot/issues/120)
 

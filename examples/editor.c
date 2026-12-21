@@ -1208,6 +1208,10 @@ static void rotate_selected_step(Studio *s, float deg) {
   MtEditorNode *n = selection(s);
   if (!n)
     return;
+  if (studio_is_locked(s, n->id)) {
+    studio_status(s, "Kilitli nesne döndürülemez.");
+    return;
+  }
   n->transform.radians += deg * (3.14159265f / 180.0f);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
   SDL_snprintf(s->app.status, sizeof(s->app.status),
@@ -1223,6 +1227,10 @@ static void reset_selected_transform(Studio *s) {
   MtEditorNode *n = selection(s);
   if (!n)
     return;
+  if (studio_is_locked(s, n->id)) {
+    studio_status(s, "Kilitli nesne sıfırlanamaz.");
+    return;
+  }
   if (fabsf(n->transform.radians) < 1e-5f &&
       fabsf(n->transform.scale.x - 1.0f) < 1e-5f &&
       fabsf(n->transform.scale.y - 1.0f) < 1e-5f) {
@@ -1361,6 +1369,10 @@ static void delete_selected_nodes(Studio *s) {
     return;
   }
   if (s->multi_sel_count <= 1) {
+    if (selection(s) && studio_is_locked(s, selection(s)->id)) {
+      studio_status(s, "Kilitli nesne silinemez.");
+      return;
+    }
     command(s, MT_ECMD_DELETE_NODE);
     studio_sel_clear(s);
     return;
@@ -1394,6 +1406,22 @@ static void delete_selected_nodes(Studio *s) {
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
   SDL_snprintf(s->app.status, sizeof(s->app.status), "%d nesne silindi.",
                removed);
+}
+
+static void toggle_node_lock(Studio *s, size_t idx) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında kilit değiştirilemez.");
+    return;
+  }
+  if (idx >= s->app.scene.count)
+    return;
+  const uint64_t id = s->app.scene.nodes[idx].id;
+  const bool next = !studio_is_locked(s, id);
+  studio_set_locked(s, id, next);
+  if (next)
+    prune_multi_sel(s);
+  studio_status(s, next ? "Nesne kilitlendi (Ctrl+L)."
+                        : "Nesne kilidi açıldı (Ctrl+L).");
 }
 
 static void align_selected_cmd(Studio *s, int mode) {
@@ -1483,6 +1511,9 @@ static void activate(Studio *s, Hit h) {
       a->scene.nodes[i].visible = !a->scene.nodes[i].visible;
       record(s);
     }
+    break;
+  case LOCK_NODE:
+    toggle_node_lock(s, (size_t)i);
     break;
   case RENAME:
     if (selection(s)) {
@@ -2188,7 +2219,9 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     command(s, MT_ECMD_SAVE_SCENE);
     break;
   case SDLK_L:
-    if (mods & SDL_KMOD_ALT)
+    if (mods & SDL_KMOD_CTRL)
+      toggle_node_lock(s, s->app.selected);
+    else if (mods & SDL_KMOD_ALT)
       align_selected_cmd(s, 0);
     else
       command(s, MT_ECMD_LOAD_SCENE);
@@ -2706,6 +2739,8 @@ int main(int argc, char **argv) {
   const bool marquee_align_test =
       marquee_align_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-marquee-align") == 0);
+  const bool lock_node_test =
+      argc == 3 && strcmp(argv[1], "--test-lock-node") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -3069,6 +3104,13 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (lock_node_test && ok) {
+      ok = studio_check_lock_node(&s, frames, argv + 2);
+      if (!ok)
+        SDL_SetError("Kilitleme adımı %d başarısız", frames);
+      if (++frames == 7)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -3112,7 +3154,7 @@ int main(int argc, char **argv) {
       (rebind_test && frames < (rebind_reopen ? 1 : 7)) ||
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
-      (test && frames < 5))
+      (lock_node_test && frames < 7) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

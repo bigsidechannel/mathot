@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Sahne ağacında kilit düğmesi (`LOCK_NODE`, `K`) ve `Ctrl+L` kısayoluyla
+  nesne kilitleme/kilidi açma (taşıma, döndürme, sıfırlama, silme ve
+  çoklu seçim korumalı) eklendi (#121).
+
 - Tuvalde boş alandan sürükleyerek kutuyla çoklu seçim, çoklu seçili
   nesneleri fareyle birlikte sürükleme ve `Alt+L` (sol) / `Alt+T` (üst)
   hizalama kısayolları (`Z`/`Y` geri alma ve kaydetme uyumlu) eklendi (#120).

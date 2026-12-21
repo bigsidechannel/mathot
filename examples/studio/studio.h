@@ -150,7 +150,8 @@ typedef enum {
   SCENE_NEW,
   SCENE_NEXT,
   DUPLICATE_NODE,
-  REBIND_ASSET
+  REBIND_ASSET,
+  LOCK_NODE
 } Action;
 
 typedef struct {
@@ -408,4 +409,5 @@ bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload);
 bool studio_check_rebind(Studio *s, int step, char **args, bool reload);
 bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload);
 bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload);
+bool studio_check_lock_node(Studio *s, int step, char **args);
 #endif
