@@ -47,10 +47,11 @@ with tempfile.TemporaryDirectory() as root_str:
     if "PLAYER_PROJECT_OK nodes=2 rules=4 frames=5" not in play.stdout:
         raise RuntimeError(play.stdout + play.stderr)
 
-    # #110: İki sahneli + alt klasör varlıklı projeyi paketle, taşı ve oyna.sh ile sına.
+    # #110/#113: İki sahneli + alt klasör varlıklı projeyi paketle, boşluk ve
+    # Türkçe karakterli dizine taşı ve oyna.sh ile sına.
     m_proj = root / "iki_sahne_proje"
     m_out = root / "iki_sahne_paket"
-    m_clean = root / "temiz_sistem" / "iki_sahne_oyun"
+    m_clean = root / "temiz sistem" / "Oyun Paketi Şölen"
     subprocess.run(
         [editor, "--test-multi-scene", m_proj],
         env=env, check=True, timeout=30,
@@ -64,10 +65,12 @@ with tempfile.TemporaryDirectory() as root_str:
     )
     if "export_game_ok files=6 guard=preserved" not in res2.stdout:
         raise RuntimeError(res2.stdout + res2.stderr)
+    m_clean.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(m_out), str(m_clean))
     shutil.rmtree(m_proj)
     for rel in ("project/scenes/main.mtscene", "project/scenes/scene2.mtscene",
-                "project/assets/sub/hero.png"):
+                "project/assets/sub/hero.png", "VERSION.txt",
+                "LICENSES/third_party.md"):
         if not (m_clean / rel).is_file():
             raise RuntimeError(f"Eksik paket dosyası: {rel}")
     launcher2 = m_clean / ("oyna.bat" if os.name == "nt" else "oyna.sh")
@@ -80,4 +83,4 @@ with tempfile.TemporaryDirectory() as root_str:
             "PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2" not in play2.stdout):
         raise RuntimeError(play2.stdout + play2.stderr)
 
-print("editor_export_game_ok moved_clean=1 multi_scene_export=1 PLAYER_PROJECT_OK")
+print("editor_export_game_ok moved_clean=1 unicode_space=1 multi_scene_export=1 PLAYER_PROJECT_OK")

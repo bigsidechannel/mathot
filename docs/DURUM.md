@@ -6,10 +6,30 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#112 tamamlandı; `5659f08` için GitHub Actions CI (`50854950657`)
-8/8 geçti ve biriken geriye uyumlu editör iyileştirmeleri için `v1.38.0`
-sürümü kesildi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
-yeni 2D üretim ve kararlılık hedefleri var.
+#95, #97–#113 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
+etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
+kural satırında eksik hedef/ses uyarısı (#114), 3B GLB hiyerarşi
+incelemesi (#115) ve eksik görsel yeniden bağlama (#116) var.
+
+## Boşluk ve Türkçe karakterli dizinde oyun paketi · [#113](https://github.com/bigsidechannel/mathot/issues/113)
+
+`docs/EDITOR_HEDEFLERI.md` dağıtım deneyine göre iki sahneli bağımsız
+oyun paketi boşluk ve Türkçe karakter içeren dizine (`temiz sistem/Oyun
+Paketi Şölen`, Windows'ta `Temiz Sistem\Oyun Paketi Test`) taşınıp
+`VERSION.txt` ve `LICENSES/third_party.md` varlığıyla birlikte
+`oyna.sh` / `oyna.bat --smoke-frames 20` üzerinden ikinci sahneye geçişle
+doğrulandı.
+
+Fedora 45 üzerinde `scripts/studyo-paketle-editor.py`
+(`editor_export_game_ok moved_clean=1 unicode_space=1
+multi_scene_export=1 PLAYER_PROJECT_OK`) geçti. Windows 10 19044.7943
+sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle
+`studyo-windows.cmd` çıkış 0 ile `Temiz Sistem\Oyun Paketi Test\oyna.bat`
+üzerinden `PLAYER_PROJECT_OK nodes=2 rules=0 frames=20 score=0`,
+`PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+Yalnız doğrulama betikleri güncellendiği için [sürüm](SURUMLER.md)
+`1.38.0` kaldı.
 
 ## Dönüşüm sıfırlama (0) · [#112](https://github.com/bigsidechannel/mathot/issues/112)
 
