@@ -125,6 +125,31 @@ static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
   return true;
 }
 
+static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
+                           SceneEffects fx) {
+  s->timeline = *timeline;
+  s->fx = fx;
+  s->anim_selected = 0;
+  s->anim_playing = false;
+  s->anim_state = (MtAnimState){0};
+  mt_particles2_clear(s->particles);
+}
+
+static bool load_settings(Studio *s, const char *path,
+                          MtEditorTimeline *timeline, SceneEffects *fx) {
+  *timeline = (MtEditorTimeline){0};
+  *fx = studio_default_effects;
+  if (studio_anim_load(timeline, path) < 0) {
+    studio_status(s, "Animasyon dosyası okunamadı. Mevcut çalışma korundu.");
+    return false;
+  }
+  if (studio_fx_load(fx, path) < 0) {
+    studio_status(s, "Efekt dosyası okunamadı. Mevcut çalışma korundu.");
+    return false;
+  }
+  return true;
+}
+
 bool studio_new_project(Studio *s, const char *dir, const char *name) {
   if (!s || !dir || !dir[0] || s->app.playing)
     return false;
@@ -165,7 +190,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = 0;
-  s->timeline = (MtEditorTimeline){0};
+  apply_settings(s, &(MtEditorTimeline){0}, studio_default_effects);
   a->next_id = 1;
   a->selected = SIZE_MAX;
   a->dragging = false;
@@ -213,6 +238,12 @@ bool studio_open_project(Studio *s, const char *path) {
       return false;
     }
   }
+  MtEditorTimeline timeline;
+  SceneEffects fx;
+  if (!load_settings(s, scene_full, &timeline, &fx)) {
+    mt_editor_scene_free(&loaded);
+    return false;
+  }
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, scene_full) < 0) {
     mt_editor_scene_free(&loaded);
@@ -249,8 +280,7 @@ bool studio_open_project(Studio *s, const char *path) {
   s->studio_rule_count = next_rule_count;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
-  studio_anim_load(&s->timeline, scene_full);
-  studio_fx_load(&s->fx, scene_full);
+  apply_settings(s, &timeline, fx);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)
@@ -338,6 +368,18 @@ static bool tile_paint_cell(Studio *s, MtVec2 world_pos) {
   return true;
 }
 
+static bool save_settings(Studio *s, const char *path) {
+  if (!studio_anim_save(&s->timeline, path)) {
+    studio_status(s, "Animasyon kaydedilemedi. Düzenleme açık bırakıldı.");
+    return false;
+  }
+  if (!studio_fx_save(&s->fx, path)) {
+    studio_status(s, "Efektler kaydedilemedi. Düzenleme açık bırakıldı.");
+    return false;
+  }
+  return true;
+}
+
 static bool save_current(Studio *s) {
   if (s->has_project) {
     if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS ||
@@ -348,11 +390,11 @@ static bool save_current(Studio *s) {
                     "Proje sahnesi kaydedilemedi. Düzenleme açık bırakıldı.");
       return false;
     }
+    if (!save_settings(s, s->scene_path))
+      return false;
     s->opened = true;
     mark_clean(s);
     studio_autosave_discard(s);
-    studio_anim_save(&s->timeline, s->scene_path);
-    studio_fx_save(&s->fx, s->scene_path);
     studio_status(s, "Proje sahnesi kaydedildi.");
     return true;
   }
@@ -377,9 +419,9 @@ static bool save_current(Studio *s) {
     studio_status(s, "Karolar kaydedilemedi. Düzenleme açık bırakıldı.");
     return false;
   }
+  if (!save_settings(s, s->app.save_path))
+    return false;
   mark_clean(s);
-  studio_anim_save(&s->timeline, s->app.save_path);
-  studio_fx_save(&s->fx, s->app.save_path);
   studio_status(s, "Sahne kaydedildi.");
   return true;
 }
@@ -389,6 +431,10 @@ static bool load_current(Studio *s) {
     return false;
   if (s->has_project)
     return studio_open_project(s, s->project_dir);
+  MtEditorTimeline timeline;
+  SceneEffects fx;
+  if (!load_settings(s, s->app.save_path, &timeline, &fx))
+    return false;
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, s->app.save_path) < 0) {
     studio_status(s, "Karo dosyası okunamadı. Mevcut çalışma korundu.");
@@ -401,12 +447,11 @@ static bool load_current(Studio *s) {
   }
   s->opened = true;
   s->row = 0;
-  studio_anim_load(&s->timeline, s->app.save_path);
+  apply_settings(s, &timeline, fx);
   s->tiles = next_tiles;
   s->tile_hist_count = 0;
   s->tile_hist_cursor = 0;
   studio_tiles_sync(s);
-  studio_fx_load(&s->fx, s->app.save_path);
   (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->app.save_path,
                           &s->studio_rule_count);
   mark_clean(s);
@@ -1016,12 +1061,10 @@ static void activate(Studio *s, Hit h) {
                   s->tile_erase ? "Karo aracı: Silgi." : "Karo aracı: Fırça.");
     break;
   case FX_LIFE_DEC:
-    if (s->fx.particle_life_ms > 100)
-      s->fx.particle_life_ms -= 100;
+    s->fx.particle_life_ms = SDL_max(s->fx.particle_life_ms - 100, 100u);
     break;
   case FX_LIFE_INC:
-    if (s->fx.particle_life_ms < 5000)
-      s->fx.particle_life_ms += 100;
+    s->fx.particle_life_ms = SDL_min(s->fx.particle_life_ms + 100, 5000u);
     break;
   case FX_VOL_DEC:
     s->fx.audio_volume =
@@ -1595,7 +1638,7 @@ int main(int argc, char **argv) {
       argc == 3 && strcmp(argv[1], "--test-guard-reopen") == 0;
   const bool guard =
       guard_reopen || (argc == 4 && strcmp(argv[1], "--test-guard") == 0);
-  const int guard_steps = guard_reopen ? 1 : 43;
+  const int guard_steps = guard_reopen ? 1 : STUDIO_GUARD_STEPS;
   const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
   const bool diag_test = argc == 3 && strcmp(argv[1], "--test-diag") == 0;
   const bool anim_save = argc == 2 && strcmp(argv[1], "--test-anim-save") == 0;
@@ -1701,10 +1744,7 @@ int main(int argc, char **argv) {
               .field = -1,
               .edit_field = -1,
               .sky = true,
-              .fx = {.particle_life_ms = 500,
-                     .audio_volume = 0.8f,
-                     .hud_h = MT_ALIGN_START,
-                     .hud_v = MT_ALIGN_START},
+              .fx = studio_default_effects,
               .expected_density = scale};
   bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
             mt_particles2_create((MtParticleConfig){.capacity = 64, .seed = 42},

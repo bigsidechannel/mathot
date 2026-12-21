@@ -18,6 +18,7 @@ if errorlevel 1 goto fail
 findstr /x /l /c:"guard_ok rules=protected" "%run%\guard.log" || goto fail
 mathot-editor.exe --test-guard-reopen "%run%\b\project.mtproj" >"%run%\guard-reopen.log" 2>&1
 if errorlevel 1 goto fail
+findstr /x /l /c:"guard_settings_ok frames=2 life=600 volume=0.700" "%run%\guard-reopen.log" || goto fail
 findstr /x /l /c:"guard_tiles_ok bg=1 fg=1 col=1" "%run%\guard-reopen.log" || goto fail
 set "option="
 set "score=10"

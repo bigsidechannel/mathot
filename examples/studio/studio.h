@@ -246,18 +246,23 @@ bool studio_check_inspector(const Studio *s, int step, bool reload);
 bool studio_check_history(const Studio *s, int step);
 bool studio_check_project_flow(Studio *s, int step, char **args);
 bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
+enum {
+  STUDIO_GUARD_SCENE_STEPS = 42,
+  STUDIO_GUARD_STEPS = STUDIO_GUARD_SCENE_STEPS + 23
+};
 bool studio_check_guard_reopen(const Studio *s);
 bool studio_check_guard(Studio *s, int step, char **args);
 bool studio_check_preview(Studio *s, int step, const char *wav_path);
 bool studio_check_diag(Studio *s, int step, const char *secret_token);
 bool studio_check_anim(Studio *s, int step, bool reload);
+extern const SceneEffects studio_default_effects;
 bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path);
-bool studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
+int studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
 bool studio_tiles_save(const TileSnap *t, const char *scene_path);
 int studio_tiles_load(TileSnap *t, const char *scene_path);
 void studio_tiles_sync(Studio *s);
 bool studio_fx_save(const SceneEffects *fx, const char *scene_path);
-bool studio_fx_load(SceneEffects *fx, const char *scene_path);
+int studio_fx_load(SceneEffects *fx, const char *scene_path);
 bool studio_rules_save(const StudioRule *rules, int count,
                        const char *scene_path);
 int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,

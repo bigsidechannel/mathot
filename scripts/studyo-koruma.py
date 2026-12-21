@@ -14,13 +14,14 @@ with tempfile.TemporaryDirectory() as root_str:
         check=True,
         timeout=30,
     )
-    tiles = proj_b / "scenes/main.mtscene.tiles"
-    saved = tiles.read_bytes()
+    files = [proj_b / f"scenes/main.mtscene.{ext}" for ext in ("tiles", "anim", "fx")]
+    saved = {path: path.read_bytes() for path in files}
     subprocess.run(
         [editor, "--test-guard-reopen", proj_b / "project.mtproj"],
         check=True,
         timeout=30,
     )
-    if tiles.read_bytes() != saved:
-        raise SystemExit("Yeniden açma kayıtlı karo dosyasını değiştirdi.")
-print("Sahne, kural ve karo koruması, yazma hatası, geri alma ve yeni süreçte çarpışma doğrulandı.")
+    for path, content in saved.items():
+        if path.read_bytes() != content:
+            raise SystemExit(f"Yeniden açmada dosya değişti {path.name}")
+print("Sahne, kural, karo, animasyon ve efekt koruması ile yeni süreçte yükleme doğrulandı.")

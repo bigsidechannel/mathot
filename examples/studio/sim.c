@@ -1,6 +1,12 @@
 #include "studio.h"
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
+
+const SceneEffects studio_default_effects = {.particle_life_ms = 500,
+                                             .audio_volume = 0.8f,
+                                             .hud_h = MT_ALIGN_START,
+                                             .hud_v = MT_ALIGN_START};
 
 static uint64_t hash_bytes(uint64_t h, const void *data, size_t n) {
   const unsigned char *p = (const unsigned char *)data;
@@ -28,6 +34,18 @@ uint64_t studio_edit_hash(const Studio *s) {
   h = hash_bytes(h, s->tiles.bg, sizeof(s->tiles.bg));
   h = hash_bytes(h, s->tiles.fg, sizeof(s->tiles.fg));
   h = hash_bytes(h, s->tiles.col, sizeof(s->tiles.col));
+  /* Seçili kare, oynatma saati ve canlı parçacıklar oturuma aittir. */
+  h = hash_bytes(h, &s->timeline.mode, sizeof(s->timeline.mode));
+  h = hash_bytes(h, &s->timeline.count, sizeof(s->timeline.count));
+  for (size_t i = 0; i < s->timeline.count; ++i) {
+    const MtAnimFrame *frame = &s->timeline.frames[i];
+    h = hash_bytes(h, &frame->frame_index, sizeof(frame->frame_index));
+    h = hash_bytes(h, &frame->duration_ns, sizeof(frame->duration_ns));
+  }
+  h = hash_bytes(h, &s->fx.particle_life_ms, sizeof(s->fx.particle_life_ms));
+  h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
+  h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
+  h = hash_bytes(h, &s->fx.hud_v, sizeof(s->fx.hud_v));
   /* Yalnız .rules dosyasındaki alanlar. Oynatma süresi ve temas geçicidir. */
   h = hash_bytes(h, &s->studio_rule_count, sizeof(s->studio_rule_count));
   for (int i = 0; i < s->studio_rule_count; ++i) {
@@ -108,63 +126,135 @@ bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy) {
   return true;
 }
 
-bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path) {
-  if (!tl || !scene_path || !scene_path[0])
-    return false;
+/* Biçim değişmeden her yazım kendi geçici dosyasında tamamlanır. */
+typedef struct {
   char path[1100];
-  if (SDL_snprintf(path, sizeof(path), "%s.anim", scene_path) >=
-      (int)sizeof(path))
+  char tmp[1110];
+  FILE *fp;
+} SideWriter;
+
+static bool begin_side(SideWriter *out, const char *scene, const char *suffix) {
+  if (!scene || !scene[0] ||
+      SDL_snprintf(out->path, sizeof(out->path), "%s%s", scene, suffix) >=
+          (int)sizeof(out->path) ||
+      SDL_snprintf(out->tmp, sizeof(out->tmp), "%s.tmp", out->path) >=
+          (int)sizeof(out->tmp))
     return false;
-  FILE *fp = fopen(path, "w");
-  if (!fp)
-    return false;
-  fprintf(fp, "mathot-anim-v1\nmode=%d\ncount=%zu\n", (int)tl->mode, tl->count);
-  for (size_t i = 0; i < tl->count; ++i)
-    fprintf(fp, "frame %u %llu\n", tl->frames[i].frame_index,
-            (unsigned long long)tl->frames[i].duration_ns);
-  const bool ok = fflush(fp) == 0 && fclose(fp) == 0;
-  return ok;
+  out->fp = fopen(out->tmp, "wbx");
+  return out->fp != NULL;
 }
 
-bool studio_anim_load(MtEditorTimeline *tl, const char *scene_path) {
-  if (!tl || !scene_path || !scene_path[0])
-    return false;
+static bool finish_side(SideWriter *out, bool written) {
+  const bool valid = written && !ferror(out->fp);
+  const bool closed = fclose(out->fp) == 0;
+  if (valid && closed && SDL_RenamePath(out->tmp, out->path))
+    return true;
+  (void)SDL_RemovePath(out->tmp);
+  return false;
+}
+
+/* Dosyasız eski sahne geçerli. Erişim hatasını boş veri sayma. */
+static int open_side(const char *scene, const char *suffix, FILE **fp) {
   char path[1100];
-  if (SDL_snprintf(path, sizeof(path), "%s.anim", scene_path) >=
-      (int)sizeof(path))
+  if (!scene || !scene[0] ||
+      SDL_snprintf(path, sizeof(path), "%s%s", scene, suffix) >=
+          (int)sizeof(path))
+    return -1;
+  *fp = fopen(path, "rb");
+  if (!*fp)
+    return errno == ENOENT ? 0 : -1;
+  return 1;
+}
+
+static int next_nonspace(FILE *fp) {
+  int ch;
+  do {
+    ch = fgetc(fp);
+  } while (ch != EOF && SDL_isspace(ch));
+  return ch;
+}
+
+/* İşaretsiz dönüşüm eksi işaretini kabul edebildiği için her basamağı
+ * üst sınırı aşmadan oku. */
+static bool read_uint(FILE *fp, const char *prefix, uint64_t max,
+                      uint64_t *value) {
+  int ch = next_nonspace(fp);
+  for (; *prefix; ++prefix) {
+    if (ch != *prefix)
+      return false;
+    ch = fgetc(fp);
+  }
+  if (ch < '0' || ch > '9')
     return false;
-  FILE *fp = fopen(path, "r");
-  if (!fp)
+  uint64_t n = 0;
+  do {
+    const uint64_t digit = (uint64_t)(ch - '0');
+    if (n > max / 10 || (n == max / 10 && digit > max % 10))
+      return false;
+    n = n * 10 + digit;
+    ch = fgetc(fp);
+  } while (ch >= '0' && ch <= '9');
+  if (ch != EOF && !SDL_isspace(ch))
     return false;
+  *value = n;
+  return true;
+}
+
+static bool finish_read(FILE *fp) {
+  const bool complete = next_nonspace(fp) == EOF && !ferror(fp);
+  return fclose(fp) == 0 && complete;
+}
+
+bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path) {
+  SideWriter out;
+  MtAnimClip clip;
+  if (!tl || tl->count > MT_TIMELINE_MAX_FRAMES ||
+      (tl->count && mt_editor_timeline_clip(tl, &clip) != MT_SUCCESS) ||
+      !begin_side(&out, scene_path, ".anim"))
+    return false;
+  bool written = fprintf(out.fp, "mathot-anim-v1\nmode=%d\ncount=%zu\n",
+                         (int)tl->mode, tl->count) >= 0;
+  for (size_t i = 0; written && i < tl->count; ++i)
+    written = fprintf(out.fp, "frame %u %llu\n", tl->frames[i].frame_index,
+                      (unsigned long long)tl->frames[i].duration_ns) >= 0;
+  return finish_side(&out, written);
+}
+
+int studio_anim_load(MtEditorTimeline *tl, const char *scene_path) {
+  if (!tl)
+    return -1;
+  FILE *fp = NULL;
+  const int status = open_side(scene_path, ".anim", &fp);
+  if (status <= 0)
+    return status;
   char hdr[32] = {0};
-  int mode = 0;
-  size_t count = 0;
-  if (fscanf(fp, "%31s\nmode=%d\ncount=%zu\n", hdr, &mode, &count) != 3 ||
-      SDL_strcmp(hdr, "mathot-anim-v1") != 0 ||
-      (mode != MT_ANIM_ONCE && mode != MT_ANIM_LOOP) ||
-      count > MT_TIMELINE_MAX_FRAMES) {
+  uint64_t mode, count;
+  if (fscanf(fp, "%31s", hdr) != 1 || SDL_strcmp(hdr, "mathot-anim-v1") != 0 ||
+      !read_uint(fp, "mode=", MT_ANIM_LOOP, &mode) ||
+      !read_uint(fp, "count=", MT_TIMELINE_MAX_FRAMES, &count)) {
     fclose(fp);
-    return false;
+    return -1;
   }
   MtEditorTimeline next = {.mode = (MtAnimMode)mode};
   for (size_t i = 0; i < count; ++i) {
-    unsigned idx = 0;
-    unsigned long long ns = 0;
-    if (fscanf(fp, "frame %u %llu\n", &idx, &ns) != 2 || ns == 0 ||
-        mt_editor_timeline_add(&next, (MtAnimFrame){idx, (uint64_t)ns}) !=
+    uint64_t idx, ns;
+    if (!read_uint(fp, "frame ", UINT32_MAX, &idx) ||
+        !read_uint(fp, "", UINT64_MAX, &ns) ||
+        mt_editor_timeline_add(&next, (MtAnimFrame){(uint32_t)idx, ns}) !=
             MT_SUCCESS) {
       fclose(fp);
-      return false;
+      return -1;
     }
   }
-  fclose(fp);
+  if (!finish_read(fp))
+    return -1;
   if (next.count > 0) {
     MtAnimClip clip = {0};
     if (mt_editor_timeline_clip(&next, &clip) != MT_SUCCESS)
-      return false;
+      return -1;
   }
   *tl = next;
-  return true;
+  return 1;
 }
 
 void studio_tiles_sync(Studio *s) {
@@ -236,49 +326,40 @@ int studio_tiles_load(TileSnap *t, const char *scene_path) {
 }
 
 bool studio_fx_save(const SceneEffects *fx, const char *scene_path) {
-  if (!fx || !scene_path || !scene_path[0])
+  SideWriter out;
+  if (!fx || !begin_side(&out, scene_path, ".fx"))
     return false;
-  char path[1100];
-  if (SDL_snprintf(path, sizeof(path), "%s.fx", scene_path) >=
-      (int)sizeof(path))
-    return false;
-  FILE *fp = fopen(path, "w");
-  if (!fp)
-    return false;
-  fprintf(fp, "mathot-fx-v1\nlife_ms=%u\nvolume=%.3f\nhud_h=%d\nhud_v=%d\n",
-          fx->particle_life_ms, (double)fx->audio_volume, (int)fx->hud_h,
-          (int)fx->hud_v);
-  return fflush(fp) == 0 && fclose(fp) == 0;
+  const bool written =
+      fprintf(out.fp,
+              "mathot-fx-v1\nlife_ms=%u\nvolume=%.3f\nhud_h=%d\nhud_v=%d\n",
+              fx->particle_life_ms, (double)fx->audio_volume, (int)fx->hud_h,
+              (int)fx->hud_v) >= 0;
+  return finish_side(&out, written);
 }
 
-bool studio_fx_load(SceneEffects *fx, const char *scene_path) {
-  if (!fx || !scene_path || !scene_path[0])
-    return false;
-  char path[1100];
-  if (SDL_snprintf(path, sizeof(path), "%s.fx", scene_path) >=
-      (int)sizeof(path))
-    return false;
-  FILE *fp = fopen(path, "r");
-  if (!fp)
-    return false;
+int studio_fx_load(SceneEffects *fx, const char *scene_path) {
+  if (!fx)
+    return -1;
+  FILE *fp = NULL;
+  const int status = open_side(scene_path, ".fx", &fp);
+  if (status <= 0)
+    return status;
   char hdr[32] = {0};
-  unsigned life = 0;
+  uint64_t life, hh, hv;
   float vol = 0.0f;
-  int hh = 0, hv = 0;
   const bool ok =
-      fscanf(fp, "%31s\nlife_ms=%u\nvolume=%f\nhud_h=%d\nhud_v=%d\n", hdr,
-             &life, &vol, &hh, &hv) == 5 &&
-      SDL_strcmp(hdr, "mathot-fx-v1") == 0 && life >= 100 && life <= 5000 &&
-      isfinite(vol) && vol >= 0.0f && vol <= 1.0f && hh >= MT_ALIGN_START &&
-      hh <= MT_ALIGN_END && hv >= MT_ALIGN_START && hv <= MT_ALIGN_END;
-  fclose(fp);
-  if (!ok)
-    return false;
-  *fx = (SceneEffects){.particle_life_ms = life,
+      fscanf(fp, "%31s", hdr) == 1 && SDL_strcmp(hdr, "mathot-fx-v1") == 0 &&
+      read_uint(fp, "life_ms=", 5000, &life) && life >= 100 &&
+      fscanf(fp, " volume=%f", &vol) == 1 && isfinite(vol) && vol >= 0.0f &&
+      vol <= 1.0f && read_uint(fp, "hud_h=", MT_ALIGN_END, &hh) &&
+      read_uint(fp, "hud_v=", MT_ALIGN_END, &hv);
+  if (!finish_read(fp) || !ok)
+    return -1;
+  *fx = (SceneEffects){.particle_life_ms = (uint32_t)life,
                        .audio_volume = vol,
                        .hud_h = (MtAlign)hh,
                        .hud_v = (MtAlign)hv};
-  return true;
+  return 1;
 }
 
 static uint64_t rules_fnv1a(const char *data, size_t len) {

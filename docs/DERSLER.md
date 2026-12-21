@@ -1,5 +1,11 @@
 # Tekrarı önleme
 
+- #94 sırasında zaman çizelgesi ve efektler kayıt karşılaştırmasının
+  dışında kalıyor, yazma sonucu denetlenmiyordu. Her kalıcı alanı tek
+  başına değiştir. Geçici oynatma durumunu dışarıda tut. Her yan dosyayı
+  ayrı engelle ve yeni süreçte kayıtlı değerleri karşılaştır. İşaretsiz
+  süre okurken eksi işaretini ve taşmayı dönüşümden önce denetle.
+
 - #93 için yalnız nesne ve kuralları karşılaştırmak karo düzenlemesini
   görünmez kılıyordu. Birleşik hücre iki katmandaki farkı gizleyebilir.
   Kaydedilen katmanları ayrı karşılaştır. Aynı hücreyi üst üste boya,

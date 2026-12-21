@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Animasyon ve efekt değişiklikleri kapanışta ve proje geçişinde korunur.
+  Bozuk ayar dosyaları reddedilir. Eski projeler önceki sahnenin
+  ayarlarını devralmaz (#94).
+
 - Yalnız karo veya çarpışma hücresi düzenlenince kapanışta ve proje
   değişiminde kaydetme uyarısı çıkar. Aynı hücreyi tekrar boyamak
   geçmişe gereksiz adım eklemez (#93).

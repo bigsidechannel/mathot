@@ -26,7 +26,11 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   const uint32_t width = 960;
   const uint32_t height = 600;
   MtWindow *window = NULL;
-  Studio s = {.drag_asset = -1, .field = -1, .edit_field = -1, .sky = true};
+  Studio s = {.drag_asset = -1,
+              .field = -1,
+              .edit_field = -1,
+              .sky = true,
+              .fx = studio_default_effects};
   if (mt_editor_app_init(&s.app, width, height) != MT_SUCCESS ||
       mt_window_create((MtWindowConfig){"mathot   ·   Oyun", width, height},
                        &window) != MT_SUCCESS ||
@@ -70,14 +74,14 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     s.app.scene = loaded;
     s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
     studio_reload_assets(&s);
-    if (studio_tiles_load(&s.tiles, scene_file) == -1 ||
+    if (studio_anim_load(&s.timeline, scene_file) < 0 ||
+        studio_fx_load(&s.fx, scene_file) < 0 ||
+        studio_tiles_load(&s.tiles, scene_file) == -1 ||
         studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,
                           &s.studio_rule_count) == -1) {
       ok = false;
     } else {
       studio_tiles_sync(&s);
-      studio_fx_load(&s.fx, scene_file);
-      studio_anim_load(&s.timeline, scene_file);
     }
   } else {
     mt_editor_scene_free(&loaded);

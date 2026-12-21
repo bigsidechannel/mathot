@@ -4,12 +4,26 @@
 
 ## Sıradaki iş
 
-[#94 Zaman çizelgesi ve efekt ayarlarını koru](https://github.com/bigsidechannel/mathot/issues/94)
+[#95 Proje kaydının yarım kalmasını önle](https://github.com/bigsidechannel/mathot/issues/95)
 
-Kayıtlı projede yalnız bir animasyon karesi eklemek veya parçacık
-ömrünü 500 ms'den 600 ms'ye çıkarmak kapanışı engellemedi. Yeni
-süreçte kare yoktu, ömür 500 ms idi. Sırada bu alanların kayıt
-karşılaştırması ve yazma hatası var. #48, #50 ve #65 tamamlandı.
+#58 ve #66 tamamlandı. 960×660 pencerede yalnız `.fx.tmp` yolu
+engellendiğinde sahne, karo ve animasyon dosyaları değişti. Vazgeç
+sonrası yeni süreçte yeni kare göründü. Sırada tüm dosyaların önceki
+baytlarını koruma ve hedefe taşıma hatasını sınama var.
+
+## Animasyon ve efekt kaydı · [#94](https://github.com/bigsidechannel/mathot/issues/94)
+
+Önceki kod [koruma testinde](../examples/studio/README.md#kaydedilmemiş-değişiklik-koruması)
+45. adımdan önce uyarısız kapandı. Fedora 45 X11 Release, Vulkan
+llvmpipe ve sanal sesle 960×660 ve 1360×824 pencerelerde kapatma,
+Esc, yükleme ve proje değişimi sınandı. İptal, Vazgeç, Kaydet,
+ayrı yazma hataları ve tekrar kayıt geçti. Yeni süreçte kare sırası,
+süre, döngü, ömür, ses ve hizalar korundu. Yan dosyasız proje
+varsayılanlarla açıldı. Oynatıcı dokuz bozuk örneği reddetti.
+18 animasyon örneği, ses aygıtsız yükleme, 40 çekirdek testi ve
+iki platformun paket denetimleri geçti. 1.x C23 API ve biçimler
+korundu. [Yama düzeyindeki değişiklik](SURUMLER.md) sonraki yayına
+biriktirildi. Sürüm 1.36.0 kaldı.
 
 ## Karo kaydı · [#93](https://github.com/bigsidechannel/mathot/issues/93)
 

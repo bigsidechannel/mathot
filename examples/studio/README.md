@@ -277,6 +277,20 @@ Sistem dosya seçici penceresi ve Windows sınanmadı.
 
 ## Kaydedilmemiş değişiklik koruması
 
+#94 ile Anim sekmesinde kare ekleme, sıra, süre ve kip değişiklikleri,
+Efekt sekmesinde parçacık ömrü, ses ve HUD hizası izlenir. Kare seçmek,
+oynatmak ve parçacık patlatmak kaydetme uyarısı üretmez. Yazma hatasında
+`.anim.tmp` veya `.fx.tmp` yolunu ve izinleri denetleyip `S` ile yeniden
+dene. İlgili dosya ancak yazma ve kapatma başarılı olunca değiştirilir.
+
+Eski projede bu dosyalar yoksa zaman çizelgesi boş, ömür 500 ms,
+ses %80 ve HUD sol üsttedir. Bozuk dosyada editör açık çalışmayı korur,
+oynatıcı projeyi reddeder. Aşağıdaki koruma testi iki ayrı süreçte
+iki karenin sırasını, 150 ms süreyi, döngü kipini, 600 ms ömrü,
+%70 sesi ve iki eksende orta hizayı denetler. Windows betiğinde
+`guard_settings_ok` satırı bu kontrolün sonucudur.
+
+
 #65, #88 ve #93 ile sahne nesneleri, proje kuralları ve üç karo
 katmanının FNV-1a parmak izi son kayıtla karşılaştırılır. Kural sırası, türü, kaynak ve hedefi, hız,
 zaman aralığı ve içerik değişiklikleri izlenir. Önizlemede geçen süre
