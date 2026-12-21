@@ -6,11 +6,32 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102, #103, #104 ve #105 tamamlandı.
-`77f52f7` için GitHub Actions CI (`50841188466`) 8/8 geçti. #73 dış
-insan kullanıcı oturumu katılımcı bekler. Sırada varlık rafı araması,
-panel gizleme/geri getirme veya biriken geriye uyumlu editör özellikleri
-için `v1.37.0` küçük sürüm hazırlığı var.
+#95, #97, #98, #99, #100, #101, #102, #103, #104, #105 ve #106 tamamlandı.
+`c6f646a` için GitHub Actions CI (`50843348174`) 8/8 geçti. #73 dış
+insan kullanıcı oturumu katılımcı bekler. Sırada panel gizleme/geri
+getirme veya biriken geriye uyumlu editör özellikleri için `v1.37.0`
+küçük sürüm hazırlığı var.
+
+## Varlık rafı araması ve göreli yol gösterimi · [#106](https://github.com/bigsidechannel/mathot/issues/106)
+
+Alt varlık rafına (`Tümü`, `Görsel`, `Ses`) gerçek zamanlı ad/yol arama
+kutusu (`ASSET_SEARCH`) ve temizleme düğmesi (`ASSET_SEARCH_CLEAR`, `×`,
+`Esc`) eklendi. `studio_reload_assets` artık `assets/` alt klasörlerini
+özyinelemeli tarar (`SDL_EnumerateDirectory`); aynı dosya adına sahip
+varlıklar kart etiketinde göreli yollarıyla (`a/hero.png`, `b/hero.png`)
+ayırt edilir. `1360×824` ve `960×660` görünümleri incelendi,
+`docs/editor.png` ve `docs/editor-compact.png` güncellendi.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-varlik-arama.py` (`asset_search_ok matches=2 dup=relative
+cleared=1`), `scripts/studyo-raf.py` (4/4: `1×`/`2×` × `1360×824`/`960×660`,
+`overlap=0`), `scripts/studyo-agac.py`, `scripts/studyo-coklu-sahne.py`
+ve 42/42 CTest geçti. Windows 10 19044.7943 sanal makinesinde Mesa 26.3.2
+`llvmpipe` (Vulkan 1.4.363) ve sanal sesle `studyo-windows.cmd` çıkış 0
+ile `asset_search_ok matches=2 dup=relative cleared=1` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+1.x C23 API ve dosya biçimleri korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Kural ile proje içi sahne geçişi · [#105](https://github.com/bigsidechannel/mathot/issues/105)
 

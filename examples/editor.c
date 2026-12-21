@@ -1445,6 +1445,7 @@ static void activate(Studio *s, Hit h) {
     break;
   case TREE_SEARCH:
     finish_edit(s, true);
+    s->searching_assets = false;
     s->searching_tree = true;
     (void)SDL_StartTextInput(s->window);
     studio_status(s, "Sahne ağacında arayın. Esc temizler, Enter seçer.");
@@ -1452,10 +1453,25 @@ static void activate(Studio *s, Hit h) {
   case TREE_SEARCH_CLEAR:
     s->tree_filter[0] = '\0';
     s->searching_tree = false;
-    if (!s->editing)
+    if (!s->editing && !s->searching_assets)
       (void)SDL_StopTextInput(s->window);
     s->row = 0;
     studio_status(s, "Ağaç filtresi temizlendi.");
+    break;
+  case ASSET_SEARCH:
+    finish_edit(s, true);
+    s->searching_tree = false;
+    s->searching_assets = true;
+    (void)SDL_StartTextInput(s->window);
+    studio_status(s, "Varlıklarda arayın. Esc temizler, Enter onaylar.");
+    break;
+  case ASSET_SEARCH_CLEAR:
+    s->asset_filter[0] = '\0';
+    s->searching_assets = false;
+    if (!s->editing && !s->searching_tree)
+      (void)SDL_StopTextInput(s->window);
+    s->offset = 0;
+    studio_status(s, "Varlık filtresi temizlendi.");
     break;
   case SCENE_NEW:
     request_guard(s, PENDING_NEW_SCENE, NULL, NULL);
@@ -1478,8 +1494,9 @@ static void activate(Studio *s, Hit h) {
 
 static void press(Studio *s) {
   finish_edit(s, true);
-  if (s->searching_tree) {
+  if (s->searching_tree || s->searching_assets) {
     s->searching_tree = false;
+    s->searching_assets = false;
     (void)SDL_StopTextInput(s->window);
   }
   if (s->pending == PENDING_NONE) {
@@ -1681,6 +1698,27 @@ static bool key(Studio *s, SDL_Keycode code) {
     }
     return true;
   }
+  if (s->searching_assets) {
+    if (code == SDLK_ESCAPE) {
+      s->asset_filter[0] = '\0';
+      s->searching_assets = false;
+      (void)SDL_StopTextInput(s->window);
+      s->offset = 0;
+    } else if (code == SDLK_RETURN || code == SDLK_KP_ENTER) {
+      s->searching_assets = false;
+      (void)SDL_StopTextInput(s->window);
+    } else if (code == SDLK_BACKSPACE) {
+      size_t n = SDL_strlen(s->asset_filter);
+      if (n) {
+        do {
+          --n;
+        } while (n && ((unsigned char)s->asset_filter[n] & 0xc0) == 0x80);
+        s->asset_filter[n] = '\0';
+        s->offset = 0;
+      }
+    }
+    return true;
+  }
   if (s->editing) {
     if (code == SDLK_RETURN || code == SDLK_KP_ENTER || code == SDLK_ESCAPE)
       finish_edit(s, code != SDLK_ESCAPE);
@@ -1868,6 +1906,11 @@ static bool event(Studio *s, SDL_Event ev) {
             sizeof(s->tree_filter)) {
       SDL_strlcat(s->tree_filter, ev.text.text, sizeof(s->tree_filter));
       s->row = 0;
+    } else if (s->searching_assets &&
+               SDL_strlen(s->asset_filter) + SDL_strlen(ev.text.text) <
+                   sizeof(s->asset_filter)) {
+      SDL_strlcat(s->asset_filter, ev.text.text, sizeof(s->asset_filter));
+      s->offset = 0;
     } else if (s->editing && SDL_strlen(s->input) + SDL_strlen(ev.text.text) <
                                  sizeof(s->input))
       SDL_strlcat(s->input, ev.text.text, sizeof(s->input));
@@ -2157,6 +2200,8 @@ int main(int argc, char **argv) {
   const bool multi_scene_test =
       multi_scene_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-multi-scene") == 0);
+  const bool asset_search_test =
+      argc == 4 && strcmp(argv[1], "--test-asset-search") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2462,6 +2507,13 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (asset_search_test && ok) {
+      ok = studio_check_asset_search(&s, frames, argv + 2);
+      if (!ok)
+        SDL_SetError("Varlık arama adımı %d başarısız", frames);
+      if (++frames == 4)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2498,7 +2550,7 @@ int main(int argc, char **argv) {
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
       (export_game_test && frames < 3) || (tree_search_test && frames < 6) ||
       (multi_scene_test && frames < (multi_scene_reopen ? 2 : 16)) ||
-      (test && frames < 5))
+      (asset_search_test && frames < 4) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

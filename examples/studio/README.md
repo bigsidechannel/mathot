@@ -355,15 +355,25 @@ düzen `studio_layout_save` ile kaydedilir ve `F8` ile varsayılana döner.
 python3 scripts/studyo-duzen.py build-gpu/mathot-editor
 ```
 
-## Varlık rafı düzeni ve çakışma koruması · #97
+## Varlık rafı düzeni, arama ve çakışma koruması · #97 ve #106
 
 Alt varlık rafında 7 sekme (`Tümü`, `Görsel`, `Ses`, `Tanı`, `Anim`, `Efekt`,
-`Kural`) solda sabit genişlikte dizilir. Geniş pencerede (`1360×824`) sağda
-yeterli alan (`>= 120 px`) varsa dosya bırakma ipucu sekmelerin sağına
-yerleştirilir; dar pencerede (`960×660`) veya oklar alanı daralttığında ipucu
-sekmelerin hemen altındaki ayrı satıra taşınır ve kartlar aşağı kaydırılır.
-Böylece iki boyutta ve iki ekran ölçeğinde (`%100`, `%200`) sekmeler, oklar,
-ipucu ve kartlar kesişmez; dosya bırakma keşfedilebilir kalır.
+`Kural`) solda sabit genişlikte dizilir. Varlık sekmelerinde (`Tümü`, `Görsel`,
+`Ses`) gerçek zamanlı ad/yol arama kutusu (`ASSET_SEARCH`) ve temizleme
+düğmesi (`ASSET_SEARCH_CLEAR`, `×`, `Esc`) bulunur; `assets/` altındaki alt
+klasörler özyinelemeli taranır ve aynı dosya adına sahip varlıklar kart
+etiketinde göreli yollarıyla (`a/hero.png`, `b/hero.png`) ayırt edilir. Geniş
+pencerede (`1360×824`) arama kutusu ve dosya bırakma ipucu sekmelerin sağına
+yerleştirilir; dar pencerede (`960×660`) veya oklar alanı daralttığında arama
+kutusu ile bırakma ipucu sekmelerin hemen altındaki ikinci satıra taşınır ve
+kartlar aşağı kaydırılır. Böylece iki boyutta ve iki ekran ölçeğinde (`%100`,
+`%200`) sekmeler, arama kutusu, oklar, ipucu ve kartlar kesişmez; dosya
+bırakma keşfedilebilir kalır.
+
+```sh
+python3 scripts/studyo-varlik-arama.py build-gpu/mathot-editor
+python3 scripts/studyo-raf.py build-gpu/mathot-editor
+```
 
 ```sh
 python3 scripts/studyo-raf.py build-gpu/mathot-editor

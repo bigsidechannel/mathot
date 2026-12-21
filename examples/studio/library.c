@@ -125,8 +125,14 @@ static void add_file(Studio *s, const char *file, const char *src) {
     studio_status(s, "Dosya adı uygun değil.");
     return;
   }
-  SDL_strlcpy(m.name, file, sizeof(m.name));
-  *SDL_strrchr(m.name, '.') = '\0';
+  const char *base = file;
+  for (const char *p = file; *p; ++p)
+    if (*p == '/' || *p == '\\')
+      base = p + 1;
+  SDL_strlcpy(m.name, base, sizeof(m.name));
+  char *dot = SDL_strrchr(m.name, '.');
+  if (dot)
+    *dot = '\0';
   if (studio_find(s, m.path)) {
     studio_status(s, "Bu ad zaten kullanılıyor.");
     return;
@@ -190,6 +196,60 @@ bool studio_listen(Studio *s, const Media *m) {
   return ok;
 }
 
+typedef struct {
+  Studio *s;
+  const char *root;
+  const char *sub;
+  int depth;
+} AssetScanCtx;
+
+static void scan_assets_dir(Studio *s, const char *root, const char *sub,
+                            int depth);
+
+static SDL_EnumerationResult SDLCALL scan_assets_cb(void *userdata,
+                                                    const char *dirname,
+                                                    const char *fname) {
+  AssetScanCtx *ctx = (AssetScanCtx *)userdata;
+  if (ctx->s->count >= LIB_MAX)
+    return SDL_ENUM_SUCCESS;
+  if (SDL_strcmp(fname, ".") == 0 || SDL_strcmp(fname, "..") == 0)
+    return SDL_ENUM_CONTINUE;
+  char full[1280], rel[256];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", dirname, fname) >=
+      (int)sizeof(full))
+    return SDL_ENUM_CONTINUE;
+  if (ctx->sub[0]) {
+    if (SDL_snprintf(rel, sizeof(rel), "%s/%s", ctx->sub, fname) >=
+        (int)sizeof(rel))
+      return SDL_ENUM_CONTINUE;
+  } else {
+    SDL_strlcpy(rel, fname, sizeof(rel));
+  }
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(full, &info))
+    return SDL_ENUM_CONTINUE;
+  if (info.type == SDL_PATHTYPE_DIRECTORY) {
+    if (ctx->depth < 4)
+      scan_assets_dir(ctx->s, ctx->root, rel, ctx->depth + 1);
+  } else if (extension(fname, ".png") || extension(fname, ".wav")) {
+    add_file(ctx->s, rel, NULL);
+  }
+  return SDL_ENUM_CONTINUE;
+}
+
+static void scan_assets_dir(Studio *s, const char *root, const char *sub,
+                            int depth) {
+  char dir[1280];
+  if (sub[0]) {
+    if (SDL_snprintf(dir, sizeof(dir), "%s/%s", root, sub) >= (int)sizeof(dir))
+      return;
+  } else {
+    SDL_strlcpy(dir, root, sizeof(dir));
+  }
+  AssetScanCtx ctx = {.s = s, .root = root, .sub = sub, .depth = depth};
+  (void)SDL_EnumerateDirectory(dir, scan_assets_cb, &ctx);
+}
+
 void studio_reload_assets(Studio *s) {
   SDL_DestroyAudioStream(s->sound);
   s->sound = NULL;
@@ -203,12 +263,7 @@ void studio_reload_assets(Studio *s) {
   char dir[1280];
   if (!full_path(s, "assets", dir, sizeof(dir)))
     return;
-  int n = 0;
-  char **paths = SDL_GlobDirectory(dir, "*", 0, &n);
-  for (int i = 0; i < n && s->count < LIB_MAX; ++i)
-    if (extension(paths[i], ".png") || extension(paths[i], ".wav"))
-      add_file(s, paths[i], NULL);
-  SDL_free(paths);
+  scan_assets_dir(s, dir, "", 0);
 }
 
 bool studio_load(Studio *s) {

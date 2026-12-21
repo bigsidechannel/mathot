@@ -144,6 +144,8 @@ typedef enum {
   EXPORT_GAME,
   TREE_SEARCH,
   TREE_SEARCH_CLEAR,
+  ASSET_SEARCH,
+  ASSET_SEARCH_CLEAR,
   SCENE_NEW,
   SCENE_NEXT
 } Action;
@@ -202,6 +204,8 @@ typedef struct {
   char input[MT_SCENE_NODE_NAME_MAX];
   char tree_filter[64];
   bool searching_tree;
+  char asset_filter[64];
+  bool searching_assets;
   MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
   int advances[3][GLYPHS];
   Media media[LIB_MAX];
@@ -391,4 +395,5 @@ bool studio_export_game(Studio *s, const char *out_dir);
 bool studio_check_export_game(Studio *s, int step, char **args);
 bool studio_check_tree_search(Studio *s, int step);
 bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload);
+bool studio_check_asset_search(Studio *s, int step, char **args);
 #endif

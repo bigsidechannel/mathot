@@ -340,3 +340,67 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+bool studio_check_asset_search(Studio *s, int step, char **args) {
+  switch (step) {
+  case 0: {
+    if (!studio_new_project(s, args[0], "Varlık Arama"))
+      return false;
+    char da[1280], db[1280], fa[1280], fb[1280];
+    if (SDL_snprintf(da, sizeof(da), "%s/assets/a", args[0]) >=
+            (int)sizeof(da) ||
+        SDL_snprintf(db, sizeof(db), "%s/assets/b", args[0]) >=
+            (int)sizeof(db) ||
+        SDL_snprintf(fa, sizeof(fa), "%s/hero.png", da) >= (int)sizeof(fa) ||
+        SDL_snprintf(fb, sizeof(fb), "%s/hero.png", db) >= (int)sizeof(fb))
+      return false;
+    if (!SDL_CreateDirectory(da) || !SDL_CreateDirectory(db) ||
+        !SDL_CopyFile(args[1], fa) || !SDL_CopyFile(args[1], fb))
+      return false;
+    studio_reload_assets(s);
+    return true;
+  }
+  case 1: {
+    const Media *ma = studio_find(s, "assets/a/hero.png");
+    const Media *mb = studio_find(s, "assets/b/hero.png");
+    if (!ma || !mb || SDL_strcmp(ma->name, "hero") != 0 ||
+        SDL_strcmp(mb->name, "hero") != 0)
+      return false;
+    return studio_test_edit(s, ASSET_SEARCH, 0, "hero");
+  }
+  case 2: {
+    if (s->searching_assets || SDL_strcmp(s->asset_filter, "hero") != 0)
+      return false;
+    int asset_hits = 0;
+    bool has_a = false, has_b = false;
+    for (int i = 0; i < s->hit_count; ++i) {
+      if (s->hits[i].action == ASSET) {
+        ++asset_hits;
+        const Media *m = &s->media[s->hits[i].index];
+        if (SDL_strcmp(m->path, "assets/a/hero.png") == 0)
+          has_a = true;
+        if (SDL_strcmp(m->path, "assets/b/hero.png") == 0)
+          has_b = true;
+      }
+    }
+    if (asset_hits != 2 || !has_a || !has_b)
+      return false;
+    return studio_test_click(s, ASSET_SEARCH_CLEAR, 0);
+  }
+  case 3: {
+    if (s->asset_filter[0] != '\0')
+      return false;
+    int asset_hits = 0;
+    for (int i = 0; i < s->hit_count; ++i)
+      if (s->hits[i].action == ASSET)
+        ++asset_hits;
+    if (asset_hits < 6)
+      return false;
+    puts("asset_search_ok matches=2 dup=relative cleared=1");
+    fflush(stdout);
+    return true;
+  }
+  default:
+    return false;
+  }
+}

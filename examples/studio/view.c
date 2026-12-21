@@ -790,10 +790,16 @@ static void browser(Studio *s) {
     return;
   }
   const int columns = (int)((w - 20) / 118);
+  const bool has_af = s->asset_filter[0] != '\0';
   int indices[LIB_MAX], count = 0;
-  for (int i = 0; i < s->count; ++i)
-    if (!s->filter || s->filter == (s->media[i].audio ? 2 : 1))
-      indices[count++] = i;
+  for (int i = 0; i < s->count; ++i) {
+    if (s->filter && s->filter != (s->media[i].audio ? 2 : 1))
+      continue;
+    if (has_af && !SDL_strcasestr(s->media[i].name, s->asset_filter) &&
+        !SDL_strcasestr(s->media[i].path, s->asset_filter))
+      continue;
+    indices[count++] = i;
+  }
   s->offset = SDL_clamp(s->offset, 0, SDL_max(count - columns, 0));
   const bool has_arrows = count > columns;
   if (has_arrows) {
@@ -801,32 +807,66 @@ static void browser(Studio *s) {
     button(s, area(w - 46, y + 9, 32, 28), BROWSER_NEXT, 0, -1, ">", false);
   }
   const float right_edge = has_arrows ? w - 92.0f : w - 16.0f;
-  const float inline_x = 644.0f;
-  const float inline_avail = right_edge - inline_x;
-  const bool inline_hint = inline_avail >= 120.0f;
+  const float search_x = 644.0f;
+  const float search_w = 144.0f;
+  const float hint_inline_x = search_x + search_w + 10.0f;
+  const bool inline_hint = (right_edge - hint_inline_x) >= 120.0f;
   if (inline_hint) {
-    const char *hint = inline_avail >= 250.0f
-                           ? "PNG veya WAV dosyasını buraya bırak"
-                           : "PNG/WAV bırak";
-    label(s, inline_x, y + 23, 0, DIM, hint, inline_avail);
-    s->browser_hint_rect = area(inline_x, y + 14, inline_avail, 18);
+    const float sw = has_af ? search_w - 24.0f : search_w;
+    const MtRect sb = area(search_x, y + 11, sw, 24);
+    const bool shover = hot(s, sb, ASSET_SEARCH, 0);
+    pill(s, sb, s->searching_assets ? SELECTED : shover ? HOVER : FIELD);
+    if (s->searching_assets)
+      border(s, sb, ACCENT);
+    label(s, sb.x + 7, sb.y + 12, 0, has_af ? LIGHT : DIM,
+          has_af ? s->asset_filter : "Varlık ara...", sb.width - 12);
+    if (has_af)
+      button(s, area(search_x + sw + 2, y + 11, 22, 24), ASSET_SEARCH_CLEAR, 0,
+             -1, "×", false);
+    const float avail = right_edge - hint_inline_x;
+    const char *hint = avail >= 250.0f ? "PNG veya WAV dosyasını buraya bırak"
+                                       : "PNG/WAV bırak";
+    label(s, hint_inline_x, y + 23, 0, DIM, hint, avail);
+    s->browser_hint_rect = area(hint_inline_x, y + 14, avail, 18);
     s->browser_hint_visible = true;
   } else {
-    const float hint_w = SDL_max(120.0f, w - 32.0f);
-    label(s, 16, y + 44, 0, DIM, "PNG veya WAV dosyasını buraya bırak", hint_w);
-    s->browser_hint_rect = area(16, y + 37, hint_w, 14);
+    const float sw = has_af ? 124.0f : 148.0f;
+    const MtRect sb = area(16, y + 37, sw, 18);
+    const bool shover = hot(s, sb, ASSET_SEARCH, 0);
+    pill(s, sb, s->searching_assets ? SELECTED : shover ? HOVER : FIELD);
+    if (s->searching_assets)
+      border(s, sb, ACCENT);
+    label(s, sb.x + 6, sb.y + 9, 0, has_af ? LIGHT : DIM,
+          has_af ? s->asset_filter : "Varlık ara...", sb.width - 10);
+    if (has_af)
+      button(s, area(16 + sw + 2, y + 37, 22, 18), ASSET_SEARCH_CLEAR, 0, -1,
+             "×", false);
+    const float hx = 172.0f;
+    const float hint_w = SDL_max(120.0f, w - hx - 16.0f);
+    label(s, hx, y + 46, 0, DIM, "PNG veya WAV dosyasını buraya bırak", hint_w);
+    s->browser_hint_rect = area(hx, y + 39, hint_w, 14);
     s->browser_hint_visible = true;
   }
-  const float card_y = inline_hint ? y + 48.0f : y + 56.0f;
-  const float card_h = inline_hint ? 110.0f : 104.0f;
-  const float thumb_bg_h = inline_hint ? 74.0f : 68.0f;
-  const float thumb_h = inline_hint ? 64.0f : 58.0f;
-  const float name_dy = inline_hint ? 94.0f : 88.0f;
+  const float card_y = inline_hint ? y + 48.0f : y + 58.0f;
+  const float card_h = inline_hint ? 110.0f : 102.0f;
+  const float thumb_bg_h = inline_hint ? 74.0f : 66.0f;
+  const float thumb_h = inline_hint ? 64.0f : 56.0f;
+  const float name_dy = inline_hint ? 94.0f : 86.0f;
   if (!count)
     label(s, 22, card_y + 45.0f, 0, DIM, "Bu filtrede varlık yok.", 340);
   for (int j = 0; j < columns && j + s->offset < count; ++j) {
     int i = indices[j + s->offset];
     Media *m = &s->media[i];
+    bool dup_name = false;
+    for (int k = 0; k < s->count; ++k) {
+      if (k != i && SDL_strcmp(s->media[k].name, m->name) == 0) {
+        dup_name = true;
+        break;
+      }
+    }
+    const char *caption = m->name;
+    if (dup_name)
+      caption = SDL_strncmp(m->path, "assets/", 7) == 0 ? m->path + 7 : m->path;
     float x = 14 + (float)j * 118;
     MtRect b = area(x, card_y, 108, card_h);
     bool hover = hot(s, b, ASSET, i);
@@ -840,7 +880,7 @@ static void browser(Studio *s) {
           m->broken  ? RED
           : selected ? ACCENT
                      : LIGHT,
-          m->name, 90);
+          caption, 90);
     if (selected || hover)
       box(s, area(x + 4, card_y + card_h - 2, 100, 2), ACCENT);
   }

@@ -151,7 +151,7 @@ static bool check_shelf_no_overlap(const Studio *s) {
   for (int i = 0; i < s->hit_count; ++i) {
     const Action act = s->hits[i].action;
     if (act != FILTER && act != BROWSER_PREV && act != BROWSER_NEXT &&
-        act != ASSET)
+        act != ASSET && act != ASSET_SEARCH && act != ASSET_SEARCH_CLEAR)
       continue;
     if (act == FILTER)
       ++tab_count;
