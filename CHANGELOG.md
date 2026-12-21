@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- `F12` kısayoluyla sol (Sahne ağacı) ve sağ (Özellikler) panelleri
+  kenarlar arasında takas etme, `mathot-layout-v1` içinde geriye uyumlu
+  `swap=0|1` satırıyla saklama ve `F8` ile sıfırlama eklendi (#122).
+
 - Sahne ağacında kilit düğmesi (`LOCK_NODE`, `K`) ve `Ctrl+L` kısayoluyla
   nesne kilitleme/kilidi açma (taşıma, döndürme, sıfırlama, silme ve
   çoklu seçim korumalı) eklendi (#121).

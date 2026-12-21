@@ -706,7 +706,8 @@ void studio_apply_layout(Studio *s) {
     return;
   mt_editor_app_layout(s->app.width, s->app.height, &s->layout);
   s->layout_overflow = false;
-  if (!s->layout_custom && !s->hide_left && !s->hide_right && !s->hide_bottom)
+  if (!s->layout_custom && !s->hide_left && !s->hide_right && !s->hide_bottom &&
+      !s->swap_sides)
     return;
   const float w = (float)s->app.width;
   const float top = s->layout.toolbar.y + s->layout.toolbar.height;
@@ -728,10 +729,17 @@ void studio_apply_layout(Studio *s) {
   const float eff_lw = s->hide_left ? 0.0f : lw;
   const float eff_rw = s->hide_right ? 0.0f : rw;
   const float eff_bh = s->hide_bottom ? 0.0f : bh;
-  s->layout.hierarchy = (MtRect){0.0f, top, eff_lw, body_h - eff_bh};
-  s->layout.viewport =
-      (MtRect){eff_lw, top, w - eff_lw - eff_rw, body_h - eff_bh};
-  s->layout.inspector = (MtRect){w - eff_rw, top, eff_rw, body_h};
+  if (s->swap_sides) {
+    s->layout.inspector = (MtRect){0.0f, top, eff_rw, body_h - eff_bh};
+    s->layout.viewport =
+        (MtRect){eff_rw, top, w - eff_lw - eff_rw, body_h - eff_bh};
+    s->layout.hierarchy = (MtRect){w - eff_lw, top, eff_lw, body_h};
+  } else {
+    s->layout.hierarchy = (MtRect){0.0f, top, eff_lw, body_h - eff_bh};
+    s->layout.viewport =
+        (MtRect){eff_lw, top, w - eff_lw - eff_rw, body_h - eff_bh};
+    s->layout.inspector = (MtRect){w - eff_rw, top, eff_rw, body_h};
+  }
 }
 
 int studio_splitter_hit(const Studio *s, MtVec2 pt) {
@@ -741,15 +749,18 @@ int studio_splitter_hit(const Studio *s, MtVec2 pt) {
   const MtRect v = s->layout.viewport;
   const MtRect insp = s->layout.inspector;
   const MtRect hier = s->layout.hierarchy;
-  if (!s->hide_left && fabsf(pt.x - v.x) <= pad && pt.y >= hier.y &&
+  const float h_edge = s->swap_sides ? hier.x : v.x;
+  const float i_edge = s->swap_sides ? v.x : insp.x;
+  const float b_right = s->swap_sides ? hier.x : insp.x;
+  if (!s->hide_left && fabsf(pt.x - h_edge) <= pad && pt.y >= hier.y &&
       pt.y <= hier.y + hier.height)
     return 1;
-  if (!s->hide_right && fabsf(pt.x - insp.x) <= pad && pt.y >= insp.y &&
+  if (!s->hide_right && fabsf(pt.x - i_edge) <= pad && pt.y >= insp.y &&
       pt.y <= insp.y + insp.height)
     return 2;
   const float split_y = v.y + v.height;
   if (!s->hide_bottom && fabsf(pt.y - split_y) <= pad && pt.x >= 0.0f &&
-      pt.x <= insp.x)
+      pt.x <= b_right)
     return 3;
   return 0;
 }
@@ -762,6 +773,7 @@ void studio_layout_reset(Studio *s) {
   s->hide_left = false;
   s->hide_right = false;
   s->hide_bottom = false;
+  s->swap_sides = false;
   s->panel_left_w = 0.0f;
   s->panel_right_w = 0.0f;
   s->panel_bottom_h = 0.0f;
@@ -779,10 +791,11 @@ bool studio_layout_save(const Studio *s, const char *path) {
     return false;
   fprintf(fp,
           "mathot-layout-v1\ncustom=%d\nleft_w=%.2f\nright_w=%.2f\n"
-          "bottom_h=%.2f\nhide=%d,%d,%d\n",
+          "bottom_h=%.2f\nhide=%d,%d,%d\nswap=%d\n",
           s->layout_custom ? 1 : 0, (double)s->panel_left_w,
           (double)s->panel_right_w, (double)s->panel_bottom_h,
-          s->hide_left ? 1 : 0, s->hide_right ? 1 : 0, s->hide_bottom ? 1 : 0);
+          s->hide_left ? 1 : 0, s->hide_right ? 1 : 0, s->hide_bottom ? 1 : 0,
+          s->swap_sides ? 1 : 0);
   const bool ok =
       fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
   if (!ok)
@@ -799,7 +812,7 @@ int studio_layout_load(Studio *s, const char *path) {
   char hdr[32] = {0};
   int custom = 0;
   float lw = 0.0f, rw = 0.0f, bh = 0.0f;
-  int hl = 0, hr = 0, hb = 0;
+  int hl = 0, hr = 0, hb = 0, swap = 0;
   const bool ok =
       fscanf(fp, "%31s\ncustom=%d\nleft_w=%f\nright_w=%f\nbottom_h=%f\n", hdr,
              &custom, &lw, &rw, &bh) == 5 &&
@@ -811,6 +824,9 @@ int studio_layout_load(Studio *s, const char *path) {
       hl = 0;
       hr = 0;
       hb = 0;
+    } else if (fscanf(fp, "swap=%d\n", &swap) != 1 ||
+               (swap != 0 && swap != 1)) {
+      swap = 0;
     }
   }
   fclose(fp);
@@ -825,6 +841,7 @@ int studio_layout_load(Studio *s, const char *path) {
   s->hide_left = hl != 0;
   s->hide_right = hr != 0;
   s->hide_bottom = hb != 0;
+  s->swap_sides = swap != 0;
   studio_apply_layout(s);
   return 1;
 }

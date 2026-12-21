@@ -6,9 +6,27 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#121 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
+#95, #97–#122 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
 yeni 2D üretim ve kararlılık hedefleri var.
+
+## Panel kenar takası ve düzen kalıcılığı · [#122](https://github.com/bigsidechannel/mathot/issues/122)
+
+`F12` kısayoluyla sol (Sahne ağacı) ve sağ (Özellikler) panellerin
+kenar yerleşimini takas etme (`swap_sides`) eklendi. Takaslı düzende
+sahne ağacı çizimi, ayırıcı sürükleme ve alt varlık rafı genişliği yeni
+kenarlara uyarlanır; durum `mathot-layout-v1` dosyasında geriye uyumlu
+isteğe bağlı `swap=0|1` satırıyla saklanır ve `F8` ile varsayılan
+düzene sıfırlanır.
+
+Fedora 45 X11 + başsız Mutter Wayland (Vulkan `llvmpipe`, sanal ses)
+üzerinde `scripts/studyo-duzen.py` (`layout_save_ok ... |
+layout_reload_reset_ok vw=519 vh=364 | layout_corrupt_reset_ok
+vw=519 vh=364`), `studyo-raf.py` (4/4), `studyo-erisim.py` (1× ve 2×)
+ve 43/43 CTest geçti. Windows VM, fiziksel GPU ve fiziksel hoparlör bu
+adımda sınanmadı. 1.x C23 API ve mevcut `mathot-layout-v1` dosyalarıyla
+uyumluluk korundu. [Geriye uyumlu editör özelliği](SURUMLER.md) sonraki
+küçük sürüme biriktirildi, sürüm `1.39.0` kaldı.
 
 ## Sahne ağacında nesne kilitleme · [#121](https://github.com/bigsidechannel/mathot/issues/121)
 

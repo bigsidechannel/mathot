@@ -397,14 +397,15 @@ static bool tree_name_matches(const char *name, const char *query) {
 
 static void tree(Studio *s, MtEditorScene *scene) {
   MtRect r = s->layout.hierarchy;
+  const float x = r.x;
   box(s, r, PANEL);
-  box(s, area(r.x, r.y, r.width, 1), s->picking_parent ? ACCENT : LINE);
-  icon(s, 7, 14, r.y + 12, s->picking_parent ? ACCENT : DIM);
-  label(s, 43, r.y + 22, 1, s->picking_parent ? ACCENT : LIGHT,
+  box(s, area(x, r.y, r.width, 1), s->picking_parent ? ACCENT : LINE);
+  icon(s, 7, x + 14, r.y + 12, s->picking_parent ? ACCENT : DIM);
+  label(s, x + 43, r.y + 22, 1, s->picking_parent ? ACCENT : LIGHT,
         s->picking_parent ? "Üst nesne seç" : "Sahne ağacı", 136);
   const bool has_filter = s->tree_filter[0] != '\0';
   const float search_w = has_filter ? r.width - 42.0f : r.width - 16.0f;
-  const MtRect search_box = area(8, r.y + 40, search_w, 24);
+  const MtRect search_box = area(x + 8, r.y + 40, search_w, 24);
   const bool search_hover = hot(s, search_box, TREE_SEARCH, 0);
   pill(s, search_box, search_hover ? HOVER : FIELD);
   if (s->searching_tree)
@@ -412,8 +413,8 @@ static void tree(Studio *s, MtEditorScene *scene) {
   label(s, search_box.x + 8, search_box.y + 12, 0, has_filter ? LIGHT : DIM,
         has_filter ? s->tree_filter : "Ara... (Ctrl+F)", search_box.width - 14);
   if (has_filter)
-    button(s, area(r.width - 30, r.y + 40, 22, 24), TREE_SEARCH_CLEAR, 0, -1,
-           "×", false);
+    button(s, area(x + r.width - 30, r.y + 40, 22, 24), TREE_SEARCH_CLEAR, 0,
+           -1, "×", false);
   enum { TREE_CAP = 256 };
   TreeRow order[TREE_CAP];
   bool visited[TREE_CAP] = {0};
@@ -436,8 +437,9 @@ static void tree(Studio *s, MtEditorScene *scene) {
     SDL_snprintf(number, sizeof(number), "%d/%zu", total, scene->count);
   else
     SDL_snprintf(number, sizeof(number), "%zu", scene->count);
-  label(s, r.width - (has_filter || s->multi_sel_count > 1 ? 46 : 35), r.y + 22,
-        1, (has_filter || s->multi_sel_count > 1) ? ACCENT : DIM, number, 44);
+  label(s, x + r.width - (has_filter || s->multi_sel_count > 1 ? 46 : 35),
+        r.y + 22, 1, (has_filter || s->multi_sel_count > 1) ? ACCENT : DIM,
+        number, 44);
   int rows = SDL_max(1, (int)((r.height - 132) / 32));
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
   for (int j = 0; j < rows && s->row + j < total; ++j) {
@@ -446,7 +448,7 @@ static void tree(Studio *s, MtEditorScene *scene) {
     const float indent = (float)depth * 14.0f;
     const MtEditorNode *n = &scene->nodes[i];
     const float y = r.y + 72 + (float)j * 32;
-    const MtRect item = area(8, y, r.width - 16, 30);
+    const MtRect item = area(x + 8, y, r.width - 16, 30);
     bool hover = hot(s, item, SELECT, i);
     bool primary = (size_t)i == s->app.selected;
     bool multi = studio_is_selected(s, n->id);
@@ -463,39 +465,40 @@ static void tree(Studio *s, MtEditorScene *scene) {
       box(s, area(item.x, item.y, 3, item.height), GOLD);
     }
     if (depth > 0) {
-      box(s, area(13 + indent - 8, y + 4, 1, 14), LINE);
-      box(s, area(13 + indent - 8, y + 17, 7, 1), LINE);
+      box(s, area(x + 13 + indent - 8, y + 4, 1, 14), LINE);
+      box(s, area(x + 13 + indent - 8, y + 17, 7, 1), LINE);
     }
     Media *m = studio_find(s, n->asset);
-    thumbnail(s, m, area(17 + indent, y + 4, 24, 22));
-    label(s, 50 + indent, y + 15, selected,
+    thumbnail(s, m, area(x + 17 + indent, y + 4, 24, 22));
+    label(s, x + 50 + indent, y + 15, selected,
           selected     ? ACCENT
           : n->visible ? LIGHT
                        : DIM,
           n->name, fmaxf(20, r.width - 122 - indent));
     const bool locked = studio_is_locked(s, n->id);
-    const bool lhover = hot(s, area(r.width - 65, y, 22, 30), LOCK_NODE, i);
-    label(s, r.width - 58, y + 15, locked,
+    const bool lhover = hot(s, area(x + r.width - 65, y, 22, 30), LOCK_NODE, i);
+    label(s, x + r.width - 58, y + 15, locked,
           locked   ? GOLD
           : lhover ? ACCENT
                    : DIM,
           locked ? "K" : "·", 16);
-    hover = hot(s, area(r.width - 41, y, 32, 30), VISIBLE, i);
-    icon(s, n->visible ? 8 : 23, r.width - 35, y + 5, hover ? ACCENT : DIM);
+    hover = hot(s, area(x + r.width - 41, y, 32, 30), VISIBLE, i);
+    icon(s, n->visible ? 8 : 23, x + r.width - 35, y + 5, hover ? ACCENT : DIM);
   }
   float base = r.y + r.height - 45;
-  box(s, area(0, base - 9, r.width, 1), LINE);
+  box(s, area(x, base - 9, r.width, 1), LINE);
   const float spacing = (r.width - 20) / 3;
   for (int i = 0; i < 3; ++i)
-    button(s, area(12 + spacing * (float)i, base, spacing - 4, 34), TOOL, i,
+    button(s, area(x + 12 + spacing * (float)i, base, spacing - 4, 34), TOOL, i,
            i + 9, NULL, s->app.tool == (MtEditorTool)i);
   if (s->app.tool != MT_ETOOL_SELECT) {
     const float sub_y = base - 38;
-    button(s, area(12, sub_y, (r.width - 28) * 0.5f, 26), TILE_LAYER, 0, -1,
+    button(s, area(x + 12, sub_y, (r.width - 28) * 0.5f, 26), TILE_LAYER, 0, -1,
            s->tile_layer ? "Katman: Ön" : "Katman: Arka", s->tile_layer != 0);
-    button(s,
-           area(16 + (r.width - 28) * 0.5f, sub_y, (r.width - 28) * 0.5f, 26),
-           TILE_ERASE, 0, -1, s->tile_erase ? "Silgi" : "Fırça", s->tile_erase);
+    button(
+        s,
+        area(x + 16 + (r.width - 28) * 0.5f, sub_y, (r.width - 28) * 0.5f, 26),
+        TILE_ERASE, 0, -1, s->tile_erase ? "Silgi" : "Fırça", s->tile_erase);
   }
 }
 
@@ -776,7 +779,8 @@ static void browser(Studio *s) {
              (s->layout.viewport.y + s->layout.viewport.height);
   if (sh < 120.0f)
     sh = 172.0f;
-  float w = s->layout.inspector.x, y = s->layout.statusbar.y - sh;
+  float w = s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
+  float y = s->layout.statusbar.y - sh;
   box(s, area(0, y, w, sh), BASE);
   box(s, area(0, y, w, 1), LINE);
   icon(s, 6, 15, y + 13, ACCENT);
@@ -1092,18 +1096,18 @@ bool studio_draw(Studio *s) {
       s->drag_split ? s->drag_split : studio_splitter_hit(s, s->mouse);
   if (split == 1)
     box(s,
-        area(s->layout.viewport.x - 1, s->layout.hierarchy.y, 3,
-             s->layout.hierarchy.height),
+        area((s->swap_sides ? s->layout.hierarchy.x : s->layout.viewport.x) - 1,
+             s->layout.hierarchy.y, 3, s->layout.hierarchy.height),
         ACCENT);
   else if (split == 2)
     box(s,
-        area(s->layout.inspector.x - 1, s->layout.inspector.y, 3,
-             s->layout.inspector.height),
+        area((s->swap_sides ? s->layout.viewport.x : s->layout.inspector.x) - 1,
+             s->layout.inspector.y, 3, s->layout.inspector.height),
         ACCENT);
   else if (split == 3)
     box(s,
         area(0, s->layout.viewport.y + s->layout.viewport.height - 1,
-             s->layout.inspector.x, 3),
+             s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x, 3),
         ACCENT);
   if (s->drag_asset >= 0)
     thumbnail(s, &s->media[s->drag_asset],

@@ -84,17 +84,23 @@ bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode) {
         return false;
       pre_vw = s->layout.viewport.width;
       pre_vh = s->layout.viewport.height;
-      /* F9/F10/F11 gizleme -> tuval genişlemeli ve dosyada saklanmalı. */
-      return send_key(SDLK_F9) && send_key(SDLK_F10) && send_key(SDLK_F11);
+      /* F9/F10/F11 gizleme + F12 kenar takası -> dosyada saklanmalı. */
+      return send_key(SDLK_F9) && send_key(SDLK_F10) && send_key(SDLK_F11) &&
+             send_key(SDLK_F12);
     }
     if (step == 1) {
       if (!s->hide_left || !s->hide_right || !s->hide_bottom ||
-          s->layout.viewport.width <= pre_vw + 200.0f ||
+          !s->swap_sides || s->layout.viewport.width <= pre_vw + 200.0f ||
           s->layout.viewport.height <= pre_vh + 100.0f)
         return false;
-      s->hide_left = s->hide_right = s->hide_bottom = false;
+      s->hide_left = s->hide_right = s->hide_bottom = s->swap_sides = false;
       if (studio_layout_load(s, cfg_path) != 1 || !s->hide_left ||
-          !s->hide_right || !s->hide_bottom)
+          !s->hide_right || !s->hide_bottom || !s->swap_sides)
+        return false;
+      /* Takaslı düzende paneller açıkken hierarchy sağda, inspector solda. */
+      s->hide_left = s->hide_right = false;
+      studio_apply_layout(s);
+      if (s->layout.hierarchy.x <= s->layout.inspector.x)
         return false;
       /* Küçük ekranda pencere dışına taşan düzeni dene */
       s->panel_left_w = 500.0f;
@@ -107,7 +113,8 @@ bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode) {
     }
     if (step == 2) {
       if (s->layout_custom || s->layout_overflow || s->hide_left ||
-          s->hide_right || s->hide_bottom)
+          s->hide_right || s->hide_bottom || s->swap_sides ||
+          s->layout.hierarchy.x >= s->layout.inspector.x)
         return false;
       printf("layout_reload_reset_ok vw=%.0f vh=%.0f\n",
              (double)s->layout.viewport.width,

@@ -1932,10 +1932,12 @@ static void move(Studio *s, MtVec2 delta) {
     const float body_h = s->layout.statusbar.y - top;
     if (s->drag_split == 1) {
       const float max_lw = fmaxf(140.0f, w - s->panel_right_w - 240.0f);
-      s->panel_left_w = fminf(fmaxf(s->mouse.x, 140.0f), max_lw);
+      const float raw_lw = s->swap_sides ? (w - s->mouse.x) : s->mouse.x;
+      s->panel_left_w = fminf(fmaxf(raw_lw, 140.0f), max_lw);
     } else if (s->drag_split == 2) {
       const float max_rw = fmaxf(200.0f, w - s->panel_left_w - 240.0f);
-      s->panel_right_w = fminf(fmaxf(w - s->mouse.x, 200.0f), max_rw);
+      const float raw_rw = s->swap_sides ? s->mouse.x : (w - s->mouse.x);
+      s->panel_right_w = fminf(fmaxf(raw_rw, 200.0f), max_rw);
     } else if (s->drag_split == 3) {
       const float max_bh = fmaxf(120.0f, body_h - 180.0f);
       s->panel_bottom_h =
@@ -2341,6 +2343,15 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       (void)studio_layout_save(s, s->layout_cfg_path);
     studio_status(s, s->hide_bottom ? "Alt panel gizlendi (F11)."
                                     : "Alt panel gösterildi (F11).");
+    break;
+  case SDLK_F12:
+    s->swap_sides = !s->swap_sides;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->swap_sides
+                         ? "Sol ve sağ paneller takas edildi (F12)."
+                         : "Panel yerleşimi varsayılana döndü (F12).");
     break;
   case SDLK_1:
   case SDLK_2:
