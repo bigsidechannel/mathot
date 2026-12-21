@@ -6,10 +6,26 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#114 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
+#95, #97–#115 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
-3B GLB hiyerarşi incelemesi (#115) ve eksik görsel yeniden bağlama
-(#116) var.
+eksik görsel yeniden bağlama (#116) ve yeni 2D üretim hedefleri var.
+
+## 3B sahne hiyerarşisi ve GLB 2.0 doğrulaması · [#115](https://github.com/bigsidechannel/mathot/issues/115)
+
+`docs/EDITOR_HEDEFLERI.md` 3B karar sırası 2. basamağı kapsamında yeni
+mimari veya dosya biçimi eklemeden mevcut `scene3` modülüyle
+[tests/scene3_glb.c](../tests/scene3_glb.c) (`core3d.scene3_glb`)
+eklendi. Bellek içi geçerli bir glTF 2.0 `.glb` belgesi (`mt_gltf_inspect`:
+sürüm 2, JSON + 16 bayt BIN, `scenes`/`nodes`/`meshes`/`materials`)
+ayrıştırılır, bozuk başlık ve kesik veri reddedilir; ebeveyn-çocuk 3B
+düğüm hiyerarşisinde Y ekseninde +90° dönüş + 2× ölçek dünya matrisi
+(`(2.00, 1.00, -2.00)`), PBR malzeme değerleri ve döngüsel ebeveyn
+reddi doğrulanır (`scene3_glb_ok glb_v=2 bin=16
+child_world=(2.00,1.00,-2.00) cycle_rejected=1`).
+
+Fedora 45 üzerinde 43/43 CTest geçti; 2D testleri, grafiksiz derleme,
+1.x C23 API ve dosya biçimleri korundu. Yalnız test eklendiği için
+[sürüm](SURUMLER.md) `1.38.0` kaldı.
 
 ## Kural satırında eksik hedef/kaynak/ses uyarısı · [#114](https://github.com/bigsidechannel/mathot/issues/114)
 
