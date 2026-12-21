@@ -271,7 +271,15 @@ bool studio_test_edit(const Studio *s, Action action, int index,
 bool studio_test_world_point(const Studio *s, MtVec2 world, MtVec2 *out);
 bool studio_check_rules(Studio *s, int step, const char *wav_path);
 bool studio_check_persist(Studio *s, int step, char **args, bool reload);
-bool studio_check_nocode(Studio *s, int step, char **args, bool play_only);
+enum { NOCODE_FRAMES = 60 };
+typedef struct {
+  bool play_only, slow;
+  int first_frame;
+  float max_x;
+} NocodeTest;
+
+bool studio_check_nocode(Studio *s, int step, char **args, NocodeTest *test);
+void studio_trace_frame(const Studio *s);
 bool studio_autosave_write(const Studio *s);
 bool studio_autosave_exists(const char *scene_path);
 bool studio_autosave_apply(Studio *s);

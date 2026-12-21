@@ -1,5 +1,10 @@
 # Tekrarı önleme
 
+- #86 sırasında duraklatılmış önizlemeye doğrudan adım vererek normal
+  Oynat döngüsündeki hataların kaçabildiği görüldü. Her iki uygulamada
+  aynı süreyi ve yönü ver, her karede sonucu ölç. #92 için ayrıca ilk
+  oynatma karesini referans alıp yavaş sunumla gerçek zamanı sına.
+
 - #86 için doğrudan kurulan nesneler gerçek sürüklemedeki en boy
   oranını ve raf görünürlüğünü sınamıyordu. Aynı varlıkları dar ve
   normal pencerede bırak, sürükle ve Özellikler panelinden düzenle.

@@ -95,47 +95,42 @@ printf '%s\\n' "$@"
         if output.splitlines() != [str(probe), *map(str, expected_args)]:
             raise RuntimeError(f"Başlatıcı yolu veya argümanları değişti: {output}")
 
-    # 2. Kaynak ağacı olmadan boş dizinde aynı örneği oluştur, kaydet, kapat, aç ve oynat
-    proj = root / "Temiz Kurulum Ornek"
-    env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}
-    r1 = subprocess.run(
-        [
-            app_dir / "editor.sh",
-            "--test-nocode-build",
-            proj,
-            fixtures / "images/red.png",
-            fixtures / "images/green.png",
-            fixtures / "audio/tone.wav",
-        ],
-        cwd=clean,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=30,
-    )
-    r2 = subprocess.run(
-        [app_dir / "editor.sh", "--test-nocode-play", proj],
-        cwd=clean,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=30,
-    )
-    expected = "max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"
-    if expected not in r1.stdout or expected not in r2.stdout:
-        raise RuntimeError(f"Örnek akışı eşleşmedi:\n{r1.stdout}\n{r2.stdout}")
+    # 2. İki hızda Oynat, yeniden açma ve bağımsız oyun aynı kareleri vermeli.
+    def check_run(command, summary, *required):
+        result = subprocess.run(
+            command, cwd=clean, env={**os.environ, "SDL_AUDIO_DRIVER": "dummy"},
+            capture_output=True, text=True, timeout=30,
+        )
+        lines = result.stdout.splitlines()
+        frames = [line for line in lines if line.startswith("project_frame=")]
+        if (result.returncode or len(frames) != 60 or summary not in lines
+                or any(line not in lines for line in required)):
+            raise RuntimeError(f"{command} başarısız\n{result.stdout}\n{result.stderr}")
+        return frames
 
-    player = subprocess.run(
-        [app_dir / "mathot-player", "--project", proj, "--smoke-frames", "60", "--test-right"],
-        cwd=app_dir, env=env, capture_output=True, text=True, timeout=30,
-    )
-    if player.returncode or "PLAYER_PROJECT_OK" not in player.stdout or "frames=60 " not in player.stdout:
-        raise RuntimeError(f"Oynatıcı projeyi açamadı: {player.stdout} {player.stderr}")
-    if f"nocode_player {expected}" not in player.stdout:
-        raise RuntimeError(f"Bağımsız oyun önizlemeden farklı: {player.stdout}")
-    print(player.stdout.strip())
+    editor = app_dir / "editor.sh"
+    for speed, flags, score, expected in [
+        (4, [], 10, "max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"),
+        (1, ["--slow"], 0, "max_x=-1.717 final_x=-2.300 audio=0 score=0 restarts=1"),
+    ]:
+        proj = root / f"Temiz Kurulum Ornek {speed}"
+        built = check_run(
+            [editor, "--test-nocode-build", proj, fixtures / "images/red.png",
+             fixtures / "images/green.png", fixtures / "audio/tone.wav", *flags],
+            f"nocode_build {expected}",
+        )
+        reopened = check_run(
+            [editor, "--test-nocode-play", proj, *flags], f"nocode_play {expected}"
+        )
+        player = check_run(
+            [app_dir / "mathot-player", "--project", proj, "--smoke-frames", "60", "--test-right"],
+            f"nocode_player {expected}",
+            f"PLAYER_PROJECT_OK nodes=2 rules=4 frames=60 score={score}",
+        )
+        for frame, (a, b, c) in enumerate(zip(built, reopened, player), start=1):
+            if a != b or a != c or not a.startswith(f"project_frame={frame} "):
+                raise RuntimeError(f"{speed} birim/sn, kare {frame} farklı\n{a}\n{b}\n{c}")
+        print(f"nocode_player speed={speed} frames=60 {expected}")
 
     # 3. İki ekran ölçeği (1x ve 2x) kontrolü (temiz kurulum ikilisiyle)
     scale_run = subprocess.run(

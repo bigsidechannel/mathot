@@ -30,9 +30,10 @@ yükleyicisi, Mesa lavapipe DLL ve bağımlılıkları ile göreli DLL yolunu
 içeren `lvp_icd.x86_64.json` eklenebilir. Betik bu dosyayı yalnız test
 sürecinde seçer. Yönetici yetkisi gerekmez.
 
-Betik geçici bir klasörde proje oluşturur, ayrı süreçte yeniden açar ve
-oynatıcıda 60 kare sınar. Başarı için `WINDOWS_PROJECT_OK` ve çıkış kodu
-0 birlikte aranır. Günlükler ekranda belirtilen klasörde kalır. Varsa
+Betik geçici bir klasörde iki hız için ayrı projeler oluşturur. Kurulum,
+yeni süreçte Oynat ve bağımsız oyunun 60 karelik çıktıları `fc /b` ile
+karşılaştırılır. Başarı için `WINDOWS_FRAMES_OK fast 60`,
+`WINDOWS_FRAMES_OK slow 60`, `WINDOWS_PROJECT_OK` ve çıkış kodu 0 aranır. Günlükler ekranda belirtilen klasörde kalır. Varsa
 `mathot_device_test.exe` aygıtı raporlar. Yazılım sürücüsüyle yapılan
 kontrol fiziksel GPU, ses çıkışı veya performans kanıtı sağlamaz.
 
@@ -68,12 +69,25 @@ oynatıcı 16.666.667 ns kullanır. Sabit adım testi için paket dizininde
 Teslim testi [örneği](nocode_test.c) editörde oluşturup yeni süreçte
 açar. Kurulumda komut satırından boş proje başlatılır. Dosya bırakma,
 sürükleme, alan düzenleme, karo boyama, kural ekleme ve kaydetme için
-[SDL olayları](test_input.c) kullanılır. Sabit adım ölçümünde önizleme
-duraklatılır. Geçici kural süreleri ve temas bilgisi sıfırlanır.
-Beklenen en büyük X 0,500, son X −1,700, ses olayı 1, puan 10 ve yeniden
-başlatma 1. Ses sayacı fiziksel çıkışı ölçmez. Normal oynatma döngüsünü
-karşılaştırma [#86](https://github.com/bigsidechannel/mathot/issues/86)
-kapsamında sürüyor.
+[SDL olayları](test_input.c) kullanılır. Oynat ve Durdur düğmelerine basılır.
+Test, Oynat döngüsüne 60 kare boyunca 16.666.667 ns ve sağ yön girdisi
+verir. Duraklatma veya geçici kural alanlarını sıfırlama yapmaz.
+Her adımda süre, oyuncu konumu, ses olayı, puan ve yeniden başlatma
+sayısı karşılaştırılır. Hedef sabit kalmalı. Durdurunca tasarım ve kayıt
+durumu korunmalı.
+
+| Hız | İlk temas | En büyük X | Son X | Ses olayı | Puan | Yeniden başlatma |
+|---|---|---|---|---|---|---|
+| 4 birim/sn | 23. kare | 0,500 | −1,700 | 1 | 10 | 48. kare |
+| 1 birim/sn | Yok | −1,717 | −2,300 | 0 | 0 | 48. kare |
+
+İkinci proje için editörün `--test-nocode-build` ve `--test-nocode-play`
+komutlarının sonuna `--slow` ekle. Bu seçenek yalnız hareket kuralının
+hızını düğmelerden değiştirir. Hızlı örnekte 45–47. karelerde engel
+oyuncuyu X = 0,5 noktasında tutar. Oynatıcı süre dolmadan kapanırsa
+kare sayısı istenen test hata verir. Ses sayacı fiziksel çıkışı ölçmez.
+Gerçek zamanlı yavaş sunum farkı [#92](https://github.com/bigsidechannel/mathot/issues/92)
+üzerinde izleniyor.
 
 Aşağıdaki proje komutları için güncel kaynaktan üretilen Apps paketini
 kullan. Yayımlanmış v1.36.0 Linux Apps paketinde bağımsız oynatıcı yok.
@@ -468,7 +482,7 @@ Boş projede [kırmızı](../../tests/fixtures/images/red.png) ve
    tıkla. 1 ile seçim aracına dön. Ağaçtan Oyuncu nesnesini seç.
 4. Kural sekmesinden sırasıyla hareket, temas sesi, temas puanı ve yeniden
    başlatma ekle. Hızı 4 birim/sn, süreyi 800 ms yap. S ile kaydet,
-   Boşluk ile oynat ve sağ oka bas. Oyun durunca tasarım konumunu denetle.
+   Oynat düğmesine ve sağ oka bas. Durdurunca tasarım konumunu denetle.
 5. Pencereyi kapat. `project.mtproj` dosyasını yeniden açıp oynat.
 
 ```sh

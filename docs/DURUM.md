@@ -6,9 +6,27 @@
 
 [#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Örnek boş projeden SDL olaylarıyla kuruluyor. Sırada normal Oynat
-döngüsünde ve bağımsız oyunda aynı girdileri ve değişen bir kuralı
-karşılaştırmak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+Sabit girdiler iki hızda eşleşti. Sırada gerçek zamanlı yavaş sunum
+farkını [#92](https://github.com/bigsidechannel/mathot/issues/92)
+kapsamında giderip #86 sonuçlarını yeniden denetlemek var.
+[Onaylı sıra](YOL_HARITASI.md) korunuyor.
+
+## Oynat döngüsünde karşılaştırma · #86
+
+Fedora 45 X11 Release, Vulkan llvmpipe ve sanal ses ile gerçek Oynat
+döngüsünde [iki hızın 60 karesi](../examples/studio/README.md) kurulum,
+yeni süreç ve Linux paketindeki bağımsız oyun arasında eşleşti. Yön ve
+zaman testten geldi. Durdurma sonrasında tasarım korundu. Yanlış hız
+beklentisi ve 500 kare istenirken 33. karede kapatma hata verdi. 40 CTest,
+20 önizleme turu, sahne ve piksel eşliği, iki sahne, varlık, paket,
+teslim ve iki ölçek denetimleri geçti.
+
+Gerçek zamanlı denemede ilk kareden yaklaşık 220 ms sonra 600 ms sağ
+okla iki tarafta da hız 4 için 10, hız 1 için 0 puan alındı. Başlangıçlar
+hizalanmadan önce 10 ve 0 gözlendi. Hizalı başlangıçta her kareye 18 ms
+bekleme eklenince hız 4 için editör 10, oynatıcı 0 puanda kaldı.
+Windows sonuçları işte izlenir. Fiziksel ses ve donanım GPU sınanmadı.
+Test araçları değişti, sürüm 1.36.0 kaldı.
 
 ## Kodsuz kurulum · #86
 
@@ -21,8 +39,9 @@ bayt bayt aynı. Eksik WAV kurulumu, eksik engel de yeniden açma testini
 beklenen adımda durdurdu. Dosya geri konduğunda test geçti.
 
 40 CTest denetimi, panel, harita, kural, koruma, kalıcılık, proje,
-varlık ve paket testleri geçti. Editör testi hâlâ duraklatılmış
-önizlemeye sabit süre ve yön veriyor. Windows sonuçları işte izlenir.
+varlık ve paket testleri geçti. 4d17d1c ile Windows 10 sanal makinesinde
+Mesa 26.3.2 llvmpipe ve sanal sesle kurulum ve yeniden açma da geçti.
+Bu aşamada test duraklatılmış önizlemeye sabit süre ve yön veriyordu.
 Test kapsamı değiştiği için sürüm 1.36.0 kaldı.
 
 ## Hareket ve süre · [#91](https://github.com/bigsidechannel/mathot/issues/91)

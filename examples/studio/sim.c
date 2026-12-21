@@ -1092,3 +1092,16 @@ bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   studio_step_rules(s, step_ns, dx, dy);
   return true;
 }
+
+void studio_trace_frame(const Studio *s) {
+  const MtEditorPreview *preview = &s->app.preview;
+  if (!preview->runtime.count)
+    return;
+  const MtVec2 pos = preview->runtime.nodes[0].transform.translation;
+  printf("project_frame=%llu ns=%llu x=%.6f y=%.6f audio=%d score=%lld "
+         "restarts=%d\n",
+         (unsigned long long)preview->step_count,
+         (unsigned long long)preview->elapsed_ns, (double)pos.x, (double)pos.y,
+         s->rule_audio_fires, (long long)s->app.preview_score,
+         s->rule_scene_switches);
+}

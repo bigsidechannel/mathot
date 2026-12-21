@@ -119,13 +119,20 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
          studio_draw_scene_only(&s, &s.app.preview.runtime, full) &&
          mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
              MT_SUCCESS;
-    if (test_right && s.app.preview.runtime.count)
+    if (test_right && s.app.preview.runtime.count) {
+      studio_trace_frame(&s);
       max_x =
           fmaxf(max_x, s.app.preview.runtime.nodes[0].transform.translation.x);
+    }
     ++frames;
     if (smoke_frames > 0 && frames >= smoke_frames)
       break;
     SDL_Delay(16);
+  }
+  if (smoke_frames > 0 && frames != smoke_frames) {
+    fprintf(stderr, "Oynatma erken sona erdi (%d/%d kare).\n", frames,
+            smoke_frames);
+    ok = false;
   }
   if (ok) {
     printf("PLAYER_PROJECT_OK nodes=%zu rules=%d frames=%d score=%lld\n",

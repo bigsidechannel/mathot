@@ -464,7 +464,7 @@ static void request_guard(Studio *s, PendingAction act, const char *path,
       s, "Kaydedilmemiş değişiklikler var. Kaydet, Vazgeç veya İptal seçin.");
 }
 
-static bool preview_step_once(Studio *s, uint64_t step_ns);
+static bool preview_step_once(Studio *s, uint64_t step_ns, bool test_right);
 
 static void push_diag(Studio *s, uint64_t node_id, const char *text) {
   if (s->diag_count >= DIAG_MAX) {
@@ -913,7 +913,7 @@ static void activate(Studio *s, Hit h) {
     if (a->playing) {
       if (a->preview.mode == MT_PREVIEW_PLAYING)
         mt_editor_preview_pause(&a->preview);
-      preview_step_once(s, UINT64_C(16666667));
+      preview_step_once(s, UINT64_C(16666667), false);
       studio_status(s, "Önizleme tek sabit adım ilerletildi.");
     }
     break;
@@ -1437,21 +1437,22 @@ static bool event(Studio *s, SDL_Event ev) {
   return true;
 }
 
-static bool preview_step_once(Studio *s, uint64_t step_ns) {
+static bool preview_step_once(Studio *s, uint64_t step_ns, bool test_right) {
   const bool *keys = SDL_GetKeyboardState(NULL);
   const int dx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
   const int dy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
-  return studio_project_step(s, step_ns, dx, dy);
+  return studio_project_step(s, step_ns, test_right ? 1 : dx,
+                             test_right ? 0 : dy);
 }
 
-static bool preview(Studio *s, float dt) {
+static bool preview(Studio *s, float dt, bool test_right) {
   MtEditorApp *a = &s->app;
   if (!a->playing || a->preview.mode != MT_PREVIEW_PLAYING)
     return true;
-  uint64_t ns = (uint64_t)((double)dt * 1e9);
+  uint64_t ns = test_right ? UINT64_C(16666667) : (uint64_t)((double)dt * 1e9);
   if (ns == 0)
     ns = 1;
-  return preview_step_once(s, ns);
+  return preview_step_once(s, ns, test_right);
 }
 
 static bool exercise(Studio *s) {
@@ -1608,15 +1609,21 @@ int main(int argc, char **argv) {
   const bool persist_reload =
       argc == 5 && strcmp(argv[1], "--test-persist-reload") == 0;
   const bool persist_test = persist_save || persist_reload;
+  const bool slow = argc > 2 && strcmp(argv[argc - 1], "--slow") == 0;
+  const int nocode_args = slow ? argc - 1 : argc;
   const bool nocode_compact =
-      argc == 6 && strcmp(argv[1], "--test-nocode-build-compact") == 0;
+      nocode_args == 6 && strcmp(argv[1], "--test-nocode-build-compact") == 0;
   const bool nocode_build =
       nocode_compact ||
-      (argc == 6 && strcmp(argv[1], "--test-nocode-build") == 0);
+      (nocode_args == 6 && strcmp(argv[1], "--test-nocode-build") == 0);
   const bool nocode_play =
-      argc == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
+      nocode_args == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
   const bool nocode_test = nocode_build || nocode_play;
-  const int nocode_steps = nocode_play ? 3 : 14;
+  NocodeTest nocode = {.play_only = nocode_play,
+                       .slow = slow,
+                       .first_frame = nocode_play ? 1 : 12,
+                       .max_x = -INFINITY};
+  const int nocode_steps = nocode.first_frame + NOCODE_FRAMES + 1;
   int recovery_mode = 0;
   if (argc == 3 && strcmp(argv[1], "--test-recovery-prep") == 0)
     recovery_mode = 1;
@@ -1711,7 +1718,7 @@ int main(int argc, char **argv) {
                               : argc == 4  ? argv[3]
                                            : NULL);
     if (ok && (open_proj_cli || nocode_play))
-      ok = studio_open_project(&s, argc == 3 ? argv[2] : argv[1]);
+      ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
     if (ok && parity)
@@ -1736,7 +1743,7 @@ int main(int argc, char **argv) {
       if (frames == 2 || frames == 4)
         command(&s, MT_ECMD_TOGGLE_PLAY);
     }
-    ok = ok && preview(&s, dt);
+    ok = ok && preview(&s, dt, nocode_test);
     if (ok && s.anim_playing && s.timeline.count > 0) {
       MtAnimClip clip = {0};
       if (mt_editor_timeline_clip(&s.timeline, &clip) == MT_SUCCESS)
@@ -1844,7 +1851,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (nocode_test && ok) {
-      ok = studio_check_nocode(&s, frames, argv + 2, nocode_play);
+      ok = studio_check_nocode(&s, frames, argv + 2, &nocode);
       if (!ok)
         SDL_SetError("Kodsuz örnek adımı %d başarısız", frames);
       if (++frames == nocode_steps)

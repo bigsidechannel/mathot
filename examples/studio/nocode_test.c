@@ -39,39 +39,39 @@ static bool example_scene(const Studio *s) {
          s->tiles.col[4 * MT_EDITOR_TILE_COLS + 9] == 1;
 }
 
-static bool run_playthrough(Studio *s, const char *tag) {
-  MtEditorApp *a = &s->app;
-  if (!a->playing || s->diag_count != 0 || a->preview.runtime.count != 2)
+/* Her kareyi sunumdan sonra ölç. Oynatma durumunu test değiştirmez. */
+static bool check_frame(const Studio *s, NocodeTest *test, int frame) {
+  const MtEditorPreview *preview = &s->app.preview;
+  if (!s->app.playing || preview->mode != MT_PREVIEW_PLAYING || s->diag_count ||
+      preview->runtime.count != 2 || preview->step_count != (uint64_t)frame ||
+      preview->elapsed_ns != (uint64_t)frame * UINT64_C(16666667))
     return false;
-  mt_editor_preview_pause(&a->preview);
-  for (int k = 0; k < s->studio_rule_count; ++k) {
-    s->studio_rules[k].elapsed_ns = 0;
-    s->studio_rules[k].contact_latch = false;
-  }
-  const float x0 = a->preview.runtime.nodes[0].transform.translation.x;
-  float max_x = x0;
-  /* 60 sabit adım (1.0 s) sağa git:
-   * - Oyuncu (-2.5) sağa hareket eder,
-   * - Hedefe (0.0) ulaşınca WAV çalar + 10 puan alır,
-   * - 800 ms sonunda 'restart' kuralıyla başlangıç konumuna (-2.5) döner! */
-  for (int k = 0; k < 60; ++k) {
-    if (!studio_project_step(s, UINT64_C(16666667), 1, 0))
-      return false;
-    const float cur_x = a->preview.runtime.nodes[0].transform.translation.x;
-    if (cur_x > max_x)
-      max_x = cur_x;
-  }
-  const float final_x = a->preview.runtime.nodes[0].transform.translation.x;
-  if (!(max_x > -0.6f) || s->rule_audio_fires != 1 || a->preview_score != 10 ||
-      s->rule_scene_switches != 1 || !(final_x < max_x - 0.5f))
+  studio_trace_frame(s);
+  const MtVec2 player = preview->runtime.nodes[0].transform.translation;
+  const MtVec2 goal = preview->runtime.nodes[1].transform.translation;
+  /* 4 birim/sn ile ilk temas 23. karede, engel 45. karede.
+   * Zamanlayıcı her iki hızda da 48. karede başlangıca döndürür. */
+  const float speed = test->slow ? 1.0f : 4.0f;
+  const float expected =
+      fminf(0.5f, -2.5f + speed * (float)(frame % 48) / 60.0f);
+  const int contacts = !test->slow && frame >= 23;
+  if (!isfinite(player.x) || fabsf(player.x - expected) > 0.0001f ||
+      player.y != -0.5f || goal.x != 0 || goal.y != -0.5f ||
+      s->rule_audio_fires != contacts ||
+      s->app.preview_score != 10 * contacts ||
+      s->rule_scene_switches != (frame >= 48))
     return false;
-  printf("%s max_x=%.3f final_x=%.3f audio=%d score=%lld restarts=%d\n", tag,
-         (double)max_x, (double)final_x, s->rule_audio_fires,
-         (long long)a->preview_score, s->rule_scene_switches);
-  return true;
+  test->max_x = fmaxf(test->max_x, player.x);
+  if (frame < NOCODE_FRAMES)
+    return true;
+  printf("%s max_x=%.3f final_x=%.3f audio=%d score=%lld restarts=%d\n",
+         test->play_only ? "nocode_play" : "nocode_build", (double)test->max_x,
+         (double)player.x, s->rule_audio_fires, (long long)s->app.preview_score,
+         s->rule_scene_switches);
+  return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
 }
 
-static bool example_rules(const Studio *s) {
+static bool example_rules(const Studio *s, bool slow) {
   const StudioRule *rules = s->studio_rules;
   if (s->studio_rule_count != 4 || s->app.rule_count != 0)
     return false;
@@ -79,7 +79,8 @@ static bool example_rules(const Studio *s) {
     if (rules[i].source_id != 1)
       return false;
   return rules[0].trigger == SR_TRIG_INPUT && rules[0].effect == SR_ACT_MOVE &&
-         rules[0].speed == 4.0f && rules[1].trigger == SR_TRIG_COLLIDE &&
+         rules[0].speed == (slow ? 1.0f : 4.0f) &&
+         rules[1].trigger == SR_TRIG_COLLIDE &&
          rules[1].effect == SR_ACT_PLAY_AUDIO && rules[1].target_id == 2 &&
          SDL_strcmp(rules[1].payload, "assets/tone.wav") == 0 &&
          rules[2].trigger == SR_TRIG_COLLIDE &&
@@ -90,22 +91,24 @@ static bool example_rules(const Studio *s) {
          SDL_strcmp(rules[3].payload, "restart") == 0;
 }
 
-static bool stopped(const Studio *s) {
+static bool stopped(const Studio *s, bool slow) {
   return !s->app.playing && !studio_dirty(s) && example_scene(s) &&
-         example_rules(s);
+         example_rules(s, slow);
 }
 
-bool studio_check_nocode(Studio *s, int step, char **args, bool play_only) {
+bool studio_check_nocode(Studio *s, int step, char **args, NocodeTest *test) {
   const MtEditorApp *a = &s->app;
-  if (play_only) {
-    if (step == 0)
-      return stopped(s) && studio_find(s, "assets/red.png") &&
-             studio_find(s, "assets/green.png") &&
-             studio_find(s, "assets/tone.wav") && studio_test_key(SDLK_SPACE);
-    if (step == 1)
-      return run_playthrough(s, "nocode_play") && studio_test_key(SDLK_SPACE);
-    return step == 2 && stopped(s);
-  }
+  const int frame = step - test->first_frame + 1;
+  if (frame > NOCODE_FRAMES)
+    return stopped(s, test->slow);
+  if (frame > 0)
+    return check_frame(s, test, frame);
+  if (frame == 0)
+    return s->opened && stopped(s, test->slow) &&
+           studio_find(s, "assets/red.png") &&
+           studio_find(s, "assets/green.png") &&
+           studio_find(s, "assets/tone.wav") &&
+           studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
 
   switch (step) {
   case 0:
@@ -143,21 +146,21 @@ bool studio_check_nocode(Studio *s, int step, char **args, bool play_only) {
            studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
   case 9:
     if (s->studio_rule_count != 4 || s->studio_rules[0].speed != 3.0f ||
-        s->studio_rules[3].interval_ms != 200 ||
-        !studio_test_click(s, RULE_INCREASE, 0))
+        s->studio_rules[3].interval_ms != 200)
+      return false;
+    if (test->slow) {
+      if (!studio_test_click(s, RULE_DECREASE, 0) ||
+          !studio_test_click(s, RULE_DECREASE, 0))
+        return false;
+    } else if (!studio_test_click(s, RULE_INCREASE, 0))
       return false;
     for (int i = 0; i < 6; ++i)
       if (!studio_test_click(s, RULE_INCREASE, 3))
         return false;
     return true;
   case 10:
-    return example_rules(s) && studio_dirty(s) && studio_test_key(SDLK_S);
-  case 11:
-    return s->opened && stopped(s) && studio_test_key(SDLK_SPACE);
-  case 12:
-    return run_playthrough(s, "nocode_build") && studio_test_key(SDLK_SPACE);
-  case 13:
-    return stopped(s);
+    return example_rules(s, test->slow) && studio_dirty(s) &&
+           studio_test_key(SDLK_S);
   default:
     return false;
   }
