@@ -981,6 +981,89 @@ bool studio_check_perf_hud(Studio *s, int step) {
   }
 }
 
+bool studio_check_rule_trace_ui(Studio *s, int step) {
+  static float off_x = 0.0f;
+  static int64_t off_score = 0;
+  static uint64_t hash_before = 0;
+  static uint64_t step_before = 0;
+  switch (step) {
+  case 0:
+    if (s->rule_trace_enabled || s->rule_trace_drawn || s->app.scene.count < 1)
+      return false;
+    s->studio_rule_count = 2;
+    s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                      .effect = SR_ACT_MOVE,
+                                      .source_id = s->app.scene.nodes[0].id,
+                                      .speed = 4.0f};
+    s->studio_rules[1] = (StudioRule){.trigger = SR_TRIG_TIMER,
+                                      .effect = SR_ACT_ADD_SCORE,
+                                      .interval_ms = 50};
+    hash_before = studio_edit_hash(s);
+    return studio_test_key(SDLK_F4);
+  case 1:
+    if (!s->rule_trace_enabled || !s->rule_trace_drawn ||
+        studio_edit_hash(s) != hash_before)
+      return false;
+    return studio_test_key(SDLK_F4);
+  case 2:
+    if (s->rule_trace_enabled || s->rule_trace_drawn)
+      return false;
+    return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_P);
+  case 3:
+    if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED)
+      return false;
+    for (int k = 0; k < 4; ++k) {
+      if (!studio_project_step(s, STUDIO_TICK_NS, 1, 0))
+        return false;
+    }
+    off_x = s->app.preview.runtime.nodes[0].transform.translation.x;
+    off_score = s->app.preview_score;
+    if (off_score != 10 || s->rule_trace_total != 0)
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 4:
+    if (s->app.playing)
+      return false;
+    return studio_test_key(SDLK_F4) && studio_test_key(SDLK_SPACE) &&
+           studio_test_key(SDLK_P);
+  case 5: {
+    if (!s->app.playing || !s->rule_trace_enabled || !s->rule_trace_drawn)
+      return false;
+    for (int k = 0; k < 4; ++k) {
+      if (!studio_project_step(s, STUDIO_TICK_NS, 1, 0))
+        return false;
+    }
+    const float on_x = s->app.preview.runtime.nodes[0].transform.translation.x;
+    if (fabsf(on_x - off_x) > 1e-6f || s->app.preview_score != off_score)
+      return false;
+    bool has_move = false, has_score = false;
+    for (int i = 0; i < s->rule_trace_count; ++i) {
+      if (SDL_strstr(s->rule_trace[i].text, "#1 x:"))
+        has_move = true;
+      if (SDL_strstr(s->rule_trace[i].text, "#2 puan:0->10"))
+        has_score = true;
+    }
+    if (!has_move || !has_score)
+      return false;
+    step_before = s->rule_trace_step;
+    return studio_test_key(SDLK_PERIOD);
+  }
+  case 6:
+    if (s->rule_trace_step != step_before + 1)
+      return false;
+    return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_F4);
+  case 7:
+    if (s->app.playing || s->rule_trace_enabled || s->rule_trace_drawn ||
+        studio_edit_hash(s) != hash_before)
+      return false;
+    puts("rule_trace_ui_ok parity=1 move=1 score=1 step=1 clean=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}
+
 bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
   if (reload) {
     switch (step) {

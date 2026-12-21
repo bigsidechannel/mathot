@@ -865,6 +865,9 @@ static void command(Studio *s, MtEditorCmd cmd) {
     s->field = -1;
     s->picking_parent = false;
     s->tick_remainder_ns = 0;
+    s->rule_trace_count = 0;
+    s->rule_trace_total = 0;
+    s->rule_trace_step = 0;
     if (!s->app.playing) {
       s->rule_audio_fires = 0;
       s->rule_scene_switches = 0;
@@ -1972,6 +1975,11 @@ static void activate(Studio *s, Hit h) {
   case RULE_UNDO:
     rule_undo(s);
     break;
+  case RULE_TRACE_TOGGLE:
+    s->rule_trace_enabled = !s->rule_trace_enabled;
+    studio_status(s, s->rule_trace_enabled ? "Kural izleyici açıldı (F4)."
+                                           : "Kural izleyici kapatıldı (F4).");
+    break;
   case RULE_ADD_MOVE:
     if (!selection(s))
       studio_status(s, "Hareket için önce bir nesne seçin.");
@@ -2560,6 +2568,9 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       (void)SDL_StartTextInput(s->window);
     }
     break;
+  case SDLK_F4:
+    activate(s, (Hit){.action = RULE_TRACE_TOGGLE});
+    break;
   case SDLK_F8:
     studio_layout_reset(s);
     if (s->layout_cfg_path[0])
@@ -3000,6 +3011,8 @@ int main(int argc, char **argv) {
       argc == 3 && strcmp(argv[1], "--test-lock-node") == 0;
   const bool perf_hud_test =
       argc == 2 && strcmp(argv[1], "--test-perf-hud") == 0;
+  const bool rule_trace_ui_test =
+      argc == 2 && strcmp(argv[1], "--test-rule-trace-ui") == 0;
   const bool prefab_ui_reopen =
       argc == 3 && strcmp(argv[1], "--test-prefab-ui-reopen") == 0;
   const bool prefab_ui_test =
@@ -3386,6 +3399,13 @@ int main(int argc, char **argv) {
       if (++frames == 6)
         break;
     }
+    if (rule_trace_ui_test && ok) {
+      ok = studio_check_rule_trace_ui(&s, frames);
+      if (!ok)
+        SDL_SetError("Kural izleyici adımı %d başarısız", frames);
+      if (++frames == 8)
+        break;
+    }
     if (prefab_ui_test && ok) {
       const int lim = prefab_ui_reopen ? 5 : 12;
       ok = studio_check_prefab_ui(&s, frames, argv + 2, prefab_ui_reopen);
@@ -3438,6 +3458,7 @@ int main(int argc, char **argv) {
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
       (lock_node_test && frames < 7) || (perf_hud_test && frames < 6) ||
+      (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (test && frames < 5))
     ok = false;

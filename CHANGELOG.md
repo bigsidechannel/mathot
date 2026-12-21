@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde `F4` kısayolu ve `Kural` sekmesindeki `İzle` düğmesiyle
+  canlı kural izleyici (son 8 kural tetiklemesinde adım numarası ve
+  önce/sonra değer özeti, izleme açık/kapalı tam eşlik, `studio_dirty`
+  tetiklemez) eklendi (#129).
+
 - Editör kaydında `<sahne>.prefabs` yan dosyası `studio_save_bundle`
   atomik paketine (6. dosya) ve `studio_edit_hash` kirli durum özetine
   alındı; yazım engelinde önceki sahne dosyalarının geri alınması

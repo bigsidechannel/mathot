@@ -6,11 +6,34 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#128 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
+#95, #97–#129 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## Gerçek editörde canlı kural izleyici (F4 / İzle) · [#129](https://github.com/bigsidechannel/mathot/issues/129)
+
+`Kural` sekmesine `İzle` (`RULE_TRACE_TOGGLE`) düğmesi ve `F4` kısayolu
+eklendi (`F2` yeniden adlandırma için korundu). İzleme açıkken
+`studio_step_rules` tetiklenen hareket, temas sesi, puan ve sahne geçişi
+kurallarını son 8 kayıtlık döngüsel tamponda adım numarası ve önceki/sonraki
+değer özetiyle (`x:a->b`, `puan:0->10`, `ses:...`, `sahne:...`) tutar ve
+tuval sol üstünde (`F1` performans HUD'u ile çakışmadan) gösterir. İzleme
+açık ve kapalıyken simülasyon sonucu birebir aynı kalır; izleme `studio_dirty`
+tetiklemez ve dosya biçimlerini değiştirmez.
+
+Fedora 45 X11 + başsız Mutter Wayland Release (`build-gfx-release`),
+fiziksel **NVIDIA GeForce RTX 5070 Laptop GPU** (`620.85.02`, Vulkan
+`1.4.357`) ve Mesa `llvmpipe` (sanal ses) üzerinde
+`scripts/studyo-kural-izle-ui.py` (`rule_trace_ui_ok parity=1 move=1
+score=1 step=1 clean=1`), `scripts/studyo-perf-hud.py`,
+`scripts/studyo-kurallar.py`, `scripts/studyo-raf.py` (4/4: `1×`/`2×` ×
+`1360×824`/`960×660`, `overlap=0`) ve 42/42 çekirdek CTest geçti.
+`scripts/studyo-windows.cmd` güncellendi; Windows VM, fiziksel Windows
+GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API ve
+`mathot-rules-v1` biçimi korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.40.0` kaldı.
 
 ## .prefabs yan dosyasının atomik pakete ve kirli durum özetine katılması · [#128](https://github.com/bigsidechannel/mathot/issues/128)
 

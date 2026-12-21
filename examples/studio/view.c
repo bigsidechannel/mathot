@@ -254,6 +254,36 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     label(s, pr.x + 10.0f, pr.y + 32.0f, 0, LIGHT, line2, 216.0f);
     s->perf_hud_drawn = true;
   }
+  if (draw_grid_and_sel && s->rule_trace_enabled && v.width >= 260.0f &&
+      v.height >= 90.0f) {
+    const int show = s->rule_trace_count > 4 ? 4 : s->rule_trace_count;
+    const int lines = show > 0 ? show : 1;
+    const float top_y =
+        (s->perf_hud_drawn && v.width < 540.0f) ? v.y + 62.0f : v.y + 12.0f;
+    const MtRect tr =
+        area(v.x + 12.0f, top_y, 260.0f, 26.0f + (float)lines * 16.0f);
+    pill(s, tr, FIELD);
+    border(s, tr, ACCENT);
+    char hdr[48];
+    SDL_snprintf(hdr, sizeof(hdr), "Kural İzleyici (F4) · %d",
+                 s->rule_trace_total);
+    label(s, tr.x + 10.0f, tr.y + 14.0f, 1, ACCENT, hdr, 240.0f);
+    if (show == 0) {
+      label(s, tr.x + 10.0f, tr.y + 32.0f, 0, DIM,
+            "Oynat veya '.' ile tek adım izle", 240.0f);
+    } else {
+      const int start = s->rule_trace_count - show;
+      for (int k = 0; k < show; ++k) {
+        char row[80];
+        SDL_snprintf(row, sizeof(row), "a%llu %s",
+                     (unsigned long long)s->rule_trace[start + k].step,
+                     s->rule_trace[start + k].text);
+        label(s, tr.x + 10.0f, tr.y + 32.0f + (float)k * 16.0f, 0, LIGHT, row,
+              240.0f);
+      }
+    }
+    s->rule_trace_drawn = true;
+  }
 }
 
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect v) {
@@ -261,6 +291,7 @@ bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect v) {
   s->focus_visible = false;
   s->non_color_error_drawn = false;
   s->perf_hud_drawn = false;
+  s->rule_trace_drawn = false;
   s->ok = true;
   viewport_scene(s, scene, v, false);
   return s->ok;
@@ -678,6 +709,8 @@ static void rule_browser(Studio *s, float w, float y, float height) {
   button(s, area(532, y + 44, 84, 26), RULE_CLEAR, 0, -1, "Temizle", false);
   if (!s->app.playing)
     button(s, area(622, y + 44, 76, 26), RULE_UNDO, 0, -1, "Geri al", false);
+  button(s, area(704, y + 44, 64, 26), RULE_TRACE_TOGGLE, 0, -1, "İzle",
+         s->rule_trace_enabled);
   const int visible = SDL_max(1, (int)((height - 80) / 22));
   const int count = s->studio_rule_count;
   s->offset = SDL_clamp(s->offset, 0, SDL_max(count - visible, 0));
@@ -1033,6 +1066,7 @@ bool studio_draw(Studio *s) {
   s->focus_visible = false;
   s->non_color_error_drawn = false;
   s->perf_hud_drawn = false;
+  s->rule_trace_drawn = false;
   s->ok = true;
   MtEditorScene *scene =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;

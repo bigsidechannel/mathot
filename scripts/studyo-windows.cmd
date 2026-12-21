@@ -121,6 +121,9 @@ findstr /x /l /c:"lock_node_ok locked=1 guard_del=1 guard_move=1 guard_rot=1 pla
 mathot-editor.exe --test-perf-hud >"%run%\perf-hud.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"perf_hud_ok toggle=1 play=1 clean=1" "%run%\perf-hud.log" || goto fail
+mathot-editor.exe --test-rule-trace-ui >"%run%\rule-trace-ui.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"rule_trace_ui_ok parity=1 move=1 score=1 step=1 clean=1" "%run%\rule-trace-ui.log" || goto fail
 mathot-editor.exe --test-prefab-ui "%run%\prefab-ui" >"%run%\prefab-ui.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1" "%run%\prefab-ui.log" || goto fail

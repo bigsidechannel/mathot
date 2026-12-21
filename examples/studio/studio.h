@@ -137,6 +137,7 @@ typedef enum {
   RULE_DELETE,
   RULE_MOVE_UP,
   RULE_UNDO,
+  RULE_TRACE_TOGGLE,
   RULE_ADD_COLLIDE_SCORE,
   RULE_ADD_MOVE,
   RULE_ADD_COLLIDE_AUDIO,
@@ -260,6 +261,14 @@ typedef struct {
   bool focus_visible, non_color_error_drawn;
   bool show_perf_hud, perf_hud_drawn;
   float perf_frame_ms;
+  bool rule_trace_enabled, rule_trace_drawn;
+  struct {
+    uint64_t step;
+    int rule_index;
+    char text[64];
+  } rule_trace[8];
+  int rule_trace_count, rule_trace_total;
+  uint64_t rule_trace_step;
   MtRect browser_hint_rect;
   bool browser_hint_visible;
   uint64_t multi_sel[STUDIO_SEL_MAX];
@@ -417,5 +426,6 @@ bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload);
 bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload);
 bool studio_check_lock_node(Studio *s, int step, char **args);
 bool studio_check_perf_hud(Studio *s, int step);
+bool studio_check_rule_trace_ui(Studio *s, int step);
 bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload);
 #endif

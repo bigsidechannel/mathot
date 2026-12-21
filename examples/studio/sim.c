@@ -1377,9 +1377,25 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   return true;
 }
 
+static void push_rule_trace(Studio *s, int rule_index, const char *text) {
+  if (!s || !s->rule_trace_enabled || !text)
+    return;
+  if (s->rule_trace_count >= 8) {
+    SDL_memmove(&s->rule_trace[0], &s->rule_trace[1],
+                7 * sizeof(s->rule_trace[0]));
+    s->rule_trace_count = 7;
+  }
+  const int idx = s->rule_trace_count++;
+  s->rule_trace[idx].step = s->rule_trace_step;
+  s->rule_trace[idx].rule_index = rule_index;
+  SDL_strlcpy(s->rule_trace[idx].text, text, sizeof(s->rule_trace[idx].text));
+  ++s->rule_trace_total;
+}
+
 void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   if (!s || !s->app.playing || s->studio_rule_count <= 0)
     return;
+  ++s->rule_trace_step;
   int budget = 64;
   const float dt = (float)((double)step_ns * 1e-9);
   for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
@@ -1392,7 +1408,8 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           sim_find_node_by_id(&s->app.preview.runtime, r->source_id);
       if (src && (dx != 0 || dy != 0)) {
         const float spd = r->speed > 0.0f ? r->speed : 3.0f;
-        MtVec2 cur = src->transform.translation;
+        const MtVec2 before = src->transform.translation;
+        MtVec2 cur = before;
         MtVec2 nx = {cur.x + spd * dt * (float)dx, cur.y};
         if (!studio_collides_solid(&s->app, nx, src->transform.scale))
           cur.x = nx.x;
@@ -1400,6 +1417,17 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
         if (!studio_collides_solid(&s->app, ny, src->transform.scale))
           cur.y = ny.y;
         src->transform.translation = cur;
+        if (s->rule_trace_enabled && (fabsf(cur.x - before.x) > 1e-5f ||
+                                      fabsf(cur.y - before.y) > 1e-5f)) {
+          char msg[64];
+          if (fabsf(cur.x - before.x) >= fabsf(cur.y - before.y))
+            SDL_snprintf(msg, sizeof(msg), "#%d x:%.2f->%.2f", i + 1,
+                         (double)before.x, (double)cur.x);
+          else
+            SDL_snprintf(msg, sizeof(msg), "#%d y:%.2f->%.2f", i + 1,
+                         (double)before.y, (double)cur.y);
+          push_rule_trace(s, i + 1, msg);
+        }
         --budget;
       }
     } else if (r->trigger == SR_TRIG_COLLIDE) {
@@ -1436,9 +1464,21 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           if (m && m->audio && !m->broken) {
             (void)studio_listen(s, m);
             ++s->rule_audio_fires;
+            if (s->rule_trace_enabled) {
+              char msg[64];
+              SDL_snprintf(msg, sizeof(msg), "#%d ses:%s", i + 1, m->name);
+              push_rule_trace(s, i + 1, msg);
+            }
           }
         } else if (r->effect == SR_ACT_ADD_SCORE) {
+          const int64_t prev = s->app.preview_score;
           s->app.preview_score += 10;
+          if (s->rule_trace_enabled) {
+            char msg[64];
+            SDL_snprintf(msg, sizeof(msg), "#%d puan:%lld->%lld", i + 1,
+                         (long long)prev, (long long)s->app.preview_score);
+            push_rule_trace(s, i + 1, msg);
+          }
         }
       } else if (!touching) {
         r->contact_latch = false;
@@ -1456,16 +1496,33 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
             ++s->rule_scene_switches;
             SDL_strlcpy(s->switched_scene, r->payload,
                         sizeof(s->switched_scene));
+            if (s->rule_trace_enabled) {
+              char msg[64];
+              SDL_snprintf(msg, sizeof(msg), "#%d sahne:restart", i + 1);
+              push_rule_trace(s, i + 1, msg);
+            }
             for (size_t k = 0;
                  k < s->app.preview.runtime.count && k < s->app.scene.count;
                  ++k)
               s->app.preview.runtime.nodes[k].transform =
                   s->app.scene.nodes[k].transform;
           } else if (switch_runtime_scene(s, r->payload)) {
+            if (s->rule_trace_enabled) {
+              char msg[64];
+              SDL_snprintf(msg, sizeof(msg), "#%d sahne:%s", i + 1, r->payload);
+              push_rule_trace(s, i + 1, msg);
+            }
             return;
           }
         } else if (r->effect == SR_ACT_ADD_SCORE) {
+          const int64_t prev = s->app.preview_score;
           s->app.preview_score += 10;
+          if (s->rule_trace_enabled) {
+            char msg[64];
+            SDL_snprintf(msg, sizeof(msg), "#%d puan:%lld->%lld", i + 1,
+                         (long long)prev, (long long)s->app.preview_score);
+            push_rule_trace(s, i + 1, msg);
+          }
         }
       }
     }
