@@ -1125,6 +1125,20 @@ static void activate(Studio *s, Hit h) {
 
 static void press(Studio *s) {
   finish_edit(s, true);
+  if (s->pending == PENDING_NONE) {
+    const int split = studio_splitter_hit(s, s->mouse);
+    if (split != 0) {
+      if (!s->layout_custom) {
+        s->panel_left_w = s->layout.hierarchy.width;
+        s->panel_right_w = s->layout.inspector.width;
+        s->panel_bottom_h = s->layout.statusbar.y -
+                            (s->layout.viewport.y + s->layout.viewport.height);
+        s->layout_custom = true;
+      }
+      s->drag_split = split;
+      return;
+    }
+  }
   for (int i = s->hit_count - 1; i >= 0; --i)
     if (studio_inside(s->hits[i].area, s->mouse)) {
       activate(s, s->hits[i]);
@@ -1149,6 +1163,24 @@ static void press(Studio *s) {
 }
 
 static void move(Studio *s, MtVec2 delta) {
+  if (s->drag_split != 0) {
+    const float w = (float)s->app.width;
+    const float top = s->layout.toolbar.y + s->layout.toolbar.height;
+    const float body_h = s->layout.statusbar.y - top;
+    if (s->drag_split == 1) {
+      const float max_lw = fmaxf(140.0f, w - s->panel_right_w - 240.0f);
+      s->panel_left_w = fminf(fmaxf(s->mouse.x, 140.0f), max_lw);
+    } else if (s->drag_split == 2) {
+      const float max_rw = fmaxf(200.0f, w - s->panel_left_w - 240.0f);
+      s->panel_right_w = fminf(fmaxf(w - s->mouse.x, 200.0f), max_rw);
+    } else if (s->drag_split == 3) {
+      const float max_bh = fmaxf(120.0f, body_h - 180.0f);
+      s->panel_bottom_h =
+          fminf(fmaxf(s->layout.statusbar.y - s->mouse.y, 120.0f), max_bh);
+    }
+    studio_apply_layout(s);
+    return;
+  }
   MtEditorNode *n = selection(s);
   MtEditorApp *a = &s->app;
   if (s->pan) {
@@ -1185,6 +1217,13 @@ static void move(Studio *s, MtVec2 delta) {
 }
 
 static void release(Studio *s) {
+  if (s->drag_split != 0) {
+    s->drag_split = 0;
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, "Panel boyutu güncellendi. Sıfırlamak için F8.");
+    return;
+  }
   MtEditorApp *a = &s->app;
   if (s->field >= 0 && !s->dragged_field && !a->playing && selection(s)) {
     const int f = s->field;
@@ -1446,6 +1485,7 @@ static bool event(Studio *s, SDL_Event ev) {
   case SDL_EVENT_WINDOW_FOCUS_LOST:
     s->pan = false;
     s->drag_asset = -1;
+    s->drag_split = 0;
     s->picking_parent = false;
     release(s);
     finish_edit(s, false);

@@ -6,10 +6,33 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95 ve #97 tamamlandı. Sırada #96 üretim akışının 4. sırasındaki
-çalışma alanı etkileşimi (panel ayırıcılarını fareyle sürükleyerek
-boyutlandırma ve düzeni koruma) ve ardından 6. sıradaki editörden tek
-işlemle oyun paketleme var.
+#95, #97 ve #98 tamamlandı. Sırada #96 üretim akışının 6. sırasındaki
+editörden tek işlemle bağımsız oyun paketleme ve ardından görsel davranış
+listesinde satır bazlı hedef/ses seçimi ve silme var.
+
+## Panel ayırıcı sürükleme · [#98](https://github.com/bigsidechannel/mathot/issues/98)
+
+Önceki #68 testi panel genişliklerini doğrudan atıyordu. Sol, sağ ve alt
+panel ayırıcıları (`studio_splitter_hit`, `±4 px` tutma alanı, 3 px vurgu)
+gerçek fare sürüklemesiyle boyutlandırılabilir hâle getirildi; bırakma
+anında yeni düzen `studio_layout_save` ile kaydedilir, `F8` ile tek
+işlemde varsayılana döner. Sürükleme sırasında tuval en az `240×180`
+kalır; seçim, odak ve nesne konumları korunur.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-duzen.py` gerçek `SDL_BUTTON_LEFT` sürüklemeleriyle
+`layout_save_ok lw=268 rw=312 bh=202 vw=780 vh=538 sel=2 focus=1`,
+`960×660` yeni süreçte geri yükleme ve `F8` sıfırlama
+(`layout_reload_reset_ok vw=519 vh=364`, `layout_corrupt_reset_ok`)
+geçti. 41/41 CTest ve 6 stüdyo regresyon testi (`duzen`, `raf`, `erisim`,
+`koruma`, `panel`, `ornek`) geçti. Windows 10 19044.7943 sanal makinesinde
+Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle `studyo-windows.cmd`
+çıkış 0 ile `layout_save_ok lw=268 rw=312 bh=202 vw=780 vh=538 sel=2 focus=1`,
+`layout_reload_reset_ok vw=519 vh=364` ve `WINDOWS_PROJECT_OK` verdi.
+Fiziksel GPU ve paneli başka kenara yerleştirme (docking) bu adımda
+sınanmadı. 1.x C23 API ve dosya biçimi korundu.
+[Geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Varlık rafı çakışması · [#97](https://github.com/bigsidechannel/mathot/issues/97)
 

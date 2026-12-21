@@ -275,6 +275,19 @@ python3 scripts/studyo-proje.py build-gpu/mathot-editor
 Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
 Sistem dosya seçici penceresi ve Windows sınanmadı.
 
+## Panel ayırıcılarını fareyle boyutlandırma · #98
+
+Sol panel (`Sahne ağacı`), sağ panel (`Özellikler`) ve alt varlık rafı
+arasındaki ayırıcı çizgiler (`±4 px` tutma alanı) fareyle sürüklenebilir.
+Üzerine gelindiğinde veya sürüklenirken ayırıcı 3 px vurgu rengiyle
+gösterilir. Sürükleme sırasında tuval en az `240×180` boyutunda tutulur,
+seçili nesne, odak ve nesne konumları korunur; fare bırakıldığında yeni
+düzen `studio_layout_save` ile kaydedilir ve `F8` ile varsayılana döner.
+
+```sh
+python3 scripts/studyo-duzen.py build-gpu/mathot-editor
+```
+
 ## Varlık rafı düzeni ve çakışma koruması · #97
 
 Alt varlık rafında 7 sekme (`Tümü`, `Görsel`, `Ses`, `Tanı`, `Anim`, `Efekt`,

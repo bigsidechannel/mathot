@@ -24,6 +24,12 @@ findstr /x /l /c:"guard_tiles_ok bg=1 fg=1 col=1" "%run%\guard-reopen.log" || go
 mathot-editor.exe --test-guard-reopen "%run%\a\project.mtproj" >"%run%\guard-reopen-a.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"guard_bundle_reopen_ok nodes=2 col=1 rules=2 frames=1 life=600 play=ok" "%run%\guard-reopen-a.log" || goto fail
+mathot-editor.exe --test-layout-save "%run%\layout.cfg" >"%run%\layout-save.log" 2>&1
+if errorlevel 1 goto fail
+findstr /b /l /c:"layout_save_ok " "%run%\layout-save.log" || goto fail
+mathot-editor.exe --test-layout-reload "%run%\layout.cfg" >"%run%\layout-reload.log" 2>&1
+if errorlevel 1 goto fail
+findstr /b /l /c:"layout_reload_reset_ok " "%run%\layout-reload.log" || goto fail
 set "option="
 set "score=10"
 set "expected=max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"

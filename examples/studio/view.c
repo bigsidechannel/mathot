@@ -841,6 +841,23 @@ bool studio_draw(Studio *s) {
     break;
   }
   label(s, bar.width - 287, bar.y + 14, 0, DIM, hint, 282);
+  const int split =
+      s->drag_split ? s->drag_split : studio_splitter_hit(s, s->mouse);
+  if (split == 1)
+    box(s,
+        area(s->layout.viewport.x - 1, s->layout.hierarchy.y, 3,
+             s->layout.hierarchy.height),
+        ACCENT);
+  else if (split == 2)
+    box(s,
+        area(s->layout.inspector.x - 1, s->layout.inspector.y, 3,
+             s->layout.inspector.height),
+        ACCENT);
+  else if (split == 3)
+    box(s,
+        area(0, s->layout.viewport.y + s->layout.viewport.height - 1,
+             s->layout.inspector.x, 3),
+        ACCENT);
   if (s->drag_asset >= 0)
     thumbnail(s, &s->media[s->drag_asset],
               area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));

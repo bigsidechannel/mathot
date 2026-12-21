@@ -10,6 +10,9 @@ static bool send_key(SDL_Keycode key) {
 }
 
 bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode) {
+  static float init_lw = 0.0f, init_rw = 0.0f, init_bh = 0.0f;
+  static MtVec2 orig_pos = {0};
+  const float d = SDL_GetWindowPixelDensity(s->window);
   SDL_strlcpy(s->layout_cfg_path, cfg_path, sizeof(s->layout_cfg_path));
   if (mode == 1) {
     if (step == 0) {
@@ -17,37 +20,58 @@ bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode) {
         return false;
       s->app.selected = 2;
       s->edit_field = 1;
-      s->layout_custom = true;
-      s->panel_left_w = 260.0f;
-      s->panel_right_w = 310.0f;
-      s->panel_bottom_h = 210.0f;
-      studio_apply_layout(s);
-      if (s->layout_overflow || !nearf(s->layout.hierarchy.width, 260.0f) ||
-          !nearf(s->layout.inspector.width, 310.0f))
+      orig_pos = s->app.scene.nodes[2].transform.translation;
+      init_lw = s->layout.hierarchy.width;
+      init_rw = s->layout.inspector.width;
+      init_bh = s->layout.statusbar.y -
+                (s->layout.viewport.y + s->layout.viewport.height);
+      const float sx = s->layout.viewport.x / d;
+      const float sy = (s->layout.viewport.y + 80.0f) / d;
+      return studio_test_drag((MtVec2){sx, sy}, (MtVec2){sx + 40.0f / d, sy},
+                              SDL_BUTTON_LEFT);
+    }
+    if (step == 1) {
+      if (!s->layout_custom || s->layout_overflow ||
+          !nearf(s->layout.hierarchy.width, init_lw + 40.0f) ||
+          s->app.selected != 2 || s->edit_field != 1 ||
+          !nearf(s->app.scene.nodes[2].transform.translation.x, orig_pos.x))
         return false;
-      /* Daraltmada seçili nesne ve odak korunmalı */
-      s->panel_left_w = 150.0f;
-      s->panel_right_w = 200.0f;
-      s->panel_bottom_h = 130.0f;
-      studio_apply_layout(s);
-      if (s->app.selected != 2 || s->edit_field != 1 || s->layout_overflow)
-        return false;
-      /* Kaydedilecek özel düzeni geri kur ve sakla */
-      s->panel_left_w = 260.0f;
-      s->panel_right_w = 310.0f;
-      s->panel_bottom_h = 210.0f;
-      studio_apply_layout(s);
-      return studio_layout_save(s, cfg_path);
+      const float sx = s->layout.inspector.x / d;
+      const float sy = (s->layout.inspector.y + 80.0f) / d;
+      return studio_test_drag((MtVec2){sx, sy}, (MtVec2){sx - 30.0f / d, sy},
+                              SDL_BUTTON_LEFT);
     }
     if (step == 2) {
-      printf(
-          "layout_save_ok lw=%.0f rw=%.0f vw=%.0f vh=%.0f sel=%zu focus=%d\n",
-          (double)s->layout.hierarchy.width, (double)s->layout.inspector.width,
-          (double)s->layout.viewport.width, (double)s->layout.viewport.height,
-          s->app.selected, s->edit_field);
-      fflush(stdout);
+      if (s->layout_overflow ||
+          !nearf(s->layout.inspector.width, init_rw + 30.0f) ||
+          s->app.selected != 2 || s->edit_field != 1 ||
+          !nearf(s->app.scene.nodes[2].transform.translation.x, orig_pos.x))
+        return false;
+      const float sx = (s->layout.viewport.x + 80.0f) / d;
+      const float sy = (s->layout.viewport.y + s->layout.viewport.height) / d;
+      return studio_test_drag((MtVec2){sx, sy}, (MtVec2){sx, sy - 30.0f / d},
+                              SDL_BUTTON_LEFT);
     }
-    return true;
+    if (step == 3) {
+      const float bh = s->layout.statusbar.y -
+                       (s->layout.viewport.y + s->layout.viewport.height);
+      MtVec2 pt;
+      if (s->layout_overflow || !nearf(bh, init_bh + 30.0f) ||
+          s->app.selected != 2 || s->edit_field != 1 ||
+          !nearf(s->app.scene.nodes[2].transform.translation.x, orig_pos.x) ||
+          !studio_test_world_point(s, orig_pos, &pt) ||
+          !SDL_GetPathInfo(cfg_path, NULL))
+        return false;
+      printf("layout_save_ok lw=%.0f rw=%.0f bh=%.0f vw=%.0f vh=%.0f sel=%zu "
+             "focus=%d\n",
+             (double)s->layout.hierarchy.width,
+             (double)s->layout.inspector.width, (double)bh,
+             (double)s->layout.viewport.width,
+             (double)s->layout.viewport.height, s->app.selected, s->edit_field);
+      fflush(stdout);
+      return true;
+    }
+    return false;
   }
 
   if (mode == 2) {

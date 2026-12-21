@@ -726,6 +726,25 @@ void studio_apply_layout(Studio *s) {
   (void)h;
 }
 
+int studio_splitter_hit(const Studio *s, MtVec2 pt) {
+  if (!s)
+    return 0;
+  const float pad = 4.0f;
+  const MtRect v = s->layout.viewport;
+  const MtRect insp = s->layout.inspector;
+  const MtRect hier = s->layout.hierarchy;
+  if (fabsf(pt.x - v.x) <= pad && pt.y >= hier.y &&
+      pt.y <= hier.y + hier.height)
+    return 1;
+  if (fabsf(pt.x - insp.x) <= pad && pt.y >= insp.y &&
+      pt.y <= insp.y + insp.height)
+    return 2;
+  const float split_y = v.y + v.height;
+  if (fabsf(pt.y - split_y) <= pad && pt.x >= 0.0f && pt.x <= insp.x)
+    return 3;
+  return 0;
+}
+
 void studio_layout_reset(Studio *s) {
   if (!s)
     return;

@@ -211,6 +211,7 @@ typedef struct {
   int expected_density;
   float panel_left_w, panel_right_w, panel_bottom_h;
   bool layout_custom, layout_overflow;
+  int drag_split;
   char layout_cfg_path[1024];
   MtRect focus_rect;
   bool focus_visible, non_color_error_drawn;
@@ -308,6 +309,7 @@ void studio_autosave_discard(Studio *s);
 bool studio_check_recovery(Studio *s, int step, char **args, int mode);
 bool studio_check_perf(Studio *s, int step, const char *proj_dir, int count);
 void studio_apply_layout(Studio *s);
+int studio_splitter_hit(const Studio *s, MtVec2 pt);
 void studio_layout_reset(Studio *s);
 bool studio_layout_save(const Studio *s, const char *path);
 int studio_layout_load(Studio *s, const char *path);
