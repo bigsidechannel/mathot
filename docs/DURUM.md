@@ -4,12 +4,32 @@
 
 ## Sıradaki iş
 
-[#97 Varlık rafında dosya bırakma ipucunun Efekt ve Kural sekmelerini örtmesini önle](https://github.com/bigsidechannel/mathot/issues/97)
+[#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#41 ve #62 tamamlandı. 960×660 ve 1360×824 pencerelerde varlık rafındaki
-PNG/WAV bırakma ipucu Efekt ve Kural sekmelerinin üzerine biniyor. Sırada
-iki boyutta ve iki ekran ölçeğinde çakışmayı giderme, gerçek editörde
-görsel karşılaştırma ve sınır çakışma gerileme testi ekleme var.
+#95 ve #97 tamamlandı. Sırada #96 üretim akışının 4. sırasındaki
+çalışma alanı etkileşimi (panel ayırıcılarını fareyle sürükleyerek
+boyutlandırma ve düzeni koruma) ve ardından 6. sıradaki editörden tek
+işlemle oyun paketleme var.
+
+## Varlık rafı çakışması · [#97](https://github.com/bigsidechannel/mathot/issues/97)
+
+Önceki sürümde `examples/studio/view.c` içindeki PNG/WAV bırakma ipucu
+`x=508` konumunda çizildiği için `1360×824` ve `960×660` pencerelerde
+`Efekt` (`x=501`) ve `Kural` (`x=569`) sekmelerini örtüyordu. Geniş
+rafta ipucu sekmelerin sağına (`x=644`), dar rafta (`960×660`) sekmelerin
+altındaki ayrı satıra alındı; dosya bırakma iki boyutta da keşfedilebilir
+kaldı. Önceki ve sonraki `1360×824` / `960×660` ekran görüntüleri
+karşılaştırıldı ve `docs/editor.png` ile `docs/editor-compact.png`
+güncellendi.
+
+Fedora 45 Wayland (geçici Mutter 51.2) + Vulkan `llvmpipe` ve sanal
+sesle `scripts/studyo-raf.py` 4/4 kombinasyonda geçti: `1×` (`1360×824`,
+`960×660`) ve `2×` (`2720×1648`, `1920×1320`) ölçeklerde PNG+WAV
+bırakma, `Efekt` ve `Kural` sekmelerine tıklama ve 7 sekme + oklar +
+kartlar + ipucu arasında `overlap=0` doğrulandı. Windows ve fiziksel
+GPU sınanmadı. Kamuya açık 1.x C23 API ve dosya biçimi korundu.
+[Yama düzeyindeki düzeltme](SURUMLER.md) sonraki yayına biriktirildi,
+sürüm `1.36.0` kaldı.
 
 ## Çoklu dosya proje kaydı · [#95](https://github.com/bigsidechannel/mathot/issues/95)
 

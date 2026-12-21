@@ -1,5 +1,12 @@
 # Tekrarı önleme
 
+- #97 sırasında varlık rafındaki PNG/WAV bırakma ipucu sabit `x=508`
+  konumuna çizildiği için `Efekt` (`x=501`) ve `Kural` (`x=569`)
+  sekmelerinin üzerine biniyordu; dar pencerede gizlemek ise keşfedilebilirliği
+  bozuyordu. İpucu geniş alanda sekmelerin sağına (`x=644`), dar alanda
+  sekmelerin alt satırına alındı ve `scripts/studyo-raf.py` iki boyutta ve
+  iki ölçekte (`1×`, `2×`) tüm raf sınırlarının kesişmediğini denetler.
+
 - #95 sırasında beş sahne dosyası (`.mtscene`, `.tiles`, `.rules`, `.anim`,
   `.fx`) sırayla hedefe taşındığından son dosyada oluşan yazma engeli
   önceki dosyaları değiştirilmiş bırakıyordu. Tüm dosyaları önce ayrı

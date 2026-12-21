@@ -569,6 +569,8 @@ static void rule_browser(Studio *s, float w, float y, float height) {
 }
 
 static void browser(Studio *s) {
+  s->browser_hint_visible = false;
+  s->browser_hint_rect = area(0, 0, 0, 0);
   float sh = s->layout.statusbar.y -
              (s->layout.viewport.y + s->layout.viewport.height);
   if (sh < 120.0f)
@@ -668,41 +670,60 @@ static void browser(Studio *s) {
     }
     return;
   }
-  if (w >= 720)
-    label(s, 508, y + 23, 0, DIM,
-          w < 920 ? "PNG/WAV bırak" : "PNG veya WAV dosyasını buraya bırak",
-          w - 616);
   const int columns = (int)((w - 20) / 118);
   int indices[LIB_MAX], count = 0;
   for (int i = 0; i < s->count; ++i)
     if (!s->filter || s->filter == (s->media[i].audio ? 2 : 1))
       indices[count++] = i;
   s->offset = SDL_clamp(s->offset, 0, SDL_max(count - columns, 0));
-  if (count > columns) {
+  const bool has_arrows = count > columns;
+  if (has_arrows) {
     button(s, area(w - 84, y + 9, 32, 28), BROWSER_PREV, 0, -1, "<", false);
     button(s, area(w - 46, y + 9, 32, 28), BROWSER_NEXT, 0, -1, ">", false);
   }
+  const float right_edge = has_arrows ? w - 92.0f : w - 16.0f;
+  const float inline_x = 644.0f;
+  const float inline_avail = right_edge - inline_x;
+  const bool inline_hint = inline_avail >= 120.0f;
+  if (inline_hint) {
+    const char *hint = inline_avail >= 250.0f
+                           ? "PNG veya WAV dosyasını buraya bırak"
+                           : "PNG/WAV bırak";
+    label(s, inline_x, y + 23, 0, DIM, hint, inline_avail);
+    s->browser_hint_rect = area(inline_x, y + 14, inline_avail, 18);
+    s->browser_hint_visible = true;
+  } else {
+    const float hint_w = SDL_max(120.0f, w - 32.0f);
+    label(s, 16, y + 44, 0, DIM, "PNG veya WAV dosyasını buraya bırak", hint_w);
+    s->browser_hint_rect = area(16, y + 37, hint_w, 14);
+    s->browser_hint_visible = true;
+  }
+  const float card_y = inline_hint ? y + 48.0f : y + 56.0f;
+  const float card_h = inline_hint ? 110.0f : 104.0f;
+  const float thumb_bg_h = inline_hint ? 74.0f : 68.0f;
+  const float thumb_h = inline_hint ? 64.0f : 58.0f;
+  const float name_dy = inline_hint ? 94.0f : 88.0f;
   if (!count)
-    label(s, 22, y + 93, 0, DIM, "Bu filtrede varlık yok.", 340);
+    label(s, 22, card_y + 45.0f, 0, DIM, "Bu filtrede varlık yok.", 340);
   for (int j = 0; j < columns && j + s->offset < count; ++j) {
     int i = indices[j + s->offset];
     Media *m = &s->media[i];
     float x = 14 + (float)j * 118;
-    MtRect b = area(x, y + 48, 108, 110);
+    MtRect b = area(x, card_y, 108, card_h);
     bool hover = hot(s, b, ASSET, i);
     bool selected =
         s->app.selected < s->app.scene.count &&
         SDL_strcmp(s->app.scene.nodes[s->app.selected].asset, m->path) == 0;
     pill(s, b, hover ? HOVER : selected ? SELECTED : BAR);
-    pill(s, area(x + 4, y + 52, 100, 74), FIELD);
-    thumbnail(s, m, area(x + 9, y + 57, 90, 64));
-    label(s, x + 10, y + 142, 0,
+    pill(s, area(x + 4, card_y + 4, 100, thumb_bg_h), FIELD);
+    thumbnail(s, m, area(x + 9, card_y + 9, 90, thumb_h));
+    label(s, x + 10, card_y + name_dy, 0,
           m->broken  ? RED
           : selected ? ACCENT
                      : LIGHT,
           m->name, 90);
     if (selected || hover)
-      box(s, area(x + 4, y + 156, 100, 2), ACCENT);
+      box(s, area(x + 4, card_y + card_h - 2, 100, 2), ACCENT);
   }
 }
 

@@ -124,3 +124,94 @@ bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale) {
   }
   return true;
 }
+
+static bool rects_overlap(MtRect a, MtRect b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height &&
+         a.y + a.height > b.y;
+}
+
+static bool push_drop_file(const char *path) {
+  SDL_Event e = {.drop = {.type = SDL_EVENT_DROP_FILE, .data = path}};
+  return SDL_PushEvent(&e);
+}
+
+static bool check_shelf_no_overlap(const Studio *s) {
+  if (!s->browser_hint_visible || s->browser_hint_rect.width < 90.0f ||
+      s->browser_hint_rect.height <= 0.0f)
+    return false;
+  const float w = (float)s->app.width;
+  const float h = (float)s->app.height;
+  const MtRect hint = s->browser_hint_rect;
+  if (hint.x < 0.0f || hint.y < 0.0f || hint.x + hint.width > w + 1.0f ||
+      hint.y + hint.height > h + 1.0f)
+    return false;
+  MtRect shelf[64];
+  int shelf_n = 0;
+  int tab_count = 0;
+  for (int i = 0; i < s->hit_count; ++i) {
+    const Action act = s->hits[i].action;
+    if (act != FILTER && act != BROWSER_PREV && act != BROWSER_NEXT &&
+        act != ASSET)
+      continue;
+    if (act == FILTER)
+      ++tab_count;
+    const MtRect r = s->hits[i].area;
+    if (rects_overlap(r, hint))
+      return false;
+    for (int j = 0; j < shelf_n; ++j)
+      if (rects_overlap(r, shelf[j]))
+        return false;
+    if (shelf_n < 64)
+      shelf[shelf_n++] = r;
+  }
+  return tab_count == 7 && check_hits_in_bounds(s);
+}
+
+bool studio_check_shelf(Studio *s, int step, int scale, char **args) {
+  const char *proj_dir = args[0];
+  const char *png_path = args[1];
+  const char *wav_path = args[2];
+  if (step == 0) {
+    int lw = 0, lh = 0, pw = 0, ph = 0;
+    SDL_GetWindowSize(s->window, &lw, &lh);
+    SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
+    const float dens = SDL_GetWindowPixelDensity(s->window);
+    if (fabsf(dens - (float)scale) > 0.05f || pw != lw * scale ||
+        ph != lh * scale)
+      return false;
+    if (!check_shelf_no_overlap(s) ||
+        !studio_new_project(s, proj_dir, "Raf Kontrol"))
+      return false;
+    return push_drop_file(png_path) && push_drop_file(wav_path);
+  }
+  if (step == 1) {
+    if (!studio_find(s, "assets/red.png") ||
+        !studio_find(s, "assets/tone.wav") || !check_shelf_no_overlap(s))
+      return false;
+    return studio_test_click(s, FILTER, 5);
+  }
+  if (step == 2) {
+    MtVec2 pt;
+    if (s->filter != 5 || !studio_test_hit(s, FX_LIFE_INC, 0, &pt))
+      return false;
+    return studio_test_click(s, FILTER, 6);
+  }
+  if (step == 3) {
+    MtVec2 pt;
+    if (s->filter != 6 || !studio_test_hit(s, RULE_ADD_MOVE, 0, &pt))
+      return false;
+    return studio_test_click(s, FILTER, 0);
+  }
+  if (step == 4) {
+    if (s->filter != 0 || !check_shelf_no_overlap(s))
+      return false;
+    printf("shelf_ok scale=%d size=%ux%u hint=%.0f,%.0f,%.0fx%.0f tabs=7 "
+           "overlap=0\n",
+           scale, s->app.width, s->app.height, (double)s->browser_hint_rect.x,
+           (double)s->browser_hint_rect.y, (double)s->browser_hint_rect.width,
+           (double)s->browser_hint_rect.height);
+    fflush(stdout);
+    return true;
+  }
+  return false;
+}

@@ -275,6 +275,20 @@ python3 scripts/studyo-proje.py build-gpu/mathot-editor
 Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
 Sistem dosya seçici penceresi ve Windows sınanmadı.
 
+## Varlık rafı düzeni ve çakışma koruması · #97
+
+Alt varlık rafında 7 sekme (`Tümü`, `Görsel`, `Ses`, `Tanı`, `Anim`, `Efekt`,
+`Kural`) solda sabit genişlikte dizilir. Geniş pencerede (`1360×824`) sağda
+yeterli alan (`>= 120 px`) varsa dosya bırakma ipucu sekmelerin sağına
+yerleştirilir; dar pencerede (`960×660`) veya oklar alanı daralttığında ipucu
+sekmelerin hemen altındaki ayrı satıra taşınır ve kartlar aşağı kaydırılır.
+Böylece iki boyutta ve iki ekran ölçeğinde (`%100`, `%200`) sekmeler, oklar,
+ipucu ve kartlar kesişmez; dosya bırakma keşfedilebilir kalır.
+
+```sh
+python3 scripts/studyo-raf.py build-gpu/mathot-editor
+```
+
 ## Kaydedilmemiş değişiklik koruması
 
 #94 ile Anim sekmesinde kare ekleme, sıra, süre ve kip değişiklikleri,

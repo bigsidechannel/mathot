@@ -1675,7 +1675,11 @@ int main(int argc, char **argv) {
   else if (argc == 3 && strcmp(argv[1], "--test-layout-corrupt") == 0)
     layout_mode = 3;
   const bool a11y_test = argc == 4 && strcmp(argv[1], "--test-a11y") == 0;
-  if (a11y_test) {
+  const bool shelf_compact =
+      argc == 6 && strcmp(argv[1], "--test-shelf-compact") == 0;
+  const bool shelf_test =
+      shelf_compact || (argc == 6 && strcmp(argv[1], "--test-shelf") == 0);
+  if (a11y_test || shelf_test) {
     if (strcmp(argv[2], "1") && strcmp(argv[2], "2"))
       return EXIT_FAILURE;
     scale = argv[2][0] - '0';
@@ -1710,7 +1714,7 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact = nocode_compact || guard_compact ||
+  const bool compact = nocode_compact || guard_compact || shelf_compact ||
                        (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
@@ -1726,7 +1730,7 @@ int main(int argc, char **argv) {
                                  &s.particles) == MT_SUCCESS &&
             mt_window_create_internal(
                 (MtWindowConfig){"mathot   ·   2D Editör", width, height},
-                placement || a11y_test, &window) == MT_SUCCESS &&
+                placement || a11y_test || shelf_test, &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
   if (ok) {
     dialog_event_type = SDL_RegisterEvents(1);
@@ -1920,6 +1924,13 @@ int main(int argc, char **argv) {
       if (++frames == 9)
         break;
     }
+    if (shelf_test && ok) {
+      ok = studio_check_shelf(&s, frames, scale, argv + 3);
+      if (!ok)
+        SDL_SetError("Varlık rafı adımı %d başarısız", frames);
+      if (++frames == 5)
+        break;
+    }
     if (multi_test && ok) {
       const int mlim = multi_reload ? 3 : 8;
       ok = studio_check_multi(&s, frames, argv[2], multi_reload);
@@ -2006,6 +2017,7 @@ int main(int argc, char **argv) {
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
+      (shelf_test && frames < 5) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||
       (prefab_test && frames < (prefab_verify ? 3 : 5)) ||
       (layers_test && frames < 3) || (camera_test && frames < 3) ||

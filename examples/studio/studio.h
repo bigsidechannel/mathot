@@ -214,6 +214,8 @@ typedef struct {
   char layout_cfg_path[1024];
   MtRect focus_rect;
   bool focus_visible, non_color_error_drawn;
+  MtRect browser_hint_rect;
+  bool browser_hint_visible;
   uint64_t multi_sel[STUDIO_SEL_MAX];
   int multi_sel_count;
   uint64_t locked_ids[STUDIO_SEL_MAX];
@@ -311,6 +313,7 @@ bool studio_layout_save(const Studio *s, const char *path);
 int studio_layout_load(Studio *s, const char *path);
 bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode);
 bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale);
+bool studio_check_shelf(Studio *s, int step, int scale, char **args);
 bool studio_is_selected(const Studio *s, uint64_t id);
 bool studio_is_locked(const Studio *s, uint64_t id);
 void studio_set_locked(Studio *s, uint64_t id, bool locked);
