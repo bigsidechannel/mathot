@@ -6,9 +6,23 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#123 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
-etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
-Windows VM doğrulaması ve sürüm kararı var.
+#95, #97–#123 tamamlandı ve Windows 10 VM (`10.0.19044.7943`) dahil
+doğrulandı; `1.40.0` sürümü kesiliyor. Kalan açık sınırlar: #73 dış
+insan kullanıcı oturumu (katılımcı bekler), fiziksel GPU/hoparlör testi
+ve yeni 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı
+kararı gerektirir).
+
+## Windows 10 VM doğrulaması · `ee1e0b8` (#118–#122)
+
+`windows-gpu.yml` (`50875231313`) ile `ee1e0b8` commit'inden üretilen
+`mathot-windows-studio.zip` + `mathot-windows-gpu.zip` arşivleri
+`scripts/windows-test-diski.sh` ile sabit disk görüntüsüne yazılıp
+Windows 10 19044.7943 sanal makinesinde (Mesa 26.3.2 `llvmpipe`, sanal
+ses) `D:\studyo-windows.cmd` ile doğrulandı: `multi_ops_ok`,
+`multi_ops_reopen_ok`, `marquee_align_ok`, `marquee_align_reopen_ok`,
+`lock_node_ok`, `rules_ok`, `layout_reload_reset_ok`,
+`WINDOWS_FRAMES_OK` (4/4) ve `WINDOWS_PROJECT_OK` geçti. Fiziksel GPU
+ve fiziksel hoparlör sınanmadı.
 
 ## 3B render3 derinlik ve aydınlatma kalite doğrulaması · [#123](https://github.com/bigsidechannel/mathot/issues/123)
 

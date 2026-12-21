@@ -2,6 +2,22 @@
 
 ## Yayımlanmamış
 
+## 1.40.0 — 2026-12-21
+
+Geriye uyumlu 2D editör çoklu seçim, kutu seçimi, toplu sürükleme,
+hizalama, nesne kilitleme, kural kaynağı değiştirme, panel kenar takası
+ve 3B `render3` Z-buffer/PBR kalite testi eklendiği için 1.x sözleşmesine
+göre orta sürüm artırıldı. 1.x C23 genel API ve tüm dosya biçimleri
+korundu.
+
+Doğrulanan ortamlar: Fedora 45 (X11 + başsız Mutter Wayland 1×/2×,
+Vulkan `llvmpipe`, sanal ses, 44/44 CTest), Windows 10 19044.7943 sanal
+makinesi (Mesa 26.3.2 `llvmpipe`, sanal ses, `studyo-windows.cmd` ->
+`WINDOWS_PROJECT_OK`) ve GitHub Actions (`ubuntu-24.04` + `windows-2022`
+debug/release/asan/ubsan/clang-tidy ve `windows-gpu.yml` `50875231313`).
+Açık sınırlar: fiziksel GPU/hoparlör, dış insan kullanıcı oturumu (#73)
+ve yeni 3B veri modeli/mimarisi kararı kullanıcı girdisi bekler.
+
 - Mevcut `render3` modülüyle çizim sırasından bağımsız Z-buffer derinlik
   örtüşmesi ve yönlü PBR aydınlatma kalite testi (`render3.render3_quality`)
   eklendi (#123).
