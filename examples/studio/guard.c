@@ -494,11 +494,11 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     return s->pending == PENDING_OPEN_PROJECT && !s->tiles.col[cell] &&
            studio_test_click(s, PROMPT_DISCARD, 0);
   default:
-    if (step < STUDIO_GUARD_SCENE_STEPS + STUDIO_GUARD_SETTINGS_STEPS)
+    if (step < STUDIO_GUARD_SCENE_STEPS + STUDIO_GUARD_SETTINGS)
       return guard_settings(s, step - STUDIO_GUARD_SCENE_STEPS, mtproj_a,
                             mtproj_b);
-    if (!guard_bundle(s, step - STUDIO_GUARD_SCENE_STEPS -
-                             STUDIO_GUARD_SETTINGS_STEPS))
+    if (!guard_bundle(s,
+                      step - STUDIO_GUARD_SCENE_STEPS - STUDIO_GUARD_SETTINGS))
       return false;
     if (step == STUDIO_GUARD_STEPS - 1)
       puts("guard_ok rules=protected");

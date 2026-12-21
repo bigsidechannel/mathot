@@ -249,10 +249,9 @@ bool studio_check_project_flow(Studio *s, int step, char **args);
 bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj);
 enum {
   STUDIO_GUARD_SCENE_STEPS = 42,
-  STUDIO_GUARD_SETTINGS_STEPS = 23,
-  STUDIO_GUARD_BUNDLE_STEPS = 11,
-  STUDIO_GUARD_STEPS = STUDIO_GUARD_SCENE_STEPS + STUDIO_GUARD_SETTINGS_STEPS +
-      STUDIO_GUARD_BUNDLE_STEPS
+  STUDIO_GUARD_SETTINGS = 23,
+  STUDIO_GUARD_BUNDLE = 11,
+  STUDIO_GUARD_STEPS = 76
 };
 typedef enum {
   STUDIO_SAVE_OK = 0,
