@@ -133,6 +133,8 @@ typedef enum {
   RULE_NEXT_TARGET,
   RULE_NEXT_AUDIO,
   RULE_DELETE,
+  RULE_MOVE_UP,
+  RULE_UNDO,
   RULE_ADD_COLLIDE_SCORE,
   RULE_ADD_MOVE,
   RULE_ADD_COLLIDE_AUDIO,
@@ -163,6 +165,11 @@ typedef enum {
   PENDING_NEW_PROJECT = 3,
   PENDING_OPEN_PROJECT = 4
 } PendingAction;
+typedef struct {
+  StudioRule items[STUDIO_RULES_MAX];
+  int count;
+} RuleSnap;
+
 typedef struct {
   MtRect area;
   Action action;
@@ -213,6 +220,8 @@ typedef struct {
   MtRect last_hud_rect;
   StudioRule studio_rules[STUDIO_RULES_MAX];
   int studio_rule_count;
+  RuleSnap rule_hist[16];
+  int rule_hist_count;
   int rule_audio_fires;
   int rule_scene_switches;
   char switched_scene[MT_SCENE_ASSET_PATH_MAX];

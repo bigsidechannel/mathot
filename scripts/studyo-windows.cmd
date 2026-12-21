@@ -38,7 +38,7 @@ pushd "%run%" || goto fail
 set "rc=%errorlevel%"
 popd
 if not "%rc%"=="0" goto fail
-findstr /x /l /c:"rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 diag_errors=3" "%run%\rules.log" || goto fail
+findstr /x /l /c:"rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 move_up=1 undo=1 diag_errors=3" "%run%\rules.log" || goto fail
 set "option="
 set "score=10"
 set "expected=max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"

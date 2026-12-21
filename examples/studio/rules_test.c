@@ -93,17 +93,43 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
         s->studio_rules[1].trigger != SR_TRIG_TIMER ||
         s->studio_rules[1].interval_ms != 600)
       return false;
-    return studio_test_key(SDLK_S);
-  case 8: {
-    /* Kayıt sonrası diskten doğrudan oku ve 2 kuralın korunduğunu doğrula. */
+    /* Satır 1'i (zamanlayıcı) yukarı taşı. */
+    return studio_test_click(s, RULE_MOVE_UP, 1);
+  case 8:
+    if (s->studio_rule_count != 2 ||
+        s->studio_rules[0].trigger != SR_TRIG_TIMER ||
+        s->studio_rules[1].trigger != SR_TRIG_COLLIDE)
+      return false;
+    /* Sıralamayı geri al -> eski sıraya dönmeli. */
+    return studio_test_click(s, RULE_UNDO, 0);
+  case 9:
+    if (s->studio_rule_count != 2 ||
+        s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
+        s->studio_rules[1].trigger != SR_TRIG_TIMER)
+      return false;
+    /* Silmeyi geri al -> 3 kural geri gelmeli. */
+    return studio_test_click(s, RULE_UNDO, 0);
+  case 10:
+    if (s->studio_rule_count != 3 ||
+        s->studio_rules[0].trigger != SR_TRIG_INPUT ||
+        s->studio_rules[0].speed != 6.0f)
+      return false;
+    /* Tekrar satır 0'ı sil ve satır 1'i yukarı taşıyıp diske kaydet. */
+    return studio_test_click(s, RULE_DELETE, 0);
+  case 11:
+    return s->studio_rule_count == 2 && studio_test_click(s, RULE_MOVE_UP, 1) &&
+           studio_test_key(SDLK_S);
+  case 12: {
+    /* Kayıt sonrası diskten doğrudan oku ve sıralı 2 kuralı doğrula. */
     StudioRule saved[STUDIO_RULES_MAX] = {0};
     int count = 0;
     if (studio_dirty(s) ||
         studio_rules_load(saved, STUDIO_RULES_MAX, s->app.save_path, &count) !=
             1 ||
-        count != 2 || saved[0].target_id != 5 ||
-        SDL_strcmp(saved[0].payload, "assets/tone2.wav") != 0 ||
-        saved[1].interval_ms != 600)
+        count != 2 || saved[0].trigger != SR_TRIG_TIMER ||
+        saved[0].interval_ms != 600 || saved[1].trigger != SR_TRIG_COLLIDE ||
+        saved[1].target_id != 5 ||
+        SDL_strcmp(saved[1].payload, "assets/tone2.wav") != 0)
       return false;
     /* Şimdi hatalı kuralları ekle: kopuk bağlantı, geçersiz tür, 0 ms döngü. */
     s->studio_rule_count = 0;
@@ -122,7 +148,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
                      .payload = "restart"};
     return studio_test_key(SDLK_SPACE);
   }
-  case 9: {
+  case 13: {
     /* 3 hatanın hepsi Tanı günlüğüne düştü ve editör donmadan yanıt veriyor. */
     if (!s->app.playing || s->diag_count != 3 || s->filter != 3)
       return false;
@@ -141,15 +167,15 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       studio_step_rules(s, UINT64_C(16666667), 1, 0);
     return studio_test_key(SDLK_SPACE);
   }
-  case 10:
+  case 14:
     return !s->app.playing && studio_test_click(s, FILTER, 6);
-  case 11:
+  case 15:
     return s->filter == 6 && studio_test_click(s, RULE_CLEAR, 0);
-  case 12:
+  case 16:
     if (s->studio_rule_count != 0)
       return false;
     puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "
-         "diag_errors=3");
+         "move_up=1 undo=1 diag_errors=3");
     return true;
   default:
     return false;

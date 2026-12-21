@@ -305,15 +305,17 @@ korunur.
 python3 scripts/studyo-paketle-editor.py build-gpu/mathot-editor
 ```
 
-## Kural satırı düzenleme ve tekil silme · #99
+## Kural satırı düzenleme, sıralama ve geri alma · #99 ve #103
 
 `Kural` sekmesinde oynatma kapalıyken her satırın sağında tekil silme
-(`×`) düğmesi bulunur; temas kurallarında `Hedef` (`RULE_NEXT_TARGET`)
-düğmesi hedef nesneyi sahnedeki kaynak dışındaki nesneler arasında
-değiştirir, temas sesi kurallarında `Ses` (`RULE_NEXT_AUDIO`) düğmesi
-projedeki WAV dosyaları arasında geçiş yapar. Oynatma sırasında bu
-düğmeler gizlenir ve engellenir. Değişiklikler `studio_dirty`
-karşılaştırmasına girer ve `mathot-rules-v1` biçimi korunarak kaydedilir.
+(`×`), 2. ve sonraki satırlarda yukarı taşıma (`^`, `RULE_MOVE_UP`) ve
+üst çubukta `Geri al` (`RULE_UNDO`, 16 adımlı geçmiş) düğmeleri bulunur;
+temas kurallarında `Hedef` (`RULE_NEXT_TARGET`) düğmesi hedef nesneyi
+sahnedeki kaynak dışındaki nesneler arasında değiştirir, temas sesi
+kurallarında `Ses` (`RULE_NEXT_AUDIO`) düğmesi projedeki WAV dosyaları
+arasında geçiş yapar. Oynatma sırasında bu düğmeler gizlenir ve
+engellenir. Değişiklikler `studio_dirty` karşılaştırmasına girer ve
+`mathot-rules-v1` biçimi korunarak kaydedilir.
 
 ```sh
 python3 scripts/studyo-kurallar.py build-gpu/mathot-editor

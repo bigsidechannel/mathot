@@ -774,6 +774,30 @@ static void add_contact_rule(Studio *s, StudioEffect effect) {
                effect == SR_ACT_ADD_SCORE ? "+10 puan" : "ses çal");
 }
 
+static void rule_hist_push(Studio *s) {
+  if (s->rule_hist_count >= 16) {
+    for (int k = 0; k < 15; ++k)
+      s->rule_hist[k] = s->rule_hist[k + 1];
+    s->rule_hist_count = 15;
+  }
+  RuleSnap *snap = &s->rule_hist[s->rule_hist_count++];
+  snap->count = s->studio_rule_count;
+  for (int k = 0; k < s->studio_rule_count; ++k)
+    snap->items[k] = s->studio_rules[k];
+}
+
+static void rule_undo(Studio *s) {
+  if (s->rule_hist_count <= 0) {
+    studio_status(s, "Geri alınacak kural değişikliği yok.");
+    return;
+  }
+  const RuleSnap *snap = &s->rule_hist[--s->rule_hist_count];
+  s->studio_rule_count = snap->count;
+  for (int k = 0; k < snap->count; ++k)
+    s->studio_rules[k] = snap->items[k];
+  studio_status(s, "Kural değişikliği geri alındı.");
+}
+
 static void adjust_rule(Studio *s, int index, bool increase) {
   if (index < 0 || index >= s->studio_rule_count)
     return;
@@ -784,6 +808,7 @@ static void adjust_rule(Studio *s, int index, bool increase) {
       studio_status(s, "Hız bu yönde 1 birim/sn değiştirilemez.");
       return;
     }
+    rule_hist_push(s);
     rule->speed = next;
     SDL_snprintf(s->app.status, sizeof(s->app.status),
                  "Hareket hızı %.1f birim/sn", (double)next);
@@ -794,6 +819,7 @@ static void adjust_rule(Studio *s, int index, bool increase) {
       studio_status(s, "Süre bu yönde 100 ms değiştirilemez.");
       return;
     }
+    rule_hist_push(s);
     rule->interval_ms = increase ? ms + 100 : ms - 100;
     SDL_snprintf(s->app.status, sizeof(s->app.status),
                  "Sahne geçiş süresi %u ms", rule->interval_ms);
@@ -816,6 +842,7 @@ static void cycle_rule_target(Studio *s, int index) {
         (cur == sc->count ? step - 1 : (cur + step) % sc->count);
     const MtEditorNode *n = &sc->nodes[cand];
     if (n->id != rule->source_id && n->id != rule->target_id) {
+      rule_hist_push(s);
       rule->target_id = n->id;
       SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural hedefi: %s",
                    n->name);
@@ -840,6 +867,7 @@ static void cycle_rule_audio(Studio *s, int index) {
     const int cand = cur < 0 ? step - 1 : (cur + step) % s->count;
     if (s->media[cand].audio && !s->media[cand].broken &&
         SDL_strcmp(s->media[cand].path, rule->payload) != 0) {
+      rule_hist_push(s);
       SDL_strlcpy(rule->payload, s->media[cand].path, sizeof(rule->payload));
       SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural sesi: %s",
                    s->media[cand].name);
@@ -852,10 +880,21 @@ static void cycle_rule_audio(Studio *s, int index) {
 static void delete_rule(Studio *s, int index) {
   if (index < 0 || index >= s->studio_rule_count)
     return;
+  rule_hist_push(s);
   for (int j = index; j + 1 < s->studio_rule_count; ++j)
     s->studio_rules[j] = s->studio_rules[j + 1];
   --s->studio_rule_count;
   studio_status(s, "Kural satırı silindi.");
+}
+
+static void move_rule_up(Studio *s, int index) {
+  if (index <= 0 || index >= s->studio_rule_count)
+    return;
+  rule_hist_push(s);
+  const StudioRule tmp = s->studio_rules[index - 1];
+  s->studio_rules[index - 1] = s->studio_rules[index];
+  s->studio_rules[index] = tmp;
+  studio_status(s, "Kural satırı yukarı taşındı.");
 }
 
 static void activate(Studio *s, Hit h) {
@@ -1138,6 +1177,12 @@ static void activate(Studio *s, Hit h) {
   case RULE_DELETE:
     delete_rule(s, i);
     break;
+  case RULE_MOVE_UP:
+    move_rule_up(s, i);
+    break;
+  case RULE_UNDO:
+    rule_undo(s);
+    break;
   case RULE_ADD_MOVE:
     if (!selection(s))
       studio_status(s, "Hareket için önce bir nesne seçin.");
@@ -1174,6 +1219,8 @@ static void activate(Studio *s, Hit h) {
     }
     break;
   case RULE_CLEAR:
+    if (s->studio_rule_count > 0)
+      rule_hist_push(s);
     s->studio_rule_count = 0;
     studio_status(s, "Kurallar temizlendi.");
     break;
@@ -2049,7 +2096,7 @@ int main(int argc, char **argv) {
       ok = studio_check_rules(&s, frames, argv[2]);
       if (!ok)
         SDL_SetError("Kural adımı %d başarısız", frames);
-      if (++frames == 13)
+      if (++frames == 17)
         break;
     }
     if (persist_test && ok) {
@@ -2197,7 +2244,7 @@ int main(int argc, char **argv) {
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) ||
-      (rules_test && frames < 13) ||
+      (rules_test && frames < 17) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
