@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Seçili nesnenin sahne içi çizim sırasını `Alt+Yukarı` / `Alt+Aşağı`
+  kısayollarıyla öne veya arkaya alma (`Ctrl+Z`/`Ctrl+Y` ve kaydetme
+  uyumlu) eklendi (#109).
+
 - Seçili nesneyi `Ctrl+D` veya Özellikler panelindeki `2×` düğmesiyle
   yeni benzersiz kimlikle çoğaltma (`Ctrl+Z`/`Ctrl+Y` ve kaydetme
   korumasıyla uyumlu) eklendi (#108).

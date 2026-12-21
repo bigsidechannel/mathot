@@ -458,3 +458,57 @@ bool studio_check_duplicate(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+static bool send_mod_key(SDL_Keycode code, SDL_Keymod mod) {
+  SDL_Event ev = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = code, .mod = mod}};
+  return SDL_PushEvent(&ev);
+}
+
+bool studio_check_reorder(Studio *s, int step, char **args, bool reload) {
+  static uint64_t id_first = 0, id_second = 0;
+  if (reload) {
+    if (step == 0) {
+      if (s->app.scene.count != 2 ||
+          s->app.scene.nodes[0].id <= s->app.scene.nodes[1].id)
+        return false;
+      puts("reorder_reopen_ok nodes=2 swapped=1");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0:
+    return studio_new_project(s, args[0], "Sirala") &&
+           studio_test_key(SDLK_N) && studio_test_key(SDLK_N);
+  case 1:
+    if (s->app.scene.count != 2 || s->app.selected != 1)
+      return false;
+    id_first = s->app.scene.nodes[0].id;
+    id_second = s->app.scene.nodes[1].id;
+    return send_mod_key(SDLK_UP, SDL_KMOD_ALT);
+  case 2:
+    if (s->app.selected != 0 || s->app.scene.nodes[0].id != id_second ||
+        s->app.scene.nodes[1].id != id_first)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 3:
+    if (s->app.scene.nodes[0].id != id_first ||
+        s->app.scene.nodes[1].id != id_second)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 4:
+    if (s->app.scene.nodes[0].id != id_second ||
+        s->app.scene.nodes[1].id != id_first)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 5:
+    if (studio_dirty(s) || s->app.scene.nodes[0].id != id_second)
+      return false;
+    puts("reorder_ok nodes=2 swapped=1 undo=1 redo=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

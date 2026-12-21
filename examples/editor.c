@@ -1138,6 +1138,27 @@ static void duplicate_selected(Studio *s) {
   studio_status(s, "Nesne çoğaltıldı (Ctrl+D).");
 }
 
+static void reorder_selected(Studio *s, int delta) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında çizim sırası değiştirilemez.");
+    return;
+  }
+  if (s->app.selected >= s->app.scene.count)
+    return;
+  const int dst = (int)s->app.selected + delta;
+  if (dst < 0 || dst >= (int)s->app.scene.count) {
+    studio_status(s, "Nesne zaten sınırda.");
+    return;
+  }
+  MtEditorNode tmp = s->app.scene.nodes[s->app.selected];
+  s->app.scene.nodes[s->app.selected] = s->app.scene.nodes[dst];
+  s->app.scene.nodes[dst] = tmp;
+  s->app.selected = (size_t)dst;
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  studio_status(s, delta < 0 ? "Nesne bir adım arkaya alındı (Alt+Yukarı)."
+                             : "Nesne bir adım öne alındı (Alt+Aşağı).");
+}
+
 static void move_rule_up(Studio *s, int index) {
   if (index <= 0 || index >= s->studio_rule_count)
     return;
@@ -1702,7 +1723,8 @@ static void release(Studio *s) {
         s, "Görseli sahneye veya seçili nesnenin özelliklerine sürükleyin.");
 }
 
-static bool key(Studio *s, SDL_Keycode code) {
+static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
+  const SDL_Keymod mods = mod | SDL_GetModState();
   if (s->pending != PENDING_NONE) {
     if (code == SDLK_ESCAPE) {
       s->pending = PENDING_NONE;
@@ -1791,7 +1813,7 @@ static bool key(Studio *s, SDL_Keycode code) {
     command(s, MT_ECMD_ADD_NODE);
     break;
   case SDLK_D:
-    if (SDL_GetModState() & SDL_KMOD_CTRL)
+    if (mods & SDL_KMOD_CTRL)
       duplicate_selected(s);
     break;
   case SDLK_DELETE:
@@ -1839,6 +1861,16 @@ static bool key(Studio *s, SDL_Keycode code) {
     }
     break;
   case SDLK_DOWN:
+    if (mods & SDL_KMOD_ALT) {
+      reorder_selected(s, 1);
+      break;
+    }
+    if (!s->app.playing && s->app.scene.count > 0) {
+      s->app.selected = s->app.selected < s->app.scene.count
+                            ? (s->app.selected + 1) % s->app.scene.count
+                            : 0;
+    }
+    break;
   case SDLK_TAB:
     if (!s->app.playing && s->app.scene.count > 0) {
       s->app.selected = s->app.selected < s->app.scene.count
@@ -1847,6 +1879,10 @@ static bool key(Studio *s, SDL_Keycode code) {
     }
     break;
   case SDLK_UP:
+    if (mods & SDL_KMOD_ALT) {
+      reorder_selected(s, -1);
+      break;
+    }
     if (!s->app.playing && s->app.scene.count > 0) {
       s->app.selected =
           s->app.selected < s->app.scene.count && s->app.selected > 0
@@ -1967,7 +2003,7 @@ static bool event(Studio *s, SDL_Event ev) {
     break;
   case SDL_EVENT_KEY_DOWN:
     if (!ev.key.repeat || s->editing)
-      return key(s, ev.key.key);
+      return key(s, ev.key.key, ev.key.mod);
     break;
   case SDL_EVENT_TEXT_INPUT:
     if (s->searching_tree &&
@@ -2041,10 +2077,10 @@ static bool exercise(Studio *s) {
   release(s);
   if (s->app.scene.nodes[6].transform.translation.x <= p.x)
     return false;
-  key(s, SDLK_Z);
+  key(s, SDLK_Z, 0);
   if (s->app.scene.nodes[6].transform.translation.x != p.x)
     return false;
-  key(s, SDLK_N);
+  key(s, SDLK_N, 0);
   return s->app.scene.count == 8;
 }
 
@@ -2094,7 +2130,7 @@ static bool check_media(Studio *s, char **files) {
   s->mouse = (MtVec2){s->layout.inspector.x + 10, s->layout.inspector.y + 100};
   release(s);
   command(s, MT_ECMD_SAVE_SCENE);
-  key(s, SDLK_Z);
+  key(s, SDLK_Z, 0);
   if (SDL_strcmp(s->app.scene.nodes[6].asset, "assets/missing.png") != 0)
     return false;
   load_current(s);
@@ -2276,6 +2312,10 @@ int main(int argc, char **argv) {
   const bool duplicate_test =
       duplicate_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-duplicate") == 0);
+  const bool reorder_reopen =
+      argc == 3 && strcmp(argv[1], "--test-reorder-reopen") == 0;
+  const bool reorder_test =
+      reorder_reopen || (argc == 3 && strcmp(argv[1], "--test-reorder") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2317,8 +2357,9 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
-               export_game_test || multi_scene_reopen || duplicate_reopen))
+    if (ok &&
+        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
+         multi_scene_reopen || duplicate_reopen || reorder_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2596,6 +2637,14 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (reorder_test && ok) {
+      const int lim = reorder_reopen ? 1 : 6;
+      ok = studio_check_reorder(&s, frames, argv + 2, reorder_reopen);
+      if (!ok)
+        SDL_SetError("Sıralama adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2634,6 +2683,7 @@ int main(int argc, char **argv) {
       (multi_scene_test && frames < (multi_scene_reopen ? 2 : 16)) ||
       (asset_search_test && frames < 4) ||
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
+      (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

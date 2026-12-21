@@ -6,9 +6,26 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107 ve #108
-tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı oturumu katılımcı
-bekler. Sırada yeni 2D üretim ve kararlılık hedefleri var.
+#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107, #108
+ve #109 tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı oturumu
+katılımcı bekler. Sırada yeni 2D üretim ve kararlılık hedefleri var.
+
+## Nesne çizim sırasını değiştirme · [#109](https://github.com/bigsidechannel/mathot/issues/109)
+
+Seçili nesnenin sahne içindeki çizim sırasını `Alt+Yukarı` (bir adım
+arkaya) ve `Alt+Aşağı` (bir adım öne) ile değiştirme eklendi. Seçim
+taşınan nesneyi izler, işlem `Ctrl+Z`/`Ctrl+Y` geçmişine yazılır,
+oynatma sırasında engellenir ve `mathot-scene-v1` dosyasında korunur.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-sirala.py` (`reorder_ok nodes=2 swapped=1 undo=1 redo=1
+| reorder_reopen_ok nodes=2 swapped=1`), `scripts/studyo-cogalt.py` ve
+42/42 CTest geçti. Windows 10 19044.7943 sanal makinesinde Mesa 26.3.2
+`llvmpipe` (Vulkan 1.4.363) ve sanal sesle `studyo-windows.cmd` çıkış 0
+ile `reorder_ok`, `reorder_reopen_ok` ve `WINDOWS_PROJECT_OK` verdi.
+Fiziksel GPU ve fiziksel hoparlör sınanmadı. 1.x C23 API ve
+`mathot-scene-v1` biçimi korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.37.0` kaldı.
 
 ## Seçili nesneyi çoğaltma · [#108](https://github.com/bigsidechannel/mathot/issues/108)
 
