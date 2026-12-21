@@ -1608,12 +1608,15 @@ int main(int argc, char **argv) {
   const bool persist_reload =
       argc == 5 && strcmp(argv[1], "--test-persist-reload") == 0;
   const bool persist_test = persist_save || persist_reload;
+  const bool nocode_compact =
+      argc == 6 && strcmp(argv[1], "--test-nocode-build-compact") == 0;
   const bool nocode_build =
-      argc == 6 && strcmp(argv[1], "--test-nocode-build") == 0;
+      nocode_compact ||
+      (argc == 6 && strcmp(argv[1], "--test-nocode-build") == 0);
   const bool nocode_play =
       argc == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
   const bool nocode_test = nocode_build || nocode_play;
-  const int nocode_steps = nocode_play ? 3 : 7;
+  const int nocode_steps = nocode_play ? 3 : 14;
   int recovery_mode = 0;
   if (argc == 3 && strcmp(argv[1], "--test-recovery-prep") == 0)
     recovery_mode = 1;
@@ -1670,7 +1673,8 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact = (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
+  const bool compact = nocode_compact ||
+                       (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
@@ -1701,9 +1705,12 @@ int main(int argc, char **argv) {
          mt_editor_app_layout(s.app.width, s.app.height, &s.layout) ==
              MT_SUCCESS &&
          studio_load(&s) && initial_scene(&s);
-    if (ok && new_proj_cli)
-      ok = studio_new_project(&s, argv[2], argc == 4 ? argv[3] : NULL);
-    if (ok && open_proj_cli)
+    if (ok && (new_proj_cli || nocode_build))
+      ok = studio_new_project(&s, argv[2],
+                              nocode_build ? "Kodsuz Örnek"
+                              : argc == 4  ? argv[3]
+                                           : NULL);
+    if (ok && (open_proj_cli || nocode_play))
       ok = studio_open_project(&s, argc == 3 ? argv[2] : argv[1]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);

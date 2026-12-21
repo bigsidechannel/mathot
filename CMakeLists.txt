@@ -190,6 +190,7 @@ if(MATHOT_GRAPHICS)
     add_executable(mathot_clear examples/clear.c)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_executable(mathot_editor_app examples/editor.c examples/studio/view.c
+      examples/studio/test_input.c
       examples/studio/library.c examples/studio/placement.c
       examples/studio/inspector.c examples/studio/history.c
       examples/studio/project_flow.c examples/studio/guard.c

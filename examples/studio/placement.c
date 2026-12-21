@@ -2,46 +2,6 @@
 #include <math.h>
 #include <stdio.h>
 
-// SDL olayları pencere biriminde, kamera ve panel sınırları yüzey
-// pikselindedir.
-static bool button(MtVec2 point, Uint8 key, bool down) {
-  SDL_Event e = {.button = {.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN
-                                         : SDL_EVENT_MOUSE_BUTTON_UP,
-                            .button = key,
-                            .down = down,
-                            .x = point.x,
-                            .y = point.y}};
-  return SDL_PushEvent(&e);
-}
-
-static bool drag(MtVec2 start, MtVec2 end, Uint8 key) {
-  SDL_Event e = {.motion = {.type = SDL_EVENT_MOUSE_MOTION,
-                            .x = end.x,
-                            .y = end.y,
-                            .xrel = end.x - start.x,
-                            .yrel = end.y - start.y}};
-  return button(start, key, true) && SDL_PushEvent(&e) &&
-         button(end, key, false);
-}
-
-static bool click(MtVec2 point) {
-  return button(point, SDL_BUTTON_LEFT, true) &&
-         button(point, SDL_BUTTON_LEFT, false);
-}
-
-static bool control(const Studio *s, Action action, int index, MtVec2 *out) {
-  const float density = SDL_GetWindowPixelDensity(s->window);
-  for (int i = 0; i < s->hit_count; i++) {
-    Hit h = s->hits[i];
-    if (h.action == action && h.index == index) {
-      *out = (MtVec2){(h.area.x + h.area.width / 2) / density,
-                      (h.area.y + h.area.height / 2) / density};
-      return true;
-    }
-  }
-  return false;
-}
-
 // Her adım çizilmiş bir kareyi inceler. Girdiler sonraki karede normal olay
 // yolundan geçer.
 bool studio_check_placement(const Studio *s, int step) {
@@ -64,7 +24,7 @@ bool studio_check_placement(const Studio *s, int step) {
   const MtVec2 target = {center.x - 70, center.y - 110};
   MtVec2 item;
   if (step == 0)
-    return drag(center, anchor, SDL_BUTTON_RIGHT);
+    return studio_test_drag(center, anchor, SDL_BUTTON_RIGHT);
   if (step == 1) {
     SDL_Event wheel = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL,
                                  .y = 1,
@@ -83,7 +43,8 @@ bool studio_check_placement(const Studio *s, int step) {
         fabsf(pixel.x + v.x - anchor.x * d) > .01f ||
         fabsf(pixel.y + v.y - anchor.y * d) > .01f)
       return false;
-    return control(s, ASSET, 0, &item) && drag(item, target, SDL_BUTTON_LEFT);
+    return studio_test_hit(s, ASSET, 0, &item) &&
+           studio_test_drag(item, target, SDL_BUTTON_LEFT);
   }
   if (step == 3 || step == 4) {
     const size_t count = step == 3 ? 8 : 9;
@@ -106,17 +67,20 @@ bool studio_check_placement(const Studio *s, int step) {
     if (!(error <= .5f))
       return false;
     if (step == 3)
-      return control(s, ASSET, 1, &item) && drag(item, target, SDL_BUTTON_LEFT);
-    return click((MtVec2){(v.x + 8) / d, (v.y + 8) / d});
+      return studio_test_hit(s, ASSET, 1, &item) &&
+             studio_test_drag(item, target, SDL_BUTTON_LEFT);
+    return studio_test_click_at((MtVec2){(v.x + 8) / d, (v.y + 8) / d});
   }
   const uint64_t picked =
       a->selected < a->scene.count ? a->scene.nodes[a->selected].id : 0;
   printf("step=%d picked=%llu\n", step, (unsigned long long)picked);
   if (step == 5)
-    return a->selected == SIZE_MAX && click(target);
+    return a->selected == SIZE_MAX && studio_test_click_at(target);
   if (step == 6)
-    return picked == 9 && control(s, VISIBLE, 8, &item) && click(item);
+    return picked == 9 && studio_test_hit(s, VISIBLE, 8, &item) &&
+           studio_test_click_at(item);
   if (step == 7)
-    return a->scene.count == 9 && !a->scene.nodes[8].visible && click(target);
+    return a->scene.count == 9 && !a->scene.nodes[8].visible &&
+           studio_test_click_at(target);
   return step == 8 && picked == 8;
 }

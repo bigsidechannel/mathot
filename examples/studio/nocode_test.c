@@ -2,9 +2,41 @@
 #include <math.h>
 #include <stdio.h>
 
-static bool push_key(SDL_Keycode code) {
-  SDL_Event e = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = code, .down = 1}};
+static bool drop_file(const char *path) {
+  SDL_Event e = {.drop = {.type = SDL_EVENT_DROP_FILE, .data = path}};
   return SDL_PushEvent(&e);
+}
+
+static bool place_image(Studio *s, const char *path, float x) {
+  const Media *m = studio_find(s, path);
+  MtVec2 card, target;
+  return m && !m->broken &&
+         studio_test_hit(s, ASSET, (int)(m - s->media), &card) &&
+         studio_test_world_point(s, (MtVec2){x, -0.5f}, &target) &&
+         studio_test_drag(card, target, SDL_BUTTON_LEFT);
+}
+
+static bool edit_node(const Studio *s, size_t index, const char *name) {
+  /* 16×12 görsellerin genişliğini Özellikler panelinden 1 birime indir. */
+  return s->app.scene.count == index + 1 && s->app.selected == index &&
+         studio_test_edit(s, RENAME, 0, name) &&
+         studio_test_edit(s, PROPERTY, 2, "1");
+}
+
+static bool node_matches(const MtEditorNode *n, const char *name,
+                         const char *path, float x) {
+  return n->visible && SDL_strcmp(n->name, name) == 0 &&
+         SDL_strcmp(n->asset, path) == 0 && n->transform.translation.x == x &&
+         n->transform.translation.y == -0.5f && n->transform.scale.x == 1.0f &&
+         n->transform.scale.y == 1.0f;
+}
+
+static bool example_scene(const Studio *s) {
+  const MtEditorScene *scene = &s->app.scene;
+  return scene->count == 2 &&
+         node_matches(&scene->nodes[0], "Oyuncu", "assets/red.png", -2.5f) &&
+         node_matches(&scene->nodes[1], "Hedef", "assets/green.png", 0) &&
+         s->tiles.col[4 * MT_EDITOR_TILE_COLS + 9] == 1;
 }
 
 static bool run_playthrough(Studio *s, const char *tag) {
@@ -58,60 +90,58 @@ static bool example_rules(const Studio *s) {
          SDL_strcmp(rules[3].payload, "restart") == 0;
 }
 
+static bool stopped(const Studio *s) {
+  return !s->app.playing && !studio_dirty(s) && example_scene(s) &&
+         example_rules(s);
+}
+
 bool studio_check_nocode(Studio *s, int step, char **args, bool play_only) {
-  MtEditorApp *a = &s->app;
+  const MtEditorApp *a = &s->app;
   if (play_only) {
-    if (step == 0) {
-      if (!studio_open_project(s, args[0]) || a->scene.count != 2 ||
-          !example_rules(s) || !studio_find(s, "assets/red.png") ||
-          !studio_find(s, "assets/green.png") ||
-          !studio_find(s, "assets/tone.wav"))
-        return false;
-      return push_key(SDLK_SPACE);
-    }
+    if (step == 0)
+      return stopped(s) && studio_find(s, "assets/red.png") &&
+             studio_find(s, "assets/green.png") &&
+             studio_find(s, "assets/tone.wav") && studio_test_key(SDLK_SPACE);
     if (step == 1)
-      return run_playthrough(s, "nocode_play") && push_key(SDLK_SPACE);
-    return step == 2 && !a->playing;
+      return run_playthrough(s, "nocode_play") && studio_test_key(SDLK_SPACE);
+    return step == 2 && stopped(s);
   }
 
-  if (step == 0) {
-    if (!studio_new_project(s, args[0], "Kodsuz Örnek") || a->scene.count != 0)
-      return false;
-    studio_import(s, args[1]);
-    studio_import(s, args[2]);
-    studio_import(s, args[3]);
-    if (!studio_find(s, "assets/red.png") ||
-        !studio_find(s, "assets/green.png") ||
-        !studio_find(s, "assets/tone.wav"))
-      return false;
-    MtEditorNode player = {
-        .id = 1,
-        .visible = true,
-        .transform = {.scale = {1.0f, 1.0f}, .translation = {-2.5f, -0.5f}}};
-    SDL_strlcpy(player.name, "Oyuncu", sizeof(player.name));
-    SDL_strlcpy(player.asset, "assets/red.png", sizeof(player.asset));
-    MtEditorNode goal = {
-        .id = 2,
-        .visible = true,
-        .transform = {.scale = {1.0f, 1.0f}, .translation = {0.0f, -0.5f}}};
-    SDL_strlcpy(goal.name, "Hedef", sizeof(goal.name));
-    SDL_strlcpy(goal.asset, "assets/green.png", sizeof(goal.asset));
-    if (mt_editor_scene_add(&a->scene, player) != MT_SUCCESS ||
-        mt_editor_scene_add(&a->scene, goal) != MT_SUCCESS)
-      return false;
-    a->next_id = 3;
-    a->selected = 0;
-    /* Hedefin arkasında katı engel karosu (x=[1,2]) */
-    s->tiles.col[4 * MT_EDITOR_TILE_COLS + 9] = 1;
-    studio_tiles_sync(s);
-    return s->studio_rule_count == 0 && studio_test_click(s, FILTER, 6);
+  switch (step) {
+  case 0:
+    return s->has_project && a->scene.count == 0 && s->studio_rule_count == 0 &&
+           !studio_dirty(s) && drop_file(args[1]) && drop_file(args[2]) &&
+           drop_file(args[3]) && (a->grid_snap || studio_test_key(SDLK_G));
+  case 1:
+    return a->grid_snap && studio_find(s, "assets/tone.wav") &&
+           place_image(s, "assets/red.png", -2.5f);
+  case 2:
+    return edit_node(s, 0, "Oyuncu");
+  case 3:
+    return node_matches(&a->scene.nodes[0], "Oyuncu", "assets/red.png",
+                        -2.5f) &&
+           place_image(s, "assets/green.png", 0);
+  case 4:
+    return edit_node(s, 1, "Hedef");
+  case 5:
+    return node_matches(&a->scene.nodes[1], "Hedef", "assets/green.png", 0) &&
+           studio_test_key(SDLK_3);
+  case 6: {
+    MtVec2 cell;
+    return a->tool == MT_ETOOL_COLLIDER_PAINT &&
+           studio_test_world_point(s, (MtVec2){1.5f, -0.5f}, &cell) &&
+           studio_test_click_at(cell) && studio_test_key(SDLK_1);
   }
-  if (step == 1)
-    return s->filter == 6 && studio_test_click(s, RULE_ADD_MOVE, 0) &&
+  case 7:
+    return a->tool == MT_ETOOL_SELECT && example_scene(s) &&
+           studio_test_click(s, SELECT, 0) && studio_test_click(s, FILTER, 6);
+  case 8:
+    return a->selected == 0 && s->filter == 6 &&
+           studio_test_click(s, RULE_ADD_MOVE, 0) &&
            studio_test_click(s, RULE_ADD_COLLIDE_AUDIO, 0) &&
            studio_test_click(s, RULE_ADD_COLLIDE_SCORE, 0) &&
            studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
-  if (step == 2) {
+  case 9:
     if (s->studio_rule_count != 4 || s->studio_rules[0].speed != 3.0f ||
         s->studio_rules[3].interval_ms != 200 ||
         !studio_test_click(s, RULE_INCREASE, 0))
@@ -120,12 +150,15 @@ bool studio_check_nocode(Studio *s, int step, char **args, bool play_only) {
       if (!studio_test_click(s, RULE_INCREASE, 3))
         return false;
     return true;
+  case 10:
+    return example_rules(s) && studio_dirty(s) && studio_test_key(SDLK_S);
+  case 11:
+    return s->opened && stopped(s) && studio_test_key(SDLK_SPACE);
+  case 12:
+    return run_playthrough(s, "nocode_build") && studio_test_key(SDLK_SPACE);
+  case 13:
+    return stopped(s);
+  default:
+    return false;
   }
-  if (step == 3)
-    return example_rules(s) && studio_dirty(s) && push_key(SDLK_S);
-  if (step == 4)
-    return s->opened && !studio_dirty(s) && push_key(SDLK_SPACE);
-  if (step == 5)
-    return run_playthrough(s, "nocode_build") && push_key(SDLK_SPACE);
-  return step == 6 && !a->playing;
 }

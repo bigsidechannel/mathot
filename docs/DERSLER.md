@@ -1,5 +1,10 @@
 # Tekrarı önleme
 
+- #86 için doğrudan kurulan nesneler gerçek sürüklemedeki en boy
+  oranını ve raf görünürlüğünü sınamıyordu. Aynı varlıkları dar ve
+  normal pencerede bırak, sürükle ve Özellikler panelinden düzenle.
+  Yeniden açılan projelerin dosyalarını ve oynatmayı birlikte karşılaştır.
+
 - #91 öncesinde hız ve süre testte doğrudan atanıyordu. Kuralları
   satır düğmeleriyle düzenle. Alt sınırı, oynatmaya geçilirken bekleyen
   tıklamaları ve yeni süreçteki değerleri ayrı denetle. Başarılı

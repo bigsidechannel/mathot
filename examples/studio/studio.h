@@ -260,7 +260,15 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
                       int *out_count);
 bool studio_check_tiles(Studio *s, int step, bool reload);
 bool studio_check_fx(Studio *s, int step, bool reload);
+/* Editör testleri SDL olaylarını bir sonraki kareye gönderir. */
+bool studio_test_key(SDL_Keycode code);
+bool studio_test_drag(MtVec2 start, MtVec2 end, Uint8 key);
+bool studio_test_click_at(MtVec2 point);
+bool studio_test_hit(const Studio *s, Action action, int index, MtVec2 *out);
 bool studio_test_click(const Studio *s, Action action, int index);
+bool studio_test_edit(const Studio *s, Action action, int index,
+                      const char *text);
+bool studio_test_world_point(const Studio *s, MtVec2 world, MtVec2 *out);
 bool studio_check_rules(Studio *s, int step, const char *wav_path);
 bool studio_check_persist(Studio *s, int step, char **args, bool reload);
 bool studio_check_nocode(Studio *s, int step, char **args, bool play_only);

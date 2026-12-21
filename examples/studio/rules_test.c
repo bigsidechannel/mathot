@@ -2,46 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 
-static bool push_button(MtVec2 point, Uint8 key, bool down) {
-  SDL_Event e = {.button = {.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN
-                                         : SDL_EVENT_MOUSE_BUTTON_UP,
-                            .button = key,
-                            .down = down,
-                            .x = point.x,
-                            .y = point.y}};
-  return SDL_PushEvent(&e);
-}
-
-static bool push_click(MtVec2 point) {
-  return push_button(point, SDL_BUTTON_LEFT, true) &&
-         push_button(point, SDL_BUTTON_LEFT, false);
-}
-
-static bool push_key(SDL_Keycode code) {
-  SDL_Event e = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = code, .down = 1}};
-  return SDL_PushEvent(&e);
-}
-
-static bool find_hit(const Studio *s, Action action, int index, MtVec2 *out) {
-  const float d = SDL_GetWindowPixelDensity(s->window);
-  for (int i = 0; i < s->hit_count; ++i) {
-    const Hit h = s->hits[i];
-    if (h.action == action && h.index == index) {
-      *out = (MtVec2){(h.area.x + h.area.width / 2) / d,
-                      (h.area.y + h.area.height / 2) / d};
-      return true;
-    }
-  }
-  return false;
-}
-
-bool studio_test_click(const Studio *s, Action action, int index) {
-  MtVec2 point = {0};
-  return find_hit(s, action, index, &point) && push_click(point);
-}
-
 bool studio_check_rules(Studio *s, int step, const char *wav_path) {
-  MtVec2 p = {0};
   switch (step) {
   case 0:
     studio_import(s, wav_path);
@@ -75,13 +36,15 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       return false;
     /* Temas hedefini Sandık (id=5) yap. */
     s->studio_rules[1].target_id = 5;
-    return push_key(SDLK_SPACE) && studio_test_click(s, RULE_DECREASE, 0) &&
+    return studio_test_key(SDLK_SPACE) &&
+           studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_INCREASE, 2);
   case 5: {
     if (!s->app.playing || s->diag_count != 0 ||
         s->studio_rules[0].speed != 6.0f ||
         s->studio_rules[2].interval_ms != 600 ||
-        find_hit(s, RULE_DECREASE, 0, &p) || find_hit(s, RULE_INCREASE, 2, &p))
+        studio_test_hit(s, RULE_DECREASE, 0, NULL) ||
+        studio_test_hit(s, RULE_INCREASE, 2, NULL))
       return false;
     mt_editor_preview_pause(&s->app.preview);
     const float x0 = s->app.preview.runtime.nodes[6].transform.translation.x;
@@ -98,7 +61,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       return false;
     printf("rules_play audio_fires=%d scene_switches=%d\n", s->rule_audio_fires,
            s->rule_scene_switches);
-    return push_key(SDLK_SPACE);
+    return studio_test_key(SDLK_SPACE);
   }
   case 6:
     /* Şimdi hatalı kuralları ekle: kopuk bağlantı, geçersiz tür, 0 ms döngü. */
@@ -118,7 +81,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
                      .source_id = 7,
                      .interval_ms = 0,
                      .payload = "restart"};
-    return push_key(SDLK_SPACE);
+    return studio_test_key(SDLK_SPACE);
   case 7: {
     /* 3 hatanın hepsi Tanı günlüğüne düştü ve editör donmadan yanıt veriyor. */
     if (!s->app.playing || s->diag_count != 3 || s->filter != 3)
@@ -136,12 +99,12 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       return false;
     for (int k = 0; k < 10; ++k)
       studio_step_rules(s, UINT64_C(16666667), 1, 0);
-    return push_key(SDLK_SPACE);
+    return studio_test_key(SDLK_SPACE);
   }
   case 8:
-    return !s->app.playing && find_hit(s, FILTER, 6, &p) && push_click(p);
+    return !s->app.playing && studio_test_click(s, FILTER, 6);
   case 9:
-    return s->filter == 6 && find_hit(s, RULE_CLEAR, 0, &p) && push_click(p);
+    return s->filter == 6 && studio_test_click(s, RULE_CLEAR, 0);
   case 10:
     if (s->studio_rule_count != 0)
       return false;

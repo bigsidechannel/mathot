@@ -6,9 +6,24 @@
 
 [#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Dört kural ve değerleri editörden ayarlanabiliyor. Sırada içe aktarmayı,
-iki nesnenin yerleştirilmesini ve katı engel çizimini de kullanıcı
-işlemleriyle sınamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+Örnek boş projeden SDL olaylarıyla kuruluyor. Sırada normal Oynat
+döngüsünde ve bağımsız oyunda aynı girdileri ve değişen bir kuralı
+karşılaştırmak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+
+## Kodsuz kurulum · #86
+
+[Kurulum ve tekrar adımları](../examples/studio/README.md) Fedora 45
+X11 Release, Vulkan llvmpipe ve sanal sesle 1360×824 ve 960×660
+pencerelerde geçti. Proje dizini komut satırından verildi. Dosyalar
+bırakıldı. İki görsel sürüklendi, adlar ve ölçekler düzenlendi, engel
+boyandı, dört kural eklendi ve kaydedildi. Yeni süreçte açılan projeler
+bayt bayt aynı. Eksik WAV kurulumu, eksik engel de yeniden açma testini
+beklenen adımda durdurdu. Dosya geri konduğunda test geçti.
+
+40 CTest denetimi, panel, harita, kural, koruma, kalıcılık, proje,
+varlık ve paket testleri geçti. Editör testi hâlâ duraklatılmış
+önizlemeye sabit süre ve yön veriyor. Windows sonuçları işte izlenir.
+Test kapsamı değiştiği için sürüm 1.36.0 kaldı.
 
 ## Hareket ve süre · [#91](https://github.com/bigsidechannel/mathot/issues/91)
 

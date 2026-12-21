@@ -65,13 +65,15 @@ sonra proje kurallarını işler. Editör normal oynatmada kare süresini,
 oynatıcı 16.666.667 ns kullanır. Sabit adım testi için paket dizininde
 `./mathot-player --project "/tam/yol/Kodsuz Örnek" --smoke-frames 60 --test-right`
 çalıştır. Test sağ yönü doğrudan verir ve ilk nesnenin konumunu izler.
-Teslim testi aynı örneği editörde oluşturup yeni süreçte açar. İki nesne,
-engel ve içe aktarma test kodundan hazırlanır. Dört kuralın oluşturulması,
-hız ve süre ayarı için Kural sekmesindeki düğmelere SDL tıklamaları
-gönderilir. Beklenen en büyük X 0,500, son X
-−1,700, ses olayı 1, puan 10 ve yeniden başlatma 1. Ses sayacı fiziksel
-çıkışı ölçmez. Görsel kurulum [#86](https://github.com/bigsidechannel/mathot/issues/86)
-kapsamında ayrıca doğrulanacak.
+Teslim testi [örneği](nocode_test.c) editörde oluşturup yeni süreçte
+açar. Kurulumda komut satırından boş proje başlatılır. Dosya bırakma,
+sürükleme, alan düzenleme, karo boyama, kural ekleme ve kaydetme için
+[SDL olayları](test_input.c) kullanılır. Sabit adım ölçümünde önizleme
+duraklatılır. Geçici kural süreleri ve temas bilgisi sıfırlanır.
+Beklenen en büyük X 0,500, son X −1,700, ses olayı 1, puan 10 ve yeniden
+başlatma 1. Ses sayacı fiziksel çıkışı ölçmez. Normal oynatma döngüsünü
+karşılaştırma [#86](https://github.com/bigsidechannel/mathot/issues/86)
+kapsamında sürüyor.
 
 Aşağıdaki proje komutları için güncel kaynaktan üretilen Apps paketini
 kullan. Yayımlanmış v1.36.0 Linux Apps paketinde bağımsız oynatıcı yok.
@@ -453,19 +455,32 @@ süreç eşliği, sürüm reddi ve salt okunur yazma hatası). Windows sınanmad
 
 ## Boş projeden kodsuz örnek kontrolü
 
-#53 ile kendi bağımsız test varlıklarıyla (`red.png`, `green.png`,
-`tone.wav`; Yörünge Lab kaynakları kullanılmadan) boş projeden hareket,
-katı engel, hedefe temasla ses/puan ve `800 ms` sonunda yeniden başlatma
-içeren 2D örnek kurulup kaydedilir; ardından yeni süreçte `.mtproj` ile
-yeniden açılıp aynı oynatma akışı doğrulanır.
+Boş projede [kırmızı](../../tests/fixtures/images/red.png) ve
+[yeşil](../../tests/fixtures/images/green.png) test görsellerini ve
+[örnek sesi](../../tests/fixtures/audio/tone.wav) kullan.
+
+1. `red.png`, `green.png` ve `tone.wav` dosyalarını editöre bırak. G ile
+   yarım birimlik ızgara hizalamasını aç.
+2. Raftan kırmızıyı (−2,5, −0,5) noktasına, yeşili (0, −0,5) noktasına
+   sürükle. Özellikler panelinde adlarını Oyuncu ve Hedef yap. İki
+   görselin de Ölçek X değerini 1 yap. Yükseklik zaten 1.
+3. 3 ile çarpışma aracını seç. Hedefin sağında (1,5, −0,5) noktasına
+   tıkla. 1 ile seçim aracına dön. Ağaçtan Oyuncu nesnesini seç.
+4. Kural sekmesinden sırasıyla hareket, temas sesi, temas puanı ve yeniden
+   başlatma ekle. Hızı 4 birim/sn, süreyi 800 ms yap. S ile kaydet,
+   Boşluk ile oynat ve sağ oka bas. Oyun durunca tasarım konumunu denetle.
+5. Pencereyi kapat. `project.mtproj` dosyasını yeniden açıp oynat.
 
 ```sh
 python3 scripts/studyo-ornek.py build-gpu/mathot-editor
 ```
 
-[Kodsuz örnek testi](nocode_test.c) Fedora 45 X11 üzerinde RTX 5070
-Laptop ve llvmpipe ile geçti (`max_x=0.500 final_x=-1.700 audio=1
-score=10 restarts=1`). Gerçek ses çıkışı ve Windows sınanmadı.
+[Denetim](../../scripts/studyo-ornek.py) 1360×824 ve 960×660 pencerelerde
+oluşturulan projeleri dosya dosya karşılaştırır. İki projeyi de yeni
+süreçte açar. Durdurma sonrasında sahneyi, kuralları ve engeli kontrol
+eder. Fedora 45 X11 Release, llvmpipe ve sanal sesle iki boyut geçti.
+Windows sonuçlarını [iş kaydında](https://github.com/bigsidechannel/mathot/issues/86)
+izleyebilirsin.
 
 ## Bağımsız oyun paketi kontrolü
 
