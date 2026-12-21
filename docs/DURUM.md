@@ -6,10 +6,22 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#116 tamamlandı; `a2b26e2` için GitHub Actions CI (`50867508856`)
-8/8 geçti ve biriken geriye uyumlu editör iyileştirmeleri için `v1.39.0`
-sürümü kesildi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
+#95, #97–#117 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
+etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
 yeni 2D üretim ve kararlılık hedefleri var.
+
+## Windows test diskinde sabit disk çıktı yolu · [#117](https://github.com/bigsidechannel/mathot/issues/117)
+
+`scripts/windows-test-diski.sh` betiğine isteğe bağlı 4. argüman
+(`[çıktı.img]`) ve `MATHOT_VM_DISK` ortam değişkeni eklendi. Böylece
+321 MB boyutundaki test disk görüntüsü RAM tabanlı `/tmp` (`tmpfs`)
+yerine disk üzerindeki tek sabit dosyaya yazılabilir ve `/dev/*`
+fiziksel aygıt yolları reddedilir. Argüman verilmezse önceki `mktemp`
+davranışı korunur.
+
+Fedora 45 üzerinde `bash -n scripts/windows-test-diski.sh` ve
+`scripts/belge-kontrol.py --canli` geçti. Yalnız test betiği güncellendiği
+için [sürüm](SURUMLER.md) `1.39.0` kaldı.
 
 ## Eksik görsel bağlantısını tek tıkla yeniden bağlama · [#116](https://github.com/bigsidechannel/mathot/issues/116)
 
