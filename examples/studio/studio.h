@@ -153,7 +153,8 @@ typedef enum {
   REBIND_ASSET,
   LOCK_NODE,
   PREFAB_SAVE,
-  PREFAB_PLACE
+  PREFAB_PLACE,
+  PREFAB_SYNC
 } Action;
 
 typedef struct {

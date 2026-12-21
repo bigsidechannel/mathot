@@ -962,16 +962,41 @@ bool studio_check_perf_hud(Studio *s, int step) {
 
 bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
   if (reload) {
-    if (step == 0) {
-      if (s->app.scene.count != 2 ||
+    switch (step) {
+    case 0:
+      if (s->app.scene.count != 3 || s->prefab_ref_count != 2 ||
           fabsf(s->app.scene.nodes[1].transform.scale.x - 1.8f) > 0.02f ||
-          fabsf(s->app.scene.nodes[1].transform.scale.y - 1.2f) > 0.02f)
+          fabsf(s->app.scene.nodes[1].transform.scale.y - 1.2f) > 0.02f ||
+          fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f ||
+          (s->prefab_refs[1].override_mask & PREFAB_OVR_SCALE) == 0)
         return false;
-      puts("prefab_ui_reopen_ok count=2 scale=1.80");
+      s->app.selected = 0;
+      s->app.scene.nodes[0].transform.scale = (MtVec2){2.4f, 1.6f};
+      return studio_test_click(s, PREFAB_SAVE, 0);
+    case 1:
+      return studio_test_click(s, PREFAB_SYNC, 0);
+    case 2:
+      if (fabsf(s->app.scene.nodes[1].transform.scale.x - 2.4f) > 0.02f ||
+          fabsf(s->app.scene.nodes[1].transform.scale.y - 1.6f) > 0.02f ||
+          fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f)
+        return false;
+      return studio_test_key(SDLK_Z);
+    case 3:
+      if (fabsf(s->app.scene.nodes[1].transform.scale.x - 1.8f) > 0.02f ||
+          fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f)
+        return false;
+      return studio_test_key(SDLK_Y);
+    case 4:
+      if (fabsf(s->app.scene.nodes[1].transform.scale.x - 2.4f) > 0.02f ||
+          fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f)
+        return false;
+      puts("prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 "
+           "redo=1");
       fflush(stdout);
       return true;
+    default:
+      return false;
     }
-    return false;
   }
   switch (step) {
   case 0:
@@ -989,32 +1014,44 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
       return false;
     return studio_test_click(s, PREFAB_PLACE, 0);
   case 3:
-    if (s->app.scene.count != 2 || s->prefab_ref_count != 1 ||
+    if (s->app.scene.count != 2 || s->prefab_ref_count != 1)
+      return false;
+    return studio_test_click(s, PREFAB_PLACE, 0);
+  case 4:
+    if (s->app.scene.count != 3 || s->prefab_ref_count != 2 ||
         fabsf(s->app.scene.nodes[1].transform.scale.x - 1.8f) > 0.02f ||
-        fabsf(s->app.scene.nodes[1].transform.scale.y - 1.2f) > 0.02f)
+        fabsf(s->app.scene.nodes[2].transform.scale.x - 1.8f) > 0.02f)
       return false;
     return studio_test_key(SDLK_Z);
-  case 4:
-    if (s->app.scene.count != 1)
-      return false;
-    return studio_test_key(SDLK_Y);
   case 5:
     if (s->app.scene.count != 2)
       return false;
-    return studio_test_key(SDLK_SPACE) &&
-           send_mod_key(SDLK_P, SDL_KMOD_CTRL | SDL_KMOD_SHIFT);
+    return studio_test_key(SDLK_Y);
   case 6:
-    if (!s->app.playing || s->app.scene.count != 2)
+    if (s->app.scene.count != 3)
+      return false;
+    s->app.selected = 2;
+    return studio_test_key(SDLK_0);
+  case 7:
+    if (fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f ||
+        (s->prefab_refs[1].override_mask & PREFAB_OVR_SCALE) == 0)
+      return false;
+    return studio_test_key(SDLK_SPACE) &&
+           send_mod_key(SDLK_P, SDL_KMOD_CTRL | SDL_KMOD_SHIFT) &&
+           send_mod_key(SDLK_U, SDL_KMOD_CTRL | SDL_KMOD_SHIFT);
+  case 8:
+    if (!s->app.playing || s->app.scene.count != 3)
       return false;
     return studio_test_key(SDLK_SPACE);
-  case 7:
+  case 9:
     if (s->app.playing)
       return false;
     return studio_test_key(SDLK_S);
-  case 8:
-    if (studio_dirty(s) || s->app.scene.count != 2)
+  case 10:
+    if (studio_dirty(s) || s->app.scene.count != 3 || s->prefab_ref_count != 2)
       return false;
-    puts("prefab_ui_ok saved=1 placed=2 scale=1.80 undo=1 redo=1");
+    puts("prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 "
+         "redo=1");
     fflush(stdout);
     return true;
   default:

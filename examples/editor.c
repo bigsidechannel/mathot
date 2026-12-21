@@ -17,6 +17,28 @@ static void frame_scene(Studio *s) {
   s->app.camera = (MtCamera2){.zoom = s->home_zoom};
 }
 
+static void load_prefab_refs_for_scene(Studio *s, const char *scene_full,
+                                       bool reset_last) {
+  if (reset_last)
+    s->last_prefab_path[0] = '\0';
+  s->prefab_ref_count = 0;
+  int rc = 0;
+  if (studio_prefab_refs_load(s->prefab_refs, STUDIO_PREFAB_REFS_MAX,
+                              scene_full, &rc) > 0) {
+    s->prefab_ref_count = rc;
+    if (rc > 0)
+      SDL_strlcpy(s->last_prefab_path, s->prefab_refs[rc - 1].prefab_path,
+                  sizeof(s->last_prefab_path));
+  }
+}
+
+static void mark_prefab_override(Studio *s, uint64_t node_id, unsigned mask) {
+  for (int i = 0; i < s->prefab_ref_count; ++i) {
+    if (s->prefab_refs[i].node_id == node_id)
+      s->prefab_refs[i].override_mask |= mask;
+  }
+}
+
 static void mark_clean(Studio *s) { s->saved_hash = studio_edit_hash(s); }
 
 static bool initial_scene(Studio *s) {
@@ -205,6 +227,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   s->rule_hist_count = 0;
+  load_prefab_refs_for_scene(s, scene_full, true);
   studio_refresh_scenes(s);
   studio_reload_assets(s);
   frame_scene(s);
@@ -320,6 +343,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   s->editing = false;
   s->picking_parent = false;
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
+  load_prefab_refs_for_scene(s, scene_full, false);
   studio_refresh_scenes(s);
   frame_scene(s);
   mark_clean(s);
@@ -457,6 +481,7 @@ bool studio_open_project(Studio *s, const char *path) {
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   s->rule_hist_count = 0;
+  load_prefab_refs_for_scene(s, scene_full, true);
   studio_refresh_scenes(s);
   studio_reload_assets(s);
   frame_scene(s);
@@ -553,6 +578,15 @@ static bool save_current(Studio *s) {
     return false;
   }
   s->opened = true;
+  if (s->has_project) {
+    char ppath[1100];
+    const bool has_existing = SDL_snprintf(ppath, sizeof(ppath), "%s.prefabs",
+                                           target) < (int)sizeof(ppath) &&
+                              SDL_GetPathInfo(ppath, NULL);
+    if (s->prefab_ref_count > 0 || has_existing)
+      (void)studio_prefab_refs_save(s->prefab_refs, s->prefab_ref_count,
+                                    target);
+  }
   mark_clean(s);
   if (s->has_project)
     studio_autosave_discard(s);
@@ -884,6 +918,7 @@ static void finish_edit(Studio *s, bool commit) {
     if (s->edit_field < 0) {
       if (s->input[0] && !SDL_strpbrk(s->input, "|\r\n")) {
         SDL_strlcpy(n->name, s->input, sizeof(n->name));
+        mark_prefab_override(s, n->id, PREFAB_OVR_NAME);
         record(s);
         studio_status(s, "Nesne adı güncellendi.");
       } else {
@@ -899,6 +934,8 @@ static void finish_edit(Studio *s, bool commit) {
         if (s->edit_field == 4)
           value *= 0.017453293f;
         *property(n, s->edit_field) = value;
+        if (s->edit_field == 2 || s->edit_field == 3)
+          mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
         record(s);
         studio_status(s, "Özellik güncellendi.");
       }
@@ -1239,6 +1276,7 @@ static void reset_selected_transform(Studio *s) {
   }
   n->transform.radians = 0.0f;
   n->transform.scale = (MtVec2){1.0f, 1.0f};
+  mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
   studio_status(s, "Dönüş ve ölçek sıfırlandı (0).");
 }
@@ -1271,6 +1309,7 @@ static void rebind_selected_asset(Studio *s) {
     return;
   }
   SDL_strlcpy(n->asset, pick->path, sizeof(n->asset));
+  mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
   SDL_snprintf(s->app.status, sizeof(s->app.status),
                "Görsel yeniden bağlandı: %s", pick->path);
@@ -1523,6 +1562,31 @@ static void place_last_prefab(Studio *s) {
                pf.name);
 }
 
+static void sync_prefabs_cmd(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında prefab yayılamaz.");
+    return;
+  }
+  if (!s->has_project || !s->project_dir[0]) {
+    studio_status(s, "Prefab yaymak için önce bir proje açın.");
+    return;
+  }
+  if (s->prefab_ref_count <= 0) {
+    studio_status(s, "Sahnede bağlı prefab örneği yok.");
+    return;
+  }
+  const uint64_t before = studio_edit_hash(s);
+  const int errs = studio_prefab_sync(s);
+  if (studio_edit_hash(s) != before)
+    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  if (errs > 0)
+    SDL_snprintf(s->app.status, sizeof(s->app.status),
+                 "Prefab yayımında %d hata oluştu (Tanı sekmesine bakın).",
+                 errs);
+  else
+    studio_status(s, "Prefab değişiklikleri sahneye yayıldı.");
+}
+
 static void align_selected_cmd(Studio *s, int mode) {
   if (s->app.playing) {
     studio_status(s, "Oynatma sırasında hizalama yapılamaz.");
@@ -1619,6 +1683,9 @@ static void activate(Studio *s, Hit h) {
     break;
   case PREFAB_PLACE:
     place_last_prefab(s);
+    break;
+  case PREFAB_SYNC:
+    sync_prefabs_cmd(s);
     break;
   case RENAME:
     if (selection(s)) {
@@ -2068,8 +2135,10 @@ static void move(Studio *s, MtVec2 delta) {
     if (SDL_GetModState() & SDL_KMOD_SHIFT)
       speed *= .1f;
     float value = s->start_value + (s->mouse.x - s->start_x) * speed;
-    if (s->field == 2 || s->field == 3)
+    if (s->field == 2 || s->field == 3) {
       value = fmaxf(.1f, value);
+      mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
+    }
     *property(n, s->field) = value;
     s->gesture = 1;
   } else if (a->dragging && studio_inside(s->layout.viewport, s->mouse)) {
@@ -2183,6 +2252,7 @@ static void release(Studio *s) {
   } else if (selection(s) && studio_inside(s->layout.inspector, s->mouse)) {
     MtEditorNode *n = selection(s);
     SDL_strlcpy(n->asset, m->path, sizeof(n->asset));
+    mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
     record(s);
     studio_status(s, "Seçili nesnenin görseli değiştirildi.");
   } else
@@ -2320,6 +2390,10 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     } else if (s->app.playing) {
       activate(s, (Hit){.action = PREVIEW_PAUSE});
     }
+    break;
+  case SDLK_U:
+    if ((mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT))
+      sync_prefabs_cmd(s);
     break;
   case SDLK_PERIOD:
     if (s->app.playing)
@@ -3258,7 +3332,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (prefab_ui_test && ok) {
-      const int lim = prefab_ui_reopen ? 1 : 9;
+      const int lim = prefab_ui_reopen ? 5 : 11;
       ok = studio_check_prefab_ui(&s, frames, argv + 2, prefab_ui_reopen);
       if (!ok)
         SDL_SetError("Prefab arayüz adımı %d başarısız", frames);
@@ -3309,7 +3383,7 @@ int main(int argc, char **argv) {
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
       (lock_node_test && frames < 7) || (perf_hud_test && frames < 6) ||
-      (prefab_ui_test && frames < (prefab_ui_reopen ? 1 : 9)) ||
+      (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 11)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

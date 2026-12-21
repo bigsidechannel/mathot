@@ -2,6 +2,12 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde Prefab bağlantılarının (`<sahne>.prefabs`) sahneyle
+  kalıcı kaydedilmesi/yüklenmesi, yerel ad/ölçek/görsel değişikliklerinin
+  `override_mask` ile korunması ve `Yay` (`PREFAB_SYNC` / `Ctrl+Shift+U`,
+  `Z`/`Y` geri alma ve oynatma koruması uyumlu) ile sahneye yayılması
+  eklendi (#126).
+
 - Gerçek editörde seçili nesneyi `prefabs/<ad>.mtprefab` olarak kaydetme
   (`Prefab yaz` / `Ctrl+P`) ve sahneye yeni kimlikle yerleştirme
   (`+Prefab` / `Ctrl+Shift+P`, `Z`/`Y` geri alma ve oynatma koruması

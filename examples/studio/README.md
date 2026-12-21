@@ -147,7 +147,7 @@ okunur. Başlatıcı uygulama verilerini paket dizininden yükler.
 | Ctrl+L | Seçili nesneyi kilitle / kilidini aç |
 | F8, F9/F10/F11, F12 | Düzeni sıfırla, panelleri gizle/göster, sol/sağ panelleri takas et |
 | F1 | Canlı performans ve sahne istatistik göstergesini (HUD) aç/kapa |
-| Ctrl+P, Ctrl+Shift+P | Seçili nesneyi Prefab olarak kaydet, son Prefab'ı sahneye ekle |
+| Ctrl+P, Ctrl+Shift+P, Ctrl+Shift+U | Seçili nesneyi Prefab kaydet, son Prefab'ı ekle, Prefab değişikliklerini yay |
 | Boşluk, P, . , B | Oynat/durdur, duraklat/sürdür, tek adım, puan kuralı ekle |
 | S, L, E | Kaydet, diskten aç, varlık listesini yaz |
 
