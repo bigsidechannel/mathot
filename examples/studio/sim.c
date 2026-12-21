@@ -2,6 +2,9 @@
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 const SceneEffects studio_default_effects = {.particle_life_ms = 500,
                                              .audio_volume = 0.8f,
@@ -1398,4 +1401,283 @@ void studio_trace_frame(const Studio *s) {
          (unsigned long long)preview->elapsed_ns, (double)pos.x, (double)pos.y,
          s->rule_audio_fires, (long long)s->app.preview_score,
          s->rule_scene_switches);
+}
+
+typedef struct {
+  const char *src_root;
+  const char *dst_root;
+  const char *skip_name;
+  bool ok;
+} TreeCopyCtx;
+
+static bool copy_file_mode(const char *src, const char *dst, bool exec_bit) {
+  if (!SDL_CopyFile(src, dst))
+    return false;
+#ifndef _WIN32
+  if (exec_bit)
+    (void)chmod(dst, 0755);
+#else
+  (void)exec_bit;
+#endif
+  return true;
+}
+
+static SDL_EnumerationResult SDLCALL copy_tree_cb(void *userdata,
+                                                  const char *dirname,
+                                                  const char *fname) {
+  TreeCopyCtx *ctx = (TreeCopyCtx *)userdata;
+  if (!ctx->ok)
+    return SDL_ENUM_FAILURE;
+  if (ctx->skip_name && SDL_strcmp(fname, ctx->skip_name) == 0)
+    return SDL_ENUM_CONTINUE;
+  char src[1280], dst[1280];
+  if (SDL_snprintf(src, sizeof(src), "%s/%s", dirname, fname) >=
+          (int)sizeof(src) ||
+      SDL_snprintf(dst, sizeof(dst), "%s/%s", ctx->dst_root, fname) >=
+          (int)sizeof(dst)) {
+    ctx->ok = false;
+    return SDL_ENUM_FAILURE;
+  }
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(src, &info)) {
+    ctx->ok = false;
+    return SDL_ENUM_FAILURE;
+  }
+  if (info.type == SDL_PATHTYPE_DIRECTORY) {
+    if (!SDL_CreateDirectory(dst)) {
+      ctx->ok = false;
+      return SDL_ENUM_FAILURE;
+    }
+    TreeCopyCtx sub = {
+        .src_root = src, .dst_root = dst, .skip_name = NULL, .ok = true};
+    if (!SDL_EnumerateDirectory(src, copy_tree_cb, &sub) || !sub.ok) {
+      ctx->ok = false;
+      return SDL_ENUM_FAILURE;
+    }
+  } else if (info.type == SDL_PATHTYPE_FILE) {
+    if (!copy_file_mode(src, dst, false)) {
+      ctx->ok = false;
+      return SDL_ENUM_FAILURE;
+    }
+  }
+  return SDL_ENUM_CONTINUE;
+}
+
+static bool copy_tree(const char *src, const char *dst, const char *skip_name) {
+  if (!SDL_CreateDirectory(dst))
+    return false;
+  TreeCopyCtx ctx = {
+      .src_root = src, .dst_root = dst, .skip_name = skip_name, .ok = true};
+  return SDL_EnumerateDirectory(src, copy_tree_cb, &ctx) && ctx.ok;
+}
+
+static SDL_EnumerationResult SDLCALL rm_tree_cb(void *userdata,
+                                                const char *dirname,
+                                                const char *fname) {
+  bool *ok = (bool *)userdata;
+  char p[1280];
+  if (SDL_snprintf(p, sizeof(p), "%s/%s", dirname, fname) >= (int)sizeof(p)) {
+    *ok = false;
+    return SDL_ENUM_FAILURE;
+  }
+  SDL_PathInfo info;
+  if (SDL_GetPathInfo(p, &info) && info.type == SDL_PATHTYPE_DIRECTORY) {
+    if (!SDL_EnumerateDirectory(p, rm_tree_cb, ok))
+      *ok = false;
+  }
+  if (!SDL_RemovePath(p))
+    *ok = false;
+  return SDL_ENUM_CONTINUE;
+}
+
+static void remove_tree(const char *path) {
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(path, &info))
+    return;
+  if (info.type == SDL_PATHTYPE_DIRECTORY) {
+    bool ok = true;
+    (void)SDL_EnumerateDirectory(path, rm_tree_cb, &ok);
+  }
+  (void)SDL_RemovePath(path);
+}
+
+static void trim_trailing_sep(char *path) {
+  size_t len = SDL_strlen(path);
+  while (len > 1 && (path[len - 1] == '/' || path[len - 1] == '\\'))
+    path[--len] = '\0';
+}
+
+bool studio_export_game(Studio *s, const char *out_dir) {
+  if (!s || !s->has_project || !s->project_dir[0]) {
+    if (s)
+      studio_status(s, "Paketlemek için önce bir proje açın veya oluşturun.");
+    return false;
+  }
+  char base[1024];
+  const char *raw_base =
+      s->export_base_override[0] ? s->export_base_override : SDL_GetBasePath();
+  if (!raw_base || !raw_base[0]) {
+    studio_status(s, "Paketleme başarısız: uygulama dizini bulunamadı.");
+    return false;
+  }
+  SDL_strlcpy(base, raw_base, sizeof(base));
+  trim_trailing_sep(base);
+
+#ifdef _WIN32
+  const char *player_name = "mathot-player.exe";
+  const char *target_name = "windows";
+#else
+  const char *player_name = "mathot-player";
+  const char *target_name = "linux";
+#endif
+  char player_src[1280], data_src[1280], proj_file[1280];
+  SDL_snprintf(player_src, sizeof(player_src), "%s/%s", base, player_name);
+  SDL_snprintf(data_src, sizeof(data_src), "%s/editor-data", base);
+  SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
+               s->project_dir);
+
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(player_src, &info) || info.type != SDL_PATHTYPE_FILE) {
+    SDL_snprintf(s->app.status, sizeof(s->app.status),
+                 "Paketleme başarısız: %s eksik.", player_name);
+    return false;
+  }
+  if (!SDL_GetPathInfo(data_src, &info) ||
+      info.type != SDL_PATHTYPE_DIRECTORY) {
+    studio_status(s, "Paketleme başarısız: editor-data klasörü eksik.");
+    return false;
+  }
+  if (!SDL_GetPathInfo(proj_file, &info) || info.type != SDL_PATHTYPE_FILE) {
+    studio_status(s, "Paketleme başarısız: project.mtproj eksik.");
+    return false;
+  }
+#ifdef _WIN32
+  char sdl_src[1280];
+  SDL_snprintf(sdl_src, sizeof(sdl_src), "%s/SDL3.dll", base);
+  if (!SDL_GetPathInfo(sdl_src, &info) || info.type != SDL_PATHTYPE_FILE) {
+    studio_status(s, "Paketleme başarısız: SDL3.dll eksik.");
+    return false;
+  }
+#endif
+
+  char target[1152], stage[1200], bak[1200];
+  if (out_dir && out_dir[0]) {
+    SDL_strlcpy(target, out_dir, sizeof(target));
+  } else {
+    char dist_dir[1100];
+    SDL_snprintf(dist_dir, sizeof(dist_dir), "%s/dist", s->project_dir);
+    (void)SDL_CreateDirectory(dist_dir);
+    SDL_snprintf(target, sizeof(target), "%s/%s", dist_dir, target_name);
+  }
+  trim_trailing_sep(target);
+  if (SDL_snprintf(stage, sizeof(stage), "%s.tmp", target) >=
+          (int)sizeof(stage) ||
+      SDL_snprintf(bak, sizeof(bak), "%s.bak", target) >= (int)sizeof(bak)) {
+    studio_status(s, "Paketleme başarısız: çıktı yolu çok uzun.");
+    return false;
+  }
+
+  remove_tree(stage);
+  char p_player[1280], p_data[1280], p_proj[1280], p_lic_dir[1280];
+  char p_lic[1280], p_ver[1280], p_launch[1280];
+  SDL_snprintf(p_player, sizeof(p_player), "%s/%s", stage, player_name);
+  SDL_snprintf(p_data, sizeof(p_data), "%s/editor-data", stage);
+  SDL_snprintf(p_proj, sizeof(p_proj), "%s/project", stage);
+  SDL_snprintf(p_lic_dir, sizeof(p_lic_dir), "%s/LICENSES", stage);
+  SDL_snprintf(p_lic, sizeof(p_lic), "%s/third_party.md", p_lic_dir);
+  SDL_snprintf(p_ver, sizeof(p_ver), "%s/VERSION.txt", stage);
+
+  bool ok = SDL_CreateDirectory(stage) &&
+            copy_file_mode(player_src, p_player, true) &&
+            copy_tree(data_src, p_data, NULL) &&
+            copy_tree(s->project_dir, p_proj, "dist") &&
+            SDL_CreateDirectory(p_lic_dir);
+#ifdef _WIN32
+  if (ok) {
+    char p_sdl[1280];
+    SDL_snprintf(p_sdl, sizeof(p_sdl), "%s/SDL3.dll", stage);
+    ok = copy_file_mode(sdl_src, p_sdl, false);
+  }
+#endif
+  if (ok) {
+    char lic_cand1[1280], lic_cand2[1280];
+    SDL_snprintf(lic_cand1, sizeof(lic_cand1), "%s/LICENSES/third_party.md",
+                 base);
+    SDL_snprintf(lic_cand2, sizeof(lic_cand2), "%s/../third_party/README.md",
+                 base);
+    if (SDL_GetPathInfo(lic_cand1, NULL))
+      ok = copy_file_mode(lic_cand1, p_lic, false);
+    else if (SDL_GetPathInfo(lic_cand2, NULL))
+      ok = copy_file_mode(lic_cand2, p_lic, false);
+    else {
+      const char *fallback = "mathot third-party licenses: SDL3, stb, "
+                             "miniaudio, DejaVu Sans.\n";
+      ok = SDL_SaveFile(p_lic, fallback, SDL_strlen(fallback));
+    }
+  }
+  if (ok) {
+    char ver_txt[256];
+    SDL_snprintf(ver_txt, sizeof(ver_txt), "game=%s\nmathot=%s\ntarget=%s\n",
+                 s->project.name, mt_version(), target_name);
+    ok = SDL_SaveFile(p_ver, ver_txt, SDL_strlen(ver_txt));
+  }
+  if (ok) {
+#ifdef _WIN32
+    SDL_snprintf(p_launch, sizeof(p_launch), "%s/oyna.bat", stage);
+    const char *bat =
+        "@echo off\r\nsetlocal\r\nset \"DIR=%~dp0\"\r\n"
+        "if not exist \"%DIR%mathot-player.exe\" (\r\n"
+        "  echo Hata: mathot-player.exe eksik.\r\n  exit /b 2\r\n)\r\n"
+        "if not exist \"%DIR%SDL3.dll\" (\r\n"
+        "  echo Hata: SDL3.dll eksik.\r\n  exit /b 3\r\n)\r\n"
+        "if not exist \"%DIR%editor-data\" (\r\n"
+        "  echo Hata: editor-data klasoru eksik.\r\n  exit /b 4\r\n)\r\n"
+        "cd /d \"%DIR%\"\r\n"
+        "\"%DIR%mathot-player.exe\" --project \"%DIR%project\" %*\r\n";
+    ok = SDL_SaveFile(p_launch, bat, SDL_strlen(bat));
+#else
+    SDL_snprintf(p_launch, sizeof(p_launch), "%s/oyna.sh", stage);
+    const char *sh =
+        "#!/usr/bin/env sh\nset -eu\n"
+        "DIR=\"$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)\"\n"
+        "if [ ! -x \"$DIR/mathot-player\" ]; then\n"
+        "  echo \"Hata: mathot-player eksik.\" >&2\n  exit 2\nfi\n"
+        "if [ ! -d \"$DIR/editor-data\" ] || "
+        "[ ! -f \"$DIR/project/project.mtproj\" ]; then\n"
+        "  echo \"Hata: editor-data veya project.mtproj eksik.\" >&2\n"
+        "  exit 3\nfi\n"
+        "cd \"$DIR\"\n"
+        "exec ./mathot-player --project \"$DIR/project\" \"$@\"\n";
+    ok = SDL_SaveFile(p_launch, sh, SDL_strlen(sh));
+    if (ok)
+      (void)chmod(p_launch, 0755);
+#endif
+  }
+
+  if (!ok) {
+    remove_tree(stage);
+    studio_status(s, "Paketleme başarısız. Önceki çıktı korundu.");
+    return false;
+  }
+
+  const bool had_old = SDL_GetPathInfo(target, NULL);
+  if (had_old) {
+    remove_tree(bak);
+    if (!SDL_RenamePath(target, bak)) {
+      remove_tree(stage);
+      studio_status(s, "Paketleme başarısız: hedef dizin güncellenemedi.");
+      return false;
+    }
+  }
+  if (!SDL_RenamePath(stage, target)) {
+    remove_tree(stage);
+    if (had_old)
+      (void)SDL_RenamePath(bak, target);
+    studio_status(s, "Paketleme başarısız. Önceki çıktı korundu.");
+    return false;
+  }
+  if (had_old)
+    remove_tree(bak);
+  studio_status(s, "Bağımsız oyun paketi oluşturuldu.");
+  return true;
 }

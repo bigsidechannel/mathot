@@ -2,7 +2,10 @@
 setlocal
 pushd "%~dp0" || exit /b 1
 set "SDL_AUDIO_DRIVER=dummy"
-if exist "lvp_icd.x86_64.json" set "VK_DRIVER_FILES=%CD%\lvp_icd.x86_64.json"
+if exist "lvp_icd.x86_64.json" (
+  set "VK_DRIVER_FILES=%CD%\lvp_icd.x86_64.json"
+  set "PATH=%CD%;%PATH%"
+)
 set "run=%TEMP%\mathot-%RANDOM%-%RANDOM%"
 mkdir "%run%" || exit /b 1
 set "project=%run%\oyun"
@@ -45,6 +48,12 @@ set "option=--slow"
 set "score=0"
 set "expected=max_x=-1.717 final_x=-2.300 audio=0 score=0 restarts=1"
 call :compare slow || goto fail
+mathot-editor.exe --test-export-game "%run%\oyun" "%run%\export-win" >"%run%\export.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"export_game_ok files=6 guard=preserved" "%run%\export.log" || goto fail
+call "%run%\export-win\oyna.bat" --smoke-frames 5 >"%run%\export-play.log" 2>&1
+if errorlevel 1 goto fail
+findstr /b /l /c:"PLAYER_PROJECT_OK nodes=2 rules=4 frames=5" "%run%\export-play.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

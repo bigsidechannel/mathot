@@ -1177,6 +1177,9 @@ static void activate(Studio *s, Hit h) {
     s->studio_rule_count = 0;
     studio_status(s, "Kurallar temizlendi.");
     break;
+  case EXPORT_GAME:
+    (void)studio_export_game(s, s->export_out_dir);
+    break;
   case ASSET:
     if (s->media[i].broken)
       studio_status(s, "Dosya çözülemedi.");
@@ -1814,6 +1817,8 @@ int main(int argc, char **argv) {
   const bool i18n_ui_test = argc == 2 && strcmp(argv[1], "--test-i18n-ui") == 0;
   const bool map_perf_test =
       argc == 2 && strcmp(argv[1], "--test-map-perf") == 0;
+  const bool export_game_test =
+      argc == 4 && strcmp(argv[1], "--test-export-game") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -1855,7 +1860,8 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play || guard_reopen))
+    if (ok &&
+        (open_proj_cli || nocode_play || guard_reopen || export_game_test))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2096,6 +2102,13 @@ int main(int argc, char **argv) {
       if (++frames == 3)
         break;
     }
+    if (export_game_test && ok) {
+      ok = studio_check_export_game(&s, frames, argv + 2);
+      if (!ok)
+        SDL_SetError("Oyun paketleme adımı %d başarısız", frames);
+      if (++frames == 3)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2130,7 +2143,7 @@ int main(int argc, char **argv) {
       (layers_test && frames < 3) || (camera_test && frames < 3) ||
       (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
-      (test && frames < 5))
+      (export_game_test && frames < 3) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

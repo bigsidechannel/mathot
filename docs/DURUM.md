@@ -6,8 +6,37 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98 ve #99 tamamlandı. Sırada #96 üretim akışının 6. sırasındaki
-editörden tek işlemle bağımsız Linux/Windows oyun paketi üretme var.
+#95, #97, #98, #99 ve #100 tamamlandı. Sırada #96 üretim akışının
+kalan hedefleri (editör içinde sahne ağacı arama/filtreleme, aynı
+commit'te performans karşılaştırması, #73 dış kullanıcı oturumu ve
+mevcut 3B modüllerle ilk seçme/taşıma deneyi) var. GitHub Actions
+koşuları hesap harcama sınırı nedeniyle başlatılamadığı için uzak CI
+doğrulaması ayrıca bekliyor.
+
+## Editörden oyun paketleme · [#100](https://github.com/bigsidechannel/mathot/issues/100)
+
+Önceki #54 paketlemesi yalnızca komut satırından (`scripts/oyun-paketle.py`)
+çalışıyordu. Sağ panele `Oyunu paketle` (`960×660` dar pencerede `Paketle`,
+`EXPORT_GAME`) düğmesi ve saf C23 + SDL3 `studio_export_game` eklendi.
+Paketleme önce zorunlu bileşenleri denetler, geçici `.tmp` dizininde
+hazırlayıp atomik taşır; eksik bağımlılıkta sorunu dosyasıyla bildirip
+önceki sağlam paketi korur.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-paketle-editor.py` gerçek düğmeye tıklayarak paket
+üretimi, eksik bağımlılık koruması, paketi özgün projeyi silerek temiz
+dizine taşıma ve `oyna.sh --smoke-frames 5` ile çalıştırma
+(`editor_export_game_ok moved_clean=1 PLAYER_PROJECT_OK`) geçti.
+41/41 CTest ve 6 stüdyo regresyon testi (`paketle-editor`, `raf`,
+`koruma`, `duzen`, `kurallar`, `ornek`) geçti. Windows 10 19044.7943
+sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle
+`studyo-windows.cmd` çıkış 0 ile `export_game_ok files=6 guard=preserved`,
+`oyna.bat --smoke-frames 5` (`PLAYER_PROJECT_OK nodes=2 rules=4 frames=5 score=0`)
+ve `WINDOWS_PROJECT_OK` verdi. Fiziksel GPU, fiziksel hoparlör ve
+çapraz platform (Linux editöründen Windows paketi üretme) bu adımda
+sınanmadı. 1.x C23 API ve dosya biçimi korundu.
+[Geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Kural satırı düzenleme · [#99](https://github.com/bigsidechannel/mathot/issues/99)
 

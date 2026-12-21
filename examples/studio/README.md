@@ -275,6 +275,24 @@ python3 scripts/studyo-proje.py build-gpu/mathot-editor
 Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
 Sistem dosya seçici penceresi ve Windows sınanmadı.
 
+## Editörden tek işlemle oyun paketleme · #100
+
+Kayıtlı bir proje açıkken sağ panelin altındaki `Oyunu paketle` (dar
+pencerede `Paketle`) düğmesi `studio_export_game` ile Python veya kaynak
+ağacı gerektirmeden mevcut platform için bağımsız oyun dizini üretir:
+oynatıcı (`mathot-player` / `mathot-player.exe`), Windows'ta `SDL3.dll`,
+`editor-data/`, `project/` (`dist/` hariç), `VERSION.txt`,
+`LICENSES/third_party.md` ve başlatıcı (`oyna.sh` / `oyna.bat`).
+
+Zorunlu oynatıcı, `editor-data`, `project.mtproj` veya Windows'ta `SDL3.dll`
+eksikse hiçbir dosya yazmadan eksik bileşeni bildirir; paketleme geçici
+`.tmp` dizininde tamamlanıp atomik taşınır ve hatada önceki sağlam çıktı
+korunur.
+
+```sh
+python3 scripts/studyo-paketle-editor.py build-gpu/mathot-editor
+```
+
 ## Kural satırı düzenleme ve tekil silme · #99
 
 `Kural` sekmesinde oynatma kapalıyken her satırın sağında tekil silme

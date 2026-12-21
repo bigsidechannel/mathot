@@ -109,3 +109,59 @@ bool studio_check_project_reopen(Studio *s, int step, const char *bad_proj) {
   printf("project_reopen_ok name=%s dir=%s\n", s->project.name, s->project_dir);
   return step == 2;
 }
+
+bool studio_check_export_game(Studio *s, int step, char **args) {
+  static char ver_path[1280], empty_base[1280], stage_path[1280];
+  static void *saved_ver = NULL;
+  static size_t saved_ver_len = 0;
+  const char *out_dir = args[1];
+  if (step == 0) {
+    SDL_strlcpy(s->export_out_dir, out_dir, sizeof(s->export_out_dir));
+    SDL_snprintf(ver_path, sizeof(ver_path), "%s/VERSION.txt", out_dir);
+    SDL_snprintf(empty_base, sizeof(empty_base), "%s.empty_base", out_dir);
+    SDL_snprintf(stage_path, sizeof(stage_path), "%s.tmp", out_dir);
+    return s->has_project && studio_test_click(s, EXPORT_GAME, 0);
+  }
+  if (step == 1) {
+    char p_player[1280], p_data[1280], p_proj[1280], p_lic[1280],
+        p_launch[1280];
+#ifdef _WIN32
+    SDL_snprintf(p_player, sizeof(p_player), "%s/mathot-player.exe", out_dir);
+    SDL_snprintf(p_launch, sizeof(p_launch), "%s/oyna.bat", out_dir);
+#else
+    SDL_snprintf(p_player, sizeof(p_player), "%s/mathot-player", out_dir);
+    SDL_snprintf(p_launch, sizeof(p_launch), "%s/oyna.sh", out_dir);
+#endif
+    SDL_snprintf(p_data, sizeof(p_data), "%s/editor-data", out_dir);
+    SDL_snprintf(p_proj, sizeof(p_proj), "%s/project/project.mtproj", out_dir);
+    SDL_snprintf(p_lic, sizeof(p_lic), "%s/LICENSES/third_party.md", out_dir);
+    SDL_free(saved_ver);
+    saved_ver = SDL_LoadFile(ver_path, &saved_ver_len);
+    if (!saved_ver || saved_ver_len == 0 || !SDL_GetPathInfo(p_player, NULL) ||
+        !SDL_GetPathInfo(p_data, NULL) || !SDL_GetPathInfo(p_proj, NULL) ||
+        !SDL_GetPathInfo(p_lic, NULL) || !SDL_GetPathInfo(p_launch, NULL))
+      return false;
+    (void)SDL_CreateDirectory(empty_base);
+    SDL_strlcpy(s->export_base_override, empty_base,
+                sizeof(s->export_base_override));
+    return studio_test_click(s, EXPORT_GAME, 0);
+  }
+  if (step == 2) {
+    size_t len = 0;
+    void *now = SDL_LoadFile(ver_path, &len);
+    const bool preserved = now != NULL && len == saved_ver_len &&
+                           SDL_memcmp(now, saved_ver, len) == 0;
+    SDL_free(now);
+    SDL_free(saved_ver);
+    saved_ver = NULL;
+    s->export_base_override[0] = '\0';
+    (void)SDL_RemovePath(empty_base);
+    if (!preserved || SDL_GetPathInfo(stage_path, NULL) ||
+        !SDL_strstr(s->app.status, "eksik"))
+      return false;
+    puts("export_game_ok files=6 guard=preserved");
+    fflush(stdout);
+    return true;
+  }
+  return false;
+}

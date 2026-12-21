@@ -488,9 +488,24 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   } else
     button(s, area(x, y + 496, w, 34), COMMAND, MT_ECMD_ADD_RULE, 0,
            "Puan kuralı ekle", false);
-  if (r.height >= 580)
+  if (r.height >= 620) {
+    if (s->has_project)
+      button(s, area(x, y + r.height - 86, w, 34), EXPORT_GAME, 0, -1,
+             "Oyunu paketle", false);
     button(s, area(x, y + r.height - 46, w, 34), COMMAND,
            MT_ECMD_EXPORT_MANIFEST, 21, "Varlık listesi yaz", false);
+  } else if (r.height >= 568) {
+    if (s->has_project) {
+      const float hw = floorf((w - 6.0f) * 0.5f);
+      button(s, area(x, y + r.height - 40, hw, 32), COMMAND,
+             MT_ECMD_EXPORT_MANIFEST, 21, "Manifest", false);
+      button(s, area(x + hw + 6.0f, y + r.height - 40, w - hw - 6.0f, 32),
+             EXPORT_GAME, 0, -1, "Paketle", false);
+    } else {
+      button(s, area(x, y + r.height - 40, w, 32), COMMAND,
+             MT_ECMD_EXPORT_MANIFEST, 21, "Varlık listesi yaz", false);
+    }
+  }
 }
 
 static const char *rule_node_name(const Studio *s, uint64_t id) {

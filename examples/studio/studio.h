@@ -137,7 +137,8 @@ typedef enum {
   RULE_ADD_MOVE,
   RULE_ADD_COLLIDE_AUDIO,
   RULE_ADD_TIMER_SCENE,
-  RULE_CLEAR
+  RULE_CLEAR,
+  EXPORT_GAME
 } Action;
 
 typedef struct {
@@ -216,6 +217,8 @@ typedef struct {
   bool layout_custom, layout_overflow;
   int drag_split;
   char layout_cfg_path[1024];
+  char export_out_dir[1024];
+  char export_base_override[1024];
   MtRect focus_rect;
   bool focus_visible, non_color_error_drawn;
   MtRect browser_hint_rect;
@@ -359,4 +362,6 @@ bool studio_project_advance(Studio *s, uint64_t elapsed_ns, int dx, int dy);
 void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
+bool studio_export_game(Studio *s, const char *out_dir);
+bool studio_check_export_game(Studio *s, int step, char **args);
 #endif
