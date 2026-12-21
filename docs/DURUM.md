@@ -6,10 +6,24 @@
 
 [#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Sabit girdiler iki hızda eşleşti. Sırada gerçek zamanlı yavaş sunum
-farkını [#92](https://github.com/bigsidechannel/mathot/issues/92)
-kapsamında giderip #86 sonuçlarını yeniden denetlemek var.
-[Onaylı sıra](YOL_HARITASI.md) korunuyor.
+Gerçek zamanlı yavaş sunum farkı düzeltildi. Sırada aynı commit için
+Windows, Linux ve CI sonuçlarını iş kaydında birleştirip her kabul
+maddesini denetlemek var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+
+## Oyun zamanı · [#92](https://github.com/bigsidechannel/mathot/issues/92)
+
+Fedora 45 X11 Release, Vulkan llvmpipe ve sanal sesle önceki sürümde
+karelere 18 ms bekleme eklendiğinde bağımsız oyun temas puanını
+kaçırıyordu. Yeni [ortak sabit adımla](../examples/studio/README.md)
+gerçek sağ ok denemesi normal ve yavaş sunumda iki uygulamada da hız
+4 için 10, hız 1 için 0 puan verdi. İlk kareden yaklaşık 220 ms sonra
+600 ms tuş girdisi gönderildi. İki uygulamanın gerçek kare süreleri farklı.
+
+Testten verilen sürelerle 60 ve 40 görüntü karesi sonunda 60 oyun adımı
+eşleşti. 20 turda çok uzun bekleme altı adımla sınırlandı. Duraklatma,
+tek adım, durdurma, tekrar başlatma ve teslim denetimi geçti. Windows
+sonucu iş kaydında izlenir. C23 API ve proje biçimi korunuyor. Zamanlama
+düzeltmesi yama düzeyinde. Ayrı yayın yapılmadığı için sürüm 1.36.0 kaldı.
 
 ## Oynat döngüsünde karşılaştırma · #86
 

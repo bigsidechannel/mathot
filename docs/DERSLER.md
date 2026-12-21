@@ -1,5 +1,10 @@
 # Tekrarı önleme
 
+- #92 bağımsız oyunda her çizim karesine bir adım düşmesi nedeniyle
+  yavaş sunumda zaman kayboldu. İki uygulamada da geçen süreyi biriktir.
+  Kesirli süreyi, çok adımlı kareyi ve uzun beklemeyi ayrı sına. Aynı
+  oyun adımlarının farklı sunum hızlarındaki konum ve olaylarını karşılaştır.
+
 - #86 sırasında duraklatılmış önizlemeye doğrudan adım vererek normal
   Oynat döngüsündeki hataların kaçabildiği görüldü. Her iki uygulamada
   aynı süreyi ve yönü ver, her karede sonucu ölç. #92 için ayrıca ilk

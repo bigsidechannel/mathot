@@ -79,7 +79,9 @@ bool studio_check_preview(Studio *s, int step, const char *wav_path) {
       return false;
     paused_steps = a->preview.step_count;
     paused_ns = a->preview.elapsed_ns;
-    return true;
+    const uint64_t remaining = s->tick_remainder_ns;
+    return studio_project_advance(s, UINT64_MAX, 1, 0) &&
+           remaining == s->tick_remainder_ns;
   }
   if (sub == 2) {
     /* Duraklatmada zaman ilerlemedi; şimdi tek sabit adım (.) bas. */
@@ -103,11 +105,22 @@ bool studio_check_preview(Studio *s, int step, const char *wav_path) {
         a->preview.step_count <= paused_steps + 1 ||
         fabsf(a->scene.nodes[5].transform.translation.y - base_goal_y) > 1e-6f)
       return false;
+    /* Çok uzun beklemede tek kare sınırı aşılmamalı. Kalan küçük
+     * kesir korunmalı, sonraki kareye ek adım sarkmamalı. */
+    const uint64_t before = a->preview.step_count;
+    const uint64_t remaining = s->tick_remainder_ns;
+    if (!studio_project_advance(s, UINT64_MAX, 0, 0) ||
+        a->preview.step_count != before + STUDIO_MAX_TICKS ||
+        !studio_project_advance(s, 0, 0, 0) ||
+        a->preview.step_count != before + STUDIO_MAX_TICKS ||
+        s->tick_remainder_ns != remaining)
+      return false;
     return push_key(SDLK_SPACE);
   }
   if (sub == 5) {
     /* Durduruldu: runtime serbest, pencere/giriş/ses/kaynak sayıları eşit. */
-    if (a->playing || a->preview.mode != MT_PREVIEW_STOPPED ||
+    if (a->playing || s->tick_remainder_ns ||
+        a->preview.mode != MT_PREVIEW_STOPPED ||
         a->preview.runtime.nodes != NULL || a->preview.runtime.count != 0 ||
         window_count() != base_windows || live_textures(s) != base_textures ||
         s->sound != NULL || !input_clean(s) || studio_dirty(s) ||

@@ -5,7 +5,7 @@
 #include <string.h>
 
 static int run_project_mode(const char *project_dir, int smoke_frames,
-                            bool test_right) {
+                            bool test_right, bool paced) {
   char proj_file[1024];
   if (SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
                    project_dir) >= (int)sizeof(proj_file)) {
@@ -99,6 +99,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   int frames = 0;
   bool running = true;
   const MtRect full = {0, 0, (float)width, (float)height};
+  uint64_t last = mt_time_ns();
   while (ok && running) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
@@ -114,8 +115,13 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                    (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT] ? 1 : 0);
     const int dy = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP] ? 1 : 0) -
                    (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN] ? 1 : 0);
-    ok = studio_project_step(&s, UINT64_C(16666667), test_right ? 1 : dx,
-                             test_right ? 0 : dy) &&
+    const uint64_t now = mt_time_ns();
+    uint64_t elapsed_ns = now > last ? now - last : 0;
+    last = now;
+    if (smoke_frames > 0)
+      elapsed_ns = paced ? studio_test_frame_duration(frames) : STUDIO_TICK_NS;
+    ok = studio_project_advance(&s, elapsed_ns, test_right ? 1 : dx,
+                                test_right ? 0 : dy) &&
          studio_draw_scene_only(&s, &s.app.preview.runtime, full) &&
          mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
              MT_SUCCESS;
@@ -159,9 +165,11 @@ int main(int argc, char **argv) {
     int smoke_frames = 0;
     if (argc >= 5 && strcmp(argv[3], "--smoke-frames") == 0)
       smoke_frames = atoi(argv[4]);
-    const bool test_right =
-        argc == 6 && smoke_frames > 0 && strcmp(argv[5], "--test-right") == 0;
-    return run_project_mode(argv[2], smoke_frames, test_right);
+    const bool paced = argc == 6 && smoke_frames > 0 &&
+                       strcmp(argv[5], "--test-right-paced") == 0;
+    const bool test_right = paced || (argc == 6 && smoke_frames > 0 &&
+                                      strcmp(argv[5], "--test-right") == 0);
+    return run_project_mode(argv[2], smoke_frames, test_right, paced);
   }
   if (argc != 6) {
     fprintf(stderr,
@@ -232,6 +240,7 @@ int main(int argc, char **argv) {
   int frames = 0;
   bool running = true;
   const MtRect full = {0, 0, (float)width, (float)height};
+  uint64_t last = mt_time_ns();
   while (ok && running) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {

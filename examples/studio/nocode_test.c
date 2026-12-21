@@ -42,27 +42,30 @@ static bool example_scene(const Studio *s) {
 /* Her kareyi sunumdan sonra ölç. Oynatma durumunu test değiştirmez. */
 static bool check_frame(const Studio *s, NocodeTest *test, int frame) {
   const MtEditorPreview *preview = &s->app.preview;
+  static const int steps[] = {0, 3, 5, 6};
+  const int tick =
+      test->paced ? (frame - 1) / 4 * 6 + steps[(frame - 1) % 4] : frame;
   if (!s->app.playing || preview->mode != MT_PREVIEW_PLAYING || s->diag_count ||
-      preview->runtime.count != 2 || preview->step_count != (uint64_t)frame ||
-      preview->elapsed_ns != (uint64_t)frame * UINT64_C(16666667))
+      preview->runtime.count != 2 || preview->step_count != (uint64_t)tick ||
+      preview->elapsed_ns != (uint64_t)tick * STUDIO_TICK_NS)
     return false;
   studio_trace_frame(s);
   const MtVec2 player = preview->runtime.nodes[0].transform.translation;
   const MtVec2 goal = preview->runtime.nodes[1].transform.translation;
-  /* 4 birim/sn ile ilk temas 23. karede, engel 45. karede.
-   * Zamanlayıcı her iki hızda da 48. karede başlangıca döndürür. */
+  /* 4 birim/sn ile ilk temas 23. adımda, engel 45. adımda.
+   * Zamanlayıcı her iki hızda da 48. adımda başlangıca döndürür. */
   const float speed = test->slow ? 1.0f : 4.0f;
   const float expected =
-      fminf(0.5f, -2.5f + speed * (float)(frame % 48) / 60.0f);
-  const int contacts = !test->slow && frame >= 23;
+      fminf(0.5f, -2.5f + speed * (float)(tick % 48) / 60.0f);
+  const int contacts = !test->slow && tick >= 23;
   if (!isfinite(player.x) || fabsf(player.x - expected) > 0.0001f ||
       player.y != -0.5f || goal.x != 0 || goal.y != -0.5f ||
       s->rule_audio_fires != contacts ||
       s->app.preview_score != 10 * contacts ||
-      s->rule_scene_switches != (frame >= 48))
+      s->rule_scene_switches != (tick >= 48))
     return false;
   test->max_x = fmaxf(test->max_x, player.x);
-  if (frame < NOCODE_FRAMES)
+  if (frame < test->frame_count)
     return true;
   printf("%s max_x=%.3f final_x=%.3f audio=%d score=%lld restarts=%d\n",
          test->play_only ? "nocode_play" : "nocode_build", (double)test->max_x,
@@ -99,7 +102,7 @@ static bool stopped(const Studio *s, bool slow) {
 bool studio_check_nocode(Studio *s, int step, char **args, NocodeTest *test) {
   const MtEditorApp *a = &s->app;
   const int frame = step - test->first_frame + 1;
-  if (frame > NOCODE_FRAMES)
+  if (frame > test->frame_count)
     return stopped(s, test->slow);
   if (frame > 0)
     return check_frame(s, test, frame);

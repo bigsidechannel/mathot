@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- Önizleme ve bağımsız oyun geçen süreyi aynı sabit adımlarla işler.
+  Düşük kare hızında hareket ve zamanlayıcılar birlikte ilerler (#92).
+
 - Kural sekmesinden hareket hızı ve sahne geçiş süresi değiştirilebilir (#91).
 
 - Kural sekmesinden hedefe temasta 10 puan veren kalıcı kural eklenebilir.

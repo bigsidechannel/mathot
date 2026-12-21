@@ -1093,6 +1093,28 @@ bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   return true;
 }
 
+bool studio_project_advance(Studio *s, uint64_t elapsed_ns, int dx, int dy) {
+  if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PLAYING)
+    return true;
+  /* Duraklayan pencerenin biriktirdiği süreyi tek karede tüketme. */
+  const uint64_t limit = STUDIO_MAX_TICKS * STUDIO_TICK_NS;
+  s->tick_remainder_ns += elapsed_ns < limit ? elapsed_ns : limit;
+  while (s->tick_remainder_ns >= STUDIO_TICK_NS) {
+    s->tick_remainder_ns -= STUDIO_TICK_NS;
+    if (!studio_project_step(s, STUDIO_TICK_NS, dx, dy))
+      return false;
+  }
+  return true;
+}
+
+uint64_t studio_test_frame_duration(int frame) {
+  /* Dört sunumda 0, 3, 2 ve 1 adım. Kesirli süre kaybolmamalı. */
+  static const uint64_t durations[] = {STUDIO_TICK_NS / 2,
+                                       STUDIO_TICK_NS * 3 - STUDIO_TICK_NS / 2,
+                                       STUDIO_TICK_NS * 2, STUDIO_TICK_NS};
+  return frame >= 0 ? durations[frame % 4] : 0;
+}
+
 void studio_trace_frame(const Studio *s) {
   const MtEditorPreview *preview = &s->app.preview;
   if (!preview->runtime.count)

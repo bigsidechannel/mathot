@@ -9,6 +9,8 @@ enum {
   ICONS = 24,
   HIT_MAX = 256,
   DIAG_MAX = 16,
+  STUDIO_TICK_NS = 16666667,
+  STUDIO_MAX_TICKS = 6,
   STUDIO_RULES_MAX = 32,
   STUDIO_SEL_MAX = 256,
   STUDIO_PREFAB_REFS_MAX = 64,
@@ -169,6 +171,7 @@ typedef struct {
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
   bool has_project, quit_now, has_recovery;
   uint64_t saved_hash;
+  uint64_t tick_remainder_ns;
   PendingAction pending;
   char pending_path[1024];
   char pending_name[MT_PROJECT_NAME_MAX];
@@ -271,15 +274,16 @@ bool studio_test_edit(const Studio *s, Action action, int index,
 bool studio_test_world_point(const Studio *s, MtVec2 world, MtVec2 *out);
 bool studio_check_rules(Studio *s, int step, const char *wav_path);
 bool studio_check_persist(Studio *s, int step, char **args, bool reload);
-enum { NOCODE_FRAMES = 60 };
+enum { NOCODE_FRAMES = 60, NOCODE_PACED_FRAMES = 40 };
 typedef struct {
-  bool play_only, slow;
-  int first_frame;
+  bool play_only, slow, paced;
+  int first_frame, frame_count;
   float max_x;
 } NocodeTest;
 
 bool studio_check_nocode(Studio *s, int step, char **args, NocodeTest *test);
 void studio_trace_frame(const Studio *s);
+uint64_t studio_test_frame_duration(int frame);
 bool studio_autosave_write(const Studio *s);
 bool studio_autosave_exists(const char *scene_path);
 bool studio_autosave_apply(Studio *s);
@@ -326,6 +330,9 @@ bool studio_check_i18n_ui(Studio *s, int step);
 bool studio_check_map_perf(Studio *s, int step);
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy);
 bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy);
+/** Geçen süreyi (ns) sabit adımlarla işler. Kalan süre sonraki kareye taşınır.
+ */
+bool studio_project_advance(Studio *s, uint64_t elapsed_ns, int dx, int dy);
 void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);

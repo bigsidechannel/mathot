@@ -464,7 +464,7 @@ static void request_guard(Studio *s, PendingAction act, const char *path,
       s, "Kaydedilmemiş değişiklikler var. Kaydet, Vazgeç veya İptal seçin.");
 }
 
-static bool preview_step_once(Studio *s, uint64_t step_ns, bool test_right);
+static bool preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);
 
 static void push_diag(Studio *s, uint64_t node_id, const char *text) {
   if (s->diag_count >= DIAG_MAX) {
@@ -581,6 +581,7 @@ static void command(Studio *s, MtEditorCmd cmd) {
     s->drag_asset = -1;
     s->field = -1;
     s->picking_parent = false;
+    s->tick_remainder_ns = 0;
     if (!s->app.playing) {
       s->rule_audio_fires = 0;
       s->rule_scene_switches = 0;
@@ -913,7 +914,7 @@ static void activate(Studio *s, Hit h) {
     if (a->playing) {
       if (a->preview.mode == MT_PREVIEW_PLAYING)
         mt_editor_preview_pause(&a->preview);
-      preview_step_once(s, UINT64_C(16666667), false);
+      preview_input(s, STUDIO_TICK_NS, false);
       studio_status(s, "Önizleme tek sabit adım ilerletildi.");
     }
     break;
@@ -1437,22 +1438,14 @@ static bool event(Studio *s, SDL_Event ev) {
   return true;
 }
 
-static bool preview_step_once(Studio *s, uint64_t step_ns, bool test_right) {
+static bool preview_input(Studio *s, uint64_t elapsed_ns, bool test_right) {
   const bool *keys = SDL_GetKeyboardState(NULL);
   const int dx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
   const int dy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
-  return studio_project_step(s, step_ns, test_right ? 1 : dx,
-                             test_right ? 0 : dy);
-}
-
-static bool preview(Studio *s, float dt, bool test_right) {
-  MtEditorApp *a = &s->app;
-  if (!a->playing || a->preview.mode != MT_PREVIEW_PLAYING)
-    return true;
-  uint64_t ns = test_right ? UINT64_C(16666667) : (uint64_t)((double)dt * 1e9);
-  if (ns == 0)
-    ns = 1;
-  return preview_step_once(s, ns, test_right);
+  if (s->app.preview.mode == MT_PREVIEW_PAUSED)
+    return studio_project_step(s, STUDIO_TICK_NS, dx, dy);
+  return studio_project_advance(s, elapsed_ns, test_right ? 1 : dx,
+                                test_right ? 0 : dy);
 }
 
 static bool exercise(Studio *s) {
@@ -1616,14 +1609,19 @@ int main(int argc, char **argv) {
   const bool nocode_build =
       nocode_compact ||
       (nocode_args == 6 && strcmp(argv[1], "--test-nocode-build") == 0);
+  const bool paced =
+      nocode_args == 3 && strcmp(argv[1], "--test-nocode-paced") == 0;
   const bool nocode_play =
-      nocode_args == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
+      paced || (nocode_args == 3 && strcmp(argv[1], "--test-nocode-play") == 0);
   const bool nocode_test = nocode_build || nocode_play;
   NocodeTest nocode = {.play_only = nocode_play,
                        .slow = slow,
+                       .paced = paced,
+                       .frame_count =
+                           paced ? NOCODE_PACED_FRAMES : NOCODE_FRAMES,
                        .first_frame = nocode_play ? 1 : 12,
                        .max_x = -INFINITY};
-  const int nocode_steps = nocode.first_frame + NOCODE_FRAMES + 1;
+  const int nocode_steps = nocode.first_frame + nocode.frame_count + 1;
   int recovery_mode = 0;
   if (argc == 3 && strcmp(argv[1], "--test-recovery-prep") == 0)
     recovery_mode = 1;
@@ -1735,7 +1733,8 @@ int main(int argc, char **argv) {
     if (!running || s.quit_now)
       break;
     uint64_t now = mt_time_ns();
-    float dt = fminf(.05f, fmaxf(.001f, (float)(now - last) * 1e-9f));
+    uint64_t elapsed_ns = now > last ? now - last : 0;
+    float dt = fminf(.05f, fmaxf(.001f, (float)elapsed_ns * 1e-9f));
     last = now;
     if (test) {
       if (frames == 1)
@@ -1743,7 +1742,13 @@ int main(int argc, char **argv) {
       if (frames == 2 || frames == 4)
         command(&s, MT_ECMD_TOGGLE_PLAY);
     }
-    ok = ok && preview(&s, dt, nocode_test);
+    if (ok && s.app.playing && s.app.preview.mode == MT_PREVIEW_PLAYING) {
+      if (nocode_test)
+        elapsed_ns =
+            paced ? studio_test_frame_duration(frames - nocode.first_frame)
+                  : STUDIO_TICK_NS;
+      ok = preview_input(&s, elapsed_ns, nocode_test);
+    }
     if (ok && s.anim_playing && s.timeline.count > 0) {
       MtAnimClip clip = {0};
       if (mt_editor_timeline_clip(&s.timeline, &clip) == MT_SUCCESS)

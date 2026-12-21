@@ -96,14 +96,14 @@ printf '%s\\n' "$@"
             raise RuntimeError(f"Başlatıcı yolu veya argümanları değişti: {output}")
 
     # 2. İki hızda Oynat, yeniden açma ve bağımsız oyun aynı kareleri vermeli.
-    def check_run(command, summary, *required):
+    def check_run(command, *required, count=60):
         result = subprocess.run(
             command, cwd=clean, env={**os.environ, "SDL_AUDIO_DRIVER": "dummy"},
             capture_output=True, text=True, timeout=30,
         )
         lines = result.stdout.splitlines()
         frames = [line for line in lines if line.startswith("project_frame=")]
-        if (result.returncode or len(frames) != 60 or summary not in lines
+        if (result.returncode or len(frames) != count
                 or any(line not in lines for line in required)):
             raise RuntimeError(f"{command} başarısız\n{result.stdout}\n{result.stderr}")
         return frames
@@ -119,18 +119,31 @@ printf '%s\\n' "$@"
              fixtures / "images/green.png", fixtures / "audio/tone.wav", *flags],
             f"nocode_build {expected}",
         )
-        reopened = check_run(
-            [editor, "--test-nocode-play", proj, *flags], f"nocode_play {expected}"
-        )
-        player = check_run(
-            [app_dir / "mathot-player", "--project", proj, "--smoke-frames", "60", "--test-right"],
-            f"nocode_player {expected}",
-            f"PLAYER_PROJECT_OK nodes=2 rules=4 frames=60 score={score}",
-        )
-        for frame, (a, b, c) in enumerate(zip(built, reopened, player), start=1):
-            if a != b or a != c or not a.startswith(f"project_frame={frame} "):
-                raise RuntimeError(f"{speed} birim/sn, kare {frame} farklı\n{a}\n{b}\n{c}")
-        print(f"nocode_player speed={speed} frames=60 {expected}")
+        for index, line in enumerate(built, start=1):
+            if not line.startswith(f"project_frame={index} "):
+                raise RuntimeError(f"Kurulumda adım sırası hatalı {index}")
+        for total, edit, play in [
+            (60, "--test-nocode-play", "--test-right"),
+            (40, "--test-nocode-paced", "--test-right-paced"),
+        ]:
+            reopened = check_run(
+                [editor, edit, proj, *flags], f"nocode_play {expected}", count=total,
+            )
+            player = check_run(
+                [app_dir / "mathot-player", "--project", proj, "--smoke-frames", str(total), play],
+                f"nocode_player {expected}",
+                f"PLAYER_PROJECT_OK nodes=2 rules=4 frames={total} score={score}",
+                count=total,
+            )
+            for index, (a, b) in enumerate(zip(reopened, player)):
+                # Değişken sürede dört kare başına altı sabit adım işlenir.
+                tick = index + 1 if total == 60 else 6 * (index // 4) + (0, 3, 5, 6)[index % 4]
+                if (a != b or not a.startswith(f"project_frame={tick} ")
+                        or (tick and a != built[tick - 1])):
+                    raise RuntimeError(
+                        f"{speed} birim/sn, kare {index + 1}, adım {tick} farklı\n{a}\n{b}"
+                    )
+            print(f"nocode_player speed={speed} frames={total} {expected}")
 
     # 3. İki ekran ölçeği (1x ve 2x) kontrolü (temiz kurulum ikilisiyle)
     scale_run = subprocess.run(

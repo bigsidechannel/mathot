@@ -17,7 +17,7 @@ ve mathot-arcade çalıştırılabilir olmalı. Paket dizininde
 `./mathot-player --project "/tam/yol/İlk Proje"` ile kayıtlı projeyi aç.
 `python3 scripts/studyo-teslim.py build-gpu` eksik oynatıcıyı ve
 çalıştırma iznini sınar. Temiz arşivde editörün test kipinde ürettiği
-projeyi ayrı oynatıcı sürecinde 60 kare çalıştırır.
+projeyi ayrı oynatıcı sürecinde 60 ve 40 karelik iki düzenle çalıştırır.
 
 ### Windows sanal makinesinde proje kontrolü
 
@@ -32,8 +32,10 @@ sürecinde seçer. Yönetici yetkisi gerekmez.
 
 Betik geçici bir klasörde iki hız için ayrı projeler oluşturur. Kurulum,
 yeni süreçte Oynat ve bağımsız oyunun 60 karelik çıktıları `fc /b` ile
-karşılaştırılır. Başarı için `WINDOWS_FRAMES_OK fast 60`,
-`WINDOWS_FRAMES_OK slow 60`, `WINDOWS_PROJECT_OK` ve çıkış kodu 0 aranır. Günlükler ekranda belirtilen klasörde kalır. Varsa
+karşılaştırılır. Değişken süreli 40 kare için önizleme ve oyun tekrar
+karşılaştırılır. Başarı için `WINDOWS_FRAMES_OK` satırlarında `fast` ve
+`slow` için hem 60 hem 40, sonunda `WINDOWS_PROJECT_OK` ve çıkış kodu 0
+aranır. Günlükler ekranda belirtilen klasörde kalır. Varsa
 `mathot_device_test.exe` aygıtı raporlar. Yazılım sürücüsüyle yapılan
 kontrol fiziksel GPU, ses çıkışı veya performans kanıtı sağlamaz.
 
@@ -61,9 +63,15 @@ ile sonucu oku. Pencereleri kapatıp diski ayır.
 
 ### Proje kurallarının eşliği · #86
 
-Oynat, tek adım ve bağımsız oyun `studio_project_step` ile önce sahneyi,
-sonra proje kurallarını işler. Editör normal oynatmada kare süresini,
-oynatıcı 16.666.667 ns kullanır. Sabit adım testi için paket dizininde
+Oynat ve bağımsız oyun geçen süreyi biriktirir. `studio_project_advance`
+16.666.667 ns dolduğunda `studio_project_step` ile önce sahneyi, sonra
+proje kurallarını işler. Aynı çizim karesinde birden çok adım gerekirse
+o karenin yön girdisi kullanılır. Bir adımdan kalan süre sonraki kareye
+taşınır. Uzun bir bekleme sonrasında en fazla altı adım (yaklaşık 100 ms)
+işlenir. Fazlası atılır. Duraklatmada zaman birikmez. Tek adım yalnız
+bir adım ilerler. Durdurma ve yeniden oynatma kalan süreyi sıfırlar.
+
+Sabit adım testi için paket dizininde
 `./mathot-player --project "/tam/yol/Kodsuz Örnek" --smoke-frames 60 --test-right`
 çalıştır. Test sağ yönü doğrudan verir ve ilk nesnenin konumunu izler.
 Teslim testi [örneği](nocode_test.c) editörde oluşturup yeni süreçte
@@ -78,16 +86,22 @@ durumu korunmalı.
 
 | Hız | İlk temas | En büyük X | Son X | Ses olayı | Puan | Yeniden başlatma |
 |---|---|---|---|---|---|---|
-| 4 birim/sn | 23. kare | 0,500 | −1,700 | 1 | 10 | 48. kare |
-| 1 birim/sn | Yok | −1,717 | −2,300 | 0 | 0 | 48. kare |
+| 4 birim/sn | 23. adım | 0,500 | −1,700 | 1 | 10 | 48. adım |
+| 1 birim/sn | Yok | −1,717 | −2,300 | 0 | 0 | 48. adım |
 
 İkinci proje için editörün `--test-nocode-build` ve `--test-nocode-play`
 komutlarının sonuna `--slow` ekle. Bu seçenek yalnız hareket kuralının
-hızını düğmelerden değiştirir. Hızlı örnekte 45–47. karelerde engel
+hızını düğmelerden değiştirir. Hızlı örnekte 45–47. adımlarda engel
 oyuncuyu X = 0,5 noktasında tutar. Oynatıcı süre dolmadan kapanırsa
 kare sayısı istenen test hata verir. Ses sayacı fiziksel çıkışı ölçmez.
-Gerçek zamanlı yavaş sunum farkı [#92](https://github.com/bigsidechannel/mathot/issues/92)
-üzerinde izleniyor.
+Değişken süre denetimi için editörde `--test-nocode-paced <proje>`,
+oynatıcıda `--project <proje> --smoke-frames 40 --test-right-paced`
+kullan. Testte 40 kare boyunca sağ yön ve tekrarlanan dört süre verilir.
+Süreler sırasıyla yarım, iki buçuk, iki ve bir adım uzunluğundadır.
+Kalan süreyle birlikte her dört karede 0, 3, 2 ve 1 adım ilerlenir.
+İki farklı kare düzeni toplam 60 adımda aynı sonuca ulaşmalı.
+[Önizleme denetimi](preview_test.c) ayrıca çok uzun bir beklemeyi,
+sıfır süreyi ve duraklatma sırasındaki adım sayısını sınar.
 
 Aşağıdaki proje komutları için güncel kaynaktan üretilen Apps paketini
 kullan. Yayımlanmış v1.36.0 Linux Apps paketinde bağımsız oynatıcı yok.
