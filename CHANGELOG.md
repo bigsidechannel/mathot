@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- Seçili nesnenin dönüş açısını ve ölçeğini `0` tuşuyla sıfırlama
+  (`Ctrl+Z`/`Ctrl+Y` ve kaydetme uyumlu) eklendi (#112).
+
 - Seçili nesne için `H` görünürlük açma/kapama ve `R` / `Shift+R` ±15°
   döndürme kısayolları (`Ctrl+Z`/`Ctrl+Y` ve kaydetme uyumlu) eklendi (#111).
 

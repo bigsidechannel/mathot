@@ -1188,6 +1188,26 @@ static void rotate_selected_step(Studio *s, float deg) {
                (double)(n->transform.radians * (180.0f / 3.14159265f)));
 }
 
+static void reset_selected_transform(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında dönüşüm sıfırlanamaz.");
+    return;
+  }
+  MtEditorNode *n = selection(s);
+  if (!n)
+    return;
+  if (fabsf(n->transform.radians) < 1e-5f &&
+      fabsf(n->transform.scale.x - 1.0f) < 1e-5f &&
+      fabsf(n->transform.scale.y - 1.0f) < 1e-5f) {
+    studio_status(s, "Dönüş ve ölçek zaten varsayılan.");
+    return;
+  }
+  n->transform.radians = 0.0f;
+  n->transform.scale = (MtVec2){1.0f, 1.0f};
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  studio_status(s, "Dönüş ve ölçek sıfırlandı (0).");
+}
+
 static void move_rule_up(Studio *s, int index) {
   if (index <= 0 || index >= s->studio_rule_count)
     return;
@@ -1850,6 +1870,9 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_R:
     rotate_selected_step(s, (mods & SDL_KMOD_SHIFT) ? -15.0f : 15.0f);
+    break;
+  case SDLK_0:
+    reset_selected_transform(s);
     break;
   case SDLK_DELETE:
     command(s, MT_ECMD_DELETE_NODE);
@@ -2686,7 +2709,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (quick_keys_test && ok) {
-      const int lim = quick_keys_reopen ? 1 : 8;
+      const int lim = quick_keys_reopen ? 1 : 11;
       ok = studio_check_quick_keys(&s, frames, argv + 2, quick_keys_reopen);
       if (!ok)
         SDL_SetError("Kısayol adımı %d başarısız", frames);
@@ -2732,7 +2755,7 @@ int main(int argc, char **argv) {
       (asset_search_test && frames < 4) ||
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
       (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||
-      (quick_keys_test && frames < (quick_keys_reopen ? 1 : 8)) ||
+      (quick_keys_test && frames < (quick_keys_reopen ? 1 : 11)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

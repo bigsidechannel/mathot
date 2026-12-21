@@ -6,9 +6,27 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#111 tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı
-oturumu katılımcı bekler. Sırada yeni 2D üretim ve kararlılık hedefleri
-var.
+#95, #97–#112 tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı
+oturumu katılımcı bekler. Sırada biriken `#108`–`#112` iyileştirmeleri
+için `v1.38.0` küçük sürüm hazırlığı veya yeni 2D üretim hedefleri var.
+
+## Dönüşüm sıfırlama (0) · [#112](https://github.com/bigsidechannel/mathot/issues/112)
+
+Seçili nesnenin dönüş açısını (`0°`) ve ölçeğini (`1.0, 1.0`) tek tuşla
+(`0`) sıfırlama eklendi. Nesne zaten varsayılan değerdeyse gereksiz
+geçmiş adımı eklenmez; işlem `Ctrl+Z`/`Ctrl+Y` geçmişiyle ve `studio_dirty`
+korumasıyla uyumludur, oynatma sırasında engellenir.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-kisayol.py` (`quick_keys_ok visible=0 deg=0 scale=1.0
+undo=1 redo=1 | quick_keys_reopen_ok visible=0 deg=0 scale=1.0`) ve
+42/42 CTest geçti. Windows 10 19044.7943 sanal makinesinde Mesa 26.3.2
+`llvmpipe` (Vulkan 1.4.363) ve sanal sesle `studyo-windows.cmd` çıkış 0
+ile `quick_keys_ok ... deg=0 scale=1.0`, `quick_keys_reopen_ok` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+1.x C23 API ve `mathot-scene-v1` biçimi korundu. [Geriye uyumlu editör
+özelliği](SURUMLER.md) sonraki küçük sürüme biriktirildi, sürüm `1.37.0`
+kaldı.
 
 ## Hızlı görünürlük (H) ve 15° döndürme (R / Shift+R) · [#111](https://github.com/bigsidechannel/mathot/issues/111)
 

@@ -303,8 +303,9 @@ izler, işlem geri alma/yineleme geçmişine yazılır ve sahne dosyasında
 korunur.
 
 `H` tuşu seçili nesnenin görünürlüğünü açar/kapatır; `R` ve `Shift+R`
-seçili nesneyi ±15° döndürür. İki işlem de geri alma/yineleme geçmişiyle
-ve kaydetme korumasıyla uyumludur, oynatma sırasında engellenir.
+seçili nesneyi ±15° döndürür; `0` tuşu dönüş açısını `0°` ve ölçeği
+`(1.0, 1.0)` olarak sıfırlar (#112). Bu işlemler geri alma/yineleme
+geçmişiyle ve kaydetme korumasıyla uyumludur, oynatma sırasında engellenir.
 
 ```sh
 python3 scripts/studyo-cogalt.py build-gpu/mathot-editor

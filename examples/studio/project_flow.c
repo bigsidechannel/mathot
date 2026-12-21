@@ -518,9 +518,11 @@ bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
   if (reload) {
     if (step == 0) {
       if (s->app.scene.count != 1 || s->app.scene.nodes[0].visible ||
-          fabsf(s->app.scene.nodes[0].transform.radians + rad15) > 0.01f)
+          fabsf(s->app.scene.nodes[0].transform.radians) > 0.01f ||
+          fabsf(s->app.scene.nodes[0].transform.scale.x - 1.0f) > 0.01f ||
+          fabsf(s->app.scene.nodes[0].transform.scale.y - 1.0f) > 0.01f)
         return false;
-      puts("quick_keys_reopen_ok visible=0 deg=-15");
+      puts("quick_keys_reopen_ok visible=0 deg=0 scale=1.0");
       fflush(stdout);
       return true;
     }
@@ -553,12 +555,33 @@ bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
   case 6:
     if (fabsf(s->app.scene.nodes[0].transform.radians + rad15) > 0.01f)
       return false;
-    return studio_test_key(SDLK_S);
+    s->app.scene.nodes[0].transform.scale = (MtVec2){2.0f, 0.5f};
+    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+    return studio_test_key(SDLK_0);
   case 7:
-    if (studio_dirty(s) || s->app.scene.nodes[0].visible ||
-        fabsf(s->app.scene.nodes[0].transform.radians + rad15) > 0.01f)
+    if (fabsf(s->app.scene.nodes[0].transform.radians) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.scale.x - 1.0f) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.scale.y - 1.0f) > 0.01f)
       return false;
-    puts("quick_keys_ok visible=0 deg=-15 undo=1 redo=1");
+    return studio_test_key(SDLK_Z);
+  case 8:
+    if (fabsf(s->app.scene.nodes[0].transform.radians + rad15) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.scale.x - 2.0f) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.scale.y - 0.5f) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 9:
+    if (fabsf(s->app.scene.nodes[0].transform.radians) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.scale.x - 1.0f) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.scale.y - 1.0f) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 10:
+    if (studio_dirty(s) || s->app.scene.nodes[0].visible ||
+        fabsf(s->app.scene.nodes[0].transform.radians) > 0.01f ||
+        fabsf(s->app.scene.nodes[0].transform.scale.x - 1.0f) > 0.01f)
+      return false;
+    puts("quick_keys_ok visible=0 deg=0 scale=1.0 undo=1 redo=1");
     fflush(stdout);
     return true;
   default:
