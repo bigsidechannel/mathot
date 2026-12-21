@@ -4,38 +4,53 @@
 
 bool studio_check_rules(Studio *s, int step, const char *wav_path) {
   switch (step) {
-  case 0:
+  case 0: {
+    size_t len = 0;
+    void *wav = SDL_LoadFile(wav_path, &len);
+    const bool copied = wav != NULL && SDL_SaveFile("tone2.wav", wav, len);
+    SDL_free(wav);
+    if (!copied)
+      return false;
     studio_import(s, wav_path);
+    studio_import(s, "tone2.wav");
     return studio_find(s, "assets/tone.wav") != NULL &&
+           studio_find(s, "assets/tone2.wav") != NULL &&
            studio_test_click(s, FILTER, 6);
+  }
   case 1:
     return s->filter == 6 && s->app.selected == 6 &&
            studio_test_click(s, RULE_ADD_MOVE, 0) &&
            studio_test_click(s, RULE_ADD_COLLIDE_AUDIO, 0) &&
            studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
   case 2:
-    /* Alt sınırdan bir kez daha eksilt. */
+    /* Alt sınırdan bir kez daha eksilt ve satır 1'in sesini tone2.wav yap. */
     return s->studio_rule_count == 3 &&
            studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_DECREASE, 2) &&
-           studio_test_click(s, RULE_DECREASE, 2);
+           studio_test_click(s, RULE_DECREASE, 2) &&
+           studio_test_click(s, RULE_NEXT_AUDIO, 1);
   case 3:
     if (s->studio_rules[0].speed != 1.0f ||
-        s->studio_rules[2].interval_ms != 100)
+        s->studio_rules[2].interval_ms != 100 ||
+        SDL_strcmp(s->studio_rules[1].payload, "assets/tone2.wav") != 0)
       return false;
     for (int i = 0; i < 5; ++i)
       if (!studio_test_click(s, RULE_INCREASE, 0) ||
           !studio_test_click(s, RULE_INCREASE, 2))
         return false;
+    /* Temas hedefini düğmeyle Sandık (id=5) yap (başlangıç id=6 -> 5 adım). */
+    for (int i = 0; i < 5; ++i)
+      if (!studio_test_click(s, RULE_NEXT_TARGET, 1))
+        return false;
     return true;
   case 4:
     if (s->studio_rules[0].speed != 6.0f ||
-        s->studio_rules[2].interval_ms != 600)
+        s->studio_rules[2].interval_ms != 600 ||
+        s->studio_rules[1].target_id != 5 ||
+        SDL_strcmp(s->studio_rules[1].payload, "assets/tone2.wav") != 0)
       return false;
-    /* Temas hedefini Sandık (id=5) yap. */
-    s->studio_rules[1].target_id = 5;
     return studio_test_key(SDLK_SPACE) &&
            studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_INCREASE, 2);
@@ -44,12 +59,15 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
         s->studio_rules[0].speed != 6.0f ||
         s->studio_rules[2].interval_ms != 600 ||
         studio_test_hit(s, RULE_DECREASE, 0, NULL) ||
-        studio_test_hit(s, RULE_INCREASE, 2, NULL))
+        studio_test_hit(s, RULE_INCREASE, 2, NULL) ||
+        studio_test_hit(s, RULE_NEXT_TARGET, 1, NULL) ||
+        studio_test_hit(s, RULE_NEXT_AUDIO, 1, NULL) ||
+        studio_test_hit(s, RULE_DELETE, 0, NULL))
       return false;
     mt_editor_preview_pause(&s->app.preview);
     const float x0 = s->app.preview.runtime.nodes[6].transform.translation.x;
-    /* 50 adım sola git -> hareket, Sandık'a temasla ses ve 600 ms'de sahne
-     * geçişi tetiklenmeli. */
+    /* 50 adım sola git -> hareket, Sandık'a temasla tone2.wav sesi ve 600 ms'de
+     * sahne geçişi tetiklenmeli. */
     bool moved = false;
     for (int k = 0; k < 50; ++k) {
       studio_step_rules(s, UINT64_C(16666667), -1, 0);
@@ -64,9 +82,30 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
     return studio_test_key(SDLK_SPACE);
   }
   case 6:
-    /* Şimdi hatalı kuralları ekle: kopuk bağlantı, geçersiz tür, 0 ms döngü. */
-    if (s->app.playing)
+    /* Durduruldu: satır 0'ı tek başına sil; kalan 2 satır korunmalı. */
+    return !s->app.playing && s->studio_rule_count == 3 &&
+           studio_test_click(s, RULE_DELETE, 0);
+  case 7:
+    if (s->studio_rule_count != 2 || !studio_dirty(s) ||
+        s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
+        s->studio_rules[0].target_id != 5 ||
+        SDL_strcmp(s->studio_rules[0].payload, "assets/tone2.wav") != 0 ||
+        s->studio_rules[1].trigger != SR_TRIG_TIMER ||
+        s->studio_rules[1].interval_ms != 600)
       return false;
+    return studio_test_key(SDLK_S);
+  case 8: {
+    /* Kayıt sonrası diskten doğrudan oku ve 2 kuralın korunduğunu doğrula. */
+    StudioRule saved[STUDIO_RULES_MAX] = {0};
+    int count = 0;
+    if (studio_dirty(s) ||
+        studio_rules_load(saved, STUDIO_RULES_MAX, s->app.save_path, &count) !=
+            1 ||
+        count != 2 || saved[0].target_id != 5 ||
+        SDL_strcmp(saved[0].payload, "assets/tone2.wav") != 0 ||
+        saved[1].interval_ms != 600)
+      return false;
+    /* Şimdi hatalı kuralları ekle: kopuk bağlantı, geçersiz tür, 0 ms döngü. */
     s->studio_rule_count = 0;
     s->studio_rules[s->studio_rule_count++] =
         (StudioRule){.trigger = SR_TRIG_INPUT,
@@ -82,7 +121,8 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
                      .interval_ms = 0,
                      .payload = "restart"};
     return studio_test_key(SDLK_SPACE);
-  case 7: {
+  }
+  case 9: {
     /* 3 hatanın hepsi Tanı günlüğüne düştü ve editör donmadan yanıt veriyor. */
     if (!s->app.playing || s->diag_count != 3 || s->filter != 3)
       return false;
@@ -101,14 +141,15 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       studio_step_rules(s, UINT64_C(16666667), 1, 0);
     return studio_test_key(SDLK_SPACE);
   }
-  case 8:
-    return !s->app.playing && studio_test_click(s, FILTER, 6);
-  case 9:
-    return s->filter == 6 && studio_test_click(s, RULE_CLEAR, 0);
   case 10:
+    return !s->app.playing && studio_test_click(s, FILTER, 6);
+  case 11:
+    return s->filter == 6 && studio_test_click(s, RULE_CLEAR, 0);
+  case 12:
     if (s->studio_rule_count != 0)
       return false;
-    puts("rules_ok speed=6 timer_ms=600 diag_errors=3");
+    puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "
+         "diag_errors=3");
     return true;
   default:
     return false;

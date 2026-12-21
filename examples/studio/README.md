@@ -275,6 +275,20 @@ python3 scripts/studyo-proje.py build-gpu/mathot-editor
 Laptop ve llvmpipe ile geçti. 1360×824 ve 960×660 görünümleri incelendi.
 Sistem dosya seçici penceresi ve Windows sınanmadı.
 
+## Kural satırı düzenleme ve tekil silme · #99
+
+`Kural` sekmesinde oynatma kapalıyken her satırın sağında tekil silme
+(`×`) düğmesi bulunur; temas kurallarında `Hedef` (`RULE_NEXT_TARGET`)
+düğmesi hedef nesneyi sahnedeki kaynak dışındaki nesneler arasında
+değiştirir, temas sesi kurallarında `Ses` (`RULE_NEXT_AUDIO`) düğmesi
+projedeki WAV dosyaları arasında geçiş yapar. Oynatma sırasında bu
+düğmeler gizlenir ve engellenir. Değişiklikler `studio_dirty`
+karşılaştırmasına girer ve `mathot-rules-v1` biçimi korunarak kaydedilir.
+
+```sh
+python3 scripts/studyo-kurallar.py build-gpu/mathot-editor
+```
+
 ## Panel ayırıcılarını fareyle boyutlandırma · #98
 
 Sol panel (`Sahne ağacı`), sağ panel (`Özellikler`) ve alt varlık rafı

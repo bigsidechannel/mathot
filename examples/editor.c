@@ -800,6 +800,64 @@ static void adjust_rule(Studio *s, int index, bool increase) {
   }
 }
 
+static void cycle_rule_target(Studio *s, int index) {
+  if (index < 0 || index >= s->studio_rule_count)
+    return;
+  StudioRule *rule = &s->studio_rules[index];
+  if (rule->trigger != SR_TRIG_COLLIDE)
+    return;
+  const MtEditorScene *sc = &s->app.scene;
+  size_t cur = sc->count;
+  for (size_t k = 0; k < sc->count; ++k)
+    if (sc->nodes[k].id == rule->target_id)
+      cur = k;
+  for (size_t step = 1; step <= sc->count; ++step) {
+    const size_t cand =
+        (cur == sc->count ? step - 1 : (cur + step) % sc->count);
+    const MtEditorNode *n = &sc->nodes[cand];
+    if (n->id != rule->source_id && n->id != rule->target_id) {
+      rule->target_id = n->id;
+      SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural hedefi: %s",
+                   n->name);
+      return;
+    }
+  }
+  studio_status(s, "Başka hedef nesne yok.");
+}
+
+static void cycle_rule_audio(Studio *s, int index) {
+  if (index < 0 || index >= s->studio_rule_count)
+    return;
+  StudioRule *rule = &s->studio_rules[index];
+  if (rule->effect != SR_ACT_PLAY_AUDIO)
+    return;
+  int cur = -1;
+  for (int k = 0; k < s->count; ++k)
+    if (s->media[k].audio && !s->media[k].broken &&
+        SDL_strcmp(s->media[k].path, rule->payload) == 0)
+      cur = k;
+  for (int step = 1; step <= s->count; ++step) {
+    const int cand = cur < 0 ? step - 1 : (cur + step) % s->count;
+    if (s->media[cand].audio && !s->media[cand].broken &&
+        SDL_strcmp(s->media[cand].path, rule->payload) != 0) {
+      SDL_strlcpy(rule->payload, s->media[cand].path, sizeof(rule->payload));
+      SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural sesi: %s",
+                   s->media[cand].name);
+      return;
+    }
+  }
+  studio_status(s, "Başka WAV dosyası yok.");
+}
+
+static void delete_rule(Studio *s, int index) {
+  if (index < 0 || index >= s->studio_rule_count)
+    return;
+  for (int j = index; j + 1 < s->studio_rule_count; ++j)
+    s->studio_rules[j] = s->studio_rules[j + 1];
+  --s->studio_rule_count;
+  studio_status(s, "Kural satırı silindi.");
+}
+
 static void activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
@@ -1070,6 +1128,15 @@ static void activate(Studio *s, Hit h) {
   case RULE_DECREASE:
   case RULE_INCREASE:
     adjust_rule(s, i, h.action == RULE_INCREASE);
+    break;
+  case RULE_NEXT_TARGET:
+    cycle_rule_target(s, i);
+    break;
+  case RULE_NEXT_AUDIO:
+    cycle_rule_audio(s, i);
+    break;
+  case RULE_DELETE:
+    delete_rule(s, i);
     break;
   case RULE_ADD_MOVE:
     if (!selection(s))
@@ -1918,7 +1985,7 @@ int main(int argc, char **argv) {
       ok = studio_check_rules(&s, frames, argv[2]);
       if (!ok)
         SDL_SetError("Kural adımı %d başarısız", frames);
-      if (++frames == 11)
+      if (++frames == 13)
         break;
     }
     if (persist_test && ok) {
@@ -2052,7 +2119,7 @@ int main(int argc, char **argv) {
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) ||
-      (rules_test && frames < 11) ||
+      (rules_test && frames < 13) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||

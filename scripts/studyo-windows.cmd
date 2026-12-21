@@ -30,6 +30,12 @@ findstr /b /l /c:"layout_save_ok " "%run%\layout-save.log" || goto fail
 mathot-editor.exe --test-layout-reload "%run%\layout.cfg" >"%run%\layout-reload.log" 2>&1
 if errorlevel 1 goto fail
 findstr /b /l /c:"layout_reload_reset_ok " "%run%\layout-reload.log" || goto fail
+pushd "%run%" || goto fail
+"%~dp0mathot-editor.exe" --test-rules "%~dp0fixtures\audio\tone.wav" >"%run%\rules.log" 2>&1
+set "rc=%errorlevel%"
+popd
+if not "%rc%"=="0" goto fail
+findstr /x /l /c:"rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 diag_errors=3" "%run%\rules.log" || goto fail
 set "option="
 set "score=10"
 set "expected=max_x=0.500 final_x=-1.700 audio=1 score=10 restarts=1"

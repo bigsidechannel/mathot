@@ -6,9 +6,30 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97 ve #98 tamamlandı. Sırada #96 üretim akışının 6. sırasındaki
-editörden tek işlemle bağımsız oyun paketleme ve ardından görsel davranış
-listesinde satır bazlı hedef/ses seçimi ve silme var.
+#95, #97, #98 ve #99 tamamlandı. Sırada #96 üretim akışının 6. sırasındaki
+editörden tek işlemle bağımsız Linux/Windows oyun paketi üretme var.
+
+## Kural satırı düzenleme · [#99](https://github.com/bigsidechannel/mathot/issues/99)
+
+Önceki kural sekmesinde temas hedefi ve ses dosyası satırdan
+değiştirilemiyor, tek bir satır silinemiyordu. `RULE_NEXT_TARGET`
+(`Hedef`), `RULE_NEXT_AUDIO` (`Ses`) ve `RULE_DELETE` (`×`) eklendi;
+oynatma sırasında gizlenip engelleniyor, değişiklikler `dirty`
+korumasına giriyor.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-kurallar.py` gerçek SDL fare tıklamalarıyla ikinci WAV
+(`assets/tone2.wav`), hedef değiştirme (`Sandık`, `id=5`), oynatma
+engeli, 50 adımlı temas/ses/yeniden başlatma, tekil satır silme,
+kayıt ve diskten doğrulama (`rules_ok speed=6 timer_ms=600 target=5
+audio=tone2.wav del=1 diag_errors=3`) geçti. 41/41 CTest, `studyo-ornek`,
+`studyo-koruma` ve `studyo-raf` (4/4) geçti. Windows 10 19044.7943 sanal
+makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle
+`studyo-windows.cmd` çıkış 0 ile `rules_ok speed=6 timer_ms=600 target=5
+audio=tone2.wav del=1 diag_errors=3` ve `WINDOWS_PROJECT_OK` verdi.
+Fiziksel GPU ve fiziksel hoparlör sınanmadı. Kamuya açık 1.x C23 API ve
+`mathot-rules-v1` biçimi korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Panel ayırıcı sürükleme · [#98](https://github.com/bigsidechannel/mathot/issues/98)
 

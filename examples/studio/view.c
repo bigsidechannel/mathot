@@ -549,22 +549,43 @@ static void rule_browser(Studio *s, float w, float y, float height) {
         SDL_snprintf(value, sizeof(value), "%.1f birim/sn", (double)r->speed);
     }
     const float mid = y + 86 + (float)j * 22;
+    const bool editable = !s->app.playing;
+    const bool has_step =
+        (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) ||
+        (r->trigger == SR_TRIG_TIMER && r->effect == SR_ACT_SWITCH_SCENE);
+    const bool has_target = r->trigger == SR_TRIG_COLLIDE;
+    const bool has_audio =
+        r->trigger == SR_TRIG_COLLIDE && r->effect == SR_ACT_PLAY_AUDIO;
+    const float detail_w = value[0]     ? w - 478.0f
+                           : has_audio  ? w - 418.0f
+                           : has_target ? w - 354.0f
+                                        : w - 292.0f;
     pill(s, area(14, mid - 10, w - 28, 20), BAR);
     label(s, 23, mid, 0, DIM, num, 24);
     label(s, 54, mid, 0, ACCENT, trigger, 78);
     label(s, 138, mid, 0, LIGHT, action, 92);
-    label(s, 236, mid, 0, LIGHT, detail, w - (value[0] ? 446 : 260));
+    label(s, 236, mid, 0, LIGHT, detail, SDL_max(60.0f, detail_w));
     if (value[0]) {
-      label(s, w - 158, mid, 0, LIGHT, value, 102);
-      if (!s->app.playing &&
-          ((r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) ||
-           (r->trigger == SR_TRIG_TIMER && r->effect == SR_ACT_SWITCH_SCENE))) {
-        button(s, area(w - 200, mid - 10, 32, 20), RULE_DECREASE, i, -1, "-",
+      label(s, w - 190, mid, 0, LIGHT, value, 102);
+      if (editable && has_step) {
+        button(s, area(w - 232, mid - 10, 32, 20), RULE_DECREASE, i, -1, "-",
                false);
-        button(s, area(w - 50, mid - 10, 32, 20), RULE_INCREASE, i, -1, "+",
+        button(s, area(w - 82, mid - 10, 32, 20), RULE_INCREASE, i, -1, "+",
                false);
       }
+    } else if (editable && has_target) {
+      if (has_audio) {
+        button(s, area(w - 176, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
+               "Hedef", false);
+        button(s, area(w - 110, mid - 10, 60, 20), RULE_NEXT_AUDIO, i, -1,
+               "Ses", false);
+      } else {
+        button(s, area(w - 110, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
+               "Hedef", false);
+      }
     }
+    if (editable)
+      button(s, area(w - 42, mid - 10, 24, 20), RULE_DELETE, i, -1, "×", false);
   }
 }
 
