@@ -48,32 +48,44 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
     return studio_find(s, "assets/tone.wav") != NULL &&
            studio_test_click(s, FILTER, 6);
   case 1:
-    /* Gezgin (id=7) seçili: + Hareket, + Temas Ses, + Süre Geçiş ekle. */
-    if (s->filter != 6 || s->app.selected != 6)
-      return false;
-    {
-      MtVec2 b1 = {0}, b2 = {0}, b3 = {0};
-      if (!find_hit(s, RULE_ADD_MOVE, 0, &b1) ||
-          !find_hit(s, RULE_ADD_COLLIDE_AUDIO, 0, &b2) ||
-          !find_hit(s, RULE_ADD_TIMER_SCENE, 0, &b3))
-        return false;
-      return push_click(b1) && push_click(b2) && push_click(b3);
-    }
+    return s->filter == 6 && s->app.selected == 6 &&
+           studio_test_click(s, RULE_ADD_MOVE, 0) &&
+           studio_test_click(s, RULE_ADD_COLLIDE_AUDIO, 0) &&
+           studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
   case 2:
-    /* Temas hedefini Sandık (id=5) yap; 600 ms'de restart öncesi temas etsin.
-     */
-    if (s->studio_rule_count != 3)
+    /* Alt sınırdan bir kez daha eksilt. */
+    return s->studio_rule_count == 3 &&
+           studio_test_click(s, RULE_DECREASE, 0) &&
+           studio_test_click(s, RULE_DECREASE, 0) &&
+           studio_test_click(s, RULE_DECREASE, 0) &&
+           studio_test_click(s, RULE_DECREASE, 2) &&
+           studio_test_click(s, RULE_DECREASE, 2);
+  case 3:
+    if (s->studio_rules[0].speed != 1.0f ||
+        s->studio_rules[2].interval_ms != 100)
       return false;
-    s->studio_rules[0].speed = 6.0f;
+    for (int i = 0; i < 5; ++i)
+      if (!studio_test_click(s, RULE_INCREASE, 0) ||
+          !studio_test_click(s, RULE_INCREASE, 2))
+        return false;
+    return true;
+  case 4:
+    if (s->studio_rules[0].speed != 6.0f ||
+        s->studio_rules[2].interval_ms != 600)
+      return false;
+    /* Temas hedefini Sandık (id=5) yap. */
     s->studio_rules[1].target_id = 5;
-    s->studio_rules[2].interval_ms = 600;
-    return push_key(SDLK_SPACE);
-  case 3: {
-    if (!s->app.playing || s->diag_count != 0)
+    return push_key(SDLK_SPACE) && studio_test_click(s, RULE_DECREASE, 0) &&
+           studio_test_click(s, RULE_INCREASE, 2);
+  case 5: {
+    if (!s->app.playing || s->diag_count != 0 ||
+        s->studio_rules[0].speed != 6.0f ||
+        s->studio_rules[2].interval_ms != 600 ||
+        find_hit(s, RULE_DECREASE, 0, &p) || find_hit(s, RULE_INCREASE, 2, &p))
       return false;
     mt_editor_preview_pause(&s->app.preview);
     const float x0 = s->app.preview.runtime.nodes[6].transform.translation.x;
-    /* 50 adım sola git -> hareket, Sandık'a temasla ses ve 200ms'de sahne
+    /* 50 adım sola git -> hareket, Sandık'a temasla ses ve 600 ms'de sahne
      * geçişi tetiklenmeli. */
     bool moved = false;
     for (int k = 0; k < 50; ++k) {
@@ -84,9 +96,11 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
     if (!moved || s->rule_audio_fires < 1 || s->rule_scene_switches < 1 ||
         SDL_strcmp(s->switched_scene, "restart") != 0)
       return false;
+    printf("rules_play audio_fires=%d scene_switches=%d\n", s->rule_audio_fires,
+           s->rule_scene_switches);
     return push_key(SDLK_SPACE);
   }
-  case 4:
+  case 6:
     /* Şimdi hatalı kuralları ekle: kopuk bağlantı, geçersiz tür, 0 ms döngü. */
     if (s->app.playing)
       return false;
@@ -105,7 +119,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
                      .interval_ms = 0,
                      .payload = "restart"};
     return push_key(SDLK_SPACE);
-  case 5: {
+  case 7: {
     /* 3 hatanın hepsi Tanı günlüğüne düştü ve editör donmadan yanıt veriyor. */
     if (!s->app.playing || s->diag_count != 3 || s->filter != 3)
       return false;
@@ -124,14 +138,15 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       studio_step_rules(s, UINT64_C(16666667), 1, 0);
     return push_key(SDLK_SPACE);
   }
-  case 6:
-    return !s->app.playing && find_hit(s, FILTER, 6, &p) && push_click(p);
-  case 7:
-    return s->filter == 6 && find_hit(s, RULE_CLEAR, 0, &p) && push_click(p);
   case 8:
-    printf("rules_ok audio_fires=%d scene_switches=%d diag_errors=3\n",
-           s->rule_audio_fires, s->rule_scene_switches);
-    return s->studio_rule_count == 0;
+    return !s->app.playing && find_hit(s, FILTER, 6, &p) && push_click(p);
+  case 9:
+    return s->filter == 6 && find_hit(s, RULE_CLEAR, 0, &p) && push_click(p);
+  case 10:
+    if (s->studio_rule_count != 0)
+      return false;
+    puts("rules_ok speed=6 timer_ms=600 diag_errors=3");
+    return true;
   default:
     return false;
   }

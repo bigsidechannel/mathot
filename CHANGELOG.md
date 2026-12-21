@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- Kural sekmesinden hareket hızı ve sahne geçiş süresi değiştirilebilir (#91).
+
 - Kural sekmesinden hedefe temasta 10 puan veren kalıcı kural eklenebilir.
   Dört satır görünür ve uzun listelerde ileri geri gezinilebilir (#90).
 

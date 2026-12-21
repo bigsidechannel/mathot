@@ -531,25 +531,40 @@ static void rule_browser(Studio *s, float w, float y, float height) {
     const char *action = r->effect >= 0 && r->effect <= SR_ACT_ADD_SCORE
                              ? acts[r->effect]
                              : "Geçersiz";
-    char num[12], detail[320];
+    char num[12], detail[320], value[40] = "";
     SDL_snprintf(num, sizeof(num), "%d", i + 1);
     const char *name = rule_node_name(s, r->source_id);
     if (r->trigger == SR_TRIG_COLLIDE)
       SDL_snprintf(detail, sizeof(detail), "%s + %s   %s", name,
                    rule_node_name(s, r->target_id), r->payload);
-    else if (r->trigger == SR_TRIG_TIMER)
-      SDL_snprintf(detail, sizeof(detail), "%u ms   %s", r->interval_ms,
-                   SDL_strcmp(r->payload, "restart") == 0 ? "Yeniden başlat"
-                                                          : r->payload);
-    else
-      SDL_snprintf(detail, sizeof(detail), "%s   %.1f birim/sn", name,
-                   (double)r->speed);
+    else if (r->trigger == SR_TRIG_TIMER) {
+      SDL_strlcpy(detail,
+                  SDL_strcmp(r->payload, "restart") == 0 ? "Yeniden başlat"
+                                                         : r->payload,
+                  sizeof(detail));
+      SDL_snprintf(value, sizeof(value), "%u ms", r->interval_ms);
+    } else {
+      SDL_strlcpy(detail, name, sizeof(detail));
+      if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE)
+        SDL_snprintf(value, sizeof(value), "%.1f birim/sn", (double)r->speed);
+    }
     const float mid = y + 86 + (float)j * 22;
     pill(s, area(14, mid - 10, w - 28, 20), BAR);
     label(s, 23, mid, 0, DIM, num, 24);
     label(s, 54, mid, 0, ACCENT, trigger, 78);
     label(s, 138, mid, 0, LIGHT, action, 92);
-    label(s, 236, mid, 0, LIGHT, detail, w - 260);
+    label(s, 236, mid, 0, LIGHT, detail, w - (value[0] ? 446 : 260));
+    if (value[0]) {
+      label(s, w - 158, mid, 0, LIGHT, value, 102);
+      if (!s->app.playing &&
+          ((r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) ||
+           (r->trigger == SR_TRIG_TIMER && r->effect == SR_ACT_SWITCH_SCENE))) {
+        button(s, area(w - 200, mid - 10, 32, 20), RULE_DECREASE, i, -1, "-",
+               false);
+        button(s, area(w - 50, mid - 10, 32, 20), RULE_INCREASE, i, -1, "+",
+               false);
+      }
+    }
   }
 }
 

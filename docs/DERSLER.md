@@ -1,5 +1,10 @@
 # Tekrarı önleme
 
+- #91 öncesinde hız ve süre testte doğrudan atanıyordu. Kuralları
+  satır düğmeleriyle düzenle. Alt sınırı, oynatmaya geçilirken bekleyen
+  tıklamaları ve yeni süreçteki değerleri ayrı denetle. Başarılı
+  oynatmanın sayaçlarını ikinci oynatmada sıfırlanmadan önce yazdır.
+
 - #90 ile örnek testinin kural dizisine doğrudan puan eklediği, kullanıcının
   ise yalnız geçici zamanlayıcıya erişebildiği görüldü. Kuralı düğmeyle
   ekle, yeni süreçte ilk ve sürekli temas puanlarını karşılaştır. Dördüncü

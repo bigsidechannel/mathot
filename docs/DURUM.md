@@ -6,10 +6,24 @@
 
 [#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
 
-Kural sekmesinden temas puanı eklenebiliyor. Sırada hareket hızını
-ve yeniden başlatma süresini kodsuz ayarlamak, ardından bütün örneği
-yalnız editör işlemleriyle üretmek var. [Onaylı sıra](YOL_HARITASI.md)
-korunuyor.
+Dört kural ve değerleri editörden ayarlanabiliyor. Sırada içe aktarmayı,
+iki nesnenin yerleştirilmesini ve katı engel çizimini de kullanıcı
+işlemleriyle sınamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+
+## Hareket ve süre · [#91](https://github.com/bigsidechannel/mathot/issues/91)
+
+Fedora 45 X11 Release, Vulkan llvmpipe ve sanal sesle
+[değer düğmeleri](../examples/studio/README.md) 960×660 ve 1360×824
+pencerelerde sınandı. Hız 4 → 3, süre 800 → 700 ms değiştirildi.
+Kaydedip yeni süreçte tekrar açınca değerler korundu. Artırıp tekrar
+kaydedilen kural dosyası ilk hâliyle aynı. Oynat sırasında düzenleme
+engellendi. Kaydırınca beşinci satırdaki değişiklik dördüncüyü etkilemedi.
+
+Kural, koruma, kalıcılık, örnek, varlık denetimi, paket ve teslim
+testleri geçti. Eski proje açıldı. Desteklenmeyen sürüm ve yazma hatası
+önceki kaydı bozmadı. Windows sonucu iş kaydında izlenir. Kayıt biçimi
+ve C23 API korundu. Geriye uyumlu editör özelliği bir sonraki küçük
+sürüme biriktirildi. Yayın yapılmadığı için sürüm 1.36.0 kaldı.
 
 ## Ölçek denetimi · #89
 

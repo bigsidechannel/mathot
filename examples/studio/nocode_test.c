@@ -39,14 +39,31 @@ static bool run_playthrough(Studio *s, const char *tag) {
   return true;
 }
 
-/* build args: [0]=proj_dir [1]=red.png [2]=green.png [3]=tone.wav
- * play  args: [0]=proj_dir/project.mtproj */
+static bool example_rules(const Studio *s) {
+  const StudioRule *rules = s->studio_rules;
+  if (s->studio_rule_count != 4 || s->app.rule_count != 0)
+    return false;
+  for (int i = 0; i < 4; ++i)
+    if (rules[i].source_id != 1)
+      return false;
+  return rules[0].trigger == SR_TRIG_INPUT && rules[0].effect == SR_ACT_MOVE &&
+         rules[0].speed == 4.0f && rules[1].trigger == SR_TRIG_COLLIDE &&
+         rules[1].effect == SR_ACT_PLAY_AUDIO && rules[1].target_id == 2 &&
+         SDL_strcmp(rules[1].payload, "assets/tone.wav") == 0 &&
+         rules[2].trigger == SR_TRIG_COLLIDE &&
+         rules[2].effect == SR_ACT_ADD_SCORE && rules[2].target_id == 2 &&
+         rules[3].trigger == SR_TRIG_TIMER &&
+         rules[3].effect == SR_ACT_SWITCH_SCENE &&
+         rules[3].interval_ms == 800 &&
+         SDL_strcmp(rules[3].payload, "restart") == 0;
+}
+
 bool studio_check_nocode(Studio *s, int step, char **args, bool play_only) {
   MtEditorApp *a = &s->app;
   if (play_only) {
     if (step == 0) {
       if (!studio_open_project(s, args[0]) || a->scene.count != 2 ||
-          s->studio_rule_count != 4 || !studio_find(s, "assets/red.png") ||
+          !example_rules(s) || !studio_find(s, "assets/red.png") ||
           !studio_find(s, "assets/green.png") ||
           !studio_find(s, "assets/tone.wav"))
         return false;
@@ -87,39 +104,28 @@ bool studio_check_nocode(Studio *s, int step, char **args, bool play_only) {
     /* Hedefin arkasında katı engel karosu (x=[1,2]) */
     s->tiles.col[4 * MT_EDITOR_TILE_COLS + 9] = 1;
     studio_tiles_sync(s);
-    /* 4 kodsuz kural: hareket, temasla ses, temasla puan, 800ms yeniden başlat
-     */
-    s->studio_rule_count = 0;
-    s->studio_rules[s->studio_rule_count++] =
-        (StudioRule){.trigger = SR_TRIG_INPUT,
-                     .effect = SR_ACT_MOVE,
-                     .source_id = 1,
-                     .speed = 4.0f};
-    StudioRule r_aud = {.trigger = SR_TRIG_COLLIDE,
-                        .effect = SR_ACT_PLAY_AUDIO,
-                        .source_id = 1,
-                        .target_id = 2};
-    SDL_strlcpy(r_aud.payload, "assets/tone.wav", sizeof(r_aud.payload));
-    s->studio_rules[s->studio_rule_count++] = r_aud;
-    StudioRule r_rst = {.trigger = SR_TRIG_TIMER,
-                        .effect = SR_ACT_SWITCH_SCENE,
-                        .source_id = 1,
-                        .interval_ms = 800};
-    SDL_strlcpy(r_rst.payload, "restart", sizeof(r_rst.payload));
-    s->studio_rules[s->studio_rule_count++] = r_rst;
-    return studio_test_click(s, FILTER, 6);
+    return s->studio_rule_count == 0 && studio_test_click(s, FILTER, 6);
   }
   if (step == 1)
-    return s->filter == 6 && studio_test_click(s, RULE_ADD_COLLIDE_SCORE, 0);
+    return s->filter == 6 && studio_test_click(s, RULE_ADD_MOVE, 0) &&
+           studio_test_click(s, RULE_ADD_COLLIDE_AUDIO, 0) &&
+           studio_test_click(s, RULE_ADD_COLLIDE_SCORE, 0) &&
+           studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
   if (step == 2) {
-    const StudioRule *score = &s->studio_rules[3];
-    return s->studio_rule_count == 4 && score->trigger == SR_TRIG_COLLIDE &&
-           score->effect == SR_ACT_ADD_SCORE && score->source_id == 1 &&
-           score->target_id == 2 && a->rule_count == 0 && push_key(SDLK_S);
+    if (s->studio_rule_count != 4 || s->studio_rules[0].speed != 3.0f ||
+        s->studio_rules[3].interval_ms != 200 ||
+        !studio_test_click(s, RULE_INCREASE, 0))
+      return false;
+    for (int i = 0; i < 6; ++i)
+      if (!studio_test_click(s, RULE_INCREASE, 3))
+        return false;
+    return true;
   }
   if (step == 3)
-    return s->opened && !studio_dirty(s) && push_key(SDLK_SPACE);
+    return example_rules(s) && studio_dirty(s) && push_key(SDLK_S);
   if (step == 4)
+    return s->opened && !studio_dirty(s) && push_key(SDLK_SPACE);
+  if (step == 5)
     return run_playthrough(s, "nocode_build") && push_key(SDLK_SPACE);
-  return step == 5 && !a->playing;
+  return step == 6 && !a->playing;
 }

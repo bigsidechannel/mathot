@@ -745,6 +745,32 @@ static void add_contact_rule(Studio *s, StudioEffect effect) {
                effect == SR_ACT_ADD_SCORE ? "+10 puan" : "ses çal");
 }
 
+static void adjust_rule(Studio *s, int index, bool increase) {
+  if (index < 0 || index >= s->studio_rule_count)
+    return;
+  StudioRule *rule = &s->studio_rules[index];
+  if (rule->trigger == SR_TRIG_INPUT && rule->effect == SR_ACT_MOVE) {
+    const float next = rule->speed + (increase ? 1.0f : -1.0f);
+    if (!isfinite(next) || next <= 0 || next == rule->speed) {
+      studio_status(s, "Hız bu yönde 1 birim/sn değiştirilemez.");
+      return;
+    }
+    rule->speed = next;
+    SDL_snprintf(s->app.status, sizeof(s->app.status),
+                 "Hareket hızı %.1f birim/sn", (double)next);
+  } else if (rule->trigger == SR_TRIG_TIMER &&
+             rule->effect == SR_ACT_SWITCH_SCENE) {
+    const uint32_t ms = rule->interval_ms;
+    if (increase ? ms > UINT32_MAX - 100 : ms <= 100) {
+      studio_status(s, "Süre bu yönde 100 ms değiştirilemez.");
+      return;
+    }
+    rule->interval_ms = increase ? ms + 100 : ms - 100;
+    SDL_snprintf(s->app.status, sizeof(s->app.status),
+                 "Sahne geçiş süresi %u ms", rule->interval_ms);
+  }
+}
+
 static void activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
@@ -1014,8 +1040,16 @@ static void activate(Studio *s, Hit h) {
       mt_particles2_burst(s->particles, em, 8, NULL);
     }
     break;
+  case RULE_DECREASE:
+  case RULE_INCREASE:
+    adjust_rule(s, i, h.action == RULE_INCREASE);
+    break;
   case RULE_ADD_MOVE:
-    if (s->studio_rule_count < STUDIO_RULES_MAX && selection(s)) {
+    if (!selection(s))
+      studio_status(s, "Hareket için önce bir nesne seçin.");
+    else if (s->studio_rule_count >= STUDIO_RULES_MAX)
+      studio_status(s, "Proje kuralı sınırına ulaşıldı.");
+    else {
       s->studio_rules[s->studio_rule_count++] =
           (StudioRule){.trigger = SR_TRIG_INPUT,
                        .effect = SR_ACT_MOVE,
@@ -1032,7 +1066,9 @@ static void activate(Studio *s, Hit h) {
     add_contact_rule(s, SR_ACT_ADD_SCORE);
     break;
   case RULE_ADD_TIMER_SCENE:
-    if (s->studio_rule_count < STUDIO_RULES_MAX) {
+    if (s->studio_rule_count >= STUDIO_RULES_MAX)
+      studio_status(s, "Proje kuralı sınırına ulaşıldı.");
+    else {
       StudioRule r = {.trigger = SR_TRIG_TIMER,
                       .effect = SR_ACT_SWITCH_SCENE,
                       .source_id = selection(s) ? selection(s)->id : 0,
@@ -1577,7 +1613,7 @@ int main(int argc, char **argv) {
   const bool nocode_play =
       argc == 3 && strcmp(argv[1], "--test-nocode-play") == 0;
   const bool nocode_test = nocode_build || nocode_play;
-  const int nocode_steps = nocode_play ? 3 : 6;
+  const int nocode_steps = nocode_play ? 3 : 7;
   int recovery_mode = 0;
   if (argc == 3 && strcmp(argv[1], "--test-recovery-prep") == 0)
     recovery_mode = 1;
@@ -1789,7 +1825,7 @@ int main(int argc, char **argv) {
       ok = studio_check_rules(&s, frames, argv[2]);
       if (!ok)
         SDL_SetError("Kural adımı %d başarısız", frames);
-      if (++frames == 9)
+      if (++frames == 11)
         break;
     }
     if (persist_test && ok) {
@@ -1913,7 +1949,8 @@ int main(int argc, char **argv) {
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
-      (fx_test && frames < (fx_reload ? 4 : 8)) || (rules_test && frames < 9) ||
+      (fx_test && frames < (fx_reload ? 4 : 8)) ||
+      (rules_test && frames < 11) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||

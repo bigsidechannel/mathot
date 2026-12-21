@@ -66,8 +66,9 @@ oynatıcı 16.666.667 ns kullanır. Sabit adım testi için paket dizininde
 `./mathot-player --project "/tam/yol/Kodsuz Örnek" --smoke-frames 60 --test-right`
 çalıştır. Test sağ yönü doğrudan verir ve ilk nesnenin konumunu izler.
 Teslim testi aynı örneği editörde oluşturup yeni süreçte açar. İki nesne,
-engel ve üç kural koddan atanır. Temas puanı için editörde Kural
-sekmesine ve ekleme düğmesine SDL tıklamaları gönderilir. Beklenen en büyük X 0,500, son X
+engel ve içe aktarma test kodundan hazırlanır. Dört kuralın oluşturulması,
+hız ve süre ayarı için Kural sekmesindeki düğmelere SDL tıklamaları
+gönderilir. Beklenen en büyük X 0,500, son X
 −1,700, ses olayı 1, puan 10 ve yeniden başlatma 1. Ses sayacı fiziksel
 çıkışı ölçmez. Görsel kurulum [#86](https://github.com/bigsidechannel/mathot/issues/86)
 kapsamında ayrıca doğrulanacak.
@@ -407,6 +408,11 @@ Hedef, sahnedeki seçili nesne dışındaki son nesnedir. Listede kaynak
 ve hedef adlarını kontrol et. Nesne veya hedef yoksa yeni temas kuralı
 oluşturulmaz. Dört satırdan uzun listelerde okları veya tekerleği kullan.
 **+ Hareket** yön tuşlarına, **+ Yeniden Başlat** zamanlayıcıya bağlıdır.
+Hareket satırındaki **−** ve **+** düğmeleri hızı 1 birim/sn, sahne
+satırındakiler süreyi 100 ms değiştirir. Başlangıç değerleri 3 birim/sn
+ve 200 ms. Örnekteki 4 birim/sn ve 800 ms için ilk satırda bir kez,
+son satırda altı kez **+** düğmesine bas. Değer sıfıra veya altına
+inemez. Oynat sırasında değerler görünür, düğmeler durdurunca geri gelir.
 
 Kurallar adım başına 64 tetikleme
 bütçesiyle çalışır ve sürümlü `<sahne>.rules` (`mathot-rules-v1`, FNV-1a)
@@ -417,7 +423,11 @@ geçersiz tür ve sıfır süreli sonsuz döngü `Tanı` sekmesine raporlanır.
 python3 scripts/studyo-kurallar.py build-gpu/mathot-editor
 ```
 
-[Kural testi](rules_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
+[Kural testi](rules_test.c) alt sınırı, oynatma sırasında bekleyen
+tıklamaları ve değişen değerleri sınar. Örnek sahnedeki Sandık hedefi
+ve hatalı kurallar test tarafından atanır.
+
+Önceki kural denetimi Fedora 45 X11 üzerinde RTX 5070 Laptop ve
 llvmpipe ile geçti: girdiyle hareket, `Sandık` ile temasla WAV
 tetikleme (`SDL_AUDIO_DRIVER=dummy`), `600 ms` sonunda `restart` sahne
 geçişi ve 3 hatalı kuralın (`Kopuk`, `Geçersiz`, `döngü`) editörü
