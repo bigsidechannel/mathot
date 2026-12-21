@@ -11,6 +11,15 @@ engellendiğinde sahne, karo ve animasyon dosyaları değişti. Vazgeç
 sonrası yeni süreçte yeni kare göründü. Sırada tüm dosyaların önceki
 baytlarını koruma ve hedefe taşıma hatasını sınama var.
 
+## Üretim hedefleri · [#96](https://github.com/bigsidechannel/mathot/issues/96)
+
+[Geçiş planı](EDITOR_HEDEFLERI.md) sekiz aşamayı ve koşullu 3B
+deneylerini tanımlar. Öncelik #95. Varlık rafındaki ipucu ile sekmelerin
+çakışması [#97](https://github.com/bigsidechannel/mathot/issues/97)
+ile izleniyor. #54 komut satırından paketlemeyi doğruladı. Editörden
+tek işlemle paketleme ve #73 dış kullanıcı oturumu açık. Plan değişikliği
+çalışma zamanını etkilemediği için [sürüm](SURUMLER.md) 1.36.0 kaldı.
+
 ## Animasyon ve efekt kaydı · [#94](https://github.com/bigsidechannel/mathot/issues/94)
 
 Önceki kod [koruma testinde](../examples/studio/README.md#kaydedilmemiş-değişiklik-koruması)
@@ -21,7 +30,10 @@ ayrı yazma hataları ve tekrar kayıt geçti. Yeni süreçte kare sırası,
 süre, döngü, ömür, ses ve hizalar korundu. Yan dosyasız proje
 varsayılanlarla açıldı. Oynatıcı dokuz bozuk örneği reddetti.
 18 animasyon örneği, ses aygıtsız yükleme, 40 çekirdek testi ve
-iki platformun paket denetimleri geçti. 1.x C23 API ve biçimler
+iki platformun paket denetimleri geçti. 0c3dc37 için Windows 10 sanal
+makinesinde llvmpipe ve sanal sesle `studyo-windows.cmd` çıkışı 0,
+[CI 8/8](https://github.com/bigsidechannel/mathot/actions/runs/50820516005)
+geçti. Fiziksel GPU ve hoparlör sınanmadı. 1.x C23 API ve biçimler
 korundu. [Yama düzeyindeki değişiklik](SURUMLER.md) sonraki yayına
 biriktirildi. Sürüm 1.36.0 kaldı.
 

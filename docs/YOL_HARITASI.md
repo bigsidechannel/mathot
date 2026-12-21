@@ -4,6 +4,10 @@
 
 ## Görsel 2D editör
 
+[Üretim hedefleri ve kabul deneyleri](EDITOR_HEDEFLERI.md) aşağıdaki
+sırayı kullanıcı işlemlerine ayırır. [#96](https://github.com/bigsidechannel/mathot/issues/96)
+aşamalar arasındaki kanıtları izler.
+
 ### Onaylanan geliştirme sırası · 20 Aralık 2026
 
 1. Hataları gider, veriyi koru ve yinelenen kodu azalt.
@@ -35,9 +39,9 @@ bulunması aşamanın tamamlandığını göstermez.
 
 ## İki sahneli örnekten sonra
 
-[#73 kullanıcı denemesi](https://github.com/bigsidechannel/mathot/issues/73)
-sonrasında [#74–#83 önerileri](UZUN_VADELI_PLAN.md) içinden doğrulanmış
-üretim sorunlarına göre seçim yapılır. Bu işler sürüme bağlanmadı.
+[#73](https://github.com/bigsidechannel/mathot/issues/73) teknik denemeyle
+kapandı. Dış kullanıcı oturumu henüz yapılmadı. [#74–#83](UZUN_VADELI_PLAN.md)
+teknik çalışmalarının masaüstündeki karşılığı kullanıcı işlemiyle doğrulanır.
 
 ## Geçmiş yol haritaları
 

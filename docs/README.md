@@ -9,6 +9,7 @@
 | Ürünün yönü ve karar sınırları neler? | [Ürün vizyonu](VIZYON.md) |
 | Geçmiş sürümler nerede sınandı? | [Doğrulama geçmişi](DOGRULAMA_GECMISI.md) |
 | Editör hedefleri ve koşullu öneriler neler? | [Görsel editör planı](EDITOR_PLANI.md) ve [Uzun vadeli plan](UZUN_VADELI_PLAN.md) |
+| Editörden oyun teslimine ve 3B araçlara nasıl ilerlenir? | [Üretim hedefleri ve deneyler](EDITOR_HEDEFLERI.md) |
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
 | Modüller nasıl ayrılır? | [Mimari](MIMARI.md) |
 | SDL3 kaynağı nasıl doğrulanır? | [Dış bağımlılıklar](../third_party/README.md) |

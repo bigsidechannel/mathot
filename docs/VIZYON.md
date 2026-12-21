@@ -17,6 +17,13 @@ Bu örnekteki bir eylem yalnızca hazır demoya gömülü kodla çalışıyorsa
 o eylemi düzenleme hedefi hâlâ açıktır. [Bugünkü sınırlar](DURUM.md)
 ile [hedefin kabul ölçütleri](EDITOR_PLANI.md) ayrı izlenir.
 
+## Uzun vadeli yön
+
+[Editör hedefleri](EDITOR_HEDEFLERI.md) aynı projede içerik üretme,
+sahne düzenleme, davranış kurma, hata ayıklama ve bağımsız oyun
+teslimini bir araya getirir. İlk ölçü, yeni kullanıcının iki sahneli
+2D görevini tamamlamasıdır. 3B deneyleri bu akışı koruyarak ilerler.
+
 ## Öncelik sırası
 
 1. **Veriyi koru.** Başarısız kayıt, bozuk girdi veya yanlış proje
@@ -43,10 +50,9 @@ Yeni bir panel eklemek ancak kullanıcı işlemini iyileştiriyorsa önceliklidi
 | Sürümlü proje ve sahne, göreli yollar | [Biçim ve kayıt](../src/editor/README.md). Yeni biçimde eski okuyucu, yedek ve dönüş yolunu karara bağla. |
 | Oyun ayrı depoda | [Tasarım](TASLAK.md). Motor örneklerinde bağımsız test varlıkları kullan. |
 
-Mimariyi kullanıcı belirler. #51 davranış düzenleme modelini, #57 sonraki
-ürün yönünü ele alır. Mevcut 3B modülleri ve kural API'si korunur.
-Bunların varlığı 3B editör veya belirli bir görsel programlama modeli
-seçildiği anlamına gelmez. Yeni kararı ilgili işte ve mimari belgesinde
+Mimariyi kullanıcı belirler. #51 ile olay ve eylem listesi, #57 ile
+2D üretim araçları seçildi. Mevcut 3B modülleri ve kural API'si korunur.
+3B editörün veri modeli henüz seçilmedi. Yeni kararı ilgili işte ve mimari belgesinde
 tarih, gerekçe, değerlendirilen seçenekler, uyumluluk etkisi, doğrulama ve
 geri dönüş ölçütüyle kaydet. Eski kararın yerini alan kayda bağlantı ver.
 

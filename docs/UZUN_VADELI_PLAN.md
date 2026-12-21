@@ -2,7 +2,14 @@
 
 [Ürün vizyonu](VIZYON.md) · [Güncel iş](DURUM.md) · [Temel sıra](EDITOR_PLANI.md)
 
-## Mevcut dönem · Tek bir oyunu baştan sona üretmek
+## Güncel yön
+
+[Üretim hedefleri](EDITOR_HEDEFLERI.md) onaylı sırayı, mevcut deneyleri
+ve sonraki kararları ayırır. #57 ile 2D üretim araçları seçildi.
+ECS, eklentiler ve 3B editör mimarisi için aşağıdaki seçenekler
+koşulludur. Geçmiş deneyler yeni bir mimari seçimi yapmaz.
+
+## İlk hedef · Tek bir oyunu baştan sona üretmek
 
 İlk altı aşama #38–#57 ile izlenir. [Proje bütünlüğü ve teslim](https://github.com/bigsidechannel/mathot/milestone/27)
 aynı hedefi destekler. Aşağıdaki sıra mevcut işlerin kabul ölçütlerini
@@ -22,7 +29,7 @@ korur. Her satırın bağlantısında kullanıcı işlemi ve hata deneyi yer al�
 #57 kararına taşı. Veri kaybında yeni özellik eklemeyi ertele ve önce
 kaybı tekrar üreten kontrolü kur.
 
-## #57 kararında değerlendirilecek yönler
+## #57 kararında değerlendirilen yönler
 
 Öncelik önerisi 2D üretim araçlarıdır. Aşağıdaki deneyler bir yönü
 seçmeye yardımcı olur. Her deneyden önce karşılaştırılacak örnek,
@@ -36,11 +43,10 @@ yeni mimari veya sürüm takvimi kesinleşmez.
 | 3B editör | Mevcut ağ çizicisiyle bir modeli seçme, taşıma ve yeniden açma maliyetini ölç. | Gerçek kullanım ihtiyacı yoksa veya 2D kayıt ve dağıtım geriliyorsa. |
 | Eklentiler | İki farklı aracın ihtiyaç duyduğu ortak işlemleri ve sürüm sınırını çıkar. | Tek bir kullanım varsa veya bir araç hatası projeyi bozabiliyorsa. |
 
-## Koşullu dönem · 2D üretim araçları seçilirse
+## #57 ile seçilen 2D üretim araçları
 
-#68–#73 birer öneridir. #57 sonucu ve ilgili hedefin onayı gerekir.
-Bunlar bağımsız bir sürüm sözü taşımaz. Farklı yön seçilirse gerekçeyi
-kaydet ve uygulanmayacak kayıtları tamamlandı olarak işaretleme.
+#68–#73 kapandı. #73 kapsamında teknik hazırlık ve iki platformun paket
+kontrolü kaydedildi. Dış kullanıcı oturumu açık bir kanıt eksikliğidir.
 
 | Öneri | Önkoşul | Son kontrol |
 |---|---|---|
@@ -55,11 +61,11 @@ kaydet ve uygulanmayacak kayıtları tamamlandı olarak işaretleme.
 ve performans farklarını sırala. En çok tekrarlanan engel için küçük
 bir deney ve bırakma ölçütü öner. Sonraki dönemi bu sonuçla belirle.
 
-## #73 sonrası · Üretim sorunlarına göre seçilecek hedefler
+## #73 sonrası · Teknik çalışmalar
 
-Bu on öneri birbirinden bağımsızdır. Her bağlantıda beş ayrı kabul
-maddesi bulunur. Numaralar öncelik belirtmez. #73 tamamlanmadan ve
-kullanıcı ilgili hedefi seçmeden uygulama başlamaz.
+#74–#83 kapandı. Aşağıdaki deneylerin hangi kısmının gerçek editör
+işleminde kullanılabildiği ilgili kaydın kanıtından doğrulanır.
+Numaralar öncelik belirtmez.
 
 | Hedef | İlk deney | Son kontrol |
 |---|---|---|

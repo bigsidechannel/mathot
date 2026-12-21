@@ -5,7 +5,9 @@ ve Linux ile Windows üzerinde editöre ihtiyaç duymadan çalıştırmak.
 [Masaüstü prototipi](../examples/editor.c) C23 ve Vulkan kullanır.
 
 [Güncel iş](DURUM.md) ve [destek hedefleri](UZUN_VADELI_PLAN.md)
-temel planla birlikte izlenir. #51 ve #57 yeni kullanıcı kararı gerektirir.
+temel planla birlikte izlenir. #51 ile olay ve eylem listesi, #57 ile
+2D üretim araçları seçildi. Sonraki [üretim hedefleri](EDITOR_HEDEFLERI.md)
+bu planın kabul ölçütlerini korur.
 [Her kabul maddesinin kanıtı](GELISTIRME.md) ayrı kaydedilir.
 
 Aşağıdaki sıra bağımlılıkları ve önerilen teslim sırasını birlikte gösterir.
