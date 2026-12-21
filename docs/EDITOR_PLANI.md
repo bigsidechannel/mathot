@@ -213,11 +213,14 @@ ve sonsuz döngüde editörün donmadan tanı üretmesini doğruladı.
 
 ### [#53 · Boş projeden kod yazmadan oynanabilir örnek üret](https://github.com/bigsidechannel/mathot/issues/53) (tamamlandı)
 
-[Kodsuz örnek kontrolü](../scripts/studyo-ornek.py) kendi test
-varlıklarıyla boş projeden hareket, katı engel, hedefe ulaşma (ses/puan)
-ve yeniden başlatma içeren 2D örneği kurdu; yeni süreçte `.mtproj` ile
-açılınca aynı akış (`max_x=0.500 final_x=-1.700 audio=1 score=10
-restarts=1`) doğrulandı.
+[Kodsuz örnek kontrolü](../scripts/studyo-ornek.py) boş projeye iki PNG
+ve bir WAV bırakır. Nesneler, katı engel, hareket, temasla ses ve puan
+ile yeniden başlatma [editör işlemleriyle](../examples/studio/README.md)
+kurulur. Kaydetme ve yeni süreçte açma sonrasında
+[#86 karşılaştırması](https://github.com/bigsidechannel/mathot/issues/86)
+iki hızda ve iki farklı kare düzeninde Linux ve Windows üzerinde geçti.
+[Teslim kaydı](DURUM.md) hangi girdilerin testten geldiğini ve sınırları
+açıklar.
 
 Önce [#52](https://github.com/bigsidechannel/mathot/issues/52) tamamlanır.
 

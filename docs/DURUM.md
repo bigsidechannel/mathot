@@ -4,11 +4,39 @@
 
 ## Sıradaki iş
 
-[#86 Proje kurallarının önizleme ve bağımsız oyunda eşliği](https://github.com/bigsidechannel/mathot/issues/86)
+[#93 Kaydedilmemiş karo ve çarpışma düzenlemelerini koru](https://github.com/bigsidechannel/mathot/issues/93)
 
-Gerçek zamanlı yavaş sunum farkı düzeltildi. Sırada aynı commit için
-Windows, Linux ve CI sonuçlarını iş kaydında birleştirip her kabul
-maddesini denetlemek var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+7592bcd ile yalnız bir engel boyanıp pencere kapatıldığında uyarı
+çıkmadı. 960×660 ve 1360×824 pencerelerde yeni süreçte hücre boştu.
+Sırada katmanları kayıt karşılaştırmasına ekleyip geri alma, vazgeçme
+ve yazma hatasını sınamak var. [Onaylı sıra](YOL_HARITASI.md) korunuyor.
+
+## Kodsuz örneğin teslimi · [#86](https://github.com/bigsidechannel/mathot/issues/86)
+
+7592bcd, Release, Fedora 45 X11 ve Windows 10 19044 sanal makine,
+Vulkan llvmpipe, sanal ses. [Boş projeden kurulum](../examples/studio/README.md)
+komut satırından başladı. SDL olaylarıyla içe aktarma, sürükleme,
+özellikler, engel, dört kural, kaydetme ve Oynat geçti. Dosyalar
+yeniden açıldı. Durdurma tasarımı korudu. Aynı yön ve süreler testten
+verildiğinde önizleme ve bağımsız oyunun 60 sabit ve 40 değişken süreli
+karesi karşılaştırıldı. Her iki düzende 60 oyun adımı işlendi.
+
+| Hız | En büyük X | Son X | Ses olayı | Puan | Yeniden başlatma |
+|---|---|---|---|---|---|
+| 4 birim/sn | 0,500 | −1,700 | 1 | 10 | 1 |
+| 1 birim/sn | −1,717 | −2,300 | 0 | 0 | 1 |
+
+Windows 10 sanal makinesinde `studyo-windows.cmd` dört karşılaştırmayı
+geçti, çıkış 0. Gerçek sağ okla 1250 ms denemesinde ilk temasın 800 ms
+sonrasındaki yeniden başlatmadan önce gerçekleşmesine göre 10 veya 20
+puan gözlendi. Düşük hızda ikisi de 0 puandı. Elle verilen girdiler
+kare düzeyinde eşzamanlanmadı. Fiziksel GPU ve hoparlör sınanmadı.
+[Çekirdek CI](https://github.com/bigsidechannel/mathot/actions/runs/50733300213)
+ve [Windows paket denetimi](https://github.com/bigsidechannel/mathot/actions/runs/50733303866)
+aynı commit için geçti. Bu sonuç güncel kaynak derlemesine ait.
+Yayımlanmış 1.36.0 Linux Apps arşivinde oynatıcı eksik. Kayıt koruması
+üzerinde çalışma sürüyor. Geriye uyumlu editör özellikleri sonraki
+küçük sürüm için [biriktiriliyor](SURUMLER.md).
 
 ## Oyun zamanı · [#92](https://github.com/bigsidechannel/mathot/issues/92)
 
@@ -22,7 +50,7 @@ gerçek sağ ok denemesi normal ve yavaş sunumda iki uygulamada da hız
 Testten verilen sürelerle 60 ve 40 görüntü karesi sonunda 60 oyun adımı
 eşleşti. 20 turda çok uzun bekleme altı adımla sınırlandı. Duraklatma,
 tek adım, durdurma, tekrar başlatma ve teslim denetimi geçti. Windows
-sonucu iş kaydında izlenir. C23 API ve proje biçimi korunuyor. Zamanlama
+sonucu yukarıdaki teslim kaydında. C23 API ve proje biçimi korunuyor. Zamanlama
 düzeltmesi yama düzeyinde. Ayrı yayın yapılmadığı için sürüm 1.36.0 kaldı.
 
 ## Oynat döngüsünde karşılaştırma · #86

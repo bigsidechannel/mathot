@@ -507,8 +507,9 @@ python3 scripts/studyo-ornek.py build-gpu/mathot-editor
 oluşturulan projeleri dosya dosya karşılaştırır. İki projeyi de yeni
 süreçte açar. Durdurma sonrasında sahneyi, kuralları ve engeli kontrol
 eder. Fedora 45 X11 Release, llvmpipe ve sanal sesle iki boyut geçti.
-Windows sonuçlarını [iş kaydında](https://github.com/bigsidechannel/mathot/issues/86)
-izleyebilirsin.
+Windows 10 sanal makinesinde 1360×824 ile iki hızın yeniden açma ve
+oynatma denetimleri geçti. [Teslim kaydı](../../docs/DURUM.md) ilgili
+commit ve platform sınırlarını içerir.
 
 ## Bağımsız oyun paketi kontrolü
 
