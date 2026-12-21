@@ -197,6 +197,15 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     pill(s, hr, FIELD);
     label(s, hr.x + 12, hr.y + 14, 1, GOLD, hud, 96);
   }
+  if (draw_grid_and_sel && !a->playing && s->box_selecting) {
+    const float x0 = fminf(s->box_start.x, s->mouse.x);
+    const float y0 = fminf(s->box_start.y, s->mouse.y);
+    const float x1 = fmaxf(s->box_start.x, s->mouse.x);
+    const float y1 = fmaxf(s->box_start.y, s->mouse.y);
+    const MtVec2 bp[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    for (int i = 0; i < 4; ++i)
+      stroke(s, bp[i], bp[(i + 1) % 4], 2, ACCENT);
+  }
   if (draw_grid_and_sel && !a->playing) {
     for (size_t k = 0; k < scene->count; ++k) {
       if (k == a->selected || !scene->nodes[k].visible ||

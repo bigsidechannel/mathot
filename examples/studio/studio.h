@@ -258,6 +258,8 @@ typedef struct {
   bool browser_hint_visible;
   uint64_t multi_sel[STUDIO_SEL_MAX];
   int multi_sel_count;
+  bool box_selecting;
+  MtVec2 box_start;
   uint64_t locked_ids[STUDIO_SEL_MAX];
   int locked_count;
   StudioPrefabRef prefab_refs[STUDIO_PREFAB_REFS_MAX];
@@ -405,4 +407,5 @@ bool studio_check_reorder(Studio *s, int step, char **args, bool reload);
 bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload);
 bool studio_check_rebind(Studio *s, int step, char **args, bool reload);
 bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload);
+bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload);
 #endif

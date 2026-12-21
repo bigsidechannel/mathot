@@ -6,9 +6,28 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#119 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
+#95, #97–#120 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
 yeni 2D üretim ve kararlılık hedefleri var.
+
+## Kutuyla çoklu seçim, fareyle toplu sürükleme ve Alt+L/Alt+T hizalama · [#120](https://github.com/bigsidechannel/mathot/issues/120)
+
+Tuvalde boş alandan sol tuşla sürükleyerek kutuyla çoklu seçim
+(`studio_sel_box` ve seçim dikdörtgeni çizimi), çoklu seçili bir nesneyi
+fareyle sürüklerken tüm seçili (kilitli olmayan) nesnelerin tek geçmiş
+adımında birlikte taşınması ve `Alt+L` (sol kenar) / `Alt+T` (üst kenar)
+hizalama kısayolları (`studio_align_selected`, tek geri alma adımı)
+eklendi. Oynatma sırasında tüm bu işlemler engellenir.
+
+Fedora 45 X11 (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-hizala.py` (`marquee_align_ok box=2 drag=2 align_l=1
+align_t=1 undo=1 redo=1 | marquee_align_reopen_ok aligned=1
+locked_intact=1`), `studyo-coklu-islem.py`, `studyo-coklu.py`,
+`studyo-panel.py`, `studyo-kisayol.py` ve 43/43 CTest geçti.
+`scripts/studyo-windows.cmd` güncellendi; Windows VM, fiziksel GPU ve
+fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API ve
+`mathot-scene-v1` biçimi korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.39.0` kaldı.
 
 ## Kural satırında kaynak nesne değiştirme · [#119](https://github.com/bigsidechannel/mathot/issues/119)
 

@@ -142,6 +142,7 @@ okunur. Başlatıcı uygulama verilerini paket dizininden yükler.
 | 1, 2, 3 ve G | Seç, karo çiz, çarpışma alanı çiz ve hizalamayı değiştir |
 | N, Delete, Z, Y | Nesne ekle, sil (çoklu seçimde toplu sil), geri al, yinele |
 | Ctrl+A, Shift+Tık, Shift+Ok | Tüm görünürleri seç, çoklu seçime ekle/çıkar, seçilileri taşı |
+| Boş alandan sürükle, Alt+L / Alt+T | Kutuyla çoklu seç, seçilileri sola veya üste hizala |
 | Boşluk, P, . , B | Oynat/durdur, duraklat/sürdür, tek adım, puan kuralı ekle |
 | S, L, E | Kaydet, diskten aç, varlık listesini yaz |
 

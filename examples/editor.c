@@ -1396,6 +1396,21 @@ static void delete_selected_nodes(Studio *s) {
                removed);
 }
 
+static void align_selected_cmd(Studio *s, int mode) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında hizalama yapılamaz.");
+    return;
+  }
+  if (s->multi_sel_count < 2) {
+    studio_status(s, "Hizalamak için en az 2 nesne seçin.");
+    return;
+  }
+  if (studio_align_selected(s, mode)) {
+    studio_status(s, mode == 0 ? "Seçili nesneler sola hizalandı (Alt+L)."
+                               : "Seçili nesneler üste hizalandı (Alt+T).");
+  }
+}
+
 static void move_rule_up(Studio *s, int index) {
   if (index <= 0 || index >= s->studio_rule_count)
     return;
@@ -1852,10 +1867,31 @@ static void press(Studio *s) {
     }
     return;
   }
+  if (s->multi_sel_count > 1 && !s->app.playing) {
+    mt_editor_app_click(&s->app, s->mouse);
+    if (selection(s) && studio_is_selected(s, selection(s)->id)) {
+      s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
+      return;
+    }
+    studio_sel_clear(s);
+    if (!selection(s)) {
+      s->box_selecting = true;
+      s->box_start = s->mouse;
+      s->app.dragging = false;
+      return;
+    }
+    s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
+    return;
+  }
   studio_sel_clear(s);
   mt_editor_app_click(&s->app, s->mouse);
-  if (selection(s))
+  if (selection(s)) {
     s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
+  } else if (!s->app.playing) {
+    s->box_selecting = true;
+    s->box_start = s->mouse;
+    s->app.dragging = false;
+  }
 }
 
 static void move(Studio *s, MtVec2 delta) {
@@ -1902,17 +1938,50 @@ static void move(Studio *s, MtVec2 delta) {
     if (a->tool != MT_ETOOL_SELECT) {
       if (tile_paint_cell(s, world(s)))
         s->gesture = 2;
-    } else if (n) {
+    } else if (n && !studio_is_locked(s, n->id)) {
       MtVec2 pos = mt_vec2_add(world(s), s->grab);
       if (a->grid_snap)
         mt_editor_snap_grid(pos, a->grid_size, &pos);
-      n->transform.translation = pos;
+      if (s->multi_sel_count > 1 && studio_is_selected(s, n->id)) {
+        const MtVec2 shift = mt_vec2_sub(pos, n->transform.translation);
+        for (size_t k = 0; k < a->scene.count; ++k) {
+          MtEditorNode *m = &a->scene.nodes[k];
+          if (!m->visible || studio_is_locked(s, m->id) ||
+              !studio_is_selected(s, m->id))
+            continue;
+          m->transform.translation =
+              mt_vec2_add(m->transform.translation, shift);
+        }
+      } else {
+        n->transform.translation = pos;
+      }
       s->gesture = 1;
     }
   }
 }
 
 static void release(Studio *s) {
+  if (s->box_selecting) {
+    s->box_selecting = false;
+    if (fabsf(s->mouse.x - s->box_start.x) >= 4.0f ||
+        fabsf(s->mouse.y - s->box_start.y) >= 4.0f) {
+      const MtRect box = {s->box_start.x, s->box_start.y,
+                          s->mouse.x - s->box_start.x,
+                          s->mouse.y - s->box_start.y};
+      const int cnt = studio_sel_box(s, box, false);
+      if (cnt > 0) {
+        for (size_t j = 0; j < s->app.scene.count; ++j) {
+          if (s->app.scene.nodes[j].id == s->multi_sel[0]) {
+            s->app.selected = j;
+            break;
+          }
+        }
+        SDL_snprintf(s->app.status, sizeof(s->app.status),
+                     "%d nesne kutuyla seçildi.", cnt);
+      }
+    }
+    return;
+  }
   if (s->drag_split != 0) {
     s->drag_split = 0;
     if (s->layout_cfg_path[0])
@@ -2119,7 +2188,14 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     command(s, MT_ECMD_SAVE_SCENE);
     break;
   case SDLK_L:
-    command(s, MT_ECMD_LOAD_SCENE);
+    if (mods & SDL_KMOD_ALT)
+      align_selected_cmd(s, 0);
+    else
+      command(s, MT_ECMD_LOAD_SCENE);
+    break;
+  case SDLK_T:
+    if (mods & SDL_KMOD_ALT)
+      align_selected_cmd(s, 1);
     break;
   case SDLK_E:
     command(s, MT_ECMD_EXPORT_MANIFEST);
@@ -2625,6 +2701,11 @@ int main(int argc, char **argv) {
   const bool multi_ops_test =
       multi_ops_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-multi-ops") == 0);
+  const bool marquee_align_reopen =
+      argc == 3 && strcmp(argv[1], "--test-marquee-align-reopen") == 0;
+  const bool marquee_align_test =
+      marquee_align_reopen ||
+      (argc == 3 && strcmp(argv[1], "--test-marquee-align") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2666,10 +2747,10 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok &&
-        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
-         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
-         quick_keys_reopen || rebind_reopen || multi_ops_reopen))
+    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
+               export_game_test || multi_scene_reopen || duplicate_reopen ||
+               reorder_reopen || quick_keys_reopen || rebind_reopen ||
+               multi_ops_reopen || marquee_align_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2979,6 +3060,15 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (marquee_align_test && ok) {
+      const int lim = marquee_align_reopen ? 1 : 10;
+      ok = studio_check_marquee_align(&s, frames, argv + 2,
+                                      marquee_align_reopen);
+      if (!ok)
+        SDL_SetError("Kutu/hizalama adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -3021,6 +3111,7 @@ int main(int argc, char **argv) {
       (quick_keys_test && frames < (quick_keys_reopen ? 1 : 11)) ||
       (rebind_test && frames < (rebind_reopen ? 1 : 7)) ||
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
+      (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

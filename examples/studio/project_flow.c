@@ -762,3 +762,122 @@ bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload) {
+  if (reload) {
+    if (step == 0) {
+      if (s->app.scene.count != 4)
+        return false;
+      const MtEditorNode *n = s->app.scene.nodes;
+      if (fabsf(n[0].transform.translation.x - n[1].transform.translation.x) >
+              0.02f ||
+          fabsf(n[0].transform.translation.y - n[1].transform.translation.y) >
+              0.02f ||
+          fabsf(n[2].transform.translation.x - 2.5f) > 0.02f)
+        return false;
+      puts("marquee_align_reopen_ok aligned=1 locked_intact=1");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0: {
+    if (!studio_new_project(s, args[0], "KutuHizala"))
+      return false;
+    s->app.grid_snap = false;
+    s->app.camera.position = (MtVec2){0.0f, 0.0f};
+    s->app.camera.zoom = 100.0f;
+    MtEditorNode nodes[4] = {
+        {.id = 1,
+         .parent_id = 0,
+         .visible = true,
+         .transform = {.translation = {-1.0f, 0.0f}, .scale = {1.0f, 1.0f}}},
+        {.id = 2,
+         .parent_id = 0,
+         .visible = true,
+         .transform = {.translation = {0.5f, 1.0f}, .scale = {1.0f, 1.0f}}},
+        {.id = 3,
+         .parent_id = 0,
+         .visible = true,
+         .transform = {.translation = {2.5f, 0.0f}, .scale = {1.0f, 1.0f}}},
+        {.id = 4,
+         .parent_id = 0,
+         .visible = false,
+         .transform = {.translation = {0.0f, 0.5f}, .scale = {1.0f, 1.0f}}},
+    };
+    const char *names[4] = {"A", "B", "Kilitli", "Gizli"};
+    for (int i = 0; i < 4; ++i) {
+      SDL_strlcpy(nodes[i].name, names[i], sizeof(nodes[i].name));
+      SDL_strlcpy(nodes[i].asset, "sprites/player.png", sizeof(nodes[i].asset));
+      if (mt_editor_scene_add(&s->app.scene, nodes[i]) != MT_SUCCESS)
+        return false;
+    }
+    s->app.next_id = 5;
+    s->app.selected = SIZE_MAX;
+    studio_set_locked(s, 3, true);
+    if (mt_editor_history_push(s->app.history, &s->app.scene, 0U) != MT_SUCCESS)
+      return false;
+    MtVec2 p0 = {0}, p1 = {0};
+    if (!studio_test_world_point(s, (MtVec2){-2.0f, 2.0f}, &p0) ||
+        !studio_test_world_point(s, (MtVec2){3.0f, -1.0f}, &p1))
+      return false;
+    return studio_test_drag(p0, p1, SDL_BUTTON_LEFT);
+  }
+  case 1: {
+    if (s->multi_sel_count != 2 || !studio_is_selected(s, 1) ||
+        !studio_is_selected(s, 2) || studio_is_selected(s, 3) ||
+        studio_is_selected(s, 4))
+      return false;
+    MtVec2 a0 = {0}, a1 = {0};
+    if (!studio_test_world_point(s, (MtVec2){-1.0f, 0.0f}, &a0) ||
+        !studio_test_world_point(s, (MtVec2){-0.5f, 0.0f}, &a1))
+      return false;
+    return studio_test_drag(a0, a1, SDL_BUTTON_LEFT);
+  }
+  case 2:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x + 0.5f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.0f) > 0.05f ||
+        fabsf(s->app.scene.nodes[2].transform.translation.x - 2.5f) > 0.02f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 3:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x + 1.0f) > 0.02f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 0.5f) > 0.02f)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 4:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x + 0.5f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.0f) > 0.05f)
+      return false;
+    return send_mod_key(SDLK_L, SDL_KMOD_ALT);
+  case 5:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x -
+              s->app.scene.nodes[1].transform.translation.x) > 0.02f)
+      return false;
+    return send_mod_key(SDLK_T, SDL_KMOD_ALT);
+  case 6:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.y -
+              s->app.scene.nodes[1].transform.translation.y) > 0.02f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 7:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.y - 0.0f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.y - 1.0f) > 0.05f)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 8:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.y -
+              s->app.scene.nodes[1].transform.translation.y) > 0.02f)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 9:
+    if (studio_dirty(s))
+      return false;
+    puts("marquee_align_ok box=2 drag=2 align_l=1 align_t=1 undo=1 redo=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

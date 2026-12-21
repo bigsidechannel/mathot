@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Tuvalde boş alandan sürükleyerek kutuyla çoklu seçim, çoklu seçili
+  nesneleri fareyle birlikte sürükleme ve `Alt+L` (sol) / `Alt+T` (üst)
+  hizalama kısayolları (`Z`/`Y` geri alma ve kaydetme uyumlu) eklendi (#120).
+
 - `Kural` sekmesinde hareket ve temas satırlarına kaynak nesneyi doğrudan
   değiştiren `Kaynak` (`RULE_NEXT_SOURCE`) düğmesi (`RULE_UNDO` geri alma
   ve eksik kaynak onarımı uyumlu) eklendi (#119).
