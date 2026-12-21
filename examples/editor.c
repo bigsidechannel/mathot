@@ -1005,6 +1005,33 @@ static void adjust_rule(Studio *s, int index, bool increase) {
   }
 }
 
+static void cycle_rule_source(Studio *s, int index) {
+  if (index < 0 || index >= s->studio_rule_count)
+    return;
+  StudioRule *rule = &s->studio_rules[index];
+  if (rule->trigger == SR_TRIG_TIMER)
+    return;
+  const MtEditorScene *sc = &s->app.scene;
+  size_t cur = sc->count;
+  for (size_t k = 0; k < sc->count; ++k)
+    if (sc->nodes[k].id == rule->source_id)
+      cur = k;
+  for (size_t step = 1; step <= sc->count; ++step) {
+    const size_t cand =
+        (cur == sc->count ? step - 1 : (cur + step) % sc->count);
+    const MtEditorNode *n = &sc->nodes[cand];
+    if (n->id != rule->source_id &&
+        (rule->trigger != SR_TRIG_COLLIDE || n->id != rule->target_id)) {
+      rule_hist_push(s);
+      rule->source_id = n->id;
+      SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural kaynağı: %s",
+                   n->name);
+      return;
+    }
+  }
+  studio_status(s, "Başka kaynak nesne yok.");
+}
+
 static void cycle_rule_target(Studio *s, int index) {
   if (index < 0 || index >= s->studio_rule_count)
     return;
@@ -1652,6 +1679,9 @@ static void activate(Studio *s, Hit h) {
   case RULE_DECREASE:
   case RULE_INCREASE:
     adjust_rule(s, i, h.action == RULE_INCREASE);
+    break;
+  case RULE_NEXT_SOURCE:
+    cycle_rule_source(s, i);
     break;
   case RULE_NEXT_TARGET:
     cycle_rule_target(s, i);
@@ -2769,7 +2799,7 @@ int main(int argc, char **argv) {
       ok = studio_check_rules(&s, frames, argv[2]);
       if (!ok)
         SDL_SetError("Kural adımı %d başarısız", frames);
-      if (++frames == 17)
+      if (++frames == 19)
         break;
     }
     if (persist_test && ok) {
@@ -2972,7 +3002,7 @@ int main(int argc, char **argv) {
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) ||
-      (rules_test && frames < 17) ||
+      (rules_test && frames < 19) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||

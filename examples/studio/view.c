@@ -699,14 +699,16 @@ static void rule_browser(Studio *s, float w, float y, float height) {
         (r->trigger == SR_TRIG_TIMER && r->effect == SR_ACT_SWITCH_SCENE);
     const bool has_scene =
         r->trigger == SR_TRIG_TIMER && r->effect == SR_ACT_SWITCH_SCENE;
+    const bool has_source =
+        r->trigger == SR_TRIG_INPUT || r->trigger == SR_TRIG_COLLIDE;
     const bool has_target = r->trigger == SR_TRIG_COLLIDE;
     const bool has_audio =
         r->trigger == SR_TRIG_COLLIDE && r->effect == SR_ACT_PLAY_AUDIO;
-    const float detail_w = has_scene    ? w - 572.0f
-                           : value[0]   ? w - 506.0f
-                           : has_audio  ? w - 446.0f
-                           : has_target ? w - 382.0f
-                                        : w - 320.0f;
+    const float detail_w = (has_scene || (value[0] && has_source)) ? w - 572.0f
+                           : value[0]                              ? w - 506.0f
+                           : has_audio                             ? w - 512.0f
+                           : has_target                            ? w - 446.0f
+                                                                   : w - 320.0f;
     pill(s, area(14, mid - 10, w - 28, 20), BAR);
     label(s, 23, mid, 0, DIM, num, 24);
     label(s, 54, mid, 0, ACCENT, trigger, 78);
@@ -718,6 +720,9 @@ static void rule_browser(Studio *s, float w, float y, float height) {
       if (editable && has_scene)
         button(s, area(w - 326, mid - 10, 60, 20), RULE_NEXT_SCENE, i, -1,
                "Sahne", false);
+      else if (editable && has_source)
+        button(s, area(w - 326, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
+               "Kaynak", false);
       if (editable && has_step) {
         button(s, area(w - 260, mid - 10, 32, 20), RULE_DECREASE, i, -1, "-",
                false);
@@ -726,11 +731,15 @@ static void rule_browser(Studio *s, float w, float y, float height) {
       }
     } else if (editable && has_target) {
       if (has_audio) {
+        button(s, area(w - 270, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
+               "Kaynak", false);
         button(s, area(w - 204, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
                "Hedef", false);
         button(s, area(w - 138, mid - 10, 60, 20), RULE_NEXT_AUDIO, i, -1,
                "Ses", false);
       } else {
+        button(s, area(w - 204, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
+               "Kaynak", false);
         button(s, area(w - 138, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
                "Hedef", false);
       }

@@ -171,8 +171,18 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
     return !s->app.playing && studio_test_click(s, FILTER, 6);
   case 15:
     return s->filter == 6 && s->non_color_error_drawn &&
-           studio_test_click(s, RULE_CLEAR, 0);
+           s->studio_rules[0].source_id == 9999 &&
+           studio_test_click(s, RULE_NEXT_SOURCE, 0);
   case 16:
+    if (s->studio_rules[0].source_id == 9999 ||
+        s->studio_rules[0].source_id == 0)
+      return false;
+    return studio_test_click(s, RULE_UNDO, 0);
+  case 17:
+    if (s->studio_rules[0].source_id != 9999)
+      return false;
+    return studio_test_click(s, RULE_CLEAR, 0);
+  case 18:
     if (s->studio_rule_count != 0)
       return false;
     puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "

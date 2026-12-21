@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- `Kural` sekmesinde hareket ve temas satırlarına kaynak nesneyi doğrudan
+  değiştiren `Kaynak` (`RULE_NEXT_SOURCE`) düğmesi (`RULE_UNDO` geri alma
+  ve eksik kaynak onarımı uyumlu) eklendi (#119).
+
 - Gerçek editörde `Ctrl+A` ve `Shift+Tık` ile çoklu nesne seçimi,
   sahne ağacı ve tuvalde çoklu seçim vurgusu, `Shift+Ok` ile tek adımda
   toplu taşıma ve `Delete` ile tek adımda toplu silme (`Ctrl+Z`/`Ctrl+Y`

@@ -6,9 +6,26 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#118 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
+#95, #97–#119 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
 yeni 2D üretim ve kararlılık hedefleri var.
+
+## Kural satırında kaynak nesne değiştirme · [#119](https://github.com/bigsidechannel/mathot/issues/119)
+
+`Kural` sekmesinde hareket ve temas satırlarına `Kaynak`
+(`RULE_NEXT_SOURCE`) düğmesi eklendi. Kullanıcı kaynak nesnesi silinmiş
+(`[!] Eksik kaynak:`) veya başka karaktere atanmak istenen bir kuralı
+doğrudan satırdan geçerli bir nesneye bağlayabilir (temas kuralında
+kaynak hedefle çakışmaz). Değişiklik 16 adımlı `RULE_UNDO` geçmişine
+yazılır, `studio_dirty` tetikler ve oynatma sırasında engellenir.
+
+Fedora 45 X11 + başsız Mutter Wayland (Vulkan `llvmpipe`, sanal ses)
+üzerinde `scripts/studyo-kurallar.py` (5/5 tekrar, kopuk kaynak onarımı
+ve `RULE_UNDO` geri alma), `scripts/studyo-raf.py` (4/4: `1×`/`2×` ×
+`1360×824`/`960×660`, `overlap=0`) ve 43/43 CTest geçti. Windows VM,
+fiziksel GPU ve fiziksel hoparlör bu adımda sınanmadı. 1.x C23 API ve
+`mathot-rules-v1` biçimi korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.39.0` kaldı.
 
 ## Gerçek editörde çoklu seçim, toplu taşıma ve toplu silme · [#118](https://github.com/bigsidechannel/mathot/issues/118)
 
