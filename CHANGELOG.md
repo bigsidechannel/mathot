@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Editörde `F1` kısayoluyla tuval sağ üst köşesinde canlı kare süresi
+  (ms), FPS ve nesne/varlık/kural sayısını gösteren performans HUD'u
+  (oynatmada da çalışır, tasarımı değiştirmez) eklendi (#124).
+
 ## 1.40.0 — 2026-12-21
 
 Geriye uyumlu 2D editör çoklu seçim, kutu seçimi, toplu sürükleme,

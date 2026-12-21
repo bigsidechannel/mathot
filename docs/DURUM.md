@@ -6,13 +6,38 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#123 tamamlandı ve [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
-(`2c6c67b`, `check.yml` `50883128538` 8/8, `windows-gpu.yml` `50884890430` 2/2,
-Linux Release `studyo-teslim.py` `delivery_ok` ve Windows 10 VM
-`WINDOWS_PROJECT_OK`) 6 arşiv + `SHA256SUMS` ile Latest olarak
-yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı oturumu
-(katılımcı bekler), fiziksel GPU/hoparlör testi ve yeni 3B editör veri
-modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı gerektirir).
+#95, #97–#124 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
+Latest olarak yayımlandı ve fiziksel NVIDIA GeForce RTX 5070 Laptop GPU
+üzerinde doğrulandı. Kalan açık sınırlar: #73 dış insan kullanıcı oturumu
+(katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni 3B editör
+veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı gerektirir).
+
+## Editörde F1 canlı performans HUD göstergesi ve fiziksel NVIDIA GPU doğrulaması · [#124](https://github.com/bigsidechannel/mathot/issues/124)
+
+`F1` kısayoluyla tuvalin sağ üst köşesinde canlı kare süresi (ms), FPS
+ve sahne nesne/varlık/kural sayısını gösteren performans HUD'u eklendi.
+Gösterge oynatma sırasında da açılıp kapatılabilir, sahne verisini
+değiştirmez ve `studio_dirty` tetiklemez.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (sürücü `620.85.02`, Vulkan `1.4.357`) ve sanal
+sesle:
+- `scripts/studyo-perf-hud.py`: `perf_hud_ok toggle=1 play=1 clean=1`
+  (hem NVIDIA hem Mesa `llvmpipe` üzerinde geçti).
+- `scripts/studyo-performans.py`: `nodes=8` (`open=0.06ms`,
+  `select=0.0001ms`, `save=0.06ms`, `p50=6.96ms`, `p95=13.36ms`,
+  `rss=192.1MB`), `nodes=256` (`open=0.17ms`, `select=0.0014ms`,
+  `save=0.10ms`, `p50=6.97ms`, `p95=13.14ms`, `rss=193.4MB`).
+- `studyo-coklu-islem.py`, `studyo-hizala.py`, `studyo-kilit.py`,
+  `studyo-duzen.py`, `studyo-kurallar.py`, `studyo-yeniden-bagla.py`,
+  `studyo-paketle-editor.py` ve `studyo-teslim.py` (`delivery_ok
+  linux_app=mathot-1.40.0-Apps-Linux-x86_64.tar.gz nocode=matched
+  two_scales=ok`) geçti; 44/44 CTest geçti.
+
+`scripts/studyo-windows.cmd` güncellendi; Windows fiziksel GPU ve
+fiziksel hoparlör sınanmadı. 1.x C23 API ve dosya biçimleri korundu;
+[geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.40.0` kaldı.
 
 ## Windows 10 VM doğrulaması · `ee1e0b8` (#118–#122)
 

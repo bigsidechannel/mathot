@@ -926,3 +926,36 @@ bool studio_check_lock_node(Studio *s, int step, char **args) {
     return false;
   }
 }
+
+bool studio_check_perf_hud(Studio *s, int step) {
+  switch (step) {
+  case 0:
+    if (s->show_perf_hud || s->perf_hud_drawn)
+      return false;
+    return studio_test_key(SDLK_F1);
+  case 1:
+    if (!s->show_perf_hud || !s->perf_hud_drawn || studio_dirty(s))
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 2:
+    if (!s->app.playing || !s->show_perf_hud || !s->perf_hud_drawn)
+      return false;
+    return studio_test_key(SDLK_F1);
+  case 3:
+    if (!s->app.playing || s->show_perf_hud || s->perf_hud_drawn)
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 4:
+    if (s->app.playing || s->show_perf_hud || studio_dirty(s))
+      return false;
+    return studio_test_key(SDLK_F1);
+  case 5:
+    if (!s->show_perf_hud || !s->perf_hud_drawn || studio_dirty(s))
+      return false;
+    puts("perf_hud_ok toggle=1 play=1 clean=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

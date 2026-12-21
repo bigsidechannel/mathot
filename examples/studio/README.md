@@ -146,6 +146,7 @@ okunur. Başlatıcı uygulama verilerini paket dizininden yükler.
 | Boş alandan sürükle, Alt+L / Alt+T | Kutuyla çoklu seç, seçilileri sola veya üste hizala |
 | Ctrl+L | Seçili nesneyi kilitle / kilidini aç |
 | F8, F9/F10/F11, F12 | Düzeni sıfırla, panelleri gizle/göster, sol/sağ panelleri takas et |
+| F1 | Canlı performans ve sahne istatistik göstergesini (HUD) aç/kapa |
 | Boşluk, P, . , B | Oynat/durdur, duraklat/sürdür, tek adım, puan kuralı ekle |
 | S, L, E | Kaydet, diskten aç, varlık listesini yaz |
 

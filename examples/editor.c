@@ -2296,6 +2296,12 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
               : s->app.scene.count - 1;
     }
     break;
+  case SDLK_F1:
+    s->show_perf_hud = !s->show_perf_hud;
+    studio_status(s, s->show_perf_hud
+                         ? "Performans göstergesi açıldı (F1)."
+                         : "Performans göstergesi kapatıldı (F1).");
+    break;
   case SDLK_F2:
     if (!s->app.playing && selection(s)) {
       s->picking_parent = false;
@@ -2752,6 +2758,8 @@ int main(int argc, char **argv) {
       (argc == 3 && strcmp(argv[1], "--test-marquee-align") == 0);
   const bool lock_node_test =
       argc == 3 && strcmp(argv[1], "--test-lock-node") == 0;
+  const bool perf_hud_test =
+      argc == 2 && strcmp(argv[1], "--test-perf-hud") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2816,6 +2824,10 @@ int main(int argc, char **argv) {
     uint64_t now = mt_time_ns();
     uint64_t elapsed_ns = now > last ? now - last : 0;
     float dt = fminf(.05f, fmaxf(.001f, (float)elapsed_ns * 1e-9f));
+    const float frame_ms = (float)elapsed_ns * 1e-6f;
+    s.perf_frame_ms = s.perf_frame_ms > 0.0f
+                          ? (s.perf_frame_ms * 0.85f + frame_ms * 0.15f)
+                          : frame_ms;
     last = now;
     if (test) {
       if (frames == 1)
@@ -3122,6 +3134,13 @@ int main(int argc, char **argv) {
       if (++frames == 7)
         break;
     }
+    if (perf_hud_test && ok) {
+      ok = studio_check_perf_hud(&s, frames);
+      if (!ok)
+        SDL_SetError("Performans HUD adımı %d başarısız", frames);
+      if (++frames == 6)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -3165,7 +3184,8 @@ int main(int argc, char **argv) {
       (rebind_test && frames < (rebind_reopen ? 1 : 7)) ||
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
-      (lock_node_test && frames < 7) || (test && frames < 5))
+      (lock_node_test && frames < 7) || (perf_hud_test && frames < 6) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

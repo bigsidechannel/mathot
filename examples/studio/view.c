@@ -238,12 +238,29 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
       box(s, area(roundf(p[i].x) - 3, roundf(p[i].y) - 3, 6, 6), ACCENT);
     }
   }
+  if (draw_grid_and_sel && s->show_perf_hud && v.width >= 260.0f &&
+      v.height >= 70.0f) {
+    const float ms = fmaxf(0.1f, s->perf_frame_ms);
+    const float fps = fminf(999.0f, 1000.0f / ms);
+    char line1[64], line2[64];
+    SDL_snprintf(line1, sizeof(line1), "%.1f ms · %.0f FPS", (double)ms,
+                 (double)fps);
+    SDL_snprintf(line2, sizeof(line2), "Nesne:%zu Varlık:%d Kural:%d",
+                 scene->count, s->count, s->studio_rule_count);
+    const MtRect pr = area(v.x + v.width - 248.0f, v.y + 12.0f, 236.0f, 44.0f);
+    pill(s, pr, FIELD);
+    border(s, pr, ACCENT);
+    label(s, pr.x + 10.0f, pr.y + 14.0f, 1, ACCENT, line1, 216.0f);
+    label(s, pr.x + 10.0f, pr.y + 32.0f, 0, LIGHT, line2, 216.0f);
+    s->perf_hud_drawn = true;
+  }
 }
 
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect v) {
   s->hit_count = 0;
   s->focus_visible = false;
   s->non_color_error_drawn = false;
+  s->perf_hud_drawn = false;
   s->ok = true;
   viewport_scene(s, scene, v, false);
   return s->ok;
@@ -1006,6 +1023,7 @@ bool studio_draw(Studio *s) {
   s->hit_count = 0;
   s->focus_visible = false;
   s->non_color_error_drawn = false;
+  s->perf_hud_drawn = false;
   s->ok = true;
   MtEditorScene *scene =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;

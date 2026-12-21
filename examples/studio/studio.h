@@ -255,6 +255,8 @@ typedef struct {
   char export_base_override[1024];
   MtRect focus_rect;
   bool focus_visible, non_color_error_drawn;
+  bool show_perf_hud, perf_hud_drawn;
+  float perf_frame_ms;
   MtRect browser_hint_rect;
   bool browser_hint_visible;
   uint64_t multi_sel[STUDIO_SEL_MAX];
@@ -410,4 +412,5 @@ bool studio_check_rebind(Studio *s, int step, char **args, bool reload);
 bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload);
 bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload);
 bool studio_check_lock_node(Studio *s, int step, char **args);
+bool studio_check_perf_hud(Studio *s, int step);
 #endif
