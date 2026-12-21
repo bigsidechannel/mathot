@@ -2,6 +2,22 @@
 
 ## Yayımlanmamış
 
+## 1.41.0 — 2026-12-22
+
+Geriye uyumlu 2D editör performans HUD'u (`F1`), Prefab kaydetme,
+yerleştirme, iki sahneli paylaşım/yayım ve atomik `.prefabs` kaydı,
+seçime odaklama (`Shift+F`) ve canlı kural izleyici (`F4` / `İzle`)
+eklendiği için 1.x sözleşmesine göre orta sürüm artırıldı. 1.x C23
+genel API ve tüm dosya biçimleri korundu.
+
+Doğrulanan ortamlar: Fedora 45 (X11 + başsız Mutter Wayland 1×/2×,
+fiziksel NVIDIA GeForce RTX 5070 Laptop GPU `620.85.02` + Mesa `llvmpipe`,
+sanal ses, 70/70 CTest), Windows Server 2022 (`windows-gpu.yml`, Mesa
+`llvmpipe`, sanal ses, `studyo-windows.cmd` -> `WINDOWS_PROJECT_OK`) ve
+GitHub Actions (`ubuntu-24.04` + `windows-2022`, debug/release/asan/ubsan/clang-tidy).
+Açık sınırlar: fiziksel Windows GPU/hoparlör, dış insan kullanıcı oturumu
+(#73) ve yeni 3B editör veri modeli/mimarisi kararı kullanıcı girdisi bekler.
+
 - İki sahneli Prefab paylaşımı (`main.mtscene` + `scene2.mtscene`), boş
   sahnede/seçimsiz durumda Özellikler panelinden `+Prefab` ve `Yay`
   erişimi ile kopuk prefab yayımında `Tanı` sekmesinin otomatik açılıp
