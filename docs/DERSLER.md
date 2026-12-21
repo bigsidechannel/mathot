@@ -1,5 +1,14 @@
 # Tekrarı önleme
 
+- #128 sırasında `<sahne>.prefabs` yan dosyası `examples/editor.c` içinde
+  `studio_save_bundle` dışında ve dönüş değeri yoksayılarak yazıldığı,
+  `studio_prefab_refs_save` sabit `.tmp` kullandığı ve `studio_edit_hash`
+  `prefab_refs` alanlarını kapsamadığı için `.prefabs` yazım engelinde
+  `.mtscene` güncellenmiş kalıyordu. `.prefabs` 6. atomik paket dosyası
+  olarak `studio_save_bundle` içine, `prefab_refs` de `studio_edit_hash`
+  içine alındı; `scripts/studyo-prefab-ui.py` (`atomic=1`) `.prefabs`
+  dizin engeliyle geri almayı sınar.
+
 - #97 sırasında varlık rafındaki PNG/WAV bırakma ipucu sabit `x=508`
   konumuna çizildiği için `Efekt` (`x=501`) ve `Kural` (`x=569`)
   sekmelerinin üzerine biniyordu; dar pencerede gizlemek ise keşfedilebilirliği

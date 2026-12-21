@@ -1064,15 +1064,40 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
     if (!s->app.playing || s->app.scene.count != 3)
       return false;
     return studio_test_key(SDLK_SPACE);
-  case 9:
+  case 9: {
     if (s->app.playing)
       return false;
+    /* .prefabs yazımını dizinle engelle -> atomik geri alma doğrulanır */
+    char block[1120];
+    if (SDL_snprintf(block, sizeof(block), "%s.prefabs", s->scene_path) >=
+            (int)sizeof(block) ||
+        !SDL_CreateDirectory(block))
+      return false;
     return studio_test_key(SDLK_S);
-  case 10:
+  }
+  case 10: {
+    if (!studio_dirty(s))
+      return false;
+    MtEditorScene disk = {0};
+    mt_editor_scene_init(&disk);
+    const bool intact =
+        mt_editor_scene_load(s->scene_path, &disk) == MT_SUCCESS &&
+        disk.count == 0;
+    mt_editor_scene_free(&disk);
+    if (!intact)
+      return false;
+    char block[1120];
+    if (SDL_snprintf(block, sizeof(block), "%s.prefabs", s->scene_path) >=
+            (int)sizeof(block) ||
+        !SDL_RemovePath(block))
+      return false;
+    return studio_test_key(SDLK_S);
+  }
+  case 11:
     if (studio_dirty(s) || s->app.scene.count != 3 || s->prefab_ref_count != 2)
       return false;
     puts("prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 "
-         "redo=1");
+         "redo=1 atomic=1");
     fflush(stdout);
     return true;
   default:

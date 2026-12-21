@@ -640,15 +640,6 @@ static bool save_current(Studio *s) {
     return false;
   }
   s->opened = true;
-  if (s->has_project) {
-    char ppath[1100];
-    const bool has_existing = SDL_snprintf(ppath, sizeof(ppath), "%s.prefabs",
-                                           target) < (int)sizeof(ppath) &&
-                              SDL_GetPathInfo(ppath, NULL);
-    if (s->prefab_ref_count > 0 || has_existing)
-      (void)studio_prefab_refs_save(s->prefab_refs, s->prefab_ref_count,
-                                    target);
-  }
   mark_clean(s);
   if (s->has_project)
     studio_autosave_discard(s);
@@ -3396,7 +3387,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (prefab_ui_test && ok) {
-      const int lim = prefab_ui_reopen ? 5 : 11;
+      const int lim = prefab_ui_reopen ? 5 : 12;
       ok = studio_check_prefab_ui(&s, frames, argv + 2, prefab_ui_reopen);
       if (!ok)
         SDL_SetError("Prefab arayüz adımı %d başarısız", frames);
@@ -3447,7 +3438,7 @@ int main(int argc, char **argv) {
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
       (lock_node_test && frames < 7) || (perf_hud_test && frames < 6) ||
-      (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 11)) ||
+      (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

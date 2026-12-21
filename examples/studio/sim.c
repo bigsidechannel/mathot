@@ -61,6 +61,14 @@ uint64_t studio_edit_hash(const Studio *s) {
     h = hash_bytes(h, &r->interval_ms, sizeof(r->interval_ms));
     h = hash_bytes(h, r->payload, SDL_strlen(r->payload) + 1);
   }
+  /* Prefab bağlantıları ve yerel farklılık maskeleri (.prefabs). */
+  h = hash_bytes(h, &s->prefab_ref_count, sizeof(s->prefab_ref_count));
+  for (int i = 0; i < s->prefab_ref_count; ++i) {
+    const StudioPrefabRef *ref = &s->prefab_refs[i];
+    h = hash_bytes(h, &ref->node_id, sizeof(ref->node_id));
+    h = hash_bytes(h, &ref->override_mask, sizeof(ref->override_mask));
+    h = hash_bytes(h, ref->prefab_path, SDL_strlen(ref->prefab_path) + 1);
+  }
   return h;
 }
 
@@ -458,26 +466,45 @@ bool studio_rules_save(const StudioRule *rules, int count,
   return finish_side(&out, write_rules_fp(rules, count, out.fp));
 }
 
-/* Beş sahne dosyasını önce ayrı geçici yollara yazar, ardından hedefe taşır.
- * Taşımada hata oluşursa taşınan dosyalar yedekten geri alınır. */
+static bool write_prefab_refs_fp(const StudioPrefabRef *refs, int count,
+                                 FILE *fp) {
+  if (!refs || !fp || count < 0 || count > STUDIO_PREFAB_REFS_MAX)
+    return false;
+  if (fprintf(fp, "mathot-prefab-refs-v1\n") < 0)
+    return false;
+  for (int i = 0; i < count; ++i) {
+    if (fprintf(fp, "ref|%llu|%u|%s\n", (unsigned long long)refs[i].node_id,
+                refs[i].override_mask, refs[i].prefab_path) < 0)
+      return false;
+  }
+  return true;
+}
+
+/* Sahne dosyalarını (ve varsa .prefabs yan dosyasını) önce ayrı geçici
+ * yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
+ * dosyalar yedekten geri alınır. */
 StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
   if (!s || !scene_path || !scene_path[0])
     return STUDIO_SAVE_FAILED;
-  static const char *const suffixes[5] = {"", ".tiles", ".rules", ".anim",
-                                          ".fx"};
-  char dst[5][1100];
-  char stage[5][1128];
-  char bak[5][1128];
-  bool staged[5] = {false};
-  bool had_orig[5] = {false};
-  bool backed_up[5] = {false};
-  bool committed[5] = {false};
+  static const char *const suffixes[6] = {"",      ".tiles", ".rules",
+                                          ".anim", ".fx",    ".prefabs"};
+  char dst[6][1100];
+  char stage[6][1128];
+  char bak[6][1128];
+  bool staged[6] = {false};
+  bool had_orig[6] = {false};
+  bool backed_up[6] = {false};
+  bool committed[6] = {false};
 
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 6; ++i) {
     if (SDL_snprintf(dst[i], sizeof(dst[i]), "%s%s", scene_path, suffixes[i]) >=
         (int)sizeof(dst[i]))
       return STUDIO_SAVE_FAILED;
   }
+  const bool include_prefabs =
+      s->has_project &&
+      (s->prefab_ref_count > 0 || SDL_GetPathInfo(dst[5], NULL));
+  const int file_count = include_prefabs ? 6 : 5;
 
   /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
   bool stage_ok =
@@ -486,7 +513,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
   if (stage_ok)
     staged[0] = true;
 
-  for (int i = 1; stage_ok && i < 5; ++i) {
+  for (int i = 1; stage_ok && i < file_count; ++i) {
     FILE *fp = NULL;
     if (!reserve_stage_file(dst[i], stage[i], sizeof(stage[i]), &fp)) {
       stage_ok = false;
@@ -500,8 +527,10 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = write_rules_fp(s->studio_rules, s->studio_rule_count, fp);
     else if (i == 3)
       written = write_anim_fp(&s->timeline, fp);
-    else
+    else if (i == 4)
       written = write_fx_fp(&s->fx, fp);
+    else
+      written = write_prefab_refs_fp(s->prefab_refs, s->prefab_ref_count, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)
@@ -509,7 +538,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
   }
 
   if (!stage_ok) {
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < file_count; ++i)
       if (staged[i])
         (void)SDL_RemovePath(stage[i]);
     return STUDIO_SAVE_FAILED;
@@ -517,7 +546,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
 
   /* 2. Hedefe taşıma: mevcut dosyaları yedekleyip yenilerini yerleştir. */
   bool commit_ok = true;
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < file_count; ++i) {
     SDL_PathInfo info;
     const bool exists = SDL_GetPathInfo(dst[i], &info);
     if (exists && info.type != SDL_PATHTYPE_FILE) {
@@ -546,19 +575,19 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
   }
 
   if (commit_ok) {
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < file_count; ++i)
       if (backed_up[i])
         (void)SDL_RemovePath(bak[i]);
     return STUDIO_SAVE_OK;
   }
 
   /* 3. Geri alma: taşınmamış geçicileri sil, önceki dosyaları geri koy. */
-  for (int i = 0; i < 5; ++i)
+  for (int i = 0; i < file_count; ++i)
     if (staged[i])
       (void)SDL_RemovePath(stage[i]);
 
   bool rollback_ok = true;
-  for (int i = 4; i >= 0; --i) {
+  for (int i = file_count - 1; i >= 0; --i) {
     if (!committed[i] && !backed_up[i])
       continue;
     if (s->save_fail_rollback == i + 1) {
@@ -1029,26 +1058,11 @@ bool studio_prefab_load(StudioPrefab *pf, const char *path) {
 
 bool studio_prefab_refs_save(const StudioPrefabRef *refs, int count,
                              const char *scene_path) {
-  if (!refs || count < 0 || count > STUDIO_PREFAB_REFS_MAX || !scene_path ||
-      !scene_path[0])
+  SideWriter out = {0};
+  if (!refs || count < 0 || count > STUDIO_PREFAB_REFS_MAX ||
+      !begin_side(&out, scene_path, ".prefabs"))
     return false;
-  char path[1100], tmp[1110];
-  if (SDL_snprintf(path, sizeof(path), "%s.prefabs", scene_path) >=
-          (int)sizeof(path) ||
-      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
-    return false;
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
-    return false;
-  fprintf(fp, "mathot-prefab-refs-v1\n");
-  for (int i = 0; i < count; ++i)
-    fprintf(fp, "ref|%llu|%u|%s\n", (unsigned long long)refs[i].node_id,
-            refs[i].override_mask, refs[i].prefab_path);
-  const bool ok =
-      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
-  if (!ok)
-    (void)remove(tmp);
-  return ok;
+  return finish_side(&out, write_prefab_refs_fp(refs, count, out.fp));
 }
 
 int studio_prefab_refs_load(StudioPrefabRef *refs, int cap,

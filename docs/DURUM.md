@@ -6,11 +6,32 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#127 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
+#95, #97–#128 tamamlandı; [`v1.40.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.40.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## .prefabs yan dosyasının atomik pakete ve kirli durum özetine katılması · [#128](https://github.com/bigsidechannel/mathot/issues/128)
+
+#126 ile eklenen `<sahne>.prefabs` yan dosyası `studio_save_bundle`
+içine 6. atomik dosya olarak alındı (açık projede prefab bağlantısı varsa
+veya mevcut `.prefabs` dosyası bulunuyorsa); `studio_prefab_refs_save`
+tekil çağrılarda da `wbx` geçici dosya yolunu (`begin_side`/`finish_side`)
+kullanacak biçimde düzeltildi ve `prefab_refs` (`node_id`, `override_mask`,
+`prefab_path`) `studio_edit_hash` özetine eklendi.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-prefab-ui.py` (`prefab_ui_ok
+saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1 |
+prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1`),
+`scripts/studyo-prefab.py`, `scripts/studyo-koruma.py` ve 42/42 çekirdek
+CTest geçti (`renderer.present` pencere yöneticisi küçültme adımı ayrı
+sınanmadı). `scripts/studyo-windows.cmd` güncellendi; Windows VM, fiziksel
+Windows GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API ve
+dosya biçimleri korundu; [yama düzeyindeki düzeltme](SURUMLER.md) sonraki
+yayına biriktirildi, sürüm `1.40.0` kaldı.
 
 ## Seçili nesneye kamera odaklama (Shift+F) · [#127](https://github.com/bigsidechannel/mathot/issues/127)
 

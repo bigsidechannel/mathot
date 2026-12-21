@@ -123,7 +123,7 @@ if errorlevel 1 goto fail
 findstr /x /l /c:"perf_hud_ok toggle=1 play=1 clean=1" "%run%\perf-hud.log" || goto fail
 mathot-editor.exe --test-prefab-ui "%run%\prefab-ui" >"%run%\prefab-ui.log" 2>&1
 if errorlevel 1 goto fail
-findstr /x /l /c:"prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1" "%run%\prefab-ui.log" || goto fail
+findstr /x /l /c:"prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1" "%run%\prefab-ui.log" || goto fail
 mathot-editor.exe --test-prefab-ui-reopen "%run%\prefab-ui\project.mtproj" >"%run%\prefab-ui-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1" "%run%\prefab-ui-reopen.log" || goto fail

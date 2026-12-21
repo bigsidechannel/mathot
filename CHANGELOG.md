@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Editör kaydında `<sahne>.prefabs` yan dosyası `studio_save_bundle`
+  atomik paketine (6. dosya) ve `studio_edit_hash` kirli durum özetine
+  alındı; yazım engelinde önceki sahne dosyalarının geri alınması
+  doğrulandı (#128).
+
 - Editörde `Shift+F` kısayoluyla kamerayı tek veya çoklu seçili nesneye
   odaklama (uygun yakınlaştırmayla, oynatmada da çalışır ve tasarımı
   değiştirmez; `F` tüm sahneyi sıfırlamayı korur) eklendi (#127).

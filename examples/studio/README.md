@@ -457,11 +457,12 @@ karşılaştırmayı sınar. Temizleme sonrasında `.rules.tmp` yolunu bir
 dizinle engeller.
 
 #95 ile beş sahne dosyası (`.mtscene`, `.tiles`, `.rules`, `.anim`, `.fx`)
+ve #128 ile açık projede prefab bağlantısı varsa `.prefabs` yan dosyası
 `studio_save_bundle` üzerinden iki aşamalı kaydedilir: önce tümü hedefe
 dokunmadan ayrı geçici dosyalara (`wbx`, başka çalışmaya ait mevcut `.tmp`
-dosyalarına dokunmadan) yazılır; hazırlık 5/5 geçince mevcut hedefler
+dosyalarına dokunmadan) yazılır; hazırlık geçince mevcut hedefler
 benzersiz `.bak` yollarına yedeklenip yeni dosyalar `SDL_RenamePath` ile
-yerleştirilir. Hazırlıkta veya taşımada hata oluşursa önceki beş dosya
+yerleştirilir. Hazırlıkta veya taşımada hata oluşursa önceki dosyalar
 bayt bayt korunur, başlangıçta bulunmayan yan dosyalar silinir ve düzenleme
 kirli (`dirty`) kalır. Geri alma da başarısız olursa kurtarılabilir `.bak`
 kopyaları silinmeden bırakılır ve durum çubuğunda bildirilir.
