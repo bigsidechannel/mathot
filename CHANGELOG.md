@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- `Kural` sekmesinde eksik kaynak, eksik hedef veya eksik WAV dosyası
+  olan satırlarda renk dışı `[!]` uyarısı gösterilir (#114).
+
 ## 1.38.0 — 2026-12-21
 
 Geriye uyumlu 2D editör üretim kısayolları ve iki sahneli bağımsız

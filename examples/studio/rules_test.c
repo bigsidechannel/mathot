@@ -170,7 +170,8 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
   case 14:
     return !s->app.playing && studio_test_click(s, FILTER, 6);
   case 15:
-    return s->filter == 6 && studio_test_click(s, RULE_CLEAR, 0);
+    return s->filter == 6 && s->non_color_error_drawn &&
+           studio_test_click(s, RULE_CLEAR, 0);
   case 16:
     if (s->studio_rule_count != 0)
       return false;

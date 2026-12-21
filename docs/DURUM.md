@@ -6,10 +6,27 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#113 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
+#95, #97–#114 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
-kural satırında eksik hedef/ses uyarısı (#114), 3B GLB hiyerarşi
-incelemesi (#115) ve eksik görsel yeniden bağlama (#116) var.
+3B GLB hiyerarşi incelemesi (#115) ve eksik görsel yeniden bağlama
+(#116) var.
+
+## Kural satırında eksik hedef/kaynak/ses uyarısı · [#114](https://github.com/bigsidechannel/mathot/issues/114)
+
+`Kural` sekmesinde kaynak/hedef nesnesi sahneden silinmiş veya ses
+dosyası eksik/bozuk olan satırlarda doğrudan satır içinde renk dışı
+`[!]` metin uyarısı (`[!] Eksik hedef:`, `[!] Eksik kaynak:`,
+`[!] Eksik ses:`) ve kırmızı vurgu gösterilir (`non_color_error_drawn`).
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-kurallar.py` (`rules_ok ... diag_errors=3`),
+`scripts/studyo-erisim.py` (1× ve 2× Wayland) ve 42/42 CTest geçti.
+Windows 10 19044.7943 sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan
+1.4.363) ve sanal sesle `studyo-windows.cmd` çıkış 0 ile `rules_ok` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+1.x C23 API ve `mathot-rules-v1` biçimi korundu. [Geriye uyumlu editör
+iyileştirmesi](SURUMLER.md) sonraki sürüme biriktirildi, sürüm `1.38.0`
+kaldı.
 
 ## Boşluk ve Türkçe karakterli dizinde oyun paketi · [#113](https://github.com/bigsidechannel/mathot/issues/113)
 

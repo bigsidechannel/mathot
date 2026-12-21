@@ -623,18 +623,38 @@ static void rule_browser(Studio *s, float w, float y, float height) {
                              : "Geçersiz";
     char num[12], detail[320], value[40] = "";
     SDL_snprintf(num, sizeof(num), "%d", i + 1);
+    const MtEditorScene *sc =
+        s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+    const bool bad_src =
+        (r->trigger == SR_TRIG_INPUT || r->trigger == SR_TRIG_COLLIDE) &&
+        find_node_index(sc, r->source_id) < 0;
+    const bool bad_dst =
+        r->trigger == SR_TRIG_COLLIDE && find_node_index(sc, r->target_id) < 0;
+    Media *wav =
+        r->effect == SR_ACT_PLAY_AUDIO ? studio_find(s, r->payload) : NULL;
+    const bool bad_wav =
+        r->effect == SR_ACT_PLAY_AUDIO && (!wav || !wav->audio || wav->broken);
+    const bool row_err = bad_src || bad_dst || bad_wav || r->trigger < 0 ||
+                         r->trigger > SR_TRIG_TIMER || r->effect < 0 ||
+                         r->effect > SR_ACT_ADD_SCORE;
+    if (row_err)
+      s->non_color_error_drawn = true;
     const char *name = rule_node_name(s, r->source_id);
+    const char *prefix = bad_dst   ? "[!] Eksik hedef: "
+                         : bad_src ? "[!] Eksik kaynak: "
+                         : bad_wav ? "[!] Eksik ses: "
+                         : row_err ? "[!] "
+                                   : "";
     if (r->trigger == SR_TRIG_COLLIDE)
-      SDL_snprintf(detail, sizeof(detail), "%s + %s   %s", name,
+      SDL_snprintf(detail, sizeof(detail), "%s%s + %s   %s", prefix, name,
                    rule_node_name(s, r->target_id), r->payload);
     else if (r->trigger == SR_TRIG_TIMER) {
-      SDL_strlcpy(detail,
-                  SDL_strcmp(r->payload, "restart") == 0 ? "Yeniden başlat"
-                                                         : r->payload,
-                  sizeof(detail));
+      SDL_snprintf(detail, sizeof(detail), "%s%s", prefix,
+                   SDL_strcmp(r->payload, "restart") == 0 ? "Yeniden başlat"
+                                                          : r->payload);
       SDL_snprintf(value, sizeof(value), "%u ms", r->interval_ms);
     } else {
-      SDL_strlcpy(detail, name, sizeof(detail));
+      SDL_snprintf(detail, sizeof(detail), "%s%s", prefix, name);
       if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE)
         SDL_snprintf(value, sizeof(value), "%.1f birim/sn", (double)r->speed);
     }
@@ -657,7 +677,8 @@ static void rule_browser(Studio *s, float w, float y, float height) {
     label(s, 23, mid, 0, DIM, num, 24);
     label(s, 54, mid, 0, ACCENT, trigger, 78);
     label(s, 138, mid, 0, LIGHT, action, 92);
-    label(s, 236, mid, 0, LIGHT, detail, SDL_max(60.0f, detail_w));
+    label(s, 236, mid, 0, row_err ? RED : LIGHT, detail,
+          SDL_max(60.0f, detail_w));
     if (value[0]) {
       label(s, w - 218, mid, 0, LIGHT, value, 102);
       if (editable && has_scene)
