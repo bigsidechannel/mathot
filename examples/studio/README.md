@@ -289,6 +289,18 @@ karolarını, kurallarını, zaman çizelgesini ve efektlerini bağımsız sakla
 python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor
 ```
 
+## Seçili nesneyi çoğaltma · #108
+
+Özellikler panelindeki ad alanının yanındaki `2×` düğmesiyle veya
+`Ctrl+D` kısayoluyla seçili nesne yeni benzersiz kimlikle çoğaltılır.
+Görsel bağlantısı, ölçek, dönüş ve üst nesne bağlantısı kopyalanır,
+konumu `(+0.35, -0.25)` kaydırılır ve işlem tek adımda `Ctrl+Z` / `Ctrl+Y`
+geri alma geçmişine kaydedilir; oynatma sırasında engellenir.
+
+```sh
+python3 scripts/studyo-cogalt.py build-gpu/mathot-editor
+```
+
 ## Sahne ağacında ad araması · #101
 
 Sol paneldeki `Sahne ağacı` başlığının altındaki arama kutusuna

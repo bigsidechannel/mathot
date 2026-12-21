@@ -6,11 +6,28 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106 ve #107
-tamamlandı; `4d7ce75` için GitHub Actions CI (`50845122901`) 8/8 geçti.
-Biriken geriye uyumlu editör özellikleri için sürüm `1.37.0` kesildi.
-#73 dış insan kullanıcı oturumu katılımcı bekler. Sırada yeni 2D üretim
-ve kararlılık hedefleri var.
+#95, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107 ve #108
+tamamlandı; `v1.37.0` kesildi. #73 dış insan kullanıcı oturumu katılımcı
+bekler. Sırada yeni 2D üretim ve kararlılık hedefleri var.
+
+## Seçili nesneyi çoğaltma · [#108](https://github.com/bigsidechannel/mathot/issues/108)
+
+Özellikler panelindeki ad alanının yanına `2×` (`DUPLICATE_NODE`) düğmesi
+ve `Ctrl+D` kısayolu eklendi. Seçili nesne yeni benzersiz kimlikle,
+görsel bağlantısı, ölçeği, dönüşü ve üst nesnesiyle kopyalanır, konumu
+`(+0.35, -0.25)` kaydırılır ve tek adımda geri alma/yineleme
+(`Ctrl+Z`/`Ctrl+Y`) geçmişine yazılır; oynatma sırasında engellenir.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-cogalt.py` (`duplicate_ok nodes=2 unique_id=1 undo=1
+redo=1 | duplicate_reopen_ok nodes=2 unique_id=1 asset_match=1`),
+`scripts/studyo-panel.py`, `scripts/studyo-duzen.py` ve 42/42 CTest
+geçti. Windows 10 19044.7943 sanal makinesinde Mesa 26.3.2 `llvmpipe`
+(Vulkan 1.4.363) ve sanal sesle `studyo-windows.cmd` çıkış 0 ile
+`duplicate_ok`, `duplicate_reopen_ok` ve `WINDOWS_PROJECT_OK` verdi.
+Fiziksel GPU ve fiziksel hoparlör sınanmadı. 1.x C23 API ve
+`mathot-scene-v1` biçimi korundu. [Geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.37.0` kaldı.
 
 ## Panel gizleme/gösterme ve düzen kalıcılığı · [#107](https://github.com/bigsidechannel/mathot/issues/107)
 

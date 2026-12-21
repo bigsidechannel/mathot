@@ -1100,6 +1100,44 @@ static void delete_rule(Studio *s, int index) {
   studio_status(s, "Kural satırı silindi.");
 }
 
+static void duplicate_selected(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında nesne çoğaltılamaz.");
+    return;
+  }
+  if (s->app.selected >= s->app.scene.count) {
+    studio_status(s, "Çoğaltmak için önce bir nesne seçin.");
+    return;
+  }
+  uint64_t new_id = s->app.next_id ? s->app.next_id : 1;
+  size_t i = 0;
+  while (i < s->app.scene.count) {
+    if (s->app.scene.nodes[i++].id == new_id) {
+      new_id = new_id == UINT64_MAX ? 1 : new_id + 1;
+      i = 0;
+    }
+  }
+  MtEditorNode copy = s->app.scene.nodes[s->app.selected];
+  copy.id = new_id;
+  copy.transform.translation.x += 0.35f;
+  copy.transform.translation.y -= 0.25f;
+  char base[MT_SCENE_NODE_NAME_MAX];
+  SDL_strlcpy(base, copy.name, sizeof(base));
+  const size_t max_base = sizeof(copy.name) - 7;
+  if (SDL_strlen(base) > max_base)
+    base[max_base] = '\0';
+  SDL_snprintf(copy.name, sizeof(copy.name), "%s kopya", base);
+  if (mt_editor_scene_add(&s->app.scene, copy) != MT_SUCCESS) {
+    studio_status(s, "Nesne çoğaltılamadı.");
+    return;
+  }
+  s->app.next_id = new_id == UINT64_MAX ? 1 : new_id + 1;
+  s->app.selected = s->app.scene.count - 1U;
+  s->row = SDL_max(0, (int)s->app.scene.count - 1);
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  studio_status(s, "Nesne çoğaltıldı (Ctrl+D).");
+}
+
 static void move_rule_up(Studio *s, int index) {
   if (index <= 0 || index >= s->studio_rule_count)
     return;
@@ -1479,6 +1517,9 @@ static void activate(Studio *s, Hit h) {
   case SCENE_NEXT:
     request_guard(s, PENDING_SWITCH_SCENE, NULL, NULL);
     break;
+  case DUPLICATE_NODE:
+    duplicate_selected(s);
+    break;
   case ASSET:
     if (s->media[i].broken)
       studio_status(s, "Dosya çözülemedi.");
@@ -1748,6 +1789,10 @@ static bool key(Studio *s, SDL_Keycode code) {
     return !s->quit_now;
   case SDLK_N:
     command(s, MT_ECMD_ADD_NODE);
+    break;
+  case SDLK_D:
+    if (SDL_GetModState() & SDL_KMOD_CTRL)
+      duplicate_selected(s);
     break;
   case SDLK_DELETE:
     command(s, MT_ECMD_DELETE_NODE);
@@ -2226,6 +2271,11 @@ int main(int argc, char **argv) {
       (argc == 3 && strcmp(argv[1], "--test-multi-scene") == 0);
   const bool asset_search_test =
       argc == 4 && strcmp(argv[1], "--test-asset-search") == 0;
+  const bool duplicate_reopen =
+      argc == 3 && strcmp(argv[1], "--test-duplicate-reopen") == 0;
+  const bool duplicate_test =
+      duplicate_reopen ||
+      (argc == 3 && strcmp(argv[1], "--test-duplicate") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2268,7 +2318,7 @@ int main(int argc, char **argv) {
                               : argc == 4  ? argv[3]
                                            : NULL);
     if (ok && (open_proj_cli || nocode_play || guard_reopen ||
-               export_game_test || multi_scene_reopen))
+               export_game_test || multi_scene_reopen || duplicate_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2538,6 +2588,14 @@ int main(int argc, char **argv) {
       if (++frames == 4)
         break;
     }
+    if (duplicate_test && ok) {
+      const int lim = duplicate_reopen ? 1 : 6;
+      ok = studio_check_duplicate(&s, frames, argv + 2, duplicate_reopen);
+      if (!ok)
+        SDL_SetError("Çoğaltma adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2574,7 +2632,9 @@ int main(int argc, char **argv) {
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
       (export_game_test && frames < 3) || (tree_search_test && frames < 6) ||
       (multi_scene_test && frames < (multi_scene_reopen ? 2 : 16)) ||
-      (asset_search_test && frames < 4) || (test && frames < 5))
+      (asset_search_test && frames < 4) ||
+      (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

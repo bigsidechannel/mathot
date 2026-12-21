@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Seçili nesneyi `Ctrl+D` veya Özellikler panelindeki `2×` düğmesiyle
+  yeni benzersiz kimlikle çoğaltma (`Ctrl+Z`/`Ctrl+Y` ve kaydetme
+  korumasıyla uyumlu) eklendi (#108).
+
 ## 1.37.0 — 2026-12-21
 
 Geriye uyumlu 2D editör üretim özellikleri ve 3B doğrulama testi

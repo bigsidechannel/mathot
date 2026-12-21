@@ -147,7 +147,8 @@ typedef enum {
   ASSET_SEARCH,
   ASSET_SEARCH_CLEAR,
   SCENE_NEW,
-  SCENE_NEXT
+  SCENE_NEXT,
+  DUPLICATE_NODE
 } Action;
 
 typedef struct {
@@ -397,4 +398,5 @@ bool studio_check_export_game(Studio *s, int step, char **args);
 bool studio_check_tree_search(Studio *s, int step);
 bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload);
 bool studio_check_asset_search(Studio *s, int step, char **args);
+bool studio_check_duplicate(Studio *s, int step, char **args, bool reload);
 #endif

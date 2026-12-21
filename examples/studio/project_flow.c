@@ -1,4 +1,5 @@
 #include "studio.h"
+#include <math.h>
 #include <stdio.h>
 
 static bool push_key(SDL_Keycode code) {
@@ -400,6 +401,59 @@ bool studio_check_asset_search(Studio *s, int step, char **args) {
     fflush(stdout);
     return true;
   }
+  default:
+    return false;
+  }
+}
+
+bool studio_check_duplicate(Studio *s, int step, char **args, bool reload) {
+  if (reload) {
+    if (step == 0) {
+      if (s->app.scene.count != 2 ||
+          s->app.scene.nodes[0].id == s->app.scene.nodes[1].id ||
+          SDL_strcmp(s->app.scene.nodes[0].asset,
+                     s->app.scene.nodes[1].asset) != 0 ||
+          !SDL_strstr(s->app.scene.nodes[1].name, "kopya"))
+        return false;
+      puts("duplicate_reopen_ok nodes=2 unique_id=1 asset_match=1");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0:
+    return studio_new_project(s, args[0], "Cogalt") && studio_test_key(SDLK_N);
+  case 1:
+    if (s->app.scene.count != 1)
+      return false;
+    return studio_test_click(s, DUPLICATE_NODE, 0);
+  case 2: {
+    if (s->app.scene.count != 2 || s->app.selected != 1 || !studio_dirty(s))
+      return false;
+    const MtEditorNode *a = &s->app.scene.nodes[0];
+    const MtEditorNode *b = &s->app.scene.nodes[1];
+    if (a->id == b->id || SDL_strcmp(a->asset, b->asset) != 0 ||
+        fabsf((b->transform.translation.x - a->transform.translation.x) -
+              0.35f) > 0.01f ||
+        !SDL_strstr(b->name, "kopya"))
+      return false;
+    return studio_test_key(SDLK_Z);
+  }
+  case 3:
+    if (s->app.scene.count != 1)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 4:
+    if (s->app.scene.count != 2)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 5:
+    if (studio_dirty(s) || s->app.scene.count != 2)
+      return false;
+    puts("duplicate_ok nodes=2 unique_id=1 undo=1 redo=1");
+    fflush(stdout);
+    return true;
   default:
     return false;
   }

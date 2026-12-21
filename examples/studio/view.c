@@ -475,14 +475,16 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   const MtEditorNode *n = &scene->nodes[s->app.selected];
   const MtTransform2 t = n->transform;
   Media *m = studio_find(s, n->asset);
-  MtRect field = area(x, y + 56, w - 40, 34);
+  MtRect field = area(x, y + 56, w - 78, 34);
   bool hover = hot(s, field, RENAME, 0);
   pill(s, field, hover ? HOVER : FIELD);
   if (s->editing && s->edit_field < 0)
     border(s, field, ACCENT);
   icon(s, 22, x + 9, y + 63, ACCENT);
   label(s, x + 37, y + 73, 1, LIGHT,
-        s->editing && s->edit_field < 0 ? s->input : n->name, w - 86);
+        s->editing && s->edit_field < 0 ? s->input : n->name, w - 124);
+  button(s, area(x + w - 72, y + 56, 34, 34), DUPLICATE_NODE, 0, -1, "2×",
+         false);
   button(s, area(x + w - 34, y + 56, 34, 34), COMMAND, MT_ECMD_DELETE_NODE, 16,
          NULL, false);
   const int pindex = find_node_index(scene, n->parent_id);
@@ -942,6 +944,9 @@ bool studio_draw(Studio *s) {
     switch (h.action) {
     case RENAME:
       hint = "Nesne adını düzenle";
+      break;
+    case DUPLICATE_NODE:
+      hint = "Seçili nesneyi çoğalt   ·   Ctrl+D";
       break;
     case PARENT_PICK:
       hint = "Üst nesneyi ağaçtan seç";

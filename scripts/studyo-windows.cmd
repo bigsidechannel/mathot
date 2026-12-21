@@ -70,6 +70,12 @@ findstr /x /l /c:"PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes
 mathot-editor.exe --test-asset-search "%run%\varlik" "%CD%\fixtures\images\red.png" >"%run%\asset-search.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"asset_search_ok matches=2 dup=relative cleared=1" "%run%\asset-search.log" || goto fail
+mathot-editor.exe --test-duplicate "%run%\cogalt" >"%run%\dup.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"duplicate_ok nodes=2 unique_id=1 undo=1 redo=1" "%run%\dup.log" || goto fail
+mathot-editor.exe --test-duplicate-reopen "%run%\cogalt\project.mtproj" >"%run%\dup-reopen.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"duplicate_reopen_ok nodes=2 unique_id=1 asset_match=1" "%run%\dup-reopen.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0
