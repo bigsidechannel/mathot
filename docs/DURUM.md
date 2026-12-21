@@ -6,9 +6,30 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#115 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
+#95, #97–#116 tamamlandı; `v1.38.0` (`12b3993`, CI `50855580154` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
-eksik görsel yeniden bağlama (#116) ve yeni 2D üretim hedefleri var.
+biriken `#114`–`#116` iyileştirmeleri için `v1.39.0` sürümü veya yeni
+2D üretim hedefleri var.
+
+## Eksik görsel bağlantısını tek tıkla yeniden bağlama · [#116](https://github.com/bigsidechannel/mathot/issues/116)
+
+Seçili nesnenin `asset` dosyası projede eksik veya bozuk olduğunda
+Özellikler panelinde renk dışı `[!]` uyarısı (`non_color_error_drawn`)
+ve `Görsel` başlığının sağında `Yeniden bağla` (`REBIND_ASSET`) düğmesi
+görünür. Düğme nesneyi projedeki (yoksa yerleşik) ilk geçerli görsele
+bağlar, `Ctrl+Z`/`Ctrl+Y` geçmişine yazar ve `studio_dirty` tetikler;
+oynatma sırasında gizlenir ve engellenir.
+
+Fedora 45 X11 + Wayland (Vulkan `llvmpipe`, sanal ses) üzerinde
+`scripts/studyo-yeniden-bagla.py` (`rebind_ok asset=assets/red.png
+undo=1 redo=1 | rebind_reopen_ok asset=assets/red.png`),
+`scripts/studyo-panel.py` ve 43/43 CTest geçti. Windows 10 19044.7943
+sanal makinesinde Mesa 26.3.2 `llvmpipe` (Vulkan 1.4.363) ve sanal sesle
+`studyo-windows.cmd` çıkış 0 ile `rebind_ok`, `rebind_reopen_ok` ve
+`WINDOWS_PROJECT_OK` verdi. Fiziksel GPU ve fiziksel hoparlör sınanmadı.
+1.x C23 API ve `mathot-scene-v1` biçimi korundu. [Geriye uyumlu editör
+özelliği](SURUMLER.md) sonraki küçük sürüme biriktirildi, sürüm `1.38.0`
+kaldı.
 
 ## 3B sahne hiyerarşisi ve GLB 2.0 doğrulaması · [#115](https://github.com/bigsidechannel/mathot/issues/115)
 

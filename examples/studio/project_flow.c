@@ -588,3 +588,57 @@ bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+bool studio_check_rebind(Studio *s, int step, char **args, bool reload) {
+  if (reload) {
+    if (step == 0) {
+      if (s->app.scene.count != 1 ||
+          SDL_strcmp(s->app.scene.nodes[0].asset, "assets/red.png") != 0)
+        return false;
+      puts("rebind_reopen_ok asset=assets/red.png");
+      fflush(stdout);
+      return true;
+    }
+    return false;
+  }
+  switch (step) {
+  case 0:
+    if (!studio_new_project(s, args[0], "YenidenBagla"))
+      return false;
+    studio_import(s, args[1]);
+    return studio_test_key(SDLK_N);
+  case 1:
+    if (s->app.scene.count != 1 || !studio_find(s, "assets/red.png"))
+      return false;
+    SDL_strlcpy(s->app.scene.nodes[0].asset, "assets/kayip.png",
+                sizeof(s->app.scene.nodes[0].asset));
+    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+    return true;
+  case 2:
+    if (!s->non_color_error_drawn)
+      return false;
+    return studio_test_click(s, REBIND_ASSET, 0);
+  case 3:
+    if (SDL_strcmp(s->app.scene.nodes[0].asset, "assets/red.png") != 0 ||
+        !studio_dirty(s))
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 4:
+    if (SDL_strcmp(s->app.scene.nodes[0].asset, "assets/kayip.png") != 0)
+      return false;
+    return studio_test_key(SDLK_Y);
+  case 5:
+    if (SDL_strcmp(s->app.scene.nodes[0].asset, "assets/red.png") != 0)
+      return false;
+    return studio_test_key(SDLK_S);
+  case 6:
+    if (studio_dirty(s) ||
+        SDL_strcmp(s->app.scene.nodes[0].asset, "assets/red.png") != 0)
+      return false;
+    puts("rebind_ok asset=assets/red.png undo=1 redo=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

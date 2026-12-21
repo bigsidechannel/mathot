@@ -541,10 +541,21 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   }
   box(s, area(r.x, y + 280, r.width, 1), LINE);
   icon(s, 13, x, y + 292, ACCENT);
-  label(s, x + 28, y + 302, 1, LIGHT, "Görsel", w - 28);
+  const bool missing_asset = !m || m->broken;
+  label(s, x + 28, y + 302, 1, LIGHT, "Görsel",
+        missing_asset && !s->app.playing ? w - 138 : w - 28);
+  if (missing_asset) {
+    s->non_color_error_drawn = true;
+    if (!s->app.playing)
+      button(s, area(x + w - 104, y + 290, 104, 24), REBIND_ASSET, 0, -1,
+             "Yeniden bağla", false);
+  }
   pill(s, area(x, y + 320, w, 76), FIELD);
   thumbnail(s, m, area(x + 10, y + 328, w - 20, 60));
-  label(s, x, y + 412, 0, m && !m->broken ? DIM : RED, n->asset, w);
+  char asset_lbl[MT_SCENE_ASSET_PATH_MAX + 8];
+  SDL_snprintf(asset_lbl, sizeof(asset_lbl), "%s%s",
+               missing_asset ? "[!] " : "", n->asset);
+  label(s, x, y + 412, 0, missing_asset ? RED : DIM, asset_lbl, w);
   box(s, area(r.x, y + 432, r.width, 1), LINE);
   icon(s, 19, x, y + 446, ACCENT);
   char rules[80];

@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Özellikler panelinde eksik veya bozuk görsel bağlantısı için `[!]`
+  uyarısı ve tek tıkla `Yeniden bağla` düğmesi (`Ctrl+Z`/`Ctrl+Y` ve
+  kaydetme uyumlu) eklendi (#116).
+
 - `Kural` sekmesinde eksik kaynak, eksik hedef veya eksik WAV dosyası
   olan satırlarda renk dışı `[!]` uyarısı gösterilir (#114).
 

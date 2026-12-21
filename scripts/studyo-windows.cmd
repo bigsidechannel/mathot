@@ -97,6 +97,12 @@ findstr /x /l /c:"quick_keys_ok visible=0 deg=0 scale=1.0 undo=1 redo=1" "%run%\
 mathot-editor.exe --test-quick-keys-reopen "%run%\kisayol\project.mtproj" >"%run%\qk-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"quick_keys_reopen_ok visible=0 deg=0 scale=1.0" "%run%\qk-reopen.log" || goto fail
+mathot-editor.exe --test-rebind "%run%\rebind" "%CD%\fixtures\images\red.png" >"%run%\rebind.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"rebind_ok asset=assets/red.png undo=1 redo=1" "%run%\rebind.log" || goto fail
+mathot-editor.exe --test-rebind-reopen "%run%\rebind\project.mtproj" >"%run%\rebind-reopen.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"rebind_reopen_ok asset=assets/red.png" "%run%\rebind-reopen.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

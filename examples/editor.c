@@ -1208,6 +1208,39 @@ static void reset_selected_transform(Studio *s) {
   studio_status(s, "Dönüş ve ölçek sıfırlandı (0).");
 }
 
+static void rebind_selected_asset(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında görsel yeniden bağlanamaz.");
+    return;
+  }
+  MtEditorNode *n = selection(s);
+  if (!n)
+    return;
+  const Media *pick = NULL;
+  for (int i = s->builtin_count; i < s->count; ++i) {
+    if (!s->media[i].audio && !s->media[i].broken) {
+      pick = &s->media[i];
+      break;
+    }
+  }
+  if (!pick) {
+    for (int i = 0; i < s->builtin_count; ++i) {
+      if (!s->media[i].audio && !s->media[i].broken) {
+        pick = &s->media[i];
+        break;
+      }
+    }
+  }
+  if (!pick) {
+    studio_status(s, "Bağlanacak geçerli görsel bulunamadı.");
+    return;
+  }
+  SDL_strlcpy(n->asset, pick->path, sizeof(n->asset));
+  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  SDL_snprintf(s->app.status, sizeof(s->app.status),
+               "Görsel yeniden bağlandı: %s", pick->path);
+}
+
 static void move_rule_up(Studio *s, int index) {
   if (index <= 0 || index >= s->studio_rule_count)
     return;
@@ -1589,6 +1622,9 @@ static void activate(Studio *s, Hit h) {
     break;
   case DUPLICATE_NODE:
     duplicate_selected(s);
+    break;
+  case REBIND_ASSET:
+    rebind_selected_asset(s);
     break;
   case ASSET:
     if (s->media[i].broken)
@@ -2379,6 +2415,10 @@ int main(int argc, char **argv) {
   const bool quick_keys_test =
       quick_keys_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-quick-keys") == 0);
+  const bool rebind_reopen =
+      argc == 3 && strcmp(argv[1], "--test-rebind-reopen") == 0;
+  const bool rebind_test =
+      rebind_reopen || (argc == 4 && strcmp(argv[1], "--test-rebind") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -2422,7 +2462,7 @@ int main(int argc, char **argv) {
                                            : NULL);
     if (ok && (open_proj_cli || nocode_play || guard_reopen ||
                export_game_test || multi_scene_reopen || duplicate_reopen ||
-               reorder_reopen || quick_keys_reopen))
+               reorder_reopen || quick_keys_reopen || rebind_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -2716,6 +2756,14 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (rebind_test && ok) {
+      const int lim = rebind_reopen ? 1 : 7;
+      ok = studio_check_rebind(&s, frames, argv + 2, rebind_reopen);
+      if (!ok)
+        SDL_SetError("Yeniden bağlama adımı %d başarısız", frames);
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -2756,7 +2804,7 @@ int main(int argc, char **argv) {
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
       (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||
       (quick_keys_test && frames < (quick_keys_reopen ? 1 : 11)) ||
-      (test && frames < 5))
+      (rebind_test && frames < (rebind_reopen ? 1 : 7)) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
