@@ -6,9 +6,24 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#122 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
+#95, #97–#123 tamamlandı; `v1.39.0` (`54526e0`, CI `50868119440` 8/8)
 etiketlendi. #73 dış insan kullanıcı oturumu katılımcı bekler. Sırada
-yeni 2D üretim ve kararlılık hedefleri var.
+Windows VM doğrulaması ve sürüm kararı var.
+
+## 3B render3 derinlik ve aydınlatma kalite doğrulaması · [#123](https://github.com/bigsidechannel/mathot/issues/123)
+
+`docs/EDITOR_HEDEFLERI.md` 3B karar sırası 3. basamağı kapsamında yeni
+mimari veya dosya biçimi eklemeden mevcut `render3` modülüyle
+[tests/render3_quality.c](../tests/render3_quality.c)
+(`render3.render3_quality`) eklendi. İki `128×128` hedef üzerinde
+örtüşen ön/arka küplerin çizim sırasından bağımsız olarak birebir aynı
+RGBA8 ve Z-buffer çıktısı ürettiği (`z_order_match=1`), yönlü PBR
+aydınlatmanın ışığa bakan/arka yüzey farkını (`lit_ratio=6.67`) ve
+geçersiz hedef reddini (`invalid_rejected=1`) doğruladığı saptandı.
+
+Fedora 45 üzerinde 44/44 CTest ve `clang-tidy` geçti; 2D testleri,
+grafiksiz derleme, 1.x C23 API ve dosya biçimleri korundu. Yalnız test
+eklendiği için [sürüm](SURUMLER.md) `1.39.0` kaldı.
 
 ## Panel kenar takası ve düzen kalıcılığı · [#122](https://github.com/bigsidechannel/mathot/issues/122)
 

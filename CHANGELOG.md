@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Mevcut `render3` modülüyle çizim sırasından bağımsız Z-buffer derinlik
+  örtüşmesi ve yönlü PBR aydınlatma kalite testi (`render3.render3_quality`)
+  eklendi (#123).
+
 - `F12` kısayoluyla sol (Sahne ağacı) ve sağ (Özellikler) panelleri
   kenarlar arasında takas etme, `mathot-layout-v1` içinde geriye uyumlu
   `swap=0|1` satırıyla saklama ve `F8` ile sıfırlama eklendi (#122).
