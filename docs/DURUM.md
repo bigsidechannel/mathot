@@ -12,6 +12,29 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Gerçek editörde otomatik kayıt kurtarma şeridi (Kurtar / Yoksay) · [#131](https://github.com/bigsidechannel/mathot/issues/131)
+
+Proje veya sahne (`open_project_scene`) açılışında geçerli
+`<sahne>.autosave` dosyası bulunduğunda tuvalin alt kenarında `F1` HUD
+ve `F4` kural izleyiciyle çakışmayan kurtarma şeridi (`[!] Otomatik
+kayıt bulundu`, `Kurtar` / `RECOVERY_APPLY`, `Yoksay` /
+`RECOVERY_DISCARD`) gösterilir. `Kurtar` otomatik kaydı sahneye
+uygulayıp `Z`/`Y` geçmişine yazar ve `studio_dirty` etkinleştirir;
+`Yoksay` mevcut sahneyi koruyup `.autosave` dosyasını siler. Oynatma
+sırasında şerit gizlenir ve engellenir; kurtarma anında bozulmuş
+`.autosave` dosyası mevcut sahneyi bozmaz.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-kurtarma.py` (`recovery_ok
+discard=(0.00,0.00) apply=(4.25,-1.50) ui=1 compact=1 corrupt_guard=1
+reopen=1 migrated=1.41.0 rollback=1.28.0`), `studyo-koruma.py`,
+`studyo-coklu-sahne.py`, `studyo-prefab-ui.py` ve 42/42 çekirdek CTest
+geçti. `scripts/studyo-windows.cmd` güncellendi; Windows CI, fiziksel
+Windows GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API
+ve dosya biçimleri korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.41.0` kaldı.
+
 ## Sürüm 1.41.0 yayını · [`v1.41.0`](https://github.com/bigsidechannel/mathot/releases/tag/v1.41.0)
 
 #124–#130 ile eklenen geriye uyumlu 2D editör özellikleri (`F1`

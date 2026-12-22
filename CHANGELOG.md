@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde proje veya sahne açılışında geçerli `.autosave`
+  bulunduğunda tuvalin alt kenarında `Kurtar` / `Yoksay` kurtarma şeridi
+  (`Z`/`Y` geri alma, oynatma koruması ve bozuk `.autosave` korumasıyla)
+  eklendi (#131).
+
 ## 1.41.0 — 2026-12-22
 
 Geriye uyumlu 2D editör performans HUD'u (`F1`), Prefab kaydetme,

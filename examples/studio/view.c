@@ -1040,6 +1040,33 @@ static void browser(Studio *s) {
   }
 }
 
+static void recovery_banner(Studio *s) {
+  if (!s->has_recovery || s->app.playing || s->pending != PENDING_NONE)
+    return;
+  const MtRect vp = s->layout.viewport;
+  if (vp.width < 240.0f || vp.height < 80.0f)
+    return;
+  const float bw = fminf(vp.width - 16.0f, 444.0f);
+  const float bh = 36.0f;
+  const float bx = floorf(vp.x + (vp.width - bw) * 0.5f);
+  const float by = floorf(vp.y + vp.height - bh - 10.0f);
+  const MtRect card = area(bx, by, bw, bh);
+  pill(s, card, PANEL);
+  border(s, card, GOLD);
+  const float btn_w = 78.0f, btn_h = 26.0f, btn_y = by + 5.0f;
+  const float discard_x = bx + bw - btn_w - 8.0f;
+  const float apply_x = discard_x - btn_w - 6.0f;
+  const char *msg =
+      bw >= 360.0f ? "[!] Otomatik kayıt bulundu" : "[!] Otomatik kayıt";
+  label(s, bx + 10.0f, by + 11.0f, 0, GOLD, msg, apply_x - (bx + 14.0f));
+  button(s, area(apply_x, btn_y, btn_w, btn_h), RECOVERY_APPLY, 0, -1, "Kurtar",
+         true);
+  button(s, area(discard_x, btn_y, btn_w, btn_h), RECOVERY_DISCARD, 0, -1,
+         "Yoksay", false);
+  s->recovery_banner_drawn = true;
+  s->non_color_error_drawn = true;
+}
+
 static void prompt_dialog(Studio *s) {
   if (s->pending == PENDING_NONE)
     return;
@@ -1074,12 +1101,14 @@ bool studio_draw(Studio *s) {
   s->hit_count = 0;
   s->focus_visible = false;
   s->non_color_error_drawn = false;
+  s->recovery_banner_drawn = false;
   s->perf_hud_drawn = false;
   s->rule_trace_drawn = false;
   s->ok = true;
   MtEditorScene *scene =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;
   viewport(s, scene);
+  recovery_banner(s);
   if (!s->hide_left)
     tree(s, scene);
   if (!s->hide_right)
@@ -1113,6 +1142,12 @@ bool studio_draw(Studio *s) {
       break;
     case PROJECT_OPEN:
       hint = "Proje (.mtproj) aç";
+      break;
+    case RECOVERY_APPLY:
+      hint = "Otomatik kaydı sahneye geri yükle";
+      break;
+    case RECOVERY_DISCARD:
+      hint = "Otomatik kaydı sil ve mevcut sahneyle devam et";
       break;
     case PREVIEW_PAUSE:
       hint = "Önizlemeyi duraklat veya sürdür   ·   P";

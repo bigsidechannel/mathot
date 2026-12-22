@@ -130,6 +130,24 @@ findstr /x /l /c:"prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=
 mathot-editor.exe --test-prefab-ui-reopen "%run%\prefab-ui\project.mtproj" >"%run%\prefab-ui-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1 s2_sync=2.40 broken_jump=1" "%run%\prefab-ui-reopen.log" || goto fail
+mathot-editor.exe --test-recovery-prep "%run%\recovery-ui" >"%run%\rec-prep.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"recovery_prep_ok" "%run%\rec-prep.log" || goto fail
+copy /y "%run%\recovery-ui\scenes\main.mtscene.autosave" "%run%\recovery-ui.autosave.bak" >nul || goto fail
+mathot-editor.exe --test-recovery-discard "%run%\recovery-ui" >"%run%\rec-disc.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"recovery_discard_ok x=0.00 y=0.00 ui=1 play_guard=1" "%run%\rec-disc.log" || goto fail
+copy /y "%run%\recovery-ui.autosave.bak" "%run%\recovery-ui\scenes\main.mtscene.autosave" >nul || goto fail
+mathot-editor.exe --test-recovery-corrupt "%run%\recovery-ui" >"%run%\rec-corrupt.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"recovery_corrupt_ok preserved=1 x=0.00 y=0.00" "%run%\rec-corrupt.log" || goto fail
+copy /y "%run%\recovery-ui.autosave.bak" "%run%\recovery-ui\scenes\main.mtscene.autosave" >nul || goto fail
+mathot-editor.exe --test-recovery-apply "%run%\recovery-ui" >"%run%\rec-apply.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"recovery_apply_ok x=4.25 y=-1.50 ui=1 undo=1 redo=1" "%run%\rec-apply.log" || goto fail
+mathot-editor.exe --test-recovery-verify "%run%\recovery-ui" >"%run%\rec-verify.log" 2>&1
+if errorlevel 1 goto fail
+findstr /l /c:"x=4.25 y=-1.50" "%run%\rec-verify.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

@@ -294,6 +294,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   studio_reload_assets(s);
   frame_scene(s);
   mark_clean(s);
+  s->has_recovery = false;
   update_title(s);
   studio_status(s, "Boş proje oluşturuldu.");
   return true;
@@ -409,8 +410,11 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   studio_refresh_scenes(s);
   frame_scene(s);
   mark_clean(s);
+  s->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
-  studio_status(s, "Sahne açıldı.");
+  studio_status(s, s->has_recovery
+                       ? "Sahne açıldı. Otomatik kayıt kurtarma mevcut."
+                       : "Sahne açıldı.");
   return true;
 }
 
@@ -1812,6 +1816,31 @@ static void activate(Studio *s, Hit h) {
     s->pending_name[0] = '\0';
     studio_status(s, "İşlem iptal edildi. Düzenleme açık.");
     break;
+  case RECOVERY_APPLY:
+    if (!a->playing && s->has_recovery) {
+      if (studio_autosave_apply(s)) {
+        studio_sel_clear(s);
+        s->editing = false;
+        s->picking_parent = false;
+        if (mt_editor_history_push(a->history, &a->scene, 0) != MT_SUCCESS)
+          studio_status(s,
+                        "Otomatik kayıt kurtarıldı ancak geçmişe eklenemedi.");
+        else
+          studio_status(
+              s, "Otomatik kayıt kurtarıldı. Kaydetmek için S'ye basın.");
+      } else {
+        s->has_recovery = false;
+        studio_status(
+            s, "Otomatik kayıt bozuk veya okunamadı; mevcut sahne korundu.");
+      }
+    }
+    break;
+  case RECOVERY_DISCARD:
+    if (!a->playing && s->has_recovery) {
+      studio_autosave_discard(s);
+      studio_status(s, "Otomatik kayıt yoksayıldı.");
+    }
+    break;
   case PREVIEW_PAUSE:
     if (a->playing) {
       if (a->preview.mode == MT_PREVIEW_PAUSED) {
@@ -2918,16 +2947,23 @@ int main(int argc, char **argv) {
                        .max_x = -INFINITY};
   const int nocode_steps = nocode.first_frame + nocode.frame_count + 1;
   int recovery_mode = 0;
+  bool recovery_compact = false;
   if (argc == 3 && strcmp(argv[1], "--test-recovery-prep") == 0)
     recovery_mode = 1;
   else if (argc == 3 && strcmp(argv[1], "--test-recovery-discard") == 0)
     recovery_mode = 2;
-  else if (argc == 3 && strcmp(argv[1], "--test-recovery-apply") == 0)
+  else if (argc == 3 &&
+           strcmp(argv[1], "--test-recovery-discard-compact") == 0) {
+    recovery_mode = 2;
+    recovery_compact = true;
+  } else if (argc == 3 && strcmp(argv[1], "--test-recovery-apply") == 0)
     recovery_mode = 3;
   else if (argc == 3 && strcmp(argv[1], "--test-recovery-migrate") == 0)
     recovery_mode = 4;
   else if (argc == 3 && strcmp(argv[1], "--test-recovery-verify") == 0)
     recovery_mode = 5;
+  else if (argc == 3 && strcmp(argv[1], "--test-recovery-corrupt") == 0)
+    recovery_mode = 6;
   const bool perf_test = argc == 4 && strcmp(argv[1], "--test-perf") == 0;
   const int perf_count = perf_test ? atoi(argv[3]) : 0;
   int layout_mode = 0;
@@ -3028,6 +3064,7 @@ int main(int argc, char **argv) {
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = nocode_compact || guard_compact || shelf_compact ||
+                       recovery_compact ||
                        (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
@@ -3217,10 +3254,14 @@ int main(int argc, char **argv) {
         break;
     }
     if (recovery_mode > 0 && ok) {
+      const int rlim = recovery_mode == 3   ? 6
+                       : recovery_mode == 2 ? 5
+                       : recovery_mode == 6 ? 4
+                                            : 3;
       ok = studio_check_recovery(&s, frames, argv + 2, recovery_mode);
       if (!ok)
         SDL_SetError("Kurtarma adımı %d başarısız", frames);
-      if (++frames == 3)
+      if (++frames == rlim)
         break;
     }
     if (perf_test && ok) {

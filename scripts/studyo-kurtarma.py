@@ -64,17 +64,33 @@ with tempfile.TemporaryDirectory() as root_str:
     (proj / "scenes/main.mtscene.tmp").write_text("mathot-scene-v1\ncount=99\nYARIM", encoding="utf-8")
     (proj / "scenes/main.mtscene.rules.tmp").write_text("mathot-rules-v1\nYARIM", encoding="utf-8")
 
-    # 2. Yeni süreçte son geçerli sürümü aç ve kurtarmayı YOKSAY
+    # 2. Yeni süreçte son geçerli sürümü aç ve kurtarmayı YOKSAY (1360x824 + 960x660 gerçek UI tıklaması)
     r2 = subprocess.run([editor, "--test-recovery-discard", proj], capture_output=True, text=True, check=True, timeout=30)
-    if "recovery_discard_ok x=0.00 y=0.00" not in r2.stdout:
+    if "recovery_discard_ok x=0.00 y=0.00 ui=1 play_guard=1" not in r2.stdout:
         raise RuntimeError(r2.stdout + r2.stderr)
 
-    # 3. Kesinti durumunu geri koy, yeni süreçte aç ve kurtarmayı UYGULA
+    autosave_file.write_bytes(autosave_backup)
+    r2c = subprocess.run([editor, "--test-recovery-discard-compact", proj], capture_output=True, text=True, check=True, timeout=30)
+    if "recovery_discard_ok x=0.00 y=0.00 ui=1 play_guard=1" not in r2c.stdout:
+        raise RuntimeError(r2c.stdout + r2c.stderr)
+
+    # 2b. Kurtarma anında .autosave bozulursa mevcut sahne korunur
+    autosave_file.write_bytes(autosave_backup)
+    r2b = subprocess.run([editor, "--test-recovery-corrupt", proj], capture_output=True, text=True, check=True, timeout=30)
+    if "recovery_corrupt_ok preserved=1 x=0.00 y=0.00" not in r2b.stdout:
+        raise RuntimeError(r2b.stdout + r2b.stderr)
+
+    # 3. Kesinti durumunu geri koy, yeni süreçte aç ve kurtarmayı UYGULA (Kurtar + Z/Y + S)
     autosave_file.write_bytes(autosave_backup)
     (proj / "scenes/main.mtscene.tmp").write_text("mathot-scene-v1\nKESILDI", encoding="utf-8")
     r3 = subprocess.run([editor, "--test-recovery-apply", proj], capture_output=True, text=True, check=True, timeout=30)
-    if "recovery_apply_ok x=4.25 y=-1.50" not in r3.stdout:
+    if "recovery_apply_ok x=4.25 y=-1.50 ui=1 undo=1 redo=1" not in r3.stdout:
         raise RuntimeError(r3.stdout + r3.stderr)
+
+    # 3b. Kurtarılıp kaydedilen sahneyi yeni süreçte yeniden açıp kalıcılığı doğrula
+    r3v = subprocess.run([editor, "--test-recovery-verify", proj], capture_output=True, text=True, check=True, timeout=30)
+    if "x=4.25 y=-1.50" not in r3v.stdout:
+        raise RuntimeError(r3v.stdout + r3v.stderr)
 
     # 4. Eski proje (engine=1.28.0) yedekle, taşı (engine=1.36.0) ve önceki sürüme dön
     legacy = root / "eski-proje"
@@ -110,6 +126,6 @@ with tempfile.TemporaryDirectory() as root_str:
         raise RuntimeError(r6.stdout + r6.stderr)
 
     print(
-        f"recovery_ok discard=(0.00,0.00) apply=(4.25,-1.50) "
-        f"migrated={version} rollback=1.28.0 sha={orig_hash[:12]}"
+        f"recovery_ok discard=(0.00,0.00) apply=(4.25,-1.50) ui=1 compact=1 "
+        f"corrupt_guard=1 reopen=1 migrated={version} rollback=1.28.0 sha={orig_hash[:12]}"
     )

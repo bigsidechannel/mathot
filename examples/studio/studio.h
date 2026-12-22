@@ -108,6 +108,8 @@ typedef enum {
   PROMPT_SAVE,
   PROMPT_DISCARD,
   PROMPT_CANCEL,
+  RECOVERY_APPLY,
+  RECOVERY_DISCARD,
   PREVIEW_PAUSE,
   PREVIEW_STEP,
   DIAG_JUMP,
@@ -258,7 +260,7 @@ typedef struct {
   char export_out_dir[1024];
   char export_base_override[1024];
   MtRect focus_rect;
-  bool focus_visible, non_color_error_drawn;
+  bool focus_visible, non_color_error_drawn, recovery_banner_drawn;
   bool show_perf_hud, perf_hud_drawn;
   float perf_frame_ms;
   bool rule_trace_enabled, rule_trace_drawn;

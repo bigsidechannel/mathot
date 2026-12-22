@@ -725,16 +725,21 @@ temiz sistem çalıştırması `.github/workflows/windows-gpu.yml` içindeki
 #55 ile proje açıkken yapılan her düzenleme `<sahne>.autosave` olarak
 atomik kaydedilir; normal kayıt sonrası otomatik kayıt temizlenir.
 Kaydetme sırasında yarım bırakılan `.tmp` dosyaları asıl sahneyi
-bozmaz; yeni süreçte proje açıldığında son geçerli sürüm yüklenir ve
-otomatik kayıt kurtarma (`Yoksay` / `Kurtar`) seçimi sunulur.
+bozmaz; yeni süreçte proje veya sahne açıldığında son geçerli sürüm
+yüklenir ve #131 ile tuvalin alt kenarında `[!] Otomatik kayıt bulundu`
+şeridi üzerinden tıklanabilir `Kurtar` / `Yoksay` seçimi sunulur.
+Kurtarma işlemi `Ctrl+Z`/`Ctrl+Y` geçmişine yazılır, oynatma sırasında
+şerit gizlenip engellenir ve kurtarma anında bozulmuş `.autosave`
+mevcut sahneyi korur.
 
 ```sh
 python3 scripts/studyo-kurtarma.py build-gpu/mathot-editor
 ```
 
 [Kurtarma testi](recovery_test.c) Fedora 45 X11 üzerinde RTX 5070
-Laptop ve llvmpipe ile geçti (`discard=(0.00,0.00)`,
-`apply=(4.25,-1.50)`, `migrated=1.36.0`, `rollback=1.28.0`). Windows
+Laptop ve llvmpipe ile `1360×824` ve `960×660` pencerelerde geçti
+(`discard=(0.00,0.00)`, `apply=(4.25,-1.50)`, `ui=1`, `compact=1`,
+`corrupt_guard=1`, `reopen=1`, `rollback=1.28.0`). Windows
 sınanmadı.
 
 ## Editör performans kontrolü

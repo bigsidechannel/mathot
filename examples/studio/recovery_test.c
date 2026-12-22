@@ -46,16 +46,39 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
       if (!s->has_recovery || s->app.scene.count != 1)
         return false;
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
-      if (!nearf(p.x, 0.0f) || !nearf(p.y, 0.0f))
-        return false;
-      studio_autosave_discard(s);
-      return !s->has_recovery && !studio_autosave_exists(s->scene_path);
+      return nearf(p.x, 0.0f) && nearf(p.y, 0.0f);
     }
     if (step == 1) {
+      MtVec2 p_apply = {0}, p_disc = {0};
+      if (!s->recovery_banner_drawn || !s->non_color_error_drawn)
+        return false;
+      if (!studio_test_hit(s, RECOVERY_APPLY, 0, &p_apply) ||
+          !studio_test_hit(s, RECOVERY_DISCARD, 0, &p_disc))
+        return false;
+      if (!studio_inside(s->layout.viewport, p_apply) ||
+          !studio_inside(s->layout.viewport, p_disc))
+        return false;
+      return send_key(SDLK_SPACE);
+    }
+    if (step == 2) {
+      if (!s->app.playing || s->recovery_banner_drawn)
+        return false;
+      return send_key(SDLK_SPACE);
+    }
+    if (step == 3) {
+      if (s->app.playing || !s->recovery_banner_drawn)
+        return false;
+      return studio_test_click(s, RECOVERY_DISCARD, 0);
+    }
+    if (step == 4) {
+      if (s->has_recovery || studio_autosave_exists(s->scene_path) ||
+          studio_dirty(s))
+        return false;
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
       if (!nearf(p.x, 0.0f) || !nearf(p.y, 0.0f))
         return false;
-      printf("recovery_discard_ok x=%.2f y=%.2f\n", (double)p.x, (double)p.y);
+      printf("recovery_discard_ok x=%.2f y=%.2f ui=1 play_guard=1\n",
+             (double)p.x, (double)p.y);
       fflush(stdout);
       return true;
     }
@@ -69,19 +92,41 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
       if (!s->has_recovery || s->app.scene.count != 1)
         return false;
       const MtVec2 p0 = s->app.scene.nodes[0].transform.translation;
-      if (!nearf(p0.x, 0.0f) || !nearf(p0.y, 0.0f))
+      return nearf(p0.x, 0.0f) && nearf(p0.y, 0.0f);
+    }
+    if (step == 1) {
+      if (!s->recovery_banner_drawn)
         return false;
-      if (!studio_autosave_apply(s) || !studio_dirty(s))
+      return studio_test_click(s, RECOVERY_APPLY, 0);
+    }
+    if (step == 2) {
+      if (s->has_recovery || !studio_dirty(s))
+        return false;
+      const MtVec2 p = s->app.scene.nodes[0].transform.translation;
+      if (!nearf(p.x, 4.25f) || !nearf(p.y, -1.50f))
+        return false;
+      return send_key(SDLK_Z);
+    }
+    if (step == 3) {
+      const MtVec2 p = s->app.scene.nodes[0].transform.translation;
+      if (!nearf(p.x, 0.0f) || !nearf(p.y, 0.0f))
+        return false;
+      return send_key(SDLK_Y);
+    }
+    if (step == 4) {
+      const MtVec2 p = s->app.scene.nodes[0].transform.translation;
+      if (!nearf(p.x, 4.25f) || !nearf(p.y, -1.50f))
         return false;
       return send_key(SDLK_S);
     }
-    if (step == 1) {
+    if (step == 5) {
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
       if (!nearf(p.x, 4.25f) || !nearf(p.y, -1.50f))
         return false;
       if (studio_dirty(s) || studio_autosave_exists(s->scene_path))
         return false;
-      printf("recovery_apply_ok x=%.2f y=%.2f\n", (double)p.x, (double)p.y);
+      printf("recovery_apply_ok x=%.2f y=%.2f ui=1 undo=1 redo=1\n",
+             (double)p.x, (double)p.y);
       fflush(stdout);
       return true;
     }
@@ -126,9 +171,49 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
     if (step == 0)
       return studio_open_project(s, proj);
     if (step == 1) {
-      printf("verify_state engine=%s nodes=%zu rules=%d\n",
+      const MtVec2 p = s->app.scene.count > 0
+                           ? s->app.scene.nodes[0].transform.translation
+                           : (MtVec2){0.0f, 0.0f};
+      printf("verify_state engine=%s nodes=%zu rules=%d x=%.2f y=%.2f\n",
              s->project.engine_version, s->app.scene.count,
-             s->studio_rule_count);
+             s->studio_rule_count, (double)p.x, (double)p.y);
+      fflush(stdout);
+      return true;
+    }
+    return true;
+  }
+
+  if (mode == 6) {
+    if (step == 0) {
+      if (!studio_open_project(s, proj))
+        return false;
+      if (!s->has_recovery || s->app.scene.count != 1)
+        return false;
+      const MtVec2 p = s->app.scene.nodes[0].transform.translation;
+      return nearf(p.x, 0.0f) && nearf(p.y, 0.0f);
+    }
+    if (step == 1) {
+      if (!s->recovery_banner_drawn)
+        return false;
+      char apath[1100];
+      SDL_snprintf(apath, sizeof(apath), "%s.autosave", s->scene_path);
+      FILE *f = fopen(apath, "wb");
+      if (!f)
+        return false;
+      fputs("BOZUK_AUTOSAVE\n", f);
+      fclose(f);
+      return studio_test_click(s, RECOVERY_APPLY, 0);
+    }
+    if (step == 2) {
+      if (s->has_recovery || studio_dirty(s) || s->app.scene.count != 1)
+        return false;
+      const MtVec2 p = s->app.scene.nodes[0].transform.translation;
+      return nearf(p.x, 0.0f) && nearf(p.y, 0.0f);
+    }
+    if (step == 3) {
+      const MtVec2 p = s->app.scene.nodes[0].transform.translation;
+      printf("recovery_corrupt_ok preserved=1 x=%.2f y=%.2f\n", (double)p.x,
+             (double)p.y);
       fflush(stdout);
       return true;
     }
