@@ -12,6 +12,24 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Gerçek editörde Alt+Tık ile üst üste binen nesneleri sırayla seçme · [#132](https://github.com/bigsidechannel/mathot/issues/132)
+
+Tuvalde aynı konumda üst üste duran görünür nesnelere `Alt+Sol Tık`
+yapıldığında `studio_pick_overlap_next` üzerinden her tıklamada sıradaki
+nesneyi seçip listenin sonunda başa dönen seçim döngüsü eklendi. Gizli
+nesneler atlanır, boş alana `Alt+Tık` seçimi temizler, sürükleme
+başlatılmaz ve `studio_dirty` tetiklenmez; oynatma sırasında engellenir.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-ust-uste.py` (`overlap_pick_ok
+cycle=1,2,3,1 hidden_skip=1 play_guard=1 empty_clear=1 clean=1`),
+`studyo-coklu-islem.py`, `studyo-hizala.py` ve 42/42 çekirdek CTest
+geçti. `scripts/studyo-windows.cmd` güncellendi; Windows CI, fiziksel
+Windows GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API
+ve dosya biçimleri korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.41.0` kaldı.
+
 ## Gerçek editörde otomatik kayıt kurtarma şeridi (Kurtar / Yoksay) · [#131](https://github.com/bigsidechannel/mathot/issues/131)
 
 Proje veya sahne (`open_project_scene`) açılışında geçerli

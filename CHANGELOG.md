@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde tuvalde `Alt+Sol Tık` ile üst üste binen görünür
+  nesneler arasında sırayla geçiş yapma (gizli nesne atlama, boş alanda
+  seçim temizleme ve oynatma korumasıyla) eklendi (#132).
+
 - Gerçek editörde proje veya sahne açılışında geçerli `.autosave`
   bulunduğunda tuvalin alt kenarında `Kurtar` / `Yoksay` kurtarma şeridi
   (`Z`/`Y` geri alma, oynatma koruması ve bozuk `.autosave` korumasıyla)

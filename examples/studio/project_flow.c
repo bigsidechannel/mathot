@@ -1233,3 +1233,95 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
+
+bool studio_check_overlap_pick(Studio *s, int step) {
+  MtVec2 pt = {0};
+  switch (step) {
+  case 0: {
+    mt_editor_scene_free(&s->app.scene);
+    mt_editor_scene_init(&s->app.scene);
+    const char *names[4] = {"KatA", "KatB", "KatC", "Gizli"};
+    for (int i = 0; i < 4; ++i) {
+      MtEditorNode n = {.id = (uint64_t)(i + 1),
+                        .visible = i < 3,
+                        .transform = {.scale = {1.5f, 1.5f}}};
+      SDL_strlcpy(n.name, names[i], sizeof(n.name));
+      SDL_strlcpy(n.asset, "builtin:robot", sizeof(n.asset));
+      if (mt_editor_scene_add(&s->app.scene, n) != MT_SUCCESS)
+        return false;
+    }
+    s->app.next_id = 5;
+    s->app.selected = SIZE_MAX;
+    s->app.camera.position = (MtVec2){0.0f, 0.0f};
+    s->app.camera.zoom = 100.0f;
+    s->overlap_cursor = 0;
+    studio_sel_clear(s);
+    s->saved_hash = studio_edit_hash(s);
+    return true;
+  }
+  case 1:
+    if (!studio_test_world_point(s, (MtVec2){0.0f, 0.0f}, &pt))
+      return false;
+    SDL_SetModState(SDL_KMOD_ALT);
+    return studio_test_click_at(pt);
+  case 2:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (s->app.selected != 0 || s->app.dragging || studio_dirty(s))
+      return false;
+    if (!studio_test_world_point(s, (MtVec2){0.0f, 0.0f}, &pt))
+      return false;
+    SDL_SetModState(SDL_KMOD_ALT);
+    return studio_test_click_at(pt);
+  case 3:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (s->app.selected != 1 || s->app.dragging || studio_dirty(s))
+      return false;
+    if (!studio_test_world_point(s, (MtVec2){0.0f, 0.0f}, &pt))
+      return false;
+    SDL_SetModState(SDL_KMOD_ALT);
+    return studio_test_click_at(pt);
+  case 4:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (s->app.selected != 2 || s->app.dragging || studio_dirty(s))
+      return false;
+    if (!studio_test_world_point(s, (MtVec2){0.0f, 0.0f}, &pt))
+      return false;
+    SDL_SetModState(SDL_KMOD_ALT);
+    return studio_test_click_at(pt);
+  case 5:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (s->app.selected != 0 || s->app.dragging || studio_dirty(s))
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 6:
+    if (!s->app.playing)
+      return false;
+    if (!studio_test_world_point(s, (MtVec2){0.0f, 0.0f}, &pt))
+      return false;
+    SDL_SetModState(SDL_KMOD_ALT);
+    return studio_test_click_at(pt);
+  case 7:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (!s->app.playing || s->app.selected != 0)
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  case 8:
+    if (s->app.playing || s->app.selected != 0)
+      return false;
+    if (!studio_test_world_point(s, (MtVec2){3.5f, 2.0f}, &pt))
+      return false;
+    SDL_SetModState(SDL_KMOD_ALT);
+    return studio_test_click_at(pt);
+  case 9:
+    SDL_SetModState(SDL_KMOD_NONE);
+    if (s->app.selected != SIZE_MAX || s->multi_sel_count != 0 ||
+        studio_dirty(s))
+      return false;
+    puts("overlap_pick_ok cycle=1,2,3,1 hidden_skip=1 play_guard=1 "
+         "empty_clear=1 clean=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

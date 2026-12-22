@@ -2162,6 +2162,28 @@ static void press(Studio *s) {
     }
     return;
   }
+  if ((SDL_GetModState() & SDL_KMOD_ALT) && !s->app.playing) {
+    const uint64_t picked_id = studio_pick_overlap_next(s, world(s));
+    s->app.dragging = false;
+    studio_sel_clear(s);
+    if (picked_id != 0) {
+      for (size_t k = 0; k < s->app.scene.count; ++k) {
+        if (s->app.scene.nodes[k].id == picked_id) {
+          s->app.selected = k;
+          if (!studio_is_locked(s, picked_id))
+            studio_sel_toggle(s, picked_id);
+          char msg[128];
+          SDL_snprintf(msg, sizeof(msg), "Üst üste nesne seçildi: %s",
+                       s->app.scene.nodes[k].name);
+          studio_status(s, msg);
+          break;
+        }
+      }
+    } else {
+      s->app.selected = SIZE_MAX;
+    }
+    return;
+  }
   if (s->multi_sel_count > 1 && !s->app.playing) {
     mt_editor_app_click(&s->app, s->mouse);
     if (selection(s) && studio_is_selected(s, selection(s)->id)) {
@@ -3056,6 +3078,8 @@ int main(int argc, char **argv) {
   const bool prefab_ui_test =
       prefab_ui_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-prefab-ui") == 0);
+  const bool overlap_pick_test =
+      argc == 2 && strcmp(argv[1], "--test-overlap-pick") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -3455,6 +3479,13 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Prefab arayüz adımı %d başarısız", frames);
       if (++frames == lim)
+        break;
+    }
+    if (overlap_pick_test && ok) {
+      ok = studio_check_overlap_pick(&s, frames);
+      if (!ok)
+        SDL_SetError("Üst üste seçim adımı %d başarısız", frames);
+      if (++frames == 10)
         break;
     }
     if (parity && ok) {
