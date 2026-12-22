@@ -17,7 +17,14 @@ with tempfile.TemporaryDirectory() as root_str:
         [editor, "--test-lock-node", proj],
         env=env, capture_output=True, text=True, check=True, timeout=30,
     )
-    want = "lock_node_ok locked=1 guard_del=1 guard_move=1 guard_rot=1 play_guard=1 unlocked_move=1"
+    want = "lock_node_ok locked=1 guard_del=1 guard_move=1 guard_rot=1 play_guard=1 unlocked_move=1 dirty=1 atomic=1"
     if want not in r.stdout:
         raise RuntimeError(r.stdout + r.stderr)
-    print(r.stdout.strip())
+    r2 = subprocess.run(
+        [editor, "--test-lock-node-reopen", proj / "project.mtproj"],
+        env=env, capture_output=True, text=True, check=True, timeout=30,
+    )
+    want2 = "lock_node_reopen_ok locked=1 guard=1"
+    if want2 not in r2.stdout:
+        raise RuntimeError(r2.stdout + r2.stderr)
+    print(r.stdout.strip() + " | " + r2.stdout.strip())

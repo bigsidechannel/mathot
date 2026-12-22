@@ -69,6 +69,10 @@ uint64_t studio_edit_hash(const Studio *s) {
     h = hash_bytes(h, &ref->override_mask, sizeof(ref->override_mask));
     h = hash_bytes(h, ref->prefab_path, SDL_strlen(ref->prefab_path) + 1);
   }
+  /* Kilitli nesne kimlikleri (.layers). */
+  h = hash_bytes(h, &s->locked_count, sizeof(s->locked_count));
+  for (int i = 0; i < s->locked_count; ++i)
+    h = hash_bytes(h, &s->locked_ids[i], sizeof(s->locked_ids[i]));
   return h;
 }
 
@@ -480,31 +484,64 @@ static bool write_prefab_refs_fp(const StudioPrefabRef *refs, int count,
   return true;
 }
 
-/* Sahne dosyalarını (ve varsa .prefabs yan dosyasını) önce ayrı geçici
- * yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
+static bool write_layers_fp(const Studio *s, FILE *fp) {
+  if (fprintf(fp, "mathot-layers-v1\nlayers=%d\n", s->layer_count) < 0)
+    return false;
+  for (int i = 0; i < s->layer_count; ++i) {
+    const StudioLayer *l = &s->layers[i];
+    if (fprintf(fp, "layer|%d|%d|%d|%s\n", l->order, l->visible ? 1 : 0,
+                l->locked ? 1 : 0, l->name) < 0)
+      return false;
+  }
+  for (int i = 0; i < s->locked_count; ++i) {
+    if (fprintf(fp, "locked=%llu\n", (unsigned long long)s->locked_ids[i]) < 0)
+      return false;
+  }
+  return true;
+}
+
+/* Sahne dosyalarını (ve varsa .prefabs / .layers yan dosyalarını) önce ayrı
+ * geçici yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
  * dosyalar yedekten geri alınır. */
 StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
   if (!s || !scene_path || !scene_path[0])
     return STUDIO_SAVE_FAILED;
-  static const char *const suffixes[6] = {"",      ".tiles", ".rules",
-                                          ".anim", ".fx",    ".prefabs"};
-  char dst[6][1100];
-  char stage[6][1128];
-  char bak[6][1128];
-  bool staged[6] = {false};
-  bool had_orig[6] = {false};
-  bool backed_up[6] = {false};
-  bool committed[6] = {false};
+  static const char *const base_suffixes[5] = {"", ".tiles", ".rules", ".anim",
+                                               ".fx"};
+  char dst[7][1100];
+  char stage[7][1128];
+  char bak[7][1128];
+  int kind[7] = {0, 1, 2, 3, 4, 0, 0};
+  bool staged[7] = {false};
+  bool had_orig[7] = {false};
+  bool backed_up[7] = {false};
+  bool committed[7] = {false};
 
-  for (int i = 0; i < 6; ++i) {
-    if (SDL_snprintf(dst[i], sizeof(dst[i]), "%s%s", scene_path, suffixes[i]) >=
-        (int)sizeof(dst[i]))
+  int file_count = 5;
+  for (int i = 0; i < 5; ++i) {
+    if (SDL_snprintf(dst[i], sizeof(dst[i]), "%s%s", scene_path,
+                     base_suffixes[i]) >= (int)sizeof(dst[i]))
       return STUDIO_SAVE_FAILED;
   }
-  const bool include_prefabs =
-      s->has_project &&
-      (s->prefab_ref_count > 0 || SDL_GetPathInfo(dst[5], NULL));
-  const int file_count = include_prefabs ? 6 : 5;
+  if (s->has_project) {
+    char prefabs_path[1100];
+    if (SDL_snprintf(prefabs_path, sizeof(prefabs_path), "%s.prefabs",
+                     scene_path) >= (int)sizeof(prefabs_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->prefab_ref_count > 0 || SDL_GetPathInfo(prefabs_path, NULL)) {
+      SDL_strlcpy(dst[file_count], prefabs_path, sizeof(dst[file_count]));
+      kind[file_count++] = 5;
+    }
+    char layers_path[1100];
+    if (SDL_snprintf(layers_path, sizeof(layers_path), "%s.layers",
+                     scene_path) >= (int)sizeof(layers_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->layer_count > 0 || s->locked_count > 0 ||
+        SDL_GetPathInfo(layers_path, NULL)) {
+      SDL_strlcpy(dst[file_count], layers_path, sizeof(dst[file_count]));
+      kind[file_count++] = 6;
+    }
+  }
 
   /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
   bool stage_ok =
@@ -521,16 +558,18 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     }
     staged[i] = true;
     bool written = false;
-    if (i == 1)
+    if (kind[i] == 1)
       written = write_tiles_fp(&s->tiles, fp);
-    else if (i == 2)
+    else if (kind[i] == 2)
       written = write_rules_fp(s->studio_rules, s->studio_rule_count, fp);
-    else if (i == 3)
+    else if (kind[i] == 3)
       written = write_anim_fp(&s->timeline, fp);
-    else if (i == 4)
+    else if (kind[i] == 4)
       written = write_fx_fp(&s->fx, fp);
-    else
+    else if (kind[i] == 5)
       written = write_prefab_refs_fp(s->prefab_refs, s->prefab_ref_count, fp);
+    else
+      written = write_layers_fp(s, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)
@@ -890,13 +929,22 @@ void studio_set_locked(Studio *s, uint64_t id, bool locked) {
   for (int i = 0; i < s->locked_count; ++i) {
     if (s->locked_ids[i] == id) {
       if (!locked) {
-        s->locked_ids[i] = s->locked_ids[--s->locked_count];
+        for (int j = i + 1; j < s->locked_count; ++j)
+          s->locked_ids[j - 1] = s->locked_ids[j];
+        --s->locked_count;
       }
       return;
     }
   }
-  if (locked && s->locked_count < STUDIO_SEL_MAX)
-    s->locked_ids[s->locked_count++] = id;
+  if (locked && s->locked_count < STUDIO_SEL_MAX) {
+    int pos = s->locked_count;
+    while (pos > 0 && s->locked_ids[pos - 1] > id) {
+      s->locked_ids[pos] = s->locked_ids[pos - 1];
+      --pos;
+    }
+    s->locked_ids[pos] = id;
+    ++s->locked_count;
+  }
 }
 
 bool studio_is_selected(const Studio *s, uint64_t id) {
@@ -1186,24 +1234,18 @@ int studio_prefab_sync(Studio *s) {
 bool studio_layers_save(const Studio *s, const char *scene_path) {
   if (!s || !scene_path || !scene_path[0])
     return false;
-  char path[1100], tmp[1110];
+  char path[1100], tmp[1128];
   if (SDL_snprintf(path, sizeof(path), "%s.layers", scene_path) >=
-          (int)sizeof(path) ||
-      SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+      (int)sizeof(path))
     return false;
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+  FILE *fp = NULL;
+  if (!reserve_stage_file(path, tmp, sizeof(tmp), &fp))
     return false;
-  fprintf(fp, "mathot-layers-v1\nlayers=%d\n", s->layer_count);
-  for (int i = 0; i < s->layer_count; ++i) {
-    const StudioLayer *l = &s->layers[i];
-    fprintf(fp, "layer|%d|%d|%d|%s\n", l->order, l->visible ? 1 : 0,
-            l->locked ? 1 : 0, l->name);
-  }
-  const bool ok =
-      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  const bool written = write_layers_fp(s, fp) && !ferror(fp);
+  const bool closed = fclose(fp) == 0;
+  const bool ok = written && closed && SDL_RenamePath(tmp, path);
   if (!ok)
-    (void)remove(tmp);
+    (void)SDL_RemovePath(tmp);
   return ok;
 }
 
@@ -1215,8 +1257,11 @@ int studio_layers_load(Studio *s, const char *scene_path) {
       (int)sizeof(path))
     return -1;
   FILE *fp = fopen(path, "rb");
-  if (!fp)
+  if (!fp) {
+    s->layer_count = 0;
+    s->locked_count = 0;
     return 0;
+  }
   char hdr[32] = {0};
   int count = 0;
   if (fscanf(fp, "%31s\nlayers=%d\n", hdr, &count) != 2 ||
@@ -1225,7 +1270,7 @@ int studio_layers_load(Studio *s, const char *scene_path) {
     fclose(fp);
     return -1;
   }
-  s->layer_count = 0;
+  StudioLayer next_layers[STUDIO_LAYERS_MAX] = {0};
   for (int i = 0; i < count; ++i) {
     int ord = 0, vis = 1, lck = 0;
     char nm[32] = {0};
@@ -1233,14 +1278,40 @@ int studio_layers_load(Studio *s, const char *scene_path) {
       fclose(fp);
       return -1;
     }
-    StudioLayer *l = &s->layers[s->layer_count++];
+    StudioLayer *l = &next_layers[i];
     l->order = ord;
     l->visible = vis != 0;
     l->locked = lck != 0;
     l->prev_visible = l->visible;
     SDL_strlcpy(l->name, nm, sizeof(l->name));
   }
+  uint64_t next_locked[STUDIO_SEL_MAX] = {0};
+  int next_locked_count = 0;
+  char line[128];
+  while (fgets(line, sizeof(line), fp)) {
+    if (line[0] == '\n' || line[0] == '\r' || line[0] == '\0')
+      continue;
+    if (SDL_strncmp(line, "locked=", 7) != 0) {
+      fclose(fp);
+      return -1;
+    }
+    char *end = NULL;
+    const unsigned long long id = SDL_strtoull(line + 7, &end, 10);
+    if (id == 0 || end == line + 7 ||
+        (*end != '\n' && *end != '\r' && *end != '\0')) {
+      fclose(fp);
+      return -1;
+    }
+    if (next_locked_count < STUDIO_SEL_MAX)
+      next_locked[next_locked_count++] = (uint64_t)id;
+  }
   fclose(fp);
+  s->layer_count = count;
+  for (int i = 0; i < count; ++i)
+    s->layers[i] = next_layers[i];
+  s->locked_count = 0;
+  for (int i = 0; i < next_locked_count; ++i)
+    studio_set_locked(s, next_locked[i], true);
   return 1;
 }
 

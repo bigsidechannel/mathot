@@ -289,6 +289,8 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   s->rule_hist_count = 0;
+  s->layer_count = 0;
+  s->locked_count = 0;
   load_prefab_refs_for_scene(s, scene_full, true);
   studio_refresh_scenes(s);
   studio_reload_assets(s);
@@ -407,6 +409,10 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   s->picking_parent = false;
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   load_prefab_refs_for_scene(s, scene_full, false);
+  if (studio_layers_load(s, scene_full) < 0) {
+    s->layer_count = 0;
+    s->locked_count = 0;
+  }
   studio_refresh_scenes(s);
   frame_scene(s);
   mark_clean(s);
@@ -548,6 +554,10 @@ bool studio_open_project(Studio *s, const char *path) {
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   s->rule_hist_count = 0;
   load_prefab_refs_for_scene(s, scene_full, true);
+  if (studio_layers_load(s, scene_full) < 0) {
+    s->layer_count = 0;
+    s->locked_count = 0;
+  }
   studio_refresh_scenes(s);
   studio_reload_assets(s);
   frame_scene(s);
@@ -3089,8 +3099,11 @@ int main(int argc, char **argv) {
   const bool marquee_align_test =
       marquee_align_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-marquee-align") == 0);
+  const bool lock_node_reopen =
+      argc == 3 && strcmp(argv[1], "--test-lock-node-reopen") == 0;
   const bool lock_node_test =
-      argc == 3 && strcmp(argv[1], "--test-lock-node") == 0;
+      lock_node_reopen ||
+      (argc == 3 && strcmp(argv[1], "--test-lock-node") == 0);
   const bool perf_hud_test =
       argc == 2 && strcmp(argv[1], "--test-perf-hud") == 0;
   const bool rule_trace_ui_test =
@@ -3144,10 +3157,11 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
-               export_game_test || multi_scene_reopen || duplicate_reopen ||
-               reorder_reopen || quick_keys_reopen || rebind_reopen ||
-               multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen))
+    if (ok &&
+        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
+         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
+         quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
+         marquee_align_reopen || prefab_ui_reopen || lock_node_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -3475,10 +3489,11 @@ int main(int argc, char **argv) {
         break;
     }
     if (lock_node_test && ok) {
-      ok = studio_check_lock_node(&s, frames, argv + 2);
+      const int lim = lock_node_reopen ? 2 : 12;
+      ok = studio_check_lock_node(&s, frames, argv + 2, lock_node_reopen);
       if (!ok)
         SDL_SetError("Kilitleme adımı %d başarısız", frames);
-      if (++frames == 7)
+      if (++frames == lim)
         break;
     }
     if (perf_hud_test && ok) {
@@ -3552,9 +3567,9 @@ int main(int argc, char **argv) {
       (quick_keys_test && frames < (quick_keys_reopen ? 4 : 11)) ||
       (rebind_test && frames < (rebind_reopen ? 1 : 7)) ||
       (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
-      (marquee_align_test && frames < (marquee_align_reopen ? 1 : 10)) ||
-      (lock_node_test && frames < 7) || (perf_hud_test && frames < 6) ||
-      (rule_trace_ui_test && frames < 8) ||
+      (marquee_align_test && frames < (marquee_align_reopen ? 1 : 18)) ||
+      (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
+      (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (test && frames < 5))
     ok = false;

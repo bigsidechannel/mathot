@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Nesne kilitleri (`Ctrl+L` / `K`) mevcut `<sahne>.layers`
+  (`mathot-layers-v1`) yan dosyasında geriye uyumlu `locked=<id>`
+  satırlarıyla `studio_save_bundle` atomik paketine ve `studio_edit_hash`
+  kirli durum özetine alınarak yeni süreçte kalıcı hâle getirildi (#134).
+
 - Gerçek editörde çoklu hizalama `Alt+R` (sağa), `Alt+B` (alta), `Alt+H`
   (yatay merkez) ve `Alt+V` (dikey merkez) kısayollarıyla tamamlandı
   (tek geri alma adımı, kilitli nesne ve oynatma korumasıyla) (#133).

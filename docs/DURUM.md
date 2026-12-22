@@ -12,6 +12,28 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Nesne kilitlerinin atomik kaydı ve yeni süreçte geri yüklenmesi · [#134](https://github.com/bigsidechannel/mathot/issues/134)
+
+#121 ile eklenen nesne kilitleme (`Ctrl+L` / `K`) durumu artık mevcut
+`<sahne>.layers` (`mathot-layers-v1`) yan dosyasında geriye uyumlu
+isteğe bağlı `locked=<id>` satırlarıyla kalıcı saklanır. `locked_ids`
+sıralı tutularak `studio_edit_hash` kirli durum özetine, `<sahne>.layers`
+ise `studio_save_bundle` atomik paketine (`wbx` geçici yazma, yedek ve
+hatada geri alma) alındı; proje ve sahne açılışlarında geri yüklenip
+yeni projede/sahne geçişinde sızıntı yapmayacak biçimde temizlenir.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-kilit.py` (`lock_node_ok locked=1
+guard_del=1 guard_move=1 guard_rot=1 play_guard=1 unlocked_move=1
+dirty=1 atomic=1 | lock_node_reopen_ok locked=1 guard=1`),
+`studyo-katman.py`, `studyo-koruma.py`, `studyo-prefab-ui.py` ve 42/42
+çekirdek CTest geçti. `scripts/studyo-windows.cmd` güncellendi; Windows
+CI, fiziksel Windows GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı.
+1.x C23 API ve mevcut `mathot-layers-v1` dosyalarıyla uyumluluk korundu;
+[geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük sürüme
+biriktirildi, sürüm `1.41.0` kaldı.
+
 ## Gerçek editörde sağa, alta ve merkeze çoklu hizalama · [#133](https://github.com/bigsidechannel/mathot/issues/133)
 
 `studio_align_selected` ve editör kısayolları `Alt+R` (sağ kenar),
