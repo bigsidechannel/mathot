@@ -1298,11 +1298,39 @@ static void toggle_selected_visible(Studio *s) {
     studio_status(s, "Oynatma sırasında görünürlük değiştirilemez.");
     return;
   }
+  if (s->multi_sel_count > 1) {
+    bool any_visible = false;
+    int affected = 0;
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      const MtEditorNode *n = &s->app.scene.nodes[i];
+      if (studio_is_selected(s, n->id) && !studio_is_locked(s, n->id)) {
+        if (n->visible)
+          any_visible = true;
+        ++affected;
+      }
+    }
+    if (affected == 0)
+      return;
+    const bool next_vis = !any_visible;
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      MtEditorNode *n = &s->app.scene.nodes[i];
+      if (studio_is_selected(s, n->id) && !studio_is_locked(s, n->id))
+        n->visible = next_vis;
+    }
+    record(s);
+    char msg[96];
+    SDL_snprintf(msg, sizeof(msg),
+                 next_vis ? "%d nesne gösterildi (H)."
+                          : "%d nesne gizlendi (H).",
+                 affected);
+    studio_status(s, msg);
+    return;
+  }
   MtEditorNode *n = selection(s);
   if (!n)
     return;
   n->visible = !n->visible;
-  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  record(s);
   studio_status(s,
                 n->visible ? "Nesne gösterildi (H)." : "Nesne gizlendi (H).");
 }
@@ -1531,6 +1559,26 @@ static void toggle_node_lock(Studio *s, size_t idx) {
     prune_multi_sel(s);
   studio_status(s, next ? "Nesne kilitlendi (Ctrl+L)."
                         : "Nesne kilidi açıldı (Ctrl+L).");
+}
+
+static void lock_selected_nodes(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında kilit değiştirilemez.");
+    return;
+  }
+  if (s->multi_sel_count > 1) {
+    int count = 0;
+    for (int i = 0; i < s->multi_sel_count; ++i) {
+      studio_set_locked(s, s->multi_sel[i], true);
+      ++count;
+    }
+    prune_multi_sel(s);
+    char msg[96];
+    SDL_snprintf(msg, sizeof(msg), "%d nesne kilitlendi (Ctrl+L).", count);
+    studio_status(s, msg);
+    return;
+  }
+  toggle_node_lock(s, s->app.selected);
 }
 
 static void save_selected_prefab(Studio *s) {
@@ -2645,7 +2693,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_L:
     if (mods & SDL_KMOD_CTRL)
-      toggle_node_lock(s, s->app.selected);
+      lock_selected_nodes(s);
     else if (mods & SDL_KMOD_ALT)
       align_selected_cmd(s, 0);
     else
@@ -3569,7 +3617,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (multi_ops_test && ok) {
-      const int lim = multi_ops_reopen ? 1 : 12;
+      const int lim = multi_ops_reopen ? 1 : 16;
       ok = studio_check_multi_ops(&s, frames, argv + 2, multi_ops_reopen);
       if (!ok)
         SDL_SetError("Çoklu işlem adımı %d başarısız", frames);
@@ -3670,7 +3718,7 @@ int main(int argc, char **argv) {
       (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||
       (quick_keys_test && frames < (quick_keys_reopen ? 4 : 11)) ||
       (rebind_test && frames < (rebind_reopen ? 1 : 7)) ||
-      (multi_ops_test && frames < (multi_ops_reopen ? 1 : 12)) ||
+      (multi_ops_test && frames < (multi_ops_reopen ? 1 : 16)) ||
       (marquee_align_test && frames < (marquee_align_reopen ? 1 : 18)) ||
       (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||

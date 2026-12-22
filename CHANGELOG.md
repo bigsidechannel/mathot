@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- Çoklu seçimde `H` (tek geri alma adımında toplu gizleme/gösterme) ve
+  `Ctrl+L` (seçili tüm nesneleri toplu kilitleme) eklendi (#137).
+
 - Gerçek editörde Prefab'a bağlı seçili nesnede yerel değişiklikleri
   kaynak `.mtprefab` değerlerine döndüren `Prefab'a dön` (`PREFAB_RESET`
   / `Ctrl+Shift+R`, `Z`/`Y` geçmişi ve kopuk kaynak tanısıyla) ve

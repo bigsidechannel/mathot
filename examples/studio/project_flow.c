@@ -753,30 +753,52 @@ bool studio_check_multi_ops(Studio *s, int step, char **args, bool reload) {
     if (s->multi_sel_count != 2 || !studio_is_selected(s, 1) ||
         !studio_is_selected(s, 2))
       return false;
-    return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_DELETE);
+    return studio_test_key(SDLK_H);
   case 7:
+    if (s->app.scene.nodes[0].visible || s->app.scene.nodes[1].visible ||
+        !s->app.scene.nodes[2].visible)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 8:
+    if (!s->app.scene.nodes[0].visible || !s->app.scene.nodes[1].visible)
+      return false;
+    return send_mod_key(SDLK_L, SDL_KMOD_CTRL);
+  case 9:
+    if (!studio_is_locked(s, 1) || !studio_is_locked(s, 2) ||
+        s->multi_sel_count != 0)
+      return false;
+    studio_set_locked(s, 1, false);
+    studio_set_locked(s, 2, false);
+    return send_mod_key(SDLK_A, SDL_KMOD_CTRL);
+  case 10:
+    if (s->multi_sel_count != 2 || !studio_is_selected(s, 1) ||
+        !studio_is_selected(s, 2))
+      return false;
+    return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_DELETE);
+  case 11:
     if (!s->app.playing || s->app.scene.count != 4)
       return false;
     return studio_test_key(SDLK_SPACE);
-  case 8:
+  case 12:
     if (s->app.playing || s->app.scene.count != 4 || s->multi_sel_count != 2)
       return false;
     return studio_test_key(SDLK_DELETE);
-  case 9:
+  case 13:
     if (s->app.scene.count != 2 || s->app.scene.nodes[0].id != 3 ||
         s->app.scene.nodes[0].parent_id != 0 || s->app.scene.nodes[1].id != 4)
       return false;
     return studio_test_key(SDLK_Z);
-  case 10:
+  case 14:
     if (s->app.scene.count != 4 || s->app.scene.nodes[2].parent_id != 1 ||
         fabsf(s->app.scene.nodes[0].transform.translation.x - 0.25f) > 0.01f)
       return false;
     return studio_test_key(SDLK_Y) && studio_test_key(SDLK_S);
-  case 11:
+  case 15:
     if (studio_dirty(s) || s->app.scene.count != 2 ||
         s->app.scene.nodes[0].id != 3 || s->app.scene.nodes[0].parent_id != 0)
       return false;
-    puts("multi_ops_ok sel=2 move=1 play_guard=1 del=2 undo=1 redo=1");
+    puts("multi_ops_ok sel=2 move=1 hide=2 lock=2 play_guard=1 del=2 undo=1 "
+         "redo=1");
     fflush(stdout);
     return true;
   default:

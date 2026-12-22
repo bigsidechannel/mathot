@@ -12,6 +12,26 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Çoklu seçimde toplu görünürlük (H) ve toplu kilitleme (Ctrl+L) · [#137](https://github.com/bigsidechannel/mathot/issues/137)
+
+Birden çok nesne seçiliyken `H` tüm seçili (kilitsiz) nesneleri tek
+`Ctrl+Z`/`Ctrl+Y` geçmiş adımında toplu gizler/gösterir ve açık projede
+`.autosave` yazar; `Ctrl+L` tüm seçili nesneleri tek işlemde kilitleyip
+çoklu seçimden çıkarır ve `studio_dirty` tetikler. Tekli seçimde mevcut
+`H`, `Ctrl+L` ve ağaçtaki `K` düğmesi korundu; oynatma sırasında
+engellenir.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-coklu-islem.py` (`multi_ops_ok
+sel=2 move=1 hide=2 lock=2 play_guard=1 del=2 undo=1 redo=1 |
+multi_ops_reopen_ok count=2`), `studyo-kilit.py`, `studyo-kisayol.py` ve
+42/42 çekirdek CTest geçti. `scripts/studyo-windows.cmd` güncellendi;
+Windows CI, fiziksel Windows GPU ve fiziksel hoparlör bu adımda ayrı
+sınanmadı. 1.x C23 API ve dosya biçimleri korundu; [geriye uyumlu editör
+özelliği](SURUMLER.md) sonraki küçük sürüme biriktirildi, sürüm `1.41.0`
+kaldı.
+
 ## Gerçek editörde Prefab'a dön (PREFAB_RESET) ve ayırma (PREFAB_DETACH) · [#136](https://github.com/bigsidechannel/mathot/issues/136)
 
 Prefab'a bağlı seçili nesne için Özellikler paneline (`r.height >= 690`,
