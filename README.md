@@ -11,7 +11,7 @@ sunar. [Eksik iş akışları](docs/EDITOR_PLANI.md) ayrı izlenir.
 
 [![mathot editörü](docs/editor.png)](examples/studio/README.md)
 
-[Linux ve Windows uygulamalarını indir](https://github.com/bigsidechannel/mathot/releases/tag/v1.41.0) · [İlk sahnen](examples/studio/README.md) · [2D kod örneği](examples/sprites.c)
+[Linux ve Windows uygulamalarını indir](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0) · [İlk sahnen](examples/studio/README.md) · [2D kod örneği](examples/sprites.c)
 
 **Statik kütüphane** · Sürüm, günlük, [eylem eşleme ve sabit adım](src/input/README.md)
 ile [2D dönüşümler](src/math/README.md) statik kütüphanededir.

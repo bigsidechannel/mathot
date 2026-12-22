@@ -6,13 +6,13 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#137 tamamlandı; `1.42.0` sürüm hazırlığı ve doğrulaması
-yürütülüyor. Kalan açık sınırlar: #73 dış insan kullanıcı oturumu
-(katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni 3B
-editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
+#95, #97–#137 tamamlandı; [`v1.42.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
+Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
+oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
+3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
-## Sürüm 1.42.0 hazırlığı (#131–#137)
+## Sürüm 1.42.0 yayını · [`v1.42.0`](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 
 #131–#137 ile eklenen geriye uyumlu 2D editör özellikleri (otomatik
 kayıt kurtarma şeridi `Kurtar`/`Yoksay`, tuvalde `Alt+Sol Tık` üst üste
@@ -20,7 +20,13 @@ nesne seçimi, `Alt+R`/`Alt+B`/`Alt+H`/`Alt+V` çoklu hizalama,
 `<sahne>.layers` atomik nesne kilidi kalıcılığı, `[` / `]` ızgara adım
 boyutu seçimi, `Prefab'a dön` / `Ayır` ve çoklu seçimde toplu `H` /
 `Ctrl+L`) [sürüm politikasına](SURUMLER.md) göre orta sürüm artışıyla
-(`1.42.0`) toplandı. 1.x C23 API ve dosya biçimleri korundu.
+(`1.42.0`, `c65909c`) yayımlandı. `c65909c` üzerinde Fedora 45 fiziksel
+NVIDIA GeForce RTX 5070 Laptop GPU (`620.85.02`, Vulkan `1.4.357`) +
+Mesa `llvmpipe`, 70/70 CTest, `studyo-teslim.py` (`delivery_ok
+linux_app=mathot-1.42.0-Apps-Linux-x86_64.tar.gz nocode=matched
+two_scales=ok`), Çekirdek CI (`51094162683`, 8/8) ve Windows Server 2022
+`windows-gpu.yml` (`51094187598`, Mesa `llvmpipe`, `studyo-windows.cmd`
+-> `WINDOWS_PROJECT_OK`) geçti. 1.x C23 API ve dosya biçimleri korundu.
 
 ## Çoklu seçimde toplu görünürlük (H) ve toplu kilitleme (Ctrl+L) · [#137](https://github.com/bigsidechannel/mathot/issues/137)
 
