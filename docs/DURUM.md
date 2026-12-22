@@ -12,6 +12,24 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## 3B oynanabilir oda deterministik eşlik ve çizim doğrulaması · [#139](https://github.com/bigsidechannel/mathot/issues/139)
+
+`docs/EDITOR_HEDEFLERI.md` 3B karar sırası 4. basamağı (Oynanabilir
+bölüm) kapsamında yeni mimari veya dosya biçimi eklemeden mevcut
+`math3`, `scene3`, `physics3`, `render3`, `input` (`MtInput`/`MtStep`)
+ve `audio_dsp` modüllerini tek 3B odada birleştiren
+[tests/room3d.c](../tests/room3d.c) (`core3d.room3d`) eklendi. 70 sabit
+karelik koşu ile aynı 70 adımı üreten 40 değişken süreli kare koşusu
+3B AABB engel çarpışması, hedef teması, 3B uzamsal ses kazancı, puanlama
+ve yeniden başlatma sonunda birebir eşleşir ve oda `64×64`
+`MtRender3Target` üzerinde Z-buffer + PBR ile çizilir (`room3d_ok
+ticks=70 blocked=11 score=10 restarts=1 parity=1 audio_r=0.15
+rendered_px=347`).
+
+Fedora 45 üzerinde 43/43 CTest ve `clang-format` geçti; 2D testleri,
+grafiksiz derleme, 1.x C23 API ve dosya biçimleri korundu. Yalnız test
+eklendiği için [sürüm](SURUMLER.md) `1.42.0` kaldı.
+
 ## Kural satırında aşağı taşıma (v / RULE_MOVE_DOWN) · [#138](https://github.com/bigsidechannel/mathot/issues/138)
 
 `Kural` sekmesinde son satır dışındaki satırlara `v` (`RULE_MOVE_DOWN`)
