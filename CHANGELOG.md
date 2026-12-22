@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- `Anim` sekmesinde seçili kareyi silme (`Sil`, `ANIM_DELETE`;
+  `anim_selected` ve oynatma sıfırlaması, `studio_dirty` tetiklemesi ve
+  oynatma korumasıyla) eklendi (#141).
+
 - `Kural` sekmesinde kural satırını aşağı taşıma (`v`, `RULE_MOVE_DOWN`;
   16 adımlı `RULE_UNDO` geçmişi ve oynatma korumasıyla) eklendi (#138).
 

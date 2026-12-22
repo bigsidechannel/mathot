@@ -916,6 +916,8 @@ static void browser(Studio *s) {
            s->timeline.mode == MT_ANIM_LOOP);
     button(s, area(344, y + 44, 68, 26), ANIM_PLAY, 0, -1,
            s->anim_playing ? "Dur" : "Oynat", s->anim_playing);
+    if (!s->app.playing && s->timeline.count > 0)
+      button(s, area(418, y + 44, 52, 26), ANIM_DELETE, 0, -1, "Sil", false);
     if (!s->timeline.count) {
       label(s, 18, y + 108, 0, DIM, "Kare eklemek için + Kare tıklayın.", 320);
       return;

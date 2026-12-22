@@ -157,6 +157,18 @@ findstr /x /l /c:"overlap_pick_ok cycle=1,2,3,1 hidden_skip=1 play_guard=1 empty
 mathot-editor.exe --test-grid-step >"%run%\grid-step.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"grid_step_ok sizes=0.50,1.00,2.00,0.25 nudge_1=1.00 nudge_025=0.25 clean=1" "%run%\grid-step.log" || goto fail
+pushd "%run%" || goto fail
+"%~dp0mathot-editor.exe" --test-anim-save >"%run%\anim-save.log" 2>&1
+set "rc=%errorlevel%"
+popd
+if not "%rc%"=="0" goto fail
+findstr /x /l /c:"anim_save_ok frames=3 del=1 play_guard=1 mode=1" "%run%\anim-save.log" || goto fail
+pushd "%run%" || goto fail
+"%~dp0mathot-editor.exe" --test-anim-reload >"%run%\anim-reload.log" 2>&1
+set "rc=%errorlevel%"
+popd
+if not "%rc%"=="0" goto fail
+findstr /x /l /c:"anim_reload_ok frames=3 order=0,2,1 ms=150,200,100 samples=18" "%run%\anim-reload.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

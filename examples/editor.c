@@ -2052,6 +2052,23 @@ static void activate(Studio *s, Hit h) {
     }
     break;
   }
+  case ANIM_DELETE:
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count) {
+      for (size_t k = (size_t)s->anim_selected; k + 1 < s->timeline.count; ++k)
+        s->timeline.frames[k] = s->timeline.frames[k + 1];
+      --s->timeline.count;
+      s->anim_playing = false;
+      if (s->timeline.count == 0)
+        s->anim_selected = 0;
+      else if ((size_t)s->anim_selected >= s->timeline.count)
+        s->anim_selected = (int)s->timeline.count - 1;
+      studio_status(s, "Animasyon karesi silindi.");
+    }
+    break;
   case ANIM_SELECT:
     if (i >= 0 && (size_t)i < s->timeline.count)
       s->anim_selected = i;
@@ -3426,7 +3443,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (anim_test && ok) {
-      const int anim_limit = anim_reload ? 2 : 11;
+      const int anim_limit = anim_reload ? 2 : 14;
       ok = studio_check_anim(&s, frames, anim_reload);
       if (!ok)
         SDL_SetError("Animasyon adımı %d başarısız", frames);

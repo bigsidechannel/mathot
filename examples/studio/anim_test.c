@@ -89,42 +89,54 @@ bool studio_check_anim(Studio *s, int step, bool reload) {
   case 0:
     return find_hit(s, FILTER, 4, &p) && push_click(p);
   case 1:
-    /* 3 kare ekle */
+    /* 4 kare ekle (0, 1, 2, 3) */
     return s->filter == 4 && find_hit(s, ANIM_ADD, 0, &p) && push_click(p) &&
-           push_click(p) && push_click(p);
+           push_click(p) && push_click(p) && push_click(p);
   case 2:
-    /* Kare 0 seç ve +50 ms (-> 150 ms) */
-    return s->timeline.count == 3 && find_hit(s, ANIM_SELECT, 0, &p) &&
-           push_click(p);
+    /* Oynatma kipinde Sil düğmesi gizli olmalı */
+    return s->timeline.count == 4 && s->anim_selected == 3 &&
+           push_key(SDLK_SPACE);
   case 3:
+    return s->app.playing && !find_hit(s, ANIM_DELETE, 0, &p) &&
+           push_key(SDLK_SPACE);
+  case 4:
+    /* Durdurduktan sonra 4. kareyi (index 3) Sil ile kaldır */
+    return !s->app.playing && s->timeline.count == 4 && s->anim_selected == 3 &&
+           find_hit(s, ANIM_DELETE, 0, &p) && push_click(p);
+  case 5:
+    /* Kalan 3 kare (0, 1, 2), anim_selected = 2; kare 0 seç */
+    return s->timeline.count == 3 && s->anim_selected == 2 && studio_dirty(s) &&
+           find_hit(s, ANIM_SELECT, 0, &p) && push_click(p);
+  case 6:
     return s->anim_selected == 0 && find_hit(s, ANIM_INC_MS, 0, &p) &&
            push_click(p);
-  case 4:
+  case 7:
     /* Kare 2 seç, +100 ms (-> 200 ms) ve sola taşı (-> sıra 0, 2, 1) */
     return s->timeline.frames[0].duration_ns == UINT64_C(150000000) &&
            find_hit(s, ANIM_SELECT, 2, &p) && push_click(p);
-  case 5: {
+  case 8: {
     MtVec2 ml = {0};
     return s->anim_selected == 2 && find_hit(s, ANIM_INC_MS, 0, &p) &&
            find_hit(s, ANIM_MOVE_LEFT, 0, &ml) && push_click(p) &&
            push_click(p) && push_click(ml);
   }
-  case 6:
+  case 9:
     /* Tek seferlik önizleme başlat */
     return s->timeline.frames[1].frame_index == 2 &&
            s->timeline.frames[1].duration_ns == UINT64_C(200000000) &&
            find_hit(s, ANIM_PLAY, 0, &p) && push_click(p);
-  case 7:
+  case 10:
     /* Döngü kipine geç ve önizleme başlat */
     return s->anim_playing && find_hit(s, ANIM_MODE, 0, &p) && push_click(p);
-  case 8:
+  case 11:
     return s->timeline.mode == MT_ANIM_LOOP && find_hit(s, ANIM_PLAY, 0, &p) &&
            push_click(p);
-  case 9:
+  case 12:
     /* Kaydet (S) */
     return s->anim_playing && push_key(SDLK_S);
-  case 10:
-    printf("anim_save_ok frames=3 mode=%d\n", (int)s->timeline.mode);
+  case 13:
+    printf("anim_save_ok frames=3 del=1 play_guard=1 mode=%d\n",
+           (int)s->timeline.mode);
     return s->opened;
   default:
     return false;

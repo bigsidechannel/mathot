@@ -6,11 +6,32 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#140 tamamlandı; [`v1.42.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
+#95, #97–#141 tamamlandı; [`v1.42.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## Animasyon sekmesinde seçili kareyi silme (Sil / ANIM_DELETE) · [#141](https://github.com/bigsidechannel/mathot/issues/141)
+
+`Anim` sekmesinde en az bir kare varken ve oynatma kapalıyken seçili
+kareyi tek tıkla kaldıran `Sil` (`ANIM_DELETE`) düğmesi eklendi. Silme
+sonrası `anim_selected` geçerli aralığa (`0..count-1` veya boşta `0`)
+çekilir, oynatma sıfırlanır, `studio_dirty` tetiklenir ve değişiklik
+`<sahne>.anim` dosyasına kaydedilir; oynatma sırasında (`app.playing`)
+düğme gizlenir ve engellenir.
+
+Fedora 45 X11 + başsız Mutter 51.2 Wayland Release (`build-gfx-release`),
+fiziksel **NVIDIA GeForce RTX 5070 Laptop GPU** (`620.85.02`, Vulkan
+`1.4.357`) ve Mesa `llvmpipe` (sanal ses) üzerinde
+`scripts/studyo-anim.py` (`anim_save_ok frames=3 del=1 play_guard=1
+mode=1`, `anim_reload_ok frames=3 order=0,2,1 ms=150,200,100
+samples=18`), `scripts/studyo-raf.py` (4/4: `1×`/`2×` ×
+`1360×824`/`960×660`, `overlap=0`) ve 44/44 çekirdek CTest geçti.
+`scripts/studyo-windows.cmd` güncellendi; Windows CI, fiziksel Windows
+GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API ve
+`<sahne>.anim` biçimi korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.42.0` kaldı.
 
 ## 3B çok odalı ölçek, görünürlük kırpma ve ışın sorgusu doğrulaması · [#140](https://github.com/bigsidechannel/mathot/issues/140)
 

@@ -545,8 +545,9 @@ karşılaştırması ve Windows sınanmadı.
 
 #48 ile alt raftaki `Anim` sekmesine kare ekleme (`+ Kare`), sıralama
 (`<`, `>`), süre değiştirme (`-ms`, `+ms`), kip seçimi (`Döngü`/`Tek`) ve
-önizleme eklendi. Sahne kaydıyla birlikte `<sahne>.anim` dosyasına
-yazılır ve yeni süreçte yeniden açılır.
+önizleme eklendi; #141 ile oynatma kapalıyken seçili kareyi kaldıran `Sil`
+(`ANIM_DELETE`) düğmesi eklendi. Sahne kaydıyla birlikte `<sahne>.anim`
+dosyasına yazılır ve yeni süreçte yeniden açılır.
 
 ```sh
 python3 scripts/studyo-anim.py build-gpu/mathot-editor
