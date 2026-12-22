@@ -1418,3 +1418,72 @@ bool studio_check_overlap_pick(Studio *s, int step) {
     return false;
   }
 }
+
+bool studio_check_grid_step(Studio *s, int step) {
+  switch (step) {
+  case 0:
+    if (fabsf(s->app.grid_size - 0.5f) > 0.01f)
+      return false;
+    mt_editor_scene_free(&s->app.scene);
+    mt_editor_scene_init(&s->app.scene);
+    s->app.next_id = 1;
+    s->app.selected = SIZE_MAX;
+    s->app.grid_snap = true;
+    studio_sel_clear(s);
+    if (mt_editor_scene_add(
+            &s->app.scene,
+            (MtEditorNode){.id = 1,
+                           .visible = true,
+                           .name = "Kutu",
+                           .asset = "builtin:robot",
+                           .transform = {.scale = {1.0f, 1.0f}}}) != MT_SUCCESS)
+      return false;
+    s->app.selected = 0;
+    studio_sel_toggle(s, 1);
+    if (mt_editor_history_push(s->app.history, &s->app.scene, 0) != MT_SUCCESS)
+      return false;
+    s->saved_hash = studio_edit_hash(s);
+    return studio_test_key(SDLK_RIGHTBRACKET);
+  case 1:
+    if (fabsf(s->app.grid_size - 1.0f) > 0.01f || studio_dirty(s))
+      return false;
+    return send_mod_key(SDLK_RIGHT, SDL_KMOD_SHIFT);
+  case 2:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x - 1.0f) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 3:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x) > 0.01f ||
+        studio_dirty(s))
+      return false;
+    return studio_test_key(SDLK_RIGHTBRACKET) &&
+           studio_test_key(SDLK_RIGHTBRACKET);
+  case 4:
+    if (fabsf(s->app.grid_size - 2.0f) > 0.01f || studio_dirty(s))
+      return false;
+    return studio_test_key(SDLK_LEFTBRACKET) &&
+           studio_test_key(SDLK_LEFTBRACKET) &&
+           studio_test_key(SDLK_LEFTBRACKET) &&
+           studio_test_key(SDLK_LEFTBRACKET);
+  case 5:
+    if (fabsf(s->app.grid_size - 0.25f) > 0.01f || studio_dirty(s))
+      return false;
+    return send_mod_key(SDLK_RIGHT, SDL_KMOD_SHIFT);
+  case 6:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x - 0.25f) > 0.01f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 7:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x) > 0.01f ||
+        studio_dirty(s))
+      return false;
+    return true;
+  case 8:
+    puts("grid_step_ok sizes=0.50,1.00,2.00,0.25 nudge_1=1.00 "
+         "nudge_025=0.25 clean=1");
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

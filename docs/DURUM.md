@@ -12,6 +12,24 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Gerçek editörde ızgara adım boyutu seçimi ([ / ]) · [#135](https://github.com/bigsidechannel/mathot/issues/135)
+
+`[` ve `]` kısayollarıyla tuval ızgarası, sürükleme hizalaması ve
+`Shift+Ok` taşımasında kullanılan `grid_size` değerini `0.25`, `0.50`,
+`1.00` ve `2.00` birim arasında değiştirme (`step_grid_size`) eklendi.
+Uç değerler güvenle sınırlanır; adım değişikliği sahne verisini
+değiştirmez ve `studio_dirty` tetiklemez.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-izgara.py` (`grid_step_ok
+sizes=0.50,1.00,2.00,0.25 nudge_1=1.00 nudge_025=0.25 clean=1`),
+`studyo-coklu-islem.py`, `studyo-hizala.py` ve 42/42 çekirdek CTest
+geçti. `scripts/studyo-windows.cmd` güncellendi; Windows CI, fiziksel
+Windows GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API
+ve dosya biçimleri korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.41.0` kaldı.
+
 ## Nesne kilitlerinin atomik kaydı ve yeni süreçte geri yüklenmesi · [#134](https://github.com/bigsidechannel/mathot/issues/134)
 
 #121 ile eklenen nesne kilitleme (`Ctrl+L` / `K`) durumu artık mevcut

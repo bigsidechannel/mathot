@@ -154,6 +154,9 @@ findstr /l /c:"x=4.25 y=-1.50" "%run%\rec-verify.log" || goto fail
 mathot-editor.exe --test-overlap-pick >"%run%\overlap-pick.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"overlap_pick_ok cycle=1,2,3,1 hidden_skip=1 play_guard=1 empty_clear=1 clean=1" "%run%\overlap-pick.log" || goto fail
+mathot-editor.exe --test-grid-step >"%run%\grid-step.log" 2>&1
+if errorlevel 1 goto fail
+findstr /x /l /c:"grid_step_ok sizes=0.50,1.00,2.00,0.25 nudge_1=1.00 nudge_025=0.25 clean=1" "%run%\grid-step.log" || goto fail
 echo WINDOWS_PROJECT_OK
 popd
 exit /b 0

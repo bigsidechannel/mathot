@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde `[` ve `]` kısayollarıyla ızgara adım boyutunu
+  (`0.25`, `0.50`, `1.00`, `2.00` birim; `Shift+Ok` ve sürükleme
+  hizalamasıyla uyumlu, `studio_dirty` tetiklemez) değiştirme eklendi (#135).
+
 - Nesne kilitleri (`Ctrl+L` / `K`) mevcut `<sahne>.layers`
   (`mathot-layers-v1`) yan dosyasında geriye uyumlu `locked=<id>`
   satırlarıyla `studio_save_bundle` atomik paketine ve `studio_edit_hash`

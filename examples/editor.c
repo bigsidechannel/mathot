@@ -1659,6 +1659,26 @@ static void sync_prefabs_cmd(Studio *s) {
   }
 }
 
+static void step_grid_size(Studio *s, int dir) {
+  static const float kGridSizes[4] = {0.25f, 0.5f, 1.0f, 2.0f};
+  int best = 1;
+  float best_diff = fabsf(s->app.grid_size - kGridSizes[1]);
+  for (int i = 0; i < 4; ++i) {
+    const float d = fabsf(s->app.grid_size - kGridSizes[i]);
+    if (d < best_diff) {
+      best_diff = d;
+      best = i;
+    }
+  }
+  const int next = best + dir < 0 ? 0 : (best + dir > 3 ? 3 : best + dir);
+  s->app.grid_size = kGridSizes[next];
+  char msg[96];
+  SDL_snprintf(msg, sizeof(msg),
+               "Izgara adımı: %.2f birim ([ / ] ile değiştir).",
+               (double)s->app.grid_size);
+  studio_status(s, msg);
+}
+
 static void align_selected_cmd(Studio *s, int mode) {
   if (s->app.playing) {
     studio_status(s, "Oynatma sırasında hizalama yapılamaz.");
@@ -2545,6 +2565,12 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   case SDLK_G:
     command(s, MT_ECMD_TOGGLE_SNAP);
     break;
+  case SDLK_LEFTBRACKET:
+    step_grid_size(s, -1);
+    break;
+  case SDLK_RIGHTBRACKET:
+    step_grid_size(s, 1);
+    break;
   case SDLK_S:
     command(s, MT_ECMD_SAVE_SCENE);
     break;
@@ -3115,6 +3141,8 @@ int main(int argc, char **argv) {
       (argc == 3 && strcmp(argv[1], "--test-prefab-ui") == 0);
   const bool overlap_pick_test =
       argc == 2 && strcmp(argv[1], "--test-overlap-pick") == 0;
+  const bool grid_step_test =
+      argc == 2 && strcmp(argv[1], "--test-grid-step") == 0;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -3523,6 +3551,13 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Üst üste seçim adımı %d başarısız", frames);
       if (++frames == 10)
+        break;
+    }
+    if (grid_step_test && ok) {
+      ok = studio_check_grid_step(&s, frames);
+      if (!ok)
+        SDL_SetError("Izgara adımı %d başarısız", frames);
+      if (++frames == 9)
         break;
     }
     if (parity && ok) {

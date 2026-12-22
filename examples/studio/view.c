@@ -1175,7 +1175,7 @@ bool studio_draw(Studio *s) {
       hint = "Göster veya gizle";
       break;
     case GRID:
-      hint = "Izgarayı göster veya gizle";
+      hint = "Izgarayı aç/kapa   ·   [ / ]: adım boyutu";
       break;
     case CENTER:
       hint = "Kamerayı sıfırla   ·   F";

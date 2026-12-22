@@ -431,4 +431,5 @@ bool studio_check_perf_hud(Studio *s, int step);
 bool studio_check_rule_trace_ui(Studio *s, int step);
 bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload);
 bool studio_check_overlap_pick(Studio *s, int step);
+bool studio_check_grid_step(Studio *s, int step);
 #endif
