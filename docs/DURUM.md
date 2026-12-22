@@ -6,11 +6,29 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#137 tamamlandı; [`v1.42.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
+#95, #97–#140 tamamlandı; [`v1.42.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## 3B çok odalı ölçek, görünürlük kırpma ve ışın sorgusu doğrulaması · [#140](https://github.com/bigsidechannel/mathot/issues/140)
+
+`docs/EDITOR_HEDEFLERI.md` 3B karar sırası 5. basamağı (Ölçek) kapsamında
+yeni mimari veya dosya biçimi eklemeden mevcut `math3`
+(`mt_camera3_in_frustum`), `scene3`, `physics3` (`mt_raycast_aabb3`) ve
+`render3` modülleriyle küçük (1 oda, 8 düğüm) ve çok odalı büyük (4 oda,
+64 düğüm) 3B sahneleri sınayan [tests/scale3d.c](../tests/scale3d.c)
+(`core3d.scale3d`) eklendi. Görünürlük kesiti kırpması uzak odaları
+eleyerek yalnızca kameranın gördüğü 16 düğümü çizer ve kırpmasız 64
+düğümlü çizimle birebir aynı `64×64` RGBA8 çıktısını üretir; 3B ışın
+sorgusu tüm odalar arasında en yakın görünür düğümü (`ray_idx=0`) seçer
+(`scale3d_ok small=8 large=64 culled=16 cull_match=1 ray_idx=0`).
+
+Fedora 45 üzerinde 44/44 CTest, ASan, UBSan, `clang-tidy` ve
+`clang-format` geçti; 2D testleri, grafiksiz derleme, 1.x C23 API ve
+dosya biçimleri korundu. Yalnız test eklendiği için [sürüm](SURUMLER.md)
+`1.42.0` kaldı.
 
 ## 3B oynanabilir oda deterministik eşlik ve çizim doğrulaması · [#139](https://github.com/bigsidechannel/mathot/issues/139)
 

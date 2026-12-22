@@ -5,4 +5,4 @@
 (`mt_gltf_inspect`) işlevlerini sağlar.
 
 - Genel başlık: [`include/mathot/scene3.h`](../../include/mathot/scene3.h)
-- Testler: [`tests/core3d.c`](../../tests/core3d.c)
+- Testler: [`tests/core3d.c`](../../tests/core3d.c), [`tests/scene3_glb.c`](../../tests/scene3_glb.c), [`tests/room3d.c`](../../tests/room3d.c), [`tests/scale3d.c`](../../tests/scale3d.c)
