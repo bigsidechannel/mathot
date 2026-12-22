@@ -17,7 +17,11 @@ with tempfile.TemporaryDirectory() as root_str:
         [editor, "--test-marquee-align", proj],
         env=env, capture_output=True, text=True, check=True, timeout=30,
     )
-    if "marquee_align_ok box=2 drag=2 align_l=1 align_t=1 undo=1 redo=1" not in r1.stdout:
+    if (
+        "marquee_align_ok box=2 drag=2 align_l=1 align_t=1 align_r=1 "
+        "align_b=1 align_h=1 align_v=1 undo=1 redo=1"
+        not in r1.stdout
+    ):
         raise RuntimeError(r1.stdout + r1.stderr)
     r2 = subprocess.run(
         [editor, "--test-marquee-align-reopen", proj / "project.mtproj"],

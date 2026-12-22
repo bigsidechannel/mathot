@@ -12,6 +12,26 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Gerçek editörde sağa, alta ve merkeze çoklu hizalama · [#133](https://github.com/bigsidechannel/mathot/issues/133)
+
+`studio_align_selected` ve editör kısayolları `Alt+R` (sağ kenar),
+`Alt+B` (alt kenar), `Alt+H` (yatay merkez) ve `Alt+V` (dikey merkez)
+modlarıyla tamamlandı; mevcut `R`/`Shift+R`, `H` ve `B` kısayolları
+`Alt` basılı değilken korundu. Her hizalama tek `Z`/`Y` geçmiş adımında
+geri alınıp yinelenebilir, kilitli nesneleri korur, açık projede
+`.autosave` günceller ve oynatma sırasında engellenir.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-hizala.py` (`marquee_align_ok box=2
+drag=2 align_l=1 align_t=1 align_r=1 align_b=1 align_h=1 align_v=1
+undo=1 redo=1 | marquee_align_reopen_ok aligned=1 locked_intact=1`),
+`studyo-kisayol.py`, `studyo-coklu.py`, `studyo-ust-uste.py` ve 42/42
+çekirdek CTest geçti. `scripts/studyo-windows.cmd` güncellendi; Windows
+CI, fiziksel Windows GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı.
+1.x C23 API ve dosya biçimleri korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.41.0` kaldı.
+
 ## Gerçek editörde Alt+Tık ile üst üste binen nesneleri sırayla seçme · [#132](https://github.com/bigsidechannel/mathot/issues/132)
 
 Tuvalde aynı konumda üst üste duran görünür nesnelere `Alt+Sol Tık`

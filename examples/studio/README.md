@@ -144,7 +144,7 @@ okunur. Başlatıcı uygulama verilerini paket dizininden yükler.
 | N, Delete, Z, Y | Nesne ekle, sil (çoklu seçimde toplu sil), geri al, yinele |
 | Ctrl+A, Shift+Tık, Shift+Ok | Tüm görünürleri seç, çoklu seçime ekle/çıkar, seçilileri taşı |
 | Alt+Tık (tuval) | Üst üste binen görünür nesneler arasında sırayla geçiş yap |
-| Boş alandan sürükle, Alt+L / Alt+T | Kutuyla çoklu seç, seçilileri sola veya üste hizala |
+| Boş alandan sürükle, Alt+L/R/T/B/H/V | Kutuyla çoklu seç, seçilileri sola/sağa/üste/alta/merkeze hizala |
 | Ctrl+L | Seçili nesneyi kilitle / kilidini aç |
 | F8, F9/F10/F11, F12 | Düzeni sıfırla, panelleri gizle/göster, sol/sağ panelleri takas et |
 | F1 | Canlı performans ve sahne istatistik göstergesini (HUD) aç/kapa |

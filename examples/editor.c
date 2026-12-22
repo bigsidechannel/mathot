@@ -1659,8 +1659,17 @@ static void align_selected_cmd(Studio *s, int mode) {
     return;
   }
   if (studio_align_selected(s, mode)) {
-    studio_status(s, mode == 0 ? "Seçili nesneler sola hizalandı (Alt+L)."
-                               : "Seçili nesneler üste hizalandı (Alt+T).");
+    static const char *const kAlignMsgs[6] = {
+        "Seçili nesneler sola hizalandı (Alt+L).",
+        "Seçili nesneler üste hizalandı (Alt+T).",
+        "Seçili nesneler sağa hizalandı (Alt+R).",
+        "Seçili nesneler alta hizalandı (Alt+B).",
+        "Seçili nesneler yatay merkeze hizalandı (Alt+H).",
+        "Seçili nesneler dikey merkeze hizalandı (Alt+V)."};
+    if (s->has_project)
+      (void)studio_autosave_write(s);
+    if (mode >= 0 && mode < 6)
+      studio_status(s, kAlignMsgs[mode]);
   }
 }
 
@@ -2473,10 +2482,20 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       duplicate_selected(s);
     break;
   case SDLK_H:
-    toggle_selected_visible(s);
+    if (mods & SDL_KMOD_ALT)
+      align_selected_cmd(s, 4);
+    else
+      toggle_selected_visible(s);
     break;
   case SDLK_R:
-    rotate_selected_step(s, (mods & SDL_KMOD_SHIFT) ? -15.0f : 15.0f);
+    if (mods & SDL_KMOD_ALT)
+      align_selected_cmd(s, 2);
+    else
+      rotate_selected_step(s, (mods & SDL_KMOD_SHIFT) ? -15.0f : 15.0f);
+    break;
+  case SDLK_V:
+    if (mods & SDL_KMOD_ALT)
+      align_selected_cmd(s, 5);
     break;
   case SDLK_0:
     reset_selected_transform(s);
@@ -2535,7 +2554,10 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     command(s, MT_ECMD_EXPORT_MANIFEST);
     break;
   case SDLK_B:
-    command(s, MT_ECMD_ADD_RULE);
+    if (mods & SDL_KMOD_ALT)
+      align_selected_cmd(s, 3);
+    else
+      command(s, MT_ECMD_ADD_RULE);
     break;
   case SDLK_F:
     if (mods & SDL_KMOD_CTRL) {
@@ -3444,7 +3466,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (marquee_align_test && ok) {
-      const int lim = marquee_align_reopen ? 1 : 10;
+      const int lim = marquee_align_reopen ? 1 : 18;
       ok = studio_check_marquee_align(&s, frames, argv + 2,
                                       marquee_align_reopen);
       if (!ok)

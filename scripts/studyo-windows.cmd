@@ -111,7 +111,7 @@ if errorlevel 1 goto fail
 findstr /x /l /c:"multi_ops_reopen_ok count=2" "%run%\multi-ops-reopen.log" || goto fail
 mathot-editor.exe --test-marquee-align "%run%\marquee-align" >"%run%\marquee-align.log" 2>&1
 if errorlevel 1 goto fail
-findstr /x /l /c:"marquee_align_ok box=2 drag=2 align_l=1 align_t=1 undo=1 redo=1" "%run%\marquee-align.log" || goto fail
+findstr /x /l /c:"marquee_align_ok box=2 drag=2 align_l=1 align_t=1 align_r=1 align_b=1 align_h=1 align_v=1 undo=1 redo=1" "%run%\marquee-align.log" || goto fail
 mathot-editor.exe --test-marquee-align-reopen "%run%\marquee-align\project.mtproj" >"%run%\marquee-align-reopen.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"marquee_align_reopen_ok aligned=1 locked_intact=1" "%run%\marquee-align-reopen.log" || goto fail

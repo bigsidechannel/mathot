@@ -871,31 +871,73 @@ bool studio_check_marquee_align(Studio *s, int step, char **args, bool reload) {
     if (fabsf(s->app.scene.nodes[0].transform.translation.x + 0.5f) > 0.05f ||
         fabsf(s->app.scene.nodes[1].transform.translation.x - 1.0f) > 0.05f)
       return false;
-    return send_mod_key(SDLK_L, SDL_KMOD_ALT);
+    return send_mod_key(SDLK_R, SDL_KMOD_ALT);
   case 5:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x - 1.0f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.0f) > 0.05f ||
+        fabsf(s->app.scene.nodes[2].transform.translation.x - 2.5f) > 0.02f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 6:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x + 0.5f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.0f) > 0.05f)
+      return false;
+    return send_mod_key(SDLK_H, SDL_KMOD_ALT);
+  case 7:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x - 0.25f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 0.25f) > 0.05f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 8:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.x + 0.5f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.x - 1.0f) > 0.05f)
+      return false;
+    return send_mod_key(SDLK_B, SDL_KMOD_ALT);
+  case 9:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.y - 0.0f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.y - 0.0f) > 0.05f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 10:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.y - 0.0f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.y - 1.0f) > 0.05f)
+      return false;
+    return send_mod_key(SDLK_V, SDL_KMOD_ALT);
+  case 11:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.y - 0.5f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.y - 0.5f) > 0.05f)
+      return false;
+    return studio_test_key(SDLK_Z);
+  case 12:
+    if (fabsf(s->app.scene.nodes[0].transform.translation.y - 0.0f) > 0.05f ||
+        fabsf(s->app.scene.nodes[1].transform.translation.y - 1.0f) > 0.05f)
+      return false;
+    return send_mod_key(SDLK_L, SDL_KMOD_ALT);
+  case 13:
     if (fabsf(s->app.scene.nodes[0].transform.translation.x -
               s->app.scene.nodes[1].transform.translation.x) > 0.02f)
       return false;
     return send_mod_key(SDLK_T, SDL_KMOD_ALT);
-  case 6:
+  case 14:
     if (fabsf(s->app.scene.nodes[0].transform.translation.y -
               s->app.scene.nodes[1].transform.translation.y) > 0.02f)
       return false;
     return studio_test_key(SDLK_Z);
-  case 7:
+  case 15:
     if (fabsf(s->app.scene.nodes[0].transform.translation.y - 0.0f) > 0.05f ||
         fabsf(s->app.scene.nodes[1].transform.translation.y - 1.0f) > 0.05f)
       return false;
     return studio_test_key(SDLK_Y);
-  case 8:
+  case 16:
     if (fabsf(s->app.scene.nodes[0].transform.translation.y -
               s->app.scene.nodes[1].transform.translation.y) > 0.02f)
       return false;
     return studio_test_key(SDLK_S);
-  case 9:
+  case 17:
     if (studio_dirty(s))
       return false;
-    puts("marquee_align_ok box=2 drag=2 align_l=1 align_t=1 undo=1 redo=1");
+    puts("marquee_align_ok box=2 drag=2 align_l=1 align_t=1 align_r=1 "
+         "align_b=1 align_h=1 align_v=1 undo=1 redo=1");
     fflush(stdout);
     return true;
   default:

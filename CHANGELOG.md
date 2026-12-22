@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde çoklu hizalama `Alt+R` (sağa), `Alt+B` (alta), `Alt+H`
+  (yatay merkez) ve `Alt+V` (dikey merkez) kısayollarıyla tamamlandı
+  (tek geri alma adımı, kilitli nesne ve oynatma korumasıyla) (#133).
+
 - Gerçek editörde tuvalde `Alt+Sol Tık` ile üst üste binen görünür
   nesneler arasında sırayla geçiş yapma (gizli nesne atlama, boş alanda
   seçim temizleme ve oynatma korumasıyla) eklendi (#132).

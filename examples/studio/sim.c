@@ -962,9 +962,10 @@ int studio_sel_box(Studio *s, MtRect screen_box, bool additive) {
 }
 
 bool studio_align_selected(Studio *s, int mode) {
-  if (!s || s->multi_sel_count < 2)
+  if (!s || s->multi_sel_count < 2 || mode < 0 || mode > 5)
     return false;
-  float target = 0.0f;
+  const bool horiz = mode == 0 || mode == 2 || mode == 4;
+  float min_v = 0.0f, max_v = 0.0f;
   bool first = true;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
@@ -972,20 +973,30 @@ bool studio_align_selected(Studio *s, int mode) {
         !studio_is_selected(s, n->id))
       continue;
     const float val =
-        mode == 0 ? n->transform.translation.x : n->transform.translation.y;
-    if (first || (mode == 0 ? val < target : val > target)) {
-      target = val;
+        horiz ? n->transform.translation.x : n->transform.translation.y;
+    if (first) {
+      min_v = max_v = val;
       first = false;
+    } else {
+      if (val < min_v)
+        min_v = val;
+      if (val > max_v)
+        max_v = val;
     }
   }
   if (first)
     return false;
+  float target = min_v;
+  if (mode == 1 || mode == 2)
+    target = max_v;
+  else if (mode == 4 || mode == 5)
+    target = (min_v + max_v) * 0.5f;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     MtEditorNode *n = &s->app.scene.nodes[i];
     if (!n->visible || studio_is_locked(s, n->id) ||
         !studio_is_selected(s, n->id))
       continue;
-    if (mode == 0)
+    if (horiz)
       n->transform.translation.x = target;
     else
       n->transform.translation.y = target;
