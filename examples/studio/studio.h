@@ -157,7 +157,9 @@ typedef enum {
   LOCK_NODE,
   PREFAB_SAVE,
   PREFAB_PLACE,
-  PREFAB_SYNC
+  PREFAB_SYNC,
+  PREFAB_RESET,
+  PREFAB_DETACH
 } Action;
 
 typedef struct {

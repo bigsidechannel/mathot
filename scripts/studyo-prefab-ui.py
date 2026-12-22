@@ -23,6 +23,10 @@ with tempfile.TemporaryDirectory() as root_str:
         [editor, "--test-prefab-ui-reopen", proj / "project.mtproj"],
         env=env, capture_output=True, text=True, check=True, timeout=30,
     )
-    if "prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1 s2_sync=2.40 broken_jump=1" not in r2.stdout:
+    if (
+        "prefab_ui_reopen_ok count=3 refs=1 synced=2.40 kept=1.00 undo=1 "
+        "redo=1 reset=2.40 detach=1 s2_sync=2.40 broken_jump=1"
+        not in r2.stdout
+    ):
         raise RuntimeError(r2.stdout + r2.stderr)
     print(r1.stdout.strip() + " | " + r2.stdout.strip())

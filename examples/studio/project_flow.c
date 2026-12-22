@@ -1187,17 +1187,35 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
       if (fabsf(s->app.scene.nodes[1].transform.scale.x - 2.4f) > 0.02f ||
           fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f)
         return false;
-      return studio_test_key(SDLK_S);
+      s->app.selected = 2;
+      return true;
     case 5:
-      if (studio_dirty(s))
+      return studio_test_click(s, PREFAB_RESET, 0);
+    case 6:
+      if (fabsf(s->app.scene.nodes[2].transform.scale.x - 2.4f) > 0.02f ||
+          fabsf(s->app.scene.nodes[2].transform.scale.y - 1.6f) > 0.02f ||
+          s->prefab_refs[1].override_mask != 0)
+        return false;
+      return studio_test_key(SDLK_Z);
+    case 7:
+      if (fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f)
+        return false;
+      return studio_test_click(s, PREFAB_DETACH, 0);
+    case 8:
+      if (s->prefab_ref_count != 1 || !studio_dirty(s))
+        return false;
+      return studio_test_click(s, PREFAB_SYNC, 0) && studio_test_key(SDLK_S);
+    case 9:
+      if (studio_dirty(s) ||
+          fabsf(s->app.scene.nodes[2].transform.scale.x - 1.0f) > 0.02f)
         return false;
       return studio_test_click(s, SCENE_NEXT, 0);
-    case 6:
+    case 10:
       if (s->app.scene.count != 1 || s->prefab_ref_count != 1 ||
           fabsf(s->app.scene.nodes[0].transform.scale.x - 1.8f) > 0.02f)
         return false;
       return studio_test_click(s, PREFAB_SYNC, 0);
-    case 7: {
+    case 11: {
       if (fabsf(s->app.scene.nodes[0].transform.scale.x - 2.4f) > 0.02f ||
           fabsf(s->app.scene.nodes[0].transform.scale.y - 1.6f) > 0.02f)
         return false;
@@ -1209,18 +1227,18 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
       s->app.selected = SIZE_MAX;
       return studio_test_click(s, PREFAB_SYNC, 0);
     }
-    case 8:
+    case 12:
       if (s->filter != 3 || s->diag_count <= 0 ||
           s->diags[s->diag_count - 1].node_id != s->app.scene.nodes[0].id ||
           SDL_strstr(s->diags[s->diag_count - 1].message, "Kopuk prefab:") ==
               NULL)
         return false;
       return studio_test_click(s, DIAG_JUMP, s->diag_count - 1);
-    case 9:
+    case 13:
       if (s->app.selected != 0)
         return false;
-      puts("prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 "
-           "redo=1 s2_sync=2.40 broken_jump=1");
+      puts("prefab_ui_reopen_ok count=3 refs=1 synced=2.40 kept=1.00 undo=1 "
+           "redo=1 reset=2.40 detach=1 s2_sync=2.40 broken_jump=1");
       fflush(stdout);
       return true;
     default:

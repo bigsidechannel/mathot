@@ -1659,6 +1659,67 @@ static void sync_prefabs_cmd(Studio *s) {
   }
 }
 
+static void reset_prefab_cmd(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında prefab sıfırlanamaz.");
+    return;
+  }
+  if (!s->has_project || !s->project_dir[0])
+    return;
+  MtEditorNode *n = selection(s);
+  if (!n)
+    return;
+  StudioPrefabRef *ref = NULL;
+  for (int i = 0; i < s->prefab_ref_count; ++i) {
+    if (s->prefab_refs[i].node_id == n->id) {
+      ref = &s->prefab_refs[i];
+      break;
+    }
+  }
+  if (!ref) {
+    studio_status(s, "Seçili nesne bir Prefab'a bağlı değil.");
+    return;
+  }
+  char full[1200];
+  StudioPrefab pf = {0};
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
+                   ref->prefab_path) >= (int)sizeof(full) ||
+      !studio_prefab_load(&pf, full)) {
+    char msg[128];
+    SDL_snprintf(msg, sizeof(msg), "Kopuk prefab: %s", ref->prefab_path);
+    push_diag(s, n->id, msg);
+    s->filter = 3;
+    studio_status(s, "Kaynak prefab okunamadı; mevcut nesne korundu.");
+    return;
+  }
+  SDL_strlcpy(n->name, pf.name, sizeof(n->name));
+  SDL_strlcpy(n->asset, pf.asset, sizeof(n->asset));
+  n->transform.scale = pf.scale;
+  ref->override_mask = 0;
+  record(s);
+  studio_status(s, "Nesne kaynak Prefab değerlerine sıfırlandı.");
+}
+
+static void detach_prefab_cmd(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Oynatma sırasında prefab bağlantısı ayrılamaz.");
+    return;
+  }
+  MtEditorNode *n = selection(s);
+  if (!n)
+    return;
+  for (int i = 0; i < s->prefab_ref_count; ++i) {
+    if (s->prefab_refs[i].node_id == n->id) {
+      for (int j = i + 1; j < s->prefab_ref_count; ++j)
+        s->prefab_refs[j - 1] = s->prefab_refs[j];
+      --s->prefab_ref_count;
+      studio_status(s, "Nesne Prefab bağlantısından ayrıldı.");
+      return;
+    }
+  }
+  studio_status(s, "Seçili nesne bir Prefab'a bağlı değil.");
+}
+
 static void step_grid_size(Studio *s, int dir) {
   static const float kGridSizes[4] = {0.25f, 0.5f, 1.0f, 2.0f};
   int best = 1;
@@ -1787,6 +1848,12 @@ static void activate(Studio *s, Hit h) {
     break;
   case PREFAB_SYNC:
     sync_prefabs_cmd(s);
+    break;
+  case PREFAB_RESET:
+    reset_prefab_cmd(s);
+    break;
+  case PREFAB_DETACH:
+    detach_prefab_cmd(s);
     break;
   case RENAME:
     if (selection(s)) {
@@ -2518,7 +2585,9 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       toggle_selected_visible(s);
     break;
   case SDLK_R:
-    if (mods & SDL_KMOD_ALT)
+    if ((mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT))
+      reset_prefab_cmd(s);
+    else if (mods & SDL_KMOD_ALT)
       align_selected_cmd(s, 2);
     else
       rotate_selected_step(s, (mods & SDL_KMOD_SHIFT) ? -15.0f : 15.0f);
@@ -3539,7 +3608,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (prefab_ui_test && ok) {
-      const int lim = prefab_ui_reopen ? 10 : 15;
+      const int lim = prefab_ui_reopen ? 14 : 15;
       ok = studio_check_prefab_ui(&s, frames, argv + 2, prefab_ui_reopen);
       if (!ok)
         SDL_SetError("Prefab arayüz adımı %d başarısız", frames);

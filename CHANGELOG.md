@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Gerçek editörde Prefab'a bağlı seçili nesnede yerel değişiklikleri
+  kaynak `.mtprefab` değerlerine döndüren `Prefab'a dön` (`PREFAB_RESET`
+  / `Ctrl+Shift+R`, `Z`/`Y` geçmişi ve kopuk kaynak tanısıyla) ve
+  bağlantıyı kaldıran `Ayır` (`PREFAB_DETACH`) eklendi (#136).
+
 - Gerçek editörde `[` ve `]` kısayollarıyla ızgara adım boyutunu
   (`0.25`, `0.50`, `1.00`, `2.00` birim; `Shift+Ok` ve sürükleme
   hizalamasıyla uyumlu, `studio_dirty` tetiklemez) değiştirme eklendi (#135).

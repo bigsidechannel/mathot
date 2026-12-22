@@ -12,6 +12,30 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Gerçek editörde Prefab'a dön (PREFAB_RESET) ve ayırma (PREFAB_DETACH) · [#136](https://github.com/bigsidechannel/mathot/issues/136)
+
+Prefab'a bağlı seçili nesne için Özellikler paneline (`r.height >= 690`,
+düzenleme kipinde) `Prefab'a dön` (`PREFAB_RESET`, `Ctrl+Shift+R`) ve
+`Ayır` (`PREFAB_DETACH`) düğmeleri eklendi. `Prefab'a dön` kaynak
+`.mtprefab` dosyasından ad, görsel ve ölçeği geri yükleyip
+`override_mask = 0` yapar, `Z`/`Y` geçmişine yazar ve eksik kaynakta
+`Tanı` sekmesini açar; `Ayır` nesnenin `StudioPrefabRef` bağlantısını
+kaldırarak sonraki `Yay` işlemlerinden ayırır ve `<sahne>.prefabs`
+içinde kalıcı saklanır. Oynatma sırasında her iki işlem de gizlenip
+engellenir.
+
+Fedora 45 X11 Release (`build-gfx-release`), fiziksel **NVIDIA GeForce
+RTX 5070 Laptop GPU** (`620.85.02`, Vulkan `1.4.357`) ve Mesa `llvmpipe`
+(sanal ses) üzerinde `scripts/studyo-prefab-ui.py` (`prefab_ui_ok
+saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1 s2=1
+| prefab_ui_reopen_ok count=3 refs=1 synced=2.40 kept=1.00 undo=1 redo=1
+reset=2.40 detach=1 s2_sync=2.40 broken_jump=1`), `studyo-prefab.py`,
+`studyo-kisayol.py` ve 42/42 çekirdek CTest geçti.
+`scripts/studyo-windows.cmd` güncellendi; fiziksel Windows GPU ve
+fiziksel hoparlör bu adımda sınanmadı. 1.x C23 API ve dosya biçimleri
+korundu; [geriye uyumlu editör özelliği](SURUMLER.md) sonraki küçük
+sürüme biriktirildi, sürüm `1.41.0` kaldı.
+
 ## Gerçek editörde ızgara adım boyutu seçimi ([ / ]) · [#135](https://github.com/bigsidechannel/mathot/issues/135)
 
 `[` ve `]` kısayollarıyla tuval ızgarası, sürükleme hizalaması ve

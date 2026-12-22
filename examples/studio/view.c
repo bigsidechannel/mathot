@@ -680,6 +680,20 @@ static void inspector(Studio *s, MtEditorScene *scene) {
       button(s,
              area(x + (bw + 4.0f) * 2.0f, y + 538, w - (bw + 4.0f) * 2.0f, 28),
              PREFAB_SYNC, 0, -1, "Yay", false);
+      bool is_prefab_inst = false;
+      for (int k = 0; k < s->prefab_ref_count; ++k) {
+        if (s->prefab_refs[k].node_id == n->id) {
+          is_prefab_inst = true;
+          break;
+        }
+      }
+      if (is_prefab_inst && r.height >= 690) {
+        const float hw = floorf((w - 6.0f) * 0.5f);
+        button(s, area(x, y + 572, hw, 28), PREFAB_RESET, 0, -1, "Prefab'a dön",
+               false);
+        button(s, area(x + hw + 6.0f, y + 572, w - hw - 6.0f, 28),
+               PREFAB_DETACH, 0, -1, "Ayır", false);
+      }
     }
     if (s->has_project)
       button(s, area(x, y + r.height - 86, w, 34), EXPORT_GAME, 0, -1,
@@ -1148,6 +1162,12 @@ bool studio_draw(Studio *s) {
       break;
     case RECOVERY_DISCARD:
       hint = "Otomatik kaydı sil ve mevcut sahneyle devam et";
+      break;
+    case PREFAB_RESET:
+      hint = "Yerel değişiklikleri kaynak Prefab'a döndür   ·   Ctrl+Shift+R";
+      break;
+    case PREFAB_DETACH:
+      hint = "Seçili nesneyi Prefab bağlantısından ayır";
       break;
     case PREVIEW_PAUSE:
       hint = "Önizlemeyi duraklat veya sürdür   ·   P";

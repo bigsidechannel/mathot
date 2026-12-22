@@ -132,7 +132,7 @@ if errorlevel 1 goto fail
 findstr /x /l /c:"prefab_ui_ok saved=1 placed=3 refs=2 scale=1.80 ovr=1.00 undo=1 redo=1 atomic=1 s2=1" "%run%\prefab-ui.log" || goto fail
 mathot-editor.exe --test-prefab-ui-reopen "%run%\prefab-ui\project.mtproj" >"%run%\prefab-ui-reopen.log" 2>&1
 if errorlevel 1 goto fail
-findstr /x /l /c:"prefab_ui_reopen_ok count=3 refs=2 synced=2.40 kept=1.00 undo=1 redo=1 s2_sync=2.40 broken_jump=1" "%run%\prefab-ui-reopen.log" || goto fail
+findstr /x /l /c:"prefab_ui_reopen_ok count=3 refs=1 synced=2.40 kept=1.00 undo=1 redo=1 reset=2.40 detach=1 s2_sync=2.40 broken_jump=1" "%run%\prefab-ui-reopen.log" || goto fail
 mathot-editor.exe --test-recovery-prep "%run%\recovery-ui" >"%run%\rec-prep.log" 2>&1
 if errorlevel 1 goto fail
 findstr /x /l /c:"recovery_prep_ok" "%run%\rec-prep.log" || goto fail
