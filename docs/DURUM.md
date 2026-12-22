@@ -12,6 +12,25 @@ oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
 
+## Kural satırında aşağı taşıma (v / RULE_MOVE_DOWN) · [#138](https://github.com/bigsidechannel/mathot/issues/138)
+
+`Kural` sekmesinde son satır dışındaki satırlara `v` (`RULE_MOVE_DOWN`)
+düğmesi eklendi (`^` yukarı taşımanın yanına). Kural sırası 16 adımlı
+`RULE_UNDO` geçmişine yazılır, `studio_dirty` tetikler, `mathot-rules-v1`
+biçimiyle kaydedilir ve oynatma sırasında gizlenip engellenir.
+
+Fedora 45 X11 + başsız Mutter 51.2 Wayland Release (`build-gfx-release`),
+fiziksel **NVIDIA GeForce RTX 5070 Laptop GPU** (`620.85.02`, Vulkan
+`1.4.357`) ve Mesa `llvmpipe` (sanal ses) üzerinde
+`scripts/studyo-kurallar.py` (`rules_ok speed=6 timer_ms=600 target=5
+audio=tone2.wav del=1 move_up=1 move_down=1 undo=1 diag_errors=3`),
+`scripts/studyo-raf.py` (4/4: `1×`/`2×` × `1360×824`/`960×660`,
+`overlap=0`), `scripts/studyo-kural-izle-ui.py` ve 42/42 çekirdek CTest
+geçti. `scripts/studyo-windows.cmd` güncellendi; Windows CI, fiziksel
+Windows GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API
+ve `mathot-rules-v1` biçimi korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
+sonraki küçük sürüme biriktirildi, sürüm `1.42.0` kaldı.
+
 ## Sürüm 1.42.0 yayını · [`v1.42.0`](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 
 #131–#137 ile eklenen geriye uyumlu 2D editör özellikleri (otomatik

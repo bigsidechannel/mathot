@@ -1822,6 +1822,16 @@ static void move_rule_up(Studio *s, int index) {
   studio_status(s, "Kural satırı yukarı taşındı.");
 }
 
+static void move_rule_down(Studio *s, int index) {
+  if (index < 0 || index + 1 >= s->studio_rule_count)
+    return;
+  rule_hist_push(s);
+  const StudioRule tmp = s->studio_rules[index + 1];
+  s->studio_rules[index + 1] = s->studio_rules[index];
+  s->studio_rules[index] = tmp;
+  studio_status(s, "Kural satırı aşağı taşındı.");
+}
+
 static void activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
@@ -2156,6 +2166,9 @@ static void activate(Studio *s, Hit h) {
     break;
   case RULE_MOVE_UP:
     move_rule_up(s, i);
+    break;
+  case RULE_MOVE_DOWN:
+    move_rule_down(s, i);
     break;
   case RULE_UNDO:
     rule_undo(s);
@@ -3440,7 +3453,7 @@ int main(int argc, char **argv) {
       ok = studio_check_rules(&s, frames, argv[2]);
       if (!ok)
         SDL_SetError("Kural adımı %d başarısız", frames);
-      if (++frames == 19)
+      if (++frames == 21)
         break;
     }
     if (persist_test && ok) {
@@ -3700,7 +3713,7 @@ int main(int argc, char **argv) {
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < (fx_reload ? 4 : 8)) ||
-      (rules_test && frames < 19) ||
+      (rules_test && frames < 21) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||

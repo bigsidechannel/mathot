@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- `Kural` sekmesinde kural satırını aşağı taşıma (`v`, `RULE_MOVE_DOWN`;
+  16 adımlı `RULE_UNDO` geçmişi ve oynatma korumasıyla) eklendi (#138).
+
 ## 1.42.0 — 2026-12-22
 
 Geriye uyumlu 2D editör otomatik kayıt kurtarma şeridi (`Kurtar` /

@@ -100,26 +100,40 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
         s->studio_rules[0].trigger != SR_TRIG_TIMER ||
         s->studio_rules[1].trigger != SR_TRIG_COLLIDE)
       return false;
-    /* Sıralamayı geri al -> eski sıraya dönmeli. */
-    return studio_test_click(s, RULE_UNDO, 0);
+    /* Satır 0'ı (zamanlayıcı) aşağı taşı -> eski sıraya dönmeli. */
+    return studio_test_click(s, RULE_MOVE_DOWN, 0);
   case 9:
+    if (s->studio_rule_count != 2 ||
+        s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
+        s->studio_rules[1].trigger != SR_TRIG_TIMER)
+      return false;
+    /* Aşağı taşımayı geri al -> zamanlayıcı tekrar 0. satırda. */
+    return studio_test_click(s, RULE_UNDO, 0);
+  case 10:
+    if (s->studio_rule_count != 2 ||
+        s->studio_rules[0].trigger != SR_TRIG_TIMER ||
+        s->studio_rules[1].trigger != SR_TRIG_COLLIDE)
+      return false;
+    /* Yukarı taşımayı geri al -> eski sıraya dönmeli. */
+    return studio_test_click(s, RULE_UNDO, 0);
+  case 11:
     if (s->studio_rule_count != 2 ||
         s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
         s->studio_rules[1].trigger != SR_TRIG_TIMER)
       return false;
     /* Silmeyi geri al -> 3 kural geri gelmeli. */
     return studio_test_click(s, RULE_UNDO, 0);
-  case 10:
+  case 12:
     if (s->studio_rule_count != 3 ||
         s->studio_rules[0].trigger != SR_TRIG_INPUT ||
         s->studio_rules[0].speed != 6.0f)
       return false;
     /* Tekrar satır 0'ı sil ve satır 1'i yukarı taşıyıp diske kaydet. */
     return studio_test_click(s, RULE_DELETE, 0);
-  case 11:
+  case 13:
     return s->studio_rule_count == 2 && studio_test_click(s, RULE_MOVE_UP, 1) &&
            studio_test_key(SDLK_S);
-  case 12: {
+  case 14: {
     /* Kayıt sonrası diskten doğrudan oku ve sıralı 2 kuralı doğrula. */
     StudioRule saved[STUDIO_RULES_MAX] = {0};
     int count = 0;
@@ -148,7 +162,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
                      .payload = "restart"};
     return studio_test_key(SDLK_SPACE);
   }
-  case 13: {
+  case 15: {
     /* 3 hatanın hepsi Tanı günlüğüne düştü ve editör donmadan yanıt veriyor. */
     if (!s->app.playing || s->diag_count != 3 || s->filter != 3)
       return false;
@@ -167,26 +181,26 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       studio_step_rules(s, UINT64_C(16666667), 1, 0);
     return studio_test_key(SDLK_SPACE);
   }
-  case 14:
+  case 16:
     return !s->app.playing && studio_test_click(s, FILTER, 6);
-  case 15:
+  case 17:
     return s->filter == 6 && s->non_color_error_drawn &&
            s->studio_rules[0].source_id == 9999 &&
            studio_test_click(s, RULE_NEXT_SOURCE, 0);
-  case 16:
+  case 18:
     if (s->studio_rules[0].source_id == 9999 ||
         s->studio_rules[0].source_id == 0)
       return false;
     return studio_test_click(s, RULE_UNDO, 0);
-  case 17:
+  case 19:
     if (s->studio_rules[0].source_id != 9999)
       return false;
     return studio_test_click(s, RULE_CLEAR, 0);
-  case 18:
+  case 20:
     if (s->studio_rule_count != 0)
       return false;
     puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "
-         "move_up=1 undo=1 diag_errors=3");
+         "move_up=1 move_down=1 undo=1 diag_errors=3");
     return true;
   default:
     return false;

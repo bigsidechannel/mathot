@@ -805,11 +805,11 @@ static void rule_browser(Studio *s, float w, float y, float height) {
     const bool has_target = r->trigger == SR_TRIG_COLLIDE;
     const bool has_audio =
         r->trigger == SR_TRIG_COLLIDE && r->effect == SR_ACT_PLAY_AUDIO;
-    const float detail_w = (has_scene || (value[0] && has_source)) ? w - 572.0f
-                           : value[0]                              ? w - 506.0f
-                           : has_audio                             ? w - 512.0f
-                           : has_target                            ? w - 446.0f
-                                                                   : w - 320.0f;
+    const float detail_w = (has_scene || (value[0] && has_source)) ? w - 586.0f
+                           : value[0]                              ? w - 520.0f
+                           : has_audio                             ? w - 532.0f
+                           : has_target                            ? w - 466.0f
+                                                                   : w - 340.0f;
     pill(s, area(14, mid - 10, w - 28, 20), BAR);
     label(s, 23, mid, 0, DIM, num, 24);
     label(s, 54, mid, 0, ACCENT, trigger, 78);
@@ -817,39 +817,42 @@ static void rule_browser(Studio *s, float w, float y, float height) {
     label(s, 236, mid, 0, row_err ? RED : LIGHT, detail,
           SDL_max(60.0f, detail_w));
     if (value[0]) {
-      label(s, w - 218, mid, 0, LIGHT, value, 102);
+      label(s, w - 236, mid, 0, LIGHT, value, 100);
       if (editable && has_scene)
-        button(s, area(w - 326, mid - 10, 60, 20), RULE_NEXT_SCENE, i, -1,
+        button(s, area(w - 340, mid - 10, 60, 20), RULE_NEXT_SCENE, i, -1,
                "Sahne", false);
       else if (editable && has_source)
-        button(s, area(w - 326, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
+        button(s, area(w - 340, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
                "Kaynak", false);
       if (editable && has_step) {
-        button(s, area(w - 260, mid - 10, 32, 20), RULE_DECREASE, i, -1, "-",
+        button(s, area(w - 274, mid - 10, 32, 20), RULE_DECREASE, i, -1, "-",
                false);
-        button(s, area(w - 110, mid - 10, 32, 20), RULE_INCREASE, i, -1, "+",
+        button(s, area(w - 130, mid - 10, 32, 20), RULE_INCREASE, i, -1, "+",
                false);
       }
     } else if (editable && has_target) {
       if (has_audio) {
-        button(s, area(w - 270, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
+        button(s, area(w - 290, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
                "Kaynak", false);
-        button(s, area(w - 204, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
+        button(s, area(w - 224, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
                "Hedef", false);
-        button(s, area(w - 138, mid - 10, 60, 20), RULE_NEXT_AUDIO, i, -1,
+        button(s, area(w - 158, mid - 10, 60, 20), RULE_NEXT_AUDIO, i, -1,
                "Ses", false);
       } else {
-        button(s, area(w - 204, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
+        button(s, area(w - 224, mid - 10, 60, 20), RULE_NEXT_SOURCE, i, -1,
                "Kaynak", false);
-        button(s, area(w - 138, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
+        button(s, area(w - 158, mid - 10, 60, 20), RULE_NEXT_TARGET, i, -1,
                "Hedef", false);
       }
     }
     if (editable) {
       if (i > 0)
-        button(s, area(w - 70, mid - 10, 24, 20), RULE_MOVE_UP, i, -1, "^",
+        button(s, area(w - 92, mid - 10, 22, 20), RULE_MOVE_UP, i, -1, "^",
                false);
-      button(s, area(w - 42, mid - 10, 24, 20), RULE_DELETE, i, -1, "×", false);
+      if (i + 1 < s->studio_rule_count)
+        button(s, area(w - 66, mid - 10, 22, 20), RULE_MOVE_DOWN, i, -1, "v",
+               false);
+      button(s, area(w - 40, mid - 10, 22, 20), RULE_DELETE, i, -1, "×", false);
     }
   }
 }
