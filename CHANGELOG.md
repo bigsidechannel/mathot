@@ -2,6 +2,24 @@
 
 ## Yayımlanmamış
 
+## 1.42.0 — 2026-12-22
+
+Geriye uyumlu 2D editör otomatik kayıt kurtarma şeridi (`Kurtar` /
+`Yoksay`), tuvalde `Alt+Sol Tık` üst üste nesne seçimi, `Alt+R`/`Alt+B`/
+`Alt+H`/`Alt+V` çoklu hizalama modları, `<sahne>.layers` içinde atomik
+nesne kilidi kalıcılığı, `[` / `]` ızgara adım boyutu seçimi, Prefab'a
+dön (`PREFAB_RESET` / `Ctrl+Shift+R`) / ayırma (`PREFAB_DETACH`) ve
+çoklu seçimde toplu `H` / `Ctrl+L` eklendiği için 1.x sözleşmesine göre
+orta sürüm artırıldı. 1.x C23 genel API ve tüm dosya biçimleri korundu.
+
+Doğrulanan ortamlar: Fedora 45 (X11, fiziksel NVIDIA GeForce RTX 5070
+Laptop GPU `620.85.02` + Mesa `llvmpipe`, sanal ses, CTest +
+`studyo-teslim.py`), Windows Server 2022 (`windows-gpu.yml`, Mesa
+`llvmpipe`, sanal ses, `studyo-windows.cmd` -> `WINDOWS_PROJECT_OK`) ve
+GitHub Actions (`ubuntu-24.04` + `windows-2022`, debug/release/asan/ubsan/clang-tidy).
+Açık sınırlar: fiziksel Windows GPU/hoparlör, dış insan kullanıcı oturumu
+(#73) ve yeni 3B editör veri modeli/mimarisi kararı kullanıcı girdisi bekler.
+
 - Çoklu seçimde `H` (tek geri alma adımında toplu gizleme/gösterme) ve
   `Ctrl+L` (seçili tüm nesneleri toplu kilitleme) eklendi (#137).
 
