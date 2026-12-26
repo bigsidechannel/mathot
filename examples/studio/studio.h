@@ -131,6 +131,7 @@ typedef enum {
   FX_HUD_H,
   FX_HUD_V,
   FX_BURST,
+  FX_RESET,
   RULE_DECREASE,
   RULE_INCREASE,
   RULE_NEXT_SOURCE,

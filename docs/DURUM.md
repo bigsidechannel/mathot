@@ -6,11 +6,29 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#141 tamamlandı; [`v1.42.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
+#95, #97–#140 tamamlandı. #141 uygulandı (GitHub kaydı açık) ve #142
+yerelde uygulandı, doğrulandı. [`v1.42.0` GitHub
+Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## Efekt sekmesinde varsayılana sıfırlama (Sıfırla / FX_RESET) · [#142](https://github.com/bigsidechannel/mathot/issues/142)
+
+`Efekt` sekmesine parçacık ömrünü, ses seviyesini ve HUD hizalamasını
+varsayılan değerlere (`500 ms`, `%80`, `Sol`, `Üst`) döndüren `Sıfırla`
+(`FX_RESET`) düğmesi eklendi. Oynatma sırasında (`app.playing`) düğme
+gizlenir ve işlem engellenir. Yerel değişiklik `<sahne>.fx` biçimini ve
+1.x C23 kaynak uyumluluğunu korur.
+
+Gerçek editörde hem `960×660` hem `1360×824` boyutlarında sıfırlama,
+FX düğme çakışma kontrolü ve kayıt geçti. Her kayıt standart boyutta
+ayrı ses aygıtsız süreçte açıldı. `scripts/studyo-raf.py` (2 boyut ×
+2 ölçek, `overlap=0`) ve 44/44 çekirdek CTest geçti. CI bağlantısı
+GitHub işinde takip edilir. Fiziksel Windows GPU/hoparlör sınanmadı.
+Geriye uyumlu editör özelliği sonraki küçük sürüme biriktirildi, sürüm
+`1.42.0` kaldı.
 
 ## Animasyon sekmesinde seçili kareyi silme (Sil / ANIM_DELETE) · [#141](https://github.com/bigsidechannel/mathot/issues/141)
 

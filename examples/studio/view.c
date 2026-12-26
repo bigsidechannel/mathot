@@ -903,6 +903,8 @@ static void browser(Studio *s) {
     button(s, area(192, y + 82, 36, 26), FX_VOL_INC, 0, -1, "+", false);
     button(s, area(18, y + 118, 140, 28), FX_HUD_H, 0, -1, t3, false);
     button(s, area(166, y + 118, 140, 28), FX_HUD_V, 0, -1, t4, false);
+    if (!s->app.playing)
+      button(s, area(314, y + 118, 74, 28), FX_RESET, 0, -1, "Sıfırla", false);
     return;
   }
   if (s->filter == 4) {

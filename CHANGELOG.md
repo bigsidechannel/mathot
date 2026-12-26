@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- `Efekt` sekmesine parçacık ömrü, ses seviyesi ve HUD hizalamasını
+  varsayılana (`500 ms`, `%80`, `Sol`, `Üst`) döndüren `Sıfırla`
+  (`FX_RESET`) düğmesi eklendi (oynatmada gizlenir ve engellenir) (#142).
+
 - `Anim` sekmesinde seçili kareyi silme (`Sil`, `ANIM_DELETE`;
   `anim_selected` ve oynatma sıfırlaması, `studio_dirty` tetiklemesi ve
   oynatma korumasıyla) eklendi (#141).

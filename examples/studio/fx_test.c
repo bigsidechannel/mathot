@@ -22,17 +22,55 @@ static bool push_key(SDL_Keycode code) {
   return SDL_PushEvent(&e);
 }
 
-static bool find_hit(const Studio *s, Action action, int index, MtVec2 *out) {
-  const float d = SDL_GetWindowPixelDensity(s->window);
+static bool find_hit_rect(const Studio *s, Action action, int index,
+                          MtRect *out) {
   for (int i = 0; i < s->hit_count; ++i) {
     const Hit h = s->hits[i];
     if (h.action == action && h.index == index) {
-      *out = (MtVec2){(h.area.x + h.area.width / 2) / d,
-                      (h.area.y + h.area.height / 2) / d};
+      *out = h.area;
       return true;
     }
   }
   return false;
+}
+
+static bool find_hit(const Studio *s, Action action, int index, MtVec2 *out) {
+  MtRect area = {0};
+  if (!find_hit_rect(s, action, index, &area))
+    return false;
+  const float d = SDL_GetWindowPixelDensity(s->window);
+  *out =
+      (MtVec2){(area.x + area.width / 2) / d, (area.y + area.height / 2) / d};
+  return true;
+}
+
+static bool rects_overlap(MtRect a, MtRect b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height &&
+         a.y + a.height > b.y;
+}
+
+static bool rect_inside_window(const Studio *s, MtRect r) {
+  int pw = 0, ph = 0;
+  if (!SDL_GetWindowSizeInPixels(s->window, &pw, &ph) || pw <= 0 || ph <= 0)
+    return false;
+  return r.width > 0.0f && r.height > 0.0f && r.x >= 0.0f && r.y >= 0.0f &&
+         r.x + r.width <= (float)pw && r.y + r.height <= (float)ph;
+}
+
+static bool check_fx_reset_bounds(const Studio *s) {
+  MtRect reset = {0};
+  if (!find_hit_rect(s, FX_RESET, 0, &reset) || !rect_inside_window(s, reset))
+    return false;
+  static const Action others[] = {FX_LIFE_DEC, FX_LIFE_INC, FX_VOL_DEC,
+                                  FX_VOL_INC,  FX_HUD_H,    FX_HUD_V,
+                                  FX_BURST};
+  for (size_t i = 0; i < SDL_arraysize(others); ++i) {
+    MtRect other = {0};
+    if (!find_hit_rect(s, others[i], 0, &other) ||
+        !rect_inside_window(s, other) || rects_overlap(reset, other))
+      return false;
+  }
+  return true;
 }
 
 bool studio_check_fx(Studio *s, int step, bool reload) {
@@ -124,15 +162,46 @@ bool studio_check_fx(Studio *s, int step, bool reload) {
     return s->fx.hud_h == MT_ALIGN_END && find_hit(s, FX_HUD_V, 0, &p) &&
            push_click(p) && push_click(p);
   case 5:
+    /* Oynatma kipinde Sıfırla düğmesi gizli olmalı */
+    return s->fx.hud_v == MT_ALIGN_END && push_key(SDLK_SPACE);
+  case 6:
+    return s->app.playing && !find_hit(s, FX_RESET, 0, &p) &&
+           push_key(SDLK_SPACE);
+  case 7:
+    /* Durdurduktan sonra Sıfırla düğmesini doğrula ve varsayılanlara dön */
+    return !s->app.playing && check_fx_reset_bounds(s) &&
+           find_hit(s, FX_RESET, 0, &p) && push_click(p);
+  case 8:
+    /* Somut varsayılanları (500 ms, 0.8, START, START) doğrula, ardından 800 ms
+     * ayarla */
+    return s->fx.particle_life_ms == 500 &&
+           fabsf(s->fx.audio_volume - 0.8f) < 1e-3f &&
+           s->fx.hud_h == MT_ALIGN_START && s->fx.hud_v == MT_ALIGN_START &&
+           find_hit(s, FX_LIFE_INC, 0, &p) && push_click(p) && push_click(p) &&
+           push_click(p);
+  case 9:
+    /* Ses: 0.80 -> 0.40 */
+    return s->fx.particle_life_ms == 800 && find_hit(s, FX_VOL_DEC, 0, &p) &&
+           push_click(p) && push_click(p) && push_click(p) && push_click(p);
+  case 10:
+    /* HUD Yatay: Sol -> Orta -> Sağ (MT_ALIGN_END) */
+    return fabsf(s->fx.audio_volume - 0.4f) < 1e-3f &&
+           find_hit(s, FX_HUD_H, 0, &p) && push_click(p) && push_click(p);
+  case 11:
+    /* HUD Dikey: Üst -> Orta -> Alt (MT_ALIGN_END) */
+    return s->fx.hud_h == MT_ALIGN_END && find_hit(s, FX_HUD_V, 0, &p) &&
+           push_click(p) && push_click(p);
+  case 12:
     /* Parçacık patlatma testi */
     return s->fx.hud_v == MT_ALIGN_END && find_hit(s, FX_BURST, 0, &p) &&
            push_click(p);
-  case 6:
+  case 13:
     /* Kaydet (S) */
     return push_key(SDLK_S);
-  case 7:
-    printf("fx_save_ok life=%u vol=%.2f hud=(%d,%d)\n", s->fx.particle_life_ms,
-           (double)s->fx.audio_volume, (int)s->fx.hud_h, (int)s->fx.hud_v);
+  case 14:
+    printf("fx_save_ok life=%u vol=%.2f hud=(%d,%d) reset=1 play_guard=1\n",
+           s->fx.particle_life_ms, (double)s->fx.audio_volume, (int)s->fx.hud_h,
+           (int)s->fx.hud_v);
     return s->opened;
   default:
     return false;

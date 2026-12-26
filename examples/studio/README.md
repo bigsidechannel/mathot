@@ -581,8 +581,11 @@ doğrulandı. Windows sınanmadı.
 
 #50 ile alt raftaki `Efekt` sekmesine parçacık ömrü (`100–5000 ms`),
 ses seviyesi (`%0–%100`), HUD yatay/dikey hizalama (`Sol/Orta/Sağ`,
-`Üst/Orta/Alt`) ve `Patlat` önizlemesi eklendi. Ayarlar `<sahne>.fx`
-dosyasına kaydedilir ve ses aygıtı olmadan da açılır.
+`Üst/Orta/Alt`) ve `Patlat` önizlemesi eklendi. #142 ile oynatma
+kapalıyken ayarları varsayılanlara (`500 ms`, `%80`, `Sol`, `Üst`)
+döndüren `Sıfırla` (`FX_RESET`) düğmesi eklendi (oynatmada gizlenir ve
+engellenir). Ayarlar `<sahne>.fx` dosyasına kaydedilir ve ses aygıtı
+olmadan da açılır.
 
 ```sh
 python3 scripts/studyo-efekt.py build-gpu/mathot-editor
@@ -592,8 +595,13 @@ python3 scripts/studyo-efekt.py build-gpu/mathot-editor
 llvmpipe ile geçti: `life=800 ms`, `vol=0.40`, `hud=(Sağ, Alt)` kaydı
 `SDL_AUDIO_DRIVER=invalid_none` ile yeni süreçte açıldı; önizleme #33
 (`mt_particles2_burst`/`step`/`stats`, 8 canlı -> 0 canlı/8 expired) ve
-#34 (`mt_ui_anchor_rect`, `(954.0, 584.0)`) ile birebir eşleşti. Gerçek
-ses çıkışı ve Windows sınanmadı.
+#34 (`mt_ui_anchor_rect`, `(954.0, 584.0)`) ile birebir eşleşti. #142
+için gerçek editörde hem `960×660` hem `1360×824` boyutlarında
+sıfırlama, FX düğme çakışma kontrolü ve kayıt geçti. Her kayıt standart
+boyutta ayrı ses aygıtsız süreçte açıldı. `scripts/studyo-raf.py`
+(2 boyut × 2 ölçek, `overlap=0`) ve 44/44 çekirdek CTest geçti. CI
+bağlantısı GitHub işinde takip edilir. Fiziksel Windows GPU/hoparlör
+sınanmadı. 1.x C23 kaynak uyumluluğu korundu.
 
 ## Kodsuz olay ve eylem kuralları kontrolü
 

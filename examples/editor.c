@@ -2162,6 +2162,10 @@ static void activate(Studio *s, Hit h) {
       mt_particles2_burst(s->particles, em, 8, NULL);
     }
     break;
+  case FX_RESET:
+    s->fx = studio_default_effects;
+    studio_status(s, "Efekt ayarları varsayılana sıfırlandı.");
+    break;
   case RULE_DECREASE:
   case RULE_INCREASE:
     adjust_rule(s, i, h.action == RULE_INCREASE);
@@ -3144,9 +3148,13 @@ int main(int argc, char **argv) {
   const bool tiles_reload =
       argc == 2 && strcmp(argv[1], "--test-tiles-reload") == 0;
   const bool tiles_test = tiles_save || tiles_reload;
-  const bool fx_save = argc == 2 && strcmp(argv[1], "--test-fx-save") == 0;
+  const bool fx_save_compact =
+      argc == 2 && strcmp(argv[1], "--test-fx-save-compact") == 0;
+  const bool fx_save =
+      fx_save_compact || (argc == 2 && strcmp(argv[1], "--test-fx-save") == 0);
   const bool fx_reload = argc == 2 && strcmp(argv[1], "--test-fx-reload") == 0;
   const bool fx_test = fx_save || fx_reload;
+  const int fx_limit = fx_reload ? 4 : 15;
   const bool rules_test = argc == 3 && strcmp(argv[1], "--test-rules") == 0;
   const bool persist_save =
       argc == 5 && strcmp(argv[1], "--test-persist-save") == 0;
@@ -3298,7 +3306,7 @@ int main(int argc, char **argv) {
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = nocode_compact || guard_compact || shelf_compact ||
-                       recovery_compact ||
+                       recovery_compact || fx_save_compact ||
                        (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
@@ -3459,7 +3467,6 @@ int main(int argc, char **argv) {
         break;
     }
     if (fx_test && ok) {
-      const int fx_limit = fx_reload ? 4 : 8;
       ok = studio_check_fx(&s, frames, fx_reload);
       if (!ok)
         SDL_SetError("Efekt adımı %d başarısız", frames);
@@ -3729,8 +3736,7 @@ int main(int argc, char **argv) {
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
       (anim_test && frames < (anim_reload ? 2 : 11)) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
-      (fx_test && frames < (fx_reload ? 4 : 8)) ||
-      (rules_test && frames < 21) ||
+      (fx_test && frames < fx_limit) || (rules_test && frames < 21) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
