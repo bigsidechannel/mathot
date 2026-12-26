@@ -340,7 +340,18 @@ bool studio_check_guard_reopen(Studio *s);
 bool studio_check_guard(Studio *s, int step, char **args);
 bool studio_check_preview(Studio *s, int step, const char *wav_path);
 bool studio_check_diag(Studio *s, int step, const char *secret_token);
-bool studio_check_anim(Studio *s, int step, bool reload);
+enum { STUDIO_ANIM_SAVE_STEPS = 22 };
+/**
+ * @brief Animasyon sekmesi düzenleme, silme ve yeniden açma akışını sınar.
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param reload Yeniden açma doğrulama kipinin etkin olup olmadığı.
+ * @param before_png Silme öncesi ekran görüntüsü yolu; NULL ise yazılmaz.
+ * @param after_png Silme sonrası ekran görüntüsü yolu; NULL ise yazılmaz.
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_anim(Studio *s, int step, bool reload, const char *before_png,
+                       const char *after_png);
 extern const SceneEffects studio_default_effects;
 bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path);
 int studio_anim_load(MtEditorTimeline *tl, const char *scene_path);

@@ -3342,10 +3342,18 @@ int main(int argc, char **argv) {
   const int guard_steps = guard_reopen ? 1 : STUDIO_GUARD_STEPS;
   const bool preview_test = argc == 3 && strcmp(argv[1], "--test-preview") == 0;
   const bool diag_test = argc == 3 && strcmp(argv[1], "--test-diag") == 0;
-  const bool anim_save = argc == 2 && strcmp(argv[1], "--test-anim-save") == 0;
+  const bool anim_save_compact =
+      (argc == 2 || argc == 4) &&
+      strcmp(argv[1], "--test-anim-save-compact") == 0;
+  const bool anim_save =
+      anim_save_compact ||
+      ((argc == 2 || argc == 4) && strcmp(argv[1], "--test-anim-save") == 0);
   const bool anim_reload =
       argc == 2 && strcmp(argv[1], "--test-anim-reload") == 0;
   const bool anim_test = anim_save || anim_reload;
+  const char *anim_before_png = (anim_save && argc == 4) ? argv[2] : NULL;
+  const char *anim_after_png = (anim_save && argc == 4) ? argv[3] : NULL;
+  const int anim_limit = anim_reload ? 2 : STUDIO_ANIM_SAVE_STEPS;
   const bool tiles_save =
       argc == 2 && strcmp(argv[1], "--test-tiles-save") == 0;
   const bool tiles_reload =
@@ -3513,7 +3521,8 @@ int main(int argc, char **argv) {
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = nocode_compact || guard_compact || shelf_compact ||
-                       recovery_compact || fx_save_compact || shell_compact ||
+                       recovery_compact || fx_save_compact ||
+                       anim_save_compact || shell_compact ||
                        (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
@@ -3658,10 +3667,13 @@ int main(int argc, char **argv) {
         break;
     }
     if (anim_test && ok) {
-      const int anim_limit = anim_reload ? 2 : 14;
-      ok = studio_check_anim(&s, frames, anim_reload);
+      ok = studio_check_anim(&s, frames, anim_reload, anim_before_png,
+                             anim_after_png);
       if (!ok)
-        SDL_SetError("Animasyon adımı %d başarısız", frames);
+        SDL_SetError("Animasyon adımı %d başarısız (%s)", frames,
+                     anim_reload         ? "yeniden açma"
+                     : anim_save_compact ? "kompakt"
+                                         : "normal");
       if (++frames == anim_limit)
         break;
     }
@@ -3949,7 +3961,7 @@ int main(int argc, char **argv) {
       (history && frames < 20) || (proj_flow && frames < 9) ||
       (proj_reopen && frames < 3) || (guard && frames < guard_steps) ||
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
-      (anim_test && frames < (anim_reload ? 2 : 11)) ||
+      (anim_test && frames < anim_limit) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < fx_limit) || (rules_test && frames < 21) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||

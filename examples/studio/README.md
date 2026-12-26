@@ -580,11 +580,20 @@ dosyasına yazılır ve yeni süreçte yeniden açılır.
 python3 scripts/studyo-anim.py build-gpu/mathot-editor
 ```
 
-[Animasyon testi](anim_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
-llvmpipe ile geçti: 3 kare (`[0, 2, 1]`, `150/200/100 ms`), yeni süreçte
-yükleme ve 18 zaman örneğinde (`MT_ANIM_ONCE` ve `MT_ANIM_LOOP`) motor
-#30 (`mt_anim_step` / `mt_anim_current_frame`) ile birebir eşleşti.
-Windows sınanmadı.
+[Animasyon testi](anim_test.c) Fedora 45 X11 Vulkan, NVIDIA GeForce
+RTX 5070 (`620.85.02`), Debug `build-gpu` ile iki boyutta (`1360×824`,
+`960×660`) geçti (`anim_save_ok frames=3 del=1 play_guard=1 mode=1`;
+`anim_save_detail size=... frames=3 del=1 empty_reset=1 clean_dirty=1
+play_guard=1 mode=1`; ayrı süreçte `anim_reload_ok frames=3
+order=0,2,1 ms=150,200,100 samples=18`) ve dört PNG çıktısı bizzat
+incelendi. Raf Wayland `1×`/`2×` iki boyutta `overlap=0`, efekt iki
+boyutta ve ses aygıtsız yeniden açmayla, grafiksiz build `44/44` geçti.
+Önceki `eecd7d7` kaydında (`git show HEAD:examples/studio/README.md`
+ve `git show HEAD:docs/DURUM.md`) Release (`build-gfx-release`), başsız
+Mutter 51.2 Wayland, Mesa `llvmpipe` (sanal ses) ve NVIDIA RTX 5070
+(Vulkan `1.4.357`) kanıtı ile `eecd7d7` CI (`51104535552`, `8/8`)
+geçmişti; yeni Debug `build-gpu` kanıtıyla ayrı tutulur ve yeni commit
+CI henüz yok. Windows fiziksel sınanmadı. 1.x C23 uyumluluğu korundu.
 
 ## Harita boyama ve çarpışma kontrolü
 

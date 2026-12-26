@@ -6,8 +6,9 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#140 ve #142 tamamlandı. #141 uygulandı (GitHub kaydı açık),
-#143 ve #144 yerelde uygulandı, doğrulandı. [`v1.42.0` GitHub
+#95, #97–#140 ve #142–#144 tamamlandı (#143 ve #144 uzak depoda
+kapalı ve CI başarılı). #141 kabul testleri genişletildi; kapanışa
+hazır, yeni commit CI sonrası kapanacak. [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
@@ -36,10 +37,9 @@ düzenleme kontrolleri (sağ sürükleme ve `1`/`2`/`0.5` hız), gizmo ve
 Linux NVIDIA üzerinde gerçek uygulamada iki boyutta `--test-shell` ve
 `--test-shell-compact` geçti, önce ve sonra görüntüler incelendi.
 `scripts/studyo-{duzen,raf,erisim,efekt,anim,eslik}.py` ve `44/44`
-çekirdek testi geçti (`state_diff=0`, `PAE=257`). CI bağlantısı
-GitHub işinde takip edilir. Fiziksel Windows ve ses sınanmadı. 1.x
-uyumlu özellik sonraki küçük sürüme biriktirildi, sürüm `1.42.0`
-korundu.
+çekirdek testi geçti (`state_diff=0`, `PAE=257`). Uzak kayıt kapalı
+ve CI başarılı. Fiziksel Windows ve ses sınanmadı. 1.x uyumlu özellik
+sonraki küçük sürüme biriktirildi, sürüm `1.42.0` korundu.
 
 ## Efekt sekmesinde varsayılana sıfırlama (Sıfırla / FX_RESET) · [#142](https://github.com/bigsidechannel/mathot/issues/142)
 
@@ -66,17 +66,23 @@ sonrası `anim_selected` geçerli aralığa (`0..count-1` veya boşta `0`)
 `<sahne>.anim` dosyasına kaydedilir; oynatma sırasında (`app.playing`)
 düğme gizlenir ve engellenir.
 
-Fedora 45 X11 + başsız Mutter 51.2 Wayland Release (`build-gfx-release`),
-fiziksel **NVIDIA GeForce RTX 5070 Laptop GPU** (`620.85.02`, Vulkan
-`1.4.357`) ve Mesa `llvmpipe` (sanal ses) üzerinde
-`scripts/studyo-anim.py` (`anim_save_ok frames=3 del=1 play_guard=1
-mode=1`, `anim_reload_ok frames=3 order=0,2,1 ms=150,200,100
-samples=18`), `scripts/studyo-raf.py` (4/4: `1×`/`2×` ×
-`1360×824`/`960×660`, `overlap=0`) ve 44/44 çekirdek CTest geçti.
-`scripts/studyo-windows.cmd` güncellendi; Windows CI, fiziksel Windows
-GPU ve fiziksel hoparlör bu adımda ayrı sınanmadı. 1.x C23 API ve
-`<sahne>.anim` biçimi korundu; [geriye uyumlu editör özelliği](SURUMLER.md)
-sonraki küçük sürüme biriktirildi, sürüm `1.42.0` kaldı.
+Fedora 45 X11 Vulkan, fiziksel **NVIDIA GeForce RTX 5070 Laptop GPU**
+(`620.85.02`) üzerinde Debug `build-gpu` ile iki boyutta (`1360×824`,
+`960×660`) `scripts/studyo-anim.py` geçti (`anim_save_ok frames=3 del=1
+play_guard=1 mode=1`; `anim_save_detail size=... frames=3 del=1
+empty_reset=1 clean_dirty=1 play_guard=1 mode=1`; ayrı süreçte
+`anim_reload_ok frames=3 order=0,2,1 ms=150,200,100 samples=18`) ve
+dört PNG çıktısı bizzat incelendi. Raf Wayland `1×`/`2×` iki boyutta
+`overlap=0`, efekt testi iki boyutta ve ses aygıtsız yeniden açmayla,
+grafiksiz build `44/44` CTest ile geçti. Önceki `eecd7d7` kaydında
+(`git show HEAD:docs/DURUM.md`) Release (`build-gfx-release`), başsız
+Mutter 51.2 Wayland, Mesa `llvmpipe` (sanal ses) ve NVIDIA RTX 5070
+(Vulkan `1.4.357`) doğrulaması ile `eecd7d7` CI (`51104535552`,
+`8/8`) geçmişti; yeni Debug `build-gpu` kanıtıyla ayrı tutulur ve yeni
+commit için CI henüz yok. Windows fiziksel sınanmadı. #141 kapanışa
+hazır, CI sonrası kapanacak. 1.x C23 uyumluluğu ve `<sahne>.anim`
+biçimi korundu; yalnız kabul testleri genişlediği ve mevcut birikim
+yayımlanmamış olduğu için [sürüm](SURUMLER.md) `1.42.0` kaldı.
 
 ## 3B çok odalı ölçek, görünürlük kırpma ve ışın sorgusu doğrulaması · [#140](https://github.com/bigsidechannel/mathot/issues/140)
 

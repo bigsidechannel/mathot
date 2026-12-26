@@ -1,5 +1,12 @@
 # Tekrarı önleme
 
+- #141 sırasında `examples/editor.c` içindeki eski `frames < 11` çıkış
+  koşulu `14` adımlık animasyon kabul testinin eksik tamamlanmasını
+  kabul edebilirdi. Tek `anim_limit` değişkeniyle
+  (`anim_reload ? 2 : STUDIO_ANIM_SAVE_STEPS`) giderildi; regresyon
+  kontrolü olarak iki boyutta (`1360×824`, `960×660`) `anim_save_ok`
+  ve ayrı süreçte `anim_reload_ok` çıktıları doğrulanır.
+
 - #144 sırasında özel düzende `F11` kapatıldığında başlık araçları
   örtüyordu. Varsayılan `40 px` başlık payı korunarak düzeltildi.
   Regresyon kontrolü olarak `--test-shell` ve `--test-shell-compact`

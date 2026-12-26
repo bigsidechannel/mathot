@@ -29,3 +29,8 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
    açıklamalı v etiketi oluştur. Yalnız bu etiketi gönder. Uzak hedefini
    doğrula, yayımlanmış etiketleri taşıma. Tasarım etiketini çalıştırılabilir
    sürüm olarak tanıtma.
+
+## Güncel durum
+
+Sürüm `1.42.0` kalır: #141 kapsamında yalnız kabul testleri genişledi ve
+mevcut birikim `CHANGELOG.md` içinde **Yayımlanmamış** altındadır.
