@@ -1,5 +1,13 @@
 # Tekrarı önleme
 
+- #146 CI biçim kontrolünde `examples/studio/studio.h:25` satırındaki
+  `STUDIO_ANIM_SRC_NONE` Doxygen yorumu `clang-format` 18.1.8 ile
+  hizalama hatası verdi. Kök neden yerel `clang-format` sürümünün
+  (23.1.8) CI'daki sürümle (18.1.8) farklı yorum hizalama kuralı
+  uygulamasıdır. Satır `clang-format` 18.1.8 ile düzeltildi; tekrarını
+  önlemek için teslimden önce değişen tüm C/H dosyalarında
+  `clang-format` sürüm 18 (`--dry-run --Werror`) kontrolü çalıştır.
+
 - #146 sırasında `examples/studio/sprite_anim_test.c` içinde kompakt
   modda gizli `PNG>` düğmesi için `s->selected_asset` yedeği, kamera
   hizalaması ve `save_fail_commit` hata enjeksiyonu gibi test-only
