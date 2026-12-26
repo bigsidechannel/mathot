@@ -4,39 +4,20 @@
 
 ## Sıradaki iş
 
-[#146 Faz 1 · Nesneye bağlı PNG animasyonunu editör ve bağımsız oyuncuda çalıştır](https://github.com/bigsidechannel/mathot/issues/146)
-(Plan 4 milestone 23; `#145` kullanıcı **Seçenek 3** onayıyla
-[mimariye](MIMARI.md) ve [editör planına](EDITOR_PLANI.md) kaydedildi ve
-kapanacak)
-
-26 Aralık 2026 tarihinde kullanıcı `#145` için **Seçenek 3** (nesne
-kimliğine bağlı ortak klip modeli, tür etiketli kare kaynağı: PNG yolu ve
-gelecekte `mathot-atlas-v1` kararlı kare kimliği) onayını verdi:
-
-- Ayrı sürümlü genişletilebilir veri biçimi, eski `mathot-anim-v1`
-  okuma ve geri dönüş yolu korunur; 1.x C23 kaynak uyumluluğu bozulmaz.
-- Yeni genel API adları İngilizce, Doxygen açıklamaları Türkçe yazılır.
-- **Faz 1 (`#146`):** Ortak model ve PNG kare kaynaklarıyla iki ayırt
-  edilebilir kare, süre, `Tek`/`Döngü`, kayıt/yeniden açma, ortak sabit
-  adımda editör önizlemesi ve taşınmış paketlenmiş oyuncuda aynı görünür
-  kareler, eksik kaynak, boş çizelge, yeniden başlatma, sahne geçişi,
-  düzenleme izolasyonu, atomik kayıt, iki pencere boyutunda görsel kanıt,
-  testler ve CI.
-- **Faz 2 (`#147`):** Atlas dosyası ve kararlı kare kimlikleri, kaynak
-  dikdörtgeni, yeniden içe aktarma ve görünür editör/oyuncu eşliği.
-  Faz 1 dışında ayrı iştir ve uygulama için sonraki kapsam onayı bekler.
-
-Mevcut kanıt: [sim.c](../examples/studio/sim.c) (`268-324` yalnız
-mode/index/süre; `1616-1635` ortak adım animasyon ilerletmez),
-[player.c](../examples/player.c) (`77-78` yükler, `119-123` adımlar ve
-çizer) ve [view.c](../examples/studio/view.c) (`190-198` durağan doku).
+[#146 · Nesneye bağlı PNG sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/146)
+— yerel uygulama ve şef doğrulaması tamamlandı; uzak CI geçene kadar
+sıradaki iş `#146`dır. Bir sonraki aşama olan `#147` (atlas ve
+kararlı kare kimlikleri, Faz 2) `#146` kapandıktan sonra kullanıcı
+kapsam onayı bekler.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#144 tamamlandı (#141 `fd526ec` CI
-`51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar —
-ve #141–#144 uzak depoda kapalı). Vizyon `c136794` CI `51976269777`
-`8/8` geçti ve senkron temiz. `#138` ve `#141–#144` birikimi henüz
-yayımlanmadı; sürüm yalnız belge/devir kararıyla `1.42.0` kalır.
+ana takip olarak açıktır. #95, #97–#145 tamamlandı (#145 kullanıcı
+**Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141 `fd526ec` CI
+`51975432038` `8/8` geçti ve #141–#145 uzak depoda kapalı). Vizyon
+`c136794` CI `51976269777` `8/8` geçti ve senkron temiz. `#138`,
+`#141–#144` ve `#146` birikimi henüz yayımlanmadı; sürüm
+[politikaya](SURUMLER.md) göre `1.42.0` kalır (`#146` geriye uyumlu
+özellik olarak `CHANGELOG.md` **Yayımlanmamış** altındadır).
 [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. 26 Aralık 2026 [vizyon kararıyla](VIZYON.md)
@@ -47,6 +28,52 @@ modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
 haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktır;
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
+
+## Nesneye bağlı PNG sprite animasyonu · [#146](https://github.com/bigsidechannel/mathot/issues/146)
+
+`#145` **Seçenek 3** kararına göre Faz 1 kapsamında nesne kimliğine
+bağlı ortak klip modeli (`STUDIO_ANIM_CLIPS_MAX=16`,
+`STUDIO_ANIM_CLIP_MAX_FRAMES=16`, [studio.h](../examples/studio/studio.h))
+ve tür etiketli kare kaynağı (`StudioAnimSourceKind`: `NONE`, `PNG_PATH`,
+Faz 2 için ayrılmış `ATLAS_ID`) uygulandı. Yeni `mathot-anim-v2` metin
+biçimi (`clips=`, `clip|<node_id>|<mode>|<count>`,
+`cframe|<idx>|<ns>|png|<rel_path>`) `studio_save_bundle` atomik kayıt
+paketindedir; sahnede nesneye bağlı klip yoksa `mathot-anim-v1` yazılır
+ve mevcut v1 dosyaları geri dönüş/okuma yolu olarak korunur
+([sim.c](../examples/studio/sim.c)). `Anim` sekmesine `+PNG`, `Bağla`
+ve `PNG>` düğmeleri eklendi ([view.c](../examples/studio/view.c));
+bağımsız [mathot-player](../examples/player.c) aynı sabit adımlı
+çalışma zamanını kullanır.
+
+Şef doğrulaması (Debug `build-gpu`, Fedora NVIDIA GeForce RTX 5070
+Laptop, Vulkan `1.4.357`):
+
+- `python3 scripts/studyo-sprite-anim.py build-gpu/mathot-editor build-gpu/mathot-player --shots-dir /tmp/mathot-146-chief-shots`
+  geçti; iki pencere boyutunda (`1360×824`, `960×660`) UI çakışma `0`,
+  kayıt/yeniden açma, `24+24` sabit adım trace birebir eşleşme, döngü
+  (`end_current=0`, `end_finished=0`), tek seferlik (`end_current=1`,
+  `end_finished=1`) ve iki süreçte merkez RGBA
+  `(253,0,0,255) -> (0,127,0,255)` doğrulandı.
+- `restart`/`switch`/`restore`, `v1` okuma + `14` bozuk `v2` reddi ve
+  atomik korunma, eksik kaynak tanısı ve boş klip güvenliği geçti.
+- Şef 13 ekran görüntüsünü inceledi; eşlik (`state_diff=0`, `PAE=257`),
+  efekt, eski anim ve `44/44` CTest geçti.
+
+**Test-only durum atamaları ile gerçek UI eylemleri:**
+[sprite_anim_test.c](../examples/studio/sprite_anim_test.c) içinde
+sahne nesnelerinin ön kurulumu, başlangıç ve `Bağla` öncesi
+`s->selected_asset` seçimi, kamera `home_zoom` hizalaması,
+`switch`/`restart` test kuralı/sahne kurulumu ve
+`s->save_fail_commit = 4` hata enjeksiyonu test-only atamalardır.
+`PNG>` iki pencere boyutunda da (`1360×824`, `960×660`) görünürdü ve
+`next_fallback=0` ile tamamlandı. Gerçek UI eylemleri `+PNG`,
+`Bağla`, `PNG>`, `+ms`, `Tek`/`Döngü`, `Sil`, `S` (kaydet) ve
+`Space` (oynat/durdur) akışıdır.
+
+Açık sınırlar: fiziksel Windows GPU/hoparlör sınanmadı; uzak CI henüz
+bekliyor. `1.x` C23 kaynak uyumluluğu korundu (yeni API adları
+İngilizce, Doxygen açıklamaları Türkçe). Geriye uyumlu özellik
+yayımlanmamış birikime alındı; sürüm `1.42.0` kaldı.
 
 ## Özel düzende F11 sonrası başlık payı · [#144](https://github.com/bigsidechannel/mathot/issues/144)
 

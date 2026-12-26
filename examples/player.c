@@ -4,8 +4,29 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool capture_player_png(Studio *s, const char *path) {
+  if (!path || !path[0])
+    return true;
+  MtImage img = {0};
+  if (mt_renderer_capture(s->renderer, (MtColor){.009f, .012f, .018f, 1},
+                          &img) != MT_SUCCESS ||
+      !img.rgba || img.width == 0 || img.height == 0) {
+    mt_image_free(&img);
+    return false;
+  }
+  SDL_Surface *surf = SDL_CreateSurfaceFrom((int)img.width, (int)img.height,
+                                            SDL_PIXELFORMAT_RGBA32, img.rgba,
+                                            (int)img.width * 4);
+  const bool saved = surf && SDL_SavePNG(surf, path);
+  SDL_DestroySurface(surf);
+  mt_image_free(&img);
+  return saved;
+}
+
 static int run_project_mode(const char *project_dir, int smoke_frames,
-                            bool test_right, bool paced) {
+                            bool test_right, bool paced,
+                            const char *anim_trace_path, const char *anim_shot0,
+                            const char *anim_shot1) {
   char proj_file[1024];
   if (SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
                    project_dir) >= (int)sizeof(proj_file)) {
@@ -27,6 +48,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   const uint32_t height = 600;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
+              .selected_asset = -1,
               .field = -1,
               .edit_field = -1,
               .sky = true,
@@ -74,7 +96,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     s.app.scene = loaded;
     s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
     studio_reload_assets(&s);
-    if (studio_anim_load(&s.timeline, scene_file) < 0 ||
+    if (studio_anim_bank_load(&s.timeline, &s.anim_bank, scene_file) < 0 ||
         studio_fx_load(&s.fx, scene_file) < 0 ||
         studio_tiles_load(&s.tiles, scene_file) == -1 ||
         studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,
@@ -97,12 +119,19 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     s.home_zoom = fminf((float)width / 16.0f, (float)height / 9.0f);
     s.app.camera = (MtCamera2){.zoom = s.home_zoom};
     ok = mt_editor_app_command(&s.app, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS;
+    if (ok)
+      studio_anim_runtime_start(&s);
   }
 
   float max_x = -INFINITY;
   int frames = 0;
   bool running = true;
   const MtRect full = {0, 0, (float)width, (float)height};
+  FILE *anim_trace_fp = (anim_trace_path && anim_trace_path[0])
+                            ? fopen(anim_trace_path, "w")
+                            : NULL;
+  if (anim_trace_path && anim_trace_path[0] && !anim_trace_fp)
+    ok = false;
   uint64_t last = mt_time_ns();
   while (ok && running) {
     SDL_Event ev;
@@ -126,9 +155,27 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       elapsed_ns = paced ? studio_test_frame_duration(frames) : STUDIO_TICK_NS;
     ok = studio_project_advance(&s, elapsed_ns, test_right ? 1 : dx,
                                 test_right ? 0 : dy) &&
-         studio_draw_scene_only(&s, &s.app.preview.runtime, full) &&
-         mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
-             MT_SUCCESS;
+         studio_draw_scene_only(&s, &s.app.preview.runtime, full);
+    if (ok && anim_trace_fp) {
+      for (int i = 0; i < s.anim_runtime_count; ++i) {
+        const StudioAnimRuntime *rt = &s.anim_runtime[i];
+        MtEditorNode dummy = {.id = rt->node_id};
+        const char *asset = studio_anim_node_asset(&s, &dummy);
+        fprintf(anim_trace_fp,
+                "frame=%d node=%llu current=%zu elapsed_ns=%llu finished=%d "
+                "asset=%s\n",
+                frames, (unsigned long long)rt->node_id, rt->state.current,
+                (unsigned long long)rt->state.frame_elapsed_ns,
+                rt->state.finished ? 1 : 0, asset);
+      }
+      if (frames == 0 && anim_shot0)
+        ok = capture_player_png(&s, anim_shot0);
+      else if (frames == 12 && anim_shot1)
+        ok = capture_player_png(&s, anim_shot1);
+    }
+    if (ok)
+      ok = mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
+           MT_SUCCESS;
     if (test_right && s.app.preview.runtime.count) {
       studio_trace_frame(&s);
       max_x =
@@ -139,6 +186,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       break;
     SDL_Delay(16);
   }
+  if (anim_trace_fp)
+    fclose(anim_trace_fp);
   if (smoke_frames > 0 && frames != smoke_frames) {
     fprintf(stderr, "Oynatma erken sona erdi (%d/%d kare).\n", frames,
             smoke_frames);
@@ -177,7 +226,19 @@ int main(int argc, char **argv) {
                        strcmp(argv[5], "--test-right-paced") == 0;
     const bool test_right = paced || (argc == 6 && smoke_frames > 0 &&
                                       strcmp(argv[5], "--test-right") == 0);
-    return run_project_mode(argv[2], smoke_frames, test_right, paced);
+    const char *anim_trace = NULL;
+    const char *anim_shot0 = NULL;
+    const char *anim_shot1 = NULL;
+    if (smoke_frames > 0 && (argc == 7 || argc == 9) &&
+        strcmp(argv[5], "--anim-trace") == 0) {
+      anim_trace = argv[6];
+      if (argc == 9) {
+        anim_shot0 = argv[7];
+        anim_shot1 = argv[8];
+      }
+    }
+    return run_project_mode(argv[2], smoke_frames, test_right, paced,
+                            anim_trace, anim_shot0, anim_shot1);
   }
   if (argc != 6) {
     fprintf(stderr,
@@ -192,7 +253,11 @@ int main(int argc, char **argv) {
     return EXIT_FAILURE;
 
   MtWindow *window = NULL;
-  Studio s = {.drag_asset = -1, .field = -1, .edit_field = -1, .sky = true};
+  Studio s = {.drag_asset = -1,
+              .selected_asset = -1,
+              .field = -1,
+              .edit_field = -1,
+              .sky = true};
   bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
             mt_window_create(
                 (MtWindowConfig){"mathot   ·   Bağımsız Oyuncu", width, height},

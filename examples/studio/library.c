@@ -176,6 +176,8 @@ static void add_file(Studio *s, const char *file, const char *src) {
     }
     s->filter = 0;
     s->offset = s->count;
+    if (!m.audio && !m.broken)
+      s->selected_asset = s->count;
     studio_status(s, "Dosya assets klasörüne eklendi.");
   }
   s->media[s->count++] = m;
@@ -276,6 +278,7 @@ void studio_reload_assets(Studio *s) {
   s->filter = 0;
   s->offset = 0;
   s->drag_asset = -1;
+  s->selected_asset = -1;
   char dir[1280];
   if (!full_path(s, "assets", dir, sizeof(dir)))
     return;

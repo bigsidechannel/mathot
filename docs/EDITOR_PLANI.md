@@ -309,21 +309,24 @@ tamamlandığında `#145` kapanır; sıradaki iş `#146`dır.
 - **Uyumluluk ve API:** 1.x C23 kaynak uyumluluğu bozulmaz. Yeni genel
   API adları İngilizce, Doxygen açıklamaları Türkçe yazılır.
 
-### Faz 1 · [#146](https://github.com/bigsidechannel/mathot/issues/146) (sıradaki iş)
+### Faz 1 · [#146](https://github.com/bigsidechannel/mathot/issues/146) (yerel doğrulama geçti, CI bekleniyor)
 
-Önkoşul `#145` mimari seçimi tamamlanır. Kabul sınırları:
+Önkoşul `#145` mimari seçimi tamamlandı (`feddf3e`).
 
-- Ortak nesne/klip ve tür etiketli kare kaynağı modeli, 1.x C23 kaynak
-  uyumluluğu, eski `mathot-anim-v1` okuma ve ayrı sürümlü
-  genişletilebilir biçim.
-- Editörde iki ayırt edilebilir PNG kareyi seçili nesneye bağlama, süre
-  ve `Tek`/`Döngü` kipi ayarlama, kaydetme ve yeni süreçte açma.
-- Ortak sabit adımda editör önizlemesi ve taşınmış paketlenmiş bağımsız
-  oyuncuda aynı görünür kareler.
-- Eksik kare kaynağı, boş çizelge, yeniden başlatma, sahne geçişi,
-  düzenleme verisinin korunması (izolasyon) ve atomik kayıt.
-- İki pencere boyutunda görsel kanıt, testler ve CI. Atlas uygulaması
-  Faz 1 kapsamı dışındadır.
+- Ortak `16` klip × `16` kare modeli (`StudioAnimBank`), tür etiketli
+  kare kaynağı (`STUDIO_ANIM_SRC_PNG_PATH`, Faz 2 için ayrılmış
+  `STUDIO_ANIM_SRC_ATLAS_ID`), `mathot-anim-v2` kaydı ve klip yokken
+  `mathot-anim-v1` geri dönüşü uygulandı ([studio.h](../examples/studio/studio.h),
+  [sim.c](../examples/studio/sim.c)).
+- Şef testinde Debug `build-gpu` NVIDIA RTX 5070 Laptop (Vulkan
+  `1.4.357`) üzerinde iki pencere boyutu (`1360×824`, `960×660`),
+  `24+24` sabit adım trace eşliği, merkez RGBA
+  `(253,0,0,255) -> (0,127,0,255)`, `restart`/`switch`/`restore`,
+  `v1` + `14` bozuk `v2` reddi, atomik korunma, eksik kaynak, boş klip,
+  13 ekran görüntüsü, eşlik (`state_diff=0`, `PAE=257`), efekt, eski
+  anim ve `44/44` CTest geçti.
+- Fiziksel Windows GPU/hoparlör sınanmadı; uzak CI bekleniyor.
+  Atlas uygulaması Faz 1 kapsamı dışındadır.
 
 ### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (ayrı, onay bekler)
 

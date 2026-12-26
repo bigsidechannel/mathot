@@ -185,8 +185,9 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     const MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
     if (size.x <= 0 || size.y <= 0)
       continue;
-    Media *m = studio_find(s, n->asset);
-    if (m && m->texture.id) {
+    const char *draw_asset = studio_anim_node_asset(s, n);
+    Media *m = studio_find(s, draw_asset);
+    if (m && !m->broken && !m->audio && m->texture.id) {
       MtSprite sprite = {.texture = m->texture,
                          .center = center,
                          .size = size,
@@ -1053,42 +1054,147 @@ static void browser(Studio *s) {
     return;
   }
   if (s->filter == 4) {
+    const MtEditorScene *sc =
+        s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+    const MtEditorNode *sel_node =
+        s->app.selected < sc->count ? &sc->nodes[s->app.selected] : NULL;
+    const StudioAnimClip *clip =
+        sel_node ? studio_anim_bank_find_const(&s->anim_bank, sel_node->id)
+                 : NULL;
+    const size_t frame_count = clip ? clip->count : s->timeline.count;
+    const MtAnimMode mode = clip ? clip->mode : s->timeline.mode;
+    if (frame_count == 0)
+      s->anim_selected = 0;
+    else if (s->anim_selected < 0)
+      s->anim_selected = 0;
+    else if ((size_t)s->anim_selected >= frame_count)
+      s->anim_selected = (int)frame_count - 1;
     button(s, area(14, y + 44, 68, 26), ANIM_ADD, 0, -1, "+ Kare", false);
     button(s, area(88, y + 44, 32, 26), ANIM_MOVE_LEFT, 0, -1, "<", false);
     button(s, area(124, y + 44, 32, 26), ANIM_MOVE_RIGHT, 0, -1, ">", false);
     button(s, area(164, y + 44, 46, 26), ANIM_DEC_MS, 0, -1, "-ms", false);
     button(s, area(214, y + 44, 48, 26), ANIM_INC_MS, 0, -1, "+ms", false);
     button(s, area(270, y + 44, 68, 26), ANIM_MODE, 0, -1,
-           s->timeline.mode == MT_ANIM_LOOP ? "Döngü" : "Tek",
-           s->timeline.mode == MT_ANIM_LOOP);
+           mode == MT_ANIM_LOOP ? "Döngü" : "Tek", mode == MT_ANIM_LOOP);
     button(s, area(344, y + 44, 68, 26), ANIM_PLAY, 0, -1,
            s->anim_playing ? "Dur" : "Oynat", s->anim_playing);
-    if (!s->app.playing && s->timeline.count > 0)
+    if (!s->app.playing && frame_count > 0)
       button(s, area(418, y + 44, 52, 26), ANIM_DELETE, 0, -1, "Sil", false);
-    if (!s->timeline.count) {
-      label(s, 18, y + 108, 0, DIM, "Kare eklemek için + Kare tıklayın.", 320);
+    if (!s->app.playing) {
+      if (w >= 546.0f)
+        button(s, area(476, y + 44, 66, 26), ANIM_ADD_PNG, 0, -1, "+PNG",
+               false);
+      if (w >= 618.0f)
+        button(s, area(548, y + 44, 66, 26), ANIM_BIND_PNG, 0, -1, "Bağla",
+               false);
+      if (w >= 712.0f)
+        button(s, area(620, y + 44, 88, 26), ANIM_NEXT_PNG, 0, -1, "PNG>",
+               false);
+    }
+    char obj_info[160];
+    if (sel_node && clip) {
+      SDL_snprintf(obj_info, sizeof(obj_info), "Nesne: %s · %zu kare (%s)",
+                   sel_node->name, clip->count,
+                   clip->mode == MT_ANIM_LOOP ? "Döngü" : "Tek");
+    } else if (sel_node) {
+      SDL_snprintf(obj_info, sizeof(obj_info), "Nesne: %s · Klip yok",
+                   sel_node->name);
+    } else {
+      SDL_strlcpy(obj_info, "Nesne seçili değil (genel çizelge)",
+                  sizeof(obj_info));
+    }
+    const float info_split = fmaxf(320.0f, w * 0.50f);
+    label(s, 14, y + 81, 0, sel_node ? LIGHT : DIM, obj_info,
+          fmaxf(80.0f, info_split - 22.0f));
+    const int pi = studio_active_png_index(s);
+    if (pi >= 0) {
+      const float px = info_split + 4.0f;
+      framed(s, area(px, y + 73, 18, 16), FIELD, LINE);
+      thumbnail(s, &s->media[pi], area(px + 1, y + 74, 16, 14));
+      char png_info[128];
+      SDL_snprintf(png_info, sizeof(png_info), "Seçili PNG: %s",
+                   s->media[pi].name);
+      label(s, px + 22.0f, y + 81, 0, LIGHT, png_info,
+            fmaxf(60.0f, w - (px + 30.0f)));
+    } else {
+      label(s, info_split + 4.0f, y + 81, 0, DIM, "Seçili PNG: Yok",
+            fmaxf(60.0f, w - (info_split + 12.0f)));
+    }
+    if (!frame_count) {
+      const char *empty_msg =
+          clip       ? "Klip boş. +PNG ile kare ekleyin."
+          : sel_node ? "Kare eklemek için +PNG veya + Kare tıklayın."
+                     : "Kare eklemek için + Kare tıklayın.";
+      label(s, 18, y + 124, 0, DIM, empty_msg, fmaxf(120.0f, w - 36.0f));
       return;
     }
+    bool rt_active = false;
+    size_t rt_current = 0;
+    if (s->app.playing && clip) {
+      for (int k = 0; k < s->anim_runtime_count; ++k) {
+        if (s->anim_runtime[k].node_id == clip->node_id &&
+            s->anim_runtime[k].active) {
+          rt_active = true;
+          rt_current = s->anim_runtime[k].state.current;
+          break;
+        }
+      }
+    }
     const int cols = SDL_max(1, (int)((w - 28) / 86));
-    for (size_t j = 0; j < s->timeline.count && (int)j < cols; ++j) {
-      const MtAnimFrame f = s->timeline.frames[j];
-      const MtRect card = area(14 + (float)j * 86, y + 80, 80, 74);
+    for (size_t j = 0; j < frame_count && (int)j < cols; ++j) {
+      const MtAnimFrame f = clip ? clip->frames[j] : s->timeline.frames[j];
+      const MtRect card = area(14 + (float)j * 86, y + 92, 80, 74);
       const bool hover = hot(s, card, ANIM_SELECT, (int)j);
-      const bool active = s->anim_playing && s->anim_state.current == j;
+      const bool active =
+          s->app.playing
+              ? (rt_active && rt_current == j)
+              : (s->anim_playing &&
+                 ((clip && s->anim_preview_node_id == clip->node_id) ||
+                  (!clip && s->anim_preview_node_id == 0)) &&
+                 s->anim_state.current == j);
       const bool sel = (int)j == s->anim_selected;
-      framed(s, card,
-             active  ? SELECTED
-             : hover ? HOVER
-                     : BAR,
-             active ? GOLD
-             : sel  ? ACCENT
-                    : LINE);
-      char t1[24], t2[24];
-      SDL_snprintf(t1, sizeof(t1), "Kare %u", f.frame_index);
+      char t2[24];
       SDL_snprintf(t2, sizeof(t2), "%llu ms",
                    (unsigned long long)(f.duration_ns / UINT64_C(1000000)));
-      label(s, card.x + 8, card.y + 24, 1, active ? WHITE : LIGHT, t1, 68);
-      label(s, card.x + 8, card.y + 50, 0, active ? WHITE : DIM, t2, 68);
+      if (clip) {
+        const StudioAnimFrameSource *src = &clip->sources[j];
+        Media *fm = src->kind == STUDIO_ANIM_SRC_PNG_PATH
+                        ? studio_find(s, src->data.png.path)
+                        : NULL;
+        const bool miss = src->kind == STUDIO_ANIM_SRC_PNG_PATH &&
+                          (!fm || fm->broken || fm->audio || !fm->texture.id);
+        if (miss)
+          s->non_color_error_drawn = true;
+        framed(s, card,
+               active  ? SELECTED
+               : hover ? HOVER
+                       : BAR,
+               miss     ? RED
+               : active ? GOLD
+               : sel    ? ACCENT
+                        : LINE);
+        framed(s, area(card.x + 6, card.y + 4, 68, 34), FIELD,
+               miss ? RED : LINE);
+        thumbnail(s, fm, area(card.x + 8, card.y + 6, 64, 30));
+        label(s, card.x + 6, card.y + 48, 1,
+              miss     ? RED
+              : active ? WHITE
+                       : LIGHT,
+              miss ? "[!] Eksik" : (fm ? fm->name : "Kare"), 68);
+        label(s, card.x + 6, card.y + 63, 0, active ? WHITE : DIM, t2, 68);
+      } else {
+        framed(s, card,
+               active  ? SELECTED
+               : hover ? HOVER
+                       : BAR,
+               active ? GOLD
+               : sel  ? ACCENT
+                      : LINE);
+        char t1[24];
+        SDL_snprintf(t1, sizeof(t1), "Kare %u", f.frame_index);
+        label(s, card.x + 8, card.y + 24, 1, active ? WHITE : LIGHT, t1, 68);
+        label(s, card.x + 8, card.y + 50, 0, active ? WHITE : DIM, t2, 68);
+      }
     }
     return;
   }
@@ -1197,22 +1303,29 @@ static void browser(Studio *s) {
     bool selected =
         s->app.selected < s->app.scene.count &&
         SDL_strcmp(s->app.scene.nodes[s->app.selected].asset, m->path) == 0;
+    bool png_picked = !m->audio && !m->broken && s->selected_asset == i;
     framed(s, b,
            selected ? (hover ? ACCENT_HOVER : SELECTED)
            : hover  ? HOVER
                     : BAR,
-           selected ? ACCENT : LINE);
+           selected     ? ACCENT
+           : png_picked ? GOLD
+                        : LINE);
     framed(s, area(x + 4, card_y + 4, 100, thumb_bg_h), FIELD,
-           selected ? ACCENT : LINE);
+           selected     ? ACCENT
+           : png_picked ? GOLD
+                        : LINE);
     thumbnail(s, m, area(x + 9, card_y + 9, 90, thumb_h));
     label(s, x + 10, card_y + name_dy, selected,
           selected    ? WHITE
           : m->broken ? RED
                       : LIGHT,
           caption, 90);
-    if (selected || hover)
+    if (selected || png_picked || hover)
       box(s, area(x + 1, card_y + card_h - 2, 106, 2),
-          selected ? WHITE : ACCENT);
+          selected     ? WHITE
+          : png_picked ? GOLD
+                       : ACCENT);
   }
 }
 
@@ -1512,6 +1625,15 @@ bool studio_draw(Studio *s) {
       break;
     case DIAG_JUMP:
       hint = "İlgili nesneye git ve seç";
+      break;
+    case ANIM_ADD_PNG:
+      hint = "Seçili PNG'yi seçili nesnenin klibine kare olarak ekle";
+      break;
+    case ANIM_BIND_PNG:
+      hint = "Seçili PNG'yi seçili animasyon karesine bağla";
+      break;
+    case ANIM_NEXT_PNG:
+      hint = "Sonraki geçerli PNG kaynağını seç";
       break;
     case PROPERTY:
       hint = "Tıkla: yaz   ·   Sürükle: ayarla";

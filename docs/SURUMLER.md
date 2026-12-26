@@ -33,9 +33,12 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 ## Güncel durum
 
 Sürüm `1.42.0` kalır: `#141` (`fd526ec`, CI `51975432038` `8/8` geçti
-— ASan HTTP indirme hatası sonrası tekrar) kapatıldı; `#138` ve
-`#141–#144` birikimi `CHANGELOG.md` içinde **Yayımlanmamış** altındadır.
+— ASan HTTP indirme hatası sonrası tekrar) ve `#145` (`feddf3e`)
+kapatıldı; `#138`, `#141–#144` ve `#146` birikimi `CHANGELOG.md` içinde
+**Yayımlanmamış** altındadır. `#146` geriye uyumlu 2D sprite animasyon
+özelliği (`mathot-anim-v2`, `mathot-anim-v1` okuma/geri dönüşü korunur)
+henüz yayımlanmadığı için bu adımda `VERSION` artırılmadı; yayımlandığında
+1.x sözleşmesine göre orta sürüm (`1.43.0`) artışı gerekir.
 26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`, CI `51976269777`
 `8/8`, senkron temiz) ve [`#145`](https://github.com/bigsidechannel/mathot/issues/145)
-Seçenek 3 onayı / `#146`–`#147` faz ayrımı devir kaydı yalnız belgedir
-ve sürüm artışı gerektirmez.
+Seçenek 3 onayı / `#146`–`#147` faz ayrımı belgelenmiştir.

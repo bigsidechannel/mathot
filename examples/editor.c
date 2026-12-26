@@ -136,6 +136,10 @@ static bool initial_scene(Studio *s) {
   a->next_id = a->scene.count + 1;
   a->selected = a->scene.count - 1;
   a->grid_snap = false;
+  studio_anim_bank_clear(&s->anim_bank);
+  studio_anim_runtime_stop(s);
+  s->anim_preview_node_id = 0;
+  s->selected_asset = -1;
   frame_scene(s);
   mark_clean(s);
   studio_status(
@@ -210,8 +214,14 @@ static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
 }
 
 static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
-                           SceneEffects fx) {
+                           const StudioAnimBank *bank, SceneEffects fx) {
   s->timeline = *timeline;
+  if (bank)
+    s->anim_bank = *bank;
+  else
+    studio_anim_bank_clear(&s->anim_bank);
+  studio_anim_runtime_stop(s);
+  s->anim_preview_node_id = 0;
   s->fx = fx;
   s->anim_selected = 0;
   s->anim_playing = false;
@@ -220,10 +230,12 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
 }
 
 static bool load_settings(Studio *s, const char *path,
-                          MtEditorTimeline *timeline, SceneEffects *fx) {
+                          MtEditorTimeline *timeline, StudioAnimBank *bank,
+                          SceneEffects *fx) {
   *timeline = (MtEditorTimeline){0};
+  studio_anim_bank_clear(bank);
   *fx = studio_default_effects;
-  if (studio_anim_load(timeline, path) < 0) {
+  if (studio_anim_bank_load(timeline, bank, path) < 0) {
     studio_status(s, "Animasyon dosyası okunamadı. Mevcut çalışma korundu.");
     return false;
   }
@@ -276,7 +288,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = 0;
-  apply_settings(s, &(MtEditorTimeline){0}, studio_default_effects);
+  apply_settings(s, &(MtEditorTimeline){0}, NULL, studio_default_effects);
   a->next_id = 1;
   a->selected = SIZE_MAX;
   a->dragging = false;
@@ -354,13 +366,16 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
     }
   }
   MtEditorTimeline timeline;
+  StudioAnimBank *bank = (StudioAnimBank *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
-  if (!load_settings(s, scene_full, &timeline, &fx)) {
+  if (!bank || !load_settings(s, scene_full, &timeline, bank, &fx)) {
+    SDL_free(bank);
     mt_editor_scene_free(&loaded);
     return false;
   }
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, scene_full) < 0) {
+    SDL_free(bank);
     mt_editor_scene_free(&loaded);
     studio_status(
         s, "Desteklenmeyen veya bozuk karo dosyası. Mevcut çalışma korundu.");
@@ -370,6 +385,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   int next_rule_count = 0;
   if (studio_rules_load(next_rules, STUDIO_RULES_MAX, scene_full,
                         &next_rule_count) < 0) {
+    SDL_free(bank);
     mt_editor_scene_free(&loaded);
     studio_status(
         s, "Desteklenmeyen veya bozuk kural dosyası. Mevcut çalışma korundu.");
@@ -378,6 +394,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   MtEditorHistory *hist = NULL;
   if (mt_editor_history_create(64, &hist) != MT_SUCCESS ||
       mt_editor_history_push(hist, &loaded, 0) != MT_SUCCESS) {
+    SDL_free(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Geçmiş başlatılamadı. Mevcut çalışma korundu.");
@@ -396,7 +413,8 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   s->rule_hist_count = 0;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
-  apply_settings(s, &timeline, fx);
+  apply_settings(s, &timeline, bank, fx);
+  SDL_free(bank);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)
@@ -495,13 +513,16 @@ bool studio_open_project(Studio *s, const char *path) {
     }
   }
   MtEditorTimeline timeline;
+  StudioAnimBank *bank = (StudioAnimBank *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
-  if (!load_settings(s, scene_full, &timeline, &fx)) {
+  if (!bank || !load_settings(s, scene_full, &timeline, bank, &fx)) {
+    SDL_free(bank);
     mt_editor_scene_free(&loaded);
     return false;
   }
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, scene_full) < 0) {
+    SDL_free(bank);
     mt_editor_scene_free(&loaded);
     studio_status(
         s, "Desteklenmeyen veya bozuk karo dosyası. Mevcut çalışma korundu.");
@@ -511,6 +532,7 @@ bool studio_open_project(Studio *s, const char *path) {
   int next_rule_count = 0;
   if (studio_rules_load(next_rules, STUDIO_RULES_MAX, scene_full,
                         &next_rule_count) < 0) {
+    SDL_free(bank);
     mt_editor_scene_free(&loaded);
     studio_status(
         s, "Desteklenmeyen veya bozuk kural dosyası. Mevcut çalışma korundu.");
@@ -519,6 +541,7 @@ bool studio_open_project(Studio *s, const char *path) {
   MtEditorHistory *hist = NULL;
   if (mt_editor_history_create(64, &hist) != MT_SUCCESS ||
       mt_editor_history_push(hist, &loaded, 0) != MT_SUCCESS) {
+    SDL_free(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Geçmiş başlatılamadı. Mevcut çalışma korundu.");
@@ -536,7 +559,8 @@ bool studio_open_project(Studio *s, const char *path) {
   s->studio_rule_count = next_rule_count;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
-  apply_settings(s, &timeline, fx);
+  apply_settings(s, &timeline, bank, fx);
+  SDL_free(bank);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)
@@ -567,12 +591,28 @@ bool studio_open_project(Studio *s, const char *path) {
   studio_status(s, s->has_recovery
                        ? "Proje açıldı. Otomatik kayıt kurtarma mevcut."
                        : "Proje açıldı.");
-  for (size_t i = 0; i < a->scene.count; ++i)
+  bool missing_visual = false;
+  for (size_t i = 0; i < a->scene.count; ++i) {
     if (!studio_find(s, a->scene.nodes[i].asset)) {
-      studio_status(
-          s, "Proje açıldı, eksik görsel var. Raftan yeni görsel atayın.");
+      missing_visual = true;
       break;
     }
+  }
+  for (int c = 0; !missing_visual && c < s->anim_bank.count; ++c) {
+    const StudioAnimClip *clip = &s->anim_bank.clips[c];
+    for (size_t j = 0; j < clip->count; ++j) {
+      if (clip->sources[j].kind == STUDIO_ANIM_SRC_PNG_PATH) {
+        const Media *m = studio_find(s, clip->sources[j].data.png.path);
+        if (!m || m->broken || m->audio || !m->texture.id) {
+          missing_visual = true;
+          break;
+        }
+      }
+    }
+  }
+  if (missing_visual)
+    studio_status(s,
+                  "Proje açıldı, eksik görsel var. Raftan yeni görsel atayın.");
   return true;
 }
 
@@ -668,22 +708,28 @@ static bool load_current(Studio *s) {
   if (s->has_project)
     return open_project_scene(s, s->scene_path);
   MtEditorTimeline timeline;
+  StudioAnimBank *bank = (StudioAnimBank *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
-  if (!load_settings(s, s->app.save_path, &timeline, &fx))
+  if (!bank || !load_settings(s, s->app.save_path, &timeline, bank, &fx)) {
+    SDL_free(bank);
     return false;
+  }
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, s->app.save_path) < 0) {
+    SDL_free(bank);
     studio_status(s, "Karo dosyası okunamadı. Mevcut çalışma korundu.");
     return false;
   }
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
+    SDL_free(bank);
     studio_status(
         s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
     return false;
   }
   s->opened = true;
   s->row = 0;
-  apply_settings(s, &timeline, fx);
+  apply_settings(s, &timeline, bank, fx);
+  SDL_free(bank);
   s->tiles = next_tiles;
   s->tile_hist_count = 0;
   s->tile_hist_cursor = 0;
@@ -818,6 +864,48 @@ static void diagnose_rules(Studio *s) {
   }
 }
 
+static void diagnose_anim(Studio *s) {
+  for (int c = 0; c < s->anim_bank.count; ++c) {
+    const StudioAnimClip *clip = &s->anim_bank.clips[c];
+    const MtEditorNode *node = find_node_by_id(&s->app.scene, clip->node_id);
+    char msg[128];
+    if (!node) {
+      SDL_snprintf(msg, sizeof(msg), "Animasyon klibi · Kopuk nesne #%llu",
+                   (unsigned long long)clip->node_id);
+      push_diag(s, 0, msg);
+      continue;
+    }
+    if (clip->count == 0) {
+      SDL_snprintf(msg, sizeof(msg), "#%llu %s · Boş animasyon klibi",
+                   (unsigned long long)node->id, node->name);
+      push_diag(s, node->id, msg);
+      continue;
+    }
+    for (size_t j = 0; j < clip->count; ++j) {
+      const StudioAnimFrameSource *src = &clip->sources[j];
+      if (src->kind == STUDIO_ANIM_SRC_PNG_PATH) {
+        Media *m = studio_find(s, src->data.png.path);
+        if (!m) {
+          SDL_snprintf(
+              msg, sizeof(msg), "#%llu %s · Eksik animasyon karesi: %s",
+              (unsigned long long)node->id, node->name, src->data.png.path);
+          push_diag(s, node->id, msg);
+        } else if (m->broken || m->audio || !m->texture.id) {
+          SDL_snprintf(
+              msg, sizeof(msg), "#%llu %s · Bozuk animasyon karesi: %s",
+              (unsigned long long)node->id, node->name, src->data.png.path);
+          push_diag(s, node->id, msg);
+        }
+      } else if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+        SDL_snprintf(msg, sizeof(msg),
+                     "#%llu %s · Atlas kare kaynağı Faz 2 kapsamında",
+                     (unsigned long long)node->id, node->name);
+        push_diag(s, node->id, msg);
+      }
+    }
+  }
+}
+
 static void diagnose_scene(Studio *s) {
   s->diag_count = 0;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
@@ -845,6 +933,7 @@ static void diagnose_scene(Studio *s) {
     }
   }
   diagnose_rules(s);
+  diagnose_anim(s);
 }
 
 static void command(Studio *s, MtEditorCmd cmd) {
@@ -883,6 +972,8 @@ static void command(Studio *s, MtEditorCmd cmd) {
     s->rule_trace_total = 0;
     s->rule_trace_step = 0;
     if (!s->app.playing) {
+      s->anim_playing = false;
+      s->anim_preview_node_id = 0;
       s->rule_audio_fires = 0;
       s->rule_scene_switches = 0;
       s->switched_scene[0] = '\0';
@@ -892,16 +983,20 @@ static void command(Studio *s, MtEditorCmd cmd) {
         s->studio_rules[k].contact_latch = false;
       }
       diagnose_scene(s);
-    } else if (s->runtime_scene_switched) {
-      s->studio_rule_count = s->play_backup_rules.count;
-      if (s->studio_rule_count > 0)
-        SDL_memcpy(s->studio_rules, s->play_backup_rules.items,
-                   (size_t)s->studio_rule_count * sizeof(StudioRule));
-      s->tiles = s->play_backup_tiles;
-      s->fx = s->play_backup_fx;
-      s->timeline = s->play_backup_timeline;
-      studio_tiles_sync(s);
-      s->runtime_scene_switched = false;
+    } else {
+      studio_anim_runtime_stop(s);
+      if (s->runtime_scene_switched) {
+        s->studio_rule_count = s->play_backup_rules.count;
+        if (s->studio_rule_count > 0)
+          SDL_memcpy(s->studio_rules, s->play_backup_rules.items,
+                     (size_t)s->studio_rule_count * sizeof(StudioRule));
+        s->tiles = s->play_backup_tiles;
+        s->fx = s->play_backup_fx;
+        s->timeline = s->play_backup_timeline;
+        s->anim_bank = s->play_backup_anim_bank;
+        studio_tiles_sync(s);
+        s->runtime_scene_switched = false;
+      }
     }
   }
   if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
@@ -909,6 +1004,8 @@ static void command(Studio *s, MtEditorCmd cmd) {
         s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
     return;
   }
+  if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing)
+    studio_anim_runtime_start(s);
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->diag_count > 0) {
     s->filter = 3;
     s->offset = 0;
@@ -2115,6 +2212,21 @@ static void activate(Studio *s, Hit h) {
     }
     break;
   case ANIM_ADD: {
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      const int pi = studio_active_png_index(s);
+      const char *png = pi >= 0 ? s->media[pi].path : sel->asset;
+      if (studio_anim_clip_add_png(clip, png, UINT64_C(100000000))) {
+        s->anim_selected = (int)clip->count - 1;
+        s->anim_playing = false;
+        studio_status(s, "Nesne klibine animasyon karesi eklendi.");
+      } else {
+        studio_status(s, "Animasyon karesi eklenemedi.");
+      }
+      break;
+    }
     const MtAnimFrame f = {.frame_index = (uint32_t)s->timeline.count,
                            .duration_ns = UINT64_C(100000000)};
     if (mt_editor_timeline_add(&s->timeline, f) == MT_SUCCESS) {
@@ -2123,9 +2235,116 @@ static void activate(Studio *s, Hit h) {
     }
     break;
   }
-  case ANIM_DELETE:
+  case ANIM_ADD_PNG: {
     if (s->app.playing) {
       studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    MtEditorNode *sel = selection(s);
+    if (!sel) {
+      studio_status(s, "PNG karesi eklemek için önce bir nesne seçin.");
+      break;
+    }
+    const int pi = studio_active_png_index(s);
+    if (pi < 0) {
+      studio_status(s, "Bağlanacak geçerli PNG bulunamadı.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      break;
+    }
+    if (studio_anim_clip_add_png(clip, s->media[pi].path,
+                                 UINT64_C(100000000))) {
+      s->anim_selected = (int)clip->count - 1;
+      s->anim_playing = false;
+      char msg[160];
+      SDL_snprintf(msg, sizeof(msg), "Nesneye PNG karesi eklendi: %s",
+                   s->media[pi].name);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "PNG karesi klibe eklenemedi.");
+    }
+    break;
+  }
+  case ANIM_BIND_PNG: {
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    MtEditorNode *sel = selection(s);
+    if (!sel) {
+      studio_status(s, "PNG bağlamak için önce bir nesne seçin.");
+      break;
+    }
+    const int pi = studio_active_png_index(s);
+    if (pi < 0) {
+      studio_status(s, "Bağlanacak geçerli PNG bulunamadı.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      break;
+    }
+    bool bound = false;
+    if (clip->count == 0) {
+      bound = studio_anim_clip_add_png(clip, s->media[pi].path,
+                                       UINT64_C(100000000));
+      if (bound)
+        s->anim_selected = 0;
+    } else {
+      const size_t idx =
+          (size_t)SDL_clamp(s->anim_selected, 0, (int)clip->count - 1);
+      bound = studio_anim_clip_set_png(clip, idx, s->media[pi].path);
+    }
+    if (bound) {
+      s->anim_playing = false;
+      char msg[160];
+      SDL_snprintf(msg, sizeof(msg), "Kareye PNG bağlandı: %s",
+                   s->media[pi].name);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "PNG kareye bağlanamadı.");
+    }
+    break;
+  }
+  case ANIM_NEXT_PNG: {
+    if (s->count <= 0)
+      break;
+    const int cur = studio_active_png_index(s);
+    for (int step = 1; step <= s->count; ++step) {
+      const int cand = (cur < 0 ? step - 1 : (cur + step) % s->count);
+      if (!s->media[cand].audio && !s->media[cand].broken) {
+        s->selected_asset = cand;
+        char msg[160];
+        SDL_snprintf(msg, sizeof(msg), "Seçili PNG: %s (%s)",
+                     s->media[cand].name, s->media[cand].path);
+        studio_status(s, msg);
+        break;
+      }
+    }
+    break;
+  }
+  case ANIM_DELETE: {
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 && (size_t)s->anim_selected < clip->count &&
+          studio_anim_clip_delete(clip, (size_t)s->anim_selected)) {
+        s->anim_playing = false;
+        if (clip->count == 0)
+          s->anim_selected = 0;
+        else if ((size_t)s->anim_selected >= clip->count)
+          s->anim_selected = (int)clip->count - 1;
+        studio_status(s, "Animasyon karesi silindi.");
+      }
       break;
     }
     if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count) {
@@ -2140,11 +2359,26 @@ static void activate(Studio *s, Hit h) {
       studio_status(s, "Animasyon karesi silindi.");
     }
     break;
-  case ANIM_SELECT:
-    if (i >= 0 && (size_t)i < s->timeline.count)
+  }
+  case ANIM_SELECT: {
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    const size_t nframes = clip ? clip->count : s->timeline.count;
+    if (i >= 0 && (size_t)i < nframes)
       s->anim_selected = i;
     break;
-  case ANIM_MOVE_LEFT:
+  }
+  case ANIM_MOVE_LEFT: {
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected > 0 && (size_t)s->anim_selected < clip->count &&
+          studio_anim_clip_move(clip, (size_t)s->anim_selected, -1))
+        --s->anim_selected;
+      break;
+    }
     if (s->anim_selected > 0 && (size_t)s->anim_selected < s->timeline.count) {
       const MtAnimFrame tmp = s->timeline.frames[s->anim_selected - 1];
       s->timeline.frames[s->anim_selected - 1] =
@@ -2153,7 +2387,18 @@ static void activate(Studio *s, Hit h) {
       --s->anim_selected;
     }
     break;
-  case ANIM_MOVE_RIGHT:
+  }
+  case ANIM_MOVE_RIGHT: {
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 &&
+          (size_t)(s->anim_selected + 1) < clip->count &&
+          studio_anim_clip_move(clip, (size_t)s->anim_selected, 1))
+        ++s->anim_selected;
+      break;
+    }
     if (s->anim_selected >= 0 &&
         (size_t)(s->anim_selected + 1) < s->timeline.count) {
       const MtAnimFrame tmp = s->timeline.frames[s->anim_selected + 1];
@@ -2163,32 +2408,86 @@ static void activate(Studio *s, Hit h) {
       ++s->anim_selected;
     }
     break;
-  case ANIM_DEC_MS:
+  }
+  case ANIM_DEC_MS: {
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 && (size_t)s->anim_selected < clip->count) {
+        uint64_t *d = &clip->frames[s->anim_selected].duration_ns;
+        if (*d > UINT64_C(50000000))
+          *d -= UINT64_C(50000000);
+      }
+      break;
+    }
     if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count) {
       uint64_t *d = &s->timeline.frames[s->anim_selected].duration_ns;
       if (*d > UINT64_C(50000000))
         *d -= UINT64_C(50000000);
     }
     break;
-  case ANIM_INC_MS:
+  }
+  case ANIM_INC_MS: {
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 && (size_t)s->anim_selected < clip->count)
+        clip->frames[s->anim_selected].duration_ns += UINT64_C(50000000);
+      break;
+    }
     if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count)
       s->timeline.frames[s->anim_selected].duration_ns += UINT64_C(50000000);
     break;
-  case ANIM_MODE:
+  }
+  case ANIM_MODE: {
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      clip->mode = clip->mode == MT_ANIM_LOOP ? MT_ANIM_ONCE : MT_ANIM_LOOP;
+      s->anim_playing = false;
+      break;
+    }
     s->timeline.mode =
         s->timeline.mode == MT_ANIM_LOOP ? MT_ANIM_ONCE : MT_ANIM_LOOP;
     s->anim_playing = false;
     break;
-  case ANIM_PLAY:
+  }
+  case ANIM_PLAY: {
     if (s->anim_playing) {
       s->anim_playing = false;
-    } else if (s->timeline.count > 0) {
-      MtAnimClip clip = {0};
-      if (mt_editor_timeline_clip(&s->timeline, &clip) == MT_SUCCESS &&
-          mt_anim_init(clip, &s->anim_state) == MT_SUCCESS)
+      s->anim_preview_node_id = 0;
+      break;
+    }
+    MtEditorNode *sel = selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (clip->count == 0) {
+        studio_status(s, "Boş klipte oynatılacak kare yok.");
+        break;
+      }
+      const MtAnimClip mc = {.frames = clip->frames,
+                             .frame_count = clip->count,
+                             .mode = clip->mode};
+      if (mt_anim_init(mc, &s->anim_state) == MT_SUCCESS) {
         s->anim_playing = true;
+        s->anim_preview_node_id = clip->node_id;
+      }
+      break;
+    }
+    if (s->timeline.count > 0) {
+      MtAnimClip mc = {0};
+      if (mt_editor_timeline_clip(&s->timeline, &mc) == MT_SUCCESS &&
+          mt_anim_init(mc, &s->anim_state) == MT_SUCCESS) {
+        s->anim_playing = true;
+        s->anim_preview_node_id = 0;
+      }
     }
     break;
+  }
   case TILE_LAYER:
     s->tile_layer = s->tile_layer ? 0 : 1;
     studio_status(s,
@@ -2363,8 +2662,10 @@ static void activate(Studio *s, Hit h) {
       studio_status(s, studio_listen(s, &s->media[i])
                            ? "WAV önizlemesi başladı."
                            : "Ses aygıtı veya WAV açılamadı.");
-    else
+    else {
+      s->selected_asset = i;
       s->drag_asset = i;
+    }
     break;
   case SHELL_MENU:
     if (i <= 0 || i > 3 || s->shell_menu == i)
@@ -2673,9 +2974,14 @@ static void release(Studio *s) {
     mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
     record(s);
     studio_status(s, "Seçili nesnenin görseli değiştirildi.");
-  } else
-    studio_status(
-        s, "Görseli sahneye veya seçili nesnenin özelliklerine sürükleyin.");
+  } else {
+    char msg[160];
+    SDL_snprintf(msg, sizeof(msg),
+                 "PNG seçildi: %s. Sahneye sürükleyin veya Anim'de +PNG ile "
+                 "bağlayın.",
+                 m->name);
+    studio_status(s, msg);
+  }
 }
 
 static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
@@ -3354,6 +3660,40 @@ int main(int argc, char **argv) {
   const char *anim_before_png = (anim_save && argc == 4) ? argv[2] : NULL;
   const char *anim_after_png = (anim_save && argc == 4) ? argv[3] : NULL;
   const int anim_limit = anim_reload ? 2 : STUDIO_ANIM_SAVE_STEPS;
+  const bool sprite_anim_save_compact =
+      argc == 7 && strcmp(argv[1], "--test-sprite-anim-save-compact") == 0;
+  const bool sprite_anim_save =
+      sprite_anim_save_compact ||
+      (argc == 7 && strcmp(argv[1], "--test-sprite-anim-save") == 0);
+  const bool sprite_anim_reopen =
+      argc == 3 && strcmp(argv[1], "--test-sprite-anim-reopen") == 0;
+  const bool sprite_anim_switch =
+      argc == 5 && strcmp(argv[1], "--test-sprite-anim-switch") == 0;
+  const bool sprite_anim_missing =
+      argc == 3 && strcmp(argv[1], "--test-sprite-anim-missing") == 0;
+  const bool sprite_anim_empty =
+      argc == 3 && strcmp(argv[1], "--test-sprite-anim-empty") == 0;
+  const bool sprite_anim_format =
+      argc == 3 && strcmp(argv[1], "--test-sprite-anim-format") == 0;
+  const bool sprite_anim_parity =
+      argc == 6 && strcmp(argv[1], "--test-sprite-anim-parity") == 0;
+  const bool sprite_anim_test = sprite_anim_save || sprite_anim_reopen ||
+                                sprite_anim_switch || sprite_anim_missing ||
+                                sprite_anim_empty || sprite_anim_format ||
+                                sprite_anim_parity;
+  const int sprite_anim_mode = sprite_anim_save      ? 0
+                               : sprite_anim_reopen  ? 1
+                               : sprite_anim_switch  ? 2
+                               : sprite_anim_missing ? 3
+                               : sprite_anim_empty   ? 4
+                               : sprite_anim_format  ? 5
+                                                     : 6;
+  const int sprite_anim_limit = sprite_anim_save      ? 18
+                                : sprite_anim_reopen  ? 2
+                                : sprite_anim_switch  ? 3
+                                : sprite_anim_missing ? 3
+                                : sprite_anim_empty   ? 9
+                                                      : 1;
   const bool tiles_save =
       argc == 2 && strcmp(argv[1], "--test-tiles-save") == 0;
   const bool tiles_reload =
@@ -3520,14 +3860,15 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact = nocode_compact || guard_compact || shelf_compact ||
-                       recovery_compact || fx_save_compact ||
-                       anim_save_compact || shell_compact ||
-                       (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
-                       layout_mode == 2 || layout_mode == 3;
+  const bool compact =
+      nocode_compact || guard_compact || shelf_compact || recovery_compact ||
+      fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
+      shell_compact || (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
+      layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
+              .selected_asset = -1,
               .field = -1,
               .edit_field = -1,
               .sky = true,
@@ -3598,10 +3939,23 @@ int main(int argc, char **argv) {
                   : STUDIO_TICK_NS;
       ok = preview_input(&s, elapsed_ns, nocode_test);
     }
-    if (ok && s.anim_playing && s.timeline.count > 0) {
-      MtAnimClip clip = {0};
-      if (mt_editor_timeline_clip(&s.timeline, &clip) == MT_SUCCESS)
-        mt_anim_step(clip, &s.anim_state, (uint64_t)((double)dt * 1e9));
+    if (ok && !s.app.playing && s.anim_playing) {
+      if (s.anim_preview_node_id != 0) {
+        const StudioAnimClip *clip =
+            studio_anim_bank_find_const(&s.anim_bank, s.anim_preview_node_id);
+        if (clip && clip->count > 0) {
+          const MtAnimClip mc = {.frames = clip->frames,
+                                 .frame_count = clip->count,
+                                 .mode = clip->mode};
+          (void)mt_anim_step(mc, &s.anim_state, (uint64_t)((double)dt * 1e9));
+        } else {
+          s.anim_playing = false;
+        }
+      } else if (s.timeline.count > 0) {
+        MtAnimClip clip = {0};
+        if (mt_editor_timeline_clip(&s.timeline, &clip) == MT_SUCCESS)
+          mt_anim_step(clip, &s.anim_state, (uint64_t)((double)dt * 1e9));
+      }
     }
     if (ok && !mt_window_minimized(window))
       ok = studio_draw(&s) &&
@@ -3675,6 +4029,14 @@ int main(int argc, char **argv) {
                      : anim_save_compact ? "kompakt"
                                          : "normal");
       if (++frames == anim_limit)
+        break;
+    }
+    if (sprite_anim_test && ok) {
+      ok = studio_check_sprite_anim(&s, frames, sprite_anim_mode, argv);
+      if (!ok)
+        SDL_SetError("Sprite animasyon adımı %d başarısız (mode=%d)", frames,
+                     sprite_anim_mode);
+      if (++frames == sprite_anim_limit)
         break;
     }
     if (tiles_test && ok) {
@@ -3962,6 +4324,7 @@ int main(int argc, char **argv) {
       (proj_reopen && frames < 3) || (guard && frames < guard_steps) ||
       (preview_test && frames < 141) || (diag_test && frames < 8) ||
       (anim_test && frames < anim_limit) ||
+      (sprite_anim_test && frames < sprite_anim_limit) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
       (fx_test && frames < fx_limit) || (rules_test && frames < 21) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||

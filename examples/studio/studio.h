@@ -15,8 +15,57 @@ enum {
   STUDIO_SEL_MAX = 256,
   STUDIO_PREFAB_REFS_MAX = 64,
   STUDIO_LAYERS_MAX = 8,
-  STUDIO_META_MAX = 1200
+  STUDIO_META_MAX = 1200,
+  STUDIO_ANIM_CLIPS_MAX = 16,
+  STUDIO_ANIM_CLIP_MAX_FRAMES = 16
 };
+
+/** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
+typedef enum {
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
+  STUDIO_ANIM_SRC_ATLAS_ID =
+      2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
+} StudioAnimSourceKind;
+
+/** @brief Tür etiketli animasyon kare kaynağı kaydı. */
+typedef struct {
+  StudioAnimSourceKind kind; /**< Kare kaynağı türü. */
+  union {
+    struct {
+      char path[MT_SCENE_ASSET_PATH_MAX]; /**< Göreli PNG dosya yolu. */
+    } png;
+    struct {
+      char
+          atlas_path[MT_SCENE_ASSET_PATH_MAX]; /**< Atlas dosya yolu (Faz 2). */
+      char frame_id[64]; /**< Kararlı kare kimliği (Faz 2). */
+    } atlas;
+  } data;
+} StudioAnimFrameSource;
+
+/** @brief Nesne kimliğine bağlı 2D sprite animasyon klibi. */
+typedef struct {
+  uint64_t node_id; /**< Klibin bağlı olduğu sahne nesnesi kimliği. */
+  MtAnimMode mode;  /**< Tek seferlik veya döngüsel oynatma kipi. */
+  size_t count;     /**< Etkin kare sayısı (0 = boş klip). */
+  MtAnimFrame
+      frames[STUDIO_ANIM_CLIP_MAX_FRAMES]; /**< Motor zamanlama kareleri. */
+  StudioAnimFrameSource
+      sources[STUDIO_ANIM_CLIP_MAX_FRAMES]; /**< Kare kaynakları. */
+} StudioAnimClip;
+
+/** @brief Sahnedeki nesneye bağlı animasyon klipleri koleksiyonu. */
+typedef struct {
+  StudioAnimClip clips[STUDIO_ANIM_CLIPS_MAX]; /**< Klip dizisi. */
+  int count;                                   /**< Etkin klip sayısı. */
+} StudioAnimBank;
+
+/** @brief Oynatma önizlemesi ve bağımsız oyuncu için klip çalışma durumu. */
+typedef struct {
+  uint64_t node_id;  /**< Klibin bağlı olduğu nesne kimliği. */
+  MtAnimState state; /**< Motor MtAnimState zamanlama durumu. */
+  bool active;       /**< Etkin oynatma durumu. */
+} StudioAnimRuntime;
 
 typedef struct {
   char name[32];
@@ -122,6 +171,9 @@ typedef enum {
   ANIM_MODE,
   ANIM_PLAY,
   ANIM_SELECT,
+  ANIM_ADD_PNG,
+  ANIM_BIND_PNG,
+  ANIM_NEXT_PNG,
   TILE_LAYER,
   TILE_ERASE,
   FX_LIFE_DEC,
@@ -229,7 +281,8 @@ typedef struct {
   MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
   int advances[3][GLYPHS];
   Media media[LIB_MAX];
-  int builtin_count, count, filter, offset, row, drag_asset, field, edit_field;
+  int builtin_count, count, filter, offset, row, drag_asset, selected_asset,
+      field, edit_field;
   float start_x, start_value, home_zoom;
   uint64_t gesture;
   SDL_AudioStream *sound;
@@ -238,6 +291,10 @@ typedef struct {
   DiagEntry diags[DIAG_MAX];
   int diag_count;
   MtEditorTimeline timeline;
+  StudioAnimBank anim_bank;
+  StudioAnimRuntime anim_runtime[STUDIO_ANIM_CLIPS_MAX];
+  int anim_runtime_count;
+  uint64_t anim_preview_node_id;
   MtAnimState anim_state;
   bool anim_playing;
   int anim_selected;
@@ -261,6 +318,7 @@ typedef struct {
   TileSnap play_backup_tiles;
   SceneEffects play_backup_fx;
   MtEditorTimeline play_backup_timeline;
+  StudioAnimBank play_backup_anim_bank;
   int expected_density;
   float panel_left_w, panel_right_w, panel_bottom_h;
   bool layout_custom, layout_overflow;
@@ -352,9 +410,146 @@ enum { STUDIO_ANIM_SAVE_STEPS = 22 };
  */
 bool studio_check_anim(Studio *s, int step, bool reload, const char *before_png,
                        const char *after_png);
+enum { STUDIO_SPRITE_ANIM_SAVE_STEPS = 24 };
+/**
+ * @brief Nesneye bağlı sprite animasyon UI, kalıcılık, sahne geçişi,
+ * eksik/boş klip, biçim/atomik kayıt ve oyuncu eşliği akışlarını sınar.
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param mode Çalıştırma kipi (0=save/UI, 1=reopen, 2=switch/restart,
+ * 3=missing, 4=empty, 5=format/atomic, 6=parity).
+ * @param args Komut satırı argümanları.
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_sprite_anim(Studio *s, int step, int mode, char **args);
 extern const SceneEffects studio_default_effects;
 bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path);
 int studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
+/**
+ * @brief Animasyon kare kaynağı için göreli PNG yolunun güvenli olduğunu sınar.
+ * @param path Denetlenecek proje içi göreli PNG yolu.
+ * @return Yol güvenli bir göreli PNG yoluysa true, aksi halde false.
+ */
+bool studio_anim_path_valid(const char *path);
+/**
+ * @brief Sahnedeki nesneye bağlı animasyon klipleri koleksiyonunu temizler.
+ * @param bank Temizlenecek klip koleksiyonu.
+ */
+void studio_anim_bank_clear(StudioAnimBank *bank);
+/**
+ * @brief Verilen nesne kimliğine bağlı klibi değiştirilebilir olarak arar.
+ * @param bank Aranacak klip koleksiyonu.
+ * @param node_id Hedef nesne kimliği.
+ * @return Bulunan klip işaretçisi; yoksa NULL.
+ */
+StudioAnimClip *studio_anim_bank_find(StudioAnimBank *bank, uint64_t node_id);
+/**
+ * @brief Verilen nesne kimliğine bağlı klibi salt okunur olarak arar.
+ * @param bank Aranacak klip koleksiyonu.
+ * @param node_id Hedef nesne kimliği.
+ * @return Bulunan klip işaretçisi; yoksa NULL.
+ */
+const StudioAnimClip *studio_anim_bank_find_const(const StudioAnimBank *bank,
+                                                  uint64_t node_id);
+/**
+ * @brief Nesne kimliği için mevcut klibi döndürür veya yeni boş klip açar.
+ * @param bank Güncellenecek klip koleksiyonu.
+ * @param node_id Sıfırdan farklı nesne kimliği.
+ * @return Klip işaretçisi; geçersiz kimlik veya kapasite doluluğunda NULL.
+ */
+StudioAnimClip *studio_anim_bank_get_or_add(StudioAnimBank *bank,
+                                            uint64_t node_id);
+/**
+ * @brief Klibin sonuna PNG kaynaklı yeni bir animasyon karesi ekler.
+ * @param clip Güncellenecek klip.
+ * @param png_path Güvenli göreli PNG dosya yolu.
+ * @param duration_ns Pozitif kare süresi (nanosaniye).
+ * @return Ekleme başarılıysa true, aksi halde false.
+ */
+bool studio_anim_clip_add_png(StudioAnimClip *clip, const char *png_path,
+                              uint64_t duration_ns);
+/**
+ * @brief Klipteki belirtilen karenin PNG kaynağını günceller.
+ * @param clip Güncellenecek klip.
+ * @param index Güncellenecek kare dizini.
+ * @param png_path Güvenli göreli PNG dosya yolu.
+ * @return Güncelleme başarılıysa true, aksi halde false.
+ */
+bool studio_anim_clip_set_png(StudioAnimClip *clip, size_t index,
+                              const char *png_path);
+/**
+ * @brief Klipten belirtilen dizindeki kareyi siler; son kare silinirse klip boş
+ * kalır.
+ * @param clip Güncellenecek klip.
+ * @param index Silinecek kare dizini.
+ * @return Silme başarılıysa true, aksi halde false.
+ */
+bool studio_anim_clip_delete(StudioAnimClip *clip, size_t index);
+/**
+ * @brief Klipteki belirtilen kareyi komşu kareyle (-1 sol, +1 sağ) takas eder.
+ * @param clip Güncellenecek klip.
+ * @param index Taşınacak kare dizini.
+ * @param delta Taşıma yönü (-1 veya +1).
+ * @return Taşıma başarılıysa true, aksi halde false.
+ */
+bool studio_anim_clip_move(StudioAnimClip *clip, size_t index, int delta);
+/**
+ * @brief Zaman çizelgesi ve nesneye bağlı klipleri atomik olarak kaydeder.
+ * Nesneye bağlı klip yoksa geriye uyumlu mathot-anim-v1, varsa mathot-anim-v2
+ * yazar.
+ * @param tl Eski zaman çizelgesi verisi.
+ * @param bank Nesneye bağlı klip koleksiyonu (NULL olabilir).
+ * @param scene_path Temel sahne dosya yolu (.anim son eki eklenir).
+ * @return Kayıt başarılıysa true, aksi halde false.
+ */
+bool studio_anim_bank_save(const MtEditorTimeline *tl,
+                           const StudioAnimBank *bank, const char *scene_path);
+/**
+ * @brief mathot-anim-v1 veya mathot-anim-v2 yan dosyasını doğrular ve yükler.
+ * Hatada hedef yapıları değiştirmez.
+ * @param tl Zaman çizelgesi çıktısı.
+ * @param bank Nesneye bağlı klip çıktısı (NULL olabilir).
+ * @param scene_path Temel sahne dosya yolu (.anim son eki eklenir).
+ * @return 1 = yüklendi, 0 = dosya yok, -1 = bozuk/desteklenmeyen/güvensiz.
+ */
+int studio_anim_bank_load(MtEditorTimeline *tl, StudioAnimBank *bank,
+                          const char *scene_path);
+/**
+ * @brief Oynatma önizlemesi veya oyuncu için tüm geçerli kliplerin çalışma
+ * durumunu başlatır.
+ * @param s Aktif stüdyo durumu.
+ */
+void studio_anim_runtime_start(Studio *s);
+/**
+ * @brief Etkin çalışma zamanı kliplerini ilk kareye ve sıfır zamana döndürür.
+ * @param s Aktif stüdyo durumu.
+ */
+void studio_anim_runtime_reset(Studio *s);
+/**
+ * @brief Etkin çalışma zamanı kliplerini sabit adım süresiyle ilerletir.
+ * @param s Aktif stüdyo durumu.
+ * @param step_ns Sabit adım süresi (nanosaniye).
+ */
+void studio_anim_runtime_step(Studio *s, uint64_t step_ns);
+/**
+ * @brief Oynatma çıkışı için tüm çalışma zamanı animasyon durumlarını temizler.
+ * @param s Aktif stüdyo durumu.
+ */
+void studio_anim_runtime_stop(Studio *s);
+/**
+ * @brief Çizim anında nesne için gösterilecek etkin PNG varlık yolunu döndürür.
+ * @param s Aktif stüdyo durumu.
+ * @param node Çizilecek sahne nesnesi.
+ * @return Etkin göreli PNG yolu (animasyon yoksa nesnenin kendi varlık yolu).
+ */
+const char *studio_anim_node_asset(const Studio *s, const MtEditorNode *node);
+/**
+ * @brief Animasyon kare bağlamada kullanılacak etkin geçerli PNG varlık
+ * dizinini bulur.
+ * @param s Aktif stüdyo durumu.
+ * @return s->media dizini (0..count-1) veya geçerli PNG yoksa -1.
+ */
+int studio_active_png_index(const Studio *s);
 bool studio_tiles_save(const TileSnap *t, const char *scene_path);
 int studio_tiles_load(TileSnap *t, const char *scene_path);
 void studio_tiles_sync(Studio *s);

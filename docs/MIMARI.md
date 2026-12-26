@@ -151,8 +151,19 @@ ve aşamalı uygulama) seçildi:
   beklenen eşliği sağlayamazsa proje ve okuyucu mevcut v1 akışına geri
   dönebilir.
 - **Faz ayrımı:** Faz 1 ([#146](https://github.com/bigsidechannel/mathot/issues/146))
-  yalnızca ortak model ve PNG kare kaynaklarıyla nesneye bağlı animasyonu
-  editör önizlemesinde ve paketlenmiş bağımsız oyuncuda çalıştırır.
+  ortak model ve PNG kare kaynaklarıyla nesneye bağlı animasyonu
+  uyguladı: `STUDIO_ANIM_CLIPS_MAX=16` klip ×
+  `STUDIO_ANIM_CLIP_MAX_FRAMES=16` kare, tür etiketli
+  `StudioAnimSourceKind` (`STUDIO_ANIM_SRC_NONE`,
+  `STUDIO_ANIM_SRC_PNG_PATH`, Faz 2 için ayrılmış
+  `STUDIO_ANIM_SRC_ATLAS_ID`). `mathot-anim-v2` başlığını kullanıp
+  mevcut v1 `mode`/`count`/`frame` gövdesini korur ve `clips=<n>`,
+  `clip|<node_id>|<mode>|<count>` ile
+  `cframe|<idx>|<duration_ns>|png|<rel_path>` satırlarını ekler;
+  sahnede klip yokken `mathot-anim-v1` yazılır ve v1 okuma/geri dönüş
+  yolu korunur ([sim.c](../examples/studio/sim.c)). Yalnız göreli PNG
+  yolları kabul edilir; bozuk v2 dosyaları hedef yapıyı değiştirmeden
+  reddedilir ve kayıt `studio_save_bundle` ile atomiktir.
   Faz 2 ([#147](https://github.com/bigsidechannel/mathot/issues/147))
   atlas dosyası ve kararlı kare kimliği uygulamasını kapsar, ayrı iştir
   ve sonraki kapsam onayını bekler.

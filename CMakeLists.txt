@@ -200,7 +200,8 @@ if(MATHOT_GRAPHICS)
       examples/studio/inspector.c examples/studio/history.c
       examples/studio/project_flow.c examples/studio/guard.c
       examples/studio/preview_test.c examples/studio/diag_test.c
-      examples/studio/anim_test.c examples/studio/tile_test.c
+      examples/studio/anim_test.c examples/studio/sprite_anim_test.c
+      examples/studio/tile_test.c
       examples/studio/fx_test.c examples/studio/rules_test.c
       examples/studio/persist_test.c examples/studio/nocode_test.c
       examples/studio/recovery_test.c examples/studio/perf_test.c

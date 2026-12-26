@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+- Nesneye bağlı PNG sprite animasyonu eklendi (`16` klip × `16` kare,
+  tür etiketli kare kaynağı `StudioAnimSourceKind`, `mathot-anim-v2`
+  atomik kaydı, `mathot-anim-v1` okuma ve geri dönüş koruması, editör
+  `+PNG`/`Bağla`/`PNG>` kontrolleri ve bağımsız `mathot-player` ortak
+  sabit adım yürütmesi). 1.x C23 kaynak uyumluluğu korundu; sürüm
+  yayımlanmamış birikim nedeniyle `1.42.0` kaldı (#146).
+
 - Özel düzende `F11` kapatıldığında başlığın araçları örtmesi
   varsayılan `40 px` başlık payı korunarak düzeltildi (`--test-shell`,
   `--test-shell-compact` ve `scripts/studyo-duzen.py` geçti) (#144).

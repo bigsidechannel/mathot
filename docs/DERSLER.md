@@ -1,5 +1,16 @@
 # Tekrarı önleme
 
+- #146 sırasında `examples/studio/sprite_anim_test.c` içinde kompakt
+  modda gizli `PNG>` düğmesi için `s->selected_asset` yedeği, kamera
+  hizalaması ve `save_fail_commit` hata enjeksiyonu gibi test-only
+  atamalar gerçek UI eylemleriyle (`+PNG`, `Bağla`, `PNG>`, `+ms`,
+  `Tek`/`Döngü`, `Sil`, `S`, `Space`) aynı akışta yer aldı; ayrıca üç
+  C dosyasında `clang-format --dry-run --Werror` biçim ihlali yakalandı.
+  Test-only atamaları yorum ve raporda gerçek UI adımlarından açıkça
+  ayır; teslimden önce değişen tüm C dosyalarında
+  `clang-format --dry-run --Werror` ve
+  `python3 scripts/studyo-sprite-anim.py` doğrulaması çalıştır.
+
 - #141 sırasında `examples/editor.c` içindeki eski `frames < 11` çıkış
   koşulu `14` adımlık animasyon kabul testinin eksik tamamlanmasını
   kabul edebilirdi. Tek `anim_limit` değişkeniyle

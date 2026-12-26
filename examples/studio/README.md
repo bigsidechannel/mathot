@@ -597,6 +597,63 @@ geçmişti; yeni Debug `build-gpu` kanıtıyla ayrı tutulur. Güncel
 sonrası tekrar) `8/8` geçti ve #141 uzak depoda kapatıldı. Windows
 fiziksel sınanmadı. 1.x C23 uyumluluğu korundu.
 
+## Nesneye bağlı PNG sprite animasyonu · #146
+
+`#145` **Seçenek 3** kararıyla Faz 1 kapsamında nesne kimliğine bağlı
+ortak klip modeli ([studio.h](studio.h): `STUDIO_ANIM_CLIPS_MAX=16`,
+`STUDIO_ANIM_CLIP_MAX_FRAMES=16`) eklendi. `StudioAnimSourceKind`
+etiketli kare kaynağı şu an proje içi göreli PNG yollarını
+(`STUDIO_ANIM_SRC_PNG_PATH`) destekler; `STUDIO_ANIM_SRC_ATLAS_ID`
+gelecekteki `#147` Faz 2 atlas çalışması için ayrılmıştır.
+
+`Anim` sekmesinde bir nesne seçiliyken ve oynatma kapalıyken:
+
+- `+PNG` (`ANIM_ADD_PNG`): seçili PNG varlığını klibe yeni kare olarak ekler.
+- `Bağla` (`ANIM_BIND_PNG`): seçili kareyi etkin PNG varlığına yeniden bağlar.
+- `PNG>` (`ANIM_NEXT_PNG`): geçerli PNG varlıkları arasında geçiş yapar.
+- `+ms` / `-ms`, `Tek` / `Döngü`, `Sil` (`ANIM_DELETE`) ve `S` ile kayıt
+  mevcut zaman çizelgesiyle aynı akışı kullanır. Oynatma sırasında
+  düzenleme düğmeleri gizlenir ve engellenir.
+
+**Biçim ve geri dönüş (`mathot-anim-v2` / `mathot-anim-v1`):**
+Sahnede en az bir nesneye bağlı klip varsa `<sahne>.anim` dosyası
+`mathot-anim-v2` başlığıyla yazılır (`clips=<n>`,
+`clip|<node_id>|<mode>|<count>`,
+`cframe|<idx>|<duration_ns>|png|<rel_path>`). Sahnede hiç klip yoksa
+geriye dönük uyumlu `mathot-anim-v1` yazılır; mevcut v1 dosyaları
+okunmaya devam eder ([sim.c](sim.c)). Yalnız göreli `.png` yolları
+kabul edilir; `..`, mutlak yol, ters eğik çizgi, `|`, `:`, sıfır süre,
+yinelenen `node_id` veya bilinmeyen kaynak türü hedef yapıyı bozmadan
+reddedilir. Kayıt `studio_save_bundle` atomik paketi içindedir.
+
+```sh
+python3 scripts/studyo-sprite-anim.py build-gpu/mathot-editor build-gpu/mathot-player \
+  --shots-dir /tmp/mathot-146-chief-shots
+```
+
+Şef doğrulaması (Debug `build-gpu`, NVIDIA RTX 5070 Laptop, Vulkan
+`1.4.357`):
+
+- İki pencere boyutunda (`1360×824`, `960×660`) UI çakışma `0`,
+  kayıt/yeniden açma, `24+24` sabit adım trace birebir eşleşme, döngü
+  (`end_current=0`, `end_finished=0`), tek (`end_current=1`,
+  `end_finished=1`) ve iki süreçte merkez RGBA
+  `(253,0,0,255) -> (0,127,0,255)` geçti.
+- `restart`/`switch`/`restore`, `v1` + `14` bozuk `v2` reddi ve atomik
+  korunma, eksik kaynak tanısı ve boş klip geçti.
+- 13 ekran görüntüsü incelendi; eşlik (`state_diff=0`, `PAE=257`), efekt,
+  eski anim ve `44/44` CTest geçti.
+
+**Test-only durum atamaları ve sınırlar:**
+[sprite_anim_test.c](sprite_anim_test.c) içinde ilk sahne nesnelerinin
+eklenmesi, başlangıç ve `Bağla` öncesi `s->selected_asset` seçimi,
+kamera `home_zoom` hizalaması, `switch`/`restart` sahne/kural kurulumu
+ve `s->save_fail_commit = 4` hata enjeksiyonu test-only atamalardır.
+`PNG>` iki pencere boyutunda da (`1360×824`, `960×660`) görünürdü ve
+`next_fallback=0` ile tamamlandı; gerçek UI eylemleri `+PNG`, `Bağla`,
+`PNG>`, `+ms`, `Tek`/`Döngü`, `Sil`, `S` ve `Space` üzerinden sınanır.
+Fiziksel Windows GPU/hoparlör sınanmadı ve uzak CI henüz bekliyor.
+
 ## Harita boyama ve çarpışma kontrolü
 
 #49 ile karo boyama aracına `Katman: Arka / Ön` ve `Fırça / Silgi`
