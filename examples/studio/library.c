@@ -3,7 +3,23 @@
 #include <limits.h>
 
 void studio_status(Studio *s, const char *text) {
-  SDL_strlcpy(s->app.status, text, sizeof(s->app.status));
+  const char *msg = text ? text : "";
+  SDL_strlcpy(s->app.status, msg, sizeof(s->app.status));
+  if (!msg[0])
+    return;
+  const int cap = (int)(sizeof(s->log_lines) / sizeof(s->log_lines[0]));
+  if (s->log_count < 0)
+    s->log_count = 0;
+  if (s->log_count > cap)
+    s->log_count = cap;
+  if (s->log_count > 0 && SDL_strcmp(s->log_lines[0], msg) == 0)
+    return;
+  const int last = s->log_count < cap ? s->log_count : cap - 1;
+  for (int i = last; i > 0; --i)
+    SDL_strlcpy(s->log_lines[i], s->log_lines[i - 1], sizeof(s->log_lines[i]));
+  SDL_strlcpy(s->log_lines[0], msg, sizeof(s->log_lines[0]));
+  if (s->log_count < cap)
+    s->log_count++;
 }
 
 int studio_glyph(Uint32 ch) {

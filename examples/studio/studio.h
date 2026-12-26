@@ -162,7 +162,12 @@ typedef enum {
   PREFAB_PLACE,
   PREFAB_SYNC,
   PREFAB_RESET,
-  PREFAB_DETACH
+  PREFAB_DETACH,
+  SHELL_MENU,
+  SHELL_PANEL,
+  SHELL_LOG,
+  SHELL_SPEED,
+  SHELL_GIZMO
 } Action;
 
 typedef struct {
@@ -293,6 +298,11 @@ typedef struct {
   StudioNodeMeta node_meta[STUDIO_META_MAX];
   int node_meta_count;
   int overlap_cursor;
+  int shell_menu;
+  bool show_log, hide_gizmo;
+  int pan_speed;
+  char log_lines[6][256];
+  int log_count;
 } Studio;
 
 bool studio_load(Studio *s);
@@ -437,4 +447,12 @@ bool studio_check_rule_trace_ui(Studio *s, int step);
 bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload);
 bool studio_check_overlap_pick(Studio *s, int step);
 bool studio_check_grid_step(Studio *s, int step);
+/**
+ * @brief Kabuk menü, panel, günlük ve oynatma akışını sınar.
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param compact Kompakt pencere modunun etkin olup olmadığı.
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_shell(Studio *s, int step, bool compact);
 #endif

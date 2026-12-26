@@ -6,13 +6,29 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#140 tamamlandı. #141 uygulandı (GitHub kaydı açık) ve #142
-yerelde uygulandı, doğrulandı. [`v1.42.0` GitHub
+#95, #97–#140 ve #142 tamamlandı. #141 uygulandı (GitHub kaydı açık)
+ve #143 yerelde uygulandı, doğrulandı. [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## Koyu tema editör kabuğu ve durum günlüğü · [#143](https://github.com/bigsidechannel/mathot/issues/143)
+
+Koyu tema kabuğu, `23 px` `Dosya`/`Düzen`/`Görünüm` menü çubuğu,
+`33 px` ikonlu araç çubuğu, merkezi oynatma kontrolleri, yarı saydam
+düzenleme kontrolleri (sağ sürükleme ve `1`/`2`/`0.5` hız), gizmo ve
+ızgara çizimi, `F9`/`F10` paneller, `F11` içerik alanı ve komut
+çalıştırmayan `F7` son altı durum iletisi günlüğü eklendi.
+
+Linux NVIDIA üzerinde gerçek uygulamada iki boyutta `--test-shell` ve
+`--test-shell-compact` geçti, önce ve sonra görüntüler incelendi.
+`scripts/studyo-{duzen,raf,erisim,efekt,anim,eslik}.py` ve `44/44`
+çekirdek testi geçti (`state_diff=0`, `PAE=257`). CI bağlantısı
+GitHub işinde takip edilir. Fiziksel Windows ve ses sınanmadı. 1.x
+uyumlu özellik sonraki küçük sürüme biriktirildi, sürüm `1.42.0`
+korundu.
 
 ## Efekt sekmesinde varsayılana sıfırlama (Sıfırla / FX_RESET) · [#142](https://github.com/bigsidechannel/mathot/issues/142)
 

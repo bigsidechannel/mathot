@@ -1,5 +1,11 @@
 # Tekrarı önleme
 
+- #143 sırasında editör katmanı oynatma sırasındaki oyun görüntüsüne
+  karıştı. Editör katmanını `!playing` koşuluyla oyundan ayır, editör
+  ve oynatıcı hedeflerini birlikte derle ve regresyon için
+  `scripts/studyo-eslik.py build-gpu/mathot-editor build-gpu/mathot-player`
+  (`state_diff=0`, `PAE=257`) ile doğrula.
+
 - #128 sırasında `<sahne>.prefabs` yan dosyası `examples/editor.c` içinde
   `studio_save_bundle` dışında ve dönüş değeri yoksayılarak yazıldığı,
   `studio_prefab_refs_save` sabit `.tmp` kullandığı ve `studio_edit_hash`

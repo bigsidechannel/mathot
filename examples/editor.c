@@ -1,5 +1,5 @@
-#include "studio/studio.h"
 #include "../src/platform/window.h"
+#include "studio/studio.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1832,6 +1832,74 @@ static void move_rule_down(Studio *s, int index) {
   studio_status(s, "Kural satırı aşağı taşındı.");
 }
 
+static void toggle_shell_panel(Studio *s, int which) {
+  switch (which) {
+  case 8:
+    studio_layout_reset(s);
+    s->show_log = false;
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, "Panel düzeni varsayılana sıfırlandı.");
+    break;
+  case 9:
+    s->hide_left = !s->hide_left;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->hide_left ? "Sol panel gizlendi (F9)."
+                                  : "Sol panel gösterildi (F9).");
+    break;
+  case 10:
+    s->hide_right = !s->hide_right;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->hide_right ? "Sağ panel gizlendi (F10)."
+                                   : "Sağ panel gösterildi (F10).");
+    break;
+  case 11:
+    if (s->show_log && !s->hide_bottom) {
+      s->show_log = false;
+      studio_status(s, "Alt panel içeriğe döndü (F11).");
+      break;
+    }
+    s->hide_bottom = !s->hide_bottom;
+    if (!s->hide_bottom)
+      s->show_log = false;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->hide_bottom ? "Alt panel gizlendi (F11)."
+                                    : "Alt panel gösterildi (F11).");
+    break;
+  case 12:
+    s->swap_sides = !s->swap_sides;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+    studio_status(s, s->swap_sides
+                         ? "Sol ve sağ paneller takas edildi (F12)."
+                         : "Panel yerleşimi varsayılana döndü (F12).");
+    break;
+  default:
+    break;
+  }
+}
+
+static void toggle_shell_log(Studio *s) {
+  if (s->hide_bottom) {
+    s->hide_bottom = false;
+    s->show_log = true;
+    studio_apply_layout(s);
+    if (s->layout_cfg_path[0])
+      (void)studio_layout_save(s, s->layout_cfg_path);
+  } else {
+    s->show_log = !s->show_log;
+  }
+  studio_status(s,
+                s->show_log ? "Günlük açıldı (F7)." : "Günlük kapatıldı (F7).");
+}
+
 static void activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
@@ -1840,7 +1908,10 @@ static void activate(Studio *s, Hit h) {
       h.action != PREVIEW_STEP && h.action != FILTER &&
       h.action != BROWSER_PREV && h.action != BROWSER_NEXT &&
       h.action != DIAG_JUMP && h.action != PROMPT_SAVE &&
-      h.action != PROMPT_DISCARD && h.action != PROMPT_CANCEL)
+      h.action != PROMPT_DISCARD && h.action != PROMPT_CANCEL &&
+      h.action != SHELL_MENU && h.action != SHELL_PANEL &&
+      h.action != SHELL_LOG && h.action != SHELL_SPEED &&
+      h.action != SHELL_GIZMO)
     return;
   switch (h.action) {
   case COMMAND:
@@ -2295,6 +2366,31 @@ static void activate(Studio *s, Hit h) {
     else
       s->drag_asset = i;
     break;
+  case SHELL_MENU:
+    if (i <= 0 || i > 3 || s->shell_menu == i)
+      s->shell_menu = 0;
+    else
+      s->shell_menu = i;
+    break;
+  case SHELL_PANEL:
+    toggle_shell_panel(s, i);
+    break;
+  case SHELL_LOG:
+    toggle_shell_log(s);
+    break;
+  case SHELL_SPEED: {
+    s->pan_speed = (s->pan_speed + 1) % 3;
+    static const char *const kPanMsgs[3] = {"Kamera hızı: 1x (normal).",
+                                            "Kamera hızı: 2x (hızlı).",
+                                            "Kamera hızı: 0.5x (yavaş)."};
+    studio_status(s, kPanMsgs[s->pan_speed]);
+    break;
+  }
+  case SHELL_GIZMO:
+    s->hide_gizmo = !s->hide_gizmo;
+    studio_status(s, s->hide_gizmo ? "Seçim tutamaçları gizlendi."
+                                   : "Seçim tutamaçları gösterildi.");
+    break;
   }
 }
 
@@ -2304,6 +2400,19 @@ static void press(Studio *s) {
     s->searching_tree = false;
     s->searching_assets = false;
     (void)SDL_StopTextInput(s->window);
+  }
+  if (s->shell_menu != 0) {
+    for (int i = s->hit_count - 1; i >= 0; --i) {
+      if (studio_inside(s->hits[i].area, s->mouse)) {
+        const Hit h = s->hits[i];
+        if (h.action != SHELL_MENU)
+          s->shell_menu = 0;
+        activate(s, h);
+        return;
+      }
+    }
+    s->shell_menu = 0;
+    return;
   }
   if (s->pending == PENDING_NONE) {
     const int split = studio_splitter_hit(s, s->mouse);
@@ -2374,6 +2483,8 @@ static void press(Studio *s) {
   }
   if (s->multi_sel_count > 1 && !s->app.playing) {
     mt_editor_app_click(&s->app, s->mouse);
+    if (s->hide_gizmo)
+      s->app.dragging = false;
     if (selection(s) && studio_is_selected(s, selection(s)->id)) {
       s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
       return;
@@ -2390,6 +2501,8 @@ static void press(Studio *s) {
   }
   studio_sel_clear(s);
   mt_editor_app_click(&s->app, s->mouse);
+  if (s->hide_gizmo)
+    s->app.dragging = false;
   if (selection(s)) {
     s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
   } else if (!s->app.playing) {
@@ -2423,7 +2536,10 @@ static void move(Studio *s, MtVec2 delta) {
   MtEditorNode *n = selection(s);
   MtEditorApp *a = &s->app;
   if (s->pan) {
-    mt_editor_app_pan(a, delta);
+    const float mult = s->pan_speed == 1   ? 2.0f
+                       : s->pan_speed == 2 ? 0.5f
+                                           : 1.0f;
+    mt_editor_app_pan(a, (MtVec2){delta.x * mult, delta.y * mult});
     return;
   }
   if (a->playing)
@@ -2447,7 +2563,7 @@ static void move(Studio *s, MtVec2 delta) {
     if (a->tool != MT_ETOOL_SELECT) {
       if (tile_paint_cell(s, world(s)))
         s->gesture = 2;
-    } else if (n && !studio_is_locked(s, n->id)) {
+    } else if (!s->hide_gizmo && n && !studio_is_locked(s, n->id)) {
       MtVec2 pos = mt_vec2_add(world(s), s->grab);
       if (a->grid_snap)
         mt_editor_snap_grid(pos, a->grid_size, &pos);
@@ -2642,6 +2758,10 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     studio_status(s, "Üst nesne seçimi iptal edildi.");
     return true;
   }
+  if (s->shell_menu != 0 && code == SDLK_ESCAPE) {
+    s->shell_menu = 0;
+    return true;
+  }
   if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
     return true;
   switch (code) {
@@ -2833,44 +2953,23 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   case SDLK_F4:
     activate(s, (Hit){.action = RULE_TRACE_TOGGLE});
     break;
+  case SDLK_F7:
+    toggle_shell_log(s);
+    break;
   case SDLK_F8:
-    studio_layout_reset(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, "Panel düzeni varsayılana sıfırlandı.");
+    toggle_shell_panel(s, 8);
     break;
   case SDLK_F9:
-    s->hide_left = !s->hide_left;
-    studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_left ? "Sol panel gizlendi (F9)."
-                                  : "Sol panel gösterildi (F9).");
+    toggle_shell_panel(s, 9);
     break;
   case SDLK_F10:
-    s->hide_right = !s->hide_right;
-    studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_right ? "Sağ panel gizlendi (F10)."
-                                   : "Sağ panel gösterildi (F10).");
+    toggle_shell_panel(s, 10);
     break;
   case SDLK_F11:
-    s->hide_bottom = !s->hide_bottom;
-    studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_bottom ? "Alt panel gizlendi (F11)."
-                                    : "Alt panel gösterildi (F11).");
+    toggle_shell_panel(s, 11);
     break;
   case SDLK_F12:
-    s->swap_sides = !s->swap_sides;
-    studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->swap_sides
-                         ? "Sol ve sağ paneller takas edildi (F12)."
-                         : "Panel yerleşimi varsayılana döndü (F12).");
+    toggle_shell_panel(s, 12);
     break;
   case SDLK_1:
   case SDLK_2:
@@ -2916,9 +3015,14 @@ static bool event(Studio *s, SDL_Event ev) {
       else
         release(s);
     }
-    if (ev.button.button == SDL_BUTTON_RIGHT)
-      s->pan = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-               studio_inside(s->layout.viewport, s->mouse);
+    if (ev.button.button == SDL_BUTTON_RIGHT) {
+      if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->shell_menu != 0) {
+        s->shell_menu = 0;
+      } else {
+        s->pan = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                 studio_inside(s->layout.viewport, s->mouse);
+      }
+    }
     break;
   case SDL_EVENT_MOUSE_MOTION:
     s->mouse = (MtVec2){ev.motion.x * ratio, ev.motion.y * ratio};
@@ -2967,6 +3071,7 @@ static bool event(Studio *s, SDL_Event ev) {
     break;
   case SDL_EVENT_WINDOW_FOCUS_LOST:
     s->pan = false;
+    s->shell_menu = 0;
     s->drag_asset = -1;
     s->drag_split = 0;
     s->picking_parent = false;
@@ -3110,6 +3215,84 @@ static bool run_parity_input(Studio *s, const char *scene_out,
   }
   fclose(out);
   return true;
+}
+
+bool studio_check_shell(Studio *s, int step, bool compact) {
+  static bool initial_snap = false;
+  static MtVec2 snap_pt = {0};
+  switch (step) {
+  case 0:
+    if (s->shell_menu != 0 || s->hide_left || s->hide_bottom || s->show_log ||
+        s->pan_speed != 0 || s->hide_gizmo || s->app.playing)
+      return false;
+    initial_snap = s->app.grid_snap;
+    if (!studio_test_hit(s, COMMAND, MT_ECMD_TOGGLE_SNAP, &snap_pt))
+      return false;
+    return studio_test_click(s, SHELL_MENU, 1);
+  case 1:
+    if (s->shell_menu != 1)
+      return false;
+    return studio_test_click_at(snap_pt);
+  case 2:
+    if (s->shell_menu != 0 || s->app.grid_snap != initial_snap)
+      return false;
+    return studio_test_click(s, SHELL_MENU, 3);
+  case 3:
+    if (s->shell_menu != 3)
+      return false;
+    return studio_test_click(s, SHELL_PANEL, 9);
+  case 4:
+    if (!s->hide_left || s->shell_menu != 0)
+      return false;
+    return studio_test_key(SDLK_F9);
+  case 5:
+    if (s->hide_left)
+      return false;
+    return studio_test_key(SDLK_F11);
+  case 6:
+    if (!s->hide_bottom)
+      return false;
+    return studio_test_key(SDLK_F11);
+  case 7:
+    if (s->hide_bottom)
+      return false;
+    return studio_test_key(SDLK_F7);
+  case 8:
+    if (!s->show_log || s->hide_bottom || s->log_count <= 0)
+      return false;
+    return studio_test_key(SDLK_F11);
+  case 9:
+    if (s->show_log || s->hide_bottom)
+      return false;
+    return studio_test_click(s, SHELL_SPEED, 0);
+  case 10:
+    if (s->pan_speed != 1)
+      return false;
+    return studio_test_click(s, SHELL_GIZMO, 0);
+  case 11:
+    if (!s->hide_gizmo)
+      return false;
+    return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
+  case 12:
+    if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PLAYING)
+      return false;
+    return studio_test_click(s, PREVIEW_PAUSE, 0);
+  case 13:
+    if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED)
+      return false;
+    return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
+  case 14:
+    if (s->app.playing)
+      return false;
+    printf("SHELL_TEST_OK compact=%d nodes=%zu log_count=%d speed=%d "
+           "gizmo=%d\n",
+           compact ? 1 : 0, s->app.scene.count, s->log_count, s->pan_speed,
+           s->hide_gizmo ? 0 : 1);
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
 }
 
 int main(int argc, char **argv) {
@@ -3298,6 +3481,10 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-overlap-pick") == 0;
   const bool grid_step_test =
       argc == 2 && strcmp(argv[1], "--test-grid-step") == 0;
+  const bool shell_compact =
+      argc == 2 && strcmp(argv[1], "--test-shell-compact") == 0;
+  const bool shell_test =
+      shell_compact || (argc == 2 && strcmp(argv[1], "--test-shell") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -3306,7 +3493,7 @@ int main(int argc, char **argv) {
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool compact = nocode_compact || guard_compact || shelf_compact ||
-                       recovery_compact || fx_save_compact ||
+                       recovery_compact || fx_save_compact || shell_compact ||
                        (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
@@ -3714,6 +3901,14 @@ int main(int argc, char **argv) {
       if (++frames == 9)
         break;
     }
+    if (shell_test && ok) {
+      ok = studio_check_shell(&s, frames, shell_compact);
+      if (!ok)
+        SDL_SetError("Kabuk adımı %d başarısız (%s)", frames,
+                     shell_compact ? "kompakt" : "normal");
+      if (++frames == 15)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -3759,7 +3954,7 @@ int main(int argc, char **argv) {
       (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
-      (test && frames < 5))
+      (shell_test && frames < 15) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

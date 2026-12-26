@@ -2,6 +2,12 @@
 
 ## Yayımlanmamış
 
+- Koyu tema kabuğu, `23 px` `Dosya`/`Düzen`/`Görünüm` menü çubuğu,
+  `33 px` ikonlu araç çubuğu, merkezi oynatma kontrolleri, yarı saydam
+  düzenleme kontrolleri (sağ sürükleme ve `1`/`2`/`0.5` hız), gizmo ve
+  ızgara çizimi, `F9`/`F10` yan paneller, `F11` içerik alanı ve komut
+  çalıştırmayan `F7` son altı durum iletisi günlüğü eklendi (#143).
+
 - `Efekt` sekmesine parçacık ömrü, ses seviyesi ve HUD hizalamasını
   varsayılana (`500 ms`, `%80`, `Sol`, `Üst`) döndüren `Sıfırla`
   (`FX_RESET`) düğmesi eklendi (oynatmada gizlenir ve engellenir) (#142).

@@ -2,18 +2,22 @@
 #include <math.h>
 
 enum {
-  BASE = 0x16191f,
-  BAR = 0x20242c,
-  PANEL = 0x1c2027,
-  LINE = 0x323842,
-  FIELD = 0x11151b,
-  LIGHT = 0xeaf0fc,
-  DIM = 0x9daabd,
-  ACCENT = 0x62e8cc,
-  SELECTED = 0x17433f,
-  HOVER = 0x303844,
-  RED = 0xff8484,
-  GOLD = 0xffc56f
+  BASE = 0x151515,
+  BAR = 0x242424,
+  PANEL = 0x1e1e1e,
+  LINE = 0x2f2f2f,
+  FIELD = 0x151515,
+  LIGHT = 0xececec,
+  WHITE = 0xffffff,
+  DIM = 0xa6a6a6,
+  ACCENT = 0x0070e0,
+  ACCENT_HOVER = 0x1a82eb,
+  SELECTED = 0x0070e0,
+  HOVER = 0x2c2c2c,
+  RED = 0xff6b6b,
+  RED_BG = 0xc63636,
+  RED_HOVER = 0xd94848,
+  GOLD = 0xf5b951
 };
 static float channel(unsigned x) {
   const float v = (float)(x & 255) / 255;
@@ -42,16 +46,9 @@ static void border(Studio *s, MtRect r, unsigned rgb) {
   box(s, area(r.x + r.width - 1, r.y, 1, r.height), rgb);
 }
 
-static void pill(Studio *s, MtRect r, unsigned rgb) {
-  box(s, area(r.x + 3, r.y, r.width - 6, r.height), rgb);
-  for (int i = 0; i < 3; ++i) {
-    float inset = i == 0 ? 3 : i == 1 ? 1 : 0;
-    box(s, area(r.x + (float)i, r.y + inset, 1, r.height - 2 * inset), rgb);
-    box(s,
-        area(r.x + r.width - 1 - (float)i, r.y + inset, 1,
-             r.height - 2 * inset),
-        rgb);
-  }
+static void framed(Studio *s, MtRect r, unsigned bg, unsigned edge) {
+  box(s, r, bg);
+  border(s, r, edge);
 }
 
 static void image(Studio *s, MtTexture tex, MtRect r, unsigned tint) {
@@ -96,14 +93,14 @@ static void button(Studio *s, MtRect r, Action a, int i, int glyph,
                    const char *name, bool active) {
   bool hover = hot(s, r, a, i);
   bool play = a == COMMAND && i == MT_ECMD_TOGGLE_PLAY;
-  unsigned fg = play ? FIELD : active ? ACCENT : hover ? LIGHT : 0xc8d1df;
-  unsigned bg = play     ? (s->app.playing ? RED
-                            : hover        ? 0x99ffe6
+  unsigned fg = play ? WHITE : active ? WHITE : hover ? WHITE : LIGHT;
+  unsigned bg = play     ? (s->app.playing ? (hover ? RED_HOVER : RED_BG)
+                            : hover        ? ACCENT_HOVER
                                            : ACCENT)
+                : active ? (hover ? ACCENT_HOVER : SELECTED)
                 : hover  ? HOVER
-                : active ? SELECTED
-                         : 0x282d36;
-  pill(s, r, bg);
+                         : BAR;
+  framed(s, r, bg, play || active ? bg : LINE);
   float mid = r.y + r.height * .5f;
   float left = r.x + (name ? (play ? 15 : 10) : (r.width - 20) * .5f);
   if (glyph >= 0)
@@ -125,8 +122,30 @@ static void thumbnail(Studio *s, Media *m, MtRect r) {
         0xffffff);
 }
 
+/** Oyun önizleme HUD kutusunu eski hap biçimi ve renkleriyle çizer. */
+static void game_hud(Studio *s, MtRect r, const char *text) {
+  enum { GAME_HUD_BG = 0x11151b, GAME_HUD_TEXT = 0xffc56f };
+  box(s, area(r.x + 3, r.y, r.width - 6, r.height), GAME_HUD_BG);
+  for (int i = 0; i < 3; ++i) {
+    float inset = i == 0 ? 3 : i == 1 ? 1 : 0;
+    box(s, area(r.x + (float)i, r.y + inset, 1, r.height - 2 * inset),
+        GAME_HUD_BG);
+    box(s,
+        area(r.x + r.width - 1 - (float)i, r.y + inset, 1,
+             r.height - 2 * inset),
+        GAME_HUD_BG);
+  }
+  label(s, r.x + 12, r.y + 14, 1, GAME_HUD_TEXT, text, 96);
+}
+
 static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
                            bool draw_grid_and_sel) {
+  enum {
+    SCENE_TILE_ACCENT = 0x62e8cc,
+    SCENE_TILE_RED = 0xff8484,
+    SCENE_MISS_BG = 0x973b65,
+    SCENE_MISS_LIGHT = 0xeaf0fc
+  };
   MtEditorApp *a = &s->app;
   float cx = v.x + v.width / 2, cy = v.y + v.height / 2, z = a->camera.zoom;
   if (s->sky) {
@@ -153,7 +172,7 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
         ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
     const float y =
         oy - (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
-    MtColor c = color(a->tiles[i] == 2 ? RED : ACCENT);
+    MtColor c = color(a->tiles[i] == 2 ? SCENE_TILE_RED : SCENE_TILE_ACCENT);
     c.a = .47f;
     mt_ui_rect(s->renderer, area(x, y, z, z), c);
   }
@@ -180,10 +199,11 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     } else {
       const MtRect miss =
           area(center.x - size.x / 2, center.y - size.y / 2, size.x, size.y);
-      box(s, miss, 0x973b65);
-      box(s, area(miss.x, miss.y, miss.width, 2), LIGHT);
-      box(s, area(miss.x, miss.y + miss.height - 2, miss.width, 2), LIGHT);
-      label(s, center.x - 22, center.y, 1, LIGHT, "! Eksik", 56);
+      box(s, miss, SCENE_MISS_BG);
+      box(s, area(miss.x, miss.y, miss.width, 2), SCENE_MISS_LIGHT);
+      box(s, area(miss.x, miss.y + miss.height - 2, miss.width, 2),
+          SCENE_MISS_LIGHT);
+      label(s, center.x - 22, center.y, 1, SCENE_MISS_LIGHT, "! Eksik", 56);
       s->non_color_error_drawn = true;
     }
   }
@@ -194,8 +214,7 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     (void)mt_ui_anchor_rect(v, (MtVec2){112, 28}, s->fx.hud_h, s->fx.hud_v,
                             (MtVec2){12, 12}, &hr);
     s->last_hud_rect = hr;
-    pill(s, hr, FIELD);
-    label(s, hr.x + 12, hr.y + 14, 1, GOLD, hud, 96);
+    game_hud(s, hr, hud);
   }
   if (draw_grid_and_sel && !a->playing && s->box_selecting) {
     const float x0 = fminf(s->box_start.x, s->mouse.x);
@@ -206,7 +225,7 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     for (int i = 0; i < 4; ++i)
       stroke(s, bp[i], bp[(i + 1) % 4], 2, ACCENT);
   }
-  if (draw_grid_and_sel && !a->playing) {
+  if (draw_grid_and_sel && !a->playing && !s->hide_gizmo) {
     for (size_t k = 0; k < scene->count; ++k) {
       if (k == a->selected || !scene->nodes[k].visible ||
           !studio_is_selected(s, scene->nodes[k].id))
@@ -222,8 +241,8 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
         stroke(s, p[i], p[(i + 1) % 4], 2, GOLD);
     }
   }
-  if (draw_grid_and_sel && !a->playing && a->selected < scene->count &&
-      scene->nodes[a->selected].visible) {
+  if (draw_grid_and_sel && !a->playing && !s->hide_gizmo &&
+      a->selected < scene->count && scene->nodes[a->selected].visible) {
     MtTransform2 t = scene->nodes[a->selected].transform;
     MtVec2 p[4];
     for (int i = 0; i < 4; ++i) {
@@ -239,7 +258,7 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     }
   }
   if (draw_grid_and_sel && s->show_perf_hud && v.width >= 260.0f &&
-      v.height >= 70.0f) {
+      v.height >= 104.0f) {
     const float ms = fmaxf(0.1f, s->perf_frame_ms);
     const float fps = fminf(999.0f, 1000.0f / ms);
     char line1[64], line2[64];
@@ -247,10 +266,9 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
                  (double)fps);
     SDL_snprintf(line2, sizeof(line2), "Nesne:%zu Varlık:%d Kural:%d",
                  scene->count, s->count, s->studio_rule_count);
-    const MtRect pr = area(v.x + v.width - 248.0f, v.y + 12.0f, 236.0f, 44.0f);
-    pill(s, pr, FIELD);
-    border(s, pr, ACCENT);
-    label(s, pr.x + 10.0f, pr.y + 14.0f, 1, ACCENT, line1, 216.0f);
+    const MtRect pr = area(v.x + v.width - 248.0f, v.y + 44.0f, 236.0f, 44.0f);
+    framed(s, pr, FIELD, ACCENT);
+    label(s, pr.x + 10.0f, pr.y + 14.0f, 1, LIGHT, line1, 216.0f);
     label(s, pr.x + 10.0f, pr.y + 32.0f, 0, LIGHT, line2, 216.0f);
     s->perf_hud_drawn = true;
   }
@@ -259,15 +277,14 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     const int show = s->rule_trace_count > 4 ? 4 : s->rule_trace_count;
     const int lines = show > 0 ? show : 1;
     const float top_y =
-        (s->perf_hud_drawn && v.width < 540.0f) ? v.y + 62.0f : v.y + 12.0f;
+        (s->perf_hud_drawn && v.width < 540.0f) ? v.y + 94.0f : v.y + 12.0f;
     const MtRect tr =
         area(v.x + 12.0f, top_y, 260.0f, 26.0f + (float)lines * 16.0f);
-    pill(s, tr, FIELD);
-    border(s, tr, ACCENT);
+    framed(s, tr, FIELD, ACCENT);
     char hdr[48];
     SDL_snprintf(hdr, sizeof(hdr), "Kural İzleyici (F4) · %d",
                  s->rule_trace_total);
-    label(s, tr.x + 10.0f, tr.y + 14.0f, 1, ACCENT, hdr, 240.0f);
+    label(s, tr.x + 10.0f, tr.y + 14.0f, 1, LIGHT, hdr, 240.0f);
     if (show == 0) {
       label(s, tr.x + 10.0f, tr.y + 32.0f, 0, DIM,
             "Oynat veya '.' ile tek adım izle", 240.0f);
@@ -283,6 +300,24 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
       }
     }
     s->rule_trace_drawn = true;
+  }
+  if (draw_grid_and_sel && !a->playing && v.width >= 238.0f &&
+      v.height >= 40.0f) {
+    const MtRect ov = area(v.x + v.width - 226.0f, v.y + 8.0f, 218.0f, 28.0f);
+    MtColor bg = color(FIELD);
+    bg.a = 0.78f;
+    if (mt_ui_rect(s->renderer, ov, bg) != MT_SUCCESS)
+      s->ok = false;
+    border(s, ov, LINE);
+    const char *spd = s->pan_speed == 1   ? "Hız 2x"
+                      : s->pan_speed == 2 ? "Hız 0.5x"
+                                          : "Hız 1x";
+    button(s, area(ov.x + 2.0f, ov.y + 3.0f, 76.0f, 22.0f), SHELL_SPEED, 0, -1,
+           spd, s->pan_speed != 0);
+    button(s, area(ov.x + 86.0f, ov.y + 3.0f, 90.0f, 22.0f), SHELL_GIZMO, 0, 12,
+           "Gizmo", !s->hide_gizmo);
+    button(s, area(ov.x + 184.0f, ov.y + 3.0f, 32.0f, 22.0f), GRID, 0, 3, NULL,
+           s->grid);
   }
 }
 
@@ -301,31 +336,89 @@ static void viewport(Studio *s, MtEditorScene *scene) {
   viewport_scene(s, scene, s->layout.viewport, true);
 }
 
+static void pause_icon(Studio *s, MtRect r, unsigned rgb) {
+  const float px = roundf(r.x + (r.width - 8.0f) * 0.5f);
+  const float py = roundf(r.y + (r.height - 11.0f) * 0.5f);
+  box(s, area(px, py, 2.0f, 11.0f), rgb);
+  box(s, area(px + 6.0f, py, 2.0f, 11.0f), rgb);
+}
+
+/** Üst menü ve 33px araç şeridinden oluşan 56px kabuk çubuğunu çizer. */
 static void top(Studio *s) {
   MtEditorLayout l = s->layout;
-  box(s, l.toolbar, BAR);
-  const MtVec2 mark[] = {{18, 39}, {24, 17}, {33, 32}, {43, 17}, {49, 39}};
+  const float tw = l.toolbar.width;
+  box(s, area(0, 0, tw, 23), BASE);
+  box(s, area(0, 22, tw, 1), LINE);
+  box(s, area(0, 23, tw, 33), BAR);
+  box(s, area(0, 55, tw, 1), LINE);
+  const MtVec2 mark[] = {{12, 18}, {16, 5}, {21, 14}, {26, 5}, {30, 18}};
   for (int i = 0; i < 4; ++i)
-    stroke(s, mark[i], mark[i + 1], 4, ACCENT);
-  label(s, 58, 29, 2, LIGHT, "mathot", 79);
-  box(s, area(130, 14, 1, 28), LINE);
-  button(s, l.buttons[0], COMMAND, MT_ECMD_ADD_NODE, 0, "Nesne", false);
-  button(s, l.buttons[1], COMMAND, MT_ECMD_UNDO, 1, NULL, false);
-  button(s, l.buttons[2], COMMAND, MT_ECMD_REDO, 2, NULL, false);
-  button(s, l.buttons[3], COMMAND, MT_ECMD_TOGGLE_SNAP, 3, "Hizala",
-         s->app.grid_snap);
-  button(s, l.buttons[4], COMMAND, MT_ECMD_TOGGLE_PLAY, s->app.playing ? 18 : 4,
-         s->app.playing ? "Durdur" : "Oynat", true);
-  if (s->app.playing) {
-    const float px = l.buttons[4].x + l.buttons[4].width + 6;
-    const bool paused = s->app.preview.mode == MT_PREVIEW_PAUSED;
-    button(s, area(px, 11, 76, 34), PREVIEW_PAUSE, 0, -1,
-           paused ? "Sürdür" : "Duraklat", paused);
-    button(s, area(px + 82, 11, 56, 34), PREVIEW_STEP, 0, -1, "Adım", false);
+    stroke(s, mark[i], mark[i + 1], 2.5f, ACCENT);
+  label(s, 36, 11, 1, WHITE, "mathot", 62);
+  box(s, area(98, 4, 1, 15), LINE);
+  static const char *const menus[3] = {"Dosya", "Düzen", "Görünüm"};
+  const float menu_x[3] = {104.0f, 166.0f, 228.0f};
+  const float menu_w[3] = {60.0f, 60.0f, 94.0f};
+  for (int i = 0; i < 3; ++i) {
+    const MtRect mr = area(menu_x[i], 1, menu_w[i], 20);
+    const bool open = s->shell_menu == i + 1;
+    const bool hov = hot(s, mr, SHELL_MENU, i + 1);
+    if (open || hov)
+      box(s, mr, open ? SELECTED : HOVER);
+    label(s, mr.x + 9, 11, open ? 1 : 0, open || hov ? WHITE : LIGHT, menus[i],
+          mr.width - 12);
   }
-  button(s, l.buttons[5], COMMAND, MT_ECMD_SAVE_SCENE, 5, "Kaydet", false);
-  button(s, area(l.toolbar.width - 160, 11, 36, 34), COMMAND,
-         MT_ECMD_LOAD_SCENE, 6, NULL, false);
+  const float ty = 26.0f, th = 27.0f;
+  button(s, area(10, ty, 84, th), COMMAND, MT_ECMD_SAVE_SCENE, 5, "Kaydet",
+         false);
+  box(s, area(100, 28, 1, 23), LINE);
+  for (int i = 0; i < 3; ++i)
+    button(s, area(107 + (float)i * 34.0f, ty, 32, th), TOOL, i, i + 9, NULL,
+           s->app.tool == (MtEditorTool)i);
+  box(s, area(213, 28, 1, 23), LINE);
+  button(s, area(220, ty, 84, th), COMMAND, MT_ECMD_ADD_NODE, 0, "Nesne",
+         false);
+  box(s, area(310, 28, 1, 23), LINE);
+  button(s, area(317, ty, 32, th), COMMAND, MT_ECMD_UNDO, 1, NULL, false);
+  button(s, area(353, ty, 32, th), COMMAND, MT_ECMD_REDO, 2, NULL, false);
+
+  const bool playing = s->app.playing;
+  const bool paused = playing && s->app.preview.mode == MT_PREVIEW_PAUSED;
+  const float core_w = 108.0f;
+  const float transport_w = playing ? 168.0f : core_w;
+  const float tx = floorf((tw - core_w) * 0.5f);
+  box(s, area(tx - 7, 28, 1, 23), LINE);
+  if (!playing) {
+    button(s, area(tx, ty, 34, th), COMMAND, MT_ECMD_TOGGLE_PLAY, 4, NULL,
+           false);
+    const MtRect pause_r = area(tx + 38, ty, 32, th);
+    framed(s, pause_r, FIELD, LINE);
+    pause_icon(s, pause_r, DIM);
+    framed(s, area(tx + 74, ty, 34, th), FIELD, LINE);
+    icon(s, 18, tx + 81, ty + 3.5f, DIM);
+  } else {
+    if (paused) {
+      button(s, area(tx, ty, 34, th), PREVIEW_PAUSE, 0, 4, NULL, false);
+    } else {
+      framed(s, area(tx, ty, 34, th), SELECTED, ACCENT);
+      icon(s, 4, tx + 7, ty + 3.5f, WHITE);
+    }
+    const MtRect pause_r = area(tx + 38, ty, 32, th);
+    button(s, pause_r, PREVIEW_PAUSE, 0, -1, NULL, paused);
+    pause_icon(s, pause_r,
+               paused || studio_inside(pause_r, s->mouse) ? WHITE : LIGHT);
+    button(s, area(tx + 74, ty, 34, th), COMMAND, MT_ECMD_TOGGLE_PLAY, 18, NULL,
+           true);
+    button(s, area(tx + 112, ty, 56, th), PREVIEW_STEP, 0, -1, "Adım", false);
+  }
+  box(s, area(tx + transport_w + 6, 28, 1, 23), LINE);
+
+  button(s, area(tw - 140, ty, 34, th), COMMAND, MT_ECMD_LOAD_SCENE, 6, NULL,
+         false);
+  box(s, area(tw - 100, 28, 1, 23), LINE);
+  button(s, area(tw - 93, ty, 83, th), COMMAND, MT_ECMD_TOGGLE_SNAP, 3,
+         "Hizala", s->app.grid_snap);
+
   MtRect v = l.viewport;
   box(s, area(v.x, v.y - 40, v.width, 40), BASE);
   box(s, area(v.x, v.y - 40, v.width, 1), LINE);
@@ -353,34 +446,50 @@ static void top(Studio *s) {
     SDL_strlcpy(title_buf, base_title, sizeof(title_buf));
   }
   const float end = v.x + v.width;
-  const bool show_scene_btns = s->has_project && !s->app.playing;
-  const bool show_next_btn = show_scene_btns && s->project_scene_count > 1;
-  const float right_used = show_next_btn     ? 476.0f
-                           : show_scene_btns ? 408.0f
-                                             : 344.0f;
-  const float title_limit = fmaxf(64, end - right_used - (v.x + 42));
-  label(s, v.x + 42, v.y - 20, 1,
-        studio_dirty(s) && !s->app.playing ? GOLD
-        : s->has_project                   ? ACCENT
-                                           : LIGHT,
-        title_buf, title_limit);
-  if (show_next_btn)
-    button(s, area(end - 466, v.y - 34, 62, 28), SCENE_NEXT, 0, -1, "Sahne>",
-           false);
-  if (show_scene_btns)
-    button(s, area(end - 398, v.y - 34, 60, 28), SCENE_NEW, 0, -1, "+Sahne",
-           false);
-  button(s, area(end - 332, v.y - 34, 56, 28), PROJECT_NEW, 0, -1, "Yeni",
-         false);
-  button(s, area(end - 270, v.y - 34, 48, 28), PROJECT_OPEN, 0, -1, "Aç",
-         s->has_project);
+  const bool show_scene_btns =
+      s->has_project && !s->app.playing && v.width >= 380.0f;
+  const bool show_next_btn =
+      show_scene_btns && s->project_scene_count > 1 && v.width >= 450.0f;
+  const bool show_zoom_lbl = v.width >= 310.0f;
+  const bool show_cam_btns = v.width >= 260.0f;
+  float rx = end - 8.0f;
   char zoom[32];
   SDL_snprintf(zoom, sizeof(zoom), "%%%d",
                (int)roundf(s->app.camera.zoom / s->home_zoom * 100));
-  button(s, area(end - 212, v.y - 34, 32, 28), BACKDROP, 0, 13, NULL, s->sky);
-  button(s, area(end - 174, v.y - 34, 32, 28), GRID, 0, 3, NULL, s->grid);
-  button(s, area(end - 136, v.y - 34, 32, 28), CENTER, 0, 17, NULL, false);
-  label(s, end - 82, v.y - 20, 1, DIM, zoom, 78);
+  if (show_zoom_lbl) {
+    label(s, rx - 54.0f, v.y - 20, 1, DIM, zoom, 52.0f);
+    rx -= 60.0f;
+  }
+  if (show_cam_btns) {
+    rx -= 32.0f;
+    button(s, area(rx, v.y - 34, 32, 28), CENTER, 0, 17, NULL, false);
+    rx -= 36.0f;
+    button(s, area(rx, v.y - 34, 32, 28), BACKDROP, 0, 13, NULL, s->sky);
+    rx -= 8.0f;
+  }
+  if (v.width >= 180.0f) {
+    rx -= 48.0f;
+    button(s, area(rx, v.y - 34, 48, 28), PROJECT_OPEN, 0, -1, "Aç",
+           s->has_project);
+    rx -= 58.0f;
+    button(s, area(rx, v.y - 34, 54, 28), PROJECT_NEW, 0, -1, "Yeni", false);
+    rx -= 6.0f;
+  }
+  if (show_scene_btns) {
+    rx -= 60.0f;
+    button(s, area(rx, v.y - 34, 60, 28), SCENE_NEW, 0, -1, "+Sahne", false);
+    rx -= 4.0f;
+  }
+  if (show_next_btn) {
+    rx -= 62.0f;
+    button(s, area(rx, v.y - 34, 62, 28), SCENE_NEXT, 0, -1, "Sahne>", false);
+    rx -= 4.0f;
+  }
+  const float title_limit = fmaxf(0.0f, rx - (v.x + 42.0f) - 6.0f);
+  if (title_limit >= 24.0f)
+    label(s, v.x + 42, v.y - 20, 1,
+          studio_dirty(s) && !s->app.playing ? GOLD : LIGHT, title_buf,
+          title_limit);
 }
 
 static int find_node_index(const MtEditorScene *scene, uint64_t id) {
@@ -447,17 +556,18 @@ static void tree(Studio *s, MtEditorScene *scene) {
   MtRect r = s->layout.hierarchy;
   const float x = r.x;
   box(s, r, PANEL);
+  box(s, area(x, r.y, r.width, 34), BAR);
   box(s, area(x, r.y, r.width, 1), s->picking_parent ? ACCENT : LINE);
-  icon(s, 7, x + 14, r.y + 12, s->picking_parent ? ACCENT : DIM);
-  label(s, x + 43, r.y + 22, 1, s->picking_parent ? ACCENT : LIGHT,
+  box(s, area(x, r.y + 34, r.width, 1), LINE);
+  icon(s, 7, x + 14, r.y + 7, s->picking_parent ? ACCENT : DIM);
+  label(s, x + 43, r.y + 17, 1, s->picking_parent ? WHITE : LIGHT,
         s->picking_parent ? "Üst nesne seç" : "Sahne ağacı", 136);
   const bool has_filter = s->tree_filter[0] != '\0';
   const float search_w = has_filter ? r.width - 42.0f : r.width - 16.0f;
   const MtRect search_box = area(x + 8, r.y + 40, search_w, 24);
   const bool search_hover = hot(s, search_box, TREE_SEARCH, 0);
-  pill(s, search_box, search_hover ? HOVER : FIELD);
-  if (s->searching_tree)
-    border(s, search_box, ACCENT);
+  framed(s, search_box, search_hover ? HOVER : FIELD,
+         s->searching_tree ? ACCENT : LINE);
   label(s, search_box.x + 8, search_box.y + 12, 0, has_filter ? LIGHT : DIM,
         has_filter ? s->tree_filter : "Ara... (Ctrl+F)", search_box.width - 14);
   if (has_filter)
@@ -486,7 +596,7 @@ static void tree(Studio *s, MtEditorScene *scene) {
   else
     SDL_snprintf(number, sizeof(number), "%zu", scene->count);
   label(s, x + r.width - (has_filter || s->multi_sel_count > 1 ? 46 : 35),
-        r.y + 22, 1, (has_filter || s->multi_sel_count > 1) ? ACCENT : DIM,
+        r.y + 17, 1, (has_filter || s->multi_sel_count > 1) ? LIGHT : DIM,
         number, 44);
   int rows = SDL_max(1, (int)((r.height - 132) / 32));
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
@@ -501,44 +611,70 @@ static void tree(Studio *s, MtEditorScene *scene) {
     bool primary = (size_t)i == s->app.selected;
     bool multi = studio_is_selected(s, n->id);
     bool selected = primary || multi;
-    if (selected || hover)
-      pill(s, item, selected ? SELECTED : HOVER);
+    if (selected) {
+      framed(s, item, SELECTED, ACCENT);
+    } else if (hover) {
+      framed(s, item, HOVER, LINE);
+    } else if (j % 2 == 1) {
+      box(s, item, BAR);
+    }
     if (primary) {
-      box(s, area(item.x, item.y, item.width, 2), ACCENT);
-      box(s, area(item.x, item.y + item.height - 2, item.width, 2), ACCENT);
-      box(s, area(item.x, item.y, 2, item.height), ACCENT);
+      box(s, area(item.x, item.y, 2, item.height), WHITE);
       s->focus_rect = item;
       s->focus_visible = true;
     } else if (multi) {
       box(s, area(item.x, item.y, 3, item.height), GOLD);
     }
     if (depth > 0) {
-      box(s, area(x + 13 + indent - 8, y + 4, 1, 14), LINE);
-      box(s, area(x + 13 + indent - 8, y + 17, 7, 1), LINE);
+      box(s, area(x + 13 + indent - 8, y + 4, 1, 14), selected ? WHITE : LINE);
+      box(s, area(x + 13 + indent - 8, y + 17, 7, 1), selected ? WHITE : LINE);
     }
     Media *m = studio_find(s, n->asset);
+    framed(s, area(x + 16 + indent, y + 3, 26, 24), FIELD,
+           selected ? ACCENT : LINE);
     thumbnail(s, m, area(x + 17 + indent, y + 4, 24, 22));
     label(s, x + 50 + indent, y + 15, selected,
-          selected     ? ACCENT
+          selected     ? WHITE
           : n->visible ? LIGHT
                        : DIM,
           n->name, fmaxf(20, r.width - 122 - indent));
     const bool locked = studio_is_locked(s, n->id);
     const bool lhover = hot(s, area(x + r.width - 65, y, 22, 30), LOCK_NODE, i);
     label(s, x + r.width - 58, y + 15, locked,
-          locked   ? GOLD
-          : lhover ? ACCENT
-                   : DIM,
+          locked     ? GOLD
+          : selected ? WHITE
+          : lhover   ? WHITE
+                     : DIM,
           locked ? "K" : "·", 16);
     hover = hot(s, area(x + r.width - 41, y, 32, 30), VISIBLE, i);
-    icon(s, n->visible ? 8 : 23, x + r.width - 35, y + 5, hover ? ACCENT : DIM);
+    icon(s, n->visible ? 8 : 23, x + r.width - 35, y + 5,
+         selected || hover ? WHITE : DIM);
   }
   float base = r.y + r.height - 45;
+  box(s, area(x, base - 9, r.width, r.y + r.height - (base - 9)), BAR);
   box(s, area(x, base - 9, r.width, 1), LINE);
-  const float spacing = (r.width - 20) / 3;
-  for (int i = 0; i < 3; ++i)
-    button(s, area(x + 12 + spacing * (float)i, base, spacing - 4, 34), TOOL, i,
-           i + 9, NULL, s->app.tool == (MtEditorTool)i);
+  box(s, area(s->swap_sides ? x : x + r.width - 1, r.y, 1, r.height), LINE);
+  const float half = (r.width - 28) * 0.5f;
+  const MtRect left_btn = area(x + 12, base, half, 34);
+  const MtRect right_btn = area(x + 16 + half, base, half, 34);
+  const bool lhov = hot(s, left_btn, SHELL_PANEL, 9);
+  framed(s, left_btn, lhov ? HOVER : BAR, LINE);
+  if (!s->hide_left)
+    box(s,
+        area(left_btn.x + 1, left_btn.y + left_btn.height - 2,
+             left_btn.width - 2, 2),
+        ACCENT);
+  label(s, left_btn.x + 10, left_btn.y + left_btn.height * 0.5f, 1,
+        lhov ? WHITE : LIGHT, "Sol F9", left_btn.width - 12);
+  const bool rhov = hot(s, right_btn, SHELL_PANEL, 10);
+  framed(s, right_btn, rhov ? HOVER : BAR, LINE);
+  if (!s->hide_right)
+    box(s,
+        area(right_btn.x + 1, right_btn.y + right_btn.height - 2,
+             right_btn.width - 2, 2),
+        ACCENT);
+  label(s, right_btn.x + 10, right_btn.y + right_btn.height * 0.5f, 1,
+        rhov ? WHITE : LIGHT, "Sağ F10", right_btn.width - 12);
   if (s->app.tool != MT_ETOOL_SELECT) {
     const float sub_y = base - 38;
     button(s, area(x + 12, sub_y, (r.width - 28) * 0.5f, 26), TILE_LAYER, 0, -1,
@@ -553,11 +689,15 @@ static void tree(Studio *s, MtEditorScene *scene) {
 static void inspector(Studio *s, MtEditorScene *scene) {
   const MtRect r = s->layout.inspector;
   const float x = r.x + 16, w = r.width - 32, y = r.y;
+  const float bx = s->swap_sides ? r.x : r.x + 1;
+  const float bw_bar = r.width - 1;
   box(s, r, PANEL);
+  box(s, area(bx, r.y, bw_bar, 44), BAR);
   box(s, area(r.x, r.y, r.width, 1), LINE);
-  icon(s, 15, x, y + 12, DIM);
+  icon(s, 15, x, y + 12, LIGHT);
   label(s, x + 29, y + 22, 1, LIGHT, "Özellikler", 186);
   box(s, area(r.x, y + 44, r.width, 1), LINE);
+  box(s, area(s->swap_sides ? r.x + r.width - 1 : r.x, r.y, 1, r.height), LINE);
   if (s->app.selected >= scene->count) {
     label(s, x, y + 80, 0, DIM, "Bir nesne seçin", w);
     if (!s->app.playing && s->has_project) {
@@ -576,11 +716,10 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   Media *m = studio_find(s, n->asset);
   MtRect field = area(x, y + 56, w - 78, 34);
   bool hover = hot(s, field, RENAME, 0);
-  pill(s, field, hover ? HOVER : FIELD);
-  if (s->editing && s->edit_field < 0)
-    border(s, field, ACCENT);
+  framed(s, field, hover ? HOVER : FIELD,
+         s->editing && s->edit_field < 0 ? ACCENT : LINE);
   icon(s, 22, x + 9, y + 63, ACCENT);
-  label(s, x + 37, y + 73, 1, LIGHT,
+  label(s, x + 37, y + 73, 1, s->editing && s->edit_field < 0 ? WHITE : LIGHT,
         s->editing && s->edit_field < 0 ? s->input : n->name, w - 124);
   button(s, area(x + w - 72, y + 56, 34, 34), DUPLICATE_NODE, 0, -1, "2×",
          false);
@@ -595,19 +734,20 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   const float pw = has_parent ? w - 102 : w - 68;
   MtRect pbox = area(x + 68, y + 98, pw, 30);
   hover = hot(s, pbox, PARENT_PICK, 0);
-  pill(s, pbox, hover || s->picking_parent ? HOVER : FIELD);
-  if (s->picking_parent)
-    border(s, pbox, ACCENT);
+  framed(s, pbox, hover ? HOVER : FIELD, s->picking_parent ? ACCENT : LINE);
   label(s, x + 78, y + 113, s->picking_parent,
-        s->picking_parent ? ACCENT
+        s->picking_parent ? WHITE
         : has_parent      ? LIGHT
                           : DIM,
         pname, pw - 16);
   if (has_parent)
     button(s, area(x + w - 28, y + 98, 28, 30), PARENT_CLEAR, 0, -1, "×",
            false);
-  icon(s, 12, x, y + 138, ACCENT);
-  label(s, x + 28, y + 148, 1, LIGHT, "Dönüşüm", w - 28);
+  box(s, area(bx, y + 134, bw_bar, 26), BAR);
+  box(s, area(r.x, y + 134, r.width, 1), LINE);
+  box(s, area(r.x, y + 160, r.width, 1), LINE);
+  icon(s, 12, x, y + 137, ACCENT);
+  label(s, x + 28, y + 147, 1, LIGHT, "Dönüşüm", w - 28);
   const char *names[] = {"Konum", "Ölçek", "Dönüş"};
   float vals[] = {t.translation.x, t.translation.y, t.scale.x, t.scale.y,
                   t.radians * 57.29578f};
@@ -616,51 +756,50 @@ static void inspector(Studio *s, MtEditorScene *scene) {
     float fy = y + 166 + 36 * (float)(i / 2);
     float fx = x + 68 + (float)(i % 2) * (bw + 6);
     if (i % 2 == 0)
-      label(s, x, fy + 15, 0, DIM, names[i / 2], 67);
+      label(s, x, fy + 15, 0, DIM, names[i / 2], 64);
     MtRect b = area(fx, fy, i == 4 ? w - 68 : bw, 30);
     hover = hot(s, b, PROPERTY, i);
     const bool active_edit = s->editing && s->edit_field == i;
-    pill(s, b, hover || s->field == i || active_edit ? HOVER : FIELD);
-    if (active_edit)
-      border(s, b, ACCENT);
-    label(s, fx + 8, fy + 15, 1,
-          i == 4  ? GOLD
-          : i % 2 ? ACCENT
-                  : RED,
-          i == 4  ? "°"
-          : i % 2 ? "Y"
-                  : "X",
-          18);
+    const unsigned axis = i == 4 ? GOLD : i % 2 ? ACCENT : RED;
+    framed(s, b, hover || s->field == i ? HOVER : FIELD,
+           active_edit || s->field == i ? ACCENT : LINE);
+    box(s, area(b.x + 1, b.y + 1, 2, b.height - 2), axis);
+    label(s, fx + 9, fy + 15, 1, axis, i == 4 ? "°" : i % 2 ? "Y" : "X", 16);
     char value[40];
     if (active_edit)
       SDL_strlcpy(value, s->input, sizeof(value));
     else
       SDL_snprintf(value, sizeof(value), "%.2f", (double)vals[i]);
-    label(s, fx + 26, fy + 15, 0, LIGHT, value, b.width - 27);
+    label(s, fx + 27, fy + 15, 0, active_edit ? WHITE : LIGHT, value,
+          b.width - 30);
   }
+  box(s, area(bx, y + 280, bw_bar, 34), BAR);
   box(s, area(r.x, y + 280, r.width, 1), LINE);
-  icon(s, 13, x, y + 292, ACCENT);
+  box(s, area(r.x, y + 314, r.width, 1), LINE);
+  icon(s, 13, x, y + 287, ACCENT);
   const bool missing_asset = !m || m->broken;
-  label(s, x + 28, y + 302, 1, LIGHT, "Görsel",
+  label(s, x + 28, y + 297, 1, LIGHT, "Görsel",
         missing_asset && !s->app.playing ? w - 138 : w - 28);
   if (missing_asset) {
     s->non_color_error_drawn = true;
     if (!s->app.playing)
-      button(s, area(x + w - 104, y + 290, 104, 24), REBIND_ASSET, 0, -1,
+      button(s, area(x + w - 104, y + 285, 104, 24), REBIND_ASSET, 0, -1,
              "Yeniden bağla", false);
   }
-  pill(s, area(x, y + 320, w, 76), FIELD);
+  framed(s, area(x, y + 320, w, 76), FIELD, missing_asset ? RED : LINE);
   thumbnail(s, m, area(x + 10, y + 328, w - 20, 60));
   char asset_lbl[MT_SCENE_ASSET_PATH_MAX + 8];
   SDL_snprintf(asset_lbl, sizeof(asset_lbl), "%s%s",
                missing_asset ? "[!] " : "", n->asset);
   label(s, x, y + 412, 0, missing_asset ? RED : DIM, asset_lbl, w);
+  box(s, area(bx, y + 432, bw_bar, 32), BAR);
   box(s, area(r.x, y + 432, r.width, 1), LINE);
-  icon(s, 19, x, y + 446, ACCENT);
+  box(s, area(r.x, y + 464, r.width, 1), LINE);
+  icon(s, 19, x, y + 438, ACCENT);
   char rules[80];
   const size_t total = (size_t)s->studio_rule_count + s->app.rule_count;
   SDL_snprintf(rules, sizeof(rules), "Kurallar  ·  %zu", total);
-  label(s, x + 28, y + 456, 1, LIGHT, rules, w - 28);
+  label(s, x + 28, y + 448, 1, LIGHT, rules, w - 28);
   SDL_snprintf(rules, sizeof(rules), "Proje %d   ·   Yerleşik %zu",
                s->studio_rule_count, s->app.rule_count);
   label(s, x, y + 481, 0, DIM, rules, w);
@@ -810,9 +949,12 @@ static void rule_browser(Studio *s, float w, float y, float height) {
                            : has_audio                             ? w - 532.0f
                            : has_target                            ? w - 466.0f
                                                                    : w - 340.0f;
-    pill(s, area(14, mid - 10, w - 28, 20), BAR);
+    const MtRect row_r = area(14, mid - 10, w - 28, 20);
+    framed(s, row_r, BAR, row_err ? RED : LINE);
+    box(s, area(row_r.x + 1, row_r.y + 1, 2, row_r.height - 2),
+        row_err ? RED : ACCENT);
     label(s, 23, mid, 0, DIM, num, 24);
-    label(s, 54, mid, 0, ACCENT, trigger, 78);
+    label(s, 54, mid, 1, LIGHT, trigger, 78);
     label(s, 138, mid, 0, LIGHT, action, 92);
     label(s, 236, mid, 0, row_err ? RED : LIGHT, detail,
           SDL_max(60.0f, detail_w));
@@ -867,7 +1009,10 @@ static void browser(Studio *s) {
   float w = s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
   float y = s->layout.statusbar.y - sh;
   box(s, area(0, y, w, sh), BASE);
+  box(s, area(0, y, w, 41), BAR);
   box(s, area(0, y, w, 1), LINE);
+  if (s->filter >= 3)
+    box(s, area(0, y + 41, w, 1), LINE);
   icon(s, 6, 15, y + 13, ACCENT);
   label(s, 44, y + 23, 1, LIGHT, "Varlıklar", 100);
   const char *filters[] = {"Tümü", "Görsel", "Ses"};
@@ -931,15 +1076,19 @@ static void browser(Studio *s) {
       const bool hover = hot(s, card, ANIM_SELECT, (int)j);
       const bool active = s->anim_playing && s->anim_state.current == j;
       const bool sel = (int)j == s->anim_selected;
-      pill(s, card, active ? SELECTED : hover ? HOVER : BAR);
-      if (sel || active)
-        border(s, card, active ? GOLD : ACCENT);
+      framed(s, card,
+             active  ? SELECTED
+             : hover ? HOVER
+                     : BAR,
+             active ? GOLD
+             : sel  ? ACCENT
+                    : LINE);
       char t1[24], t2[24];
       SDL_snprintf(t1, sizeof(t1), "Kare %u", f.frame_index);
       SDL_snprintf(t2, sizeof(t2), "%llu ms",
                    (unsigned long long)(f.duration_ns / UINT64_C(1000000)));
-      label(s, card.x + 8, card.y + 24, 1, active ? GOLD : LIGHT, t1, 68);
-      label(s, card.x + 8, card.y + 50, 0, DIM, t2, 68);
+      label(s, card.x + 8, card.y + 24, 1, active ? WHITE : LIGHT, t1, 68);
+      label(s, card.x + 8, card.y + 50, 0, active ? WHITE : DIM, t2, 68);
     }
     return;
   }
@@ -958,7 +1107,8 @@ static void browser(Studio *s) {
       const int idx = j + s->offset;
       const MtRect row_r = area(14, y + 46 + (float)j * 29, w - 28, 26);
       const bool hover = hot(s, row_r, DIAG_JUMP, idx);
-      pill(s, row_r, hover ? HOVER : BAR);
+      framed(s, row_r, hover ? HOVER : BAR, LINE);
+      box(s, area(row_r.x + 1, row_r.y + 1, 2, row_r.height - 2), RED);
       label(s, row_r.x + 12, row_r.y + 13, 0, RED, s->diags[idx].message,
             row_r.width - 24);
     }
@@ -987,12 +1137,11 @@ static void browser(Studio *s) {
   const float hint_inline_x = search_x + search_w + 10.0f;
   const bool inline_hint = (right_edge - hint_inline_x) >= 120.0f;
   if (inline_hint) {
+    box(s, area(0, y + 41, w, 1), LINE);
     const float sw = has_af ? search_w - 24.0f : search_w;
     const MtRect sb = area(search_x, y + 11, sw, 24);
     const bool shover = hot(s, sb, ASSET_SEARCH, 0);
-    pill(s, sb, s->searching_assets ? SELECTED : shover ? HOVER : FIELD);
-    if (s->searching_assets)
-      border(s, sb, ACCENT);
+    framed(s, sb, shover ? HOVER : FIELD, s->searching_assets ? ACCENT : LINE);
     label(s, sb.x + 7, sb.y + 12, 0, has_af ? LIGHT : DIM,
           has_af ? s->asset_filter : "Varlık ara...", sb.width - 12);
     if (has_af)
@@ -1005,12 +1154,12 @@ static void browser(Studio *s) {
     s->browser_hint_rect = area(hint_inline_x, y + 14, avail, 18);
     s->browser_hint_visible = true;
   } else {
+    box(s, area(0, y + 36, w, 20), PANEL);
+    box(s, area(0, y + 56, w, 1), LINE);
     const float sw = has_af ? 124.0f : 148.0f;
     const MtRect sb = area(16, y + 37, sw, 18);
     const bool shover = hot(s, sb, ASSET_SEARCH, 0);
-    pill(s, sb, s->searching_assets ? SELECTED : shover ? HOVER : FIELD);
-    if (s->searching_assets)
-      border(s, sb, ACCENT);
+    framed(s, sb, shover ? HOVER : FIELD, s->searching_assets ? ACCENT : LINE);
     label(s, sb.x + 6, sb.y + 9, 0, has_af ? LIGHT : DIM,
           has_af ? s->asset_filter : "Varlık ara...", sb.width - 10);
     if (has_af)
@@ -1048,16 +1197,169 @@ static void browser(Studio *s) {
     bool selected =
         s->app.selected < s->app.scene.count &&
         SDL_strcmp(s->app.scene.nodes[s->app.selected].asset, m->path) == 0;
-    pill(s, b, hover ? HOVER : selected ? SELECTED : BAR);
-    pill(s, area(x + 4, card_y + 4, 100, thumb_bg_h), FIELD);
+    framed(s, b,
+           selected ? (hover ? ACCENT_HOVER : SELECTED)
+           : hover  ? HOVER
+                    : BAR,
+           selected ? ACCENT : LINE);
+    framed(s, area(x + 4, card_y + 4, 100, thumb_bg_h), FIELD,
+           selected ? ACCENT : LINE);
     thumbnail(s, m, area(x + 9, card_y + 9, 90, thumb_h));
-    label(s, x + 10, card_y + name_dy, 0,
-          m->broken  ? RED
-          : selected ? ACCENT
-                     : LIGHT,
+    label(s, x + 10, card_y + name_dy, selected,
+          selected    ? WHITE
+          : m->broken ? RED
+                      : LIGHT,
           caption, 90);
     if (selected || hover)
-      box(s, area(x + 4, card_y + card_h - 2, 100, 2), ACCENT);
+      box(s, area(x + 1, card_y + card_h - 2, 106, 2),
+          selected ? WHITE : ACCENT);
+  }
+}
+
+/** Alt panelde son durum iletilerini en yeni ilk sırayla gösteren Çıktı
+ * Günlüğü.
+ */
+static void output_log(Studio *s) {
+  s->browser_hint_visible = false;
+  s->browser_hint_rect = area(0, 0, 0, 0);
+  float sh = s->layout.statusbar.y -
+             (s->layout.viewport.y + s->layout.viewport.height);
+  if (sh < 120.0f)
+    sh = 172.0f;
+  const float w = s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
+  const float y = s->layout.statusbar.y - sh;
+  box(s, area(0, y, w, sh), BASE);
+  box(s, area(0, y, w, 34), BAR);
+  box(s, area(0, y, w, 1), LINE);
+  box(s, area(0, y + 34, w, 1), LINE);
+  icon(s, 15, 14, y + 7, ACCENT);
+  label(s, 42, y + 17, 1, LIGHT, "Çıktı Günlüğü", fmaxf(40.0f, w - 160.0f));
+  if (w >= 220.0f)
+    button(s, area(w - 86.0f, y + 5.0f, 74.0f, 24.0f), SHELL_LOG, 0, -1,
+           "Varlıklar", false);
+  const int count = SDL_clamp(s->log_count, 0, 6);
+  const int max_rows = SDL_clamp((int)((sh - 42.0f) / 20.0f), 1, 6);
+  const int rows = SDL_min(count, max_rows);
+  if (rows <= 0) {
+    label(s, 18, y + 58, 0, DIM, "Henüz günlük kaydı yok.",
+          fmaxf(40.0f, w - 36.0f));
+    return;
+  }
+  for (int i = 0; i < rows; ++i) {
+    const float ry = y + 40.0f + (float)i * 20.0f;
+    const MtRect rr = area(12, ry, fmaxf(40.0f, w - 24.0f), 18);
+    if (i % 2 == 0)
+      box(s, rr, PANEL);
+    box(s, area(rr.x, rr.y + 2, 2, 14), i == 0 ? ACCENT : LINE);
+    label(s, rr.x + 10, ry + 9, i == 0 ? 1 : 0, i == 0 ? WHITE : LIGHT,
+          s->log_lines[i], fmaxf(24.0f, rr.width - 16.0f));
+  }
+}
+
+/** Açık üst menüye (Dosya, Düzen, Görünüm) ait açılır komut listesini çizer. */
+static void shell_dropdown(Studio *s) {
+  if (s->shell_menu < 1 || s->shell_menu > 3)
+    return;
+  int kept = 0;
+  for (int i = 0; i < s->hit_count; ++i) {
+    if (s->hits[i].action == SHELL_MENU)
+      s->hits[kept++] = s->hits[i];
+  }
+  s->hit_count = kept;
+  typedef struct {
+    const char *text;
+    const char *shortcut;
+    Action action;
+    int index;
+    bool checked;
+    bool separator;
+  } MenuItem;
+  MenuItem items[10];
+  int count = 0;
+  float mx = 104.0f;
+  if (s->shell_menu == 1) {
+    mx = 104.0f;
+    items[count++] =
+        (MenuItem){"Yeni Proje...", "", PROJECT_NEW, 0, false, false};
+    items[count++] =
+        (MenuItem){"Proje Aç...", "", PROJECT_OPEN, 0, false, true};
+    items[count++] = (MenuItem){"Sahneyi Kaydet",   "S",   COMMAND,
+                                MT_ECMD_SAVE_SCENE, false, false};
+    items[count++] = (MenuItem){"Sahneyi Yükle",    "L",   COMMAND,
+                                MT_ECMD_LOAD_SCENE, false, true};
+    if (s->has_project) {
+      items[count++] = (MenuItem){"Yeni Sahne", "", SCENE_NEW, 0, false, false};
+      if (s->project_scene_count > 1)
+        items[count++] =
+            (MenuItem){"Sonraki Sahne", "", SCENE_NEXT, 0, false, false};
+      items[count++] =
+          (MenuItem){"Oyunu Paketle", "", EXPORT_GAME, 0, false, false};
+    }
+    items[count++] = (MenuItem){"Varlık Listesi Yaz",    "E",   COMMAND,
+                                MT_ECMD_EXPORT_MANIFEST, false, false};
+  } else if (s->shell_menu == 2) {
+    mx = 166.0f;
+    items[count++] =
+        (MenuItem){"Geri Al", "Z", COMMAND, MT_ECMD_UNDO, false, false};
+    items[count++] =
+        (MenuItem){"Yinele", "Y", COMMAND, MT_ECMD_REDO, false, true};
+    items[count++] =
+        (MenuItem){"Nesne Ekle", "N", COMMAND, MT_ECMD_ADD_NODE, false, false};
+    items[count++] =
+        (MenuItem){"Nesneyi Çoğalt", "Ctrl+D", DUPLICATE_NODE, 0, false, false};
+    items[count++] = (MenuItem){"Nesneyi Sil",       "Sil", COMMAND,
+                                MT_ECMD_DELETE_NODE, false, true};
+    items[count++] =
+        (MenuItem){"Izgaraya Hizala", "G",  COMMAND, MT_ECMD_TOGGLE_SNAP,
+                   s->app.grid_snap,  false};
+  } else {
+    mx = 228.0f;
+    items[count++] =
+        (MenuItem){"Sol Panel", "F9", SHELL_PANEL, 9, !s->hide_left, false};
+    items[count++] =
+        (MenuItem){"Sağ Panel", "F10", SHELL_PANEL, 10, !s->hide_right, false};
+    items[count++] = (MenuItem){
+        "İçerik Rafı", "F11", SHELL_PANEL, 11, !s->hide_bottom && !s->show_log,
+        false};
+    items[count++] =
+        (MenuItem){"Çıktı Günlüğü", "F7", SHELL_LOG, 0, s->show_log, true};
+    items[count++] = (MenuItem){"Panelleri Takas Et", "F12", SHELL_PANEL, 12,
+                                s->swap_sides,        false};
+    items[count++] =
+        (MenuItem){"Düzeni Sıfırla", "F8", SHELL_PANEL, 8, false, true};
+    items[count++] = (MenuItem){"Izgara", "", GRID, 0, s->grid, false};
+    items[count++] = (MenuItem){"Seçim Tutamaçları", "",   SHELL_GIZMO, 0,
+                                !s->hide_gizmo,      false};
+    items[count++] = (MenuItem){"Arka Plan", "", BACKDROP, 0, s->sky, false};
+    items[count++] =
+        (MenuItem){"Kamerayı Ortala", "F", CENTER, 0, false, false};
+  }
+  const float mw = 248.0f;
+  float mh = 8.0f;
+  for (int i = 0; i < count; ++i)
+    mh += 26.0f + (items[i].separator ? 5.0f : 0.0f);
+  const MtRect card = area(mx, 23.0f, mw, mh);
+  framed(s, card, PANEL, LINE);
+  box(s, area(card.x, card.y, card.width, 1), ACCENT);
+  float ry = card.y + 4.0f;
+  for (int i = 0; i < count; ++i) {
+    const MtRect rr = area(card.x + 4.0f, ry, mw - 8.0f, 24.0f);
+    const bool hov = hot(s, rr, items[i].action, items[i].index);
+    const bool has_sc = items[i].shortcut[0] != '\0';
+    if (hov)
+      box(s, rr, SELECTED);
+    if (items[i].checked)
+      box(s, area(rr.x + 6.0f, rr.y + 8.0f, 6.0f, 8.0f), hov ? WHITE : ACCENT);
+    label(s, rr.x + 18.0f, rr.y + 12.0f, hov ? 1 : 0, hov ? WHITE : LIGHT,
+          items[i].text, has_sc ? mw - 86.0f : mw - 30.0f);
+    if (has_sc)
+      label(s, rr.x + mw - 64.0f, rr.y + 12.0f, 0, hov ? WHITE : DIM,
+            items[i].shortcut, 54.0f);
+    ry += 26.0f;
+    if (items[i].separator) {
+      box(s, area(card.x + 8.0f, ry + 2.0f, mw - 16.0f, 1.0f), LINE);
+      ry += 5.0f;
+    }
   }
 }
 
@@ -1072,8 +1374,7 @@ static void recovery_banner(Studio *s) {
   const float bx = floorf(vp.x + (vp.width - bw) * 0.5f);
   const float by = floorf(vp.y + vp.height - bh - 10.0f);
   const MtRect card = area(bx, by, bw, bh);
-  pill(s, card, PANEL);
-  border(s, card, GOLD);
+  framed(s, card, PANEL, GOLD);
   const float btn_w = 78.0f, btn_h = 26.0f, btn_y = by + 5.0f;
   const float discard_x = bx + bw - btn_w - 8.0f;
   const float apply_x = discard_x - btn_w - 6.0f;
@@ -1100,8 +1401,7 @@ static void prompt_dialog(Studio *s) {
   const float cy = floorf((sh - ch) * 0.5f);
   const MtRect card = area(cx, cy, cw, ch);
   s->hit_count = 0;
-  pill(s, card, PANEL);
-  border(s, card, GOLD);
+  framed(s, card, PANEL, GOLD);
   label(s, cx + 22, cy + 30, 1, LIGHT, "Kaydedilmemiş değişiklikler var",
         cw - 44);
   const char *detail =
@@ -1134,18 +1434,46 @@ bool studio_draw(Studio *s) {
     tree(s, scene);
   if (!s->hide_right)
     inspector(s, scene);
-  if (!s->hide_bottom)
-    browser(s);
+  if (!s->hide_bottom) {
+    if (s->show_log)
+      output_log(s);
+    else
+      browser(s);
+  }
   top(s);
   MtRect bar = s->layout.statusbar;
   box(s, bar, FIELD);
-  label(s, 14, bar.y + 14, 0, DIM, s->app.status, bar.width - 355);
+  box(s, area(bar.x, bar.y, bar.width, 1), LINE);
+  button(s, area(bar.x + 6.0f, bar.y + 3.0f, 88.0f, 22.0f), SHELL_PANEL, 11, -1,
+         "İçerik F11", !s->hide_bottom && !s->show_log);
+  button(s, area(bar.x + 98.0f, bar.y + 3.0f, 88.0f, 22.0f), SHELL_LOG, 0, -1,
+         "Günlük F7", !s->hide_bottom && s->show_log);
+  box(s, area(bar.x + 192.0f, bar.y + 5.0f, 1.0f, 18.0f), LINE);
+  const float status_x = bar.x + 202.0f;
+  const float status_limit = fmaxf(40.0f, bar.width - 295.0f - status_x);
+  label(s, status_x, bar.y + 14, 0, DIM, s->app.status, status_limit);
   const char *hint = "Sağ tuş: Kaydır    ·    Tekerlek: Yakınlaştır";
   for (int i = s->hit_count - 1; i >= 0; --i) {
     Hit h = s->hits[i];
     if (!studio_inside(h.area, s->mouse))
       continue;
     switch (h.action) {
+    case SHELL_MENU:
+      hint = "Menü komutlarını aç veya kapat";
+      break;
+    case SHELL_PANEL:
+      hint = h.index == 11 ? "İçerik rafını göster veya gizle   ·   F11"
+                           : "Panel görünümünü düzenle";
+      break;
+    case SHELL_LOG:
+      hint = "Çıktı günlüğünü göster veya gizle   ·   F7";
+      break;
+    case SHELL_SPEED:
+      hint = "Kamera kaydırma hızı (1x / 2x / 0.5x)";
+      break;
+    case SHELL_GIZMO:
+      hint = "Seçim tutamaçlarını göster veya gizle";
+      break;
     case RENAME:
       hint = "Nesne adını düzenle";
       break;
@@ -1244,6 +1572,7 @@ bool studio_draw(Studio *s) {
   if (s->drag_asset >= 0)
     thumbnail(s, &s->media[s->drag_asset],
               area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));
+  shell_dropdown(s);
   prompt_dialog(s);
   return s->ok;
 }

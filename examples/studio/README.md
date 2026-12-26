@@ -392,6 +392,23 @@ varsayılan düzene döner.
 python3 scripts/studyo-duzen.py build-gpu/mathot-editor
 ```
 
+## Koyu tema kabuğu ve kısayollar · #143
+
+Koyu tema kabuğu `23 px` `Dosya`/`Düzen`/`Görünüm` menü çubuğu, `33 px`
+ikonlu araç çubuğu, merkezi oynatma kontrolleri, yarı saydam düzenleme
+kontrolleri (sağ sürükleme ve `1`/`2`/`0.5` hız), gizmo ve ızgara
+çizimi sunar. `F9` ve `F10` yan panelleri, `F11` içerik alanını
+değiştirir, `F7` ise komut çalıştırmadan son altı durum iletisi
+günlüğünü açıp kapatır.
+
+Linux NVIDIA üzerinde gerçek uygulamada iki boyutta `--test-shell` ve
+`--test-shell-compact` geçti, önce ve sonra görüntüler incelendi.
+`scripts/studyo-{duzen,raf,erisim,efekt,anim,eslik}.py` ve `44/44`
+çekirdek testi geçti (`state_diff=0`, `PAE=257`). CI bağlantısı
+GitHub işinde takip edilir. Fiziksel Windows ve ses sınanmadı. 1.x C23
+kaynak uyumluluğu korundu, özellik sonraki küçük sürüme (`1.42.0`
+sonrası) bırakıldı.
+
 ## Varlık rafı düzeni, arama ve çakışma koruması · #97 ve #106
 
 Alt varlık rafında 7 sekme (`Tümü`, `Görsel`, `Ses`, `Tanı`, `Anim`, `Efekt`,
