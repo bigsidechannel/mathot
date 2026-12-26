@@ -17,10 +17,20 @@ aşamalar arasındaki kanıtları izler.
 5. Olay ve eylemleri görsel olarak düzenlemeyi geliştir.
 6. Editörden tek işlemle bağımsız oyun paketi üret.
 7. Performans inceleme ve hata ayıklama araçlarını geliştir.
-8. Onaylanan mimari çerçevesinde 3B düzenleme araçlarını geliştir.
 
-Unreal Engine çalışma akışı bir referanstır. Bu sıra mevcut 1.x C23
-sözleşmesini korur. Yeni mimari ve veri biçimi kararları ayrıca ele alınır.
+> **26 Aralık 2026 ürün yönü kararı:** Mathot profesyonel, hızlı ve
+> eksiksiz bir **2D oyun üretim ortamı** olmayı hedefler; temiz
+> projeden bağımsız oynanabilir 2D oyuna giden akış önceliklidir.
+> 3D/Unreal klonu hedefi yoktur. Önceki 20 Aralık 2026 listesindeki
+> 8. madde ("3B düzenleme araçları") güncel ürün yol haritasından
+> çıkarılmıştır. Mevcut 1.x C23 API, mevcut 3B modülleri ve geçmiş 3B
+> kanıtlar (#102, #115, #123, #139, #140) korunur. Geleceğe dönük
+> koşullu öneriler onay taşımaz. Ayrıntılar ve geri dönüş notu
+> [ürün vizyonundadır](VIZYON.md).
+
+Unreal Engine yalnızca 2D üretim iş akışı için bir referanstır; 3D/Unreal
+klonu hedefi yoktur. Bu sıra mevcut 1.x C23 sözleşmesini korur. Yeni
+mimari ve veri biçimi kararları ayrıca ele alınır.
 
 [Editör planı](EDITOR_PLANI.md) temel sırayı ve kabul ölçütlerini verir.
 [Uzun vadeli plan](UZUN_VADELI_PLAN.md) #64–#67 destek işlerini,

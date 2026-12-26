@@ -6,14 +6,19 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#140 ve #142–#144 tamamlandı (#143 ve #144 uzak depoda
-kapalı ve CI başarılı). #141 kabul testleri genişletildi; kapanışa
-hazır, yeni commit CI sonrası kapanacak. [`v1.42.0` GitHub
+#95, #97–#144 tamamlandı (#141 `fd526ec` CI `51975432038` `8/8` geçti
+— ASan HTTP indirme hatası sonrası tekrar — ve #141–#144 uzak depoda
+kapalı). `#138` ve `#141–#144` birikimi henüz yayımlanmadı; sürüm
+yalnız belge kararıyla `1.42.0` kalır. [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
-Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
-oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
-3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
-gerektirir).
+Latest olarak yayımlandı. 26 Aralık 2026 [vizyon kararıyla](VIZYON.md)
+Mathot profesyonel, hızlı ve eksiksiz bir 2D oyun üretim ortamı olmayı
+hedefler; temiz projeden bağımsız oynanabilir 2D oyuna giden akış
+önceliklidir, 3D/Unreal klonu hedefi yoktur. Mevcut 1.x C23 API, 3B
+modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
+haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktır;
+dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
+ayrı izlenir.
 
 ## Özel düzende F11 sonrası başlık payı · [#144](https://github.com/bigsidechannel/mathot/issues/144)
 
@@ -75,14 +80,14 @@ empty_reset=1 clean_dirty=1 play_guard=1 mode=1`; ayrı süreçte
 dört PNG çıktısı bizzat incelendi. Raf Wayland `1×`/`2×` iki boyutta
 `overlap=0`, efekt testi iki boyutta ve ses aygıtsız yeniden açmayla,
 grafiksiz build `44/44` CTest ile geçti. Önceki `eecd7d7` kaydında
-(`git show HEAD:docs/DURUM.md`) Release (`build-gfx-release`), başsız
+(`git show eecd7d7:docs/DURUM.md`) Release (`build-gfx-release`), başsız
 Mutter 51.2 Wayland, Mesa `llvmpipe` (sanal ses) ve NVIDIA RTX 5070
-(Vulkan `1.4.357`) doğrulaması ile `eecd7d7` CI (`51104535552`,
-`8/8`) geçmişti; yeni Debug `build-gpu` kanıtıyla ayrı tutulur ve yeni
-commit için CI henüz yok. Windows fiziksel sınanmadı. #141 kapanışa
-hazır, CI sonrası kapanacak. 1.x C23 uyumluluğu ve `<sahne>.anim`
-biçimi korundu; yalnız kabul testleri genişlediği ve mevcut birikim
-yayımlanmamış olduğu için [sürüm](SURUMLER.md) `1.42.0` kaldı.
+(Vulkan `1.4.357`) doğrulaması ile `eecd7d7` CI (`51104535552`, `8/8`)
+geçmişti; güncel `fd526ec` commit'i için CI `51975432038` (ASan HTTP
+indirme hatası sonrası tekrar) `8/8` geçti ve #141 uzak depoda kapatıldı.
+Windows fiziksel sınanmadı. 1.x C23 uyumluluğu ve `<sahne>.anim` biçimi
+korundu; `#138` ve `#141–#144` birikimi henüz yayımlanmadığı için
+[sürüm](SURUMLER.md) `1.42.0` kaldı.
 
 ## 3B çok odalı ölçek, görünürlük kırpma ve ışın sorgusu doğrulaması · [#140](https://github.com/bigsidechannel/mathot/issues/140)
 

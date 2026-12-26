@@ -11,10 +11,11 @@ durdurur ve kaydeder. İkinci sahnede aynı nesne grubunu kullanır.
 Projeyi başka bir dizinde açar. Editörden paket üretir. Başka bir
 bilgisayarda editör, kaynak ağacı ve geliştirme araçları olmadan oynar.
 
-Unreal Engine burada sahne görünümü, nesne ağacı, özellikler, içerik
-tarayıcısı, görsel davranış düzenleme, oyun denemesi ve paketlemenin
-birlikte çalışması için referanstır. mathot kendi arayüzünü, Türkçe
-anlatımını ve kodla oyun geliştirme yolunu korur.
+Unreal Engine burada yalnızca 2D sahne görünümü, nesne ağacı,
+özellikler, içerik tarayıcısı, görsel davranış düzenleme, oyun denemesi
+ve paketlemenin birlikte çalışması için referanstır; 3D/Unreal klonu
+hedefi yoktur. mathot kendi arayüzünü, Türkçe anlatımını ve kodla oyun
+geliştirme yolunu korur.
 
 **Okuma kuralı.** Aşağıda dayanak sütunu önceki kanıtı gösterir.
 Hedef ve deney sütunları yapılacak işi tarif eder. Bir test yardımcısı,
@@ -32,7 +33,11 @@ sayılmaz. Geçerli iş ve engeller [durum belgesindedir](DURUM.md).
 | 5 · Görsel davranış · #51–#52, #78, #90–#91 | Bir satırda olay, kaynak, hedef ve eylemi seçer. Bağımsız olarak düzenler, siler ve geri alır. | İki hedef ve iki WAV içinden ikinciyi seç. Sırayı değiştirip kaydet, yeniden aç. Yalnız seçilen hedef ses ve puan üretsin. Eksik hedefi satırda göster. Tek adımda önceki ve sonraki değeri karşılaştır. |
 | 6 · Teslim · #54, #67, #72, #85 | Hedef platformu ve çıktı dizinini seçtikten sonra tek komutla editörden oyun paketi alır. | Önce [paketleme aracının](../scripts/oyun-paketle.py) bir Linux çıktısını editörden üret. Ardından Windows'u ekle. Eksik bağımlılıkta sorunu dosyasıyla göster ve eski çıktıyı koru. Temiz sistemde iki paketi de açıp oynat. |
 | 7 · Performans ve hata ayıklama · #36, #46, #56, #78, #81, #83 | Yavaş kareyi veya bozulan olayı bulur, ilgili nesneye gider ve aynı girdiyi tekrar oynatır. | Aynı örnekte açılış, kayıt, kare süresi, bellek ve varlık sayısını ölç. Önce ve sonra aynı aygıtla karşılaştır. İzleme kapalıyken aynı oyun sonucunu doğrula. Paylaşılacak raporda yerel yolları ve kişisel verileri ayıkla. |
-| 8 · 3B hazırlığı · #57 | Mevcut modüllerle ilk 3B nesneyi seçmenin ve taşımanın maliyetini görebilir. | Aşağıdaki 3B deneyi için önce 2D teslim sonuçlarını sakla. Kalıcı temsil veya yeni çizim yolu gerekirse seçenekleri kullanıcıya sun. |
+
+> **26 Aralık 2026 güncellemesi:** Önceki 8. satırdaki "3B hazırlığı"
+> güncel ürün yol haritasından çıkarılmıştır. Yeni 3B editör yatırımı
+> onay taşımaz; mevcut 3B modülleri ve tarihsel 3B doğrulama kanıtları
+> (#102, #115, #123, #139, #140) korunur ([vizyon kararı](VIZYON.md)).
 
 ### Günlük düzenlemeyi küçük işlere ayırma
 
@@ -76,11 +81,13 @@ sonucu sınanmadı olarak bırak.
   Performans sınırını deneyden önce [kalite kurallarına](KALITE.md) göre
   belirle. Veri kaybı veya önizleme farkı varsa önce gerilemeyi gider.
 
-## 3B için karar sırası
+## 3B için tarihsel karar sırası (güncel yol haritası dışı)
 
-#57 ile öncelik 2D araçlarına verildi. Onaylı sıranın sonundaki 3B yönü
-için aşağıdaki basamaklar öneridir. Her basamağın çıktısı bir sonraki
-kararı besler. Yeni dosya biçimi, mimari veya platform taahhüdü yoktur.
+26 Aralık 2026 [ürün vizyonu kararıyla](VIZYON.md) yeni 3B editör
+yatırımı güncel ürün yol haritasından çıkarılmıştır. Aşağıdaki tablo
+önceki tarihsel değerlendirme ve #102/#115/#123/#139/#140 kanıt
+bağlamını korur; uygulama onayı, yeni dosya biçimi, mimari veya
+platform taahhüdü taşımaz.
 
 | Basamak | Mevcut dayanak ve deney | İlerleme koşulu |
 |---|---|---|

@@ -1,6 +1,10 @@
 # mathot modül mimarisi
 
 [Ürün vizyonu](VIZYON.md) öncelik ve karar sınırlarını açıklar.
+26 Aralık 2026 kararıyla mathot, temiz projeden bağımsız oynanabilir
+2D oyuna giden akışı önceliklendiren profesyonel bir 2D oyun üretim
+ortamıdır; yeni 3B editör yatırımı güncel ürün yol haritasından
+çıkarılmıştır, mevcut 1.x C23 API ve mevcut 3B modülleri korunur.
 [#38](https://github.com/bigsidechannel/mathot/issues/38) kapsamında
 [editör çekirdeği](../src/editor/README.md) grafik kapalıyken çalışır.
 [Masaüstü uygulaması](../examples/studio/README.md) SDL3 olaylarını alır

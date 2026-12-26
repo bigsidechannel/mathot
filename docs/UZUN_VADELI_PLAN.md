@@ -4,10 +4,14 @@
 
 ## Güncel yön
 
-[Üretim hedefleri](EDITOR_HEDEFLERI.md) onaylı sırayı, mevcut deneyleri
-ve sonraki kararları ayırır. #57 ile 2D üretim araçları seçildi.
-ECS, eklentiler ve 3B editör mimarisi için aşağıdaki seçenekler
-koşulludur. Geçmiş deneyler yeni bir mimari seçimi yapmaz.
+[Üretim hedefleri](EDITOR_HEDEFLERI.md) güncel 2D sırayı, mevcut
+deneyleri ve koşullu önerileri ayırır. 26 Aralık 2026
+[ürün vizyonu kararıyla](VIZYON.md) Mathot profesyonel, hızlı ve
+eksiksiz bir 2D oyun üretim ortamı olmayı hedefler; yeni 3B editör
+yatırımı güncel ürün yol haritasından çıkarılmıştır. Mevcut 1.x C23 API,
+mevcut 3B modülleri ve tarihsel 3B kanıtlar korunur. ECS, eklentiler ve
+3B editör mimarisi için aşağıdaki seçenekler koşulludur ve uygulama
+onayı taşımaz. Geçmiş deneyler yeni bir mimari seçimi yapmaz.
 
 ## İlk hedef · Tek bir oyunu baştan sona üretmek
 
@@ -40,7 +44,7 @@ yeni mimari veya sürüm takvimi kesinleşmez.
 |---|---|---|
 | 2D düzenleme | Aynı sahneyi iki düzende kurarken görev süresini, hataları ve yardımı say. | Süre ve hata iyileşmiyorsa veya dar ekranda araç kayboluyorsa. |
 | İsteğe bağlı ECS | #56 büyük sahnesinde aynı güncellemeyi mevcut yolla karşılaştır. | Ölçülmüş işlemci sorunu yoksa veya C23 tüketicisi değişmek zorundaysa. |
-| 3B editör | Mevcut ağ çizicisiyle bir modeli seçme, taşıma ve yeniden açma maliyetini ölç. | Gerçek kullanım ihtiyacı yoksa veya 2D kayıt ve dağıtım geriliyorsa. |
+| 3B editör | Mevcut ağ çizicisiyle bir modeli seçme, taşıma ve yeniden açma maliyetini ölç. | 26 Aralık 2026 kararıyla güncel yol haritasından çıkarıldı; yeni karar olmadan başlatılmaz. |
 | Eklentiler | İki farklı aracın ihtiyaç duyduğu ortak işlemleri ve sürüm sınırını çıkar. | Tek bir kullanım varsa veya bir araç hatası projeyi bozabiliyorsa. |
 
 ## #57 ile seçilen 2D üretim araçları

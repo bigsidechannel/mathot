@@ -4,8 +4,12 @@
 
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
 
-Linux ve Windows için C23 ile tasarlanan küçük oyun motoru.
-İsteğe bağlı Vulkan 1.3 çizicisi 2D sahneler ve 3D ağlar çizer.
+Linux ve Windows için C23 ile profesyonel, hızlı ve eksiksiz bir
+**2D oyun üretim ortamı** olmayı hedefleyen motor; temiz projeden
+bağımsız oynanabilir 2D oyuna giden akış önceliklidir (26 Aralık 2026
+[vizyon kararı](docs/VIZYON.md)). İsteğe bağlı Vulkan 1.3 çizicisi 2D
+sahneler çizer; mevcut 3B modülleri ve geçmiş kanıtlar 1.x C23
+uyumluluğu kapsamında korunur, 3D/Unreal klonu hedefi yoktur.
 [2D editör](examples/studio/README.md) sahne düzenleme ve oynatma
 sunar. [Eksik iş akışları](docs/EDITOR_PLANI.md) ayrı izlenir.
 

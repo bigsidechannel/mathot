@@ -32,5 +32,8 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 
 ## Güncel durum
 
-Sürüm `1.42.0` kalır: #141 kapsamında yalnız kabul testleri genişledi ve
-mevcut birikim `CHANGELOG.md` içinde **Yayımlanmamış** altındadır.
+Sürüm `1.42.0` kalır: `#141` (`fd526ec`, CI `51975432038` `8/8` geçti
+— ASan HTTP indirme hatası sonrası tekrar) kapatıldı; `#138` ve
+`#141–#144` birikimi `CHANGELOG.md` içinde **Yayımlanmamış** altındadır.
+26 Aralık 2026 [vizyon kararı](VIZYON.md) yalnız belge değişikliğidir ve
+sürüm artışı gerektirmez.

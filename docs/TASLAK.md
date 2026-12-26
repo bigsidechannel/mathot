@@ -8,6 +8,12 @@
   statik bağlanmasını gerektirmez.
 - SDL3 pencere ve girdiyi yönetir. Çizim [Vulkan 1.3 ve GLSL](GRAFIK.md) kullanır. VMA uygulaması için ayrı bir C++ derleme birimi gerekecek.
 - Önce 2D geliştirilecek. Platform ve girdi kodu mevcut 3B çizimden bağımsız kalmalı.
+- **26 Aralık 2026 [vizyon kararı](VIZYON.md):** Mathot profesyonel,
+  hızlı ve eksiksiz bir 2D oyun üretim ortamı olmayı hedefler; temiz
+  projeden bağımsız oynanabilir 2D oyuna giden akış önceliklidir.
+  3D/Unreal klonu hedefi yoktur. Mevcut 1.x C23 API, 3B modülleri ve
+  geçmiş kanıtlar korunur; yeni 3B editör yatırımı güncel yol
+  haritasından çıkarıldı.
 - Temel sistemleri kendimiz yazacağız. Yardımcı kütüphanelerde lisansı,
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
 - Kodla sahne oluşturma korunur. [Görsel editör](EDITOR_PLANI.md)

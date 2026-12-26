@@ -588,12 +588,14 @@ play_guard=1 mode=1`; ayrı süreçte `anim_reload_ok frames=3
 order=0,2,1 ms=150,200,100 samples=18`) ve dört PNG çıktısı bizzat
 incelendi. Raf Wayland `1×`/`2×` iki boyutta `overlap=0`, efekt iki
 boyutta ve ses aygıtsız yeniden açmayla, grafiksiz build `44/44` geçti.
-Önceki `eecd7d7` kaydında (`git show HEAD:examples/studio/README.md`
-ve `git show HEAD:docs/DURUM.md`) Release (`build-gfx-release`), başsız
+Önceki `eecd7d7` kaydında (`git show eecd7d7:examples/studio/README.md`
+ve `git show eecd7d7:docs/DURUM.md`) Release (`build-gfx-release`), başsız
 Mutter 51.2 Wayland, Mesa `llvmpipe` (sanal ses) ve NVIDIA RTX 5070
 (Vulkan `1.4.357`) kanıtı ile `eecd7d7` CI (`51104535552`, `8/8`)
-geçmişti; yeni Debug `build-gpu` kanıtıyla ayrı tutulur ve yeni commit
-CI henüz yok. Windows fiziksel sınanmadı. 1.x C23 uyumluluğu korundu.
+geçmişti; yeni Debug `build-gpu` kanıtıyla ayrı tutulur. Güncel
+`fd526ec` commit'i için CI `51975432038` (ASan HTTP indirme hatası
+sonrası tekrar) `8/8` geçti ve #141 uzak depoda kapatıldı. Windows
+fiziksel sınanmadı. 1.x C23 uyumluluğu korundu.
 
 ## Harita boyama ve çarpışma kontrolü
 
