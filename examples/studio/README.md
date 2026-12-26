@@ -1310,3 +1310,26 @@ kullanır. `#149` Adım 2 (`33c1e70`, CI `52023362263` `8/8`) ile çift üst
 ./build-gpu/mathot-editor --test-theme-compact
 python3 scripts/studyo-cekmece.py build-gpu/mathot-editor --shots-dir /tmp/mathot-150-shots
 ```
+
+## Seçme, çoğaltma, silme, koruma ve Snap/ızgara ergonomisi (#151)
+
+`#150` (`2c97667`, CI `52025466484` `8/8`) üzerine açık `#151`
+kapsamında [ergonomy_test.c](ergonomy_test.c) ve
+[studyo-ergonomi.py](../../scripts/studyo-ergonomi.py) eklendi:
+- Gerçek Outliner ve Viewport seçimi, `Ctrl+D`, `Edit` menüsü
+  `Duplicate`/`Delete Object`, Inspector `Copy`/`Delete` ve `Delete`
+  tuşu;
+- Düğüm kilidi, katman kilidi ve oynatma koruması;
+- Snap açık/kapalı, `0.25/0.5/1/2` ızgara adımları, negatif ve off-grid
+  başlangıç konumlarında nudge ve sürükleme;
+- Çoklu göreli düzen (`Ctrl+A` + `Shift+Right`), üst/çocuk silme ve geri
+  alma, kimlik/asset/rotation/scale eşliği, tek adım undo/redo, redo dalı
+  iptali ve yeni süreçte kaydet/aç (`--test-ergonomy-reopen`).
+
+Başlangıç sahne düğümleri (`ParentA`, `ChildB`, `LayerLockedC`), kilitli
+katman ataması (`s->layers[0]`, `s->node_meta[0]`) ve `s->saved_hash`
+test-only kurulumdur ve kodda `TEST-ONLY` yorumuyla işaretlidir.
+
+```sh
+python3 scripts/studyo-ergonomi.py build-gpu/mathot-editor --shots-dir /tmp/mathot-151-shots
+```

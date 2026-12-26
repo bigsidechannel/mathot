@@ -135,6 +135,7 @@ static bool initial_scene(Studio *s) {
   }
   a->next_id = a->scene.count + 1;
   a->selected = a->scene.count - 1;
+  studio_sel_clear(s);
   a->grid_snap = false;
   studio_anim_bank_clear(&s->anim_bank);
   studio_anim_runtime_stop(s);
@@ -290,6 +291,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   apply_settings(s, &(MtEditorTimeline){0}, NULL, studio_default_effects);
   a->next_id = 1;
   a->selected = SIZE_MAX;
+  studio_sel_clear(s);
   a->dragging = false;
   s->row = 0;
   s->tree_collapsed_count = 0;
@@ -425,6 +427,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
       max_id = a->scene.nodes[i].id;
   a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
   a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
+  studio_sel_clear(s);
   a->dragging = false;
   s->row = 0;
   s->tree_collapsed_count = 0;
@@ -571,6 +574,7 @@ bool studio_open_project(Studio *s, const char *path) {
       max_id = a->scene.nodes[i].id;
   a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
   a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
+  studio_sel_clear(s);
   a->dragging = false;
   s->row = 0;
   s->tree_collapsed_count = 0;
@@ -750,6 +754,8 @@ static bool load_current(Studio *s) {
   }
   studio_status(s, "Scene loaded from disk.");
   s->opened = true;
+  studio_sel_clear(s);
+  s->picking_parent = false;
   s->row = 0;
   apply_settings(s, &timeline, bank, fx);
   SDL_free(bank);
@@ -992,20 +998,57 @@ static void diagnose_scene(Studio *s) {
   diagnose_anim(s);
 }
 
+static void delete_selected_nodes(Studio *s);
+static void reconcile_selection(Studio *s, uint64_t preferred_id);
+
 static void command(Studio *s, MtEditorCmd cmd) {
-  if (cmd == MT_ECMD_UNDO && s->app.tool != MT_ETOOL_SELECT &&
-      s->tile_hist_cursor >= 2) {
-    --s->tile_hist_cursor;
-    s->tiles = s->tile_hist[s->tile_hist_cursor - 1];
-    studio_tiles_sync(s);
-    studio_status(s, "Undid tile edit.");
+  if (cmd == MT_ECMD_DELETE_NODE) {
+    delete_selected_nodes(s);
     return;
   }
-  if (cmd == MT_ECMD_REDO && s->app.tool != MT_ETOOL_SELECT &&
-      s->tile_hist_cursor < s->tile_hist_count) {
-    s->tiles = s->tile_hist[s->tile_hist_cursor++];
-    studio_tiles_sync(s);
-    studio_status(s, "Redid tile edit.");
+  if (cmd == MT_ECMD_UNDO || cmd == MT_ECMD_REDO) {
+    if (s->app.playing) {
+      studio_status(s, cmd == MT_ECMD_UNDO ? "Cannot undo while playing."
+                                           : "Cannot redo while playing.");
+      return;
+    }
+    if (cmd == MT_ECMD_UNDO && s->app.tool != MT_ETOOL_SELECT &&
+        s->tile_hist_cursor >= 2) {
+      --s->tile_hist_cursor;
+      s->tiles = s->tile_hist[s->tile_hist_cursor - 1];
+      studio_tiles_sync(s);
+      studio_status(s, "Undid tile edit.");
+      return;
+    }
+    if (cmd == MT_ECMD_REDO && s->app.tool != MT_ETOOL_SELECT &&
+        s->tile_hist_cursor < s->tile_hist_count) {
+      s->tiles = s->tile_hist[s->tile_hist_cursor++];
+      studio_tiles_sync(s);
+      studio_status(s, "Redid tile edit.");
+      return;
+    }
+    const uint64_t prev_id = selection(s) ? selection(s)->id : 0U;
+    bool applied = false;
+    const MtResult res =
+        cmd == MT_ECMD_UNDO
+            ? mt_editor_history_undo(s->app.history, &s->app.scene, &applied)
+            : mt_editor_history_redo(s->app.history, &s->app.scene, &applied);
+    if (res != MT_SUCCESS) {
+      studio_status(s, cmd == MT_ECMD_UNDO ? "Failed to undo action."
+                                           : "Failed to redo action.");
+      return;
+    }
+    if (!applied) {
+      studio_status(s, cmd == MT_ECMD_UNDO ? "Nothing to undo."
+                                           : "Nothing to redo.");
+      return;
+    }
+    s->picking_parent = false;
+    reconcile_selection(s, prev_id);
+    if (s->has_project)
+      (void)studio_autosave_write(s);
+    studio_status(s,
+                  cmd == MT_ECMD_UNDO ? "Undid last action." : "Redid action.");
     return;
   }
   if (cmd == MT_ECMD_SAVE_SCENE) {
@@ -1014,6 +1057,14 @@ static void command(Studio *s, MtEditorCmd cmd) {
   }
   if (cmd == MT_ECMD_LOAD_SCENE) {
     request_guard(s, PENDING_LOAD, NULL, NULL);
+    return;
+  }
+  if (cmd == MT_ECMD_ADD_NODE && s->app.playing) {
+    studio_status(s, "Cannot add objects while playing.");
+    return;
+  }
+  if (cmd == MT_ECMD_ADD_RULE && s->app.playing) {
+    studio_status(s, "Cannot add rules while playing.");
     return;
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY) {
@@ -1108,8 +1159,13 @@ static void command(Studio *s, MtEditorCmd cmd) {
                  s->diag_count);
     studio_status(s, note);
   }
-  if (cmd == MT_ECMD_ADD_NODE)
+  if (cmd == MT_ECMD_ADD_NODE) {
+    studio_sel_clear(s);
+    s->picking_parent = false;
     s->row = SDL_max(0, (int)s->app.scene.count - 1);
+    if (s->has_project)
+      (void)studio_autosave_write(s);
+  }
 }
 
 static MtVec2 world(Studio *s) {
@@ -1434,6 +1490,50 @@ static void delete_rule(Studio *s, int index) {
   studio_status(s, "Rule deleted.");
 }
 
+/**
+ * @brief Bir nesnenin düğüm veya katman kilidiyle kilitli olup olmadığını
+ * döndürür.
+ * @param s Aktif stüdyo durumu.
+ * @param id Denetlenecek nesne kimliği.
+ * @return Nesne kilitliyse true, aksi halde false.
+ */
+static bool node_locked(const Studio *s, uint64_t id) {
+  return studio_is_locked(s, id) || studio_node_layer_locked(s, id);
+}
+
+/**
+ * @brief Verilen başlangıç konumunu ızgaraya hizalayıp (dx, dy) yönünde
+ * grid_size adımı kaydırır ve hedef hücreyi hizalar.
+ * @param origin Başlangıç dünya konumu.
+ * @param dx X yönü adım çarpanı (-1, 0 veya +1).
+ * @param dy Y yönü adım çarpanı (-1, 0 veya +1).
+ * @param grid_size Pozitif ızgara adım boyutu.
+ * @param out Hesaplanan hizalı hedef konum.
+ * @return Hesaplama geçerliyse true, aksi halde false.
+ */
+static bool snap_step_pos(MtVec2 origin, float dx, float dy, float grid_size,
+                          MtVec2 *out) {
+  if (!out || !isfinite(origin.x) || !isfinite(origin.y) ||
+      !isfinite(grid_size) || grid_size <= 0.0f)
+    return false;
+  MtVec2 base = origin;
+  if (mt_editor_snap_grid(origin, grid_size, &base) != MT_SUCCESS)
+    return false;
+  MtVec2 target = {base.x + dx * grid_size, base.y + dy * grid_size};
+  if (mt_editor_snap_grid(target, grid_size, &target) != MT_SUCCESS)
+    return false;
+  if (dx != 0.0f && fabsf(target.x - base.x) < grid_size * 0.5f)
+    target.x = base.x + dx * grid_size;
+  if (dy != 0.0f && fabsf(target.y - base.y) < grid_size * 0.5f)
+    target.y = base.y + dy * grid_size;
+  if (target.x == 0.0f)
+    target.x = 0.0f;
+  if (target.y == 0.0f)
+    target.y = 0.0f;
+  *out = target;
+  return true;
+}
+
 static void duplicate_selected(Studio *s) {
   if (s->app.playing) {
     studio_status(s, "Cannot duplicate objects while playing.");
@@ -1443,6 +1543,7 @@ static void duplicate_selected(Studio *s) {
     studio_status(s, "Select an object to duplicate.");
     return;
   }
+  const MtEditorNode *src = &s->app.scene.nodes[s->app.selected];
   uint64_t new_id = s->app.next_id ? s->app.next_id : 1;
   size_t i = 0;
   while (i < s->app.scene.count) {
@@ -1451,24 +1552,45 @@ static void duplicate_selected(Studio *s) {
       i = 0;
     }
   }
-  MtEditorNode copy = s->app.scene.nodes[s->app.selected];
+  MtEditorNode copy = *src;
   copy.id = new_id;
-  copy.transform.translation.x += 0.35f;
-  copy.transform.translation.y -= 0.25f;
+  if (s->app.grid_snap) {
+    if (!snap_step_pos(src->transform.translation, 1.0f, -1.0f,
+                       s->app.grid_size, &copy.transform.translation)) {
+      studio_status(s, "Failed to snap duplicated object to grid.");
+      return;
+    }
+  } else {
+    copy.transform.translation.x += 0.35f;
+    copy.transform.translation.y -= 0.25f;
+  }
   char base[MT_SCENE_NODE_NAME_MAX];
   SDL_strlcpy(base, copy.name, sizeof(base));
   const size_t max_base = sizeof(copy.name) - 6;
-  if (SDL_strlen(base) > max_base)
-    base[max_base] = '\0';
+  if (SDL_strlen(base) > max_base) {
+    size_t cut = max_base;
+    while (cut > 0 && ((unsigned char)base[cut] & 0xc0U) == 0x80U)
+      --cut;
+    base[cut] = '\0';
+  }
   SDL_snprintf(copy.name, sizeof(copy.name), "%s Copy", base);
+  const size_t prev_count = s->app.scene.count;
   if (mt_editor_scene_add(&s->app.scene, copy) != MT_SUCCESS) {
     studio_status(s, "Failed to duplicate object.");
     return;
   }
+  if (mt_editor_history_push(s->app.history, &s->app.scene, 0U) != MT_SUCCESS) {
+    s->app.scene.count = prev_count;
+    studio_status(s, "Failed to record duplicate in history.");
+    return;
+  }
   s->app.next_id = new_id == UINT64_MAX ? 1 : new_id + 1;
+  studio_sel_clear(s);
   s->app.selected = s->app.scene.count - 1U;
   s->row = SDL_max(0, (int)s->app.scene.count - 1);
-  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  s->picking_parent = false;
+  if (s->has_project)
+    (void)studio_autosave_write(s);
   studio_status(s, "Object duplicated.");
 }
 
@@ -1616,10 +1738,21 @@ static void prune_multi_sel(Studio *s) {
   int dst = 0;
   for (int i = 0; i < s->multi_sel_count; ++i) {
     const uint64_t id = s->multi_sel[i];
+    if (id == 0U)
+      continue;
+    bool dup = false;
+    for (int k = 0; k < dst; ++k) {
+      if (s->multi_sel[k] == id) {
+        dup = true;
+        break;
+      }
+    }
+    if (dup)
+      continue;
     bool found = false;
     for (size_t j = 0; j < s->app.scene.count; ++j) {
       if (s->app.scene.nodes[j].id == id && s->app.scene.nodes[j].visible &&
-          !studio_is_locked(s, id)) {
+          !node_locked(s, id)) {
         found = true;
         break;
       }
@@ -1628,6 +1761,41 @@ static void prune_multi_sel(Studio *s) {
       s->multi_sel[dst++] = id;
   }
   s->multi_sel_count = dst;
+}
+
+/**
+ * @brief Sahne değişikliği (ör. Undo/Redo) sonrasında birincil ve çoklu seçimi
+ * güncel nesne kimlikleriyle eşleştirir; silinmiş kimlikleri temizler.
+ * @param s Aktif stüdyo durumu.
+ * @param preferred_id Önceki birincil seçili nesne kimliği (yoksa 0).
+ */
+static void reconcile_selection(Studio *s, uint64_t preferred_id) {
+  prune_multi_sel(s);
+  size_t next_selected = SIZE_MAX;
+  if (preferred_id != 0U) {
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      if (s->app.scene.nodes[i].id == preferred_id) {
+        next_selected = i;
+        break;
+      }
+    }
+  }
+  if (next_selected == SIZE_MAX && s->multi_sel_count > 0) {
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      if (s->app.scene.nodes[i].id == s->multi_sel[0]) {
+        next_selected = i;
+        break;
+      }
+    }
+  }
+  s->app.selected = next_selected;
+  if (s->app.scene.count == 0)
+    s->row = 0;
+  if (s->anim_preview_node_id != 0U &&
+      !find_node_by_id(&s->app.scene, s->anim_preview_node_id)) {
+    s->anim_playing = false;
+    s->anim_preview_node_id = 0U;
+  }
 }
 
 static void toggle_select_index(Studio *s, size_t idx) {
@@ -1662,7 +1830,7 @@ static void select_all_visible(Studio *s) {
   size_t first = SIZE_MAX;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible || studio_is_locked(s, n->id))
+    if (!n->visible || node_locked(s, n->id))
       continue;
     if (s->multi_sel_count < STUDIO_SEL_MAX) {
       s->multi_sel[s->multi_sel_count++] = n->id;
@@ -1685,20 +1853,81 @@ static void nudge_selected(Studio *s, float dx, float dy) {
     studio_status(s, "Cannot move objects while playing.");
     return;
   }
-  const float step = s->app.grid_snap ? s->app.grid_size : 0.25f;
-  const MtVec2 delta = {dx * step, dy * step};
   if (s->multi_sel_count > 1) {
-    if (studio_move_selected(s, delta))
+    const MtEditorNode *anchor = selection(s);
+    if (!anchor || !anchor->visible || node_locked(s, anchor->id) ||
+        !studio_is_selected(s, anchor->id)) {
+      anchor = NULL;
+      for (size_t i = 0; i < s->app.scene.count; ++i) {
+        const MtEditorNode *m = &s->app.scene.nodes[i];
+        if (m->visible && !node_locked(s, m->id) &&
+            studio_is_selected(s, m->id)) {
+          anchor = m;
+          break;
+        }
+      }
+    }
+    if (!anchor)
+      return;
+    MtVec2 delta = {dx * 0.25f, dy * 0.25f};
+    if (s->app.grid_snap) {
+      MtVec2 target = {0};
+      if (!snap_step_pos(anchor->transform.translation, dx, dy,
+                         s->app.grid_size, &target))
+        return;
+      delta = mt_vec2_sub(target, anchor->transform.translation);
+    }
+    if (studio_move_selected(s, delta)) {
+      if (s->has_project)
+        (void)studio_autosave_write(s);
       studio_status(s, "Selected objects moved.");
+    } else {
+      studio_status(s, "Failed to move selected objects.");
+    }
     return;
   }
   MtEditorNode *n = selection(s);
-  if (!n || !n->visible || studio_is_locked(s, n->id))
+  if (!n || !n->visible)
     return;
-  n->transform.translation.x += delta.x;
-  n->transform.translation.y += delta.y;
-  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  if (node_locked(s, n->id)) {
+    studio_status(s, "Cannot move locked object.");
+    return;
+  }
+  const MtVec2 prev = n->transform.translation;
+  MtVec2 next_pos = {prev.x + dx * 0.25f, prev.y + dy * 0.25f};
+  if (s->app.grid_snap) {
+    if (!snap_step_pos(prev, dx, dy, s->app.grid_size, &next_pos))
+      return;
+  }
+  n->transform.translation = next_pos;
+  if (mt_editor_history_push(s->app.history, &s->app.scene, 0U) != MT_SUCCESS) {
+    n->transform.translation = prev;
+    studio_status(s, "Failed to record move in history.");
+    return;
+  }
+  if (s->has_project)
+    (void)studio_autosave_write(s);
   studio_status(s, "Object moved.");
+}
+
+/**
+ * @brief Verilen nesne kimliğinin etkin tekli veya çoklu silme hedefinde
+ * olup olmadığını döndürür.
+ * @param s Aktif stüdyo durumu.
+ * @param id Denetlenecek nesne kimliği.
+ * @return Nesne silme hedefindeyse true, aksi halde false.
+ */
+static bool node_targeted_for_delete(const Studio *s, uint64_t id) {
+  if (id == 0U)
+    return false;
+  if (s->multi_sel_count > 1)
+    return studio_is_selected(s, id);
+  const MtEditorNode *sel = s->app.selected < s->app.scene.count
+                                ? &s->app.scene.nodes[s->app.selected]
+                                : NULL;
+  if (sel)
+    return sel->id == id;
+  return s->multi_sel_count == 1 && studio_is_selected(s, id);
 }
 
 static void delete_selected_nodes(Studio *s) {
@@ -1706,45 +1935,64 @@ static void delete_selected_nodes(Studio *s) {
     studio_status(s, "Cannot delete objects while playing.");
     return;
   }
-  if (s->multi_sel_count <= 1) {
-    if (selection(s) && studio_is_locked(s, selection(s)->id)) {
-      studio_status(s, "Cannot delete locked object.");
-      return;
-    }
-    command(s, MT_ECMD_DELETE_NODE);
-    studio_sel_clear(s);
-    return;
-  }
   MtEditorScene *sc = &s->app.scene;
   int removed = 0;
+  int locked_skipped = 0;
   for (size_t i = 0; i < sc->count; ++i) {
-    if (studio_is_selected(s, sc->nodes[i].id) &&
-        !studio_is_locked(s, sc->nodes[i].id))
+    const uint64_t id = sc->nodes[i].id;
+    if (!node_targeted_for_delete(s, id))
+      continue;
+    if (node_locked(s, id))
+      ++locked_skipped;
+    else
       ++removed;
   }
-  if (removed == 0)
+  if (removed == 0) {
+    if (locked_skipped > 0)
+      studio_status(s, "Cannot delete locked object.");
     return;
-  for (size_t i = 0; i < sc->count; ++i) {
-    const uint64_t pid = sc->nodes[i].parent_id;
-    if (pid != 0 && studio_is_selected(s, pid) && !studio_is_locked(s, pid))
-      sc->nodes[i].parent_id = 0;
   }
-  size_t dst = 0;
+  MtEditorScene next = {0};
+  mt_editor_scene_init(&next);
   for (size_t i = 0; i < sc->count; ++i) {
-    if (studio_is_selected(s, sc->nodes[i].id) &&
-        !studio_is_locked(s, sc->nodes[i].id))
+    MtEditorNode node = sc->nodes[i];
+    if (node_targeted_for_delete(s, node.id) && !node_locked(s, node.id))
       continue;
-    if (dst != i)
-      sc->nodes[dst] = sc->nodes[i];
-    ++dst;
+    if (node.parent_id != 0U && node_targeted_for_delete(s, node.parent_id) &&
+        !node_locked(s, node.parent_id))
+      node.parent_id = 0U;
+    if (mt_editor_scene_add(&next, node) != MT_SUCCESS) {
+      mt_editor_scene_free(&next);
+      studio_status(s, "Failed to delete object.");
+      return;
+    }
   }
-  sc->count = dst;
+  if (mt_editor_history_push(s->app.history, &next, 0U) != MT_SUCCESS) {
+    mt_editor_scene_free(&next);
+    studio_status(s, "Failed to record deletion in history.");
+    return;
+  }
+  mt_editor_scene_free(&s->app.scene);
+  s->app.scene = next;
+  s->picking_parent = false;
   studio_sel_clear(s);
-  s->app.selected = sc->count > 0 ? 0 : SIZE_MAX;
-  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  char msg[64];
-  SDL_snprintf(msg, sizeof(msg), "%d objects deleted.", removed);
-  studio_status(s, msg);
+  s->app.selected = SIZE_MAX;
+  if (s->app.scene.count == 0)
+    s->row = 0;
+  if (s->anim_preview_node_id != 0U &&
+      !find_node_by_id(&s->app.scene, s->anim_preview_node_id)) {
+    s->anim_playing = false;
+    s->anim_preview_node_id = 0U;
+  }
+  if (s->has_project)
+    (void)studio_autosave_write(s);
+  if (removed == 1) {
+    studio_status(s, "Selected object deleted.");
+  } else {
+    char msg[64];
+    SDL_snprintf(msg, sizeof(msg), "%d objects deleted.", removed);
+    studio_status(s, msg);
+  }
 }
 
 static void toggle_node_lock(Studio *s, size_t idx) {
@@ -1757,8 +2005,17 @@ static void toggle_node_lock(Studio *s, size_t idx) {
   const uint64_t id = s->app.scene.nodes[idx].id;
   const bool next = !studio_is_locked(s, id);
   studio_set_locked(s, id, next);
-  if (next)
+  if (next) {
     prune_multi_sel(s);
+    if (s->multi_sel_count > 0 && s->app.selected == idx) {
+      for (size_t j = 0; j < s->app.scene.count; ++j) {
+        if (s->app.scene.nodes[j].id == s->multi_sel[0]) {
+          s->app.selected = j;
+          break;
+        }
+      }
+    }
+  }
   studio_status(s, next ? "Object locked." : "Object unlocked.");
 }
 
@@ -2350,6 +2607,7 @@ static void activate(Studio *s, Hit h) {
         command(s, MT_ECMD_TOGGLE_PLAY);
       for (size_t k = 0; k < a->scene.count; ++k) {
         if (a->scene.nodes[k].id == target_id) {
+          studio_sel_clear(s);
           a->selected = k;
           s->row = (int)k;
           a->camera.position = a->scene.nodes[k].transform.translation;
@@ -3336,7 +3594,7 @@ static void move(Studio *s, MtVec2 delta) {
     if (a->tool != MT_ETOOL_SELECT) {
       if (tile_paint_cell(s, world(s)))
         s->gesture = 2;
-    } else if (!s->hide_gizmo && n && !studio_is_locked(s, n->id)) {
+    } else if (!s->hide_gizmo && n && !node_locked(s, n->id)) {
       MtVec2 pos = mt_vec2_add(world(s), s->grab);
       if (a->grid_snap)
         mt_editor_snap_grid(pos, a->grid_size, &pos);
@@ -3344,7 +3602,7 @@ static void move(Studio *s, MtVec2 delta) {
         const MtVec2 shift = mt_vec2_sub(pos, n->transform.translation);
         for (size_t k = 0; k < a->scene.count; ++k) {
           MtEditorNode *m = &a->scene.nodes[k];
-          if (!m->visible || studio_is_locked(s, m->id) ||
+          if (!m->visible || node_locked(s, m->id) ||
               !studio_is_selected(s, m->id))
             continue;
           m->transform.translation =
@@ -3437,6 +3695,7 @@ static void release(Studio *s) {
       return;
     }
     a->next_id = n.id == UINT64_MAX ? 1 : n.id + 1;
+    studio_sel_clear(s);
     a->selected = a->scene.count - 1;
     s->row = (int)a->selected;
     record(s);
@@ -3549,7 +3808,6 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     return !s->quit_now;
   case SDLK_N:
     command(s, MT_ECMD_ADD_NODE);
-    studio_sel_clear(s);
     break;
   case SDLK_A:
     if (mods & SDL_KMOD_CTRL)
@@ -3585,11 +3843,9 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_Z:
     command(s, MT_ECMD_UNDO);
-    prune_multi_sel(s);
     break;
   case SDLK_Y:
     command(s, MT_ECMD_REDO);
-    prune_multi_sel(s);
     break;
   case SDLK_SPACE:
     command(s, MT_ECMD_TOGGLE_PLAY);
@@ -4440,6 +4696,13 @@ int main(int argc, char **argv) {
   const bool drawer_test =
       drawer_compact ||
       ((argc == 5 || argc == 8) && strcmp(argv[1], "--test-drawer") == 0);
+  const bool ergonomy_reopen =
+      argc == 3 && strcmp(argv[1], "--test-ergonomy-reopen") == 0;
+  const bool ergonomy_compact = (argc == 3 || argc == 4) &&
+                                strcmp(argv[1], "--test-ergonomy-compact") == 0;
+  const bool ergonomy_test =
+      ergonomy_reopen || ergonomy_compact ||
+      ((argc == 3 || argc == 4) && strcmp(argv[1], "--test-ergonomy") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -4447,12 +4710,12 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact = nocode_compact || guard_compact || shelf_compact ||
-                       recovery_compact || fx_save_compact ||
-                       anim_save_compact || sprite_anim_save_compact ||
-                       shell_compact || theme_compact || drawer_compact ||
-                       (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
-                       layout_mode == 2 || layout_mode == 3;
+  const bool compact =
+      nocode_compact || guard_compact || shelf_compact || recovery_compact ||
+      fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
+      shell_compact || theme_compact || drawer_compact || ergonomy_compact ||
+      (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
+      layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
@@ -4489,11 +4752,11 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok &&
-        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
-         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
-         quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
-         marquee_align_reopen || prefab_ui_reopen || lock_node_reopen))
+    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
+               export_game_test || multi_scene_reopen || duplicate_reopen ||
+               reorder_reopen || quick_keys_reopen || rebind_reopen ||
+               multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
+               lock_node_reopen || ergonomy_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -4921,6 +5184,19 @@ int main(int argc, char **argv) {
       if (++frames == 15)
         break;
     }
+    if (ergonomy_test && ok) {
+      char *eargs[2] = {argv[2], argc == 4 ? argv[3] : NULL};
+      const int lim = ergonomy_reopen ? 1 : 38;
+      ok = studio_check_ergonomy(&s, frames, ergonomy_compact, eargs,
+                                 ergonomy_reopen);
+      if (!ok)
+        SDL_SetError("Ergonomi adımı %d başarısız (%s)", frames,
+                     ergonomy_reopen    ? "yeniden aç"
+                     : ergonomy_compact ? "kompakt"
+                                        : "normal");
+      if (++frames == lim)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -4968,7 +5244,9 @@ int main(int argc, char **argv) {
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (shell_test && frames < 24) || (theme_test && frames < 17) ||
-      (drawer_test && frames < 15) || (test && frames < 5))
+      (drawer_test && frames < 15) ||
+      (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

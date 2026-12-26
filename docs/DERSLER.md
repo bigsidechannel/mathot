@@ -1,6 +1,23 @@
 # Tekrarı önleme
 
 
+## Seçim/geçmiş tutarlılığı, katman kilidi ve negatif/off-grid Snap · #151
+
+Önceki `examples/editor.c` ve `examples/studio/sim.c` yollarında
+`studio_node_layer_locked` yalnız bazı noktalarda denetleniyor,
+`Undo`/`Redo` veya silme sonrası `multi_sel` ile `selected` dizinleri
+uyumsuz kalabiliyor ve `snap_step_pos` olmadan off-grid/negatif başlangıçta
+`nudge`/çoğaltma ızgara dışına düşebiliyordu. Düzeltme olarak `node_locked`
+tüm seçim/hizalama/taşıma/silme yollarına bağlandı, sahne değiştiren
+işlemler atomik sonraki sahne kopyasıyla `mt_editor_history_push`
+kullandı ve `reconcile_selection` eklendi. Regresyon kontrolü:
+[ergonomy_test.c](../examples/studio/ergonomy_test.c) ve
+[studyo-ergonomi.py](../scripts/studyo-ergonomi.py) (`--test-ergonomy`,
+`--test-ergonomy-compact`, `--test-ergonomy-reopen`) gerçek UI/klavye
+girdileriyle tüm koruma, Snap (`0.25/0.5/1/2`), undo/redo dal iptali ve
+yeniden açma eşliğini sınar; test-only kurulumlar (`ParentA`/`ChildB`/
+`LayerLockedC` ve `s->layers[0]` ataması) yorumla ayrılır.
+
 ## `-Wformat=2` sabit biçim dizgeleri ve Content Drawer ağaç düzeni · #150
 
 `mathot-editor` ve `mathot-player` hedeflerine `-Wformat=2` eklendiğinde

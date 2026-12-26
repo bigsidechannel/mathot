@@ -1736,7 +1736,8 @@ void studio_sel_toggle(Studio *s, uint64_t id) {
       return;
     }
   }
-  if (studio_is_locked(s, id) || s->multi_sel_count >= STUDIO_SEL_MAX)
+  if (studio_is_locked(s, id) || studio_node_layer_locked(s, id) ||
+      s->multi_sel_count >= STUDIO_SEL_MAX)
     return;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     if (s->app.scene.nodes[i].id == id && s->app.scene.nodes[i].visible) {
@@ -1763,7 +1764,8 @@ int studio_sel_box(Studio *s, MtRect screen_box, bool additive) {
   const float y1 = fmaxf(screen_box.y, screen_box.y + screen_box.height);
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible || studio_is_locked(s, n->id))
+    if (!n->visible || studio_is_locked(s, n->id) ||
+        studio_node_layer_locked(s, n->id))
       continue;
     const float sx = ox + n->transform.translation.x * z;
     const float sy = oy - n->transform.translation.y * z;
@@ -1776,7 +1778,7 @@ int studio_sel_box(Studio *s, MtRect screen_box, bool additive) {
 }
 
 bool studio_align_selected(Studio *s, int mode) {
-  if (!s || s->multi_sel_count < 2 || mode < 0 || mode > 5)
+  if (!s || s->app.playing || s->multi_sel_count < 2 || mode < 0 || mode > 5)
     return false;
   const bool horiz = mode == 0 || mode == 2 || mode == 4;
   float min_v = 0.0f, max_v = 0.0f;
@@ -1784,7 +1786,7 @@ bool studio_align_selected(Studio *s, int mode) {
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
     if (!n->visible || studio_is_locked(s, n->id) ||
-        !studio_is_selected(s, n->id))
+        studio_node_layer_locked(s, n->id) || !studio_is_selected(s, n->id))
       continue;
     const float val =
         horiz ? n->transform.translation.x : n->transform.translation.y;
@@ -1805,35 +1807,65 @@ bool studio_align_selected(Studio *s, int mode) {
     target = max_v;
   else if (mode == 4 || mode == 5)
     target = (min_v + max_v) * 0.5f;
+  MtEditorScene next = {0};
+  mt_editor_scene_init(&next);
   for (size_t i = 0; i < s->app.scene.count; ++i) {
-    MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible || studio_is_locked(s, n->id) ||
-        !studio_is_selected(s, n->id))
-      continue;
-    if (horiz)
-      n->transform.translation.x = target;
-    else
-      n->transform.translation.y = target;
+    MtEditorNode node = s->app.scene.nodes[i];
+    if (node.visible && !studio_is_locked(s, node.id) &&
+        !studio_node_layer_locked(s, node.id) &&
+        studio_is_selected(s, node.id)) {
+      if (horiz)
+        node.transform.translation.x = target;
+      else
+        node.transform.translation.y = target;
+    }
+    if (mt_editor_scene_add(&next, node) != MT_SUCCESS) {
+      mt_editor_scene_free(&next);
+      return false;
+    }
   }
-  return mt_editor_history_push(s->app.history, &s->app.scene, 0) == MT_SUCCESS;
+  if (mt_editor_history_push(s->app.history, &next, 0) != MT_SUCCESS) {
+    mt_editor_scene_free(&next);
+    return false;
+  }
+  mt_editor_scene_free(&s->app.scene);
+  s->app.scene = next;
+  return true;
 }
 
 bool studio_move_selected(Studio *s, MtVec2 delta) {
-  if (!s || s->multi_sel_count <= 0)
+  if (!s || s->app.playing || s->multi_sel_count <= 0 || !isfinite(delta.x) ||
+      !isfinite(delta.y))
     return false;
+  MtEditorScene next = {0};
+  mt_editor_scene_init(&next);
   bool moved = false;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
-    MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible || studio_is_locked(s, n->id) ||
-        !studio_is_selected(s, n->id))
-      continue;
-    n->transform.translation.x += delta.x;
-    n->transform.translation.y += delta.y;
-    moved = true;
+    MtEditorNode node = s->app.scene.nodes[i];
+    if (node.visible && !studio_is_locked(s, node.id) &&
+        !studio_node_layer_locked(s, node.id) &&
+        studio_is_selected(s, node.id)) {
+      node.transform.translation.x += delta.x;
+      node.transform.translation.y += delta.y;
+      if (node.transform.translation.x == 0.0f)
+        node.transform.translation.x = 0.0f;
+      if (node.transform.translation.y == 0.0f)
+        node.transform.translation.y = 0.0f;
+      moved = true;
+    }
+    if (mt_editor_scene_add(&next, node) != MT_SUCCESS) {
+      mt_editor_scene_free(&next);
+      return false;
+    }
   }
-  if (!moved)
+  if (!moved ||
+      mt_editor_history_push(s->app.history, &next, 0) != MT_SUCCESS) {
+    mt_editor_scene_free(&next);
     return false;
-  return mt_editor_history_push(s->app.history, &s->app.scene, 0) == MT_SUCCESS;
+  }
+  mt_editor_scene_free(&s->app.scene);
+  s->app.scene = next;
+  return true;
 }
 
 bool studio_prefab_save(const StudioPrefab *pf, const char *path) {

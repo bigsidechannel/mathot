@@ -2,8 +2,22 @@
 
 ## Yayımlanmamış
 
+- 2D editör seçme/çoğaltma/silme, koruma ve Snap/ızgara ergonomisi
+  sağlamlaştırıldı (#151): `node_locked` (düğüm ve katman kilidi) tüm
+  seçim/hizalama/taşıma/silme yollarına bağlandı, oynatma sırasında
+  ekleme/kural/çoğaltma/silme/taşıma/hizalama/undo/redo engellendi,
+  `Undo`/`Redo` ve silme atomik sonraki sahne kopyasıyla geçmişe alındı
+  ve `reconcile_selection` ile eski seçim sızıntısı giderildi.
+  `snap_step_pos` ile negatif ve off-grid başlangıçlardan `0.25/0.5/1/2`
+  ızgara adımlarına nudge/çoğaltma hizalaması eklendi; UTF-8 güvenli
+  `Copy` adı kesmesi ve `autosave` korundu. Gerçek UI/klavye kabul testi
+  ([ergonomy_test.c](examples/studio/ergonomy_test.c),
+  [studyo-ergonomi.py](scripts/studyo-ergonomi.py); en fazla 2 PNG:
+  `1360×824` ve `960×660`) eklendi.
+
 - 2D editör alt paneli, Content Drawer, Console ve durum çubuğu Adım 3
-  kapsamında yeniden yapılandırıldı (#150): alt panel başlığında gerçek
+  kapsamında yeniden yapılandırıldı (`2c97667`, CI `52025466484` `8/8`,
+  #150): alt panel başlığında gerçek
   iki sekme (`Content Drawer` | `Console`; `F7`/`F11` mevcut davranışı
   korundu) kuruldu. `Content Drawer` 2 sütunlu düzene geçti: solda 6
   kategori (`All`, `Sprites`, `Audio`, `Animations`, `Effects`, `Rules`)

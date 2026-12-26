@@ -913,4 +913,16 @@ bool studio_check_theme(Studio *s, int step, bool compact);
  * @return Adım başarılıysa true, aksi halde false.
  */
 bool studio_check_drawer(Studio *s, int step, bool compact, char **args);
+/**
+ * @brief Editör seçim, çoğaltma, silme, koruma, Snap/ızgara, çoklu göreli
+ * taşıma, üst/çocuk, geri alma/yineleme ve yeniden açma akışını sınar (#151).
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param compact Kompakt pencere modunun etkin olup olmadığı.
+ * @param args Test argümanları (proje dizini ve isteğe bağlı PNG yolu).
+ * @param reload Yeniden açma doğrulama modunun etkin olup olmadığı.
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_ergonomy(Studio *s, int step, bool compact, char **args,
+                           bool reload);
 #endif

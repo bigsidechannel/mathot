@@ -4,14 +4,14 @@
 
 ## Sıradaki iş
 
-Beklemede — [#150 Adım 3](https://github.com/bigsidechannel/mathot/issues/150)
-şef kabul koşusu tamamlandı. Uzak CI ve iş kapanışı ardından kullanıcı
-`1.43.0` küçük sürüm yayımına karar verir. `VERSION` `1.42.0`
-yayımlanmamış birikim olarak kalır.
-Önceki fazlar `#149` (`33c1e70`, CI `52023362263` `8/8` geçti), `#148`
+[#151 Editör seçme/çoğaltma/silme, Snap/ızgara ve koruma ergonomisi](https://github.com/bigsidechannel/mathot/issues/151)
+açıktır. Önceki faz `#150` (`2c97667`, CI `52025466484` `8/8`) uzak depoda
+kapatıldı; `#149` (`33c1e70`, CI `52023362263` `8/8`), `#148`
 (`a1cf303`, CI `52020243940` `8/8`), `#147` (`81d5e08`, CI `52016720604`
 `8/8`) ve `#146` (uygulama `2b5ac66`, biçim `7b1bd57`, son CI
-`51980151076` `8/8`) uzak depoda kapalıdır.
+`51980151076` `8/8`) kapalıdır. `VERSION` `1.42.0` yayımlanmamış
+birikim olarak kalır; şef kabul koşusu ve CI sonrasında kullanıcı
+`1.43.0` küçük sürüm yayımına karar verir.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 ana takip olarak açıktır. #95, #97–#149 tamamlandı (#145 kullanıcı
@@ -32,7 +32,71 @@ haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktı
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
 
+## Seçme, çoğaltma, silme, koruma ve Snap/ızgara ergonomisi · [#151](https://github.com/bigsidechannel/mathot/issues/151)
+
+`#150` (`2c97667`, CI `52025466484` `8/8` geçti) üzerine açık `#151`
+kapsamında editörün seçim, çoğaltma, silme, geri alma/yineleme ve
+Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../examples/editor.c),
+[sim.c](../examples/studio/sim.c),
+[ergonomy_test.c](../examples/studio/ergonomy_test.c),
+[studio.h](../examples/studio/studio.h),
+[studyo-ergonomi.py](../scripts/studyo-ergonomi.py)):
+
+- **Tek/çoklu seçim, silme ve geri alma eşliği**: `Undo`/`Redo`
+  (`MT_ECMD_UNDO`/`MT_ECMD_REDO`) ve `delete_selected_nodes` atomik
+  sonraki sahne kopyasıyla geçmişe yazılır; `reconcile_selection` silinen
+  veya kilitlenen kimlikleri birincil/çoklu seçimden temizler ve
+  `picking_parent` / `anim_preview_node_id` durumlarını güvenle sıfırlar.
+  `studio_new_project`, `studio_open_project`, `open_project_scene`,
+  `load_current`, `MT_ECMD_ADD_NODE` ve `duplicate_selected` eski çoklu
+  seçim sızıntısını temizler.
+- **Katman/düğüm/oynatma korumaları**: `node_locked`
+  (`studio_is_locked || studio_node_layer_locked`) seçim, hizalama,
+  taşıma (`studio_move_selected`, `nudge_selected`, sürükleme) ve silme
+  yollarına bağlandı. Oynatma sırasında `Add`, `Rule`, `Duplicate`,
+  `Delete`, `Nudge`, `Align`, `Move`, `Undo` ve `Redo` engellenir.
+- **Snap/ızgara ve negatif/off-grid başlangıç**: `snap_step_pos` ile
+  çoğaltma (`duplicate_selected`) ve taşıma (`nudge_selected`) ızgara
+  açıkken `0.25/0.5/1/2` adımlarında negatif ve off-grid başlangıçlardan
+  hedef hücreye hizalanır; UTF-8 güvenli `Copy` adı kesmesi ve
+  `autosave` güncellemesi korunur.
+- **Kabul testi ve test-only ayrımı**:
+  [ergonomy_test.c](../examples/studio/ergonomy_test.c) ve
+  [studyo-ergonomi.py](../scripts/studyo-ergonomi.py) (`--test-ergonomy`,
+  `--test-ergonomy-compact`, `--test-ergonomy-reopen`; en fazla 2 PNG:
+  `ergonomy-1360x824.png` ve `ergonomy-960x660.png`) eklendi. Gerçek
+  Outliner/Viewport seçimi, `Ctrl+D`, `Edit` menü `Duplicate`/`Delete`,
+  Inspector `Copy`/`Delete`, `Delete` tuşu, lock/katman/playing koruma,
+  Snap açık/kapalı (`0.25/0.5/1/2`), negatif/off-grid nudge ve sürükleme,
+  çoklu göreli düzen (`Ctrl+A` + `Shift+Right`), üst/çocuk silme/geri
+  alma, kimlik/asset/rotation/scale eşliği, tek adım undo/redo, redo dalı
+  iptali ve yeni süreçte kaydet/aç sınanır. Test-only atamalar açıkça
+  işaretlidir: başlangıç sahne düğümleri (`ParentA`, `ChildB`,
+  `LayerLockedC`), kilitli katman kurulumu (`s->layers[0]`,
+  `s->node_meta[0]`) ve `s->saved_hash` sıfırlaması.
+- **Fixture düzeltmesi ve doğrulama**: İki PNG incelemesinde önceki
+  `builtin:robot` yolunun yerleşik kütüphanede bulunmadığı ve `Missing`
+  uyarısı ürettiği görüldüğünden başlangıç düğümleri gerçek yerleşik
+  `sprites/box.png` varlığına taşındı; `node_asset_valid` ile başlangıç,
+  kapanış ve yeni süreçte yeniden açma adımlarında `media` bulunma,
+  `!audio && !broken && texture.id != 0` ve varlık eşliği doğrulaması
+  (`assets_ok=1`) eklendi. `clang-format --dry-run --Werror` temiz;
+  `build-gpu/mathot-editor` ile
+  `SDL_VIDEODRIVER=x11 python3 scripts/studyo-ergonomi.py build-gpu/mathot-editor`
+  iki boyutta geçti (`ERGONOMY_TEST_OK compact=0/1 size=1360x824/960x660
+  ... assets_ok=1`, `ergonomy_reopen_ok count=4 parent_ok=1 dup_parity=1
+  assets_ok=1`, `ERGONOMY_ALL_OK shots_count=2`). Şef Fedora NVIDIA RTX
+  5070 Laptop Vulkan 1.4.357 X11 ve sanal sesle `44/44` CTest,
+  `cogalt`/`coklu-islem`/`kilit`/`izgara`/`katman`/`hizala`/`panel`/
+  `koruma`, tema, kabuk, Atlas ve PNG animasyonları (`state_diff=0`,
+  `PAE=257`) geçti. İlk iki görsel incelendi; fixture düzeltmesi
+  sonrasında geçerli medya testle doğrulandı. CI bekliyor. `#151` açık,
+  `VERSION`
+  `1.42.0` yayımlanmamış birikim olarak kalır.
+
 ## Content Drawer, Console sekmesi, sade Status Bar ve görsel cila (Adım 3) · [#150](https://github.com/bigsidechannel/mathot/issues/150)
+
+`#150` (`2c97667`, CI `52025466484` `8/8` geçti) uzak depoda kapatıldı.
 
 27 Aralık 2026 kullanıcı onayıyla `#149` (`33c1e70`, CI `52023362263`
 `8/8`) üzerine Adım 3 kapsamında alt panel, 2 sütunlu Content Drawer,

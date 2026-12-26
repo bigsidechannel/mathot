@@ -36,18 +36,18 @@ Sürüm `1.42.0` yayımlanmamış birikim olarak kalır: `#141` (`fd526ec`,
 CI `51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar),
 `#145` (`feddf3e`), `#146` (uygulama `2b5ac66`, biçim `7b1bd57`, son CI
 `51980151076` `8/8` geçti), `#147` (`81d5e08`, CI `52016720604` `8/8`
-geçti), `#148` (`a1cf303`, CI `52020243940` `8/8` geçti) ve `#149`
-(`33c1e70`, CI `52023362263` `8/8` geçti) uzak depoda kapatıldı. `#96` ve
-[`#150`](https://github.com/bigsidechannel/mathot/issues/150) açıktır;
-`#150` Adım 3 (gerçek 2 sekmeli `Content Drawer` | `Console` alt paneli,
-sol 6 kategori + gerçek klasör ağacı, sağ arama ve çok satırlı kart
-ızgarası, duyarlı animasyon/atlas düğmeleri, sade durum çubuğu ve
-`-Wformat=2` görsel/biçim cilası,
-[UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)) yerel uygulaması
-tamamlandı; şef kabul doğrulaması ve CI beklenmektedir. `#138`,
-`#141–#144` ve `#146–#150` birikimi `CHANGELOG.md` içinde
+geçti), `#148` (`a1cf303`, CI `52020243940` `8/8` geçti), `#149`
+(`33c1e70`, CI `52023362263` `8/8` geçti) ve `#150` (`2c97667`, CI
+`52025466484` `8/8` geçti) uzak depoda kapatıldı. `#96` ve
+[`#151`](https://github.com/bigsidechannel/mathot/issues/151) açıktır;
+`#151` (editör seçme/çoğaltma/silme, katman/düğüm/oynatma korumaları,
+negatif/off-grid Snap ve çoklu göreli düzen ergonomisi ile
+[ergonomy_test.c](../examples/studio/ergonomy_test.c) /
+[studyo-ergonomi.py](../scripts/studyo-ergonomi.py) testleri) yerel
+olarak hazırlanmıştır; şef kabul doğrulaması ve CI beklenmektedir.
+`#138`, `#141–#144` ve `#146–#151` birikimi `CHANGELOG.md` içinde
 **Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
-sürüm gerektirmediği, `#150` henüz CI'dan geçmediği, kullanıcı onayı
+sürüm gerektirmediği, `#151` henüz CI'dan geçmediği, kullanıcı onayı
 olmadan `1.43.0` artışı yapılmayacağı ve 1.x C23 sözleşmesini bozan
 hiçbir değişiklik olmadığı için bu adımda `VERSION` `1.42.0` olarak
 korundu; birikim yayımlandığında en yüksek etkili değişiklik geriye
@@ -57,5 +57,5 @@ sınanmadı; 1.x C23 API İngilizce, Doxygen Türkçe korunur. 26 Aralık 2026
 [vizyon kararı](VIZYON.md) (`c136794`, CI `51976269777` `8/8`, senkron
 temiz), [`#145`](https://github.com/bigsidechannel/mathot/issues/145)
 Seçenek 3 onayı / `#146`–`#147` faz ayrımı ile 27 Aralık 2026
-`#148`–`#150` Obsidian Dark tasarım sistemi ve profesyonel 2D editör
-arayüz kararları belgelenmiştir.
+`#148`–`#151` Obsidian Dark tasarım sistemi ve profesyonel 2D editör
+arayüz/ergonomi kararları belgelenmiştir.
