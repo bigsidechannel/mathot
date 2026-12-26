@@ -52,7 +52,7 @@ bool studio_check_inspector(const Studio *s, int step, bool reload) {
            studio_test_edit(s, RENAME, 0, "bozuk|ad");
   case 2:
     return SDL_strcmp(n->name, "Öncü") == 0 &&
-           SDL_strstr(a->status, "Geçersiz") != NULL &&
+           SDL_strstr(a->status, "Invalid") != NULL &&
            studio_test_edit(s, PROPERTY, 0, "1.25");
   case 3:
     return near(n->transform.translation.x, 1.25f, 1e-4f) &&
@@ -71,25 +71,25 @@ bool studio_check_inspector(const Studio *s, int step, bool reload) {
            studio_test_edit(s, PROPERTY, 0, "abc");
   case 8:
     return near(n->transform.translation.x, 1.25f, 1e-4f) &&
-           SDL_strstr(a->status, "Geçersiz") != NULL &&
+           SDL_strstr(a->status, "Invalid") != NULL &&
            studio_test_edit(s, PROPERTY, 1, "nan");
   case 9:
     return near(n->transform.translation.y, -0.75f, 1e-4f) &&
-           SDL_strstr(a->status, "Geçersiz") != NULL &&
+           SDL_strstr(a->status, "Invalid") != NULL &&
            studio_test_edit(s, PROPERTY, 4, "inf");
   case 10:
     return near(n->transform.radians, target_rad, 1e-4f) &&
-           SDL_strstr(a->status, "Geçersiz") != NULL &&
+           SDL_strstr(a->status, "Invalid") != NULL &&
            studio_test_edit(s, PROPERTY, 2, "0");
   case 11:
     return near(n->transform.scale.x, 2.40f, 1e-4f) &&
-           SDL_strstr(a->status, "Ölçek") != NULL &&
+           SDL_strstr(a->status, "Scale") != NULL &&
            studio_test_edit(s, PROPERTY, 3, "-2");
   case 12: {
     const MtRect v = s->layout.viewport;
     const float d = SDL_GetWindowPixelDensity(s->window);
     if (!near(n->transform.scale.y, 1.20f, 1e-4f) ||
-        !SDL_strstr(a->status, "Ölçek") ||
+        !SDL_strstr(a->status, "Scale") ||
         !studio_test_world_point(s, n->transform.translation, &p))
       return false;
     return studio_test_click_at((MtVec2){(v.x + 8) / d, (v.y + 8) / d}) &&
@@ -113,7 +113,7 @@ bool studio_check_inspector(const Studio *s, int step, bool reload) {
            studio_test_click(s, SELECT, 6);
   case 16:
     return a->selected == 2 && a->scene.nodes[2].parent_id == 0 &&
-           SDL_strstr(a->status, "döngü") != NULL && studio_test_key(SDLK_S);
+           SDL_strstr(a->status, "cycle") != NULL && studio_test_key(SDLK_S);
   case 17:
     printf("save_ok id=%llu name=%s parent=%llu pos=(%.2f,%.2f) "
            "scale=(%.2f,%.2f) deg=%.2f\n",

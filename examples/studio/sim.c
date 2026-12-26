@@ -1944,14 +1944,14 @@ int studio_prefab_sync(Studio *s) {
     StudioPrefab pf = {0};
     if (!studio_prefab_load(&pf, full)) {
       char msg[128];
-      SDL_snprintf(msg, sizeof(msg), "Kopuk prefab: %s", ref->prefab_path);
+      SDL_snprintf(msg, sizeof(msg), "Broken prefab: %s", ref->prefab_path);
       add_prefab_diag(s, ref->node_id, msg);
       ++errors;
       continue;
     }
     if (prefab_has_cycle(s->project_dir, ref->prefab_path)) {
       char msg[128];
-      SDL_snprintf(msg, sizeof(msg), "Prefab dongusu: %s", ref->prefab_path);
+      SDL_snprintf(msg, sizeof(msg), "Prefab cycle: %s", ref->prefab_path);
       add_prefab_diag(s, ref->node_id, msg);
       ++errors;
       continue;
@@ -2295,7 +2295,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
             ++s->rule_audio_fires;
             if (s->rule_trace_enabled) {
               char msg[64];
-              SDL_snprintf(msg, sizeof(msg), "#%d ses:%s", i + 1, m->name);
+              SDL_snprintf(msg, sizeof(msg), "#%d audio:%s", i + 1, m->name);
               push_rule_trace(s, i + 1, msg);
             }
           }
@@ -2304,7 +2304,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           s->app.preview_score += 10;
           if (s->rule_trace_enabled) {
             char msg[64];
-            SDL_snprintf(msg, sizeof(msg), "#%d puan:%lld->%lld", i + 1,
+            SDL_snprintf(msg, sizeof(msg), "#%d score:%lld->%lld", i + 1,
                          (long long)prev, (long long)s->app.preview_score);
             push_rule_trace(s, i + 1, msg);
           }
@@ -2327,7 +2327,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
                         sizeof(s->switched_scene));
             if (s->rule_trace_enabled) {
               char msg[64];
-              SDL_snprintf(msg, sizeof(msg), "#%d sahne:restart", i + 1);
+              SDL_snprintf(msg, sizeof(msg), "#%d scene:restart", i + 1);
               push_rule_trace(s, i + 1, msg);
             }
             for (size_t k = 0;
@@ -2339,7 +2339,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           } else if (switch_runtime_scene(s, r->payload)) {
             if (s->rule_trace_enabled) {
               char msg[64];
-              SDL_snprintf(msg, sizeof(msg), "#%d sahne:%s", i + 1, r->payload);
+              SDL_snprintf(msg, sizeof(msg), "#%d scene:%s", i + 1, r->payload);
               push_rule_trace(s, i + 1, msg);
             }
             return;
@@ -2349,7 +2349,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           s->app.preview_score += 10;
           if (s->rule_trace_enabled) {
             char msg[64];
-            SDL_snprintf(msg, sizeof(msg), "#%d puan:%lld->%lld", i + 1,
+            SDL_snprintf(msg, sizeof(msg), "#%d score:%lld->%lld", i + 1,
                          (long long)prev, (long long)s->app.preview_score);
             push_rule_trace(s, i + 1, msg);
           }
@@ -2509,14 +2509,14 @@ static void trim_trailing_sep(char *path) {
 bool studio_export_game(Studio *s, const char *out_dir) {
   if (!s || !s->has_project || !s->project_dir[0]) {
     if (s)
-      studio_status(s, "Paketlemek için önce bir proje açın veya oluşturun.");
+      studio_status(s, "Open or create a project before packaging.");
     return false;
   }
   char base[1024];
   const char *raw_base =
       s->export_base_override[0] ? s->export_base_override : SDL_GetBasePath();
   if (!raw_base || !raw_base[0]) {
-    studio_status(s, "Paketleme başarısız: uygulama dizini bulunamadı.");
+    studio_status(s, "Packaging failed: application directory not found.");
     return false;
   }
   SDL_strlcpy(base, raw_base, sizeof(base));
@@ -2537,24 +2537,26 @@ bool studio_export_game(Studio *s, const char *out_dir) {
 
   SDL_PathInfo info;
   if (!SDL_GetPathInfo(player_src, &info) || info.type != SDL_PATHTYPE_FILE) {
-    SDL_snprintf(s->app.status, sizeof(s->app.status),
-                 "Paketleme başarısız: %s eksik.", player_name);
+    char msg[160];
+    SDL_snprintf(msg, sizeof(msg), "Packaging failed: %s is missing.",
+                 player_name);
+    studio_status(s, msg);
     return false;
   }
   if (!SDL_GetPathInfo(data_src, &info) ||
       info.type != SDL_PATHTYPE_DIRECTORY) {
-    studio_status(s, "Paketleme başarısız: editor-data klasörü eksik.");
+    studio_status(s, "Packaging failed: editor-data folder is missing.");
     return false;
   }
   if (!SDL_GetPathInfo(proj_file, &info) || info.type != SDL_PATHTYPE_FILE) {
-    studio_status(s, "Paketleme başarısız: project.mtproj eksik.");
+    studio_status(s, "Packaging failed: project.mtproj is missing.");
     return false;
   }
 #ifdef _WIN32
   char sdl_src[1280];
   SDL_snprintf(sdl_src, sizeof(sdl_src), "%s/SDL3.dll", base);
   if (!SDL_GetPathInfo(sdl_src, &info) || info.type != SDL_PATHTYPE_FILE) {
-    studio_status(s, "Paketleme başarısız: SDL3.dll eksik.");
+    studio_status(s, "Packaging failed: SDL3.dll is missing.");
     return false;
   }
 #endif
@@ -2572,7 +2574,7 @@ bool studio_export_game(Studio *s, const char *out_dir) {
   if (SDL_snprintf(stage, sizeof(stage), "%s.tmp", target) >=
           (int)sizeof(stage) ||
       SDL_snprintf(bak, sizeof(bak), "%s.bak", target) >= (int)sizeof(bak)) {
-    studio_status(s, "Paketleme başarısız: çıktı yolu çok uzun.");
+    studio_status(s, "Packaging failed: output path is too long.");
     return false;
   }
 
@@ -2655,7 +2657,7 @@ bool studio_export_game(Studio *s, const char *out_dir) {
 
   if (!ok) {
     remove_tree(stage);
-    studio_status(s, "Paketleme başarısız. Önceki çıktı korundu.");
+    studio_status(s, "Packaging failed. Existing output preserved.");
     return false;
   }
 
@@ -2664,7 +2666,7 @@ bool studio_export_game(Studio *s, const char *out_dir) {
     remove_tree(bak);
     if (!SDL_RenamePath(target, bak)) {
       remove_tree(stage);
-      studio_status(s, "Paketleme başarısız: hedef dizin güncellenemedi.");
+      studio_status(s, "Packaging failed: could not update target folder.");
       return false;
     }
   }
@@ -2672,11 +2674,11 @@ bool studio_export_game(Studio *s, const char *out_dir) {
     remove_tree(stage);
     if (had_old)
       (void)SDL_RenamePath(bak, target);
-    studio_status(s, "Paketleme başarısız. Önceki çıktı korundu.");
+    studio_status(s, "Packaging failed. Existing output preserved.");
     return false;
   }
   if (had_old)
     remove_tree(bak);
-  studio_status(s, "Bağımsız oyun paketi oluşturuldu.");
+  studio_status(s, "Standalone game package created.");
   return true;
 }

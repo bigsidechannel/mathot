@@ -65,7 +65,7 @@ static bool guard_settings(Studio *s, int step, const char *a, const char *b) {
     MtEditorTimeline saved = {0};
     return SDL_RemovePath(blocked) && s->pending == PENDING_NONE &&
            !s->quit_now && studio_dirty(s) && s->timeline.count == 2 &&
-           SDL_strstr(s->app.status, "kaydedilemedi") &&
+           SDL_strstr(s->app.status, "Failed to save") &&
            studio_anim_load(&saved, s->scene_path) == 1 && !saved.count &&
            studio_test_key(SDLK_S);
   }
@@ -102,7 +102,7 @@ static bool guard_settings(Studio *s, int step, const char *a, const char *b) {
     SceneEffects saved = {0};
     return SDL_RemovePath(blocked) && s->pending == PENDING_NONE &&
            SDL_strcmp(s->project.name, "Proje B") == 0 && studio_dirty(s) &&
-           SDL_strstr(s->app.status, "kaydedilemedi") &&
+           SDL_strstr(s->app.status, "Failed to save") &&
            s->fx.particle_life_ms == 600 &&
            studio_fx_load(&saved, s->scene_path) == 1 &&
            saved.particle_life_ms == 500 && studio_test_key(SDLK_S);
@@ -205,7 +205,7 @@ static bool guard_bundle(Studio *s, int step) {
      * oluşmadı, başka çalışmanın geçici dosyası korundu. */
     if (!SDL_RemovePath(p_fx_tmp) || s->quit_now ||
         s->pending != PENDING_NONE || !studio_dirty(s) ||
-        !SDL_strstr(s->app.status, "kaydedilemedi") ||
+        !SDL_strstr(s->app.status, "Failed to save") ||
         !file_equals_bytes(p_scene, orig_scene, len_scene) ||
         !file_equals_bytes(p_tiles, orig_tiles, len_tiles) ||
         !file_equals_bytes(p_rules, orig_rules, len_rules) ||
@@ -217,7 +217,7 @@ static bool guard_bundle(Studio *s, int step) {
   case 8:
     /* Taşıma hatası: taşınan 4 dosya geri alındı, .anim geri silindi. */
     if (!SDL_RemovePath(p_fx) || !studio_dirty(s) ||
-        !SDL_strstr(s->app.status, "kaydedilemedi") ||
+        !SDL_strstr(s->app.status, "Failed to save") ||
         !file_equals_bytes(p_scene, orig_scene, len_scene) ||
         !file_equals_bytes(p_tiles, orig_tiles, len_tiles) ||
         !file_equals_bytes(p_rules, orig_rules, len_rules) ||
@@ -230,7 +230,7 @@ static bool guard_bundle(Studio *s, int step) {
     return studio_test_key(SDLK_S);
   case 9: {
     const bool ok =
-        studio_dirty(s) && SDL_strstr(s->app.status, "geri alma") != NULL &&
+        studio_dirty(s) && SDL_strstr(s->app.status, "rollback") != NULL &&
         SDL_strstr(s->app.status, ".bak") != NULL &&
         file_equals_bytes(p_scene_bak, orig_scene, len_scene) &&
         file_equals_bytes(p_tiles, orig_tiles, len_tiles) &&
@@ -382,7 +382,7 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     (void)chmod(scenes_a, 0755);
 #endif
     if (s->quit_now || s->pending != PENDING_NONE || s->app.scene.count != 2 ||
-        !studio_dirty(s) || !SDL_strstr(s->app.status, "kaydedilemedi"))
+        !studio_dirty(s) || !SDL_strstr(s->app.status, "Failed to save"))
       return false;
     /* Başarısız nesne düzenlemesini at. Yalnız kuralları değiştir. */
     if (!studio_open_project(s, mtproj_a))
@@ -429,7 +429,7 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     return SDL_RemovePath(blocked) && s->pending == PENDING_NONE &&
            SDL_strcmp(s->project.name, "Proje A") == 0 &&
            s->studio_rule_count == 0 && studio_dirty(s) &&
-           SDL_strstr(s->app.status, "kaydedilemedi") &&
+           SDL_strstr(s->app.status, "Failed to save") &&
            studio_rules_load(saved, STUDIO_RULES_MAX, s->scene_path, &count) ==
                1 &&
            count == 1 && saved[0].trigger == SR_TRIG_TIMER &&
@@ -482,7 +482,7 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     TileSnap saved = {0};
     return SDL_RemovePath(blocked) && !s->quit_now &&
            s->pending == PENDING_NONE && s->tiles.col[cell] &&
-           studio_dirty(s) && SDL_strstr(s->app.status, "kaydedilemedi") &&
+           studio_dirty(s) && SDL_strstr(s->app.status, "Failed to save") &&
            studio_tiles_load(&saved, s->scene_path) == 1 && saved.bg[cell] &&
            saved.fg[cell] && !saved.col[cell] && studio_test_key(SDLK_S);
   }

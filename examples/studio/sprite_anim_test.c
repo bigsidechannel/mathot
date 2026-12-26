@@ -473,14 +473,14 @@ static bool check_atlas_missing(Studio *s, int step, char **args) {
   if (step == 0)
     return studio_open_project(s, args[2]);
   if (step == 1) {
-    if (!SDL_strstr(s->app.status, "eksik"))
+    if (!SDL_strstr(s->app.status, "missing"))
       return false;
     return studio_test_key(SDLK_SPACE);
   }
   if (step == 2) {
-    const bool has_diag = has_diag_substr(s, "Eksik atlas") ||
-                          has_diag_substr(s, "Bozuk atlas") ||
-                          has_diag_substr(s, "Eksik atlas karesi");
+    const bool has_diag = has_diag_substr(s, "Missing atlas") ||
+                          has_diag_substr(s, "Broken atlas") ||
+                          has_diag_substr(s, "Missing atlas frame");
     if (!has_diag)
       return false;
     printf("atlas_missing_ok diag=1 status=1\n");
@@ -1374,14 +1374,14 @@ static bool check_missing_png(Studio *s, int step, char **args) {
   if (step == 0)
     return studio_open_project(s, args[2]);
   if (step == 1) {
-    if (!SDL_strstr(s->app.status, "eksik"))
+    if (!SDL_strstr(s->app.status, "missing"))
       return false;
     /* diagnose_scene oynatma geçişinde (MT_ECMD_TOGGLE_PLAY) çalışır. */
     return studio_test_key(SDLK_SPACE);
   }
   if (step == 2) {
-    if (!has_diag_substr(s, "Eksik animasyon karesi") &&
-        !has_diag_substr(s, "Bozuk animasyon karesi"))
+    if (!has_diag_substr(s, "Missing animation frame") &&
+        !has_diag_substr(s, "Broken animation frame"))
       return false;
     printf("sprite_anim_missing_ok diag=1 status=1\n");
     return true;
@@ -1441,8 +1441,8 @@ static bool check_empty_clip(Studio *s, int step, char **args) {
   }
   case 8: {
     printf("sprite_anim_empty_ok count=0 saved=1 play_safe=1 diag=%d\n",
-           has_diag_substr(s, "Boş animasyon klibi") ? 1 : 0);
-    return has_diag_substr(s, "Boş animasyon klibi");
+           has_diag_substr(s, "Empty animation clip") ? 1 : 0);
+    return has_diag_substr(s, "Empty animation clip");
   }
   default:
     return false;

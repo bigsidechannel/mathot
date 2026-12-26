@@ -127,18 +127,18 @@ static bool full_path(const Studio *s, const char *rel, char *out, size_t cap) {
 
 static void add_file(Studio *s, const char *file, const char *src) {
   if (s->count >= LIB_MAX) {
-    studio_status(s, "Kütüphane sınırına ulaşıldı.");
+    studio_status(s, "Asset library limit reached.");
     return;
   }
   Media m = {.audio = extension(file, ".wav")};
   if (!m.audio && !extension(file, ".png")) {
-    studio_status(s, "PNG veya WAV dosyası seçin.");
+    studio_status(s, "Select a PNG or WAV file.");
     return;
   }
   if (SDL_snprintf(m.path, sizeof(m.path), "assets/%s", file) >=
           (int)sizeof(m.path) ||
       SDL_strpbrk(file, "|\r\n") != NULL) {
-    studio_status(s, "Dosya adı uygun değil.");
+    studio_status(s, "Invalid file name.");
     return;
   }
   const char *base = file;
@@ -150,20 +150,20 @@ static void add_file(Studio *s, const char *file, const char *src) {
   if (dot)
     *dot = '\0';
   if (studio_find(s, m.path)) {
-    studio_status(s, "Bu ad zaten kullanılıyor.");
+    studio_status(s, "Asset name is already in use.");
     return;
   }
   char dst[1280];
   char dir[1280];
   if (!full_path(s, m.path, dst, sizeof(dst)) ||
       !full_path(s, "assets", dir, sizeof(dir))) {
-    studio_status(s, "Dosya yolu çok uzun.");
+    studio_status(s, "Asset path is too long.");
     return;
   }
   m.broken = !decode(s, &m, src ? src : dst);
   if (src) {
     if (m.broken) {
-      studio_status(s, "Dosya çözülemedi.");
+      studio_status(s, "Failed to decode file.");
       return;
     }
     SDL_PathInfo info;
@@ -171,14 +171,14 @@ static void add_file(Studio *s, const char *file, const char *src) {
         !SDL_CopyFile(src, dst)) {
       if (m.texture.id)
         mt_texture_release(s->renderer, m.texture);
-      studio_status(s, "Dosya kopyalanamadı. Adı veya klasörü kontrol edin.");
+      studio_status(s, "Failed to copy file. Check name or folder.");
       return;
     }
     s->filter = 0;
     s->offset = s->count;
     if (!m.audio && !m.broken)
       s->selected_asset = s->count;
-    studio_status(s, "Dosya assets klasörüne eklendi.");
+    studio_status(s, "Asset added to assets folder.");
   }
   s->media[s->count++] = m;
 }
@@ -304,7 +304,7 @@ bool studio_load(Studio *s) {
   if (!ok)
     return false;
   const char *files[] = {"player", "pine", "ground", "goal", "ledge", "box"};
-  const char *names[] = {"Robot", "Çam", "Ada", "Kristal", "Kaya", "Sandık"};
+  const char *names[] = {"Robot", "Pine", "Island", "Crystal", "Rock", "Crate"};
   for (int i = 0; i < 6; ++i) {
     Media *m = &s->media[s->count++];
     SDL_snprintf(m->path, sizeof(m->path), "sprites/%s.png", files[i]);

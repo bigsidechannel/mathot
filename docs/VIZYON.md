@@ -64,10 +64,13 @@ teslimini bir araya getirir. İlk ölçü, yeni kullanıcının iki sahneli
 4. **Dağıt ve ölç.** Temiz kurulum, ilk kullanıcı denemesi, hatalar ve
    ölçülen gecikmeler sonraki yatırımı belirler.
 
-Görsel kalite her adımın parçasıdır. Denetim keşfedilebilir mi, Türkçe
-metin okunuyor mu, odak ve hata görünür mü, dar ekranda iş tamamlanıyor mu?
-[Çalışma alanı](../examples/studio/README.md) karşılaştırma için örnek sunar.
-Yeni bir panel eklemek ancak kullanıcı işlemini iyileştiriyorsa önceliklidir.
+Görsel kalite her adımın parçasıdır. Denetim keşfedilebilir mi, standart
+İngilizce editör arayüzü ile kullanıcı UTF-8/Türkçe içeriği net okunuyor
+mu, odak ve hata görünür mü, dar ekranda iş tamamlanıyor mu?
+[Obsidian Dark tasarım sistemi](UI_TASARIM_SISTEMI.md) ve
+[çalışma alanı](../examples/studio/README.md) görsel ölçütleri ve
+örnekleri sunar. Yeni bir panel eklemek ancak kullanıcı işlemini
+iyileştiriyorsa önceliklidir.
 
 ## Karar sınırları
 

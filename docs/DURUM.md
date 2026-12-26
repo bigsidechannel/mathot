@@ -4,22 +4,22 @@
 
 ## Sıradaki iş
 
-[#147 · Atlas ve kararlı kare kimlikleri (Faz 2)](https://github.com/bigsidechannel/mathot/issues/147)
-yerel uygulaması ve kabul testleri tamamlandı; CI henüz bekliyor,
-`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır. Önceki faz
-`#146` (uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`, ilk CI
-`51979774222` `7/8` yalnız `clang-format` sürüm farkı, son CI
-`51980151076` `8/8` geçti) kapatıldı.
+[#148 · Profesyonel 2D editör arayüzü: Obsidian Dark tasarım sistemi](https://github.com/bigsidechannel/mathot/issues/148)
+Adım 1 yerel uygulaması ve kabul testleri tamamlandı; CI bekliyor, `VERSION` `1.42.0` yayımlanmamış birikim olarak kalır.
+Önceki faz `#147` (`81d5e08`, CI `52016720604` `8/8` geçti) uzak depoda
+kapatıldı; `#146` (uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`, son CI
+`51980151076` `8/8`) kapalıdır. Adım 2 ve Adım 3 kapsamı (üst araç
+çubuğu, panel yerleşimi, Outliner/Inspector ve içerik çekmecesi yeniden
+yapılandırması) ayrı teslimler olarak planlanır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#146 tamamlandı (#145 kullanıcı
+ana takip olarak açıktır. #95, #97–#147 tamamlandı (#145 kullanıcı
 **Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141 `fd526ec` CI
-`51975432038` `8/8` geçti ve #141–#146 uzak depoda kapalı). Vizyon
+`51975432038` `8/8` geçti ve #141–#147 uzak depoda kapalı). Vizyon
 `c136794` CI `51976269777` `8/8` geçti ve senkron temiz. `#138`,
-`#141–#144` ve `#146` birikimi henüz yayımlanmadı; sürüm
-[politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim olarak
-kalır (`#146` geriye uyumlu özellik olarak `CHANGELOG.md`
-**Yayımlanmamış** altındadır).
+`#141–#144`, `#146`, `#147` ve `#148` Adım 1 birikimi henüz yayımlanmadı;
+sürüm [politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim
+olarak kalır.
 [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. 26 Aralık 2026 [vizyon kararıyla](VIZYON.md)
@@ -31,7 +31,49 @@ haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktı
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
 
+## Obsidian Dark tasarım sistemi (Adım 1) · [#148](https://github.com/bigsidechannel/mathot/issues/148)
+
+27 Aralık 2026 kullanıcı onayı ve `#143` üzerine yeni kapsam olarak
+merkezi C23 `StudioTheme` tasarım sistemi
+([theme.h](../examples/studio/theme.h),
+[theme.c](../examples/studio/theme.c),
+[UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)) uygulandı:
+
+- Tüm editör UI renkleri tek merkezi `StudioTheme` yapısına alındı
+  (`background #0E1014`, `panel #16191F`, `surface #1F242C`,
+  `hover #29303B`, `border #2E3542`, `separator #232934`,
+  `text #E6EAF0`, `secondary #9AA4B2`, `muted #636D7E`,
+  `focus #2D7FF9` + yumuşak ton + `2 px` sol çizgi, `Play #2EA043`,
+  `Pause #D29922`, `Stop #D94A4A`, `X #E05252`, `Y #4BB543`,
+  `Rotation #4C8BF5`). Oyun sahnesi çizim renkleri ve oynatma temizleme
+  rengi `mathot-player` eşliği için korundu.
+- `4/8/12 px` boşluk ölçeği, `4 px` düğme/girdi ve `6 px` kart/kapsül
+  köşe yarıçapları, `16/14 px` tutarlı çizgi ikonları, sabit rakam
+  genişlikli sağa hizalı sayısal biçimlendirme (`label_numeric`),
+  `2 px` odak halkası ve `default / hover / active / disabled` bileşen
+  durumları [view.c](../examples/studio/view.c) içinde uygulandı.
+- Tüm editör UI metinleri İngilizce sözlüğe (`File`, `Edit`, `View`,
+  `Tools`, `Help`, `Outliner`, `Inspector`, `Transform`, `Position`,
+  `Scale`, `Rotation`, `Sprite`, `Animation`, `Rules`,
+  `Content Drawer`, `Console`, `Play`, `Pause`, `Stop`, `Snap`, `Grid`)
+  taşındı; kullanıcı verisi, UTF-8 Türkçe karakter çizimi ve dosya
+  biçimleri korundu. Kısayol etiketleri yalnız açılır menülerin sağında
+  ve alt tooltip alanında gösterilir; kırpılmış sabit metin ve anlamsız
+  kısaltmalar (`A.Bağla`, `Sol F9`, `K`) kaldırıldı.
+- Tema ve taşmasızlık doğrulaması için
+  [theme_test.c](../examples/studio/theme_test.c) (`--test-theme`,
+  `--test-theme-compact`) eklendi; `--test-shell` / `--test-shell-compact`
+  ve mevcut stüdyo testleri İngilizce durum/tanı metinlerine uyarlandı.
+  Fedora NVIDIA RTX 5070 Laptop, X11 ve sanal ses ile iki boyutta
+  `THEME_TEST_OK` ve `SHELL_TEST_OK`, `clipped=0`, 44/44 CTest,
+  raf (iki ölçek), erişim, panel, kural, koruma, efekt, düzen, Atlas ve
+  PNG animasyon testleri geçti. Oyuncu eşliği `state_diff=0 PAE=257`.
+  İki boyutta önce/sonra görseli incelendi; ikinci viewport şeridi ve
+  alt yardımcı düğmeler sonraki adımlarda taşınacak. CI bekliyor.
+
 ## Atlas ve kararlı kare kimlikleri · [#147](https://github.com/bigsidechannel/mathot/issues/147)
+
+`#147` (`81d5e08`, CI `52016720604` `8/8` geçti) uzak depoda kapatıldı.
 
 `#145` **Seçenek 3** kapsamında Faz 2 olarak
 [atlas.c](../examples/studio/atlas.c) eklendi (`STUDIO_ATLAS_MAX=16`,

@@ -158,8 +158,8 @@ bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
     const int errs = studio_prefab_sync(s);
     if (errs != 2 || s->diag_count < 2 || s->diags[0].node_id != 10 ||
         s->diags[1].node_id != 11 ||
-        !SDL_strstr(s->diags[0].message, "Kopuk prefab") ||
-        !SDL_strstr(s->diags[1].message, "Prefab dongusu"))
+        !SDL_strstr(s->diags[0].message, "Broken prefab") ||
+        !SDL_strstr(s->diags[1].message, "Prefab cycle"))
       return false;
     printf("prefab_build_ok errs=%d diag0=%llu diag1=%llu\n", errs,
            (unsigned long long)s->diags[0].node_id,

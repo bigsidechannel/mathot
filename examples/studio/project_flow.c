@@ -158,7 +158,7 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
     s->export_base_override[0] = '\0';
     (void)SDL_RemovePath(empty_base);
     if (!preserved || SDL_GetPathInfo(stage_path, NULL) ||
-        !SDL_strstr(s->app.status, "eksik"))
+        !SDL_strstr(s->app.status, "missing"))
       return false;
     puts("export_game_ok files=6 guard=preserved");
     fflush(stdout);
@@ -413,7 +413,7 @@ bool studio_check_duplicate(Studio *s, int step, char **args, bool reload) {
           s->app.scene.nodes[0].id == s->app.scene.nodes[1].id ||
           SDL_strcmp(s->app.scene.nodes[0].asset,
                      s->app.scene.nodes[1].asset) != 0 ||
-          !SDL_strstr(s->app.scene.nodes[1].name, "kopya"))
+          !SDL_strstr(s->app.scene.nodes[1].name, "Copy"))
         return false;
       puts("duplicate_reopen_ok nodes=2 unique_id=1 asset_match=1");
       fflush(stdout);
@@ -436,7 +436,7 @@ bool studio_check_duplicate(Studio *s, int step, char **args, bool reload) {
     if (a->id == b->id || SDL_strcmp(a->asset, b->asset) != 0 ||
         fabsf((b->transform.translation.x - a->transform.translation.x) -
               0.35f) > 0.01f ||
-        !SDL_strstr(b->name, "kopya"))
+        !SDL_strstr(b->name, "Copy"))
       return false;
     return studio_test_key(SDLK_Z);
   }
@@ -1155,7 +1155,7 @@ bool studio_check_rule_trace_ui(Studio *s, int step) {
     for (int i = 0; i < s->rule_trace_count; ++i) {
       if (SDL_strstr(s->rule_trace[i].text, "#1 x:"))
         has_move = true;
-      if (SDL_strstr(s->rule_trace[i].text, "#2 puan:0->10"))
+      if (SDL_strstr(s->rule_trace[i].text, "#2 score:0->10"))
         has_score = true;
     }
     if (!has_move || !has_score)
@@ -1252,7 +1252,7 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
     case 12:
       if (s->filter != 3 || s->diag_count <= 0 ||
           s->diags[s->diag_count - 1].node_id != s->app.scene.nodes[0].id ||
-          SDL_strstr(s->diags[s->diag_count - 1].message, "Kopuk prefab:") ==
+          SDL_strstr(s->diags[s->diag_count - 1].message, "Broken prefab:") ==
               NULL)
         return false;
       return studio_test_click(s, DIAG_JUMP, s->diag_count - 1);

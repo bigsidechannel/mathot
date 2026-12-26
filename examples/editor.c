@@ -76,7 +76,7 @@ static void frame_selection(Studio *s) {
   s->app.camera.position =
       (MtVec2){(min_x + max_x) * 0.5f, (min_y + max_y) * 0.5f};
   s->app.camera.zoom = zoom;
-  studio_status(s, "Kamera seçime odaklandı (F tüm sahneyi gösterir).");
+  studio_status(s, "Camera framed on selection.");
 }
 
 static void load_prefab_refs_for_scene(Studio *s, const char *scene_full,
@@ -116,13 +116,13 @@ static bool initial_scene(Studio *s) {
     const char *name;
     int asset;
     float x, y, w, h;
-  } nodes[] = {{"Çamlar", 1, -5.6f, .43f, 2.8f, 4.2f},
-               {"Uzak çam", 1, 5.55f, 1.58f, 1.7f, 2.7f},
-               {"Ana ada", 2, -3.75f, -2.58f, 7.7f, 2.9f},
-               {"Üst geçit", 4, 4.65f, -.62f, 4.9f, 2.45f},
-               {"Sandık", 5, -4.48f, -.95f, 1.12f, 1.12f},
-               {"Kristal", 3, 3.95f, 1.31f, 1.48f, 1.86f},
-               {"Gezgin", 0, -1.97f, -.61f, 1.56f, 1.64f}};
+  } nodes[] = {{"Pines", 1, -5.6f, .43f, 2.8f, 4.2f},
+               {"Far Pine", 1, 5.55f, 1.58f, 1.7f, 2.7f},
+               {"Main Island", 2, -3.75f, -2.58f, 7.7f, 2.9f},
+               {"Overpass", 4, 4.65f, -.62f, 4.9f, 2.45f},
+               {"Crate", 5, -4.48f, -.95f, 1.12f, 1.12f},
+               {"Crystal", 3, 3.95f, 1.31f, 1.48f, 1.86f},
+               {"Explorer", 0, -1.97f, -.61f, 1.56f, 1.64f}};
   for (size_t i = 0; i < SDL_arraysize(nodes); ++i) {
     MtEditorNode n = {.id = i + 1,
                       .visible = true,
@@ -143,13 +143,13 @@ static bool initial_scene(Studio *s) {
   frame_scene(s);
   mark_clean(s);
   studio_status(
-      s, "Gün batımı   ·   Nesneyi taşıyın veya raftan bir görsel sürükleyin.");
+      s, "Sample scene  ·  Drag objects or drop sprites from Content Drawer.");
   return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
 }
 
 static void record(Studio *s) {
   if (mt_editor_history_push(s->app.history, &s->app.scene, 0) != MT_SUCCESS)
-    studio_status(s, "İşlem geçmişe eklenemedi.");
+    studio_status(s, "Failed to record action in history.");
   else if (s->has_project)
     (void)studio_autosave_write(s);
 }
@@ -161,7 +161,7 @@ static void update_title(Studio *s) {
   if (s->has_project)
     SDL_snprintf(title, sizeof(title), "mathot   ·   %s", s->project.name);
   else
-    SDL_strlcpy(title, "mathot   ·   2D Editör", sizeof(title));
+    SDL_strlcpy(title, "mathot   ·   2D Editor", sizeof(title));
   SDL_SetWindowTitle(s->window, title);
 }
 
@@ -170,7 +170,7 @@ static const char *dir_basename(const char *path) {
   for (const char *p = path; *p; ++p)
     if ((*p == '/' || *p == '\\') && p[1] != '\0')
       base = p + 1;
-  return base[0] ? base : "Yeni Proje";
+  return base[0] ? base : "New Project";
 }
 
 static bool ends_with_mtproj(const char *path) {
@@ -236,11 +236,11 @@ static bool load_settings(Studio *s, const char *path,
   studio_anim_bank_clear(bank);
   *fx = studio_default_effects;
   if (studio_anim_bank_load(timeline, bank, path) < 0) {
-    studio_status(s, "Animasyon dosyası okunamadı. Mevcut çalışma korundu.");
+    studio_status(s, "Failed to read animation file. Existing work kept.");
     return false;
   }
   if (studio_fx_load(fx, path) < 0) {
-    studio_status(s, "Efekt dosyası okunamadı. Mevcut çalışma korundu.");
+    studio_status(s, "Failed to read effects file. Existing work kept.");
     return false;
   }
   return true;
@@ -256,15 +256,14 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   const MtResult res = mt_editor_project_create(
       (MtProjectCreateSpec){.directory = dir, .name = proj_name}, &proj);
   if (res != MT_SUCCESS) {
-    studio_status(
-        s, "Yeni proje oluşturulamadı. Boş bir klasör seçin; mevcut çalışma "
-           "korundu.");
+    studio_status(s, "Failed to create project. Choose an empty folder; "
+                     "existing work kept.");
     return false;
   }
   char scene_full[1024];
   if (SDL_snprintf(scene_full, sizeof(scene_full), "%s/%s", dir,
                    proj.main_scene) >= (int)sizeof(scene_full)) {
-    studio_status(s, "Proje yolu çok uzun; mevcut çalışma korundu.");
+    studio_status(s, "Project path is too long; existing work kept.");
     return false;
   }
   MtEditorScene empty = {0};
@@ -275,7 +274,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
       mt_editor_history_push(hist, &empty, 0) != MT_SUCCESS) {
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&empty);
-    studio_status(s, "Boş sahne diske yazılamadı; mevcut çalışma korundu.");
+    studio_status(s, "Failed to write empty scene; existing work kept.");
     return false;
   }
   MtEditorApp *a = &s->app;
@@ -310,7 +309,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   mark_clean(s);
   s->has_recovery = false;
   update_title(s);
-  studio_status(s, "Boş proje oluşturuldu.");
+  studio_status(s, "Empty project created.");
   return true;
 }
 
@@ -361,7 +360,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   if (SDL_GetPathInfo(scene_full, NULL)) {
     if (mt_editor_scene_load(scene_full, &loaded) != MT_SUCCESS) {
       mt_editor_scene_free(&loaded);
-      studio_status(s, "Sahne dosyası bozuk. Mevcut çalışma korundu.");
+      studio_status(s, "Corrupt scene file. Existing work kept.");
       return false;
     }
   }
@@ -377,8 +376,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   if (studio_tiles_load(&next_tiles, scene_full) < 0) {
     SDL_free(bank);
     mt_editor_scene_free(&loaded);
-    studio_status(
-        s, "Desteklenmeyen veya bozuk karo dosyası. Mevcut çalışma korundu.");
+    studio_status(s, "Unsupported or corrupt tile file. Existing work kept.");
     return false;
   }
   StudioRule next_rules[STUDIO_RULES_MAX] = {0};
@@ -387,8 +385,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
                         &next_rule_count) < 0) {
     SDL_free(bank);
     mt_editor_scene_free(&loaded);
-    studio_status(
-        s, "Desteklenmeyen veya bozuk kural dosyası. Mevcut çalışma korundu.");
+    studio_status(s, "Unsupported or corrupt rules file. Existing work kept.");
     return false;
   }
   MtEditorHistory *hist = NULL;
@@ -397,7 +394,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
     SDL_free(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
-    studio_status(s, "Geçmiş başlatılamadı. Mevcut çalışma korundu.");
+    studio_status(s, "Failed to initialize history. Existing work kept.");
     return false;
   }
   MtEditorApp *a = &s->app;
@@ -437,8 +434,8 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   s->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
   studio_status(s, s->has_recovery
-                       ? "Sahne açıldı. Otomatik kayıt kurtarma mevcut."
-                       : "Sahne açıldı.");
+                       ? "Scene opened. Autosave recovery available."
+                       : "Scene opened.");
   return true;
 }
 
@@ -456,7 +453,7 @@ static bool create_project_scene(Studio *s) {
     }
   }
   if (!found) {
-    studio_status(s, "Yeni sahne adı oluşturulamadı.");
+    studio_status(s, "Could not generate a new scene name.");
     return false;
   }
   MtEditorScene empty = {0};
@@ -464,10 +461,10 @@ static bool create_project_scene(Studio *s) {
   const bool ok = mt_editor_scene_save(&empty, candidate) == MT_SUCCESS;
   mt_editor_scene_free(&empty);
   if (!ok || !open_project_scene(s, candidate)) {
-    studio_status(s, "Yeni sahne oluşturulamadı. Mevcut çalışma korundu.");
+    studio_status(s, "Failed to create new scene. Existing work kept.");
     return false;
   }
-  studio_status(s, "Yeni sahne oluşturuldu.");
+  studio_status(s, "New scene created.");
   return true;
 }
 
@@ -489,18 +486,18 @@ bool studio_open_project(Studio *s, const char *path) {
     return false;
   char dir[1024];
   if (!resolve_project_dir(path, dir, sizeof(dir))) {
-    studio_status(s, "Proje dosyası açılamadı. Mevcut çalışma korundu.");
+    studio_status(s, "Failed to open project file. Existing work kept.");
     return false;
   }
   MtEditorProject proj = {0};
   if (mt_editor_project_open(dir, &proj) != MT_SUCCESS) {
-    studio_status(s, "Geçersiz veya eksik proje. Mevcut çalışma korundu.");
+    studio_status(s, "Invalid or missing project. Existing work kept.");
     return false;
   }
   char scene_full[1024];
   if (SDL_snprintf(scene_full, sizeof(scene_full), "%s/%s", dir,
                    proj.main_scene) >= (int)sizeof(scene_full)) {
-    studio_status(s, "Sahne yolu çok uzun. Mevcut çalışma korundu.");
+    studio_status(s, "Scene path is too long. Existing work kept.");
     return false;
   }
   MtEditorScene loaded = {0};
@@ -508,7 +505,7 @@ bool studio_open_project(Studio *s, const char *path) {
   if (SDL_GetPathInfo(scene_full, NULL)) {
     if (mt_editor_scene_load(scene_full, &loaded) != MT_SUCCESS) {
       mt_editor_scene_free(&loaded);
-      studio_status(s, "Sahne dosyası bozuk. Mevcut çalışma korundu.");
+      studio_status(s, "Corrupt scene file. Existing work kept.");
       return false;
     }
   }
@@ -524,8 +521,7 @@ bool studio_open_project(Studio *s, const char *path) {
   if (studio_tiles_load(&next_tiles, scene_full) < 0) {
     SDL_free(bank);
     mt_editor_scene_free(&loaded);
-    studio_status(
-        s, "Desteklenmeyen veya bozuk karo dosyası. Mevcut çalışma korundu.");
+    studio_status(s, "Unsupported or corrupt tile file. Existing work kept.");
     return false;
   }
   StudioRule next_rules[STUDIO_RULES_MAX] = {0};
@@ -534,8 +530,7 @@ bool studio_open_project(Studio *s, const char *path) {
                         &next_rule_count) < 0) {
     SDL_free(bank);
     mt_editor_scene_free(&loaded);
-    studio_status(
-        s, "Desteklenmeyen veya bozuk kural dosyası. Mevcut çalışma korundu.");
+    studio_status(s, "Unsupported or corrupt rules file. Existing work kept.");
     return false;
   }
   MtEditorHistory *hist = NULL;
@@ -544,7 +539,7 @@ bool studio_open_project(Studio *s, const char *path) {
     SDL_free(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
-    studio_status(s, "Geçmiş başlatılamadı. Mevcut çalışma korundu.");
+    studio_status(s, "Failed to initialize history. Existing work kept.");
     return false;
   }
   MtEditorApp *a = &s->app;
@@ -589,8 +584,8 @@ bool studio_open_project(Studio *s, const char *path) {
   s->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
   studio_status(s, s->has_recovery
-                       ? "Proje açıldı. Otomatik kayıt kurtarma mevcut."
-                       : "Proje açıldı.");
+                       ? "Project opened. Autosave recovery available."
+                       : "Project opened.");
   bool missing_visual = false;
   for (size_t i = 0; i < a->scene.count; ++i) {
     if (!studio_find(s, a->scene.nodes[i].asset)) {
@@ -625,8 +620,9 @@ bool studio_open_project(Studio *s, const char *path) {
     }
   }
   if (missing_visual)
-    studio_status(s,
-                  "Proje açıldı, eksik görsel var. Raftan yeni görsel atayın.");
+    studio_status(
+        s,
+        "Project opened with missing sprite(s). Assign from Content Drawer.");
   return true;
 }
 
@@ -688,31 +684,28 @@ static bool tile_paint_cell(Studio *s, MtVec2 world_pos) {
 static bool save_current(Studio *s) {
   const char *target = s->has_project ? s->scene_path : s->app.save_path;
   if (!s->has_project && !s->opened && SDL_GetPathInfo(target, NULL)) {
-    studio_status(
-        s,
-        "Kayıt zaten var. Önce L ile açın veya dosyayı başka klasöre taşıyın.");
+    studio_status(s, "Scene file already exists. Load it first or move it to "
+                     "another folder.");
     return false;
   }
   const StudioSaveStatus st = studio_save_bundle(s, target);
   if (st == STUDIO_SAVE_ROLLBACK_FAILED) {
-    studio_status(s, "Sahne kaydedilemedi ve geri alma tamamlanamadı. "
-                     "Kurtarılabilir yedek (.bak) kopyalar korundu.");
+    studio_status(s, "Failed to save scene and rollback could not complete. "
+                     "Recoverable backup (.bak) copies kept.");
     return false;
   }
   if (st != STUDIO_SAVE_OK) {
     studio_status(
         s, s->has_project
-               ? "Proje sahnesi kaydedilemedi. Önceki kayıt ve düzenleme "
-                 "korundu."
-               : "Sahne kaydedilemedi. Önceki kayıt ve düzenleme korundu.");
+               ? "Failed to save project scene. Previous save and edits kept."
+               : "Failed to save scene. Previous save and edits kept.");
     return false;
   }
   s->opened = true;
   mark_clean(s);
   if (s->has_project)
     studio_autosave_discard(s);
-  studio_status(s, s->has_project ? "Proje sahnesi kaydedildi."
-                                  : "Sahne kaydedildi.");
+  studio_status(s, s->has_project ? "Project scene saved." : "Scene saved.");
   return true;
 }
 
@@ -731,15 +724,15 @@ static bool load_current(Studio *s) {
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, s->app.save_path) < 0) {
     SDL_free(bank);
-    studio_status(s, "Karo dosyası okunamadı. Mevcut çalışma korundu.");
+    studio_status(s, "Failed to read tile file. Existing work kept.");
     return false;
   }
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
     SDL_free(bank);
-    studio_status(
-        s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
+    studio_status(s, "Operation failed. Check scene file and permissions.");
     return false;
   }
+  studio_status(s, "Scene loaded from disk.");
   s->opened = true;
   s->row = 0;
   apply_settings(s, &timeline, bank, fx);
@@ -753,8 +746,8 @@ static bool load_current(Studio *s) {
   mark_clean(s);
   for (size_t i = 0; i < s->app.scene.count; ++i)
     if (!studio_find(s, s->app.scene.nodes[i].asset))
-      studio_status(
-          s, "Eksik görsel var. Nesneyi seçip raftan yeni görsel atayın.");
+      studio_status(s, "Missing sprite found. Select object and assign from "
+                       "Content Drawer.");
   return true;
 }
 
@@ -780,7 +773,7 @@ static void execute_pending(Studio *s) {
     else {
       SDL_ShowOpenFolderDialog(on_dialog_path, (void *)(intptr_t)1, s->window,
                                s->has_project ? s->project_dir : NULL, false);
-      studio_status(s, "Yeni boş proje için boş bir klasör seçin.");
+      studio_status(s, "Select an empty folder for the new project.");
     }
     break;
   case PENDING_OPEN_PROJECT:
@@ -788,11 +781,11 @@ static void execute_pending(Studio *s) {
       studio_open_project(s, path);
     else {
       static const SDL_DialogFileFilter filters[] = {
-          {"mathot Projesi", "mtproj"}};
+          {"mathot Project", "mtproj"}};
       SDL_ShowOpenFileDialog(on_dialog_path, (void *)(intptr_t)2, s->window,
                              filters, 1, s->has_project ? s->project_dir : NULL,
                              false);
-      studio_status(s, "Açılacak project.mtproj dosyasını seçin.");
+      studio_status(s, "Select a project.mtproj file to open.");
     }
     break;
   case PENDING_NEW_SCENE:
@@ -817,8 +810,7 @@ static void request_guard(Studio *s, PendingAction act, const char *path,
     execute_pending(s);
     return;
   }
-  studio_status(
-      s, "Kaydedilmemiş değişiklikler var. Kaydet, Vazgeç veya İptal seçin.");
+  studio_status(s, "Unsaved changes. Choose Save, Discard, or Cancel.");
 }
 
 static bool preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);
@@ -847,32 +839,32 @@ static void diagnose_rules(Studio *s) {
     char msg[128];
     if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
         r->effect < SR_ACT_MOVE || r->effect > SR_ACT_ADD_SCORE) {
-      SDL_snprintf(msg, sizeof(msg), "Kural #%d · Geçersiz kural türü", i + 1);
+      SDL_snprintf(msg, sizeof(msg), "Rule #%d · Invalid rule type", i + 1);
       push_diag(s, r->source_id, msg);
       continue;
     }
     if (r->source_id != 0 && !find_node_by_id(&s->app.scene, r->source_id)) {
-      SDL_snprintf(msg, sizeof(msg), "Kural #%d · Kopuk kaynak nesne #%llu",
+      SDL_snprintf(msg, sizeof(msg), "Rule #%d · Broken source object #%llu",
                    i + 1, (unsigned long long)r->source_id);
       push_diag(s, 0, msg);
     }
     if (r->trigger == SR_TRIG_COLLIDE &&
         !find_node_by_id(&s->app.scene, r->target_id)) {
-      SDL_snprintf(msg, sizeof(msg), "Kural #%d · Kopuk hedef nesne #%llu",
+      SDL_snprintf(msg, sizeof(msg), "Rule #%d · Broken target object #%llu",
                    i + 1, (unsigned long long)r->target_id);
       push_diag(s, r->source_id, msg);
     }
     if (r->effect == SR_ACT_PLAY_AUDIO) {
       Media *m = studio_find(s, r->payload);
       if (!m || !m->audio || m->broken) {
-        SDL_snprintf(msg, sizeof(msg), "Kural #%d · Kopuk ses varlığı: %s",
+        SDL_snprintf(msg, sizeof(msg), "Rule #%d · Broken audio asset: %s",
                      i + 1, r->payload);
         push_diag(s, r->source_id, msg);
       }
     }
     if (r->trigger == SR_TRIG_TIMER && r->interval_ms == 0) {
       SDL_snprintf(msg, sizeof(msg),
-                   "Kural #%d · Sıfır süreli sonsuz döngü reddedildi", i + 1);
+                   "Rule #%d · Zero-duration infinite loop rejected", i + 1);
       push_diag(s, r->source_id, msg);
     }
   }
@@ -884,13 +876,13 @@ static void diagnose_anim(Studio *s) {
     const MtEditorNode *node = find_node_by_id(&s->app.scene, clip->node_id);
     char msg[128];
     if (!node) {
-      SDL_snprintf(msg, sizeof(msg), "Animasyon klibi · Kopuk nesne #%llu",
+      SDL_snprintf(msg, sizeof(msg), "Animation clip · Broken object #%llu",
                    (unsigned long long)clip->node_id);
       push_diag(s, 0, msg);
       continue;
     }
     if (clip->count == 0) {
-      SDL_snprintf(msg, sizeof(msg), "#%llu %s · Boş animasyon klibi",
+      SDL_snprintf(msg, sizeof(msg), "#%llu %s · Empty animation clip",
                    (unsigned long long)node->id, node->name);
       push_diag(s, node->id, msg);
       continue;
@@ -901,12 +893,12 @@ static void diagnose_anim(Studio *s) {
         Media *m = studio_find(s, src->data.png.path);
         if (!m) {
           SDL_snprintf(
-              msg, sizeof(msg), "#%llu %s · Eksik animasyon karesi: %s",
+              msg, sizeof(msg), "#%llu %s · Missing animation frame: %s",
               (unsigned long long)node->id, node->name, src->data.png.path);
           push_diag(s, node->id, msg);
         } else if (m->broken || m->audio || !m->texture.id) {
           SDL_snprintf(
-              msg, sizeof(msg), "#%llu %s · Bozuk animasyon karesi: %s",
+              msg, sizeof(msg), "#%llu %s · Broken animation frame: %s",
               (unsigned long long)node->id, node->name, src->data.png.path);
           push_diag(s, node->id, msg);
         }
@@ -914,18 +906,19 @@ static void diagnose_anim(Studio *s) {
         const StudioAtlas *at =
             studio_atlas_find(s, src->data.atlas.atlas_path);
         if (!at) {
-          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Eksik atlas: %s",
+          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Missing atlas: %s",
                        (unsigned long long)node->id, node->name,
                        src->data.atlas.atlas_path);
           push_diag(s, node->id, msg);
         } else if (at->broken) {
-          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Bozuk atlas (%s): %s",
+          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Broken atlas (%s): %s",
                        (unsigned long long)node->id, node->name, at->name,
-                       at->error[0] ? at->error : "geçersiz biçim");
+                       at->error[0] ? at->error : "invalid format");
           push_diag(s, node->id, msg);
         } else if (!studio_atlas_find_frame(s, src->data.atlas.atlas_path,
                                             src->data.atlas.frame_id)) {
-          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Eksik atlas karesi: %s#%s",
+          SDL_snprintf(msg, sizeof(msg),
+                       "#%llu %s · Missing atlas frame: %s#%s",
                        (unsigned long long)node->id, node->name, at->name,
                        src->data.atlas.frame_id);
           push_diag(s, node->id, msg);
@@ -945,8 +938,9 @@ static void diagnose_anim(Studio *s) {
     }
     if (!already) {
       char msg[128];
-      SDL_snprintf(msg, sizeof(msg), "Bozuk atlas (%s): %s", s->atlases[i].name,
-                   s->atlases[i].error[0] ? s->atlases[i].error : "geçersiz");
+      SDL_snprintf(msg, sizeof(msg), "Broken atlas (%s): %s",
+                   s->atlases[i].name,
+                   s->atlases[i].error[0] ? s->atlases[i].error : "invalid");
       push_diag(s, 0, msg);
     }
   }
@@ -960,11 +954,11 @@ static void diagnose_scene(Studio *s) {
     if (n->asset[0] != '\0') {
       Media *m = studio_find(s, n->asset);
       if (!m) {
-        SDL_snprintf(msg, sizeof(msg), "#%llu %s · Eksik doku: %s",
+        SDL_snprintf(msg, sizeof(msg), "#%llu %s · Missing sprite: %s",
                      (unsigned long long)n->id, n->name, n->asset);
         push_diag(s, n->id, msg);
       } else if (m->broken) {
-        SDL_snprintf(msg, sizeof(msg), "#%llu %s · Bozuk varlık: %s",
+        SDL_snprintf(msg, sizeof(msg), "#%llu %s · Broken asset: %s",
                      (unsigned long long)n->id, n->name, n->asset);
         push_diag(s, n->id, msg);
       }
@@ -973,7 +967,7 @@ static void diagnose_scene(Studio *s) {
     if (!isfinite(t.translation.x) || !isfinite(t.translation.y) ||
         !isfinite(t.scale.x) || !isfinite(t.scale.y) || !isfinite(t.radians) ||
         fabsf(t.scale.x) < 0.05f || fabsf(t.scale.y) < 0.05f) {
-      SDL_snprintf(msg, sizeof(msg), "#%llu %s · Geçersiz dönüşüm verisi",
+      SDL_snprintf(msg, sizeof(msg), "#%llu %s · Invalid transform data",
                    (unsigned long long)n->id, n->name);
       push_diag(s, n->id, msg);
     }
@@ -988,14 +982,14 @@ static void command(Studio *s, MtEditorCmd cmd) {
     --s->tile_hist_cursor;
     s->tiles = s->tile_hist[s->tile_hist_cursor - 1];
     studio_tiles_sync(s);
-    studio_status(s, "Karo işlemi geri alındı.");
+    studio_status(s, "Undid tile edit.");
     return;
   }
   if (cmd == MT_ECMD_REDO && s->app.tool != MT_ETOOL_SELECT &&
       s->tile_hist_cursor < s->tile_hist_count) {
     s->tiles = s->tile_hist[s->tile_hist_cursor++];
     studio_tiles_sync(s);
-    studio_status(s, "Karo işlemi yinelendi.");
+    studio_status(s, "Redid tile edit.");
     return;
   }
   if (cmd == MT_ECMD_SAVE_SCENE) {
@@ -1046,9 +1040,43 @@ static void command(Studio *s, MtEditorCmd cmd) {
     }
   }
   if (mt_editor_app_command(&s->app, cmd) != MT_SUCCESS) {
-    studio_status(
-        s, "İşlem başarısız. Sahne dosyasını ve yazma iznini kontrol edin.");
+    studio_status(s, "Operation failed. Check scene file and permissions.");
     return;
+  }
+  switch (cmd) {
+  case MT_ECMD_ADD_NODE:
+    studio_status(s, "Object added.");
+    break;
+  case MT_ECMD_DELETE_NODE:
+    studio_status(s, "Selected object deleted.");
+    break;
+  case MT_ECMD_UNDO:
+    studio_status(s, "Undid last action.");
+    break;
+  case MT_ECMD_REDO:
+    studio_status(s, "Redid action.");
+    break;
+  case MT_ECMD_TOGGLE_SNAP:
+    studio_status(s, s->app.grid_snap ? "Grid snap enabled."
+                                      : "Grid snap disabled.");
+    break;
+  case MT_ECMD_TOGGLE_PLAY:
+    studio_status(s, s->app.playing ? "Preview started." : "Preview stopped.");
+    break;
+  case MT_ECMD_ADD_RULE:
+    studio_status(s, "Score rule added.");
+    break;
+  case MT_ECMD_EXPORT_MANIFEST:
+    studio_status(s, "Asset manifest exported.");
+    break;
+  case MT_ECMD_ZOOM_IN:
+    studio_status(s, "Zoomed in.");
+    break;
+  case MT_ECMD_ZOOM_OUT:
+    studio_status(s, "Zoomed out.");
+    break;
+  default:
+    break;
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing)
     studio_anim_runtime_start(s);
@@ -1057,7 +1085,7 @@ static void command(Studio *s, MtEditorCmd cmd) {
     s->offset = 0;
     char note[128];
     SDL_snprintf(note, sizeof(note),
-                 "Önizlemede %d tanı uyarısı var. Günlükten nesneye gidin.",
+                 "Preview has %d diagnostic warning(s). Check Diagnostics.",
                  s->diag_count);
     studio_status(s, note);
   }
@@ -1133,16 +1161,16 @@ static void finish_edit(Studio *s, bool commit) {
         SDL_strlcpy(n->name, s->input, sizeof(n->name));
         mark_prefab_override(s, n->id, PREFAB_OVR_NAME);
         record(s);
-        studio_status(s, "Nesne adı güncellendi.");
+        studio_status(s, "Object name updated.");
       } else {
-        studio_status(s, "Geçersiz ad. Önceki ad korundu.");
+        studio_status(s, "Invalid name. Previous name kept.");
       }
     } else {
       float value = 0.0f;
       if (!parse_number(s->input, &value)) {
-        studio_status(s, "Geçersiz sayı. Önceki değer korundu.");
+        studio_status(s, "Invalid number. Previous value kept.");
       } else if ((s->edit_field == 2 || s->edit_field == 3) && value < 0.1f) {
-        studio_status(s, "Ölçek en az 0.10 olmalı. Önceki değer korundu.");
+        studio_status(s, "Scale must be at least 0.10. Previous value kept.");
       } else {
         if (s->edit_field == 4)
           value *= 0.017453293f;
@@ -1150,7 +1178,7 @@ static void finish_edit(Studio *s, bool commit) {
         if (s->edit_field == 2 || s->edit_field == 3)
           mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
         record(s);
-        studio_status(s, "Özellik güncellendi.");
+        studio_status(s, "Property updated.");
       }
     }
   }
@@ -1162,11 +1190,11 @@ static void finish_edit(Studio *s, bool commit) {
 static void add_contact_rule(Studio *s, StudioEffect effect) {
   const MtEditorNode *source = selection(s);
   if (!source) {
-    studio_status(s, "Temas kuralı için önce bir nesne seçin.");
+    studio_status(s, "Select an object before adding a collide rule.");
     return;
   }
   if (s->studio_rule_count >= STUDIO_RULES_MAX) {
-    studio_status(s, "Proje kuralı sınırına ulaşıldı.");
+    studio_status(s, "Project rule limit reached.");
     return;
   }
   const MtEditorNode *target = NULL;
@@ -1177,7 +1205,7 @@ static void add_contact_rule(Studio *s, StudioEffect effect) {
     }
   }
   if (!target) {
-    studio_status(s, "Temas hedefi için sahneye ikinci bir nesne ekleyin.");
+    studio_status(s, "Add a second object to the scene as collide target.");
     return;
   }
   StudioRule rule = {.trigger = SR_TRIG_COLLIDE,
@@ -1192,15 +1220,17 @@ static void add_contact_rule(Studio *s, StudioEffect effect) {
       }
     }
     if (!rule.payload[0]) {
-      studio_status(s, "Temas sesi için önce bir WAV dosyası ekleyin.");
+      studio_status(s, "Add a WAV asset before creating a hit audio rule.");
       return;
     }
   }
   s->studio_rules[s->studio_rule_count++] = rule;
   s->offset = s->studio_rule_count;
-  SDL_snprintf(s->app.status, sizeof(s->app.status), "%s · %s ile temasta %s",
-               source->name, target->name,
-               effect == SR_ACT_ADD_SCORE ? "+10 puan" : "ses çal");
+  char msg[160];
+  SDL_snprintf(msg, sizeof(msg), "%s · on collide with %s: %s", source->name,
+               target->name,
+               effect == SR_ACT_ADD_SCORE ? "+10 score" : "play audio");
+  studio_status(s, msg);
 }
 
 static void rule_hist_push(Studio *s) {
@@ -1217,14 +1247,14 @@ static void rule_hist_push(Studio *s) {
 
 static void rule_undo(Studio *s) {
   if (s->rule_hist_count <= 0) {
-    studio_status(s, "Geri alınacak kural değişikliği yok.");
+    studio_status(s, "No rule changes to undo.");
     return;
   }
   const RuleSnap *snap = &s->rule_hist[--s->rule_hist_count];
   s->studio_rule_count = snap->count;
   for (int k = 0; k < snap->count; ++k)
     s->studio_rules[k] = snap->items[k];
-  studio_status(s, "Kural değişikliği geri alındı.");
+  studio_status(s, "Undid rule change.");
 }
 
 static void adjust_rule(Studio *s, int index, bool increase) {
@@ -1234,24 +1264,27 @@ static void adjust_rule(Studio *s, int index, bool increase) {
   if (rule->trigger == SR_TRIG_INPUT && rule->effect == SR_ACT_MOVE) {
     const float next = rule->speed + (increase ? 1.0f : -1.0f);
     if (!isfinite(next) || next <= 0 || next == rule->speed) {
-      studio_status(s, "Hız bu yönde 1 birim/sn değiştirilemez.");
+      studio_status(s, "Cannot adjust speed by 1 u/s in this direction.");
       return;
     }
     rule_hist_push(s);
     rule->speed = next;
-    SDL_snprintf(s->app.status, sizeof(s->app.status),
-                 "Hareket hızı %.1f birim/sn", (double)next);
+    char msg[96];
+    SDL_snprintf(msg, sizeof(msg), "Move speed: %.1f u/s", (double)next);
+    studio_status(s, msg);
   } else if (rule->trigger == SR_TRIG_TIMER &&
              rule->effect == SR_ACT_SWITCH_SCENE) {
     const uint32_t ms = rule->interval_ms;
     if (increase ? ms > UINT32_MAX - 100 : ms <= 100) {
-      studio_status(s, "Süre bu yönde 100 ms değiştirilemez.");
+      studio_status(s, "Cannot adjust interval by 100 ms in this direction.");
       return;
     }
     rule_hist_push(s);
     rule->interval_ms = increase ? ms + 100 : ms - 100;
-    SDL_snprintf(s->app.status, sizeof(s->app.status),
-                 "Sahne geçiş süresi %u ms", rule->interval_ms);
+    char msg[96];
+    SDL_snprintf(msg, sizeof(msg), "Scene switch interval: %u ms",
+                 rule->interval_ms);
+    studio_status(s, msg);
   }
 }
 
@@ -1274,12 +1307,13 @@ static void cycle_rule_source(Studio *s, int index) {
         (rule->trigger != SR_TRIG_COLLIDE || n->id != rule->target_id)) {
       rule_hist_push(s);
       rule->source_id = n->id;
-      SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural kaynağı: %s",
-                   n->name);
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Rule source: %s", n->name);
+      studio_status(s, msg);
       return;
     }
   }
-  studio_status(s, "Başka kaynak nesne yok.");
+  studio_status(s, "No other source object available.");
 }
 
 static void cycle_rule_target(Studio *s, int index) {
@@ -1300,12 +1334,13 @@ static void cycle_rule_target(Studio *s, int index) {
     if (n->id != rule->source_id && n->id != rule->target_id) {
       rule_hist_push(s);
       rule->target_id = n->id;
-      SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural hedefi: %s",
-                   n->name);
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Rule target: %s", n->name);
+      studio_status(s, msg);
       return;
     }
   }
-  studio_status(s, "Başka hedef nesne yok.");
+  studio_status(s, "No other target object available.");
 }
 
 static void cycle_rule_audio(Studio *s, int index) {
@@ -1325,12 +1360,13 @@ static void cycle_rule_audio(Studio *s, int index) {
         SDL_strcmp(s->media[cand].path, rule->payload) != 0) {
       rule_hist_push(s);
       SDL_strlcpy(rule->payload, s->media[cand].path, sizeof(rule->payload));
-      SDL_snprintf(s->app.status, sizeof(s->app.status), "Kural sesi: %s",
-                   s->media[cand].name);
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Rule audio: %s", s->media[cand].name);
+      studio_status(s, msg);
       return;
     }
   }
-  studio_status(s, "Başka WAV dosyası yok.");
+  studio_status(s, "No other WAV asset available.");
 }
 
 static void cycle_rule_scene(Studio *s, int index) {
@@ -1340,7 +1376,7 @@ static void cycle_rule_scene(Studio *s, int index) {
   if (rule->effect != SR_ACT_SWITCH_SCENE)
     return;
   if (!s->has_project || s->project_scene_count < 1) {
-    studio_status(s, "Başka sahne yok.");
+    studio_status(s, "No other scene available.");
     return;
   }
   char opts[17][MT_SCENE_ASSET_PATH_MAX];
@@ -1352,7 +1388,7 @@ static void cycle_rule_scene(Studio *s, int index) {
     ++opt_count;
   }
   if (opt_count < 2) {
-    studio_status(s, "Başka sahne yok.");
+    studio_status(s, "No other scene available.");
     return;
   }
   int cur = -1;
@@ -1362,9 +1398,11 @@ static void cycle_rule_scene(Studio *s, int index) {
   const int next = (cur + 1) % opt_count;
   rule_hist_push(s);
   SDL_strlcpy(rule->payload, opts[next], sizeof(rule->payload));
-  SDL_snprintf(s->app.status, sizeof(s->app.status), "Hedef sahne: %s",
-               SDL_strcmp(rule->payload, "restart") == 0 ? "Yeniden başlat"
+  char msg[160];
+  SDL_snprintf(msg, sizeof(msg), "Target scene: %s",
+               SDL_strcmp(rule->payload, "restart") == 0 ? "Restart"
                                                          : rule->payload);
+  studio_status(s, msg);
 }
 
 static void delete_rule(Studio *s, int index) {
@@ -1374,16 +1412,16 @@ static void delete_rule(Studio *s, int index) {
   for (int j = index; j + 1 < s->studio_rule_count; ++j)
     s->studio_rules[j] = s->studio_rules[j + 1];
   --s->studio_rule_count;
-  studio_status(s, "Kural satırı silindi.");
+  studio_status(s, "Rule deleted.");
 }
 
 static void duplicate_selected(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında nesne çoğaltılamaz.");
+    studio_status(s, "Cannot duplicate objects while playing.");
     return;
   }
   if (s->app.selected >= s->app.scene.count) {
-    studio_status(s, "Çoğaltmak için önce bir nesne seçin.");
+    studio_status(s, "Select an object to duplicate.");
     return;
   }
   uint64_t new_id = s->app.next_id ? s->app.next_id : 1;
@@ -1400,31 +1438,31 @@ static void duplicate_selected(Studio *s) {
   copy.transform.translation.y -= 0.25f;
   char base[MT_SCENE_NODE_NAME_MAX];
   SDL_strlcpy(base, copy.name, sizeof(base));
-  const size_t max_base = sizeof(copy.name) - 7;
+  const size_t max_base = sizeof(copy.name) - 6;
   if (SDL_strlen(base) > max_base)
     base[max_base] = '\0';
-  SDL_snprintf(copy.name, sizeof(copy.name), "%s kopya", base);
+  SDL_snprintf(copy.name, sizeof(copy.name), "%s Copy", base);
   if (mt_editor_scene_add(&s->app.scene, copy) != MT_SUCCESS) {
-    studio_status(s, "Nesne çoğaltılamadı.");
+    studio_status(s, "Failed to duplicate object.");
     return;
   }
   s->app.next_id = new_id == UINT64_MAX ? 1 : new_id + 1;
   s->app.selected = s->app.scene.count - 1U;
   s->row = SDL_max(0, (int)s->app.scene.count - 1);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  studio_status(s, "Nesne çoğaltıldı (Ctrl+D).");
+  studio_status(s, "Object duplicated.");
 }
 
 static void reorder_selected(Studio *s, int delta) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında çizim sırası değiştirilemez.");
+    studio_status(s, "Cannot reorder objects while playing.");
     return;
   }
   if (s->app.selected >= s->app.scene.count)
     return;
   const int dst = (int)s->app.selected + delta;
   if (dst < 0 || dst >= (int)s->app.scene.count) {
-    studio_status(s, "Nesne zaten sınırda.");
+    studio_status(s, "Object is already at draw order limit.");
     return;
   }
   MtEditorNode tmp = s->app.scene.nodes[s->app.selected];
@@ -1432,13 +1470,13 @@ static void reorder_selected(Studio *s, int delta) {
   s->app.scene.nodes[dst] = tmp;
   s->app.selected = (size_t)dst;
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  studio_status(s, delta < 0 ? "Nesne bir adım arkaya alındı (Alt+Yukarı)."
-                             : "Nesne bir adım öne alındı (Alt+Aşağı).");
+  studio_status(s,
+                delta < 0 ? "Moved object backward." : "Moved object forward.");
 }
 
 static void toggle_selected_visible(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında görünürlük değiştirilemez.");
+    studio_status(s, "Cannot change visibility while playing.");
     return;
   }
   if (s->multi_sel_count > 1) {
@@ -1463,8 +1501,7 @@ static void toggle_selected_visible(Studio *s) {
     record(s);
     char msg[96];
     SDL_snprintf(msg, sizeof(msg),
-                 next_vis ? "%d nesne gösterildi (H)."
-                          : "%d nesne gizlendi (H).",
+                 next_vis ? "%d objects shown." : "%d objects hidden.",
                  affected);
     studio_status(s, msg);
     return;
@@ -1474,57 +1511,57 @@ static void toggle_selected_visible(Studio *s) {
     return;
   n->visible = !n->visible;
   record(s);
-  studio_status(s,
-                n->visible ? "Nesne gösterildi (H)." : "Nesne gizlendi (H).");
+  studio_status(s, n->visible ? "Object shown." : "Object hidden.");
 }
 
 static void rotate_selected_step(Studio *s, float deg) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında nesne döndürülemez.");
+    studio_status(s, "Cannot rotate objects while playing.");
     return;
   }
   MtEditorNode *n = selection(s);
   if (!n)
     return;
   if (studio_is_locked(s, n->id)) {
-    studio_status(s, "Kilitli nesne döndürülemez.");
+    studio_status(s, "Cannot rotate locked object.");
     return;
   }
   n->transform.radians += deg * (3.14159265f / 180.0f);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  SDL_snprintf(s->app.status, sizeof(s->app.status),
-               "Nesne döndürüldü (%.0f°).",
+  char msg[96];
+  SDL_snprintf(msg, sizeof(msg), "Object rotated (%.0f°).",
                (double)(n->transform.radians * (180.0f / 3.14159265f)));
+  studio_status(s, msg);
 }
 
 static void reset_selected_transform(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında dönüşüm sıfırlanamaz.");
+    studio_status(s, "Cannot reset transform while playing.");
     return;
   }
   MtEditorNode *n = selection(s);
   if (!n)
     return;
   if (studio_is_locked(s, n->id)) {
-    studio_status(s, "Kilitli nesne sıfırlanamaz.");
+    studio_status(s, "Cannot reset locked object.");
     return;
   }
   if (fabsf(n->transform.radians) < 1e-5f &&
       fabsf(n->transform.scale.x - 1.0f) < 1e-5f &&
       fabsf(n->transform.scale.y - 1.0f) < 1e-5f) {
-    studio_status(s, "Dönüş ve ölçek zaten varsayılan.");
+    studio_status(s, "Rotation and scale are already default.");
     return;
   }
   n->transform.radians = 0.0f;
   n->transform.scale = (MtVec2){1.0f, 1.0f};
   mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  studio_status(s, "Dönüş ve ölçek sıfırlandı (0).");
+  studio_status(s, "Rotation and scale reset.");
 }
 
 static void rebind_selected_asset(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında görsel yeniden bağlanamaz.");
+    studio_status(s, "Cannot rebind sprite while playing.");
     return;
   }
   MtEditorNode *n = selection(s);
@@ -1546,14 +1583,15 @@ static void rebind_selected_asset(Studio *s) {
     }
   }
   if (!pick) {
-    studio_status(s, "Bağlanacak geçerli görsel bulunamadı.");
+    studio_status(s, "No valid sprite available to rebind.");
     return;
   }
   SDL_strlcpy(n->asset, pick->path, sizeof(n->asset));
   mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  SDL_snprintf(s->app.status, sizeof(s->app.status),
-               "Görsel yeniden bağlandı: %s", pick->path);
+  char msg[192];
+  SDL_snprintf(msg, sizeof(msg), "Sprite rebound: %s", pick->path);
+  studio_status(s, msg);
 }
 
 static void prune_multi_sel(Studio *s) {
@@ -1591,14 +1629,15 @@ static void toggle_select_index(Studio *s, size_t idx) {
     }
   }
   if (s->multi_sel_count > 1) {
-    SDL_snprintf(s->app.status, sizeof(s->app.status), "%d nesne seçili.",
-                 s->multi_sel_count);
+    char msg[64];
+    SDL_snprintf(msg, sizeof(msg), "%d objects selected.", s->multi_sel_count);
+    studio_status(s, msg);
   }
 }
 
 static void select_all_visible(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında tüm nesneler seçilemez.");
+    studio_status(s, "Cannot select all objects while playing.");
     return;
   }
   studio_sel_clear(s);
@@ -1618,20 +1657,21 @@ static void select_all_visible(Studio *s) {
        !studio_is_selected(s, s->app.scene.nodes[s->app.selected].id))) {
     s->app.selected = first;
   }
-  SDL_snprintf(s->app.status, sizeof(s->app.status),
-               "%d nesne seçildi (Ctrl+A).", s->multi_sel_count);
+  char msg[64];
+  SDL_snprintf(msg, sizeof(msg), "%d objects selected.", s->multi_sel_count);
+  studio_status(s, msg);
 }
 
 static void nudge_selected(Studio *s, float dx, float dy) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında nesne taşınamaz.");
+    studio_status(s, "Cannot move objects while playing.");
     return;
   }
   const float step = s->app.grid_snap ? s->app.grid_size : 0.25f;
   const MtVec2 delta = {dx * step, dy * step};
   if (s->multi_sel_count > 1) {
     if (studio_move_selected(s, delta))
-      studio_status(s, "Seçili nesneler taşındı.");
+      studio_status(s, "Selected objects moved.");
     return;
   }
   MtEditorNode *n = selection(s);
@@ -1640,17 +1680,17 @@ static void nudge_selected(Studio *s, float dx, float dy) {
   n->transform.translation.x += delta.x;
   n->transform.translation.y += delta.y;
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  studio_status(s, "Nesne taşındı.");
+  studio_status(s, "Object moved.");
 }
 
 static void delete_selected_nodes(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında nesne silinemez.");
+    studio_status(s, "Cannot delete objects while playing.");
     return;
   }
   if (s->multi_sel_count <= 1) {
     if (selection(s) && studio_is_locked(s, selection(s)->id)) {
-      studio_status(s, "Kilitli nesne silinemez.");
+      studio_status(s, "Cannot delete locked object.");
       return;
     }
     command(s, MT_ECMD_DELETE_NODE);
@@ -1684,13 +1724,14 @@ static void delete_selected_nodes(Studio *s) {
   studio_sel_clear(s);
   s->app.selected = sc->count > 0 ? 0 : SIZE_MAX;
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  SDL_snprintf(s->app.status, sizeof(s->app.status), "%d nesne silindi.",
-               removed);
+  char msg[64];
+  SDL_snprintf(msg, sizeof(msg), "%d objects deleted.", removed);
+  studio_status(s, msg);
 }
 
 static void toggle_node_lock(Studio *s, size_t idx) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında kilit değiştirilemez.");
+    studio_status(s, "Cannot change lock while playing.");
     return;
   }
   if (idx >= s->app.scene.count)
@@ -1700,13 +1741,12 @@ static void toggle_node_lock(Studio *s, size_t idx) {
   studio_set_locked(s, id, next);
   if (next)
     prune_multi_sel(s);
-  studio_status(s, next ? "Nesne kilitlendi (Ctrl+L)."
-                        : "Nesne kilidi açıldı (Ctrl+L).");
+  studio_status(s, next ? "Object locked." : "Object unlocked.");
 }
 
 static void lock_selected_nodes(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında kilit değiştirilemez.");
+    studio_status(s, "Cannot change lock while playing.");
     return;
   }
   if (s->multi_sel_count > 1) {
@@ -1717,7 +1757,7 @@ static void lock_selected_nodes(Studio *s) {
     }
     prune_multi_sel(s);
     char msg[96];
-    SDL_snprintf(msg, sizeof(msg), "%d nesne kilitlendi (Ctrl+L).", count);
+    SDL_snprintf(msg, sizeof(msg), "%d objects locked.", count);
     studio_status(s, msg);
     return;
   }
@@ -1726,16 +1766,16 @@ static void lock_selected_nodes(Studio *s) {
 
 static void save_selected_prefab(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında prefab kaydedilemez.");
+    studio_status(s, "Cannot save prefab while playing.");
     return;
   }
   if (!s->has_project || !s->project_dir[0]) {
-    studio_status(s, "Prefab için önce bir proje açın.");
+    studio_status(s, "Open a project before saving prefabs.");
     return;
   }
   const MtEditorNode *n = selection(s);
   if (!n) {
-    studio_status(s, "Prefab kaydetmek için bir nesne seçin.");
+    studio_status(s, "Select an object to save as prefab.");
     return;
   }
   char pdir[1100];
@@ -1771,21 +1811,22 @@ static void save_selected_prefab(Studio *s) {
   SDL_strlcpy(pf.name, n->name, sizeof(pf.name));
   SDL_strlcpy(pf.asset, n->asset, sizeof(pf.asset));
   if (!studio_prefab_save(&pf, full)) {
-    studio_status(s, "Prefab kaydedilemedi.");
+    studio_status(s, "Failed to save prefab.");
     return;
   }
   SDL_strlcpy(s->last_prefab_path, rel, sizeof(s->last_prefab_path));
-  SDL_snprintf(s->app.status, sizeof(s->app.status), "Prefab kaydedildi: %s",
-               rel);
+  char msg[192];
+  SDL_snprintf(msg, sizeof(msg), "Prefab saved: %s", rel);
+  studio_status(s, msg);
 }
 
 static void place_last_prefab(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında prefab eklenemez.");
+    studio_status(s, "Cannot place prefab while playing.");
     return;
   }
   if (!s->has_project || !s->project_dir[0] || !s->last_prefab_path[0]) {
-    studio_status(s, "Önce bir nesneyi Prefab olarak kaydedin (Ctrl+P).");
+    studio_status(s, "Save an object as a Prefab first.");
     return;
   }
   char full[1200];
@@ -1794,7 +1835,7 @@ static void place_last_prefab(Studio *s) {
     return;
   StudioPrefab pf = {0};
   if (!studio_prefab_load(&pf, full)) {
-    studio_status(s, "Prefab dosyası okunamadı.");
+    studio_status(s, "Failed to read prefab file.");
     return;
   }
   MtEditorNode node = {
@@ -1805,7 +1846,7 @@ static void place_last_prefab(Studio *s) {
   SDL_strlcpy(node.name, pf.name, sizeof(node.name));
   SDL_strlcpy(node.asset, pf.asset, sizeof(node.asset));
   if (mt_editor_scene_add(&s->app.scene, node) != MT_SUCCESS) {
-    studio_status(s, "Prefab nesnesi eklenemedi.");
+    studio_status(s, "Failed to place prefab object.");
     return;
   }
   ++s->app.next_id;
@@ -1819,21 +1860,22 @@ static void place_last_prefab(Studio *s) {
                 sizeof(ref->prefab_path));
   }
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  SDL_snprintf(s->app.status, sizeof(s->app.status), "Prefab yerleştirildi: %s",
-               pf.name);
+  char msg[160];
+  SDL_snprintf(msg, sizeof(msg), "Prefab placed: %s", pf.name);
+  studio_status(s, msg);
 }
 
 static void sync_prefabs_cmd(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında prefab yayılamaz.");
+    studio_status(s, "Cannot sync prefabs while playing.");
     return;
   }
   if (!s->has_project || !s->project_dir[0]) {
-    studio_status(s, "Prefab yaymak için önce bir proje açın.");
+    studio_status(s, "Open a project before syncing prefabs.");
     return;
   }
   if (s->prefab_ref_count <= 0) {
-    studio_status(s, "Sahnede bağlı prefab örneği yok.");
+    studio_status(s, "No linked prefab instances in scene.");
     return;
   }
   const uint64_t before = studio_edit_hash(s);
@@ -1842,17 +1884,18 @@ static void sync_prefabs_cmd(Studio *s) {
     (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
   if (errs > 0) {
     s->filter = 3;
-    SDL_snprintf(s->app.status, sizeof(s->app.status),
-                 "Prefab yayımında %d hata oluştu (Tanı sekmesine bakın).",
-                 errs);
+    char msg[128];
+    SDL_snprintf(msg, sizeof(msg),
+                 "Prefab sync found %d error(s). Check Diagnostics.", errs);
+    studio_status(s, msg);
   } else {
-    studio_status(s, "Prefab değişiklikleri sahneye yayıldı.");
+    studio_status(s, "Prefab changes synced to scene.");
   }
 }
 
 static void reset_prefab_cmd(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında prefab sıfırlanamaz.");
+    studio_status(s, "Cannot reset prefab while playing.");
     return;
   }
   if (!s->has_project || !s->project_dir[0])
@@ -1868,7 +1911,7 @@ static void reset_prefab_cmd(Studio *s) {
     }
   }
   if (!ref) {
-    studio_status(s, "Seçili nesne bir Prefab'a bağlı değil.");
+    studio_status(s, "Selected object is not linked to a Prefab.");
     return;
   }
   char full[1200];
@@ -1877,10 +1920,10 @@ static void reset_prefab_cmd(Studio *s) {
                    ref->prefab_path) >= (int)sizeof(full) ||
       !studio_prefab_load(&pf, full)) {
     char msg[128];
-    SDL_snprintf(msg, sizeof(msg), "Kopuk prefab: %s", ref->prefab_path);
+    SDL_snprintf(msg, sizeof(msg), "Broken prefab: %s", ref->prefab_path);
     push_diag(s, n->id, msg);
     s->filter = 3;
-    studio_status(s, "Kaynak prefab okunamadı; mevcut nesne korundu.");
+    studio_status(s, "Failed to read source prefab; object kept.");
     return;
   }
   SDL_strlcpy(n->name, pf.name, sizeof(n->name));
@@ -1888,12 +1931,12 @@ static void reset_prefab_cmd(Studio *s) {
   n->transform.scale = pf.scale;
   ref->override_mask = 0;
   record(s);
-  studio_status(s, "Nesne kaynak Prefab değerlerine sıfırlandı.");
+  studio_status(s, "Object reset to source Prefab values.");
 }
 
 static void detach_prefab_cmd(Studio *s) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında prefab bağlantısı ayrılamaz.");
+    studio_status(s, "Cannot detach prefab while playing.");
     return;
   }
   MtEditorNode *n = selection(s);
@@ -1904,11 +1947,11 @@ static void detach_prefab_cmd(Studio *s) {
       for (int j = i + 1; j < s->prefab_ref_count; ++j)
         s->prefab_refs[j - 1] = s->prefab_refs[j];
       --s->prefab_ref_count;
-      studio_status(s, "Nesne Prefab bağlantısından ayrıldı.");
+      studio_status(s, "Object detached from Prefab.");
       return;
     }
   }
-  studio_status(s, "Seçili nesne bir Prefab'a bağlı değil.");
+  studio_status(s, "Selected object is not linked to a Prefab.");
 }
 
 static void step_grid_size(Studio *s, int dir) {
@@ -1925,29 +1968,28 @@ static void step_grid_size(Studio *s, int dir) {
   const int next = best + dir < 0 ? 0 : (best + dir > 3 ? 3 : best + dir);
   s->app.grid_size = kGridSizes[next];
   char msg[96];
-  SDL_snprintf(msg, sizeof(msg),
-               "Izgara adımı: %.2f birim ([ / ] ile değiştir).",
+  SDL_snprintf(msg, sizeof(msg), "Grid step: %.2f units.",
                (double)s->app.grid_size);
   studio_status(s, msg);
 }
 
 static void align_selected_cmd(Studio *s, int mode) {
   if (s->app.playing) {
-    studio_status(s, "Oynatma sırasında hizalama yapılamaz.");
+    studio_status(s, "Cannot align objects while playing.");
     return;
   }
   if (s->multi_sel_count < 2) {
-    studio_status(s, "Hizalamak için en az 2 nesne seçin.");
+    studio_status(s, "Select at least 2 objects to align.");
     return;
   }
   if (studio_align_selected(s, mode)) {
     static const char *const kAlignMsgs[6] = {
-        "Seçili nesneler sola hizalandı (Alt+L).",
-        "Seçili nesneler üste hizalandı (Alt+T).",
-        "Seçili nesneler sağa hizalandı (Alt+R).",
-        "Seçili nesneler alta hizalandı (Alt+B).",
-        "Seçili nesneler yatay merkeze hizalandı (Alt+H).",
-        "Seçili nesneler dikey merkeze hizalandı (Alt+V)."};
+        "Aligned selected objects left.",
+        "Aligned selected objects top.",
+        "Aligned selected objects right.",
+        "Aligned selected objects bottom.",
+        "Aligned selected objects horizontally.",
+        "Aligned selected objects vertically."};
     if (s->has_project)
       (void)studio_autosave_write(s);
     if (mode >= 0 && mode < 6)
@@ -1962,7 +2004,7 @@ static void move_rule_up(Studio *s, int index) {
   const StudioRule tmp = s->studio_rules[index - 1];
   s->studio_rules[index - 1] = s->studio_rules[index];
   s->studio_rules[index] = tmp;
-  studio_status(s, "Kural satırı yukarı taşındı.");
+  studio_status(s, "Moved rule up.");
 }
 
 static void move_rule_down(Studio *s, int index) {
@@ -1972,38 +2014,41 @@ static void move_rule_down(Studio *s, int index) {
   const StudioRule tmp = s->studio_rules[index + 1];
   s->studio_rules[index + 1] = s->studio_rules[index];
   s->studio_rules[index] = tmp;
-  studio_status(s, "Kural satırı aşağı taşındı.");
+  studio_status(s, "Moved rule down.");
 }
 
 static void toggle_shell_panel(Studio *s, int which) {
   switch (which) {
+  case 1:
+    s->show_perf_hud = !s->show_perf_hud;
+    studio_status(s, s->show_perf_hud ? "Performance HUD shown."
+                                      : "Performance HUD hidden.");
+    break;
   case 8:
     studio_layout_reset(s);
     s->show_log = false;
     if (s->layout_cfg_path[0])
       (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, "Panel düzeni varsayılana sıfırlandı.");
+    studio_status(s, "Layout reset to default.");
     break;
   case 9:
     s->hide_left = !s->hide_left;
     studio_apply_layout(s);
     if (s->layout_cfg_path[0])
       (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_left ? "Sol panel gizlendi (F9)."
-                                  : "Sol panel gösterildi (F9).");
+    studio_status(s, s->hide_left ? "Outliner hidden." : "Outliner shown.");
     break;
   case 10:
     s->hide_right = !s->hide_right;
     studio_apply_layout(s);
     if (s->layout_cfg_path[0])
       (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_right ? "Sağ panel gizlendi (F10)."
-                                   : "Sağ panel gösterildi (F10).");
+    studio_status(s, s->hide_right ? "Inspector hidden." : "Inspector shown.");
     break;
   case 11:
     if (s->show_log && !s->hide_bottom) {
       s->show_log = false;
-      studio_status(s, "Alt panel içeriğe döndü (F11).");
+      studio_status(s, "Switched bottom panel to Content Drawer.");
       break;
     }
     s->hide_bottom = !s->hide_bottom;
@@ -2012,17 +2057,16 @@ static void toggle_shell_panel(Studio *s, int which) {
     studio_apply_layout(s);
     if (s->layout_cfg_path[0])
       (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_bottom ? "Alt panel gizlendi (F11)."
-                                    : "Alt panel gösterildi (F11).");
+    studio_status(s, s->hide_bottom ? "Content Drawer hidden."
+                                    : "Content Drawer shown.");
     break;
   case 12:
     s->swap_sides = !s->swap_sides;
     studio_apply_layout(s);
     if (s->layout_cfg_path[0])
       (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->swap_sides
-                         ? "Sol ve sağ paneller takas edildi (F12)."
-                         : "Panel yerleşimi varsayılana döndü (F12).");
+    studio_status(s, s->swap_sides ? "Swapped Outliner and Inspector sides."
+                                   : "Restored default panel sides.");
     break;
   default:
     break;
@@ -2039,8 +2083,15 @@ static void toggle_shell_log(Studio *s) {
   } else {
     s->show_log = !s->show_log;
   }
-  studio_status(s,
-                s->show_log ? "Günlük açıldı (F7)." : "Günlük kapatıldı (F7).");
+  studio_status(s, s->show_log ? "Console opened." : "Console closed.");
+}
+
+static void set_studio_tool(Studio *s, MtEditorTool tool) {
+  mt_editor_app_set_tool(&s->app, tool);
+  static const char *const kToolMsgs[3] = {
+      "Tool: Select / Move.", "Tool: Tile Brush.", "Tool: Collision Brush."};
+  if ((int)tool >= 0 && (int)tool < 3)
+    studio_status(s, kToolMsgs[(int)tool]);
 }
 
 static void activate(Studio *s, Hit h) {
@@ -2054,27 +2105,34 @@ static void activate(Studio *s, Hit h) {
       h.action != PROMPT_DISCARD && h.action != PROMPT_CANCEL &&
       h.action != SHELL_MENU && h.action != SHELL_PANEL &&
       h.action != SHELL_LOG && h.action != SHELL_SPEED &&
-      h.action != SHELL_GIZMO)
+      h.action != SHELL_GIZMO && h.action != SHELL_HELP)
     return;
   switch (h.action) {
   case COMMAND:
     command(s, (MtEditorCmd)i);
     break;
   case TOOL:
-    mt_editor_app_set_tool(a, (MtEditorTool)i);
+    set_studio_tool(s, (MtEditorTool)i);
     break;
   case CENTER:
     frame_scene(s);
     break;
   case GRID:
     s->grid = !s->grid;
+    studio_status(s, s->grid ? "Grid shown." : "Grid hidden.");
     break;
   case BACKDROP:
     s->sky = !s->sky;
+    studio_status(s, s->sky ? "Backdrop shown." : "Backdrop hidden.");
     break;
   case FILTER:
     s->filter = i;
     s->offset = 0;
+    if (s->hide_bottom || s->show_log) {
+      s->hide_bottom = false;
+      s->show_log = false;
+      studio_apply_layout(s);
+    }
     break;
   case BROWSER_PREV:
     --s->offset;
@@ -2091,9 +2149,9 @@ static void activate(Studio *s, Hit h) {
         s->picking_parent = false;
         if (mt_editor_scene_reparent(&a->scene, spec) == MT_SUCCESS) {
           record(s);
-          studio_status(s, "Üst nesne güncellendi.");
+          studio_status(s, "Parent updated.");
         } else {
-          studio_status(s, "Üst nesne reddedildi: döngü veya geçersiz seçim.");
+          studio_status(s, "Parent rejected: cycle or invalid selection.");
         }
       } else if (SDL_GetModState() & SDL_KMOD_SHIFT) {
         toggle_select_index(s, (size_t)i);
@@ -2133,17 +2191,15 @@ static void activate(Studio *s, Hit h) {
       SDL_strlcpy(s->input, selection(s)->name, sizeof(s->input));
       s->edit_field = -1;
       s->editing = SDL_StartTextInput(s->window);
-      studio_status(s,
-                    "Adı düzenleyin. Enter ile onaylayın, Esc ile iptal edin.");
+      studio_status(s, "Edit name. Press Enter to confirm or Esc to cancel.");
     }
     break;
   case PARENT_PICK:
     if (selection(s)) {
       s->picking_parent = !s->picking_parent;
       studio_status(s, s->picking_parent
-                           ? "Sahne ağacından üst nesneyi seçin. Esc ile "
-                             "iptal edin."
-                           : "Üst nesne seçimi iptal edildi.");
+                           ? "Pick parent object in Outliner. Esc to cancel."
+                           : "Parent selection cancelled.");
     }
     break;
   case PARENT_CLEAR:
@@ -2153,7 +2209,7 @@ static void activate(Studio *s, Hit h) {
                                    .new_parent_id = 0};
       if (mt_editor_scene_reparent(&a->scene, spec) == MT_SUCCESS) {
         record(s);
-        studio_status(s, "Üst nesne Kök yapıldı.");
+        studio_status(s, "Parent set to Root.");
       }
     }
     break;
@@ -2164,7 +2220,7 @@ static void activate(Studio *s, Hit h) {
       s->dragged_field = false;
       s->start_x = s->mouse.x;
       s->start_value = *property(selection(s), i);
-      studio_status(s, "Yazmak için bırakın veya değer için yatay sürükleyin.");
+      studio_status(s, "Release to type or drag horizontally to scrub.");
     }
     break;
   case PROJECT_NEW:
@@ -2192,7 +2248,7 @@ static void activate(Studio *s, Hit h) {
     s->pending = PENDING_NONE;
     s->pending_path[0] = '\0';
     s->pending_name[0] = '\0';
-    studio_status(s, "İşlem iptal edildi. Düzenleme açık.");
+    studio_status(s, "Action cancelled. Editing remains open.");
     break;
   case RECOVERY_APPLY:
     if (!a->playing && s->has_recovery) {
@@ -2201,32 +2257,30 @@ static void activate(Studio *s, Hit h) {
         s->editing = false;
         s->picking_parent = false;
         if (mt_editor_history_push(a->history, &a->scene, 0) != MT_SUCCESS)
-          studio_status(s,
-                        "Otomatik kayıt kurtarıldı ancak geçmişe eklenemedi.");
-        else
           studio_status(
-              s, "Otomatik kayıt kurtarıldı. Kaydetmek için S'ye basın.");
+              s, "Autosave recovered but could not be added to history.");
+        else
+          studio_status(s, "Autosave recovered. Save scene to persist.");
       } else {
         s->has_recovery = false;
-        studio_status(
-            s, "Otomatik kayıt bozuk veya okunamadı; mevcut sahne korundu.");
+        studio_status(s, "Autosave is corrupt or unreadable; scene kept.");
       }
     }
     break;
   case RECOVERY_DISCARD:
     if (!a->playing && s->has_recovery) {
       studio_autosave_discard(s);
-      studio_status(s, "Otomatik kayıt yoksayıldı.");
+      studio_status(s, "Autosave discarded.");
     }
     break;
   case PREVIEW_PAUSE:
     if (a->playing) {
       if (a->preview.mode == MT_PREVIEW_PAUSED) {
         mt_editor_preview_resume(&a->preview);
-        studio_status(s, "Önizleme sürüyor.");
+        studio_status(s, "Preview resumed.");
       } else {
         mt_editor_preview_pause(&a->preview);
-        studio_status(s, "Önizleme duraklatıldı. Tek adım için '.' basın.");
+        studio_status(s, "Preview paused.");
       }
     }
     break;
@@ -2235,7 +2289,7 @@ static void activate(Studio *s, Hit h) {
       if (a->preview.mode == MT_PREVIEW_PLAYING)
         mt_editor_preview_pause(&a->preview);
       preview_input(s, STUDIO_TICK_NS, false);
-      studio_status(s, "Önizleme tek sabit adım ilerletildi.");
+      studio_status(s, "Advanced preview by one fixed step.");
     }
     break;
   case DIAG_JUMP:
@@ -2249,7 +2303,8 @@ static void activate(Studio *s, Hit h) {
           s->row = (int)k;
           a->camera.position = a->scene.nodes[k].transform.translation;
           char note[128];
-          SDL_snprintf(note, sizeof(note), "Tanıdan nesneye gidildi: %s",
+          SDL_snprintf(note, sizeof(note),
+                       "Jumped to object from Diagnostics: %s",
                        a->scene.nodes[k].name);
           studio_status(s, note);
           break;
@@ -2272,7 +2327,7 @@ static void activate(Studio *s, Hit h) {
                                        UINT64_C(100000000))) {
           s->anim_selected = (int)clip->count - 1;
           s->anim_playing = false;
-          studio_status(s, "Nesne klibine atlas animasyon karesi eklendi.");
+          studio_status(s, "Atlas animation frame added to object clip.");
           break;
         }
       }
@@ -2281,9 +2336,9 @@ static void activate(Studio *s, Hit h) {
       if (studio_anim_clip_add_png(clip, png, UINT64_C(100000000))) {
         s->anim_selected = (int)clip->count - 1;
         s->anim_playing = false;
-        studio_status(s, "Nesne klibine animasyon karesi eklendi.");
+        studio_status(s, "Animation frame added to object clip.");
       } else {
-        studio_status(s, "Animasyon karesi eklenemedi.");
+        studio_status(s, "Failed to add animation frame.");
       }
       break;
     }
@@ -2291,28 +2346,28 @@ static void activate(Studio *s, Hit h) {
                            .duration_ns = UINT64_C(100000000)};
     if (mt_editor_timeline_add(&s->timeline, f) == MT_SUCCESS) {
       s->anim_selected = (int)s->timeline.count - 1;
-      studio_status(s, "Animasyon karesi eklendi.");
+      studio_status(s, "Animation frame added.");
     }
     break;
   }
   case ANIM_ADD_PNG: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      studio_status(s, "Cannot edit animation while playing.");
       break;
     }
     MtEditorNode *sel = selection(s);
     if (!sel) {
-      studio_status(s, "PNG karesi eklemek için önce bir nesne seçin.");
+      studio_status(s, "Select an object before adding a PNG frame.");
       break;
     }
     const int pi = studio_active_png_index(s);
     if (pi < 0) {
-      studio_status(s, "Bağlanacak geçerli PNG bulunamadı.");
+      studio_status(s, "No valid PNG asset available to bind.");
       break;
     }
     StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
     if (!clip) {
-      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      studio_status(s, "Animation clip limit reached.");
       break;
     }
     if (studio_anim_clip_add_png(clip, s->media[pi].path,
@@ -2320,32 +2375,32 @@ static void activate(Studio *s, Hit h) {
       s->anim_selected = (int)clip->count - 1;
       s->anim_playing = false;
       char msg[160];
-      SDL_snprintf(msg, sizeof(msg), "Nesneye PNG karesi eklendi: %s",
+      SDL_snprintf(msg, sizeof(msg), "Added PNG frame to object: %s",
                    s->media[pi].name);
       studio_status(s, msg);
     } else {
-      studio_status(s, "PNG karesi klibe eklenemedi.");
+      studio_status(s, "Failed to add PNG frame to clip.");
     }
     break;
   }
   case ANIM_BIND_PNG: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      studio_status(s, "Cannot edit animation while playing.");
       break;
     }
     MtEditorNode *sel = selection(s);
     if (!sel) {
-      studio_status(s, "PNG bağlamak için önce bir nesne seçin.");
+      studio_status(s, "Select an object before binding a PNG.");
       break;
     }
     const int pi = studio_active_png_index(s);
     if (pi < 0) {
-      studio_status(s, "Bağlanacak geçerli PNG bulunamadı.");
+      studio_status(s, "No valid PNG asset available to bind.");
       break;
     }
     StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
     if (!clip) {
-      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      studio_status(s, "Animation clip limit reached.");
       break;
     }
     bool bound = false;
@@ -2362,11 +2417,11 @@ static void activate(Studio *s, Hit h) {
     if (bound) {
       s->anim_playing = false;
       char msg[160];
-      SDL_snprintf(msg, sizeof(msg), "Kareye PNG bağlandı: %s",
+      SDL_snprintf(msg, sizeof(msg), "Bound PNG to frame: %s",
                    s->media[pi].name);
       studio_status(s, msg);
     } else {
-      studio_status(s, "PNG kareye bağlanamadı.");
+      studio_status(s, "Failed to bind PNG to frame.");
     }
     break;
   }
@@ -2379,7 +2434,7 @@ static void activate(Studio *s, Hit h) {
       if (!s->media[cand].audio && !s->media[cand].broken) {
         s->selected_asset = cand;
         char msg[160];
-        SDL_snprintf(msg, sizeof(msg), "Seçili PNG: %s (%s)",
+        SDL_snprintf(msg, sizeof(msg), "Selected PNG: %s (%s)",
                      s->media[cand].name, s->media[cand].path);
         studio_status(s, msg);
         break;
@@ -2389,23 +2444,23 @@ static void activate(Studio *s, Hit h) {
   }
   case ANIM_ADD_ATLAS: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      studio_status(s, "Cannot edit animation while playing.");
       break;
     }
     MtEditorNode *sel = selection(s);
     if (!sel) {
-      studio_status(s, "Atlas karesi eklemek için önce bir nesne seçin.");
+      studio_status(s, "Select an object before adding an atlas frame.");
       break;
     }
     const int ai = studio_active_atlas_index(s);
     const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
     if (ai < 0 || fi < 0) {
-      studio_status(s, "Projede geçerli mathot-atlas-v1 karesi yok.");
+      studio_status(s, "No valid mathot-atlas-v1 frame in project.");
       break;
     }
     StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
     if (!clip) {
-      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      studio_status(s, "Animation clip limit reached.");
       break;
     }
     const StudioAtlas *at = &s->atlases[ai];
@@ -2416,33 +2471,33 @@ static void activate(Studio *s, Hit h) {
       s->anim_playing = false;
       char msg[192];
       SDL_snprintf(msg, sizeof(msg),
-                   "Nesneye atlas karesi eklendi: %s#%s (%dx%d)", at->name,
+                   "Added atlas frame to object: %s#%s (%dx%d)", at->name,
                    af->id, af->w, af->h);
       studio_status(s, msg);
     } else {
-      studio_status(s, "Atlas karesi klibe eklenemedi.");
+      studio_status(s, "Failed to add atlas frame to clip.");
     }
     break;
   }
   case ANIM_BIND_ATLAS: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      studio_status(s, "Cannot edit animation while playing.");
       break;
     }
     MtEditorNode *sel = selection(s);
     if (!sel) {
-      studio_status(s, "Atlas bağlamak için önce bir nesne seçin.");
+      studio_status(s, "Select an object before binding an atlas.");
       break;
     }
     const int ai = studio_active_atlas_index(s);
     const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
     if (ai < 0 || fi < 0) {
-      studio_status(s, "Projede geçerli mathot-atlas-v1 karesi yok.");
+      studio_status(s, "No valid mathot-atlas-v1 frame in project.");
       break;
     }
     StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
     if (!clip) {
-      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      studio_status(s, "Animation clip limit reached.");
       break;
     }
     const StudioAtlas *at = &s->atlases[ai];
@@ -2461,21 +2516,21 @@ static void activate(Studio *s, Hit h) {
     if (bound) {
       s->anim_playing = false;
       char msg[192];
-      SDL_snprintf(msg, sizeof(msg), "Kareye atlas bağlandı: %s#%s (%dx%d)",
+      SDL_snprintf(msg, sizeof(msg), "Bound atlas frame: %s#%s (%dx%d)",
                    at->name, af->id, af->w, af->h);
       studio_status(s, msg);
     } else {
-      studio_status(s, "Atlas kareye bağlanamadı.");
+      studio_status(s, "Failed to bind atlas frame.");
     }
     break;
   }
   case ANIM_NEXT_ATLAS: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      studio_status(s, "Cannot edit animation while playing.");
       break;
     }
     if (s->atlas_count <= 0) {
-      studio_status(s, "Projede yüklü atlas yok.");
+      studio_status(s, "No atlases loaded in project.");
       break;
     }
     const int cur = studio_active_atlas_index(s);
@@ -2486,7 +2541,7 @@ static void activate(Studio *s, Hit h) {
         s->selected_atlas = cand;
         s->selected_atlas_frame = 0;
         char msg[192];
-        SDL_snprintf(msg, sizeof(msg), "Seçili atlas: %s (%d kare, #%s)",
+        SDL_snprintf(msg, sizeof(msg), "Selected atlas: %s (%d frames, #%s)",
                      s->atlases[cand].name, s->atlases[cand].frame_count,
                      s->atlases[cand].frames[0].id);
         studio_status(s, msg);
@@ -2495,17 +2550,17 @@ static void activate(Studio *s, Hit h) {
       }
     }
     if (!switched)
-      studio_status(s, "Geçerli atlas bulunamadı.");
+      studio_status(s, "No valid atlas found.");
     break;
   }
   case ANIM_NEXT_ATLAS_FRAME: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      studio_status(s, "Cannot edit animation while playing.");
       break;
     }
     const int ai = studio_active_atlas_index(s);
     if (ai < 0) {
-      studio_status(s, "Geçerli atlas seçili değil.");
+      studio_status(s, "No valid atlas selected.");
       break;
     }
     const StudioAtlas *at = &s->atlases[ai];
@@ -2515,14 +2570,14 @@ static void activate(Studio *s, Hit h) {
     s->selected_atlas_frame = next;
     const StudioAtlasFrame *af = &at->frames[next];
     char msg[192];
-    SDL_snprintf(msg, sizeof(msg), "Seçili atlas karesi: %s#%s (%d,%d %dx%d)",
+    SDL_snprintf(msg, sizeof(msg), "Selected atlas frame: %s#%s (%d,%d %dx%d)",
                  at->name, af->id, af->x, af->y, af->w, af->h);
     studio_status(s, msg);
     break;
   }
   case ANIM_RELOAD_ATLAS: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında atlas yenilenemez.");
+      studio_status(s, "Cannot reload atlases while playing.");
       break;
     }
     studio_atlases_reload(s);
@@ -2543,11 +2598,12 @@ static void activate(Studio *s, Hit h) {
         ++broken_cnt;
     char msg[192];
     if (missing_refs > 0 || broken_cnt > 0) {
-      SDL_snprintf(msg, sizeof(msg),
-                   "Atlas yenilendi: %d bozuk atlas, %d eksik kare (Tanı).",
-                   broken_cnt, missing_refs);
+      SDL_snprintf(
+          msg, sizeof(msg),
+          "Atlases reloaded: %d broken, %d missing frames (Diagnostics).",
+          broken_cnt, missing_refs);
     } else {
-      SDL_snprintf(msg, sizeof(msg), "Atlaslar yenilendi (%d atlas).",
+      SDL_snprintf(msg, sizeof(msg), "Atlases reloaded (%d loaded).",
                    s->atlas_count);
     }
     studio_status(s, msg);
@@ -2555,7 +2611,7 @@ static void activate(Studio *s, Hit h) {
   }
   case ANIM_DELETE: {
     if (s->app.playing) {
-      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      studio_status(s, "Cannot edit animation while playing.");
       break;
     }
     MtEditorNode *sel = selection(s);
@@ -2569,7 +2625,7 @@ static void activate(Studio *s, Hit h) {
           s->anim_selected = 0;
         else if ((size_t)s->anim_selected >= clip->count)
           s->anim_selected = (int)clip->count - 1;
-        studio_status(s, "Animasyon karesi silindi.");
+        studio_status(s, "Animation frame deleted.");
       }
       break;
     }
@@ -2582,7 +2638,7 @@ static void activate(Studio *s, Hit h) {
         s->anim_selected = 0;
       else if ((size_t)s->anim_selected >= s->timeline.count)
         s->anim_selected = (int)s->timeline.count - 1;
-      studio_status(s, "Animasyon karesi silindi.");
+      studio_status(s, "Animation frame deleted.");
     }
     break;
   }
@@ -2692,7 +2748,7 @@ static void activate(Studio *s, Hit h) {
         sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
     if (clip) {
       if (clip->count == 0) {
-        studio_status(s, "Boş klipte oynatılacak kare yok.");
+        studio_status(s, "Empty clip has no frames to play.");
         break;
       }
       const MtAnimClip mc = {.frames = clip->frames,
@@ -2717,12 +2773,12 @@ static void activate(Studio *s, Hit h) {
   case TILE_LAYER:
     s->tile_layer = s->tile_layer ? 0 : 1;
     studio_status(s,
-                  s->tile_layer ? "Karo katmanı: Ön." : "Karo katmanı: Arka.");
+                  s->tile_layer ? "Tile layer: Front." : "Tile layer: Back.");
     break;
   case TILE_ERASE:
     s->tile_erase = !s->tile_erase;
     studio_status(s,
-                  s->tile_erase ? "Karo aracı: Silgi." : "Karo aracı: Fırça.");
+                  s->tile_erase ? "Tile tool: Eraser." : "Tile tool: Brush.");
     break;
   case FX_LIFE_DEC:
     s->fx.particle_life_ms = SDL_max(s->fx.particle_life_ms - 100, 100u);
@@ -2760,7 +2816,7 @@ static void activate(Studio *s, Hit h) {
     break;
   case FX_RESET:
     s->fx = studio_default_effects;
-    studio_status(s, "Efekt ayarları varsayılana sıfırlandı.");
+    studio_status(s, "Effects reset to defaults.");
     break;
   case RULE_DECREASE:
   case RULE_INCREASE:
@@ -2792,14 +2848,14 @@ static void activate(Studio *s, Hit h) {
     break;
   case RULE_TRACE_TOGGLE:
     s->rule_trace_enabled = !s->rule_trace_enabled;
-    studio_status(s, s->rule_trace_enabled ? "Kural izleyici açıldı (F4)."
-                                           : "Kural izleyici kapatıldı (F4).");
+    studio_status(s, s->rule_trace_enabled ? "Rule Trace enabled."
+                                           : "Rule Trace disabled.");
     break;
   case RULE_ADD_MOVE:
     if (!selection(s))
-      studio_status(s, "Hareket için önce bir nesne seçin.");
+      studio_status(s, "Select an object before adding a move rule.");
     else if (s->studio_rule_count >= STUDIO_RULES_MAX)
-      studio_status(s, "Proje kuralı sınırına ulaşıldı.");
+      studio_status(s, "Project rule limit reached.");
     else {
       s->studio_rules[s->studio_rule_count++] =
           (StudioRule){.trigger = SR_TRIG_INPUT,
@@ -2807,7 +2863,7 @@ static void activate(Studio *s, Hit h) {
                        .source_id = selection(s)->id,
                        .speed = 3.0f};
       s->offset = s->studio_rule_count;
-      studio_status(s, "Girdiyle hareket kuralı eklendi.");
+      studio_status(s, "Input move rule added.");
     }
     break;
   case RULE_ADD_COLLIDE_AUDIO:
@@ -2818,7 +2874,7 @@ static void activate(Studio *s, Hit h) {
     break;
   case RULE_ADD_TIMER_SCENE:
     if (s->studio_rule_count >= STUDIO_RULES_MAX)
-      studio_status(s, "Proje kuralı sınırına ulaşıldı.");
+      studio_status(s, "Project rule limit reached.");
     else {
       StudioRule r = {.trigger = SR_TRIG_TIMER,
                       .effect = SR_ACT_SWITCH_SCENE,
@@ -2827,14 +2883,14 @@ static void activate(Studio *s, Hit h) {
       SDL_strlcpy(r.payload, "restart", sizeof(r.payload));
       s->studio_rules[s->studio_rule_count++] = r;
       s->offset = s->studio_rule_count;
-      studio_status(s, "Süre sonunda sahne geçiş kuralı eklendi.");
+      studio_status(s, "Timer scene switch rule added.");
     }
     break;
   case RULE_CLEAR:
     if (s->studio_rule_count > 0)
       rule_hist_push(s);
     s->studio_rule_count = 0;
-    studio_status(s, "Kurallar temizlendi.");
+    studio_status(s, "Rules cleared.");
     break;
   case EXPORT_GAME:
     (void)studio_export_game(s, s->export_out_dir);
@@ -2844,7 +2900,7 @@ static void activate(Studio *s, Hit h) {
     s->searching_assets = false;
     s->searching_tree = true;
     (void)SDL_StartTextInput(s->window);
-    studio_status(s, "Sahne ağacında arayın. Esc temizler, Enter seçer.");
+    studio_status(s, "Search Outliner. Press Esc to clear or Enter to select.");
     break;
   case TREE_SEARCH_CLEAR:
     s->tree_filter[0] = '\0';
@@ -2852,14 +2908,14 @@ static void activate(Studio *s, Hit h) {
     if (!s->editing && !s->searching_assets)
       (void)SDL_StopTextInput(s->window);
     s->row = 0;
-    studio_status(s, "Ağaç filtresi temizlendi.");
+    studio_status(s, "Outliner filter cleared.");
     break;
   case ASSET_SEARCH:
     finish_edit(s, true);
     s->searching_tree = false;
     s->searching_assets = true;
     (void)SDL_StartTextInput(s->window);
-    studio_status(s, "Varlıklarda arayın. Esc temizler, Enter onaylar.");
+    studio_status(s, "Search assets. Press Esc to clear or Enter to confirm.");
     break;
   case ASSET_SEARCH_CLEAR:
     s->asset_filter[0] = '\0';
@@ -2867,7 +2923,7 @@ static void activate(Studio *s, Hit h) {
     if (!s->editing && !s->searching_tree)
       (void)SDL_StopTextInput(s->window);
     s->offset = 0;
-    studio_status(s, "Varlık filtresi temizlendi.");
+    studio_status(s, "Asset filter cleared.");
     break;
   case SCENE_NEW:
     request_guard(s, PENDING_NEW_SCENE, NULL, NULL);
@@ -2883,18 +2939,18 @@ static void activate(Studio *s, Hit h) {
     break;
   case ASSET:
     if (s->media[i].broken)
-      studio_status(s, "Dosya çözülemedi.");
+      studio_status(s, "Failed to decode asset file.");
     else if (s->media[i].audio)
       studio_status(s, studio_listen(s, &s->media[i])
-                           ? "WAV önizlemesi başladı."
-                           : "Ses aygıtı veya WAV açılamadı.");
+                           ? "Playing WAV preview."
+                           : "Failed to open audio device or WAV file.");
     else {
       s->selected_asset = i;
       s->drag_asset = i;
     }
     break;
   case SHELL_MENU:
-    if (i <= 0 || i > 3 || s->shell_menu == i)
+    if (i <= 0 || i > 5 || s->shell_menu == i)
       s->shell_menu = 0;
     else
       s->shell_menu = i;
@@ -2907,16 +2963,27 @@ static void activate(Studio *s, Hit h) {
     break;
   case SHELL_SPEED: {
     s->pan_speed = (s->pan_speed + 1) % 3;
-    static const char *const kPanMsgs[3] = {"Kamera hızı: 1x (normal).",
-                                            "Kamera hızı: 2x (hızlı).",
-                                            "Kamera hızı: 0.5x (yavaş)."};
+    static const char *const kPanMsgs[3] = {"Camera speed: 1x (normal).",
+                                            "Camera speed: 2x (fast).",
+                                            "Camera speed: 0.5x (slow)."};
     studio_status(s, kPanMsgs[s->pan_speed]);
     break;
   }
   case SHELL_GIZMO:
     s->hide_gizmo = !s->hide_gizmo;
-    studio_status(s, s->hide_gizmo ? "Seçim tutamaçları gizlendi."
-                                   : "Seçim tutamaçları gösterildi.");
+    studio_status(s, s->hide_gizmo ? "Selection gizmo hidden."
+                                   : "Selection gizmo shown.");
+    break;
+  case SHELL_HELP:
+    if (i == 1) {
+      studio_status(
+          s, "Shortcuts: Space Play, S Save, Z/Y Undo/Redo, F9-F12 Panels.");
+    } else {
+      char ver[128];
+      SDL_snprintf(ver, sizeof(ver), "mathot 2D Editor · v%s · Obsidian Dark",
+                   mt_version());
+      studio_status(s, ver);
+    }
     break;
   }
 }
@@ -3128,8 +3195,9 @@ static void release(Studio *s) {
             break;
           }
         }
-        SDL_snprintf(s->app.status, sizeof(s->app.status),
-                     "%d nesne kutuyla seçildi.", cnt);
+        char msg[64];
+        SDL_snprintf(msg, sizeof(msg), "%d objects box-selected.", cnt);
+        studio_status(s, msg);
       }
     }
     return;
@@ -3138,7 +3206,7 @@ static void release(Studio *s) {
     s->drag_split = 0;
     if (s->layout_cfg_path[0])
       (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, "Panel boyutu güncellendi. Sıfırlamak için F8.");
+    studio_status(s, "Panel size updated.");
     return;
   }
   MtEditorApp *a = &s->app;
@@ -3152,7 +3220,7 @@ static void release(Studio *s) {
     s->editing = SDL_StartTextInput(s->window);
     s->field = -1;
     s->gesture = 0;
-    studio_status(s, "Sayı girin. Enter ile onaylayın, Esc ile iptal edin.");
+    studio_status(s, "Type value. Press Enter to confirm or Esc to cancel.");
     return;
   }
   if (s->gesture == 2)
@@ -3186,26 +3254,26 @@ static void release(Studio *s) {
       }
     }
     if (mt_editor_scene_add(&a->scene, n) != MT_SUCCESS) {
-      studio_status(s, "Nesne eklenemedi.");
+      studio_status(s, "Failed to add object.");
       return;
     }
     a->next_id = n.id == UINT64_MAX ? 1 : n.id + 1;
     a->selected = a->scene.count - 1;
     s->row = (int)a->selected;
     record(s);
-    studio_status(s, "Nesne sahneye eklendi.");
+    studio_status(s, "Object added to scene.");
   } else if (selection(s) && studio_inside(s->layout.inspector, s->mouse)) {
     MtEditorNode *n = selection(s);
     SDL_strlcpy(n->asset, m->path, sizeof(n->asset));
     mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
     record(s);
-    studio_status(s, "Seçili nesnenin görseli değiştirildi.");
+    studio_status(s, "Selected object sprite updated.");
   } else {
     char msg[160];
-    SDL_snprintf(msg, sizeof(msg),
-                 "PNG seçildi: %s. Sahneye sürükleyin veya Anim'de +PNG ile "
-                 "bağlayın.",
-                 m->name);
+    SDL_snprintf(
+        msg, sizeof(msg),
+        "PNG selected: %s. Drag to viewport or click + PNG in Animation.",
+        m->name);
     studio_status(s, msg);
   }
 }
@@ -3217,7 +3285,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       s->pending = PENDING_NONE;
       s->pending_path[0] = '\0';
       s->pending_name[0] = '\0';
-      studio_status(s, "İşlem iptal edildi. Düzenleme açık.");
+      studio_status(s, "Action cancelled. Editing remains open.");
     }
     return true;
   }
@@ -3287,7 +3355,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   }
   if (s->picking_parent && code == SDLK_ESCAPE) {
     s->picking_parent = false;
-    studio_status(s, "Üst nesne seçimi iptal edildi.");
+    studio_status(s, "Parent selection cancelled.");
     return true;
   }
   if (s->shell_menu != 0 && code == SDLK_ESCAPE) {
@@ -3402,7 +3470,8 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     if (mods & SDL_KMOD_CTRL) {
       s->searching_tree = true;
       (void)SDL_StartTextInput(s->window);
-      studio_status(s, "Sahne ağacında arayın. Esc temizler, Enter seçer.");
+      studio_status(s,
+                    "Search Outliner. Press Esc to clear or Enter to select.");
     } else if (mods & SDL_KMOD_SHIFT) {
       frame_selection(s);
     } else {
@@ -3459,10 +3528,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     }
     break;
   case SDLK_F1:
-    s->show_perf_hud = !s->show_perf_hud;
-    studio_status(s, s->show_perf_hud
-                         ? "Performans göstergesi açıldı (F1)."
-                         : "Performans göstergesi kapatıldı (F1).");
+    toggle_shell_panel(s, 1);
     break;
   case SDLK_F2:
     if (!s->app.playing && selection(s)) {
@@ -3506,7 +3572,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   case SDLK_1:
   case SDLK_2:
   case SDLK_3:
-    mt_editor_app_set_tool(&s->app, (MtEditorTool)(code - SDLK_1));
+    set_studio_tool(s, (MtEditorTool)(code - SDLK_1));
     break;
   case PENDING_NEW_SCENE:
     (void)create_project_scene(s);
@@ -3542,6 +3608,7 @@ static bool event(Studio *s, SDL_Event ev) {
   case SDL_EVENT_MOUSE_BUTTON_UP:
     s->mouse = (MtVec2){ev.button.x * ratio, ev.button.y * ratio};
     if (ev.button.button == SDL_BUTTON_LEFT) {
+      s->mouse_down = (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
       if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
         press(s);
       else
@@ -3682,7 +3749,7 @@ static bool check_media(Studio *s, char **files) {
   record(s);
   command(s, MT_ECMD_SAVE_SCENE);
   command(s, MT_ECMD_LOAD_SCENE);
-  if (!s->opened || !SDL_strstr(s->app.status, "Eksik"))
+  if (!s->opened || !SDL_strstr(s->app.status, "Missing"))
     return false;
   s->app.selected = 6;
   int i = s->count;
@@ -3753,7 +3820,11 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
   static bool initial_snap = false;
   static MtVec2 snap_pt = {0};
   const float toolbar_bottom = s->layout.toolbar.y + s->layout.toolbar.height;
+  if (!studio_theme_validate(studio_theme_current()))
+    return false;
   if (s->layout.viewport.y < toolbar_bottom + 40.0f)
+    return false;
+  if (s->ui_clipped_count > 0)
     return false;
   switch (step) {
   case 0:
@@ -3762,7 +3833,9 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
         s->app.playing)
       return false;
     initial_snap = s->app.grid_snap;
-    if (!studio_test_hit(s, COMMAND, MT_ECMD_TOGGLE_SNAP, &snap_pt))
+    if (!studio_test_hit(s, COMMAND, MT_ECMD_TOGGLE_SNAP, &snap_pt) ||
+        !studio_test_hit(s, SHELL_MENU, 4, NULL) ||
+        !studio_test_hit(s, SHELL_MENU, 5, NULL))
       return false;
     return studio_test_click(s, SHELL_MENU, 1);
   case 1:
@@ -3837,9 +3910,9 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
     if (s->app.playing)
       return false;
     printf("SHELL_TEST_OK compact=%d nodes=%zu log_count=%d speed=%d "
-           "gizmo=%d\n",
+           "gizmo=%d theme_ok=1 clipped=%d\n",
            compact ? 1 : 0, s->app.scene.count, s->log_count, s->pan_speed,
-           s->hide_gizmo ? 0 : 1);
+           s->hide_gizmo ? 0 : 1, s->ui_clipped_count);
     fflush(stdout);
     return true;
   default:
@@ -4079,6 +4152,10 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-shell-compact") == 0;
   const bool shell_test =
       shell_compact || (argc == 2 && strcmp(argv[1], "--test-shell") == 0);
+  const bool theme_compact =
+      argc == 2 && strcmp(argv[1], "--test-theme-compact") == 0;
+  const bool theme_test =
+      theme_compact || (argc == 2 && strcmp(argv[1], "--test-theme") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -4086,11 +4163,12 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact =
-      nocode_compact || guard_compact || shelf_compact || recovery_compact ||
-      fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
-      shell_compact || (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
-      layout_mode == 2 || layout_mode == 3;
+  const bool compact = nocode_compact || guard_compact || shelf_compact ||
+                       recovery_compact || fx_save_compact ||
+                       anim_save_compact || sprite_anim_save_compact ||
+                       shell_compact || theme_compact ||
+                       (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
+                       layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
@@ -4105,7 +4183,7 @@ int main(int argc, char **argv) {
             mt_particles2_create((MtParticleConfig){.capacity = 64, .seed = 42},
                                  &s.particles) == MT_SUCCESS &&
             mt_window_create_internal(
-                (MtWindowConfig){"mathot   ·   2D Editör", width, height},
+                (MtWindowConfig){"mathot   ·   2D Editor", width, height},
                 placement || a11y_test || shelf_test, &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
   if (ok) {
@@ -4184,10 +4262,14 @@ int main(int argc, char **argv) {
           mt_anim_step(clip, &s.anim_state, (uint64_t)((double)dt * 1e9));
       }
     }
-    if (ok && !mt_window_minimized(window))
+    if (ok && !mt_window_minimized(window)) {
+      const MtColor clear_bg =
+          s.app.playing
+              ? (MtColor){.009f, .012f, .018f, 1.0f}
+              : studio_theme_color(studio_theme_current()->background, 1.0f);
       ok = studio_draw(&s) &&
-           mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
-               MT_SUCCESS;
+           mt_renderer_present(s.renderer, clear_bg) == MT_SUCCESS;
+    }
     if (placement && ok) {
       ok = studio_check_placement(&s, frames);
       if (!ok)
@@ -4530,6 +4612,14 @@ int main(int argc, char **argv) {
       if (++frames == 19)
         break;
     }
+    if (theme_test && ok) {
+      ok = studio_check_theme(&s, frames, theme_compact);
+      if (!ok)
+        SDL_SetError("Tema adımı %d başarısız (%s)", frames,
+                     theme_compact ? "kompakt" : "normal");
+      if (++frames == 16)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -4576,7 +4666,8 @@ int main(int argc, char **argv) {
       (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
-      (shell_test && frames < 19) || (test && frames < 5))
+      (shell_test && frames < 19) || (theme_test && frames < 16) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

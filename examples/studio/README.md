@@ -402,6 +402,32 @@ sınırı ile `F9`, `F10`, `F11`, `F12` geçişleri ve
 geçti. 1.x C23 kaynak uyumluluğu korundu, geriye uyumlu hata
 düzeltmesi olarak sürüm `1.42.0` kaldı.
 
+## Obsidian Dark tasarım sistemi (Adım 1) · #148
+
+27 Aralık 2026 onayıyla editör kabuğu
+[UI tasarım sisteminde](../../docs/UI_TASARIM_SISTEMI.md) belgelenen
+merkezi C23 `StudioTheme` yapısına ([theme.h](theme.h),
+[theme.c](theme.c)) geçirildi. Tüm editör UI renkleri merkezi yapıdan
+okunur; oyun sahnesi renkleri ve `mathot-player` piksel eşliği korunur.
+Üst menü `File / Edit / View / Tools / Help` olarak 5 menüye tamamlandı,
+bütün editör UI metinleri İngilizce sözlüğe taşındı ve kısayol etiketleri
+yalnız açılır menülerin sağ sütunu ile alt tooltip alanına sınırlandı.
+`4/8/12 px` boşluk, `4/6 px` köşe yarıçapı, `16/14 px` tutarlı çizgi
+ikonları, sayısal hizalama (`label_numeric`), `2 px` odak halkası ve
+`hover / active / disabled` bileşen durumları [view.c](view.c) içinde
+uygulandı.
+
+Tema tokenları, 5 menü, 7 sekme, odak/devre dışı/taşıma durumları ve
+taşmasız metin çizimi (`ui_clipped_count == 0`) iki boyutta
+[theme_test.c](theme_test.c) ile sınanır:
+
+```sh
+./build-gpu/mathot-editor --test-theme
+./build-gpu/mathot-editor --test-theme-compact
+./build-gpu/mathot-editor --test-shell
+./build-gpu/mathot-editor --test-shell-compact
+```
+
 ## Koyu tema kabuğu ve kısayollar · #143
 
 Koyu tema kabuğu `23 px` `Dosya`/`Düzen`/`Görünüm` menü çubuğu, `33 px`

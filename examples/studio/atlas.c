@@ -357,7 +357,7 @@ static bool parse_pivot(JsonCursor *c, float *out_px, float *out_py) {
 static bool parse_frame_obj(JsonCursor *c, ParsedAtlasFrame *out, char *err,
                             size_t err_cap) {
   if (!consume_char(c, '{')) {
-    set_err(err, err_cap, "Atlas kare kaydı nesne değil");
+    set_err(err, err_cap, "Atlas frame entry is not an object");
     return false;
   }
   ParsedAtlasFrame f = {.pivot_x = 0.5f, .pivot_y = 0.5f};
@@ -365,61 +365,61 @@ static bool parse_frame_obj(JsonCursor *c, ParsedAtlasFrame *out, char *err,
        has_h = false, has_pivot = false;
   skip_ws(c);
   if (c->p < c->end && *c->p == '}') {
-    set_err(err, err_cap, "Boş atlas kare nesnesi");
+    set_err(err, err_cap, "Empty atlas frame object");
     return false;
   }
   for (;;) {
     char key[64];
     if (!parse_string(c, key, sizeof(key)) || !consume_char(c, ':')) {
-      set_err(err, err_cap, "Atlas kare anahtarı bozuk");
+      set_err(err, err_cap, "Malformed atlas frame key");
       return false;
     }
     if (SDL_strcmp(key, "id") == 0) {
       if (has_id || !parse_string(c, f.id, sizeof(f.id)) ||
           !studio_anim_frame_id_valid(f.id)) {
-        set_err(err, err_cap, "Geçersiz veya mükerrer kare kimliği");
+        set_err(err, err_cap, "Invalid or duplicate frame ID");
         return false;
       }
       has_id = true;
     } else if (SDL_strcmp(key, "x") == 0) {
       if (has_x || !parse_int_range(c, 0, INT_MAX, &f.x)) {
-        set_err(err, err_cap, "Geçersiz kare X koordinatı");
+        set_err(err, err_cap, "Invalid frame X coordinate");
         return false;
       }
       has_x = true;
     } else if (SDL_strcmp(key, "y") == 0) {
       if (has_y || !parse_int_range(c, 0, INT_MAX, &f.y)) {
-        set_err(err, err_cap, "Geçersiz kare Y koordinatı");
+        set_err(err, err_cap, "Invalid frame Y coordinate");
         return false;
       }
       has_y = true;
     } else if (SDL_strcmp(key, "w") == 0) {
       if (has_w || !parse_int_range(c, 1, INT_MAX, &f.w)) {
-        set_err(err, err_cap, "Geçersiz kare genişliği");
+        set_err(err, err_cap, "Invalid frame width");
         return false;
       }
       has_w = true;
     } else if (SDL_strcmp(key, "h") == 0) {
       if (has_h || !parse_int_range(c, 1, INT_MAX, &f.h)) {
-        set_err(err, err_cap, "Geçersiz kare yüksekliği");
+        set_err(err, err_cap, "Invalid frame height");
         return false;
       }
       has_h = true;
     } else if (SDL_strcmp(key, "pivot") == 0) {
       if (has_pivot || !parse_pivot(c, &f.pivot_x, &f.pivot_y)) {
-        set_err(err, err_cap, "Geçersiz kare dönme merkezi");
+        set_err(err, err_cap, "Invalid frame pivot");
         return false;
       }
       has_pivot = true;
     } else {
       if (!skip_value(c, 2)) {
-        set_err(err, err_cap, "Atlas kare alanı okunamadı");
+        set_err(err, err_cap, "Failed to read atlas frame field");
         return false;
       }
     }
     skip_ws(c);
     if (c->p >= c->end) {
-      set_err(err, err_cap, "Atlas kare nesnesi kapanmadı");
+      set_err(err, err_cap, "Unterminated atlas frame object");
       return false;
     }
     if (*c->p == '}') {
@@ -427,13 +427,13 @@ static bool parse_frame_obj(JsonCursor *c, ParsedAtlasFrame *out, char *err,
       break;
     }
     if (*c->p != ',') {
-      set_err(err, err_cap, "Atlas kare nesnesinde virgül eksik");
+      set_err(err, err_cap, "Missing comma in atlas frame object");
       return false;
     }
     ++c->p;
   }
   if (!has_id || !has_x || !has_y || !has_w || !has_h) {
-    set_err(err, err_cap, "Atlas karesinde zorunlu alan eksik (id/x/y/w/h)");
+    set_err(err, err_cap, "Missing required atlas frame field (id/x/y/w/h)");
     return false;
   }
   *out = f;
@@ -445,7 +445,7 @@ static bool parse_atlas_json(const char *data, size_t len, ParsedAtlas *out,
   SDL_memset(out, 0, sizeof(*out));
   JsonCursor c = {.p = data, .end = data + len};
   if (!consume_char(&c, '{')) {
-    set_err(err, err_cap, "Atlas JSON nesnesi bulunamadı");
+    set_err(err, err_cap, "Atlas JSON object not found");
     return false;
   }
   bool has_format = false, has_image = false, has_frames = false;
@@ -453,57 +453,57 @@ static bool parse_atlas_json(const char *data, size_t len, ParsedAtlas *out,
        has_spacing = false;
   skip_ws(&c);
   if (c.p < c.end && *c.p == '}') {
-    set_err(err, err_cap, "Boş atlas JSON dosyası");
+    set_err(err, err_cap, "Empty atlas JSON file");
     return false;
   }
   for (;;) {
     char key[64];
     if (!parse_string(&c, key, sizeof(key)) || !consume_char(&c, ':')) {
-      set_err(err, err_cap, "Atlas JSON anahtarı bozuk");
+      set_err(err, err_cap, "Malformed atlas JSON key");
       return false;
     }
     if (SDL_strcmp(key, "format") == 0) {
       char fmt[64];
       if (has_format || !parse_string(&c, fmt, sizeof(fmt)) ||
           SDL_strcmp(fmt, "mathot-atlas-v1") != 0) {
-        set_err(err, err_cap, "Desteklenmeyen atlas biçimi");
+        set_err(err, err_cap, "Unsupported atlas format");
         return false;
       }
       has_format = true;
     } else if (SDL_strcmp(key, "image") == 0) {
       if (has_image || !parse_string(&c, out->image, sizeof(out->image)) ||
           !studio_anim_path_valid(out->image)) {
-        set_err(err, err_cap, "Geçersiz veya güvensiz atlas görsel yolu");
+        set_err(err, err_cap, "Invalid or unsafe atlas image path");
         return false;
       }
       has_image = true;
     } else if (SDL_strcmp(key, "cell_w") == 0) {
       if (has_cell_w || !parse_int_range(&c, 0, INT_MAX, &out->cell_w)) {
-        set_err(err, err_cap, "Geçersiz cell_w değeri");
+        set_err(err, err_cap, "Invalid cell_w value");
         return false;
       }
       has_cell_w = true;
     } else if (SDL_strcmp(key, "cell_h") == 0) {
       if (has_cell_h || !parse_int_range(&c, 0, INT_MAX, &out->cell_h)) {
-        set_err(err, err_cap, "Geçersiz cell_h değeri");
+        set_err(err, err_cap, "Invalid cell_h value");
         return false;
       }
       has_cell_h = true;
     } else if (SDL_strcmp(key, "margin") == 0) {
       if (has_margin || !parse_int_range(&c, 0, INT_MAX, &out->margin)) {
-        set_err(err, err_cap, "Geçersiz margin değeri");
+        set_err(err, err_cap, "Invalid margin value");
         return false;
       }
       has_margin = true;
     } else if (SDL_strcmp(key, "spacing") == 0) {
       if (has_spacing || !parse_int_range(&c, 0, INT_MAX, &out->spacing)) {
-        set_err(err, err_cap, "Geçersiz spacing değeri");
+        set_err(err, err_cap, "Invalid spacing value");
         return false;
       }
       has_spacing = true;
     } else if (SDL_strcmp(key, "frames") == 0) {
       if (has_frames || !consume_char(&c, '[')) {
-        set_err(err, err_cap, "Atlas frames dizisi bozuk");
+        set_err(err, err_cap, "Malformed atlas frames array");
         return false;
       }
       has_frames = true;
@@ -513,7 +513,7 @@ static bool parse_atlas_json(const char *data, size_t len, ParsedAtlas *out,
       } else {
         for (;;) {
           if (out->frame_count >= STUDIO_ATLAS_MAX_FRAMES) {
-            set_err(err, err_cap, "Atlas kare sayısı üst sınırı aşıldı");
+            set_err(err, err_cap, "Atlas frame limit exceeded");
             return false;
           }
           ParsedAtlasFrame f = {0};
@@ -521,14 +521,14 @@ static bool parse_atlas_json(const char *data, size_t len, ParsedAtlas *out,
             return false;
           for (int k = 0; k < out->frame_count; ++k) {
             if (SDL_strcmp(out->frames[k].id, f.id) == 0) {
-              set_err(err, err_cap, "Atlasta yinelenen kare kimliği");
+              set_err(err, err_cap, "Duplicate frame ID in atlas");
               return false;
             }
           }
           out->frames[out->frame_count++] = f;
           skip_ws(&c);
           if (c.p >= c.end) {
-            set_err(err, err_cap, "Atlas frames dizisi kapanmadı");
+            set_err(err, err_cap, "Unterminated atlas frames array");
             return false;
           }
           if (*c.p == ']') {
@@ -536,7 +536,7 @@ static bool parse_atlas_json(const char *data, size_t len, ParsedAtlas *out,
             break;
           }
           if (*c.p != ',') {
-            set_err(err, err_cap, "Atlas frames dizisinde virgül eksik");
+            set_err(err, err_cap, "Missing comma in atlas frames array");
             return false;
           }
           ++c.p;
@@ -544,13 +544,13 @@ static bool parse_atlas_json(const char *data, size_t len, ParsedAtlas *out,
       }
     } else {
       if (!skip_value(&c, 1)) {
-        set_err(err, err_cap, "Atlas JSON değeri okunamadı");
+        set_err(err, err_cap, "Failed to read atlas JSON value");
         return false;
       }
     }
     skip_ws(&c);
     if (c.p >= c.end) {
-      set_err(err, err_cap, "Atlas JSON nesnesi kapanmadı");
+      set_err(err, err_cap, "Unterminated atlas JSON object");
       return false;
     }
     if (*c.p == '}') {
@@ -558,14 +558,14 @@ static bool parse_atlas_json(const char *data, size_t len, ParsedAtlas *out,
       break;
     }
     if (*c.p != ',') {
-      set_err(err, err_cap, "Atlas JSON nesnesinde virgül eksik");
+      set_err(err, err_cap, "Missing comma in atlas JSON object");
       return false;
     }
     ++c.p;
   }
   skip_ws(&c);
   if (c.p != c.end) {
-    set_err(err, err_cap, "Atlas JSON sonunda beklenmeyen karakterler");
+    set_err(err, err_cap, "Unexpected trailing characters in atlas JSON");
     return false;
   }
   if (!has_format || !has_image || !has_frames) {
@@ -659,7 +659,7 @@ static bool parse_and_check_atlas_disk(const char *atlas_disk_path,
   char *buf = NULL;
   size_t len = 0;
   if (!read_file_alloc(atlas_disk_path, &buf, &len)) {
-    set_err(err, err_cap, "Atlas dosyası okunamadı");
+    set_err(err, err_cap, "Failed to read atlas file");
     return false;
   }
   const bool parsed_ok = parse_atlas_json(buf, len, out_parsed, err, err_cap);
@@ -669,13 +669,13 @@ static bool parse_and_check_atlas_disk(const char *atlas_disk_path,
   char img_path[1400];
   if (!resolve_atlas_image_disk_path(atlas_disk_path, out_parsed->image,
                                      img_path, sizeof(img_path))) {
-    set_err(err, err_cap, "Atlas PNG yolu çok uzun");
+    set_err(err, err_cap, "Atlas PNG path is too long");
     return false;
   }
   SDL_Surface *surf = load_rgba_png(img_path);
   if (!surf || surf->w <= 0 || surf->h <= 0 || surf->pitch != surf->w * 4) {
     SDL_DestroySurface(surf);
-    set_err(err, err_cap, "Atlas PNG dosyası eksik veya bozuk");
+    set_err(err, err_cap, "Atlas PNG file is missing or corrupt");
     return false;
   }
   for (int i = 0; i < out_parsed->frame_count; ++i) {
@@ -683,7 +683,7 @@ static bool parse_and_check_atlas_disk(const char *atlas_disk_path,
     if ((int64_t)f->x + (int64_t)f->w > (int64_t)surf->w ||
         (int64_t)f->y + (int64_t)f->h > (int64_t)surf->h) {
       SDL_DestroySurface(surf);
-      set_err(err, err_cap, "Atlas kare dikdörtgeni görsel sınırlarını aşıyor");
+      set_err(err, err_cap, "Atlas frame rectangle exceeds image bounds");
       return false;
     }
   }
@@ -697,12 +697,12 @@ static bool parse_and_check_atlas_disk(const char *atlas_disk_path,
 bool studio_atlas_validate_file(const char *atlas_file_path, char *err_buf,
                                 size_t err_cap) {
   if (!atlas_file_path || !atlas_file_path[0]) {
-    set_err(err_buf, err_cap, "Geçersiz atlas yolu");
+    set_err(err_buf, err_cap, "Invalid atlas path");
     return false;
   }
   ParsedAtlas *parsed = (ParsedAtlas *)SDL_calloc(1, sizeof(*parsed));
   if (!parsed) {
-    set_err(err_buf, err_cap, "Bellek ayrılamadı");
+    set_err(err_buf, err_cap, "Out of memory");
     return false;
   }
   const bool ok = parse_and_check_atlas_disk(atlas_file_path, parsed, NULL,
@@ -788,7 +788,7 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
   ParsedAtlas *parsed = (ParsedAtlas *)SDL_calloc(1, sizeof(*parsed));
   if (!parsed) {
     at->broken = true;
-    SDL_strlcpy(at->error, "Bellek ayrılamadı", sizeof(at->error));
+    SDL_strlcpy(at->error, "Out of memory", sizeof(at->error));
     return;
   }
   SDL_Surface *surf = NULL;
@@ -802,7 +802,7 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
                                sizeof(at->image)) ||
       !studio_anim_path_valid(at->image)) {
     at->broken = true;
-    SDL_strlcpy(at->error, "Atlas görsel yolu geçersiz", sizeof(at->error));
+    SDL_strlcpy(at->error, "Invalid atlas image path", sizeof(at->error));
     SDL_DestroySurface(surf);
     SDL_free(parsed);
     return;
@@ -817,7 +817,8 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
                                                 sizeof(StudioAtlasFrame));
     if (!at->frames) {
       at->broken = true;
-      SDL_strlcpy(at->error, "Kare dizisi ayrılamadı", sizeof(at->error));
+      SDL_strlcpy(at->error, "Failed to allocate frame array",
+                  sizeof(at->error));
       SDL_DestroySurface(surf);
       SDL_free(parsed);
       return;
@@ -859,7 +860,7 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
     if (!upload_ok) {
       release_atlas_frames(s->renderer, at);
       at->broken = true;
-      SDL_strlcpy(at->error, "Atlas kare dokusu GPU'ya yüklenemedi",
+      SDL_strlcpy(at->error, "Failed to upload atlas frame texture",
                   sizeof(at->error));
     }
   }
@@ -1055,12 +1056,12 @@ bool studio_atlas_import(Studio *s, const char *src_atlas_path) {
       SDL_snprintf(rel_atlas, sizeof(rel_atlas), "assets/%s", base) >=
           (int)sizeof(rel_atlas) ||
       !studio_anim_atlas_path_valid(rel_atlas)) {
-    studio_status(s, "Atlas dosya adı geçersiz (.atlas veya .atlas.json).");
+    studio_status(s, "Invalid atlas file name (.atlas or .atlas.json).");
     return false;
   }
   ParsedAtlas *parsed = (ParsedAtlas *)SDL_calloc(1, sizeof(*parsed));
   if (!parsed) {
-    studio_status(s, "Atlas aktarımı için bellek ayrılamadı.");
+    studio_status(s, "Out of memory during atlas import.");
     return false;
   }
   char err[128] = {0};
@@ -1069,8 +1070,8 @@ bool studio_atlas_import(Studio *s, const char *src_atlas_path) {
     SDL_free(parsed);
     char msg[192];
     SDL_snprintf(msg, sizeof(msg),
-                 "Atlas reddedildi (%s); mevcut veri korundu.",
-                 err[0] ? err : "bozuk biçim");
+                 "Atlas rejected (%s); existing data preserved.",
+                 err[0] ? err : "invalid format");
     studio_status(s, msg);
     return false;
   }
@@ -1083,13 +1084,13 @@ bool studio_atlas_import(Studio *s, const char *src_atlas_path) {
       !full_project_path(s, rel_atlas, dst_atlas, sizeof(dst_atlas)) ||
       !full_project_path(s, rel_img, dst_img, sizeof(dst_img))) {
     SDL_free(parsed);
-    studio_status(s, "Atlas hedef yolu çok uzun.");
+    studio_status(s, "Atlas target path is too long.");
     return false;
   }
   SDL_free(parsed);
 
   if (!ensure_parent_dirs(dst_atlas) || !ensure_parent_dirs(dst_img)) {
-    studio_status(s, "Atlas hedef klasörü oluşturulamadı.");
+    studio_status(s, "Failed to create atlas target directory.");
     return false;
   }
 
@@ -1143,8 +1144,7 @@ bool studio_atlas_import(Studio *s, const char *src_atlas_path) {
       else if (committed[i] && !had_orig[i])
         (void)SDL_RemovePath(dsts[i]);
     }
-    studio_status(s,
-                  "Atlas atomik olarak yazılamadı; önceki dosyalar korundu.");
+    studio_status(s, "Failed to write atlas atomically; existing files kept.");
     return false;
   }
   for (int i = 0; i < 2; ++i)
@@ -1197,7 +1197,7 @@ bool studio_atlas_import(Studio *s, const char *src_atlas_path) {
 
   const StudioAtlas *loaded = studio_atlas_find(s, rel_atlas);
   if (!loaded || loaded->broken) {
-    studio_status(s, "Atlas yüklendi ancak doğrulanamadı.");
+    studio_status(s, "Atlas loaded but validation failed.");
     return false;
   }
   for (int i = 0; i < s->atlas_count; ++i) {
@@ -1227,10 +1227,10 @@ bool studio_atlas_import(Studio *s, const char *src_atlas_path) {
   char msg[192];
   if (missing_refs > 0)
     SDL_snprintf(msg, sizeof(msg),
-                 "Atlas aktarıldı (%s); %d klip karesi eksik (Tanı'ya bakın).",
+                 "Atlas imported (%s); %d clip frame(s) missing (Diagnostics).",
                  loaded->name, missing_refs);
   else
-    SDL_snprintf(msg, sizeof(msg), "Atlas aktarıldı: %s (%d kare).",
+    SDL_snprintf(msg, sizeof(msg), "Atlas imported: %s (%d frames).",
                  loaded->name, loaded->frame_count);
   studio_status(s, msg);
   return true;

@@ -2,13 +2,23 @@
 
 ## Yayımlanmamış
 
+- 2D editör için merkezi Obsidian Dark tasarım sistemi (`StudioTheme`,
+  `examples/studio/theme.h`/`theme.c`, `docs/UI_TASARIM_SISTEMI.md`)
+  eklendi: tüm editör UI renkleri merkezi yapıya alındı (oyun sahnesi
+  renkleri ve `mathot-player` eşliği korundu), `4/8/12 px` boşluk,
+  `4/6 px` köşe yarıçapları, `16/14 px` tutarlı çizgi ikonları, sayısal
+  hizalama, odak halkası + `2 px` sol vurgu çizgisi, `hover/active/disabled`
+  durumları, `File/Edit/View/Tools/Help` menüleri, standart İngilizce editör
+  UI metinleri (kısayollar yalnız menü sağında ve tooltip alanında) ve
+  `--test-theme` / `--test-theme-compact` doğrulamaları eklendi (#148 Adım 1).
+
 - `mathot-atlas-v1` atlas ve kararlı kare kimliği desteği eklendi
   (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`, atomik
   atlas+PNG içe/yeniden içe aktarım, `mathot-anim-v2`
-  `cframe|...|atlas|<atlas_path>|<frame_id>` biçimi, editör `+Atlas`/
-  `A.Bağla`/`Atlas>`/`Kare>`/`Yenile` kontrolleri ve bağımsız
-  `mathot-player` ortak sabit adım çözümlemesi). CI henüz bekliyor;
-  1.x C23 kaynak uyumluluğu korundu, `VERSION` `1.42.0` kaldı (#147).
+  `cframe|...|atlas|<atlas_path>|<frame_id>` biçimi, editör atlas
+  kontrolleri ve bağımsız `mathot-player` ortak sabit adım çözümlemesi).
+  `81d5e08` (CI `52016720604` `8/8`) ile kapatıldı; 1.x C23 kaynak
+  uyumluluğu korundu, `VERSION` `1.42.0` kaldı (#147).
 
 - Nesneye bağlı PNG sprite animasyonu eklendi (`16` klip × `16` kare,
   tür etiketli kare kaynağı `StudioAnimSourceKind`, `mathot-anim-v2`

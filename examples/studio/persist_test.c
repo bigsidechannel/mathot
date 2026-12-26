@@ -121,7 +121,7 @@ bool studio_check_persist(Studio *s, int step, char **args, bool reload) {
 #ifndef _WIN32
     (void)chmod(scenes_dir, 0755);
 #endif
-    return studio_dirty(s) && SDL_strstr(a->status, "kaydedilemedi") != NULL;
+    return studio_dirty(s) && SDL_strstr(a->status, "Failed to save") != NULL;
   }
   return false;
 }

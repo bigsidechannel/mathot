@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as root_str:
     env = {**os.environ, "SDL_VIDEODRIVER": "x11"}
     ready = run_and_capture(
         [editor, "--parity-preview", scene_file, input_file, preview_state],
-        "mathot   ·   2D Editör",
+        "mathot   ·   2D Editor",
         root / "preview.png",
         None,
         env,

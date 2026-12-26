@@ -1,5 +1,6 @@
 #ifndef MATHOT_STUDIO_H
 #define MATHOT_STUDIO_H
+#include "theme.h"
 #include <SDL3/SDL.h>
 #include <mathot/mathot.h>
 
@@ -267,7 +268,8 @@ typedef enum {
   SHELL_PANEL,
   SHELL_LOG,
   SHELL_SPEED,
-  SHELL_GIZMO
+  SHELL_GIZMO,
+  SHELL_HELP
 } Action;
 
 typedef struct {
@@ -407,8 +409,9 @@ typedef struct {
   int node_meta_count;
   int overlap_cursor;
   int shell_menu;
-  bool show_log, hide_gizmo;
+  bool show_log, hide_gizmo, mouse_down;
   int pan_speed;
+  int ui_clipped_count;
   char log_lines[6][256];
   int log_count;
 } Studio;
@@ -828,4 +831,13 @@ bool studio_check_grid_step(Studio *s, int step);
  * @return Adım başarılıysa true, aksi halde false.
  */
 bool studio_check_shell(Studio *s, int step, bool compact);
+/**
+ * @brief Merkezi Obsidian Dark tema tokenlarını, 5 üst menüyü, 7 sekmeyi,
+ * odak/devre dışı/taşıma durumlarını ve taşmasız metin çizimini sınar.
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param compact Kompakt pencere modunun etkin olup olmadığı.
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_theme(Studio *s, int step, bool compact);
 #endif

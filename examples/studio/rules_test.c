@@ -168,11 +168,11 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
       return false;
     bool has_broken = false, has_invalid = false, has_loop = false;
     for (int i = 0; i < s->diag_count; ++i) {
-      if (SDL_strstr(s->diags[i].message, "Kopuk"))
+      if (SDL_strstr(s->diags[i].message, "Broken"))
         has_broken = true;
-      if (SDL_strstr(s->diags[i].message, "Geçersiz"))
+      if (SDL_strstr(s->diags[i].message, "Invalid"))
         has_invalid = true;
-      if (SDL_strstr(s->diags[i].message, "döngü"))
+      if (SDL_strstr(s->diags[i].message, "loop"))
         has_loop = true;
     }
     if (!has_broken || !has_invalid || !has_loop)

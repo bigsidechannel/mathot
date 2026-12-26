@@ -172,7 +172,21 @@ ve aşamalı uygulama) seçildi:
   atlas+PNG içe/yeniden içe aktarımını, `mathot-anim-v2`
   `cframe|<idx>|<ns>|atlas|<atlas_path>|<frame_id>` satırlarını ve
   editör/bağımsız oynatıcı ortak kare çözümlemesini
-  (`studio_anim_resolve_node`, `studio_anim_format_trace_line`) uygular.
-  CI henüz bekliyor.
+  (`studio_anim_resolve_node`, `studio_anim_format_trace_line`) uygular;
+  `81d5e08` ve CI `52016720604` (`8/8`) ile kapatıldı.
+
+## 2D editör merkezi tasarım sistemi (Obsidian Dark) · #148
+
+27 Aralık 2026 kullanıcı onayıyla
+[#148](https://github.com/bigsidechannel/mathot/issues/148) Adım 1
+kapsamında 2D editörün tüm arayüz renk, boşluk, köşe yarıçapı, ikon ve
+durum tokenları [theme.h](../examples/studio/theme.h) ve
+[theme.c](../examples/studio/theme.c) içinde tek bir merkezi `StudioTheme`
+C23 yapısında toplandı; kurallar ve terim sözlüğü
+[UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md) dosyasında belgelendi.
+[view.c](../examples/studio/view.c) editör kabuğu çiziminde yalnızca
+merkezi `StudioTheme` yapısını kullanır; oyun sahnesi çizimi ve
+[mathot-player](../examples/player.c) piksel eşliği renkleri bu yapıdan
+bağımsız olarak korunur. 1.x C23 genel API sözleşmesi etkilenmez.
 
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)
