@@ -158,6 +158,43 @@ static void lock_icon(Studio *s, float x, float y, bool locked, uint32_t tint) {
     box(s, area(px + 6.0f, py + 8.0f, 2.0f, 3.0f), tint);
 }
 
+/**
+ * @brief 14 px tutarlı çizgi kopyalama ikonu çizer.
+ * @param s Aktif stüdyo durumu.
+ * @param x İkon sol üst X konumu (piksel).
+ * @param y İkon sol üst Y konumu (piksel).
+ * @param tint Çizim rengi (0xRRGGBB).
+ */
+static void copy_icon(Studio *s, float x, float y, uint32_t tint) {
+  const float px = roundf(x);
+  const float py = roundf(y);
+  /* Arka sayfa kenarları */
+  box(s, area(px + 1.0f, py + 1.0f, 8.0f, 1.0f), tint);
+  box(s, area(px + 1.0f, py + 1.0f, 1.0f, 9.0f), tint);
+  box(s, area(px + 8.0f, py + 2.0f, 1.0f, 2.0f), tint);
+  box(s, area(px + 2.0f, py + 9.0f, 2.0f, 1.0f), tint);
+  /* Ön sayfa gövdesi */
+  border(s, area(px + 4.0f, py + 4.0f, 9.0f, 9.0f), tint);
+}
+
+/** Outliner ve Inspector kartları için 8 px açma/kapama oku çizer. */
+static void chevron_icon(Studio *s, float x, float y, bool expanded,
+                         uint32_t tint) {
+  const float px = roundf(x);
+  const float py = roundf(y);
+  if (expanded) {
+    box(s, area(px + 1.0f, py + 2.0f, 7.0f, 1.0f), tint);
+    box(s, area(px + 2.0f, py + 3.0f, 5.0f, 1.0f), tint);
+    box(s, area(px + 3.0f, py + 4.0f, 3.0f, 1.0f), tint);
+    box(s, area(px + 4.0f, py + 5.0f, 1.0f, 1.0f), tint);
+  } else {
+    box(s, area(px + 2.0f, py + 1.0f, 1.0f, 7.0f), tint);
+    box(s, area(px + 3.0f, py + 2.0f, 1.0f, 5.0f), tint);
+    box(s, area(px + 4.0f, py + 3.0f, 1.0f, 3.0f), tint);
+    box(s, area(px + 5.0f, py + 4.0f, 1.0f, 1.0f), tint);
+  }
+}
+
 static float text_width(const Studio *s, int font, const char *text) {
   float w = 0.0f;
   const char *p = text;
@@ -198,7 +235,7 @@ static void label_draw(Studio *s, float x, float y, int font, uint32_t tint,
   if (!text || !text[0] || limit <= 0.0f)
     return;
   const float full_w = text_width(s, font, text);
-  if (strict_ui && full_w > limit + 1.0f)
+  if (strict_ui && full_w > limit)
     s->ui_clipped_count++;
   const int ell_g = studio_glyph(0x2026U);
   const float ell_w = (float)s->advances[font][ell_g];
@@ -237,6 +274,22 @@ static void label_right(Studio *s, float right_x, float y, int font,
                         uint32_t tint, const char *text, float limit) {
   const float w = fminf(text_width(s, font, text), limit);
   label_draw(s, right_x - w, y, font, tint, text, limit, true, false);
+}
+
+/**
+ * @brief Sağa hizalı ve kesilme denetimli arayüz metni çizer.
+ * @param s Aktif stüdyo durumu.
+ * @param right_x Metnin yaslanacağı sağ X sınırı.
+ * @param y Dikey orta hizalama konumu.
+ * @param font Yazı tipi dizini.
+ * @param tint Çizim rengi (0xRRGGBB).
+ * @param text Çizilecek metin.
+ * @param limit İzin verilen azami genişlik.
+ */
+static void label_right_ui(Studio *s, float right_x, float y, int font,
+                           uint32_t tint, const char *text, float limit) {
+  const float w = fminf(text_width(s, font, text), limit);
+  label_draw(s, right_x - w, y, font, tint, text, limit, false, true);
 }
 
 /** Sayısal alanlar için sabit rakam genişlikli, sağa hizalı metin çizer. */
@@ -391,10 +444,10 @@ static void ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
                fg);
   } else if (name && name[0]) {
     const float tw = text_width(s, 1, name);
-    const float pad = accent_bar ? 6.0f : 4.0f;
+    const float pad = accent_bar ? 6.0f : 3.0f;
     const float left = fmaxf(r.x + pad, floorf(r.x + (r.width - tw) * 0.5f));
     label_ui(s, left, mid, 1, fg, name,
-             fmaxf(0.0f, r.x + r.width - left - 3.0f));
+             fmaxf(0.0f, r.x + r.width - left - 2.0f));
   }
 }
 
@@ -584,8 +637,11 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
       v.height >= 90.0f) {
     const int show = s->rule_trace_count > 4 ? 4 : s->rule_trace_count;
     const int lines = show > 0 ? show : 1;
-    const float top_y =
-        (s->perf_hud_drawn && v.width < 540.0f) ? v.y + 94.0f : v.y + 12.0f;
+    float top_y = v.y + 12.0f;
+    if (!a->playing && v.width < 600.0f)
+      top_y = v.y + 44.0f;
+    if (s->perf_hud_drawn && v.width < 540.0f)
+      top_y = v.y + 94.0f;
     const MtRect tr =
         area(v.x + 12.0f, top_y, 268.0f, 28.0f + (float)lines * 16.0f);
     rounded_framed_alpha(s, tr, th->radius_card, th->panel, th->border,
@@ -610,20 +666,50 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     }
     s->rule_trace_drawn = true;
   }
-  if (draw_grid_and_sel && !a->playing && v.width >= 232.0f &&
+  if (draw_grid_and_sel && !a->playing && v.width >= 188.0f &&
       v.height >= 40.0f) {
-    const MtRect ov = area(v.x + v.width - 222.0f, v.y + 8.0f, 214.0f, 28.0f);
+    const bool full_cap = v.width >= 312.0f;
+    const float ov_w = full_cap ? 296.0f : 172.0f;
+    const MtRect ov =
+        area(v.x + v.width - ov_w - 8.0f, v.y + 8.0f, ov_w, 28.0f);
     rounded_framed_alpha(s, ov, th->radius_card, th->panel, th->border,
                          th->overlay_alpha);
-    const char *spd = s->pan_speed == 1   ? "Speed 2x"
-                      : s->pan_speed == 2 ? "Speed 0.5x"
-                                          : "Speed 1x";
-    button(s, area(ov.x + 4.0f, ov.y + 3.0f, 90.0f, 22.0f), SHELL_SPEED, 0, -1,
-           spd, s->pan_speed != 0);
-    button(s, area(ov.x + 98.0f, ov.y + 3.0f, 78.0f, 22.0f), SHELL_GIZMO, 0, 12,
-           "Gizmo", !s->hide_gizmo);
-    button(s, area(ov.x + 180.0f, ov.y + 3.0f, 30.0f, 22.0f), GRID, 0, 3, NULL,
-           s->grid);
+    char zoom[32];
+    SDL_snprintf(zoom, sizeof(zoom), "%d%%",
+                 (int)roundf(s->app.camera.zoom / s->home_zoom * 100.0f));
+    if (full_cap) {
+      const char *spd = s->pan_speed == 1   ? "Speed 2x"
+                        : s->pan_speed == 2 ? "Speed 0.5x"
+                                            : "Speed 1x";
+      button(s, area(ov.x + 4.0f, ov.y + 3.0f, 86.0f, 22.0f), SHELL_SPEED, 0,
+             -1, spd, s->pan_speed != 0);
+      const MtRect zr = area(ov.x + 94.0f, ov.y + 3.0f, 50.0f, 22.0f);
+      const bool zhov = hot(s, zr, CENTER, 1);
+      rounded_framed(s, zr, th->radius_control, zhov ? th->hover : th->surface,
+                     zhov ? th->focus : th->border);
+      label_numeric(s, zr.x + zr.width - 7.0f, zr.y + 11.0f, 1,
+                    zhov ? th->text_primary : th->text_secondary, zoom, 36.0f);
+      button(s, area(ov.x + 148.0f, ov.y + 3.0f, 74.0f, 22.0f), SHELL_GIZMO, 0,
+             12, "Gizmo", !s->hide_gizmo);
+      button(s, area(ov.x + 226.0f, ov.y + 3.0f, 66.0f, 22.0f), GRID, 1, 3,
+             "Grid", s->grid);
+    } else {
+      const char *spd = s->pan_speed == 1   ? "2x"
+                        : s->pan_speed == 2 ? "0.5x"
+                                            : "1x";
+      button(s, area(ov.x + 4.0f, ov.y + 3.0f, 48.0f, 22.0f), SHELL_SPEED, 0,
+             -1, spd, s->pan_speed != 0);
+      const MtRect zr = area(ov.x + 56.0f, ov.y + 3.0f, 48.0f, 22.0f);
+      const bool zhov = hot(s, zr, CENTER, 1);
+      rounded_framed(s, zr, th->radius_control, zhov ? th->hover : th->surface,
+                     zhov ? th->focus : th->border);
+      label_numeric(s, zr.x + zr.width - 6.0f, zr.y + 11.0f, 1,
+                    zhov ? th->text_primary : th->text_secondary, zoom, 36.0f);
+      button(s, area(ov.x + 108.0f, ov.y + 3.0f, 28.0f, 22.0f), SHELL_GIZMO, 0,
+             12, NULL, !s->hide_gizmo);
+      button(s, area(ov.x + 140.0f, ov.y + 3.0f, 28.0f, 22.0f), GRID, 1, 3,
+             NULL, s->grid);
+    }
   }
 }
 
@@ -643,7 +729,8 @@ static void viewport(Studio *s, MtEditorScene *scene) {
   viewport_scene(s, scene, s->layout.viewport, true);
 }
 
-/** Üst menü (File/Edit/View/Tools/Help) ve 33px araç şeridini çizer. */
+/** İnce üst menü (File/Edit/View/Tools/Help) ve tek 33px araç şeridini çizer.
+ */
 static void top(Studio *s) {
   const StudioTheme *th = studio_theme_current();
   const MtEditorLayout l = s->layout;
@@ -677,64 +764,7 @@ static void top(Studio *s) {
              mr.width - 8.0f);
   }
 
-  const float ty = 26.0f, th_h = 26.0f;
-  button(s, area(10, ty, 76, th_h), COMMAND, MT_ECMD_SAVE_SCENE, 5, "Save",
-         false);
-  box(s, area(92, 28, 1, 22), th->separator);
-  for (int i = 0; i < 3; ++i)
-    button(s, area(98 + (float)i * 34.0f, ty, 30, th_h), TOOL, i, i + 9, NULL,
-           s->app.tool == (MtEditorTool)i);
-  box(s, area(202, 28, 1, 22), th->separator);
-  button(s, area(208, ty, 88, th_h), COMMAND, MT_ECMD_ADD_NODE, 0, "Object",
-         false);
-  box(s, area(302, 28, 1, 22), th->separator);
-  button(s, area(308, ty, 30, th_h), COMMAND, MT_ECMD_UNDO, 1, NULL, false);
-  button(s, area(342, ty, 30, th_h), COMMAND, MT_ECMD_REDO, 2, NULL, false);
-
-  const bool playing = s->app.playing;
-  const bool paused = playing && s->app.preview.mode == MT_PREVIEW_PAUSED;
-  const float core_w = 108.0f;
-  const float transport_w = playing ? 168.0f : core_w;
-  const float tx = floorf((tw - core_w) * 0.5f);
-  box(s, area(tx - 7, 28, 1, 22), th->separator);
-  if (!playing) {
-    ui_button(s, area(tx, ty, 34, th_h), COMMAND, MT_ECMD_TOGGLE_PLAY, 4, NULL,
-              false, false, BTN_PLAY);
-    ui_button(s, area(tx + 38, ty, 32, th_h), PREVIEW_PAUSE, 0, 20, NULL, false,
-              true, BTN_PAUSE);
-    ui_button(s, area(tx + 74, ty, 34, th_h), COMMAND, MT_ECMD_TOGGLE_PLAY, 18,
-              NULL, false, true, BTN_STOP);
-  } else {
-    if (paused) {
-      ui_button(s, area(tx, ty, 34, th_h), PREVIEW_PAUSE, 0, 4, NULL, false,
-                false, BTN_PLAY);
-    } else {
-      rounded_framed(s, area(tx, ty, 34, th_h), th->radius_control,
-                     th->play_tint, th->play);
-      icon_md(s, 4, tx + (34.0f - th->icon_md) * 0.5f,
-              ty + (th_h - th->icon_md) * 0.5f, th->play);
-    }
-    ui_button(s, area(tx + 38, ty, 32, th_h), PREVIEW_PAUSE, 0, 20, NULL,
-              paused, false, BTN_PAUSE);
-    ui_button(s, area(tx + 74, ty, 34, th_h), COMMAND, MT_ECMD_TOGGLE_PLAY, 18,
-              NULL, true, false, BTN_STOP);
-    ui_button(s, area(tx + 112, ty, 56, th_h), PREVIEW_STEP, 0, -1, "Step",
-              false, false, BTN_DEFAULT);
-  }
-  box(s, area(tx + transport_w + 6, 28, 1, 22), th->separator);
-
-  button(s, area(tw - 130, ty, 32, th_h), COMMAND, MT_ECMD_LOAD_SCENE, 6, NULL,
-         false);
-  box(s, area(tw - 92, 28, 1, 22), th->separator);
-  button(s, area(tw - 86, ty, 76, th_h), COMMAND, MT_ECMD_TOGGLE_SNAP, 3,
-         "Snap", s->app.grid_snap);
-
-  const MtRect v = l.viewport;
-  box(s, area(v.x, v.y - 40, v.width, 40), th->panel);
-  box(s, area(v.x, v.y - 40, v.width, 1), th->separator);
-  box(s, area(v.x, v.y - 1, v.width, 1), th->separator);
-  icon_md(s, 7, v.x + 12, v.y - 28, th->focus);
-
+  /* İnce menü çubuğunun sağında aktif proje/sahne bağlamı (çift şerit yok). */
   char title_buf[160];
   const char *scene_base = SDL_strrchr(s->scene_path, '/');
   scene_base = scene_base ? scene_base + 1 : s->scene_path;
@@ -749,60 +779,97 @@ static void top(Studio *s) {
                            : s->has_project ? s->project.name
                                             : "Sample Scene";
   if (s->has_project && !s->app.playing && scene_short[0]) {
-    SDL_snprintf(title_buf, sizeof(title_buf),
-                 studio_dirty(s) ? "%s / %s *" : "%s / %s", base_title,
-                 scene_short);
+    SDL_snprintf(title_buf, sizeof(title_buf), "%s / %s%s", base_title,
+                 scene_short, studio_dirty(s) ? " *" : "");
   } else if (studio_dirty(s) && !s->app.playing) {
     SDL_snprintf(title_buf, sizeof(title_buf), "%s *", base_title);
   } else {
     SDL_strlcpy(title_buf, base_title, sizeof(title_buf));
   }
-  const float end = v.x + v.width;
-  const bool show_scene_btns =
-      s->has_project && !s->app.playing && v.width >= 400.0f;
-  const bool show_next_btn =
-      show_scene_btns && s->project_scene_count > 1 && v.width >= 500.0f;
-  const bool show_zoom_lbl = v.width >= 310.0f;
-  const bool show_cam_btns = v.width >= 260.0f;
-  float rx = end - 8.0f;
-  char zoom[32];
-  SDL_snprintf(zoom, sizeof(zoom), "%d%%",
-               (int)roundf(s->app.camera.zoom / s->home_zoom * 100.0f));
-  if (show_zoom_lbl) {
-    label_numeric(s, rx, v.y - 20, 1, th->text_secondary, zoom, 48.0f);
-    rx -= 52.0f;
+  const float ctx_limit = fmaxf(0.0f, tw - 396.0f);
+  if (ctx_limit >= 60.0f)
+    label_right(s, tw - 12.0f, 11.0f, s->app.playing ? 1 : 0,
+                s->app.playing    ? th->play
+                : studio_dirty(s) ? th->pause
+                                  : th->text_secondary,
+                title_buf, ctx_limit);
+
+  /* Tek araç çubuğu: sol dosya/geri-ileri/araçlar, orta taşıma, sağ Snap/Grid
+   * ve görünüm. */
+  const float ty = 26.0f, th_h = 26.0f;
+  button(s, area(8.0f, ty, 66.0f, th_h), COMMAND, MT_ECMD_SAVE_SCENE, 5, "Save",
+         false);
+  button(s, area(78.0f, ty, 40.0f, th_h), PROJECT_NEW, 0, -1, "New", false);
+  button(s, area(122.0f, ty, 46.0f, th_h), PROJECT_OPEN, 0, -1, "Open",
+         s->has_project);
+  box(s, area(172.0f, 28.0f, 1.0f, 22.0f), th->separator);
+  button(s, area(176.0f, ty, 26.0f, th_h), COMMAND, MT_ECMD_UNDO, 1, NULL,
+         false);
+  button(s, area(206.0f, ty, 26.0f, th_h), COMMAND, MT_ECMD_REDO, 2, NULL,
+         false);
+  box(s, area(236.0f, 28.0f, 1.0f, 22.0f), th->separator);
+  for (int i = 0; i < 3; ++i)
+    button(s, area(240.0f + (float)i * 30.0f, ty, 26.0f, th_h), TOOL, i, i + 9,
+           NULL, s->app.tool == (MtEditorTool)i);
+  button(s, area(330.0f, ty, 80.0f, th_h), COMMAND, MT_ECMD_ADD_NODE, 0,
+         "Object", false);
+
+  const bool playing = s->app.playing;
+  const bool paused = playing && s->app.preview.mode == MT_PREVIEW_PAUSED;
+  const float core_w = 108.0f;
+  const float transport_w = playing ? 164.0f : core_w;
+  const float tx = floorf((tw - core_w) * 0.5f);
+  box(s, area(tx - 7.0f, 28.0f, 1.0f, 22.0f), th->separator);
+  if (!playing) {
+    ui_button(s, area(tx, ty, 34.0f, th_h), COMMAND, MT_ECMD_TOGGLE_PLAY, 4,
+              NULL, false, false, BTN_PLAY);
+    ui_button(s, area(tx + 38.0f, ty, 32.0f, th_h), PREVIEW_PAUSE, 0, 20, NULL,
+              false, true, BTN_PAUSE);
+    ui_button(s, area(tx + 74.0f, ty, 34.0f, th_h), COMMAND,
+              MT_ECMD_TOGGLE_PLAY, 18, NULL, false, true, BTN_STOP);
+  } else {
+    if (paused) {
+      ui_button(s, area(tx, ty, 34.0f, th_h), PREVIEW_PAUSE, 0, 4, NULL, false,
+                false, BTN_PLAY);
+    } else {
+      rounded_framed(s, area(tx, ty, 34.0f, th_h), th->radius_control,
+                     th->play_tint, th->play);
+      icon_md(s, 4, tx + (34.0f - th->icon_md) * 0.5f,
+              ty + (th_h - th->icon_md) * 0.5f, th->play);
+    }
+    ui_button(s, area(tx + 38.0f, ty, 32.0f, th_h), PREVIEW_PAUSE, 0, 20, NULL,
+              paused, false, BTN_PAUSE);
+    ui_button(s, area(tx + 74.0f, ty, 34.0f, th_h), COMMAND,
+              MT_ECMD_TOGGLE_PLAY, 18, NULL, true, false, BTN_STOP);
+    ui_button(s, area(tx + 112.0f, ty, 52.0f, th_h), PREVIEW_STEP, 0, -1,
+              "Step", false, false, BTN_DEFAULT);
   }
-  if (show_cam_btns) {
-    rx -= 30.0f;
-    button(s, area(rx, v.y - 33, 30, 26), CENTER, 0, 17, NULL, false);
-    rx -= 34.0f;
-    button(s, area(rx, v.y - 33, 30, 26), BACKDROP, 0, 13, NULL, s->sky);
-    rx -= 8.0f;
+  box(s, area(tx + transport_w + 6.0f, 28.0f, 1.0f, 22.0f), th->separator);
+
+  const float right_min = tx + transport_w + 12.0f;
+  float rx = tw - 8.0f;
+  rx -= 28.0f;
+  button(s, area(rx, ty, 28.0f, th_h), CENTER, 0, 17, NULL, false);
+  rx -= 32.0f;
+  button(s, area(rx, ty, 28.0f, th_h), BACKDROP, 0, 13, NULL, s->sky);
+  rx -= 5.0f;
+  box(s, area(rx, 28.0f, 1.0f, 22.0f), th->separator);
+  rx -= 68.0f;
+  button(s, area(rx, ty, 64.0f, th_h), GRID, 0, 3, "Grid", s->grid);
+  rx -= 56.0f;
+  button(s, area(rx, ty, 52.0f, th_h), COMMAND, MT_ECMD_TOGGLE_SNAP, -1, "Snap",
+         s->app.grid_snap);
+  if (s->has_project && !playing && rx - 76.0f >= right_min) {
+    rx -= 5.0f;
+    box(s, area(rx, 28.0f, 1.0f, 22.0f), th->separator);
+    rx -= 72.0f;
+    button(s, area(rx, ty, 68.0f, th_h), SCENE_NEW, 0, -1, "+ Scene", false);
+    if (s->project_scene_count > 1 && rx - 92.0f >= right_min) {
+      rx -= 92.0f;
+      button(s, area(rx, ty, 88.0f, th_h), SCENE_NEXT, 0, -1, "Next Scene",
+             false);
+    }
   }
-  if (v.width >= 180.0f) {
-    rx -= 54.0f;
-    button(s, area(rx, v.y - 33, 54, 26), PROJECT_OPEN, 0, -1, "Open",
-           s->has_project);
-    rx -= 52.0f;
-    button(s, area(rx, v.y - 33, 48, 26), PROJECT_NEW, 0, -1, "New", false);
-    rx -= 4.0f;
-  }
-  if (show_scene_btns) {
-    rx -= 70.0f;
-    button(s, area(rx, v.y - 33, 70, 26), SCENE_NEW, 0, -1, "+ Scene", false);
-    rx -= 4.0f;
-  }
-  if (show_next_btn) {
-    rx -= 92.0f;
-    button(s, area(rx, v.y - 33, 92, 26), SCENE_NEXT, 0, -1, "Next Scene",
-           false);
-    rx -= 4.0f;
-  }
-  const float title_limit = fmaxf(0.0f, rx - (v.x + 36.0f) - 6.0f);
-  if (title_limit >= 24.0f)
-    label(s, v.x + 36, v.y - 20, 1,
-          studio_dirty(s) && !s->app.playing ? th->pause : th->text_primary,
-          title_buf, title_limit);
 }
 
 static int find_node_index(const MtEditorScene *scene, uint64_t id) {
@@ -817,26 +884,54 @@ static int find_node_index(const MtEditorScene *scene, uint64_t id) {
 typedef struct {
   int index;
   int depth;
+  bool has_children;
+  bool is_last;
+  uint8_t ancestor_mask;
 } TreeRow;
 
-static void tree_collect(const MtEditorScene *scene, uint64_t parent_id,
-                         int depth, bool *visited, TreeRow *rows, int *count,
-                         int cap) {
+static bool tree_node_has_children(const MtEditorScene *scene, uint64_t id) {
+  if (!id)
+    return false;
+  for (size_t i = 0; i < scene->count; ++i)
+    if (scene->nodes[i].parent_id == id)
+      return true;
+  return false;
+}
+
+static void tree_collect(const Studio *s, const MtEditorScene *scene,
+                         uint64_t parent_id, int depth, uint8_t ancestor_mask,
+                         bool respect_collapse, bool *visited, TreeRow *rows,
+                         int *count, int cap) {
   if (depth > 8)
     return;
-  for (size_t i = 0; i < scene->count && *count < cap; ++i) {
+  int matches[256];
+  int mcount = 0;
+  for (size_t i = 0; i < scene->count && mcount < 256; ++i) {
     if (visited[i])
       continue;
     const uint64_t pid = scene->nodes[i].parent_id;
     const bool match = parent_id == 0
                            ? (pid == 0 || find_node_index(scene, pid) < 0)
                            : (pid == parent_id);
-    if (!match)
+    if (match)
+      matches[mcount++] = (int)i;
+  }
+  for (int m = 0; m < mcount && *count < cap; ++m) {
+    const int idx = matches[m];
+    if (visited[idx])
       continue;
-    visited[i] = true;
-    rows[(*count)++] = (TreeRow){(int)i, depth};
-    tree_collect(scene, scene->nodes[i].id, depth + 1, visited, rows, count,
-                 cap);
+    const bool last = (m + 1 == mcount);
+    const bool has_kids = tree_node_has_children(scene, scene->nodes[idx].id);
+    visited[idx] = true;
+    rows[(*count)++] = (TreeRow){idx, depth, has_kids, last, ancestor_mask};
+    if (has_kids && (!respect_collapse ||
+                     !studio_tree_is_collapsed(s, scene->nodes[idx].id))) {
+      uint8_t next_mask = ancestor_mask;
+      if (depth < 8 && !last)
+        next_mask |= (uint8_t)(1U << depth);
+      tree_collect(s, scene, scene->nodes[idx].id, depth + 1, next_mask,
+                   respect_collapse, visited, rows, count, cap);
+    }
   }
 }
 
@@ -869,16 +964,19 @@ static void tree(Studio *s, MtEditorScene *scene) {
   const StudioTheme *th = studio_theme_current();
   const MtRect r = s->layout.hierarchy;
   const float x = r.x;
+  const bool narrow = r.width < 168.0f;
   box(s, r, th->panel);
   box(s, area(x, r.y, r.width, 34), th->surface);
   box(s, area(x, r.y, r.width, 1),
       s->picking_parent ? th->focus : th->separator);
   box(s, area(x, r.y + 34, r.width, 1), th->separator);
-  icon_md(s, 7, x + 12, r.y + 9,
+  const float hdr_ix = narrow ? x + 8.0f : x + 12.0f;
+  const float hdr_tx = narrow ? x + 26.0f : x + 34.0f;
+  icon_md(s, 7, hdr_ix, r.y + 9,
           s->picking_parent ? th->focus : th->text_secondary);
-  label_ui(s, x + 34, r.y + 17, 1,
-           s->picking_parent ? th->text_primary : th->text_primary,
-           s->picking_parent ? "Pick Parent" : "Outliner", r.width - 84.0f);
+  label_ui(s, hdr_tx, r.y + 17, 1, th->text_primary,
+           s->picking_parent ? "Pick Parent" : "Outliner",
+           fmaxf(44.0f, r.width - (hdr_tx - x) - 44.0f));
 
   const bool has_filter = s->tree_filter[0] != '\0';
   const float search_w = has_filter ? r.width - 42.0f : r.width - 16.0f;
@@ -901,10 +999,13 @@ static void tree(Studio *s, MtEditorScene *scene) {
   bool visited[TREE_CAP] = {0};
   int raw_total = 0;
   const int cap = (int)SDL_min(scene->count, (size_t)TREE_CAP);
-  tree_collect(scene, 0, 0, visited, order, &raw_total, cap);
-  for (int i = 0; i < cap && raw_total < cap; ++i)
-    if (!visited[i])
-      order[raw_total++] = (TreeRow){i, 0};
+  tree_collect(s, scene, 0, 0, 0U, !has_filter, visited, order, &raw_total,
+               cap);
+  if (has_filter) {
+    for (int i = 0; i < cap && raw_total < cap; ++i)
+      if (!visited[i])
+        order[raw_total++] = (TreeRow){i, 0, false, true, 0U};
+  }
   int total = 0;
   for (int i = 0; i < raw_total; ++i) {
     if (tree_name_matches(scene->nodes[order[i].index].name, s->tree_filter))
@@ -918,20 +1019,28 @@ static void tree(Studio *s, MtEditorScene *scene) {
     SDL_snprintf(number, sizeof(number), "%d/%zu", total, scene->count);
   else
     SDL_snprintf(number, sizeof(number), "%zu", scene->count);
-  label_numeric(s, x + r.width - 12.0f, r.y + 17, 1,
+  label_numeric(s, x + r.width - 10.0f, r.y + 17, 1,
                 (has_filter || s->multi_sel_count > 1) ? th->text_primary
                                                        : th->text_secondary,
-                number, 48.0f);
+                number, 42.0f);
 
-  const int rows = SDL_max(1, (int)((r.height - 132) / 32));
+  const bool show_tile_bar = s->app.tool != MT_ETOOL_SELECT;
+  const float footer_h = show_tile_bar ? 42.0f : 8.0f;
+  const float list_top = r.y + 70.0f;
+  const float list_h = fmaxf(32.0f, r.height - 70.0f - footer_h);
+  const int rows = SDL_max(1, (int)(list_h / 32.0f));
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
+  const bool scrollable = total > rows;
+  const float right_pad = scrollable ? 12.0f : 8.0f;
+
   for (int j = 0; j < rows && s->row + j < total; ++j) {
-    const int i = order[s->row + j].index;
-    const int depth = has_filter ? 0 : SDL_min(order[s->row + j].depth, 4);
-    const float indent = (float)depth * 12.0f;
+    const TreeRow tr = order[s->row + j];
+    const int i = tr.index;
+    const int depth = has_filter ? 0 : SDL_min(tr.depth, 4);
+    const float indent = (float)depth * 14.0f;
     const MtEditorNode *n = &scene->nodes[i];
-    const float y = r.y + 72 + (float)j * 32;
-    const MtRect item = area(x + 8, y, r.width - 16, 30);
+    const float y = list_top + (float)j * 32.0f;
+    const MtRect item = area(x + 8.0f, y, r.width - 8.0f - right_pad, 30.0f);
     bool hover = hot(s, item, SELECT, i);
     const bool primary = (size_t)i == s->app.selected;
     const bool multi = studio_is_selected(s, n->id);
@@ -950,30 +1059,50 @@ static void tree(Studio *s, MtEditorScene *scene) {
       s->focus_rect = item;
       s->focus_visible = true;
     }
-    if (depth > 0) {
-      box(s, area(x + 13 + indent - 8, y + 4, 1, 14),
-          selected ? th->focus : th->separator);
-      box(s, area(x + 13 + indent - 8, y + 17, 7, 1),
-          selected ? th->focus : th->separator);
+    if (!has_filter && depth > 0) {
+      const uint32_t branch = selected ? th->focus : th->separator;
+      for (int d = 1; d < depth; ++d) {
+        if (tr.ancestor_mask & (uint8_t)(1U << d)) {
+          const float gx = item.x + 7.0f + (float)(d - 1) * 14.0f;
+          box(s, area(gx, y, 1.0f, 30.0f), th->separator);
+        }
+      }
+      const float gx = item.x + 7.0f + (float)(depth - 1) * 14.0f;
+      box(s, area(gx, y, 1.0f, tr.is_last ? 16.0f : 30.0f), branch);
+      box(s, area(gx, y + 15.0f, 9.0f, 1.0f), branch);
+    }
+    float cx = item.x + 6.0f + indent;
+    if (tr.has_children && !has_filter) {
+      const MtRect tog = area(cx - 2.0f, y + 6.0f, 14.0f, 18.0f);
+      const bool thov = hot(s, tog, TREE_TOGGLE, i);
+      const bool expanded = !studio_tree_is_collapsed(s, n->id);
+      chevron_icon(s, tog.x + 2.0f, tog.y + 5.0f, expanded,
+                   thov || selected ? th->text_primary : th->text_secondary);
+      cx += 13.0f;
+    } else {
+      cx += 6.0f;
     }
     Media *m = studio_find(s, n->asset);
-    rounded_framed(s, area(x + 16 + indent, y + 3, 24, 24), th->radius_control,
+    rounded_framed(s, area(cx, y + 4.0f, 22.0f, 22.0f), th->radius_control,
                    th->background, selected ? th->focus : th->border);
-    thumbnail(s, m, area(x + 18 + indent, y + 5, 20, 20));
-    label(s, x + 46 + indent, y + 15, selected ? 1 : 0,
+    thumbnail(s, m, area(cx + 2.0f, y + 6.0f, 18.0f, 18.0f));
+    const float lock_x = item.x + item.width - 48.0f;
+    const float vis_x = item.x + item.width - 25.0f;
+    const float name_x = cx + 27.0f;
+    label(s, name_x, y + 15.0f, selected ? 1 : 0,
           selected     ? th->text_primary
           : n->visible ? th->text_primary
                        : th->text_muted,
-          n->name, fmaxf(20.0f, r.width - 108.0f - indent));
+          n->name, fmaxf(16.0f, lock_x - name_x - 4.0f));
     const bool locked = studio_is_locked(s, n->id);
-    const MtRect lock_r = area(x + r.width - 58, y + 1, 22, 28);
+    const MtRect lock_r = area(lock_x, y + 1.0f, 22.0f, 28.0f);
     const bool lhover = hot(s, lock_r, LOCK_NODE, i);
     lock_icon(s, lock_r.x + 4.0f, lock_r.y + 7.0f, locked,
               locked     ? th->pause
               : lhover   ? th->text_primary
               : selected ? th->text_secondary
                          : th->text_muted);
-    const MtRect vis_r = area(x + r.width - 34, y + 1, 24, 28);
+    const MtRect vis_r = area(vis_x, y + 1.0f, 24.0f, 28.0f);
     hover = hot(s, vis_r, VISIBLE, i);
     icon_sm(s, n->visible ? 8 : 23, vis_r.x + 5.0f, vis_r.y + 7.0f,
             hover        ? th->text_primary
@@ -981,19 +1110,21 @@ static void tree(Studio *s, MtEditorScene *scene) {
                          : th->text_muted);
   }
 
-  const float base = r.y + r.height - 44;
-  box(s, area(x, base - 8, r.width, r.y + r.height - (base - 8)), th->surface);
-  box(s, area(x, base - 8, r.width, 1), th->separator);
-  box(s, area(s->swap_sides ? x : x + r.width - 1, r.y, 1, r.height),
-      th->separator);
-  const float half = floorf((r.width - 20.0f) * 0.5f);
-  ui_button(s, area(x + 8.0f, base, half, 32.0f), SHELL_PANEL, 9, -1,
-            "Outliner", !s->hide_left, false, BTN_TAB);
-  ui_button(s, area(x + 12.0f + half, base, r.width - 20.0f - half, 32.0f),
-            SHELL_PANEL, 10, -1, "Inspector", !s->hide_right, false, BTN_TAB);
+  if (scrollable) {
+    const float track_h = list_h - 4.0f;
+    const float thumb_h = fmaxf(20.0f, track_h * ((float)rows / (float)total));
+    const float ratio = (float)s->row / (float)SDL_max(1, total - rows);
+    const float thumb_y = list_top + 2.0f + (track_h - thumb_h) * ratio;
+    box(s, area(x + r.width - 6.0f, list_top + 2.0f, 3.0f, track_h),
+        th->background);
+    box(s, area(x + r.width - 6.0f, thumb_y, 3.0f, thumb_h), th->border);
+  }
 
-  if (s->app.tool != MT_ETOOL_SELECT) {
-    const float sub_y = base - 38.0f;
+  if (show_tile_bar) {
+    const float sub_y = r.y + r.height - 34.0f;
+    box(s, area(x, sub_y - 7.0f, r.width, r.y + r.height - (sub_y - 7.0f)),
+        th->surface);
+    box(s, area(x, sub_y - 7.0f, r.width, 1.0f), th->separator);
     const float lw = floorf((r.width - 20.0f) * 0.60f);
     const float rw = (r.width - 20.0f) - lw - 4.0f;
     button(s, area(x + 8.0f, sub_y, lw, 26.0f), TILE_LAYER, 0, -1,
@@ -1001,33 +1132,115 @@ static void tree(Studio *s, MtEditorScene *scene) {
     button(s, area(x + 12.0f + lw, sub_y, rw, 26.0f), TILE_ERASE, 0, -1,
            s->tile_erase ? "Eraser" : "Brush", s->tile_erase);
   }
+
+  box(s, area(s->swap_sides ? x : x + r.width - 1, r.y, 1, r.height),
+      th->separator);
+}
+
+static bool insp_fits(float y, float h, float top, float bottom) {
+  return y >= top - 0.5f && y + h <= bottom + 0.5f;
+}
+
+static float inspector_card_height(const Studio *s, int card,
+                                   bool is_prefab_inst) {
+  const float hdr = 24.0f;
+  if (s->inspector_collapsed[card])
+    return hdr;
+  switch (card) {
+  case 0: /* Transform */
+    return hdr + 6.0f + 24.0f + 5.0f + 24.0f + 5.0f + 24.0f + 6.0f;
+  case 1: /* Sprite */
+    return hdr + 6.0f + 46.0f + 6.0f;
+  case 2: /* Animation */
+    return hdr + 6.0f + 18.0f + 5.0f + 24.0f + 6.0f;
+  case 3: { /* Rules (+ Prefab) */
+    float h = hdr + 6.0f + 18.0f + 6.0f;
+    if (!s->app.playing) {
+      h += 20.0f + 4.0f + 24.0f;
+      if (s->has_project) {
+        h += 5.0f + 24.0f;
+        if (is_prefab_inst)
+          h += 5.0f + 24.0f;
+      }
+    }
+    return h;
+  }
+  default:
+    return hdr;
+  }
+}
+
+static float inspector_total_height(const Studio *s, bool is_prefab_inst) {
+  float h = 6.0f + 26.0f + 5.0f + 24.0f + 6.0f;
+  for (int c = 0; c < 4; ++c)
+    h += inspector_card_height(s, c, is_prefab_inst) + 6.0f;
+  return h + 4.0f;
+}
+
+static void inspector_card_header(Studio *s, MtRect cr, int card, int glyph,
+                                  const char *title, const char *badge,
+                                  uint32_t badge_color, bool expanded) {
+  const StudioTheme *th = studio_theme_current();
+  const MtRect hdr = area(cr.x, cr.y, cr.width, 24.0f);
+  const bool hov = hot(s, hdr, INSPECTOR_CARD, card);
+  rounded_framed(s, hdr, th->radius_control, hov ? th->hover : th->surface,
+                 hov ? th->focus : th->border);
+  chevron_icon(s, hdr.x + 5.0f, hdr.y + 8.0f, expanded,
+               hov ? th->text_primary : th->text_secondary);
+  icon_sm(s, glyph, hdr.x + 16.0f, hdr.y + 5.0f, th->focus);
+  const float title_x = hdr.x + 34.0f;
+  const float right_pad = 6.0f;
+  const float avail = fmaxf(0.0f, hdr.width - 34.0f - right_pad);
+  const bool has_badge = badge && badge[0];
+  const float title_need = text_width(s, 1, title);
+  const float title_limit = has_badge ? fminf(title_need, avail) : avail;
+  label_ui(s, title_x, hdr.y + 12.0f, 1, th->text_primary, title, title_limit);
+  if (has_badge) {
+    const float badge_limit = fmaxf(0.0f, avail - title_limit - 4.0f);
+    label_right_ui(s, hdr.x + hdr.width - right_pad, hdr.y + 12.0f, 0,
+                   badge_color, badge, badge_limit);
+  }
 }
 
 static void inspector(Studio *s, MtEditorScene *scene) {
   const StudioTheme *th = studio_theme_current();
   const MtRect r = s->layout.inspector;
-  const float x = r.x + 12.0f, w = r.width - 24.0f, y = r.y;
   const float bx = s->swap_sides ? r.x : r.x + 1.0f;
   const float bw_bar = r.width - 1.0f;
+  const float hdr_h = 34.0f;
+  const float content_top = r.y + hdr_h;
+  const float content_bottom = r.y + r.height;
+  const float body_h = fmaxf(1.0f, content_bottom - content_top);
+
   box(s, r, th->panel);
-  box(s, area(bx, r.y, bw_bar, 40), th->surface);
-  box(s, area(r.x, r.y, r.width, 1), th->separator);
-  icon_md(s, 15, x, y + 12, th->text_secondary);
-  label_ui(s, x + 24, y + 20, 1, th->text_primary, "Inspector", w - 24);
-  box(s, area(r.x, y + 40, r.width, 1), th->separator);
-  box(s, area(s->swap_sides ? r.x + r.width - 1 : r.x, r.y, 1, r.height),
+  box(s, area(bx, r.y, bw_bar, hdr_h), th->surface);
+  box(s, area(r.x, r.y, r.width, 1.0f), th->separator);
+  box(s, area(r.x, content_top, r.width, 1.0f), th->separator);
+  box(s, area(s->swap_sides ? r.x + r.width - 1.0f : r.x, r.y, 1.0f, r.height),
       th->separator);
 
+  const float pad_x = 10.0f;
+  const float x = r.x + pad_x;
+
   if (s->app.selected >= scene->count) {
-    label(s, x, y + 72, 0, th->text_muted, "Select an object", w);
+    s->inspector_scroll = 0.0f;
+    s->inspector_max_scroll = 0.0f;
+    icon_md(s, 15, x, r.y + 9.0f, th->text_secondary);
+    label_ui(s, x + 22.0f, r.y + 17.0f, 1, th->text_primary, "Inspector",
+             fmaxf(44.0f, r.width - 42.0f));
+    const float w = r.width - pad_x * 2.0f;
+    label(s, x, content_top + 28.0f, 0, th->text_muted, "Select an object", w);
     if (!s->app.playing && s->has_project) {
-      float py = y + 104;
-      if (s->last_prefab_path[0]) {
-        button(s, area(x, py, w, 28), PREFAB_PLACE, 0, -1, "+ Prefab", false);
-        py += 36;
+      float py = content_top + 56.0f;
+      if (s->last_prefab_path[0] &&
+          insp_fits(py, 26.0f, content_top, content_bottom)) {
+        button(s, area(x, py, w, 26.0f), PREFAB_PLACE, 0, -1, "+ Prefab",
+               false);
+        py += 32.0f;
       }
-      if (s->prefab_ref_count > 0)
-        button(s, area(x, py, w, 28), PREFAB_SYNC, 0, -1, "Sync", false);
+      if (s->prefab_ref_count > 0 &&
+          insp_fits(py, 26.0f, content_top, content_bottom))
+        button(s, area(x, py, w, 26.0f), PREFAB_SYNC, 0, -1, "Sync", false);
     }
     return;
   }
@@ -1035,167 +1248,333 @@ static void inspector(Studio *s, MtEditorScene *scene) {
   const MtEditorNode *n = &scene->nodes[s->app.selected];
   const MtTransform2 t = n->transform;
   Media *m = studio_find(s, n->asset);
-  const MtRect field = area(x, y + 52, w - 84.0f, 32);
-  bool hover = hot(s, field, RENAME, 0);
-  const bool renaming = s->editing && s->edit_field < 0;
-  if (renaming)
-    focus_framed(s, field, th->radius_control, th->background);
-  else
-    rounded_framed(s, field, th->radius_control,
-                   hover ? th->hover : th->background, th->border);
-  icon_sm(s, 22, x + 8, y + 61, th->focus);
-  label(s, x + 28, y + 68, 1, th->text_primary, renaming ? s->input : n->name,
-        field.width - 34.0f);
-  button(s, area(x + w - 80.0f, y + 52, 46, 32), DUPLICATE_NODE, 0, -1, "Copy",
-         false);
-  button(s, area(x + w - 30.0f, y + 52, 30, 32), COMMAND, MT_ECMD_DELETE_NODE,
-         16, NULL, false);
+  bool is_prefab_inst = false;
+  for (int k = 0; k < s->prefab_ref_count; ++k) {
+    if (s->prefab_refs[k].node_id == n->id) {
+      is_prefab_inst = true;
+      break;
+    }
+  }
 
-  const int pindex = find_node_index(scene, n->parent_id);
-  const char *pname = s->picking_parent ? "Pick in Outliner..."
-                      : pindex >= 0     ? scene->nodes[pindex].name
-                                        : "Root";
-  label_ui(s, x, y + 105, 0, th->text_secondary, "Parent", 60);
-  const bool has_parent = n->parent_id != 0;
-  const float pw = has_parent ? w - 94.0f : w - 64.0f;
-  const MtRect pbox = area(x + 64, y + 91, pw, 28);
-  hover = hot(s, pbox, PARENT_PICK, 0);
-  if (s->picking_parent)
-    focus_framed(s, pbox, th->radius_control, th->focus_tint);
-  else
-    rounded_framed(s, pbox, th->radius_control,
-                   hover ? th->hover : th->background, th->border);
-  label(s, x + 72, y + 105, s->picking_parent ? 1 : 0,
-        s->picking_parent ? th->text_primary
-        : has_parent      ? th->text_primary
-                          : th->text_muted,
-        pname, pw - 14.0f);
-  if (has_parent)
-    button(s, area(x + w - 26, y + 91, 26, 28), PARENT_CLEAR, 0, -1, "×",
-           false);
+  const float total_h = inspector_total_height(s, is_prefab_inst);
+  s->inspector_max_scroll = fmaxf(0.0f, total_h - body_h);
+  s->inspector_scroll =
+      SDL_clamp(s->inspector_scroll, 0.0f, s->inspector_max_scroll);
+  const bool scrollable = s->inspector_max_scroll > 0.5f;
 
-  box(s, area(bx, y + 128, bw_bar, 28), th->surface);
-  box(s, area(r.x, y + 128, r.width, 1), th->separator);
-  box(s, area(r.x, y + 156, r.width, 1), th->separator);
-  icon_sm(s, 12, x, y + 135, th->focus);
-  label_ui(s, x + 22, y + 142, 1, th->text_primary, "Transform", w - 22);
+  icon_md(s, 15, x, r.y + 9.0f, th->text_secondary);
+  label_ui(s, x + 22.0f, r.y + 17.0f, 1, th->text_primary, "Inspector",
+           fmaxf(44.0f, r.width - (scrollable ? 88.0f : 42.0f)));
+  if (scrollable) {
+    ui_button(s, area(r.x + r.width - 50.0f, r.y + 7.0f, 20.0f, 20.0f),
+              INSPECTOR_SCROLL, -1, -1, "^", false, s->inspector_scroll <= 0.5f,
+              BTN_DEFAULT);
+    ui_button(s, area(r.x + r.width - 26.0f, r.y + 7.0f, 20.0f, 20.0f),
+              INSPECTOR_SCROLL, 1, -1, "v", false,
+              s->inspector_scroll >= s->inspector_max_scroll - 0.5f,
+              BTN_DEFAULT);
+  }
 
-  static const char *const kNames[3] = {"Position", "Scale", "Rotation"};
-  const float vals[5] = {t.translation.x, t.translation.y, t.scale.x, t.scale.y,
-                         t.radians * 57.29578f};
-  const float bw = floorf((w - 70.0f) * 0.5f);
-  for (int i = 0; i < 5; ++i) {
-    const float fy = y + 164.0f + 36.0f * (float)(i / 2);
-    const float fx = x + 64.0f + (float)(i % 2) * (bw + 6.0f);
-    if (i % 2 == 0)
-      label_ui(s, x, fy + 14.0f, 0, th->text_secondary, kNames[i / 2], 60.0f);
-    const MtRect b = area(fx, fy, i == 4 ? w - 64.0f : bw, 28.0f);
-    hover = hot(s, b, PROPERTY, i);
-    const bool active_edit = s->editing && s->edit_field == i;
-    const bool focused = active_edit || s->field == i;
-    const uint32_t axis = i == 4  ? th->axis_rotation
-                          : i % 2 ? th->axis_y
-                                  : th->axis_x;
-    if (focused)
-      focus_framed(s, b, th->radius_control, th->background);
+  const float w = r.width - pad_x * 2.0f - (scrollable ? 6.0f : 0.0f);
+  const float lbl_w = w >= 220.0f ? 60.0f : 54.0f;
+  float cur_y = content_top + 6.0f - s->inspector_scroll;
+
+  /* Nesne adı + Copy (ikon) + Delete satırı */
+  if (insp_fits(cur_y, 26.0f, content_top, content_bottom)) {
+    const MtRect field = area(x, cur_y, fmaxf(48.0f, w - 60.0f), 26.0f);
+    const bool hover = hot(s, field, RENAME, 0);
+    const bool renaming = s->editing && s->edit_field < 0;
+    if (renaming)
+      focus_framed(s, field, th->radius_control, th->background);
     else
-      rounded_framed(s, b, th->radius_control,
+      rounded_framed(s, field, th->radius_control,
                      hover ? th->hover : th->background, th->border);
-    left_accent_bar(s, b, axis);
-    label_ui(s, fx + 8.0f, fy + 14.0f, 1, axis,
-             i == 4 ? "°" : (i % 2 ? "Y" : "X"), 16.0f);
-    char value[40];
-    if (active_edit)
-      SDL_strlcpy(value, s->input, sizeof(value));
+    icon_sm(s, 22, x + 6.0f, cur_y + 6.0f, th->focus);
+    label(s, x + 24.0f, cur_y + 13.0f, 1, th->text_primary,
+          renaming ? s->input : n->name, fmaxf(16.0f, field.width - 28.0f));
+    const MtRect copy_r = area(x + w - 56.0f, cur_y, 26.0f, 26.0f);
+    button(s, copy_r, DUPLICATE_NODE, 0, -1, NULL, false);
+    copy_icon(s, copy_r.x + 6.0f, copy_r.y + 6.0f, th->text_primary);
+    button(s, area(x + w - 26.0f, cur_y, 26.0f, 26.0f), COMMAND,
+           MT_ECMD_DELETE_NODE, 16, NULL, false);
+  }
+  cur_y += 31.0f;
+
+  /* Parent satırı */
+  if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+    const int pindex = find_node_index(scene, n->parent_id);
+    const char *pname = s->picking_parent ? "Pick in Outliner..."
+                        : pindex >= 0     ? scene->nodes[pindex].name
+                                          : "Root";
+    label_ui(s, x, cur_y + 12.0f, 0, th->text_secondary, "Parent", lbl_w);
+    const bool has_parent = n->parent_id != 0;
+    const float pw = fmaxf(40.0f, w - lbl_w - (has_parent ? 32.0f : 4.0f));
+    const MtRect pbox = area(x + lbl_w + 4.0f, cur_y, pw, 24.0f);
+    const bool hover = hot(s, pbox, PARENT_PICK, 0);
+    if (s->picking_parent)
+      focus_framed(s, pbox, th->radius_control, th->focus_tint);
     else
-      SDL_snprintf(value, sizeof(value), "%.2f", (double)vals[i]);
-    label_numeric(s, b.x + b.width - 8.0f, fy + 14.0f, 0, th->text_primary,
-                  value, b.width - 28.0f);
+      rounded_framed(s, pbox, th->radius_control,
+                     hover ? th->hover : th->background, th->border);
+    label(s, pbox.x + 8.0f, cur_y + 12.0f, s->picking_parent ? 1 : 0,
+          s->picking_parent ? th->text_primary
+          : has_parent      ? th->text_primary
+                            : th->text_muted,
+          pname, fmaxf(16.0f, pw - 12.0f));
+    if (has_parent)
+      button(s, area(x + w - 24.0f, cur_y, 24.0f, 24.0f), PARENT_CLEAR, 0, -1,
+             "×", false);
   }
+  cur_y += 30.0f;
 
-  box(s, area(bx, y + 278, bw_bar, 32), th->surface);
-  box(s, area(r.x, y + 278, r.width, 1), th->separator);
-  box(s, area(r.x, y + 310, r.width, 1), th->separator);
-  icon_sm(s, 13, x, y + 287, th->focus);
-  const bool missing_asset = !m || m->broken;
-  label_ui(s, x + 22, y + 294, 1, th->text_primary, "Sprite",
-           missing_asset && !s->app.playing ? w - 92.0f : w - 22.0f);
-  if (missing_asset) {
-    s->non_color_error_drawn = true;
-    if (!s->app.playing)
-      button(s, area(x + w - 66.0f, y + 282, 66.0f, 24.0f), REBIND_ASSET, 0, -1,
-             "Rebind", false);
-  }
-  rounded_framed(s, area(x, y + 318, w, 76), th->radius_card, th->background,
-                 missing_asset ? th->stop : th->border);
-  thumbnail(s, m, area(x + 10, y + 326, w - 20, 60));
-  char asset_lbl[MT_SCENE_ASSET_PATH_MAX + 8];
-  SDL_snprintf(asset_lbl, sizeof(asset_lbl), "%s%s",
-               missing_asset ? "[!] " : "", n->asset);
-  label(s, x, y + 408, 0, missing_asset ? th->stop : th->text_secondary,
-        asset_lbl, w);
-
-  box(s, area(bx, y + 428, bw_bar, 32), th->surface);
-  box(s, area(r.x, y + 428, r.width, 1), th->separator);
-  box(s, area(r.x, y + 460, r.width, 1), th->separator);
-  icon_sm(s, 19, x, y + 437, th->focus);
-  char rules[80];
-  const size_t total = (size_t)s->studio_rule_count + s->app.rule_count;
-  SDL_snprintf(rules, sizeof(rules), "Rules · %zu", total);
-  label(s, x + 22, y + 444, 1, th->text_primary, rules, w - 22);
-  SDL_snprintf(rules, sizeof(rules), "Project %d  ·  Built-in %zu",
-               s->studio_rule_count, s->app.rule_count);
-  label(s, x, y + 476, 0, th->text_secondary, rules, w);
-  if (s->app.playing) {
-    SDL_snprintf(rules, sizeof(rules), "Score  %lld",
-                 (long long)s->app.preview_score);
-    label(s, x, y + 506, 1, th->pause, rules, w);
-  } else {
-    button(s, area(x, y + 492, w, 32), COMMAND, MT_ECMD_ADD_RULE, 0,
-           "Add Score Rule", false);
-  }
-
-  if (r.height >= 620) {
-    if (!s->app.playing && s->has_project) {
-      const float pbw = floorf((w - 8.0f) / 3.0f);
-      button(s, area(x, y + 534, pbw, 28), PREFAB_SAVE, 0, -1, "Prefab", false);
-      button(s, area(x + pbw + 4.0f, y + 534, pbw, 28), PREFAB_PLACE, 0, -1,
-             "+ Prefab", false);
-      button(
-          s,
-          area(x + (pbw + 4.0f) * 2.0f, y + 534, w - (pbw + 4.0f) * 2.0f, 28),
-          PREFAB_SYNC, 0, -1, "Sync", false);
-      bool is_prefab_inst = false;
-      for (int k = 0; k < s->prefab_ref_count; ++k) {
-        if (s->prefab_refs[k].node_id == n->id) {
-          is_prefab_inst = true;
-          break;
+  /* Kart 0: Transform */
+  {
+    const bool open = !s->inspector_collapsed[0];
+    const float ch = inspector_card_height(s, 0, is_prefab_inst);
+    const MtRect cr = area(x, cur_y, w, ch);
+    if (open && insp_fits(cr.y, cr.height, content_top, content_bottom))
+      rounded_framed(s, cr, th->radius_card, th->panel, th->border);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
+      inspector_card_header(s, cr, 0, 12, "Transform", NULL, th->text_secondary,
+                            open);
+    if (open) {
+      static const char *const kNames[3] = {"Position", "Scale", "Rotation"};
+      const float vals[5] = {t.translation.x, t.translation.y, t.scale.x,
+                             t.scale.y, t.radians * 57.29578f};
+      const float ix = x + 8.0f;
+      const float iw = w - 16.0f;
+      const float val_x = ix + lbl_w + 2.0f;
+      const float val_w = fmaxf(80.0f, iw - lbl_w - 2.0f);
+      const float half_w = floorf((val_w - 4.0f) * 0.5f);
+      for (int row = 0; row < 3; ++row) {
+        const float fy = cur_y + 30.0f + (float)row * 29.0f;
+        if (!insp_fits(fy, 24.0f, content_top, content_bottom))
+          continue;
+        label_ui(s, ix, fy + 12.0f, 0, th->text_secondary, kNames[row], lbl_w);
+        const int cols = row == 2 ? 1 : 2;
+        for (int c = 0; c < cols; ++c) {
+          const int fi = row * 2 + c;
+          const float fx = c == 0 ? val_x : val_x + half_w + 4.0f;
+          const float fw = row == 2 ? val_w
+                           : c == 0 ? half_w
+                                    : (val_w - half_w - 4.0f);
+          const MtRect b = area(fx, fy, fw, 24.0f);
+          const bool hover = hot(s, b, PROPERTY, fi);
+          const bool active_edit = s->editing && s->edit_field == fi;
+          const bool focused = active_edit || s->field == fi;
+          const uint32_t axis = fi == 4  ? th->axis_rotation
+                                : fi % 2 ? th->axis_y
+                                         : th->axis_x;
+          if (focused)
+            focus_framed(s, b, th->radius_control, th->background);
+          else
+            rounded_framed(s, b, th->radius_control,
+                           hover ? th->hover : th->background, th->border);
+          left_accent_bar(s, b, axis);
+          label_ui(s, fx + 7.0f, fy + 12.0f, 1, axis,
+                   fi == 4 ? "°" : (fi % 2 ? "Y" : "X"), 14.0f);
+          char value[40];
+          if (active_edit)
+            SDL_strlcpy(value, s->input, sizeof(value));
+          else
+            SDL_snprintf(value, sizeof(value), "%.2f", (double)vals[fi]);
+          label_numeric(s, b.x + b.width - 6.0f, fy + 12.0f, 0,
+                        th->text_primary, value, fmaxf(20.0f, b.width - 22.0f));
         }
       }
-      if (is_prefab_inst && r.height >= 690) {
-        const float lw = floorf((w - 6.0f) * 0.58f);
-        button(s, area(x, y + 568, lw, 28), PREFAB_RESET, 0, -1, "Reset Prefab",
-               false);
-        button(s, area(x + lw + 6.0f, y + 568, w - lw - 6.0f, 28),
-               PREFAB_DETACH, 0, -1, "Detach", false);
+    }
+    cur_y += ch + 6.0f;
+  }
+
+  /* Kart 1: Sprite */
+  {
+    const bool open = !s->inspector_collapsed[1];
+    const bool missing_asset = !m || m->broken;
+    if (missing_asset)
+      s->non_color_error_drawn = true;
+    const float ch = inspector_card_height(s, 1, is_prefab_inst);
+    const MtRect cr = area(x, cur_y, w, ch);
+    if (open && insp_fits(cr.y, cr.height, content_top, content_bottom))
+      rounded_framed(s, cr, th->radius_card, th->panel,
+                     missing_asset ? th->stop : th->border);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
+      inspector_card_header(
+          s, cr, 1, 13, "Sprite", missing_asset ? "[!]" : NULL,
+          missing_asset ? th->stop : th->text_secondary, open);
+    if (open) {
+      const float by = cur_y + 30.0f;
+      if (insp_fits(by, 46.0f, content_top, content_bottom)) {
+        const float ix = x + 8.0f;
+        const float iw = w - 16.0f;
+        rounded_framed(s, area(ix, by, 46.0f, 46.0f), th->radius_control,
+                       th->background, missing_asset ? th->stop : th->border);
+        thumbnail(s, m, area(ix + 4.0f, by + 4.0f, 38.0f, 38.0f));
+        const float info_x = ix + 54.0f;
+        const float info_w = fmaxf(40.0f, iw - 54.0f);
+        char asset_lbl[MT_SCENE_ASSET_PATH_MAX + 8];
+        SDL_snprintf(asset_lbl, sizeof(asset_lbl), "%s%s",
+                     missing_asset ? "[!] " : "", n->asset);
+        label(s, info_x, by + 10.0f, 0,
+              missing_asset ? th->stop : th->text_primary, asset_lbl, info_w);
+        if (missing_asset && !s->app.playing) {
+          button(s, area(info_x, by + 22.0f, fminf(68.0f, info_w), 24.0f),
+                 REBIND_ASSET, 0, -1, "Rebind", false);
+        } else {
+          const char *hint = info_w >= text_width(s, 0, "Drop PNG to assign")
+                                 ? "Drop PNG to assign"
+                                 : "Drop PNG here";
+          label(s, info_x, by + 32.0f, 0, th->text_muted, hint, info_w);
+        }
       }
     }
-    if (s->has_project)
-      button(s, area(x, y + r.height - 84, w, 32), EXPORT_GAME, 0, -1,
-             "Package Game", false);
-    button(s, area(x, y + r.height - 44, w, 32), COMMAND,
-           MT_ECMD_EXPORT_MANIFEST, 21, "Export Manifest", false);
-  } else if (r.height >= 568) {
-    if (s->has_project) {
-      const float hw = floorf((w - 6.0f) * 0.5f);
-      button(s, area(x, y + r.height - 40, hw, 32), COMMAND,
-             MT_ECMD_EXPORT_MANIFEST, 21, "Manifest", false);
-      button(s, area(x + hw + 6.0f, y + r.height - 40, w - hw - 6.0f, 32),
-             EXPORT_GAME, 0, -1, "Package", false);
-    } else {
-      button(s, area(x, y + r.height - 40, w, 32), COMMAND,
-             MT_ECMD_EXPORT_MANIFEST, 21, "Export Manifest", false);
+    cur_y += ch + 6.0f;
+  }
+
+  /* Kart 2: Animation */
+  {
+    const bool open = !s->inspector_collapsed[2];
+    const StudioAnimClip *clip =
+        studio_anim_bank_find_const(&s->anim_bank, n->id);
+    const size_t fcount = clip ? clip->count : s->timeline.count;
+    const MtAnimMode amode = clip ? clip->mode : s->timeline.mode;
+    char badge[24];
+    if (fcount > 0)
+      SDL_snprintf(badge, sizeof(badge), "%zu %s", fcount,
+                   fcount == 1 ? "frame" : "frames");
+    else
+      SDL_strlcpy(badge, "None", sizeof(badge));
+    const float ch = inspector_card_height(s, 2, is_prefab_inst);
+    const MtRect cr = area(x, cur_y, w, ch);
+    if (open && insp_fits(cr.y, cr.height, content_top, content_bottom))
+      rounded_framed(s, cr, th->radius_card, th->panel, th->border);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
+      inspector_card_header(s, cr, 2, 4, "Animation", badge,
+                            fcount > 0 ? th->focus : th->text_muted, open);
+    if (open) {
+      const float ix = x + 8.0f;
+      const float iw = w - 16.0f;
+      const float r1 = cur_y + 30.0f;
+      if (insp_fits(r1, 18.0f, content_top, content_bottom)) {
+        const float clip_lbl_w = 28.0f;
+        label_ui(s, ix, r1 + 9.0f, 0, th->text_secondary, "Clip", clip_lbl_w);
+        char desc[64];
+        if (clip && clip->count > 0)
+          SDL_snprintf(desc, sizeof(desc), "%zu %s · %s", clip->count,
+                       clip->count == 1 ? "frame" : "frames",
+                       amode == MT_ANIM_LOOP ? "Loop" : "Once");
+        else if (s->timeline.count > 0)
+          SDL_snprintf(desc, sizeof(desc), "Timeline · %zu %s",
+                       s->timeline.count,
+                       s->timeline.count == 1 ? "frame" : "frames");
+        else
+          SDL_strlcpy(desc, "No clip bound", sizeof(desc));
+        label_right_ui(s, ix + iw, r1 + 9.0f, 0,
+                       fcount > 0 ? th->text_primary : th->text_muted, desc,
+                       fmaxf(40.0f, iw - clip_lbl_w - 2.0f));
+      }
+      const float r2 = r1 + 23.0f;
+      if (insp_fits(r2, 24.0f, content_top, content_bottom)) {
+        const float b1 = floorf((iw - 8.0f) * 0.33f);
+        const float b2 = floorf((iw - 8.0f) * 0.38f);
+        const float b3 = iw - 8.0f - b1 - b2;
+        const bool can_prev = !s->app.playing && fcount > 0;
+        ui_button(s, area(ix, r2, b1, 24.0f), ANIM_PLAY, 1, -1,
+                  s->anim_playing ? "Stop" : "Play", s->anim_playing, !can_prev,
+                  s->anim_playing ? BTN_STOP : BTN_PLAY);
+        ui_button(s, area(ix + b1 + 4.0f, r2, b2, 24.0f), ANIM_MODE, 1, -1,
+                  amode == MT_ANIM_LOOP ? "Loop" : "Once",
+                  amode == MT_ANIM_LOOP, s->app.playing, BTN_DEFAULT);
+        button(s, area(ix + b1 + b2 + 8.0f, r2, b3, 24.0f), INSPECTOR_ANIM_EDIT,
+               0, -1, "Edit",
+               s->filter == 4 && !s->hide_bottom && !s->show_log);
+      }
     }
+    cur_y += ch + 6.0f;
+  }
+
+  /* Kart 3: Rules (+ Prefab araçları) */
+  {
+    const bool open = !s->inspector_collapsed[3];
+    const size_t total = (size_t)s->studio_rule_count + s->app.rule_count;
+    char badge[24];
+    SDL_snprintf(badge, sizeof(badge), "%zu", total);
+    const float ch = inspector_card_height(s, 3, is_prefab_inst);
+    const MtRect cr = area(x, cur_y, w, ch);
+    if (open && insp_fits(cr.y, cr.height, content_top, content_bottom))
+      rounded_framed(s, cr, th->radius_card, th->panel, th->border);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
+      inspector_card_header(s, cr, 3, 19, "Rules", badge,
+                            total > 0 ? th->focus : th->text_muted, open);
+    if (open) {
+      const float ix = x + 8.0f;
+      const float iw = w - 16.0f;
+      float ry = cur_y + 30.0f;
+      if (s->app.playing) {
+        if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
+          label_ui(s, ix, ry + 9.0f, 0, th->text_secondary, "Score", lbl_w);
+          char score_s[32];
+          SDL_snprintf(score_s, sizeof(score_s), "%lld",
+                       (long long)s->app.preview_score);
+          label_numeric(s, ix + iw, ry + 9.0f, 1, th->pause, score_s,
+                        fmaxf(40.0f, iw - lbl_w - 4.0f));
+        }
+      } else {
+        if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
+          char proj_s[24];
+          SDL_snprintf(proj_s, sizeof(proj_s), "%d", s->studio_rule_count);
+          label_ui(s, ix, ry + 9.0f, 0, th->text_secondary, "Project", lbl_w);
+          label_numeric(s, ix + iw, ry + 9.0f, 0, th->text_primary, proj_s,
+                        fmaxf(40.0f, iw - lbl_w - 4.0f));
+        }
+        ry += 20.0f;
+        if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
+          char built_s[24];
+          SDL_snprintf(built_s, sizeof(built_s), "%zu", s->app.rule_count);
+          label_ui(s, ix, ry + 9.0f, 0, th->text_secondary, "Built-in", lbl_w);
+          label_numeric(s, ix + iw, ry + 9.0f, 0, th->text_primary, built_s,
+                        fmaxf(40.0f, iw - lbl_w - 4.0f));
+        }
+        ry += 22.0f;
+        if (insp_fits(ry, 24.0f, content_top, content_bottom))
+          button(s, area(ix, ry, iw, 24.0f), COMMAND, MT_ECMD_ADD_RULE, 0,
+                 "Add Score Rule", false);
+        ry += 29.0f;
+        if (s->has_project) {
+          if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
+            const float p1 = floorf((iw - 8.0f) * 0.33f);
+            const float p2 = floorf((iw - 8.0f) * 0.41f);
+            const float p3 = iw - 8.0f - p1 - p2;
+            button(s, area(ix, ry, p1, 24.0f), PREFAB_SAVE, 0, -1, "Prefab",
+                   false);
+            button(s, area(ix + p1 + 4.0f, ry, p2, 24.0f), PREFAB_PLACE, 0, -1,
+                   "+ Prefab", false);
+            button(s, area(ix + p1 + p2 + 8.0f, ry, p3, 24.0f), PREFAB_SYNC, 0,
+                   -1, "Sync", false);
+          }
+          ry += 29.0f;
+          if (is_prefab_inst &&
+              insp_fits(ry, 24.0f, content_top, content_bottom)) {
+            const float lw = floorf((iw - 4.0f) * 0.63f);
+            button(s, area(ix, ry, lw, 24.0f), PREFAB_RESET, 0, -1,
+                   "Reset Prefab", false);
+            button(s, area(ix + lw + 4.0f, ry, iw - lw - 4.0f, 24.0f),
+                   PREFAB_DETACH, 0, -1, "Detach", false);
+          }
+        }
+      }
+    }
+  }
+
+  if (scrollable) {
+    const float track_h = fmaxf(20.0f, body_h - 8.0f);
+    const float thumb_h = fmaxf(22.0f, track_h * (body_h / total_h));
+    const float ratio = s->inspector_max_scroll > 0.0f
+                            ? (s->inspector_scroll / s->inspector_max_scroll)
+                            : 0.0f;
+    const float thumb_y = content_top + 4.0f + (track_h - thumb_h) * ratio;
+    box(s, area(r.x + r.width - 5.0f, content_top + 4.0f, 3.0f, track_h),
+        th->background);
+    box(s, area(r.x + r.width - 5.0f, thumb_y, 3.0f, thumb_h), th->border);
   }
 }
 
@@ -1489,8 +1868,9 @@ static void browser(Studio *s) {
       char obj_info[192];
       const int pi = studio_active_png_index(s);
       if (sel_node && clip) {
-        SDL_snprintf(obj_info, sizeof(obj_info), "Object: %s · %zu frames (%s)",
+        SDL_snprintf(obj_info, sizeof(obj_info), "Object: %s · %zu %s (%s)",
                      sel_node->name, clip->count,
+                     clip->count == 1 ? "frame" : "frames",
                      clip->mode == MT_ANIM_LOOP ? "Loop" : "Once");
       } else if (sel_node && pi >= 0) {
         SDL_snprintf(obj_info, sizeof(obj_info), "Object: %s · PNG: %s",
@@ -1904,7 +2284,12 @@ static void shell_dropdown(Studio *s) {
     items[count++] = (MenuItem){
         "Rule Trace", "F4", RULE_TRACE_TOGGLE, 0, s->rule_trace_enabled, false};
     items[count++] =
-        (MenuItem){"Diagnostics", "", FILTER, 3, s->filter == 3, false};
+        (MenuItem){"Diagnostics", "", FILTER, 3, s->filter == 3, true};
+    if (s->has_project)
+      items[count++] =
+          (MenuItem){"Package Game", "", EXPORT_GAME, 0, false, false};
+    items[count++] = (MenuItem){"Export Manifest",       "E",   COMMAND,
+                                MT_ECMD_EXPORT_MANIFEST, false, false};
   } else {
     items[count++] =
         (MenuItem){"Console", "F7", SHELL_LOG, 0, s->show_log, false};
@@ -2034,6 +2419,14 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Search Outliner  ·  Ctrl+F";
   case TREE_SEARCH_CLEAR:
     return "Clear Outliner filter  ·  Esc";
+  case TREE_TOGGLE:
+    return "Expand or collapse hierarchy branch";
+  case INSPECTOR_CARD:
+    return "Expand or collapse Inspector card";
+  case INSPECTOR_SCROLL:
+    return "Scroll Inspector";
+  case INSPECTOR_ANIM_EDIT:
+    return "Open Animation tab in Content Drawer";
   case ASSET_SEARCH:
     return "Search assets in Content Drawer";
   case ASSET_SEARCH_CLEAR:
@@ -2109,7 +2502,8 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case GRID:
     return "Toggle Grid  ·  [ / ] step size";
   case CENTER:
-    return "Frame scene  ·  F  ·  Shift+F selection";
+    return h.index == 1 ? "Zoom readout · Click to frame scene  ·  F"
+                        : "Frame scene  ·  F  ·  Shift+F selection";
   case BACKDROP:
     return "Show or hide backdrop";
   case EXPORT_GAME:

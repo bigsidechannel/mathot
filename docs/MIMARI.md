@@ -175,18 +175,29 @@ ve aşamalı uygulama) seçildi:
   (`studio_anim_resolve_node`, `studio_anim_format_trace_line`) uygular;
   `81d5e08` ve CI `52016720604` (`8/8`) ile kapatıldı.
 
-## 2D editör merkezi tasarım sistemi (Obsidian Dark) · #148
+## 2D editör merkezi tasarım sistemi ve kabuk yapısı · #148 / #149
 
 27 Aralık 2026 kullanıcı onayıyla
 [#148](https://github.com/bigsidechannel/mathot/issues/148) Adım 1
-kapsamında 2D editörün tüm arayüz renk, boşluk, köşe yarıçapı, ikon ve
-durum tokenları [theme.h](../examples/studio/theme.h) ve
+(`a1cf303`, CI `52020243940` `8/8`) kapsamında 2D editörün tüm arayüz
+renk, boşluk, köşe yarıçapı, ikon ve durum tokenları
+[theme.h](../examples/studio/theme.h) ve
 [theme.c](../examples/studio/theme.c) içinde tek bir merkezi `StudioTheme`
 C23 yapısında toplandı; kurallar ve terim sözlüğü
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md) dosyasında belgelendi.
-[view.c](../examples/studio/view.c) editör kabuğu çiziminde yalnızca
-merkezi `StudioTheme` yapısını kullanır; oyun sahnesi çizimi ve
-[mathot-player](../examples/player.c) piksel eşliği renkleri bu yapıdan
-bağımsız olarak korunur. 1.x C23 genel API sözleşmesi etkilenmez.
+[#149](https://github.com/bigsidechannel/mathot/issues/149) Adım 2
+kapsamında `studio_apply_layout` ([sim.c](../examples/studio/sim.c))
+ikinci `40 px` viewport üst şeridini kaldırarak viewport'u doğrudan tek
+`Toolbar` altından başlatır; `viewport_pick` ([editor.c](../examples/editor.c))
+tuval seçimini etkin `s->layout.viewport` üzerinden `mt_editor_scene_pick`
+ile yapar. [view.c](../examples/studio/view.c) ince `Menu Bar`, tek
+`Toolbar`, viewport üstünde tek satır yarı saydam yüzer kapsül
+(`Speed`/`Zoom`/`Gizmo`/`Grid`), gerçek ağaçlı `Outliner` (`TREE_TOGGLE`,
+arama, kilit/görünürlük) ve 4 açılır kapanır kaydırılabilir kartlı
+`Inspector` (`Transform`, `Sprite`, `Animation`, `Rules`) çizer;
+`Export Manifest` ve `Package Game` `File`/`Tools` menülerine taşındı,
+`Content Drawer` Adım 3 için korundu. Oyun sahnesi çizimi,
+[mathot-player](../examples/player.c) piksel eşliği ve 1.x C23 genel API
+sözleşmesi etkilenmez.
 
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)

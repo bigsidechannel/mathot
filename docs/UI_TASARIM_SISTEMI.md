@@ -1,10 +1,13 @@
 # mathot 2D Editör UI Tasarım Sistemi · Obsidian Dark
 
-[#148](https://github.com/bigsidechannel/mathot/issues/148) (Adım 1, 27 Aralık
-2026 kullanıcı onayı) kapsamında mathot 2D editörünün bütün arayüz renkleri,
-boşluk ölçekleri, köşe yarıçapları, çizgi ikon boyutları ve bileşen durumları
-tek bir merkezi C23 yapısında ([theme.h](../examples/studio/theme.h),
-[theme.c](../examples/studio/theme.c)) toplanmıştır.
+[#148](https://github.com/bigsidechannel/mathot/issues/148) (Adım 1, `a1cf303`,
+CI `52020243940` `8/8`) ve
+[#149](https://github.com/bigsidechannel/mathot/issues/149) (Adım 2) kapsamında
+mathot 2D editörünün bütün arayüz renkleri, boşluk ölçekleri, köşe
+yarıçapları, çizgi ikon boyutları, tek araç çubuğu yerleşimi, yüzer viewport
+kapsülü ve Outliner/Inspector kart yapısı tek bir merkezi C23 yapısında
+([theme.h](../examples/studio/theme.h), [theme.c](../examples/studio/theme.c))
+toplanmıştır.
 
 Oyun sahnesi çizim renkleri (`valley`, sprite dokuları, karo boyama ve oyun
 önizleme HUD renkleri) ve bağımsız [mathot-player](../examples/player.c)
@@ -84,13 +87,39 @@ uzayına çevrilir.
 
 ### Pencere Bütçeleri ve Sayısal Hizalama
 
-- **Standart pencere (`1360 × 824`)**: Üst kabuk `56 px` (`23 px` menü + `33 px`
-  araç çubuğu), `Outliner` `228 px`, `Inspector` `282 px`, `Content Drawer`
+- **Standart pencere (`1360 × 824`)**: İnce `Menu Bar` (`23 px`, sağda aktif
+  proje/sahne bağlamı) + tek `Toolbar` (`33 px`, toplam `56 px`; ikinci
+  `40 px` viewport üst şeridi kaldırıldı), `Outliner` `228 px`, `Inspector`
+  `282 px`, `Viewport` `850 × 568 px` (`y = 56 px`), `Content Drawer`
   `172 px` (`w = 1078 px`), `Status Bar` `28 px`.
 - **Kompakt pencere (`960 × 660`)**: Üst kabuk `56 px`, `Outliner` `201 px`,
-  `Inspector` `240 px`, `Content Drawer` `172 px` (`w = 720 px`), `Status Bar`
-  `28 px`. Tüm 5 üst menü, 7 alt sekme, animasyon ve kural düğmeleri kompakt
-  boyutta da çakışmadan ve kırpılmadan sığar (`ui_clipped_count == 0`).
+  `Inspector` `240 px`, `Viewport` `519 × 404 px` (`y = 56 px`), `Content
+  Drawer` `172 px` (`w = 720 px`), `Status Bar` `28 px`. Tüm 5 üst menü, tek
+  araç çubuğu grupları, tek satır yüzer viewport kapsülü (`Speed`, `Zoom`,
+  `Gizmo`, `Grid`), Outliner ağacı, 4 açılır kapanır Inspector kartı ve 7 alt
+  sekme kompakt ve daraltılmış (`152 / 204 px`) panel boyutlarında da
+  çakışmadan ve kırpılmadan sığar (`ui_clipped_count == 0`).
+- **Tek Toolbar, Yüzer Kapsül ve Paneller (#149 Adım 2)**:
+  - **Menu Bar (`23 px`)**: `File`, `Edit`, `View`, `Tools`, `Help` + sağda
+    aktif proje/sahne bağlamı. `Export Manifest` (`E`) ve `Package Game`
+    Inspector altından `File` ve `Tools` menülerine taşındı.
+  - **Single Toolbar (`33 px`)**: Solda `Save`, `New`, `Open`, `Undo`/`Redo`,
+    `Select`/`Tile`/`Collision` ve `Object`; ortada renk kodlu `Play`
+    (`#2EA043`), `Pause` (`#D29922`), `Stop` (`#D94A4A`) ve oynatmada `Step`;
+    sağda proje sahne geçişi (`+ Scene`, `Next Scene`), `Snap`, `Grid`,
+    `Backdrop` ve `Frame Scene`.
+  - **Viewport Yüzer Kapsülü**: Oynatma kapalıyken tuvalin sağ üstünde yalnız
+    tek satır yarı saydam kapsül (`Speed 1x/2x/0.5x`, tıklanabilir `100%`
+    yakınlaştırma göstergesi, `Gizmo`, `Grid`; dar tuvalde kompakt biçim).
+  - **Outliner**: Gerçek ağaç hiyerarşisi (dal çizgileri ve açma/kapama
+    `TREE_TOGGLE` oku), arama (`Search...`), `focus_tint` + `2 px` sol vurgu
+    çizgili seçim, işlevli kilit (`LOCK_NODE`) ve görünürlük (`VISIBLE`)
+    ikonları ile kaydırma göstergesi.
+  - **Inspector**: 4 açılır kapanır kart (`Transform`, `Sprite`, `Animation`,
+    `Rules`), hizalı etiket/değer ızgarası, renk kodlu eksenler (`X` kırmızı,
+    `Y` yeşil, `Rotation` mavi), dar veya takaslı (`F12`) panel boyutlarında
+    dikey kaydırma (`INSPECTOR_SCROLL` + fare tekerleği) ve kart daraltma
+    (`INSPECTOR_CARD`).
 - **Sayısal hizalama**: `Transform` (`Position`, `Scale`, `Rotation`), yakınlaştırma
   yüzdesi (`100%`), `Outliner` nesne sayacı, animasyon kare süreleri (`ms`),
   kural hız/süre değerleri ve performans HUD'u sabit rakam hücreli
@@ -119,7 +148,7 @@ Türkçe karakterler) ve dosya biçimleri değiştirilmez.
 |---|---|
 | Üst Menü | `File`, `Edit`, `View`, `Tools`, `Help` |
 | Paneller | `Outliner`, `Inspector`, `Content Drawer`, `Console` |
-| Inspector Bölümleri | `Parent` (`Root`), `Transform` (`Position`, `Scale`, `Rotation`), `Sprite`, `Rules` |
+| Inspector Bölümleri | `Parent` (`Root`), açılır kapanır kartlar: `Transform` (`Position`, `Scale`, `Rotation`), `Sprite`, `Animation`, `Rules` |
 | Content Drawer Sekmeleri | `All`, `Sprites`, `Audio`, `Diagnostics`, `Animation`, `Effects`, `Rules` |
 | Araç Çubuğu ve Taşıma | `Save`, `Object`, `Play`, `Pause`, `Stop`, `Step`, `Snap`, `Grid`, `Gizmo`, `Speed 1x/2x/0.5x` |
 | Animasyon ve Atlas | `+ Frame`, `- ms`, `+ ms`, `Loop`, `Once`, `Play`, `Stop`, `Delete`, `+ PNG`, `Bind PNG`, `Next PNG`, `+ Atlas`, `Bind Atlas`, `Next Atlas`, `Next Frame`, `Reload` |
@@ -143,6 +172,5 @@ Türkçe karakterler) ve dosya biçimleri değiştirilmez.
 5. **Kırpılmış metin ve anlamsız kısaltma yasağı:** Sabit UI etiketleri
    kutusundan taşamaz (`ui_clipped_count == 0`); `A.Bağla`, `Sol F9`, `K` gibi
    anlamsız kısaltmalar kullanılmaz.
-6. **Kapsam taşması yasağı:** Adım 2 ve Adım 3 kapsamındaki araç çubuğu,
-   yerleşim, Outliner/Inspector ve çekmece yeniden yapılandırması bu adımda
-   yapılmaz.
+6. **Kapsam taşması yasağı:** Adım 3 kapsamındaki `Content Drawer` ve alt
+   panel yeniden yapılandırması bu adımda yapılmaz.

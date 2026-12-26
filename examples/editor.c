@@ -292,6 +292,8 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   a->selected = SIZE_MAX;
   a->dragging = false;
   s->row = 0;
+  s->tree_collapsed_count = 0;
+  s->inspector_scroll = 0.0f;
   s->editing = false;
   s->picking_parent = false;
   s->has_project = true;
@@ -302,6 +304,8 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->rule_hist_count = 0;
   s->layer_count = 0;
   s->locked_count = 0;
+  s->tree_collapsed_count = 0;
+  s->inspector_scroll = 0.0f;
   load_prefab_refs_for_scene(s, scene_full, true);
   studio_refresh_scenes(s);
   studio_reload_assets(s);
@@ -420,6 +424,8 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
   a->dragging = false;
   s->row = 0;
+  s->tree_collapsed_count = 0;
+  s->inspector_scroll = 0.0f;
   s->editing = false;
   s->picking_parent = false;
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
@@ -564,6 +570,8 @@ bool studio_open_project(Studio *s, const char *path) {
   a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
   a->dragging = false;
   s->row = 0;
+  s->tree_collapsed_count = 0;
+  s->inspector_scroll = 0.0f;
   s->editing = false;
   s->picking_parent = false;
   s->has_project = true;
@@ -572,6 +580,8 @@ bool studio_open_project(Studio *s, const char *path) {
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   s->rule_hist_count = 0;
+  s->tree_collapsed_count = 0;
+  s->inspector_scroll = 0.0f;
   load_prefab_refs_for_scene(s, scene_full, true);
   if (studio_layers_load(s, scene_full) < 0) {
     s->layer_count = 0;
@@ -2105,7 +2115,9 @@ static void activate(Studio *s, Hit h) {
       h.action != PROMPT_DISCARD && h.action != PROMPT_CANCEL &&
       h.action != SHELL_MENU && h.action != SHELL_PANEL &&
       h.action != SHELL_LOG && h.action != SHELL_SPEED &&
-      h.action != SHELL_GIZMO && h.action != SHELL_HELP)
+      h.action != SHELL_GIZMO && h.action != SHELL_HELP &&
+      h.action != TREE_TOGGLE && h.action != INSPECTOR_CARD &&
+      h.action != INSPECTOR_SCROLL && h.action != INSPECTOR_ANIM_EDIT)
     return;
   switch (h.action) {
   case COMMAND:
@@ -2985,7 +2997,70 @@ static void activate(Studio *s, Hit h) {
       studio_status(s, ver);
     }
     break;
+  case TREE_TOGGLE:
+    if ((size_t)i < a->scene.count) {
+      const uint64_t id = a->scene.nodes[i].id;
+      studio_tree_toggle_collapse(s, id);
+      studio_status(s, studio_tree_is_collapsed(s, id)
+                           ? "Hierarchy branch collapsed."
+                           : "Hierarchy branch expanded.");
+    }
+    break;
+  case INSPECTOR_CARD:
+    if (i >= 0 && i < 4) {
+      s->inspector_collapsed[i] = !s->inspector_collapsed[i];
+      static const char *const kCards[4] = {"Transform", "Sprite", "Animation",
+                                            "Rules"};
+      char msg[64];
+      SDL_snprintf(msg, sizeof(msg), "%s card %s.", kCards[i],
+                   s->inspector_collapsed[i] ? "collapsed" : "expanded");
+      studio_status(s, msg);
+    }
+    break;
+  case INSPECTOR_SCROLL:
+    s->inspector_scroll = SDL_clamp(s->inspector_scroll + (float)i * 48.0f,
+                                    0.0f, s->inspector_max_scroll);
+    break;
+  case INSPECTOR_ANIM_EDIT:
+    s->filter = 4;
+    s->offset = 0;
+    if (s->hide_bottom || s->show_log) {
+      s->hide_bottom = false;
+      s->show_log = false;
+      studio_apply_layout(s);
+    }
+    studio_status(s, "Opened Animation tab.");
+    break;
   }
+}
+
+/** Etkin stüdyo viewport sınırlarına göre tuvalde nesne seçer. */
+static void viewport_pick(Studio *s, MtVec2 pointer) {
+  MtEditorApp *app = &s->app;
+  if (app->playing || !studio_inside(s->layout.viewport, pointer))
+    return;
+  const MtRect v = s->layout.viewport;
+  const MtEditorPickQuery q = {
+      .camera = app->camera,
+      .width = (uint32_t)v.width,
+      .height = (uint32_t)v.height,
+      .screen = {pointer.x - v.x, pointer.y - v.y},
+      .half_size = 0.5f,
+  };
+  uint64_t picked_id = 0U;
+  if (mt_editor_scene_pick(&app->scene, q, &picked_id) == MT_SUCCESS &&
+      picked_id != 0U) {
+    for (size_t i = 0; i < app->scene.count; ++i) {
+      if (app->scene.nodes[i].id == picked_id) {
+        app->selected = i;
+        app->dragging = true;
+        studio_status(s, "Object selected in viewport.");
+        return;
+      }
+    }
+  }
+  app->selected = SIZE_MAX;
+  app->dragging = false;
 }
 
 static void press(Studio *s) {
@@ -3042,7 +3117,7 @@ static void press(Studio *s) {
   }
   if ((SDL_GetModState() & SDL_KMOD_SHIFT) && !s->app.playing) {
     const size_t prev = s->app.selected;
-    mt_editor_app_click(&s->app, s->mouse);
+    viewport_pick(s, s->mouse);
     s->app.dragging = false;
     if (s->app.selected < s->app.scene.count) {
       const size_t picked = s->app.selected;
@@ -3064,7 +3139,7 @@ static void press(Studio *s) {
           if (!studio_is_locked(s, picked_id))
             studio_sel_toggle(s, picked_id);
           char msg[128];
-          SDL_snprintf(msg, sizeof(msg), "Üst üste nesne seçildi: %s",
+          SDL_snprintf(msg, sizeof(msg), "Overlap object selected: %s",
                        s->app.scene.nodes[k].name);
           studio_status(s, msg);
           break;
@@ -3076,7 +3151,7 @@ static void press(Studio *s) {
     return;
   }
   if (s->multi_sel_count > 1 && !s->app.playing) {
-    mt_editor_app_click(&s->app, s->mouse);
+    viewport_pick(s, s->mouse);
     if (s->hide_gizmo)
       s->app.dragging = false;
     if (selection(s) && studio_is_selected(s, selection(s)->id)) {
@@ -3094,7 +3169,7 @@ static void press(Studio *s) {
     return;
   }
   studio_sel_clear(s);
-  mt_editor_app_click(&s->app, s->mouse);
+  viewport_pick(s, s->mouse);
   if (s->hide_gizmo)
     s->app.dragging = false;
   if (selection(s)) {
@@ -3635,6 +3710,10 @@ static bool event(Studio *s, SDL_Event ev) {
           mt_vec2_add(s->app.camera.position, mt_vec2_sub(anchor, world(s)));
     } else if (studio_inside(s->layout.hierarchy, s->mouse))
       s->row += ev.wheel.y < 0 ? 1 : -1;
+    else if (studio_inside(s->layout.inspector, s->mouse))
+      s->inspector_scroll =
+          SDL_clamp(s->inspector_scroll + (ev.wheel.y < 0 ? 36.0f : -36.0f),
+                    0.0f, s->inspector_max_scroll);
     else if (s->mouse.y >= s->layout.statusbar.y - 172)
       s->offset += ev.wheel.y < 0 ? 1 : -1;
     break;
@@ -3816,13 +3895,39 @@ static bool run_parity_input(Studio *s, const char *scene_out,
   return true;
 }
 
+static bool shell_capsule_single_row(const Studio *s) {
+  const MtRect v = s->layout.viewport;
+  MtRect rs[4] = {0};
+  const Action acts[4] = {SHELL_SPEED, CENTER, SHELL_GIZMO, GRID};
+  const int idxs[4] = {0, 1, 0, 1};
+  for (int k = 0; k < 4; ++k) {
+    bool found = false;
+    for (int i = 0; i < s->hit_count; ++i) {
+      if (s->hits[i].action == acts[k] && s->hits[i].index == idxs[k]) {
+        rs[k] = s->hits[i].area;
+        found = true;
+        break;
+      }
+    }
+    if (!found || rs[k].x < v.x || rs[k].y < v.y ||
+        rs[k].x + rs[k].width > v.x + v.width + 1.0f ||
+        rs[k].y + rs[k].height > v.y + v.height + 1.0f)
+      return false;
+    if (k > 0 && (fabsf(rs[k].y - rs[0].y) > 1.0f ||
+                  rs[k].x < rs[k - 1].x + rs[k - 1].width - 0.5f))
+      return false;
+  }
+  return true;
+}
+
 bool studio_check_shell(Studio *s, int step, bool compact) {
   static bool initial_snap = false;
   static MtVec2 snap_pt = {0};
   const float toolbar_bottom = s->layout.toolbar.y + s->layout.toolbar.height;
   if (!studio_theme_validate(studio_theme_current()))
     return false;
-  if (s->layout.viewport.y < toolbar_bottom + 40.0f)
+  /* Adım 2 (#149): İkinci üst şerit yok; viewport doğrudan toolbar altında. */
+  if (fabsf(s->layout.viewport.y - toolbar_bottom) > 1.0f)
     return false;
   if (s->ui_clipped_count > 0)
     return false;
@@ -3833,13 +3938,25 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
         s->app.playing)
       return false;
     initial_snap = s->app.grid_snap;
+    /* Tek araç çubuğu + yüzer kapsül + 4 Inspector kartı + Export yok. */
     if (!studio_test_hit(s, COMMAND, MT_ECMD_TOGGLE_SNAP, &snap_pt) ||
+        !studio_test_hit(s, GRID, 0, NULL) ||
+        !studio_test_hit(s, PROJECT_NEW, 0, NULL) ||
+        !studio_test_hit(s, PROJECT_OPEN, 0, NULL) ||
         !studio_test_hit(s, SHELL_MENU, 4, NULL) ||
-        !studio_test_hit(s, SHELL_MENU, 5, NULL))
+        !studio_test_hit(s, SHELL_MENU, 5, NULL) ||
+        !shell_capsule_single_row(s) ||
+        !studio_test_hit(s, INSPECTOR_CARD, 0, NULL) ||
+        !studio_test_hit(s, INSPECTOR_CARD, 1, NULL) ||
+        !studio_test_hit(s, INSPECTOR_CARD, 2, NULL) ||
+        !studio_test_hit(s, INSPECTOR_CARD, 3, NULL) ||
+        studio_test_hit(s, EXPORT_GAME, 0, NULL) ||
+        studio_test_hit(s, COMMAND, MT_ECMD_EXPORT_MANIFEST, NULL))
       return false;
     return studio_test_click(s, SHELL_MENU, 1);
   case 1:
-    if (s->shell_menu != 1)
+    if (s->shell_menu != 1 ||
+        !studio_test_hit(s, COMMAND, MT_ECMD_EXPORT_MANIFEST, NULL))
       return false;
     return studio_test_click_at(snap_pt);
   case 2:
@@ -3873,44 +3990,83 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
   case 9:
     if (s->hide_right)
       return false;
-    return studio_test_key(SDLK_F12);
+    /* Inspector Transform kartını daralt ve takaslı düzende kaydırmayı sına. */
+    return studio_test_click(s, INSPECTOR_CARD, 0);
   case 10:
-    if (!s->swap_sides)
+    if (!s->inspector_collapsed[0] || studio_test_hit(s, PROPERTY, 0, NULL))
       return false;
-    return studio_test_key(SDLK_F12);
+    return studio_test_click(s, INSPECTOR_CARD, 0) && studio_test_key(SDLK_F12);
   case 11:
-    if (s->swap_sides)
+    if (s->inspector_collapsed[0] || !studio_test_hit(s, PROPERTY, 0, NULL) ||
+        !s->swap_sides)
       return false;
-    return studio_test_key(SDLK_F7);
+    if (compact && (!studio_test_hit(s, INSPECTOR_SCROLL, 1, NULL) ||
+                    !studio_test_click(s, INSPECTOR_SCROLL, 1)))
+      return false;
+    /* Dar özel panel genişliğinde taşma ve kırpma olmadığını sına. */
+    s->layout_custom = true;
+    s->panel_left_w = 152.0f;
+    s->panel_right_w = 204.0f;
+    s->panel_bottom_h = 172.0f;
+    studio_apply_layout(s);
+    return true;
   case 12:
+    if (s->ui_clipped_count > 0 ||
+        !studio_test_hit(s, INSPECTOR_CARD, 0, NULL) ||
+        !studio_test_hit(s, INSPECTOR_CARD, 1, NULL) ||
+        !studio_test_hit(s, INSPECTOR_CARD, 2, NULL))
+      return false;
+    return studio_test_key(SDLK_F8);
+  case 13:
+    if (s->swap_sides || s->layout_custom)
+      return false;
+    /* Outliner ağaç daraltma/genişletme kontrolü (node 6 -> parent node 2). */
+    return studio_test_click(s, PARENT_PICK, 0) &&
+           studio_test_click(s, SELECT, 2);
+  case 14:
+    if (s->app.scene.nodes[6].parent_id != s->app.scene.nodes[2].id ||
+        !studio_test_hit(s, TREE_TOGGLE, 2, NULL) ||
+        !studio_test_hit(s, SELECT, 6, NULL))
+      return false;
+    return studio_test_click(s, TREE_TOGGLE, 2);
+  case 15:
+    if (studio_test_hit(s, SELECT, 6, NULL))
+      return false;
+    return studio_test_click(s, TREE_TOGGLE, 2);
+  case 16:
+    if (!studio_test_hit(s, SELECT, 6, NULL))
+      return false;
+    return studio_test_key(SDLK_Z) && studio_test_key(SDLK_F7);
+  case 17:
     if (!s->show_log || s->hide_bottom || s->log_count <= 0)
       return false;
     return studio_test_key(SDLK_F11);
-  case 13:
+  case 18:
     if (s->show_log || s->hide_bottom)
       return false;
     return studio_test_click(s, SHELL_SPEED, 0);
-  case 14:
+  case 19:
     if (s->pan_speed != 1)
       return false;
     return studio_test_click(s, SHELL_GIZMO, 0);
-  case 15:
+  case 20:
     if (!s->hide_gizmo)
       return false;
     return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 16:
+  case 21:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PLAYING)
       return false;
     return studio_test_click(s, PREVIEW_PAUSE, 0);
-  case 17:
+  case 22:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED)
       return false;
     return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 18:
+  case 23:
     if (s->app.playing)
       return false;
     printf("SHELL_TEST_OK compact=%d nodes=%zu log_count=%d speed=%d "
-           "gizmo=%d theme_ok=1 clipped=%d\n",
+           "gizmo=%d theme_ok=1 clipped=%d cards=4 capsule=1 single_bar=1 "
+           "tree_toggle=1 narrow_ok=1\n",
            compact ? 1 : 0, s->app.scene.count, s->log_count, s->pan_speed,
            s->hide_gizmo ? 0 : 1, s->ui_clipped_count);
     fflush(stdout);
@@ -4195,8 +4351,11 @@ int main(int argc, char **argv) {
     SDL_free(windows);
     ok = s.window && SDL_SetWindowMinimumSize(s.window, 960, 660) &&
          mt_editor_app_layout(s.app.width, s.app.height, &s.layout) ==
-             MT_SUCCESS &&
-         studio_load(&s) && initial_scene(&s);
+             MT_SUCCESS;
+    if (ok) {
+      studio_apply_layout(&s);
+      ok = studio_load(&s) && initial_scene(&s);
+    }
     if (ok && (new_proj_cli || nocode_build))
       ok = studio_new_project(&s, argv[2],
                               nocode_build ? "Kodsuz Örnek"
@@ -4486,7 +4645,7 @@ int main(int argc, char **argv) {
       ok = studio_check_export_game(&s, frames, argv + 2);
       if (!ok)
         SDL_SetError("Oyun paketleme adımı %d başarısız", frames);
-      if (++frames == 3)
+      if (++frames == 5)
         break;
     }
     if (tree_search_test && ok) {
@@ -4609,7 +4768,7 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Kabuk adımı %d başarısız (%s)", frames,
                      shell_compact ? "kompakt" : "normal");
-      if (++frames == 19)
+      if (++frames == 24)
         break;
     }
     if (theme_test && ok) {
@@ -4654,7 +4813,7 @@ int main(int argc, char **argv) {
       (layers_test && frames < 3) || (camera_test && frames < 3) ||
       (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
-      (export_game_test && frames < 3) || (tree_search_test && frames < 6) ||
+      (export_game_test && frames < 5) || (tree_search_test && frames < 6) ||
       (multi_scene_test && frames < (multi_scene_reopen ? 2 : 16)) ||
       (asset_search_test && frames < 4) ||
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
@@ -4666,7 +4825,7 @@ int main(int argc, char **argv) {
       (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
-      (shell_test && frames < 19) || (theme_test && frames < 16) ||
+      (shell_test && frames < 24) || (theme_test && frames < 16) ||
       (test && frames < 5))
     ok = false;
   if (!ok)

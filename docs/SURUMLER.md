@@ -35,15 +35,18 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 Sürüm `1.42.0` yayımlanmamış birikim olarak kalır: `#141` (`fd526ec`,
 CI `51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar),
 `#145` (`feddf3e`), `#146` (uygulama `2b5ac66`, biçim `7b1bd57`, son CI
-`51980151076` `8/8` geçti) ve `#147` (`81d5e08`, CI `52016720604` `8/8`
-geçti) uzak depoda kapatıldı. `#96` ve
-[`#148`](https://github.com/bigsidechannel/mathot/issues/148) açıktır;
-`#148` Adım 1 (merkezi Obsidian Dark tasarım sistemi,
-[UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)) yerel uygulaması ve
-testleri eklendi, doğrulama koşusu şef tarafından yapılacaktır. `#138`,
-`#141–#144`, `#146`, `#147` ve `#148` Adım 1 birikimi `CHANGELOG.md`
+`51980151076` `8/8` geçti), `#147` (`81d5e08`, CI `52016720604` `8/8`
+geçti) ve `#148` (`a1cf303`, CI `52020243940` `8/8` geçti) uzak depoda
+kapatıldı. `#96` ve
+[`#149`](https://github.com/bigsidechannel/mathot/issues/149) açıktır;
+`#149` Adım 2 (ince menü, tek araç çubuğu, viewport yüzer kapsülü,
+Outliner ağacı, açılır kapanır kartlı Inspector ve `File`/`Tools`
+menülerine taşınan dışa aktarım,
+[UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)) yerel uygulaması
+tamamlandı, geniş kabul doğrulaması şef tarafından yapılacaktır. `#138`,
+`#141–#144`, `#146–#148` ve `#149` Adım 2 birikimi `CHANGELOG.md`
 içinde **Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik
-ayrı sürüm gerektirmediği, `#148` henüz tamamlanıp CI'dan geçmediği ve
+ayrı sürüm gerektirmediği, `#149` henüz tamamlanıp CI'dan geçmediği ve
 1.x C23 sözleşmesini bozan hiçbir değişiklik olmadığı için bu adımda
 `VERSION` `1.42.0` olarak korundu; birikim yayımlandığında en yüksek
 etkili değişiklik geriye uyumlu yeni 2D editör/animasyon özellikleri
@@ -52,5 +55,5 @@ Fiziksel Windows GPU/hoparlör sınanmadı; 1.x C23 API İngilizce, Doxygen
 Türkçe korunur. 26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`, CI
 `51976269777` `8/8`, senkron temiz),
 [`#145`](https://github.com/bigsidechannel/mathot/issues/145) Seçenek 3
-onayı / `#146`–`#147` faz ayrımı ve 27 Aralık 2026 `#148` Obsidian Dark
-tasarım sistemi kararı belgelenmiştir.
+onayı / `#146`–`#147` faz ayrımı ile 27 Aralık 2026 `#148`–`#149`
+Obsidian Dark tasarım sistemi ve kabuk kararları belgelenmiştir.

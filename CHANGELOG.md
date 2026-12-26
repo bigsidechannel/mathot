@@ -2,6 +2,21 @@
 
 ## Yayımlanmamış
 
+- 2D editör üst kabuğu, viewport katmanı ve yan panelleri Adım 2 kapsamında
+  yeniden yapılandırıldı (#149): ikinci `40 px` viewport üst şeridi
+  kaldırılarak ince `Menu Bar` (sağda aktif proje/sahne bağlamı) ve tek
+  `33 px` `Toolbar` (solda dosya/proje, geri/ileri ve araçlar; ortada renk
+  kodlu `Play`/`Pause`/`Stop`; sağda sahne geçişi, `Snap`/`Grid` ve
+  görünüm) kuruldu. Viewport üzerinde yalnız tek satır yarı saydam yüzer
+  kapsül (`Speed`, tıklanabilir `Zoom`, `Gizmo`, `Grid`) bırakıldı;
+  `Outliner` gerçek ağaç dal çizgileri ve açma/kapama oku (`TREE_TOGGLE`),
+  `Inspector` ise 4 açılır kapanır kaydırılabilir kart (`Transform`,
+  `Sprite`, `Animation`, `Rules`), eksen renkleri (`X` kırmızı, `Y` yeşil,
+  `Rotation` mavi) ve dar/takaslı panel uyumluluğuyla güncellendi. `Export
+  Manifest` ve `Package Game` `File`/`Tools` menülerine taşındı;
+  `--test-shell` / `--test-shell-compact` ve `--test-theme` /
+  `--test-theme-compact` iki boyutta genişletildi.
+
 - 2D editör için merkezi Obsidian Dark tasarım sistemi (`StudioTheme`,
   `examples/studio/theme.h`/`theme.c`, `docs/UI_TASARIM_SISTEMI.md`)
   eklendi: tüm editör UI renkleri merkezi yapıya alındı (oyun sahnesi
@@ -10,7 +25,8 @@
   hizalama, odak halkası + `2 px` sol vurgu çizgisi, `hover/active/disabled`
   durumları, `File/Edit/View/Tools/Help` menüleri, standart İngilizce editör
   UI metinleri (kısayollar yalnız menü sağında ve tooltip alanında) ve
-  `--test-theme` / `--test-theme-compact` doğrulamaları eklendi (#148 Adım 1).
+  `--test-theme` / `--test-theme-compact` doğrulamaları eklendi (`a1cf303`,
+  CI `52020243940` `8/8`, #148 Adım 1).
 
 - `mathot-atlas-v1` atlas ve kararlı kare kimliği desteği eklendi
   (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`, atomik

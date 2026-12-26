@@ -1268,3 +1268,30 @@ python3 scripts/studyo-hata-tekrar.py
 Fedora 45 Linux üzerinde geçti (`consent=enforced`, `pii=redacted`,
 `mismatch=2`, `div=(step=4,node=1)`, `minimal_steps=5`). Windows
 sınanmadı.
+
+## Obsidian Dark tasarım sistemi ve Adım 2 kabuk/panel yapısı (#148 / #149)
+
+Editör arayüzü tek merkezi `StudioTheme` yapısını ([theme.h](theme.h),
+[theme.c](theme.c), [UI_TASARIM_SISTEMI.md](../../docs/UI_TASARIM_SISTEMI.md))
+kullanır. `#149` Adım 2 ile çift üst şerit kaldırıldı:
+
+- **İnce Menu Bar + tek Toolbar**: Solda `Save`, `New`, `Open`,
+  `Undo`/`Redo`, `Select`/`Tile`/`Collision` ve `Object`; ortada renk kodlu
+  `Play`/`Pause`/`Stop` (+ oynatmada `Step`); sağda `+ Scene`/`Next Scene`,
+  `Snap`, `Grid`, `Backdrop` ve `Frame Scene`. `Export Manifest` (`E`) ve
+  `Package Game` `File` ve `Tools` menülerindedir.
+- **Viewport yüzer kapsülü**: Oynatma kapalıyken tuvalin sağ üstünde tek
+  satır yarı saydam kapsül (`Speed`, `Zoom`, `Gizmo`, `Grid`).
+- **Outliner ve Inspector**: Outliner gerçek ağaç dal çizgileri,
+  açma/kapama oku (`TREE_TOGGLE`), arama, `focus_tint` + `2 px` sol çizgi
+  seçimi ve işlevli kilit/görünürlük ikonları sunar. Inspector 4 açılır
+  kapanır kart (`Transform`, `Sprite`, `Animation`, `Rules`), eksen
+  renkleri (`X` kırmızı, `Y` yeşil, `Rotation` mavi) ve dar/takaslı
+  paneller için dikey kaydırma (`INSPECTOR_SCROLL` + fare tekerleği) içerir.
+
+```sh
+./build-gpu/mathot-editor --test-shell
+./build-gpu/mathot-editor --test-shell-compact
+./build-gpu/mathot-editor --test-theme
+./build-gpu/mathot-editor --test-theme-compact
+```

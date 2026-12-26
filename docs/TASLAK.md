@@ -22,15 +22,20 @@
   kaynak uyumluluğu, İngilizce API ve Türkçe Doxygen korunur. Faz 1
   (`#146`) ve Faz 2 (`#147`, `81d5e08`, CI `52016720604` `8/8`) kapatıldı.
   `#145` kapalı, sürüm `1.42.0` yayımlanmamış birikim olarak kalır.
-- **27 Aralık 2026 [Obsidian Dark tasarım sistemi kararı (#148)](UI_TASARIM_SISTEMI.md):**
-  Kullanıcı onayıyla `#143` kabuğu üzerine Adım 1 kapsamında merkezi tek C23
-  `StudioTheme` token yapısı ([theme.h](../examples/studio/theme.h),
+- **27 Aralık 2026 [Obsidian Dark tasarım sistemi (#148) ve Adım 2 kabuk/panel yapısı (#149)](UI_TASARIM_SISTEMI.md):**
+  Kullanıcı onayıyla `#148` Adım 1 (`a1cf303`, CI `52020243940` `8/8`
+  kapalı) kapsamında merkezi tek C23 `StudioTheme` token yapısı
+  ([theme.h](../examples/studio/theme.h),
   [theme.c](../examples/studio/theme.c)), `4/8/12 px` boşluk, `4/6 px` köşe
-  yarıçapları, `16/14 px` tutarlı çizgi ikonları, sayısal hizalama, odak
-  halkası / durumlar ve İngilizce editör UI sözlüğü tanımlandı. Oyun sahnesi
-  renkleri, kullanıcı verileri, 1.x C23 API ve test kimlikleri korunur;
-  Adım 2 ve 3 kapsamı (panel ve çekmece yeniden yapılandırması) ayrı
-  teslimlere bırakıldı.
+  yarıçapları, `16/14 px` tutarlı çizgi ikonları, sayısal hizalama ve
+  İngilizce editör UI sözlüğü uygulandı. `#149` Adım 2 kapsamında çift üst
+  şerit kaldırılarak ince `Menu Bar` + tek `Toolbar`, viewport üstünde tek
+  satır yarı saydam yüzer kapsül (`Speed`/`Zoom`/`Gizmo`/`Grid`), gerçek
+  ağaç açma/kapamalı `Outliner`, 4 açılır kapanır kaydırılabilir kartlı
+  `Inspector` (`Transform`/`Sprite`/`Animation`/`Rules`) ve `File`/`Tools`
+  menülerine taşınan `Export Manifest`/`Package Game` akışı uygulandı.
+  Oyun sahnesi renkleri, kullanıcı verileri, 1.x C23 API ve test kimlikleri
+  korunur; `Content Drawer` yeniden yapılandırması Adım 3'e bırakıldı.
 - Temel sistemleri kendimiz yazacağız. Yardımcı kütüphanelerde lisansı,
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
 - Kodla sahne oluşturma korunur. [Görsel editör](EDITOR_PLANI.md)

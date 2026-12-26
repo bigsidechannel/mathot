@@ -4,20 +4,21 @@
 
 ## Sıradaki iş
 
-[#148 · Profesyonel 2D editör arayüzü: Obsidian Dark tasarım sistemi](https://github.com/bigsidechannel/mathot/issues/148)
-Adım 1 yerel uygulaması ve kabul testleri tamamlandı; CI bekliyor, `VERSION` `1.42.0` yayımlanmamış birikim olarak kalır.
-Önceki faz `#147` (`81d5e08`, CI `52016720604` `8/8` geçti) uzak depoda
-kapatıldı; `#146` (uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`, son CI
-`51980151076` `8/8`) kapalıdır. Adım 2 ve Adım 3 kapsamı (üst araç
-çubuğu, panel yerleşimi, Outliner/Inspector ve içerik çekmecesi yeniden
-yapılandırması) ayrı teslimler olarak planlanır.
+[#149 · Profesyonel 2D editör arayüzü: menü, toolbar, viewport ve yan paneller](https://github.com/bigsidechannel/mathot/issues/149)
+Adım 2 yerel uygulaması ve şef kabul koşusu tamamlandı; CI bekliyor,
+`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır. Önceki faz `#148`
+(`a1cf303`, CI `52020243940` `8/8` geçti) uzak depoda kapatıldı; `#147`
+(`81d5e08`, CI `52016720604` `8/8`) ve `#146` (uygulama `2b5ac66`, biçim
+`7b1bd57`, son CI `51980151076` `8/8`) kapalıdır. Adım 3 kapsamı
+(`Content Drawer` ve alt panel yeniden yapılandırması) ayrı teslim
+olarak planlanır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#147 tamamlandı (#145 kullanıcı
+ana takip olarak açıktır. #95, #97–#148 tamamlandı (#145 kullanıcı
 **Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141 `fd526ec` CI
-`51975432038` `8/8` geçti ve #141–#147 uzak depoda kapalı). Vizyon
+`51975432038` `8/8` geçti ve #141–#148 uzak depoda kapalı). Vizyon
 `c136794` CI `51976269777` `8/8` geçti ve senkron temiz. `#138`,
-`#141–#144`, `#146`, `#147` ve `#148` Adım 1 birikimi henüz yayımlanmadı;
+`#141–#144`, `#146–#148` ve `#149` Adım 2 birikimi henüz yayımlanmadı;
 sürüm [politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim
 olarak kalır.
 [`v1.42.0` GitHub
@@ -31,7 +32,59 @@ haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktı
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
 
+## Menü, tek Toolbar, Viewport kapsülü ve Outliner/Inspector (Adım 2) · [#149](https://github.com/bigsidechannel/mathot/issues/149)
+
+27 Aralık 2026 kullanıcı onayıyla `#148` (`a1cf303`, CI `52020243940`
+`8/8`) üzerine Adım 2 kapsamında üst kabuk, viewport katmanı, Outliner
+ve Inspector yeniden yapılandırıldı
+([view.c](../examples/studio/view.c), [editor.c](../examples/editor.c),
+[sim.c](../examples/studio/sim.c), [studio.h](../examples/studio/studio.h),
+[UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)):
+
+- **İnce Menu Bar + tek Toolbar (çift üst şerit kaldırıldı)**: `40 px`
+  viewport üst şeridi kaldırılarak viewport doğrudan `56 px` üst kabuk
+  altından başlatıldı (`1360×824` için `850×568`, `960×660` için
+  `519×404`). Proje/sahne bağlamı ince menü çubuğunun sağında gösterilir;
+  tek `33 px` araç çubuğunda solda dosya (`Save`, `New`, `Open`),
+  geri/ileri (`Undo`/`Redo`) ve araçlar (`Select`/`Tile`/`Collision`,
+  `Object`), ortada renk kodlu `Play`/`Pause`/`Stop` (+ oynatmada
+  `Step`), sağda proje sahne geçişi (`+ Scene`, `Next Scene`), `Snap`,
+  `Grid`, `Backdrop` ve `Frame Scene` yer alır. `Export Manifest` (`E`)
+  ve `Package Game` Inspector altından `File` ve `Tools` menülerine
+  taşındı.
+- **Viewport tek yüzer kapsül**: Oynatma kapalıyken tuvalin sağ üstünde
+  yalnız tek satır yarı saydam kapsül (`Speed 1x/2x/0.5x`, tıklanabilir
+  `100%` yakınlaştırma göstergesi, `Gizmo`, `Grid`; dar tuvalde kompakt
+  biçim) gösterilir; `viewport_pick` etkin `s->layout.viewport` sınırları
+  üzerinden `mt_editor_scene_pick` ile tuval seçimini korur.
+- **Sol Outliner**: Gerçek ağaç dal çizgileri, üst nesneler için
+  açma/kapama oku (`TREE_TOGGLE`, `studio_tree_is_collapsed` /
+  `studio_tree_toggle_collapse`), arama (`Search...`), `focus_tint` +
+  `2 px` sol çizgi seçimi, işlevli kilit/görünürlük ikonları ve kaydırma
+  göstergesi eklendi; alttaki yedek `Outliner`/`Inspector` düğmeleri
+  kaldırıldı.
+- **Sağ Inspector**: 4 açılır kapanır kart (`Transform`, `Sprite`,
+  `Animation`, `Rules`), hizalı etiket/değer ızgarası, eksen renkleri
+  (`X` kırmızı, `Y` yeşil, `Rotation` mavi), dar (`152/204 px`) ve
+  takaslı (`F12`) panel boyutları için dikey kaydırma
+  (`INSPECTOR_SCROLL` + fare tekerleği) ve satır kırpma koruması
+  eklendi; kısayol metinleri yalnız menü sağında ve alt tooltip alanında
+  tutuldu. `Content Drawer` yapısı Adım 3 için korundu.
+- **Doğrulama (yerel hızlı doğrulama, Fedora NVIDIA RTX 5070 Laptop, X11,
+  sanal ses)**: `--test-shell` / `--test-shell-compact` (`clipped=0
+  cards=4 capsule=1 single_bar=1 tree_toggle=1 narrow_ok=1`),
+  `--test-theme` / `--test-theme-compact` (`clipped=0 tokens_ok=1`),
+  oyuncu eşliği (`viewport=850x568 state_diff=0 PAE=257`), panel, düzen,
+  oyun paketleme (`File` + `Tools` menülerinden), çoklu sahne, Prefab UI,
+  kilit, ağaç arama, tanı, yeniden bağlama, çoğaltma, hizalama, üst üste
+  seçim, çoklu işlem ve koruma testleri geçti. Şef 44/44 CTest, raf, erişim, panel, düzen, paketleme, kural, koruma,
+  efekt, animasyon, Atlas ve PNG animasyon testlerini geçti. İki boyutta
+  dört görsel incelendi; Copy ikonu ve tam sayaç etiketleri doğrulandı. CI bekliyor; `VERSION` `1.42.0` yayımlanmamış birikim
+  olarak kalır.
+
 ## Obsidian Dark tasarım sistemi (Adım 1) · [#148](https://github.com/bigsidechannel/mathot/issues/148)
+
+`#148` (`a1cf303`, CI `52020243940` `8/8` geçti) uzak depoda kapatıldı.
 
 27 Aralık 2026 kullanıcı onayı ve `#143` üzerine yeni kapsam olarak
 merkezi C23 `StudioTheme` tasarım sistemi

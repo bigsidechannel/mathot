@@ -1,5 +1,13 @@
 # Tekrarı önleme
 
+
+## Inspector sayaç biçimi · #149
+
+Copy etiketi 1 px tolerans yüzünden kesildi. Katı metin ölçümü ve
+14 px kopya ikonu eklendi. Tekil/çoğul sayaç biçiminde yanlış
+variadik argüman dizisi Atlas çiziminde SIGSEGV üretti. Sabit biçim
+dizgesi ve tür uyumlu argümanlar kullan; `-Wformat=2` ve bağlı klip
+ile zaman çizelgesinde bir/iki kareyi gerçek editörde iki boyutta sına.
 - #147 sırasında `studio_atlas_import` kaynak PNG dosyasını `assets/`
   altına kopyalayıp yalnız `studio_atlases_reload(s)` çağırdı ancak
   `studio_reload_assets(s)` çağırmadı; bu nedenle yeni aktarılan atlas

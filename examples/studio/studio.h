@@ -269,7 +269,11 @@ typedef enum {
   SHELL_LOG,
   SHELL_SPEED,
   SHELL_GIZMO,
-  SHELL_HELP
+  SHELL_HELP,
+  TREE_TOGGLE,
+  INSPECTOR_CARD,
+  INSPECTOR_SCROLL,
+  INSPECTOR_ANIM_EDIT
 } Action;
 
 typedef struct {
@@ -399,6 +403,11 @@ typedef struct {
   MtVec2 box_start;
   uint64_t locked_ids[STUDIO_SEL_MAX];
   int locked_count;
+  uint64_t tree_collapsed[STUDIO_SEL_MAX];
+  int tree_collapsed_count;
+  bool inspector_collapsed[4];
+  float inspector_scroll;
+  float inspector_max_scroll;
   StudioPrefabRef prefab_refs[STUDIO_PREFAB_REFS_MAX];
   int prefab_ref_count;
   char last_prefab_path[MT_SCENE_ASSET_PATH_MAX];
@@ -769,6 +778,20 @@ bool studio_check_shelf(Studio *s, int step, int scale, char **args);
 bool studio_is_selected(const Studio *s, uint64_t id);
 bool studio_is_locked(const Studio *s, uint64_t id);
 void studio_set_locked(Studio *s, uint64_t id, bool locked);
+/**
+ * @brief Outliner ağacında bir üst nesnenin daraltılmış olup olmadığını
+ * döndürür.
+ * @param s Aktif stüdyo durumu.
+ * @param id Sorgulanan üst nesne kimliği.
+ * @return Nesnenin alt dalları daraltılmışsa true, aksi halde false.
+ */
+bool studio_tree_is_collapsed(const Studio *s, uint64_t id);
+/**
+ * @brief Outliner ağacında bir üst nesnenin daraltma durumunu değiştirir.
+ * @param s Aktif stüdyo durumu.
+ * @param id Durumu değiştirilecek üst nesne kimliği.
+ */
+void studio_tree_toggle_collapse(Studio *s, uint64_t id);
 void studio_sel_clear(Studio *s);
 void studio_sel_toggle(Studio *s, uint64_t id);
 int studio_sel_box(Studio *s, MtRect screen_box, bool additive);

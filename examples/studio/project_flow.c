@@ -121,9 +121,15 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
     SDL_snprintf(ver_path, sizeof(ver_path), "%s/VERSION.txt", out_dir);
     SDL_snprintf(empty_base, sizeof(empty_base), "%s.empty_base", out_dir);
     SDL_snprintf(stage_path, sizeof(stage_path), "%s.tmp", out_dir);
-    return s->has_project && studio_test_click(s, EXPORT_GAME, 0);
+    /* Package Game artık Inspector'da değil, File ve Tools menülerindedir. */
+    if (!s->has_project || studio_test_hit(s, EXPORT_GAME, 0, NULL))
+      return false;
+    return studio_test_click(s, SHELL_MENU, 1);
   }
   if (step == 1) {
+    return s->shell_menu == 1 && studio_test_click(s, EXPORT_GAME, 0);
+  }
+  if (step == 2) {
     char p_player[1280], p_data[1280], p_proj[1280], p_lic[1280],
         p_launch[1280];
 #ifdef _WIN32
@@ -145,9 +151,13 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
     (void)SDL_CreateDirectory(empty_base);
     SDL_strlcpy(s->export_base_override, empty_base,
                 sizeof(s->export_base_override));
-    return studio_test_click(s, EXPORT_GAME, 0);
+    /* İkinci denemeyi Tools menüsünden tetikle. */
+    return studio_test_click(s, SHELL_MENU, 4);
   }
-  if (step == 2) {
+  if (step == 3) {
+    return s->shell_menu == 4 && studio_test_click(s, EXPORT_GAME, 0);
+  }
+  if (step == 4) {
     size_t len = 0;
     void *now = SDL_LoadFile(ver_path, &len);
     const bool preserved = now != NULL && len == saved_ver_len &&
