@@ -14,6 +14,14 @@
   3D/Unreal klonu hedefi yoktur. Mevcut 1.x C23 API, 3B modülleri ve
   geçmiş kanıtlar korunur; yeni 3B editör yatırımı güncel yol
   haritasından çıkarıldı.
+- **26 Aralık 2026 [2D sprite animasyonu kararı (#145)](EDITOR_PLANI.md):**
+  Kullanıcı onayıyla **Seçenek 3** seçildi: nesne kimliğine bağlı ortak
+  klip modeli ve tür etiketli kare kaynağı (PNG yolu ve gelecekte
+  `mathot-atlas-v1` kararlı kare kimliği). Ayrı sürümlü genişletilebilir
+  veri biçimi, eski `mathot-anim-v1` okuma, geri dönüş yolu, 1.x C23
+  kaynak uyumluluğu, İngilizce API ve Türkçe Doxygen korunur. Faz 1
+  (`#146`) sıradaki iştir; Faz 2 (`#147`) ayrıdır ve sonraki kapsam
+  onayını bekler. `#145` kapanır, sürüm `1.42.0` kalır.
 - Temel sistemleri kendimiz yazacağız. Yardımcı kütüphanelerde lisansı,
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
 - Kodla sahne oluşturma korunur. [Görsel editör](EDITOR_PLANI.md)

@@ -4,13 +4,30 @@
 
 ## Sıradaki iş
 
-[#145 2D sprite animasyon nesne ve kare kaynağı seçimi](https://github.com/bigsidechannel/mathot/issues/145) (`enhancement`, Plan 4 milestone 23; `#48`/`#76`/`#141` tamamlandı)
+[#146 Faz 1 · Nesneye bağlı PNG animasyonunu editör ve bağımsız oyuncuda çalıştır](https://github.com/bigsidechannel/mathot/issues/146)
+(Plan 4 milestone 23; `#145` kullanıcı **Seçenek 3** onayıyla
+[mimariye](MIMARI.md) ve [editör planına](EDITOR_PLANI.md) kaydedildi ve
+kapanacak)
 
-Kullanıcı kararı bekleniyor; seçim olmadan uygulama yok. Seçenekler
-`#145` içinde (PNG kaynak / atlas kararlı kimlik / ikisini destekleyen
-ortak model); mevcut eski biçim ve 1.x C23 API korunmalı. Kanıt:
-[sim.c](../examples/studio/sim.c) (`268-324` yalnız mode/index/süre;
-`1616-1635` ortak adım animasyon ilerletmez),
+26 Aralık 2026 tarihinde kullanıcı `#145` için **Seçenek 3** (nesne
+kimliğine bağlı ortak klip modeli, tür etiketli kare kaynağı: PNG yolu ve
+gelecekte `mathot-atlas-v1` kararlı kare kimliği) onayını verdi:
+
+- Ayrı sürümlü genişletilebilir veri biçimi, eski `mathot-anim-v1`
+  okuma ve geri dönüş yolu korunur; 1.x C23 kaynak uyumluluğu bozulmaz.
+- Yeni genel API adları İngilizce, Doxygen açıklamaları Türkçe yazılır.
+- **Faz 1 (`#146`):** Ortak model ve PNG kare kaynaklarıyla iki ayırt
+  edilebilir kare, süre, `Tek`/`Döngü`, kayıt/yeniden açma, ortak sabit
+  adımda editör önizlemesi ve taşınmış paketlenmiş oyuncuda aynı görünür
+  kareler, eksik kaynak, boş çizelge, yeniden başlatma, sahne geçişi,
+  düzenleme izolasyonu, atomik kayıt, iki pencere boyutunda görsel kanıt,
+  testler ve CI.
+- **Faz 2 (`#147`):** Atlas dosyası ve kararlı kare kimlikleri, kaynak
+  dikdörtgeni, yeniden içe aktarma ve görünür editör/oyuncu eşliği.
+  Faz 1 dışında ayrı iştir ve uygulama için sonraki kapsam onayı bekler.
+
+Mevcut kanıt: [sim.c](../examples/studio/sim.c) (`268-324` yalnız
+mode/index/süre; `1616-1635` ortak adım animasyon ilerletmez),
 [player.c](../examples/player.c) (`77-78` yükler, `119-123` adımlar ve
 çizer) ve [view.c](../examples/studio/view.c) (`190-198` durağan doku).
 

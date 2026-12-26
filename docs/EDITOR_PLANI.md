@@ -286,3 +286,48 @@ iki platformda doğrulamaktır.
 
 - 2D araçları geliştirme, isteğe bağlı ECS, 3D ve eklenti desteği seçeneklerini kullanıcı ihtiyacı, karmaşıklık ve uyumluluk açısından karşılaştır.
 - Seçilen yön için ilk ölçülebilir deneyi ve vazgeçme ölçütünü yaz. Kullanıcı kararı olmadan yeni mimariyi başlatma.
+
+## 2D sprite animasyon nesne/klip kararı ve faz ayrımı · #145
+
+26 Aralık 2026 tarihinde kullanıcı onayıyla
+[#145](https://github.com/bigsidechannel/mathot/issues/145) için
+**Seçenek 3** seçildi ve uygulama iki ayrı faza ayrıldı. Bu karar kaydı
+tamamlandığında `#145` kapanır; sıradaki iş `#146`dır.
+
+- **Karar ve gerekçe:** Yalnız PNG yolu (Seçenek 1) ileride atlas
+  eklenirken model dönüşümü riski taşır; yalnız atlas/kararlı kimlik
+  (Seçenek 2) ilk görünür animasyon için kaynak dikdörtgeni ve atlas
+  çözümü maliyetini öne çeker. Seçenek 3, nesne kimliğine bağlı ortak
+  klip modelinde hem PNG yolunu hem de gelecekte `#76`
+  `mathot-atlas-v1` kararlı kare kimliğini tür etiketli kare kaynağı
+  olarak tanımlar ve aşamalı uygulamaya izin verir.
+- **Veri biçimi, v1 okuma ve geri dönüş:** Yeni model ayrı sürümlü ve
+  genişletilebilir veri biçimi kullanır; eski `mathot-anim-v1` dosyaları
+  ve projeleri okunmaya devam eder. Geri dönüş yolu olarak mevcut v1
+  okuma ve davranış yolu korunur; sorun çıkarsa kullanıcı ve motor v1
+  çizelge akışına dönebilir.
+- **Uyumluluk ve API:** 1.x C23 kaynak uyumluluğu bozulmaz. Yeni genel
+  API adları İngilizce, Doxygen açıklamaları Türkçe yazılır.
+
+### Faz 1 · [#146](https://github.com/bigsidechannel/mathot/issues/146) (sıradaki iş)
+
+Önkoşul `#145` mimari seçimi tamamlanır. Kabul sınırları:
+
+- Ortak nesne/klip ve tür etiketli kare kaynağı modeli, 1.x C23 kaynak
+  uyumluluğu, eski `mathot-anim-v1` okuma ve ayrı sürümlü
+  genişletilebilir biçim.
+- Editörde iki ayırt edilebilir PNG kareyi seçili nesneye bağlama, süre
+  ve `Tek`/`Döngü` kipi ayarlama, kaydetme ve yeni süreçte açma.
+- Ortak sabit adımda editör önizlemesi ve taşınmış paketlenmiş bağımsız
+  oyuncuda aynı görünür kareler.
+- Eksik kare kaynağı, boş çizelge, yeniden başlatma, sahne geçişi,
+  düzenleme verisinin korunması (izolasyon) ve atomik kayıt.
+- İki pencere boyutunda görsel kanıt, testler ve CI. Atlas uygulaması
+  Faz 1 kapsamı dışındadır.
+
+### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (ayrı, onay bekler)
+
+Önkoşul `#146` tamamlanmalıdır. `#145` ortak modeli kapsamında atlas
+dosyası ve kararlı kare kimlikleri, kaynak dikdörtgeni, yeniden içe
+aktarma ve görünür editör/oyuncu eşliğini kapsar. Faz 1 dışında ayrı
+iştir; uygulama için sonraki kapsam onayı gerekir.

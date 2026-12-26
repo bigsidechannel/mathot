@@ -129,4 +129,32 @@ Kaynak prefab güncellendiğinde yalnızca yerel geçersiz kılma (`override_mas
 işaretli olmayan alanlar sahneye yansıtılır; eksik dosya ve prefab
 döngüleri (`A -> B -> A`) `Tanı` sekmesinde kaynak kimliğiyle bildirilir.
 
+## 2D sprite animasyon nesne ve kare kaynağı modeli · #145
+
+26 Aralık 2026 tarihinde kullanıcı onayıyla
+[#145](https://github.com/bigsidechannel/mathot/issues/145) için
+**Seçenek 3** (iki kare kaynağı türünü tanımlayan ortak nesne/klip modeli
+ve aşamalı uygulama) seçildi:
+
+- **Ortak nesne/klip modeli:** Animasyon klibi doğrudan sahnedeki nesne
+  kimliğine bağlanır. Kare kaynağı **tür etiketlidir** (tagged union / tür
+  kimlikli kayıt): proje içi PNG dosya yolu ve gelecekte
+  `mathot-atlas-v1` atlas dosyası ile kararlı kare kimliği.
+- **Veri biçimi ve geriye uyumluluk:** Yeni model ayrı sürümlü ve
+  genişletilebilir bir veri biçimiyle saklanır; mevcut `mathot-anim-v1`
+  okuması ve eski projeler korunur. Eksik kare kaynağı, boş çizelge ve
+  bilinmeyen sürüm durumları güvenle raporlanır.
+- **1.x C23 ve API sözleşmesi:** 1.x C23 kaynak uyumluluğu korunur;
+  yeni genel API adları İngilizce, Doxygen açıklamaları Türkçe yazılır.
+- **Geri dönüş yolu:** Uygulama adımları eski `mathot-anim-v1`
+  davranışını ve verisini korur; yeni biçim veya çalışma zamanı
+  beklenen eşliği sağlayamazsa proje ve okuyucu mevcut v1 akışına geri
+  dönebilir.
+- **Faz ayrımı:** Faz 1 ([#146](https://github.com/bigsidechannel/mathot/issues/146))
+  yalnızca ortak model ve PNG kare kaynaklarıyla nesneye bağlı animasyonu
+  editör önizlemesinde ve paketlenmiş bağımsız oyuncuda çalıştırır.
+  Faz 2 ([#147](https://github.com/bigsidechannel/mathot/issues/147))
+  atlas dosyası ve kararlı kare kimliği uygulamasını kapsar, ayrı iştir
+  ve sonraki kapsam onayını bekler.
+
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)
