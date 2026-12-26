@@ -110,16 +110,23 @@ static void button(Studio *s, MtRect r, Action a, int i, int glyph,
           r.width - (glyph >= 0 ? 37 : 12));
 }
 
+static void thumbnail_tex(Studio *s, MtTexture tex, float aspect, MtRect r) {
+  if (!tex.id || aspect <= 0.0f) {
+    icon(s, 13, r.x + r.width / 2 - 10, r.y + r.height / 2 - 10, RED);
+    return;
+  }
+  const float w = fminf(r.width, r.height * aspect), h = w / aspect;
+  image(s, tex, area(r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h),
+        0xffffff);
+}
+
 static void thumbnail(Studio *s, Media *m, MtRect r) {
   if (!m || m->broken || m->audio) {
     icon(s, m && !m->broken && m->audio ? 14 : 13, r.x + r.width / 2 - 10,
          r.y + r.height / 2 - 10, m && !m->broken && m->audio ? ACCENT : RED);
     return;
   }
-  const float w = fminf(r.width, r.height * m->aspect), h = w / m->aspect;
-  image(s, m->texture,
-        area(r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h),
-        0xffffff);
+  thumbnail_tex(s, m->texture, m->aspect, r);
 }
 
 /** Oyun önizleme HUD kutusunu eski hap biçimi ve renkleriyle çizer. */
@@ -185,10 +192,10 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     const MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
     if (size.x <= 0 || size.y <= 0)
       continue;
-    const char *draw_asset = studio_anim_node_asset(s, n);
-    Media *m = studio_find(s, draw_asset);
-    if (m && !m->broken && !m->audio && m->texture.id) {
-      MtSprite sprite = {.texture = m->texture,
+    StudioAnimResolved resolved = {0};
+    if (studio_anim_resolve_node(s, n, &resolved) && resolved.valid &&
+        resolved.texture.id) {
+      MtSprite sprite = {.texture = resolved.texture,
                          .center = center,
                          .size = size,
                          .radians = t.radians,
@@ -1069,63 +1076,92 @@ static void browser(Studio *s) {
       s->anim_selected = 0;
     else if ((size_t)s->anim_selected >= frame_count)
       s->anim_selected = (int)frame_count - 1;
-    button(s, area(14, y + 44, 68, 26), ANIM_ADD, 0, -1, "+ Kare", false);
-    button(s, area(88, y + 44, 32, 26), ANIM_MOVE_LEFT, 0, -1, "<", false);
-    button(s, area(124, y + 44, 32, 26), ANIM_MOVE_RIGHT, 0, -1, ">", false);
-    button(s, area(164, y + 44, 46, 26), ANIM_DEC_MS, 0, -1, "-ms", false);
-    button(s, area(214, y + 44, 48, 26), ANIM_INC_MS, 0, -1, "+ms", false);
-    button(s, area(270, y + 44, 68, 26), ANIM_MODE, 0, -1,
+    button(s, area(14, y + 44, 68, 22), ANIM_ADD, 0, -1, "+ Kare", false);
+    button(s, area(88, y + 44, 32, 22), ANIM_MOVE_LEFT, 0, -1, "<", false);
+    button(s, area(124, y + 44, 32, 22), ANIM_MOVE_RIGHT, 0, -1, ">", false);
+    button(s, area(164, y + 44, 46, 22), ANIM_DEC_MS, 0, -1, "-ms", false);
+    button(s, area(214, y + 44, 48, 22), ANIM_INC_MS, 0, -1, "+ms", false);
+    button(s, area(270, y + 44, 68, 22), ANIM_MODE, 0, -1,
            mode == MT_ANIM_LOOP ? "Döngü" : "Tek", mode == MT_ANIM_LOOP);
-    button(s, area(344, y + 44, 68, 26), ANIM_PLAY, 0, -1,
+    button(s, area(344, y + 44, 68, 22), ANIM_PLAY, 0, -1,
            s->anim_playing ? "Dur" : "Oynat", s->anim_playing);
     if (!s->app.playing && frame_count > 0)
-      button(s, area(418, y + 44, 52, 26), ANIM_DELETE, 0, -1, "Sil", false);
+      button(s, area(418, y + 44, 52, 22), ANIM_DELETE, 0, -1, "Sil", false);
     if (!s->app.playing) {
       if (w >= 546.0f)
-        button(s, area(476, y + 44, 66, 26), ANIM_ADD_PNG, 0, -1, "+PNG",
+        button(s, area(476, y + 44, 66, 22), ANIM_ADD_PNG, 0, -1, "+PNG",
                false);
       if (w >= 618.0f)
-        button(s, area(548, y + 44, 66, 26), ANIM_BIND_PNG, 0, -1, "Bağla",
+        button(s, area(548, y + 44, 66, 22), ANIM_BIND_PNG, 0, -1, "Bağla",
                false);
       if (w >= 712.0f)
-        button(s, area(620, y + 44, 88, 26), ANIM_NEXT_PNG, 0, -1, "PNG>",
+        button(s, area(620, y + 44, 88, 22), ANIM_NEXT_PNG, 0, -1, "PNG>",
                false);
+      button(s, area(14, y + 70, 68, 22), ANIM_ADD_ATLAS, 0, -1, "+Atlas",
+             false);
+      button(s, area(86, y + 70, 68, 22), ANIM_BIND_ATLAS, 0, -1, "A.Bağla",
+             false);
+      button(s, area(158, y + 70, 68, 22), ANIM_NEXT_ATLAS, 0, -1, "Atlas>",
+             false);
+      button(s, area(230, y + 70, 64, 22), ANIM_NEXT_ATLAS_FRAME, 0, -1,
+             "Kare>", false);
+      button(s, area(298, y + 70, 64, 22), ANIM_RELOAD_ATLAS, 0, -1, "Yenile",
+             false);
     }
-    char obj_info[160];
-    if (sel_node && clip) {
-      SDL_snprintf(obj_info, sizeof(obj_info), "Nesne: %s · %zu kare (%s)",
-                   sel_node->name, clip->count,
-                   clip->mode == MT_ANIM_LOOP ? "Döngü" : "Tek");
-    } else if (sel_node) {
-      SDL_snprintf(obj_info, sizeof(obj_info), "Nesne: %s · Klip yok",
-                   sel_node->name);
-    } else {
-      SDL_strlcpy(obj_info, "Nesne seçili değil (genel çizelge)",
-                  sizeof(obj_info));
+    const int ai = studio_active_atlas_index(s);
+    const int afi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
+    int broken_atlas = -1;
+    for (int k = 0; k < s->atlas_count; ++k) {
+      if (s->atlases[k].broken) {
+        broken_atlas = k;
+        break;
+      }
     }
-    const float info_split = fmaxf(320.0f, w * 0.50f);
-    label(s, 14, y + 81, 0, sel_node ? LIGHT : DIM, obj_info,
-          fmaxf(80.0f, info_split - 22.0f));
-    const int pi = studio_active_png_index(s);
-    if (pi >= 0) {
-      const float px = info_split + 4.0f;
-      framed(s, area(px, y + 73, 18, 16), FIELD, LINE);
-      thumbnail(s, &s->media[pi], area(px + 1, y + 74, 16, 14));
-      char png_info[128];
-      SDL_snprintf(png_info, sizeof(png_info), "Seçili PNG: %s",
-                   s->media[pi].name);
-      label(s, px + 22.0f, y + 81, 0, LIGHT, png_info,
-            fmaxf(60.0f, w - (px + 30.0f)));
+    const float info_x = s->app.playing ? 14.0f : 370.0f;
+    const float info_w = fmaxf(80.0f, w - info_x - 10.0f);
+    if (!s->app.playing && ai >= 0 && afi >= 0) {
+      const StudioAtlas *at = &s->atlases[ai];
+      const StudioAtlasFrame *af = &at->frames[afi];
+      framed(s, area(info_x, y + 73, 18, 16), FIELD, LINE);
+      thumbnail_tex(s, af->texture, af->aspect,
+                    area(info_x + 1, y + 74, 16, 14));
+      char atlas_info[192];
+      SDL_snprintf(atlas_info, sizeof(atlas_info),
+                   "Atlas: %s#%s (%dx%d · %d,%d)", at->name, af->id, af->w,
+                   af->h, af->x, af->y);
+      label(s, info_x + 22.0f, y + 81, 0, LIGHT, atlas_info,
+            fmaxf(40.0f, info_w - 24.0f));
+    } else if (!s->app.playing && broken_atlas >= 0) {
+      s->non_color_error_drawn = true;
+      char err_info[192];
+      SDL_snprintf(err_info, sizeof(err_info), "[!] Bozuk atlas: %s",
+                   s->atlases[broken_atlas].name);
+      label(s, info_x, y + 81, 0, RED, err_info, info_w);
     } else {
-      label(s, info_split + 4.0f, y + 81, 0, DIM, "Seçili PNG: Yok",
-            fmaxf(60.0f, w - (info_split + 12.0f)));
+      char obj_info[192];
+      const int pi = studio_active_png_index(s);
+      if (sel_node && clip) {
+        SDL_snprintf(obj_info, sizeof(obj_info), "Nesne: %s · %zu kare (%s)",
+                     sel_node->name, clip->count,
+                     clip->mode == MT_ANIM_LOOP ? "Döngü" : "Tek");
+      } else if (sel_node && pi >= 0) {
+        SDL_snprintf(obj_info, sizeof(obj_info), "Nesne: %s · PNG: %s",
+                     sel_node->name, s->media[pi].name);
+      } else if (sel_node) {
+        SDL_snprintf(obj_info, sizeof(obj_info), "Nesne: %s · Klip yok",
+                     sel_node->name);
+      } else {
+        SDL_strlcpy(obj_info, "Nesne seçili değil (genel çizelge)",
+                    sizeof(obj_info));
+      }
+      label(s, info_x, y + 81, 0, sel_node ? LIGHT : DIM, obj_info, info_w);
     }
     if (!frame_count) {
       const char *empty_msg =
-          clip       ? "Klip boş. +PNG ile kare ekleyin."
-          : sel_node ? "Kare eklemek için +PNG veya + Kare tıklayın."
+          clip       ? "Klip boş. +PNG veya +Atlas ile kare ekleyin."
+          : sel_node ? "Kare eklemek için +PNG, +Atlas veya + Kare tıklayın."
                      : "Kare eklemek için + Kare tıklayın.";
-      label(s, 18, y + 124, 0, DIM, empty_msg, fmaxf(120.0f, w - 36.0f));
+      label(s, 18, y + 128, 0, DIM, empty_msg, fmaxf(120.0f, w - 36.0f));
       return;
     }
     bool rt_active = false;
@@ -1143,7 +1179,7 @@ static void browser(Studio *s) {
     const int cols = SDL_max(1, (int)((w - 28) / 86));
     for (size_t j = 0; j < frame_count && (int)j < cols; ++j) {
       const MtAnimFrame f = clip ? clip->frames[j] : s->timeline.frames[j];
-      const MtRect card = area(14 + (float)j * 86, y + 92, 80, 74);
+      const MtRect card = area(14 + (float)j * 86, y + 96, 80, 72);
       const bool hover = hot(s, card, ANIM_SELECT, (int)j);
       const bool active =
           s->app.playing
@@ -1158,30 +1194,59 @@ static void browser(Studio *s) {
                    (unsigned long long)(f.duration_ns / UINT64_C(1000000)));
       if (clip) {
         const StudioAnimFrameSource *src = &clip->sources[j];
-        Media *fm = src->kind == STUDIO_ANIM_SRC_PNG_PATH
-                        ? studio_find(s, src->data.png.path)
-                        : NULL;
-        const bool miss = src->kind == STUDIO_ANIM_SRC_PNG_PATH &&
-                          (!fm || fm->broken || fm->audio || !fm->texture.id);
-        if (miss)
-          s->non_color_error_drawn = true;
-        framed(s, card,
-               active  ? SELECTED
-               : hover ? HOVER
-                       : BAR,
-               miss     ? RED
-               : active ? GOLD
-               : sel    ? ACCENT
-                        : LINE);
-        framed(s, area(card.x + 6, card.y + 4, 68, 34), FIELD,
-               miss ? RED : LINE);
-        thumbnail(s, fm, area(card.x + 8, card.y + 6, 64, 30));
-        label(s, card.x + 6, card.y + 48, 1,
-              miss     ? RED
-              : active ? WHITE
-                       : LIGHT,
-              miss ? "[!] Eksik" : (fm ? fm->name : "Kare"), 68);
-        label(s, card.x + 6, card.y + 63, 0, active ? WHITE : DIM, t2, 68);
+        if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+          const StudioAtlasFrame *af = studio_atlas_find_frame(
+              s, src->data.atlas.atlas_path, src->data.atlas.frame_id);
+          const bool miss = !af || !af->texture.id;
+          if (miss)
+            s->non_color_error_drawn = true;
+          framed(s, card,
+                 active  ? SELECTED
+                 : hover ? HOVER
+                         : BAR,
+                 miss     ? RED
+                 : active ? GOLD
+                 : sel    ? ACCENT
+                          : LINE);
+          framed(s, area(card.x + 6, card.y + 4, 68, 32), FIELD,
+                 miss ? RED : LINE);
+          if (af)
+            thumbnail_tex(s, af->texture, af->aspect,
+                          area(card.x + 8, card.y + 6, 64, 28));
+          else
+            icon(s, 13, card.x + 30, card.y + 10, RED);
+          label(s, card.x + 6, card.y + 46, 1,
+                miss     ? RED
+                : active ? WHITE
+                         : LIGHT,
+                miss ? "[!] Eksik" : af->id, 68);
+          label(s, card.x + 6, card.y + 61, 0, active ? WHITE : DIM, t2, 68);
+        } else {
+          Media *fm = src->kind == STUDIO_ANIM_SRC_PNG_PATH
+                          ? studio_find(s, src->data.png.path)
+                          : NULL;
+          const bool miss = src->kind == STUDIO_ANIM_SRC_PNG_PATH &&
+                            (!fm || fm->broken || fm->audio || !fm->texture.id);
+          if (miss)
+            s->non_color_error_drawn = true;
+          framed(s, card,
+                 active  ? SELECTED
+                 : hover ? HOVER
+                         : BAR,
+                 miss     ? RED
+                 : active ? GOLD
+                 : sel    ? ACCENT
+                          : LINE);
+          framed(s, area(card.x + 6, card.y + 4, 68, 32), FIELD,
+                 miss ? RED : LINE);
+          thumbnail(s, fm, area(card.x + 8, card.y + 6, 64, 28));
+          label(s, card.x + 6, card.y + 46, 1,
+                miss     ? RED
+                : active ? WHITE
+                         : LIGHT,
+                miss ? "[!] Eksik" : (fm ? fm->name : "Kare"), 68);
+          label(s, card.x + 6, card.y + 61, 0, active ? WHITE : DIM, t2, 68);
+        }
       } else {
         framed(s, card,
                active  ? SELECTED
@@ -1634,6 +1699,21 @@ bool studio_draw(Studio *s) {
       break;
     case ANIM_NEXT_PNG:
       hint = "Sonraki geçerli PNG kaynağını seç";
+      break;
+    case ANIM_ADD_ATLAS:
+      hint = "Seçili atlas karesini seçili nesnenin klibine ekle";
+      break;
+    case ANIM_BIND_ATLAS:
+      hint = "Seçili atlas karesini seçili animasyon karesine bağla";
+      break;
+    case ANIM_NEXT_ATLAS:
+      hint = "Sonraki geçerli atlas dosyasını seç";
+      break;
+    case ANIM_NEXT_ATLAS_FRAME:
+      hint = "Atlastaki sonraki kararlı kare kimliğini seç";
+      break;
+    case ANIM_RELOAD_ATLAS:
+      hint = "Projedeki atlas dosyalarını yeniden yükle";
       break;
     case PROPERTY:
       hint = "Tıkla: yaz   ·   Sürükle: ayarla";

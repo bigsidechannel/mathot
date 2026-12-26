@@ -26,7 +26,7 @@ static bool capture_player_png(Studio *s, const char *path) {
 static int run_project_mode(const char *project_dir, int smoke_frames,
                             bool test_right, bool paced,
                             const char *anim_trace_path, const char *anim_shot0,
-                            const char *anim_shot1) {
+                            const char *anim_shot1, const char *anim_shot2) {
   char proj_file[1024];
   if (SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
                    project_dir) >= (int)sizeof(proj_file)) {
@@ -49,6 +49,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
               .selected_asset = -1,
+              .selected_atlas = -1,
               .field = -1,
               .edit_field = -1,
               .sky = true,
@@ -158,20 +159,17 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
          studio_draw_scene_only(&s, &s.app.preview.runtime, full);
     if (ok && anim_trace_fp) {
       for (int i = 0; i < s.anim_runtime_count; ++i) {
-        const StudioAnimRuntime *rt = &s.anim_runtime[i];
-        MtEditorNode dummy = {.id = rt->node_id};
-        const char *asset = studio_anim_node_asset(&s, &dummy);
-        fprintf(anim_trace_fp,
-                "frame=%d node=%llu current=%zu elapsed_ns=%llu finished=%d "
-                "asset=%s\n",
-                frames, (unsigned long long)rt->node_id, rt->state.current,
-                (unsigned long long)rt->state.frame_elapsed_ns,
-                rt->state.finished ? 1 : 0, asset);
+        char trace_line[512];
+        studio_anim_format_trace_line(&s, frames, &s.anim_runtime[i],
+                                      trace_line, sizeof(trace_line));
+        fprintf(anim_trace_fp, "%s\n", trace_line);
       }
       if (frames == 0 && anim_shot0)
         ok = capture_player_png(&s, anim_shot0);
       else if (frames == 12 && anim_shot1)
         ok = capture_player_png(&s, anim_shot1);
+      else if (smoke_frames > 0 && frames == smoke_frames - 1 && anim_shot2)
+        ok = capture_player_png(&s, anim_shot2);
     }
     if (ok)
       ok = mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
@@ -229,16 +227,19 @@ int main(int argc, char **argv) {
     const char *anim_trace = NULL;
     const char *anim_shot0 = NULL;
     const char *anim_shot1 = NULL;
-    if (smoke_frames > 0 && (argc == 7 || argc == 9) &&
+    const char *anim_shot2 = NULL;
+    if (smoke_frames > 0 && (argc == 7 || argc == 9 || argc == 10) &&
         strcmp(argv[5], "--anim-trace") == 0) {
       anim_trace = argv[6];
-      if (argc == 9) {
+      if (argc >= 9) {
         anim_shot0 = argv[7];
         anim_shot1 = argv[8];
       }
+      if (argc == 10)
+        anim_shot2 = argv[9];
     }
     return run_project_mode(argv[2], smoke_frames, test_right, paced,
-                            anim_trace, anim_shot0, anim_shot1);
+                            anim_trace, anim_shot0, anim_shot1, anim_shot2);
   }
   if (argc != 6) {
     fprintf(stderr,
@@ -255,6 +256,7 @@ int main(int argc, char **argv) {
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
               .selected_asset = -1,
+              .selected_atlas = -1,
               .field = -1,
               .edit_field = -1,
               .sky = true};

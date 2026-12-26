@@ -36,15 +36,21 @@ Sürüm `1.42.0` yayımlanmamış birikim olarak kalır: `#141` (`fd526ec`,
 CI `51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar),
 `#145` (`feddf3e`) ve `#146` (uygulama `2b5ac66`, biçim `7b1bd57`,
 ilk CI `51979774222` `7/8` yalnız biçim sürümü farkı düzeltildi, son
-CI `51980151076` `8/8` geçti) kapatıldı. `#96` açıktır; sıradaki iş
-beklemede — [`#147`](https://github.com/bigsidechannel/mathot/issues/147)
-atlas fazı kullanıcı kapsam onayı bekler. `#138`, `#141–#144` ve
-`#146` birikimi `CHANGELOG.md` içinde **Yayımlanmamış** altındadır.
-`#146` geriye uyumlu 2D sprite animasyon özelliği (`mathot-anim-v2`,
-`mathot-anim-v1` okuma/geri dönüşü korunur) henüz yayımlanmadığı için
-bu adımda `VERSION` artırılmadı; yayımlandığında 1.x sözleşmesine göre
-orta sürüm (`1.43.0`) artışı gerekir. Fiziksel Windows GPU/hoparlör
-sınanmadı; 1.x C23 API İngilizce, Doxygen Türkçe korunur.
-26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`, CI `51976269777`
-`8/8`, senkron temiz) ve [`#145`](https://github.com/bigsidechannel/mathot/issues/145)
-Seçenek 3 onayı / `#146`–`#147` faz ayrımı belgelenmiştir.
+CI `51980151076` `8/8` geçti) kapatıldı. `#96` açıktır;
+[`#147`](https://github.com/bigsidechannel/mathot/issues/147) Faz 2
+atlas uygulaması ve import sonrası PNG medya rafı yenileme düzeltmesi
+yerelde doğrulandı (`44/44` çekirdek CTest ve X11 gerçek atlas testi
+`ATLAS_ANIM_ALL_OK`, 4 görüntü; ilk varsayılan Wayland denemesi
+`VkResult 5` verdi, X11 tekrarı geçti) ve CI henüz bekliyor. `#138`,
+`#141–#144`, `#146` ve `#147` birikimi `CHANGELOG.md` içinde
+**Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
+sürüm gerektirmediği, `#147` CI henüz beklediği ve 1.x C23 sözleşmesini
+bozan hiçbir değişiklik olmadığı için bu adımda `VERSION` `1.42.0`
+olarak korundu; birikim yayımlandığında en yüksek etkili değişiklik
+geriye uyumlu yeni 2D editör/animasyon özellikleri olduğundan 1.x
+politikasına göre orta sürüm (`1.43.0`) artışı gerekir. Fiziksel
+Windows GPU/hoparlör sınanmadı; 1.x C23 API İngilizce, Doxygen Türkçe
+korunur. 26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`, CI
+`51976269777` `8/8`, senkron temiz) ve
+[`#145`](https://github.com/bigsidechannel/mathot/issues/145) Seçenek 3
+onayı / `#146`–`#147` faz ayrımı belgelenmiştir.

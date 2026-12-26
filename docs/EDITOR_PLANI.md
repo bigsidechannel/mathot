@@ -295,7 +295,7 @@ iki platformda doğrulamaktır.
 (`feddf3e`) ve Faz 1 `#146` (`2b5ac66`, biçim `7b1bd57`, CI
 `51980151076` `8/8`) kapatıldı; sıradaki iş beklemede —
 [#147](https://github.com/bigsidechannel/mathot/issues/147) atlas fazı
-kullanıcı kapsam onayı bekler.
+yerel uygulaması ve kabul testleriyle tamamlandı; CI henüz bekliyor.
 
 - **Karar ve gerekçe:** Yalnız PNG yolu (Seçenek 1) ileride atlas
   eklenirken model dönüşümü riski taşır; yalnız atlas/kararlı kimlik
@@ -334,10 +334,16 @@ kullanıcı kapsam onayı bekler.
   sınanmadı. 1.x C23 uyumluluğu korundu (API İngilizce, Doxygen
   Türkçe). Atlas uygulaması Faz 1 kapsamı dışındadır.
 
-### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (beklemede, onay bekler)
+### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (uygulandı, CI bekliyor)
 
 Önkoşul `#146` tamamlandı (`2b5ac66`, biçim `7b1bd57`, CI
-`51980151076` `8/8`). `#145` ortak modeli kapsamında atlas dosyası ve
-kararlı kare kimlikleri, kaynak dikdörtgeni, yeniden içe aktarma ve
-görünür editör/oyuncu eşliğini kapsar. Faz 1 dışında ayrı iştir;
-sıradaki iş olarak kullanıcı kapsam onayı bekler.
+`51980151076` `8/8`). [atlas.c](../examples/studio/atlas.c) ile
+`mathot-atlas-v1` (ızgara üst verisi + kararlı kimlikli açık bölge
+kayıtları), atomik içe/yeniden içe aktarım, `mathot-anim-v2`
+`cframe|...|atlas|<atlas_path>|<frame_id>` desteği, editör `Anim`
+sekmesi (`+Atlas`, `A.Bağla`, `Atlas>`, `Kare>`, `Yenile`) ve bağımsız
+`mathot-player` ortak çözümlemesi uygulandı.
+`scripts/studyo-atlas-anim.py` (4 ekran görüntüsü),
+`scripts/studyo-sprite-anim.py`, `scripts/studyo-eslik.py`,
+`scripts/studyo-anim.py`, `scripts/studyo-efekt.py` ve `46/46` CTest
+geçti; CI henüz bekliyor, `VERSION` `1.42.0` kaldı.

@@ -289,7 +289,7 @@ static bool finish_read(FILE *fp) {
   return fclose(fp) == 0 && complete;
 }
 
-bool studio_anim_path_valid(const char *path) {
+static bool anim_rel_path_base_valid(const char *path, const char **out_last) {
   if (!path || !path[0])
     return false;
   const size_t len = SDL_strlen(path);
@@ -314,8 +314,45 @@ bool studio_anim_path_valid(const char *path) {
       seg = p + 1;
     }
   }
+  *out_last = last_seg;
+  return true;
+}
+
+bool studio_anim_path_valid(const char *path) {
+  const char *last_seg = NULL;
+  if (!anim_rel_path_base_valid(path, &last_seg))
+    return false;
   const size_t base_len = SDL_strlen(last_seg);
   return base_len > 4 && SDL_strcasecmp(last_seg + base_len - 4, ".png") == 0;
+}
+
+bool studio_anim_atlas_path_valid(const char *path) {
+  const char *last_seg = NULL;
+  if (!anim_rel_path_base_valid(path, &last_seg))
+    return false;
+  const size_t base_len = SDL_strlen(last_seg);
+  if (base_len > 6 && SDL_strcasecmp(last_seg + base_len - 6, ".atlas") == 0)
+    return true;
+  if (base_len > 11 &&
+      SDL_strcasecmp(last_seg + base_len - 11, ".atlas.json") == 0)
+    return true;
+  return false;
+}
+
+bool studio_anim_frame_id_valid(const char *frame_id) {
+  if (!frame_id || !frame_id[0])
+    return false;
+  const size_t len = SDL_strlen(frame_id);
+  if (len == 0 || len >= 64)
+    return false;
+  for (size_t i = 0; i < len; ++i) {
+    const unsigned char c = (unsigned char)frame_id[i];
+    const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                    (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
+    if (!ok)
+      return false;
+  }
+  return true;
 }
 
 void studio_anim_bank_clear(StudioAnimBank *bank) {
@@ -388,6 +425,45 @@ bool studio_anim_clip_set_png(StudioAnimClip *clip, size_t index,
   clip->sources[index].kind = STUDIO_ANIM_SRC_PNG_PATH;
   SDL_strlcpy(clip->sources[index].data.png.path, png_path,
               sizeof(clip->sources[index].data.png.path));
+  return true;
+}
+
+bool studio_anim_clip_add_atlas(StudioAnimClip *clip, const char *atlas_path,
+                                const char *frame_id, uint64_t duration_ns) {
+  if (!clip || clip->node_id == 0 ||
+      clip->count >= STUDIO_ANIM_CLIP_MAX_FRAMES || duration_ns == 0 ||
+      !studio_anim_atlas_path_valid(atlas_path) ||
+      !studio_anim_frame_id_valid(frame_id))
+    return false;
+  const size_t idx = clip->count;
+  clip->frames[idx] =
+      (MtAnimFrame){.frame_index = (uint32_t)idx, .duration_ns = duration_ns};
+  const MtAnimClip check = {
+      .frames = clip->frames, .frame_count = idx + 1, .mode = clip->mode};
+  if (mt_anim_validate(check, NULL) != MT_SUCCESS)
+    return false;
+  SDL_memset(&clip->sources[idx], 0, sizeof(clip->sources[idx]));
+  clip->sources[idx].kind = STUDIO_ANIM_SRC_ATLAS_ID;
+  SDL_strlcpy(clip->sources[idx].data.atlas.atlas_path, atlas_path,
+              sizeof(clip->sources[idx].data.atlas.atlas_path));
+  SDL_strlcpy(clip->sources[idx].data.atlas.frame_id, frame_id,
+              sizeof(clip->sources[idx].data.atlas.frame_id));
+  clip->count = idx + 1;
+  return true;
+}
+
+bool studio_anim_clip_set_atlas(StudioAnimClip *clip, size_t index,
+                                const char *atlas_path, const char *frame_id) {
+  if (!clip || index >= clip->count ||
+      !studio_anim_atlas_path_valid(atlas_path) ||
+      !studio_anim_frame_id_valid(frame_id))
+    return false;
+  SDL_memset(&clip->sources[index], 0, sizeof(clip->sources[index]));
+  clip->sources[index].kind = STUDIO_ANIM_SRC_ATLAS_ID;
+  SDL_strlcpy(clip->sources[index].data.atlas.atlas_path, atlas_path,
+              sizeof(clip->sources[index].data.atlas.atlas_path));
+  SDL_strlcpy(clip->sources[index].data.atlas.frame_id, frame_id,
+              sizeof(clip->sources[index].data.atlas.frame_id));
   return true;
 }
 
@@ -515,9 +591,17 @@ static bool write_anim_bank_fp(const MtEditorTimeline *tl,
         return false;
     }
     for (size_t j = 0; j < sc->count; ++j) {
-      if (sc->sources[j].kind != STUDIO_ANIM_SRC_PNG_PATH ||
-          !studio_anim_path_valid(sc->sources[j].data.png.path))
+      const StudioAnimFrameSource *src = &sc->sources[j];
+      if (src->kind == STUDIO_ANIM_SRC_PNG_PATH) {
+        if (!studio_anim_path_valid(src->data.png.path))
+          return false;
+      } else if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+        if (!studio_anim_atlas_path_valid(src->data.atlas.atlas_path) ||
+            !studio_anim_frame_id_valid(src->data.atlas.frame_id))
+          return false;
+      } else {
         return false;
+      }
     }
   }
   bool written = fprintf(fp, "mathot-anim-v2\nmode=%d\ncount=%zu\n",
@@ -531,10 +615,19 @@ static bool write_anim_bank_fp(const MtEditorTimeline *tl,
     written = fprintf(fp, "clip|%llu|%d|%zu\n", (unsigned long long)sc->node_id,
                       (int)sc->mode, sc->count) >= 0;
     for (size_t j = 0; written && j < sc->count; ++j) {
-      written =
-          fprintf(fp, "cframe|%u|%llu|png|%s\n", sc->frames[j].frame_index,
-                  (unsigned long long)sc->frames[j].duration_ns,
-                  sc->sources[j].data.png.path) >= 0;
+      const StudioAnimFrameSource *src = &sc->sources[j];
+      if (src->kind == STUDIO_ANIM_SRC_PNG_PATH) {
+        written =
+            fprintf(fp, "cframe|%u|%llu|png|%s\n", sc->frames[j].frame_index,
+                    (unsigned long long)sc->frames[j].duration_ns,
+                    src->data.png.path) >= 0;
+      } else {
+        written =
+            fprintf(fp, "cframe|%u|%llu|atlas|%s|%s\n",
+                    sc->frames[j].frame_index,
+                    (unsigned long long)sc->frames[j].duration_ns,
+                    src->data.atlas.atlas_path, src->data.atlas.frame_id) >= 0;
+      }
     }
   }
   return written;
@@ -657,17 +750,34 @@ static bool parse_anim_v2_body(FILE *fp, MtEditorTimeline *out_tl,
       if (!parse_u64_strict(a1, UINT32_MAX, &fidx) ||
           !parse_u64_strict(a2, UINT64_MAX, &fns) || fns == 0)
         return false;
-      /* Faz 1 yalnız tür etiketli PNG kare kaynağını yükler; atlas Faz 2'dir.
-       */
-      if (SDL_strcmp(a3, "png") != 0 || SDL_strchr(a4, '|') != NULL ||
-          !studio_anim_path_valid(a4))
+      if (SDL_strcmp(a3, "png") == 0) {
+        if (SDL_strchr(a4, '|') != NULL || !studio_anim_path_valid(a4))
+          return false;
+        sc->frames[f] =
+            (MtAnimFrame){.frame_index = (uint32_t)fidx, .duration_ns = fns};
+        SDL_memset(&sc->sources[f], 0, sizeof(sc->sources[f]));
+        sc->sources[f].kind = STUDIO_ANIM_SRC_PNG_PATH;
+        SDL_strlcpy(sc->sources[f].data.png.path, a4,
+                    sizeof(sc->sources[f].data.png.path));
+      } else if (SDL_strcmp(a3, "atlas") == 0) {
+        char *a5 = SDL_strchr(a4, '|');
+        if (!a5)
+          return false;
+        *a5++ = '\0';
+        if (SDL_strchr(a5, '|') != NULL || !studio_anim_atlas_path_valid(a4) ||
+            !studio_anim_frame_id_valid(a5))
+          return false;
+        sc->frames[f] =
+            (MtAnimFrame){.frame_index = (uint32_t)fidx, .duration_ns = fns};
+        SDL_memset(&sc->sources[f], 0, sizeof(sc->sources[f]));
+        sc->sources[f].kind = STUDIO_ANIM_SRC_ATLAS_ID;
+        SDL_strlcpy(sc->sources[f].data.atlas.atlas_path, a4,
+                    sizeof(sc->sources[f].data.atlas.atlas_path));
+        SDL_strlcpy(sc->sources[f].data.atlas.frame_id, a5,
+                    sizeof(sc->sources[f].data.atlas.frame_id));
+      } else {
         return false;
-      sc->frames[f] =
-          (MtAnimFrame){.frame_index = (uint32_t)fidx, .duration_ns = fns};
-      SDL_memset(&sc->sources[f], 0, sizeof(sc->sources[f]));
-      sc->sources[f].kind = STUDIO_ANIM_SRC_PNG_PATH;
-      SDL_strlcpy(sc->sources[f].data.png.path, a4,
-                  sizeof(sc->sources[f].data.png.path));
+      }
       sc->count = f + 1;
     }
     if (sc->count > 0) {
@@ -823,6 +933,134 @@ const char *studio_anim_node_asset(const Studio *s, const MtEditorNode *node) {
     }
   }
   return node->asset;
+}
+
+static const StudioAnimFrameSource *
+active_node_anim_source(const Studio *s, const MtEditorNode *node) {
+  if (!s || !node)
+    return NULL;
+  if (s->app.playing) {
+    for (int i = 0; i < s->anim_runtime_count; ++i) {
+      const StudioAnimRuntime *rt = &s->anim_runtime[i];
+      if (rt->node_id != node->id || !rt->active)
+        continue;
+      const StudioAnimClip *clip =
+          studio_anim_bank_find_const(&s->anim_bank, node->id);
+      if (clip && clip->count > 0 && rt->state.current < clip->count)
+        return &clip->sources[rt->state.current];
+      return NULL;
+    }
+    return NULL;
+  }
+  if (s->anim_playing && s->anim_preview_node_id == node->id) {
+    const StudioAnimClip *clip =
+        studio_anim_bank_find_const(&s->anim_bank, node->id);
+    if (clip && clip->count > 0 && s->anim_state.current < clip->count)
+      return &clip->sources[s->anim_state.current];
+  }
+  return NULL;
+}
+
+static const Media *find_media_const(const Studio *s, const char *path) {
+  if (!s || !path || !path[0])
+    return NULL;
+  for (int i = 0; i < s->count; ++i)
+    if (SDL_strcmp(path, s->media[i].path) == 0)
+      return &s->media[i];
+  return NULL;
+}
+
+bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
+                              StudioAnimResolved *out) {
+  if (!out)
+    return false;
+  SDL_memset(out, 0, sizeof(*out));
+  if (!s || !node)
+    return false;
+  const StudioAnimFrameSource *src = active_node_anim_source(s, node);
+  if (src) {
+    if (src->kind == STUDIO_ANIM_SRC_PNG_PATH) {
+      const Media *m = find_media_const(s, src->data.png.path);
+      if (m && !m->broken && !m->audio && m->texture.id) {
+        out->texture = m->texture;
+        out->aspect = m->aspect;
+        out->is_atlas = false;
+        out->valid = true;
+        return true;
+      }
+      return false;
+    }
+    if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+      const StudioAtlasFrame *af = studio_atlas_find_frame(
+          s, src->data.atlas.atlas_path, src->data.atlas.frame_id);
+      if (af && af->texture.id) {
+        out->texture = af->texture;
+        out->src_x = af->x;
+        out->src_y = af->y;
+        out->src_w = af->w;
+        out->src_h = af->h;
+        out->aspect = af->aspect;
+        out->is_atlas = true;
+        out->valid = true;
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+  const Media *m = find_media_const(s, node->asset);
+  if (m && !m->broken && !m->audio && m->texture.id) {
+    out->texture = m->texture;
+    out->aspect = m->aspect;
+    out->is_atlas = false;
+    out->valid = true;
+    return true;
+  }
+  return false;
+}
+
+void studio_anim_format_trace_line(const Studio *s, int frame,
+                                   const StudioAnimRuntime *rt, char *out,
+                                   size_t cap) {
+  if (!out || cap == 0)
+    return;
+  out[0] = '\0';
+  if (!s || !rt)
+    return;
+  const StudioAnimClip *clip =
+      studio_anim_bank_find_const(&s->anim_bank, rt->node_id);
+  if (clip && rt->state.current < clip->count &&
+      clip->sources[rt->state.current].kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+    const StudioAnimFrameSource *src = &clip->sources[rt->state.current];
+    const StudioAtlasFrame *af = studio_atlas_find_frame(
+        s, src->data.atlas.atlas_path, src->data.atlas.frame_id);
+    if (af) {
+      SDL_snprintf(out, cap,
+                   "frame=%d node=%llu current=%zu elapsed_ns=%llu finished=%d "
+                   "atlas=%s#%s rect=%d,%d,%d,%d",
+                   frame, (unsigned long long)rt->node_id, rt->state.current,
+                   (unsigned long long)rt->state.frame_elapsed_ns,
+                   rt->state.finished ? 1 : 0, src->data.atlas.atlas_path,
+                   src->data.atlas.frame_id, af->x, af->y, af->w, af->h);
+    } else {
+      SDL_snprintf(out, cap,
+                   "frame=%d node=%llu current=%zu elapsed_ns=%llu finished=%d "
+                   "atlas=%s#%s rect=missing",
+                   frame, (unsigned long long)rt->node_id, rt->state.current,
+                   (unsigned long long)rt->state.frame_elapsed_ns,
+                   rt->state.finished ? 1 : 0, src->data.atlas.atlas_path,
+                   src->data.atlas.frame_id);
+    }
+    return;
+  }
+  MtEditorNode dummy = {.id = rt->node_id};
+  const char *asset = studio_anim_node_asset(s, &dummy);
+  SDL_snprintf(out, cap,
+               "frame=%d node=%llu current=%zu elapsed_ns=%llu finished=%d "
+               "asset=%s",
+               frame, (unsigned long long)rt->node_id, rt->state.current,
+               (unsigned long long)rt->state.frame_elapsed_ns,
+               rt->state.finished ? 1 : 0, asset);
 }
 
 void studio_tiles_sync(Studio *s) {

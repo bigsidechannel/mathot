@@ -1,5 +1,31 @@
 # Tekrarı önleme
 
+- #147 sırasında `studio_atlas_import` kaynak PNG dosyasını `assets/`
+  altına kopyalayıp yalnız `studio_atlases_reload(s)` çağırdı ancak
+  `studio_reload_assets(s)` çağırmadı; bu nedenle yeni aktarılan atlas
+  PNG'si medya rafında (`s->media[]`) hemen görünmedi ve bu PNG'yi
+  kullanan nesnede oynatmaya geçildiğinde `diagnose_scene` `Eksik doku`
+  tanısı üretip `s->filter = 3` (`Tanı`) sekmesine geçti. Ayrıca aynı
+  karede `studio_test_click_at` ile çoklu tıklama ve
+  `studio_test_key(SDLK_SPACE)` kuyruğa atıldığında oynatma durumu
+  beklenenden erken değişebildi. Kalıcı düzeltme olarak
+  `studio_atlas_import` ([atlas.c](../examples/studio/atlas.c)) mevcut
+  `studio_reload_assets(s)` ([library.c](../examples/studio/library.c))
+  akışını çağıracak ve aktif sekme, PNG seçimi ile kararlı atlas kare
+  kimliğini koruyacak biçimde güncellendi;
+  [sprite_anim_test.c](../examples/studio/sprite_anim_test.c) içindeki
+  geçici `studio_reload_assets(s)` adımı kaldırılarak iki pencere
+  boyutunda (`1360×824`, `960×660`) import sonrası anlık medya rafı
+  kartı görünürlüğü (`ASSET`) ile `atlas_format_ok` içinde
+  `media_immediate=1 sel_preserve=1` regresyonları eklendi. İlk
+  varsayılan Wayland atlas denemesi `VkResult 5` verdi, X11
+  (`SDL_VIDEODRIVER=x11`) tekrarı geçti; grafik doğrulamasında video
+  sürücüsü ve hata kodu her zaman ayrı kaydedilmelidir. Regresyon
+  kontrolü `44/44` çekirdek CTest ile X11 üzerinde
+  `scripts/studyo-atlas-anim.py` ve `scripts/studyo-sprite-anim.py`
+  koşusudur. Teslimden önce değişen C/H dosyalarında CI `clang-format`
+  18 kontrolü unutulmamalıdır.
+
 - #146 ilk CI (`51979774222`, `7/8`) biçim kontrolünde
   `examples/studio/studio.h:25` satırındaki `STUDIO_ANIM_SRC_NONE`
   Doxygen yorumu `clang-format` 18.1.8 ile hizalama hatası verdi. Kök

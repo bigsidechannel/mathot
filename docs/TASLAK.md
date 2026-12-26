@@ -20,8 +20,8 @@
   `mathot-atlas-v1` kararlı kare kimliği). Ayrı sürümlü genişletilebilir
   veri biçimi, eski `mathot-anim-v1` okuma, geri dönüş yolu, 1.x C23
   kaynak uyumluluğu, İngilizce API ve Türkçe Doxygen korunur. Faz 1
-  (`#146`) sıradaki iştir; Faz 2 (`#147`) ayrıdır ve sonraki kapsam
-  onayını bekler. `#145` kapanır, sürüm `1.42.0` kalır.
+  (`#146`) kapatıldı; Faz 2 (`#147`) yerel uygulaması ve kabul testleri
+  tamamlandı, CI henüz bekliyor. `#145` kapalı, sürüm `1.42.0` kalır.
 - Temel sistemleri kendimiz yazacağız. Yardımcı kütüphanelerde lisansı,
   Linux ve Windows desteğini ve derleme maliyetini değerlendireceğiz.
 - Kodla sahne oluşturma korunur. [Görsel editör](EDITOR_PLANI.md)

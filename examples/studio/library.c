@@ -184,6 +184,14 @@ static void add_file(Studio *s, const char *file, const char *src) {
 }
 
 void studio_import(Studio *s, const char *path) {
+  if (!s || !path || !path[0])
+    return;
+  const size_t len = SDL_strlen(path);
+  if ((len > 6 && SDL_strcasecmp(path + len - 6, ".atlas") == 0) ||
+      (len > 11 && SDL_strcasecmp(path + len - 11, ".atlas.json") == 0)) {
+    (void)studio_atlas_import(s, path);
+    return;
+  }
   const char *file = path;
   for (const char *p = path; *p; ++p)
     if (*p == '/' || *p == '\\')
@@ -269,6 +277,8 @@ static void scan_assets_dir(Studio *s, const char *root, const char *sub,
 }
 
 void studio_reload_assets(Studio *s) {
+  if (!s)
+    return;
   SDL_DestroyAudioStream(s->sound);
   s->sound = NULL;
   for (int i = s->builtin_count; i < s->count; ++i)
@@ -280,9 +290,9 @@ void studio_reload_assets(Studio *s) {
   s->drag_asset = -1;
   s->selected_asset = -1;
   char dir[1280];
-  if (!full_path(s, "assets", dir, sizeof(dir)))
-    return;
-  scan_assets_dir(s, dir, "", 0);
+  if (full_path(s, "assets", dir, sizeof(dir)))
+    scan_assets_dir(s, dir, "", 0);
+  studio_atlases_reload(s);
 }
 
 bool studio_load(Studio *s) {
@@ -313,6 +323,7 @@ bool studio_load(Studio *s) {
 }
 
 void studio_unload(Studio *s) {
+  studio_atlases_clear(s);
   SDL_DestroyAudioStream(s->sound);
   for (int i = 0; i < s->count; ++i)
     if (s->media[i].texture.id)

@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+- `mathot-atlas-v1` atlas ve kararlı kare kimliği desteği eklendi
+  (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`, atomik
+  atlas+PNG içe/yeniden içe aktarım, `mathot-anim-v2`
+  `cframe|...|atlas|<atlas_path>|<frame_id>` biçimi, editör `+Atlas`/
+  `A.Bağla`/`Atlas>`/`Kare>`/`Yenile` kontrolleri ve bağımsız
+  `mathot-player` ortak sabit adım çözümlemesi). CI henüz bekliyor;
+  1.x C23 kaynak uyumluluğu korundu, `VERSION` `1.42.0` kaldı (#147).
+
 - Nesneye bağlı PNG sprite animasyonu eklendi (`16` klip × `16` kare,
   tür etiketli kare kaynağı `StudioAnimSourceKind`, `mathot-anim-v2`
   atomik kaydı, `mathot-anim-v1` okuma ve geri dönüş koruması, editör

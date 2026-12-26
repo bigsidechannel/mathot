@@ -607,6 +607,20 @@ bool studio_open_project(Studio *s, const char *path) {
           missing_visual = true;
           break;
         }
+      } else if (clip->sources[j].kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+        if (!studio_atlas_find_frame(s, clip->sources[j].data.atlas.atlas_path,
+                                     clip->sources[j].data.atlas.frame_id)) {
+          missing_visual = true;
+          break;
+        }
+      }
+    }
+  }
+  if (!missing_visual) {
+    for (int i = 0; i < s->atlas_count; ++i) {
+      if (s->atlases[i].broken) {
+        missing_visual = true;
+        break;
       }
     }
   }
@@ -897,11 +911,43 @@ static void diagnose_anim(Studio *s) {
           push_diag(s, node->id, msg);
         }
       } else if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
-        SDL_snprintf(msg, sizeof(msg),
-                     "#%llu %s · Atlas kare kaynağı Faz 2 kapsamında",
-                     (unsigned long long)node->id, node->name);
-        push_diag(s, node->id, msg);
+        const StudioAtlas *at =
+            studio_atlas_find(s, src->data.atlas.atlas_path);
+        if (!at) {
+          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Eksik atlas: %s",
+                       (unsigned long long)node->id, node->name,
+                       src->data.atlas.atlas_path);
+          push_diag(s, node->id, msg);
+        } else if (at->broken) {
+          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Bozuk atlas (%s): %s",
+                       (unsigned long long)node->id, node->name, at->name,
+                       at->error[0] ? at->error : "geçersiz biçim");
+          push_diag(s, node->id, msg);
+        } else if (!studio_atlas_find_frame(s, src->data.atlas.atlas_path,
+                                            src->data.atlas.frame_id)) {
+          SDL_snprintf(msg, sizeof(msg), "#%llu %s · Eksik atlas karesi: %s#%s",
+                       (unsigned long long)node->id, node->name, at->name,
+                       src->data.atlas.frame_id);
+          push_diag(s, node->id, msg);
+        }
       }
+    }
+  }
+  for (int i = 0; i < s->atlas_count; ++i) {
+    if (!s->atlases[i].broken)
+      continue;
+    bool already = false;
+    for (int d = 0; d < s->diag_count; ++d) {
+      if (SDL_strstr(s->diags[d].message, s->atlases[i].name) != NULL) {
+        already = true;
+        break;
+      }
+    }
+    if (!already) {
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Bozuk atlas (%s): %s", s->atlases[i].name,
+                   s->atlases[i].error[0] ? s->atlases[i].error : "geçersiz");
+      push_diag(s, 0, msg);
     }
   }
 }
@@ -2216,6 +2262,20 @@ static void activate(Studio *s, Hit h) {
     StudioAnimClip *clip =
         sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
     if (clip) {
+      if (clip->count > 0 &&
+          clip->sources[clip->count - 1].kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+        const int ai = studio_active_atlas_index(s);
+        const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
+        if (ai >= 0 && fi >= 0 &&
+            studio_anim_clip_add_atlas(clip, s->atlases[ai].path,
+                                       s->atlases[ai].frames[fi].id,
+                                       UINT64_C(100000000))) {
+          s->anim_selected = (int)clip->count - 1;
+          s->anim_playing = false;
+          studio_status(s, "Nesne klibine atlas animasyon karesi eklendi.");
+          break;
+        }
+      }
       const int pi = studio_active_png_index(s);
       const char *png = pi >= 0 ? s->media[pi].path : sel->asset;
       if (studio_anim_clip_add_png(clip, png, UINT64_C(100000000))) {
@@ -2325,6 +2385,172 @@ static void activate(Studio *s, Hit h) {
         break;
       }
     }
+    break;
+  }
+  case ANIM_ADD_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    MtEditorNode *sel = selection(s);
+    if (!sel) {
+      studio_status(s, "Atlas karesi eklemek için önce bir nesne seçin.");
+      break;
+    }
+    const int ai = studio_active_atlas_index(s);
+    const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
+    if (ai < 0 || fi < 0) {
+      studio_status(s, "Projede geçerli mathot-atlas-v1 karesi yok.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      break;
+    }
+    const StudioAtlas *at = &s->atlases[ai];
+    const StudioAtlasFrame *af = &at->frames[fi];
+    if (studio_anim_clip_add_atlas(clip, at->path, af->id,
+                                   UINT64_C(100000000))) {
+      s->anim_selected = (int)clip->count - 1;
+      s->anim_playing = false;
+      char msg[192];
+      SDL_snprintf(msg, sizeof(msg),
+                   "Nesneye atlas karesi eklendi: %s#%s (%dx%d)", at->name,
+                   af->id, af->w, af->h);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "Atlas karesi klibe eklenemedi.");
+    }
+    break;
+  }
+  case ANIM_BIND_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    MtEditorNode *sel = selection(s);
+    if (!sel) {
+      studio_status(s, "Atlas bağlamak için önce bir nesne seçin.");
+      break;
+    }
+    const int ai = studio_active_atlas_index(s);
+    const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
+    if (ai < 0 || fi < 0) {
+      studio_status(s, "Projede geçerli mathot-atlas-v1 karesi yok.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animasyon klibi sınırına ulaşıldı.");
+      break;
+    }
+    const StudioAtlas *at = &s->atlases[ai];
+    const StudioAtlasFrame *af = &at->frames[fi];
+    bool bound = false;
+    if (clip->count == 0) {
+      bound = studio_anim_clip_add_atlas(clip, at->path, af->id,
+                                         UINT64_C(100000000));
+      if (bound)
+        s->anim_selected = 0;
+    } else {
+      const size_t idx =
+          (size_t)SDL_clamp(s->anim_selected, 0, (int)clip->count - 1);
+      bound = studio_anim_clip_set_atlas(clip, idx, at->path, af->id);
+    }
+    if (bound) {
+      s->anim_playing = false;
+      char msg[192];
+      SDL_snprintf(msg, sizeof(msg), "Kareye atlas bağlandı: %s#%s (%dx%d)",
+                   at->name, af->id, af->w, af->h);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "Atlas kareye bağlanamadı.");
+    }
+    break;
+  }
+  case ANIM_NEXT_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    if (s->atlas_count <= 0) {
+      studio_status(s, "Projede yüklü atlas yok.");
+      break;
+    }
+    const int cur = studio_active_atlas_index(s);
+    bool switched = false;
+    for (int step = 1; step <= s->atlas_count; ++step) {
+      const int cand = (cur < 0 ? step - 1 : (cur + step) % s->atlas_count);
+      if (!s->atlases[cand].broken && s->atlases[cand].frame_count > 0) {
+        s->selected_atlas = cand;
+        s->selected_atlas_frame = 0;
+        char msg[192];
+        SDL_snprintf(msg, sizeof(msg), "Seçili atlas: %s (%d kare, #%s)",
+                     s->atlases[cand].name, s->atlases[cand].frame_count,
+                     s->atlases[cand].frames[0].id);
+        studio_status(s, msg);
+        switched = true;
+        break;
+      }
+    }
+    if (!switched)
+      studio_status(s, "Geçerli atlas bulunamadı.");
+    break;
+  }
+  case ANIM_NEXT_ATLAS_FRAME: {
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında animasyon düzenlenemez.");
+      break;
+    }
+    const int ai = studio_active_atlas_index(s);
+    if (ai < 0) {
+      studio_status(s, "Geçerli atlas seçili değil.");
+      break;
+    }
+    const StudioAtlas *at = &s->atlases[ai];
+    const int cur = studio_active_atlas_frame_index(s, ai);
+    const int next = cur < 0 ? 0 : (cur + 1) % at->frame_count;
+    s->selected_atlas = ai;
+    s->selected_atlas_frame = next;
+    const StudioAtlasFrame *af = &at->frames[next];
+    char msg[192];
+    SDL_snprintf(msg, sizeof(msg), "Seçili atlas karesi: %s#%s (%d,%d %dx%d)",
+                 at->name, af->id, af->x, af->y, af->w, af->h);
+    studio_status(s, msg);
+    break;
+  }
+  case ANIM_RELOAD_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Oynatma sırasında atlas yenilenemez.");
+      break;
+    }
+    studio_atlases_reload(s);
+    diagnose_scene(s);
+    int missing_refs = 0;
+    for (int c = 0; c < s->anim_bank.count; ++c) {
+      const StudioAnimClip *clip = &s->anim_bank.clips[c];
+      for (size_t j = 0; j < clip->count; ++j) {
+        if (clip->sources[j].kind == STUDIO_ANIM_SRC_ATLAS_ID &&
+            !studio_atlas_find_frame(s, clip->sources[j].data.atlas.atlas_path,
+                                     clip->sources[j].data.atlas.frame_id))
+          ++missing_refs;
+      }
+    }
+    int broken_cnt = 0;
+    for (int k = 0; k < s->atlas_count; ++k)
+      if (s->atlases[k].broken)
+        ++broken_cnt;
+    char msg[192];
+    if (missing_refs > 0 || broken_cnt > 0) {
+      SDL_snprintf(msg, sizeof(msg),
+                   "Atlas yenilendi: %d bozuk atlas, %d eksik kare (Tanı).",
+                   broken_cnt, missing_refs);
+    } else {
+      SDL_snprintf(msg, sizeof(msg), "Atlaslar yenilendi (%d atlas).",
+                   s->atlas_count);
+    }
+    studio_status(s, msg);
     break;
   }
   case ANIM_DELETE: {
@@ -3869,6 +4095,7 @@ int main(int argc, char **argv) {
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
               .selected_asset = -1,
+              .selected_atlas = -1,
               .field = -1,
               .edit_field = -1,
               .sky = true,

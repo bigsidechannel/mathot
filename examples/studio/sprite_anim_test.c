@@ -95,6 +95,753 @@ static bool expect_once_mode(void) {
 }
 
 /**
+ * @brief Test kipinin Faz 2 atlas doğrulamasını çalıştırıp çalıştırmayacağını
+ *        döndürür.
+ *
+ * @return `MATHOT_TEST_ATLAS=1` ise `true`, aksi halde `false`.
+ */
+static bool atlas_test_enabled(void) {
+  const char *v = SDL_getenv("MATHOT_TEST_ATLAS");
+  return v && SDL_strcmp(v, "1") == 0;
+}
+
+static bool verify_scene_center_rgb(Studio *s, bool expect_red);
+static bool write_text_file(const char *path, const char *text);
+static bool read_file_bytes(const char *path, char *buf, size_t cap,
+                            size_t *out_len);
+static bool has_diag_substr(const Studio *s, const char *needle);
+static int find_media_index(const Studio *s, const char *rel_path);
+static bool check_sprite_buttons_bounds(const Studio *s, bool *out_add,
+                                        bool *out_bind, bool *out_next,
+                                        bool *out_overlap);
+static bool verify_engine_clip(const StudioAnimClip *clip);
+
+/**
+ * @brief Verilen yol üzerinde küçük bir RGBA PNG dosyası oluşturur.
+ *
+ * @param path Yazılacak hedef PNG yolu.
+ * @param w Görüntü genişliği (piksel).
+ * @param h Görüntü yüksekliği (piksel).
+ * @return PNG başarıyla yazıldıysa `true`.
+ */
+static bool write_split_png(const char *path, int w, int h) {
+  SDL_Surface *surf = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32);
+  if (!surf)
+    return false;
+  const uint32_t left_rgba = SDL_MapSurfaceRGBA(surf, 255, 0, 0, 255);
+  const uint32_t right_rgba = SDL_MapSurfaceRGBA(surf, 0, 255, 0, 255);
+  uint32_t *px = (uint32_t *)surf->pixels;
+  for (int y = 0; y < h; ++y) {
+    uint32_t *row =
+        (uint32_t *)((uint8_t *)px + (size_t)y * (size_t)surf->pitch);
+    for (int x = 0; x < w; ++x)
+      row[x] = (x < w / 2) ? left_rgba : right_rgba;
+  }
+  const bool ok = SDL_SavePNG(surf, path);
+  SDL_DestroySurface(surf);
+  return ok;
+}
+
+/**
+ * @brief Atlas UI düğmelerinin pencere içinde ve çakışmasız olduğunu denetler.
+ *
+ * @param s Aktif stüdyo bağlamı.
+ * @param out_count Görünür atlas düğme sayısı.
+ * @param out_overlap Herhangi bir çakışma varsa `true`.
+ * @return Tüm görünür düğmeler pencere içinde ve çakışmasızsa `true`.
+ */
+static bool check_atlas_buttons_bounds(const Studio *s, int *out_count,
+                                       bool *out_overlap) {
+  static const Action ids[] = {ANIM_ADD_ATLAS, ANIM_BIND_ATLAS, ANIM_NEXT_ATLAS,
+                               ANIM_NEXT_ATLAS_FRAME, ANIM_RELOAD_ATLAS};
+  MtRect rects[5] = {0};
+  bool vis[5] = {false};
+  int count = 0;
+  for (int i = 0; i < 5; ++i) {
+    vis[i] = find_hit_rect(s, ids[i], 0, &rects[i]);
+    if (vis[i]) {
+      ++count;
+      if (!rect_inside_window(s, rects[i]))
+        return false;
+    }
+  }
+  bool overlap = false;
+  for (int i = 0; i < 5; ++i) {
+    if (!vis[i])
+      continue;
+    for (int j = 0; j < s->hit_count; ++j) {
+      const Hit h = s->hits[j];
+      if (h.action == ids[i])
+        continue;
+      if (rects_overlap(rects[i], h.area))
+        overlap = true;
+    }
+  }
+  if (out_count)
+    *out_count = count;
+  if (out_overlap)
+    *out_overlap = overlap;
+  return !overlap;
+}
+
+/**
+ * @brief Atlas mode=0: gerçek editör UI ile atlas karesi ekleme, bağlama,
+ *        kare/atlas geçişi, yeniden yükleme, süre, Tek/Döngü ve oynatma
+ *        izolasyonu testi.
+ *
+ * @param s Aktif stüdyo bağlamı.
+ * @param step Test adım dizini (`0..17`).
+ * @param args Komut satırı argümanları (`proj_dir`, `atlas_json`, `unused`,
+ *             `before_png`, `after_png`).
+ * @return Adım başarılıysa `true`.
+ */
+static bool check_atlas_save_ui(Studio *s, int step, char **args) {
+  static MtVec2 saved_btns[6] = {0};
+  static char saved_shot_png[1024] = {0};
+  const char *proj_dir = args[2];
+  const char *atlas_path = args[3];
+  const char *shot_png = args[6];
+  MtRect r = {0};
+
+  switch (step) {
+  case 0: {
+    SDL_memset(saved_btns, 0, sizeof(saved_btns));
+    SDL_strlcpy(saved_shot_png, shot_png ? shot_png : "",
+                sizeof(saved_shot_png));
+    if (!studio_new_project(s, proj_dir, "AtlasAnimTest"))
+      return false;
+    /* Atlas'ı gerçek içe aktarma yolundan (studio_import ->
+     * studio_atlas_import) projeye al; ek reload olmadan PNG medya rafında
+     * hemen görünür olmalıdır. */
+    studio_import(s, atlas_path);
+    const int sheet_idx = find_media_index(s, "assets/sheet.png");
+    if (sheet_idx < 0 || !s->media[sheet_idx].texture.id ||
+        studio_active_atlas_index(s) < 0)
+      return false;
+    if (!studio_draw(s) || !find_hit_rect(s, ASSET, sheet_idx, &r) ||
+        !rect_inside_window(s, r))
+      return false;
+    /* Test-only state setup: sahneye iki nesne ekle ve kamerayı hizala. */
+    MtEditorNode hero = {
+        .id = 1,
+        .visible = true,
+        .transform = {.translation = {0.0f, 0.0f}, .scale = {2.5f, 2.5f}}};
+    SDL_strlcpy(hero.name, "Kahraman", sizeof(hero.name));
+    SDL_strlcpy(hero.asset, "assets/sheet.png", sizeof(hero.asset));
+    MtEditorNode decor = {
+        .id = 2,
+        .visible = true,
+        .transform = {.translation = {3.5f, 0.0f}, .scale = {1.5f, 1.5f}}};
+    SDL_strlcpy(decor.name, "Dekor", sizeof(decor.name));
+    SDL_strlcpy(decor.asset, "assets/sheet.png", sizeof(decor.asset));
+    if (mt_editor_scene_add(&s->app.scene, hero) != MT_SUCCESS ||
+        mt_editor_scene_add(&s->app.scene, decor) != MT_SUCCESS)
+      return false;
+    s->app.next_id = 3;
+    s->app.selected = 0;
+    s->home_zoom =
+        fminf((float)s->app.width / 16.0f, (float)s->app.height / 9.0f);
+    s->app.camera = (MtCamera2){.zoom = s->home_zoom};
+    return studio_test_click(s, FILTER, 4);
+  }
+  case 1: {
+    int atlas_vis = 0;
+    bool atlas_overlap = false;
+    bool png_add = false, png_bind = false, png_next = false;
+    bool png_overlap = false;
+    if (s->filter != 4)
+      return false;
+    if (!check_atlas_buttons_bounds(s, &atlas_vis, &atlas_overlap) ||
+        !check_sprite_buttons_bounds(s, &png_add, &png_bind, &png_next,
+                                     &png_overlap))
+      return false;
+    printf("atlas_ui_bounds size=%ux%u atlas_btns=%d atlas_overlap=%d "
+           "png_btns=%d png_overlap=%d\n",
+           s->app.width, s->app.height, atlas_vis, atlas_overlap ? 1 : 0,
+           (png_add ? 1 : 0) + (png_bind ? 1 : 0) + (png_next ? 1 : 0),
+           png_overlap ? 1 : 0);
+    if (atlas_vis != 5 || atlas_overlap || png_overlap)
+      return false;
+    /* Gerçek UI: +Atlas ile kare 0 (walk_0) ekle. */
+    return studio_test_click(s, ANIM_ADD_ATLAS, 0);
+  }
+  case 2: {
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!clip || clip->count != 1 ||
+        clip->sources[0].kind != STUDIO_ANIM_SRC_ATLAS_ID ||
+        SDL_strcmp(clip->sources[0].data.atlas.frame_id, "walk_0") != 0)
+      return false;
+    /* Gerçek UI: Kare> ile walk_1'e geç. */
+    return studio_test_click(s, ANIM_NEXT_ATLAS_FRAME, 0);
+  }
+  case 3:
+    /* Gerçek UI: +Atlas ile kare 1 (walk_1) ekle. */
+    return studio_test_click(s, ANIM_ADD_ATLAS, 0);
+  case 4: {
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!clip || clip->count != 2 ||
+        SDL_strcmp(clip->sources[0].data.atlas.frame_id, "walk_0") != 0 ||
+        SDL_strcmp(clip->sources[1].data.atlas.frame_id, "walk_1") != 0)
+      return false;
+    /* Gerçek UI: kare 0'ı seç. */
+    return studio_test_click(s, ANIM_SELECT, 0);
+  }
+  case 5:
+    /* Gerçek UI: A.Bağla ile kare 0'ı seçili olan walk_1'e bağla. */
+    return s->anim_selected == 0 && studio_test_click(s, ANIM_BIND_ATLAS, 0);
+  case 6: {
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!clip ||
+        SDL_strcmp(clip->sources[0].data.atlas.frame_id, "walk_1") != 0)
+      return false;
+    /* Gerçek UI: Kare> ile walk_0'a sar. */
+    return studio_test_click(s, ANIM_NEXT_ATLAS_FRAME, 0);
+  }
+  case 7:
+    /* Gerçek UI: A.Bağla ile kare 0'ı tekrar walk_0'a bağla. */
+    return studio_test_click(s, ANIM_BIND_ATLAS, 0);
+  case 8: {
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!clip ||
+        SDL_strcmp(clip->sources[0].data.atlas.frame_id, "walk_0") != 0)
+      return false;
+    /* Gerçek UI: +ms (100ms -> 150ms). */
+    return studio_test_click(s, ANIM_INC_MS, 0);
+  }
+  case 9:
+    /* Gerçek UI: kare 1'i seç. */
+    return studio_test_click(s, ANIM_SELECT, 1);
+  case 10:
+    /* Gerçek UI: +ms x2 (100ms -> 200ms). */
+    return s->anim_selected == 1 && studio_test_click(s, ANIM_INC_MS, 0) &&
+           studio_test_click(s, ANIM_INC_MS, 0);
+  case 11:
+    /* Gerçek UI: Tek -> Döngü. */
+    return studio_test_click(s, ANIM_MODE, 0);
+  case 12: {
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!clip || clip->mode != MT_ANIM_LOOP)
+      return false;
+    if (expect_once_mode())
+      return studio_test_click(s, ANIM_MODE, 0);
+    return true;
+  }
+  case 13: {
+    const bool want_once = expect_once_mode();
+    const MtAnimMode expected_mode = want_once ? MT_ANIM_ONCE : MT_ANIM_LOOP;
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!clip || clip->mode != expected_mode ||
+        clip->frames[0].duration_ns != UINT64_C(150000000) ||
+        clip->frames[1].duration_ns != UINT64_C(200000000))
+      return false;
+    if (saved_shot_png[0] && !capture_png(s, saved_shot_png))
+      return false;
+    /* Gerçek UI: S ile kaydet. */
+    return studio_test_key(SDLK_S);
+  }
+  case 14: {
+    if (!s->opened || studio_dirty(s))
+      return false;
+    static const Action guard_ids[6] = {
+        ANIM_ADD_ATLAS,        ANIM_BIND_ATLAS,   ANIM_NEXT_ATLAS,
+        ANIM_NEXT_ATLAS_FRAME, ANIM_RELOAD_ATLAS, ANIM_DELETE};
+    for (int i = 0; i < 6; ++i) {
+      if (!studio_test_hit(s, guard_ids[i], 0, &saved_btns[i]))
+        return false;
+    }
+    return studio_test_key(SDLK_SPACE);
+  }
+  case 15: {
+    if (!s->app.playing || s->diag_count != 0 || s->filter != 4 ||
+        find_hit_rect(s, ANIM_ADD_ATLAS, 0, &r) ||
+        find_hit_rect(s, ANIM_BIND_ATLAS, 0, &r) ||
+        find_hit_rect(s, ANIM_NEXT_ATLAS, 0, &r) ||
+        find_hit_rect(s, ANIM_NEXT_ATLAS_FRAME, 0, &r) ||
+        find_hit_rect(s, ANIM_RELOAD_ATLAS, 0, &r) ||
+        find_hit_rect(s, ANIM_DELETE, 0, &r))
+      return false;
+    for (int i = 0; i < 6; ++i) {
+      if (!studio_test_click_at(saved_btns[i]))
+        return false;
+    }
+    return true;
+  }
+  case 16: {
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!s->app.playing || !clip || clip->count != 2 || studio_dirty(s))
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  }
+  case 17: {
+    const bool want_once = expect_once_mode();
+    const MtAnimMode expected_mode = want_once ? MT_ANIM_ONCE : MT_ANIM_LOOP;
+    const int expected_mode_num = want_once ? 0 : 1;
+    const char *expected_clip_line =
+        want_once ? "clip|1|0|2\n" : "clip|1|1|2\n";
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (s->app.playing || !clip || clip->count != 2 ||
+        clip->mode != expected_mode || studio_dirty(s))
+      return false;
+    /* Gerçek UI: Yenile (ANIM_RELOAD_ATLAS) ve Atlas> (ANIM_NEXT_ATLAS). */
+    if (!studio_test_click(s, ANIM_RELOAD_ATLAS, 0) ||
+        !studio_test_click(s, ANIM_NEXT_ATLAS, 0))
+      return false;
+    char anim_path[1100];
+    SDL_snprintf(anim_path, sizeof(anim_path), "%s.anim", s->scene_path);
+    char buf[4096];
+    if (!read_file_bytes(anim_path, buf, sizeof(buf), NULL))
+      return false;
+    if (!SDL_strstr(buf, "mathot-anim-v2\n") || !SDL_strstr(buf, "clips=1\n") ||
+        !SDL_strstr(buf, expected_clip_line) ||
+        !SDL_strstr(
+            buf, "cframe|0|150000000|atlas|assets/hero.atlas.json|walk_0\n") ||
+        !SDL_strstr(buf,
+                    "cframe|1|200000000|atlas|assets/hero.atlas.json|walk_1\n"))
+      return false;
+    printf("atlas_save_ok size=%ux%u clips=1 frames=2 mode=%d ms=150,200 "
+           "bind=1 play_guard=1 reload=1\n",
+           s->app.width, s->app.height, expected_mode_num);
+    return true;
+  }
+  default:
+    return false;
+  }
+}
+
+/**
+ * @brief Atlas mode=1: ayrı süreçte yeniden açma ve kaynak temizliği testi.
+ *
+ * @param s Aktif stüdyo bağlamı.
+ * @param step Test adım dizini (`0..1`).
+ * @param args Komut satırı argümanları (`project.mtproj`).
+ * @return Adım başarılıysa `true`.
+ */
+static bool check_atlas_reopen(Studio *s, int step, char **args) {
+  if (step == 0)
+    return studio_open_project(s, args[2]);
+  if (step == 1) {
+    const bool want_once = expect_once_mode();
+    const MtAnimMode expected_mode = want_once ? MT_ANIM_ONCE : MT_ANIM_LOOP;
+    const int expected_mode_num = want_once ? 0 : 1;
+    if (studio_dirty(s) || s->anim_bank.count != 1)
+      return false;
+    const StudioAnimClip *clip = studio_anim_bank_find_const(&s->anim_bank, 1);
+    if (!clip || clip->count != 2 || clip->mode != expected_mode ||
+        clip->sources[0].kind != STUDIO_ANIM_SRC_ATLAS_ID ||
+        clip->sources[1].kind != STUDIO_ANIM_SRC_ATLAS_ID ||
+        SDL_strcmp(clip->sources[0].data.atlas.atlas_path,
+                   "assets/hero.atlas.json") != 0 ||
+        SDL_strcmp(clip->sources[0].data.atlas.frame_id, "walk_0") != 0 ||
+        SDL_strcmp(clip->sources[1].data.atlas.frame_id, "walk_1") != 0)
+      return false;
+    const StudioAtlasFrame *f0 =
+        studio_atlas_find_frame(s, "assets/hero.atlas.json", "walk_0");
+    const StudioAtlasFrame *f1 =
+        studio_atlas_find_frame(s, "assets/hero.atlas.json", "walk_1");
+    if (!f0 || !f1 || !f0->texture.id || !f1->texture.id ||
+        !verify_engine_clip(clip))
+      return false;
+    /* Kaynak temizliği: clear -> boş, reload -> aynı kararlı kimlikler. */
+    const int x0 = f0->x, y0 = f0->y, w0 = f0->w, h0 = f0->h;
+    studio_atlases_clear(s);
+    if (s->atlas_count != 0 || s->selected_atlas != -1 ||
+        studio_atlas_find(s, "assets/hero.atlas.json") != NULL)
+      return false;
+    studio_atlases_reload(s);
+    const StudioAtlasFrame *f0_after =
+        studio_atlas_find_frame(s, "assets/hero.atlas.json", "walk_0");
+    if (!f0_after || !f0_after->texture.id || f0_after->x != x0 ||
+        f0_after->y != y0 || f0_after->w != w0 || f0_after->h != h0)
+      return false;
+    printf("atlas_reopen_ok clips=1 frames=2 mode=%d ids=walk_0,walk_1 "
+           "cleanup=1\n",
+           expected_mode_num);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * @brief Atlas mode=3: eksik/bozuk atlas veya eksik kare kimliği tanısı testi.
+ *
+ * @param s Aktif stüdyo bağlamı.
+ * @param step Test adım dizini (`0..2`).
+ * @param args Komut satırı argümanları (`project.mtproj`).
+ * @return Adım başarılıysa `true`.
+ */
+static bool check_atlas_missing(Studio *s, int step, char **args) {
+  if (step == 0)
+    return studio_open_project(s, args[2]);
+  if (step == 1) {
+    if (!SDL_strstr(s->app.status, "eksik"))
+      return false;
+    return studio_test_key(SDLK_SPACE);
+  }
+  if (step == 2) {
+    const bool has_diag = has_diag_substr(s, "Eksik atlas") ||
+                          has_diag_substr(s, "Bozuk atlas") ||
+                          has_diag_substr(s, "Eksik atlas karesi");
+    if (!has_diag)
+      return false;
+    printf("atlas_missing_ok diag=1 status=1\n");
+    return true;
+  }
+  return false;
+}
+
+/**
+ * @brief Atlas mode=5: biçim doğrulama, reorder/reimport, v1 ve PNG
+ *        regresyonu, bozuk kaynak reddi, atomik kayıt ve kaynak temizliği.
+ *
+ * @param s Aktif stüdyo bağlamı.
+ * @param step Test adım dizini (`0`).
+ * @param args Komut satırı argümanları (`work_dir`).
+ * @return Adım başarılıysa `true`.
+ */
+static bool check_atlas_format_atomic(Studio *s, int step, char **args) {
+  if (step != 0)
+    return false;
+  const char *work_dir = args[2];
+  char ext_dir[1100], ext_png[1140], ext_json[1140];
+  SDL_snprintf(ext_dir, sizeof(ext_dir), "%s/ext", work_dir);
+  SDL_snprintf(ext_png, sizeof(ext_png), "%s/sheet.png", ext_dir);
+  SDL_snprintf(ext_json, sizeof(ext_json), "%s/hero.atlas.json", ext_dir);
+  if (!SDL_CreateDirectory(ext_dir) || !write_split_png(ext_png, 32, 16))
+    return false;
+
+  /* 1. Geçerli mathot-atlas-v1 (grid metadata + bölge kayıtları). */
+  const char *valid_json =
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"sheet.png\","
+      "\"cell_w\":16,\"cell_h\":16,\"margin\":0,\"spacing\":0,"
+      "\"frames\":["
+      "{\"id\":\"walk_0\",\"x\":0,\"y\":0,\"w\":16,\"h\":16,\"pivot\":[0.5,0.5]"
+      "},"
+      "{\"id\":\"walk_1\",\"x\":16,\"y\":0,\"w\":16,\"h\":16,\"pivot\":[0.5,1."
+      "0]}"
+      "]}";
+  if (!write_text_file(ext_json, valid_json))
+    return false;
+  char err[128] = {0};
+  if (!studio_atlas_validate_file(ext_json, err, sizeof(err)))
+    return false;
+
+  /* 2. Bozuk atlas dosyaları reddedilmeli. */
+  static const char *const bad_atlas_jsons[] = {
+      /* Desteklenmeyen format */
+      "{\"format\":\"mathot-atlas-v9\",\"image\":\"sheet.png\",\"frames\":[]}",
+      /* Eksik zorunlu alan */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"sheet.png\"}",
+      /* Path traversal */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"../x.png\",\"frames\":[]}",
+      /* Mutlak yol */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"/etc/x.png\",\"frames\":[]}",
+      /* Mükerrer kare kimliği */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"sheet.png\",\"frames\":["
+      "{\"id\":\"dup\",\"x\":0,\"y\":0,\"w\":16,\"h\":16},"
+      "{\"id\":\"dup\",\"x\":16,\"y\":0,\"w\":16,\"h\":16}]}",
+      /* Sınır dışı kare dikdörtgeni */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"sheet.png\",\"frames\":["
+      "{\"id\":\"oob\",\"x\":24,\"y\":0,\"w\":16,\"h\":16}]}",
+      /* Geçersiz kare kimliği */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"sheet.png\",\"frames\":["
+      "{\"id\":\"bad|id\",\"x\":0,\"y\":0,\"w\":16,\"h\":16}]}",
+      /* Geçersiz pivot (>1) */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"sheet.png\",\"frames\":["
+      "{\"id\":\"piv\",\"x\":0,\"y\":0,\"w\":16,\"h\":16,\"pivot\":[1.5,0.5]}]"
+      "}",
+      /* Eksik PNG */
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"missing.png\",\"frames\":["
+      "{\"id\":\"m\",\"x\":0,\"y\":0,\"w\":16,\"h\":16}]}",
+      /* Bozuk JSON */
+      "{\"format\":\"mathot-atlas-v1\",",
+  };
+  char bad_path[1140];
+  SDL_snprintf(bad_path, sizeof(bad_path), "%s/bad.atlas.json", ext_dir);
+  for (size_t i = 0; i < SDL_arraysize(bad_atlas_jsons); ++i) {
+    if (!write_text_file(bad_path, bad_atlas_jsons[i]))
+      return false;
+    if (studio_atlas_validate_file(bad_path, err, sizeof(err))) {
+      printf("atlas_bad_accepted case=%zu\n", i);
+      return false;
+    }
+  }
+
+  /* 3. Projeye aktar ve bozuk reimport'un mevcut atlası koruduğunu doğrula. */
+  char proj_dir[1100];
+  SDL_snprintf(proj_dir, sizeof(proj_dir), "%s/atlas_proj", work_dir);
+  if (!studio_new_project(s, proj_dir, "AtlasFormat"))
+    return false;
+  if (!studio_atlas_import(s, ext_json))
+    return false;
+  const Media *sheet_media = studio_find(s, "assets/sheet.png");
+  if (!sheet_media || sheet_media->audio || sheet_media->broken ||
+      !sheet_media->texture.id)
+    return false;
+  const StudioAtlas *a0 = studio_atlas_find(s, "assets/hero.atlas.json");
+  if (!a0 || a0->broken || a0->cell_w != 16 || a0->cell_h != 16 ||
+      a0->frame_count != 2 || s->selected_atlas < 0 ||
+      SDL_strcmp(s->atlases[s->selected_atlas].path,
+                 "assets/hero.atlas.json") != 0 ||
+      s->selected_atlas_frame != 0)
+    return false;
+  const StudioAtlasFrame *f0 =
+      studio_atlas_find_frame(s, "assets/hero.atlas.json", "walk_0");
+  if (!f0 || f0->x != 0 || f0->y != 0)
+    return false;
+
+  /* Aynı dosya adını bozuk içerikle yeniden içe aktar -> reddedilmeli ve
+   * önceki geçerli atlas ile medya rafı korunmalı. */
+  char proj_atlas[1200];
+  SDL_snprintf(proj_atlas, sizeof(proj_atlas), "%s/assets/hero.atlas.json",
+               proj_dir);
+  char orig_atlas[4096], after_atlas[4096];
+  size_t orig_len = 0, after_len = 0;
+  if (!read_file_bytes(proj_atlas, orig_atlas, sizeof(orig_atlas), &orig_len))
+    return false;
+  if (!write_text_file(ext_json, bad_atlas_jsons[0]) ||
+      studio_atlas_import(s, ext_json))
+    return false;
+  if (!read_file_bytes(proj_atlas, after_atlas, sizeof(after_atlas),
+                       &after_len) ||
+      orig_len != after_len ||
+      SDL_memcmp(orig_atlas, after_atlas, orig_len) != 0)
+    return false;
+
+  /* 4. Reorder / reimport: kare sırası ters çevrildi ve dikdörtgenler taşındı;
+   * kararlı kimlik (walk_1) yeni dizine, etkin sekme ve medya rafı korunmalı.
+   */
+  s->selected_atlas_frame = 1;
+  s->filter = 4;
+  const char *reordered_json =
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"sheet.png\","
+      "\"cell_w\":16,\"cell_h\":16,\"margin\":0,\"spacing\":0,"
+      "\"frames\":["
+      "{\"id\":\"walk_1\",\"x\":0,\"y\":0,\"w\":16,\"h\":16,\"pivot\":[0.5,0.5]"
+      "},"
+      "{\"id\":\"walk_0\",\"x\":16,\"y\":0,\"w\":16,\"h\":16,\"pivot\":[0.5,0."
+      "5]}"
+      "]}";
+  if (!write_text_file(ext_json, reordered_json) ||
+      !studio_atlas_import(s, ext_json))
+    return false;
+  const Media *sheet_after_re = studio_find(s, "assets/sheet.png");
+  if (!sheet_after_re || sheet_after_re->audio || sheet_after_re->broken ||
+      !sheet_after_re->texture.id || s->filter != 4)
+    return false;
+  if (s->selected_atlas < 0 ||
+      SDL_strcmp(s->atlases[s->selected_atlas].path,
+                 "assets/hero.atlas.json") != 0 ||
+      s->selected_atlas_frame != 0 ||
+      SDL_strcmp(s->atlases[s->selected_atlas].frames[0].id, "walk_1") != 0)
+    return false;
+  const StudioAtlasFrame *f0_re =
+      studio_atlas_find_frame(s, "assets/hero.atlas.json", "walk_0");
+  const StudioAtlasFrame *f1_re =
+      studio_atlas_find_frame(s, "assets/hero.atlas.json", "walk_1");
+  if (!f0_re || !f1_re || f0_re->x != 16 || f1_re->x != 0)
+    return false;
+
+  /* 4b. İkinci bir atlas içe aktarımı: yeni PNG hemen medya rafında görünür,
+   * yeni atlas 0. karesiyle seçilir ve önceki atlas/medya korunur. */
+  char ext_png2[1140], ext_json2[1140];
+  SDL_snprintf(ext_png2, sizeof(ext_png2), "%s/other.png", ext_dir);
+  SDL_snprintf(ext_json2, sizeof(ext_json2), "%s/other.atlas.json", ext_dir);
+  const char *other_json =
+      "{\"format\":\"mathot-atlas-v1\",\"image\":\"other.png\","
+      "\"cell_w\":16,\"cell_h\":16,\"margin\":0,\"spacing\":0,"
+      "\"frames\":["
+      "{\"id\":\"idle_0\",\"x\":0,\"y\":0,\"w\":16,\"h\":16,\"pivot\":[0.5,0.5]"
+      "},"
+      "{\"id\":\"idle_1\",\"x\":16,\"y\":0,\"w\":16,\"h\":16,\"pivot\":[0.5,0."
+      "5]}"
+      "]}";
+  s->filter = 1;
+  if (!write_split_png(ext_png2, 32, 16) ||
+      !write_text_file(ext_json2, other_json) ||
+      !studio_atlas_import(s, ext_json2))
+    return false;
+  const Media *other_media = studio_find(s, "assets/other.png");
+  const Media *sheet_kept = studio_find(s, "assets/sheet.png");
+  if (!other_media || other_media->audio || other_media->broken ||
+      !other_media->texture.id || !sheet_kept || sheet_kept->broken ||
+      !sheet_kept->texture.id || s->filter != 1)
+    return false;
+  if (s->selected_atlas < 0 ||
+      SDL_strcmp(s->atlases[s->selected_atlas].path,
+                 "assets/other.atlas.json") != 0 ||
+      s->selected_atlas_frame != 0 ||
+      SDL_strcmp(s->atlases[s->selected_atlas].frames[0].id, "idle_0") != 0)
+    return false;
+  const StudioAtlasFrame *hero_kept =
+      studio_atlas_find_frame(s, "assets/hero.atlas.json", "walk_0");
+  if (!hero_kept || hero_kept->x != 16)
+    return false;
+
+  /* 5. Karma v2 klip (PNG + Atlas) kayıt/yükleme + v2 bozuk atlas satır reddi
+   * + atomik kayıt koruması (test-only: save_fail_commit=4). */
+  StudioAnimClip *mc = studio_anim_bank_get_or_add(&s->anim_bank, 1);
+  if (!mc ||
+      !studio_anim_clip_add_png(mc, "assets/red.png", UINT64_C(100000000)) ||
+      !studio_anim_clip_add_atlas(mc, "assets/hero.atlas.json", "walk_0",
+                                  UINT64_C(150000000)))
+    return false;
+  if (studio_save_bundle(s, s->scene_path) != STUDIO_SAVE_OK)
+    return false;
+  char p_anim[1120];
+  SDL_snprintf(p_anim, sizeof(p_anim), "%s.anim", s->scene_path);
+  char orig_anim[4096], after_anim[4096];
+  if (!read_file_bytes(p_anim, orig_anim, sizeof(orig_anim), &orig_len))
+    return false;
+  MtEditorTimeline tl_load = {0};
+  StudioAnimBank bk_load = {0};
+  if (studio_anim_bank_load(&tl_load, &bk_load, s->scene_path) != 1 ||
+      bk_load.count != 1 || bk_load.clips[0].count != 2 ||
+      bk_load.clips[0].sources[0].kind != STUDIO_ANIM_SRC_PNG_PATH ||
+      bk_load.clips[0].sources[1].kind != STUDIO_ANIM_SRC_ATLAS_ID ||
+      SDL_strcmp(bk_load.clips[0].sources[1].data.atlas.frame_id, "walk_0") !=
+          0)
+    return false;
+
+  mc->frames[1].duration_ns = UINT64_C(999000000);
+  /* Test-only hata enjeksiyonu: .anim commit (4) aşamasında hata üret. */
+  s->save_fail_commit = 4;
+  const StudioSaveStatus st = studio_save_bundle(s, s->scene_path);
+  s->save_fail_commit = 0;
+  if (st != STUDIO_SAVE_FAILED)
+    return false;
+  if (!read_file_bytes(p_anim, after_anim, sizeof(after_anim), &after_len) ||
+      orig_len != after_len || SDL_memcmp(orig_anim, after_anim, orig_len) != 0)
+    return false;
+
+  /* 6. Bozuk v2 atlas satırlarının reddi. */
+  char bad_scene[1100], bad_anim[1120];
+  SDL_snprintf(bad_scene, sizeof(bad_scene), "%s/badfmt.mtscene", work_dir);
+  SDL_snprintf(bad_anim, sizeof(bad_anim), "%s.anim", bad_scene);
+  static const char *const bad_v2_atlas[] = {
+      "mathot-anim-v2\nmode=0\ncount=0\nclips=1\nclip|1|0|1\n"
+      "cframe|0|100000000|atlas|assets/hero.atlas.json\n",
+      "mathot-anim-v2\nmode=0\ncount=0\nclips=1\nclip|1|0|1\n"
+      "cframe|0|100000000|atlas|../escape.atlas.json|walk_0\n",
+      "mathot-anim-v2\nmode=0\ncount=0\nclips=1\nclip|1|0|1\n"
+      "cframe|0|100000000|atlas|assets/hero.atlas.json|bad|id\n",
+      "mathot-anim-v2\nmode=0\ncount=0\nclips=1\nclip|1|0|1\n"
+      "cframe|0|100000000|atlas|assets/hero.png|walk_0\n",
+  };
+  for (size_t i = 0; i < SDL_arraysize(bad_v2_atlas); ++i) {
+    if (!write_text_file(bad_anim, bad_v2_atlas[i]))
+      return false;
+    MtEditorTimeline got_tl = tl_load;
+    StudioAnimBank got_bk = bk_load;
+    if (studio_anim_bank_load(&got_tl, &got_bk, bad_scene) != -1 ||
+        got_bk.count != 1 || got_bk.clips[0].count != 2)
+      return false;
+  }
+
+  /* 7. Kaynak temizliği (clear -> 0, frames == NULL). */
+  studio_atlases_clear(s);
+  if (s->atlas_count != 0 || s->atlases[0].frames != NULL ||
+      s->atlases[0].frame_count != 0)
+    return false;
+
+  printf("atlas_format_ok bad_atlas=%zu reimport_preserve=1 reorder=1 "
+         "media_immediate=1 sel_preserve=1 mixed_v2=1 bad_v2_atlas=%zu "
+         "atomic_preserved=1 cleanup=1\n",
+         SDL_arraysize(bad_atlas_jsons), SDL_arraysize(bad_v2_atlas));
+  return true;
+}
+
+/**
+ * @brief Atlas mode=6: editörde sabit adımlı iz ve merkez RGBA doğrulaması.
+ *
+ * @param s Aktif stüdyo bağlamı.
+ * @param step Test adım dizini (`0`).
+ * @param args Komut satırı argümanları (`project.mtproj`, `trace`, `shot0`,
+ *             `shot1`).
+ * @return Adım başarılıysa `true`.
+ */
+static bool check_atlas_parity_editor(Studio *s, int step, char **args) {
+  if (step != 0)
+    return false;
+  const char *proj_mtproj = args[2];
+  const char *trace_path = args[3];
+  const char *shot0_path = args[4];
+  const char *shot1_path = args[5];
+  if (!studio_open_project(s, proj_mtproj))
+    return false;
+  const StudioAnimClip *bank_clip =
+      studio_anim_bank_find_const(&s->anim_bank, 1);
+  if (!bank_clip || bank_clip->count != 2 ||
+      bank_clip->sources[0].kind != STUDIO_ANIM_SRC_ATLAS_ID)
+    return false;
+  const bool is_loop = (bank_clip->mode == MT_ANIM_LOOP);
+  /* Test-only: player ile aynı görünüm kamerası. */
+  s->home_zoom =
+      fminf((float)s->app.width / 16.0f, (float)s->app.height / 9.0f);
+  s->app.camera = (MtCamera2){.zoom = s->home_zoom};
+  if (mt_editor_app_command(&s->app, MT_ECMD_TOGGLE_PLAY) != MT_SUCCESS)
+    return false;
+  studio_anim_runtime_start(s);
+  FILE *fp = fopen(trace_path, "w");
+  if (!fp)
+    return false;
+  bool ok = true;
+  size_t end_current = 0;
+  int end_finished = 0;
+  for (int f = 0; ok && f < 24; ++f) {
+    ok = studio_project_advance(s, STUDIO_TICK_NS, 0, 0);
+    if (!ok)
+      break;
+    for (int i = 0; i < s->anim_runtime_count; ++i) {
+      char line[512];
+      studio_anim_format_trace_line(s, f, &s->anim_runtime[i], line,
+                                    sizeof(line));
+      fprintf(fp, "%s\n", line);
+      const StudioAnimRuntime *rt = &s->anim_runtime[i];
+      if (i == 0 && f == 0) {
+        ok = (rt->state.current == 0 && !rt->state.finished &&
+              SDL_strstr(line, "atlas=assets/hero.atlas.json#walk_0 rect=") !=
+                  NULL);
+      } else if (i == 0 && f == 12) {
+        ok = (rt->state.current == 1 && !rt->state.finished &&
+              SDL_strstr(line, "atlas=assets/hero.atlas.json#walk_1 rect=") !=
+                  NULL);
+      } else if (i == 0 && f == 23) {
+        end_current = rt->state.current;
+        end_finished = rt->state.finished ? 1 : 0;
+        if (is_loop) {
+          ok = (rt->state.current == 0 && !rt->state.finished &&
+                SDL_strstr(line, "atlas=assets/hero.atlas.json#walk_0 rect=") !=
+                    NULL);
+        } else {
+          ok = (rt->state.current == 1 && rt->state.finished &&
+                SDL_strstr(line, "atlas=assets/hero.atlas.json#walk_1 rect=") !=
+                    NULL);
+        }
+      }
+    }
+    if (!ok)
+      break;
+    if (f == 0) {
+      ok = (shot0_path[0] ? capture_scene_png(s, shot0_path) : true) &&
+           verify_scene_center_rgb(s, true);
+    } else if (f == 12) {
+      ok = (shot1_path[0] ? capture_scene_png(s, shot1_path) : true) &&
+           verify_scene_center_rgb(s, false);
+    } else if (f == 23) {
+      ok = verify_scene_center_rgb(s, is_loop);
+    }
+  }
+  fclose(fp);
+  studio_anim_runtime_stop(s);
+  if (!ok)
+    return false;
+  printf("atlas_parity_editor_ok mode=%d frames=24 end_current=%zu "
+         "end_finished=%d center_rgb=1\n",
+         is_loop ? 1 : 0, end_current, end_finished);
+  return true;
+}
+
+/**
  * @brief Sahneyi yakalayıp merkez pikselin baskın rengini doğrular.
  *
  * @param s Aktif stüdyo bağlamı.
@@ -906,6 +1653,22 @@ static bool check_parity_editor(Studio *s, int step, char **args) {
 }
 
 bool studio_check_sprite_anim(Studio *s, int step, int mode, char **args) {
+  if (atlas_test_enabled()) {
+    switch (mode) {
+    case 0:
+      return check_atlas_save_ui(s, step, args);
+    case 1:
+      return check_atlas_reopen(s, step, args);
+    case 3:
+      return check_atlas_missing(s, step, args);
+    case 5:
+      return check_atlas_format_atomic(s, step, args);
+    case 6:
+      return check_atlas_parity_editor(s, step, args);
+    default:
+      break;
+    }
+  }
   switch (mode) {
   case 0:
     return check_save_ui(s, step, args);

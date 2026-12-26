@@ -4,12 +4,12 @@
 
 ## Sıradaki iş
 
-Beklemede — [#147 · Atlas ve kararlı kare kimlikleri (Faz 2)](https://github.com/bigsidechannel/mathot/issues/147)
-kullanıcı kapsam onayı bekler. Önceki faz olan
-[#146 · Nesneye bağlı PNG sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/146)
-kapatıldı (uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`, ilk CI
+[#147 · Atlas ve kararlı kare kimlikleri (Faz 2)](https://github.com/bigsidechannel/mathot/issues/147)
+yerel uygulaması ve kabul testleri tamamlandı; CI henüz bekliyor,
+`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır. Önceki faz
+`#146` (uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`, ilk CI
 `51979774222` `7/8` yalnız `clang-format` sürüm farkı, son CI
-`51980151076` `8/8` geçti).
+`51980151076` `8/8` geçti) kapatıldı.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 ana takip olarak açıktır. #95, #97–#146 tamamlandı (#145 kullanıcı
@@ -30,6 +30,84 @@ modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
 haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktır;
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
+
+## Atlas ve kararlı kare kimlikleri · [#147](https://github.com/bigsidechannel/mathot/issues/147)
+
+`#145` **Seçenek 3** kapsamında Faz 2 olarak
+[atlas.c](../examples/studio/atlas.c) eklendi (`STUDIO_ATLAS_MAX=16`,
+`STUDIO_ATLAS_MAX_FRAMES=256`, [studio.h](../examples/studio/studio.h)).
+`mathot-atlas-v1` JSON biçimi ızgara üst verisini (`cell_w`, `cell_h`,
+`margin`, `spacing`) ve kararlı kimlikli açık bölge kare kayıtlarını
+(`id`, `x`, `y`, `w`, `h`, isteğe bağlı `pivot`) doğrular; kareler GPU
+dokularına kesilir ve `mathot-anim-v2` içinde
+`cframe|<idx>|<ns>|atlas|<atlas_path>|<frame_id>` satırıyla saklanır
+([sim.c](../examples/studio/sim.c)). `studio_atlas_import` atomik
+kopyalama sonrasında mevcut `studio_reload_assets`
+([library.c](../examples/studio/library.c)) akışıyla hem medya rafını
+(`s->media[]`) hem atlasları yeniler; aktif sekme, önceki PNG seçimi,
+atlas seçimi ve reorder/reimport sırasında kararlı kare kimliği korunur.
+`Anim` sekmesine `+Atlas`,
+`A.Bağla`, `Atlas>`, `Kare>` ve `Yenile` düğmeleri eklendi
+([view.c](../examples/studio/view.c)); bağımsız
+[mathot-player](../examples/player.c) aynı sabit adımlı çözümleme ve
+izleme biçimini (`studio_anim_resolve_node`,
+`studio_anim_format_trace_line`) kullanır.
+
+Doğrulama (Debug `build-gpu` ve grafiksiz `build`, Fedora NVIDIA GeForce
+RTX 5070 Laptop, Vulkan `1.4.357`, `SDL_AUDIO_DRIVER=dummy`):
+
+- Grafiksiz çekirdek CTest `44/44` geçti.
+- Gerçek atlas testi: ilk varsayılan Wayland denemesi `VkResult 5`
+  verdi; X11 (`SDL_VIDEODRIVER=x11`) tekrarı
+  `python3 scripts/studyo-atlas-anim.py build-gpu/mathot-editor build-gpu/mathot-player --shots-dir /tmp/mathot-147-atlas-shots`
+  geçti (`ATLAS_ANIM_ALL_OK shots_count=4`): iki pencere boyutunda
+  (`1360×824`, `960×660`) ek reload olmadan import sonrası
+  `assets/sheet.png` medya rafında görünür kart olarak doğrulandı,
+  oynatmada `diag_count=0` ve `filter=4` korundu, `atlas_btns=5
+  atlas_overlap=0 png_btns=3 png_overlap=0`, `play_guard=1`, `reload=1`,
+  ayrı süreçte yeniden açma ve
+  `studio_atlases_clear`/`studio_atlases_reload` kaynak temizliği
+  doğrulandı.
+- `atlas_format_ok`: `10` bozuk atlas JSON reddi, bozuk reimport'ta
+  mevcut atlas korunumu, reorder/reimport sonrası kararlı kimliğin
+  (`walk_1`) ve aktif sekmenin korunumu (`media_immediate=1
+  sel_preserve=1`), ikinci atlas importunda yeni PNG'nin medya rafında
+  hemen görünmesi, karma PNG+atlas v2 kayıt/yükleme, `4` bozuk v2 atlas
+  satırı reddi, `save_fail_commit=4` atomik `.anim` korunumu ve kaynak
+  temizliği geçti.
+- Eksik atlas dosyası ve eksik kare kimliği (`walk_1`) tanıları geçti.
+- Taşınmış boşluk/Unicode dizinde (`Temiz Sistem/Taşınmış Atlas Paketi-*`)
+  bağımsız oyuncu `24` kare `trace_equal=1`: Döngü (`end_current=0`,
+  `end_finished=0`, `(255,0,0,255) -> (0,255,0,255) -> (255,0,0,255)`),
+  Tek (`end_current=1`, `end_finished=1`,
+  `(255,0,0,255) -> (0,255,0,255) -> (0,255,0,255)`).
+- 4 kabul ekran görüntüsü üretildi (`atlas-editor-1360x824.png`,
+  `atlas-editor-960x660.png`, `atlas-player-loop-end.png`,
+  `atlas-player-once-end.png`).
+- Regresyon: X11 üzerinde `scripts/studyo-sprite-anim.py`
+  (`SPRITE_ANIM_ALL_OK`) ve `44/44` çekirdek CTest geçti.
+
+**Test-only durum atamaları ile gerçek UI eylemleri:**
+[sprite_anim_test.c](../examples/studio/sprite_anim_test.c) içindeki
+`MATHOT_TEST_ATLAS=1` yolunda ilk sahne nesnelerinin eklenmesi, kamera
+`home_zoom` hizalaması ve `s->save_fail_commit = 4` hata enjeksiyonu
+test-only adımlardır (önceki `studio_reload_assets(s)` geçici adımı
+kaldırıldı). Gerçek UI eylemleri `+Atlas`, `A.Bağla`, `Atlas>`,
+`Kare>`, `Yenile`, `+ms`, `Tek`/`Döngü`, `Sil`, `S` ve `Space`
+akışıdır.
+
+**Bulgular / açık sınırlar:**
+- Önceki `studio_atlas_import` kaynak PNG'sinin medya rafında hemen
+  görünmeme kusuru `studio_reload_assets` entegrasyonuyla giderildi ve
+  regresyon testi eklendi.
+- `cell_w`/`cell_h`/`margin`/`spacing` üst veri olarak saklanır; boş
+  `frames` dizisinden otomatik ızgara karesi üretilmez.
+- İlk varsayılan Wayland denemesi `VkResult 5` verdi (X11 tekrarı
+  geçti); Wayland oturumundaki bu sürücü/pencere hatası ayrıca izlenir.
+- CI henüz bekliyor; fiziksel Windows GPU/hoparlör sınanmadı. 1.x C23
+  kaynak uyumluluğu korundu; geriye uyumlu özellik ve düzeltme birikimi
+  henüz yayımlanmadığı için [sürüm politikasına](SURUMLER.md) göre
+  `VERSION` `1.42.0` kaldı (yayımda `1.43.0` artışı gerekir).
 
 ## Nesneye bağlı PNG sprite animasyonu · [#146](https://github.com/bigsidechannel/mathot/issues/146)
 

@@ -660,6 +660,68 @@ kullanıcı kapsam onayı bekler; `#96` açıktır. Fiziksel Windows
 GPU/hoparlör sınanmadı. 1.x C23 uyumluluğu korundu (API İngilizce,
 Doxygen Türkçe); sürüm `1.42.0` yayımlanmamış birikim olarak kaldı.
 
+## Atlas ve kararlı kare kimlikleri (Faz 2) · #147
+
+`#145` **Seçenek 3** kapsamında Faz 2 olarak [atlas.c](atlas.c)
+eklendi (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`).
+`mathot-atlas-v1` JSON dosyası ızgara üst verisini (`cell_w`,
+`cell_h`, `margin`, `spacing`) ve kararlı kimlikli açık bölge kare
+kayıtlarını (`id`, `x`, `y`, `w`, `h`, isteğe bağlı `pivot`) doğrular;
+boş `frames` dizisinden otomatik ızgara karesi üretilmez. Klipler
+`mathot-anim-v2` içinde
+`cframe|<idx>|<ns>|atlas|<atlas_path>|<frame_id>` satırıyla saklanır.
+`studio_atlas_import` atomik kopyalama sonrası mevcut
+`studio_reload_assets` ([library.c](library.c)) akışıyla kaynak PNG'yi
+medya rafına (`s->media[]`) hemen yansıtır ve aktif sekme, önceki PNG
+seçimi ile kararlı atlas kare kimliğini korur.
+
+`Anim` sekmesindeki kontroller (`+Atlas`, `A.Bağla`, `Atlas>`,
+`Kare>`, `Yenile`) oynatma kapalıyken görünür ve etkindir; oynatma
+sırasında gizlenir ve engellenir.
+
+```sh
+SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy \
+  python3 scripts/studyo-atlas-anim.py build-gpu/mathot-editor build-gpu/mathot-player \
+  --shots-dir /tmp/mathot-147-atlas-shots
+```
+
+Doğrulama (Debug `build-gpu` ve grafiksiz `build`, Fedora NVIDIA GeForce
+RTX 5070 Laptop, Vulkan `1.4.357`, `SDL_AUDIO_DRIVER=dummy`):
+
+- Grafiksiz çekirdek CTest `44/44` geçti.
+- İlk varsayılan Wayland atlas denemesi `VkResult 5` verdi; X11
+  (`SDL_VIDEODRIVER=x11`) tekrarı `ATLAS_ANIM_ALL_OK` (`shots_count=4`)
+  ile geçti: iki boyutta (`1360×824`, `960×660`) ek reload olmadan
+  import sonrası `assets/sheet.png` medya rafında görünür kart olarak
+  doğrulandı, oynatmada `diag_count=0` ve `filter=4` korundu,
+  `atlas_btns=5 atlas_overlap=0 png_btns=3 png_overlap=0`, yeniden açma
+  ve `studio_atlases_clear`/`studio_atlases_reload` kaynak temizliği
+  geçti.
+- `atlas_format_ok`: `10` bozuk atlas JSON reddi, bozuk reimport
+  korunumu, reorder/reimport kararlı kimlik (`walk_1`) ve sekme korunumu
+  (`media_immediate=1 sel_preserve=1`), ikinci atlas importunda yeni
+  PNG'nin medya rafında hemen görünmesi, karma PNG+atlas v2
+  kayıt/yükleme, `4` bozuk v2 atlas satırı reddi, `save_fail_commit=4`
+  atomik `.anim` korunumu ve kaynak temizliği geçti.
+- Eksik atlas dosyası ve eksik kare kimliği tanıları geçti.
+- Taşınmış boşluk/Unicode dizinde bağımsız oyuncu `24` kare
+  `trace_equal=1`: Döngü `(255,0,0,255) -> (0,255,0,255) -> (255,0,0,255)`
+  ve Tek `(255,0,0,255) -> (0,255,0,255) -> (0,255,0,255)`; 4 ekran
+  görüntüsü (`shots_count=4`) üretildi.
+- Regresyon: X11 üzerinde `scripts/studyo-sprite-anim.py`
+  (`SPRITE_ANIM_ALL_OK`) ve `44/44` çekirdek CTest geçti.
+
+**Test-only atamalar vs gerçek UI:**
+[sprite_anim_test.c](sprite_anim_test.c) içindeki `MATHOT_TEST_ATLAS=1`
+yolunda ilk sahne nesnelerinin eklenmesi, kamera `home_zoom` hizalaması
+ve `s->save_fail_commit = 4` test-only adımlardır (önceki
+`studio_reload_assets(s)` geçici adımı kaldırıldı); `+Atlas`,
+`A.Bağla`, `Atlas>`, `Kare>`, `Yenile`, `+ms`, `Tek`/`Döngü`, `Sil`,
+`S` ve `Space` gerçek UI eylemleridir. CI henüz bekliyor; fiziksel
+Windows GPU/hoparlör sınanmadı. 1.x C23 uyumluluğu korundu; geriye
+uyumlu birikim henüz yayımlanmadığından `VERSION` `1.42.0` kaldı
+(yayımda `1.43.0`).
+
 ## Harita boyama ve çarpışma kontrolü
 
 #49 ile karo boyama aracına `Katman: Arka / Ön` ve `Fırça / Silgi`

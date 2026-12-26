@@ -17,7 +17,9 @@ enum {
   STUDIO_LAYERS_MAX = 8,
   STUDIO_META_MAX = 1200,
   STUDIO_ANIM_CLIPS_MAX = 16,
-  STUDIO_ANIM_CLIP_MAX_FRAMES = 16
+  STUDIO_ANIM_CLIP_MAX_FRAMES = 16,
+  STUDIO_ATLAS_MAX = 16,
+  STUDIO_ATLAS_MAX_FRAMES = 256
 };
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
@@ -66,6 +68,47 @@ typedef struct {
   MtAnimState state; /**< Motor MtAnimState zamanlama durumu. */
   bool active;       /**< Etkin oynatma durumu. */
 } StudioAnimRuntime;
+
+/** @brief Bir mathot-atlas-v1 karesinin kimliği, kaynak dikdörtgeni ve dokusu.
+ */
+typedef struct {
+  char id[64];       /**< Kararlı kare kimliği. */
+  int x;             /**< Kaynak PNG içi X (piksel). */
+  int y;             /**< Kaynak PNG içi Y (piksel). */
+  int w;             /**< Kaynak genişlik (piksel). */
+  int h;             /**< Kaynak yükseklik (piksel). */
+  float pivot_x;     /**< Dönme merkezi X ([0, 1]). */
+  float pivot_y;     /**< Dönme merkezi Y ([0, 1]). */
+  float aspect;      /**< En-boy oranı (w / h). */
+  MtTexture texture; /**< Kesilmiş kare GPU dokusu. */
+} StudioAtlasFrame;
+
+/** @brief Yüklü mathot-atlas-v1 dosyası ve çözümlenmiş kareleri. */
+typedef struct {
+  char path[MT_SCENE_ASSET_PATH_MAX];  /**< Atlas yolu. */
+  char name[MT_SCENE_ASSET_PATH_MAX];  /**< Kısa ad. */
+  char image[MT_SCENE_ASSET_PATH_MAX]; /**< PNG yolu. */
+  char error[128];                     /**< Hata özeti. */
+  int cell_w;                          /**< Hücre genişliği. */
+  int cell_h;                          /**< Hücre yüksekliği. */
+  int margin;                          /**< Kenar boşluğu. */
+  int spacing;                         /**< Hücre aralığı. */
+  int frame_count;                     /**< Kare sayısı. */
+  StudioAtlasFrame *frames;            /**< Kare dizisi. */
+  bool broken;                         /**< Bozuk bayrağı. */
+} StudioAtlas;
+
+/** @brief Çizim anında nesne için çözümlenmiş doku ve kaynak dikdörtgeni. */
+typedef struct {
+  MtTexture texture; /**< Çizilecek GPU dokusu. */
+  int src_x;         /**< Atlas kaynak X (piksel). */
+  int src_y;         /**< Atlas kaynak Y (piksel). */
+  int src_w;         /**< Atlas kaynak genişlik. */
+  int src_h;         /**< Atlas kaynak yükseklik. */
+  float aspect;      /**< Görsel en-boy oranı. */
+  bool is_atlas;     /**< Atlas karesi ise true. */
+  bool valid;        /**< Geçerli doku varsa true. */
+} StudioAnimResolved;
 
 typedef struct {
   char name[32];
@@ -174,6 +217,11 @@ typedef enum {
   ANIM_ADD_PNG,
   ANIM_BIND_PNG,
   ANIM_NEXT_PNG,
+  ANIM_ADD_ATLAS,
+  ANIM_BIND_ATLAS,
+  ANIM_NEXT_ATLAS,
+  ANIM_NEXT_ATLAS_FRAME,
+  ANIM_RELOAD_ATLAS,
   TILE_LAYER,
   TILE_ERASE,
   FX_LIFE_DEC,
@@ -283,6 +331,8 @@ typedef struct {
   Media media[LIB_MAX];
   int builtin_count, count, filter, offset, row, drag_asset, selected_asset,
       field, edit_field;
+  StudioAtlas atlases[STUDIO_ATLAS_MAX];
+  int atlas_count, selected_atlas, selected_atlas_frame;
   float start_x, start_value, home_zoom;
   uint64_t gesture;
   SDL_AudioStream *sound;
@@ -432,6 +482,19 @@ int studio_anim_load(MtEditorTimeline *tl, const char *scene_path);
  */
 bool studio_anim_path_valid(const char *path);
 /**
+ * @brief Animasyon kare kaynağı için göreli atlas yolunun güvenli olduğunu
+ * sınar (.atlas veya .atlas.json).
+ * @param path Denetlenecek proje içi göreli atlas yolu.
+ * @return Yol güvenli bir göreli atlas yoluysa true, aksi halde false.
+ */
+bool studio_anim_atlas_path_valid(const char *path);
+/**
+ * @brief Atlas karesi kararlı kimliğinin biçimini ve uzunluğunu doğrular.
+ * @param frame_id Denetlenecek kararlı kare kimliği.
+ * @return Kimlik geçerliyse true, aksi halde false.
+ */
+bool studio_anim_frame_id_valid(const char *frame_id);
+/**
  * @brief Sahnedeki nesneye bağlı animasyon klipleri koleksiyonunu temizler.
  * @param bank Temizlenecek klip koleksiyonu.
  */
@@ -477,6 +540,27 @@ bool studio_anim_clip_add_png(StudioAnimClip *clip, const char *png_path,
  */
 bool studio_anim_clip_set_png(StudioAnimClip *clip, size_t index,
                               const char *png_path);
+/**
+ * @brief Klibin sonuna atlas kararlı kare kimliği kaynaklı yeni kare ekler.
+ * @param clip Güncellenecek klip.
+ * @param atlas_path Güvenli göreli atlas dosya yolu.
+ * @param frame_id Kararlı kare kimliği.
+ * @param duration_ns Pozitif kare süresi (nanosaniye).
+ * @return Ekleme başarılıysa true, aksi halde false.
+ */
+bool studio_anim_clip_add_atlas(StudioAnimClip *clip, const char *atlas_path,
+                                const char *frame_id, uint64_t duration_ns);
+/**
+ * @brief Klipteki belirtilen karenin atlas kaynağını ve kare kimliğini
+ * günceller.
+ * @param clip Güncellenecek klip.
+ * @param index Güncellenecek kare dizini.
+ * @param atlas_path Güvenli göreli atlas dosya yolu.
+ * @param frame_id Kararlı kare kimliği.
+ * @return Güncelleme başarılıysa true, aksi halde false.
+ */
+bool studio_anim_clip_set_atlas(StudioAnimClip *clip, size_t index,
+                                const char *atlas_path, const char *frame_id);
 /**
  * @brief Klipten belirtilen dizindeki kareyi siler; son kare silinirse klip boş
  * kalır.
@@ -544,12 +628,95 @@ void studio_anim_runtime_stop(Studio *s);
  */
 const char *studio_anim_node_asset(const Studio *s, const MtEditorNode *node);
 /**
+ * @brief Nesnenin etkin animasyon karesini (PNG veya atlas kimliği) çözümler.
+ * @param s Aktif stüdyo durumu.
+ * @param node Çizilecek sahne nesnesi.
+ * @param out Çözümlenmiş çizim ve kaynak dikdörtgeni bilgisi.
+ * @return Geçerli çizilebilir doku bulunduysa true, aksi halde false.
+ */
+bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
+                              StudioAnimResolved *out);
+/**
+ * @brief Çalışma zamanı animasyon adımının izleme satırını biçimlendirir.
+ * PNG karelerinde Faz 1 biçimini, atlas karelerinde kaynak dikdörtgenini yazar.
+ * @param s Aktif stüdyo durumu.
+ * @param frame Kare numarası.
+ * @param rt İlgili klip çalışma zamanı kaydı.
+ * @param out Çıktı satır tamponu.
+ * @param cap Tampon kapasitesi.
+ */
+void studio_anim_format_trace_line(const Studio *s, int frame,
+                                   const StudioAnimRuntime *rt, char *out,
+                                   size_t cap);
+/**
  * @brief Animasyon kare bağlamada kullanılacak etkin geçerli PNG varlık
  * dizinini bulur.
  * @param s Aktif stüdyo durumu.
  * @return s->media dizini (0..count-1) veya geçerli PNG yoksa -1.
  */
 int studio_active_png_index(const Studio *s);
+/**
+ * @brief Yüklü tüm atlas kare dokularını GPU'dan bırakır ve atlas listesini
+ * temizler.
+ * @param s Aktif stüdyo durumu.
+ */
+void studio_atlases_clear(Studio *s);
+/**
+ * @brief Proje assets dizinindeki mathot-atlas-v1 dosyalarını yeniden yükler
+ * ve kare dikdörtgenlerini GPU'ya keser.
+ * @param s Aktif stüdyo durumu.
+ */
+void studio_atlases_reload(Studio *s);
+/**
+ * @brief Harici bir mathot-atlas-v1 dosyasını doğrular ve projeye atomik
+ * olarak içe/yeniden içe aktarır.
+ * @param s Aktif stüdyo durumu.
+ * @param src_atlas_path İçe aktarılacak atlas dosya yolu.
+ * @return Aktarım başarılıysa true, aksi halde mevcut dosyalar korunur.
+ */
+bool studio_atlas_import(Studio *s, const char *src_atlas_path);
+/**
+ * @brief Verilen göreli yola sahip yüklü atlası arar.
+ * @param s Aktif stüdyo durumu.
+ * @param atlas_path Proje içi göreli atlas yolu.
+ * @return Atlas kaydı işaretçisi veya yoksa NULL.
+ */
+const StudioAtlas *studio_atlas_find(const Studio *s, const char *atlas_path);
+/**
+ * @brief Verilen atlas yolu ve kararlı kare kimliği için çözümlenmiş kareyi
+ * arar.
+ * @param s Aktif stüdyo durumu.
+ * @param atlas_path Proje içi göreli atlas yolu.
+ * @param frame_id Kararlı kare kimliği.
+ * @return Kare kaydı işaretçisi; eksik veya bozuk atlasta NULL.
+ */
+const StudioAtlasFrame *studio_atlas_find_frame(const Studio *s,
+                                                const char *atlas_path,
+                                                const char *frame_id);
+/**
+ * @brief Animasyon sekmesinde kullanılacak etkin geçerli atlas dizinini
+ * döndürür.
+ * @param s Aktif stüdyo durumu.
+ * @return s->atlases dizini veya geçerli atlas yoksa -1.
+ */
+int studio_active_atlas_index(const Studio *s);
+/**
+ * @brief Verilen atlas için seçili kare dizinini geçerli aralığa çeker.
+ * @param s Aktif stüdyo durumu.
+ * @param atlas_index Hedef atlas dizini.
+ * @return Kare dizini veya geçersiz atlasta -1.
+ */
+int studio_active_atlas_frame_index(const Studio *s, int atlas_index);
+/**
+ * @brief Bir mathot-atlas-v1 JSON dosyasını ve kaynak PNG dikdörtgenlerini
+ * GPU'ya yüklemeden doğrular.
+ * @param atlas_file_path Diskteki atlas dosya yolu.
+ * @param err_buf İsteğe bağlı hata mesajı tamponu (NULL olabilir).
+ * @param err_cap Hata tamponu kapasitesi.
+ * @return Dosya ve tüm kare dikdörtgenleri geçerliyse true.
+ */
+bool studio_atlas_validate_file(const char *atlas_file_path, char *err_buf,
+                                size_t err_cap);
 bool studio_tiles_save(const TileSnap *t, const char *scene_path);
 int studio_tiles_load(TileSnap *t, const char *scene_path);
 void studio_tiles_sync(Studio *s);

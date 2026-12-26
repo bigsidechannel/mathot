@@ -165,7 +165,14 @@ ve aşamalı uygulama) seçildi:
   yolları kabul edilir; bozuk v2 dosyaları hedef yapıyı değiştirmeden
   reddedilir ve kayıt `studio_save_bundle` ile atomiktir.
   Faz 2 ([#147](https://github.com/bigsidechannel/mathot/issues/147))
-  atlas dosyası ve kararlı kare kimliği uygulamasını kapsar, ayrı iştir
-  ve sonraki kapsam onayını bekler.
+  [atlas.c](../examples/studio/atlas.c) ile `mathot-atlas-v1` JSON
+  doğrulamasını (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`,
+  ızgara üst verisi `cell_w`/`cell_h`/`margin`/`spacing` ve kararlı
+  kimlikli açık `{id, x, y, w, h, pivot}` kare kayıtları), atomik
+  atlas+PNG içe/yeniden içe aktarımını, `mathot-anim-v2`
+  `cframe|<idx>|<ns>|atlas|<atlas_path>|<frame_id>` satırlarını ve
+  editör/bağımsız oynatıcı ortak kare çözümlemesini
+  (`studio_anim_resolve_node`, `studio_anim_format_trace_line`) uygular.
+  CI henüz bekliyor.
 
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)
