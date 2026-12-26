@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Özel düzende `F11` kapatıldığında başlığın araçları örtmesi
+  varsayılan `40 px` başlık payı korunarak düzeltildi (`--test-shell`,
+  `--test-shell-compact` ve `scripts/studyo-duzen.py` geçti) (#144).
+
 - Koyu tema kabuğu, `23 px` `Dosya`/`Düzen`/`Görünüm` menü çubuğu,
   `33 px` ikonlu araç çubuğu, merkezi oynatma kontrolleri, yarı saydam
   düzenleme kontrolleri (sağ sürükleme ve `1`/`2`/`0.5` hız), gizmo ve

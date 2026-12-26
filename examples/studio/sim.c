@@ -780,15 +780,17 @@ void studio_apply_layout(Studio *s) {
   const float w = (float)s->app.width;
   const float top = s->layout.toolbar.y + s->layout.toolbar.height;
   const float body_h = s->layout.statusbar.y - top;
+  const float vp_header = fmaxf(0.0f, s->layout.viewport.y - top);
   float lw = s->layout_custom ? s->panel_left_w : s->layout.hierarchy.width;
   float rw = s->layout_custom ? s->panel_right_w : s->layout.inspector.width;
   float bh = s->layout_custom
                  ? s->panel_bottom_h
                  : (s->layout.statusbar.y -
                     (s->layout.viewport.y + s->layout.viewport.height));
-  if (s->layout_custom && (!isfinite(lw) || !isfinite(rw) || !isfinite(bh) ||
-                           lw < 120.0f || rw < 180.0f || bh < 120.0f ||
-                           lw + rw + 240.0f > w || bh + 180.0f > body_h)) {
+  if (s->layout_custom &&
+      (!isfinite(lw) || !isfinite(rw) || !isfinite(bh) || lw < 120.0f ||
+       rw < 180.0f || bh < 120.0f || lw + rw + 240.0f > w ||
+       bh + vp_header + 140.0f > body_h)) {
     s->layout_overflow = true;
     lw = fminf(fmaxf(isfinite(lw) ? lw : 220.0f, 140.0f), w * 0.30f);
     rw = fminf(fmaxf(isfinite(rw) ? rw : 280.0f, 200.0f), w * 0.35f);
@@ -797,15 +799,15 @@ void studio_apply_layout(Studio *s) {
   const float eff_lw = s->hide_left ? 0.0f : lw;
   const float eff_rw = s->hide_right ? 0.0f : rw;
   const float eff_bh = s->hide_bottom ? 0.0f : bh;
+  const float vp_y = top + vp_header;
+  const float vp_h = fmaxf(0.0f, body_h - eff_bh - vp_header);
   if (s->swap_sides) {
     s->layout.inspector = (MtRect){0.0f, top, eff_rw, body_h - eff_bh};
-    s->layout.viewport =
-        (MtRect){eff_rw, top, w - eff_lw - eff_rw, body_h - eff_bh};
+    s->layout.viewport = (MtRect){eff_rw, vp_y, w - eff_lw - eff_rw, vp_h};
     s->layout.hierarchy = (MtRect){w - eff_lw, top, eff_lw, body_h};
   } else {
     s->layout.hierarchy = (MtRect){0.0f, top, eff_lw, body_h - eff_bh};
-    s->layout.viewport =
-        (MtRect){eff_lw, top, w - eff_lw - eff_rw, body_h - eff_bh};
+    s->layout.viewport = (MtRect){eff_lw, vp_y, w - eff_lw - eff_rw, vp_h};
     s->layout.inspector = (MtRect){w - eff_rw, top, eff_rw, body_h};
   }
 }

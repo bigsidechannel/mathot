@@ -1,5 +1,12 @@
 # Tekrarı önleme
 
+- #144 sırasında özel düzende `F11` kapatıldığında başlık araçları
+  örtüyordu. Varsayılan `40 px` başlık payı korunarak düzeltildi.
+  Regresyon kontrolü olarak `--test-shell` ve `--test-shell-compact`
+  ile iki boyutta 19 karenin her birinde başlık sınırı ile `F9`, `F10`,
+  `F11`, `F12` geçişleri ve `scripts/studyo-duzen.py` ile kayıt,
+  yeniden açma ve bozuk düzen sınanır.
+
 - #143 sırasında editör katmanı oynatma sırasındaki oyun görüntüsüne
   karıştı. Editör katmanını `!playing` koşuluyla oyundan ayır, editör
   ve oynatıcı hedeflerini birlikte derle ve regresyon için

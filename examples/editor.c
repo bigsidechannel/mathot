@@ -3220,10 +3220,14 @@ static bool run_parity_input(Studio *s, const char *scene_out,
 bool studio_check_shell(Studio *s, int step, bool compact) {
   static bool initial_snap = false;
   static MtVec2 snap_pt = {0};
+  const float toolbar_bottom = s->layout.toolbar.y + s->layout.toolbar.height;
+  if (s->layout.viewport.y < toolbar_bottom + 40.0f)
+    return false;
   switch (step) {
   case 0:
-    if (s->shell_menu != 0 || s->hide_left || s->hide_bottom || s->show_log ||
-        s->pan_speed != 0 || s->hide_gizmo || s->app.playing)
+    if (s->shell_menu != 0 || s->hide_left || s->hide_right || s->hide_bottom ||
+        s->swap_sides || s->show_log || s->pan_speed != 0 || s->hide_gizmo ||
+        s->app.playing)
       return false;
     initial_snap = s->app.grid_snap;
     if (!studio_test_hit(s, COMMAND, MT_ECMD_TOGGLE_SNAP, &snap_pt))
@@ -3256,32 +3260,48 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
   case 7:
     if (s->hide_bottom)
       return false;
-    return studio_test_key(SDLK_F7);
+    return studio_test_key(SDLK_F10);
   case 8:
+    if (!s->hide_right)
+      return false;
+    return studio_test_key(SDLK_F10);
+  case 9:
+    if (s->hide_right)
+      return false;
+    return studio_test_key(SDLK_F12);
+  case 10:
+    if (!s->swap_sides)
+      return false;
+    return studio_test_key(SDLK_F12);
+  case 11:
+    if (s->swap_sides)
+      return false;
+    return studio_test_key(SDLK_F7);
+  case 12:
     if (!s->show_log || s->hide_bottom || s->log_count <= 0)
       return false;
     return studio_test_key(SDLK_F11);
-  case 9:
+  case 13:
     if (s->show_log || s->hide_bottom)
       return false;
     return studio_test_click(s, SHELL_SPEED, 0);
-  case 10:
+  case 14:
     if (s->pan_speed != 1)
       return false;
     return studio_test_click(s, SHELL_GIZMO, 0);
-  case 11:
+  case 15:
     if (!s->hide_gizmo)
       return false;
     return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 12:
+  case 16:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PLAYING)
       return false;
     return studio_test_click(s, PREVIEW_PAUSE, 0);
-  case 13:
+  case 17:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED)
       return false;
     return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 14:
+  case 18:
     if (s->app.playing)
       return false;
     printf("SHELL_TEST_OK compact=%d nodes=%zu log_count=%d speed=%d "
@@ -3906,7 +3926,7 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Kabuk adımı %d başarısız (%s)", frames,
                      shell_compact ? "kompakt" : "normal");
-      if (++frames == 15)
+      if (++frames == 19)
         break;
     }
     if (parity && ok) {
@@ -3954,7 +3974,7 @@ int main(int argc, char **argv) {
       (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
-      (shell_test && frames < 15) || (test && frames < 5))
+      (shell_test && frames < 19) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

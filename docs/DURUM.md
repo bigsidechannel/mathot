@@ -6,13 +6,24 @@
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 
-#95, #97–#140 ve #142 tamamlandı. #141 uygulandı (GitHub kaydı açık)
-ve #143 yerelde uygulandı, doğrulandı. [`v1.42.0` GitHub
+#95, #97–#140 ve #142 tamamlandı. #141 uygulandı (GitHub kaydı açık),
+#143 ve #144 yerelde uygulandı, doğrulandı. [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. Kalan açık sınırlar: #73 dış insan kullanıcı
 oturumu (katılımcı bekler), fiziksel Windows GPU/hoparlör testi ve yeni
 3B editör veri modeli/mimarisi veya koşullu yatırımlar (kullanıcı kararı
 gerektirir).
+
+## Özel düzende F11 sonrası başlık payı · [#144](https://github.com/bigsidechannel/mathot/issues/144)
+
+Özel düzende `F11` kapatıldığında başlık araçları örtüyordu,
+varsayılan `40 px` başlık payı korunarak düzeltildi.
+
+`--test-shell` ve `--test-shell-compact` ile iki boyutta 19 karenin
+her birinde başlık sınırı ile `F9`, `F10`, `F11`, `F12` geçişleri ve
+`scripts/studyo-duzen.py` ile kayıt, yeniden açma ve bozuk düzen
+geçti. 1.x C23 kaynak uyumluluğu korundu. Geriye uyumlu hata
+düzeltmesi olduğundan sürüm `1.42.0` kaldı.
 
 ## Koyu tema editör kabuğu ve durum günlüğü · [#143](https://github.com/bigsidechannel/mathot/issues/143)
 

@@ -392,6 +392,16 @@ varsayılan düzene döner.
 python3 scripts/studyo-duzen.py build-gpu/mathot-editor
 ```
 
+## Özel düzende F11 sonrası başlık payı · #144
+
+Özel düzende `F11` kapatıldığında başlık araçları örtüyordu,
+varsayılan `40 px` başlık payı korunarak düzeltildi. `--test-shell` ve
+`--test-shell-compact` ile iki boyutta 19 karenin her birinde başlık
+sınırı ile `F9`, `F10`, `F11`, `F12` geçişleri ve
+`scripts/studyo-duzen.py` ile kayıt, yeniden açma ve bozuk düzen
+geçti. 1.x C23 kaynak uyumluluğu korundu, geriye uyumlu hata
+düzeltmesi olarak sürüm `1.42.0` kaldı.
+
 ## Koyu tema kabuğu ve kısayollar · #143
 
 Koyu tema kabuğu `23 px` `Dosya`/`Düzen`/`Görünüm` menü çubuğu, `33 px`
