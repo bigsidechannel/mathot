@@ -652,7 +652,13 @@ ve `s->save_fail_commit = 4` hata enjeksiyonu test-only atamalardır.
 `PNG>` iki pencere boyutunda da (`1360×824`, `960×660`) görünürdü ve
 `next_fallback=0` ile tamamlandı; gerçek UI eylemleri `+PNG`, `Bağla`,
 `PNG>`, `+ms`, `Tek`/`Döngü`, `Sil`, `S` ve `Space` üzerinden sınanır.
-Fiziksel Windows GPU/hoparlör sınanmadı ve uzak CI henüz bekliyor.
+`#146` kapatıldı: uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`; ilk
+CI `51979774222` `7/8` (yalnız biçim sürümü farkı düzeltildi), son CI
+`51980151076` `8/8` geçti. Sıradaki iş beklemede —
+[#147](https://github.com/bigsidechannel/mathot/issues/147) atlas fazı
+kullanıcı kapsam onayı bekler; `#96` açıktır. Fiziksel Windows
+GPU/hoparlör sınanmadı. 1.x C23 uyumluluğu korundu (API İngilizce,
+Doxygen Türkçe); sürüm `1.42.0` yayımlanmamış birikim olarak kaldı.
 
 ## Harita boyama ve çarpışma kontrolü
 

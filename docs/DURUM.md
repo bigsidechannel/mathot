@@ -4,20 +4,22 @@
 
 ## Sıradaki iş
 
+Beklemede — [#147 · Atlas ve kararlı kare kimlikleri (Faz 2)](https://github.com/bigsidechannel/mathot/issues/147)
+kullanıcı kapsam onayı bekler. Önceki faz olan
 [#146 · Nesneye bağlı PNG sprite animasyonu](https://github.com/bigsidechannel/mathot/issues/146)
-— yerel uygulama ve şef doğrulaması tamamlandı; uzak CI geçene kadar
-sıradaki iş `#146`dır. Bir sonraki aşama olan `#147` (atlas ve
-kararlı kare kimlikleri, Faz 2) `#146` kapandıktan sonra kullanıcı
-kapsam onayı bekler.
+kapatıldı (uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`, ilk CI
+`51979774222` `7/8` yalnız `clang-format` sürüm farkı, son CI
+`51980151076` `8/8` geçti).
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#145 tamamlandı (#145 kullanıcı
+ana takip olarak açıktır. #95, #97–#146 tamamlandı (#145 kullanıcı
 **Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141 `fd526ec` CI
-`51975432038` `8/8` geçti ve #141–#145 uzak depoda kapalı). Vizyon
+`51975432038` `8/8` geçti ve #141–#146 uzak depoda kapalı). Vizyon
 `c136794` CI `51976269777` `8/8` geçti ve senkron temiz. `#138`,
 `#141–#144` ve `#146` birikimi henüz yayımlanmadı; sürüm
-[politikaya](SURUMLER.md) göre `1.42.0` kalır (`#146` geriye uyumlu
-özellik olarak `CHANGELOG.md` **Yayımlanmamış** altındadır).
+[politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim olarak
+kalır (`#146` geriye uyumlu özellik olarak `CHANGELOG.md`
+**Yayımlanmamış** altındadır).
 [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. 26 Aralık 2026 [vizyon kararıyla](VIZYON.md)
@@ -70,10 +72,13 @@ sahne nesnelerinin ön kurulumu, başlangıç ve `Bağla` öncesi
 `Bağla`, `PNG>`, `+ms`, `Tek`/`Döngü`, `Sil`, `S` (kaydet) ve
 `Space` (oynat/durdur) akışıdır.
 
-Açık sınırlar: fiziksel Windows GPU/hoparlör sınanmadı; uzak CI henüz
-bekliyor. `1.x` C23 kaynak uyumluluğu korundu (yeni API adları
-İngilizce, Doxygen açıklamaları Türkçe). Geriye uyumlu özellik
-yayımlanmamış birikime alındı; sürüm `1.42.0` kaldı.
+Açık sınırlar: fiziksel Windows GPU/hoparlör sınanmadı. `#146` uzak
+depoda kapatıldı: uygulama `2b5ac66`, biçim düzeltmesi `7b1bd57`;
+ilk CI `51979774222` `7/8` (yalnız `clang-format` sürüm farkı
+düzeltildi), son CI `51980151076` `8/8` geçti. `1.x` C23 kaynak
+uyumluluğu korundu (API adları İngilizce, Doxygen açıklamaları Türkçe).
+Geriye uyumlu özellik yayımlanmamış birikime alındı; sürüm `1.42.0`
+yayımlanmamış birikim olarak kaldı.
 
 ## Özel düzende F11 sonrası başlık payı · [#144](https://github.com/bigsidechannel/mathot/issues/144)
 

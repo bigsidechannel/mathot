@@ -1,22 +1,26 @@
 # Tekrarı önleme
 
-- #146 CI biçim kontrolünde `examples/studio/studio.h:25` satırındaki
-  `STUDIO_ANIM_SRC_NONE` Doxygen yorumu `clang-format` 18.1.8 ile
-  hizalama hatası verdi. Kök neden yerel `clang-format` sürümünün
-  (23.1.8) CI'daki sürümle (18.1.8) farklı yorum hizalama kuralı
-  uygulamasıdır. Satır `clang-format` 18.1.8 ile düzeltildi; tekrarını
-  önlemek için teslimden önce değişen tüm C/H dosyalarında
-  `clang-format` sürüm 18 (`--dry-run --Werror`) kontrolü çalıştır.
+- #146 ilk CI (`51979774222`, `7/8`) biçim kontrolünde
+  `examples/studio/studio.h:25` satırındaki `STUDIO_ANIM_SRC_NONE`
+  Doxygen yorumu `clang-format` 18.1.8 ile hizalama hatası verdi. Kök
+  neden yerel `clang-format` sürümünün (23.1.8) CI'daki sürümle
+  (18.1.8) farklı yorum hizalama kuralı uygulamasıdır. Satır `7b1bd57`
+  ile `clang-format` 18.1.8'e göre düzeltildi ve son CI `51980151076`
+  `8/8` geçti (`2b5ac66` uygulama). Tekrarını önlemek için teslimden
+  önce değişen tüm C/H dosyalarında `clang-format` sürüm 18
+  (`--dry-run --Werror`) kontrolü çalıştır.
 
-- #146 sırasında `examples/studio/sprite_anim_test.c` içinde kompakt
-  modda gizli `PNG>` düğmesi için `s->selected_asset` yedeği, kamera
-  hizalaması ve `save_fail_commit` hata enjeksiyonu gibi test-only
-  atamalar gerçek UI eylemleriyle (`+PNG`, `Bağla`, `PNG>`, `+ms`,
-  `Tek`/`Döngü`, `Sil`, `S`, `Space`) aynı akışta yer aldı; ayrıca üç
-  C dosyasında `clang-format --dry-run --Werror` biçim ihlali yakalandı.
-  Test-only atamaları yorum ve raporda gerçek UI adımlarından açıkça
-  ayır; teslimden önce değişen tüm C dosyalarında
-  `clang-format --dry-run --Werror` ve
+- #146 sırasında `examples/studio/sprite_anim_test.c` içinde sahne
+  nesnelerinin ön kurulumu, başlangıç ve `Bağla` öncesi
+  `s->selected_asset` seçimi, kamera `home_zoom` hizalaması,
+  `switch`/`restart` kurulumu ve `save_fail_commit` hata enjeksiyonu
+  gibi test-only atamalar gerçek UI eylemleriyle (`+PNG`, `Bağla`,
+  `PNG>`, `+ms`, `Tek`/`Döngü`, `Sil`, `S`, `Space`) aynı akışta yer
+  aldı. Önceki kayıttaki kompakt modda `PNG>` düğmesinin gizli olduğu
+  ifadesi yanlıştı: `PNG>` iki boyutta da (`1360×824`, `960×660`)
+  görünürdü ve `next_fallback=0` ile tamamlandı. Test-only atamaları
+  yorum ve raporda gerçek UI adımlarından açıkça ayır; teslimden önce
+  değişen tüm C dosyalarında `clang-format --dry-run --Werror` ve
   `python3 scripts/studyo-sprite-anim.py` doğrulaması çalıştır.
 
 - #141 sırasında `examples/editor.c` içindeki eski `frames < 11` çıkış

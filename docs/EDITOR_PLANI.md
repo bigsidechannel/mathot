@@ -291,8 +291,11 @@ iki platformda doğrulamaktır.
 
 26 Aralık 2026 tarihinde kullanıcı onayıyla
 [#145](https://github.com/bigsidechannel/mathot/issues/145) için
-**Seçenek 3** seçildi ve uygulama iki ayrı faza ayrıldı. Bu karar kaydı
-tamamlandığında `#145` kapanır; sıradaki iş `#146`dır.
+**Seçenek 3** seçildi ve uygulama iki ayrı faza ayrıldı. `#145`
+(`feddf3e`) ve Faz 1 `#146` (`2b5ac66`, biçim `7b1bd57`, CI
+`51980151076` `8/8`) kapatıldı; sıradaki iş beklemede —
+[#147](https://github.com/bigsidechannel/mathot/issues/147) atlas fazı
+kullanıcı kapsam onayı bekler.
 
 - **Karar ve gerekçe:** Yalnız PNG yolu (Seçenek 1) ileride atlas
   eklenirken model dönüşümü riski taşır; yalnız atlas/kararlı kimlik
@@ -309,7 +312,7 @@ tamamlandığında `#145` kapanır; sıradaki iş `#146`dır.
 - **Uyumluluk ve API:** 1.x C23 kaynak uyumluluğu bozulmaz. Yeni genel
   API adları İngilizce, Doxygen açıklamaları Türkçe yazılır.
 
-### Faz 1 · [#146](https://github.com/bigsidechannel/mathot/issues/146) (yerel doğrulama geçti, CI bekleniyor)
+### Faz 1 · [#146](https://github.com/bigsidechannel/mathot/issues/146) (tamamlandı)
 
 Önkoşul `#145` mimari seçimi tamamlandı (`feddf3e`).
 
@@ -325,12 +328,16 @@ tamamlandığında `#145` kapanır; sıradaki iş `#146`dır.
   `v1` + `14` bozuk `v2` reddi, atomik korunma, eksik kaynak, boş klip,
   13 ekran görüntüsü, eşlik (`state_diff=0`, `PAE=257`), efekt, eski
   anim ve `44/44` CTest geçti.
-- Fiziksel Windows GPU/hoparlör sınanmadı; uzak CI bekleniyor.
-  Atlas uygulaması Faz 1 kapsamı dışındadır.
+- Uygulama `2b5ac66` ve biçim düzeltmesi `7b1bd57` ile `#146` kapandı;
+  ilk CI `51979774222` `7/8` (yalnız biçim sürümü farkı düzeltildi),
+  son CI `51980151076` `8/8` geçti. Fiziksel Windows GPU/hoparlör
+  sınanmadı. 1.x C23 uyumluluğu korundu (API İngilizce, Doxygen
+  Türkçe). Atlas uygulaması Faz 1 kapsamı dışındadır.
 
-### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (ayrı, onay bekler)
+### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (beklemede, onay bekler)
 
-Önkoşul `#146` tamamlanmalıdır. `#145` ortak modeli kapsamında atlas
-dosyası ve kararlı kare kimlikleri, kaynak dikdörtgeni, yeniden içe
-aktarma ve görünür editör/oyuncu eşliğini kapsar. Faz 1 dışında ayrı
-iştir; uygulama için sonraki kapsam onayı gerekir.
+Önkoşul `#146` tamamlandı (`2b5ac66`, biçim `7b1bd57`, CI
+`51980151076` `8/8`). `#145` ortak modeli kapsamında atlas dosyası ve
+kararlı kare kimlikleri, kaynak dikdörtgeni, yeniden içe aktarma ve
+görünür editör/oyuncu eşliğini kapsar. Faz 1 dışında ayrı iştir;
+sıradaki iş olarak kullanıcı kapsam onayı bekler.
