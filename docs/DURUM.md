@@ -4,8 +4,9 @@
 
 ## Sıradaki iş
 
-[#151 Editör seçme/çoğaltma/silme, Snap/ızgara ve koruma ergonomisi](https://github.com/bigsidechannel/mathot/issues/151)
-açıktır. Önceki faz `#150` (`2c97667`, CI `52025466484` `8/8`) uzak depoda
+Beklemede — [#151 Editör ergonomisi](https://github.com/bigsidechannel/mathot/issues/151)
+`2f1d63c`, CI `52027680445` `8/8` geçti ve uzak depoda kapatıldı.
+Gece kuyruğunun sonraki onaylı adımı bekleniyor. Önceki faz `#150` (`2c97667`, CI `52025466484` `8/8`) uzak depoda
 kapatıldı; `#149` (`33c1e70`, CI `52023362263` `8/8`), `#148`
 (`a1cf303`, CI `52020243940` `8/8`), `#147` (`81d5e08`, CI `52016720604`
 `8/8`) ve `#146` (uygulama `2b5ac66`, biçim `7b1bd57`, son CI
@@ -90,7 +91,7 @@ Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../examples/editor.c)
   `cogalt`/`coklu-islem`/`kilit`/`izgara`/`katman`/`hizala`/`panel`/
   `koruma`, tema, kabuk, Atlas ve PNG animasyonları (`state_diff=0`,
   `PAE=257`) geçti. İlk iki görsel incelendi; fixture düzeltmesi
-  sonrasında geçerli medya testle doğrulandı. CI bekliyor. `#151` açık,
+  sonrasında geçerli medya testle doğrulandı. CI `52027680445` `8/8` geçti, `#151` kapalı,
   `VERSION`
   `1.42.0` yayımlanmamış birikim olarak kalır.
 

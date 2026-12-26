@@ -38,16 +38,15 @@ CI `51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar),
 `51980151076` `8/8` geçti), `#147` (`81d5e08`, CI `52016720604` `8/8`
 geçti), `#148` (`a1cf303`, CI `52020243940` `8/8` geçti), `#149`
 (`33c1e70`, CI `52023362263` `8/8` geçti) ve `#150` (`2c97667`, CI
-`52025466484` `8/8` geçti) uzak depoda kapatıldı. `#96` ve
-[`#151`](https://github.com/bigsidechannel/mathot/issues/151) açıktır;
+`52025466484` `8/8` geçti) uzak depoda kapatıldı. `#96` açıktır;
+[`#151`](https://github.com/bigsidechannel/mathot/issues/151) kapalıdır;
 `#151` (editör seçme/çoğaltma/silme, katman/düğüm/oynatma korumaları,
 negatif/off-grid Snap ve çoklu göreli düzen ergonomisi ile
 [ergonomy_test.c](../examples/studio/ergonomy_test.c) /
-[studyo-ergonomi.py](../scripts/studyo-ergonomi.py) testleri) yerel
-olarak hazırlanmıştır; şef kabul doğrulaması ve CI beklenmektedir.
+[studyo-ergonomi.py](../scripts/studyo-ergonomi.py) testleri) yerel şef kabul doğrulaması ve `2f1d63c` CI `52027680445` `8/8` geçti.
 `#138`, `#141–#144` ve `#146–#151` birikimi `CHANGELOG.md` içinde
 **Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
-sürüm gerektirmediği, `#151` henüz CI'dan geçmediği, kullanıcı onayı
+sürüm gerektirmediği, kullanıcı onayı
 olmadan `1.43.0` artışı yapılmayacağı ve 1.x C23 sözleşmesini bozan
 hiçbir değişiklik olmadığı için bu adımda `VERSION` `1.42.0` olarak
 korundu; birikim yayımlandığında en yüksek etkili değişiklik geriye
