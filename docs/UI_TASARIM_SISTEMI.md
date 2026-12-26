@@ -1,11 +1,14 @@
 # mathot 2D Editör UI Tasarım Sistemi · Obsidian Dark
 
 [#148](https://github.com/bigsidechannel/mathot/issues/148) (Adım 1, `a1cf303`,
-CI `52020243940` `8/8`) ve
-[#149](https://github.com/bigsidechannel/mathot/issues/149) (Adım 2) kapsamında
+CI `52020243940` `8/8`),
+[#149](https://github.com/bigsidechannel/mathot/issues/149) (Adım 2, `33c1e70`,
+CI `52023362263` `8/8`) ve
+[#150](https://github.com/bigsidechannel/mathot/issues/150) (Adım 3) kapsamında
 mathot 2D editörünün bütün arayüz renkleri, boşluk ölçekleri, köşe
 yarıçapları, çizgi ikon boyutları, tek araç çubuğu yerleşimi, yüzer viewport
-kapsülü ve Outliner/Inspector kart yapısı tek bir merkezi C23 yapısında
+kapsülü, Outliner/Inspector kart yapısı, 2 sütunlu Content Drawer, Console
+sekmesi ve sade Status Bar tek bir merkezi C23 yapısında
 ([theme.h](../examples/studio/theme.h), [theme.c](../examples/studio/theme.c))
 toplanmıştır.
 
@@ -96,9 +99,11 @@ uzayına çevrilir.
   `Inspector` `240 px`, `Viewport` `519 × 404 px` (`y = 56 px`), `Content
   Drawer` `172 px` (`w = 720 px`), `Status Bar` `28 px`. Tüm 5 üst menü, tek
   araç çubuğu grupları, tek satır yüzer viewport kapsülü (`Speed`, `Zoom`,
-  `Gizmo`, `Grid`), Outliner ağacı, 4 açılır kapanır Inspector kartı ve 7 alt
-  sekme kompakt ve daraltılmış (`152 / 204 px`) panel boyutlarında da
-  çakışmadan ve kırpılmadan sığar (`ui_clipped_count == 0`).
+  `Gizmo`, `Grid`), Outliner ağacı, 4 açılır kapanır Inspector kartı, alt
+  panelin gerçek 2 sekmesi (`Content Drawer` | `Console`), 6 kategori + gerçek
+  klasör ağacı ve duyarlı animasyon/atlas düğmeleri kompakt ve daraltılmış
+  (`152 / 204 px`) panel boyutlarında da çakışmadan ve kırpılmadan sığar
+  (`ui_clipped_count == 0`).
 - **Tek Toolbar, Yüzer Kapsül ve Paneller (#149 Adım 2)**:
   - **Menu Bar (`23 px`)**: `File`, `Edit`, `View`, `Tools`, `Help` + sağda
     aktif proje/sahne bağlamı. `Export Manifest` (`E`) ve `Package Game`
@@ -120,6 +125,32 @@ uzayına çevrilir.
     `Y` yeşil, `Rotation` mavi), dar veya takaslı (`F12`) panel boyutlarında
     dikey kaydırma (`INSPECTOR_SCROLL` + fare tekerleği) ve kart daraltma
     (`INSPECTOR_CARD`).
+- **2 Sütunlu Content Drawer, Console Sekmesi ve Sade Status Bar (#150 Adım 3)**:
+  - **Alt Panel Gerçek İki Sekme (`30 px` başlık)**: Solda `Content Drawer`
+    (`BOTTOM_TAB, 0`) ve `Console` (`BOTTOM_TAB, 1`) sekmeleri; `F7` ve `F11`
+    mevcut açma/kapama ve sekme geçiş davranışı korunur.
+  - **Content Drawer Sol Sütunu (`190 px`)**: Üstte 6 kategori (`All`,
+    `Sprites`, `Audio`, `Animations`, `Effects`, `Rules`), altta gerçek klasör
+    ağacı (`All Folders`, `assets/` ve özyinelemeli alt klasörler ile
+    `sprites/`, `FOLDER_TOGGLE` daraltma/genişletme, `FOLDER_SELECT`
+    filtreleme, `FOLDER_SCROLL` + fare tekerleği kaydırması).
+  - **Content Drawer Sağ Sütunu**: Varlık kategorilerinde üst şeritte arama
+    kutusu (`ASSET_SEARCH` / `ASSET_SEARCH_CLEAR`), bırakma ipucu ve satır
+    kaydırma okları (`BROWSER_PREV`/`BROWSER_NEXT`), gövdede düzenli **çok
+    satırlı kart ızgarası** (`1360×824`'te 6×2, `960×660`'da 4×2 görünür
+    kartlar, seçim, ses önizleme ve viewport/Inspector'a sürükle-bırak).
+    `Animations` görünümünde tüm 3 PNG ve 5 Atlas düğmesi duyarlı satır akışı
+    (`FlowRow`) ve iç kaydırma (`ANIM_SCROLL`) ile hem `960×660` hem
+    `1360×824`'te taşmasız erişilebilir; `Effects` ve `Rules` tüm düzenleme
+    işlevlerini korur.
+  - **Console Sekmesi**: `Output` (`CONSOLE_VIEW, 0`, son 6 durum iletisi) ve
+    `Diagnostics N` (`FILTER, 3`, tıklanabilir `DIAG_JUMP` satırları) alt
+    görünümlerini içerir; oynatma/prefab tanısı oluştuğunda otomatik açılır.
+  - **Sade Status Bar (`28 px`)**: Solda fare altı bağlamsal ipucu veya aktif
+    seçim + durum özeti, sağda canlı fare dünya koordinatı (viewport içinde)
+    veya kamera konumu + yakınlaştırma yüzdesi + ızgara adımı (`Camera/Mouse
+    ... · Zoom ...% · Grid ...`). Alt yardımcı dışa aktarım veya yedek panel
+    düğmesi yoktur.
 - **Sayısal hizalama**: `Transform` (`Position`, `Scale`, `Rotation`), yakınlaştırma
   yüzdesi (`100%`), `Outliner` nesne sayacı, animasyon kare süreleri (`ms`),
   kural hız/süre değerleri ve performans HUD'u sabit rakam hücreli
@@ -149,7 +180,8 @@ Türkçe karakterler) ve dosya biçimleri değiştirilmez.
 | Üst Menü | `File`, `Edit`, `View`, `Tools`, `Help` |
 | Paneller | `Outliner`, `Inspector`, `Content Drawer`, `Console` |
 | Inspector Bölümleri | `Parent` (`Root`), açılır kapanır kartlar: `Transform` (`Position`, `Scale`, `Rotation`), `Sprite`, `Animation`, `Rules` |
-| Content Drawer Sekmeleri | `All`, `Sprites`, `Audio`, `Diagnostics`, `Animation`, `Effects`, `Rules` |
+| Alt Panel Sekmeleri | `Content Drawer`, `Console` (`Output`, `Diagnostics`) |
+| Content Drawer Kategorileri ve Ağaç | `All`, `Sprites`, `Audio`, `Animations`, `Effects`, `Rules`, `Folders`, `All Folders` |
 | Araç Çubuğu ve Taşıma | `Save`, `Object`, `Play`, `Pause`, `Stop`, `Step`, `Snap`, `Grid`, `Gizmo`, `Speed 1x/2x/0.5x` |
 | Animasyon ve Atlas | `+ Frame`, `- ms`, `+ ms`, `Loop`, `Once`, `Play`, `Stop`, `Delete`, `+ PNG`, `Bind PNG`, `Next PNG`, `+ Atlas`, `Bind Atlas`, `Next Atlas`, `Next Frame`, `Reload` |
 | Kurallar ve Efektler | `+ Move`, `+ Hit Audio`, `+ Hit Score`, `+ Restart`, `Clear`, `Undo`, `Trace`, `Source`, `Target`, `Audio`, `Scene`, `Burst`, `Reset` |
@@ -170,7 +202,9 @@ Türkçe karakterler) ve dosya biçimleri değiştirilmez.
    Kısayollar yalnız açılır menülerin sağ sütununda ve alt tooltip alanında
    gösterilir.
 5. **Kırpılmış metin ve anlamsız kısaltma yasağı:** Sabit UI etiketleri
-   kutusundan taşamaz (`ui_clipped_count == 0`); `A.Bağla`, `Sol F9`, `K` gibi
-   anlamsız kısaltmalar kullanılmaz.
-6. **Kapsam taşması yasağı:** Adım 3 kapsamındaki `Content Drawer` ve alt
-   panel yeniden yapılandırması bu adımda yapılmaz.
+   kutusundan taşamaz (`ui_clipped_count == 0`); `A.Bağla`, `Sol F9`, `K`,
+   `Cop`, `Proj`, `2 f` gibi anlamsız veya kesilmiş kısaltmalar kullanılmaz.
+6. **Biçim dizgesi güvenliği:** Tüm `SDL_snprintf`/`printf`/`fprintf`
+   çağrılarında sabit string literal biçim dizgeleri ve tür uyumlu argümanlar
+   kullanılır; `mathot-editor` ve `mathot-player` `-Wformat=2` ile uyarısız
+   derlenir.

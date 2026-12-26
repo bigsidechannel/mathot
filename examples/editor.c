@@ -306,6 +306,9 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->locked_count = 0;
   s->tree_collapsed_count = 0;
   s->inspector_scroll = 0.0f;
+  s->asset_folder[0] = '\0';
+  s->folder_scroll = 0;
+  s->anim_scroll = 0;
   load_prefab_refs_for_scene(s, scene_full, true);
   studio_refresh_scenes(s);
   studio_reload_assets(s);
@@ -582,6 +585,9 @@ bool studio_open_project(Studio *s, const char *path) {
   s->rule_hist_count = 0;
   s->tree_collapsed_count = 0;
   s->inspector_scroll = 0.0f;
+  s->asset_folder[0] = '\0';
+  s->folder_scroll = 0;
+  s->anim_scroll = 0;
   load_prefab_refs_for_scene(s, scene_full, true);
   if (studio_layers_load(s, scene_full) < 0) {
     s->layer_count = 0;
@@ -1092,7 +1098,10 @@ static void command(Studio *s, MtEditorCmd cmd) {
     studio_anim_runtime_start(s);
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->diag_count > 0) {
     s->filter = 3;
+    s->show_log = true;
+    s->hide_bottom = false;
     s->offset = 0;
+    studio_apply_layout(s);
     char note[128];
     SDL_snprintf(note, sizeof(note),
                  "Preview has %d diagnostic warning(s). Check Diagnostics.",
@@ -1510,9 +1519,8 @@ static void toggle_selected_visible(Studio *s) {
     }
     record(s);
     char msg[96];
-    SDL_snprintf(msg, sizeof(msg),
-                 next_vis ? "%d objects shown." : "%d objects hidden.",
-                 affected);
+    SDL_snprintf(msg, sizeof(msg), "%d objects %s.", affected,
+                 next_vis ? "shown" : "hidden");
     studio_status(s, msg);
     return;
   }
@@ -1894,6 +1902,10 @@ static void sync_prefabs_cmd(Studio *s) {
     (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
   if (errs > 0) {
     s->filter = 3;
+    s->show_log = true;
+    s->hide_bottom = false;
+    s->offset = 0;
+    studio_apply_layout(s);
     char msg[128];
     SDL_snprintf(msg, sizeof(msg),
                  "Prefab sync found %d error(s). Check Diagnostics.", errs);
@@ -1933,6 +1945,10 @@ static void reset_prefab_cmd(Studio *s) {
     SDL_snprintf(msg, sizeof(msg), "Broken prefab: %s", ref->prefab_path);
     push_diag(s, n->id, msg);
     s->filter = 3;
+    s->show_log = true;
+    s->hide_bottom = false;
+    s->offset = 0;
+    studio_apply_layout(s);
     studio_status(s, "Failed to read source prefab; object kept.");
     return;
   }
@@ -2058,12 +2074,17 @@ static void toggle_shell_panel(Studio *s, int which) {
   case 11:
     if (s->show_log && !s->hide_bottom) {
       s->show_log = false;
+      if (s->filter == 3)
+        s->filter = 0;
       studio_status(s, "Switched bottom panel to Content Drawer.");
       break;
     }
     s->hide_bottom = !s->hide_bottom;
-    if (!s->hide_bottom)
+    if (!s->hide_bottom) {
       s->show_log = false;
+      if (s->filter == 3)
+        s->filter = 0;
+    }
     studio_apply_layout(s);
     if (s->layout_cfg_path[0])
       (void)studio_layout_save(s, s->layout_cfg_path);
@@ -2092,6 +2113,8 @@ static void toggle_shell_log(Studio *s) {
       (void)studio_layout_save(s, s->layout_cfg_path);
   } else {
     s->show_log = !s->show_log;
+    if (!s->show_log && s->filter == 3)
+      s->filter = 0;
   }
   studio_status(s, s->show_log ? "Console opened." : "Console closed.");
 }
@@ -2117,7 +2140,10 @@ static void activate(Studio *s, Hit h) {
       h.action != SHELL_LOG && h.action != SHELL_SPEED &&
       h.action != SHELL_GIZMO && h.action != SHELL_HELP &&
       h.action != TREE_TOGGLE && h.action != INSPECTOR_CARD &&
-      h.action != INSPECTOR_SCROLL && h.action != INSPECTOR_ANIM_EDIT)
+      h.action != INSPECTOR_SCROLL && h.action != INSPECTOR_ANIM_EDIT &&
+      h.action != BOTTOM_TAB && h.action != CONSOLE_VIEW &&
+      h.action != FOLDER_SELECT && h.action != FOLDER_TOGGLE &&
+      h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL)
     return;
   switch (h.action) {
   case COMMAND:
@@ -2140,18 +2166,31 @@ static void activate(Studio *s, Hit h) {
   case FILTER:
     s->filter = i;
     s->offset = 0;
-    if (s->hide_bottom || s->show_log) {
+    s->anim_scroll = 0;
+    if (i == 3) {
+      s->show_log = true;
+      if (s->hide_bottom) {
+        s->hide_bottom = false;
+        studio_apply_layout(s);
+      }
+    } else if (s->hide_bottom || s->show_log) {
       s->hide_bottom = false;
       s->show_log = false;
       studio_apply_layout(s);
     }
     break;
-  case BROWSER_PREV:
-    --s->offset;
+  case BROWSER_PREV: {
+    const int step =
+        (!s->show_log && s->filter < 3) ? SDL_max(1, s->drawer_grid_cols) : 1;
+    s->offset = SDL_max(0, s->offset - step);
     break;
-  case BROWSER_NEXT:
-    ++s->offset;
+  }
+  case BROWSER_NEXT: {
+    const int step =
+        (!s->show_log && s->filter < 3) ? SDL_max(1, s->drawer_grid_cols) : 1;
+    s->offset += step;
     break;
+  }
   case SELECT:
     if ((size_t)i < a->scene.count) {
       if (s->picking_parent && selection(s)) {
@@ -3024,12 +3063,77 @@ static void activate(Studio *s, Hit h) {
   case INSPECTOR_ANIM_EDIT:
     s->filter = 4;
     s->offset = 0;
+    s->anim_scroll = 0;
     if (s->hide_bottom || s->show_log) {
       s->hide_bottom = false;
       s->show_log = false;
       studio_apply_layout(s);
     }
-    studio_status(s, "Opened Animation tab.");
+    studio_status(s, "Opened Animations in Content Drawer.");
+    break;
+  case BOTTOM_TAB:
+    if (i == 0) {
+      s->show_log = false;
+      if (s->filter == 3)
+        s->filter = 0;
+      if (s->hide_bottom) {
+        s->hide_bottom = false;
+        studio_apply_layout(s);
+      }
+      studio_status(s, "Switched to Content Drawer.");
+    } else if (i == 1) {
+      s->show_log = true;
+      if (s->hide_bottom) {
+        s->hide_bottom = false;
+        studio_apply_layout(s);
+      }
+      studio_status(s, "Switched to Console.");
+    }
+    break;
+  case CONSOLE_VIEW:
+    s->show_log = true;
+    if (s->filter == 3)
+      s->filter = 0;
+    s->offset = 0;
+    if (s->hide_bottom) {
+      s->hide_bottom = false;
+      studio_apply_layout(s);
+    }
+    studio_status(s, "Showing Console Output.");
+    break;
+  case FOLDER_SELECT:
+    if (i < 0) {
+      s->asset_folder[0] = '\0';
+      studio_status(s, "Showing assets from all folders.");
+    } else if (i < s->folder_count) {
+      if (SDL_strcmp(s->asset_folder, s->folders[i].path) == 0) {
+        s->asset_folder[0] = '\0';
+        studio_status(s, "Showing assets from all folders.");
+      } else {
+        SDL_strlcpy(s->asset_folder, s->folders[i].path,
+                    sizeof(s->asset_folder));
+        char msg[192];
+        SDL_snprintf(msg, sizeof(msg), "Folder selected: %s", s->asset_folder);
+        studio_status(s, msg);
+      }
+    }
+    if (s->filter >= 3)
+      s->filter = 0;
+    s->show_log = false;
+    s->offset = 0;
+    break;
+  case FOLDER_TOGGLE:
+    if (i >= 0 && i < s->folder_count) {
+      s->folders[i].collapsed = !s->folders[i].collapsed;
+      studio_status(s, s->folders[i].collapsed ? "Folder collapsed."
+                                               : "Folder expanded.");
+    }
+    break;
+  case FOLDER_SCROLL:
+    s->folder_scroll = SDL_max(0, s->folder_scroll + i);
+    break;
+  case ANIM_SCROLL:
+    s->anim_scroll = SDL_max(0, s->anim_scroll + i);
     break;
   }
 }
@@ -3714,8 +3818,25 @@ static bool event(Studio *s, SDL_Event ev) {
       s->inspector_scroll =
           SDL_clamp(s->inspector_scroll + (ev.wheel.y < 0 ? 36.0f : -36.0f),
                     0.0f, s->inspector_max_scroll);
-    else if (s->mouse.y >= s->layout.statusbar.y - 172)
-      s->offset += ev.wheel.y < 0 ? 1 : -1;
+    else if (!s->hide_bottom &&
+             s->mouse.y >= s->layout.viewport.y + s->layout.viewport.height &&
+             s->mouse.y < s->layout.statusbar.y) {
+      const float bw =
+          s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
+      const float nav_w =
+          bw >= 660.0f ? 190.0f : fmaxf(148.0f, floorf(bw * 0.28f));
+      const int dir = ev.wheel.y < 0 ? 1 : -1;
+      if (!s->show_log && s->mouse.x < nav_w) {
+        s->folder_scroll = SDL_max(0, s->folder_scroll + dir);
+      } else if (!s->show_log && s->filter == 4) {
+        s->anim_scroll = SDL_max(0, s->anim_scroll + dir);
+      } else if (!s->show_log && s->filter < 3) {
+        const int step = SDL_max(1, s->drawer_grid_cols);
+        s->offset = SDL_max(0, s->offset + dir * step);
+      } else {
+        s->offset = SDL_max(0, s->offset + dir);
+      }
+    }
     break;
   case SDL_EVENT_KEY_DOWN:
     if (!ev.key.repeat || s->editing)
@@ -3950,6 +4071,8 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
         !studio_test_hit(s, INSPECTOR_CARD, 1, NULL) ||
         !studio_test_hit(s, INSPECTOR_CARD, 2, NULL) ||
         !studio_test_hit(s, INSPECTOR_CARD, 3, NULL) ||
+        !studio_test_hit(s, BOTTOM_TAB, 0, NULL) ||
+        !studio_test_hit(s, BOTTOM_TAB, 1, NULL) ||
         studio_test_hit(s, EXPORT_GAME, 0, NULL) ||
         studio_test_hit(s, COMMAND, MT_ECMD_EXPORT_MANIFEST, NULL))
       return false;
@@ -4312,6 +4435,11 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-theme-compact") == 0;
   const bool theme_test =
       theme_compact || (argc == 2 && strcmp(argv[1], "--test-theme") == 0);
+  const bool drawer_compact =
+      (argc == 5 || argc == 8) && strcmp(argv[1], "--test-drawer-compact") == 0;
+  const bool drawer_test =
+      drawer_compact ||
+      ((argc == 5 || argc == 8) && strcmp(argv[1], "--test-drawer") == 0);
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -4322,7 +4450,7 @@ int main(int argc, char **argv) {
   const bool compact = nocode_compact || guard_compact || shelf_compact ||
                        recovery_compact || fx_save_compact ||
                        anim_save_compact || sprite_anim_save_compact ||
-                       shell_compact || theme_compact ||
+                       shell_compact || theme_compact || drawer_compact ||
                        (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
                        layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
@@ -4526,7 +4654,7 @@ int main(int argc, char **argv) {
       ok = studio_check_rules(&s, frames, argv[2]);
       if (!ok)
         SDL_SetError("Kural adımı %d başarısız", frames);
-      if (++frames == 21)
+      if (++frames == 22)
         break;
     }
     if (persist_test && ok) {
@@ -4776,7 +4904,21 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Tema adımı %d başarısız (%s)", frames,
                      theme_compact ? "kompakt" : "normal");
-      if (++frames == 16)
+      if (++frames == 17)
+        break;
+    }
+    if (drawer_test && ok) {
+      char *dargs[6] = {argv[2],
+                        argv[3],
+                        argv[4],
+                        argc == 8 ? argv[5] : NULL,
+                        argc == 8 ? argv[6] : NULL,
+                        argc == 8 ? argv[7] : NULL};
+      ok = studio_check_drawer(&s, frames, drawer_compact, dargs);
+      if (!ok)
+        SDL_SetError("Content Drawer adımı %d başarısız (%s)", frames,
+                     drawer_compact ? "kompakt" : "normal");
+      if (++frames == 15)
         break;
     }
     if (parity && ok) {
@@ -4802,7 +4944,7 @@ int main(int argc, char **argv) {
       (anim_test && frames < anim_limit) ||
       (sprite_anim_test && frames < sprite_anim_limit) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
-      (fx_test && frames < fx_limit) || (rules_test && frames < 21) ||
+      (fx_test && frames < fx_limit) || (rules_test && frames < 22) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
@@ -4825,8 +4967,8 @@ int main(int argc, char **argv) {
       (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
-      (shell_test && frames < 24) || (theme_test && frames < 16) ||
-      (test && frames < 5))
+      (shell_test && frames < 24) || (theme_test && frames < 17) ||
+      (drawer_test && frames < 15) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

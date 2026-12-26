@@ -182,21 +182,23 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
     return studio_test_key(SDLK_SPACE);
   }
   case 16:
-    return !s->app.playing && studio_test_click(s, FILTER, 6);
+    return !s->app.playing && studio_test_click(s, BOTTOM_TAB, 0);
   case 17:
+    return !s->show_log && studio_test_click(s, FILTER, 6);
+  case 18:
     return s->filter == 6 && s->non_color_error_drawn &&
            s->studio_rules[0].source_id == 9999 &&
            studio_test_click(s, RULE_NEXT_SOURCE, 0);
-  case 18:
+  case 19:
     if (s->studio_rules[0].source_id == 9999 ||
         s->studio_rules[0].source_id == 0)
       return false;
     return studio_test_click(s, RULE_UNDO, 0);
-  case 19:
+  case 20:
     if (s->studio_rules[0].source_id != 9999)
       return false;
     return studio_test_click(s, RULE_CLEAR, 0);
-  case 20:
+  case 21:
     if (s->studio_rule_count != 0)
       return false;
     puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "

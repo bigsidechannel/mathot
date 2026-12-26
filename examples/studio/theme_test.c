@@ -149,6 +149,41 @@ static bool check_inspector_anim_counts(Studio *s) {
   return ok;
 }
 
+static bool capture_studio_png(Studio *s, const char *path) {
+  if (!path || !path[0])
+    return true;
+  const MtColor clear_bg =
+      studio_theme_color(studio_theme_current()->background, 1.0f);
+  MtImage img = {0};
+  for (int attempt = 0; attempt < 4; ++attempt) {
+    if (!studio_draw(s))
+      return false;
+    if (mt_renderer_capture(s->renderer, clear_bg, &img) != MT_SUCCESS)
+      return false;
+    if (img.rgba && img.width > 0 && img.height > 0)
+      break;
+    mt_image_free(&img);
+  }
+  if (!img.rgba || img.width == 0 || img.height == 0) {
+    mt_image_free(&img);
+    return false;
+  }
+  SDL_Surface *surf = SDL_CreateSurfaceFrom((int)img.width, (int)img.height,
+                                            SDL_PIXELFORMAT_RGBA32, img.rgba,
+                                            (int)img.width * 4);
+  const bool saved = surf && SDL_SavePNG(surf, path);
+  SDL_DestroySurface(surf);
+  mt_image_free(&img);
+  return saved;
+}
+
+static int find_folder_index(const Studio *s, const char *path) {
+  for (int i = 0; i < s->folder_count; ++i)
+    if (SDL_strcmp(s->folders[i].path, path) == 0)
+      return i;
+  return -1;
+}
+
 bool studio_check_theme(Studio *s, int step, bool compact) {
   const StudioTheme *th = studio_theme_current();
   if (!studio_theme_validate(th))
@@ -158,17 +193,20 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
 
   switch (step) {
   case 0: {
-    /* 5 üst menü, 7 alt sekme, 4 Inspector kartı, Inspector aksiyon düğmeleri,
-     * tek yüzer kapsül ve devre dışı Pause kontrolü. */
+    /* 5 üst menü, 2 alt sekme, 6 Content Drawer kategorisi, klasör ağacı,
+     * 4 Inspector kartı, tek yüzer kapsül ve sade Status Bar. */
     static const Action kMenuActs[1] = {SHELL_MENU};
-    static const Action kTabActs[1] = {FILTER};
+    static const Action kBottomTabs[1] = {BOTTOM_TAB};
+    static const Action kCatActs[1] = {FILTER};
     static const Action kCardActs[1] = {INSPECTOR_CARD};
     MtRect rename_r = {0}, dup_r = {0}, del_r = {0};
     const float tb_bot = s->layout.toolbar.y + s->layout.toolbar.height;
     if (fabsf(s->layout.viewport.y - tb_bot) > 1.0f ||
         !check_no_overlap_for(s, kMenuActs, 1, 5) ||
-        !check_no_overlap_for(s, kTabActs, 1, 7) ||
+        !check_no_overlap_for(s, kBottomTabs, 1, 2) ||
+        !check_no_overlap_for(s, kCatActs, 1, 6) ||
         !check_no_overlap_for(s, kCardActs, 1, 4) ||
+        !studio_test_hit(s, FOLDER_SELECT, -1, NULL) ||
         !find_hit_rect(s, RENAME, 0, &rename_r) ||
         !find_hit_rect(s, DUPLICATE_NODE, 0, &dup_r) ||
         !find_hit_rect(s, COMMAND, MT_ECMD_DELETE_NODE, &del_r) ||
@@ -181,6 +219,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
         studio_test_hit(s, PREVIEW_PAUSE, 0, NULL) ||
         studio_test_hit(s, EXPORT_GAME, 0, NULL) ||
         studio_test_hit(s, COMMAND, MT_ECMD_EXPORT_MANIFEST, NULL) ||
+        studio_test_hit(s, SHELL_PANEL, 11, NULL) ||
+        studio_test_hit(s, SHELL_LOG, 0, NULL) ||
         !studio_test_hit(s, SHELL_SPEED, 0, NULL) ||
         !studio_test_hit(s, CENTER, 1, NULL) ||
         !studio_test_hit(s, SHELL_GIZMO, 0, NULL) ||
@@ -206,10 +246,21 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
     if (s->shell_menu != 0 ||
         SDL_strstr(s->app.status, "Obsidian Dark") == NULL)
       return false;
-    return studio_test_click(s, FILTER, 3);
+    return studio_test_click(s, BOTTOM_TAB, 1);
   case 7:
-    return s->filter == 3 && studio_test_click(s, FILTER, 4);
-  case 8: {
+    if (!s->show_log || !studio_test_hit(s, CONSOLE_VIEW, 0, NULL) ||
+        !studio_test_hit(s, FILTER, 3, NULL))
+      return false;
+    return studio_test_click(s, FILTER, 3);
+  case 8:
+    if (!s->show_log || s->filter != 3)
+      return false;
+    return studio_test_click(s, BOTTOM_TAB, 0);
+  case 9:
+    if (s->show_log || s->filter != 0)
+      return false;
+    return studio_test_click(s, FILTER, 4);
+  case 10: {
     static const Action kAnimRow1[3] = {ANIM_ADD_PNG, ANIM_BIND_PNG,
                                         ANIM_NEXT_PNG};
     static const Action kAnimRow2[5] = {ANIM_ADD_ATLAS, ANIM_BIND_ATLAS,
@@ -221,9 +272,9 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
       return false;
     return studio_test_click(s, FILTER, 5);
   }
-  case 9:
+  case 11:
     return s->filter == 5 && studio_test_click(s, FILTER, 6);
-  case 10: {
+  case 12: {
     static const Action kRuleBtns[7] = {RULE_ADD_MOVE,
                                         RULE_ADD_COLLIDE_AUDIO,
                                         RULE_ADD_COLLIDE_SCORE,
@@ -233,32 +284,220 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
                                         RULE_TRACE_TOGGLE};
     if (s->filter != 6 || !check_no_overlap_for(s, kRuleBtns, 7, 7))
       return false;
-    return studio_test_click(s, SHELL_LOG, 0);
+    return studio_test_key(SDLK_F7);
   }
-  case 11:
+  case 13:
     if (!s->show_log || s->hide_bottom)
       return false;
-    return studio_test_click(s, SHELL_LOG, 0) && studio_test_key(SDLK_F2);
-  case 12:
+    return studio_test_key(SDLK_F7) && studio_test_key(SDLK_F2);
+  case 14:
     if (s->show_log || !s->editing || s->edit_field != -1)
       return false;
     return studio_test_key(SDLK_ESCAPE) &&
            studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 13:
+  case 15:
     if (!s->app.playing || !studio_test_hit(s, PREVIEW_PAUSE, 0, NULL) ||
         !studio_test_hit(s, PREVIEW_STEP, 0, NULL))
       return false;
     return studio_test_click(s, PREVIEW_PAUSE, 0);
-  case 14:
+  case 16:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED)
       return false;
-    return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 15:
-    if (s->app.playing)
-      return false;
-    printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 tabs=7 clipped=%d "
-           "tokens_ok=1\n",
+    printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=2 cats=6 "
+           "clipped=%d tokens_ok=1\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}
+
+bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
+  static int grid_rows_seen = 0;
+  static int chars_idx = -1;
+  static int assets_idx = -1;
+  if (!studio_theme_validate(studio_theme_current()) || !hits_in_bounds(s) ||
+      s->ui_clipped_count > 0)
+    return false;
+
+  switch (step) {
+  case 0: {
+    grid_rows_seen = 0;
+    chars_idx = -1;
+    assets_idx = -1;
+    if (!studio_new_project(s, args[0], "DrawerTest"))
+      return false;
+    char d1[1280], d2[1280], d3[1280], f1[1280], f2[1280], f3[1280];
+    if (SDL_snprintf(d1, sizeof(d1), "%s/assets/chars", args[0]) >=
+            (int)sizeof(d1) ||
+        SDL_snprintf(d2, sizeof(d2), "%s/assets/props", args[0]) >=
+            (int)sizeof(d2) ||
+        SDL_snprintf(d3, sizeof(d3), "%s/assets/audio", args[0]) >=
+            (int)sizeof(d3) ||
+        SDL_snprintf(f1, sizeof(f1), "%s/hero.png", d1) >= (int)sizeof(f1) ||
+        SDL_snprintf(f2, sizeof(f2), "%s/crate_alt.png", d2) >=
+            (int)sizeof(f2) ||
+        SDL_snprintf(f3, sizeof(f3), "%s/tone.wav", d3) >= (int)sizeof(f3))
+      return false;
+    if (!SDL_CreateDirectory(d1) || !SDL_CreateDirectory(d2) ||
+        !SDL_CreateDirectory(d3) || !SDL_CopyFile(args[1], f1) ||
+        !SDL_CopyFile(args[1], f2) || !SDL_CopyFile(args[2], f3))
+      return false;
+    studio_reload_assets(s);
+    return studio_test_key(SDLK_N);
+  }
+  case 1: {
+    /* Çok satırlı kart gridini ve klasör ağacını doğrula, ekran görüntüsü al.
+     */
+    assets_idx = find_folder_index(s, "assets");
+    chars_idx = find_folder_index(s, "assets/chars");
+    if (s->app.scene.count != 1 || assets_idx < 0 || chars_idx < 0 ||
+        !s->folders[assets_idx].has_children)
+      return false;
+    float row_ys[8] = {0};
+    int row_n = 0;
+    int card_n = 0;
+    for (int i = 0; i < s->hit_count; ++i) {
+      if (s->hits[i].action != ASSET)
+        continue;
+      ++card_n;
+      const float ry = s->hits[i].area.y;
+      bool seen = false;
+      for (int k = 0; k < row_n; ++k)
+        if (fabsf(row_ys[k] - ry) < 2.0f)
+          seen = true;
+      if (!seen && row_n < 8)
+        row_ys[row_n++] = ry;
+    }
+    grid_rows_seen = row_n;
+    if (card_n < 6 || row_n < 2)
+      return false;
+    if (!capture_studio_png(s, args[3]))
+      return false;
+    /* Klasör ağacını bir satır aşağı kaydır -> assets/chars görünür olmalı. */
+    return studio_test_click(s, FOLDER_SCROLL, 1);
+  }
+  case 2:
+    return studio_test_click(s, FOLDER_SELECT, chars_idx);
+  case 3: {
+    if (SDL_strcmp(s->asset_folder, "assets/chars") != 0)
+      return false;
+    /* Klasör filtresi yalnız assets/chars/hero.png kartını bırakmalı. */
+    int cards = 0;
+    bool has_hero = false;
+    for (int i = 0; i < s->hit_count; ++i) {
+      if (s->hits[i].action == ASSET) {
+        ++cards;
+        if (SDL_strcmp(s->media[s->hits[i].index].path,
+                       "assets/chars/hero.png") == 0)
+          has_hero = true;
+      }
+    }
+    if (cards != 1 || !has_hero)
+      return false;
+    /* assets klasörünü daralt -> alt klasör chars gizlenmeli. */
+    return studio_test_click(s, FOLDER_TOGGLE, assets_idx);
+  }
+  case 4:
+    if (!s->folders[assets_idx].collapsed ||
+        studio_test_hit(s, FOLDER_SELECT, chars_idx, NULL))
+      return false;
+    return studio_test_click(s, FOLDER_TOGGLE, assets_idx);
+  case 5:
+    if (s->folders[assets_idx].collapsed)
+      return false;
+    return studio_test_click(s, FOLDER_SELECT, -1);
+  case 6:
+    if (s->asset_folder[0] != '\0')
+      return false;
+    /* Kategori filtresi: Audio -> yalnız tone.wav. */
+    return studio_test_click(s, FILTER, 2);
+  case 7: {
+    if (s->filter != 2)
+      return false;
+    int cards = 0;
+    bool has_wav = false;
+    for (int i = 0; i < s->hit_count; ++i) {
+      if (s->hits[i].action == ASSET) {
+        ++cards;
+        if (s->media[s->hits[i].index].audio)
+          has_wav = true;
+      }
+    }
+    if (cards != 1 || !has_wav)
+      return false;
+    /* Kategori filtresi: Sprites. */
+    return studio_test_click(s, FILTER, 1);
+  }
+  case 8: {
+    if (s->filter != 1)
+      return false;
+    for (int i = 0; i < s->hit_count; ++i)
+      if (s->hits[i].action == ASSET && s->media[s->hits[i].index].audio)
+        return false;
+    return studio_test_edit(s, ASSET_SEARCH, 0, "hero");
+  }
+  case 9: {
+    if (SDL_strcmp(s->asset_filter, "hero") != 0)
+      return false;
+    MtVec2 card_pt = {0};
+    int hero_idx = -1;
+    int cards = 0;
+    for (int i = 0; i < s->hit_count; ++i) {
+      if (s->hits[i].action == ASSET) {
+        ++cards;
+        hero_idx = s->hits[i].index;
+      }
+    }
+    if (cards != 1 || hero_idx < 0 ||
+        SDL_strcmp(s->media[hero_idx].path, "assets/chars/hero.png") != 0 ||
+        !studio_test_hit(s, ASSET, hero_idx, &card_pt))
+      return false;
+    const float d = SDL_GetWindowPixelDensity(s->window);
+    const MtRect vp = s->layout.viewport;
+    const MtVec2 drop_pt = {(vp.x + vp.width * 0.5f) / d,
+                            (vp.y + vp.height * 0.5f) / d};
+    return studio_test_drag(card_pt, drop_pt, SDL_BUTTON_LEFT);
+  }
+  case 10:
+    if (s->app.scene.count != 2 ||
+        SDL_strcmp(s->app.scene.nodes[1].asset, "assets/chars/hero.png") != 0)
+      return false;
+    return studio_test_click(s, ASSET_SEARCH_CLEAR, 0) &&
+           studio_test_click(s, FILTER, 4);
+  case 11: {
+    static const Action kAllAnim[8] = {
+        ANIM_ADD_PNG,          ANIM_BIND_PNG,    ANIM_NEXT_PNG,
+        ANIM_ADD_ATLAS,        ANIM_BIND_ATLAS,  ANIM_NEXT_ATLAS,
+        ANIM_NEXT_ATLAS_FRAME, ANIM_RELOAD_ATLAS};
+    if (s->filter != 4 || !check_no_overlap_for(s, kAllAnim, 8, 8))
+      return false;
+    return studio_test_click(s, ANIM_ADD_PNG, 0);
+  }
+  case 12: {
+    const StudioAnimClip *clip =
+        studio_anim_bank_find_const(&s->anim_bank, s->app.scene.nodes[1].id);
+    if (!clip || clip->count != 1)
+      return false;
+    if (!capture_studio_png(s, args[4]))
+      return false;
+    return studio_test_click(s, BOTTOM_TAB, 1);
+  }
+  case 13:
+    if (!s->show_log || !studio_test_hit(s, CONSOLE_VIEW, 0, NULL) ||
+        !studio_test_hit(s, FILTER, 3, NULL))
+      return false;
+    if (!capture_studio_png(s, args[5]))
+      return false;
+    return studio_test_click(s, FILTER, 3);
+  case 14:
+    if (!s->show_log || s->filter != 3)
+      return false;
+    printf("DRAWER_TEST_OK compact=%d size=%ux%u folders=%d grid_rows=%d "
+           "drag_added=1 anim_btns=8 console_ok=1 clipped=%d\n",
+           compact ? 1 : 0, s->app.width, s->app.height, s->folder_count,
+           grid_rows_seen, s->ui_clipped_count);
     fflush(stdout);
     return true;
   default:

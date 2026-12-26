@@ -2,8 +2,29 @@
 
 ## Yayımlanmamış
 
+- 2D editör alt paneli, Content Drawer, Console ve durum çubuğu Adım 3
+  kapsamında yeniden yapılandırıldı (#150): alt panel başlığında gerçek
+  iki sekme (`Content Drawer` | `Console`; `F7`/`F11` mevcut davranışı
+  korundu) kuruldu. `Content Drawer` 2 sütunlu düzene geçti: solda 6
+  kategori (`All`, `Sprites`, `Audio`, `Animations`, `Effects`, `Rules`)
+  ve gerçek klasör ağacı (`studio_refresh_folders`,
+  `studio_asset_in_folder`, daralt/genişlet ve kaydırma), sağda arama
+  kutusu ve düzenli çok satırlı kart ızgarası (kategori/klasör filtreleme,
+  kaydırma, seçim, WAV önizleme ve sürükle-bırak). `Animations` tüm PNG ve
+  Atlas düğmelerini `960×660` ve `1360×824` çözünürlüklerinde duyarlı
+  satır akışı ve iç kaydırmayla taşmasız sunar; `Effects` ve `Rules`
+  düzenleme işlevleri korundu. `Console` sekmesi `Output` ve tıklanabilir
+  `Diagnostics` (`DIAG_JUMP`) alt görünümlerini birleştirir. Sade
+  `Status Bar` solda bağlamsal ipucu/seçim, sağda fare/kamera koordinat
+  ve yakınlaştırma/ızgara özeti gösterir (alt yardımcı export düğmesi
+  yok). `mathot-editor` ve `mathot-player` hedeflerine `-Wformat=2`
+  eklendi, tüm biçim dizgeleri sabit string literal olarak doğrulandı;
+  gerçek kategori/klasör/arama/kart sürükle-bırak/Console testi ve iki
+  boyut ekran görüntüsü yolu (`--test-drawer`, `--test-drawer-compact`,
+  `scripts/studyo-cekmece.py`) eklendi.
+
 - 2D editör üst kabuğu, viewport katmanı ve yan panelleri Adım 2 kapsamında
-  yeniden yapılandırıldı (#149): ikinci `40 px` viewport üst şeridi
+  yeniden yapılandırıldı (`33c1e70`, CI `52023362263` `8/8`, #149): ikinci `40 px` viewport üst şeridi
   kaldırılarak ince `Menu Bar` (sağda aktif proje/sahne bağlamı) ve tek
   `33 px` `Toolbar` (solda dosya/proje, geri/ileri ve araçlar; ortada renk
   kodlu `Play`/`Pause`/`Stop`; sağda sahne geçişi, `Snap`/`Grid` ve

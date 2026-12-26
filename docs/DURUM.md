@@ -4,21 +4,21 @@
 
 ## Sıradaki iş
 
-[#149 · Profesyonel 2D editör arayüzü: menü, toolbar, viewport ve yan paneller](https://github.com/bigsidechannel/mathot/issues/149)
-Adım 2 yerel uygulaması ve şef kabul koşusu tamamlandı; CI bekliyor,
-`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır. Önceki faz `#148`
-(`a1cf303`, CI `52020243940` `8/8` geçti) uzak depoda kapatıldı; `#147`
-(`81d5e08`, CI `52016720604` `8/8`) ve `#146` (uygulama `2b5ac66`, biçim
-`7b1bd57`, son CI `51980151076` `8/8`) kapalıdır. Adım 3 kapsamı
-(`Content Drawer` ve alt panel yeniden yapılandırması) ayrı teslim
-olarak planlanır.
+Beklemede — [#150 Adım 3](https://github.com/bigsidechannel/mathot/issues/150)
+şef kabul koşusu tamamlandı. Uzak CI ve iş kapanışı ardından kullanıcı
+`1.43.0` küçük sürüm yayımına karar verir. `VERSION` `1.42.0`
+yayımlanmamış birikim olarak kalır.
+Önceki fazlar `#149` (`33c1e70`, CI `52023362263` `8/8` geçti), `#148`
+(`a1cf303`, CI `52020243940` `8/8`), `#147` (`81d5e08`, CI `52016720604`
+`8/8`) ve `#146` (uygulama `2b5ac66`, biçim `7b1bd57`, son CI
+`51980151076` `8/8`) uzak depoda kapalıdır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#148 tamamlandı (#145 kullanıcı
+ana takip olarak açıktır. #95, #97–#149 tamamlandı (#145 kullanıcı
 **Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141 `fd526ec` CI
-`51975432038` `8/8` geçti ve #141–#148 uzak depoda kapalı). Vizyon
+`51975432038` `8/8` geçti ve #141–#149 uzak depoda kapalı). Vizyon
 `c136794` CI `51976269777` `8/8` geçti ve senkron temiz. `#138`,
-`#141–#144`, `#146–#148` ve `#149` Adım 2 birikimi henüz yayımlanmadı;
+`#141–#144`, `#146–#150` birikimi henüz yayımlanmadı;
 sürüm [politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim
 olarak kalır.
 [`v1.42.0` GitHub
@@ -32,7 +32,72 @@ haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktı
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
 
+## Content Drawer, Console sekmesi, sade Status Bar ve görsel cila (Adım 3) · [#150](https://github.com/bigsidechannel/mathot/issues/150)
+
+27 Aralık 2026 kullanıcı onayıyla `#149` (`33c1e70`, CI `52023362263`
+`8/8`) üzerine Adım 3 kapsamında alt panel, 2 sütunlu Content Drawer,
+Console/Diagnostics erişimi, sade Status Bar ve son görsel cila uygulandı
+([view.c](../examples/studio/view.c), [editor.c](../examples/editor.c),
+[library.c](../examples/studio/library.c), [studio.h](../examples/studio/studio.h),
+[sim.c](../examples/studio/sim.c), [theme_test.c](../examples/studio/theme_test.c),
+[studyo-cekmece.py](../scripts/studyo-cekmece.py),
+[UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)):
+
+- **Alt panel gerçek iki sekme (`Content Drawer` | `Console`)**: Alt
+  panel başlık çubuğunda (`30 px`) `Content Drawer` (`BOTTOM_TAB, 0`) ve
+  `Console` (`BOTTOM_TAB, 1`) gerçek sekmeleri kuruldu; `F7` ve `F11`
+  mevcut görünürlük ve geçiş davranışları korundu. `Console` sekmesi
+  `Output` (`CONSOLE_VIEW, 0`, son 6 durum iletisi) ve `Diagnostics N`
+  (`FILTER, 3`, `DIAG_JUMP` atlaması) alt görünümlerini barındırır;
+  tanı uyarısı oluştuğunda otomatik açılır.
+- **2 sütunlu Content Drawer ve gerçek klasör ağacı**: Sol sütunda 6
+  kategori (`All`, `Sprites`, `Audio`, `Animations`, `Effects`, `Rules`)
+  ile gerçek proje/yerleşik klasör ağacı (`studio_refresh_folders`,
+  `studio_asset_in_folder`, `All Folders`, `assets/` alt klasörleri ve
+  `sprites/`, `FOLDER_TOGGLE` daralt/genişlet, `FOLDER_SELECT` filtre,
+  `FOLDER_SCROLL` + fare tekerleği) yer alır. Sağ sütunda arama kutusu
+  (`ASSET_SEARCH`/`ASSET_SEARCH_CLEAR`), bırakma ipucu, satır kaydırma ve
+  düzenli çok satırlı kart ızgarası (`1360×824`'te 6×2, `960×660`'da 4×2
+  kart; seçim, WAV önizleme ve viewport/Inspector'a sürükle-bırak)
+  sunulur.
+- **Duyarlı Animations / Effects / Rules düzeni**: `Animations` görünümünde
+  tüm 3 PNG ve 5 Atlas düğmesi duyarlı satır akışı (`FlowRow`) ve iç
+  kaydırma (`ANIM_SCROLL`) ile hem `960×660` hem `1360×824`'te çakışmasız
+  ve taşmasız erişilebilir; `Effects` ve `Rules` tüm düzenleme işlevlerini
+  sağ sütunda korur.
+- **Sade Status Bar ve görsel cila**: Eski alt panel kısayol düğmeleri
+  status bar'dan kaldırıldı; solda bağlamsal hover ipucu veya aktif seçim
+  + durum özeti, sağda fare dünya koordinatı (viewport içinde) veya kamera
+  konumu + `Zoom %` + `Grid` özeti gösterilir. Alt yardımcı dışa aktarım
+  düğmesi yoktur (`File`/`Tools` menülerinde). `mathot-editor` ve
+  `mathot-player` hedeflerine `-Wformat=2` eklendi ([CMakeLists.txt](../CMakeLists.txt)),
+  `sim.c` ve `editor.c` içindeki tüm format dizgeleri sabit string literal
+  olarak uyarısız doğrulandı; dar Outliner karo barı genişlik oranı
+  düzeltildi.
+- **Doğrulama (Fedora 45, NVIDIA GeForce RTX 5070 Laptop GPU, Vulkan
+  `1.4.357`, X11 + başsız Mutter 51.2 Wayland, sanal ses)**:
+  - Çekirdek CTest `44/44`, `tests/studio_display.py` `3/3` geçti;
+    `-Wformat=2` ile `mathot-editor` ve `mathot-player` sıfır uyarı.
+  - `--test-shell` / `--test-shell-compact` (`clipped=0`),
+    `--test-theme` / `--test-theme-compact` (`menus=5 bottom_tabs=2
+    cats=6 clipped=0 tokens_ok=1`),
+    `scripts/studyo-cekmece.py --shots-dir /tmp/mathot-150-shots`
+    (`DRAWER_TEST_OK compact=0/1 folders=5 grid_rows=2 drag_added=1
+    anim_btns=8 console_ok=1 clipped=0`, `DRAWER_ALL_OK shots_count=6`)
+    geçti. Şef iki boyuttaki dört ekran görüntüsünü (`drawer` iki boyut,
+    `drawer-anim` kompakt, `drawer-console` normal) önceki görsellerle
+    karşılaştırdı; alt sekmeler, hizalama ve kartlar okunaklı.
+  - Wayland `scripts/studyo-raf.py` (4/4: `1×`/`2×` × `1360×824`/`960×660`,
+    `tabs=2 cats=6 overlap=0`), `scripts/studyo-erisim.py` (`1×`/`2×`) ve
+    X11 üzerinde `studyo-{varlik-arama,tani,kurallar,anim,efekt,duzen,eslik,panel,koruma,prefab-ui,paketle-editor,atlas-anim,sprite-anim}.py`
+    (13/13; oyuncu eşliği `viewport=850x568 state_diff=0 PAE=257`) geçti.
+  - `clang-format --dry-run --Werror` temiz; fiziksel Windows GPU/hoparlör
+    sınanmadı. 1.x C23 API korundu, `VERSION` `1.42.0` yayımlanmamış
+    birikim olarak kalır (kullanıcı kararı olmadan `1.43.0` yapılmaz).
+
 ## Menü, tek Toolbar, Viewport kapsülü ve Outliner/Inspector (Adım 2) · [#149](https://github.com/bigsidechannel/mathot/issues/149)
+
+`#149` (`33c1e70`, CI `52023362263` `8/8` geçti) uzak depoda kapatıldı.
 
 27 Aralık 2026 kullanıcı onayıyla `#148` (`a1cf303`, CI `52020243940`
 `8/8`) üzerine Adım 2 kapsamında üst kabuk, viewport katmanı, Outliner

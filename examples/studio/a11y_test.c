@@ -148,13 +148,21 @@ static bool check_shelf_no_overlap(const Studio *s) {
   MtRect shelf[64];
   int shelf_n = 0;
   int tab_count = 0;
+  int cat_count = 0;
+  int folder_count = 0;
   for (int i = 0; i < s->hit_count; ++i) {
     const Action act = s->hits[i].action;
-    if (act != FILTER && act != BROWSER_PREV && act != BROWSER_NEXT &&
-        act != ASSET && act != ASSET_SEARCH && act != ASSET_SEARCH_CLEAR)
+    if (act != BOTTOM_TAB && act != FILTER && act != FOLDER_SELECT &&
+        act != FOLDER_TOGGLE && act != FOLDER_SCROLL && act != BROWSER_PREV &&
+        act != BROWSER_NEXT && act != ASSET && act != ASSET_SEARCH &&
+        act != ASSET_SEARCH_CLEAR)
       continue;
-    if (act == FILTER)
+    if (act == BOTTOM_TAB)
       ++tab_count;
+    if (act == FILTER)
+      ++cat_count;
+    if (act == FOLDER_SELECT)
+      ++folder_count;
     const MtRect r = s->hits[i].area;
     if (rects_overlap(r, hint))
       return false;
@@ -164,7 +172,8 @@ static bool check_shelf_no_overlap(const Studio *s) {
     if (shelf_n < 64)
       shelf[shelf_n++] = r;
   }
-  return tab_count == 7 && check_hits_in_bounds(s);
+  return tab_count == 2 && cat_count == 6 && folder_count >= 1 &&
+         check_hits_in_bounds(s);
 }
 
 bool studio_check_shelf(Studio *s, int step, int scale, char **args) {
@@ -205,8 +214,8 @@ bool studio_check_shelf(Studio *s, int step, int scale, char **args) {
   if (step == 4) {
     if (s->filter != 0 || !check_shelf_no_overlap(s))
       return false;
-    printf("shelf_ok scale=%d size=%ux%u hint=%.0f,%.0f,%.0fx%.0f tabs=7 "
-           "overlap=0\n",
+    printf("shelf_ok scale=%d size=%ux%u hint=%.0f,%.0f,%.0fx%.0f tabs=2 "
+           "cats=6 overlap=0\n",
            scale, s->app.width, s->app.height, (double)s->browser_hint_rect.x,
            (double)s->browser_hint_rect.y, (double)s->browser_hint_rect.width,
            (double)s->browser_hint_rect.height);

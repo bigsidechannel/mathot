@@ -1,6 +1,22 @@
 # Tekrarı önleme
 
 
+## `-Wformat=2` sabit biçim dizgeleri ve Content Drawer ağaç düzeni · #150
+
+`mathot-editor` ve `mathot-player` hedeflerine `-Wformat=2` eklendiğinde
+[sim.c](../examples/studio/sim.c) içindeki `resolve_runtime_scene_path`
+biçim dizgesi dizisi (`fmts[i]`) `-Wformat-nonliteral` uyarısı üretti ve
+[editor.c](../examples/editor.c) içindeki koşullu biçim dizgesi sabit
+literal biçimine çevrildi. Ayrıca 2 sütunlu Content Drawer klasör
+ağacında `FOLDER_TOGGLE` tıklama kutusu `FOLDER_SELECT` kutusunun içine
+bindiğinde çakışma denetimi (`studyo-raf.py`) bunu örtüşme sayabilirdi;
+`FOLDER_TOGGLE` ve `FOLDER_SELECT` kutuları yatay olarak ayrıldı ve sol
+sütun yüksekliği varsayılan `172 px` alt panelde 3 tam klasör satırı
+gösterecek biçimde dengelendi. Regresyon kontrolü: `-Wformat=2` ile
+uyarısız derleme, `44/44` CTest, iki boyutta
+`scripts/studyo-cekmece.py`, `--test-theme`/`--test-theme-compact` ve
+Wayland `scripts/studyo-raf.py` (`overlap=0`).
+
 ## Inspector sayaç biçimi · #149
 
 Copy etiketi 1 px tolerans yüzünden kesildi. Katı metin ölçümü ve

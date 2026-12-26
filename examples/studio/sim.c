@@ -2177,10 +2177,16 @@ static bool resolve_runtime_scene_path(const Studio *s, const char *payload,
       SDL_strcmp(payload, "restart") == 0 || SDL_strstr(payload, "..") ||
       payload[0] == '/' || payload[0] == '\\' || SDL_strchr(payload, ':'))
     return false;
-  const char *fmts[3] = {"%s/%s", "%s/scenes/%s", "%s/scenes/%s.mtscene"};
   for (int i = 0; i < 3; ++i) {
-    if (SDL_snprintf(out, cap, fmts[i], s->project_dir, payload) < (int)cap &&
-        SDL_GetPathInfo(out, NULL))
+    int n = -1;
+    if (i == 0)
+      n = SDL_snprintf(out, cap, "%s/%s", s->project_dir, payload);
+    else if (i == 1)
+      n = SDL_snprintf(out, cap, "%s/scenes/%s", s->project_dir, payload);
+    else
+      n = SDL_snprintf(out, cap, "%s/scenes/%s.mtscene", s->project_dir,
+                       payload);
+    if (n >= 0 && n < (int)cap && SDL_GetPathInfo(out, NULL))
       return true;
   }
   return false;

@@ -181,6 +181,8 @@ static void add_file(Studio *s, const char *file, const char *src) {
     studio_status(s, "Asset added to assets folder.");
   }
   s->media[s->count++] = m;
+  if (src)
+    studio_refresh_folders(s);
 }
 
 void studio_import(Studio *s, const char *path) {
@@ -276,6 +278,184 @@ static void scan_assets_dir(Studio *s, const char *root, const char *sub,
   (void)SDL_EnumerateDirectory(dir, scan_assets_cb, &ctx);
 }
 
+typedef struct {
+  char paths[STUDIO_FOLDERS_MAX][MT_SCENE_ASSET_PATH_MAX];
+  int count;
+} FolderSet;
+
+static void folder_set_add(FolderSet *set, const char *path) {
+  if (!set || !path || !path[0] || set->count >= STUDIO_FOLDERS_MAX)
+    return;
+  for (int i = 0; i < set->count; ++i)
+    if (SDL_strcmp(set->paths[i], path) == 0)
+      return;
+  SDL_strlcpy(set->paths[set->count++], path, sizeof(set->paths[0]));
+}
+
+static void folder_set_add_ancestors(FolderSet *set, const char *rel_file) {
+  if (!rel_file || !rel_file[0])
+    return;
+  char buf[MT_SCENE_ASSET_PATH_MAX];
+  SDL_strlcpy(buf, rel_file, sizeof(buf));
+  for (char *p = buf; *p; ++p) {
+    if (*p == '/') {
+      *p = '\0';
+      folder_set_add(set, buf);
+      *p = '/';
+    }
+  }
+}
+
+typedef struct {
+  FolderSet *set;
+  const char *sub;
+  int depth;
+} FolderScanCtx;
+
+static void scan_dirs_only(FolderSet *set, const char *root, const char *sub,
+                           int depth);
+
+static SDL_EnumerationResult SDLCALL scan_dirs_cb(void *userdata,
+                                                  const char *dirname,
+                                                  const char *fname) {
+  FolderScanCtx *ctx = (FolderScanCtx *)userdata;
+  if (ctx->set->count >= STUDIO_FOLDERS_MAX)
+    return SDL_ENUM_SUCCESS;
+  if (SDL_strcmp(fname, ".") == 0 || SDL_strcmp(fname, "..") == 0)
+    return SDL_ENUM_CONTINUE;
+  char full[1280], rel[MT_SCENE_ASSET_PATH_MAX];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", dirname, fname) >=
+      (int)sizeof(full))
+    return SDL_ENUM_CONTINUE;
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(full, &info) || info.type != SDL_PATHTYPE_DIRECTORY)
+    return SDL_ENUM_CONTINUE;
+  if (ctx->sub[0]) {
+    if (SDL_snprintf(rel, sizeof(rel), "%s/%s", ctx->sub, fname) >=
+        (int)sizeof(rel))
+      return SDL_ENUM_CONTINUE;
+  } else {
+    if (SDL_snprintf(rel, sizeof(rel), "assets/%s", fname) >= (int)sizeof(rel))
+      return SDL_ENUM_CONTINUE;
+  }
+  folder_set_add(ctx->set, rel);
+  if (ctx->depth < 4)
+    scan_dirs_only(ctx->set, full, rel, ctx->depth + 1);
+  return SDL_ENUM_CONTINUE;
+}
+
+static void scan_dirs_only(FolderSet *set, const char *root, const char *sub,
+                           int depth) {
+  FolderScanCtx ctx = {.set = set, .sub = sub, .depth = depth};
+  (void)SDL_EnumerateDirectory(root, scan_dirs_cb, &ctx);
+}
+
+static bool folder_parent_path(const char *path, char *out, size_t cap) {
+  const char *slash = SDL_strrchr(path, '/');
+  if (!slash || slash == path)
+    return false;
+  const size_t n = (size_t)(slash - path);
+  if (n >= cap)
+    return false;
+  SDL_memcpy(out, path, n);
+  out[n] = '\0';
+  return true;
+}
+
+static void folder_append_tree(
+    Studio *s, const FolderSet *set, const char *parent_path, int parent_idx,
+    int depth,
+    const char collapsed_prev[STUDIO_FOLDERS_MAX][MT_SCENE_ASSET_PATH_MAX],
+    int collapsed_n) {
+  int matches[STUDIO_FOLDERS_MAX];
+  int mcount = 0;
+  for (int i = 0; i < set->count; ++i) {
+    char pbuf[MT_SCENE_ASSET_PATH_MAX] = "";
+    const bool has_p = folder_parent_path(set->paths[i], pbuf, sizeof(pbuf));
+    const bool match = parent_path[0] == '\0'
+                           ? !has_p
+                           : (has_p && SDL_strcmp(pbuf, parent_path) == 0);
+    if (match)
+      matches[mcount++] = i;
+  }
+  for (int i = 0; i < mcount; ++i) {
+    for (int j = i + 1; j < mcount; ++j) {
+      if (SDL_strcasecmp(set->paths[matches[i]], set->paths[matches[j]]) > 0) {
+        const int tmp = matches[i];
+        matches[i] = matches[j];
+        matches[j] = tmp;
+      }
+    }
+  }
+  for (int m = 0; m < mcount && s->folder_count < STUDIO_FOLDERS_MAX; ++m) {
+    const char *p = set->paths[matches[m]];
+    const int idx = s->folder_count++;
+    StudioFolder *f = &s->folders[idx];
+    SDL_memset(f, 0, sizeof(*f));
+    SDL_strlcpy(f->path, p, sizeof(f->path));
+    const char *slash = SDL_strrchr(p, '/');
+    SDL_strlcpy(f->name, slash ? slash + 1 : p, sizeof(f->name));
+    f->depth = depth;
+    f->parent = parent_idx;
+    if (parent_idx >= 0)
+      s->folders[parent_idx].has_children = true;
+    for (int c = 0; c < collapsed_n; ++c) {
+      if (SDL_strcmp(collapsed_prev[c], p) == 0) {
+        f->collapsed = true;
+        break;
+      }
+    }
+    if (depth < 4)
+      folder_append_tree(s, set, p, idx, depth + 1, collapsed_prev,
+                         collapsed_n);
+  }
+}
+
+bool studio_asset_in_folder(const char *asset_path, const char *folder_path) {
+  if (!folder_path || !folder_path[0])
+    return true;
+  if (!asset_path || !asset_path[0])
+    return false;
+  const size_t flen = SDL_strlen(folder_path);
+  return SDL_strncmp(asset_path, folder_path, flen) == 0 &&
+         asset_path[flen] == '/';
+}
+
+void studio_refresh_folders(Studio *s) {
+  if (!s)
+    return;
+  char prev_collapsed[STUDIO_FOLDERS_MAX][MT_SCENE_ASSET_PATH_MAX];
+  int prev_n = 0;
+  for (int i = 0; i < s->folder_count && prev_n < STUDIO_FOLDERS_MAX; ++i) {
+    if (s->folders[i].collapsed)
+      SDL_strlcpy(prev_collapsed[prev_n++], s->folders[i].path,
+                  sizeof(prev_collapsed[0]));
+  }
+  FolderSet set = {0};
+  for (int i = 0; i < s->count; ++i)
+    folder_set_add_ancestors(&set, s->media[i].path);
+  char dir[1280];
+  SDL_PathInfo info;
+  if (full_path(s, "assets", dir, sizeof(dir)) && SDL_GetPathInfo(dir, &info) &&
+      info.type == SDL_PATHTYPE_DIRECTORY) {
+    folder_set_add(&set, "assets");
+    scan_dirs_only(&set, dir, "", 1);
+  }
+  s->folder_count = 0;
+  folder_append_tree(s, &set, "", -1, 0, prev_collapsed, prev_n);
+  if (s->asset_folder[0]) {
+    bool exists = false;
+    for (int i = 0; i < s->folder_count; ++i) {
+      if (SDL_strcmp(s->folders[i].path, s->asset_folder) == 0) {
+        exists = true;
+        break;
+      }
+    }
+    if (!exists)
+      s->asset_folder[0] = '\0';
+  }
+}
+
 void studio_reload_assets(Studio *s) {
   if (!s)
     return;
@@ -293,6 +473,7 @@ void studio_reload_assets(Studio *s) {
   if (full_path(s, "assets", dir, sizeof(dir)))
     scan_assets_dir(s, dir, "", 0);
   studio_atlases_reload(s);
+  studio_refresh_folders(s);
 }
 
 bool studio_load(Studio *s) {

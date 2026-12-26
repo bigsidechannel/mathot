@@ -175,7 +175,7 @@ ve aşamalı uygulama) seçildi:
   (`studio_anim_resolve_node`, `studio_anim_format_trace_line`) uygular;
   `81d5e08` ve CI `52016720604` (`8/8`) ile kapatıldı.
 
-## 2D editör merkezi tasarım sistemi ve kabuk yapısı · #148 / #149
+## 2D editör merkezi tasarım sistemi ve kabuk yapısı · #148 / #149 / #150
 
 27 Aralık 2026 kullanıcı onayıyla
 [#148](https://github.com/bigsidechannel/mathot/issues/148) Adım 1
@@ -186,17 +186,27 @@ renk, boşluk, köşe yarıçapı, ikon ve durum tokenları
 C23 yapısında toplandı; kurallar ve terim sözlüğü
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md) dosyasında belgelendi.
 [#149](https://github.com/bigsidechannel/mathot/issues/149) Adım 2
-kapsamında `studio_apply_layout` ([sim.c](../examples/studio/sim.c))
-ikinci `40 px` viewport üst şeridini kaldırarak viewport'u doğrudan tek
-`Toolbar` altından başlatır; `viewport_pick` ([editor.c](../examples/editor.c))
-tuval seçimini etkin `s->layout.viewport` üzerinden `mt_editor_scene_pick`
-ile yapar. [view.c](../examples/studio/view.c) ince `Menu Bar`, tek
-`Toolbar`, viewport üstünde tek satır yarı saydam yüzer kapsül
+(`33c1e70`, CI `52023362263` `8/8`) kapsamında `studio_apply_layout`
+([sim.c](../examples/studio/sim.c)) ikinci `40 px` viewport üst şeridini
+kaldırarak viewport'u doğrudan tek `Toolbar` altından başlatır;
+`viewport_pick` ([editor.c](../examples/editor.c)) tuval seçimini etkin
+`s->layout.viewport` üzerinden `mt_editor_scene_pick` ile yapar.
+[#150](https://github.com/bigsidechannel/mathot/issues/150) Adım 3
+kapsamında alt panel gerçek iki sekmeye (`Content Drawer` | `Console`)
+ayrıldı; [library.c](../examples/studio/library.c) içindeki
+`studio_refresh_folders` / `studio_asset_in_folder` ile gerçek proje ve
+yerleşik klasör ağacı (`StudioFolder`) oluşturuldu.
+[view.c](../examples/studio/view.c) ince `Menu Bar`, tek `Toolbar`,
+viewport üstünde tek satır yarı saydam yüzer kapsül
 (`Speed`/`Zoom`/`Gizmo`/`Grid`), gerçek ağaçlı `Outliner` (`TREE_TOGGLE`,
-arama, kilit/görünürlük) ve 4 açılır kapanır kaydırılabilir kartlı
-`Inspector` (`Transform`, `Sprite`, `Animation`, `Rules`) çizer;
-`Export Manifest` ve `Package Game` `File`/`Tools` menülerine taşındı,
-`Content Drawer` Adım 3 için korundu. Oyun sahnesi çizimi,
+arama, kilit/görünürlük), 4 açılır kapanır kaydırılabilir kartlı
+`Inspector` (`Transform`, `Sprite`, `Animation`, `Rules`), 2 sütunlu
+`Content Drawer` (sol 6 kategori + gerçek klasör ağacı, sağ arama ve
+düzenli çok satırlı kart ızgarası, duyarlı `Animations`/`Effects`/`Rules`),
+`Console` (`Output` + `Diagnostics`) ve sade `Status Bar` (bağlamsal
+ipucu/seçim ve kamera/fare koordinat özeti) çizer. `Export Manifest` ve
+`Package Game` `File`/`Tools` menülerindedir; `mathot-editor` ve
+`mathot-player` `-Wformat=2` ile derlenir. Oyun sahnesi çizimi,
 [mathot-player](../examples/player.c) piksel eşliği ve 1.x C23 genel API
 sözleşmesi etkilenmez.
 

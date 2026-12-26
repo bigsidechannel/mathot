@@ -1269,11 +1269,12 @@ Fedora 45 Linux üzerinde geçti (`consent=enforced`, `pii=redacted`,
 `mismatch=2`, `div=(step=4,node=1)`, `minimal_steps=5`). Windows
 sınanmadı.
 
-## Obsidian Dark tasarım sistemi ve Adım 2 kabuk/panel yapısı (#148 / #149)
+## Obsidian Dark tasarım sistemi, kabuk ve Content Drawer (#148 / #149 / #150)
 
 Editör arayüzü tek merkezi `StudioTheme` yapısını ([theme.h](theme.h),
 [theme.c](theme.c), [UI_TASARIM_SISTEMI.md](../../docs/UI_TASARIM_SISTEMI.md))
-kullanır. `#149` Adım 2 ile çift üst şerit kaldırıldı:
+kullanır. `#149` Adım 2 (`33c1e70`, CI `52023362263` `8/8`) ile çift üst
+şerit kaldırıldı; `#150` Adım 3 ile alt panel ve durum çubuğu tamamlandı:
 
 - **İnce Menu Bar + tek Toolbar**: Solda `Save`, `New`, `Open`,
   `Undo`/`Redo`, `Select`/`Tile`/`Collision` ve `Object`; ortada renk kodlu
@@ -1288,10 +1289,24 @@ kullanır. `#149` Adım 2 ile çift üst şerit kaldırıldı:
   kapanır kart (`Transform`, `Sprite`, `Animation`, `Rules`), eksen
   renkleri (`X` kırmızı, `Y` yeşil, `Rotation` mavi) ve dar/takaslı
   paneller için dikey kaydırma (`INSPECTOR_SCROLL` + fare tekerleği) içerir.
+- **Alt panel (`Content Drawer` | `Console`) ve sade Status Bar**: Alt
+  panel başlığında gerçek iki sekme (`Content Drawer` ve `Console`; `F11`
+  ve `F7` mevcut davranışı korur) yer alır. `Content Drawer` 2 sütunludur:
+  solda 6 kategori (`All`, `Sprites`, `Audio`, `Animations`, `Effects`,
+  `Rules`) ve gerçek proje/yerleşik klasör ağacı (`All Folders`, `assets/`
+  alt klasörleri, `sprites/`, daraltma/genişletme ve kaydırma), sağda
+  arama kutusu ve düzenli çok satırlı kart ızgarası (kategori/klasör
+  filtreleme, kaydırma, seçim, WAV önizleme ve sürükle-bırak). `Animations`
+  tüm PNG/Atlas düğmelerini iki boyutta da (`1360×824` ve `960×660`)
+  duyarlı akış ve iç kaydırmayla çakışmasız sunar. `Console` sekmesi
+  `Output` ve `Diagnostics` (`DIAG_JUMP`) görünümlerini birleştirir.
+  Sade `Status Bar` solda bağlamsal ipucu/seçim, sağda kamera/fare
+  koordinat ve yakınlaştırma/ızgara özetini gösterir.
 
 ```sh
 ./build-gpu/mathot-editor --test-shell
 ./build-gpu/mathot-editor --test-shell-compact
 ./build-gpu/mathot-editor --test-theme
 ./build-gpu/mathot-editor --test-theme-compact
+python3 scripts/studyo-cekmece.py build-gpu/mathot-editor --shots-dir /tmp/mathot-150-shots
 ```

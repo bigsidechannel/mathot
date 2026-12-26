@@ -20,8 +20,19 @@ enum {
   STUDIO_ANIM_CLIPS_MAX = 16,
   STUDIO_ANIM_CLIP_MAX_FRAMES = 16,
   STUDIO_ATLAS_MAX = 16,
-  STUDIO_ATLAS_MAX_FRAMES = 256
+  STUDIO_ATLAS_MAX_FRAMES = 256,
+  STUDIO_FOLDERS_MAX = 32
 };
+
+/** @brief Content Drawer sol klasör ağacı düğümü. */
+typedef struct {
+  char path[MT_SCENE_ASSET_PATH_MAX];
+  char name[64];
+  int depth;
+  int parent;
+  bool has_children;
+  bool collapsed;
+} StudioFolder;
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
@@ -273,7 +284,13 @@ typedef enum {
   TREE_TOGGLE,
   INSPECTOR_CARD,
   INSPECTOR_SCROLL,
-  INSPECTOR_ANIM_EDIT
+  INSPECTOR_ANIM_EDIT,
+  BOTTOM_TAB,
+  CONSOLE_VIEW,
+  FOLDER_SELECT,
+  FOLDER_TOGGLE,
+  FOLDER_SCROLL,
+  ANIM_SCROLL
 } Action;
 
 typedef struct {
@@ -332,6 +349,12 @@ typedef struct {
   bool searching_tree;
   char asset_filter[64];
   bool searching_assets;
+  char asset_folder[MT_SCENE_ASSET_PATH_MAX];
+  StudioFolder folders[STUDIO_FOLDERS_MAX];
+  int folder_count;
+  int folder_scroll;
+  int drawer_grid_cols;
+  int anim_scroll;
   MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
   int advances[3][GLYPHS];
   Media media[LIB_MAX];
@@ -427,6 +450,20 @@ typedef struct {
 
 bool studio_load(Studio *s);
 void studio_reload_assets(Studio *s);
+/**
+ * @brief Content Drawer klasör ağacını yüklü varlıklar ve proje dizininden
+ *        yeniler; önceki daraltma durumlarını korur.
+ * @param s Aktif stüdyo durumu.
+ */
+void studio_refresh_folders(Studio *s);
+/**
+ * @brief Bir varlık göreli yolunun verilen klasör (veya alt klasörleri)
+ *        içinde olup olmadığını sınar.
+ * @param asset_path Varlık göreli yolu (örn. "assets/a/hero.png").
+ * @param folder_path Klasör göreli yolu (boşsa tüm varlıklar eşleşir).
+ * @return Varlık ilgili klasör altındaysa true, aksi halde false.
+ */
+bool studio_asset_in_folder(const char *asset_path, const char *folder_path);
 void studio_unload(Studio *s);
 int studio_glyph(Uint32 ch);
 Media *studio_find(Studio *s, const char *path);
@@ -855,12 +892,25 @@ bool studio_check_grid_step(Studio *s, int step);
  */
 bool studio_check_shell(Studio *s, int step, bool compact);
 /**
- * @brief Merkezi Obsidian Dark tema tokenlarını, 5 üst menüyü, 7 sekmeyi,
- * odak/devre dışı/taşıma durumlarını ve taşmasız metin çizimini sınar.
+ * @brief Merkezi Obsidian Dark tema tokenlarını, 5 üst menüyü, 2 alt sekmeyi,
+ * 6 Content Drawer kategorisini, klasör ağacını, Console/Diagnostics görünümünü
+ * ve taşmasız metin çizimini sınar.
  * @param s Aktif stüdyo durumu.
  * @param step Mevcut test karesi adımı.
  * @param compact Kompakt pencere modunun etkin olup olmadığı.
  * @return Adım başarılıysa true, aksi halde false.
  */
 bool studio_check_theme(Studio *s, int step, bool compact);
+/**
+ * @brief Content Drawer kategori/klasör ağacı, arama, çok satırlı kart
+ * sürükle-bırak, Animations/Atlas ve Console sekmesi ile ekran görüntüsü
+ * üretimini sınar (#150 Adım 3).
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param compact Kompakt pencere modunun etkin olup olmadığı.
+ * @param args Komut satırı argümanları (proje, png, wav ve opsiyonel PNG
+ *             ekran görüntüsü yolları).
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_drawer(Studio *s, int step, bool compact, char **args);
 #endif

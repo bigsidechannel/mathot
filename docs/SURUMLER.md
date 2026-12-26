@@ -36,24 +36,26 @@ Sürüm `1.42.0` yayımlanmamış birikim olarak kalır: `#141` (`fd526ec`,
 CI `51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar),
 `#145` (`feddf3e`), `#146` (uygulama `2b5ac66`, biçim `7b1bd57`, son CI
 `51980151076` `8/8` geçti), `#147` (`81d5e08`, CI `52016720604` `8/8`
-geçti) ve `#148` (`a1cf303`, CI `52020243940` `8/8` geçti) uzak depoda
-kapatıldı. `#96` ve
-[`#149`](https://github.com/bigsidechannel/mathot/issues/149) açıktır;
-`#149` Adım 2 (ince menü, tek araç çubuğu, viewport yüzer kapsülü,
-Outliner ağacı, açılır kapanır kartlı Inspector ve `File`/`Tools`
-menülerine taşınan dışa aktarım,
+geçti), `#148` (`a1cf303`, CI `52020243940` `8/8` geçti) ve `#149`
+(`33c1e70`, CI `52023362263` `8/8` geçti) uzak depoda kapatıldı. `#96` ve
+[`#150`](https://github.com/bigsidechannel/mathot/issues/150) açıktır;
+`#150` Adım 3 (gerçek 2 sekmeli `Content Drawer` | `Console` alt paneli,
+sol 6 kategori + gerçek klasör ağacı, sağ arama ve çok satırlı kart
+ızgarası, duyarlı animasyon/atlas düğmeleri, sade durum çubuğu ve
+`-Wformat=2` görsel/biçim cilası,
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)) yerel uygulaması
-tamamlandı, geniş kabul doğrulaması şef tarafından yapılacaktır. `#138`,
-`#141–#144`, `#146–#148` ve `#149` Adım 2 birikimi `CHANGELOG.md`
-içinde **Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik
-ayrı sürüm gerektirmediği, `#149` henüz tamamlanıp CI'dan geçmediği ve
-1.x C23 sözleşmesini bozan hiçbir değişiklik olmadığı için bu adımda
-`VERSION` `1.42.0` olarak korundu; birikim yayımlandığında en yüksek
-etkili değişiklik geriye uyumlu yeni 2D editör/animasyon özellikleri
-olduğundan 1.x politikasına göre orta sürüm (`1.43.0`) artışı gerekir.
-Fiziksel Windows GPU/hoparlör sınanmadı; 1.x C23 API İngilizce, Doxygen
-Türkçe korunur. 26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`, CI
-`51976269777` `8/8`, senkron temiz),
-[`#145`](https://github.com/bigsidechannel/mathot/issues/145) Seçenek 3
-onayı / `#146`–`#147` faz ayrımı ile 27 Aralık 2026 `#148`–`#149`
-Obsidian Dark tasarım sistemi ve kabuk kararları belgelenmiştir.
+tamamlandı; şef kabul doğrulaması ve CI beklenmektedir. `#138`,
+`#141–#144` ve `#146–#150` birikimi `CHANGELOG.md` içinde
+**Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
+sürüm gerektirmediği, `#150` henüz CI'dan geçmediği, kullanıcı onayı
+olmadan `1.43.0` artışı yapılmayacağı ve 1.x C23 sözleşmesini bozan
+hiçbir değişiklik olmadığı için bu adımda `VERSION` `1.42.0` olarak
+korundu; birikim yayımlandığında en yüksek etkili değişiklik geriye
+uyumlu yeni 2D editör/animasyon özellikleri olduğundan 1.x politikasına
+göre orta sürüm (`1.43.0`) artışı gerekir. Fiziksel Windows GPU/hoparlör
+sınanmadı; 1.x C23 API İngilizce, Doxygen Türkçe korunur. 26 Aralık 2026
+[vizyon kararı](VIZYON.md) (`c136794`, CI `51976269777` `8/8`, senkron
+temiz), [`#145`](https://github.com/bigsidechannel/mathot/issues/145)
+Seçenek 3 onayı / `#146`–`#147` faz ayrımı ile 27 Aralık 2026
+`#148`–`#150` Obsidian Dark tasarım sistemi ve profesyonel 2D editör
+arayüz kararları belgelenmiştir.
