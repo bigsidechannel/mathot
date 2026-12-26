@@ -4,12 +4,23 @@
 
 ## Sıradaki iş
 
-[#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
+[#145 2D sprite animasyon nesne ve kare kaynağı seçimi](https://github.com/bigsidechannel/mathot/issues/145) (`enhancement`, Plan 4 milestone 23; `#48`/`#76`/`#141` tamamlandı)
 
-#95, #97–#144 tamamlandı (#141 `fd526ec` CI `51975432038` `8/8` geçti
-— ASan HTTP indirme hatası sonrası tekrar — ve #141–#144 uzak depoda
-kapalı). `#138` ve `#141–#144` birikimi henüz yayımlanmadı; sürüm
-yalnız belge kararıyla `1.42.0` kalır. [`v1.42.0` GitHub
+Kullanıcı kararı bekleniyor; seçim olmadan uygulama yok. Seçenekler
+`#145` içinde (PNG kaynak / atlas kararlı kimlik / ikisini destekleyen
+ortak model); mevcut eski biçim ve 1.x C23 API korunmalı. Kanıt:
+[sim.c](../examples/studio/sim.c) (`268-324` yalnız mode/index/süre;
+`1616-1635` ortak adım animasyon ilerletmez),
+[player.c](../examples/player.c) (`77-78` yükler, `119-123` adımlar ve
+çizer) ve [view.c](../examples/studio/view.c) (`190-198` durağan doku).
+
+[#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
+ana takip olarak açıktır. #95, #97–#144 tamamlandı (#141 `fd526ec` CI
+`51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar —
+ve #141–#144 uzak depoda kapalı). Vizyon `c136794` CI `51976269777`
+`8/8` geçti ve senkron temiz. `#138` ve `#141–#144` birikimi henüz
+yayımlanmadı; sürüm yalnız belge/devir kararıyla `1.42.0` kalır.
+[`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. 26 Aralık 2026 [vizyon kararıyla](VIZYON.md)
 Mathot profesyonel, hızlı ve eksiksiz bir 2D oyun üretim ortamı olmayı

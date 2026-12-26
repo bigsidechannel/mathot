@@ -35,5 +35,6 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 Sürüm `1.42.0` kalır: `#141` (`fd526ec`, CI `51975432038` `8/8` geçti
 — ASan HTTP indirme hatası sonrası tekrar) kapatıldı; `#138` ve
 `#141–#144` birikimi `CHANGELOG.md` içinde **Yayımlanmamış** altındadır.
-26 Aralık 2026 [vizyon kararı](VIZYON.md) yalnız belge değişikliğidir ve
-sürüm artışı gerektirmez.
+26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`, CI `51976269777`
+`8/8`, senkron temiz) ve [`#145`](https://github.com/bigsidechannel/mathot/issues/145)
+devir/karar kaydı yalnız belgedir ve sürüm artışı gerektirmez.
