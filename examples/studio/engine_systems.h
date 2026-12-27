@@ -224,4 +224,194 @@ bool studio_audio_mixer_save(const StudioAudioMixer *mx,
                              const char *scene_path);
 int studio_audio_mixer_load(StudioAudioMixer *mx, const char *scene_path);
 
+/* =========================================================================
+ * Stage 12: Advanced 2D Camera, Pixel-Perfect & Parallax (.camera)
+ * ========================================================================= */
+
+enum { STUDIO_PARALLAX_MAX = 8 };
+
+typedef struct {
+  char name[32];
+  char asset_path[128];
+  float scroll_x;
+  float scroll_y;
+  bool repeat_x;
+  bool repeat_y;
+  int z_order;
+} StudioParallaxLayer;
+
+typedef struct {
+  MtVec2 pos;
+  float zoom;
+  uint32_t follow_node_id;
+  float damping;
+  MtVec2 deadzone;
+  bool use_bounds;
+  float min_x, min_y, max_x, max_y;
+  bool pixel_perfect;
+  int base_width;
+  int base_height;
+  float shake_trauma;
+  float shake_decay;
+  float shake_max_offset;
+  uint32_t shake_seed;
+  MtVec2 shake_offset;
+  StudioParallaxLayer parallax[STUDIO_PARALLAX_MAX];
+  int parallax_count;
+} StudioCamera2D;
+
+void studio_camera2d_init(StudioCamera2D *c);
+void studio_camera2d_add_trauma(StudioCamera2D *c, float amount);
+void studio_camera2d_step(StudioCamera2D *c, MtVec2 target_pos, bool has_target,
+                          float dt);
+int studio_camera2d_integer_scale(int view_w, int view_h, int base_w,
+                                  int base_h);
+MtVec2 studio_camera2d_render_pos(const StudioCamera2D *c,
+                                  float pixels_per_unit);
+MtVec2 studio_camera2d_parallax_offset(const StudioCamera2D *c, int layer_idx);
+int studio_camera2d_add_parallax(StudioCamera2D *c, StudioParallaxLayer layer);
+uint64_t studio_camera2d_hash(const StudioCamera2D *c, uint64_t seed);
+bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path);
+int studio_camera2d_load(StudioCamera2D *c, const char *scene_path);
+
+/* =========================================================================
+ * Stage 13: Auto-Tiling, Chunk Culling & 2D Platformer/Top-Down Physics
+ * ========================================================================= */
+
+typedef struct {
+  int cx0, cy0, cx1, cy1;
+  int visible_chunks;
+} StudioChunkRange;
+
+typedef enum {
+  STUDIO_PMAT_DEFAULT = 0,
+  STUDIO_PMAT_ICE = 1,
+  STUDIO_PMAT_BOUNCY = 2,
+  STUDIO_PMAT_STICKY = 3
+} StudioPhysMaterialKind;
+
+typedef struct {
+  StudioPhysMaterialKind kind;
+  float friction;
+  float restitution;
+} StudioPhysMaterial;
+
+typedef struct {
+  MtVec2 pos;
+  MtVec2 vel;
+  bool grounded;
+  float coyote_timer;
+  float coyote_duration;
+  float jump_buffer_timer;
+  float jump_buffer_duration;
+  float jump_speed;
+  float gravity;
+  float max_slope_deg;
+} StudioPlatformerBody;
+
+uint8_t studio_autotile_mask4(const uint8_t *grid, int w, int h, int x, int y,
+                              uint8_t tile_id);
+uint8_t studio_autotile_mask8(const uint8_t *grid, int w, int h, int x, int y,
+                              uint8_t tile_id);
+int studio_autotile_blob47_index(uint8_t mask8);
+StudioChunkRange studio_tilemap_visible_chunks(int map_w, int map_h,
+                                               int chunk_size, float tile_size,
+                                               MtRect view_world);
+StudioPhysMaterial studio_phys_material_preset(StudioPhysMaterialKind kind);
+bool studio_phys_oneway_collide(float prev_bottom_y, float curr_bottom_y,
+                                float platform_top_y, float vel_y, bool y_up);
+MtVec2 studio_phys_project_slope(MtVec2 velocity, MtVec2 surface_normal,
+                                 float max_slope_deg, bool *walkable);
+void studio_platformer_init(StudioPlatformerBody *b);
+bool studio_platformer_step(StudioPlatformerBody *b, bool grounded_now,
+                            bool jump_pressed, float move_x, float move_speed,
+                            float dt);
+
+/* =========================================================================
+ * Stage 14: 2D Particle Emitters & Normal-Map Material Shading (.particles)
+ * ========================================================================= */
+
+typedef enum {
+  STUDIO_PARTICLE_FIRE = 0,
+  STUDIO_PARTICLE_SMOKE = 1,
+  STUDIO_PARTICLE_SPARKS = 2,
+  STUDIO_PARTICLE_RAIN = 3,
+  STUDIO_PARTICLE_EXPLOSION = 4,
+  STUDIO_PARTICLE_PRESET_COUNT = 5
+} StudioParticlePreset;
+
+typedef enum {
+  STUDIO_BLEND_ALPHA = 0,
+  STUDIO_BLEND_ADDITIVE = 1,
+  STUDIO_BLEND_MULTIPLY = 2
+} StudioBlendMode;
+
+typedef struct {
+  StudioBlendMode blend;
+  float emissive;
+  float metallic;
+  float roughness;
+  char normal_map[128];
+  char shader_tag[32];
+} StudioSpriteMaterial;
+
+typedef struct {
+  MtVec2 pos;
+  MtVec2 vel;
+  float age;
+  float lifetime;
+  float size_start;
+  float size_end;
+  uint32_t color_start;
+  uint32_t color_end;
+  bool alive;
+} StudioParticle;
+
+typedef struct {
+  uint32_t node_id;
+  StudioParticlePreset preset;
+  MtVec2 pos;
+  float rate;
+  float lifetime;
+  float speed_min;
+  float speed_max;
+  float angle_min_deg;
+  float angle_max_deg;
+  MtVec2 gravity;
+  float size_start;
+  float size_end;
+  uint32_t color_start_hex;
+  uint32_t color_end_hex;
+  bool looping;
+  bool enabled;
+  float spawn_accum;
+} StudioParticleEmitter;
+
+typedef struct {
+  StudioParticleEmitter *emitters;
+  int emitter_count;
+  int emitter_capacity;
+  StudioParticle *pool;
+  int pool_capacity;
+  int active_count;
+  uint32_t rng_state;
+} StudioParticleBank;
+
+void studio_particles_init(StudioParticleBank *b, int pool_cap);
+void studio_particles_clear(StudioParticleBank *b);
+void studio_particles_free(StudioParticleBank *b);
+StudioParticleEmitter studio_particle_preset(StudioParticlePreset preset);
+int studio_particles_add_emitter(StudioParticleBank *b,
+                                 StudioParticleEmitter e);
+void studio_particles_burst(StudioParticleBank *b, int emitter_idx, int count);
+void studio_particles_step(StudioParticleBank *b, float dt);
+uint64_t studio_particles_hash(const StudioParticleBank *b, uint64_t seed);
+bool studio_particles_save(const StudioParticleBank *b, const char *scene_path);
+int studio_particles_load(StudioParticleBank *b, const char *scene_path);
+MtColor studio_light2d_normal_shade(MtColor albedo, MtVec3 normal_ts,
+                                    MtVec2 frag_pos, MtVec2 light_pos,
+                                    float light_z, float radius,
+                                    MtColor light_color, float intensity,
+                                    const StudioSpriteMaterial *mat);
+
 #endif

@@ -993,6 +993,175 @@ static bool check_audio_mixer(void) {
   return ok;
 }
 
+static bool check_camera2d(void) {
+  StudioCamera2D cam;
+  studio_camera2d_init(&cam);
+  cam.deadzone = (MtVec2){1.0f, 1.0f};
+  cam.use_bounds = true;
+  cam.min_x = -5.0f;
+  cam.max_x = 5.0f;
+  cam.min_y = -3.0f;
+  cam.max_y = 3.0f;
+  cam.pixel_perfect = true;
+
+  /* 1. Deadzone holds camera steady inside box, tracks outside, clamps bounds
+   */
+  studio_camera2d_step(&cam, (MtVec2){0.5f, 0.5f}, true, 0.1f);
+  bool ok = fabsf(cam.pos.x) < 1e-4f && fabsf(cam.pos.y) < 1e-4f;
+  for (int i = 0; i < 60; ++i)
+    studio_camera2d_step(&cam, (MtVec2){10.0f, 8.0f}, true, 0.05f);
+  ok = ok && fabsf(cam.pos.x - 5.0f) < 1e-3f && fabsf(cam.pos.y - 3.0f) < 1e-3f;
+
+  /* 2. Trauma shake + integer scale + pixel snapping + parallax */
+  studio_camera2d_add_trauma(&cam, 0.8f);
+  studio_camera2d_step(&cam, cam.pos, false, 0.016f);
+  ok = ok &&
+       (fabsf(cam.shake_offset.x) > 1e-5f ||
+        fabsf(cam.shake_offset.y) > 1e-5f) &&
+       studio_camera2d_integer_scale(1360, 824, 320, 180) == 4;
+  cam.shake_trauma = 0.0f;
+  cam.shake_offset = (MtVec2){0.0f, 0.0f};
+  cam.pos = (MtVec2){1.03f, 2.07f};
+  const MtVec2 snapped = studio_camera2d_render_pos(&cam, 16.0f);
+  ok = ok && fabsf(snapped.x * 16.0f - roundf(snapped.x * 16.0f)) < 1e-4f;
+
+  const int pl = studio_camera2d_add_parallax(
+      &cam, (StudioParallaxLayer){.name = "Sky",
+                                  .asset_path = "assets/sky.png",
+                                  .scroll_x = 0.25f,
+                                  .scroll_y = 0.10f,
+                                  .repeat_x = true,
+                                  .z_order = -10});
+  const MtVec2 po = studio_camera2d_parallax_offset(&cam, pl);
+  ok = ok && pl == 0 && fabsf(po.x - cam.pos.x * 0.25f) < 1e-4f;
+
+  /* 3. Atomic .camera save/reload + v2 rejection */
+  const char *tmp_scene = "/tmp/mathot_cam_test.mtscene";
+  char f_ok[256], f_bad[256];
+  SDL_snprintf(f_ok, sizeof f_ok, "%s.camera", tmp_scene);
+  SDL_snprintf(f_bad, sizeof f_bad, "%s.bad.camera", tmp_scene);
+  StudioCamera2D reloaded;
+  studio_camera2d_init(&reloaded);
+  ok = ok && studio_camera2d_save(&cam, tmp_scene) &&
+       studio_camera2d_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.pixel_perfect && reloaded.parallax_count == 1 &&
+       strcmp(reloaded.parallax[0].name, "Sky") == 0;
+  FILE *bf = fopen(f_bad, "wb");
+  if (bf) {
+    fputs("mathot-camera-v2\n", bf);
+    fclose(bf);
+  }
+  StudioCamera2D bad;
+  studio_camera2d_init(&bad);
+  ok = ok &&
+       studio_camera2d_load(&bad, "/tmp/mathot_cam_test.mtscene.bad") == -1;
+  (void)SDL_RemovePath(f_ok);
+  (void)SDL_RemovePath(f_bad);
+  if (ok)
+    puts("STUDIO_CAMERA2D_OK deadzone=1 bounds=1 shake=1 pixel_scale=4 "
+         "parallax=1 save_reload=1 bad_rejected=1");
+  return ok;
+}
+
+static bool check_tile_phys_adv(void) {
+  /* 1. 4-bit & 8-bit auto-tiling + 47-blob lookup */
+  const uint8_t grid[9] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
+  const uint8_t m4 = studio_autotile_mask4(grid, 3, 3, 1, 1, 1);
+  const uint8_t m8 = studio_autotile_mask8(grid, 3, 3, 1, 1, 1);
+  const int b47 = studio_autotile_blob47_index(m8);
+  bool ok = m4 == 15U && m8 == 255U && b47 == 46;
+
+  /* 2. Large 256x256 tilemap chunk culling */
+  const StudioChunkRange cr = studio_tilemap_visible_chunks(
+      256, 256, 16, 1.0f, (MtRect){20.0f, 35.0f, 30.0f, 20.0f});
+  ok = ok && cr.cx0 == 1 && cr.cx1 == 3 && cr.cy0 == 2 && cr.cy1 == 3 &&
+       cr.visible_chunks == 6;
+
+  /* 3. Platformer coyote time, jump buffer, one-way, slope, materials */
+  StudioPlatformerBody pb;
+  studio_platformer_init(&pb);
+  (void)studio_platformer_step(&pb, true, false, 1.0f, 5.0f, 0.016f);
+  (void)studio_platformer_step(&pb, false, false, 1.0f, 5.0f, 0.05f);
+  const bool coyote_jump =
+      studio_platformer_step(&pb, false, true, 1.0f, 5.0f, 0.016f);
+  const bool ow_hit =
+      studio_phys_oneway_collide(2.1f, 1.95f, 2.0f, -3.0f, true);
+  const bool ow_pass_up =
+      studio_phys_oneway_collide(1.9f, 2.1f, 2.0f, 4.0f, true);
+  bool walkable_30 = false, walkable_60 = false;
+  (void)studio_phys_project_slope((MtVec2){5.0f, 0.0f}, (MtVec2){0.5f, 0.866f},
+                                  45.0f, &walkable_30);
+  (void)studio_phys_project_slope((MtVec2){5.0f, 0.0f}, (MtVec2){0.866f, 0.5f},
+                                  45.0f, &walkable_60);
+  const StudioPhysMaterial ice = studio_phys_material_preset(STUDIO_PMAT_ICE);
+  const StudioPhysMaterial bouncy =
+      studio_phys_material_preset(STUDIO_PMAT_BOUNCY);
+  ok = ok && coyote_jump && ow_hit && !ow_pass_up && walkable_30 &&
+       !walkable_60 && ice.friction < 0.1f && bouncy.restitution > 0.8f;
+  if (ok)
+    puts("STUDIO_TILE_PHYS_ADV_OK blob47=46 chunks=6 coyote=1 oneway=1 "
+         "slope=1 materials=4");
+  return ok;
+}
+
+static bool check_particles_and_materials(void) {
+  StudioParticleBank pb;
+  studio_particles_init(&pb, 512);
+  const int e0 = studio_particles_add_emitter(
+      &pb, studio_particle_preset(STUDIO_PARTICLE_FIRE));
+  const int e1 = studio_particles_add_emitter(
+      &pb, studio_particle_preset(STUDIO_PARTICLE_EXPLOSION));
+  studio_particles_burst(&pb, e1, 40);
+  studio_particles_step(&pb, 0.25f);
+  bool ok = e0 == 0 && e1 == 1 && pb.active_count >= 40;
+  studio_particles_step(&pb, 1.0f);
+
+  /* Normal-map shading: normal facing light is brighter than facing away */
+  const StudioSpriteMaterial mat = {.blend = STUDIO_BLEND_ALPHA,
+                                    .emissive = 0.05f,
+                                    .metallic = 0.4f,
+                                    .roughness = 0.3f};
+  const MtColor front = studio_light2d_normal_shade(
+      (MtColor){0.8f, 0.8f, 0.8f, 1.0f}, (MtVec3){1.0f, 0.0f, 0.5f},
+      (MtVec2){0.0f, 0.0f}, (MtVec2){2.0f, 0.0f}, 1.0f, 10.0f,
+      (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, 1.2f, &mat);
+  const MtColor back = studio_light2d_normal_shade(
+      (MtColor){0.8f, 0.8f, 0.8f, 1.0f}, (MtVec3){-1.0f, 0.0f, 0.1f},
+      (MtVec2){0.0f, 0.0f}, (MtVec2){2.0f, 0.0f}, 1.0f, 10.0f,
+      (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, 1.2f, &mat);
+  ok = ok && front.r > back.r + 0.3f;
+
+  /* Atomic .particles save/reload + v2 rejection */
+  const char *tmp_scene = "/tmp/mathot_pt_test.mtscene";
+  char f_ok[256], f_bad[256];
+  SDL_snprintf(f_ok, sizeof f_ok, "%s.particles", tmp_scene);
+  SDL_snprintf(f_bad, sizeof f_bad, "%s.bad.particles", tmp_scene);
+  StudioParticleBank reloaded;
+  studio_particles_init(&reloaded, 256);
+  ok = ok && studio_particles_save(&pb, tmp_scene) &&
+       studio_particles_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.emitter_count == 2 &&
+       reloaded.emitters[1].preset == STUDIO_PARTICLE_EXPLOSION;
+  FILE *bf = fopen(f_bad, "wb");
+  if (bf) {
+    fputs("mathot-particles-v2\n", bf);
+    fclose(bf);
+  }
+  StudioParticleBank bad;
+  studio_particles_init(&bad, 64);
+  ok = ok &&
+       studio_particles_load(&bad, "/tmp/mathot_pt_test.mtscene.bad") == -1;
+  studio_particles_free(&bad);
+  studio_particles_free(&reloaded);
+  studio_particles_free(&pb);
+  (void)SDL_RemovePath(f_ok);
+  (void)SDL_RemovePath(f_bad);
+  if (ok)
+    puts("STUDIO_PARTICLES_MAT_OK emitters=2 normal_map=1 save_reload=1 "
+         "bad_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -1005,7 +1174,8 @@ bool studio_foundation_test(void) {
          check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
          check_tilemap_editor() && check_animation_timeline() &&
          check_lighting_and_shaders() && check_input_actions() &&
-         check_game_ui() && check_audio_mixer();
+         check_game_ui() && check_audio_mixer() && check_camera2d() &&
+         check_tile_phys_adv() && check_particles_and_materials();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

@@ -684,6 +684,8 @@ typedef struct Studio {
   StudioInputMap input_map;
   StudioGameUiBank game_ui;
   StudioAudioMixer audio_mixer;
+  StudioCamera2D camera2d;
+  StudioParticleBank particle_bank;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;

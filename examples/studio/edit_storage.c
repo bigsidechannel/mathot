@@ -96,6 +96,8 @@ bool studio_edit_init(Studio *s) {
   studio_input_map_defaults(&s->input_map);
   studio_game_ui_init(&s->game_ui);
   studio_audio_mixer_init(&s->audio_mixer);
+  studio_camera2d_init(&s->camera2d);
+  studio_particles_init(&s->particle_bank, 256);
   s->before_scene_switch = backup_edit_scene;
   s->refresh_folders = refresh_edit_folders;
   s->edit->tile_hist = SDL_calloc(32, sizeof *s->edit->tile_hist);

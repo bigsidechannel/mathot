@@ -1,0 +1,285 @@
+#include "engine_systems.h"
+
+#include <SDL3/SDL.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint64_t cam_fnv(uint64_t h, const void *data, size_t n) {
+  const unsigned char *p = (const unsigned char *)data;
+  for (size_t i = 0; i < n; ++i) {
+    h ^= (uint64_t)p[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+static float clampf(float v, float lo, float hi) {
+  if (!isfinite(v) || v < lo)
+    return lo;
+  if (v > hi)
+    return hi;
+  return v;
+}
+
+static float next_signed_rand(uint32_t *state) {
+  uint32_t x = *state ? *state : 2463534242U;
+  x ^= x << 13;
+  x ^= x >> 17;
+  x ^= x << 5;
+  *state = x;
+  return ((float)(x & 0xFFFFU) / 32767.5f) - 1.0f;
+}
+
+void studio_camera2d_init(StudioCamera2D *c) {
+  if (!c)
+    return;
+  memset(c, 0, sizeof *c);
+  c->zoom = 1.0f;
+  c->damping = 8.0f;
+  c->base_width = 320;
+  c->base_height = 180;
+  c->shake_decay = 2.5f;
+  c->shake_max_offset = 0.35f;
+  c->shake_seed = 0x5A17C2D1U;
+}
+
+void studio_camera2d_add_trauma(StudioCamera2D *c, float amount) {
+  if (!c || !isfinite(amount) || amount <= 0.0f)
+    return;
+  c->shake_trauma = clampf(c->shake_trauma + amount, 0.0f, 1.0f);
+}
+
+void studio_camera2d_step(StudioCamera2D *c, MtVec2 target_pos, bool has_target,
+                          float dt) {
+  if (!c || !isfinite(dt) || dt <= 0.0f)
+    return;
+  if (has_target) {
+    float desired_x = c->pos.x;
+    float desired_y = c->pos.y;
+    const float dx = target_pos.x - c->pos.x;
+    const float dy = target_pos.y - c->pos.y;
+    if (dx > c->deadzone.x)
+      desired_x = target_pos.x - c->deadzone.x;
+    else if (dx < -c->deadzone.x)
+      desired_x = target_pos.x + c->deadzone.x;
+    if (dy > c->deadzone.y)
+      desired_y = target_pos.y - c->deadzone.y;
+    else if (dy < -c->deadzone.y)
+      desired_y = target_pos.y + c->deadzone.y;
+
+    if (c->damping <= 0.0f) {
+      c->pos.x = desired_x;
+      c->pos.y = desired_y;
+    } else {
+      const float t = 1.0f - expf(-c->damping * dt);
+      c->pos.x += (desired_x - c->pos.x) * t;
+      c->pos.y += (desired_y - c->pos.y) * t;
+    }
+  }
+  if (c->use_bounds && c->max_x >= c->min_x && c->max_y >= c->min_y) {
+    c->pos.x = clampf(c->pos.x, c->min_x, c->max_x);
+    c->pos.y = clampf(c->pos.y, c->min_y, c->max_y);
+  }
+  if (c->shake_trauma > 0.0f) {
+    const float shake = c->shake_trauma * c->shake_trauma;
+    c->shake_offset.x =
+        c->shake_max_offset * shake * next_signed_rand(&c->shake_seed);
+    c->shake_offset.y =
+        c->shake_max_offset * shake * next_signed_rand(&c->shake_seed);
+    c->shake_trauma = clampf(c->shake_trauma - c->shake_decay * dt, 0.0f, 1.0f);
+  } else {
+    c->shake_offset = (MtVec2){0.0f, 0.0f};
+  }
+}
+
+int studio_camera2d_integer_scale(int view_w, int view_h, int base_w,
+                                  int base_h) {
+  if (view_w <= 0 || view_h <= 0 || base_w <= 0 || base_h <= 0)
+    return 1;
+  const int sx = view_w / base_w;
+  const int sy = view_h / base_h;
+  const int s = sx < sy ? sx : sy;
+  return s < 1 ? 1 : s;
+}
+
+MtVec2 studio_camera2d_render_pos(const StudioCamera2D *c,
+                                  float pixels_per_unit) {
+  if (!c)
+    return (MtVec2){0.0f, 0.0f};
+  MtVec2 p = {c->pos.x + c->shake_offset.x, c->pos.y + c->shake_offset.y};
+  if (c->pixel_perfect && isfinite(pixels_per_unit) && pixels_per_unit > 0.0f) {
+    p.x = roundf(p.x * pixels_per_unit) / pixels_per_unit;
+    p.y = roundf(p.y * pixels_per_unit) / pixels_per_unit;
+  }
+  return p;
+}
+
+MtVec2 studio_camera2d_parallax_offset(const StudioCamera2D *c, int layer_idx) {
+  if (!c || layer_idx < 0 || layer_idx >= c->parallax_count)
+    return (MtVec2){0.0f, 0.0f};
+  const StudioParallaxLayer *l = &c->parallax[layer_idx];
+  return (MtVec2){c->pos.x * l->scroll_x, c->pos.y * l->scroll_y};
+}
+
+int studio_camera2d_add_parallax(StudioCamera2D *c, StudioParallaxLayer layer) {
+  if (!c || c->parallax_count >= STUDIO_PARALLAX_MAX)
+    return -1;
+  if (!layer.name[0])
+    SDL_snprintf(layer.name, sizeof layer.name, "Parallax_%d",
+                 c->parallax_count);
+  c->parallax[c->parallax_count] = layer;
+  return c->parallax_count++;
+}
+
+uint64_t studio_camera2d_hash(const StudioCamera2D *c, uint64_t seed) {
+  if (!c)
+    return seed;
+  uint64_t h = cam_fnv(seed, &c->pos, sizeof c->pos);
+  h = cam_fnv(h, &c->zoom, sizeof c->zoom);
+  h = cam_fnv(h, &c->follow_node_id, sizeof c->follow_node_id);
+  h = cam_fnv(h, &c->damping, sizeof c->damping);
+  h = cam_fnv(h, &c->deadzone, sizeof c->deadzone);
+  h = cam_fnv(h, &c->use_bounds, sizeof c->use_bounds);
+  h = cam_fnv(h, &c->min_x, sizeof c->min_x);
+  h = cam_fnv(h, &c->min_y, sizeof c->min_y);
+  h = cam_fnv(h, &c->max_x, sizeof c->max_x);
+  h = cam_fnv(h, &c->max_y, sizeof c->max_y);
+  h = cam_fnv(h, &c->pixel_perfect, sizeof c->pixel_perfect);
+  h = cam_fnv(h, &c->base_width, sizeof c->base_width);
+  h = cam_fnv(h, &c->base_height, sizeof c->base_height);
+  h = cam_fnv(h, &c->parallax_count, sizeof c->parallax_count);
+  for (int i = 0; i < c->parallax_count; ++i)
+    h = cam_fnv(h, &c->parallax[i], sizeof c->parallax[i]);
+  return h;
+}
+
+bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path) {
+  if (!c || !scene_path || !scene_path[0])
+    return false;
+  char dst[1100], tmp[1120];
+  if (SDL_snprintf(dst, sizeof dst, "%s.camera", scene_path) >=
+          (int)sizeof dst ||
+      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  bool ok =
+      fprintf(fp,
+              "mathot-camera-v1\npos=%.3f %.3f %.3f\nfollow=%u %.3f %.3f %.3f\n"
+              "bounds=%d %.3f %.3f %.3f %.3f\npixel=%d %d %d\n",
+              (double)c->pos.x, (double)c->pos.y, (double)c->zoom,
+              c->follow_node_id, (double)c->damping, (double)c->deadzone.x,
+              (double)c->deadzone.y, c->use_bounds ? 1 : 0, (double)c->min_x,
+              (double)c->min_y, (double)c->max_x, (double)c->max_y,
+              c->pixel_perfect ? 1 : 0, c->base_width, c->base_height) >= 0;
+  for (int i = 0; ok && i < c->parallax_count; ++i) {
+    const StudioParallaxLayer *l = &c->parallax[i];
+    ok = fprintf(fp, "parallax=%s|%s|%.3f|%.3f|%d|%d|%d\n", l->name,
+                 l->asset_path, (double)l->scroll_x, (double)l->scroll_y,
+                 l->repeat_x ? 1 : 0, l->repeat_y ? 1 : 0, l->z_order) >= 0;
+  }
+  if (ok && fflush(fp) != 0)
+    ok = false;
+  if (fclose(fp) != 0)
+    ok = false;
+  if (!ok) {
+    (void)SDL_RemovePath(tmp);
+    return false;
+  }
+  if (!SDL_RenamePath(tmp, dst)) {
+    (void)SDL_RemovePath(tmp);
+    return false;
+  }
+  return true;
+}
+
+static bool cam_split(const char **p, char *out, size_t cap, bool last) {
+  const char *s = *p;
+  const char *end = last ? strpbrk(s, "\r\n") : strchr(s, '|');
+  if (!end) {
+    if (!last)
+      return false;
+    end = s + strlen(s);
+  }
+  const size_t n = (size_t)(end - s);
+  if (n >= cap)
+    return false;
+  memcpy(out, s, n);
+  out[n] = '\0';
+  *p = last ? end : end + 1;
+  return true;
+}
+
+int studio_camera2d_load(StudioCamera2D *c, const char *scene_path) {
+  if (!c || !scene_path || !scene_path[0])
+    return -1;
+  char src[1100];
+  if (SDL_snprintf(src, sizeof src, "%s.camera", scene_path) >= (int)sizeof src)
+    return -1;
+  FILE *fp = fopen(src, "rb");
+  if (!fp)
+    return 0;
+  char line[512];
+  if (!fgets(line, sizeof line, fp) ||
+      strncmp(line, "mathot-camera-v1", 16) != 0 ||
+      (line[16] != '\n' && line[16] != '\r' && line[16] != '\0')) {
+    fclose(fp);
+    return -1;
+  }
+  StudioCamera2D parsed;
+  studio_camera2d_init(&parsed);
+  bool ok = true;
+  while (ok && fgets(line, sizeof line, fp)) {
+    if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
+      continue;
+    if (strncmp(line, "pos=", 4) == 0) {
+      ok = sscanf(line + 4, "%f %f %f", &parsed.pos.x, &parsed.pos.y,
+                  &parsed.zoom) == 3;
+    } else if (strncmp(line, "follow=", 7) == 0) {
+      ok = sscanf(line + 7, "%u %f %f %f", &parsed.follow_node_id,
+                  &parsed.damping, &parsed.deadzone.x, &parsed.deadzone.y) == 4;
+    } else if (strncmp(line, "bounds=", 7) == 0) {
+      int ub = 0;
+      ok = sscanf(line + 7, "%d %f %f %f %f", &ub, &parsed.min_x, &parsed.min_y,
+                  &parsed.max_x, &parsed.max_y) == 5;
+      parsed.use_bounds = ub != 0;
+    } else if (strncmp(line, "pixel=", 6) == 0) {
+      int pp = 0;
+      ok = sscanf(line + 6, "%d %d %d", &pp, &parsed.base_width,
+                  &parsed.base_height) == 3;
+      parsed.pixel_perfect = pp != 0;
+    } else if (strncmp(line, "parallax=", 9) == 0) {
+      const char *p = line + 9;
+      char tok[64];
+      StudioParallaxLayer l = {0};
+      int rx = 0, ry = 0;
+      if (!cam_split(&p, l.name, sizeof l.name, false) ||
+          !cam_split(&p, l.asset_path, sizeof l.asset_path, false) ||
+          !cam_split(&p, tok, sizeof tok, false) ||
+          sscanf(tok, "%f", &l.scroll_x) != 1 ||
+          !cam_split(&p, tok, sizeof tok, false) ||
+          sscanf(tok, "%f", &l.scroll_y) != 1 ||
+          !cam_split(&p, tok, sizeof tok, false) ||
+          sscanf(tok, "%d", &rx) != 1 ||
+          !cam_split(&p, tok, sizeof tok, false) ||
+          sscanf(tok, "%d", &ry) != 1 ||
+          !cam_split(&p, tok, sizeof tok, true) ||
+          sscanf(tok, "%d", &l.z_order) != 1) {
+        ok = false;
+      } else {
+        l.repeat_x = rx != 0;
+        l.repeat_y = ry != 0;
+        ok = studio_camera2d_add_parallax(&parsed, l) >= 0;
+      }
+    } else {
+      ok = false;
+    }
+  }
+  fclose(fp);
+  if (!ok)
+    return -1;
+  *c = parsed;
+  return 1;
+}

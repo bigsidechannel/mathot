@@ -3097,6 +3097,7 @@ void studio_runtime_shutdown(Studio *s) {
     mt_editor_preview_stop(&s->app.preview);
     s->app.playing = false;
   }
+  studio_particles_free(&s->particle_bank);
   studio_audio_mixer_free(&s->audio_mixer);
   studio_game_ui_free(&s->game_ui);
   studio_input_map_free(&s->input_map);

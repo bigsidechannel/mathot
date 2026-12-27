@@ -15,6 +15,8 @@ static void player_init(Studio *s, uint32_t width, uint32_t height) {
   studio_input_map_defaults(&s->input_map);
   studio_game_ui_init(&s->game_ui);
   studio_audio_mixer_init(&s->audio_mixer);
+  studio_camera2d_init(&s->camera2d);
+  studio_particles_init(&s->particle_bank, 256);
   mt_editor_scene_init(&s->app.scene);
 }
 
@@ -119,6 +121,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
         studio_input_map_load(&s.input_map, scene_file) < 0 ||
         studio_game_ui_load(&s.game_ui, scene_file) < 0 ||
         studio_audio_mixer_load(&s.audio_mixer, scene_file) < 0 ||
+        studio_camera2d_load(&s.camera2d, scene_file) < 0 ||
+        studio_particles_load(&s.particle_bank, scene_file) < 0 ||
         studio_fx_load(&s.fx, scene_file) < 0 ||
         studio_tiles_load(&s.tiles, scene_file) == -1 ||
         studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,
