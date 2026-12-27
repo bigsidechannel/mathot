@@ -10,7 +10,15 @@ kullanıcı kararı.
 
 Onaylı `v1.43.0` sürümünün `VERSION` ve
 [examples/consumer/CMakeLists.txt](../examples/consumer/CMakeLists.txt)
-karşılığı `1.43.0` oldu. CI ve paket doğrulama sonuçları
+karşılığı `1.43.0` oldu. Yayın engeli
+`#157` (Windows GPU CI `52088355883`: `examples/studio/frame_perf_test.c`
+`_WIN32` dalında `<psapi.h>`/`<windows.h>` sırası nedeniyle
+`HANDLE`/`DWORD` tanımsız) `examples/studio/perf_test.c` sırasına
+(`<windows.h>` önce) alınarak yerelde düzeltildi; `CMakeLists.txt`
+değişikliği gerekmedi. `bash scripts/windows-gpu.sh` (`240/240`,
+`mathot-windows-gpu.zip` SHA256 `b711884d24c4b864ad128a18ae9bad19b4d6b69a0cca0075006f6f17b6a3cdbe`),
+Linux CTest `build` `44/44` ve `build-gpu` `46/46` geçti. CI ve paket
+doğrulama sonuçları
 [`v1.43.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0)
 kaydında izlenir.
 [#154 · Rules sekmesinde +10 Score etiketinin kırpılmasını önle](https://github.com/bigsidechannel/mathot/issues/154)

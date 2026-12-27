@@ -33,8 +33,14 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 ## Güncel durum
 
 Onaylı `v1.43.0` sürümünün `VERSION` ve [tüketici
-sürümü](../examples/consumer/CMakeLists.txt) `1.43.0` oldu. CI ve
-paket doğrulama sonuçları [GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0)
+sürümü](../examples/consumer/CMakeLists.txt) `1.43.0` oldu. Yayın engeli
+`#157` (Windows GPU CI `52088355883`: `frame_perf_test.c` içinde
+`<psapi.h>`/`<windows.h>` sırası) yerelde `<windows.h>` önce alınarak
+düzeltildi (`CMakeLists.txt` gerekmedi); `bash scripts/windows-gpu.sh`
+(`240/240`, `mathot-windows-gpu.zip` SHA256
+`b711884d24c4b864ad128a18ae9bad19b4d6b69a0cca0075006f6f17b6a3cdbe`),
+`build` `44/44` ve `build-gpu` `46/46` geçti. `VERSION` `1.43.0` korundu.
+CI ve paket doğrulama sonuçları [GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0)
 kaydında izlenir.
 `#141` (`fd526ec`,
 CI `51975432038` `8/8` geçti — ASan HTTP indirme hatası sonrası tekrar),

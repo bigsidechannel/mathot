@@ -31,6 +31,13 @@ overlap=0 clipped=0`, `studyo-cekmece.py`, `studyo-raf.py` Wayland
 kapsamında fiziksel Windows GPU, hoparlör/ses çıkışı ve dış insan
 katılımcı oturumu (`#73`) sınanmadı.
 
+- `examples/studio/frame_perf_test.c` `_WIN32` dalında `<psapi.h>`
+  `<windows.h>` öncesinden sonrasına taşındı (`perf_test.c` sırası;
+  Windows GPU CI `52088355883` `HANDLE`/`DWORD` hatası, #157).
+  `CMakeLists.txt` değişikliği gerekmedi; `bash scripts/windows-gpu.sh`
+  (`240/240`, `mathot-windows-gpu.zip`) ve Linux CTest (`build` `44/44`,
+  `build-gpu` `46/46`) geçti.
+
 - `Rules` sekmesinde `+10 Score` eylem etiketi kırpması (`65 px > 64 px`,
   `examples/studio/view.c` `rule_browser`) `th->space_xs` (`4 px`)
   sütun boşlukları, `trig_w = 50 px`, `act_w = 68 px` ve `detail_x =

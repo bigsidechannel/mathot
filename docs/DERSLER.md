@@ -1,5 +1,15 @@
 # Tekrarı önleme
 
+## Windows `psapi.h` başlık sırası · #157
+
+`examples/studio/frame_perf_test.c` içinde `_WIN32` dalında `<psapi.h>`,
+`<windows.h>` öncesinde eklendiği için Windows GPU CI `52088355883`
+koşusunda `HANDLE`/`DWORD` tanımsız kaldı. [perf_test.c](../examples/studio/perf_test.c)
+içindeki doğru sıra (`<windows.h>` önce, `<psapi.h>` sonra) uygulandı;
+`.clang-format` `SortIncludes: Never` ayarlıdır ve ek bağlama bayrağı
+(`CMakeLists.txt`) gerekmedi. Regresyon kontrolü:
+`bash scripts/windows-gpu.sh` (`240/240` çapraz derleme + `mathot-windows-gpu.zip`)
+ve Linux CTest (`build` `44/44`, `build-gpu` `46/46`).
 
 ## Kare başına Vulkan tanımlayıcı tahsisi, doku arama ve test probu tuzakları · #155
 

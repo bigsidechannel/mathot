@@ -9,8 +9,8 @@
 #include <string.h>
 
 #ifdef _WIN32
-#include <psapi.h>
 #include <windows.h>
+#include <psapi.h>
 #endif
 
 /** @brief LD_PRELOAD bellek tahsis probu anlık görüntüsü (yalnız test). */
