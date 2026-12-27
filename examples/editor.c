@@ -451,6 +451,45 @@ int main(int argc, char **argv) {
           mt_anim_step(clip, &s.anim_state, (uint64_t)((double)dt * 1e9));
       }
     }
+    if (ok && !s.app.playing && s.tl_playing) {
+      const MtEditorNode *sel = s.app.selected < s.app.scene.count
+                                    ? &s.app.scene.nodes[s.app.selected]
+                                    : NULL;
+      const StudioNodeTimeline *sel_nt =
+          sel ? studio_timeline_bank_find_const(&s.timeline_bank, sel->id)
+              : NULL;
+      const uint32_t dur_ms =
+          sel_nt ? SDL_max(100U, sel_nt->duration_ms) : 2000U;
+      const bool loop = sel_nt ? sel_nt->loop : true;
+      s.tl_preview_rem_ns += (uint64_t)((double)dt * 1e9);
+      const uint32_t step_ms =
+          (uint32_t)(s.tl_preview_rem_ns / UINT64_C(1000000));
+      s.tl_preview_rem_ns %= UINT64_C(1000000);
+      if (step_ms > 0) {
+        const uint64_t next_ms = (uint64_t)s.tl_playhead_ms + step_ms;
+        if (loop) {
+          s.tl_playhead_ms = (uint32_t)(next_ms % dur_ms);
+        } else if (next_ms >= dur_ms) {
+          s.tl_playhead_ms = dur_ms;
+          s.tl_playing = false;
+        } else {
+          s.tl_playhead_ms = (uint32_t)next_ms;
+        }
+        for (int i = 0; i < s.timeline_bank.count; ++i) {
+          const StudioNodeTimeline *nt = &s.timeline_bank.items[i];
+          const uint32_t ndur = SDL_max(100U, nt->duration_ms);
+          const uint32_t t_ms =
+              nt->loop ? (s.tl_playhead_ms % ndur)
+                       : (s.tl_playhead_ms > ndur ? ndur : s.tl_playhead_ms);
+          for (size_t k = 0; k < s.app.scene.count; ++k) {
+            if (s.app.scene.nodes[k].id == nt->node_id) {
+              studio_timeline_apply_node(nt, t_ms, &s.app.scene.nodes[k]);
+              break;
+            }
+          }
+        }
+      }
+    }
     if (ok && !mt_window_minimized(window)) {
       const MtColor clear_bg =
           s.app.playing

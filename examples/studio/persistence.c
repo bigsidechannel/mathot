@@ -67,6 +67,19 @@ uint64_t studio_edit_hash(const Studio *s) {
       }
     }
   }
+  h = hash_bytes(h, &s->timeline_bank.count, sizeof(s->timeline_bank.count));
+  for (int i = 0; i < s->timeline_bank.count; ++i) {
+    const StudioNodeTimeline *nt = &s->timeline_bank.items[i];
+    h = hash_bytes(h, &nt->node_id, sizeof(nt->node_id));
+    h = hash_bytes(h, &nt->duration_ms, sizeof(nt->duration_ms));
+    h = hash_bytes(h, &nt->loop, sizeof(nt->loop));
+    for (int p = 0; p < STUDIO_PROP_COUNT; ++p) {
+      const StudioKeyTrack *tr = &nt->tracks[p];
+      h = hash_bytes(h, &tr->count, sizeof(tr->count));
+      for (int k = 0; k < tr->count; ++k)
+        h = hash_bytes(h, &tr->keys[k], sizeof(tr->keys[k]));
+    }
+  }
   h = hash_bytes(h, &s->fx.particle_life_ms, sizeof(s->fx.particle_life_ms));
   h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
   h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
@@ -401,6 +414,37 @@ bool studio_physics_bank_save(const StudioPhysicsBank *bank,
   return finish_side(&out, write_physics_bank_fp(bank, out.fp));
 }
 
+static bool write_timeline_bank_fp(const StudioTimelineBank *bank, FILE *fp) {
+  if (!bank || !fp)
+    return false;
+  if (fprintf(fp, "mathot-timeline-v1\nitems=%d\n", bank->count) < 0)
+    return false;
+  for (int i = 0; i < bank->count; ++i) {
+    const StudioNodeTimeline *nt = &bank->items[i];
+    if (fprintf(fp, "node|%llu|%u|%d\n", (unsigned long long)nt->node_id,
+                (unsigned)nt->duration_ms, nt->loop ? 1 : 0) < 0)
+      return false;
+    for (int p = 0; p < STUDIO_PROP_COUNT; ++p) {
+      const StudioKeyTrack *tr = &nt->tracks[p];
+      for (int k = 0; k < tr->count; ++k) {
+        const StudioKeyframe *kf = &tr->keys[k];
+        if (fprintf(fp, "key|%d|%u|%.5f|%d\n", p, (unsigned)kf->time_ms,
+                    (double)kf->value, (int)kf->ease) < 0)
+          return false;
+      }
+    }
+  }
+  return true;
+}
+
+bool studio_timeline_bank_save(const StudioTimelineBank *bank,
+                               const char *scene_path) {
+  SideWriter out = {0};
+  if (!bank || !begin_side(&out, scene_path, ".timeline"))
+    return false;
+  return finish_side(&out, write_timeline_bank_fp(bank, out.fp));
+}
+
 /* Sahne dosyalarını (ve varsa .prefabs / .layers yan dosyalarını) önce ayrı
  * geçici yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
  * dosyalar yedekten geri alınır. */
@@ -409,14 +453,14 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     return STUDIO_SAVE_FAILED;
   static const char *const base_suffixes[5] = {"", ".tiles", ".rules", ".anim",
                                                ".fx"};
-  char dst[8][1100];
-  char stage[8][1128];
-  char bak[8][1128];
-  int kind[8] = {0, 1, 2, 3, 4, 0, 0, 0};
-  bool staged[8] = {false};
-  bool had_orig[8] = {false};
-  bool backed_up[8] = {false};
-  bool committed[8] = {false};
+  char dst[9][1100];
+  char stage[9][1128];
+  char bak[9][1128];
+  int kind[9] = {0, 1, 2, 3, 4, 0, 0, 0, 0};
+  bool staged[9] = {false};
+  bool had_orig[9] = {false};
+  bool backed_up[9] = {false};
+  bool committed[9] = {false};
 
   int file_count = 5;
   for (int i = 0; i < 5; ++i) {
@@ -453,6 +497,16 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       kind[file_count++] = 7;
     }
   }
+  {
+    char timeline_path[1100];
+    if (SDL_snprintf(timeline_path, sizeof(timeline_path), "%s.timeline",
+                     scene_path) >= (int)sizeof(timeline_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->timeline_bank.count > 0 || SDL_GetPathInfo(timeline_path, NULL)) {
+      SDL_strlcpy(dst[file_count], timeline_path, sizeof(dst[file_count]));
+      kind[file_count++] = 8;
+    }
+  }
 
   /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
   bool stage_ok =
@@ -481,8 +535,10 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = write_prefab_refs_fp(s->prefab_refs, s->prefab_ref_count, fp);
     else if (kind[i] == 6)
       written = write_layers_fp(s, fp);
-    else
+    else if (kind[i] == 7)
       written = write_physics_bank_fp(&s->physics_bank, fp);
+    else
+      written = write_timeline_bank_fp(&s->timeline_bank, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)

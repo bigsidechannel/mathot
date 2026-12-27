@@ -8,6 +8,16 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+**27 Aralık 2026.** Animasyon zaman çizelgesi (7/8) aşaması tamamlandı:
+dinamik kapasiteli `StudioTimelineBank` (6 özellik kanalı: `Pos X`, `Pos Y`,
+`Rot`, `Scale X`, `Scale Y`, `Visible`; 5 geçiş eğrisi: `Linear`, `EaseIn`,
+`EaseOut`, `EaseInOut`, `Step`), atomik `.timeline` yan dosya kalıcılığı
+(`mathot-timeline-v1`, geçersiz/gelecek sürüm reddi ve sahne çoğaltma/silme
+eşliği), alt çekmecede `Frames` / `Timeline` geçişli etkileşimli zaman cetveli,
+playhead kaydırma, anahtar kare sürükleme, `50 ms` snap, canlı editör önizlemesi
+ve `mathot-editor`/`mathot-player` ortak deterministik çalışma zamanı
+(`STUDIO_TIMELINE_OK`, `PLAYER_EDITOR_SYMS=0`).
+
 **27 Aralık 2026.** Tilemap düzenleyici (6/8) aşaması tamamlandı:
 8'li karo paleti (Stone, Grass, Dirt, Sand, Water, Brick, Wood, Metal),
 fırça/doldurma kovası (4-komşuluk BFS flood fill)/dikdörtgen boyama (canlı

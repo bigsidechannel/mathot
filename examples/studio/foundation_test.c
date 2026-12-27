@@ -466,6 +466,159 @@ static bool check_tilemap_editor(void) {
   return ok;
 }
 
+static bool check_animation_timeline(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  mt_editor_scene_init(&s->app.scene);
+
+  /* 1. 120 nesneli dinamik zaman cizelgesi bankasi ve kaldirma */
+  for (int i = 1; ok && i <= 120; ++i) {
+    StudioNodeTimeline *nt =
+        studio_timeline_bank_get_or_add(&s->timeline_bank, (uint64_t)i);
+    ok = nt != NULL &&
+         studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 0U,
+                                       (float)i, STUDIO_EASE_LINEAR) >= 0;
+  }
+  ok = ok && s->timeline_bank.count == 120 &&
+       studio_timeline_bank_remove(&s->timeline_bank, 60U) &&
+       s->timeline_bank.count == 119 &&
+       studio_timeline_bank_find(&s->timeline_bank, 60U) == NULL;
+  studio_timeline_bank_clear(&s->timeline_bank);
+
+  /* 2. Siralama, uzerine yazma, tasima, silme ve 5 gecis egrisi */
+  StudioNodeTimeline *nt1 =
+      studio_timeline_bank_get_or_add(&s->timeline_bank, 1U);
+  ok = ok && nt1 != NULL;
+  if (ok) {
+    nt1->duration_ms = 1000U;
+    nt1->loop = true;
+    ok = studio_timeline_track_set_key(&nt1->tracks[STUDIO_PROP_POS_X], 1000U,
+                                       10.0f, STUDIO_EASE_LINEAR) == 0 &&
+         studio_timeline_track_set_key(&nt1->tracks[STUDIO_PROP_POS_X], 0U,
+                                       0.0f, STUDIO_EASE_LINEAR) == 0 &&
+         studio_timeline_track_set_key(&nt1->tracks[STUDIO_PROP_POS_X], 500U,
+                                       4.0f, STUDIO_EASE_EASE_IN) == 1 &&
+         studio_timeline_track_set_key(&nt1->tracks[STUDIO_PROP_POS_X], 500U,
+                                       5.0f, STUDIO_EASE_EASE_IN) == 1 &&
+         nt1->tracks[STUDIO_PROP_POS_X].count == 3;
+    const int moved = studio_timeline_track_move_key(
+        &nt1->tracks[STUDIO_PROP_POS_X], 1, 600U);
+    ok = ok && moved == 1 &&
+         nt1->tracks[STUDIO_PROP_POS_X].keys[1].time_ms == 600U &&
+         studio_timeline_track_remove_key(&nt1->tracks[STUDIO_PROP_POS_X], 1) &&
+         nt1->tracks[STUDIO_PROP_POS_X].count == 2;
+
+    float v_lin = 0.0f, v_in = 0.0f, v_out = 0.0f, v_io = 0.0f, v_step = 0.0f;
+    nt1->tracks[STUDIO_PROP_POS_X].keys[0].ease = STUDIO_EASE_LINEAR;
+    ok = ok &&
+         studio_timeline_eval_track(&nt1->tracks[STUDIO_PROP_POS_X],
+                                    STUDIO_PROP_POS_X, 500U, &v_lin) &&
+         fabsf(v_lin - 5.0f) < 1e-3f;
+    nt1->tracks[STUDIO_PROP_POS_X].keys[0].ease = STUDIO_EASE_EASE_IN;
+    ok = ok &&
+         studio_timeline_eval_track(&nt1->tracks[STUDIO_PROP_POS_X],
+                                    STUDIO_PROP_POS_X, 500U, &v_in) &&
+         fabsf(v_in - 2.5f) < 1e-3f;
+    nt1->tracks[STUDIO_PROP_POS_X].keys[0].ease = STUDIO_EASE_EASE_OUT;
+    ok = ok &&
+         studio_timeline_eval_track(&nt1->tracks[STUDIO_PROP_POS_X],
+                                    STUDIO_PROP_POS_X, 500U, &v_out) &&
+         fabsf(v_out - 7.5f) < 1e-3f;
+    nt1->tracks[STUDIO_PROP_POS_X].keys[0].ease = STUDIO_EASE_EASE_IN_OUT;
+    ok = ok &&
+         studio_timeline_eval_track(&nt1->tracks[STUDIO_PROP_POS_X],
+                                    STUDIO_PROP_POS_X, 250U, &v_io) &&
+         fabsf(v_io - 1.5625f) < 1e-3f;
+    nt1->tracks[STUDIO_PROP_POS_X].keys[0].ease = STUDIO_EASE_STEP;
+    ok = ok &&
+         studio_timeline_eval_track(&nt1->tracks[STUDIO_PROP_POS_X],
+                                    STUDIO_PROP_POS_X, 999U, &v_step) &&
+         fabsf(v_step - 0.0f) < 1e-3f;
+
+    /* Gorunurluk kanali her zaman basamaklidir */
+    nt1->tracks[STUDIO_PROP_POS_X].keys[0].ease = STUDIO_EASE_LINEAR;
+    ok = ok &&
+         studio_timeline_track_set_key(&nt1->tracks[STUDIO_PROP_VISIBLE], 0U,
+                                       1.0f, STUDIO_EASE_LINEAR) >= 0 &&
+         studio_timeline_track_set_key(&nt1->tracks[STUDIO_PROP_VISIBLE], 500U,
+                                       0.0f, STUDIO_EASE_STEP) >= 0;
+  }
+
+  /* 3. Atomik .timeline kayit, yeniden yukleme ve bozuk/v2 reddi */
+  StudioNodeTimeline *nt2 =
+      studio_timeline_bank_get_or_add(&s->timeline_bank, 2U);
+  ok = ok && nt2 != NULL;
+  if (ok) {
+    nt2->duration_ms = 500U;
+    nt2->loop = false;
+    ok = studio_timeline_track_set_key(&nt2->tracks[STUDIO_PROP_POS_Y], 0U,
+                                       0.0f, STUDIO_EASE_LINEAR) >= 0 &&
+         studio_timeline_track_set_key(&nt2->tracks[STUDIO_PROP_POS_Y], 500U,
+                                       4.0f, STUDIO_EASE_LINEAR) >= 0;
+  }
+
+  const char *tmp_scene = "/tmp/mathot_timeline_test.mtscene";
+  char tl_file[256], bad_file[256];
+  SDL_snprintf(tl_file, sizeof tl_file, "%s.timeline", tmp_scene);
+  SDL_snprintf(bad_file, sizeof bad_file, "%s.bad.timeline", tmp_scene);
+  StudioTimelineBank reloaded = {0};
+  ok = ok && studio_timeline_bank_save(&s->timeline_bank, tmp_scene) &&
+       studio_timeline_bank_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.count == 2;
+  const StudioNodeTimeline *r1 = studio_timeline_bank_find_const(&reloaded, 1U);
+  const StudioNodeTimeline *r2 = studio_timeline_bank_find_const(&reloaded, 2U);
+  ok = ok && r1 && r2 && r1->duration_ms == 1000U && r1->loop &&
+       r1->tracks[STUDIO_PROP_POS_X].count == 2 && !r2->loop &&
+       r2->duration_ms == 500U;
+
+  FILE *bf = fopen(bad_file, "wb");
+  if (bf) {
+    fputs("mathot-timeline-v2\nitems=0\n", bf);
+    fclose(bf);
+  }
+  StudioTimelineBank bad_out = {0};
+  ok = ok && studio_timeline_bank_load(
+                 &bad_out, "/tmp/mathot_timeline_test.mtscene.bad") == -1;
+  studio_timeline_bank_free(&bad_out);
+  (void)SDL_RemovePath(tl_file);
+  (void)SDL_RemovePath(bad_file);
+
+  /* 4. Calisma zamani dongulu (Loop) ve tek seferlik (Once) ilerletme */
+  studio_timeline_bank_move(&s->timeline_bank, &reloaded);
+  MtEditorNode n1 = {.id = 1U,
+                     .visible = true,
+                     .name = "Mover",
+                     .transform = {.scale = {1.0f, 1.0f}}};
+  MtEditorNode n2 = {.id = 2U,
+                     .visible = true,
+                     .name = "OnceNode",
+                     .transform = {.scale = {1.0f, 1.0f}}};
+  ok = ok && mt_editor_scene_add(&s->app.scene, n1) == MT_SUCCESS &&
+       mt_editor_scene_add(&s->app.scene, n2) == MT_SUCCESS &&
+       studio_runtime_start_play(s);
+  if (ok) {
+    /* 1250 ms = 1000ms loop + 250ms -> Mover.x ~= 2.5, visible=true;
+     * OnceNode (500ms Once) -> y = 4.0 (clamped) */
+    for (int step = 0; step < 25; ++step)
+      studio_timeline_runtime_step(s, UINT64_C(50000000));
+    const MtEditorNode *rn1 = &s->app.preview.runtime.nodes[0];
+    const MtEditorNode *rn2 = &s->app.preview.runtime.nodes[1];
+    ok = fabsf(rn1->transform.translation.x - 2.5f) < 0.05f && rn1->visible &&
+         fabsf(rn2->transform.translation.y - 4.0f) < 0.05f &&
+         s->timeline_runtime[1].finished;
+  }
+
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  free(s);
+  if (ok)
+    puts("STUDIO_TIMELINE_OK nodes=120 ease=5 save_reload=1 bad_rejected=1 "
+         "runtime_loop=1 runtime_once=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -476,7 +629,7 @@ bool studio_foundation_test(void) {
     ok = !studio_reserve_meta(s, SIZE_MAX) &&
          s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
          check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
-         check_tilemap_editor();
+         check_tilemap_editor() && check_animation_timeline();
   }
   studio_edit_free(s);
   mt_editor_scene_free(&s->app.scene);

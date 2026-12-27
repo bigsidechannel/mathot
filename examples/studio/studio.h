@@ -40,7 +40,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -143,6 +143,65 @@ typedef struct {
   bool grounded;      /**< Son adımda zemine temas etti mi? */
   bool hit_last_step; /**< Son adımda katı çarpışma yaşadı mı? */
 } StudioPhysicsRuntime;
+
+/** @brief Anahtar kare zaman çizelgesinde canlandırılabilen özellik kanalı. */
+typedef enum {
+  STUDIO_PROP_POS_X = 0,   /**< Konum X (dünya birimi). */
+  STUDIO_PROP_POS_Y = 1,   /**< Konum Y (dünya birimi). */
+  STUDIO_PROP_ROT = 2,     /**< Dönüş açısı (radyan). */
+  STUDIO_PROP_SCALE_X = 3, /**< Yatay ölçek. */
+  STUDIO_PROP_SCALE_Y = 4, /**< Dikey ölçek. */
+  STUDIO_PROP_VISIBLE = 5, /**< Görünürlük (0 veya 1, basamaklı). */
+  STUDIO_PROP_COUNT = 6
+} StudioTrackProp;
+
+/** @brief İki anahtar kare arasındaki geçiş (easing) eğrisi. */
+typedef enum {
+  STUDIO_EASE_LINEAR = 0,      /**< Doğrusal geçiş. */
+  STUDIO_EASE_EASE_IN = 1,     /**< Yavaş başlayan hızlanma. */
+  STUDIO_EASE_EASE_OUT = 2,    /**< Yavaşlayarak durma. */
+  STUDIO_EASE_EASE_IN_OUT = 3, /**< Yumuşak başlangıç ve bitiş. */
+  STUDIO_EASE_STEP = 4,        /**< Basamaklı anlık geçiş. */
+  STUDIO_EASE_COUNT = 5
+} StudioEaseKind;
+
+/** @brief Tek bir zaman çizelgesi anahtar karesi. */
+typedef struct {
+  uint32_t time_ms;    /**< Milisaniye cinsinden zaman damgası. */
+  float value;         /**< Bu andaki hedef özellik değeri. */
+  StudioEaseKind ease; /**< Bir sonraki kareye geçiş eğrisi. */
+} StudioKeyframe;
+
+/** @brief Tek bir özellik kanalı için sıralı anahtar kare dizisi. */
+typedef struct {
+  StudioKeyframe *keys; /**< time_ms'ye göre artan anahtar kareler. */
+  int count;            /**< Etkin anahtar kare sayısı. */
+  int capacity;         /**< Ayrılmış kapasite. */
+} StudioKeyTrack;
+
+/** @brief Tek bir sahne nesnesine bağlı çok kanallı zaman çizelgesi klibi. */
+typedef struct {
+  uint64_t node_id;                         /**< Hedef sahne nesnesi. */
+  uint32_t duration_ms;                     /**< Klip süresi (ms). */
+  bool loop;                                /**< Döngüsel oynatma. */
+  StudioKeyTrack tracks[STUDIO_PROP_COUNT]; /**< Özellik kanalları. */
+} StudioNodeTimeline;
+
+/** @brief Sahnedeki tüm anahtar kare zaman çizelgeleri koleksiyonu. */
+typedef struct {
+  StudioNodeTimeline *items; /**< Dinamik nesne zaman çizelgeleri. */
+  int count;                 /**< Etkin nesne sayısı. */
+  int capacity;              /**< Ayrılmış kapasite. */
+} StudioTimelineBank;
+
+/** @brief Oynatma önizlemesi ve bağımsız oyuncu için zaman çizelgesi durumu. */
+typedef struct {
+  uint64_t node_id;    /**< Bağlı nesne kimliği. */
+  uint64_t elapsed_ns; /**< Geçen süre (nanosaniye). */
+  int item_index;      /**< Önbellekli banka dizini (-1 yok). */
+  bool active;         /**< Etkin oynatma durumu. */
+  bool finished;       /**< Tek seferlik klip bitti mi? */
+} StudioTimelineRuntime;
 
 /** @brief Bir mathot-atlas-v1 karesinin kimliği, kaynak dikdörtgeni ve dokusu.
  */
@@ -380,7 +439,21 @@ typedef enum {
   PHYSICS_LAYER,
   PHYSICS_MASK,
   PHYSICS_PROP,
-  PHYSICS_OVERLAY
+  PHYSICS_OVERLAY,
+  ANIM_VIEW_MODE,
+  TL_PLAY,
+  TL_REWIND,
+  TL_ADD_KEY,
+  TL_KEY_ALL,
+  TL_DEL_KEY,
+  TL_EASE,
+  TL_LOOP,
+  TL_DUR_DEC,
+  TL_DUR_INC,
+  TL_SNAP,
+  TL_SELECT_TRACK,
+  TL_RULER,
+  TL_KEY_HIT
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -445,6 +518,7 @@ struct StudioEditData {
   MtEditorTimeline play_backup_timeline;
   StudioAnimBank play_backup_anim_bank;
   StudioPhysicsBank play_backup_physics_bank;
+  StudioTimelineBank play_backup_timeline_bank;
   PendingAction pending;
   char pending_path[1024];
   char pending_name[MT_PROJECT_NAME_MAX];
@@ -505,6 +579,22 @@ typedef struct Studio {
   StudioPhysicsRuntime *physics_runtime;
   int physics_runtime_count;
   int physics_runtime_capacity;
+  StudioTimelineBank timeline_bank;
+  StudioTimelineRuntime *timeline_runtime;
+  int timeline_runtime_count;
+  int timeline_runtime_capacity;
+  int anim_view_mode;
+  uint32_t tl_playhead_ms;
+  uint64_t tl_preview_rem_ns;
+  bool tl_playing;
+  int tl_selected_prop;
+  int tl_selected_key;
+  bool tl_scrubbing;
+  bool tl_dragging_key;
+  uint32_t tl_drag_key_orig_ms;
+  bool tl_snap_off;
+  MtRect tl_ruler_rect;
+  MtRect tl_track_area;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;
@@ -760,6 +850,63 @@ int studio_collider_hit_handle(const Studio *s, const MtEditorScene *scene,
 /** @brief Sürüklenen collider tutamacına göre boyut veya yarıçapı günceller. */
 void studio_collider_drag_update(Studio *s, const MtEditorScene *scene,
                                  MtVec2 mouse, bool snap);
+/** @brief Anahtar kare zaman çizelgesi bankasını temizler. */
+void studio_timeline_bank_clear(StudioTimelineBank *bank);
+/** @brief Anahtar kare zaman çizelgesi bankasını serbest bırakır. */
+void studio_timeline_bank_free(StudioTimelineBank *bank);
+/** @brief Anahtar kare zaman çizelgesi bankasını derin kopyalar. */
+bool studio_timeline_bank_copy(StudioTimelineBank *dst,
+                               const StudioTimelineBank *src);
+/** @brief Anahtar kare zaman çizelgesi bankasını sahiplik devriyle taşır. */
+void studio_timeline_bank_move(StudioTimelineBank *dst,
+                               StudioTimelineBank *src);
+/** @brief Nesne kimliğine göre zaman çizelgesini bulur (yoksa NULL). */
+StudioNodeTimeline *studio_timeline_bank_find(StudioTimelineBank *bank,
+                                              uint64_t node_id);
+/** @brief Salt okunur nesne zaman çizelgesi arar (yoksa NULL). */
+const StudioNodeTimeline *
+studio_timeline_bank_find_const(const StudioTimelineBank *bank,
+                                uint64_t node_id);
+/** @brief Nesne için zaman çizelgesi bulur veya varsayılanla oluşturur. */
+StudioNodeTimeline *studio_timeline_bank_get_or_add(StudioTimelineBank *bank,
+                                                    uint64_t node_id);
+/** @brief Nesnenin zaman çizelgesini bankadan kaldırır. */
+bool studio_timeline_bank_remove(StudioTimelineBank *bank, uint64_t node_id);
+/** @brief Kanalda verilen zaman damgasında anahtar kare ekler veya günceller.
+ */
+int studio_timeline_track_set_key(StudioKeyTrack *track, uint32_t time_ms,
+                                  float value, StudioEaseKind ease);
+/** @brief Kanaldan dizindeki anahtar kareyi siler. */
+bool studio_timeline_track_remove_key(StudioKeyTrack *track, int index);
+/** @brief Kanaldaki anahtar kareyi yeni zaman damgasına taşır. */
+int studio_timeline_track_move_key(StudioKeyTrack *track, int index,
+                                   uint32_t new_time_ms);
+/** @brief Tek bir kanalın verilen zamandaki ara değerini hesaplar. */
+bool studio_timeline_eval_track(const StudioKeyTrack *track,
+                                StudioTrackProp prop, uint32_t time_ms,
+                                float *out_value);
+/** @brief Nesnenin anlık özellik değerini okur. */
+float studio_timeline_read_node_prop(const MtEditorNode *node,
+                                     StudioTrackProp prop);
+/** @brief Nesne zaman çizelgesini verilen zamanda sahne nesnesine uygular. */
+void studio_timeline_apply_node(const StudioNodeTimeline *nt, uint32_t time_ms,
+                                MtEditorNode *node);
+/** @brief Zaman çizelgesi bankasını `<sahne>.timeline` dosyasına atomik yazar.
+ */
+bool studio_timeline_bank_save(const StudioTimelineBank *bank,
+                               const char *scene_path);
+/** @brief `<sahne>.timeline` dosyasını doğrular ve yükler (0 yok, 1 yüklendi,
+ * -1 hata). */
+int studio_timeline_bank_load(StudioTimelineBank *bank, const char *scene_path);
+/** @brief Oynatma önizlemesi veya oyuncu için zaman çizelgesi durumunu
+ * başlatır. */
+void studio_timeline_runtime_start(Studio *s);
+/** @brief Zaman çizelgesi çalışma durumunu durdurur. */
+void studio_timeline_runtime_stop(Studio *s);
+/** @brief Zaman çizelgesi çalışma durumu belleğini serbest bırakır. */
+void studio_timeline_runtime_free(Studio *s);
+/** @brief Tek sabit adımda tüm zaman çizelgesi kliplerini ilerletir. */
+void studio_timeline_runtime_step(Studio *s, uint64_t step_ns);
 void studio_anim_runtime_free(Studio *s);
 /**
  * @brief Verilen nesne kimliğine bağlı klibi değiştirilebilir olarak arar.

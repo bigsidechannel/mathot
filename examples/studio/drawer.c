@@ -252,7 +252,18 @@ float bottom_panel_header(Studio *s, float y, float w) {
   }
   studio_ui_box(s, studio_ui_area(next_x, y + 6.0f, 1.0f, 18.0f),
                 th->separator);
-  return next_x + 6.0f;
+  next_x += 6.0f;
+  if (!console_active && s->filter == 4 && w >= 420.0f) {
+    studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, 60.0f, 22.0f),
+                        ANIM_VIEW_MODE, 0, -1, "Frames", s->anim_view_mode == 0,
+                        false, BTN_TAB);
+    studio_ui_ui_button(s,
+                        studio_ui_area(next_x + 64.0f, y + 4.0f, 68.0f, 22.0f),
+                        ANIM_VIEW_MODE, 1, -1, "Timeline",
+                        s->anim_view_mode == 1, false, BTN_TAB);
+    next_x += 138.0f;
+  }
+  return next_x;
 }
 
 static bool folder_is_visible_in_tree(const Studio *s, int idx) {
@@ -409,7 +420,204 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
   }
 }
 
+static void timeline_browser(Studio *s, float rx, float ry, float rw,
+                             float rh) {
+  const StudioTheme *th = studio_theme_current();
+  const MtEditorScene *sc =
+      s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+  const MtEditorNode *sel_node =
+      s->app.selected < sc->count ? &sc->nodes[s->app.selected] : NULL;
+  const StudioNodeTimeline *nt =
+      sel_node
+          ? studio_timeline_bank_find_const(&s->timeline_bank, sel_node->id)
+          : NULL;
+  const uint32_t dur_ms = nt ? SDL_max(100U, nt->duration_ms) : 2000U;
+  const bool loop = nt ? nt->loop : true;
+  if (s->tl_playhead_ms > dur_ms)
+    s->tl_playhead_ms = dur_ms;
+  s->tl_selected_prop =
+      SDL_clamp(s->tl_selected_prop, 0, (int)STUDIO_PROP_COUNT - 1);
+  const StudioKeyTrack *sel_tr = nt ? &nt->tracks[s->tl_selected_prop] : NULL;
+  if (!sel_tr || s->tl_selected_key < 0 || s->tl_selected_key >= sel_tr->count)
+    s->tl_selected_key = -1;
+  const StudioKeyframe *sel_kf = (sel_tr && s->tl_selected_key >= 0)
+                                     ? &sel_tr->keys[s->tl_selected_key]
+                                     : NULL;
+
+  static const char *const kEaseNames[STUDIO_EASE_COUNT] = {"Lin", "In", "Out",
+                                                            "I-O", "Step"};
+  static const char *const kPropNames[STUDIO_PROP_COUNT] = {
+      "Pos X", "Pos Y", "Rot", "Scale X", "Scale Y", "Visible"};
+
+  FlowRow flow = {.left = rx + 8.0f,
+                  .right = rx + rw - 8.0f,
+                  .x = rx + 8.0f,
+                  .y = ry + 3.0f,
+                  .row_h = 20.0f,
+                  .gap_x = 4.0f,
+                  .gap_y = 2.0f};
+  const bool editable = !s->app.playing && sel_node != NULL;
+  studio_ui_ui_button(s, flow_next(&flow, 44.0f), TL_PLAY, 0, -1,
+                      s->tl_playing ? "Stop" : "Play", s->tl_playing,
+                      s->app.playing, s->tl_playing ? BTN_STOP : BTN_PLAY);
+  studio_ui_ui_button(s, flow_next(&flow, 24.0f), TL_REWIND, 0, -1, "|<", false,
+                      s->app.playing, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 48.0f), TL_ADD_KEY, 0, -1, "+ Key",
+                      false, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 44.0f), TL_KEY_ALL, 0, -1, "+ All",
+                      false, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 34.0f), TL_DEL_KEY, 0, -1, "Del",
+                      false, !editable || !sel_kf, BTN_DEFAULT);
+  char ease_lbl[16];
+  SDL_snprintf(ease_lbl, sizeof(ease_lbl), "%s",
+               sel_kf ? kEaseNames[sel_kf->ease] : "Ease");
+  studio_ui_ui_button(s, flow_next(&flow, 42.0f), TL_EASE, 0, -1, ease_lbl,
+                      sel_kf != NULL, !editable || !sel_kf, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 42.0f), TL_LOOP, 0, -1,
+                      loop ? "Loop" : "Once", loop, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 38.0f), TL_DUR_DEC, 0, -1, "-0.5",
+                      false, !editable || dur_ms <= 500U, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 38.0f), TL_DUR_INC, 0, -1, "+0.5",
+                      false, !editable || dur_ms >= 30000U, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 40.0f), TL_SNAP, 0, -1, "Snap",
+                      !s->tl_snap_off, false, BTN_DEFAULT);
+
+  char tc[64];
+  if (sel_node)
+    SDL_snprintf(tc, sizeof(tc), "%.2fs / %.2fs · %s",
+                 (double)s->tl_playhead_ms / 1000.0, (double)dur_ms / 1000.0,
+                 sel_node->name);
+  else
+    SDL_snprintf(tc, sizeof(tc), "%.2fs / %.2fs",
+                 (double)s->tl_playhead_ms / 1000.0, (double)dur_ms / 1000.0);
+  if (flow.right - flow.x >= 72.0f)
+    studio_ui_label(s, flow.x + 4.0f, flow.y + flow.row_h * 0.5f, 0,
+                    th->text_secondary, tc, flow.right - flow.x - 4.0f);
+
+  const float grid_y = flow.y + flow.row_h + 3.0f;
+  const float grid_h = fmaxf(44.0f, (ry + rh) - grid_y - 3.0f);
+  const float label_w = rw >= 500.0f ? 78.0f : 64.0f;
+  const float track_x = rx + 8.0f + label_w;
+  const float track_w = fmaxf(120.0f, rw - label_w - 16.0f);
+  const float ruler_h = 15.0f;
+  const MtRect ruler = studio_ui_area(track_x, grid_y, track_w, ruler_h);
+  s->tl_ruler_rect = ruler;
+
+  /* Zaman cetveli (scrubbing). */
+  const bool ruler_hov = studio_ui_hot(s, ruler, TL_RULER, 0);
+  studio_ui_box(s, studio_ui_area(rx + 8.0f, grid_y, label_w - 2.0f, ruler_h),
+                th->surface);
+  studio_ui_label_ui(s, rx + 12.0f, grid_y + ruler_h * 0.5f, 0, th->text_muted,
+                     "Track", label_w - 10.0f);
+  studio_ui_box(s, ruler, ruler_hov ? th->hover : th->surface);
+  studio_ui_box(s,
+                studio_ui_area(track_x, grid_y + ruler_h - 1.0f, track_w, 1.0f),
+                th->separator);
+
+  const uint32_t tick_step = dur_ms <= 2000U   ? 500U
+                             : dur_ms <= 6000U ? 1000U
+                                               : 2000U;
+  const float lanes_y = grid_y + ruler_h;
+  const float lanes_h = fmaxf(36.0f, grid_h - ruler_h);
+  const float lane_h = fmaxf(12.0f, floorf(lanes_h / (float)STUDIO_PROP_COUNT));
+  const float total_lanes_h = lane_h * (float)STUDIO_PROP_COUNT;
+  s->tl_track_area = studio_ui_area(track_x, lanes_y, track_w, total_lanes_h);
+
+  for (uint32_t t = 0; t <= dur_ms; t += tick_step) {
+    const float tx =
+        track_x + 4.0f + ((float)t / (float)dur_ms) * (track_w - 8.0f);
+    studio_ui_box(s, studio_ui_area(tx, grid_y + ruler_h - 5.0f, 1.0f, 5.0f),
+                  th->text_muted);
+    if (tx + 24.0f <= track_x + track_w) {
+      char lbl[16];
+      SDL_snprintf(lbl, sizeof(lbl), "%.1fs", (double)t / 1000.0);
+      studio_ui_label_ui(s, tx + 2.0f, grid_y + 6.5f, 0, th->text_muted, lbl,
+                         32.0f);
+    }
+  }
+
+  for (int p = 0; p < STUDIO_PROP_COUNT; ++p) {
+    const float ly = lanes_y + (float)p * lane_h;
+    const MtRect hdr =
+        studio_ui_area(rx + 8.0f, ly, label_w - 2.0f, lane_h - 1.0f);
+    const bool p_sel = (p == s->tl_selected_prop);
+    const bool p_hov = studio_ui_hot(s, hdr, TL_SELECT_TRACK, p);
+    const bool has_k = nt && nt->tracks[p].count > 0;
+    studio_ui_box(s, hdr,
+                  p_sel   ? th->focus_tint
+                  : p_hov ? th->hover
+                          : (p % 2 == 0 ? th->panel : th->surface));
+    if (p_sel)
+      studio_ui_left_accent_bar(s, hdr, th->focus);
+    if (has_k)
+      studio_ui_box(s,
+                    studio_ui_area(hdr.x + hdr.width - 7.0f,
+                                   ly + lane_h * 0.5f - 2.0f, 4.0f, 4.0f),
+                    th->focus);
+    studio_ui_label_ui(s, hdr.x + 6.0f, ly + lane_h * 0.5f, 0,
+                       p_sel ? th->text_primary : th->text_secondary,
+                       kPropNames[p], label_w - 16.0f);
+
+    const MtRect lane = studio_ui_area(track_x, ly, track_w, lane_h - 1.0f);
+    studio_ui_box(s, lane,
+                  p_sel ? th->surface
+                        : (p % 2 == 0 ? th->background : th->panel));
+    for (uint32_t t = 0; t <= dur_ms; t += tick_step) {
+      const float tx =
+          track_x + 4.0f + ((float)t / (float)dur_ms) * (track_w - 8.0f);
+      studio_ui_box(s, studio_ui_area(tx, ly, 1.0f, lane_h - 1.0f),
+                    th->separator);
+    }
+    if (nt) {
+      const StudioKeyTrack *tr = &nt->tracks[p];
+      const float ksz = fminf(9.0f, fmaxf(6.0f, lane_h - 4.0f));
+      for (int k = 0; k < tr->count; ++k) {
+        const StudioKeyframe *kf = &tr->keys[k];
+        const uint32_t clamped_t = kf->time_ms > dur_ms ? dur_ms : kf->time_ms;
+        const float kx = track_x + 4.0f +
+                         ((float)clamped_t / (float)dur_ms) * (track_w - 8.0f);
+        const MtRect kr = studio_ui_area(kx - ksz * 0.5f,
+                                         ly + (lane_h - ksz) * 0.5f, ksz, ksz);
+        const int hit_id = (p << 12) | (k & 0xFFF);
+        const bool k_hov = studio_ui_hot(s, kr, TL_KEY_HIT, hit_id);
+        const bool k_sel =
+            (p == s->tl_selected_prop && k == s->tl_selected_key);
+        const uint32_t fill = k_sel                          ? th->focus
+                              : k_hov                        ? th->focus_hover
+                              : kf->ease == STUDIO_EASE_STEP ? th->play
+                              : kf->ease != STUDIO_EASE_LINEAR
+                                  ? th->pause
+                                  : th->text_secondary;
+        studio_ui_rounded_framed(s, kr, 2.0f, fill,
+                                 k_sel ? th->text_primary : th->border);
+      }
+    }
+  }
+
+  if (!sel_node) {
+    studio_ui_label(s, track_x + 10.0f, lanes_y + total_lanes_h * 0.5f, 0,
+                    th->text_muted,
+                    "Select an object to edit its keyframe timeline.",
+                    fmaxf(80.0f, track_w - 20.0f));
+  }
+
+  /* Oynatma başlığı (playhead) çizgisi ve üst şapkası. */
+  const float ph_x =
+      track_x + 4.0f +
+      ((float)s->tl_playhead_ms / (float)dur_ms) * (track_w - 8.0f);
+  const uint32_t ph_col = s->tl_playing ? th->play : th->focus;
+  studio_ui_box(s, studio_ui_area(ph_x - 4.0f, grid_y, 9.0f, 5.0f), ph_col);
+  studio_ui_box(
+      s,
+      studio_ui_area(ph_x, grid_y + 5.0f, 2.0f, ruler_h - 5.0f + total_lanes_h),
+      ph_col);
+}
+
 static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
+  if (s->anim_view_mode == 1) {
+    timeline_browser(s, rx, ry, rw, rh);
+    return;
+  }
   const StudioTheme *th = studio_theme_current();
   const MtEditorScene *sc =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;

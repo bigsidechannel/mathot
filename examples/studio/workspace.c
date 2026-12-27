@@ -153,7 +153,12 @@ bool editor_initial_scene(Studio *s) {
   a->grid_snap = false;
   studio_anim_bank_clear(&s->anim_bank);
   studio_physics_bank_clear(&s->physics_bank);
+  studio_timeline_bank_clear(&s->timeline_bank);
   studio_anim_runtime_stop(s);
+  studio_timeline_runtime_stop(s);
+  s->tl_playing = false;
+  s->tl_playhead_ms = 0;
+  s->tl_selected_key = -1;
   s->anim_preview_node_id = 0;
   s->selected_asset = -1;
   editor_frame_scene(s);
@@ -232,6 +237,7 @@ static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
 typedef struct {
   StudioAnimBank anim;
   StudioPhysicsBank phys;
+  StudioTimelineBank tl;
 } SceneBanks;
 
 static void free_bank_ptr(SceneBanks *bank) {
@@ -239,44 +245,53 @@ static void free_bank_ptr(SceneBanks *bank) {
     return;
   studio_anim_bank_free(&bank->anim);
   studio_physics_bank_free(&bank->phys);
+  studio_timeline_bank_free(&bank->tl);
   SDL_free(bank);
 }
 
 static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
-                           StudioAnimBank *bank, StudioPhysicsBank *pbank,
-                           SceneEffects fx) {
+                           SceneBanks *banks, SceneEffects fx) {
   s->timeline = *timeline;
-  if (bank)
-    studio_anim_bank_move(&s->anim_bank, bank);
-  else
+  if (banks) {
+    studio_anim_bank_move(&s->anim_bank, &banks->anim);
+    studio_physics_bank_move(&s->physics_bank, &banks->phys);
+    studio_timeline_bank_move(&s->timeline_bank, &banks->tl);
+  } else {
     studio_anim_bank_clear(&s->anim_bank);
-  if (pbank)
-    studio_physics_bank_move(&s->physics_bank, pbank);
-  else
     studio_physics_bank_clear(&s->physics_bank);
+    studio_timeline_bank_clear(&s->timeline_bank);
+  }
   studio_anim_runtime_stop(s);
+  studio_timeline_runtime_stop(s);
   s->anim_preview_node_id = 0;
   s->fx = fx;
   s->anim_selected = 0;
   s->anim_playing = false;
   s->anim_state = (MtAnimState){0};
+  s->tl_playing = false;
+  s->tl_playhead_ms = 0;
+  s->tl_selected_key = -1;
   mt_particles2_clear(s->particles);
 }
 
 static bool load_settings(Studio *s, const char *path,
-                          MtEditorTimeline *timeline, StudioAnimBank *bank,
-                          StudioPhysicsBank *pbank, SceneEffects *fx) {
+                          MtEditorTimeline *timeline, SceneBanks *banks,
+                          SceneEffects *fx) {
   *timeline = (MtEditorTimeline){0};
-  studio_anim_bank_clear(bank);
-  if (pbank)
-    studio_physics_bank_clear(pbank);
+  studio_anim_bank_clear(&banks->anim);
+  studio_physics_bank_clear(&banks->phys);
+  studio_timeline_bank_clear(&banks->tl);
   *fx = studio_default_effects;
-  if (studio_anim_bank_load(timeline, bank, path) < 0) {
+  if (studio_anim_bank_load(timeline, &banks->anim, path) < 0) {
     studio_status(s, "Failed to read animation file. Existing work kept.");
     return false;
   }
-  if (pbank && studio_physics_bank_load(pbank, path) < 0) {
+  if (studio_physics_bank_load(&banks->phys, path) < 0) {
     studio_status(s, "Failed to read physics file. Existing work kept.");
+    return false;
+  }
+  if (studio_timeline_bank_load(&banks->tl, path) < 0) {
+    studio_status(s, "Failed to read timeline file. Existing work kept.");
     return false;
   }
   if (studio_fx_load(fx, path) < 0) {
@@ -326,7 +341,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = 0;
-  apply_settings(s, &(MtEditorTimeline){0}, NULL, NULL, studio_default_effects);
+  apply_settings(s, &(MtEditorTimeline){0}, NULL, studio_default_effects);
   a->next_id = 1;
   a->selected = SIZE_MAX;
   studio_sel_clear(s);
@@ -423,8 +438,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   MtEditorTimeline timeline;
   SceneBanks *bank = (SceneBanks *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
-  if (!bank ||
-      !load_settings(s, scene_full, &timeline, &bank->anim, &bank->phys, &fx)) {
+  if (!bank || !load_settings(s, scene_full, &timeline, bank, &fx)) {
     free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     return false;
@@ -476,7 +490,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   s->edit->rule_hist_count = 0;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
-  apply_settings(s, &timeline, &bank->anim, &bank->phys, fx);
+  apply_settings(s, &timeline, bank, fx);
   free_bank_ptr(bank);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
@@ -575,9 +589,9 @@ bool editor_switch_next_scene(Studio *s) {
 }
 
 static void remove_scene_with_sidecars(const char *scene_path) {
-  static const char *const kExts[] = {"",         ".tiles",  ".rules",
-                                      ".physics", ".layers", ".prefabs",
-                                      ".anim",    ".fx",     ".autosave"};
+  static const char *const kExts[] = {
+      "",        ".tiles",   ".rules", ".physics", ".timeline",
+      ".layers", ".prefabs", ".anim",  ".fx",      ".autosave"};
   for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
     char p[1100];
     if (SDL_snprintf(p, sizeof p, "%s%s", scene_path, kExts[i]) < (int)sizeof p)
@@ -734,8 +748,7 @@ bool studio_open_project(Studio *s, const char *path) {
   MtEditorTimeline timeline;
   SceneBanks *bank = (SceneBanks *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
-  if (!bank ||
-      !load_settings(s, scene_full, &timeline, &bank->anim, &bank->phys, &fx)) {
+  if (!bank || !load_settings(s, scene_full, &timeline, bank, &fx)) {
     free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     return false;
@@ -786,7 +799,7 @@ bool studio_open_project(Studio *s, const char *path) {
   s->studio_rule_count = next_rule_count;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
-  apply_settings(s, &timeline, &bank->anim, &bank->phys, fx);
+  apply_settings(s, &timeline, bank, fx);
   free_bank_ptr(bank);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
@@ -1100,8 +1113,7 @@ bool editor_load_current(Studio *s) {
   MtEditorTimeline timeline;
   SceneBanks *bank = (SceneBanks *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
-  if (!bank || !load_settings(s, s->app.save_path, &timeline, &bank->anim,
-                              &bank->phys, &fx)) {
+  if (!bank || !load_settings(s, s->app.save_path, &timeline, bank, &fx)) {
     free_bank_ptr(bank);
     return false;
   }
@@ -1123,7 +1135,7 @@ bool editor_load_current(Studio *s) {
   s->box_additive = false;
   s->picking_parent = false;
   s->row = 0;
-  apply_settings(s, &timeline, &bank->anim, &bank->phys, fx);
+  apply_settings(s, &timeline, bank, fx);
   free_bank_ptr(bank);
   s->tiles = next_tiles;
   s->edit->tile_hist_count = 0;

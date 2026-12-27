@@ -4,6 +4,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+static uint32_t timeline_x_to_ms(const Studio *s, float mouse_x,
+                                 uint32_t dur_ms) {
+  const MtRect r = s->tl_ruler_rect;
+  const float inner_w = fmaxf(1.0f, r.width - 8.0f);
+  const float t = SDL_clamp((mouse_x - (r.x + 4.0f)) / inner_w, 0.0f, 1.0f);
+  uint32_t ms = (uint32_t)lroundf(t * (float)dur_ms);
+  const bool shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+  if (!s->tl_snap_off && !shift)
+    ms = ((ms + 25U) / 50U) * 50U;
+  return ms > dur_ms ? dur_ms : ms;
+}
+
+static void timeline_apply_scrub(Studio *s) {
+  if (!s || s->app.playing)
+    return;
+  MtEditorNode *sel = editor_selection(s);
+  if (!sel)
+    return;
+  const StudioNodeTimeline *nt =
+      studio_timeline_bank_find_const(&s->timeline_bank, sel->id);
+  if (nt)
+    studio_timeline_apply_node(nt, s->tl_playhead_ms, sel);
+}
+
 void editor_activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
@@ -21,7 +45,7 @@ void editor_activate(Studio *s, Hit h) {
       h.action != BOTTOM_TAB && h.action != CONSOLE_VIEW &&
       h.action != FOLDER_SELECT && h.action != FOLDER_TOGGLE &&
       h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL &&
-      h.action != CAMERA_BOUNDS)
+      h.action != ANIM_VIEW_MODE && h.action != CAMERA_BOUNDS)
     return;
   switch (h.action) {
   case COMMAND:
@@ -1125,6 +1149,175 @@ void editor_activate(Studio *s, Hit h) {
     studio_status(s, s->show_colliders ? "Collider overlay shown."
                                        : "Collider overlay hidden.");
     break;
+  case ANIM_VIEW_MODE:
+    s->anim_view_mode = (i == 1) ? 1 : 0;
+    if (s->anim_view_mode == 0)
+      s->tl_playing = false;
+    studio_status(s, s->anim_view_mode == 1 ? "Switched to Keyframe Timeline."
+                                            : "Switched to Sprite Frames.");
+    break;
+  case TL_PLAY:
+    if (!a->playing) {
+      s->tl_playing = !s->tl_playing;
+      if (s->tl_playing) {
+        s->anim_playing = false;
+        s->tl_preview_rem_ns = 0;
+      }
+      studio_status(s, s->tl_playing ? "Timeline preview playing."
+                                     : "Timeline preview stopped.");
+    }
+    break;
+  case TL_REWIND:
+    if (!a->playing) {
+      s->tl_playing = false;
+      s->tl_playhead_ms = 0;
+      timeline_apply_scrub(s);
+      studio_status(s, "Playhead jumped to 0.00s.");
+    }
+    break;
+  case TL_ADD_KEY:
+    if (!a->playing && editor_selection(s)) {
+      MtEditorNode *sel = editor_selection(s);
+      StudioNodeTimeline *nt =
+          studio_timeline_bank_get_or_add(&s->timeline_bank, sel->id);
+      if (nt) {
+        const StudioTrackProp prop = (StudioTrackProp)SDL_clamp(
+            s->tl_selected_prop, 0, (int)STUDIO_PROP_COUNT - 1);
+        const float val = studio_timeline_read_node_prop(sel, prop);
+        const StudioEaseKind ease =
+            prop == STUDIO_PROP_VISIBLE ? STUDIO_EASE_STEP : STUDIO_EASE_LINEAR;
+        const int idx = studio_timeline_track_set_key(
+            &nt->tracks[prop], s->tl_playhead_ms, val, ease);
+        if (idx >= 0) {
+          s->tl_selected_key = idx;
+          editor_record(s);
+          studio_status(s, "Keyframe added.");
+        }
+      }
+    }
+    break;
+  case TL_KEY_ALL:
+    if (!a->playing && editor_selection(s)) {
+      MtEditorNode *sel = editor_selection(s);
+      StudioNodeTimeline *nt =
+          studio_timeline_bank_get_or_add(&s->timeline_bank, sel->id);
+      if (nt) {
+        for (int p = 0; p < STUDIO_PROP_VISIBLE; ++p) {
+          const StudioTrackProp prop = (StudioTrackProp)p;
+          const float val = studio_timeline_read_node_prop(sel, prop);
+          const int idx = studio_timeline_track_set_key(
+              &nt->tracks[prop], s->tl_playhead_ms, val, STUDIO_EASE_LINEAR);
+          if (p == s->tl_selected_prop && idx >= 0)
+            s->tl_selected_key = idx;
+        }
+        editor_record(s);
+        studio_status(s, "Recorded all transform keyframes.");
+      }
+    }
+    break;
+  case TL_DEL_KEY:
+    if (!a->playing && editor_selection(s)) {
+      StudioNodeTimeline *nt =
+          studio_timeline_bank_find(&s->timeline_bank, editor_selection(s)->id);
+      if (nt && s->tl_selected_prop >= 0 &&
+          s->tl_selected_prop < STUDIO_PROP_COUNT &&
+          studio_timeline_track_remove_key(&nt->tracks[s->tl_selected_prop],
+                                           s->tl_selected_key)) {
+        s->tl_selected_key = -1;
+        editor_record(s);
+        studio_status(s, "Keyframe deleted.");
+      }
+    }
+    break;
+  case TL_EASE:
+    if (!a->playing && editor_selection(s)) {
+      StudioNodeTimeline *nt =
+          studio_timeline_bank_find(&s->timeline_bank, editor_selection(s)->id);
+      if (nt && s->tl_selected_prop >= 0 &&
+          s->tl_selected_prop < STUDIO_PROP_COUNT && s->tl_selected_key >= 0 &&
+          s->tl_selected_key < nt->tracks[s->tl_selected_prop].count) {
+        StudioKeyframe *kf =
+            &nt->tracks[s->tl_selected_prop].keys[s->tl_selected_key];
+        kf->ease = (StudioEaseKind)(((int)kf->ease + 1) % STUDIO_EASE_COUNT);
+        editor_record(s);
+        studio_status(s, "Keyframe easing updated.");
+      }
+    }
+    break;
+  case TL_LOOP:
+    if (!a->playing && editor_selection(s)) {
+      StudioNodeTimeline *nt = studio_timeline_bank_get_or_add(
+          &s->timeline_bank, editor_selection(s)->id);
+      if (nt) {
+        nt->loop = !nt->loop;
+        editor_record(s);
+        studio_status(s, nt->loop ? "Timeline loop enabled."
+                                  : "Timeline set to play once.");
+      }
+    }
+    break;
+  case TL_DUR_DEC:
+  case TL_DUR_INC:
+    if (!a->playing && editor_selection(s)) {
+      StudioNodeTimeline *nt = studio_timeline_bank_get_or_add(
+          &s->timeline_bank, editor_selection(s)->id);
+      if (nt) {
+        if (h.action == TL_DUR_DEC)
+          nt->duration_ms =
+              nt->duration_ms > 1000U ? nt->duration_ms - 500U : 500U;
+        else
+          nt->duration_ms = nt->duration_ms + 500U <= 30000U
+                                ? nt->duration_ms + 500U
+                                : 30000U;
+        if (s->tl_playhead_ms > nt->duration_ms)
+          s->tl_playhead_ms = nt->duration_ms;
+        editor_record(s);
+        studio_status(s, "Timeline duration updated.");
+      }
+    }
+    break;
+  case TL_SNAP:
+    s->tl_snap_off = !s->tl_snap_off;
+    studio_status(s, !s->tl_snap_off ? "Timeline 50ms snap enabled."
+                                     : "Timeline snap disabled.");
+    break;
+  case TL_SELECT_TRACK:
+    if (i >= 0 && i < STUDIO_PROP_COUNT) {
+      s->tl_selected_prop = i;
+      s->tl_selected_key = -1;
+    }
+    break;
+  case TL_RULER:
+    if (!a->playing) {
+      const MtEditorNode *sel = editor_selection(s);
+      const StudioNodeTimeline *nt =
+          sel ? studio_timeline_bank_find_const(&s->timeline_bank, sel->id)
+              : NULL;
+      const uint32_t dur_ms = nt ? SDL_max(100U, nt->duration_ms) : 2000U;
+      s->tl_playing = false;
+      s->tl_scrubbing = true;
+      s->tl_playhead_ms = timeline_x_to_ms(s, s->mouse.x, dur_ms);
+      timeline_apply_scrub(s);
+    }
+    break;
+  case TL_KEY_HIT:
+    if (!a->playing && editor_selection(s)) {
+      const int prop = i >> 12;
+      const int kidx = i & 0xFFF;
+      StudioNodeTimeline *nt =
+          studio_timeline_bank_find(&s->timeline_bank, editor_selection(s)->id);
+      if (nt && prop >= 0 && prop < STUDIO_PROP_COUNT && kidx >= 0 &&
+          kidx < nt->tracks[prop].count) {
+        s->tl_playing = false;
+        s->tl_selected_prop = prop;
+        s->tl_selected_key = kidx;
+        s->tl_playhead_ms = nt->tracks[prop].keys[kidx].time_ms;
+        s->tl_dragging_key = true;
+        s->tl_drag_key_orig_ms = s->tl_playhead_ms;
+        timeline_apply_scrub(s);
+      }
+    }
+    break;
   case INSPECTOR_SCROLL:
     s->inspector_scroll = SDL_clamp(s->inspector_scroll + (float)i * 48.0f,
                                     0.0f, s->inspector_max_scroll);
@@ -1469,6 +1662,34 @@ void editor_move(Studio *s, MtVec2 delta) {
   }
   if (a->playing)
     return;
+  if (s->tl_scrubbing) {
+    const MtEditorNode *sel = editor_selection(s);
+    const StudioNodeTimeline *nt =
+        sel ? studio_timeline_bank_find_const(&s->timeline_bank, sel->id)
+            : NULL;
+    const uint32_t dur_ms = nt ? SDL_max(100U, nt->duration_ms) : 2000U;
+    s->tl_playhead_ms = timeline_x_to_ms(s, s->mouse.x, dur_ms);
+    timeline_apply_scrub(s);
+    return;
+  }
+  if (s->tl_dragging_key && n) {
+    StudioNodeTimeline *nt =
+        studio_timeline_bank_find(&s->timeline_bank, n->id);
+    if (nt && s->tl_selected_prop >= 0 &&
+        s->tl_selected_prop < STUDIO_PROP_COUNT && s->tl_selected_key >= 0 &&
+        s->tl_selected_key < nt->tracks[s->tl_selected_prop].count) {
+      const uint32_t dur_ms = SDL_max(100U, nt->duration_ms);
+      const uint32_t next_ms = timeline_x_to_ms(s, s->mouse.x, dur_ms);
+      const int moved = studio_timeline_track_move_key(
+          &nt->tracks[s->tl_selected_prop], s->tl_selected_key, next_ms);
+      if (moved >= 0) {
+        s->tl_selected_key = moved;
+        s->tl_playhead_ms = next_ms;
+        timeline_apply_scrub(s);
+      }
+    }
+    return;
+  }
   if (s->collider_drag_handle > 0) {
     const bool snap =
         a->grid_snap || ((SDL_GetModState() & SDL_KMOD_CTRL) != 0);
@@ -1578,6 +1799,16 @@ void editor_move(Studio *s, MtVec2 delta) {
 }
 
 void editor_release(Studio *s) {
+  if (s->tl_scrubbing) {
+    s->tl_scrubbing = false;
+    return;
+  }
+  if (s->tl_dragging_key) {
+    s->tl_dragging_key = false;
+    editor_record(s);
+    studio_status(s, "Keyframe retimed.");
+    return;
+  }
   if (s->collider_drag_handle > 0) {
     s->collider_drag_handle = 0;
     editor_record(s);

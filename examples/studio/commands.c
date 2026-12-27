@@ -261,6 +261,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       editor_diagnose_scene(s);
     } else {
       studio_anim_runtime_stop(s);
+      studio_timeline_runtime_stop(s);
       studio_physics_runtime_stop(s);
       if (s->runtime_scene_switched) {
         s->studio_rule_count = s->edit->play_backup_rules.count;
@@ -274,6 +275,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
                                     &s->edit->play_backup_anim_bank);
         (void)studio_physics_bank_copy(&s->physics_bank,
                                        &s->edit->play_backup_physics_bank);
+        (void)studio_timeline_bank_copy(&s->timeline_bank,
+                                        &s->edit->play_backup_timeline_bank);
         studio_tiles_sync(s);
         s->runtime_scene_switched = false;
       }
@@ -318,8 +321,12 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
   default:
     break;
   }
-  if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing)
+  if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing) {
+    s->tl_playing = false;
     studio_anim_runtime_start(s);
+    studio_timeline_runtime_start(s);
+    studio_physics_runtime_start(s);
+  }
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->edit->diag_count > 0) {
     s->filter = 3;
     s->show_log = true;

@@ -80,6 +80,8 @@ static void backup_edit_scene(Studio *s) {
   (void)studio_anim_bank_copy(&s->edit->play_backup_anim_bank, &s->anim_bank);
   (void)studio_physics_bank_copy(&s->edit->play_backup_physics_bank,
                                  &s->physics_bank);
+  (void)studio_timeline_bank_copy(&s->edit->play_backup_timeline_bank,
+                                  &s->timeline_bank);
 }
 
 /* Bu depolar yalnız editör tarafından oluşturulur. */
@@ -101,6 +103,7 @@ void studio_edit_free(Studio *s) {
     return;
   studio_anim_bank_free(&s->edit->play_backup_anim_bank);
   studio_physics_bank_free(&s->edit->play_backup_physics_bank);
+  studio_timeline_bank_free(&s->edit->play_backup_timeline_bank);
   SDL_free(s->edit->scenes);
   SDL_free(s->edit->tile_hist);
   SDL_free(s->edit->rule_hist);
