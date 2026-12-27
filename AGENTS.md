@@ -36,3 +36,13 @@ gerekçesini kaydet ve kullanıcıya açıkla. Her push sürüm anlamına gelmez
 
 API ve kod adlarını İngilizce, Doxygen açıklamalarını ve teknik belgeleri
 Türkçe yaz. Her modüle kendi README.md dosyasını ekle ve rehbere bağla.
+
+## Alt ajan orkestrasyonu
+
+Kullanıcı alt ajan kullanmanı istediğinde kendini organizatör olarak
+konumlandır. Kullanıcının belirttiği model, araç, fallback ve işçi rollerini
+uygula; ana ajan olarak başlangıç kontrollerini, iş sınırlarını, bağımsız
+kabulü, commit/push/CI ve kapanışı bizzat yönet. İşçileri eşzamanlı dosya
+çakışması yaratmayacak biçimde görevlendir, gerektiğinde seri bekle.
+[Ajan orkestrasyonunu](docs/AJAN_ORKESTRASYONU.md) ve
+[2D motor hedef kataloğunu](docs/2D_MOTOR_YOL_HARITASI.md) oku.

@@ -2,6 +2,10 @@
 
 [Ürün vizyonu](VIZYON.md) · [Güncel durum ve sıradaki iş](DURUM.md) · [Mimari](MIMARI.md) · [Kalite kontrolleri](KALITE.md) · [Sürüm politikası](SURUMLER.md)
 
+[Tam donanımlı 2D motor hedef kataloğu](2D_MOTOR_YOL_HARITASI.md)
+çekirdekten arayüze ve dağıtıma kadar bağımlılık sırasını ve kabul
+ölçütlerini tanımlar.
+
 ## Görsel 2D editör
 
 [Üretim hedefleri ve kabul deneyleri](EDITOR_HEDEFLERI.md) aşağıdaki

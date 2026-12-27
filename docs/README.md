@@ -51,6 +51,8 @@
 | Deterministik zamanlayıcı çizelgeleyici ve cooldown sayacı nasıl çalışır? | [timers modülü](../src/timers/README.md) |
 | Sabit kapasiteli yapay zekâ davranış ağacı nasıl çalışır? | [behavior modülü](../src/behavior/README.md) |
 | 2D ajan yönlendirme (Seek, Flee, Arrive, Separation) nasıl çalışır? | [steering modülü](../src/steering/README.md) |
+| Tam donanımlı 2D motorun hedefleri ve kabul sırası neler? | [2D motor yol haritası](2D_MOTOR_YOL_HARITASI.md) |
+| Alt ajanlarla kim hangi işi yapar? | [Ajan orkestrasyonu](AJAN_ORKESTRASYONU.md) |
 | Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |
