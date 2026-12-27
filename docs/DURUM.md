@@ -11,6 +11,15 @@ kullanıcı kararı.
 Onaylı `v1.43.0` sürümünün `VERSION` ve
 [examples/consumer/CMakeLists.txt](../examples/consumer/CMakeLists.txt)
 karşılığı `1.43.0` oldu. Yayın engeli
+`#158` (Windows GPU CI `52088674565`: `--test-anim-save` adım 8) için
+[editor.c](../examples/editor.c) `save_current` kayıt koruması
+değiştirilmeden [studyo-windows.cmd](../scripts/studyo-windows.cmd)
+içinde `--test-anim-save` ve `--test-anim-reload` aynı yeni ayrı alt
+dizinde (`%run%\anim`) çalıştırıldı; loglar mevcut `%run%` altında
+kaldı. Gerçek Linux (NVIDIA RTX 5070, X11) doğrulamasında aynı
+dizinde `--test-rules` sonrası `--test-anim-save` adım 8'de reddedildi
+(`editor_scene.*` SHA256 korundu), ayrı alt dizinde `anim-save` ve
+`anim-reload` geçti ve önceki dosyalar korundu. Yayın engeli
 `#157` (Windows GPU CI `52088355883`: `examples/studio/frame_perf_test.c`
 `_WIN32` dalında `<psapi.h>`/`<windows.h>` sırası nedeniyle
 `HANDLE`/`DWORD` tanımsız) `examples/studio/perf_test.c` sırasına

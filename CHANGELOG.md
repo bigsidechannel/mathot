@@ -31,6 +31,13 @@ overlap=0 clipped=0`, `studyo-cekmece.py`, `studyo-raf.py` Wayland
 kapsamında fiziksel Windows GPU, hoparlör/ses çıkışı ve dış insan
 katılımcı oturumu (`#73`) sınanmadı.
 
+- `scripts/studyo-windows.cmd` içinde `--test-anim-save` ve
+  `--test-anim-reload` adımları `--test-rules` ile aynı `%run%`
+  dizininde `editor_scene.mtscene` üzerine yazma korumasına (`save_current`,
+  `!opened`) takılmaması için aynı yeni ayrı `%run%\anim` alt dizinine
+  alındı; loglar `%run%` altında kaldı ve kayıt koruması değiştirilmedi
+  (Windows GPU CI `52088674565`, #158).
+
 - `examples/studio/frame_perf_test.c` `_WIN32` dalında `<psapi.h>`
   `<windows.h>` öncesinden sonrasına taşındı (`perf_test.c` sırası;
   Windows GPU CI `52088355883` `HANDLE`/`DWORD` hatası, #157).

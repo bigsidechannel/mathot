@@ -34,6 +34,11 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 
 Onaylı `v1.43.0` sürümünün `VERSION` ve [tüketici
 sürümü](../examples/consumer/CMakeLists.txt) `1.43.0` oldu. Yayın engeli
+`#158` (Windows GPU CI `52088674565`: `--test-anim-save` adım 8)
+`save_current` kayıt koruması korunarak
+[studyo-windows.cmd](../scripts/studyo-windows.cmd) içinde `anim-save`
+ve `anim-reload` adımlarının `%run%\anim` alt dizininde (loglar `%run%`
+altında) çalıştırılmasıyla yerelde düzeltildi. Yayın engeli
 `#157` (Windows GPU CI `52088355883`: `frame_perf_test.c` içinde
 `<psapi.h>`/`<windows.h>` sırası) yerelde `<windows.h>` önce alınarak
 düzeltildi (`CMakeLists.txt` gerekmedi); `bash scripts/windows-gpu.sh`

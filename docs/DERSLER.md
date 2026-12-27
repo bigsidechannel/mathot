@@ -1,5 +1,22 @@
 # Tekrarı önleme
 
+## `studyo-windows.cmd` `--test-anim-save` ve `editor_scene.mtscene` koruması · #158
+
+Windows GPU CI `52088674565` koşusunda `--test-anim-save` adım 8'de
+başarısız oldu. Kök neden `scripts/studyo-windows.cmd` içinde daha önce
+aynı `%run%` çalışma dizininde koşan `--test-rules` adımının
+`editor_scene.mtscene` (ve yan dosyalarını) yazması ve
+[editor.c](../examples/editor.c) `save_current` yolunun proje dışı örnek
+sahnede `!s->opened` iken var olan `editor_scene.mtscene` dosyasını
+bilinçli olarak korumasıdır. Kayıt koruması değiştirilmedi;
+[studyo-windows.cmd](../scripts/studyo-windows.cmd) içinde
+`--test-anim-save` ve `--test-anim-reload` aynı yeni ayrı alt dizine
+(`%run%\anim`) taşındı ve loglar mevcut `%run%` altında bırakıldı.
+Regresyon kontrolü: aynı temiz dizinde `--test-rules` sonra
+`--test-anim-save` adım 8'de başarısız olur (`editor_scene.*` SHA256
+korunur); ayrı alt dizinde `anim-save` ve `anim-reload` geçer, önceki
+dosyalar korunur; ayrıca CTest.
+
 ## Windows `psapi.h` başlık sırası · #157
 
 `examples/studio/frame_perf_test.c` içinde `_WIN32` dalında `<psapi.h>`,
