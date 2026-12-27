@@ -195,6 +195,7 @@ if(MATHOT_GRAPHICS)
     add_executable(mathot_clear examples/clear.c)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_executable(mathot_editor_app examples/editor.c examples/studio/theme.c
+      examples/studio/gizmo.c examples/studio/gizmo_test.c
       examples/studio/theme_test.c examples/studio/ergonomy_test.c
       examples/studio/delivery_test.c examples/studio/view.c
       examples/studio/test_input.c
@@ -224,8 +225,9 @@ if(MATHOT_GRAPHICS)
       target_link_libraries(mathot_editor_app PRIVATE ${CMAKE_DL_LIBS})
     endif()
     add_executable(mathot_player examples/player.c examples/studio/theme.c
-      examples/studio/view.c examples/studio/library.c examples/studio/atlas.c
-      examples/studio/frame_perf_test.c examples/studio/sim.c)
+      examples/studio/gizmo.c examples/studio/view.c examples/studio/library.c
+      examples/studio/atlas.c examples/studio/frame_perf_test.c
+      examples/studio/sim.c)
     add_dependencies(mathot_player mathot_editor_assets)
     set_target_properties(mathot_player PROPERTIES OUTPUT_NAME mathot-player)
     target_link_libraries(mathot_player PRIVATE mathot::mathot SDL3::SDL3)

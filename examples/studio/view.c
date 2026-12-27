@@ -669,6 +669,8 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     s->last_hud_rect = hr;
     game_hud(s, hr, hud);
   }
+  if (draw_grid_and_sel && !a->playing)
+    studio_camera_bounds_draw(s);
   if (draw_grid_and_sel && !a->playing && s->box_selecting) {
     const float x0 = fminf(s->box_start.x, s->mouse.x);
     const float y0 = fminf(s->box_start.y, s->mouse.y);
@@ -678,39 +680,8 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     for (int i = 0; i < 4; ++i)
       stroke(s, bp[i], bp[(i + 1) % 4], 2.0f, th->focus);
   }
-  if (draw_grid_and_sel && !a->playing && !s->hide_gizmo) {
-    for (size_t k = 0; k < scene->count; ++k) {
-      if (k == a->selected || !scene->nodes[k].visible ||
-          !studio_is_selected(s, scene->nodes[k].id))
-        continue;
-      MtTransform2 t = scene->nodes[k].transform;
-      MtVec2 p[4];
-      for (int i = 0; i < 4; ++i) {
-        MtVec2 q = mt_transform2_point(
-            t, (MtVec2){i == 0 || i == 3 ? -.5f : .5f, i < 2 ? .5f : -.5f});
-        p[i] = (MtVec2){ox + q.x * z, oy - q.y * z};
-      }
-      for (int i = 0; i < 4; ++i)
-        stroke(s, p[i], p[(i + 1) % 4], 2.0f, th->pause);
-    }
-  }
-  if (draw_grid_and_sel && !a->playing && !s->hide_gizmo &&
-      a->selected < scene->count && scene->nodes[a->selected].visible) {
-    MtTransform2 t = scene->nodes[a->selected].transform;
-    MtVec2 p[4];
-    for (int i = 0; i < 4; ++i) {
-      MtVec2 q = mt_transform2_point(
-          t, (MtVec2){i == 0 || i == 3 ? -.5f : .5f, i < 2 ? .5f : -.5f});
-      p[i] = (MtVec2){ox + q.x * z, oy - q.y * z};
-    }
-    for (int i = 0; i < 4; ++i)
-      stroke(s, p[i], p[(i + 1) % 4], 2.0f, th->focus);
-    for (int i = 0; i < 4; ++i) {
-      box(s, area(roundf(p[i].x) - 4, roundf(p[i].y) - 4, 8, 8),
-          th->background);
-      box(s, area(roundf(p[i].x) - 3, roundf(p[i].y) - 3, 6, 6), th->focus);
-    }
-  }
+  if (draw_grid_and_sel && !a->playing && !s->hide_gizmo)
+    studio_gizmo_draw(s, scene);
   if (draw_grid_and_sel && s->show_perf_hud && v.width >= 260.0f &&
       v.height >= 104.0f) {
     const float ms = fmaxf(0.1f, s->perf_frame_ms);
@@ -734,7 +705,7 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     const int show = s->rule_trace_count > 4 ? 4 : s->rule_trace_count;
     const int lines = show > 0 ? show : 1;
     float top_y = v.y + 12.0f;
-    if (!a->playing && v.width < 600.0f)
+    if (!a->playing)
       top_y = v.y + 44.0f;
     if (s->perf_hud_drawn && v.width < 540.0f)
       top_y = v.y + 94.0f;
@@ -768,6 +739,17 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     const float ov_w = full_cap ? 296.0f : 172.0f;
     const MtRect ov =
         area(v.x + v.width - ov_w - 8.0f, v.y + 8.0f, ov_w, 28.0f);
+    if (a->tool == MT_ETOOL_SELECT && v.x + 8.0f + 186.0f + 6.0f <= ov.x) {
+      const MtRect gcap = area(v.x + 8.0f, v.y + 8.0f, 186.0f, 28.0f);
+      rounded_framed_alpha(s, gcap, th->radius_card, th->panel, th->border,
+                           th->overlay_alpha);
+      button(s, area(gcap.x + 4.0f, gcap.y + 3.0f, 54.0f, 22.0f), GIZMO_MODE, 0,
+             -1, "Move", s->gizmo_mode == STUDIO_GIZMO_MOVE);
+      button(s, area(gcap.x + 62.0f, gcap.y + 3.0f, 62.0f, 22.0f), GIZMO_MODE,
+             1, -1, "Rotate", s->gizmo_mode == STUDIO_GIZMO_ROTATE);
+      button(s, area(gcap.x + 128.0f, gcap.y + 3.0f, 54.0f, 22.0f), GIZMO_MODE,
+             2, -1, "Scale", s->gizmo_mode == STUDIO_GIZMO_SCALE);
+    }
     rounded_framed_alpha(s, ov, th->radius_card, th->panel, th->border,
                          th->overlay_alpha);
     char zoom[32];
@@ -2659,7 +2641,7 @@ static void shell_dropdown(Studio *s) {
     bool checked;
     bool separator;
   } MenuItem;
-  MenuItem items[12];
+  MenuItem items[16];
   int count = 0;
   static const float kMenuX[5] = {104.0f, 154.0f, 206.0f, 262.0f, 324.0f};
   const float mx = kMenuX[s->shell_menu - 1];
@@ -2681,8 +2663,8 @@ static void shell_dropdown(Studio *s) {
       items[count++] =
           (MenuItem){"Package Game", "", EXPORT_GAME, 0, false, false};
     }
-    items[count++] = (MenuItem){"Export Manifest",       "E",   COMMAND,
-                                MT_ECMD_EXPORT_MANIFEST, false, false};
+    items[count++] = (MenuItem){"Export Manifest",       "Ctrl+E", COMMAND,
+                                MT_ECMD_EXPORT_MANIFEST, false,    false};
   } else if (s->shell_menu == 2) {
     items[count++] =
         (MenuItem){"Undo", "Z", COMMAND, MT_ECMD_UNDO, false, false};
@@ -2694,6 +2676,10 @@ static void shell_dropdown(Studio *s) {
         (MenuItem){"Duplicate", "Ctrl+D", DUPLICATE_NODE, 0, false, false};
     items[count++] = (MenuItem){"Delete Object",     "Del", COMMAND,
                                 MT_ECMD_DELETE_NODE, false, true};
+    items[count++] =
+        (MenuItem){"Rotate +15°", "Ctrl+R", ROTATE_STEP, 0, false, false};
+    items[count++] =
+        (MenuItem){"Rotate -15°", "Shift+R", ROTATE_STEP, 1, false, true};
     items[count++] =
         (MenuItem){"Snap to Grid",   "G",  COMMAND, MT_ECMD_TOGGLE_SNAP,
                    s->app.grid_snap, false};
@@ -2717,6 +2703,8 @@ static void shell_dropdown(Studio *s) {
     items[count++] = (MenuItem){"Grid", "", GRID, 0, s->grid, false};
     items[count++] = (MenuItem){"Selection Gizmo", "",   SHELL_GIZMO, 0,
                                 !s->hide_gizmo,    false};
+    items[count++] = (MenuItem){"Camera Bounds",       "",   CAMERA_BOUNDS, 0,
+                                s->show_camera_bounds, false};
     items[count++] = (MenuItem){"Backdrop", "", BACKDROP, 0, s->sky, false};
     items[count++] = (MenuItem){"Frame Scene", "F", CENTER, 0, false, false};
   } else if (s->shell_menu == 4) {
@@ -2730,6 +2718,27 @@ static void shell_dropdown(Studio *s) {
                                 2,
                                 s->app.tool == MT_ETOOL_COLLIDER_PAINT,
                                 true};
+    items[count++] = (MenuItem){"Move Gizmo",
+                                "W",
+                                GIZMO_MODE,
+                                0,
+                                s->app.tool == MT_ETOOL_SELECT &&
+                                    s->gizmo_mode == STUDIO_GIZMO_MOVE,
+                                false};
+    items[count++] = (MenuItem){"Rotate Gizmo",
+                                "E",
+                                GIZMO_MODE,
+                                1,
+                                s->app.tool == MT_ETOOL_SELECT &&
+                                    s->gizmo_mode == STUDIO_GIZMO_ROTATE,
+                                false};
+    items[count++] = (MenuItem){"Scale Gizmo",
+                                "R",
+                                GIZMO_MODE,
+                                2,
+                                s->app.tool == MT_ETOOL_SELECT &&
+                                    s->gizmo_mode == STUDIO_GIZMO_SCALE,
+                                true};
     items[count++] = (MenuItem){"Performance HUD", "F1", SHELL_PANEL, 1,
                                 s->show_perf_hud,  false};
     items[count++] = (MenuItem){
@@ -2739,8 +2748,8 @@ static void shell_dropdown(Studio *s) {
     if (s->has_project)
       items[count++] =
           (MenuItem){"Package Game", "", EXPORT_GAME, 0, false, false};
-    items[count++] = (MenuItem){"Export Manifest",       "E",   COMMAND,
-                                MT_ECMD_EXPORT_MANIFEST, false, false};
+    items[count++] = (MenuItem){"Export Manifest",       "Ctrl+E", COMMAND,
+                                MT_ECMD_EXPORT_MANIFEST, false,    false};
   } else {
     items[count++] =
         (MenuItem){"Console", "F7", SHELL_LOG, 0, s->show_log, false};
@@ -2863,7 +2872,15 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case SHELL_SPEED:
     return "Cycle camera pan speed (1x / 2x / 0.5x)";
   case SHELL_GIZMO:
-    return "Show or hide selection gizmo";
+    return "Show or hide selection gizmo  ·  W Move · E Rotate · R Scale";
+  case GIZMO_MODE:
+    return h.index == 0   ? "Move gizmo  ·  W"
+           : h.index == 1 ? "Rotate gizmo  ·  E"
+                          : "Scale gizmo  ·  R";
+  case CAMERA_BOUNDS:
+    return "Show or hide game camera bounds (960x600)";
+  case ROTATE_STEP:
+    return h.index == 0 ? "Rotate +15°  ·  Ctrl+R" : "Rotate -15°  ·  Shift+R";
   case SHELL_HELP:
     return "View editor help";
   case TREE_SEARCH:
@@ -2994,7 +3011,7 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     if (h.index == MT_ECMD_TOGGLE_SNAP)
       return "Toggle Snap to Grid  ·  G";
     if (h.index == MT_ECMD_EXPORT_MANIFEST)
-      return "Export asset manifest  ·  E";
+      return "Export asset manifest  ·  Ctrl+E";
     break;
   default:
     break;
@@ -3071,8 +3088,13 @@ bool studio_draw(Studio *s) {
                  th->text_secondary, right_summary, right_w);
 
   char left_text[320];
+  char gizmo_text[160];
+  const bool has_gizmo_hint =
+      !hover_hint && studio_gizmo_hint(s, gizmo_text, sizeof(gizmo_text));
   if (hover_hint) {
     SDL_strlcpy(left_text, hover_hint, sizeof(left_text));
+  } else if (has_gizmo_hint) {
+    SDL_strlcpy(left_text, gizmo_text, sizeof(left_text));
   } else if (s->multi_sel_count > 1) {
     if (s->app.status[0])
       SDL_snprintf(left_text, sizeof(left_text), "%d selected  ·  %s",
@@ -3095,8 +3117,8 @@ bool studio_draw(Studio *s) {
   }
   const float left_limit = fmaxf(40.0f, bar.width - right_w - 36.0f);
   label(s, bar.x + 12.0f, bar.y + 14.0f, 0,
-        hover_hint ? th->text_primary : th->text_secondary, left_text,
-        left_limit);
+        (hover_hint || has_gizmo_hint) ? th->text_primary : th->text_secondary,
+        left_text, left_limit);
 
   const int split =
       s->drag_split ? s->drag_split : studio_splitter_hit(s, s->mouse);

@@ -1,5 +1,23 @@
 # Tekrarı önleme
 
+## Test içi `gizmo` sürükleme noktası, tarihçe başlangıç kaydı ve `layer_count` · #159
+
+Yeni [gizmo_test.c](../examples/studio/gizmo_test.c) kabul testi
+yazılırken üç test düzeneği hatası yakalandı:
+(1) İki ekran noktası arasında doğrusal ara nokta alınırken
+`(a + b) * 0.55f` yazmak `a + (b - a) * 0.55f` yerine yanlış piksele
+isabet ediyordu.
+(2) `mt_editor_history_push` ile kurulum sonrası 2. kez `SDLK_Z`
+göndermek başlangıçtaki boş sahneye (`count=0`) dönüp `find_node(s, 1)`
+sonucunu `NULL` yaptı; hem `NULL` koruması hem de tam tek atomik kayıt
+doğrulaması (`1× Z` tam başlangıç, `1× Y` tam son konum) kullanıldı.
+(3) Katman kilidi sınamasında `s->layers[0].locked = true` yanında
+`s->layer_count >= 1` ayarlanmadığında `studio_node_layer_locked` `false`
+döndü.
+Regresyon kontrolü: `python3 scripts/studyo-gizmo.py build-gpu/mathot-editor --shots-dir /tmp/mathot-159-shots`
+(`1360×824` ve `960×660`, `clipped=0`, `bounds_ratio=1.600`, yeni süreç
+`gizmo_reopen_ok`).
+
 ## `studyo-windows.cmd` `--test-anim-save` ve `editor_scene.mtscene` koruması · #158
 
 Windows GPU CI `52088674565` koşusunda `--test-anim-save` adım 8'de

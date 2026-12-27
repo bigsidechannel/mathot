@@ -394,3 +394,22 @@ geçti (zaman oynaklığı). Son görseller:
 `/tmp/mathot-155-shots/scene-perf-960x660.png`. `573e9a6`, CI
 `52084829257` `8/8` geçti ve `#155` kapatıldı; `#153` (`df37624`, CI
 `52082119805` `8/8`) kapalıdır.
+
+### Etkileşimli 2D Gizmo ve Camera Bounds · [#159](https://github.com/bigsidechannel/mathot/issues/159) (Aşama 1 doğrulandı)
+
+`VERSION` `1.43.0` üzerinde `1.44.0` adayı olarak
+[gizmo.h](../examples/studio/gizmo.h),
+[gizmo.c](../examples/studio/gizmo.c),
+[gizmo_test.c](../examples/studio/gizmo_test.c) ve
+[studyo-gizmo.py](../scripts/studyo-gizmo.py) ile iki boyutta (`1360×824`,
+`960×660`) `W` Move (`X`/`Y`/merkez, Snap sabit off-grid eksen), `E`
+Rotate (mavi halka, 15° snap, canlı açı), `R` Scale (yerel `X`/`Y`,
+orantılı köşe), tek atomik undo/redo, no-op/`Esc`/sağ tık iptali,
+düğüm/katman kilidi, oynatma/`hide_gizmo`/`Tile`/`Collision`/`Shift`/`Alt`
+öncelikleri, parent + prefab override, `View -> Camera Bounds` (`960×600`,
+`zoom=60`, oran `1.6`), yeni süreç kaydet/aç ve Mutter Wayland HiDPI
+(`1×`/`2×`, `error=0.00000 px`) doğrulandı (`clipped=0`,
+`studyo-eslik.py` `state_diff=0`). Çıplak `E`/`R` kısayol değişimi
+(`Ctrl+E` Export Manifest, `Ctrl+R` `+15°`) nedeniyle
+[diag_test.c](../examples/studio/diag_test.c) ve
+[project_flow.c](../examples/studio/project_flow.c) güncellendi.

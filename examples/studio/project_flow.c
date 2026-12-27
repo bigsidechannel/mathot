@@ -576,7 +576,7 @@ bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
   case 4:
     if (s->app.scene.nodes[0].visible)
       return false;
-    return studio_test_key(SDLK_R);
+    return send_mod_key(SDLK_R, SDL_KMOD_CTRL);
   case 5:
     if (fabsf(s->app.scene.nodes[0].transform.radians - rad15) > 0.01f)
       return false;
@@ -986,7 +986,7 @@ bool studio_check_lock_node(Studio *s, int step, char **args, bool reload) {
       s->app.selected = 0;
       return studio_test_key(SDLK_DELETE) &&
              send_mod_key(SDLK_RIGHT, SDL_KMOD_SHIFT) &&
-             studio_test_key(SDLK_R);
+             send_mod_key(SDLK_R, SDL_KMOD_CTRL);
     }
     if (step == 1) {
       if (s->app.scene.count != 1 ||
@@ -1020,7 +1020,7 @@ bool studio_check_lock_node(Studio *s, int step, char **args, bool reload) {
       return false;
     return studio_test_key(SDLK_DELETE) &&
            send_mod_key(SDLK_RIGHT, SDL_KMOD_SHIFT) &&
-           studio_test_key(SDLK_R) && studio_test_key(SDLK_0);
+           send_mod_key(SDLK_R, SDL_KMOD_CTRL) && studio_test_key(SDLK_0);
   case 4:
     if (s->app.scene.count != 1 ||
         fabsf(s->app.scene.nodes[0].transform.translation.x) > 0.01f ||

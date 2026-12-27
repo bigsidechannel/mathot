@@ -71,7 +71,11 @@ bool studio_check_diag(Studio *s, int step, const char *secret_token) {
       return false;
     a->scene.count = 7;
     a->selected = 0;
-    return push_key(SDLK_E) && push_key(SDLK_SPACE);
+    SDL_Event exp = {.key = {.type = SDL_EVENT_KEY_DOWN,
+                             .key = SDLK_E,
+                             .mod = SDL_KMOD_CTRL,
+                             .down = 1}};
+    return SDL_PushEvent(&exp) && push_key(SDLK_SPACE);
   case 3:
     /* Tam 2 tanı: biri eksik doku (id=2), biri geçersiz dönüşüm (id=4). */
     if (!a->playing || s->diag_count != 2 || s->diags[0].node_id != 2 ||

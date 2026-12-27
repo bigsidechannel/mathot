@@ -1345,3 +1345,31 @@ test-only kurulumdur ve kodda `TEST-ONLY` yorumuyla işaretlidir.
 ```sh
 python3 scripts/studyo-ergonomi.py build-gpu/mathot-editor --shots-dir /tmp/mathot-151-shots
 ```
+
+## Etkileşimli 2D Gizmo ve Camera Bounds (#159)
+
+`#159` Aşama 1 (`1.44.0` aday birikimi) kapsamında
+[gizmo.h](gizmo.h), [gizmo.c](gizmo.c), [gizmo_test.c](gizmo_test.c) ve
+[studyo-gizmo.py](../../scripts/studyo-gizmo.py) eklendi:
+- `W` **Move**: kırmızı `X` ve yeşil `Y` eksen okları ile merkez serbest
+  taşıma; Snap açıkken yalnız hareket eden eksen snaplenir, sabit
+  off-grid eksen korunur.
+- `E` **Rotate**: mavi döndürme halkası, açı yayı, `15°` snap ve canlı
+  açı rozeti.
+- `R` **Scale**: yerel dönüşe hizalı `X`/`Y` ölçek tutamaçları ve 4
+  orantılı köşe tutamacı (`0.1..1000.0` sınır koruması).
+- Her işlem tam tek atomik undo/redo kaydı üretir; no-op geçmişe
+  yazılmaz, `Esc` ve sağ tık sürüklemeyi geri alır. Düğüm/katman kilidi,
+  `Play`, `hide_gizmo`, `Tile`/`Collision` aracı ve `Shift`/`Alt`/UI
+  öncelikleri korunur. Parent ile alt düğümler ve çoklu seçim birlikte
+  dönüşür; prefab örneklerinde `PREFAB_OVR_POS` / `PREFAB_OVR_SCALE`
+  işaretlenir.
+- **Camera Bounds** (`View -> Camera Bounds`): gerçek `mathot-player`
+  kamerasının (`960×600`, `zoom=60`, `16×10` dünya birimi, oran `1.6`)
+  sınırlarını yalnız düzenleme kipinde viewport kırpmasıyla gösterir.
+- Güncellenen kısayollar: `Export Manifest` -> `Ctrl+E`, `+15°`
+  döndürme -> `Ctrl+R` (`Shift+R`, `Alt+R`, `Ctrl+Shift+R` korundu).
+
+```sh
+python3 scripts/studyo-gizmo.py build-gpu/mathot-editor --shots-dir /tmp/mathot-159-shots
+```

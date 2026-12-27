@@ -4,9 +4,19 @@
 
 ## Sıradaki iş
 
-Beklemede — yayın sonrası `#96` içinde iki sahneli temiz kurulumdan
-ilk kez kullanan gerçek dış katılımcıyla üretim deneyine öncelik önerisi,
-kullanıcı kararı.
+[#159 · v1.44.0 Aşama 1/1: Etkileşimli 2D Gizmo ve Camera Bounds](https://github.com/bigsidechannel/mathot/issues/159)
+Kullanıcı 2D doğrudan düzenleme ve ergonomi Aşama 1 kapsamını onayladı.
+`VERSION` `1.43.0`; yeni özellikler `1.44.0` adayında birikecek.
+Adım 1 üretim kodu ([gizmo.h](../examples/studio/gizmo.h),
+[gizmo.c](../examples/studio/gizmo.c), [view.c](../examples/studio/view.c),
+[editor.c](../examples/editor.c)) ve kabul testi/belge doğrulaması
+([gizmo_test.c](../examples/studio/gizmo_test.c),
+[studyo-gizmo.py](../scripts/studyo-gizmo.py)) tamamlandı (`build` `44/44`,
+`build-gpu` `46/46`, `studyo-gizmo.py` iki boyut `clipped=0`,
+`bounds_ratio=1.600`, yeni süreç `reopen`, `studyo-olcek.py` Mutter
+Wayland `1×`/`2×` `error=0.00000 px`, `studyo-eslik.py` `state_diff=0`).
+Görseller: `/tmp/mathot-159-shots/gizmo-1360x824.png` ve
+`/tmp/mathot-159-shots/gizmo-960x660.png`.
 
 Onaylı `v1.43.0` sürümünün `VERSION` ve
 [examples/consumer/CMakeLists.txt](../examples/consumer/CMakeLists.txt)

@@ -1,5 +1,6 @@
 #ifndef MATHOT_STUDIO_H
 #define MATHOT_STUDIO_H
+#include "gizmo.h"
 #include "theme.h"
 #include <SDL3/SDL.h>
 #include <mathot/mathot.h>
@@ -291,7 +292,10 @@ typedef enum {
   FOLDER_SELECT,
   FOLDER_TOGGLE,
   FOLDER_SCROLL,
-  ANIM_SCROLL
+  ANIM_SCROLL,
+  GIZMO_MODE,
+  CAMERA_BOUNDS,
+  ROTATE_STEP
 } Action;
 
 typedef struct {
@@ -326,7 +330,7 @@ typedef struct {
   Action action;
   int index;
 } Hit;
-typedef struct {
+typedef struct Studio {
   MtEditorApp app;
   MtRenderer *renderer;
   SDL_Window *window;
@@ -444,7 +448,9 @@ typedef struct {
   int node_meta_count;
   int overlap_cursor;
   int shell_menu;
-  bool show_log, hide_gizmo, mouse_down;
+  bool show_log, hide_gizmo, show_camera_bounds, mouse_down;
+  StudioGizmoMode gizmo_mode;
+  StudioGizmoDrag gizmo;
   int pan_speed;
   int ui_clipped_count;
   char log_lines[6][256];
@@ -940,6 +946,19 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args);
  */
 bool studio_check_ergonomy(Studio *s, int step, bool compact, char **args,
                            bool reload);
+/**
+ * @brief 2D dönüşüm gizmosu (W/E/R, Snap, eksen/köşe, undo/redo, iptal/no-op,
+ * kilit/katman/araç/Shift/Alt öncelikleri, parent/prefab) ve Camera Bounds
+ * kabul testini yürütür (#159).
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param compact Kompakt pencere modunun etkin olup olmadığı.
+ * @param args Test argümanları (proje dizini ve isteğe bağlı PNG yolu).
+ * @param reload Yeniden açma doğrulama modunun etkin olup olmadığı.
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_gizmo(Studio *s, int step, bool compact, char **args,
+                        bool reload);
 /**
  * @brief Tek boş projeden yeni sahne, PNG ve Atlas animasyonu, WAV/kural,
  * yeniden açma, File/Tools Package Game dışa aktarma, sabit adım eşliği ve

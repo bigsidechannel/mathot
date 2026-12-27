@@ -2,6 +2,34 @@
 
 ## Yayımlanmamış
 
+- **Etkileşimli 2D Gizmo ve Camera Bounds (#159, `1.44.0` aday birikimi):**
+  - Ortak çizim/hit geometrisi, HiDPI `SDL_GetWindowPixelDensity` ölçeği
+    ve viewport kırpmalı 2D doğrudan dönüşüm gizmosu eklendi
+    ([gizmo.h](examples/studio/gizmo.h), [gizmo.c](examples/studio/gizmo.c)):
+    `W` Move (X/Y eksen okları, merkez serbest taşıma, Snap sırasında
+    sabit off-grid eksen korunumu), `E` Rotate (mavi halka, açı yayı,
+    15° snap ve canlı açı rozeti), `R` Scale (yerel X/Y ve orantılı 4
+    köşe tutamacı, `0.1..1000.0` sınır).
+  - Her sürükleme tam tek atomik undo/redo kaydı üretir; no-op geçmişe
+    yazılmaz, `Esc`/sağ tık/odak kaybı başlangıç dönüşümlerini geri
+    yükler. Parent + alt düğümler, çoklu seçim ve `PREFAB_OVR_POS` /
+    `PREFAB_OVR_SCALE` işaretlemeleri desteklenir; düğüm/katman kilidi,
+    `Play`, `hide_gizmo`, `Tile`/`Collision` aracı ve `Shift`/`Alt`/UI
+    öncelikleri korunur.
+  - Gerçek oyuncu kamerası (`960×600`, `zoom=60`, `16×10` dünya birimi,
+    oran `1.6`) için yalnızca düzenleme kipinde çizilen `View -> Camera
+    Bounds` çerçevesi eklendi.
+  - Kısayol uyarlaması: çıplak `W`/`E`/`R` gizmo kipleri oldu;
+    `Export Manifest` -> `Ctrl+E`, `+15°` döndürme -> `Ctrl+R` oldu
+    (`Shift+R`, `Alt+R`, `Ctrl+Shift+R` korundu). İlgili testler
+    ([diag_test.c](examples/studio/diag_test.c),
+    [project_flow.c](examples/studio/project_flow.c)) güncellendi.
+  - Yeni [gizmo_test.c](examples/studio/gizmo_test.c) ve
+    [studyo-gizmo.py](scripts/studyo-gizmo.py) iki boyutta (`1360×824`,
+    `960×660`) ve yeni süreç kaydet/aç ile doğrulandı (`clipped=0`,
+    `bounds_ratio=1.600`, `studyo-eslik.py` `state_diff=0`,
+    `studyo-olcek.py` HiDPI `1×`/`2×` `error=0.00000 px`).
+
 ## 1.43.0 — 2026-12-27
 
 `#154` (`ccaff60`, CI `52087807994` `8/8`) ve `#156` (`097fc4b`,

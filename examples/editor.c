@@ -105,6 +105,7 @@ static void mark_clean(Studio *s) { s->saved_hash = studio_edit_hash(s); }
 
 static bool initial_scene(Studio *s) {
   // Örnek içerik yalnız masaüstü uygulamasına aittir.
+  studio_gizmo_cancel(s, false);
   MtEditorApp *a = &s->app;
   mt_editor_scene_free(&a->scene);
   mt_editor_scene_init(&a->scene);
@@ -279,6 +280,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
     return false;
   }
   MtEditorApp *a = &s->app;
+  studio_gizmo_cancel(s, false);
   mt_editor_scene_free(&a->scene);
   a->scene = empty;
   mt_editor_history_destroy(a->history);
@@ -407,6 +409,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
     return false;
   }
   MtEditorApp *a = &s->app;
+  studio_gizmo_cancel(s, false);
   mt_editor_scene_free(&a->scene);
   a->scene = loaded;
   mt_editor_history_destroy(a->history);
@@ -555,6 +558,7 @@ bool studio_open_project(Studio *s, const char *path) {
     return false;
   }
   MtEditorApp *a = &s->app;
+  studio_gizmo_cancel(s, false);
   mt_editor_scene_free(&a->scene);
   a->scene = loaded;
   mt_editor_history_destroy(a->history);
@@ -732,6 +736,7 @@ static bool save_current(Studio *s) {
 static bool load_current(Studio *s) {
   if (s->app.playing)
     return false;
+  studio_gizmo_cancel(s, false);
   if (s->has_project)
     return open_project_scene(s, s->scene_path);
   MtEditorTimeline timeline;
@@ -1002,6 +1007,7 @@ static void delete_selected_nodes(Studio *s);
 static void reconcile_selection(Studio *s, uint64_t preferred_id);
 
 static void command(Studio *s, MtEditorCmd cmd) {
+  studio_gizmo_cancel(s, false);
   if (cmd == MT_ECMD_DELETE_NODE) {
     delete_selected_nodes(s);
     return;
@@ -1662,7 +1668,7 @@ static void rotate_selected_step(Studio *s, float deg) {
   MtEditorNode *n = selection(s);
   if (!n)
     return;
-  if (studio_is_locked(s, n->id)) {
+  if (node_locked(s, n->id)) {
     studio_status(s, "Cannot rotate locked object.");
     return;
   }
@@ -2377,11 +2383,27 @@ static void toggle_shell_log(Studio *s) {
 }
 
 static void set_studio_tool(Studio *s, MtEditorTool tool) {
+  studio_gizmo_cancel(s, false);
   mt_editor_app_set_tool(&s->app, tool);
   static const char *const kToolMsgs[3] = {
       "Tool: Select / Move.", "Tool: Tile Brush.", "Tool: Collision Brush."};
   if ((int)tool >= 0 && (int)tool < 3)
     studio_status(s, kToolMsgs[(int)tool]);
+}
+
+static void set_gizmo_mode(Studio *s, StudioGizmoMode mode) {
+  if (s->app.playing) {
+    studio_status(s, "Cannot change gizmo mode while playing.");
+    return;
+  }
+  studio_gizmo_cancel(s, false);
+  s->gizmo_mode = mode;
+  if (s->app.tool != MT_ETOOL_SELECT)
+    mt_editor_app_set_tool(&s->app, MT_ETOOL_SELECT);
+  static const char *const kModeMsgs[3] = {
+      "Gizmo: Move (W).", "Gizmo: Rotate (E).", "Gizmo: Scale (R)."};
+  if ((int)mode >= 0 && (int)mode < 3)
+    studio_status(s, kModeMsgs[(int)mode]);
 }
 
 static void activate(Studio *s, Hit h) {
@@ -2400,7 +2422,8 @@ static void activate(Studio *s, Hit h) {
       h.action != INSPECTOR_SCROLL && h.action != INSPECTOR_ANIM_EDIT &&
       h.action != BOTTOM_TAB && h.action != CONSOLE_VIEW &&
       h.action != FOLDER_SELECT && h.action != FOLDER_TOGGLE &&
-      h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL)
+      h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL &&
+      h.action != CAMERA_BOUNDS)
     return;
   switch (h.action) {
   case COMMAND:
@@ -3280,13 +3303,27 @@ static void activate(Studio *s, Hit h) {
   }
   case SHELL_GIZMO:
     s->hide_gizmo = !s->hide_gizmo;
+    if (s->hide_gizmo)
+      studio_gizmo_cancel(s, false);
     studio_status(s, s->hide_gizmo ? "Selection gizmo hidden."
                                    : "Selection gizmo shown.");
     break;
+  case GIZMO_MODE:
+    if (i >= 0 && i <= 2)
+      set_gizmo_mode(s, (StudioGizmoMode)i);
+    break;
+  case CAMERA_BOUNDS:
+    s->show_camera_bounds = !s->show_camera_bounds;
+    studio_status(s, s->show_camera_bounds ? "Camera bounds shown (960x600)."
+                                           : "Camera bounds hidden.");
+    break;
+  case ROTATE_STEP:
+    rotate_selected_step(s, i == 0 ? 15.0f : -15.0f);
+    break;
   case SHELL_HELP:
     if (i == 1) {
-      studio_status(
-          s, "Shortcuts: Space Play, S Save, Z/Y Undo/Redo, F9-F12 Panels.");
+      studio_status(s, "Shortcuts: W/E/R Gizmo, Ctrl+E Export, Ctrl+R/Shift+R "
+                       "Rotate, Space Play, S Save, Z/Y Undo/Redo.");
     } else {
       char ver[128];
       SDL_snprintf(ver, sizeof(ver), "mathot 2D Editor · v%s · Obsidian Dark",
@@ -3512,6 +3549,13 @@ static void press(Studio *s) {
     }
     return;
   }
+  if (!s->app.playing && !s->hide_gizmo) {
+    const StudioGizmoHandle gh = studio_gizmo_hit(s, s->mouse);
+    if (gh != STUDIO_GIZMO_HANDLE_NONE) {
+      (void)studio_gizmo_begin(s, gh, s->mouse);
+      return;
+    }
+  }
   if (s->multi_sel_count > 1 && !s->app.playing) {
     viewport_pick(s, s->mouse);
     if (s->hide_gizmo)
@@ -3575,6 +3619,10 @@ static void move(Studio *s, MtVec2 delta) {
   }
   if (a->playing)
     return;
+  if (s->gizmo.active) {
+    studio_gizmo_update(s, s->mouse);
+    return;
+  }
   if (s->field >= 0 && n) {
     if (!s->dragged_field && fabsf(s->mouse.x - s->start_x) >= 3.0f)
       s->dragged_field = true;
@@ -3607,16 +3655,25 @@ static void move(Studio *s, MtVec2 delta) {
             continue;
           m->transform.translation =
               mt_vec2_add(m->transform.translation, shift);
+          mark_prefab_override(s, m->id, PREFAB_OVR_POS);
         }
       } else {
         n->transform.translation = pos;
+        mark_prefab_override(s, n->id, PREFAB_OVR_POS);
       }
       s->gesture = 1;
     }
+  } else {
+    studio_gizmo_update_hover(s);
   }
 }
 
 static void release(Studio *s) {
+  if (s->gizmo.active) {
+    (void)studio_gizmo_end(s);
+    studio_gizmo_update_hover(s);
+    return;
+  }
   if (s->box_selecting) {
     s->box_selecting = false;
     if (fabsf(s->mouse.x - s->box_start.x) >= 4.0f ||
@@ -3800,6 +3857,11 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     s->shell_menu = 0;
     return true;
   }
+  if (s->gizmo.active) {
+    if (code == SDLK_ESCAPE)
+      studio_gizmo_cancel(s, true);
+    return true;
+  }
   if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
     return true;
   switch (code) {
@@ -3823,13 +3885,21 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     else
       toggle_selected_visible(s);
     break;
+  case SDLK_W:
+    if (!(mods & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT)))
+      set_gizmo_mode(s, STUDIO_GIZMO_MOVE);
+    break;
   case SDLK_R:
     if ((mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT))
       reset_prefab_cmd(s);
     else if (mods & SDL_KMOD_ALT)
       align_selected_cmd(s, 2);
+    else if (mods & SDL_KMOD_SHIFT)
+      rotate_selected_step(s, -15.0f);
+    else if (mods & SDL_KMOD_CTRL)
+      rotate_selected_step(s, 15.0f);
     else
-      rotate_selected_step(s, (mods & SDL_KMOD_SHIFT) ? -15.0f : 15.0f);
+      set_gizmo_mode(s, STUDIO_GIZMO_SCALE);
     break;
   case SDLK_V:
     if (mods & SDL_KMOD_ALT)
@@ -3893,7 +3963,10 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       align_selected_cmd(s, 1);
     break;
   case SDLK_E:
-    command(s, MT_ECMD_EXPORT_MANIFEST);
+    if (mods & SDL_KMOD_CTRL)
+      command(s, MT_ECMD_EXPORT_MANIFEST);
+    else if (!(mods & (SDL_KMOD_ALT | SDL_KMOD_SHIFT)))
+      set_gizmo_mode(s, STUDIO_GIZMO_ROTATE);
     break;
   case SDLK_B:
     if (mods & SDL_KMOD_ALT)
@@ -4050,7 +4123,9 @@ static bool event(Studio *s, SDL_Event ev) {
         release(s);
     }
     if (ev.button.button == SDL_BUTTON_RIGHT) {
-      if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->shell_menu != 0) {
+      if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->gizmo.active) {
+        studio_gizmo_cancel(s, true);
+      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->shell_menu != 0) {
         s->shell_menu = 0;
       } else {
         s->pan = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
@@ -4130,6 +4205,7 @@ static bool event(Studio *s, SDL_Event ev) {
     s->drag_asset = -1;
     s->drag_split = 0;
     s->picking_parent = false;
+    studio_gizmo_cancel(s, false);
     release(s);
     finish_edit(s, false);
     break;
@@ -4721,6 +4797,13 @@ int main(int argc, char **argv) {
   const bool ergonomy_test =
       ergonomy_reopen || ergonomy_compact ||
       ((argc == 3 || argc == 4) && strcmp(argv[1], "--test-ergonomy") == 0);
+  const bool gizmo_reopen =
+      argc == 3 && strcmp(argv[1], "--test-gizmo-reopen") == 0;
+  const bool gizmo_compact =
+      (argc == 3 || argc == 4) && strcmp(argv[1], "--test-gizmo-compact") == 0;
+  const bool gizmo_test =
+      gizmo_reopen || gizmo_compact ||
+      ((argc == 3 || argc == 4) && strcmp(argv[1], "--test-gizmo") == 0);
   const bool delivery_build_compact =
       (argc == 8 || argc == 9) &&
       strcmp(argv[1], "--test-delivery-build-compact") == 0;
@@ -4759,9 +4842,9 @@ int main(int argc, char **argv) {
       nocode_compact || guard_compact || shelf_compact || recovery_compact ||
       fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
       rules_compact || shell_compact || theme_compact || drawer_compact ||
-      ergonomy_compact || delivery_build_compact || frame_perf_compact ||
-      (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
-      layout_mode == 3;
+      ergonomy_compact || gizmo_compact || delivery_build_compact ||
+      frame_perf_compact || (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
+      layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
@@ -4770,6 +4853,8 @@ int main(int argc, char **argv) {
               .field = -1,
               .edit_field = -1,
               .sky = true,
+              .show_camera_bounds = true,
+              .gizmo_mode = STUDIO_GIZMO_MOVE,
               .fx = studio_default_effects,
               .expected_density = scale};
   bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
@@ -4802,9 +4887,9 @@ int main(int argc, char **argv) {
                export_game_test || multi_scene_reopen || duplicate_reopen ||
                reorder_reopen || quick_keys_reopen || rebind_reopen ||
                multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
-               lock_node_reopen || ergonomy_reopen || delivery_reopen ||
-               delivery_parity || delivery_missing || delivery_save_fail ||
-               frame_perf_edit || frame_perf_play))
+               lock_node_reopen || ergonomy_reopen || gizmo_reopen ||
+               delivery_reopen || delivery_parity || delivery_missing ||
+               delivery_save_fail || frame_perf_edit || frame_perf_play))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -5258,6 +5343,18 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (gizmo_test && ok) {
+      char *gargs[2] = {argv[2], argc == 4 ? argv[3] : NULL};
+      const int lim = gizmo_reopen ? 1 : 39;
+      ok = studio_check_gizmo(&s, frames, gizmo_compact, gargs, gizmo_reopen);
+      if (!ok)
+        SDL_SetError("Gizmo adımı %d başarısız (%s)", frames,
+                     gizmo_reopen    ? "yeniden aç"
+                     : gizmo_compact ? "kompakt"
+                                     : "normal");
+      if (++frames == lim)
+        break;
+    }
     if (delivery_test && ok) {
       char *dargs[7] = {argc > 2 ? argv[2] : NULL, argc > 3 ? argv[3] : NULL,
                         argc > 4 ? argv[4] : NULL, argc > 5 ? argv[5] : NULL,
@@ -5320,6 +5417,7 @@ int main(int argc, char **argv) {
       (shell_test && frames < 24) || (theme_test && frames < 17) ||
       (drawer_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
+      (gizmo_test && frames < (gizmo_reopen ? 1 : 39)) ||
       (delivery_test && frames < delivery_limit) ||
       (frame_perf_test && frames < 1) || (test && frames < 5))
     ok = false;
@@ -5328,6 +5426,7 @@ int main(int argc, char **argv) {
   const uint64_t live_tex_before_unload =
       frame_perf_test ? studio_count_live_textures(&s) : 0;
   mt_particles2_destroy(s.particles);
+  studio_gizmo_reset(&s);
   studio_unload(&s);
   if (ok && frame_perf_test && !frame_perf_build)
     ok = studio_log_frame_perf_lifetime(s.renderer, live_tex_before_unload);
