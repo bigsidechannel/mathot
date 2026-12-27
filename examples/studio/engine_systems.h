@@ -155,4 +155,73 @@ uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed);
 bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path);
 int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path);
 
+/* =========================================================================
+ * Stage 11: 2D Audio Bus Mixer & Event Cues (.audio, mathot-audio-v1)
+ * ========================================================================= */
+
+typedef enum {
+  STUDIO_BUS_MASTER = 0,
+  STUDIO_BUS_MUSIC = 1,
+  STUDIO_BUS_SFX = 2,
+  STUDIO_BUS_UI = 3,
+  STUDIO_BUS_COUNT = 4
+} StudioAudioBusId;
+
+typedef struct {
+  float volume;
+  bool muted;
+  bool solo;
+  float fade_target;
+  float fade_rate; /* volume units per second; 0 = inactive */
+} StudioAudioBus;
+
+typedef struct {
+  char event_name[32];
+  char asset_path[128];
+  StudioAudioBusId bus;
+  float volume;
+  float pitch;
+  float spatial_radius; /* 0 = 2D non-spatial */
+  bool loop;
+} StudioAudioCue;
+
+typedef struct {
+  StudioAudioBus buses[STUDIO_BUS_COUNT];
+  StudioAudioCue *cues;
+  int cue_count;
+  int cue_capacity;
+  MtVec2 listener_pos;
+} StudioAudioMixer;
+
+typedef struct {
+  float left;
+  float right;
+} StudioStereoGain;
+
+void studio_audio_mixer_init(StudioAudioMixer *mx);
+void studio_audio_mixer_clear(StudioAudioMixer *mx);
+void studio_audio_mixer_free(StudioAudioMixer *mx);
+bool studio_audio_mixer_copy(StudioAudioMixer *dst,
+                             const StudioAudioMixer *src);
+void studio_audio_mixer_move(StudioAudioMixer *dst, StudioAudioMixer *src);
+void studio_audio_mixer_fade_bus(StudioAudioMixer *mx, StudioAudioBusId bus,
+                                 float target_vol, float duration_sec);
+void studio_audio_mixer_step(StudioAudioMixer *mx, float dt);
+float studio_audio_mixer_bus_gain(const StudioAudioMixer *mx,
+                                  StudioAudioBusId bus);
+StudioStereoGain studio_audio_mixer_spatial_gain(const StudioAudioMixer *mx,
+                                                 StudioAudioBusId bus,
+                                                 float base_vol,
+                                                 MtVec2 emitter_pos,
+                                                 float max_radius);
+int studio_audio_mixer_find_cue(const StudioAudioMixer *mx,
+                                const char *event_name);
+int studio_audio_mixer_set_cue(StudioAudioMixer *mx, StudioAudioCue cue);
+bool studio_audio_mixer_remove_cue(StudioAudioMixer *mx,
+                                   const char *event_name);
+uint64_t studio_audio_mixer_hash(const StudioAudioMixer *mx, uint64_t seed);
+bool studio_audio_mixer_save(const StudioAudioMixer *mx,
+                             const char *scene_path);
+int studio_audio_mixer_load(StudioAudioMixer *mx, const char *scene_path);
+
 #endif

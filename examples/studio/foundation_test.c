@@ -917,6 +917,82 @@ static bool check_game_ui(void) {
   return ok;
 }
 
+static bool check_audio_mixer(void) {
+  StudioAudioMixer mx;
+  studio_audio_mixer_init(&mx);
+  bool ok =
+      fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) - 0.75f) < 1e-4f;
+
+  /* 1. Bus mute / solo / fade stepping */
+  mx.buses[STUDIO_BUS_SFX].solo = true;
+  ok = ok && studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) == 0.0f &&
+       fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_SFX) - 1.0f) < 1e-4f;
+  mx.buses[STUDIO_BUS_SFX].solo = false;
+  studio_audio_mixer_fade_bus(&mx, STUDIO_BUS_MUSIC, 0.25f, 1.0f);
+  studio_audio_mixer_step(&mx, 0.5f);
+  ok = ok && fabsf(mx.buses[STUDIO_BUS_MUSIC].volume - 0.50f) < 1e-3f;
+  studio_audio_mixer_step(&mx, 0.5f);
+  ok = ok && fabsf(mx.buses[STUDIO_BUS_MUSIC].volume - 0.25f) < 1e-3f;
+
+  /* 2. 2D spatial pan & distance rolloff */
+  mx.listener_pos = (MtVec2){0.0f, 0.0f};
+  const StudioStereoGain right_src = studio_audio_mixer_spatial_gain(
+      &mx, STUDIO_BUS_SFX, 1.0f, (MtVec2){5.0f, 0.0f}, 10.0f);
+  const StudioStereoGain far_src = studio_audio_mixer_spatial_gain(
+      &mx, STUDIO_BUS_SFX, 1.0f, (MtVec2){12.0f, 0.0f}, 10.0f);
+  ok = ok && right_src.right > right_src.left && right_src.right > 0.45f &&
+       far_src.left == 0.0f && far_src.right == 0.0f;
+
+  /* 3. Event cues + atomic .audio save/reload + v2 rejection */
+  ok = ok &&
+       studio_audio_mixer_set_cue(
+           &mx, (StudioAudioCue){.event_name = "Jump",
+                                 .asset_path = "assets/jump.wav",
+                                 .bus = STUDIO_BUS_SFX,
+                                 .volume = 0.85f,
+                                 .pitch = 1.1f,
+                                 .spatial_radius = 12.0f,
+                                 .loop = false}) >= 0 &&
+       studio_audio_mixer_set_cue(
+           &mx, (StudioAudioCue){.event_name = "BGM",
+                                 .asset_path = "assets/theme.wav",
+                                 .bus = STUDIO_BUS_MUSIC,
+                                 .volume = 0.60f,
+                                 .pitch = 1.0f,
+                                 .spatial_radius = 0.0f,
+                                 .loop = true}) >= 0;
+
+  const char *tmp_scene = "/tmp/mathot_audio_test.mtscene";
+  char f_ok[256], f_bad[256];
+  SDL_snprintf(f_ok, sizeof f_ok, "%s.audio", tmp_scene);
+  SDL_snprintf(f_bad, sizeof f_bad, "%s.bad.audio", tmp_scene);
+  StudioAudioMixer reloaded;
+  studio_audio_mixer_init(&reloaded);
+  ok = ok && studio_audio_mixer_save(&mx, tmp_scene) &&
+       studio_audio_mixer_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.cue_count == 2 &&
+       studio_audio_mixer_find_cue(&reloaded, "Jump") >= 0 &&
+       reloaded.cues[studio_audio_mixer_find_cue(&reloaded, "BGM")].loop;
+  FILE *bf = fopen(f_bad, "wb");
+  if (bf) {
+    fputs("mathot-audio-v2\n", bf);
+    fclose(bf);
+  }
+  StudioAudioMixer bad;
+  studio_audio_mixer_init(&bad);
+  ok = ok && studio_audio_mixer_load(
+                 &bad, "/tmp/mathot_audio_test.mtscene.bad") == -1;
+  studio_audio_mixer_free(&bad);
+  studio_audio_mixer_free(&reloaded);
+  studio_audio_mixer_free(&mx);
+  (void)SDL_RemovePath(f_ok);
+  (void)SDL_RemovePath(f_bad);
+  if (ok)
+    puts("STUDIO_AUDIO_MIXER_OK buses=4 cues=2 spatial=1 fade=1 "
+         "save_reload=1 bad_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -929,7 +1005,7 @@ bool studio_foundation_test(void) {
          check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
          check_tilemap_editor() && check_animation_timeline() &&
          check_lighting_and_shaders() && check_input_actions() &&
-         check_game_ui();
+         check_game_ui() && check_audio_mixer();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

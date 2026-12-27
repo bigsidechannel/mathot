@@ -98,6 +98,7 @@ uint64_t studio_edit_hash(const Studio *s) {
     h = hash_bytes(h, &s->lighting.lights[i], sizeof(s->lighting.lights[i]));
   h = studio_input_map_hash(&s->input_map, h);
   h = studio_game_ui_hash(&s->game_ui, h);
+  h = studio_audio_mixer_hash(&s->audio_mixer, h);
   h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
   h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
   h = hash_bytes(h, &s->fx.hud_v, sizeof(s->fx.hud_v));
