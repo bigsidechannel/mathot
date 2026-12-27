@@ -259,7 +259,6 @@ bool studio_build_frame_perf_fixture(Studio *s, const char *proj_dir) {
       "sprites/ledge.png", "sprites/ground.png", "sprites/player.png"};
   const int total_nodes = 128;
   const int cols = 16;
-  const int rows = total_nodes / cols;
   for (int i = 0; i < total_nodes; ++i) {
     const int col = i % cols;
     const int row = i / cols;

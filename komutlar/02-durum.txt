@@ -1,0 +1,5 @@
+Türkçe çalış. Mathot deposunu aç (açık Mathot çalışma alanını kullan). pwd ve git rev-parse --show-toplevel ile doğru depoda olduğunu doğrula. Önce AGENTS.md, docs/MASTER_PLAN.md ve docs/DURUM.md içindeki güncel devri oku. AGENTS.md okuma ve doğrulama kurallarını uygula. Önceki sohbeti varsayma. Git durumunu, son commit'leri ve ilgili canlı iş kaydını karşılaştır. Erişemediğin veriyi açıkça belirt. Mevcut değişiklikleri koru.
+
+Salt okunur inceleme yap. Dosya değiştirme, derleme veya test başlatma. Hangi iş yerelde tamamlanmış, hangisi uzakta doğrulanmış, hangi kararlar açık ve sıradaki tek önerin ne? Belge ve kod çelişkilerini dosya yollarıyla belirt. Kısa yanıtla.
+
+Commit, push, GitHub'da değişiklik veya yayın yapma.

@@ -647,6 +647,10 @@ bool studio_load(Studio *s) {
 }
 
 void studio_unload(Studio *s) {
+  SDL_free(s->multi_sel);
+  SDL_free(s->locked_ids);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->tree_workspace);
   studio_atlases_clear(s);
   SDL_DestroyAudioStream(s->sound);
   for (int i = 0; i < s->count; ++i)

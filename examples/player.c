@@ -125,7 +125,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       studio_anim_runtime_start(&s);
   }
   if (ok && frame_perf) {
-    ok = studio_run_frame_perf(&s, true, true, frame_perf_shot);
+    ok = studio_run_frame_perf(&s, NULL, true, frame_perf_shot);
     const uint64_t live_tex = studio_count_live_textures(&s);
     studio_unload(&s);
     if (ok)

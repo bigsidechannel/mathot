@@ -1,0 +1,88 @@
+#pragma once
+#include "studio.h"
+
+/* workspace.c */
+void editor_register_dialog_event(void);
+Uint32 editor_dialog_event_type(void);
+MtEditorNode *editor_selection(Studio *s);
+void editor_frame_scene(Studio *s);
+void editor_frame_selection(Studio *s);
+void editor_mark_prefab_override(Studio *s, uint64_t node_id, unsigned mask);
+bool editor_initial_scene(Studio *s);
+void editor_record(Studio *s);
+bool editor_ends_with_mtproj(const char *path);
+bool editor_create_project_scene(Studio *s);
+bool editor_switch_next_scene(Studio *s);
+void editor_tile_record(Studio *s);
+bool editor_tile_paint_cell(Studio *s, MtVec2 world_pos);
+bool editor_save_current(Studio *s);
+bool editor_load_current(Studio *s);
+void editor_execute_pending(Studio *s);
+void editor_request_guard(Studio *s, PendingAction act, const char *path,
+                          const char *name);
+
+/* commands.c */
+void editor_diagnose_scene(Studio *s);
+void editor_command(Studio *s, MtEditorCmd cmd);
+MtVec2 editor_world(Studio *s);
+float *editor_property(MtEditorNode *n, int i);
+void editor_finish_edit(Studio *s, bool commit);
+void editor_add_contact_rule(Studio *s, StudioEffect effect);
+void editor_rule_hist_push(Studio *s);
+void editor_rule_undo(Studio *s);
+void editor_adjust_rule(Studio *s, int index, bool increase);
+void editor_cycle_rule_source(Studio *s, int index);
+void editor_cycle_rule_target(Studio *s, int index);
+void editor_cycle_rule_audio(Studio *s, int index);
+void editor_cycle_rule_scene(Studio *s, int index);
+void editor_delete_rule(Studio *s, int index);
+bool editor_node_locked(const Studio *s, uint64_t id);
+void editor_duplicate_selected(Studio *s);
+void editor_reorder_selected_cmd(Studio *s, StudioZOrderOp op);
+void editor_toggle_selected_visible(Studio *s);
+void editor_rotate_selected_step(Studio *s, float deg);
+void editor_reset_selected_transform(Studio *s);
+void editor_rebind_selected_asset(Studio *s);
+bool editor_node_is_descendant_of(const MtEditorScene *sc, uint64_t node_id,
+                                  uint64_t ancestor_id);
+bool editor_node_has_selected_ancestor(const Studio *s, uint64_t node_id);
+void editor_toggle_select_index(Studio *s, size_t idx);
+void editor_select_all_visible(Studio *s);
+void editor_nudge_selected(Studio *s, float dx, float dy);
+void editor_delete_selected_nodes(Studio *s);
+void editor_toggle_node_lock(Studio *s, size_t idx);
+void editor_lock_selected_nodes(Studio *s);
+void editor_save_selected_prefab(Studio *s);
+void editor_place_last_prefab(Studio *s);
+void editor_sync_prefabs_cmd(Studio *s);
+void editor_reset_prefab_cmd(Studio *s);
+void editor_detach_prefab_cmd(Studio *s);
+void editor_step_grid_size(Studio *s, int dir);
+void editor_align_selected_cmd(Studio *s, int mode);
+void editor_move_rule_up(Studio *s, int index);
+void editor_move_rule_down(Studio *s, int index);
+void editor_init_cursors(Studio *s);
+void editor_free_cursors(Studio *s);
+void editor_update_cursor(Studio *s);
+bool editor_save_layout_cfg(Studio *s);
+void editor_toggle_shell_panel(Studio *s, int which);
+void editor_toggle_shell_log(Studio *s);
+void editor_set_studio_tool(Studio *s, MtEditorTool tool);
+void editor_set_gizmo_mode(Studio *s, StudioGizmoMode mode);
+
+/* input_events.c */
+void editor_activate(Studio *s, Hit h);
+void editor_press(Studio *s);
+void editor_move(Studio *s, MtVec2 delta);
+void editor_release(Studio *s);
+bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
+bool editor_event(Studio *s, SDL_Event ev);
+bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);
+
+/* shell_test.c */
+bool editor_exercise(Studio *s);
+bool editor_check_media(Studio *s, char **files);
+bool editor_run_parity_input(Studio *s, const char *scene_out,
+                             const char *input_path, const char *state_path);
+
+bool studio_foundation_test(void);

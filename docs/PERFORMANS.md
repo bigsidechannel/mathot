@@ -1,5 +1,25 @@
 # mathot performans ölçümleri
 
+## Sahne işlemleri · 27 Aralık 2026
+
+[Yerel ölçek deneyi](../tests/editor_scale.c) Linux, cc, C23 ve -O2 ile
+aynı makinede önceki ve yeni kodu dönüşümlü çalıştırdı. Her çalıştırma
+beş yinelemenin ortalamasını verir. Tabloda beş çalıştırmanın ortanca
+CPU süresi milisaniye cinsindendir. Tek köklü, kalan düğümleri doğrudan
+köke bağlı sahnede doğrulama, önizleme kopyası, iki geçmiş kaydı, geri
+alma ve yineleme ölçüldü. Bu sürelerden oyun FPS değeri çıkarılamaz.
+
+| Nesne | Önce | Sonra |
+|---:|---:|---:|
+| 100 | 0,046 | 0,017 |
+| 1.000 | 1,207 | 0,220 |
+| 10.000 | 142,621 | 1,736 |
+
+Derin ağaç deneyi ayrı bir doğruluk testidir. 10.000 düğümde sıra,
+9.999 seviye derinlik, çoklu seçim ve 513 kilit denetlendi.
+Kare testinde editör ve player durum özeti `0e4f1bc69e970917` oldu.
+[Kabul yöntemi](KABUL_KRITERLERI.md)
+
 Bu belge, [#36](https://github.com/bigsidechannel/mathot/issues/36)
 kapsamında tekrarlanabilir karma 2D oyun iş yüküyle yapılan CPU ve bellek
 ölçümlerini kaydeder. Ölçüm programı [tests/benchmark.c](../tests/benchmark.c)
@@ -93,7 +113,7 @@ aşama bazlı süre dağılımı (`step`, `draw`, `present`) ve doku kaynak ömr
   plan + `8` çarpışma), `2` atlas (`assets/atlas_a.atlas.json`,
   `assets/atlas_b.atlas.json`) ve `3` deterministik kural (girdi hareketi,
   temas puanı, zamanlayıcı puanı).
-- **Koşu** ([frame_perf_test.c](../examples/studio/frame_perf_test.c),
+- **Koşu** ([frame_metrics.c](../examples/studio/frame_metrics.c),
   [alloc_probe.c](../tests/alloc_probe.c),
   [studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py)): `15` ısınma
   karesi sonrası `120` sabit adımlı (`16.666667 ms`) kare ölçülür; her

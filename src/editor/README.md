@@ -1,5 +1,24 @@
 # editor · Sürümlü proje ve sahne yönetimi
 
+## Sahne ve geçmiş
+
+[Doğrulama](scene.c) sıralı bir geçici kimlik dizini oluşturur, üst
+bağlantılarını çözer ve yolları yinelemeli olarak işaretler. Düğüm sırası
+çizim sırasıdır. Düğüm dizisini doğrulama için sıralama. Tekil ekleme
+yinelenen kimliği hemen reddeder. Dosya yükleme geçici sahneyi bir kez
+doğrular ve ancak başarıda hedef sahneyi değiştirir.
+
+[Önizleme](runtime.c) doğrulanmış sahnenin bağımsız bir kopyasını alır.
+[Geçmiş](tools.c) 32 düğümlük değişmez blokları başvuru sayısıyla paylaşır.
+Yalnız aynı konum, uzunluk ve bayt içeriği eşitse blok tekrar kullanılır.
+Yeni kayıt tamamlanmadan eski dalı bırakma. Geri yükleme bağımsız
+dizi oluşturur. Yapı içi dolgu baytları farklıysa paylaşım azalabilir.
+Bu yaklaşım MtEditorNode içinde sahip olunan işaretçi bulunmadığı sürece
+geçerlidir. Yeni veri alanında kopyalama ve bırakma kararını yeniden incele.
+
+[Ölçek testi](../../tests/editor_scale.c) 100, 1.000 ve 10.000 nesneyi,
+kayıt birleştirmeyi, boyut değişimini, geçmiş taşmasını ve dal değiştirmeyi sınar.
+
 [Genel arayüz](../../include/mathot/editor_project.h) görsel 2D editörün
 temel proje oluşturma, taşıma ve yeniden açma katmanını sağlar.
 Mevcut 1.x C23 tüketicilerini etkilemez, SDL veya GPU gerektirmez.

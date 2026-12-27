@@ -23,7 +23,7 @@ if required != [version]:
     errors.append(f'Bağımsız tüketicinin required_version değeri {version} olmalı.')
 if args.tag and args.tag != 'v' + version:
     errors.append('Etiket ile proje sürümü uyuşmuyor.')
-patterns = ('*.md', 'docs/**/*.md', 'src/**/README.md', 'examples/**/README.md',
+patterns = ('.agents/skills/*/SKILL.md', '*.md', 'docs/**/*.md', 'src/**/README.md', 'examples/**/README.md',
             'include/mathot/**/README.md', 'tools/README.md', 'third_party/README.md')
 for page in (p for pattern in patterns for p in root.glob(pattern)):
     content = page.read_text(encoding='utf-8')

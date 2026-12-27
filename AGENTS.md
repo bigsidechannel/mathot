@@ -1,20 +1,31 @@
 # mathot ile çalışma
 
-Türkçe çalış. Yeni oturumda README.md, docs/DURUM.md, docs/TASLAK.md,
-docs/DERSLER.md ve docs/BEKLEYEN.md dosyalarını oku. Git durumunu,
-son commit'leri ve bigsidechannel/mathot GitHub Issues kayıtlarını kontrol et.
-Erişilemeyen kayıtları boş kabul etme. Başka bir sohbeti varsayma.
+Türkçe çalış. Önce [ana planı](docs/MASTER_PLAN.md) ve
+[güncel devri](docs/DURUM.md) oku. [Komutlar](komutlar/README.md)
+kopyalanabilir görev metinleridir. Dosyaların varlığı görev onayı vermez. Proje becerileri, komutlar ve
+kalıcı kararlar bu depoda tutulur. [Görev haritasından](docs/MODUL_HARITASI.md)
+yalnız ilgili .agents/skills/mathot-*/SKILL.md dosyalarını aç. Otomatik keşif
+yoksa doğrudan oku. Kişisel kurulum, model ve geçmiş sohbet gerektirme.
+`python3 scripts/kalite-kontrol.py --durum` yerel devri hızlıca gösterir.
+Git durumunu, son commit'leri ve ilgili canlı işi karşılaştır. Erişemediğin
+kaydı boş sayma. Yalnızca inceleme istendiyse dosya değiştirme.
 
-[Ürün vizyonunu](docs/VIZYON.md), [mimariyi](docs/MIMARI.md) ve [yol haritasını](docs/YOL_HARITASI.md) oku.
-İş seçerken `python3 scripts/belge-kontrol.py --canli` çalıştır. Canlı GitHub kaydını, yorumları ve önkoşulları denetle.
+Ürün kararında docs/VIZYON.md, mimaride docs/MIMARI.md, iş seçerken
+docs/YOL_HARITASI.md, docs/BEKLEYEN.md ve ilgili docs/DERSLER.md
+bölümünü incele. Derleme için README.md, ilk kararlar için docs/TASLAK.md
+kullan. İş seçerken `python3 scripts/belge-kontrol.py --canli` çalıştır. Canlı GitHub kaydını, yorumları ve önkoşulları denetle.
 [Uzun vadeli plandaki](docs/UZUN_VADELI_PLAN.md) koşullu öneriler uygulama
 onayı taşımaz. Kabul maddelerini [teslim kurallarıyla](docs/GELISTIRME.md)
 tek tek doğrula ve kilometre taşını kontrol et. Kişisel başlangıç metinlerini
 ve sohbet dökümlerini proje belgelerinden ayrı tut.
 
 Mimariyi kullanıcı belirler. Uygulama aşaması başladı. Güncel kapsamı
-docs/DURUM.md ve ilgili iş kaydından doğrula. Her turda tek, küçük ve doğrulanabilir
-bir adım at. Oyunun kaynaklarını motor deposuna ekleme.
+docs/DURUM.md ve ilgili iş kaydından doğrula. Büyük geliştirmeden önce kapsamı ve kabul koşullarını açıkla,
+kotayı sor ve başlama onayı bekle. Aynı görev için verilmiş onayı tekrar
+isteme. Onaylı işi küçük, doğrulanabilir adımlarla yürüt ve ara teslimlerde
+durmadan testler, düzeltmeler ve belgeler dahil tek görev olarak bitir.
+Kapsam değişikliği veya gerçek bir engel varsa açıkça belirt. Derlemeleri
+sırayla tek işçiyle çalıştır. [Kabul listesini](docs/KABUL_KRITERLERI.md) uygula. Oyunun kaynaklarını motor deposuna ekleme.
 
 Açık ve kapalı işlerde mükerrer kayıt ara. Motor hatalarını bug, somut önerileri
 enhancement etiketiyle kaydet. Çevrimdışı kayıtlar docs/BEKLEYEN.md içinde
@@ -23,14 +34,15 @@ Erişemediğin bir araç veya varlık gerekirse kullanımını, teknik biçimini
 sürümünü, lisansını, hedef konumunu ve doğrulama yolunu kullanıcıya bildir.
 
 Değişiklikten önce git fetch origin ile karşılaştır. Çalışmayı koru.
-Tasarım kararlarını ve devri güncelle. Her adımı doğrula, yalnızca ilgili
-dosyaları commit et ve origin'e push et. İş dalı açtıysan test ve güvenli
+Tasarım kararlarını ve devri güncelle. Her adımı doğrula. Commit ve push için
+kullanıcının o işlem için verdiği izni esas al. İzin yoksa yerel değişiklikleri
+koru ve bekleyen teslimi yaz. Yalnızca ilgili dosyaları teslim et. İş dalı açtıysan test ve güvenli
 birleştirmeyi kendin tamamla. Geçmişi yeniden yazma. Ana dalda
 bash scripts/senkron-kontrol.sh ile uzak commit'i ve varsa CI sonucunu
 kontrol et. Eşitleme engellenirse bekleyen işi açıkça bildir.
 
 [Belge rehberini](docs/README.md), [geliştirme kurallarını](docs/GELISTIRME.md)
-ve [sürüm geçmişini](CHANGELOG.md) oku. Belgeleri davranışla aynı adımda
+ve [sürüm geçmişini](CHANGELOG.md) değişiklikle ilgili ölçüde oku. Belgeleri davranışla aynı adımda
 güncelle. Sürüm numarasını [politikaya](docs/SURUMLER.md) göre sen seç,
 gerekçesini kaydet ve kullanıcıya açıkla. Her push sürüm anlamına gelmez.
 

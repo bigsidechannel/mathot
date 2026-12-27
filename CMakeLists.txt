@@ -84,6 +84,7 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_test(save save_gamepad)
     mathot_test(editor editor_project)
     mathot_test(editor editor_scene)
+    mathot_test(editor editor_scale)
     mathot_test(editor editor_tools)
     mathot_test(editor editor_runtime)
     mathot_test(editor editor_logic)
@@ -194,13 +195,25 @@ if(MATHOT_GRAPHICS)
     target_link_libraries(mathot_sprites PRIVATE mathot::mathot)
     add_executable(mathot_clear examples/clear.c)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
-    add_executable(mathot_editor_app examples/editor.c examples/studio/theme.c
+    add_library(mathot_studio_runtime OBJECT
+      examples/studio/theme.c examples/studio/draw.c examples/studio/world.c
+      examples/studio/library.c examples/studio/atlas.c examples/studio/sim.c
+      examples/studio/frame_metrics.c)
+    target_link_libraries(mathot_studio_runtime PRIVATE mathot::mathot SDL3::SDL3)
+    add_executable(mathot_editor_app examples/editor.c
+      examples/studio/edit_storage.c examples/studio/foundation_test.c
+      examples/studio/workspace.c examples/studio/commands.c
+      examples/studio/input_events.c examples/studio/shell_test.c
+      examples/studio/panels.c examples/studio/hierarchy_panel.c
+      examples/studio/inspector_panel.c examples/studio/drawer.c
+      examples/studio/widgets.c examples/studio/selection.c
+      examples/studio/layout.c examples/studio/package.c examples/studio/persistence.c
       examples/studio/gizmo.c examples/studio/gizmo_test.c
       examples/studio/zorder_align_test.c
       examples/studio/theme_test.c examples/studio/ergonomy_test.c
-      examples/studio/delivery_test.c examples/studio/view.c
+      examples/studio/delivery_test.c examples/studio/view.c examples/studio/outliner.c
       examples/studio/test_input.c
-      examples/studio/library.c examples/studio/placement.c
+      examples/studio/placement.c
       examples/studio/inspector.c examples/studio/history.c
       examples/studio/project_flow.c examples/studio/guard.c
       examples/studio/preview_test.c examples/studio/diag_test.c
@@ -209,35 +222,34 @@ if(MATHOT_GRAPHICS)
       examples/studio/fx_test.c examples/studio/rules_test.c
       examples/studio/persist_test.c examples/studio/nocode_test.c
       examples/studio/recovery_test.c examples/studio/perf_test.c
-      examples/studio/frame_perf_test.c
       examples/studio/layout_test.c examples/studio/a11y_test.c
       examples/studio/multi_test.c examples/studio/prefab_test.c
       examples/studio/layers_test.c examples/studio/camera_test.c
       examples/studio/rule_debug_test.c examples/studio/audio_group_test.c
-      examples/studio/i18n_ui_test.c examples/studio/map_perf_test.c
-      examples/studio/atlas.c examples/studio/sim.c)
+      examples/studio/i18n_ui_test.c examples/studio/map_perf_test.c)
     add_custom_target(mathot_editor_assets
       COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor" "$<TARGET_FILE_DIR:mathot_editor_app>/editor-data" VERBATIM)
     add_dependencies(mathot_editor_app mathot_editor_assets)
     set_target_properties(mathot_editor_app PROPERTIES OUTPUT_NAME mathot-editor)
-    target_link_libraries(mathot_editor_app PRIVATE mathot::mathot SDL3::SDL3)
+    target_link_libraries(mathot_editor_app PRIVATE mathot_studio_runtime mathot::mathot SDL3::SDL3)
     if(UNIX AND NOT APPLE)
       target_link_libraries(mathot_editor_app PRIVATE ${CMAKE_DL_LIBS})
     endif()
-    add_executable(mathot_player examples/player.c examples/studio/theme.c
-      examples/studio/gizmo.c examples/studio/view.c examples/studio/library.c
-      examples/studio/atlas.c examples/studio/frame_perf_test.c
-      examples/studio/sim.c)
+    add_executable(mathot_player examples/player.c)
     add_dependencies(mathot_player mathot_editor_assets)
     set_target_properties(mathot_player PROPERTIES OUTPUT_NAME mathot-player)
-    target_link_libraries(mathot_player PRIVATE mathot::mathot SDL3::SDL3)
+    target_link_libraries(mathot_player PRIVATE mathot_studio_runtime mathot::mathot SDL3::SDL3)
     if(UNIX AND NOT APPLE)
       target_link_libraries(mathot_player PRIVATE ${CMAKE_DL_LIBS})
     endif()
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+      target_compile_options(mathot_studio_runtime PRIVATE -Wformat=2)
       target_compile_options(mathot_editor_app PRIVATE -Wformat=2)
       target_compile_options(mathot_player PRIVATE -Wformat=2)
+    endif()
+    if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+      add_test(NAME editor.studio_scale COMMAND mathot_editor_app --test-foundation)
     endif()
     add_executable(mathot_cube3d examples/cube3d.c)
     set_target_properties(mathot_cube3d PROPERTIES OUTPUT_NAME mathot-cube3d)

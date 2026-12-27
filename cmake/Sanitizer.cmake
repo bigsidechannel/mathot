@@ -16,6 +16,8 @@ function(mathot_configure_gpu_lsan)
   set(lsan_supp "${CMAKE_CURRENT_SOURCE_DIR}/cmake/lsan.supp")
   set(lsan_shim "${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan_nodelete.c")
   set(gpu_targets
+    mathot_editor_app
+    mathot_player
     mathot_device_test
     mathot_texture_test
     mathot_shader_test

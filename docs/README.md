@@ -1,5 +1,9 @@
 # mathot belge rehberi
 
+[Görev haritası](MODUL_HARITASI.md) · [Bağımlılıklar](BAGIMLILIKLAR.md) · [Teknik borçlar](TEKNIK_BORCLAR.md)
+
+[Ana plan](MASTER_PLAN.md) · [Yeni sohbet komutları](../komutlar/README.md) · [Kabul listesi](KABUL_KRITERLERI.md)
+
 | Soru | Belge |
 |---|---|
 | Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](../examples/studio/README.md) |

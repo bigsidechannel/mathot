@@ -5,17 +5,19 @@
 
 MtResult mt_editor_preview_start(const MtEditorScene *authored,
                                  MtEditorPreview *preview) {
-  if (preview == NULL || mt_editor_scene_validate(authored) != MT_SUCCESS)
+  if (!preview)
     return MT_ERROR_INVALID_ARGUMENT;
-
-  MtEditorScene copy = {0};
-  mt_editor_scene_init(&copy);
-  for (size_t i = 0; i < authored->count; ++i) {
-    const MtResult r = mt_editor_scene_add(&copy, authored->nodes[i]);
-    if (r != MT_SUCCESS) {
-      mt_editor_scene_free(&copy);
-      return r;
-    }
+  const MtResult valid = mt_editor_scene_validate(authored);
+  if (valid != MT_SUCCESS)
+    return valid;
+  MtEditorScene copy = {.format_version = authored->format_version,
+                        .capacity = authored->count,
+                        .count = authored->count};
+  if (copy.count) {
+    copy.nodes = calloc(copy.count, sizeof *copy.nodes);
+    if (!copy.nodes)
+      return MT_ERROR_OUT_OF_MEMORY;
+    memcpy(copy.nodes, authored->nodes, copy.count * sizeof *copy.nodes);
   }
   mt_editor_preview_stop(preview);
   preview->mode = MT_PREVIEW_PLAYING;

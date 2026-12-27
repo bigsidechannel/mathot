@@ -285,10 +285,10 @@ bool studio_check_panels_160(Studio *s, int step, bool compact, char **args) {
         s->layout.viewport.width < (float)STUDIO_VIEWPORT_MIN_W ||
         s->app.selected != 0 || !s->editing || s->edit_field != 1)
       return false;
-    /* Daraltılmış tuvalde Gizmo + sağ kapsül çakışma kontrolü. */
+    /* Daraltılmış tuvalde yedi araç için çakışma kontrolü. */
     static const Action kCaps[5] = {GIZMO_MODE, SHELL_SPEED, CENTER,
                                     SHELL_GIZMO, GRID};
-    if (!no_overlap_actions_160(s, kCaps, 5, 5))
+    if (!no_overlap_actions_160(s, kCaps, 5, 7))
       return false;
     /* Sağ ayırıcıyı maksimumun üstüne sürükle. */
     studio_layout_drag_bounds(s, 2, NULL, &max_rw);
@@ -464,7 +464,7 @@ bool studio_check_panels_160(Studio *s, int step, bool compact, char **args) {
   }
   case 14: {
     if (s->layout_custom || s->layout_overflow || s->hide_left ||
-        s->hide_right || s->hide_bottom || s->swap_sides || s->show_log ||
+        s->hide_right || !s->hide_bottom || s->swap_sides || s->show_log ||
         !hits_ok_160(s) || s->ui_clipped_count != 0)
       return false;
     /* Saf dahili assets/editor klasörünü bırak -> medya ve Folders'dan
@@ -606,7 +606,7 @@ bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode) {
     }
     if (step == 2) {
       if (s->layout_custom || s->layout_overflow || s->hide_left ||
-          s->hide_right || s->hide_bottom || s->swap_sides ||
+          s->hide_right || !s->hide_bottom || s->swap_sides ||
           s->layout.hierarchy.x >= s->layout.inspector.x)
         return false;
       printf("layout_reload_reset_ok vw=%.0f vh=%.0f\n",

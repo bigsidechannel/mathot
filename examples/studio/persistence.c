@@ -1,0 +1,775 @@
+#include <string.h>
+#include "staging.h"
+#include "studio.h"
+#include <errno.h>
+#include <limits.h>
+#include <math.h>
+#include <stdio.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
+
+static uint64_t hash_bytes(uint64_t h, const void *data, size_t n) {
+  const unsigned char *p = (const unsigned char *)data;
+  for (size_t i = 0; i < n; ++i) {
+    h ^= (uint64_t)p[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+uint64_t studio_edit_hash(const Studio *s) {
+  const MtEditorScene *scene = &s->app.scene;
+  uint64_t h = 14695981039346656037ULL;
+  h = hash_bytes(h, &scene->count, sizeof(scene->count));
+  for (size_t i = 0; i < scene->count; ++i) {
+    const MtEditorNode *n = &scene->nodes[i];
+    h = hash_bytes(h, &n->id, sizeof(n->id));
+    h = hash_bytes(h, &n->parent_id, sizeof(n->parent_id));
+    h = hash_bytes(h, &n->visible, sizeof(n->visible));
+    h = hash_bytes(h, &n->transform, sizeof(n->transform));
+    h = hash_bytes(h, n->name, SDL_strlen(n->name) + 1);
+    h = hash_bytes(h, n->asset, SDL_strlen(n->asset) + 1);
+  }
+  /* Tek bir görünür hücre aynı anda birden fazla katmanı örtebilir. */
+  h = hash_bytes(h, s->tiles.bg, sizeof(s->tiles.bg));
+  h = hash_bytes(h, s->tiles.fg, sizeof(s->tiles.fg));
+  h = hash_bytes(h, s->tiles.col, sizeof(s->tiles.col));
+  /* Seçili kare, oynatma saati ve canlı parçacıklar oturuma aittir. */
+  h = hash_bytes(h, &s->timeline.mode, sizeof(s->timeline.mode));
+  h = hash_bytes(h, &s->timeline.count, sizeof(s->timeline.count));
+  for (size_t i = 0; i < s->timeline.count; ++i) {
+    const MtAnimFrame *frame = &s->timeline.frames[i];
+    h = hash_bytes(h, &frame->frame_index, sizeof(frame->frame_index));
+    h = hash_bytes(h, &frame->duration_ns, sizeof(frame->duration_ns));
+  }
+  /* Nesneye bağlı animasyon klipleri (yalnız kalıcı düzenleme alanları). */
+  h = hash_bytes(h, &s->anim_bank.count, sizeof(s->anim_bank.count));
+  for (int c = 0; c < s->anim_bank.count; ++c) {
+    const StudioAnimClip *clip = &s->anim_bank.clips[c];
+    h = hash_bytes(h, &clip->node_id, sizeof(clip->node_id));
+    h = hash_bytes(h, &clip->mode, sizeof(clip->mode));
+    h = hash_bytes(h, &clip->count, sizeof(clip->count));
+    for (size_t j = 0; j < clip->count; ++j) {
+      const MtAnimFrame *frame = &clip->frames[j];
+      const StudioAnimFrameSource *src = &clip->sources[j];
+      h = hash_bytes(h, &frame->frame_index, sizeof(frame->frame_index));
+      h = hash_bytes(h, &frame->duration_ns, sizeof(frame->duration_ns));
+      h = hash_bytes(h, &src->kind, sizeof(src->kind));
+      if (src->kind == STUDIO_ANIM_SRC_PNG_PATH) {
+        h = hash_bytes(h, src->data.png.path,
+                       SDL_strlen(src->data.png.path) + 1);
+      } else if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+        h = hash_bytes(h, src->data.atlas.atlas_path,
+                       SDL_strlen(src->data.atlas.atlas_path) + 1);
+        h = hash_bytes(h, src->data.atlas.frame_id,
+                       SDL_strlen(src->data.atlas.frame_id) + 1);
+      }
+    }
+  }
+  h = hash_bytes(h, &s->fx.particle_life_ms, sizeof(s->fx.particle_life_ms));
+  h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
+  h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
+  h = hash_bytes(h, &s->fx.hud_v, sizeof(s->fx.hud_v));
+  /* Yalnız .rules dosyasındaki alanlar. Oynatma süresi ve temas geçicidir. */
+  h = hash_bytes(h, &s->studio_rule_count, sizeof(s->studio_rule_count));
+  for (int i = 0; i < s->studio_rule_count; ++i) {
+    const StudioRule *r = &s->studio_rules[i];
+    h = hash_bytes(h, &r->trigger, sizeof(r->trigger));
+    h = hash_bytes(h, &r->effect, sizeof(r->effect));
+    h = hash_bytes(h, &r->source_id, sizeof(r->source_id));
+    h = hash_bytes(h, &r->target_id, sizeof(r->target_id));
+    h = hash_bytes(h, &r->speed, sizeof(r->speed));
+    h = hash_bytes(h, &r->interval_ms, sizeof(r->interval_ms));
+    h = hash_bytes(h, r->payload, SDL_strlen(r->payload) + 1);
+  }
+  /* Prefab bağlantıları ve yerel farklılık maskeleri (.prefabs). */
+  h = hash_bytes(h, &s->prefab_ref_count, sizeof(s->prefab_ref_count));
+  for (int i = 0; i < s->prefab_ref_count; ++i) {
+    const StudioPrefabRef *ref = &s->prefab_refs[i];
+    h = hash_bytes(h, &ref->node_id, sizeof(ref->node_id));
+    h = hash_bytes(h, &ref->override_mask, sizeof(ref->override_mask));
+    h = hash_bytes(h, ref->prefab_path, SDL_strlen(ref->prefab_path) + 1);
+  }
+  /* Kilitli nesne kimlikleri (.layers). */
+  h = hash_bytes(h, &s->locked_count, sizeof(s->locked_count));
+  for (int i = 0; i < s->locked_count; ++i)
+    h = hash_bytes(h, &s->locked_ids[i], sizeof(s->locked_ids[i]));
+  return h;
+}
+
+bool studio_dirty(const Studio *s) {
+  return studio_edit_hash(s) != s->saved_hash;
+}
+
+/* Biçim değişmeden her yazım kendi geçici dosyasında tamamlanır.
+ * Başka çalışmaya ait mevcut geçici dosyalara dokunulmaz. */
+typedef struct {
+  char path[1100];
+  char tmp[1128];
+  FILE *fp;
+} SideWriter;
+
+bool studio_reserve_stage_file(const char *dst, char *out_tmp, size_t out_cap,
+                               FILE **out_fp) {
+  if (!dst || !dst[0] || !out_tmp || out_cap < 16)
+    return false;
+  char base[1128];
+  if (SDL_snprintf(base, sizeof(base), "%s.tmp", dst) >= (int)sizeof(base))
+    return false;
+  SDL_PathInfo info;
+  if (SDL_GetPathInfo(base, &info) && info.type == SDL_PATHTYPE_DIRECTORY)
+    return false;
+  for (int attempt = 0; attempt <= 32; ++attempt) {
+    const int n = attempt == 0 ? SDL_snprintf(out_tmp, out_cap, "%s", base)
+                               : SDL_snprintf(out_tmp, out_cap, "%s.%d", base,
+                                              attempt - 1);
+    if (n < 0 || (size_t)n >= out_cap)
+      return false;
+    if (out_fp) {
+      FILE *fp = fopen(out_tmp, "wbx");
+      if (fp) {
+        *out_fp = fp;
+        return true;
+      }
+      if (errno != EEXIST)
+        return false;
+    } else {
+      if (!SDL_GetPathInfo(out_tmp, &info))
+        return true;
+      if (attempt == 0 && info.type == SDL_PATHTYPE_DIRECTORY)
+        return false;
+    }
+  }
+  return false;
+}
+
+static bool pick_backup_path(const char *dst, char *out_bak, size_t out_cap) {
+  for (int attempt = 0; attempt <= 32; ++attempt) {
+    const int n = attempt == 0 ? SDL_snprintf(out_bak, out_cap, "%s.bak", dst)
+                               : SDL_snprintf(out_bak, out_cap, "%s.bak.%d",
+                                              dst, attempt - 1);
+    if (n < 0 || (size_t)n >= out_cap)
+      return false;
+    if (!SDL_GetPathInfo(out_bak, NULL))
+      return true;
+  }
+  return false;
+}
+
+static bool begin_side(SideWriter *out, const char *scene, const char *suffix) {
+  if (!scene || !scene[0] ||
+      SDL_snprintf(out->path, sizeof(out->path), "%s%s", scene, suffix) >=
+          (int)sizeof(out->path))
+    return false;
+  return studio_reserve_stage_file(out->path, out->tmp, sizeof(out->tmp),
+                                   &out->fp);
+}
+
+static bool finish_side(SideWriter *out, bool written) {
+  const bool valid = written && !ferror(out->fp);
+  const bool closed = fclose(out->fp) == 0;
+  if (valid && closed && SDL_RenamePath(out->tmp, out->path))
+    return true;
+  (void)SDL_RemovePath(out->tmp);
+  return false;
+}
+
+/* Dosyasız eski sahne geçerli. Erişim hatasını boş veri sayma. */
+static bool write_anim_bank_fp(const MtEditorTimeline *tl,
+                               const StudioAnimBank *bank, FILE *fp) {
+  MtAnimClip clip;
+  if (!tl || tl->count > MT_TIMELINE_MAX_FRAMES ||
+      (tl->count && mt_editor_timeline_clip(tl, &clip) != MT_SUCCESS))
+    return false;
+  const bool has_clips = bank && bank->count > 0;
+  if (!has_clips) {
+    bool written = fprintf(fp, "mathot-anim-v1\nmode=%d\ncount=%zu\n",
+                           (int)tl->mode, tl->count) >= 0;
+    for (size_t i = 0; written && i < tl->count; ++i)
+      written = fprintf(fp, "frame %u %llu\n", tl->frames[i].frame_index,
+                        (unsigned long long)tl->frames[i].duration_ns) >= 0;
+    return written;
+  }
+  if (bank->count > STUDIO_ANIM_CLIPS_MAX)
+    return false;
+  for (int c = 0; c < bank->count; ++c) {
+    const StudioAnimClip *sc = &bank->clips[c];
+    if (sc->node_id == 0 ||
+        (sc->mode != MT_ANIM_ONCE && sc->mode != MT_ANIM_LOOP) ||
+        sc->count > STUDIO_ANIM_CLIP_MAX_FRAMES)
+      return false;
+    for (int prev = 0; prev < c; ++prev)
+      if (bank->clips[prev].node_id == sc->node_id)
+        return false;
+    if (sc->count > 0) {
+      const MtAnimClip check = {
+          .frames = sc->frames, .frame_count = sc->count, .mode = sc->mode};
+      if (mt_anim_validate(check, NULL) != MT_SUCCESS)
+        return false;
+    }
+    for (size_t j = 0; j < sc->count; ++j) {
+      const StudioAnimFrameSource *src = &sc->sources[j];
+      if (src->kind == STUDIO_ANIM_SRC_PNG_PATH) {
+        if (!studio_anim_path_valid(src->data.png.path))
+          return false;
+      } else if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+        if (!studio_anim_atlas_path_valid(src->data.atlas.atlas_path) ||
+            !studio_anim_frame_id_valid(src->data.atlas.frame_id))
+          return false;
+      } else {
+        return false;
+      }
+    }
+  }
+  bool written = fprintf(fp, "mathot-anim-v2\nmode=%d\ncount=%zu\n",
+                         (int)tl->mode, tl->count) >= 0;
+  for (size_t i = 0; written && i < tl->count; ++i)
+    written = fprintf(fp, "frame %u %llu\n", tl->frames[i].frame_index,
+                      (unsigned long long)tl->frames[i].duration_ns) >= 0;
+  written = written && fprintf(fp, "clips=%d\n", bank->count) >= 0;
+  for (int c = 0; written && c < bank->count; ++c) {
+    const StudioAnimClip *sc = &bank->clips[c];
+    written = fprintf(fp, "clip|%llu|%d|%zu\n", (unsigned long long)sc->node_id,
+                      (int)sc->mode, sc->count) >= 0;
+    for (size_t j = 0; written && j < sc->count; ++j) {
+      const StudioAnimFrameSource *src = &sc->sources[j];
+      if (src->kind == STUDIO_ANIM_SRC_PNG_PATH) {
+        written =
+            fprintf(fp, "cframe|%u|%llu|png|%s\n", sc->frames[j].frame_index,
+                    (unsigned long long)sc->frames[j].duration_ns,
+                    src->data.png.path) >= 0;
+      } else {
+        written =
+            fprintf(fp, "cframe|%u|%llu|atlas|%s|%s\n",
+                    sc->frames[j].frame_index,
+                    (unsigned long long)sc->frames[j].duration_ns,
+                    src->data.atlas.atlas_path, src->data.atlas.frame_id) >= 0;
+      }
+    }
+  }
+  return written;
+}
+
+bool studio_anim_bank_save(const MtEditorTimeline *tl,
+                           const StudioAnimBank *bank, const char *scene_path) {
+  SideWriter out;
+  if (!tl || !begin_side(&out, scene_path, ".anim"))
+    return false;
+  return finish_side(&out, write_anim_bank_fp(tl, bank, out.fp));
+}
+
+bool studio_anim_save(const MtEditorTimeline *tl, const char *scene_path) {
+  return studio_anim_bank_save(tl, NULL, scene_path);
+}
+
+static bool write_tiles_fp(const TileSnap *t, FILE *fp) {
+  if (!t)
+    return false;
+  if (fprintf(fp, "mathot-tiles-v1\n") < 0)
+    return false;
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    if (t->bg[i] || t->fg[i] || t->col[i]) {
+      if (fprintf(fp, "cell %d %u %u %u\n", i, (unsigned)t->bg[i],
+                  (unsigned)t->fg[i], (unsigned)t->col[i]) < 0)
+        return false;
+    }
+  }
+  return true;
+}
+
+bool studio_tiles_save(const TileSnap *t, const char *scene_path) {
+  SideWriter out;
+  if (!t || !begin_side(&out, scene_path, ".tiles"))
+    return false;
+  return finish_side(&out, write_tiles_fp(t, out.fp));
+}
+
+/* Dönüş: 1 = yüklendi, 0 = dosya yok, -1 = desteklenmeyen sürüm veya bozuk. */
+static bool write_fx_fp(const SceneEffects *fx, FILE *fp) {
+  return fx &&
+         fprintf(fp,
+                 "mathot-fx-v1\nlife_ms=%u\nvolume=%.3f\nhud_h=%d\nhud_v=%d\n",
+                 fx->particle_life_ms, (double)fx->audio_volume, (int)fx->hud_h,
+                 (int)fx->hud_v) >= 0;
+}
+
+bool studio_fx_save(const SceneEffects *fx, const char *scene_path) {
+  SideWriter out;
+  if (!fx || !begin_side(&out, scene_path, ".fx"))
+    return false;
+  return finish_side(&out, write_fx_fp(fx, out.fp));
+}
+
+static bool write_rules_fp(const StudioRule *rules, int count, FILE *fp) {
+  if (!rules || count < 0 || count > STUDIO_RULES_MAX)
+    return false;
+  char body[8192];
+  size_t pos = 0;
+  body[0] = '\0';
+  for (int i = 0; i < count; ++i) {
+    const StudioRule *r = &rules[i];
+    int n = SDL_snprintf(body + pos, sizeof(body) - pos,
+                         "rule|%d|%d|%llu|%llu|%.4f|%u|%s\n", r->trigger,
+                         r->effect, (unsigned long long)r->source_id,
+                         (unsigned long long)r->target_id, (double)r->speed,
+                         r->interval_ms, r->payload);
+    if (n < 0 || pos + (size_t)n >= sizeof(body))
+      return false;
+    pos += (size_t)n;
+  }
+  const uint64_t sum = studio_rules_checksum(body, pos);
+  return fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s",
+                 (unsigned long long)sum, body) >= 0;
+}
+
+bool studio_rules_save(const StudioRule *rules, int count,
+                       const char *scene_path) {
+  SideWriter out;
+  if (!rules || count < 0 || count > STUDIO_RULES_MAX ||
+      !begin_side(&out, scene_path, ".rules"))
+    return false;
+  return finish_side(&out, write_rules_fp(rules, count, out.fp));
+}
+
+static bool write_prefab_refs_fp(const StudioPrefabRef *refs, int count,
+                                 FILE *fp) {
+  if (!refs || !fp || count < 0)
+    return false;
+  if (fprintf(fp, "mathot-prefab-refs-v1\n") < 0)
+    return false;
+  for (int i = 0; i < count; ++i) {
+    if (fprintf(fp, "ref|%llu|%u|%s\n", (unsigned long long)refs[i].node_id,
+                refs[i].override_mask, refs[i].prefab_path) < 0)
+      return false;
+  }
+  return true;
+}
+
+static bool write_layers_fp(const Studio *s, FILE *fp) {
+  if (fprintf(fp, "mathot-layers-v1\nlayers=%d\n", s->layer_count) < 0)
+    return false;
+  for (int i = 0; i < s->layer_count; ++i) {
+    const StudioLayer *l = &s->layers[i];
+    if (fprintf(fp, "layer|%d|%d|%d|%s\n", l->order, l->visible ? 1 : 0,
+                l->locked ? 1 : 0, l->name) < 0)
+      return false;
+  }
+  for (int i = 0; i < s->locked_count; ++i) {
+    if (fprintf(fp, "locked=%llu\n", (unsigned long long)s->locked_ids[i]) < 0)
+      return false;
+  }
+  return true;
+}
+
+/* Sahne dosyalarını (ve varsa .prefabs / .layers yan dosyalarını) önce ayrı
+ * geçici yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
+ * dosyalar yedekten geri alınır. */
+StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
+  if (!s || !scene_path || !scene_path[0])
+    return STUDIO_SAVE_FAILED;
+  static const char *const base_suffixes[5] = {"", ".tiles", ".rules", ".anim",
+                                               ".fx"};
+  char dst[7][1100];
+  char stage[7][1128];
+  char bak[7][1128];
+  int kind[7] = {0, 1, 2, 3, 4, 0, 0};
+  bool staged[7] = {false};
+  bool had_orig[7] = {false};
+  bool backed_up[7] = {false};
+  bool committed[7] = {false};
+
+  int file_count = 5;
+  for (int i = 0; i < 5; ++i) {
+    if (SDL_snprintf(dst[i], sizeof(dst[i]), "%s%s", scene_path,
+                     base_suffixes[i]) >= (int)sizeof(dst[i]))
+      return STUDIO_SAVE_FAILED;
+  }
+  if (s->has_project) {
+    char prefabs_path[1100];
+    if (SDL_snprintf(prefabs_path, sizeof(prefabs_path), "%s.prefabs",
+                     scene_path) >= (int)sizeof(prefabs_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->prefab_ref_count > 0 || SDL_GetPathInfo(prefabs_path, NULL)) {
+      SDL_strlcpy(dst[file_count], prefabs_path, sizeof(dst[file_count]));
+      kind[file_count++] = 5;
+    }
+    char layers_path[1100];
+    if (SDL_snprintf(layers_path, sizeof(layers_path), "%s.layers",
+                     scene_path) >= (int)sizeof(layers_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->layer_count > 0 || s->locked_count > 0 ||
+        SDL_GetPathInfo(layers_path, NULL)) {
+      SDL_strlcpy(dst[file_count], layers_path, sizeof(dst[file_count]));
+      kind[file_count++] = 6;
+    }
+  }
+
+  /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
+  bool stage_ok =
+      studio_reserve_stage_file(dst[0], stage[0], sizeof(stage[0]), NULL) &&
+      mt_editor_scene_save(&s->app.scene, stage[0]) == MT_SUCCESS;
+  if (stage_ok)
+    staged[0] = true;
+
+  for (int i = 1; stage_ok && i < file_count; ++i) {
+    FILE *fp = NULL;
+    if (!studio_reserve_stage_file(dst[i], stage[i], sizeof(stage[i]), &fp)) {
+      stage_ok = false;
+      break;
+    }
+    staged[i] = true;
+    bool written = false;
+    if (kind[i] == 1)
+      written = write_tiles_fp(&s->tiles, fp);
+    else if (kind[i] == 2)
+      written = write_rules_fp(s->studio_rules, s->studio_rule_count, fp);
+    else if (kind[i] == 3)
+      written = write_anim_bank_fp(&s->timeline, &s->anim_bank, fp);
+    else if (kind[i] == 4)
+      written = write_fx_fp(&s->fx, fp);
+    else if (kind[i] == 5)
+      written = write_prefab_refs_fp(s->prefab_refs, s->prefab_ref_count, fp);
+    else
+      written = write_layers_fp(s, fp);
+    const bool valid = written && !ferror(fp);
+    const bool closed = fclose(fp) == 0;
+    if (!valid || !closed)
+      stage_ok = false;
+  }
+
+  if (!stage_ok) {
+    for (int i = 0; i < file_count; ++i)
+      if (staged[i])
+        (void)SDL_RemovePath(stage[i]);
+    return STUDIO_SAVE_FAILED;
+  }
+
+  /* 2. Hedefe taşıma: mevcut dosyaları yedekleyip yenilerini yerleştir. */
+  bool commit_ok = true;
+  for (int i = 0; i < file_count; ++i) {
+    SDL_PathInfo info;
+    const bool exists = SDL_GetPathInfo(dst[i], &info);
+    if (exists && info.type != SDL_PATHTYPE_FILE) {
+      commit_ok = false;
+      break;
+    }
+    had_orig[i] = exists;
+    if (s->save_fail_commit == i + 1) {
+      commit_ok = false;
+      break;
+    }
+    if (had_orig[i]) {
+      if (!pick_backup_path(dst[i], bak[i], sizeof(bak[i])) ||
+          !SDL_RenamePath(dst[i], bak[i])) {
+        commit_ok = false;
+        break;
+      }
+      backed_up[i] = true;
+    }
+    if (!SDL_RenamePath(stage[i], dst[i])) {
+      commit_ok = false;
+      break;
+    }
+    staged[i] = false;
+    committed[i] = true;
+  }
+
+  if (commit_ok) {
+    for (int i = 0; i < file_count; ++i)
+      if (backed_up[i])
+        (void)SDL_RemovePath(bak[i]);
+    return STUDIO_SAVE_OK;
+  }
+
+  /* 3. Geri alma: taşınmamış geçicileri sil, önceki dosyaları geri koy. */
+  for (int i = 0; i < file_count; ++i)
+    if (staged[i])
+      (void)SDL_RemovePath(stage[i]);
+
+  bool rollback_ok = true;
+  for (int i = file_count - 1; i >= 0; --i) {
+    if (!committed[i] && !backed_up[i])
+      continue;
+    if (s->save_fail_rollback == i + 1) {
+      rollback_ok = false;
+      continue;
+    }
+    if (backed_up[i]) {
+      if (SDL_RenamePath(bak[i], dst[i]))
+        backed_up[i] = false;
+      else
+        rollback_ok = false;
+    } else if (committed[i] && !had_orig[i]) {
+      if (!SDL_RemovePath(dst[i]))
+        rollback_ok = false;
+    }
+  }
+  return rollback_ok ? STUDIO_SAVE_FAILED : STUDIO_SAVE_ROLLBACK_FAILED;
+}
+
+/* Dönüş: 1 = yüklendi, 0 = dosya yok, -1 = desteklenmeyen sürüm veya bozuk. */
+static bool autosave_path_for(const char *scene_path, char *out, size_t cap) {
+  if (!scene_path || !scene_path[0])
+    return false;
+  return SDL_snprintf(out, cap, "%s.autosave", scene_path) < (int)cap;
+}
+
+bool studio_autosave_write(const Studio *s) {
+  if (!s || !s->has_project || !s->scene_path[0])
+    return false;
+  char path[1100];
+  if (!autosave_path_for(s->scene_path, path, sizeof(path)))
+    return false;
+  return mt_editor_scene_save(&s->app.scene, path) == MT_SUCCESS;
+}
+
+bool studio_autosave_exists(const char *scene_path) {
+  char path[1100];
+  if (!autosave_path_for(scene_path, path, sizeof(path)))
+    return false;
+  MtEditorScene probe = {0};
+  mt_editor_scene_init(&probe);
+  const bool ok = mt_editor_scene_load(path, &probe) == MT_SUCCESS;
+  mt_editor_scene_free(&probe);
+  return ok;
+}
+
+bool studio_autosave_apply(Studio *s) {
+  if (!s || !s->has_project || !s->scene_path[0])
+    return false;
+  char path[1100];
+  if (!autosave_path_for(s->scene_path, path, sizeof(path)))
+    return false;
+  MtEditorScene recovered = {0};
+  mt_editor_scene_init(&recovered);
+  if (mt_editor_scene_load(path, &recovered) != MT_SUCCESS) {
+    mt_editor_scene_free(&recovered);
+    return false;
+  }
+  mt_editor_scene_free(&s->app.scene);
+  s->app.scene = recovered;
+  s->app.selected = s->app.scene.count > 0 ? 0 : SIZE_MAX;
+  uint64_t max_id = 0;
+  for (size_t i = 0; i < s->app.scene.count; ++i)
+    if (s->app.scene.nodes[i].id > max_id)
+      max_id = s->app.scene.nodes[i].id;
+  s->app.next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
+  (void)remove(path);
+  s->has_recovery = false;
+  return true;
+}
+
+void studio_autosave_discard(Studio *s) {
+  if (!s)
+    return;
+  if (s->scene_path[0]) {
+    char path[1100];
+    if (autosave_path_for(s->scene_path, path, sizeof(path)))
+      (void)remove(path);
+  }
+  s->has_recovery = false;
+}
+
+bool studio_prefab_save(const StudioPrefab *pf, const char *path) {
+  if (!pf || !path || !path[0])
+    return false;
+  char tmp[1100];
+  if (SDL_snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  fprintf(fp,
+          "mathot-prefab-v1\nname=%s\nasset=%s\nscale=%.4f %.4f\nchild=%s\n",
+          pf->name, pf->asset, (double)pf->scale.x, (double)pf->scale.y,
+          pf->child_prefab[0] ? pf->child_prefab : "-");
+  const bool ok =
+      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  if (!ok)
+    (void)remove(tmp);
+  return ok;
+}
+
+bool studio_prefab_load(StudioPrefab *pf, const char *path) {
+  if (!pf || !path || !path[0])
+    return false;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return false;
+  StudioPrefab tmp = {0};
+  char hdr[32] = {0}, child[MT_SCENE_ASSET_PATH_MAX] = {0};
+  const bool ok = fscanf(fp,
+                         "%31s\nname=%95[^\n]\nasset=%255[^\n]\nscale=%f %f\n"
+                         "child=%255[^\n]\n",
+                         hdr, tmp.name, tmp.asset, &tmp.scale.x, &tmp.scale.y,
+                         child) == 6 &&
+                  SDL_strcmp(hdr, "mathot-prefab-v1") == 0 &&
+                  isfinite(tmp.scale.x) && isfinite(tmp.scale.y) &&
+                  tmp.scale.x > 0.0f && tmp.scale.y > 0.0f;
+  fclose(fp);
+  if (!ok)
+    return false;
+  if (SDL_strcmp(child, "-") != 0)
+    SDL_strlcpy(tmp.child_prefab, child, sizeof(tmp.child_prefab));
+  *pf = tmp;
+  return true;
+}
+
+bool studio_prefab_refs_save(const StudioPrefabRef *refs, int count,
+                             const char *scene_path) {
+  SideWriter out = {0};
+  if (!refs || count < 0 || !begin_side(&out, scene_path, ".prefabs"))
+    return false;
+  return finish_side(&out, write_prefab_refs_fp(refs, count, out.fp));
+}
+
+int studio_prefab_refs_load(Studio *s, const char *scene_path) {
+  if (!s || !scene_path || !scene_path[0])
+    return -1;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof path, "%s.prefabs", scene_path) >=
+      (int)sizeof path)
+    return -1;
+  FILE *fp = fopen(path, "rb");
+  if (!fp) {
+    if (errno != ENOENT)
+      return -1;
+    s->prefab_ref_count = 0;
+    return 0;
+  }
+  char line[512];
+  StudioPrefabRef *refs = NULL;
+  int count = 0;
+  size_t cap = 0;
+  if (!fgets(line, sizeof line, fp) ||
+      strcspn(line, "\r\n") != strlen("mathot-prefab-refs-v1") ||
+      strncmp(line, "mathot-prefab-refs-v1", strlen("mathot-prefab-refs-v1")))
+    goto fail;
+  while (fgets(line, sizeof line, fp)) {
+    unsigned long long nid;
+    unsigned mask;
+    char name[256];
+    int consumed = 0;
+    if (sscanf(line, "ref|%llu|%u|%255[^\r\n]%n", &nid, &mask, name,
+               &consumed) != 3 ||
+        !nid || line[consumed + strspn(line + consumed, "\r\n")] ||
+        strlen(name) >= sizeof refs[0].prefab_path)
+      goto fail;
+    if ((size_t)count == cap) {
+      if (cap > INT_MAX / 2)
+        goto fail;
+      cap = cap ? cap * 2 : 8;
+      if (cap > SIZE_MAX / sizeof *refs)
+        goto fail;
+      StudioPrefabRef *next = SDL_realloc(refs, cap * sizeof *refs);
+      if (!next)
+        goto fail;
+      refs = next;
+    }
+    refs[count] = (StudioPrefabRef){.node_id = nid, .override_mask = mask};
+    SDL_strlcpy(refs[count].prefab_path, name, sizeof refs[count].prefab_path);
+    ++count;
+  }
+  if (ferror(fp) || !studio_reserve_prefabs(s, (size_t)count))
+    goto fail;
+  if (count)
+    SDL_memcpy(s->prefab_refs, refs, (size_t)count * sizeof *refs);
+  s->prefab_ref_count = count;
+  SDL_free(refs);
+  fclose(fp);
+  return 1;
+fail:
+  SDL_free(refs);
+  fclose(fp);
+  return -1;
+}
+
+static bool prefab_has_cycle(const char *proj_dir, const char *start_rel) {
+  char visited[16][MT_SCENE_ASSET_PATH_MAX];
+  int vcount = 0;
+  char cur[MT_SCENE_ASSET_PATH_MAX];
+  SDL_strlcpy(cur, start_rel, sizeof(cur));
+  while (cur[0] && vcount < 16) {
+    for (int i = 0; i < vcount; ++i)
+      if (SDL_strcmp(visited[i], cur) == 0)
+        return true;
+    SDL_strlcpy(visited[vcount++], cur, sizeof(visited[0]));
+    char full[1100];
+    if (SDL_snprintf(full, sizeof(full), "%s/%s", proj_dir, cur) >=
+        (int)sizeof(full))
+      return false;
+    StudioPrefab pf = {0};
+    if (!studio_prefab_load(&pf, full))
+      return false;
+    SDL_strlcpy(cur, pf.child_prefab, sizeof(cur));
+  }
+  return false;
+}
+
+static void add_prefab_diag(Studio *s, uint64_t nid, const char *msg) {
+  if (s->diag_count < DIAG_MAX) {
+    s->diags[s->diag_count].node_id = nid;
+    SDL_strlcpy(s->diags[s->diag_count].message, msg,
+                sizeof(s->diags[0].message));
+    ++s->diag_count;
+  }
+}
+
+int studio_prefab_sync(Studio *s) {
+  if (!s || !s->has_project)
+    return 0;
+  int errors = 0;
+  for (int r = 0; r < s->prefab_ref_count; ++r) {
+    const StudioPrefabRef *ref = &s->prefab_refs[r];
+    char full[1100];
+    if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
+                     ref->prefab_path) >= (int)sizeof(full))
+      continue;
+    StudioPrefab pf = {0};
+    if (!studio_prefab_load(&pf, full)) {
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Broken prefab: %s", ref->prefab_path);
+      add_prefab_diag(s, ref->node_id, msg);
+      ++errors;
+      continue;
+    }
+    if (prefab_has_cycle(s->project_dir, ref->prefab_path)) {
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Prefab cycle: %s", ref->prefab_path);
+      add_prefab_diag(s, ref->node_id, msg);
+      ++errors;
+      continue;
+    }
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      MtEditorNode *n = &s->app.scene.nodes[i];
+      if (n->id != ref->node_id)
+        continue;
+      if (!(ref->override_mask & PREFAB_OVR_NAME))
+        SDL_strlcpy(n->name, pf.name, sizeof(n->name));
+      if (!(ref->override_mask & PREFAB_OVR_ASSET))
+        SDL_strlcpy(n->asset, pf.asset, sizeof(n->asset));
+      if (!(ref->override_mask & PREFAB_OVR_SCALE))
+        n->transform.scale = pf.scale;
+    }
+  }
+  return errors;
+}
+
+bool studio_layers_save(const Studio *s, const char *scene_path) {
+  if (!s || !scene_path || !scene_path[0])
+    return false;
+  char path[1100], tmp[1128];
+  if (SDL_snprintf(path, sizeof(path), "%s.layers", scene_path) >=
+      (int)sizeof(path))
+    return false;
+  FILE *fp = NULL;
+  if (!studio_reserve_stage_file(path, tmp, sizeof(tmp), &fp))
+    return false;
+  const bool written = write_layers_fp(s, fp) && !ferror(fp);
+  const bool closed = fclose(fp) == 0;
+  const bool ok = written && closed && SDL_RenamePath(tmp, path);
+  if (!ok)
+    (void)SDL_RemovePath(tmp);
+  return ok;
+}

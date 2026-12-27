@@ -129,10 +129,11 @@ MtResult mt_editor_autosave_recover(const char *scene_path,
 
 MtResult mt_editor_export_manifest(const MtEditorScene *scene,
                                    const char *manifest_path) {
-  if (manifest_path == NULL || manifest_path[0] == '\0' ||
-      mt_editor_scene_validate(scene) != MT_SUCCESS) {
+  if (manifest_path == NULL || manifest_path[0] == '\0')
     return MT_ERROR_INVALID_ARGUMENT;
-  }
+  const MtResult valid = mt_editor_scene_validate(scene);
+  if (valid != MT_SUCCESS)
+    return valid;
   FILE *fp = fopen(manifest_path, "wb");
   if (fp == NULL)
     return MT_ERROR_IO;

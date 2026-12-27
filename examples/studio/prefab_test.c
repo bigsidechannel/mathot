@@ -106,8 +106,7 @@ bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
     }
     mt_editor_scene_free(&s->app.scene);
     s->app.scene = tmp1;
-    if (studio_prefab_refs_load(s->prefab_refs, STUDIO_PREFAB_REFS_MAX, s1_path,
-                                &s->prefab_ref_count) != 1)
+    if (studio_prefab_refs_load(s, s1_path) != 1)
       return false;
     if (studio_prefab_sync(s) != 0 ||
         !nearf(s->app.scene.nodes[0].transform.scale.x, 1.5f) ||
@@ -124,8 +123,7 @@ bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
     }
     mt_editor_scene_free(&s->app.scene);
     s->app.scene = tmp2;
-    if (studio_prefab_refs_load(s->prefab_refs, STUDIO_PREFAB_REFS_MAX, s2_path,
-                                &s->prefab_ref_count) != 1)
+    if (studio_prefab_refs_load(s, s2_path) != 1)
       return false;
     if (studio_prefab_sync(s) != 0 ||
         !nearf(s->app.scene.nodes[0].transform.scale.x, 2.5f) ||

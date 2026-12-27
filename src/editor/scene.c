@@ -210,11 +210,7 @@ void mt_editor_scene_free(MtEditorScene *scene) {
   *scene = (MtEditorScene){0};
 }
 
-MtResult mt_editor_scene_add(MtEditorScene *scene, MtEditorNode node) {
-  if (scene == NULL || !node_valid(&node) ||
-      find_node(scene, node.id) != NULL) {
-    return MT_ERROR_INVALID_ARGUMENT;
-  }
+static MtResult append_node(MtEditorScene *scene, MtEditorNode node) {
   if (scene->count == scene->capacity) {
     const size_t next_cap = scene->capacity == 0 ? 16 : scene->capacity * 2;
     if (next_cap < scene->capacity ||
@@ -233,30 +229,80 @@ MtResult mt_editor_scene_add(MtEditorScene *scene, MtEditorNode node) {
   return MT_SUCCESS;
 }
 
-MtResult mt_editor_scene_validate(const MtEditorScene *scene) {
-  if (scene == NULL)
+MtResult mt_editor_scene_add(MtEditorScene *scene, MtEditorNode node) {
+  if (scene == NULL || !node_valid(&node) ||
+      find_node(scene, node.id) != NULL) {
     return MT_ERROR_INVALID_ARGUMENT;
-  for (size_t i = 0; i < scene->count; ++i) {
-    const MtEditorNode *n = &scene->nodes[i];
-    if (!node_valid(n))
-      return MT_ERROR_INVALID_ARGUMENT;
-    for (size_t j = i + 1; j < scene->count; ++j) {
-      if (scene->nodes[j].id == n->id)
-        return MT_ERROR_INVALID_ARGUMENT;
-    }
-    /* Üst nesne varlığı ve döngü kontrolü */
-    uint64_t cur = n->parent_id;
-    size_t hops = 0;
-    while (cur != 0) {
-      if (++hops > scene->count)
-        return MT_ERROR_INVALID_ARGUMENT;
-      const MtEditorNode *parent = find_node(scene, cur);
-      if (parent == NULL)
-        return MT_ERROR_INVALID_ARGUMENT;
-      cur = parent->parent_id;
+  }
+  return append_node(scene, node);
+}
+
+typedef struct {
+  uint64_t id;
+  size_t original;
+  size_t parent;
+  enum { UNSEEN, VISITING, DONE } mark;
+} NodeLink;
+
+static int compare_id(const void *left, const void *right) {
+  const NodeLink *a = left, *b = right;
+  return (a->id > b->id) - (a->id < b->id);
+}
+
+/* Sıralama yalnız geçici dizinde yapılır. Çizim sırası değişmez. */
+static bool validate_links(const MtEditorScene *scene, NodeLink *links) {
+  const size_t n = scene->count;
+  bool ordered = true;
+  for (size_t i = 0; i < n; i++) {
+    const MtEditorNode *node = &scene->nodes[i];
+    if (!node_valid(node))
+      return false;
+    links[i] = (NodeLink){.id = node->id, .original = i, .parent = n};
+    if (i && links[i - 1].id >= node->id)
+      ordered = false;
+  }
+  if (!ordered)
+    qsort(links, n, sizeof *links, compare_id);
+  for (size_t i = 0; i < n; i++) {
+    if (i && links[i - 1].id == links[i].id)
+      return false;
+    NodeLink key = {.id = scene->nodes[links[i].original].parent_id};
+    if (key.id) {
+      NodeLink *parent = bsearch(&key, links, n, sizeof *links, compare_id);
+      if (!parent)
+        return false;
+      links[i].parent = (size_t)(parent - links);
     }
   }
-  return MT_SUCCESS;
+  /* Her yol yalnız bir defa tamamlanır. Derin zincirlerde özyineleme yok. */
+  for (size_t i = 0; i < n; i++) {
+    size_t j = i;
+    while (j < n && links[j].mark == UNSEEN) {
+      links[j].mark = VISITING;
+      j = links[j].parent;
+    }
+    if (j < n && links[j].mark == VISITING)
+      return false;
+    for (j = i; j < n && links[j].mark == VISITING; j = links[j].parent)
+      links[j].mark = DONE;
+  }
+  return true;
+}
+
+MtResult mt_editor_scene_validate(const MtEditorScene *scene) {
+  if (!scene || (scene->count && !scene->nodes))
+    return MT_ERROR_INVALID_ARGUMENT;
+  NodeLink local[64];
+  if (scene->count > SIZE_MAX / sizeof(NodeLink))
+    return MT_ERROR_OUT_OF_MEMORY;
+  NodeLink *links =
+      scene->count <= 64 ? local : malloc(scene->count * sizeof *links);
+  if (!links)
+    return MT_ERROR_OUT_OF_MEMORY;
+  bool ok = validate_links(scene, links);
+  if (links != local)
+    free(links);
+  return ok ? MT_SUCCESS : MT_ERROR_INVALID_ARGUMENT;
 }
 
 #ifdef _WIN32
@@ -319,10 +365,11 @@ static void rm_u8(const char *path) { (void)remove(path); }
 #endif
 
 MtResult mt_editor_scene_save(const MtEditorScene *scene, const char *path) {
-  if (path == NULL || path[0] == '\0' ||
-      mt_editor_scene_validate(scene) != MT_SUCCESS) {
+  if (path == NULL || path[0] == '\0')
     return MT_ERROR_INVALID_ARGUMENT;
-  }
+  const MtResult valid = mt_editor_scene_validate(scene);
+  if (valid != MT_SUCCESS)
+    return valid;
 
   StrBuf body = {0};
   for (size_t i = 0; i < scene->count; ++i) {
@@ -584,7 +631,7 @@ MtResult mt_editor_scene_load(const char *path, MtEditorScene *out) {
     MtEditorNode node = {0};
     MtResult r = parse_node_line(body + pos, line_len, &node);
     if (r == MT_SUCCESS)
-      r = mt_editor_scene_add(&loaded, node);
+      r = append_node(&loaded, node); /* Toplu doğrulama aşağıda. */
     if (r != MT_SUCCESS) {
       mt_editor_scene_free(&loaded);
       free(raw);
@@ -594,9 +641,10 @@ MtResult mt_editor_scene_load(const char *path, MtEditorScene *out) {
   }
   free(raw);
 
-  if (mt_editor_scene_validate(&loaded) != MT_SUCCESS) {
+  const MtResult valid = mt_editor_scene_validate(&loaded);
+  if (valid != MT_SUCCESS) {
     mt_editor_scene_free(&loaded);
-    return MT_ERROR_INVALID_ARGUMENT;
+    return valid;
   }
 
   mt_editor_scene_free(out);

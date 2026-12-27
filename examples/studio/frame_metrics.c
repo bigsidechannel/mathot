@@ -151,15 +151,15 @@ static uint64_t compute_state_hash(const Studio *s, bool play_mode) {
   return h;
 }
 
-static bool save_capture_png(Studio *s, bool is_player, MtRect full,
-                             MtColor clear_bg, const char *path) {
+static bool save_capture_png(Studio *s, bool (*draw_editor)(Studio *),
+                             MtRect full, MtColor clear_bg, const char *path) {
   if (!path || !path[0])
     return true;
   MtImage img = {0};
   for (int attempt = 0; attempt < 8; ++attempt) {
     const bool drawn =
-        is_player ? studio_draw_scene_only(s, &s->app.preview.runtime, full)
-                  : studio_draw(s);
+        draw_editor ? draw_editor(s)
+                    : studio_draw_scene_only(s, &s->app.preview.runtime, full);
     if (!drawn)
       return false;
     const MtResult res = mt_renderer_capture(s->renderer, clear_bg, &img);
@@ -188,8 +188,9 @@ static bool save_capture_png(Studio *s, bool is_player, MtRect full,
   return saved;
 }
 
-bool studio_run_frame_perf(Studio *s, bool is_player, bool play_mode,
-                           const char *shot_png) {
+bool studio_run_frame_perf(Studio *s, bool (*draw_editor)(Studio *),
+                           bool play_mode, const char *shot_png) {
+  const bool is_player = !draw_editor;
   enum { WARMUP = 15, MEASURED = 120 };
   if (!s || !s->renderer)
     return false;
@@ -225,8 +226,8 @@ bool studio_run_frame_perf(Studio *s, bool is_player, bool play_mode,
       return false;
     }
     const bool drawn =
-        is_player ? studio_draw_scene_only(s, &s->app.preview.runtime, full)
-                  : studio_draw(s);
+        draw_editor ? draw_editor(s)
+                    : studio_draw_scene_only(s, &s->app.preview.runtime, full);
     if (!drawn || mt_renderer_present(s->renderer, clear_bg) != MT_SUCCESS) {
       fprintf(stderr,
               "frame_perf fail: draw/present during warmup w=%d drawn=%d\n", w,
@@ -272,8 +273,8 @@ bool studio_run_frame_perf(Studio *s, bool is_player, bool play_mode,
     alloc_probe_reset();
     const double t2 = now_us();
     const bool drawn =
-        is_player ? studio_draw_scene_only(s, &s->app.preview.runtime, full)
-                  : studio_draw(s);
+        draw_editor ? draw_editor(s)
+                    : studio_draw_scene_only(s, &s->app.preview.runtime, full);
     const double t3 = now_us();
     const StudioAllocSnapshot a_draw = alloc_probe_read();
     if (!drawn)
@@ -341,7 +342,7 @@ bool studio_run_frame_perf(Studio *s, bool is_player, bool play_mode,
   }
 
   if (shot_png && shot_png[0]) {
-    if (!save_capture_png(s, is_player, full, clear_bg, shot_png)) {
+    if (!save_capture_png(s, draw_editor, full, clear_bg, shot_png)) {
       fprintf(stderr, "frame_perf fail: save_capture_png path=%s\n", shot_png);
       return false;
     }

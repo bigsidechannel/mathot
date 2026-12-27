@@ -2,38 +2,38 @@
 #include <math.h>
 
 const StudioTheme studio_theme_obsidian_dark = {
-    .background = 0x0E1014U,
-    .panel = 0x16191FU,
-    .surface = 0x1F242CU,
-    .hover = 0x29303BU,
-    .active = 0x242B36U,
-    .disabled = 0x191D24U,
+    .background = 0x111111U,
+    .panel = 0x191919U,
+    .surface = 0x232323U,
+    .hover = 0x2D2D2DU,
+    .active = 0x282828U,
+    .disabled = 0x1D1D1DU,
 
-    .border = 0x2E3542U,
-    .border_disabled = 0x232934U,
-    .separator = 0x232934U,
+    .border = 0x2C2C2CU,
+    .border_disabled = 0x222222U,
+    .separator = 0x252525U,
 
-    .text_primary = 0xE6EAF0U,
-    .text_secondary = 0x9AA4B2U,
-    .text_muted = 0x636D7EU,
-    .text_on_accent = 0xF7FAFFU,
+    .text_primary = 0xE6E6E6U,
+    .text_secondary = 0x9E9E9EU,
+    .text_muted = 0x686868U,
+    .text_on_accent = 0xFFFFFFU,
 
     .focus = 0x2D7FF9U,
-    .focus_hover = 0x223A5EU,
-    .focus_tint = 0x1B2B44U,
+    .focus_hover = 0x243E66U,
+    .focus_tint = 0x1C304DU,
     .focus_active = 0x256CE0U,
 
     .play = 0x2EA043U,
     .play_hover = 0x39B44FU,
-    .play_tint = 0x1A3022U,
+    .play_tint = 0x1B2E20U,
 
     .pause = 0xD29922U,
     .pause_hover = 0xE1A832U,
-    .pause_tint = 0x302819U,
+    .pause_tint = 0x2E2718U,
 
     .stop = 0xD94A4AU,
     .stop_hover = 0xE65D5DU,
-    .stop_tint = 0x331E22U,
+    .stop_tint = 0x321D1DU,
 
     .axis_x = 0xE05252U,
     .axis_y = 0x4BB543U,
@@ -53,7 +53,7 @@ const StudioTheme studio_theme_obsidian_dark = {
     .accent_bar_width = 2.0f,
     .focus_ring_width = 2.0f,
 
-    .overlay_alpha = 0.86f,
+    .overlay_alpha = 0.88f,
     .scrim_alpha = 0.62f,
     .grid_alpha = 0.085f,
 };
@@ -76,11 +76,11 @@ MtColor studio_theme_color(uint32_t rgb, float alpha) {
 bool studio_theme_validate(const StudioTheme *t) {
   if (!t)
     return false;
-  return t->background == 0x0E1014U && t->panel == 0x16191FU &&
-         t->surface == 0x1F242CU && t->hover == 0x29303BU &&
-         t->border == 0x2E3542U && t->separator == 0x232934U &&
-         t->text_primary == 0xE6EAF0U && t->text_secondary == 0x9AA4B2U &&
-         t->text_muted == 0x636D7EU && t->focus == 0x2D7FF9U &&
+  return t->background == 0x111111U && t->panel == 0x191919U &&
+         t->surface == 0x232323U && t->hover == 0x2D2D2DU &&
+         t->border == 0x2C2C2CU && t->separator == 0x252525U &&
+         t->text_primary == 0xE6E6E6U && t->text_secondary == 0x9E9E9EU &&
+         t->text_muted == 0x686868U && t->focus == 0x2D7FF9U &&
          t->play == 0x2EA043U && t->pause == 0xD29922U &&
          t->stop == 0xD94A4AU && t->axis_x == 0xE05252U &&
          t->axis_y == 0x4BB543U && t->axis_rotation == 0x4C8BF5U &&

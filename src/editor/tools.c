@@ -198,9 +198,10 @@ MtResult mt_editor_scene_reparent(MtEditorScene *scene, MtReparentSpec spec) {
 
   const uint64_t old_parent = target->parent_id;
   target->parent_id = spec.new_parent_id;
-  if (mt_editor_scene_validate(scene) != MT_SUCCESS) {
+  const MtResult valid = mt_editor_scene_validate(scene);
+  if (valid != MT_SUCCESS) {
     target->parent_id = old_parent;
-    return MT_ERROR_INVALID_ARGUMENT;
+    return valid;
   }
   return MT_SUCCESS;
 }
@@ -218,8 +219,15 @@ MtResult mt_editor_snap_grid(MtVec2 point, float grid_step, MtVec2 *out) {
   return MT_SUCCESS;
 }
 
+/* Değişmeyen blokları komşu geri alma kayıtları paylaşır. */
+enum { PAGE_NODES = 32 };
 typedef struct {
-  MtEditorNode *nodes;
+  size_t refs;
+  MtEditorNode nodes[];
+} HistoryPage;
+typedef struct {
+  HistoryPage **pages;
+  size_t page_count;
   size_t count;
   uint64_t tag;
 } Snapshot;
@@ -232,33 +240,63 @@ struct MtEditorHistory {
 };
 
 static void snapshot_free(Snapshot *s) {
-  free(s->nodes);
+  for (size_t i = 0; i < s->page_count; i++) {
+    HistoryPage *page = s->pages[i];
+    if (--page->refs == 0)
+      free(page);
+  }
+  free(s->pages);
   *s = (Snapshot){0};
 }
 
+static size_t page_length(size_t count, size_t i) {
+  size_t left = count - i * PAGE_NODES;
+  return left < PAGE_NODES ? left : PAGE_NODES;
+}
+
 static MtResult snapshot_clone_from(const MtEditorScene *scene, uint64_t tag,
-                                    Snapshot *out) {
-  MtEditorNode *copy = NULL;
-  if (scene->count > 0) {
-    copy = calloc(scene->count, sizeof(MtEditorNode));
-    if (copy == NULL)
+                                    const Snapshot *base, Snapshot *out) {
+  Snapshot next = {.count = scene->count, .tag = tag};
+  size_t pages = scene->count / PAGE_NODES + (scene->count % PAGE_NODES != 0);
+  if (pages) {
+    next.pages = calloc(pages, sizeof *next.pages);
+    if (!next.pages)
       return MT_ERROR_OUT_OF_MEMORY;
-    for (size_t i = 0; i < scene->count; ++i)
-      copy[i] = scene->nodes[i];
   }
-  *out = (Snapshot){.nodes = copy, .count = scene->count, .tag = tag};
+  for (size_t i = 0; i < pages; i++) {
+    const size_t len = page_length(scene->count, i);
+    const size_t bytes = len * sizeof(MtEditorNode);
+    const MtEditorNode *nodes = scene->nodes + i * PAGE_NODES;
+    HistoryPage *page = NULL;
+    if (base && i < base->page_count && len == page_length(base->count, i) &&
+        memcmp(base->pages[i]->nodes, nodes, bytes) == 0) {
+      page = base->pages[i];
+      ++page->refs;
+    } else {
+      page = malloc(sizeof *page + bytes);
+      if (!page) {
+        snapshot_free(&next);
+        return MT_ERROR_OUT_OF_MEMORY;
+      }
+      page->refs = 1;
+      memcpy(page->nodes, nodes, bytes);
+    }
+    next.pages[next.page_count++] = page;
+  }
+  *out = next;
   return MT_SUCCESS;
 }
 
 static MtResult snapshot_apply(const Snapshot *snap, MtEditorScene *scene) {
-  MtEditorScene next = {0};
-  mt_editor_scene_init(&next);
-  for (size_t i = 0; i < snap->count; ++i) {
-    const MtResult r = mt_editor_scene_add(&next, snap->nodes[i]);
-    if (r != MT_SUCCESS) {
-      mt_editor_scene_free(&next);
-      return r;
-    }
+  MtEditorScene next = {
+      .format_version = 1, .count = snap->count, .capacity = snap->count};
+  if (next.count) {
+    next.nodes = calloc(next.count, sizeof *next.nodes);
+    if (!next.nodes)
+      return MT_ERROR_OUT_OF_MEMORY;
+    for (size_t i = 0; i < snap->page_count; i++)
+      memcpy(next.nodes + i * PAGE_NODES, snap->pages[i]->nodes,
+             page_length(next.count, i) * sizeof *next.nodes);
   }
   mt_editor_scene_free(scene);
   *scene = next;
@@ -298,11 +336,16 @@ void mt_editor_history_break_coalesce(MtEditorHistory *history) {
 MtResult mt_editor_history_push(MtEditorHistory *history,
                                 const MtEditorScene *scene,
                                 uint64_t coalesce_tag) {
-  if (history == NULL || mt_editor_scene_validate(scene) != MT_SUCCESS)
+  if (!history)
     return MT_ERROR_INVALID_ARGUMENT;
+  const MtResult valid = mt_editor_scene_validate(scene);
+  if (valid != MT_SUCCESS)
+    return valid;
+  const Snapshot *base =
+      history->cursor ? &history->items[history->cursor - 1] : NULL;
 
   Snapshot snap = {0};
-  const MtResult cres = snapshot_clone_from(scene, coalesce_tag, &snap);
+  const MtResult cres = snapshot_clone_from(scene, coalesce_tag, base, &snap);
   if (cres != MT_SUCCESS)
     return cres;
 

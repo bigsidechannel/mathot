@@ -54,7 +54,8 @@ MtResult mt_editor_scene_add(MtEditorScene *scene, MtEditorNode node);
  * @brief Sahnedeki tüm kimliklerin benzersiz, dönüşümlerin sonlu ve üst
  * bağlantılarının döngüsüz olduğunu doğrular.
  * @param scene Doğrulanacak sahne belgesi.
- * @return MT_SUCCESS veya geçersiz yapıda MT_ERROR_INVALID_ARGUMENT.
+ * @return MT_SUCCESS, geçersiz yapıda MT_ERROR_INVALID_ARGUMENT veya
+ * geçici kimlik dizini ayrılamazsa MT_ERROR_OUT_OF_MEMORY.
  */
 MtResult mt_editor_scene_validate(const MtEditorScene *scene);
 

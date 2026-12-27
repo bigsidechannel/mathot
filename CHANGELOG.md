@@ -2,6 +2,21 @@
 
 ## Yayımlanmamış
 
+- Editörde katman, nesne etiketi ve prefab bağlantı dizileri büyüyebilir.
+  Eksik okunabilen bağlantılar ve adsız katmanların geri yüklenmesi düzeltildi.
+  Döşeme ve kural geçmişi yalnız editörde ayrılır.
+- Projeyle taşınan görev rehberleri ve çevrimdışı mimari denetimler eklendi.
+
+- Ortak sahne çizimi ve oynatma kodu editör panellerinden ayrıldı.
+  Sahne doğrulama ve önizlemede yinelenen taramalar azaltıldı.
+  Geri alma değişmeyen blokları paylaşır. Outliner, kilitler ve çoklu
+  seçim 256 nesnenin üstüne çıkabilir. Üst üste seçimde 64 sınırı kalktı.
+
+- **Obsidian Dark**: Editör araçları tek üst sırada toplandı. Alt panel
+  açılışta katlıdır. Etkin sekmeye tekrar tıklamak paneli katlar.
+  Dönüşüm ve hizalama araçları çizgi ikonlarına geçti. Çizim sırası
+  Inspector kapalıyken Outliner'da gösterilir.
+
 - **Panel ayırıcıları ve temiz Content Drawer (#160, `1.44.0` aday birikimi):**
   - Üç panel ayırıcısı (Outliner, Inspector, alt panel) güvenli min/max
     sınırları (`152`/`204`/`154 px`, viewport `>= 320×180`, alt panel
@@ -104,7 +119,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   başı tahsis, draw ve süre ölçümü ile düşük riskli Vulkan/stüdyo
   iyileştirmeleri uygulandı (`573e9a6`, CI `52084829257` `8/8`, #155):
   [tests/alloc_probe.c](tests/alloc_probe.c),
-  [examples/studio/frame_perf_test.c](examples/studio/frame_perf_test.c) ve
+  [examples/studio/frame_metrics.c](examples/studio/frame_metrics.c) ve
   [scripts/studyo-kare-olcum.py](scripts/studyo-kare-olcum.py) ile `128`
   nesne + `16` animasyon klibi (8 PNG + 8 Atlas; draw sayıları
   `1093`/`918`/`1059`/`138`) üzerinde önce/sonra ölçümü eklendi. Doku

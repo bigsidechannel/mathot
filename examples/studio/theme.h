@@ -1,5 +1,8 @@
 #ifndef MATHOT_STUDIO_THEME_H
 #define MATHOT_STUDIO_THEME_H
+/* Doku rengini değiştirmeyen çarpan, tema metin renginden bağımsızdır. */
+enum { STUDIO_TEXTURE_NEUTRAL = 0xFFFFFFU };
+
 #include <mathot/mathot.h>
 #include <stdbool.h>
 #include <stdint.h>

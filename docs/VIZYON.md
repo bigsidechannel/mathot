@@ -5,6 +5,19 @@ görsel olarak kuranlara aynı motoru sunar. İlk ürün hedefi, ilk kez
 kullanan birinin boş projeden başlayarak küçük bir 2D oyunu kod yazmadan
 üretmesi ve başka bir bilgisayarda çalıştırabilmesidir.
 
+## Ürün ilkeleri · 27 Aralık 2026
+
+Hedef, modern ISO C23 ile kod yazmayı ve görsel sahne kurmayı aynı açık
+kaynak 2D editörde birleştirmek. SDL3 ve Vulkan altyapısını motor yönetir.
+Bir geliştirici ilk sahnesini kurmak için Vulkan öğrenmek zorunda kalmamalı.
+Görsel araçlar ve C23 yolu aynı proje verisini kullanmalı. Hafiflik için
+açılış süresini, düzenleme tepkisini ve kaynak tüketimini ölç.
+
+Öncelik kullanışlı, sade ve güvenilir bir araç. Oyun satışı bir ürün hedefi
+değil. Örnek oyunlar üretim akışını sınar. Bağış, sponsorluk ve isteğe bağlı
+ek paketler gelecekte değerlendirilebilir. Fiyat, lisans veya ücretli
+özellik kararı alınmadı. Açık kaynak hedefi tek başına lisans vermez.
+
 ## Başarıyı gösterecek oyun
 
 Bir oyuncu karakterini hareket ettirir, bir engelle karşılaşır, hedefe

@@ -1,0 +1,1962 @@
+#include "editor_internal.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void editor_activate(Studio *s, Hit h) {
+  MtEditorApp *a = &s->app;
+  const int i = h.index;
+  if (a->playing && h.action != COMMAND && h.action != GRID &&
+      h.action != CENTER && h.action != BACKDROP && h.action != PREVIEW_PAUSE &&
+      h.action != PREVIEW_STEP && h.action != FILTER &&
+      h.action != BROWSER_PREV && h.action != BROWSER_NEXT &&
+      h.action != DIAG_JUMP && h.action != PROMPT_SAVE &&
+      h.action != PROMPT_DISCARD && h.action != PROMPT_CANCEL &&
+      h.action != SHELL_MENU && h.action != SHELL_PANEL &&
+      h.action != SHELL_LOG && h.action != SHELL_SPEED &&
+      h.action != SHELL_GIZMO && h.action != SHELL_HELP &&
+      h.action != TREE_TOGGLE && h.action != INSPECTOR_CARD &&
+      h.action != INSPECTOR_SCROLL && h.action != INSPECTOR_ANIM_EDIT &&
+      h.action != BOTTOM_TAB && h.action != CONSOLE_VIEW &&
+      h.action != FOLDER_SELECT && h.action != FOLDER_TOGGLE &&
+      h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL &&
+      h.action != CAMERA_BOUNDS)
+    return;
+  switch (h.action) {
+  case COMMAND:
+    editor_command(s, (MtEditorCmd)i);
+    break;
+  case TOOL:
+    editor_set_studio_tool(s, (MtEditorTool)i);
+    break;
+  case CENTER:
+    editor_frame_scene(s);
+    break;
+  case GRID:
+    s->grid = !s->grid;
+    studio_status(s, s->grid ? "Grid shown." : "Grid hidden.");
+    break;
+  case BACKDROP:
+    s->sky = !s->sky;
+    studio_status(s, s->sky ? "Backdrop shown." : "Backdrop hidden.");
+    break;
+  case FILTER:
+    s->filter = i;
+    s->offset = 0;
+    s->anim_scroll = 0;
+    if (i == 3) {
+      s->show_log = true;
+      if (s->hide_bottom) {
+        s->hide_bottom = false;
+        studio_apply_layout(s);
+      }
+    } else if (s->hide_bottom || s->show_log) {
+      s->hide_bottom = false;
+      s->show_log = false;
+      studio_apply_layout(s);
+    }
+    break;
+  case BROWSER_PREV: {
+    const int step =
+        (!s->show_log && s->filter < 3) ? SDL_max(1, s->drawer_grid_cols) : 1;
+    s->offset = SDL_max(0, s->offset - step);
+    break;
+  }
+  case BROWSER_NEXT: {
+    const int step =
+        (!s->show_log && s->filter < 3) ? SDL_max(1, s->drawer_grid_cols) : 1;
+    s->offset += step;
+    break;
+  }
+  case SELECT:
+    if ((size_t)i < a->scene.count) {
+      if (s->picking_parent && editor_selection(s)) {
+        MtEditorNode *n = editor_selection(s);
+        const MtReparentSpec spec = {.node_id = n->id,
+                                     .new_parent_id = a->scene.nodes[i].id};
+        s->picking_parent = false;
+        if (mt_editor_scene_reparent(&a->scene, spec) == MT_SUCCESS) {
+          editor_record(s);
+          studio_status(s, "Parent updated.");
+        } else {
+          studio_status(s, "Parent rejected: cycle or invalid selection.");
+        }
+      } else if (SDL_GetModState() & SDL_KMOD_SHIFT) {
+        editor_toggle_select_index(s, (size_t)i);
+      } else {
+        studio_sel_clear(s);
+        a->selected = (size_t)i;
+      }
+    }
+    break;
+  case VISIBLE:
+    if ((size_t)i < a->scene.count) {
+      a->scene.nodes[i].visible = !a->scene.nodes[i].visible;
+      editor_record(s);
+    }
+    break;
+  case LOCK_NODE:
+    editor_toggle_node_lock(s, (size_t)i);
+    break;
+  case PREFAB_SAVE:
+    editor_save_selected_prefab(s);
+    break;
+  case PREFAB_PLACE:
+    editor_place_last_prefab(s);
+    break;
+  case PREFAB_SYNC:
+    editor_sync_prefabs_cmd(s);
+    break;
+  case PREFAB_RESET:
+    editor_reset_prefab_cmd(s);
+    break;
+  case PREFAB_DETACH:
+    editor_detach_prefab_cmd(s);
+    break;
+  case RENAME:
+    if (editor_selection(s)) {
+      s->picking_parent = false;
+      SDL_strlcpy(s->input, editor_selection(s)->name, sizeof(s->input));
+      s->edit_field = -1;
+      s->editing = SDL_StartTextInput(s->window);
+      studio_status(s, "Edit name. Press Enter to confirm or Esc to cancel.");
+    }
+    break;
+  case PARENT_PICK:
+    if (editor_selection(s)) {
+      s->picking_parent = !s->picking_parent;
+      studio_status(s, s->picking_parent
+                           ? "Pick parent object in Outliner. Esc to cancel."
+                           : "Parent selection cancelled.");
+    }
+    break;
+  case PARENT_CLEAR:
+    if (editor_selection(s) && editor_selection(s)->parent_id != 0) {
+      s->picking_parent = false;
+      const MtReparentSpec spec = {.node_id = editor_selection(s)->id,
+                                   .new_parent_id = 0};
+      if (mt_editor_scene_reparent(&a->scene, spec) == MT_SUCCESS) {
+        editor_record(s);
+        studio_status(s, "Parent set to Root.");
+      }
+    }
+    break;
+  case PROPERTY:
+    if (editor_selection(s)) {
+      s->picking_parent = false;
+      s->field = i;
+      s->dragged_field = false;
+      s->start_x = s->mouse.x;
+      s->start_value = *editor_property(editor_selection(s), i);
+      studio_status(s, "Release to type or drag horizontally to scrub.");
+    }
+    break;
+  case PROJECT_NEW:
+    editor_request_guard(s, PENDING_NEW_PROJECT, NULL, NULL);
+    break;
+  case PROJECT_OPEN:
+    editor_request_guard(s, PENDING_OPEN_PROJECT, NULL, NULL);
+    break;
+  case PROMPT_SAVE:
+    if (s->pending != PENDING_NONE) {
+      if (editor_save_current(s)) {
+        editor_execute_pending(s);
+      } else {
+        s->pending = PENDING_NONE;
+        s->pending_path[0] = '\0';
+        s->pending_name[0] = '\0';
+      }
+    }
+    break;
+  case PROMPT_DISCARD:
+    if (s->pending != PENDING_NONE)
+      editor_execute_pending(s);
+    break;
+  case PROMPT_CANCEL:
+    s->pending = PENDING_NONE;
+    s->pending_path[0] = '\0';
+    s->pending_name[0] = '\0';
+    studio_status(s, "Action cancelled. Editing remains open.");
+    break;
+  case RECOVERY_APPLY:
+    if (!a->playing && s->has_recovery) {
+      if (studio_autosave_apply(s)) {
+        studio_sel_clear(s);
+        s->editing = false;
+        s->picking_parent = false;
+        if (mt_editor_history_push(a->history, &a->scene, 0) != MT_SUCCESS)
+          studio_status(
+              s, "Autosave recovered but could not be added to history.");
+        else
+          studio_status(s, "Autosave recovered. Save scene to persist.");
+      } else {
+        s->has_recovery = false;
+        studio_status(s, "Autosave is corrupt or unreadable; scene kept.");
+      }
+    }
+    break;
+  case RECOVERY_DISCARD:
+    if (!a->playing && s->has_recovery) {
+      studio_autosave_discard(s);
+      studio_status(s, "Autosave discarded.");
+    }
+    break;
+  case PREVIEW_PAUSE:
+    if (a->playing) {
+      if (a->preview.mode == MT_PREVIEW_PAUSED) {
+        mt_editor_preview_resume(&a->preview);
+        studio_status(s, "Preview resumed.");
+      } else {
+        mt_editor_preview_pause(&a->preview);
+        studio_status(s, "Preview paused.");
+      }
+    }
+    break;
+  case PREVIEW_STEP:
+    if (a->playing) {
+      if (a->preview.mode == MT_PREVIEW_PLAYING)
+        mt_editor_preview_pause(&a->preview);
+      editor_preview_input(s, STUDIO_TICK_NS, false);
+      studio_status(s, "Advanced preview by one fixed step.");
+    }
+    break;
+  case DIAG_JUMP:
+    if (i >= 0 && i < s->diag_count) {
+      const uint64_t target_id = s->diags[i].node_id;
+      if (a->playing)
+        editor_command(s, MT_ECMD_TOGGLE_PLAY);
+      for (size_t k = 0; k < a->scene.count; ++k) {
+        if (a->scene.nodes[k].id == target_id) {
+          studio_sel_clear(s);
+          a->selected = k;
+          s->row = (int)k;
+          a->camera.position = a->scene.nodes[k].transform.translation;
+          char note[128];
+          SDL_snprintf(note, sizeof(note),
+                       "Jumped to object from Diagnostics: %s",
+                       a->scene.nodes[k].name);
+          studio_status(s, note);
+          break;
+        }
+      }
+    }
+    break;
+  case ANIM_ADD: {
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (clip->count > 0 &&
+          clip->sources[clip->count - 1].kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+        const int ai = studio_active_atlas_index(s);
+        const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
+        if (ai >= 0 && fi >= 0 &&
+            studio_anim_clip_add_atlas(clip, s->atlases[ai].path,
+                                       s->atlases[ai].frames[fi].id,
+                                       UINT64_C(100000000))) {
+          s->anim_selected = (int)clip->count - 1;
+          s->anim_playing = false;
+          studio_status(s, "Atlas animation frame added to object clip.");
+          break;
+        }
+      }
+      const int pi = studio_active_png_index(s);
+      const char *png = pi >= 0 ? s->media[pi].path : sel->asset;
+      if (studio_anim_clip_add_png(clip, png, UINT64_C(100000000))) {
+        s->anim_selected = (int)clip->count - 1;
+        s->anim_playing = false;
+        studio_status(s, "Animation frame added to object clip.");
+      } else {
+        studio_status(s, "Failed to add animation frame.");
+      }
+      break;
+    }
+    const MtAnimFrame f = {.frame_index = (uint32_t)s->timeline.count,
+                           .duration_ns = UINT64_C(100000000)};
+    if (mt_editor_timeline_add(&s->timeline, f) == MT_SUCCESS) {
+      s->anim_selected = (int)s->timeline.count - 1;
+      studio_status(s, "Animation frame added.");
+    }
+    break;
+  }
+  case ANIM_ADD_PNG: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot edit animation while playing.");
+      break;
+    }
+    MtEditorNode *sel = editor_selection(s);
+    if (!sel) {
+      studio_status(s, "Select an object before adding a PNG frame.");
+      break;
+    }
+    const int pi = studio_active_png_index(s);
+    if (pi < 0) {
+      studio_status(s, "No valid PNG asset available to bind.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animation clip limit reached.");
+      break;
+    }
+    if (studio_anim_clip_add_png(clip, s->media[pi].path,
+                                 UINT64_C(100000000))) {
+      s->anim_selected = (int)clip->count - 1;
+      s->anim_playing = false;
+      char msg[160];
+      SDL_snprintf(msg, sizeof(msg), "Added PNG frame to object: %s",
+                   s->media[pi].name);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "Failed to add PNG frame to clip.");
+    }
+    break;
+  }
+  case ANIM_BIND_PNG: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot edit animation while playing.");
+      break;
+    }
+    MtEditorNode *sel = editor_selection(s);
+    if (!sel) {
+      studio_status(s, "Select an object before binding a PNG.");
+      break;
+    }
+    const int pi = studio_active_png_index(s);
+    if (pi < 0) {
+      studio_status(s, "No valid PNG asset available to bind.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animation clip limit reached.");
+      break;
+    }
+    bool bound = false;
+    if (clip->count == 0) {
+      bound = studio_anim_clip_add_png(clip, s->media[pi].path,
+                                       UINT64_C(100000000));
+      if (bound)
+        s->anim_selected = 0;
+    } else {
+      const size_t idx =
+          (size_t)SDL_clamp(s->anim_selected, 0, (int)clip->count - 1);
+      bound = studio_anim_clip_set_png(clip, idx, s->media[pi].path);
+    }
+    if (bound) {
+      s->anim_playing = false;
+      char msg[160];
+      SDL_snprintf(msg, sizeof(msg), "Bound PNG to frame: %s",
+                   s->media[pi].name);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "Failed to bind PNG to frame.");
+    }
+    break;
+  }
+  case ANIM_NEXT_PNG: {
+    if (s->count <= 0)
+      break;
+    const int cur = studio_active_png_index(s);
+    for (int step = 1; step <= s->count; ++step) {
+      const int cand = (cur < 0 ? step - 1 : (cur + step) % s->count);
+      if (!s->media[cand].audio && !s->media[cand].broken) {
+        s->selected_asset = cand;
+        char msg[160];
+        SDL_snprintf(msg, sizeof(msg), "Selected PNG: %s (%s)",
+                     s->media[cand].name, s->media[cand].path);
+        studio_status(s, msg);
+        break;
+      }
+    }
+    break;
+  }
+  case ANIM_ADD_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot edit animation while playing.");
+      break;
+    }
+    MtEditorNode *sel = editor_selection(s);
+    if (!sel) {
+      studio_status(s, "Select an object before adding an atlas frame.");
+      break;
+    }
+    const int ai = studio_active_atlas_index(s);
+    const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
+    if (ai < 0 || fi < 0) {
+      studio_status(s, "No valid mathot-atlas-v1 frame in project.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animation clip limit reached.");
+      break;
+    }
+    const StudioAtlas *at = &s->atlases[ai];
+    const StudioAtlasFrame *af = &at->frames[fi];
+    if (studio_anim_clip_add_atlas(clip, at->path, af->id,
+                                   UINT64_C(100000000))) {
+      s->anim_selected = (int)clip->count - 1;
+      s->anim_playing = false;
+      char msg[192];
+      SDL_snprintf(msg, sizeof(msg),
+                   "Added atlas frame to object: %s#%s (%dx%d)", at->name,
+                   af->id, af->w, af->h);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "Failed to add atlas frame to clip.");
+    }
+    break;
+  }
+  case ANIM_BIND_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot edit animation while playing.");
+      break;
+    }
+    MtEditorNode *sel = editor_selection(s);
+    if (!sel) {
+      studio_status(s, "Select an object before binding an atlas.");
+      break;
+    }
+    const int ai = studio_active_atlas_index(s);
+    const int fi = ai >= 0 ? studio_active_atlas_frame_index(s, ai) : -1;
+    if (ai < 0 || fi < 0) {
+      studio_status(s, "No valid mathot-atlas-v1 frame in project.");
+      break;
+    }
+    StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, sel->id);
+    if (!clip) {
+      studio_status(s, "Animation clip limit reached.");
+      break;
+    }
+    const StudioAtlas *at = &s->atlases[ai];
+    const StudioAtlasFrame *af = &at->frames[fi];
+    bool bound = false;
+    if (clip->count == 0) {
+      bound = studio_anim_clip_add_atlas(clip, at->path, af->id,
+                                         UINT64_C(100000000));
+      if (bound)
+        s->anim_selected = 0;
+    } else {
+      const size_t idx =
+          (size_t)SDL_clamp(s->anim_selected, 0, (int)clip->count - 1);
+      bound = studio_anim_clip_set_atlas(clip, idx, at->path, af->id);
+    }
+    if (bound) {
+      s->anim_playing = false;
+      char msg[192];
+      SDL_snprintf(msg, sizeof(msg), "Bound atlas frame: %s#%s (%dx%d)",
+                   at->name, af->id, af->w, af->h);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, "Failed to bind atlas frame.");
+    }
+    break;
+  }
+  case ANIM_NEXT_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot edit animation while playing.");
+      break;
+    }
+    if (s->atlas_count <= 0) {
+      studio_status(s, "No atlases loaded in project.");
+      break;
+    }
+    const int cur = studio_active_atlas_index(s);
+    bool switched = false;
+    for (int step = 1; step <= s->atlas_count; ++step) {
+      const int cand = (cur < 0 ? step - 1 : (cur + step) % s->atlas_count);
+      if (!s->atlases[cand].broken && s->atlases[cand].frame_count > 0) {
+        s->selected_atlas = cand;
+        s->selected_atlas_frame = 0;
+        char msg[192];
+        SDL_snprintf(msg, sizeof(msg), "Selected atlas: %s (%d frames, #%s)",
+                     s->atlases[cand].name, s->atlases[cand].frame_count,
+                     s->atlases[cand].frames[0].id);
+        studio_status(s, msg);
+        switched = true;
+        break;
+      }
+    }
+    if (!switched)
+      studio_status(s, "No valid atlas found.");
+    break;
+  }
+  case ANIM_NEXT_ATLAS_FRAME: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot edit animation while playing.");
+      break;
+    }
+    const int ai = studio_active_atlas_index(s);
+    if (ai < 0) {
+      studio_status(s, "No valid atlas selected.");
+      break;
+    }
+    const StudioAtlas *at = &s->atlases[ai];
+    const int cur = studio_active_atlas_frame_index(s, ai);
+    const int next = cur < 0 ? 0 : (cur + 1) % at->frame_count;
+    s->selected_atlas = ai;
+    s->selected_atlas_frame = next;
+    const StudioAtlasFrame *af = &at->frames[next];
+    char msg[192];
+    SDL_snprintf(msg, sizeof(msg), "Selected atlas frame: %s#%s (%d,%d %dx%d)",
+                 at->name, af->id, af->x, af->y, af->w, af->h);
+    studio_status(s, msg);
+    break;
+  }
+  case ANIM_RELOAD_ATLAS: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot reload atlases while playing.");
+      break;
+    }
+    studio_atlases_reload(s);
+    editor_diagnose_scene(s);
+    int missing_refs = 0;
+    for (int c = 0; c < s->anim_bank.count; ++c) {
+      const StudioAnimClip *clip = &s->anim_bank.clips[c];
+      for (size_t j = 0; j < clip->count; ++j) {
+        if (clip->sources[j].kind == STUDIO_ANIM_SRC_ATLAS_ID &&
+            !studio_atlas_find_frame(s, clip->sources[j].data.atlas.atlas_path,
+                                     clip->sources[j].data.atlas.frame_id))
+          ++missing_refs;
+      }
+    }
+    int broken_cnt = 0;
+    for (int k = 0; k < s->atlas_count; ++k)
+      if (s->atlases[k].broken)
+        ++broken_cnt;
+    char msg[192];
+    if (missing_refs > 0 || broken_cnt > 0) {
+      SDL_snprintf(
+          msg, sizeof(msg),
+          "Atlases reloaded: %d broken, %d missing frames (Diagnostics).",
+          broken_cnt, missing_refs);
+    } else {
+      SDL_snprintf(msg, sizeof(msg), "Atlases reloaded (%d loaded).",
+                   s->atlas_count);
+    }
+    studio_status(s, msg);
+    break;
+  }
+  case ANIM_DELETE: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot edit animation while playing.");
+      break;
+    }
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 && (size_t)s->anim_selected < clip->count &&
+          studio_anim_clip_delete(clip, (size_t)s->anim_selected)) {
+        s->anim_playing = false;
+        if (clip->count == 0)
+          s->anim_selected = 0;
+        else if ((size_t)s->anim_selected >= clip->count)
+          s->anim_selected = (int)clip->count - 1;
+        studio_status(s, "Animation frame deleted.");
+      }
+      break;
+    }
+    if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count) {
+      for (size_t k = (size_t)s->anim_selected; k + 1 < s->timeline.count; ++k)
+        s->timeline.frames[k] = s->timeline.frames[k + 1];
+      --s->timeline.count;
+      s->anim_playing = false;
+      if (s->timeline.count == 0)
+        s->anim_selected = 0;
+      else if ((size_t)s->anim_selected >= s->timeline.count)
+        s->anim_selected = (int)s->timeline.count - 1;
+      studio_status(s, "Animation frame deleted.");
+    }
+    break;
+  }
+  case ANIM_SELECT: {
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    const size_t nframes = clip ? clip->count : s->timeline.count;
+    if (i >= 0 && (size_t)i < nframes)
+      s->anim_selected = i;
+    break;
+  }
+  case ANIM_MOVE_LEFT: {
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected > 0 && (size_t)s->anim_selected < clip->count &&
+          studio_anim_clip_move(clip, (size_t)s->anim_selected, -1))
+        --s->anim_selected;
+      break;
+    }
+    if (s->anim_selected > 0 && (size_t)s->anim_selected < s->timeline.count) {
+      const MtAnimFrame tmp = s->timeline.frames[s->anim_selected - 1];
+      s->timeline.frames[s->anim_selected - 1] =
+          s->timeline.frames[s->anim_selected];
+      s->timeline.frames[s->anim_selected] = tmp;
+      --s->anim_selected;
+    }
+    break;
+  }
+  case ANIM_MOVE_RIGHT: {
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 &&
+          (size_t)(s->anim_selected + 1) < clip->count &&
+          studio_anim_clip_move(clip, (size_t)s->anim_selected, 1))
+        ++s->anim_selected;
+      break;
+    }
+    if (s->anim_selected >= 0 &&
+        (size_t)(s->anim_selected + 1) < s->timeline.count) {
+      const MtAnimFrame tmp = s->timeline.frames[s->anim_selected + 1];
+      s->timeline.frames[s->anim_selected + 1] =
+          s->timeline.frames[s->anim_selected];
+      s->timeline.frames[s->anim_selected] = tmp;
+      ++s->anim_selected;
+    }
+    break;
+  }
+  case ANIM_DEC_MS: {
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 && (size_t)s->anim_selected < clip->count) {
+        uint64_t *d = &clip->frames[s->anim_selected].duration_ns;
+        if (*d > UINT64_C(50000000))
+          *d -= UINT64_C(50000000);
+      }
+      break;
+    }
+    if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count) {
+      uint64_t *d = &s->timeline.frames[s->anim_selected].duration_ns;
+      if (*d > UINT64_C(50000000))
+        *d -= UINT64_C(50000000);
+    }
+    break;
+  }
+  case ANIM_INC_MS: {
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (s->anim_selected >= 0 && (size_t)s->anim_selected < clip->count)
+        clip->frames[s->anim_selected].duration_ns += UINT64_C(50000000);
+      break;
+    }
+    if (s->anim_selected >= 0 && (size_t)s->anim_selected < s->timeline.count)
+      s->timeline.frames[s->anim_selected].duration_ns += UINT64_C(50000000);
+    break;
+  }
+  case ANIM_MODE: {
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      clip->mode = clip->mode == MT_ANIM_LOOP ? MT_ANIM_ONCE : MT_ANIM_LOOP;
+      s->anim_playing = false;
+      break;
+    }
+    s->timeline.mode =
+        s->timeline.mode == MT_ANIM_LOOP ? MT_ANIM_ONCE : MT_ANIM_LOOP;
+    s->anim_playing = false;
+    break;
+  }
+  case ANIM_PLAY: {
+    if (s->anim_playing) {
+      s->anim_playing = false;
+      s->anim_preview_node_id = 0;
+      break;
+    }
+    MtEditorNode *sel = editor_selection(s);
+    StudioAnimClip *clip =
+        sel ? studio_anim_bank_find(&s->anim_bank, sel->id) : NULL;
+    if (clip) {
+      if (clip->count == 0) {
+        studio_status(s, "Empty clip has no frames to play.");
+        break;
+      }
+      const MtAnimClip mc = {.frames = clip->frames,
+                             .frame_count = clip->count,
+                             .mode = clip->mode};
+      if (mt_anim_init(mc, &s->anim_state) == MT_SUCCESS) {
+        s->anim_playing = true;
+        s->anim_preview_node_id = clip->node_id;
+      }
+      break;
+    }
+    if (s->timeline.count > 0) {
+      MtAnimClip mc = {0};
+      if (mt_editor_timeline_clip(&s->timeline, &mc) == MT_SUCCESS &&
+          mt_anim_init(mc, &s->anim_state) == MT_SUCCESS) {
+        s->anim_playing = true;
+        s->anim_preview_node_id = 0;
+      }
+    }
+    break;
+  }
+  case TILE_LAYER:
+    s->tile_layer = s->tile_layer ? 0 : 1;
+    studio_status(s,
+                  s->tile_layer ? "Tile layer: Front." : "Tile layer: Back.");
+    break;
+  case TILE_ERASE:
+    s->tile_erase = !s->tile_erase;
+    studio_status(s,
+                  s->tile_erase ? "Tile tool: Eraser." : "Tile tool: Brush.");
+    break;
+  case FX_LIFE_DEC:
+    s->fx.particle_life_ms = SDL_max(s->fx.particle_life_ms - 100, 100u);
+    break;
+  case FX_LIFE_INC:
+    s->fx.particle_life_ms = SDL_min(s->fx.particle_life_ms + 100, 5000u);
+    break;
+  case FX_VOL_DEC:
+    s->fx.audio_volume =
+        fmaxf(0.0f, roundf((s->fx.audio_volume - 0.1f) * 10.0f) / 10.0f);
+    break;
+  case FX_VOL_INC:
+    s->fx.audio_volume =
+        fminf(1.0f, roundf((s->fx.audio_volume + 0.1f) * 10.0f) / 10.0f);
+    break;
+  case FX_HUD_H:
+    s->fx.hud_h = (MtAlign)((s->fx.hud_h + 1) % 3);
+    break;
+  case FX_HUD_V:
+    s->fx.hud_v = (MtAlign)((s->fx.hud_v + 1) % 3);
+    break;
+  case FX_BURST:
+    if (s->particles) {
+      const uint64_t life =
+          (uint64_t)s->fx.particle_life_ms * UINT64_C(1000000);
+      const MtEmitter2 em = {.origin = {0, 0},
+                             .velocity_min = {-1, 1},
+                             .velocity_max = {1, 2},
+                             .acceleration = {0, -2},
+                             .lifetime_min_ns = life,
+                             .lifetime_max_ns = life,
+                             .size = 0.2f};
+      mt_particles2_burst(s->particles, em, 8, NULL);
+    }
+    break;
+  case FX_RESET:
+    s->fx = studio_default_effects;
+    studio_status(s, "Effects reset to defaults.");
+    break;
+  case RULE_DECREASE:
+  case RULE_INCREASE:
+    editor_adjust_rule(s, i, h.action == RULE_INCREASE);
+    break;
+  case RULE_NEXT_SOURCE:
+    editor_cycle_rule_source(s, i);
+    break;
+  case RULE_NEXT_TARGET:
+    editor_cycle_rule_target(s, i);
+    break;
+  case RULE_NEXT_AUDIO:
+    editor_cycle_rule_audio(s, i);
+    break;
+  case RULE_NEXT_SCENE:
+    editor_cycle_rule_scene(s, i);
+    break;
+  case RULE_DELETE:
+    editor_delete_rule(s, i);
+    break;
+  case RULE_MOVE_UP:
+    editor_move_rule_up(s, i);
+    break;
+  case RULE_MOVE_DOWN:
+    editor_move_rule_down(s, i);
+    break;
+  case RULE_UNDO:
+    editor_rule_undo(s);
+    break;
+  case RULE_TRACE_TOGGLE:
+    s->rule_trace_enabled = !s->rule_trace_enabled;
+    studio_status(s, s->rule_trace_enabled ? "Rule Trace enabled."
+                                           : "Rule Trace disabled.");
+    break;
+  case RULE_ADD_MOVE:
+    if (!editor_selection(s))
+      studio_status(s, "Select an object before adding a move rule.");
+    else if (s->studio_rule_count >= STUDIO_RULES_MAX)
+      studio_status(s, "Project rule limit reached.");
+    else {
+      s->studio_rules[s->studio_rule_count++] =
+          (StudioRule){.trigger = SR_TRIG_INPUT,
+                       .effect = SR_ACT_MOVE,
+                       .source_id = editor_selection(s)->id,
+                       .speed = 3.0f};
+      s->offset = s->studio_rule_count;
+      studio_status(s, "Input move rule added.");
+    }
+    break;
+  case RULE_ADD_COLLIDE_AUDIO:
+    editor_add_contact_rule(s, SR_ACT_PLAY_AUDIO);
+    break;
+  case RULE_ADD_COLLIDE_SCORE:
+    editor_add_contact_rule(s, SR_ACT_ADD_SCORE);
+    break;
+  case RULE_ADD_TIMER_SCENE:
+    if (s->studio_rule_count >= STUDIO_RULES_MAX)
+      studio_status(s, "Project rule limit reached.");
+    else {
+      StudioRule r = {.trigger = SR_TRIG_TIMER,
+                      .effect = SR_ACT_SWITCH_SCENE,
+                      .source_id =
+                          editor_selection(s) ? editor_selection(s)->id : 0,
+                      .interval_ms = 200};
+      SDL_strlcpy(r.payload, "restart", sizeof(r.payload));
+      s->studio_rules[s->studio_rule_count++] = r;
+      s->offset = s->studio_rule_count;
+      studio_status(s, "Timer scene switch rule added.");
+    }
+    break;
+  case RULE_CLEAR:
+    if (s->studio_rule_count > 0)
+      editor_rule_hist_push(s);
+    s->studio_rule_count = 0;
+    studio_status(s, "Rules cleared.");
+    break;
+  case EXPORT_GAME:
+    (void)studio_export_game(s, s->export_out_dir);
+    break;
+  case TREE_SEARCH:
+    editor_finish_edit(s, true);
+    s->searching_assets = false;
+    s->searching_tree = true;
+    (void)SDL_StartTextInput(s->window);
+    studio_status(s, "Search Outliner. Press Esc to clear or Enter to select.");
+    break;
+  case TREE_SEARCH_CLEAR:
+    s->tree_filter[0] = '\0';
+    s->searching_tree = false;
+    if (!s->editing && !s->searching_assets)
+      (void)SDL_StopTextInput(s->window);
+    s->row = 0;
+    studio_status(s, "Outliner filter cleared.");
+    break;
+  case ASSET_SEARCH:
+    editor_finish_edit(s, true);
+    s->searching_tree = false;
+    s->searching_assets = true;
+    (void)SDL_StartTextInput(s->window);
+    studio_status(s, "Search assets. Press Esc to clear or Enter to confirm.");
+    break;
+  case ASSET_SEARCH_CLEAR:
+    s->asset_filter[0] = '\0';
+    s->searching_assets = false;
+    if (!s->editing && !s->searching_tree)
+      (void)SDL_StopTextInput(s->window);
+    s->offset = 0;
+    studio_status(s, "Asset filter cleared.");
+    break;
+  case SCENE_NEW:
+    editor_request_guard(s, PENDING_NEW_SCENE, NULL, NULL);
+    break;
+  case SCENE_NEXT:
+    editor_request_guard(s, PENDING_SWITCH_SCENE, NULL, NULL);
+    break;
+  case DUPLICATE_NODE:
+    editor_duplicate_selected(s);
+    break;
+  case REBIND_ASSET:
+    editor_rebind_selected_asset(s);
+    break;
+  case ASSET:
+    if (s->media[i].broken)
+      studio_status(s, "Failed to decode asset file.");
+    else if (s->media[i].audio)
+      studio_status(s, studio_listen(s, &s->media[i])
+                           ? "Playing WAV preview."
+                           : "Failed to open audio device or WAV file.");
+    else {
+      s->selected_asset = i;
+      s->drag_asset = i;
+    }
+    break;
+  case SHELL_MENU:
+    if (i <= 0 || i > 5 || s->shell_menu == i)
+      s->shell_menu = 0;
+    else
+      s->shell_menu = i;
+    break;
+  case SHELL_PANEL:
+    editor_toggle_shell_panel(s, i);
+    break;
+  case SHELL_LOG:
+    editor_toggle_shell_log(s);
+    break;
+  case SHELL_SPEED: {
+    s->pan_speed = (s->pan_speed + 1) % 3;
+    static const char *const kPanMsgs[3] = {"Camera speed: 1x (normal).",
+                                            "Camera speed: 2x (fast).",
+                                            "Camera speed: 0.5x (slow)."};
+    studio_status(s, kPanMsgs[s->pan_speed]);
+    break;
+  }
+  case SHELL_GIZMO:
+    s->hide_gizmo = !s->hide_gizmo;
+    if (s->hide_gizmo)
+      studio_gizmo_cancel(s, false);
+    studio_status(s, s->hide_gizmo ? "Selection gizmo hidden."
+                                   : "Selection gizmo shown.");
+    break;
+  case GIZMO_MODE:
+    if (i >= 0 && i <= 2)
+      editor_set_gizmo_mode(s, (StudioGizmoMode)i);
+    break;
+  case CAMERA_BOUNDS:
+    s->show_camera_bounds = !s->show_camera_bounds;
+    studio_status(s, s->show_camera_bounds ? "Camera bounds shown (960x600)."
+                                           : "Camera bounds hidden.");
+    break;
+  case ROTATE_STEP:
+    editor_rotate_selected_step(s, i == 0 ? 15.0f : -15.0f);
+    break;
+  case ALIGN_NODES:
+    editor_align_selected_cmd(s, i);
+    break;
+  case ZORDER_NODE:
+  case ZORDER_OUTLINER:
+    if (i >= STUDIO_ZORDER_BACK && i <= STUDIO_ZORDER_FRONT)
+      editor_reorder_selected_cmd(s, (StudioZOrderOp)i);
+    break;
+  case SHELL_HELP:
+    if (i == 1) {
+      studio_status(s, "Shortcuts: W/E/R Gizmo, Ctrl+E Export, Ctrl+R/Shift+R "
+                       "Rotate, Space Play, S Save, Z/Y Undo/Redo.");
+    } else {
+      char ver[128];
+      SDL_snprintf(ver, sizeof(ver), "mathot 2D Editor · v%s · Obsidian Dark",
+                   mt_version());
+      studio_status(s, ver);
+    }
+    break;
+  case TREE_TOGGLE:
+    if ((size_t)i < a->scene.count) {
+      const uint64_t id = a->scene.nodes[i].id;
+      studio_tree_toggle_collapse(s, id);
+      studio_status(s, studio_tree_is_collapsed(s, id)
+                           ? "Hierarchy branch collapsed."
+                           : "Hierarchy branch expanded.");
+    }
+    break;
+  case INSPECTOR_CARD:
+    if (i >= 0 && i < 4) {
+      s->inspector_collapsed[i] = !s->inspector_collapsed[i];
+      static const char *const kCards[4] = {"Transform", "Sprite", "Animation",
+                                            "Rules"};
+      char msg[64];
+      SDL_snprintf(msg, sizeof(msg), "%s card %s.", kCards[i],
+                   s->inspector_collapsed[i] ? "collapsed" : "expanded");
+      studio_status(s, msg);
+    }
+    break;
+  case INSPECTOR_SCROLL:
+    s->inspector_scroll = SDL_clamp(s->inspector_scroll + (float)i * 48.0f,
+                                    0.0f, s->inspector_max_scroll);
+    break;
+  case INSPECTOR_ANIM_EDIT:
+    s->filter = 4;
+    s->offset = 0;
+    s->anim_scroll = 0;
+    if (s->hide_bottom || s->show_log) {
+      s->hide_bottom = false;
+      s->show_log = false;
+      studio_apply_layout(s);
+    }
+    studio_status(s, "Opened Animations in Content Drawer.");
+    break;
+  case BOTTOM_TAB:
+    if (!s->hide_bottom && i == (int)s->show_log) {
+      s->hide_bottom = true;
+      s->show_log = false;
+      studio_apply_layout(s);
+      if (editor_save_layout_cfg(s))
+        studio_status(s, "Bottom panel collapsed.");
+      editor_update_cursor(s);
+      break;
+    }
+    if (i == 0) {
+      s->show_log = false;
+      if (s->filter == 3)
+        s->filter = 0;
+      if (s->hide_bottom) {
+        s->hide_bottom = false;
+        studio_apply_layout(s);
+      }
+      if (editor_save_layout_cfg(s))
+        studio_status(s, "Switched to Content Drawer.");
+    } else if (i == 1) {
+      s->show_log = true;
+      if (s->hide_bottom) {
+        s->hide_bottom = false;
+        studio_apply_layout(s);
+      }
+      if (editor_save_layout_cfg(s))
+        studio_status(s, "Switched to Console.");
+    }
+    break;
+  case CONSOLE_VIEW:
+    s->show_log = true;
+    if (s->filter == 3)
+      s->filter = 0;
+    s->offset = 0;
+    if (s->hide_bottom) {
+      s->hide_bottom = false;
+      studio_apply_layout(s);
+    }
+    if (editor_save_layout_cfg(s))
+      studio_status(s, "Showing Console Output.");
+    break;
+  case FOLDER_SELECT:
+    if (i < 0) {
+      s->asset_folder[0] = '\0';
+      studio_status(s, "Showing assets from all folders.");
+    } else if (i < s->folder_count) {
+      if (SDL_strcmp(s->asset_folder, s->folders[i].path) == 0) {
+        s->asset_folder[0] = '\0';
+        studio_status(s, "Showing assets from all folders.");
+      } else {
+        SDL_strlcpy(s->asset_folder, s->folders[i].path,
+                    sizeof(s->asset_folder));
+        char msg[192];
+        SDL_snprintf(msg, sizeof(msg), "Folder selected: %s", s->asset_folder);
+        studio_status(s, msg);
+      }
+    }
+    if (s->filter >= 3)
+      s->filter = 0;
+    s->show_log = false;
+    s->offset = 0;
+    break;
+  case FOLDER_TOGGLE:
+    if (i >= 0 && i < s->folder_count) {
+      s->folders[i].collapsed = !s->folders[i].collapsed;
+      studio_status(s, s->folders[i].collapsed ? "Folder collapsed."
+                                               : "Folder expanded.");
+    }
+    break;
+  case FOLDER_SCROLL:
+    s->folder_scroll = SDL_max(0, s->folder_scroll + i);
+    break;
+  case ANIM_SCROLL:
+    s->anim_scroll = SDL_max(0, s->anim_scroll + i);
+    break;
+  }
+}
+
+/** Etkin stüdyo viewport sınırlarına göre tuvalde nesne seçer. */
+static void viewport_pick(Studio *s, MtVec2 pointer) {
+  MtEditorApp *app = &s->app;
+  if (app->playing || !studio_inside(s->layout.viewport, pointer))
+    return;
+  const MtRect v = s->layout.viewport;
+  const MtEditorPickQuery q = {
+      .camera = app->camera,
+      .width = (uint32_t)v.width,
+      .height = (uint32_t)v.height,
+      .screen = {pointer.x - v.x, pointer.y - v.y},
+      .half_size = 0.5f,
+  };
+  uint64_t picked_id = 0U;
+  if (mt_editor_scene_pick(&app->scene, q, &picked_id) == MT_SUCCESS &&
+      picked_id != 0U) {
+    for (size_t i = 0; i < app->scene.count; ++i) {
+      if (app->scene.nodes[i].id == picked_id) {
+        app->selected = i;
+        app->dragging = true;
+        studio_status(s, "Object selected in viewport.");
+        return;
+      }
+    }
+  }
+  app->selected = SIZE_MAX;
+  app->dragging = false;
+}
+
+void editor_press(Studio *s) {
+  if (s->shell_menu != 0) {
+    editor_finish_edit(s, true);
+    if (s->searching_tree || s->searching_assets) {
+      s->searching_tree = false;
+      s->searching_assets = false;
+      (void)SDL_StopTextInput(s->window);
+    }
+    for (int i = s->hit_count - 1; i >= 0; --i) {
+      if (studio_inside(s->hits[i].area, s->mouse)) {
+        const Hit h = s->hits[i];
+        if (h.action != SHELL_MENU)
+          s->shell_menu = 0;
+        editor_activate(s, h);
+        editor_update_cursor(s);
+        return;
+      }
+    }
+    s->shell_menu = 0;
+    editor_update_cursor(s);
+    return;
+  }
+  /* Ayırıcı sürüklemesi seçim, odak, metin düzenleme, gizmo ve sahneyi
+   * değiştirmeden öncelikli olarak yakalanır. */
+  if (s->pending == PENDING_NONE) {
+    const int split = studio_splitter_hit(s, s->mouse);
+    if (split != 0) {
+      if (!s->layout_custom) {
+        MtEditorLayout def_l = {0};
+        (void)mt_editor_app_layout(s->app.width, s->app.height, &def_l);
+        const float def_bh =
+            def_l.statusbar.y - (def_l.viewport.y + def_l.viewport.height);
+        s->panel_left_w =
+            s->hide_left ? def_l.hierarchy.width : s->layout.hierarchy.width;
+        s->panel_right_w =
+            s->hide_right ? def_l.inspector.width : s->layout.inspector.width;
+        s->panel_bottom_h =
+            s->hide_bottom
+                ? def_bh
+                : (s->layout.statusbar.y -
+                   (s->layout.viewport.y + s->layout.viewport.height));
+        s->layout_custom = true;
+      }
+      s->drag_split = split;
+      s->gizmo.hover = STUDIO_GIZMO_HANDLE_NONE;
+      editor_update_cursor(s);
+      return;
+    }
+  }
+  editor_finish_edit(s, true);
+  if (s->searching_tree || s->searching_assets) {
+    s->searching_tree = false;
+    s->searching_assets = false;
+    (void)SDL_StopTextInput(s->window);
+  }
+  for (int i = s->hit_count - 1; i >= 0; --i)
+    if (studio_inside(s->hits[i].area, s->mouse)) {
+      editor_activate(s, s->hits[i]);
+      return;
+    }
+  if (s->pending != PENDING_NONE)
+    return;
+  s->picking_parent = false;
+  if (!studio_inside(s->layout.viewport, s->mouse))
+    return;
+  if (s->app.tool != MT_ETOOL_SELECT && !s->app.playing) {
+    if (s->tile_hist_count == 0)
+      editor_tile_record(s);
+    s->app.dragging = true;
+    if (editor_tile_paint_cell(s, editor_world(s)))
+      s->gesture = 2;
+    return;
+  }
+  if ((SDL_GetModState() & SDL_KMOD_SHIFT) && !s->app.playing) {
+    const size_t prev = s->app.selected;
+    viewport_pick(s, s->mouse);
+    s->app.dragging = false;
+    if (s->app.selected < s->app.scene.count) {
+      const size_t picked = s->app.selected;
+      s->app.selected = prev;
+      editor_toggle_select_index(s, picked);
+    } else {
+      s->app.selected = prev;
+      s->box_selecting = true;
+      s->box_additive = true;
+      s->box_start = s->mouse;
+    }
+    return;
+  }
+  if ((SDL_GetModState() & SDL_KMOD_ALT) && !s->app.playing) {
+    const uint64_t picked_id = studio_pick_overlap_next(s, editor_world(s));
+    s->app.dragging = false;
+    studio_sel_clear(s);
+    if (picked_id != 0) {
+      for (size_t k = 0; k < s->app.scene.count; ++k) {
+        if (s->app.scene.nodes[k].id == picked_id) {
+          s->app.selected = k;
+          if (!editor_node_locked(s, picked_id))
+            studio_sel_toggle(s, picked_id);
+          char msg[128];
+          SDL_snprintf(msg, sizeof(msg), "Overlap object selected: %s",
+                       s->app.scene.nodes[k].name);
+          studio_status(s, msg);
+          break;
+        }
+      }
+    } else {
+      s->app.selected = SIZE_MAX;
+    }
+    return;
+  }
+  if (!s->app.playing && !s->hide_gizmo) {
+    const StudioGizmoHandle gh = studio_gizmo_hit(s, s->mouse);
+    if (gh != STUDIO_GIZMO_HANDLE_NONE) {
+      (void)studio_gizmo_begin(s, gh, s->mouse);
+      return;
+    }
+  }
+  if (s->multi_sel_count > 1 && !s->app.playing) {
+    viewport_pick(s, s->mouse);
+    if (s->hide_gizmo)
+      s->app.dragging = false;
+    if (editor_selection(s) && studio_is_selected(s, editor_selection(s)->id)) {
+      s->grab = mt_vec2_sub(editor_selection(s)->transform.translation,
+                            editor_world(s));
+      s->drag_start_hash = studio_edit_hash(s);
+      return;
+    }
+    studio_sel_clear(s);
+    if (!editor_selection(s)) {
+      s->box_selecting = true;
+      s->box_additive = false;
+      s->box_start = s->mouse;
+      s->app.dragging = false;
+      return;
+    }
+    s->grab = mt_vec2_sub(editor_selection(s)->transform.translation,
+                          editor_world(s));
+    s->drag_start_hash = studio_edit_hash(s);
+    return;
+  }
+  studio_sel_clear(s);
+  viewport_pick(s, s->mouse);
+  if (s->hide_gizmo)
+    s->app.dragging = false;
+  if (editor_selection(s)) {
+    s->grab = mt_vec2_sub(editor_selection(s)->transform.translation,
+                          editor_world(s));
+    s->drag_start_hash = studio_edit_hash(s);
+  } else if (!s->app.playing) {
+    s->box_selecting = true;
+    s->box_additive = false;
+    s->box_start = s->mouse;
+    s->app.dragging = false;
+  }
+}
+
+void editor_move(Studio *s, MtVec2 delta) {
+  if (s->drag_split != 0) {
+    const float w = (float)s->app.width;
+    float min_v = 0.0f, max_v = 0.0f;
+    studio_layout_drag_bounds(s, s->drag_split, &min_v, &max_v);
+    if (s->drag_split == 1) {
+      const float raw_lw = s->swap_sides ? (w - s->mouse.x) : s->mouse.x;
+      s->panel_left_w = fminf(fmaxf(raw_lw, min_v), max_v);
+    } else if (s->drag_split == 2) {
+      const float raw_rw = s->swap_sides ? s->mouse.x : (w - s->mouse.x);
+      s->panel_right_w = fminf(fmaxf(raw_rw, min_v), max_v);
+    } else if (s->drag_split == 3) {
+      const float raw_bh = s->layout.statusbar.y - s->mouse.y;
+      s->panel_bottom_h = fminf(fmaxf(raw_bh, min_v), max_v);
+    }
+    studio_apply_layout(s);
+    editor_update_cursor(s);
+    return;
+  }
+  MtEditorNode *n = editor_selection(s);
+  MtEditorApp *a = &s->app;
+  if (s->pan) {
+    const float mult = s->pan_speed == 1   ? 2.0f
+                       : s->pan_speed == 2 ? 0.5f
+                                           : 1.0f;
+    mt_editor_app_pan(a, (MtVec2){delta.x * mult, delta.y * mult});
+    return;
+  }
+  if (a->playing)
+    return;
+  if (s->gizmo.active) {
+    studio_gizmo_update(s, s->mouse);
+    return;
+  }
+  if (s->field >= 0 && n) {
+    if (!s->dragged_field && fabsf(s->mouse.x - s->start_x) >= 3.0f)
+      s->dragged_field = true;
+    if (!s->dragged_field)
+      return;
+    float speed = s->field == 4 ? .017453293f : .025f;
+    if (SDL_GetModState() & SDL_KMOD_SHIFT)
+      speed *= .1f;
+    float value = s->start_value + (s->mouse.x - s->start_x) * speed;
+    if (s->field == 2 || s->field == 3) {
+      value = fmaxf(.1f, value);
+      editor_mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
+    }
+    *editor_property(n, s->field) = value;
+    s->gesture = 1;
+  } else if (a->dragging && studio_inside(s->layout.viewport, s->mouse)) {
+    if (a->tool != MT_ETOOL_SELECT) {
+      if (editor_tile_paint_cell(s, editor_world(s)))
+        s->gesture = 2;
+    } else if (!s->hide_gizmo && n && !editor_node_locked(s, n->id)) {
+      MtVec2 raw_pos = mt_vec2_add(editor_world(s), s->grab);
+      MtVec2 raw_shift = mt_vec2_sub(raw_pos, n->transform.translation);
+      if (hypotf(raw_shift.x, raw_shift.y) <= 1e-5f)
+        return;
+      MtVec2 pos = raw_pos;
+      if (a->grid_snap)
+        mt_editor_snap_grid(pos, a->grid_size, &pos);
+      const MtVec2 shift = mt_vec2_sub(pos, n->transform.translation);
+      if (hypotf(shift.x, shift.y) <= 1e-5f)
+        return;
+      if (s->multi_sel_count > 1 && studio_is_selected(s, n->id)) {
+        for (size_t k = 0; k < a->scene.count; ++k) {
+          MtEditorNode *m = &a->scene.nodes[k];
+          if (!m->visible || editor_node_locked(s, m->id))
+            continue;
+          if (!studio_is_selected(s, m->id) &&
+              !editor_node_has_selected_ancestor(s, m->id))
+            continue;
+          m->transform.translation =
+              mt_vec2_add(m->transform.translation, shift);
+          editor_mark_prefab_override(s, m->id, PREFAB_OVR_POS);
+        }
+      } else {
+        const uint64_t root_id = n->id;
+        n->transform.translation = pos;
+        editor_mark_prefab_override(s, n->id, PREFAB_OVR_POS);
+        for (size_t k = 0; k < a->scene.count; ++k) {
+          MtEditorNode *m = &a->scene.nodes[k];
+          if (m->id == root_id || !m->visible || editor_node_locked(s, m->id))
+            continue;
+          if (!editor_node_is_descendant_of(&a->scene, m->id, root_id))
+            continue;
+          m->transform.translation =
+              mt_vec2_add(m->transform.translation, shift);
+          editor_mark_prefab_override(s, m->id, PREFAB_OVR_POS);
+        }
+      }
+      s->gesture = 1;
+    }
+  } else {
+    studio_gizmo_update_hover(s);
+  }
+  editor_update_cursor(s);
+}
+
+void editor_release(Studio *s) {
+  if (s->gizmo.active) {
+    (void)studio_gizmo_end(s);
+    studio_gizmo_update_hover(s);
+    return;
+  }
+  if (s->box_selecting) {
+    const bool additive = s->box_additive;
+    s->box_selecting = false;
+    s->box_additive = false;
+    const MtRect vp = s->layout.viewport;
+    const float sx0 = fminf(fmaxf(s->box_start.x, vp.x), vp.x + vp.width);
+    const float sy0 = fminf(fmaxf(s->box_start.y, vp.y), vp.y + vp.height);
+    const float sx1 = fminf(fmaxf(s->mouse.x, vp.x), vp.x + vp.width);
+    const float sy1 = fminf(fmaxf(s->mouse.y, vp.y), vp.y + vp.height);
+    if (fabsf(sx1 - sx0) >= 4.0f || fabsf(sy1 - sy0) >= 4.0f) {
+      if (additive && s->multi_sel_count == 0 &&
+          s->app.selected < s->app.scene.count) {
+        studio_sel_toggle(s, s->app.scene.nodes[s->app.selected].id);
+      }
+      const MtRect box = {sx0, sy0, sx1 - sx0, sy1 - sy0};
+      const int cnt = studio_sel_box(s, box, additive);
+      if (cnt < 0)
+        return;
+      if (cnt > 0) {
+        if (s->app.selected >= s->app.scene.count ||
+            !studio_is_selected(s, s->app.scene.nodes[s->app.selected].id)) {
+          s->app.selected = SIZE_MAX;
+          for (size_t j = 0; j < s->app.scene.count; ++j) {
+            if (s->app.scene.nodes[j].id == s->multi_sel[0]) {
+              s->app.selected = j;
+              break;
+            }
+          }
+        }
+        char msg[64];
+        if (cnt == 1)
+          SDL_strlcpy(msg, "1 object box-selected.", sizeof(msg));
+        else
+          SDL_snprintf(msg, sizeof(msg), "%d objects box-selected.", cnt);
+        studio_status(s, msg);
+      } else if (!additive) {
+        s->app.selected = SIZE_MAX;
+      }
+    }
+    return;
+  }
+  if (s->drag_split != 0) {
+    s->drag_split = 0;
+    editor_update_cursor(s);
+    if (editor_save_layout_cfg(s))
+      studio_status(s, "Panel size updated.");
+    return;
+  }
+  MtEditorApp *a = &s->app;
+  if (s->field >= 0 && !s->dragged_field && !a->playing &&
+      editor_selection(s)) {
+    const int f = s->field;
+    float v = *editor_property(editor_selection(s), f);
+    if (f == 4)
+      v *= 57.29578f;
+    SDL_snprintf(s->input, sizeof(s->input), "%.2f", (double)v);
+    s->edit_field = f;
+    s->editing = SDL_StartTextInput(s->window);
+    s->field = -1;
+    s->gesture = 0;
+    studio_status(s, "Type value. Press Enter to confirm or Esc to cancel.");
+    return;
+  }
+  if (s->gesture == 2)
+    editor_tile_record(s);
+  else if (s->gesture &&
+           (s->field >= 0 || studio_edit_hash(s) != s->drag_start_hash))
+    editor_record(s);
+  s->gesture = 0;
+  s->field = -1;
+  s->dragged_field = false;
+  a->dragging = false;
+  if (s->drag_asset < 0)
+    return;
+  Media *m = &s->media[s->drag_asset];
+  s->drag_asset = -1;
+  if (a->playing)
+    return;
+  if (studio_inside(s->layout.viewport, s->mouse)) {
+    MtEditorNode n = {
+        .id = a->next_id,
+        .visible = true,
+        .transform = {.translation = editor_world(s), .scale = {m->aspect, 1}}};
+    if (a->grid_snap)
+      mt_editor_snap_grid(n.transform.translation, a->grid_size,
+                          &n.transform.translation);
+    SDL_strlcpy(n.name, m->name, sizeof(n.name));
+    SDL_strlcpy(n.asset, m->path, sizeof(n.asset));
+    for (size_t j = 0; j < a->scene.count;) {
+      if (a->scene.nodes[j++].id == n.id) {
+        n.id = n.id == UINT64_MAX ? 1 : n.id + 1;
+        j = 0;
+      }
+    }
+    if (mt_editor_scene_add(&a->scene, n) != MT_SUCCESS) {
+      studio_status(s, "Failed to add object.");
+      return;
+    }
+    a->next_id = n.id == UINT64_MAX ? 1 : n.id + 1;
+    studio_sel_clear(s);
+    a->selected = a->scene.count - 1;
+    s->row = (int)a->selected;
+    editor_record(s);
+    studio_status(s, "Object added to scene.");
+  } else if (editor_selection(s) &&
+             studio_inside(s->layout.inspector, s->mouse)) {
+    MtEditorNode *n = editor_selection(s);
+    SDL_strlcpy(n->asset, m->path, sizeof(n->asset));
+    editor_mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
+    editor_record(s);
+    studio_status(s, "Selected object sprite updated.");
+  } else {
+    char msg[160];
+    SDL_snprintf(
+        msg, sizeof(msg),
+        "PNG selected: %s. Drag to viewport or click + PNG in Animation.",
+        m->name);
+    studio_status(s, msg);
+  }
+}
+
+bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
+  const SDL_Keymod mods = mod | SDL_GetModState();
+  if (s->pending != PENDING_NONE) {
+    if (code == SDLK_ESCAPE) {
+      s->pending = PENDING_NONE;
+      s->pending_path[0] = '\0';
+      s->pending_name[0] = '\0';
+      studio_status(s, "Action cancelled. Editing remains open.");
+    }
+    return true;
+  }
+  if (s->searching_tree) {
+    if (code == SDLK_ESCAPE) {
+      s->tree_filter[0] = '\0';
+      s->searching_tree = false;
+      (void)SDL_StopTextInput(s->window);
+      s->row = 0;
+    } else if (code == SDLK_RETURN || code == SDLK_KP_ENTER) {
+      s->searching_tree = false;
+      (void)SDL_StopTextInput(s->window);
+      for (size_t i = 0; i < s->app.scene.count; ++i) {
+        if (SDL_strcasestr(s->app.scene.nodes[i].name, s->tree_filter)) {
+          s->app.selected = i;
+          break;
+        }
+      }
+    } else if (code == SDLK_BACKSPACE) {
+      size_t n = SDL_strlen(s->tree_filter);
+      if (n) {
+        do {
+          --n;
+        } while (n && ((unsigned char)s->tree_filter[n] & 0xc0) == 0x80);
+        s->tree_filter[n] = '\0';
+        s->row = 0;
+      }
+    }
+    return true;
+  }
+  if (s->searching_assets) {
+    if (code == SDLK_ESCAPE) {
+      s->asset_filter[0] = '\0';
+      s->searching_assets = false;
+      (void)SDL_StopTextInput(s->window);
+      s->offset = 0;
+    } else if (code == SDLK_RETURN || code == SDLK_KP_ENTER) {
+      s->searching_assets = false;
+      (void)SDL_StopTextInput(s->window);
+    } else if (code == SDLK_BACKSPACE) {
+      size_t n = SDL_strlen(s->asset_filter);
+      if (n) {
+        do {
+          --n;
+        } while (n && ((unsigned char)s->asset_filter[n] & 0xc0) == 0x80);
+        s->asset_filter[n] = '\0';
+        s->offset = 0;
+      }
+    }
+    return true;
+  }
+  if (s->editing) {
+    if (code == SDLK_RETURN || code == SDLK_KP_ENTER || code == SDLK_ESCAPE)
+      editor_finish_edit(s, code != SDLK_ESCAPE);
+    else if (code == SDLK_DELETE)
+      s->input[0] = 0;
+    else if (code == SDLK_BACKSPACE) {
+      size_t n = SDL_strlen(s->input);
+      if (n) {
+        do {
+          --n;
+        } while (n && ((unsigned char)s->input[n] & 0xc0) == 0x80);
+        s->input[n] = 0;
+      }
+    }
+    return true;
+  }
+  if (s->picking_parent && code == SDLK_ESCAPE) {
+    s->picking_parent = false;
+    studio_status(s, "Parent selection cancelled.");
+    return true;
+  }
+  if (s->shell_menu != 0 && code == SDLK_ESCAPE) {
+    s->shell_menu = 0;
+    return true;
+  }
+  if (s->gizmo.active) {
+    if (code == SDLK_ESCAPE)
+      studio_gizmo_cancel(s, true);
+    return true;
+  }
+  if (s->box_selecting) {
+    if (code == SDLK_ESCAPE) {
+      s->box_selecting = false;
+      s->box_additive = false;
+      studio_status(s, "Selection cancelled.");
+    }
+    return true;
+  }
+  if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
+    return true;
+  switch (code) {
+  case SDLK_ESCAPE:
+    editor_request_guard(s, PENDING_QUIT, NULL, NULL);
+    return !s->quit_now;
+  case SDLK_N:
+    editor_command(s, MT_ECMD_ADD_NODE);
+    break;
+  case SDLK_A:
+    if (mods & SDL_KMOD_CTRL)
+      editor_select_all_visible(s);
+    break;
+  case SDLK_D:
+    if (mods & SDL_KMOD_CTRL)
+      editor_duplicate_selected(s);
+    break;
+  case SDLK_H:
+    if (mods & SDL_KMOD_ALT)
+      editor_align_selected_cmd(s, 4);
+    else
+      editor_toggle_selected_visible(s);
+    break;
+  case SDLK_W:
+    if (!(mods & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT)))
+      editor_set_gizmo_mode(s, STUDIO_GIZMO_MOVE);
+    break;
+  case SDLK_R:
+    if ((mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT))
+      editor_reset_prefab_cmd(s);
+    else if (mods & SDL_KMOD_ALT)
+      editor_align_selected_cmd(s, 2);
+    else if (mods & SDL_KMOD_SHIFT)
+      editor_rotate_selected_step(s, -15.0f);
+    else if (mods & SDL_KMOD_CTRL)
+      editor_rotate_selected_step(s, 15.0f);
+    else
+      editor_set_gizmo_mode(s, STUDIO_GIZMO_SCALE);
+    break;
+  case SDLK_V:
+    if (mods & SDL_KMOD_ALT)
+      editor_align_selected_cmd(s, 5);
+    break;
+  case SDLK_0:
+    editor_reset_selected_transform(s);
+    break;
+  case SDLK_DELETE:
+    editor_delete_selected_nodes(s);
+    break;
+  case SDLK_Z:
+    editor_command(s, MT_ECMD_UNDO);
+    break;
+  case SDLK_Y:
+    editor_command(s, MT_ECMD_REDO);
+    break;
+  case SDLK_SPACE:
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    break;
+  case SDLK_P:
+    if (mods & SDL_KMOD_CTRL) {
+      if (mods & SDL_KMOD_SHIFT)
+        editor_place_last_prefab(s);
+      else
+        editor_save_selected_prefab(s);
+    } else if (s->app.playing) {
+      editor_activate(s, (Hit){.action = PREVIEW_PAUSE});
+    }
+    break;
+  case SDLK_U:
+    if ((mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT))
+      editor_sync_prefabs_cmd(s);
+    break;
+  case SDLK_PERIOD:
+    if (s->app.playing)
+      editor_activate(s, (Hit){.action = PREVIEW_STEP});
+    break;
+  case SDLK_G:
+    editor_command(s, MT_ECMD_TOGGLE_SNAP);
+    break;
+  case SDLK_LEFTBRACKET:
+    editor_step_grid_size(s, -1);
+    break;
+  case SDLK_RIGHTBRACKET:
+    editor_step_grid_size(s, 1);
+    break;
+  case SDLK_S:
+    editor_command(s, MT_ECMD_SAVE_SCENE);
+    break;
+  case SDLK_L:
+    if (mods & SDL_KMOD_CTRL)
+      editor_lock_selected_nodes(s);
+    else if (mods & SDL_KMOD_ALT)
+      editor_align_selected_cmd(s, 0);
+    else
+      editor_command(s, MT_ECMD_LOAD_SCENE);
+    break;
+  case SDLK_T:
+    if (mods & SDL_KMOD_ALT)
+      editor_align_selected_cmd(s, 1);
+    break;
+  case SDLK_E:
+    if (mods & SDL_KMOD_CTRL)
+      editor_command(s, MT_ECMD_EXPORT_MANIFEST);
+    else if (!(mods & (SDL_KMOD_ALT | SDL_KMOD_SHIFT)))
+      editor_set_gizmo_mode(s, STUDIO_GIZMO_ROTATE);
+    break;
+  case SDLK_B:
+    if (mods & SDL_KMOD_ALT)
+      editor_align_selected_cmd(s, 3);
+    else
+      editor_command(s, MT_ECMD_ADD_RULE);
+    break;
+  case SDLK_F:
+    if (mods & SDL_KMOD_CTRL) {
+      s->searching_tree = true;
+      (void)SDL_StartTextInput(s->window);
+      studio_status(s,
+                    "Search Outliner. Press Esc to clear or Enter to select.");
+    } else if (mods & SDL_KMOD_SHIFT) {
+      editor_frame_selection(s);
+    } else {
+      editor_frame_scene(s);
+    }
+    break;
+  case SDLK_LEFT:
+    if (mods & SDL_KMOD_SHIFT)
+      editor_nudge_selected(s, -1.0f, 0.0f);
+    break;
+  case SDLK_RIGHT:
+    if (mods & SDL_KMOD_SHIFT)
+      editor_nudge_selected(s, 1.0f, 0.0f);
+    break;
+  case SDLK_DOWN:
+    if (mods & SDL_KMOD_ALT) {
+      editor_reorder_selected_cmd(s, STUDIO_ZORDER_FORWARD);
+      break;
+    }
+    if (mods & SDL_KMOD_SHIFT) {
+      editor_nudge_selected(s, 0.0f, -1.0f);
+      break;
+    }
+    if (!s->app.playing && s->app.scene.count > 0) {
+      studio_sel_clear(s);
+      s->app.selected = s->app.selected < s->app.scene.count
+                            ? (s->app.selected + 1) % s->app.scene.count
+                            : 0;
+    }
+    break;
+  case SDLK_TAB:
+    if (!s->app.playing && s->app.scene.count > 0) {
+      studio_sel_clear(s);
+      s->app.selected = s->app.selected < s->app.scene.count
+                            ? (s->app.selected + 1) % s->app.scene.count
+                            : 0;
+    }
+    break;
+  case SDLK_UP:
+    if (mods & SDL_KMOD_ALT) {
+      editor_reorder_selected_cmd(s, STUDIO_ZORDER_BACKWARD);
+      break;
+    }
+    if (mods & SDL_KMOD_SHIFT) {
+      editor_nudge_selected(s, 0.0f, 1.0f);
+      break;
+    }
+    if (!s->app.playing && s->app.scene.count > 0) {
+      studio_sel_clear(s);
+      s->app.selected =
+          s->app.selected < s->app.scene.count && s->app.selected > 0
+              ? s->app.selected - 1
+              : s->app.scene.count - 1;
+    }
+    break;
+  case SDLK_F1:
+    editor_toggle_shell_panel(s, 1);
+    break;
+  case SDLK_F2:
+    if (!s->app.playing && editor_selection(s)) {
+      s->picking_parent = false;
+      s->input[0] = '\0';
+      s->edit_field = -1;
+      s->editing = true;
+      (void)SDL_StartTextInput(s->window);
+    }
+    break;
+  case SDLK_F3:
+    if (!s->app.playing && editor_selection(s)) {
+      s->picking_parent = false;
+      s->input[0] = '\0';
+      s->edit_field = 0;
+      s->editing = true;
+      (void)SDL_StartTextInput(s->window);
+    }
+    break;
+  case SDLK_F4:
+    editor_activate(s, (Hit){.action = RULE_TRACE_TOGGLE});
+    break;
+  case SDLK_F7:
+    editor_toggle_shell_log(s);
+    break;
+  case SDLK_F8:
+    editor_toggle_shell_panel(s, 8);
+    break;
+  case SDLK_F9:
+    editor_toggle_shell_panel(s, 9);
+    break;
+  case SDLK_F10:
+    editor_toggle_shell_panel(s, 10);
+    break;
+  case SDLK_F11:
+    editor_toggle_shell_panel(s, 11);
+    break;
+  case SDLK_F12:
+    editor_toggle_shell_panel(s, 12);
+    break;
+  case SDLK_1:
+  case SDLK_2:
+  case SDLK_3:
+    editor_set_studio_tool(s, (MtEditorTool)(code - SDLK_1));
+    break;
+  case PENDING_NEW_SCENE:
+    (void)editor_create_project_scene(s);
+    break;
+  case PENDING_SWITCH_SCENE:
+    (void)editor_switch_next_scene(s);
+    break;
+  default:
+    break;
+  }
+  return true;
+}
+
+bool editor_event(Studio *s, SDL_Event ev) {
+  float ratio = SDL_GetWindowPixelDensity(s->window);
+  switch (ev.type) {
+  case SDL_EVENT_QUIT:
+  case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+    editor_request_guard(s, PENDING_QUIT, NULL, NULL);
+    return !s->quit_now;
+  case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    if (ev.window.data1 >= 960 && ev.window.data2 >= 660) {
+      s->drag_split = 0;
+      s->app.width = (uint32_t)ev.window.data1;
+      s->app.height = (uint32_t)ev.window.data2;
+      studio_apply_layout(s);
+      if (s->app.camera.zoom == s->home_zoom && !s->app.camera.position.x &&
+          !s->app.camera.position.y)
+        editor_frame_scene(s);
+      s->hit_count = 0;
+      editor_update_cursor(s);
+    }
+    break;
+  case SDL_EVENT_WINDOW_MINIMIZED:
+    s->drag_split = 0;
+    editor_update_cursor(s);
+    break;
+  case SDL_EVENT_WINDOW_RESTORED: {
+    int pw = 0, ph = 0;
+    if (s->window && SDL_GetWindowSizeInPixels(s->window, &pw, &ph) &&
+        pw >= 960 && ph >= 660) {
+      s->drag_split = 0;
+      s->app.width = (uint32_t)pw;
+      s->app.height = (uint32_t)ph;
+      studio_apply_layout(s);
+      if (s->app.camera.zoom == s->home_zoom && !s->app.camera.position.x &&
+          !s->app.camera.position.y)
+        editor_frame_scene(s);
+      s->hit_count = 0;
+      editor_update_cursor(s);
+    }
+    break;
+  }
+  case SDL_EVENT_MOUSE_BUTTON_DOWN:
+  case SDL_EVENT_MOUSE_BUTTON_UP:
+    s->mouse = (MtVec2){ev.button.x * ratio, ev.button.y * ratio};
+    if (ev.button.button == SDL_BUTTON_LEFT) {
+      s->mouse_down = (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+      if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+        editor_press(s);
+      else
+        editor_release(s);
+    }
+    if (ev.button.button == SDL_BUTTON_RIGHT) {
+      if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->gizmo.active) {
+        studio_gizmo_cancel(s, true);
+      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->box_selecting) {
+        s->box_selecting = false;
+        s->box_additive = false;
+        studio_status(s, "Selection cancelled.");
+      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->shell_menu != 0) {
+        s->shell_menu = 0;
+      } else {
+        s->pan = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                 studio_inside(s->layout.viewport, s->mouse);
+      }
+    }
+    break;
+  case SDL_EVENT_MOUSE_MOTION:
+    s->mouse = (MtVec2){ev.motion.x * ratio, ev.motion.y * ratio};
+    editor_move(s, (MtVec2){ev.motion.xrel * ratio, ev.motion.yrel * ratio});
+    break;
+  case SDL_EVENT_MOUSE_WHEEL:
+    if (studio_inside(s->layout.viewport, s->mouse)) {
+      const MtVec2 anchor = editor_world(s);
+      editor_command(s, ev.wheel.y > 0 ? MT_ECMD_ZOOM_IN : MT_ECMD_ZOOM_OUT);
+      s->app.camera.position = mt_vec2_add(
+          s->app.camera.position, mt_vec2_sub(anchor, editor_world(s)));
+    } else if (studio_inside(s->layout.hierarchy, s->mouse))
+      s->row += ev.wheel.y < 0 ? 1 : -1;
+    else if (studio_inside(s->layout.inspector, s->mouse))
+      s->inspector_scroll =
+          SDL_clamp(s->inspector_scroll + (ev.wheel.y < 0 ? 36.0f : -36.0f),
+                    0.0f, s->inspector_max_scroll);
+    else if (!s->hide_bottom &&
+             s->mouse.y >= s->layout.viewport.y + s->layout.viewport.height &&
+             s->mouse.y < s->layout.statusbar.y) {
+      const float bw =
+          s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
+      const float nav_w = studio_drawer_nav_width(bw);
+      const int dir = ev.wheel.y < 0 ? 1 : -1;
+      if (!s->show_log && s->mouse.x < nav_w) {
+        s->folder_scroll = SDL_max(0, s->folder_scroll + dir);
+      } else if (!s->show_log && s->filter == 4) {
+        s->anim_scroll = SDL_max(0, s->anim_scroll + dir);
+      } else if (!s->show_log && s->filter < 3) {
+        const int step = SDL_max(1, s->drawer_grid_cols);
+        s->offset = SDL_max(0, s->offset + dir * step);
+      } else {
+        s->offset = SDL_max(0, s->offset + dir);
+      }
+    }
+    break;
+  case SDL_EVENT_KEY_DOWN:
+    if (!ev.key.repeat || s->editing)
+      return editor_key(s, ev.key.key, ev.key.mod);
+    break;
+  case SDL_EVENT_TEXT_INPUT:
+    if (s->searching_tree &&
+        SDL_strlen(s->tree_filter) + SDL_strlen(ev.text.text) <
+            sizeof(s->tree_filter)) {
+      SDL_strlcat(s->tree_filter, ev.text.text, sizeof(s->tree_filter));
+      s->row = 0;
+    } else if (s->searching_assets &&
+               SDL_strlen(s->asset_filter) + SDL_strlen(ev.text.text) <
+                   sizeof(s->asset_filter)) {
+      SDL_strlcat(s->asset_filter, ev.text.text, sizeof(s->asset_filter));
+      s->offset = 0;
+    } else if (s->editing && SDL_strlen(s->input) + SDL_strlen(ev.text.text) <
+                                 sizeof(s->input))
+      SDL_strlcat(s->input, ev.text.text, sizeof(s->input));
+    break;
+  case SDL_EVENT_DROP_FILE:
+    if (ev.drop.data) {
+      SDL_PathInfo info;
+      if (editor_ends_with_mtproj(ev.drop.data) ||
+          (SDL_GetPathInfo(ev.drop.data, &info) &&
+           info.type == SDL_PATHTYPE_DIRECTORY))
+        editor_request_guard(s, PENDING_OPEN_PROJECT, ev.drop.data, NULL);
+      else
+        studio_import(s, ev.drop.data);
+    }
+    break;
+  case SDL_EVENT_WINDOW_FOCUS_LOST:
+    s->pan = false;
+    s->box_selecting = false;
+    s->box_additive = false;
+    s->shell_menu = 0;
+    s->drag_asset = -1;
+    s->drag_split = 0;
+    s->picking_parent = false;
+    studio_gizmo_cancel(s, false);
+    editor_release(s);
+    editor_finish_edit(s, false);
+    editor_update_cursor(s);
+    break;
+  default:
+    if (editor_dialog_event_type() && ev.type == editor_dialog_event_type() &&
+        ev.user.data1) {
+      char *chosen = (char *)ev.user.data1;
+      if (ev.user.code == 1)
+        studio_new_project(s, chosen, NULL);
+      else if (ev.user.code == 2)
+        studio_open_project(s, chosen);
+      SDL_free(chosen);
+    }
+    break;
+  }
+  return true;
+}
+
+bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right) {
+  const bool *keys = SDL_GetKeyboardState(NULL);
+  const int dx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
+  const int dy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
+  if (s->app.preview.mode == MT_PREVIEW_PAUSED)
+    return studio_project_step(s, STUDIO_TICK_NS, dx, dy);
+  return studio_project_advance(s, elapsed_ns, test_right ? 1 : dx,
+                                test_right ? 0 : dy);
+}

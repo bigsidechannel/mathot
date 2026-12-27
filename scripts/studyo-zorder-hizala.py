@@ -190,7 +190,7 @@ def main() -> int:
     repo = Path(__file__).resolve().parent.parent
     red = (repo / "tests" / "fixtures" / "images" / "red.png").resolve(strict=True)
     green = (repo / "tests" / "fixtures" / "images" / "green.png").resolve(strict=True)
-    blue = (repo / "tests" / "fixtures" / "images" / "blue.jpg").resolve(strict=True)
+    blue_jpg = (repo / "tests" / "fixtures" / "images" / "blue.jpg").resolve(strict=True)
 
     shots_dir = Path(args.shots_dir).resolve() if args.shots_dir else None
     if shots_dir is not None:
@@ -203,6 +203,13 @@ def main() -> int:
     shots: list[Path] = []
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        # Editörün sprite rafı PNG okur. Kaynak JPEG değişmeden kalır.
+        blue = root / "blue.png"
+        subprocess.run(
+            ["magick", str(blue_jpg), "PNG24:" + str(blue)],
+            check=True,
+            timeout=30,
+        )
         s1 = shots_dir / "align-zorder-1360x824.png" if shots_dir else None
         s2 = shots_dir / "align-zorder-960x660.png" if shots_dir else None
         run_suite_mode(

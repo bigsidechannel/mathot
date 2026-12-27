@@ -1,5 +1,7 @@
 # mathot 2D Editör UI Tasarım Sistemi · Obsidian Dark
 
+[Görsel örnekler ve inceleme yöntemi](UI_REFERANSLARI.md) · [Kabul listesi](KABUL_KRITERLERI.md)
+
 [#148](https://github.com/bigsidechannel/mathot/issues/148) (Adım 1, `a1cf303`,
 CI `52020243940` `8/8`),
 [#149](https://github.com/bigsidechannel/mathot/issues/149) (Adım 2, `33c1e70`,
@@ -8,7 +10,7 @@ CI `52023362263` `8/8`) ve
 CI `52025466484` `8/8`) kapsamında
 mathot 2D editörünün bütün arayüz renkleri, boşluk ölçekleri, köşe
 yarıçapları, çizgi ikon boyutları, tek araç çubuğu yerleşimi, yüzer viewport
-kapsülü, Outliner/Inspector kart yapısı, 2 sütunlu Content Drawer, Console
+kapsülü, Outliner/Inspector düzeni, 2 sütunlu Content Drawer, Console
 sekmesi ve sade Status Bar tek bir merkezi C23 yapısında
 ([theme.h](../examples/studio/theme.h), [theme.c](../examples/studio/theme.c))
 toplanmıştır.
@@ -28,31 +30,31 @@ uzayına çevrilir.
 
 | Token alanı | Hex (sRGB) | Rol |
 |---|---|---|
-| `background` | `#0E1014` | Ana pencere zemini, üst menü şeridi, durum çubuğu, boş tuval arka planı |
-| `panel` | `#16191F` | Outliner, Inspector, Content Drawer, Console, açılır menü ve iletişim kartı zemini |
-| `surface` | `#1F242C` | Araç çubuğu, panel başlık şeridi, varsayılan düğme, kart ve kural satırı yüzeyi |
-| `hover` | `#29303B` | İşaretçi altındaki etkileşimli yüzey (düğme, girdi, satır, kart) |
-| `active` | `#242B36` | Basılı (pressed) varsayılan düğme yüzeyi |
-| `disabled` | `#191D24` | Devre dışı bileşen yüzeyi |
-| `border` | `#2E3542` | Standart `1 px` bileşen ve kart kenarlığı |
-| `border_disabled` | `#232934` | Devre dışı bileşen `1 px` kenarlığı |
-| `separator` | `#232934` | Panel, araç çubuğu, başlık ve menü grup ayırıcı çizgisi |
-| `text_primary` | `#E6EAF0` | Birincil başlık, düğme, değer ve etkin metin |
-| `text_secondary` | `#9AA4B2` | İkincil metin, alan etiketleri, alt bilgiler ve etkin olmayan sekmeler |
-| `text_muted` | `#636D7E` | Yer tutucu (placeholder), devre dışı metin, tooltip ve menü kısayolları |
-| `text_on_accent` | `#F7FAFF` | Dolu vurgu ve taşıma düğmeleri üzerindeki yüksek kontrastlı metin/ikon |
+| `background` | `#111111` | Ana pencere zemini, üst menü şeridi, durum çubuğu, boş tuval arka planı |
+| `panel` | `#191919` | Outliner, Inspector, Content Drawer, Console, açılır menü ve iletişim kartı zemini |
+| `surface` | `#232323` | Araç çubuğu, panel başlık şeridi, varsayılan düğme, kart ve kural satırı yüzeyi |
+| `hover` | `#2D2D2D` | İşaretçi altındaki etkileşimli yüzey (düğme, girdi, satır, kart) |
+| `active` | `#282828` | Basılı (pressed) varsayılan düğme yüzeyi |
+| `disabled` | `#1D1D1D` | Devre dışı bileşen yüzeyi |
+| `border` | `#2C2C2C` | Standart `1 px` bileşen ve kart kenarlığı |
+| `border_disabled` | `#222222` | Devre dışı bileşen `1 px` kenarlığı |
+| `separator` | `#252525` | Panel, araç çubuğu, başlık ve menü grup ayırıcı çizgisi |
+| `text_primary` | `#E6E6E6` | Birincil başlık, düğme, değer ve etkin metin |
+| `text_secondary` | `#9E9E9E` | İkincil metin, alan etiketleri, alt bilgiler ve etkin olmayan sekmeler |
+| `text_muted` | `#686868` | Yer tutucu (placeholder), devre dışı metin, tooltip ve menü kısayolları |
+| `text_on_accent` | `#FFFFFF` | Dolu vurgu ve taşıma düğmeleri üzerindeki yüksek kontrastlı metin/ikon |
 
 ### Odak, Taşıma ve Dönüşüm Ekseni Tokenları
 
 | Token alanı | Hex (sRGB) | Rol |
 |---|---|---|
 | `focus` | `#2D7FF9` | `2 px` odak halkası, `2 px` sol seçim vurgu çizgisi, etkin sekme/araç kenarlığı |
-| `focus_tint` | `#1B2B44` | Seçili Outliner satırı, etkin sekme ve seçili kart yumuşak dolgu tonu |
-| `focus_hover` | `#223A5E` | Seçili öğe üzerine gelindiğindeki dolgu tonu |
+| `focus_tint` | `#1C304D` | Seçili Outliner satırı, etkin sekme ve seçili kart yumuşak dolgu tonu |
+| `focus_hover` | `#243E66` | Seçili öğe üzerine gelindiğindeki dolgu tonu |
 | `focus_active` | `#256CE0` | Basılı birincil vurgu düğmesi dolgusu |
-| `play` / `play_hover` / `play_tint` | `#2EA043` / `#39B44F` / `#1A3022` | Oynat (`Play`) düğmesi ve çalışan önizleme göstergesi |
-| `pause` / `pause_hover` / `pause_tint` | `#D29922` / `#E1A832` / `#302819` | Duraklat (`Pause`), çoklu seçim ikincil çerçevesi ve kurtarma/kayıt uyarıları |
-| `stop` / `stop_hover` / `stop_tint` | `#D94A4A` / `#E65D5D` / `#331E22` | Durdur (`Stop`) düğmesi, hata satırları ve `[!]` eksik varlık kenarlıkları |
+| `play` / `play_hover` / `play_tint` | `#2EA043` / `#39B44F` / `#1B2E20` | Oynat (`Play`) düğmesi ve çalışan önizleme göstergesi |
+| `pause` / `pause_hover` / `pause_tint` | `#D29922` / `#E1A832` / `#2E2718` | Duraklat (`Pause`), kurtarma/kayıt uyarıları |
+| `stop` / `stop_hover` / `stop_tint` | `#D94A4A` / `#E65D5D` / `#321D1D` | Durdur (`Stop`) düğmesi, hata satırları ve `[!]` eksik varlık kenarlıkları |
 | `axis_x` | `#E05252` | Inspector `Transform` `X` ekseni sol şeridi ve etiketi |
 | `axis_y` | `#4BB543` | Inspector `Transform` `Y` ekseni sol şeridi ve etiketi |
 | `axis_rotation` | `#4C8BF5` | Inspector `Transform` `Rotation` (`°`) sol şeridi ve etiketi |
@@ -71,7 +73,7 @@ uzayına çevrilir.
 | `border_width` | `1 px` | Tüm kenarlık ve ayırıcı çizgiler |
 | `accent_bar_width` | `2 px` | Seçili satır, etkin sekme, kart ve kural satırı sol vurgu çizgisi |
 | `focus_ring_width` | `2 px` | Klavye veya metin düzenleme odağındaki alan dış halkası |
-| `overlay_alpha` | `0.86` | Tuval üstü yüzer kapsül (`Speed` / `Gizmo` / `Grid`), Perf HUD ve Rule Trace zemini |
+| `overlay_alpha` | `0.86` | Perf HUD ve Rule Trace zemini |
 | `scrim_alpha` | `0.62` | `Unsaved changes` iletişim kutusu arka plan perdesi |
 | `grid_alpha` | `0.085` | Tuval düzenleme ızgarası çizgileri |
 
@@ -81,30 +83,24 @@ uzayına çevrilir.
 
 | Kombinasyon | Yaklaşık Oran | Kullanım |
 |---|---|---|
-| `#E6EAF0` üzerinde `#0E1014` (`text_primary` / `background`) | `~16.0:1` (AAA) | Üst menü başlığı, birincil metin |
-| `#E6EAF0` üzerinde `#16191F` (`text_primary` / `panel`) | `~14.7:1` (AAA) | Panel içeriği, liste satırları |
-| `#E6EAF0` üzerinde `#1F242C` (`text_primary` / `surface`) | `~12.8:1` (AAA) | Düğme ve başlık metinleri |
-| `#E6EAF0` üzerinde `#1B2B44` (`text_primary` / `focus_tint`) | `~11.5:1` (AAA) | Seçili satır, etkin sekme ve seçili kart |
-| `#9AA4B2` üzerinde `#16191F` (`text_secondary` / `panel`) | `~7.1:1` (AAA) | Alan etiketleri ve ikincil bilgiler |
-| `#9AA4B2` üzerinde `#1F242C` (`text_secondary` / `surface`) | `~6.2:1` (AA+) | Etkin olmayan sekmeler, durum metni |
-| `#636D7E` üzerinde `#16191F` (`text_muted` / `panel`) | `~3.4:1` | Yer tutucular, menü kısayolları ve devre dışı durum |
+| `#E6E6E6` üzerinde `#111111` (`text_primary` / `background`) | `~15.1:1` (AAA) | Üst menü başlığı, birincil metin |
+| `#E6E6E6` üzerinde `#191919` (`text_primary` / `panel`) | `~14.1:1` (AAA) | Panel içeriği, liste satırları |
+| `#E6E6E6` üzerinde `#232323` (`text_primary` / `surface`) | `~12.6:1` (AAA) | Düğme ve başlık metinleri |
+| `#E6E6E6` üzerinde `#1C304D` (`text_primary` / `focus_tint`) | `~10.7:1` (AAA) | Seçili satır, etkin sekme ve seçili kart |
+| `#9E9E9E` üzerinde `#191919` (`text_secondary` / `panel`) | `~6.6:1` (AA) | Alan etiketleri ve ikincil bilgiler |
+| `#9E9E9E` üzerinde `#232323` (`text_secondary` / `surface`) | `~5.9:1` (AA) | Etkin olmayan sekmeler, durum metni |
+| `#686868` üzerinde `#191919` (`text_muted` / `panel`) | `~3.2:1` | Yer tutucular, menü kısayolları ve devre dışı durum |
 
 ### Pencere Bütçeleri ve Sayısal Hizalama
 
-- **Standart pencere (`1360 × 824`)**: İnce `Menu Bar` (`23 px`, sağda aktif
-  proje/sahne bağlamı) + tek `Toolbar` (`33 px`, toplam `56 px`; ikinci
-  `40 px` viewport üst şeridi kaldırıldı), `Outliner` `228 px`, `Inspector`
-  `282 px`, `Viewport` `850 × 568 px` (`y = 56 px`), `Content Drawer`
-  `172 px` (`w = 1078 px`), `Status Bar` `28 px`.
-- **Kompakt pencere (`960 × 660`)**: Üst kabuk `56 px`, `Outliner` `201 px`,
-  `Inspector` `240 px`, `Viewport` `519 × 404 px` (`y = 56 px`), `Content
-  Drawer` `172 px` (`w = 720 px`), `Status Bar` `28 px`. Tüm 5 üst menü, tek
-  araç çubuğu grupları, tek satır yüzer viewport kapsülü (`Speed`, `Zoom`,
-  `Gizmo`, `Grid`), Outliner ağacı, 4 açılır kapanır Inspector kartı, alt
-  panelin gerçek 2 sekmesi (`Content Drawer` | `Console`), 6 kategori + gerçek
-  klasör ağacı ve duyarlı animasyon/atlas düğmeleri kompakt ve daraltılmış
-  (`152 / 204 px`) panel boyutlarında da çakışmadan ve kırpılmadan sığar
-  (`ui_clipped_count == 0`). [#154](https://github.com/bigsidechannel/mathot/issues/154)
+- Üst araç çubuğu `40 px`, durum çubuğu `28 px`. Açılışta ve `F8` ile
+  sıfırlamada alt panel yalnızca `30 px` sekme şeridi gösterir. Sekmeyi
+  tıklamak paneli açar, açık sekmeye yeniden tıklamak paneli katlar.
+  Tanılar gerektiğinde konsolu otomatik açabilir.
+- `1360 × 824` pencerede tuval `850 × 726 px`, `960 × 660` pencerede
+  `519 × 562 px` olur. Varsayılan `172 px` çekmece açıldığında yükseklikler
+  sırasıyla `584` ve `420 px` olur. Özel panel ölçüleri korunur.
+- [#154](https://github.com/bigsidechannel/mathot/issues/154)
   ile `Rules` satır sütunları `th->space_xs` (`4 px`) aralığı, `50 px`
   tetikleyici (`Input`/`Collide`/`Timer`/`Invalid`), `68 px` eylem
   (`Move`/`Audio`/`Scene`/`+10 Score`/`Invalid`) ve `row_r.x + 152 px`
@@ -114,23 +110,24 @@ uzayına çevrilir.
   kapalı; `v1.43.0` sürümüne dahil):
   `/tmp/mathot-154-shots/rules-1360x824.png` ve
   `/tmp/mathot-154-shots/rules-960x660.png`.
-- **Tek Toolbar, Yüzer Kapsül ve Paneller (#149 Adım 2)**:
-  - **Menu Bar (`23 px`)**: `File`, `Edit`, `View`, `Tools`, `Help` + sağda
-    aktif proje/sahne bağlamı. `Export Manifest` (`E`) ve `Package Game`
-    Inspector altından `File` ve `Tools` menülerine taşındı.
-  - **Single Toolbar (`33 px`)**: Solda `Save`, `New`, `Open`, `Undo`/`Redo`,
-    `Select`/`Tile`/`Collision` ve `Object`; ortada renk kodlu `Play`
-    (`#2EA043`), `Pause` (`#D29922`), `Stop` (`#D94A4A`) ve oynatmada `Step`;
-    sağda proje sahne geçişi (`+ Scene`, `Next Scene`), `Snap`, `Grid`,
-    `Backdrop` ve `Frame Scene`.
-  - **Viewport Yüzer Kapsülü**: Oynatma kapalıyken tuvalin sağ üstünde yalnız
-    tek satır yarı saydam kapsül (`Speed 1x/2x/0.5x`, tıklanabilir `100%`
-    yakınlaştırma göstergesi, `Gizmo`, `Grid`; dar tuvalde kompakt biçim).
+- **Düzenleme alanı**
+  - **Üst sıra** solda beş menü, kaydetme, geri alma, yineleme ve nesne
+    araçlarını, ortada oynatma grubunu, sağda sahne, `Snap` ve arka plan
+    kontrollerini taşır. Proje oluşturma ve açma `File` menüsündedir.
+    Birden fazla sahne varsa sahne adı sonraki sahneye geçer.
+  - **Tuval** üzerinde tek, opak, ortalanmış araç grubu yer alır.
+    Seçim modunda `Move`, `Rotate`, `Scale` çizgi ikonları görünür.
+    Hız, sahneyi çerçeveleyen yakınlaştırma yüzdesi, gizmo ve ızgara
+    anahtarları aynı sıradadır. Fareyle üzerine gelince durum çubuğu
+    eylemi ve varsa kısayolunu açıklar.
+  - **Çizim sırası** normalde yalnız Inspector'dadır. Inspector kapalıyken
+    seçim modunda Outliner altına geçer. Çoklu seçimde altı hizalama
+    ikonu yatay ve dikey iki grup halinde aynı satırda yer alır.
   - **Outliner**: Gerçek ağaç hiyerarşisi (dal çizgileri ve açma/kapama
     `TREE_TOGGLE` oku), arama (`Search...`), `focus_tint` + `2 px` sol vurgu
     çizgili seçim, işlevli kilit (`LOCK_NODE`) ve görünürlük (`VISIBLE`)
     ikonları ile kaydırma göstergesi.
-  - **Inspector**: 4 açılır kapanır kart (`Transform`, `Sprite`, `Animation`,
+  - **Inspector**: 4 açılır kapanır bölüm (`Transform`, `Sprite`, `Animation`,
     `Rules`), hizalı etiket/değer ızgarası, renk kodlu eksenler (`X` kırmızı,
     `Y` yeşil, `Rotation` mavi), dar veya takaslı (`F12`) panel boyutlarında
     dikey kaydırma (`INSPECTOR_SCROLL` + fare tekerleği) ve kart daraltma
@@ -152,8 +149,7 @@ uzayına çevrilir.
     `STUDIO_BOTTOM_MIN_W=608`) panel ayırıcıları Obsidian Dark görünür
     tutamaçlar ve `EW`/`NS` sistem imleciyle çalışır; viewport en az
     `320 × 180 px` korunur. Dar `152 px` Outliner'da Tile bar 2 satırda
-    kırpmasız çizilir; dar tuvalde (`320..379 px`) `Move | Rotate | Scale`
-    kapsülü ikinci satıra inerek sağ kapsülle çakışmaz. Düzen dosyası
+    kırpmasız çizilir. Tuvalin yedi aracı en dar genişlikte de tek satıra sığar. Düzen dosyası
     (`mathot-layout-v1`) atomik `wbx` yazımla `console=0/1` bilgisini de
     saklar; küçültme/geri yüklemede kullanıcı `panel_*` tercihleri
     korunur.
@@ -174,8 +170,7 @@ uzayına çevrilir.
     veya kamera konumu + yakınlaştırma yüzdesi + ızgara adımı (`Camera/Mouse
     ... · Zoom ...% · Grid ...`). Alt yardımcı dışa aktarım veya yedek panel
     düğmesi yoktur.
-- **Sayısal hizalama**: `Transform` (`Position`, `Scale`, `Rotation`), yakınlaştırma
-  yüzdesi (`100%`), `Outliner` nesne sayacı, animasyon kare süreleri (`ms`),
+- **Sayısal hizalama**: `Transform` (`Position`, `Scale`, `Rotation`), `Outliner` nesne sayacı, animasyon kare süreleri (`ms`),
   kural hız/süre değerleri ve performans HUD'u sabit rakam hücreli
   (`label_numeric`) sağa hizalı düzen kullanır.
 
@@ -183,13 +178,12 @@ uzayına çevrilir.
 
 | Durum | Yüzey | Kenarlık | Ek Gösterge | Metin / İkon |
 |---|---|---|---|---|
-| **Default** | `surface` (`#1F242C`) | `border` (`#2E3542`) | Yok | `text_primary` (`#E6EAF0`) |
-| **Hover** | `hover` (`#29303B`) | `border` (`#2E3542`) | Yok | `text_primary` (`#E6EAF0`) |
-| **Active (Pressed)** | `active` (`#242B36`) | `focus` (`#2D7FF9`) | Yok | `text_primary` (`#E6EAF0`) |
-| **Selected / On** | `focus_tint` (`#1B2B44`) | `focus` (`#2D7FF9`) | `2 px` sol `#2D7FF9` çizgi | `text_primary` (`#E6EAF0`) |
-| **Focus Ring** | `background` (`#0E1014`) | `focus` (`#2D7FF9`) | `2 px` dış odak halkası (`focus_framed`) | `text_primary` (`#E6EAF0`) |
-| **Disabled** | `disabled` (`#191D24`) | `border_disabled` (`#232934`) | Tıklama kaydı (`Hit`) eklenmez | `text_muted` (`#636D7E`) |
-| **Play / Pause / Stop** | `play` / `pause` / `stop` | Kendi vurgu rengi | Çalışırken `Play` `play_tint` + `play` kenarlık | `text_on_accent` (`#F7FAFF`) |
+| **Araç ve liste** | Saydam | Yok | Üzerine gelince `hover` | `text_secondary` |
+| **Basılı araç** | `active` | Yok | Seçili araçta `focus_active` | `text_primary` |
+| **Seçim** | `focus_tint` | Yok | Listede solda, sekmede altta `2 px` çizgi | `text_primary` |
+| **Focus Ring** | `background` (`#111111`) | `focus` (`#2D7FF9`) | `2 px` dış odak halkası (`focus_framed`) | `text_primary` (`#E6E6E6`) |
+| **Disabled** | `disabled` (`#1D1D1D`) | `border_disabled` (`#222222`) | Tıklama kaydı (`Hit`) eklenmez | `text_muted` (`#686868`) |
+| **Play / Pause / Stop** | `play` / `pause` / `stop` | Kendi vurgu rengi | Çalışırken `Play` `play_tint` + `play` kenarlık | `text_on_accent` (`#FFFFFF`) |
 | **Error / Warning** | `stop_tint` / `pause_tint` | `stop` / `pause` | `[!]` renk dışı metin işareti + `2 px` sol çizgi | `text_primary` / `stop` |
 
 ## 4. İngilizce Editör Terim Sözlüğü

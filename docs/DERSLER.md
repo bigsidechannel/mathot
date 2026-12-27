@@ -1,5 +1,22 @@
 # Tekrarı önleme
 
+## 27 Aralık 2026 · Yan dosyaları eksiksiz aç
+
+Eski yazıcı adsız katmanı boş son alanla kaydedebiliyor. Okuyucu bu
+alanı zorunlu sayınca katmanlar kayboluyordu. [Gizmo testi](../examples/studio/gizmo_test.c)
+yeniden açılan adsız katmanın görünürlüğünü denetler. Ayrıca prefab
+okumasının kapasiteye gelince başarıyla kesilmesi eksik kayda yol açıyordu.
+[Katman testi](../examples/studio/layers_test.c) 17 katman ve 129 bağlantıyı
+geri okur. Bozuk son satırda önceki veri korunmalıdır.
+
+## 27 Aralık 2026 · Sahne ile aynı boyutta çalışma alanı
+
+Nesne sayısı dinamikken ağaç gezinmesindeki sabit 256 elemanlı ziyaret
+dizisi, üst düzeyde az sayıda kök bulunan büyük sahnelerde sınır dışı
+erişime açıktı. Yalnız çizilecek satır sayısını sınırlamak yeterli olmaz.
+Dizinleri gerçek sahne boyutuna göre ayır. [Ölçek deneyi](../examples/studio/foundation_test.c)
+geniş ve derin ağaç, daraltma, çoklu seçim ve kilitleri birlikte doğrular.
+
 ## `#160` bağımsız kabul regresyonları: `2×` ayırıcı tutma payı ve `--parity-preview` harici `F1` olayı · #160
 
 `#160` bağımsız kabulünde iki gerçek regresyon yakalandı ve kök nedenleri

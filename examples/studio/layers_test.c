@@ -1,6 +1,55 @@
 #include "studio.h"
 #include <stdio.h>
 
+/* Geçici test projesinde eski sınırların iki yanını ve atomik okumayı sına. */
+static bool check_large_links(Studio *s) {
+  char base[1100], path[1150];
+  if (SDL_snprintf(base, sizeof base, "%s.extra", s->scene_path) >=
+          (int)sizeof base ||
+      !studio_reserve_layers(s, 17) || !studio_reserve_prefabs(s, 129))
+    return false;
+  for (int i = 0; i < 17; i++) {
+    s->layers[i] = (StudioLayer){.order = i, .visible = true};
+    SDL_snprintf(s->layers[i].name, sizeof s->layers[i].name, "Layer %d", i);
+  }
+  for (int i = 0; i < 129; i++) {
+    s->prefab_refs[i] =
+        (StudioPrefabRef){.node_id = (uint64_t)i + 1, .override_mask = 1};
+    SDL_strlcpy(s->prefab_refs[i].prefab_path, "assets/item.mtprefab",
+                sizeof s->prefab_refs[i].prefab_path);
+  }
+  s->layer_count = 17;
+  if (!studio_layers_save(s, base) ||
+      !studio_prefab_refs_save(s->prefab_refs, 129, base))
+    return false;
+  s->layer_count = s->prefab_ref_count = 0;
+  s->layers[16].order = -1;
+  s->prefab_refs[128].node_id = 0;
+  if (studio_layers_load(s, base) != 1 || s->layer_count != 17 ||
+      s->layers[16].order != 16 || studio_prefab_refs_load(s, base) != 1 ||
+      s->prefab_ref_count != 129 || s->prefab_refs[128].node_id != 129)
+    return false;
+  const char *suffix[] = {".prefabs", ".layers"};
+  for (int i = 0; i < 2; i++) {
+    SDL_snprintf(path, sizeof path, "%s%s", base, suffix[i]);
+    FILE *fp = fopen(path, "ab");
+    if (!fp)
+      return false;
+    bool written = fputs("broken\n", fp) >= 0;
+    if (fclose(fp) != 0 || !written)
+      return false;
+    if ((i ? studio_layers_load(s, base) : studio_prefab_refs_load(s, base)) !=
+            -1 ||
+        s->layer_count != 17 || s->layers[16].order != 16 ||
+        s->prefab_ref_count != 129 || s->prefab_refs[128].node_id != 129)
+      return false;
+    SDL_RemovePath(path);
+  }
+  puts("LINKS_OK layers=17 prefabs=129 corrupt_kept=1");
+  return studio_layers_load(s, s->scene_path) == 1 &&
+         studio_prefab_refs_load(s, s->scene_path) == 0;
+}
+
 bool studio_check_layers(Studio *s, int step, const char *proj_dir,
                          bool reload) {
   if (reload) {
@@ -25,6 +74,8 @@ bool studio_check_layers(Studio *s, int step, const char *proj_dir,
 
   if (step == 0) {
     if (!studio_new_project(s, proj_dir, "Kalabalik Sahne"))
+      return false;
+    if (!studio_reserve_meta(s, 1000))
       return false;
     s->layer_count = 3;
     s->layers[0] = (StudioLayer){
@@ -89,7 +140,7 @@ bool studio_check_layers(Studio *s, int step, const char *proj_dir,
 
     /* 5. Sahne ve katmanlari kaydet */
     if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS ||
-        !studio_layers_save(s, s->scene_path))
+        !studio_layers_save(s, s->scene_path) || !check_large_links(s))
       return false;
     printf(
         "layers_save_ok search=777 locked_guard=1 solo=ok overlap=1,2,3,1\n");

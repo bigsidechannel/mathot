@@ -4,15 +4,62 @@
 
 ## Sıradaki iş
 
-[#161 · v1.44.0 Aşama 1/3: Marquee, çoklu hizalama ve görsel Z-Order](https://github.com/bigsidechannel/mathot/issues/161)
+[#161 · Yerel kabul sonrası teslim ve kapsam kontrolü](https://github.com/bigsidechannel/mathot/issues/161)
+
+**27 Aralık 2026 devri.** GitHub kaydı açık. Yerel `80dda55` üzerinde
+#161 çalışması var. Arayüz yenilemesi, temel mimari ve beceriler bu teslimde birlikte yer alır.
+Önce `git status -sb`, `git log -3 --oneline` ve `git diff` ile güncel durumu
+kontrol et. Mevcut çalışmayı koru, tamamlanan özellikleri yeniden yazma.
+
+**Kapanışta kontrol.** #161 metni hem Inspector hem Outliner üzerinde
+Z-Order istiyor. Güncel kodda araçlar Inspector kapandığında seçim
+modunda Outliner altına taşınıyor. İki görünümü ayrı doğrula.
+[Devir ve başlatma komutları](../komutlar/README.md) depoda hazır.
+Aynı sürümde uzak CI ve Windows kanıtını doğrula.
+Sonraki geliştirme adayı görsel çarpışma şekilleri. Aşama 2 henüz onaysız.
+
+[Görev haritası](MODUL_HARITASI.md), [bağımlılıklar](BAGIMLILIKLAR.md)
+ve [teknik borçlar](TEKNIK_BORCLAR.md) depo içinde. 13 beceri için kişisel
+kurulum gerekmez. İlk inceleme için `python3 scripts/kalite-kontrol.py --durum`
+kullan. Katman, düğüm etiketi ve prefab dizileri dinamik. Döşeme ve kural
+geçmişi oyuncuda ayrılmaz. Sahne yan dosyaları okunamazsa geçiş durur.
+Yayımlanmamış 1.44.0 adayında genel C23 API ve dosya sürümü değişmedi.
+Yerel Linux normal 48/48, X11 ASan+UBSan 69/69, iki PNG eşit.
+17 katman ve 129 prefab bağı, bozuk son satır ve adsız katman denendi.
+Windows editör ve oyuncu çapraz derlendi. Yeni oturumda depodaki rehberleri kullan.
+
+## Temel mimari · 27 Aralık 2026 · Yerel çalışma ağacı
+
+[Modül sınırları](MIMARI.md) ve [ölçek deneyi](KABUL_KRITERLERI.md)
+güncellendi. Tek işçiyle Linux normal 48/48, ASan+UBSan GPU dışı 56/56,
+X11 üzerinden sızıntı denetimi açık tam koşu 69/69. #161 X11 kabulü
+mevcut dış sürücü istisnalarıyla geçti. İki boyutta yerel GPU ekranları
+[referans PNG'lerle](UI_REFERANSLARI.md) bayt bayt aynı. 40 eski tüketici
+geçişi, Linux paket çalıştırma, Windows çapraz derleme ve ZIP içerik
+kontrolü başarılı. Windows üzerinde çalıştırma ve uzak CI bekliyor.
+
+Wayland GPU 11/13. renderer.sprites için libdecor yığınında 8 bayt,
+renderer.present için küçültmeden sonra aşama 4 zaman aşımı gözlendi.
+Bu iki sonuç X11 başarısıyla kapatılmadı. Görsel araçları tekrar yazma.
+Sonraki temel iş adayı Studio ve MtEditorApp içinden oyuncunun ihtiyaç
+duyduğu verileri daha küçük bir yapıya ayırmak. Yeni karar için kullanıcı
+onayı al. Aşama 2 kapsamı değişmedi.
+
+## Önceki yerel doğrulama
+
 Adım 1 #159 (`cb0ca30`, CI `52093850966` 8/8) ve Adım 2 #160
 (`0e9b77b`, CI `52120461985` 8/8) kapalı.
 `VERSION` `1.43.0`; özellikler `1.44.0` adayında birikir.
 #161 yerel kabul doğrulaması tamamlandı (`build-gpu`: `ZORDER_ALIGN_ALL_OK
 shots_count=2 player_parity=1`, `46/46` CTest; `build-night-sanitize`
 ASan+UBSan: `ZORDER_ALIGN_ALL_OK player_parity=1`, `54/54` GPU dışı CTest).
-Sıradaki adım: UE5.9 / Godot 4.8 / PlayCanvas referanslı modern minimalist
-editör UI dönüşümü (Adım 1: nötr mat koyu palet ve kenarlıksız düğmeler).
+[Obsidian Dark](UI_TASARIM_SISTEMI.md) yenilemesi yerelde uygulandı.
+Tek üst sıra, katlanabilir alt panel, düz Outliner ve Inspector, tekil
+çizim sırası ve ikonlu hizalama iki pencere boyutunda sınandı.
+Son UI kabulünde GPU sızıntı denetimi kapalıydı. Önceki tam sanitizer
+koşusunda renderer.sprites, renderer.present ve example.scenes başarısızdı
+(Wayland/libdecor sızıntı raporları ve küçültme zaman aşımı). Tam GPU
+süitinin geçtiği varsayılmamalı. [Görsel dayanaklar](UI_REFERANSLARI.md).
 [Ajan orkestrasyonu](AJAN_ORKESTRASYONU.md) ve [2D motor hedefleri](2D_MOTOR_YOL_HARITASI.md).
 
 ## Panel ayırıcıları ve temiz Content Drawer · [#160](https://github.com/bigsidechannel/mathot/issues/160)
@@ -181,7 +228,7 @@ animasyonlu 2D sahne (`128` nesne, `16` klip = `8` PNG × 4 kare + `8`
 sabit kare) için kare başına `malloc`/`calloc`/`realloc`, draw sayısı,
 aşama süreleri (`step`/`draw`/`present`) ve kaynak ömrü ölçüldü
 ([alloc_probe.c](../tests/alloc_probe.c),
-[frame_perf_test.c](../examples/studio/frame_perf_test.c),
+[frame_metrics.c](../examples/studio/frame_metrics.c),
 [perf_test.c](../examples/studio/perf_test.c),
 [studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py)):
 

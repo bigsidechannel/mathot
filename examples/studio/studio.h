@@ -14,10 +14,6 @@ enum {
   STUDIO_TICK_NS = 16666667,
   STUDIO_MAX_TICKS = 6,
   STUDIO_RULES_MAX = 32,
-  STUDIO_SEL_MAX = 256,
-  STUDIO_PREFAB_REFS_MAX = 64,
-  STUDIO_LAYERS_MAX = 8,
-  STUDIO_META_MAX = 1200,
   STUDIO_ANIM_CLIPS_MAX = 16,
   STUDIO_ANIM_CLIP_MAX_FRAMES = 16,
   STUDIO_ATLAS_MAX = 16,
@@ -26,6 +22,8 @@ enum {
   STUDIO_LEFT_MIN_W = 152,
   STUDIO_RIGHT_MIN_W = 204,
   STUDIO_BOTTOM_MIN_H = 154,
+  STUDIO_TAB_HEIGHT = 30,
+  STUDIO_TOOLBAR_HEIGHT = 40,
   STUDIO_VIEWPORT_MIN_W = 320,
   STUDIO_VIEWPORT_MIN_H = 180,
   STUDIO_BOTTOM_MIN_W = 608
@@ -402,7 +400,7 @@ typedef struct Studio {
   bool anim_playing;
   int anim_selected;
   TileSnap tiles;
-  TileSnap tile_hist[32];
+  TileSnap *tile_hist;
   int tile_hist_count, tile_hist_cursor;
   int tile_layer;
   bool tile_erase;
@@ -411,7 +409,7 @@ typedef struct Studio {
   MtRect last_hud_rect;
   StudioRule studio_rules[STUDIO_RULES_MAX];
   int studio_rule_count;
-  RuleSnap rule_hist[16];
+  RuleSnap *rule_hist;
   int rule_hist_count;
   int rule_audio_fires;
   int rule_scene_switches;
@@ -448,28 +446,36 @@ typedef struct Studio {
   uint64_t rule_trace_step;
   MtRect browser_hint_rect;
   bool browser_hint_visible;
-  uint64_t multi_sel[STUDIO_SEL_MAX];
+  uint64_t *multi_sel;
+  size_t multi_sel_capacity;
   int multi_sel_count;
   bool box_selecting;
   bool box_additive;
   MtVec2 box_start;
   uint64_t drag_start_hash;
-  uint64_t locked_ids[STUDIO_SEL_MAX];
+  uint64_t *locked_ids;
+  size_t locked_ids_capacity;
   int locked_count;
-  uint64_t tree_collapsed[STUDIO_SEL_MAX];
+  uint64_t *tree_collapsed;
+  size_t tree_collapsed_capacity;
   int tree_collapsed_count;
+  struct TreeWorkspace *tree_workspace;
+  size_t tree_capacity;
   bool inspector_collapsed[4];
   float inspector_scroll;
   float inspector_max_scroll;
-  StudioPrefabRef prefab_refs[STUDIO_PREFAB_REFS_MAX];
+  StudioPrefabRef *prefab_refs;
+  size_t prefab_refs_capacity;
   int prefab_ref_count;
   char last_prefab_path[MT_SCENE_ASSET_PATH_MAX];
-  StudioLayer layers[STUDIO_LAYERS_MAX];
+  StudioLayer *layers;
+  size_t layers_capacity;
   int layer_count;
   bool solo_active;
-  StudioNodeMeta node_meta[STUDIO_META_MAX];
+  StudioNodeMeta *node_meta;
+  size_t node_meta_capacity;
   int node_meta_count;
-  int overlap_cursor;
+  size_t overlap_cursor;
   int shell_menu;
   bool show_log, hide_gizmo, show_camera_bounds, mouse_down;
   StudioGizmoMode gizmo_mode;
@@ -480,6 +486,11 @@ typedef struct Studio {
   int log_count;
 } Studio;
 
+bool studio_edit_init(Studio *s);
+void studio_edit_free(Studio *s);
+bool studio_reserve_layers(Studio *s, size_t count);
+bool studio_reserve_meta(Studio *s, size_t count);
+bool studio_reserve_prefabs(Studio *s, size_t count);
 bool studio_load(Studio *s);
 void studio_reload_assets(Studio *s);
 /**
@@ -908,6 +919,7 @@ bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale);
 bool studio_check_shelf(Studio *s, int step, int scale, char **args);
 bool studio_is_selected(const Studio *s, uint64_t id);
 bool studio_is_locked(const Studio *s, uint64_t id);
+bool studio_reserve_ids(uint64_t **ids, size_t *capacity, size_t needed);
 void studio_set_locked(Studio *s, uint64_t id, bool locked);
 /**
  * @brief Outliner ağacında bir üst nesnenin daraltılmış olup olmadığını
@@ -957,8 +969,7 @@ bool studio_prefab_save(const StudioPrefab *pf, const char *path);
 bool studio_prefab_load(StudioPrefab *pf, const char *path);
 bool studio_prefab_refs_save(const StudioPrefabRef *refs, int count,
                              const char *scene_path);
-int studio_prefab_refs_load(StudioPrefabRef *refs, int cap,
-                            const char *scene_path, int *out_count);
+int studio_prefab_refs_load(Studio *s, const char *scene_path);
 int studio_prefab_sync(Studio *s);
 bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
                          bool verify);
@@ -1083,14 +1094,14 @@ bool studio_build_frame_perf_fixture(Studio *s, const char *proj_dir);
  *        aşama sürelerini, draw çağrısı sayısını ve tahsis dağılımını ölçer
  *        (#155).
  * @param s Yüklü proje içeren stüdyo durumu.
- * @param is_player Bağımsız oyuncu kipiyse true, editörse false.
+ * @param draw_editor Editör çizim işlevi, oyuncuda NULL.
  * @param play_mode Oynatma kipinde simülasyon/animasyon ilerletilecekse true.
  * @param shot_png İsteğe bağlı son kare PNG ekran görüntüsü yolu (NULL
  * olabilir).
  * @return Ölçüm ve kaynak kararlılığı başarılıysa true, aksi halde false.
  */
-bool studio_run_frame_perf(Studio *s, bool is_player, bool play_mode,
-                           const char *shot_png);
+bool studio_run_frame_perf(Studio *s, bool (*draw_editor)(Studio *),
+                           bool play_mode, const char *shot_png);
 /**
  * @brief Stüdyo örneğinin sahip olduğu etkin GPU doku sayısını hesaplar.
  * @param s Aktif stüdyo durumu.

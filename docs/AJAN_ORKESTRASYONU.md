@@ -24,8 +24,8 @@ ve proje kurallarını esas alır. Ana ajan sonuçtan sorumludur.
    Başarısız kabulde nedeni belirler ve hedefli düzeltme görevi verir.
    Kullanıcının bilgisayarı kullanmasını engelleyen yükte ağır süreçleri
    durdurur veya kullanıcı tercihiyle düşük önceliğe alır.
-6. Her kabulü ayrı commit/push, senkron kontrolü ve aynı commit'in CI
-   sonucu ile kapatır. İş kaydı ancak kabul koşulları tamamlanınca kapanır.
+6. Yerel kabulü kaydeder. Commit ve push izni varsa ilgili teslimi
+   senkron kontrolü ve aynı commit'in CI sonucu ile doğrular. İş kaydı ancak kabul koşulları tamamlanınca kapanır.
    Mimari değişiklik ve sürüm yayını ilgili kullanıcı kararını izler.
    Son rapor issue, commit, CI, test, görsel, sınır ve sıradaki işi içerir.
 

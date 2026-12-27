@@ -159,7 +159,8 @@ bool studio_check_gizmo(Studio *s, int step, bool compact, char **args,
     const MtEditorNode *p = find_node(s, 1);
     const MtEditorNode *c = find_node(s, 2);
     const MtEditorNode *o = find_node(s, 3);
-    if (s->app.scene.count != 3 || !p || !c || !o)
+    if (s->layer_count != 1 || s->layers[0].name[0] || !s->layers[0].visible ||
+        s->app.scene.count != 3 || !p || !c || !o)
       return false;
     char exp_path[512];
     SDL_strlcpy(exp_path, args[0], sizeof(exp_path));
@@ -591,8 +592,7 @@ bool studio_check_gizmo(Studio *s, int step, bool compact, char **args,
     if (!near2(p->transform.translation, before_move_x.translation))
       return false;
     /* Düğüm kilidi */
-    s->locked_ids[0] = 1;
-    s->locked_count = 1;
+    studio_set_locked(s, 1, true);
     if (!studio_gizmo_compute(s, &g) || !g.locked)
       return false;
     drag_start = (MtVec2){g.origin_screen.x +

@@ -1,5 +1,30 @@
 # mathot 2D editörü
 
+## Kodun sorumlulukları · 27 Aralık 2026
+
+- [Başlangıç ve ana döngü](../editor.c) uygulamanın ömrünü yönetir.
+  [Girdi](input_events.c) işlemi seçer. [Komutlar](commands.c) sahneye
+  uygular. [Çalışma alanı](workspace.c) proje geçişlerini yönetir.
+- [Pencere düzeni](layout.c), [ortak araçlar](widgets.c) ve
+  [kabuk](view.c) editöre aittir. [Nesne ağacı](hierarchy_panel.c),
+  [özellikler](inspector_panel.c) ve [çekmece](drawer.c) aynı
+  [panel arayüzü](panels.h) ve tema üzerinden çizilir.
+- [Ağaç sırası](outliner.c) ile [seçim ve kilitler](selection.c) kimlik
+  kullanır. Seçim, kilit, daraltma ve ağaç tamponlarının sahibi Studio'dur.
+  Bu verilere yazmadan önce kapasite ayır. Studio'yu yüzeysel kopyalama.
+  Belleği [kapanışta](library.c) bırak. Kutu seçiminde -1 tahsis hatasıdır.
+- [Düzenleme deposu](edit_storage.c) yalnız editörde oluşturulur. Döşeme
+  ve kural geçmişini burada ayır. Katman, prefab bağlantısı ve düğüm etiketi
+  yazmadan önce ilgili studio_reserve işlevini çağır. Kısmi başlangıçta da
+  studio_edit_free çalışır. Oyuncu bu depoyu başlatmaz.
+- [Kayıt](persistence.c) ve [paketleme](package.c) editöre aittir.
+  [Simülasyon](sim.c), [sahne çizimi](world.c), [çizim işlevleri](draw.c)
+  ve [kare ölçümü](frame_metrics.c) oyuncu ile paylaşılır.
+  Ölçüm işlevine editör çizimini çağıran taraf verir.
+- Yeni paneli oyuncunun kaynak listesine ekleme. Yeni düzenleme aracı
+  için [mimari sınırları](../../docs/MIMARI.md) koru. Önizleme ve player
+  aynı sahneyi kullandığında sonuçlarını karşılaştır.
+
 [1.43.0 sürümünden](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0)
 `mathot-1.43.0-Apps-Linux-x86_64.tar.gz` (veya Windows için
 `mathot-1.43.0-Apps-Windows-x64.zip`) arşivini yazılabilir bir dizine
@@ -286,9 +311,8 @@ Sistem dosya seçici penceresi ve Windows sınanmadı.
 
 ## Proje içinde çoklu sahne oluşturma ve geçiş · #104
 
-Kayıtlı bir proje açıkken üst tuval çubuğunda etkin sahne adı
-(`<Proje> / <sahne>`), `+Sahne` (`SCENE_NEW`) ve birden fazla sahne
-varsa `Sahne>` (`SCENE_NEXT`) düğmeleri görünür. Etkin sahnede
+Üst sıradaki artı ikonu sahne oluşturur (`SCENE_NEW`). Birden fazla sahne
+varsa etkin sahne adına tıklamak sonraki sahneye geçer (`SCENE_NEXT`). Etkin sahnede
 kaydedilmemiş değişiklik varken yeni sahne oluşturma veya başka sahneye
 geçme `Kaydet / Vazgeç / İptal` onay kartını açar; `Kaydet` beş sahne
 dosyasını birlikte kaydedip geçiş yapar. Her sahne kendi nesnelerini,
@@ -430,9 +454,8 @@ taşmasız metin çizimi (`ui_clipped_count == 0`) iki boyutta
 
 ## Koyu tema kabuğu ve kısayollar · #143
 
-Koyu tema kabuğu `23 px` `Dosya`/`Düzen`/`Görünüm` menü çubuğu, `33 px`
-ikonlu araç çubuğu, merkezi oynatma kontrolleri, yarı saydam düzenleme
-kontrolleri (sağ sürükleme ve `1`/`2`/`0.5` hız), gizmo ve ızgara
+Koyu tema kabuğu tek `40 px` araç çubuğu, merkezi oynatma kontrolleri
+ve tuval üzerinde düzenleme araçları (sağ sürükleme ve `1`/`2`/`0.5` hız), gizmo ve ızgara
 çizimi sunar. `F9` ve `F10` yan panelleri, `F11` içerik alanını
 değiştirir, `F7` ise komut çalıştırmadan son altı durum iletisi
 günlüğünü açıp kapatır.
@@ -1288,13 +1311,11 @@ Editör arayüzü tek merkezi `StudioTheme` yapısını ([theme.h](theme.h),
 kullanır. `#149` Adım 2 (`33c1e70`, CI `52023362263` `8/8`) ile çift üst
 şerit kaldırıldı; `#150` Adım 3 ile alt panel ve durum çubuğu tamamlandı:
 
-- **İnce Menu Bar + tek Toolbar**: Solda `Save`, `New`, `Open`,
-  `Undo`/`Redo`, `Select`/`Tile`/`Collision` ve `Object`; ortada renk kodlu
-  `Play`/`Pause`/`Stop` (+ oynatmada `Step`); sağda `+ Scene`/`Next Scene`,
-  `Snap`, `Grid`, `Backdrop` ve `Frame Scene`. `Export Manifest` (`E`) ve
-  `Package Game` `File` ve `Tools` menülerindedir.
-- **Viewport yüzer kapsülü**: Oynatma kapalıyken tuvalin sağ üstünde tek
-  satır yarı saydam kapsül (`Speed`, `Zoom`, `Gizmo`, `Grid`).
+- **Tek üst sıra**: Proje açma ve oluşturma `File` menüsünde. Kaydetme,
+  geri alma, yineleme, araçlar, oynatma, sahne, `Snap` ve arka plan aynı sırada.
+- **Tuval**: Dönüşüm, hız, yakınlaştırma, gizmo ve ızgara tek grupta.
+  Açılışta ve `F8` sonrasında alt panel katlıdır. Etkin sekmeye tıklamak
+  paneli katlar. Çizim sırası Inspector kapalıyken Outliner'a geçer.
 - **Outliner ve Inspector**: Outliner gerçek ağaç dal çizgileri,
   açma/kapama oku (`TREE_TOGGLE`), arama, `focus_tint` + `2 px` sol çizgi
   seçimi ve işlevli kilit/görünürlük ikonları sunar. Inspector 4 açılır

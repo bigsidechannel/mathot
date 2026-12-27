@@ -1,5 +1,29 @@
 # mathot modül mimarisi
 
+## 27 Aralık 2026 · Editör sınırları
+
+[CMake](../CMakeLists.txt) ortak oynatma kaynaklarını
+`mathot_studio_runtime` nesne kütüphanesinde tek kez derler. Editör ve
+player bu kodu bağlar. Panel çizimi, gizmo, giriş yönlendirme, sahne
+düzenleme komutları, proje yazımı ve paketleme editör hedefinde kalır.
+[Modül haritası](../examples/studio/README.md) uygulama ayrımını,
+[çekirdek](../src/editor/README.md) veri sahipliğini açıklar.
+
+**Veri kararı.** 1.x boyunca sahne kimliği kalıcıdır. Dizi konumu yalnız
+geçici erişim ve çizim sırası için kullanılır. Yeni nesne özelliklerini
+kimlikle ilişkilendir. Her özellik için kopyalama, silme, geri alma,
+yeniden açma ve oyuncu aktarımı sınanmalıdır. Tüm projeyi yeni bir
+bileşen biçimine taşımak kayıt ve C23 uyumluluğunu riske atacağından
+mevcut biçim korundu. Genel bileşen deposu henüz yok.
+
+**Sınır ve geri dönüş.** İki uygulama hâlâ Studio ve MtEditorApp veri
+yapılarını paylaşır. Tam bellek ayrımı sağlanmadı. [Düzenleme belleği](../examples/studio/edit_storage.c) artık yalnız editörde
+ayrılır. Katmanlar, düğüm etiketleri ve prefab bağlantıları büyüyebilir.
+Animasyonun klip ve kare sınırları [teknik borç](TEKNIK_BORCLAR.md) olarak izlenir. [Kabul deneyleri](KABUL_KRITERLERI.md)
+kayıt kaybı, farklı oyuncu çıktısı veya kapasite aşımı gösterirse ilgili
+değişikliği ayır, önceki davranışla karşılaştır ve yayını durdur.
+Değişiklik 1.44.0 adayında birikir. Genel yapı düzeni ve dosya biçimi aynı.
+
 [Ürün vizyonu](VIZYON.md) öncelik ve karar sınırlarını açıklar.
 26 Aralık 2026 kararıyla mathot, temiz projeden bağımsız oynanabilir
 2D oyuna giden akışı önceliklendiren profesyonel bir 2D oyun üretim

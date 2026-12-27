@@ -234,7 +234,7 @@ static bool check_hits_clean_161(const Studio *s, bool require_align,
         (studio_can_reorder_selected(s, STUDIO_ZORDER_FORWARD) ? 1 : 0) +
         (studio_can_reorder_selected(s, STUDIO_ZORDER_FRONT) ? 1 : 0);
     if (expected_zorder <= 0 || zorder_node_hits != expected_zorder ||
-        zorder_out_hits != expected_zorder) {
+        zorder_out_hits != 0) {
       SDL_SetError("#161 ZORDER hit sayilari beklenen=%d node=%d outliner=%d",
                    expected_zorder, zorder_node_hits, zorder_out_hits);
       return false;
@@ -252,6 +252,8 @@ static bool has_hit(const Studio *s, Action action, int index) {
 }
 
 static bool set_multi_ids(Studio *s, const uint64_t *ids, int count) {
+  if (!studio_reserve_ids(&s->multi_sel, &s->multi_sel_capacity, (size_t)count))
+    return false;
   studio_sel_clear(s);
   for (int i = 0; i < count; ++i) {
     s->multi_sel[s->multi_sel_count++] = ids[i];
@@ -420,7 +422,7 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
     char dst_r[1024], dst_g[1024], dst_b[1024];
     SDL_snprintf(dst_r, sizeof(dst_r), "%s/assets/red.png", proj_dir);
     SDL_snprintf(dst_g, sizeof(dst_g), "%s/assets/green.png", proj_dir);
-    SDL_snprintf(dst_b, sizeof(dst_b), "%s/assets/blue.jpg", proj_dir);
+    SDL_snprintf(dst_b, sizeof(dst_b), "%s/assets/blue.png", proj_dir);
     if (!copy_file_bytes(red_src, dst_r) ||
         !copy_file_bytes(green_src, dst_g) || !copy_file_bytes(blue_src, dst_b))
       return false;
@@ -431,11 +433,11 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
                          0, true) ||
         !add_sprite_node(s, 2, "Green", "assets/green.png", 0.0f, 0.0f, 1.0f,
                          1.0f, 0, true) ||
-        !add_sprite_node(s, 3, "Blue", "assets/blue.jpg", 2.0f, -0.8f, 1.0f,
+        !add_sprite_node(s, 3, "Blue", "assets/blue.png", 2.0f, -0.8f, 1.0f,
                          1.0f, 0, true) ||
         !add_sprite_node(s, 4, "Child", "assets/green.png", -2.0f, -1.2f, 0.7f,
                          0.7f, 1, true) ||
-        !add_sprite_node(s, 5, "Locked", "assets/blue.jpg", 0.0f, 1.8f, 1.0f,
+        !add_sprite_node(s, 5, "Locked", "assets/blue.png", 0.0f, 1.8f, 1.0f,
                          1.0f, 0, true) ||
         !add_sprite_node(s, 6, "Hidden", "assets/red.png", 2.0f, 1.8f, 1.0f,
                          1.0f, 0, false))
@@ -874,7 +876,8 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
       SDL_SetError("#161 ZORDER_NODE FORWARD hatali");
       return false;
     }
-    return studio_test_click(s, ZORDER_NODE, STUDIO_ZORDER_FRONT);
+    return studio_test_click(s, ZORDER_NODE, STUDIO_ZORDER_FRONT) &&
+           send_key(SDLK_F10, SDL_KMOD_NONE);
   }
   case 37: {
     const uint64_t want[] = {2, 3, 4, 5, 6, 1};
@@ -910,7 +913,8 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
     /* Multi-selection stable order: {Green(2), Blue(3)} -> Outliner BACK. */
     const uint64_t grp[] = {2, 3};
     set_multi_ids(s, grp, 2);
-    return studio_test_click(s, ZORDER_OUTLINER, STUDIO_ZORDER_FRONT);
+    return studio_test_click(s, ZORDER_OUTLINER, STUDIO_ZORDER_FRONT) &&
+           send_key(SDLK_F10, SDL_KMOD_NONE);
   }
   case 41: {
     const uint64_t want[] = {4, 5, 1, 6, 2, 3};
@@ -933,11 +937,20 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
     s->gizmo_mode = STUDIO_GIZMO_MOVE;
     s->hide_gizmo = false;
     s->inspector_scroll = 0.0f;
-    return send_key(SDLK_S, SDL_KMOD_NONE);
+    return send_key(SDLK_S, SDL_KMOD_NONE) &&
+           studio_test_click(s, BOTTOM_TAB, s->show_log ? 1 : 0);
   }
   case 43: {
-    /* Capture clean screenshot with multi-sel, Align card, Order, Z-Order bar.
-     */
+    for (size_t j = 0; j < s->app.scene.count; ++j) {
+      const char *path = s->app.scene.nodes[j].asset;
+      const Media *asset = studio_find(s, path);
+      if (!asset || asset->broken) {
+        SDL_SetError("#161 missing sprite: %s", path);
+        return false;
+      }
+    }
+    if (!s->hide_bottom)
+      return false;
     if (s->ui_clipped_count != 0 || !check_hits_clean_161(s, true, true)) {
       SDL_SetError("#161 screenshot oncesi clipped=%d", s->ui_clipped_count);
       return false;

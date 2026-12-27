@@ -1,5 +1,7 @@
 # mathot
 
+[Ana plan](docs/MASTER_PLAN.md) · [Yeni sohbet komutları](komutlar/README.md) · [Kabul listesi](docs/KABUL_KRITERLERI.md)
+
 [Ürün vizyonu](docs/VIZYON.md) · [Mimari](docs/MIMARI.md) · [Yol haritası](docs/YOL_HARITASI.md) · [Editör hedefleri](docs/EDITOR_HEDEFLERI.md) · [Kilometre taşları](https://github.com/bigsidechannel/mathot/milestones)
 
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
