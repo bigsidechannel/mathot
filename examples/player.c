@@ -184,6 +184,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       break;
     SDL_Delay(16);
   }
+  const bool audio_stream_active = s.sound != NULL;
   if (anim_trace_fp)
     fclose(anim_trace_fp);
   if (smoke_frames > 0 && frames != smoke_frames) {
@@ -195,6 +196,9 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     printf("PLAYER_PROJECT_OK nodes=%zu rules=%d frames=%d score=%lld\n",
            s.app.preview.runtime.count, s.studio_rule_count, frames,
            (long long)s.app.preview_score);
+    if (anim_trace_path && anim_trace_path[0])
+      printf("PLAYER_AUDIO_STREAM active=%d fires=%d\n",
+             audio_stream_active ? 1 : 0, s.rule_audio_fires);
     if (s.switched_scene[0] && SDL_strcmp(s.switched_scene, "restart") != 0)
       printf("PLAYER_SCENE_SWITCH target=%s count=%d nodes=%zu\n",
              s.switched_scene, s.rule_scene_switches,
@@ -218,25 +222,45 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
 int main(int argc, char **argv) {
   if (argc >= 3 && strcmp(argv[1], "--project") == 0) {
     int smoke_frames = 0;
-    if (argc >= 5 && strcmp(argv[3], "--smoke-frames") == 0)
-      smoke_frames = atoi(argv[4]);
-    const bool paced = argc == 6 && smoke_frames > 0 &&
-                       strcmp(argv[5], "--test-right-paced") == 0;
-    const bool test_right = paced || (argc == 6 && smoke_frames > 0 &&
-                                      strcmp(argv[5], "--test-right") == 0);
+    bool paced = false;
+    bool test_right = false;
     const char *anim_trace = NULL;
     const char *anim_shot0 = NULL;
     const char *anim_shot1 = NULL;
     const char *anim_shot2 = NULL;
-    if (smoke_frames > 0 && (argc == 7 || argc == 9 || argc == 10) &&
-        strcmp(argv[5], "--anim-trace") == 0) {
-      anim_trace = argv[6];
-      if (argc >= 9) {
-        anim_shot0 = argv[7];
-        anim_shot1 = argv[8];
+    for (int i = 3; i < argc; ++i) {
+      if (strcmp(argv[i], "--smoke-frames") == 0 && i + 1 < argc) {
+        smoke_frames = atoi(argv[++i]);
+      } else if (strcmp(argv[i], "--test-right-paced") == 0) {
+        paced = true;
+        test_right = true;
+      } else if (strcmp(argv[i], "--test-right") == 0) {
+        test_right = true;
+      } else if (strcmp(argv[i], "--anim-trace") == 0 && i + 1 < argc) {
+        anim_trace = argv[++i];
+        int shot_idx = 0;
+        while (i + 1 < argc && argv[i + 1][0] != '-' && shot_idx < 3) {
+          const char *shot = argv[++i];
+          if (shot_idx == 0)
+            anim_shot0 = shot;
+          else if (shot_idx == 1)
+            anim_shot1 = shot;
+          else
+            anim_shot2 = shot;
+          ++shot_idx;
+        }
+      } else {
+        fprintf(stderr, "Hata: Gecersiz veya eksik arguman (%s).\n", argv[i]);
+        return EXIT_FAILURE;
       }
-      if (argc == 10)
-        anim_shot2 = argv[9];
+    }
+    if (smoke_frames <= 0) {
+      paced = false;
+      test_right = false;
+      anim_trace = NULL;
+      anim_shot0 = NULL;
+      anim_shot1 = NULL;
+      anim_shot2 = NULL;
     }
     return run_project_mode(argv[2], smoke_frames, test_right, paced,
                             anim_trace, anim_shot0, anim_shot1, anim_shot2);
@@ -315,7 +339,6 @@ int main(int argc, char **argv) {
   int frames = 0;
   bool running = true;
   const MtRect full = {0, 0, (float)width, (float)height};
-  uint64_t last = mt_time_ns();
   while (ok && running) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {

@@ -4703,6 +4703,33 @@ int main(int argc, char **argv) {
   const bool ergonomy_test =
       ergonomy_reopen || ergonomy_compact ||
       ((argc == 3 || argc == 4) && strcmp(argv[1], "--test-ergonomy") == 0);
+  const bool delivery_build_compact =
+      (argc == 8 || argc == 9) &&
+      strcmp(argv[1], "--test-delivery-build-compact") == 0;
+  const bool delivery_build =
+      delivery_build_compact || ((argc == 8 || argc == 9) &&
+                                 strcmp(argv[1], "--test-delivery-build") == 0);
+  const bool delivery_reopen =
+      argc == 4 && strcmp(argv[1], "--test-delivery-reopen") == 0;
+  const bool delivery_parity =
+      argc == 4 && strcmp(argv[1], "--test-delivery-parity") == 0;
+  const bool delivery_missing =
+      argc == 4 && strcmp(argv[1], "--test-delivery-missing") == 0;
+  const bool delivery_save_fail =
+      argc == 3 && strcmp(argv[1], "--test-delivery-save-fail") == 0;
+  const bool delivery_test = delivery_build || delivery_reopen ||
+                             delivery_parity || delivery_missing ||
+                             delivery_save_fail;
+  const int delivery_mode = delivery_build     ? 0
+                            : delivery_reopen  ? 1
+                            : delivery_parity  ? 2
+                            : delivery_missing ? 3
+                                               : 4;
+  const int delivery_limit = delivery_build     ? 32
+                             : delivery_reopen  ? 9
+                             : delivery_parity  ? 1
+                             : delivery_missing ? 2
+                                                : 3;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
@@ -4710,12 +4737,13 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact =
-      nocode_compact || guard_compact || shelf_compact || recovery_compact ||
-      fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
-      shell_compact || theme_compact || drawer_compact || ergonomy_compact ||
-      (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
-      layout_mode == 3;
+  const bool compact = nocode_compact || guard_compact || shelf_compact ||
+                       recovery_compact || fx_save_compact ||
+                       anim_save_compact || sprite_anim_save_compact ||
+                       shell_compact || theme_compact || drawer_compact ||
+                       ergonomy_compact || delivery_build_compact ||
+                       (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
+                       layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
@@ -4756,7 +4784,8 @@ int main(int argc, char **argv) {
                export_game_test || multi_scene_reopen || duplicate_reopen ||
                reorder_reopen || quick_keys_reopen || rebind_reopen ||
                multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
-               lock_node_reopen || ergonomy_reopen))
+               lock_node_reopen || ergonomy_reopen || delivery_reopen ||
+               delivery_parity || delivery_missing || delivery_save_fail))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -5197,6 +5226,19 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (delivery_test && ok) {
+      char *dargs[7] = {argc > 2 ? argv[2] : NULL, argc > 3 ? argv[3] : NULL,
+                        argc > 4 ? argv[4] : NULL, argc > 5 ? argv[5] : NULL,
+                        argc > 6 ? argv[6] : NULL, argc > 7 ? argv[7] : NULL,
+                        argc > 8 ? argv[8] : NULL};
+      ok = studio_check_delivery(&s, frames, delivery_mode,
+                                 delivery_build_compact, dargs);
+      if (!ok)
+        SDL_SetError("Teslim adımı %d başarısız (mode=%d compact=%d)", frames,
+                     delivery_mode, delivery_build_compact ? 1 : 0);
+      if (++frames == delivery_limit)
+        break;
+    }
     if (parity && ok) {
       if (frames == 2) {
         const MtRect v = s.layout.viewport;
@@ -5246,7 +5288,7 @@ int main(int argc, char **argv) {
       (shell_test && frames < 24) || (theme_test && frames < 17) ||
       (drawer_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
-      (test && frames < 5))
+      (delivery_test && frames < delivery_limit) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

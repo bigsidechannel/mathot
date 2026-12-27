@@ -44,7 +44,13 @@ geçti), `#148` (`a1cf303`, CI `52020243940` `8/8` geçti), `#149`
 negatif/off-grid Snap ve çoklu göreli düzen ergonomisi ile
 [ergonomy_test.c](../examples/studio/ergonomy_test.c) /
 [studyo-ergonomi.py](../scripts/studyo-ergonomi.py) testleri) yerel şef kabul doğrulaması ve `2f1d63c` CI `52027680445` `8/8` geçti.
-`#138`, `#141–#144` ve `#146–#151` birikimi `CHANGELOG.md` içinde
+[`#152`](https://github.com/bigsidechannel/mathot/issues/152) (temiz 2D
+projeden PNG + Atlas animasyon, WAV ve kuralla bağımsız oyun teslimi
+otomatik zinciri: [delivery_test.c](../examples/studio/delivery_test.c),
+[player.c](../examples/player.c) birleşik argüman/ses kanıtı ve
+[studyo-teslim.py](../scripts/studyo-teslim.py)) yerel doğrulamadan geçti,
+inceleme/CI bekliyor.
+`#138`, `#141–#144` ve `#146–#152` birikimi `CHANGELOG.md` içinde
 **Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
 sürüm gerektirmediği, kullanıcı onayı
 olmadan `1.43.0` artışı yapılmayacağı ve 1.x C23 sözleşmesini bozan

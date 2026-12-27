@@ -925,4 +925,18 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args);
  */
 bool studio_check_ergonomy(Studio *s, int step, bool compact, char **args,
                            bool reload);
+/**
+ * @brief Tek boş projeden yeni sahne, PNG ve Atlas animasyonu, WAV/kural,
+ * yeniden açma, File/Tools Package Game dışa aktarma, sabit adım eşliği ve
+ * eksik kaynak/başarısız kayıt korumalarını uçtan uca sınar (#152).
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param mode Test kipi (0=kurulum, 1=yeniden aç+paketle, 2=editör eşlik,
+ *             3=eksik kaynak tanısı, 4=başarısız kayıt koruması).
+ * @param compact Kompakt pencere modunun etkin olup olmadığı.
+ * @param args Kip argüman dizisi.
+ * @return Adım başarılıysa true, aksi halde false.
+ */
+bool studio_check_delivery(Studio *s, int step, int mode, bool compact,
+                           char **args);
 #endif

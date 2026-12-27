@@ -346,4 +346,20 @@ sekmesi (`+Atlas`, `A.Bağla`, `Atlas>`, `Kare>`, `Yenile`) ve bağımsız
 `scripts/studyo-atlas-anim.py` (4 ekran görüntüsü),
 `scripts/studyo-sprite-anim.py`, `scripts/studyo-eslik.py`,
 `scripts/studyo-anim.py`, `scripts/studyo-efekt.py` ve `46/46` CTest
-geçti; CI henüz bekliyor, `VERSION` `1.42.0` kaldı.
+geçti; CI `52016720604` `8/8` geçti ve `#147` kapatıldı.
+
+### Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152) (yerel kabul geçti, inceleme/CI bekliyor)
+
+Önkoşullar `#151`, `#147`, `#146` ve `#100` tamamlandı.
+[delivery_test.c](../examples/studio/delivery_test.c),
+[editor.c](../examples/editor.c), [player.c](../examples/player.c) ve
+[studyo-teslim.py](../scripts/studyo-teslim.py) ile tek boş projeden
+yeni sahne (`scene2.mtscene`), aynı sahnede PNG ve kararlı ID Atlas
+animasyon klipleri, WAV ses ve kural kurulumu iki pencere boyutunda
+(`1360×824`, `960×660`), ayrı süreç yeniden açma + gerçek `File`/`Tools`
+`Package Game` dışa aktarma, boşluk/Unicode dizine taşınan paket
+başlatıcısı (`oyna.sh`) ile kaynak proje olmadan tek koşuda 24 kare
+animasyon/kural/ses eşliği + görünür piksel kanıtı ve 5 eksik kaynak +
+atomik kayıt hatası korumaları otomatikleştirilip doğrulandı. 1.x C23
+uyumluluğu ve mevcut biçimler (`mathot-anim-v2`, `mathot-rules-v1`)
+korundu; `VERSION` `1.42.0` kalır.

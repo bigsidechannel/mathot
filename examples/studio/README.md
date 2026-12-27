@@ -978,7 +978,16 @@ NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile geçti: temiz dizinde
 kaydetme, kapatıp yeni süreçte açıp oynatma (`nocode=matched`) ve iki
 ekran ölçeği (`1×` ve `2×`, `two_scales=ok`, görseller:
 [1360×824](../../docs/editor.png) ve
-[960×660](../../docs/editor-compact.png)) doğrulandı. Windows
+[960×660](../../docs/editor-compact.png)) doğrulandı. `#152` ile aynı
+betik tek boş projeden iki pencere boyutunda (`1360×824`, `960×660`)
+yeni sahne, aynı sahnede PNG ve kararlı ID Atlas animasyon klipleri,
+WAV ve kurallar kurup ayrı süreçte yeniden açma + gerçek `File`/`Tools`
+`Package Game` dışa aktarma, boşluk/Unicode dizine taşınmış paketi
+kaynak proje olmadan `oyna.sh` ile oynatıp tek koşuda 24 kare
+animasyon/kural/ses eşliği (`audio_stream=1`, `audio_fires=1`, `score=10`)
+ile görünür piksel kanıtını ve 5 eksik kaynak + atomik kayıt hatası
+korumalarını da doğrular (`DELIVERY_INTEGRATED_OK`, `integrated=ok`;
+isteğe bağlı `--shots-dir` ile en fazla 4 kabul PNG'si üretir). Windows
 temiz kurulum akışı `.github/workflows/windows-gpu.yml` (`windows-2022`
 Mesa llvmpipe) ile doğrulanır; fiziksel Windows GPU ve Windows `2×`
 ölçek sınanmadı.

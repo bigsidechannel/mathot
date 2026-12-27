@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Temiz projeden bağımsız 2D oyun teslimi regresyonu (#152) iki pencere
+  boyutunda PNG/Atlas klipleri, WAV ve kural kurulumu, ayrı süreçte yeniden
+  açma, taşınan paketin 24 kare eşliği ve kayıt/eksik kaynak korumalarını
+  otomatik doğrular.
+
 - 2D editör seçme/çoğaltma/silme, koruma ve Snap/ızgara ergonomisi
   sağlamlaştırıldı (#151): `node_locked` (düğüm ve katman kilidi) tüm
   seçim/hizalama/taşıma/silme yollarına bağlandı, oynatma sırasında

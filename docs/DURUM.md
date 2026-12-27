@@ -4,11 +4,8 @@
 
 ## Sıradaki iş
 
-[#152 · Temiz 2D projede PNG ve Atlas animasyonu, ses ve kuralla bağımsız oyun teslimini doğrula](https://github.com/bigsidechannel/mathot/issues/152)
-Kısmi kabul geçti; birleşik gerçek UI otomatik testinin tamamlanması
-agy Neon ve Helium 429 kota sınırına takıldı. Yarım çalışma yerel
-`stash@{0}` (Gece kuyruğu 6/10 #152) içinde korunuyor. `#151` kapalı,
-`2f1d63c` CI `52027680445` ve devir `8b25d19` CI `52028034013` 8/8.
+[#153 · C23 ASan/UBSan tam özellikli derlemede grafik sızıntı tanısını incele](https://github.com/bigsidechannel/mathot/issues/153)
+#152 yerel kabulü geçti; CI ve kapanış bu teslimde doğrulanacak.
 `VERSION` `1.42.0` yayımlanmamış birikim olarak kalır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
@@ -60,20 +57,66 @@ GPU koşusundaki ek tahsislerin kaynağı henüz kesinleştirilmedi.
 
 ## Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152)
 
-Fedora NVIDIA RTX 5070 Laptop Vulkan 1.4.357 X11 ve sanal ses ile
-44/44 CTest, `studyo-paketle-editor.py`, `studyo-atlas-anim.py`,
-`studyo-sprite-anim.py`, `studyo-eslik.py` ve `studyo-ornek.py` geçti.
-Tek birleşik geçici proje denemesi: gerçek `--test-nocode-build` ile
-sprite, WAV ve kural oluşturuldu; test-only `.anim` v2 ve atlas kaynak
-verisi eklendi. Yeni süreçte `--test-nocode-play` ve File/Tools
-`--test-export-game` geçti (`guard=preserved`). Paket Unicode/boşluklu
-dizine taşındı ve özgün proje yolu yeniden adlandırıldı. Başlatıcıyla
-60 kare kural/ses izi editörle birebir (audio=1, score=10, restarts=1).
-Ayrı 24 kare animasyon koşusunda 48 iz satırı, iki nesnede PNG ve atlas
-kareleri 0/1/0, tüm paket kaynakları mevcut. Birleşik animasyon
-bağlama eylemleri ve aynı koşuda kural/animasyon eşliği otomatik testte
-henüz tamamlanmadı. Neon ve Helium 429 ile sonlandı; yarım test kaynakları
-ve oyuncu argüman değişikliği yerel stash içinde saklandı. #152 açık.
+Tek boş projeden bağımsız oynanabilir 2D oyun teslimi otomatik zinciri
+tamamlandı ([delivery_test.c](../examples/studio/delivery_test.c),
+[editor.c](../examples/editor.c), [player.c](../examples/player.c),
+[studio.h](../examples/studio/studio.h),
+[CMakeLists.txt](../CMakeLists.txt),
+[studyo-teslim.py](../scripts/studyo-teslim.py)):
+
+- **Gerçek UI iki boyutta kurulum (`1360×824` ve `960×660`)**:
+  `--test-delivery-build` / `--test-delivery-build-compact` boş projede
+  gerçek SDL dosya bırakma ile 3 PNG, `mathot-atlas-v1` + sheet ve WAV
+  aktarır; `File -> New Scene` ile `scene2.mtscene` oluşturur,
+  Content Drawer `assets` klasöründen sürükle-bırak ve Inspector
+  düzenlemeleriyle `Hero` (2 karelik PNG klip `150/200 ms`, `Loop`),
+  `Beacon` (2 karelik kararlı ID Atlas klip `pose_a`/`pose_b`, `150/200 ms`,
+  `Loop`) ve `Prop` nesnelerini kurar; `Rules` sekmesinde gerçek
+  hareket (`4.0 u/s`), temas sesi (`assets/hit.wav`) ve temas puanı
+  (`+10`) kurallarını ekleyip `S` ile `mathot-anim-v2` + `mathot-rules-v1`
+  olarak kaydeder (`DELIVERY_BUILD_OK compact=0/1 scenes=2 nodes=3
+  clips=2 rules=3 clipped=0`).
+- **Ayrı süreçte yeniden açma + gerçek `File`/`Tools -> Package Game`**:
+  `--test-delivery-reopen` normal ve kompakt projeleri yeni süreçte açar,
+  `File -> Next Scene` ile iki sahne gidiş-dönüşünü doğrular, `File ->
+  Package Game` ile bağımsız paket üretir ve `Tools -> Package Game`
+  eksik oynatıcı enjeksiyonunda önceki paketin bayt bayt korunduğunu
+  sınar (`DELIVERY_REOPEN_EXPORT_OK file_export=1 tools_guard=1`).
+- **Taşınan Unicode paket başlatıcısı ve tek koşuda eşlik**:
+  `examples/player.c` argüman ayrıştırıcısı `--test-right` ve
+  `--anim-trace` seçeneklerini aynı koşuda birleştirecek ve
+  `PLAYER_AUDIO_STREAM` kanıtı üretecek biçimde güncellendi. Paket
+  boşluk + Türkçe/Unicode dizine (`Temiz Sistem/Taşınmış Oyun Şölen 152`)
+  taşınır; tüm kaynak projeler ve dış varlıklar silindikten sonra
+  `oyna.sh` farklı çalışma dizininden çalıştırılır. 24 sabit karelik
+  aynı koşuda 24 `project_frame` satırı ve 48 animasyon iz satırı
+  (PNG `node=1` + Atlas `node=2`, `0 -> 1 -> 0`) editörle birebir
+  eşleşir (`audio_stream=1`, `audio_fires=1`, `score=10`); `f=0`, `f=12`
+  ve `f=23` ekran görüntülerinde `Hero` (`red -> green -> red`), `Beacon`
+  (`blue -> yellow -> blue`) ve `Prop` (`cyan`) pikselleri doğrulanır.
+- **Hata korumaları ve test-only ayrımı**:
+  `--test-delivery-missing` 5 eksik kaynak tanısını (`assets/png_b.png`,
+  `assets/atlas_hero.atlas.json`, `pose_b`, `assets/hit.wav`,
+  `assets/prop.png`) doğrular; `--test-delivery-save-fail` `.anim` (4) ve
+  `.rules` (3) commit hatalarında tüm sahne dosyalarının bayt bayt
+  korunduğunu ve kirli durumun sürdüğünü sınar. Test-only adımlar
+  yorumla işaretlidir: `export_out_dir`/`export_base_override`, eşlik
+  kamera oranı hizalaması (`home_zoom`), save-fail kirli mutasyonları ve
+  `save_fail_commit = 4/3`.
+- **Doğrulama (Fedora 45, NVIDIA RTX 5070 Laptop Vulkan `1.4.357`, X11 +
+  Mutter Wayland, sanal ses)**:
+  `44/44` çekirdek CTest (`build`), `46/46` grafik CTest (`build-gpu`),
+  `scripts/studyo-teslim.py build-gpu --shots-dir /tmp/mathot-152-shots`
+  (`DELIVERY_INTEGRATED_OK ...`, `DELIVERY_SHOTS_OK count=4`, `delivery_ok
+  linux_app=mathot-1.42.0-Apps-Linux-x86_64.tar.gz nocode=matched
+  integrated=ok two_scales=ok`), `studyo-paketle-editor.py`,
+  `studyo-atlas-anim.py`, `studyo-sprite-anim.py`, `studyo-eslik.py`
+  (`state_diff=0`, `PAE=257`) ve `studyo-ergonomi.py` geçti; 4 kabul
+  PNG'si incelendi. Açık küçük bulgu: `examples/studio/view.c:1786`
+  satırında `Rules` sekmesindeki `"+10 Score"` etiketi `65 px > 64.0f`
+  (`1 px`) kırpma sayacı üretiyor (`view.c` kapsam dışı tutulduğu için
+  `DERSLER.md` kaydına alındı). Fiziksel Windows GPU/hoparlör ve CI
+  henüz sınanmadı; 1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır.
 
 ## Seçme, çoğaltma, silme, koruma ve Snap/ızgara ergonomisi · [#151](https://github.com/bigsidechannel/mathot/issues/151)
 
