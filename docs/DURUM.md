@@ -30,6 +30,34 @@ haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktı
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
 
+## Birleşik C23 ASan/UBSan ve uyarı denetimi · [#153](https://github.com/bigsidechannel/mathot/issues/153)
+
+27 Aralık 2026, Fedora 45 Clang 23.1.8, Debug C23, `-Wall -Wextra
+-Wpedantic`, dosya/ses/grafik/GPU testleri açık normal derleme 67/67.
+`-fsanitize=address,undefined -fno-omit-frame-pointer
+-fno-sanitize-recover=undefined` ile aynı kapsamda 54/67 geçti; kalan
+13 GPU testi LeakSanitizer sızıntısı raporladı. NVIDIA RTX 5070 Laptop
+620.85.02 Vulkan 1.4.357 X11 aygıt testinde 77880 bayt/1326 tahsis,
+Mesa 26.3.2 llvmpipe Vulkan 1.4.363 X11 aygıt testinde 50184 bayt/914
+tahsis. Motoru bağlamayan bağımsız SDL3 pencere denemesi (`SDL_Init`,
+`SDL_CreateWindow`, `SDL_DestroyWindow`, `SDL_Quit`) hem normal hem
+Vulkan pencere bayrağıyla X11 üzerinde 50056 bayt/913 tahsis raporladı.
+Sızıntı ailesinin SDL/harici kitaplık yolunda tekrarlandığı doğrulandı;
+GPU koşusundaki ek tahsislerin kaynağı henüz kesinleştirilmedi.
+
+- Grafik kapalı, SDL/dosya/ses açık birleşik ASan/UBSan ve LSan etkin:
+  60/60 geçti. Tam GPU koşusu LSan ayrı tutularak (`detect_leaks=0`)
+  67/67 geçti; ASan erişim ve UBSan hatası raporlanmadı. Gerçek editörde
+  tema/kabuk, ergonomi, çekmece, PNG/Atlas animasyonu ve taşınmış oyun
+  paketleme regresyonları da aynı koşulda geçti.
+- Tam derlemede 6 uyarı: `sprite_anim_test.c:993` ve `player.c:318`
+  kullanılmayan değişken, `map_perf_test.c:53/54/80/81` işaretli/işaretsiz
+  karşılaştırma. Grafik kapalı SDL profilinde ayrıca `src/ui/text.c:15`
+  kullanılmayan sabit. Kritik biçim/bellek/UB derleyici uyarısı yok.
+- Neon ve Helium 429 kota hatası nedeniyle kod düzeltmesi yapılmadı.
+  #153 açık, #152 stash korunuyor. Sonuçlar ve komutlar [kalite planında](KALITE.md).
+  `VERSION` 1.42.0; yalnız doğrulama kaydı.
+
 ## Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152)
 
 Fedora NVIDIA RTX 5070 Laptop Vulkan 1.4.357 X11 ve sanal ses ile

@@ -134,3 +134,41 @@ ve sonunda eklediği kaydı kaldırır. İndirilen ZIP bu ayarı yapmaz.
 Önce normal aygıt testi bir kare sunmalı. Ardından paketteki 12 işlev
 testi geçmeli ve yalnız donanım koşulu CPU türünü reddetmelidir.
 Bu işin başarısı fiziksel GPU kanıtı sağlamaz.
+
+
+## Birleşik sanitizer koşusu · #153
+
+27 Aralık 2026 Clang 23.1.8 ile mevcut CMake seçenekleri üzerinden
+normal ve birleşik ASan/UBSan profili sınandı. Hazır bağımlılık dizini
+`build-gfx/_deps` sağlanmalıdır. Aşağıdaki tam grafik profili fiziksel
+NVIDIA ve X11 yazılım Vulkan sürücüsüyle yinelenebilir.
+
+```sh
+cmake -S . -B build-night-normal -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DMATHOT_GRAPHICS=ON -DMATHOT_GPU_TESTS=ON -DMATHOT_FILES=ON \
+  -DMATHOT_AUDIO=ON -DMATHOT_DEPS_DIR="$PWD/build-gfx/_deps" \
+  -DCMAKE_C_FLAGS='-Wall -Wextra -Wpedantic'
+cmake --build build-night-normal
+SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy \
+  ctest --test-dir build-night-normal --output-on-failure
+cmake -S . -B build-night-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DMATHOT_GRAPHICS=ON -DMATHOT_GPU_TESTS=ON -DMATHOT_FILES=ON \
+  -DMATHOT_AUDIO=ON -DMATHOT_DEPS_DIR="$PWD/build-gfx/_deps" \
+  -DCMAKE_C_FLAGS='-Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined' \
+  -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined' \
+  -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'
+cmake --build build-night-sanitize
+SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy \
+  ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+  ctest --test-dir build-night-sanitize --output-on-failure
+```
+
+Normal 67/67, LSan etkin tam profil 54/67. Motor içermeyen SDL pencere
+oluşturma ve kapatma denemesinde de X11 50056 bayt/913 tahsis raporlandı.
+GPU yolundaki ek tahsisler incelenmektedir. Grafik kapalı SDL/dosya/ses
+profili (`MATHOT_GRAPHICS=OFF`, `MATHOT_GPU_TESTS=OFF`, `MATHOT_CHECK_SDL=ON`)
+LSan etkin 60/60. Grafik profilinde ayrı ASan erişim/UBSan denemesi
+`detect_leaks=0` ile 67/67; bu sonuç sızıntı kabulü yerine geçmez.
+[Canlı iş](https://github.com/bigsidechannel/mathot/issues/153) açık.
