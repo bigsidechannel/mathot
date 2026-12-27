@@ -72,7 +72,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
             "Hata: Pencere veya Vulkan cizici baslatilamadi.\n"
             "Cozum: Vulkan 1.2+ surucusunun ve SDL3 kutuphanesinin kurulu "
             "oldugunu dogrulayin.\n");
-    mt_editor_app_shutdown(&s.app);
+    studio_runtime_shutdown(&s);
     if (s.renderer)
       mt_renderer_destroy(s.renderer);
     if (window)
@@ -84,7 +84,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                     "Cozum: Arsivi tam cikarin ve editor-data klasorunu "
                     "mathot-player ile ayni dizinde tutun.\n");
     studio_unload(&s);
-    mt_editor_app_shutdown(&s.app);
+    studio_runtime_shutdown(&s);
     mt_renderer_destroy(s.renderer);
     mt_window_destroy(window);
     return EXIT_FAILURE;
@@ -129,9 +129,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   if (ok) {
     s.home_zoom = fminf((float)width / 16.0f, (float)height / 9.0f);
     s.app.camera = (MtCamera2){.zoom = s.home_zoom};
-    ok = mt_editor_app_command(&s.app, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS;
-    if (ok)
-      studio_anim_runtime_start(&s);
+    ok = studio_runtime_start_play(&s);
   }
   if (ok && frame_perf) {
     ok = studio_run_frame_perf(&s, NULL, true, frame_perf_shot);
@@ -139,7 +137,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     studio_unload(&s);
     if (ok)
       ok = studio_log_frame_perf_lifetime(s.renderer, live_tex);
-    mt_editor_app_shutdown(&s.app);
+    studio_runtime_shutdown(&s);
     mt_renderer_destroy(s.renderer);
     mt_window_destroy(window);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -234,7 +232,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     fflush(stdout);
   }
   studio_unload(&s);
-  mt_editor_app_shutdown(&s.app);
+  studio_runtime_shutdown(&s);
   mt_renderer_destroy(s.renderer);
   mt_window_destroy(window);
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -328,8 +326,19 @@ int main(int argc, char **argv) {
       s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
       s.home_zoom = fminf((float)width / 16.0f, (float)height / 9.0f);
       s.app.camera = (MtCamera2){.zoom = s.home_zoom};
-      ok = mt_editor_app_command(&s.app, MT_ECMD_ADD_RULE) == MT_SUCCESS &&
-           mt_editor_app_command(&s.app, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS &&
+      const uint64_t target =
+          s.app.selected < s.app.scene.count
+              ? s.app.scene.nodes[s.app.selected].id
+              : (s.app.scene.count > 0 ? s.app.scene.nodes[0].id : 1);
+      s.app.rules[0] = (MtBehaviorRule){
+          .trigger = MT_TRIGGER_TIMER,
+          .interval_ns = UINT64_C(250000000),
+          .effect = MT_EFFECT_ADD_SCORE,
+          .target_node = target,
+          .score_delta = 10,
+      };
+      s.app.rule_count = 1;
+      ok = studio_runtime_start_play(&s) &&
            mt_editor_preview_pause(&s.app.preview) == MT_SUCCESS;
     } else {
       mt_editor_scene_free(&loaded);
@@ -388,7 +397,7 @@ int main(int argc, char **argv) {
     SDL_Delay(16);
   }
   studio_unload(&s);
-  mt_editor_app_shutdown(&s.app);
+  studio_runtime_shutdown(&s);
   mt_renderer_destroy(s.renderer);
   mt_window_destroy(window);
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;

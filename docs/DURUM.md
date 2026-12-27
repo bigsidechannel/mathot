@@ -6,13 +6,12 @@
 
 [#161 · Yerel kabul sonrası teslim ve kapsam kontrolü](https://github.com/bigsidechannel/mathot/issues/161)
 
-[Güncel altyapı çalışması ve devam noktası](ALTYAPI_DEVIR.md)
+[Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
-**27 Aralık 2026.** Altyapı değişiklikleri 0e0f5f7 üzerinde yerel.
-Önce çalışma ağacını ve açık kontrolleri karşılaştır.
-#161 için Inspector kapalıyken Z-Order araçları Outliner altına taşınıyor.
-İki görünümün iş kaydıyla uyumunu teslimden önce kontrol et. Yeni çalışma için
-commit, push ve Aşama 2 onayı yok. Önceki ölçümler aşağıda.
+**27 Aralık 2026.** Wayland GPU (14/14, LSan açık), dinamik animasyon klip/kare
+kapasitesi, `mathot-player` ayrımı (`mt_editor_app` sembolü yok) ve `.layers`
+düğüm etiket/katman kalıcılığı tamamlandı. Kalan dış doğrulamalar yalnız gerçek
+Windows çalıştırma ve farklı model kıyaslamasıdır.
 
 ## Temel mimari · 27 Aralık 2026 · Yerel çalışma ağacı
 

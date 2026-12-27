@@ -338,7 +338,7 @@ bool studio_build_frame_perf_fixture(Studio *s, const char *proj_dir) {
 
   if (studio_save_bundle(s, s->scene_path) != STUDIO_SAVE_OK)
     return false;
-  s->saved_hash = studio_edit_hash(s);
+  s->edit->saved_hash = studio_edit_hash(s);
   printf("FRAME_PERF_FIXTURE_OK nodes=%zu clips=%d rules=%d atlases=%d\n",
          s->app.scene.count, s->anim_bank.count, s->studio_rule_count,
          s->atlas_count);

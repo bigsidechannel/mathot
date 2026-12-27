@@ -117,7 +117,8 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
   static size_t saved_ver_len = 0;
   const char *out_dir = args[1];
   if (step == 0) {
-    SDL_strlcpy(s->export_out_dir, out_dir, sizeof(s->export_out_dir));
+    SDL_strlcpy(s->edit->export_out_dir, out_dir,
+                sizeof(s->edit->export_out_dir));
     SDL_snprintf(ver_path, sizeof(ver_path), "%s/VERSION.txt", out_dir);
     SDL_snprintf(empty_base, sizeof(empty_base), "%s.empty_base", out_dir);
     SDL_snprintf(stage_path, sizeof(stage_path), "%s.tmp", out_dir);
@@ -149,8 +150,8 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
         !SDL_GetPathInfo(p_lic, NULL) || !SDL_GetPathInfo(p_launch, NULL))
       return false;
     (void)SDL_CreateDirectory(empty_base);
-    SDL_strlcpy(s->export_base_override, empty_base,
-                sizeof(s->export_base_override));
+    SDL_strlcpy(s->edit->export_base_override, empty_base,
+                sizeof(s->edit->export_base_override));
     /* İkinci denemeyi Tools menüsünden tetikle. */
     return studio_test_click(s, SHELL_MENU, 4);
   }
@@ -165,7 +166,7 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
     SDL_free(now);
     SDL_free(saved_ver);
     saved_ver = NULL;
-    s->export_base_override[0] = '\0';
+    s->edit->export_base_override[0] = '\0';
     (void)SDL_RemovePath(empty_base);
     if (!preserved || SDL_GetPathInfo(stage_path, NULL) ||
         !SDL_strstr(s->app.status, "missing"))
@@ -291,17 +292,17 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
     return s->app.scene.count == 1 && studio_dirty(s) &&
            studio_test_click(s, SCENE_NEW, 0);
   case 2:
-    return s->pending == PENDING_NEW_SCENE &&
+    return s->edit->pending == PENDING_NEW_SCENE &&
            studio_test_click(s, PROMPT_CANCEL, 0);
   case 3:
-    return s->pending == PENDING_NONE && studio_dirty(s) &&
+    return s->edit->pending == PENDING_NONE && studio_dirty(s) &&
            SDL_strstr(s->scene_path, "main.mtscene") != NULL &&
            studio_test_click(s, SCENE_NEW, 0);
   case 4:
-    return s->pending == PENDING_NEW_SCENE &&
+    return s->edit->pending == PENDING_NEW_SCENE &&
            studio_test_click(s, PROMPT_SAVE, 0);
   case 5:
-    return s->pending == PENDING_NONE && !studio_dirty(s) &&
+    return s->edit->pending == PENDING_NONE && !studio_dirty(s) &&
            s->edit->project_scene_count == 2 && s->app.scene.count == 0 &&
            SDL_strstr(s->scene_path, "scene2.mtscene") != NULL &&
            studio_test_key(SDLK_N) && studio_test_key(SDLK_N) &&
@@ -1302,7 +1303,7 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
     (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
     return studio_test_click(s, PREFAB_SAVE, 0);
   case 2:
-    if (!s->last_prefab_path[0])
+    if (!s->edit->last_prefab_path[0])
       return false;
     return studio_test_click(s, PREFAB_PLACE, 0);
   case 3:
@@ -1370,7 +1371,7 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
     return studio_test_click(s, SCENE_NEW, 0);
   case 12:
     if (s->app.scene.count != 0 || s->prefab_ref_count != 0 ||
-        !s->last_prefab_path[0])
+        !s->edit->last_prefab_path[0])
       return false;
     return studio_test_click(s, PREFAB_PLACE, 0);
   case 13:
@@ -1412,7 +1413,7 @@ bool studio_check_overlap_pick(Studio *s, int step) {
     s->app.camera.zoom = 100.0f;
     s->overlap_cursor = 0;
     studio_sel_clear(s);
-    s->saved_hash = studio_edit_hash(s);
+    s->edit->saved_hash = studio_edit_hash(s);
     return true;
   }
   case 1:
@@ -1505,7 +1506,7 @@ bool studio_check_grid_step(Studio *s, int step) {
     studio_sel_toggle(s, 1);
     if (mt_editor_history_push(s->app.history, &s->app.scene, 0) != MT_SUCCESS)
       return false;
-    s->saved_hash = studio_edit_hash(s);
+    s->edit->saved_hash = studio_edit_hash(s);
     return studio_test_key(SDLK_RIGHTBRACKET);
   case 1:
     if (fabsf(s->app.grid_size - 1.0f) > 0.01f || studio_dirty(s))

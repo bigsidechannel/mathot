@@ -491,8 +491,8 @@ static bool folder_parent_path(const char *path, char *out, size_t cap) {
 }
 
 static void folder_append_tree(
-    Studio *s, const FolderSet *set, const char *parent_path, int parent_idx,
-    int depth,
+    StudioFolder *out, int max_out, int *out_count, const FolderSet *set,
+    const char *parent_path, int parent_idx, int depth,
     const char collapsed_prev[STUDIO_FOLDERS_MAX][MT_SCENE_ASSET_PATH_MAX],
     int collapsed_n) {
   int matches[STUDIO_FOLDERS_MAX];
@@ -515,10 +515,10 @@ static void folder_append_tree(
       }
     }
   }
-  for (int m = 0; m < mcount && s->folder_count < STUDIO_FOLDERS_MAX; ++m) {
+  for (int m = 0; m < mcount && *out_count < max_out; ++m) {
     const char *p = set->paths[matches[m]];
-    const int idx = s->folder_count++;
-    StudioFolder *f = &s->folders[idx];
+    const int idx = (*out_count)++;
+    StudioFolder *f = &out[idx];
     SDL_memset(f, 0, sizeof(*f));
     SDL_strlcpy(f->path, p, sizeof(f->path));
     const char *slash = SDL_strrchr(p, '/');
@@ -526,7 +526,7 @@ static void folder_append_tree(
     f->depth = depth;
     f->parent = parent_idx;
     if (parent_idx >= 0)
-      s->folders[parent_idx].has_children = true;
+      out[parent_idx].has_children = true;
     for (int c = 0; c < collapsed_n; ++c) {
       if (SDL_strcmp(collapsed_prev[c], p) == 0) {
         f->collapsed = true;
@@ -534,8 +534,8 @@ static void folder_append_tree(
       }
     }
     if (depth < 4)
-      folder_append_tree(s, set, p, idx, depth + 1, collapsed_prev,
-                         collapsed_n);
+      folder_append_tree(out, max_out, out_count, set, p, idx, depth + 1,
+                         collapsed_prev, collapsed_n);
   }
 }
 
@@ -549,14 +549,15 @@ bool studio_asset_in_folder(const char *asset_path, const char *folder_path) {
          asset_path[flen] == '/';
 }
 
-void studio_refresh_folders(Studio *s) {
-  if (!s)
+void studio_fill_folders(Studio *s, StudioFolder *out, int max_out,
+                         int *out_count) {
+  if (!s || !out || !out_count || max_out <= 0)
     return;
   char prev_collapsed[STUDIO_FOLDERS_MAX][MT_SCENE_ASSET_PATH_MAX];
   int prev_n = 0;
-  for (int i = 0; i < s->folder_count && prev_n < STUDIO_FOLDERS_MAX; ++i) {
-    if (s->folders[i].collapsed)
-      SDL_strlcpy(prev_collapsed[prev_n++], s->folders[i].path,
+  for (int i = 0; i < *out_count && prev_n < STUDIO_FOLDERS_MAX; ++i) {
+    if (out[i].collapsed)
+      SDL_strlcpy(prev_collapsed[prev_n++], out[i].path,
                   sizeof(prev_collapsed[0]));
   }
   FolderSet set = {0};
@@ -573,12 +574,13 @@ void studio_refresh_folders(Studio *s) {
     if (!s->has_project && set.count > before_dirs)
       folder_set_add(&set, "assets");
   }
-  s->folder_count = 0;
-  folder_append_tree(s, &set, "", -1, 0, prev_collapsed, prev_n);
+  *out_count = 0;
+  folder_append_tree(out, max_out, out_count, &set, "", -1, 0, prev_collapsed,
+                     prev_n);
   if (s->asset_folder[0]) {
     bool exists = false;
-    for (int i = 0; i < s->folder_count; ++i) {
-      if (SDL_strcmp(s->folders[i].path, s->asset_folder) == 0) {
+    for (int i = 0; i < *out_count; ++i) {
+      if (SDL_strcmp(out[i].path, s->asset_folder) == 0) {
         exists = true;
         break;
       }
@@ -586,6 +588,11 @@ void studio_refresh_folders(Studio *s) {
     if (!exists)
       s->asset_folder[0] = '\0';
   }
+}
+
+void studio_refresh_folders(Studio *s) {
+  if (s && s->refresh_folders)
+    s->refresh_folders(s);
 }
 
 void studio_reload_assets(Studio *s) {
@@ -647,6 +654,8 @@ bool studio_load(Studio *s) {
 }
 
 void studio_unload(Studio *s) {
+  studio_anim_bank_free(&s->anim_bank);
+  studio_anim_runtime_free(s);
   SDL_free(s->multi_sel);
   SDL_free(s->locked_ids);
   SDL_free(s->tree_collapsed);

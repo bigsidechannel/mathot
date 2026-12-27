@@ -115,6 +115,12 @@ MtResult mt_window_minimize(MtWindow *window, bool minimized) {
   if (!window)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "minimize",
                    "Missing window");
+  if (!minimized && mt_window_minimized(window)) {
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && SDL_strcmp(driver, "wayland") == 0)
+      return MT_FAIL(NULL, MT_ERROR_UNSUPPORTED, "platform", "restore",
+                     "Wayland xdg-shell does not support programmatic restore");
+  }
   bool ok = minimized ? SDL_MinimizeWindow(window->handle)
                       : SDL_RestoreWindow(window->handle);
   return ok ? MT_SUCCESS

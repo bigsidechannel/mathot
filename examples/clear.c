@@ -43,8 +43,14 @@ static bool run(MtWindow *window, MtRenderer *renderer, bool test,
       before = stats.frames;
       ++stage;
     } else if (stage == 3 && minimized) {
-      if (stats.frames != before ||
-          mt_window_minimize(window, false) != MT_SUCCESS)
+      if (stats.frames != before)
+        return false;
+      const MtResult restore = mt_window_minimize(window, false);
+      if (restore == MT_ERROR_UNSUPPORTED) {
+        puts("Suspended while minimized");
+        return true;
+      }
+      if (restore != MT_SUCCESS)
         return false;
       puts("Suspended while minimized");
       ++stage;

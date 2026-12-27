@@ -25,7 +25,7 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
       s->app.selected = 0;
       if (mt_editor_scene_save(&s->app.scene, s->scene_path) != MT_SUCCESS)
         return false;
-      s->saved_hash = studio_edit_hash(s);
+      s->edit->saved_hash = studio_edit_hash(s);
       s->app.scene.nodes[0].transform.translation = (MtVec2){4.25f, -1.50f};
       return studio_autosave_write(s) && studio_dirty(s);
     }
@@ -43,14 +43,14 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
     if (step == 0) {
       if (!studio_open_project(s, proj))
         return false;
-      if (!s->has_recovery || s->app.scene.count != 1)
+      if (!s->edit->has_recovery || s->app.scene.count != 1)
         return false;
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
       return nearf(p.x, 0.0f) && nearf(p.y, 0.0f);
     }
     if (step == 1) {
       MtVec2 p_apply = {0}, p_disc = {0};
-      if (!s->recovery_banner_drawn || !s->non_color_error_drawn)
+      if (!s->edit->recovery_banner_drawn || !s->non_color_error_drawn)
         return false;
       if (!studio_test_hit(s, RECOVERY_APPLY, 0, &p_apply) ||
           !studio_test_hit(s, RECOVERY_DISCARD, 0, &p_disc))
@@ -61,17 +61,17 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
       return send_key(SDLK_SPACE);
     }
     if (step == 2) {
-      if (!s->app.playing || s->recovery_banner_drawn)
+      if (!s->app.playing || s->edit->recovery_banner_drawn)
         return false;
       return send_key(SDLK_SPACE);
     }
     if (step == 3) {
-      if (s->app.playing || !s->recovery_banner_drawn)
+      if (s->app.playing || !s->edit->recovery_banner_drawn)
         return false;
       return studio_test_click(s, RECOVERY_DISCARD, 0);
     }
     if (step == 4) {
-      if (s->has_recovery || studio_autosave_exists(s->scene_path) ||
+      if (s->edit->has_recovery || studio_autosave_exists(s->scene_path) ||
           studio_dirty(s))
         return false;
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
@@ -89,18 +89,18 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
     if (step == 0) {
       if (!studio_open_project(s, proj))
         return false;
-      if (!s->has_recovery || s->app.scene.count != 1)
+      if (!s->edit->has_recovery || s->app.scene.count != 1)
         return false;
       const MtVec2 p0 = s->app.scene.nodes[0].transform.translation;
       return nearf(p0.x, 0.0f) && nearf(p0.y, 0.0f);
     }
     if (step == 1) {
-      if (!s->recovery_banner_drawn)
+      if (!s->edit->recovery_banner_drawn)
         return false;
       return studio_test_click(s, RECOVERY_APPLY, 0);
     }
     if (step == 2) {
-      if (s->has_recovery || !studio_dirty(s))
+      if (s->edit->has_recovery || !studio_dirty(s))
         return false;
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
       if (!nearf(p.x, 4.25f) || !nearf(p.y, -1.50f))
@@ -187,13 +187,13 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
     if (step == 0) {
       if (!studio_open_project(s, proj))
         return false;
-      if (!s->has_recovery || s->app.scene.count != 1)
+      if (!s->edit->has_recovery || s->app.scene.count != 1)
         return false;
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
       return nearf(p.x, 0.0f) && nearf(p.y, 0.0f);
     }
     if (step == 1) {
-      if (!s->recovery_banner_drawn)
+      if (!s->edit->recovery_banner_drawn)
         return false;
       char apath[1100];
       SDL_snprintf(apath, sizeof(apath), "%s.autosave", s->scene_path);
@@ -205,7 +205,7 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode) {
       return studio_test_click(s, RECOVERY_APPLY, 0);
     }
     if (step == 2) {
-      if (s->has_recovery || studio_dirty(s) || s->app.scene.count != 1)
+      if (s->edit->has_recovery || studio_dirty(s) || s->app.scene.count != 1)
         return false;
       const MtVec2 p = s->app.scene.nodes[0].transform.translation;
       return nearf(p.x, 0.0f) && nearf(p.y, 0.0f);

@@ -172,7 +172,7 @@ bool studio_check_ergonomy(Studio *s, int step, bool compact, char **args,
     SDL_strlcpy(s->node_meta[0].tag, "bg", sizeof(s->node_meta[0].tag));
     if (mt_editor_history_push(s->app.history, &s->app.scene, 0U) != MT_SUCCESS)
       return false;
-    s->saved_hash = studio_edit_hash(s);
+    s->edit->saved_hash = studio_edit_hash(s);
     /* Gerçek Outliner tıklamasıyla ChildB seçimi. */
     return studio_test_click(s, SELECT, 1);
   }

@@ -96,13 +96,12 @@ static bool load_scene_links(Studio *s, const char *path, bool reset_last) {
     return false;
   }
   SDL_free(old);
-  s->node_meta_count = 0;
   if (reset_last)
-    s->last_prefab_path[0] = 0;
+    s->edit->last_prefab_path[0] = 0;
   if (s->prefab_ref_count)
-    SDL_strlcpy(s->last_prefab_path,
+    SDL_strlcpy(s->edit->last_prefab_path,
                 s->prefab_refs[s->prefab_ref_count - 1].prefab_path,
-                sizeof s->last_prefab_path);
+                sizeof s->edit->last_prefab_path);
   return true;
 }
 
@@ -113,7 +112,7 @@ void editor_mark_prefab_override(Studio *s, uint64_t node_id, unsigned mask) {
   }
 }
 
-static void mark_clean(Studio *s) { s->saved_hash = studio_edit_hash(s); }
+static void mark_clean(Studio *s) { s->edit->saved_hash = studio_edit_hash(s); }
 
 bool editor_initial_scene(Studio *s) {
   // Örnek içerik yalnız masaüstü uygulamasına aittir.
@@ -229,11 +228,18 @@ static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
   return true;
 }
 
+static void free_bank_ptr(StudioAnimBank *bank) {
+  if (!bank)
+    return;
+  studio_anim_bank_free(bank);
+  SDL_free(bank);
+}
+
 static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
-                           const StudioAnimBank *bank, SceneEffects fx) {
+                           StudioAnimBank *bank, SceneEffects fx) {
   s->timeline = *timeline;
   if (bank)
-    s->anim_bank = *bank;
+    studio_anim_bank_move(&s->anim_bank, bank);
   else
     studio_anim_bank_clear(&s->anim_bank);
   studio_anim_runtime_stop(s);
@@ -325,15 +331,15 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->tree_collapsed_count = 0;
   s->inspector_scroll = 0.0f;
   s->asset_folder[0] = '\0';
-  s->folder_scroll = 0;
+  s->edit->folder_scroll = 0;
   s->anim_scroll = 0;
   s->prefab_ref_count = s->node_meta_count = 0;
-  s->last_prefab_path[0] = 0;
+  s->edit->last_prefab_path[0] = 0;
   studio_refresh_scenes(s);
   studio_reload_assets(s);
   editor_frame_scene(s);
   mark_clean(s);
-  s->has_recovery = false;
+  s->edit->has_recovery = false;
   update_title(s);
   studio_status(s, "Empty project created.");
   return true;
@@ -400,13 +406,13 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   StudioAnimBank *bank = (StudioAnimBank *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
   if (!bank || !load_settings(s, scene_full, &timeline, bank, &fx)) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     return false;
   }
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, scene_full) < 0) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Unsupported or corrupt tile file. Existing work kept.");
     return false;
@@ -415,7 +421,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   int next_rule_count = 0;
   if (studio_rules_load(next_rules, STUDIO_RULES_MAX, scene_full,
                         &next_rule_count) < 0) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Unsupported or corrupt rules file. Existing work kept.");
     return false;
@@ -423,14 +429,14 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   MtEditorHistory *hist = NULL;
   if (mt_editor_history_create(64, &hist) != MT_SUCCESS ||
       mt_editor_history_push(hist, &loaded, 0) != MT_SUCCESS) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Failed to initialize history. Existing work kept.");
     return false;
   }
   if (!load_scene_links(s, scene_full, false)) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
     studio_status(s,
@@ -452,7 +458,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
   apply_settings(s, &timeline, bank, fx);
-  SDL_free(bank);
+  free_bank_ptr(bank);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)
@@ -472,9 +478,9 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   studio_refresh_scenes(s);
   editor_frame_scene(s);
   mark_clean(s);
-  s->has_recovery = studio_autosave_exists(scene_full);
+  s->edit->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
-  studio_status(s, s->has_recovery
+  studio_status(s, s->edit->has_recovery
                        ? "Scene opened. Autosave recovery available."
                        : "Scene opened.");
   return true;
@@ -557,13 +563,13 @@ bool studio_open_project(Studio *s, const char *path) {
   StudioAnimBank *bank = (StudioAnimBank *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
   if (!bank || !load_settings(s, scene_full, &timeline, bank, &fx)) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     return false;
   }
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, scene_full) < 0) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Unsupported or corrupt tile file. Existing work kept.");
     return false;
@@ -572,7 +578,7 @@ bool studio_open_project(Studio *s, const char *path) {
   int next_rule_count = 0;
   if (studio_rules_load(next_rules, STUDIO_RULES_MAX, scene_full,
                         &next_rule_count) < 0) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Unsupported or corrupt rules file. Existing work kept.");
     return false;
@@ -580,14 +586,14 @@ bool studio_open_project(Studio *s, const char *path) {
   MtEditorHistory *hist = NULL;
   if (mt_editor_history_create(64, &hist) != MT_SUCCESS ||
       mt_editor_history_push(hist, &loaded, 0) != MT_SUCCESS) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
     studio_status(s, "Failed to initialize history. Existing work kept.");
     return false;
   }
   if (!load_scene_links(s, scene_full, true)) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
     studio_status(s,
@@ -608,7 +614,7 @@ bool studio_open_project(Studio *s, const char *path) {
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
   apply_settings(s, &timeline, bank, fx);
-  SDL_free(bank);
+  free_bank_ptr(bank);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)
@@ -633,15 +639,15 @@ bool studio_open_project(Studio *s, const char *path) {
   s->tree_collapsed_count = 0;
   s->inspector_scroll = 0.0f;
   s->asset_folder[0] = '\0';
-  s->folder_scroll = 0;
+  s->edit->folder_scroll = 0;
   s->anim_scroll = 0;
   studio_refresh_scenes(s);
   studio_reload_assets(s);
   editor_frame_scene(s);
   mark_clean(s);
-  s->has_recovery = studio_autosave_exists(scene_full);
+  s->edit->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
-  studio_status(s, s->has_recovery
+  studio_status(s, s->edit->has_recovery
                        ? "Project opened. Autosave recovery available."
                        : "Project opened.");
   bool missing_visual = false;
@@ -782,17 +788,17 @@ bool editor_load_current(Studio *s) {
   StudioAnimBank *bank = (StudioAnimBank *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
   if (!bank || !load_settings(s, s->app.save_path, &timeline, bank, &fx)) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     return false;
   }
   TileSnap next_tiles = {0};
   if (studio_tiles_load(&next_tiles, s->app.save_path) < 0) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     studio_status(s, "Failed to read tile file. Existing work kept.");
     return false;
   }
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
-    SDL_free(bank);
+    free_bank_ptr(bank);
     studio_status(s, "Operation failed. Check scene file and permissions.");
     return false;
   }
@@ -804,7 +810,7 @@ bool editor_load_current(Studio *s) {
   s->picking_parent = false;
   s->row = 0;
   apply_settings(s, &timeline, bank, fx);
-  SDL_free(bank);
+  free_bank_ptr(bank);
   s->tiles = next_tiles;
   s->edit->tile_hist_count = 0;
   s->edit->tile_hist_cursor = 0;
@@ -820,14 +826,14 @@ bool editor_load_current(Studio *s) {
 }
 
 void editor_execute_pending(Studio *s) {
-  const PendingAction act = s->pending;
+  const PendingAction act = s->edit->pending;
   char path[1024];
   char name[MT_PROJECT_NAME_MAX];
-  SDL_strlcpy(path, s->pending_path, sizeof(path));
-  SDL_strlcpy(name, s->pending_name, sizeof(name));
-  s->pending = PENDING_NONE;
-  s->pending_path[0] = '\0';
-  s->pending_name[0] = '\0';
+  SDL_strlcpy(path, s->edit->pending_path, sizeof(path));
+  SDL_strlcpy(name, s->edit->pending_name, sizeof(name));
+  s->edit->pending = PENDING_NONE;
+  s->edit->pending_path[0] = '\0';
+  s->edit->pending_name[0] = '\0';
   switch (act) {
   case PENDING_QUIT:
     s->quit_now = true;
@@ -871,9 +877,11 @@ void editor_request_guard(Studio *s, PendingAction act, const char *path,
                           const char *name) {
   if (s->app.playing && act != PENDING_QUIT)
     return;
-  s->pending = act;
-  SDL_strlcpy(s->pending_path, path ? path : "", sizeof(s->pending_path));
-  SDL_strlcpy(s->pending_name, name ? name : "", sizeof(s->pending_name));
+  s->edit->pending = act;
+  SDL_strlcpy(s->edit->pending_path, path ? path : "",
+              sizeof(s->edit->pending_path));
+  SDL_strlcpy(s->edit->pending_name, name ? name : "",
+              sizeof(s->edit->pending_name));
   if (!studio_dirty(s)) {
     editor_execute_pending(s);
     return;

@@ -62,8 +62,8 @@ static int find_media_160(const Studio *s, const char *rel) {
 }
 
 static int find_folder_160(const Studio *s, const char *rel) {
-  for (int i = 0; i < s->folder_count; ++i) {
-    if (SDL_strcmp(s->folders[i].path, rel) == 0)
+  for (int i = 0; i < s->edit->folder_count; ++i) {
+    if (SDL_strcmp(s->edit->folders[i].path, rel) == 0)
       return i;
   }
   return -1;
@@ -210,7 +210,8 @@ bool studio_check_panels_160(Studio *s, int step, bool compact, char **args) {
   const char *user_wav = args[3];
   const char *shot_path = args[4];
   const float d = SDL_GetWindowPixelDensity(s->window);
-  SDL_strlcpy(s->layout_cfg_path, cfg_path, sizeof(s->layout_cfg_path));
+  SDL_strlcpy(s->edit->layout_cfg_path, cfg_path,
+              sizeof(s->edit->layout_cfg_path));
 
   switch (step) {
   case 0: {
@@ -391,7 +392,8 @@ bool studio_check_panels_160(Studio *s, int step, bool compact, char **args) {
     return studio_test_click(s, FOLDER_SCROLL, 1);
   }
   case 9: {
-    if (s->folder_scroll < 1 || !hits_ok_160(s) || s->ui_clipped_count != 0)
+    if (s->edit->folder_scroll < 1 || !hits_ok_160(s) ||
+        s->ui_clipped_count != 0)
       return false;
     /* Kullanıcı assets/editor/type.png kartını viewport'a sürükle. */
     const int idx = find_media_160(s, "assets/editor/type.png");
@@ -506,7 +508,8 @@ bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode) {
   static float init_lw = 0.0f, init_rw = 0.0f, init_bh = 0.0f;
   static MtVec2 orig_pos = {0};
   const float d = SDL_GetWindowPixelDensity(s->window);
-  SDL_strlcpy(s->layout_cfg_path, cfg_path, sizeof(s->layout_cfg_path));
+  SDL_strlcpy(s->edit->layout_cfg_path, cfg_path,
+              sizeof(s->edit->layout_cfg_path));
   if (mode == 1) {
     if (step == 0) {
       if (s->app.scene.count < 3)

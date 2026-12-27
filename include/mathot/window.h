@@ -76,7 +76,9 @@ bool mt_window_poll_with_repeat(MtWindow *window, MtEvent *out, bool *repeated);
 MtResult mt_window_resize(MtWindow *window, int width, int height);
 
 /** @brief true ile küçültme, false ile geri açma isteği yollar.
- * MT_SUCCESS kabul edilen istektir. NULL veya platform hatasında hata döner.
+ * MT_SUCCESS kabul edilen istektir. Wayland oturumunda küçültülmüş pencereyi
+ * programatik geri açma desteklenmediğinden MT_ERROR_UNSUPPORTED döner.
+ * NULL veya platform hatasında hata döner.
  */
 MtResult mt_window_minimize(MtWindow *window, bool minimized);
 

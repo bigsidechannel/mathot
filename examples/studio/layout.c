@@ -209,7 +209,7 @@ bool studio_splitter_rect(const Studio *s, int split, MtRect *out) {
 }
 
 int studio_splitter_hit(const Studio *s, MtVec2 pt) {
-  if (!s || s->shell_menu != 0 || s->pending != PENDING_NONE)
+  if (!s || s->shell_menu != 0 || s->edit->pending != PENDING_NONE)
     return 0;
   /* Tüm UI yerleşimi, görünür 3 px ayırıcı şeritleri, viewport kapsülleri
    * (v.x + 8) ve alt panel sekmeleri (split_y + 4) ham piksel uzayında sabit

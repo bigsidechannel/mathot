@@ -118,8 +118,9 @@ bool studio_export_game(Studio *s, const char *out_dir) {
     return false;
   }
   char base[1024];
-  const char *raw_base =
-      s->export_base_override[0] ? s->export_base_override : SDL_GetBasePath();
+  const char *raw_base = s->edit->export_base_override[0]
+                             ? s->edit->export_base_override
+                             : SDL_GetBasePath();
   if (!raw_base || !raw_base[0]) {
     studio_status(s, "Packaging failed: application directory not found.");
     return false;

@@ -99,7 +99,7 @@ uint64_t studio_edit_hash(const Studio *s) {
 }
 
 bool studio_dirty(const Studio *s) {
-  return studio_edit_hash(s) != s->saved_hash;
+  return studio_edit_hash(s) != s->edit->saved_hash;
 }
 
 /* Biçim değişmeden her yazım kendi geçici dosyasında tamamlanır.
@@ -191,13 +191,13 @@ static bool write_anim_bank_fp(const MtEditorTimeline *tl,
                         (unsigned long long)tl->frames[i].duration_ns) >= 0;
     return written;
   }
-  if (bank->count > STUDIO_ANIM_CLIPS_MAX)
+  if (bank->count < 0 || (bank->count > 0 && !bank->clips))
     return false;
   for (int c = 0; c < bank->count; ++c) {
     const StudioAnimClip *sc = &bank->clips[c];
     if (sc->node_id == 0 ||
         (sc->mode != MT_ANIM_ONCE && sc->mode != MT_ANIM_LOOP) ||
-        sc->count > STUDIO_ANIM_CLIP_MAX_FRAMES)
+        (sc->count > 0 && (!sc->frames || !sc->sources)))
       return false;
     for (int prev = 0; prev < c; ++prev)
       if (bank->clips[prev].node_id == sc->node_id)
@@ -359,6 +359,14 @@ static bool write_layers_fp(const Studio *s, FILE *fp) {
     if (fprintf(fp, "locked=%llu\n", (unsigned long long)s->locked_ids[i]) < 0)
       return false;
   }
+  for (int i = 0; i < s->node_meta_count; ++i) {
+    const StudioNodeMeta *m = &s->node_meta[i];
+    if (m->node_id == 0)
+      continue;
+    if (fprintf(fp, "meta|%llu|%d|%s\n", (unsigned long long)m->node_id,
+                m->layer_index, m->tag) < 0)
+      return false;
+  }
   return true;
 }
 
@@ -398,7 +406,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     if (SDL_snprintf(layers_path, sizeof(layers_path), "%s.layers",
                      scene_path) >= (int)sizeof(layers_path))
       return STUDIO_SAVE_FAILED;
-    if (s->layer_count > 0 || s->locked_count > 0 ||
+    if (s->layer_count > 0 || s->locked_count > 0 || s->node_meta_count > 0 ||
         SDL_GetPathInfo(layers_path, NULL)) {
       SDL_strlcpy(dst[file_count], layers_path, sizeof(dst[file_count]));
       kind[file_count++] = 6;
@@ -455,7 +463,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       break;
     }
     had_orig[i] = exists;
-    if (s->save_fail_commit == i + 1) {
+    if (s->edit->save_fail_commit == i + 1) {
       commit_ok = false;
       break;
     }
@@ -491,7 +499,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
   for (int i = file_count - 1; i >= 0; --i) {
     if (!committed[i] && !backed_up[i])
       continue;
-    if (s->save_fail_rollback == i + 1) {
+    if (s->edit->save_fail_rollback == i + 1) {
       rollback_ok = false;
       continue;
     }
@@ -556,7 +564,7 @@ bool studio_autosave_apply(Studio *s) {
       max_id = s->app.scene.nodes[i].id;
   s->app.next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
   (void)remove(path);
-  s->has_recovery = false;
+  s->edit->has_recovery = false;
   return true;
 }
 
@@ -568,7 +576,7 @@ void studio_autosave_discard(Studio *s) {
     if (autosave_path_for(s->scene_path, path, sizeof(path)))
       (void)remove(path);
   }
-  s->has_recovery = false;
+  s->edit->has_recovery = false;
 }
 
 bool studio_prefab_save(const StudioPrefab *pf, const char *path) {

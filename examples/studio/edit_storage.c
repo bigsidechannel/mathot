@@ -63,6 +63,12 @@ bool studio_reserve_scenes(Studio *s, size_t n) {
   return true;
 }
 
+static void refresh_edit_folders(Studio *s) {
+  if (s && s->edit)
+    studio_fill_folders(s, s->edit->folders, STUDIO_FOLDERS_MAX,
+                        &s->edit->folder_count);
+}
+
 static void backup_edit_scene(Studio *s) {
   s->edit->play_backup_rules.count = s->studio_rule_count;
   if (s->studio_rule_count > 0)
@@ -71,7 +77,7 @@ static void backup_edit_scene(Studio *s) {
   s->edit->play_backup_tiles = s->tiles;
   s->edit->play_backup_fx = s->fx;
   s->edit->play_backup_timeline = s->timeline;
-  s->edit->play_backup_anim_bank = s->anim_bank;
+  (void)studio_anim_bank_copy(&s->edit->play_backup_anim_bank, &s->anim_bank);
 }
 
 /* Bu depolar yalnız editör tarafından oluşturulur. */
@@ -80,6 +86,7 @@ bool studio_edit_init(Studio *s) {
   if (!s->edit)
     return false;
   s->before_scene_switch = backup_edit_scene;
+  s->refresh_folders = refresh_edit_folders;
   s->edit->tile_hist = SDL_calloc(32, sizeof *s->edit->tile_hist);
   s->edit->rule_hist = SDL_calloc(16, sizeof *s->edit->rule_hist);
   return s->edit->tile_hist && s->edit->rule_hist &&
@@ -90,6 +97,7 @@ bool studio_edit_init(Studio *s) {
 void studio_edit_free(Studio *s) {
   if (!s->edit)
     return;
+  studio_anim_bank_free(&s->edit->play_backup_anim_bank);
   SDL_free(s->edit->scenes);
   SDL_free(s->edit->tile_hist);
   SDL_free(s->edit->rule_hist);
@@ -99,4 +107,5 @@ void studio_edit_free(Studio *s) {
   SDL_free(s->edit);
   s->edit = NULL;
   s->before_scene_switch = NULL;
+  s->refresh_folders = NULL;
 }

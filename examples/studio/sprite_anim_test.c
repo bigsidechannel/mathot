@@ -704,9 +704,9 @@ static bool check_atlas_format_atomic(Studio *s, int step, char **args) {
 
   mc->frames[1].duration_ns = UINT64_C(999000000);
   /* Test-only hata enjeksiyonu: .anim commit (4) aşamasında hata üret. */
-  s->save_fail_commit = 4;
+  s->edit->save_fail_commit = 4;
   const StudioSaveStatus st = studio_save_bundle(s, s->scene_path);
-  s->save_fail_commit = 0;
+  s->edit->save_fail_commit = 0;
   if (st != STUDIO_SAVE_FAILED)
     return false;
   if (!read_file_bytes(p_anim, after_anim, sizeof(after_anim), &after_len) ||
@@ -731,11 +731,21 @@ static bool check_atlas_format_atomic(Studio *s, int step, char **args) {
     if (!write_text_file(bad_anim, bad_v2_atlas[i]))
       return false;
     MtEditorTimeline got_tl = tl_load;
-    StudioAnimBank got_bk = bk_load;
-    if (studio_anim_bank_load(&got_tl, &got_bk, bad_scene) != -1 ||
-        got_bk.count != 1 || got_bk.clips[0].count != 2)
+    StudioAnimBank got_bk = {0};
+    if (!studio_anim_bank_copy(&got_bk, &bk_load)) {
+      studio_anim_bank_free(&bk_load);
       return false;
+    }
+    const bool bad_ok =
+        studio_anim_bank_load(&got_tl, &got_bk, bad_scene) == -1 &&
+        got_bk.count == 1 && got_bk.clips[0].count == 2;
+    studio_anim_bank_free(&got_bk);
+    if (!bad_ok) {
+      studio_anim_bank_free(&bk_load);
+      return false;
+    }
   }
+  studio_anim_bank_free(&bk_load);
 
   /* 7. Kaynak temizliği (clear -> 0, frames == NULL). */
   studio_atlases_clear(s);
@@ -1315,7 +1325,9 @@ static bool check_switch_restart(Studio *s, int step, char **args) {
       return false;
     c2->mode = MT_ANIM_ONCE;
     MtEditorTimeline empty_tl = {0};
-    if (!studio_anim_bank_save(&empty_tl, &b2, s2_path))
+    const bool b2_saved = studio_anim_bank_save(&empty_tl, &b2, s2_path);
+    studio_anim_bank_free(&b2);
+    if (!b2_saved)
       return false;
     if (studio_save_bundle(s, s->scene_path) != STUDIO_SAVE_OK)
       return false;
@@ -1522,17 +1534,77 @@ static bool check_format_atomic(Studio *s, int step, char **args) {
     if (!write_text_file(anim_path, bad_cases[i]))
       return false;
     MtEditorTimeline got_tl = sentinel_tl;
-    StudioAnimBank got_bank = sentinel_bank;
-    if (studio_anim_bank_load(&got_tl, &got_bank, scene_path) != -1) {
-      printf("sprite_anim_format_fail case=%zu expected=-1\n", i);
+    StudioAnimBank got_bank = {0};
+    if (!studio_anim_bank_copy(&got_bank, &sentinel_bank)) {
+      studio_anim_bank_free(&sentinel_bank);
+      studio_anim_bank_free(&bank);
       return false;
     }
-    if (got_tl.count != sentinel_tl.count || got_tl.mode != sentinel_tl.mode ||
-        got_bank.count != 1 || got_bank.clips[0].node_id != 42 ||
-        got_bank.clips[0].frames[0].duration_ns != UINT64_C(123000000)) {
-      printf("sprite_anim_format_mutated case=%zu\n", i);
+    const int load_rc = studio_anim_bank_load(&got_tl, &got_bank, scene_path);
+    const bool kept =
+        load_rc == -1 && got_tl.count == sentinel_tl.count &&
+        got_tl.mode == sentinel_tl.mode && got_bank.count == 1 &&
+        got_bank.clips[0].node_id == 42 &&
+        got_bank.clips[0].frames[0].duration_ns == UINT64_C(123000000);
+    studio_anim_bank_free(&got_bank);
+    if (!kept) {
+      studio_anim_bank_free(&sentinel_bank);
+      studio_anim_bank_free(&bank);
+      printf("sprite_anim_format_fail case=%zu rc=%d\n", i, load_rc);
       return false;
     }
+  }
+  studio_anim_bank_free(&sentinel_bank);
+  studio_anim_bank_free(&bank);
+
+  /* 2b. Sınır üstü dinamik kapasite: 24 klip ve klip başına 24 kare. */
+  {
+    StudioAnimBank big = {0};
+    for (int c = 0; c < 24; ++c) {
+      StudioAnimClip *cl = studio_anim_bank_get_or_add(&big, (uint64_t)(c + 1));
+      if (!cl) {
+        studio_anim_bank_free(&big);
+        return false;
+      }
+      cl->mode = (c % 2 == 0) ? MT_ANIM_LOOP : MT_ANIM_ONCE;
+      const int frames_n = (c == 0) ? 24 : 2;
+      for (int f = 0; f < frames_n; ++f) {
+        if (!studio_anim_clip_add_png(cl, "assets/red.png",
+                                      UINT64_C(50000000) +
+                                          (uint64_t)f * 1000)) {
+          studio_anim_bank_free(&big);
+          return false;
+        }
+      }
+    }
+    StudioAnimBank big_copy = {0};
+    StudioAnimBank big_reloaded = {0};
+    MtEditorTimeline big_tl = {0};
+    char big_scene[1100];
+    SDL_snprintf(big_scene, sizeof(big_scene), "%s/big_anim.mtscene", work_dir);
+    bool big_ok =
+        studio_anim_bank_copy(&big_copy, &big) && big_copy.count == 24 &&
+        big_copy.clips[0].count == 24 &&
+        studio_anim_bank_save(&big_tl, &big_copy, big_scene) &&
+        studio_anim_bank_load(&big_tl, &big_reloaded, big_scene) == 1 &&
+        big_reloaded.count == 24 && big_reloaded.clips[0].count == 24 &&
+        big_reloaded.clips[0].frames[23].duration_ns ==
+            UINT64_C(50000000) + 23000 &&
+        big_reloaded.clips[23].node_id == 24;
+    if (big_ok) {
+      studio_anim_bank_move(&s->anim_bank, &big_reloaded);
+      studio_anim_runtime_start(s);
+      studio_anim_runtime_step(s, UINT64_C(60000000));
+      big_ok =
+          s->anim_runtime_count == 24 && s->anim_runtime[0].state.current == 1;
+      studio_anim_runtime_stop(s);
+      studio_anim_bank_clear(&s->anim_bank);
+    }
+    studio_anim_bank_free(&big);
+    studio_anim_bank_free(&big_copy);
+    studio_anim_bank_free(&big_reloaded);
+    if (!big_ok)
+      return false;
   }
 
   /* 3. Atomik kayıt başarısızlığı simülasyonu (test-only: save_fail_commit). */
@@ -1554,9 +1626,9 @@ static bool check_format_atomic(Studio *s, int step, char **args) {
     return false;
   /* Yeni değişiklik yap ama .anim commit adımında (4) hata enjekte et. */
   ac->frames[0].duration_ns = UINT64_C(999000000);
-  s->save_fail_commit = 4;
+  s->edit->save_fail_commit = 4;
   const StudioSaveStatus st = studio_save_bundle(s, s->scene_path);
-  s->save_fail_commit = 0;
+  s->edit->save_fail_commit = 0;
   if (st != STUDIO_SAVE_FAILED)
     return false;
   if (!read_file_bytes(p_anim, after, sizeof(after), &after_len))

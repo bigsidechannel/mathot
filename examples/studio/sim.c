@@ -191,16 +191,137 @@ bool studio_anim_frame_id_valid(const char *frame_id) {
   return true;
 }
 
-void studio_anim_bank_clear(StudioAnimBank *bank) {
+static void anim_clip_free(StudioAnimClip *clip) {
+  if (!clip)
+    return;
+  SDL_free(clip->frames);
+  SDL_free(clip->sources);
+  SDL_memset(clip, 0, sizeof(*clip));
+}
+
+static bool anim_clip_reserve(StudioAnimClip *clip, size_t needed) {
+  if (!clip)
+    return false;
+  if (needed <= clip->capacity)
+    return true;
+  if (needed > INT_MAX || needed > SIZE_MAX / sizeof(StudioAnimFrameSource) ||
+      needed > SIZE_MAX / sizeof(MtAnimFrame))
+    return false;
+  size_t next = clip->capacity ? clip->capacity : 8;
+  while (next < needed) {
+    if (next > SIZE_MAX / 2) {
+      next = needed;
+      break;
+    }
+    next *= 2;
+  }
+  if (next > INT_MAX || next > SIZE_MAX / sizeof(StudioAnimFrameSource) ||
+      next > SIZE_MAX / sizeof(MtAnimFrame))
+    next = needed;
+  MtAnimFrame *nf =
+      (MtAnimFrame *)SDL_realloc(clip->frames, next * sizeof(MtAnimFrame));
+  if (!nf)
+    return false;
+  clip->frames = nf;
+  StudioAnimFrameSource *ns = (StudioAnimFrameSource *)SDL_realloc(
+      clip->sources, next * sizeof(StudioAnimFrameSource));
+  if (!ns)
+    return false;
+  clip->sources = ns;
+  SDL_memset(clip->frames + clip->capacity, 0,
+             (next - clip->capacity) * sizeof(MtAnimFrame));
+  SDL_memset(clip->sources + clip->capacity, 0,
+             (next - clip->capacity) * sizeof(StudioAnimFrameSource));
+  clip->capacity = next;
+  return true;
+}
+
+static bool anim_bank_reserve(StudioAnimBank *bank, int needed) {
+  if (!bank || needed < 0)
+    return false;
+  if (needed <= bank->capacity)
+    return true;
+  size_t next = bank->capacity > 0 ? (size_t)bank->capacity : 8;
+  while (next < (size_t)needed) {
+    if (next > (size_t)INT_MAX / 2) {
+      next = (size_t)needed;
+      break;
+    }
+    next *= 2;
+  }
+  if (next > (size_t)INT_MAX || next > SIZE_MAX / sizeof(StudioAnimClip))
+    next = (size_t)needed;
+  if (next > SIZE_MAX / sizeof(StudioAnimClip))
+    return false;
+  StudioAnimClip *nc =
+      (StudioAnimClip *)SDL_realloc(bank->clips, next * sizeof(StudioAnimClip));
+  if (!nc)
+    return false;
+  SDL_memset(nc + bank->capacity, 0,
+             (next - (size_t)bank->capacity) * sizeof(StudioAnimClip));
+  bank->clips = nc;
+  bank->capacity = (int)next;
+  return true;
+}
+
+void studio_anim_bank_free(StudioAnimBank *bank) {
   if (!bank)
     return;
+  for (int i = 0; i < bank->count; ++i)
+    anim_clip_free(&bank->clips[i]);
+  SDL_free(bank->clips);
   SDL_memset(bank, 0, sizeof(*bank));
+}
+
+void studio_anim_bank_clear(StudioAnimBank *bank) {
+  studio_anim_bank_free(bank);
+}
+
+bool studio_anim_bank_copy(StudioAnimBank *dst, const StudioAnimBank *src) {
+  if (!dst || !src)
+    return false;
+  if (dst == src)
+    return true;
+  StudioAnimBank tmp = {0};
+  if (src->count > 0) {
+    if (!anim_bank_reserve(&tmp, src->count))
+      return false;
+    for (int i = 0; i < src->count; ++i) {
+      const StudioAnimClip *sc = &src->clips[i];
+      StudioAnimClip *dc = &tmp.clips[i];
+      dc->node_id = sc->node_id;
+      dc->mode = sc->mode;
+      if (sc->count > 0) {
+        if (!anim_clip_reserve(dc, sc->count)) {
+          tmp.count = i + 1;
+          studio_anim_bank_free(&tmp);
+          return false;
+        }
+        SDL_memcpy(dc->frames, sc->frames, sc->count * sizeof(MtAnimFrame));
+        SDL_memcpy(dc->sources, sc->sources,
+                   sc->count * sizeof(StudioAnimFrameSource));
+        dc->count = sc->count;
+      }
+      tmp.count = i + 1;
+    }
+  }
+  studio_anim_bank_free(dst);
+  *dst = tmp;
+  return true;
+}
+
+void studio_anim_bank_move(StudioAnimBank *dst, StudioAnimBank *src) {
+  if (!dst || !src || dst == src)
+    return;
+  studio_anim_bank_free(dst);
+  *dst = *src;
+  SDL_memset(src, 0, sizeof(*src));
 }
 
 StudioAnimClip *studio_anim_bank_find(StudioAnimBank *bank, uint64_t node_id) {
   if (!bank || node_id == 0)
     return NULL;
-  for (int i = 0; i < bank->count && i < STUDIO_ANIM_CLIPS_MAX; ++i)
+  for (int i = 0; i < bank->count; ++i)
     if (bank->clips[i].node_id == node_id)
       return &bank->clips[i];
   return NULL;
@@ -210,7 +331,7 @@ const StudioAnimClip *studio_anim_bank_find_const(const StudioAnimBank *bank,
                                                   uint64_t node_id) {
   if (!bank || node_id == 0)
     return NULL;
-  for (int i = 0; i < bank->count && i < STUDIO_ANIM_CLIPS_MAX; ++i)
+  for (int i = 0; i < bank->count; ++i)
     if (bank->clips[i].node_id == node_id)
       return &bank->clips[i];
   return NULL;
@@ -223,7 +344,8 @@ StudioAnimClip *studio_anim_bank_get_or_add(StudioAnimBank *bank,
   StudioAnimClip *existing = studio_anim_bank_find(bank, node_id);
   if (existing)
     return existing;
-  if (bank->count < 0 || bank->count >= STUDIO_ANIM_CLIPS_MAX)
+  if (bank->count < 0 || bank->count == INT_MAX ||
+      !anim_bank_reserve(bank, bank->count + 1))
     return NULL;
   StudioAnimClip *clip = &bank->clips[bank->count++];
   SDL_memset(clip, 0, sizeof(*clip));
@@ -234,9 +356,9 @@ StudioAnimClip *studio_anim_bank_get_or_add(StudioAnimBank *bank,
 
 bool studio_anim_clip_add_png(StudioAnimClip *clip, const char *png_path,
                               uint64_t duration_ns) {
-  if (!clip || clip->node_id == 0 ||
-      clip->count >= STUDIO_ANIM_CLIP_MAX_FRAMES || duration_ns == 0 ||
-      !studio_anim_path_valid(png_path))
+  if (!clip || clip->node_id == 0 || duration_ns == 0 ||
+      !studio_anim_path_valid(png_path) ||
+      !anim_clip_reserve(clip, clip->count + 1))
     return false;
   const size_t idx = clip->count;
   clip->frames[idx] =
@@ -266,10 +388,10 @@ bool studio_anim_clip_set_png(StudioAnimClip *clip, size_t index,
 
 bool studio_anim_clip_add_atlas(StudioAnimClip *clip, const char *atlas_path,
                                 const char *frame_id, uint64_t duration_ns) {
-  if (!clip || clip->node_id == 0 ||
-      clip->count >= STUDIO_ANIM_CLIP_MAX_FRAMES || duration_ns == 0 ||
+  if (!clip || clip->node_id == 0 || duration_ns == 0 ||
       !studio_anim_atlas_path_valid(atlas_path) ||
-      !studio_anim_frame_id_valid(frame_id))
+      !studio_anim_frame_id_valid(frame_id) ||
+      !anim_clip_reserve(clip, clip->count + 1))
     return false;
   const size_t idx = clip->count;
   clip->frames[idx] =
@@ -452,7 +574,7 @@ static bool parse_anim_v2_body(FILE *fp, MtEditorTimeline *out_tl,
   }
   if (!read_line_exact(fp, line, sizeof(line)) ||
       SDL_strncmp(line, "clips=", 6) != 0 ||
-      !parse_u64_strict(line + 6, STUDIO_ANIM_CLIPS_MAX, &clips_n))
+      !parse_u64_strict(line + 6, (uint64_t)INT_MAX, &clips_n))
     return false;
   studio_anim_bank_clear(out_bank);
   for (size_t c = 0; c < clips_n; ++c) {
@@ -471,11 +593,11 @@ static bool parse_anim_v2_body(FILE *fp, MtEditorTimeline *out_tl,
     uint64_t node_id = 0, cmode = 0, fcount = 0;
     if (!parse_u64_strict(p1, UINT64_MAX, &node_id) || node_id == 0 ||
         !parse_u64_strict(p2, MT_ANIM_LOOP, &cmode) ||
-        !parse_u64_strict(p3, STUDIO_ANIM_CLIP_MAX_FRAMES, &fcount) ||
+        !parse_u64_strict(p3, (uint64_t)INT_MAX, &fcount) ||
         studio_anim_bank_find(out_bank, node_id) != NULL)
       return false;
     StudioAnimClip *sc = studio_anim_bank_get_or_add(out_bank, node_id);
-    if (!sc)
+    if (!sc || (fcount > 0 && !anim_clip_reserve(sc, (size_t)fcount)))
       return false;
     sc->mode = (MtAnimMode)cmode;
     for (size_t f = 0; f < fcount; ++f) {
@@ -584,12 +706,15 @@ int studio_anim_bank_load(MtEditorTimeline *tl, StudioAnimBank *bank,
     if (!parsed)
       fclose(fp);
     if (!eof_ok) {
+      studio_anim_bank_free(next_bank);
       SDL_free(next_bank);
       return -1;
     }
     *tl = next_tl;
     if (bank)
-      *bank = *next_bank;
+      studio_anim_bank_move(bank, next_bank);
+    else
+      studio_anim_bank_free(next_bank);
     SDL_free(next_bank);
     return 1;
   }
@@ -611,18 +736,37 @@ static const StudioAnimClip *runtime_clip_const(const Studio *s,
   return studio_anim_bank_find_const(&s->anim_bank, rt->node_id);
 }
 
+void studio_anim_runtime_free(Studio *s) {
+  if (!s)
+    return;
+  SDL_free(s->anim_runtime);
+  s->anim_runtime = NULL;
+  s->anim_runtime_count = 0;
+  s->anim_runtime_capacity = 0;
+  s->anim_min_node_id = UINT64_MAX;
+  s->anim_max_node_id = 0;
+}
+
 void studio_anim_runtime_start(Studio *s) {
   if (!s)
     return;
   s->anim_runtime_count = 0;
   s->anim_min_node_id = UINT64_MAX;
   s->anim_max_node_id = 0;
-  for (int i = 0;
-       i < s->anim_bank.count && s->anim_runtime_count < STUDIO_ANIM_CLIPS_MAX;
-       ++i) {
+  if (s->anim_bank.count > s->anim_runtime_capacity) {
+    if ((size_t)s->anim_bank.count > SIZE_MAX / sizeof(StudioAnimRuntime))
+      return;
+    StudioAnimRuntime *nr = (StudioAnimRuntime *)SDL_realloc(
+        s->anim_runtime,
+        (size_t)s->anim_bank.count * sizeof(StudioAnimRuntime));
+    if (!nr)
+      return;
+    s->anim_runtime = nr;
+    s->anim_runtime_capacity = s->anim_bank.count;
+  }
+  for (int i = 0; i < s->anim_bank.count; ++i) {
     const StudioAnimClip *clip = &s->anim_bank.clips[i];
-    if (clip->node_id == 0 || clip->count == 0 ||
-        clip->count > STUDIO_ANIM_CLIP_MAX_FRAMES)
+    if (clip->node_id == 0 || clip->count == 0)
       continue;
     const MtAnimClip mc = {
         .frames = clip->frames, .frame_count = clip->count, .mode = clip->mode};
@@ -1233,4 +1377,30 @@ void studio_trace_frame(const Studio *s) {
          (unsigned long long)preview->elapsed_ns, (double)pos.x, (double)pos.y,
          s->rule_audio_fires, (long long)s->app.preview_score,
          s->rule_scene_switches);
+}
+
+bool studio_runtime_start_play(Studio *s) {
+  if (!s)
+    return false;
+  if (!s->app.playing) {
+    if (mt_editor_preview_start(&s->app.scene, &s->app.preview) != MT_SUCCESS)
+      return false;
+    s->app.playing = true;
+    s->app.dragging = false;
+    s->app.preview_score = 0;
+    for (size_t i = 0; i < s->app.rule_count; ++i)
+      s->app.rules[i].elapsed_ns = 0;
+  }
+  studio_anim_runtime_start(s);
+  return true;
+}
+
+void studio_runtime_shutdown(Studio *s) {
+  if (!s)
+    return;
+  if (s->app.playing) {
+    mt_editor_preview_stop(&s->app.preview);
+    s->app.playing = false;
+  }
+  mt_editor_scene_free(&s->app.scene);
 }

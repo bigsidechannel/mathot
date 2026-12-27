@@ -159,28 +159,28 @@ void editor_activate(Studio *s, Hit h) {
     editor_request_guard(s, PENDING_OPEN_PROJECT, NULL, NULL);
     break;
   case PROMPT_SAVE:
-    if (s->pending != PENDING_NONE) {
+    if (s->edit->pending != PENDING_NONE) {
       if (editor_save_current(s)) {
         editor_execute_pending(s);
       } else {
-        s->pending = PENDING_NONE;
-        s->pending_path[0] = '\0';
-        s->pending_name[0] = '\0';
+        s->edit->pending = PENDING_NONE;
+        s->edit->pending_path[0] = '\0';
+        s->edit->pending_name[0] = '\0';
       }
     }
     break;
   case PROMPT_DISCARD:
-    if (s->pending != PENDING_NONE)
+    if (s->edit->pending != PENDING_NONE)
       editor_execute_pending(s);
     break;
   case PROMPT_CANCEL:
-    s->pending = PENDING_NONE;
-    s->pending_path[0] = '\0';
-    s->pending_name[0] = '\0';
+    s->edit->pending = PENDING_NONE;
+    s->edit->pending_path[0] = '\0';
+    s->edit->pending_name[0] = '\0';
     studio_status(s, "Action cancelled. Editing remains open.");
     break;
   case RECOVERY_APPLY:
-    if (!a->playing && s->has_recovery) {
+    if (!a->playing && s->edit->has_recovery) {
       if (studio_autosave_apply(s)) {
         studio_sel_clear(s);
         s->editing = false;
@@ -191,13 +191,13 @@ void editor_activate(Studio *s, Hit h) {
         else
           studio_status(s, "Autosave recovered. Save scene to persist.");
       } else {
-        s->has_recovery = false;
+        s->edit->has_recovery = false;
         studio_status(s, "Autosave is corrupt or unreadable; scene kept.");
       }
     }
     break;
   case RECOVERY_DISCARD:
-    if (!a->playing && s->has_recovery) {
+    if (!a->playing && s->edit->has_recovery) {
       studio_autosave_discard(s);
       studio_status(s, "Autosave discarded.");
     }
@@ -824,7 +824,7 @@ void editor_activate(Studio *s, Hit h) {
     studio_status(s, "Rules cleared.");
     break;
   case EXPORT_GAME:
-    (void)studio_export_game(s, s->export_out_dir);
+    (void)studio_export_game(s, s->edit->export_out_dir);
     break;
   case TREE_SEARCH:
     editor_finish_edit(s, true);
@@ -1019,12 +1019,12 @@ void editor_activate(Studio *s, Hit h) {
     if (i < 0) {
       s->asset_folder[0] = '\0';
       studio_status(s, "Showing assets from all folders.");
-    } else if (i < s->folder_count) {
-      if (SDL_strcmp(s->asset_folder, s->folders[i].path) == 0) {
+    } else if (i < s->edit->folder_count) {
+      if (SDL_strcmp(s->asset_folder, s->edit->folders[i].path) == 0) {
         s->asset_folder[0] = '\0';
         studio_status(s, "Showing assets from all folders.");
       } else {
-        SDL_strlcpy(s->asset_folder, s->folders[i].path,
+        SDL_strlcpy(s->asset_folder, s->edit->folders[i].path,
                     sizeof(s->asset_folder));
         char msg[192];
         SDL_snprintf(msg, sizeof(msg), "Folder selected: %s", s->asset_folder);
@@ -1037,14 +1037,14 @@ void editor_activate(Studio *s, Hit h) {
     s->offset = 0;
     break;
   case FOLDER_TOGGLE:
-    if (i >= 0 && i < s->folder_count) {
-      s->folders[i].collapsed = !s->folders[i].collapsed;
-      studio_status(s, s->folders[i].collapsed ? "Folder collapsed."
-                                               : "Folder expanded.");
+    if (i >= 0 && i < s->edit->folder_count) {
+      s->edit->folders[i].collapsed = !s->edit->folders[i].collapsed;
+      studio_status(s, s->edit->folders[i].collapsed ? "Folder collapsed."
+                                                     : "Folder expanded.");
     }
     break;
   case FOLDER_SCROLL:
-    s->folder_scroll = SDL_max(0, s->folder_scroll + i);
+    s->edit->folder_scroll = SDL_max(0, s->edit->folder_scroll + i);
     break;
   case ANIM_SCROLL:
     s->anim_scroll = SDL_max(0, s->anim_scroll + i);
@@ -1105,7 +1105,7 @@ void editor_press(Studio *s) {
   }
   /* Ayırıcı sürüklemesi seçim, odak, metin düzenleme, gizmo ve sahneyi
    * değiştirmeden öncelikli olarak yakalanır. */
-  if (s->pending == PENDING_NONE) {
+  if (s->edit->pending == PENDING_NONE) {
     const int split = studio_splitter_hit(s, s->mouse);
     if (split != 0) {
       if (!s->layout_custom) {
@@ -1141,7 +1141,7 @@ void editor_press(Studio *s) {
       editor_activate(s, s->edit->hits[i]);
       return;
     }
-  if (s->pending != PENDING_NONE)
+  if (s->edit->pending != PENDING_NONE)
     return;
   s->picking_parent = false;
   if (!studio_inside(s->layout.viewport, s->mouse))
@@ -1466,11 +1466,11 @@ void editor_release(Studio *s) {
 
 bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   const SDL_Keymod mods = mod | SDL_GetModState();
-  if (s->pending != PENDING_NONE) {
+  if (s->edit->pending != PENDING_NONE) {
     if (code == SDLK_ESCAPE) {
-      s->pending = PENDING_NONE;
-      s->pending_path[0] = '\0';
-      s->pending_name[0] = '\0';
+      s->edit->pending = PENDING_NONE;
+      s->edit->pending_path[0] = '\0';
+      s->edit->pending_name[0] = '\0';
       studio_status(s, "Action cancelled. Editing remains open.");
     }
     return true;
@@ -1882,7 +1882,7 @@ bool editor_event(Studio *s, SDL_Event ev) {
       const float nav_w = studio_drawer_nav_width(bw);
       const int dir = ev.wheel.y < 0 ? 1 : -1;
       if (!s->show_log && s->mouse.x < nav_w) {
-        s->folder_scroll = SDL_max(0, s->folder_scroll + dir);
+        s->edit->folder_scroll = SDL_max(0, s->edit->folder_scroll + dir);
       } else if (!s->show_log && s->filter == 4) {
         s->anim_scroll = SDL_max(0, s->anim_scroll + dir);
       } else if (!s->show_log && s->filter < 3) {

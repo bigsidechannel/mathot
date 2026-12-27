@@ -1,5 +1,17 @@
 # Tekrarı önleme
 
+## Wayland `xdg-shell` programatik pencere geri açma sınırı ve `libdecor-gtk` · 27 Aralık 2026
+
+Wayland `xdg_toplevel` protokolünde `set_minimized` vardır ancak `unset_minimized`
+isteği yoktur; SDL3 `SDL_RestoreWindow` çağrısı küçültülmüş Wayland penceresini
+geri açamadığı halde `true` döndürür ve `renderer.present` aşama 4'te zaman
+aşımına düşer. [window.c](../src/platform/window.c) içinde Wayland sürücüsünde
+küçültülmüş pencereyi geri açma isteği dürüstçe `MT_ERROR_UNSUPPORTED` döndürür;
+[clear.c](../examples/clear.c) küçültme sırasında çizimin durduğunu doğrulayıp
+temiz sonlanır, X11 üzerinde tam geri yükleme döngüsü çalışmaya devam eder.
+Ayrıca çok pencereli Wayland LSan koşusunda `libdecor-gtk.so` içindeki tekil
+8 baytlık dış tahsis [lsan.supp](../cmake/lsan.supp) içine dar biçimde eklendi.
+
 ## 27 Aralık 2026 · Sahne listesini ve sürümü koru
 
 Dizin taraması 16 girişten sonra başarıyla kesiliyor, hedef seçici aynı

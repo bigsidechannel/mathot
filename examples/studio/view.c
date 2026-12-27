@@ -428,7 +428,8 @@ static void shell_dropdown(Studio *s) {
 }
 
 static void recovery_banner(Studio *s) {
-  if (!s->has_recovery || s->app.playing || s->pending != PENDING_NONE)
+  if (!s->edit->has_recovery || s->app.playing ||
+      s->edit->pending != PENDING_NONE)
     return;
   const StudioTheme *th = studio_theme_current();
   const MtRect vp = s->layout.viewport;
@@ -453,12 +454,12 @@ static void recovery_banner(Studio *s) {
                       BTN_PRIMARY);
   studio_ui_button(s, studio_ui_area(discard_x, btn_y, btn_w, btn_h),
                    RECOVERY_DISCARD, 0, -1, "Discard", false);
-  s->recovery_banner_drawn = true;
+  s->edit->recovery_banner_drawn = true;
   s->non_color_error_drawn = true;
 }
 
 static void prompt_dialog(Studio *s) {
-  if (s->pending == PENDING_NONE)
+  if (s->edit->pending == PENDING_NONE)
     return;
   const StudioTheme *th = studio_theme_current();
   const float sw = (float)s->app.width, sh = (float)s->app.height;
@@ -473,10 +474,11 @@ static void prompt_dialog(Studio *s) {
   studio_ui_left_accent_bar(s, card, th->pause);
   studio_ui_label_ui(s, cx + 20, cy + 28, 1, th->text_primary,
                      "Unsaved changes", cw - 40);
-  const char *detail =
-      s->pending == PENDING_QUIT   ? "Save changes before closing the editor?"
-      : s->pending == PENDING_LOAD ? "Save changes before reloading the scene?"
-                                   : "Save changes before switching projects?";
+  const char *detail = s->edit->pending == PENDING_QUIT
+                           ? "Save changes before closing the editor?"
+                       : s->edit->pending == PENDING_LOAD
+                           ? "Save changes before reloading the scene?"
+                           : "Save changes before switching projects?";
   studio_ui_label(s, cx + 20, cy + 60, 0, th->text_secondary, detail, cw - 40);
   studio_ui_ui_button(s, studio_ui_area(cx + 20, cy + 100, 124, 32),
                       PROMPT_SAVE, 0, 5, "Save", true, false, BTN_PRIMARY);
@@ -692,7 +694,7 @@ bool studio_draw(Studio *s) {
   s->hit_count = 0;
   s->focus_visible = false;
   s->non_color_error_drawn = false;
-  s->recovery_banner_drawn = false;
+  s->edit->recovery_banner_drawn = false;
   s->perf_hud_drawn = false;
   s->rule_trace_drawn = false;
   s->ui_clipped_count = 0;
@@ -722,8 +724,9 @@ bool studio_draw(Studio *s) {
   studio_ui_box(s, studio_ui_area(bar.x, bar.y, bar.width, 1), th->separator);
 
   const bool can_hover_split = !s->drag_split && s->shell_menu == 0 &&
-                               s->pending == PENDING_NONE && !s->gizmo.active &&
-                               !s->pan && s->drag_asset < 0 && s->field < 0 &&
+                               s->edit->pending == PENDING_NONE &&
+                               !s->gizmo.active && !s->pan &&
+                               s->drag_asset < 0 && s->field < 0 &&
                                !s->box_selecting && !s->app.dragging;
   const int hover_split =
       can_hover_split ? studio_splitter_hit(s, s->mouse) : 0;

@@ -119,8 +119,8 @@ static int find_media_idx(const Studio *s, const char *path) {
 }
 
 static int find_folder_idx(const Studio *s, const char *path) {
-  for (int i = 0; i < s->folder_count; ++i) {
-    if (SDL_strcmp(s->folders[i].path, path) == 0)
+  for (int i = 0; i < s->edit->folder_count; ++i) {
+    if (SDL_strcmp(s->edit->folders[i].path, path) == 0)
       return i;
   }
   return -1;
@@ -503,7 +503,8 @@ static bool check_delivery_reopen_export(Studio *s, int step, char **args) {
     if (!verify_scene_ready(s) || studio_dirty(s))
       return false;
     /* TEST-ONLY: OS klasör seçici yerine hedef paket çıkış yolunu belirle. */
-    SDL_strlcpy(s->export_out_dir, out_dir, sizeof(s->export_out_dir));
+    SDL_strlcpy(s->edit->export_out_dir, out_dir,
+                sizeof(s->edit->export_out_dir));
     SDL_snprintf(ver_path, sizeof(ver_path), "%s/VERSION.txt", out_dir);
     SDL_snprintf(empty_base, sizeof(empty_base), "%s.empty_base", out_dir);
     SDL_snprintf(stage_path, sizeof(stage_path), "%s.tmp", out_dir);
@@ -519,8 +520,8 @@ static bool check_delivery_reopen_export(Studio *s, int step, char **args) {
     /* TEST-ONLY: Eksik oynatıcı hata enjeksiyonu ile Tools -> Package Game
      * korumasını doğrula. */
     (void)SDL_CreateDirectory(empty_base);
-    SDL_strlcpy(s->export_base_override, empty_base,
-                sizeof(s->export_base_override));
+    SDL_strlcpy(s->edit->export_base_override, empty_base,
+                sizeof(s->edit->export_base_override));
     return studio_test_click(s, SHELL_MENU, 4);
   case 7:
     return s->shell_menu == 4 && studio_test_click(s, EXPORT_GAME, 0);
@@ -532,7 +533,7 @@ static bool check_delivery_reopen_export(Studio *s, int step, char **args) {
     SDL_free(now);
     SDL_free(saved_ver);
     saved_ver = NULL;
-    s->export_base_override[0] = '\0';
+    s->edit->export_base_override[0] = '\0';
     (void)SDL_RemovePath(empty_base);
     if (!preserved || SDL_GetPathInfo(stage_path, NULL) ||
         !SDL_strstr(s->app.status, "missing"))
@@ -712,10 +713,10 @@ static bool check_delivery_save_fail(Studio *s, int step) {
     s->app.scene.nodes[2].transform.translation.y = 3.25f;
     s->anim_bank.clips[0].frames[0].duration_ns = UINT64_C(333000000);
     s->studio_rules[0].speed = 7.0f;
-    s->save_fail_commit = 4;
+    s->edit->save_fail_commit = 4;
     return studio_dirty(s) && studio_test_key(SDLK_S);
   case 1: {
-    s->save_fail_commit = 0;
+    s->edit->save_fail_commit = 0;
     size_t l1 = 0, l2 = 0, l3 = 0;
     void *n1 = SDL_LoadFile(p_scene, &l1);
     void *n2 = SDL_LoadFile(p_anim, &l2);
@@ -730,11 +731,11 @@ static bool check_delivery_save_fail(Studio *s, int step) {
     if (!same || !studio_dirty(s) || !SDL_strstr(s->app.status, "Failed"))
       return false;
     /* TEST-ONLY: .rules atomik commit (3) hata enjeksiyonu. */
-    s->save_fail_commit = 3;
+    s->edit->save_fail_commit = 3;
     return studio_test_key(SDLK_S);
   }
   case 2: {
-    s->save_fail_commit = 0;
+    s->edit->save_fail_commit = 0;
     size_t l1 = 0, l2 = 0, l3 = 0;
     void *n1 = SDL_LoadFile(p_scene, &l1);
     void *n2 = SDL_LoadFile(p_anim, &l2);

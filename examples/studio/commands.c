@@ -269,7 +269,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
         s->tiles = s->edit->play_backup_tiles;
         s->fx = s->edit->play_backup_fx;
         s->timeline = s->edit->play_backup_timeline;
-        s->anim_bank = s->edit->play_backup_anim_bank;
+        (void)studio_anim_bank_copy(&s->anim_bank,
+                                    &s->edit->play_backup_anim_bank);
         studio_tiles_sync(s);
         s->runtime_scene_switched = false;
       }
@@ -1390,7 +1391,8 @@ void editor_save_selected_prefab(Studio *s) {
     studio_status(s, "Failed to save prefab.");
     return;
   }
-  SDL_strlcpy(s->last_prefab_path, rel, sizeof(s->last_prefab_path));
+  SDL_strlcpy(s->edit->last_prefab_path, rel,
+              sizeof(s->edit->last_prefab_path));
   char msg[192];
   SDL_snprintf(msg, sizeof(msg), "Prefab saved: %s", rel);
   studio_status(s, msg);
@@ -1401,13 +1403,13 @@ void editor_place_last_prefab(Studio *s) {
     studio_status(s, "Cannot place prefab while playing.");
     return;
   }
-  if (!s->has_project || !s->project_dir[0] || !s->last_prefab_path[0]) {
+  if (!s->has_project || !s->project_dir[0] || !s->edit->last_prefab_path[0]) {
     studio_status(s, "Save an object as a Prefab first.");
     return;
   }
   char full[1200];
   if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
-                   s->last_prefab_path) >= (int)sizeof(full))
+                   s->edit->last_prefab_path) >= (int)sizeof(full))
     return;
   StudioPrefab pf = {0};
   if (!studio_prefab_load(&pf, full)) {
@@ -1436,7 +1438,7 @@ void editor_place_last_prefab(Studio *s) {
     StudioPrefabRef *ref = &s->prefab_refs[s->prefab_ref_count++];
     ref->node_id = node.id;
     ref->override_mask = 0;
-    SDL_strlcpy(ref->prefab_path, s->last_prefab_path,
+    SDL_strlcpy(ref->prefab_path, s->edit->last_prefab_path,
                 sizeof(ref->prefab_path));
   }
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
@@ -1640,7 +1642,7 @@ void editor_update_cursor(Studio *s) {
   if (!s || !s->window)
     return;
   int split = s->drag_split;
-  if (!split && s->shell_menu == 0 && s->pending == PENDING_NONE &&
+  if (!split && s->shell_menu == 0 && s->edit->pending == PENDING_NONE &&
       !s->gizmo.active && !s->pan && s->drag_asset < 0 && s->field < 0 &&
       !s->box_selecting && !s->app.dragging) {
     split = studio_splitter_hit(s, s->mouse);
@@ -1658,9 +1660,9 @@ void editor_update_cursor(Studio *s) {
 }
 
 bool editor_save_layout_cfg(Studio *s) {
-  if (!s || !s->layout_cfg_path[0])
+  if (!s || !s->edit->layout_cfg_path[0])
     return true;
-  if (studio_layout_save(s, s->layout_cfg_path))
+  if (studio_layout_save(s, s->edit->layout_cfg_path))
     return true;
   studio_status(s, "Failed to save layout. Previous layout file kept.");
   return false;

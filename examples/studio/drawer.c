@@ -256,11 +256,11 @@ float bottom_panel_header(Studio *s, float y, float w) {
 }
 
 static bool folder_is_visible_in_tree(const Studio *s, int idx) {
-  int p = s->folders[idx].parent;
-  while (p >= 0 && p < s->folder_count) {
-    if (s->folders[p].collapsed)
+  int p = s->edit->folders[idx].parent;
+  while (p >= 0 && p < s->edit->folder_count) {
+    if (s->edit->folders[p].collapsed)
       return false;
-    p = s->folders[p].parent;
+    p = s->edit->folders[p].parent;
   }
   return true;
 }
@@ -317,7 +317,7 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
   int vis_ids[STUDIO_FOLDERS_MAX + 1];
   int vis_n = 0;
   vis_ids[vis_n++] = -1; /* All Folders */
-  for (int i = 0; i < s->folder_count; ++i)
+  for (int i = 0; i < s->edit->folder_count; ++i)
     if (folder_is_visible_in_tree(s, i))
       vis_ids[vis_n++] = i;
 
@@ -326,26 +326,26 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
   const float tree_h = fmaxf(row_h, (top + body_h) - tree_top - 2.0f);
   const int max_rows = SDL_max(1, (int)(tree_h / row_h));
   const int max_scroll = SDL_max(0, vis_n - max_rows);
-  s->folder_scroll = SDL_clamp(s->folder_scroll, 0, max_scroll);
+  s->edit->folder_scroll = SDL_clamp(s->edit->folder_scroll, 0, max_scroll);
 
   if (max_scroll > 0) {
     studio_ui_ui_button(s, studio_ui_area(nav_w - 40.0f, hdr_y, 16.0f, 15.0f),
                         FOLDER_SCROLL, -1, ARROW_UP, NULL, false,
-                        s->folder_scroll <= 0, BTN_DEFAULT);
+                        s->edit->folder_scroll <= 0, BTN_DEFAULT);
     studio_ui_ui_button(s, studio_ui_area(nav_w - 22.0f, hdr_y, 16.0f, 15.0f),
                         FOLDER_SCROLL, 1, ARROW_DOWN, NULL, false,
-                        s->folder_scroll >= max_scroll, BTN_DEFAULT);
+                        s->edit->folder_scroll >= max_scroll, BTN_DEFAULT);
   }
 
   const bool asset_mode = !s->show_log && s->filter < 3;
-  for (int r = 0; r < max_rows && r + s->folder_scroll < vis_n; ++r) {
-    const int fid = vis_ids[r + s->folder_scroll];
+  for (int r = 0; r < max_rows && r + s->edit->folder_scroll < vis_n; ++r) {
+    const int fid = vis_ids[r + s->edit->folder_scroll];
     const float ry = tree_top + (float)r * row_h;
     const MtRect item = studio_ui_area(6.0f, ry, nav_w - 12.0f, row_h - 1.0f);
     const bool selected =
-        asset_mode &&
-        (fid < 0 ? s->asset_folder[0] == '\0'
-                 : SDL_strcmp(s->asset_folder, s->folders[fid].path) == 0);
+        asset_mode && (fid < 0 ? s->asset_folder[0] == '\0'
+                               : SDL_strcmp(s->asset_folder,
+                                            s->edit->folders[fid].path) == 0);
     if (fid < 0) {
       const bool hov = studio_ui_hot(s, item, FOLDER_SELECT, fid);
       if (selected) {
@@ -362,7 +362,7 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
                          selected ? th->text_primary : th->text_secondary,
                          "All Folders", item.width - 12.0f);
     } else {
-      const StudioFolder *f = &s->folders[fid];
+      const StudioFolder *f = &s->edit->folders[fid];
       const float indent = (float)SDL_min(f->depth, 3) * 12.0f;
       float tx = item.x + 6.0f + indent;
       MtRect tog = studio_ui_area(0.0f, 0.0f, 0.0f, 0.0f);

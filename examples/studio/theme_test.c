@@ -69,11 +69,9 @@ static bool check_inspector_anim_counts(Studio *s) {
   if (s->app.selected >= s->app.scene.count)
     return false;
   const uint64_t node_id = s->app.scene.nodes[s->app.selected].id;
-  StudioAnimBank *saved_bank =
-      (StudioAnimBank *)SDL_malloc(sizeof(*saved_bank));
-  if (!saved_bank)
+  StudioAnimBank saved_bank = {0};
+  if (!studio_anim_bank_copy(&saved_bank, &s->anim_bank))
     return false;
-  *saved_bank = s->anim_bank;
   const MtEditorTimeline saved_tl = s->timeline;
   const int saved_anim_sel = s->anim_selected;
   const bool saved_collapsed = s->inspector_collapsed[2];
@@ -137,12 +135,11 @@ static bool check_inspector_anim_counts(Studio *s) {
          hits_in_bounds(s) && s->ui_clipped_count == 0;
   }
 
-  s->anim_bank = *saved_bank;
+  studio_anim_bank_move(&s->anim_bank, &saved_bank);
   s->timeline = saved_tl;
   s->anim_selected = saved_anim_sel;
   s->inspector_collapsed[2] = saved_collapsed;
   s->inspector_scroll = saved_scroll;
-  SDL_free(saved_bank);
   if (!studio_draw(s) ||
       mt_renderer_present(s->renderer, clear_bg) != MT_SUCCESS)
     return false;
@@ -178,8 +175,8 @@ static bool capture_studio_png(Studio *s, const char *path) {
 }
 
 static int find_folder_index(const Studio *s, const char *path) {
-  for (int i = 0; i < s->folder_count; ++i)
-    if (SDL_strcmp(s->folders[i].path, path) == 0)
+  for (int i = 0; i < s->edit->folder_count; ++i)
+    if (SDL_strcmp(s->edit->folders[i].path, path) == 0)
       return i;
   return -1;
 }
@@ -353,7 +350,7 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     assets_idx = find_folder_index(s, "assets");
     chars_idx = find_folder_index(s, "assets/chars");
     if (s->app.scene.count != 1 || assets_idx < 0 || chars_idx < 0 ||
-        !s->folders[assets_idx].has_children)
+        !s->edit->folders[assets_idx].has_children)
       return false;
     float row_ys[8] = {0};
     int row_n = 0;
@@ -400,12 +397,12 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     return studio_test_click(s, FOLDER_TOGGLE, assets_idx);
   }
   case 4:
-    if (!s->folders[assets_idx].collapsed ||
+    if (!s->edit->folders[assets_idx].collapsed ||
         studio_test_hit(s, FOLDER_SELECT, chars_idx, NULL))
       return false;
     return studio_test_click(s, FOLDER_TOGGLE, assets_idx);
   case 5:
-    if (s->folders[assets_idx].collapsed)
+    if (s->edit->folders[assets_idx].collapsed)
       return false;
     return studio_test_click(s, FOLDER_SELECT, -1);
   case 6:
@@ -497,7 +494,7 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
       return false;
     printf("DRAWER_TEST_OK compact=%d size=%ux%u folders=%d grid_rows=%d "
            "drag_added=1 anim_btns=8 console_ok=1 clipped=%d\n",
-           compact ? 1 : 0, s->app.width, s->app.height, s->folder_count,
+           compact ? 1 : 0, s->app.width, s->app.height, s->edit->folder_count,
            grid_rows_seen, s->ui_clipped_count);
     fflush(stdout);
     return true;

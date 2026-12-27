@@ -106,7 +106,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                     "Select an object", w);
     if (!s->app.playing && s->has_project) {
       float py = content_top + 56.0f;
-      if (s->last_prefab_path[0] &&
+      if (s->edit->last_prefab_path[0] &&
           insp_fits(py, 26.0f, content_top, content_bottom)) {
         studio_ui_button(s, studio_ui_area(x, py, w, 26.0f), PREFAB_PLACE, 0,
                          -1, "+ Prefab", false);

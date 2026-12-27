@@ -66,7 +66,14 @@ bool studio_check_layers(Studio *s, int step, const char *proj_dir,
           s->layers[2].order != 2 || s->layers[2].locked ||
           s->layers[2].visible || SDL_strcmp(s->layers[2].name, "Efekt") != 0)
         return false;
-      printf("layers_reload_ok count=1000 order=0,1,2 locks=1,0,0 vis=1,1,0\n");
+      uint64_t found[16] = {0};
+      if (s->node_meta_count != 1000 ||
+          studio_search_nodes(s, "777", "patron", found, 16) != 1 ||
+          found[0] != 777 || !studio_node_layer_locked(s, 1) ||
+          studio_node_layer_locked(s, 2))
+        return false;
+      printf("layers_reload_ok count=1000 order=0,1,2 locks=1,0,0 vis=1,1,0 "
+             "meta=1000\n");
       fflush(stdout);
     }
     return true;

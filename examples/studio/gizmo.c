@@ -402,9 +402,9 @@ void studio_gizmo_update_hover(Studio *s) {
     s->gizmo.hover = s->gizmo.handle;
     return;
   }
-  if (s->shell_menu != 0 || s->pending != PENDING_NONE || s->drag_split != 0 ||
-      s->pan || s->drag_asset >= 0 || s->field >= 0 || s->app.playing ||
-      s->hide_gizmo || s->app.tool != MT_ETOOL_SELECT) {
+  if (s->shell_menu != 0 || s->edit->pending != PENDING_NONE ||
+      s->drag_split != 0 || s->pan || s->drag_asset >= 0 || s->field >= 0 ||
+      s->app.playing || s->hide_gizmo || s->app.tool != MT_ETOOL_SELECT) {
     s->gizmo.hover = STUDIO_GIZMO_HANDLE_NONE;
     return;
   }

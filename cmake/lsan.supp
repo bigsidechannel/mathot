@@ -14,3 +14,4 @@ leak:libdbus-1.so
 # 2) Wayland istemci tarafı pencere dekorasyonu (SDL3 -> libdecor-gtk ->
 #    GTK3 -> Pango -> fontconfig): süreç ömrü boyunca tutulan yazı tipi önbelleği.
 leak:libfontconfig.so
+leak:libdecor-gtk.so

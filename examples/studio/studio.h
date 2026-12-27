@@ -14,8 +14,7 @@ enum {
   STUDIO_TICK_NS = 16666667,
   STUDIO_MAX_TICKS = 6,
   STUDIO_RULES_MAX = 32,
-  STUDIO_ANIM_CLIPS_MAX = 16,
-  STUDIO_ANIM_CLIP_MAX_FRAMES = 16,
+
   STUDIO_ATLAS_MAX = 16,
   STUDIO_ATLAS_MAX_FRAMES = 256,
   STUDIO_FOLDERS_MAX = 32,
@@ -41,7 +40,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -64,19 +63,19 @@ typedef struct {
 
 /** @brief Nesne kimliğine bağlı 2D sprite animasyon klibi. */
 typedef struct {
-  uint64_t node_id; /**< Klibin bağlı olduğu sahne nesnesi kimliği. */
-  MtAnimMode mode;  /**< Tek seferlik veya döngüsel oynatma kipi. */
-  size_t count;     /**< Etkin kare sayısı (0 = boş klip). */
-  MtAnimFrame
-      frames[STUDIO_ANIM_CLIP_MAX_FRAMES]; /**< Motor zamanlama kareleri. */
-  StudioAnimFrameSource
-      sources[STUDIO_ANIM_CLIP_MAX_FRAMES]; /**< Kare kaynakları. */
+  uint64_t node_id;    /**< Klibin bağlı olduğu sahne nesnesi kimliği. */
+  MtAnimMode mode;     /**< Tek seferlik veya döngüsel oynatma kipi. */
+  size_t count;        /**< Etkin kare sayısı (0 = boş klip). */
+  size_t capacity;     /**< Ayrılmış kare kapasitesi. */
+  MtAnimFrame *frames; /**< Motor zamanlama kareleri. */
+  StudioAnimFrameSource *sources; /**< Kare kaynakları. */
 } StudioAnimClip;
 
 /** @brief Sahnedeki nesneye bağlı animasyon klipleri koleksiyonu. */
 typedef struct {
-  StudioAnimClip clips[STUDIO_ANIM_CLIPS_MAX]; /**< Klip dizisi. */
-  int count;                                   /**< Etkin klip sayısı. */
+  StudioAnimClip *clips; /**< Dinamik klip dizisi. */
+  int count;             /**< Etkin klip sayısı. */
+  int capacity;          /**< Ayrılmış klip kapasitesi. */
 } StudioAnimBank;
 
 /** @brief Oynatma önizlemesi ve bağımsız oyuncu için klip çalışma durumu. */
@@ -363,11 +362,25 @@ struct StudioEditData {
   SceneEffects play_backup_fx;
   MtEditorTimeline play_backup_timeline;
   StudioAnimBank play_backup_anim_bank;
+  PendingAction pending;
+  char pending_path[1024];
+  char pending_name[MT_PROJECT_NAME_MAX];
+  int save_fail_commit, save_fail_rollback;
+  uint64_t saved_hash;
+  bool has_recovery, recovery_banner_drawn;
+  char layout_cfg_path[1024];
+  char export_out_dir[1024];
+  char export_base_override[1024];
+  char last_prefab_path[MT_SCENE_ASSET_PATH_MAX];
+  StudioFolder folders[STUDIO_FOLDERS_MAX];
+  int folder_count;
+  int folder_scroll;
 };
 #endif
 
 typedef struct Studio {
   void (*before_scene_switch)(struct Studio *s);
+  void (*refresh_folders)(struct Studio *s);
   StudioEditData *edit; /**< Yalnız editörde ayrılır, oyuncuda NULL. */
   MtEditorApp app;
   MtRenderer *renderer;
@@ -375,13 +388,8 @@ typedef struct Studio {
   MtEditorLayout layout;
   MtVec2 mouse, grab;
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
-  bool has_project, quit_now, has_recovery;
-  int save_fail_commit, save_fail_rollback;
-  uint64_t saved_hash;
+  bool has_project, quit_now;
   uint64_t tick_remainder_ns;
-  PendingAction pending;
-  char pending_path[1024];
-  char pending_name[MT_PROJECT_NAME_MAX];
   MtEditorProject project;
   char project_dir[1024];
   char scene_path[1024];
@@ -392,9 +400,6 @@ typedef struct Studio {
   char asset_filter[64];
   bool searching_assets;
   char asset_folder[MT_SCENE_ASSET_PATH_MAX];
-  StudioFolder folders[STUDIO_FOLDERS_MAX];
-  int folder_count;
-  int folder_scroll;
   int drawer_grid_cols;
   int anim_scroll;
   MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
@@ -412,8 +417,9 @@ typedef struct Studio {
 
   MtEditorTimeline timeline;
   StudioAnimBank anim_bank;
-  StudioAnimRuntime anim_runtime[STUDIO_ANIM_CLIPS_MAX];
+  StudioAnimRuntime *anim_runtime;
   int anim_runtime_count;
+  int anim_runtime_capacity;
   uint64_t anim_min_node_id;
   uint64_t anim_max_node_id;
   uint64_t anim_preview_node_id;
@@ -441,11 +447,8 @@ typedef struct Studio {
   SDL_Cursor *cursor_ew;
   SDL_Cursor *cursor_ns;
   int active_cursor;
-  char layout_cfg_path[1024];
-  char export_out_dir[1024];
-  char export_base_override[1024];
   MtRect focus_rect;
-  bool focus_visible, non_color_error_drawn, recovery_banner_drawn;
+  bool focus_visible, non_color_error_drawn;
   bool show_perf_hud, perf_hud_drawn;
   float perf_frame_ms;
   bool rule_trace_enabled, rule_trace_drawn;
@@ -479,7 +482,6 @@ typedef struct Studio {
   StudioPrefabRef *prefab_refs;
   size_t prefab_refs_capacity;
   int prefab_ref_count;
-  char last_prefab_path[MT_SCENE_ASSET_PATH_MAX];
   StudioLayer *layers;
   size_t layers_capacity;
   int layer_count;
@@ -512,6 +514,10 @@ void studio_reload_assets(Studio *s);
  * @param s Aktif stüdyo durumu.
  */
 void studio_refresh_folders(Studio *s);
+void studio_fill_folders(Studio *s, StudioFolder *out, int max_out,
+                         int *out_count);
+bool studio_runtime_start_play(Studio *s);
+void studio_runtime_shutdown(Studio *s);
 /**
  * @brief Bir varlık göreli yolunun verilen klasör (veya alt klasörleri)
  *        içinde olup olmadığını sınar.
@@ -604,6 +610,10 @@ bool studio_anim_frame_id_valid(const char *frame_id);
  * @param bank Temizlenecek klip koleksiyonu.
  */
 void studio_anim_bank_clear(StudioAnimBank *bank);
+void studio_anim_bank_free(StudioAnimBank *bank);
+bool studio_anim_bank_copy(StudioAnimBank *dst, const StudioAnimBank *src);
+void studio_anim_bank_move(StudioAnimBank *dst, StudioAnimBank *src);
+void studio_anim_runtime_free(Studio *s);
 /**
  * @brief Verilen nesne kimliğine bağlı klibi değiştirilebilir olarak arar.
  * @param bank Aranacak klip koleksiyonu.

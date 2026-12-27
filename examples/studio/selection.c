@@ -553,6 +553,7 @@ int studio_layers_load(Studio *s, const char *scene_path) {
       return -1;
     s->layer_count = 0;
     s->locked_count = 0;
+    s->node_meta_count = 0;
     return 0;
   }
   char hdr[32] = {0};
@@ -599,37 +600,77 @@ int studio_layers_load(Studio *s, const char *scene_path) {
   uint64_t *next_locked = NULL;
   size_t capacity = 0;
   int next_locked_count = 0;
-  char line[128];
+  StudioNodeMeta *next_meta = NULL;
+  size_t meta_cap = 0;
+  int next_meta_count = 0;
+  char line[160];
   while (fgets(line, sizeof(line), fp)) {
     if (line[0] == '\n' || line[0] == '\r' || line[0] == '\0')
       continue;
-    if (SDL_strncmp(line, "locked=", 7) != 0) {
+    if (SDL_strncmp(line, "locked=", 7) == 0) {
+      char *end = NULL;
+      const unsigned long long id = SDL_strtoull(line + 7, &end, 10);
+      if (id == 0 || end == line + 7 ||
+          (*end != '\n' && *end != '\r' && *end != '\0')) {
+        SDL_free(next_meta);
+        SDL_free(next_locked);
+        SDL_free(next_layers);
+        fclose(fp);
+        return -1;
+      }
+      if (!studio_reserve_ids(&next_locked, &capacity,
+                              (size_t)next_locked_count + 1)) {
+        SDL_free(next_meta);
+        SDL_free(next_locked);
+        SDL_free(next_layers);
+        fclose(fp);
+        return -1;
+      }
+      next_locked[next_locked_count++] = (uint64_t)id;
+    } else if (SDL_strncmp(line, "meta|", 5) == 0) {
+      unsigned long long nid = 0;
+      int li = -1;
+      int off = 0;
+      if (sscanf(line, "meta|%llu|%d|%n", &nid, &li, &off) != 2 || !off ||
+          nid == 0 || strcspn(line + off, "\r\n") >= sizeof(next_meta[0].tag)) {
+        SDL_free(next_meta);
+        SDL_free(next_locked);
+        SDL_free(next_layers);
+        fclose(fp);
+        return -1;
+      }
+      if ((size_t)next_meta_count == meta_cap) {
+        meta_cap = meta_cap ? meta_cap * 2 : 16;
+        StudioNodeMeta *more =
+            meta_cap <= SIZE_MAX / sizeof(*more)
+                ? SDL_realloc(next_meta, meta_cap * sizeof(*more))
+                : NULL;
+        if (!more) {
+          SDL_free(next_meta);
+          SDL_free(next_locked);
+          SDL_free(next_layers);
+          fclose(fp);
+          return -1;
+        }
+        next_meta = more;
+      }
+      StudioNodeMeta *m = &next_meta[next_meta_count++];
+      *m = (StudioNodeMeta){.node_id = (uint64_t)nid, .layer_index = li};
+      line[off + strcspn(line + off, "\r\n")] = 0;
+      SDL_strlcpy(m->tag, line + off, sizeof(m->tag));
+    } else {
+      SDL_free(next_meta);
       SDL_free(next_locked);
       SDL_free(next_layers);
       fclose(fp);
       return -1;
     }
-    char *end = NULL;
-    const unsigned long long id = SDL_strtoull(line + 7, &end, 10);
-    if (id == 0 || end == line + 7 ||
-        (*end != '\n' && *end != '\r' && *end != '\0')) {
-      SDL_free(next_locked);
-      SDL_free(next_layers);
-      fclose(fp);
-      return -1;
-    }
-    if (!studio_reserve_ids(&next_locked, &capacity,
-                            (size_t)next_locked_count + 1)) {
-      SDL_free(next_locked);
-      SDL_free(next_layers);
-      fclose(fp);
-      return -1;
-    }
-    next_locked[next_locked_count++] = (uint64_t)id;
   }
   if (ferror(fp) || !studio_reserve_layers(s, (size_t)count) ||
       !studio_reserve_ids(&s->locked_ids, &s->locked_ids_capacity,
-                          (size_t)next_locked_count)) {
+                          (size_t)next_locked_count) ||
+      !studio_reserve_meta(s, (size_t)next_meta_count)) {
+    SDL_free(next_meta);
     SDL_free(next_layers);
     SDL_free(next_locked);
     fclose(fp);
@@ -644,6 +685,10 @@ int studio_layers_load(Studio *s, const char *scene_path) {
   for (int i = 0; i < next_locked_count; ++i)
     studio_set_locked(s, next_locked[i], true);
   SDL_free(next_locked);
+  s->node_meta_count = next_meta_count;
+  for (int i = 0; i < next_meta_count; ++i)
+    s->node_meta[i] = next_meta[i];
+  SDL_free(next_meta);
   return 1;
 }
 

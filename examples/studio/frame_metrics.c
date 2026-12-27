@@ -202,9 +202,8 @@ bool studio_run_frame_perf(Studio *s, bool (*draw_editor)(Studio *),
   s->app.camera = (MtCamera2){.zoom = s->home_zoom};
 
   if (play_mode && !s->app.playing) {
-    if (mt_editor_app_command(&s->app, MT_ECMD_TOGGLE_PLAY) != MT_SUCCESS)
+    if (!studio_runtime_start_play(s))
       return false;
-    studio_anim_runtime_start(s);
   }
   const MtColor clear_bg =
       (is_player || play_mode)
