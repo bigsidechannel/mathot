@@ -414,4 +414,168 @@ MtColor studio_light2d_normal_shade(MtColor albedo, MtVec3 normal_ts,
                                     MtColor light_color, float intensity,
                                     const StudioSpriteMaterial *mat);
 
+/* =========================================================================
+ * Stage 15: Visual State Machines (FSM), Timers & Save/Load Slots (.fsm)
+ * ========================================================================= */
+
+typedef struct {
+  char from_state[32];
+  char event_name[32];
+  char to_state[32];
+} StudioFsmTransition;
+
+typedef struct {
+  uint32_t node_id;
+  char initial_state[32];
+  char current_state[32];
+  StudioFsmTransition transitions[16];
+  int transition_count;
+} StudioNodeFsm;
+
+typedef struct {
+  StudioNodeFsm *items;
+  int count;
+  int capacity;
+} StudioFsmBank;
+
+typedef struct {
+  char name[32];
+  float duration;
+  float elapsed;
+  bool repeat;
+  bool active;
+  int fired_count;
+} StudioTimerItem;
+
+typedef struct {
+  StudioTimerItem items[32];
+  int count;
+} StudioTimerBank;
+
+typedef struct {
+  char key[32];
+  char value[64];
+} StudioSaveVar;
+
+typedef struct {
+  char scene_name[64];
+  MtVec2 player_pos;
+  StudioSaveVar vars[32];
+  int var_count;
+} StudioSaveSlot;
+
+void studio_fsm_init(StudioFsmBank *b);
+void studio_fsm_clear(StudioFsmBank *b);
+void studio_fsm_free(StudioFsmBank *b);
+int studio_fsm_get_or_add(StudioFsmBank *b, uint32_t node_id,
+                          const char *initial_state);
+bool studio_fsm_add_transition(StudioFsmBank *b, uint32_t node_id,
+                               const char *from_state, const char *event_name,
+                               const char *to_state);
+bool studio_fsm_trigger(StudioFsmBank *b, uint32_t node_id,
+                        const char *event_name);
+const char *studio_fsm_state(const StudioFsmBank *b, uint32_t node_id);
+uint64_t studio_fsm_hash(const StudioFsmBank *b, uint64_t seed);
+bool studio_fsm_save(const StudioFsmBank *b, const char *scene_path);
+int studio_fsm_load(StudioFsmBank *b, const char *scene_path);
+
+void studio_timers_init(StudioTimerBank *tb);
+int studio_timers_start(StudioTimerBank *tb, const char *name, float duration,
+                        bool repeat);
+int studio_timers_step(StudioTimerBank *tb, float dt);
+int studio_timers_fired(const StudioTimerBank *tb, const char *name);
+
+void studio_save_slot_init(StudioSaveSlot *slot);
+bool studio_save_slot_set(StudioSaveSlot *slot, const char *key,
+                          const char *value);
+const char *studio_save_slot_get(const StudioSaveSlot *slot, const char *key);
+bool studio_save_slot_write(const StudioSaveSlot *slot, const char *file_path);
+int studio_save_slot_read(StudioSaveSlot *slot, const char *file_path);
+
+/* =========================================================================
+ * Stage 16: 2D A* Pathfinding, Animation Event Markers & 2D Skeleton FK
+ * ========================================================================= */
+
+typedef struct {
+  int x;
+  int y;
+} StudioGridCell;
+
+typedef struct {
+  uint32_t time_ms;
+  char event_name[32];
+  char payload[64];
+} StudioAnimEvent;
+
+typedef struct {
+  StudioAnimEvent items[32];
+  int count;
+} StudioAnimEventTrack;
+
+typedef struct {
+  char name[32];
+  int parent_index; /* -1 = root */
+  MtVec2 local_pos;
+  float local_rot_rad;
+  float length;
+  MtVec2 world_pos;
+  MtVec2 world_tip;
+  float world_rot_rad;
+} StudioBone2D;
+
+typedef struct {
+  StudioBone2D bones[32];
+  int count;
+} StudioSkeleton2D;
+
+int studio_nav2d_find_path(const uint8_t *blocked, int w, int h,
+                           StudioGridCell start, StudioGridCell goal,
+                           StudioGridCell *out_path, int max_steps);
+bool studio_anim_events_add(StudioAnimEventTrack *tr, uint32_t time_ms,
+                            const char *event_name, const char *payload);
+int studio_anim_events_collect(const StudioAnimEventTrack *tr, uint32_t prev_ms,
+                               uint32_t curr_ms, bool looped,
+                               uint32_t duration_ms, int *out_indices,
+                               int max_out);
+void studio_skeleton2d_init(StudioSkeleton2D *sk);
+int studio_skeleton2d_add_bone(StudioSkeleton2D *sk, const char *name,
+                               int parent_idx, MtVec2 local_pos,
+                               float local_rot_rad, float length);
+void studio_skeleton2d_solve_fk(StudioSkeleton2D *sk, MtVec2 root_pos,
+                                float root_rot_rad);
+
+/* =========================================================================
+ * Stage 17: C23 Hot-Reload Module Loader & SDK Bridge
+ * ========================================================================= */
+
+enum { STUDIO_HOT_ABI_V1 = 1 };
+
+typedef struct {
+  int abi_version;
+  bool (*on_init)(void *user_ctx);
+  void (*on_step)(void *user_ctx, float dt);
+  size_t (*on_save_state)(void *user_ctx, void *buf, size_t cap);
+  bool (*on_restore_state)(void *user_ctx, const void *buf, size_t len);
+} StudioHotModuleApi;
+
+typedef struct {
+  char module_path[512];
+  void *dl_handle;
+  StudioHotModuleApi api;
+  int64_t last_mtime_ns;
+  uint32_t reload_generation;
+  bool loaded;
+} StudioHotModule;
+
+void studio_hot_module_init(StudioHotModule *hm);
+void studio_hot_module_unload(StudioHotModule *hm);
+bool studio_hot_module_bind_api(StudioHotModule *hm,
+                                const StudioHotModuleApi *api, void *user_ctx);
+bool studio_hot_module_hot_swap(StudioHotModule *hm,
+                                const StudioHotModuleApi *next_api,
+                                void *user_ctx);
+bool studio_hot_module_load_so(StudioHotModule *hm, const char *so_path,
+                               void *user_ctx);
+bool studio_hot_module_needs_reload(const StudioHotModule *hm);
+
 #endif

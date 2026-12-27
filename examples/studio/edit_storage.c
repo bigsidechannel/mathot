@@ -98,6 +98,9 @@ bool studio_edit_init(Studio *s) {
   studio_audio_mixer_init(&s->audio_mixer);
   studio_camera2d_init(&s->camera2d);
   studio_particles_init(&s->particle_bank, 256);
+  studio_fsm_init(&s->fsm_bank);
+  studio_timers_init(&s->timer_bank);
+  studio_hot_module_init(&s->hot_module);
   s->before_scene_switch = backup_edit_scene;
   s->refresh_folders = refresh_edit_folders;
   s->edit->tile_hist = SDL_calloc(32, sizeof *s->edit->tile_hist);

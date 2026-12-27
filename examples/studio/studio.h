@@ -686,6 +686,9 @@ typedef struct Studio {
   StudioAudioMixer audio_mixer;
   StudioCamera2D camera2d;
   StudioParticleBank particle_bank;
+  StudioFsmBank fsm_bank;
+  StudioTimerBank timer_bank;
+  StudioHotModule hot_module;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;

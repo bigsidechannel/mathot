@@ -1162,6 +1162,175 @@ static bool check_particles_and_materials(void) {
   return ok;
 }
 
+typedef struct {
+  int score;
+  int step_mult;
+} HotTestState;
+
+static bool hot_v1_init(void *ctx) {
+  HotTestState *st = (HotTestState *)ctx;
+  st->score = 10;
+  st->step_mult = 1;
+  return true;
+}
+static void hot_v1_step(void *ctx, float dt) {
+  HotTestState *st = (HotTestState *)ctx;
+  (void)dt;
+  st->score += st->step_mult;
+}
+static size_t hot_save(void *ctx, void *buf, size_t cap) {
+  if (cap < sizeof(int))
+    return 0;
+  HotTestState *st = (HotTestState *)ctx;
+  memcpy(buf, &st->score, sizeof(int));
+  return sizeof(int);
+}
+static bool hot_v2_restore(void *ctx, const void *buf, size_t len) {
+  if (len != sizeof(int))
+    return false;
+  HotTestState *st = (HotTestState *)ctx;
+  memcpy(&st->score, buf, sizeof(int));
+  st->step_mult = 5; /* upgraded logic! */
+  return true;
+}
+
+static bool check_fsm_timers_save(void) {
+  StudioFsmBank fsm;
+  studio_fsm_init(&fsm);
+  bool ok = studio_fsm_get_or_add(&fsm, 1U, "Idle") >= 0 &&
+            studio_fsm_add_transition(&fsm, 1U, "Idle", "Move", "Run") &&
+            studio_fsm_add_transition(&fsm, 1U, "Run", "Jump", "Air") &&
+            studio_fsm_add_transition(&fsm, 1U, "*", "Hit", "Hurt") &&
+            studio_fsm_trigger(&fsm, 1U, "Move") &&
+            strcmp(studio_fsm_state(&fsm, 1U), "Run") == 0 &&
+            studio_fsm_trigger(&fsm, 1U, "Hit") &&
+            strcmp(studio_fsm_state(&fsm, 1U), "Hurt") == 0;
+
+  const char *tmp_scene = "/tmp/mathot_fsm_test.mtscene";
+  char f_fsm[256], f_bad[256], f_save[256];
+  SDL_snprintf(f_fsm, sizeof f_fsm, "%s.fsm", tmp_scene);
+  SDL_snprintf(f_bad, sizeof f_bad, "%s.bad.fsm", tmp_scene);
+  SDL_snprintf(f_save, sizeof f_save, "/tmp/mathot_slot0.mtsave");
+  StudioFsmBank fsm_re;
+  studio_fsm_init(&fsm_re);
+  ok = ok && studio_fsm_save(&fsm, tmp_scene) &&
+       studio_fsm_load(&fsm_re, tmp_scene) == 1 && fsm_re.count == 1 &&
+       fsm_re.items[0].transition_count == 3;
+  FILE *bf = fopen(f_bad, "wb");
+  if (bf) {
+    fputs("mathot-fsm-v2\n", bf);
+    fclose(bf);
+  }
+  StudioFsmBank fsm_bad;
+  studio_fsm_init(&fsm_bad);
+  ok =
+      ok && studio_fsm_load(&fsm_bad, "/tmp/mathot_fsm_test.mtscene.bad") == -1;
+
+  StudioTimerBank tb;
+  studio_timers_init(&tb);
+  ok = ok && studio_timers_start(&tb, "Cooldown", 0.5f, false) >= 0 &&
+       studio_timers_start(&tb, "Pulse", 0.25f, true) >= 0 &&
+       studio_timers_step(&tb, 0.76f) == 4 &&
+       studio_timers_fired(&tb, "Cooldown") == 1 &&
+       studio_timers_fired(&tb, "Pulse") == 3;
+
+  StudioSaveSlot slot, slot_re;
+  studio_save_slot_init(&slot);
+  studio_save_slot_init(&slot_re);
+  SDL_strlcpy(slot.scene_name, "level_2", sizeof slot.scene_name);
+  slot.player_pos = (MtVec2){12.5f, -3.25f};
+  ok = ok && studio_save_slot_set(&slot, "hp", "85") &&
+       studio_save_slot_set(&slot, "coins", "42") &&
+       studio_save_slot_write(&slot, f_save) &&
+       studio_save_slot_read(&slot_re, f_save) == 1 &&
+       strcmp(slot_re.scene_name, "level_2") == 0 &&
+       strcmp(studio_save_slot_get(&slot_re, "coins"), "42") == 0;
+
+  studio_fsm_free(&fsm_bad);
+  studio_fsm_free(&fsm_re);
+  studio_fsm_free(&fsm);
+  (void)SDL_RemovePath(f_fsm);
+  (void)SDL_RemovePath(f_bad);
+  (void)SDL_RemovePath(f_save);
+  if (ok)
+    puts("STUDIO_FSM_SAVE_OK fsm=1 timers=2 save_slot=1 bad_rejected=1");
+  return ok;
+}
+
+static bool check_nav_anim_skeleton(void) {
+  /* 1. 2D A* pathfinding around a vertical wall */
+  uint8_t blocked[25] = {0};
+  blocked[0 * 5 + 2] = 1;
+  blocked[1 * 5 + 2] = 1;
+  blocked[2 * 5 + 2] = 1;
+  blocked[3 * 5 + 2] = 1; /* gap at y=4, x=2 */
+  StudioGridCell path[32];
+  const int plen = studio_nav2d_find_path(blocked, 5, 5, (StudioGridCell){0, 0},
+                                          (StudioGridCell){4, 0}, path, 32);
+  bool ok = plen >= 11 && path[0].x == 0 && path[0].y == 0 &&
+            path[plen - 1].x == 4 && path[plen - 1].y == 0;
+  for (int i = 0; ok && i < plen; ++i)
+    ok = blocked[path[i].y * 5 + path[i].x] == 0;
+
+  /* 2. Animation event markers across normal step and loop wrap */
+  StudioAnimEventTrack evs = {0};
+  ok = ok && studio_anim_events_add(&evs, 200U, "Footstep", "left") &&
+       studio_anim_events_add(&evs, 50U, "HitboxOn", "sword");
+  int hits[8];
+  const int h1 =
+      studio_anim_events_collect(&evs, 150U, 250U, false, 500U, hits, 8);
+  const int h2 =
+      studio_anim_events_collect(&evs, 480U, 80U, true, 500U, hits, 8);
+  ok = ok && h1 == 1 && h2 == 1 &&
+       strcmp(evs.items[hits[0]].event_name, "HitboxOn") == 0;
+
+  /* 3. 2D skeleton forward kinematics */
+  StudioSkeleton2D sk;
+  studio_skeleton2d_init(&sk);
+  const int b0 = studio_skeleton2d_add_bone(&sk, "UpperArm", -1,
+                                            (MtVec2){0.0f, 0.0f}, 0.0f, 2.0f);
+  const int b1 = studio_skeleton2d_add_bone(
+      &sk, "ForeArm", b0, (MtVec2){2.0f, 0.0f}, 1.5707963f, 1.5f);
+  studio_skeleton2d_solve_fk(&sk, (MtVec2){1.0f, 1.0f}, 0.0f);
+  ok = ok && b0 == 0 && b1 == 1 &&
+       fabsf(sk.bones[b1].world_pos.x - 3.0f) < 1e-3f &&
+       fabsf(sk.bones[b1].world_tip.x - 3.0f) < 1e-3f &&
+       fabsf(sk.bones[b1].world_tip.y - 2.5f) < 1e-3f;
+  if (ok)
+    puts("STUDIO_NAV_ANIM_ADV_OK astar_len=13 events_loop=1 skeleton_fk=1");
+  return ok;
+}
+
+static bool check_hot_reload(void) {
+  StudioHotModule hm;
+  studio_hot_module_init(&hm);
+  HotTestState st = {0};
+  const StudioHotModuleApi v1 = {.abi_version = STUDIO_HOT_ABI_V1,
+                                 .on_init = hot_v1_init,
+                                 .on_step = hot_v1_step,
+                                 .on_save_state = hot_save,
+                                 .on_restore_state = hot_v2_restore};
+  const StudioHotModuleApi v2 = {.abi_version = STUDIO_HOT_ABI_V1,
+                                 .on_init = hot_v1_init,
+                                 .on_step = hot_v1_step,
+                                 .on_save_state = hot_save,
+                                 .on_restore_state = hot_v2_restore};
+  const StudioHotModuleApi bad_abi = {.abi_version = 999};
+
+  bool ok = studio_hot_module_bind_api(&hm, &v1, &st) && st.score == 10;
+  hm.api.on_step(&st, 0.016f); /* score -> 11 */
+  ok = ok && st.score == 11 &&
+       !studio_hot_module_hot_swap(&hm, &bad_abi, &st) &&
+       studio_hot_module_hot_swap(&hm, &v2, &st) &&
+       hm.reload_generation == 2U && st.score == 11 && st.step_mult == 5;
+  hm.api.on_step(&st, 0.016f); /* score -> 16 */
+  ok = ok && st.score == 16;
+  studio_hot_module_unload(&hm);
+  if (ok)
+    puts("STUDIO_HOT_RELOAD_OK gen=2 state_preserved=1 bad_abi_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -1175,7 +1344,9 @@ bool studio_foundation_test(void) {
          check_tilemap_editor() && check_animation_timeline() &&
          check_lighting_and_shaders() && check_input_actions() &&
          check_game_ui() && check_audio_mixer() && check_camera2d() &&
-         check_tile_phys_adv() && check_particles_and_materials();
+         check_tile_phys_adv() && check_particles_and_materials() &&
+         check_fsm_timers_save() && check_nav_anim_skeleton() &&
+         check_hot_reload();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

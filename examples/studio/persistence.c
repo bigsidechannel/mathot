@@ -101,6 +101,7 @@ uint64_t studio_edit_hash(const Studio *s) {
   h = studio_audio_mixer_hash(&s->audio_mixer, h);
   h = studio_camera2d_hash(&s->camera2d, h);
   h = studio_particles_hash(&s->particle_bank, h);
+  h = studio_fsm_hash(&s->fsm_bank, h);
   h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
   h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
   h = hash_bytes(h, &s->fx.hud_v, sizeof(s->fx.hud_v));
