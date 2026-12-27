@@ -1,0 +1,246 @@
+#include "engine_systems.h"
+
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <string.h>
+
+void studio_asset_reg_init(StudioAssetRegistry *reg) {
+  if (!reg)
+    return;
+  memset(reg, 0, sizeof *reg);
+  reg->next_id = 1001ULL;
+}
+
+void studio_asset_reg_free(StudioAssetRegistry *reg) {
+  if (!reg)
+    return;
+  SDL_free(reg->items);
+  memset(reg, 0, sizeof *reg);
+}
+
+int studio_asset_reg_find_id(const StudioAssetRegistry *reg,
+                             uint64_t asset_id) {
+  if (!reg || asset_id == 0ULL)
+    return -1;
+  for (int i = 0; i < reg->count; ++i) {
+    if (reg->items[i].asset_id == asset_id)
+      return i;
+  }
+  return -1;
+}
+
+int studio_asset_reg_find_path(const StudioAssetRegistry *reg,
+                               const char *rel_path) {
+  if (!reg || !rel_path || !rel_path[0])
+    return -1;
+  for (int i = 0; i < reg->count; ++i) {
+    if (strcmp(reg->items[i].rel_path, rel_path) == 0)
+      return i;
+  }
+  return -1;
+}
+
+uint64_t studio_asset_reg_register(StudioAssetRegistry *reg,
+                                   const char *rel_path, StudioAssetKind kind,
+                                   uint64_t content_hash, int64_t mtime_ns) {
+  if (!reg || !rel_path || !rel_path[0])
+    return 0ULL;
+  const int existing = studio_asset_reg_find_path(reg, rel_path);
+  if (existing >= 0) {
+    StudioAssetRecord *r = &reg->items[existing];
+    r->kind = kind;
+    r->content_hash = content_hash;
+    r->mtime_ns = mtime_ns;
+    r->missing = false;
+    return r->asset_id;
+  }
+  if (reg->count >= reg->capacity) {
+    int cap = reg->capacity > 0 ? reg->capacity * 2 : 16;
+    StudioAssetRecord *next =
+        SDL_realloc(reg->items, (size_t)cap * sizeof(StudioAssetRecord));
+    if (!next)
+      return 0ULL;
+    reg->items = next;
+    reg->capacity = cap;
+  }
+  if (reg->next_id == 0ULL)
+    reg->next_id = 1001ULL;
+  StudioAssetRecord *r = &reg->items[reg->count++];
+  memset(r, 0, sizeof *r);
+  r->asset_id = reg->next_id++;
+  r->kind = kind;
+  SDL_strlcpy(r->rel_path, rel_path, sizeof r->rel_path);
+  r->content_hash = content_hash;
+  r->mtime_ns = mtime_ns;
+  return r->asset_id;
+}
+
+bool studio_asset_reg_relocate(StudioAssetRegistry *reg, uint64_t asset_id,
+                               const char *new_rel_path) {
+  const int idx = studio_asset_reg_find_id(reg, asset_id);
+  if (idx < 0 || !new_rel_path || !new_rel_path[0])
+    return false;
+  SDL_strlcpy(reg->items[idx].rel_path, new_rel_path,
+              sizeof reg->items[idx].rel_path);
+  reg->items[idx].missing = false;
+  return true;
+}
+
+bool studio_asset_reg_check_reimport(StudioAssetRegistry *reg,
+                                     uint64_t asset_id, uint64_t new_hash,
+                                     int64_t new_mtime_ns) {
+  const int idx = studio_asset_reg_find_id(reg, asset_id);
+  if (idx < 0)
+    return false;
+  StudioAssetRecord *r = &reg->items[idx];
+  const bool changed =
+      (r->content_hash != new_hash || r->mtime_ns != new_mtime_ns);
+  if (changed) {
+    r->content_hash = new_hash;
+    r->mtime_ns = new_mtime_ns;
+    r->dirty_reimport = true;
+  }
+  return changed;
+}
+
+bool studio_asset_reg_save(const StudioAssetRegistry *reg,
+                           const char *meta_path) {
+  if (!reg || !meta_path || !meta_path[0])
+    return false;
+  char tmp[1120];
+  if (SDL_snprintf(tmp, sizeof tmp, "%s.tmp", meta_path) >= (int)sizeof tmp)
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  bool ok = fprintf(fp, "mathot-assets-v1\nnext=%llu\n",
+                    (unsigned long long)reg->next_id) >= 0;
+  for (int i = 0; ok && i < reg->count; ++i) {
+    const StudioAssetRecord *r = &reg->items[i];
+    ok = fprintf(fp, "asset=%llu|%d|%llu|%lld|%s\n",
+                 (unsigned long long)r->asset_id, (int)r->kind,
+                 (unsigned long long)r->content_hash, (long long)r->mtime_ns,
+                 r->rel_path) >= 0;
+  }
+  if (ok && fflush(fp) != 0)
+    ok = false;
+  if (fclose(fp) != 0)
+    ok = false;
+  if (!ok) {
+    (void)SDL_RemovePath(tmp);
+    return false;
+  }
+  if (!SDL_RenamePath(tmp, meta_path)) {
+    (void)SDL_RemovePath(tmp);
+    return false;
+  }
+  return true;
+}
+
+int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
+  if (!reg || !meta_path || !meta_path[0])
+    return -1;
+  FILE *fp = fopen(meta_path, "rb");
+  if (!fp)
+    return 0;
+  char line[512];
+  if (!fgets(line, sizeof line, fp) ||
+      strncmp(line, "mathot-assets-v1", 16) != 0 ||
+      (line[16] != '\n' && line[16] != '\r' && line[16] != '\0')) {
+    fclose(fp);
+    return -1;
+  }
+  StudioAssetRegistry parsed;
+  studio_asset_reg_init(&parsed);
+  bool ok = true;
+  while (ok && fgets(line, sizeof line, fp)) {
+    if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
+      continue;
+    char *nl = strpbrk(line, "\r\n");
+    if (nl)
+      *nl = '\0';
+    if (strncmp(line, "next=", 5) == 0) {
+      unsigned long long nxt = 0;
+      ok = sscanf(line + 5, "%llu", &nxt) == 1;
+      if (ok && nxt > parsed.next_id)
+        parsed.next_id = (uint64_t)nxt;
+    } else if (strncmp(line, "asset=", 6) == 0) {
+      unsigned long long aid = 0, chash = 0;
+      long long mt = 0;
+      int kind = 0;
+      char path[192];
+      if (sscanf(line + 6, "%llu|%d|%llu|%lld|%191[^\n]", &aid, &kind, &chash,
+                 &mt, path) != 5) {
+        ok = false;
+      } else {
+        const uint64_t got = studio_asset_reg_register(
+            &parsed, path, (StudioAssetKind)kind, (uint64_t)chash, (int64_t)mt);
+        if (got == 0ULL) {
+          ok = false;
+        } else {
+          parsed.items[parsed.count - 1].asset_id = (uint64_t)aid;
+          if ((uint64_t)aid >= parsed.next_id)
+            parsed.next_id = (uint64_t)aid + 1ULL;
+        }
+      }
+    } else {
+      ok = false;
+    }
+  }
+  fclose(fp);
+  if (!ok) {
+    studio_asset_reg_free(&parsed);
+    return -1;
+  }
+  studio_asset_reg_free(reg);
+  *reg = parsed;
+  return 1;
+}
+
+static int next_pow2(int v) {
+  int p = 16;
+  while (p < v && p < 8192)
+    p *= 2;
+  return p;
+}
+
+bool studio_atlas_pack_rects(StudioAtlasPackRect *rects, int count, int padding,
+                             int *out_atlas_w, int *out_atlas_h) {
+  if (!rects || count <= 0 || padding < 0)
+    return false;
+  int max_w = 0;
+  int area = 0;
+  for (int i = 0; i < count; ++i) {
+    if (rects[i].w <= 0 || rects[i].h <= 0)
+      return false;
+    const int rw = rects[i].w + padding;
+    const int rh = rects[i].h + padding;
+    if (rw > max_w)
+      max_w = rw;
+    area += rw * rh;
+  }
+  int target_w = next_pow2(max_w);
+  while (target_w * target_w < area && target_w < 4096)
+    target_w *= 2;
+
+  int cx = padding;
+  int cy = padding;
+  int shelf_h = 0;
+  for (int i = 0; i < count; ++i) {
+    if (cx + rects[i].w + padding > target_w) {
+      cx = padding;
+      cy += shelf_h + padding;
+      shelf_h = 0;
+    }
+    rects[i].out_x = cx;
+    rects[i].out_y = cy;
+    cx += rects[i].w + padding;
+    if (rects[i].h > shelf_h)
+      shelf_h = rects[i].h;
+  }
+  if (out_atlas_w)
+    *out_atlas_w = target_w;
+  if (out_atlas_h)
+    *out_atlas_h = next_pow2(cy + shelf_h + padding);
+  return true;
+}

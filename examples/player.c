@@ -20,6 +20,8 @@ static void player_init(Studio *s, uint32_t width, uint32_t height) {
   studio_fsm_init(&s->fsm_bank);
   studio_timers_init(&s->timer_bank);
   studio_hot_module_init(&s->hot_module);
+  studio_asset_reg_init(&s->asset_registry);
+  studio_debug_init(&s->live_debugger);
   mt_editor_scene_init(&s->app.scene);
 }
 

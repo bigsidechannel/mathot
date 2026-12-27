@@ -202,7 +202,9 @@ if(MATHOT_GRAPHICS)
       examples/studio/game_ui.c examples/studio/audio_mixer.c
       examples/studio/camera2d.c examples/studio/tile_phys_adv.c
       examples/studio/particles_mat.c examples/studio/fsm_save.c
-      examples/studio/nav_anim_adv.c examples/studio/hot_reload.c)
+      examples/studio/nav_anim_adv.c examples/studio/hot_reload.c
+      examples/studio/asset_pipeline.c examples/studio/live_debug.c
+      examples/studio/export_pak.c)
     target_link_libraries(mathot_studio_runtime PRIVATE mathot::mathot SDL3::SDL3)
     add_executable(mathot_editor_app examples/editor.c
       examples/studio/edit_storage.c examples/studio/foundation_test.c

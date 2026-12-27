@@ -8,6 +8,29 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+**28 Aralık 2026.** Saf 2D motor üst dalga planının tamamı (Aşama 9–20,
+4 dalga / 12 çekirdek modül) teslim edildi ve `mathot_studio_runtime` üzerinden
+hem `mathot-editor` hem `mathot-player` için ortaklaştırıldı (`PLAYER_EDITOR_SYMS=0`):
+- **Dalga 1 (Aşama 9–11):** Girdi eylem sistemi ve gamepad (`input_actions.c`,
+  `.input`, `STUDIO_INPUT_ACTIONS_OK`), 10 anchor ve H/V konteynerli oyun içi
+  UI/HUD (`game_ui.c`, `.ui`, `STUDIO_GAME_UI_OK`), 4 kanallı 2D ses mikseri
+  ve uzamsal pan (`audio_mixer.c`, `.audio`, `STUDIO_AUDIO_MIXER_OK`).
+- **Dalga 2 (Aşama 12–14):** İleri 2D kamera, pixel-perfect, sarsıntı ve
+  8 katmanlı paralaks (`camera2d.c`, `.camera`, `STUDIO_CAMERA2D_OK`), 47-karo
+  auto-tiling, parça görünürlüğü ve platformer fizik hissi (`tile_phys_adv.c`,
+  `STUDIO_TILE_PHYS_ADV_OK`), 2D parçacık yayıcı havuzu ve normal-map 2D ışık
+  gölgelendirmesi (`particles_mat.c`, `.particles`, `STUDIO_PARTICLES_MAT_OK`).
+- **Dalga 3 (Aşama 15–17):** Durum makineleri (FSM), zamanlayıcılar ve sürümlü
+  kayıt yuvaları (`fsm_save.c`, `.fsm`, `STUDIO_FSM_SAVE_OK`), 2D A* yol bulma,
+  animasyon olay işaretleri ve 2D iskelet FK (`nav_anim_adv.c`,
+  `STUDIO_NAV_ANIM_ADV_OK`), SDL3 tabanlı C23 hot-reload modül yükleyici
+  (`hot_reload.c`, `STUDIO_HOT_RELOAD_OK`).
+- **Dalga 4 (Aşama 18–20):** Kalıcı kimlikli varlık hattı ve atlas paketleyici
+  (`asset_pipeline.c`, `.meta`, `STUDIO_ASSET_PIPELINE_OK`), kare-kare canlı
+  debugger ve p50/p95 profiler (`live_debug.c`, `STUDIO_LIVE_DEBUG_OK`),
+  bütünlük doğrulamalı tek dosya `MPAK` paketleyici (`export_pak.c`,
+  `STUDIO_EXPORT_PAK_OK`).
+
 **28 Aralık 2026.** Işıklandırma, gölgeler ve shader araçları (8/8) aşaması
 tamamlandı — 8 aşamalı ana ürün planının tamamı teslim edildi:
 dinamik `StudioLightingState` (noktasal ve yönlü 2D ışık kaynakları, sahne

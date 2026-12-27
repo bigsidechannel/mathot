@@ -1331,6 +1331,147 @@ static bool check_hot_reload(void) {
   return ok;
 }
 
+static bool check_asset_pipeline(void) {
+  StudioAssetRegistry reg;
+  studio_asset_reg_init(&reg);
+  const uint64_t id1 = studio_asset_reg_register(
+      &reg, "assets/hero.png", STUDIO_ASSET_IMAGE, 0x11223344ULL, 1000LL);
+  const uint64_t id2 = studio_asset_reg_register(
+      &reg, "assets/jump.wav", STUDIO_ASSET_AUDIO, 0x55667788ULL, 2000LL);
+  /* Relocate keeps persistent ID intact + auto-reimport detects hash change */
+  bool ok = id1 != 0ULL && id2 != 0ULL && id1 != id2 &&
+            studio_asset_reg_relocate(&reg, id1, "sprites/hero_v2.png") &&
+            strcmp(reg.items[studio_asset_reg_find_id(&reg, id1)].rel_path,
+                   "sprites/hero_v2.png") == 0 &&
+            studio_asset_reg_check_reimport(&reg, id1, 0x99AABBCCULL, 3000LL) &&
+            reg.items[studio_asset_reg_find_id(&reg, id1)].dirty_reimport;
+
+  /* Shelf atlas packing with zero overlap */
+  StudioAtlasPackRect rects[4] = {
+      {32, 32, 0, 0}, {64, 32, 0, 0}, {48, 48, 0, 0}, {32, 64, 0, 0}};
+  int aw = 0, ah = 0;
+  ok = ok && studio_atlas_pack_rects(rects, 4, 2, &aw, &ah) && aw >= 64 &&
+       ah >= 64;
+  for (int i = 0; ok && i < 4; ++i) {
+    for (int j = i + 1; ok && j < 4; ++j) {
+      const bool sep = (rects[i].out_x + rects[i].w <= rects[j].out_x) ||
+                       (rects[j].out_x + rects[j].w <= rects[i].out_x) ||
+                       (rects[i].out_y + rects[i].h <= rects[j].out_y) ||
+                       (rects[j].out_y + rects[j].h <= rects[i].out_y);
+      ok = sep;
+    }
+  }
+
+  /* Atomic .meta save/reload + v2 rejection */
+  const char *f_ok = "/tmp/mathot_assets_test.meta";
+  const char *f_bad = "/tmp/mathot_assets_bad.meta";
+  StudioAssetRegistry re;
+  studio_asset_reg_init(&re);
+  ok = ok && studio_asset_reg_save(&reg, f_ok) &&
+       studio_asset_reg_load(&re, f_ok) == 1 && re.count == 2 &&
+       studio_asset_reg_find_id(&re, id1) >= 0;
+  FILE *bf = fopen(f_bad, "wb");
+  if (bf) {
+    fputs("mathot-assets-v2\n", bf);
+    fclose(bf);
+  }
+  StudioAssetRegistry bad;
+  studio_asset_reg_init(&bad);
+  ok = ok && studio_asset_reg_load(&bad, f_bad) == -1;
+  studio_asset_reg_free(&bad);
+  studio_asset_reg_free(&re);
+  studio_asset_reg_free(&reg);
+  (void)SDL_RemovePath(f_ok);
+  (void)SDL_RemovePath(f_bad);
+  if (ok)
+    puts("STUDIO_ASSET_PIPELINE_OK relocate=1 reimport=1 atlas_pack=1 "
+         "save_reload=1 bad_rejected=1");
+  return ok;
+}
+
+static bool check_live_debugger(void) {
+  StudioLiveDebugger dbg;
+  studio_debug_init(&dbg);
+  bool ok = studio_debug_should_advance(&dbg);
+  studio_debug_set_paused(&dbg, true);
+  ok = ok && !studio_debug_should_advance(&dbg);
+  studio_debug_request_step(&dbg, 2);
+  ok = ok && studio_debug_should_advance(&dbg) &&
+       studio_debug_should_advance(&dbg) &&
+       !studio_debug_should_advance(&dbg) && dbg.stepped_frames == 2ULL;
+
+  for (int i = 1; i <= 100; ++i)
+    studio_debug_record_frame(&dbg, (float)i * 0.1f, (uint32_t)(20 + i % 5),
+                              0U);
+  const StudioProfStats st = studio_debug_compute_stats(&dbg);
+  ok = ok && st.sample_count == 100 && fabsf(st.p50_ms - 5.1f) < 0.2f &&
+       fabsf(st.p95_ms - 9.5f) < 0.2f && fabsf(st.max_ms - 10.0f) < 0.05f &&
+       st.avg_draws == 22U;
+  if (ok)
+    puts("STUDIO_LIVE_DEBUG_OK step_frame=2 p50=5.1 p95=9.5 max=10.0");
+  return ok;
+}
+
+static bool check_export_pak(void) {
+  const char *scene_txt = "mathot-scene-v1\nnode=1 Player\n";
+  const char *input_txt = "mathot-input-v1\ncount=1\n";
+  const StudioPakInputEntry entries[2] = {
+      {.path = "scenes/main.mtscene",
+       .data = scene_txt,
+       .size = (uint32_t)strlen(scene_txt)},
+      {.path = "scenes/main.mtscene.input",
+       .data = input_txt,
+       .size = (uint32_t)strlen(input_txt)}};
+  const char *pak_path = "/tmp/mathot_game_bundle.pak";
+  const char *bad_pak = "/tmp/mathot_game_bad.pak";
+
+  StudioPakIndex idx = {0};
+  void *extracted = NULL;
+  uint32_t ex_size = 0U;
+  bool ok = studio_pak_write(pak_path, entries, 2) &&
+            studio_pak_read_index(pak_path, &idx) == 1 && idx.count == 2 &&
+            studio_pak_extract_entry(pak_path, &idx, "scenes/main.mtscene",
+                                     &extracted, &ex_size) &&
+            ex_size == strlen(scene_txt) &&
+            memcmp(extracted, scene_txt, ex_size) == 0;
+  SDL_free(extracted);
+  studio_pak_index_free(&idx);
+
+  /* Corrupt payload byte must fail FNV-1a integrity verification */
+  FILE *fp = fopen(pak_path, "r+b");
+  if (fp) {
+    (void)fseek(fp, -2, SEEK_END);
+    (void)fputc('X', fp);
+    fclose(fp);
+  }
+  StudioPakIndex idx2 = {0};
+  void *corrupt_out = NULL;
+  uint32_t corrupt_sz = 0U;
+  ok = ok && studio_pak_read_index(pak_path, &idx2) == 1 &&
+       !studio_pak_extract_entry(pak_path, &idx2, "scenes/main.mtscene.input",
+                                 &corrupt_out, &corrupt_sz);
+  SDL_free(corrupt_out);
+  studio_pak_index_free(&idx2);
+
+  /* Future v2 pak header must be rejected */
+  FILE *bf = fopen(bad_pak, "wb");
+  if (bf) {
+    const unsigned char hdr[16] = {'M', 'P', 'A', 'K', 2, 0, 0, 0,
+                                   0,   0,   0,   0,   0, 0, 0, 0};
+    (void)fwrite(hdr, 1, sizeof hdr, bf);
+    fclose(bf);
+  }
+  StudioPakIndex bad_idx = {0};
+  ok = ok && studio_pak_read_index(bad_pak, &bad_idx) == -1;
+  studio_pak_index_free(&bad_idx);
+  (void)SDL_RemovePath(pak_path);
+  (void)SDL_RemovePath(bad_pak);
+  if (ok)
+    puts("STUDIO_EXPORT_PAK_OK entries=2 hash_verified=1 corrupt_rejected=1 "
+         "v2_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -1346,7 +1487,8 @@ bool studio_foundation_test(void) {
          check_game_ui() && check_audio_mixer() && check_camera2d() &&
          check_tile_phys_adv() && check_particles_and_materials() &&
          check_fsm_timers_save() && check_nav_anim_skeleton() &&
-         check_hot_reload();
+         check_hot_reload() && check_asset_pipeline() &&
+         check_live_debugger() && check_export_pak();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

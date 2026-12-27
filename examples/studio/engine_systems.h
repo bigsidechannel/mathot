@@ -578,4 +578,133 @@ bool studio_hot_module_load_so(StudioHotModule *hm, const char *so_path,
                                void *user_ctx);
 bool studio_hot_module_needs_reload(const StudioHotModule *hm);
 
+/* =========================================================================
+ * Stage 18: Smart Asset Pipeline, Persistent IDs & Atlas Packer (.meta)
+ * ========================================================================= */
+
+typedef enum {
+  STUDIO_ASSET_IMAGE = 0,
+  STUDIO_ASSET_AUDIO = 1,
+  STUDIO_ASSET_SCENE = 2,
+  STUDIO_ASSET_SHADER = 3,
+  STUDIO_ASSET_OTHER = 4
+} StudioAssetKind;
+
+typedef struct {
+  uint64_t asset_id;
+  StudioAssetKind kind;
+  char rel_path[192];
+  uint64_t content_hash;
+  int64_t mtime_ns;
+  bool missing;
+  bool dirty_reimport;
+} StudioAssetRecord;
+
+typedef struct {
+  StudioAssetRecord *items;
+  int count;
+  int capacity;
+  uint64_t next_id;
+} StudioAssetRegistry;
+
+typedef struct {
+  int w;
+  int h;
+  int out_x;
+  int out_y;
+} StudioAtlasPackRect;
+
+void studio_asset_reg_init(StudioAssetRegistry *reg);
+void studio_asset_reg_free(StudioAssetRegistry *reg);
+uint64_t studio_asset_reg_register(StudioAssetRegistry *reg,
+                                   const char *rel_path, StudioAssetKind kind,
+                                   uint64_t content_hash, int64_t mtime_ns);
+int studio_asset_reg_find_id(const StudioAssetRegistry *reg, uint64_t asset_id);
+int studio_asset_reg_find_path(const StudioAssetRegistry *reg,
+                               const char *rel_path);
+bool studio_asset_reg_relocate(StudioAssetRegistry *reg, uint64_t asset_id,
+                               const char *new_rel_path);
+bool studio_asset_reg_check_reimport(StudioAssetRegistry *reg,
+                                     uint64_t asset_id, uint64_t new_hash,
+                                     int64_t new_mtime_ns);
+bool studio_asset_reg_save(const StudioAssetRegistry *reg,
+                           const char *meta_path);
+int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path);
+bool studio_atlas_pack_rects(StudioAtlasPackRect *rects, int count, int padding,
+                             int *out_atlas_w, int *out_atlas_h);
+
+/* =========================================================================
+ * Stage 19: Live Frame-Stepper, Debug Overlays & p50/p95 Profiler
+ * ========================================================================= */
+
+enum { STUDIO_PROF_HISTORY = 128 };
+
+typedef struct {
+  float frame_ms;
+  uint32_t draw_calls;
+  uint32_t alloc_count;
+} StudioProfSample;
+
+typedef struct {
+  float avg_ms;
+  float p50_ms;
+  float p95_ms;
+  float max_ms;
+  uint32_t avg_draws;
+  int sample_count;
+} StudioProfStats;
+
+typedef struct {
+  bool paused;
+  int pending_steps;
+  uint64_t stepped_frames;
+  bool show_colliders;
+  bool show_lights;
+  bool show_nav_grid;
+  bool show_camera_bounds;
+  bool show_skeleton;
+  StudioProfSample samples[STUDIO_PROF_HISTORY];
+  int head;
+  int count;
+} StudioLiveDebugger;
+
+void studio_debug_init(StudioLiveDebugger *dbg);
+void studio_debug_set_paused(StudioLiveDebugger *dbg, bool paused);
+void studio_debug_request_step(StudioLiveDebugger *dbg, int frames);
+bool studio_debug_should_advance(StudioLiveDebugger *dbg);
+void studio_debug_record_frame(StudioLiveDebugger *dbg, float frame_ms,
+                               uint32_t draw_calls, uint32_t alloc_count);
+StudioProfStats studio_debug_compute_stats(const StudioLiveDebugger *dbg);
+
+/* =========================================================================
+ * Stage 20: Standalone .pak Archiver & Cross-Platform Bundle Verification
+ * ========================================================================= */
+
+typedef struct {
+  char path[128];
+  const void *data;
+  uint32_t size;
+} StudioPakInputEntry;
+
+typedef struct {
+  char path[128];
+  uint64_t offset;
+  uint32_t size;
+  uint64_t fnv1a_64;
+} StudioPakIndexEntry;
+
+typedef struct {
+  StudioPakIndexEntry *entries;
+  int count;
+} StudioPakIndex;
+
+uint64_t studio_pak_hash_bytes(const void *data, size_t n);
+bool studio_pak_write(const char *pak_path, const StudioPakInputEntry *entries,
+                      int count);
+int studio_pak_read_index(const char *pak_path, StudioPakIndex *out_index);
+void studio_pak_index_free(StudioPakIndex *idx);
+bool studio_pak_extract_entry(const char *pak_path, const StudioPakIndex *idx,
+                              const char *entry_path, void **out_data,
+                              uint32_t *out_size);
+
 #endif

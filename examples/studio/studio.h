@@ -689,6 +689,8 @@ typedef struct Studio {
   StudioFsmBank fsm_bank;
   StudioTimerBank timer_bank;
   StudioHotModule hot_module;
+  StudioAssetRegistry asset_registry;
+  StudioLiveDebugger live_debugger;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;

@@ -3097,6 +3097,7 @@ void studio_runtime_shutdown(Studio *s) {
     mt_editor_preview_stop(&s->app.preview);
     s->app.playing = false;
   }
+  studio_asset_reg_free(&s->asset_registry);
   studio_hot_module_unload(&s->hot_module);
   studio_fsm_free(&s->fsm_bank);
   studio_particles_free(&s->particle_bank);
