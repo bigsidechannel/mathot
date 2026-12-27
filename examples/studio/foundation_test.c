@@ -819,6 +819,104 @@ static bool check_input_actions(void) {
   return ok;
 }
 
+static bool check_game_ui(void) {
+  StudioGameUiBank ui;
+  studio_game_ui_init(&ui);
+
+  /* 1. Responsive anchored HUD + VBox menu + UTF-8 Turkish text */
+  const uint32_t hp =
+      studio_game_ui_add(&ui, (StudioUiWidget){.kind = STUDIO_UI_PROGRESS,
+                                               .anchor = STUDIO_ANCHOR_TOP_LEFT,
+                                               .x = 16.0f,
+                                               .y = 16.0f,
+                                               .w = 180.0f,
+                                               .h = 20.0f,
+                                               .value = 75.0f,
+                                               .max_value = 100.0f,
+                                               .bg_hex = 0x1E222AU,
+                                               .fg_hex = 0xE05252U,
+                                               .visible = true,
+                                               .name = "HealthBar",
+                                               .text = "Can: 75/100"});
+  const uint32_t menu =
+      studio_game_ui_add(&ui, (StudioUiWidget){.kind = STUDIO_UI_CONTAINER_V,
+                                               .anchor = STUDIO_ANCHOR_CENTER,
+                                               .x = 0.0f,
+                                               .y = 0.0f,
+                                               .w = 220.0f,
+                                               .h = 120.0f,
+                                               .visible = true,
+                                               .name = "MainMenu"});
+  const uint32_t b1 =
+      studio_game_ui_add(&ui, (StudioUiWidget){.parent_id = menu,
+                                               .kind = STUDIO_UI_BUTTON,
+                                               .w = 200.0f,
+                                               .h = 36.0f,
+                                               .visible = true,
+                                               .focusable = true,
+                                               .name = "BtnPlay",
+                                               .action = "StartGame",
+                                               .text = "Oyuna Başla"});
+  const uint32_t b2 =
+      studio_game_ui_add(&ui, (StudioUiWidget){.parent_id = menu,
+                                               .kind = STUDIO_UI_BUTTON,
+                                               .w = 200.0f,
+                                               .h = 36.0f,
+                                               .visible = true,
+                                               .focusable = true,
+                                               .name = "BtnQuit",
+                                               .action = "QuitGame",
+                                               .text = "Çıkış"});
+  bool ok = hp != 0U && menu != 0U && b1 != 0U && b2 != 0U;
+
+  /* 2. Solve layout at two resolutions and verify zero overlap */
+  studio_game_ui_solve_layout(&ui, 1360.0f, 824.0f);
+  const MtRect r1_hi = ui.items[studio_game_ui_find(&ui, b1)].computed;
+  const MtRect r2_hi = ui.items[studio_game_ui_find(&ui, b2)].computed;
+  ok = ok && r2_hi.y >= r1_hi.y + r1_hi.height + 7.5f;
+
+  studio_game_ui_solve_layout(&ui, 960.0f, 660.0f);
+  const MtRect m_lo = ui.items[studio_game_ui_find(&ui, menu)].computed;
+  ok = ok && fabsf(m_lo.x - (960.0f - 220.0f) * 0.5f) < 0.5f &&
+       fabsf(m_lo.y - (660.0f - 120.0f) * 0.5f) < 0.5f;
+
+  /* 3. Keyboard/gamepad focus cycle & activation */
+  ok = ok && studio_game_ui_focus_step(&ui, +1) == b1 &&
+       strcmp(studio_game_ui_activate_focused(&ui), "StartGame") == 0 &&
+       studio_game_ui_focus_step(&ui, +1) == b2 &&
+       strcmp(studio_game_ui_activate_focused(&ui), "QuitGame") == 0 &&
+       studio_game_ui_focus_step(&ui, +1) == b1;
+
+  /* 4. Atomic .ui save/reload + UTF-8 preservation + v2 rejection */
+  const char *tmp_scene = "/tmp/mathot_ui_test.mtscene";
+  char f_ok[256], f_bad[256];
+  SDL_snprintf(f_ok, sizeof f_ok, "%s.ui", tmp_scene);
+  SDL_snprintf(f_bad, sizeof f_bad, "%s.bad.ui", tmp_scene);
+  StudioGameUiBank reloaded;
+  studio_game_ui_init(&reloaded);
+  ok = ok && studio_game_ui_save(&ui, tmp_scene) &&
+       studio_game_ui_load(&reloaded, tmp_scene) == 1 && reloaded.count == 4 &&
+       strcmp(reloaded.items[studio_game_ui_find(&reloaded, b1)].text,
+              "Oyuna Başla") == 0;
+  FILE *bf = fopen(f_bad, "wb");
+  if (bf) {
+    fputs("mathot-ui-v2\ncount=0\n", bf);
+    fclose(bf);
+  }
+  StudioGameUiBank bad;
+  studio_game_ui_init(&bad);
+  ok = ok && studio_game_ui_load(&bad, "/tmp/mathot_ui_test.mtscene.bad") == -1;
+  studio_game_ui_free(&bad);
+  studio_game_ui_free(&reloaded);
+  studio_game_ui_free(&ui);
+  (void)SDL_RemovePath(f_ok);
+  (void)SDL_RemovePath(f_bad);
+  if (ok)
+    puts("STUDIO_GAME_UI_OK widgets=4 anchors=10 focus_cycle=1 utf8=1 "
+         "save_reload=1 bad_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -830,7 +928,8 @@ bool studio_foundation_test(void) {
          s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
          check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
          check_tilemap_editor() && check_animation_timeline() &&
-         check_lighting_and_shaders() && check_input_actions();
+         check_lighting_and_shaders() && check_input_actions() &&
+         check_game_ui();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

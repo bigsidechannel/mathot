@@ -682,6 +682,7 @@ typedef struct Studio {
   int selected_light;
   int fx_subtab;
   StudioInputMap input_map;
+  StudioGameUiBank game_ui;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;

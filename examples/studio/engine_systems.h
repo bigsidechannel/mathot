@@ -1,8 +1,7 @@
 #ifndef MATHOT_STUDIO_ENGINE_SYSTEMS_H
 #define MATHOT_STUDIO_ENGINE_SYSTEMS_H
 
-#include <mathot/input.h>
-#include <mathot/math2.h>
+#include <mathot/mathot.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -82,5 +81,78 @@ bool studio_input_map_sync_mt_input(StudioInputMap *m, uint64_t interval_ns);
 uint64_t studio_input_map_hash(const StudioInputMap *m, uint64_t seed);
 bool studio_input_map_save(const StudioInputMap *m, const char *scene_path);
 int studio_input_map_load(StudioInputMap *m, const char *scene_path);
+
+/* =========================================================================
+ * Stage 10: In-Game UI / HUD & Anchor Layout (.ui, mathot-ui-v1)
+ * ========================================================================= */
+
+typedef enum {
+  STUDIO_UI_PANEL = 0,
+  STUDIO_UI_LABEL = 1,
+  STUDIO_UI_BUTTON = 2,
+  STUDIO_UI_PROGRESS = 3,
+  STUDIO_UI_IMAGE = 4,
+  STUDIO_UI_CONTAINER_H = 5,
+  STUDIO_UI_CONTAINER_V = 6,
+  STUDIO_UI_KIND_COUNT = 7
+} StudioUiWidgetKind;
+
+typedef enum {
+  STUDIO_ANCHOR_TOP_LEFT = 0,
+  STUDIO_ANCHOR_TOP_CENTER = 1,
+  STUDIO_ANCHOR_TOP_RIGHT = 2,
+  STUDIO_ANCHOR_CENTER_LEFT = 3,
+  STUDIO_ANCHOR_CENTER = 4,
+  STUDIO_ANCHOR_CENTER_RIGHT = 5,
+  STUDIO_ANCHOR_BOTTOM_LEFT = 6,
+  STUDIO_ANCHOR_BOTTOM_CENTER = 7,
+  STUDIO_ANCHOR_BOTTOM_RIGHT = 8,
+  STUDIO_ANCHOR_STRETCH = 9,
+  STUDIO_ANCHOR_COUNT = 10
+} StudioUiAnchor;
+
+typedef struct {
+  uint32_t id;
+  uint32_t parent_id;
+  StudioUiWidgetKind kind;
+  StudioUiAnchor anchor;
+  float x;
+  float y;
+  float w;
+  float h;
+  float value;
+  float max_value;
+  uint32_t bg_hex;
+  uint32_t fg_hex;
+  bool visible;
+  bool focusable;
+  char name[32];
+  char text[96];
+  char action[32];
+  MtRect computed;
+} StudioUiWidget;
+
+typedef struct {
+  StudioUiWidget *items;
+  int count;
+  int capacity;
+  uint32_t next_id;
+  uint32_t focused_id;
+} StudioGameUiBank;
+
+void studio_game_ui_init(StudioGameUiBank *b);
+void studio_game_ui_clear(StudioGameUiBank *b);
+void studio_game_ui_free(StudioGameUiBank *b);
+bool studio_game_ui_copy(StudioGameUiBank *dst, const StudioGameUiBank *src);
+void studio_game_ui_move(StudioGameUiBank *dst, StudioGameUiBank *src);
+int studio_game_ui_find(const StudioGameUiBank *b, uint32_t id);
+uint32_t studio_game_ui_add(StudioGameUiBank *b, StudioUiWidget w);
+bool studio_game_ui_remove(StudioGameUiBank *b, uint32_t id);
+void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh);
+uint32_t studio_game_ui_focus_step(StudioGameUiBank *b, int delta);
+const char *studio_game_ui_activate_focused(const StudioGameUiBank *b);
+uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed);
+bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path);
+int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path);
 
 #endif
