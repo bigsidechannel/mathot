@@ -42,6 +42,86 @@ static const MtEditorNode *primary_node_const(const Studio *s) {
   return NULL;
 }
 
+static const MtEditorNode *gizmo_primary_for_drag(const Studio *s) {
+  if (!s)
+    return NULL;
+  const MtEditorScene *sc = &s->app.scene;
+  const MtEditorNode *p = primary_node_const(s);
+  if (s->multi_sel_count > 1) {
+    if (p && p->visible && !studio_gizmo_node_locked(s, p->id) &&
+        studio_is_selected(s, p->id))
+      return p;
+    for (size_t i = 0; i < sc->count; ++i) {
+      const MtEditorNode *n = &sc->nodes[i];
+      if (n->visible && !studio_gizmo_node_locked(s, n->id) &&
+          studio_is_selected(s, n->id))
+        return n;
+    }
+  }
+  return p;
+}
+
+static int collect_group_bounds(const Studio *s, MtVec2 *out_center_world,
+                                MtVec2 *out_min_screen,
+                                MtVec2 *out_max_screen) {
+  if (!s || s->multi_sel_count < 2)
+    return 0;
+  const MtEditorScene *sc = &s->app.scene;
+  int count = 0;
+  float wmin_x = 0.0f, wmax_x = 0.0f, wmin_y = 0.0f, wmax_y = 0.0f;
+  float smin_x = 0.0f, smax_x = 0.0f, smin_y = 0.0f, smax_y = 0.0f;
+  bool has_pt = false;
+  for (size_t i = 0; i < sc->count; ++i) {
+    const MtEditorNode *n = &sc->nodes[i];
+    if (!n->visible || studio_gizmo_node_locked(s, n->id) ||
+        !studio_is_selected(s, n->id))
+      continue;
+    ++count;
+    for (int c = 0; c < 4; ++c) {
+      const MtVec2 lc = {(c == 0 || c == 3) ? -0.5f : 0.5f,
+                         c < 2 ? 0.5f : -0.5f};
+      const MtVec2 wp = mt_transform2_point(n->transform, lc);
+      MtVec2 sp = {0};
+      if (!studio_gizmo_world_to_screen(s, wp, &sp))
+        return 0;
+      if (!has_pt) {
+        wmin_x = wmax_x = wp.x;
+        wmin_y = wmax_y = wp.y;
+        smin_x = smax_x = sp.x;
+        smin_y = smax_y = sp.y;
+        has_pt = true;
+      } else {
+        if (wp.x < wmin_x)
+          wmin_x = wp.x;
+        if (wp.x > wmax_x)
+          wmax_x = wp.x;
+        if (wp.y < wmin_y)
+          wmin_y = wp.y;
+        if (wp.y > wmax_y)
+          wmax_y = wp.y;
+        if (sp.x < smin_x)
+          smin_x = sp.x;
+        if (sp.x > smax_x)
+          smax_x = sp.x;
+        if (sp.y < smin_y)
+          smin_y = sp.y;
+        if (sp.y > smax_y)
+          smax_y = sp.y;
+      }
+    }
+  }
+  if (count < 2 || !has_pt)
+    return 0;
+  if (out_center_world)
+    *out_center_world =
+        (MtVec2){(wmin_x + wmax_x) * 0.5f, (wmin_y + wmax_y) * 0.5f};
+  if (out_min_screen)
+    *out_min_screen = (MtVec2){smin_x, smin_y};
+  if (out_max_screen)
+    *out_max_screen = (MtVec2){smax_x, smax_y};
+  return count;
+}
+
 bool studio_gizmo_node_locked(const Studio *s, uint64_t node_id) {
   if (!s || node_id == 0U)
     return false;
@@ -100,26 +180,40 @@ bool studio_gizmo_compute(const Studio *s, StudioGizmoGeom *out) {
   *out = (StudioGizmoGeom){0};
   if (!s || s->app.playing || s->hide_gizmo || s->app.tool != MT_ETOOL_SELECT)
     return false;
-  const MtEditorNode *n = primary_node_const(s);
-  if (!n || !n->visible)
-    return false;
   const MtRect v = s->layout.viewport;
   if (v.width < 16.0f || v.height < 16.0f)
     return false;
 
+  MtVec2 group_center = {0};
+  MtVec2 group_min_s = {0};
+  MtVec2 group_max_s = {0};
+  const int group_count =
+      collect_group_bounds(s, &group_center, &group_min_s, &group_max_s);
+  const bool group_move =
+      (s->gizmo_mode == STUDIO_GIZMO_MOVE) && (group_count >= 2);
+
+  const MtEditorNode *n =
+      group_move ? gizmo_primary_for_drag(s) : primary_node_const(s);
+  if (!n || !n->visible)
+    return false;
+
   const float d = window_density(s);
+  const MtVec2 origin_world =
+      group_move ? group_center : n->transform.translation;
   MtVec2 origin_screen = {0};
-  if (!studio_gizmo_world_to_screen(s, n->transform.translation,
-                                    &origin_screen))
+  if (!studio_gizmo_world_to_screen(s, origin_world, &origin_screen))
     return false;
 
   out->valid = true;
-  out->locked = studio_gizmo_node_locked(s, n->id);
+  out->locked = group_move ? false : studio_gizmo_node_locked(s, n->id);
+  out->is_group = group_move;
   out->mode = s->gizmo_mode;
   out->density = d;
   out->viewport = v;
-  out->origin_world = n->transform.translation;
+  out->origin_world = origin_world;
   out->origin_screen = origin_screen;
+  out->group_min_screen = group_min_s;
+  out->group_max_screen = group_max_s;
 
   float max_corner_dist = 0.0f;
   for (int i = 0; i < 4; ++i) {
@@ -380,7 +474,7 @@ bool studio_gizmo_begin(Studio *s, StudioGizmoHandle handle, MtVec2 pointer) {
     return false;
 
   const MtEditorScene *sc = &s->app.scene;
-  const MtEditorNode *primary = primary_node_const(s);
+  const MtEditorNode *primary = gizmo_primary_for_drag(s);
   if (!primary)
     return false;
 
@@ -1045,35 +1139,57 @@ void studio_gizmo_draw(Studio *s, const MtEditorScene *scene) {
   }
 
   /* Birincil seçim çerçevesi. */
-  if (s->app.selected >= scene->count ||
-      !scene->nodes[s->app.selected].visible) {
-    batch_flush(s, &batch);
-    return;
-  }
-
-  const MtEditorNode *sel = &scene->nodes[s->app.selected];
-  const bool locked = studio_gizmo_node_locked(s, sel->id);
+  const MtEditorNode *sel =
+      (s->app.selected < scene->count && scene->nodes[s->app.selected].visible)
+          ? &scene->nodes[s->app.selected]
+          : NULL;
   const float d = window_density(s);
-  MtVec2 p[4];
-  for (int i = 0; i < 4; ++i) {
-    const MtVec2 q = mt_transform2_point(
-        sel->transform,
-        (MtVec2){(i == 0 || i == 3) ? -0.5f : 0.5f, i < 2 ? 0.5f : -0.5f});
-    if (!studio_gizmo_world_to_screen(s, q, &p[i])) {
-      batch_flush(s, &batch);
-      return;
+  if (sel) {
+    const bool sel_locked = studio_gizmo_node_locked(s, sel->id);
+    MtVec2 p[4];
+    bool box_ok = true;
+    for (int i = 0; i < 4; ++i) {
+      const MtVec2 q = mt_transform2_point(
+          sel->transform,
+          (MtVec2){(i == 0 || i == 3) ? -0.5f : 0.5f, i < 2 ? 0.5f : -0.5f});
+      if (!studio_gizmo_world_to_screen(s, q, &p[i])) {
+        box_ok = false;
+        break;
+      }
+    }
+    if (box_ok) {
+      const uint32_t box_rgb = sel_locked ? th->text_muted : th->focus;
+      const MtColor box_c = studio_theme_color(box_rgb, 1.0f);
+      for (int i = 0; i < 4; ++i)
+        batch_line(s, &batch, v, p[i], p[(i + 1) % 4], 2.0f, box_c);
     }
   }
-  const uint32_t box_rgb = locked ? th->text_muted : th->focus;
-  const MtColor box_c = studio_theme_color(box_rgb, 1.0f);
-  for (int i = 0; i < 4; ++i)
-    batch_line(s, &batch, v, p[i], p[(i + 1) % 4], 2.0f, box_c);
 
   /* Tile/Collider fırçası etkinken yalnızca seçim çerçevesi gösterilir. */
   StudioGizmoGeom g = {0};
   if (!studio_gizmo_compute(s, &g)) {
     batch_flush(s, &batch);
     return;
+  }
+  const bool locked = g.locked;
+  if (!sel)
+    sel = gizmo_primary_for_drag(s);
+  if (!sel) {
+    batch_flush(s, &batch);
+    return;
+  }
+
+  /* Çoklu seçim Move kipinde tüm seçili grubun dış zarfını ince göster. */
+  if (g.is_group) {
+    const float pad = 4.0f * d;
+    const MtVec2 gc[4] = {
+        {g.group_min_screen.x - pad, g.group_min_screen.y - pad},
+        {g.group_max_screen.x + pad, g.group_min_screen.y - pad},
+        {g.group_max_screen.x + pad, g.group_max_screen.y + pad},
+        {g.group_min_screen.x - pad, g.group_max_screen.y + pad}};
+    const MtColor env_c = studio_theme_color(th->focus, 0.55f);
+    for (int i = 0; i < 4; ++i)
+      batch_line(s, &batch, v, gc[i], gc[(i + 1) % 4], 1.5f * d, env_c);
   }
 
   const StudioGizmoHandle active_h =

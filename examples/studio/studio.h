@@ -9,7 +9,7 @@ enum {
   LIB_MAX = 64,
   GLYPHS = 128,
   ICONS = 24,
-  HIT_MAX = 256,
+  HIT_MAX = 384,
   DIAG_MAX = 16,
   STUDIO_TICK_NS = 16666667,
   STUDIO_MAX_TICKS = 6,
@@ -301,8 +301,19 @@ typedef enum {
   ANIM_SCROLL,
   GIZMO_MODE,
   CAMERA_BOUNDS,
-  ROTATE_STEP
+  ROTATE_STEP,
+  ALIGN_NODES,
+  ZORDER_NODE,
+  ZORDER_OUTLINER
 } Action;
+
+/** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
+typedef enum {
+  STUDIO_ZORDER_BACK = 0,     /**< En arkaya al (dizin 0). */
+  STUDIO_ZORDER_BACKWARD = 1, /**< Bir adım arkaya al (Alt+Up). */
+  STUDIO_ZORDER_FORWARD = 2,  /**< Bir adım öne al (Alt+Down). */
+  STUDIO_ZORDER_FRONT = 3     /**< En öne al (son dizin). */
+} StudioZOrderOp;
 
 typedef struct {
   uint32_t particle_life_ms;
@@ -440,7 +451,9 @@ typedef struct Studio {
   uint64_t multi_sel[STUDIO_SEL_MAX];
   int multi_sel_count;
   bool box_selecting;
+  bool box_additive;
   MtVec2 box_start;
+  uint64_t drag_start_hash;
   uint64_t locked_ids[STUDIO_SEL_MAX];
   int locked_count;
   uint64_t tree_collapsed[STUDIO_SEL_MAX];
@@ -877,6 +890,20 @@ bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode);
  * @return Adım başarıyla tamamlandıysa true.
  */
 bool studio_check_panels_160(Studio *s, int step, bool compact, char **args);
+/**
+ * @brief #161 kapsamındaki Marquee/Shift+Click, grup Move gizmo,
+ *        parent-child, kilitli/gizli, atomik undo/redo, 6 görünür ALIGN_NODES
+ *        düğmesi, Inspector ZORDER_NODE, Outliner ZORDER_OUTLINER, min ayırıcı
+ *        ve mathot-player Z-Order eşlik testlerini çalıştırır.
+ * @param s Aktif stüdyo durumu.
+ * @param step Çalıştırılacak kare adımı.
+ * @param compact 960x660 kompakt kip ise true.
+ * @param mode 0=tam test, 1=yeni süreç reopen, 2=oyuncu eşlik sahnesi kaydet.
+ * @param args Argüman dizisi.
+ * @return Adım başarıyla tamamlandıysa true.
+ */
+bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
+                               char **args);
 bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale);
 bool studio_check_shelf(Studio *s, int step, int scale, char **args);
 bool studio_is_selected(const Studio *s, uint64_t id);
@@ -899,8 +926,32 @@ void studio_tree_toggle_collapse(Studio *s, uint64_t id);
 void studio_sel_clear(Studio *s);
 void studio_sel_toggle(Studio *s, uint64_t id);
 int studio_sel_box(Studio *s, MtRect screen_box, bool additive);
+/**
+ * @brief Çoklu seçimdeki görünür ve kilitsiz (hizalanabilir/taşınabilir)
+ *        nesne sayısını döndürür.
+ * @param s Aktif stüdyo durumu.
+ * @return Etkin çoklu seçimdeki taşınabilir nesne sayısı.
+ */
+int studio_selected_movable_count(const Studio *s);
 bool studio_align_selected(Studio *s, int mode);
 bool studio_move_selected(Studio *s, MtVec2 delta);
+/**
+ * @brief Seçili nesne veya çoklu seçim için verilen Z-Order işleminin gerçek
+ *        sıra değişikliği üretip üretmeyeceğini denetler.
+ * @param s Aktif stüdyo durumu.
+ * @param op Z-Order işlem türü.
+ * @return Sıra değiştirilebilirse true, oynatma/kilit/sınırda no-op ise false.
+ */
+bool studio_can_reorder_selected(const Studio *s, StudioZOrderOp op);
+/**
+ * @brief Seçili nesne veya çoklu seçimin gerçek sahne çizim dizisindeki
+ *        sırasını atomik geçmiş kaydıyla değiştirir ve kimlik tabanlı seçimi
+ *        korur.
+ * @param s Aktif stüdyo durumu.
+ * @param op Z-Order işlem türü.
+ * @return Gerçek sıra değişikliği uygulanıp geçmişe yazıldıysa true.
+ */
+bool studio_reorder_selected(Studio *s, StudioZOrderOp op);
 bool studio_check_multi(Studio *s, int step, const char *proj_dir, bool reload);
 bool studio_prefab_save(const StudioPrefab *pf, const char *path);
 bool studio_prefab_load(StudioPrefab *pf, const char *path);

@@ -196,6 +196,7 @@ if(MATHOT_GRAPHICS)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_executable(mathot_editor_app examples/editor.c examples/studio/theme.c
       examples/studio/gizmo.c examples/studio/gizmo_test.c
+      examples/studio/zorder_align_test.c
       examples/studio/theme_test.c examples/studio/ergonomy_test.c
       examples/studio/delivery_test.c examples/studio/view.c
       examples/studio/test_input.c

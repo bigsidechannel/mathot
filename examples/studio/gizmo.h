@@ -46,11 +46,14 @@ typedef struct {
 typedef struct {
   bool valid;               /**< Geçerli seçili nesne ve görünür gizmo. */
   bool locked;              /**< Birincil seçili düğüm kilitliyse true. */
+  bool is_group;            /**< Çoklu seçim grup Move gizmosu ise true. */
   StudioGizmoMode mode;     /**< Etkin gizmo kipi. */
   float density;            /**< Pencere piksel yoğunluğu (HiDPI). */
   MtRect viewport;          /**< Kırpma için etkin tuval dikdörtgeni. */
-  MtVec2 origin_world;      /**< Birincil nesne merkezinin dünya konumu. */
-  MtVec2 origin_screen;     /**< Birincil nesne merkezinin ekran konumu. */
+  MtVec2 origin_world;      /**< Gizmo merkezinin dünya konumu. */
+  MtVec2 origin_screen;     /**< Gizmo merkezinin ekran konumu. */
+  MtVec2 group_min_screen;  /**< Çoklu seçim grup ekran sol-üst sınırı. */
+  MtVec2 group_max_screen;  /**< Çoklu seçim grup ekran sağ-alt sınırı. */
   MtVec2 corners_world[4];  /**< Nesnenin döndürülmüş 4 dünya köşesi. */
   MtVec2 corners_screen[4]; /**< Nesnenin döndürülmüş 4 ekran köşesi. */
   MtVec2 move_x_dir_screen; /**< Dünya +X ekseninin birim ekran yönü. */

@@ -672,13 +672,16 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
   if (draw_grid_and_sel && !a->playing)
     studio_camera_bounds_draw(s);
   if (draw_grid_and_sel && !a->playing && s->box_selecting) {
-    const float x0 = fminf(s->box_start.x, s->mouse.x);
-    const float y0 = fminf(s->box_start.y, s->mouse.y);
-    const float x1 = fmaxf(s->box_start.x, s->mouse.x);
-    const float y1 = fmaxf(s->box_start.y, s->mouse.y);
-    const MtVec2 bp[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
-    for (int i = 0; i < 4; ++i)
-      stroke(s, bp[i], bp[(i + 1) % 4], 2.0f, th->focus);
+    const float x0 = fmaxf(v.x, fminf(s->box_start.x, s->mouse.x));
+    const float y0 = fmaxf(v.y, fminf(s->box_start.y, s->mouse.y));
+    const float x1 = fminf(v.x + v.width, fmaxf(s->box_start.x, s->mouse.x));
+    const float y1 = fminf(v.y + v.height, fmaxf(s->box_start.y, s->mouse.y));
+    if (x1 > x0 && y1 > y0) {
+      box_alpha(s, area(x0, y0, x1 - x0, y1 - y0), th->focus, 0.14f);
+      const MtVec2 bp[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+      for (int i = 0; i < 4; ++i)
+        stroke(s, bp[i], bp[(i + 1) % 4], 2.0f, th->focus);
+    }
   }
   if (draw_grid_and_sel && !a->playing && !s->hide_gizmo)
     studio_gizmo_draw(s, scene);
@@ -1111,8 +1114,14 @@ static void tree(Studio *s, MtEditorScene *scene) {
                 number, 42.0f);
 
   const bool show_tile_bar = s->app.tool != MT_ETOOL_SELECT;
+  const bool show_zorder_bar =
+      !show_tile_bar && !s->app.playing && s->app.selected < scene->count;
   const bool stacked_tile = show_tile_bar && r.width < 168.0f;
-  const float footer_h = !show_tile_bar ? 8.0f : (stacked_tile ? 68.0f : 42.0f);
+  const bool stacked_zorder = show_zorder_bar && r.width < 168.0f;
+  const float footer_h =
+      show_tile_bar
+          ? (stacked_tile ? 68.0f : 42.0f)
+          : (show_zorder_bar ? (stacked_zorder ? 62.0f : 36.0f) : 8.0f);
   const float list_top = r.y + 70.0f;
   const float list_h = fmaxf(32.0f, r.height - 70.0f - footer_h);
   const int rows = SDL_max(1, (int)(list_h / 32.0f));
@@ -1229,6 +1238,51 @@ static void tree(Studio *s, MtEditorScene *scene) {
       button(s, area(x + 12.0f + lw, sub_y, rw, 26.0f), TILE_ERASE, 0, -1,
              s->tile_erase ? "Eraser" : "Brush", s->tile_erase);
     }
+  } else if (show_zorder_bar) {
+    const float bar_top = r.y + r.height - footer_h;
+    const float bw = r.width - 16.0f;
+    const bool can_back = studio_can_reorder_selected(s, STUDIO_ZORDER_BACK);
+    const bool can_bwd = studio_can_reorder_selected(s, STUDIO_ZORDER_BACKWARD);
+    const bool can_fwd = studio_can_reorder_selected(s, STUDIO_ZORDER_FORWARD);
+    const bool can_front = studio_can_reorder_selected(s, STUDIO_ZORDER_FRONT);
+    box(s, area(x, bar_top, r.width, footer_h), th->surface);
+    box(s, area(x, bar_top, r.width, 1.0f), th->separator);
+    if (stacked_zorder) {
+      const float half_w = floorf((bw - 4.0f) * 0.5f);
+      const float right_w = bw - 4.0f - half_w;
+      const float row1_y = bar_top + 5.0f;
+      const float row2_y = bar_top + 33.0f;
+      ui_button(s, area(x + 8.0f, row1_y, half_w, 24.0f), ZORDER_OUTLINER,
+                STUDIO_ZORDER_BACK, -1, "Back", false, !can_back, BTN_DEFAULT);
+      ui_button(s, area(x + 12.0f + half_w, row1_y, right_w, 24.0f),
+                ZORDER_OUTLINER, STUDIO_ZORDER_FRONT, -1, "Front", false,
+                !can_front, BTN_DEFAULT);
+      ui_button(s, area(x + 8.0f, row2_y, half_w, 24.0f), ZORDER_OUTLINER,
+                STUDIO_ZORDER_BACKWARD, -1, "^", false, !can_bwd, BTN_DEFAULT);
+      ui_button(s, area(x + 12.0f + half_w, row2_y, right_w, 24.0f),
+                ZORDER_OUTLINER, STUDIO_ZORDER_FORWARD, -1, "v", false,
+                !can_fwd, BTN_DEFAULT);
+    } else {
+      const float sub_y = bar_top + 6.0f;
+      const float avail = bw - 12.0f;
+      const float w0 = floorf(avail * 0.29f);
+      const float w1 = floorf(avail * 0.20f);
+      const float w2 = floorf(avail * 0.20f);
+      const float w3 = avail - w0 - w1 - w2;
+      float bx = x + 8.0f;
+      ui_button(s, area(bx, sub_y, w0, 24.0f), ZORDER_OUTLINER,
+                STUDIO_ZORDER_BACK, -1, "Back", false, !can_back, BTN_DEFAULT);
+      bx += w0 + 4.0f;
+      ui_button(s, area(bx, sub_y, w1, 24.0f), ZORDER_OUTLINER,
+                STUDIO_ZORDER_BACKWARD, -1, "^", false, !can_bwd, BTN_DEFAULT);
+      bx += w1 + 4.0f;
+      ui_button(s, area(bx, sub_y, w2, 24.0f), ZORDER_OUTLINER,
+                STUDIO_ZORDER_FORWARD, -1, "v", false, !can_fwd, BTN_DEFAULT);
+      bx += w2 + 4.0f;
+      ui_button(s, area(bx, sub_y, w3, 24.0f), ZORDER_OUTLINER,
+                STUDIO_ZORDER_FRONT, -1, "Front", false, !can_front,
+                BTN_DEFAULT);
+    }
   }
 
   box(s, area(s->swap_sides ? x : x + r.width - 1, r.y, 1, r.height),
@@ -1268,8 +1322,11 @@ static float inspector_card_height(const Studio *s, int card,
   }
 }
 
-static float inspector_total_height(const Studio *s, bool is_prefab_inst) {
-  float h = 6.0f + 26.0f + 5.0f + 24.0f + 6.0f;
+static float inspector_total_height(const Studio *s, bool is_prefab_inst,
+                                    bool show_align) {
+  float h = 6.0f + 26.0f + 5.0f + 24.0f + 5.0f + 24.0f + 6.0f;
+  if (show_align)
+    h += 88.0f + 6.0f;
   for (int c = 0; c < 4; ++c)
     h += inspector_card_height(s, c, is_prefab_inst) + 6.0f;
   return h + 4.0f;
@@ -1354,7 +1411,9 @@ static void inspector(Studio *s, MtEditorScene *scene) {
     }
   }
 
-  const float total_h = inspector_total_height(s, is_prefab_inst);
+  const int align_count = studio_selected_movable_count(s);
+  const bool show_align = !s->app.playing && align_count >= 2;
+  const float total_h = inspector_total_height(s, is_prefab_inst, show_align);
   s->inspector_max_scroll = fmaxf(0.0f, total_h - body_h);
   s->inspector_scroll =
       SDL_clamp(s->inspector_scroll, 0.0f, s->inspector_max_scroll);
@@ -1423,18 +1482,100 @@ static void inspector(Studio *s, MtEditorScene *scene) {
       button(s, area(x + w - 24.0f, cur_y, 24.0f, 24.0f), PARENT_CLEAR, 0, -1,
              "×", false);
   }
+  cur_y += 29.0f;
+
+  /* Z-Order (çizim sırası) satırı */
+  if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+    const bool compact_z = w < 210.0f;
+    const float z_lbl_w = compact_z ? 39.0f : lbl_w;
+    const float z_gap = compact_z ? 2.0f : 4.0f;
+    const float z_x = x + z_lbl_w + (compact_z ? 2.0f : 4.0f);
+    const float z_bw = fmaxf(120.0f, x + w - z_x);
+    const float z_avail = z_bw - z_gap * 3.0f;
+    const float w0 = floorf(z_avail * 0.31f);
+    const float w1 = floorf(z_avail * 0.18f);
+    const float w2 = floorf(z_avail * 0.18f);
+    const float w3 = z_avail - w0 - w1 - w2;
+    const bool can_back = studio_can_reorder_selected(s, STUDIO_ZORDER_BACK);
+    const bool can_bwd = studio_can_reorder_selected(s, STUDIO_ZORDER_BACKWARD);
+    const bool can_fwd = studio_can_reorder_selected(s, STUDIO_ZORDER_FORWARD);
+    const bool can_front = studio_can_reorder_selected(s, STUDIO_ZORDER_FRONT);
+    label_ui(s, x, cur_y + 12.0f, 0, th->text_secondary, "Order", z_lbl_w);
+    float bx = z_x;
+    ui_button(s, area(bx, cur_y, w0, 24.0f), ZORDER_NODE, STUDIO_ZORDER_BACK,
+              -1, "Back", false, !can_back, BTN_DEFAULT);
+    bx += w0 + z_gap;
+    ui_button(s, area(bx, cur_y, w1, 24.0f), ZORDER_NODE,
+              STUDIO_ZORDER_BACKWARD, -1, "^", false, !can_bwd, BTN_DEFAULT);
+    bx += w1 + z_gap;
+    ui_button(s, area(bx, cur_y, w2, 24.0f), ZORDER_NODE, STUDIO_ZORDER_FORWARD,
+              -1, "v", false, !can_fwd, BTN_DEFAULT);
+    bx += w2 + z_gap;
+    ui_button(s, area(bx, cur_y, w3, 24.0f), ZORDER_NODE, STUDIO_ZORDER_FRONT,
+              -1, "Front", false, !can_front, BTN_DEFAULT);
+  }
   cur_y += 30.0f;
+
+  /* Çoklu seçimde görünür 6 hizalama eylemi (Left/Center/Right,
+   * Top/Middle/Bottom) */
+  if (show_align) {
+    const float ah = 88.0f;
+    const MtRect acr = area(x, cur_y, w, ah);
+    if (insp_fits(acr.y, acr.height, content_top, content_bottom))
+      rounded_framed(s, acr, th->radius_card, th->panel, th->border);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+      const MtRect hdr = area(acr.x, acr.y, acr.width, 24.0f);
+      rounded_framed(s, hdr, th->radius_control, th->surface, th->border);
+      left_accent_bar(s, hdr, th->focus);
+      label_ui(s, hdr.x + 10.0f, hdr.y + 12.0f, 1, th->text_primary, "Align",
+               48.0f);
+      char sel_badge[32];
+      SDL_snprintf(sel_badge, sizeof(sel_badge), "%d selected", align_count);
+      label_right_ui(s, hdr.x + hdr.width - 6.0f, hdr.y + 12.0f, 0, th->focus,
+                     sel_badge, fmaxf(44.0f, hdr.width - 68.0f));
+    }
+    const float ix = x + 8.0f;
+    const float iw = w - 16.0f;
+    const float gap = 4.0f;
+    const float avail = iw - gap * 2.0f;
+    const float r1_y = cur_y + 30.0f;
+    if (insp_fits(r1_y, 24.0f, content_top, content_bottom)) {
+      const float cw0 = floorf(avail * 0.28f);
+      const float cw1 = floorf(avail * 0.39f);
+      const float cw2 = avail - cw0 - cw1;
+      button(s, area(ix, r1_y, cw0, 24.0f), ALIGN_NODES, 0, -1, "Left", false);
+      button(s, area(ix + cw0 + gap, r1_y, cw1, 24.0f), ALIGN_NODES, 4, -1,
+             "Center", false);
+      button(s, area(ix + cw0 + cw1 + gap * 2.0f, r1_y, cw2, 24.0f),
+             ALIGN_NODES, 2, -1, "Right", false);
+    }
+    const float r2_y = cur_y + 58.0f;
+    if (insp_fits(r2_y, 24.0f, content_top, content_bottom)) {
+      const float cw0 = floorf(avail * 0.25f);
+      const float cw1 = floorf(avail * 0.36f);
+      const float cw2 = avail - cw0 - cw1;
+      button(s, area(ix, r2_y, cw0, 24.0f), ALIGN_NODES, 1, -1, "Top", false);
+      button(s, area(ix + cw0 + gap, r2_y, cw1, 24.0f), ALIGN_NODES, 5, -1,
+             "Middle", false);
+      button(s, area(ix + cw0 + cw1 + gap * 2.0f, r2_y, cw2, 24.0f),
+             ALIGN_NODES, 3, -1, "Bottom", false);
+    }
+    cur_y += ah + 6.0f;
+  }
 
   /* Kart 0: Transform */
   {
     const bool open = !s->inspector_collapsed[0];
     const float ch = inspector_card_height(s, 0, is_prefab_inst);
     const MtRect cr = area(x, cur_y, w, ch);
+    char z_badge[24];
+    SDL_snprintf(z_badge, sizeof(z_badge), "Z %zu/%zu", s->app.selected + 1,
+                 scene->count);
     if (open && insp_fits(cr.y, cr.height, content_top, content_bottom))
       rounded_framed(s, cr, th->radius_card, th->panel, th->border);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
-      inspector_card_header(s, cr, 0, 12, "Transform", NULL, th->text_secondary,
-                            open);
+      inspector_card_header(s, cr, 0, 12, "Transform", z_badge,
+                            th->text_secondary, open);
     if (open) {
       static const char *const kNames[3] = {"Position", "Scale", "Rotation"};
       const float vals[5] = {t.translation.x, t.translation.y, t.scale.x,
@@ -2710,6 +2851,10 @@ static void shell_dropdown(Studio *s) {
         (MenuItem){"Rotate +15°", "Ctrl+R", ROTATE_STEP, 0, false, false};
     items[count++] =
         (MenuItem){"Rotate -15°", "Shift+R", ROTATE_STEP, 1, false, true};
+    items[count++] = (MenuItem){"Send Backward",        "Alt+Up", ZORDER_NODE,
+                                STUDIO_ZORDER_BACKWARD, false,    false};
+    items[count++] = (MenuItem){"Bring Forward",       "Alt+Down", ZORDER_NODE,
+                                STUDIO_ZORDER_FORWARD, false,      true};
     items[count++] =
         (MenuItem){"Snap to Grid",   "G",  COMMAND, MT_ECMD_TOGGLE_SNAP,
                    s->app.grid_snap, false};
@@ -2911,6 +3056,37 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Show or hide game camera bounds (960x600)";
   case ROTATE_STEP:
     return h.index == 0 ? "Rotate +15°  ·  Ctrl+R" : "Rotate -15°  ·  Shift+R";
+  case ALIGN_NODES:
+    switch (h.index) {
+    case 0:
+      return "Align selected objects left  ·  Alt+L";
+    case 1:
+      return "Align selected objects top  ·  Alt+T";
+    case 2:
+      return "Align selected objects right  ·  Alt+R";
+    case 3:
+      return "Align selected objects bottom  ·  Alt+B";
+    case 4:
+      return "Align selected objects center horizontally  ·  Alt+H";
+    case 5:
+      return "Align selected objects middle vertically  ·  Alt+V";
+    default:
+      return "Align selected objects";
+    }
+  case ZORDER_NODE:
+  case ZORDER_OUTLINER:
+    switch (h.index) {
+    case STUDIO_ZORDER_BACK:
+      return "Send to back (drawn first)";
+    case STUDIO_ZORDER_BACKWARD:
+      return "Move backward one step  ·  Alt+Up";
+    case STUDIO_ZORDER_FORWARD:
+      return "Move forward one step  ·  Alt+Down";
+    case STUDIO_ZORDER_FRONT:
+      return "Bring to front (drawn last)";
+    default:
+      return "Change draw order";
+    }
   case SHELL_HELP:
     return "View editor help";
   case TREE_SEARCH:

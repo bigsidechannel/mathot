@@ -137,6 +137,8 @@ static bool initial_scene(Studio *s) {
   a->next_id = a->scene.count + 1;
   a->selected = a->scene.count - 1;
   studio_sel_clear(s);
+  s->box_selecting = false;
+  s->box_additive = false;
   a->grid_snap = false;
   studio_anim_bank_clear(&s->anim_bank);
   studio_anim_runtime_stop(s);
@@ -294,6 +296,8 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   a->next_id = 1;
   a->selected = SIZE_MAX;
   studio_sel_clear(s);
+  s->box_selecting = false;
+  s->box_additive = false;
   a->dragging = false;
   s->row = 0;
   s->tree_collapsed_count = 0;
@@ -431,6 +435,8 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
   a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
   studio_sel_clear(s);
+  s->box_selecting = false;
+  s->box_additive = false;
   a->dragging = false;
   s->row = 0;
   s->tree_collapsed_count = 0;
@@ -579,6 +585,8 @@ bool studio_open_project(Studio *s, const char *path) {
   a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
   a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
   studio_sel_clear(s);
+  s->box_selecting = false;
+  s->box_additive = false;
   a->dragging = false;
   s->row = 0;
   s->tree_collapsed_count = 0;
@@ -760,6 +768,8 @@ static bool load_current(Studio *s) {
   studio_status(s, "Scene loaded from disk.");
   s->opened = true;
   studio_sel_clear(s);
+  s->box_selecting = false;
+  s->box_additive = false;
   s->picking_parent = false;
   s->row = 0;
   apply_settings(s, &timeline, bank, fx);
@@ -1077,6 +1087,8 @@ static void command(Studio *s, MtEditorCmd cmd) {
     SDL_DestroyAudioStream(s->sound);
     s->sound = NULL;
     s->pan = false;
+    s->box_selecting = false;
+    s->box_additive = false;
     s->drag_asset = -1;
     s->field = -1;
     s->picking_parent = false;
@@ -1600,26 +1612,60 @@ static void duplicate_selected(Studio *s) {
   studio_status(s, "Object duplicated.");
 }
 
-static void reorder_selected(Studio *s, int delta) {
+static void reorder_selected_cmd(Studio *s, StudioZOrderOp op) {
+  studio_gizmo_cancel(s, false);
   if (s->app.playing) {
     studio_status(s, "Cannot reorder objects while playing.");
     return;
   }
-  if (s->app.selected >= s->app.scene.count)
-    return;
-  const int dst = (int)s->app.selected + delta;
-  if (dst < 0 || dst >= (int)s->app.scene.count) {
+  if (s->app.scene.count < 2) {
     studio_status(s, "Object is already at draw order limit.");
     return;
   }
-  MtEditorNode tmp = s->app.scene.nodes[s->app.selected];
-  s->app.scene.nodes[s->app.selected] = s->app.scene.nodes[dst];
-  s->app.scene.nodes[dst] = tmp;
-  s->app.selected = (size_t)dst;
-  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
-  studio_status(s,
-                delta < 0 ? "Moved object backward." : "Moved object forward.");
+  if (s->multi_sel_count <= 1) {
+    const MtEditorNode *n = selection(s);
+    if (!n)
+      return;
+    if (node_locked(s, n->id)) {
+      studio_status(s, "Cannot reorder locked object.");
+      return;
+    }
+  } else if (studio_selected_movable_count(s) == 0) {
+    studio_status(s, "Cannot reorder locked object.");
+    return;
+  }
+  if (!studio_can_reorder_selected(s, op)) {
+    studio_status(s, "Object is already at draw order limit.");
+    return;
+  }
+  const bool multi = s->multi_sel_count > 1;
+  if (!studio_reorder_selected(s, op)) {
+    studio_status(s, "Failed to reorder object.");
+    return;
+  }
+  if (s->has_project)
+    (void)studio_autosave_write(s);
+  switch (op) {
+  case STUDIO_ZORDER_BACK:
+    studio_status(s, multi ? "Sent selected objects to back."
+                           : "Sent object to back.");
+    break;
+  case STUDIO_ZORDER_BACKWARD:
+    studio_status(s, multi ? "Moved selected objects backward."
+                           : "Moved object backward.");
+    break;
+  case STUDIO_ZORDER_FORWARD:
+    studio_status(s, multi ? "Moved selected objects forward."
+                           : "Moved object forward.");
+    break;
+  case STUDIO_ZORDER_FRONT:
+    studio_status(s, multi ? "Brought selected objects to front."
+                           : "Brought object to front.");
+    break;
+  }
 }
+
+static void prune_multi_sel(Studio *s);
 
 static void toggle_selected_visible(Studio *s) {
   if (s->app.playing) {
@@ -1631,7 +1677,7 @@ static void toggle_selected_visible(Studio *s) {
     int affected = 0;
     for (size_t i = 0; i < s->app.scene.count; ++i) {
       const MtEditorNode *n = &s->app.scene.nodes[i];
-      if (studio_is_selected(s, n->id) && !studio_is_locked(s, n->id)) {
+      if (studio_is_selected(s, n->id) && !node_locked(s, n->id)) {
         if (n->visible)
           any_visible = true;
         ++affected;
@@ -1642,7 +1688,7 @@ static void toggle_selected_visible(Studio *s) {
     const bool next_vis = !any_visible;
     for (size_t i = 0; i < s->app.scene.count; ++i) {
       MtEditorNode *n = &s->app.scene.nodes[i];
-      if (studio_is_selected(s, n->id) && !studio_is_locked(s, n->id))
+      if (studio_is_selected(s, n->id) && !node_locked(s, n->id))
         n->visible = next_vis;
     }
     record(s);
@@ -1688,7 +1734,7 @@ static void reset_selected_transform(Studio *s) {
   MtEditorNode *n = selection(s);
   if (!n)
     return;
-  if (studio_is_locked(s, n->id)) {
+  if (node_locked(s, n->id)) {
     studio_status(s, "Cannot reset locked object.");
     return;
   }
@@ -1804,21 +1850,80 @@ static void reconcile_selection(Studio *s, uint64_t preferred_id) {
   }
 }
 
+static bool node_is_descendant_of(const MtEditorScene *sc, uint64_t node_id,
+                                  uint64_t ancestor_id) {
+  if (!sc || node_id == 0U || ancestor_id == 0U || node_id == ancestor_id)
+    return false;
+  uint64_t cur_id = node_id;
+  for (size_t hops = 0; hops < sc->count; ++hops) {
+    const MtEditorNode *cur = NULL;
+    for (size_t i = 0; i < sc->count; ++i) {
+      if (sc->nodes[i].id == cur_id) {
+        cur = &sc->nodes[i];
+        break;
+      }
+    }
+    if (!cur || cur->parent_id == 0U)
+      return false;
+    if (cur->parent_id == ancestor_id)
+      return true;
+    cur_id = cur->parent_id;
+  }
+  return false;
+}
+
+static bool node_has_selected_ancestor(const Studio *s, uint64_t node_id) {
+  const MtEditorScene *sc = &s->app.scene;
+  for (size_t i = 0; i < sc->count; ++i) {
+    const MtEditorNode *anc = &sc->nodes[i];
+    if (!anc->visible || node_locked(s, anc->id))
+      continue;
+    if (studio_is_selected(s, anc->id) &&
+        node_is_descendant_of(sc, node_id, anc->id))
+      return true;
+  }
+  return false;
+}
+
 static void toggle_select_index(Studio *s, size_t idx) {
   if (idx >= s->app.scene.count)
     return;
-  if (s->multi_sel_count == 0 && s->app.selected < s->app.scene.count)
+  const MtEditorNode *target = &s->app.scene.nodes[idx];
+  const bool was_in_multi = studio_is_selected(s, target->id);
+  if (!was_in_multi) {
+    if (!target->visible) {
+      studio_status(s, "Cannot add hidden object to selection.");
+      return;
+    }
+    if (node_locked(s, target->id)) {
+      studio_status(s, "Cannot add locked object to selection.");
+      return;
+    }
+  }
+  if (s->multi_sel_count == 0 && s->app.selected < s->app.scene.count) {
+    if (s->app.selected == idx) {
+      s->app.selected = SIZE_MAX;
+      studio_sel_clear(s);
+      studio_status(s, "Selection cleared.");
+      return;
+    }
     studio_sel_toggle(s, s->app.scene.nodes[s->app.selected].id);
-  studio_sel_toggle(s, s->app.scene.nodes[idx].id);
-  if (studio_is_selected(s, s->app.scene.nodes[idx].id)) {
+  }
+  studio_sel_toggle(s, target->id);
+  if (studio_is_selected(s, target->id)) {
     s->app.selected = idx;
   } else if (s->multi_sel_count > 0) {
+    s->app.selected = SIZE_MAX;
     for (size_t j = 0; j < s->app.scene.count; ++j) {
       if (s->app.scene.nodes[j].id == s->multi_sel[0]) {
         s->app.selected = j;
         break;
       }
     }
+  } else {
+    s->app.selected = SIZE_MAX;
+    studio_status(s, "Selection cleared.");
+    return;
   }
   if (s->multi_sel_count > 1) {
     char msg[64];
@@ -1905,12 +2010,44 @@ static void nudge_selected(Studio *s, float dx, float dy) {
     if (!snap_step_pos(prev, dx, dy, s->app.grid_size, &next_pos))
       return;
   }
-  n->transform.translation = next_pos;
-  if (mt_editor_history_push(s->app.history, &s->app.scene, 0U) != MT_SUCCESS) {
-    n->transform.translation = prev;
+  const MtVec2 shift = mt_vec2_sub(next_pos, prev);
+  if (fabsf(shift.x) <= 1e-5f && fabsf(shift.y) <= 1e-5f)
+    return;
+  MtEditorScene next_sc = {0};
+  mt_editor_scene_init(&next_sc);
+  const uint64_t root_id = n->id;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    MtEditorNode node = s->app.scene.nodes[i];
+    if (node.id == root_id) {
+      node.transform.translation = next_pos;
+    } else if (node.visible && !node_locked(s, node.id) &&
+               node_is_descendant_of(&s->app.scene, node.id, root_id)) {
+      node.transform.translation.x += shift.x;
+      node.transform.translation.y += shift.y;
+      if (fabsf(node.transform.translation.x) < 1e-7f)
+        node.transform.translation.x = 0.0f;
+      if (fabsf(node.transform.translation.y) < 1e-7f)
+        node.transform.translation.y = 0.0f;
+    }
+    if (mt_editor_scene_add(&next_sc, node) != MT_SUCCESS) {
+      mt_editor_scene_free(&next_sc);
+      studio_status(s, "Failed to record move in history.");
+      return;
+    }
+  }
+  if (mt_editor_history_push(s->app.history, &next_sc, 0U) != MT_SUCCESS) {
+    mt_editor_scene_free(&next_sc);
     studio_status(s, "Failed to record move in history.");
     return;
   }
+  for (size_t i = 0; i < next_sc.count && i < s->app.scene.count; ++i) {
+    const MtVec2 a = s->app.scene.nodes[i].transform.translation;
+    const MtVec2 b = next_sc.nodes[i].transform.translation;
+    if (fabsf(a.x - b.x) > 1e-5f || fabsf(a.y - b.y) > 1e-5f)
+      mark_prefab_override(s, next_sc.nodes[i].id, PREFAB_OVR_POS);
+  }
+  mt_editor_scene_free(&s->app.scene);
+  s->app.scene = next_sc;
   if (s->has_project)
     (void)studio_autosave_write(s);
   studio_status(s, "Object moved.");
@@ -2263,12 +2400,13 @@ static void step_grid_size(Studio *s, int dir) {
 }
 
 static void align_selected_cmd(Studio *s, int mode) {
+  studio_gizmo_cancel(s, false);
   if (s->app.playing) {
     studio_status(s, "Cannot align objects while playing.");
     return;
   }
-  if (s->multi_sel_count < 2) {
-    studio_status(s, "Select at least 2 objects to align.");
+  if (studio_selected_movable_count(s) < 2) {
+    studio_status(s, "Select at least 2 unlocked objects to align.");
     return;
   }
   if (studio_align_selected(s, mode)) {
@@ -2283,6 +2421,8 @@ static void align_selected_cmd(Studio *s, int mode) {
       (void)studio_autosave_write(s);
     if (mode >= 0 && mode < 6)
       studio_status(s, kAlignMsgs[mode]);
+  } else {
+    studio_status(s, "Objects are already aligned.");
   }
 }
 
@@ -3380,6 +3520,14 @@ static void activate(Studio *s, Hit h) {
   case ROTATE_STEP:
     rotate_selected_step(s, i == 0 ? 15.0f : -15.0f);
     break;
+  case ALIGN_NODES:
+    align_selected_cmd(s, i);
+    break;
+  case ZORDER_NODE:
+  case ZORDER_OUTLINER:
+    if (i >= STUDIO_ZORDER_BACK && i <= STUDIO_ZORDER_FRONT)
+      reorder_selected_cmd(s, (StudioZOrderOp)i);
+    break;
   case SHELL_HELP:
     if (i == 1) {
       studio_status(s, "Shortcuts: W/E/R Gizmo, Ctrl+E Export, Ctrl+R/Shift+R "
@@ -3608,6 +3756,9 @@ static void press(Studio *s) {
       toggle_select_index(s, picked);
     } else {
       s->app.selected = prev;
+      s->box_selecting = true;
+      s->box_additive = true;
+      s->box_start = s->mouse;
     }
     return;
   }
@@ -3619,7 +3770,7 @@ static void press(Studio *s) {
       for (size_t k = 0; k < s->app.scene.count; ++k) {
         if (s->app.scene.nodes[k].id == picked_id) {
           s->app.selected = k;
-          if (!studio_is_locked(s, picked_id))
+          if (!node_locked(s, picked_id))
             studio_sel_toggle(s, picked_id);
           char msg[128];
           SDL_snprintf(msg, sizeof(msg), "Overlap object selected: %s",
@@ -3646,16 +3797,19 @@ static void press(Studio *s) {
       s->app.dragging = false;
     if (selection(s) && studio_is_selected(s, selection(s)->id)) {
       s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
+      s->drag_start_hash = studio_edit_hash(s);
       return;
     }
     studio_sel_clear(s);
     if (!selection(s)) {
       s->box_selecting = true;
+      s->box_additive = false;
       s->box_start = s->mouse;
       s->app.dragging = false;
       return;
     }
     s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
+    s->drag_start_hash = studio_edit_hash(s);
     return;
   }
   studio_sel_clear(s);
@@ -3664,8 +3818,10 @@ static void press(Studio *s) {
     s->app.dragging = false;
   if (selection(s)) {
     s->grab = mt_vec2_sub(selection(s)->transform.translation, world(s));
+    s->drag_start_hash = studio_edit_hash(s);
   } else if (!s->app.playing) {
     s->box_selecting = true;
+    s->box_additive = false;
     s->box_start = s->mouse;
     s->app.dragging = false;
   }
@@ -3725,23 +3881,42 @@ static void move(Studio *s, MtVec2 delta) {
       if (tile_paint_cell(s, world(s)))
         s->gesture = 2;
     } else if (!s->hide_gizmo && n && !node_locked(s, n->id)) {
-      MtVec2 pos = mt_vec2_add(world(s), s->grab);
+      MtVec2 raw_pos = mt_vec2_add(world(s), s->grab);
+      MtVec2 raw_shift = mt_vec2_sub(raw_pos, n->transform.translation);
+      if (hypotf(raw_shift.x, raw_shift.y) <= 1e-5f)
+        return;
+      MtVec2 pos = raw_pos;
       if (a->grid_snap)
         mt_editor_snap_grid(pos, a->grid_size, &pos);
+      const MtVec2 shift = mt_vec2_sub(pos, n->transform.translation);
+      if (hypotf(shift.x, shift.y) <= 1e-5f)
+        return;
       if (s->multi_sel_count > 1 && studio_is_selected(s, n->id)) {
-        const MtVec2 shift = mt_vec2_sub(pos, n->transform.translation);
         for (size_t k = 0; k < a->scene.count; ++k) {
           MtEditorNode *m = &a->scene.nodes[k];
-          if (!m->visible || node_locked(s, m->id) ||
-              !studio_is_selected(s, m->id))
+          if (!m->visible || node_locked(s, m->id))
+            continue;
+          if (!studio_is_selected(s, m->id) &&
+              !node_has_selected_ancestor(s, m->id))
             continue;
           m->transform.translation =
               mt_vec2_add(m->transform.translation, shift);
           mark_prefab_override(s, m->id, PREFAB_OVR_POS);
         }
       } else {
+        const uint64_t root_id = n->id;
         n->transform.translation = pos;
         mark_prefab_override(s, n->id, PREFAB_OVR_POS);
+        for (size_t k = 0; k < a->scene.count; ++k) {
+          MtEditorNode *m = &a->scene.nodes[k];
+          if (m->id == root_id || !m->visible || node_locked(s, m->id))
+            continue;
+          if (!node_is_descendant_of(&a->scene, m->id, root_id))
+            continue;
+          m->transform.translation =
+              mt_vec2_add(m->transform.translation, shift);
+          mark_prefab_override(s, m->id, PREFAB_OVR_POS);
+        }
       }
       s->gesture = 1;
     }
@@ -3758,23 +3933,40 @@ static void release(Studio *s) {
     return;
   }
   if (s->box_selecting) {
+    const bool additive = s->box_additive;
     s->box_selecting = false;
-    if (fabsf(s->mouse.x - s->box_start.x) >= 4.0f ||
-        fabsf(s->mouse.y - s->box_start.y) >= 4.0f) {
-      const MtRect box = {s->box_start.x, s->box_start.y,
-                          s->mouse.x - s->box_start.x,
-                          s->mouse.y - s->box_start.y};
-      const int cnt = studio_sel_box(s, box, false);
+    s->box_additive = false;
+    const MtRect vp = s->layout.viewport;
+    const float sx0 = fminf(fmaxf(s->box_start.x, vp.x), vp.x + vp.width);
+    const float sy0 = fminf(fmaxf(s->box_start.y, vp.y), vp.y + vp.height);
+    const float sx1 = fminf(fmaxf(s->mouse.x, vp.x), vp.x + vp.width);
+    const float sy1 = fminf(fmaxf(s->mouse.y, vp.y), vp.y + vp.height);
+    if (fabsf(sx1 - sx0) >= 4.0f || fabsf(sy1 - sy0) >= 4.0f) {
+      if (additive && s->multi_sel_count == 0 &&
+          s->app.selected < s->app.scene.count) {
+        studio_sel_toggle(s, s->app.scene.nodes[s->app.selected].id);
+      }
+      const MtRect box = {sx0, sy0, sx1 - sx0, sy1 - sy0};
+      const int cnt = studio_sel_box(s, box, additive);
       if (cnt > 0) {
-        for (size_t j = 0; j < s->app.scene.count; ++j) {
-          if (s->app.scene.nodes[j].id == s->multi_sel[0]) {
-            s->app.selected = j;
-            break;
+        if (s->app.selected >= s->app.scene.count ||
+            !studio_is_selected(s, s->app.scene.nodes[s->app.selected].id)) {
+          s->app.selected = SIZE_MAX;
+          for (size_t j = 0; j < s->app.scene.count; ++j) {
+            if (s->app.scene.nodes[j].id == s->multi_sel[0]) {
+              s->app.selected = j;
+              break;
+            }
           }
         }
         char msg[64];
-        SDL_snprintf(msg, sizeof(msg), "%d objects box-selected.", cnt);
+        if (cnt == 1)
+          SDL_strlcpy(msg, "1 object box-selected.", sizeof(msg));
+        else
+          SDL_snprintf(msg, sizeof(msg), "%d objects box-selected.", cnt);
         studio_status(s, msg);
+      } else if (!additive) {
+        s->app.selected = SIZE_MAX;
       }
     }
     return;
@@ -3802,7 +3994,8 @@ static void release(Studio *s) {
   }
   if (s->gesture == 2)
     tile_record(s);
-  else if (s->gesture)
+  else if (s->gesture &&
+           (s->field >= 0 || studio_edit_hash(s) != s->drag_start_hash))
     record(s);
   s->gesture = 0;
   s->field = -1;
@@ -3945,6 +4138,14 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       studio_gizmo_cancel(s, true);
     return true;
   }
+  if (s->box_selecting) {
+    if (code == SDLK_ESCAPE) {
+      s->box_selecting = false;
+      s->box_additive = false;
+      studio_status(s, "Selection cancelled.");
+    }
+    return true;
+  }
   if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
     return true;
   switch (code) {
@@ -4079,7 +4280,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_DOWN:
     if (mods & SDL_KMOD_ALT) {
-      reorder_selected(s, 1);
+      reorder_selected_cmd(s, STUDIO_ZORDER_FORWARD);
       break;
     }
     if (mods & SDL_KMOD_SHIFT) {
@@ -4103,7 +4304,7 @@ static bool key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_UP:
     if (mods & SDL_KMOD_ALT) {
-      reorder_selected(s, -1);
+      reorder_selected_cmd(s, STUDIO_ZORDER_BACKWARD);
       break;
     }
     if (mods & SDL_KMOD_SHIFT) {
@@ -4230,6 +4431,10 @@ static bool event(Studio *s, SDL_Event ev) {
     if (ev.button.button == SDL_BUTTON_RIGHT) {
       if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->gizmo.active) {
         studio_gizmo_cancel(s, true);
+      } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->box_selecting) {
+        s->box_selecting = false;
+        s->box_additive = false;
+        studio_status(s, "Selection cancelled.");
       } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->shell_menu != 0) {
         s->shell_menu = 0;
       } else {
@@ -4305,6 +4510,8 @@ static bool event(Studio *s, SDL_Event ev) {
     break;
   case SDL_EVENT_WINDOW_FOCUS_LOST:
     s->pan = false;
+    s->box_selecting = false;
+    s->box_additive = false;
     s->shell_menu = 0;
     s->drag_asset = -1;
     s->drag_split = 0;
@@ -4915,6 +5122,17 @@ int main(int argc, char **argv) {
   const bool gizmo_test =
       gizmo_reopen || gizmo_compact ||
       ((argc == 3 || argc == 4) && strcmp(argv[1], "--test-gizmo") == 0);
+  const bool za_reopen =
+      argc == 4 && strcmp(argv[1], "--test-zorder-align-reopen") == 0;
+  const bool za_parity =
+      argc == 6 && strcmp(argv[1], "--test-zorder-align-parity") == 0;
+  const bool za_compact = (argc == 6 || argc == 7) &&
+                          strcmp(argv[1], "--test-zorder-align-compact") == 0;
+  const bool za_test =
+      za_reopen || za_parity || za_compact ||
+      ((argc == 6 || argc == 7) && strcmp(argv[1], "--test-zorder-align") == 0);
+  const int za_mode = za_reopen ? 1 : (za_parity ? 2 : 0);
+  const int za_limit = za_reopen ? 1 : (za_parity ? 4 : 45);
   const bool delivery_build_compact =
       (argc == 8 || argc == 9) &&
       strcmp(argv[1], "--test-delivery-build-compact") == 0;
@@ -4953,7 +5171,7 @@ int main(int argc, char **argv) {
       nocode_compact || guard_compact || shelf_compact || recovery_compact ||
       fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
       rules_compact || shell_compact || theme_compact || drawer_compact ||
-      panels160_compact || ergonomy_compact || gizmo_compact ||
+      panels160_compact || ergonomy_compact || gizmo_compact || za_compact ||
       delivery_build_compact || frame_perf_compact ||
       (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
       layout_mode == 3;
@@ -4996,13 +5214,14 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
-               export_game_test || multi_scene_reopen || duplicate_reopen ||
-               reorder_reopen || quick_keys_reopen || rebind_reopen ||
-               multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
-               lock_node_reopen || ergonomy_reopen || gizmo_reopen ||
-               delivery_reopen || delivery_parity || delivery_missing ||
-               delivery_save_fail || frame_perf_edit || frame_perf_play))
+    if (ok &&
+        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
+         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
+         quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
+         marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
+         ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
+         delivery_parity || delivery_missing || delivery_save_fail ||
+         frame_perf_edit || frame_perf_play))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -5485,6 +5704,17 @@ int main(int argc, char **argv) {
       if (++frames == lim)
         break;
     }
+    if (za_test && ok) {
+      char *zargs[5] = {argc > 2 ? argv[2] : NULL, argc > 3 ? argv[3] : NULL,
+                        argc > 4 ? argv[4] : NULL, argc > 5 ? argv[5] : NULL,
+                        argc > 6 ? argv[6] : NULL};
+      ok = studio_check_zorder_align(&s, frames, za_compact, za_mode, zargs);
+      if (!ok)
+        SDL_SetError("ZOrder/Align adımı %d başarısız (mode=%d compact=%d)",
+                     frames, za_mode, za_compact ? 1 : 0);
+      if (++frames == za_limit)
+        break;
+    }
     if (delivery_test && ok) {
       char *dargs[7] = {argc > 2 ? argv[2] : NULL, argc > 3 ? argv[3] : NULL,
                         argc > 4 ? argv[4] : NULL, argc > 5 ? argv[5] : NULL,
@@ -5548,6 +5778,7 @@ int main(int argc, char **argv) {
       (drawer_test && frames < 15) || (panels160_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
       (gizmo_test && frames < (gizmo_reopen ? 1 : 39)) ||
+      (za_test && frames < za_limit) ||
       (delivery_test && frames < delivery_limit) ||
       (frame_perf_test && frames < 1) || (test && frames < 5))
     ok = false;

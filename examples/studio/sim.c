@@ -1951,17 +1951,58 @@ void studio_sel_clear(Studio *s) {
     s->multi_sel_count = 0;
 }
 
+static bool sim_node_locked(const Studio *s, uint64_t id) {
+  return studio_is_locked(s, id) || studio_node_layer_locked(s, id);
+}
+
+static void sim_mark_prefab_override(Studio *s, uint64_t node_id,
+                                     uint32_t mask) {
+  if (!s || node_id == 0U)
+    return;
+  for (int i = 0; i < s->prefab_ref_count; ++i) {
+    if (s->prefab_refs[i].node_id == node_id)
+      s->prefab_refs[i].override_mask |= mask;
+  }
+}
+
+static int sim_nearest_selected_ancestor(const Studio *s, size_t idx) {
+  const MtEditorScene *sc = &s->app.scene;
+  if (idx >= sc->count)
+    return -1;
+  uint64_t pid = sc->nodes[idx].parent_id;
+  size_t hops = 0;
+  while (pid != 0U && hops < sc->count) {
+    int found = -1;
+    for (size_t i = 0; i < sc->count; ++i) {
+      if (sc->nodes[i].id == pid) {
+        found = (int)i;
+        break;
+      }
+    }
+    if (found < 0)
+      break;
+    const MtEditorNode *p = &sc->nodes[found];
+    if (p->visible && !sim_node_locked(s, p->id) &&
+        studio_is_selected(s, p->id))
+      return found;
+    pid = p->parent_id;
+    ++hops;
+  }
+  return -1;
+}
+
 void studio_sel_toggle(Studio *s, uint64_t id) {
   if (!s || id == 0)
     return;
   for (int i = 0; i < s->multi_sel_count; ++i) {
     if (s->multi_sel[i] == id) {
-      s->multi_sel[i] = s->multi_sel[--s->multi_sel_count];
+      for (int j = i + 1; j < s->multi_sel_count; ++j)
+        s->multi_sel[j - 1] = s->multi_sel[j];
+      --s->multi_sel_count;
       return;
     }
   }
-  if (studio_is_locked(s, id) || studio_node_layer_locked(s, id) ||
-      s->multi_sel_count >= STUDIO_SEL_MAX)
+  if (sim_node_locked(s, id) || s->multi_sel_count >= STUDIO_SEL_MAX)
     return;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     if (s->app.scene.nodes[i].id == id && s->app.scene.nodes[i].visible) {
@@ -1977,23 +2018,49 @@ int studio_sel_box(Studio *s, MtRect screen_box, bool additive) {
   if (!additive)
     s->multi_sel_count = 0;
   const MtRect v = s->layout.viewport;
+  if (v.width <= 0.0f || v.height <= 0.0f)
+    return s->multi_sel_count;
   const float ox =
       v.x + v.width * 0.5f - s->app.camera.position.x * s->app.camera.zoom;
   const float oy =
       v.y + v.height * 0.5f + s->app.camera.position.y * s->app.camera.zoom;
   const float z = s->app.camera.zoom;
-  const float x0 = fminf(screen_box.x, screen_box.x + screen_box.width);
-  const float x1 = fmaxf(screen_box.x, screen_box.x + screen_box.width);
-  const float y0 = fminf(screen_box.y, screen_box.y + screen_box.height);
-  const float y1 = fmaxf(screen_box.y, screen_box.y + screen_box.height);
+  const float x0 =
+      fmaxf(v.x, fminf(screen_box.x, screen_box.x + screen_box.width));
+  const float x1 = fminf(v.x + v.width,
+                         fmaxf(screen_box.x, screen_box.x + screen_box.width));
+  const float y0 =
+      fmaxf(v.y, fminf(screen_box.y, screen_box.y + screen_box.height));
+  const float y1 = fminf(v.y + v.height,
+                         fmaxf(screen_box.y, screen_box.y + screen_box.height));
+  if (x1 < x0 || y1 < y0)
+    return s->multi_sel_count;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible || studio_is_locked(s, n->id) ||
-        studio_node_layer_locked(s, n->id))
+    if (!n->visible || sim_node_locked(s, n->id))
       continue;
-    const float sx = ox + n->transform.translation.x * z;
-    const float sy = oy - n->transform.translation.y * z;
-    if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1 &&
+    float nmin_x = 0.0f, nmax_x = 0.0f, nmin_y = 0.0f, nmax_y = 0.0f;
+    for (int c = 0; c < 4; ++c) {
+      const MtVec2 lc = {(c == 0 || c == 3) ? -0.5f : 0.5f,
+                         c < 2 ? 0.5f : -0.5f};
+      const MtVec2 wp = mt_transform2_point(n->transform, lc);
+      const float sx = ox + wp.x * z;
+      const float sy = oy - wp.y * z;
+      if (c == 0) {
+        nmin_x = nmax_x = sx;
+        nmin_y = nmax_y = sy;
+      } else {
+        if (sx < nmin_x)
+          nmin_x = sx;
+        if (sx > nmax_x)
+          nmax_x = sx;
+        if (sy < nmin_y)
+          nmin_y = sy;
+        if (sy > nmax_y)
+          nmax_y = sy;
+      }
+    }
+    if (nmax_x >= x0 && nmin_x <= x1 && nmax_y >= y0 && nmin_y <= y1 &&
         !studio_is_selected(s, n->id) && s->multi_sel_count < STUDIO_SEL_MAX) {
       s->multi_sel[s->multi_sel_count++] = n->id;
     }
@@ -2001,56 +2068,105 @@ int studio_sel_box(Studio *s, MtRect screen_box, bool additive) {
   return s->multi_sel_count;
 }
 
+int studio_selected_movable_count(const Studio *s) {
+  if (!s || s->multi_sel_count <= 0)
+    return 0;
+  int count = 0;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (n->visible && !sim_node_locked(s, n->id) &&
+        studio_is_selected(s, n->id))
+      ++count;
+  }
+  return count;
+}
+
 bool studio_align_selected(Studio *s, int mode) {
   if (!s || s->app.playing || s->multi_sel_count < 2 || mode < 0 || mode > 5)
     return false;
   const bool horiz = mode == 0 || mode == 2 || mode == 4;
   float min_v = 0.0f, max_v = 0.0f;
-  bool first = true;
+  int eligible = 0;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible || studio_is_locked(s, n->id) ||
-        studio_node_layer_locked(s, n->id) || !studio_is_selected(s, n->id))
+    if (!n->visible || sim_node_locked(s, n->id) ||
+        !studio_is_selected(s, n->id))
       continue;
     const float val =
         horiz ? n->transform.translation.x : n->transform.translation.y;
-    if (first) {
+    if (eligible == 0) {
       min_v = max_v = val;
-      first = false;
     } else {
       if (val < min_v)
         min_v = val;
       if (val > max_v)
         max_v = val;
     }
+    ++eligible;
   }
-  if (first)
+  if (eligible < 2)
     return false;
   float target = min_v;
   if (mode == 1 || mode == 2)
     target = max_v;
   else if (mode == 4 || mode == 5)
     target = (min_v + max_v) * 0.5f;
+  if (fabsf(target) < 1e-7f)
+    target = 0.0f;
+
   MtEditorScene next = {0};
   mt_editor_scene_init(&next);
+  bool changed = false;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     MtEditorNode node = s->app.scene.nodes[i];
-    if (node.visible && !studio_is_locked(s, node.id) &&
-        !studio_node_layer_locked(s, node.id) &&
-        studio_is_selected(s, node.id)) {
-      if (horiz)
-        node.transform.translation.x = target;
-      else
-        node.transform.translation.y = target;
+    if (node.visible && !sim_node_locked(s, node.id)) {
+      if (studio_is_selected(s, node.id)) {
+        const float prev =
+            horiz ? node.transform.translation.x : node.transform.translation.y;
+        if (fabsf(target - prev) > 1e-5f) {
+          if (horiz)
+            node.transform.translation.x = target;
+          else
+            node.transform.translation.y = target;
+          changed = true;
+        }
+      } else {
+        const int anc = sim_nearest_selected_ancestor(s, i);
+        if (anc >= 0) {
+          const MtEditorNode *an = &s->app.scene.nodes[anc];
+          const float aprev =
+              horiz ? an->transform.translation.x : an->transform.translation.y;
+          const float delta = target - aprev;
+          if (fabsf(delta) > 1e-5f) {
+            if (horiz) {
+              node.transform.translation.x += delta;
+              if (fabsf(node.transform.translation.x) < 1e-7f)
+                node.transform.translation.x = 0.0f;
+            } else {
+              node.transform.translation.y += delta;
+              if (fabsf(node.transform.translation.y) < 1e-7f)
+                node.transform.translation.y = 0.0f;
+            }
+            changed = true;
+          }
+        }
+      }
     }
     if (mt_editor_scene_add(&next, node) != MT_SUCCESS) {
       mt_editor_scene_free(&next);
       return false;
     }
   }
-  if (mt_editor_history_push(s->app.history, &next, 0) != MT_SUCCESS) {
+  if (!changed ||
+      mt_editor_history_push(s->app.history, &next, 0) != MT_SUCCESS) {
     mt_editor_scene_free(&next);
     return false;
+  }
+  for (size_t i = 0; i < next.count && i < s->app.scene.count; ++i) {
+    const MtVec2 a = s->app.scene.nodes[i].transform.translation;
+    const MtVec2 b = next.nodes[i].transform.translation;
+    if (fabsf(a.x - b.x) > 1e-5f || fabsf(a.y - b.y) > 1e-5f)
+      sim_mark_prefab_override(s, next.nodes[i].id, PREFAB_OVR_POS);
   }
   mt_editor_scene_free(&s->app.scene);
   s->app.scene = next;
@@ -2061,19 +2177,21 @@ bool studio_move_selected(Studio *s, MtVec2 delta) {
   if (!s || s->app.playing || s->multi_sel_count <= 0 || !isfinite(delta.x) ||
       !isfinite(delta.y))
     return false;
+  if (fabsf(delta.x) <= 1e-5f && fabsf(delta.y) <= 1e-5f)
+    return false;
   MtEditorScene next = {0};
   mt_editor_scene_init(&next);
   bool moved = false;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     MtEditorNode node = s->app.scene.nodes[i];
-    if (node.visible && !studio_is_locked(s, node.id) &&
-        !studio_node_layer_locked(s, node.id) &&
-        studio_is_selected(s, node.id)) {
+    const bool direct = studio_is_selected(s, node.id);
+    const bool child = !direct && sim_nearest_selected_ancestor(s, i) >= 0;
+    if (node.visible && !sim_node_locked(s, node.id) && (direct || child)) {
       node.transform.translation.x += delta.x;
       node.transform.translation.y += delta.y;
-      if (node.transform.translation.x == 0.0f)
+      if (fabsf(node.transform.translation.x) < 1e-7f)
         node.transform.translation.x = 0.0f;
-      if (node.transform.translation.y == 0.0f)
+      if (fabsf(node.transform.translation.y) < 1e-7f)
         node.transform.translation.y = 0.0f;
       moved = true;
     }
@@ -2087,8 +2205,166 @@ bool studio_move_selected(Studio *s, MtVec2 delta) {
     mt_editor_scene_free(&next);
     return false;
   }
+  for (size_t i = 0; i < next.count && i < s->app.scene.count; ++i) {
+    const MtVec2 a = s->app.scene.nodes[i].transform.translation;
+    const MtVec2 b = next.nodes[i].transform.translation;
+    if (fabsf(a.x - b.x) > 1e-5f || fabsf(a.y - b.y) > 1e-5f)
+      sim_mark_prefab_override(s, next.nodes[i].id, PREFAB_OVR_POS);
+  }
   mt_editor_scene_free(&s->app.scene);
   s->app.scene = next;
+  return true;
+}
+
+static bool compute_reorder_perm(const Studio *s, StudioZOrderOp op,
+                                 size_t *perm, bool *out_changed) {
+  if (out_changed)
+    *out_changed = false;
+  if (!s || s->app.playing || s->app.scene.count < 2 ||
+      op < STUDIO_ZORDER_BACK || op > STUDIO_ZORDER_FRONT)
+    return false;
+  const MtEditorScene *sc = &s->app.scene;
+  const size_t n = sc->count;
+  bool stack_mov[256] = {0};
+  bool *mov = n <= 256 ? stack_mov : (bool *)SDL_calloc(n, sizeof(bool));
+  if (!mov)
+    return false;
+
+  int mov_count = 0;
+  if (s->multi_sel_count > 1) {
+    for (size_t i = 0; i < n; ++i) {
+      const MtEditorNode *nd = &sc->nodes[i];
+      if (nd->visible && !sim_node_locked(s, nd->id) &&
+          studio_is_selected(s, nd->id)) {
+        mov[i] = true;
+        ++mov_count;
+      }
+    }
+  } else if (s->app.selected < n) {
+    const MtEditorNode *nd = &sc->nodes[s->app.selected];
+    if (!sim_node_locked(s, nd->id)) {
+      mov[s->app.selected] = true;
+      mov_count = 1;
+    }
+  }
+
+  if (mov_count <= 0 || mov_count == (int)n) {
+    if (mov != stack_mov)
+      SDL_free(mov);
+    return false;
+  }
+
+  size_t stack_perm[256];
+  size_t *p =
+      perm ? perm
+           : (n <= 256 ? stack_perm : (size_t *)SDL_calloc(n, sizeof(size_t)));
+  if (!p) {
+    if (mov != stack_mov)
+      SDL_free(mov);
+    return false;
+  }
+  for (size_t i = 0; i < n; ++i)
+    p[i] = i;
+
+  if (op == STUDIO_ZORDER_BACK) {
+    size_t dst = 0;
+    for (size_t i = 0; i < n; ++i)
+      if (mov[i])
+        p[dst++] = i;
+    for (size_t i = 0; i < n; ++i)
+      if (!mov[i])
+        p[dst++] = i;
+  } else if (op == STUDIO_ZORDER_FRONT) {
+    size_t dst = 0;
+    for (size_t i = 0; i < n; ++i)
+      if (!mov[i])
+        p[dst++] = i;
+    for (size_t i = 0; i < n; ++i)
+      if (mov[i])
+        p[dst++] = i;
+  } else if (op == STUDIO_ZORDER_BACKWARD) {
+    for (size_t i = 1; i < n; ++i) {
+      if (mov[p[i]] && !mov[p[i - 1]]) {
+        const size_t tmp = p[i];
+        p[i] = p[i - 1];
+        p[i - 1] = tmp;
+      }
+    }
+  } else {
+    for (size_t i = n - 1; i > 0; --i) {
+      if (mov[p[i - 1]] && !mov[p[i]]) {
+        const size_t tmp = p[i];
+        p[i] = p[i - 1];
+        p[i - 1] = tmp;
+      }
+    }
+  }
+
+  bool changed = false;
+  for (size_t i = 0; i < n; ++i) {
+    if (p[i] != i) {
+      changed = true;
+      break;
+    }
+  }
+  if (out_changed)
+    *out_changed = changed;
+  if (p != perm && p != stack_perm)
+    SDL_free(p);
+  if (mov != stack_mov)
+    SDL_free(mov);
+  return true;
+}
+
+bool studio_can_reorder_selected(const Studio *s, StudioZOrderOp op) {
+  bool changed = false;
+  return compute_reorder_perm(s, op, NULL, &changed) && changed;
+}
+
+bool studio_reorder_selected(Studio *s, StudioZOrderOp op) {
+  if (!s || s->app.scene.count < 2)
+    return false;
+  const size_t n = s->app.scene.count;
+  size_t stack_perm[256];
+  size_t *perm =
+      n <= 256 ? stack_perm : (size_t *)SDL_calloc(n, sizeof(size_t));
+  if (!perm)
+    return false;
+  bool changed = false;
+  const bool ok = compute_reorder_perm(s, op, perm, &changed);
+  if (!ok || !changed) {
+    if (perm != stack_perm)
+      SDL_free(perm);
+    return false;
+  }
+  const uint64_t primary_id =
+      s->app.selected < n ? s->app.scene.nodes[s->app.selected].id : 0U;
+  MtEditorScene next = {0};
+  mt_editor_scene_init(&next);
+  for (size_t i = 0; i < n; ++i) {
+    if (mt_editor_scene_add(&next, s->app.scene.nodes[perm[i]]) != MT_SUCCESS) {
+      mt_editor_scene_free(&next);
+      if (perm != stack_perm)
+        SDL_free(perm);
+      return false;
+    }
+  }
+  if (perm != stack_perm)
+    SDL_free(perm);
+  if (mt_editor_history_push(s->app.history, &next, 0U) != MT_SUCCESS) {
+    mt_editor_scene_free(&next);
+    return false;
+  }
+  mt_editor_scene_free(&s->app.scene);
+  s->app.scene = next;
+  if (primary_id != 0U) {
+    for (size_t i = 0; i < s->app.scene.count; ++i) {
+      if (s->app.scene.nodes[i].id == primary_id) {
+        s->app.selected = i;
+        break;
+      }
+    }
+  }
   return true;
 }
 

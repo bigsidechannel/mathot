@@ -4,9 +4,16 @@
 
 ## Sıradaki iş
 
-[#160 · v1.44.0 Aşama 1/2: Panel ayırıcıları ve temiz Content Drawer](https://github.com/bigsidechannel/mathot/issues/160)
-Adım 1 #159 (`cb0ca30`, CI `52093850966` 8/8) kapalı.
+[#161 · v1.44.0 Aşama 1/3: Marquee, çoklu hizalama ve görsel Z-Order](https://github.com/bigsidechannel/mathot/issues/161)
+Adım 1 #159 (`cb0ca30`, CI `52093850966` 8/8) ve Adım 2 #160
+(`0e9b77b`, CI `52120461985` 8/8) kapalı.
 `VERSION` `1.43.0`; özellikler `1.44.0` adayında birikir.
+#161 yerel kabul doğrulaması tamamlandı (`build-gpu`: `ZORDER_ALIGN_ALL_OK
+shots_count=2 player_parity=1`, `46/46` CTest; `build-night-sanitize`
+ASan+UBSan: `ZORDER_ALIGN_ALL_OK player_parity=1`, `54/54` GPU dışı CTest).
+Sıradaki adım: UE5.9 / Godot 4.8 / PlayCanvas referanslı modern minimalist
+editör UI dönüşümü (Adım 1: nötr mat koyu palet ve kenarlıksız düğmeler).
+[Ajan orkestrasyonu](AJAN_ORKESTRASYONU.md) ve [2D motor hedefleri](2D_MOTOR_YOL_HARITASI.md).
 
 ## Panel ayırıcıları ve temiz Content Drawer · [#160](https://github.com/bigsidechannel/mathot/issues/160)
 
