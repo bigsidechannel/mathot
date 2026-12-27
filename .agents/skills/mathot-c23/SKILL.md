@@ -7,4 +7,10 @@ Depo kökünden [rehberi](../../../docs/SURUMLER.md) ve [ilgili kaynağı](../..
 
 Önce ilgili başlığı ve mevcut tüketiciyi karşılaştır. Eski çağrıları, sahipliği, enum değerlerini ve açık yapı yerleşimini koru. Uygulama ayrıntılarını özel başlığa taşı. Yeni API için İngilizce ad ve Türkçe Doxygen kullan.
 
-Debug yapılandırmasında CMAKE_BUILD_PARALLEL_LEVEL=1 CTEST_PARALLEL_LEVEL=1 python3 scripts/tuketici-kontrol.py build-gpu --cc cc --config Debug --migration 40 ile eski tüketicileri doğrula. Sonucu tek başına ikili uyumluluk kanıtı sayma.
+Tam Git geçmişi ve Debug yapılandırılmış build-gpu diziniyle eski tüketicileri doğrula.
+
+```bash
+CMAKE_BUILD_PARALLEL_LEVEL=1 CTEST_PARALLEL_LEVEL=1 python3 scripts/tuketici-kontrol.py build-gpu --cc cc --config Debug --migration
+```
+
+Sürümleri [betik](../../../scripts/tuketici-kontrol.py) seçer. Geçen Migration satırlarını say. Sonucu tek başına ikili uyumluluk kanıtı sayma.
