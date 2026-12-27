@@ -244,8 +244,8 @@ typedef struct {
   enum { UNSEEN, VISITING, DONE } mark;
 } NodeLink;
 
-static int compare_id(const void *left, const void *right) {
-  const NodeLink *a = left, *b = right;
+static int compare_id(const void *lhs, const void *rhs) {
+  const NodeLink *a = lhs, *b = rhs;
   return (a->id > b->id) - (a->id < b->id);
 }
 

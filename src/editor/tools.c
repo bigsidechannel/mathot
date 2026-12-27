@@ -226,7 +226,9 @@ typedef struct {
   MtEditorNode nodes[];
 } HistoryPage;
 typedef struct {
-  HistoryPage **pages;
+  struct PageRef {
+    HistoryPage *page;
+  } *pages;
   size_t page_count;
   size_t count;
   uint64_t tag;
@@ -241,7 +243,7 @@ struct MtEditorHistory {
 
 static void snapshot_free(Snapshot *s) {
   for (size_t i = 0; i < s->page_count; i++) {
-    HistoryPage *page = s->pages[i];
+    HistoryPage *page = s->pages[i].page;
     if (--page->refs == 0)
       free(page);
   }
@@ -269,8 +271,8 @@ static MtResult snapshot_clone_from(const MtEditorScene *scene, uint64_t tag,
     const MtEditorNode *nodes = scene->nodes + i * PAGE_NODES;
     HistoryPage *page = NULL;
     if (base && i < base->page_count && len == page_length(base->count, i) &&
-        memcmp(base->pages[i]->nodes, nodes, bytes) == 0) {
-      page = base->pages[i];
+        memcmp(base->pages[i].page->nodes, nodes, bytes) == 0) {
+      page = base->pages[i].page;
       ++page->refs;
     } else {
       page = malloc(sizeof *page + bytes);
@@ -279,9 +281,10 @@ static MtResult snapshot_clone_from(const MtEditorScene *scene, uint64_t tag,
         return MT_ERROR_OUT_OF_MEMORY;
       }
       page->refs = 1;
-      memcpy(page->nodes, nodes, bytes);
+      for (size_t k = 0; k < len; ++k)
+        page->nodes[k] = nodes[k];
     }
-    next.pages[next.page_count++] = page;
+    next.pages[next.page_count++].page = page;
   }
   *out = next;
   return MT_SUCCESS;
@@ -295,8 +298,8 @@ static MtResult snapshot_apply(const Snapshot *snap, MtEditorScene *scene) {
     if (!next.nodes)
       return MT_ERROR_OUT_OF_MEMORY;
     for (size_t i = 0; i < snap->page_count; i++)
-      memcpy(next.nodes + i * PAGE_NODES, snap->pages[i]->nodes,
-             page_length(next.count, i) * sizeof *next.nodes);
+      for (size_t k = 0; k < page_length(next.count, i); ++k)
+        next.nodes[i * PAGE_NODES + k] = snap->pages[i].page->nodes[k];
   }
   mt_editor_scene_free(scene);
   *scene = next;

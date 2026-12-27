@@ -17,7 +17,8 @@ MtResult mt_editor_preview_start(const MtEditorScene *authored,
     copy.nodes = calloc(copy.count, sizeof *copy.nodes);
     if (!copy.nodes)
       return MT_ERROR_OUT_OF_MEMORY;
-    memcpy(copy.nodes, authored->nodes, copy.count * sizeof *copy.nodes);
+    for (size_t i = 0; i < copy.count; ++i)
+      copy.nodes[i] = authored->nodes[i];
   }
   mt_editor_preview_stop(preview);
   preview->mode = MT_PREVIEW_PLAYING;

@@ -7,7 +7,7 @@
 #define REQUIRE(expr)                                                          \
   do {                                                                         \
     if (!(expr)) {                                                             \
-      fprintf(stderr, "Failed line %d: %s\n", __LINE__, #expr);                \
+      fputs("Failed: " #expr "\n", stderr);                                    \
       return 1;                                                                \
     }                                                                          \
   } while (0)
@@ -42,7 +42,7 @@ static int measure(size_t count) {
             applied && scene.nodes[count - 1].transform.radians == 2);
   }
   printf("nodes=%zu mean_cpu_ms=%.3f\n", count,
-         200.0 * (clock() - start) / CLOCKS_PER_SEC);
+         200.0 * (double)(clock() - start) / (double)CLOCKS_PER_SEC);
   mt_editor_history_destroy(history);
   mt_editor_scene_free(&scene);
   return 0;

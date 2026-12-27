@@ -27,6 +27,12 @@ Yayımlanmamış 1.44.0 adayında genel C23 API ve dosya sürümü değişmedi.
 Yerel Linux normal 48/48, X11 ASan+UBSan 69/69, iki PNG eşit.
 17 katman ve 129 prefab bağı, bozuk son satır ve adsız katman denendi.
 Windows editör ve oyuncu çapraz derlendi. Yeni oturumda depodaki rehberleri kullan.
+Son Wayland GPU tekrarı 10/13. renderer.sprites ve example.scenes
+için sırasıyla 8 ve 96 baytlık sızıntı raporları, renderer.present için
+aşama 4 zaman aşımı var. Aşağıdaki 11/13 önceki koşuya ait.
+İlk CI çalışmasındaki clang-tidy 18 bulguları için türleri açık tutan
+sayfa ve düğüm kopyaları kullanıldı. Aynı dört dosyada yerel statik
+analiz ve iki test paketi yeniden geçti.
 
 ## Temel mimari · 27 Aralık 2026 · Yerel çalışma ağacı
 
