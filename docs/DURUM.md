@@ -4,15 +4,12 @@
 
 ## Sıradaki iş
 
-Beklemede — [#151 Editör ergonomisi](https://github.com/bigsidechannel/mathot/issues/151)
-`2f1d63c`, CI `52027680445` `8/8` geçti ve uzak depoda kapatıldı.
-Gece kuyruğunun sonraki onaylı adımı bekleniyor. Önceki faz `#150` (`2c97667`, CI `52025466484` `8/8`) uzak depoda
-kapatıldı; `#149` (`33c1e70`, CI `52023362263` `8/8`), `#148`
-(`a1cf303`, CI `52020243940` `8/8`), `#147` (`81d5e08`, CI `52016720604`
-`8/8`) ve `#146` (uygulama `2b5ac66`, biçim `7b1bd57`, son CI
-`51980151076` `8/8`) kapalıdır. `VERSION` `1.42.0` yayımlanmamış
-birikim olarak kalır; şef kabul koşusu ve CI sonrasında kullanıcı
-`1.43.0` küçük sürüm yayımına karar verir.
+[#152 · Temiz 2D projede PNG ve Atlas animasyonu, ses ve kuralla bağımsız oyun teslimini doğrula](https://github.com/bigsidechannel/mathot/issues/152)
+Kısmi kabul geçti; birleşik gerçek UI otomatik testinin tamamlanması
+agy Neon ve Helium 429 kota sınırına takıldı. Yarım çalışma yerel
+`stash@{0}` (Gece kuyruğu 6/10 #152) içinde korunuyor. `#151` kapalı,
+`2f1d63c` CI `52027680445` ve devir `8b25d19` CI `52028034013` 8/8.
+`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
 ana takip olarak açıktır. #95, #97–#149 tamamlandı (#145 kullanıcı
@@ -32,6 +29,23 @@ modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
 haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktır;
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
+
+## Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152)
+
+Fedora NVIDIA RTX 5070 Laptop Vulkan 1.4.357 X11 ve sanal ses ile
+44/44 CTest, `studyo-paketle-editor.py`, `studyo-atlas-anim.py`,
+`studyo-sprite-anim.py`, `studyo-eslik.py` ve `studyo-ornek.py` geçti.
+Tek birleşik geçici proje denemesi: gerçek `--test-nocode-build` ile
+sprite, WAV ve kural oluşturuldu; test-only `.anim` v2 ve atlas kaynak
+verisi eklendi. Yeni süreçte `--test-nocode-play` ve File/Tools
+`--test-export-game` geçti (`guard=preserved`). Paket Unicode/boşluklu
+dizine taşındı ve özgün proje yolu yeniden adlandırıldı. Başlatıcıyla
+60 kare kural/ses izi editörle birebir (audio=1, score=10, restarts=1).
+Ayrı 24 kare animasyon koşusunda 48 iz satırı, iki nesnede PNG ve atlas
+kareleri 0/1/0, tüm paket kaynakları mevcut. Birleşik animasyon
+bağlama eylemleri ve aynı koşuda kural/animasyon eşliği otomatik testte
+henüz tamamlanmadı. Neon ve Helium 429 ile sonlandı; yarım test kaynakları
+ve oyuncu argüman değişikliği yerel stash içinde saklandı. #152 açık.
 
 ## Seçme, çoğaltma, silme, koruma ve Snap/ızgara ergonomisi · [#151](https://github.com/bigsidechannel/mathot/issues/151)
 
