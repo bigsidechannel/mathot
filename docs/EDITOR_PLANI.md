@@ -413,3 +413,15 @@ düğüm/katman kilidi, oynatma/`hide_gizmo`/`Tile`/`Collision`/`Shift`/`Alt`
 (`Ctrl+E` Export Manifest, `Ctrl+R` `+15°`) nedeniyle
 [diag_test.c](../examples/studio/diag_test.c) ve
 [project_flow.c](../examples/studio/project_flow.c) güncellendi.
+
+### Panel ayırıcıları ve temiz Content Drawer · [#160](https://github.com/bigsidechannel/mathot/issues/160) (doğrulandı)
+
+`VERSION` `1.43.0` üzerinde `1.44.0` adayı olarak üç panel ayırıcısı
+(Outliner/Inspector/alt panel, güvenli min/max sınırları, `EW`/`NS`
+sistem imleci, odak/seçim/history korunumu, atomik `console=0/1`
+kaydı, `NaN`/`Inf`/negatif/bozuk dosya reddi, küçültme/geri yükleme),
+dar `152 px` Outliner 2 satır Tile bar, dar tuval 2 satır yüzer kapsül
+ve `assets/editor/` bayt-bayt dahili kopya ayrımı (`is_bundled_editor_file`)
+uygulanıp iki boyutta (`1360×824`, `960×660`) `--test-panels-160` ve
+`--test-panels-160-compact` ile doğrulandı (`clipped=0 overlap=0`,
+`build` `44/44`, `build-gpu` `46/46`).

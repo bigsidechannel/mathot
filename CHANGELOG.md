@@ -2,6 +2,23 @@
 
 ## Yayımlanmamış
 
+- **Panel ayırıcıları ve temiz Content Drawer (#160, `1.44.0` aday birikimi):**
+  - Üç panel ayırıcısı (Outliner, Inspector, alt panel) güvenli min/max
+    sınırları (`152`/`204`/`154 px`, viewport `>= 320×180`, alt panel
+    `>= 608 px`), `EW`/`NS` sistem imleci, odak/seçim/history korunumu,
+    atomik `wbx` `console=0/1` kaydı, `NaN`/`Inf`/negatif/bozuk dosya
+    reddi ve küçültme/geri yüklemede kullanıcı `panel_*` tercihlerinin
+    korunmasıyla sağlamlaştırıldı.
+  - Dar `152 px` Outliner'da 2 satır kırpmasız Tile bar, dar tuvalde
+    (`320..379 px`) 2 satır yüzer gizmo/viewport kapsülü ve
+    `assets/editor/` altında yalnız dağıtılan `editor-data/` ile
+    bayt-bayt özdeş dahili dosyaların (ve yalnız bunları içeren
+    klasörün) filtrelenmesi eklendi.
+  - Yeni `--test-panels-160` ve `--test-panels-160-compact`
+    ([layout_test.c](examples/studio/layout_test.c)) iki boyutta
+    (`1360×824`, `960×660`) `clipped=0 overlap=0` ile doğrulandı
+    (`build` `44/44`, `build-gpu` `46/46`).
+
 - **Etkileşimli 2D Gizmo ve Camera Bounds (#159, `1.44.0` aday birikimi):**
   - Ortak çizim/hit geometrisi, HiDPI `SDL_GetWindowPixelDensity` ölçeği
     ve viewport kırpmalı 2D doğrudan dönüşüm gizmosu eklendi

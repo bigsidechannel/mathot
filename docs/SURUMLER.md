@@ -34,9 +34,10 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 
 `VERSION` ve [tüketici sürümü](../examples/consumer/CMakeLists.txt)
 `1.43.0` olarak kalır. `#159` Aşama 1 (Etkileşimli 2D Gizmo ve Camera
-Bounds) `1.44.0` orta sürüm adayı olarak `Yayımlanmamış` altında
-birikmektedir (geriye uyumlu yeni 2D editör özelliği, 1.x C23 genel API
-ve dosya biçimleri korundu).
+Bounds) ve `#160` (Panel ayırıcıları ve temiz Content Drawer) `1.44.0`
+orta sürüm adayı olarak `Yayımlanmamış` altında birikmektedir (geriye
+uyumlu yeni 2D editör özelliği, 1.x C23 genel API ve dosya biçimleri
+korundu).
 
 Onaylı `v1.43.0` sürümünün `VERSION` ve [tüketici
 sürümü](../examples/consumer/CMakeLists.txt) `1.43.0` oldu. Yayın engeli

@@ -22,7 +22,13 @@ enum {
   STUDIO_ANIM_CLIP_MAX_FRAMES = 16,
   STUDIO_ATLAS_MAX = 16,
   STUDIO_ATLAS_MAX_FRAMES = 256,
-  STUDIO_FOLDERS_MAX = 32
+  STUDIO_FOLDERS_MAX = 32,
+  STUDIO_LEFT_MIN_W = 152,
+  STUDIO_RIGHT_MIN_W = 204,
+  STUDIO_BOTTOM_MIN_H = 154,
+  STUDIO_VIEWPORT_MIN_W = 320,
+  STUDIO_VIEWPORT_MIN_H = 180,
+  STUDIO_BOTTOM_MIN_W = 608
 };
 
 /** @brief Content Drawer sol klasör ağacı düğümü. */
@@ -410,6 +416,10 @@ typedef struct Studio {
   bool layout_custom, layout_overflow;
   bool hide_left, hide_right, hide_bottom, swap_sides;
   int drag_split;
+  SDL_Cursor *cursor_default;
+  SDL_Cursor *cursor_ew;
+  SDL_Cursor *cursor_ns;
+  int active_cursor;
   char layout_cfg_path[1024];
   char export_out_dir[1024];
   char export_base_override[1024];
@@ -826,11 +836,47 @@ void studio_autosave_discard(Studio *s);
 bool studio_check_recovery(Studio *s, int step, char **args, int mode);
 bool studio_check_perf(Studio *s, int step, const char *proj_dir, int count);
 void studio_apply_layout(Studio *s);
+/**
+ * @brief Content Drawer sol kategori ve klasör sütununun güvenli genişliğini
+ *        döndürür.
+ * @param bottom_w Alt panelin toplam genişliği (piksel).
+ * @return Sabit etiketleri kırpmadan sığdıran sol sütun genişliği (piksel).
+ */
+float studio_drawer_nav_width(float bottom_w);
+/**
+ * @brief Aktif ayırıcı sürüklemesi için geçerli en küçük ve en büyük panel
+ *        ölçü sınırlarını hesaplar.
+ * @param s Aktif stüdyo durumu.
+ * @param split Ayırıcı kimliği (1=Outliner, 2=Inspector, 3=Alt panel).
+ * @param out_min Hesaplanan en küçük boyut çıktısı (NULL olabilir).
+ * @param out_max Hesaplanan en büyük boyut çıktısı (NULL olabilir).
+ */
+void studio_layout_drag_bounds(const Studio *s, int split, float *out_min,
+                               float *out_max);
+/**
+ * @brief Verilen ayırıcının görünür sınır çizgisini hesaplar.
+ * @param s Aktif stüdyo durumu.
+ * @param split Ayırıcı kimliği (1=Outliner, 2=Inspector, 3=Alt panel).
+ * @param out Çıktı dikdörtgeni.
+ * @return Ayırıcı görünürse true, gizli veya geçersizse false.
+ */
+bool studio_splitter_rect(const Studio *s, int split, MtRect *out);
 int studio_splitter_hit(const Studio *s, MtVec2 pt);
 void studio_layout_reset(Studio *s);
 bool studio_layout_save(const Studio *s, const char *path);
 int studio_layout_load(Studio *s, const char *path);
 bool studio_check_layout(Studio *s, int step, const char *cfg_path, int mode);
+/**
+ * @brief #160 kapsamındaki gerçek SDL panel ayırıcısı, min/max, odak/geçmiş
+ *        korunumu, Console, corrupt/NaN, küçültme/geri yükleme ve Content
+ *        Drawer dahili/kullanıcı varlık filtresi regresyonlarını çalıştırır.
+ * @param s Aktif stüdyo durumu.
+ * @param step Çalıştırılacak kare adımı.
+ * @param compact 960x660 kompakt kip ise true.
+ * @param args Argüman dizisi: [cfg, proj_dir, png, wav, shot_png].
+ * @return Adım başarıyla tamamlandıysa true.
+ */
+bool studio_check_panels_160(Studio *s, int step, bool compact, char **args);
 bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale);
 bool studio_check_shelf(Studio *s, int step, int scale, char **args);
 bool studio_is_selected(const Studio *s, uint64_t id);

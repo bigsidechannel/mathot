@@ -2306,6 +2306,64 @@ static void move_rule_down(Studio *s, int index) {
   studio_status(s, "Moved rule down.");
 }
 
+static void init_cursors(Studio *s) {
+  if (!s)
+    return;
+  s->cursor_default = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT);
+  s->cursor_ew = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
+  s->cursor_ns = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NS_RESIZE);
+  s->active_cursor = 0;
+}
+
+static void free_cursors(Studio *s) {
+  if (!s)
+    return;
+  if (s->cursor_default) {
+    (void)SDL_SetCursor(s->cursor_default);
+    SDL_DestroyCursor(s->cursor_default);
+    s->cursor_default = NULL;
+  }
+  if (s->cursor_ew) {
+    SDL_DestroyCursor(s->cursor_ew);
+    s->cursor_ew = NULL;
+  }
+  if (s->cursor_ns) {
+    SDL_DestroyCursor(s->cursor_ns);
+    s->cursor_ns = NULL;
+  }
+  s->active_cursor = 0;
+}
+
+static void update_cursor(Studio *s) {
+  if (!s || !s->window)
+    return;
+  int split = s->drag_split;
+  if (!split && s->shell_menu == 0 && s->pending == PENDING_NONE &&
+      !s->gizmo.active && !s->pan && s->drag_asset < 0 && s->field < 0 &&
+      !s->box_selecting && !s->app.dragging) {
+    split = studio_splitter_hit(s, s->mouse);
+  }
+  const int want = (split == 1 || split == 2) ? 1 : (split == 3 ? 2 : 0);
+  if (want == s->active_cursor)
+    return;
+  SDL_Cursor *cur = want == 1   ? s->cursor_ew
+                    : want == 2 ? s->cursor_ns
+                                : s->cursor_default;
+  if (cur) {
+    (void)SDL_SetCursor(cur);
+    s->active_cursor = want;
+  }
+}
+
+static bool save_layout_cfg(Studio *s) {
+  if (!s || !s->layout_cfg_path[0])
+    return true;
+  if (studio_layout_save(s, s->layout_cfg_path))
+    return true;
+  studio_status(s, "Failed to save layout. Previous layout file kept.");
+  return false;
+}
+
 static void toggle_shell_panel(Studio *s, int which) {
   switch (which) {
   case 1:
@@ -2316,30 +2374,32 @@ static void toggle_shell_panel(Studio *s, int which) {
   case 8:
     studio_layout_reset(s);
     s->show_log = false;
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, "Layout reset to default.");
+    if (save_layout_cfg(s))
+      studio_status(s, "Layout reset to default.");
+    update_cursor(s);
     break;
   case 9:
     s->hide_left = !s->hide_left;
     studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_left ? "Outliner hidden." : "Outliner shown.");
+    if (save_layout_cfg(s))
+      studio_status(s, s->hide_left ? "Outliner hidden." : "Outliner shown.");
+    update_cursor(s);
     break;
   case 10:
     s->hide_right = !s->hide_right;
     studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_right ? "Inspector hidden." : "Inspector shown.");
+    if (save_layout_cfg(s))
+      studio_status(s,
+                    s->hide_right ? "Inspector hidden." : "Inspector shown.");
+    update_cursor(s);
     break;
   case 11:
     if (s->show_log && !s->hide_bottom) {
       s->show_log = false;
       if (s->filter == 3)
         s->filter = 0;
-      studio_status(s, "Switched bottom panel to Content Drawer.");
+      if (save_layout_cfg(s))
+        studio_status(s, "Switched bottom panel to Content Drawer.");
       break;
     }
     s->hide_bottom = !s->hide_bottom;
@@ -2349,18 +2409,18 @@ static void toggle_shell_panel(Studio *s, int which) {
         s->filter = 0;
     }
     studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->hide_bottom ? "Content Drawer hidden."
-                                    : "Content Drawer shown.");
+    if (save_layout_cfg(s))
+      studio_status(s, s->hide_bottom ? "Content Drawer hidden."
+                                      : "Content Drawer shown.");
+    update_cursor(s);
     break;
   case 12:
     s->swap_sides = !s->swap_sides;
     studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, s->swap_sides ? "Swapped Outliner and Inspector sides."
-                                   : "Restored default panel sides.");
+    if (save_layout_cfg(s))
+      studio_status(s, s->swap_sides ? "Swapped Outliner and Inspector sides."
+                                     : "Restored default panel sides.");
+    update_cursor(s);
     break;
   default:
     break;
@@ -2372,14 +2432,14 @@ static void toggle_shell_log(Studio *s) {
     s->hide_bottom = false;
     s->show_log = true;
     studio_apply_layout(s);
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
   } else {
     s->show_log = !s->show_log;
     if (!s->show_log && s->filter == 3)
       s->filter = 0;
   }
-  studio_status(s, s->show_log ? "Console opened." : "Console closed.");
+  if (save_layout_cfg(s))
+    studio_status(s, s->show_log ? "Console opened." : "Console closed.");
+  update_cursor(s);
 }
 
 static void set_studio_tool(Studio *s, MtEditorTool tool) {
@@ -3375,14 +3435,16 @@ static void activate(Studio *s, Hit h) {
         s->hide_bottom = false;
         studio_apply_layout(s);
       }
-      studio_status(s, "Switched to Content Drawer.");
+      if (save_layout_cfg(s))
+        studio_status(s, "Switched to Content Drawer.");
     } else if (i == 1) {
       s->show_log = true;
       if (s->hide_bottom) {
         s->hide_bottom = false;
         studio_apply_layout(s);
       }
-      studio_status(s, "Switched to Console.");
+      if (save_layout_cfg(s))
+        studio_status(s, "Switched to Console.");
     }
     break;
   case CONSOLE_VIEW:
@@ -3394,7 +3456,8 @@ static void activate(Studio *s, Hit h) {
       s->hide_bottom = false;
       studio_apply_layout(s);
     }
-    studio_status(s, "Showing Console Output.");
+    if (save_layout_cfg(s))
+      studio_status(s, "Showing Console Output.");
     break;
   case FOLDER_SELECT:
     if (i < 0) {
@@ -3463,38 +3526,59 @@ static void viewport_pick(Studio *s, MtVec2 pointer) {
 }
 
 static void press(Studio *s) {
-  finish_edit(s, true);
-  if (s->searching_tree || s->searching_assets) {
-    s->searching_tree = false;
-    s->searching_assets = false;
-    (void)SDL_StopTextInput(s->window);
-  }
   if (s->shell_menu != 0) {
+    finish_edit(s, true);
+    if (s->searching_tree || s->searching_assets) {
+      s->searching_tree = false;
+      s->searching_assets = false;
+      (void)SDL_StopTextInput(s->window);
+    }
     for (int i = s->hit_count - 1; i >= 0; --i) {
       if (studio_inside(s->hits[i].area, s->mouse)) {
         const Hit h = s->hits[i];
         if (h.action != SHELL_MENU)
           s->shell_menu = 0;
         activate(s, h);
+        update_cursor(s);
         return;
       }
     }
     s->shell_menu = 0;
+    update_cursor(s);
     return;
   }
+  /* Ayırıcı sürüklemesi seçim, odak, metin düzenleme, gizmo ve sahneyi
+   * değiştirmeden öncelikli olarak yakalanır. */
   if (s->pending == PENDING_NONE) {
     const int split = studio_splitter_hit(s, s->mouse);
     if (split != 0) {
       if (!s->layout_custom) {
-        s->panel_left_w = s->layout.hierarchy.width;
-        s->panel_right_w = s->layout.inspector.width;
-        s->panel_bottom_h = s->layout.statusbar.y -
-                            (s->layout.viewport.y + s->layout.viewport.height);
+        MtEditorLayout def_l = {0};
+        (void)mt_editor_app_layout(s->app.width, s->app.height, &def_l);
+        const float def_bh =
+            def_l.statusbar.y - (def_l.viewport.y + def_l.viewport.height);
+        s->panel_left_w =
+            s->hide_left ? def_l.hierarchy.width : s->layout.hierarchy.width;
+        s->panel_right_w =
+            s->hide_right ? def_l.inspector.width : s->layout.inspector.width;
+        s->panel_bottom_h =
+            s->hide_bottom
+                ? def_bh
+                : (s->layout.statusbar.y -
+                   (s->layout.viewport.y + s->layout.viewport.height));
         s->layout_custom = true;
       }
       s->drag_split = split;
+      s->gizmo.hover = STUDIO_GIZMO_HANDLE_NONE;
+      update_cursor(s);
       return;
     }
+  }
+  finish_edit(s, true);
+  if (s->searching_tree || s->searching_assets) {
+    s->searching_tree = false;
+    s->searching_assets = false;
+    (void)SDL_StopTextInput(s->window);
   }
   for (int i = s->hit_count - 1; i >= 0; --i)
     if (studio_inside(s->hits[i].area, s->mouse)) {
@@ -3590,22 +3674,20 @@ static void press(Studio *s) {
 static void move(Studio *s, MtVec2 delta) {
   if (s->drag_split != 0) {
     const float w = (float)s->app.width;
-    const float top = s->layout.toolbar.y + s->layout.toolbar.height;
-    const float body_h = s->layout.statusbar.y - top;
+    float min_v = 0.0f, max_v = 0.0f;
+    studio_layout_drag_bounds(s, s->drag_split, &min_v, &max_v);
     if (s->drag_split == 1) {
-      const float max_lw = fmaxf(140.0f, w - s->panel_right_w - 240.0f);
       const float raw_lw = s->swap_sides ? (w - s->mouse.x) : s->mouse.x;
-      s->panel_left_w = fminf(fmaxf(raw_lw, 140.0f), max_lw);
+      s->panel_left_w = fminf(fmaxf(raw_lw, min_v), max_v);
     } else if (s->drag_split == 2) {
-      const float max_rw = fmaxf(200.0f, w - s->panel_left_w - 240.0f);
       const float raw_rw = s->swap_sides ? s->mouse.x : (w - s->mouse.x);
-      s->panel_right_w = fminf(fmaxf(raw_rw, 200.0f), max_rw);
+      s->panel_right_w = fminf(fmaxf(raw_rw, min_v), max_v);
     } else if (s->drag_split == 3) {
-      const float max_bh = fmaxf(120.0f, body_h - 180.0f);
-      s->panel_bottom_h =
-          fminf(fmaxf(s->layout.statusbar.y - s->mouse.y, 120.0f), max_bh);
+      const float raw_bh = s->layout.statusbar.y - s->mouse.y;
+      s->panel_bottom_h = fminf(fmaxf(raw_bh, min_v), max_v);
     }
     studio_apply_layout(s);
+    update_cursor(s);
     return;
   }
   MtEditorNode *n = selection(s);
@@ -3666,6 +3748,7 @@ static void move(Studio *s, MtVec2 delta) {
   } else {
     studio_gizmo_update_hover(s);
   }
+  update_cursor(s);
 }
 
 static void release(Studio *s) {
@@ -3698,9 +3781,9 @@ static void release(Studio *s) {
   }
   if (s->drag_split != 0) {
     s->drag_split = 0;
-    if (s->layout_cfg_path[0])
-      (void)studio_layout_save(s, s->layout_cfg_path);
-    studio_status(s, "Panel size updated.");
+    update_cursor(s);
+    if (save_layout_cfg(s))
+      studio_status(s, "Panel size updated.");
     return;
   }
   MtEditorApp *a = &s->app;
@@ -4103,6 +4186,7 @@ static bool event(Studio *s, SDL_Event ev) {
     return !s->quit_now;
   case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     if (ev.window.data1 >= 960 && ev.window.data2 >= 660) {
+      s->drag_split = 0;
       s->app.width = (uint32_t)ev.window.data1;
       s->app.height = (uint32_t)ev.window.data2;
       studio_apply_layout(s);
@@ -4110,8 +4194,29 @@ static bool event(Studio *s, SDL_Event ev) {
           !s->app.camera.position.y)
         frame_scene(s);
       s->hit_count = 0;
+      update_cursor(s);
     }
     break;
+  case SDL_EVENT_WINDOW_MINIMIZED:
+    s->drag_split = 0;
+    update_cursor(s);
+    break;
+  case SDL_EVENT_WINDOW_RESTORED: {
+    int pw = 0, ph = 0;
+    if (s->window && SDL_GetWindowSizeInPixels(s->window, &pw, &ph) &&
+        pw >= 960 && ph >= 660) {
+      s->drag_split = 0;
+      s->app.width = (uint32_t)pw;
+      s->app.height = (uint32_t)ph;
+      studio_apply_layout(s);
+      if (s->app.camera.zoom == s->home_zoom && !s->app.camera.position.x &&
+          !s->app.camera.position.y)
+        frame_scene(s);
+      s->hit_count = 0;
+      update_cursor(s);
+    }
+    break;
+  }
   case SDL_EVENT_MOUSE_BUTTON_DOWN:
   case SDL_EVENT_MOUSE_BUTTON_UP:
     s->mouse = (MtVec2){ev.button.x * ratio, ev.button.y * ratio};
@@ -4154,8 +4259,7 @@ static bool event(Studio *s, SDL_Event ev) {
              s->mouse.y < s->layout.statusbar.y) {
       const float bw =
           s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
-      const float nav_w =
-          bw >= 660.0f ? 190.0f : fmaxf(148.0f, floorf(bw * 0.28f));
+      const float nav_w = studio_drawer_nav_width(bw);
       const int dir = ev.wheel.y < 0 ? 1 : -1;
       if (!s->show_log && s->mouse.x < nav_w) {
         s->folder_scroll = SDL_max(0, s->folder_scroll + dir);
@@ -4208,6 +4312,7 @@ static bool event(Studio *s, SDL_Event ev) {
     studio_gizmo_cancel(s, false);
     release(s);
     finish_edit(s, false);
+    update_cursor(s);
     break;
   default:
     if (dialog_event_type && ev.type == dialog_event_type && ev.user.data1) {
@@ -4790,6 +4895,12 @@ int main(int argc, char **argv) {
   const bool drawer_test =
       drawer_compact ||
       ((argc == 5 || argc == 8) && strcmp(argv[1], "--test-drawer") == 0);
+  const bool panels160_compact =
+      (argc == 6 || argc == 7) &&
+      strcmp(argv[1], "--test-panels-160-compact") == 0;
+  const bool panels160_test =
+      panels160_compact ||
+      ((argc == 6 || argc == 7) && strcmp(argv[1], "--test-panels-160") == 0);
   const bool ergonomy_reopen =
       argc == 3 && strcmp(argv[1], "--test-ergonomy-reopen") == 0;
   const bool ergonomy_compact = (argc == 3 || argc == 4) &&
@@ -4842,9 +4953,10 @@ int main(int argc, char **argv) {
       nocode_compact || guard_compact || shelf_compact || recovery_compact ||
       fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
       rules_compact || shell_compact || theme_compact || drawer_compact ||
-      ergonomy_compact || gizmo_compact || delivery_build_compact ||
-      frame_perf_compact || (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
-      layout_mode == 2 || layout_mode == 3;
+      panels160_compact || ergonomy_compact || gizmo_compact ||
+      delivery_build_compact || frame_perf_compact ||
+      (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
+      layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
@@ -4875,6 +4987,7 @@ int main(int argc, char **argv) {
          mt_editor_app_layout(s.app.width, s.app.height, &s.layout) ==
              MT_SUCCESS;
     if (ok) {
+      init_cursors(&s);
       studio_apply_layout(&s);
       ok = studio_load(&s) && initial_scene(&s);
     }
@@ -4902,8 +5015,15 @@ int main(int argc, char **argv) {
   const int inspect_limit = inspect_reload ? 3 : 18;
   while (ok && running && !s.quit_now) {
     SDL_Event ev;
-    while (SDL_PollEvent(&ev) && running && !s.quit_now)
-      running = event(&s, ev);
+    while (SDL_PollEvent(&ev) && running && !s.quit_now) {
+      if (parity) {
+        if (ev.type == SDL_EVENT_QUIT ||
+            ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+          running = false;
+      } else {
+        running = event(&s, ev);
+      }
+    }
     if (!running || s.quit_now)
       break;
     uint64_t now = mt_time_ns();
@@ -5330,6 +5450,16 @@ int main(int argc, char **argv) {
       if (++frames == 15)
         break;
     }
+    if (panels160_test && ok) {
+      char *pargs[5] = {argv[2], argv[3], argv[4], argv[5],
+                        argc == 7 ? argv[6] : NULL};
+      ok = studio_check_panels_160(&s, frames, panels160_compact, pargs);
+      if (!ok)
+        SDL_SetError("Panels 160 adımı %d başarısız (%s)", frames,
+                     panels160_compact ? "kompakt" : "normal");
+      if (++frames == 15)
+        break;
+    }
     if (ergonomy_test && ok) {
       char *eargs[2] = {argv[2], argc == 4 ? argv[3] : NULL};
       const int lim = ergonomy_reopen ? 1 : 38;
@@ -5415,7 +5545,7 @@ int main(int argc, char **argv) {
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (shell_test && frames < 24) || (theme_test && frames < 17) ||
-      (drawer_test && frames < 15) ||
+      (drawer_test && frames < 15) || (panels160_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
       (gizmo_test && frames < (gizmo_reopen ? 1 : 39)) ||
       (delivery_test && frames < delivery_limit) ||
@@ -5431,6 +5561,7 @@ int main(int argc, char **argv) {
   if (ok && frame_perf_test && !frame_perf_build)
     ok = studio_log_frame_perf_lifetime(s.renderer, live_tex_before_unload);
   mt_editor_app_shutdown(&s.app);
+  free_cursors(&s);
   mt_renderer_destroy(s.renderer);
   mt_window_destroy(window);
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;

@@ -4,19 +4,62 @@
 
 ## Sıradaki iş
 
-[#159 · v1.44.0 Aşama 1/1: Etkileşimli 2D Gizmo ve Camera Bounds](https://github.com/bigsidechannel/mathot/issues/159)
-Kullanıcı 2D doğrudan düzenleme ve ergonomi Aşama 1 kapsamını onayladı.
-`VERSION` `1.43.0`; yeni özellikler `1.44.0` adayında birikecek.
-Adım 1 üretim kodu ([gizmo.h](../examples/studio/gizmo.h),
-[gizmo.c](../examples/studio/gizmo.c), [view.c](../examples/studio/view.c),
-[editor.c](../examples/editor.c)) ve kabul testi/belge doğrulaması
-([gizmo_test.c](../examples/studio/gizmo_test.c),
-[studyo-gizmo.py](../scripts/studyo-gizmo.py)) tamamlandı (`build` `44/44`,
-`build-gpu` `46/46`, `studyo-gizmo.py` iki boyut `clipped=0`,
-`bounds_ratio=1.600`, yeni süreç `reopen`, `studyo-olcek.py` Mutter
-Wayland `1×`/`2×` `error=0.00000 px`, `studyo-eslik.py` `state_diff=0`).
-Görseller: `/tmp/mathot-159-shots/gizmo-1360x824.png` ve
-`/tmp/mathot-159-shots/gizmo-960x660.png`.
+[#160 · v1.44.0 Aşama 1/2: Panel ayırıcıları ve temiz Content Drawer](https://github.com/bigsidechannel/mathot/issues/160)
+Adım 1 #159 (`cb0ca30`, CI `52093850966` 8/8) kapalı.
+`VERSION` `1.43.0`; özellikler `1.44.0` adayında birikir.
+
+## Panel ayırıcıları ve temiz Content Drawer · [#160](https://github.com/bigsidechannel/mathot/issues/160)
+
+- **Üretim ve mimari özet ([studio.h](../examples/studio/studio.h),
+  [sim.c](../examples/studio/sim.c), [library.c](../examples/studio/library.c),
+  [view.c](../examples/studio/view.c), [editor.c](../examples/editor.c))**:
+  Güvenli min/max sınırları (`STUDIO_LEFT_MIN_W=152`,
+  `STUDIO_RIGHT_MIN_W=204`, `STUDIO_BOTTOM_MIN_H=154`,
+  `STUDIO_VIEWPORT_MIN_W=320`, `STUDIO_VIEWPORT_MIN_H=180`,
+  `STUDIO_BOTTOM_MIN_W=608`), sistem boyutlandırma imleçleri (`EW`/`NS`),
+  atomik `wbx` düzen kaydı (`console=0/1`), `NaN`/`Inf`/negatif/bozuk
+  düzen reddi, küçültme/geri yükleme sırasında kullanıcı `panel_*`
+  tercihlerinin korunması, dar `152 px` Outliner 2 satır Tile bar ve
+  dar tuval (`320..379 px`) 2 satır yüzer kapsül düzeni uygulandı.
+  [library.c](../examples/studio/library.c) içinde `is_bundled_editor_file`
+  yalnız dağıtılan `editor-data/<dosya>` ile bayt-bayt özdeş
+  `assets/editor/` dosyalarını ve yalnız bu dosyaları içeren
+  `assets/editor` klasörünü gizler; farklı içerikli aynı adlı dosyalar,
+  karışık klasörler ve kullanıcı `icons`/`type` varlıkları korunur.
+- **Gerçek SDL regresyon testi ([layout_test.c](../examples/studio/layout_test.c),
+  [editor.c](../examples/editor.c))**:
+  `--test-panels-160` (`1360×824`) ve `--test-panels-160-compact`
+  (`960×660`) eklendi; üç ayırıcı min/max sürükleme, odak/seçim/history
+  undo-redo korunumu, dar Outliner Tile bar, dar tuval kapsülleri,
+  min `154 px` yükseklikte `Folders` kaydırması, kullanıcı `icons`/`type`
+  + gerçek dahili `assets/editor/icons.png` + farklı içerikli
+  `assets/editor/type.png` + karışık klasör + saf dahili gizleme,
+  `assets/editor/type.png` sürükle-bırak (`drag_ok=1`), `Console`
+  (`console=1`) kaydı/geri yüklemesi, `F9`/`F10`/`F11`/`F12`,
+  `MINIMIZED`/`PIXEL_SIZE_CHANGED`/`RESTORED`, 8 bozuk/NaN/dizin düzen
+  reddi ve `F8` sıfırlama doğrulandı.
+- **Doğrulama (Fedora 45, NVIDIA RTX 5070 Laptop Vulkan `1.4.357`, X11 +
+  başsız Mutter 51.2 Wayland, sanal ses)**:
+  `PANELS_160_OK compact=0/1 min_max=1 focus_hist=1 console_save=1
+  corrupt=1 restore=1 folders_scroll=1 editor_filter=1 drag_ok=1
+  clipped=0 overlap=0`,
+  `python3 scripts/studyo-ayirici.py build-gpu/mathot-editor`,
+  `studyo-olcek.py` (Wayland `1×` `zoom=63.750` ve `2×` `zoom=160.000`,
+  her ikisinde `error=0.00000 px`, `step=5 picked=0`, `step=8 picked=8`;
+  `studio_splitter_hit` yoğunluk çarpanı kaldırılıp ham piksel
+  paylarına `5/5/3.5 px` alındı),
+  `studyo-eslik.py` (`viewport=850x568 state_diff=0 PAE=257`;
+  `--parity-preview` döngüsü harici X11 `SDLK_F1` olayından yalıtıldı),
+  `studyo-perf-hud.py` (`perf_hud_ok toggle=1 play=1 clean=1`),
+  `studyo-duzen.py`, `studyo-cekmece.py`,
+  `--test-theme`/`--test-theme-compact`,
+  `--test-shell`/`--test-shell-compact`, `studyo-gizmo.py`,
+  `studyo-kurallar.py`, `build` CTest `44/44` ve `build-gpu` CTest
+  `46/46` geçti. İki kalıcı PNG incelendi:
+  `/tmp/mathot-160-shots/layout-drawer-1360x824.png` ve
+  `/tmp/mathot-160-shots/layout-drawer-960x660.png`.
+  1.x C23 uyumu ve Obsidian Dark korundu.
+
 
 Onaylı `v1.43.0` sürümünün `VERSION` ve
 [examples/consumer/CMakeLists.txt](../examples/consumer/CMakeLists.txt)

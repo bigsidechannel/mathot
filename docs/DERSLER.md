@@ -1,5 +1,59 @@
 # Tekrarı önleme
 
+## `#160` bağımsız kabul regresyonları: `2×` ayırıcı tutma payı ve `--parity-preview` harici `F1` olayı · #160
+
+`#160` bağımsız kabulünde iki gerçek regresyon yakalandı ve kök nedenleri
+ayrıştırıldı:
+(1) **Wayland `2×` `studyo-olcek.py` (`step=5 picked=9`, beklenen `0`)**:
+[sim.c](../examples/studio/sim.c) `studio_splitter_hit` tutma paylarını
+`layout_window_density(s)` ile çarptığında (`v_pad = 5.0f * d`,
+`h_pad_down = 3.5f * d`), tüm UI yerleşimi ham piksel uzayında sabit
+ölçülü olduğu için `2×` (`2720×1648`) yoğunlukta `v_pad = 10 px` oldu ve
+[placement.c](../examples/studio/placement.c) adım 4'teki `(v.x + 8, v.y + 8)`
+boş alan tıklaması Outliner ayırıcısı (`split = 1`) tarafından yutuldu
+(`h_pad_down = 7 px` de `split_y + 4` alt panel sekmelerine taşıyordu).
+`2×`'te `zoom=160.000` ise 20 Aralık 2026 [README.md](../examples/studio/README.md)
+kayıtlı orijinal davranışıdır (`2210/16 * 1.2` -> `fminf(160.0f, ...)`).
+`layout_window_density` kaldırılarak `studio_splitter_hit` sabit piksel
+paylarına (`v_pad = 5.0f`, `h_pad_up = 5.0f`, `h_pad_down = 3.5f`) alındı.
+(2) **X11 `studyo-eslik.py` (`state_diff=0`, `PAE=51400..61937`)**:
+Piksel farkı yalnızca F1 Performance HUD dikdörtgenindeydi
+(`240×44+598+44`); bu alan dışındaki tüm `850×568` piksellerinde
+`max_outside_hud = 1` (`PAE = 257`, `#160` layout/ayırıcı/viewport
+geometrisinden `0` regresyon). Saf `libSDL3.so.0` probu ve `gdb` ile
+X11/XWayland oturumunda yeni pencereye harici `SDL_EVENT_KEY_DOWN`
+(`SDLK_F1`, `scancode=58`, `raw=67`) geldiği ve
+[editor.c](../examples/editor.c) `--parity-preview` döngüsünün bunu
+işleyip `s->show_perf_hud = true` yaptığı kanıtlandı. `--parity-preview`
+olay döngüsü [player.c](../examples/player.c) ile simetrik biçimde
+yalnızca `SDL_EVENT_QUIT` / `SDL_EVENT_WINDOW_CLOSE_REQUESTED` işleyecek
+şekilde yalıtıldı (`--test-perf-hud` oynatma içi F1 davranışı korundu).
+Regresyon kontrolü: `env -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER
+SDL_AUDIO_DRIVER=dummy python3 scripts/studyo-olcek.py
+build-gpu/mathot-editor` (`1×`/`2×` `step=5 picked=0`),
+`SDL_VIDEO_DRIVER=x11 SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy python3
+scripts/studyo-eslik.py build-gpu/mathot-editor build-gpu/mathot-player`
+(`state_diff=0 PAE=257`), `studyo-perf-hud.py` ve `studyo-ayirici.py`.
+
+## `#160` panel/Content Drawer SDL testi: metin odağı, `F11` ve opak geçmiş API · #160
+
+Yeni `--test-panels-160` (`examples/studio/layout_test.c`) kabul testi
+yazılırken üç test düzeneği noktası doğrulandı:
+(1) `s->editing == true` iken `SDLK_2` göndermek aracı `Tile` moduna
+çevirmek yerine metin kutusuna yazdı (beklenen odak koruması); araç
+değişikliği `focus`/`history` undo-redo doğrulaması tamamlandıktan sonra
+`TOOL, 1` tıklamasıyla yapıldı.
+(2) `Console` sekmesi açıkken (`s->show_log == true`) ilk `F11` alt
+paneli gizlemek yerine `Content Drawer`'a geçirir; alt paneli gizlemek
+için ikinci `F11` gerekir (`editor.c` belgeli davranışı).
+(3) `MtEditorHistory` opak yapı olduğu için iç `count` alanı yerine
+`mt_editor_history_push` / `mt_editor_history_undo` /
+`mt_editor_history_redo` genel C23 API'siyle (`bool *out_applied`) üç
+ayırıcı sürükleme sonrası gerçek geri alma/yineleme bütünlüğü doğrulandı.
+Regresyon kontrolü: `SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy
+build-gpu/mathot-editor --test-panels-160 ...` ve
+`--test-panels-160-compact ...` (`clipped=0 overlap=0`).
+
 ## Test içi `gizmo` sürükleme noktası, tarihçe başlangıç kaydı ve `layer_count` · #159
 
 Yeni [gizmo_test.c](../examples/studio/gizmo_test.c) kabul testi

@@ -700,15 +700,18 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     label(s, pr.x + 12.0f, pr.y + 32.0f, 0, th->text_secondary, line2, 218.0f);
     s->perf_hud_drawn = true;
   }
+  const bool gcap_row2 = !a->playing && a->tool == MT_ETOOL_SELECT &&
+                         v.width >= 202.0f && v.width < 380.0f &&
+                         v.height >= 76.0f;
   if (draw_grid_and_sel && s->rule_trace_enabled && v.width >= 260.0f &&
       v.height >= 90.0f) {
     const int show = s->rule_trace_count > 4 ? 4 : s->rule_trace_count;
     const int lines = show > 0 ? show : 1;
     float top_y = v.y + 12.0f;
     if (!a->playing)
-      top_y = v.y + 44.0f;
+      top_y = gcap_row2 ? (v.y + 74.0f) : (v.y + 44.0f);
     if (s->perf_hud_drawn && v.width < 540.0f)
-      top_y = v.y + 94.0f;
+      top_y = fmaxf(top_y, v.y + 94.0f);
     const MtRect tr =
         area(v.x + 12.0f, top_y, 268.0f, 28.0f + (float)lines * 16.0f);
     rounded_framed_alpha(s, tr, th->radius_card, th->panel, th->border,
@@ -735,12 +738,16 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
   }
   if (draw_grid_and_sel && !a->playing && v.width >= 188.0f &&
       v.height >= 40.0f) {
-    const bool full_cap = v.width >= 312.0f;
+    const bool show_gcap = a->tool == MT_ETOOL_SELECT;
+    const bool full_cap = show_gcap ? (v.width >= 504.0f) : (v.width >= 312.0f);
     const float ov_w = full_cap ? 296.0f : 172.0f;
     const MtRect ov =
         area(v.x + v.width - ov_w - 8.0f, v.y + 8.0f, ov_w, 28.0f);
-    if (a->tool == MT_ETOOL_SELECT && v.x + 8.0f + 186.0f + 6.0f <= ov.x) {
-      const MtRect gcap = area(v.x + 8.0f, v.y + 8.0f, 186.0f, 28.0f);
+    if (show_gcap && (v.x + 8.0f + 186.0f + 6.0f <= ov.x ||
+                      (v.width >= 202.0f && v.height >= 76.0f))) {
+      const bool same_row = v.x + 8.0f + 186.0f + 6.0f <= ov.x;
+      const MtRect gcap = area(
+          v.x + 8.0f, same_row ? (v.y + 8.0f) : (v.y + 40.0f), 186.0f, 28.0f);
       rounded_framed_alpha(s, gcap, th->radius_card, th->panel, th->border,
                            th->overlay_alpha);
       button(s, area(gcap.x + 4.0f, gcap.y + 3.0f, 54.0f, 22.0f), GIZMO_MODE, 0,
@@ -1104,7 +1111,8 @@ static void tree(Studio *s, MtEditorScene *scene) {
                 number, 42.0f);
 
   const bool show_tile_bar = s->app.tool != MT_ETOOL_SELECT;
-  const float footer_h = show_tile_bar ? 42.0f : 8.0f;
+  const bool stacked_tile = show_tile_bar && r.width < 168.0f;
+  const float footer_h = !show_tile_bar ? 8.0f : (stacked_tile ? 68.0f : 42.0f);
   const float list_top = r.y + 70.0f;
   const float list_h = fmaxf(32.0f, r.height - 70.0f - footer_h);
   const int rows = SDL_max(1, (int)(list_h / 32.0f));
@@ -1200,17 +1208,27 @@ static void tree(Studio *s, MtEditorScene *scene) {
   }
 
   if (show_tile_bar) {
-    const float sub_y = r.y + r.height - 34.0f;
-    box(s, area(x, sub_y - 7.0f, r.width, r.y + r.height - (sub_y - 7.0f)),
-        th->surface);
-    box(s, area(x, sub_y - 7.0f, r.width, 1.0f), th->separator);
-    const float avail_w = r.width - 20.0f;
-    const float lw = floorf(avail_w * (r.width < 176.0f ? 0.65f : 0.60f));
-    const float rw = avail_w - lw - 4.0f;
-    button(s, area(x + 8.0f, sub_y, lw, 26.0f), TILE_LAYER, 0, -1,
-           s->tile_layer ? "Layer: Front" : "Layer: Back", s->tile_layer != 0);
-    button(s, area(x + 12.0f + lw, sub_y, rw, 26.0f), TILE_ERASE, 0, -1,
-           s->tile_erase ? "Eraser" : "Brush", s->tile_erase);
+    const float bar_top = r.y + r.height - footer_h;
+    box(s, area(x, bar_top, r.width, footer_h), th->surface);
+    box(s, area(x, bar_top, r.width, 1.0f), th->separator);
+    if (stacked_tile) {
+      const float bw = r.width - 16.0f;
+      button(s, area(x + 8.0f, bar_top + 6.0f, bw, 26.0f), TILE_LAYER, 0, -1,
+             s->tile_layer ? "Layer: Front" : "Layer: Back",
+             s->tile_layer != 0);
+      button(s, area(x + 8.0f, bar_top + 36.0f, bw, 26.0f), TILE_ERASE, 0, -1,
+             s->tile_erase ? "Eraser" : "Brush", s->tile_erase);
+    } else {
+      const float sub_y = r.y + r.height - 34.0f;
+      const float avail_w = r.width - 20.0f;
+      const float lw = floorf(avail_w * (r.width < 176.0f ? 0.65f : 0.60f));
+      const float rw = avail_w - lw - 4.0f;
+      button(s, area(x + 8.0f, sub_y, lw, 26.0f), TILE_LAYER, 0, -1,
+             s->tile_layer ? "Layer: Front" : "Layer: Back",
+             s->tile_layer != 0);
+      button(s, area(x + 12.0f + lw, sub_y, rw, 26.0f), TILE_ERASE, 0, -1,
+             s->tile_erase ? "Eraser" : "Brush", s->tile_erase);
+    }
   }
 
   box(s, area(s->swap_sides ? x : x + r.width - 1, r.y, 1, r.height),
@@ -1926,14 +1944,15 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
   const float pad = 6.0f;
   const float gap = 4.0f;
   const float cell_w = floorf((nav_w - pad * 2.0f - gap) * 0.5f);
-  const float cell_h = 19.0f;
+  const float cell_h = 18.0f;
+  const float cell_gap_y = 3.0f;
   const int cat_font = cell_w >= 86.0f ? 1 : 0;
 
   for (int c = 0; c < 6; ++c) {
     const int row = c / 2;
     const int col = c % 2;
     const float cx = pad + (float)col * (cell_w + gap);
-    const float cy = top + 4.0f + (float)row * (cell_h + 2.0f);
+    const float cy = top + 4.0f + (float)row * (cell_h + cell_gap_y);
     const MtRect r = area(cx, cy, cell_w, cell_h);
     const bool active = !s->show_log && s->filter == kCatIds[c];
     const bool hov = hot(s, r, FILTER, kCatIds[c]);
@@ -1952,11 +1971,11 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
              kCatNames[c], fmaxf(0.0f, r.x + r.width - lx - 2.0f));
   }
 
-  const float sep_y = top + 68.0f;
+  const float sep_y = top + 67.0f;
   box(s, area(6.0f, sep_y, nav_w - 12.0f, 1.0f), th->separator);
 
   const float hdr_y = sep_y + 3.0f;
-  label_ui(s, 8.0f, hdr_y + 7.0f, 0, th->text_muted, "Folders", 56.0f);
+  label_ui(s, 8.0f, hdr_y + 7.5f, 0, th->text_muted, "Folders", 56.0f);
 
   int vis_ids[STUDIO_FOLDERS_MAX + 1];
   int vis_n = 0;
@@ -1966,8 +1985,8 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
       vis_ids[vis_n++] = i;
 
   const float tree_top = hdr_y + 16.0f;
-  const float tree_h = fmaxf(17.0f, (top + body_h) - tree_top - 2.0f);
-  const float row_h = 17.0f;
+  const float row_h = body_h >= 170.0f ? 20.0f : 18.0f;
+  const float tree_h = fmaxf(row_h, (top + body_h) - tree_top - 2.0f);
   const int max_rows = SDL_max(1, (int)(tree_h / row_h));
   const int max_scroll = SDL_max(0, vis_n - max_rows);
   s->folder_scroll = SDL_clamp(s->folder_scroll, 0, max_scroll);
@@ -2187,7 +2206,7 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
 
   const float card_w = 78.0f;
   const float card_gap = 6.0f;
-  const float card_h = SDL_clamp(cards_avail_h, 46.0f, 68.0f);
+  const float card_h = SDL_clamp(cards_avail_h, 44.0f, 68.0f);
   const int cols =
       SDL_max(1, (int)((rw - 16.0f + card_gap) / (card_w + card_gap)));
   const int max_anim_scroll = SDL_max(0, (int)frame_count - cols);
@@ -2315,14 +2334,14 @@ static void browser(Studio *s) {
   s->browser_hint_rect = area(0, 0, 0, 0);
   float sh = s->layout.statusbar.y -
              (s->layout.viewport.y + s->layout.viewport.height);
-  if (sh < 120.0f)
+  if (sh < (float)STUDIO_BOTTOM_MIN_H - 1.0f)
     sh = 172.0f;
   const float w = s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
   const float y = s->layout.statusbar.y - sh;
   box(s, area(0.0f, y, w, sh), th->panel);
 
   const float hdr_right_x = bottom_panel_header(s, y, w);
-  const float nav_w = w >= 660.0f ? 190.0f : fmaxf(148.0f, floorf(w * 0.28f));
+  const float nav_w = studio_drawer_nav_width(w);
   drawer_sidebar(s, y, sh, nav_w);
 
   const float rx = nav_w + 1.0f;
@@ -2356,12 +2375,15 @@ static void browser(Studio *s) {
            "-", false);
     button(s, area(fx + 174.0f, ry + 46.0f, 34.0f, 24.0f), FX_VOL_INC, 0, -1,
            "+", false);
-    button(s, area(fx, ry + 84.0f, 136.0f, 26.0f), FX_HUD_H, 0, -1, t3, false);
-    button(s, area(fx + 144.0f, ry + 84.0f, 136.0f, 26.0f), FX_HUD_V, 0, -1, t4,
-           false);
+    const float hud_w = rw >= 390.0f ? 136.0f : 118.0f;
+    const float hud_gap = rw >= 390.0f ? 8.0f : 6.0f;
+    const float rst_w = rw >= 390.0f ? 72.0f : 64.0f;
+    button(s, area(fx, ry + 84.0f, hud_w, 26.0f), FX_HUD_H, 0, -1, t3, false);
+    button(s, area(fx + hud_w + hud_gap, ry + 84.0f, hud_w, 26.0f), FX_HUD_V, 0,
+           -1, t4, false);
     if (!s->app.playing)
-      button(s, area(fx + 288.0f, ry + 84.0f, 72.0f, 26.0f), FX_RESET, 0, -1,
-             "Reset", false);
+      button(s, area(fx + (hud_w + hud_gap) * 2.0f, ry + 84.0f, rst_w, 26.0f),
+             FX_RESET, 0, -1, "Reset", false);
     return;
   }
   if (s->filter == 4) {
@@ -2369,18 +2391,26 @@ static void browser(Studio *s) {
     return;
   }
 
-  /* All / Sprites / Audio + Klasör + Arama -> Düzenli Çok Satırlı Kart Grid */
+  /* All / Sprites / Audio + Klasör + Arama -> Düzenli Çok Satırlı Kart Grid.
+   * Proje açıkken gerçek proje varlıkları demo sprite'lardan önce listelenir.
+   */
   const bool has_af = s->asset_filter[0] != '\0';
   int indices[LIB_MAX], count = 0;
-  for (int i = 0; i < s->count; ++i) {
-    if (s->filter && s->filter != (s->media[i].audio ? 2 : 1))
-      continue;
-    if (!studio_asset_in_folder(s->media[i].path, s->asset_folder))
-      continue;
-    if (has_af && !SDL_strcasestr(s->media[i].name, s->asset_filter) &&
-        !SDL_strcasestr(s->media[i].path, s->asset_filter))
-      continue;
-    indices[count++] = i;
+  for (int pass = 0; pass < 2; ++pass) {
+    const int begin = s->has_project ? (pass == 0 ? s->builtin_count : 0)
+                                     : (pass == 0 ? 0 : s->count);
+    const int end =
+        s->has_project ? (pass == 0 ? s->count : s->builtin_count) : s->count;
+    for (int i = begin; i < end; ++i) {
+      if (s->filter && s->filter != (s->media[i].audio ? 2 : 1))
+        continue;
+      if (!studio_asset_in_folder(s->media[i].path, s->asset_folder))
+        continue;
+      if (has_af && !SDL_strcasestr(s->media[i].name, s->asset_filter) &&
+          !SDL_strcasestr(s->media[i].path, s->asset_filter))
+        continue;
+      indices[count++] = i;
+    }
   }
 
   const float pad = 8.0f;
@@ -2541,7 +2571,7 @@ static void output_log(Studio *s) {
   s->browser_hint_rect = area(0, 0, 0, 0);
   float sh = s->layout.statusbar.y -
              (s->layout.viewport.y + s->layout.viewport.height);
-  if (sh < 120.0f)
+  if (sh < (float)STUDIO_BOTTOM_MIN_H - 1.0f)
     sh = 172.0f;
   const float w = s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
   const float y = s->layout.statusbar.y - sh;
@@ -3049,12 +3079,29 @@ bool studio_draw(Studio *s) {
   box(s, bar, th->background);
   box(s, area(bar.x, bar.y, bar.width, 1), th->separator);
 
+  const bool can_hover_split = !s->drag_split && s->shell_menu == 0 &&
+                               s->pending == PENDING_NONE && !s->gizmo.active &&
+                               !s->pan && s->drag_asset < 0 && s->field < 0 &&
+                               !s->box_selecting && !s->app.dragging;
+  const int hover_split =
+      can_hover_split ? studio_splitter_hit(s, s->mouse) : 0;
+  const int active_split = s->drag_split ? s->drag_split : hover_split;
+
   const char *hover_hint = NULL;
-  for (int i = s->hit_count - 1; i >= 0; --i) {
-    const Hit h = s->hits[i];
-    if (studio_inside(h.area, s->mouse)) {
-      hover_hint = tooltip_for_hit(s, h);
-      break;
+  if (active_split == 1)
+    hover_hint = "Drag to resize Outliner";
+  else if (active_split == 2)
+    hover_hint = "Drag to resize Inspector";
+  else if (active_split == 3)
+    hover_hint = s->show_log ? "Drag to resize Console"
+                             : "Drag to resize Content Drawer";
+  else {
+    for (int i = s->hit_count - 1; i >= 0; --i) {
+      const Hit h = s->hits[i];
+      if (studio_inside(h.area, s->mouse)) {
+        hover_hint = tooltip_for_hit(s, h);
+        break;
+      }
     }
   }
 
@@ -3120,23 +3167,69 @@ bool studio_draw(Studio *s) {
         (hover_hint || has_gizmo_hint) ? th->text_primary : th->text_secondary,
         left_text, left_limit);
 
-  const int split =
-      s->drag_split ? s->drag_split : studio_splitter_hit(s, s->mouse);
-  if (split == 1)
-    box(s,
-        area((s->swap_sides ? s->layout.hierarchy.x : s->layout.viewport.x) - 1,
-             s->layout.hierarchy.y, 3, s->layout.hierarchy.height),
-        th->focus);
-  else if (split == 2)
-    box(s,
-        area((s->swap_sides ? s->layout.viewport.x : s->layout.inspector.x) - 1,
-             s->layout.inspector.y, 3, s->layout.inspector.height),
-        th->focus);
-  else if (split == 3)
-    box(s,
-        area(0, s->layout.viewport.y + s->layout.viewport.height - 1,
-             s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x, 3),
-        th->focus);
+  for (int sp = 1; sp <= 3; ++sp) {
+    MtRect sr = {0};
+    if (!studio_splitter_rect(s, sp, &sr))
+      continue;
+    const bool dragging = s->drag_split == sp;
+    const bool hovered = !dragging && hover_split == sp;
+    if (sp == 1 || sp == 2) {
+      /* Çizim her zaman yan panelin kendi kenarı içinde kalır; viewport
+       * piksellerine taşmaz (mathot-player piksel eşliği korunur). */
+      const bool on_right_panel =
+          (sp == 1 && s->swap_sides) || (sp == 2 && !s->swap_sides);
+      const float strip_x = on_right_panel ? sr.x : (sr.x - 3.0f);
+      const float line_x = on_right_panel ? sr.x : (sr.x - 1.0f);
+      const float dot_x = on_right_panel ? (sr.x + 1.0f) : (sr.x - 2.0f);
+      if (dragging) {
+        box(s, area(strip_x, sr.y, 3.0f, sr.height), th->focus);
+      } else if (hovered) {
+        box(s, area(strip_x, sr.y, 3.0f, sr.height), th->focus_hover);
+        box(s, area(line_x, sr.y, 1.0f, sr.height), th->focus);
+      } else {
+        box(s, area(line_x, sr.y, 1.0f, sr.height), th->separator);
+      }
+      if (sr.height >= 48.0f) {
+        const float gh = dragging ? 40.0f : (hovered ? 36.0f : 28.0f);
+        const float gy = floorf(sr.y + (sr.height - gh) * 0.5f);
+        const uint32_t grip_bg =
+            dragging ? th->focus : (hovered ? th->focus : th->border);
+        const uint32_t grip_dot = dragging  ? th->text_on_accent
+                                  : hovered ? th->text_primary
+                                            : th->text_muted;
+        box(s, area(strip_x, gy, 3.0f, gh), grip_bg);
+        const float mid_y = floorf(sr.y + sr.height * 0.5f);
+        box(s, area(dot_x, mid_y - 6.0f, 1.0f, 2.0f), grip_dot);
+        box(s, area(dot_x, mid_y - 1.0f, 1.0f, 2.0f), grip_dot);
+        box(s, area(dot_x, mid_y + 4.0f, 1.0f, 2.0f), grip_dot);
+      }
+    } else {
+      /* Alt panel üst kenarı [sr.y, sr.y + 3): viewport son satırına ve
+       * sr.y + 4 sekme düğmelerine taşmaz. */
+      if (dragging) {
+        box(s, area(sr.x, sr.y, sr.width, 3.0f), th->focus);
+      } else if (hovered) {
+        box(s, area(sr.x, sr.y, sr.width, 3.0f), th->focus_hover);
+        box(s, area(sr.x, sr.y, sr.width, 1.0f), th->focus);
+      } else {
+        box(s, area(sr.x, sr.y, sr.width, 1.0f), th->separator);
+      }
+      if (sr.width >= 64.0f) {
+        const float gw = dragging ? 44.0f : (hovered ? 40.0f : 32.0f);
+        const float gx = floorf(sr.x + (sr.width - gw) * 0.5f);
+        const uint32_t grip_bg =
+            dragging ? th->focus : (hovered ? th->focus : th->border);
+        const uint32_t grip_dot = dragging  ? th->text_on_accent
+                                  : hovered ? th->text_primary
+                                            : th->text_muted;
+        box(s, area(gx, sr.y, gw, 3.0f), grip_bg);
+        const float mid_x = floorf(sr.x + sr.width * 0.5f);
+        box(s, area(mid_x - 6.0f, sr.y + 1.0f, 2.0f, 1.0f), grip_dot);
+        box(s, area(mid_x - 1.0f, sr.y + 1.0f, 2.0f, 1.0f), grip_dot);
+        box(s, area(mid_x + 4.0f, sr.y + 1.0f, 2.0f, 1.0f), grip_dot);
+      }
+    }
+  }
   if (s->drag_asset >= 0)
     thumbnail(s, &s->media[s->drag_asset],
               area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));

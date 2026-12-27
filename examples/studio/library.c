@@ -175,7 +175,8 @@ static void add_file(Studio *s, const char *file, const char *src) {
       return;
     }
     s->filter = 0;
-    s->offset = s->count;
+    s->offset =
+        s->has_project ? SDL_max(0, s->count - s->builtin_count) : s->count;
     if (!m.audio && !m.broken)
       s->selected_asset = s->count;
     studio_status(s, "Asset added to assets folder.");
@@ -234,6 +235,126 @@ typedef struct {
 static void scan_assets_dir(Studio *s, const char *root, const char *sub,
                             int depth);
 
+static size_t read_chunk(SDL_IOStream *io, Uint8 *buf, size_t cap,
+                         bool *io_err) {
+  size_t got = 0;
+  while (got < cap) {
+    const size_t n = SDL_ReadIO(io, buf + got, cap - got);
+    if (n == 0) {
+      if (SDL_GetIOStatus(io) != SDL_IO_STATUS_EOF)
+        *io_err = true;
+      break;
+    }
+    got += n;
+  }
+  return got;
+}
+
+static bool files_identical(const char *path_a, const char *path_b,
+                            Sint64 expected_size) {
+  if (expected_size < 0)
+    return false;
+  SDL_IOStream *fa = SDL_IOFromFile(path_a, "rb");
+  SDL_IOStream *fb = SDL_IOFromFile(path_b, "rb");
+  if (!fa || !fb) {
+    if (fa)
+      SDL_CloseIO(fa);
+    if (fb)
+      SDL_CloseIO(fb);
+    return false;
+  }
+  Uint8 ba[4096], bb[4096];
+  Sint64 total = 0;
+  bool equal = true;
+  bool io_err = false;
+  for (;;) {
+    const size_t ra = read_chunk(fa, ba, sizeof(ba), &io_err);
+    const size_t rb = read_chunk(fb, bb, sizeof(bb), &io_err);
+    if (io_err || ra != rb) {
+      equal = false;
+      break;
+    }
+    if (ra == 0)
+      break;
+    if (SDL_memcmp(ba, bb, ra) != 0) {
+      equal = false;
+      break;
+    }
+    total += (Sint64)ra;
+  }
+  SDL_CloseIO(fa);
+  SDL_CloseIO(fb);
+  return equal && total == expected_size;
+}
+
+/**
+ * @brief Verilen dosyanın dağıtılan editor-data içindeki aynı adlı dahili
+ *        motor dosyasıyla bayt-bayt eşleşip eşleşmediğini sınar.
+ * @param cand_path İncelenen dosyanın disk üzerindeki tam yolu.
+ * @param fname Dosyanın temel adı (dizin ayracı içermez).
+ * @return Dağıtılan motor dosyasıyla birebir aynı içerikliyse true.
+ */
+static bool is_bundled_editor_file(const char *cand_path, const char *fname) {
+  if (!cand_path || !cand_path[0] || !fname || !fname[0] ||
+      SDL_strchr(fname, '/') != NULL || SDL_strchr(fname, '\\') != NULL ||
+      SDL_strcmp(fname, ".") == 0 || SDL_strcmp(fname, "..") == 0)
+    return false;
+  const char *root = SDL_GetBasePath();
+  char ref[4096];
+  if (!root || SDL_snprintf(ref, sizeof(ref), "%seditor-data/%s", root,
+                            fname) >= (int)sizeof(ref))
+    return false;
+  SDL_PathInfo cand_info, ref_info;
+  if (!SDL_GetPathInfo(cand_path, &cand_info) ||
+      cand_info.type != SDL_PATHTYPE_FILE || !SDL_GetPathInfo(ref, &ref_info) ||
+      ref_info.type != SDL_PATHTYPE_FILE || cand_info.size != ref_info.size)
+    return false;
+  return files_identical(cand_path, ref, cand_info.size);
+}
+
+typedef struct {
+  int engine_count;
+  bool has_user_entry;
+} EditorDirInspect;
+
+static SDL_EnumerationResult SDLCALL inspect_editor_dir_cb(void *userdata,
+                                                           const char *dirname,
+                                                           const char *fname) {
+  EditorDirInspect *ctx = (EditorDirInspect *)userdata;
+  if (SDL_strcmp(fname, ".") == 0 || SDL_strcmp(fname, "..") == 0)
+    return SDL_ENUM_CONTINUE;
+  char full[2048];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", dirname, fname) >=
+      (int)sizeof(full)) {
+    ctx->has_user_entry = true;
+    return SDL_ENUM_SUCCESS;
+  }
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(full, &info) || info.type != SDL_PATHTYPE_FILE ||
+      !is_bundled_editor_file(full, fname)) {
+    ctx->has_user_entry = true;
+    return SDL_ENUM_SUCCESS;
+  }
+  ctx->engine_count++;
+  return SDL_ENUM_CONTINUE;
+}
+
+/**
+ * @brief Verilen klasörün yalnızca dağıtılan dahili motor dosyalarını içerip
+ *        içermediğini sınar; boş klasörler, alt klasörler, ek dosyalar veya
+ *        farklı içerikli dosyalar varsa false döner.
+ * @param full_dir Disk üzerindeki tam klasör yolu.
+ * @return En az bir dahili dosya içerip hiç kullanıcı girişi yoksa true.
+ */
+static bool dir_only_engine_editor_files(const char *full_dir) {
+  if (!full_dir || !full_dir[0])
+    return false;
+  EditorDirInspect ctx = {0};
+  if (!SDL_EnumerateDirectory(full_dir, inspect_editor_dir_cb, &ctx))
+    return false;
+  return !ctx.has_user_entry && ctx.engine_count > 0;
+}
+
 static SDL_EnumerationResult SDLCALL scan_assets_cb(void *userdata,
                                                     const char *dirname,
                                                     const char *fname) {
@@ -259,7 +380,11 @@ static SDL_EnumerationResult SDLCALL scan_assets_cb(void *userdata,
   if (info.type == SDL_PATHTYPE_DIRECTORY) {
     if (ctx->depth < 4)
       scan_assets_dir(ctx->s, ctx->root, rel, ctx->depth + 1);
-  } else if (extension(fname, ".png") || extension(fname, ".wav")) {
+  } else if (info.type == SDL_PATHTYPE_FILE &&
+             (extension(fname, ".png") || extension(fname, ".wav"))) {
+    if (ctx->depth == 1 && SDL_strcasecmp(ctx->sub, "editor") == 0 &&
+        is_bundled_editor_file(full, fname))
+      return SDL_ENUM_CONTINUE;
     add_file(ctx->s, rel, NULL);
   }
   return SDL_ENUM_CONTINUE;
@@ -329,6 +454,9 @@ static SDL_EnumerationResult SDLCALL scan_dirs_cb(void *userdata,
     return SDL_ENUM_CONTINUE;
   SDL_PathInfo info;
   if (!SDL_GetPathInfo(full, &info) || info.type != SDL_PATHTYPE_DIRECTORY)
+    return SDL_ENUM_CONTINUE;
+  if (ctx->depth == 1 && SDL_strcasecmp(fname, "editor") == 0 &&
+      dir_only_engine_editor_files(full))
     return SDL_ENUM_CONTINUE;
   if (ctx->sub[0]) {
     if (SDL_snprintf(rel, sizeof(rel), "%s/%s", ctx->sub, fname) >=
@@ -438,8 +566,12 @@ void studio_refresh_folders(Studio *s) {
   SDL_PathInfo info;
   if (full_path(s, "assets", dir, sizeof(dir)) && SDL_GetPathInfo(dir, &info) &&
       info.type == SDL_PATHTYPE_DIRECTORY) {
-    folder_set_add(&set, "assets");
+    const int before_dirs = set.count;
+    if (s->has_project)
+      folder_set_add(&set, "assets");
     scan_dirs_only(&set, dir, "", 1);
+    if (!s->has_project && set.count > before_dirs)
+      folder_set_add(&set, "assets");
   }
   s->folder_count = 0;
   folder_append_tree(s, &set, "", -1, 0, prev_collapsed, prev_n);
@@ -472,6 +604,17 @@ void studio_reload_assets(Studio *s) {
   char dir[1280];
   if (full_path(s, "assets", dir, sizeof(dir)))
     scan_assets_dir(s, dir, "", 0);
+  /* Proje varlıklarını dosya sistemi sırasından bağımsız deterministik sırala.
+   */
+  for (int i = s->builtin_count; i < s->count; ++i) {
+    for (int j = i + 1; j < s->count; ++j) {
+      if (SDL_strcasecmp(s->media[i].path, s->media[j].path) > 0) {
+        const Media tmp = s->media[i];
+        s->media[i] = s->media[j];
+        s->media[j] = tmp;
+      }
+    }
+  }
   studio_atlases_reload(s);
   studio_refresh_folders(s);
 }

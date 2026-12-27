@@ -139,11 +139,24 @@ uzayına çevrilir.
   - **Alt Panel Gerçek İki Sekme (`30 px` başlık)**: Solda `Content Drawer`
     (`BOTTOM_TAB, 0`) ve `Console` (`BOTTOM_TAB, 1`) sekmeleri; `F7` ve `F11`
     mevcut açma/kapama ve sekme geçiş davranışı korunur.
-  - **Content Drawer Sol Sütunu (`190 px`)**: Üstte 6 kategori (`All`,
+  - **Content Drawer Sol Sütunu (`196 px` / dar `176 px`)**: Üstte 6 kategori (`All`,
     `Sprites`, `Audio`, `Animations`, `Effects`, `Rules`), altta gerçek klasör
     ağacı (`All Folders`, `assets/` ve özyinelemeli alt klasörler ile
     `sprites/`, `FOLDER_TOGGLE` daraltma/genişletme, `FOLDER_SELECT`
-    filtreleme, `FOLDER_SCROLL` + fare tekerleği kaydırması).
+    filtreleme, `FOLDER_SCROLL` + fare tekerleği kaydırması). Dağıtılan
+    `editor-data/` içindeki dosyalarla bayt-bayt özdeş `assets/editor/`
+    kopyaları ve yalnız bu dosyaları içeren `assets/editor` klasörü
+    gizlenir; farklı içerikli dosyalar ve karışık klasörler korunur.
+  - **Panel Ayırıcıları ve Güvenli Sınırlar (#160)**: Sol (`STUDIO_LEFT_MIN_W=152`),
+    sağ (`STUDIO_RIGHT_MIN_W=204`) ve alt (`STUDIO_BOTTOM_MIN_H=154`,
+    `STUDIO_BOTTOM_MIN_W=608`) panel ayırıcıları Obsidian Dark görünür
+    tutamaçlar ve `EW`/`NS` sistem imleciyle çalışır; viewport en az
+    `320 × 180 px` korunur. Dar `152 px` Outliner'da Tile bar 2 satırda
+    kırpmasız çizilir; dar tuvalde (`320..379 px`) `Move | Rotate | Scale`
+    kapsülü ikinci satıra inerek sağ kapsülle çakışmaz. Düzen dosyası
+    (`mathot-layout-v1`) atomik `wbx` yazımla `console=0/1` bilgisini de
+    saklar; küçültme/geri yüklemede kullanıcı `panel_*` tercihleri
+    korunur.
   - **Content Drawer Sağ Sütunu**: Varlık kategorilerinde üst şeritte arama
     kutusu (`ASSET_SEARCH` / `ASSET_SEARCH_CLEAR`), bırakma ipucu ve satır
     kaydırma okları (`BROWSER_PREV`/`BROWSER_NEXT`), gövdede düzenli **çok

@@ -1373,3 +1373,22 @@ python3 scripts/studyo-ergonomi.py build-gpu/mathot-editor --shots-dir /tmp/math
 ```sh
 python3 scripts/studyo-gizmo.py build-gpu/mathot-editor --shots-dir /tmp/mathot-159-shots
 ```
+
+## Panel ayırıcıları ve temiz Content Drawer (#160)
+
+`#160` (`1.44.0` aday birikimi) kapsamında üç panel ayırıcısı için
+güvenli min/max sınırları (`STUDIO_LEFT_MIN_W=152`,
+`STUDIO_RIGHT_MIN_W=204`, `STUDIO_BOTTOM_MIN_H=154`,
+`STUDIO_VIEWPORT_MIN_W=320`, `STUDIO_VIEWPORT_MIN_H=180`,
+`STUDIO_BOTTOM_MIN_W=608`), `EW`/`NS` sistem imleçleri, atomik `wbx`
+`console=0/1` düzen kaydı, `NaN`/`Inf`/negatif/dizin reddi,
+küçültme/geri yüklemede tercih korunumu ve `assets/editor/` bayt-bayt
+dahili kopya ayrımı eklendi. Gerçek SDL kabul testi iki boyutta
+(`1360×824`, `960×660`) [layout_test.c](layout_test.c) içindeki
+`--test-panels-160` ve `--test-panels-160-compact` girişleriyle
+[studyo-ayirici.py](../../scripts/studyo-ayirici.py) üzerinden
+çalıştırılır (`PANELS_160_OK ... clipped=0 overlap=0`).
+
+```sh
+python3 scripts/studyo-ayirici.py build-gpu/mathot-editor
+```
