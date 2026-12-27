@@ -81,6 +81,21 @@ uint64_t studio_edit_hash(const Studio *s) {
     }
   }
   h = hash_bytes(h, &s->fx.particle_life_ms, sizeof(s->fx.particle_life_ms));
+  h = hash_bytes(h, &s->lighting.enabled, sizeof(s->lighting.enabled));
+  h = hash_bytes(h, &s->lighting.ambient, sizeof(s->lighting.ambient));
+  h = hash_bytes(h, &s->lighting.ambient_hex, sizeof(s->lighting.ambient_hex));
+  h = hash_bytes(h, &s->lighting.shadows_enabled,
+                 sizeof(s->lighting.shadows_enabled));
+  h = hash_bytes(h, &s->lighting.shadow_strength,
+                 sizeof(s->lighting.shadow_strength));
+  h = hash_bytes(h, &s->lighting.shader_preset,
+                 sizeof(s->lighting.shader_preset));
+  h = hash_bytes(h, &s->lighting.shader_strength,
+                 sizeof(s->lighting.shader_strength));
+  h = hash_bytes(h, &s->lighting.gpu_post_fx, sizeof(s->lighting.gpu_post_fx));
+  h = hash_bytes(h, &s->lighting.count, sizeof(s->lighting.count));
+  for (int i = 0; i < s->lighting.count; ++i)
+    h = hash_bytes(h, &s->lighting.lights[i], sizeof(s->lighting.lights[i]));
   h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
   h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
   h = hash_bytes(h, &s->fx.hud_v, sizeof(s->fx.hud_v));
@@ -445,6 +460,38 @@ bool studio_timeline_bank_save(const StudioTimelineBank *bank,
   return finish_side(&out, write_timeline_bank_fp(bank, out.fp));
 }
 
+static bool write_lighting_fp(const StudioLightingState *st, FILE *fp) {
+  if (!st || !fp)
+    return false;
+  if (fprintf(fp,
+              "mathot-lighting-v1\nenabled=%d\nambient=%.3f %06X\n"
+              "shadows=%d %.3f\nshader=%d %.3f %d\nlights=%d\n",
+              st->enabled ? 1 : 0, (double)st->ambient,
+              (unsigned)(st->ambient_hex & 0xFFFFFFU),
+              st->shadows_enabled ? 1 : 0, (double)st->shadow_strength,
+              (int)st->shader_preset, (double)st->shader_strength,
+              st->gpu_post_fx ? 1 : 0, st->count) < 0)
+    return false;
+  for (int i = 0; i < st->count; ++i) {
+    const StudioLight *l = &st->lights[i];
+    if (fprintf(fp, "light|%llu|%d|%.4f|%.4f|%.4f|%.4f|%06X|%d|%d\n",
+                (unsigned long long)l->node_id, (int)l->kind,
+                (double)l->position.x, (double)l->position.y, (double)l->radius,
+                (double)l->intensity, (unsigned)(l->color_hex & 0xFFFFFFU),
+                l->cast_shadows ? 1 : 0, l->enabled ? 1 : 0) < 0)
+      return false;
+  }
+  return true;
+}
+
+bool studio_lighting_save(const StudioLightingState *st,
+                          const char *scene_path) {
+  SideWriter out = {0};
+  if (!st || !begin_side(&out, scene_path, ".lighting"))
+    return false;
+  return finish_side(&out, write_lighting_fp(st, out.fp));
+}
+
 /* Sahne dosyalarını (ve varsa .prefabs / .layers yan dosyalarını) önce ayrı
  * geçici yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
  * dosyalar yedekten geri alınır. */
@@ -453,14 +500,14 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     return STUDIO_SAVE_FAILED;
   static const char *const base_suffixes[5] = {"", ".tiles", ".rules", ".anim",
                                                ".fx"};
-  char dst[9][1100];
-  char stage[9][1128];
-  char bak[9][1128];
-  int kind[9] = {0, 1, 2, 3, 4, 0, 0, 0, 0};
-  bool staged[9] = {false};
-  bool had_orig[9] = {false};
-  bool backed_up[9] = {false};
-  bool committed[9] = {false};
+  char dst[10][1100];
+  char stage[10][1128];
+  char bak[10][1128];
+  int kind[10] = {0, 1, 2, 3, 4, 0, 0, 0, 0, 0};
+  bool staged[10] = {false};
+  bool had_orig[10] = {false};
+  bool backed_up[10] = {false};
+  bool committed[10] = {false};
 
   int file_count = 5;
   for (int i = 0; i < 5; ++i) {
@@ -507,6 +554,19 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       kind[file_count++] = 8;
     }
   }
+  {
+    char lighting_path[1100];
+    if (SDL_snprintf(lighting_path, sizeof(lighting_path), "%s.lighting",
+                     scene_path) >= (int)sizeof(lighting_path))
+      return STUDIO_SAVE_FAILED;
+    const bool has_lighting = s->lighting.enabled || s->lighting.count > 0 ||
+                              s->lighting.shader_preset != STUDIO_SHADER_NONE ||
+                              s->lighting.gpu_post_fx;
+    if (has_lighting || SDL_GetPathInfo(lighting_path, NULL)) {
+      SDL_strlcpy(dst[file_count], lighting_path, sizeof(dst[file_count]));
+      kind[file_count++] = 9;
+    }
+  }
 
   /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
   bool stage_ok =
@@ -537,8 +597,10 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = write_layers_fp(s, fp);
     else if (kind[i] == 7)
       written = write_physics_bank_fp(&s->physics_bank, fp);
-    else
+    else if (kind[i] == 8)
       written = write_timeline_bank_fp(&s->timeline_bank, fp);
+    else
+      written = write_lighting_fp(&s->lighting, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)

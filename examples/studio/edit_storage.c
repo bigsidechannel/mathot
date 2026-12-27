@@ -82,6 +82,7 @@ static void backup_edit_scene(Studio *s) {
                                  &s->physics_bank);
   (void)studio_timeline_bank_copy(&s->edit->play_backup_timeline_bank,
                                   &s->timeline_bank);
+  (void)studio_lighting_copy(&s->edit->play_backup_lighting, &s->lighting);
 }
 
 /* Bu depolar yalnız editör tarafından oluşturulur. */
@@ -89,6 +90,9 @@ bool studio_edit_init(Studio *s) {
   s->edit = SDL_calloc(1, sizeof *s->edit);
   if (!s->edit)
     return false;
+  s->lighting = studio_lighting_defaults();
+  s->selected_light = -1;
+  s->edit->play_backup_lighting = studio_lighting_defaults();
   s->before_scene_switch = backup_edit_scene;
   s->refresh_folders = refresh_edit_folders;
   s->edit->tile_hist = SDL_calloc(32, sizeof *s->edit->tile_hist);
@@ -104,6 +108,7 @@ void studio_edit_free(Studio *s) {
   studio_anim_bank_free(&s->edit->play_backup_anim_bank);
   studio_physics_bank_free(&s->edit->play_backup_physics_bank);
   studio_timeline_bank_free(&s->edit->play_backup_timeline_bank);
+  studio_lighting_free(&s->edit->play_backup_lighting);
   SDL_free(s->edit->scenes);
   SDL_free(s->edit->tile_hist);
   SDL_free(s->edit->rule_hist);

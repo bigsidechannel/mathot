@@ -10,6 +10,8 @@ static void player_init(Studio *s, uint32_t width, uint32_t height) {
   s->app.height = height;
   s->app.selected = SIZE_MAX;
   s->app.camera.zoom = 40;
+  s->lighting = studio_lighting_defaults();
+  s->selected_light = -1;
   mt_editor_scene_init(&s->app.scene);
 }
 
@@ -110,6 +112,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     if (studio_anim_bank_load(&s.timeline, &s.anim_bank, scene_file) < 0 ||
         studio_physics_bank_load(&s.physics_bank, scene_file) < 0 ||
         studio_timeline_bank_load(&s.timeline_bank, scene_file) < 0 ||
+        studio_lighting_load(&s.lighting, scene_file) < 0 ||
         studio_fx_load(&s.fx, scene_file) < 0 ||
         studio_tiles_load(&s.tiles, scene_file) == -1 ||
         studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,

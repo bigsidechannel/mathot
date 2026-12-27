@@ -277,6 +277,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
                                        &s->edit->play_backup_physics_bank);
         (void)studio_timeline_bank_copy(&s->timeline_bank,
                                         &s->edit->play_backup_timeline_bank);
+        (void)studio_lighting_copy(&s->lighting,
+                                   &s->edit->play_backup_lighting);
         studio_tiles_sync(s);
         s->runtime_scene_switched = false;
       }

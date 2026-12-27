@@ -18,6 +18,14 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   };
   const StudioTheme *th = studio_theme_current();
   MtEditorApp *a = &s->app;
+  if (s->renderer)
+    (void)mt_renderer_effect(s->renderer, s->lighting.gpu_post_fx);
+  const bool lit_active =
+      s->lighting.enabled || s->lighting.shader_preset != STUDIO_SHADER_NONE;
+  MtOccluder2 occ[256];
+  size_t occ_count = 0;
+  if (s->lighting.enabled && s->lighting.shadows_enabled)
+    occ_count = studio_lighting_build_occluders(s, scene, occ, 256);
   if (draw_grid_and_sel && !a->playing && !s->sky)
     studio_ui_box(s, v, th->background);
   float cx = v.x + v.width / 2, cy = v.y + v.height / 2, z = a->camera.zoom;
@@ -76,6 +84,53 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
     studio_ui_submit_lines(s, tbatch, tcount);
   }
+  if (s->lighting.enabled && s->lighting.shadows_enabled &&
+      s->lighting.shadow_strength > 0.01f) {
+    MtLine2 sh_batch[64];
+    size_t sh_count = 0;
+    const MtColor sh_col = {
+        0.02f, 0.03f, 0.05f,
+        0.35f * SDL_clamp(s->lighting.shadow_strength, 0.0f, 1.0f)};
+    for (size_t i = 0; i < scene->count; ++i) {
+      const MtEditorNode *n = &scene->nodes[i];
+      if (!n->visible)
+        continue;
+      const MtVec2 pos = n->transform.translation;
+      const MtVec2 sz = {fabsf(n->transform.scale.x) * z,
+                         fabsf(n->transform.scale.y) * z};
+      if (sz.x <= 2.0f || sz.y <= 2.0f)
+        continue;
+      MtVec2 dir = {0.22f, -0.16f};
+      float best_w = 0.0f;
+      for (int li = 0; li < s->lighting.count; ++li) {
+        const StudioLight *l = &s->lighting.lights[li];
+        if (!l->enabled || !l->cast_shadows || l->kind != STUDIO_LIGHT_POINT)
+          continue;
+        const MtVec2 lp = studio_light_world_pos(l, scene);
+        const float dx = pos.x - lp.x;
+        const float dy = pos.y - lp.y;
+        const float dist = hypotf(dx, dy);
+        if (dist > 0.05f && dist < l->radius) {
+          const float w = l->intensity * (1.0f - dist / l->radius);
+          if (w > best_w) {
+            best_w = w;
+            dir = (MtVec2){(dx / dist) * 0.30f, (dy / dist) * 0.22f};
+          }
+        }
+      }
+      const float sx = ox + (pos.x + dir.x) * z;
+      const float sy = oy - (pos.y + dir.y) * z + sz.y * 0.38f;
+      const float sw = sz.x * 0.78f;
+      const float sh = fmaxf(4.0f, sz.y * 0.18f);
+      if (sh_count == 64) {
+        studio_ui_submit_lines(s, sh_batch, sh_count);
+        sh_count = 0;
+      }
+      sh_batch[sh_count++] = studio_ui_rect_line(
+          studio_ui_area(sx - sw * 0.5f, sy - sh * 0.5f, sw, sh), sh_col);
+    }
+    studio_ui_submit_lines(s, sh_batch, sh_count);
+  }
   MtSprite sbatch[64];
   size_t scount = 0;
   for (size_t i = 0; i < scene->count; ++i) {
@@ -87,6 +142,10 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     const MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
     if (size.x <= 0 || size.y <= 0)
       continue;
+    const MtColor sprite_tint =
+        lit_active ? studio_lighting_sample_point(s, scene, t.translation, occ,
+                                                  occ_count)
+                   : (MtColor){1.0f, 1.0f, 1.0f, 1.0f};
     StudioAnimResolved resolved = {0};
     if (studio_anim_resolve_node(s, n, &resolved) && resolved.valid &&
         resolved.texture.id) {
@@ -99,7 +158,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                                     .size = size,
                                     .radians = t.radians,
                                     .screen_space = true,
-                                    .tint = {1, 1, 1, 1}};
+                                    .tint = sprite_tint};
     } else {
       studio_ui_submit_sprites(s, sbatch, scount);
       scount = 0;
@@ -188,6 +247,63 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                               studio_theme_color(preview_hex, 0.35f));
     }
     studio_ui_submit_lines(s, tbatch, tcount);
+  }
+  if (s->lighting.shader_preset == STUDIO_SHADER_VIGNETTE ||
+      s->lighting.shader_preset == STUDIO_SHADER_NIGHT ||
+      s->lighting.shader_preset == STUDIO_SHADER_NOIR) {
+    const float str = SDL_clamp(s->lighting.shader_strength, 0.0f, 1.0f);
+    const float bw = fmaxf(12.0f, fminf(v.width, v.height) * 0.08f);
+    const MtColor vc = {0.01f, 0.015f, 0.025f, 0.36f * str};
+    MtLine2 vlines[4] = {
+        studio_ui_rect_line(studio_ui_area(v.x, v.y, v.width, bw), vc),
+        studio_ui_rect_line(
+            studio_ui_area(v.x, v.y + v.height - bw, v.width, bw), vc),
+        studio_ui_rect_line(studio_ui_area(v.x, v.y + bw, bw,
+                                           fmaxf(1.0f, v.height - bw * 2.0f)),
+                            vc),
+        studio_ui_rect_line(studio_ui_area(v.x + v.width - bw, v.y + bw, bw,
+                                           fmaxf(1.0f, v.height - bw * 2.0f)),
+                            vc)};
+    studio_ui_submit_lines(s, vlines, 4);
+  }
+  if (draw_grid_and_sel && !a->playing && s->lighting.enabled) {
+    for (int li = 0; li < s->lighting.count; ++li) {
+      const StudioLight *l = &s->lighting.lights[li];
+      if (!l->enabled || l->kind != STUDIO_LIGHT_POINT)
+        continue;
+      const MtVec2 wp = studio_light_world_pos(l, scene);
+      const float lx = ox + wp.x * z;
+      const float ly = oy - wp.y * z;
+      const float lr = fmaxf(6.0f, l->radius * z);
+      const bool sel = (li == s->selected_light);
+      const MtColor c_ring =
+          studio_theme_color(l->color_hex, sel ? 0.85f : 0.42f);
+      const MtColor c_core =
+          studio_theme_color(l->color_hex, sel ? 1.0f : 0.75f);
+      MtVec2 pts[24];
+      for (int k = 0; k < 24; ++k) {
+        const float ang = (float)k * (6.2831853f / 24.0f);
+        pts[k] = (MtVec2){lx + cosf(ang) * lr, ly + sinf(ang) * lr};
+      }
+      (void)mt_renderer_polyline(s->renderer, a->camera,
+                                 (MtPolyline2){.points = pts,
+                                               .count = 24,
+                                               .color = c_ring,
+                                               .thickness = sel ? 1.75f : 1.0f,
+                                               .closed = true,
+                                               .screen_space = true});
+      MtLine2 cross[2] = {{.start = {lx - 6.0f, ly},
+                           .end = {lx + 6.0f, ly},
+                           .color = c_core,
+                           .thickness = 2.0f,
+                           .screen_space = true},
+                          {.start = {lx, ly - 6.0f},
+                           .end = {lx, ly + 6.0f},
+                           .color = c_core,
+                           .thickness = 2.0f,
+                           .screen_space = true}};
+      studio_ui_submit_lines(s, cross, 2);
+    }
   }
   if (a->playing) {
     char hud[64];

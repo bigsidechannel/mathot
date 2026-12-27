@@ -660,6 +660,7 @@ void studio_unload(Studio *s) {
   studio_physics_runtime_free(s);
   studio_timeline_bank_free(&s->timeline_bank);
   studio_timeline_runtime_free(s);
+  studio_lighting_free(&s->lighting);
   SDL_free(s->multi_sel);
   SDL_free(s->locked_ids);
   SDL_free(s->tree_collapsed);

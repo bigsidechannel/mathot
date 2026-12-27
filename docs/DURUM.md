@@ -8,6 +8,18 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+**28 Aralık 2026.** Işıklandırma, gölgeler ve shader araçları (8/8) aşaması
+tamamlandı — 8 aşamalı ana ürün planının tamamı teslim edildi:
+dinamik `StudioLightingState` (noktasal ve yönlü 2D ışık kaynakları, sahne
+nesnesine bağlama, yarıçap/şiddet/renk denetimi), fizik collider'ları ve
+çarpışma karolarından türetilen gerçek 2D `mt_light2_sample` ışın-engel gölge
+hesabı ile zemin gölgeleri, 6 shader ön ayarı (`None`, `Vignette`, `Sunset`,
+`Night`, `Sepia`, `Noir`) + Vulkan SPIR-V `mt_renderer_effect` tam ekran efekti,
+atomik `.lighting` yan dosya kalıcılığı (`mathot-lighting-v1`, gelecek sürüm
+reddi ve sahne çoğaltma/silme eşliği), alt çekmecede `Effects` / `Lighting`
+sekmesi ve `mathot-editor`/`mathot-player` ortak çizim yolu (`STUDIO_LIGHTING_OK`,
+`PLAYER_EDITOR_SYMS=0`).
+
 **27 Aralık 2026.** Animasyon zaman çizelgesi (7/8) aşaması tamamlandı:
 dinamik kapasiteli `StudioTimelineBank` (6 özellik kanalı: `Pos X`, `Pos Y`,
 `Rot`, `Scale X`, `Scale Y`, `Visible`; 5 geçiş eğrisi: `Linear`, `EaseIn`,

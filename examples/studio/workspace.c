@@ -154,11 +154,13 @@ bool editor_initial_scene(Studio *s) {
   studio_anim_bank_clear(&s->anim_bank);
   studio_physics_bank_clear(&s->physics_bank);
   studio_timeline_bank_clear(&s->timeline_bank);
+  studio_lighting_clear(&s->lighting);
   studio_anim_runtime_stop(s);
   studio_timeline_runtime_stop(s);
   s->tl_playing = false;
   s->tl_playhead_ms = 0;
   s->tl_selected_key = -1;
+  s->selected_light = -1;
   s->anim_preview_node_id = 0;
   s->selected_asset = -1;
   editor_frame_scene(s);
@@ -238,6 +240,7 @@ typedef struct {
   StudioAnimBank anim;
   StudioPhysicsBank phys;
   StudioTimelineBank tl;
+  StudioLightingState light;
 } SceneBanks;
 
 static void free_bank_ptr(SceneBanks *bank) {
@@ -246,6 +249,7 @@ static void free_bank_ptr(SceneBanks *bank) {
   studio_anim_bank_free(&bank->anim);
   studio_physics_bank_free(&bank->phys);
   studio_timeline_bank_free(&bank->tl);
+  studio_lighting_free(&bank->light);
   SDL_free(bank);
 }
 
@@ -256,10 +260,12 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_anim_bank_move(&s->anim_bank, &banks->anim);
     studio_physics_bank_move(&s->physics_bank, &banks->phys);
     studio_timeline_bank_move(&s->timeline_bank, &banks->tl);
+    studio_lighting_move(&s->lighting, &banks->light);
   } else {
     studio_anim_bank_clear(&s->anim_bank);
     studio_physics_bank_clear(&s->physics_bank);
     studio_timeline_bank_clear(&s->timeline_bank);
+    studio_lighting_clear(&s->lighting);
   }
   studio_anim_runtime_stop(s);
   studio_timeline_runtime_stop(s);
@@ -271,6 +277,7 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
   s->tl_playing = false;
   s->tl_playhead_ms = 0;
   s->tl_selected_key = -1;
+  s->selected_light = s->lighting.count > 0 ? 0 : -1;
   mt_particles2_clear(s->particles);
 }
 
@@ -281,6 +288,7 @@ static bool load_settings(Studio *s, const char *path,
   studio_anim_bank_clear(&banks->anim);
   studio_physics_bank_clear(&banks->phys);
   studio_timeline_bank_clear(&banks->tl);
+  studio_lighting_clear(&banks->light);
   *fx = studio_default_effects;
   if (studio_anim_bank_load(timeline, &banks->anim, path) < 0) {
     studio_status(s, "Failed to read animation file. Existing work kept.");
@@ -292,6 +300,10 @@ static bool load_settings(Studio *s, const char *path,
   }
   if (studio_timeline_bank_load(&banks->tl, path) < 0) {
     studio_status(s, "Failed to read timeline file. Existing work kept.");
+    return false;
+  }
+  if (studio_lighting_load(&banks->light, path) < 0) {
+    studio_status(s, "Failed to read lighting file. Existing work kept.");
     return false;
   }
   if (studio_fx_load(fx, path) < 0) {
@@ -590,7 +602,7 @@ bool editor_switch_next_scene(Studio *s) {
 
 static void remove_scene_with_sidecars(const char *scene_path) {
   static const char *const kExts[] = {
-      "",        ".tiles",   ".rules", ".physics", ".timeline",
+      "",        ".tiles",   ".rules", ".physics", ".timeline", ".lighting",
       ".layers", ".prefabs", ".anim",  ".fx",      ".autosave"};
   for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
     char p[1100];

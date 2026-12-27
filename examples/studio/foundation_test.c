@@ -619,6 +619,124 @@ static bool check_animation_timeline(void) {
   return ok;
 }
 
+static bool check_lighting_and_shaders(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  mt_editor_scene_init(&s->app.scene);
+
+  /* 1. 100 isikli dinamik banka olcegi ve silme */
+  for (int i = 0; ok && i < 100; ++i) {
+    StudioLight l = {.kind = STUDIO_LIGHT_POINT,
+                     .position = {(float)i * 0.5f, 0.0f},
+                     .radius = 5.0f,
+                     .intensity = 1.0f,
+                     .color_hex = 0xFFD28AU,
+                     .cast_shadows = true,
+                     .enabled = true};
+    ok = studio_lighting_add(&s->lighting, l) == i;
+  }
+  ok = ok && s->lighting.count == 100 &&
+       studio_lighting_remove(&s->lighting, 50) && s->lighting.count == 99;
+  studio_lighting_clear(&s->lighting);
+
+  /* 2. Gercek 2D mt_light2_sample engel golgesi + nesneye bagli isik takibi */
+  MtEditorNode wall = {
+      .id = 10U,
+      .visible = true,
+      .name = "Wall",
+      .transform = {.translation = {0.0f, 0.0f}, .scale = {0.5f, 4.0f}}};
+  MtEditorNode torch = {
+      .id = 11U,
+      .visible = true,
+      .name = "Torch",
+      .transform = {.translation = {-2.0f, 0.0f}, .scale = {1.0f, 1.0f}}};
+  ok = ok && mt_editor_scene_add(&s->app.scene, wall) == MT_SUCCESS &&
+       mt_editor_scene_add(&s->app.scene, torch) == MT_SUCCESS;
+  StudioCollider *wc = studio_physics_bank_get_or_add(&s->physics_bank, wall.id,
+                                                      (MtVec2){0.5f, 4.0f});
+  ok = ok && wc != NULL;
+  if (ok) {
+    wc->shape = STUDIO_COLLIDER_BOX;
+    wc->body_type = STUDIO_BODY_STATIC;
+    wc->is_trigger = false;
+    s->lighting.enabled = true;
+    s->lighting.ambient = 0.20f;
+    s->lighting.ambient_hex = 0xFFFFFFU;
+    s->lighting.shadows_enabled = true;
+    s->lighting.shadow_strength = 1.0f;
+    StudioLight pt = {.node_id = torch.id,
+                      .kind = STUDIO_LIGHT_POINT,
+                      .position = {0.0f, 0.0f},
+                      .radius = 10.0f,
+                      .intensity = 1.5f,
+                      .color_hex = 0xFFFFFFU,
+                      .cast_shadows = true,
+                      .enabled = true};
+    ok = studio_lighting_add(&s->lighting, pt) == 0;
+    MtOccluder2 occ[32];
+    const size_t occ_n =
+        studio_lighting_build_occluders(s, &s->app.scene, occ, 32);
+    const MtColor lit = studio_lighting_sample_point(
+        s, &s->app.scene, (MtVec2){-1.0f, 0.0f}, occ, occ_n);
+    const MtColor shadowed = studio_lighting_sample_point(
+        s, &s->app.scene, (MtVec2){2.0f, 0.0f}, occ, occ_n);
+    ok = ok && occ_n >= 4 && lit.r > 0.70f && shadowed.r < 0.25f;
+  }
+
+  /* 3. Tum 6 shader on ayari renk derecelendirmesi */
+  const MtColor base = {0.6f, 0.6f, 0.6f, 1.0f};
+  for (int pr = 0; ok && pr < STUDIO_SHADER_COUNT; ++pr) {
+    const MtColor out =
+        studio_shader_grade_color(base, (StudioShaderPreset)pr, 1.0f);
+    ok = isfinite(out.r) && isfinite(out.g) && isfinite(out.b) &&
+         out.r >= 0.0f && out.r <= 1.0f;
+  }
+  const MtColor sunset =
+      studio_shader_grade_color(base, STUDIO_SHADER_SUNSET, 1.0f);
+  const MtColor night =
+      studio_shader_grade_color(base, STUDIO_SHADER_NIGHT, 1.0f);
+  const MtColor noir = studio_shader_grade_color(
+      (MtColor){0.8f, 0.4f, 0.2f, 1.0f}, STUDIO_SHADER_NOIR, 1.0f);
+  ok = ok && sunset.r > sunset.b && night.b > night.r &&
+       fabsf(noir.r - noir.g) < 1e-4f && fabsf(noir.g - noir.b) < 1e-4f;
+
+  /* 4. Atomik .lighting kayit, yeniden yukleme ve v2 reddi */
+  s->lighting.shader_preset = STUDIO_SHADER_SUNSET;
+  s->lighting.gpu_post_fx = true;
+  const char *tmp_scene = "/tmp/mathot_lighting_test.mtscene";
+  char l_file[256], bad_file[256];
+  SDL_snprintf(l_file, sizeof l_file, "%s.lighting", tmp_scene);
+  SDL_snprintf(bad_file, sizeof bad_file, "%s.bad.lighting", tmp_scene);
+  StudioLightingState reloaded = studio_lighting_defaults();
+  ok = ok && studio_lighting_save(&s->lighting, tmp_scene) &&
+       studio_lighting_load(&reloaded, tmp_scene) == 1 && reloaded.enabled &&
+       reloaded.count == 1 && reloaded.lights[0].node_id == torch.id &&
+       reloaded.shader_preset == STUDIO_SHADER_SUNSET && reloaded.gpu_post_fx;
+
+  FILE *bf = fopen(bad_file, "wb");
+  if (bf) {
+    fputs("mathot-lighting-v2\nenabled=1\n", bf);
+    fclose(bf);
+  }
+  StudioLightingState bad_out = studio_lighting_defaults();
+  ok = ok && studio_lighting_load(
+                 &bad_out, "/tmp/mathot_lighting_test.mtscene.bad") == -1;
+  studio_lighting_free(&reloaded);
+  studio_lighting_free(&bad_out);
+  (void)SDL_RemovePath(l_file);
+  (void)SDL_RemovePath(bad_file);
+
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  free(s);
+  if (ok)
+    puts("STUDIO_LIGHTING_OK lights=100 shadow_occluded=1 presets=6 "
+         "save_reload=1 bad_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -629,7 +747,8 @@ bool studio_foundation_test(void) {
     ok = !studio_reserve_meta(s, SIZE_MAX) &&
          s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
          check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
-         check_tilemap_editor() && check_animation_timeline();
+         check_tilemap_editor() && check_animation_timeline() &&
+         check_lighting_and_shaders();
   }
   studio_edit_free(s);
   mt_editor_scene_free(&s->app.scene);

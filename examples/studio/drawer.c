@@ -262,6 +262,14 @@ float bottom_panel_header(Studio *s, float y, float w) {
                         ANIM_VIEW_MODE, 1, -1, "Timeline",
                         s->anim_view_mode == 1, false, BTN_TAB);
     next_x += 138.0f;
+  } else if (!console_active && s->filter == 5 && w >= 420.0f) {
+    studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, 62.0f, 22.0f),
+                        FX_VIEW_MODE, 0, -1, "Effects", s->fx_subtab == 0,
+                        false, BTN_TAB);
+    studio_ui_ui_button(
+        s, studio_ui_area(next_x + 66.0f, y + 4.0f, 70.0f, 22.0f), FX_VIEW_MODE,
+        1, -1, "Lighting", s->fx_subtab == 1, false, BTN_TAB);
+    next_x += 142.0f;
   }
   return next_x;
 }
@@ -909,6 +917,124 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
   }
 }
 
+static void lighting_browser(Studio *s, float rx, float ry, float rw,
+                             float rh) {
+  const StudioTheme *th = studio_theme_current();
+  const StudioLightingState *st = &s->lighting;
+  static const char *const kShaderNames[STUDIO_SHADER_COUNT] = {
+      "None", "Vignette", "Sunset", "Night", "Sepia", "Noir"};
+  if (st->count <= 0)
+    s->selected_light = -1;
+  else if (s->selected_light < 0 || s->selected_light >= st->count)
+    s->selected_light = 0;
+  const StudioLight *sel =
+      (s->selected_light >= 0 && s->selected_light < st->count)
+          ? &st->lights[s->selected_light]
+          : NULL;
+  const bool editable = !s->app.playing;
+
+  FlowRow flow = {.left = rx + 8.0f,
+                  .right = rx + rw - 8.0f,
+                  .x = rx + 8.0f,
+                  .y = ry + 4.0f,
+                  .row_h = 21.0f,
+                  .gap_x = 4.0f,
+                  .gap_y = 3.0f};
+  studio_ui_ui_button(s, flow_next(&flow, 66.0f), LIGHT_TOGGLE, 0, -1,
+                      st->enabled ? "Light On" : "Light Off", st->enabled,
+                      !editable, st->enabled ? BTN_PLAY : BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 62.0f), LIGHT_SHADOWS, 0, -1,
+                      "Shadows", st->shadows_enabled, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 44.0f), LIGHT_AMBIENT_DEC, 0, -1,
+                      "Amb -", false, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 44.0f), LIGHT_AMBIENT_INC, 0, -1,
+                      "Amb +", false, !editable, BTN_DEFAULT);
+  char sh_lbl[28];
+  SDL_snprintf(sh_lbl, sizeof(sh_lbl), "Shd:%s",
+               kShaderNames[SDL_clamp((int)st->shader_preset, 0,
+                                      (int)STUDIO_SHADER_COUNT - 1)]);
+  studio_ui_ui_button(s, flow_next(&flow, 94.0f), SHADER_PRESET, 0, -1, sh_lbl,
+                      st->shader_preset != STUDIO_SHADER_NONE, !editable,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 56.0f), SHADER_GPU_FX, 0, -1,
+                      "GPU FX", st->gpu_post_fx, !editable, BTN_DEFAULT);
+
+  char amb_info[40];
+  SDL_snprintf(amb_info, sizeof(amb_info), "Amb %d%% · %d %s",
+               (int)lroundf(st->ambient * 100.0f), st->count,
+               st->count == 1 ? "light" : "lights");
+  if (flow.right - flow.x >= 96.0f)
+    studio_ui_label(s, flow.x + 4.0f, flow.y + flow.row_h * 0.5f, 0,
+                    th->text_secondary, amb_info, flow.right - flow.x - 4.0f);
+
+  flow.x = flow.left;
+  flow.y += flow.row_h + flow.gap_y;
+  studio_ui_ui_button(s, flow_next(&flow, 56.0f), LIGHT_ADD_POINT, 0, -1,
+                      "+ Point", false, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 48.0f), LIGHT_ADD_DIR, 0, -1, "+ Sun",
+                      false, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(
+      s, flow_next(&flow, 58.0f), LIGHT_BIND_NODE, 0, -1, "Bind Sel",
+      sel && sel->node_id != 0,
+      !editable || !sel || s->app.selected >= s->app.scene.count, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 46.0f), LIGHT_COLOR, 0, -1, "Color",
+                      false, !editable || !sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 42.0f), LIGHT_RAD_DEC, 0, -1, "R -",
+                      false, !editable || !sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 42.0f), LIGHT_RAD_INC, 0, -1, "R +",
+                      false, !editable || !sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 40.0f), LIGHT_INT_DEC, 0, -1, "I -",
+                      false, !editable || !sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 40.0f), LIGHT_INT_INC, 0, -1, "I +",
+                      false, !editable || !sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 44.0f), LIGHT_CAST, 0, -1, "Cast",
+                      sel && sel->cast_shadows, !editable || !sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 36.0f), LIGHT_DEL, 0, -1, "Del",
+                      false, !editable || !sel, BTN_DEFAULT);
+
+  const float cards_y = flow.y + flow.row_h + 6.0f;
+  const float cards_h = fmaxf(32.0f, (ry + rh) - cards_y - 4.0f);
+  if (st->count <= 0) {
+    studio_ui_label(
+        s, rx + 10.0f, cards_y + fminf(20.0f, cards_h * 0.5f), 0,
+        th->text_muted,
+        "Click + Point or + Sun to add a 2D light, then enable Light On.",
+        fmaxf(80.0f, rw - 20.0f));
+    return;
+  }
+  const float cw = 116.0f;
+  const float cgap = 6.0f;
+  const float ch = SDL_clamp(cards_h, 36.0f, 52.0f);
+  const int max_cols = SDL_max(1, (int)((rw - 16.0f + cgap) / (cw + cgap)));
+  for (int i = 0; i < st->count && i < max_cols; ++i) {
+    const StudioLight *l = &st->lights[i];
+    const MtRect card =
+        studio_ui_area(rx + 8.0f + (float)i * (cw + cgap), cards_y, cw, ch);
+    const bool hov = studio_ui_hot(s, card, LIGHT_SELECT, i);
+    const bool is_sel = (i == s->selected_light);
+    studio_ui_rounded_framed(s, card, th->radius_card,
+                             is_sel ? th->focus_tint
+                             : hov  ? th->hover
+                                    : th->surface,
+                             is_sel ? th->focus : th->border);
+    if (is_sel)
+      studio_ui_left_accent_bar(s, card, th->focus);
+    studio_ui_rounded_framed(
+        s, studio_ui_area(card.x + 7.0f, card.y + 7.0f, 12.0f, 12.0f), 3.0f,
+        l->color_hex, th->border);
+    char l1[28], l2[32];
+    SDL_snprintf(l1, sizeof(l1), "%s #%d%s",
+                 l->kind == STUDIO_LIGHT_DIRECTIONAL ? "Sun" : "Point", i + 1,
+                 l->node_id ? "*" : "");
+    SDL_snprintf(l2, sizeof(l2), "R%.1f · I%.1f%s", (double)l->radius,
+                 (double)l->intensity, l->cast_shadows ? " · Sh" : "");
+    studio_ui_label_ui(s, card.x + 24.0f, card.y + 13.0f, 1, th->text_primary,
+                       l1, cw - 30.0f);
+    studio_ui_label_ui(s, card.x + 8.0f, card.y + ch - 11.0f, 0,
+                       th->text_secondary, l2, cw - 16.0f);
+  }
+}
+
 void panel_browser(Studio *s) {
   const StudioTheme *th = studio_theme_current();
   s->browser_hint_visible = false;
@@ -935,6 +1061,10 @@ void panel_browser(Studio *s) {
     return;
   }
   if (s->filter == 5) {
+    if (s->fx_subtab == 1) {
+      lighting_browser(s, rx, ry, rw, rh);
+      return;
+    }
     static const char *const kAlignH[3] = {"Left", "Center", "Right"};
     static const char *const kAlignV[3] = {"Top", "Middle", "Bottom"};
     char t1[48], t2[48], t3[48], t4[48];

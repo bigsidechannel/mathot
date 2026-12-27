@@ -45,7 +45,8 @@ void editor_activate(Studio *s, Hit h) {
       h.action != BOTTOM_TAB && h.action != CONSOLE_VIEW &&
       h.action != FOLDER_SELECT && h.action != FOLDER_TOGGLE &&
       h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL &&
-      h.action != ANIM_VIEW_MODE && h.action != CAMERA_BOUNDS)
+      h.action != ANIM_VIEW_MODE && h.action != FX_VIEW_MODE &&
+      h.action != CAMERA_BOUNDS)
     return;
   switch (h.action) {
   case COMMAND:
@@ -1317,6 +1318,155 @@ void editor_activate(Studio *s, Hit h) {
         timeline_apply_scrub(s);
       }
     }
+    break;
+  case FX_VIEW_MODE:
+    s->fx_subtab = (i == 1) ? 1 : 0;
+    studio_status(s, s->fx_subtab == 1 ? "Switched to Lighting & Shaders."
+                                       : "Switched to Effects.");
+    break;
+  case LIGHT_TOGGLE:
+    if (!a->playing) {
+      s->lighting.enabled = !s->lighting.enabled;
+      editor_record(s);
+      studio_status(s, s->lighting.enabled ? "2D lighting enabled."
+                                           : "2D lighting disabled.");
+    }
+    break;
+  case LIGHT_SHADOWS:
+    if (!a->playing) {
+      s->lighting.shadows_enabled = !s->lighting.shadows_enabled;
+      editor_record(s);
+      studio_status(s, s->lighting.shadows_enabled ? "2D shadows enabled."
+                                                   : "2D shadows disabled.");
+    }
+    break;
+  case LIGHT_AMBIENT_DEC:
+  case LIGHT_AMBIENT_INC:
+    if (!a->playing) {
+      const float delta = (h.action == LIGHT_AMBIENT_INC) ? 0.05f : -0.05f;
+      s->lighting.ambient = SDL_clamp(s->lighting.ambient + delta, 0.05f, 1.0f);
+      editor_record(s);
+      studio_status(s, "Ambient light updated.");
+    }
+    break;
+  case SHADER_PRESET:
+    if (!a->playing) {
+      s->lighting.shader_preset =
+          (StudioShaderPreset)(((int)s->lighting.shader_preset + 1) %
+                               STUDIO_SHADER_COUNT);
+      editor_record(s);
+      studio_status(s, "Shader preset cycled.");
+    }
+    break;
+  case SHADER_GPU_FX:
+    if (!a->playing) {
+      s->lighting.gpu_post_fx = !s->lighting.gpu_post_fx;
+      editor_record(s);
+      studio_status(s, s->lighting.gpu_post_fx ? "Vulkan GPU shader FX enabled."
+                                               : "Vulkan GPU shader FX off.");
+    }
+    break;
+  case LIGHT_ADD_POINT:
+  case LIGHT_ADD_DIR:
+    if (!a->playing) {
+      const MtEditorNode *sel = editor_selection(s);
+      const MtVec2 pos = sel ? sel->transform.translation : a->camera.position;
+      StudioLight nl = {
+          .node_id = 0,
+          .kind = h.action == LIGHT_ADD_DIR ? STUDIO_LIGHT_DIRECTIONAL
+                                            : STUDIO_LIGHT_POINT,
+          .position = pos,
+          .radius = 6.0f,
+          .intensity = 1.2f,
+          .color_hex = h.action == LIGHT_ADD_DIR ? 0xFFF2D6U : 0xFFD28AU,
+          .cast_shadows = true,
+          .enabled = true};
+      const int idx = studio_lighting_add(&s->lighting, nl);
+      if (idx >= 0) {
+        s->selected_light = idx;
+        s->lighting.enabled = true;
+        editor_record(s);
+        studio_status(s, h.action == LIGHT_ADD_DIR ? "Directional light added."
+                                                   : "Point light added.");
+      }
+    }
+    break;
+  case LIGHT_BIND_NODE:
+    if (!a->playing && s->selected_light >= 0 &&
+        s->selected_light < s->lighting.count && editor_selection(s)) {
+      StudioLight *l = &s->lighting.lights[s->selected_light];
+      const MtEditorNode *sel = editor_selection(s);
+      if (l->node_id == sel->id) {
+        l->position = studio_light_world_pos(l, &a->scene);
+        l->node_id = 0;
+        studio_status(s, "Light unbound from object.");
+      } else {
+        l->node_id = sel->id;
+        l->position = (MtVec2){0.0f, 0.0f};
+        studio_status(s, "Light bound to selected object.");
+      }
+      editor_record(s);
+    }
+    break;
+  case LIGHT_COLOR:
+    if (!a->playing && s->selected_light >= 0 &&
+        s->selected_light < s->lighting.count) {
+      static const uint32_t kLightColors[6] = {0xFFD28AU, 0x7CC4FFU, 0xFF7B47U,
+                                               0x6BFFB8U, 0xE6A8FFU, 0xFFFFFFU};
+      StudioLight *l = &s->lighting.lights[s->selected_light];
+      int cur = 0;
+      for (int c = 0; c < 6; ++c)
+        if (kLightColors[c] == l->color_hex)
+          cur = c;
+      l->color_hex = kLightColors[(cur + 1) % 6];
+      editor_record(s);
+      studio_status(s, "Light color updated.");
+    }
+    break;
+  case LIGHT_RAD_DEC:
+  case LIGHT_RAD_INC:
+    if (!a->playing && s->selected_light >= 0 &&
+        s->selected_light < s->lighting.count) {
+      StudioLight *l = &s->lighting.lights[s->selected_light];
+      const float d = (h.action == LIGHT_RAD_INC) ? 1.0f : -1.0f;
+      l->radius = SDL_clamp(l->radius + d, 0.5f, 30.0f);
+      editor_record(s);
+      studio_status(s, "Light radius updated.");
+    }
+    break;
+  case LIGHT_INT_DEC:
+  case LIGHT_INT_INC:
+    if (!a->playing && s->selected_light >= 0 &&
+        s->selected_light < s->lighting.count) {
+      StudioLight *l = &s->lighting.lights[s->selected_light];
+      const float d = (h.action == LIGHT_INT_INC) ? 0.2f : -0.2f;
+      l->intensity = SDL_clamp(l->intensity + d, 0.1f, 3.0f);
+      editor_record(s);
+      studio_status(s, "Light intensity updated.");
+    }
+    break;
+  case LIGHT_CAST:
+    if (!a->playing && s->selected_light >= 0 &&
+        s->selected_light < s->lighting.count) {
+      StudioLight *l = &s->lighting.lights[s->selected_light];
+      l->cast_shadows = !l->cast_shadows;
+      editor_record(s);
+      studio_status(s, l->cast_shadows ? "Light casts shadows."
+                                       : "Light shadows disabled.");
+    }
+    break;
+  case LIGHT_DEL:
+    if (!a->playing &&
+        studio_lighting_remove(&s->lighting, s->selected_light)) {
+      if (s->selected_light >= s->lighting.count)
+        s->selected_light = s->lighting.count - 1;
+      editor_record(s);
+      studio_status(s, "Light deleted.");
+    }
+    break;
+  case LIGHT_SELECT:
+    if (i >= 0 && i < s->lighting.count)
+      s->selected_light = i;
     break;
   case INSPECTOR_SCROLL:
     s->inspector_scroll = SDL_clamp(s->inspector_scroll + (float)i * 48.0f,

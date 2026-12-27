@@ -203,6 +203,50 @@ typedef struct {
   bool finished;       /**< Tek seferlik klip bitti mi? */
 } StudioTimelineRuntime;
 
+/** @brief 2D ışık kaynağı türü. */
+typedef enum {
+  STUDIO_LIGHT_POINT = 0,      /**< Yarıçaplı noktasal 2D ışık. */
+  STUDIO_LIGHT_DIRECTIONAL = 1 /**< Küresel yönlü gün/ay ışığı. */
+} StudioLightKind;
+
+/** @brief Sahne renk derecelendirme ve ekran shader ön ayarı. */
+typedef enum {
+  STUDIO_SHADER_NONE = 0,     /**< Doğal görünüm (işlem yok). */
+  STUDIO_SHADER_VIGNETTE = 1, /**< Sinematik kenar karartma. */
+  STUDIO_SHADER_SUNSET = 2,   /**< Sıcak gün batımı tonu. */
+  STUDIO_SHADER_NIGHT = 3,    /**< Soğuk ay ışığı gece tonu. */
+  STUDIO_SHADER_SEPIA = 4,    /**< Retro sepya tonu. */
+  STUDIO_SHADER_NOIR = 5,     /**< Yüksek kontrast siyah-beyaz. */
+  STUDIO_SHADER_COUNT = 6
+} StudioShaderPreset;
+
+/** @brief Tek bir 2D sahne ışığı tanımı. */
+typedef struct {
+  uint64_t node_id;     /**< Bağlı nesne kimliği (0 = serbest dünya konumu). */
+  StudioLightKind kind; /**< Işık türü. */
+  MtVec2 position;      /**< Dünya konumu veya bağlı nesneye göre ofset. */
+  float radius;         /**< Etki yarıçapı (dünya birimi). */
+  float intensity;      /**< Parlaklık çarpanı [0, 3]. */
+  uint32_t color_hex;   /**< sRGB 0xRRGGBB ışık rengi. */
+  bool cast_shadows;    /**< Engel gölgesi hesapla. */
+  bool enabled;         /**< Işık etkin mi? */
+} StudioLight;
+
+/** @brief Sahnenin 2D ışıklandırma, gölge ve shader durumu. */
+typedef struct {
+  bool enabled;                     /**< 2D dinamik ışıklandırma etkin mi? */
+  float ambient;                    /**< Ortam ışığı düzeyi [0.05, 1.0]. */
+  uint32_t ambient_hex;             /**< Ortam ışığı sRGB rengi. */
+  bool shadows_enabled;             /**< 2D gölge dökümü etkin mi? */
+  float shadow_strength;            /**< Gölge koyuluğu [0, 1]. */
+  StudioShaderPreset shader_preset; /**< Renk/shader ön ayarı. */
+  float shader_strength;            /**< Shader etki gücü [0, 1]. */
+  bool gpu_post_fx;                 /**< Vulkan SPIR-V tam ekran efekti. */
+  StudioLight *lights;              /**< Dinamik ışık dizisi. */
+  int count;                        /**< Etkin ışık sayısı. */
+  int capacity;                     /**< Ayrılmış kapasite. */
+} StudioLightingState;
+
 /** @brief Bir mathot-atlas-v1 karesinin kimliği, kaynak dikdörtgeni ve dokusu.
  */
 typedef struct {
@@ -453,7 +497,25 @@ typedef enum {
   TL_SNAP,
   TL_SELECT_TRACK,
   TL_RULER,
-  TL_KEY_HIT
+  TL_KEY_HIT,
+  FX_VIEW_MODE,
+  LIGHT_TOGGLE,
+  LIGHT_SHADOWS,
+  LIGHT_AMBIENT_DEC,
+  LIGHT_AMBIENT_INC,
+  SHADER_PRESET,
+  SHADER_GPU_FX,
+  LIGHT_ADD_POINT,
+  LIGHT_ADD_DIR,
+  LIGHT_BIND_NODE,
+  LIGHT_COLOR,
+  LIGHT_RAD_DEC,
+  LIGHT_RAD_INC,
+  LIGHT_INT_DEC,
+  LIGHT_INT_INC,
+  LIGHT_CAST,
+  LIGHT_DEL,
+  LIGHT_SELECT
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -519,6 +581,7 @@ struct StudioEditData {
   StudioAnimBank play_backup_anim_bank;
   StudioPhysicsBank play_backup_physics_bank;
   StudioTimelineBank play_backup_timeline_bank;
+  StudioLightingState play_backup_lighting;
   PendingAction pending;
   char pending_path[1024];
   char pending_name[MT_PROJECT_NAME_MAX];
@@ -595,6 +658,9 @@ typedef struct Studio {
   bool tl_snap_off;
   MtRect tl_ruler_rect;
   MtRect tl_track_area;
+  StudioLightingState lighting;
+  int selected_light;
+  int fx_subtab;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;
@@ -907,6 +973,44 @@ void studio_timeline_runtime_stop(Studio *s);
 void studio_timeline_runtime_free(Studio *s);
 /** @brief Tek sabit adımda tüm zaman çizelgesi kliplerini ilerletir. */
 void studio_timeline_runtime_step(Studio *s, uint64_t step_ns);
+/** @brief Varsayılan ışıklandırma ve shader ayarlarını döndürür. */
+StudioLightingState studio_lighting_defaults(void);
+/** @brief Işıklandırma durumundaki ışıkları temizler ve varsayılana döner. */
+void studio_lighting_clear(StudioLightingState *st);
+/** @brief Işıklandırma durumunun dinamik belleğini serbest bırakır. */
+void studio_lighting_free(StudioLightingState *st);
+/** @brief Işıklandırma durumunu derin kopyalar. */
+bool studio_lighting_copy(StudioLightingState *dst,
+                          const StudioLightingState *src);
+/** @brief Işıklandırma durumunu sahiplik devriyle taşır. */
+void studio_lighting_move(StudioLightingState *dst, StudioLightingState *src);
+/** @brief Yeni 2D ışık ekler ve dizinini döndürür (hata: -1). */
+int studio_lighting_add(StudioLightingState *st, StudioLight light);
+/** @brief Dizindeki 2D ışığı siler. */
+bool studio_lighting_remove(StudioLightingState *st, int index);
+/** @brief Işığın sahne üzerindeki güncel dünya konumunu çözer. */
+MtVec2 studio_light_world_pos(const StudioLight *light,
+                              const MtEditorScene *scene);
+/** @brief Fizik collider'ları ve çarpışma karolarından gölge engelleri üretir.
+ */
+size_t studio_lighting_build_occluders(const Studio *s,
+                                       const MtEditorScene *scene,
+                                       MtOccluder2 *out, size_t cap);
+/** @brief Dünya noktasındaki birleşik ışık, gölge ve shader rengini hesaplar.
+ */
+MtColor studio_lighting_sample_point(const Studio *s,
+                                     const MtEditorScene *scene, MtVec2 point,
+                                     const MtOccluder2 *occluders,
+                                     size_t occ_count);
+/** @brief Verilen RGB rengine aktif shader ön ayarını uygular. */
+MtColor studio_shader_grade_color(MtColor in, StudioShaderPreset preset,
+                                  float strength);
+/** @brief Işıklandırma durumunu `<sahne>.lighting` dosyasına atomik yazar. */
+bool studio_lighting_save(const StudioLightingState *st,
+                          const char *scene_path);
+/** @brief `<sahne>.lighting` dosyasını doğrular ve yükler (0 yok, 1 yüklendi,
+ * -1 hata). */
+int studio_lighting_load(StudioLightingState *st, const char *scene_path);
 void studio_anim_runtime_free(Studio *s);
 /**
  * @brief Verilen nesne kimliğine bağlı klibi değiştirilebilir olarak arar.
