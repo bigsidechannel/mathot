@@ -4,10 +4,12 @@
 
 ## Sıradaki iş
 
-[#153 · C23 ASan/UBSan tam özellikli derlemede grafik sızıntı tanısını incele](https://github.com/bigsidechannel/mathot/issues/153)
-#153 yerel kök neden kesinleştirme, dar LSan bastırması, uyarı temizliği ve
-doğrulama tamamlandı; commit/push, CI ve kapanış bekliyor.
-#152 (`ac1ed45`, CI `52080512115` `8/8`) uzak depoda kapatıldı.
+[#155 · Çok nesneli ve animasyonlu 2D sahnede kare başına tahsis ve çizim maliyetini ölç](https://github.com/bigsidechannel/mathot/issues/155)
+#155 yerel ölçüm, düşük riskli iyileştirmeler, önce/sonra piksel/durum
+eşliği ve regresyon doğrulaması tamamlandı; commit/push, CI ve kapanış
+bekliyor.
+#153 (`df37624`, CI `52082119805` `8/8`) ve #152 (`ac1ed45`, CI
+`52080512115` `8/8`) kapalıdır.
 `VERSION` `1.42.0` yayımlanmamış birikim olarak kalır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
@@ -28,6 +30,79 @@ modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
 haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktır;
 dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
 ayrı izlenir.
+
+## Çok nesneli ve animasyonlu 2D sahne kare maliyeti · [#155](https://github.com/bigsidechannel/mathot/issues/155)
+
+27 Aralık 2026, Fedora 45 (NVIDIA GeForce RTX 5070 Laptop GPU `620.85.02`
+Vulkan `1.4.357` ve Mesa `llvmpipe`, X11, sanal ses) üzerinde editör
+(`mathot-editor`, `1360×824` ve `960×660` düzenleme + `1360×824` oynatma)
+ve bağımsız oyuncuda (`mathot-player`, `960×600`) aynı çok nesneli ve çok
+animasyonlu 2D sahne (`128` nesne, `16` klip = `8` PNG × 4 kare + `8`
+`mathot-atlas-v1` × 4 kare, `32` karo, `3` kural; `15` ısınma + `120`
+sabit kare) için kare başına `malloc`/`calloc`/`realloc`, draw sayısı,
+aşama süreleri (`step`/`draw`/`present`) ve kaynak ömrü ölçüldü
+([alloc_probe.c](../tests/alloc_probe.c),
+[frame_perf_test.c](../examples/studio/frame_perf_test.c),
+[perf_test.c](../examples/studio/perf_test.c),
+[studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py)):
+
+- **Kök bulgular (Önce)**:
+  - `step` ve `draw` aşamaları sabit durumda `0` dinamik tahsis yaparken,
+    tüm kare içi tahsisler `mt_renderer_present` yolundaydı:
+    `bind_textures` her karede `vkResetDescriptorPool` + draw başına
+    `vkAllocateDescriptorSets`/`vkUpdateDescriptorSets` çağırıyor, Mesa
+    `llvmpipe` üzerinde `editor_edit` için kare başına `3298` (`395.760` /
+    120 kare), `player_play` için `428` (`51.033` / 120 kare) tahsis
+    üretiyordu.
+  - `mt_vk_texture` her sprite/glifte ~375 dokuluk bağlı listeyi doğrusal
+    tarıyor; `view.c` sahne sprite'larını, karoları, ızgarayı, yuvarlatılmış
+    kutuları ve metin gliflerini tek tek gönderiyor; `top()` `studio_dirty`
+    özetini karede iki kez hesaplıyor; `studio_anim_resolve_node` her
+    statik düğümde tüm `anim_runtime` listesini tarıyordu.
+- **Düşük riskli iyileştirmeler (1.x C23 uyumlu)**:
+  - [internal.h](../src/renderer/vulkan/internal.h),
+    [sprites.c](../src/renderer/vulkan/sprites.c),
+    [texture.c](../src/renderer/vulkan/texture.c),
+    [device.c](../src/renderer/vulkan/device.c): Doku başına kalıcı
+    `VkDescriptorSet` önbelleği ve `256`'lık serbest bırakılabilir havuz
+    parçaları (`destroy_texture` geri iadeli), O(1) açık adresli doku
+    arama tablosu (geri kaydırmalı silme), sürekli eşlenmiş (`MAPPED_BIT`)
+    2× büyüyen örnek arabelleği ve eksen hizalı çizgi / `angle == 0` hızlı
+    yolu.
+  - [view.c](../examples/studio/view.c), [sim.c](../examples/studio/sim.c),
+    [studio.h](../examples/studio/studio.h): `mt_renderer_sprites` /
+    `mt_renderer_lines` toplu yığın gönderimi (birebir aynı çizim sırası),
+    tek `studio_dirty` hesabı ve `StudioAnimRuntime` için O(1) `clip_index`
+    + düğüm kimliği aralığı hızlı elemesi.
+  - [sprites.c](../tests/sprites.c): `check_descriptor_churn` (`300` doku
+    oluşturma/çizim/yarısını silme/yeniden oluşturma/tam bırakma ömür testi).
+- **Önce -> Sonra sonuç özeti (ayrıntılı tablolar [PERFORMANS.md](PERFORMANS.md))**:
+  - **NVIDIA RTX 5070 X11 Release**: `editor_edit 1360×824` `cpu p50/p95`
+    `1005.5/2065.2 -> 181.0/315.3 µs` (**5.6×**), `editor_edit 960×660`
+    `1055.1/1853.9 -> 144.8/257.8 µs` (**7.3×**), `editor_play 1360×824`
+    `1356.6/2175.8 -> 158.7/248.4 µs` (**8.5×**), `player_play 960×600`
+    `66.7/101.1 -> 38.6/60.9 µs` (`draw` `44.5 -> 20.0 µs`, **2.2×**).
+    Motor tarafı sabit kare tahsisi `0`; kalan `~23` tahsis + `1` realloc
+    NVIDIA/X11 WSI sunum sürücüsü kaynaklıdır.
+  - **Mesa `llvmpipe` X11 Release**: `editor_edit 1360×824` kare başına
+    tahsis `3298 -> 18` (**-%99.5**, 120 karede `395.760 -> 2.160`),
+    `present p50` `10.44 -> 7.07 ms` (**-%32.3**), `cpu p50` `457.9 ->
+    138.2 µs` (**3.3×**); `player_play 960×600` tahsis `428 -> 13`
+    (**-%97.0**, `51.033 -> 1.584`).
+  - **Eşlik, kaynak ömrü ve görseller**: Tüm 4 kipte önce/sonra piksel
+    farkı `PAE=0`, editör oynatma ve oyuncu durum özeti birebir eşit
+    (`state_hash=0e4f1bc69e970917`, `score=110`), `tex_destroyed_delta=0`,
+    kapanışta `375/375` doku serbest bırakıldı, `clipped=0`. İki kalıcı
+    görsel (`/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
+    `scene-perf-960x660.png`) incelendi.
+- **Doğrulama**: `build` `44/44`, `build-night-normal` NVIDIA `67/67`,
+  `build-night-sanitize` (ASan/UBSan/LSan) NVIDIA `67/67` ve Mesa
+  `llvmpipe` `67/67`, `#36` `perf.benchmark` (`27.69 µs`,
+  `checksum=3d838767a889d2f2`), `#56` `studyo-performans.py`, `#81`
+  `studyo-harita-olcum.py`, `#124` `studyo-perf-hud.py`, `studyo-eslik.py`,
+  `studyo-atlas-anim.py`, `studyo-sprite-anim.py`, `studyo-ergonomi.py` ve
+  `studyo-cekmece.py` geçti. Fiziksel Windows GPU sınanmadı; 1.x C23 uyumu
+  korundu, `VERSION` `1.42.0` kalır.
 
 ## Birleşik C23 ASan/UBSan ve uyarı denetimi · [#153](https://github.com/bigsidechannel/mathot/issues/153)
 
@@ -101,9 +176,9 @@ testindeki LeakSanitizer raporlarının kök nedeni kesinleştirildi:
   - `libmathot.a` ve normal `mathot_device_test` ikililerinde `dlclose`
     simgesi yok; `clang-format --dry-run --Werror`,
     `tests/studio_display.py` (`3/3`) ve `scripts/belge-kontrol.py --canli`
-    geçti. 1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır; yerel
-    değişiklikler commit/push bekliyor. Sonuçlar ve komutlar
-    [kalite planında](KALITE.md).
+    geçti. `df37624` ile CI `52082119805` `8/8` geçti ve `#153` uzak
+    depoda kapatıldı. 1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır.
+    Sonuçlar ve komutlar [kalite planında](KALITE.md).
 
 ## Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152)
 

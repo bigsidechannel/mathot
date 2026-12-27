@@ -207,6 +207,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/fx_test.c examples/studio/rules_test.c
       examples/studio/persist_test.c examples/studio/nocode_test.c
       examples/studio/recovery_test.c examples/studio/perf_test.c
+      examples/studio/frame_perf_test.c
       examples/studio/layout_test.c examples/studio/a11y_test.c
       examples/studio/multi_test.c examples/studio/prefab_test.c
       examples/studio/layers_test.c examples/studio/camera_test.c
@@ -219,12 +220,18 @@ if(MATHOT_GRAPHICS)
     add_dependencies(mathot_editor_app mathot_editor_assets)
     set_target_properties(mathot_editor_app PROPERTIES OUTPUT_NAME mathot-editor)
     target_link_libraries(mathot_editor_app PRIVATE mathot::mathot SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+      target_link_libraries(mathot_editor_app PRIVATE ${CMAKE_DL_LIBS})
+    endif()
     add_executable(mathot_player examples/player.c examples/studio/theme.c
       examples/studio/view.c examples/studio/library.c examples/studio/atlas.c
-      examples/studio/sim.c)
+      examples/studio/frame_perf_test.c examples/studio/sim.c)
     add_dependencies(mathot_player mathot_editor_assets)
     set_target_properties(mathot_player PROPERTIES OUTPUT_NAME mathot-player)
     target_link_libraries(mathot_player PRIVATE mathot::mathot SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+      target_link_libraries(mathot_player PRIVATE ${CMAKE_DL_LIBS})
+    endif()
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
       target_compile_options(mathot_editor_app PRIVATE -Wformat=2)
       target_compile_options(mathot_player PRIVATE -Wformat=2)
@@ -380,6 +387,24 @@ if(MATHOT_BUILD_EXAMPLES AND MATHOT_GRAPHICS AND MATHOT_FILES)
     add_test(NAME example.scenes COMMAND mathot_scenes --test)
     set_tests_properties(example.scenes PROPERTIES LABELS gpu TIMEOUT 30
       FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+  endif()
+endif()
+
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND MATHOT_GRAPHICS
+   AND MATHOT_BUILD_EXAMPLES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  include(CheckCSourceCompiles)
+  check_c_source_compiles([=[
+    #include <stdlib.h>
+    #ifndef __GLIBC__
+    #error "not glibc"
+    #endif
+    int main(void) { return 0; }
+  ]=] MATHOT_HAS_GLIBC)
+  if(MATHOT_HAS_GLIBC)
+    add_library(mathot_alloc_probe SHARED tests/alloc_probe.c)
+    target_compile_features(mathot_alloc_probe PRIVATE c_std_23)
+  else()
+    message(STATUS "mathot_alloc_probe skipped: glibc not detected")
   endif()
 endif()
 

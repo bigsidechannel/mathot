@@ -4586,6 +4586,19 @@ int main(int argc, char **argv) {
     recovery_mode = 6;
   const bool perf_test = argc == 4 && strcmp(argv[1], "--test-perf") == 0;
   const int perf_count = perf_test ? atoi(argv[3]) : 0;
+  const bool frame_perf_compact =
+      (argc == 4 || argc == 5) &&
+      strcmp(argv[1], "--test-frame-perf-compact") == 0;
+  const bool frame_perf_test =
+      frame_perf_compact ||
+      ((argc == 4 || argc == 5) && strcmp(argv[1], "--test-frame-perf") == 0);
+  const bool frame_perf_build =
+      frame_perf_test && strcmp(argv[3], "build") == 0;
+  const bool frame_perf_play = frame_perf_test && strcmp(argv[3], "play") == 0;
+  const bool frame_perf_edit = frame_perf_test && strcmp(argv[3], "edit") == 0;
+  if (frame_perf_test && !frame_perf_build && !frame_perf_play &&
+      !frame_perf_edit)
+    return EXIT_FAILURE;
   int layout_mode = 0;
   if (argc == 3 && strcmp(argv[1], "--test-layout-save") == 0)
     layout_mode = 1;
@@ -4737,13 +4750,13 @@ int main(int argc, char **argv) {
                              (argc == 2 && ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
-  const bool compact = nocode_compact || guard_compact || shelf_compact ||
-                       recovery_compact || fx_save_compact ||
-                       anim_save_compact || sprite_anim_save_compact ||
-                       shell_compact || theme_compact || drawer_compact ||
-                       ergonomy_compact || delivery_build_compact ||
-                       (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
-                       layout_mode == 2 || layout_mode == 3;
+  const bool compact =
+      nocode_compact || guard_compact || shelf_compact || recovery_compact ||
+      fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
+      shell_compact || theme_compact || drawer_compact || ergonomy_compact ||
+      delivery_build_compact || frame_perf_compact ||
+      (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
+      layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
@@ -4785,7 +4798,8 @@ int main(int argc, char **argv) {
                reorder_reopen || quick_keys_reopen || rebind_reopen ||
                multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
                lock_node_reopen || ergonomy_reopen || delivery_reopen ||
-               delivery_parity || delivery_missing || delivery_save_fail))
+               delivery_parity || delivery_missing || delivery_save_fail ||
+               frame_perf_edit || frame_perf_play))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -4981,6 +4995,17 @@ int main(int argc, char **argv) {
         SDL_SetError("Performans adımı %d başarısız", frames);
       if (++frames == 4)
         break;
+    }
+    if (frame_perf_test && ok) {
+      if (frame_perf_build)
+        ok = studio_build_frame_perf_fixture(&s, argv[2]);
+      else
+        ok = studio_run_frame_perf(&s, false, frame_perf_play,
+                                   argc == 5 ? argv[4] : NULL);
+      if (!ok)
+        SDL_SetError("Kare ölçüm adımı başarısız");
+      ++frames;
+      break;
     }
     if (layout_mode > 0 && ok) {
       ok = studio_check_layout(&s, frames, argv[2], layout_mode);
@@ -5288,12 +5313,17 @@ int main(int argc, char **argv) {
       (shell_test && frames < 24) || (theme_test && frames < 17) ||
       (drawer_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
-      (delivery_test && frames < delivery_limit) || (test && frames < 5))
+      (delivery_test && frames < delivery_limit) ||
+      (frame_perf_test && frames < 1) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
+  const uint64_t live_tex_before_unload =
+      frame_perf_test ? studio_count_live_textures(&s) : 0;
   mt_particles2_destroy(s.particles);
   studio_unload(&s);
+  if (ok && frame_perf_test && !frame_perf_build)
+    ok = studio_log_frame_perf_lifetime(s.renderer, live_tex_before_unload);
   mt_editor_app_shutdown(&s.app);
   mt_renderer_destroy(s.renderer);
   mt_window_destroy(window);

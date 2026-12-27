@@ -26,12 +26,41 @@ static void box(Studio *s, MtRect r, uint32_t rgb) {
   box_alpha(s, r, rgb, 1.0f);
 }
 
+static MtLine2 rect_line(MtRect r, MtColor color) {
+  return (MtLine2){.start = {r.x, r.y + r.height * 0.5f},
+                   .end = {r.x + r.width, r.y + r.height * 0.5f},
+                   .color = color,
+                   .thickness = r.height,
+                   .screen_space = true};
+}
+
+static void submit_lines(Studio *s, const MtLine2 *lines, size_t count) {
+  if (count == 0)
+    return;
+  if (mt_renderer_lines(s->renderer, (MtCamera2){.zoom = 1}, lines, count) !=
+      MT_SUCCESS)
+    s->ok = false;
+}
+
+static void submit_sprites(Studio *s, const MtSprite *sprites, size_t count) {
+  if (count == 0)
+    return;
+  if (mt_renderer_sprites(s->renderer, (MtCamera2){.zoom = 1}, sprites,
+                          count) != MT_SUCCESS)
+    s->ok = false;
+}
+
 static void border(Studio *s, MtRect r, uint32_t rgb) {
   const float bw = studio_theme_current()->border_width;
-  box(s, area(r.x, r.y, r.width, bw), rgb);
-  box(s, area(r.x, r.y + r.height - bw, r.width, bw), rgb);
-  box(s, area(r.x, r.y, bw, r.height), rgb);
-  box(s, area(r.x + r.width - bw, r.y, bw, r.height), rgb);
+  if (r.width <= 0.0f || r.height <= 0.0f || bw <= 0.0f)
+    return;
+  const MtColor c = studio_theme_color(rgb, 1.0f);
+  const MtLine2 edges[4] = {
+      rect_line(area(r.x, r.y, r.width, bw), c),
+      rect_line(area(r.x, r.y + r.height - bw, r.width, bw), c),
+      rect_line(area(r.x, r.y, bw, r.height), c),
+      rect_line(area(r.x + r.width - bw, r.y, bw, r.height), c)};
+  submit_lines(s, edges, 4);
 }
 
 static void rounded_box_alpha(Studio *s, MtRect r, float radius, uint32_t rgb,
@@ -80,16 +109,21 @@ static void rounded_box_alpha(Studio *s, MtRect r, float radius, uint32_t rgb,
     box_alpha(s, area(x, y, w, h), rgb, alpha);
     return;
   }
+  const MtColor c = studio_theme_color(rgb, alpha);
+  MtLine2 strips[16];
+  size_t count = 0;
   for (int i = 0; i < rows; ++i) {
     const float ins = insets[i];
     const float sw = w - 2.0f * ins;
     if (sw > 0.0f) {
-      box_alpha(s, area(x + ins, y + (float)i, sw, 1.0f), rgb, alpha);
-      box_alpha(s, area(x + ins, y + h - 1.0f - (float)i, sw, 1.0f), rgb,
-                alpha);
+      strips[count++] = rect_line(area(x + ins, y + (float)i, sw, 1.0f), c);
+      strips[count++] =
+          rect_line(area(x + ins, y + h - 1.0f - (float)i, sw, 1.0f), c);
     }
   }
-  box_alpha(s, area(x, y + (float)rows, w, h - (float)(rows * 2)), rgb, alpha);
+  strips[count++] =
+      rect_line(area(x, y + (float)rows, w, h - (float)(rows * 2)), c);
+  submit_lines(s, strips, count);
 }
 
 static void rounded_framed_alpha(Studio *s, MtRect r, float radius, uint32_t bg,
@@ -241,6 +275,9 @@ static void label_draw(Studio *s, float x, float y, int font, uint32_t tint,
   const float ell_w = (float)s->advances[font][ell_g];
   const bool need_ell = ellipsize && full_w > limit && limit >= ell_w + 4.0f;
   const float end = roundf(x) + (need_ell ? (limit - ell_w) : limit);
+  const MtColor color = studio_theme_color(tint, 1.0f);
+  MtSprite batch[64];
+  size_t count = 0;
   x = roundf(x);
   y = roundf(y);
   const char *p = text;
@@ -248,16 +285,33 @@ static void label_draw(Studio *s, float x, float y, int font, uint32_t tint,
     const int i = studio_glyph(SDL_StepUTF8(&p, NULL));
     const int advance = s->advances[font][i];
     if (x + (float)advance > end) {
-      if (need_ell && s->glyph[font][ell_g].id)
-        image(s, s->glyph[font][ell_g], area(x - 1.0f, y - 13.0f, 24.0f, 26.0f),
-              tint);
+      if (need_ell && s->glyph[font][ell_g].id) {
+        if (count == 64) {
+          submit_sprites(s, batch, count);
+          count = 0;
+        }
+        batch[count++] = (MtSprite){.texture = s->glyph[font][ell_g],
+                                    .center = {x - 1.0f + 12.0f, y},
+                                    .size = {24.0f, 26.0f},
+                                    .tint = color,
+                                    .screen_space = true};
+      }
       break;
     }
-    if (s->glyph[font][i].id)
-      image(s, s->glyph[font][i], area(x - 1.0f, y - 13.0f, 24.0f, 26.0f),
-            tint);
+    if (s->glyph[font][i].id) {
+      if (count == 64) {
+        submit_sprites(s, batch, count);
+        count = 0;
+      }
+      batch[count++] = (MtSprite){.texture = s->glyph[font][i],
+                                  .center = {x - 1.0f + 12.0f, y},
+                                  .size = {24.0f, 26.0f},
+                                  .tint = color,
+                                  .screen_space = true};
+    }
     x += (float)advance;
   }
+  submit_sprites(s, batch, count);
 }
 
 static void label(Studio *s, float x, float y, int font, uint32_t tint,
@@ -301,6 +355,9 @@ static void label_numeric(Studio *s, float right_x, float y, int font,
   const float full_w = numeric_width(s, font, text);
   float x = roundf(full_w <= limit ? (right_x - full_w) : (right_x - limit));
   const float end = roundf(right_x) + 1.0f;
+  const MtColor color = studio_theme_color(tint, 1.0f);
+  MtSprite batch[64];
+  size_t count = 0;
   y = roundf(y);
   const char *p = text;
   while (*p) {
@@ -311,11 +368,20 @@ static void label_numeric(Studio *s, float right_x, float y, int font,
     if (x + step > end)
       break;
     const float gx = x + (step - adv) * 0.5f;
-    if (s->glyph[font][g].id)
-      image(s, s->glyph[font][g], area(gx - 1.0f, y - 13.0f, 24.0f, 26.0f),
-            tint);
+    if (s->glyph[font][g].id) {
+      if (count == 64) {
+        submit_sprites(s, batch, count);
+        count = 0;
+      }
+      batch[count++] = (MtSprite){.texture = s->glyph[font][g],
+                                  .center = {gx - 1.0f + 12.0f, y},
+                                  .size = {24.0f, 26.0f},
+                                  .tint = color,
+                                  .screen_space = true};
+    }
     x += step;
   }
+  submit_sprites(s, batch, count);
 }
 
 static void stroke(Studio *s, MtVec2 from, MtVec2 to, float thickness,
@@ -516,22 +582,48 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     float d = z * a->grid_size;
     while (d < 24)
       d *= 2;
-    for (float x = v.x + fmodf(ox - v.x, d); x < v.x + v.width; x += d)
-      mt_ui_rect(s->renderer, area(floorf(x), v.y, 1, v.height), faint);
-    for (float y = v.y + fmodf(oy - v.y, d); y < v.y + v.height; y += d)
-      mt_ui_rect(s->renderer, area(v.x, floorf(y), v.width, 1), faint);
+    MtLine2 gbatch[128];
+    size_t gcount = 0;
+    for (float x = v.x + fmodf(ox - v.x, d); x < v.x + v.width; x += d) {
+      if (gcount == 128) {
+        submit_lines(s, gbatch, gcount);
+        gcount = 0;
+      }
+      gbatch[gcount++] = rect_line(area(floorf(x), v.y, 1, v.height), faint);
+    }
+    for (float y = v.y + fmodf(oy - v.y, d); y < v.y + v.height; y += d) {
+      if (gcount == 128) {
+        submit_lines(s, gbatch, gcount);
+        gcount = 0;
+      }
+      gbatch[gcount++] = rect_line(area(v.x, floorf(y), v.width, 1), faint);
+    }
+    submit_lines(s, gbatch, gcount);
   }
-  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
-    if (!a->tiles[i])
-      continue;
-    const float x =
-        ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
-    const float y =
-        oy - (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
-    MtColor c = studio_theme_color(
-        a->tiles[i] == 2 ? SCENE_TILE_RED : SCENE_TILE_ACCENT, 0.47f);
-    mt_ui_rect(s->renderer, area(x, y, z, z), c);
+  {
+    const MtColor accent = studio_theme_color(SCENE_TILE_ACCENT, 0.47f);
+    const MtColor red = studio_theme_color(SCENE_TILE_RED, 0.47f);
+    MtLine2 tbatch[128];
+    size_t tcount = 0;
+    for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+      if (!a->tiles[i])
+        continue;
+      const float x =
+          ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
+      const float y =
+          oy -
+          (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+      if (tcount == 128) {
+        submit_lines(s, tbatch, tcount);
+        tcount = 0;
+      }
+      tbatch[tcount++] =
+          rect_line(area(x, y, z, z), a->tiles[i] == 2 ? red : accent);
+    }
+    submit_lines(s, tbatch, tcount);
   }
+  MtSprite sbatch[64];
+  size_t scount = 0;
   for (size_t i = 0; i < scene->count; ++i) {
     const MtEditorNode *n = &scene->nodes[i];
     if (!n->visible)
@@ -544,16 +636,19 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
     StudioAnimResolved resolved = {0};
     if (studio_anim_resolve_node(s, n, &resolved) && resolved.valid &&
         resolved.texture.id) {
-      MtSprite sprite = {.texture = resolved.texture,
-                         .center = center,
-                         .size = size,
-                         .radians = t.radians,
-                         .screen_space = true,
-                         .tint = {1, 1, 1, 1}};
-      if (mt_renderer_sprites(s->renderer, (MtCamera2){.zoom = 1}, &sprite,
-                              1) != MT_SUCCESS)
-        s->ok = false;
+      if (scount == 64) {
+        submit_sprites(s, sbatch, scount);
+        scount = 0;
+      }
+      sbatch[scount++] = (MtSprite){.texture = resolved.texture,
+                                    .center = center,
+                                    .size = size,
+                                    .radians = t.radians,
+                                    .screen_space = true,
+                                    .tint = {1, 1, 1, 1}};
     } else {
+      submit_sprites(s, sbatch, scount);
+      scount = 0;
       const MtRect miss =
           area(center.x - size.x / 2, center.y - size.y / 2, size.x, size.y);
       box(s, miss, SCENE_MISS_BG);
@@ -564,6 +659,7 @@ static void viewport_scene(Studio *s, MtEditorScene *scene, MtRect v,
       s->non_color_error_drawn = true;
     }
   }
+  submit_sprites(s, sbatch, scount);
   if (a->playing) {
     char hud[64];
     SDL_snprintf(hud, sizeof(hud), "Score %lld", (long long)a->preview_score);
@@ -778,10 +874,11 @@ static void top(Studio *s) {
   const char *base_title = s->app.playing   ? "Preview"
                            : s->has_project ? s->project.name
                                             : "Sample Scene";
+  const bool dirty = !s->app.playing && studio_dirty(s);
   if (s->has_project && !s->app.playing && scene_short[0]) {
     SDL_snprintf(title_buf, sizeof(title_buf), "%s / %s%s", base_title,
-                 scene_short, studio_dirty(s) ? " *" : "");
-  } else if (studio_dirty(s) && !s->app.playing) {
+                 scene_short, dirty ? " *" : "");
+  } else if (dirty) {
     SDL_snprintf(title_buf, sizeof(title_buf), "%s *", base_title);
   } else {
     SDL_strlcpy(title_buf, base_title, sizeof(title_buf));
@@ -789,9 +886,9 @@ static void top(Studio *s) {
   const float ctx_limit = fmaxf(0.0f, tw - 396.0f);
   if (ctx_limit >= 60.0f)
     label_right(s, tw - 12.0f, 11.0f, s->app.playing ? 1 : 0,
-                s->app.playing    ? th->play
-                : studio_dirty(s) ? th->pause
-                                  : th->text_secondary,
+                s->app.playing ? th->play
+                : dirty        ? th->pause
+                               : th->text_secondary,
                 title_buf, ctx_limit);
 
   /* Tek araç çubuğu: sol dosya/geri-ileri/araçlar, orta taşıma, sağ Snap/Grid

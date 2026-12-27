@@ -2,7 +2,25 @@
 
 ## Yayımlanmamış
 
-- Linux C23 ASan/UBSan/LSan tam GPU doğrulaması sağlamlaştırıldı (#153):
+- Çok nesneli ve çok animasyonlu 2D sahnede editör ve bağımsız oyuncu kare
+  başı tahsis, draw ve süre ölçümü ile düşük riskli Vulkan/stüdyo
+  iyileştirmeleri uygulandı (#155): [tests/alloc_probe.c](tests/alloc_probe.c),
+  [examples/studio/frame_perf_test.c](examples/studio/frame_perf_test.c) ve
+  [scripts/studyo-kare-olcum.py](scripts/studyo-kare-olcum.py) ile `128`
+  nesne + `16` animasyon klibi (8 PNG + 8 Atlas) üzerinde önce/sonra
+  ölçümü eklendi. Doku başına kalıcı `VkDescriptorSet` önbelleği (`256`'lık
+  havuz parçaları ve `destroy_texture` geri iadesi), O(1) açık adresli
+  doku tablosu, sürekli eşlenmiş (`MAPPED_BIT`) 2× büyüyen örnek
+  arabelleği, `view.c` toplu sprite/çizgi gönderimi (aynı çizim sırası) ve
+  `StudioAnimRuntime` O(1) `clip_index` / kimlik aralığı hızlı elemesiyle
+  Mesa `llvmpipe` kare başı tahsisi `3298 -> 18` (-%99.5), NVIDIA Release
+  CPU kare süresi `5.6–8.5×` (editör) ve `1.73×` (oyuncu) iyileşti; tüm
+  4 kipte önce/sonra `PAE=0`, editör/oyuncu durum özeti birebir eşit ve
+  [tests/sprites.c](tests/sprites.c) `check_descriptor_churn` (`300` doku)
+  eklendi. 1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır.
+
+- Linux C23 ASan/UBSan/LSan tam GPU doğrulaması sağlamlaştırıldı
+  (`df37624`, CI `52082119805` `8/8`, #153):
   13 GPU testindeki LSan raporlarının motor dışı (`libX11`, Mesa ICD
   `dlclose` unmap, NVIDIA tescilli sürücü/D-Bus ve Wayland `libfontconfig`)
   olduğu bağımsız SDL3+Vulkan denemesiyle kanıtlandı; yalnızca Linux

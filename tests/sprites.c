@@ -72,6 +72,48 @@ static void check_projection(MtRenderer *r, MtTexture texture, bool portrait) {
   mt_image_free(&image);
 }
 
+// #155: 256'dan fazla dokuda O(1) arama, kalıcı tanımlayıcı kümesi ve slot
+// geri kazanım ömrünü doğrular.
+static void check_descriptor_churn(MtRenderer *r) {
+  enum { N = 300 };
+  const uint64_t before = mt_renderer_stats(r).textures_destroyed;
+  MtTexture list[N];
+  MtSprite batch[N];
+  uint8_t px[4] = {200, 180, 220, 255};
+  const MtCamera2 cam = {.zoom = 1};
+  for (unsigned i = 0; i < N; ++i) {
+    px[0] = (uint8_t)(i & 0xFFU);
+    CHECK(mt_texture_create(r, (MtImage){1, 1, px}, &list[i]) == MT_SUCCESS);
+    batch[i] =
+        (MtSprite){.texture = list[i],
+                   .center = {(float)(i % 20) * 4.0f, (float)(i / 20) * 4.0f},
+                   .size = {2.0f, 2.0f},
+                   .tint = {1, 1, 1, 1},
+                   .screen_space = true};
+  }
+  CHECK(mt_renderer_sprites(r, cam, batch, N) == MT_SUCCESS);
+  CHECK(mt_renderer_present(r, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).draw_calls == N);
+  for (unsigned i = 0; i < N; i += 2) {
+    CHECK(mt_texture_release(r, list[i]) == MT_SUCCESS);
+    const MtSprite dead = batch[i];
+    CHECK(mt_renderer_sprites(r, cam, &dead, 1) == MT_ERROR_INVALID_ARGUMENT);
+  }
+  CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).textures_destroyed == before + N / 2);
+  for (unsigned i = 0; i < N; i += 2) {
+    CHECK(mt_texture_create(r, (MtImage){1, 1, px}, &list[i]) == MT_SUCCESS);
+    batch[i].texture = list[i];
+  }
+  CHECK(mt_renderer_sprites(r, cam, batch, N) == MT_SUCCESS);
+  CHECK(mt_renderer_present(r, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).draw_calls == N);
+  for (unsigned i = 0; i < N; ++i)
+    CHECK(mt_texture_release(r, list[i]) == MT_SUCCESS);
+  CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).textures_destroyed == before + N + N / 2);
+}
+
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
@@ -115,6 +157,7 @@ int main(void) {
     CHECK(mt_texture_release(r, textures[i]) == MT_SUCCESS);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(mt_renderer_stats(r).textures_destroyed == 2);
+  check_descriptor_churn(r);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
   CHECK(mt_window_create((MtWindowConfig){"mathot portrait", 240, 320}, &w) ==

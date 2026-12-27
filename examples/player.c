@@ -24,7 +24,8 @@ static bool capture_player_png(Studio *s, const char *path) {
 }
 
 static int run_project_mode(const char *project_dir, int smoke_frames,
-                            bool test_right, bool paced,
+                            bool test_right, bool paced, bool frame_perf,
+                            const char *frame_perf_shot,
                             const char *anim_trace_path, const char *anim_shot0,
                             const char *anim_shot1, const char *anim_shot2) {
   char proj_file[1024];
@@ -122,6 +123,17 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     ok = mt_editor_app_command(&s.app, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS;
     if (ok)
       studio_anim_runtime_start(&s);
+  }
+  if (ok && frame_perf) {
+    ok = studio_run_frame_perf(&s, true, true, frame_perf_shot);
+    const uint64_t live_tex = studio_count_live_textures(&s);
+    studio_unload(&s);
+    if (ok)
+      ok = studio_log_frame_perf_lifetime(s.renderer, live_tex);
+    mt_editor_app_shutdown(&s.app);
+    mt_renderer_destroy(s.renderer);
+    mt_window_destroy(window);
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
   float max_x = -INFINITY;
@@ -224,6 +236,8 @@ int main(int argc, char **argv) {
     int smoke_frames = 0;
     bool paced = false;
     bool test_right = false;
+    bool frame_perf = false;
+    const char *frame_perf_shot = NULL;
     const char *anim_trace = NULL;
     const char *anim_shot0 = NULL;
     const char *anim_shot1 = NULL;
@@ -231,6 +245,10 @@ int main(int argc, char **argv) {
     for (int i = 3; i < argc; ++i) {
       if (strcmp(argv[i], "--smoke-frames") == 0 && i + 1 < argc) {
         smoke_frames = atoi(argv[++i]);
+      } else if (strcmp(argv[i], "--frame-perf") == 0) {
+        frame_perf = true;
+        if (i + 1 < argc && argv[i + 1][0] != '-')
+          frame_perf_shot = argv[++i];
       } else if (strcmp(argv[i], "--test-right-paced") == 0) {
         paced = true;
         test_right = true;
@@ -263,7 +281,8 @@ int main(int argc, char **argv) {
       anim_shot2 = NULL;
     }
     return run_project_mode(argv[2], smoke_frames, test_right, paced,
-                            anim_trace, anim_shot0, anim_shot1, anim_shot2);
+                            frame_perf, frame_perf_shot, anim_trace, anim_shot0,
+                            anim_shot1, anim_shot2);
   }
   if (argc != 6) {
     fprintf(stderr,

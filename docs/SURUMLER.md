@@ -55,9 +55,15 @@ ASan/UBSan/LSan 13 GPU testi kök neden kanıtı, dar
 [cmake/lsan.supp](../cmake/lsan.supp) +
 [tests/lsan_nodelete.c](../tests/lsan_nodelete.c) /
 [cmake/Sanitizer.cmake](../cmake/Sanitizer.cmake) yapılandırması ve kalan
-C23 derleyici uyarılarının temizlenmesi) yerel doğrulamadan geçti,
+C23 derleyici uyarılarının temizlenmesi) `df37624` ile CI `52082119805`
+`8/8` geçti ve uzak depoda kapatıldı.
+[`#155`](https://github.com/bigsidechannel/mathot/issues/155) (çok nesneli
+ve çok animasyonlu 2D sahnede editör/oyuncu kare başı tahsis, draw ve süre
+ölçümü; kalıcı doku tanımlayıcı kümesi, O(1) doku tablosu, sürekli eşlenmiş
+örnek arabelleği, toplu çizim gönderimi ve O(1) klip erişimi) yerel
+doğrulamadan (`PAE=0`, NVIDIA + `llvmpipe`, ASan/UBSan/LSan `67/67`) geçti,
 commit/push ve CI bekliyor.
-`#138`, `#141–#144` ve `#146–#153` birikimi `CHANGELOG.md` içinde
+`#138`, `#141–#144`, `#146–#153` ve `#155` birikimi `CHANGELOG.md` içinde
 **Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
 sürüm gerektirmediği, kullanıcı onayı
 olmadan `1.43.0` artışı yapılmayacağı ve 1.x C23 sözleşmesini bozan

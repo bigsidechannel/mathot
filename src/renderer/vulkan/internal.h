@@ -13,6 +13,13 @@ typedef struct {
   VkSemaphore ready;
 } MtBackbuffer;
 
+typedef struct MtDescriptorChunk {
+  VkDescriptorPool pool;
+  uint32_t used;
+  uint32_t capacity;
+  struct MtDescriptorChunk *next;
+} MtDescriptorChunk;
+
 typedef struct MtGpuTexture {
   MtTexture handle;
   unsigned references;
@@ -20,6 +27,8 @@ typedef struct MtGpuTexture {
   VkImageView view;
   VmaAllocation allocation;
   VkExtent2D size;
+  VkDescriptorSet descriptor;
+  MtDescriptorChunk *descriptor_chunk;
   struct MtGpuTexture *next;
 } MtGpuTexture;
 
@@ -40,6 +49,7 @@ typedef struct {
   VkBuffer buffer;
   VmaAllocation allocation;
   VkDeviceSize size;
+  void *mapped;
 } MtGpuBuffer;
 
 typedef struct {
@@ -60,7 +70,7 @@ struct MtRenderer {
   VkPipelineLayout sprite_layout;
   VkPipeline sprite_pipeline;
   VkDescriptorSetLayout descriptor_layout;
-  VkDescriptorPool descriptors;
+  MtDescriptorChunk *descriptor_chunks;
   VkSampler sampler;
   MtGpuBuffer instances;
   MtGpuTexture white_texture;
@@ -79,6 +89,9 @@ struct MtRenderer {
   size_t watch_bytes;
   VmaAllocator allocator;
   MtGpuTexture *textures;
+  MtGpuTexture **tex_table;
+  uint32_t tex_cap;
+  uint32_t tex_live;
   MtFrame queued, submitted;
   MtGpuBuffer readback;
   MtWindow *window;
@@ -99,7 +112,6 @@ struct MtRenderer {
   VkFormat depth_format;
   MtFrameStats stats;
   uint64_t upload_wait_ns; // Yalnız GPU testlerinde ölçülür.
-  uint32_t descriptor_count;
   VkFormat sprite_format;
   VkFormat effect_format;
   uint32_t family;
@@ -119,6 +131,7 @@ struct MtRenderer {
 MtResult mt_vk_prepare_sprites(MtRenderer *r);
 void mt_vk_record_sprites(MtRenderer *r);
 void mt_vk_drop_sprites(MtRenderer *r);
+void mt_vk_release_descriptor(MtRenderer *r, MtGpuTexture *item);
 MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
                         VkPipeline *out);
 MtResult mt_vk_prepare_effect(MtRenderer *r);

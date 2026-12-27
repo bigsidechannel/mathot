@@ -9,14 +9,18 @@ MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
                                          VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
                                      .size = size,
                                      .usage = usage};
+  const VmaAllocationCreateFlags access =
+      usage == VK_BUFFER_USAGE_TRANSFER_DST_BIT
+          ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT
+          : VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
   const VmaAllocationCreateInfo alloc = {
       .usage = VMA_MEMORY_USAGE_AUTO,
-      .flags = usage == VK_BUFFER_USAGE_TRANSFER_DST_BIT
-                   ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT
-                   : VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT};
+      .flags = access | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+  VmaAllocationInfo info = {0};
   MtGpuBuffer buffer = {.size = size};
   MT_VK_TRY(vmaCreateBuffer(r->allocator, &create, &alloc, &buffer.buffer,
-                            &buffer.allocation, NULL));
+                            &buffer.allocation, &info));
+  buffer.mapped = info.pMappedData;
   *out = buffer;
   return MT_SUCCESS;
 }
@@ -27,7 +31,79 @@ void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer) {
   *buffer = (MtGpuBuffer){0};
 }
 
+static uint32_t tex_hash_slot(uint64_t id, uint32_t mask) {
+  return (uint32_t)((id * UINT64_C(11400714819323198485)) >> 32) & mask;
+}
+
+static bool tex_table_grow(MtRenderer *r, uint32_t next_cap) {
+  MtGpuTexture **table = calloc(next_cap, sizeof(*table));
+  if (!table)
+    return false;
+  const uint32_t mask = next_cap - 1U;
+  for (uint32_t i = 0; i < r->tex_cap; ++i) {
+    MtGpuTexture *t = r->tex_table[i];
+    if (!t)
+      continue;
+    uint32_t slot = tex_hash_slot(t->handle.id, mask);
+    while (table[slot])
+      slot = (slot + 1U) & mask;
+    table[slot] = t;
+  }
+  free(r->tex_table);
+  r->tex_table = table;
+  r->tex_cap = next_cap;
+  return true;
+}
+
+static bool tex_table_insert(MtRenderer *r, MtGpuTexture *item) {
+  if (!r->tex_cap) {
+    if (!tex_table_grow(r, 64U))
+      return false;
+  } else if ((r->tex_live + 1U) * 2U > r->tex_cap) {
+    if (r->tex_cap > UINT32_MAX / 2U || !tex_table_grow(r, r->tex_cap * 2U))
+      return false;
+  }
+  const uint32_t mask = r->tex_cap - 1U;
+  uint32_t slot = tex_hash_slot(item->handle.id, mask);
+  while (r->tex_table[slot])
+    slot = (slot + 1U) & mask;
+  r->tex_table[slot] = item;
+  ++r->tex_live;
+  return true;
+}
+
+static void tex_table_remove(MtRenderer *r, uint64_t id) {
+  if (!r->tex_table || !r->tex_cap || !id)
+    return;
+  const uint32_t mask = r->tex_cap - 1U;
+  uint32_t slot = tex_hash_slot(id, mask);
+  while (r->tex_table[slot]) {
+    if (r->tex_table[slot]->handle.id == id) {
+      /* Geri kaydırmalı silme: mezar taşı birikimi olmadan O(1) arama korunur.
+       */
+      uint32_t hole = slot;
+      uint32_t cur = (hole + 1U) & mask;
+      while (r->tex_table[cur]) {
+        const uint32_t ideal =
+            tex_hash_slot(r->tex_table[cur]->handle.id, mask);
+        const uint32_t dist_cur = (cur - ideal) & mask;
+        const uint32_t dist_hole = (cur - hole) & mask;
+        if (dist_cur >= dist_hole) {
+          r->tex_table[hole] = r->tex_table[cur];
+          hole = cur;
+        }
+        cur = (cur + 1U) & mask;
+      }
+      r->tex_table[hole] = NULL;
+      --r->tex_live;
+      return;
+    }
+    slot = (slot + 1U) & mask;
+  }
+}
+
 static void destroy_texture(MtRenderer *r, MtGpuTexture *item) {
+  mt_vk_release_descriptor(r, item);
   vkDestroyImageView(r->device, item->view, NULL);
   if (item->image)
     vmaDestroyImage(r->allocator, item->image, item->allocation);
@@ -35,10 +111,15 @@ static void destroy_texture(MtRenderer *r, MtGpuTexture *item) {
 }
 
 MtGpuTexture *mt_vk_texture(MtRenderer *r, MtTexture texture) {
-  if (r && texture.id)
-    for (MtGpuTexture *t = r->textures; t; t = t->next)
-      if (t->handle.id == texture.id)
-        return t;
+  if (!r || !texture.id || !r->tex_table || !r->tex_cap)
+    return NULL;
+  const uint32_t mask = r->tex_cap - 1U;
+  uint32_t slot = tex_hash_slot(texture.id, mask);
+  while (r->tex_table[slot]) {
+    if (r->tex_table[slot]->handle.id == texture.id)
+      return r->tex_table[slot];
+    slot = (slot + 1U) & mask;
+  }
   return NULL;
 }
 
@@ -79,6 +160,14 @@ void mt_vk_free_textures(MtRenderer *r) {
   mt_vk_frame_release(r, &r->submitted);
   free(r->submitted.jobs);
   free(r->queued.jobs);
+  r->submitted.jobs = NULL;
+  r->queued.jobs = NULL;
+  r->submitted.capacity = 0;
+  r->queued.capacity = 0;
+  free(r->tex_table);
+  r->tex_table = NULL;
+  r->tex_cap = 0;
+  r->tex_live = 0;
   while (r->textures) {
     MtGpuTexture *t = r->textures;
     r->textures = t->next;
@@ -229,6 +318,11 @@ MtResult mt_texture_create(MtRenderer *r, MtImage image, MtTexture *out) {
     return result;
   }
   item->handle.id = next_texture++;
+  if (!tex_table_insert(r, item)) {
+    destroy_texture(r, item);
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "texture_create",
+                      "Texture table allocation failed");
+  }
   item->references = 1;
   item->next = r->textures;
   r->textures = item;
@@ -241,6 +335,7 @@ MtResult mt_texture_release(MtRenderer *r, MtTexture texture) {
   if (!item)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "texture_release",
                       "Invalid texture handle");
+  tex_table_remove(r, item->handle.id);
   item->handle.id = 0;
   mt_vk_unref(r, item);
   return MT_SUCCESS;

@@ -74,3 +74,126 @@ ortalaması, atomik kaydetme, 60 gerçek Vulkan çizim+sunum karesi
 Fiziksel Windows GPU makinesi yerel ortamda bulunmadığı için Windows
 ölçümü `.github/workflows/windows-gpu.yml` (`windows-2022`, Mesa
 llvmpipe) üzerinde doğrulandı; fiziksel Windows GPU ayrıca sınanmadı.
+
+## Çok nesneli ve çok animasyonlu 2D sahne kare maliyeti (#155)
+
+[#155](https://github.com/bigsidechannel/mathot/issues/155) kapsamında
+editör (`mathot-editor`) ve bağımsız oyuncuda (`mathot-player`) aynı
+test-only çok nesneli/çok animasyonlu 2D sahne için kare başına dinamik
+bellek tahsisi (`malloc`/`calloc`/`realloc`/`free`), draw çağrısı sayısı,
+aşama bazlı süre dağılımı (`step`, `draw`, `present`) ve doku kaynak ömrü
+ölçüldü.
+
+### Test-only fixture ve ölçüm protokolü
+
+- **Fixture** ([perf_test.c](../examples/studio/perf_test.c)
+  `studio_build_frame_perf_fixture`): `128` sahne nesnesi (`8` PNG
+  animasyon klibi × 4 kare + `8` `mathot-atlas-v1` kararlı kimlikli klip ×
+  4 kare + `112` yerleşik sprite nesnesi), `32` boyalı karo (`24` arka
+  plan + `8` çarpışma), `2` atlas (`assets/atlas_a.atlas.json`,
+  `assets/atlas_b.atlas.json`) ve `3` deterministik kural (girdi hareketi,
+  temas puanı, zamanlayıcı puanı).
+- **Koşu** ([frame_perf_test.c](../examples/studio/frame_perf_test.c),
+  [alloc_probe.c](../tests/alloc_probe.c),
+  [studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py)): `15` ısınma
+  karesi sonrası `120` sabit adımlı (`16.666667 ms`) kare ölçülür; her
+  karede `step`, `draw` ve `present` fazları için hem süre (`p50`/`p95`,
+  µs) hem `LD_PRELOAD` `libmathot_alloc_probe.so` ile gerçek
+  `malloc`/`calloc`/`realloc`/`free` sayıları toplanır.
+- **Tekrar komutu**:
+
+```sh
+SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy python3 scripts/studyo-kare-olcum.py \
+  build-gfx-release/mathot-editor build-gfx-release/mathot-player \
+  --shots-dir /tmp/mathot-155-shots
+```
+
+### Uygulanan düşük riskli iyileştirmeler
+
+1. **Kalıcı doku tanımlayıcı kümesi** ([sprites.c](../src/renderer/vulkan/sprites.c),
+   [texture.c](../src/renderer/vulkan/texture.c),
+   [internal.h](../src/renderer/vulkan/internal.h),
+   [device.c](../src/renderer/vulkan/device.c)): Kare başına
+   `vkResetDescriptorPool` + draw başına
+   `vkAllocateDescriptorSets`/`vkUpdateDescriptorSets` kaldırılarak her
+   `MtGpuTexture` için `256`'lık serbest bırakılabilir havuz parçalarından
+   kalıcı `VkDescriptorSet` önbelleğine geçildi (`destroy_texture` slotu
+   geri iade eder).
+2. **O(1) açık adresli doku arama tablosu** ([texture.c](../src/renderer/vulkan/texture.c)):
+   `mt_vk_texture` içindeki doğrusal bağlı liste taraması (~375 doku)
+   geri kaydırmalı silmeli güç-iki hash tablosuyla değiştirildi.
+3. **Sürekli eşlenmiş örnek arabelleği + eksen hizalı hızlı yol**
+   ([texture.c](../src/renderer/vulkan/texture.c),
+   [sprites.c](../src/renderer/vulkan/sprites.c)): `VMA_ALLOCATION_CREATE_MAPPED_BIT`
+   ile kare başına `vmaMapMemory`/`vmaUnmapMemory` kaldırıldı, 2× kapasite
+   büyümesi ve `angle == 0` / yatay dikdörtgen trigonometri atlaması eklendi.
+4. **Toplu çizim gönderimi ve O(1) klip erişimi**
+   ([view.c](../examples/studio/view.c), [sim.c](../examples/studio/sim.c),
+   [studio.h](../examples/studio/studio.h)): Sahne sprite'ları, karolar,
+   ızgara, yuvarlatılmış kutular, kenarlıklar ve metin glifleri birebir
+   aynı çizim sırasıyla yığın tamponlarında toplu gönderildi; `top()`
+   içindeki çift `studio_dirty` hesabı teke indirildi; `StudioAnimRuntime`
+   içine `clip_index` ve kimlik aralığı hızlı elemesi eklendi.
+
+### Önce / Sonra karşılaştırması (27 Aralık 2026, Fedora 45 X11)
+
+#### NVIDIA GeForce RTX 5070 Laptop GPU (`620.85.02`, Vulkan `1.4.357`, Release)
+
+| Kip / Boyut | Draw (p50/p95) | CPU p50/p95 Önce | CPU p50/p95 Sonra | Hızlanma (p50) | Tahsis p50/p95 (m+c+r / realloc) | RSS (Sonra) | Önce/Sonra PAE |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `editor_edit` `1360×824` | 1093 / 1093 | 1005.5 / 2065.2 µs | **181.0 / 315.3 µs** | **5.56× (-%82.0)** | 23/29 (r=1/2, motor=0) | 196.48 → 200.23 MB | **0** |
+| `editor_edit` `960×660` | 918 / 918 | 1055.1 / 1853.9 µs | **144.8 / 257.8 µs** | **7.29× (-%86.3)** | 23/29 (r=1/2, motor=0) | 196.50 → 200.25 MB | **0** |
+| `editor_play` `1360×824` | 1059 / 1060 | 1356.6 / 2175.8 µs | **158.7 / 248.4 µs** | **8.55× (-%88.3)** | 23/30 (r=1/2, motor=0) | 196.60 → 200.35 MB | **0** |
+| `player_play` `960×600` | 138 / 138 | 66.7 / 101.1 µs | **38.6 / 60.9 µs** | **1.73× (-%42.1)** | 23/31 (r=1/2, motor=0) | 196.18 → 199.93 MB | **0** |
+
+#### NVIDIA GeForce RTX 5070 Laptop GPU (`620.85.02`, Vulkan `1.4.357`, Debug `build-gpu`)
+
+| Kip / Boyut | Draw (p50/p95) | CPU p50/p95 Önce | CPU p50/p95 Sonra | Hızlanma (p50) | Tahsis p50/p95 (motor=0) | Önce/Sonra PAE |
+|---|---:|---:|---:|---:|---:|---:|
+| `editor_edit` `1360×824` | 1093 / 1093 | 1344.7 / 2801.2 µs | **385.1 / 515.4 µs** | **3.49× (-%71.4)** | 23/28 (r=1/2) | **0** |
+| `editor_edit` `960×660` | 918 / 918 | 858.3 / 1579.9 µs | **265.6 / 433.8 µs** | **3.23× (-%69.1)** | 23/29 (r=1/2) | **0** |
+| `editor_play` `1360×824` | 1059 / 1060 | 1063.5 / 1804.8 µs | **195.0 / 408.2 µs** | **5.45× (-%81.7)** | 23/29 (r=1/2) | **0** |
+| `player_play` `960×600` | 138 / 138 | 103.2 / 194.1 µs | **54.7 / 97.1 µs** | **1.89× (-%47.0)** | 25/31 (r=1/2) | **0** |
+
+#### Mesa `llvmpipe` X11 (Release — yazılımsal CPU Vulkan)
+
+| Kip / Boyut | Draw | Tahsis/kare (p50/p95) Önce → Sonra | 120 kare tahsis toplamı | CPU p50/p95 Önce → Sonra | Present p50/p95 Önce → Sonra | Önce/Sonra PAE |
+|---|---:|---:|---:|---:|---:|---:|
+| `editor_edit` `1360×824` | 1093 | **3298/3298 → 18/18** (**-%99.5**) | 395.760 → **2.160** | 457.9/666.3 → **138.2/252.4 µs** | 10.44/11.79 → **7.07/7.93 ms** | **0** |
+| `editor_edit` `960×660` | 918 | **2772/2772 → 17/17** (**-%99.4**) | 332.640 → **2.040** | 383.5/548.8 → **117.5/178.0 µs** | 8.23/8.97 → **6.77/7.78 ms** | **0** |
+| `editor_play` `1360×824` | 1059 | **3196/3199 → 18/21** (**-%99.4**) | 383.502 → **2.181** | 448.4/648.0 → **133.3/201.5 µs** | 10.25/11.31 → **6.45/9.14 ms** | **0** |
+| `player_play` `960×600` | 138 | **428/428 → 13/16** (**-%97.0**) | 51.033 → **1.584** | 38.7/55.8 → **29.1/38.3 µs** | 7.03/8.92 → **6.90/8.33 ms** | **0** |
+
+### Davranış, kaynak ömrü ve sınırlar
+
+- **Tahsis probu sınırı**: `libmathot_alloc_probe.so` yalnız grafik örneği
+  ölçüm profilinde (`BUILD_TESTING=ON`, `MATHOT_GRAPHICS=ON`,
+  `MATHOT_BUILD_EXAMPLES=ON`) ve Linux/glibc üzerinde (`check_c_source_compiles`
+  ile `__GLIBC__` doğrulanarak) derlenir; glibc olmayan Linux ortamlarında
+  yalnız ölçüm probu atlanır ve normal derleme bozulmaz. Prob,
+  `__libc_malloc`/`__libc_calloc`/`__libc_realloc`/`__libc_free`
+  sembolleriyle `dlsym` özyinelemesi olmadan ölçüm yapar.
+- **Doğrulama ve X11/Wayland ayrımı**: X11 (`SDL_VIDEO_DRIVER=x11`) ile
+  `build-gfx-release` üzerinde `73/73` CTest şef doğrulaması geçti
+  (`renderer.present` X11 ile `0.47 s`). Wayland oturumunda
+  (`SDL_VIDEO_DRIVER` atanmadığında) `renderer.present` testinde
+  `window-minimize` sonrası zaman aşımı (`Timed out at stage 4`) görülebilir;
+  bu fark masaüstü/pencere yöneticisi davranışına bağlıdır ve X11 doğrulama
+  sonucundan ayrı değerlendirilir.
+- **Tahsis ayrımı**: Tüm kiplerde `step_alloc_sum = 0`, `draw_alloc_sum = 0`,
+  `step_realloc_sum = 0`, `draw_realloc_sum = 0` olarak ölçüldü; sabit
+  durumda motor (`libmathot.a`) ve stüdyo döngüsü kare başına `0` dinamik
+  tahsis yapar. Sunum (`present`) fazında kalan tahsisler (NVIDIA ~23
+  tahsis / 1 realloc; Mesa `llvmpipe` ~13–18 tahsis / 6–9 realloc) Vulkan
+  ICD komut tamponu ve X11 WSI sürücü iç tahsisleridir.
+- **Eşlik ve kaynak ömrü**: `editor_play` ile `player_play` birebir aynı
+  durum özetini (`state_hash=0e4f1bc69e970917`, `score=110`) üretir; 4
+  kipte önce/sonra piksel farkı `PAE=0`, kare döngüsünde
+  `tex_destroyed_delta=0`, kapanışta `375/375` doku ve tüm kalıcı
+  tanımlayıcı kümeleri serbest bırakılır.
+- **Korunan geçmiş ölçümler**: `#36` `perf.benchmark` (`27.69 µs`,
+  `checksum=3d838767a889d2f2`), `#56` `studyo-performans.py`
+  (`256` nesne `p50=6.97 ms`, `p95=7.87 ms`), `#81`
+  `studyo-harita-olcum.py` (`large_p95=0.0001 ms`) ve `#124`
+  `studyo-perf-hud.py` (`perf_hud_ok`) korundu ve tekrar geçti. Fiziksel
+  Windows GPU sınanmadı.

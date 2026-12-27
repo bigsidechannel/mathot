@@ -84,15 +84,18 @@ static bool line_to_sprite(const MtLine2 *line, MtSprite *out) {
     return false;
   const float dx = line->end.x - line->start.x;
   const float dy = line->end.y - line->start.y;
-  const float length = hypotf(dx, dy);
+  const bool horiz_pos = dy == 0.0f && dx > 0.0f;
+  const float length = horiz_pos ? dx : hypotf(dx, dy);
   const MtVec2 center = {0.5f * (line->start.x + line->end.x),
                          0.5f * (line->start.y + line->end.y)};
   if (!isfinite(length) || !finite_point(center))
     return false;
   const float width = length > 0 ? length : line->thickness;
   const float radians =
-      length > 0 ? (line->screen_space ? atan2f(-dy, dx) : atan2f(dy, dx))
-                 : 0.0f;
+      horiz_pos ? 0.0f
+                : (length > 0
+                       ? (line->screen_space ? atan2f(-dy, dx) : atan2f(dy, dx))
+                       : 0.0f);
   *out = (MtSprite){.center = center,
                     .size = {width, line->thickness},
                     .tint = line->color,
@@ -222,7 +225,8 @@ static Instance project(const MtSpriteJob *job, VkExtent2D extent) {
   }
   const float x = 2 * zoom / (float)extent.width;
   const float y = -2 * zoom / (float)extent.height;
-  const float c = cosf(angle), v = sinf(angle);
+  const float c = angle == 0.0f ? 1.0f : cosf(angle);
+  const float v = angle == 0.0f ? 0.0f : sinf(angle);
   return (Instance){.center = {p.x * x, p.y * y},
                     .axis_x = {c * s.size.x * x, v * s.size.x * y},
                     .axis_y = {-v * s.size.y * x, c * s.size.y * y},
@@ -304,60 +308,92 @@ static MtResult ensure_white_texture(MtRenderer *r) {
   return MT_SUCCESS;
 }
 
-static MtResult bind_textures(MtRenderer *r) {
-  MtFrame *frame = &r->queued;
-  for (uint32_t i = 0; i < frame->count; ++i) {
-    if (!frame->jobs[i].texture) {
-      MtResult white = ensure_white_texture(r);
-      if (white != MT_SUCCESS)
-        return white;
-      break;
-    }
-  }
-  if (frame->count > r->descriptor_count) {
+static MtResult ensure_descriptor(MtRenderer *r, MtGpuTexture *tex) {
+  if (tex->descriptor)
+    return MT_SUCCESS;
+  enum { CHUNK_CAPACITY = 256 };
+  MtDescriptorChunk *chunk = r->descriptor_chunks;
+  while (chunk && chunk->used >= chunk->capacity)
+    chunk = chunk->next;
+  if (!chunk) {
+    chunk = calloc(1, sizeof(*chunk));
+    if (!chunk)
+      return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "descriptors",
+                        "Descriptor chunk allocation failed");
     const VkDescriptorPoolSize size = {
-        VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, frame->count};
+        VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, CHUNK_CAPACITY};
     const VkDescriptorPoolCreateInfo info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets = frame->count,
+        .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
+        .maxSets = CHUNK_CAPACITY,
         .poolSizeCount = 1,
         .pPoolSizes = &size};
-    VkDescriptorPool pool;
-    MT_VK_TRY(vkCreateDescriptorPool(r->device, &info, NULL, &pool));
-    vkDestroyDescriptorPool(r->device, r->descriptors, NULL);
-    r->descriptors = pool;
-    r->descriptor_count = frame->count;
-  } else {
-    MT_VK_TRY(vkResetDescriptorPool(r->device, r->descriptors, 0));
+    const VkResult created =
+        vkCreateDescriptorPool(r->device, &info, NULL, &chunk->pool);
+    if (created != VK_SUCCESS) {
+      free(chunk);
+      return mt_vk_error("vkCreateDescriptorPool", created);
+    }
+    chunk->capacity = CHUNK_CAPACITY;
+    chunk->next = r->descriptor_chunks;
+    r->descriptor_chunks = chunk;
   }
   const VkDescriptorSetAllocateInfo alloc = {
       .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-      .descriptorPool = r->descriptors,
+      .descriptorPool = chunk->pool,
       .descriptorSetCount = 1,
       .pSetLayouts = &r->descriptor_layout};
+  VkDescriptorSet set = VK_NULL_HANDLE;
+  MT_VK_TRY(vkAllocateDescriptorSets(r->device, &alloc, &set));
+  const VkDescriptorImageInfo image = {
+      .sampler = r->sampler,
+      .imageView = tex->view,
+      .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+  const VkWriteDescriptorSet write = {
+      .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+      .dstSet = set,
+      .descriptorCount = 1,
+      .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+      .pImageInfo = &image};
+  vkUpdateDescriptorSets(r->device, 1, &write, 0, NULL);
+  tex->descriptor = set;
+  tex->descriptor_chunk = chunk;
+  ++chunk->used;
+  return MT_SUCCESS;
+}
+
+void mt_vk_release_descriptor(MtRenderer *r, MtGpuTexture *item) {
+  if (!r || !item || !item->descriptor || !item->descriptor_chunk)
+    return;
+  if (r->device && item->descriptor_chunk->pool) {
+    vkFreeDescriptorSets(r->device, item->descriptor_chunk->pool, 1,
+                         &item->descriptor);
+  }
+  if (item->descriptor_chunk->used > 0)
+    --item->descriptor_chunk->used;
+  item->descriptor = VK_NULL_HANDLE;
+  item->descriptor_chunk = NULL;
+}
+
+static MtResult bind_textures(MtRenderer *r) {
+  MtFrame *frame = &r->queued;
   for (uint32_t i = 0; i < frame->count; ++i) {
     MtSpriteJob *job = &frame->jobs[i];
-    const MtGpuTexture *tex = job->texture ? job->texture : &r->white_texture;
-    const MtGpuTexture *prev =
-        i ? (frame->jobs[i - 1].texture ? frame->jobs[i - 1].texture
-                                        : &r->white_texture)
-          : NULL;
-    if (i && prev == tex) {
-      job->descriptor = frame->jobs[i - 1].descriptor;
-      continue;
+    MtGpuTexture *tex = job->texture;
+    if (!tex) {
+      if (!r->white_texture.view) {
+        MtResult white = ensure_white_texture(r);
+        if (white != MT_SUCCESS)
+          return white;
+      }
+      tex = &r->white_texture;
     }
-    MT_VK_TRY(vkAllocateDescriptorSets(r->device, &alloc, &job->descriptor));
-    const VkDescriptorImageInfo image = {
-        .sampler = r->sampler,
-        .imageView = tex->view,
-        .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    const VkWriteDescriptorSet write = {
-        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-        .dstSet = job->descriptor,
-        .descriptorCount = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-        .pImageInfo = &image};
-    vkUpdateDescriptorSets(r->device, 1, &write, 0, NULL);
+    if (!tex->descriptor) {
+      MtResult bound = ensure_descriptor(r, tex);
+      if (bound != MT_SUCCESS)
+        return bound;
+    }
+    job->descriptor = tex->descriptor;
   }
   return MT_SUCCESS;
 }
@@ -374,20 +410,30 @@ MtResult mt_vk_prepare_sprites(MtRenderer *r) {
     return result;
   const size_t size = sizeof(Instance) * frame->count;
   if (size > r->instances.size) {
+    size_t alloc_size = size;
+    if (r->instances.size > 0 && r->instances.size <= SIZE_MAX / 2 &&
+        r->instances.size * 2 > alloc_size)
+      alloc_size = (size_t)r->instances.size * 2;
     mt_vk_free_buffer(r, &r->instances);
-    result =
-        mt_vk_buffer(r, size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &r->instances);
+    result = mt_vk_buffer(r, alloc_size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                          &r->instances);
     if (result != MT_SUCCESS)
       return result;
   }
-  void *mapped = NULL;
-  MT_VK_TRY(vmaMapMemory(r->allocator, r->instances.allocation, &mapped));
-  Instance *instances = mapped;
+  Instance *instances = (Instance *)r->instances.mapped;
+  bool temp_map = false;
+  if (!instances) {
+    void *mapped = NULL;
+    MT_VK_TRY(vmaMapMemory(r->allocator, r->instances.allocation, &mapped));
+    instances = (Instance *)mapped;
+    temp_map = true;
+  }
   for (uint32_t i = 0; i < frame->count; ++i)
     instances[i] = project(&frame->jobs[i], r->extent);
   VkResult status =
       vmaFlushAllocation(r->allocator, r->instances.allocation, 0, size);
-  vmaUnmapMemory(r->allocator, r->instances.allocation);
+  if (temp_map)
+    vmaUnmapMemory(r->allocator, r->instances.allocation);
   if (status != VK_SUCCESS)
     return mt_vk_error("vmaFlushAllocation", status);
   return MT_SUCCESS;
@@ -416,9 +462,15 @@ void mt_vk_record_sprites(MtRenderer *r) {
 }
 
 void mt_vk_drop_sprites(MtRenderer *r) {
+  mt_vk_release_descriptor(r, &r->white_texture);
   vkDestroyPipeline(r->device, r->sprite_pipeline, NULL);
   vkDestroyPipelineLayout(r->device, r->sprite_layout, NULL);
-  vkDestroyDescriptorPool(r->device, r->descriptors, NULL);
+  while (r->descriptor_chunks) {
+    MtDescriptorChunk *chunk = r->descriptor_chunks;
+    r->descriptor_chunks = chunk->next;
+    vkDestroyDescriptorPool(r->device, chunk->pool, NULL);
+    free(chunk);
+  }
   vkDestroyDescriptorSetLayout(r->device, r->descriptor_layout, NULL);
   vkDestroySampler(r->device, r->sampler, NULL);
   mt_vk_free_buffer(r, &r->instances);

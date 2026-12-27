@@ -852,10 +852,22 @@ int studio_anim_load(MtEditorTimeline *tl, const char *scene_path) {
   return studio_anim_bank_load(tl, NULL, scene_path);
 }
 
+static const StudioAnimClip *runtime_clip_const(const Studio *s,
+                                                const StudioAnimRuntime *rt) {
+  if (!s || !rt)
+    return NULL;
+  if (rt->clip_index >= 0 && rt->clip_index < s->anim_bank.count &&
+      s->anim_bank.clips[rt->clip_index].node_id == rt->node_id)
+    return &s->anim_bank.clips[rt->clip_index];
+  return studio_anim_bank_find_const(&s->anim_bank, rt->node_id);
+}
+
 void studio_anim_runtime_start(Studio *s) {
   if (!s)
     return;
   s->anim_runtime_count = 0;
+  s->anim_min_node_id = UINT64_MAX;
+  s->anim_max_node_id = 0;
   for (int i = 0;
        i < s->anim_bank.count && s->anim_runtime_count < STUDIO_ANIM_CLIPS_MAX;
        ++i) {
@@ -865,10 +877,15 @@ void studio_anim_runtime_start(Studio *s) {
       continue;
     const MtAnimClip mc = {
         .frames = clip->frames, .frame_count = clip->count, .mode = clip->mode};
-    StudioAnimRuntime rt = {.node_id = clip->node_id, .active = false};
+    StudioAnimRuntime rt = {
+        .node_id = clip->node_id, .clip_index = i, .active = false};
     if (mt_anim_init(mc, &rt.state) == MT_SUCCESS) {
       rt.active = true;
       s->anim_runtime[s->anim_runtime_count++] = rt;
+      if (clip->node_id < s->anim_min_node_id)
+        s->anim_min_node_id = clip->node_id;
+      if (clip->node_id > s->anim_max_node_id)
+        s->anim_max_node_id = clip->node_id;
     }
   }
 }
@@ -882,8 +899,7 @@ void studio_anim_runtime_step(Studio *s, uint64_t step_ns) {
     StudioAnimRuntime *rt = &s->anim_runtime[i];
     if (!rt->active)
       continue;
-    const StudioAnimClip *clip =
-        studio_anim_bank_find_const(&s->anim_bank, rt->node_id);
+    const StudioAnimClip *clip = runtime_clip_const(s, rt);
     if (!clip || clip->count == 0) {
       rt->active = false;
       continue;
@@ -898,18 +914,22 @@ void studio_anim_runtime_stop(Studio *s) {
   if (!s)
     return;
   s->anim_runtime_count = 0;
+  s->anim_min_node_id = UINT64_MAX;
+  s->anim_max_node_id = 0;
 }
 
 const char *studio_anim_node_asset(const Studio *s, const MtEditorNode *node) {
   if (!s || !node)
     return "";
   if (s->app.playing) {
+    if (s->anim_runtime_count == 0 || node->id < s->anim_min_node_id ||
+        node->id > s->anim_max_node_id)
+      return node->asset;
     for (int i = 0; i < s->anim_runtime_count; ++i) {
       const StudioAnimRuntime *rt = &s->anim_runtime[i];
       if (rt->node_id != node->id || !rt->active)
         continue;
-      const StudioAnimClip *clip =
-          studio_anim_bank_find_const(&s->anim_bank, node->id);
+      const StudioAnimClip *clip = runtime_clip_const(s, rt);
       if (clip && clip->count > 0 && rt->state.current < clip->count) {
         const StudioAnimFrameSource *src = &clip->sources[rt->state.current];
         if (src->kind == STUDIO_ANIM_SRC_PNG_PATH)
@@ -940,12 +960,14 @@ active_node_anim_source(const Studio *s, const MtEditorNode *node) {
   if (!s || !node)
     return NULL;
   if (s->app.playing) {
+    if (s->anim_runtime_count == 0 || node->id < s->anim_min_node_id ||
+        node->id > s->anim_max_node_id)
+      return NULL;
     for (int i = 0; i < s->anim_runtime_count; ++i) {
       const StudioAnimRuntime *rt = &s->anim_runtime[i];
       if (rt->node_id != node->id || !rt->active)
         continue;
-      const StudioAnimClip *clip =
-          studio_anim_bank_find_const(&s->anim_bank, node->id);
+      const StudioAnimClip *clip = runtime_clip_const(s, rt);
       if (clip && clip->count > 0 && rt->state.current < clip->count)
         return &clip->sources[rt->state.current];
       return NULL;
@@ -964,8 +986,9 @@ active_node_anim_source(const Studio *s, const MtEditorNode *node) {
 static const Media *find_media_const(const Studio *s, const char *path) {
   if (!s || !path || !path[0])
     return NULL;
+  const char c0 = path[0];
   for (int i = 0; i < s->count; ++i)
-    if (SDL_strcmp(path, s->media[i].path) == 0)
+    if (s->media[i].path[0] == c0 && SDL_strcmp(path, s->media[i].path) == 0)
       return &s->media[i];
   return NULL;
 }

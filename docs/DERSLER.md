@@ -1,6 +1,36 @@
 # Tekrarı önleme
 
 
+## Kare başına Vulkan tanımlayıcı tahsisi, doku arama ve test probu tuzakları · #155
+
+Çok nesneli ve çok animasyonlu 2D sahnede (`128` nesne, `16` klip) gerçek
+kare başı tahsis ölçümü üç kök bulgu ortaya çıkardı:
+(1) [sprites.c](../src/renderer/vulkan/sprites.c) `bind_textures` her
+karede `vkResetDescriptorPool` + draw başına
+`vkAllocateDescriptorSets`/`vkUpdateDescriptorSets` çağırdığı için Mesa
+`llvmpipe` üzerinde `editor_edit` için kare başına `3298` (`395.760` /
+120 kare) tahsis üretiyordu; her `MtGpuTexture` için `256`'lık serbest
+bırakılabilir havuz parçalarından kalıcı `VkDescriptorSet` önbelleğine
+geçilerek bu maliyet `18/kare` düzeyine (-%99.5) düşürüldü ve
+`destroy_texture` slot geri kazanımı [sprites.c](../tests/sprites.c)
+`check_descriptor_churn` (`300` doku) ile güvenceye alındı.
+(2) `mt_vk_texture` içindeki doğrusal bağlı liste taraması (~375 doku)
+ve `view.c` tekil sprite/çizgi çağrıları CPU `draw` süresini `1.0–1.35 ms`
+düzeyine çıkarıyordu; O(1) açık adresli doku tablosu ve birebir sıralı
+yığın gönderimiyle CPU `draw` süresi `0.14–0.18 ms` düzeyine (5.6–8.5×
+hızlanma) indirildi (`PAE=0`).
+(3) Ölçüm düzeneğinde iki tuzak yakalandı: (a) Linux PIE yürütülebilirinde
+`__attribute__((weak))` sembolü `LD_PRELOAD` probuna bağlanmadan `NULL`
+çözümlendi; `dlsym(RTLD_DEFAULT, ...)` kullanıp betikte `probe == 1`
+doğrulaması zorunlu kılındı. (b) `mathot-atlas-v1` JSON'ında `"image"`
+alanı atlas dosyasının dizinine göreli olduğundan `"assets/sheet_a.png"`
+yazmak atlasları sessizce bozuk işaretleyip `! Missing` yedek metniyle
+draw sayısını şişirdi; testte `!s->non_color_error_drawn` ve
+`!s->atlases[i].broken` zorunlu kontrolü eklendi. Regresyon kontrolü:
+`scripts/studyo-kare-olcum.py`, `renderer.sprites` (`check_descriptor_churn`),
+ASan/UBSan/LSan `67/67` (NVIDIA ve `llvmpipe`) ve `#36`/`#56`/`#81`/`#124`
+performans testleridir.
+
 ## Linux LSan GPU testlerinde `dlclose` unmap ve dar dış bastırma · #153
 
 Birleşik ASan/UBSan/LSan tam GPU koşusunda 13 GPU testinin tamamı

@@ -78,6 +78,7 @@ typedef struct {
 typedef struct {
   uint64_t node_id;  /**< Klibin bağlı olduğu nesne kimliği. */
   MtAnimState state; /**< Motor MtAnimState zamanlama durumu. */
+  int clip_index;    /**< Önbellekli klip dizini (-1 yok). */
   bool active;       /**< Etkin oynatma durumu. */
 } StudioAnimRuntime;
 
@@ -373,6 +374,8 @@ typedef struct {
   StudioAnimBank anim_bank;
   StudioAnimRuntime anim_runtime[STUDIO_ANIM_CLIPS_MAX];
   int anim_runtime_count;
+  uint64_t anim_min_node_id;
+  uint64_t anim_max_node_id;
   uint64_t anim_preview_node_id;
   MtAnimState anim_state;
   bool anim_playing;
@@ -939,4 +942,38 @@ bool studio_check_ergonomy(Studio *s, int step, bool compact, char **args,
  */
 bool studio_check_delivery(Studio *s, int step, int mode, bool compact,
                            char **args);
+/**
+ * @brief #155 çok nesneli ve çok animasyonlu 2D performans test fixture
+ *        projesini diske oluşturur (yalnız test-only kurulum).
+ * @param s Aktif stüdyo durumu.
+ * @param proj_dir Oluşturulacak geçici proje dizini.
+ * @return Kurulum ve atomik kayıt başarılıysa true, aksi halde false.
+ */
+bool studio_build_frame_perf_fixture(Studio *s, const char *proj_dir);
+/**
+ * @brief Editör veya bağımsız oyuncuda ısınma sonrası 120 sabit kare boyunca
+ *        aşama sürelerini, draw çağrısı sayısını ve tahsis dağılımını ölçer
+ *        (#155).
+ * @param s Yüklü proje içeren stüdyo durumu.
+ * @param is_player Bağımsız oyuncu kipiyse true, editörse false.
+ * @param play_mode Oynatma kipinde simülasyon/animasyon ilerletilecekse true.
+ * @param shot_png İsteğe bağlı son kare PNG ekran görüntüsü yolu (NULL
+ * olabilir).
+ * @return Ölçüm ve kaynak kararlılığı başarılıysa true, aksi halde false.
+ */
+bool studio_run_frame_perf(Studio *s, bool is_player, bool play_mode,
+                           const char *shot_png);
+/**
+ * @brief Stüdyo örneğinin sahip olduğu etkin GPU doku sayısını hesaplar.
+ * @param s Aktif stüdyo durumu.
+ * @return Canlı GPU doku sayısı.
+ */
+uint64_t studio_count_live_textures(const Studio *s);
+/**
+ * @brief studio_unload sonrası beklenen doku bırakma ömrünü doğrular ve yazar.
+ * @param r Etkin çizici.
+ * @param expected_released En az bırakılması gereken doku sayısı.
+ * @return Tüm beklenen dokular serbest bırakıldıysa true, aksi halde false.
+ */
+bool studio_log_frame_perf_lifetime(MtRenderer *r, uint64_t expected_released);
 #endif
