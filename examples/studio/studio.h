@@ -222,29 +222,48 @@ typedef enum {
 
 /** @brief Tek bir 2D sahne ışığı tanımı. */
 typedef struct {
-  uint64_t node_id;     /**< Bağlı nesne kimliği (0 = serbest dünya konumu). */
-  StudioLightKind kind; /**< Işık türü. */
-  MtVec2 position;      /**< Dünya konumu veya bağlı nesneye göre ofset. */
-  float radius;         /**< Etki yarıçapı (dünya birimi). */
-  float intensity;      /**< Parlaklık çarpanı [0, 3]. */
-  uint32_t color_hex;   /**< sRGB 0xRRGGBB ışık rengi. */
-  bool cast_shadows;    /**< Engel gölgesi hesapla. */
-  bool enabled;         /**< Işık etkin mi? */
+  /** Bağlı nesne kimliği (0 = serbest dünya konumu). */
+  uint64_t node_id;
+  /** Işık türü. */
+  StudioLightKind kind;
+  /** Dünya konumu veya bağlı nesneye göre ofset. */
+  MtVec2 position;
+  /** Etki yarıçapı (dünya birimi). */
+  float radius;
+  /** Parlaklık çarpanı [0, 3]. */
+  float intensity;
+  /** sRGB 0xRRGGBB ışık rengi. */
+  uint32_t color_hex;
+  /** Engel gölgesi hesapla. */
+  bool cast_shadows;
+  /** Işık etkin mi? */
+  bool enabled;
 } StudioLight;
 
 /** @brief Sahnenin 2D ışıklandırma, gölge ve shader durumu. */
 typedef struct {
-  bool enabled;                     /**< 2D dinamik ışıklandırma etkin mi? */
-  float ambient;                    /**< Ortam ışığı düzeyi [0.05, 1.0]. */
-  uint32_t ambient_hex;             /**< Ortam ışığı sRGB rengi. */
-  bool shadows_enabled;             /**< 2D gölge dökümü etkin mi? */
-  float shadow_strength;            /**< Gölge koyuluğu [0, 1]. */
-  StudioShaderPreset shader_preset; /**< Renk/shader ön ayarı. */
-  float shader_strength;            /**< Shader etki gücü [0, 1]. */
-  bool gpu_post_fx;                 /**< Vulkan SPIR-V tam ekran efekti. */
-  StudioLight *lights;              /**< Dinamik ışık dizisi. */
-  int count;                        /**< Etkin ışık sayısı. */
-  int capacity;                     /**< Ayrılmış kapasite. */
+  /** 2D dinamik ışıklandırma etkin mi? */
+  bool enabled;
+  /** Ortam ışığı düzeyi [0.05, 1.0]. */
+  float ambient;
+  /** Ortam ışığı sRGB rengi. */
+  uint32_t ambient_hex;
+  /** 2D gölge dökümü etkin mi? */
+  bool shadows_enabled;
+  /** Gölge koyuluğu [0, 1]. */
+  float shadow_strength;
+  /** Renk/shader ön ayarı. */
+  StudioShaderPreset shader_preset;
+  /** Shader etki gücü [0, 1]. */
+  float shader_strength;
+  /** Vulkan SPIR-V tam ekran efekti. */
+  bool gpu_post_fx;
+  /** Dinamik ışık dizisi. */
+  StudioLight *lights;
+  /** Etkin ışık sayısı. */
+  int count;
+  /** Ayrılmış kapasite. */
+  int capacity;
 } StudioLightingState;
 
 /** @brief Bir mathot-atlas-v1 karesinin kimliği, kaynak dikdörtgeni ve dokusu.
