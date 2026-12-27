@@ -50,8 +50,8 @@ static bool measure_map(uint32_t side, double *out_p95, int *out_missing,
     }
     const double t1 = now_ms();
     uint64_t acc = 0;
-    for (int r = rng.min_row; r < rng.max_row; ++r)
-      for (int c = rng.min_column; c < rng.max_column; ++c)
+    for (uint32_t r = rng.min_row; r < rng.max_row; ++r)
+      for (uint32_t c = rng.min_column; c < rng.max_column; ++c)
         acc += tiles[(size_t)r * (size_t)side + (size_t)c];
     const double t2 = now_ms();
     (void)acc;
@@ -77,8 +77,8 @@ static bool measure_map(uint32_t side, double *out_p95, int *out_missing,
         free(seen);
         return false;
       }
-      for (int r = rng.min_row; r < rng.max_row; ++r)
-        for (int c = rng.min_column; c < rng.max_column; ++c)
+      for (uint32_t r = rng.min_row; r < rng.max_row; ++r)
+        for (uint32_t c = rng.min_column; c < rng.max_column; ++c)
           seen[(size_t)r * (size_t)side + (size_t)c]++;
     }
   }

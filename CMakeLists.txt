@@ -383,6 +383,11 @@ if(MATHOT_BUILD_EXAMPLES AND MATHOT_GRAPHICS AND MATHOT_FILES)
   endif()
 endif()
 
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND MATHOT_GRAPHICS AND MATHOT_GPU_TESTS)
+  include(cmake/Sanitizer.cmake)
+  mathot_configure_gpu_lsan()
+endif()
+
 include(cmake/Debug.cmake)
 
 if(PROJECT_IS_TOP_LEVEL)

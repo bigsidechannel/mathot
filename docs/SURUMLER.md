@@ -48,9 +48,16 @@ negatif/off-grid Snap ve çoklu göreli düzen ergonomisi ile
 projeden PNG + Atlas animasyon, WAV ve kuralla bağımsız oyun teslimi
 otomatik zinciri: [delivery_test.c](../examples/studio/delivery_test.c),
 [player.c](../examples/player.c) birleşik argüman/ses kanıtı ve
-[studyo-teslim.py](../scripts/studyo-teslim.py)) yerel doğrulamadan geçti,
-inceleme/CI bekliyor.
-`#138`, `#141–#144` ve `#146–#152` birikimi `CHANGELOG.md` içinde
+[studyo-teslim.py](../scripts/studyo-teslim.py)) `ac1ed45` ile CI
+`52080512115` `8/8` geçti ve uzak depoda kapatıldı.
+[`#153`](https://github.com/bigsidechannel/mathot/issues/153) (Linux
+ASan/UBSan/LSan 13 GPU testi kök neden kanıtı, dar
+[cmake/lsan.supp](../cmake/lsan.supp) +
+[tests/lsan_nodelete.c](../tests/lsan_nodelete.c) /
+[cmake/Sanitizer.cmake](../cmake/Sanitizer.cmake) yapılandırması ve kalan
+C23 derleyici uyarılarının temizlenmesi) yerel doğrulamadan geçti,
+commit/push ve CI bekliyor.
+`#138`, `#141–#144` ve `#146–#153` birikimi `CHANGELOG.md` içinde
 **Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
 sürüm gerektirmediği, kullanıcı onayı
 olmadan `1.43.0` artışı yapılmayacağı ve 1.x C23 sözleşmesini bozan

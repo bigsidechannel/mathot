@@ -1,6 +1,33 @@
 # Tekrarı önleme
 
 
+## Linux LSan GPU testlerinde `dlclose` unmap ve dar dış bastırma · #153
+
+Birleşik ASan/UBSan/LSan tam GPU koşusunda 13 GPU testinin tamamı
+sızıntı bildirdi (`llvmpipe` `50184–50296 B`, NVIDIA `77880–89048 B`,
+Wayland `312950–335114 B`) ve yığın izlerinin çoğu `<unknown module>`
+göründü. Kök neden iki parçalıdır: (1) `SDL_QuitSubSystem` ve
+`vkDestroyInstance` çıkıştan önce `dlopen` ile yüklenen `libX11.so.6`,
+`libvulkan_lvp.so`, `libvulkan_radeon.so`, `libnvidia-glcore.so` ve
+`libnvidia-glsi.so` kitaplıklarını `dlclose` ile bellekten kaldırır; bu
+hem `libX11`/Mesa'nın global `.bss`/`.data` köklerini LSan taramasından
+düşürerek sahte sızıntı üretir hem de NVIDIA yığın çerçevelerini
+`<unknown module>` yapar. (2) NVIDIA `620.85.02` (`libnvidia-glcore.so`,
+`libnvidia-glsi.so`, `libdbus-1.so`) ve Wayland dekorasyon yığını
+(`libfontconfig.so`) `dlclose` engellense bile iç tahsisleri serbest
+bırakmaz; bu motoru bağlamayan bağımsız SDL3+Vulkan denemesiyle bayt bayt
+kanıtlandı. Genel `<unknown module>`, `libSDL3`, `libvulkan` veya motor
+bastırması kullanmak gerçek motor sızıntılarını maskeleyeceğinden
+yasaktır. Kalıcı çözüm olarak [cmake/Sanitizer.cmake](../cmake/Sanitizer.cmake)
+yalnızca Linux ASan/LSan GPU test hedeflerine
+[tests/lsan_nodelete.c](../tests/lsan_nodelete.c) bağlar (`libmathot.a`
+ve normal derleme etkilenmez) ve 13 GPU testine dar
+[cmake/lsan.supp](../cmake/lsan.supp) dosyasını ekler. Regresyon
+kontrolü: NVIDIA X11 `67/67`, Mesa `llvmpipe` X11 `67/67` (`0` bastırma),
+grafiksiz `60/60`, hata yolları ve `cmake/lsan.supp` etkinken gerçek bir
+motor tahsis sızıntısının (`mt_renderer_capture` / `malloc`) LSan ile
+yakalanmasıdır.
+
 ## Birleşik teslimde `Rules` etiket kırpması ve `SDL_VIDEODRIVER` yalıtımı · #152
 
 `#152` birleşik teslim kurulum testi (`examples/studio/delivery_test.c`)

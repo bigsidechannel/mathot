@@ -1,0 +1,16 @@
+# mathot Linux LeakSanitizer dış kitaplık bastırmaları (#153)
+#
+# Yalnızca motoru bağlamayan bağımsız SDL3 + Vulkan denemesi ve yüklenen modül
+# eşlemesiyle kanıtlanan dış sürücü / sistem kitaplıklarını içerir.
+# Motor (libmathot.a), libSDL3, libvulkan veya <unknown module> için genel
+# bastırma eklenmez; gerçek motor sızıntıları yakalanmaya devam eder.
+#
+# 1) NVIDIA tescilli Vulkan sürücüsü (620.85.02): vkDestroyInstance sonrasında
+#    serbest bırakılmayan iç tahsisler ve sürücünün açtığı D-Bus bağlantısı.
+leak:libnvidia-glcore.so
+leak:libnvidia-glsi.so
+leak:libdbus-1.so
+
+# 2) Wayland istemci tarafı pencere dekorasyonu (SDL3 -> libdecor-gtk ->
+#    GTK3 -> Pango -> fontconfig): süreç ömrü boyunca tutulan yazı tipi önbelleği.
+leak:libfontconfig.so

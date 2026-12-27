@@ -2,7 +2,19 @@
 
 ## Yayımlanmamış
 
-- Temiz projeden bağımsız 2D oyun teslimi regresyonu (#152) iki pencere
+- Linux C23 ASan/UBSan/LSan tam GPU doğrulaması sağlamlaştırıldı (#153):
+  13 GPU testindeki LSan raporlarının motor dışı (`libX11`, Mesa ICD
+  `dlclose` unmap, NVIDIA tescilli sürücü/D-Bus ve Wayland `libfontconfig`)
+  olduğu bağımsız SDL3+Vulkan denemesiyle kanıtlandı; yalnızca Linux
+  sanitizer GPU test hedefleri için [cmake/Sanitizer.cmake](cmake/Sanitizer.cmake),
+  [tests/lsan_nodelete.c](tests/lsan_nodelete.c) ve dar
+  [cmake/lsan.supp](cmake/lsan.supp) eklendi (`libmathot.a` ve normal
+  derlemeler değişmedi). `src/ui/text.c`, `examples/studio/sprite_anim_test.c`
+  ve `examples/studio/map_perf_test.c` içindeki kalan `-Wall -Wextra -Wpedantic`
+  uyarıları giderildi.
+
+- Temiz projeden bağımsız 2D oyun teslimi regresyonu (`ac1ed45`, CI
+  `52080512115` `8/8`, #152) iki pencere
   boyutunda PNG/Atlas klipleri, WAV ve kural kurulumu, ayrı süreçte yeniden
   açma, taşınan paketin 24 kare eşliği ve kayıt/eksik kaynak korumalarını
   otomatik doğrular.

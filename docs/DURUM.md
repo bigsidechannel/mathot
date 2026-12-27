@@ -5,7 +5,9 @@
 ## Sıradaki iş
 
 [#153 · C23 ASan/UBSan tam özellikli derlemede grafik sızıntı tanısını incele](https://github.com/bigsidechannel/mathot/issues/153)
-#152 yerel kabulü geçti; CI ve kapanış bu teslimde doğrulanacak.
+#153 yerel kök neden kesinleştirme, dar LSan bastırması, uyarı temizliği ve
+doğrulama tamamlandı; commit/push, CI ve kapanış bekliyor.
+#152 (`ac1ed45`, CI `52080512115` `8/8`) uzak depoda kapatıldı.
 `VERSION` `1.42.0` yayımlanmamış birikim olarak kalır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
@@ -30,30 +32,78 @@ ayrı izlenir.
 ## Birleşik C23 ASan/UBSan ve uyarı denetimi · [#153](https://github.com/bigsidechannel/mathot/issues/153)
 
 27 Aralık 2026, Fedora 45 Clang 23.1.8, Debug C23, `-Wall -Wextra
--Wpedantic`, dosya/ses/grafik/GPU testleri açık normal derleme 67/67.
-`-fsanitize=address,undefined -fno-omit-frame-pointer
--fno-sanitize-recover=undefined` ile aynı kapsamda 54/67 geçti; kalan
-13 GPU testi LeakSanitizer sızıntısı raporladı. NVIDIA RTX 5070 Laptop
-620.85.02 Vulkan 1.4.357 X11 aygıt testinde 77880 bayt/1326 tahsis,
-Mesa 26.3.2 llvmpipe Vulkan 1.4.363 X11 aygıt testinde 50184 bayt/914
-tahsis. Motoru bağlamayan bağımsız SDL3 pencere denemesi (`SDL_Init`,
-`SDL_CreateWindow`, `SDL_DestroyWindow`, `SDL_Quit`) hem normal hem
-Vulkan pencere bayrağıyla X11 üzerinde 50056 bayt/913 tahsis raporladı.
-Sızıntı ailesinin SDL/harici kitaplık yolunda tekrarlandığı doğrulandı;
-GPU koşusundaki ek tahsislerin kaynağı henüz kesinleştirilmedi.
+-Wpedantic` ve birleşik `-fsanitize=address,undefined
+-fno-omit-frame-pointer -fno-sanitize-recover=undefined` ile 13 GPU
+testindeki LeakSanitizer raporlarının kök nedeni kesinleştirildi:
 
-- Grafik kapalı, SDL/dosya/ses açık birleşik ASan/UBSan ve LSan etkin:
-  60/60 geçti. Tam GPU koşusu LSan ayrı tutularak (`detect_leaks=0`)
-  67/67 geçti; ASan erişim ve UBSan hatası raporlanmadı. Gerçek editörde
-  tema/kabuk, ergonomi, çekmece, PNG/Atlas animasyonu ve taşınmış oyun
-  paketleme regresyonları da aynı koşulda geçti.
-- Tam derlemede 6 uyarı: `sprite_anim_test.c:993` ve `player.c:318`
-  kullanılmayan değişken, `map_perf_test.c:53/54/80/81` işaretli/işaretsiz
-  karşılaştırma. Grafik kapalı SDL profilinde ayrıca `src/ui/text.c:15`
-  kullanılmayan sabit. Kritik biçim/bellek/UB derleyici uyarısı yok.
-- Neon ve Helium 429 kota hatası nedeniyle kod düzeltmesi yapılmadı.
-  #153 açık, #152 stash korunuyor. Sonuçlar ve komutlar [kalite planında](KALITE.md).
-  `VERSION` 1.42.0; yalnız doğrulama kaydı.
+- **Yüklenen modül eşlemesi ve bağımsız SDL3+Vulkan denemesi (sıfır motor
+  kodu)**: `dlclose` öncesi `/proc/self/maps` anlık görüntüsü ve motoru
+  bağlamayan bağımsız SDL3+Vulkan denemesi, 13 GPU testindeki tüm
+  sızıntıların bayt bayt dış sistem/sürücü kitaplıklarından geldiğini ve
+  motorda (`libmathot.a`) `0` bayt sızıntı olduğunu doğruladı:
+  - **Mesa `26.3.2` llvmpipe X11**: `mathot_device_test` ve bağımsız
+    probe birebir `50184` bayt / `914` tahsis (`libX11.so.6.4.0` `50056 B`
+    / `913` + `libvulkan_lvp.so` `128 B` / `1`; doku/pipeline kullanan
+    testlerde `libvulkan_lvp.so` `240 B` / `3`). `dlclose` modülleri
+    çıkıştan önce unmap etmediğinde global kökler erişilebilir kaldığı
+    için Mesa llvmpipe'ta **0 bayt sızıntı** ve **0 bastırma** ile 67/67
+    geçer.
+  - **NVIDIA RTX 5070 Laptop `620.85.02` Vulkan `1.4.357` X11**:
+    `mathot_device_test` ve bağımsız probe birebir `77880` bayt / `1326`
+    tahsis; `dlclose` korumasıyla iki koşu da birebir `27568` bayt / `411`
+    tahsis (`libnvidia-glcore.so.620.85.02`, `libnvidia-glsi.so.620.85.02`
+    ve sürücünün açtığı `libdbus-1.so.3`; ek swapchain yıkımında
+    `libnvidia-glcore.so` `+5584 B` / `+3` tahsis). `libX11.so.6.4.0`,
+    `libvulkan_lvp.so` ve `libvulkan_radeon.so` (`128 B`) yalnızca
+    `dlclose` unmap kaynaklıdır.
+  - **Wayland (`SDL_VIDEODRIVER=wayland`, NVIDIA)**:
+    `mathot_device_test` (`335114 B / 7689`) ve bağımsız probe
+    (`335071 B / 7689`) aynı dış yığını (`libSDL3` -> `libdecor-gtk` ->
+    `libgtk-3` -> `libpango`/`libpangocairo` -> `libfontconfig.so.1`,
+    `~312822 B / 7279`) ile NVIDIA/Mesa sürücü tahsislerini üretir.
+- **Dar ve kanıtlı LSan yapılandırması**:
+  [cmake/lsan.supp](../cmake/lsan.supp) yalnız kanıtlı 4 dış kitaplığı
+  (`libnvidia-glcore.so`, `libnvidia-glsi.so`, `libdbus-1.so`,
+  `libfontconfig.so`) bastırır; motor (`libmathot.a`), `libSDL3`,
+  `libvulkan` veya `<unknown module>` için genel bastırma yoktur.
+  [tests/lsan_nodelete.c](../tests/lsan_nodelete.c) ve
+  [cmake/Sanitizer.cmake](../cmake/Sanitizer.cmake)
+  ([CMakeLists.txt](../CMakeLists.txt)) yalnızca Linux ASan/LSan GPU test
+  hedeflerinde `dlclose` unmap'ini durdurarak modül adlarını korur ve
+  13 GPU CTest testine `LSAN_OPTIONS=path_list_prepend:suppressions=...`
+  ekler (`libmathot.a`, normal derlemeler ve Windows GPU paketi
+  değişmez).
+- **Derleyici uyarı temizliği (`0` uyarı)**:
+  [src/ui/text.c](../src/ui/text.c) (`ascii_glyphs` `MATHOT_HAS_GRAPHICS`
+  içine alındı),
+  [examples/studio/sprite_anim_test.c](../examples/studio/sprite_anim_test.c)
+  (kullanılmayan `p` kaldırıldı) ve
+  [examples/studio/map_perf_test.c](../examples/studio/map_perf_test.c)
+  (`uint32_t` döngü sayaçları); `examples/player.c` uyarısı `#152`
+  (`ac1ed45`) içinde zaten giderilmişti. Normal, tam sanitizer ve
+  grafiksiz sanitizer derlemelerinde `0` uyarı.
+- **Doğrulama**:
+  - `build-night-normal` (NVIDIA X11): `67/67`, `0` uyarı.
+  - `build-night-sanitize` (`ASAN_OPTIONS=detect_leaks=1:halt_on_error=1`,
+    `UBSAN_OPTIONS=halt_on_error=1`): NVIDIA X11 `67/67`, Mesa llvmpipe
+    X11 `67/67`, Wayland `renderer.device` NVIDIA `1/1` ve Mesa llvmpipe
+    `1/1`.
+  - `build-night-core-sanitize` (grafik kapalı, SDL/dosya/ses açık, LSan
+    etkin): `60/60`, `0` uyarı.
+  - Hata yolları (LSan etkin): Mesa llvmpipe `mathot_device_test --hardware`
+    beklenen red (`exit=1`, `0` sızıntı) ve geçersiz `SDL_VIDEODRIVER`
+    reddi (`exit=1`, `0` sızıntı); ayrıca `platform.sdl_{init,create}_failure`
+    ve `renderer.shader` geçti.
+  - Negatif kontrol (`cmake/lsan.supp` + `tests/lsan_nodelete.c` etkin,
+    NVIDIA X11 tam GPU pencere/çizici akışı): bilerek bırakılan `77 B`
+    tahsis ve `mt_image_free` atlanan `mt_renderer_capture` (`65536 B`)
+    tahsislerinin ikisi de LSan tarafından yakalandı (`exit=1`).
+  - `libmathot.a` ve normal `mathot_device_test` ikililerinde `dlclose`
+    simgesi yok; `clang-format --dry-run --Werror`,
+    `tests/studio_display.py` (`3/3`) ve `scripts/belge-kontrol.py --canli`
+    geçti. 1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır; yerel
+    değişiklikler commit/push bekliyor. Sonuçlar ve komutlar
+    [kalite planında](KALITE.md).
 
 ## Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152)
 
@@ -115,8 +165,10 @@ tamamlandı ([delivery_test.c](../examples/studio/delivery_test.c),
   PNG'si incelendi. Açık küçük bulgu: `examples/studio/view.c:1786`
   satırında `Rules` sekmesindeki `"+10 Score"` etiketi `65 px > 64.0f`
   (`1 px`) kırpma sayacı üretiyor (`view.c` kapsam dışı tutulduğu için
-  `DERSLER.md` kaydına alındı). Fiziksel Windows GPU/hoparlör ve CI
-  henüz sınanmadı; 1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır.
+  `DERSLER.md` kaydına alındı; `#154` ayrı açıldı). `ac1ed45` ile
+  CI `52080512115` `8/8` geçti ve `#152` uzak depoda kapatıldı; fiziksel
+  Windows GPU/hoparlör sınanmadı, 1.x C23 uyumu korundu, `VERSION`
+  `1.42.0` kalır.
 
 ## Seçme, çoğaltma, silme, koruma ve Snap/ızgara ergonomisi · [#151](https://github.com/bigsidechannel/mathot/issues/151)
 

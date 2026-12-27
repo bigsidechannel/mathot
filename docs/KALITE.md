@@ -138,10 +138,14 @@ Bu işin başarısı fiziksel GPU kanıtı sağlamaz.
 
 ## Birleşik sanitizer koşusu · #153
 
-27 Aralık 2026 Clang 23.1.8 ile mevcut CMake seçenekleri üzerinden
-normal ve birleşik ASan/UBSan profili sınandı. Hazır bağımlılık dizini
-`build-gfx/_deps` sağlanmalıdır. Aşağıdaki tam grafik profili fiziksel
-NVIDIA ve X11 yazılım Vulkan sürücüsüyle yinelenebilir.
+27 Aralık 2026 Clang 23.1.8 ile normal ve birleşik ASan/UBSan/LSan
+profilleri sınandı. Hazır bağımlılık dizini `build-gfx/_deps`
+sağlanmalıdır. Linux üzerinde ASan/LSan etkinleştirildiğinde
+[cmake/Sanitizer.cmake](../cmake/Sanitizer.cmake) yalnızca GPU test
+hedeflerine [tests/lsan_nodelete.c](../tests/lsan_nodelete.c) ekler
+(`libmathot.a`, normal derleme ve Windows GPU paketi değişmez) ve
+13 GPU CTest testine dar, bağımsız SDL3+Vulkan denemesiyle kanıtlı
+[cmake/lsan.supp](../cmake/lsan.supp) bastırmasını bağlar.
 
 ```sh
 cmake -S . -B build-night-normal -G Ninja -DCMAKE_BUILD_TYPE=Debug \
@@ -151,7 +155,8 @@ cmake -S . -B build-night-normal -G Ninja -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_C_FLAGS='-Wall -Wextra -Wpedantic'
 cmake --build build-night-normal
 SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy \
-  ctest --test-dir build-night-normal --output-on-failure
+  ctest --test-dir build-night-normal --output-on-failure --no-tests=error
+
 cmake -S . -B build-night-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
   -DMATHOT_GRAPHICS=ON -DMATHOT_GPU_TESTS=ON -DMATHOT_FILES=ON \
@@ -162,13 +167,20 @@ cmake -S . -B build-night-sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug \
 cmake --build build-night-sanitize
 SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy \
   ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
-  ctest --test-dir build-night-sanitize --output-on-failure
+  ctest --test-dir build-night-sanitize --output-on-failure --no-tests=error
+VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+  SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy \
+  ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+  ctest --test-dir build-night-sanitize --output-on-failure --no-tests=error
 ```
 
-Normal 67/67, LSan etkin tam profil 54/67. Motor içermeyen SDL pencere
-oluşturma ve kapatma denemesinde de X11 50056 bayt/913 tahsis raporlandı.
-GPU yolundaki ek tahsisler incelenmektedir. Grafik kapalı SDL/dosya/ses
-profili (`MATHOT_GRAPHICS=OFF`, `MATHOT_GPU_TESTS=OFF`, `MATHOT_CHECK_SDL=ON`)
-LSan etkin 60/60. Grafik profilinde ayrı ASan erişim/UBSan denemesi
-`detect_leaks=0` ile 67/67; bu sonuç sızıntı kabulü yerine geçmez.
-[Canlı iş](https://github.com/bigsidechannel/mathot/issues/153) açık.
+Normal tam derleme `67/67` (`0` uyarı), LSan etkin tam sanitizer profili
+NVIDIA RTX 5070 Laptop (`620.85.02`) X11 üzerinde `67/67`, Mesa `26.3.2`
+`llvmpipe` X11 üzerinde `67/67` (`0` bastırma), Wayland `renderer.device`
+NVIDIA ve `llvmpipe` üzerinde `1/1`, grafik kapalı SDL/dosya/ses profili
+(`MATHOT_GRAPHICS=OFF`, `MATHOT_GPU_TESTS=OFF`, `MATHOT_CHECK_SDL=ON`)
+LSan etkin `60/60` (`0` uyarı) geçti. Hata yolları (`--hardware` llvmpipe
+reddi, geçersiz `SDL_VIDEODRIVER`) `0` sızıntıyla beklenen hatayı verdi;
+negatif kontrol (`77 B` ve `mt_image_free` atlanan `65536 B`
+`mt_renderer_capture` sızıntısı) `cmake/lsan.supp` etkinken LSan ile
+yakalandı (`exit=1`). [Canlı iş](https://github.com/bigsidechannel/mathot/issues/153).

@@ -990,7 +990,6 @@ static bool check_save_ui(Studio *s, int step, char **args) {
   const char *before_png = args[5];
   const char *after_png = args[6];
   MtRect r = {0};
-  MtVec2 p = {0};
 
   switch (step) {
   case 0: {
