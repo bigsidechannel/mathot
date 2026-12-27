@@ -4,7 +4,8 @@
 CI `52020243940` `8/8`),
 [#149](https://github.com/bigsidechannel/mathot/issues/149) (Adım 2, `33c1e70`,
 CI `52023362263` `8/8`) ve
-[#150](https://github.com/bigsidechannel/mathot/issues/150) (Adım 3) kapsamında
+[#150](https://github.com/bigsidechannel/mathot/issues/150) (Adım 3, `2c97667`,
+CI `52025466484` `8/8`) kapsamında
 mathot 2D editörünün bütün arayüz renkleri, boşluk ölçekleri, köşe
 yarıçapları, çizgi ikon boyutları, tek araç çubuğu yerleşimi, yüzer viewport
 kapsülü, Outliner/Inspector kart yapısı, 2 sütunlu Content Drawer, Console
@@ -103,7 +104,13 @@ uzayına çevrilir.
   panelin gerçek 2 sekmesi (`Content Drawer` | `Console`), 6 kategori + gerçek
   klasör ağacı ve duyarlı animasyon/atlas düğmeleri kompakt ve daraltılmış
   (`152 / 204 px`) panel boyutlarında da çakışmadan ve kırpılmadan sığar
-  (`ui_clipped_count == 0`).
+  (`ui_clipped_count == 0`). Açık istisna:
+  [#154](https://github.com/bigsidechannel/mathot/issues/154) (`Rules`
+  sekmesinde `examples/studio/view.c:1878` `+10 Score` etiketi `65 px >
+  64.0f`, `1 px` kırpma). Son doğrulama görselleri (`#155`, `573e9a6`,
+  CI `52084829257` `8/8`, `PAE=0`):
+  `/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
+  `/tmp/mathot-155-shots/scene-perf-960x660.png`.
 - **Tek Toolbar, Yüzer Kapsül ve Paneller (#149 Adım 2)**:
   - **Menu Bar (`23 px`)**: `File`, `Edit`, `View`, `Tools`, `Help` + sağda
     aktif proje/sahne bağlamı. `Export Manifest` (`E`) ve `Package Game`

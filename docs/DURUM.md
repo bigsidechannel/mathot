@@ -4,22 +4,29 @@
 
 ## Sıradaki iş
 
-[#155 · Çok nesneli ve animasyonlu 2D sahnede kare başına tahsis ve çizim maliyetini ölç](https://github.com/bigsidechannel/mathot/issues/155)
-#155 yerel ölçüm, düşük riskli iyileştirmeler, önce/sonra piksel/durum
-eşliği ve regresyon doğrulaması tamamlandı; commit/push, CI ve kapanış
-bekliyor.
-#153 (`df37624`, CI `52082119805` `8/8`) ve #152 (`ac1ed45`, CI
-`52080512115` `8/8`) kapalıdır.
-`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır.
+Beklemede — v1.43.0 yayın onayı ve sonraki iş seçimi kullanıcı kararı.
+
+[#156 · v1.43.0 aday belgelerini eşitle ve sürüm notu taslağını hazırla](https://github.com/bigsidechannel/mathot/issues/156)
+kapsamında `v1.43.0` sürüm notu taslağı ve aday belgeleri eşitlendi.
+Bu belge tesliminin CI sonucu ve commit bilgisi #156 iş kaydındadır.
+#155 (`573e9a6`, CI `52084829257` `8/8`), #153 (`df37624`, CI
+`52082119805` `8/8`) ve #152 (`ac1ed45`, CI `52080512115` `8/8`, ilk
+Windows Release HTTP indirme hatası retry ile geçti) uzak depoda
+kapalıdır.
+[#154 · Rules sekmesinde +10 Score etiketinin kırpılmasını önle](https://github.com/bigsidechannel/mathot/issues/154)
+(`examples/studio/view.c:1878`, `1 px` kırpma) açık kayıttır.
+`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır; sürüm/tag/release
+artışı kullanıcı onayına bağlıdır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#149 tamamlandı (#145 kullanıcı
-**Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141 `fd526ec` CI
-`51975432038` `8/8` geçti ve #141–#149 uzak depoda kapalı). Vizyon
-`c136794` CI `51976269777` `8/8` geçti ve senkron temiz. `#138`,
-`#141–#144`, `#146–#150` birikimi henüz yayımlanmadı;
+ana takip olarak açıktır. #95, #97–#153 ve #155 tamamlandı (#145
+kullanıcı **Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141
+`fd526ec` CI `51975432038` `8/8` geçti; #146–#153 ve #155 uzak depoda
+kapalı). Vizyon `c136794` CI `51976269777` `8/8` geçti ve senkron temiz.
+`#138`, `#141–#144`, `#146–#153` ve `#155` birikimi henüz yayımlanmadı;
 sürüm [politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim
-olarak kalır.
+olarak kalır (`v1.43.0` taslağı [CHANGELOG.md](../CHANGELOG.md)
+**Yayımlanmamış** altındadır).
 [`v1.42.0` GitHub
 Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
 Latest olarak yayımlandı. 26 Aralık 2026 [vizyon kararıyla](VIZYON.md)
@@ -27,9 +34,9 @@ Mathot profesyonel, hızlı ve eksiksiz bir 2D oyun üretim ortamı olmayı
 hedefler; temiz projeden bağımsız oynanabilir 2D oyuna giden akış
 önceliklidir, 3D/Unreal klonu hedefi yoktur. Mevcut 1.x C23 API, 3B
 modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
-haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 açıktır;
-dış insan katılımcısı (#73) ve fiziksel Windows GPU/hoparlör sınırları
-ayrı izlenir.
+haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 ve #154
+açıktır; insan katılımcısı (#73 dış kullanıcı oturumu) ve fiziksel
+Windows GPU/hoparlör sınırları ayrı izlenir.
 
 ## Çok nesneli ve animasyonlu 2D sahne kare maliyeti · [#155](https://github.com/bigsidechannel/mathot/issues/155)
 
@@ -77,32 +84,40 @@ aşama süreleri (`step`/`draw`/`present`) ve kaynak ömrü ölçüldü
   - [sprites.c](../tests/sprites.c): `check_descriptor_churn` (`300` doku
     oluşturma/çizim/yarısını silme/yeniden oluşturma/tam bırakma ömür testi).
 - **Önce -> Sonra sonuç özeti (ayrıntılı tablolar [PERFORMANS.md](PERFORMANS.md))**:
+  - **Draw sayıları (sabit)**: `editor_edit 1360×824` `1093`,
+    `editor_edit 960×660` `918`, `editor_play 1360×824` `1059/1060`,
+    `player_play 960×600` `138`.
   - **NVIDIA RTX 5070 X11 Release**: `editor_edit 1360×824` `cpu p50/p95`
-    `1005.5/2065.2 -> 181.0/315.3 µs` (**5.6×**), `editor_edit 960×660`
-    `1055.1/1853.9 -> 144.8/257.8 µs` (**7.3×**), `editor_play 1360×824`
-    `1356.6/2175.8 -> 158.7/248.4 µs` (**8.5×**), `player_play 960×600`
-    `66.7/101.1 -> 38.6/60.9 µs` (`draw` `44.5 -> 20.0 µs`, **2.2×**).
-    Motor tarafı sabit kare tahsisi `0`; kalan `~23` tahsis + `1` realloc
-    NVIDIA/X11 WSI sunum sürücüsü kaynaklıdır.
+    `1005.5/2065.2 -> 181.0/315.3 µs` (**5.56×**), `editor_edit 960×660`
+    `1055.1/1853.9 -> 144.8/257.8 µs` (**7.29×**), `editor_play 1360×824`
+    `1356.6/2175.8 -> 158.7/248.4 µs` (**8.55×**), `player_play 960×600`
+    `66.7/101.1 -> 38.6/60.9 µs` (**1.73×**, `draw` `44.5 -> 20.0 µs`).
+    `step` ve `draw` tahsisi `0`; `present` yolunda devam eden `~23`
+    tahsis + `1` realloc NVIDIA/X11 WSI sunum sürücüsü kaynaklıdır.
   - **Mesa `llvmpipe` X11 Release**: `editor_edit 1360×824` kare başına
     tahsis `3298 -> 18` (**-%99.5**, 120 karede `395.760 -> 2.160`),
     `present p50` `10.44 -> 7.07 ms` (**-%32.3**), `cpu p50` `457.9 ->
     138.2 µs` (**3.3×**); `player_play 960×600` tahsis `428 -> 13`
-    (**-%97.0**, `51.033 -> 1.584`).
+    (**-%97.0**, `51.033 -> 1.584`). `present` yolundaki kalan `13–18`
+    tahsis (`6–9` realloc) ICD/WSI iç tahsisleridir.
   - **Eşlik, kaynak ömrü ve görseller**: Tüm 4 kipte önce/sonra piksel
     farkı `PAE=0`, editör oynatma ve oyuncu durum özeti birebir eşit
     (`state_hash=0e4f1bc69e970917`, `score=110`), `tex_destroyed_delta=0`,
-    kapanışta `375/375` doku serbest bırakıldı, `clipped=0`. İki kalıcı
+    kapanışta `375/375` doku serbest bırakıldı, `clipped=0`. Son iki
     görsel (`/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
-    `scene-perf-960x660.png`) incelendi.
-- **Doğrulama**: `build` `44/44`, `build-night-normal` NVIDIA `67/67`,
-  `build-night-sanitize` (ASan/UBSan/LSan) NVIDIA `67/67` ve Mesa
-  `llvmpipe` `67/67`, `#36` `perf.benchmark` (`27.69 µs`,
-  `checksum=3d838767a889d2f2`), `#56` `studyo-performans.py`, `#81`
-  `studyo-harita-olcum.py`, `#124` `studyo-perf-hud.py`, `studyo-eslik.py`,
-  `studyo-atlas-anim.py`, `studyo-sprite-anim.py`, `studyo-ergonomi.py` ve
-  `studyo-cekmece.py` geçti. Fiziksel Windows GPU sınanmadı; 1.x C23 uyumu
-  korundu, `VERSION` `1.42.0` kalır.
+    `/tmp/mathot-155-shots/scene-perf-960x660.png`) incelendi.
+- **Doğrulama (`573e9a6`, CI `52084829257` `8/8`, `#155` kapalı)**:
+  Son şef tekrarında `build` çekirdek `44/44`, `build-gfx-release` X11
+  `73/73`, iki GPU sanitizer (`build-night-sanitize` ASan/UBSan/LSan
+  NVIDIA `67/67` ve Mesa `llvmpipe` `67/67`), birleşik teslim zinciri,
+  `#36` `perf.benchmark` (`27.69 µs`, `checksum=3d838767a889d2f2`),
+  `#56` `studyo-performans.py`, `#81` `studyo-harita-olcum.py`, `#124`
+  `studyo-perf-hud.py`, `studyo-eslik.py`, `studyo-atlas-anim.py`,
+  `studyo-sprite-anim.py`, `studyo-ergonomi.py` ve `studyo-cekmece.py`
+  geçti. Wayland `window-minimize` zaman aşımı ve bir geçici kodsuz
+  açılış hatası X11 yeniden çalıştırmada geçti; CPU/`present` süreleri
+  çevreye bağlı zaman oynaklığı gösterir. Fiziksel Windows GPU sınanmadı;
+  1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır.
 
 ## Birleşik C23 ASan/UBSan ve uyarı denetimi · [#153](https://github.com/bigsidechannel/mathot/issues/153)
 
@@ -241,7 +256,8 @@ tamamlandı ([delivery_test.c](../examples/studio/delivery_test.c),
   satırında `Rules` sekmesindeki `"+10 Score"` etiketi `65 px > 64.0f`
   (`1 px`) kırpma sayacı üretiyor (`view.c` kapsam dışı tutulduğu için
   `DERSLER.md` kaydına alındı; `#154` ayrı açıldı). `ac1ed45` ile
-  CI `52080512115` `8/8` geçti ve `#152` uzak depoda kapatıldı; fiziksel
+  CI `52080512115` `8/8` geçti (ilk Windows Release HTTP indirme hatası
+  retry ile geçti) ve `#152` uzak depoda kapatıldı; fiziksel
   Windows GPU/hoparlör sınanmadı, 1.x C23 uyumu korundu, `VERSION`
   `1.42.0` kalır.
 
@@ -421,8 +437,9 @@ ve Inspector yeniden yapılandırıldı
   kilit, ağaç arama, tanı, yeniden bağlama, çoğaltma, hizalama, üst üste
   seçim, çoklu işlem ve koruma testleri geçti. Şef 44/44 CTest, raf, erişim, panel, düzen, paketleme, kural, koruma,
   efekt, animasyon, Atlas ve PNG animasyon testlerini geçti. İki boyutta
-  dört görsel incelendi; Copy ikonu ve tam sayaç etiketleri doğrulandı. CI bekliyor; `VERSION` `1.42.0` yayımlanmamış birikim
-  olarak kalır.
+  dört görsel incelendi; Copy ikonu ve tam sayaç etiketleri doğrulandı.
+  `33c1e70`, CI `52023362263` `8/8` geçti ve `#149` kapatıldı; `VERSION`
+  `1.42.0` yayımlanmamış birikim olarak kalır.
 
 ## Obsidian Dark tasarım sistemi (Adım 1) · [#148](https://github.com/bigsidechannel/mathot/issues/148)
 
@@ -464,7 +481,8 @@ merkezi C23 `StudioTheme` tasarım sistemi
   raf (iki ölçek), erişim, panel, kural, koruma, efekt, düzen, Atlas ve
   PNG animasyon testleri geçti. Oyuncu eşliği `state_diff=0 PAE=257`.
   İki boyutta önce/sonra görseli incelendi; ikinci viewport şeridi ve
-  alt yardımcı düğmeler sonraki adımlarda taşınacak. CI bekliyor.
+  alt yardımcı düğmeler sonraki adımlarda taşınacak. `a1cf303`, CI
+  `52020243940` `8/8` geçti ve `#148` kapatıldı.
 
 ## Atlas ve kararlı kare kimlikleri · [#147](https://github.com/bigsidechannel/mathot/issues/147)
 
@@ -541,10 +559,11 @@ akışıdır.
   `frames` dizisinden otomatik ızgara karesi üretilmez.
 - İlk varsayılan Wayland denemesi `VkResult 5` verdi (X11 tekrarı
   geçti); Wayland oturumundaki bu sürücü/pencere hatası ayrıca izlenir.
-- CI henüz bekliyor; fiziksel Windows GPU/hoparlör sınanmadı. 1.x C23
-  kaynak uyumluluğu korundu; geriye uyumlu özellik ve düzeltme birikimi
-  henüz yayımlanmadığı için [sürüm politikasına](SURUMLER.md) göre
-  `VERSION` `1.42.0` kaldı (yayımda `1.43.0` artışı gerekir).
+- `81d5e08`, CI `52016720604` `8/8` geçti ve `#147` kapatıldı; fiziksel
+  Windows GPU/hoparlör sınanmadı. 1.x C23 kaynak uyumluluğu korundu;
+  geriye uyumlu özellik ve düzeltme birikimi henüz yayımlanmadığı için
+  [sürüm politikasına](SURUMLER.md) göre `VERSION` `1.42.0` kaldı
+  (yayımda `1.43.0` artışı gerekir).
 
 ## Nesneye bağlı PNG sprite animasyonu · [#146](https://github.com/bigsidechannel/mathot/issues/146)
 

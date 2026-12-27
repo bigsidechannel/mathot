@@ -2,22 +2,46 @@
 
 ## Yayımlanmamış
 
+### `v1.43.0` sürüm notu taslağı (yayın onayı bekler — `VERSION` `1.42.0` korunur)
+
+**Sürüm gerekçesi:** Geriye uyumlu yeni 2D editör, animasyon, tasarım
+sistemi, teslim doğrulaması ve performans işlevleri nedeniyle 1.x
+politikasına göre orta sürüm (`1.43.0`) adayıdır; kullanıcı yayın
+onayı olmadan `VERSION`, tüketici sürümü, tag veya release artırılmaz.
+
+**Doğrulama ve açık sınırlar:** `#152` (`ac1ed45`, CI `52080512115`
+`8/8`, ilk Windows Release HTTP retry), `#153` (`df37624`, CI
+`52082119805` `8/8`) ve `#155` (`573e9a6`, CI `52084829257` `8/8`)
+kapalıdır. Son şef tekrarında `73/73` release X11, `44/44` çekirdek,
+NVIDIA ve Mesa `llvmpipe` ASan/UBSan/LSan `67/67` ve birleşik teslim
+zinciri geçti; Wayland `minimize` timeout ve bir geçici kodsuz açılış
+hatası X11 yeniden çalıştırmada geçti (zaman oynaklığı). Son görseller:
+`/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
+`/tmp/mathot-155-shots/scene-perf-960x660.png`. Açık kayıtlar: `#154`
+(`Rules` `+10 Score` `1 px` kırpma) ve `#96` (insan katılımcısı /
+fiziksel Windows GPU ve hoparlör sınanmadı).
+
 - Çok nesneli ve çok animasyonlu 2D sahnede editör ve bağımsız oyuncu kare
   başı tahsis, draw ve süre ölçümü ile düşük riskli Vulkan/stüdyo
-  iyileştirmeleri uygulandı (#155): [tests/alloc_probe.c](tests/alloc_probe.c),
+  iyileştirmeleri uygulandı (`573e9a6`, CI `52084829257` `8/8`, #155):
+  [tests/alloc_probe.c](tests/alloc_probe.c),
   [examples/studio/frame_perf_test.c](examples/studio/frame_perf_test.c) ve
   [scripts/studyo-kare-olcum.py](scripts/studyo-kare-olcum.py) ile `128`
-  nesne + `16` animasyon klibi (8 PNG + 8 Atlas) üzerinde önce/sonra
-  ölçümü eklendi. Doku başına kalıcı `VkDescriptorSet` önbelleği (`256`'lık
-  havuz parçaları ve `destroy_texture` geri iadesi), O(1) açık adresli
-  doku tablosu, sürekli eşlenmiş (`MAPPED_BIT`) 2× büyüyen örnek
-  arabelleği, `view.c` toplu sprite/çizgi gönderimi (aynı çizim sırası) ve
-  `StudioAnimRuntime` O(1) `clip_index` / kimlik aralığı hızlı elemesiyle
-  Mesa `llvmpipe` kare başı tahsisi `3298 -> 18` (-%99.5), NVIDIA Release
-  CPU kare süresi `5.6–8.5×` (editör) ve `1.73×` (oyuncu) iyileşti; tüm
-  4 kipte önce/sonra `PAE=0`, editör/oyuncu durum özeti birebir eşit ve
-  [tests/sprites.c](tests/sprites.c) `check_descriptor_churn` (`300` doku)
-  eklendi. 1.x C23 uyumu korundu, `VERSION` `1.42.0` kalır.
+  nesne + `16` animasyon klibi (8 PNG + 8 Atlas; draw sayıları
+  `1093`/`918`/`1059`/`138`) üzerinde önce/sonra ölçümü eklendi. Doku
+  başına kalıcı `VkDescriptorSet` önbelleği (`256`'lık havuz parçaları ve
+  `destroy_texture` geri iadesi), O(1) açık adresli doku tablosu, sürekli
+  eşlenmiş (`MAPPED_BIT`) 2× büyüyen örnek arabelleği, `view.c` toplu
+  sprite/çizgi gönderimi (aynı çizim sırası) ve `StudioAnimRuntime` O(1)
+  `clip_index` / kimlik aralığı hızlı elemesiyle Mesa `llvmpipe` kare başı
+  tahsisi `3298 -> 18` (-%99.5, oyuncu `428 -> 13`), NVIDIA Release CPU
+  `p50` editör `5.56×`/`7.29×`, oynatma `8.55×` ve oyuncu `1.73×` iyileşti;
+  `step`/`draw` tahsisi `0` (sunum `present` sürücü tahsisleri devam
+  eder), tüm 4 kipte önce/sonra `PAE=0`, editör/oyuncu durum özeti
+  birebir eşit (`0e4f1bc69e970917`, `score=110`), kapanışta `375/375`
+  doku serbest bırakıldı ve [tests/sprites.c](tests/sprites.c)
+  `check_descriptor_churn` (`300` doku) eklendi. 1.x C23 uyumu korundu,
+  `VERSION` `1.42.0` kalır.
 
 - Linux C23 ASan/UBSan/LSan tam GPU doğrulaması sağlamlaştırıldı
   (`df37624`, CI `52082119805` `8/8`, #153):
@@ -32,13 +56,13 @@
   uyarıları giderildi.
 
 - Temiz projeden bağımsız 2D oyun teslimi regresyonu (`ac1ed45`, CI
-  `52080512115` `8/8`, #152) iki pencere
+  `52080512115` `8/8`, ilk Windows Release HTTP retry, #152) iki pencere
   boyutunda PNG/Atlas klipleri, WAV ve kural kurulumu, ayrı süreçte yeniden
   açma, taşınan paketin 24 kare eşliği ve kayıt/eksik kaynak korumalarını
   otomatik doğrular.
 
 - 2D editör seçme/çoğaltma/silme, koruma ve Snap/ızgara ergonomisi
-  sağlamlaştırıldı (#151): `node_locked` (düğüm ve katman kilidi) tüm
+  sağlamlaştırıldı (`2f1d63c`, CI `52027680445` `8/8`, #151): `node_locked` (düğüm ve katman kilidi) tüm
   seçim/hizalama/taşıma/silme yollarına bağlandı, oynatma sırasında
   ekleme/kural/çoğaltma/silme/taşıma/hizalama/undo/redo engellendi,
   `Undo`/`Redo` ve silme atomik sonraki sahne kopyasıyla geçmişe alındı

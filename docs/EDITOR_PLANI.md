@@ -292,10 +292,16 @@ iki platformda doğrulamaktır.
 26 Aralık 2026 tarihinde kullanıcı onayıyla
 [#145](https://github.com/bigsidechannel/mathot/issues/145) için
 **Seçenek 3** seçildi ve uygulama iki ayrı faza ayrıldı. `#145`
-(`feddf3e`) ve Faz 1 `#146` (`2b5ac66`, biçim `7b1bd57`, CI
-`51980151076` `8/8`) kapatıldı; sıradaki iş beklemede —
-[#147](https://github.com/bigsidechannel/mathot/issues/147) atlas fazı
-yerel uygulaması ve kabul testleriyle tamamlandı; CI henüz bekliyor.
+(`feddf3e`), Faz 1 `#146` (`2b5ac66`, biçim `7b1bd57`, CI `51980151076`
+`8/8`) ve Faz 2 `#147` (`81d5e08`, CI `52016720604` `8/8`) kapatıldı.
+Ardından `#148` (`a1cf303`, CI `52020243940` `8/8`), `#149` (`33c1e70`,
+CI `52023362263` `8/8`), `#150` (`2c97667`, CI `52025466484` `8/8`),
+`#151` (`2f1d63c`, CI `52027680445` `8/8`), `#152` (`ac1ed45`, CI
+`52080512115` `8/8`), `#153` (`df37624`, CI `52082119805` `8/8`) ve
+`#155` (`573e9a6`, CI `52084829257` `8/8`) tamamlanıp kapatıldı.
+Açık kayıtlar: `#96` (insan katılımcısı / fiziksel Windows GPU/hoparlör)
+ve `#154` (`Rules` sekmesi `+10 Score` `1 px` kırpma). Belge tesliminin
+CI sonucu `#156` kaydında izlenir. `v1.43.0` yayın onayı bekleniyor.
 
 - **Karar ve gerekçe:** Yalnız PNG yolu (Seçenek 1) ileride atlas
   eklenirken model dönüşümü riski taşır; yalnız atlas/kararlı kimlik
@@ -334,7 +340,7 @@ yerel uygulaması ve kabul testleriyle tamamlandı; CI henüz bekliyor.
   sınanmadı. 1.x C23 uyumluluğu korundu (API İngilizce, Doxygen
   Türkçe). Atlas uygulaması Faz 1 kapsamı dışındadır.
 
-### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (uygulandı, CI bekliyor)
+### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (tamamlandı)
 
 Önkoşul `#146` tamamlandı (`2b5ac66`, biçim `7b1bd57`, CI
 `51980151076` `8/8`). [atlas.c](../examples/studio/atlas.c) ile
@@ -348,7 +354,7 @@ sekmesi (`+Atlas`, `A.Bağla`, `Atlas>`, `Kare>`, `Yenile`) ve bağımsız
 `scripts/studyo-anim.py`, `scripts/studyo-efekt.py` ve `46/46` CTest
 geçti; CI `52016720604` `8/8` geçti ve `#147` kapatıldı.
 
-### Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152) (yerel kabul geçti, inceleme/CI bekliyor)
+### Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152) (tamamlandı)
 
 Önkoşullar `#151`, `#147`, `#146` ve `#100` tamamlandı.
 [delivery_test.c](../examples/studio/delivery_test.c),
@@ -360,6 +366,26 @@ animasyon klipleri, WAV ses ve kural kurulumu iki pencere boyutunda
 `Package Game` dışa aktarma, boşluk/Unicode dizine taşınan paket
 başlatıcısı (`oyna.sh`) ile kaynak proje olmadan tek koşuda 24 kare
 animasyon/kural/ses eşliği + görünür piksel kanıtı ve 5 eksik kaynak +
-atomik kayıt hatası korumaları otomatikleştirilip doğrulandı. 1.x C23
-uyumluluğu ve mevcut biçimler (`mathot-anim-v2`, `mathot-rules-v1`)
-korundu; `VERSION` `1.42.0` kalır.
+atomik kayıt hatası korumaları otomatikleştirilip doğrulandı.
+`ac1ed45` ile CI `52080512115` `8/8` geçti (ilk Windows Release HTTP
+indirme hatası retry ile geçti) ve `#152` kapatıldı; `#154` (`Rules`
+`+10 Score` `1 px` kırpma) ayrı açık kayıttır. 1.x C23 uyumluluğu ve
+mevcut biçimler (`mathot-anim-v2`, `mathot-rules-v1`) korundu; `VERSION`
+`1.42.0` kalır.
+
+### Çok nesneli ve animasyonlu 2D sahne kare maliyeti · [#155](https://github.com/bigsidechannel/mathot/issues/155) (tamamlandı)
+
+`128` nesne ve `16` klip (`8` PNG + `8` Atlas, `15` ısınma + `120` sabit
+kare) üzerinde `step`/`draw` tahsisi `0`, NVIDIA Release CPU `p50`
+editör `5.56×`/`7.29×`, oynatma `8.55×`, oyuncu `1.73×`, Mesa `llvmpipe`
+tahsis `3298 -> 18` (`-%99.5`) ve oyuncu `428 -> 13` (`-%97.0`) ölçüldü;
+`present` sürücü tahsisleri sürer (`draw` `1093`/`918`/`1059`/`138`,
+`PAE=0`, `state_hash=0e4f1bc69e970917`, `score=110`, kapanış `375/375`
+doku). Son şef tekrarında `44/44` çekirdek, `73/73` release X11 ve iki
+GPU sanitizer (`NVIDIA` + `llvmpipe`) `67/67` geçti; Wayland `minimize`
+timeout ve bir geçici kodsuz açılış hatası X11 yeniden çalıştırmada
+geçti (zaman oynaklığı). Son görseller:
+`/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
+`/tmp/mathot-155-shots/scene-perf-960x660.png`. `573e9a6`, CI
+`52084829257` `8/8` geçti ve `#155` kapatıldı; `#153` (`df37624`, CI
+`52082119805` `8/8`) kapalıdır.

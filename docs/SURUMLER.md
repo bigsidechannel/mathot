@@ -49,7 +49,8 @@ projeden PNG + Atlas animasyon, WAV ve kuralla bağımsız oyun teslimi
 otomatik zinciri: [delivery_test.c](../examples/studio/delivery_test.c),
 [player.c](../examples/player.c) birleşik argüman/ses kanıtı ve
 [studyo-teslim.py](../scripts/studyo-teslim.py)) `ac1ed45` ile CI
-`52080512115` `8/8` geçti ve uzak depoda kapatıldı.
+`52080512115` `8/8` geçti (ilk Windows Release HTTP indirme hatası
+retry ile geçti) ve uzak depoda kapatıldı.
 [`#153`](https://github.com/bigsidechannel/mathot/issues/153) (Linux
 ASan/UBSan/LSan 13 GPU testi kök neden kanıtı, dar
 [cmake/lsan.supp](../cmake/lsan.supp) +
@@ -60,20 +61,28 @@ C23 derleyici uyarılarının temizlenmesi) `df37624` ile CI `52082119805`
 [`#155`](https://github.com/bigsidechannel/mathot/issues/155) (çok nesneli
 ve çok animasyonlu 2D sahnede editör/oyuncu kare başı tahsis, draw ve süre
 ölçümü; kalıcı doku tanımlayıcı kümesi, O(1) doku tablosu, sürekli eşlenmiş
-örnek arabelleği, toplu çizim gönderimi ve O(1) klip erişimi) yerel
-doğrulamadan (`PAE=0`, NVIDIA + `llvmpipe`, ASan/UBSan/LSan `67/67`) geçti,
-commit/push ve CI bekliyor.
+örnek arabelleği, toplu çizim gönderimi ve O(1) klip erişimi) `573e9a6`
+ile CI `52084829257` `8/8` geçti ve uzak depoda kapatıldı (son şef
+tekrarında `73/73` release X11, `44/44` çekirdek, NVIDIA ve Mesa
+`llvmpipe` ASan/UBSan/LSan `67/67`, `PAE=0`; Wayland `minimize` timeout
+ve bir geçici kodsuz açılış hatası X11 yeniden çalıştırmada geçti).
+[`#154`](https://github.com/bigsidechannel/mathot/issues/154) (`Rules`
+sekmesi `+10 Score` `1 px` kırpma) ve `#96` (insan katılımcısı /
+fiziksel Windows GPU ve hoparlör sınanmadı) açık kayıttır.
 `#138`, `#141–#144`, `#146–#153` ve `#155` birikimi `CHANGELOG.md` içinde
-**Yayımlanmamış** altındadır. **Sürüm gerekçesi:** her değişiklik ayrı
-sürüm gerektirmediği, kullanıcı onayı
-olmadan `1.43.0` artışı yapılmayacağı ve 1.x C23 sözleşmesini bozan
-hiçbir değişiklik olmadığı için bu adımda `VERSION` `1.42.0` olarak
-korundu; birikim yayımlandığında en yüksek etkili değişiklik geriye
-uyumlu yeni 2D editör/animasyon özellikleri olduğundan 1.x politikasına
-göre orta sürüm (`1.43.0`) artışı gerekir. Fiziksel Windows GPU/hoparlör
-sınanmadı; 1.x C23 API İngilizce, Doxygen Türkçe korunur. 26 Aralık 2026
-[vizyon kararı](VIZYON.md) (`c136794`, CI `51976269777` `8/8`, senkron
-temiz), [`#145`](https://github.com/bigsidechannel/mathot/issues/145)
+**Yayımlanmamış** altındaki `v1.43.0` taslağındadır.
+**Sürüm gerekçesi:** `VERSION`, tüketici sürümü, tag ve release artışı
+kullanıcı onayı olmadan yapılmadığı için `1.42.0` korunur; birikim
+yayımlandığında en yüksek etkili değişiklik geriye uyumlu yeni
+2D editör/animasyon/performans işlevleri olduğundan 1.x politikasına
+göre orta sürüm (`1.43.0`) artışı gerekir (yayın onayı bekler).
+Son görseller: `/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
+`/tmp/mathot-155-shots/scene-perf-960x660.png`.
+Fiziksel Windows GPU/hoparlör sınanmadı; 1.x C23 API İngilizce, Doxygen
+Türkçe korunur. 26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`,
+CI `51976269777` `8/8`, senkron temiz),
+[`#145`](https://github.com/bigsidechannel/mathot/issues/145)
 Seçenek 3 onayı / `#146`–`#147` faz ayrımı ile 27 Aralık 2026
 `#148`–`#151` Obsidian Dark tasarım sistemi ve profesyonel 2D editör
-arayüz/ergonomi kararları belgelenmiştir.
+arayüz/ergonomi kararları belgelenmiştir; eski tarihsel/koşullu 3B/ECS
+önerilerinin onay durumu ve kanıtları korunur.
