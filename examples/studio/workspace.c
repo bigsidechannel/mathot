@@ -602,8 +602,10 @@ bool editor_switch_next_scene(Studio *s) {
 
 static void remove_scene_with_sidecars(const char *scene_path) {
   static const char *const kExts[] = {
-      "",        ".tiles",   ".rules", ".physics", ".timeline", ".lighting",
-      ".layers", ".prefabs", ".anim",  ".fx",      ".autosave"};
+      "",           ".tiles", ".rules", ".physics", ".timeline",
+      ".lighting",  ".input", ".ui",    ".audio",   ".camera",
+      ".particles", ".fsm",   ".nav",   ".meta",    ".layers",
+      ".prefabs",   ".anim",  ".fx",    ".autosave"};
   for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
     char p[1100];
     if (SDL_snprintf(p, sizeof p, "%s%s", scene_path, kExts[i]) < (int)sizeof p)

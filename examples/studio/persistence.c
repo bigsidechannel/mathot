@@ -96,6 +96,7 @@ uint64_t studio_edit_hash(const Studio *s) {
   h = hash_bytes(h, &s->lighting.count, sizeof(s->lighting.count));
   for (int i = 0; i < s->lighting.count; ++i)
     h = hash_bytes(h, &s->lighting.lights[i], sizeof(s->lighting.lights[i]));
+  h = studio_input_map_hash(&s->input_map, h);
   h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
   h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
   h = hash_bytes(h, &s->fx.hud_v, sizeof(s->fx.hud_v));
@@ -500,14 +501,15 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     return STUDIO_SAVE_FAILED;
   static const char *const base_suffixes[5] = {"", ".tiles", ".rules", ".anim",
                                                ".fx"};
-  char dst[10][1100];
-  char stage[10][1128];
-  char bak[10][1128];
-  int kind[10] = {0, 1, 2, 3, 4, 0, 0, 0, 0, 0};
-  bool staged[10] = {false};
-  bool had_orig[10] = {false};
-  bool backed_up[10] = {false};
-  bool committed[10] = {false};
+  enum { BUNDLE_MAX = 24 };
+  char dst[BUNDLE_MAX][1100];
+  char stage[BUNDLE_MAX][1128];
+  char bak[BUNDLE_MAX][1128];
+  int kind[BUNDLE_MAX] = {0, 1, 2, 3, 4};
+  bool staged[BUNDLE_MAX] = {false};
+  bool had_orig[BUNDLE_MAX] = {false};
+  bool backed_up[BUNDLE_MAX] = {false};
+  bool committed[BUNDLE_MAX] = {false};
 
   int file_count = 5;
   for (int i = 0; i < 5; ++i) {

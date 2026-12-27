@@ -3097,6 +3097,7 @@ void studio_runtime_shutdown(Studio *s) {
     mt_editor_preview_stop(&s->app.preview);
     s->app.playing = false;
   }
+  studio_input_map_free(&s->input_map);
   studio_lighting_free(&s->lighting);
   studio_timeline_runtime_free(s);
   studio_timeline_bank_free(&s->timeline_bank);

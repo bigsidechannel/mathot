@@ -1,5 +1,6 @@
 #ifndef MATHOT_STUDIO_H
 #define MATHOT_STUDIO_H
+#include "engine_systems.h"
 #include "gizmo.h"
 #include "theme.h"
 #include <SDL3/SDL.h>
@@ -40,7 +41,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -680,6 +681,7 @@ typedef struct Studio {
   StudioLightingState lighting;
   int selected_light;
   int fx_subtab;
+  StudioInputMap input_map;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;

@@ -198,7 +198,7 @@ if(MATHOT_GRAPHICS)
     add_library(mathot_studio_runtime OBJECT
       examples/studio/theme.c examples/studio/draw.c examples/studio/world.c
       examples/studio/library.c examples/studio/atlas.c examples/studio/sim.c
-      examples/studio/frame_metrics.c)
+      examples/studio/frame_metrics.c examples/studio/input_actions.c)
     target_link_libraries(mathot_studio_runtime PRIVATE mathot::mathot SDL3::SDL3)
     add_executable(mathot_editor_app examples/editor.c
       examples/studio/edit_storage.c examples/studio/foundation_test.c

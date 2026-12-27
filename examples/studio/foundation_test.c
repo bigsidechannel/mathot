@@ -737,6 +737,88 @@ static bool check_lighting_and_shaders(void) {
   return ok;
 }
 
+static bool check_input_actions(void) {
+  StudioInputMap m;
+  studio_input_map_init(&m);
+  studio_input_map_defaults(&m);
+  bool ok = m.count == 8 && studio_input_map_find(&m, "Jump") >= 0 &&
+            studio_input_map_find(&m, "MoveLeft") >= 0;
+
+  /* 1. Custom action + conflict-free key rebind + gamepad rebind */
+  const int dash = studio_input_map_add(&m, "Dash", SDL_SCANCODE_LSHIFT, 0U,
+                                        MT_PAD_EAST, STUDIO_GPAXIS_LT, 0.25f);
+  ok = ok && dash >= 0 &&
+       studio_input_map_rebind_key(&m, dash, SDL_SCANCODE_SPACE, false) &&
+       m.items[studio_input_map_find(&m, "Jump")].key_primary == 0U &&
+       studio_input_map_rebind_key(&m, studio_input_map_find(&m, "Jump"),
+                                   SDL_SCANCODE_SPACE, false);
+
+  /* 2. Key + gamepad button + axis deadzone & 2D vector normalization */
+  studio_input_map_begin_frame(&m);
+  studio_input_map_apply_key(&m, SDL_SCANCODE_D, true);
+  studio_input_map_apply_key(&m, SDL_SCANCODE_S, true);
+  const MtVec2 diag = studio_input_map_axis2d(&m, "MoveLeft", "MoveRight",
+                                              "MoveUp", "MoveDown");
+  ok = ok && studio_input_map_pressed(&m, "MoveRight") &&
+       fabsf(diag.x - 0.707106f) < 0.01f && fabsf(diag.y - 0.707106f) < 0.01f;
+
+  studio_input_map_begin_frame(&m);
+  studio_input_map_apply_gamepad_axis(&m, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0.15f);
+  ok = ok && studio_input_map_value(&m, "Dash") == 0.0f &&
+       !studio_input_map_held(&m, "Dash");
+  studio_input_map_apply_gamepad_axis(&m, SDL_GAMEPAD_AXIS_LEFT_TRIGGER,
+                                      0.625f);
+  ok = ok && fabsf(studio_input_map_value(&m, "Dash") - 0.5f) < 0.01f;
+  studio_input_map_apply_gamepad_button(&m, MT_PAD_SOUTH, true);
+  ok = ok && studio_input_map_pressed(&m, "Jump") &&
+       studio_input_map_held(&m, "Jump");
+
+  /* 3. Real MtInput fixed-step gamepad + keyboard parity */
+  ok = ok && studio_input_map_sync_mt_input(&m, 16666667ULL) && m.mt_input &&
+       mt_input_gamepad_connect(m.mt_input, 1U) == MT_SUCCESS &&
+       mt_input_push_gamepad(m.mt_input,
+                             (MtGamepadEvent){.time_ns = 1000000ULL,
+                                              .device_id = 1U,
+                                              .button = MT_PAD_SOUTH,
+                                              .down = true}) == MT_SUCCESS;
+  MtStep st = {0};
+  const int jump_idx = studio_input_map_find(&m, "Jump");
+  ok = ok && mt_input_step(m.mt_input, 16666667ULL, &st) && jump_idx >= 0 &&
+       st.actions[jump_idx].held && st.actions[jump_idx].presses == 1U;
+
+  /* 4. Atomic .input save, reload, and v2 future-version rejection */
+  const char *tmp_scene = "/tmp/mathot_input_test.mtscene";
+  char f_ok[256], f_bad[256];
+  SDL_snprintf(f_ok, sizeof f_ok, "%s.input", tmp_scene);
+  SDL_snprintf(f_bad, sizeof f_bad, "%s.bad.input", tmp_scene);
+  StudioInputMap reloaded;
+  studio_input_map_init(&reloaded);
+  ok = ok && studio_input_map_save(&m, tmp_scene) &&
+       studio_input_map_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.count == m.count &&
+       studio_input_map_find(&reloaded, "Dash") >= 0 &&
+       fabsf(reloaded.items[studio_input_map_find(&reloaded, "Dash")].deadzone -
+             0.25f) < 1e-3f;
+  FILE *bf = fopen(f_bad, "wb");
+  if (bf) {
+    fputs("mathot-input-v2\ncount=0\n", bf);
+    fclose(bf);
+  }
+  StudioInputMap bad;
+  studio_input_map_init(&bad);
+  ok = ok &&
+       studio_input_map_load(&bad, "/tmp/mathot_input_test.mtscene.bad") == -1;
+  studio_input_map_free(&bad);
+  studio_input_map_free(&reloaded);
+  studio_input_map_free(&m);
+  (void)SDL_RemovePath(f_ok);
+  (void)SDL_RemovePath(f_bad);
+  if (ok)
+    puts("STUDIO_INPUT_ACTIONS_OK actions=9 deadzone=1 mt_input=1 "
+         "save_reload=1 bad_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -748,10 +830,10 @@ bool studio_foundation_test(void) {
          s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
          check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
          check_tilemap_editor() && check_animation_timeline() &&
-         check_lighting_and_shaders();
+         check_lighting_and_shaders() && check_input_actions();
   }
   studio_edit_free(s);
-  mt_editor_scene_free(&s->app.scene);
+  studio_runtime_shutdown(s);
   SDL_free(s->tree_workspace);
   SDL_free(s->multi_sel);
   SDL_free(s->tree_collapsed);
