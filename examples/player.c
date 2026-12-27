@@ -108,6 +108,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
     studio_reload_assets(&s);
     if (studio_anim_bank_load(&s.timeline, &s.anim_bank, scene_file) < 0 ||
+        studio_physics_bank_load(&s.physics_bank, scene_file) < 0 ||
         studio_fx_load(&s.fx, scene_file) < 0 ||
         studio_tiles_load(&s.tiles, scene_file) == -1 ||
         studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,

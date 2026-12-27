@@ -948,15 +948,137 @@ void editor_activate(Studio *s, Hit h) {
     }
     break;
   case INSPECTOR_CARD:
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 5) {
       s->inspector_collapsed[i] = !s->inspector_collapsed[i];
-      static const char *const kCards[4] = {"Transform", "Sprite", "Animation",
-                                            "Rules"};
+      static const char *const kCards[5] = {"Transform", "Sprite", "Animation",
+                                            "Rules", "Physics"};
       char msg[64];
       SDL_snprintf(msg, sizeof(msg), "%s card %s.", kCards[i],
                    s->inspector_collapsed[i] ? "collapsed" : "expanded");
       studio_status(s, msg);
     }
+    break;
+  case PHYSICS_SHAPE:
+    if (!a->playing && editor_selection(s)) {
+      MtEditorNode *sel = editor_selection(s);
+      if (i == STUDIO_COLLIDER_NONE) {
+        if (studio_physics_bank_remove(&s->physics_bank, sel->id)) {
+          editor_record(s);
+          studio_status(s, "Collider removed.");
+        }
+      } else if (i == STUDIO_COLLIDER_BOX || i == STUDIO_COLLIDER_CIRCLE) {
+        StudioCollider *c = studio_physics_bank_get_or_add(
+            &s->physics_bank, sel->id, sel->transform.scale);
+        if (c) {
+          c->shape = (StudioColliderShape)i;
+          s->show_colliders = true;
+          editor_record(s);
+          studio_status(s, i == STUDIO_COLLIDER_BOX
+                               ? "Box collider enabled."
+                               : "Circle collider enabled.");
+        }
+      }
+    }
+    break;
+  case PHYSICS_BODY:
+    if (!a->playing && editor_selection(s) && i >= STUDIO_BODY_STATIC &&
+        i <= STUDIO_BODY_KINEMATIC) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        c->body_type = (StudioBodyType)i;
+        editor_record(s);
+        studio_status(s, i == STUDIO_BODY_STATIC    ? "Body set to Static."
+                         : i == STUDIO_BODY_DYNAMIC ? "Body set to Dynamic."
+                                                    : "Body set to Kinematic.");
+      }
+    }
+    break;
+  case PHYSICS_TRIGGER:
+    if (!a->playing && editor_selection(s)) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        c->is_trigger = !c->is_trigger;
+        editor_record(s);
+        studio_status(s, c->is_trigger ? "Collider set to Trigger."
+                                       : "Collider set to Solid.");
+      }
+    }
+    break;
+  case PHYSICS_LAYER:
+    if (!a->playing && editor_selection(s)) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        int cur = 0;
+        for (int bit = 0; bit < 4; ++bit) {
+          if (c->layer & (1U << bit)) {
+            cur = bit;
+            break;
+          }
+        }
+        const int next = (cur + 1) % 4;
+        c->layer = 1U << next;
+        editor_record(s);
+        char msg[48];
+        SDL_snprintf(msg, sizeof(msg), "Collision layer set to %d.", next + 1);
+        studio_status(s, msg);
+      }
+    }
+    break;
+  case PHYSICS_MASK:
+    if (!a->playing && editor_selection(s)) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        if ((c->mask & 0xFU) == 0xFU)
+          c->mask = 1U;
+        else if (c->mask == 1U)
+          c->mask = 2U;
+        else if (c->mask == 2U)
+          c->mask = 4U;
+        else if (c->mask == 4U)
+          c->mask = 8U;
+        else
+          c->mask = 0xFFFFU;
+        editor_record(s);
+        studio_status(s, (c->mask & 0xFU) == 0xFU
+                             ? "Collision mask set to All."
+                             : "Collision mask filtered to single layer.");
+      }
+    }
+    break;
+  case PHYSICS_PROP:
+    if (!a->playing && editor_selection(s) && i >= 0 && i <= 5) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        s->picking_parent = false;
+        s->field = 10 + i;
+        s->dragged_field = false;
+        s->start_x = s->mouse.x;
+        if (i == 0)
+          s->start_value =
+              c->shape == STUDIO_COLLIDER_CIRCLE ? c->radius : c->size.x;
+        else if (i == 1)
+          s->start_value = c->size.y;
+        else if (i == 2)
+          s->start_value = c->offset.x;
+        else if (i == 3)
+          s->start_value = c->offset.y;
+        else if (i == 4)
+          s->start_value = c->gravity_scale;
+        else
+          s->start_value = c->restitution;
+        studio_status(s, "Drag horizontally to adjust physics value.");
+      }
+    }
+    break;
+  case PHYSICS_OVERLAY:
+    s->show_colliders = !s->show_colliders;
+    studio_status(s, s->show_colliders ? "Collider overlay shown."
+                                       : "Collider overlay hidden.");
     break;
   case INSPECTOR_SCROLL:
     s->inspector_scroll = SDL_clamp(s->inspector_scroll + (float)i * 48.0f,
@@ -1192,6 +1314,20 @@ void editor_press(Studio *s) {
     }
     return;
   }
+  if (!s->app.playing) {
+    const int ch = studio_collider_hit_handle(s, &s->app.scene, s->mouse);
+    if (ch > 0 && editor_selection(s)) {
+      const StudioCollider *c = studio_physics_bank_find_const(
+          &s->physics_bank, editor_selection(s)->id);
+      MtVec2 origin_w = {0};
+      if (c && studio_gizmo_screen_to_world(s, s->mouse, &origin_w)) {
+        s->collider_drag_handle = ch;
+        s->collider_drag_origin = origin_w;
+        s->collider_drag_start = *c;
+        return;
+      }
+    }
+  }
   if (!s->app.playing && !s->hide_gizmo) {
     const StudioGizmoHandle gh = studio_gizmo_hit(s, s->mouse);
     if (gh != STUDIO_GIZMO_HANDLE_NONE) {
@@ -1268,8 +1404,44 @@ void editor_move(Studio *s, MtVec2 delta) {
   }
   if (a->playing)
     return;
+  if (s->collider_drag_handle > 0) {
+    const bool snap =
+        a->grid_snap || ((SDL_GetModState() & SDL_KMOD_CTRL) != 0);
+    studio_collider_drag_update(s, &a->scene, s->mouse, snap);
+    return;
+  }
   if (s->gizmo.active) {
     studio_gizmo_update(s, s->mouse);
+    return;
+  }
+  if (s->field >= 10 && s->field <= 15 && n) {
+    StudioCollider *c = studio_physics_bank_find(&s->physics_bank, n->id);
+    if (!c)
+      return;
+    if (!s->dragged_field && fabsf(s->mouse.x - s->start_x) >= 3.0f)
+      s->dragged_field = true;
+    if (!s->dragged_field)
+      return;
+    float speed = (s->field == 15) ? 0.005f : 0.02f;
+    if (SDL_GetModState() & SDL_KMOD_SHIFT)
+      speed *= 0.1f;
+    const float nv = s->start_value + (s->mouse.x - s->start_x) * speed;
+    if (s->field == 10) {
+      if (c->shape == STUDIO_COLLIDER_CIRCLE)
+        c->radius = fmaxf(0.1f, nv);
+      else
+        c->size.x = fmaxf(0.1f, nv);
+    } else if (s->field == 11) {
+      c->size.y = fmaxf(0.1f, nv);
+    } else if (s->field == 12) {
+      c->offset.x = nv;
+    } else if (s->field == 13) {
+      c->offset.y = nv;
+    } else if (s->field == 14) {
+      c->gravity_scale = SDL_clamp(nv, -10.0f, 10.0f);
+    } else if (s->field == 15) {
+      c->restitution = SDL_clamp(nv, 0.0f, 1.0f);
+    }
     return;
   }
   if (s->field >= 0 && n) {
@@ -1338,6 +1510,22 @@ void editor_move(Studio *s, MtVec2 delta) {
 }
 
 void editor_release(Studio *s) {
+  if (s->collider_drag_handle > 0) {
+    s->collider_drag_handle = 0;
+    editor_record(s);
+    studio_status(s, "Collider updated.");
+    return;
+  }
+  if (s->field >= 10 && s->field <= 15) {
+    const bool dragged = s->dragged_field;
+    s->field = -1;
+    s->dragged_field = false;
+    if (dragged) {
+      editor_record(s);
+      studio_status(s, "Physics property updated.");
+    }
+    return;
+  }
   if (s->gizmo.active) {
     (void)studio_gizmo_end(s);
     studio_gizmo_update_hover(s);

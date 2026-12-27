@@ -8,14 +8,15 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
-**27 Aralık 2026.** Profesyonel arayüz ve tasarım kalitesi aşaması tamamlandı:
-Outliner ve Content Drawer arama kutularına vektör büyüteç ikonu, Content Drawer
-ve Console gezinme düğmelerine ASCII `<`/`>` yerine vektör `ARROW_LEFT`/`ARROW_RIGHT`
-ikonları, Outliner satırlarına çerçeveli küçük önizleme ile hover geri bildirimi,
-dar ekranda Inspector `Transform` etiket boşluğu düzeltmesi, yüzer tuval kapsülüne
-kenarlıklı Obsidian Dark cam çerçeve ve kamera etiketi güvenli üst boşluğu eklendi;
-iki referans PNG (`1360x824`, `960x660`) görsel incelemeyle güncellendi.
-Sıradaki ürün aşaması: **Görsel collider ve fizik editörü**.
+**27 Aralık 2026.** Görsel collider ve fizik editörü aşaması tamamlandı:
+dinamik kapasiteli `StudioPhysicsBank` (kutu/daire collider, Static/Dynamic/Kinematic
+gövde, Trigger, katman/maske, ofset, yerçekimi, sürtünme ve sekme), atomik `.physics`
+yan dosya kalıcılığı (gelecek sürüm reddi ve geri alma koruması dahil), tuvalde
+görsel collider çizimi ile sürüklenebilir 4 yönlü boyutlandırma tutamaçları,
+Inspector `Physics` kartı ve `mathot-editor`/`mathot-player` ortak deterministik 2D
+fizik çözücüsü eklendi (`STUDIO_PHYSICS_OK`). İki referans PNG (`1360x824`,
+`960x660`) görsel incelemeyle güncellendi.
+Sıradaki ürün aşaması: **Prefab ve çoklu sahne sistemi**.
 
 ## Temel mimari · 27 Aralık 2026 · Yerel çalışma ağacı
 

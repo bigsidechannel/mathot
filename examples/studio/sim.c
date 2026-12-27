@@ -1167,6 +1167,10 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
     studio_anim_bank_clear(&s->anim_bank);
   }
   studio_anim_runtime_start(s);
+  studio_physics_bank_clear(&s->physics_bank);
+  if (studio_physics_bank_load(&s->physics_bank, target) < 0)
+    studio_physics_bank_clear(&s->physics_bank);
+  studio_physics_runtime_start(s);
   (void)studio_fx_load(&s->fx, target);
   if (studio_tiles_load(&s->tiles, target) == -1)
     SDL_memset(&s->tiles, 0, sizeof(s->tiles));
@@ -1243,25 +1247,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           sim_find_node_by_id(&s->app.preview.runtime, r->target_id);
       if (!src || !dst)
         continue;
-      const MtAabb2 a = {.min = {src->transform.translation.x -
-                                     fabsf(src->transform.scale.x) * 0.5f,
-                                 src->transform.translation.y -
-                                     fabsf(src->transform.scale.y) * 0.5f},
-                         .max = {src->transform.translation.x +
-                                     fabsf(src->transform.scale.x) * 0.5f,
-                                 src->transform.translation.y +
-                                     fabsf(src->transform.scale.y) * 0.5f}};
-      const MtAabb2 b = {.min = {dst->transform.translation.x -
-                                     fabsf(dst->transform.scale.x) * 0.5f,
-                                 dst->transform.translation.y -
-                                     fabsf(dst->transform.scale.y) * 0.5f},
-                         .max = {dst->transform.translation.x +
-                                     fabsf(dst->transform.scale.x) * 0.5f,
-                                 dst->transform.translation.y +
-                                     fabsf(dst->transform.scale.y) * 0.5f}};
-      MtHit2 hit = {0};
-      const bool touching =
-          mt_collide_aabb2(a, b, &hit) == MT_SUCCESS && hit.hit;
+      const bool touching = studio_physics_nodes_overlap(s, src, dst);
       if (touching && !r->contact_latch) {
         r->contact_latch = true;
         --budget;
@@ -1336,10 +1322,543 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   }
 }
 
+StudioCollider studio_physics_collider_defaults(uint64_t node_id,
+                                                MtVec2 scale) {
+  const float sx = fmaxf(0.1f, fabsf(scale.x));
+  const float sy = fmaxf(0.1f, fabsf(scale.y));
+  return (StudioCollider){
+      .node_id = node_id,
+      .shape = STUDIO_COLLIDER_BOX,
+      .body_type = STUDIO_BODY_STATIC,
+      .is_trigger = false,
+      .offset = {0.0f, 0.0f},
+      .size = {sx, sy},
+      .radius = fmaxf(0.1f, fminf(sx, sy) * 0.5f),
+      .gravity_scale = 1.0f,
+      .friction = 0.2f,
+      .restitution = 0.0f,
+      .layer = 1U,
+      .mask = 0xFFFFU,
+  };
+}
+
+void studio_physics_bank_clear(StudioPhysicsBank *bank) {
+  if (!bank)
+    return;
+  bank->count = 0;
+}
+
+void studio_physics_bank_free(StudioPhysicsBank *bank) {
+  if (!bank)
+    return;
+  SDL_free(bank->items);
+  bank->items = NULL;
+  bank->count = 0;
+  bank->capacity = 0;
+}
+
+static bool physics_bank_reserve(StudioPhysicsBank *bank, int need) {
+  if (!bank || need < 0)
+    return false;
+  if (need <= bank->capacity)
+    return true;
+  int cap = bank->capacity > 0 ? bank->capacity : 8;
+  while (cap < need) {
+    if (cap > INT_MAX / 2) {
+      cap = need;
+      break;
+    }
+    cap *= 2;
+  }
+  StudioCollider *next =
+      SDL_realloc(bank->items, (size_t)cap * sizeof(StudioCollider));
+  if (!next)
+    return false;
+  bank->items = next;
+  bank->capacity = cap;
+  return true;
+}
+
+bool studio_physics_bank_copy(StudioPhysicsBank *dst,
+                              const StudioPhysicsBank *src) {
+  if (!dst)
+    return false;
+  if (!src || src->count <= 0) {
+    dst->count = 0;
+    return true;
+  }
+  if (!physics_bank_reserve(dst, src->count))
+    return false;
+  SDL_memcpy(dst->items, src->items,
+             (size_t)src->count * sizeof(StudioCollider));
+  dst->count = src->count;
+  return true;
+}
+
+void studio_physics_bank_move(StudioPhysicsBank *dst, StudioPhysicsBank *src) {
+  if (!dst || !src || dst == src)
+    return;
+  studio_physics_bank_free(dst);
+  *dst = *src;
+  *src = (StudioPhysicsBank){0};
+}
+
+StudioCollider *studio_physics_bank_find(StudioPhysicsBank *bank,
+                                         uint64_t node_id) {
+  if (!bank || node_id == 0)
+    return NULL;
+  for (int i = 0; i < bank->count; ++i) {
+    if (bank->items[i].node_id == node_id)
+      return &bank->items[i];
+  }
+  return NULL;
+}
+
+const StudioCollider *
+studio_physics_bank_find_const(const StudioPhysicsBank *bank,
+                               uint64_t node_id) {
+  if (!bank || node_id == 0)
+    return NULL;
+  for (int i = 0; i < bank->count; ++i) {
+    if (bank->items[i].node_id == node_id)
+      return &bank->items[i];
+  }
+  return NULL;
+}
+
+StudioCollider *studio_physics_bank_get_or_add(StudioPhysicsBank *bank,
+                                               uint64_t node_id, MtVec2 scale) {
+  if (!bank || node_id == 0)
+    return NULL;
+  StudioCollider *existing = studio_physics_bank_find(bank, node_id);
+  if (existing)
+    return existing;
+  if (!physics_bank_reserve(bank, bank->count + 1))
+    return NULL;
+  StudioCollider *out = &bank->items[bank->count++];
+  *out = studio_physics_collider_defaults(node_id, scale);
+  return out;
+}
+
+bool studio_physics_bank_remove(StudioPhysicsBank *bank, uint64_t node_id) {
+  if (!bank || node_id == 0)
+    return false;
+  for (int i = 0; i < bank->count; ++i) {
+    if (bank->items[i].node_id == node_id) {
+      if (i + 1 < bank->count)
+        SDL_memmove(&bank->items[i], &bank->items[i + 1],
+                    (size_t)(bank->count - i - 1) * sizeof(StudioCollider));
+      --bank->count;
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool collider_valid(const StudioCollider *c) {
+  if (!c || c->node_id == 0)
+    return false;
+  if (c->shape < STUDIO_COLLIDER_NONE || c->shape > STUDIO_COLLIDER_CIRCLE)
+    return false;
+  if (c->body_type < STUDIO_BODY_STATIC || c->body_type > STUDIO_BODY_KINEMATIC)
+    return false;
+  if (!isfinite(c->offset.x) || !isfinite(c->offset.y) ||
+      !isfinite(c->size.x) || !isfinite(c->size.y) || !isfinite(c->radius) ||
+      !isfinite(c->gravity_scale) || !isfinite(c->friction) ||
+      !isfinite(c->restitution))
+    return false;
+  if (c->size.x <= 0.0f || c->size.y <= 0.0f || c->radius <= 0.0f)
+    return false;
+  if (c->friction < 0.0f || c->friction > 1.0f || c->restitution < 0.0f ||
+      c->restitution > 1.0f)
+    return false;
+  return true;
+}
+
+int studio_physics_bank_load(StudioPhysicsBank *bank, const char *scene_path) {
+  if (!bank || !scene_path || !scene_path[0])
+    return -1;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof(path), "%s.physics", scene_path) >=
+      (int)sizeof(path))
+    return -1;
+  FILE *fp = fopen(path, "r");
+  if (!fp)
+    return errno == ENOENT ? 0 : -1;
+
+  char line[512];
+  if (!fgets(line, sizeof(line), fp) ||
+      SDL_strncmp(line, "mathot-physics-v1", 17) != 0 ||
+      (line[17] != '\n' && line[17] != '\r' && line[17] != '\0')) {
+    fclose(fp);
+    return -1;
+  }
+
+  StudioPhysicsBank tmp = {0};
+  bool ok = true;
+  while (ok && fgets(line, sizeof(line), fp)) {
+    char *nl = line + SDL_strlen(line);
+    while (nl > line && (nl[-1] == '\n' || nl[-1] == '\r'))
+      *--nl = '\0';
+    if (!line[0])
+      continue;
+    if (SDL_strncmp(line, "collider|", 9) == 0) {
+      unsigned long long nid = 0;
+      int shape = 0, body = 0, trig = 0;
+      float ox = 0.0f, oy = 0.0f, sx = 1.0f, sy = 1.0f, rad = 0.5f;
+      float grav = 1.0f, fric = 0.2f, rest = 0.0f;
+      unsigned int layer = 1U, mask = 0xFFFFU;
+      if (sscanf(line + 9, "%llu|%d|%d|%d|%f|%f|%f|%f|%f|%f|%f|%f|%u|%u", &nid,
+                 &shape, &body, &trig, &ox, &oy, &sx, &sy, &rad, &grav, &fric,
+                 &rest, &layer, &mask) != 14) {
+        ok = false;
+        break;
+      }
+      StudioCollider item = {
+          .node_id = (uint64_t)nid,
+          .shape = (StudioColliderShape)shape,
+          .body_type = (StudioBodyType)body,
+          .is_trigger = trig != 0,
+          .offset = {ox, oy},
+          .size = {sx, sy},
+          .radius = rad,
+          .gravity_scale = grav,
+          .friction = fric,
+          .restitution = rest,
+          .layer = (uint32_t)layer,
+          .mask = (uint32_t)mask,
+      };
+      if (!collider_valid(&item)) {
+        ok = false;
+        break;
+      }
+      if (item.shape == STUDIO_COLLIDER_NONE)
+        continue;
+      if (!physics_bank_reserve(&tmp, tmp.count + 1)) {
+        ok = false;
+        break;
+      }
+      StudioCollider *existing = studio_physics_bank_find(&tmp, item.node_id);
+      if (existing)
+        *existing = item;
+      else
+        tmp.items[tmp.count++] = item;
+    } else {
+      ok = false;
+      break;
+    }
+  }
+  fclose(fp);
+  if (!ok) {
+    studio_physics_bank_free(&tmp);
+    return -1;
+  }
+  studio_physics_bank_move(bank, &tmp);
+  return 1;
+}
+
+static bool layers_match(const StudioCollider *a, const StudioCollider *b) {
+  const uint32_t la = a ? a->layer : 1U;
+  const uint32_t ma = a ? a->mask : 0xFFFFU;
+  const uint32_t lb = b ? b->layer : 1U;
+  const uint32_t mb = b ? b->mask : 0xFFFFU;
+  return ((la & mb) != 0U) && ((lb & ma) != 0U);
+}
+
+static MtAabb2 collider_aabb(const MtEditorNode *n, const StudioCollider *c) {
+  const MtVec2 pos = n->transform.translation;
+  if (c && c->shape == STUDIO_COLLIDER_BOX) {
+    const MtVec2 ctr = {pos.x + c->offset.x, pos.y + c->offset.y};
+    const MtVec2 half = {fmaxf(0.05f, c->size.x * 0.5f),
+                         fmaxf(0.05f, c->size.y * 0.5f)};
+    return (MtAabb2){.min = {ctr.x - half.x, ctr.y - half.y},
+                     .max = {ctr.x + half.x, ctr.y + half.y}};
+  }
+  const MtVec2 half = {fabsf(n->transform.scale.x) * 0.5f,
+                       fabsf(n->transform.scale.y) * 0.5f};
+  return (MtAabb2){.min = {pos.x - half.x, pos.y - half.y},
+                   .max = {pos.x + half.x, pos.y + half.y}};
+}
+
+static MtCircle2 collider_circle(const MtEditorNode *n,
+                                 const StudioCollider *c) {
+  const MtVec2 pos = n->transform.translation;
+  return (MtCircle2){
+      .center = {pos.x + c->offset.x, pos.y + c->offset.y},
+      .radius = fmaxf(0.05f, c->radius),
+  };
+}
+
+static bool collide_pair(const MtEditorNode *na, const StudioCollider *ca,
+                         const MtEditorNode *nb, const StudioCollider *cb,
+                         MtHit2 *out) {
+  const bool a_circ = ca && ca->shape == STUDIO_COLLIDER_CIRCLE;
+  const bool b_circ = cb && cb->shape == STUDIO_COLLIDER_CIRCLE;
+  MtHit2 hit = {0};
+  if (a_circ && b_circ) {
+    if (mt_collide_circle2(collider_circle(na, ca), collider_circle(nb, cb),
+                           &hit) != MT_SUCCESS)
+      return false;
+  } else if (!a_circ && !b_circ) {
+    if (mt_collide_aabb2(collider_aabb(na, ca), collider_aabb(nb, cb), &hit) !=
+        MT_SUCCESS)
+      return false;
+  } else if (!a_circ && b_circ) {
+    if (mt_collide_aabb2_circle2(collider_aabb(na, ca), collider_circle(nb, cb),
+                                 &hit) != MT_SUCCESS)
+      return false;
+  } else {
+    if (mt_collide_aabb2_circle2(collider_aabb(nb, cb), collider_circle(na, ca),
+                                 &hit) != MT_SUCCESS)
+      return false;
+    hit.normal.x = -hit.normal.x;
+    hit.normal.y = -hit.normal.y;
+  }
+  if (out)
+    *out = hit;
+  return hit.hit;
+}
+
+bool studio_physics_nodes_overlap(const Studio *s, const MtEditorNode *a,
+                                  const MtEditorNode *b) {
+  if (!s || !a || !b)
+    return false;
+  const StudioCollider *ca =
+      studio_physics_bank_find_const(&s->physics_bank, a->id);
+  const StudioCollider *cb =
+      studio_physics_bank_find_const(&s->physics_bank, b->id);
+  if (ca && ca->shape == STUDIO_COLLIDER_NONE)
+    ca = NULL;
+  if (cb && cb->shape == STUDIO_COLLIDER_NONE)
+    cb = NULL;
+  if ((ca || cb) && !layers_match(ca, cb))
+    return false;
+  return collide_pair(a, ca, b, cb, NULL);
+}
+
+void studio_physics_runtime_free(Studio *s) {
+  if (!s)
+    return;
+  SDL_free(s->physics_runtime);
+  s->physics_runtime = NULL;
+  s->physics_runtime_count = 0;
+  s->physics_runtime_capacity = 0;
+}
+
+void studio_physics_runtime_stop(Studio *s) {
+  if (!s)
+    return;
+  s->physics_runtime_count = 0;
+}
+
+void studio_physics_runtime_start(Studio *s) {
+  if (!s)
+    return;
+  s->physics_runtime_count = 0;
+  const int n = s->physics_bank.count;
+  if (n <= 0)
+    return;
+  if (n > s->physics_runtime_capacity) {
+    StudioPhysicsRuntime *next = SDL_realloc(
+        s->physics_runtime, (size_t)n * sizeof(StudioPhysicsRuntime));
+    if (!next)
+      return;
+    s->physics_runtime = next;
+    s->physics_runtime_capacity = n;
+  }
+  for (int i = 0; i < n; ++i) {
+    s->physics_runtime[i] = (StudioPhysicsRuntime){
+        .node_id = s->physics_bank.items[i].node_id,
+        .velocity = {0.0f, 0.0f},
+        .grounded = false,
+        .hit_last_step = false,
+    };
+  }
+  s->physics_runtime_count = n;
+}
+
+static StudioPhysicsRuntime *physics_rt_find(Studio *s, uint64_t node_id) {
+  for (int i = 0; i < s->physics_runtime_count; ++i) {
+    if (s->physics_runtime[i].node_id == node_id)
+      return &s->physics_runtime[i];
+  }
+  return NULL;
+}
+
+static void resolve_tilemap_body(const MtEditorApp *a, MtEditorNode *n,
+                                 const StudioCollider *c,
+                                 StudioPhysicsRuntime *rt) {
+  static const uint32_t dummy_tiles[MT_EDITOR_TILE_CELLS] = {0};
+  const MtTilemap2 map = {
+      .tiles = dummy_tiles,
+      .columns = MT_EDITOR_TILE_COLS,
+      .rows = MT_EDITOR_TILE_ROWS,
+      .origin = {-(float)MT_EDITOR_TILE_COLS * 0.5f,
+                 -(float)MT_EDITOR_TILE_ROWS * 0.5f},
+      .tile_size = {1.0f, 1.0f},
+  };
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    if (a->tiles[i] != 2)
+      continue;
+    MtAabb2 cell = {0};
+    MtHit2 hit = {0};
+    const MtTileCoord coord = {.column = i % MT_EDITOR_TILE_COLS,
+                               .row = i / MT_EDITOR_TILE_COLS};
+    if (mt_tilemap_cell_bounds(map, coord, &cell) != MT_SUCCESS)
+      continue;
+    bool collided = false;
+    if (c->shape == STUDIO_COLLIDER_CIRCLE) {
+      if (mt_collide_aabb2_circle2(cell, collider_circle(n, c), &hit) ==
+              MT_SUCCESS &&
+          hit.hit) {
+        hit.normal.x = -hit.normal.x;
+        hit.normal.y = -hit.normal.y;
+        collided = true;
+      }
+    } else {
+      if (mt_collide_aabb2(collider_aabb(n, c), cell, &hit) == MT_SUCCESS &&
+          hit.hit)
+        collided = true;
+    }
+    if (!collided || hit.depth <= 0.0f)
+      continue;
+    n->transform.translation.x += hit.normal.x * hit.depth;
+    n->transform.translation.y += hit.normal.y * hit.depth;
+    rt->hit_last_step = true;
+    const float vn =
+        rt->velocity.x * hit.normal.x + rt->velocity.y * hit.normal.y;
+    if (vn < 0.0f) {
+      const float bounce = 1.0f + c->restitution;
+      rt->velocity.x -= bounce * vn * hit.normal.x;
+      rt->velocity.y -= bounce * vn * hit.normal.y;
+    }
+    if (hit.normal.y > 0.5f) {
+      rt->grounded = true;
+      rt->velocity.x *= fmaxf(0.0f, 1.0f - c->friction * 0.25f);
+    }
+  }
+}
+
+void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
+  if (!s || !s->app.playing || s->physics_bank.count <= 0)
+    return;
+  const float dt = (float)((double)step_ns * 1e-9);
+  if (dt <= 0.0f)
+    return;
+  MtEditorScene *scene = &s->app.preview.runtime;
+
+  /* 1. Dinamik gövdeleri yerçekimi ve hızla ilerlet. */
+  for (int i = 0; i < s->physics_bank.count; ++i) {
+    const StudioCollider *c = &s->physics_bank.items[i];
+    if (c->shape == STUDIO_COLLIDER_NONE || c->body_type != STUDIO_BODY_DYNAMIC)
+      continue;
+    MtEditorNode *n = sim_find_node_by_id(scene, c->node_id);
+    StudioPhysicsRuntime *rt = physics_rt_find(s, c->node_id);
+    if (!n || !rt)
+      continue;
+    rt->grounded = false;
+    rt->hit_last_step = false;
+    rt->velocity.y -= 9.8f * c->gravity_scale * dt;
+    const float damp = fmaxf(0.0f, 1.0f - c->friction * 0.05f * dt);
+    rt->velocity.x *= damp;
+    n->transform.translation.x += rt->velocity.x * dt;
+    n->transform.translation.y += rt->velocity.y * dt;
+    if (!c->is_trigger)
+      resolve_tilemap_body(&s->app, n, c, rt);
+  }
+
+  /* 2. Katı collider çiftlerini deterministik sırada çöz. */
+  for (int i = 0; i < s->physics_bank.count; ++i) {
+    const StudioCollider *ca = &s->physics_bank.items[i];
+    if (ca->shape == STUDIO_COLLIDER_NONE || ca->is_trigger)
+      continue;
+    MtEditorNode *na = sim_find_node_by_id(scene, ca->node_id);
+    if (!na)
+      continue;
+    for (int j = i + 1; j < s->physics_bank.count; ++j) {
+      const StudioCollider *cb = &s->physics_bank.items[j];
+      if (cb->shape == STUDIO_COLLIDER_NONE || cb->is_trigger)
+        continue;
+      if (ca->body_type != STUDIO_BODY_DYNAMIC &&
+          cb->body_type != STUDIO_BODY_DYNAMIC)
+        continue;
+      if (!layers_match(ca, cb))
+        continue;
+      MtEditorNode *nb = sim_find_node_by_id(scene, cb->node_id);
+      if (!nb)
+        continue;
+      MtHit2 hit = {0};
+      if (!collide_pair(na, ca, nb, cb, &hit) || hit.depth <= 0.0f)
+        continue;
+      StudioPhysicsRuntime *ra = physics_rt_find(s, ca->node_id);
+      StudioPhysicsRuntime *rb = physics_rt_find(s, cb->node_id);
+      const bool a_dyn = ca->body_type == STUDIO_BODY_DYNAMIC && ra != NULL;
+      const bool b_dyn = cb->body_type == STUDIO_BODY_DYNAMIC && rb != NULL;
+      const float rest = fmaxf(ca->restitution, cb->restitution);
+      const float fric = fmaxf(ca->friction, cb->friction);
+      if (a_dyn && b_dyn) {
+        const float half = hit.depth * 0.5f;
+        na->transform.translation.x += hit.normal.x * half;
+        na->transform.translation.y += hit.normal.y * half;
+        nb->transform.translation.x -= hit.normal.x * half;
+        nb->transform.translation.y -= hit.normal.y * half;
+        ra->hit_last_step = true;
+        rb->hit_last_step = true;
+        const float rvx = ra->velocity.x - rb->velocity.x;
+        const float rvy = ra->velocity.y - rb->velocity.y;
+        const float vn = rvx * hit.normal.x + rvy * hit.normal.y;
+        if (vn < 0.0f) {
+          const float imp = -(1.0f + rest) * vn * 0.5f;
+          ra->velocity.x += imp * hit.normal.x;
+          ra->velocity.y += imp * hit.normal.y;
+          rb->velocity.x -= imp * hit.normal.x;
+          rb->velocity.y -= imp * hit.normal.y;
+        }
+        if (hit.normal.y > 0.5f)
+          ra->grounded = true;
+        if (hit.normal.y < -0.5f)
+          rb->grounded = true;
+      } else if (a_dyn) {
+        na->transform.translation.x += hit.normal.x * hit.depth;
+        na->transform.translation.y += hit.normal.y * hit.depth;
+        ra->hit_last_step = true;
+        const float vn =
+            ra->velocity.x * hit.normal.x + ra->velocity.y * hit.normal.y;
+        if (vn < 0.0f) {
+          const float bounce = 1.0f + rest;
+          ra->velocity.x -= bounce * vn * hit.normal.x;
+          ra->velocity.y -= bounce * vn * hit.normal.y;
+        }
+        if (hit.normal.y > 0.5f) {
+          ra->grounded = true;
+          ra->velocity.x *= fmaxf(0.0f, 1.0f - fric * 0.25f);
+        }
+      } else if (b_dyn) {
+        nb->transform.translation.x -= hit.normal.x * hit.depth;
+        nb->transform.translation.y -= hit.normal.y * hit.depth;
+        rb->hit_last_step = true;
+        const float nx = -hit.normal.x;
+        const float ny = -hit.normal.y;
+        const float vn = rb->velocity.x * nx + rb->velocity.y * ny;
+        if (vn < 0.0f) {
+          const float bounce = 1.0f + rest;
+          rb->velocity.x -= bounce * vn * nx;
+          rb->velocity.y -= bounce * vn * ny;
+        }
+        if (ny > 0.5f) {
+          rb->grounded = true;
+          rb->velocity.x *= fmaxf(0.0f, 1.0f - fric * 0.25f);
+        }
+      }
+    }
+  }
+}
+
 bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   if (!studio_sim_step(&s->app, step_ns, dx, dy))
     return false;
   studio_anim_runtime_step(s, step_ns);
+  studio_physics_runtime_step(s, step_ns);
   studio_step_rules(s, step_ns, dx, dy);
   return true;
 }
@@ -1392,6 +1911,7 @@ bool studio_runtime_start_play(Studio *s) {
       s->app.rules[i].elapsed_ns = 0;
   }
   studio_anim_runtime_start(s);
+  studio_physics_runtime_start(s);
   return true;
 }
 
@@ -1402,5 +1922,7 @@ void studio_runtime_shutdown(Studio *s) {
     mt_editor_preview_stop(&s->app.preview);
     s->app.playing = false;
   }
+  studio_physics_runtime_free(s);
+  studio_physics_bank_free(&s->physics_bank);
   mt_editor_scene_free(&s->app.scene);
 }

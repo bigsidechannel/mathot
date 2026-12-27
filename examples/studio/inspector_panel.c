@@ -30,6 +30,26 @@ static float inspector_card_height(const Studio *s, int card,
     }
     return h;
   }
+  case 4: { /* Physics */
+    const MtEditorScene *sc =
+        s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+    const StudioCollider *col =
+        s->app.selected < sc->count
+            ? studio_physics_bank_find_const(&s->physics_bank,
+                                             sc->nodes[s->app.selected].id)
+            : NULL;
+    const bool has_col = col && col->shape != STUDIO_COLLIDER_NONE;
+    float h = hdr + 6.0f + 24.0f + 6.0f; /* Shape row */
+    if (has_col) {
+      h += 29.0f; /* Body row */
+      h += 29.0f; /* Trigger + Layer + Mask row */
+      h += 29.0f; /* Size / Radius row */
+      h += 29.0f; /* Offset row */
+      if (col->body_type == STUDIO_BODY_DYNAMIC)
+        h += 29.0f; /* Gravity + Bounce row */
+    }
+    return h;
+  }
   default:
     return hdr;
   }
@@ -40,7 +60,7 @@ static float inspector_total_height(const Studio *s, bool is_prefab_inst,
   float h = 6.0f + 26.0f + 5.0f + 24.0f + 5.0f + 24.0f + 6.0f;
   if (show_align)
     h += 56.0f + 6.0f;
-  for (int c = 0; c < 4; ++c)
+  for (int c = 0; c < 5; ++c)
     h += inspector_card_height(s, c, is_prefab_inst) + 6.0f;
   return h + 4.0f;
 }
@@ -541,6 +561,228 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
             studio_ui_button(
                 s, studio_ui_area(ix + lw + 4.0f, ry, iw - lw - 4.0f, 24.0f),
                 PREFAB_DETACH, 0, -1, "Detach", false);
+          }
+        }
+      }
+    }
+    cur_y += ch + 6.0f;
+  }
+
+  /* Kart 4: Physics & Collider */
+  {
+    const bool open = !s->inspector_collapsed[4];
+    const StudioCollider *col =
+        studio_physics_bank_find_const(&s->physics_bank, n->id);
+    const StudioColliderShape shape = col ? col->shape : STUDIO_COLLIDER_NONE;
+    const bool has_col = shape != STUDIO_COLLIDER_NONE;
+    const char *pbadge = shape == STUDIO_COLLIDER_BOX      ? "Box"
+                         : shape == STUDIO_COLLIDER_CIRCLE ? "Circle"
+                                                           : "None";
+    const uint32_t pbadge_col = !has_col          ? th->text_muted
+                                : col->is_trigger ? th->pause
+                                                  : th->play;
+    const float ch = inspector_card_height(s, 4, is_prefab_inst);
+    const MtRect cr = studio_ui_area(x, cur_y, w, ch);
+    if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+      studio_ui_box(
+          s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
+          th->separator);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
+      inspector_card_header(s, cr, 4, 11, "Physics", pbadge, pbadge_col, open);
+    if (open) {
+      const float ix = x + 8.0f;
+      const float iw = w - 16.0f;
+      float py = cur_y + 30.0f;
+      /* Satır 1: Shape (None / Box / Circle) */
+      if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+        const float b1 = floorf((iw - 8.0f) * 0.34f);
+        const float b2 = floorf((iw - 8.0f) * 0.31f);
+        const float b3 = iw - 8.0f - b1 - b2;
+        studio_ui_ui_button(s, studio_ui_area(ix, py, b1, 24.0f), PHYSICS_SHAPE,
+                            STUDIO_COLLIDER_NONE, -1, "None",
+                            shape == STUDIO_COLLIDER_NONE, s->app.playing,
+                            BTN_DEFAULT);
+        studio_ui_ui_button(s, studio_ui_area(ix + b1 + 4.0f, py, b2, 24.0f),
+                            PHYSICS_SHAPE, STUDIO_COLLIDER_BOX, -1, "Box",
+                            shape == STUDIO_COLLIDER_BOX, s->app.playing,
+                            BTN_DEFAULT);
+        studio_ui_ui_button(
+            s, studio_ui_area(ix + b1 + b2 + 8.0f, py, b3, 24.0f),
+            PHYSICS_SHAPE, STUDIO_COLLIDER_CIRCLE, -1, "Circle",
+            shape == STUDIO_COLLIDER_CIRCLE, s->app.playing, BTN_DEFAULT);
+      }
+      if (has_col) {
+        py += 29.0f;
+        /* Satır 2: Body (Static / Dynamic / Kinematic) */
+        if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+          const float b1 = floorf((iw - 8.0f) * 0.30f);
+          const float b2 = floorf((iw - 8.0f) * 0.35f);
+          const float b3 = iw - 8.0f - b1 - b2;
+          studio_ui_ui_button(s, studio_ui_area(ix, py, b1, 24.0f),
+                              PHYSICS_BODY, STUDIO_BODY_STATIC, -1, "Static",
+                              col->body_type == STUDIO_BODY_STATIC,
+                              s->app.playing, BTN_DEFAULT);
+          studio_ui_ui_button(s, studio_ui_area(ix + b1 + 4.0f, py, b2, 24.0f),
+                              PHYSICS_BODY, STUDIO_BODY_DYNAMIC, -1, "Dynamic",
+                              col->body_type == STUDIO_BODY_DYNAMIC,
+                              s->app.playing, BTN_DEFAULT);
+          studio_ui_ui_button(
+              s, studio_ui_area(ix + b1 + b2 + 8.0f, py, b3, 24.0f),
+              PHYSICS_BODY, STUDIO_BODY_KINEMATIC, -1, "Kinematic",
+              col->body_type == STUDIO_BODY_KINEMATIC, s->app.playing,
+              BTN_DEFAULT);
+        }
+        py += 29.0f;
+        /* Satır 3: Trigger + Layer + Mask */
+        if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+          const float b1 = floorf((iw - 8.0f) * 0.34f);
+          const float b2 = floorf((iw - 8.0f) * 0.33f);
+          const float b3 = iw - 8.0f - b1 - b2;
+          char lbuf[16], mbuf[16];
+          int lnum = 1;
+          for (int bit = 0; bit < 4; ++bit) {
+            if (col->layer & (1U << bit)) {
+              lnum = bit + 1;
+              break;
+            }
+          }
+          SDL_snprintf(lbuf, sizeof(lbuf), "Layer %d", lnum);
+          if ((col->mask & 0xFU) == 0xFU)
+            SDL_strlcpy(mbuf, "Mask All", sizeof(mbuf));
+          else {
+            int mnum = 1;
+            for (int bit = 0; bit < 4; ++bit) {
+              if (col->mask & (1U << bit)) {
+                mnum = bit + 1;
+                break;
+              }
+            }
+            SDL_snprintf(mbuf, sizeof(mbuf), "Mask L%d", mnum);
+          }
+          studio_ui_ui_button(s, studio_ui_area(ix, py, b1, 24.0f),
+                              PHYSICS_TRIGGER, 0, -1, "Trigger",
+                              col->is_trigger, s->app.playing, BTN_DEFAULT);
+          studio_ui_ui_button(s, studio_ui_area(ix + b1 + 4.0f, py, b2, 24.0f),
+                              PHYSICS_LAYER, 0, -1, lbuf, false, s->app.playing,
+                              BTN_DEFAULT);
+          studio_ui_ui_button(
+              s, studio_ui_area(ix + b1 + b2 + 8.0f, py, b3, 24.0f),
+              PHYSICS_MASK, 0, -1, mbuf, false, s->app.playing, BTN_DEFAULT);
+        }
+        py += 29.0f;
+        /* Satır 4: Size (Box) veya Radius (Circle) */
+        const float pval_x = ix + lbl_w + 6.0f;
+        const float pval_w = fmaxf(80.0f, iw - lbl_w - 6.0f);
+        const float phalf_w = floorf((pval_w - 4.0f) * 0.5f);
+        if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+          if (shape == STUDIO_COLLIDER_BOX) {
+            studio_ui_label_ui(s, ix, py + 12.0f, 0, th->text_secondary, "Size",
+                               lbl_w);
+            const float svals[2] = {col->size.x, col->size.y};
+            for (int c = 0; c < 2; ++c) {
+              const float fx = c == 0 ? pval_x : pval_x + phalf_w + 4.0f;
+              const float fw = c == 0 ? phalf_w : (pval_w - phalf_w - 4.0f);
+              const MtRect b = studio_ui_area(fx, py, fw, 24.0f);
+              const bool hov = studio_ui_hot(s, b, PHYSICS_PROP, c);
+              const bool foc = s->field == 10 + c;
+              const uint32_t axis = c == 0 ? th->axis_x : th->axis_y;
+              if (foc)
+                studio_ui_focus_framed(s, b, th->radius_control,
+                                       th->background);
+              else
+                studio_ui_rounded_framed(s, b, th->radius_control,
+                                         hov ? th->hover : th->background,
+                                         th->border);
+              studio_ui_left_accent_bar(s, b, axis);
+              studio_ui_label_ui(s, fx + 7.0f, py + 12.0f, 1, axis,
+                                 c == 0 ? "W" : "H", 14.0f);
+              char vstr[32];
+              SDL_snprintf(vstr, sizeof(vstr), "%.2f", (double)svals[c]);
+              studio_ui_label_numeric(s, b.x + b.width - 6.0f, py + 12.0f, 0,
+                                      th->text_primary, vstr,
+                                      fmaxf(20.0f, b.width - 22.0f));
+            }
+          } else {
+            studio_ui_label_ui(s, ix, py + 12.0f, 0, th->text_secondary,
+                               "Radius", lbl_w);
+            const MtRect b = studio_ui_area(pval_x, py, pval_w, 24.0f);
+            const bool hov = studio_ui_hot(s, b, PHYSICS_PROP, 0);
+            const bool foc = s->field == 10;
+            if (foc)
+              studio_ui_focus_framed(s, b, th->radius_control, th->background);
+            else
+              studio_ui_rounded_framed(s, b, th->radius_control,
+                                       hov ? th->hover : th->background,
+                                       th->border);
+            studio_ui_left_accent_bar(s, b, th->play);
+            studio_ui_label_ui(s, pval_x + 7.0f, py + 12.0f, 1, th->play, "R",
+                               14.0f);
+            char vstr[32];
+            SDL_snprintf(vstr, sizeof(vstr), "%.2f", (double)col->radius);
+            studio_ui_label_numeric(s, b.x + b.width - 6.0f, py + 12.0f, 0,
+                                    th->text_primary, vstr,
+                                    fmaxf(20.0f, b.width - 22.0f));
+          }
+        }
+        py += 29.0f;
+        /* Satır 5: Offset X / Y */
+        if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+          studio_ui_label_ui(s, ix, py + 12.0f, 0, th->text_secondary, "Offset",
+                             lbl_w);
+          const float ovals[2] = {col->offset.x, col->offset.y};
+          for (int c = 0; c < 2; ++c) {
+            const float fx = c == 0 ? pval_x : pval_x + phalf_w + 4.0f;
+            const float fw = c == 0 ? phalf_w : (pval_w - phalf_w - 4.0f);
+            const MtRect b = studio_ui_area(fx, py, fw, 24.0f);
+            const bool hov = studio_ui_hot(s, b, PHYSICS_PROP, 2 + c);
+            const bool foc = s->field == 12 + c;
+            const uint32_t axis = c == 0 ? th->axis_x : th->axis_y;
+            if (foc)
+              studio_ui_focus_framed(s, b, th->radius_control, th->background);
+            else
+              studio_ui_rounded_framed(s, b, th->radius_control,
+                                       hov ? th->hover : th->background,
+                                       th->border);
+            studio_ui_left_accent_bar(s, b, axis);
+            studio_ui_label_ui(s, fx + 7.0f, py + 12.0f, 1, axis,
+                               c == 0 ? "X" : "Y", 14.0f);
+            char vstr[32];
+            SDL_snprintf(vstr, sizeof(vstr), "%.2f", (double)ovals[c]);
+            studio_ui_label_numeric(s, b.x + b.width - 6.0f, py + 12.0f, 0,
+                                    th->text_primary, vstr,
+                                    fmaxf(20.0f, b.width - 22.0f));
+          }
+        }
+        if (col->body_type == STUDIO_BODY_DYNAMIC) {
+          py += 29.0f;
+          /* Satır 6: Gravity / Bounce */
+          if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+            studio_ui_label_ui(s, ix, py + 12.0f, 0, th->text_secondary,
+                               "Gravity", lbl_w);
+            const float dvals[2] = {col->gravity_scale, col->restitution};
+            for (int c = 0; c < 2; ++c) {
+              const float fx = c == 0 ? pval_x : pval_x + phalf_w + 4.0f;
+              const float fw = c == 0 ? phalf_w : (pval_w - phalf_w - 4.0f);
+              const MtRect b = studio_ui_area(fx, py, fw, 24.0f);
+              const bool hov = studio_ui_hot(s, b, PHYSICS_PROP, 4 + c);
+              const bool foc = s->field == 14 + c;
+              const uint32_t axis = c == 0 ? th->axis_rotation : th->pause;
+              if (foc)
+                studio_ui_focus_framed(s, b, th->radius_control,
+                                       th->background);
+              else
+                studio_ui_rounded_framed(s, b, th->radius_control,
+                                         hov ? th->hover : th->background,
+                                         th->border);
+              studio_ui_left_accent_bar(s, b, axis);
+              studio_ui_label_ui(s, fx + 7.0f, py + 12.0f, 1, axis,
+                                 c == 0 ? "G" : "B", 14.0f);
+              char vstr[32];
+              SDL_snprintf(vstr, sizeof(vstr), "%.2f", (double)dvals[c]);
+              studio_ui_label_numeric(s, b.x + b.width - 6.0f, py + 12.0f, 0,
+                                      th->text_primary, vstr,
+                                      fmaxf(20.0f, b.width - 22.0f));
+            }
           }
         }
       }

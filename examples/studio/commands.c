@@ -261,6 +261,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       editor_diagnose_scene(s);
     } else {
       studio_anim_runtime_stop(s);
+      studio_physics_runtime_stop(s);
       if (s->runtime_scene_switched) {
         s->studio_rule_count = s->edit->play_backup_rules.count;
         if (s->studio_rule_count > 0)
@@ -271,6 +272,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
         s->timeline = s->edit->play_backup_timeline;
         (void)studio_anim_bank_copy(&s->anim_bank,
                                     &s->edit->play_backup_anim_bank);
+        (void)studio_physics_bank_copy(&s->physics_bank,
+                                       &s->edit->play_backup_physics_bank);
         studio_tiles_sync(s);
         s->runtime_scene_switched = false;
       }

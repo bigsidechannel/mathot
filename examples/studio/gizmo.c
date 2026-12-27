@@ -1,4 +1,5 @@
 #include "studio.h"
+#include "widgets.h"
 #include <math.h>
 #include <stdio.h>
 
@@ -1578,5 +1579,191 @@ bool studio_gizmo_hint(const Studio *s, char *out, size_t cap) {
     return true;
   default:
     return false;
+  }
+}
+
+static void collider_cardinal_world(const MtEditorNode *n,
+                                    const StudioCollider *c, MtVec2 out[4]) {
+  const MtVec2 ctr = {n->transform.translation.x + c->offset.x,
+                      n->transform.translation.y + c->offset.y};
+  const float hx = c->shape == STUDIO_COLLIDER_CIRCLE
+                       ? fmaxf(0.05f, c->radius)
+                       : fmaxf(0.05f, c->size.x * 0.5f);
+  const float hy = c->shape == STUDIO_COLLIDER_CIRCLE
+                       ? fmaxf(0.05f, c->radius)
+                       : fmaxf(0.05f, c->size.y * 0.5f);
+  out[0] = (MtVec2){ctr.x + hx, ctr.y}; /* Right */
+  out[1] = (MtVec2){ctr.x - hx, ctr.y}; /* Left */
+  out[2] = (MtVec2){ctr.x, ctr.y + hy}; /* Top */
+  out[3] = (MtVec2){ctr.x, ctr.y - hy}; /* Bottom */
+}
+
+void studio_colliders_draw(Studio *s, const MtEditorScene *scene) {
+  if (!s || !scene || s->physics_bank.count <= 0)
+    return;
+  if (!s->show_colliders && s->app.playing)
+    return;
+  const StudioTheme *th = studio_theme_current();
+  for (size_t i = 0; i < scene->count; ++i) {
+    const MtEditorNode *n = &scene->nodes[i];
+    if (!n->visible)
+      continue;
+    const StudioCollider *c =
+        studio_physics_bank_find_const(&s->physics_bank, n->id);
+    if (!c || c->shape == STUDIO_COLLIDER_NONE)
+      continue;
+    const bool selected = !s->app.playing && i == s->app.selected;
+    const uint32_t col = c->is_trigger ? th->pause
+                         : selected    ? th->focus
+                                       : th->play;
+    const float lw = selected ? 2.0f : 1.5f;
+    const MtVec2 ctr = {n->transform.translation.x + c->offset.x,
+                        n->transform.translation.y + c->offset.y};
+    if (c->shape == STUDIO_COLLIDER_BOX) {
+      const float hx = fmaxf(0.05f, c->size.x * 0.5f);
+      const float hy = fmaxf(0.05f, c->size.y * 0.5f);
+      const MtVec2 wc[4] = {{ctr.x - hx, ctr.y - hy},
+                            {ctr.x + hx, ctr.y - hy},
+                            {ctr.x + hx, ctr.y + hy},
+                            {ctr.x - hx, ctr.y + hy}};
+      MtVec2 sc[4];
+      bool ok = true;
+      for (int k = 0; k < 4; ++k) {
+        if (!studio_gizmo_world_to_screen(s, wc[k], &sc[k])) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok)
+        continue;
+      if (selected) {
+        const float min_x = fminf(sc[0].x, sc[2].x);
+        const float min_y = fminf(sc[0].y, sc[2].y);
+        const float bw = fabsf(sc[2].x - sc[0].x);
+        const float bh = fabsf(sc[2].y - sc[0].y);
+        if (bw > 1.0f && bh > 1.0f)
+          studio_ui_box_alpha(s, studio_ui_area(min_x, min_y, bw, bh), col,
+                              0.08f);
+      }
+      for (int k = 0; k < 4; ++k)
+        studio_ui_stroke(s, sc[k], sc[(k + 1) % 4], lw, col);
+    } else if (c->shape == STUDIO_COLLIDER_CIRCLE) {
+      const float r = fmaxf(0.05f, c->radius);
+      const int segs = 24;
+      MtVec2 prev = {0};
+      bool has_prev = false;
+      for (int k = 0; k <= segs; ++k) {
+        const float ang = (float)k * (6.2831853f / (float)segs);
+        const MtVec2 wp = {ctr.x + cosf(ang) * r, ctr.y + sinf(ang) * r};
+        MtVec2 sp = {0};
+        if (studio_gizmo_world_to_screen(s, wp, &sp)) {
+          if (has_prev)
+            studio_ui_stroke(s, prev, sp, lw, col);
+          prev = sp;
+          has_prev = true;
+        } else {
+          has_prev = false;
+        }
+      }
+    }
+
+    if (selected) {
+      MtVec2 hw[4];
+      collider_cardinal_world(n, c, hw);
+      for (int h = 0; h < 4; ++h) {
+        MtVec2 hs = {0};
+        if (!studio_gizmo_world_to_screen(s, hw[h], &hs))
+          continue;
+        const bool active_h = s->collider_drag_handle == h + 1;
+        const MtRect hr = studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
+        studio_ui_rounded_framed(s, hr, 2.0f, active_h ? col : th->panel, col);
+      }
+    }
+  }
+}
+
+int studio_collider_hit_handle(const Studio *s, const MtEditorScene *scene,
+                               MtVec2 mouse) {
+  if (!s || !scene || s->app.playing || s->app.selected >= scene->count)
+    return 0;
+  const MtEditorNode *n = &scene->nodes[s->app.selected];
+  if (!n->visible || studio_is_locked(s, n->id))
+    return 0;
+  const StudioCollider *c =
+      studio_physics_bank_find_const(&s->physics_bank, n->id);
+  if (!c || c->shape == STUDIO_COLLIDER_NONE)
+    return 0;
+  MtVec2 hw[4];
+  collider_cardinal_world(n, c, hw);
+  for (int h = 0; h < 4; ++h) {
+    MtVec2 hs = {0};
+    if (!studio_gizmo_world_to_screen(s, hw[h], &hs))
+      continue;
+    const float dx = mouse.x - hs.x;
+    const float dy = mouse.y - hs.y;
+    if (dx * dx + dy * dy <= 81.0f)
+      return h + 1;
+  }
+  return 0;
+}
+
+void studio_collider_drag_update(Studio *s, const MtEditorScene *scene,
+                                 MtVec2 mouse, bool snap) {
+  if (!s || !scene || s->collider_drag_handle < 1 ||
+      s->collider_drag_handle > 4 || s->app.selected >= scene->count)
+    return;
+  const MtEditorNode *n = &scene->nodes[s->app.selected];
+  StudioCollider *c = studio_physics_bank_find(&s->physics_bank, n->id);
+  if (!c || c->shape == STUDIO_COLLIDER_NONE)
+    return;
+  MtVec2 cur_w = {0};
+  if (!studio_gizmo_screen_to_world(s, mouse, &cur_w))
+    return;
+  const float dx = cur_w.x - s->collider_drag_origin.x;
+  const float dy = cur_w.y - s->collider_drag_origin.y;
+  const float step =
+      (snap && s->app.grid_size > 0.0f) ? s->app.grid_size * 0.5f : 0.0f;
+  const StudioCollider base = s->collider_drag_start;
+
+  if (c->shape == STUDIO_COLLIDER_CIRCLE) {
+    float delta = 0.0f;
+    if (s->collider_drag_handle == 1)
+      delta = dx;
+    else if (s->collider_drag_handle == 2)
+      delta = -dx;
+    else if (s->collider_drag_handle == 3)
+      delta = dy;
+    else
+      delta = -dy;
+    float nr = fmaxf(0.1f, base.radius + delta);
+    if (step > 0.0f)
+      nr = fmaxf(0.1f, roundf(nr / step) * step);
+    c->radius = nr;
+  } else if (c->shape == STUDIO_COLLIDER_BOX) {
+    if (s->collider_drag_handle == 1) {
+      float nw = fmaxf(0.1f, base.size.x + dx);
+      if (step > 0.0f)
+        nw = fmaxf(0.1f, roundf(nw / step) * step);
+      c->size.x = nw;
+      c->offset.x = base.offset.x + (nw - base.size.x) * 0.5f;
+    } else if (s->collider_drag_handle == 2) {
+      float nw = fmaxf(0.1f, base.size.x - dx);
+      if (step > 0.0f)
+        nw = fmaxf(0.1f, roundf(nw / step) * step);
+      c->size.x = nw;
+      c->offset.x = base.offset.x - (nw - base.size.x) * 0.5f;
+    } else if (s->collider_drag_handle == 3) {
+      float nh = fmaxf(0.1f, base.size.y + dy);
+      if (step > 0.0f)
+        nh = fmaxf(0.1f, roundf(nh / step) * step);
+      c->size.y = nh;
+      c->offset.y = base.offset.y + (nh - base.size.y) * 0.5f;
+    } else {
+      float nh = fmaxf(0.1f, base.size.y - dy);
+      if (step > 0.0f)
+        nh = fmaxf(0.1f, roundf(nh / step) * step);
+      c->size.y = nh;
+      c->offset.y = base.offset.y - (nh - base.size.y) * 0.5f;
+    }
   }
 }

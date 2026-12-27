@@ -22,6 +22,7 @@ static void viewport(Studio *s, MtEditorScene *scene) {
         studio_ui_stroke(s, bp[i], bp[(i + 1) % 4], 2.0f, th->focus);
     }
   }
+  studio_colliders_draw(s, scene);
   if (!a->playing && !s->hide_gizmo)
     studio_gizmo_draw(s, scene);
   if (s->show_perf_hud && v.width >= 260.0f && v.height >= 104.0f) {
@@ -640,6 +641,20 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Toggle live rule trace  ·  F4";
   case PROPERTY:
     return "Click to type  ·  Drag horizontally to scrub";
+  case PHYSICS_SHAPE:
+    return "Set collider shape (None, Box, or Circle)";
+  case PHYSICS_BODY:
+    return "Set physics body type (Static, Dynamic, or Kinematic)";
+  case PHYSICS_TRIGGER:
+    return "Toggle Trigger mode (overlap events without solid push)";
+  case PHYSICS_LAYER:
+    return "Cycle collision layer (1 to 4)";
+  case PHYSICS_MASK:
+    return "Cycle collision mask (All or single layer)";
+  case PHYSICS_PROP:
+    return "Drag horizontally to adjust collider or physics value";
+  case PHYSICS_OVERLAY:
+    return "Toggle visual collider overlay in viewport";
   case ASSET:
     return s->media[h.index].broken  ? "Broken asset file"
            : s->media[h.index].audio ? "Click to preview audio"

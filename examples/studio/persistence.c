@@ -370,6 +370,37 @@ static bool write_layers_fp(const Studio *s, FILE *fp) {
   return true;
 }
 
+static bool write_physics_bank_fp(const StudioPhysicsBank *bank, FILE *fp) {
+  if (!bank || !fp)
+    return false;
+  if (fprintf(fp, "mathot-physics-v1\n") < 0)
+    return false;
+  for (int i = 0; i < bank->count; ++i) {
+    const StudioCollider *c = &bank->items[i];
+    if (c->node_id == 0 || c->shape == STUDIO_COLLIDER_NONE)
+      continue;
+    if (fprintf(fp,
+                "collider|%llu|%d|%d|%d|%.4f|%.4f|%.4f|%.4f|%.4f|%.4f|%.4f|%"
+                ".4f|%u|%u\n",
+                (unsigned long long)c->node_id, (int)c->shape,
+                (int)c->body_type, c->is_trigger ? 1 : 0, (double)c->offset.x,
+                (double)c->offset.y, (double)c->size.x, (double)c->size.y,
+                (double)c->radius, (double)c->gravity_scale,
+                (double)c->friction, (double)c->restitution,
+                (unsigned int)c->layer, (unsigned int)c->mask) < 0)
+      return false;
+  }
+  return true;
+}
+
+bool studio_physics_bank_save(const StudioPhysicsBank *bank,
+                              const char *scene_path) {
+  SideWriter out = {0};
+  if (!bank || !begin_side(&out, scene_path, ".physics"))
+    return false;
+  return finish_side(&out, write_physics_bank_fp(bank, out.fp));
+}
+
 /* Sahne dosyalarını (ve varsa .prefabs / .layers yan dosyalarını) önce ayrı
  * geçici yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
  * dosyalar yedekten geri alınır. */
@@ -378,14 +409,14 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     return STUDIO_SAVE_FAILED;
   static const char *const base_suffixes[5] = {"", ".tiles", ".rules", ".anim",
                                                ".fx"};
-  char dst[7][1100];
-  char stage[7][1128];
-  char bak[7][1128];
-  int kind[7] = {0, 1, 2, 3, 4, 0, 0};
-  bool staged[7] = {false};
-  bool had_orig[7] = {false};
-  bool backed_up[7] = {false};
-  bool committed[7] = {false};
+  char dst[8][1100];
+  char stage[8][1128];
+  char bak[8][1128];
+  int kind[8] = {0, 1, 2, 3, 4, 0, 0, 0};
+  bool staged[8] = {false};
+  bool had_orig[8] = {false};
+  bool backed_up[8] = {false};
+  bool committed[8] = {false};
 
   int file_count = 5;
   for (int i = 0; i < 5; ++i) {
@@ -410,6 +441,16 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
         SDL_GetPathInfo(layers_path, NULL)) {
       SDL_strlcpy(dst[file_count], layers_path, sizeof(dst[file_count]));
       kind[file_count++] = 6;
+    }
+  }
+  {
+    char physics_path[1100];
+    if (SDL_snprintf(physics_path, sizeof(physics_path), "%s.physics",
+                     scene_path) >= (int)sizeof(physics_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->physics_bank.count > 0 || SDL_GetPathInfo(physics_path, NULL)) {
+      SDL_strlcpy(dst[file_count], physics_path, sizeof(dst[file_count]));
+      kind[file_count++] = 7;
     }
   }
 
@@ -438,8 +479,10 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = write_fx_fp(&s->fx, fp);
     else if (kind[i] == 5)
       written = write_prefab_refs_fp(s->prefab_refs, s->prefab_ref_count, fp);
-    else
+    else if (kind[i] == 6)
       written = write_layers_fp(s, fp);
+    else
+      written = write_physics_bank_fp(&s->physics_bank, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)

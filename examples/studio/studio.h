@@ -40,7 +40,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -85,6 +85,52 @@ typedef struct {
   int clip_index;    /**< Önbellekli klip dizini (-1 yok). */
   bool active;       /**< Etkin oynatma durumu. */
 } StudioAnimRuntime;
+
+/** @brief 2D çarpışma alanı (collider) geometrisi. */
+typedef enum {
+  STUDIO_COLLIDER_NONE = 0,  /**< Çarpışma alanı yok. */
+  STUDIO_COLLIDER_BOX = 1,   /**< Eksen hizalı dikdörtgen kutu (AABB). */
+  STUDIO_COLLIDER_CIRCLE = 2 /**< Yarıçaplı daire. */
+} StudioColliderShape;
+
+/** @brief 2D fizik gövdesi hareket türü. */
+typedef enum {
+  STUDIO_BODY_STATIC = 0, /**< Sabit gövde (zemin, duvar). */
+  STUDIO_BODY_DYNAMIC =
+      1, /**< Yerçekimi ve çarpışma tepkili hareketli gövde. */
+  STUDIO_BODY_KINEMATIC = 2 /**< Kural veya senaryo kontrollü katı gövde. */
+} StudioBodyType;
+
+/** @brief Nesne kimliğine bağlı 2D collider ve fizik özellikleri. */
+typedef struct {
+  uint64_t node_id;          /**< Bağlı olduğu sahne nesnesi kimliği. */
+  StudioColliderShape shape; /**< Çarpışma şekli (None/Box/Circle). */
+  StudioBodyType body_type;  /**< Fizik gövdesi türü. */
+  bool is_trigger;           /**< Yalnız tetikleyici (katı itme yok). */
+  MtVec2 offset;             /**< Nesne merkezine göre ofset (dünya birimi). */
+  MtVec2 size;               /**< Kutu genişlik ve yüksekliği (dünya birimi). */
+  float radius;              /**< Daire yarıçapı (dünya birimi). */
+  float gravity_scale;       /**< Yerçekimi çarpanı (varsayılan 1.0). */
+  float friction;            /**< Sürtünme katsayısı [0, 1]. */
+  float restitution;         /**< Sekme katsayısı [0, 1]. */
+  uint32_t layer;            /**< Çarpışma katmanı bit maskesi. */
+  uint32_t mask;             /**< Çarpışılacak katmanlar bit maskesi. */
+} StudioCollider;
+
+/** @brief Sahnedeki tüm nesne collider ve fizik kayıtları. */
+typedef struct {
+  StudioCollider *items; /**< Dinamik kayıt dizisi. */
+  int count;             /**< Etkin kayıt sayısı. */
+  int capacity;          /**< Ayrılmış kapasite. */
+} StudioPhysicsBank;
+
+/** @brief Oynatma önizlemesi ve bağımsız oyuncu için anlık fizik durumu. */
+typedef struct {
+  uint64_t node_id;   /**< Bağlı nesne kimliği. */
+  MtVec2 velocity;    /**< Anlık hız (dünya birimi / sn). */
+  bool grounded;      /**< Son adımda zemine temas etti mi? */
+  bool hit_last_step; /**< Son adımda katı çarpışma yaşadı mı? */
+} StudioPhysicsRuntime;
 
 /** @brief Bir mathot-atlas-v1 karesinin kimliği, kaynak dikdörtgeni ve dokusu.
  */
@@ -301,7 +347,14 @@ typedef enum {
   ROTATE_STEP,
   ALIGN_NODES,
   ZORDER_NODE,
-  ZORDER_OUTLINER
+  ZORDER_OUTLINER,
+  PHYSICS_SHAPE,
+  PHYSICS_BODY,
+  PHYSICS_TRIGGER,
+  PHYSICS_LAYER,
+  PHYSICS_MASK,
+  PHYSICS_PROP,
+  PHYSICS_OVERLAY
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -362,6 +415,7 @@ struct StudioEditData {
   SceneEffects play_backup_fx;
   MtEditorTimeline play_backup_timeline;
   StudioAnimBank play_backup_anim_bank;
+  StudioPhysicsBank play_backup_physics_bank;
   PendingAction pending;
   char pending_path[1024];
   char pending_name[MT_PROJECT_NAME_MAX];
@@ -418,6 +472,14 @@ typedef struct Studio {
   MtEditorTimeline timeline;
   StudioAnimBank anim_bank;
   StudioAnimRuntime *anim_runtime;
+  StudioPhysicsBank physics_bank;
+  StudioPhysicsRuntime *physics_runtime;
+  int physics_runtime_count;
+  int physics_runtime_capacity;
+  bool show_colliders;
+  int collider_drag_handle;
+  MtVec2 collider_drag_origin;
+  StudioCollider collider_drag_start;
   int anim_runtime_count;
   int anim_runtime_capacity;
   uint64_t anim_min_node_id;
@@ -476,7 +538,7 @@ typedef struct Studio {
   int tree_collapsed_count;
   struct TreeWorkspace *tree_workspace;
   size_t tree_capacity;
-  bool inspector_collapsed[4];
+  bool inspector_collapsed[5];
   float inspector_scroll;
   float inspector_max_scroll;
   StudioPrefabRef *prefab_refs;
@@ -613,6 +675,57 @@ void studio_anim_bank_clear(StudioAnimBank *bank);
 void studio_anim_bank_free(StudioAnimBank *bank);
 bool studio_anim_bank_copy(StudioAnimBank *dst, const StudioAnimBank *src);
 void studio_anim_bank_move(StudioAnimBank *dst, StudioAnimBank *src);
+
+/** @brief Verilen nesne için varsayılan kutu collider ayarlarını döndürür. */
+StudioCollider studio_physics_collider_defaults(uint64_t node_id, MtVec2 scale);
+/** @brief Fizik bankasındaki kayıtları bellek ayrımını koruyarak temizler. */
+void studio_physics_bank_clear(StudioPhysicsBank *bank);
+/** @brief Fizik bankasının dinamik belleğini serbest bırakır. */
+void studio_physics_bank_free(StudioPhysicsBank *bank);
+/** @brief Fizik bankasını derin kopyalar. */
+bool studio_physics_bank_copy(StudioPhysicsBank *dst,
+                              const StudioPhysicsBank *src);
+/** @brief Fizik bankasını sahiplik devriyle taşır. */
+void studio_physics_bank_move(StudioPhysicsBank *dst, StudioPhysicsBank *src);
+/** @brief Nesne kimliğine göre collider kaydını bulur (yoksa NULL). */
+StudioCollider *studio_physics_bank_find(StudioPhysicsBank *bank,
+                                         uint64_t node_id);
+/** @brief Salt okunur collider kaydı arar (yoksa NULL). */
+const StudioCollider *
+studio_physics_bank_find_const(const StudioPhysicsBank *bank, uint64_t node_id);
+/** @brief Nesne için collider kaydını bulur veya varsayılanla oluşturur. */
+StudioCollider *studio_physics_bank_get_or_add(StudioPhysicsBank *bank,
+                                               uint64_t node_id, MtVec2 scale);
+/** @brief Nesnenin collider kaydını bankadan kaldırır. */
+bool studio_physics_bank_remove(StudioPhysicsBank *bank, uint64_t node_id);
+/** @brief Fizik bankasını `<sahne>.physics` yan dosyasına atomik kaydeder. */
+bool studio_physics_bank_save(const StudioPhysicsBank *bank,
+                              const char *scene_path);
+/** @brief `<sahne>.physics` yan dosyasını doğrular ve yükler (0 yok, 1
+ * yüklendi, -1 hata). */
+int studio_physics_bank_load(StudioPhysicsBank *bank, const char *scene_path);
+/** @brief Oynatma önizlemesi veya oyuncu için fizik çalışma durumunu başlatır.
+ */
+void studio_physics_runtime_start(Studio *s);
+/** @brief Fizik çalışma durumunu durdurur. */
+void studio_physics_runtime_stop(Studio *s);
+/** @brief Fizik çalışma durumu belleğini serbest bırakır. */
+void studio_physics_runtime_free(Studio *s);
+/** @brief Tek sabit adımda 2D fizik gövdelerini ilerletir ve çarpışmaları
+ * çözer. */
+void studio_physics_runtime_step(Studio *s, uint64_t step_ns);
+/** @brief İki sahne nesnesinin collider veya sınır kutusu çakışmasını sınar. */
+bool studio_physics_nodes_overlap(const Studio *s, const MtEditorNode *a,
+                                  const MtEditorNode *b);
+/** @brief Tuval üzerinde görünür collider sınırlarını ve tutamaçları çizer. */
+void studio_colliders_draw(Studio *s, const MtEditorScene *scene);
+/** @brief Tuval üzerinde seçili collider tutamaçlarını tıklama/sürükleme için
+ * sınar. */
+int studio_collider_hit_handle(const Studio *s, const MtEditorScene *scene,
+                               MtVec2 mouse);
+/** @brief Sürüklenen collider tutamacına göre boyut veya yarıçapı günceller. */
+void studio_collider_drag_update(Studio *s, const MtEditorScene *scene,
+                                 MtVec2 mouse, bool snap);
 void studio_anim_runtime_free(Studio *s);
 /**
  * @brief Verilen nesne kimliğine bağlı klibi değiştirilebilir olarak arar.
