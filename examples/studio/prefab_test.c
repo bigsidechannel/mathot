@@ -145,7 +145,7 @@ bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
       return false;
 
     /* 7. Kopuk baglanti ve dongu tanisi */
-    s->diag_count = 0;
+    s->edit->diag_count = 0;
     s->prefab_refs[1] = (StudioPrefabRef){.node_id = 10, .override_mask = 0};
     SDL_strlcpy(s->prefab_refs[1].prefab_path, "prefabs/yok.mtprefab",
                 sizeof(s->prefab_refs[1].prefab_path));
@@ -154,14 +154,14 @@ bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
                 sizeof(s->prefab_refs[2].prefab_path));
     s->prefab_ref_count = 3;
     const int errs = studio_prefab_sync(s);
-    if (errs != 2 || s->diag_count < 2 || s->diags[0].node_id != 10 ||
-        s->diags[1].node_id != 11 ||
-        !SDL_strstr(s->diags[0].message, "Broken prefab") ||
-        !SDL_strstr(s->diags[1].message, "Prefab cycle"))
+    if (errs != 2 || s->edit->diag_count < 2 ||
+        s->edit->diags[0].node_id != 10 || s->edit->diags[1].node_id != 11 ||
+        !SDL_strstr(s->edit->diags[0].message, "Broken prefab") ||
+        !SDL_strstr(s->edit->diags[1].message, "Prefab cycle"))
       return false;
     printf("prefab_build_ok errs=%d diag0=%llu diag1=%llu\n", errs,
-           (unsigned long long)s->diags[0].node_id,
-           (unsigned long long)s->diags[1].node_id);
+           (unsigned long long)s->edit->diags[0].node_id,
+           (unsigned long long)s->edit->diags[1].node_id);
     fflush(stdout);
   }
   return true;

@@ -409,7 +409,7 @@ void studio_gizmo_update_hover(Studio *s) {
     return;
   }
   for (int i = s->hit_count - 1; i >= 0; --i) {
-    if (studio_inside(s->hits[i].area, s->mouse)) {
+    if (studio_inside(s->edit->hits[i].area, s->mouse)) {
       s->gizmo.hover = STUDIO_GIZMO_HANDLE_NONE;
       return;
     }

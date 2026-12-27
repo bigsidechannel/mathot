@@ -6,7 +6,7 @@
 static bool find_hit_rect(const Studio *s, Action action, int index,
                           MtRect *out) {
   for (int i = 0; i < s->hit_count; ++i) {
-    const Hit h = s->hits[i];
+    const Hit h = s->edit->hits[i];
     if (h.action == action && h.index == index) {
       *out = h.area;
       return true;
@@ -170,7 +170,7 @@ static bool check_atlas_buttons_bounds(const Studio *s, int *out_count,
     if (!vis[i])
       continue;
     for (int j = 0; j < s->hit_count; ++j) {
-      const Hit h = s->hits[j];
+      const Hit h = s->edit->hits[j];
       if (h.action == ids[i])
         continue;
       if (rects_overlap(rects[i], h.area))
@@ -352,7 +352,7 @@ static bool check_atlas_save_ui(Studio *s, int step, char **args) {
     return studio_test_key(SDLK_SPACE);
   }
   case 15: {
-    if (!s->app.playing || s->diag_count != 0 || s->filter != 4 ||
+    if (!s->app.playing || s->edit->diag_count != 0 || s->filter != 4 ||
         find_hit_rect(s, ANIM_ADD_ATLAS, 0, &r) ||
         find_hit_rect(s, ANIM_BIND_ATLAS, 0, &r) ||
         find_hit_rect(s, ANIM_NEXT_ATLAS, 0, &r) ||
@@ -906,8 +906,8 @@ static bool read_file_bytes(const char *path, char *buf, size_t cap,
 }
 
 static bool has_diag_substr(const Studio *s, const char *needle) {
-  for (int i = 0; i < s->diag_count; ++i) {
-    if (SDL_strstr(s->diags[i].message, needle) != NULL)
+  for (int i = 0; i < s->edit->diag_count; ++i) {
+    if (SDL_strstr(s->edit->diags[i].message, needle) != NULL)
       return true;
   }
   return false;
@@ -938,7 +938,7 @@ static bool check_sprite_buttons_bounds(const Studio *s, bool *out_add,
     if (!vis[i])
       continue;
     for (int j = 0; j < s->hit_count; ++j) {
-      const Hit h = s->hits[j];
+      const Hit h = s->edit->hits[j];
       if (h.action == ids[i])
         continue;
       if (rects_overlap(rects[i], h.area))

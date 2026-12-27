@@ -41,11 +41,11 @@ static bool rules_ui_hits_ok(const Studio *s) {
   MtRect rule_rects[64];
   int rn = 0;
   for (int i = 0; i < s->hit_count; ++i) {
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
         r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
       return false;
-    if (!is_rule_hit_action(s->hits[i].action))
+    if (!is_rule_hit_action(s->edit->hits[i].action))
       continue;
     for (int j = 0; j < rn; ++j)
       if (rects_overlap(r, rule_rects[j]))
@@ -173,7 +173,7 @@ static bool cycle_png_to_path(const Studio *s, const char *target_path) {
 }
 
 static bool verify_scene_ready(const Studio *s) {
-  if (!s->has_project || s->project_scene_count != 2 ||
+  if (!s->has_project || s->edit->project_scene_count != 2 ||
       !SDL_strstr(s->scene_path, "main.mtscene") || s->app.scene.count != 3)
     return false;
   const MtEditorNode *hero = &s->app.scene.nodes[0];
@@ -265,7 +265,7 @@ static bool check_delivery_build(Studio *s, int step, bool compact,
     if (!studio_new_project(s, proj_dir, "Entegre Oyun"))
       return false;
     if (!s->has_project || s->app.scene.count != 0 ||
-        s->project_scene_count != 1 || studio_dirty(s))
+        s->edit->project_scene_count != 1 || studio_dirty(s))
       return false;
     /* Gerçek SDL dosya bırakma olaylarıyla PNG, WAV ve Atlas içe aktar. */
     return drop_file(prop_png) && drop_file(png_a) && drop_file(png_b) &&
@@ -290,7 +290,7 @@ static bool check_delivery_build(Studio *s, int step, bool compact,
   case 2:
     return s->shell_menu == 1 && studio_test_click(s, SCENE_NEW, 0);
   case 3: {
-    if (s->project_scene_count != 2 ||
+    if (s->edit->project_scene_count != 2 ||
         !SDL_strstr(s->scene_path, "scene2.mtscene") || s->app.scene.count != 0)
       return false;
     const int fi = find_folder_idx(s, "assets");
@@ -465,9 +465,9 @@ static bool check_delivery_build(Studio *s, int step, bool compact,
     }
     printf("DELIVERY_BUILD_OK compact=%d size=%ux%u scenes=%d nodes=%zu "
            "clips=%d rules=%d tab=rules rules_hits_ok=1 clipped=%d\n",
-           compact ? 1 : 0, s->app.width, s->app.height, s->project_scene_count,
-           s->app.scene.count, s->anim_bank.count, s->studio_rule_count,
-           s->ui_clipped_count);
+           compact ? 1 : 0, s->app.width, s->app.height,
+           s->edit->project_scene_count, s->app.scene.count, s->anim_bank.count,
+           s->studio_rule_count, s->ui_clipped_count);
     fflush(stdout);
     return true;
   default:
@@ -663,8 +663,8 @@ static bool check_delivery_parity(Studio *s, int step, char **args) {
 }
 
 static bool has_diag_substr(const Studio *s, const char *needle) {
-  for (int i = 0; i < s->diag_count; ++i) {
-    if (SDL_strstr(s->diags[i].message, needle) != NULL)
+  for (int i = 0; i < s->edit->diag_count; ++i) {
+    if (SDL_strstr(s->edit->diags[i].message, needle) != NULL)
       return true;
   }
   return false;
@@ -675,11 +675,11 @@ static bool check_delivery_missing(Studio *s, int step, char **args) {
   if (step == 0)
     return studio_test_key(SDLK_SPACE);
   if (step == 1) {
-    if (!s->app.playing || s->diag_count <= 0 || s->filter != 3 ||
+    if (!s->app.playing || s->edit->diag_count <= 0 || s->filter != 3 ||
         !has_diag_substr(s, needle))
       return false;
     printf("DELIVERY_MISSING_OK needle=%s diag_count=%d\n", needle,
-           s->diag_count);
+           s->edit->diag_count);
     fflush(stdout);
     return true;
   }

@@ -45,6 +45,7 @@ function(mathot_configure_gpu_lsan)
     renderer.lines
     renderer.curves
     ui.ui_text
+    renderer.resize
     renderer.present
     example.sprites
     scene.pixels

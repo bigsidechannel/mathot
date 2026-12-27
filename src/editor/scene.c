@@ -292,6 +292,8 @@ static bool validate_links(const MtEditorScene *scene, NodeLink *links) {
 MtResult mt_editor_scene_validate(const MtEditorScene *scene) {
   if (!scene || (scene->count && !scene->nodes))
     return MT_ERROR_INVALID_ARGUMENT;
+  if (scene->format_version > 1)
+    return MT_ERROR_UNSUPPORTED;
   NodeLink local[64];
   if (scene->count > SIZE_MAX / sizeof(NodeLink))
     return MT_ERROR_OUT_OF_MEMORY;

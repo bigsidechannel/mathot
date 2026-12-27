@@ -222,8 +222,8 @@ void editor_activate(Studio *s, Hit h) {
     }
     break;
   case DIAG_JUMP:
-    if (i >= 0 && i < s->diag_count) {
-      const uint64_t target_id = s->diags[i].node_id;
+    if (i >= 0 && i < s->edit->diag_count) {
+      const uint64_t target_id = s->edit->diags[i].node_id;
       if (a->playing)
         editor_command(s, MT_ECMD_TOGGLE_PLAY);
       for (size_t k = 0; k < a->scene.count; ++k) {
@@ -1090,8 +1090,8 @@ void editor_press(Studio *s) {
       (void)SDL_StopTextInput(s->window);
     }
     for (int i = s->hit_count - 1; i >= 0; --i) {
-      if (studio_inside(s->hits[i].area, s->mouse)) {
-        const Hit h = s->hits[i];
+      if (studio_inside(s->edit->hits[i].area, s->mouse)) {
+        const Hit h = s->edit->hits[i];
         if (h.action != SHELL_MENU)
           s->shell_menu = 0;
         editor_activate(s, h);
@@ -1137,8 +1137,8 @@ void editor_press(Studio *s) {
     (void)SDL_StopTextInput(s->window);
   }
   for (int i = s->hit_count - 1; i >= 0; --i)
-    if (studio_inside(s->hits[i].area, s->mouse)) {
-      editor_activate(s, s->hits[i]);
+    if (studio_inside(s->edit->hits[i].area, s->mouse)) {
+      editor_activate(s, s->edit->hits[i]);
       return;
     }
   if (s->pending != PENDING_NONE)
@@ -1147,7 +1147,7 @@ void editor_press(Studio *s) {
   if (!studio_inside(s->layout.viewport, s->mouse))
     return;
   if (s->app.tool != MT_ETOOL_SELECT && !s->app.playing) {
-    if (s->tile_hist_count == 0)
+    if (s->edit->tile_hist_count == 0)
       editor_tile_record(s);
     s->app.dragging = true;
     if (editor_tile_paint_cell(s, editor_world(s)))

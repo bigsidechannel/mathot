@@ -5,12 +5,12 @@
 #include <string.h>
 
 static void push_diag(Studio *s, uint64_t node_id, const char *text) {
-  if (s->diag_count >= DIAG_MAX) {
+  if (s->edit->diag_count >= DIAG_MAX) {
     for (int i = 1; i < DIAG_MAX; ++i)
-      s->diags[i - 1] = s->diags[i];
-    s->diag_count = DIAG_MAX - 1;
+      s->edit->diags[i - 1] = s->edit->diags[i];
+    s->edit->diag_count = DIAG_MAX - 1;
   }
-  DiagEntry *e = &s->diags[s->diag_count++];
+  DiagEntry *e = &s->edit->diags[s->edit->diag_count++];
   e->node_id = node_id;
   SDL_strlcpy(e->message, text, sizeof(e->message));
 }
@@ -119,8 +119,8 @@ static void diagnose_anim(Studio *s) {
     if (!s->atlases[i].broken)
       continue;
     bool already = false;
-    for (int d = 0; d < s->diag_count; ++d) {
-      if (SDL_strstr(s->diags[d].message, s->atlases[i].name) != NULL) {
+    for (int d = 0; d < s->edit->diag_count; ++d) {
+      if (SDL_strstr(s->edit->diags[d].message, s->atlases[i].name) != NULL) {
         already = true;
         break;
       }
@@ -136,7 +136,7 @@ static void diagnose_anim(Studio *s) {
 }
 
 void editor_diagnose_scene(Studio *s) {
-  s->diag_count = 0;
+  s->edit->diag_count = 0;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
     char msg[128];
@@ -180,16 +180,16 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       return;
     }
     if (cmd == MT_ECMD_UNDO && s->app.tool != MT_ETOOL_SELECT &&
-        s->tile_hist_cursor >= 2) {
-      --s->tile_hist_cursor;
-      s->tiles = s->tile_hist[s->tile_hist_cursor - 1];
+        s->edit->tile_hist_cursor >= 2) {
+      --s->edit->tile_hist_cursor;
+      s->tiles = s->edit->tile_hist[s->edit->tile_hist_cursor - 1];
       studio_tiles_sync(s);
       studio_status(s, "Undid tile edit.");
       return;
     }
     if (cmd == MT_ECMD_REDO && s->app.tool != MT_ETOOL_SELECT &&
-        s->tile_hist_cursor < s->tile_hist_count) {
-      s->tiles = s->tile_hist[s->tile_hist_cursor++];
+        s->edit->tile_hist_cursor < s->edit->tile_hist_count) {
+      s->tiles = s->edit->tile_hist[s->edit->tile_hist_cursor++];
       studio_tiles_sync(s);
       studio_status(s, "Redid tile edit.");
       return;
@@ -262,14 +262,14 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     } else {
       studio_anim_runtime_stop(s);
       if (s->runtime_scene_switched) {
-        s->studio_rule_count = s->play_backup_rules.count;
+        s->studio_rule_count = s->edit->play_backup_rules.count;
         if (s->studio_rule_count > 0)
-          SDL_memcpy(s->studio_rules, s->play_backup_rules.items,
+          SDL_memcpy(s->studio_rules, s->edit->play_backup_rules.items,
                      (size_t)s->studio_rule_count * sizeof(StudioRule));
-        s->tiles = s->play_backup_tiles;
-        s->fx = s->play_backup_fx;
-        s->timeline = s->play_backup_timeline;
-        s->anim_bank = s->play_backup_anim_bank;
+        s->tiles = s->edit->play_backup_tiles;
+        s->fx = s->edit->play_backup_fx;
+        s->timeline = s->edit->play_backup_timeline;
+        s->anim_bank = s->edit->play_backup_anim_bank;
         studio_tiles_sync(s);
         s->runtime_scene_switched = false;
       }
@@ -316,7 +316,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing)
     studio_anim_runtime_start(s);
-  if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->diag_count > 0) {
+  if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->edit->diag_count > 0) {
     s->filter = 3;
     s->show_log = true;
     s->hide_bottom = false;
@@ -325,7 +325,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     char note[128];
     SDL_snprintf(note, sizeof(note),
                  "Preview has %d diagnostic warning(s). Check Diagnostics.",
-                 s->diag_count);
+                 s->edit->diag_count);
     studio_status(s, note);
   }
   if (cmd == MT_ECMD_ADD_NODE) {
@@ -478,23 +478,23 @@ void editor_add_contact_rule(Studio *s, StudioEffect effect) {
 }
 
 void editor_rule_hist_push(Studio *s) {
-  if (s->rule_hist_count >= 16) {
+  if (s->edit->rule_hist_count >= 16) {
     for (int k = 0; k < 15; ++k)
-      s->rule_hist[k] = s->rule_hist[k + 1];
-    s->rule_hist_count = 15;
+      s->edit->rule_hist[k] = s->edit->rule_hist[k + 1];
+    s->edit->rule_hist_count = 15;
   }
-  RuleSnap *snap = &s->rule_hist[s->rule_hist_count++];
+  RuleSnap *snap = &s->edit->rule_hist[s->edit->rule_hist_count++];
   snap->count = s->studio_rule_count;
   for (int k = 0; k < s->studio_rule_count; ++k)
     snap->items[k] = s->studio_rules[k];
 }
 
 void editor_rule_undo(Studio *s) {
-  if (s->rule_hist_count <= 0) {
+  if (s->edit->rule_hist_count <= 0) {
     studio_status(s, "No rule changes to undo.");
     return;
   }
-  const RuleSnap *snap = &s->rule_hist[--s->rule_hist_count];
+  const RuleSnap *snap = &s->edit->rule_hist[--s->edit->rule_hist_count];
   s->studio_rule_count = snap->count;
   for (int k = 0; k < snap->count; ++k)
     s->studio_rules[k] = snap->items[k];
@@ -619,29 +619,25 @@ void editor_cycle_rule_scene(Studio *s, int index) {
   StudioRule *rule = &s->studio_rules[index];
   if (rule->effect != SR_ACT_SWITCH_SCENE)
     return;
-  if (!s->has_project || s->project_scene_count < 1) {
+  if (!s->has_project || s->edit->project_scene_count < 1) {
     studio_status(s, "No other scene available.");
     return;
   }
-  char opts[17][MT_SCENE_ASSET_PATH_MAX];
-  int opt_count = 0;
-  SDL_strlcpy(opts[opt_count++], "restart", sizeof(opts[0]));
-  for (int k = 0; k < s->project_scene_count && opt_count < 17; ++k) {
-    SDL_snprintf(opts[opt_count], sizeof(opts[0]), "scenes/%s",
-                 s->scene_list[k]);
-    ++opt_count;
+  const char *next = "restart";
+  if (SDL_strcmp(rule->payload, "restart") == 0)
+    next = s->edit->scenes[0];
+  else if (SDL_strncmp(rule->payload, "scenes/", 7) == 0) {
+    for (int k = 0; k + 1 < s->edit->project_scene_count; k++)
+      if (SDL_strcmp(rule->payload + 7, s->edit->scenes[k]) == 0) {
+        next = s->edit->scenes[k + 1];
+        break;
+      }
   }
-  if (opt_count < 2) {
-    studio_status(s, "No other scene available.");
-    return;
-  }
-  int cur = -1;
-  for (int k = 0; k < opt_count; ++k)
-    if (SDL_strcmp(opts[k], rule->payload) == 0)
-      cur = k;
-  const int next = (cur + 1) % opt_count;
   editor_rule_hist_push(s);
-  SDL_strlcpy(rule->payload, opts[next], sizeof(rule->payload));
+  if (SDL_strcmp(next, "restart") == 0)
+    SDL_strlcpy(rule->payload, next, sizeof rule->payload);
+  else
+    SDL_snprintf(rule->payload, sizeof rule->payload, "scenes/%s", next);
   char msg[160];
   SDL_snprintf(msg, sizeof(msg), "Target scene: %s",
                SDL_strcmp(rule->payload, "restart") == 0 ? "Restart"

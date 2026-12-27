@@ -40,6 +40,15 @@ static void check_scene_roundtrip_and_guards(void) {
 
   CHECK(mt_editor_scene_save(&scene, path) == MT_SUCCESS);
 
+  /* Daha yeni bir şemayı sessizce v1 olarak yazma. Eski kayıt korunur. */
+  scene.format_version = 2;
+  CHECK(mt_editor_scene_save(&scene, path) == MT_ERROR_UNSUPPORTED);
+  scene.format_version = 1;
+  MtEditorScene preserved = {0};
+  CHECK(mt_editor_scene_load(path, &preserved) == MT_SUCCESS);
+  CHECK(preserved.count == 2 && preserved.format_version == 1);
+  mt_editor_scene_free(&preserved);
+
   /* Geri yükle ve iki nesneyi birebir karşılaştır. */
   // Önceki çalışmadan veya başka bir yazıcıdan kalan dosya korunmalı.
   const char *busy = "mathot_editor_scene_v1.mtscene.tmp";

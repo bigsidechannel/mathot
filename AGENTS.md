@@ -1,12 +1,14 @@
 # mathot ile çalışma
 
 Türkçe çalış. Önce [ana planı](docs/MASTER_PLAN.md) ve
-[güncel devri](docs/DURUM.md) oku. [Komutlar](komutlar/README.md)
+[güncel devrin](docs/DURUM.md) yalnız “Sıradaki iş” bölümünü oku. Geçmişi gerektiğinde ara. [Komutlar](komutlar/README.md)
 kopyalanabilir görev metinleridir. Dosyaların varlığı görev onayı vermez. Proje becerileri, komutlar ve
 kalıcı kararlar bu depoda tutulur. [Görev haritasından](docs/MODUL_HARITASI.md)
 yalnız ilgili .agents/skills/mathot-*/SKILL.md dosyalarını aç. Otomatik keşif
 yoksa doğrudan oku. Kişisel kurulum, model ve geçmiş sohbet gerektirme.
 `python3 scripts/kalite-kontrol.py --durum` yerel devri hızlıca gösterir.
+`python3 scripts/gorev.py "sahne seçimi"` ile yalnız ilgili kaynak ve sınamaları seç.
+`python3 scripts/gorev.py --grafik mathot_player` doğrudan bağımlılıkları listeler.
 Git durumunu, son commit'leri ve ilgili canlı işi karşılaştır. Erişemediğin
 kaydı boş sayma. Yalnızca inceleme istendiyse dosya değiştirme.
 

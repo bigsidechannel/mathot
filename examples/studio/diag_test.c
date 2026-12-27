@@ -25,7 +25,7 @@ static bool push_key(SDL_Keycode code) {
 static bool find_diag_hit(const Studio *s, int index, MtVec2 *out) {
   const float d = SDL_GetWindowPixelDensity(s->window);
   for (int i = 0; i < s->hit_count; ++i) {
-    const Hit h = s->hits[i];
+    const Hit h = s->edit->hits[i];
     if (h.action == DIAG_JUMP && h.index == index) {
       *out = (MtVec2){(h.area.x + h.area.width / 2) / d,
                       (h.area.y + h.area.height / 2) / d};
@@ -58,11 +58,11 @@ bool studio_check_diag(Studio *s, int step, const char *secret_token) {
     return push_key(SDLK_SPACE);
   case 1:
     /* Günlük DIAG_MAX (16) ile sınırlı ve özel yol sızdırmamalı. */
-    if (!a->playing || s->diag_count != DIAG_MAX || s->filter != 3)
+    if (!a->playing || s->edit->diag_count != DIAG_MAX || s->filter != 3)
       return false;
-    for (int i = 0; i < s->diag_count; ++i)
-      if (SDL_strstr(s->diags[i].message, secret_token) != NULL ||
-          SDL_strstr(s->diags[i].message, "/tmp") != NULL)
+    for (int i = 0; i < s->edit->diag_count; ++i)
+      if (SDL_strstr(s->edit->diags[i].message, secret_token) != NULL ||
+          SDL_strstr(s->edit->diags[i].message, "/tmp") != NULL)
         return false;
     /* Fazla nesneleri temizle ve yalnız eksik doku + geçersiz ölçeği bırak. */
     return push_key(SDLK_SPACE);
@@ -78,8 +78,8 @@ bool studio_check_diag(Studio *s, int step, const char *secret_token) {
     return SDL_PushEvent(&exp) && push_key(SDLK_SPACE);
   case 3:
     /* Tam 2 tanı: biri eksik doku (id=2), biri geçersiz dönüşüm (id=4). */
-    if (!a->playing || s->diag_count != 2 || s->diags[0].node_id != 2 ||
-        s->diags[1].node_id != 4)
+    if (!a->playing || s->edit->diag_count != 2 ||
+        s->edit->diags[0].node_id != 2 || s->edit->diags[1].node_id != 4)
       return false;
     if (!find_diag_hit(s, 0, &p))
       return false;
@@ -105,12 +105,12 @@ bool studio_check_diag(Studio *s, int step, const char *secret_token) {
     return push_key(SDLK_SPACE);
   case 6:
     /* Sorun giderildi -> diag_count == 0, temiz önizleme çalışıyor! */
-    if (!a->playing || s->diag_count != 0)
+    if (!a->playing || s->edit->diag_count != 0)
       return false;
     return push_key(SDLK_SPACE);
   case 7:
-    printf("diag_ok cap=%d fixed_count=%d\n", DIAG_MAX, s->diag_count);
-    return !a->playing && s->diag_count == 0;
+    printf("diag_ok cap=%d fixed_count=%d\n", DIAG_MAX, s->edit->diag_count);
+    return !a->playing && s->edit->diag_count == 0;
   default:
     return false;
   }

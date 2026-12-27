@@ -1,8 +1,11 @@
 #include "editor_internal.h"
 #include <math.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static bool studio_refresh_scenes(Studio *s);
 
 MtEditorNode *editor_selection(Studio *s) {
   return s->app.selected < s->app.scene.count
@@ -259,8 +262,6 @@ static bool load_settings(Studio *s, const char *path,
   return true;
 }
 
-static void studio_refresh_scenes(Studio *s);
-
 bool studio_new_project(Studio *s, const char *dir, const char *name) {
   if (!s || !dir || !dir[0] || s->app.playing)
     return false;
@@ -297,8 +298,8 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   mt_editor_history_destroy(a->history);
   a->history = hist;
   s->tiles = (TileSnap){0};
-  s->tile_hist_count = 0;
-  s->tile_hist_cursor = 0;
+  s->edit->tile_hist_count = 0;
+  s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = 0;
   apply_settings(s, &(MtEditorTimeline){0}, NULL, studio_default_effects);
@@ -318,7 +319,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
-  s->rule_hist_count = 0;
+  s->edit->rule_hist_count = 0;
   s->layer_count = 0;
   s->locked_count = 0;
   s->tree_collapsed_count = 0;
@@ -346,35 +347,41 @@ static SDL_EnumerationResult SDLCALL collect_scene_cb(void *userdata,
   const size_t len = SDL_strlen(fname);
   if (len <= 8 || SDL_strcmp(fname + len - 8, ".mtscene") != 0)
     return SDL_ENUM_CONTINUE;
-  if (s->project_scene_count < 16)
-    SDL_strlcpy(s->scene_list[s->project_scene_count++], fname,
-                sizeof(s->scene_list[0]));
+  if (SDL_strlen(s->project_dir) + len + sizeof("/scenes/") >
+          sizeof s->scene_path ||
+      len + sizeof("scenes/") > MT_SCENE_ASSET_PATH_MAX ||
+      !studio_reserve_scenes(s, (size_t)s->edit->project_scene_count + 1))
+    return SDL_ENUM_FAILURE;
+  SDL_strlcpy(s->edit->scenes[s->edit->project_scene_count++], fname,
+              MT_SCENE_ASSET_PATH_MAX);
   return SDL_ENUM_CONTINUE;
 }
 
-static void studio_refresh_scenes(Studio *s) {
-  s->project_scene_count = 0;
-  s->scene_index = 0;
+static int compare_scene_names(const void *lhs, const void *rhs) {
+  return SDL_strcmp(lhs, rhs);
+}
+
+static bool studio_refresh_scenes(Studio *s) {
+  s->edit->project_scene_count = 0;
+  s->edit->scene_index = 0;
   if (!s->has_project || !s->project_dir[0])
-    return;
+    return false;
   char scenes_dir[1100];
-  SDL_snprintf(scenes_dir, sizeof(scenes_dir), "%s/scenes", s->project_dir);
-  (void)SDL_EnumerateDirectory(scenes_dir, collect_scene_cb, s);
-  for (int i = 0; i < s->project_scene_count; ++i) {
-    for (int j = i + 1; j < s->project_scene_count; ++j) {
-      if (SDL_strcmp(s->scene_list[i], s->scene_list[j]) > 0) {
-        char tmp[64];
-        SDL_strlcpy(tmp, s->scene_list[i], sizeof(tmp));
-        SDL_strlcpy(s->scene_list[i], s->scene_list[j], sizeof(tmp));
-        SDL_strlcpy(s->scene_list[j], tmp, sizeof(tmp));
-      }
-    }
+  SDL_snprintf(scenes_dir, sizeof scenes_dir, "%s/scenes", s->project_dir);
+  if (!SDL_EnumerateDirectory(scenes_dir, collect_scene_cb, s)) {
+    s->edit->project_scene_count = 0;
+    studio_status(s, "Could not read the complete scene list.");
+    return false;
   }
+  if (s->edit->project_scene_count > 1)
+    qsort(s->edit->scenes, (size_t)s->edit->project_scene_count,
+          sizeof *s->edit->scenes, compare_scene_names);
   const char *cur = SDL_strrchr(s->scene_path, '/');
   cur = cur ? cur + 1 : s->scene_path;
-  for (int i = 0; i < s->project_scene_count; ++i)
-    if (SDL_strcmp(s->scene_list[i], cur) == 0)
-      s->scene_index = i;
+  for (int i = 0; i < s->edit->project_scene_count; ++i)
+    if (SDL_strcmp(s->edit->scenes[i], cur) == 0)
+      s->edit->scene_index = i;
+  return true;
 }
 
 static bool open_project_scene(Studio *s, const char *scene_full) {
@@ -437,11 +444,11 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   mt_editor_history_destroy(a->history);
   a->history = hist;
   s->tiles = next_tiles;
-  s->tile_hist_count = 0;
-  s->tile_hist_cursor = 0;
+  s->edit->tile_hist_count = 0;
+  s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = next_rule_count;
-  s->rule_hist_count = 0;
+  s->edit->rule_hist_count = 0;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
   apply_settings(s, &timeline, bank, fx);
@@ -476,11 +483,14 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
 bool editor_create_project_scene(Studio *s) {
   if (!s || !s->has_project || s->app.playing)
     return false;
-  char candidate[1100];
+  char candidate[sizeof s->scene_path];
   bool found = false;
-  for (int n = 2; n <= 32; ++n) {
-    SDL_snprintf(candidate, sizeof(candidate), "%s/scenes/scene%d.mtscene",
-                 s->project_dir, n);
+  for (int n = 2; n < INT_MAX; ++n) {
+    const int length =
+        SDL_snprintf(candidate, sizeof(candidate), "%s/scenes/scene%d.mtscene",
+                     s->project_dir, n);
+    if (length < 0 || length >= (int)sizeof candidate)
+      break;
     if (!SDL_GetPathInfo(candidate, NULL)) {
       found = true;
       break;
@@ -505,13 +515,13 @@ bool editor_create_project_scene(Studio *s) {
 bool editor_switch_next_scene(Studio *s) {
   if (!s || !s->has_project || s->app.playing)
     return false;
-  studio_refresh_scenes(s);
-  if (s->project_scene_count < 2)
+  if (!studio_refresh_scenes(s) || s->edit->project_scene_count < 2)
     return false;
-  const int next = (s->scene_index + 1) % s->project_scene_count;
-  char full[1100];
-  SDL_snprintf(full, sizeof(full), "%s/scenes/%s", s->project_dir,
-               s->scene_list[next]);
+  const int next = (s->edit->scene_index + 1) % s->edit->project_scene_count;
+  char full[sizeof s->scene_path];
+  if (SDL_snprintf(full, sizeof(full), "%s/scenes/%s", s->project_dir,
+                   s->edit->scenes[next]) >= (int)sizeof full)
+    return false;
   return open_project_scene(s, full);
 }
 
@@ -591,8 +601,8 @@ bool studio_open_project(Studio *s, const char *path) {
   mt_editor_history_destroy(a->history);
   a->history = hist;
   s->tiles = next_tiles;
-  s->tile_hist_count = 0;
-  s->tile_hist_cursor = 0;
+  s->edit->tile_hist_count = 0;
+  s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = next_rule_count;
   for (int i = 0; i < next_rule_count; ++i)
@@ -619,7 +629,7 @@ bool studio_open_project(Studio *s, const char *path) {
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
-  s->rule_hist_count = 0;
+  s->edit->rule_hist_count = 0;
   s->tree_collapsed_count = 0;
   s->inspector_scroll = 0.0f;
   s->asset_folder[0] = '\0';
@@ -697,21 +707,21 @@ static void SDLCALL on_dialog_path(void *userdata, const char *const *filelist,
 }
 
 void editor_tile_record(Studio *s) {
-  if (s->tile_hist_count == 0) {
-    s->tile_hist[0] = s->tiles;
-    s->tile_hist_count = 1;
-    s->tile_hist_cursor = 1;
+  if (s->edit->tile_hist_count == 0) {
+    s->edit->tile_hist[0] = s->tiles;
+    s->edit->tile_hist_count = 1;
+    s->edit->tile_hist_cursor = 1;
     return;
   }
-  if (s->tile_hist_cursor < s->tile_hist_count)
-    s->tile_hist_count = s->tile_hist_cursor;
-  if (s->tile_hist_count >= 32) {
+  if (s->edit->tile_hist_cursor < s->edit->tile_hist_count)
+    s->edit->tile_hist_count = s->edit->tile_hist_cursor;
+  if (s->edit->tile_hist_count >= 32) {
     for (int i = 1; i < 32; ++i)
-      s->tile_hist[i - 1] = s->tile_hist[i];
-    s->tile_hist_count = 31;
+      s->edit->tile_hist[i - 1] = s->edit->tile_hist[i];
+    s->edit->tile_hist_count = 31;
   }
-  s->tile_hist[s->tile_hist_count++] = s->tiles;
-  s->tile_hist_cursor = s->tile_hist_count;
+  s->edit->tile_hist[s->edit->tile_hist_count++] = s->tiles;
+  s->edit->tile_hist_cursor = s->edit->tile_hist_count;
 }
 
 bool editor_tile_paint_cell(Studio *s, MtVec2 world_pos) {
@@ -796,8 +806,8 @@ bool editor_load_current(Studio *s) {
   apply_settings(s, &timeline, bank, fx);
   SDL_free(bank);
   s->tiles = next_tiles;
-  s->tile_hist_count = 0;
-  s->tile_hist_cursor = 0;
+  s->edit->tile_hist_count = 0;
+  s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->app.save_path,
                           &s->studio_rule_count);

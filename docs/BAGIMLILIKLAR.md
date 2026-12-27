@@ -15,6 +15,17 @@ onaltılık renkleri tarar. Makro genişletmesi, geçişli bağlama veya kurulan
 ek CMake dosyalarını çözmez. Kaynak değişiminde derle ve oyuncu eşliğini
 ayrıca kontrol et. [Mimari](MIMARI.md) ve [karar kaydı](kararlar/001-depo.md).
 
+## Görev ve grafik
+
+`python3 scripts/gorev.py "Wayland sunum sorununu çöz"` güncel işi, ilgili
+kaynakları ve en çok üç becerinin son kabul paragrafını gösterir. Sözcük
+kökleri üzerinden seçim yapar. Eşleşme yoksa [haritayı](MODUL_HARITASI.md) kullan.
+`python3 scripts/gorev.py --grafik mathot_player` hedefe doğrudan bağlı
+kenarları DOT biçiminde verir. Dosya yolu da kabul eder. Yalnız açıkça
+yazılmış proje içi başlıkları, kaynakları ve Mathot hedeflerini tarar.
+`python3 tests/gorev.py` 13 senaryoda rehber seçimi, kaynak, kabul veya
+yetki koşulunu sınar. Bağımsız bir modelin kod kalitesini ölçmez.
+
 ## Yeni bilgisayarda
 
 Depo kökünden Python 3.10 veya üstüyle aşağıdakileri çalıştır.

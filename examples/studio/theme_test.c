@@ -13,7 +13,7 @@ static bool hits_in_bounds(const Studio *s) {
   const float w = (float)s->app.width;
   const float h = (float)s->app.height;
   for (int i = 0; i < s->hit_count; ++i) {
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
         r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
       return false;
@@ -28,14 +28,14 @@ static bool check_no_overlap_for(const Studio *s, const Action *acts,
   for (int i = 0; i < s->hit_count; ++i) {
     bool match = false;
     for (int k = 0; k < act_count; ++k) {
-      if (s->hits[i].action == acts[k]) {
+      if (s->edit->hits[i].action == acts[k]) {
         match = true;
         break;
       }
     }
     if (!match)
       continue;
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     for (int j = 0; j < n; ++j)
       if (rects_overlap(r, rects[j]))
         return false;
@@ -48,9 +48,9 @@ static bool check_no_overlap_for(const Studio *s, const Action *acts,
 static bool find_hit_rect(const Studio *s, Action action, int index,
                           MtRect *out) {
   for (int i = 0; i < s->hit_count; ++i) {
-    if (s->hits[i].action == action && s->hits[i].index == index) {
+    if (s->edit->hits[i].action == action && s->edit->hits[i].index == index) {
       if (out)
-        *out = s->hits[i].area;
+        *out = s->edit->hits[i].area;
       return true;
     }
   }
@@ -359,10 +359,10 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     int row_n = 0;
     int card_n = 0;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->hits[i].action != ASSET)
+      if (s->edit->hits[i].action != ASSET)
         continue;
       ++card_n;
-      const float ry = s->hits[i].area.y;
+      const float ry = s->edit->hits[i].area.y;
       bool seen = false;
       for (int k = 0; k < row_n; ++k)
         if (fabsf(row_ys[k] - ry) < 2.0f)
@@ -387,9 +387,9 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     int cards = 0;
     bool has_hero = false;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->hits[i].action == ASSET) {
+      if (s->edit->hits[i].action == ASSET) {
         ++cards;
-        if (SDL_strcmp(s->media[s->hits[i].index].path,
+        if (SDL_strcmp(s->media[s->edit->hits[i].index].path,
                        "assets/chars/hero.png") == 0)
           has_hero = true;
       }
@@ -419,9 +419,9 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     int cards = 0;
     bool has_wav = false;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->hits[i].action == ASSET) {
+      if (s->edit->hits[i].action == ASSET) {
         ++cards;
-        if (s->media[s->hits[i].index].audio)
+        if (s->media[s->edit->hits[i].index].audio)
           has_wav = true;
       }
     }
@@ -434,7 +434,8 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     if (s->filter != 1)
       return false;
     for (int i = 0; i < s->hit_count; ++i)
-      if (s->hits[i].action == ASSET && s->media[s->hits[i].index].audio)
+      if (s->edit->hits[i].action == ASSET &&
+          s->media[s->edit->hits[i].index].audio)
         return false;
     return studio_test_edit(s, ASSET_SEARCH, 0, "hero");
   }
@@ -445,9 +446,9 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     int hero_idx = -1;
     int cards = 0;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->hits[i].action == ASSET) {
+      if (s->edit->hits[i].action == ASSET) {
         ++cards;
-        hero_idx = s->hits[i].index;
+        hero_idx = s->edit->hits[i].index;
       }
     }
     if (cards != 1 || hero_idx < 0 ||

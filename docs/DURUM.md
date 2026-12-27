@@ -6,33 +6,13 @@
 
 [#161 · Yerel kabul sonrası teslim ve kapsam kontrolü](https://github.com/bigsidechannel/mathot/issues/161)
 
-**27 Aralık 2026 devri.** GitHub kaydı açık. Yerel `80dda55` üzerinde
-#161 çalışması var. Arayüz yenilemesi, temel mimari ve beceriler bu teslimde birlikte yer alır.
-Önce `git status -sb`, `git log -3 --oneline` ve `git diff` ile güncel durumu
-kontrol et. Mevcut çalışmayı koru, tamamlanan özellikleri yeniden yazma.
+[Güncel altyapı çalışması ve devam noktası](ALTYAPI_DEVIR.md)
 
-**Kapanışta kontrol.** #161 metni hem Inspector hem Outliner üzerinde
-Z-Order istiyor. Güncel kodda araçlar Inspector kapandığında seçim
-modunda Outliner altına taşınıyor. İki görünümü ayrı doğrula.
-[Devir ve başlatma komutları](../komutlar/README.md) depoda hazır.
-Aynı sürümde uzak CI ve Windows kanıtını doğrula.
-Sonraki geliştirme adayı görsel çarpışma şekilleri. Aşama 2 henüz onaysız.
-
-[Görev haritası](MODUL_HARITASI.md), [bağımlılıklar](BAGIMLILIKLAR.md)
-ve [teknik borçlar](TEKNIK_BORCLAR.md) depo içinde. 13 beceri için kişisel
-kurulum gerekmez. İlk inceleme için `python3 scripts/kalite-kontrol.py --durum`
-kullan. Katman, düğüm etiketi ve prefab dizileri dinamik. Döşeme ve kural
-geçmişi oyuncuda ayrılmaz. Sahne yan dosyaları okunamazsa geçiş durur.
-Yayımlanmamış 1.44.0 adayında genel C23 API ve dosya sürümü değişmedi.
-Yerel Linux normal 48/48, X11 ASan+UBSan 69/69, iki PNG eşit.
-17 katman ve 129 prefab bağı, bozuk son satır ve adsız katman denendi.
-Windows editör ve oyuncu çapraz derlendi. Yeni oturumda depodaki rehberleri kullan.
-Son Wayland GPU tekrarı 10/13. renderer.sprites ve example.scenes
-için sırasıyla 8 ve 96 baytlık sızıntı raporları, renderer.present için
-aşama 4 zaman aşımı var. Aşağıdaki 11/13 önceki koşuya ait.
-İlk CI çalışmasındaki clang-tidy 18 bulguları için türleri açık tutan
-sayfa ve düğüm kopyaları kullanıldı. Aynı dört dosyada yerel statik
-analiz ve iki test paketi yeniden geçti.
+**27 Aralık 2026.** Altyapı değişiklikleri 0e0f5f7 üzerinde yerel.
+Önce çalışma ağacını ve açık kontrolleri karşılaştır.
+#161 için Inspector kapalıyken Z-Order araçları Outliner altına taşınıyor.
+İki görünümün iş kaydıyla uyumunu teslimden önce kontrol et. Yeni çalışma için
+commit, push ve Aşama 2 onayı yok. Önceki ölçümler aşağıda.
 
 ## Temel mimari · 27 Aralık 2026 · Yerel çalışma ağacı
 

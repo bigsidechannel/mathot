@@ -345,7 +345,30 @@ typedef struct {
   Action action;
   int index;
 } Hit;
+typedef struct StudioEditData StudioEditData;
+#ifdef MATHOT_STUDIO_EDITOR
+struct StudioEditData {
+  int project_scene_count, scene_index;
+  int diag_count;
+  TileSnap *tile_hist;
+  int tile_hist_count, tile_hist_cursor;
+  RuleSnap *rule_hist;
+  int rule_hist_count;
+  Hit hits[HIT_MAX];
+  DiagEntry diags[DIAG_MAX];
+  char (*scenes)[MT_SCENE_ASSET_PATH_MAX];
+  size_t scene_capacity;
+  RuleSnap play_backup_rules;
+  TileSnap play_backup_tiles;
+  SceneEffects play_backup_fx;
+  MtEditorTimeline play_backup_timeline;
+  StudioAnimBank play_backup_anim_bank;
+};
+#endif
+
 typedef struct Studio {
+  void (*before_scene_switch)(struct Studio *s);
+  StudioEditData *edit; /**< Yalnız editörde ayrılır, oyuncuda NULL. */
   MtEditorApp app;
   MtRenderer *renderer;
   SDL_Window *window;
@@ -362,8 +385,7 @@ typedef struct Studio {
   MtEditorProject project;
   char project_dir[1024];
   char scene_path[1024];
-  char scene_list[16][64];
-  int project_scene_count, scene_index;
+
   char input[MT_SCENE_NODE_NAME_MAX];
   char tree_filter[64];
   bool searching_tree;
@@ -385,10 +407,9 @@ typedef struct Studio {
   float start_x, start_value, home_zoom;
   uint64_t gesture;
   SDL_AudioStream *sound;
-  Hit hits[HIT_MAX];
+
   int hit_count;
-  DiagEntry diags[DIAG_MAX];
-  int diag_count;
+
   MtEditorTimeline timeline;
   StudioAnimBank anim_bank;
   StudioAnimRuntime anim_runtime[STUDIO_ANIM_CLIPS_MAX];
@@ -400,8 +421,6 @@ typedef struct Studio {
   bool anim_playing;
   int anim_selected;
   TileSnap tiles;
-  TileSnap *tile_hist;
-  int tile_hist_count, tile_hist_cursor;
   int tile_layer;
   bool tile_erase;
   SceneEffects fx;
@@ -409,17 +428,10 @@ typedef struct Studio {
   MtRect last_hud_rect;
   StudioRule studio_rules[STUDIO_RULES_MAX];
   int studio_rule_count;
-  RuleSnap *rule_hist;
-  int rule_hist_count;
   int rule_audio_fires;
   int rule_scene_switches;
   char switched_scene[MT_SCENE_ASSET_PATH_MAX];
   bool runtime_scene_switched;
-  RuleSnap play_backup_rules;
-  TileSnap play_backup_tiles;
-  SceneEffects play_backup_fx;
-  MtEditorTimeline play_backup_timeline;
-  StudioAnimBank play_backup_anim_bank;
   int expected_density;
   float panel_left_w, panel_right_w, panel_bottom_h;
   bool layout_custom, layout_overflow;
@@ -487,6 +499,7 @@ typedef struct Studio {
 } Studio;
 
 bool studio_edit_init(Studio *s);
+bool studio_reserve_scenes(Studio *s, size_t n);
 void studio_edit_free(Studio *s);
 bool studio_reserve_layers(Studio *s, size_t count);
 bool studio_reserve_meta(Studio *s, size_t count);

@@ -52,18 +52,51 @@ bool studio_reserve_meta(Studio *s, size_t count) {
   return true;
 }
 
+bool studio_reserve_scenes(Studio *s, size_t n) {
+  if (n <= s->edit->scene_capacity)
+    return true;
+  void *next = grow(s->edit->scenes, &s->edit->scene_capacity, n,
+                    sizeof *s->edit->scenes);
+  if (!next)
+    return false;
+  s->edit->scenes = next;
+  return true;
+}
+
+static void backup_edit_scene(Studio *s) {
+  s->edit->play_backup_rules.count = s->studio_rule_count;
+  if (s->studio_rule_count > 0)
+    SDL_memcpy(s->edit->play_backup_rules.items, s->studio_rules,
+               (size_t)s->studio_rule_count * sizeof(StudioRule));
+  s->edit->play_backup_tiles = s->tiles;
+  s->edit->play_backup_fx = s->fx;
+  s->edit->play_backup_timeline = s->timeline;
+  s->edit->play_backup_anim_bank = s->anim_bank;
+}
+
 /* Bu depolar yalnız editör tarafından oluşturulur. */
 bool studio_edit_init(Studio *s) {
-  s->tile_hist = SDL_calloc(32, sizeof *s->tile_hist);
-  s->rule_hist = SDL_calloc(16, sizeof *s->rule_hist);
-  return s->tile_hist && s->rule_hist && studio_reserve_layers(s, 3) &&
-         studio_reserve_prefabs(s, 3) && studio_reserve_meta(s, 1);
+  s->edit = SDL_calloc(1, sizeof *s->edit);
+  if (!s->edit)
+    return false;
+  s->before_scene_switch = backup_edit_scene;
+  s->edit->tile_hist = SDL_calloc(32, sizeof *s->edit->tile_hist);
+  s->edit->rule_hist = SDL_calloc(16, sizeof *s->edit->rule_hist);
+  return s->edit->tile_hist && s->edit->rule_hist &&
+         studio_reserve_layers(s, 3) && studio_reserve_prefabs(s, 3) &&
+         studio_reserve_meta(s, 1);
 }
 
 void studio_edit_free(Studio *s) {
-  SDL_free(s->tile_hist);
-  SDL_free(s->rule_hist);
+  if (!s->edit)
+    return;
+  SDL_free(s->edit->scenes);
+  SDL_free(s->edit->tile_hist);
+  SDL_free(s->edit->rule_hist);
   SDL_free(s->node_meta);
   SDL_free(s->layers);
   SDL_free(s->prefab_refs);
+  SDL_free(s->edit);
+  s->edit = NULL;
+  s->before_scene_switch = NULL;
 }

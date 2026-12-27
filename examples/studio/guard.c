@@ -454,7 +454,7 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     return !studio_dirty(s) && s->tiles.bg[cell] && click_cell(s);
   case 32:
     /* Aynı renk yeni bir geçmiş adımı üretmemeli. */
-    return !studio_dirty(s) && s->tile_hist_count == 2 &&
+    return !studio_dirty(s) && s->edit->tile_hist_count == 2 &&
            studio_test_click(s, TILE_LAYER, 0) && click_cell(s) &&
            push_drop(mtproj_a);
   case 33:

@@ -232,7 +232,7 @@ static void top(Studio *s) {
       studio_ui_text_width(s, 0, title_buf) + 30 > room)
     SDL_snprintf(title_buf, sizeof(title_buf), "%s%s", dirty ? "* " : "",
                  scene_short);
-  const bool next = scene_tools && s->project_scene_count > 1;
+  const bool next = scene_tools && s->edit->project_scene_count > 1;
   const float title_w =
       fminf(room, studio_ui_text_width(s, 0, title_buf) + (next ? 28 : 12));
   if (next) {
@@ -254,8 +254,8 @@ static void shell_dropdown(Studio *s) {
   const StudioTheme *th = studio_theme_current();
   int kept = 0;
   for (int i = 0; i < s->hit_count; ++i) {
-    if (s->hits[i].action == SHELL_MENU)
-      s->hits[kept++] = s->hits[i];
+    if (s->edit->hits[i].action == SHELL_MENU)
+      s->edit->hits[kept++] = s->edit->hits[i];
   }
   s->hit_count = kept;
 
@@ -282,7 +282,7 @@ static void shell_dropdown(Studio *s) {
         (MenuItem){"Load Scene", "L", COMMAND, MT_ECMD_LOAD_SCENE, false, true};
     if (s->has_project) {
       items[count++] = (MenuItem){"New Scene", "", SCENE_NEW, 0, false, false};
-      if (s->project_scene_count > 1)
+      if (s->edit->project_scene_count > 1)
         items[count++] =
             (MenuItem){"Next Scene", "", SCENE_NEXT, 0, false, false};
       items[count++] =
@@ -739,7 +739,7 @@ bool studio_draw(Studio *s) {
                              : "Drag to resize Content Drawer";
   else {
     for (int i = s->hit_count - 1; i >= 0; --i) {
-      const Hit h = s->hits[i];
+      const Hit h = s->edit->hits[i];
       if (studio_inside(h.area, s->mouse)) {
         hover_hint = tooltip_for_hit(s, h);
         break;

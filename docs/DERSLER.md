@@ -1,5 +1,13 @@
 # Tekrarı önleme
 
+## 27 Aralık 2026 · Sahne listesini ve sürümü koru
+
+Dizin taraması 16 girişten sonra başarıyla kesiliyor, hedef seçici aynı
+sınırı ayrı bir dizide tekrarlıyordu. [Çoklu sahne deneyi](../scripts/studyo-coklu-sahne.py)
+65 sahneyi açıp 66. dosyayı oluşturur. Okuyucunun sürümü reddetmesi tek
+başına yeterli değildir. [Kayıt testi](../tests/editor_scene.c) daha yeni
+şemayla yazma girişiminden sonra önceki v1 belgesini tekrar açar.
+
 ## 27 Aralık 2026 · Yan dosyaları eksiksiz aç
 
 Eski yazıcı adsız katmanı boş son alanla kaydedebiliyor. Okuyucu bu

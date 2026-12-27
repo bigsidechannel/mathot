@@ -708,11 +708,11 @@ static bool prefab_has_cycle(const char *proj_dir, const char *start_rel) {
 }
 
 static void add_prefab_diag(Studio *s, uint64_t nid, const char *msg) {
-  if (s->diag_count < DIAG_MAX) {
-    s->diags[s->diag_count].node_id = nid;
-    SDL_strlcpy(s->diags[s->diag_count].message, msg,
-                sizeof(s->diags[0].message));
-    ++s->diag_count;
+  if (s->edit->diag_count < DIAG_MAX) {
+    s->edit->diags[s->edit->diag_count].node_id = nid;
+    SDL_strlcpy(s->edit->diags[s->edit->diag_count].message, msg,
+                sizeof(s->edit->diags[0].message));
+    ++s->edit->diag_count;
   }
 }
 

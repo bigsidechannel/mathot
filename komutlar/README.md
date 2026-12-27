@@ -11,6 +11,7 @@ Aynı sohbette onaylanan iş bitene kadar tekrar komut göndermen gerekmez.
 - [04-dogrula.txt](04-dogrula.txt) · Mevcut değişiklikleri test et
 - [06-temiz-baslangic.txt](06-temiz-baslangic.txt) · Sohbet geçmişi olmadan depo ve beceri kontrolü
 - [05-devir.txt](05-devir.txt) · Sohbeti kapatmadan önce devri kaydet
+- [07-altyapi.txt](07-altyapi.txt) · Yerel altyapı çalışmasını kaldığı yerden sürdür
 
 Sohbeti değiştirmeden önce devir güncel değilse **05-devir.txt** kullan.
 Sonraki oturumu **01-devam.txt** ile aç. Güncel görev [devirde](../docs/DURUM.md),

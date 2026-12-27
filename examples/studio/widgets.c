@@ -233,7 +233,7 @@ void studio_ui_stroke(Studio *s, MtVec2 from, MtVec2 to, float thickness,
 
 bool studio_ui_hot(Studio *s, MtRect r, Action a, int i) {
   if (s->hit_count < HIT_MAX)
-    s->hits[s->hit_count++] = (Hit){r, a, i};
+    s->edit->hits[s->hit_count++] = (Hit){r, a, i};
   return studio_inside(r, s->mouse);
 }
 

@@ -35,3 +35,13 @@ with tempfile.TemporaryDirectory() as root_str:
     if "PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene count=1 nodes=2" not in r3.stdout:
         raise RuntimeError(r3.stdout + r3.stderr)
     print(r1.stdout.strip() + " | " + r2.stdout.strip() + " | player_switch_ok")
+    for number in range(3, 66):
+        (proj / "scenes" / f"scene{number}.mtscene").write_bytes(
+            (proj / "scenes" / "main.mtscene").read_bytes())
+    growth = subprocess.run(
+        [editor, "--test-multi-scene-reopen", proj / "project.mtproj"],
+        env={**env, "MATHOT_TEST_MANY_SCENES": "1"}, capture_output=True, text=True, timeout=30,
+    )
+    if growth.returncode or "multi_scene_growth_ok scenes=66" not in growth.stdout:
+        raise RuntimeError(growth.stdout + growth.stderr)
+    print(growth.stdout.strip())

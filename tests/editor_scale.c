@@ -41,7 +41,8 @@ static int measure(size_t count) {
     REQUIRE(mt_editor_history_redo(history, &scene, &applied) == MT_SUCCESS &&
             applied && scene.nodes[count - 1].transform.radians == 2);
   }
-  printf("nodes=%zu mean_cpu_ms=%.3f\n", count,
+  printf("nodes=%zu node_bytes=%zu mean_cpu_ms=%.3f\n", count,
+         count * sizeof *scene.nodes,
          200.0 * (double)(clock() - start) / (double)CLOCKS_PER_SEC);
   mt_editor_history_destroy(history);
   mt_editor_scene_free(&scene);
@@ -83,5 +84,6 @@ static int check_branch(void) {
 }
 
 int main(void) {
-  return measure(100) || measure(1000) || measure(10000) || check_branch();
+  return measure(100) || measure(1000) || measure(10000) || measure(50000) ||
+         check_branch();
 }

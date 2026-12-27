@@ -237,9 +237,9 @@ float bottom_panel_header(Studio *s, float y, float w) {
                       BOTTOM_TAB, 1, 15, "Console",
                       !s->hide_bottom && console_active, false, BTN_TAB);
   float next_x = 242.0f;
-  if (!console_active && s->diag_count > 0 && w >= 420.0f) {
+  if (!console_active && s->edit->diag_count > 0 && w >= 420.0f) {
     char dtxt[32];
-    SDL_snprintf(dtxt, sizeof(dtxt), "Diagnostics %d", s->diag_count);
+    SDL_snprintf(dtxt, sizeof(dtxt), "Diagnostics %d", s->edit->diag_count);
     const float dw = fmaxf(98.0f, studio_ui_text_width(s, 1, dtxt) + 14.0f);
     const MtRect dr = studio_ui_area(next_x, y + 4.0f, dw, 22.0f);
     const bool hov = studio_ui_hot(s, dr, FILTER, 3);
@@ -968,19 +968,21 @@ void panel_output_log(Studio *s) {
                       CONSOLE_VIEW, 0, -1, "Output", !show_diag, false,
                       BTN_DEFAULT);
   char diag_lbl[32];
-  SDL_snprintf(diag_lbl, sizeof(diag_lbl), "Diagnostics %d", s->diag_count);
+  SDL_snprintf(diag_lbl, sizeof(diag_lbl), "Diagnostics %d",
+               s->edit->diag_count);
   const float dw = fmaxf(108.0f, studio_ui_text_width(s, 1, diag_lbl) + 14.0f);
   const MtRect dr = studio_ui_area(hdr_x + 68.0f, y + 4.0f, dw, 22.0f);
   const bool dhov = studio_ui_hot(s, dr, FILTER, 3);
   const uint32_t dbg =
-      show_diag ? (s->diag_count > 0 ? th->stop_tint : th->focus_tint)
+      show_diag ? (s->edit->diag_count > 0 ? th->stop_tint : th->focus_tint)
                 : (dhov ? th->hover : th->surface);
-  const uint32_t dedge = (show_diag || s->diag_count > 0)
-                             ? (s->diag_count > 0 ? th->stop : th->focus)
+  const uint32_t dedge = (show_diag || s->edit->diag_count > 0)
+                             ? (s->edit->diag_count > 0 ? th->stop : th->focus)
                              : th->border;
   studio_ui_rounded_framed(s, dr, th->radius_control, dbg, dedge);
   if (show_diag)
-    studio_ui_left_accent_bar(s, dr, s->diag_count > 0 ? th->stop : th->focus);
+    studio_ui_left_accent_bar(s, dr,
+                              s->edit->diag_count > 0 ? th->stop : th->focus);
   studio_ui_label_ui(s, dr.x + 7.0f, dr.y + 11.0f, 1,
                      show_diag || dhov ? th->text_primary : th->text_secondary,
                      diag_lbl, dr.width - 10.0f);
@@ -988,20 +990,21 @@ void panel_output_log(Studio *s) {
   const float body_y = y + 36.0f;
   const float body_h = fmaxf(32.0f, sh - 40.0f);
   if (show_diag) {
-    if (!s->diag_count) {
+    if (!s->edit->diag_count) {
       studio_ui_label(s, 14.0f, body_y + 20.0f, 0, th->text_muted,
                       "No preview diagnostics.", fmaxf(80.0f, w - 28.0f));
       return;
     }
     const int visible = SDL_max(1, (int)(body_h / 28.0f));
-    s->offset = SDL_clamp(s->offset, 0, SDL_max(s->diag_count - visible, 0));
-    if (s->diag_count > visible) {
+    s->offset =
+        SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
+    if (s->edit->diag_count > visible) {
       studio_ui_button(s, studio_ui_area(w - 66.0f, y + 4.0f, 26.0f, 22.0f),
                        BROWSER_PREV, 0, -1, "<", false);
       studio_ui_button(s, studio_ui_area(w - 36.0f, y + 4.0f, 26.0f, 22.0f),
                        BROWSER_NEXT, 0, -1, ">", false);
     }
-    for (int j = 0; j < visible && j + s->offset < s->diag_count; ++j) {
+    for (int j = 0; j < visible && j + s->offset < s->edit->diag_count; ++j) {
       const int idx = j + s->offset;
       const MtRect row_r =
           studio_ui_area(12.0f, body_y + (float)j * 28.0f, w - 24.0f, 25.0f);
@@ -1010,7 +1013,7 @@ void panel_output_log(Studio *s) {
                                hover ? th->hover : th->stop_tint, th->stop);
       studio_ui_left_accent_bar(s, row_r, th->stop);
       studio_ui_label(s, row_r.x + 12.0f, row_r.y + 12.0f, 0, th->text_primary,
-                      s->diags[idx].message, row_r.width - 20.0f);
+                      s->edit->diags[idx].message, row_r.width - 20.0f);
     }
     return;
   }

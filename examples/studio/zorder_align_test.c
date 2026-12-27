@@ -191,7 +191,7 @@ static bool check_hits_clean_161(const Studio *s, bool require_align,
   MtRect ui_rects[96];
   int ui_n = 0;
   for (int i = 0; i < s->hit_count; ++i) {
-    const Hit hit = s->hits[i];
+    const Hit hit = s->edit->hits[i];
     const MtRect r = hit.area;
     if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
         r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f) {
@@ -245,7 +245,7 @@ static bool check_hits_clean_161(const Studio *s, bool require_align,
 
 static bool has_hit(const Studio *s, Action action, int index) {
   for (int i = 0; i < s->hit_count; ++i) {
-    if (s->hits[i].action == action && s->hits[i].index == index)
+    if (s->edit->hits[i].action == action && s->edit->hits[i].index == index)
       return true;
   }
   return false;

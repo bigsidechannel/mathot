@@ -32,7 +32,7 @@ static bool filter_visible(Studio *s, int filter, int index) {
     return false;
   bool present = false;
   for (int i = 0; i < s->hit_count; i++) {
-    Hit h = s->hits[i];
+    Hit h = s->edit->hits[i];
     if (h.action != ASSET)
       continue;
     if (s->media[h.index].audio != (filter == 2))
@@ -127,8 +127,9 @@ static bool shell_capsule_single_row(const Studio *s) {
   for (int k = 0; k < 4; ++k) {
     bool found = false;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->hits[i].action == acts[k] && s->hits[i].index == idxs[k]) {
-        rs[k] = s->hits[i].area;
+      if (s->edit->hits[i].action == acts[k] &&
+          s->edit->hits[i].index == idxs[k]) {
+        rs[k] = s->edit->hits[i].area;
         found = true;
         break;
       }

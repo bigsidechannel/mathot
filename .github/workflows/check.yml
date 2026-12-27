@@ -15,6 +15,7 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/kalite-kontrol.py
       - run: python3 tests/kalite_kontrol.py
+      - run: python3 tests/gorev.py
       - run: python3 tests/studio_display.py
       - run: sudo apt-get update && sudo apt-get install -y clang-format-18 doxygen
       - run: python3 scripts/api-belgesi.py

@@ -55,13 +55,15 @@ MtResult mt_editor_scene_add(MtEditorScene *scene, MtEditorNode node);
  * bağlantılarının döngüsüz olduğunu doğrular.
  * @param scene Doğrulanacak sahne belgesi.
  * @return MT_SUCCESS, geçersiz yapıda MT_ERROR_INVALID_ARGUMENT veya
- * geçici kimlik dizini ayrılamazsa MT_ERROR_OUT_OF_MEMORY.
+ * desteklenmeyen sürümde MT_ERROR_UNSUPPORTED, geçici kimlik dizini
+ * ayrılamazsa MT_ERROR_OUT_OF_MEMORY. Sıfır sürüm v1 olarak kabul edilir.
  */
 MtResult mt_editor_scene_validate(const MtEditorScene *scene);
 
 /**
  * @brief Sahneyi geçici dosyaya yazıp atomik olarak hedef yola taşır.
- * Geçersiz sahnede hedef dosya korunur ve hata döndürülür.
+ * Geçersiz sahnede hedef dosya korunur. Daha yeni bir şemada
+ * MT_ERROR_UNSUPPORTED döner ve hedefe yazılmaz.
  * @param scene Geçerli sahne belgesi.
  * @param path Hedef UTF-8 dosya yolu.
  * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT, MT_ERROR_OUT_OF_MEMORY veya

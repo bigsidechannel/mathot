@@ -45,8 +45,9 @@ static bool check_frame(const Studio *s, NocodeTest *test, int frame) {
   static const int steps[] = {0, 3, 5, 6};
   const int tick =
       test->paced ? (frame - 1) / 4 * 6 + steps[(frame - 1) % 4] : frame;
-  if (!s->app.playing || preview->mode != MT_PREVIEW_PLAYING || s->diag_count ||
-      preview->runtime.count != 2 || preview->step_count != (uint64_t)tick ||
+  if (!s->app.playing || preview->mode != MT_PREVIEW_PLAYING ||
+      s->edit->diag_count || preview->runtime.count != 2 ||
+      preview->step_count != (uint64_t)tick ||
       preview->elapsed_ns != (uint64_t)tick * STUDIO_TICK_NS)
     return false;
   studio_trace_frame(s);

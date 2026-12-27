@@ -69,7 +69,8 @@ ctest --test-dir build-night-sanitize -j1 -R 'editor\.(editor_scale|studio_scale
 python3 scripts/studyo-kare-olcum.py build-gpu/mathot-editor build-gpu/mathot-player
 ```
 
-Çekirdek deneyi beş yinelemenin ortalama CPU süresini verir. Bir yineleme
+Çekirdek deneyi 100, 1.000, 10.000 ve 50.000 düğümü sınar.
+node_bytes yalnız düğüm dizisinin boyutudur. Süre beş yinelemenin ortalama CPU süresidir. Bir yineleme
 sahne doğrulama, önizlemeyi başlatıp durdurma, iki geçmiş kaydı, geri alma
 ve yinelemedir. Dosya yükleme, sahne oluşturma ve kare çizimi süreye dahil
 değildir. Aynı derleyici seçeneklerini kullan. Kare ölçümünde editör ve

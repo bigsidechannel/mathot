@@ -4,6 +4,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Oyuncuda örnek düzenleme sahnesi ve geri alma geçmişi oluşturma. */
+static void player_init(Studio *s, uint32_t width, uint32_t height) {
+  s->app.width = width;
+  s->app.height = height;
+  s->app.selected = SIZE_MAX;
+  s->app.camera.zoom = 40;
+  mt_editor_scene_init(&s->app.scene);
+}
+
 static bool capture_player_png(Studio *s, const char *path) {
   if (!path || !path[0])
     return true;
@@ -55,8 +64,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
               .edit_field = -1,
               .sky = true,
               .fx = studio_default_effects};
-  if (mt_editor_app_init(&s.app, width, height) != MT_SUCCESS ||
-      mt_window_create((MtWindowConfig){"mathot   ·   Oyun", width, height},
+  player_init(&s, width, height);
+  if (mt_window_create((MtWindowConfig){"mathot   ·   Oyun", width, height},
                        &window) != MT_SUCCESS ||
       mt_renderer_create(window, &s.renderer) != MT_SUCCESS) {
     fprintf(stderr,
@@ -303,8 +312,8 @@ int main(int argc, char **argv) {
               .field = -1,
               .edit_field = -1,
               .sky = true};
-  bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
-            mt_window_create(
+  player_init(&s, width, height);
+  bool ok = mt_window_create(
                 (MtWindowConfig){"mathot   ·   Bağımsız Oyuncu", width, height},
                 &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS &&

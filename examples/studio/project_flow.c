@@ -1,4 +1,4 @@
-#include "studio.h"
+#include "editor_internal.h"
 #include <math.h>
 #include <stdio.h>
 
@@ -209,12 +209,12 @@ bool studio_check_tree_search(Studio *s, int step) {
     int select_hits = 0;
     int idx_a = -1, idx_b = -1;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->hits[i].action == SELECT) {
+      if (s->edit->hits[i].action == SELECT) {
         ++select_hits;
         if (idx_a < 0)
-          idx_a = s->hits[i].index;
+          idx_a = s->edit->hits[i].index;
         else
-          idx_b = s->hits[i].index;
+          idx_b = s->edit->hits[i].index;
       }
     }
     if (s->searching_tree || select_hits != 2 || idx_a < 0 || idx_b < 0 ||
@@ -229,9 +229,9 @@ bool studio_check_tree_search(Studio *s, int step) {
       return false;
     int idx_b = -1;
     for (int i = 0; i < s->hit_count; ++i)
-      if (s->hits[i].action == SELECT &&
-          s->app.scene.nodes[s->hits[i].index].id == id_b)
-        idx_b = s->hits[i].index;
+      if (s->edit->hits[i].action == SELECT &&
+          s->app.scene.nodes[s->edit->hits[i].index].id == id_b)
+        idx_b = s->edit->hits[i].index;
     return idx_b >= 0 && studio_test_click(s, SELECT, idx_b);
   }
   if (step == 4) {
@@ -255,8 +255,20 @@ bool studio_check_tree_search(Studio *s, int step) {
 
 bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
   if (reload) {
+    if (SDL_getenv("MATHOT_TEST_MANY_SCENES")) {
+      if (step == 0)
+        return s->edit->project_scene_count == 65 &&
+               !studio_reserve_scenes(s, SIZE_MAX) &&
+               editor_create_project_scene(s);
+      if (step == 1 && s->edit->project_scene_count == 66 &&
+          SDL_strstr(s->scene_path, "/scene66.mtscene")) {
+        puts("multi_scene_growth_ok scenes=66");
+        return true;
+      }
+      return false;
+    }
     if (step == 0) {
-      if (!s->has_project || s->project_scene_count != 2 ||
+      if (!s->has_project || s->edit->project_scene_count != 2 ||
           s->app.scene.count != 1 || !SDL_strstr(s->scene_path, "main.mtscene"))
         return false;
       return studio_test_click(s, SCENE_NEXT, 0);
@@ -274,7 +286,7 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
   switch (step) {
   case 0:
     return studio_new_project(s, args[0], "İki Sahne") &&
-           s->project_scene_count == 1 && studio_test_key(SDLK_N);
+           s->edit->project_scene_count == 1 && studio_test_key(SDLK_N);
   case 1:
     return s->app.scene.count == 1 && studio_dirty(s) &&
            studio_test_click(s, SCENE_NEW, 0);
@@ -290,7 +302,7 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
            studio_test_click(s, PROMPT_SAVE, 0);
   case 5:
     return s->pending == PENDING_NONE && !studio_dirty(s) &&
-           s->project_scene_count == 2 && s->app.scene.count == 0 &&
+           s->edit->project_scene_count == 2 && s->app.scene.count == 0 &&
            SDL_strstr(s->scene_path, "scene2.mtscene") != NULL &&
            studio_test_key(SDLK_N) && studio_test_key(SDLK_N) &&
            studio_test_key(SDLK_S);
@@ -385,9 +397,9 @@ bool studio_check_asset_search(Studio *s, int step, char **args) {
     int asset_hits = 0;
     bool has_a = false, has_b = false;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->hits[i].action == ASSET) {
+      if (s->edit->hits[i].action == ASSET) {
         ++asset_hits;
-        const Media *m = &s->media[s->hits[i].index];
+        const Media *m = &s->media[s->edit->hits[i].index];
         if (SDL_strcmp(m->path, "assets/a/hero.png") == 0)
           has_a = true;
         if (SDL_strcmp(m->path, "assets/b/hero.png") == 0)
@@ -403,7 +415,7 @@ bool studio_check_asset_search(Studio *s, int step, char **args) {
       return false;
     int asset_hits = 0;
     for (int i = 0; i < s->hit_count; ++i)
-      if (s->hits[i].action == ASSET)
+      if (s->edit->hits[i].action == ASSET)
         ++asset_hits;
     if (asset_hits < 6)
       return false;
@@ -1260,12 +1272,13 @@ bool studio_check_prefab_ui(Studio *s, int step, char **args, bool reload) {
       return studio_test_click(s, PREFAB_SYNC, 0);
     }
     case 12:
-      if (s->filter != 3 || s->diag_count <= 0 ||
-          s->diags[s->diag_count - 1].node_id != s->app.scene.nodes[0].id ||
-          SDL_strstr(s->diags[s->diag_count - 1].message, "Broken prefab:") ==
-              NULL)
+      if (s->filter != 3 || s->edit->diag_count <= 0 ||
+          s->edit->diags[s->edit->diag_count - 1].node_id !=
+              s->app.scene.nodes[0].id ||
+          SDL_strstr(s->edit->diags[s->edit->diag_count - 1].message,
+                     "Broken prefab:") == NULL)
         return false;
-      return studio_test_click(s, DIAG_JUMP, s->diag_count - 1);
+      return studio_test_click(s, DIAG_JUMP, s->edit->diag_count - 1);
     case 13:
       if (s->app.selected != 0)
         return false;

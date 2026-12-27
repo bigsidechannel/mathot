@@ -1011,17 +1011,9 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
     mt_editor_scene_free(&next);
     return false;
   }
-  if (!s->runtime_scene_switched) {
-    s->play_backup_rules.count = s->studio_rule_count;
-    if (s->studio_rule_count > 0)
-      SDL_memcpy(s->play_backup_rules.items, s->studio_rules,
-                 (size_t)s->studio_rule_count * sizeof(StudioRule));
-    s->play_backup_tiles = s->tiles;
-    s->play_backup_fx = s->fx;
-    s->play_backup_timeline = s->timeline;
-    s->play_backup_anim_bank = s->anim_bank;
-    s->runtime_scene_switched = true;
-  }
+  if (!s->runtime_scene_switched && s->before_scene_switch)
+    s->before_scene_switch(s);
+  s->runtime_scene_switched = true;
   mt_editor_scene_free(&s->app.preview.runtime);
   s->app.preview.runtime = next;
   s->timeline = (MtEditorTimeline){0};

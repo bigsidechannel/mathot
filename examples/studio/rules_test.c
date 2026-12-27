@@ -39,11 +39,11 @@ static bool rules_tab_ui_ok(const Studio *s) {
   MtRect rule_rects[64];
   int rn = 0;
   for (int i = 0; i < s->hit_count; ++i) {
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
         r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
       return false;
-    if (!is_rule_hit_action(s->hits[i].action))
+    if (!is_rule_hit_action(s->edit->hits[i].action))
       continue;
     for (int j = 0; j < rn; ++j)
       if (rects_overlap(r, rule_rects[j]))
@@ -141,7 +141,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
            studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_INCREASE, 2);
   case 5: {
-    if (!s->app.playing || s->diag_count != 0 ||
+    if (!s->app.playing || s->edit->diag_count != 0 ||
         s->studio_rules[0].speed != 6.0f ||
         s->studio_rules[2].interval_ms != 600 ||
         studio_test_hit(s, RULE_DECREASE, 0, NULL) ||
@@ -250,15 +250,15 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
   }
   case 15: {
     /* 3 hatanın hepsi Tanı günlüğüne düştü ve editör donmadan yanıt veriyor. */
-    if (!s->app.playing || s->diag_count != 3 || s->filter != 3)
+    if (!s->app.playing || s->edit->diag_count != 3 || s->filter != 3)
       return false;
     bool has_broken = false, has_invalid = false, has_loop = false;
-    for (int i = 0; i < s->diag_count; ++i) {
-      if (SDL_strstr(s->diags[i].message, "Broken"))
+    for (int i = 0; i < s->edit->diag_count; ++i) {
+      if (SDL_strstr(s->edit->diags[i].message, "Broken"))
         has_broken = true;
-      if (SDL_strstr(s->diags[i].message, "Invalid"))
+      if (SDL_strstr(s->edit->diags[i].message, "Invalid"))
         has_invalid = true;
-      if (SDL_strstr(s->diags[i].message, "loop"))
+      if (SDL_strstr(s->edit->diags[i].message, "loop"))
         has_loop = true;
     }
     if (!has_broken || !has_invalid || !has_loop)

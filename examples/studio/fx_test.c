@@ -25,7 +25,7 @@ static bool push_key(SDL_Keycode code) {
 static bool find_hit_rect(const Studio *s, Action action, int index,
                           MtRect *out) {
   for (int i = 0; i < s->hit_count; ++i) {
-    const Hit h = s->hits[i];
+    const Hit h = s->edit->hits[i];
     if (h.action == action && h.index == index) {
       *out = h.area;
       return true;

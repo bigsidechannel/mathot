@@ -31,7 +31,7 @@ static bool check_hits_in_bounds(const Studio *s) {
   const float w = (float)s->app.width;
   const float h = (float)s->app.height;
   for (int i = 0; i < s->hit_count; ++i) {
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
         r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
       return false;
@@ -151,7 +151,7 @@ static bool check_shelf_no_overlap(const Studio *s) {
   int cat_count = 0;
   int folder_count = 0;
   for (int i = 0; i < s->hit_count; ++i) {
-    const Action act = s->hits[i].action;
+    const Action act = s->edit->hits[i].action;
     if (act != BOTTOM_TAB && act != FILTER && act != FOLDER_SELECT &&
         act != FOLDER_TOGGLE && act != FOLDER_SCROLL && act != BROWSER_PREV &&
         act != BROWSER_NEXT && act != ASSET && act != ASSET_SEARCH &&
@@ -163,7 +163,7 @@ static bool check_shelf_no_overlap(const Studio *s) {
       ++cat_count;
     if (act == FOLDER_SELECT)
       ++folder_count;
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     if (rects_overlap(r, hint))
       return false;
     for (int j = 0; j < shelf_n; ++j)

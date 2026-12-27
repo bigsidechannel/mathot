@@ -230,6 +230,7 @@ if(MATHOT_GRAPHICS)
     add_custom_target(mathot_editor_assets
       COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor" "$<TARGET_FILE_DIR:mathot_editor_app>/editor-data" VERBATIM)
+    target_compile_definitions(mathot_editor_app PRIVATE MATHOT_STUDIO_EDITOR=1)
     add_dependencies(mathot_editor_app mathot_editor_assets)
     set_target_properties(mathot_editor_app PROPERTIES OUTPUT_NAME mathot-editor)
     target_link_libraries(mathot_editor_app PRIVATE mathot_studio_runtime mathot::mathot SDL3::SDL3)
@@ -281,9 +282,10 @@ if(MATHOT_GRAPHICS)
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()
     if(MATHOT_GPU_TESTS AND MATHOT_BUILD_EXAMPLES)
+      add_test(NAME renderer.resize COMMAND mathot_clear --resize)
       add_test(NAME renderer.present COMMAND mathot_clear --test)
       add_test(NAME example.sprites COMMAND mathot_sprites --test)
-      set_tests_properties(renderer.present example.sprites PROPERTIES TIMEOUT 30 LABELS gpu
+      set_tests_properties(renderer.resize renderer.present example.sprites PROPERTIES TIMEOUT 30 LABELS gpu
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()
   endif()

@@ -30,7 +30,7 @@ bool studio_test_click_at(MtVec2 point) {
 bool studio_test_hit(const Studio *s, Action action, int index, MtVec2 *out) {
   const float density = SDL_GetWindowPixelDensity(s->window);
   for (int i = 0; i < s->hit_count; i++) {
-    Hit h = s->hits[i];
+    Hit h = s->edit->hits[i];
     if (h.action == action && h.index == index) {
       if (out)
         *out = (MtVec2){(h.area.x + h.area.width / 2) / density,

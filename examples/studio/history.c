@@ -39,7 +39,7 @@ static bool push_key(SDL_Keycode code) {
 static bool find_hit(const Studio *s, Action action, int index, MtVec2 *out) {
   const float d = SDL_GetWindowPixelDensity(s->window);
   for (int i = 0; i < s->hit_count; ++i) {
-    const Hit h = s->hits[i];
+    const Hit h = s->edit->hits[i];
     if (h.action == action && h.index == index) {
       *out = (MtVec2){(h.area.x + h.area.width / 2) / d,
                       (h.area.y + h.area.height / 2) / d};

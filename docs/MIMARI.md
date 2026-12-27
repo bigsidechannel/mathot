@@ -18,7 +18,13 @@ mevcut biçim korundu. Genel bileşen deposu henüz yok.
 
 **Sınır ve geri dönüş.** İki uygulama hâlâ Studio ve MtEditorApp veri
 yapılarını paylaşır. Tam bellek ayrımı sağlanmadı. [Düzenleme belleği](../examples/studio/edit_storage.c) artık yalnız editörde
-ayrılır. Katmanlar, düğüm etiketleri ve prefab bağlantıları büyüyebilir.
+ayrılır. StudioEditData tanımı yalnız editör hedefinde görünür. Tıklama bölgeleri,
+tanılar, sahne listesi, kural ve döşeme geçmişi ile sahne geçiş yedekleri
+bu depodadır. Simülasyon ilk geçişten önce editörün yedekleme işlevini
+çağırır. Oyuncuda bu işlev boş kalır. Ortak yapı düzeni iki hedefte aynıdır.
+Katmanlar, düğüm etiketleri, sahne listesi ve prefab bağlantıları büyüyebilir.
+Sahne v1 kaydında sürüm 0 eski başlatıcılarla uyumludur. Daha yeni sürümü
+kaydetme girişimi hedef dosyayı açmadan MT_ERROR_UNSUPPORTED döndürür.
 Animasyonun klip ve kare sınırları [teknik borç](TEKNIK_BORCLAR.md) olarak izlenir. [Kabul deneyleri](KABUL_KRITERLERI.md)
 kayıt kaybı, farklı oyuncu çıktısı veya kapasite aşımı gösterirse ilgili
 değişikliği ayır, önceki davranışla karşılaştır ve yayını durdur.

@@ -20,7 +20,7 @@ static bool hits_ok_160(const Studio *s) {
   const float w = (float)s->app.width;
   const float h = (float)s->app.height;
   for (int i = 0; i < s->hit_count; ++i) {
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
         r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
       return false;
@@ -35,14 +35,14 @@ static bool no_overlap_actions_160(const Studio *s, const Action *acts,
   for (int i = 0; i < s->hit_count; ++i) {
     bool match = false;
     for (int k = 0; k < act_count; ++k) {
-      if (s->hits[i].action == acts[k]) {
+      if (s->edit->hits[i].action == acts[k]) {
         match = true;
         break;
       }
     }
     if (!match)
       continue;
-    const MtRect r = s->hits[i].area;
+    const MtRect r = s->edit->hits[i].area;
     for (int j = 0; j < n; ++j) {
       if (rects_overlap_160(r, rects[j]))
         return false;
