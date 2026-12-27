@@ -979,6 +979,30 @@ void studio_anim_format_trace_line(const Studio *s, int frame,
                rt->state.finished ? 1 : 0, asset);
 }
 
+uint32_t studio_tile_palette_color(uint8_t id) {
+  static const uint32_t kColors[STUDIO_TILE_PALETTE_COUNT] = {
+      0x64748BU, /* 1: Stone */
+      0x22C55EU, /* 2: Grass */
+      0x925E3BU, /* 3: Dirt */
+      0xD9A441U, /* 4: Sand */
+      0x0EA5E9U, /* 5: Water */
+      0xC2410CU, /* 6: Brick */
+      0xA16207U, /* 7: Wood */
+      0x94A3B8U  /* 8: Metal */
+  };
+  if (id < 1 || id > STUDIO_TILE_PALETTE_COUNT)
+    return kColors[0];
+  return kColors[id - 1];
+}
+
+const char *studio_tile_palette_name(uint8_t id) {
+  static const char *const kNames[STUDIO_TILE_PALETTE_COUNT] = {
+      "Stone", "Grass", "Dirt", "Sand", "Water", "Brick", "Wood", "Metal"};
+  if (id < 1 || id > STUDIO_TILE_PALETTE_COUNT)
+    return kNames[0];
+  return kNames[id - 1];
+}
+
 void studio_tiles_sync(Studio *s) {
   for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
     if (s->tiles.col[i])
@@ -1000,23 +1024,40 @@ int studio_tiles_load(TileSnap *t, const char *scene_path) {
   FILE *fp = fopen(path, "rb");
   if (!fp)
     return 0;
-  char hdr[32] = {0};
-  if (fscanf(fp, "%31s\n", hdr) != 1 ||
-      SDL_strcmp(hdr, "mathot-tiles-v1") != 0) {
+  char line[128];
+  if (!fgets(line, sizeof line, fp)) {
+    fclose(fp);
+    return -1;
+  }
+  line[strcspn(line, "\r\n")] = '\0';
+  if (SDL_strcmp(line, "mathot-tiles-v1") != 0) {
     fclose(fp);
     return -1;
   }
   TileSnap next = {0};
-  int idx = 0;
-  unsigned bg = 0, fg = 0, col = 0;
-  while (fscanf(fp, "cell %d %u %u %u\n", &idx, &bg, &fg, &col) == 4) {
-    if (idx >= 0 && idx < MT_EDITOR_TILE_CELLS) {
-      next.bg[idx] = (uint8_t)(bg ? 1 : 0);
-      next.fg[idx] = (uint8_t)(fg ? 1 : 0);
-      next.col[idx] = (uint8_t)(col ? 1 : 0);
+  while (fgets(line, sizeof line, fp)) {
+    line[strcspn(line, "\r\n")] = '\0';
+    if (line[0] == '\0')
+      continue;
+    int idx = 0;
+    unsigned bg = 0, fg = 0, col = 0;
+    int consumed = 0;
+    if (sscanf(line, "cell %d %u %u %u%n", &idx, &bg, &fg, &col, &consumed) !=
+            4 ||
+        line[consumed] != '\0' || idx < 0 || idx >= MT_EDITOR_TILE_CELLS ||
+        bg > STUDIO_TILE_PALETTE_COUNT || fg > STUDIO_TILE_PALETTE_COUNT ||
+        col > 1U) {
+      fclose(fp);
+      return -1;
     }
+    next.bg[idx] = (uint8_t)bg;
+    next.fg[idx] = (uint8_t)fg;
+    next.col[idx] = (uint8_t)col;
   }
+  const bool io_err = ferror(fp) != 0;
   fclose(fp);
+  if (io_err)
+    return -1;
   *t = next;
   return 1;
 }

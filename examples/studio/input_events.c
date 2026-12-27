@@ -713,6 +713,29 @@ void editor_activate(Studio *s, Hit h) {
     studio_status(s,
                   s->tile_erase ? "Tile tool: Eraser." : "Tile tool: Brush.");
     break;
+  case TILE_MODE:
+    if (i >= STUDIO_TILE_MODE_BRUSH && i <= STUDIO_TILE_MODE_PICK) {
+      s->tile_mode = i;
+      s->tile_erase = false;
+      static const char *const kModeMsg[4] = {
+          "Tile mode: Brush.", "Tile mode: Flood Fill.",
+          "Tile mode: Rectangle.", "Tile mode: Eyedropper."};
+      studio_status(s, kModeMsg[i]);
+    }
+    break;
+  case TILE_PALETTE:
+    if (i >= 1 && i <= STUDIO_TILE_PALETTE_COUNT) {
+      s->tile_brush = (uint8_t)i;
+      s->tile_erase = false;
+      char msg[96];
+      SDL_snprintf(msg, sizeof msg, "Tile selected: %s (%d).",
+                   studio_tile_palette_name((uint8_t)i), i);
+      studio_status(s, msg);
+    }
+    break;
+  case TILE_CLEAR:
+    (void)editor_tile_clear_layer(s);
+    break;
   case FX_LIFE_DEC:
     s->fx.particle_life_ms = SDL_max(s->fx.particle_life_ms - 100, 100u);
     break;
@@ -1291,10 +1314,30 @@ void editor_press(Studio *s) {
   if (!studio_inside(s->layout.viewport, s->mouse))
     return;
   if (s->app.tool != MT_ETOOL_SELECT && !s->app.playing) {
+    const MtVec2 wp = editor_world(s);
+    if (s->app.tool == MT_ETOOL_TILE_PAINT &&
+        s->tile_mode == STUDIO_TILE_MODE_PICK) {
+      (void)editor_tile_pick_cell(s, wp);
+      return;
+    }
     if (s->edit->tile_hist_count == 0)
       editor_tile_record(s);
+    if (s->app.tool == MT_ETOOL_TILE_PAINT &&
+        s->tile_mode == STUDIO_TILE_MODE_FILL) {
+      if (editor_tile_flood_fill(s, wp))
+        editor_tile_record(s);
+      return;
+    }
+    if (s->app.tool == MT_ETOOL_TILE_PAINT &&
+        s->tile_mode == STUDIO_TILE_MODE_RECT) {
+      s->tile_rect_active = true;
+      s->tile_rect_start = wp;
+      s->tile_rect_end = wp;
+      s->app.dragging = true;
+      return;
+    }
     s->app.dragging = true;
-    if (editor_tile_paint_cell(s, editor_world(s)))
+    if (editor_tile_paint_cell(s, wp))
       s->gesture = 2;
     return;
   }
@@ -1483,8 +1526,11 @@ void editor_move(Studio *s, MtVec2 delta) {
     s->gesture = 1;
   } else if (a->dragging && studio_inside(s->layout.viewport, s->mouse)) {
     if (a->tool != MT_ETOOL_SELECT) {
-      if (editor_tile_paint_cell(s, editor_world(s)))
+      if (s->tile_rect_active) {
+        s->tile_rect_end = editor_world(s);
+      } else if (editor_tile_paint_cell(s, editor_world(s))) {
         s->gesture = 2;
+      }
     } else if (!s->hide_gizmo && n && !editor_node_locked(s, n->id)) {
       MtVec2 raw_pos = mt_vec2_add(editor_world(s), s->grab);
       MtVec2 raw_shift = mt_vec2_sub(raw_pos, n->transform.translation);
@@ -1616,7 +1662,11 @@ void editor_release(Studio *s) {
     studio_status(s, "Type value. Press Enter to confirm or Esc to cancel.");
     return;
   }
-  if (s->gesture == 2)
+  if (s->tile_rect_active) {
+    s->tile_rect_active = false;
+    if (editor_tile_fill_rect(s, s->tile_rect_start, s->tile_rect_end))
+      editor_tile_record(s);
+  } else if (s->gesture == 2)
     editor_tile_record(s);
   else if (s->gesture &&
            (s->field >= 0 || studio_edit_hash(s) != s->drag_start_hash))

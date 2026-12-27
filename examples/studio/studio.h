@@ -306,6 +306,9 @@ typedef enum {
   ANIM_RELOAD_ATLAS,
   TILE_LAYER,
   TILE_ERASE,
+  TILE_MODE,
+  TILE_PALETTE,
+  TILE_CLEAR,
   FX_LIFE_DEC,
   FX_LIFE_INC,
   FX_VOL_DEC,
@@ -517,6 +520,11 @@ typedef struct Studio {
   TileSnap tiles;
   int tile_layer;
   bool tile_erase;
+  uint8_t tile_brush;
+  int tile_mode;
+  bool tile_rect_active;
+  MtVec2 tile_rect_start;
+  MtVec2 tile_rect_end;
   SceneEffects fx;
   MtParticlePool2 *particles;
   MtRect last_hud_rect;
@@ -973,6 +981,15 @@ bool studio_atlas_validate_file(const char *atlas_file_path, char *err_buf,
                                 size_t err_cap);
 bool studio_tiles_save(const TileSnap *t, const char *scene_path);
 int studio_tiles_load(TileSnap *t, const char *scene_path);
+enum {
+  STUDIO_TILE_PALETTE_COUNT = 8,
+  STUDIO_TILE_MODE_BRUSH = 0,
+  STUDIO_TILE_MODE_FILL = 1,
+  STUDIO_TILE_MODE_RECT = 2,
+  STUDIO_TILE_MODE_PICK = 3
+};
+uint32_t studio_tile_palette_color(uint8_t id);
+const char *studio_tile_palette_name(uint8_t id);
 void studio_tiles_sync(Studio *s);
 bool studio_fx_save(const SceneEffects *fx, const char *scene_path);
 int studio_fx_load(SceneEffects *fx, const char *scene_path);

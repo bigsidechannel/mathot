@@ -903,7 +903,7 @@ void editor_tile_record(Studio *s) {
   s->edit->tile_hist_cursor = s->edit->tile_hist_count;
 }
 
-bool editor_tile_paint_cell(Studio *s, MtVec2 world_pos) {
+static bool tile_world_to_cell(MtVec2 world_pos, int *out_col, int *out_row) {
   const int col =
       (int)floorf(world_pos.x + ((float)MT_EDITOR_TILE_COLS * 0.5f));
   const int row =
@@ -911,15 +911,155 @@ bool editor_tile_paint_cell(Studio *s, MtVec2 world_pos) {
   if (col < 0 || col >= MT_EDITOR_TILE_COLS || row < 0 ||
       row >= MT_EDITOR_TILE_ROWS)
     return false;
+  *out_col = col;
+  *out_row = row;
+  return true;
+}
+
+static uint8_t *tile_active_layer(Studio *s) {
+  return s->app.tool == MT_ETOOL_COLLIDER_PAINT ? s->tiles.col
+         : s->tile_layer == 0                   ? s->tiles.bg
+                                                : s->tiles.fg;
+}
+
+static uint8_t tile_active_value(const Studio *s) {
+  if (s->tile_erase)
+    return 0;
+  if (s->app.tool == MT_ETOOL_COLLIDER_PAINT)
+    return 1;
+  return (s->tile_brush >= 1 && s->tile_brush <= STUDIO_TILE_PALETTE_COUNT)
+             ? s->tile_brush
+             : 1;
+}
+
+bool editor_tile_paint_cell(Studio *s, MtVec2 world_pos) {
+  int col = 0, row = 0;
+  if (!tile_world_to_cell(world_pos, &col, &row))
+    return false;
   const int idx = row * MT_EDITOR_TILE_COLS + col;
-  const uint8_t val = s->tile_erase ? 0 : 1;
-  uint8_t *layer = s->app.tool == MT_ETOOL_COLLIDER_PAINT ? s->tiles.col
-                   : s->tile_layer == 0                   ? s->tiles.bg
-                                                          : s->tiles.fg;
+  const uint8_t val = tile_active_value(s);
+  uint8_t *layer = tile_active_layer(s);
   if (layer[idx] == val)
     return false;
   layer[idx] = val;
   studio_tiles_sync(s);
+  return true;
+}
+
+bool editor_tile_flood_fill(Studio *s, MtVec2 world_pos) {
+  int sc = 0, sr = 0;
+  if (!tile_world_to_cell(world_pos, &sc, &sr))
+    return false;
+  uint8_t *layer = tile_active_layer(s);
+  const int start = sr * MT_EDITOR_TILE_COLS + sc;
+  const uint8_t target = layer[start];
+  const uint8_t replacement = tile_active_value(s);
+  if (target == replacement)
+    return false;
+  int queue[MT_EDITOR_TILE_CELLS];
+  int head = 0, tail = 0;
+  layer[start] = replacement;
+  queue[tail++] = start;
+  while (head < tail) {
+    const int cur = queue[head++];
+    const int cx = cur % MT_EDITOR_TILE_COLS;
+    const int cy = cur / MT_EDITOR_TILE_COLS;
+    const int dirs[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    for (int d = 0; d < 4; ++d) {
+      const int nx = cx + dirs[d][0];
+      const int ny = cy + dirs[d][1];
+      if (nx < 0 || nx >= MT_EDITOR_TILE_COLS || ny < 0 ||
+          ny >= MT_EDITOR_TILE_ROWS)
+        continue;
+      const int nidx = ny * MT_EDITOR_TILE_COLS + nx;
+      if (layer[nidx] == target) {
+        layer[nidx] = replacement;
+        queue[tail++] = nidx;
+      }
+    }
+  }
+  studio_tiles_sync(s);
+  return true;
+}
+
+bool editor_tile_fill_rect(Studio *s, MtVec2 from_world, MtVec2 to_world) {
+  int c0 = 0, r0 = 0, c1 = 0, r1 = 0;
+  if (!tile_world_to_cell(from_world, &c0, &r0) ||
+      !tile_world_to_cell(to_world, &c1, &r1))
+    return false;
+  if (c0 > c1) {
+    const int t = c0;
+    c0 = c1;
+    c1 = t;
+  }
+  if (r0 > r1) {
+    const int t = r0;
+    r0 = r1;
+    r1 = t;
+  }
+  uint8_t *layer = tile_active_layer(s);
+  const uint8_t val = tile_active_value(s);
+  bool changed = false;
+  for (int r = r0; r <= r1; ++r) {
+    for (int c = c0; c <= c1; ++c) {
+      const int idx = r * MT_EDITOR_TILE_COLS + c;
+      if (layer[idx] != val) {
+        layer[idx] = val;
+        changed = true;
+      }
+    }
+  }
+  if (changed)
+    studio_tiles_sync(s);
+  return changed;
+}
+
+bool editor_tile_pick_cell(Studio *s, MtVec2 world_pos) {
+  int col = 0, row = 0;
+  if (!tile_world_to_cell(world_pos, &col, &row))
+    return false;
+  const int idx = row * MT_EDITOR_TILE_COLS + col;
+  uint8_t picked = s->tile_layer == 0 ? s->tiles.bg[idx] : s->tiles.fg[idx];
+  if (picked == 0)
+    picked = s->tile_layer == 0 ? s->tiles.fg[idx] : s->tiles.bg[idx];
+  if (picked < 1 || picked > STUDIO_TILE_PALETTE_COUNT) {
+    studio_status(s, "No tile at cursor to pick.");
+    return false;
+  }
+  s->tile_brush = picked;
+  s->tile_erase = false;
+  s->tile_mode = STUDIO_TILE_MODE_BRUSH;
+  char msg[96];
+  SDL_snprintf(msg, sizeof msg, "Picked tile: %s (%u).",
+               studio_tile_palette_name(picked), (unsigned)picked);
+  studio_status(s, msg);
+  return true;
+}
+
+bool editor_tile_clear_layer(Studio *s) {
+  if (!s || s->app.playing)
+    return false;
+  uint8_t *layer = tile_active_layer(s);
+  bool any = false;
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    if (layer[i] != 0) {
+      any = true;
+      break;
+    }
+  }
+  if (!any) {
+    studio_status(s, "Active tile layer is already empty.");
+    return false;
+  }
+  if (s->edit->tile_hist_count == 0)
+    editor_tile_record(s);
+  SDL_memset(layer, 0, MT_EDITOR_TILE_CELLS);
+  studio_tiles_sync(s);
+  editor_tile_record(s);
+  studio_status(s, s->app.tool == MT_ETOOL_COLLIDER_PAINT
+                       ? "Collider tile layer cleared."
+                   : s->tile_layer == 0 ? "Back tile layer cleared."
+                                        : "Front tile layer cleared.");
   return true;
 }
 

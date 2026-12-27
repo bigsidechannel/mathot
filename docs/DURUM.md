@@ -8,6 +8,15 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+**27 Aralık 2026.** Tilemap düzenleyici (6/8) aşaması tamamlandı:
+8'li karo paleti (Stone, Grass, Dirt, Sand, Water, Brick, Wood, Metal),
+fırça/doldurma kovası (4-komşuluk BFS flood fill)/dikdörtgen boyama (canlı
+önizlemeli)/damlalık (pick)/katman temizleme araçları, arka/ön katmanlı
+palet çizimi (`world.c`, editör ve `mathot-player` birebir ortak), çoklu
+karo kimliği kalıcılığı (`mathot-tiles-v1`, geçersiz ID ve gelecek sürüm
+reddi) ve dar `152 px` Outliner uyumlu kompakt tilemap araç çubuğu
+(`STUDIO_TILEMAP_OK`, `PANELS_160_ALL_OK`, `PLAYER_EDITOR_SYMS=0`).
+
 **27 Aralık 2026.** Prefab ve çoklu sahne sistemi (5/8) aşaması tamamlandı:
 genişletilmiş `mathot-prefab-v1` (rotasyon, görünürlük, `StudioCollider` fizik
 verisi, `child_prefab` hiyerarşisi ve gelecek sürüm `v2+` reddi), örnekten

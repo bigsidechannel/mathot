@@ -55,12 +55,11 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     studio_ui_submit_lines(s, gbatch, gcount);
   }
   {
-    const MtColor accent = studio_theme_color(SCENE_TILE_ACCENT, 0.47f);
-    const MtColor red = studio_theme_color(SCENE_TILE_RED, 0.47f);
     MtLine2 tbatch[128];
     size_t tcount = 0;
     for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
-      if (!a->tiles[i])
+      const uint8_t tid = s->tiles.bg[i];
+      if (!tid)
         continue;
       const float x =
           ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
@@ -71,8 +70,9 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
         studio_ui_submit_lines(s, tbatch, tcount);
         tcount = 0;
       }
+      const uint32_t hex = studio_tile_palette_color(tid);
       tbatch[tcount++] = studio_ui_rect_line(studio_ui_area(x, y, z, z),
-                                             a->tiles[i] == 2 ? red : accent);
+                                             studio_theme_color(hex, 0.65f));
     }
     studio_ui_submit_lines(s, tbatch, tcount);
   }
@@ -117,6 +117,78 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
   }
   studio_ui_submit_sprites(s, sbatch, scount);
+  {
+    const MtColor red = studio_theme_color(SCENE_TILE_RED, 0.47f);
+    MtLine2 tbatch[128];
+    size_t tcount = 0;
+    for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+      const uint8_t fg_id = s->tiles.fg[i];
+      const bool has_col = s->tiles.col[i] != 0 || a->tiles[i] == 2;
+      if (!fg_id && !has_col)
+        continue;
+      const float x =
+          ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
+      const float y =
+          oy -
+          (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+      if (fg_id) {
+        if (tcount == 128) {
+          studio_ui_submit_lines(s, tbatch, tcount);
+          tcount = 0;
+        }
+        const uint32_t hex = studio_tile_palette_color(fg_id);
+        tbatch[tcount++] = studio_ui_rect_line(studio_ui_area(x, y, z, z),
+                                               studio_theme_color(hex, 0.85f));
+      }
+      if (has_col) {
+        if (tcount == 128) {
+          studio_ui_submit_lines(s, tbatch, tcount);
+          tcount = 0;
+        }
+        tbatch[tcount++] = studio_ui_rect_line(studio_ui_area(x, y, z, z), red);
+      }
+    }
+    if (s->tile_rect_active && !a->playing) {
+      int c0 = (int)floorf(s->tile_rect_start.x +
+                           ((float)MT_EDITOR_TILE_COLS * 0.5f));
+      int r0 = (int)floorf(s->tile_rect_start.y +
+                           ((float)MT_EDITOR_TILE_ROWS * 0.5f));
+      int c1 =
+          (int)floorf(s->tile_rect_end.x + ((float)MT_EDITOR_TILE_COLS * 0.5f));
+      int r1 =
+          (int)floorf(s->tile_rect_end.y + ((float)MT_EDITOR_TILE_ROWS * 0.5f));
+      if (c0 > c1) {
+        const int t = c0;
+        c0 = c1;
+        c1 = t;
+      }
+      if (r0 > r1) {
+        const int t = r0;
+        r0 = r1;
+        r1 = t;
+      }
+      c0 = SDL_clamp(c0, 0, MT_EDITOR_TILE_COLS - 1);
+      c1 = SDL_clamp(c1, 0, MT_EDITOR_TILE_COLS - 1);
+      r0 = SDL_clamp(r0, 0, MT_EDITOR_TILE_ROWS - 1);
+      r1 = SDL_clamp(r1, 0, MT_EDITOR_TILE_ROWS - 1);
+      const float rx = ox + (float)(c0 - MT_EDITOR_TILE_COLS / 2) * z;
+      const float ry = oy - (float)(r1 - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+      const float rw = (float)(c1 - c0 + 1) * z;
+      const float rh = (float)(r1 - r0 + 1) * z;
+      const uint32_t preview_hex =
+          s->tile_erase ? SCENE_TILE_RED
+                        : studio_tile_palette_color(
+                              s->tile_brush >= 1 ? s->tile_brush : 1);
+      if (tcount == 128) {
+        studio_ui_submit_lines(s, tbatch, tcount);
+        tcount = 0;
+      }
+      tbatch[tcount++] =
+          studio_ui_rect_line(studio_ui_area(rx, ry, rw, rh),
+                              studio_theme_color(preview_hex, 0.35f));
+    }
+    studio_ui_submit_lines(s, tbatch, tcount);
+  }
   if (a->playing) {
     char hud[64];
     SDL_snprintf(hud, sizeof(hud), "Score %lld", (long long)a->preview_score);

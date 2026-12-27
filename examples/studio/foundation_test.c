@@ -373,6 +373,99 @@ static bool check_prefab_and_multiscene(void) {
   return ok;
 }
 
+static bool check_tilemap_editor(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  if (!studio_edit_init(s)) {
+    free(s);
+    return false;
+  }
+  s->app.tool = MT_ETOOL_TILE_PAINT;
+  s->tile_layer = 0;
+
+  /* 1. Dikdortgen boyama (4x3 = 12 hucre, Grass=2) */
+  s->tile_brush = 2;
+  bool ok =
+      editor_tile_fill_rect(s, (MtVec2){-7.5f, -4.5f}, (MtVec2){-4.5f, -2.5f});
+  int grass_count = 0;
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
+    if (s->tiles.bg[i] == 2)
+      ++grass_count;
+  ok = ok && grass_count == 12;
+
+  /* 2. Doldurma kovasi (Flood Fill): 5x5 cerceve (Brick=6), icini Water=5 yap
+   */
+  SDL_memset(&s->tiles, 0, sizeof s->tiles);
+  s->tile_brush = 6;
+  ok = ok &&
+       editor_tile_fill_rect(s, (MtVec2){-2.5f, -2.5f}, (MtVec2){1.5f, 1.5f});
+  s->tile_erase = true;
+  ok = ok &&
+       editor_tile_fill_rect(s, (MtVec2){-1.5f, -1.5f}, (MtVec2){0.5f, 0.5f});
+  s->tile_erase = false;
+  s->tile_brush = 5;
+  ok = ok && editor_tile_flood_fill(s, (MtVec2){-0.5f, -0.5f});
+  int water_count = 0, brick_count = 0;
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    if (s->tiles.bg[i] == 5)
+      ++water_count;
+    else if (s->tiles.bg[i] == 6)
+      ++brick_count;
+  }
+  ok = ok && water_count == 9 && brick_count == 16;
+
+  /* 3. Damlalik (Pick) */
+  s->tile_brush = 1;
+  s->tile_mode = STUDIO_TILE_MODE_PICK;
+  ok = ok && editor_tile_pick_cell(s, (MtVec2){-0.5f, -0.5f}) &&
+       s->tile_brush == 5 && s->tile_mode == STUDIO_TILE_MODE_BRUSH &&
+       !s->tile_erase;
+
+  /* 4. On katman boyama + yalniz aktif katmani temizleme */
+  s->tile_layer = 1;
+  s->tile_brush = 7;
+  ok = ok && editor_tile_paint_cell(s, (MtVec2){2.5f, 0.5f}) &&
+       editor_tile_clear_layer(s);
+  int fg_after = 0;
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
+    if (s->tiles.fg[i])
+      ++fg_after;
+  ok = ok && fg_after == 0 && s->tiles.bg[4 * MT_EDITOR_TILE_COLS + 7] == 5;
+
+  /* 5. Coklu karo kaliciligi + gecersiz ID / v2 reddi */
+  s->tiles.fg[10] = 8;
+  s->tiles.col[11] = 1;
+  const char *base_scene = "/tmp/mathot_tilemap_test.mtscene";
+  char tiles_file[256], bad_file[256];
+  SDL_snprintf(tiles_file, sizeof tiles_file, "%s.tiles", base_scene);
+  SDL_snprintf(bad_file, sizeof bad_file, "%s.bad.tiles", base_scene);
+  TileSnap reloaded = {0};
+  ok = ok && studio_tiles_save(&s->tiles, base_scene) &&
+       studio_tiles_load(&reloaded, base_scene) == 1 &&
+       reloaded.bg[4 * MT_EDITOR_TILE_COLS + 7] == 5 && reloaded.fg[10] == 8 &&
+       reloaded.col[11] == 1;
+
+  FILE *bf = fopen(bad_file, "wb");
+  if (bf) {
+    fputs("mathot-tiles-v1\ncell 0 99 0 0\n", bf);
+    fclose(bf);
+  }
+  TileSnap bad_out = {0};
+  ok = ok && studio_tiles_load(&bad_out,
+                               "/tmp/mathot_tilemap_test.mtscene.bad") == -1;
+  (void)SDL_RemovePath(tiles_file);
+  (void)SDL_RemovePath(bad_file);
+
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  free(s);
+  if (ok)
+    puts("STUDIO_TILEMAP_OK palette=8 rect=12 flood=9 pick=5 clear=1 "
+         "save_reload=1 bad_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -382,7 +475,8 @@ bool studio_foundation_test(void) {
     s->node_meta[9999].node_id = 10000;
     ok = !studio_reserve_meta(s, SIZE_MAX) &&
          s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
-         check_physics_editor_and_sim() && check_prefab_and_multiscene();
+         check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
+         check_tilemap_editor();
   }
   studio_edit_free(s);
   mt_editor_scene_free(&s->app.scene);

@@ -95,14 +95,17 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
                           number, 42.0f);
 
   const bool show_tile_bar = s->app.tool != MT_ETOOL_SELECT;
+  const bool show_tile_extra =
+      show_tile_bar && s->app.tool == MT_ETOOL_TILE_PAINT && r.height >= 260.0f;
   const bool show_zorder_bar = s->hide_right && !show_tile_bar &&
                                !s->app.playing &&
                                s->app.selected < scene->count;
   const bool stacked_tile = show_tile_bar && r.width < 168.0f;
   const bool stacked_zorder = show_zorder_bar && r.width < 168.0f;
+  const float base_tile_h = stacked_tile ? 68.0f : 42.0f;
   const float footer_h =
       show_tile_bar
-          ? (stacked_tile ? 68.0f : 42.0f)
+          ? (base_tile_h + (show_tile_extra ? 52.0f : 0.0f))
           : (show_zorder_bar ? (stacked_zorder ? 62.0f : 36.0f) : 8.0f);
   const float list_top = r.y + 70.0f;
   const float list_h = fmaxf(32.0f, r.height - 70.0f - footer_h);
@@ -223,7 +226,7 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
                        TILE_ERASE, 0, -1, s->tile_erase ? "Eraser" : "Brush",
                        s->tile_erase);
     } else {
-      const float sub_y = r.y + r.height - 34.0f;
+      const float sub_y = bar_top + 8.0f;
       const float avail_w = r.width - 20.0f;
       const float lw = floorf(avail_w * (r.width < 176.0f ? 0.65f : 0.60f));
       const float rw = avail_w - lw - 4.0f;
@@ -233,6 +236,44 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
       studio_ui_button(s, studio_ui_area(x + 12.0f + lw, sub_y, rw, 26.0f),
                        TILE_ERASE, 0, -1, s->tile_erase ? "Eraser" : "Brush",
                        s->tile_erase);
+    }
+    if (show_tile_extra) {
+      const float mode_y = bar_top + base_tile_h;
+      const float bw = r.width - 16.0f;
+      const float gap = 2.0f;
+      const float mw = floorf((bw - gap * 4.0f) / 5.0f);
+      const char *const mlabels_wide[5] = {"Br", "Fill", "Rect", "Pick", "Clr"};
+      const char *const mlabels_narrow[5] = {"B", "F", "R", "P", "X"};
+      const char *const *ml = r.width < 208.0f ? mlabels_narrow : mlabels_wide;
+      for (int m = 0; m < 4; ++m) {
+        const float mx = x + 8.0f + (float)m * (mw + gap);
+        studio_ui_button(s, studio_ui_area(mx, mode_y, mw, 22.0f), TILE_MODE, m,
+                         -1, ml[m], !s->tile_erase && s->tile_mode == m);
+      }
+      const float cx = x + 8.0f + 4.0f * (mw + gap);
+      studio_ui_button(s,
+                       studio_ui_area(cx, mode_y,
+                                      fmaxf(20.0f, x + r.width - 8.0f - cx),
+                                      22.0f),
+                       TILE_CLEAR, 0, -1, ml[4], false);
+
+      const float pal_y = mode_y + 26.0f;
+      const float pgap = 2.0f;
+      const float pw = floorf((bw - pgap * 7.0f) / 8.0f);
+      const uint8_t active_id =
+          (s->tile_brush >= 1 && s->tile_brush <= STUDIO_TILE_PALETTE_COUNT)
+              ? s->tile_brush
+              : 1;
+      for (int p_i = 0; p_i < STUDIO_TILE_PALETTE_COUNT; ++p_i) {
+        const uint8_t tid = (uint8_t)(p_i + 1);
+        const float px = x + 8.0f + (float)p_i * (pw + pgap);
+        const MtRect sw = studio_ui_area(px, pal_y, pw, 18.0f);
+        const bool hov = studio_ui_hot(s, sw, TILE_PALETTE, tid);
+        const bool sel = !s->tile_erase && active_id == tid;
+        studio_ui_rounded_framed(s, sw, 3.0f, studio_tile_palette_color(tid),
+                                 sel ? th->focus
+                                     : (hov ? th->text_primary : th->border));
+      }
     }
   } else if (show_zorder_bar) {
     const float bar_top = r.y + r.height - footer_h;

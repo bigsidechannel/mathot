@@ -623,6 +623,12 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Restore scene from autosave";
   case RECOVERY_DISCARD:
     return "Discard autosave and keep current scene";
+  case TILE_MODE:
+    return "Switch tile painting mode (Brush / Fill / Rect / Pick)";
+  case TILE_PALETTE:
+    return "Select tile type from palette";
+  case TILE_CLEAR:
+    return "Clear all tiles on the active layer";
   case PREFAB_SAVE:
     return "Save selected object as Prefab  ·  Ctrl+P";
   case PREFAB_PLACE:
