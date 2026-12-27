@@ -1493,7 +1493,7 @@ void studio_camera_bounds_draw(Studio *s) {
   MtRect vis = {0};
   if (clip_rect_to_rect(v, bounds, &vis) && vis.width >= 120.0f &&
       vis.height >= 40.0f) {
-    const float safe_top = v.y + 40.0f;
+    const float safe_top = v.y + 46.0f;
     const float ly = vis.y >= safe_top ? (vis.y + 6.0f) : safe_top;
     if (ly + 24.0f <= v.y + v.height - 4.0f) {
       draw_badge_in_viewport(s, v, vis.x + 6.0f, ly, 0, th->border,

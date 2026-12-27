@@ -69,9 +69,9 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
   if (count > visible) {
     const float head_y = ry - 26.0f;
     studio_ui_button(s, studio_ui_area(rx + rw - 66.0f, head_y, 26.0f, 22.0f),
-                     BROWSER_PREV, 0, -1, "<", false);
+                     BROWSER_PREV, 0, ARROW_LEFT, NULL, false);
     studio_ui_button(s, studio_ui_area(rx + rw - 36.0f, head_y, 26.0f, 22.0f),
-                     BROWSER_NEXT, 0, -1, ">", false);
+                     BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false);
   }
   static const char *const kTrigs[3] = {"Input", "Collide", "Timer"};
   static const char *const kActs[4] = {"Move", "Audio", "Scene", "+10 Score"};
@@ -438,10 +438,10 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
                   .gap_y = 3.0f};
   studio_ui_button(s, flow_next(&flow, 66.0f), ANIM_ADD, 0, -1, "+ Frame",
                    false);
-  studio_ui_button(s, flow_next(&flow, 24.0f), ANIM_MOVE_LEFT, 0, -1, "<",
-                   false);
-  studio_ui_button(s, flow_next(&flow, 24.0f), ANIM_MOVE_RIGHT, 0, -1, ">",
-                   false);
+  studio_ui_button(s, flow_next(&flow, 24.0f), ANIM_MOVE_LEFT, 0, ARROW_LEFT,
+                   NULL, false);
+  studio_ui_button(s, flow_next(&flow, 24.0f), ANIM_MOVE_RIGHT, 0, ARROW_RIGHT,
+                   NULL, false);
   studio_ui_button(s, flow_next(&flow, 42.0f), ANIM_DEC_MS, 0, -1, "- ms",
                    false);
   studio_ui_button(s, flow_next(&flow, 44.0f), ANIM_INC_MS, 0, -1, "+ ms",
@@ -578,10 +578,11 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
     const float head_y = ry - 26.0f;
     studio_ui_ui_button(
         s, studio_ui_area(rx + rw - 62.0f, head_y, 26.0f, 22.0f), ANIM_SCROLL,
-        -1, -1, "<", false, s->anim_scroll <= 0, BTN_DEFAULT);
-    studio_ui_ui_button(
-        s, studio_ui_area(rx + rw - 32.0f, head_y, 26.0f, 22.0f), ANIM_SCROLL,
-        1, -1, ">", false, s->anim_scroll >= max_anim_scroll, BTN_DEFAULT);
+        -1, ARROW_LEFT, NULL, false, s->anim_scroll <= 0, BTN_DEFAULT);
+    studio_ui_ui_button(s,
+                        studio_ui_area(rx + rw - 32.0f, head_y, 26.0f, 22.0f),
+                        ANIM_SCROLL, 1, ARROW_RIGHT, NULL, false,
+                        s->anim_scroll >= max_anim_scroll, BTN_DEFAULT);
   }
   const float thumb_h = card_h >= 64.0f ? 30.0f : 24.0f;
   const float title_dy = card_h >= 64.0f ? 42.0f : 36.0f;
@@ -810,12 +811,12 @@ void panel_browser(Studio *s) {
   if (eff_rows > vis_rows) {
     right_lim -= 26.0f;
     studio_ui_ui_button(s, studio_ui_area(right_lim, y + 4.0f, 26.0f, 22.0f),
-                        BROWSER_NEXT, 0, -1, ">", false, start_row >= max_row,
-                        BTN_DEFAULT);
+                        BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false,
+                        start_row >= max_row, BTN_DEFAULT);
     right_lim -= 30.0f;
     studio_ui_ui_button(s, studio_ui_area(right_lim, y + 4.0f, 26.0f, 22.0f),
-                        BROWSER_PREV, 0, -1, "<", false, start_row <= 0,
-                        BTN_DEFAULT);
+                        BROWSER_PREV, 0, ARROW_LEFT, NULL, false,
+                        start_row <= 0, BTN_DEFAULT);
     right_lim -= 8.0f;
   }
 
@@ -833,10 +834,13 @@ void panel_browser(Studio *s) {
     else
       studio_ui_rounded_framed(s, sb, th->radius_control,
                                shover ? th->hover : th->background, th->border);
-    studio_ui_label(s, sb.x + 8.0f, sb.y + 11.0f, 0,
+    studio_ui_search_icon(s, sb.x + 6.0f, sb.y + 4.0f,
+                          (s->searching_assets || has_af) ? th->text_secondary
+                                                          : th->text_muted);
+    studio_ui_label(s, sb.x + 24.0f, sb.y + 11.0f, 0,
                     has_af ? th->text_primary : th->text_muted,
                     has_af ? s->asset_filter : "Search assets...",
-                    sb.width - 12.0f);
+                    fmaxf(20.0f, sb.width - 28.0f));
     if (has_af)
       studio_ui_button(
           s, studio_ui_area(search_x + sw + 2.0f, y + 4.0f, 22.0f, 22.0f),
@@ -1000,9 +1004,9 @@ void panel_output_log(Studio *s) {
         SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
     if (s->edit->diag_count > visible) {
       studio_ui_button(s, studio_ui_area(w - 66.0f, y + 4.0f, 26.0f, 22.0f),
-                       BROWSER_PREV, 0, -1, "<", false);
+                       BROWSER_PREV, 0, ARROW_LEFT, NULL, false);
       studio_ui_button(s, studio_ui_area(w - 36.0f, y + 4.0f, 26.0f, 22.0f),
-                       BROWSER_NEXT, 0, -1, ">", false);
+                       BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false);
     }
     for (int j = 0; j < visible && j + s->offset < s->edit->diag_count; ++j) {
       const int idx = j + s->offset;

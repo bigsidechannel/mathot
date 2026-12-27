@@ -56,10 +56,13 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
     studio_ui_rounded_framed(s, search_box, th->radius_control,
                              search_hover ? th->hover : th->background,
                              th->border);
-  studio_ui_label(s, search_box.x + 8, search_box.y + 12, 0,
+  studio_ui_search_icon(s, search_box.x + 6.0f, search_box.y + 5.0f,
+                        (s->searching_tree || has_filter) ? th->text_secondary
+                                                          : th->text_muted);
+  studio_ui_label(s, search_box.x + 24.0f, search_box.y + 12.0f, 0,
                   has_filter ? th->text_primary : th->text_muted,
                   has_filter ? s->tree_filter : "Search...",
-                  search_box.width - 14);
+                  fmaxf(20.0f, search_box.width - 28.0f));
   if (has_filter)
     studio_ui_button(s, studio_ui_area(x + r.width - 30, r.y + 40, 22, 24),
                      TREE_SEARCH_CLEAR, 0, -1, "×", false);
@@ -137,16 +140,16 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
       const uint32_t branch = selected ? th->focus : th->separator;
       for (int d = 1; d < depth; ++d) {
         if (tr.ancestor_mask & (uint8_t)(1U << d)) {
-          const float gx = item.x + 7.0f + (float)(d - 1) * 14.0f;
+          const float gx = item.x + 10.0f + (float)(d - 1) * 14.0f;
           studio_ui_box(s, studio_ui_area(gx, y, 1.0f, 30.0f), th->separator);
         }
       }
-      const float gx = item.x + 7.0f + (float)(depth - 1) * 14.0f;
+      const float gx = item.x + 10.0f + (float)(depth - 1) * 14.0f;
       studio_ui_box(s, studio_ui_area(gx, y, 1.0f, tr.is_last ? 16.0f : 30.0f),
                     branch);
       studio_ui_box(s, studio_ui_area(gx, y + 15.0f, 9.0f, 1.0f), branch);
     }
-    float cx = item.x + 6.0f + indent;
+    float cx = item.x + 9.0f + indent;
     if (tr.has_children && !has_filter) {
       const MtRect tog = studio_ui_area(cx - 2.0f, y + 6.0f, 14.0f, 18.0f);
       const bool thov = studio_ui_hot(s, tog, TREE_TOGGLE, i);
@@ -159,8 +162,8 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
       cx += 6.0f;
     }
     Media *m = studio_find(s, n->asset);
-    studio_ui_rounded_box_alpha(s, studio_ui_area(cx, y + 4.0f, 22.0f, 22.0f),
-                                3.0f, th->background, 1.0f);
+    studio_ui_rounded_framed(s, studio_ui_area(cx, y + 4.0f, 22.0f, 22.0f),
+                             3.0f, th->background, th->border);
     panel_thumbnail(s, m, studio_ui_area(cx + 2.0f, y + 6.0f, 18.0f, 18.0f));
     const float lock_x = item.x + item.width - 48.0f;
     const float vis_x = item.x + item.width - 25.0f;
@@ -171,16 +174,22 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
                                  : th->text_muted,
                     n->name, fmaxf(16.0f, lock_x - name_x - 4.0f));
     const bool locked = studio_is_locked(s, n->id);
-    const MtRect lock_r = studio_ui_area(lock_x, y + 1.0f, 22.0f, 28.0f);
+    const MtRect lock_r = studio_ui_area(lock_x, y + 3.0f, 22.0f, 24.0f);
     const bool lhover = studio_ui_hot(s, lock_r, LOCK_NODE, i);
-    studio_ui_lock_icon(s, lock_r.x + 4.0f, lock_r.y + 7.0f, locked,
+    if (lhover)
+      studio_ui_rounded_box_alpha(s, lock_r, th->radius_control,
+                                  selected ? th->focus_hover : th->hover, 1.0f);
+    studio_ui_lock_icon(s, lock_r.x + 4.0f, lock_r.y + 5.0f, locked,
                         locked     ? th->pause
                         : lhover   ? th->text_primary
                         : selected ? th->text_secondary
                                    : th->text_muted);
-    const MtRect vis_r = studio_ui_area(vis_x, y + 1.0f, 24.0f, 28.0f);
+    const MtRect vis_r = studio_ui_area(vis_x, y + 3.0f, 24.0f, 24.0f);
     hover = studio_ui_hot(s, vis_r, VISIBLE, i);
-    studio_ui_icon_sm(s, n->visible ? 8 : 23, vis_r.x + 5.0f, vis_r.y + 7.0f,
+    if (hover)
+      studio_ui_rounded_box_alpha(s, vis_r, th->radius_control,
+                                  selected ? th->focus_hover : th->hover, 1.0f);
+    studio_ui_icon_sm(s, n->visible ? 8 : 23, vis_r.x + 5.0f, vis_r.y + 5.0f,
                       hover        ? th->text_primary
                       : n->visible ? th->text_secondary
                                    : th->text_muted);

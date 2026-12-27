@@ -11,7 +11,7 @@ typedef enum {
   BTN_GHOST
 } ButtonVariant;
 
-enum { ARROW_UP = -2, ARROW_DOWN = -3 };
+enum { ARROW_UP = -2, ARROW_DOWN = -3, ARROW_LEFT = -4, ARROW_RIGHT = -5 };
 
 void studio_ui_rounded_framed_alpha(Studio *s, MtRect r, float radius,
                                     uint32_t bg, uint32_t edge, float bg_alpha);
@@ -26,6 +26,7 @@ void studio_ui_lock_icon(Studio *s, float x, float y, bool locked,
 void studio_ui_copy_icon(Studio *s, float x, float y, uint32_t tint);
 void studio_ui_chevron_icon(Studio *s, float x, float y, bool expanded,
                             uint32_t tint);
+void studio_ui_search_icon(Studio *s, float x, float y, uint32_t tint);
 void studio_ui_label_ui(Studio *s, float x, float y, int font, uint32_t tint,
                         const char *text, float limit);
 void studio_ui_label_right(Studio *s, float right_x, float y, int font,

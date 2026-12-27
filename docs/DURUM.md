@@ -8,10 +8,14 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
-**27 Aralık 2026.** Wayland GPU (14/14, LSan açık), dinamik animasyon klip/kare
-kapasitesi, `mathot-player` ayrımı (`mt_editor_app` sembolü yok) ve `.layers`
-düğüm etiket/katman kalıcılığı tamamlandı. Kalan dış doğrulamalar yalnız gerçek
-Windows çalıştırma ve farklı model kıyaslamasıdır.
+**27 Aralık 2026.** Profesyonel arayüz ve tasarım kalitesi aşaması tamamlandı:
+Outliner ve Content Drawer arama kutularına vektör büyüteç ikonu, Content Drawer
+ve Console gezinme düğmelerine ASCII `<`/`>` yerine vektör `ARROW_LEFT`/`ARROW_RIGHT`
+ikonları, Outliner satırlarına çerçeveli küçük önizleme ile hover geri bildirimi,
+dar ekranda Inspector `Transform` etiket boşluğu düzeltmesi, yüzer tuval kapsülüne
+kenarlıklı Obsidian Dark cam çerçeve ve kamera etiketi güvenli üst boşluğu eklendi;
+iki referans PNG (`1360x824`, `960x660`) görsel incelemeyle güncellendi.
+Sıradaki ürün aşaması: **Görsel collider ve fizik editörü**.
 
 ## Temel mimari · 27 Aralık 2026 · Yerel çalışma ağacı
 

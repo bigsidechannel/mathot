@@ -83,8 +83,9 @@ static void viewport(Studio *s, MtEditorScene *scene) {
     const float width = select ? 280 : 180;
     const float x = floorf(v.x + (v.width - width) / 2);
     const float y = v.y + 8;
-    studio_ui_rounded_box_alpha(s, studio_ui_area(x, y, width, 32),
-                                th->radius_card, th->panel, 1);
+    studio_ui_rounded_framed_alpha(s, studio_ui_area(x, y, width, 32),
+                                   th->radius_card, th->panel, th->border,
+                                   th->overlay_alpha);
     if (select) {
       for (int mode = 0; mode < 3; ++mode)
         studio_ui_ghost_button(

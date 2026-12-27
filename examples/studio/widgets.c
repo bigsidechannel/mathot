@@ -130,6 +130,30 @@ void studio_ui_chevron_icon(Studio *s, float x, float y, bool expanded,
   }
 }
 
+/**
+ * @brief 14 px tutarlı çizgi arama (büyüteç) ikonu çizer.
+ * @param s Aktif stüdyo durumu.
+ * @param x İkon sol üst X konumu (piksel).
+ * @param y İkon sol üst Y konumu (piksel).
+ * @param tint Çizim rengi (0xRRGGBB).
+ */
+void studio_ui_search_icon(Studio *s, float x, float y, uint32_t tint) {
+  const float px = roundf(x);
+  const float py = roundf(y);
+  /* Mercek halkası (yuvarlatılmış 8x8 sekizgen) */
+  studio_ui_box(s, studio_ui_area(px + 4.0f, py + 2.0f, 4.0f, 1.0f), tint);
+  studio_ui_box(s, studio_ui_area(px + 4.0f, py + 9.0f, 4.0f, 1.0f), tint);
+  studio_ui_box(s, studio_ui_area(px + 2.0f, py + 4.0f, 1.0f, 4.0f), tint);
+  studio_ui_box(s, studio_ui_area(px + 9.0f, py + 4.0f, 1.0f, 4.0f), tint);
+  studio_ui_box(s, studio_ui_area(px + 3.0f, py + 3.0f, 1.0f, 1.0f), tint);
+  studio_ui_box(s, studio_ui_area(px + 8.0f, py + 3.0f, 1.0f, 1.0f), tint);
+  studio_ui_box(s, studio_ui_area(px + 3.0f, py + 8.0f, 1.0f, 1.0f), tint);
+  studio_ui_box(s, studio_ui_area(px + 8.0f, py + 8.0f, 1.0f, 1.0f), tint);
+  /* Büyüteç sapı */
+  studio_ui_stroke(s, (MtVec2){px + 9.0f, py + 9.0f},
+                   (MtVec2){px + 12.5f, py + 12.5f}, 1.5f, tint);
+}
+
 static float digit_cell_width(const Studio *s, int font) {
   int max_adv = 7;
   for (int c = '0'; c <= '9'; ++c) {
@@ -393,6 +417,12 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
     studio_ui_stroke(s, (MtVec2){cx - 4, mid - dy}, (MtVec2){cx, mid + dy},
                      1.5f, fg);
     studio_ui_stroke(s, (MtVec2){cx, mid + dy}, (MtVec2){cx + 4, mid - dy},
+                     1.5f, fg);
+  } else if (glyph == ARROW_LEFT || glyph == ARROW_RIGHT) {
+    const float dx = glyph == ARROW_RIGHT ? 2 : -2;
+    studio_ui_stroke(s, (MtVec2){cx - dx, mid - 4}, (MtVec2){cx + dx, mid},
+                     1.5f, fg);
+    studio_ui_stroke(s, (MtVec2){cx + dx, mid}, (MtVec2){cx - dx, mid + 4},
                      1.5f, fg);
   } else if (glyph >= 0 && name && name[0]) {
     const float tw = studio_ui_text_width(s, 1, name);

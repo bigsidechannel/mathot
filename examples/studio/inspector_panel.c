@@ -155,7 +155,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   }
 
   const float w = r.width - pad_x * 2.0f - (scrollable ? 6.0f : 0.0f);
-  const float lbl_w = w >= 220.0f ? 60.0f : 54.0f;
+  const float lbl_w = w >= 220.0f ? 62.0f : 56.0f;
   float cur_y = content_top + 6.0f - s->inspector_scroll;
 
   /* Nesne adı + Copy (ikon) + Delete satırı */
@@ -258,7 +258,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
       const MtRect hdr = studio_ui_area(acr.x, acr.y, acr.width, 24.0f);
 
-      studio_ui_label_ui(s, hdr.x + 10.0f, hdr.y + 12.0f, 1, th->text_primary,
+      studio_ui_label_ui(s, hdr.x + 8.0f, hdr.y + 12.0f, 1, th->text_primary,
                          "Align", 48.0f);
       char sel_badge[32];
       SDL_snprintf(sel_badge, sizeof(sel_badge), "%d selected", align_count);
@@ -289,8 +289,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     char z_badge[24];
     SDL_snprintf(z_badge, sizeof(z_badge), "Z %zu/%zu", s->app.selected + 1,
                  scene->count);
-    if (open &&
-        insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+    if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
@@ -303,8 +302,8 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                              t.scale.y, t.radians * 57.29578f};
       const float ix = x + 8.0f;
       const float iw = w - 16.0f;
-      const float val_x = ix + lbl_w + 2.0f;
-      const float val_w = fmaxf(80.0f, iw - lbl_w - 2.0f);
+      const float val_x = ix + lbl_w + 6.0f;
+      const float val_w = fmaxf(80.0f, iw - lbl_w - 6.0f);
       const float half_w = floorf((val_w - 4.0f) * 0.5f);
       for (int row = 0; row < 3; ++row) {
         const float fy = cur_y + 30.0f + (float)row * 29.0f;
@@ -357,8 +356,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
       s->non_color_error_drawn = true;
     const float ch = inspector_card_height(s, 1, is_prefab_inst);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
-    if (open &&
-        insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+    if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           missing_asset ? th->stop : th->separator);
@@ -417,8 +415,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
       SDL_strlcpy(badge, "None", sizeof(badge));
     const float ch = inspector_card_height(s, 2, is_prefab_inst);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
-    if (open &&
-        insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+    if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
@@ -478,8 +475,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     SDL_snprintf(badge, sizeof(badge), "%zu", total);
     const float ch = inspector_card_height(s, 3, is_prefab_inst);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
-    if (open &&
-        insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+    if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
