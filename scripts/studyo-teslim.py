@@ -286,7 +286,7 @@ def run_integrated_delivery(
         )
         expected = (
             f"DELIVERY_BUILD_OK compact={exp_compact} size={exp_w}x{exp_h} "
-            "scenes=2 nodes=3 clips=2 rules=3 clipped=0"
+            "scenes=2 nodes=3 clips=2 rules=3 tab=rules rules_hits_ok=1 clipped=0"
         )
         if expected not in out.splitlines():
             raise RuntimeError(f"Beklenen build satırı eksik ({label}):\n{out}")

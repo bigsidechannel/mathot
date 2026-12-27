@@ -4,6 +4,79 @@
 
 static bool near(float a, float b) { return fabsf(a - b) <= 0.02f; }
 
+static bool rects_overlap(MtRect a, MtRect b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height &&
+         a.y + a.height > b.y;
+}
+
+static bool is_rule_hit_action(Action a) {
+  switch (a) {
+  case RULE_ADD_MOVE:
+  case RULE_ADD_COLLIDE_AUDIO:
+  case RULE_ADD_COLLIDE_SCORE:
+  case RULE_ADD_TIMER_SCENE:
+  case RULE_CLEAR:
+  case RULE_UNDO:
+  case RULE_TRACE_TOGGLE:
+  case RULE_DECREASE:
+  case RULE_INCREASE:
+  case RULE_NEXT_SOURCE:
+  case RULE_NEXT_TARGET:
+  case RULE_NEXT_AUDIO:
+  case RULE_NEXT_SCENE:
+  case RULE_DELETE:
+  case RULE_MOVE_UP:
+  case RULE_MOVE_DOWN:
+    return true;
+  default:
+    return false;
+  }
+}
+
+static bool rules_ui_hits_ok(const Studio *s) {
+  if (s->hit_count <= 0)
+    return false;
+  const float w = (float)s->app.width;
+  const float h = (float)s->app.height;
+  MtRect rule_rects[64];
+  int rn = 0;
+  for (int i = 0; i < s->hit_count; ++i) {
+    const MtRect r = s->hits[i].area;
+    if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
+        r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
+      return false;
+    if (!is_rule_hit_action(s->hits[i].action))
+      continue;
+    for (int j = 0; j < rn; ++j)
+      if (rects_overlap(r, rule_rects[j]))
+        return false;
+    if (rn < 64)
+      rule_rects[rn++] = r;
+  }
+  return studio_test_hit(s, RULE_ADD_MOVE, 0, NULL) &&
+         studio_test_hit(s, RULE_ADD_COLLIDE_AUDIO, 0, NULL) &&
+         studio_test_hit(s, RULE_ADD_COLLIDE_SCORE, 0, NULL) &&
+         studio_test_hit(s, RULE_ADD_TIMER_SCENE, 0, NULL) &&
+         studio_test_hit(s, RULE_CLEAR, 0, NULL) &&
+         studio_test_hit(s, RULE_UNDO, 0, NULL) &&
+         studio_test_hit(s, RULE_TRACE_TOGGLE, 0, NULL) &&
+         studio_test_hit(s, RULE_NEXT_SOURCE, 0, NULL) &&
+         studio_test_hit(s, RULE_DECREASE, 0, NULL) &&
+         studio_test_hit(s, RULE_INCREASE, 0, NULL) &&
+         studio_test_hit(s, RULE_MOVE_DOWN, 0, NULL) &&
+         studio_test_hit(s, RULE_DELETE, 0, NULL) &&
+         studio_test_hit(s, RULE_NEXT_SOURCE, 1, NULL) &&
+         studio_test_hit(s, RULE_NEXT_TARGET, 1, NULL) &&
+         studio_test_hit(s, RULE_NEXT_AUDIO, 1, NULL) &&
+         studio_test_hit(s, RULE_MOVE_UP, 1, NULL) &&
+         studio_test_hit(s, RULE_MOVE_DOWN, 1, NULL) &&
+         studio_test_hit(s, RULE_DELETE, 1, NULL) &&
+         studio_test_hit(s, RULE_NEXT_SOURCE, 2, NULL) &&
+         studio_test_hit(s, RULE_NEXT_TARGET, 2, NULL) &&
+         studio_test_hit(s, RULE_MOVE_UP, 2, NULL) &&
+         studio_test_hit(s, RULE_DELETE, 2, NULL);
+}
+
 static bool drop_file(const char *path) {
   SDL_Event e = {.drop = {.type = SDL_EVENT_DROP_FILE, .data = path}};
   return SDL_PushEvent(&e);
@@ -363,18 +436,27 @@ static bool check_delivery_build(Studio *s, int step, bool compact,
       return false;
     return true;
   case 30:
-    if (!verify_scene_ready(s) || !studio_dirty(s))
+    if (!verify_scene_ready(s) || !studio_dirty(s) || s->show_log ||
+        s->filter != 6 || s->ui_clipped_count != 0 || !rules_ui_hits_ok(s)) {
+      fprintf(stderr,
+              "delivery build step 30 (Rules): ready=%d dirty=%d show_log=%d "
+              "filter=%d clipped=%d hits_ok=%d\n",
+              verify_scene_ready(s) ? 1 : 0, studio_dirty(s) ? 1 : 0,
+              s->show_log ? 1 : 0, s->filter, s->ui_clipped_count,
+              rules_ui_hits_ok(s) ? 1 : 0);
       return false;
-    return studio_test_key(SDLK_S) && studio_test_click(s, FILTER, 4);
+    }
+    return studio_test_key(SDLK_S);
   case 31:
     if (!s->opened || studio_dirty(s) || !verify_scene_ready(s) ||
-        s->filter != 4 || s->ui_clipped_count != 0) {
+        s->show_log || s->filter != 6 || s->ui_clipped_count != 0 ||
+        !rules_ui_hits_ok(s)) {
       fprintf(stderr,
-              "delivery build step 31: opened=%d dirty=%d ready=%d filter=%d "
-              "clipped=%d status=%s\n",
+              "delivery build step 31 (Rules): opened=%d dirty=%d ready=%d "
+              "show_log=%d filter=%d clipped=%d hits_ok=%d status=%s\n",
               s->opened ? 1 : 0, studio_dirty(s) ? 1 : 0,
-              verify_scene_ready(s) ? 1 : 0, s->filter, s->ui_clipped_count,
-              s->app.status);
+              verify_scene_ready(s) ? 1 : 0, s->show_log ? 1 : 0, s->filter,
+              s->ui_clipped_count, rules_ui_hits_ok(s) ? 1 : 0, s->app.status);
       return false;
     }
     if (!capture_editor_png(s, shot_png)) {
@@ -382,7 +464,7 @@ static bool check_delivery_build(Studio *s, int step, bool compact,
       return false;
     }
     printf("DELIVERY_BUILD_OK compact=%d size=%ux%u scenes=%d nodes=%zu "
-           "clips=%d rules=%d clipped=%d\n",
+           "clips=%d rules=%d tab=rules rules_hits_ok=1 clipped=%d\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->project_scene_count,
            s->app.scene.count, s->anim_bank.count, s->studio_rule_count,
            s->ui_clipped_count);

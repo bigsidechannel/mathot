@@ -2,9 +2,95 @@
 #include <math.h>
 #include <stdio.h>
 
-bool studio_check_rules(Studio *s, int step, const char *wav_path) {
+static bool rects_overlap(MtRect a, MtRect b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height &&
+         a.y + a.height > b.y;
+}
+
+static bool is_rule_hit_action(Action a) {
+  switch (a) {
+  case RULE_ADD_MOVE:
+  case RULE_ADD_COLLIDE_AUDIO:
+  case RULE_ADD_COLLIDE_SCORE:
+  case RULE_ADD_TIMER_SCENE:
+  case RULE_CLEAR:
+  case RULE_UNDO:
+  case RULE_TRACE_TOGGLE:
+  case RULE_DECREASE:
+  case RULE_INCREASE:
+  case RULE_NEXT_SOURCE:
+  case RULE_NEXT_TARGET:
+  case RULE_NEXT_AUDIO:
+  case RULE_NEXT_SCENE:
+  case RULE_DELETE:
+  case RULE_MOVE_UP:
+  case RULE_MOVE_DOWN:
+    return true;
+  default:
+    return false;
+  }
+}
+
+static bool rules_tab_ui_ok(const Studio *s) {
+  if (s->ui_clipped_count != 0 || s->hit_count <= 0)
+    return false;
+  const float w = (float)s->app.width;
+  const float h = (float)s->app.height;
+  MtRect rule_rects[64];
+  int rn = 0;
+  for (int i = 0; i < s->hit_count; ++i) {
+    const MtRect r = s->hits[i].area;
+    if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
+        r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
+      return false;
+    if (!is_rule_hit_action(s->hits[i].action))
+      continue;
+    for (int j = 0; j < rn; ++j)
+      if (rects_overlap(r, rule_rects[j]))
+        return false;
+    if (rn < 64)
+      rule_rects[rn++] = r;
+  }
+  return true;
+}
+
+static bool capture_rules_png(Studio *s, const char *path) {
+  if (!path || !path[0])
+    return true;
+  const MtColor clear_bg =
+      studio_theme_color(studio_theme_current()->background, 1.0f);
+  MtImage img = {0};
+  for (int attempt = 0; attempt < 4; ++attempt) {
+    if (!studio_draw(s))
+      return false;
+    if (mt_renderer_capture(s->renderer, clear_bg, &img) != MT_SUCCESS)
+      return false;
+    if (img.rgba && img.width > 0 && img.height > 0)
+      break;
+    mt_image_free(&img);
+  }
+  if (!img.rgba || img.width == 0 || img.height == 0) {
+    mt_image_free(&img);
+    return false;
+  }
+  SDL_Surface *surf = SDL_CreateSurfaceFrom((int)img.width, (int)img.height,
+                                            SDL_PIXELFORMAT_RGBA32, img.rgba,
+                                            (int)img.width * 4);
+  const bool saved = surf && SDL_SavePNG(surf, path);
+  SDL_DestroySurface(surf);
+  mt_image_free(&img);
+  return saved;
+}
+
+bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
+                        const char *shot_png) {
+  static uint64_t score_prev_src = 0;
+  static uint64_t score_prev_tgt = 0;
+
   switch (step) {
   case 0: {
+    score_prev_src = 0;
+    score_prev_tgt = 0;
     size_t len = 0;
     void *wav = SDL_LoadFile(wav_path, &len);
     const bool copied = wav != NULL && SDL_SaveFile("tone2.wav", wav, len);
@@ -18,13 +104,13 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
            studio_test_click(s, FILTER, 6);
   }
   case 1:
-    return s->filter == 6 && s->app.selected == 6 &&
+    return s->filter == 6 && s->app.selected == 6 && rules_tab_ui_ok(s) &&
            studio_test_click(s, RULE_ADD_MOVE, 0) &&
            studio_test_click(s, RULE_ADD_COLLIDE_AUDIO, 0) &&
            studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
   case 2:
     /* Alt sınırdan bir kez daha eksilt ve satır 1'in sesini tone2.wav yap. */
-    return s->studio_rule_count == 3 &&
+    return s->studio_rule_count == 3 && rules_tab_ui_ok(s) &&
            studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_DECREASE, 0) &&
            studio_test_click(s, RULE_DECREASE, 0) &&
@@ -32,7 +118,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
            studio_test_click(s, RULE_DECREASE, 2) &&
            studio_test_click(s, RULE_NEXT_AUDIO, 1);
   case 3:
-    if (s->studio_rules[0].speed != 1.0f ||
+    if (!rules_tab_ui_ok(s) || s->studio_rules[0].speed != 1.0f ||
         s->studio_rules[2].interval_ms != 100 ||
         SDL_strcmp(s->studio_rules[1].payload, "assets/tone2.wav") != 0)
       return false;
@@ -46,7 +132,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
         return false;
     return true;
   case 4:
-    if (s->studio_rules[0].speed != 6.0f ||
+    if (!rules_tab_ui_ok(s) || s->studio_rules[0].speed != 6.0f ||
         s->studio_rules[2].interval_ms != 600 ||
         s->studio_rules[1].target_id != 5 ||
         SDL_strcmp(s->studio_rules[1].payload, "assets/tone2.wav") != 0)
@@ -83,10 +169,10 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
   }
   case 6:
     /* Durduruldu: satır 0'ı tek başına sil; kalan 2 satır korunmalı. */
-    return !s->app.playing && s->studio_rule_count == 3 &&
+    return !s->app.playing && s->studio_rule_count == 3 && rules_tab_ui_ok(s) &&
            studio_test_click(s, RULE_DELETE, 0);
   case 7:
-    if (s->studio_rule_count != 2 || !studio_dirty(s) ||
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 2 || !studio_dirty(s) ||
         s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
         s->studio_rules[0].target_id != 5 ||
         SDL_strcmp(s->studio_rules[0].payload, "assets/tone2.wav") != 0 ||
@@ -96,43 +182,43 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
     /* Satır 1'i (zamanlayıcı) yukarı taşı. */
     return studio_test_click(s, RULE_MOVE_UP, 1);
   case 8:
-    if (s->studio_rule_count != 2 ||
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 2 ||
         s->studio_rules[0].trigger != SR_TRIG_TIMER ||
         s->studio_rules[1].trigger != SR_TRIG_COLLIDE)
       return false;
     /* Satır 0'ı (zamanlayıcı) aşağı taşı -> eski sıraya dönmeli. */
     return studio_test_click(s, RULE_MOVE_DOWN, 0);
   case 9:
-    if (s->studio_rule_count != 2 ||
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 2 ||
         s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
         s->studio_rules[1].trigger != SR_TRIG_TIMER)
       return false;
     /* Aşağı taşımayı geri al -> zamanlayıcı tekrar 0. satırda. */
     return studio_test_click(s, RULE_UNDO, 0);
   case 10:
-    if (s->studio_rule_count != 2 ||
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 2 ||
         s->studio_rules[0].trigger != SR_TRIG_TIMER ||
         s->studio_rules[1].trigger != SR_TRIG_COLLIDE)
       return false;
     /* Yukarı taşımayı geri al -> eski sıraya dönmeli. */
     return studio_test_click(s, RULE_UNDO, 0);
   case 11:
-    if (s->studio_rule_count != 2 ||
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 2 ||
         s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
         s->studio_rules[1].trigger != SR_TRIG_TIMER)
       return false;
     /* Silmeyi geri al -> 3 kural geri gelmeli. */
     return studio_test_click(s, RULE_UNDO, 0);
   case 12:
-    if (s->studio_rule_count != 3 ||
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 3 ||
         s->studio_rules[0].trigger != SR_TRIG_INPUT ||
         s->studio_rules[0].speed != 6.0f)
       return false;
     /* Tekrar satır 0'ı sil ve satır 1'i yukarı taşıyıp diske kaydet. */
     return studio_test_click(s, RULE_DELETE, 0);
   case 13:
-    return s->studio_rule_count == 2 && studio_test_click(s, RULE_MOVE_UP, 1) &&
-           studio_test_key(SDLK_S);
+    return s->studio_rule_count == 2 && rules_tab_ui_ok(s) &&
+           studio_test_click(s, RULE_MOVE_UP, 1) && studio_test_key(SDLK_S);
   case 14: {
     /* Kayıt sonrası diskten doğrudan oku ve sıralı 2 kuralı doğrula. */
     StudioRule saved[STUDIO_RULES_MAX] = {0};
@@ -186,23 +272,89 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path) {
   case 17:
     return !s->show_log && studio_test_click(s, FILTER, 6);
   case 18:
-    return s->filter == 6 && s->non_color_error_drawn &&
+    return s->filter == 6 && rules_tab_ui_ok(s) && s->non_color_error_drawn &&
            s->studio_rules[0].source_id == 9999 &&
            studio_test_click(s, RULE_NEXT_SOURCE, 0);
   case 19:
-    if (s->studio_rules[0].source_id == 9999 ||
+    if (!rules_tab_ui_ok(s) || s->studio_rules[0].source_id == 9999 ||
         s->studio_rules[0].source_id == 0)
       return false;
     return studio_test_click(s, RULE_UNDO, 0);
   case 20:
-    if (s->studio_rules[0].source_id != 9999)
+    if (!rules_tab_ui_ok(s) || s->studio_rules[0].source_id != 9999)
       return false;
     return studio_test_click(s, RULE_CLEAR, 0);
   case 21:
-    if (s->studio_rule_count != 0)
+    /* Tüm 4 kural türünü (+10 Score dahil) aynı anda gerçek UI ile ekle. */
+    if (s->studio_rule_count != 0 || !rules_tab_ui_ok(s))
+      return false;
+    return studio_test_click(s, RULE_ADD_MOVE, 0) &&
+           studio_test_click(s, RULE_ADD_COLLIDE_AUDIO, 0) &&
+           studio_test_click(s, RULE_ADD_COLLIDE_SCORE, 0) &&
+           studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
+  case 22: {
+    /* 4 satır aynı anda görünür: Input/Move, Collide/Audio, Collide/+10 Score,
+     * Timer/Scene. Kırpma 0, çakışma 0 ve tüm satır düğmeleri erişilebilir. */
+    if (s->show_log || s->filter != 6 || s->studio_rule_count != 4 ||
+        !rules_tab_ui_ok(s)) {
+      fprintf(stderr,
+              "rules step 22: compact=%d show_log=%d filter=%d count=%d "
+              "clipped=%d\n",
+              compact ? 1 : 0, s->show_log ? 1 : 0, s->filter,
+              s->studio_rule_count, s->ui_clipped_count);
+      return false;
+    }
+    const bool hits_present = studio_test_hit(s, RULE_NEXT_SOURCE, 0, NULL) &&
+                              studio_test_hit(s, RULE_DECREASE, 0, NULL) &&
+                              studio_test_hit(s, RULE_INCREASE, 0, NULL) &&
+                              studio_test_hit(s, RULE_MOVE_DOWN, 0, NULL) &&
+                              studio_test_hit(s, RULE_DELETE, 0, NULL) &&
+                              studio_test_hit(s, RULE_NEXT_SOURCE, 1, NULL) &&
+                              studio_test_hit(s, RULE_NEXT_TARGET, 1, NULL) &&
+                              studio_test_hit(s, RULE_NEXT_AUDIO, 1, NULL) &&
+                              studio_test_hit(s, RULE_MOVE_UP, 1, NULL) &&
+                              studio_test_hit(s, RULE_MOVE_DOWN, 1, NULL) &&
+                              studio_test_hit(s, RULE_DELETE, 1, NULL) &&
+                              studio_test_hit(s, RULE_NEXT_SOURCE, 2, NULL) &&
+                              studio_test_hit(s, RULE_NEXT_TARGET, 2, NULL) &&
+                              studio_test_hit(s, RULE_MOVE_UP, 2, NULL) &&
+                              studio_test_hit(s, RULE_MOVE_DOWN, 2, NULL) &&
+                              studio_test_hit(s, RULE_DELETE, 2, NULL) &&
+                              studio_test_hit(s, RULE_NEXT_SCENE, 3, NULL) &&
+                              studio_test_hit(s, RULE_DECREASE, 3, NULL) &&
+                              studio_test_hit(s, RULE_INCREASE, 3, NULL) &&
+                              studio_test_hit(s, RULE_MOVE_UP, 3, NULL) &&
+                              studio_test_hit(s, RULE_DELETE, 3, NULL);
+    if (!hits_present)
+      return false;
+    if (!capture_rules_png(s, shot_png))
+      return false;
+    score_prev_src = s->studio_rules[2].source_id;
+    score_prev_tgt = s->studio_rules[2].target_id;
+    return studio_test_click(s, RULE_NEXT_TARGET, 2) &&
+           studio_test_click(s, RULE_NEXT_SOURCE, 2);
+  }
+  case 23:
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 4 ||
+        s->studio_rules[2].effect != SR_ACT_ADD_SCORE ||
+        s->studio_rules[2].source_id == score_prev_src ||
+        s->studio_rules[2].target_id == score_prev_tgt)
+      return false;
+    return studio_test_click(s, RULE_MOVE_UP, 2);
+  case 24:
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 4 ||
+        s->studio_rules[1].effect != SR_ACT_ADD_SCORE)
+      return false;
+    return studio_test_click(s, RULE_CLEAR, 0);
+  case 25:
+    if (s->studio_rule_count != 0 || !rules_tab_ui_ok(s))
       return false;
     puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "
          "move_up=1 move_down=1 undo=1 diag_errors=3");
+    printf("rules_ui_ok compact=%d size=%ux%u all_types=4 score_row=1 "
+           "overlap=0 clipped=%d\n",
+           compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
+    fflush(stdout);
     return true;
   default:
     return false;

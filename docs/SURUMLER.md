@@ -67,17 +67,19 @@ tekrarında `73/73` release X11, `44/44` çekirdek, NVIDIA ve Mesa
 `llvmpipe` ASan/UBSan/LSan `67/67`, `PAE=0`; Wayland `minimize` timeout
 ve bir geçici kodsuz açılış hatası X11 yeniden çalıştırmada geçti).
 [`#154`](https://github.com/bigsidechannel/mathot/issues/154) (`Rules`
-sekmesi `+10 Score` `1 px` kırpma) ve `#96` (insan katılımcısı /
+sekmesi `+10 Score` `1 px` kırpma) yerel olarak düzeltilip iki boyutta
+doğrulandı (commit/CI ve kapanış bekliyor; son görseller:
+`/tmp/mathot-154-shots/rules-1360x824.png` ve
+`/tmp/mathot-154-shots/rules-960x660.png`); `#96` (insan katılımcısı /
 fiziksel Windows GPU ve hoparlör sınanmadı) açık kayıttır.
-`#138`, `#141–#144`, `#146–#153` ve `#155` birikimi `CHANGELOG.md` içinde
+`#138`, `#141–#144` ve `#146–#156` birikimi `CHANGELOG.md` içinde
 **Yayımlanmamış** altındaki `v1.43.0` taslağındadır.
-**Sürüm gerekçesi:** `VERSION`, tüketici sürümü, tag ve release artışı
-kullanıcı onayı olmadan yapılmadığı için `1.42.0` korunur; birikim
-yayımlandığında en yüksek etkili değişiklik geriye uyumlu yeni
-2D editör/animasyon/performans işlevleri olduğundan 1.x politikasına
-göre orta sürüm (`1.43.0`) artışı gerekir (yayın onayı bekler).
-Son görseller: `/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
-`/tmp/mathot-155-shots/scene-perf-960x660.png`.
+**Sürüm gerekçesi:** Kullanıcı `v1.43.0` yayınını `#154` kapanışı ve CI
+başarısı koşuluyla onayladığı için bu adımda `VERSION`, tüketici
+sürümü, tag ve release değiştirilmez ve `1.42.0` korunur; `#154`
+sonrası yayımda en yüksek etkili değişiklik geriye uyumlu yeni 2D
+editör/animasyon/performans işlevleri olduğundan 1.x politikasına göre
+orta sürüm (`1.43.0`) artışı yapılır.
 Fiziksel Windows GPU/hoparlör sınanmadı; 1.x C23 API İngilizce, Doxygen
 Türkçe korunur. 26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`,
 CI `51976269777` `8/8`, senkron temiz),

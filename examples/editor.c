@@ -4540,7 +4540,12 @@ int main(int argc, char **argv) {
   const bool fx_reload = argc == 2 && strcmp(argv[1], "--test-fx-reload") == 0;
   const bool fx_test = fx_save || fx_reload;
   const int fx_limit = fx_reload ? 4 : 15;
-  const bool rules_test = argc == 3 && strcmp(argv[1], "--test-rules") == 0;
+  const bool rules_compact =
+      (argc == 3 || argc == 4) && strcmp(argv[1], "--test-rules-compact") == 0;
+  const bool rules_test =
+      rules_compact ||
+      ((argc == 3 || argc == 4) && strcmp(argv[1], "--test-rules") == 0);
+  const int rules_limit = 26;
   const bool persist_save =
       argc == 5 && strcmp(argv[1], "--test-persist-save") == 0;
   const bool persist_reload =
@@ -4753,8 +4758,8 @@ int main(int argc, char **argv) {
   const bool compact =
       nocode_compact || guard_compact || shelf_compact || recovery_compact ||
       fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
-      shell_compact || theme_compact || drawer_compact || ergonomy_compact ||
-      delivery_build_compact || frame_perf_compact ||
+      rules_compact || shell_compact || theme_compact || drawer_compact ||
+      ergonomy_compact || delivery_build_compact || frame_perf_compact ||
       (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
       layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
@@ -4957,10 +4962,12 @@ int main(int argc, char **argv) {
         break;
     }
     if (rules_test && ok) {
-      ok = studio_check_rules(&s, frames, argv[2]);
+      ok = studio_check_rules(&s, frames, argv[2], rules_compact,
+                              argc > 3 ? argv[3] : NULL);
       if (!ok)
-        SDL_SetError("Kural adımı %d başarısız", frames);
-      if (++frames == 22)
+        SDL_SetError("Kural adımı %d başarısız (compact=%d)", frames,
+                     rules_compact ? 1 : 0);
+      if (++frames == rules_limit)
         break;
     }
     if (persist_test && ok) {
@@ -5287,7 +5294,7 @@ int main(int argc, char **argv) {
       (anim_test && frames < anim_limit) ||
       (sprite_anim_test && frames < sprite_anim_limit) ||
       (tiles_test && frames < (tiles_reload ? 3 : 12)) ||
-      (fx_test && frames < fx_limit) || (rules_test && frames < 22) ||
+      (fx_test && frames < fx_limit) || (rules_test && frames < rules_limit) ||
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||

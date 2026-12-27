@@ -4,26 +4,24 @@
 
 ## Sıradaki iş
 
-Beklemede — v1.43.0 yayın onayı ve sonraki iş seçimi kullanıcı kararı.
+[#154 · Rules sekmesinde +10 Score etiketinin kırpılmasını önle](https://github.com/bigsidechannel/mathot/issues/154)
+yerel olarak uygulandı ve doğrulandı (commit/CI ve kapanış bekliyor).
+Kullanıcı v1.43.0 yayınını #154 kapanışı ve CI başarısı koşuluyla onayladı.
 
 [#156 · v1.43.0 aday belgelerini eşitle ve sürüm notu taslağını hazırla](https://github.com/bigsidechannel/mathot/issues/156)
-kapsamında `v1.43.0` sürüm notu taslağı ve aday belgeleri eşitlendi.
-Bu belge tesliminin CI sonucu ve commit bilgisi #156 iş kaydındadır.
-#155 (`573e9a6`, CI `52084829257` `8/8`), #153 (`df37624`, CI
+(`097fc4b`) kapsamında `v1.43.0` sürüm notu taslağı ve aday belgeleri
+eşitlendi. #155 (`573e9a6`, CI `52084829257` `8/8`), #153 (`df37624`, CI
 `52082119805` `8/8`) ve #152 (`ac1ed45`, CI `52080512115` `8/8`, ilk
 Windows Release HTTP indirme hatası retry ile geçti) uzak depoda
-kapalıdır.
-[#154 · Rules sekmesinde +10 Score etiketinin kırpılmasını önle](https://github.com/bigsidechannel/mathot/issues/154)
-(`examples/studio/view.c:1878`, `1 px` kırpma) açık kayıttır.
-`VERSION` `1.42.0` yayımlanmamış birikim olarak kalır; sürüm/tag/release
-artışı kullanıcı onayına bağlıdır.
+kapalıdır. `VERSION` `1.42.0` yayımlanmamış birikim olarak kalır;
+sürüm/tag/release artışı `#154` kapanışı ve CI sonrasında yapılır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#153 ve #155 tamamlandı (#145
+ana takip olarak açıktır. #95, #97–#153, #155 ve #156 tamamlandı (#145
 kullanıcı **Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141
-`fd526ec` CI `51975432038` `8/8` geçti; #146–#153 ve #155 uzak depoda
-kapalı). Vizyon `c136794` CI `51976269777` `8/8` geçti ve senkron temiz.
-`#138`, `#141–#144`, `#146–#153` ve `#155` birikimi henüz yayımlanmadı;
+`fd526ec` CI `51975432038` `8/8` geçti; #146–#153, #155 ve #156 uzak
+depoda kapalı). Vizyon `c136794` CI `51976269777` `8/8` geçti ve senkron
+temiz. `#138`, `#141–#144`, `#146–#156` birikimi henüz yayımlanmadı;
 sürüm [politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim
 olarak kalır (`v1.43.0` taslağı [CHANGELOG.md](../CHANGELOG.md)
 **Yayımlanmamış** altındadır).
@@ -34,9 +32,63 @@ Mathot profesyonel, hızlı ve eksiksiz bir 2D oyun üretim ortamı olmayı
 hedefler; temiz projeden bağımsız oynanabilir 2D oyuna giden akış
 önceliklidir, 3D/Unreal klonu hedefi yoktur. Mevcut 1.x C23 API, 3B
 modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
-haritasından çıkmıştır ve koşullu öneriler onay taşımaz. #96 ve #154
-açıktır; insan katılımcısı (#73 dış kullanıcı oturumu) ve fiziksel
-Windows GPU/hoparlör sınırları ayrı izlenir.
+haritasından çıkmıştır ve koşullu öneriler onay taşımaz. `#154` yerel
+uygulama/doğrulama sonrası kapanış bekler; `#96`, insan katılımcısı
+(#73 dış kullanıcı oturumu) ve fiziksel Windows GPU/hoparlör sınırları
+ayrı izlenir.
+
+## Rules sekmesinde `+10 Score` kırpma düzeltmesi · [#154](https://github.com/bigsidechannel/mathot/issues/154)
+
+- **Düzeltme ([view.c](../examples/studio/view.c))**: `rule_browser`
+  satır sütunları `col_gap = th->space_xs` (`4 px`) token boşluğuyla
+  hizalandı: `num` sağ sınırı `row_r.x + 22 px` (`18 px`), tetikleyici
+  `trig_w = 50 px` (`Input` `36`, `Timer` `38`, `Invalid` `46`, `Collide`
+  `48 px`), eylem `act_w = 68 px` (`Move` `35`, `Audio` `36`, `Scene`
+  `40`, `Invalid` `41`, `+10 Score` `65 px`) ve detay başlangıcı
+  `detail_x = act_x + act_w + col_gap` (`row_r.x + 152 px`; önceki
+  `150 px` ile yalnızca `2 px` fark, sağ tıklama alanları ve düğme
+  davranışı aynen korundu, sabit etiketlerde ellipsis kullanılmadı).
+- **Gerçek regresyonlar ([delivery_test.c](../examples/studio/delivery_test.c),
+  [rules_test.c](../examples/studio/rules_test.c),
+  [studio.h](../examples/studio/studio.h), [editor.c](../examples/editor.c),
+  [studyo-teslim.py](../scripts/studyo-teslim.py),
+  [studyo-kurallar.py](../scripts/studyo-kurallar.py))**:
+  - `delivery_test.c` adım 30'daki `FILTER, 4` sekme geçişi kaldırıldı;
+    kayıt öncesi (adım 30) ve sonrası (adım 31) gerçek `Rules` sekmesinde
+    `s->filter == 6`, `!s->show_log`, `s->ui_clipped_count == 0` ve
+    `rules_ui_hits_ok(s)` (sınır + sıfır çakışma + tüm araç/satır düğmesi
+    erişilebilirliği) doğrulanır (`DELIVERY_BUILD_OK ... tab=rules
+    rules_hits_ok=1 clipped=0`).
+  - `rules_test.c` ve `studyo-kurallar.py` iki boyutta (`--test-rules`
+    `1360×824` ve `--test-rules-compact` `960×660`) tüm 4 kural türünü
+    (`Input/Move`, `Collide/Audio`, `Collide/+10 Score`, `Timer/Scene`)
+    aynı anda çizip kırpma (`0`), çakışma (`0`) ve `+10 Score` satırı
+    `Target`/`Source`/`^` tıklama davranışını doğrular (`rules_ok` satırı
+    `studyo-windows.cmd` uyumluluğu için birebir korundu).
+- **Önce başarısız -> Sonra başarılı kanıt (Fedora 45, NVIDIA GeForce
+  RTX 5070 Laptop GPU Vulkan `1.4.357`, X11 + başsız Mutter 51.2
+  Wayland, sanal ses)**:
+  - **Kırmızı faz (`view.c` değişmeden)**: `studyo-kurallar.py`
+    (`compact=0` ve `compact=1`) `rules step 22: ... filter=6 count=4
+    clipped=1` (`rc=1`); `studyo-teslim.py` `delivery build step 30
+    (Rules): ... filter=6 clipped=1 hits_ok=1` (`rc=1`).
+  - **Yeşil faz (`view.c` sonrası)**: `build` CTest `44/44`, `build-gpu`
+    CTest `46/46`, `build-gfx-release` CTest `73/73` (`0` uyarı),
+    `studyo-teslim.py build-gpu` (`DELIVERY_BUILD_OK compact=0/1 ...
+    tab=rules rules_hits_ok=1 clipped=0`, `DELIVERY_INTEGRATED_OK ...`,
+    `delivery_ok ... integrated=ok two_scales=ok`), `studyo-kurallar.py
+    build-gpu/mathot-editor --shots-dir /tmp/mathot-154-shots`
+    (`rules_ui_ok compact=0/1 ... all_types=4 score_row=1 overlap=0
+    clipped=0`, `RULES_SHOTS_OK count=2`), `studyo-cekmece.py`,
+    `--test-theme`/`--test-theme-compact`,
+    `--test-shell`/`--test-shell-compact`, `studyo-raf.py` (Wayland
+    `1×`/`2×` `4/4` `overlap=0`), `studyo-kural-izle.py`,
+    `studyo-kural-izle-ui.py`, `studyo-tani.py` ve `clang-format 18.1.8`
+    geçti. İki kalıcı PNG incelendi:
+    `/tmp/mathot-154-shots/rules-1360x824.png` ve
+    `/tmp/mathot-154-shots/rules-960x660.png`. Fiziksel Windows
+    GPU/hoparlör sınanmadı; 1.x C23 uyumu korundu, `VERSION` `1.42.0`
+    kalır.
 
 ## Çok nesneli ve animasyonlu 2D sahne kare maliyeti · [#155](https://github.com/bigsidechannel/mathot/issues/155)
 

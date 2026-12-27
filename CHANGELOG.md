@@ -11,15 +11,26 @@ onayı olmadan `VERSION`, tüketici sürümü, tag veya release artırılmaz.
 
 **Doğrulama ve açık sınırlar:** `#152` (`ac1ed45`, CI `52080512115`
 `8/8`, ilk Windows Release HTTP retry), `#153` (`df37624`, CI
-`52082119805` `8/8`) ve `#155` (`573e9a6`, CI `52084829257` `8/8`)
-kapalıdır. Son şef tekrarında `73/73` release X11, `44/44` çekirdek,
-NVIDIA ve Mesa `llvmpipe` ASan/UBSan/LSan `67/67` ve birleşik teslim
-zinciri geçti; Wayland `minimize` timeout ve bir geçici kodsuz açılış
-hatası X11 yeniden çalıştırmada geçti (zaman oynaklığı). Son görseller:
-`/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
-`/tmp/mathot-155-shots/scene-perf-960x660.png`. Açık kayıtlar: `#154`
-(`Rules` `+10 Score` `1 px` kırpma) ve `#96` (insan katılımcısı /
-fiziksel Windows GPU ve hoparlör sınanmadı).
+`52082119805` `8/8`), `#155` (`573e9a6`, CI `52084829257` `8/8`) ve
+`#156` (`097fc4b`) tamamlandı; `#154` (`Rules` `+10 Score` kırpması)
+yerel olarak düzeltilip iki boyutta doğrulandı (`44/44` çekirdek,
+`46/46` Debug GPU, `73/73` Release X11, `#152` birleşik teslim zinciri
+`tab=rules clipped=0`, `studyo-kurallar.py` iki boyut `all_types=4
+overlap=0 clipped=0`, `studyo-cekmece.py`, `studyo-raf.py` Wayland
+`4/4`). Son görseller: `/tmp/mathot-154-shots/rules-1360x824.png` ve
+`/tmp/mathot-154-shots/rules-960x660.png`. Açık sınır: `#96` (insan
+katılımcısı / fiziksel Windows GPU ve hoparlör sınanmadı); `#154`
+kapanışı ve CI sonrasında onaylı `v1.43.0` yayını yapılır.
+
+- `Rules` sekmesinde `+10 Score` eylem etiketi kırpması (`65 px > 64 px`,
+  `examples/studio/view.c` `rule_browser`) `th->space_xs` (`4 px`)
+  sütun boşlukları, `trig_w = 50 px`, `act_w = 68 px` ve `detail_x =
+  row_r.x + 152 px` düzeniyle giderildi (#154). `delivery_test.c` ve
+  `scripts/studyo-teslim.py` sekme değiştirmeden gerçek `Rules`
+  görünümünde `ui_clipped_count == 0` ve tıklama alanı çakışmasızlığını
+  (`tab=rules rules_hits_ok=1 clipped=0`) doğrular; `rules_test.c` ve
+  `scripts/studyo-kurallar.py` iki boyutta (`1360×824`, `960×660`) tüm
+  4 kural türünü (`+10 Score` dahil) ve satır tıklama davranışını sınar.
 
 - Çok nesneli ve çok animasyonlu 2D sahnede editör ve bağımsız oyuncu kare
   başı tahsis, draw ve süre ölçümü ile düşük riskli Vulkan/stüdyo

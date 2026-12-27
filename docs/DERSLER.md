@@ -58,23 +58,34 @@ grafiksiz `60/60`, hata yolları ve `cmake/lsan.supp` etkinken gerçek bir
 motor tahsis sızıntısının (`mt_renderer_capture` / `malloc`) LSan ile
 yakalanmasıdır.
 
-## Birleşik teslimde `Rules` etiket kırpması ve `SDL_VIDEODRIVER` yalıtımı · #152
+## Birleşik teslimde `Rules` etiket kırpması ve `SDL_VIDEODRIVER` yalıtımı · #152 / #154
 
 `#152` birleşik teslim kurulum testi (`examples/studio/delivery_test.c`)
 son adımda `Rules` sekmesinde kalıp `s->ui_clipped_count == 0` denetlediğinde
-`clipped=1` raporladı. Kök neden `examples/studio/view.c:1786` satırında
-`"+10 Score"` metninin (`font=0`, `65 px`) `64.0f` genişlik sınırını `1 px`
-aşmasıdır (`view.c` #152 izinli dosya listesi dışında olduğundan dokunulmadı;
-sonraki arayüz düzeltmesinde `68.0f` yapılması önerilir). Ayrıca
+`clipped=1` raporladı. Kök neden `examples/studio/view.c` (`rule_browser`)
+satır düzeninde `"+10 Score"` metninin (`font=0`, `65 px`) `64.0f` genişlik
+sınırını `1 px` aşmasıydı (`#152` sırasında `FILTER, 4` sekmesine geçiş
+kırpmayı gizlemişti). `#154` ile `rule_browser` sütunları `th->space_xs`
+(`4 px`) aralığı, `trig_w = 50.0f` (`"Collide"` `48 px`), `act_w = 68.0f`
+(`"+10 Score"` `65 px`) ve `detail_x = act_x + act_w + col_gap`
+(`row_r.x + 152.0f`) olarak düzeltildi; `delivery_test.c` sekme değişimi
+olmadan `Rules` görünümünde (`tab=rules rules_hits_ok=1 clipped=0`) hem
+kayıt öncesi hem kayıt sonrası kırpma/çakışma denetler, `rules_test.c` ve
+`scripts/studyo-kurallar.py` ise iki boyutta (`1360×824`, `960×660`) tüm
+4 kural türünü (`Input/Move`, `Collide/Audio`, `Collide/+10 Score`,
+`Timer/Scene`) ve `+10 Score` satır tıklama davranışını doğrular. Ayrıca
 `scripts/studyo-teslim.py` X11 ortamında (`SDL_VIDEODRIVER=x11`) çalıştırılırken
 içindeki `studyo-olcek.py` başsız Mutter Wayland oturumunun çakışmaması için
 ölçek alt sürecinde `SDL_VIDEODRIVER`/`SDL_VIDEO_DRIVER` temizlenmelidir.
 Regresyon kontrolü: `SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy python3
-scripts/studyo-teslim.py build-gpu --shots-dir /tmp/mathot-152-shots`
-iki pencere boyutunda (`1360×824`, `960×660`), ayrı süreç yeniden açma +
-`File`/`Tools` paketleme, taşınan Unicode paket başlatıcısında tek koşuda
-24 kare kural/ses/animasyon eşliği + piksel kanıtı, 5 eksik kaynak tanısı,
-atomik kayıt hatası koruması ve `two_scales=ok` denetimini birlikte sınar.
+scripts/studyo-teslim.py build-gpu` ve `SDL_VIDEODRIVER=x11
+SDL_AUDIO_DRIVER=dummy python3 scripts/studyo-kurallar.py
+build-gpu/mathot-editor --shots-dir /tmp/mathot-154-shots` iki pencere
+boyutunda (`1360×824`, `960×660`) gerçek `Rules` görünümünde `clipped=0`,
+sıfır tıklama çakışması, ayrı süreç yeniden açma + `File`/`Tools` paketleme,
+taşınan Unicode paket başlatıcısında tek koşuda 24 kare kural/ses/animasyon
+eşliği + piksel kanıtı, 5 eksik kaynak tanısı, atomik kayıt hatası koruması
+ve `two_scales=ok` denetimini birlikte sınar.
 
 ## Seçim/geçmiş tutarlılığı, katman kilidi ve negatif/off-grid Snap · #151
 

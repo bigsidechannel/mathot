@@ -789,7 +789,19 @@ bool studio_test_click(const Studio *s, Action action, int index);
 bool studio_test_edit(const Studio *s, Action action, int index,
                       const char *text);
 bool studio_test_world_point(const Studio *s, MtVec2 world, MtVec2 *out);
-bool studio_check_rules(Studio *s, int step, const char *wav_path);
+/**
+ * @brief Kural sekmesi ekleme/düzenleme/sıralama/geri alma/tanı akışını,
+ *        tüm kural satırı etiketlerinin kırpılmamasını (`ui_clipped_count ==
+ * 0`) ve tıklama alanı çakışmasızlığını doğrular (#138, #154).
+ * @param s Aktif stüdyo durumu.
+ * @param step Mevcut test karesi adımı.
+ * @param wav_path İçe aktarılacak test WAV dosyası yolu.
+ * @param compact Kompakt (`960x660`) pencere kipi bayrağı.
+ * @param shot_png İsteğe bağlı Rules sekmesi ekran görüntüsü yolu (veya NULL).
+ * @return Adım başarılıysa `true`.
+ */
+bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
+                        const char *shot_png);
 bool studio_check_persist(Studio *s, int step, char **args, bool reload);
 enum { NOCODE_FRAMES = 60, NOCODE_PACED_FRAMES = 40 };
 typedef struct {

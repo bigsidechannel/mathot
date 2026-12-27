@@ -1873,11 +1873,17 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
       right_edge -= 4.0f;
     }
 
-    label_numeric(s, row_r.x + 22.0f, mid, 0, th->text_secondary, num, 18.0f);
-    label_ui(s, row_r.x + 28.0f, mid, 1, th->text_primary, trigger, 52.0f);
-    label_ui(s, row_r.x + 84.0f, mid, 0, th->text_secondary, action, 64.0f);
-    const float detail_x = row_r.x + 150.0f;
-    const float detail_w = fmaxf(24.0f, right_edge - detail_x - 4.0f);
+    const float col_gap = th->space_xs;
+    const float num_right = row_r.x + 22.0f;
+    const float trig_x = num_right + col_gap;
+    const float trig_w = 50.0f;
+    const float act_x = trig_x + trig_w + col_gap;
+    const float act_w = 68.0f;
+    const float detail_x = act_x + act_w + col_gap;
+    const float detail_w = fmaxf(24.0f, right_edge - detail_x - col_gap);
+    label_numeric(s, num_right, mid, 0, th->text_secondary, num, 18.0f);
+    label_ui(s, trig_x, mid, 1, th->text_primary, trigger, trig_w);
+    label_ui(s, act_x, mid, 0, th->text_secondary, action, act_w);
     label(s, detail_x, mid, 0, row_err ? th->stop : th->text_primary, detail,
           detail_w);
   }

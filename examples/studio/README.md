@@ -986,8 +986,11 @@ WAV ve kurallar kurup ayrı süreçte yeniden açma + gerçek `File`/`Tools`
 kaynak proje olmadan `oyna.sh` ile oynatıp tek koşuda 24 kare
 animasyon/kural/ses eşliği (`audio_stream=1`, `audio_fires=1`, `score=10`)
 ile görünür piksel kanıtını ve 5 eksik kaynak + atomik kayıt hatası
-korumalarını da doğrular (`DELIVERY_INTEGRATED_OK`, `integrated=ok`;
-isteğe bağlı `--shots-dir` ile en fazla 4 kabul PNG'si üretir). Windows
+korumalarını da doğrular (`DELIVERY_BUILD_OK ... tab=rules
+rules_hits_ok=1 clipped=0`, `DELIVERY_INTEGRATED_OK`, `integrated=ok`;
+isteğe bağlı `--shots-dir` ile en fazla 4 kabul PNG'si üretir; `#154`
+kural satırı kırpma regresyonu `studyo-kurallar.py` ile iki boyutta
+`--shots-dir` üzerinden 2 gerçek `Rules` PNG'siyle de sınanabilir). Windows
 temiz kurulum akışı `.github/workflows/windows-gpu.yml` (`windows-2022`
 Mesa llvmpipe) ile doğrulanır; fiziksel Windows GPU ve Windows `2×`
 ölçek sınanmadı.

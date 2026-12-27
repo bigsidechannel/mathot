@@ -300,8 +300,9 @@ CI `52023362263` `8/8`), `#150` (`2c97667`, CI `52025466484` `8/8`),
 `52080512115` `8/8`), `#153` (`df37624`, CI `52082119805` `8/8`) ve
 `#155` (`573e9a6`, CI `52084829257` `8/8`) tamamlanıp kapatıldı.
 Açık kayıtlar: `#96` (insan katılımcısı / fiziksel Windows GPU/hoparlör)
-ve `#154` (`Rules` sekmesi `+10 Score` `1 px` kırpma). Belge tesliminin
-CI sonucu `#156` kaydında izlenir. `v1.43.0` yayın onayı bekleniyor.
+ve yerel olarak düzeltilip doğrulanan `#154` (`Rules` sekmesi `+10 Score`
+kırpması; commit/CI sonrası kapanış ve onaylı `v1.43.0` yayını). `#156`
+(`097fc4b`) belge teslimi tamamlandı.
 
 - **Karar ve gerekçe:** Yalnız PNG yolu (Seçenek 1) ileride atlas
   eklenirken model dönüşümü riski taşır; yalnız atlas/kararlı kimlik
@@ -368,8 +369,9 @@ başlatıcısı (`oyna.sh`) ile kaynak proje olmadan tek koşuda 24 kare
 animasyon/kural/ses eşliği + görünür piksel kanıtı ve 5 eksik kaynak +
 atomik kayıt hatası korumaları otomatikleştirilip doğrulandı.
 `ac1ed45` ile CI `52080512115` `8/8` geçti (ilk Windows Release HTTP
-indirme hatası retry ile geçti) ve `#152` kapatıldı; `#154` (`Rules`
-`+10 Score` `1 px` kırpma) ayrı açık kayıttır. 1.x C23 uyumluluğu ve
+indirme hatası retry ile geçti) ve `#152` kapatıldı; `Rules` `+10 Score`
+kırpması `#154` kapsamında yerel olarak düzeltilip `tab=rules`
+`ui_clipped_count == 0` regresyonuna bağlandı. 1.x C23 uyumluluğu ve
 mevcut biçimler (`mathot-anim-v2`, `mathot-rules-v1`) korundu; `VERSION`
 `1.42.0` kalır.
 

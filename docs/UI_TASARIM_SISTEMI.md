@@ -104,13 +104,15 @@ uzayına çevrilir.
   panelin gerçek 2 sekmesi (`Content Drawer` | `Console`), 6 kategori + gerçek
   klasör ağacı ve duyarlı animasyon/atlas düğmeleri kompakt ve daraltılmış
   (`152 / 204 px`) panel boyutlarında da çakışmadan ve kırpılmadan sığar
-  (`ui_clipped_count == 0`). Açık istisna:
-  [#154](https://github.com/bigsidechannel/mathot/issues/154) (`Rules`
-  sekmesinde `examples/studio/view.c:1878` `+10 Score` etiketi `65 px >
-  64.0f`, `1 px` kırpma). Son doğrulama görselleri (`#155`, `573e9a6`,
-  CI `52084829257` `8/8`, `PAE=0`):
-  `/tmp/mathot-155-shots/scene-perf-1360x824.png` ve
-  `/tmp/mathot-155-shots/scene-perf-960x660.png`.
+  (`ui_clipped_count == 0`). [#154](https://github.com/bigsidechannel/mathot/issues/154)
+  ile `Rules` satır sütunları `th->space_xs` (`4 px`) aralığı, `50 px`
+  tetikleyici (`Input`/`Collide`/`Timer`/`Invalid`), `68 px` eylem
+  (`Move`/`Audio`/`Scene`/`+10 Score`/`Invalid`) ve `row_r.x + 152 px`
+  detay başlangıcıyla düzenlenerek iki boyutta da `Rules` sekmesinde
+  `ui_clipped_count == 0` ve çakışmasız tıklama alanları sağlanmıştır.
+  Son doğrulama görselleri (`#154` yerel doğrulama):
+  `/tmp/mathot-154-shots/rules-1360x824.png` ve
+  `/tmp/mathot-154-shots/rules-960x660.png`.
 - **Tek Toolbar, Yüzer Kapsül ve Paneller (#149 Adım 2)**:
   - **Menu Bar (`23 px`)**: `File`, `Edit`, `View`, `Tools`, `Help` + sağda
     aktif proje/sahne bağlamı. `Export Manifest` (`E`) ve `Package Game`
