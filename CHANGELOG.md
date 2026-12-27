@@ -2,25 +2,34 @@
 
 ## Yayımlanmamış
 
-### `v1.43.0` sürüm notu taslağı (yayın onayı bekler — `VERSION` `1.42.0` korunur)
+## 1.43.0 — 2026-12-27
 
-**Sürüm gerekçesi:** Geriye uyumlu yeni 2D editör, animasyon, tasarım
-sistemi, teslim doğrulaması ve performans işlevleri nedeniyle 1.x
-politikasına göre orta sürüm (`1.43.0`) adayıdır; kullanıcı yayın
-onayı olmadan `VERSION`, tüketici sürümü, tag veya release artırılmaz.
+`#154` (`ccaff60`, CI `52087807994` `8/8`) ve `#156` (`097fc4b`,
+CI `52085492457` `8/8`) kapatıldı, yayın onayı verildi. Bu sürümün
+CI, paket ve doğrulama bilgileri [GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0)
+kaydında yer alır.
+
+**Sürüm gerekçesi:** `#138`, `#141–#144` ve `#146–#155` birikiminde
+geriye uyumlu yeni 2D editör, sprite/atlas animasyon, Obsidian Dark
+tasarım sistemi, kabuk/panel/Content Drawer/Console yenilemesi, ergonomi,
+birleşik oyun teslim doğrulaması, Linux GPU sanitizer yapılandırması ve
+kare başı performans iyileştirmeleri eklendiği için 1.x politikasına göre
+orta sürüm (`1.43.0`) artırıldı. 1.x C23 genel API ve tüm dosya
+biçimleri korundu (API adları İngilizce, Doxygen Türkçe).
 
 **Doğrulama ve açık sınırlar:** `#152` (`ac1ed45`, CI `52080512115`
 `8/8`, ilk Windows Release HTTP retry), `#153` (`df37624`, CI
-`52082119805` `8/8`), `#155` (`573e9a6`, CI `52084829257` `8/8`) ve
-`#156` (`097fc4b`) tamamlandı; `#154` (`Rules` `+10 Score` kırpması)
-yerel olarak düzeltilip iki boyutta doğrulandı (`44/44` çekirdek,
-`46/46` Debug GPU, `73/73` Release X11, `#152` birleşik teslim zinciri
+`52082119805` `8/8`), `#155` (`573e9a6`, CI `52084829257` `8/8`),
+`#156` (`097fc4b`, CI `52085492457` `8/8`) ve `#154` (`ccaff60`, CI
+`52087807994` `8/8`, `Rules` `+10 Score` kırpması) tamamlanıp
+kapatıldı. `#154` iki boyutta doğrulandı (`44/44` çekirdek, `46/46`
+Debug GPU, `73/73` Release X11, `#152` birleşik teslim zinciri
 `tab=rules clipped=0`, `studyo-kurallar.py` iki boyut `all_types=4
 overlap=0 clipped=0`, `studyo-cekmece.py`, `studyo-raf.py` Wayland
 `4/4`). Son görseller: `/tmp/mathot-154-shots/rules-1360x824.png` ve
-`/tmp/mathot-154-shots/rules-960x660.png`. Açık sınır: `#96` (insan
-katılımcısı / fiziksel Windows GPU ve hoparlör sınanmadı); `#154`
-kapanışı ve CI sonrasında onaylı `v1.43.0` yayını yapılır.
+`/tmp/mathot-154-shots/rules-960x660.png`. Açık sınırlar: `#96`
+kapsamında fiziksel Windows GPU, hoparlör/ses çıkışı ve dış insan
+katılımcı oturumu (`#73`) sınanmadı.
 
 - `Rules` sekmesinde `+10 Score` eylem etiketi kırpması (`65 px > 64 px`,
   `examples/studio/view.c` `rule_browser`) `th->space_xs` (`4 px`)
@@ -52,7 +61,7 @@ kapanışı ve CI sonrasında onaylı `v1.43.0` yayını yapılır.
   birebir eşit (`0e4f1bc69e970917`, `score=110`), kapanışta `375/375`
   doku serbest bırakıldı ve [tests/sprites.c](tests/sprites.c)
   `check_descriptor_churn` (`300` doku) eklendi. 1.x C23 uyumu korundu,
-  `VERSION` `1.42.0` kalır.
+  Bu iyileştirme 1.43.0 birikimine alındı.
 
 - Linux C23 ASan/UBSan/LSan tam GPU doğrulaması sağlamlaştırıldı
   (`df37624`, CI `52082119805` `8/8`, #153):

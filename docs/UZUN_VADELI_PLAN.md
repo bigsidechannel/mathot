@@ -13,17 +13,20 @@ mevcut 3B modülleri ve tarihsel 3B kanıtlar korunur. ECS, eklentiler ve
 3B editör mimarisi için aşağıdaki seçenekler koşulludur ve uygulama
 onayı taşımaz. Geçmiş deneyler yeni bir mimari seçimi yapmaz.
 
-27 Aralık 2026 itibarıyla `#146`–`#153` ve `#155` kapatıldı (`#152`
+27 Aralık 2026 itibarıyla `#146`–`#156` kapatıldı (`#152`
 `ac1ed45` CI `52080512115` `8/8` — ilk Windows Release HTTP retry;
 `#153` `df37624` CI `52082119805` `8/8`; `#155` `573e9a6` CI
-`52084829257` `8/8`). `#155` ölçümünde sabit durumda `step`/`draw`
-tahsisi `0`, `present` sürücü tahsisleri sürer, `PAE=0`; son şef
-tekrarında `73/73` release X11, `44/44` çekirdek ve iki GPU sanitizer
-`67/67` geçti (Wayland `minimize` timeout ve geçici kodsuz açılış
-hatası X11 yeniden çalıştırmada geçti). Açık kayıtlar: `#154` (`Rules`
-`+10 Score` `1 px` kırpma) ve `#96` (insan katılımcısı / fiziksel
-Windows GPU ve hoparlör sınanmadı). `VERSION` `1.42.0` korunur;
-`v1.43.0` yayın onayı ve sonraki iş seçimi kullanıcı kararıdır.
+`52084829257` `8/8`; `#156` `097fc4b` CI `52085492457` `8/8`; `#154`
+`ccaff60` CI `52087807994` `8/8`). `#155` ölçümünde sabit durumda
+`step`/`draw` tahsisi `0`, `present` sürücü tahsisleri sürer, `PAE=0`;
+son şef tekrarında `73/73` release X11, `44/44` çekirdek ve iki GPU
+sanitizer `67/67` geçti (Wayland `minimize` timeout ve geçici kodsuz
+açılış hatası X11 yeniden çalıştırmada geçti). Açık kayıt: `#96` (insan
+katılımcısı / fiziksel Windows GPU ve hoparlör sınanmadı). Onaylı
+`v1.43.0` sürüm kayıtlarına alındı. Sıradaki iş: Beklemede —
+yayın sonrası `#96` içinde iki sahneli temiz kurulumdan ilk kez
+kullanan gerçek dış katılımcıyla üretim deneyine öncelik önerisi,
+kullanıcı kararı.
 
 ## İlk hedef · Tek bir oyunu baştan sona üretmek
 

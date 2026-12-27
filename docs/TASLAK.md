@@ -21,7 +21,9 @@
   veri biçimi, eski `mathot-anim-v1` okuma, geri dönüş yolu, 1.x C23
   kaynak uyumluluğu, İngilizce API ve Türkçe Doxygen korunur. Faz 1
   (`#146`) ve Faz 2 (`#147`, `81d5e08`, CI `52016720604` `8/8`) kapatıldı.
-  `#145` kapalı, sürüm `1.42.0` yayımlanmamış birikim olarak kalır.
+  `#145` kapalı; `#154` (`ccaff60`, CI `52087807994` `8/8`) ve `#156`
+  (`097fc4b`, CI `52085492457` `8/8`) kapatılarak onaylı `v1.43.0` sürüm
+  kayıtlarına alındı.
 - **27 Aralık 2026 [Obsidian Dark tasarım sistemi (#148), kabuk/panel yapısı (#149) ve Content Drawer/Console/cila (#150)](UI_TASARIM_SISTEMI.md):**
   Kullanıcı onayıyla `#148` Adım 1 (`a1cf303`, CI `52020243940` `8/8`
   kapalı) kapsamında merkezi tek C23 `StudioTheme` token yapısı

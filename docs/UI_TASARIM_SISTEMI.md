@@ -110,7 +110,8 @@ uzayına çevrilir.
   (`Move`/`Audio`/`Scene`/`+10 Score`/`Invalid`) ve `row_r.x + 152 px`
   detay başlangıcıyla düzenlenerek iki boyutta da `Rules` sekmesinde
   `ui_clipped_count == 0` ve çakışmasız tıklama alanları sağlanmıştır.
-  Son doğrulama görselleri (`#154` yerel doğrulama):
+  Son doğrulama görselleri (`#154`, `ccaff60`, CI `52087807994` `8/8`
+  kapalı; `v1.43.0` sürümüne dahil):
   `/tmp/mathot-154-shots/rules-1360x824.png` ve
   `/tmp/mathot-154-shots/rules-960x660.png`.
 - **Tek Toolbar, Yüzer Kapsül ve Paneller (#149 Adım 2)**:

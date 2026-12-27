@@ -4,38 +4,40 @@
 
 ## Sıradaki iş
 
-[#154 · Rules sekmesinde +10 Score etiketinin kırpılmasını önle](https://github.com/bigsidechannel/mathot/issues/154)
-yerel olarak uygulandı ve doğrulandı (commit/CI ve kapanış bekliyor).
-Kullanıcı v1.43.0 yayınını #154 kapanışı ve CI başarısı koşuluyla onayladı.
+Beklemede — yayın sonrası `#96` içinde iki sahneli temiz kurulumdan
+ilk kez kullanan gerçek dış katılımcıyla üretim deneyine öncelik önerisi,
+kullanıcı kararı.
 
+Onaylı `v1.43.0` sürümünün `VERSION` ve
+[examples/consumer/CMakeLists.txt](../examples/consumer/CMakeLists.txt)
+karşılığı `1.43.0` oldu. CI ve paket doğrulama sonuçları
+[`v1.43.0` GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0)
+kaydında izlenir.
+[#154 · Rules sekmesinde +10 Score etiketinin kırpılmasını önle](https://github.com/bigsidechannel/mathot/issues/154)
+(`ccaff60`, CI `52087807994` `8/8`) ve
 [#156 · v1.43.0 aday belgelerini eşitle ve sürüm notu taslağını hazırla](https://github.com/bigsidechannel/mathot/issues/156)
-(`097fc4b`) kapsamında `v1.43.0` sürüm notu taslağı ve aday belgeleri
-eşitlendi. #155 (`573e9a6`, CI `52084829257` `8/8`), #153 (`df37624`, CI
-`52082119805` `8/8`) ve #152 (`ac1ed45`, CI `52080512115` `8/8`, ilk
-Windows Release HTTP indirme hatası retry ile geçti) uzak depoda
-kapalıdır. `VERSION` `1.42.0` yayımlanmamış birikim olarak kalır;
-sürüm/tag/release artışı `#154` kapanışı ve CI sonrasında yapılır.
+(`097fc4b`, CI `52085492457` `8/8`) uzak depoda kapalıdır. #155
+(`573e9a6`, CI `52084829257` `8/8`), #153 (`df37624`, CI `52082119805`
+`8/8`) ve #152 (`ac1ed45`, CI `52080512115` `8/8`, ilk Windows Release
+HTTP indirme hatası retry ile geçti) uzak depoda kapalıdır.
 
 [#96 Editörün üretim hedeflerini boş projeden bağımsız oyuna kadar izle](https://github.com/bigsidechannel/mathot/issues/96)
-ana takip olarak açıktır. #95, #97–#153, #155 ve #156 tamamlandı (#145
-kullanıcı **Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141
-`fd526ec` CI `51975432038` `8/8` geçti; #146–#153, #155 ve #156 uzak
-depoda kapalı). Vizyon `c136794` CI `51976269777` `8/8` geçti ve senkron
-temiz. `#138`, `#141–#144`, `#146–#156` birikimi henüz yayımlanmadı;
-sürüm [politikaya](SURUMLER.md) göre `1.42.0` yayımlanmamış birikim
-olarak kalır (`v1.43.0` taslağı [CHANGELOG.md](../CHANGELOG.md)
-**Yayımlanmamış** altındadır).
+ana takip olarak açıktır. #95, #97–#156 tamamlandı (#145 kullanıcı
+**Seçenek 3** onayıyla `feddf3e` içinde kapatıldı; #141 `fd526ec` CI
+`51975432038` `8/8` geçti; #146–#156 uzak depoda kapalı). Vizyon
+`c136794` CI `51976269777` `8/8` geçti ve senkron temiz. `#138`,
+`#141–#144` ve `#146–#155` birikimi [CHANGELOG.md](../CHANGELOG.md)
+içinde `1.43.0 — 2026-12-27` başlığına taşındı (`Yayımlanmamış` boş
+bırakıldı). Önceki sürüm:
 [`v1.42.0` GitHub
-Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0)
-Latest olarak yayımlandı. 26 Aralık 2026 [vizyon kararıyla](VIZYON.md)
-Mathot profesyonel, hızlı ve eksiksiz bir 2D oyun üretim ortamı olmayı
-hedefler; temiz projeden bağımsız oynanabilir 2D oyuna giden akış
-önceliklidir, 3D/Unreal klonu hedefi yoktur. Mevcut 1.x C23 API, 3B
-modülleri ve geçmiş kanıt korunur; yeni 3B editör yatırımı güncel yol
-haritasından çıkmıştır ve koşullu öneriler onay taşımaz. `#154` yerel
-uygulama/doğrulama sonrası kapanış bekler; `#96`, insan katılımcısı
-(#73 dış kullanıcı oturumu) ve fiziksel Windows GPU/hoparlör sınırları
-ayrı izlenir.
+Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.42.0).
+26 Aralık 2026 [vizyon kararıyla](VIZYON.md) Mathot profesyonel, hızlı
+ve eksiksiz bir 2D oyun üretim ortamı olmayı hedefler; temiz projeden
+bağımsız oynanabilir 2D oyuna giden akış önceliklidir, 3D/Unreal klonu
+hedefi yoktur. Mevcut 1.x C23 API, 3B modülleri ve geçmiş kanıt korunur;
+yeni 3B editör yatırımı güncel yol haritasından çıkmıştır ve koşullu
+öneriler onay taşımaz. `#96`, insan katılımcısı (#73 dış kullanıcı
+oturumu) ve fiziksel Windows GPU/hoparlör sınırları ayrı izlenir.
 
 ## Rules sekmesinde `+10 Score` kırpma düzeltmesi · [#154](https://github.com/bigsidechannel/mathot/issues/154)
 
@@ -86,9 +88,10 @@ ayrı izlenir.
     `studyo-kural-izle-ui.py`, `studyo-tani.py` ve `clang-format 18.1.8`
     geçti. İki kalıcı PNG incelendi:
     `/tmp/mathot-154-shots/rules-1360x824.png` ve
-    `/tmp/mathot-154-shots/rules-960x660.png`. Fiziksel Windows
-    GPU/hoparlör sınanmadı; 1.x C23 uyumu korundu, `VERSION` `1.42.0`
-    kalır.
+    `/tmp/mathot-154-shots/rules-960x660.png`. `ccaff60`, CI
+    `52087807994` `8/8` geçti ve `#154` uzak depoda kapatıldı; fiziksel
+    Windows GPU/hoparlör sınanmadı, 1.x C23 uyumu korundu, onaylı
+    `v1.43.0` sürümüne dahil edildi.
 
 ## Çok nesneli ve animasyonlu 2D sahne kare maliyeti · [#155](https://github.com/bigsidechannel/mathot/issues/155)
 

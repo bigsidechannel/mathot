@@ -298,11 +298,14 @@ Ardından `#148` (`a1cf303`, CI `52020243940` `8/8`), `#149` (`33c1e70`,
 CI `52023362263` `8/8`), `#150` (`2c97667`, CI `52025466484` `8/8`),
 `#151` (`2f1d63c`, CI `52027680445` `8/8`), `#152` (`ac1ed45`, CI
 `52080512115` `8/8`), `#153` (`df37624`, CI `52082119805` `8/8`) ve
-`#155` (`573e9a6`, CI `52084829257` `8/8`) tamamlanıp kapatıldı.
-Açık kayıtlar: `#96` (insan katılımcısı / fiziksel Windows GPU/hoparlör)
-ve yerel olarak düzeltilip doğrulanan `#154` (`Rules` sekmesi `+10 Score`
-kırpması; commit/CI sonrası kapanış ve onaylı `v1.43.0` yayını). `#156`
-(`097fc4b`) belge teslimi tamamlandı.
+`#155` (`573e9a6`, CI `52084829257` `8/8`), `#156` (`097fc4b`, CI
+`52085492457` `8/8`) ve `#154` (`ccaff60`, CI `52087807994` `8/8`,
+`Rules` sekmesi `+10 Score` kırpması) tamamlanıp kapatıldı. Onaylı
+`v1.43.0` sürüm kayıtlarına alındı. Açık kayıt: `#96` (insan
+katılımcısı / fiziksel Windows GPU/hoparlör). Sıradaki iş: Beklemede —
+yayın sonrası `#96` içinde iki sahneli temiz kurulumdan ilk kez
+kullanan gerçek dış katılımcıyla üretim deneyine öncelik önerisi,
+kullanıcı kararı.
 
 - **Karar ve gerekçe:** Yalnız PNG yolu (Seçenek 1) ileride atlas
   eklenirken model dönüşümü riski taşır; yalnız atlas/kararlı kimlik
