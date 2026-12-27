@@ -283,10 +283,22 @@ static void shell_dropdown(Studio *s) {
     items[count++] =
         (MenuItem){"Load Scene", "L", COMMAND, MT_ECMD_LOAD_SCENE, false, true};
     if (s->has_project) {
+      const char *cur_sc = SDL_strrchr(s->scene_path, '/');
+      cur_sc = cur_sc ? cur_sc + 1 : s->scene_path;
+      char cur_rel[MT_PROJECT_SCENE_MAX];
+      SDL_snprintf(cur_rel, sizeof cur_rel, "scenes/%s", cur_sc);
+      const bool is_start = SDL_strcmp(s->project.main_scene, cur_rel) == 0;
       items[count++] = (MenuItem){"New Scene", "", SCENE_NEW, 0, false, false};
-      if (s->edit->project_scene_count > 1)
+      items[count++] =
+          (MenuItem){"Duplicate Scene", "", SCENE_DUPLICATE, 0, false, false};
+      items[count++] = (MenuItem){"Set Start Scene", "",   SCENE_SET_START, 0,
+                                  is_start,          false};
+      if (s->edit->project_scene_count > 1) {
         items[count++] =
             (MenuItem){"Next Scene", "", SCENE_NEXT, 0, false, false};
+        items[count++] =
+            (MenuItem){"Delete Scene", "", SCENE_DELETE, 0, false, true};
+      }
       items[count++] =
           (MenuItem){"Package Game", "", EXPORT_GAME, 0, false, false};
     }
@@ -601,6 +613,12 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Create a new scene in this project";
   case SCENE_NEXT:
     return "Switch to next project scene";
+  case SCENE_DUPLICATE:
+    return "Duplicate current scene with all sidecar data";
+  case SCENE_SET_START:
+    return "Set current scene as project start scene";
+  case SCENE_DELETE:
+    return "Delete current scene from project";
   case RECOVERY_APPLY:
     return "Restore scene from autosave";
   case RECOVERY_DISCARD:
@@ -611,6 +629,8 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Place Prefab instance  ·  Ctrl+Shift+P";
   case PREFAB_SYNC:
     return "Sync Prefab changes to scene  ·  Ctrl+Shift+U";
+  case PREFAB_APPLY:
+    return "Apply instance changes back to source Prefab";
   case PREFAB_RESET:
     return "Reset object to source Prefab  ·  Ctrl+Shift+R";
   case PREFAB_DETACH:

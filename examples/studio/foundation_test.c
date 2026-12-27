@@ -205,6 +205,174 @@ static bool check_physics_editor_and_sim(void) {
   return true;
 }
 
+static SDL_EnumerationResult SDLCALL rm_tmp_tree_cb(void *userdata,
+                                                    const char *dirname,
+                                                    const char *fname) {
+  (void)userdata;
+  char full[1280];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", dirname, fname) >=
+      (int)sizeof(full))
+    return SDL_ENUM_CONTINUE;
+  SDL_PathInfo info;
+  if (SDL_GetPathInfo(full, &info) && info.type == SDL_PATHTYPE_DIRECTORY)
+    (void)SDL_EnumerateDirectory(full, rm_tmp_tree_cb, NULL);
+  (void)SDL_RemovePath(full);
+  return SDL_ENUM_CONTINUE;
+}
+
+static void rm_tmp_dir(const char *path) {
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(path, &info))
+    return;
+  if (info.type == SDL_PATHTYPE_DIRECTORY)
+    (void)SDL_EnumerateDirectory(path, rm_tmp_tree_cb, NULL);
+  (void)SDL_RemovePath(path);
+}
+
+static bool check_prefab_and_multiscene(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  if (!studio_edit_init(s)) {
+    free(s);
+    return false;
+  }
+  const char *tmp_dir = "/tmp/mathot_prefab_ms_test";
+  rm_tmp_dir(tmp_dir);
+
+  bool ok = studio_new_project(s, tmp_dir, "PrefabMS");
+  char pdir[1024], parent_pf[1100], child_pf[1100], bad_pf[1100];
+  SDL_snprintf(pdir, sizeof pdir, "%s/prefabs", tmp_dir);
+  SDL_snprintf(parent_pf, sizeof parent_pf, "%s/hero.mtprefab", pdir);
+  SDL_snprintf(child_pf, sizeof child_pf, "%s/shield.mtprefab", pdir);
+  SDL_snprintf(bad_pf, sizeof bad_pf, "%s/v2.mtprefab", pdir);
+  ok = ok && SDL_CreateDirectory(pdir);
+
+  /* 1. Fizik + rotasyonlu prefab kayit, okuma ve v2 reddi */
+  StudioPrefab child = {.scale = {0.6f, 0.6f}, .radians = 0.25f};
+  SDL_strlcpy(child.name, "Shield", sizeof child.name);
+  SDL_strlcpy(child.asset, "sprites/box.png", sizeof child.asset);
+  StudioPrefab hero = {.scale = {2.0f, 1.5f},
+                       .radians = 0.5f,
+                       .has_physics = true,
+                       .physics = {.shape = STUDIO_COLLIDER_BOX,
+                                   .body_type = STUDIO_BODY_DYNAMIC,
+                                   .size = {1.8f, 1.4f},
+                                   .radius = 0.5f,
+                                   .gravity_scale = 1.0f,
+                                   .friction = 0.3f,
+                                   .restitution = 0.75f,
+                                   .layer = 2U,
+                                   .mask = 3U}};
+  SDL_strlcpy(hero.name, "Hero", sizeof hero.name);
+  SDL_strlcpy(hero.asset, "sprites/box.png", sizeof hero.asset);
+  SDL_strlcpy(hero.child_prefab, "prefabs/shield.mtprefab",
+              sizeof hero.child_prefab);
+  ok = ok && studio_prefab_save(&child, child_pf) &&
+       studio_prefab_save(&hero, parent_pf);
+
+  StudioPrefab loaded_hero = {0};
+  ok = ok && studio_prefab_load(&loaded_hero, parent_pf) &&
+       loaded_hero.has_physics && !loaded_hero.hidden &&
+       fabsf(loaded_hero.radians - 0.5f) < 1e-3f &&
+       loaded_hero.physics.shape == STUDIO_COLLIDER_BOX &&
+       loaded_hero.physics.body_type == STUDIO_BODY_DYNAMIC &&
+       fabsf(loaded_hero.physics.restitution - 0.75f) < 1e-3f &&
+       loaded_hero.physics.layer == 2U && loaded_hero.physics.mask == 3U &&
+       SDL_strcmp(loaded_hero.child_prefab, "prefabs/shield.mtprefab") == 0;
+
+  FILE *bf = fopen(bad_pf, "wb");
+  if (bf) {
+    fputs("mathot-prefab-v2\nname=X\nasset=a.png\nscale=1 1\nchild=-\n", bf);
+    fclose(bf);
+  }
+  StudioPrefab dummy = {0};
+  ok = ok && !studio_prefab_load(&dummy, bad_pf);
+
+  /* 2. Alt prefabli ornekleme (instantiate) + Apply / Override / Reset */
+  uint64_t id1 = 0U, id2 = 0U;
+  ok = ok &&
+       studio_prefab_instantiate(s, "prefabs/hero.mtprefab",
+                                 (MtVec2){-1.0f, 0.0f}, &id1) &&
+       studio_prefab_instantiate(s, "prefabs/hero.mtprefab",
+                                 (MtVec2){2.0f, 0.0f}, &id2) &&
+       s->app.scene.count == 4 && s->prefab_ref_count == 4;
+
+  /* Alt dugumun parent_id baglantisini dogrula */
+  ok = ok && s->app.scene.nodes[0].id == id1 &&
+       s->app.scene.nodes[1].parent_id == id1 &&
+       s->app.scene.nodes[2].id == id2 &&
+       s->app.scene.nodes[3].parent_id == id2;
+
+  /* inst2 fizigine override ekle, inst1'i degistirip kaynak prefab'a uygula */
+  StudioCollider *c2 = studio_physics_bank_find(&s->physics_bank, id2);
+  StudioCollider *c1 = studio_physics_bank_find(&s->physics_bank, id1);
+  ok = ok && c1 != NULL && c2 != NULL;
+  if (ok) {
+    c2->restitution = 0.20f;
+    editor_mark_prefab_override(s, id2, PREFAB_OVR_PHYSICS);
+    s->app.selected = 0;
+    s->app.scene.nodes[0].transform.radians = 1.1f;
+    c1->restitution = 0.90f;
+    editor_apply_prefab_cmd(s);
+    c2 = studio_physics_bank_find(&s->physics_bank, id2);
+    ok = ok && c2 != NULL &&
+         fabsf(s->app.scene.nodes[2].transform.radians - 1.1f) < 1e-3f &&
+         fabsf(c2->restitution - 0.20f) < 1e-3f;
+    /* inst2'yi kaynaga dondur (Reset) */
+    s->app.selected = 2;
+    editor_reset_prefab_cmd(s);
+    c2 = studio_physics_bank_find(&s->physics_bank, id2);
+    ok = ok && c2 != NULL && fabsf(c2->restitution - 0.90f) < 1e-3f;
+  }
+
+  /* 3. Coklu sahne: Kaydet, Cogalt, Baslangic Sahnesi Sec, Ac, Sil */
+  ok = ok && editor_save_current(s) && editor_duplicate_project_scene(s) &&
+       s->edit->project_scene_count == 2 && s->app.scene.count == 4 &&
+       studio_physics_bank_find_const(&s->physics_bank, id1) != NULL;
+
+  ok = ok && editor_set_start_scene(s, "scene2.mtscene");
+  MtEditorProject reopened = {0};
+  ok = ok && mt_editor_project_open(tmp_dir, &reopened) == MT_SUCCESS &&
+       SDL_strcmp(reopened.main_scene, "scenes/scene2.mtscene") == 0;
+
+  /* Runtime prefab sync: kaynak prefab degisince dosyadan esle */
+  if (ok) {
+    StudioPrefab mod = {0};
+    ok = studio_prefab_load(&mod, parent_pf);
+    mod.radians = 0.75f;
+    mod.physics.restitution = 0.45f;
+    ok = ok && studio_prefab_save(&mod, parent_pf) &&
+         studio_prefab_sync_from_file(s, &s->app.scene, s->scene_path);
+    const StudioCollider *synced_c1 =
+        studio_physics_bank_find_const(&s->physics_bank, id1);
+    ok = ok && synced_c1 != NULL &&
+         fabsf(s->app.scene.nodes[0].transform.radians - 0.75f) < 1e-3f &&
+         fabsf(synced_c1->restitution - 0.45f) < 1e-3f;
+  }
+
+  /* Baslangic sahnesini silince proje otomatik kalan sahneye donmeli */
+  ok = ok && editor_open_project_scene_name(s, "main.mtscene") &&
+       editor_delete_project_scene(s, 1) && s->edit->project_scene_count == 1 &&
+       mt_editor_project_open(tmp_dir, &reopened) == MT_SUCCESS &&
+       SDL_strcmp(reopened.main_scene, "scenes/main.mtscene") == 0 &&
+       !editor_delete_project_scene(s, 0);
+
+  rm_tmp_dir(tmp_dir);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  mt_editor_history_destroy(s->app.history);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_PREFAB_MULTISCENE_OK physics=1 nested=1 apply_reset=1 "
+         "v2_rejected=1 dup_start_del=1 runtime_sync=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -214,7 +382,7 @@ bool studio_foundation_test(void) {
     s->node_meta[9999].node_id = 10000;
     ok = !studio_reserve_meta(s, SIZE_MAX) &&
          s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
-         check_physics_editor_and_sim();
+         check_physics_editor_and_sim() && check_prefab_and_multiscene();
   }
   studio_edit_free(s);
   mt_editor_scene_free(&s->app.scene);

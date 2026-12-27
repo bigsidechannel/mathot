@@ -161,9 +161,11 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
     } else {
       cx += 6.0f;
     }
+    const bool is_prefab = studio_prefab_ref_find_const(s, n->id) != NULL;
     Media *m = studio_find(s, n->asset);
     studio_ui_rounded_framed(s, studio_ui_area(cx, y + 4.0f, 22.0f, 22.0f),
-                             3.0f, th->background, th->border);
+                             3.0f, th->background,
+                             is_prefab ? th->focus : th->border);
     panel_thumbnail(s, m, studio_ui_area(cx + 2.0f, y + 6.0f, 18.0f, 18.0f));
     const float lock_x = item.x + item.width - 48.0f;
     const float vis_x = item.x + item.width - 25.0f;

@@ -40,7 +40,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -203,13 +203,20 @@ enum {
   PREFAB_OVR_POS = 1 << 0,
   PREFAB_OVR_SCALE = 1 << 1,
   PREFAB_OVR_ASSET = 1 << 2,
-  PREFAB_OVR_NAME = 1 << 3
+  PREFAB_OVR_NAME = 1 << 3,
+  PREFAB_OVR_ROT = 1 << 4,
+  PREFAB_OVR_VISIBLE = 1 << 5,
+  PREFAB_OVR_PHYSICS = 1 << 6
 };
 
 typedef struct {
   char name[MT_SCENE_NODE_NAME_MAX];
   char asset[MT_SCENE_ASSET_PATH_MAX];
   MtVec2 scale;
+  float radians;
+  bool hidden;
+  bool has_physics;
+  StudioCollider physics;
   char child_prefab[MT_SCENE_ASSET_PATH_MAX];
 } StudioPrefab;
 
@@ -330,12 +337,16 @@ typedef enum {
   ASSET_SEARCH_CLEAR,
   SCENE_NEW,
   SCENE_NEXT,
+  SCENE_DUPLICATE,
+  SCENE_SET_START,
+  SCENE_DELETE,
   DUPLICATE_NODE,
   REBIND_ASSET,
   LOCK_NODE,
   PREFAB_SAVE,
   PREFAB_PLACE,
   PREFAB_SYNC,
+  PREFAB_APPLY,
   PREFAB_RESET,
   PREFAB_DETACH,
   SHELL_MENU,
@@ -397,7 +408,10 @@ typedef enum {
   PENDING_NEW_PROJECT = 3,
   PENDING_OPEN_PROJECT = 4,
   PENDING_NEW_SCENE = 5,
-  PENDING_SWITCH_SCENE = 6
+  PENDING_SWITCH_SCENE = 6,
+  PENDING_OPEN_SCENE = 7,
+  PENDING_DUPLICATE_SCENE = 8,
+  PENDING_DELETE_SCENE = 9
 } PendingAction;
 typedef struct {
   StudioRule items[STUDIO_RULES_MAX];
@@ -1118,7 +1132,20 @@ bool studio_prefab_load(StudioPrefab *pf, const char *path);
 bool studio_prefab_refs_save(const StudioPrefabRef *refs, int count,
                              const char *scene_path);
 int studio_prefab_refs_load(Studio *s, const char *scene_path);
+StudioPrefabRef *studio_prefab_ref_find(Studio *s, uint64_t node_id);
+const StudioPrefabRef *studio_prefab_ref_find_const(const Studio *s,
+                                                    uint64_t node_id);
+typedef void (*StudioPrefabDiagFn)(Studio *s, uint64_t node_id,
+                                   const char *message);
+int studio_prefab_sync_scene_diag(Studio *s, MtEditorScene *scene,
+                                  const StudioPrefabRef *refs, int ref_count,
+                                  StudioPrefabDiagFn on_diag);
+int studio_prefab_sync_scene(Studio *s, MtEditorScene *scene);
+bool studio_prefab_sync_from_file(Studio *s, MtEditorScene *scene,
+                                  const char *scene_path);
 int studio_prefab_sync(Studio *s);
+bool studio_prefab_instantiate(Studio *s, const char *rel_path,
+                               MtVec2 world_pos, uint64_t *out_node_id);
 bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
                          bool verify);
 bool studio_layers_save(const Studio *s, const char *scene_path);

@@ -52,4 +52,16 @@ MtResult mt_editor_project_create(MtProjectCreateSpec spec,
  */
 MtResult mt_editor_project_open(const char *directory, MtEditorProject *out);
 
+/**
+ * @brief Projedeki başlangıç sahnesini (main_scene) atomik olarak günceller.
+ * Geçersiz sahne yolu veya bozuk proje dosyasında mevcut dosyayı korur.
+ * @param directory Proje klasörü yolu (UTF-8, boş olamaz).
+ * @param main_scene Göreli sahne yolu (örn. "scenes/level2.mtscene").
+ * @param out İsteğe bağlı güncellenmiş proje üstverisi (NULL olabilir).
+ * @return MT_SUCCESS veya ilgili hata kodu.
+ */
+MtResult mt_editor_project_set_main_scene(const char *directory,
+                                          const char *main_scene,
+                                          MtEditorProject *out);
+
 #endif

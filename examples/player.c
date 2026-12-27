@@ -115,6 +115,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                           &s.studio_rule_count) == -1) {
       ok = false;
     } else {
+      (void)studio_prefab_sync_from_file(&s, &s.app.scene, scene_file);
       studio_tiles_sync(&s);
     }
   } else {

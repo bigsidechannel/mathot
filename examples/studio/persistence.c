@@ -631,40 +631,30 @@ bool studio_prefab_save(const StudioPrefab *pf, const char *path) {
   FILE *fp = fopen(tmp, "wb");
   if (!fp)
     return false;
+  const float rad = isfinite(pf->radians) ? pf->radians : 0.0f;
+  const bool has_extra_vis = pf->hidden;
   fprintf(fp,
           "mathot-prefab-v1\nname=%s\nasset=%s\nscale=%.4f %.4f\nchild=%s\n",
           pf->name, pf->asset, (double)pf->scale.x, (double)pf->scale.y,
           pf->child_prefab[0] ? pf->child_prefab : "-");
-  const bool ok =
-      fflush(fp) == 0 && fclose(fp) == 0 && SDL_RenamePath(tmp, path);
+  if (fabsf(rad) > 1e-6f)
+    fprintf(fp, "rot=%.6f\n", (double)rad);
+  if (has_extra_vis)
+    fprintf(fp, "vis=0\n");
+  if (pf->has_physics && pf->physics.shape != STUDIO_COLLIDER_NONE) {
+    const StudioCollider *c = &pf->physics;
+    fprintf(fp, "phys=%d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %u %u\n",
+            (int)c->shape, (int)c->body_type, c->is_trigger ? 1 : 0,
+            (double)c->offset.x, (double)c->offset.y, (double)c->size.x,
+            (double)c->size.y, (double)c->radius, (double)c->gravity_scale,
+            (double)c->friction, (double)c->restitution, (unsigned)c->layer,
+            (unsigned)c->mask);
+  }
+  const bool ok = !ferror(fp) && fflush(fp) == 0 && fclose(fp) == 0 &&
+                  SDL_RenamePath(tmp, path);
   if (!ok)
     (void)remove(tmp);
   return ok;
-}
-
-bool studio_prefab_load(StudioPrefab *pf, const char *path) {
-  if (!pf || !path || !path[0])
-    return false;
-  FILE *fp = fopen(path, "rb");
-  if (!fp)
-    return false;
-  StudioPrefab tmp = {0};
-  char hdr[32] = {0}, child[MT_SCENE_ASSET_PATH_MAX] = {0};
-  const bool ok = fscanf(fp,
-                         "%31s\nname=%95[^\n]\nasset=%255[^\n]\nscale=%f %f\n"
-                         "child=%255[^\n]\n",
-                         hdr, tmp.name, tmp.asset, &tmp.scale.x, &tmp.scale.y,
-                         child) == 6 &&
-                  SDL_strcmp(hdr, "mathot-prefab-v1") == 0 &&
-                  isfinite(tmp.scale.x) && isfinite(tmp.scale.y) &&
-                  tmp.scale.x > 0.0f && tmp.scale.y > 0.0f;
-  fclose(fp);
-  if (!ok)
-    return false;
-  if (SDL_strcmp(child, "-") != 0)
-    SDL_strlcpy(tmp.child_prefab, child, sizeof(tmp.child_prefab));
-  *pf = tmp;
-  return true;
 }
 
 bool studio_prefab_refs_save(const StudioPrefabRef *refs, int count,
@@ -736,30 +726,8 @@ fail:
   return -1;
 }
 
-static bool prefab_has_cycle(const char *proj_dir, const char *start_rel) {
-  char visited[16][MT_SCENE_ASSET_PATH_MAX];
-  int vcount = 0;
-  char cur[MT_SCENE_ASSET_PATH_MAX];
-  SDL_strlcpy(cur, start_rel, sizeof(cur));
-  while (cur[0] && vcount < 16) {
-    for (int i = 0; i < vcount; ++i)
-      if (SDL_strcmp(visited[i], cur) == 0)
-        return true;
-    SDL_strlcpy(visited[vcount++], cur, sizeof(visited[0]));
-    char full[1100];
-    if (SDL_snprintf(full, sizeof(full), "%s/%s", proj_dir, cur) >=
-        (int)sizeof(full))
-      return false;
-    StudioPrefab pf = {0};
-    if (!studio_prefab_load(&pf, full))
-      return false;
-    SDL_strlcpy(cur, pf.child_prefab, sizeof(cur));
-  }
-  return false;
-}
-
 static void add_prefab_diag(Studio *s, uint64_t nid, const char *msg) {
-  if (s->edit->diag_count < DIAG_MAX) {
+  if (s && s->edit && s->edit->diag_count < DIAG_MAX) {
     s->edit->diags[s->edit->diag_count].node_id = nid;
     SDL_strlcpy(s->edit->diags[s->edit->diag_count].message, msg,
                 sizeof(s->edit->diags[0].message));
@@ -770,41 +738,73 @@ static void add_prefab_diag(Studio *s, uint64_t nid, const char *msg) {
 int studio_prefab_sync(Studio *s) {
   if (!s || !s->has_project)
     return 0;
-  int errors = 0;
-  for (int r = 0; r < s->prefab_ref_count; ++r) {
-    const StudioPrefabRef *ref = &s->prefab_refs[r];
-    char full[1100];
-    if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
-                     ref->prefab_path) >= (int)sizeof(full))
-      continue;
-    StudioPrefab pf = {0};
-    if (!studio_prefab_load(&pf, full)) {
-      char msg[128];
-      SDL_snprintf(msg, sizeof(msg), "Broken prefab: %s", ref->prefab_path);
-      add_prefab_diag(s, ref->node_id, msg);
-      ++errors;
-      continue;
-    }
-    if (prefab_has_cycle(s->project_dir, ref->prefab_path)) {
-      char msg[128];
-      SDL_snprintf(msg, sizeof(msg), "Prefab cycle: %s", ref->prefab_path);
-      add_prefab_diag(s, ref->node_id, msg);
-      ++errors;
-      continue;
-    }
-    for (size_t i = 0; i < s->app.scene.count; ++i) {
-      MtEditorNode *n = &s->app.scene.nodes[i];
-      if (n->id != ref->node_id)
-        continue;
-      if (!(ref->override_mask & PREFAB_OVR_NAME))
-        SDL_strlcpy(n->name, pf.name, sizeof(n->name));
-      if (!(ref->override_mask & PREFAB_OVR_ASSET))
-        SDL_strlcpy(n->asset, pf.asset, sizeof(n->asset));
-      if (!(ref->override_mask & PREFAB_OVR_SCALE))
-        n->transform.scale = pf.scale;
+  return studio_prefab_sync_scene_diag(s, &s->app.scene, s->prefab_refs,
+                                       s->prefab_ref_count, add_prefab_diag);
+}
+
+static bool instantiate_chain(Studio *s, const char *rel_path, MtVec2 world_pos,
+                              uint64_t parent_id,
+                              char visited[16][MT_SCENE_ASSET_PATH_MAX],
+                              int depth, uint64_t *out_node_id) {
+  if (!s || !rel_path || !rel_path[0] || depth >= 16)
+    return false;
+  for (int i = 0; i < depth; ++i)
+    if (SDL_strcmp(visited[i], rel_path) == 0)
+      return false;
+  SDL_strlcpy(visited[depth], rel_path, MT_SCENE_ASSET_PATH_MAX);
+  char full[1200];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir, rel_path) >=
+      (int)sizeof(full))
+    return false;
+  StudioPrefab pf = {0};
+  if (!studio_prefab_load(&pf, full))
+    return false;
+  if (!studio_reserve_prefabs(s, (size_t)s->prefab_ref_count + 1))
+    return false;
+  MtEditorNode node = {.id = s->app.next_id,
+                       .parent_id = parent_id,
+                       .visible = !pf.hidden,
+                       .transform = {.translation = world_pos,
+                                     .radians = pf.radians,
+                                     .scale = pf.scale}};
+  SDL_strlcpy(node.name, pf.name, sizeof(node.name));
+  SDL_strlcpy(node.asset, pf.asset, sizeof(node.asset));
+  if (mt_editor_scene_add(&s->app.scene, node) != MT_SUCCESS)
+    return false;
+  ++s->app.next_id;
+  if (pf.has_physics && pf.physics.shape != STUDIO_COLLIDER_NONE) {
+    StudioCollider *col = studio_physics_bank_get_or_add(
+        &s->physics_bank, node.id, node.transform.scale);
+    if (col) {
+      *col = pf.physics;
+      col->node_id = node.id;
     }
   }
-  return errors;
+  StudioPrefabRef *ref = &s->prefab_refs[s->prefab_ref_count++];
+  ref->node_id = node.id;
+  ref->override_mask = 0;
+  SDL_strlcpy(ref->prefab_path, rel_path, sizeof(ref->prefab_path));
+  if (out_node_id)
+    *out_node_id = node.id;
+  if (pf.child_prefab[0]) {
+    const MtVec2 child_pos = {world_pos.x, world_pos.y};
+    if (!instantiate_chain(s, pf.child_prefab, child_pos, node.id, visited,
+                           depth + 1, NULL)) {
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Prefab cycle: %s", pf.child_prefab);
+      add_prefab_diag(s, node.id, msg);
+    }
+  }
+  return true;
+}
+
+bool studio_prefab_instantiate(Studio *s, const char *rel_path,
+                               MtVec2 world_pos, uint64_t *out_node_id) {
+  if (!s || !s->has_project || !s->project_dir[0] || !rel_path || !rel_path[0])
+    return false;
+  char visited[16][MT_SCENE_ASSET_PATH_MAX];
+  SDL_memset(visited, 0, sizeof(visited));
+  return instantiate_chain(s, rel_path, world_pos, 0U, visited, 0, out_node_id);
 }
 
 bool studio_layers_save(const Studio *s, const char *scene_path) {

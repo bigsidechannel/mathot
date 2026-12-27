@@ -484,3 +484,76 @@ MtResult mt_editor_project_open(const char *directory, MtEditorProject *out) {
   *out = parsed;
   return MT_SUCCESS;
 }
+
+static bool scene_rel_valid(const char *s) {
+  if (s == NULL || s[0] == '\0')
+    return false;
+  const size_t len = strlen(s);
+  if (len <= 15 || len >= MT_PROJECT_SCENE_MAX)
+    return false;
+  if (memcmp(s, "scenes/", 7) != 0)
+    return false;
+  if (memcmp(s + len - 8, ".mtscene", 8) != 0)
+    return false;
+  for (size_t i = 0; i < len; ++i) {
+    const unsigned char c = (unsigned char)s[i];
+    if (c < 32 || c == '\\' || c == ':')
+      return false;
+    if (c == '.' && i + 1 < len && s[i + 1] == '.')
+      return false;
+  }
+  return true;
+}
+
+MtResult mt_editor_project_set_main_scene(const char *directory,
+                                          const char *main_scene,
+                                          MtEditorProject *out) {
+  if (directory == NULL || directory[0] == '\0' ||
+      !scene_rel_valid(main_scene)) {
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "editor",
+                   "project_set_main_scene",
+                   "Gecersiz proje klasoru veya sahne yolu");
+  }
+  MtEditorProject proj = {0};
+  const MtResult open_res = mt_editor_project_open(directory, &proj);
+  if (open_res != MT_SUCCESS)
+    return open_res;
+  if (!copy_bounded(proj.main_scene, sizeof(proj.main_scene), main_scene,
+                    strlen(main_scene))) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  char *proj_file = join_path(directory, "project.mtproj");
+  char *tmp_file = join_path(directory, "project.mtproj.tmp");
+  if (proj_file == NULL || tmp_file == NULL) {
+    free(proj_file);
+    free(tmp_file);
+    return MT_ERROR_OUT_OF_MEMORY;
+  }
+  MtResult res = write_project_file(tmp_file, &proj);
+  if (res == MT_SUCCESS) {
+#ifdef _WIN32
+    wchar_t *wtmp = utf8_to_wide(tmp_file);
+    wchar_t *wdst = utf8_to_wide(proj_file);
+    const bool moved = wtmp != NULL && wdst != NULL &&
+                       MoveFileExW(wtmp, wdst, MOVEFILE_REPLACE_EXISTING) != 0;
+    if (!moved && wtmp != NULL)
+      (void)DeleteFileW(wtmp);
+    free(wtmp);
+    free(wdst);
+    if (!moved)
+      res = MT_ERROR_IO;
+#else
+    if (rename(tmp_file, proj_file) != 0) {
+      (void)remove(tmp_file);
+      res = MT_ERROR_IO;
+    }
+#endif
+  } else {
+    (void)remove(tmp_file);
+  }
+  free(proj_file);
+  free(tmp_file);
+  if (res == MT_SUCCESS && out != NULL)
+    *out = proj;
+  return res;
+}

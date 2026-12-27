@@ -108,6 +108,9 @@ void editor_activate(Studio *s, Hit h) {
   case PREFAB_SYNC:
     editor_sync_prefabs_cmd(s);
     break;
+  case PREFAB_APPLY:
+    editor_apply_prefab_cmd(s);
+    break;
   case PREFAB_RESET:
     editor_reset_prefab_cmd(s);
     break;
@@ -862,6 +865,15 @@ void editor_activate(Studio *s, Hit h) {
   case SCENE_NEXT:
     editor_request_guard(s, PENDING_SWITCH_SCENE, NULL, NULL);
     break;
+  case SCENE_DUPLICATE:
+    editor_request_guard(s, PENDING_DUPLICATE_SCENE, NULL, NULL);
+    break;
+  case SCENE_SET_START:
+    (void)editor_set_start_scene(s, NULL);
+    break;
+  case SCENE_DELETE:
+    editor_request_guard(s, PENDING_DELETE_SCENE, NULL, NULL);
+    break;
   case DUPLICATE_NODE:
     editor_duplicate_selected(s);
     break;
@@ -963,6 +975,7 @@ void editor_activate(Studio *s, Hit h) {
       MtEditorNode *sel = editor_selection(s);
       if (i == STUDIO_COLLIDER_NONE) {
         if (studio_physics_bank_remove(&s->physics_bank, sel->id)) {
+          editor_mark_prefab_override(s, sel->id, PREFAB_OVR_PHYSICS);
           editor_record(s);
           studio_status(s, "Collider removed.");
         }
@@ -972,6 +985,7 @@ void editor_activate(Studio *s, Hit h) {
         if (c) {
           c->shape = (StudioColliderShape)i;
           s->show_colliders = true;
+          editor_mark_prefab_override(s, sel->id, PREFAB_OVR_PHYSICS);
           editor_record(s);
           studio_status(s, i == STUDIO_COLLIDER_BOX
                                ? "Box collider enabled."
@@ -987,6 +1001,8 @@ void editor_activate(Studio *s, Hit h) {
           studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
       if (c) {
         c->body_type = (StudioBodyType)i;
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
         editor_record(s);
         studio_status(s, i == STUDIO_BODY_STATIC    ? "Body set to Static."
                          : i == STUDIO_BODY_DYNAMIC ? "Body set to Dynamic."
@@ -1000,6 +1016,8 @@ void editor_activate(Studio *s, Hit h) {
           studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
       if (c) {
         c->is_trigger = !c->is_trigger;
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
         editor_record(s);
         studio_status(s, c->is_trigger ? "Collider set to Trigger."
                                        : "Collider set to Solid.");
@@ -1020,6 +1038,8 @@ void editor_activate(Studio *s, Hit h) {
         }
         const int next = (cur + 1) % 4;
         c->layer = 1U << next;
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
         editor_record(s);
         char msg[48];
         SDL_snprintf(msg, sizeof(msg), "Collision layer set to %d.", next + 1);
@@ -1042,6 +1062,8 @@ void editor_activate(Studio *s, Hit h) {
           c->mask = 8U;
         else
           c->mask = 0xFFFFU;
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
         editor_record(s);
         studio_status(s, (c->mask & 0xFU) == 0xFU
                              ? "Collision mask set to All."

@@ -8,6 +8,15 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+**27 Aralık 2026.** Prefab ve çoklu sahne sistemi (5/8) aşaması tamamlandı:
+genişletilmiş `mathot-prefab-v1` (rotasyon, görünürlük, `StudioCollider` fizik
+verisi, `child_prefab` hiyerarşisi ve gelecek sürüm `v2+` reddi), örnekten
+kaynağa uygulama (`PREFAB_APPLY`) ile otomatik sahne eşitleme, Outliner prefab
+vurgusu, fizik/dönüş/görünürlük override takibi, atomik başlangıç sahnesi
+güncellemesi (`mt_editor_project_set_main_scene`), sahne çoğaltma/silme/doğrudan
+açma ve `mathot-player` + çalışma zamanı sahne geçişi prefab eşliği
+(`STUDIO_PREFAB_MULTISCENE_OK`, `PLAYER_EDITOR_SYMS=0`).
+
 **27 Aralık 2026.** Görsel collider ve fizik editörü aşaması tamamlandı:
 dinamik kapasiteli `StudioPhysicsBank` (kutu/daire collider, Static/Dynamic/Kinematic
 gövde, Trigger, katman/maske, ofset, yerçekimi, sürtünme ve sekme), atomik `.physics`

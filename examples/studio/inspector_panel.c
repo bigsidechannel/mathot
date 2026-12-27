@@ -555,12 +555,16 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           ry += 29.0f;
           if (is_prefab_inst &&
               insp_fits(ry, 24.0f, content_top, content_bottom)) {
-            const float lw = floorf((iw - 4.0f) * 0.63f);
-            studio_ui_button(s, studio_ui_area(ix, ry, lw, 24.0f), PREFAB_RESET,
-                             0, -1, "Reset Prefab", false);
-            studio_ui_button(
-                s, studio_ui_area(ix + lw + 4.0f, ry, iw - lw - 4.0f, 24.0f),
-                PREFAB_DETACH, 0, -1, "Detach", false);
+            const float b1 = floorf((iw - 8.0f) * 0.34f);
+            const float b2 = floorf((iw - 8.0f) * 0.33f);
+            const float b3 = iw - 8.0f - b1 - b2;
+            studio_ui_button(s, studio_ui_area(ix, ry, b1, 24.0f), PREFAB_APPLY,
+                             0, -1, "Apply", false);
+            studio_ui_button(s, studio_ui_area(ix + b1 + 4.0f, ry, b2, 24.0f),
+                             PREFAB_RESET, 0, -1, "Reset", false);
+            studio_ui_button(s,
+                             studio_ui_area(ix + b1 + b2 + 8.0f, ry, b3, 24.0f),
+                             PREFAB_DETACH, 0, -1, "Detach", false);
           }
         }
       }

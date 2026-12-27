@@ -424,7 +424,8 @@ void editor_finish_edit(Studio *s, bool commit) {
           value *= 0.017453293f;
         *editor_property(n, s->edit_field) = value;
         if (s->edit_field == 2 || s->edit_field == 3)
-          editor_mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
+          editor_mark_prefab_override(s, n->id,
+                                      PREFAB_OVR_SCALE | PREFAB_OVR_ROT);
         editor_record(s);
         studio_status(s, "Property updated.");
       }
@@ -853,6 +854,7 @@ void editor_toggle_selected_visible(Studio *s) {
   if (!n)
     return;
   n->visible = !n->visible;
+  editor_mark_prefab_override(s, n->id, PREFAB_OVR_VISIBLE);
   editor_record(s);
   studio_status(s, n->visible ? "Object shown." : "Object hidden.");
 }
@@ -870,6 +872,7 @@ void editor_rotate_selected_step(Studio *s, float deg) {
     return;
   }
   n->transform.radians += deg * (3.14159265f / 180.0f);
+  editor_mark_prefab_override(s, n->id, PREFAB_OVR_ROT);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
   char msg[96];
   SDL_snprintf(msg, sizeof(msg), "Object rotated (%.0f°).",
@@ -1387,9 +1390,18 @@ void editor_save_selected_prefab(Studio *s) {
       SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir, rel) >=
           (int)sizeof(full))
     return;
-  StudioPrefab pf = {.scale = n->transform.scale};
+  StudioPrefab pf = {.scale = n->transform.scale,
+                     .radians = n->transform.radians,
+                     .hidden = !n->visible};
   SDL_strlcpy(pf.name, n->name, sizeof(pf.name));
   SDL_strlcpy(pf.asset, n->asset, sizeof(pf.asset));
+  const StudioCollider *col =
+      studio_physics_bank_find_const(&s->physics_bank, n->id);
+  if (col && col->shape != STUDIO_COLLIDER_NONE) {
+    pf.has_physics = true;
+    pf.physics = *col;
+    pf.physics.node_id = 0U;
+  }
   if (!studio_prefab_save(&pf, full)) {
     studio_status(s, "Failed to save prefab.");
     return;
@@ -1410,43 +1422,75 @@ void editor_place_last_prefab(Studio *s) {
     studio_status(s, "Save an object as a Prefab first.");
     return;
   }
-  char full[1200];
-  if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
-                   s->edit->last_prefab_path) >= (int)sizeof(full))
-    return;
-  StudioPrefab pf = {0};
-  if (!studio_prefab_load(&pf, full)) {
-    studio_status(s, "Failed to read prefab file.");
-    return;
-  }
-  if (!studio_reserve_prefabs(s, (size_t)s->prefab_ref_count + 1)) {
-    studio_status(s, "Not enough memory for prefab.");
-    return;
-  }
-  MtEditorNode node = {
-      .id = s->app.next_id,
-      .parent_id = 0,
-      .visible = true,
-      .transform = {.translation = {0.5f, 0.0f}, .scale = pf.scale}};
-  SDL_strlcpy(node.name, pf.name, sizeof(node.name));
-  SDL_strlcpy(node.asset, pf.asset, sizeof(node.asset));
-  if (mt_editor_scene_add(&s->app.scene, node) != MT_SUCCESS) {
+  uint64_t root_id = 0U;
+  if (!studio_prefab_instantiate(s, s->edit->last_prefab_path,
+                                 (MtVec2){0.5f, 0.0f}, &root_id)) {
     studio_status(s, "Failed to place prefab object.");
     return;
   }
-  ++s->app.next_id;
-  s->app.selected = s->app.scene.count - 1;
-  studio_sel_clear(s);
-  {
-    StudioPrefabRef *ref = &s->prefab_refs[s->prefab_ref_count++];
-    ref->node_id = node.id;
-    ref->override_mask = 0;
-    SDL_strlcpy(ref->prefab_path, s->edit->last_prefab_path,
-                sizeof(ref->prefab_path));
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    if (s->app.scene.nodes[i].id == root_id) {
+      s->app.selected = i;
+      break;
+    }
   }
+  studio_sel_clear(s);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  const MtEditorNode *placed = editor_selection(s);
   char msg[160];
-  SDL_snprintf(msg, sizeof(msg), "Prefab placed: %s", pf.name);
+  SDL_snprintf(msg, sizeof(msg), "Prefab placed: %s",
+               placed ? placed->name : s->edit->last_prefab_path);
+  studio_status(s, msg);
+}
+
+void editor_apply_prefab_cmd(Studio *s) {
+  if (s->app.playing) {
+    studio_status(s, "Cannot apply prefab while playing.");
+    return;
+  }
+  if (!s->has_project || !s->project_dir[0])
+    return;
+  const MtEditorNode *n = editor_selection(s);
+  if (!n)
+    return;
+  StudioPrefabRef *ref = studio_prefab_ref_find(s, n->id);
+  if (!ref) {
+    studio_status(s, "Selected object is not linked to a Prefab.");
+    return;
+  }
+  char full[1200];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
+                   ref->prefab_path) >= (int)sizeof(full))
+    return;
+  StudioPrefab existing = {0};
+  const bool had_existing = studio_prefab_load(&existing, full);
+  StudioPrefab pf = {.scale = n->transform.scale,
+                     .radians = n->transform.radians,
+                     .hidden = !n->visible};
+  SDL_strlcpy(pf.name, n->name, sizeof(pf.name));
+  SDL_strlcpy(pf.asset, n->asset, sizeof(pf.asset));
+  if (had_existing && existing.child_prefab[0])
+    SDL_strlcpy(pf.child_prefab, existing.child_prefab,
+                sizeof(pf.child_prefab));
+  const StudioCollider *col =
+      studio_physics_bank_find_const(&s->physics_bank, n->id);
+  if (col && col->shape != STUDIO_COLLIDER_NONE) {
+    pf.has_physics = true;
+    pf.physics = *col;
+    pf.physics.node_id = 0U;
+  }
+  if (!studio_prefab_save(&pf, full)) {
+    studio_status(s, "Failed to update source prefab.");
+    return;
+  }
+  ref->override_mask = 0;
+  SDL_strlcpy(s->edit->last_prefab_path, ref->prefab_path,
+              sizeof(s->edit->last_prefab_path));
+  (void)studio_prefab_sync(s);
+  editor_record(s);
+  char msg[192];
+  SDL_snprintf(msg, sizeof(msg), "Prefab updated and synced: %s",
+               ref->prefab_path);
   studio_status(s, msg);
 }
 
@@ -1522,6 +1566,18 @@ void editor_reset_prefab_cmd(Studio *s) {
   SDL_strlcpy(n->name, pf.name, sizeof(n->name));
   SDL_strlcpy(n->asset, pf.asset, sizeof(n->asset));
   n->transform.scale = pf.scale;
+  n->transform.radians = pf.radians;
+  n->visible = !pf.hidden;
+  if (pf.has_physics && pf.physics.shape != STUDIO_COLLIDER_NONE) {
+    StudioCollider *col = studio_physics_bank_get_or_add(
+        &s->physics_bank, n->id, n->transform.scale);
+    if (col) {
+      *col = pf.physics;
+      col->node_id = n->id;
+    }
+  } else {
+    studio_physics_bank_remove(&s->physics_bank, n->id);
+  }
   ref->override_mask = 0;
   editor_record(s);
   studio_status(s, "Object reset to source Prefab values.");

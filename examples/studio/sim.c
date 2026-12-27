@@ -1145,6 +1145,291 @@ static bool resolve_runtime_scene_path(const Studio *s, const char *payload,
   return false;
 }
 
+static bool prefab_physics_valid(const StudioCollider *c) {
+  if (!c)
+    return false;
+  if ((int)c->shape < STUDIO_COLLIDER_NONE ||
+      (int)c->shape > STUDIO_COLLIDER_CIRCLE)
+    return false;
+  if ((int)c->body_type < STUDIO_BODY_STATIC ||
+      (int)c->body_type > STUDIO_BODY_KINEMATIC)
+    return false;
+  if (!isfinite(c->offset.x) || !isfinite(c->offset.y) ||
+      !isfinite(c->size.x) || !isfinite(c->size.y) || !isfinite(c->radius) ||
+      !isfinite(c->gravity_scale) || !isfinite(c->friction) ||
+      !isfinite(c->restitution))
+    return false;
+  if (c->size.x <= 0.0f || c->size.y <= 0.0f || c->radius <= 0.0f)
+    return false;
+  if (c->friction < 0.0f || c->friction > 1.0f || c->restitution < 0.0f ||
+      c->restitution > 1.0f)
+    return false;
+  return true;
+}
+
+bool studio_prefab_load(StudioPrefab *pf, const char *path) {
+  if (!pf || !path || !path[0])
+    return false;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return false;
+  StudioPrefab tmp = {0};
+  tmp.hidden = false;
+  char line[512];
+  char child[MT_SCENE_ASSET_PATH_MAX] = {0};
+  bool ok = false;
+  if (!fgets(line, sizeof line, fp))
+    goto done;
+  line[strcspn(line, "\r\n")] = '\0';
+  if (SDL_strcmp(line, "mathot-prefab-v1") != 0)
+    goto done;
+  if (!fgets(line, sizeof line, fp) || strncmp(line, "name=", 5) != 0)
+    goto done;
+  line[strcspn(line, "\r\n")] = '\0';
+  if (line[5] == '\0' || SDL_strlen(line + 5) >= sizeof(tmp.name))
+    goto done;
+  SDL_strlcpy(tmp.name, line + 5, sizeof(tmp.name));
+
+  if (!fgets(line, sizeof line, fp) || strncmp(line, "asset=", 6) != 0)
+    goto done;
+  line[strcspn(line, "\r\n")] = '\0';
+  if (line[6] == '\0' || SDL_strlen(line + 6) >= sizeof(tmp.asset))
+    goto done;
+  SDL_strlcpy(tmp.asset, line + 6, sizeof(tmp.asset));
+
+  if (!fgets(line, sizeof line, fp) ||
+      sscanf(line, "scale=%f %f", &tmp.scale.x, &tmp.scale.y) != 2 ||
+      !isfinite(tmp.scale.x) || !isfinite(tmp.scale.y) || tmp.scale.x <= 0.0f ||
+      tmp.scale.y <= 0.0f)
+    goto done;
+
+  if (!fgets(line, sizeof line, fp) || strncmp(line, "child=", 6) != 0)
+    goto done;
+  line[strcspn(line, "\r\n")] = '\0';
+  if (line[6] == '\0' || SDL_strlen(line + 6) >= sizeof(child))
+    goto done;
+  SDL_strlcpy(child, line + 6, sizeof(child));
+
+  while (fgets(line, sizeof line, fp)) {
+    line[strcspn(line, "\r\n")] = '\0';
+    if (line[0] == '\0')
+      continue;
+    if (strncmp(line, "rot=", 4) == 0) {
+      float rad = 0.0f;
+      if (sscanf(line + 4, "%f", &rad) != 1 || !isfinite(rad))
+        goto done;
+      tmp.radians = rad;
+    } else if (strncmp(line, "vis=", 4) == 0) {
+      int vis = 1;
+      if (sscanf(line + 4, "%d", &vis) != 1 || (vis != 0 && vis != 1))
+        goto done;
+      tmp.hidden = vis == 0;
+    } else if (strncmp(line, "phys=", 5) == 0) {
+      int shape = 0, body = 0, trig = 0;
+      unsigned int layer = 1U, mask = 0xFFFFFFFFU;
+      StudioCollider col = {0};
+      if (sscanf(line + 5, "%d %d %d %f %f %f %f %f %f %f %f %u %u", &shape,
+                 &body, &trig, &col.offset.x, &col.offset.y, &col.size.x,
+                 &col.size.y, &col.radius, &col.gravity_scale, &col.friction,
+                 &col.restitution, &layer, &mask) != 13 ||
+          (trig != 0 && trig != 1))
+        goto done;
+      col.shape = (StudioColliderShape)shape;
+      col.body_type = (StudioBodyType)body;
+      col.is_trigger = trig != 0;
+      col.layer = layer;
+      col.mask = mask;
+      if (!prefab_physics_valid(&col))
+        goto done;
+      tmp.physics = col;
+      tmp.has_physics = col.shape != STUDIO_COLLIDER_NONE;
+    } else {
+      goto done;
+    }
+  }
+  if (ferror(fp))
+    goto done;
+  if (SDL_strcmp(child, "-") != 0)
+    SDL_strlcpy(tmp.child_prefab, child, sizeof(tmp.child_prefab));
+  *pf = tmp;
+  ok = true;
+done:
+  fclose(fp);
+  return ok;
+}
+
+StudioPrefabRef *studio_prefab_ref_find(Studio *s, uint64_t node_id) {
+  if (!s || node_id == 0U)
+    return NULL;
+  for (int i = 0; i < s->prefab_ref_count; ++i)
+    if (s->prefab_refs[i].node_id == node_id)
+      return &s->prefab_refs[i];
+  return NULL;
+}
+
+const StudioPrefabRef *studio_prefab_ref_find_const(const Studio *s,
+                                                    uint64_t node_id) {
+  if (!s || node_id == 0U)
+    return NULL;
+  for (int i = 0; i < s->prefab_ref_count; ++i)
+    if (s->prefab_refs[i].node_id == node_id)
+      return &s->prefab_refs[i];
+  return NULL;
+}
+
+static bool runtime_prefab_has_cycle(const char *proj_dir,
+                                     const char *start_rel) {
+  char visited[16][MT_SCENE_ASSET_PATH_MAX];
+  int vcount = 0;
+  char cur[MT_SCENE_ASSET_PATH_MAX];
+  SDL_strlcpy(cur, start_rel, sizeof(cur));
+  while (cur[0] && vcount < 16) {
+    for (int i = 0; i < vcount; ++i)
+      if (SDL_strcmp(visited[i], cur) == 0)
+        return true;
+    SDL_strlcpy(visited[vcount++], cur, sizeof(visited[0]));
+    char full[1100];
+    if (SDL_snprintf(full, sizeof(full), "%s/%s", proj_dir, cur) >=
+        (int)sizeof(full))
+      return false;
+    StudioPrefab pf = {0};
+    if (!studio_prefab_load(&pf, full))
+      return false;
+    SDL_strlcpy(cur, pf.child_prefab, sizeof(cur));
+  }
+  return false;
+}
+
+int studio_prefab_sync_scene_diag(Studio *s, MtEditorScene *scene,
+                                  const StudioPrefabRef *refs, int ref_count,
+                                  StudioPrefabDiagFn on_diag) {
+  if (!s || !scene || !s->has_project || !refs || ref_count <= 0)
+    return 0;
+  int errors = 0;
+  for (int r = 0; r < ref_count; ++r) {
+    const StudioPrefabRef *ref = &refs[r];
+    char full[1100];
+    if (SDL_snprintf(full, sizeof(full), "%s/%s", s->project_dir,
+                     ref->prefab_path) >= (int)sizeof(full))
+      continue;
+    StudioPrefab pf = {0};
+    if (!studio_prefab_load(&pf, full)) {
+      if (on_diag) {
+        char msg[128];
+        SDL_snprintf(msg, sizeof(msg), "Broken prefab: %s", ref->prefab_path);
+        on_diag(s, ref->node_id, msg);
+      }
+      ++errors;
+      continue;
+    }
+    if (runtime_prefab_has_cycle(s->project_dir, ref->prefab_path)) {
+      if (on_diag) {
+        char msg[128];
+        SDL_snprintf(msg, sizeof(msg), "Prefab cycle: %s", ref->prefab_path);
+        on_diag(s, ref->node_id, msg);
+      }
+      ++errors;
+      continue;
+    }
+    for (size_t i = 0; i < scene->count; ++i) {
+      MtEditorNode *n = &scene->nodes[i];
+      if (n->id != ref->node_id)
+        continue;
+      if (!(ref->override_mask & PREFAB_OVR_NAME))
+        SDL_strlcpy(n->name, pf.name, sizeof(n->name));
+      if (!(ref->override_mask & PREFAB_OVR_ASSET))
+        SDL_strlcpy(n->asset, pf.asset, sizeof(n->asset));
+      if (!(ref->override_mask & PREFAB_OVR_SCALE))
+        n->transform.scale = pf.scale;
+      if (!(ref->override_mask & PREFAB_OVR_ROT))
+        n->transform.radians = pf.radians;
+      if (!(ref->override_mask & PREFAB_OVR_VISIBLE))
+        n->visible = !pf.hidden;
+      if (!(ref->override_mask & PREFAB_OVR_PHYSICS)) {
+        if (pf.has_physics && pf.physics.shape != STUDIO_COLLIDER_NONE) {
+          StudioCollider *c = studio_physics_bank_get_or_add(
+              &s->physics_bank, n->id, n->transform.scale);
+          if (c) {
+            *c = pf.physics;
+            c->node_id = n->id;
+          }
+        } else {
+          studio_physics_bank_remove(&s->physics_bank, n->id);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+int studio_prefab_sync_scene(Studio *s, MtEditorScene *scene) {
+  if (!s)
+    return 0;
+  return studio_prefab_sync_scene_diag(s, scene, s->prefab_refs,
+                                       s->prefab_ref_count, NULL);
+}
+
+bool studio_prefab_sync_from_file(Studio *s, MtEditorScene *scene,
+                                  const char *scene_path) {
+  if (!s || !scene || !s->has_project || !scene_path || !scene_path[0])
+    return true;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof path, "%s.prefabs", scene_path) >=
+      (int)sizeof path)
+    return false;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return errno == ENOENT;
+  char line[512];
+  StudioPrefabRef *refs = NULL;
+  int count = 0;
+  size_t cap = 0;
+  if (!fgets(line, sizeof line, fp) ||
+      strcspn(line, "\r\n") != strlen("mathot-prefab-refs-v1") ||
+      strncmp(line, "mathot-prefab-refs-v1", strlen("mathot-prefab-refs-v1"))) {
+    fclose(fp);
+    return false;
+  }
+  while (fgets(line, sizeof line, fp)) {
+    unsigned long long nid = 0;
+    unsigned mask = 0;
+    char name[256];
+    int consumed = 0;
+    if (sscanf(line, "ref|%llu|%u|%255[^\r\n]%n", &nid, &mask, name,
+               &consumed) != 3 ||
+        !nid || line[consumed + strspn(line + consumed, "\r\n")] ||
+        strlen(name) >= sizeof refs[0].prefab_path) {
+      SDL_free(refs);
+      fclose(fp);
+      return false;
+    }
+    if ((size_t)count == cap) {
+      if (cap > INT_MAX / 2) {
+        SDL_free(refs);
+        fclose(fp);
+        return false;
+      }
+      cap = cap ? cap * 2 : 8;
+      StudioPrefabRef *next = SDL_realloc(refs, cap * sizeof *refs);
+      if (!next) {
+        SDL_free(refs);
+        fclose(fp);
+        return false;
+      }
+      refs = next;
+    }
+    refs[count] = (StudioPrefabRef){.node_id = nid, .override_mask = mask};
+    SDL_strlcpy(refs[count].prefab_path, name, sizeof refs[count].prefab_path);
+    ++count;
+  }
+  const bool io_err = ferror(fp) != 0;
+  fclose(fp);
+  if (!io_err && count > 0)
+    (void)studio_prefab_sync_scene_diag(s, scene, refs, count, NULL);
+  SDL_free(refs);
+  return !io_err;
+}
+
 static bool switch_runtime_scene(Studio *s, const char *payload) {
   char target[1024] = {0};
   if (!resolve_runtime_scene_path(s, payload, target, sizeof(target)))
@@ -1170,6 +1455,7 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   studio_physics_bank_clear(&s->physics_bank);
   if (studio_physics_bank_load(&s->physics_bank, target) < 0)
     studio_physics_bank_clear(&s->physics_bank);
+  (void)studio_prefab_sync_from_file(s, &s->app.preview.runtime, target);
   studio_physics_runtime_start(s);
   (void)studio_fx_load(&s->fx, target);
   if (studio_tiles_load(&s->tiles, target) == -1)

@@ -537,17 +537,170 @@ bool editor_create_project_scene(Studio *s) {
   return true;
 }
 
+bool editor_open_project_scene_index(Studio *s, int index) {
+  if (!s || !s->has_project || s->app.playing)
+    return false;
+  if (!studio_refresh_scenes(s) || index < 0 ||
+      index >= s->edit->project_scene_count)
+    return false;
+  char full[sizeof s->scene_path];
+  if (SDL_snprintf(full, sizeof(full), "%s/scenes/%s", s->project_dir,
+                   s->edit->scenes[index]) >= (int)sizeof full)
+    return false;
+  return open_project_scene(s, full);
+}
+
+bool editor_open_project_scene_name(Studio *s, const char *scene_name) {
+  if (!s || !s->has_project || s->app.playing || !scene_name || !scene_name[0])
+    return false;
+  const char *base = scene_name;
+  if (SDL_strncmp(base, "scenes/", 7) == 0)
+    base += 7;
+  if (!studio_refresh_scenes(s))
+    return false;
+  for (int i = 0; i < s->edit->project_scene_count; ++i) {
+    if (SDL_strcmp(s->edit->scenes[i], base) == 0)
+      return editor_open_project_scene_index(s, i);
+  }
+  return false;
+}
+
 bool editor_switch_next_scene(Studio *s) {
   if (!s || !s->has_project || s->app.playing)
     return false;
   if (!studio_refresh_scenes(s) || s->edit->project_scene_count < 2)
     return false;
   const int next = (s->edit->scene_index + 1) % s->edit->project_scene_count;
-  char full[sizeof s->scene_path];
-  if (SDL_snprintf(full, sizeof(full), "%s/scenes/%s", s->project_dir,
-                   s->edit->scenes[next]) >= (int)sizeof full)
+  return editor_open_project_scene_index(s, next);
+}
+
+static void remove_scene_with_sidecars(const char *scene_path) {
+  static const char *const kExts[] = {"",         ".tiles",  ".rules",
+                                      ".physics", ".layers", ".prefabs",
+                                      ".anim",    ".fx",     ".autosave"};
+  for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
+    char p[1100];
+    if (SDL_snprintf(p, sizeof p, "%s%s", scene_path, kExts[i]) < (int)sizeof p)
+      (void)SDL_RemovePath(p);
+  }
+}
+
+bool editor_duplicate_project_scene(Studio *s) {
+  if (!s || !s->has_project || s->app.playing || !s->scene_path[0])
     return false;
-  return open_project_scene(s, full);
+  char candidate[sizeof s->scene_path];
+  bool found = false;
+  for (int n = 2; n < INT_MAX; ++n) {
+    const int length =
+        SDL_snprintf(candidate, sizeof(candidate), "%s/scenes/scene%d.mtscene",
+                     s->project_dir, n);
+    if (length < 0 || length >= (int)sizeof candidate)
+      break;
+    if (!SDL_GetPathInfo(candidate, NULL)) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    studio_status(s, "Could not generate a duplicate scene name.");
+    return false;
+  }
+  if (studio_save_bundle(s, candidate) != STUDIO_SAVE_OK) {
+    remove_scene_with_sidecars(candidate);
+    studio_status(s, "Failed to duplicate scene. Existing work kept.");
+    return false;
+  }
+  if (!open_project_scene(s, candidate)) {
+    studio_status(s, "Failed to open duplicated scene.");
+    return false;
+  }
+  studio_status(s, "Scene duplicated.");
+  return true;
+}
+
+bool editor_set_start_scene(Studio *s, const char *scene_name) {
+  if (!s || !s->has_project || !s->project_dir[0] || s->app.playing)
+    return false;
+  char rel[MT_PROJECT_SCENE_MAX];
+  if (scene_name && scene_name[0]) {
+    if (SDL_strncmp(scene_name, "scenes/", 7) == 0) {
+      if (SDL_strlcpy(rel, scene_name, sizeof rel) >= sizeof rel)
+        return false;
+    } else if (SDL_snprintf(rel, sizeof rel, "scenes/%s", scene_name) >=
+               (int)sizeof rel) {
+      return false;
+    }
+  } else {
+    const char *cur = SDL_strrchr(s->scene_path, '/');
+    cur = cur ? cur + 1 : s->scene_path;
+    if (!cur[0] ||
+        SDL_snprintf(rel, sizeof rel, "scenes/%s", cur) >= (int)sizeof rel)
+      return false;
+  }
+  char full[1100];
+  if (SDL_snprintf(full, sizeof full, "%s/%s", s->project_dir, rel) >=
+          (int)sizeof full ||
+      !SDL_GetPathInfo(full, NULL)) {
+    studio_status(s, "Start scene file does not exist.");
+    return false;
+  }
+  MtEditorProject updated = {0};
+  if (mt_editor_project_set_main_scene(s->project_dir, rel, &updated) !=
+      MT_SUCCESS) {
+    studio_status(s, "Failed to update start scene in project.mtproj.");
+    return false;
+  }
+  s->project = updated;
+  char msg[160];
+  SDL_snprintf(msg, sizeof msg, "Start scene set to %s.", rel);
+  studio_status(s, msg);
+  return true;
+}
+
+bool editor_delete_project_scene(Studio *s, int index) {
+  if (!s || !s->has_project || s->app.playing)
+    return false;
+  if (!studio_refresh_scenes(s) || s->edit->project_scene_count < 2) {
+    studio_status(s, "Cannot delete the only scene in the project.");
+    return false;
+  }
+  if (index < 0)
+    index = s->edit->scene_index;
+  if (index < 0 || index >= s->edit->project_scene_count)
+    return false;
+  char target_name[MT_SCENE_ASSET_PATH_MAX];
+  SDL_strlcpy(target_name, s->edit->scenes[index], sizeof target_name);
+  char target_full[sizeof s->scene_path];
+  if (SDL_snprintf(target_full, sizeof target_full, "%s/scenes/%s",
+                   s->project_dir, target_name) >= (int)sizeof target_full)
+    return false;
+  const int fallback_idx = index == 0 ? 1 : 0;
+  char fallback_name[MT_SCENE_ASSET_PATH_MAX];
+  SDL_strlcpy(fallback_name, s->edit->scenes[fallback_idx],
+              sizeof fallback_name);
+  char target_rel[MT_PROJECT_SCENE_MAX];
+  SDL_snprintf(target_rel, sizeof target_rel, "scenes/%s", target_name);
+  const bool was_main = SDL_strcmp(s->project.main_scene, target_rel) == 0;
+  const bool was_current = index == s->edit->scene_index;
+  if (was_main) {
+    char fallback_rel[MT_PROJECT_SCENE_MAX];
+    SDL_snprintf(fallback_rel, sizeof fallback_rel, "scenes/%s", fallback_name);
+    MtEditorProject updated = {0};
+    if (mt_editor_project_set_main_scene(s->project_dir, fallback_rel,
+                                         &updated) != MT_SUCCESS) {
+      studio_status(s, "Failed to reassign start scene before delete.");
+      return false;
+    }
+    s->project = updated;
+  }
+  remove_scene_with_sidecars(target_full);
+  (void)studio_refresh_scenes(s);
+  if (was_current) {
+    if (!editor_open_project_scene_name(s, fallback_name))
+      return false;
+  }
+  studio_status(s, "Scene deleted.");
+  return true;
 }
 
 bool studio_open_project(Studio *s, const char *path) {
@@ -888,6 +1041,16 @@ void editor_execute_pending(Studio *s) {
     break;
   case PENDING_SWITCH_SCENE:
     (void)editor_switch_next_scene(s);
+    break;
+  case PENDING_OPEN_SCENE:
+    if (path[0])
+      (void)editor_open_project_scene_name(s, path);
+    break;
+  case PENDING_DUPLICATE_SCENE:
+    (void)editor_duplicate_project_scene(s);
+    break;
+  case PENDING_DELETE_SCENE:
+    (void)editor_delete_project_scene(s, -1);
     break;
   default:
     break;
