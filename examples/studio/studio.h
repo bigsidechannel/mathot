@@ -40,7 +40,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -103,18 +103,30 @@ typedef enum {
 
 /** @brief Nesne kimliğine bağlı 2D collider ve fizik özellikleri. */
 typedef struct {
-  uint64_t node_id;          /**< Bağlı olduğu sahne nesnesi kimliği. */
-  StudioColliderShape shape; /**< Çarpışma şekli (None/Box/Circle). */
-  StudioBodyType body_type;  /**< Fizik gövdesi türü. */
-  bool is_trigger;           /**< Yalnız tetikleyici (katı itme yok). */
-  MtVec2 offset;             /**< Nesne merkezine göre ofset (dünya birimi). */
-  MtVec2 size;               /**< Kutu genişlik ve yüksekliği (dünya birimi). */
-  float radius;              /**< Daire yarıçapı (dünya birimi). */
-  float gravity_scale;       /**< Yerçekimi çarpanı (varsayılan 1.0). */
-  float friction;            /**< Sürtünme katsayısı [0, 1]. */
-  float restitution;         /**< Sekme katsayısı [0, 1]. */
-  uint32_t layer;            /**< Çarpışma katmanı bit maskesi. */
-  uint32_t mask;             /**< Çarpışılacak katmanlar bit maskesi. */
+  /** Bağlı olduğu sahne nesnesi kimliği. */
+  uint64_t node_id;
+  /** Çarpışma şekli (None/Box/Circle). */
+  StudioColliderShape shape;
+  /** Fizik gövdesi türü. */
+  StudioBodyType body_type;
+  /** Yalnız tetikleyici (katı itme yok). */
+  bool is_trigger;
+  /** Nesne merkezine göre ofset (dünya birimi). */
+  MtVec2 offset;
+  /** Kutu genişlik ve yüksekliği (dünya birimi). */
+  MtVec2 size;
+  /** Daire yarıçapı (dünya birimi). */
+  float radius;
+  /** Yerçekimi çarpanı (varsayılan 1.0). */
+  float gravity_scale;
+  /** Sürtünme katsayısı [0, 1]. */
+  float friction;
+  /** Sekme katsayısı [0, 1]. */
+  float restitution;
+  /** Çarpışma katmanı bit maskesi. */
+  uint32_t layer;
+  /** Çarpışılacak katmanlar bit maskesi. */
+  uint32_t mask;
 } StudioCollider;
 
 /** @brief Sahnedeki tüm nesne collider ve fizik kayıtları. */
