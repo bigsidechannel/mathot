@@ -40,7 +40,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
