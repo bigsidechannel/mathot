@@ -9,7 +9,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = set("architecture c23 conduct documentation editor implement memory performance review testing ui-design verify vulkan".split())
 PANELS = {"panels", "inspector_panel", "hierarchy_panel", "drawer", "widgets", "view"}
-SHARED = {"theme", "draw", "world", "library", "atlas", "sim", "frame_metrics"}
+SHARED = {
+    "theme", "draw", "world", "library", "atlas", "sim", "frame_metrics",
+    "input_actions", "game_ui", "audio_mixer", "camera2d", "tile_phys_adv",
+    "particles_mat", "fsm_save", "nav_anim_adv", "hot_reload",
+    "asset_pipeline", "live_debug", "export_pak",
+}
 
 
 def read(path):
