@@ -1,0 +1,67 @@
+# Mathot 2D Motor Dalga Kuyruğu
+
+Bu belge [vizyon](VIZYON.md), [2D motor yol haritası](2D_MOTOR_YOL_HARITASI.md),
+[ana plan](MASTER_PLAN.md) ve [güncel devir](DURUM.md) temel alınarak
+otonom geliştirme paketlerini (`Dalga 1 -> 6`) ve insan/dış donanım
+gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
+
+## Durum İşaretleri
+
+- `[ ]` Planlandı
+- `[~]` Uygulanıyor
+- `[x]` Tamamlandı ve doğrulama kapısından geçti
+
+## Dalga 1 · Görsel Çizim, Kamera ve Efekt Stüdyosu
+
+| Paket | Durum | Kapsam | Commit | Kanıt |
+|---|---|---|---|---|
+| D1.1 | `[x]` | Vulkan 2D `MtRenderTarget`, `MT_BLEND_MULTIPLY`/`PREMULTIPLIED`, `MtPostProcess2` + özel SPIR-V | (bu commit) | debug 48/48, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
+| D1.2 | `[ ]` | Stüdyo/oyuncu gerçek GPU 2D ışık haritası (`MtRenderTarget`) ve GPU Post-Process (`Bloom`/`CRT`) | — | — |
+| D1.3 | `[ ]` | Etkileşimli sprite atlas ızgara dilimleyici ve tek-sayfa GPU UV alt-bölge çizimi (#76) | — | — |
+| D1.4 | `[ ]` | Görsel parçacık editörü canlı önizleme ve 2D kamera ölü bölge / paralaks düzenleme (#77) | — | — |
+
+## Dalga 2 · Dünya, Harita ve Oyun Fiziği
+
+| Paket | Durum | Kapsam | Commit | Kanıt |
+|---|---|---|---|---|
+| D2.1 | `[ ]` | Tilemap boyama stüdyosu: katmanlı fırça/silgi/doldurma, auto-tile, çarpışma ve A* ızgarası (#81) | — | — |
+| D2.2 | `[ ]` | Tam 2D fizik gövdeleri, trigger, CCD ve platformer/top-down denetçisi | — | — |
+| D2.3 | `[ ]` | Play kipinde canlı fizik hata çizimi (şekiller, temas noktaları, hız vektörleri) | — | — |
+
+## Dalga 3 · Animasyon, Ses Mikseri ve Oyun İçi UI
+
+| Paket | Durum | Kapsam | Commit | Kanıt |
+|---|---|---|---|---|
+| D3.1 | `[ ]` | Görsel keyframe zaman çizelgesi ve `mathot-player` milisaniye eşliği | — | — |
+| D3.2 | `[ ]` | Görsel ses mikseri, geçiş/döngü ve olay bağlantıları (#79) | — | — |
+| D3.3 | `[ ]` | Çapa tabanlı HUD/menü, `i18n` çoklu dil ve tuş yeniden atama editörü (#80) | — | — |
+
+## Dalga 4 · Gelişmiş Oyun Mantığı ve Canlı Betik Köprüsü
+
+| Paket | Durum | Kapsam | Commit | Kanıt |
+|---|---|---|---|---|
+| D4.1 | `[ ]` | Zengin kodsuz kural motoru: değişkenler, zamanlayıcılar, `MtFsm`, adım adım izleme (#78) | — | — |
+| D4.2 | `[ ]` | C23 + `script_vm` canlı hot-reload ve AI/pathfinding bileşeni bağlama | — | — |
+
+## Dalga 5 · Profesyonel Editör Üretkenliği ve Tanı
+
+| Paket | Durum | Kapsam | Commit | Kanıt |
+|---|---|---|---|---|
+| D5.1 | `[ ]` | Varlık kimliği, bağımlılık grafiği, eksik varlık tanısı ve tek tıkla onarım | — | — |
+| D5.2 | `[ ]` | Canlı Profiler (p50/p95, çizim çağrısı, bellek), hatadan nesneye gitme ve `MtReplayLog` hata tekrarı (#83) | — | — |
+| D5.3 | `[ ]` | Büyük sahne ölçeklenebilirliği: etiket/katman arama ve kilitler (#75) | — | — |
+
+## Dalga 6 · Çok Türlü Gerçek Oyun Kanıtı ve Teslim
+
+| Paket | Durum | Kapsam | Commit | Kanıt |
+|---|---|---|---|---|
+| D6.1 | `[ ]` | İkinci ve üçüncü tür kanıt oyunları (2D platformer, üstten görünüş aksiyon; motor deposu dışında) | — | — |
+| D6.2 | `[ ]` | Temiz Linux/Windows paket + C23 SDK ve eski kayıt geriye uyumluluk matrisi (#82) | — | — |
+
+## BLOCKED_HUMAN
+
+Otomatik testlerle kapatılamayan, gerçek insan katılımcı veya fiziksel
+donanım gerektiren maddeler aşağıda ayrı izlenir:
+
+- **[#96](https://github.com/bigsidechannel/mathot/issues/96) İlk kullanıcıyla iki sahneli oyun akışını ölç:** Temiz kurulumdan başlayarak gerçek dış katılımcıyla iki sahne oluşturma, kaydetme, yeniden açma ve taşınan paketi çalıştırma gözlemi.
+- **Fiziksel Windows GPU ve hoparlör doğrulaması:** Aynı Git commit'i üzerinde gerçek Windows makinesinde GPU çizimi ve hoparlör ses çıkışı doğrulaması.

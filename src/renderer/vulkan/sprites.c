@@ -56,14 +56,18 @@ static bool valid_uv(MtVec2 uv) {
          uv.y <= 1.0f;
 }
 
+static MtFrame *active_frame(MtRenderer *r) {
+  return r->active_target ? &r->target_frame : &r->queued;
+}
+
 MtResult mt_renderer_sprite_regions(MtRenderer *r, MtCamera2 camera,
                                     const MtSpriteRegion *regions,
                                     size_t count) {
+  MtFrame *frame = r ? active_frame(r) : NULL;
   if (!r || (!regions && count) || !valid_camera(camera) ||
-      count > UINT32_MAX - r->queued.count)
+      count > UINT32_MAX - frame->count)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "sprite_regions",
                       "Invalid camera, renderer or array");
-  MtFrame *frame = &r->queued;
   MtResult reserved = reserve_jobs(frame, count, "sprite_regions");
   if (reserved != MT_SUCCESS)
     return reserved;
@@ -81,7 +85,7 @@ MtResult mt_renderer_sprite_regions(MtRenderer *r, MtCamera2 camera,
     if ((reg.texture.id && !texture) || !valid_sprite(&sprite) ||
         !valid_uv(reg.uv_min) || !valid_uv(reg.uv_max) ||
         (reg.filter != MT_FILTER_LINEAR && reg.filter != MT_FILTER_NEAREST) ||
-        (reg.blend != MT_BLEND_ALPHA && reg.blend != MT_BLEND_ADDITIVE))
+        reg.blend < MT_BLEND_ALPHA || reg.blend > MT_BLEND_PREMULTIPLIED)
       return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "sprite_regions",
                         "Invalid texture, bounds, UV, filter or blend mode");
     frame->jobs[frame->count + i] =
@@ -91,7 +95,7 @@ MtResult mt_renderer_sprite_regions(MtRenderer *r, MtCamera2 camera,
                       .uv_min = reg.uv_min,
                       .uv_max = reg.uv_max,
                       .nearest = reg.filter == MT_FILTER_NEAREST,
-                      .additive = reg.blend == MT_BLEND_ADDITIVE};
+                      .blend = reg.blend};
   }
   for (size_t i = frame->count; i < total; ++i) {
     if (frame->jobs[i].texture)
@@ -103,11 +107,11 @@ MtResult mt_renderer_sprite_regions(MtRenderer *r, MtCamera2 camera,
 
 MtResult mt_renderer_sprites(MtRenderer *r, MtCamera2 camera,
                              const MtSprite *sprites, size_t count) {
+  MtFrame *frame = r ? active_frame(r) : NULL;
   if (!r || (!sprites && count) || !valid_camera(camera) ||
-      count > UINT32_MAX - r->queued.count)
+      count > UINT32_MAX - frame->count)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "sprites",
                       "Invalid camera, renderer or array");
-  MtFrame *frame = &r->queued;
   MtResult reserved = reserve_jobs(frame, count, "sprites");
   if (reserved != MT_SUCCESS)
     return reserved;
@@ -160,11 +164,11 @@ static bool line_to_sprite(const MtLine2 *line, MtSprite *out) {
 
 MtResult mt_renderer_lines(MtRenderer *r, MtCamera2 camera,
                            const MtLine2 *lines, size_t count) {
+  MtFrame *frame = r ? active_frame(r) : NULL;
   if (!r || (!lines && count) || !valid_camera(camera) ||
-      count > UINT32_MAX - r->queued.count)
+      count > UINT32_MAX - frame->count)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "lines",
                       "Invalid camera, renderer or array");
-  MtFrame *frame = &r->queued;
   MtResult reserved = reserve_jobs(frame, count, "lines");
   if (reserved != MT_SUCCESS)
     return reserved;
@@ -194,9 +198,9 @@ MtResult mt_renderer_polyline(MtRenderer *r, MtCamera2 camera,
   const size_t segments = polyline.closed && polyline.count >= 3
                               ? polyline.count
                               : polyline.count - 1;
-  if (segments > UINT32_MAX - r->queued.count)
+  MtFrame *frame = active_frame(r);
+  if (segments > UINT32_MAX - frame->count)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "polyline", "Queue overflow");
-  MtFrame *frame = &r->queued;
   MtResult reserved = reserve_jobs(frame, segments, "polyline");
   if (reserved != MT_SUCCESS)
     return reserved;
@@ -227,10 +231,10 @@ MtResult mt_renderer_curve(MtRenderer *r, MtCamera2 camera, MtCurve2 curve) {
       !isfinite(curve.thickness) || curve.thickness <= 0 ||
       !valid_color(curve.color) || !curve.segments ||
       curve.segments > MAX_SEGMENTS ||
-      curve.segments > UINT32_MAX - r->queued.count)
+      curve.segments > UINT32_MAX - active_frame(r)->count)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "curve",
                       "Invalid renderer, camera, curve or segment count");
-  MtFrame *frame = &r->queued;
+  MtFrame *frame = active_frame(r);
   MtResult reserved = reserve_jobs(frame, curve.segments, "curve");
   if (reserved != MT_SUCCESS)
     return reserved;
@@ -300,46 +304,48 @@ static Instance project(const MtSpriteJob *job, VkExtent2D extent) {
                     .v1 = job->uv_max.y};
 }
 
-static MtResult setup(MtRenderer *r) {
-  if (!r->sprite_layout) {
-    const VkSamplerCreateInfo sampler = {
-        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-        .magFilter = VK_FILTER_LINEAR,
-        .minFilter = VK_FILTER_LINEAR,
-        .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-        .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-        .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
-    MT_VK_TRY(vkCreateSampler(r->device, &sampler, NULL, &r->sampler));
-    const VkSamplerCreateInfo nearest_sampler = {
-        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-        .magFilter = VK_FILTER_NEAREST,
-        .minFilter = VK_FILTER_NEAREST,
-        .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-        .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-        .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
-    MT_VK_TRY(vkCreateSampler(r->device, &nearest_sampler, NULL,
-                              &r->nearest_sampler));
-    const VkDescriptorSetLayoutBinding binding = {
-        .binding = 0,
-        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-        .descriptorCount = 1,
-        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT};
-    const VkDescriptorSetLayoutCreateInfo descriptors = {
-        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-        .bindingCount = 1,
-        .pBindings = &binding};
-    MT_VK_TRY(vkCreateDescriptorSetLayout(r->device, &descriptors, NULL,
-                                          &r->descriptor_layout));
-    const VkPipelineLayoutCreateInfo layout = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-        .setLayoutCount = 1,
-        .pSetLayouts = &r->descriptor_layout};
-    MT_VK_TRY(
-        vkCreatePipelineLayout(r->device, &layout, NULL, &r->sprite_layout));
-  }
-  if (r->sprite_format == r->format && r->sprite_pipeline &&
-      r->sprite_additive_pipeline)
+MtResult mt_vk_ensure_sprite_layout(MtRenderer *r) {
+  if (r->sprite_layout)
     return MT_SUCCESS;
+  const VkSamplerCreateInfo sampler = {
+      .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+      .magFilter = VK_FILTER_LINEAR,
+      .minFilter = VK_FILTER_LINEAR,
+      .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+      .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+      .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
+  MT_VK_TRY(vkCreateSampler(r->device, &sampler, NULL, &r->sampler));
+  const VkSamplerCreateInfo nearest_sampler = {
+      .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+      .magFilter = VK_FILTER_NEAREST,
+      .minFilter = VK_FILTER_NEAREST,
+      .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+      .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+      .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
+  MT_VK_TRY(
+      vkCreateSampler(r->device, &nearest_sampler, NULL, &r->nearest_sampler));
+  const VkDescriptorSetLayoutBinding binding = {
+      .binding = 0,
+      .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+      .descriptorCount = 1,
+      .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT};
+  const VkDescriptorSetLayoutCreateInfo descriptors = {
+      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+      .bindingCount = 1,
+      .pBindings = &binding};
+  MT_VK_TRY(vkCreateDescriptorSetLayout(r->device, &descriptors, NULL,
+                                        &r->descriptor_layout));
+  const VkPipelineLayoutCreateInfo layout = {
+      .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+      .setLayoutCount = 1,
+      .pSetLayouts = &r->descriptor_layout};
+  MT_VK_TRY(
+      vkCreatePipelineLayout(r->device, &layout, NULL, &r->sprite_layout));
+  return MT_SUCCESS;
+}
+
+static MtResult build_sprite_pipelines(MtRenderer *r, VkFormat color_fmt,
+                                       bool no_depth, VkPipeline dst[4]) {
   const VkVertexInputBindingDescription binding = {
       .stride = sizeof(Instance), .inputRate = VK_VERTEX_INPUT_RATE_INSTANCE};
   const VkVertexInputAttributeDescription attributes[] = {
@@ -354,34 +360,47 @@ static MtResult setup(MtRenderer *r) {
       .pVertexBindingDescriptions = &binding,
       .vertexAttributeDescriptionCount = 5,
       .pVertexAttributeDescriptions = attributes};
-  const MtPipelineSpec spec = {.layout = r->sprite_layout,
-                               .input = &input,
-                               .vertex = {vertex, sizeof(vertex)},
-                               .fragment = {fragment, sizeof(fragment)},
-                               .blend = true,
-                               .additive = false};
-  VkPipeline next = VK_NULL_HANDLE;
-  MtResult result = mt_vk_pipeline(r, &spec, &next);
-  if (result != MT_SUCCESS)
-    return result;
-  const MtPipelineSpec add_spec = {.layout = r->sprite_layout,
-                                   .input = &input,
-                                   .vertex = {vertex, sizeof(vertex)},
-                                   .fragment = {fragment, sizeof(fragment)},
-                                   .blend = true,
-                                   .additive = true};
-  VkPipeline next_add = VK_NULL_HANDLE;
-  result = mt_vk_pipeline(r, &add_spec, &next_add);
-  if (result != MT_SUCCESS) {
-    vkDestroyPipeline(r->device, next, NULL);
-    return result;
+  VkPipeline built[4] = {VK_NULL_HANDLE};
+  for (int m = 0; m < 4; ++m) {
+    const MtPipelineSpec spec = {.layout = r->sprite_layout,
+                                 .input = &input,
+                                 .vertex = {vertex, sizeof(vertex)},
+                                 .fragment = {fragment, sizeof(fragment)},
+                                 .blend = true,
+                                 .blend_mode = (MtBlendMode)m,
+                                 .color_format = color_fmt,
+                                 .no_depth = no_depth};
+    MtResult result = mt_vk_pipeline(r, &spec, &built[m]);
+    if (result != MT_SUCCESS) {
+      for (int k = 0; k < m; ++k)
+        vkDestroyPipeline(r->device, built[k], NULL);
+      return result;
+    }
   }
-  vkDestroyPipeline(r->device, r->sprite_pipeline, NULL);
-  vkDestroyPipeline(r->device, r->sprite_additive_pipeline, NULL);
-  r->sprite_pipeline = next;
-  r->sprite_additive_pipeline = next_add;
-  r->sprite_format = r->format;
+  for (int m = 0; m < 4; ++m) {
+    vkDestroyPipeline(r->device, dst[m], NULL);
+    dst[m] = built[m];
+  }
   return MT_SUCCESS;
+}
+
+static MtResult setup(MtRenderer *r, bool offscreen) {
+  MtResult layout = mt_vk_ensure_sprite_layout(r);
+  if (layout != MT_SUCCESS)
+    return layout;
+  if (offscreen) {
+    if (r->rt_sprite_pipelines[0])
+      return MT_SUCCESS;
+    return build_sprite_pipelines(r, VK_FORMAT_R8G8B8A8_SRGB, true,
+                                  r->rt_sprite_pipelines);
+  }
+  if (r->sprite_format == r->format && r->sprite_pipelines[0])
+    return MT_SUCCESS;
+  MtResult built =
+      build_sprite_pipelines(r, r->format, false, r->sprite_pipelines);
+  if (built == MT_SUCCESS)
+    r->sprite_format = r->format;
+  return built;
 }
 
 static MtResult ensure_white_texture(MtRenderer *r) {
@@ -401,8 +420,11 @@ static MtResult ensure_white_texture(MtRenderer *r) {
   return MT_SUCCESS;
 }
 
-static MtResult ensure_descriptor_mode(MtRenderer *r, MtGpuTexture *tex,
-                                       bool nearest) {
+MtResult mt_vk_ensure_descriptor(MtRenderer *r, MtGpuTexture *tex,
+                                 bool nearest) {
+  MtResult layout = mt_vk_ensure_sprite_layout(r);
+  if (layout != MT_SUCCESS)
+    return layout;
   VkDescriptorSet *slot = nearest ? &tex->descriptor_nearest : &tex->descriptor;
   MtDescriptorChunk **chunk_slot =
       nearest ? &tex->descriptor_nearest_chunk : &tex->descriptor_chunk;
@@ -484,8 +506,7 @@ void mt_vk_release_descriptor(MtRenderer *r, MtGpuTexture *item) {
   }
 }
 
-static MtResult bind_textures(MtRenderer *r) {
-  MtFrame *frame = &r->queued;
+static MtResult bind_frame_textures(MtRenderer *r, MtFrame *frame) {
   for (uint32_t i = 0; i < frame->count; ++i) {
     MtSpriteJob *job = &frame->jobs[i];
     MtGpuTexture *tex = job->texture;
@@ -501,7 +522,7 @@ static MtResult bind_textures(MtRenderer *r) {
     VkDescriptorSet *slot =
         nearest ? &tex->descriptor_nearest : &tex->descriptor;
     if (!*slot) {
-      MtResult bound = ensure_descriptor_mode(r, tex, nearest);
+      MtResult bound = mt_vk_ensure_descriptor(r, tex, nearest);
       if (bound != MT_SUCCESS)
         return bound;
     }
@@ -510,14 +531,14 @@ static MtResult bind_textures(MtRenderer *r) {
   return MT_SUCCESS;
 }
 
-MtResult mt_vk_prepare_sprites(MtRenderer *r) {
-  MtFrame *frame = &r->queued;
+MtResult mt_vk_prepare_frame_sprites(MtRenderer *r, MtFrame *frame,
+                                     VkExtent2D extent, bool offscreen) {
   if (!frame->count)
     return MT_SUCCESS;
-  MtResult result = setup(r);
+  MtResult result = setup(r, offscreen);
   if (result != MT_SUCCESS)
     return result;
-  result = bind_textures(r);
+  result = bind_frame_textures(r, frame);
   if (result != MT_SUCCESS)
     return result;
   const size_t size = sizeof(Instance) * frame->count;
@@ -541,7 +562,7 @@ MtResult mt_vk_prepare_sprites(MtRenderer *r) {
     temp_map = true;
   }
   for (uint32_t i = 0; i < frame->count; ++i)
-    instances[i] = project(&frame->jobs[i], r->extent);
+    instances[i] = project(&frame->jobs[i], extent);
   VkResult status =
       vmaFlushAllocation(r->allocator, r->instances.allocation, 0, size);
   if (temp_map)
@@ -551,17 +572,22 @@ MtResult mt_vk_prepare_sprites(MtRenderer *r) {
   return MT_SUCCESS;
 }
 
-void mt_vk_record_sprites(MtRenderer *r) {
-  const MtFrame *frame = &r->queued;
+MtResult mt_vk_prepare_sprites(MtRenderer *r) {
+  return mt_vk_prepare_frame_sprites(r, &r->queued, r->extent, false);
+}
+
+void mt_vk_record_frame_sprites(MtRenderer *r, const MtFrame *frame,
+                                bool offscreen) {
   if (!frame->count)
     return;
+  const VkPipeline *pipelines =
+      offscreen ? r->rt_sprite_pipelines : r->sprite_pipelines;
   const VkDeviceSize offset = 0;
   VkPipeline active_pipeline = VK_NULL_HANDLE;
   vkCmdBindVertexBuffers(r->command, 0, 1, &r->instances.buffer, &offset);
   for (uint32_t first = 0; first < frame->count;) {
-    const bool additive = frame->jobs[first].additive;
-    VkPipeline want =
-        additive ? r->sprite_additive_pipeline : r->sprite_pipeline;
+    const MtBlendMode mode = frame->jobs[first].blend;
+    VkPipeline want = pipelines[mode];
     if (want != active_pipeline) {
       vkCmdBindPipeline(r->command, VK_PIPELINE_BIND_POINT_GRAPHICS, want);
       active_pipeline = want;
@@ -569,8 +595,7 @@ void mt_vk_record_sprites(MtRenderer *r) {
     uint32_t end = first + 1;
     const VkDescriptorSet set = frame->jobs[first].descriptor;
     while (!r->unbatched && end < frame->count &&
-           frame->jobs[end].descriptor == set &&
-           frame->jobs[end].additive == additive)
+           frame->jobs[end].descriptor == set && frame->jobs[end].blend == mode)
       ++end;
     vkCmdBindDescriptorSets(r->command, VK_PIPELINE_BIND_POINT_GRAPHICS,
                             r->sprite_layout, 0, 1, &set, 0, NULL);
@@ -580,10 +605,152 @@ void mt_vk_record_sprites(MtRenderer *r) {
   }
 }
 
+void mt_vk_record_sprites(MtRenderer *r) {
+  mt_vk_record_frame_sprites(r, &r->queued, false);
+}
+
+MtResult mt_renderer_begin_target(MtRenderer *r, MtRenderTarget target,
+                                  MtColor clear) {
+  if (!r || r->failed || r->active_target || !valid_color(clear))
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "begin_target",
+                      "Invalid renderer, state or clear color");
+  MtGpuTexture *item = mt_vk_texture(r, (MtTexture){target.id});
+  if (!item || !item->is_render_target)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "begin_target",
+                      "Invalid render target");
+  r->active_target = item;
+  r->active_target_clear = clear;
+  return MT_SUCCESS;
+}
+
+MtResult mt_renderer_end_target(MtRenderer *r) {
+  if (!r || !r->active_target)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "end_target",
+                      "No active render target");
+  MtGpuTexture *item = r->active_target;
+  MtFrame *frame = &r->target_frame;
+  for (uint32_t i = 0; i < frame->count; ++i) {
+    if (frame->jobs[i].texture == item) {
+      mt_vk_frame_release(r, frame);
+      r->active_target = NULL;
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "end_target",
+                        "Render target cannot sample itself");
+    }
+  }
+  MtResult result = mt_renderer_wait(r);
+  if (result == MT_SUCCESS)
+    result = mt_vk_prepare_frame_sprites(r, frame, item->size, true);
+  if (result == MT_SUCCESS) {
+    const VkImageSubresourceRange color_range = {.aspectMask =
+                                                     VK_IMAGE_ASPECT_COLOR_BIT,
+                                                 .levelCount = 1,
+                                                 .layerCount = 1};
+    const VkCommandBufferBeginInfo begin = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    if (vkResetCommandBuffer(r->command, 0) != VK_SUCCESS) {
+      result = MT_VK_FAIL(MT_ERROR_INTERNAL, "end_target",
+                          "vkResetCommandBuffer failed");
+    } else if (vkBeginCommandBuffer(r->command, &begin) != VK_SUCCESS) {
+      result = MT_VK_FAIL(MT_ERROR_INTERNAL, "end_target",
+                          "vkBeginCommandBuffer failed");
+    } else {
+      result = MT_SUCCESS;
+      const VkImageMemoryBarrier2 to_color = {
+          .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+          .srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+          .srcAccessMask = 0,
+          .dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+          .dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
+                           VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+          .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+          .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .image = item->image,
+          .subresourceRange = color_range};
+      const VkDependencyInfo dep_color = {.sType =
+                                              VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                                          .imageMemoryBarrierCount = 1,
+                                          .pImageMemoryBarriers = &to_color};
+      vkCmdPipelineBarrier2(r->command, &dep_color);
+      const MtColor c = r->active_target_clear;
+      const VkRenderingAttachmentInfo att = {
+          .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+          .imageView = item->view,
+          .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+          .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+          .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+          .clearValue.color.float32 = {c.r, c.g, c.b, c.a}};
+      const VkRenderingInfo rinfo = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+                                     .renderArea.extent = item->size,
+                                     .layerCount = 1,
+                                     .colorAttachmentCount = 1,
+                                     .pColorAttachments = &att};
+      vkCmdBeginRendering(r->command, &rinfo);
+      const VkViewport vp = {.width = (float)item->size.width,
+                             .height = (float)item->size.height,
+                             .maxDepth = 1.0f};
+      vkCmdSetViewport(r->command, 0, 1, &vp);
+      vkCmdSetScissor(r->command, 0, 1, &rinfo.renderArea);
+      mt_vk_record_frame_sprites(r, frame, true);
+      vkCmdEndRendering(r->command);
+      const VkImageMemoryBarrier2 to_sample = {
+          .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+          .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+          .srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+          .dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+          .dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+          .oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+          .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .image = item->image,
+          .subresourceRange = color_range};
+      const VkDependencyInfo dep_sample = {
+          .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+          .imageMemoryBarrierCount = 1,
+          .pImageMemoryBarriers = &to_sample};
+      vkCmdPipelineBarrier2(r->command, &dep_sample);
+      VkResult st = vkEndCommandBuffer(r->command);
+      if (st != VK_SUCCESS)
+        result = mt_vk_error("vkEndCommandBuffer", st);
+      if (result == MT_SUCCESS) {
+        const VkSubmitInfo submit = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                                     .commandBufferCount = 1,
+                                     .pCommandBuffers = &r->command};
+        st = vkResetFences(r->device, 1, &r->fence);
+        if (st != VK_SUCCESS)
+          result = mt_vk_error("vkResetFences", st);
+        if (result == MT_SUCCESS) {
+          st = vkQueueSubmit(r->queue, 1, &submit, r->fence);
+          if (st != VK_SUCCESS)
+            result = mt_vk_error("vkQueueSubmit", st);
+          else {
+            st = vkWaitForFences(r->device, 1, &r->fence, VK_TRUE, UINT64_MAX);
+            if (st != VK_SUCCESS)
+              result = mt_vk_error("vkWaitForFences", st);
+          }
+        }
+      }
+      item->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    }
+  }
+  mt_vk_frame_release(r, frame);
+  r->active_target = NULL;
+  if (result != MT_SUCCESS)
+    r->failed = true;
+  return result;
+}
+
 void mt_vk_drop_sprites(MtRenderer *r) {
   mt_vk_release_descriptor(r, &r->white_texture);
-  vkDestroyPipeline(r->device, r->sprite_additive_pipeline, NULL);
-  vkDestroyPipeline(r->device, r->sprite_pipeline, NULL);
+  for (int m = 0; m < 4; ++m) {
+    vkDestroyPipeline(r->device, r->sprite_pipelines[m], NULL);
+    vkDestroyPipeline(r->device, r->rt_sprite_pipelines[m], NULL);
+    r->sprite_pipelines[m] = VK_NULL_HANDLE;
+    r->rt_sprite_pipelines[m] = VK_NULL_HANDLE;
+  }
   vkDestroyPipelineLayout(r->device, r->sprite_layout, NULL);
   while (r->descriptor_chunks) {
     MtDescriptorChunk *chunk = r->descriptor_chunks;

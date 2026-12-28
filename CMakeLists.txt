@@ -280,11 +280,12 @@ if(MATHOT_GRAPHICS)
       target_include_directories(mathot_texture_test SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/vma")
       mathot_test(renderer shader)
       mathot_test(renderer sprites)
+      mathot_test(renderer render_target)
       mathot_test(renderer lines)
       mathot_test(renderer curves)
       mathot_test(ui ui_text)
       set_tests_properties(renderer.device renderer.texture renderer.shader renderer.sprites
-        renderer.lines renderer.curves ui.ui_text PROPERTIES TIMEOUT 30 LABELS gpu
+        renderer.render_target renderer.lines renderer.curves ui.ui_text PROPERTIES TIMEOUT 30 LABELS gpu
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()
     if(MATHOT_GPU_TESTS AND MATHOT_BUILD_EXAMPLES)

@@ -31,6 +31,8 @@ typedef struct MtGpuTexture {
   MtDescriptorChunk *descriptor_chunk;
   VkDescriptorSet descriptor_nearest;
   MtDescriptorChunk *descriptor_nearest_chunk;
+  bool is_render_target;
+  VkImageLayout current_layout;
   struct MtGpuTexture *next;
 } MtGpuTexture;
 
@@ -42,7 +44,7 @@ typedef struct {
   MtVec2 uv_min;
   MtVec2 uv_max;
   bool nearest;
-  bool additive;
+  MtBlendMode blend;
 } MtSpriteJob;
 
 typedef struct {
@@ -68,15 +70,18 @@ typedef struct {
   const VkPipelineVertexInputStateCreateInfo *input;
   MtShaderCode vertex, fragment;
   bool blend;
-  bool additive;
+  MtBlendMode blend_mode;
+  VkFormat color_format;
+  VkFormat depth_format;
+  bool no_depth;
   bool cull_back;
   bool depth_test;
 } MtPipelineSpec;
 
 struct MtRenderer {
   VkPipelineLayout sprite_layout;
-  VkPipeline sprite_pipeline;
-  VkPipeline sprite_additive_pipeline;
+  VkPipeline sprite_pipelines[4];
+  VkPipeline rt_sprite_pipelines[4];
   VkDescriptorSetLayout descriptor_layout;
   MtDescriptorChunk *descriptor_chunks;
   VkSampler sampler;
@@ -85,6 +90,18 @@ struct MtRenderer {
   MtGpuTexture white_texture;
   VkPipelineLayout effect_layout;
   VkPipeline effect;
+  MtPostProcess2 post_config;
+  VkPipelineLayout post_layout;
+  VkPipeline post_pipeline;
+  VkFormat post_format;
+  uint32_t *post_custom_spirv;
+  size_t post_custom_bytes;
+  bool post_dirty;
+  MtGpuTexture post_scene;
+  VkFormat post_scene_format;
+  MtGpuTexture *active_target;
+  MtColor active_target_clear;
+  MtFrame target_frame;
   VkPipelineLayout mesh3_layout;
   VkPipeline mesh3_pipeline;
   VkFormat mesh3_format;
@@ -137,6 +154,13 @@ struct MtRenderer {
   bool failed;
 };
 
+MtResult mt_vk_ensure_sprite_layout(MtRenderer *r);
+MtResult mt_vk_ensure_descriptor(MtRenderer *r, MtGpuTexture *tex,
+                                 bool nearest);
+MtResult mt_vk_prepare_frame_sprites(MtRenderer *r, MtFrame *frame,
+                                     VkExtent2D extent, bool offscreen);
+void mt_vk_record_frame_sprites(MtRenderer *r, const MtFrame *frame,
+                                bool offscreen);
 MtResult mt_vk_prepare_sprites(MtRenderer *r);
 void mt_vk_record_sprites(MtRenderer *r);
 void mt_vk_drop_sprites(MtRenderer *r);
@@ -145,6 +169,11 @@ MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
                         VkPipeline *out);
 MtResult mt_vk_prepare_effect(MtRenderer *r);
 void mt_vk_drop_effect(MtRenderer *r);
+bool mt_vk_post_active(const MtRenderer *r);
+MtResult mt_vk_prepare_post(MtRenderer *r);
+void mt_vk_record_post(MtRenderer *r);
+void mt_vk_drop_post_scene(MtRenderer *r);
+void mt_vk_drop_post(MtRenderer *r);
 MtResult mt_vk_prepare_mesh3(MtRenderer *r);
 void mt_vk_record_mesh3(MtRenderer *r);
 void mt_vk_drop_mesh3(MtRenderer *r);

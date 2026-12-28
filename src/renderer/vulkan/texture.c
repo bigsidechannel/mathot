@@ -143,8 +143,11 @@ void mt_vk_frame_release(MtRenderer *r, MtFrame *frame) {
 }
 
 void mt_renderer_cancel(MtRenderer *r) {
-  if (r)
+  if (r) {
     mt_vk_frame_release(r, &r->queued);
+    mt_vk_frame_release(r, &r->target_frame);
+    r->active_target = NULL;
+  }
 }
 
 MtResult mt_renderer_wait(MtRenderer *r) {
@@ -160,10 +163,13 @@ void mt_vk_free_textures(MtRenderer *r) {
   mt_vk_frame_release(r, &r->submitted);
   free(r->submitted.jobs);
   free(r->queued.jobs);
+  free(r->target_frame.jobs);
   r->submitted.jobs = NULL;
   r->queued.jobs = NULL;
+  r->target_frame.jobs = NULL;
   r->submitted.capacity = 0;
   r->queued.capacity = 0;
+  r->target_frame.capacity = 0;
   free(r->tex_table);
   r->tex_table = NULL;
   r->tex_cap = 0;
@@ -267,6 +273,7 @@ static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
 #ifdef MT_MEASURE_UPLOAD
   r->upload_wait_ns = mt_time_ns() - wait_start;
 #endif
+  item->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
   return MT_SUCCESS;
 }
 
@@ -332,13 +339,125 @@ MtResult mt_texture_create(MtRenderer *r, MtImage image, MtTexture *out) {
 
 MtResult mt_texture_release(MtRenderer *r, MtTexture texture) {
   MtGpuTexture *item = mt_vk_texture(r, texture);
-  if (!item)
+  if (!item || item->is_render_target)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "texture_release",
                       "Invalid texture handle");
   tex_table_remove(r, item->handle.id);
   item->handle.id = 0;
   mt_vk_unref(r, item);
   return MT_SUCCESS;
+}
+
+MtResult mt_render_target_create(MtRenderer *r, uint32_t width, uint32_t height,
+                                 MtRenderTarget *out) {
+  if (!r || !out || !width || !height || !next_texture)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "render_target_create",
+                      "Invalid dimensions or output");
+  VkPhysicalDeviceProperties properties;
+  vkGetPhysicalDeviceProperties(r->physical, &properties);
+  if (width > properties.limits.maxImageDimension2D ||
+      height > properties.limits.maxImageDimension2D)
+    return MT_VK_FAIL(MT_ERROR_UNSUPPORTED, "render_target_create",
+                      "Render target exceeds device dimensions");
+  MtResult waited = mt_renderer_wait(r);
+  if (waited != MT_SUCCESS)
+    return waited;
+  MtGpuTexture *item = calloc(1, sizeof(*item));
+  if (!item)
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "render_target_create",
+                      "Render target allocation failed");
+  const VkImageCreateInfo info = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+      .imageType = VK_IMAGE_TYPE_2D,
+      .format = VK_FORMAT_R8G8B8A8_SRGB,
+      .extent = {width, height, 1},
+      .mipLevels = 1,
+      .arrayLayers = 1,
+      .samples = VK_SAMPLE_COUNT_1_BIT,
+      .tiling = VK_IMAGE_TILING_OPTIMAL,
+      .usage = (VkImageUsageFlags)VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+               (VkImageUsageFlags)VK_IMAGE_USAGE_SAMPLED_BIT |
+               (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+               (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT};
+  const VmaAllocationCreateInfo alloc = {
+      .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+  VkResult status = vmaCreateImage(r->allocator, &info, &alloc, &item->image,
+                                   &item->allocation, NULL);
+  if (status != VK_SUCCESS) {
+    free(item);
+    return mt_vk_error("vmaCreateImage", status);
+  }
+  item->size = (VkExtent2D){width, height};
+  const VkImageViewCreateInfo view = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+      .image = item->image,
+      .viewType = VK_IMAGE_VIEW_TYPE_2D,
+      .format = info.format,
+      .subresourceRange = color_range};
+  status = vkCreateImageView(r->device, &view, NULL, &item->view);
+  if (status != VK_SUCCESS) {
+    destroy_texture(r, item);
+    return mt_vk_error("vkCreateImageView", status);
+  }
+  MT_VK_TRY(vkResetCommandBuffer(r->command, 0));
+  const VkCommandBufferBeginInfo begin = {
+      .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+      .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+  MT_VK_TRY(vkBeginCommandBuffer(r->command, &begin));
+  const VkImageMemoryBarrier2 barrier = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+      .dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+      .dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+      .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+      .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+      .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .image = item->image,
+      .subresourceRange = color_range};
+  const VkDependencyInfo dep = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                                .imageMemoryBarrierCount = 1,
+                                .pImageMemoryBarriers = &barrier};
+  vkCmdPipelineBarrier2(r->command, &dep);
+  MT_VK_TRY(vkEndCommandBuffer(r->command));
+  const VkSubmitInfo submit = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                               .commandBufferCount = 1,
+                               .pCommandBuffers = &r->command};
+  MT_VK_TRY(vkQueueSubmit(r->queue, 1, &submit, VK_NULL_HANDLE));
+  MT_VK_TRY(vkQueueWaitIdle(r->queue));
+  item->is_render_target = true;
+  item->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+  item->handle.id = next_texture++;
+  if (!tex_table_insert(r, item)) {
+    destroy_texture(r, item);
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "render_target_create",
+                      "Texture table allocation failed");
+  }
+  item->references = 1;
+  item->next = r->textures;
+  r->textures = item;
+  out->id = item->handle.id;
+  return MT_SUCCESS;
+}
+
+MtResult mt_render_target_release(MtRenderer *r, MtRenderTarget target) {
+  MtGpuTexture *item = mt_vk_texture(r, (MtTexture){target.id});
+  if (!item || !item->is_render_target || item == r->active_target)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "render_target_release",
+                      "Invalid or active render target");
+  tex_table_remove(r, item->handle.id);
+  item->handle.id = 0;
+  mt_vk_unref(r, item);
+  return MT_SUCCESS;
+}
+
+MtTexture mt_render_target_texture(const MtRenderer *r, MtRenderTarget target) {
+  if (!r || !target.id)
+    return (MtTexture){0};
+  const MtGpuTexture *item =
+      mt_vk_texture((MtRenderer *)r, (MtTexture){target.id});
+  if (!item || !item->is_render_target)
+    return (MtTexture){0};
+  return item->handle;
 }
 
 MtResult mt_renderer_background(MtRenderer *r, MtTexture texture) {
@@ -360,9 +479,9 @@ void mt_image_free(MtImage *image) {
 }
 
 MtResult mt_renderer_capture(MtRenderer *r, MtColor clear, MtImage *out) {
-  if (!r || !out)
+  if (!r || !out || r->active_target)
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "capture",
-                      "Missing renderer or output");
+                      "Missing renderer/output or active render target");
   uint64_t frames = r->stats.frames;
   r->capturing = true;
   MtResult result = mt_renderer_present(r, clear);

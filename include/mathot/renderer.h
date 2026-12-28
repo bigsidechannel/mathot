@@ -123,6 +123,10 @@ typedef enum {
   MT_BLEND_ALPHA = 0,
   /** @brief Parlama ve parçacıklar için toplamsal karışım. */
   MT_BLEND_ADDITIVE = 1,
+  /** @brief 2D ışık haritası ve gölge için çarpımsal karışım. */
+  MT_BLEND_MULTIPLY = 2,
+  /** @brief Önceden çarpılmış alfa karışımı. */
+  MT_BLEND_PREMULTIPLIED = 3,
 } MtBlendMode;
 
 /** @brief UV alt-bölgesi, filtre ve karışım kipi destekleyen 2D çizim öğesi.
@@ -256,6 +260,123 @@ MtResult mt_renderer_curve(MtRenderer *renderer, MtCamera2 camera,
  * Başlangıçta açık. NULL işlem yapmaz.
  */
 void mt_renderer_batching(MtRenderer *renderer, bool enabled);
+
+/** @brief Ekran dışı 2D çizim hedefi kimliği. Sıfır geçersizdir. */
+typedef struct {
+  /** @brief Çiziciye özgü render target kimliği, sıfır geçersiz. */
+  uint64_t id;
+} MtRenderTarget;
+
+/**
+ * @brief Ekran dışı sRGB RGBA8 2D çizim hedefi oluşturur.
+ * @param renderer Açık çizici.
+ * @param width Pozitif piksel genişliği (aygıt sınırını aşamaz).
+ * @param height Pozitif piksel yüksekliği (aygıt sınırını aşamaz).
+ * @param out Başarıda hedef kimliğini alan bellek. mt_render_target_release
+ * ile bırakılır.
+ * @return MT_SUCCESS veya geçersiz girdi, destek, tahsis ya da sürücü hatası.
+ * Hata çıktıyı değiştirmez.
+ */
+MtResult mt_render_target_create(MtRenderer *renderer, uint32_t width,
+                                 uint32_t height, MtRenderTarget *out);
+
+/**
+ * @brief Ekran dışı çizim hedefini geçersiz kılar ve GPU işleri bitince siler.
+ * Etkin (begin/end arasındaki) hedef bırakılamaz.
+ * @param renderer Açık çizici.
+ * @param target Canlı çizim hedefi.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_render_target_release(MtRenderer *renderer, MtRenderTarget target);
+
+/**
+ * @brief Çizim hedefinin örneklenebilir doku kimliğini döndürür.
+ * Dönen kimlik mt_texture_release ile bırakılamaz; sahip MtRenderTarget'tır.
+ * @param renderer Açık çizici.
+ * @param target Canlı çizim hedefi.
+ * @return Geçerli MtTexture veya geçersiz hedefte sıfır kimlik.
+ */
+MtTexture mt_render_target_texture(const MtRenderer *renderer,
+                                   MtRenderTarget target);
+
+/**
+ * @brief Sonraki 2D çizim komutlarını ekran dışı hedefe yönlendirir.
+ * Ana sahne kuyruğu korunur; hedef mt_renderer_end_target ile işlenir.
+ * @param renderer Açık çizici.
+ * @param target Canlı çizim hedefi.
+ * @param clear Doğrusal temizleme rengi ([0, 1] bileşenleri).
+ * @return MT_SUCCESS veya geçersiz girdi ya da durumda hata kodu.
+ */
+MtResult mt_renderer_begin_target(MtRenderer *renderer, MtRenderTarget target,
+                                  MtColor clear);
+
+/**
+ * @brief Etkin ekran dışı çizim hedefini işler ve kuyruğu ana sahneye döndürür.
+ * Hedef kendi içinde örneklenemez.
+ * @param renderer Açık çizici.
+ * @return MT_SUCCESS veya sürücü/girdi hatası.
+ */
+MtResult mt_renderer_end_target(MtRenderer *renderer);
+
+/** @brief GPU 2D tam ekran veya bölge içi post-process efekt türü. */
+typedef enum {
+  /** @brief Efekt kapalı. */
+  MT_POST_NONE = 0,
+  /** @brief Sinematik kenar karartma ve hafif kontrast. */
+  MT_POST_VIGNETTE = 1,
+  /** @brief Sıcak gün batımı renk derecelendirmesi. */
+  MT_POST_SUNSET = 2,
+  /** @brief Soğuk ay ışığı gece derecelendirmesi. */
+  MT_POST_NIGHT = 3,
+  /** @brief Retro sepya renk matrisi. */
+  MT_POST_SEPIA = 4,
+  /** @brief Yüksek kontrast siyah-beyaz görünüm. */
+  MT_POST_NOIR = 5,
+  /** @brief Hafif 9-örnekli parlak geçit ışıma (bloom) efekti. */
+  MT_POST_BLOOM_LITE = 6,
+  /** @brief Yatay tarama çizgili ve hafif kromatik ayrışmalı CRT efekti. */
+  MT_POST_CRT = 7,
+} MtPostEffect;
+
+/** @brief GPU 2D post-process yapılandırması. */
+typedef struct {
+  /** @brief Uygulanacak efekt türü. */
+  MtPostEffect effect;
+  /** @brief Efekt karışım gücü ([0, 1]). */
+  float strength;
+  /** @brief Efekte özgü birinci parametre (ör. bloom eşiği, 0 = varsayılan). */
+  float param0;
+  /** @brief Efekte özgü ikinci parametre (ör. yarıçap veya ayrışma, 0 =
+   * varsayılan).
+   */
+  float param1;
+  /** @brief Ek renk çarpanı. tint.a = 0 iken nötr ({1, 1, 1}) davranır. */
+  MtColor tint;
+  /** @brief Etkin ekran piksel bölgesi. Genişlik veya yükseklik 0 ise tam
+   * ekran.
+   */
+  MtRect region;
+} MtPostProcess2;
+
+/**
+ * @brief GPU 2D post-process ayarlarını günceller.
+ * @param renderer Açık çizici.
+ * @param config Sonlu alanlara ve geçerli renk/güç aralıklarına sahip ayar.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_renderer_post_process(MtRenderer *renderer, MtPostProcess2 config);
+
+/**
+ * @brief Post-process geçişi için özel Vulkan 1.3 fragment SPIR-V yükler.
+ * spirv == NULL ve bytes == 0 gömülü post2d.frag gölgelendiricisine döner.
+ * Derleme başarısız olursa önceki çalışan işlem hattı korunur.
+ * @param renderer Açık çizici.
+ * @param spirv 4 bayt hizalı SPIR-V verisi veya NULL.
+ * @param bytes Bayt cinsinden boyut (en az 20 ve 4'ün katı) veya 0.
+ * @return MT_SUCCESS veya geçersiz girdi, tahsis ya da sürücü hatası.
+ */
+MtResult mt_renderer_post_shader(MtRenderer *renderer, const uint32_t *spirv,
+                                 size_t bytes);
 
 #ifdef MATHOT_DEVELOPER
 /** @brief Geliştirme derlemesinde güvenilen GLSL fragment kaynağını izler.

@@ -177,3 +177,19 @@ sanatı için `MT_FILTER_NEAREST`) ve karışım kipi (`MtBlendMode`:
 birleşir. [Karşılaştırma testi](../../tests/sprites.c) 2 × 2 atlas bölgesi,
 nearest keskinliği, toplamsal parlaklık ve 1.024 öğelik tek çizim yığınını
 sınar (`ctest --test-dir build-gfx -R sprites -V`).
+
+## Ekran dışı 2D hedef, karışım kipleri ve GPU post-process
+
+- `MtBlendMode` artık `MT_BLEND_ALPHA`, `MT_BLEND_ADDITIVE`,
+  `MT_BLEND_MULTIPLY` (2D ışık haritası/gölge çarpımı) ve
+  `MT_BLEND_PREMULTIPLIED` kiplerini destekler.
+- `mt_render_target_create`, `mt_render_target_texture`,
+  `mt_renderer_begin_target`, `mt_renderer_end_target` ve
+  `mt_render_target_release` ana sahne kuyruğunu bozmadan ekran dışı sRGB
+  RGBA8 hedeflere 2D çizim yapılmasını sağlar.
+- `mt_renderer_post_process` gömülü `post2d.frag` gölgelendiricisiyle
+  `Vignette`, `Sunset`, `Night`, `Sepia`, `Noir`, `Bloom` ve `CRT`
+  efektlerini tam ekrana veya seçili `region` dikdörtgenine uygular.
+- `mt_renderer_post_shader` özel Vulkan 1.3 fragment SPIR-V yükler
+  (`NULL, 0` gömülü gölgelendiriciyi geri yükler).
+- Doğrulama testi: `ctest --test-dir build-night-normal -R renderer.render_target -V`.

@@ -6,6 +6,7 @@ static const VkImageSubresourceRange depth_range = {
     .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT, .levelCount = 1, .layerCount = 1};
 
 void mt_vk_drop_swapchain(MtRenderer *r) {
+  mt_vk_drop_post_scene(r);
   if (r->depth_view) {
     vkDestroyImageView(r->device, r->depth_view, NULL);
     r->depth_view = VK_NULL_HANDLE;
@@ -252,7 +253,50 @@ static void transition(MtRenderer *r, VkImage image, ImageUse from,
   vkCmdPipelineBarrier2(r->command, &info);
 }
 
+static MtResult ensure_post_scene(MtRenderer *r) {
+  if (r->post_scene.image && r->post_scene.size.width == r->extent.width &&
+      r->post_scene.size.height == r->extent.height &&
+      r->post_scene_format == r->format)
+    return MT_SUCCESS;
+  mt_vk_drop_post_scene(r);
+  const VkImageCreateInfo info = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+      .imageType = VK_IMAGE_TYPE_2D,
+      .format = r->format,
+      .extent = {r->extent.width, r->extent.height, 1},
+      .mipLevels = 1,
+      .arrayLayers = 1,
+      .samples = VK_SAMPLE_COUNT_1_BIT,
+      .tiling = VK_IMAGE_TILING_OPTIMAL,
+      .usage = (VkImageUsageFlags)VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+               (VkImageUsageFlags)VK_IMAGE_USAGE_SAMPLED_BIT |
+               (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+               (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT};
+  const VmaAllocationCreateInfo alloc = {
+      .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+  MT_VK_TRY(vmaCreateImage(r->allocator, &info, &alloc, &r->post_scene.image,
+                           &r->post_scene.allocation, NULL));
+  r->post_scene.size = r->extent;
+  const VkImageViewCreateInfo view = {
+      .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+      .image = r->post_scene.image,
+      .viewType = VK_IMAGE_VIEW_TYPE_2D,
+      .format = r->format,
+      .subresourceRange = color_range};
+  MT_VK_TRY(vkCreateImageView(r->device, &view, NULL, &r->post_scene.view));
+  MtResult desc = mt_vk_ensure_descriptor(r, &r->post_scene, false);
+  if (desc != MT_SUCCESS) {
+    mt_vk_drop_post_scene(r);
+    return desc;
+  }
+  r->post_scene_format = r->format;
+  return MT_SUCCESS;
+}
+
 static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
+  const bool post_active = mt_vk_post_active(r);
+  const VkImage scene_image = post_active ? r->post_scene.image : b->image;
+  const VkImageView scene_view = post_active ? r->post_scene.view : b->view;
   MT_VK_TRY(vkResetCommandBuffer(r->command, 0));
   const VkCommandBufferBeginInfo begin = {
       .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -260,7 +304,7 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
   MT_VK_TRY(vkBeginCommandBuffer(r->command, &begin));
   const MtGpuTexture *bg = r->queued.background;
   if (bg) {
-    transition(r, b->image, discard, target_use);
+    transition(r, scene_image, discard, target_use);
     transition(r, bg->image, sample, source_use);
     const VkImageSubresourceLayers layer = {
         .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .layerCount = 1};
@@ -270,12 +314,12 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
         .srcOffsets[1] = {(int32_t)bg->size.width, (int32_t)bg->size.height, 1},
         .dstOffsets[1] = {(int32_t)r->extent.width, (int32_t)r->extent.height,
                           1}};
-    vkCmdBlitImage(r->command, bg->image, source_use.layout, b->image,
+    vkCmdBlitImage(r->command, bg->image, source_use.layout, scene_image,
                    target_use.layout, 1, &blit, VK_FILTER_NEAREST);
     transition(r, bg->image, source_use, sample);
-    transition(r, b->image, target_use, color);
+    transition(r, scene_image, target_use, color);
   } else {
-    transition(r, b->image, discard, color);
+    transition(r, scene_image, discard, color);
   }
   const VkImageMemoryBarrier2 depth_barrier = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
@@ -299,7 +343,7 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
   vkCmdPipelineBarrier2(r->command, &depth_dep);
   const VkRenderingAttachmentInfo attachment = {
       .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-      .imageView = b->view,
+      .imageView = scene_view,
       .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
       .loadOp = bg ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR,
       .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
@@ -332,6 +376,27 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
   mt_vk_record_mesh3(r);
   mt_vk_record_sprites(r);
   vkCmdEndRendering(r->command);
+  if (post_active) {
+    transition(r, r->post_scene.image, color, sample);
+    transition(r, b->image, discard, color);
+    const VkRenderingAttachmentInfo post_att = {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = b->view,
+        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
+    const VkRenderingInfo post_info = {.sType =
+                                           VK_STRUCTURE_TYPE_RENDERING_INFO,
+                                       .renderArea.extent = r->extent,
+                                       .layerCount = 1,
+                                       .colorAttachmentCount = 1,
+                                       .pColorAttachments = &post_att};
+    vkCmdBeginRendering(r->command, &post_info);
+    vkCmdSetViewport(r->command, 0, 1, &viewport);
+    vkCmdSetScissor(r->command, 0, 1, &post_info.renderArea);
+    mt_vk_record_post(r);
+    vkCmdEndRendering(r->command);
+  }
   if (r->capturing) {
     transition(r, b->image, color, source_use);
     const VkBufferImageCopy copy = {
@@ -391,6 +456,14 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
   MtResult mesh3 = mt_vk_prepare_mesh3(r);
   if (mesh3 != MT_SUCCESS)
     return mesh3;
+  if (mt_vk_post_active(r)) {
+    MtResult post_scene = ensure_post_scene(r);
+    if (post_scene != MT_SUCCESS)
+      return post_scene;
+    MtResult post = mt_vk_prepare_post(r);
+    if (post != MT_SUCCESS)
+      return post;
+  }
   uint32_t index = 0;
   VkResult status = vkAcquireNextImageKHR(r->device, r->swapchain, 100000000,
                                           r->acquired, VK_NULL_HANDLE, &index);
@@ -444,10 +517,11 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
 }
 
 MtResult mt_renderer_present(MtRenderer *r, MtColor clear) {
-  if (!r || !(clear.r >= 0 && clear.r <= 1 && clear.g >= 0 && clear.g <= 1 &&
-              clear.b >= 0 && clear.b <= 1 && clear.a >= 0 && clear.a <= 1))
+  if (!r || r->active_target ||
+      !(clear.r >= 0 && clear.r <= 1 && clear.g >= 0 && clear.g <= 1 &&
+        clear.b >= 0 && clear.b <= 1 && clear.a >= 0 && clear.a <= 1))
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "present",
-                      "Invalid renderer or clear color");
+                      "Invalid renderer, active target or clear color");
   if (r->failed)
     return MT_VK_FAIL(MT_ERROR_INTERNAL, "present",
                       "Renderer needs recreation");

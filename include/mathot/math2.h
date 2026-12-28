@@ -14,6 +14,18 @@ typedef struct {
   float y; /**< Dikey bileşen. */
 } MtVec2;
 
+/** @brief Sol üstten sağa ve aşağı piksel konumu ile pozitif boyutlar. */
+typedef struct {
+  /** @brief Soldan uzaklık (piksel). */
+  float x;
+  /** @brief Üstten uzaklık (piksel). */
+  float y;
+  /** @brief Genişlik (piksel). */
+  float width;
+  /** @brief Yükseklik (piksel). */
+  float height;
+} MtRect;
+
 /** @brief Yerel ölçek, radyan cinsinden saat yönünün tersine dönüş ve
  * dünya biriminde öteleme. Ölçek boyutsuzdur ve sıfır olabilir.
  */

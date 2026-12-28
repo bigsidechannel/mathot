@@ -2,6 +2,12 @@
 
 ## Yayımlanmamış
 
+- **Vulkan 2D render target, karışım ve post-process (Dalga 1 · D1.1):**
+  `MtBlendMode` genişletildi (`MT_BLEND_MULTIPLY`, `MT_BLEND_PREMULTIPLIED`),
+  ekran dışı 2D çizim hedefi (`MtRenderTarget`), bölge destekli GPU
+  post-process (`MtPostProcess2`: vignette/sunset/night/sepia/noir/bloom/CRT)
+  ve özel SPIR-V yükleme (`mt_renderer_post_shader`) eklendi.
+  `tests/render_target.c` ve [dalga kuyruğu](docs/DALGA_KUYRUGU.md) eklendi.
 - [#166](https://github.com/bigsidechannel/mathot/issues/166) `Rules` sekmesine
   temasta hedef nesneyi çalışma anında kaldıran `+ Collect` (`SR_ACT_COLLECT`)
   eylemi eklendi. Toplama adım sonunda uygulanır, katı çarpışmayı kapatır ve

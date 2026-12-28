@@ -27,14 +27,6 @@ typedef struct {
  */
 MtResult mt_ui_menu_step(MtMenu *menu, const MtStep *step, bool *confirmed);
 
-/** @brief Sol üstten sağa ve aşağı piksel konumu ile pozitif boyutlar. */
-typedef struct {
-  float x;      /**< Soldan uzaklık (piksel). */
-  float y;      /**< Üstten uzaklık (piksel). */
-  float width;  /**< Genişlik (piksel). */
-  float height; /**< Yükseklik (piksel). */
-} MtRect;
-
 /** @brief Yatay veya dikey hizalama seçimi. */
 typedef enum {
   MT_ALIGN_START = 0,  /**< Sol veya üst kenar. */

@@ -22,6 +22,7 @@ function(mathot_configure_gpu_lsan)
     mathot_texture_test
     mathot_shader_test
     mathot_sprites_test
+    mathot_render_target_test
     mathot_lines_test
     mathot_curves_test
     mathot_ui_text_test
@@ -42,6 +43,7 @@ function(mathot_configure_gpu_lsan)
     renderer.texture
     renderer.shader
     renderer.sprites
+    renderer.render_target
     renderer.lines
     renderer.curves
     ui.ui_text
