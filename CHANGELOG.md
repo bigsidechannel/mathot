@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- **Canlı Profiler bellek/çizim, konsol nesne atlama ve `MtReplayLog` hata tekrarı (#83 · Dalga 5 · D5.2):**
+  `Perf HUD` ve `Debug` sayfası canlı `Draws`/`Mem (KB)` değerlerini gösterir;
+  `Output` konsol satırları `#id` nesnelerine tıklanarak atlar; `Rec`/`Replay`/
+  `Exp Test` ile deterministik `.mtrply` kaydı ve `mathot-replay-test-v1`
+  regresyon dosyası üretilir.
 - **Kalıcı varlık kimliği taşıma, bağımlılık grafiği ve tek tıkla onarım (Dalga 5 · D5.1):**
   `project.meta` eşitlemesi taşınan dosyaları içerik özetiyle aynı `asset_id`
   altında sahne/animasyon/kural/UI genelinde otomatik yeniden bağlar;

@@ -3195,6 +3195,173 @@ static bool check_asset_deps_repair_d51(void) {
   return ok;
 }
 
+static bool check_profiler_logjump_replay_d52(void) {
+  const char *rpath = "mathot_d52_tmp.mtrply";
+  const char *tpath = "mathot_d52_tmp.mttest";
+  bool ok = true;
+
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  ok = ok && studio_edit_init(s);
+  mt_editor_scene_init(&s->app.scene);
+  mt_editor_scene_init(&s->app.preview.runtime);
+
+  /* 1. Profiler bellek + p50/p95 + draw call ölçümleri. */
+  const uint32_t mem_kb = studio_estimate_memory_kb(s);
+  ok = ok && mem_kb > 0U;
+  for (int i = 0; i < 20; ++i) {
+    studio_debug_record_frame(&s->live_debugger, (float)(i + 1),
+                              (uint32_t)(10 + i),
+                              i == 19 ? mem_kb + 32U : mem_kb);
+  }
+  const StudioProfStats st = studio_debug_compute_stats(&s->live_debugger);
+  ok = ok && st.sample_count == 20 && st.p50_ms >= 10.0f &&
+       st.p95_ms >= 19.0f && st.avg_draws == 19U &&
+       st.last_mem_kb == mem_kb + 32U && st.peak_mem_kb == mem_kb + 32U;
+
+  /* 2. Konsol satırından nesneye atlama (LOG_JUMP). */
+  const MtEditorNode init_nodes[2] = {
+      {.id = 1,
+       .name = "Hero",
+       .asset = "sprites/hero.png",
+       .visible = true,
+       .transform = {.translation = {0.0f, 0.0f}, .scale = {1.0f, 1.0f}}},
+      {.id = 2,
+       .name = "Crystal",
+       .asset = "sprites/crystal.png",
+       .visible = true,
+       .transform = {.translation = {4.5f, -2.0f}, .scale = {1.0f, 1.0f}}},
+  };
+  for (int i = 0; i < 2; ++i)
+    ok = ok && mt_editor_scene_add(&s->app.scene, init_nodes[i]) == MT_SUCCESS;
+  s->app.selected = 0U;
+  studio_status(s, "Rule #1 · Missing sprite on #2");
+  const uint64_t log_id0 = s->log_node_ids[0];
+  ok = ok && log_id0 == 2U;
+  if (!ok)
+    fprintf(stderr,
+            "D52 s2a log_id0=%llu p50=%.1f p95=%.1f draws=%u last=%u peak=%u\n",
+            (unsigned long long)log_id0, (double)st.p50_ms, (double)st.p95_ms,
+            (unsigned)st.avg_draws, (unsigned)st.last_mem_kb,
+            (unsigned)st.peak_mem_kb);
+  editor_activate(s, (Hit){.action = LOG_JUMP, .index = 0});
+  ok = ok && s->app.selected == 1U &&
+       fabsf(s->app.camera.position.x - 4.5f) < 0.01f &&
+       fabsf(s->app.camera.position.y + 2.0f) < 0.01f;
+
+  /* 3. Deterministik MtReplayLog kayıt -> dosya -> oynatma -> hash eşliği. */
+  const MtEditorNode play_nodes[2] = {
+      {.id = 1,
+       .name = "Hero",
+       .asset = "sprites/hero.png",
+       .visible = true,
+       .transform = {.translation = {0.0f, 0.0f}, .scale = {1.0f, 1.0f}}},
+      {.id = 2,
+       .name = "Gem",
+       .asset = "sprites/crystal.png",
+       .visible = true,
+       .transform = {.translation = {1.2f, 0.0f}, .scale = {1.0f, 1.0f}}},
+  };
+  mt_editor_scene_free(&s->app.scene);
+  mt_editor_scene_init(&s->app.scene);
+  for (int i = 0; i < 2; ++i) {
+    ok = ok && mt_editor_scene_add(&s->app.scene, play_nodes[i]) == MT_SUCCESS;
+    ok = ok && mt_editor_scene_add(&s->app.preview.runtime, play_nodes[i]) ==
+                   MT_SUCCESS;
+  }
+  s->studio_rule_count = 3;
+  s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                    .effect = SR_ACT_MOVE,
+                                    .source_id = 1U,
+                                    .speed = 4.0f};
+  s->studio_rules[1] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                    .effect = SR_ACT_ADD_SCORE,
+                                    .source_id = 1U,
+                                    .target_id = 2U};
+  s->studio_rules[2] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                    .effect = SR_ACT_COLLECT,
+                                    .source_id = 1U,
+                                    .target_id = 2U};
+  s->app.playing = true;
+  s->app.preview.mode = MT_PREVIEW_PLAYING;
+  s->app.preview_score = 0;
+  studio_replay_start_record(&s->replay, 42ULL);
+  for (int tick = 0; tick < 24; ++tick) {
+    const int dx = tick < 16 ? 1 : 0;
+    ok = ok && studio_replay_record_axis(&s->replay, STUDIO_TICK_NS, dx, 0);
+    ok = ok && studio_project_step(s, STUDIO_TICK_NS, dx, 0);
+  }
+  const uint64_t hash_rec =
+      studio_replay_runtime_hash(&s->app.preview.runtime, s->app.preview_score);
+  const int64_t score_rec = s->app.preview_score;
+  studio_replay_stop(&s->replay);
+  ok = ok && score_rec == 10 && s->replay.log.count >= 2U;
+  ok = ok && studio_replay_save_file(&s->replay, rpath);
+
+  StudioReplaySession reloaded;
+  studio_replay_init(&reloaded);
+  ok = ok && studio_replay_load_file(&reloaded, rpath) &&
+       reloaded.log.count == s->replay.log.count;
+
+  /* Aynı sahneyi sıfırlayıp yalnız kayıttan oynat. */
+  mt_editor_scene_free(&s->app.preview.runtime);
+  mt_editor_scene_init(&s->app.preview.runtime);
+  for (int i = 0; i < 2; ++i)
+    ok = ok && mt_editor_scene_add(&s->app.preview.runtime, play_nodes[i]) ==
+                   MT_SUCCESS;
+  s->app.preview_score = 0;
+  for (int ri = 0; ri < s->studio_rule_count; ++ri) {
+    s->studio_rules[ri].consumed = false;
+    s->studio_rules[ri].contact_latch = false;
+  }
+  studio_replay_start_playback(&reloaded);
+  for (int tick = 0; tick < 24; ++tick) {
+    int rdx = 0, rdy = 0;
+    (void)studio_replay_step_axis(&reloaded, STUDIO_TICK_NS, &rdx, &rdy);
+    ok = ok && studio_project_step(s, STUDIO_TICK_NS, rdx, rdy);
+  }
+  const uint64_t hash_play =
+      studio_replay_runtime_hash(&s->app.preview.runtime, s->app.preview_score);
+  const int64_t score_play = s->app.preview_score;
+  ok = ok && hash_play == hash_rec && score_play == score_rec;
+
+  /* 4. Regresyon testi dosyası dışa aktarımı. */
+  ok = ok && studio_replay_export_regression(&reloaded, rpath, "scene.mtscene",
+                                             hash_rec, score_rec, tpath);
+  size_t tsz = 0;
+  char *tdata = SDL_LoadFile(tpath, &tsz);
+  ok = ok && tdata && SDL_strstr(tdata, "mathot-replay-test-v1") != NULL &&
+       SDL_strstr(tdata, "expected_hash=") != NULL &&
+       SDL_strstr(tdata, "expected_score=10") != NULL;
+  SDL_free(tdata);
+
+  if (!ok) {
+    fprintf(stderr,
+            "D52 FAIL mem=%u log=%llu sel=%zu rec=%lld play=%lld ev=%zu\n",
+            (unsigned)mem_kb, (unsigned long long)log_id0, s->app.selected,
+            (long long)score_rec, (long long)score_play, reloaded.log.count);
+  }
+
+  studio_replay_free(&reloaded);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  mt_editor_scene_free(&s->app.scene);
+  s->app.playing = false;
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  (void)SDL_RemovePath(rpath);
+  (void)SDL_RemovePath(tpath);
+  if (ok)
+    puts("STUDIO_PROF_REPLAY_D52_OK mem_kb=1 draws=1 log_jump=1 "
+         "replay_parity=1 test_export=1");
+  return ok;
+}
+
 static bool check_rules_vars_fsm_breakpoints_d41(void) {
   Studio *off = calloc(1, sizeof *off);
   Studio *on = calloc(1, sizeof *on);
@@ -3285,7 +3452,7 @@ bool studio_foundation_test(void) {
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
          check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33() &&
          check_rules_vars_fsm_breakpoints_d41() && check_script_vm_ai_d42() &&
-         check_asset_deps_repair_d51();
+         check_asset_deps_repair_d51() && check_profiler_logjump_replay_d52();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

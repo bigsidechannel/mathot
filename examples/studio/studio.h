@@ -729,7 +729,15 @@ typedef enum {
   /** @brief Canlı C23 ve .mtvm hot-reload dosya izlemeyi aç/kapat. */
   SYS_HOT_WATCH,
   /** @brief Eksik varlık bağlantılarını tek tıkla otomatik onar. */
-  DIAG_REPAIR_ALL
+  DIAG_REPAIR_ALL,
+  /** @brief Konsol satırından bağlı sahne nesnesine atla. */
+  LOG_JUMP,
+  /** @brief Deterministik MtReplayLog kaydını başlat veya durdur. */
+  SYS_REPLAY_REC,
+  /** @brief Kaydedilen MtReplayLog girdilerini deterministik geri oynat. */
+  SYS_REPLAY_PLAY,
+  /** @brief Kaydı mathot-replay-test-v1 regresyon dosyası olarak dışa aktar. */
+  SYS_REPLAY_EXPORT
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -1041,7 +1049,11 @@ typedef struct Studio {
   int pan_speed;
   int ui_clipped_count;
   char log_lines[6][256];
+  /** @brief Her konsol satırına bağlı nesne kimliği (0 ise yok). */
+  uint64_t log_node_ids[6];
   int log_count;
+  /** @brief Deterministik girdi kayıt ve regresyon oynatma oturumu. */
+  StudioReplaySession replay;
 } Studio;
 
 bool studio_edit_init(Studio *s);
@@ -1103,6 +1115,12 @@ bool studio_c23_build_and_reload_project(Studio *s);
 bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
+/** @brief Durum mesajını isteğe bağlı sahne nesnesi kimliğiyle konsola yazar.
+ */
+void studio_status_node(Studio *s, uint64_t node_id, const char *text);
+/** @brief Stüdyo ve dinamik bankaların tahmini bellek kullanımını KB döndürür.
+ */
+uint32_t studio_estimate_memory_kb(const Studio *s);
 uint64_t studio_edit_hash(const Studio *s);
 bool studio_dirty(const Studio *s);
 bool studio_new_project(Studio *s, const char *dir, const char *name);

@@ -331,6 +331,7 @@ bool studio_edit_init(Studio *s) {
   studio_hot_module_init(&s->hot_module);
   studio_asset_reg_init(&s->asset_registry);
   studio_debug_init(&s->live_debugger);
+  studio_replay_init(&s->replay);
   s->before_scene_switch = backup_edit_scene;
   s->refresh_folders = refresh_edit_folders;
   s->edit->tile_hist = SDL_calloc(32, sizeof *s->edit->tile_hist);

@@ -36,9 +36,14 @@ static void viewport(Studio *s, MtEditorScene *scene) {
     else
       SDL_snprintf(line1, sizeof(line1), "%.1f ms · %.0f FPS", (double)ms,
                    (double)fps);
-    SDL_snprintf(line2, sizeof(line2), "Obj:%zu  Pt:%d  UI:%d  Rules:%d",
-                 scene->count, s->particle_bank.active_count, s->game_ui.count,
-                 s->studio_rule_count);
+    if (pst.sample_count > 0)
+      SDL_snprintf(line2, sizeof(line2), "Draws:%u  Mem:%uKB  Obj:%zu",
+                   (unsigned)pst.avg_draws, (unsigned)pst.last_mem_kb,
+                   scene->count);
+    else
+      SDL_snprintf(line2, sizeof(line2), "Obj:%zu  Pt:%d  UI:%d  Rules:%d",
+                   scene->count, s->particle_bank.active_count,
+                   s->game_ui.count, s->studio_rule_count);
     const MtRect pr =
         studio_ui_area(v.x + v.width - 252.0f, v.y + 44.0f, 240.0f, 44.0f);
     studio_ui_rounded_framed_alpha(s, pr, th->radius_card, th->panel,
@@ -665,6 +670,14 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Jump to and select object";
   case DIAG_REPAIR_ALL:
     return "Auto-repair missing sprite, animation, audio, and UI references";
+  case LOG_JUMP:
+    return "Jump to object referenced by this console entry";
+  case SYS_REPLAY_REC:
+    return "Start or stop deterministic MtReplayLog input recording";
+  case SYS_REPLAY_PLAY:
+    return "Replay recorded MtReplayLog inputs deterministically";
+  case SYS_REPLAY_EXPORT:
+    return "Export recorded session as mathot-replay-test-v1 regression file";
   case ANIM_ADD_PNG:
     return "Add selected PNG to object clip";
   case ANIM_BIND_PNG:

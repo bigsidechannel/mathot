@@ -1590,3 +1590,11 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - `Diagnostics` çubuğunda `Refs`/`Broken` bağımlılık özeti ve eksik
   referansları dosya adı eşleşmesi önceliğiyle onaran `Repair All` düğmesi
   gösterilir.
+
+## Canlı profiler, konsol nesne atlama ve `MtReplayLog` (#83 · D5.2)
+
+- `Perf HUD` ve `Systems -> Debug` sayfası `p50`/`p95` kare süresi yanında
+  gerçek çizim çağrısı (`Draws`) ve tahmini bellek (`Mem`) bilgisini gösterir.
+- `Output` sekmesinde `#id` içeren satırlara tıklamak ilgili sahne nesnesine
+  gider; `Rec`, `Replay` ve `Exp Test` düğmeleri deterministik `.mtrply`
+  kaydı ve `mathot-replay-test-v1` regresyon çıktısı üretir.

@@ -282,6 +282,11 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       }
       editor_diagnose_scene(s);
     } else {
+      if (s->replay.recording || s->replay.playing_back) {
+        s->replay.last_state_hash = studio_replay_runtime_hash(
+            &s->app.preview.runtime, s->app.preview_score);
+        studio_replay_stop(&s->replay);
+      }
       for (int k = 0; k < s->studio_rule_count; ++k)
         s->studio_rules[k].consumed = false;
       studio_anim_runtime_stop(s);

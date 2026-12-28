@@ -3,24 +3,105 @@
 #include <string.h>
 #include <limits.h>
 
-void studio_status(Studio *s, const char *text) {
+static uint64_t extract_node_id_from_msg(const Studio *s, const char *msg) {
+  if (!s || !msg)
+    return 0U;
+  for (size_t i = 0; msg[i] != '\0'; ++i) {
+    if (msg[i] != '#' || msg[i + 1] < '0' || msg[i + 1] > '9')
+      continue;
+    if (i >= 5U && SDL_strncasecmp(msg + i - 5, "Rule ", 5) == 0)
+      continue;
+    char *endp = NULL;
+    const unsigned long long val =
+        (unsigned long long)SDL_strtoull(msg + i + 1, &endp, 10);
+    if (endp == msg + i + 1 || val == 0ULL)
+      continue;
+    const uint64_t id = (uint64_t)val;
+    for (size_t k = 0; k < s->app.scene.count; ++k) {
+      if (s->app.scene.nodes[k].id == id)
+        return id;
+    }
+  }
+  return 0U;
+}
+
+void studio_status_node(Studio *s, uint64_t node_id, const char *text) {
   const char *msg = text ? text : "";
   SDL_strlcpy(s->app.status, msg, sizeof(s->app.status));
   if (!msg[0])
     return;
+  const uint64_t resolved =
+      node_id != 0U ? node_id : extract_node_id_from_msg(s, msg);
   const int cap = (int)(sizeof(s->log_lines) / sizeof(s->log_lines[0]));
   if (s->log_count < 0)
     s->log_count = 0;
   if (s->log_count > cap)
     s->log_count = cap;
-  if (s->log_count > 0 && SDL_strcmp(s->log_lines[0], msg) == 0)
+  if (s->log_count > 0 && SDL_strcmp(s->log_lines[0], msg) == 0) {
+    if (s->log_node_ids[0] == 0U && resolved != 0U)
+      s->log_node_ids[0] = resolved;
     return;
+  }
   const int last = s->log_count < cap ? s->log_count : cap - 1;
-  for (int i = last; i > 0; --i)
+  for (int i = last; i > 0; --i) {
     SDL_strlcpy(s->log_lines[i], s->log_lines[i - 1], sizeof(s->log_lines[i]));
+    s->log_node_ids[i] = s->log_node_ids[i - 1];
+  }
   SDL_strlcpy(s->log_lines[0], msg, sizeof(s->log_lines[0]));
+  s->log_node_ids[0] = resolved;
   if (s->log_count < cap)
     s->log_count++;
+}
+
+void studio_status(Studio *s, const char *text) {
+  studio_status_node(s, 0U, text);
+}
+
+uint32_t studio_estimate_memory_kb(const Studio *s) {
+  if (!s)
+    return 0U;
+  size_t bytes = sizeof(*s);
+  bytes += s->app.scene.capacity * sizeof(MtEditorNode);
+  bytes += s->app.preview.runtime.capacity * sizeof(MtEditorNode);
+  bytes += (size_t)(s->anim_bank.capacity > 0 ? s->anim_bank.capacity : 0) *
+           sizeof(StudioAnimClip);
+  bytes +=
+      (size_t)(s->physics_bank.capacity > 0 ? s->physics_bank.capacity : 0) *
+      sizeof(StudioCollider);
+  bytes +=
+      (size_t)(s->timeline_bank.capacity > 0 ? s->timeline_bank.capacity : 0) *
+      sizeof(StudioNodeTimeline);
+  bytes += (size_t)(s->lighting.capacity > 0 ? s->lighting.capacity : 0) *
+           sizeof(StudioLight);
+  bytes += (size_t)(s->game_ui.capacity > 0 ? s->game_ui.capacity : 0) *
+           sizeof(StudioUiWidget);
+  bytes +=
+      (size_t)(s->audio_mixer.cue_capacity > 0 ? s->audio_mixer.cue_capacity
+                                               : 0) *
+      sizeof(StudioAudioCue);
+  bytes += (size_t)(s->particle_bank.emitter_capacity > 0
+                        ? s->particle_bank.emitter_capacity
+                        : 0) *
+           sizeof(StudioParticleEmitter);
+  bytes += (size_t)(s->particle_bank.pool_capacity > 0
+                        ? s->particle_bank.pool_capacity
+                        : 0) *
+           sizeof(StudioParticle);
+  bytes += (size_t)(s->fsm_bank.capacity > 0 ? s->fsm_bank.capacity : 0) *
+           sizeof(StudioNodeFsm);
+  bytes += (size_t)(s->asset_registry.capacity > 0 ? s->asset_registry.capacity
+                                                   : 0) *
+           sizeof(StudioAssetRecord);
+  bytes += s->replay.log.capacity * sizeof(MtKeyEvent);
+  bytes += s->tree_capacity * 32U;
+  bytes += s->multi_sel_capacity * sizeof(uint64_t);
+  bytes += s->locked_ids_capacity * sizeof(uint64_t);
+  bytes += s->tree_collapsed_capacity * sizeof(uint64_t);
+  bytes += s->prefab_refs_capacity * sizeof(StudioPrefabRef);
+  bytes += s->layers_capacity * sizeof(StudioLayer);
+  bytes += s->node_meta_capacity * sizeof(StudioNodeMeta);
+  const size_t kb = (bytes + 1023U) / 1024U;
+  return kb > 0U ? (uint32_t)kb : 1U;
 }
 
 int studio_glyph(Uint32 ch) {

@@ -47,8 +47,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
-| D5.1 | `[x]` | Varlık kimliği, bağımlılık grafiği, eksik varlık tanısı ve tek tıkla onarım | (bu commit) | gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
-| D5.2 | `[ ]` | Canlı Profiler (p50/p95, çizim çağrısı, bellek), hatadan nesneye gitme ve `MtReplayLog` hata tekrarı (#83) | — | — |
+| D5.1 | `[x]` | Varlık kimliği, bağımlılık grafiği, eksik varlık tanısı ve tek tıkla onarım | `cb7b2b8` | gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
+| D5.2 | `[x]` | Canlı Profiler (p50/p95, çizim çağrısı, bellek), hatadan nesneye gitme ve `MtReplayLog` hata tekrarı (#83) | (bu commit) | gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
 | D5.3 | `[ ]` | Büyük sahne ölçeklenebilirliği: etiket/katman arama ve kilitler (#75) | — | — |
 
 ## Dalga 6 · Çok Türlü Gerçek Oyun Kanıtı ve Teslim

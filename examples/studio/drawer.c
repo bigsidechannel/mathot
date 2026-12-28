@@ -1479,15 +1479,22 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                         BTN_DEFAULT);
     studio_ui_ui_button(s, flow_next(&flow, 64.0f), SHELL_PANEL, 1, -1,
                         "Perf HUD", s->show_perf_hud, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 44.0f), SYS_REPLAY_REC, 0, -1,
+                        "Rec", s->replay.recording, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_REPLAY_PLAY, 0, -1,
+                        "Replay", s->replay.playing_back,
+                        s->replay.log.count == 0, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_REPLAY_EXPORT, 0, -1,
+                        "Exp Test", false, s->replay.log.count == 0,
+                        BTN_DEFAULT);
     if (s->has_project)
       studio_ui_ui_button(s, flow_next(&flow, 88.0f), EXPORT_GAME, 0, -1,
                           "Package .pak", false, !editable, BTN_DEFAULT);
     const StudioProfStats st = studio_debug_compute_stats(&s->live_debugger);
     SDL_snprintf(summary, sizeof summary,
-                 "p50:%.1f  p95:%.1f  max:%.1f ms  Draws:%u  Step:%llu",
-                 (double)st.p50_ms, (double)st.p95_ms, (double)st.max_ms,
-                 (unsigned)st.avg_draws,
-                 (unsigned long long)s->live_debugger.stepped_frames);
+                 "p50:%.1f p95:%.1f ms  Draws:%u  Mem:%uKB  Replay:%zu ev",
+                 (double)st.p50_ms, (double)st.p95_ms, (unsigned)st.avg_draws,
+                 (unsigned)st.last_mem_kb, s->replay.log.count);
   }
 
   float bottom_y = flow.y + flow.row_h;
@@ -1932,7 +1939,11 @@ void panel_output_log(Studio *s) {
   for (int i = 0; i < rows; ++i) {
     const float ry = body_y + (float)i * 20.0f;
     const MtRect rr = studio_ui_area(12.0f, ry, fmaxf(40.0f, w - 24.0f), 18.0f);
-    if (i == 0)
+    const bool linked = s->log_node_ids[i] != 0U;
+    const bool lhov = linked && studio_ui_hot(s, rr, LOG_JUMP, i);
+    if (lhov)
+      studio_ui_rounded_box_alpha(s, rr, th->radius_control, th->hover, 0.90f);
+    else if (i == 0)
       studio_ui_rounded_box_alpha(s, rr, th->radius_control, th->focus_tint,
                                   0.75f);
     else if (i % 2 == 0)

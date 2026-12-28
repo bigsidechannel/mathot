@@ -722,6 +722,10 @@ typedef struct {
   float max_ms;
   uint32_t avg_draws;
   int sample_count;
+  /** @brief Son kaydedilen tahmini çalışma belleği (KB). */
+  uint32_t last_mem_kb;
+  /** @brief Profil penceresindeki en yüksek tahmini bellek (KB). */
+  uint32_t peak_mem_kb;
 } StudioProfStats;
 
 typedef struct {
@@ -745,6 +749,60 @@ bool studio_debug_should_advance(StudioLiveDebugger *dbg);
 void studio_debug_record_frame(StudioLiveDebugger *dbg, float frame_ms,
                                uint32_t draw_calls, uint32_t alloc_count);
 StudioProfStats studio_debug_compute_stats(const StudioLiveDebugger *dbg);
+
+/** @brief Deterministik girdi kaydı, oynatımı ve regresyon dışa aktarım
+ * oturumu. */
+typedef struct {
+  /** @brief MtReplayLog tabanlı zaman damgalı girdi günlüğü. */
+  MtReplayLog log;
+  /** @brief Aktif kayıt kipinde mi? */
+  bool recording;
+  /** @brief Aktif geri oynatma kipinde mi? */
+  bool playing_back;
+  /** @brief Geri oynatma olay dizini. */
+  size_t playback_cursor;
+  /** @brief Geçen oturum süresi (ns). */
+  uint64_t elapsed_ns;
+  /** @brief Aktif eksen tuş bit maskesi (bit 0..3: L/R/D/U). */
+  uint32_t held_mask;
+  /** @brief Son tamamlanan kayıt veya oynatma durum özeti. */
+  uint64_t last_state_hash;
+  /** @brief Son kaydedilen veya yüklenen .mtrply yolu. */
+  char last_path[512];
+} StudioReplaySession;
+
+/** @brief Tekrar oynatma oturumunu sıfırlar. */
+void studio_replay_init(StudioReplaySession *rs);
+/** @brief Tekrar oynatma oturumunun belleğini serbest bırakır. */
+void studio_replay_free(StudioReplaySession *rs);
+/** @brief Verilen tohumla yeni deterministik kayıt oturumu başlatır. */
+void studio_replay_start_record(StudioReplaySession *rs, uint64_t seed);
+/** @brief Kayıt veya geri oynatmayı durdurur. */
+void studio_replay_stop(StudioReplaySession *rs);
+/** @brief Bir sabit adımda değişen eksen tuşlarını MtReplayLog içine kaydeder.
+ */
+bool studio_replay_record_axis(StudioReplaySession *rs, uint64_t tick_ns,
+                               int dx, int dy);
+/** @brief Kaydedilmiş olayları baştan deterministik geri oynatmaya hazırlar. */
+void studio_replay_start_playback(StudioReplaySession *rs);
+/** @brief Bir sabit adım için oynatma eksen girdisini üretir. */
+bool studio_replay_step_axis(StudioReplaySession *rs, uint64_t tick_ns,
+                             int *out_dx, int *out_dy);
+/** @brief Kayıt günlüğünü .mtrply dosyasına kaydeder. */
+bool studio_replay_save_file(const StudioReplaySession *rs, const char *path);
+/** @brief .mtrply dosyasını doğrular ve oturuma yükler. */
+bool studio_replay_load_file(StudioReplaySession *rs, const char *path);
+/** @brief Çalışma anı sahnesi ve puan için deterministik FNV-1a özeti üretir.
+ */
+uint64_t studio_replay_runtime_hash(const MtEditorScene *sc, int64_t score);
+/** @brief Tekrar oynatma kaydından mathot-replay-test-v1 regresyon dosyası
+ * üretir. */
+bool studio_replay_export_regression(const StudioReplaySession *rs,
+                                     const char *replay_path,
+                                     const char *scene_path,
+                                     uint64_t expected_hash,
+                                     int64_t expected_score,
+                                     const char *out_test_path);
 
 /* =========================================================================
  * Stage 20: Standalone .pak Archiver & Cross-Platform Bundle Verification

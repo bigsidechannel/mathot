@@ -454,7 +454,8 @@ int main(int argc, char **argv) {
                           : frame_ms;
     studio_debug_record_frame(
         &s.live_debugger, frame_ms,
-        s.renderer ? mt_renderer_stats(s.renderer).draw_calls : 0U, 0U);
+        s.renderer ? mt_renderer_stats(s.renderer).draw_calls : 0U,
+        studio_estimate_memory_kb(&s));
     last = now;
     if (test) {
       if (frames == 1)

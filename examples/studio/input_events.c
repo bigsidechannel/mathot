@@ -51,7 +51,9 @@ void editor_activate(Studio *s, Hit h) {
       h.action != SYS_AUDIO_CUE_PRESET && h.action != SYS_AUDIO_TEST &&
       h.action != SYS_CAM_TOGGLE && h.action != SYS_DEBUG_TOGGLE &&
       h.action != SYS_OPEN_PANEL && h.action != RULE_TRACE_TOGGLE &&
-      h.action != RULE_BREAKPOINT)
+      h.action != RULE_BREAKPOINT && h.action != LOG_JUMP &&
+      h.action != SYS_REPLAY_REC && h.action != SYS_REPLAY_PLAY &&
+      h.action != SYS_REPLAY_EXPORT)
     return;
   switch (h.action) {
   case COMMAND:
@@ -261,6 +263,29 @@ void editor_activate(Studio *s, Hit h) {
   case DIAG_JUMP:
     if (i >= 0 && i < s->edit->diag_count) {
       const uint64_t target_id = s->edit->diags[i].node_id;
+      if (target_id != 0U) {
+        if (a->playing)
+          editor_command(s, MT_ECMD_TOGGLE_PLAY);
+        for (size_t k = 0; k < a->scene.count; ++k) {
+          if (a->scene.nodes[k].id == target_id) {
+            studio_sel_clear(s);
+            a->selected = k;
+            s->row = (int)k;
+            a->camera.position = a->scene.nodes[k].transform.translation;
+            char note[128];
+            SDL_snprintf(note, sizeof(note),
+                         "Jumped to object from Diagnostics: %s",
+                         a->scene.nodes[k].name);
+            studio_status(s, note);
+            break;
+          }
+        }
+      }
+    }
+    break;
+  case LOG_JUMP:
+    if (i >= 0 && i < s->log_count && s->log_node_ids[i] != 0U) {
+      const uint64_t target_id = s->log_node_ids[i];
       if (a->playing)
         editor_command(s, MT_ECMD_TOGGLE_PLAY);
       for (size_t k = 0; k < a->scene.count; ++k) {
@@ -270,12 +295,63 @@ void editor_activate(Studio *s, Hit h) {
           s->row = (int)k;
           a->camera.position = a->scene.nodes[k].transform.translation;
           char note[128];
-          SDL_snprintf(note, sizeof(note),
-                       "Jumped to object from Diagnostics: %s",
+          SDL_snprintf(note, sizeof(note), "Jumped to object from Console: %s",
                        a->scene.nodes[k].name);
           studio_status(s, note);
           break;
         }
+      }
+    }
+    break;
+  case SYS_REPLAY_REC:
+    if (s->replay.recording) {
+      s->replay.last_state_hash =
+          a->playing ? studio_replay_runtime_hash(&a->preview.runtime,
+                                                  a->preview_score)
+                     : studio_replay_runtime_hash(&a->scene, 0);
+      studio_replay_stop(&s->replay);
+      char msg[96];
+      SDL_snprintf(msg, sizeof msg,
+                   "Replay recording stopped (%zu events, hash=0x%llx).",
+                   s->replay.log.count,
+                   (unsigned long long)s->replay.last_state_hash);
+      studio_status(s, msg);
+    } else {
+      studio_replay_start_record(&s->replay, 1ULL);
+      if (!a->playing)
+        editor_command(s, MT_ECMD_TOGGLE_PLAY);
+      studio_status(s, "Recording MtReplayLog inputs.");
+    }
+    break;
+  case SYS_REPLAY_PLAY:
+    if (s->replay.log.count == 0) {
+      studio_status(s, "No replay recorded yet. Click Rec first.");
+    } else {
+      if (a->playing)
+        editor_command(s, MT_ECMD_TOGGLE_PLAY);
+      editor_command(s, MT_ECMD_TOGGLE_PLAY);
+      studio_replay_start_playback(&s->replay);
+      studio_status(s, "Replaying MtReplayLog deterministically.");
+    }
+    break;
+  case SYS_REPLAY_EXPORT:
+    if (s->replay.log.count == 0) {
+      studio_status(s, "No replay recorded to export.");
+    } else {
+      char rpath[1150], tpath[1150];
+      const char *base_dir =
+          (s->has_project && s->project_dir[0]) ? s->project_dir : ".";
+      if (SDL_snprintf(rpath, sizeof rpath, "%s/last.mtrply", base_dir) <
+              (int)sizeof rpath &&
+          SDL_snprintf(tpath, sizeof tpath, "%s/last.mttest", base_dir) <
+              (int)sizeof tpath &&
+          studio_replay_save_file(&s->replay, rpath) &&
+          studio_replay_export_regression(&s->replay, rpath, s->scene_path,
+                                          s->replay.last_state_hash,
+                                          a->preview_score, tpath)) {
+        studio_status(s, "Exported last.mtrply and last.mttest regression.");
+      } else {
+        studio_status(s, "Failed to export replay regression test.");
       }
     }
     break;
@@ -3612,6 +3688,18 @@ bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right) {
   const int kdy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
   const int dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : kdx;
   const int dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : kdy;
+  if (s->replay.playing_back) {
+    int rdx = 0, rdy = 0;
+    if (!studio_replay_step_axis(&s->replay, STUDIO_TICK_NS, &rdx, &rdy))
+      return true;
+    return studio_project_step(s, STUDIO_TICK_NS, rdx, rdy);
+  }
+  if (s->replay.recording) {
+    const int rdx = test_right ? 1 : dx;
+    const int rdy = test_right ? 0 : dy;
+    (void)studio_replay_record_axis(&s->replay, STUDIO_TICK_NS, rdx, rdy);
+    return studio_project_step(s, STUDIO_TICK_NS, rdx, rdy);
+  }
   if (s->app.preview.mode == MT_PREVIEW_PAUSED)
     return studio_project_step(s, STUDIO_TICK_NS, dx, dy);
   return studio_project_advance(s, elapsed_ns, test_right ? 1 : dx,
