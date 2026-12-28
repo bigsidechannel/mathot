@@ -1918,6 +1918,88 @@ static bool check_collect_rule_sim(void) {
   return ok;
 }
 
+static bool check_atlas_slicer_76(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  const char *pdir = "/tmp/mathot_atlas_slice_76";
+  char adir[256], png_path[300], atlas_path[320], err[128] = {0};
+  SDL_snprintf(adir, sizeof(adir), "%s/assets", pdir);
+  SDL_snprintf(png_path, sizeof(png_path), "%s/sheet.png", adir);
+  SDL_snprintf(atlas_path, sizeof(atlas_path), "%s/sheet.atlas.json", adir);
+  (void)SDL_RemovePath(atlas_path);
+  (void)SDL_RemovePath(png_path);
+  ok = ok && SDL_CreateDirectory(pdir) && SDL_CreateDirectory(adir);
+  if (ok) {
+    SDL_strlcpy(s->project_dir, pdir, sizeof(s->project_dir));
+    s->has_project = true;
+    SDL_Surface *surf = SDL_CreateSurface(64, 32, SDL_PIXELFORMAT_RGBA32);
+    ok = surf && SDL_ClearSurface(surf, 0.2f, 0.6f, 0.9f, 1.0f) &&
+         SDL_SavePNG(surf, png_path);
+    SDL_DestroySurface(surf);
+  }
+  /* 1. Ilk 32x32 dilimleme: 2 kare uretilir ve UV normalize olur. */
+  ok = ok && studio_atlas_slice_png(s, "assets/sheet.png", 32, 32, 0, 0, err,
+                                    sizeof(err));
+  ok = ok && s->atlas_count == 1 && !s->atlases[0].broken &&
+       s->atlases[0].frame_count == 2 &&
+       fabsf(s->atlases[0].frames[1].uv_min.x - 0.5f) < 1e-4f &&
+       fabsf(s->atlases[0].frames[1].uv_max.x - 1.0f) < 1e-4f;
+  /* 2. Ilk kare kimligini ozel ada tasi, margin/spacing ile yeniden dilimle:
+   *    kimlik indekse gore korunmali. */
+  if (ok) {
+    FILE *fp = fopen(atlas_path, "wb");
+    ok = fp &&
+         fputs("{\n  \"format\": \"mathot-atlas-v1\",\n"
+               "  \"image\": \"sheet.png\",\n"
+               "  \"cell_w\": 32, \"cell_h\": 32,\n"
+               "  \"margin\": 0, \"spacing\": 0,\n"
+               "  \"frames\": [\n"
+               "    {\"id\": \"hero_idle\", \"x\": 0, \"y\": 0, \"w\": 32, "
+               "\"h\": 32},\n"
+               "    {\"id\": \"hero_run\", \"x\": 32, \"y\": 0, \"w\": 32, "
+               "\"h\": 32}\n"
+               "  ]\n}\n",
+               fp) >= 0 &&
+         fclose(fp) == 0;
+  }
+  ok = ok && studio_atlas_slice_png(s, "assets/sheet.png", 12, 12, 2, 2, err,
+                                    sizeof(err));
+  ok = ok && s->atlases[0].frame_count == 8 &&
+       SDL_strcmp(s->atlases[0].frames[0].id, "hero_idle") == 0 &&
+       SDL_strcmp(s->atlases[0].frames[1].id, "hero_run") == 0 &&
+       SDL_strcmp(s->atlases[0].frames[2].id, "frame_2") == 0;
+  /* 3. Gecersiz dilimleme reddedilmeli ve onceki JSON bayt-bayt korunmali. */
+  size_t len_before = 0, len_after = 0;
+  void *before = SDL_LoadFile(atlas_path, &len_before);
+  ok = ok && before != NULL &&
+       !studio_atlas_slice_png(s, "assets/sheet.png", 0, 12, 0, 0, err,
+                               sizeof(err)) &&
+       !studio_atlas_slice_png(s, "assets/sheet.png", 12, 12, 999, 0, err,
+                               sizeof(err));
+  void *after = SDL_LoadFile(atlas_path, &len_after);
+  ok = ok && after != NULL && len_before == len_after &&
+       SDL_memcmp(before, after, len_before) == 0;
+  SDL_free(before);
+  SDL_free(after);
+  (void)SDL_RemovePath(atlas_path);
+  (void)SDL_RemovePath(png_path);
+  (void)SDL_RemovePath(adir);
+  (void)SDL_RemovePath(pdir);
+  studio_atlases_clear(s);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_ATLAS_SLICE_76_OK frames=8 ids_preserved=1 bad_kept=1 uv=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -1937,7 +2019,8 @@ bool studio_foundation_test(void) {
          check_live_debugger() && check_export_pak() &&
          check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
-         check_pak_unpack_and_security() && check_collect_rule_sim();
+         check_pak_unpack_and_security() && check_collect_rule_sim() &&
+         check_atlas_slicer_76();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

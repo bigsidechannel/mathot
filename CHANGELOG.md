@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Tek-sayfa GPU atlas UV ve etkileşimli dilimleyici (#76 · Dalga 1 · D1.3):**
+  Atlas kareleri artık tek `sheet_texture` üzerinden UV alt-bölgesiyle
+  çizilip birleştirilir; `Animation -> Slice` paneli atomik yeniden
+  dilimleme ve kararlı kare kimliği koruması sunar.
 - **Gerçek GPU 2D ışık haritası ve post-process (Dalga 1 · D1.2):**
   Editör ve `mathot-player` artık 2D ışıkları `MtRenderTarget` +
   `MT_BLEND_MULTIPLY` ışık haritasında birleştirir; `GPU FX` düğmesi

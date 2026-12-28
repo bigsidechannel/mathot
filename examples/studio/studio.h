@@ -286,15 +286,21 @@ typedef struct {
 /** @brief Bir mathot-atlas-v1 karesinin kimliği, kaynak dikdörtgeni ve dokusu.
  */
 typedef struct {
-  char id[64];       /**< Kararlı kare kimliği. */
-  int x;             /**< Kaynak PNG içi X (piksel). */
-  int y;             /**< Kaynak PNG içi Y (piksel). */
-  int w;             /**< Kaynak genişlik (piksel). */
-  int h;             /**< Kaynak yükseklik (piksel). */
-  float pivot_x;     /**< Dönme merkezi X ([0, 1]). */
-  float pivot_y;     /**< Dönme merkezi Y ([0, 1]). */
-  float aspect;      /**< En-boy oranı (w / h). */
-  MtTexture texture; /**< Kesilmiş kare GPU dokusu. */
+  char id[64];   /**< Kararlı kare kimliği. */
+  int x;         /**< Kaynak PNG içi X (piksel). */
+  int y;         /**< Kaynak PNG içi Y (piksel). */
+  int w;         /**< Kaynak genişlik (piksel). */
+  int h;         /**< Kaynak yükseklik (piksel). */
+  float pivot_x; /**< Dönme merkezi X ([0, 1]). */
+  float pivot_y; /**< Dönme merkezi Y ([0, 1]). */
+  /** @brief En-boy oranı (w / h). */
+  float aspect;
+  /** @brief Sol-üst normalize atlas UV koordinatı [0, 1]. */
+  MtVec2 uv_min;
+  /** @brief Sağ-alt normalize atlas UV koordinatı [0, 1]. */
+  MtVec2 uv_max;
+  /** @brief Atlas sayfasına ait ödünç GPU dokusu (sahibi StudioAtlas). */
+  MtTexture texture;
 } StudioAtlasFrame;
 
 /** @brief Yüklü mathot-atlas-v1 dosyası ve çözümlenmiş kareleri. */
@@ -307,9 +313,18 @@ typedef struct {
   int cell_h;                          /**< Hücre yüksekliği. */
   int margin;                          /**< Kenar boşluğu. */
   int spacing;                         /**< Hücre aralığı. */
-  int frame_count;                     /**< Kare sayısı. */
-  StudioAtlasFrame *frames;            /**< Kare dizisi. */
-  bool broken;                         /**< Bozuk bayrağı. */
+  /** @brief Tek-sayfa atlas GPU dokusu. */
+  MtTexture sheet_texture;
+  /** @brief Atlas kaynak PNG genişliği (piksel). */
+  int sheet_w;
+  /** @brief Atlas kaynak PNG yüksekliği (piksel). */
+  int sheet_h;
+  /** @brief Kare sayısı. */
+  int frame_count;
+  /** @brief Kare dizisi. */
+  StudioAtlasFrame *frames;
+  /** @brief Bozuk bayrağı. */
+  bool broken;
 } StudioAtlas;
 
 /** @brief Çizim anında nesne için çözümlenmiş doku ve kaynak dikdörtgeni. */
@@ -319,9 +334,16 @@ typedef struct {
   int src_y;         /**< Atlas kaynak Y (piksel). */
   int src_w;         /**< Atlas kaynak genişlik. */
   int src_h;         /**< Atlas kaynak yükseklik. */
-  float aspect;      /**< Görsel en-boy oranı. */
-  bool is_atlas;     /**< Atlas karesi ise true. */
-  bool valid;        /**< Geçerli doku varsa true. */
+  /** @brief Sol-üst normalize UV koordinatı [0, 1]. */
+  MtVec2 uv_min;
+  /** @brief Sağ-alt normalize UV koordinatı [0, 1]. */
+  MtVec2 uv_max;
+  /** @brief Görsel en-boy oranı. */
+  float aspect;
+  /** @brief Atlas karesi ise true. */
+  bool is_atlas;
+  /** @brief Geçerli doku varsa true. */
+  bool valid;
 } StudioAnimResolved;
 
 typedef struct {
@@ -593,7 +615,19 @@ typedef enum {
   SYS_C23_UNLOAD,
   SYS_DBG_PAUSE,
   SYS_DBG_STEP,
-  SYS_DBG_LAYER
+  SYS_DBG_LAYER,
+  /** @brief Etkileşimli atlas ızgara dilimleyici panelini aç/kapat. */
+  ANIM_SLICE_TOGGLE,
+  /** @brief Seçili PNG görselini ızgara ayarlarıyla atomik dilimle. */
+  ANIM_SLICE_PNG,
+  /** @brief Dilimleyici hücre genişliğini değiştir (-1/+1). */
+  ANIM_SLICE_CW,
+  /** @brief Dilimleyici hücre yüksekliğini değiştir (-1/+1). */
+  ANIM_SLICE_CH,
+  /** @brief Dilimleyici kenar boşluğunu (margin) değiştir (-1/+1). */
+  ANIM_SLICE_MARGIN,
+  /** @brief Dilimleyici hücre aralığını (spacing) değiştir (-1/+1). */
+  ANIM_SLICE_SPACING
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -731,6 +765,8 @@ typedef struct Studio {
       field, edit_field;
   StudioAtlas atlases[STUDIO_ATLAS_MAX];
   int atlas_count, selected_atlas, selected_atlas_frame;
+  int atlas_slice_w, atlas_slice_h, atlas_slice_margin, atlas_slice_spacing;
+  bool anim_slicer_open;
   float start_x, start_value, home_zoom;
   uint64_t gesture;
   SDL_AudioStream *sound;
@@ -1382,6 +1418,13 @@ int studio_active_atlas_frame_index(const Studio *s, int atlas_index);
  */
 bool studio_atlas_validate_file(const char *atlas_file_path, char *err_buf,
                                 size_t err_cap);
+/**
+ * @brief Proje içi PNG görselini ızgara ayarlarıyla atomik dilimleyip
+ * mathot-atlas-v1 üretir; mevcut kare kimliklerini indeks sırasıyla korur.
+ */
+bool studio_atlas_slice_png(Studio *s, const char *rel_png, int cell_w,
+                            int cell_h, int margin, int spacing, char *err_buf,
+                            size_t err_cap);
 bool studio_tiles_save(const TileSnap *t, const char *scene_path);
 int studio_tiles_load(TileSnap *t, const char *scene_path);
 enum {

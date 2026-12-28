@@ -301,6 +301,10 @@ bool studio_edit_init(Studio *s) {
     return false;
   s->lighting = studio_lighting_defaults();
   s->selected_light = -1;
+  s->atlas_slice_w = 32;
+  s->atlas_slice_h = 32;
+  s->atlas_slice_margin = 0;
+  s->atlas_slice_spacing = 0;
   s->rebind_action_idx = -1;
   s->edit->play_backup_lighting = studio_lighting_defaults();
   studio_input_map_defaults(&s->input_map);

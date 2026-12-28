@@ -570,6 +570,52 @@ void editor_activate(Studio *s, Hit h) {
     studio_status(s, msg);
     break;
   }
+  case ANIM_SLICE_TOGGLE:
+    if (!s->app.playing)
+      s->anim_slicer_open = !s->anim_slicer_open;
+    break;
+  case ANIM_SLICE_CW:
+    if (!s->app.playing)
+      s->atlas_slice_w = SDL_clamp(s->atlas_slice_w + (i < 0 ? -4 : 4), 4, 512);
+    break;
+  case ANIM_SLICE_CH:
+    if (!s->app.playing)
+      s->atlas_slice_h = SDL_clamp(s->atlas_slice_h + (i < 0 ? -4 : 4), 4, 512);
+    break;
+  case ANIM_SLICE_MARGIN:
+    if (!s->app.playing)
+      s->atlas_slice_margin =
+          SDL_clamp(s->atlas_slice_margin + (i < 0 ? -1 : 1), 0, 64);
+    break;
+  case ANIM_SLICE_SPACING:
+    if (!s->app.playing)
+      s->atlas_slice_spacing =
+          SDL_clamp(s->atlas_slice_spacing + (i < 0 ? -1 : 1), 0, 64);
+    break;
+  case ANIM_SLICE_PNG: {
+    if (s->app.playing) {
+      studio_status(s, "Cannot slice atlas while playing.");
+      break;
+    }
+    const int pi = studio_active_png_index(s);
+    if (pi < 0 || !s->media[pi].path[0]) {
+      studio_status(s, "Select a project PNG asset before slicing.");
+      break;
+    }
+    char err[128] = {0};
+    if (studio_atlas_slice_png(s, s->media[pi].path, s->atlas_slice_w,
+                               s->atlas_slice_h, s->atlas_slice_margin,
+                               s->atlas_slice_spacing, err, sizeof(err))) {
+      editor_diagnose_scene(s);
+      studio_status(s, "Atlas sliced atomically (frame IDs preserved).");
+    } else {
+      char msg[192];
+      SDL_snprintf(msg, sizeof(msg), "Atlas slice failed: %s",
+                   err[0] ? err : "invalid settings");
+      studio_status(s, msg);
+    }
+    break;
+  }
   case ANIM_DELETE: {
     if (s->app.playing) {
       studio_status(s, "Cannot edit animation while playing.");

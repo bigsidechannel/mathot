@@ -714,12 +714,14 @@ bool studio_atlas_validate_file(const char *atlas_file_path, char *err_buf,
 static void release_atlas_frames(MtRenderer *renderer, StudioAtlas *at) {
   if (!at)
     return;
+  if (at->sheet_texture.id && renderer)
+    (void)mt_texture_release(renderer, at->sheet_texture);
+  at->sheet_texture = (MtTexture){0};
+  at->sheet_w = 0;
+  at->sheet_h = 0;
   if (at->frames) {
-    for (int i = 0; i < at->frame_count; ++i) {
-      if (at->frames[i].texture.id && renderer)
-        (void)mt_texture_release(renderer, at->frames[i].texture);
+    for (int i = 0; i < at->frame_count; ++i)
       at->frames[i].texture = (MtTexture){0};
-    }
     SDL_free(at->frames);
     at->frames = NULL;
   }
@@ -812,6 +814,8 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
   at->margin = parsed->margin;
   at->spacing = parsed->spacing;
 
+  at->sheet_w = surf->w;
+  at->sheet_h = surf->h;
   if (parsed->frame_count > 0) {
     at->frames = (StudioAtlasFrame *)SDL_calloc((size_t)parsed->frame_count,
                                                 sizeof(StudioAtlasFrame));
@@ -823,45 +827,58 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
       SDL_free(parsed);
       return;
     }
-    SDL_SetSurfaceBlendMode(surf, SDL_BLENDMODE_NONE);
     bool upload_ok = true;
-    for (int i = 0; i < parsed->frame_count; ++i) {
-      const ParsedAtlasFrame *pf = &parsed->frames[i];
-      StudioAtlasFrame *df = &at->frames[i];
-      SDL_strlcpy(df->id, pf->id, sizeof(df->id));
-      df->x = pf->x;
-      df->y = pf->y;
-      df->w = pf->w;
-      df->h = pf->h;
-      df->pivot_x = pf->pivot_x;
-      df->pivot_y = pf->pivot_y;
-      df->aspect = (float)pf->w / (float)pf->h;
-      SDL_Surface *cell =
-          SDL_CreateSurface(pf->w, pf->h, SDL_PIXELFORMAT_RGBA32);
-      if (!cell || cell->pitch != pf->w * 4) {
-        SDL_DestroySurface(cell);
-        upload_ok = false;
-        break;
+    if (s->renderer) {
+      const size_t row_bytes = (size_t)surf->w * 4u;
+      if (surf->pitch == (int)row_bytes) {
+        upload_ok =
+            mt_texture_create(
+                s->renderer,
+                (MtImage){(unsigned)surf->w, (unsigned)surf->h, surf->pixels},
+                &at->sheet_texture) == MT_SUCCESS;
+      } else {
+        uint8_t *tight = (uint8_t *)SDL_malloc(row_bytes * (size_t)surf->h);
+        if (!tight) {
+          upload_ok = false;
+        } else {
+          for (int y = 0; y < surf->h; ++y)
+            SDL_memcpy(tight + (size_t)y * row_bytes,
+                       (const uint8_t *)surf->pixels +
+                           (size_t)y * (size_t)surf->pitch,
+                       row_bytes);
+          upload_ok = mt_texture_create(s->renderer,
+                                        (MtImage){(unsigned)surf->w,
+                                                  (unsigned)surf->h, tight},
+                                        &at->sheet_texture) == MT_SUCCESS;
+          SDL_free(tight);
+        }
       }
-      const SDL_Rect sr = {pf->x, pf->y, pf->w, pf->h};
-      const bool blitted = SDL_BlitSurface(surf, &sr, cell, NULL);
-      const bool uploaded =
-          blitted && mt_texture_create(s->renderer,
-                                       (MtImage){(unsigned)pf->w,
-                                                 (unsigned)pf->h, cell->pixels},
-                                       &df->texture) == MT_SUCCESS;
-      SDL_DestroySurface(cell);
-      if (!uploaded) {
-        upload_ok = false;
-        break;
-      }
-      at->frame_count = i + 1;
     }
     if (!upload_ok) {
       release_atlas_frames(s->renderer, at);
       at->broken = true;
-      SDL_strlcpy(at->error, "Failed to upload atlas frame texture",
+      SDL_strlcpy(at->error, "Failed to upload atlas sheet texture",
                   sizeof(at->error));
+    } else {
+      const float inv_w = 1.0f / (float)surf->w;
+      const float inv_h = 1.0f / (float)surf->h;
+      for (int i = 0; i < parsed->frame_count; ++i) {
+        const ParsedAtlasFrame *pf = &parsed->frames[i];
+        StudioAtlasFrame *df = &at->frames[i];
+        SDL_strlcpy(df->id, pf->id, sizeof(df->id));
+        df->x = pf->x;
+        df->y = pf->y;
+        df->w = pf->w;
+        df->h = pf->h;
+        df->pivot_x = pf->pivot_x;
+        df->pivot_y = pf->pivot_y;
+        df->aspect = (float)pf->w / (float)pf->h;
+        df->uv_min = (MtVec2){(float)pf->x * inv_w, (float)pf->y * inv_h};
+        df->uv_max = (MtVec2){(float)(pf->x + pf->w) * inv_w,
+                              (float)(pf->y + pf->h) * inv_h};
+        df->texture = at->sheet_texture;
+      }
+      at->frame_count = parsed->frame_count;
     }
   }
   SDL_DestroySurface(surf);
@@ -1281,4 +1298,213 @@ int studio_active_atlas_frame_index(const Studio *s, int atlas_index) {
   if (s->selected_atlas_frame >= 0 && s->selected_atlas_frame < at->frame_count)
     return s->selected_atlas_frame;
   return 0;
+}
+
+static bool id_already_used(const char ids[][64], int count, const char *cand) {
+  for (int i = 0; i < count; ++i)
+    if (SDL_strcmp(ids[i], cand) == 0)
+      return true;
+  return false;
+}
+
+bool studio_atlas_slice_png(Studio *s, const char *rel_png, int cell_w,
+                            int cell_h, int margin, int spacing, char *err_buf,
+                            size_t err_cap) {
+  if (!s || !rel_png || !rel_png[0] || !studio_anim_path_valid(rel_png)) {
+    set_err(err_buf, err_cap, "Invalid PNG path for atlas slicing");
+    return false;
+  }
+  if (cell_w <= 0 || cell_h <= 0 || margin < 0 || spacing < 0) {
+    set_err(err_buf, err_cap,
+            "Invalid grid parameters (cell>0, margin/spacing>=0)");
+    return false;
+  }
+  char disk_png[1400];
+  if (!full_project_path(s, rel_png, disk_png, sizeof(disk_png))) {
+    set_err(err_buf, err_cap, "Atlas PNG path is too long");
+    return false;
+  }
+  SDL_Surface *surf = load_rgba_png(disk_png);
+  if (!surf || surf->w <= 0 || surf->h <= 0) {
+    SDL_DestroySurface(surf);
+    set_err(err_buf, err_cap, "Atlas PNG file is missing or corrupt");
+    return false;
+  }
+  const int w = surf->w;
+  const int h = surf->h;
+  SDL_DestroySurface(surf);
+  if ((int64_t)margin + cell_w > w || (int64_t)margin + cell_h > h) {
+    set_err(err_buf, err_cap, "Grid cell and margin exceed PNG dimensions");
+    return false;
+  }
+  const int64_t step_x = (int64_t)cell_w + (int64_t)spacing;
+  const int64_t step_y = (int64_t)cell_h + (int64_t)spacing;
+  const int cols = (int)(((int64_t)w - margin - cell_w) / step_x) + 1;
+  const int rows = (int)(((int64_t)h - margin - cell_h) / step_y) + 1;
+  const int64_t total64 = (int64_t)cols * (int64_t)rows;
+  if (cols <= 0 || rows <= 0 || total64 <= 0 ||
+      total64 > STUDIO_ATLAS_MAX_FRAMES) {
+    set_err(err_buf, err_cap, "Sliced frame count out of allowed range");
+    return false;
+  }
+  const int total = (int)total64;
+
+  /* Hedef <png_koku>.atlas.json yolunu olustur. */
+  char rel_atlas[MT_SCENE_ASSET_PATH_MAX];
+  const size_t plen = SDL_strlen(rel_png);
+  const size_t stem_len =
+      (plen > 4 && SDL_strcasecmp(rel_png + plen - 4, ".png") == 0) ? (plen - 4)
+                                                                    : plen;
+  if (stem_len + 12 >= sizeof(rel_atlas)) {
+    set_err(err_buf, err_cap, "Target atlas path is too long");
+    return false;
+  }
+  SDL_memcpy(rel_atlas, rel_png, stem_len);
+  SDL_memcpy(rel_atlas + stem_len, ".atlas.json", 12);
+  if (!studio_anim_atlas_path_valid(rel_atlas)) {
+    set_err(err_buf, err_cap, "Target atlas path is invalid");
+    return false;
+  }
+  const char *base_png = rel_png;
+  for (const char *p = rel_png; *p; ++p)
+    if (*p == '/' || *p == '\\')
+      base_png = p + 1;
+  for (const char *p = base_png; *p; ++p) {
+    if (*p == '"' || *p == '\\' || (unsigned char)*p < 0x20U) {
+      set_err(err_buf, err_cap, "Unsupported character in PNG file name");
+      return false;
+    }
+  }
+  char dst_atlas[1400];
+  if (!full_project_path(s, rel_atlas, dst_atlas, sizeof(dst_atlas))) {
+    set_err(err_buf, err_cap, "Target atlas disk path is too long");
+    return false;
+  }
+
+  /* Mevcut atlas varsa kare kimliklerini indeks sirasiyla koru. */
+  char (*ids)[64] = SDL_calloc((size_t)total, sizeof(*ids));
+  if (!ids) {
+    set_err(err_buf, err_cap, "Out of memory");
+    return false;
+  }
+  ParsedAtlas *existing = (ParsedAtlas *)SDL_calloc(1, sizeof(*existing));
+  bool has_existing = false;
+  if (existing && SDL_GetPathInfo(dst_atlas, NULL)) {
+    char *ebuf = NULL;
+    size_t elen = 0;
+    if (read_file_alloc(dst_atlas, &ebuf, &elen)) {
+      char ignore[128] = {0};
+      has_existing =
+          parse_atlas_json(ebuf, elen, existing, ignore, sizeof(ignore));
+      SDL_free(ebuf);
+    }
+  }
+  for (int i = 0; i < total; ++i) {
+    if (has_existing && existing && i < existing->frame_count &&
+        existing->frames[i].id[0] &&
+        !id_already_used((const char (*)[64])ids, i, existing->frames[i].id)) {
+      SDL_strlcpy(ids[i], existing->frames[i].id, sizeof(ids[i]));
+    } else {
+      char cand[64];
+      int suffix = i;
+      for (;;) {
+        SDL_snprintf(cand, sizeof(cand), "frame_%d", suffix);
+        if (!id_already_used((const char (*)[64])ids, i, cand))
+          break;
+        ++suffix;
+      }
+      SDL_strlcpy(ids[i], cand, sizeof(ids[i]));
+    }
+  }
+  SDL_free(existing);
+
+  /* Gecici dosyaya yaz ve yeniden okuyarak dogrula. */
+  char tmp_path[1440] = {0};
+  FILE *fp = NULL;
+  for (int attempt = 0; attempt <= 32; ++attempt) {
+    const int n =
+        attempt == 0
+            ? SDL_snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", dst_atlas)
+            : SDL_snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%d", dst_atlas,
+                           attempt - 1);
+    if (n < 0 || (size_t)n >= sizeof(tmp_path)) {
+      SDL_free(ids);
+      set_err(err_buf, err_cap, "Temporary atlas path too long");
+      return false;
+    }
+    fp = fopen(tmp_path, "wbx");
+    if (fp)
+      break;
+    if (errno != EEXIST) {
+      SDL_free(ids);
+      set_err(err_buf, err_cap, "Cannot create temporary atlas file");
+      return false;
+    }
+  }
+  if (!fp) {
+    SDL_free(ids);
+    set_err(err_buf, err_cap, "Cannot allocate temporary atlas file");
+    return false;
+  }
+  bool wok = fprintf(fp,
+                     "{\n  \"format\": \"mathot-atlas-v1\",\n"
+                     "  \"image\": \"%s\",\n"
+                     "  \"cell_w\": %d,\n  \"cell_h\": %d,\n"
+                     "  \"margin\": %d,\n  \"spacing\": %d,\n"
+                     "  \"frames\": [\n",
+                     base_png, cell_w, cell_h, margin, spacing) >= 0;
+  for (int r_i = 0; wok && r_i < rows; ++r_i) {
+    for (int c_i = 0; wok && c_i < cols; ++c_i) {
+      const int idx = r_i * cols + c_i;
+      const int fx = margin + c_i * (cell_w + spacing);
+      const int fy = margin + r_i * (cell_h + spacing);
+      wok = fprintf(fp,
+                    "    {\"id\": \"%s\", \"x\": %d, \"y\": %d, "
+                    "\"w\": %d, \"h\": %d}%s\n",
+                    ids[idx], fx, fy, cell_w, cell_h,
+                    (idx + 1 < total) ? "," : "") >= 0;
+    }
+  }
+  if (wok)
+    wok = fputs("  ]\n}\n", fp) >= 0;
+  const bool flushed = wok && fflush(fp) == 0;
+  const bool closed = fclose(fp) == 0;
+  SDL_free(ids);
+  if (!flushed || !closed ||
+      !studio_atlas_validate_file(tmp_path, err_buf, err_cap)) {
+    (void)SDL_RemovePath(tmp_path);
+    return false;
+  }
+
+  /* Mevcut dosyayi yedekle ve atomik yer degistir; hatada geri al. */
+  char bak_path[1440] = {0};
+  const bool had_orig = SDL_GetPathInfo(dst_atlas, NULL);
+  if (had_orig) {
+    if (!pick_bak_file(dst_atlas, bak_path, sizeof(bak_path)) ||
+        !SDL_RenamePath(dst_atlas, bak_path)) {
+      (void)SDL_RemovePath(tmp_path);
+      set_err(err_buf, err_cap, "Failed to back up existing atlas file");
+      return false;
+    }
+  }
+  if (!SDL_RenamePath(tmp_path, dst_atlas)) {
+    (void)SDL_RemovePath(tmp_path);
+    if (had_orig)
+      (void)SDL_RenamePath(bak_path, dst_atlas);
+    set_err(err_buf, err_cap, "Failed to replace atlas file atomically");
+    return false;
+  }
+  if (had_orig)
+    (void)SDL_RemovePath(bak_path);
+
+  studio_atlases_reload(s);
+  for (int i = 0; i < s->atlas_count; ++i) {
+    if (SDL_strcmp(s->atlases[i].path, rel_atlas) == 0 &&
+        !s->atlases[i].broken && s->atlases[i].frame_count > 0) {
+      s->selected_atlas = i;
+      s->selected_atlas_frame = 0;
+      break;
+    }
+  }
+  return true;
 }

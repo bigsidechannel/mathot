@@ -706,6 +706,8 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
                      "Next Frame", false);
     studio_ui_button(s, flow_next(&flow, 60.0f), ANIM_RELOAD_ATLAS, 0, -1,
                      "Reload", false);
+    studio_ui_ui_button(s, flow_next(&flow, 48.0f), ANIM_SLICE_TOGGLE, 0, -1,
+                        "Slice", s->anim_slicer_open, false, BTN_DEFAULT);
   }
 
   const int ai = studio_active_atlas_index(s);
@@ -729,8 +731,8 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
     studio_ui_rounded_framed(
         s, studio_ui_area(info_x, info_y - 8.0f, 18.0f, 16.0f), 3.0f,
         th->background, th->border);
-    panel_thumbnail_tex(
-        s, af->texture, af->aspect,
+    panel_thumbnail_region(
+        s, af->texture, af->uv_min, af->uv_max, af->aspect,
         studio_ui_area(info_x + 1.0f, info_y - 7.0f, 16.0f, 14.0f));
     char atlas_info[192];
     SDL_snprintf(atlas_info, sizeof(atlas_info), "Atlas: %s#%s (%dx%d · %d,%d)",
@@ -766,6 +768,44 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
                     info_w);
   }
 
+  if (!s->app.playing && s->anim_slicer_open) {
+    const float sy = fmaxf(flow.y + flow.row_h, info_y + 9.0f) + 4.0f;
+    FlowRow sf = {.left = rx + 8.0f,
+                  .right = rx + rw - 8.0f,
+                  .x = rx + 8.0f,
+                  .y = sy,
+                  .row_h = 22.0f,
+                  .gap_x = 4.0f,
+                  .gap_y = 4.0f};
+    studio_ui_ui_button(s, flow_next(&sf, 72.0f), ANIM_SLICE_PNG, 0, -1,
+                        "Slice PNG", false, false, BTN_PLAY);
+    studio_ui_ui_button(s, flow_next(&sf, 36.0f), ANIM_SLICE_CW, -1, -1, "CW -",
+                        false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&sf, 36.0f), ANIM_SLICE_CW, 1, -1, "CW +",
+                        false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&sf, 36.0f), ANIM_SLICE_CH, -1, -1, "CH -",
+                        false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&sf, 36.0f), ANIM_SLICE_CH, 1, -1, "CH +",
+                        false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&sf, 40.0f), ANIM_SLICE_MARGIN, -1, -1,
+                        "Mrg-", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&sf, 40.0f), ANIM_SLICE_MARGIN, 1, -1,
+                        "Mrg+", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&sf, 40.0f), ANIM_SLICE_SPACING, -1, -1,
+                        "Spc-", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&sf, 40.0f), ANIM_SLICE_SPACING, 1, -1,
+                        "Spc+", false, false, BTN_DEFAULT);
+    char sl_info[128];
+    const int pi = studio_active_png_index(s);
+    SDL_snprintf(sl_info, sizeof(sl_info),
+                 "Grid %dx%d · margin %d · spacing %d · PNG: %s",
+                 s->atlas_slice_w, s->atlas_slice_h, s->atlas_slice_margin,
+                 s->atlas_slice_spacing,
+                 pi >= 0 ? s->media[pi].name : "(none)");
+    studio_ui_label(s, rx + 10.0f, sf.y + sf.row_h + 14.0f, 0,
+                    th->text_secondary, sl_info, fmaxf(80.0f, rw - 20.0f));
+    return;
+  }
   const float cards_top = fmaxf(flow.y + flow.row_h, info_y + 9.0f) + 4.0f;
   const float cards_avail_h = (ry + rh) - cards_top - 4.0f;
   if (!frame_count) {
@@ -856,9 +896,10 @@ static void anim_browser(Studio *s, float rx, float ry, float rw, float rh) {
                                  th->radius_control, th->background,
                                  miss ? th->stop : th->border);
         if (af)
-          panel_thumbnail_tex(s, af->texture, af->aspect,
-                              studio_ui_area(card.x + 7.0f, card.y + 6.0f,
-                                             card_w - 14.0f, thumb_h - 4.0f));
+          panel_thumbnail_region(
+              s, af->texture, af->uv_min, af->uv_max, af->aspect,
+              studio_ui_area(card.x + 7.0f, card.y + 6.0f, card_w - 14.0f,
+                             thumb_h - 4.0f));
         else
           studio_ui_icon_sm(s, 13, card.x + (card_w - th->icon_sm) * 0.5f,
                             card.y + 4.0f + (thumb_h - th->icon_sm) * 0.5f,

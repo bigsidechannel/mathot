@@ -900,6 +900,8 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
       const Media *m = find_media_const(s, src->data.png.path);
       if (m && !m->broken && !m->audio && m->texture.id) {
         out->texture = m->texture;
+        out->uv_min = (MtVec2){0.0f, 0.0f};
+        out->uv_max = (MtVec2){1.0f, 1.0f};
         out->aspect = m->aspect;
         out->is_atlas = false;
         out->valid = true;
@@ -916,6 +918,8 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
         out->src_y = af->y;
         out->src_w = af->w;
         out->src_h = af->h;
+        out->uv_min = af->uv_min;
+        out->uv_max = af->uv_max;
         out->aspect = af->aspect;
         out->is_atlas = true;
         out->valid = true;
@@ -928,6 +932,8 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
   const Media *m = find_media_const(s, node->asset);
   if (m && !m->broken && !m->audio && m->texture.id) {
     out->texture = m->texture;
+    out->uv_min = (MtVec2){0.0f, 0.0f};
+    out->uv_max = (MtVec2){1.0f, 1.0f};
     out->aspect = m->aspect;
     out->is_atlas = false;
     out->valid = true;

@@ -1485,3 +1485,13 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   `Night`, `Sepia`, `Noir`, `Bloom`, `CRT`) editörde yalnız sahne
   görünümüne, `mathot-player` içinde tam ekrana uygular.
 - GPU doğrulama girişi: `./mathot-editor --test-lighting-gpu`.
+
+## Tek-sayfa GPU atlas UV ve etkileşimli ızgara dilimleyici (#76 · D1.3)
+
+- `StudioAtlas` artık kaynak PNG'yi tek GPU dokusu (`sheet_texture`)
+  olarak yükler; her kare normalize `uv_min`/`uv_max` alt-bölgesiyle
+  `mt_renderer_sprite_regions` üzerinden tek draw-call yığınında çizilir.
+- `Animation` sekmesindeki `Slice` düğmesi `Slice PNG`, `CW -/+`,
+  `CH -/+`, `Mrg -/+` ve `Spc -/+` araçlarını açar. Yeniden dilimleme
+  mevcut kare kimliklerini korur; geçersiz boyut/kenar boşluğu durumunda
+  mevcut `.atlas.json` bayt-bayt korunur.
