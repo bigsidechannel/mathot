@@ -1,5 +1,21 @@
 # Tekrarı önleme
 
+## GPU paketi, Windows test diski ve API belgesinde aygıt yolu ile atomik çıktı koruması · D7.10
+
+[gpu-paketi.py](../scripts/gpu-paketi.py) daha önce eksik argümanda
+`IndexError` veriyor, `CTestTestfile.cmake` yokluğunu ve PE ikili biçimini
+denetlemiyor ve öngörülebilir `.part` yoluyla yazıyordu.
+[windows-test-diski.sh](../scripts/windows-test-diski.sh) yalnız metinsel
+`/dev/*` önekini elediği için `/tmp/../dev/null` veya sembolik bağlantı
+hedeflerini kaçırabiliyor, yeni görüntü üretmeden önce `rm -f` ile eski
+`çıktı.img` dosyasını silebiliyordu.
+[api-belgesi.py](../scripts/api-belgesi.py) ise `OUTPUT_DIRECTORY` alanını
+tırnak/satır sonu temizliği olmadan `Doxyfile` içine ekleyip mevcut `html/`
+dizinini yerinde güncelliyordu. Üç araç da ön doğrulama, `realpath` tabanlı
+aygıt/sembolik bağlantı reddi, PE kontrolü ve geri almalı atomik değiştirmeyle
+güçlendirildi; Linux CTest üzerindeki [gpu_disk_api.py](../tests/gpu_disk_api.py)
+(`tools.gpu_disk_api`) tüm senaryoları doğrular.
+
 ## Uygulama paketleyicileri ve Tracy CSV denetiminde atomik çıktı ile bozuk girdi koruması · D7.9
 
 [paketle-windows-editor.py](../scripts/paketle-windows-editor.py) daha önce

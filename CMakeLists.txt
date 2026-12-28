@@ -356,6 +356,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.packaging_tracy COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/packaging_tracy.py")
       set_tests_properties(tools.packaging_tracy PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.gpu_disk_api COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/gpu_disk_api.py")
+      set_tests_properties(tools.gpu_disk_api PROPERTIES TIMEOUT 30)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
