@@ -53,8 +53,8 @@ bash scripts/colab.sh debug
 [Başlatıcı](../scripts/colab.sh) geçici CPU oturumu ister. GPU, yüksek
 bellek veya sürekli açık oturum istemez. Kullanım koşulları hesaba bağlıdır.
 300 saniye çıktı gelmezse istemci zaman aşımına uğrar.
-[Çalıştırıcı](../scripts/colab_cpu.py) Git, Clang (tercihen 18), Python ve
-internet erişimi bekler. CMake 3.25+, CTest veya Ninja eksikse geçici dizine
+[Çalıştırıcı](../scripts/colab_cpu.py) Git, Clang veya GCC, Python ve
+internet erişimi bekler. Önce clang-18, sonra clang, ardından gcc aranır. CMake 3.25+, CTest veya Ninja eksikse geçici dizine
 pip ile CMake ve Ninja kurar. Dosya ve ses modülleri açık, grafik kapalıdır.
 Derleme ve CTest tek işçi kullanır. Vulkan performansı, ekran, fiziksel
 hoparlör ve Windows doğrulaması ayrı yapılır.

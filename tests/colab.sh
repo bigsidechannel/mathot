@@ -31,3 +31,21 @@ if RESULT=other bash scripts/colab.sh debug; then exit 1; fi
 if CODE=1 bash scripts/colab.sh debug; then exit 1; fi
 bash scripts/colab.sh debug
 test -e invoked
+
+# Clang bulunmayan Colab makineleri GCC ile devam edebilmeli.
+cd - >/dev/null
+python3 -B - <<'PY'
+from unittest.mock import patch
+from scripts.colab_cpu import find_compiler
+
+for available in (["gcc"], ["clang", "gcc"], ["clang-18", "clang", "gcc"]):
+    with patch("shutil.which", side_effect=lambda n: n if n in available else None):
+        assert find_compiler() == available[0]
+with patch("shutil.which", return_value=None):
+    try:
+        find_compiler()
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("Derleyicisiz ortam reddedilmedi")
+PY

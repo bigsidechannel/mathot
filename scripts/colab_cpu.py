@@ -24,6 +24,13 @@ def run(*args, cwd):
             raise subprocess.CalledProcessError(proc.returncode, args)
 
 
+def find_compiler():
+    for name in ("clang-18", "clang", "gcc"):
+        if path := shutil.which(name):
+            return path
+    raise RuntimeError("Clang veya GCC gerekli. Colab için docs/COLAB.md dosyasına bak.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revision")
@@ -40,9 +47,7 @@ def main():
         if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=src,
                                    text=True).strip() != args.revision:
             raise RuntimeError("Git kaydı eşleşmedi")
-        compiler = shutil.which("clang-18") or shutil.which("clang")
-        if not compiler:
-            raise RuntimeError("Clang gerekli. Colab için docs/COLAB.md dosyasına bak.")
+        compiler = find_compiler()
         run(compiler, "--version", cwd=src)
         cmake = shutil.which("cmake")
         ninja = shutil.which("ninja")
