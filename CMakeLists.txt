@@ -262,6 +262,11 @@ if(MATHOT_GRAPHICS)
       add_test(NAME editor.invalid_test_args COMMAND "${CMAKE_COMMAND}"
         "-DPROGRAM=$<TARGET_FILE:mathot_editor_app>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_args.cmake")
       set_tests_properties(editor.invalid_test_args PROPERTIES TIMEOUT 20)
+      add_test(NAME player.invalid_args COMMAND "${CMAKE_COMMAND}"
+        "-DPROGRAM=$<TARGET_FILE:mathot_player>"
+        "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/player_args_tmp"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/player_args.cmake")
+      set_tests_properties(player.invalid_args PROPERTIES TIMEOUT 20)
     endif()
     add_executable(mathot_cube3d examples/cube3d.c)
     set_target_properties(mathot_cube3d PROPERTIES OUTPUT_NAME mathot-cube3d)

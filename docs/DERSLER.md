@@ -1,5 +1,17 @@
 # Tekrarı önleme
 
+## Bağımsız oyuncuda pencere öncesi argüman ve yol doğrulaması · D7.5
+
+[player.c](../examples/player.c) daha önce `--smoke-frames` olmadan verilen
+test seçeneklerini sessizce temizleyip etkileşimli döngüye düşüyor, 6 argümanlı
+kipte pencere boyutlarını `(uint32_t)atoi` ile taşmaya açık çeviriyor ve
+proje/sahne/girdi doğrulamasından önce SDL penceresi ile Vulkan çizicisini
+açıyordu. `parse_int_range`, `is_regular_file` ve `is_valid_output_path`
+yardımcıları ile tüm giriş doğrulamaları `mt_window_create` öncesine taşındı;
+[player_args.cmake](../tests/player_args.cmake) (`player.invalid_args`)
+geçersiz çağrıların video başlatmadan çıkış kodu 1 ile reddedildiğini ve
+geçerli girdilerin video aşamasına ulaştığını CTest üzerinde sınar.
+
 ## Wayland küçültme sırasında bekleyen etkinleştirme yapılandırması · D7.4
 
 Wayland `xdg_toplevel` durumunda küçültme bayrağı bulunmadığından SDL3
