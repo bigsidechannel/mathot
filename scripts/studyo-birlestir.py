@@ -21,7 +21,7 @@ def fnv1a_64(data: bytes) -> str:
 
 
 def fhex(val: float) -> str:
-    return struct.pack("<f", val).hex()
+    return struct.pack(">f", val).hex()
 
 
 def make_scene(path: Path, rows: list[tuple]) -> None:

@@ -1,5 +1,20 @@
 # Tekrarı önleme
 
+## Sahne birleştirme ve atlas aktarımında çakışma ile yedek koruması · D7.7
+
+[sahne-birlestir.py](../scripts/sahne-birlestir.py) daha önce `checksum=`
+FNV-1a değerini, bozuk alan/UTF-8 verisini ve birleşik sahnedeki ebeveyn
+döngülerini veya eksik ebeveynleri doğrulamıyor, yanlış `--choose` değerini
+sessizce varsayılana çevirebiliyordu; ayrıca [studyo-birlestir.py](../scripts/studyo-birlestir.py)
+ile birlikte küçük uçlu (`<f`) float hex kullandığından `src/editor/scene.c`
+büyük uçlu (`>f`, `1.0f = 3f800000`, `NaN = 7fc00000`, `Inf = 7f800000`)
+sahneleriyle uyuşmuyordu. [atlas-aktar.py](../scripts/atlas-aktar.py)
+ise yalnız ilk 24 bayt PNG başlığına bakıyor ve doğrulamadan önce `.bak`
+yedeğinin üzerine yazıyordu. İki betik de ön doğrulama, `>f` hex float uyumu
+ve atomik değiştirme ile güncellendi; Linux CTest üzerindeki
+[merge_atlas.py](../tests/merge_atlas.py) (`tools.merge_atlas`) çakışma,
+bozuk girdi, `.bak` koruma ve bayt düzeyinde geri alma senaryolarını doğrular.
+
 ## Paketleme ve varlık denetiminde bozuk girdi ile önceki çıktı koruması · D7.6
 
 [oyun-paketle.py](../scripts/oyun-paketle.py) daha önce proje, sahne ve kural

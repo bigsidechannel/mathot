@@ -66,7 +66,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D7.4 Varsayılan SDL Wayland sürücüsünde uçuşta kalan ACTIVATED configure olayının küçültme bayrağını sıfırlaması (renderer.present aşama 2 zaman aşımı) SDL_SyncWindow senkronizasyonu ve gecikmiş ilk etkinleştirme korumasıyla giderildi. Varsayılan Wayland sürücüsünde ardışık 20 normal ve 10 ASan/UBSan tekrarı, X11 tam küçültme/geri açma döngüsü ve X11 normal/ASan/UBSan 74/74 geçti.
 - [x] D7.5 mathot-player geçersiz argümanları, boş/eksik değerleri, --smoke-frames olmadan verilen test seçeneklerini, bozuk pencere boyutlarını ve eksik/bozuk proje, paket, sahne, girdi veya çıktı yollarını pencere açmadan reddediyor (`player.invalid_args`). Varsayılan sürücüde `player.invalid_args`, X11 normal ve ASan/UBSan 75/75, çoklu sahne, eski kayıt uyumluluğu, editör-oyuncu eşliği ve 2/2 görsel referans geçti.
 - [x] D7.6 oyun-paketle.py ve varlik-denetle.py geçersiz yol, sağlama toplamı, eksik/harf uyumsuz varlık ve geçersiz `--remap` girdilerini kaynak ve önceki çıktıyı koruyarak reddediyor; Linux CTest `tools.packager_audit` eklendi. X11 normal ve ASan/UBSan 76/76, `studyo-paket.py`, `studyo-varlik-denetimi.py`, `studyo-iki-sahne.py` ve `studyo-coklu-sahne.py` geçti.
-- [ ] D7.7 sahne-birlestir.py ve atlas-aktar.py çakışma, bozuk girdi ve bayt koruma geri alma senaryolarını CTest regresyonuna bağla.
+- [x] D7.7 sahne-birlestir.py ve atlas-aktar.py sıkı FNV-1a/graf doğrulaması, `src/editor/scene.c` uyumlu büyük uçlu IEEE-754 hex float (`>f`, `1.0f=3f800000`, `NaN`/`Inf` reddi), birleşik ebeveyn döngüsü/eksik ebeveyn reddi, tam PNG bütünlük doğrulaması ve `.bak` yedeğini koruyan atomik geri alma ile güçlendirildi; Linux CTest `tools.merge_atlas` eklendi.
+- [ ] D7.8 hata-tekrar.py onay, kişisel veri ayıklaması, bozuk/güvensiz girdi reddi ve atomik gerileme testi üretimini Linux CTest regresyonuna bağla.
 
 ## BLOCKED_HUMAN
 
