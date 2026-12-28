@@ -334,6 +334,115 @@ void editor_activate(Studio *s, Hit h) {
       studio_status(s, "Replaying MtReplayLog deterministically.");
     }
     break;
+  case LAYER_ADD:
+    if (!a->playing && studio_reserve_layers(s, (size_t)s->layer_count + 1U)) {
+      const int idx = s->layer_count++;
+      s->layers[idx] = (StudioLayer){
+          .order = idx, .visible = true, .locked = false, .prev_visible = true};
+      SDL_snprintf(s->layers[idx].name, sizeof s->layers[idx].name, "Layer %d",
+                   idx + 1);
+      editor_record(s);
+      char msg[64];
+      SDL_snprintf(msg, sizeof msg, "Added %s.", s->layers[idx].name);
+      studio_status(s, msg);
+    }
+    break;
+  case LAYER_FILTER:
+    if (s->layer_count > 0) {
+      s->active_layer_filter++;
+      if (s->active_layer_filter >= s->layer_count)
+        s->active_layer_filter = -1;
+      char msg[64];
+      if (s->active_layer_filter >= 0)
+        SDL_snprintf(msg, sizeof msg, "Outliner layer filter: %s.",
+                     s->layers[s->active_layer_filter].name);
+      else
+        SDL_strlcpy(msg, "Outliner layer filter: All.", sizeof msg);
+      studio_status(s, msg);
+    }
+    break;
+  case LAYER_LOCK:
+    if (!a->playing && s->layer_count > 0) {
+      const int li = s->active_layer_filter >= 0 ? s->active_layer_filter : 0;
+      s->layers[li].locked = !s->layers[li].locked;
+      editor_record(s);
+      char msg[64];
+      SDL_snprintf(msg, sizeof msg, "Layer %s %s.", s->layers[li].name,
+                   s->layers[li].locked ? "locked" : "unlocked");
+      studio_status(s, msg);
+    }
+    break;
+  case LAYER_VIS:
+    if (s->layer_count > 0) {
+      const int li = s->active_layer_filter >= 0 ? s->active_layer_filter : 0;
+      if (s->solo_active)
+        s->solo_active = false;
+      s->layers[li].visible = !s->layers[li].visible;
+      if (!a->playing)
+        editor_record(s);
+      char msg[64];
+      SDL_snprintf(msg, sizeof msg, "Layer %s %s.", s->layers[li].name,
+                   s->layers[li].visible ? "shown" : "hidden");
+      studio_status(s, msg);
+    }
+    break;
+  case LAYER_SOLO:
+    if (s->layer_count > 0) {
+      const int li = s->active_layer_filter >= 0 ? s->active_layer_filter : 0;
+      const bool turn_off = s->solo_active;
+      studio_layer_solo(s, turn_off ? -1 : li);
+      char msg[64];
+      if (turn_off)
+        SDL_strlcpy(msg, "Layer solo disabled.", sizeof msg);
+      else
+        SDL_snprintf(msg, sizeof msg, "Solo layer: %s.", s->layers[li].name);
+      studio_status(s, msg);
+    }
+    break;
+  case NODE_LAYER_CYCLE:
+    if (!a->playing && s->layer_count > 0 && a->selected < a->scene.count) {
+      const MtEditorNode *n = &a->scene.nodes[a->selected];
+      const StudioNodeMeta *m = studio_node_meta_find_const(s, n->id);
+      const int cur_li = m ? m->layer_index : -1;
+      char tag_copy[32] = "";
+      if (m)
+        SDL_strlcpy(tag_copy, m->tag, sizeof tag_copy);
+      const int next_li = (cur_li + 1) % s->layer_count;
+      if (studio_node_meta_set(s, n->id, next_li, tag_copy)) {
+        editor_record(s);
+        char msg[96];
+        SDL_snprintf(msg, sizeof msg, "Assigned %s to layer %s.", n->name,
+                     s->layers[next_li].name);
+        studio_status(s, msg);
+      }
+    }
+    break;
+  case NODE_TAG_CYCLE:
+    if (!a->playing && a->selected < a->scene.count) {
+      static const char *const kTags[5] = {"", "player", "enemy", "pickup",
+                                           "bg"};
+      const MtEditorNode *n = &a->scene.nodes[a->selected];
+      const StudioNodeMeta *m = studio_node_meta_find_const(s, n->id);
+      const int cur_li = m ? m->layer_index : 0;
+      int ti = 0;
+      if (m && m->tag[0]) {
+        for (int k = 1; k < 5; ++k) {
+          if (SDL_strcasecmp(m->tag, kTags[k]) == 0) {
+            ti = k;
+            break;
+          }
+        }
+      }
+      const char *next_tag = kTags[(ti + 1) % 5];
+      if (studio_node_meta_set(s, n->id, cur_li, next_tag)) {
+        editor_record(s);
+        char msg[96];
+        SDL_snprintf(msg, sizeof msg, "Tagged %s as '%s'.", n->name,
+                     next_tag[0] ? next_tag : "(none)");
+        studio_status(s, msg);
+      }
+    }
+    break;
   case SYS_REPLAY_EXPORT:
     if (s->replay.log.count == 0) {
       studio_status(s, "No replay recorded to export.");

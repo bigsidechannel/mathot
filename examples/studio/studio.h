@@ -737,7 +737,21 @@ typedef enum {
   /** @brief Kaydedilen MtReplayLog girdilerini deterministik geri oynat. */
   SYS_REPLAY_PLAY,
   /** @brief Kaydı mathot-replay-test-v1 regresyon dosyası olarak dışa aktar. */
-  SYS_REPLAY_EXPORT
+  SYS_REPLAY_EXPORT,
+  /** @brief Sahneye yeni düzenleme katmanı ekle. */
+  LAYER_ADD,
+  /** @brief Outliner katman süzgecini döndür (All -> katmanlar). */
+  LAYER_FILTER,
+  /** @brief Etkin katmanın kilidini aç/kapat. */
+  LAYER_LOCK,
+  /** @brief Etkin katmanın görünürlüğünü aç/kapat. */
+  LAYER_VIS,
+  /** @brief Etkin katmanı tek başına göster (solo) aç/kapat. */
+  LAYER_SOLO,
+  /** @brief Seçili nesnenin atandığı katmanı döndür. */
+  NODE_LAYER_CYCLE,
+  /** @brief Seçili nesnenin etiketini döndür. */
+  NODE_TAG_CYCLE
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -1038,6 +1052,12 @@ typedef struct Studio {
   size_t layers_capacity;
   int layer_count;
   bool solo_active;
+  /** @brief Etkin Outliner katman süzgeci (-1 tümü). */
+  int active_layer_filter;
+  /** @brief Son çizimde görüntü alanından geçen nesne sayısı. */
+  uint32_t last_visible_nodes;
+  /** @brief Son çizimde katman/görüş dışı elenen nesne sayısı. */
+  uint32_t last_culled_nodes;
   StudioNodeMeta *node_meta;
   size_t node_meta_capacity;
   int node_meta_count;
@@ -1778,6 +1798,19 @@ bool studio_check_prefab(Studio *s, int step, const char *proj_dir,
 bool studio_layers_save(const Studio *s, const char *scene_path);
 int studio_layers_load(Studio *s, const char *scene_path);
 bool studio_node_layer_locked(const Studio *s, uint64_t node_id);
+/** @brief Nesne kimliği için katman/etiket meta kaydını O(1)/O(log N) bulur. */
+const StudioNodeMeta *studio_node_meta_find_const(const Studio *s,
+                                                  uint64_t node_id);
+/** @brief Nesnenin bağlı katmanının görünür olup olmadığını döndürür. */
+bool studio_node_layer_visible(const Studio *s, uint64_t node_id);
+/** @brief Nesnenin ad/tag:/layer:/locked: sorgusu ve katman süzgecine uyup
+ * uymadığını sınar. */
+bool studio_node_matches_query(const Studio *s, const MtEditorNode *n,
+                               const char *query, int layer_filter);
+/** @brief Nesnenin katman ve etiket meta kaydını sıralı biçimde ekler veya
+ * günceller. */
+bool studio_node_meta_set(Studio *s, uint64_t node_id, int layer_index,
+                          const char *tag);
 void studio_layer_solo(Studio *s, int layer_index);
 int studio_search_nodes(const Studio *s, const char *name_q, const char *tag_q,
                         uint64_t *out_ids, int cap);

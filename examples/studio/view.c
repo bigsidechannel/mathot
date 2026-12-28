@@ -678,6 +678,20 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Replay recorded MtReplayLog inputs deterministically";
   case SYS_REPLAY_EXPORT:
     return "Export recorded session as mathot-replay-test-v1 regression file";
+  case LAYER_ADD:
+    return "Add a new layer to the scene";
+  case LAYER_FILTER:
+    return "Cycle Outliner layer filter (All / layers)";
+  case LAYER_LOCK:
+    return "Lock or unlock active layer";
+  case LAYER_VIS:
+    return "Show or hide active layer";
+  case LAYER_SOLO:
+    return "Solo active layer (hide others)";
+  case NODE_LAYER_CYCLE:
+    return "Move selected object to the next layer";
+  case NODE_TAG_CYCLE:
+    return "Cycle selected object tag (player/enemy/pickup/bg)";
   case ANIM_ADD_PNG:
     return "Add selected PNG to object clip";
   case ANIM_BIND_PNG:

@@ -173,6 +173,7 @@ bool editor_initial_scene(Studio *s) {
   s->selected_emitter = 0;
   s->selected_ui_widget = 0;
   s->rebind_action_idx = -1;
+  s->active_layer_filter = -1;
   s->anim_preview_node_id = 0;
   s->selected_asset = -1;
   editor_frame_scene(s);

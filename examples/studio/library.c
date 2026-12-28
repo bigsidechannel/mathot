@@ -57,6 +57,127 @@ void studio_status(Studio *s, const char *text) {
   studio_status_node(s, 0U, text);
 }
 
+static bool lib_contains_icase(const char *hay, const char *needle) {
+  if (!needle || !needle[0])
+    return true;
+  if (!hay || !hay[0])
+    return false;
+  const size_t nlen = SDL_strlen(needle);
+  for (const char *p = hay; *p != '\0'; ++p) {
+    size_t k = 0;
+    while (k < nlen && p[k] != '\0') {
+      unsigned char a = (unsigned char)p[k];
+      unsigned char b = (unsigned char)needle[k];
+      if (a >= 'A' && a <= 'Z')
+        a = (unsigned char)(a + 32);
+      if (b >= 'A' && b <= 'Z')
+        b = (unsigned char)(b + 32);
+      if (a != b)
+        break;
+      ++k;
+    }
+    if (k == nlen)
+      return true;
+  }
+  return false;
+}
+
+static bool lib_id_is_locked(const Studio *s, uint64_t id) {
+  if (!s || !s->locked_ids || s->locked_count <= 0 || id == 0U)
+    return false;
+  int lo = 0;
+  int hi = s->locked_count - 1;
+  while (lo <= hi) {
+    const int mid = lo + (hi - lo) / 2;
+    const uint64_t mid_id = s->locked_ids[mid];
+    if (mid_id == id)
+      return true;
+    if (mid_id < id)
+      lo = mid + 1;
+    else
+      hi = mid - 1;
+  }
+  return false;
+}
+
+const StudioNodeMeta *studio_node_meta_find_const(const Studio *s,
+                                                  uint64_t node_id) {
+  if (!s || !s->node_meta || s->node_meta_count <= 0 || node_id == 0U)
+    return NULL;
+  const int count = s->node_meta_count;
+  if (node_id - 1U < (uint64_t)count &&
+      s->node_meta[node_id - 1U].node_id == node_id)
+    return &s->node_meta[node_id - 1U];
+  int lo = 0;
+  int hi = count - 1;
+  while (lo <= hi) {
+    const int mid = lo + (hi - lo) / 2;
+    const uint64_t mid_id = s->node_meta[mid].node_id;
+    if (mid_id == node_id)
+      return &s->node_meta[mid];
+    if (mid_id < node_id)
+      lo = mid + 1;
+    else
+      hi = mid - 1;
+  }
+  if (count <= 128 ||
+      s->node_meta[0].node_id > s->node_meta[count - 1].node_id) {
+    for (int i = 0; i < count; ++i) {
+      if (s->node_meta[i].node_id == node_id)
+        return &s->node_meta[i];
+    }
+  }
+  return NULL;
+}
+
+bool studio_node_layer_visible(const Studio *s, uint64_t node_id) {
+  if (!s || s->layer_count <= 0)
+    return true;
+  const StudioNodeMeta *m = studio_node_meta_find_const(s, node_id);
+  if (m && m->layer_index >= 0 && m->layer_index < s->layer_count)
+    return s->layers[m->layer_index].visible;
+  return true;
+}
+
+bool studio_node_matches_query(const Studio *s, const MtEditorNode *n,
+                               const char *query, int layer_filter) {
+  if (!s || !n)
+    return false;
+  const StudioNodeMeta *m = studio_node_meta_find_const(s, n->id);
+  if (layer_filter >= 0 && layer_filter < s->layer_count) {
+    if (!m || m->layer_index != layer_filter)
+      return false;
+  }
+  if (!query || !query[0])
+    return true;
+  const char *layer_name =
+      (m && m->layer_index >= 0 && m->layer_index < s->layer_count)
+          ? s->layers[m->layer_index].name
+          : NULL;
+  if (SDL_strncasecmp(query, "tag:", 4) == 0)
+    return m && lib_contains_icase(m->tag, query + 4);
+  if (query[0] == '#')
+    return m && lib_contains_icase(m->tag, query + 1);
+  if (SDL_strncasecmp(query, "layer:", 6) == 0)
+    return layer_name && lib_contains_icase(layer_name, query + 6);
+  if (query[0] == '@')
+    return layer_name && lib_contains_icase(layer_name, query + 1);
+  if (SDL_strncasecmp(query, "locked:", 7) == 0 ||
+      SDL_strncasecmp(query, "lock:", 5) == 0) {
+    const bool layer_lk = m && m->layer_index >= 0 &&
+                          m->layer_index < s->layer_count &&
+                          s->layers[m->layer_index].locked;
+    return lib_id_is_locked(s, n->id) || layer_lk;
+  }
+  if (lib_contains_icase(n->name, query))
+    return true;
+  if (m && lib_contains_icase(m->tag, query))
+    return true;
+  if (layer_name && lib_contains_icase(layer_name, query))
+    return true;
+  return false;
+}
+
 uint32_t studio_estimate_memory_kb(const Studio *s) {
   if (!s)
     return 0U;

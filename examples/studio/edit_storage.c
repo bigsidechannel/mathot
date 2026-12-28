@@ -319,6 +319,7 @@ bool studio_edit_init(Studio *s) {
   s->atlas_slice_margin = 0;
   s->atlas_slice_spacing = 0;
   s->rebind_action_idx = -1;
+  s->active_layer_filter = -1;
   s->edit->play_backup_lighting = studio_lighting_defaults();
   studio_input_map_defaults(&s->input_map);
   studio_game_ui_init(&s->game_ui);

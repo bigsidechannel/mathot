@@ -3362,6 +3362,137 @@ static bool check_profiler_logjump_replay_d52(void) {
   return ok;
 }
 
+static bool check_large_scene_scalability_d53(void) {
+  enum { N = 4000 };
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) && studio_reserve_layers(s, 4) &&
+            studio_reserve_meta(s, N);
+  mt_editor_scene_init(&s->app.scene);
+  s->layer_count = 4;
+  s->layers[0] = (StudioLayer){.name = "Background",
+                               .order = 0,
+                               .visible = true,
+                               .locked = true,
+                               .prev_visible = true};
+  s->layers[1] = (StudioLayer){.name = "Gameplay",
+                               .order = 1,
+                               .visible = true,
+                               .locked = false,
+                               .prev_visible = true};
+  s->layers[2] = (StudioLayer){.name = "Enemy",
+                               .order = 2,
+                               .visible = true,
+                               .locked = false,
+                               .prev_visible = true};
+  s->layers[3] = (StudioLayer){.name = "FX",
+                               .order = 3,
+                               .visible = false,
+                               .locked = false,
+                               .prev_visible = false};
+
+  for (int i = 0; ok && i < N; ++i) {
+    const uint64_t id = (uint64_t)(i + 1);
+    MtEditorNode node = {
+        .id = id,
+        .visible = true,
+        .transform = {.translation = {(float)(i % 80), (float)(i / 80)},
+                      .scale = {1.0f, 1.0f}}};
+    SDL_snprintf(node.name, sizeof node.name, "Obj_%d", i + 1);
+    SDL_strlcpy(node.asset, "sprites/box.png", sizeof node.asset);
+    ok = ok && mt_editor_scene_add(&s->app.scene, node) == MT_SUCCESS;
+    int li = 1;
+    const char *tag = "prop";
+    if (i < 1000) {
+      li = 0;
+      tag = "bg";
+    } else if (i < 2600) {
+      li = 1;
+      tag = "play";
+    } else if (i < 3000) {
+      li = 2;
+      tag = ((i - 2600) % 10 == 0) ? "boss" : "enemy";
+    } else {
+      li = 3;
+      tag = "fx";
+    }
+    ok = ok && studio_node_meta_set(s, id, li, tag);
+  }
+  studio_set_locked(s, 1001ULL, true);
+
+  int tag_boss = 0, tag_boss_hash = 0;
+  int layer_enemy = 0, layer_enemy_at = 0;
+  int locked_hits = 0, f2_boss = 0, f1_boss = 0;
+  for (int i = 0; ok && i < N; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (studio_node_matches_query(s, n, "tag:boss", -1))
+      tag_boss++;
+    if (studio_node_matches_query(s, n, "#boss", -1))
+      tag_boss_hash++;
+    if (studio_node_matches_query(s, n, "layer:enemy", -1))
+      layer_enemy++;
+    if (studio_node_matches_query(s, n, "@enemy", -1))
+      layer_enemy_at++;
+    if (studio_node_matches_query(s, n, "locked:", -1))
+      locked_hits++;
+    if (studio_node_matches_query(s, n, "boss", 2))
+      f2_boss++;
+    if (studio_node_matches_query(s, n, "boss", 1))
+      f1_boss++;
+  }
+  ok = ok && tag_boss == 40 && tag_boss_hash == 40 && layer_enemy == 400 &&
+       layer_enemy_at == 400 && locked_hits == 1001 && f2_boss == 40 &&
+       f1_boss == 0;
+  ok = ok && studio_node_layer_locked(s, 1ULL) &&
+       !studio_node_layer_locked(s, 1001ULL);
+  ok = ok && !studio_node_layer_visible(s, 3001ULL) &&
+       studio_node_layer_visible(s, 1001ULL);
+
+  studio_layer_solo(s, 1);
+  ok = ok && !studio_node_layer_visible(s, 1ULL) &&
+       studio_node_layer_visible(s, 1001ULL) &&
+       !studio_node_layer_visible(s, 3001ULL);
+  studio_layer_solo(s, -1);
+  ok = ok && studio_node_layer_visible(s, 1ULL) &&
+       studio_node_layer_visible(s, 1001ULL) &&
+       !studio_node_layer_visible(s, 3001ULL);
+
+  /* 10 tam ağaç + filtre geçişinin ortalama süresini ölç. */
+  const uint64_t t0 = mt_time_ns();
+  int bench_hits = 0;
+  for (int pass = 0; ok && pass < 10; ++pass) {
+    const int total = studio_tree_order(s, &s->app.scene, false);
+    if (total != N) {
+      ok = false;
+      break;
+    }
+    for (int i = 0; i < total; ++i) {
+      if (studio_node_matches_query(
+              s, &s->app.scene.nodes[s->tree_workspace[i].row.index], "#boss",
+              -1))
+        bench_hits++;
+    }
+  }
+  const uint64_t t1 = mt_time_ns();
+  const double avg_ms = (double)(t1 > t0 ? (t1 - t0) : 0U) * 1e-6 / 10.0;
+  ok = ok && bench_hits == 400 && avg_ms < 25.0;
+
+  mt_editor_scene_free(&s->app.scene);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    printf("STUDIO_SCALE_D53_OK nodes=4000 tag_hits=%d layer_lock=1 "
+           "layer_vis=1 filter_ms=%.2f\n",
+           tag_boss, avg_ms);
+  return ok;
+}
+
 static bool check_rules_vars_fsm_breakpoints_d41(void) {
   Studio *off = calloc(1, sizeof *off);
   Studio *on = calloc(1, sizeof *on);
@@ -3452,7 +3583,8 @@ bool studio_foundation_test(void) {
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
          check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33() &&
          check_rules_vars_fsm_breakpoints_d41() && check_script_vm_ai_d42() &&
-         check_asset_deps_repair_d51() && check_profiler_logjump_replay_d52();
+         check_asset_deps_repair_d51() && check_profiler_logjump_replay_d52() &&
+         check_large_scene_scalability_d53();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

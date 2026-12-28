@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Büyük sahne ölçeklenebilirliği, etiket/katman arama ve görünüm eleme (#75 · Dalga 5 · D5.3):**
+  O(1)/O(log N) `studio_node_meta_find_const`, `tag:`/`#`, `layer:`/`@` ve
+  `locked:` Outliner sorguları, katman görünürlüğü/kilidi/solo şeridi ve
+  çizim döngüsünde katman + görüş alanı (frustum) elemesi eklendi.
 - **Canlı Profiler bellek/çizim, konsol nesne atlama ve `MtReplayLog` hata tekrarı (#83 · Dalga 5 · D5.2):**
   `Perf HUD` ve `Debug` sayfası canlı `Draws`/`Mem (KB)` değerlerini gösterir;
   `Output` konsol satırları `#id` nesnelerine tıklanarak atlar; `Rec`/`Replay`/

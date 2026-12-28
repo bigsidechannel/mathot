@@ -1598,3 +1598,12 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - `Output` sekmesinde `#id` içeren satırlara tıklamak ilgili sahne nesnesine
   gider; `Rec`, `Replay` ve `Exp Test` düğmeleri deterministik `.mtrply`
   kaydı ve `mathot-replay-test-v1` regresyon çıktısı üretir.
+
+## Büyük sahne ölçeklenebilirliği ve katman/etiket süzgeci (#75 · D5.3)
+
+- `Outliner` arama kutusu düz ad yanında `tag:`/`#`, `layer:`/`@` ve
+  `locked:` öneklerini destekler; sahnede en az bir katman varken
+  `L:` süzgeci, `Lk`, `V` ve `S` (solo) şeridi açılır.
+- `Systems -> Debug` sayfasında `+ Layer`, `Layer>` ve `Tag` düğmeleri
+  sunulur; gizli katmanlar ve görüş alanı dışındaki nesneler çizim
+  döngüsünde elenir.

@@ -1685,7 +1685,8 @@ int studio_collider_hit_handle(const Studio *s, const MtEditorScene *scene,
   if (!s || !scene || s->app.playing || s->app.selected >= scene->count)
     return 0;
   const MtEditorNode *n = &scene->nodes[s->app.selected];
-  if (!n->visible || studio_is_locked(s, n->id))
+  if (!n->visible || !studio_node_layer_visible(s, n->id) ||
+      studio_is_locked(s, n->id) || studio_node_layer_locked(s, n->id))
     return 0;
   const StudioCollider *c =
       studio_physics_bank_find_const(&s->physics_bank, n->id);

@@ -235,7 +235,7 @@ static void render_gpu_lightmap_pass(Studio *s, MtEditorScene *scene, MtRect v,
         SDL_clamp(s->lighting.shadow_strength, 0.0f, 1.0f) * 0.65f;
     for (size_t i = 0; i < scene->count; ++i) {
       const MtEditorNode *n = &scene->nodes[i];
-      if (!n->visible)
+      if (!n->visible || !studio_node_layer_visible(s, n->id))
         continue;
       const MtVec2 pos = n->transform.translation;
       const float nw = fabsf(n->transform.scale.x) * z * sx;
@@ -308,6 +308,8 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   };
   const StudioTheme *th = studio_theme_current();
   MtEditorApp *a = &s->app;
+  s->last_visible_nodes = 0U;
+  s->last_culled_nodes = 0U;
   const bool gpu_lightmap_active =
       s->renderer && s->lighting.enabled && s->light_radial_tex.id;
   if (s->renderer) {
@@ -497,7 +499,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
         0.35f * SDL_clamp(s->lighting.shadow_strength, 0.0f, 1.0f)};
     for (size_t i = 0; i < scene->count; ++i) {
       const MtEditorNode *n = &scene->nodes[i];
-      if (!n->visible)
+      if (!n->visible || !studio_node_layer_visible(s, n->id))
         continue;
       const MtVec2 pos = n->transform.translation;
       const MtVec2 sz = {fabsf(n->transform.scale.x) * z,
@@ -539,16 +541,27 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   size_t rcount = 0;
   for (size_t i = 0; i < scene->count; ++i) {
     const MtEditorNode *n = &scene->nodes[i];
-    if (!n->visible)
+    if (!n->visible || !studio_node_layer_visible(s, n->id)) {
+      s->last_culled_nodes++;
       continue;
+    }
     const MtTransform2 t = n->transform;
     const MtVec2 center = {pixel_snap ? floorf(ox + t.translation.x * z)
                                       : (ox + t.translation.x * z),
                            pixel_snap ? floorf(oy - t.translation.y * z)
                                       : (oy - t.translation.y * z)};
     const MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
-    if (size.x <= 0 || size.y <= 0)
+    if (size.x <= 0 || size.y <= 0) {
+      s->last_culled_nodes++;
       continue;
+    }
+    const float cull_r = 0.5f * hypotf(size.x, size.y) + 2.0f;
+    if (center.x + cull_r < v.x || center.x - cull_r > v.x + v.width ||
+        center.y + cull_r < v.y || center.y - cull_r > v.y + v.height) {
+      s->last_culled_nodes++;
+      continue;
+    }
+    s->last_visible_nodes++;
     const MtColor sprite_tint =
         cpu_grade_active
             ? studio_shader_grade_color((MtColor){1.0f, 1.0f, 1.0f, 1.0f},

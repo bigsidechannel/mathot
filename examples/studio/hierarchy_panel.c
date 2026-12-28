@@ -3,31 +3,6 @@
 #include "outliner.h"
 #include <math.h>
 
-static bool tree_name_matches(const char *name, const char *query) {
-  if (!query || !query[0])
-    return true;
-  if (!name || !name[0])
-    return false;
-  const size_t qlen = SDL_strlen(query);
-  for (const char *p = name; *p; ++p) {
-    size_t k = 0;
-    while (k < qlen && p[k]) {
-      unsigned char a = (unsigned char)p[k];
-      unsigned char b = (unsigned char)query[k];
-      if (a >= 'A' && a <= 'Z')
-        a = (unsigned char)(a + 32);
-      if (b >= 'A' && b <= 'Z')
-        b = (unsigned char)(b + 32);
-      if (a != b)
-        break;
-      ++k;
-    }
-    if (k == qlen)
-      return true;
-  }
-  return false;
-}
-
 void panel_tree(Studio *s, MtEditorScene *scene) {
   const StudioTheme *th = studio_theme_current();
   const MtRect r = s->layout.hierarchy;
@@ -46,7 +21,10 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
                      s->picking_parent ? "Pick Parent" : "Outliner",
                      fmaxf(44.0f, r.width - (hdr_tx - x) - 44.0f));
 
-  const bool has_filter = s->tree_filter[0] != '\0';
+  if (s->active_layer_filter >= s->layer_count)
+    s->active_layer_filter = -1;
+  const bool has_filter =
+      s->tree_filter[0] != '\0' || s->active_layer_filter >= 0;
   const float search_w = has_filter ? r.width - 42.0f : r.width - 16.0f;
   const MtRect search_box = studio_ui_area(x + 8, r.y + 40, search_w, 24);
   const bool search_hover = studio_ui_hot(s, search_box, TREE_SEARCH, 0);
@@ -76,8 +54,8 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
   TreeWorkspace *order = s->tree_workspace;
   int total = 0;
   for (int i = 0; i < raw_total; ++i) {
-    if (tree_name_matches(scene->nodes[order[i].row.index].name,
-                          s->tree_filter))
+    if (studio_node_matches_query(s, &scene->nodes[order[i].row.index],
+                                  s->tree_filter, s->active_layer_filter))
       order[total++].row = order[i].row;
   }
   char number[32];
@@ -107,8 +85,36 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
       show_tile_bar
           ? (base_tile_h + (show_tile_extra ? 78.0f : 0.0f))
           : (show_zorder_bar ? (stacked_zorder ? 62.0f : 36.0f) : 8.0f);
-  const float list_top = r.y + 70.0f;
-  const float list_h = fmaxf(32.0f, r.height - 70.0f - footer_h);
+  const bool show_layer_strip = s->layer_count > 0;
+  if (show_layer_strip) {
+    const int li = s->active_layer_filter >= 0 ? s->active_layer_filter : 0;
+    const StudioLayer *aly = &s->layers[li];
+    char lbuf[40];
+    if (s->active_layer_filter >= 0)
+      SDL_snprintf(lbuf, sizeof lbuf, "L:%.10s", aly->name);
+    else
+      SDL_strlcpy(lbuf, "L:All", sizeof lbuf);
+    const float sy = r.y + 68.0f;
+    const float avail = fmaxf(96.0f, r.width - 16.0f);
+    const float btn_w = 24.0f;
+    const float gap = 3.0f;
+    const float chip_w = fmaxf(28.0f, avail - 3.0f * (btn_w + gap));
+    studio_ui_ui_button(s, studio_ui_area(x + 8.0f, sy, chip_w, 22.0f),
+                        LAYER_FILTER, 0, -1, lbuf, s->active_layer_filter >= 0,
+                        false, BTN_DEFAULT);
+    float bx = x + 8.0f + chip_w + gap;
+    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, 22.0f), LAYER_LOCK, 0,
+                        -1, "Lk", aly->locked, s->app.playing, BTN_DEFAULT);
+    bx += btn_w + gap;
+    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, 22.0f), LAYER_VIS, 0,
+                        -1, "V", aly->visible, false, BTN_DEFAULT);
+    bx += btn_w + gap;
+    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, 22.0f), LAYER_SOLO, 0,
+                        -1, "S", s->solo_active, false, BTN_DEFAULT);
+  }
+  const float top_off = show_layer_strip ? 96.0f : 70.0f;
+  const float list_top = r.y + top_off;
+  const float list_h = fmaxf(32.0f, r.height - top_off - footer_h);
   const int rows = SDL_max(1, (int)(list_h / 32.0f));
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
   const bool scrollable = total > rows;
@@ -178,7 +184,8 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
                     : n->visible ? th->text_primary
                                  : th->text_muted,
                     n->name, fmaxf(16.0f, lock_x - name_x - 4.0f));
-    const bool locked = studio_is_locked(s, n->id);
+    const bool locked =
+        studio_is_locked(s, n->id) || studio_node_layer_locked(s, n->id);
     const MtRect lock_r = studio_ui_area(lock_x, y + 3.0f, 22.0f, 24.0f);
     const bool lhover = studio_ui_hot(s, lock_r, LOCK_NODE, i);
     if (lhover)

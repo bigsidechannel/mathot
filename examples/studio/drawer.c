@@ -1487,6 +1487,13 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
     studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_REPLAY_EXPORT, 0, -1,
                         "Exp Test", false, s->replay.log.count == 0,
                         BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 60.0f), LAYER_ADD, 0, -1, "+ Layer",
+                        false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 54.0f), NODE_LAYER_CYCLE, 0, -1,
+                        "Layer>", false, !editable || s->layer_count == 0,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 40.0f), NODE_TAG_CYCLE, 0, -1,
+                        "Tag", false, !editable, BTN_DEFAULT);
     if (s->has_project)
       studio_ui_ui_button(s, flow_next(&flow, 88.0f), EXPORT_GAME, 0, -1,
                           "Package .pak", false, !editable, BTN_DEFAULT);

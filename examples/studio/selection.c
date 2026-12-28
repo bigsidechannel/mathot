@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -109,6 +110,12 @@ bool studio_is_selected(const Studio *s, uint64_t id) {
 void studio_sel_clear(Studio *s) {
   if (s)
     s->multi_sel_count = 0;
+}
+
+static int cmp_node_meta_id(const void *a, const void *b) {
+  const uint64_t ia = ((const StudioNodeMeta *)a)->node_id;
+  const uint64_t ib = ((const StudioNodeMeta *)b)->node_id;
+  return (ia > ib) - (ia < ib);
 }
 
 static bool sim_node_locked(const Studio *s, uint64_t id) {
@@ -688,20 +695,55 @@ int studio_layers_load(Studio *s, const char *scene_path) {
   s->node_meta_count = next_meta_count;
   for (int i = 0; i < next_meta_count; ++i)
     s->node_meta[i] = next_meta[i];
+  if (s->node_meta_count > 1) {
+    qsort(s->node_meta, (size_t)s->node_meta_count, sizeof(StudioNodeMeta),
+          cmp_node_meta_id);
+  }
   SDL_free(next_meta);
   return 1;
+}
+
+bool studio_node_meta_set(Studio *s, uint64_t node_id, int layer_index,
+                          const char *tag) {
+  if (!s || node_id == 0U)
+    return false;
+  int lo = 0;
+  int hi = s->node_meta_count;
+  while (lo < hi) {
+    const int mid = lo + (hi - lo) / 2;
+    if (s->node_meta[mid].node_id < node_id)
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  if (lo < s->node_meta_count && s->node_meta[lo].node_id == node_id) {
+    s->node_meta[lo].layer_index = layer_index;
+    if (tag)
+      SDL_strlcpy(s->node_meta[lo].tag, tag, sizeof s->node_meta[lo].tag);
+    return true;
+  }
+  if (!studio_reserve_meta(s, (size_t)s->node_meta_count + 1U))
+    return false;
+  if (lo < s->node_meta_count) {
+    SDL_memmove(&s->node_meta[lo + 1], &s->node_meta[lo],
+                (size_t)(s->node_meta_count - lo) * sizeof(StudioNodeMeta));
+  }
+  s->node_meta[lo] =
+      (StudioNodeMeta){.node_id = node_id, .layer_index = layer_index};
+  if (tag)
+    SDL_strlcpy(s->node_meta[lo].tag, tag, sizeof s->node_meta[lo].tag);
+  s->node_meta_count++;
+  return true;
 }
 
 bool studio_node_layer_locked(const Studio *s, uint64_t node_id) {
   if (!s)
     return false;
-  for (int i = 0; i < s->node_meta_count; ++i) {
-    if (s->node_meta[i].node_id == node_id) {
-      const int li = s->node_meta[i].layer_index;
-      return li >= 0 && li < s->layer_count && s->layers[li].locked;
-    }
-  }
-  return false;
+  const StudioNodeMeta *m = studio_node_meta_find_const(s, node_id);
+  if (!m)
+    return false;
+  const int li = m->layer_index;
+  return li >= 0 && li < s->layer_count && s->layers[li].locked;
 }
 
 void studio_layer_solo(Studio *s, int layer_index) {
@@ -734,15 +776,8 @@ int studio_search_nodes(const Studio *s, const char *name_q, const char *tag_q,
     if (name_q && name_q[0] && !SDL_strstr(n->name, name_q))
       continue;
     if (tag_q && tag_q[0]) {
-      bool tag_ok = false;
-      for (int m = 0; m < s->node_meta_count; ++m) {
-        if (s->node_meta[m].node_id == n->id &&
-            SDL_strstr(s->node_meta[m].tag, tag_q)) {
-          tag_ok = true;
-          break;
-        }
-      }
-      if (!tag_ok)
+      const StudioNodeMeta *m = studio_node_meta_find_const(s, n->id);
+      if (!m || !SDL_strstr(m->tag, tag_q))
         continue;
     }
     out_ids[found++] = n->id;
@@ -757,7 +792,7 @@ uint64_t studio_pick_overlap_next(Studio *s, MtVec2 world_pos) {
   size_t hcount = 0;
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     const MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible)
+    if (!n->visible || !studio_node_layer_visible(s, n->id))
       continue;
     const float hx = fabsf(n->transform.scale.x) * 0.5f;
     const float hy = fabsf(n->transform.scale.y) * 0.5f;
