@@ -51,6 +51,8 @@ gerekçesini kaydet ve kullanıcıya açıkla. Her push sürüm anlamına gelmez
 API ve kod adlarını İngilizce, Doxygen açıklamalarını ve teknik belgeleri
 Türkçe yaz. Her modüle kendi README.md dosyasını ekle ve rehbere bağla.
 
+Colab üzerinden Linux işlemci testleri için [Colab rehberini](docs/COLAB.md) izle.
+
 ## Alt ajan orkestrasyonu
 
 Kullanıcı alt ajan kullanmanı istediğinde kendini organizatör olarak

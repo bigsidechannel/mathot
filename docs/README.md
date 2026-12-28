@@ -6,6 +6,7 @@
 
 | Soru | Belge |
 |---|---|
+| Colab ile işlemci testlerini nasıl çalıştırırım? | [Colab ve ajan akışı](COLAB.md) |
 | Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](../examples/studio/README.md) |
 | 2D editör arayüz tasarım sistemi ve token kuralları neler? | [UI tasarım sistemi (Obsidian Dark)](UI_TASARIM_SISTEMI.md) |
 | 2D dönüşüm gizmosu ve Camera Bounds nasıl çalışır? | [2D çalışma alanı](../examples/studio/README.md#etkileşimli-2d-gizmo-ve-camera-bounds-159) |

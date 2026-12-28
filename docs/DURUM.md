@@ -8,6 +8,8 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+[Colab işlemci testleri](COLAB.md) isteğe bağlıdır. İlk bulut koşusu Google yetkilendirmesi bekliyor.
+
 **28 Aralık 2026.** Beş dalgalık saf 2D motor denetimi ve geliştirmesi
 tamamlandı (`22/22` temel test, `48/48` normal GPU `ctest`, `70/70`
 ASan/UBSan/LSan `ctest`, `PLAYER_EDITOR_SYMS=0`, `state_diff=0`):
