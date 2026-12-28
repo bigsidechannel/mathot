@@ -6,6 +6,11 @@ static MtResult video_failure(const char *operation) {
                  SDL_GetError());
 }
 
+static bool is_wayland_driver(void) {
+  const char *driver = SDL_GetCurrentVideoDriver();
+  return driver && SDL_strcmp(driver, "wayland") == 0;
+}
+
 MtResult mt_window_create(MtWindowConfig config, MtWindow **out) {
   return mt_window_create_internal(config, false, out);
 }
@@ -85,9 +90,27 @@ bool mt_window_poll_with_repeat(MtWindow *window, MtEvent *out,
         next.height = event.window.data2;
         break;
       case SDL_EVENT_WINDOW_MINIMIZED:
+        if (window->suppress_minimize > 0) {
+          --window->suppress_minimize;
+          continue;
+        }
         next.type = MT_EVENT_MINIMIZE;
         break;
       case SDL_EVENT_WINDOW_RESTORED:
+        if (window->suppress_restore > 0) {
+          --window->suppress_restore;
+          continue;
+        }
+        if (window->wayland_minimize_pending && window->handle) {
+          window->wayland_minimize_pending = false;
+          const bool was_min = mt_window_minimized(window);
+          if (SDL_MinimizeWindow(window->handle)) {
+            if (!was_min && mt_window_minimized(window))
+              ++window->suppress_minimize;
+            (void)SDL_SyncWindow(window->handle);
+          }
+          continue;
+        }
         next.type = MT_EVENT_RESTORE;
         break;
       default:
@@ -112,24 +135,51 @@ MtResult mt_window_resize(MtWindow *window, int width, int height) {
 }
 
 MtResult mt_window_minimize(MtWindow *window, bool minimized) {
-  if (!window)
+  if (!window || !window->handle)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "minimize",
                    "Missing window");
-  if (!minimized && mt_window_minimized(window)) {
-    const char *driver = SDL_GetCurrentVideoDriver();
-    if (driver && SDL_strcmp(driver, "wayland") == 0)
+  if (!minimized) {
+    window->wayland_minimize_pending = false;
+    if (mt_window_minimized(window) && is_wayland_driver())
       return MT_FAIL(NULL, MT_ERROR_UNSUPPORTED, "platform", "restore",
                      "Wayland xdg-shell does not support programmatic restore");
+    return SDL_RestoreWindow(window->handle)
+               ? MT_SUCCESS
+               : video_failure("SDL_RestoreWindow");
   }
-  bool ok = minimized ? SDL_MinimizeWindow(window->handle)
-                      : SDL_RestoreWindow(window->handle);
-  return ok ? MT_SUCCESS
-            : video_failure(minimized ? "SDL_MinimizeWindow"
-                                      : "SDL_RestoreWindow");
+  if (is_wayland_driver()) {
+    (void)SDL_SyncWindow(window->handle);
+    bool had_focus =
+        (SDL_GetWindowFlags(window->handle) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    unsigned emitted_minimize = 0;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+      const bool was_min = mt_window_minimized(window);
+      if (!SDL_MinimizeWindow(window->handle))
+        return video_failure("SDL_MinimizeWindow");
+      const bool now_min = mt_window_minimized(window);
+      if (!was_min && now_min)
+        ++emitted_minimize;
+      (void)SDL_SyncWindow(window->handle);
+      if ((SDL_GetWindowFlags(window->handle) & SDL_WINDOW_INPUT_FOCUS) != 0)
+        had_focus = true;
+      if (mt_window_minimized(window)) {
+        if (emitted_minimize > 1)
+          window->suppress_minimize += emitted_minimize - 1;
+        window->wayland_minimize_pending = !had_focus;
+        return MT_SUCCESS;
+      }
+      if (now_min)
+        ++window->suppress_restore;
+    }
+    return video_failure("SDL_MinimizeWindow");
+  }
+  return SDL_MinimizeWindow(window->handle)
+             ? MT_SUCCESS
+             : video_failure("SDL_MinimizeWindow");
 }
 
 bool mt_window_minimized(const MtWindow *window) {
-  return window &&
+  return window && window->handle &&
          (SDL_GetWindowFlags(window->handle) & SDL_WINDOW_MINIMIZED) != 0;
 }
 

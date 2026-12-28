@@ -1,5 +1,19 @@
 # Tekrarı önleme
 
+## Wayland küçültme sırasında bekleyen etkinleştirme yapılandırması · D7.4
+
+Wayland `xdg_toplevel` durumunda küçültme bayrağı bulunmadığından SDL3
+`SDL_MinimizeWindow` isteği eşzamansız yollar ve `SDL_WINDOW_MINIMIZED`
+bayrağını yerel olarak kurar. İlk haritalama hemen sonrasında uçuşta kalan
+bir `ACTIVATED` `configure` olayı bu bayrağı sıfırlayıp sahte
+`SDL_EVENT_WINDOW_RESTORED` üretebilir; pencere kısa süre sonra odak
+kaybettiğinde bayrak tekrar kurulmadığı için `renderer.present` aşama 2'de
+zaman aşımına düşer. [window.c](../src/platform/window.c) küçültme öncesi
+ve sonrası `SDL_SyncWindow` ile bekleyen yapılandırmaları tüketir, gecikmiş
+ilk haritalama etkinleştirmesinde küçültmeyi yeniler ve ara sahte olayları
+süzer. [window_repeat.c](../tests/window_repeat.c) geçersiz pencere
+çağrılarını ve olay süzme sırasını doğrular.
+
 ## Sahneyi silmeden önce geçişi doğrula · #163
 
 [Silme akışında](../examples/studio/workspace.c) önceki hata, kalan sahne

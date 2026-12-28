@@ -70,6 +70,41 @@ static void replay(MtWindow *window, SDL_Scancode key, bool include_repeats) {
   mt_input_destroy(input);
 }
 
+static void push_window_event(SDL_WindowID id, SDL_EventType type) {
+  SDL_Event event = {.window = {.type = type, .windowID = id}};
+  CHECK(SDL_PushEvent(&event));
+}
+
+static void check_window_state_events(MtWindow *window) {
+  CHECK(mt_window_minimize(NULL, true) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_minimize(window, true) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(!mt_window_minimized(NULL));
+  CHECK(!mt_window_minimized(window));
+
+  // Yabancı pencerenin küçültme/geri açma olayları yok sayılmalı.
+  push_window_event(window->id + 1, SDL_EVENT_WINDOW_MINIMIZED);
+  push_window_event(window->id + 1, SDL_EVENT_WINDOW_RESTORED);
+  MtEvent event;
+  CHECK(!mt_window_poll(window, &event));
+
+  // Ara sahte olaylar süzülürken gerçek olay sırası korunmalı.
+  window->suppress_restore = 1;
+  window->suppress_minimize = 1;
+  push_window_event(window->id, SDL_EVENT_WINDOW_MINIMIZED);
+  push_window_event(window->id, SDL_EVENT_WINDOW_RESTORED);
+  push_window_event(window->id, SDL_EVENT_WINDOW_MINIMIZED);
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_MINIMIZE);
+  CHECK(window->suppress_restore == 0);
+  CHECK(window->suppress_minimize == 0);
+  CHECK(!mt_window_poll(window, &event));
+
+  push_window_event(window->id, SDL_EVENT_WINDOW_RESTORED);
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_RESTORE);
+  CHECK(!mt_window_poll(window, &event));
+}
+
 int main(void) {
   CHECK(SDL_Init(SDL_INIT_EVENTS));
   // Olay süzme yalnız pencere kimliğine bakar. Vulkan yüzeyi gerekmez.
@@ -92,6 +127,7 @@ int main(void) {
   bool repeat = true;
   CHECK(mt_window_poll_with_repeat(&window, &event, &repeat));
   CHECK(event.type == MT_EVENT_CLOSE && !repeat);
+  check_window_state_events(&window);
   SDL_Quit();
   return 0;
 }

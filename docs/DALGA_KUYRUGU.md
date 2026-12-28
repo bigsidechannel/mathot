@@ -63,7 +63,10 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D7.1 Geçici HTTP hatalarında üç denemeyi koru. SHA-256 doğrulanmadan dosyayı önbelleğe alma. İlk hatadan dönüşü, bozuk içeriği, kalıcı hatayı ve çevrimdışı kullanımı yerel HTTP sınamasıyla doğrula. X11 normal ve ASan/UBSan 72/72. İlk varsayılan koşuda renderer.present aşama 2 zaman aşımı D7.4 kapsamında.
 - [x] D7.2 Geçersiz test komutları pencere açmadan reddediliyor. X11 normal ve ASan/UBSan 73/73, ızgara, üst üste seçim, kamera ve iki görsel referans geçti.
 - [x] D7.3 Linux CTest ve Windows paketlemesi aynı 15 GPU testini denetliyor. Eksik ve fazla ad senaryosu yakalandı. X11 normal ve ASan/UBSan 74/74.
-- [ ] D7.4 Varsayılan SDL sürücüsünde renderer.present aşama 2 zaman aşımını araştır. X11 küçültme ve geri açma kapsamını koru.
+- [x] D7.4 Varsayılan SDL Wayland sürücüsünde uçuşta kalan ACTIVATED configure olayının küçültme bayrağını sıfırlaması (renderer.present aşama 2 zaman aşımı) SDL_SyncWindow senkronizasyonu ve gecikmiş ilk etkinleştirme korumasıyla giderildi. Varsayılan Wayland sürücüsünde ardışık 20 normal ve 10 ASan/UBSan tekrarı, X11 tam küçültme/geri açma döngüsü ve X11 normal/ASan/UBSan 74/74 geçti.
+- [ ] D7.5 mathot-player geçersiz komut satırı argümanlarını, bozuk pencere boyutlarını ve eksik proje/sahne yollarını pencere açmadan reddet; CTest ile doğrula.
+- [ ] D7.6 oyun-paketle.py ve varlik-denetle.py paketleme, eksik varlık ve bozuk girdi denetimlerini Linux CTest regresyonuna bağla.
+- [ ] D7.7 sahne-birlestir.py ve atlas-aktar.py çakışma, bozuk girdi ve bayt koruma geri alma senaryolarını CTest regresyonuna bağla.
 
 ## BLOCKED_HUMAN
 
