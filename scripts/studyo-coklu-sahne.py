@@ -67,6 +67,25 @@ with tempfile.TemporaryDirectory() as root_str:
             if check.returncode or "PLAYER_PROJECT_OK nodes=2" not in check.stdout:
                 raise RuntimeError(check.stdout + check.stderr)
 
+    # Editörde kurulan iki sahneli proje paketlenip temiz dizinde sahne değiştirir.
+    (proj / "scenes/scene2.mtscene.autosave").write_bytes((proj / "scenes/scene2.mtscene").read_bytes())
+    version = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="utf-8").strip()
+    dist, clean = Path(root_str) / "dist", Path(root_str) / "temiz"
+    clean.mkdir()
+    subprocess.run([sys.executable, Path(__file__).with_name("oyun-paketle.py"), "--target", "linux",
+                    "--project", proj, "--player", player, "--editor-data", editor.parent / "editor-data",
+                    "--out", dist, "--name", "iki"], check=True, timeout=60)
+    shutil.unpack_archive(dist / f"iki-{version}-linux-x86_64.tar.gz", clean)
+    pkg = clean / f"iki-{version}-linux-x86_64"
+    scenes = {p.name for p in (pkg / "project/scenes").iterdir()}
+    if {"main.mtscene", "scene2.mtscene"} - scenes or any(n.endswith((".selection", ".autosave")) for n in scenes):
+        raise RuntimeError(f"Paket sahneleri yanlış: {sorted(scenes)}")
+    play = subprocess.run([pkg / "oyna.sh", "--smoke-frames", "60"], cwd=clean, env=env,
+                          capture_output=True, text=True, timeout=30)
+    if play.returncode or "PLAYER_SCENE_SWITCH target=scenes/scene2.mtscene" not in play.stdout:
+        raise RuntimeError(play.stdout + play.stderr)
+    print("packaged_two_scene_ok")
+
     # Editörün ürettiği zamanlayıcıyı farklı hedeflerle kaydet.
     def write_targets(path, *targets):
         template = (proj / "scenes/main.mtscene.rules").read_bytes().split(b"\n", 2)[2]

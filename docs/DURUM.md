@@ -12,6 +12,15 @@ açma ve taşınan paketi çalıştırma sırasında ilk takılma noktasını ka
 kapatmadığı kısım gerçek katılımcı gözlemidir. Otomatik testler bunun
 yerine geçmez. Fiziksel Windows GPU ve hoparlör de ayrıca sınanmalı.
 
+## Paketlerde editör durumu · 28 Aralık 2026
+
+[#165](https://github.com/bigsidechannel/mathot/issues/165) için editörde
+kurulan iki sahneli proje paketlenince `scene2.mtscene.autosave` kurtarma
+kopyası pakete giriyordu. Editörün dışa aktarması ve `oyun-paketle.py`
+`.selection` ile birlikte `.autosave` dosyasını dışlıyor. Kaynak proje
+değişmiyor. `studyo-coklu-sahne.py` artık editörde kurulan iki sahneli
+projeyi paketleyip temiz dizinde çalıştırır ve sahne geçişini doğrular.
+
 ## Sahne silme ve geçiş kuralları · 28 Aralık 2026
 
 [#164](https://github.com/bigsidechannel/mathot/issues/164) için başka bir

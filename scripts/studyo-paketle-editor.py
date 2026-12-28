@@ -26,6 +26,8 @@ with tempfile.TemporaryDirectory() as root_str:
         [editor, "--test-nocode-build", proj, red, green, wav],
         env=env, check=True, timeout=30,
     )
+    autosave = Path("scenes/main.mtscene.autosave")
+    (proj / autosave).write_bytes((proj / "scenes/main.mtscene").read_bytes())
     res = subprocess.run(
         [editor, "--test-export-game", proj, out_pkg],
         env=env, capture_output=True, text=True, check=True, timeout=30,
@@ -36,6 +38,8 @@ with tempfile.TemporaryDirectory() as root_str:
     selection = Path("scenes/main.mtscene.selection")
     if not (proj / selection).is_file() or (out_pkg / "project" / selection).exists():
         raise RuntimeError("Seçim dosyası yalnızca editör projesinde kalmalı.")
+    if not (proj / autosave).is_file() or (out_pkg / "project" / autosave).exists():
+        raise RuntimeError("Kurtarma kopyası yalnızca editör projesinde kalmalı.")
 
     # Paketi bambaşka temiz dizine taşı ve özgün projeyi sil.
     clean_dir.parent.mkdir(parents=True, exist_ok=True)

@@ -35,3 +35,6 @@ Eski editörler bu isteğe bağlı dosyayı kullanmaz. Sahne verisini
 değiştirmeden eski davranışa dönmek için editör kapalıyken yan dosya
 proje dışına taşınabilir. [Yeni süreç deneyi](../../scripts/studyo-zorder-hizala.py)
 seçimi, hata yollarını ve oyuncudaki çizim sırasını denetler.
+
+Kurtarma kopyası `<sahne>.mtscene.autosave` da yalnız editöre aittir. Oyun
+paketine girmez ([#165](https://github.com/bigsidechannel/mathot/issues/165)).

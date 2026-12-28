@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- [#165](https://github.com/bigsidechannel/mathot/issues/165) Oyun paketi
+  editörün `.autosave` kurtarma kopyasını artık içermez. Editörün dışa aktarma
+  yolu ve `scripts/oyun-paketle.py` aynı kuralı uygular.
 - [#164](https://github.com/bigsidechannel/mathot/issues/164) `File > Delete
   Scene` başka bir sahnenin geçiş kuralının hedefi olan sahneyi silmez. Bozuk
   veya fazla uzun kural dosyası artık sessizce kısmen yüklenmez.

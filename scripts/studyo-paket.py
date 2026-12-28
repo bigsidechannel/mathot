@@ -49,6 +49,8 @@ with tempfile.TemporaryDirectory() as root_str:
     before = (proj / selection).read_bytes()
     asset = Path("assets/main.mtscene.selection")
     (proj / asset).write_bytes(b"asset")
+    autosave = Path("scenes/main.mtscene.autosave")
+    (proj / autosave).write_bytes((proj / "scenes/main.mtscene").read_bytes())
     subprocess.run(
         [
             sys.executable,
@@ -80,6 +82,8 @@ with tempfile.TemporaryDirectory() as root_str:
 
     if (pkg_dir / "project" / selection).exists() or (proj / selection).read_bytes() != before:
         raise RuntimeError("Editör seçimi pakete girdi veya kaynak değişti")
+    if (pkg_dir / "project" / autosave).exists() or not (proj / autosave).is_file():
+        raise RuntimeError("Kurtarma kopyası pakete girdi veya kaynak değişti")
     if (pkg_dir / "project" / asset).read_bytes() != b"asset":
         raise RuntimeError("Aynı adlı varlık korunmadı")
 
