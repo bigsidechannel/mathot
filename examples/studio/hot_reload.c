@@ -68,12 +68,12 @@ bool studio_hot_module_load_so(StudioHotModule *hm, const char *so_path,
   SDL_PathInfo info;
   if (!SDL_GetPathInfo(so_path, &info))
     return false;
-  /* Benzersiz gecici kopya dlopen / LoadLibrary onbellegini asar. */
 #ifdef _WIN32
   const char *ext = ".dll";
 #else
   const char *ext = ".so";
 #endif
+  /* Benzersiz gecici kopya dlopen / LoadLibrary onbellegini asar. */
   char copy_path[560];
   const uint32_t next_gen = hm->reload_generation + 1U;
   if (SDL_snprintf(copy_path, sizeof copy_path, "%s.hot.%u%s", so_path,
@@ -241,9 +241,8 @@ bool studio_c23_compile_so(const char *script_path, const char *include_dir,
                            (void *)args);
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER,
                           SDL_PROCESS_STDIO_APP);
-    SDL_SetBooleanProperty(props,
-                           SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN,
-                           true);
+    SDL_SetBooleanProperty(
+        props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
     SDL_Process *proc = SDL_CreateProcessWithProperties(props);
     SDL_DestroyProperties(props);
     if (!proc)

@@ -1724,11 +1724,10 @@ static bool check_c23_sdk_live_compile_reload(void) {
       ok = ok && s->app.preview_score == 2;
       /* Ayni .so yoluna v2 derle -> dlopen cache asilmali ve g_acc=12 korunmali
        */
-      ok =
-          ok && SDL_SaveFile(script_path, v2_src, strlen(v2_src)) &&
-          studio_c23_compile_so(script_path, scripts, so_path, err,
-                                sizeof err) &&
-          studio_hot_module_load_so(&s->hot_module, so_path, &s->sdk2d_host);
+      ok = ok && SDL_SaveFile(script_path, v2_src, strlen(v2_src)) &&
+           studio_c23_compile_so(script_path, scripts, so_path, err,
+                                 sizeof err) &&
+           studio_hot_module_load_so(&s->hot_module, so_path, &s->sdk2d_host);
       if (ok && s->hot_module.api.on_step)
         s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
       /* g_acc (12) + 50 = 62, total score = 2 + 62 = 64 */
