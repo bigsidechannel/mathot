@@ -363,6 +363,25 @@ int main(int argc, char **argv) {
                              (argc == 2 && editor_ends_with_mtproj(argv[1]));
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
+  const bool test_mode =
+      placement || inspect || history || proj_flow || proj_reopen || guard ||
+      preview_test || diag_test || anim_test || sprite_anim_test ||
+      tiles_test || fx_test || rules_test || persist_test || nocode_test ||
+      recovery_mode || perf_test || layout_mode || a11y_test || shelf_test ||
+      multi_test || prefab_test || layers_test || camera_test ||
+      rule_dbg_test || audio_grp_test || i18n_ui_test || map_perf_test ||
+      export_game_test || tree_search_test || multi_scene_test ||
+      asset_search_test || duplicate_test || reorder_test || quick_keys_test ||
+      rebind_test || multi_ops_test || marquee_align_test || lock_node_test ||
+      perf_hud_test || rule_trace_ui_test || prefab_ui_test ||
+      overlap_pick_test || grid_step_test || shell_test || theme_test ||
+      drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
+      delivery_test || frame_perf_test || test;
+  if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
+      !open_proj_cli) {
+    fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
+    return EXIT_FAILURE;
+  }
   const bool compact =
       nocode_compact || guard_compact || shelf_compact || recovery_compact ||
       fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
@@ -1034,6 +1053,7 @@ int main(int argc, char **argv) {
       (lock_node_test && frames < (lock_node_reopen ? 2 : 12)) ||
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
+      (overlap_pick_test && frames < 10) || (grid_step_test && frames < 9) ||
       (shell_test && frames < 24) || (theme_test && frames < 17) ||
       (drawer_test && frames < 15) || (panels160_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||

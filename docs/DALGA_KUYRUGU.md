@@ -61,7 +61,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 ## Dalga 7 · Derleme ve regresyon güvenilirliği
 
 - [x] D7.1 Geçici HTTP hatalarında üç denemeyi koru. SHA-256 doğrulanmadan dosyayı önbelleğe alma. İlk hatadan dönüşü, bozuk içeriği, kalıcı hatayı ve çevrimdışı kullanımı yerel HTTP sınamasıyla doğrula. X11 normal ve ASan/UBSan 72/72. İlk varsayılan koşuda renderer.present aşama 2 zaman aşımı D7.4 kapsamında.
-- [ ] D7.2 Editörün bilinmeyen test seçeneklerinde pencere açıp otomasyonu kilitlemesini önle. Geçerli seçenekleri ve hata çıkışını süre sınırlı süreç sınamasıyla doğrula.
+- [x] D7.2 Geçersiz test komutları pencere açmadan reddediliyor. X11 normal ve ASan/UBSan 73/73, ızgara, üst üste seçim, kamera ve iki görsel referans geçti.
 - [ ] D7.3 Paketleme betiğindeki mevcut GPU liste denetimini Windows derlemesinden önce Linux CTest üzerinde de çalıştır.
 - [ ] D7.4 Varsayılan SDL sürücüsünde renderer.present aşama 2 zaman aşımını araştır. X11 küçültme ve geri açma kapsamını koru.
 
