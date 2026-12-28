@@ -3558,6 +3558,253 @@ static bool check_rules_vars_fsm_breakpoints_d41(void) {
   return ok;
 }
 
+static bool write_text_tmp_d62(const char *path, const char *text) {
+  FILE *fp = fopen(path, "wb");
+  if (!fp)
+    return false;
+  const size_t n = SDL_strlen(text);
+  const bool ok = fwrite(text, 1, n, fp) == n && fflush(fp) == 0;
+  return fclose(fp) == 0 && ok;
+}
+
+static bool check_legacy_compat_matrix_d62(void) {
+  const char *sc = "mathot_d62_compat_tmp.mtscene";
+  const char *f_phys = "mathot_d62_compat_tmp.mtscene.physics";
+  const char *f_tl = "mathot_d62_compat_tmp.mtscene.timeline";
+  const char *f_aud = "mathot_d62_compat_tmp.mtscene.audio";
+  const char *f_ui = "mathot_d62_compat_tmp.mtscene.ui";
+  const char *f_lay = "mathot_d62_compat_tmp.mtscene.layers";
+  const char *f_anim = "mathot_d62_compat_tmp.mtscene.anim";
+  const char *f_ai = "mathot_d62_compat_tmp.mtscene.ai";
+  const char *f_rules = "mathot_d62_compat_tmp.mtscene.rules";
+  const char *f_slot[4] = {
+      "mathot_d62_slot1.mtsave",
+      "mathot_d62_slot2.mtsave",
+      "mathot_d62_slot3.mtsave",
+      "mathot_d62_slot_bad.mtsave",
+  };
+  const char *f_mtsave[4] = {
+      "mathot_d62_ms1.save",
+      "mathot_d62_ms2.save",
+      "mathot_d62_ms3.save",
+      "mathot_d62_ms_bad.save",
+  };
+
+  remove(f_phys);
+  remove(f_tl);
+  remove(f_aud);
+  remove(f_ui);
+  remove(f_lay);
+  remove(f_anim);
+  remove(f_ai);
+  remove(f_rules);
+  for (int i = 0; i < 4; ++i) {
+    remove(f_slot[i]);
+    remove(f_mtsave[i]);
+  }
+
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  mt_editor_scene_init(&s->app.scene);
+  studio_physics_bank_clear(&s->physics_bank);
+  studio_timeline_bank_clear(&s->timeline_bank);
+  studio_audio_mixer_init(&s->audio_mixer);
+  studio_game_ui_init(&s->game_ui);
+  studio_ai_bank_init(&s->ai_bank);
+
+  /* 1. Eski .physics (14 sutun, D2.2 oncesi) -> yukle, varsayilanlar, yukselt
+   */
+  ok = ok &&
+       write_text_tmp_d62(
+           f_phys, "mathot-physics-v1\n"
+                   "collider|1|1|1|0|0.0|0.0|1.0|1.0|0.5|1.0|0.2|0.0|1|1\n");
+  ok = ok && studio_physics_bank_load(&s->physics_bank, sc) == 1 &&
+       s->physics_bank.count == 1 &&
+       s->physics_bank.items[0].char_mode == STUDIO_CHAR_NONE &&
+       !s->physics_bank.items[0].ccd &&
+       fabsf(s->physics_bank.items[0].move_speed - 5.5f) < 1e-4f;
+  ok = ok && studio_physics_bank_save(&s->physics_bank, sc);
+  studio_physics_bank_clear(&s->physics_bank);
+  ok = ok && studio_physics_bank_load(&s->physics_bank, sc) == 1 &&
+       s->physics_bank.count == 1 && s->physics_bank.items[0].node_id == 1;
+
+  /* 2. Eski .timeline (event| satirları yok, D3.1 oncesi) */
+  StudioAnimEventTrack evs = {0};
+  ok = ok &&
+       write_text_tmp_d62(f_tl, "mathot-timeline-v1\nitems=1\nnode|1|1000|1\n"
+                                "key|0|0|1.00000|0\n");
+  ok = ok && studio_timeline_load_full(&s->timeline_bank, &evs, sc) == 1 &&
+       s->timeline_bank.count == 1 && evs.count == 0;
+  evs.items[0].time_ms = 250U;
+  SDL_strlcpy(evs.items[0].event_name, "step", sizeof evs.items[0].event_name);
+  SDL_strlcpy(evs.items[0].payload, "ok", sizeof evs.items[0].payload);
+  evs.count = 1;
+  ok = ok && studio_timeline_save_full(&s->timeline_bank, &evs, sc);
+  SDL_memset(&evs, 0, sizeof evs);
+  studio_timeline_bank_clear(&s->timeline_bank);
+  ok = ok && studio_timeline_load_full(&s->timeline_bank, &evs, sc) == 1 &&
+       evs.count == 1 && evs.items[0].time_ms == 250U;
+
+  /* 3. Eski .audio (duck= yok, D3.2 oncesi) */
+  ok = ok && write_text_tmp_d62(
+                 f_aud, "mathot-audio-v1\n"
+                        "bus=0 0.800 0 0\n"
+                        "cue=Jump|assets/jump.wav|2|0.900|1.000|10.00|0\n");
+  ok = ok && studio_audio_mixer_load(&s->audio_mixer, sc) == 1 &&
+       !s->audio_mixer.duck_music && s->audio_mixer.cue_count == 1;
+  s->audio_mixer.duck_music = true;
+  ok = ok && studio_audio_mixer_save(&s->audio_mixer, sc);
+  studio_audio_mixer_clear(&s->audio_mixer);
+  ok = ok && studio_audio_mixer_load(&s->audio_mixer, sc) == 1 &&
+       s->audio_mixer.duck_music;
+
+  /* 4. Eski .ui (locale/text_scale/loc yok, D3.3 oncesi) */
+  ok = ok && write_text_tmp_d62(
+                 f_ui, "mathot-ui-v1\ncount=1\n"
+                       "widget=1|0|1|0|10.00|10.00|120.00|24.00|0.00|100.00|"
+                       "141A26|E6EDF7|1|0|Lbl||Start\n");
+  ok = ok && studio_game_ui_load(&s->game_ui, sc) == 1 &&
+       SDL_strcmp(s->game_ui.i18n.active_locale, "en") == 0 &&
+       fabsf(s->game_ui.text_scale - 1.0f) < 1e-4f;
+  ok = ok && studio_game_ui_set_loc(&s->game_ui, "tr", "menu.go", "Basla") &&
+       studio_game_ui_set_locale(&s->game_ui, "tr");
+  s->game_ui.text_scale = 1.25f;
+  ok = ok && studio_game_ui_save(&s->game_ui, sc);
+  studio_game_ui_clear(&s->game_ui);
+  ok = ok && studio_game_ui_load(&s->game_ui, sc) == 1 &&
+       SDL_strcmp(s->game_ui.i18n.active_locale, "tr") == 0 &&
+       fabsf(s->game_ui.text_scale - 1.25f) < 1e-3f;
+
+  /* 5. Eski .layers (meta| yok, D5.3 oncesi) */
+  ok = ok && write_text_tmp_d62(
+                 f_lay, "mathot-layers-v1\nlayers=2\n"
+                        "layer|0|1|0|Base\nlayer|1|1|1|Walls\nlocked=1\n");
+  ok = ok && studio_layers_load(s, sc) == 1 && s->layer_count == 2 &&
+       s->locked_count == 1 && s->node_meta_count == 0;
+  ok = ok && studio_node_meta_set(s, 1, 0, "hero") && studio_layers_save(s, sc);
+  ok = ok && studio_layers_load(s, sc) == 1 && s->node_meta_count == 1;
+
+  /* 6. Eski .anim (mathot-anim-v1) -> yukle ve v2 olarak kaydet */
+  ok = ok &&
+       write_text_tmp_d62(f_anim, "mathot-anim-v1\nmode=1\ncount=2\n"
+                                  "frame 0 120000000\nframe 1 120000000\n");
+  ok = ok && studio_anim_bank_load(&s->timeline, &s->anim_bank, sc) == 1 &&
+       s->timeline.count == 2;
+  ok = ok && studio_anim_bank_save(&s->timeline, &s->anim_bank, sc);
+  studio_anim_bank_clear(&s->anim_bank);
+  ok = ok && studio_anim_bank_load(&s->timeline, &s->anim_bank, sc) == 1 &&
+       s->timeline.count == 2;
+
+  /* 7. Eksik .ai (D4.2 oncesi proje) -> 0 donmeli */
+  ok = ok && studio_ai_bank_load(&s->ai_bank, sc) == 0;
+
+  /* 8. Eski .rules (v1 checksum), bozuk checksum reddi ve v99 reddi */
+  StudioRule rule = {.trigger = SR_TRIG_COLLIDE,
+                     .effect = SR_ACT_ADD_SCORE,
+                     .source_id = 1,
+                     .target_id = 2};
+  StudioRule rules_out[STUDIO_RULES_MAX] = {0};
+  int rcnt = 0;
+  ok = ok && studio_rules_save(&rule, 1, sc) &&
+       studio_rules_load(rules_out, STUDIO_RULES_MAX, sc, &rcnt) == 1 &&
+       rcnt == 1;
+  ok =
+      ok &&
+      write_text_tmp_d62(f_rules, "mathot-rules-v1\nchecksum=0000000000000000\n"
+                                  "rule|1|3|1|2|0.0000|0|\n") &&
+      studio_rules_load(rules_out, STUDIO_RULES_MAX, sc, &rcnt) == -1;
+  ok = ok &&
+       write_text_tmp_d62(f_rules,
+                          "mathot-rules-v99\nchecksum=0000000000000000\n") &&
+       studio_rules_load(rules_out, STUDIO_RULES_MAX, sc, &rcnt) == -1;
+
+  /* 9. Gercek StudioSaveSlot + MtSave (3 gecerli slot + 1 bozuk reddi) */
+  const char *scenes[3] = {"level_1", "level_2", "level_3"};
+  const char *scores[3] = {"100", "450", "900"};
+  const char *invs[3] = {"anahtar", "anahtar,kalkan", "anahtar,kalkan,harita"};
+  const int64_t score_ints[3] = {100, 450, 900};
+  for (int i = 0; i < 3; ++i) {
+    StudioSaveSlot sl = {0}, re = {0};
+    studio_save_slot_init(&sl);
+    studio_save_slot_init(&re);
+    SDL_strlcpy(sl.scene_name, scenes[i], sizeof sl.scene_name);
+    sl.player_pos = (MtVec2){(float)(i + 1), -1.0f};
+    ok = ok && studio_save_slot_set(&sl, "score", scores[i]) &&
+         studio_save_slot_set(&sl, "inventory", invs[i]) &&
+         studio_save_slot_write(&sl, f_slot[i]) &&
+         studio_save_slot_read(&re, f_slot[i]) == 1 &&
+         SDL_strcmp(re.scene_name, scenes[i]) == 0 &&
+         SDL_strcmp(studio_save_slot_get(&re, "score"), scores[i]) == 0 &&
+         SDL_strcmp(studio_save_slot_get(&re, "inventory"), invs[i]) == 0;
+
+    MtSave *ms = NULL, *ms_re = NULL;
+    int64_t got_sc = 0;
+    const char *got_inv = NULL;
+    ok = ok && mt_save_create(&ms) == MT_SUCCESS &&
+         mt_save_set(ms, "level",
+                     (MtSaveValue){.type = MT_SAVE_INT, .integer = i + 1}) ==
+             MT_SUCCESS &&
+         mt_save_set(ms, "score",
+                     (MtSaveValue){.type = MT_SAVE_INT,
+                                   .integer = score_ints[i]}) == MT_SUCCESS &&
+         mt_save_set(ms, "inventory",
+                     (MtSaveValue){.type = MT_SAVE_STRING,
+                                   .string = invs[i]}) == MT_SUCCESS &&
+         mt_save_write_file(ms, f_mtsave[i]) == MT_SUCCESS &&
+         mt_save_read_file(f_mtsave[i], &ms_re) == MT_SUCCESS &&
+         mt_save_get_int(ms_re, "score", &got_sc) == MT_SUCCESS &&
+         got_sc == score_ints[i] &&
+         mt_save_get_string(ms_re, "inventory", &got_inv) == MT_SUCCESS &&
+         SDL_strcmp(got_inv, invs[i]) == 0;
+    mt_save_destroy(ms_re);
+    mt_save_destroy(ms);
+  }
+  StudioSaveSlot bad_re = {0};
+  studio_save_slot_init(&bad_re);
+  ok = ok && write_text_tmp_d62(f_slot[3], "mathot-save-v99\nscene=x\n") &&
+       studio_save_slot_read(&bad_re, f_slot[3]) == -1;
+  MtSave *bad_ms = NULL;
+  ok = ok &&
+       write_text_tmp_d62(
+           f_mtsave[3],
+           "mathot-save-v1\nchecksum=0000000000000000\nint score 9\n") &&
+       mt_save_read_file(f_mtsave[3], &bad_ms) == MT_ERROR_INVALID_ARGUMENT &&
+       bad_ms == NULL;
+
+  remove(f_phys);
+  remove(f_tl);
+  remove(f_aud);
+  remove(f_ui);
+  remove(f_lay);
+  remove(f_anim);
+  remove(f_ai);
+  remove(f_rules);
+  for (int i = 0; i < 4; ++i) {
+    remove(f_slot[i]);
+    remove(f_mtsave[i]);
+  }
+  studio_anim_bank_free(&s->anim_bank);
+  studio_physics_bank_clear(&s->physics_bank);
+  studio_timeline_bank_clear(&s->timeline_bank);
+  studio_audio_mixer_clear(&s->audio_mixer);
+  studio_game_ui_clear(&s->game_ui);
+  studio_ai_bank_clear(&s->ai_bank);
+  mt_editor_scene_free(&s->app.scene);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_LEGACY_COMPAT_D62_OK physics14=1 timeline0=1 audio0=1 ui0=1 "
+         "layers0=1 anim1=1 ai_absent=1 rules1=1 saves=3 corrupt_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -3565,26 +3812,26 @@ bool studio_foundation_test(void) {
   bool ok = studio_edit_init(s) && studio_reserve_meta(s, 10000);
   if (ok) {
     s->node_meta[9999].node_id = 10000;
-    ok = !studio_reserve_meta(s, SIZE_MAX) &&
-         s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
-         check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
-         check_tilemap_editor() && check_animation_timeline() &&
-         check_lighting_and_shaders() && check_input_actions() &&
-         check_game_ui() && check_audio_mixer() && check_camera2d() &&
-         check_tile_phys_adv() && check_particles_and_materials() &&
-         check_fsm_timers_save() && check_nav_anim_skeleton() &&
-         check_hot_reload() && check_asset_pipeline() &&
-         check_live_debugger() && check_export_pak() &&
-         check_live_systems_integration() && check_undo_and_play_restore() &&
-         check_c23_sdk_live_compile_reload() &&
-         check_pak_unpack_and_security() && check_collect_rule_sim() &&
-         check_atlas_slicer_76() && check_particles_camera_d14() &&
-         check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
-         check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
-         check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33() &&
-         check_rules_vars_fsm_breakpoints_d41() && check_script_vm_ai_d42() &&
-         check_asset_deps_repair_d51() && check_profiler_logjump_replay_d52() &&
-         check_large_scene_scalability_d53();
+    ok =
+        !studio_reserve_meta(s, SIZE_MAX) &&
+        s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
+        check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
+        check_tilemap_editor() && check_animation_timeline() &&
+        check_lighting_and_shaders() && check_input_actions() &&
+        check_game_ui() && check_audio_mixer() && check_camera2d() &&
+        check_tile_phys_adv() && check_particles_and_materials() &&
+        check_fsm_timers_save() && check_nav_anim_skeleton() &&
+        check_hot_reload() && check_asset_pipeline() && check_live_debugger() &&
+        check_export_pak() && check_live_systems_integration() &&
+        check_undo_and_play_restore() && check_c23_sdk_live_compile_reload() &&
+        check_pak_unpack_and_security() && check_collect_rule_sim() &&
+        check_atlas_slicer_76() && check_particles_camera_d14() &&
+        check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
+        check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
+        check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33() &&
+        check_rules_vars_fsm_breakpoints_d41() && check_script_vm_ai_d42() &&
+        check_asset_deps_repair_d51() && check_profiler_logjump_replay_d52() &&
+        check_large_scene_scalability_d53() && check_legacy_compat_matrix_d62();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

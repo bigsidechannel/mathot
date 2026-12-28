@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+- **Temiz Linux/Windows paketleme, 47'li C23 SDK göçü ve geriye uyumluluk matrisi (#82 · Dalga 6 · D6.2):**
+  `scripts/tuketici-kontrol.py` listesi `1.36.0`..`1.42.0` sürümlerini
+  kapsayacak şekilde `47` eski tüketiciye genişletildi. `foundation_test.c`
+  içine `check_legacy_compat_matrix_d62` ve `scripts/studyo-guncelleme.py`
+  içine isteğe bağlı `--player` doğrulaması eklendi (`docs/PAKET_UYUMLULUK.md`).
+  `scripts/gpu-paketi.py`, `.github/workflows/windows-gpu.yml` ve
+  `docs/WINDOWS_GPU.md` içindeki Windows GPU test listesi
+  `renderer.render_target` dahil `15` teste eşitlendi.
 - **Çok türlü kanıt oyunları ve `mathot-player` test kancaları (Dalga 6 · D6.1):**
   Motor deposu dışında 2 sahneli `platformer-kanit` ve `topdown-kanit` kanıt
   oyunları kurularak GPU, ASan/LSan ve `oyun-paketle.py` Linux paketiyle

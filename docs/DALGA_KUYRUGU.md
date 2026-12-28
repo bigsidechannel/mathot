@@ -55,8 +55,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
-| D6.1 | `[x]` | İkinci ve üçüncü tür kanıt oyunları (2D platformer, üstten görünüş aksiyon; [kanıt oyunları](KANIT_OYUNLARI.md)) | (bu commit) | `PROOF_GAMES_D61_OK` (2/2 GPU+ASan+paket), gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
-| D6.2 | `[ ]` | Temiz Linux/Windows paket + C23 SDK ve eski kayıt geriye uyumluluk matrisi (#82) | — | — |
+| D6.1 | `[x]` | İkinci ve üçüncü tür kanıt oyunları (2D platformer, üstten görünüş aksiyon; [kanıt oyunları](KANIT_OYUNLARI.md)) | `25b5e8d` | `PROOF_GAMES_D61_OK` (2/2 GPU+ASan+paket), gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
+| D6.2 | `[x]` | Temiz Linux/Windows paket + C23 SDK ve eski kayıt geriye uyumluluk matrisi (#82; [paket ve uyumluluk](PAKET_UYUMLULUK.md)) | (bu commit) | `47/47` SDK göçü, Linux/Windows paket OK (15 GPU testi), `STUDIO_LEGACY_COMPAT_D62_OK`, `legacy_player=1`, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
 
 ## BLOCKED_HUMAN
 

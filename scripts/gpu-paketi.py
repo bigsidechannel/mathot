@@ -19,7 +19,7 @@ def gpu_tests(archive):
     names = {test["name"] for test in tests}
     expected = {
         "renderer.device", "renderer.texture", "renderer.shader", "renderer.sprites",
-        "renderer.lines", "renderer.curves", "ui.ui_text", "renderer.resize", "renderer.present",
+        "renderer.render_target", "renderer.lines", "renderer.curves", "ui.ui_text", "renderer.resize", "renderer.present",
         "example.sprites", "scene.pixels", "resources.pixels", "example.media", "example.scenes",
     }
     if names != expected or len(tests) != len(expected):
