@@ -68,7 +68,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D7.6 oyun-paketle.py ve varlik-denetle.py geçersiz yol, sağlama toplamı, eksik/harf uyumsuz varlık ve geçersiz `--remap` girdilerini kaynak ve önceki çıktıyı koruyarak reddediyor; Linux CTest `tools.packager_audit` eklendi. X11 normal ve ASan/UBSan 76/76, `studyo-paket.py`, `studyo-varlik-denetimi.py`, `studyo-iki-sahne.py` ve `studyo-coklu-sahne.py` geçti.
 - [x] D7.7 sahne-birlestir.py ve atlas-aktar.py sıkı FNV-1a/graf doğrulaması, `src/editor/scene.c` uyumlu büyük uçlu IEEE-754 hex float (`>f`, `1.0f=3f800000`, `NaN`/`Inf` reddi), birleşik ebeveyn döngüsü/eksik ebeveyn reddi, tam PNG bütünlük doğrulaması ve `.bak` yedeğini koruyan atomik geri alma ile güçlendirildi; Linux CTest `tools.merge_atlas` eklendi.
 - [x] D7.8 hata-tekrar.py sıkı boolean onay, izin listesi tabanlı kişisel veri ayıklaması, `NaN`/kesik kare/fazladan düğüm sapma tespiti, kod enjeksiyonuna karşı korumalı atomik gerileme testi üretimi ve CLI doğrulaması ile güçlendirildi; Linux CTest `tools.crash_repro` eklendi.
-- [ ] D7.9 paketle-windows-editor.py, paketle-uygulamalar.sh ve tracy-kontrol.py girdi doğrulaması, atomik arşiv/özet yazımı ve bozuk CSV reddi senaryolarını Linux CTest regresyonuna bağla.
+- [x] D7.9 paketle-windows-editor.py, paketle-uygulamalar.sh ve tracy-kontrol.py boş/geçersiz yol, ikili biçim (PE/ELF), sembolik bağlantı, bozuk CSV (eksik sütun, `NaN`/`Inf`, tutarsız örnek, sıfır/çoklu sınırlı bölge) reddi ve önceki çıktıyı koruyan atomik arşiv/SHA-256 yazımıyla güçlendirildi; Linux CTest `tools.packaging_tracy` eklendi.
+- [ ] D7.10 gpu-paketi.py, windows-test-diski.sh ve api-belgesi.py girdi doğrulaması, sembolik bağlantı/aygıt yolu reddi ve atomik çıktı korumasını Linux CTest regresyonuna bağla.
 
 ## BLOCKED_HUMAN
 

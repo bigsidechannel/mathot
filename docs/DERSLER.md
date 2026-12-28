@@ -1,5 +1,22 @@
 # Tekrarı önleme
 
+## Uygulama paketleyicileri ve Tracy CSV denetiminde atomik çıktı ile bozuk girdi koruması · D7.9
+
+[paketle-windows-editor.py](../scripts/paketle-windows-editor.py) daha önce
+boş yol dizgelerini `Path("")` ile çalışma dizinine çevirebiliyor, çıktı
+klasöründeki mevcut paket alt dizinini `rmtree` ile silebiliyor, ikili
+biçimi (PE) doğrulamadan doğrudan nihai `.zip` ve `.sha256` yollarına
+yazabiliyordu. [paketle-uygulamalar.sh](../scripts/paketle-uygulamalar.sh)
+boş argümanları `${1:-...}` ile sessizce varsayılana döndürüp ELF olmayan
+dosyaları ve kırık `editor-data` bağlantılarını doğrudan nihai `.tar.gz`
+üzerine yazabiliyordu. [tracy-kontrol.py](../scripts/tracy-kontrol.py)
+ise `DictReader` ile eksik sütun, `NaN`/`Inf`, boş/ondalık `exec_time_ns`
+ve kesik satırlarda ham istisna veriyordu. Üç araç da ön doğrulama, geçici
+sahneleme, `fsync`/atomik değiştirme, ELF/PE ve sıkı CSV şema denetimleriyle
+güçlendirildi; Linux CTest üzerindeki
+[packaging_tracy.py](../tests/packaging_tracy.py)
+(`tools.packaging_tracy`) tüm senaryoları doğrular.
+
 ## Hata tekrarı paketinde sıkı onay, kişisel veri ve kod enjeksiyonu koruması · D7.8
 
 [hata-tekrar.py](../scripts/hata-tekrar.py) daha önce `consent` alanı için
