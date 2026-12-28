@@ -1,5 +1,19 @@
 # Tekrarı önleme
 
+## Hata tekrarı paketinde sıkı onay, kişisel veri ve kod enjeksiyonu koruması · D7.8
+
+[hata-tekrar.py](../scripts/hata-tekrar.py) daha önce `consent` alanı için
+yalnız doğruluk kontrolü yaptığından `"false"` veya `1` gibi `bool` dışı
+değerleri onaylı kabul edebiliyor, yalnız `user_note`/`local_path` alanlarını
+sildiği için yabancı kişisel alanları sızdırabiliyor, `zip` ile kesik kareleri
+ve `NaN` koordinatlarını sessizce atlayabiliyor ve `export_minimal_regression`
+içinde doğrulanmamış şablon değerlerini atomik olmayan yazımla diske
+bırakabiliyordu. Onay `is True` ile sınırlandı, izin listesi ve genişletilmiş
+yol/URL kimlik maskelemesi eklendi, sapma kontrolü eksik/fazla kare ve düğümleri
+denetleyecek biçimde güncellendi ve üretim `ast.parse` ile atomik değiştirmeye
+alındı. Linux CTest üzerindeki [crash_repro.py](../tests/crash_repro.py)
+(`tools.crash_repro`) tüm bu senaryoları doğrular.
+
 ## Sahne birleştirme ve atlas aktarımında çakışma ile yedek koruması · D7.7
 
 [sahne-birlestir.py](../scripts/sahne-birlestir.py) daha önce `checksum=`
