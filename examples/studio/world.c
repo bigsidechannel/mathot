@@ -736,6 +736,25 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                       .closed = true,
                       .screen_space = true});
   }
+  if ((s->live_debugger.show_camera_bounds ||
+       (!s->hide_bottom && !s->show_log && s->filter == 5 &&
+        s->fx_subtab == 3 && s->sys_page == 3)) &&
+      (s->camera2d.deadzone.x > 0.01f || s->camera2d.deadzone.y > 0.01f)) {
+    const float dw = fmaxf(4.0f, s->camera2d.deadzone.x * z);
+    const float dh = fmaxf(4.0f, s->camera2d.deadzone.y * z);
+    const MtVec2 dpts[4] = {{cx - dw, cy - dh},
+                            {cx + dw, cy - dh},
+                            {cx + dw, cy + dh},
+                            {cx - dw, cy + dh}};
+    (void)mt_renderer_polyline(
+        s->renderer, a->camera,
+        (MtPolyline2){.points = dpts,
+                      .count = 4,
+                      .color = (MtColor){0.98f, 0.78f, 0.25f, 0.72f},
+                      .thickness = 1.5f,
+                      .closed = true,
+                      .screen_space = true});
+  }
   if (s->lighting.shader_preset == STUDIO_SHADER_VIGNETTE ||
       s->lighting.shader_preset == STUDIO_SHADER_NIGHT ||
       s->lighting.shader_preset == STUDIO_SHADER_NOIR) {

@@ -1118,6 +1118,19 @@ static void particles_browser(Studio *s, float rx, float ry, float rw,
                       false, !editable || !has_em, BTN_DEFAULT);
   studio_ui_ui_button(s, flow_next(&flow, 48.0f), PARTICLE_CLEAR, 0, -1,
                       "Clear", false, !editable || !has_em, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 56.0f), PARTICLE_PREVIEW_TOGGLE, 0,
+                      -1, "Preview", s->particle_edit_preview, !has_em,
+                      BTN_DEFAULT);
+  if (has_em) {
+    flow.x = flow.left;
+    flow.y += flow.row_h + flow.gap_y;
+    static const char *const kParamLbls[10] = {
+        "Rate-", "Rate+", "Life-", "Life+", "Spd-",
+        "Spd+",  "Grav-", "Grav+", "Size-", "Size+"};
+    for (int k = 0; k < 10; ++k)
+      studio_ui_ui_button(s, flow_next(&flow, 42.0f), PARTICLE_PARAM, k, -1,
+                          kParamLbls[k], false, !editable, BTN_DEFAULT);
+  }
 
   const float cards_y = flow.y + flow.row_h + 6.0f;
   const float cards_h = fmaxf(32.0f, (ry + rh) - cards_y - 4.0f);
@@ -1300,12 +1313,17 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
     studio_ui_ui_button(
         s, flow_next(&flow, 58.0f), SYS_CAM_CLEAR_PARALLAX, 0, -1, "Clr Par",
         false, !editable || s->camera2d.parallax_count <= 0, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 40.0f), SYS_CAM_DEADZONE, -1, -1,
+                        "DZ -", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 40.0f), SYS_CAM_DEADZONE, 1, -1,
+                        "DZ +", false, !editable, BTN_DEFAULT);
     SDL_snprintf(summary, sizeof summary,
-                 "Cam:%s  Pixel:%s  Bounds:%s  Damp:%.1f  Parallax:%d",
+                 "Cam:%s  Pixel:%s  Bounds:%s  Damp:%.1f  DZ:%.2f  Parallax:%d",
                  s->camera2d.follow_node_id ? "Follow" : "Free",
                  s->camera2d.pixel_perfect ? "ON" : "OFF",
                  s->camera2d.use_bounds ? "ON" : "OFF",
-                 (double)s->camera2d.damping, s->camera2d.parallax_count);
+                 (double)s->camera2d.damping, (double)s->camera2d.deadzone.x,
+                 s->camera2d.parallax_count);
   } else if (page == 4) {
     static const char *const kMatNames[4] = {"Default", "Ice", "Bouncy",
                                              "Sticky"};

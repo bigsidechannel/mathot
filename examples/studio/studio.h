@@ -627,7 +627,13 @@ typedef enum {
   /** @brief Dilimleyici kenar boşluğunu (margin) değiştir (-1/+1). */
   ANIM_SLICE_MARGIN,
   /** @brief Dilimleyici hücre aralığını (spacing) değiştir (-1/+1). */
-  ANIM_SLICE_SPACING
+  ANIM_SLICE_SPACING,
+  /** @brief Düzenleme kipinde canlı parçacık önizlemesini aç/kapat. */
+  PARTICLE_PREVIEW_TOGGLE,
+  /** @brief Seçili parçacık emitörü parametresini ayarla. */
+  PARTICLE_PARAM,
+  /** @brief 2D kamera ölü bölgesini (deadzone) değiştir (-1/+1). */
+  SYS_CAM_DEADZONE
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -825,6 +831,7 @@ typedef struct Studio {
   uint32_t last_anim_ms;
   int sys_page;
   int selected_emitter;
+  bool particle_edit_preview;
   int selected_ui_widget;
   int rebind_action_idx;
   bool hud_edit_preview;

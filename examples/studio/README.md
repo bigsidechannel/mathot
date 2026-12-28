@@ -1495,3 +1495,13 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   `CH -/+`, `Mrg -/+` ve `Spc -/+` araçlarını açar. Yeniden dilimleme
   mevcut kare kimliklerini korur; geçersiz boyut/kenar boşluğu durumunda
   mevcut `.atlas.json` bayt-bayt korunur.
+
+## Canlı parçacık önizleme ve 2D kamera ölü bölgesi (#77 · D1.4)
+
+- `Particles` sekmesindeki `Preview` düğmesi düzenleme kipinde emitörleri
+  bağlı nesneyi takip ederek canlı çalıştırır; `Rate`, `Life`, `Spd`,
+  `Grav` ve `Size` düğmeleri tek Undo/Redo adımı üretip `.particles` ile
+  kaydedilir.
+- `Effects -> Systems -> Cam` sayfası `DZ -/+` ile ölü bölge ayarlar ve
+  sahne görünümünde ölü bölge çerçevesini gösterir; `+ Parallax` seçili
+  proje görselini artan kaydırma hızıyla (`0.25`, `0.50`, `0.75`) bağlar.

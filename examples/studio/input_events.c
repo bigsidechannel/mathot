@@ -1587,6 +1587,58 @@ void editor_activate(Studio *s, Hit h) {
                            : "Emitter set to one-shot.");
     }
     break;
+  case PARTICLE_PREVIEW_TOGGLE:
+    s->particle_edit_preview = !s->particle_edit_preview;
+    studio_status(s, s->particle_edit_preview ? "Particle live preview enabled."
+                                              : "Particle live preview off.");
+    break;
+  case PARTICLE_PARAM:
+    if (!a->playing && s->particle_bank.emitter_count > 0 && i >= 0 && i < 10) {
+      const int ei =
+          SDL_clamp(s->selected_emitter, 0, s->particle_bank.emitter_count - 1);
+      StudioParticleEmitter *em = &s->particle_bank.emitters[ei];
+      switch (i) {
+      case 0:
+        em->rate = SDL_clamp(em->rate - 5.0f, 1.0f, 200.0f);
+        break;
+      case 1:
+        em->rate = SDL_clamp(em->rate + 5.0f, 1.0f, 200.0f);
+        break;
+      case 2:
+        em->lifetime = SDL_clamp(em->lifetime - 0.15f, 0.1f, 8.0f);
+        break;
+      case 3:
+        em->lifetime = SDL_clamp(em->lifetime + 0.15f, 0.1f, 8.0f);
+        break;
+      case 4:
+        em->speed_min = SDL_clamp(em->speed_min - 0.5f, 0.0f, 20.0f);
+        em->speed_max =
+            SDL_clamp(em->speed_max - 0.5f, em->speed_min + 0.1f, 25.0f);
+        break;
+      case 5:
+        em->speed_min = SDL_clamp(em->speed_min + 0.5f, 0.0f, 20.0f);
+        em->speed_max =
+            SDL_clamp(em->speed_max + 0.5f, em->speed_min + 0.1f, 25.0f);
+        break;
+      case 6:
+        em->gravity.y = SDL_clamp(em->gravity.y - 1.0f, -20.0f, 20.0f);
+        break;
+      case 7:
+        em->gravity.y = SDL_clamp(em->gravity.y + 1.0f, -20.0f, 20.0f);
+        break;
+      case 8:
+        em->size_start = SDL_clamp(em->size_start - 0.05f, 0.05f, 2.0f);
+        break;
+      case 9:
+        em->size_start = SDL_clamp(em->size_start + 0.05f, 0.05f, 2.0f);
+        break;
+      default:
+        break;
+      }
+      editor_record(s);
+      studio_status(s, "Updated particle emitter parameter.");
+    }
+    break;
   case PARTICLE_REMOVE:
     if (!a->playing && s->particle_bank.emitter_count > 0) {
       const int ei =
@@ -1700,12 +1752,18 @@ void editor_activate(Studio *s, Hit h) {
       studio_camera2d_add_trauma(&s->camera2d, 0.7f);
       studio_status(s, "Triggered 2D camera screen shake.");
     } else if (i == 4 && !a->playing) {
-      StudioParallaxLayer pl = {.scroll_x = 0.35f,
-                                .scroll_y = 0.15f,
+      const int idx = s->camera2d.parallax_count;
+      const float sx = SDL_clamp(0.25f * (float)(idx + 1), 0.10f, 0.95f);
+      StudioParallaxLayer pl = {.scroll_x = sx,
+                                .scroll_y = sx * 0.4f,
                                 .repeat_x = true,
-                                .z_order = -10};
-      SDL_snprintf(pl.name, sizeof(pl.name), "Layer %d",
-                   s->camera2d.parallax_count + 1);
+                                .z_order = -10 + idx};
+      if (s->selected_asset >= 0 && s->selected_asset < s->count &&
+          !s->media[s->selected_asset].audio &&
+          !s->media[s->selected_asset].broken)
+        SDL_strlcpy(pl.asset_path, s->media[s->selected_asset].path,
+                    sizeof(pl.asset_path));
+      SDL_snprintf(pl.name, sizeof(pl.name), "Layer %d", idx + 1);
       if (studio_camera2d_add_parallax(&s->camera2d, pl) >= 0) {
         editor_record(s);
         studio_status(s, "Added 2D parallax layer.");
@@ -1887,6 +1945,15 @@ void editor_activate(Studio *s, Hit h) {
                                                           : 3.0f;
       editor_record(s);
       studio_status(s, "Updated 2D camera damping.");
+    }
+    break;
+  case SYS_CAM_DEADZONE:
+    if (!a->playing) {
+      const float dz = SDL_clamp(
+          s->camera2d.deadzone.x + (i < 0 ? -0.25f : 0.25f), 0.0f, 5.0f);
+      s->camera2d.deadzone = (MtVec2){dz, dz};
+      editor_record(s);
+      studio_status(s, "Updated 2D camera deadzone.");
     }
     break;
   case SYS_CAM_CLEAR_PARALLAX:

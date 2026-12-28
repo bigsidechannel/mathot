@@ -469,8 +469,24 @@ int main(int argc, char **argv) {
                   : STUDIO_TICK_NS;
       ok = editor_preview_input(&s, elapsed_ns, nocode_test);
     }
-    if (ok && !s.app.playing && s.particle_bank.active_count > 0)
-      studio_particles_step(&s.particle_bank, dt);
+    if (ok && !s.app.playing &&
+        (s.particle_edit_preview || s.particle_bank.active_count > 0)) {
+      if (s.particle_edit_preview) {
+        for (int ei = 0; ei < s.particle_bank.emitter_count; ++ei) {
+          StudioParticleEmitter *em = &s.particle_bank.emitters[ei];
+          if (em->node_id == 0)
+            continue;
+          for (size_t ni = 0; ni < s.app.scene.count; ++ni) {
+            if ((uint32_t)s.app.scene.nodes[ni].id == em->node_id) {
+              em->pos = s.app.scene.nodes[ni].transform.translation;
+              break;
+            }
+          }
+        }
+      }
+      if (s.particle_edit_preview || s.particle_bank.active_count > 0)
+        studio_particles_step(&s.particle_bank, dt);
+    }
     if (ok && !s.app.playing && s.anim_playing) {
       if (s.anim_preview_node_id != 0) {
         const StudioAnimClip *clip =

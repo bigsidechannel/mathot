@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Canlı parçacık editörü ve 2D kamera ölü bölge/paralaks (#77 · Dalga 1 · D1.4):**
+  `Particles` sekmesine `Preview` ve ince ayar düğmeleri (`Rate`/`Life`/
+  `Spd`/`Grav`/`Size`), `Cam` sayfasına ölü bölge (`DZ -/+`), viewport
+  ölü bölge çerçevesi ve seçili görseli bağlayan artan hızlı paralaks eklendi.
 - **Tek-sayfa GPU atlas UV ve etkileşimli dilimleyici (#76 · Dalga 1 · D1.3):**
   Atlas kareleri artık tek `sheet_texture` üzerinden UV alt-bölgesiyle
   çizilip birleştirilir; `Animation -> Slice` paneli atomik yeniden

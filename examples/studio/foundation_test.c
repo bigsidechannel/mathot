@@ -2000,6 +2000,77 @@ static bool check_atlas_slicer_76(void) {
   return ok;
 }
 
+static bool check_particles_camera_d14(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+
+  /* 1. Parcacik canli onizleme adimi, parametre degisikligi ve .particles
+   * kaydi. */
+  StudioParticleEmitter em = studio_particle_preset(STUDIO_PARTICLE_FIRE);
+  em.looping = true;
+  em.enabled = true;
+  em.rate = 30.0f;
+  em.gravity = (MtVec2){0.0f, -4.0f};
+  em.size_start = 0.35f;
+  const int ei = studio_particles_add_emitter(&s->particle_bank, em);
+  ok = ok && ei == 0;
+  s->particle_edit_preview = true;
+  for (int f = 0; ok && f < 10; ++f)
+    studio_particles_step(&s->particle_bank, 0.05f);
+  ok = ok && s->particle_bank.active_count > 0;
+  const char *tmp_scene = "/tmp/mathot_d14_test.mtscene";
+  char p_file[256];
+  SDL_snprintf(p_file, sizeof(p_file), "%s.particles", tmp_scene);
+  StudioParticleBank reloaded;
+  studio_particles_init(&reloaded, 256);
+  ok = ok && studio_particles_save(&s->particle_bank, tmp_scene) &&
+       studio_particles_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.emitter_count == 1 &&
+       fabsf(reloaded.emitters[0].rate - 30.0f) < 1e-3f &&
+       fabsf(reloaded.emitters[0].gravity.y - (-4.0f)) < 1e-3f &&
+       fabsf(reloaded.emitters[0].size_start - 0.35f) < 1e-3f;
+  studio_particles_free(&reloaded);
+  (void)SDL_RemovePath(p_file);
+
+  /* 2. #77 Iki en-boy orani (16:9 ve 4:3) takip + olu bolge + paralaks. */
+  studio_camera2d_init(&s->camera2d);
+  s->camera2d.deadzone = (MtVec2){1.0f, 0.75f};
+  s->camera2d.damping = 0.0f;
+  StudioParallaxLayer p0 = {
+      .scroll_x = 0.25f, .scroll_y = 0.1f, .repeat_x = true};
+  StudioParallaxLayer p1 = {
+      .scroll_x = 0.50f, .scroll_y = 0.2f, .repeat_x = true};
+  ok = ok && studio_camera2d_add_parallax(&s->camera2d, p0) == 0 &&
+       studio_camera2d_add_parallax(&s->camera2d, p1) == 1;
+  const MtVec2 target = {6.0f, 3.0f};
+  studio_camera2d_step(&s->camera2d, target, true, 0.016f);
+  const float zoom = 40.0f;
+  const float half_w_16_9 = (960.0f * 0.5f) / zoom;
+  const float half_h_16_9 = (540.0f * 0.5f) / zoom;
+  const float half_w_4_3 = (800.0f * 0.5f) / zoom;
+  const float half_h_4_3 = (600.0f * 0.5f) / zoom;
+  const float dx = fabsf(target.x - s->camera2d.pos.x);
+  const float dy = fabsf(target.y - s->camera2d.pos.y);
+  const MtVec2 o0 = studio_camera2d_parallax_offset(&s->camera2d, 0);
+  const MtVec2 o1 = studio_camera2d_parallax_offset(&s->camera2d, 1);
+  ok = ok && dx < half_w_16_9 && dy < half_h_16_9 && dx < half_w_4_3 &&
+       dy < half_h_4_3 && fabsf(o1.x - o0.x * 2.0f) < 1e-4f;
+
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_PARTICLES_CAMERA_D14_OK preview=1 saved=1 aspects=16:9+4:3 "
+         "parallax=2x");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2020,7 +2091,7 @@ bool studio_foundation_test(void) {
          check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
          check_pak_unpack_and_security() && check_collect_rule_sim() &&
-         check_atlas_slicer_76();
+         check_atlas_slicer_76() && check_particles_camera_d14();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);
