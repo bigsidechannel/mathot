@@ -325,6 +325,13 @@ kayıt hatasında değişiklikleri ters sırada geri alır. Geri alma ya da
 yedek temizliği tamamlanamazsa durum çubuğu `.bak` dosyalarını bildirir.
 İşlem sırasında güç kesilmesi bu korumanın dışında kalır.
 
+Diğer sahnelerin kuralları da denetlenir. Silinecek sahneye giden bir
+`Sahne` geçiş kuralı varsa silme durur ve durum çubuğu kural sırasını söyler
+(`Delete blocked: change rule #1 in scene2.mtscene`). Kural dosyası bozuk
+veya okunamıyorsa silme yine durur. Kısa ad, dosya adı ve `./` içeren yollar
+oyuncunun çözdüğü hedefle aynı sayılır. Kural dosyası artık yarım okunmaz:
+okuma hatası, NUL bayt ve sınırı aşan kural sayısı bozuk dosya sayılır.
+
 ```sh
 python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor
 ```

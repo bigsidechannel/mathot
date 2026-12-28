@@ -12,6 +12,16 @@ açma ve taşınan paketi çalıştırma sırasında ilk takılma noktasını ka
 kapatmadığı kısım gerçek katılımcı gözlemidir. Otomatik testler bunun
 yerine geçmez. Fiziksel Windows GPU ve hoparlör de ayrıca sınanmalı.
 
+## Sahne silme ve geçiş kuralları · 28 Aralık 2026
+
+[#164](https://github.com/bigsidechannel/mathot/issues/164) için başka bir
+sahnenin `Sahne` geçiş kuralı hedefini silmek kırık bir geçiş bırakıyordu.
+Silme artık durur ve kural sırasını bildirir. Kural dosyası bozuk, okunamaz
+veya sınırı aşıyorsa da durur. `studio_rules_load` bozuk dosyayı kısmen
+yüklemek yerine reddeder. Beş hedef yazımı (tam yol, dosya adı, kısa ad, `./`),
+üç sahneli proje ve bozuk dosya `scripts/studyo-coklu-sahne.py` ile sınandı.
+Fedora 45, RTX 5070, X11, tek işçi: `build-gpu` 48/48, ASan/UBSan 70/70.
+
 ## Sahne silme ve geri alma · 28 Aralık 2026
 
 [#163](https://github.com/bigsidechannel/mathot/issues/163) için iki sahneli

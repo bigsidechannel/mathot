@@ -261,29 +261,32 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
       static uint64_t hash;
       static MtEditorHistory *history;
       static size_t selected;
+      static int scene_count;
       if (step == 0) {
+        scene_count = s->edit->project_scene_count;
         hash = studio_edit_hash(s);
         history = s->app.history;
         selected = s->app.selected;
-        return s->has_project && s->app.scene.count == 1 &&
-               s->edit->project_scene_count == 2 &&
+        return s->has_project && s->app.scene.count == 1 && scene_count >= 2 &&
                SDL_strcmp(deletion, s->project_dir) == 0 &&
                studio_test_click(s, SHELL_MENU, 1);
       }
       if (step == 1)
         return studio_test_click(s, SCENE_DELETE, 0);
-      const bool deleted = s->edit->project_scene_count == 1;
+      const bool deleted = s->edit->project_scene_count == scene_count - 1;
       if (deleted) {
         if (s->app.scene.count != 2 || s->app.selected != 1 ||
             !SDL_strstr(s->scene_path, "/scene2.mtscene") ||
             SDL_strcmp(s->project.main_scene, "scenes/scene2.mtscene"))
           return false;
-      } else if (studio_edit_hash(s) != hash || s->app.history != history ||
+      } else if (s->edit->project_scene_count != scene_count ||
+                 studio_edit_hash(s) != hash || s->app.history != history ||
                  s->app.selected != selected ||
                  !SDL_strstr(s->scene_path, "/main.mtscene") ||
                  SDL_strcmp(s->project.main_scene, "scenes/main.mtscene"))
         return false;
-      printf("scene_delete_ok deleted=%d\n", (int)deleted);
+      printf("scene_delete_ok deleted=%d status=%s\n", (int)deleted,
+             s->app.status);
       return !studio_dirty(s);
     }
     if (SDL_getenv("MATHOT_TEST_MANY_SCENES")) {

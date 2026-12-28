@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- [#164](https://github.com/bigsidechannel/mathot/issues/164) `File > Delete
+  Scene` başka bir sahnenin geçiş kuralının hedefi olan sahneyi silmez. Bozuk
+  veya fazla uzun kural dosyası artık sessizce kısmen yüklenmez.
 - [#163](https://github.com/bigsidechannel/mathot/issues/163) Kalan sahne
   açılamadığında veya başlangıç kaydı yazılamadığında etkin sahnenin
   dosyalarını kaybetmesine yol açan silme hatası giderildi.

@@ -809,6 +809,73 @@ bool editor_set_start_scene(Studio *s, const char *scene_name) {
   return true;
 }
 
+/* Oyuncunun seçtiği yolu karşılaştır. Aynı adlı proje kökü dosyası
+ * kısa sahne adından önce gelebilir. Çözümleyici ".." kabul etmez. */
+static bool rule_targets_scene(const Studio *s, const char *payload,
+                               const char *target_rel) {
+  char resolved[sizeof s->scene_path];
+  if (!studio_resolve_scene_path(s, payload, resolved, sizeof resolved))
+    return false;
+  char *rel = resolved + SDL_strlen(s->project_dir) + 1;
+#ifdef _WIN32
+  for (char *c = rel; *c; ++c)
+    if (*c == '\\')
+      *c = '/';
+#endif
+  char *dst = rel;
+  for (const char *src = rel; *src;) {
+    if (*src == '/') {
+      ++src;
+      continue;
+    }
+    if (src[0] == '.' && src[1] == '/') {
+      src += 2;
+      continue;
+    }
+    if (dst != rel)
+      *dst++ = '/';
+    while (*src && *src != '/')
+      *dst++ = *src++;
+  }
+  *dst = 0;
+#ifdef _WIN32
+  return SDL_strcasecmp(rel, target_rel) == 0;
+#else
+  return SDL_strcmp(rel, target_rel) == 0;
+#endif
+}
+
+static bool can_remove_scene_target(Studio *s, int index,
+                                    const char *target_rel) {
+  StudioRule rules[STUDIO_RULES_MAX];
+  char msg[sizeof s->app.status];
+  for (int i = 0; i < s->edit->project_scene_count; ++i) {
+    if (i == index)
+      continue;
+    const char *name = s->edit->scenes[i];
+    char path[sizeof s->scene_path];
+    const int n =
+        SDL_snprintf(path, sizeof path, "%s/scenes/%s", s->project_dir, name);
+    int count = 0;
+    if (n < 0 || (size_t)n >= sizeof path ||
+        studio_rules_load(rules, STUDIO_RULES_MAX, path, &count) < 0) {
+      SDL_snprintf(msg, sizeof msg, "Delete blocked: check rules in %s", name);
+      studio_status(s, msg);
+      return false;
+    }
+    for (int j = 0; j < count; ++j) {
+      if (rules[j].effect == SR_ACT_SWITCH_SCENE &&
+          rule_targets_scene(s, rules[j].payload, target_rel)) {
+        SDL_snprintf(msg, sizeof msg, "Delete blocked: change rule #%d in %s",
+                     j + 1, name);
+        studio_status(s, msg);
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 bool editor_delete_project_scene(Studio *s, int index) {
   if (!s || !s->has_project || s->app.playing)
     return false;
@@ -842,6 +909,8 @@ bool editor_delete_project_scene(Studio *s, int index) {
   char target_rel[MT_PROJECT_SCENE_MAX];
   if (SDL_snprintf(target_rel, sizeof target_rel, "scenes/%s", target_name) >=
       (int)sizeof target_rel)
+    return false;
+  if (!can_remove_scene_target(s, index, target_rel))
     return false;
   SceneDeletion deletion = {
       .target = target_full,

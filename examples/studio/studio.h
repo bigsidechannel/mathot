@@ -1384,6 +1384,8 @@ bool studio_rules_save(const StudioRule *rules, int count,
                        const char *scene_path);
 int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
                       int *out_count);
+bool studio_resolve_scene_path(const Studio *s, const char *payload, char *out,
+                               size_t cap);
 bool studio_check_tiles(Studio *s, int step, bool reload);
 bool studio_check_fx(Studio *s, int step, bool reload);
 /* Editör testleri SDL olaylarını bir sonraki kareye gönderir. */

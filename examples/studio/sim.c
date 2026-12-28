@@ -4,6 +4,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #ifndef _WIN32
 #include <sys/stat.h>
 #endif
@@ -1106,10 +1107,12 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
     return -1;
   FILE *fp = fopen(path, "rb");
   if (!fp)
-    return 0;
+    return errno == ENOENT ? 0 : -1;
   char buf[9216];
   const size_t got = fread(buf, 1, sizeof(buf) - 1, fp);
-  fclose(fp);
+  const bool complete = feof(fp) && !ferror(fp);
+  if (fclose(fp) != 0 || !complete || memchr(buf, 0, got))
+    return -1;
   buf[got] = '\0';
   if (SDL_strncmp(buf, "mathot-rules-v1\nchecksum=", 25) != 0)
     return -1;
@@ -1126,10 +1129,10 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
   StudioRule next[STUDIO_RULES_MAX] = {0};
   int count = 0;
   const char *p = body;
-  while (*p && count < cap && count < STUDIO_RULES_MAX) {
+  while (*p) {
     const char *end = SDL_strchr(p, '\n');
-    if (!end)
-      break;
+    if (!end || count >= cap || count >= STUDIO_RULES_MAX)
+      return -1;
     char line[512];
     const size_t len = (size_t)(end - p);
     if (len >= sizeof(line))
@@ -1165,8 +1168,8 @@ static MtEditorNode *sim_find_node_by_id(MtEditorScene *scene, uint64_t id) {
   return NULL;
 }
 
-static bool resolve_runtime_scene_path(const Studio *s, const char *payload,
-                                       char *out, size_t cap) {
+bool studio_resolve_scene_path(const Studio *s, const char *payload, char *out,
+                               size_t cap) {
   if (!s || !s->has_project || !s->project_dir[0] || !payload || !payload[0] ||
       SDL_strcmp(payload, "restart") == 0 || SDL_strstr(payload, "..") ||
       payload[0] == '/' || payload[0] == '\\' || SDL_strchr(payload, ':'))
@@ -1473,7 +1476,7 @@ bool studio_prefab_sync_from_file(Studio *s, MtEditorScene *scene,
 
 static bool switch_runtime_scene(Studio *s, const char *payload) {
   char target[1024] = {0};
-  if (!resolve_runtime_scene_path(s, payload, target, sizeof(target)))
+  if (!studio_resolve_scene_path(s, payload, target, sizeof(target)))
     return false;
   MtEditorScene next = {0};
   mt_editor_scene_init(&next);

@@ -1,6 +1,7 @@
 """#104/#105: Proje içinde çoklu sahne oluşturma, korumalı geçiş ve kural sahne geçişi."""
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,74 @@ with tempfile.TemporaryDirectory() as root_str:
         return {f.relative_to(folder): f.read_bytes() if f.is_file() else None
                 for f in folder.rglob("*")}
 
+    def attempt_delete(copy, expected, status=""):
+        before = snapshot(copy)
+        result = subprocess.run(
+            [editor, "--test-multi-scene-reopen", copy / "project.mtproj"],
+            env={**env, "MATHOT_TEST_SCENE_DELETE": str(copy)},
+            capture_output=True, text=True, timeout=30,
+        )
+        after = snapshot(copy)
+        if (result.returncode or f"scene_delete_ok deleted={int(expected)}" not in result.stdout
+                or status not in result.stdout):
+            raise RuntimeError(f"{copy.name}: {result.stdout} {result.stderr} lost={before.keys() - after.keys()}")
+        if not expected and before != after:
+            raise RuntimeError(f"{copy.name}: başarısız silmede proje değişti")
+        if expected:
+            kept = {p: data for p, data in before.items()
+                    if not p.name.startswith("main.mtscene") or p.name.endswith(".bak")}
+            kept[Path("project.mtproj")] = after[Path("project.mtproj")]
+            if after != kept or b"main_scene=scenes/scene2.mtscene" not in after[Path("project.mtproj")]:
+                raise RuntimeError("Silme sonrası dosyalar veya başlangıç sahnesi yanlış")
+            check = subprocess.run([player, "--project", copy, "--smoke-frames", "5"],
+                                   env=env, capture_output=True, text=True, timeout=30)
+            if check.returncode or "PLAYER_PROJECT_OK nodes=2" not in check.stdout:
+                raise RuntimeError(check.stdout + check.stderr)
+
+    # Editörün ürettiği zamanlayıcıyı farklı hedeflerle kaydet.
+    def write_targets(path, *targets):
+        template = (proj / "scenes/main.mtscene.rules").read_bytes().split(b"\n", 2)[2]
+        body = b"".join(template.replace(b"scenes/scene2.mtscene", target) for target in targets)
+        checksum = 14695981039346656037
+        for byte in body:
+            checksum = ((checksum ^ byte) * 1099511628211) & 0xffffffffffffffff
+        path.write_bytes(f"mathot-rules-v1\nchecksum={checksum:016x}\n".encode() + body)
+
+    for case, target in (("link", b"scenes/main.mtscene"), ("filename", b"main.mtscene"),
+                         ("short", b"main"), ("relative", b"./scenes/./main.mtscene")):
+        copy = shutil.copytree(proj, Path(root_str) / case)
+        rules = copy / "scenes/scene2.mtscene.rules"
+        write_targets(rules, target)
+        attempt_delete(copy, False, "Delete blocked: change rule #1 in scene2.mtscene")
+        if case == "link":
+            play = subprocess.run([player, "--project", copy, "--smoke-frames", "30"],
+                                  env=env, capture_output=True, text=True, timeout=30)
+            # Oyuncu iki sahne arasında gidip gelir. Son hedef kare zamanına bağlıdır.
+            # Sayaç ikiye ulaştıysa scene2 kuralı main sahnesine geri döndü.
+            match = re.search(r"PLAYER_SCENE_SWITCH target=\S+ count=(\d+)", play.stdout)
+            if play.returncode or not match or int(match.group(1)) < 2:
+                raise RuntimeError(play.stdout + play.stderr)
+            write_targets(rules, b"restart")
+            attempt_delete(copy, True)
+        print(f"scene_delete_{case}_ok")
+
+    copy = shutil.copytree(proj, Path(root_str) / "third")
+    shutil.copyfile(copy / "scenes/scene2.mtscene", copy / "scenes/scene3.mtscene")
+    rules = copy / "scenes/scene3.mtscene.rules"
+    write_targets(rules, b"scenes/scene2.mtscene", b"main")
+    attempt_delete(copy, False, "Delete blocked: change rule #2 in scene3.mtscene")
+    rules.write_bytes(b"corrupt")
+    attempt_delete(copy, False, "Delete blocked: check rules in scene3.mtscene")
+    write_targets(rules, *([b"restart"] * 32), b"main")
+    attempt_delete(copy, False, "Delete blocked: check rules in scene3.mtscene")
+    rules.unlink()
+    rules.mkdir()
+    attempt_delete(copy, False, "Delete blocked: check rules in scene3.mtscene")
+    rules.rmdir()
+    write_targets(rules, b"scenes/scene2.mtscene")
+    attempt_delete(copy, True)
+    print("scene_delete_third_ok")
+
     for case in ("scene", "layers", "sidecar", "manifest", "tmp", "success"):
         copy = shutil.copytree(proj, Path(root_str) / case)
         scenes = copy / "scenes"
@@ -56,27 +125,7 @@ with tempfile.TemporaryDirectory() as root_str:
         elif case == "tmp":
             (copy / "project.mtproj.tmp").write_bytes(b"keep")
         (scenes / "main.mtscene.bak").write_bytes(b"keep")
-        before = snapshot(copy)
-        result = subprocess.run(
-            [editor, "--test-multi-scene-reopen", copy / "project.mtproj"],
-            env={**env, "MATHOT_TEST_SCENE_DELETE": str(copy)},
-            capture_output=True, text=True, timeout=30,
-        )
-        after = snapshot(copy)
-        if result.returncode or f"scene_delete_ok deleted={int(case == 'success')}" not in result.stdout:
-            raise RuntimeError(f"{case}: {result.stdout} {result.stderr} lost={before.keys() - after.keys()}")
-        if case != "success" and before != after:
-            raise RuntimeError(f"{case}: başarısız silmede proje değişti")
-        if case == "success":
-            expected = {p: data for p, data in before.items()
-                        if not p.name.startswith("main.mtscene") or p.name.endswith(".bak")}
-            expected[Path("project.mtproj")] = after[Path("project.mtproj")]
-            if after != expected or b"main_scene=scenes/scene2.mtscene" not in after[Path("project.mtproj")]:
-                raise RuntimeError("Silme sonrası dosyalar veya başlangıç sahnesi yanlış")
-            check = subprocess.run([player, "--project", copy, "--smoke-frames", "5"],
-                                   env=env, capture_output=True, text=True, timeout=30)
-            if check.returncode or "PLAYER_PROJECT_OK nodes=2" not in check.stdout:
-                raise RuntimeError(check.stdout + check.stderr)
+        attempt_delete(copy, case == "success")
         print(f"scene_delete_{case}_ok")
 
     for number in range(3, 66):
