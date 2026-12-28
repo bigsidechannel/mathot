@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- **Play kipinde canlı fizik hata çizimi (Dalga 2 · D2.3):**
+  Oynatma sırasında `Colliders` katmanı rol renkleri (Static yeşil,
+  Dynamic camgöbeği/çarpışmada turuncu, Kinematic mor, Trigger altın),
+  24 noktalı gerçek daire konturu, hız vektörü okları ve temas/normal
+  işaretleriyle tek kez çizilir.
 - **Süpürmeli CCD ve hazır karakter kontrolcüleri (Dalga 2 · D2.2):**
   `StudioCollider` içine `char_mode` (`Off`/`Platf`/`TopDn`), `move_speed`
   ve `ccd` eklendi; hızlı gövdelerde alt-adımlı duvar/karo tünelleme

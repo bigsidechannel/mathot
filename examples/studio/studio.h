@@ -158,6 +158,19 @@ typedef struct {
   int capacity;          /**< Ayrılmış kapasite. */
 } StudioPhysicsBank;
 
+/** @brief Play kipinde canlı hata çizimi için en fazla temas kaydı. */
+enum { STUDIO_DEBUG_CONTACTS_MAX = 64 };
+
+/** @brief Play kipinde canlı hata çizimi için kaydedilen 2D temas noktası. */
+typedef struct {
+  /** @brief Dünya koordinatında temas noktası. */
+  MtVec2 point;
+  /** @brief Çarpışma yüzey normali (birim vektör). */
+  MtVec2 normal;
+  /** @brief Tetikleyici (trigger) örtüşmesi mi? */
+  bool is_trigger;
+} StudioPhysicsContact;
+
 /** @brief Oynatma önizlemesi ve bağımsız oyuncu için anlık fizik durumu. */
 typedef struct {
   uint64_t node_id;   /**< Bağlı nesne kimliği. */
@@ -812,6 +825,8 @@ typedef struct Studio {
   StudioAnimRuntime *anim_runtime;
   StudioPhysicsBank physics_bank;
   StudioPhysicsRuntime *physics_runtime;
+  StudioPhysicsContact debug_contacts[STUDIO_DEBUG_CONTACTS_MAX];
+  int debug_contact_count;
   int physics_runtime_count;
   int physics_runtime_capacity;
   StudioTimelineBank timeline_bank;

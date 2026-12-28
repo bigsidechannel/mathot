@@ -25,8 +25,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
 | D2.1 | `[x]` | Tilemap boyama stüdyosu: katmanlı fırça/silgi/doldurma, auto-tile, çarpışma ve A* ızgarası (#81) | `47abe7c` | gpu 48/48, night 71/71, ASan/LSan 71/71, harita OK, map_perf OK, gorsel 2/2 |
-| D2.2 | `[x]` | Tam 2D fizik gövdeleri, trigger, CCD ve platformer/top-down denetçisi | (bu commit) | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
-| D2.3 | `[ ]` | Play kipinde canlı fizik hata çizimi (şekiller, temas noktaları, hız vektörleri) | — | — |
+| D2.2 | `[x]` | Tam 2D fizik gövdeleri, trigger, CCD ve platformer/top-down denetçisi | `4317486` | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
+| D2.3 | `[x]` | Play kipinde canlı fizik hata çizimi (şekiller, temas noktaları, hız vektörleri) | (bu commit) | debug 45/45, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, harita/teslim OK |
 
 ## Dalga 3 · Animasyon, Ses Mikseri ve Oyun İçi UI
 

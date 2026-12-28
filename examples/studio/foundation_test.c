@@ -2383,6 +2383,84 @@ static bool check_physics_ccd_controllers_d22(void) {
   return ok;
 }
 
+static bool check_physics_debug_draw_d23(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  s->app.playing = true;
+  s->app.preview.runtime.nodes =
+      calloc(3, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 3;
+    s->app.preview.runtime.nodes[0].id = 1;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){0.0f, 1.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.preview.runtime.nodes[1].id = 2;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){0.0f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){4.0f, 1.0f};
+    s->app.preview.runtime.nodes[2].id = 3;
+    s->app.preview.runtime.nodes[2].transform.translation =
+        (MtVec2){0.0f, 1.0f};
+    s->app.preview.runtime.nodes[2].transform.scale = (MtVec2){2.0f, 2.0f};
+
+    StudioCollider *c_ball = studio_physics_bank_get_or_add(
+        &s->physics_bank, 1, (MtVec2){1.0f, 1.0f});
+    StudioCollider *c_floor = studio_physics_bank_get_or_add(
+        &s->physics_bank, 2, (MtVec2){4.0f, 1.0f});
+    StudioCollider *c_trig = studio_physics_bank_get_or_add(
+        &s->physics_bank, 3, (MtVec2){2.0f, 2.0f});
+    ok = ok && c_ball && c_floor && c_trig;
+    if (ok) {
+      c_ball->shape = STUDIO_COLLIDER_CIRCLE;
+      c_ball->body_type = STUDIO_BODY_DYNAMIC;
+      c_ball->radius = 0.5f;
+      c_ball->gravity_scale = 1.0f;
+      c_ball->restitution = 0.0f;
+      c_floor->body_type = STUDIO_BODY_STATIC;
+      c_floor->size = (MtVec2){4.0f, 1.0f};
+      c_trig->body_type = STUDIO_BODY_STATIC;
+      c_trig->is_trigger = true;
+      c_trig->size = (MtVec2){2.0f, 2.0f};
+
+      studio_physics_runtime_start(s);
+      bool saw_solid_floor = false;
+      bool saw_trigger = false;
+      for (int t = 0; t < 10; ++t) {
+        studio_physics_runtime_step(s, 16666667ULL);
+        for (int ci = 0; ci < s->debug_contact_count; ++ci) {
+          const StudioPhysicsContact *ct = &s->debug_contacts[ci];
+          if (!ct->is_trigger && ct->normal.y > 0.5f)
+            saw_solid_floor = true;
+          if (ct->is_trigger)
+            saw_trigger = true;
+        }
+      }
+      studio_physics_runtime_stop(s);
+      ok = ok && saw_solid_floor && saw_trigger && s->debug_contact_count == 0;
+    }
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  s->app.playing = false;
+  studio_physics_runtime_free(s);
+  studio_physics_bank_free(&s->physics_bank);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts(
+        "STUDIO_PHYSICS_D23_OK solid_contact=1 trigger_contact=1 stop_clear=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2404,7 +2482,8 @@ bool studio_foundation_test(void) {
          check_c23_sdk_live_compile_reload() &&
          check_pak_unpack_and_security() && check_collect_rule_sim() &&
          check_atlas_slicer_76() && check_particles_camera_d14() &&
-         check_tilemap_studio_d21() && check_physics_ccd_controllers_d22();
+         check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
+         check_physics_debug_draw_d23();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

@@ -851,11 +851,18 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                             vc)};
     studio_ui_submit_lines(s, vlines, 4);
   }
-  if (s->live_debugger.show_colliders && !draw_grid_and_sel &&
+  if (a->playing && (s->live_debugger.show_colliders || s->show_colliders) &&
       s->physics_bank.count > 0) {
-    MtLine2 cbatch[64];
-    size_t ccount = 0;
-    const MtColor col_c = {0.28f, 0.90f, 0.56f, 0.72f};
+    const MtColor col_static = {0.28f, 0.90f, 0.56f, 0.78f};
+    const MtColor col_dyn = {0.24f, 0.82f, 0.96f, 0.86f};
+    const MtColor col_dyn_hit = {0.98f, 0.45f, 0.22f, 0.92f};
+    const MtColor col_kin = {0.76f, 0.44f, 0.96f, 0.86f};
+    const MtColor col_trig = {0.96f, 0.78f, 0.24f, 0.88f};
+    const MtColor col_vel = {0.98f, 0.94f, 0.35f, 0.92f};
+    const MtColor col_hit_solid = {0.98f, 0.32f, 0.36f, 0.95f};
+    const MtColor col_hit_trig = {0.98f, 0.80f, 0.22f, 0.95f};
+    MtLine2 vbatch[96];
+    size_t vcount = 0;
     for (int ci = 0; ci < s->physics_bank.count; ++ci) {
       const StudioCollider *col = &s->physics_bank.items[ci];
       if (col->shape == STUDIO_COLLIDER_NONE)
@@ -867,32 +874,121 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
           break;
         }
       }
-      if (!cn)
+      if (!cn || !cn->visible)
         continue;
+      const StudioPhysicsRuntime *rt = NULL;
+      for (int ri = 0; ri < s->physics_runtime_count; ++ri) {
+        if (s->physics_runtime[ri].node_id == col->node_id) {
+          rt = &s->physics_runtime[ri];
+          break;
+        }
+      }
+      const MtColor col_c =
+          col->is_trigger ? col_trig
+          : col->body_type == STUDIO_BODY_DYNAMIC
+              ? (rt && rt->hit_last_step ? col_dyn_hit : col_dyn)
+          : col->body_type == STUDIO_BODY_KINEMATIC ? col_kin
+                                                    : col_static;
       const float cx_w = ox + (cn->transform.translation.x + col->offset.x) * z;
       const float cy_w = oy - (cn->transform.translation.y + col->offset.y) * z;
-      const float hw =
-          (col->shape == STUDIO_COLLIDER_CIRCLE ? col->radius
-                                                : col->size.x * 0.5f) *
-          z;
-      const float hh =
-          (col->shape == STUDIO_COLLIDER_CIRCLE ? col->radius
-                                                : col->size.y * 0.5f) *
-          z;
-      if (ccount >= 60) {
-        studio_ui_submit_lines(s, cbatch, ccount);
-        ccount = 0;
+      if (col->shape == STUDIO_COLLIDER_CIRCLE) {
+        const float cr = fmaxf(2.0f, col->radius * z);
+        MtVec2 pts[24];
+        for (int k = 0; k < 24; ++k) {
+          const float ang = (float)k * (6.2831853f / 24.0f);
+          pts[k] = (MtVec2){cx_w + cosf(ang) * cr, cy_w + sinf(ang) * cr};
+        }
+        (void)mt_renderer_polyline(s->renderer, a->camera,
+                                   (MtPolyline2){.points = pts,
+                                                 .count = 24,
+                                                 .color = col_c,
+                                                 .thickness = 1.75f,
+                                                 .closed = true,
+                                                 .screen_space = true});
+      } else {
+        const float hw = fmaxf(1.0f, col->size.x * 0.5f * z);
+        const float hh = fmaxf(1.0f, col->size.y * 0.5f * z);
+        const MtVec2 bpts[4] = {{cx_w - hw, cy_w - hh},
+                                {cx_w + hw, cy_w - hh},
+                                {cx_w + hw, cy_w + hh},
+                                {cx_w - hw, cy_w + hh}};
+        (void)mt_renderer_polyline(s->renderer, a->camera,
+                                   (MtPolyline2){.points = bpts,
+                                                 .count = 4,
+                                                 .color = col_c,
+                                                 .thickness = 1.75f,
+                                                 .closed = true,
+                                                 .screen_space = true});
       }
-      cbatch[ccount++] = studio_ui_rect_line(
-          studio_ui_area(cx_w - hw, cy_w - hh, hw * 2.0f, 1.5f), col_c);
-      cbatch[ccount++] = studio_ui_rect_line(
-          studio_ui_area(cx_w - hw, cy_w + hh, hw * 2.0f, 1.5f), col_c);
-      cbatch[ccount++] = studio_ui_rect_line(
-          studio_ui_area(cx_w - hw, cy_w - hh, 1.5f, hh * 2.0f), col_c);
-      cbatch[ccount++] = studio_ui_rect_line(
-          studio_ui_area(cx_w + hw, cy_w - hh, 1.5f, hh * 2.0f), col_c);
+      if (col->body_type == STUDIO_BODY_DYNAMIC && rt) {
+        const float spd = hypotf(rt->velocity.x, rt->velocity.y);
+        if (spd > 0.05f) {
+          float dx = rt->velocity.x * 0.22f * z;
+          float dy = -rt->velocity.y * 0.22f * z;
+          const float len = hypotf(dx, dy);
+          if (len > 120.0f) {
+            dx *= 120.0f / len;
+            dy *= 120.0f / len;
+          }
+          const float el = hypotf(dx, dy);
+          if (el > 1.0f) {
+            const float ux = dx / el;
+            const float uy = dy / el;
+            const float ex = cx_w + dx;
+            const float ey = cy_w + dy;
+            if (vcount >= 92) {
+              studio_ui_submit_lines(s, vbatch, vcount);
+              vcount = 0;
+            }
+            vbatch[vcount++] = (MtLine2){.start = {cx_w, cy_w},
+                                         .end = {ex, ey},
+                                         .color = col_vel,
+                                         .thickness = 2.0f,
+                                         .screen_space = true};
+            vbatch[vcount++] = (MtLine2){
+                .start = {ex, ey},
+                .end = {ex - ux * 6.0f - uy * 3.5f, ey - uy * 6.0f + ux * 3.5f},
+                .color = col_vel,
+                .thickness = 2.0f,
+                .screen_space = true};
+            vbatch[vcount++] = (MtLine2){
+                .start = {ex, ey},
+                .end = {ex - ux * 6.0f + uy * 3.5f, ey - uy * 6.0f - ux * 3.5f},
+                .color = col_vel,
+                .thickness = 2.0f,
+                .screen_space = true};
+          }
+        }
+      }
     }
-    studio_ui_submit_lines(s, cbatch, ccount);
+    for (int ci = 0; ci < s->debug_contact_count; ++ci) {
+      const StudioPhysicsContact *ct = &s->debug_contacts[ci];
+      const float px = ox + ct->point.x * z;
+      const float py = oy - ct->point.y * z;
+      const MtColor hc = ct->is_trigger ? col_hit_trig : col_hit_solid;
+      if (vcount >= 92) {
+        studio_ui_submit_lines(s, vbatch, vcount);
+        vcount = 0;
+      }
+      vbatch[vcount++] = (MtLine2){.start = {px - 4.0f, py},
+                                   .end = {px + 4.0f, py},
+                                   .color = hc,
+                                   .thickness = 2.0f,
+                                   .screen_space = true};
+      vbatch[vcount++] = (MtLine2){.start = {px, py - 4.0f},
+                                   .end = {px, py + 4.0f},
+                                   .color = hc,
+                                   .thickness = 2.0f,
+                                   .screen_space = true};
+      vbatch[vcount++] = (MtLine2){
+          .start = {px, py},
+          .end = {px + ct->normal.x * 18.0f, py - ct->normal.y * 18.0f},
+          .color = hc,
+          .thickness = 2.0f,
+          .screen_space = true};
+    }
+    if (vcount > 0)
+      studio_ui_submit_lines(s, vbatch, vcount);
   }
   if (((draw_grid_and_sel && !a->playing) || s->live_debugger.show_lights) &&
       s->lighting.enabled) {

@@ -1599,9 +1599,7 @@ static void collider_cardinal_world(const MtEditorNode *n,
 }
 
 void studio_colliders_draw(Studio *s, const MtEditorScene *scene) {
-  if (!s || !scene || s->physics_bank.count <= 0)
-    return;
-  if (!s->show_colliders && !s->live_debugger.show_colliders && s->app.playing)
+  if (!s || !scene || s->physics_bank.count <= 0 || s->app.playing)
     return;
   const StudioTheme *th = studio_theme_current();
   for (size_t i = 0; i < scene->count; ++i) {

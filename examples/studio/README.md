@@ -1525,3 +1525,13 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   duvar ve katı karolarda tünel oluşmaması için 8 alt adıma kadar
   süpürmeli olarak çözülür; `.physics` (14/17 alan) ve `.mtprefab`
   (13/16 alan) eski dosyalarla geriye uyumludur.
+
+## Play kipinde canlı fizik hata çizimi (D2.3)
+
+- `Colliders` açıkken oynatma kipinde ve `mathot-player` içinde gövdeler
+  role göre renklendirilir (`Static` yeşil, `Dynamic` camgöbeği veya
+  temasta turuncu, `Kinematic` mor, `Trigger` altın); daireler 24 noktalı
+  gerçek çoklu çizgiyle gösterilir.
+- Dinamik gövdeler sarı hız vektörü oku, katı ve tetikleyici temaslar ise
+  `+` işaretiyle birlikte 18 px normal oku çizer; durdurulduğunda temas
+  listesi sıfırlanır.

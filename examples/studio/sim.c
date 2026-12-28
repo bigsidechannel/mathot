@@ -2083,12 +2083,14 @@ void studio_physics_runtime_stop(Studio *s) {
   if (!s)
     return;
   s->physics_runtime_count = 0;
+  s->debug_contact_count = 0;
 }
 
 void studio_physics_runtime_start(Studio *s) {
   if (!s)
     return;
   s->physics_runtime_count = 0;
+  s->debug_contact_count = 0;
   const int n = s->physics_bank.count;
   if (n <= 0)
     return;
@@ -2119,8 +2121,39 @@ static StudioPhysicsRuntime *physics_rt_find(Studio *s, uint64_t node_id) {
   return NULL;
 }
 
-static void resolve_tilemap_body(const MtEditorApp *a, MtEditorNode *n,
-                                 const StudioCollider *c,
+static void record_debug_contact(Studio *s, MtVec2 point, MtVec2 normal,
+                                 bool is_trigger) {
+  if (!s || s->debug_contact_count >= STUDIO_DEBUG_CONTACTS_MAX)
+    return;
+  s->debug_contacts[s->debug_contact_count++] = (StudioPhysicsContact){
+      .point = point,
+      .normal = normal,
+      .is_trigger = is_trigger,
+  };
+}
+
+static MtVec2 collider_center(const MtEditorNode *n, const StudioCollider *c) {
+  if (!c)
+    return n->transform.translation;
+  return (MtVec2){n->transform.translation.x + c->offset.x,
+                  n->transform.translation.y + c->offset.y};
+}
+
+static MtVec2 collider_contact_point(const MtEditorNode *na,
+                                     const StudioCollider *ca,
+                                     MtVec2 target_center, MtVec2 normal) {
+  if (ca && ca->shape == STUDIO_COLLIDER_CIRCLE) {
+    const MtVec2 ctr = collider_center(na, ca);
+    const float r = fmaxf(0.05f, ca->radius);
+    return (MtVec2){ctr.x - normal.x * r, ctr.y - normal.y * r};
+  }
+  const MtAabb2 b = collider_aabb(na, ca);
+  return (MtVec2){SDL_clamp(target_center.x, b.min.x, b.max.x),
+                  SDL_clamp(target_center.y, b.min.y, b.max.y)};
+}
+
+static void resolve_tilemap_body(Studio *s, const MtEditorApp *a,
+                                 MtEditorNode *n, const StudioCollider *c,
                                  StudioPhysicsRuntime *rt,
                                  StudioPhysMaterialKind s_mat_kind,
                                  bool apply_fric) {
@@ -2161,6 +2194,10 @@ static void resolve_tilemap_body(const MtEditorApp *a, MtEditorNode *n,
     n->transform.translation.x += hit.normal.x * hit.depth;
     n->transform.translation.y += hit.normal.y * hit.depth;
     rt->hit_last_step = true;
+    const MtVec2 cell_ctr = {0.5f * (cell.min.x + cell.max.x),
+                             0.5f * (cell.min.y + cell.max.y)};
+    record_debug_contact(s, collider_contact_point(n, c, cell_ctr, hit.normal),
+                         hit.normal, false);
     const float vn =
         rt->velocity.x * hit.normal.x + rt->velocity.y * hit.normal.y;
     if (vn < 0.0f) {
@@ -2183,7 +2220,7 @@ static void resolve_tilemap_body(const MtEditorApp *a, MtEditorNode *n,
   }
 }
 
-static void resolve_body_vs_statics(const Studio *s, MtEditorScene *scene,
+static void resolve_body_vs_statics(Studio *s, MtEditorScene *scene,
                                     int body_idx, MtEditorNode *n,
                                     const StudioCollider *c,
                                     StudioPhysicsRuntime *rt) {
@@ -2205,6 +2242,9 @@ static void resolve_body_vs_statics(const Studio *s, MtEditorScene *scene,
     n->transform.translation.x += hit.normal.x * hit.depth;
     n->transform.translation.y += hit.normal.y * hit.depth;
     rt->hit_last_step = true;
+    record_debug_contact(
+        s, collider_contact_point(n, c, collider_center(nb, cb), hit.normal),
+        hit.normal, false);
     const float rest = fmaxf(c->restitution, cb->restitution);
     const float vn =
         rt->velocity.x * hit.normal.x + rt->velocity.y * hit.normal.y;
@@ -2225,6 +2265,7 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
   if (dt <= 0.0f)
     return;
   MtEditorScene *scene = &s->app.preview.runtime;
+  s->debug_contact_count = 0;
 
   const bool jump_pressed = studio_input_map_pressed(&s->input_map, "Jump");
   const MtVec2 move_axis = studio_input_map_axis2d(
@@ -2310,7 +2351,7 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
       n->transform.translation.x += rt->velocity.x * sdt;
       n->transform.translation.y += rt->velocity.y * sdt;
       if (!c->is_trigger) {
-        resolve_tilemap_body(&s->app, n, c, rt, s->phys_material, false);
+        resolve_tilemap_body(s, &s->app, n, c, rt, s->phys_material, false);
         if (substeps > 1 || c->ccd)
           resolve_body_vs_statics(s, scene, i, n, c, rt);
       }
@@ -2342,6 +2383,10 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
       MtHit2 hit = {0};
       if (!collide_pair(na, ca, nb, cb, &hit) || hit.depth <= 0.0f)
         continue;
+      record_debug_contact(
+          s,
+          collider_contact_point(na, ca, collider_center(nb, cb), hit.normal),
+          hit.normal, false);
       StudioPhysicsRuntime *ra = physics_rt_find(s, ca->node_id);
       StudioPhysicsRuntime *rb = physics_rt_find(s, cb->node_id);
       const bool a_dyn = ca->body_type == STUDIO_BODY_DYNAMIC && ra != NULL;
@@ -2406,6 +2451,39 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
             rb->velocity.x *= fmaxf(0.0f, 1.0f - fric * 0.25f);
         }
       }
+    }
+  }
+
+  /* 3. Tetikleyici (trigger) örtüşmelerini canlı hata çizimi için kaydet. */
+  for (int i = 0; i < s->physics_bank.count &&
+                  s->debug_contact_count < STUDIO_DEBUG_CONTACTS_MAX;
+       ++i) {
+    const StudioCollider *ca = &s->physics_bank.items[i];
+    if (ca->shape == STUDIO_COLLIDER_NONE)
+      continue;
+    MtEditorNode *na = sim_find_node_by_id(scene, ca->node_id);
+    if (!na || rule_target_removed(s, na->id))
+      continue;
+    for (int j = i + 1; j < s->physics_bank.count &&
+                        s->debug_contact_count < STUDIO_DEBUG_CONTACTS_MAX;
+         ++j) {
+      const StudioCollider *cb = &s->physics_bank.items[j];
+      if (cb->shape == STUDIO_COLLIDER_NONE ||
+          (!ca->is_trigger && !cb->is_trigger))
+        continue;
+      if (!layers_match(ca, cb))
+        continue;
+      MtEditorNode *nb = sim_find_node_by_id(scene, cb->node_id);
+      if (!nb || rule_target_removed(s, nb->id))
+        continue;
+      MtHit2 hit = {0};
+      if (!collide_pair(na, ca, nb, cb, &hit))
+        continue;
+      const MtVec2 ca_ctr = collider_center(na, ca);
+      const MtVec2 cb_ctr = collider_center(nb, cb);
+      const MtVec2 mid = {0.5f * (ca_ctr.x + cb_ctr.x),
+                          0.5f * (ca_ctr.y + cb_ctr.y)};
+      record_debug_contact(s, mid, hit.normal, true);
     }
   }
 }
