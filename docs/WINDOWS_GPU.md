@@ -5,6 +5,14 @@ Bu paket Windows'un kendi Vulkan sürücüsünü sınar. Bir Windows 10 veya
 üretici sürücüsü gerekir. CMake, Python, derleyici ve Vulkan SDK kurulumu
 gerekmez. Yönetici yetkisi istemez ve raporu kendiliğinden göndermez.
 
+## Paketleme öncesi liste denetimi
+
+Linux üzerinde grafik, GPU testleri, örnekler, dosya ve ses desteği açıkken
+`build.gpu_manifest` aynı test listesini CTest üzerinden denetler.
+`python3 scripts/gpu-paketi.py --check-list build-night-normal` ile
+arşiv oluşturmadan eksik, fazla veya yinelenen adları denetleyebilirsin.
+Bu işlem Windows donanım sınamasını karşılamaz.
+
 ## Çalıştırma
 
 1. [Sürümler](https://github.com/bigsidechannel/mathot/releases)

@@ -62,7 +62,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 - [x] D7.1 Geçici HTTP hatalarında üç denemeyi koru. SHA-256 doğrulanmadan dosyayı önbelleğe alma. İlk hatadan dönüşü, bozuk içeriği, kalıcı hatayı ve çevrimdışı kullanımı yerel HTTP sınamasıyla doğrula. X11 normal ve ASan/UBSan 72/72. İlk varsayılan koşuda renderer.present aşama 2 zaman aşımı D7.4 kapsamında.
 - [x] D7.2 Geçersiz test komutları pencere açmadan reddediliyor. X11 normal ve ASan/UBSan 73/73, ızgara, üst üste seçim, kamera ve iki görsel referans geçti.
-- [ ] D7.3 Paketleme betiğindeki mevcut GPU liste denetimini Windows derlemesinden önce Linux CTest üzerinde de çalıştır.
+- [x] D7.3 Linux CTest ve Windows paketlemesi aynı 15 GPU testini denetliyor. Eksik ve fazla ad senaryosu yakalandı. X11 normal ve ASan/UBSan 74/74.
 - [ ] D7.4 Varsayılan SDL sürücüsünde renderer.present aşama 2 zaman aşımını araştır. X11 küçültme ve geri açma kapsamını koru.
 
 ## BLOCKED_HUMAN

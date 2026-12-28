@@ -442,6 +442,11 @@ endif()
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND MATHOT_GRAPHICS AND MATHOT_GPU_TESTS)
   include(cmake/Sanitizer.cmake)
   mathot_configure_gpu_lsan()
+  if(MATHOT_BUILD_EXAMPLES AND MATHOT_AUDIO AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME build.gpu_manifest COMMAND Python3::Interpreter
+      "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gpu-paketi.py" --check-list "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(build.gpu_manifest PROPERTIES TIMEOUT 30)
+  endif()
 endif()
 
 include(cmake/Debug.cmake)

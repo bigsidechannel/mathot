@@ -12,9 +12,9 @@ build = Path("cross").resolve()
 fixtures = root / "tests/fixtures"
 
 
-def gpu_tests(archive):
+def checked_tests(directory):
     manifest = subprocess.check_output(
-        ["ctest", "--test-dir", build, "-L", "^gpu$", "--show-only=json-v1"])
+        ["ctest", "--test-dir", directory, "-L", "^gpu$", "--show-only=json-v1"])
     tests = json.loads(manifest)["tests"]
     names = {test["name"] for test in tests}
     expected = {
@@ -25,6 +25,11 @@ def gpu_tests(archive):
     if names != expected or len(tests) != len(expected):
         sys.exit(f"GPU test listesi değişti. Eksik {sorted(expected - names)}, "
                  f"fazla {sorted(names - expected)}, tekrar {len(tests) - len(names)}.")
+    return tests
+
+
+def gpu_tests(archive):
+    tests = checked_tests(build)
     lines = []
     for test in tests:
         name = test["name"]
@@ -96,4 +101,7 @@ def package(llvm, headers):
 
 
 if __name__ == "__main__":
-    package(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--check-list":
+        print(f"GPU test listesi doğrulandı ({len(checked_tests(Path(sys.argv[2])))} test).")
+    else:
+        package(Path(sys.argv[1]), Path(sys.argv[2]))
