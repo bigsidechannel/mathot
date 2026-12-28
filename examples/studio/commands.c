@@ -295,6 +295,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
         s->anim_events = s->edit->play_backup_anim_events;
         (void)studio_lighting_copy(&s->lighting,
                                    &s->edit->play_backup_lighting);
+        s->ai_bank = s->edit->play_backup_ai_bank;
         studio_tiles_sync(s);
         s->runtime_scene_switched = false;
       }

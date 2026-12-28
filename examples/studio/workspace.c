@@ -162,6 +162,7 @@ bool editor_initial_scene(Studio *s) {
   studio_camera2d_init(&s->camera2d);
   studio_particles_clear(&s->particle_bank);
   studio_fsm_clear(&s->fsm_bank);
+  studio_ai_bank_clear(&s->ai_bank);
   studio_timers_init(&s->timer_bank);
   studio_anim_runtime_stop(s);
   studio_timeline_runtime_stop(s);
@@ -261,6 +262,7 @@ typedef struct {
   StudioCamera2D camera2d;
   StudioParticleBank particle_bank;
   StudioFsmBank fsm_bank;
+  StudioAiBank ai_bank;
 } SceneBanks;
 
 static void free_bank_ptr(SceneBanks *bank) {
@@ -297,6 +299,8 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_fsm_free(&s->fsm_bank);
     s->fsm_bank = banks->fsm_bank;
     SDL_memset(&banks->fsm_bank, 0, sizeof(banks->fsm_bank));
+    s->ai_bank = banks->ai_bank;
+    studio_ai_bank_clear(&banks->ai_bank);
   } else {
     studio_anim_bank_clear(&s->anim_bank);
     studio_physics_bank_clear(&s->physics_bank);
@@ -309,6 +313,7 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_camera2d_init(&s->camera2d);
     studio_particles_clear(&s->particle_bank);
     studio_fsm_clear(&s->fsm_bank);
+    studio_ai_bank_clear(&s->ai_bank);
   }
   studio_anim_runtime_stop(s);
   studio_timeline_runtime_stop(s);
@@ -338,6 +343,7 @@ static bool load_settings(Studio *s, const char *path,
   studio_camera2d_init(&banks->camera2d);
   studio_particles_init(&banks->particle_bank, 256);
   studio_fsm_init(&banks->fsm_bank);
+  studio_ai_bank_init(&banks->ai_bank);
   *fx = studio_default_effects;
   if (studio_anim_bank_load(timeline, &banks->anim, path) < 0) {
     studio_status(s, "Failed to read animation file. Existing work kept.");
@@ -377,6 +383,10 @@ static bool load_settings(Studio *s, const char *path,
   }
   if (studio_fsm_load(&banks->fsm_bank, path) < 0) {
     studio_status(s, "Failed to read FSM file. Existing work kept.");
+    return false;
+  }
+  if (studio_ai_bank_load(&banks->ai_bank, path) < 0) {
+    studio_status(s, "Failed to read AI file. Existing work kept.");
     return false;
   }
   if (studio_fx_load(fx, path) < 0) {

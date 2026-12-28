@@ -717,7 +717,17 @@ typedef enum {
   /** @brief Ön plan karolarından (su hariç) otomatik çarpışma üret. */
   TILE_AUTO_COLLISION,
   /** @brief Karo haritasında aktif atlas kareleriyle dokulu çizimi aç/kapat. */
-  TILE_ATLAS_TOGGLE
+  TILE_ATLAS_TOGGLE,
+  /** @brief Seçili nesneye AI/yol bulma ajanı ekle veya güncelle. */
+  SYS_AI_ADD,
+  /** @brief Seçili veya ilk AI ajanının davranış kipini değiştir. */
+  SYS_AI_MODE,
+  /** @brief Proje scripts/scene.mtvm başlangıç VM betiğini oluştur ve yükle. */
+  SYS_VM_INIT,
+  /** @brief Yüklü MtScriptVm programını hemen bir kez çalıştır. */
+  SYS_VM_RUN,
+  /** @brief Canlı C23 ve .mtvm hot-reload dosya izlemeyi aç/kapat. */
+  SYS_HOT_WATCH
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -774,6 +784,7 @@ typedef struct {
   StudioCamera2D camera2d;
   StudioParticleBank particle_bank;
   StudioFsmBank fsm_bank;
+  StudioAiBank ai_bank;
   StudioTimerBank timer_bank;
   StudioPhysicsBank physics_bank;
   StudioTimelineBank timeline_bank;
@@ -806,6 +817,7 @@ struct StudioEditData {
   StudioTimelineBank play_backup_timeline_bank;
   StudioAnimEventTrack play_backup_anim_events;
   StudioLightingState play_backup_lighting;
+  StudioAiBank play_backup_ai_bank;
   StudioSysSnap play_backup_sys;
   bool play_backup_valid;
   PendingAction pending;
@@ -916,6 +928,14 @@ typedef struct Studio {
   bool quick_save_valid;
   MtSdk2D sdk2d_host;
   uint32_t hot_poll_counter;
+  /** @brief Sahne AI/yol bulma ajan bankası (.ai). */
+  StudioAiBank ai_bank;
+  /** @brief Canlı yenilenen MtScriptVm betik yürütücüsü (.mtvm). */
+  StudioScriptVm script_vm;
+  /** @brief Canlı C23 kaynak dosya içerik damgası. */
+  MtFileStamp c23_src_stamp;
+  /** @brief Oyun sırasında .mtvm ve C23 kaynak değişimini izle. */
+  bool hot_watch_enabled;
   uint32_t last_anim_ms;
   int sys_page;
   int selected_emitter;

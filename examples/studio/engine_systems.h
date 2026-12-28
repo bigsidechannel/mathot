@@ -751,4 +751,107 @@ bool studio_pak_extract_entry(const char *pak_path, const StudioPakIndex *idx,
                               uint32_t *out_size);
 bool studio_pak_unpack_to_dir(const char *pak_path, const char *dest_dir);
 
+/* =========================================================================
+ * Wave 4 (D4.2): AI/Pathfinding Agents (.ai) & MtScriptVm Live Hot-Reload
+ * ========================================================================= */
+
+/** @brief En fazla sahne içi AI ajan ve VM komut sayıları. */
+enum { STUDIO_AI_AGENTS_MAX = 32, STUDIO_VM_CODE_MAX = 128 };
+
+/** @brief AI ajan davranış kipi. */
+typedef enum {
+  /** @brief Hedefe A* yoluyla yaklaşır. */
+  STUDIO_AI_CHASE = 0,
+  /** @brief İki devriye noktası arasında gidip gelir. */
+  STUDIO_AI_PATROL = 1,
+  /** @brief Hedeften uzaklaşır. */
+  STUDIO_AI_FLEE = 2
+} StudioAiMode;
+
+/** @brief Tek bir sahne nesnesine bağlı AI ve yol bulma bileşeni. */
+typedef struct {
+  /** @brief Bağlı sahne nesnesi kimliği. */
+  uint64_t node_id;
+  /** @brief Takip veya kaçış hedef nesnesi (0 ise ilk farklı nesne). */
+  uint64_t target_id;
+  /** @brief Etkin davranış kipi. */
+  StudioAiMode mode;
+  /** @brief Hareket hızı (birim / sn). */
+  float speed;
+  /** @brief Algılama yarıçapı (0 ise sınırsız). */
+  float aggro_radius;
+  /** @brief Devriye başlangıç noktası. */
+  MtVec2 patrol_a;
+  /** @brief Devriye bitiş noktası. */
+  MtVec2 patrol_b;
+  /** @brief Geçici çalışma durumu: B noktasına mı ilerliyor? */
+  bool patrol_to_b;
+  /** @brief Geçici çalışma durumu: hesaplanan A* hücre yolu. */
+  StudioGridCell path[64];
+  /** @brief Geçici çalışma durumu: etkin yol uzunluğu. */
+  int path_len;
+  /** @brief Geçici çalışma durumu: A* yeniden planlama sayacı. */
+  uint32_t replan_tick;
+} StudioAiAgent;
+
+/** @brief Sahne AI ajan koleksiyonu (.ai, mathot-ai-v1). */
+typedef struct {
+  /** @brief Kayıtlı AI ajanları. */
+  StudioAiAgent items[STUDIO_AI_AGENTS_MAX];
+  /** @brief Etkin AI ajan sayısı. */
+  int count;
+} StudioAiBank;
+
+/** @brief MtScriptVm canlı yükleme ve yürütme bağlamı (.mtvm). */
+typedef struct {
+  /** @brief Yüklü .mtvm dosya yolu. */
+  char path[512];
+  /** @brief Derlenmiş baytkod komutları. */
+  MtVmInstr code[STUDIO_VM_CODE_MAX];
+  /** @brief Geçerli komut sayısı. */
+  size_t length;
+  /** @brief Canlı yenileme içerik damgası. */
+  MtFileStamp stamp;
+  /** @brief Son yürütme sonucu. */
+  MtVmResult last_result;
+  /** @brief Son derleme veya çalışma zamanı hatası. */
+  char last_error[96];
+  /** @brief Başarılı yükleme / canlı yenileme sayısı. */
+  uint32_t reload_count;
+  /** @brief Geçerli program yüklü mü? */
+  bool loaded;
+} StudioScriptVm;
+
+/** @brief AI bankasını sıfırlar. */
+void studio_ai_bank_init(StudioAiBank *b);
+/** @brief AI bankasındaki tüm ajanları temizler. */
+void studio_ai_bank_clear(StudioAiBank *b);
+/** @brief Nesne kimliğine göre AI ajan dizinini bulur (-1 yoksa). */
+int studio_ai_bank_find(const StudioAiBank *b, uint64_t node_id);
+/** @brief AI ajanı ekler veya günceller. */
+int studio_ai_bank_set(StudioAiBank *b, StudioAiAgent agent);
+/** @brief Nesneye bağlı AI ajanını siler. */
+bool studio_ai_bank_remove(StudioAiBank *b, uint64_t node_id);
+/** @brief Kalıcı AI alanları üzerinden FNV-1a sağlama özeti üretir. */
+uint64_t studio_ai_bank_hash(const StudioAiBank *b, uint64_t seed);
+/** @brief AI bankasını açık dosya akışına mathot-ai-v1 biçiminde yazar. */
+bool studio_ai_bank_write_fp(const StudioAiBank *b, FILE *fp);
+/** @brief AI bankasını <sahne>.ai dosyasına atomik kaydeder. */
+bool studio_ai_bank_save(const StudioAiBank *b, const char *scene_path);
+/** @brief <sahne>.ai dosyasını doğrular ve yükler (0 yok, 1 ok, -1 hata). */
+int studio_ai_bank_load(StudioAiBank *b, const char *scene_path);
+/** @brief Metin tabanlı .mtvm baytkodunu doğrular ve derler. */
+bool studio_vm_assemble_text(const char *src, MtVmInstr *out, size_t cap,
+                             size_t *out_len, char *err, size_t err_cap);
+/** @brief .mtvm dosyasını derler ve canlı damgasını günceller. */
+bool studio_vm_load_file(StudioScriptVm *vm, const char *path);
+/** @brief İçerik değiştiyse .mtvm dosyasını güvenle yeniden yükler. */
+bool studio_vm_poll_reload(StudioScriptVm *vm);
+/** @brief Proje scripts/scene.mtvm başlangıç betiğini oluşturur. */
+bool studio_vm_write_starter(const char *project_dir, char *out_path,
+                             size_t cap);
+/** @brief Giriş yazmaçları (0..7) ve adım sınırıyla VM programını yürütür. */
+MtResult studio_vm_exec(StudioScriptVm *vm, const int64_t init_vars[8],
+                        size_t max_steps);
+
 #endif

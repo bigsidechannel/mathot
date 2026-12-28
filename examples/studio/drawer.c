@@ -1403,12 +1403,18 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                         "Save F5", false, false, BTN_DEFAULT);
     studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_LOAD_SLOT, 0, -1,
                         "Load F6", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_AI_ADD, 0, -1, "+ AI",
+                        s->ai_bank.count > 0, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_AI_MODE, 0, -1,
+                        "AI Mode", s->ai_bank.count > 0,
+                        !editable || s->ai_bank.count == 0, BTN_DEFAULT);
     const int mi = SDL_clamp((int)s->phys_material, 0, 3);
-    SDL_snprintf(summary, sizeof summary,
-                 "FSM:%d  Mat:%s  A*:%s (len=%d)  Bones:%d  QuickSave:%s",
-                 s->fsm_bank.count, kMatNames[mi], s->nav_active ? "ON" : "OFF",
-                 s->nav_path_len, s->skeleton.count,
-                 s->quick_save_valid ? "ready" : "empty");
+    SDL_snprintf(
+        summary, sizeof summary,
+        "FSM:%d  AI:%d  Mat:%s  A*:%s (len=%d)  Bones:%d  QuickSave:%s",
+        s->fsm_bank.count, s->ai_bank.count, kMatNames[mi],
+        s->nav_active ? "ON" : "OFF", s->nav_path_len, s->skeleton.count,
+        s->quick_save_valid ? "ready" : "empty");
   } else if (page == 5) {
     studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_C23_INIT, 0, -1,
                         "Init C23", false, !s->has_project || !editable,
@@ -1418,12 +1424,37 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                         BTN_DEFAULT);
     studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_C23_UNLOAD, 0, -1,
                         "Unload", false, !s->hot_module.loaded, BTN_DEFAULT);
-    SDL_snprintf(
-        summary, sizeof summary,
-        s->hot_module.loaded
-            ? "C23 live module loaded (gen=%u). Edit & rebuild to hot-swap."
-            : "SDK: mathot_sdk2d.h · Click Init C23 then Build & Reload.",
-        (unsigned)s->hot_module.reload_generation);
+    studio_ui_ui_button(s, flow_next(&flow, 58.0f), SYS_VM_INIT, 0, -1,
+                        "Init VM", false, !s->has_project || !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_VM_RUN, 0, -1, "Run VM",
+                        s->script_vm.loaded,
+                        !s->script_vm.loaded && !s->has_project, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 54.0f), SYS_HOT_WATCH, 0, -1,
+                        "Watch", s->hot_watch_enabled, false, BTN_DEFAULT);
+    if (s->script_vm.last_error[0]) {
+      SDL_snprintf(summary, sizeof summary, "C23 gen=%u  Watch:%s  VM err: %s",
+                   (unsigned)s->hot_module.reload_generation,
+                   s->hot_watch_enabled ? "ON" : "OFF",
+                   s->script_vm.last_error);
+    } else if (s->script_vm.loaded) {
+      SDL_snprintf(summary, sizeof summary,
+                   "C23 gen=%u  VM:%zu op (rel=%u top=%lld v7=%lld)  Watch:%s",
+                   (unsigned)s->hot_module.reload_generation,
+                   s->script_vm.length, (unsigned)s->script_vm.reload_count,
+                   (long long)s->script_vm.last_result.top,
+                   (long long)s->script_vm.last_result.vars[7],
+                   s->hot_watch_enabled ? "ON" : "OFF");
+    } else if (s->hot_module.loaded) {
+      SDL_snprintf(summary, sizeof summary,
+                   "C23 gen=%u  Watch:%s · Click Init VM for .mtvm.",
+                   (unsigned)s->hot_module.reload_generation,
+                   s->hot_watch_enabled ? "ON" : "OFF");
+    } else {
+      SDL_snprintf(summary, sizeof summary,
+                   "SDK: mathot_sdk2d.h  Watch:%s · Init C23 or Init VM.",
+                   s->hot_watch_enabled ? "ON" : "OFF");
+    }
   } else {
     studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_DBG_PAUSE, 0, -1,
                         "Pause", s->live_debugger.paused, false, BTN_DEFAULT);

@@ -814,6 +814,29 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                       .closed = false,
                       .screen_space = true});
   }
+  if (s->live_debugger.show_nav_grid && s->ai_bank.count > 0) {
+    const int hw = MT_EDITOR_TILE_COLS / 2;
+    const int hh = MT_EDITOR_TILE_ROWS / 2;
+    for (int ai = 0; ai < s->ai_bank.count && ai < STUDIO_AI_AGENTS_MAX; ++ai) {
+      const StudioAiAgent *ag = &s->ai_bank.items[ai];
+      if (ag->path_len <= 1)
+        continue;
+      MtVec2 apts[64];
+      const int npts = ag->path_len < 64 ? ag->path_len : 64;
+      for (int pi = 0; pi < npts; ++pi) {
+        apts[pi] = (MtVec2){ox + ((float)(ag->path[pi].x - hw) + 0.5f) * z,
+                            oy - ((float)(ag->path[pi].y - hh) + 0.5f) * z};
+      }
+      (void)mt_renderer_polyline(
+          s->renderer, a->camera,
+          (MtPolyline2){.points = apts,
+                        .count = (size_t)npts,
+                        .color = (MtColor){1.0f, 0.62f, 0.18f, 0.92f},
+                        .thickness = 2.0f,
+                        .closed = false,
+                        .screen_space = true});
+    }
+  }
   if (s->live_debugger.show_skeleton && s->skeleton.count > 0) {
     for (int bi = 0; bi < s->skeleton.count; ++bi) {
       const StudioBone2D *b = &s->skeleton.bones[bi];

@@ -40,8 +40,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
-| D4.1 | `[x]` | Zengin kodsuz kural motoru: değişkenler, zamanlayıcılar, `MtFsm`, adım adım izleme (#78) | (bu commit) | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
-| D4.2 | `[ ]` | C23 + `script_vm` canlı hot-reload ve AI/pathfinding bileşeni bağlama | — | — |
+| D4.1 | `[x]` | Zengin kodsuz kural motoru: değişkenler, zamanlayıcılar, `MtFsm`, adım adım izleme (#78) | `049fa22` | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
+| D4.2 | `[x]` | C23 + `script_vm` canlı hot-reload ve AI/pathfinding bileşeni bağlama | (bu commit) | debug 45/45, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
 
 ## Dalga 5 · Profesyonel Editör Üretkenliği ve Tanı
 

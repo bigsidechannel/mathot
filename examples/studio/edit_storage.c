@@ -119,6 +119,7 @@ uint64_t studio_systems_combined_hash(const Studio *s) {
   h = studio_camera2d_hash(&s->camera2d, h);
   h = studio_particles_hash(&s->particle_bank, h);
   h = studio_fsm_hash(&s->fsm_bank, h);
+  h = studio_ai_bank_hash(&s->ai_bank, h);
   h = es_fnv(h, &s->physics_bank.count, sizeof(s->physics_bank.count));
   for (int i = 0; i < s->physics_bank.count; ++i)
     h = es_fnv(h, &s->physics_bank.items[i], sizeof(s->physics_bank.items[i]));
@@ -166,6 +167,7 @@ static bool sys_snap_capture(const Studio *s, StudioSysSnap *snap) {
     return false;
   snap->hash = studio_systems_combined_hash(s);
   snap->camera2d = s->camera2d;
+  snap->ai_bank = s->ai_bank;
   snap->timer_bank = s->timer_bank;
   snap->anim_events = s->anim_events;
   snap->edit_camera = s->app.camera;
@@ -195,6 +197,7 @@ static void sys_snap_restore(Studio *s, const StudioSysSnap *snap,
   s->camera2d = snap->camera2d;
   (void)studio_particles_copy(&s->particle_bank, &snap->particle_bank);
   (void)studio_fsm_copy(&s->fsm_bank, &snap->fsm_bank);
+  s->ai_bank = snap->ai_bank;
   s->timer_bank = snap->timer_bank;
   s->anim_events = snap->anim_events;
   (void)studio_physics_bank_copy(&s->physics_bank, &snap->physics_bank);
@@ -301,6 +304,7 @@ static void backup_edit_scene(Studio *s) {
                                   &s->timeline_bank);
   s->edit->play_backup_anim_events = s->anim_events;
   (void)studio_lighting_copy(&s->edit->play_backup_lighting, &s->lighting);
+  s->edit->play_backup_ai_bank = s->ai_bank;
 }
 
 /* Bu depolar yalnız editör tarafından oluşturulur. */
@@ -322,6 +326,7 @@ bool studio_edit_init(Studio *s) {
   studio_camera2d_init(&s->camera2d);
   studio_particles_init(&s->particle_bank, 256);
   studio_fsm_init(&s->fsm_bank);
+  studio_ai_bank_init(&s->ai_bank);
   studio_timers_init(&s->timer_bank);
   studio_hot_module_init(&s->hot_module);
   studio_asset_reg_init(&s->asset_registry);

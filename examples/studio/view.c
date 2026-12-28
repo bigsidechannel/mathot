@@ -754,6 +754,16 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Show or hide backdrop";
   case EXPORT_GAME:
     return "Package standalone game (.pak)";
+  case SYS_AI_ADD:
+    return "Attach or reset AI agent (Chase/Patrol/Flee) on selected object";
+  case SYS_AI_MODE:
+    return "Cycle AI agent mode (Chase / Patrol / Flee)";
+  case SYS_VM_INIT:
+    return "Create and load starter scripts/scene.mtvm bytecode";
+  case SYS_VM_RUN:
+    return "Run loaded MtScriptVm program once and report top/v7";
+  case SYS_HOT_WATCH:
+    return "Toggle live hot-reload polling for .mtvm and C23 scripts";
   case SYS_OPEN_PANEL:
     return "Open 2D Engine Systems panel (Input, HUD, Audio, Camera, FSM)";
   case REBIND_ASSET:

@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- **C23 + `MtScriptVm` canlı hot-reload ve AI/yol bulma ajanları (Dalga 4 · D4.2):**
+  `.ai` (`mathot-ai-v1`) çoklu ajan bankası (`Chase` A* duvar dolaşma,
+  `Patrol` devriye, `Flee` kaçış), `Systems -> AI/Feel` içinde `+ AI`/`AI Mode`,
+  turuncu A* yol çizimi ve `Systems -> C23` içinde `Init VM`/`Run VM`/`Watch`
+  canlı yenileme desteği eklendi.
 - **Kodsuz kural değişkenleri, koşullu sahne geçişi, FSM ve breakpoint (#78 · Dalga 4 · D4.1):**
   `StudioRule` içine `Set Var`, `If Scene` ve `FSM` eylemleri, 16 yuvalı
   `StudioVarBank` ve `Trace` açıkken satır başı `BP` duraklatma noktası

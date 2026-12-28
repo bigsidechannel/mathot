@@ -1571,3 +1571,13 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - `Trace` açıkken her kural satırında `BP` duraklatma düğmesi görünür;
   tetiklenen breakpoint oynatmayı simülasyon sonucunu değiştirmeden
   duraklatır.
+
+## AI ajanları ve canlı `MtScriptVm` / C23 izleme (D4.2)
+
+- `Systems -> AI/Feel` sayfasına `+ AI` ve `AI Mode` (`Chase` / `Patrol` /
+  `Flee`) eklendi; çoklu ajan kayıtları `<sahne>.ai` (`mathot-ai-v1`)
+  dosyasında saklanır ve A* yolları turuncu çizgiyle gösterilir.
+- `Systems -> C23` sayfasına `Init VM`, `Run VM` ve `Watch` eklendi;
+  `scripts/scene.mtvm` ve `scripts/game_module.c` değişiklikleri oyun
+  sırasında `mt_hotreload_check` ile canlı izlenir, hatalı sözdizimi
+  önceki geçerli baytkodu bozmaz.

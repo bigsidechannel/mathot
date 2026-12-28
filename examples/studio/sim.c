@@ -1556,6 +1556,9 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   studio_fsm_clear(&s->fsm_bank);
   if (studio_fsm_load(&s->fsm_bank, target) < 0)
     studio_fsm_clear(&s->fsm_bank);
+  studio_ai_bank_clear(&s->ai_bank);
+  if (studio_ai_bank_load(&s->ai_bank, target) < 0)
+    studio_ai_bank_clear(&s->ai_bank);
   (void)studio_prefab_sync_from_file(s, &s->app.preview.runtime, target);
   studio_physics_runtime_start(s);
   studio_timeline_runtime_start(s);
@@ -2835,6 +2838,112 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     }
   }
 
+  /* Wave 4 (D4.2): Multi-agent AI/pathfinding bank step. */
+  if (s->ai_bank.count > 0) {
+    uint8_t blocked[MT_EDITOR_TILE_CELLS];
+    for (int bi = 0; bi < MT_EDITOR_TILE_CELLS; ++bi)
+      blocked[bi] = (s->tiles.col[bi] != 0 || s->app.tiles[bi] == 2) ? 1U : 0U;
+    const int hw = MT_EDITOR_TILE_COLS / 2;
+    const int hh = MT_EDITOR_TILE_ROWS / 2;
+    for (int k = 0; k < s->ai_bank.count && k < STUDIO_AI_AGENTS_MAX; ++k) {
+      StudioAiAgent *ai = &s->ai_bank.items[k];
+      MtEditorNode *agent =
+          sim_find_node_by_id(&s->app.preview.runtime, ai->node_id);
+      if (!agent)
+        continue;
+      const MtEditorNode *target = NULL;
+      if (ai->target_id != 0U) {
+        target = sim_find_node_by_id(&s->app.preview.runtime, ai->target_id);
+      } else {
+        for (size_t ni = 0; ni < s->app.preview.runtime.count; ++ni) {
+          if (s->app.preview.runtime.nodes[ni].id != ai->node_id) {
+            target = &s->app.preview.runtime.nodes[ni];
+            break;
+          }
+        }
+      }
+      const float spd =
+          (isfinite(ai->speed) && ai->speed > 0.0f) ? ai->speed : 2.2f;
+      MtVec2 cur = agent->transform.translation;
+      if (ai->mode == STUDIO_AI_CHASE && target) {
+        const float dx_t = target->transform.translation.x - cur.x;
+        const float dy_t = target->transform.translation.y - cur.y;
+        const float dist_t = hypotf(dx_t, dy_t);
+        if (ai->aggro_radius <= 0.0f || dist_t <= ai->aggro_radius) {
+          if ((ai->replan_tick++ % 12U) == 0U) {
+            const StudioGridCell start = {
+                SDL_clamp((int)floorf(cur.x) + hw, 0, MT_EDITOR_TILE_COLS - 1),
+                SDL_clamp((int)floorf(cur.y) + hh, 0, MT_EDITOR_TILE_ROWS - 1)};
+            const StudioGridCell goal = {
+                SDL_clamp((int)floorf(target->transform.translation.x) + hw, 0,
+                          MT_EDITOR_TILE_COLS - 1),
+                SDL_clamp((int)floorf(target->transform.translation.y) + hh, 0,
+                          MT_EDITOR_TILE_ROWS - 1)};
+            ai->path_len = studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS,
+                                                  MT_EDITOR_TILE_ROWS, start,
+                                                  goal, ai->path, 64);
+          }
+          MtVec2 wp = target->transform.translation;
+          if (ai->path_len > 1) {
+            wp = (MtVec2){(float)(ai->path[1].x - hw) + 0.5f,
+                          (float)(ai->path[1].y - hh) + 0.5f};
+          }
+          const float wx = wp.x - cur.x;
+          const float wy = wp.y - cur.y;
+          const float wd = hypotf(wx, wy);
+          if (wd > 0.05f) {
+            const float step = fminf(wd, spd * dt);
+            const MtVec2 nx = {cur.x + (wx / wd) * step, cur.y};
+            if (!studio_collides_solid(&s->app, nx, agent->transform.scale))
+              cur.x = nx.x;
+            const MtVec2 ny = {cur.x, cur.y + (wy / wd) * step};
+            if (!studio_collides_solid(&s->app, ny, agent->transform.scale))
+              cur.y = ny.y;
+            agent->transform.translation = cur;
+          }
+        }
+      } else if (ai->mode == STUDIO_AI_PATROL) {
+        MtVec2 goal = ai->patrol_to_b ? ai->patrol_b : ai->patrol_a;
+        float gx = goal.x - cur.x;
+        float gy = goal.y - cur.y;
+        float gd = hypotf(gx, gy);
+        if (gd < 0.35f) {
+          ai->patrol_to_b = !ai->patrol_to_b;
+          goal = ai->patrol_to_b ? ai->patrol_b : ai->patrol_a;
+          gx = goal.x - cur.x;
+          gy = goal.y - cur.y;
+          gd = hypotf(gx, gy);
+        }
+        if (gd > 0.02f) {
+          const float step = fminf(gd, spd * dt);
+          const MtVec2 nx = {cur.x + (gx / gd) * step, cur.y};
+          if (!studio_collides_solid(&s->app, nx, agent->transform.scale))
+            cur.x = nx.x;
+          const MtVec2 ny = {cur.x, cur.y + (gy / gd) * step};
+          if (!studio_collides_solid(&s->app, ny, agent->transform.scale))
+            cur.y = ny.y;
+          agent->transform.translation = cur;
+        }
+      } else if (ai->mode == STUDIO_AI_FLEE && target) {
+        const float fx = cur.x - target->transform.translation.x;
+        const float fy = cur.y - target->transform.translation.y;
+        const float fd = hypotf(fx, fy);
+        if (ai->aggro_radius <= 0.0f || fd <= ai->aggro_radius) {
+          const float ux = fd < 1e-4f ? 1.0f : (fx / fd);
+          const float uy = fd < 1e-4f ? 0.0f : (fy / fd);
+          const float step = spd * dt;
+          const MtVec2 nx = {cur.x + ux * step, cur.y};
+          if (!studio_collides_solid(&s->app, nx, agent->transform.scale))
+            cur.x = nx.x;
+          const MtVec2 ny = {cur.x, cur.y + uy * step};
+          if (!studio_collides_solid(&s->app, ny, agent->transform.scale))
+            cur.y = ny.y;
+          agent->transform.translation = cur;
+        }
+      }
+    }
+  }
+
   /* Stage 16: 2D skeleton forward kinematics solve. */
   if (s->skeleton.count > 0 && s->app.preview.runtime.count > 0) {
     const MtEditorNode *root =
@@ -2845,11 +2954,27 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
                                root->transform.radians);
   }
 
-  /* Stage 17: Hot-reload C23 gameplay module poll & SDK2D step. */
+  /* Stage 17: Unified hot-reload poll (C23 + .mtvm) & script step. */
+  const bool poll_due = (s->hot_poll_counter++ % 30U) == 0U;
+  if (s->hot_watch_enabled && poll_due) {
+    if (s->script_vm.loaded && studio_vm_poll_reload(&s->script_vm))
+      studio_status(s, "VM script hot-reloaded live.");
+    if (s->has_project && s->project_dir[0] && s->hot_module.loaded) {
+      char c23_src[1150];
+      if (SDL_snprintf(c23_src, sizeof c23_src, "%s/scripts/game_module.c",
+                       s->project_dir) < (int)sizeof c23_src) {
+        bool src_changed = false;
+        if (mt_hotreload_check(c23_src, &s->c23_src_stamp, &src_changed) ==
+                MT_SUCCESS &&
+            src_changed) {
+          (void)studio_c23_build_and_reload_project(s);
+        }
+      }
+    }
+  }
   if (s->hot_module.loaded) {
     studio_sdk2d_bind_host(s);
-    if ((s->hot_poll_counter++ % 30U) == 0U &&
-        studio_hot_module_needs_reload(&s->hot_module)) {
+    if (poll_due && studio_hot_module_needs_reload(&s->hot_module)) {
       char path_copy[512];
       SDL_strlcpy(path_copy, s->hot_module.module_path, sizeof path_copy);
       (void)studio_hot_module_load_so(&s->hot_module, path_copy,
@@ -2858,6 +2983,37 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     }
     if (s->hot_module.api.on_step)
       s->hot_module.api.on_step(&s->sdk2d_host, dt);
+  }
+  if (s->script_vm.loaded) {
+    int64_t iv[8] = {0};
+    iv[0] = s->app.preview_score;
+    if (s->app.preview.runtime.count > 0) {
+      const size_t ni =
+          s->app.selected < s->app.preview.runtime.count ? s->app.selected : 0U;
+      const MtVec2 pos = s->app.preview.runtime.nodes[ni].transform.translation;
+      iv[1] = (int64_t)llroundf(pos.x * 1000.0f);
+      iv[2] = (int64_t)llroundf(pos.y * 1000.0f);
+    }
+    iv[3] = (int64_t)s->hot_poll_counter;
+    for (int vi = 0; vi < s->rule_vars.count; ++vi) {
+      if (SDL_strcmp(s->rule_vars.items[vi].name, "keys") == 0) {
+        iv[6] = s->rule_vars.items[vi].value;
+        break;
+      }
+    }
+    if (studio_vm_exec(&s->script_vm, iv, 256) == MT_SUCCESS) {
+      int64_t delta = s->script_vm.last_result.vars[7];
+      if (delta > 1000)
+        delta = 1000;
+      if (delta < -1000)
+        delta = -1000;
+      if (delta != 0) {
+        int64_t next_score = s->app.preview_score + delta;
+        if (next_score < 0)
+          next_score = 0;
+        s->app.preview_score = next_score;
+      }
+    }
   }
 }
 

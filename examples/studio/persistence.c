@@ -109,6 +109,7 @@ uint64_t studio_edit_hash(const Studio *s) {
   h = studio_camera2d_hash(&s->camera2d, h);
   h = studio_particles_hash(&s->particle_bank, h);
   h = studio_fsm_hash(&s->fsm_bank, h);
+  h = studio_ai_bank_hash(&s->ai_bank, h);
   h = hash_bytes(h, &s->fx.audio_volume, sizeof(s->fx.audio_volume));
   h = hash_bytes(h, &s->fx.hud_h, sizeof(s->fx.hud_h));
   h = hash_bytes(h, &s->fx.hud_v, sizeof(s->fx.hud_v));
@@ -774,6 +775,13 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
       kind[file_count++] = 15;
     }
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.ai", scene_path) >=
+        (int)sizeof(ext_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->ai_bank.count > 0 || SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
+      kind[file_count++] = 17;
+    }
   }
 
   if (s->has_project) {
@@ -830,6 +838,8 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = studio_fsm_write_fp(&s->fsm_bank, fp);
     else if (kind[i] == 16)
       written = write_selection_fp(s, fp);
+    else if (kind[i] == 17)
+      written = studio_ai_bank_write_fp(&s->ai_bank, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)
@@ -914,7 +924,8 @@ StudioSaveStatus studio_delete_bundle(Studio *s, const char *scene_path,
       "",           ".tiles", ".rules", ".physics",  ".timeline",
       ".lighting",  ".input", ".ui",    ".audio",    ".camera",
       ".particles", ".fsm",   ".nav",   ".meta",     ".layers",
-      ".prefabs",   ".anim",  ".fx",    ".autosave", ".selection"};
+      ".prefabs",   ".anim",  ".fx",    ".autosave", ".selection",
+      ".ai"};
   struct {
     char path[1100], backup[1128];
   } files[SDL_arraysize(suffixes)];

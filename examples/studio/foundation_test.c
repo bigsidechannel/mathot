@@ -2855,6 +2855,208 @@ static void free_rules_d41_studio(Studio *s) {
   free(s);
 }
 
+static bool write_text_file(const char *path, const char *text) {
+  FILE *fp = fopen(path, "wb");
+  if (!fp)
+    return false;
+  const size_t n = strlen(text);
+  const bool ok = fwrite(text, 1, n, fp) == n && fflush(fp) == 0;
+  return fclose(fp) == 0 && ok;
+}
+
+static bool check_script_vm_ai_d42(void) {
+  const char *vm_path = "mathot_d42_tmp.mtvm";
+  const char *scene_path = "mathot_d42_tmp.mtscene";
+  const char *ai_path = "mathot_d42_tmp.mtscene.ai";
+  const char *bad_scene = "mathot_d42_bad.mtscene";
+  const char *bad_ai = "mathot_d42_bad.mtscene.ai";
+  bool ok = true;
+
+  /* 1. VM derleme, çalıştırma ve yazmaç aktarımı. */
+  StudioScriptVm vm = {0};
+  int64_t iv[8] = {10, 0, 0, 0, 0, 0, 0, 0};
+  ok = ok && write_text_file(vm_path, "LOAD 0\nPUSH 5\nADD\nSTORE 7\nHALT\n");
+  ok = ok && studio_vm_load_file(&vm, vm_path);
+  ok = ok && vm.reload_count == 1U;
+  ok = ok && studio_vm_exec(&vm, iv, 256) == MT_SUCCESS;
+  ok = ok && vm.last_result.vars[7] == 15;
+  if (!ok)
+    fprintf(stderr, "D42 FAIL s1 rc=%u len=%zu err=%s v7=%lld\n",
+            (unsigned)vm.reload_count, vm.length, vm.last_error,
+            (long long)vm.last_result.vars[7]);
+
+  /* 2. Canlı hot-reload: dosya güncellenince reload_count artar. */
+  ok = ok && write_text_file(vm_path, "LOAD 0\nPUSH 15\nADD\nSTORE 7\nHALT\n");
+  ok = ok && studio_vm_poll_reload(&vm);
+  ok = ok && vm.reload_count == 2U;
+  ok = ok && studio_vm_exec(&vm, iv, 256) == MT_SUCCESS;
+  ok = ok && vm.last_result.vars[7] == 25;
+  if (!ok)
+    fprintf(stderr, "D42 FAIL s2 rc=%u len=%zu err=%s v7=%lld\n",
+            (unsigned)vm.reload_count, vm.length, vm.last_error,
+            (long long)vm.last_result.vars[7]);
+
+  /* 3. Hatalı sözdizimi önceki geçerli baytkodu bozmaz. */
+  ok = ok && write_text_file(vm_path, "BADOP 99\n");
+  ok = ok && !studio_vm_poll_reload(&vm);
+  ok = ok && vm.last_error[0] != '\0';
+  ok = ok && studio_vm_exec(&vm, iv, 256) == MT_SUCCESS;
+  ok = ok && vm.last_result.vars[7] == 25;
+  ok = ok && !studio_vm_poll_reload(&vm);
+  if (!ok)
+    fprintf(stderr, "D42 FAIL s3 err=%s v7=%lld\n", vm.last_error,
+            (long long)vm.last_result.vars[7]);
+
+  /* 4. Sonsuz döngü adım sınırı koruması. */
+  StudioScriptVm loop_vm = {0};
+  ok = ok && write_text_file(vm_path, "JMP 0\n");
+  ok = ok && studio_vm_load_file(&loop_vm, vm_path);
+  ok = ok && studio_vm_exec(&loop_vm, iv, 64) != MT_SUCCESS;
+  ok = ok && loop_vm.last_error[0] != '\0';
+  if (!ok)
+    fprintf(stderr, "D42 FAIL s4 err=%s\n", loop_vm.last_error);
+
+  /* 5. .ai kaydet/yükle ve geçersiz sürüm reddi. */
+  StudioAiBank b1 = {0}, b2 = {0};
+  studio_ai_bank_init(&b1);
+  studio_ai_bank_init(&b2);
+  ok = ok && studio_ai_bank_set(&b1, (StudioAiAgent){.node_id = 1,
+                                                     .target_id = 2,
+                                                     .mode = STUDIO_AI_CHASE,
+                                                     .speed = 3.0f,
+                                                     .patrol_a = {-2.0f, 0.0f},
+                                                     .patrol_b = {2.0f, 0.0f},
+                                                     .patrol_to_b = true}) == 0;
+  ok = ok && studio_ai_bank_set(&b1, (StudioAiAgent){.node_id = 3,
+                                                     .mode = STUDIO_AI_PATROL,
+                                                     .speed = 2.5f,
+                                                     .patrol_a = {-4.0f, 3.0f},
+                                                     .patrol_b = {-3.5f, 3.0f},
+                                                     .patrol_to_b = true}) == 1;
+  ok = ok && studio_ai_bank_set(&b1, (StudioAiAgent){.node_id = 4,
+                                                     .target_id = 2,
+                                                     .mode = STUDIO_AI_FLEE,
+                                                     .speed = 3.0f}) == 2;
+  ok = ok && studio_ai_bank_save(&b1, scene_path);
+  ok = ok && studio_ai_bank_load(&b2, scene_path) == 1;
+  ok = ok && b2.count == 3;
+  ok = ok && studio_ai_bank_hash(&b1, 17U) == studio_ai_bank_hash(&b2, 17U);
+  ok = ok && write_text_file(bad_ai, "mathot-ai-v2\ncount=0\n");
+  ok = ok && studio_ai_bank_load(&b2, bad_scene) == -1;
+  if (!ok)
+    fprintf(stderr, "D42 FAIL s5 b2=%d\n", b2.count);
+
+  /* 6. Çalışma zamanı Chase (duvar çevresinden A*), Patrol dönüş ve Flee. */
+  if (!ok) {
+    fprintf(stderr, "D42 FAIL before runtime setup (vm/io)\n");
+    (void)SDL_RemovePath(vm_path);
+    (void)SDL_RemovePath(ai_path);
+    (void)SDL_RemovePath(bad_ai);
+    return false;
+  }
+  Studio *s = calloc(1, sizeof *s);
+  if (!s) {
+    ok = false;
+  } else {
+    ok = ok && studio_edit_init(s);
+    mt_editor_scene_init(&s->app.scene);
+    mt_editor_scene_init(&s->app.preview.runtime);
+    const MtEditorNode nodes[4] = {
+        {.id = 1,
+         .name = "Chase",
+         .asset = "sprites/hero.png",
+         .visible = true,
+         .transform = {.translation = {-2.5f, 0.5f}, .scale = {0.7f, 0.7f}}},
+        {.id = 2,
+         .name = "Target",
+         .asset = "sprites/goal.png",
+         .visible = true,
+         .transform = {.translation = {2.5f, 0.5f}, .scale = {0.7f, 0.7f}}},
+        {.id = 3,
+         .name = "Patrol",
+         .asset = "sprites/hero.png",
+         .visible = true,
+         .transform = {.translation = {-4.0f, 3.5f}, .scale = {0.7f, 0.7f}}},
+        {.id = 4,
+         .name = "Flee",
+         .asset = "sprites/hero.png",
+         .visible = true,
+         .transform = {.translation = {3.5f, 0.5f}, .scale = {0.7f, 0.7f}}},
+    };
+    for (int i = 0; i < 4; ++i) {
+      ok = ok && mt_editor_scene_add(&s->app.scene, nodes[i]) == MT_SUCCESS;
+      ok = ok &&
+           mt_editor_scene_add(&s->app.preview.runtime, nodes[i]) == MT_SUCCESS;
+    }
+    /* x=0 sütununda row 1..8 duvar (üstte row 0 açık geçit). */
+    const int wall_col = MT_EDITOR_TILE_COLS / 2;
+    for (int ry = 1; ry < MT_EDITOR_TILE_ROWS - 1; ++ry) {
+      const int idx = ry * MT_EDITOR_TILE_COLS + wall_col;
+      s->tiles.col[idx] = 1;
+      s->app.tiles[idx] = 2;
+    }
+    s->ai_bank = b1;
+    s->ai_bank.items[1].patrol_a = (MtVec2){-4.0f, 3.5f};
+    s->ai_bank.items[1].patrol_b = (MtVec2){-3.5f, 3.5f};
+    s->ai_bank.items[1].patrol_to_b = true;
+    s->app.playing = true;
+    s->app.preview.mode = MT_PREVIEW_PLAYING;
+    if (!ok || s->app.preview.runtime.count < 4U) {
+      ok = false;
+      fprintf(stderr, "D42 FAIL s6 setup count=%zu\n",
+              s->app.preview.runtime.count);
+    } else {
+      const float chase_d0 = hypotf(
+          s->app.preview.runtime.nodes[0].transform.translation.x - 2.5f,
+          s->app.preview.runtime.nodes[0].transform.translation.y - 0.5f);
+      const float flee_d0 = hypotf(
+          s->app.preview.runtime.nodes[3].transform.translation.x - 2.5f,
+          s->app.preview.runtime.nodes[3].transform.translation.y - 0.5f);
+      bool patrol_flipped = false;
+      bool chase_planned = false;
+      for (int step = 0; step < 30; ++step) {
+        ok = ok && studio_project_step(s, STUDIO_TICK_NS, 0, 0);
+        if (s->ai_bank.items[0].path_len > 1)
+          chase_planned = true;
+        if (!s->ai_bank.items[1].patrol_to_b)
+          patrol_flipped = true;
+      }
+      const float chase_d1 = hypotf(
+          s->app.preview.runtime.nodes[0].transform.translation.x - 2.5f,
+          s->app.preview.runtime.nodes[0].transform.translation.y - 0.5f);
+      const float flee_d1 = hypotf(
+          s->app.preview.runtime.nodes[3].transform.translation.x - 2.5f,
+          s->app.preview.runtime.nodes[3].transform.translation.y - 0.5f);
+      ok = ok && chase_planned && chase_d1 < chase_d0;
+      ok = ok && patrol_flipped;
+      ok = ok && flee_d1 > flee_d0;
+      if (!ok)
+        fprintf(stderr,
+                "D42 FAIL s6 plan=%d cd=%.3f->%.3f pat=%d fd=%.3f->%.3f\n",
+                (int)chase_planned, (double)chase_d0, (double)chase_d1,
+                (int)patrol_flipped, (double)flee_d0, (double)flee_d1);
+    }
+    mt_editor_scene_free(&s->app.preview.runtime);
+    mt_editor_scene_free(&s->app.scene);
+    s->app.playing = false;
+    studio_edit_free(s);
+    studio_runtime_shutdown(s);
+    SDL_free(s->tree_workspace);
+    SDL_free(s->multi_sel);
+    SDL_free(s->tree_collapsed);
+    SDL_free(s->locked_ids);
+    free(s);
+  }
+
+  (void)SDL_RemovePath(vm_path);
+  (void)SDL_RemovePath(ai_path);
+  (void)SDL_RemovePath(bad_ai);
+  if (ok)
+    puts("STUDIO_SCRIPT_AI_D42_OK vm_run=1 vm_hotreload=1 vm_guard=1 "
+         "ai_chase=1 ai_patrol=1 ai_flee=1 ai_io=1");
+  return ok;
+}
+
 static bool check_rules_vars_fsm_breakpoints_d41(void) {
   Studio *off = calloc(1, sizeof *off);
   Studio *on = calloc(1, sizeof *on);
@@ -2944,7 +3146,7 @@ bool studio_foundation_test(void) {
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
          check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33() &&
-         check_rules_vars_fsm_breakpoints_d41();
+         check_rules_vars_fsm_breakpoints_d41() && check_script_vm_ai_d42();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

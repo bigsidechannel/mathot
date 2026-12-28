@@ -2257,6 +2257,119 @@ void editor_activate(Studio *s, Hit h) {
     studio_hot_module_unload(&s->hot_module);
     studio_status(s, "Unloaded C23 hot-reload module.");
     break;
+  case SYS_AI_ADD:
+    if (!a->playing && a->scene.count > 0) {
+      const size_t si = a->selected < a->scene.count ? a->selected : 0U;
+      const MtEditorNode *n = &a->scene.nodes[si];
+      uint64_t target_id = 0U;
+      for (size_t ni = 0; ni < a->scene.count; ++ni) {
+        if (a->scene.nodes[ni].id != n->id) {
+          target_id = a->scene.nodes[ni].id;
+          break;
+        }
+      }
+      const MtVec2 p = n->transform.translation;
+      const StudioAiAgent ag = {.node_id = n->id,
+                                .target_id = target_id,
+                                .mode = STUDIO_AI_CHASE,
+                                .speed = 2.4f,
+                                .aggro_radius = 0.0f,
+                                .patrol_a = p,
+                                .patrol_b = {p.x + 3.0f, p.y},
+                                .patrol_to_b = true};
+      if (studio_ai_bank_set(&s->ai_bank, ag) >= 0) {
+        s->live_debugger.show_nav_grid = true;
+        editor_record(s);
+        studio_status(s, "Attached AI Chase agent to selected object.");
+      } else {
+        studio_status(s, "AI agent bank is full.");
+      }
+    }
+    break;
+  case SYS_AI_MODE:
+    if (!a->playing && s->ai_bank.count > 0) {
+      int idx = -1;
+      if (a->selected < a->scene.count)
+        idx = studio_ai_bank_find(&s->ai_bank, a->scene.nodes[a->selected].id);
+      if (idx < 0)
+        idx = 0;
+      StudioAiAgent *ag = &s->ai_bank.items[idx];
+      ag->mode = (StudioAiMode)(((int)ag->mode + 1) % 3);
+      ag->path_len = 0;
+      ag->replan_tick = 0U;
+      editor_record(s);
+      static const char *const kModeNames[3] = {"Chase", "Patrol", "Flee"};
+      char msg[80];
+      SDL_snprintf(msg, sizeof msg, "AI agent mode: %s.",
+                   kModeNames[(int)ag->mode]);
+      studio_status(s, msg);
+    }
+    break;
+  case SYS_VM_INIT:
+    if (!s->has_project || !s->project_dir[0]) {
+      studio_status(s, "Open or create a project before creating scene.mtvm.");
+    } else {
+      char vm_path[1150];
+      if (studio_vm_write_starter(s->project_dir, vm_path, sizeof vm_path) &&
+          studio_vm_load_file(&s->script_vm, vm_path)) {
+        studio_status(s, "Created and loaded scripts/scene.mtvm.");
+      } else {
+        studio_status(s, s->script_vm.last_error[0]
+                             ? s->script_vm.last_error
+                             : "Failed to initialize scripts/scene.mtvm.");
+      }
+    }
+    break;
+  case SYS_VM_RUN: {
+    if (!s->script_vm.loaded && s->has_project && s->project_dir[0]) {
+      char vm_path[1150];
+      if (SDL_snprintf(vm_path, sizeof vm_path, "%s/scripts/scene.mtvm",
+                       s->project_dir) < (int)sizeof vm_path)
+        (void)studio_vm_load_file(&s->script_vm, vm_path);
+    }
+    int64_t iv[8] = {0};
+    iv[0] = a->preview_score;
+    const MtEditorScene *sc = a->playing ? &a->preview.runtime : &a->scene;
+    if (sc->count > 0) {
+      const size_t ni = a->selected < sc->count ? a->selected : 0U;
+      iv[1] =
+          (int64_t)llroundf(sc->nodes[ni].transform.translation.x * 1000.0f);
+      iv[2] =
+          (int64_t)llroundf(sc->nodes[ni].transform.translation.y * 1000.0f);
+    }
+    iv[3] = (int64_t)s->hot_poll_counter;
+    for (int vi = 0; vi < s->rule_vars.count; ++vi) {
+      if (SDL_strcmp(s->rule_vars.items[vi].name, "keys") == 0) {
+        iv[6] = s->rule_vars.items[vi].value;
+        break;
+      }
+    }
+    if (studio_vm_exec(&s->script_vm, iv, 256) == MT_SUCCESS) {
+      char msg[96];
+      SDL_snprintf(msg, sizeof msg, "VM OK: top=%lld v7=%lld (%zu steps).",
+                   (long long)s->script_vm.last_result.top,
+                   (long long)s->script_vm.last_result.vars[7],
+                   s->script_vm.last_result.steps_executed);
+      studio_status(s, msg);
+    } else {
+      studio_status(s, s->script_vm.last_error[0] ? s->script_vm.last_error
+                                                  : "VM program not loaded.");
+    }
+    break;
+  }
+  case SYS_HOT_WATCH:
+    s->hot_watch_enabled = !s->hot_watch_enabled;
+    if (s->hot_watch_enabled && s->has_project && s->project_dir[0]) {
+      char c23_src[1150];
+      if (SDL_snprintf(c23_src, sizeof c23_src, "%s/scripts/game_module.c",
+                       s->project_dir) < (int)sizeof c23_src) {
+        bool dummy = false;
+        (void)mt_hotreload_check(c23_src, &s->c23_src_stamp, &dummy);
+      }
+    }
+    studio_status(s, s->hot_watch_enabled ? "Live hot-reload watch enabled."
+                                          : "Live hot-reload watch disabled.");
+    break;
   case SYS_DBG_PAUSE:
     studio_debug_set_paused(&s->live_debugger, !s->live_debugger.paused);
     studio_status(s, s->live_debugger.paused ? "Live debugger paused."

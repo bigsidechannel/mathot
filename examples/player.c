@@ -18,6 +18,7 @@ static void player_init(Studio *s, uint32_t width, uint32_t height) {
   studio_camera2d_init(&s->camera2d);
   studio_particles_init(&s->particle_bank, 256);
   studio_fsm_init(&s->fsm_bank);
+  studio_ai_bank_init(&s->ai_bank);
   studio_timers_init(&s->timer_bank);
   studio_hot_module_init(&s->hot_module);
   studio_asset_reg_init(&s->asset_registry);
@@ -130,6 +131,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
         studio_camera2d_load(&s.camera2d, scene_file) < 0 ||
         studio_particles_load(&s.particle_bank, scene_file) < 0 ||
         studio_fsm_load(&s.fsm_bank, scene_file) < 0 ||
+        studio_ai_bank_load(&s.ai_bank, scene_file) < 0 ||
         studio_fx_load(&s.fx, scene_file) < 0 ||
         studio_tiles_load(&s.tiles, scene_file) == -1 ||
         studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,
@@ -138,6 +140,12 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     } else {
       (void)studio_prefab_sync_from_file(&s, &s.app.scene, scene_file);
       studio_tiles_sync(&s);
+      char vm_path[1150];
+      if (SDL_snprintf(vm_path, sizeof vm_path, "%s/scripts/scene.mtvm",
+                       project_dir) < (int)sizeof vm_path &&
+          SDL_GetPathInfo(vm_path, NULL)) {
+        (void)studio_vm_load_file(&s.script_vm, vm_path);
+      }
     }
   } else {
     mt_editor_scene_free(&loaded);
