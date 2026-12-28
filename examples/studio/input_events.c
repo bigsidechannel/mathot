@@ -810,6 +810,15 @@ void editor_activate(Studio *s, Hit h) {
   case TILE_CLEAR:
     (void)editor_tile_clear_layer(s);
     break;
+  case TILE_AUTO_COLLISION:
+    (void)editor_tile_auto_collision(s);
+    break;
+  case TILE_ATLAS_TOGGLE:
+    s->tile_use_atlas = !s->tile_use_atlas;
+    studio_status(s, s->tile_use_atlas
+                         ? "Tilemap atlas textures enabled."
+                         : "Tilemap flat auto-tile colors active.");
+    break;
   case FX_LIFE_DEC:
     s->fx.particle_life_ms = SDL_max(s->fx.particle_life_ms - 100, 100u);
     break;

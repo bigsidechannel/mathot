@@ -1232,8 +1232,11 @@ bool editor_tile_fill_rect(Studio *s, MtVec2 from_world, MtVec2 to_world) {
       }
     }
   }
-  if (changed)
+  if (changed) {
     studio_tiles_sync(s);
+    if (s->nav_active)
+      studio_nav_recompute(s);
+  }
   return changed;
 }
 
@@ -1278,11 +1281,84 @@ bool editor_tile_clear_layer(Studio *s) {
     editor_tile_record(s);
   SDL_memset(layer, 0, MT_EDITOR_TILE_CELLS);
   studio_tiles_sync(s);
+  if (s->nav_active)
+    studio_nav_recompute(s);
   editor_tile_record(s);
   studio_status(s, s->app.tool == MT_ETOOL_COLLIDER_PAINT
                        ? "Collider tile layer cleared."
                    : s->tile_layer == 0 ? "Back tile layer cleared."
                                         : "Front tile layer cleared.");
+  return true;
+}
+
+void studio_nav_recompute(Studio *s) {
+  if (!s)
+    return;
+  const MtEditorScene *sc =
+      s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+  const MtEditorNode *agent = NULL;
+  const MtEditorNode *target = NULL;
+  for (size_t i = 0; i < sc->count; ++i) {
+    if (sc->nodes[i].id == s->nav_agent_id)
+      agent = &sc->nodes[i];
+    if (sc->nodes[i].id == s->nav_target_id)
+      target = &sc->nodes[i];
+  }
+  if (!agent || !target) {
+    s->nav_path_len = 0;
+    return;
+  }
+  uint8_t blocked[MT_EDITOR_TILE_CELLS];
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
+    blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
+  const int hw = MT_EDITOR_TILE_COLS / 2;
+  const int hh = MT_EDITOR_TILE_ROWS / 2;
+  const StudioGridCell start = {
+      SDL_clamp((int)floorf(agent->transform.translation.x) + hw, 0,
+                MT_EDITOR_TILE_COLS - 1),
+      SDL_clamp((int)floorf(agent->transform.translation.y) + hh, 0,
+                MT_EDITOR_TILE_ROWS - 1)};
+  const StudioGridCell goal = {
+      SDL_clamp((int)floorf(target->transform.translation.x) + hw, 0,
+                MT_EDITOR_TILE_COLS - 1),
+      SDL_clamp((int)floorf(target->transform.translation.y) + hh, 0,
+                MT_EDITOR_TILE_ROWS - 1)};
+  s->nav_path_len =
+      studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS,
+                             start, goal, s->nav_path, 64);
+}
+
+bool editor_tile_auto_collision(Studio *s) {
+  if (!s || s->app.playing)
+    return false;
+  bool changed = false;
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    const uint8_t next = (s->tiles.fg[i] != 0 && s->tiles.fg[i] != 5) ? 1U : 0U;
+    if (s->tiles.col[i] != next) {
+      changed = true;
+      break;
+    }
+  }
+  if (!changed) {
+    studio_status(s, "Auto collision already up to date.");
+    return false;
+  }
+  if (s->edit->tile_hist_count == 0)
+    editor_tile_record(s);
+  int solid_count = 0;
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+    const uint8_t next = (s->tiles.fg[i] != 0 && s->tiles.fg[i] != 5) ? 1U : 0U;
+    s->tiles.col[i] = next;
+    solid_count += (int)next;
+  }
+  studio_tiles_sync(s);
+  if (s->nav_active)
+    studio_nav_recompute(s);
+  editor_tile_record(s);
+  char msg[96];
+  SDL_snprintf(msg, sizeof(msg), "Auto collision generated (%d solid tiles).",
+               solid_count);
+  studio_status(s, msg);
   return true;
 }
 

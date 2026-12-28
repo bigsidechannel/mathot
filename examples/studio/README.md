@@ -1505,3 +1505,12 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - `Effects -> Systems -> Cam` sayfası `DZ -/+` ile ölü bölge ayarlar ve
   sahne görünümünde ölü bölge çerçevesini gösterir; `+ Parallax` seçili
   proje görselini artan kaydırma hızıyla (`0.25`, `0.50`, `0.75`) bağlar.
+
+## Tilemap otomatik çarpışma, A* yenileme ve atlas karo çizimi (#81 · D2.1)
+
+- Tile aracındaki `Auto Col` düğmesi ön plan karolarından (Su=5 hariç)
+  tek Undo adımlı otomatik çarpışma üretir ve etkinse A* yolunu yeniler.
+- `Atlas` düğmesi arka/ön plan karolarını yüklü atlasın UV alt-bölgeleriyle
+  `mt_renderer_sprite_regions` üzerinden tek toplu geçişte çizer.
+- Ön plan ve çarpışma katmanları artık arka planla aynı görünür chunk
+  aralığına kırpılır ve 4 dış kenarda auto-tile kabartması gösterir.

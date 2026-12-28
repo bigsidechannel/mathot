@@ -384,21 +384,29 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
     studio_ui_submit_lines(s, gbatch, gcount);
   }
+  const float tile_hw = (float)MT_EDITOR_TILE_COLS * 0.5f;
+  const float tile_hh = (float)MT_EDITOR_TILE_ROWS * 0.5f;
+  const MtRect tile_view_grid = {
+      .x = a->camera.position.x - (v.width * 0.5f) / z + tile_hw - 1.0f,
+      .y = a->camera.position.y - (v.height * 0.5f) / z + tile_hh - 1.0f,
+      .width = v.width / z + 2.0f,
+      .height = v.height / z + 2.0f};
+  const StudioChunkRange tile_cr = studio_tilemap_visible_chunks(
+      MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS, 8, 1.0f, tile_view_grid);
+  const int tile_ai = s->tile_use_atlas ? studio_active_atlas_index(s) : -1;
+  const StudioAtlas *tile_atlas =
+      (tile_ai >= 0 && s->atlases[tile_ai].sheet_texture.id &&
+       s->atlases[tile_ai].frame_count > 0)
+          ? &s->atlases[tile_ai]
+          : NULL;
   {
     /* Stage 13: Chunk-culled background tilemap pass. */
-    const float hw = (float)MT_EDITOR_TILE_COLS * 0.5f;
-    const float hh = (float)MT_EDITOR_TILE_ROWS * 0.5f;
-    const MtRect view_grid = {
-        .x = a->camera.position.x - (v.width * 0.5f) / z + hw - 1.0f,
-        .y = a->camera.position.y - (v.height * 0.5f) / z + hh - 1.0f,
-        .width = v.width / z + 2.0f,
-        .height = v.height / z + 2.0f};
-    const StudioChunkRange cr = studio_tilemap_visible_chunks(
-        MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS, 8, 1.0f, view_grid);
     MtLine2 tbatch[128];
     size_t tcount = 0;
-    for (int cy_i = cr.cy0; cy_i <= cr.cy1; ++cy_i) {
-      for (int cx_i = cr.cx0; cx_i <= cr.cx1; ++cx_i) {
+    MtSpriteRegion sbatch[128];
+    size_t scount = 0;
+    for (int cy_i = tile_cr.cy0; cy_i <= tile_cr.cy1; ++cy_i) {
+      for (int cx_i = tile_cr.cx0; cx_i <= tile_cr.cx1; ++cx_i) {
         const int r0 = cy_i * 8;
         const int c0 = cx_i * 8;
         const int r1 = SDL_min(MT_EDITOR_TILE_ROWS, r0 + 8);
@@ -411,17 +419,43 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
               continue;
             const float x = ox + (float)(col - MT_EDITOR_TILE_COLS / 2) * z;
             const float y = oy - (float)(row - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
-            if (tcount == 128) {
-              studio_ui_submit_lines(s, tbatch, tcount);
-              tcount = 0;
+            if (tile_atlas) {
+              const StudioAtlasFrame *af =
+                  &tile_atlas->frames[(tid - 1) % tile_atlas->frame_count];
+              if (scount == 128) {
+                if (mt_renderer_sprite_regions(s->renderer,
+                                               (MtCamera2){.zoom = 1}, sbatch,
+                                               scount) != MT_SUCCESS)
+                  s->ok = false;
+                scount = 0;
+              }
+              sbatch[scount++] = (MtSpriteRegion){
+                  .texture = tile_atlas->sheet_texture,
+                  .center = {x + z * 0.5f, y + z * 0.5f},
+                  .size = {z, z},
+                  .uv_min = af->uv_min,
+                  .uv_max = af->uv_max,
+                  .tint = {0.72f, 0.72f, 0.78f, 0.85f},
+                  .screen_space = true,
+                  .filter = pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
+                  .blend = MT_BLEND_ALPHA};
+            } else {
+              if (tcount == 128) {
+                studio_ui_submit_lines(s, tbatch, tcount);
+                tcount = 0;
+              }
+              const uint32_t hex = studio_tile_palette_color(tid);
+              tbatch[tcount++] = studio_ui_rect_line(
+                  studio_ui_area(x, y, z, z), studio_theme_color(hex, 0.65f));
             }
-            const uint32_t hex = studio_tile_palette_color(tid);
-            tbatch[tcount++] = studio_ui_rect_line(
-                studio_ui_area(x, y, z, z), studio_theme_color(hex, 0.65f));
           }
         }
       }
     }
+    if (scount > 0 &&
+        mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1}, sbatch,
+                                   scount) != MT_SUCCESS)
+      s->ok = false;
     studio_ui_submit_lines(s, tbatch, tcount);
   }
   if (s->lighting.enabled && s->lighting.shadows_enabled &&
@@ -540,44 +574,88 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     const MtColor red = studio_theme_color(SCENE_TILE_RED, 0.47f);
     MtLine2 tbatch[128];
     size_t tcount = 0;
-    for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
-      const uint8_t fg_id = s->tiles.fg[i];
-      const bool has_col = s->tiles.col[i] != 0 || a->tiles[i] == 2;
-      if (!fg_id && !has_col)
-        continue;
-      const float x =
-          ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
-      const float y =
-          oy -
-          (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
-      if (fg_id) {
-        if (tcount >= 126) {
-          studio_ui_submit_lines(s, tbatch, tcount);
-          tcount = 0;
+    MtSpriteRegion sbatch[128];
+    size_t scount = 0;
+    for (int cy_i = tile_cr.cy0; cy_i <= tile_cr.cy1; ++cy_i) {
+      for (int cx_i = tile_cr.cx0; cx_i <= tile_cr.cx1; ++cx_i) {
+        const int r0 = cy_i * 8;
+        const int c0 = cx_i * 8;
+        const int r1 = SDL_min(MT_EDITOR_TILE_ROWS, r0 + 8);
+        const int c1 = SDL_min(MT_EDITOR_TILE_COLS, c0 + 8);
+        for (int row = r0; row < r1; ++row) {
+          for (int col = c0; col < c1; ++col) {
+            const int i = row * MT_EDITOR_TILE_COLS + col;
+            const uint8_t fg_id = s->tiles.fg[i];
+            const bool has_col = s->tiles.col[i] != 0 || a->tiles[i] == 2;
+            if (!fg_id && !has_col)
+              continue;
+            const float x = ox + (float)(col - MT_EDITOR_TILE_COLS / 2) * z;
+            const float y = oy - (float)(row - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+            if (fg_id) {
+              if (tile_atlas) {
+                const StudioAtlasFrame *af =
+                    &tile_atlas->frames[(fg_id - 1) % tile_atlas->frame_count];
+                if (scount == 128) {
+                  if (mt_renderer_sprite_regions(s->renderer,
+                                                 (MtCamera2){.zoom = 1}, sbatch,
+                                                 scount) != MT_SUCCESS)
+                    s->ok = false;
+                  scount = 0;
+                }
+                sbatch[scount++] = (MtSpriteRegion){
+                    .texture = tile_atlas->sheet_texture,
+                    .center = {x + z * 0.5f, y + z * 0.5f},
+                    .size = {z, z},
+                    .uv_min = af->uv_min,
+                    .uv_max = af->uv_max,
+                    .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+                    .screen_space = true,
+                    .filter = pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
+                    .blend = MT_BLEND_ALPHA};
+              } else {
+                if (tcount >= 122) {
+                  studio_ui_submit_lines(s, tbatch, tcount);
+                  tcount = 0;
+                }
+                const uint32_t hex = studio_tile_palette_color(fg_id);
+                tbatch[tcount++] = studio_ui_rect_line(
+                    studio_ui_area(x, y, z, z), studio_theme_color(hex, 0.85f));
+                const uint8_t mask4 =
+                    studio_autotile_mask4(s->tiles.fg, MT_EDITOR_TILE_COLS,
+                                          MT_EDITOR_TILE_ROWS, col, row, fg_id);
+                const float bevel = fmaxf(2.0f, z * 0.12f);
+                const MtColor hi = {1.0f, 1.0f, 1.0f, 0.28f};
+                const MtColor lo = {0.0f, 0.0f, 0.0f, 0.26f};
+                if ((mask4 & 4U) == 0U)
+                  tbatch[tcount++] =
+                      studio_ui_rect_line(studio_ui_area(x, y, z, bevel), hi);
+                if ((mask4 & 1U) == 0U)
+                  tbatch[tcount++] = studio_ui_rect_line(
+                      studio_ui_area(x, y + z - bevel, z, bevel), lo);
+                if ((mask4 & 8U) == 0U)
+                  tbatch[tcount++] =
+                      studio_ui_rect_line(studio_ui_area(x, y, bevel, z), lo);
+                if ((mask4 & 2U) == 0U)
+                  tbatch[tcount++] = studio_ui_rect_line(
+                      studio_ui_area(x + z - bevel, y, bevel, z), lo);
+              }
+            }
+            if (has_col) {
+              if (tcount == 128) {
+                studio_ui_submit_lines(s, tbatch, tcount);
+                tcount = 0;
+              }
+              tbatch[tcount++] =
+                  studio_ui_rect_line(studio_ui_area(x, y, z, z), red);
+            }
+          }
         }
-        const uint32_t hex = studio_tile_palette_color(fg_id);
-        tbatch[tcount++] = studio_ui_rect_line(studio_ui_area(x, y, z, z),
-                                               studio_theme_color(hex, 0.85f));
-        /* Stage 13: Auto-tile exposed top-edge highlight via 4-bit mask. */
-        const int tx = i % MT_EDITOR_TILE_COLS;
-        const int ty = i / MT_EDITOR_TILE_COLS;
-        const uint8_t mask4 =
-            studio_autotile_mask4(s->tiles.fg, MT_EDITOR_TILE_COLS,
-                                  MT_EDITOR_TILE_ROWS, tx, ty, fg_id);
-        if ((mask4 & 4U) == 0U) {
-          tbatch[tcount++] = studio_ui_rect_line(
-              studio_ui_area(x, y, z, fmaxf(2.0f, z * 0.14f)),
-              (MtColor){1.0f, 1.0f, 1.0f, 0.28f});
-        }
-      }
-      if (has_col) {
-        if (tcount == 128) {
-          studio_ui_submit_lines(s, tbatch, tcount);
-          tcount = 0;
-        }
-        tbatch[tcount++] = studio_ui_rect_line(studio_ui_area(x, y, z, z), red);
       }
     }
+    if (scount > 0 &&
+        mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1}, sbatch,
+                                   scount) != MT_SUCCESS)
+      s->ok = false;
     if (s->tile_rect_active && !a->playing) {
       int c0 = (int)floorf(s->tile_rect_start.x +
                            ((float)MT_EDITOR_TILE_COLS * 0.5f));

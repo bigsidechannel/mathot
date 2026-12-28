@@ -641,6 +641,10 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Select tile type from palette";
   case TILE_CLEAR:
     return "Clear all tiles on the active layer";
+  case TILE_AUTO_COLLISION:
+    return "Generate solid colliders from foreground tiles (excludes Water)";
+  case TILE_ATLAS_TOGGLE:
+    return "Toggle atlas frame textures for tile layers";
   case PREFAB_SAVE:
     return "Save selected object as Prefab  ·  Ctrl+P";
   case PREFAB_PLACE:

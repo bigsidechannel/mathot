@@ -2071,6 +2071,55 @@ static bool check_particles_camera_d14(void) {
   return ok;
 }
 
+static bool check_tilemap_studio_d21(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  const int hw = MT_EDITOR_TILE_COLS / 2;
+  const int hh = MT_EDITOR_TILE_ROWS / 2;
+  /* 1. Tas (1), cim (2), su (5) boya ve otomatik carpisma uret. */
+  const int idx_stone = hh * MT_EDITOR_TILE_COLS + hw;
+  const int idx_grass = hh * MT_EDITOR_TILE_COLS + (hw + 1);
+  const int idx_water = hh * MT_EDITOR_TILE_COLS + (hw + 2);
+  s->tiles.fg[idx_stone] = 1;
+  s->tiles.fg[idx_grass] = 2;
+  s->tiles.fg[idx_water] = 5;
+  ok = ok && editor_tile_auto_collision(s) && s->tiles.col[idx_stone] == 1 &&
+       s->tiles.col[idx_grass] == 1 && s->tiles.col[idx_water] == 0 &&
+       s->app.tiles[idx_stone] == 2 && s->app.tiles[idx_water] == 1;
+  /* Tekrar cagri no-op olmali. */
+  ok = ok && !editor_tile_auto_collision(s);
+  /* 2. A* yol bulma uretilen engeli dolasmali. */
+  uint8_t blocked[MT_EDITOR_TILE_CELLS];
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
+    blocked[i] = s->tiles.col[i] ? 1U : 0U;
+  StudioGridCell path[64];
+  const int plen = studio_nav2d_find_path(
+      blocked, MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS,
+      (StudioGridCell){hw - 1, hh}, (StudioGridCell){hw + 2, hh}, path, 64);
+  ok = ok && plen > 4;
+  /* 3. Buyuk 256x256 haritada gorunur chunk kirpma calismali. */
+  const StudioChunkRange big_cr = studio_tilemap_visible_chunks(
+      256, 256, 8, 1.0f, (MtRect){40.0f, 40.0f, 16.0f, 12.0f});
+  ok = ok && big_cr.visible_chunks > 0 && big_cr.visible_chunks <= 12;
+  /* 4. Tek adim Undo tum otomatik carpisma degisikligini geri almali. */
+  s->app.tool = MT_ETOOL_TILE_PAINT;
+  editor_command(s, MT_ECMD_UNDO);
+  ok = ok && s->tiles.col[idx_stone] == 0 && s->tiles.col[idx_grass] == 0;
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_TILEMAP_D21_OK auto_col=1 water_pass=1 nav_detour=1 "
+         "chunk_cull=1 undo=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2091,7 +2140,8 @@ bool studio_foundation_test(void) {
          check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
          check_pak_unpack_and_security() && check_collect_rule_sim() &&
-         check_atlas_slicer_76() && check_particles_camera_d14();
+         check_atlas_slicer_76() && check_particles_camera_d14() &&
+         check_tilemap_studio_d21();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

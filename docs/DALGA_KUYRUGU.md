@@ -24,7 +24,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
-| D2.1 | `[~]` | Tilemap boyama stüdyosu: katmanlı fırça/silgi/doldurma, auto-tile, çarpışma ve A* ızgarası (#81) | — | — |
+| D2.1 | `[x]` | Tilemap boyama stüdyosu: katmanlı fırça/silgi/doldurma, auto-tile, çarpışma ve A* ızgarası (#81) | (bu commit) | gpu 48/48, night 71/71, ASan/LSan 71/71, harita OK, map_perf OK, gorsel 2/2 |
 | D2.2 | `[ ]` | Tam 2D fizik gövdeleri, trigger, CCD ve platformer/top-down denetçisi | — | — |
 | D2.3 | `[ ]` | Play kipinde canlı fizik hata çizimi (şekiller, temas noktaları, hız vektörleri) | — | — |
 

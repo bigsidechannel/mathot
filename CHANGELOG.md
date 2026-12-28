@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Tilemap stüdyosu ve tam chunk kırpma (#81 · Dalga 2 · D2.1):**
+  `Auto Col` (su hariç otomatik çarpışma + A* yenileme + tek Undo),
+  `Atlas` dokulu karo çizimi, tüm katmanlarda chunk kırpma ve 4 kenar
+  auto-tile kabartması eklendi.
 - **Canlı parçacık editörü ve 2D kamera ölü bölge/paralaks (#77 · Dalga 1 · D1.4):**
   `Particles` sekmesine `Preview` ve ince ayar düğmeleri (`Rate`/`Life`/
   `Spd`/`Grav`/`Size`), `Cam` sayfasına ölü bölge (`DZ -/+`), viewport

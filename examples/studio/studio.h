@@ -637,7 +637,11 @@ typedef enum {
   /** @brief Seçili parçacık emitörü parametresini ayarla. */
   PARTICLE_PARAM,
   /** @brief 2D kamera ölü bölgesini (deadzone) değiştir (-1/+1). */
-  SYS_CAM_DEADZONE
+  SYS_CAM_DEADZONE,
+  /** @brief Ön plan karolarından (su hariç) otomatik çarpışma üret. */
+  TILE_AUTO_COLLISION,
+  /** @brief Karo haritasında aktif atlas kareleriyle dokulu çizimi aç/kapat. */
+  TILE_ATLAS_TOGGLE
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -854,6 +858,7 @@ typedef struct Studio {
   TileSnap tiles;
   int tile_layer;
   bool tile_erase;
+  bool tile_use_atlas;
   uint8_t tile_brush;
   int tile_mode;
   bool tile_rect_active;

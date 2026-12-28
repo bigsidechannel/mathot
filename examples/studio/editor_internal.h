@@ -24,6 +24,8 @@ bool editor_tile_flood_fill(Studio *s, MtVec2 world_pos);
 bool editor_tile_fill_rect(Studio *s, MtVec2 from_world, MtVec2 to_world);
 bool editor_tile_pick_cell(Studio *s, MtVec2 world_pos);
 bool editor_tile_clear_layer(Studio *s);
+bool editor_tile_auto_collision(Studio *s);
+void studio_nav_recompute(Studio *s);
 bool editor_save_current(Studio *s);
 bool editor_load_current(Studio *s);
 void editor_execute_pending(Studio *s);

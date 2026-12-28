@@ -105,7 +105,7 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
   const float base_tile_h = stacked_tile ? 68.0f : 42.0f;
   const float footer_h =
       show_tile_bar
-          ? (base_tile_h + (show_tile_extra ? 52.0f : 0.0f))
+          ? (base_tile_h + (show_tile_extra ? 78.0f : 0.0f))
           : (show_zorder_bar ? (stacked_zorder ? 62.0f : 36.0f) : 8.0f);
   const float list_top = r.y + 70.0f;
   const float list_h = fmaxf(32.0f, r.height - 70.0f - footer_h);
@@ -274,6 +274,17 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
                                  sel ? th->focus
                                      : (hov ? th->text_primary : th->border));
       }
+      const float util_y = pal_y + 22.0f;
+      const float hw_btn = floorf((bw - 4.0f) * 0.5f);
+      studio_ui_ui_button(s, studio_ui_area(x + 8.0f, util_y, hw_btn, 22.0f),
+                          TILE_AUTO_COLLISION, 0, -1,
+                          r.width < 180.0f ? "Auto" : "Auto Col", false,
+                          s->app.playing, BTN_DEFAULT);
+      studio_ui_ui_button(
+          s,
+          studio_ui_area(x + 12.0f + hw_btn, util_y, bw - 4.0f - hw_btn, 22.0f),
+          TILE_ATLAS_TOGGLE, 0, -1, "Atlas", s->tile_use_atlas, s->app.playing,
+          BTN_DEFAULT);
     }
   } else if (show_zorder_bar) {
     const float bar_top = r.y + r.height - footer_h;
