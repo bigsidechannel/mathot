@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- [#163](https://github.com/bigsidechannel/mathot/issues/163) Kalan sahne
+  açılamadığında veya başlangıç kaydı yazılamadığında etkin sahnenin
+  dosyalarını kaybetmesine yol açan silme hatası giderildi.
+- [#162](https://github.com/bigsidechannel/mathot/issues/162) Windows GPU
+  paketi boyutlandırma ve sunum testlerini ayrı çalıştırır.
 - [#161](https://github.com/bigsidechannel/mathot/issues/161) Proje sahnesi
   yeniden açıldığında kaydedilen tekli veya çoklu seçim geri gelir.
   [Seçim dosyası](docs/kararlar/002-secim.md) oyun paketine girmez.

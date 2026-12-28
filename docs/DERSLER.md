@@ -1,5 +1,14 @@
 # Tekrarı önleme
 
+## Sahneyi silmeden önce geçişi doğrula · #163
+
+[Silme akışında](../examples/studio/workspace.c) önceki hata, kalan sahne
+yüklenemediğinde ana dosyayı ve beş yan dosyayı kaybettiriyordu.
+Geçiş verisini ayrı yükle. Kaynakları geri alınabilir biçimde taşı ve en
+son başlangıç kaydını değiştir. Mevcut geçici dosyayı açma veya silme.
+[Deney](../scripts/studyo-coklu-sahne.py) her hata için bütün proje ağacını
+önceki haliyle, dosya içerikleri dahil karşılaştırır.
+
 ## Windows GPU testlerini paketle birlikte güncelle · #162
 
 `renderer.resize` eklenince CTest listesi değişti, Windows arşivinin

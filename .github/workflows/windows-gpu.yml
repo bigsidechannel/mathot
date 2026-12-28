@@ -29,6 +29,7 @@ jobs:
               if p.is_file():
                 zf.write(p, Path('fixtures') / p.relative_to('tests/fixtures'))
             zf.write('scripts/oyun-paketle.py', 'scripts/oyun-paketle.py')
+            zf.write('scripts/studyo-coklu-sahne.py', 'scripts/studyo-coklu-sahne.py')
             zf.write('scripts/studyo-performans.py', 'scripts/studyo-performans.py')
             zf.write('scripts/varlik-denetle.py', 'scripts/varlik-denetle.py')
             zf.write('scripts/studyo-varlik-denetimi.py', 'scripts/studyo-varlik-denetimi.py')
@@ -118,6 +119,8 @@ jobs:
             $studio = (Resolve-Path ..\studio_kit).Path
             & "$studio\studyo-windows.cmd"
             if ($LASTEXITCODE -ne 0) { throw 'Windows proje eşliği başarısız' }
+            python "$studio\scripts\studyo-coklu-sahne.py" "$studio\mathot-editor.exe"
+            if ($LASTEXITCODE -ne 0) { throw 'Windows sahne silme ve geri alma deneyi başarısız' }
             $proj = Join-Path $studio 'ornek-proje'
             $dist = Join-Path $studio 'dist'
             $clean = Join-Path $studio 'temiz-oyun'

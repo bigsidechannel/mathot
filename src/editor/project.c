@@ -278,9 +278,9 @@ static MtResult write_project_file(const char *file_path,
   }
 
 #ifdef _WIN32
-  FILE *fp = open_utf8_file(file_path, L"wb");
+  FILE *fp = open_utf8_file(file_path, L"wbx");
 #else
-  FILE *fp = open_utf8_file(file_path, "wb");
+  FILE *fp = open_utf8_file(file_path, "wbx");
 #endif
   if (fp == NULL) {
     free(full.data);
@@ -289,7 +289,19 @@ static MtResult write_project_file(const char *file_path,
   const bool written = fwrite(full.data, 1, full.len, fp) == full.len;
   const int closed = fclose(fp);
   free(full.data);
-  return (written && closed == 0) ? MT_SUCCESS : MT_ERROR_IO;
+  if (written && closed == 0) {
+    return MT_SUCCESS;
+  }
+  /* Yalnız bu çağrının oluşturduğu eksik dosyayı temizle. */
+#ifdef _WIN32
+  wchar_t *wide = utf8_to_wide(file_path);
+  if (wide)
+    (void)DeleteFileW(wide);
+  free(wide);
+#else
+  (void)remove(file_path);
+#endif
+  return MT_ERROR_IO;
 }
 
 MtResult mt_editor_project_create(MtProjectCreateSpec spec,
@@ -548,8 +560,6 @@ MtResult mt_editor_project_set_main_scene(const char *directory,
       res = MT_ERROR_IO;
     }
 #endif
-  } else {
-    (void)remove(tmp_file);
   }
   free(proj_file);
   free(tmp_file);

@@ -205,6 +205,8 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-tree-search") == 0;
   const bool multi_scene_reopen =
       argc == 3 && strcmp(argv[1], "--test-multi-scene-reopen") == 0;
+  const int reopen_steps = SDL_getenv("MATHOT_TEST_SCENE_DELETE") ? 3 : 2;
+  const int multi_scene_steps = multi_scene_reopen ? reopen_steps : 20;
   const bool multi_scene_test =
       multi_scene_reopen ||
       (argc == 3 && strcmp(argv[1], "--test-multi-scene") == 0);
@@ -747,11 +749,10 @@ int main(int argc, char **argv) {
         break;
     }
     if (multi_scene_test && ok) {
-      const int lim = multi_scene_reopen ? 2 : 16;
       ok = studio_check_multi_scene(&s, frames, argv + 2, multi_scene_reopen);
       if (!ok)
         SDL_SetError("Çoklu sahne adımı %d başarısız", frames);
-      if (++frames == lim)
+      if (++frames == multi_scene_steps)
         break;
     }
     if (asset_search_test && ok) {
@@ -978,7 +979,7 @@ int main(int argc, char **argv) {
       (rule_dbg_test && frames < 3) || (audio_grp_test && frames < 3) ||
       (i18n_ui_test && frames < 3) || (map_perf_test && frames < 3) ||
       (export_game_test && frames < 5) || (tree_search_test && frames < 6) ||
-      (multi_scene_test && frames < (multi_scene_reopen ? 2 : 16)) ||
+      (multi_scene_test && frames < multi_scene_steps) ||
       (asset_search_test && frames < 4) ||
       (duplicate_test && frames < (duplicate_reopen ? 1 : 6)) ||
       (reorder_test && frames < (reorder_reopen ? 1 : 6)) ||

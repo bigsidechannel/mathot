@@ -938,6 +938,9 @@ typedef enum {
   STUDIO_SAVE_ROLLBACK_FAILED = 2
 } StudioSaveStatus;
 StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path);
+/** Sahneyi ve bilinen eklerini geri alınabilir biçimde kaldırır. */
+StudioSaveStatus studio_delete_bundle(Studio *s, const char *scene_path,
+                                      const char *new_start, bool *leftovers);
 /** Yüklenen proje sahnesinin editör seçimini kalıcı kimliklerle geri kurar. */
 void studio_restore_selection(Studio *s, const char *scene_path);
 bool studio_check_guard_reopen(Studio *s);

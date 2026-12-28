@@ -4,12 +4,43 @@
 
 ## Sıradaki iş
 
-[#161 · Seçim kalıcılığı yerelde doğrulandı, uzak kontrolleri izle](https://github.com/bigsidechannel/mathot/issues/161)
+[#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-**28 Aralık 2026 · Yerel çalışma ağacı.** Temiz `main` tabanı `4b98708`.
-[Seçim kaydı](kararlar/002-secim.md), açılış, paket filtresi, testler ve
-belgeler aynı teslim kapsamında. #159 ve #160 tamamlandı. Kilometre taşı
-21'de #161 açık ve yorumsuz. Yeni geliştirme seçilmedi.
+Temiz kurulumdan başlayarak iki sahne oluşturma, kaydetme, yeniden
+açma ve taşınan paketi çalıştırma sırasında ilk takılma noktasını kaydet.
+[#73](https://github.com/bigsidechannel/mathot/issues/73) teknik deneyinin
+kapatmadığı kısım gerçek katılımcı gözlemidir. Otomatik testler bunun
+yerine geçmez. Fiziksel Windows GPU ve hoparlör de ayrıca sınanmalı.
+
+## Sahne silme ve geri alma · 28 Aralık 2026
+
+[#163](https://github.com/bigsidechannel/mathot/issues/163) için iki sahneli
+geçici projede ikinci sahne bozuldu. `File > Delete Scene` ana sahneyi
+ve beş yan dosyasını kaybediyordu. Artık kalan sahne ve bağlantılar
+önceden doğrulanıyor. Proje kaydı en son yazılıyor. Taşıma ve kayıt
+hatalarında önceki dosyalar geri alınıyor. Güç kesintisi sınanmadı.
+
+- Fedora 45, RTX 5070 Laptop, sürücü 620.85.02, Vulkan 1.4.357,
+  Debug, tek işçi. [Kabul listesi](KABUL_KRITERLERI.md) ile X11 üzerinde
+  `build-gpu` 48/48, ASan/UBSan ve sızıntı denetimi ile GPU dışı 56/56,
+  GPU 14/14. İki görsel referans birebir eşleşti.
+- `python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor` gerçek
+  menüden iptali, bozuk sahne ve katmanı, yan dosya yolunda klasörü,
+  geçici proje yolunda dosyayı ve klasörü sınar. Beş hatada dosyalar
+  aynı kaldı. Başarıda eski yedek korundu, kalan sahne seçimiyle açıldı
+  ve oyuncu iki nesne yükledi. 66 sahne deneyi de geçti. Wayland üzerinde
+  aynı sahne deneyi ve 14/14 GPU testi bellek denetimiyle tekrar geçti.
+- `CMAKE_BUILD_PARALLEL_LEVEL=1 CTEST_PARALLEL_LEVEL=1 python3 scripts/tuketici-kontrol.py build-gpu --cc cc --config Debug --migration`
+  ile 40 eski tüketici derlenip çalıştı. 99.0.0 isteği reddedildi.
+  Bu sonuç kaynak uyumluluğu içindir.
+- [Windows iş akışı](../.github/workflows/windows-gpu.yml) aynı deneyi
+  paketlenmiş ikililerle çalıştırır. Teslimdeki commit ve iki uzak
+  kontrolün sonucunu #163 kaydında karşılaştır.
+
+## Seçim kalıcılığı ve Windows paketi · 28 Aralık 2026
+
+[#161](https://github.com/bigsidechannel/mathot/issues/161) kapsamında
+[seçim kaydı](kararlar/002-secim.md), açılış ve paket filtresi eklendi.
 
 **Yerel kabul.** Fedora 45, SDL X11, RTX 5070 Laptop, Debug, tek işçi.
 Önce üçlü seçimin yeni süreçte kaybolduğu yeniden üretildi. Düzeltmeden
@@ -37,7 +68,13 @@ Windows arşiv denetimi tek başına Windows çalıştırma kanıtı değildir.
 `d8f9a0b` uzak dala gitti.
 [Windows paketinde](https://github.com/bigsidechannel/mathot/actions/runs/52328668069)
 eksik boyutlandırma deneyi [#162](https://github.com/bigsidechannel/mathot/issues/162)
-kapsamında eklendi. Yeni commit için çekirdek ve Windows sonuçlarını doğrula. Sürüm
+kapsamında eklendi. `926fe74` için [çekirdek](https://github.com/bigsidechannel/mathot/actions/runs/52329053741)
+geçti. [Windows](https://github.com/bigsidechannel/mathot/actions/runs/52329054382)
+yazılım sürücüsünde 13/14 beklendiği gibi geçti, yalnız fiziksel aygıt
+koşulu reddedildi. Sonraki kısayol testi gizli nesnenin otomatik
+seçilmesini bekliyordu. Artık boş seçimi denetleyip nesneyi ağaçtan
+seçerek `Shift+F` odağını sınar. Sonuçlar #161 ve #162 kayıtlarında
+aynı commit üzerinden izlenir. Sürüm
 `1.43.0`, geriye uyumlu editör özelliği `1.44.0` adayında.
 
 ## Önceki geliştirmeler · 27–28 Aralık 2026

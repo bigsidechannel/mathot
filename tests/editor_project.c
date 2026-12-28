@@ -147,6 +147,37 @@ static void check_turkish_path_and_move(void) {
   CHECK(strcmp(reopened.engine_version, created.engine_version) == 0);
   CHECK(strcmp(reopened.main_scene, created.main_scene) == 0);
 
+  /* Başkasının geçici dosyasını silme veya üzerine yazma. */
+  const char *tmp = "Taşınan Proje Alanı/project.mtproj.tmp";
+#ifdef _WIN32
+  FILE *fp = open_u8(tmp, L"wbx");
+#else
+  FILE *fp = open_u8(tmp, "wbx");
+#endif
+  CHECK(fp != NULL);
+  CHECK(fputs("keep", fp) != EOF);
+  CHECK(fclose(fp) == 0);
+  CHECK(mt_editor_project_set_main_scene(moved_dir, "scenes/new.mtscene",
+                                         &reopened) == MT_ERROR_IO);
+  CHECK(strcmp(reopened.main_scene, created.main_scene) == 0);
+  CHECK(mt_editor_project_open(moved_dir, &reopened) == MT_SUCCESS);
+  CHECK(strcmp(reopened.main_scene, created.main_scene) == 0);
+#ifdef _WIN32
+  fp = open_u8(tmp, L"rb");
+#else
+  fp = open_u8(tmp, "rb");
+#endif
+  CHECK(fp != NULL);
+  char kept[5] = {0};
+  CHECK(fread(kept, 1, 4, fp) == 4);
+  CHECK(strcmp(kept, "keep") == 0 && fgetc(fp) == EOF);
+  CHECK(fclose(fp) == 0);
+  rm_file(tmp);
+  CHECK(mt_editor_project_set_main_scene(moved_dir, "scenes/new.mtscene",
+                                         &reopened) == MT_SUCCESS);
+  CHECK(mt_editor_project_open(moved_dir, &reopened) == MT_SUCCESS);
+  CHECK(strcmp(reopened.main_scene, "scenes/new.mtscene") == 0);
+
   /* Eski konumda artık proje yok -> MT_ERROR_IO */
   MtEditorProject sentinel = {.format_version = 77};
   CHECK(mt_editor_project_open(orig_dir, &sentinel) == MT_ERROR_IO);

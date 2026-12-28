@@ -484,7 +484,7 @@ static int compare_scene_names(const void *lhs, const void *rhs) {
 
 static bool studio_refresh_scenes(Studio *s) {
   s->edit->project_scene_count = 0;
-  s->edit->scene_index = 0;
+  s->edit->scene_index = -1;
   if (!s->has_project || !s->project_dir[0])
     return false;
   char scenes_dir[1100];
@@ -505,17 +505,77 @@ static bool studio_refresh_scenes(Studio *s) {
   return true;
 }
 
-static bool open_project_scene(Studio *s, const char *scene_full) {
+typedef struct {
+  const char *target;
+  const char *new_start;
+  bool switch_scene;
+  bool leftovers;
+} SceneDeletion;
+
+/* Silme sırasında yeni bağlantıları etkin sahneden ayrı tut. Dosyalar
+ * korunamazsa veya açık sahne değişmeyecekse yalnız geçici dizileri bırak. */
+static bool delete_after_validation(Studio *s, const char *fallback,
+                                    SceneDeletion *deletion) {
+  Studio *links = SDL_calloc(1, sizeof *links);
+  if (!links) {
+    studio_status(s, "Not enough memory to check the next scene.");
+    return false;
+  }
+  bool ok = studio_reserve_prefabs(links, 3) &&
+            studio_prefab_refs_load(links, fallback) >= 0 &&
+            studio_layers_load(links, fallback) >= 0;
+  if (!ok) {
+    studio_status(s, "Invalid prefab or layer data. Scene kept.");
+  } else {
+    const StudioSaveStatus result = studio_delete_bundle(
+        s, deletion->target, deletion->new_start, &deletion->leftovers);
+    ok = result == STUDIO_SAVE_OK;
+    if (!ok)
+      studio_status(s, result == STUDIO_SAVE_ROLLBACK_FAILED
+                           ? "Delete rollback incomplete. Check .bak files."
+                           : "Cannot delete scene. Previous files kept.");
+  }
+  if (ok && deletion->switch_scene) {
+    SDL_free(s->prefab_refs);
+    SDL_free(s->layers);
+    SDL_free(s->node_meta);
+    SDL_free(s->locked_ids);
+    s->prefab_refs = links->prefab_refs;
+    s->prefab_refs_capacity = links->prefab_refs_capacity;
+    s->prefab_ref_count = links->prefab_ref_count;
+    s->layers = links->layers;
+    s->layers_capacity = links->layers_capacity;
+    s->layer_count = links->layer_count;
+    s->node_meta = links->node_meta;
+    s->node_meta_capacity = links->node_meta_capacity;
+    s->node_meta_count = links->node_meta_count;
+    s->locked_ids = links->locked_ids;
+    s->locked_ids_capacity = links->locked_ids_capacity;
+    s->locked_count = links->locked_count;
+    if (s->prefab_ref_count)
+      SDL_strlcpy(s->edit->last_prefab_path,
+                  s->prefab_refs[s->prefab_ref_count - 1].prefab_path,
+                  sizeof s->edit->last_prefab_path);
+  } else {
+    SDL_free(links->prefab_refs);
+    SDL_free(links->layers);
+    SDL_free(links->node_meta);
+    SDL_free(links->locked_ids);
+  }
+  SDL_free(links);
+  return ok;
+}
+
+static bool load_project_scene(Studio *s, const char *scene_full,
+                               SceneDeletion *deletion) {
   if (!s || !s->has_project || !scene_full || !scene_full[0] || s->app.playing)
     return false;
   MtEditorScene loaded = {0};
   mt_editor_scene_init(&loaded);
-  if (SDL_GetPathInfo(scene_full, NULL)) {
-    if (mt_editor_scene_load(scene_full, &loaded) != MT_SUCCESS) {
-      mt_editor_scene_free(&loaded);
-      studio_status(s, "Corrupt scene file. Existing work kept.");
-      return false;
-    }
+  if (mt_editor_scene_load(scene_full, &loaded) != MT_SUCCESS) {
+    mt_editor_scene_free(&loaded);
+    studio_status(s, "Missing or corrupt scene file. Existing work kept.");
+    return false;
   }
   MtEditorTimeline timeline;
   SceneBanks *bank = (SceneBanks *)SDL_calloc(1, sizeof(*bank));
@@ -550,13 +610,16 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
     studio_status(s, "Failed to initialize history. Existing work kept.");
     return false;
   }
-  if (!load_scene_links(s, scene_full, false)) {
+  const bool ok = deletion ? delete_after_validation(s, scene_full, deletion)
+                           : load_scene_links(s, scene_full, false);
+  if (!ok || (deletion && !deletion->switch_scene)) {
     free_bank_ptr(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
-    studio_status(s,
-                  "Failed to load prefab or layer data. Existing work kept.");
-    return false;
+    if (!deletion)
+      studio_status(s,
+                    "Failed to load prefab or layer data. Existing work kept.");
+    return ok;
   }
   MtEditorApp *a = &s->app;
   studio_gizmo_cancel(s, false);
@@ -599,6 +662,10 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
                        ? "Scene opened. Autosave recovery available."
                        : "Scene opened.");
   return true;
+}
+
+static bool open_project_scene(Studio *s, const char *scene_full) {
+  return load_project_scene(s, scene_full, NULL);
 }
 
 bool editor_create_project_scene(Studio *s) {
@@ -670,19 +737,6 @@ bool editor_switch_next_scene(Studio *s) {
   return editor_open_project_scene_index(s, next);
 }
 
-static void remove_scene_with_sidecars(const char *scene_path) {
-  static const char *const kExts[] = {
-      "",           ".tiles", ".rules", ".physics",  ".timeline",
-      ".lighting",  ".input", ".ui",    ".audio",    ".camera",
-      ".particles", ".fsm",   ".nav",   ".meta",     ".layers",
-      ".prefabs",   ".anim",  ".fx",    ".autosave", ".selection"};
-  for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
-    char p[1100];
-    if (SDL_snprintf(p, sizeof p, "%s%s", scene_path, kExts[i]) < (int)sizeof p)
-      (void)SDL_RemovePath(p);
-  }
-}
-
 bool editor_duplicate_project_scene(Studio *s) {
   if (!s || !s->has_project || s->app.playing || !s->scene_path[0])
     return false;
@@ -704,7 +758,7 @@ bool editor_duplicate_project_scene(Studio *s) {
     return false;
   }
   if (studio_save_bundle(s, candidate) != STUDIO_SAVE_OK) {
-    remove_scene_with_sidecars(candidate);
+    /* Kayıt kendi geçicilerini temizler. Önceden var olan ekleri silme. */
     studio_status(s, "Failed to duplicate scene. Existing work kept.");
     return false;
   }
@@ -773,31 +827,34 @@ bool editor_delete_project_scene(Studio *s, int index) {
                    s->project_dir, target_name) >= (int)sizeof target_full)
     return false;
   const int fallback_idx = index == 0 ? 1 : 0;
-  char fallback_name[MT_SCENE_ASSET_PATH_MAX];
-  SDL_strlcpy(fallback_name, s->edit->scenes[fallback_idx],
-              sizeof fallback_name);
+  char fallback_rel[MT_PROJECT_SCENE_MAX], fallback_full[sizeof s->scene_path];
+  if (SDL_snprintf(fallback_rel, sizeof fallback_rel, "scenes/%s",
+                   s->edit->scenes[fallback_idx]) >= (int)sizeof fallback_rel ||
+      SDL_snprintf(fallback_full, sizeof fallback_full, "%s/%s", s->project_dir,
+                   fallback_rel) >= (int)sizeof fallback_full)
+    return false;
+  MtEditorProject current;
+  if (mt_editor_project_open(s->project_dir, &current) != MT_SUCCESS ||
+      SDL_strcmp(current.main_scene, s->project.main_scene)) {
+    studio_status(s, "Project changed or unreadable. Reopen before deleting.");
+    return false;
+  }
   char target_rel[MT_PROJECT_SCENE_MAX];
-  SDL_snprintf(target_rel, sizeof target_rel, "scenes/%s", target_name);
-  const bool was_main = SDL_strcmp(s->project.main_scene, target_rel) == 0;
-  const bool was_current = index == s->edit->scene_index;
-  if (was_main) {
-    char fallback_rel[MT_PROJECT_SCENE_MAX];
-    SDL_snprintf(fallback_rel, sizeof fallback_rel, "scenes/%s", fallback_name);
-    MtEditorProject updated = {0};
-    if (mt_editor_project_set_main_scene(s->project_dir, fallback_rel,
-                                         &updated) != MT_SUCCESS) {
-      studio_status(s, "Failed to reassign start scene before delete.");
-      return false;
-    }
-    s->project = updated;
-  }
-  remove_scene_with_sidecars(target_full);
-  (void)studio_refresh_scenes(s);
-  if (was_current) {
-    if (!editor_open_project_scene_name(s, fallback_name))
-      return false;
-  }
-  studio_status(s, "Scene deleted.");
+  if (SDL_snprintf(target_rel, sizeof target_rel, "scenes/%s", target_name) >=
+      (int)sizeof target_rel)
+    return false;
+  SceneDeletion deletion = {
+      .target = target_full,
+      .new_start =
+          SDL_strcmp(current.main_scene, target_rel) == 0 ? fallback_rel : NULL,
+      .switch_scene = index == s->edit->scene_index};
+  if (!load_project_scene(s, fallback_full, &deletion))
+    return false;
+  if (!deletion.switch_scene)
+    (void)studio_refresh_scenes(s);
+  studio_status(s, deletion.leftovers
+                       ? "Scene deleted. Check remaining .bak files."
+                       : "Scene deleted.");
   return true;
 }
 

@@ -256,6 +256,36 @@ bool studio_check_tree_search(Studio *s, int step) {
 
 bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
   if (reload) {
+    const char *deletion = SDL_getenv("MATHOT_TEST_SCENE_DELETE");
+    if (deletion) {
+      static uint64_t hash;
+      static MtEditorHistory *history;
+      static size_t selected;
+      if (step == 0) {
+        hash = studio_edit_hash(s);
+        history = s->app.history;
+        selected = s->app.selected;
+        return s->has_project && s->app.scene.count == 1 &&
+               s->edit->project_scene_count == 2 &&
+               SDL_strcmp(deletion, s->project_dir) == 0 &&
+               studio_test_click(s, SHELL_MENU, 1);
+      }
+      if (step == 1)
+        return studio_test_click(s, SCENE_DELETE, 0);
+      const bool deleted = s->edit->project_scene_count == 1;
+      if (deleted) {
+        if (s->app.scene.count != 2 || s->app.selected != 1 ||
+            !SDL_strstr(s->scene_path, "/scene2.mtscene") ||
+            SDL_strcmp(s->project.main_scene, "scenes/scene2.mtscene"))
+          return false;
+      } else if (studio_edit_hash(s) != hash || s->app.history != history ||
+                 s->app.selected != selected ||
+                 !SDL_strstr(s->scene_path, "/main.mtscene") ||
+                 SDL_strcmp(s->project.main_scene, "scenes/main.mtscene"))
+        return false;
+      printf("scene_delete_ok deleted=%d\n", (int)deleted);
+      return !studio_dirty(s);
+    }
     if (SDL_getenv("MATHOT_TEST_MANY_SCENES")) {
       if (step == 0)
         return s->edit->project_scene_count == 65 &&
@@ -275,7 +305,7 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
       return studio_test_click(s, SCENE_NEXT, 0);
     }
     if (step == 1) {
-      if (s->app.scene.count != 2 ||
+      if (s->app.scene.count != 2 || s->app.selected != 1 ||
           !SDL_strstr(s->scene_path, "scene2.mtscene") || studio_dirty(s))
         return false;
       puts("multi_scene_reopen_ok scenes=2 s1_nodes=1 s2_nodes=2");
@@ -355,6 +385,20 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
     return studio_test_click(s, SCENE_NEXT, 0);
   case 15:
     if (studio_dirty(s) || s->app.scene.count != 2 ||
+        !SDL_strstr(s->scene_path, "scene2.mtscene"))
+      return false;
+    return studio_test_key(SDLK_N);
+  case 16:
+    return studio_dirty(s) && s->app.scene.count == 3 &&
+           studio_test_click(s, SHELL_MENU, 1);
+  case 17:
+    return studio_test_click(s, SCENE_DELETE, 0);
+  case 18:
+    return s->edit->pending == PENDING_DELETE_SCENE &&
+           studio_test_click(s, PROMPT_CANCEL, 0);
+  case 19:
+    if (s->edit->pending != PENDING_NONE || !studio_dirty(s) ||
+        s->app.scene.count != 3 || s->edit->project_scene_count != 2 ||
         !SDL_strstr(s->scene_path, "scene2.mtscene"))
       return false;
     puts("multi_scene_ok scenes=2 s1_nodes=1 s2_nodes=2 switch=scene2");
@@ -547,9 +591,12 @@ bool studio_check_quick_keys(Studio *s, int step, char **args, bool reload) {
           fabsf(s->app.scene.nodes[0].transform.scale.y - 1.0f) > 0.01f ||
           studio_dirty(s))
         return false;
-      return send_mod_key(SDLK_F, SDL_KMOD_SHIFT);
+      /* Gizli nesne otomatik seçilmez. Ağaçtan seçip odakla. */
+      return s->app.selected == SIZE_MAX && studio_test_click(s, SELECT, 0) &&
+             send_mod_key(SDLK_F, SDL_KMOD_SHIFT);
     case 1:
-      if (studio_dirty(s) || fabsf(s->app.camera.position.x - 5.5f) > 0.05f ||
+      if (s->app.selected != 0 || studio_dirty(s) ||
+          fabsf(s->app.camera.position.x - 5.5f) > 0.05f ||
           fabsf(s->app.camera.position.y + 3.25f) > 0.05f)
         return false;
       return studio_test_key(SDLK_SPACE) && studio_test_key(SDLK_F) &&

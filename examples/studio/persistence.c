@@ -878,6 +878,58 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
   return rollback_ok ? STUDIO_SAVE_FAILED : STUDIO_SAVE_ROLLBACK_FAILED;
 }
 
+/* Başlangıç kaydı son adımdır. Hata halinde yalnızca bu işlemin
+ * taşıdığı dosyalar geri alınır. Eski .bak dosyalarına dokunulmaz. */
+StudioSaveStatus studio_delete_bundle(Studio *s, const char *scene_path,
+                                      const char *new_start, bool *leftovers) {
+  static const char *const suffixes[] = {
+      "",           ".tiles", ".rules", ".physics",  ".timeline",
+      ".lighting",  ".input", ".ui",    ".audio",    ".camera",
+      ".particles", ".fsm",   ".nav",   ".meta",     ".layers",
+      ".prefabs",   ".anim",  ".fx",    ".autosave", ".selection"};
+  struct {
+    char path[1100], backup[1128];
+  } files[SDL_arraysize(suffixes)];
+  size_t moved = 0;
+  bool restored = true;
+  *leftovers = false;
+  for (size_t i = 0; i < SDL_arraysize(suffixes); ++i) {
+    char *path = files[moved].path;
+    char *backup = files[moved].backup;
+    const int n = SDL_snprintf(path, sizeof files[moved].path, "%s%s",
+                               scene_path, suffixes[i]);
+    if (n < 0 || (size_t)n >= sizeof files[moved].path)
+      goto rollback;
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(path, &info)) {
+      if (i == 0)
+        goto rollback;
+      continue;
+    }
+    if (info.type != SDL_PATHTYPE_FILE ||
+        !pick_backup_path(path, backup, sizeof files[moved].backup) ||
+        !SDL_RenamePath(path, backup))
+      goto rollback;
+    ++moved;
+  }
+  if (new_start && mt_editor_project_set_main_scene(s->project_dir, new_start,
+                                                    &s->project) != MT_SUCCESS)
+    goto rollback;
+  for (size_t i = 0; i < moved; ++i)
+    if (!SDL_RemovePath(files[i].backup))
+      *leftovers = true;
+  return STUDIO_SAVE_OK;
+
+rollback:
+  while (moved) {
+    --moved;
+    if (SDL_GetPathInfo(files[moved].path, NULL) ||
+        !SDL_RenamePath(files[moved].backup, files[moved].path))
+      restored = false;
+  }
+  return restored ? STUDIO_SAVE_FAILED : STUDIO_SAVE_ROLLBACK_FAILED;
+}
+
 /* Dönüş: 1 = yüklendi, 0 = dosya yok, -1 = desteklenmeyen sürüm veya bozuk. */
 static bool autosave_path_for(const char *scene_path, char *out, size_t cap) {
   if (!scene_path || !scene_path[0])

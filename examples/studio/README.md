@@ -313,10 +313,17 @@ Sistem dosya seçici penceresi ve Windows sınanmadı.
 
 Üst sıradaki artı ikonu sahne oluşturur (`SCENE_NEW`). Birden fazla sahne
 varsa etkin sahne adına tıklamak sonraki sahneye geçer (`SCENE_NEXT`). Etkin sahnede
-kaydedilmemiş değişiklik varken yeni sahne oluşturma veya başka sahneye
-geçme `Kaydet / Vazgeç / İptal` onay kartını açar; `Kaydet` beş sahne
-dosyasını birlikte kaydedip geçiş yapar. Her sahne kendi nesnelerini,
-karolarını, kurallarını, zaman çizelgesini ve efektlerini bağımsız saklar.
+kaydedilmemiş değişiklik varken oluşturma, geçiş ve silme işlemleri
+`Save / Discard / Cancel` kartını açar. `Save` sahneyi seçim dahil tüm
+yan dosyalarıyla birlikte kaydeder.
+
+`File > Delete Scene` son sahneyi silmez. [Çalışma alanı](workspace.c)
+önce kalan sahneyi, katmanlarını ve prefab bağlantılarını yükler.
+[Kayıt kodu](persistence.c) silinecek dosyaları geçici yedeklere taşır.
+Başlangıç sahnesi değişecekse proje kaydını en son yazar. Taşıma veya
+kayıt hatasında değişiklikleri ters sırada geri alır. Geri alma ya da
+yedek temizliği tamamlanamazsa durum çubuğu `.bak` dosyalarını bildirir.
+İşlem sırasında güç kesilmesi bu korumanın dışında kalır.
 
 ```sh
 python3 scripts/studyo-coklu-sahne.py build-gpu/mathot-editor

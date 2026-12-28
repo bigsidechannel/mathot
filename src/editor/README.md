@@ -25,6 +25,9 @@ Mevcut 1.x C23 tüketicilerini etkilemez, SDL veya GPU gerektirmez.
 
 ## Proje biçimi ve kurallar
 
+- `mt_editor_project_set_main_scene` yalnız kendisinin oluşturduğu
+  `project.mtproj.tmp` dosyasını taşır ya da temizler. Bu yol önceden
+  doluysa `MT_ERROR_IO` döner. Önceki proje ve çıktı değeri korunur.
 - `mt_editor_project_create` boş veya yeni bir klasörde `project.mtproj`,
   `assets/` ve `scenes/` yapısını oluşturur.
 - Dolu klasörde mevcut dosyalara dokunmaz ve `MT_ERROR_INVALID_ARGUMENT`
