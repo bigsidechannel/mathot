@@ -201,7 +201,7 @@ Türkçe karakterler) ve dosya biçimleri değiştirilmez.
 | Content Drawer Kategorileri ve Ağaç | `All`, `Sprites`, `Audio`, `Animations`, `Effects`, `Rules`, `Folders`, `All Folders` |
 | Araç Çubuğu ve Taşıma | `Save`, `Object`, `Play`, `Pause`, `Stop`, `Step`, `Snap`, `Grid`, `Gizmo`, `Speed 1x/2x/0.5x` |
 | Animasyon ve Atlas | `+ Frame`, `- ms`, `+ ms`, `Loop`, `Once`, `Play`, `Stop`, `Delete`, `+ PNG`, `Bind PNG`, `Next PNG`, `+ Atlas`, `Bind Atlas`, `Next Atlas`, `Next Frame`, `Reload` |
-| Kurallar ve Efektler | `+ Move`, `+ Hit Audio`, `+ Hit Score`, `+ Restart`, `Clear`, `Undo`, `Trace`, `Source`, `Target`, `Audio`, `Scene`, `Burst`, `Reset` |
+| Kurallar ve Efektler | `+ Move`, `+ Audio`, `+ Score`, `+ Collect`, `+ Restart`, `Clear`, `Undo`, `Trace`, `Source`, `Target`, `Audio`, `Scene`, `Burst`, `Reset` |
 | Prefab ve Çıktı | `Prefab`, `+ Prefab`, `Sync`, `Reset Prefab`, `Detach`, `Rebind`, `Package Game`, `Export Manifest` |
 | 2D Gizmo ve Kamera Sınırları | `Move`, `Rotate`, `Scale`, `Camera Bounds`, `Camera 960x600`, `X`, `Y` (yalnız `StudioTheme` tokenları: `axis_x`, `axis_y`, `axis_rotation`, `focus`, `text_secondary`, `text_primary`; kısayollar yalnız menü ve tooltip alanında) |
 

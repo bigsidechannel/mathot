@@ -42,7 +42,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -364,7 +364,8 @@ typedef enum {
   SR_ACT_MOVE = 0,
   SR_ACT_PLAY_AUDIO = 1,
   SR_ACT_SWITCH_SCENE = 2,
-  SR_ACT_ADD_SCORE = 3
+  SR_ACT_ADD_SCORE = 3,
+  SR_ACT_COLLECT = 4 /**< Temasta hedef nesneyi çalışma anında kaldırır. */
 } StudioEffect;
 
 typedef struct {
@@ -376,6 +377,7 @@ typedef struct {
   uint32_t interval_ms;
   uint64_t elapsed_ns;
   bool contact_latch;
+  bool consumed; /**< Yalnız çalışma anı: toplama kuralı hedefi kaldırdı. */
   char payload[MT_SCENE_ASSET_PATH_MAX];
 } StudioRule;
 typedef struct {
@@ -460,6 +462,7 @@ typedef enum {
   RULE_ADD_MOVE,
   RULE_ADD_COLLIDE_AUDIO,
   RULE_ADD_TIMER_SCENE,
+  RULE_ADD_COLLIDE_COLLECT,
   RULE_CLEAR,
   EXPORT_GAME,
   TREE_SEARCH,

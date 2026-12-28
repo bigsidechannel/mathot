@@ -859,7 +859,7 @@ yeni bir temas sayılır. **S** ile kaydedince kural projede kalır.
 Hedef, sahnedeki seçili nesne dışındaki son nesnedir. Listede kaynak
 ve hedef adlarını kontrol et. Nesne veya hedef yoksa yeni temas kuralı
 oluşturulmaz. Dört satırdan uzun listelerde okları veya tekerleği kullan.
-**+ Hareket** yön tuşlarına, **+ Yeniden Başlat** zamanlayıcıya bağlıdır.
+**+ Hareket** yön tuşlarına, **+ Collect** (`SR_ACT_COLLECT`) temas anında hedef nesneyi adım sonunda gizleyip katı çarpışmasını kapatmaya (`restart` ve `Stop` ile geri gelir), **+ Yeniden Başlat** zamanlayıcıya bağlıdır.
 Hareket satırındaki **−** ve **+** düğmeleri hızı 1 birim/sn, sahne
 satırındakiler süreyi 100 ms değiştirir. Başlangıç değerleri 3 birim/sn
 ve 200 ms. Örnekteki 4 birim/sn ve 800 ms için ilk satırda bir kez,

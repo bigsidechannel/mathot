@@ -412,6 +412,7 @@ bool studio_check_guard(Studio *s, int step, char **args) {
     /* Geçici oynatma alanlarını ve aynı sayıda kural düzenlemeyi ayır. */
     s->studio_rules[0].elapsed_ns = 42;
     s->studio_rules[0].contact_latch = true;
+    s->studio_rules[0].consumed = true;
     if (studio_dirty(s))
       return false;
     ++s->studio_rules[0].interval_ms;

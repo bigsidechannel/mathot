@@ -856,6 +856,9 @@ void editor_activate(Studio *s, Hit h) {
   case RULE_ADD_COLLIDE_SCORE:
     editor_add_contact_rule(s, SR_ACT_ADD_SCORE);
     break;
+  case RULE_ADD_COLLIDE_COLLECT:
+    editor_add_contact_rule(s, SR_ACT_COLLECT);
+    break;
   case RULE_ADD_TIMER_SCENE:
     if (s->studio_rule_count >= STUDIO_RULES_MAX)
       studio_status(s, "Project rule limit reached.");

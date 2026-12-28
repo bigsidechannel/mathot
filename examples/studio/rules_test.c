@@ -12,6 +12,7 @@ static bool is_rule_hit_action(Action a) {
   case RULE_ADD_MOVE:
   case RULE_ADD_COLLIDE_AUDIO:
   case RULE_ADD_COLLIDE_SCORE:
+  case RULE_ADD_COLLIDE_COLLECT:
   case RULE_ADD_TIMER_SCENE:
   case RULE_CLEAR:
   case RULE_UNDO:
@@ -304,27 +305,29 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
               s->studio_rule_count, s->ui_clipped_count);
       return false;
     }
-    const bool hits_present = studio_test_hit(s, RULE_NEXT_SOURCE, 0, NULL) &&
-                              studio_test_hit(s, RULE_DECREASE, 0, NULL) &&
-                              studio_test_hit(s, RULE_INCREASE, 0, NULL) &&
-                              studio_test_hit(s, RULE_MOVE_DOWN, 0, NULL) &&
-                              studio_test_hit(s, RULE_DELETE, 0, NULL) &&
-                              studio_test_hit(s, RULE_NEXT_SOURCE, 1, NULL) &&
-                              studio_test_hit(s, RULE_NEXT_TARGET, 1, NULL) &&
-                              studio_test_hit(s, RULE_NEXT_AUDIO, 1, NULL) &&
-                              studio_test_hit(s, RULE_MOVE_UP, 1, NULL) &&
-                              studio_test_hit(s, RULE_MOVE_DOWN, 1, NULL) &&
-                              studio_test_hit(s, RULE_DELETE, 1, NULL) &&
-                              studio_test_hit(s, RULE_NEXT_SOURCE, 2, NULL) &&
-                              studio_test_hit(s, RULE_NEXT_TARGET, 2, NULL) &&
-                              studio_test_hit(s, RULE_MOVE_UP, 2, NULL) &&
-                              studio_test_hit(s, RULE_MOVE_DOWN, 2, NULL) &&
-                              studio_test_hit(s, RULE_DELETE, 2, NULL) &&
-                              studio_test_hit(s, RULE_NEXT_SCENE, 3, NULL) &&
-                              studio_test_hit(s, RULE_DECREASE, 3, NULL) &&
-                              studio_test_hit(s, RULE_INCREASE, 3, NULL) &&
-                              studio_test_hit(s, RULE_MOVE_UP, 3, NULL) &&
-                              studio_test_hit(s, RULE_DELETE, 3, NULL);
+    const bool hits_present =
+        studio_test_hit(s, RULE_NEXT_SOURCE, 0, NULL) &&
+        studio_test_hit(s, RULE_DECREASE, 0, NULL) &&
+        studio_test_hit(s, RULE_INCREASE, 0, NULL) &&
+        studio_test_hit(s, RULE_MOVE_DOWN, 0, NULL) &&
+        studio_test_hit(s, RULE_DELETE, 0, NULL) &&
+        studio_test_hit(s, RULE_NEXT_SOURCE, 1, NULL) &&
+        studio_test_hit(s, RULE_NEXT_TARGET, 1, NULL) &&
+        studio_test_hit(s, RULE_NEXT_AUDIO, 1, NULL) &&
+        studio_test_hit(s, RULE_MOVE_UP, 1, NULL) &&
+        studio_test_hit(s, RULE_MOVE_DOWN, 1, NULL) &&
+        studio_test_hit(s, RULE_DELETE, 1, NULL) &&
+        studio_test_hit(s, RULE_NEXT_SOURCE, 2, NULL) &&
+        studio_test_hit(s, RULE_NEXT_TARGET, 2, NULL) &&
+        studio_test_hit(s, RULE_MOVE_UP, 2, NULL) &&
+        studio_test_hit(s, RULE_MOVE_DOWN, 2, NULL) &&
+        studio_test_hit(s, RULE_DELETE, 2, NULL) &&
+        studio_test_hit(s, RULE_NEXT_SCENE, 3, NULL) &&
+        studio_test_hit(s, RULE_DECREASE, 3, NULL) &&
+        studio_test_hit(s, RULE_INCREASE, 3, NULL) &&
+        studio_test_hit(s, RULE_MOVE_UP, 3, NULL) &&
+        studio_test_hit(s, RULE_DELETE, 3, NULL) &&
+        studio_test_hit(s, RULE_ADD_COLLIDE_COLLECT, 0, NULL);
     if (!hits_present)
       return false;
     if (!capture_rules_png(s, shot_png))
@@ -347,6 +350,19 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
       return false;
     return studio_test_click(s, RULE_CLEAR, 0);
   case 25:
+    if (s->studio_rule_count != 0 || !rules_tab_ui_ok(s))
+      return false;
+    return studio_test_click(s, RULE_ADD_COLLIDE_COLLECT, 0);
+  case 26:
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 1 ||
+        s->studio_rules[0].trigger != SR_TRIG_COLLIDE ||
+        s->studio_rules[0].effect != SR_ACT_COLLECT ||
+        !studio_test_hit(s, RULE_NEXT_SOURCE, 0, NULL) ||
+        !studio_test_hit(s, RULE_NEXT_TARGET, 0, NULL) ||
+        !studio_test_hit(s, RULE_DELETE, 0, NULL))
+      return false;
+    return studio_test_click(s, RULE_CLEAR, 0);
+  case 27:
     if (s->studio_rule_count != 0 || !rules_tab_ui_ok(s))
       return false;
     puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "

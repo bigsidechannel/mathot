@@ -27,7 +27,7 @@ static void diagnose_rules(Studio *s) {
     const StudioRule *r = &s->studio_rules[i];
     char msg[128];
     if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_ADD_SCORE) {
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_COLLECT) {
       SDL_snprintf(msg, sizeof(msg), "Rule #%d · Invalid rule type", i + 1);
       push_diag(s, r->source_id, msg);
       continue;
@@ -266,9 +266,12 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       for (int k = 0; k < s->studio_rule_count; ++k) {
         s->studio_rules[k].elapsed_ns = 0;
         s->studio_rules[k].contact_latch = false;
+        s->studio_rules[k].consumed = false;
       }
       editor_diagnose_scene(s);
     } else {
+      for (int k = 0; k < s->studio_rule_count; ++k)
+        s->studio_rules[k].consumed = false;
       studio_anim_runtime_stop(s);
       studio_timeline_runtime_stop(s);
       studio_physics_runtime_stop(s);
@@ -501,7 +504,9 @@ void editor_add_contact_rule(Studio *s, StudioEffect effect) {
   char msg[160];
   SDL_snprintf(msg, sizeof(msg), "%s · on collide with %s: %s", source->name,
                target->name,
-               effect == SR_ACT_ADD_SCORE ? "+10 score" : "play audio");
+               effect == SR_ACT_ADD_SCORE ? "+10 score"
+               : effect == SR_ACT_COLLECT ? "collect target"
+                                          : "play audio");
   studio_status(s, msg);
 }
 

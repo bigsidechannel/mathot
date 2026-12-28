@@ -32,27 +32,29 @@ static MtRect flow_next(FlowRow *f, float bw) {
 
 static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
   const StudioTheme *th = studio_theme_current();
-  FlowRow flow = {.left = rx + 8.0f,
-                  .right = rx + rw - 8.0f,
-                  .x = rx + 8.0f,
+  FlowRow flow = {.left = rx + 6.0f,
+                  .right = rx + rw - 6.0f,
+                  .x = rx + 6.0f,
                   .y = ry + 6.0f,
                   .row_h = 22.0f,
-                  .gap_x = 4.0f,
+                  .gap_x = 3.0f,
                   .gap_y = 4.0f};
-  studio_ui_button(s, flow_next(&flow, 62.0f), RULE_ADD_MOVE, 0, -1, "+ Move",
+  studio_ui_button(s, flow_next(&flow, 54.0f), RULE_ADD_MOVE, 0, -1, "+ Move",
                    false);
-  studio_ui_button(s, flow_next(&flow, 88.0f), RULE_ADD_COLLIDE_AUDIO, 0, -1,
-                   "+ Hit Audio", false);
-  studio_ui_button(s, flow_next(&flow, 86.0f), RULE_ADD_COLLIDE_SCORE, 0, -1,
-                   "+ Hit Score", false);
-  studio_ui_button(s, flow_next(&flow, 74.0f), RULE_ADD_TIMER_SCENE, 0, -1,
+  studio_ui_button(s, flow_next(&flow, 58.0f), RULE_ADD_COLLIDE_AUDIO, 0, -1,
+                   "+ Audio", false);
+  studio_ui_button(s, flow_next(&flow, 58.0f), RULE_ADD_COLLIDE_SCORE, 0, -1,
+                   "+ Score", false);
+  studio_ui_button(s, flow_next(&flow, 68.0f), RULE_ADD_COLLIDE_COLLECT, 0, -1,
+                   "+ Collect", false);
+  studio_ui_button(s, flow_next(&flow, 68.0f), RULE_ADD_TIMER_SCENE, 0, -1,
                    "+ Restart", false);
-  studio_ui_button(s, flow_next(&flow, 48.0f), RULE_CLEAR, 0, -1, "Clear",
+  studio_ui_button(s, flow_next(&flow, 44.0f), RULE_CLEAR, 0, -1, "Clear",
                    false);
   if (!s->app.playing)
-    studio_ui_button(s, flow_next(&flow, 50.0f), RULE_UNDO, 0, -1, "Undo",
+    studio_ui_button(s, flow_next(&flow, 42.0f), RULE_UNDO, 0, -1, "Undo",
                      false);
-  studio_ui_button(s, flow_next(&flow, 52.0f), RULE_TRACE_TOGGLE, 0, -1,
+  studio_ui_button(s, flow_next(&flow, 46.0f), RULE_TRACE_TOGGLE, 0, -1,
                    "Trace", s->rule_trace_enabled);
 
   const float list_top = flow.y + flow.row_h + 6.0f;
@@ -74,14 +76,15 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
                      BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false);
   }
   static const char *const kTrigs[3] = {"Input", "Collide", "Timer"};
-  static const char *const kActs[4] = {"Move", "Audio", "Scene", "+10 Score"};
+  static const char *const kActs[5] = {"Move", "Audio", "Scene", "+10 Score",
+                                       "Collect"};
   for (int j = 0; j < visible && j + s->offset < count; ++j) {
     const int i = j + s->offset;
     const StudioRule *r = &s->studio_rules[i];
     const char *trigger = r->trigger >= 0 && r->trigger <= SR_TRIG_TIMER
                               ? kTrigs[r->trigger]
                               : "Invalid";
-    const char *action = r->effect >= 0 && r->effect <= SR_ACT_ADD_SCORE
+    const char *action = r->effect >= 0 && r->effect <= SR_ACT_COLLECT
                              ? kActs[r->effect]
                              : "Invalid";
     char num[12], detail[320], value[40] = "";
@@ -99,7 +102,7 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
         r->effect == SR_ACT_PLAY_AUDIO && (!wav || !wav->audio || wav->broken);
     const bool row_err = bad_src || bad_dst || bad_wav || r->trigger < 0 ||
                          r->trigger > SR_TRIG_TIMER || r->effect < 0 ||
-                         r->effect > SR_ACT_ADD_SCORE;
+                         r->effect > SR_ACT_COLLECT;
     if (row_err)
       s->non_color_error_drawn = true;
     const char *name = rule_node_name(s, r->source_id);

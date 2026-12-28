@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- [#166](https://github.com/bigsidechannel/mathot/issues/166) `Rules` sekmesine
+  temasta hedef nesneyi çalışma anında kaldıran `+ Collect` (`SR_ACT_COLLECT`)
+  eylemi eklendi. Toplama adım sonunda uygulanır, katı çarpışmayı kapatır ve
+  `restart` / `Stop` ile temiz geri yüklenir.
 - [#165](https://github.com/bigsidechannel/mathot/issues/165) Oyun paketi
   editörün `.autosave` kurtarma kopyasını artık içermez. Editörün dışa aktarma
   yolu ve `scripts/oyun-paketle.py` aynı kuralı uygular.

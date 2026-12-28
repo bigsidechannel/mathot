@@ -12,6 +12,22 @@ açma ve taşınan paketi çalıştırma sırasında ilk takılma noktasını ka
 kapatmadığı kısım gerçek katılımcı gözlemidir. Otomatik testler bunun
 yerine geçmez. Fiziksel Windows GPU ve hoparlör de ayrıca sınanmalı.
 
+## Temasta nesne toplama kuralı · 28 Aralık 2026
+
+[#166](https://github.com/bigsidechannel/mathot/issues/166) için `Rules`
+sekmesine temasta hedef nesneyi toplayan `+ Collect` (`SR_ACT_COLLECT`) eylemi
+eklendi. Aynı temastaki `+ Score` ve `+ Audio` kuralları kural sırasından
+bağımsız çalışır; hedef adım sonunda gizlenir, sonraki adımlarda tekrar temas
+tetiklemez ve katı çarpışması devre dışı kalır. `Timer` `restart` ve `Stop`
+sahneyi temiz geri yükler; geçici `consumed` alanı sahneyi kirletmez.
+Araç çubuğu düğmeleri (`+ Move`, `+ Audio`, `+ Score`, `+ Collect`,
+`+ Restart`, `Clear`, `Undo`, `Trace`) hem `1360x824` hem `960x660` boyutunda
+tek sırada, sıfır kırpma ve çakışmayla doğrulandı (`studyo-kurallar.py` 2 PNG
+görsel inceleme). Fedora 45, RTX 5070 Laptop, X11, tek işçi: `build-gpu`
+48/48 (`STUDIO_COLLECT_RULE_OK`), ASan/UBSan+LSan 70/70, `studyo-koruma.py`,
+`studyo-teslim.py`, `studyo-coklu-sahne.py` ve `studyo-zorder-hizala.py` (2/2
+referans görsel birebir eşleşme) geçti.
+
 ## Paketlerde editör durumu · 28 Aralık 2026
 
 [#165](https://github.com/bigsidechannel/mathot/issues/165) için editörde

@@ -68,3 +68,6 @@ kabulü, commit/push/CI ve kapanışı bizzat yönet. İşçileri eşzamanlı do
 çakışması yaratmayacak biçimde görevlendir, gerektiğinde seri bekle.
 [Ajan orkestrasyonunu](docs/AJAN_ORKESTRASYONU.md) ve
 [2D motor hedef kataloğunu](docs/2D_MOTOR_YOL_HARITASI.md) oku.
+- Mathot geliştirmesinde kapsam, mimari ve büyük hedef için onay bekleme. Büyük
+  hedefleri kendin seç, tek görev olarak bitir, doğrula, belgele ve teslim et.
+

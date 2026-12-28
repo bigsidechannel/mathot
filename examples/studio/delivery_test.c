@@ -14,6 +14,7 @@ static bool is_rule_hit_action(Action a) {
   case RULE_ADD_MOVE:
   case RULE_ADD_COLLIDE_AUDIO:
   case RULE_ADD_COLLIDE_SCORE:
+  case RULE_ADD_COLLIDE_COLLECT:
   case RULE_ADD_TIMER_SCENE:
   case RULE_CLEAR:
   case RULE_UNDO:
@@ -56,6 +57,7 @@ static bool rules_ui_hits_ok(const Studio *s) {
   return studio_test_hit(s, RULE_ADD_MOVE, 0, NULL) &&
          studio_test_hit(s, RULE_ADD_COLLIDE_AUDIO, 0, NULL) &&
          studio_test_hit(s, RULE_ADD_COLLIDE_SCORE, 0, NULL) &&
+         studio_test_hit(s, RULE_ADD_COLLIDE_COLLECT, 0, NULL) &&
          studio_test_hit(s, RULE_ADD_TIMER_SCENE, 0, NULL) &&
          studio_test_hit(s, RULE_CLEAR, 0, NULL) &&
          studio_test_hit(s, RULE_UNDO, 0, NULL) &&

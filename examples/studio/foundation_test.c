@@ -1781,6 +1781,137 @@ static bool check_pak_unpack_and_security(void) {
   return ok;
 }
 
+static bool check_collect_rule_sim(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init(&s->app, 960, 660) == MT_SUCCESS;
+  if (ok) {
+    s->app.scene.count = 0;
+    MtEditorNode hero = {
+        .id = 1,
+        .visible = true,
+        .transform = {.translation = {0.0f, 0.0f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(hero.name, "Hero", sizeof hero.name);
+    MtEditorNode coin = {
+        .id = 2,
+        .visible = true,
+        .transform = {.translation = {1.2f, 0.0f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(coin.name, "Coin", sizeof coin.name);
+    ok = mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS &&
+         mt_editor_scene_add(&s->app.scene, coin) == MT_SUCCESS;
+    s->app.selected = 0;
+    s->app.next_id = 3;
+  }
+  if (ok) {
+    StudioCollider *ch = studio_physics_bank_get_or_add(&s->physics_bank, 1,
+                                                        (MtVec2){0.8f, 0.8f});
+    StudioCollider *cc = studio_physics_bank_get_or_add(&s->physics_bank, 2,
+                                                        (MtVec2){0.8f, 0.8f});
+    ok = ch != NULL && cc != NULL;
+    if (ok) {
+      ch->body_type = STUDIO_BODY_DYNAMIC;
+      ch->gravity_scale = 0.0f;
+      ch->size = (MtVec2){0.8f, 0.8f};
+      cc->body_type = STUDIO_BODY_STATIC;
+      cc->is_trigger = false;
+      cc->size = (MtVec2){0.8f, 0.8f};
+    }
+  }
+  if (ok) {
+    /* 1. UI eylemiyle + Collect once, + Hit Score sonra: sira bagimsiz olmali.
+     */
+    editor_activate(s, (Hit){.action = RULE_ADD_COLLIDE_COLLECT, .index = 0});
+    editor_activate(s, (Hit){.action = RULE_ADD_COLLIDE_SCORE, .index = 0});
+    editor_activate(s, (Hit){.action = RULE_ADD_MOVE, .index = 0});
+    ok = s->studio_rule_count == 3 &&
+         s->studio_rules[0].trigger == SR_TRIG_COLLIDE &&
+         s->studio_rules[0].effect == SR_ACT_COLLECT &&
+         s->studio_rules[0].source_id == 1 &&
+         s->studio_rules[0].target_id == 2 &&
+         s->studio_rules[1].effect == SR_ACT_ADD_SCORE &&
+         s->studio_rules[2].effect == SR_ACT_MOVE;
+    if (ok) {
+      s->studio_rules[2].speed = 4.0f;
+      StudioRule restart = {.trigger = SR_TRIG_TIMER,
+                            .effect = SR_ACT_SWITCH_SCENE,
+                            .source_id = 1,
+                            .interval_ms = 500};
+      SDL_strlcpy(restart.payload, "restart", sizeof restart.payload);
+      s->studio_rules[s->studio_rule_count++] = restart;
+    }
+  }
+  if (ok) {
+    /* 2. .rules kaydi ve yeniden yukleme. */
+    const char *tmp_sc = "/tmp/mathot_collect_rule_test.mtscene";
+    const char *tmp_rl = "/tmp/mathot_collect_rule_test.mtscene.rules";
+    StudioRule loaded[STUDIO_RULES_MAX] = {0};
+    int count = 0;
+    ok = studio_rules_save(s->studio_rules, s->studio_rule_count, tmp_sc) &&
+         studio_rules_load(loaded, STUDIO_RULES_MAX, tmp_sc, &count) == 1 &&
+         count == 4 && loaded[0].trigger == SR_TRIG_COLLIDE &&
+         loaded[0].effect == SR_ACT_COLLECT && loaded[0].source_id == 1 &&
+         loaded[0].target_id == 2 && !loaded[0].consumed;
+    (void)SDL_RemovePath(tmp_rl);
+  }
+  if (ok) {
+    /* 3. Play: temas aninda hem puan artar hem Coin kaybolur ve engeli kalkar.
+     */
+    s->edit->saved_hash = studio_edit_hash(s);
+    s->rule_trace_enabled = true;
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    ok = s->app.playing;
+    bool collected = false;
+    for (int step = 0; ok && step < 20; ++step) {
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 0);
+      if (s->studio_rules[0].consumed) {
+        collected = true;
+        break;
+      }
+    }
+    bool trace_hit = false;
+    for (int i = 0; i < s->rule_trace_count; ++i)
+      if (SDL_strstr(s->rule_trace[i].text, "collect:Coin"))
+        trace_hit = true;
+    ok = ok && collected && trace_hit && s->app.preview_score == 10 &&
+         !s->app.preview.runtime.nodes[1].visible;
+    /* Toplanan kati Coin artik Hero'yu engellememeli ve tekrar puan vermemeli.
+     */
+    for (int step = 0; ok && step < 20; ++step)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 0);
+    ok = ok && s->app.preview.runtime.nodes[0].transform.translation.x > 1.3f &&
+         s->app.preview_score == 10;
+    /* 4. Restart zamanlayicisi Coin gorunurlugunu ve toplama durumunu sifirlar.
+     */
+    for (int step = 0; ok && step < 30 && s->rule_scene_switches == 0; ++step)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 0, 0);
+    ok = ok && s->rule_scene_switches == 1 &&
+         s->app.preview.runtime.nodes[1].visible &&
+         !s->studio_rules[0].consumed;
+    /* Yeniden toplanabilmeli. */
+    for (int step = 0; ok && step < 20 && !s->studio_rules[0].consumed; ++step)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 0);
+    ok = ok && s->studio_rules[0].consumed &&
+         !s->app.preview.runtime.nodes[1].visible && s->app.preview_score == 20;
+    /* 5. Stop: editör sahnesi temiz ve bozulmamis kalir. */
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    ok = ok && !s->app.playing && s->app.scene.nodes[1].visible &&
+         !s->studio_rules[0].consumed && !studio_dirty(s);
+  }
+  if (ok)
+    puts("STUDIO_COLLECT_RULE_OK score=20 restart=1 clean_stop=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -1799,7 +1930,8 @@ bool studio_foundation_test(void) {
          check_hot_reload() && check_asset_pipeline() &&
          check_live_debugger() && check_export_pak() &&
          check_live_systems_integration() && check_undo_and_play_restore() &&
-         check_c23_sdk_live_compile_reload() && check_pak_unpack_and_security();
+         check_c23_sdk_live_compile_reload() &&
+         check_pak_unpack_and_security() && check_collect_rule_sim();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

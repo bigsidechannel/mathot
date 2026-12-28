@@ -1168,6 +1168,16 @@ static MtEditorNode *sim_find_node_by_id(MtEditorScene *scene, uint64_t id) {
   return NULL;
 }
 
+/* Toplama kuralı bu çalıştırmada hedefi kaldırdıysa nesne etkileşime girmez. */
+static bool rule_target_removed(const Studio *s, uint64_t id) {
+  for (int i = 0; i < s->studio_rule_count; ++i)
+    if (s->studio_rules[i].consumed &&
+        s->studio_rules[i].effect == SR_ACT_COLLECT &&
+        s->studio_rules[i].target_id == id)
+      return true;
+  return false;
+}
+
 bool studio_resolve_scene_path(const Studio *s, const char *payload, char *out,
                                size_t cap) {
   if (!s || !s->has_project || !s->project_dir[0] || !payload || !payload[0] ||
@@ -1536,6 +1546,7 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   for (int k = 0; k < s->studio_rule_count; ++k) {
     s->studio_rules[k].elapsed_ns = 0;
     s->studio_rules[k].contact_latch = false;
+    s->studio_rules[k].consumed = false;
   }
   ++s->rule_scene_switches;
   SDL_strlcpy(s->switched_scene, payload, sizeof(s->switched_scene));
@@ -1563,15 +1574,19 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   ++s->rule_trace_step;
   int budget = 64;
   const float dt = (float)((double)step_ns * 1e-9);
+  /* Toplama kuralları adım sonunda uygulanır; aynı temastaki diğer kurallar
+   * sıradan bağımsız çalışır. */
+  int collect[STUDIO_RULES_MAX];
+  int collect_count = 0;
   for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
     StudioRule *r = &s->studio_rules[i];
     if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_ADD_SCORE)
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_COLLECT)
       continue;
     if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
       MtEditorNode *src =
           sim_find_node_by_id(&s->app.preview.runtime, r->source_id);
-      if (src && (dx != 0 || dy != 0)) {
+      if (src && (dx != 0 || dy != 0) && !rule_target_removed(s, src->id)) {
         const float spd = r->speed > 0.0f ? r->speed : 3.0f;
         const MtVec2 before = src->transform.translation;
         MtVec2 cur = before;
@@ -1602,6 +1617,8 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           sim_find_node_by_id(&s->app.preview.runtime, r->target_id);
       if (!src || !dst)
         continue;
+      if (r->effect == SR_ACT_COLLECT && r->consumed)
+        continue;
       const bool touching = studio_physics_nodes_overlap(s, src, dst);
       if (touching && !r->contact_latch) {
         r->contact_latch = true;
@@ -1627,6 +1644,9 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
                          (long long)prev, (long long)s->app.preview_score);
             push_rule_trace(s, i + 1, msg);
           }
+        } else if (r->effect == SR_ACT_COLLECT &&
+                   collect_count < STUDIO_RULES_MAX) {
+          collect[collect_count++] = i;
         }
       } else if (!touching) {
         r->contact_latch = false;
@@ -1651,9 +1671,15 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
             }
             for (size_t k = 0;
                  k < s->app.preview.runtime.count && k < s->app.scene.count;
-                 ++k)
+                 ++k) {
               s->app.preview.runtime.nodes[k].transform =
                   s->app.scene.nodes[k].transform;
+              s->app.preview.runtime.nodes[k].visible =
+                  s->app.scene.nodes[k].visible;
+            }
+            for (int k = 0; k < s->studio_rule_count; ++k)
+              s->studio_rules[k].consumed = false;
+            collect_count = 0;
             studio_anim_runtime_reset(s);
             studio_timeline_runtime_start(s);
           } else if (switch_runtime_scene(s, r->payload)) {
@@ -1674,6 +1700,21 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
             push_rule_trace(s, i + 1, msg);
           }
         }
+      }
+    }
+  }
+  for (int k = 0; k < collect_count; ++k) {
+    const int idx = collect[k];
+    StudioRule *r = &s->studio_rules[idx];
+    r->consumed = true;
+    MtEditorNode *dst =
+        sim_find_node_by_id(&s->app.preview.runtime, r->target_id);
+    if (dst) {
+      dst->visible = false;
+      if (s->rule_trace_enabled) {
+        char msg[64];
+        SDL_snprintf(msg, sizeof(msg), "#%d collect:%s", idx + 1, dst->name);
+        push_rule_trace(s, idx + 1, msg);
       }
     }
   }
@@ -1980,6 +2021,8 @@ bool studio_physics_nodes_overlap(const Studio *s, const MtEditorNode *a,
                                   const MtEditorNode *b) {
   if (!s || !a || !b)
     return false;
+  if (rule_target_removed(s, a->id) || rule_target_removed(s, b->id))
+    return false;
   const StudioCollider *ca =
       studio_physics_bank_find_const(&s->physics_bank, a->id);
   const StudioCollider *cb =
@@ -2121,7 +2164,7 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
       continue;
     MtEditorNode *n = sim_find_node_by_id(scene, c->node_id);
     StudioPhysicsRuntime *rt = physics_rt_find(s, c->node_id);
-    if (!n || !rt)
+    if (!n || !rt || rule_target_removed(s, n->id))
       continue;
     if (rt->grounded)
       rt->coyote_timer = 0.12f;
@@ -2159,7 +2202,7 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
     if (ca->shape == STUDIO_COLLIDER_NONE || ca->is_trigger)
       continue;
     MtEditorNode *na = sim_find_node_by_id(scene, ca->node_id);
-    if (!na)
+    if (!na || rule_target_removed(s, na->id))
       continue;
     for (int j = i + 1; j < s->physics_bank.count; ++j) {
       const StudioCollider *cb = &s->physics_bank.items[j];
@@ -2171,7 +2214,7 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
       if (!layers_match(ca, cb))
         continue;
       MtEditorNode *nb = sim_find_node_by_id(scene, cb->node_id);
-      if (!nb)
+      if (!nb || rule_target_removed(s, nb->id))
         continue;
       MtHit2 hit = {0};
       if (!collide_pair(na, ca, nb, cb, &hit) || hit.depth <= 0.0f)
