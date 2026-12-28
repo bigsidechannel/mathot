@@ -1535,3 +1535,13 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - Dinamik gövdeler sarı hız vektörü oku, katı ve tetikleyici temaslar ise
   `+` işaretiyle birlikte 18 px normal oku çizer; durdurulduğunda temas
   listesi sıfırlanır.
+
+## Zaman çizelgesi olay işaretçileri ve `mathot-player` eşliği (D3.1)
+
+- `Timeline` görünümündeki `+ Evt` düğmesi oynatma başlığına olay
+  işaretçisi ekler (yakınında işaretçi varsa kaldırır); işaretçiler zaman
+  cetvelinde vurgulanır.
+- Olay işaretçileri `.timeline` (`event|<ms>|<ad>|<veri>`) dosyasına
+  kaydedilir, eski olay içermeyen dosyalarla uyumludur ve hem editörde
+  hem `mathot-player` içinde sabit ve değişken kare süreleriyle birebir
+  milisaniyede tetiklenir.

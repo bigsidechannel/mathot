@@ -154,6 +154,7 @@ bool editor_initial_scene(Studio *s) {
   studio_anim_bank_clear(&s->anim_bank);
   studio_physics_bank_clear(&s->physics_bank);
   studio_timeline_bank_clear(&s->timeline_bank);
+  SDL_memset(&s->anim_events, 0, sizeof(s->anim_events));
   studio_lighting_clear(&s->lighting);
   studio_input_map_defaults(&s->input_map);
   studio_game_ui_clear(&s->game_ui);
@@ -252,6 +253,7 @@ typedef struct {
   StudioAnimBank anim;
   StudioPhysicsBank phys;
   StudioTimelineBank tl;
+  StudioAnimEventTrack anim_events;
   StudioLightingState light;
   StudioInputMap input_map;
   StudioGameUiBank game_ui;
@@ -283,6 +285,7 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_anim_bank_move(&s->anim_bank, &banks->anim);
     studio_physics_bank_move(&s->physics_bank, &banks->phys);
     studio_timeline_bank_move(&s->timeline_bank, &banks->tl);
+    s->anim_events = banks->anim_events;
     studio_lighting_move(&s->lighting, &banks->light);
     studio_input_map_move(&s->input_map, &banks->input_map);
     studio_game_ui_move(&s->game_ui, &banks->game_ui);
@@ -298,6 +301,7 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_anim_bank_clear(&s->anim_bank);
     studio_physics_bank_clear(&s->physics_bank);
     studio_timeline_bank_clear(&s->timeline_bank);
+    SDL_memset(&s->anim_events, 0, sizeof(s->anim_events));
     studio_lighting_clear(&s->lighting);
     studio_input_map_defaults(&s->input_map);
     studio_game_ui_clear(&s->game_ui);
@@ -343,7 +347,7 @@ static bool load_settings(Studio *s, const char *path,
     studio_status(s, "Failed to read physics file. Existing work kept.");
     return false;
   }
-  if (studio_timeline_bank_load(&banks->tl, path) < 0) {
+  if (studio_timeline_load_full(&banks->tl, &banks->anim_events, path) < 0) {
     studio_status(s, "Failed to read timeline file. Existing work kept.");
     return false;
   }

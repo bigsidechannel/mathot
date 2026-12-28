@@ -498,6 +498,8 @@ static void timeline_browser(Studio *s, float rx, float ry, float rw,
                       false, !editable || dur_ms >= 30000U, BTN_DEFAULT);
   studio_ui_ui_button(s, flow_next(&flow, 40.0f), TL_SNAP, 0, -1, "Snap",
                       !s->tl_snap_off, false, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 44.0f), TL_ADD_EVENT, 0, -1, "+ Evt",
+                      false, !editable, BTN_DEFAULT);
 
   char tc[64];
   if (sel_node)
@@ -616,6 +618,18 @@ static void timeline_browser(Studio *s, float rx, float ry, float rw,
                     th->text_muted,
                     "Select an object to edit its keyframe timeline.",
                     fmaxf(80.0f, track_w - 20.0f));
+  }
+
+  /* Zaman çizelgesi olay işaretçileri. */
+  for (int e = 0; e < s->anim_events.count; ++e) {
+    const StudioAnimEvent *ev = &s->anim_events.items[e];
+    if (ev->time_ms > dur_ms)
+      continue;
+    const float ex = track_x + 4.0f +
+                     ((float)ev->time_ms / (float)dur_ms) * (track_w - 8.0f);
+    studio_ui_rounded_box_alpha(
+        s, studio_ui_area(ex - 2.5f, grid_y + 2.0f, 5.0f, 9.0f), 1.0f, th->play,
+        0.95f);
   }
 
   /* Oynatma başlığı (playhead) çizgisi ve üst şapkası. */

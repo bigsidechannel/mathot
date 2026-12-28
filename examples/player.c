@@ -121,7 +121,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     studio_reload_assets(&s);
     if (studio_anim_bank_load(&s.timeline, &s.anim_bank, scene_file) < 0 ||
         studio_physics_bank_load(&s.physics_bank, scene_file) < 0 ||
-        studio_timeline_bank_load(&s.timeline_bank, scene_file) < 0 ||
+        studio_timeline_load_full(&s.timeline_bank, &s.anim_events,
+                                  scene_file) < 0 ||
         studio_lighting_load(&s.lighting, scene_file) < 0 ||
         studio_input_map_load(&s.input_map, scene_file) < 0 ||
         studio_game_ui_load(&s.game_ui, scene_file) < 0 ||

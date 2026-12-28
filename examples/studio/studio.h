@@ -596,6 +596,7 @@ typedef enum {
   TL_SELECT_TRACK,
   TL_RULER,
   TL_KEY_HIT,
+  TL_ADD_EVENT,
   FX_VIEW_MODE,
   LIGHT_TOGGLE,
   LIGHT_SHADOWS,
@@ -734,6 +735,7 @@ typedef struct {
   StudioTimerBank timer_bank;
   StudioPhysicsBank physics_bank;
   StudioTimelineBank timeline_bank;
+  StudioAnimEventTrack anim_events;
   RuleSnap rules;
   MtCamera2 edit_camera;
 } StudioSysSnap;
@@ -760,6 +762,7 @@ struct StudioEditData {
   StudioAnimBank play_backup_anim_bank;
   StudioPhysicsBank play_backup_physics_bank;
   StudioTimelineBank play_backup_timeline_bank;
+  StudioAnimEventTrack play_backup_anim_events;
   StudioLightingState play_backup_lighting;
   StudioSysSnap play_backup_sys;
   bool play_backup_valid;
@@ -1200,9 +1203,19 @@ void studio_timeline_apply_node(const StudioNodeTimeline *nt, uint32_t time_ms,
  */
 bool studio_timeline_bank_save(const StudioTimelineBank *bank,
                                const char *scene_path);
+/** @brief Zaman çizelgesi ve olay işaretlerini `<sahne>.timeline` dosyasına
+ * atomik yazar. */
+bool studio_timeline_save_full(const StudioTimelineBank *bank,
+                               const StudioAnimEventTrack *events,
+                               const char *scene_path);
 /** @brief `<sahne>.timeline` dosyasını doğrular ve yükler (0 yok, 1 yüklendi,
  * -1 hata). */
 int studio_timeline_bank_load(StudioTimelineBank *bank, const char *scene_path);
+/** @brief `<sahne>.timeline` dosyasından klipleri ve olay işaretlerini yükler
+ * (0 yok, 1 yüklendi, -1 hata). */
+int studio_timeline_load_full(StudioTimelineBank *bank,
+                              StudioAnimEventTrack *events,
+                              const char *scene_path);
 /** @brief Oynatma önizlemesi veya oyuncu için zaman çizelgesi durumunu
  * başlatır. */
 void studio_timeline_runtime_start(Studio *s);

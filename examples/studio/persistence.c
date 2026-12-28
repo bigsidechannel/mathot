@@ -81,6 +81,12 @@ uint64_t studio_edit_hash(const Studio *s) {
         h = hash_bytes(h, &tr->keys[k], sizeof(tr->keys[k]));
     }
   }
+  h = hash_bytes(h, &s->anim_events.count, sizeof(s->anim_events.count));
+  if (s->anim_events.count > 0) {
+    const int ec = s->anim_events.count <= 32 ? s->anim_events.count : 32;
+    h = hash_bytes(h, s->anim_events.items,
+                   (size_t)ec * sizeof(s->anim_events.items[0]));
+  }
   h = hash_bytes(h, &s->fx.particle_life_ms, sizeof(s->fx.particle_life_ms));
   h = hash_bytes(h, &s->lighting.enabled, sizeof(s->lighting.enabled));
   h = hash_bytes(h, &s->lighting.ambient, sizeof(s->lighting.ambient));
@@ -437,7 +443,9 @@ bool studio_physics_bank_save(const StudioPhysicsBank *bank,
   return finish_side(&out, write_physics_bank_fp(bank, out.fp));
 }
 
-static bool write_timeline_bank_fp(const StudioTimelineBank *bank, FILE *fp) {
+static bool write_timeline_full_fp(const StudioTimelineBank *bank,
+                                   const StudioAnimEventTrack *events,
+                                   FILE *fp) {
   if (!bank || !fp)
     return false;
   if (fprintf(fp, "mathot-timeline-v1\nitems=%d\n", bank->count) < 0)
@@ -457,15 +465,30 @@ static bool write_timeline_bank_fp(const StudioTimelineBank *bank, FILE *fp) {
       }
     }
   }
+  if (events) {
+    const int ec = SDL_clamp(events->count, 0, 32);
+    for (int e = 0; e < ec; ++e) {
+      const StudioAnimEvent *ev = &events->items[e];
+      if (fprintf(fp, "event|%u|%s|%s\n", (unsigned)ev->time_ms, ev->event_name,
+                  ev->payload[0] ? ev->payload : "-") < 0)
+        return false;
+    }
+  }
   return true;
 }
 
-bool studio_timeline_bank_save(const StudioTimelineBank *bank,
+bool studio_timeline_save_full(const StudioTimelineBank *bank,
+                               const StudioAnimEventTrack *events,
                                const char *scene_path) {
   SideWriter out = {0};
   if (!bank || !begin_side(&out, scene_path, ".timeline"))
     return false;
-  return finish_side(&out, write_timeline_bank_fp(bank, out.fp));
+  return finish_side(&out, write_timeline_full_fp(bank, events, out.fp));
+}
+
+bool studio_timeline_bank_save(const StudioTimelineBank *bank,
+                               const char *scene_path) {
+  return studio_timeline_save_full(bank, NULL, scene_path);
 }
 
 static bool write_lighting_fp(const StudioLightingState *st, FILE *fp) {
@@ -681,7 +704,8 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     if (SDL_snprintf(timeline_path, sizeof(timeline_path), "%s.timeline",
                      scene_path) >= (int)sizeof(timeline_path))
       return STUDIO_SAVE_FAILED;
-    if (s->timeline_bank.count > 0 || SDL_GetPathInfo(timeline_path, NULL)) {
+    if (s->timeline_bank.count > 0 || s->anim_events.count > 0 ||
+        SDL_GetPathInfo(timeline_path, NULL)) {
       SDL_strlcpy(dst[file_count], timeline_path, sizeof(dst[file_count]));
       kind[file_count++] = 8;
     }
@@ -786,7 +810,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     else if (kind[i] == 7)
       written = write_physics_bank_fp(&s->physics_bank, fp);
     else if (kind[i] == 8)
-      written = write_timeline_bank_fp(&s->timeline_bank, fp);
+      written = write_timeline_full_fp(&s->timeline_bank, &s->anim_events, fp);
     else if (kind[i] == 9)
       written = write_lighting_fp(&s->lighting, fp);
     else if (kind[i] == 10)

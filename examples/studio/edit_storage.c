@@ -122,6 +122,12 @@ uint64_t studio_systems_combined_hash(const Studio *s) {
   h = es_fnv(h, &s->physics_bank.count, sizeof(s->physics_bank.count));
   for (int i = 0; i < s->physics_bank.count; ++i)
     h = es_fnv(h, &s->physics_bank.items[i], sizeof(s->physics_bank.items[i]));
+  h = es_fnv(h, &s->anim_events.count, sizeof(s->anim_events.count));
+  if (s->anim_events.count > 0) {
+    const int ec = SDL_clamp(s->anim_events.count, 0, 32);
+    h = es_fnv(h, s->anim_events.items,
+               (size_t)ec * sizeof(s->anim_events.items[0]));
+  }
   h = es_fnv(h, &s->timeline_bank.count, sizeof(s->timeline_bank.count));
   for (int i = 0; i < s->timeline_bank.count; ++i) {
     const StudioNodeTimeline *nt = &s->timeline_bank.items[i];
@@ -161,6 +167,7 @@ static bool sys_snap_capture(const Studio *s, StudioSysSnap *snap) {
   snap->hash = studio_systems_combined_hash(s);
   snap->camera2d = s->camera2d;
   snap->timer_bank = s->timer_bank;
+  snap->anim_events = s->anim_events;
   snap->edit_camera = s->app.camera;
   snap->rules.count = s->studio_rule_count;
   if (s->studio_rule_count > 0)
@@ -189,6 +196,7 @@ static void sys_snap_restore(Studio *s, const StudioSysSnap *snap,
   (void)studio_particles_copy(&s->particle_bank, &snap->particle_bank);
   (void)studio_fsm_copy(&s->fsm_bank, &snap->fsm_bank);
   s->timer_bank = snap->timer_bank;
+  s->anim_events = snap->anim_events;
   (void)studio_physics_bank_copy(&s->physics_bank, &snap->physics_bank);
   (void)studio_timeline_bank_copy(&s->timeline_bank, &snap->timeline_bank);
   s->studio_rule_count = snap->rules.count;
@@ -291,6 +299,7 @@ static void backup_edit_scene(Studio *s) {
                                  &s->physics_bank);
   (void)studio_timeline_bank_copy(&s->edit->play_backup_timeline_bank,
                                   &s->timeline_bank);
+  s->edit->play_backup_anim_events = s->anim_events;
   (void)studio_lighting_copy(&s->edit->play_backup_lighting, &s->lighting);
 }
 

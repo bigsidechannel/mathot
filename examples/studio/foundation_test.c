@@ -2461,6 +2461,144 @@ static bool check_physics_debug_draw_d23(void) {
   return ok;
 }
 
+static bool setup_timeline_parity_studio(Studio *s) {
+  if (!studio_edit_init(s))
+    return false;
+  s->app.playing = true;
+  s->app.preview.mode = MT_PREVIEW_PLAYING;
+  s->app.preview.runtime.nodes =
+      calloc(1, sizeof *s->app.preview.runtime.nodes);
+  if (!s->app.preview.runtime.nodes)
+    return false;
+  s->app.preview.runtime.count = s->app.preview.runtime.capacity = 1;
+  s->app.preview.runtime.nodes[0].id = 1;
+  StudioNodeTimeline *nt =
+      studio_timeline_bank_get_or_add(&s->timeline_bank, 1);
+  if (!nt)
+    return false;
+  nt->duration_ms = 1000U;
+  nt->loop = true;
+  const bool k_ok =
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 0U, 0.0f,
+                                    STUDIO_EASE_LINEAR) >= 0 &&
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 1000U,
+                                    10.0f, STUDIO_EASE_LINEAR) >= 0 &&
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_ROT], 0U, 0.0f,
+                                    STUDIO_EASE_EASE_IN_OUT) >= 0 &&
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_ROT], 1000U, 1.5f,
+                                    STUDIO_EASE_EASE_IN_OUT) >= 0;
+  const bool e_ok =
+      studio_anim_events_add(&s->anim_events, 250U, "Hit", "p1") &&
+      studio_anim_events_add(&s->anim_events, 750U, "Step", "");
+  const bool f_ok =
+      studio_fsm_get_or_add(&s->fsm_bank, 1U, "Idle") >= 0 &&
+      studio_fsm_add_transition(&s->fsm_bank, 1U, "Idle", "Hit", "Attack") &&
+      studio_fsm_add_transition(&s->fsm_bank, 1U, "Attack", "Step", "Run") &&
+      studio_fsm_add_transition(&s->fsm_bank, 1U, "Run", "Hit", "Attack");
+  if (!(k_ok && e_ok && f_ok))
+    return false;
+  studio_timeline_runtime_start(s);
+  return true;
+}
+
+static void free_timeline_parity_studio(Studio *s) {
+  studio_timeline_runtime_stop(s);
+  studio_timeline_runtime_free(s);
+  studio_timeline_bank_free(&s->timeline_bank);
+  studio_fsm_free(&s->fsm_bank);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  s->app.playing = false;
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+}
+
+static bool check_timeline_events_parity_d31(void) {
+  Studio *fixed_s = calloc(1, sizeof *fixed_s);
+  Studio *paced_s = calloc(1, sizeof *paced_s);
+  if (!fixed_s || !paced_s) {
+    free(fixed_s);
+    free(paced_s);
+    return false;
+  }
+  bool ok = setup_timeline_parity_studio(fixed_s) &&
+            setup_timeline_parity_studio(paced_s);
+
+  /* 1. Kayit / geri yukleme + eski event'siz dosya geriye uyumlulugu. */
+  const char *tmp_scene = "mathot_timeline_d31_tmp.mtscene";
+  const char *tmp_tl = "mathot_timeline_d31_tmp.mtscene.timeline";
+  ok = ok && studio_timeline_save_full(&fixed_s->timeline_bank,
+                                       &fixed_s->anim_events, tmp_scene);
+  StudioTimelineBank loaded_tl = {0};
+  StudioAnimEventTrack loaded_ev = {0};
+  ok = ok &&
+       studio_timeline_load_full(&loaded_tl, &loaded_ev, tmp_scene) == 1 &&
+       loaded_tl.count == 1 && loaded_ev.count == 2 &&
+       loaded_ev.items[0].time_ms == 250U &&
+       SDL_strcmp(loaded_ev.items[0].event_name, "Hit") == 0 &&
+       SDL_strcmp(loaded_ev.items[0].payload, "p1") == 0 &&
+       loaded_ev.items[1].time_ms == 750U &&
+       SDL_strcmp(loaded_ev.items[1].event_name, "Step") == 0 &&
+       loaded_ev.items[1].payload[0] == '\0';
+  studio_timeline_bank_free(&loaded_tl);
+
+  FILE *leg = fopen(tmp_tl, "w");
+  if (leg) {
+    fputs("mathot-timeline-v1\nitems=1\nnode|1|1000|1\nkey|0|0|0.0|0\n", leg);
+    fclose(leg);
+    StudioTimelineBank leg_tl = {0};
+    StudioAnimEventTrack leg_ev = {.count = 5};
+    ok = ok && studio_timeline_load_full(&leg_tl, &leg_ev, tmp_scene) == 1 &&
+         leg_tl.count == 1 && leg_ev.count == 0;
+    studio_timeline_bank_free(&leg_tl);
+  } else {
+    ok = false;
+  }
+  remove(tmp_tl);
+
+  /* 2. Sabit 78 tick vs degisken kare sureleriyle 52 kare = birebir 78 tick. */
+  if (ok) {
+    bool saw_attack_1 = false;
+    bool saw_run = false;
+    bool saw_attack_2 = false;
+    for (int t = 0; t < 78; ++t) {
+      studio_timeline_runtime_step(fixed_s, STUDIO_TICK_NS);
+      const char *st = studio_fsm_state(&fixed_s->fsm_bank, 1U);
+      if (st && SDL_strcmp(st, "Attack") == 0 && !saw_run)
+        saw_attack_1 = true;
+      if (st && SDL_strcmp(st, "Run") == 0 && saw_attack_1)
+        saw_run = true;
+      if (st && SDL_strcmp(st, "Attack") == 0 && saw_run)
+        saw_attack_2 = true;
+    }
+    for (int f = 0; f < 52; ++f) {
+      ok = ok &&
+           studio_project_advance(paced_s, studio_test_frame_duration(f), 0, 0);
+    }
+    const MtEditorNode *fn = &fixed_s->app.preview.runtime.nodes[0];
+    const MtEditorNode *pn = &paced_s->app.preview.runtime.nodes[0];
+    const char *fs = studio_fsm_state(&fixed_s->fsm_bank, 1U);
+    const char *ps = studio_fsm_state(&paced_s->fsm_bank, 1U);
+    ok = ok && saw_attack_1 && saw_run && saw_attack_2 && fs && ps &&
+         SDL_strcmp(fs, "Attack") == 0 && SDL_strcmp(ps, "Attack") == 0 &&
+         fixed_s->tl_playhead_ms == paced_s->tl_playhead_ms &&
+         fabsf(fn->transform.translation.x - pn->transform.translation.x) <
+             1e-5f &&
+         fabsf(fn->transform.radians - pn->transform.radians) < 1e-5f;
+  }
+
+  free_timeline_parity_studio(fixed_s);
+  free_timeline_parity_studio(paced_s);
+  if (ok)
+    puts("STUDIO_TIMELINE_D31_OK save_reload=1 legacy_ok=1 ms_parity=1 "
+         "events_wrap=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2483,7 +2621,7 @@ bool studio_foundation_test(void) {
          check_pak_unpack_and_security() && check_collect_rule_sim() &&
          check_atlas_slicer_76() && check_particles_camera_d14() &&
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
-         check_physics_debug_draw_d23();
+         check_physics_debug_draw_d23() && check_timeline_events_parity_d31();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

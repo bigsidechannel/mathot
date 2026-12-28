@@ -705,6 +705,8 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Decrease collider friction by 0.10";
   case PHYSICS_FRIC_INC:
     return "Increase collider friction by 0.10";
+  case TL_ADD_EVENT:
+    return "Add or remove timeline event marker at playhead";
   case ASSET:
     return s->media[h.index].broken  ? "Broken asset file"
            : s->media[h.index].audio ? "Click to preview audio"

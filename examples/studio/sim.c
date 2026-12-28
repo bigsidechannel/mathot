@@ -1529,8 +1529,12 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   if (studio_physics_bank_load(&s->physics_bank, target) < 0)
     studio_physics_bank_clear(&s->physics_bank);
   studio_timeline_bank_clear(&s->timeline_bank);
-  if (studio_timeline_bank_load(&s->timeline_bank, target) < 0)
+  SDL_memset(&s->anim_events, 0, sizeof(s->anim_events));
+  if (studio_timeline_load_full(&s->timeline_bank, &s->anim_events, target) <
+      0) {
     studio_timeline_bank_clear(&s->timeline_bank);
+    SDL_memset(&s->anim_events, 0, sizeof(s->anim_events));
+  }
   studio_lighting_clear(&s->lighting);
   if (studio_lighting_load(&s->lighting, target) < 0)
     studio_lighting_clear(&s->lighting);
@@ -2598,28 +2602,6 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     }
   }
 
-  /* Stage 16: Animation event markers. */
-  if (s->anim_events.count > 0 && s->timeline_bank.count > 0) {
-    const StudioNodeTimeline *nt = &s->timeline_bank.items[0];
-    const uint32_t dur_ms = SDL_max(100U, nt->duration_ms);
-    const uint32_t curr_ms =
-        nt->loop ? (s->tl_playhead_ms % dur_ms)
-                 : (s->tl_playhead_ms > dur_ms ? dur_ms : s->tl_playhead_ms);
-    const bool looped = nt->loop && curr_ms < s->last_anim_ms;
-    int fired[16];
-    const int nfired = studio_anim_events_collect(
-        &s->anim_events, s->last_anim_ms, curr_ms, looped, dur_ms, fired, 16);
-    for (int i = 0; i < nfired; ++i) {
-      const StudioAnimEvent *ev = &s->anim_events.items[fired[i]];
-      (void)studio_play_spatial_cue(s, ev->event_name, s->app.camera.position,
-                                    false);
-      for (int f = 0; f < s->fsm_bank.count; ++f)
-        (void)studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
-                                 ev->event_name);
-    }
-    s->last_anim_ms = curr_ms;
-  }
-
   /* Stage 16: 2D skeleton forward kinematics solve. */
   if (s->skeleton.count > 0 && s->app.preview.runtime.count > 0) {
     const MtEditorNode *root =
@@ -3006,7 +2988,8 @@ void studio_timeline_apply_node(const StudioNodeTimeline *nt, uint32_t time_ms,
     node->visible = v >= 0.5f;
 }
 
-int studio_timeline_bank_load(StudioTimelineBank *bank,
+int studio_timeline_load_full(StudioTimelineBank *bank,
+                              StudioAnimEventTrack *events,
                               const char *scene_path) {
   if (!bank || !scene_path || !scene_path[0])
     return -1;
@@ -3025,6 +3008,7 @@ int studio_timeline_bank_load(StudioTimelineBank *bank,
     return -1;
   }
   StudioTimelineBank loaded = {0};
+  StudioAnimEventTrack loaded_events = {0};
   int expected_items = -1;
   StudioNodeTimeline *cur = NULL;
   bool ok = true;
@@ -3081,6 +3065,32 @@ int studio_timeline_bank_load(StudioTimelineBank *bank,
         ok = false;
         break;
       }
+    } else if (SDL_strncmp(line, "event|", 6) == 0) {
+      const char *p1 = line + 6;
+      const char *bar1 = strchr(p1, '|');
+      const char *bar2 = bar1 ? strchr(bar1 + 1, '|') : NULL;
+      if (!bar1 || !bar2) {
+        ok = false;
+        break;
+      }
+      char *endp = NULL;
+      const unsigned long t_ms = SDL_strtoul(p1, &endp, 10);
+      const size_t nlen = (size_t)(bar2 - (bar1 + 1));
+      const char *pay = bar2 + 1;
+      if (endp != bar1 || t_ms > 60000UL || nlen == 0 || nlen >= 32 ||
+          SDL_strlen(pay) >= 64) {
+        ok = false;
+        break;
+      }
+      char ev_name[32];
+      SDL_memcpy(ev_name, bar1 + 1, nlen);
+      ev_name[nlen] = '\0';
+      const char *ev_pay = SDL_strcmp(pay, "-") == 0 ? "" : pay;
+      if (!studio_anim_events_add(&loaded_events, (uint32_t)t_ms, ev_name,
+                                  ev_pay)) {
+        ok = false;
+        break;
+      }
     } else {
       ok = false;
       break;
@@ -3092,7 +3102,14 @@ int studio_timeline_bank_load(StudioTimelineBank *bank,
     return -1;
   }
   studio_timeline_bank_move(bank, &loaded);
+  if (events)
+    *events = loaded_events;
   return 1;
+}
+
+int studio_timeline_bank_load(StudioTimelineBank *bank,
+                              const char *scene_path) {
+  return studio_timeline_load_full(bank, NULL, scene_path);
 }
 
 void studio_timeline_runtime_free(Studio *s) {
@@ -3114,6 +3131,8 @@ void studio_timeline_runtime_start(Studio *s) {
   if (!s)
     return;
   s->timeline_runtime_count = 0;
+  s->last_anim_ms = 0;
+  s->tl_playhead_ms = 0;
   if (s->timeline_bank.count <= 0)
     return;
   if (s->timeline_bank.count > s->timeline_runtime_capacity) {
@@ -3131,7 +3150,7 @@ void studio_timeline_runtime_start(Studio *s) {
     for (int p = 0; p < STUDIO_PROP_COUNT; ++p)
       if (nt->tracks[p].count > 0)
         has_keys = true;
-    if (!has_keys)
+    if (!has_keys && !(i == 0 && s->anim_events.count > 0))
       continue;
     s->timeline_runtime[s->timeline_runtime_count++] =
         (StudioTimelineRuntime){.node_id = nt->node_id,
@@ -3158,18 +3177,41 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
         rt->item_index >= s->timeline_bank.count)
       continue;
     const StudioNodeTimeline *nt = &s->timeline_bank.items[rt->item_index];
-    const uint64_t dur_ns =
-        (uint64_t)SDL_max(100U, nt->duration_ms) * UINT64_C(1000000);
+    const uint32_t dur_ms = SDL_max(100U, nt->duration_ms);
+    const uint64_t dur_ns = (uint64_t)dur_ms * UINT64_C(1000000);
+    const bool was_finished = rt->finished;
+    const uint32_t prev_ms = (uint32_t)(rt->elapsed_ns / UINT64_C(1000000));
+    bool wrapped = false;
     if (!rt->finished) {
       rt->elapsed_ns += step_ns;
       if (nt->loop) {
-        rt->elapsed_ns %= dur_ns;
+        if (rt->elapsed_ns >= dur_ns) {
+          wrapped = true;
+          rt->elapsed_ns %= dur_ns;
+        }
       } else if (rt->elapsed_ns >= dur_ns) {
         rt->elapsed_ns = dur_ns;
         rt->finished = true;
       }
     }
     const uint32_t time_ms = (uint32_t)(rt->elapsed_ns / UINT64_C(1000000));
+    if (i == 0) {
+      s->tl_playhead_ms = time_ms;
+      if (!was_finished && s->anim_events.count > 0) {
+        int fired[16];
+        const int nfired = studio_anim_events_collect(
+            &s->anim_events, prev_ms, time_ms, wrapped, dur_ms, fired, 16);
+        for (int e = 0; e < nfired; ++e) {
+          const StudioAnimEvent *ev = &s->anim_events.items[fired[e]];
+          (void)studio_play_spatial_cue(s, ev->event_name,
+                                        s->app.camera.position, false);
+          for (int f = 0; f < s->fsm_bank.count; ++f)
+            (void)studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
+                                     ev->event_name);
+        }
+      }
+      s->last_anim_ms = time_ms;
+    }
     for (size_t k = 0; k < scene->count; ++k) {
       if (scene->nodes[k].id == nt->node_id) {
         studio_timeline_apply_node(nt, time_ms, &scene->nodes[k]);

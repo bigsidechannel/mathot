@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- **Zaman çizelgesi olay işaretçileri ve milisaniye eşliği (Dalga 3 · D3.1):**
+  `Timeline` araç çubuğuna `+ Evt` eklendi; `anim_events` `.timeline`
+  dosyasına (`event|...`) atomik kaydedilir, Undo/Play yedeğine dahildir
+  ve `studio_timeline_runtime_step` içinde oynatıcıyla birebir ms
+  hassasiyetinde tetiklenir.
 - **Play kipinde canlı fizik hata çizimi (Dalga 2 · D2.3):**
   Oynatma sırasında `Colliders` katmanı rol renkleri (Static yeşil,
   Dynamic camgöbeği/çarpışmada turuncu, Kinematic mor, Trigger altın),

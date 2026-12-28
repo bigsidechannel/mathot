@@ -1406,6 +1406,45 @@ void editor_activate(Studio *s, Hit h) {
     studio_status(s, !s->tl_snap_off ? "Timeline 50ms snap enabled."
                                      : "Timeline snap disabled.");
     break;
+  case TL_ADD_EVENT:
+    if (!a->playing) {
+      int hit_idx = -1;
+      for (int e = 0; e < s->anim_events.count; ++e) {
+        const uint32_t dt_ms =
+            s->anim_events.items[e].time_ms > s->tl_playhead_ms
+                ? s->anim_events.items[e].time_ms - s->tl_playhead_ms
+                : s->tl_playhead_ms - s->anim_events.items[e].time_ms;
+        if (dt_ms <= 20U) {
+          hit_idx = e;
+          break;
+        }
+      }
+      if (hit_idx >= 0) {
+        if (hit_idx + 1 < s->anim_events.count) {
+          SDL_memmove(&s->anim_events.items[hit_idx],
+                      &s->anim_events.items[hit_idx + 1],
+                      (size_t)(s->anim_events.count - hit_idx - 1) *
+                          sizeof(s->anim_events.items[0]));
+        }
+        s->anim_events.count--;
+        editor_record(s);
+        studio_status(s, "Removed timeline event marker.");
+      } else {
+        static const char *const kEvtNames[3] = {"Step", "Jump", "Hit"};
+        const char *ename = kEvtNames[s->anim_events.count % 3];
+        if (studio_anim_events_add(&s->anim_events, s->tl_playhead_ms, ename,
+                                   "auto")) {
+          editor_record(s);
+          char msg[64];
+          SDL_snprintf(msg, sizeof(msg), "Added event '%s' at %ums.", ename,
+                       (unsigned)s->tl_playhead_ms);
+          studio_status(s, msg);
+        } else {
+          studio_status(s, "Timeline event marker limit reached.");
+        }
+      }
+    }
+    break;
   case TL_SELECT_TRACK:
     if (i >= 0 && i < STUDIO_PROP_COUNT) {
       s->tl_selected_prop = i;

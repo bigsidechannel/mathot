@@ -290,6 +290,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
                                        &s->edit->play_backup_physics_bank);
         (void)studio_timeline_bank_copy(&s->timeline_bank,
                                         &s->edit->play_backup_timeline_bank);
+        s->anim_events = s->edit->play_backup_anim_events;
         (void)studio_lighting_copy(&s->lighting,
                                    &s->edit->play_backup_lighting);
         studio_tiles_sync(s);
