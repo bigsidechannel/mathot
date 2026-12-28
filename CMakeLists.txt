@@ -332,6 +332,8 @@ if(MATHOT_FILES)
   endif()
   if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME build.dependency_download COMMAND Python3::Interpreter
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/dependency_download.py" "${CMAKE_COMMAND}")
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
     add_test(NAME filesystem.package COMMAND Python3::Interpreter

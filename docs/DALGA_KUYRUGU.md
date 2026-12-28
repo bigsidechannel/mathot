@@ -2,7 +2,7 @@
 
 Bu belge [vizyon](VIZYON.md), [2D motor yol haritası](2D_MOTOR_YOL_HARITASI.md),
 [ana plan](MASTER_PLAN.md) ve [güncel devir](DURUM.md) temel alınarak
-otonom geliştirme paketlerini (`Dalga 1 -> 6`) ve insan/dış donanım
+otonom geliştirme paketlerini (`Dalga 1 -> 7`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 ## Durum İşaretleri
@@ -56,7 +56,14 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
 | D6.1 | `[x]` | İkinci ve üçüncü tür kanıt oyunları (2D platformer, üstten görünüş aksiyon; [kanıt oyunları](KANIT_OYUNLARI.md)) | `25b5e8d` | `PROOF_GAMES_D61_OK` (2/2 GPU+ASan+paket), gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
-| D6.2 | `[x]` | Temiz Linux/Windows paket + C23 SDK ve eski kayıt geriye uyumluluk matrisi (#82; [paket ve uyumluluk](PAKET_UYUMLULUK.md)) | (bu commit) | `47/47` SDK göçü, Linux/Windows paket OK (15 GPU testi), `STUDIO_LEGACY_COMPAT_D62_OK`, `legacy_player=1`, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
+| D6.2 | `[x]` | Temiz Linux/Windows paket + C23 SDK ve eski kayıt geriye uyumluluk matrisi (#82; [paket ve uyumluluk](PAKET_UYUMLULUK.md)) | `c918222` | `47/47` SDK göçü, Linux/Windows paket OK (15 GPU testi), `STUDIO_LEGACY_COMPAT_D62_OK`, `legacy_player=1`, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
+
+## Dalga 7 · Derleme ve regresyon güvenilirliği
+
+- [x] D7.1 Geçici HTTP hatalarında üç denemeyi koru. SHA-256 doğrulanmadan dosyayı önbelleğe alma. İlk hatadan dönüşü, bozuk içeriği, kalıcı hatayı ve çevrimdışı kullanımı yerel HTTP sınamasıyla doğrula. X11 normal ve ASan/UBSan 72/72. İlk varsayılan koşuda renderer.present aşama 2 zaman aşımı D7.4 kapsamında.
+- [ ] D7.2 Editörün bilinmeyen test seçeneklerinde pencere açıp otomasyonu kilitlemesini önle. Geçerli seçenekleri ve hata çıkışını süre sınırlı süreç sınamasıyla doğrula.
+- [ ] D7.3 Paketleme betiğindeki mevcut GPU liste denetimini Windows derlemesinden önce Linux CTest üzerinde de çalıştır.
+- [ ] D7.4 Varsayılan SDL sürücüsünde renderer.present aşama 2 zaman aşımını araştır. X11 küçültme ve geri açma kapsamını koru.
 
 ## BLOCKED_HUMAN
 
