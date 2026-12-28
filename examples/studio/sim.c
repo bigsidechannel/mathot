@@ -1502,6 +1502,24 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   studio_lighting_clear(&s->lighting);
   if (studio_lighting_load(&s->lighting, target) < 0)
     studio_lighting_clear(&s->lighting);
+  studio_input_map_defaults(&s->input_map);
+  if (studio_input_map_load(&s->input_map, target) < 0)
+    studio_input_map_defaults(&s->input_map);
+  studio_game_ui_clear(&s->game_ui);
+  if (studio_game_ui_load(&s->game_ui, target) < 0)
+    studio_game_ui_clear(&s->game_ui);
+  studio_audio_mixer_clear(&s->audio_mixer);
+  if (studio_audio_mixer_load(&s->audio_mixer, target) < 0)
+    studio_audio_mixer_clear(&s->audio_mixer);
+  studio_camera2d_init(&s->camera2d);
+  if (studio_camera2d_load(&s->camera2d, target) < 0)
+    studio_camera2d_init(&s->camera2d);
+  studio_particles_clear(&s->particle_bank);
+  if (studio_particles_load(&s->particle_bank, target) < 0)
+    studio_particles_clear(&s->particle_bank);
+  studio_fsm_clear(&s->fsm_bank);
+  if (studio_fsm_load(&s->fsm_bank, target) < 0)
+    studio_fsm_clear(&s->fsm_bank);
   (void)studio_prefab_sync_from_file(s, &s->app.preview.runtime, target);
   studio_physics_runtime_start(s);
   studio_timeline_runtime_start(s);
@@ -1585,6 +1603,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
       if (touching && !r->contact_latch) {
         r->contact_latch = true;
         --budget;
+        (void)studio_fsm_trigger(&s->fsm_bank, (uint32_t)src->id, "collide");
         if (r->effect == SR_ACT_PLAY_AUDIO) {
           Media *m = studio_find(s, r->payload);
           if (m && m->audio && !m->broken) {
@@ -2189,6 +2208,65 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
   }
 }
 
+static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
+  const float dt = (float)((double)step_ns * 1e-9);
+  if (dt <= 0.0f)
+    return;
+  /* Stage 11: 2D audio bus fades & listener sync. */
+  s->audio_mixer.listener_pos = s->app.camera.position;
+  studio_audio_mixer_step(&s->audio_mixer, dt);
+
+  /* Stage 12: 2D camera follow, bounds, shake & pixel-perfect sync. */
+  if (s->camera2d.follow_node_id != 0 || s->camera2d.shake_trauma > 0.0001f ||
+      s->camera2d.use_bounds) {
+    MtVec2 target = s->camera2d.pos;
+    bool has_target = false;
+    if (s->camera2d.follow_node_id != 0) {
+      const MtEditorNode *fn = sim_find_node_by_id(&s->app.preview.runtime,
+                                                   s->camera2d.follow_node_id);
+      if (fn) {
+        target = fn->transform.translation;
+        has_target = true;
+      }
+    }
+    studio_camera2d_step(&s->camera2d, target, has_target, dt);
+    s->app.camera.position =
+        studio_camera2d_render_pos(&s->camera2d, s->app.camera.zoom);
+  }
+
+  /* Stage 14: 2D particle emitters (sync to bound node + step). */
+  for (int i = 0; i < s->particle_bank.emitter_count; ++i) {
+    StudioParticleEmitter *em = &s->particle_bank.emitters[i];
+    if (em->node_id != 0) {
+      const MtEditorNode *en =
+          sim_find_node_by_id(&s->app.preview.runtime, em->node_id);
+      if (en)
+        em->pos = en->transform.translation;
+    }
+  }
+  studio_particles_step(&s->particle_bank, dt);
+
+  /* Stage 15: Timers -> FSM triggers. */
+  int prev_fired[32] = {0};
+  const int tcount = s->timer_bank.count < 32 ? s->timer_bank.count : 32;
+  for (int i = 0; i < tcount; ++i)
+    prev_fired[i] = s->timer_bank.items[i].fired_count;
+  if (studio_timers_step(&s->timer_bank, dt) > 0) {
+    for (int i = 0; i < tcount; ++i) {
+      if (s->timer_bank.items[i].fired_count > prev_fired[i]) {
+        for (int f = 0; f < s->fsm_bank.count; ++f) {
+          (void)studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
+                                   s->timer_bank.items[i].name);
+        }
+      }
+    }
+  }
+
+  /* Stage 17: Hot-reload C23 gameplay module step. */
+  if (s->hot_module.loaded && s->hot_module.api.on_step)
+    s->hot_module.api.on_step(s, dt);
+}
+
 bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   if (!studio_sim_step(&s->app, step_ns, dx, dy))
     return false;
@@ -2196,11 +2274,15 @@ bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   studio_timeline_runtime_step(s, step_ns);
   studio_physics_runtime_step(s, step_ns);
   studio_step_rules(s, step_ns, dx, dy);
+  studio_step_engine_systems(s, step_ns);
   return true;
 }
 
 bool studio_project_advance(Studio *s, uint64_t elapsed_ns, int dx, int dy) {
   if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PLAYING)
+    return true;
+  if (s->live_debugger.paused &&
+      !studio_debug_should_advance(&s->live_debugger))
     return true;
   /* Duraklayan pencerenin biriktirdiği süreyi tek karede tüketme. */
   const uint64_t limit = STUDIO_MAX_TICKS * STUDIO_TICK_NS;
@@ -2249,6 +2331,10 @@ bool studio_runtime_start_play(Studio *s) {
   studio_anim_runtime_start(s);
   studio_timeline_runtime_start(s);
   studio_physics_runtime_start(s);
+  studio_input_map_reset_runtime(&s->input_map);
+  if (s->camera2d.follow_node_id == 0)
+    s->camera2d.pos = s->app.camera.position;
+  studio_debug_set_paused(&s->live_debugger, false);
   return true;
 }
 

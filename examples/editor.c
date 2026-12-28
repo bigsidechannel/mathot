@@ -419,6 +419,7 @@ int main(int argc, char **argv) {
     s.perf_frame_ms = s.perf_frame_ms > 0.0f
                           ? (s.perf_frame_ms * 0.85f + frame_ms * 0.15f)
                           : frame_ms;
+    studio_debug_record_frame(&s.live_debugger, frame_ms, 0, 0);
     last = now;
     if (test) {
       if (frames == 1)

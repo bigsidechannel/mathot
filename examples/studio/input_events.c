@@ -46,7 +46,9 @@ void editor_activate(Studio *s, Hit h) {
       h.action != FOLDER_SELECT && h.action != FOLDER_TOGGLE &&
       h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL &&
       h.action != ANIM_VIEW_MODE && h.action != FX_VIEW_MODE &&
-      h.action != CAMERA_BOUNDS)
+      h.action != CAMERA_BOUNDS && h.action != PARTICLE_BURST_ALL &&
+      h.action != SYS_AUDIO_MUTE && h.action != SYS_CAM_TOGGLE &&
+      h.action != SYS_DEBUG_TOGGLE && h.action != SYS_OPEN_PANEL)
     return;
   switch (h.action) {
   case COMMAND:
@@ -245,6 +247,7 @@ void editor_activate(Studio *s, Hit h) {
     if (a->playing) {
       if (a->preview.mode == MT_PREVIEW_PLAYING)
         mt_editor_preview_pause(&a->preview);
+      studio_debug_request_step(&s->live_debugger, 1);
       editor_preview_input(s, STUDIO_TICK_NS, false);
       studio_status(s, "Advanced preview by one fixed step.");
     }
@@ -1320,9 +1323,11 @@ void editor_activate(Studio *s, Hit h) {
     }
     break;
   case FX_VIEW_MODE:
-    s->fx_subtab = (i == 1) ? 1 : 0;
-    studio_status(s, s->fx_subtab == 1 ? "Switched to Lighting & Shaders."
-                                       : "Switched to Effects.");
+    s->fx_subtab = (i >= 0 && i <= 3) ? i : 0;
+    studio_status(s, s->fx_subtab == 1   ? "Switched to Lighting & Shaders."
+                     : s->fx_subtab == 2 ? "Switched to 2D Particles."
+                     : s->fx_subtab == 3 ? "Switched to 2D Engine Systems."
+                                         : "Switched to Effects.");
     break;
   case LIGHT_TOGGLE:
     if (!a->playing) {
@@ -1467,6 +1472,171 @@ void editor_activate(Studio *s, Hit h) {
   case LIGHT_SELECT:
     if (i >= 0 && i < s->lighting.count)
       s->selected_light = i;
+    break;
+  case PARTICLE_ADD_PRESET:
+    if (!a->playing && i >= 0 && i < STUDIO_PARTICLE_PRESET_COUNT) {
+      StudioParticleEmitter em =
+          studio_particle_preset((StudioParticlePreset)i);
+      if (a->selected < a->scene.count) {
+        em.node_id = (uint32_t)a->scene.nodes[a->selected].id;
+        em.pos = a->scene.nodes[a->selected].transform.translation;
+      } else {
+        em.pos = a->camera.position;
+      }
+      const int idx = studio_particles_add_emitter(&s->particle_bank, em);
+      if (idx >= 0) {
+        studio_particles_burst(&s->particle_bank, idx, 16);
+        editor_record(s);
+        studio_status(s, "2D particle emitter added.");
+      }
+    }
+    break;
+  case PARTICLE_BURST_ALL:
+    for (int p = 0; p < s->particle_bank.emitter_count; ++p)
+      studio_particles_burst(&s->particle_bank, p, 24);
+    studio_status(s, "Triggered particle burst.");
+    break;
+  case PARTICLE_CLEAR:
+    if (!a->playing) {
+      studio_particles_clear(&s->particle_bank);
+      editor_record(s);
+      studio_status(s, "Cleared 2D particle emitters.");
+    }
+    break;
+  case SYS_UI_ADD:
+    if (!a->playing) {
+      if (i == 0) {
+        StudioUiWidget bar = {.kind = STUDIO_UI_PROGRESS,
+                              .anchor = STUDIO_ANCHOR_TOP_LEFT,
+                              .x = 16.0f,
+                              .y = 52.0f,
+                              .w = 168.0f,
+                              .h = 22.0f,
+                              .value = 80.0f,
+                              .max_value = 100.0f,
+                              .bg_hex = 0x1A202CU,
+                              .fg_hex = 0x3BD68CU,
+                              .visible = true};
+        SDL_strlcpy(bar.name, "hp_bar", sizeof(bar.name));
+        SDL_strlcpy(bar.text, "HP 80/100", sizeof(bar.text));
+        (void)studio_game_ui_add(&s->game_ui, bar);
+        editor_record(s);
+        studio_status(s, "Added HUD progress bar.");
+      } else if (i == 1) {
+        StudioUiWidget btn = {.kind = STUDIO_UI_BUTTON,
+                              .anchor = STUDIO_ANCHOR_BOTTOM_CENTER,
+                              .x = 0.0f,
+                              .y = -24.0f,
+                              .w = 132.0f,
+                              .h = 30.0f,
+                              .bg_hex = 0x1E2634U,
+                              .fg_hex = 0xF0F4FCU,
+                              .visible = true,
+                              .focusable = true};
+        SDL_strlcpy(btn.name, "action_btn", sizeof(btn.name));
+        SDL_strlcpy(btn.text, "Continue", sizeof(btn.text));
+        SDL_strlcpy(btn.action, "continue", sizeof(btn.action));
+        (void)studio_game_ui_add(&s->game_ui, btn);
+        editor_record(s);
+        studio_status(s, "Added focusable HUD button.");
+      } else if (i == 2) {
+        studio_game_ui_clear(&s->game_ui);
+        editor_record(s);
+        studio_status(s, "Cleared in-game HUD widgets.");
+      }
+    }
+    break;
+  case SYS_AUDIO_MUTE:
+    if (i >= 0 && i < STUDIO_BUS_COUNT) {
+      s->audio_mixer.buses[i].muted = !s->audio_mixer.buses[i].muted;
+      studio_status(s, s->audio_mixer.buses[i].muted ? "Audio bus muted."
+                                                     : "Audio bus unmuted.");
+    }
+    break;
+  case SYS_CAM_TOGGLE:
+    if (i == 0 && !a->playing) {
+      if (s->camera2d.follow_node_id != 0) {
+        s->camera2d.follow_node_id = 0;
+        studio_status(s, "2D camera follow disabled.");
+      } else if (a->selected < a->scene.count) {
+        s->camera2d.follow_node_id = (uint32_t)a->scene.nodes[a->selected].id;
+        studio_status(s, "2D camera bound to selected object.");
+      } else {
+        studio_status(s, "Select an object to bind 2D camera follow.");
+      }
+      editor_record(s);
+    } else if (i == 1 && !a->playing) {
+      s->camera2d.pixel_perfect = !s->camera2d.pixel_perfect;
+      editor_record(s);
+      studio_status(s, s->camera2d.pixel_perfect
+                           ? "Pixel-perfect 2D camera enabled."
+                           : "Pixel-perfect 2D camera disabled.");
+    } else if (i == 2 && !a->playing) {
+      s->camera2d.use_bounds = !s->camera2d.use_bounds;
+      if (s->camera2d.use_bounds && s->camera2d.min_x == s->camera2d.max_x) {
+        s->camera2d.min_x = -12.0f;
+        s->camera2d.max_x = 12.0f;
+        s->camera2d.min_y = -8.0f;
+        s->camera2d.max_y = 8.0f;
+      }
+      editor_record(s);
+      studio_status(s, s->camera2d.use_bounds ? "2D camera bounds enabled."
+                                              : "2D camera bounds disabled.");
+    } else if (i == 3) {
+      studio_camera2d_add_trauma(&s->camera2d, 0.7f);
+      studio_status(s, "Triggered 2D camera screen shake.");
+    } else if (i == 4 && !a->playing) {
+      StudioParallaxLayer pl = {.scroll_x = 0.35f,
+                                .scroll_y = 0.15f,
+                                .repeat_x = true,
+                                .z_order = -10};
+      SDL_snprintf(pl.name, sizeof(pl.name), "Layer %d",
+                   s->camera2d.parallax_count + 1);
+      if (studio_camera2d_add_parallax(&s->camera2d, pl) >= 0) {
+        editor_record(s);
+        studio_status(s, "Added 2D parallax layer.");
+      }
+    }
+    break;
+  case SYS_FSM_ACTION:
+    if (!a->playing && i == 0) {
+      const uint32_t nid = a->selected < a->scene.count
+                               ? (uint32_t)a->scene.nodes[a->selected].id
+                               : 1U;
+      if (studio_fsm_get_or_add(&s->fsm_bank, nid, "idle") >= 0) {
+        (void)studio_fsm_add_transition(&s->fsm_bank, nid, "idle", "collide",
+                                        "hit");
+        (void)studio_fsm_add_transition(&s->fsm_bank, nid, "hit", "recover",
+                                        "idle");
+        editor_record(s);
+        studio_status(s, "Added Idle/Hit FSM to selected object.");
+      }
+    }
+    break;
+  case SYS_DEBUG_TOGGLE:
+    if (i == 0) {
+      s->live_debugger.show_nav_grid = !s->live_debugger.show_nav_grid;
+      studio_status(s, s->live_debugger.show_nav_grid
+                           ? "Navigation grid overlay shown."
+                           : "Navigation grid overlay hidden.");
+    } else if (i == 1) {
+      s->live_debugger.show_camera_bounds =
+          !s->live_debugger.show_camera_bounds;
+      studio_status(s, s->live_debugger.show_camera_bounds
+                           ? "2D camera bounds overlay shown."
+                           : "2D camera bounds overlay hidden.");
+    }
+    break;
+  case SYS_OPEN_PANEL:
+    s->filter = 5;
+    s->fx_subtab = 3;
+    s->shell_menu = 0;
+    if (s->hide_bottom || s->show_log) {
+      s->hide_bottom = false;
+      s->show_log = false;
+      studio_apply_layout(s);
+    }
+    studio_status(s, "Opened 2D Engine Systems panel.");
     break;
   case INSPECTOR_SCROLL:
     s->inspector_scroll = SDL_clamp(s->inspector_scroll + (float)i * 48.0f,
@@ -2594,8 +2764,12 @@ bool editor_event(Studio *s, SDL_Event ev) {
 
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right) {
   const bool *keys = SDL_GetKeyboardState(NULL);
-  const int dx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
-  const int dy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
+  const MtVec2 ax = studio_input_map_axis2d(
+      &s->input_map, "move_left", "move_right", "move_down", "move_up");
+  const int kdx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
+  const int kdy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
+  const int dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : kdx;
+  const int dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : kdy;
   if (s->app.preview.mode == MT_PREVIEW_PAUSED)
     return studio_project_step(s, STUDIO_TICK_NS, dx, dy);
   return studio_project_advance(s, elapsed_ns, test_right ? 1 : dx,

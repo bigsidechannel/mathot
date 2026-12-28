@@ -1472,6 +1472,74 @@ static bool check_export_pak(void) {
   return ok;
 }
 
+static bool check_live_systems_integration(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init(&s->app, 960, 600) == MT_SUCCESS;
+  if (ok) {
+    MtEditorNode hero = {
+        .id = 42,
+        .visible = true,
+        .transform = {.translation = {3.0f, 1.5f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(hero.name, "Hero", sizeof(hero.name));
+    SDL_strlcpy(hero.asset, "assets/hero.png", sizeof(hero.asset));
+    ok = mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS;
+    s->app.selected =
+        s->app.scene.count > 0 ? s->app.scene.count - 1 : SIZE_MAX;
+  }
+  if (ok) {
+    const uint32_t nid = (uint32_t)s->app.scene.nodes[s->app.selected].id;
+    editor_activate(s, (Hit){.action = SYS_OPEN_PANEL});
+    editor_activate(
+        s, (Hit){.action = PARTICLE_ADD_PRESET, .index = STUDIO_PARTICLE_FIRE});
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 0});
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 1});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 0});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 2});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 3});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 4});
+    editor_activate(s, (Hit){.action = SYS_FSM_ACTION, .index = 0});
+    editor_activate(s,
+                    (Hit){.action = SYS_AUDIO_MUTE, .index = STUDIO_BUS_SFX});
+    editor_activate(s, (Hit){.action = SYS_DEBUG_TOGGLE, .index = 0});
+    editor_activate(s, (Hit){.action = SYS_DEBUG_TOGGLE, .index = 1});
+    (void)studio_timers_start(&s->timer_bank, "collide", 0.02f, false);
+    studio_debug_record_frame(&s->live_debugger, 6.2f, 12, 0);
+    studio_debug_record_frame(&s->live_debugger, 8.4f, 14, 0);
+
+    ok = s->filter == 5 && s->fx_subtab == 3 &&
+         s->particle_bank.emitter_count == 1 && s->game_ui.count == 2 &&
+         s->camera2d.follow_node_id == nid && s->camera2d.parallax_count == 1 &&
+         s->live_debugger.show_nav_grid &&
+         s->live_debugger.show_camera_bounds &&
+         studio_audio_mixer_bus_gain(&s->audio_mixer, STUDIO_BUS_SFX) == 0.0f &&
+         studio_runtime_start_play(s);
+    for (int f = 0; ok && f < 5; ++f)
+      ok = studio_project_advance(s, STUDIO_TICK_NS, 0, 0);
+    studio_game_ui_solve_layout(&s->game_ui, 960.0f, 600.0f);
+    const char *st = studio_fsm_state(&s->fsm_bank, nid);
+    const StudioProfStats pst = studio_debug_compute_stats(&s->live_debugger);
+    ok = ok && s->particle_bank.active_count > 0 &&
+         s->game_ui.items[0].computed.width > 100.0f && st &&
+         SDL_strcmp(st, "hit") == 0 && pst.sample_count == 2 &&
+         pst.p50_ms > 5.0f;
+  }
+  if (ok)
+    puts("STUDIO_LIVE_INTEGRATION_OK panels=1 particles=1 hud=2 cam_follow=1 "
+         "audio_mute=1 fsm_timer=1 debug=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -1488,7 +1556,8 @@ bool studio_foundation_test(void) {
          check_tile_phys_adv() && check_particles_and_materials() &&
          check_fsm_timers_save() && check_nav_anim_skeleton() &&
          check_hot_reload() && check_asset_pipeline() &&
-         check_live_debugger() && check_export_pak();
+         check_live_debugger() && check_export_pak() &&
+         check_live_systems_integration();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

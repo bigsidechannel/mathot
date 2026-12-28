@@ -8,6 +8,19 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+**28 Aralık 2026.** Aşama 9–20 editör, çizim ve canlı oynatma entegrasyonu
+tamamlandı (`STUDIO_LIVE_INTEGRATION_OK`, `PLAYER_EDITOR_SYMS=0`):
+- **Canlı simülasyon ve `mathot-player` (`sim.c`, `player.c`, `library.c`):**
+  Klavye/gamepad eylem haritası, 2D ses mikseri kanal kazancı, 2D kamera takibi/sınır/sarsıntı,
+  2D parçacık adımlaması, zamanlayıcı/çarpışma -> FSM geçişi, C23 hot-reload adımı,
+  kare-kare canlı debugger ve atomik yan dosya kaydetme/yükleme (`persistence.c`, `workspace.c`).
+- **Ortak çizim ve editör araçları (`world.c`, `drawer.c`, `view.c`, `input_events.c`):**
+  Çok katmanlı paralaks, 2D parçacık havuzu çizimi, anchor yerleşimli oyun içi HUD/UI çizimi,
+  navigasyon ızgarası ve kamera sınırı röntgen katmanları, `p50`/`p95` canlı performans HUD'u,
+  alt çekmecede `Particles` ve `Systems` sekmeleri ve `Tools -> Engine Systems` kısayolu.
+- **Tek tık `.pak` dağıtımı (`package.c`):** `Package Game` artık her bağımsız pakette
+  FNV-1a bütünlük doğrulamalı `game.pak` arşivi üretiyor.
+
 **28 Aralık 2026.** Saf 2D motor üst dalga planının tamamı (Aşama 9–20,
 4 dalga / 12 çekirdek modül) teslim edildi ve `mathot_studio_runtime` üzerinden
 hem `mathot-editor` hem `mathot-player` için ortaklaştırıldı (`PLAYER_EDITOR_SYMS=0`):

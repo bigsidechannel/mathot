@@ -7,6 +7,85 @@ static void game_hud(Studio *s, MtRect r, const char *text) {
   studio_ui_label(s, r.x + 12, r.y + 14, 1, GAME_HUD_TEXT, text, 96);
 }
 
+static MtColor lerp_hex_alpha(uint32_t c0, uint32_t c1, float t, float alpha) {
+  const float r0 = (float)((c0 >> 16) & 0xFFU) / 255.0f;
+  const float g0 = (float)((c0 >> 8) & 0xFFU) / 255.0f;
+  const float b0 = (float)(c0 & 0xFFU) / 255.0f;
+  const float r1 = (float)((c1 >> 16) & 0xFFU) / 255.0f;
+  const float g1 = (float)((c1 >> 8) & 0xFFU) / 255.0f;
+  const float b1 = (float)(c1 & 0xFFU) / 255.0f;
+  return (MtColor){r0 + (r1 - r0) * t, g0 + (g1 - g0) * t, b0 + (b1 - b0) * t,
+                   alpha};
+}
+
+static void draw_game_ui_frame(Studio *s, MtRect r, float radius,
+                               uint32_t bg_hex, uint32_t border_hex,
+                               float alpha) {
+  studio_ui_rounded_box_alpha(s, r, radius, bg_hex, alpha);
+  const MtColor bc = studio_theme_color(border_hex, alpha);
+  const MtLine2 b[4] = {
+      studio_ui_rect_line(studio_ui_area(r.x, r.y, r.width, 1.0f), bc),
+      studio_ui_rect_line(
+          studio_ui_area(r.x, r.y + r.height - 1.0f, r.width, 1.0f), bc),
+      studio_ui_rect_line(studio_ui_area(r.x, r.y, 1.0f, r.height), bc),
+      studio_ui_rect_line(
+          studio_ui_area(r.x + r.width - 1.0f, r.y, 1.0f, r.height), bc)};
+  studio_ui_submit_lines(s, b, 4);
+}
+
+static void draw_game_ui_widgets(Studio *s, MtRect v) {
+  if (s->game_ui.count <= 0)
+    return;
+  studio_game_ui_solve_layout(&s->game_ui, v.width, v.height);
+  for (int i = 0; i < s->game_ui.count; ++i) {
+    const StudioUiWidget *w = &s->game_ui.items[i];
+    if (!w->visible)
+      continue;
+    const MtRect r = studio_ui_area(v.x + w->computed.x, v.y + w->computed.y,
+                                    fmaxf(2.0f, w->computed.width),
+                                    fmaxf(2.0f, w->computed.height));
+    const bool focused = w->focusable && s->game_ui.focused_id != 0 &&
+                         s->game_ui.focused_id == w->id;
+    const uint32_t border_hex = focused ? 0x5EC2FFU : 0x3A4556U;
+    if (w->kind == STUDIO_UI_PANEL || w->kind == STUDIO_UI_CONTAINER_H ||
+        w->kind == STUDIO_UI_CONTAINER_V) {
+      draw_game_ui_frame(s, r, 6.0f, w->bg_hex, border_hex, 0.88f);
+    } else if (w->kind == STUDIO_UI_PROGRESS) {
+      draw_game_ui_frame(s, r, 5.0f, w->bg_hex, border_hex, 0.92f);
+      const float frac = w->max_value > 0.0001f
+                             ? SDL_clamp(w->value / w->max_value, 0.0f, 1.0f)
+                             : 0.0f;
+      if (frac > 0.0f) {
+        const float fw = fmaxf(2.0f, (r.width - 4.0f) * frac);
+        studio_ui_rounded_box_alpha(
+            s,
+            studio_ui_area(r.x + 2.0f, r.y + 2.0f, fw,
+                           fmaxf(2.0f, r.height - 4.0f)),
+            4.0f, w->fg_hex, 0.96f);
+      }
+      if (w->text[0])
+        studio_ui_label(s, r.x + 8.0f, r.y + r.height * 0.5f, 1, 0xF4F7FCU,
+                        w->text, fmaxf(12.0f, r.width - 16.0f));
+    } else if (w->kind == STUDIO_UI_BUTTON) {
+      draw_game_ui_frame(s, r, 6.0f, focused ? 0x24405CU : w->bg_hex,
+                         border_hex, 0.95f);
+      if (w->text[0])
+        studio_ui_label(s, r.x + 10.0f, r.y + r.height * 0.5f, 1, w->fg_hex,
+                        w->text, fmaxf(12.0f, r.width - 20.0f));
+    } else if (w->kind == STUDIO_UI_IMAGE) {
+      Media *m = w->text[0] ? studio_find(s, w->text) : NULL;
+      if (m && !m->audio && !m->broken && m->texture.id)
+        studio_ui_image(s, m->texture, r, 0xFFFFFFU);
+      else
+        draw_game_ui_frame(s, r, 4.0f, w->bg_hex, border_hex, 0.85f);
+    } else {
+      if (w->text[0])
+        studio_ui_label(s, r.x + 4.0f, r.y + r.height * 0.5f, 1, w->fg_hex,
+                        w->text, fmaxf(12.0f, r.width - 8.0f));
+    }
+  }
+}
+
 void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                          bool draw_grid_and_sel) {
   /* Oyun sahnesi çizim renkleri editör temasından ayrı tutulur. */
@@ -34,6 +113,32 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     studio_ui_image(s, s->valley,
                     studio_ui_area(cx - w / 2, cy - w * .375f, w, w * .75f),
                     0xFFFFFFU);
+  }
+  /* Stage 12: Multi-layer 2D parallax backdrop layers. */
+  for (int li = 0; li < s->camera2d.parallax_count; ++li) {
+    const StudioParallaxLayer *pl = &s->camera2d.parallax[li];
+    const MtVec2 po = studio_camera2d_parallax_offset(&s->camera2d, li);
+    Media *pm = pl->asset_path[0] ? studio_find(s, pl->asset_path) : NULL;
+    const float pw = v.width;
+    const float ph = v.height * 0.45f;
+    const float px = v.x - fmodf(po.x * z, fmaxf(1.0f, pw));
+    const float py = v.y + v.height - ph + po.y * z * 0.5f;
+    if (pm && !pm->audio && !pm->broken && pm->texture.id) {
+      studio_ui_image(s, pm->texture, studio_ui_area(px, py, pw, ph),
+                      0xFFFFFFU);
+      if (pl->repeat_x)
+        studio_ui_image(s, pm->texture,
+                        studio_ui_area(px + (px > v.x ? -pw : pw), py, pw, ph),
+                        0xFFFFFFU);
+    } else {
+      const MtColor band = {0.07f + 0.02f * (float)(li % 3),
+                            0.10f + 0.02f * (float)(li % 3), 0.16f, 0.32f};
+      MtLine2 pline =
+          studio_ui_rect_line(studio_ui_area(v.x, py + (float)li * 14.0f,
+                                             v.width, fmaxf(8.0f, ph * 0.35f)),
+                              band);
+      studio_ui_submit_lines(s, &pline, 1);
+    }
   }
   const float ox = cx - a->camera.position.x * z,
               oy = cy + a->camera.position.y * z;
@@ -248,6 +353,72 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
     studio_ui_submit_lines(s, tbatch, tcount);
   }
+  /* Stage 14: 2D particle pool rendering. */
+  if (s->particle_bank.active_count > 0 && s->particle_bank.pool) {
+    MtLine2 pbatch[128];
+    size_t pcount = 0;
+    for (int pi = 0; pi < s->particle_bank.pool_capacity; ++pi) {
+      const StudioParticle *pt = &s->particle_bank.pool[pi];
+      if (!pt->alive)
+        continue;
+      const float t =
+          SDL_clamp(pt->age / fmaxf(pt->lifetime, 0.001f), 0.0f, 1.0f);
+      const float sz = fmaxf(
+          2.0f, (pt->size_start + (pt->size_end - pt->size_start) * t) * z);
+      const float px = ox + pt->pos.x * z - sz * 0.5f;
+      const float py = oy - pt->pos.y * z - sz * 0.5f;
+      const MtColor col =
+          lerp_hex_alpha(pt->color_start, pt->color_end, t, (1.0f - t) * 0.92f);
+      if (pcount == 128) {
+        studio_ui_submit_lines(s, pbatch, pcount);
+        pcount = 0;
+      }
+      pbatch[pcount++] =
+          studio_ui_rect_line(studio_ui_area(px, py, sz, sz), col);
+    }
+    studio_ui_submit_lines(s, pbatch, pcount);
+  }
+  /* Stage 19: Live debugger X-ray overlays (nav grid & 2D camera bounds). */
+  if (s->live_debugger.show_nav_grid) {
+    MtLine2 nbatch[128];
+    size_t ncount = 0;
+    const MtColor blocked_col = {0.95f, 0.35f, 0.28f, 0.34f};
+    const MtColor open_col = {0.22f, 0.85f, 0.72f, 0.14f};
+    for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
+      const bool blocked = s->tiles.col[i] != 0 || a->tiles[i] == 2;
+      if (!blocked && (i % 3 != 0))
+        continue;
+      const float x =
+          ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
+      const float y =
+          oy -
+          (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+      if (ncount == 128) {
+        studio_ui_submit_lines(s, nbatch, ncount);
+        ncount = 0;
+      }
+      nbatch[ncount++] = studio_ui_rect_line(
+          studio_ui_area(x + 2.0f, y + 2.0f, fmaxf(2.0f, z - 4.0f),
+                         fmaxf(2.0f, z - 4.0f)),
+          blocked ? blocked_col : open_col);
+    }
+    studio_ui_submit_lines(s, nbatch, ncount);
+  }
+  if (s->live_debugger.show_camera_bounds && s->camera2d.use_bounds) {
+    const float bx0 = ox + s->camera2d.min_x * z;
+    const float bx1 = ox + s->camera2d.max_x * z;
+    const float by0 = oy - s->camera2d.max_y * z;
+    const float by1 = oy - s->camera2d.min_y * z;
+    const MtVec2 bpts[4] = {{bx0, by0}, {bx1, by0}, {bx1, by1}, {bx0, by1}};
+    (void)mt_renderer_polyline(
+        s->renderer, a->camera,
+        (MtPolyline2){.points = bpts,
+                      .count = 4,
+                      .color = (MtColor){0.37f, 0.76f, 1.0f, 0.85f},
+                      .thickness = 2.0f,
+                      .closed = true,
+                      .screen_space = true});
+  }
   if (s->lighting.shader_preset == STUDIO_SHADER_VIGNETTE ||
       s->lighting.shader_preset == STUDIO_SHADER_NIGHT ||
       s->lighting.shader_preset == STUDIO_SHADER_NOIR) {
@@ -313,6 +484,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                             (MtVec2){12, 12}, &hr);
     s->last_hud_rect = hr;
     game_hud(s, hr, hud);
+    draw_game_ui_widgets(s, v);
   }
 }
 

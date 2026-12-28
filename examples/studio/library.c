@@ -217,7 +217,10 @@ bool studio_listen(Studio *s, const Media *m) {
       (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO)))
     s->sound = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                          &spec, NULL, NULL);
-  bool ok = s->sound && SDL_SetAudioStreamGain(s->sound, s->fx.audio_volume) &&
+  const float mix_gain =
+      s->fx.audio_volume *
+      studio_audio_mixer_bus_gain(&s->audio_mixer, STUDIO_BUS_SFX);
+  bool ok = s->sound && SDL_SetAudioStreamGain(s->sound, mix_gain) &&
             SDL_PutAudioStreamData(s->sound, buf, (int)len) &&
             SDL_FlushAudioStream(s->sound) &&
             SDL_ResumeAudioStreamDevice(s->sound);

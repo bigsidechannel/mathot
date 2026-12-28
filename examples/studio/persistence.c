@@ -655,6 +655,35 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     for (int i = 0; i < file_count; ++i)
       if (backed_up[i])
         (void)SDL_RemovePath(bak[i]);
+    /* Aşama 9-15 yan dosyalarını yalnızca veri varsa veya diskte mevcutsa
+     * atomik olarak kaydet (mevcut rollback dizisini bozmaz). */
+    char ext_path[1100];
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.input", scene_path) <
+            (int)sizeof(ext_path) &&
+        (s->input_map.count > 0 && SDL_GetPathInfo(ext_path, NULL)))
+      (void)studio_input_map_save(&s->input_map, scene_path);
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.ui", scene_path) <
+            (int)sizeof(ext_path) &&
+        (s->game_ui.count > 0 || SDL_GetPathInfo(ext_path, NULL)))
+      (void)studio_game_ui_save(&s->game_ui, scene_path);
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.audio", scene_path) <
+            (int)sizeof(ext_path) &&
+        (s->audio_mixer.cue_count > 0 || SDL_GetPathInfo(ext_path, NULL)))
+      (void)studio_audio_mixer_save(&s->audio_mixer, scene_path);
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.camera", scene_path) <
+            (int)sizeof(ext_path) &&
+        (s->camera2d.follow_node_id != 0 || s->camera2d.use_bounds ||
+         s->camera2d.pixel_perfect || s->camera2d.parallax_count > 0 ||
+         SDL_GetPathInfo(ext_path, NULL)))
+      (void)studio_camera2d_save(&s->camera2d, scene_path);
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.particles", scene_path) <
+            (int)sizeof(ext_path) &&
+        (s->particle_bank.emitter_count > 0 || SDL_GetPathInfo(ext_path, NULL)))
+      (void)studio_particles_save(&s->particle_bank, scene_path);
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.fsm", scene_path) <
+            (int)sizeof(ext_path) &&
+        (s->fsm_bank.count > 0 || SDL_GetPathInfo(ext_path, NULL)))
+      (void)studio_fsm_save(&s->fsm_bank, scene_path);
     return STUDIO_SAVE_OK;
   }
 

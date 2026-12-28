@@ -535,7 +535,16 @@ typedef enum {
   LIGHT_INT_INC,
   LIGHT_CAST,
   LIGHT_DEL,
-  LIGHT_SELECT
+  LIGHT_SELECT,
+  PARTICLE_ADD_PRESET,
+  PARTICLE_BURST_ALL,
+  PARTICLE_CLEAR,
+  SYS_UI_ADD,
+  SYS_AUDIO_MUTE,
+  SYS_CAM_TOGGLE,
+  SYS_FSM_ACTION,
+  SYS_DEBUG_TOGGLE,
+  SYS_OPEN_PANEL
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */

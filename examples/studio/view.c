@@ -28,11 +28,17 @@ static void viewport(Studio *s, MtEditorScene *scene) {
   if (s->show_perf_hud && v.width >= 260.0f && v.height >= 104.0f) {
     const float ms = fmaxf(0.1f, s->perf_frame_ms);
     const float fps = fminf(999.0f, 1000.0f / ms);
+    const StudioProfStats pst = studio_debug_compute_stats(&s->live_debugger);
     char line1[64], line2[64];
-    SDL_snprintf(line1, sizeof(line1), "%.1f ms · %.0f FPS", (double)ms,
-                 (double)fps);
-    SDL_snprintf(line2, sizeof(line2), "Objects: %zu  Assets: %d  Rules: %d",
-                 scene->count, s->count, s->studio_rule_count);
+    if (pst.sample_count > 0)
+      SDL_snprintf(line1, sizeof(line1), "%.1fms · p50 %.1f · p95 %.1f",
+                   (double)ms, (double)pst.p50_ms, (double)pst.p95_ms);
+    else
+      SDL_snprintf(line1, sizeof(line1), "%.1f ms · %.0f FPS", (double)ms,
+                   (double)fps);
+    SDL_snprintf(line2, sizeof(line2), "Obj:%zu  Pt:%d  UI:%d  Rules:%d",
+                 scene->count, s->particle_bank.active_count, s->game_ui.count,
+                 s->studio_rule_count);
     const MtRect pr =
         studio_ui_area(v.x + v.width - 252.0f, v.y + 44.0f, 240.0f, 44.0f);
     studio_ui_rounded_framed_alpha(s, pr, th->radius_card, th->panel,
@@ -386,6 +392,12 @@ static void shell_dropdown(Studio *s) {
                                 s->show_perf_hud,  false};
     items[count++] = (MenuItem){
         "Rule Trace", "F4", RULE_TRACE_TOGGLE, 0, s->rule_trace_enabled, false};
+    items[count++] = (MenuItem){"Engine Systems",
+                                "",
+                                SYS_OPEN_PANEL,
+                                0,
+                                s->filter == 5 && s->fx_subtab == 3,
+                                false};
     items[count++] =
         (MenuItem){"Diagnostics", "", FILTER, 3, s->filter == 3, true};
     if (s->has_project)
@@ -701,7 +713,9 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case BACKDROP:
     return "Show or hide backdrop";
   case EXPORT_GAME:
-    return "Package standalone game";
+    return "Package standalone game (.pak)";
+  case SYS_OPEN_PANEL:
+    return "Open 2D Engine Systems panel (Input, HUD, Audio, Camera, FSM)";
   case REBIND_ASSET:
     return "Rebind missing sprite to valid asset";
   case COMMAND:

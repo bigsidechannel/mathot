@@ -176,23 +176,51 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     ok = false;
   uint64_t last = mt_time_ns();
   while (ok && running) {
+    studio_input_map_begin_frame(&s.input_map);
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
       if (ev.type == SDL_EVENT_QUIT ||
           ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
           (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE))
         running = false;
+      else if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) {
+        studio_input_map_apply_key(&s.input_map, (uint32_t)ev.key.scancode,
+                                   ev.type == SDL_EVENT_KEY_DOWN);
+        if (ev.type == SDL_EVENT_KEY_DOWN && s.game_ui.count > 0) {
+          if (ev.key.scancode == SDL_SCANCODE_TAB)
+            (void)studio_game_ui_focus_step(&s.game_ui, 1);
+          else if (ev.key.scancode == SDL_SCANCODE_RETURN ||
+                   ev.key.scancode == SDL_SCANCODE_SPACE)
+            (void)studio_game_ui_activate_focused(&s.game_ui);
+        }
+      } else if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+                 ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+        s.input_map.gamepad_connected = true;
+        studio_input_map_apply_gamepad_button(
+            &s.input_map, (int)ev.gbutton.button,
+            ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+      } else if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+        s.input_map.gamepad_connected = true;
+        studio_input_map_apply_gamepad_axis(&s.input_map, (int)ev.gaxis.axis,
+                                            (float)ev.gaxis.value / 32767.0f);
+      }
     }
     if (!running)
       break;
     const bool *keys = SDL_GetKeyboardState(NULL);
-    const int dx = (keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT] ? 1 : 0) -
-                   (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT] ? 1 : 0);
-    const int dy = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP] ? 1 : 0) -
-                   (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN] ? 1 : 0);
+    const MtVec2 ax = studio_input_map_axis2d(
+        &s.input_map, "move_left", "move_right", "move_down", "move_up");
+    const int kdx = (keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT] ? 1 : 0) -
+                    (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT] ? 1 : 0);
+    const int kdy = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP] ? 1 : 0) -
+                    (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN] ? 1 : 0);
+    const int dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : kdx;
+    const int dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : kdy;
     const uint64_t now = mt_time_ns();
     uint64_t elapsed_ns = now > last ? now - last : 0;
     last = now;
+    studio_debug_record_frame(&s.live_debugger, (float)elapsed_ns * 1e-6f, 0,
+                              0);
     if (smoke_frames > 0)
       elapsed_ns = paced ? studio_test_frame_duration(frames) : STUDIO_TICK_NS;
     ok = studio_project_advance(&s, elapsed_ns, test_right ? 1 : dx,

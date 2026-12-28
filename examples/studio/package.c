@@ -111,6 +111,93 @@ static void trim_trailing_sep(char *path) {
     path[--len] = '\0';
 }
 
+typedef struct {
+  StudioPakInputEntry *entries;
+  void **owned;
+  int count;
+  int cap;
+  size_t root_len;
+  bool ok;
+} PakCollectCtx;
+
+static SDL_EnumerationResult SDLCALL collect_pak_cb(void *userdata,
+                                                    const char *dirname,
+                                                    const char *fname) {
+  PakCollectCtx *ctx = (PakCollectCtx *)userdata;
+  if (!ctx->ok)
+    return SDL_ENUM_FAILURE;
+  char full[1280];
+  if (SDL_snprintf(full, sizeof(full), "%s/%s", dirname, fname) >=
+      (int)sizeof(full)) {
+    ctx->ok = false;
+    return SDL_ENUM_FAILURE;
+  }
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(full, &info))
+    return SDL_ENUM_CONTINUE;
+  if (info.type == SDL_PATHTYPE_DIRECTORY) {
+    if (!SDL_EnumerateDirectory(full, collect_pak_cb, ctx))
+      ctx->ok = false;
+    return ctx->ok ? SDL_ENUM_CONTINUE : SDL_ENUM_FAILURE;
+  }
+  if (info.type != SDL_PATHTYPE_FILE)
+    return SDL_ENUM_CONTINUE;
+  const char *rel = full + ctx->root_len;
+  while (*rel == '/' || *rel == '\\')
+    ++rel;
+  if (!*rel || SDL_strlen(rel) >= sizeof(ctx->entries[0].path))
+    return SDL_ENUM_CONTINUE;
+  size_t fsz = 0;
+  void *buf = SDL_LoadFile(full, &fsz);
+  if (!buf || fsz > UINT32_MAX) {
+    SDL_free(buf);
+    ctx->ok = false;
+    return SDL_ENUM_FAILURE;
+  }
+  if (ctx->count >= ctx->cap) {
+    const int ncap = ctx->cap > 0 ? ctx->cap * 2 : 32;
+    StudioPakInputEntry *ne = (StudioPakInputEntry *)SDL_realloc(
+        ctx->entries, (size_t)ncap * sizeof(*ne));
+    void **no = (void **)SDL_realloc(ctx->owned, (size_t)ncap * sizeof(*no));
+    if (!ne || !no) {
+      if (ne)
+        ctx->entries = ne;
+      if (no)
+        ctx->owned = no;
+      SDL_free(buf);
+      ctx->ok = false;
+      return SDL_ENUM_FAILURE;
+    }
+    ctx->entries = ne;
+    ctx->owned = no;
+    ctx->cap = ncap;
+  }
+  SDL_memset(&ctx->entries[ctx->count], 0, sizeof(ctx->entries[ctx->count]));
+  SDL_strlcpy(ctx->entries[ctx->count].path, rel,
+              sizeof(ctx->entries[ctx->count].path));
+  ctx->entries[ctx->count].data = buf;
+  ctx->entries[ctx->count].size = (uint32_t)fsz;
+  ctx->owned[ctx->count] = buf;
+  ++ctx->count;
+  return SDL_ENUM_CONTINUE;
+}
+
+static bool build_verified_pak(const char *proj_dir, const char *pak_path) {
+  PakCollectCtx ctx = {.root_len = SDL_strlen(proj_dir), .ok = true};
+  bool ok = SDL_EnumerateDirectory(proj_dir, collect_pak_cb, &ctx) && ctx.ok &&
+            ctx.count > 0 && studio_pak_write(pak_path, ctx.entries, ctx.count);
+  if (ok) {
+    StudioPakIndex idx = {0};
+    ok = studio_pak_read_index(pak_path, &idx) == ctx.count;
+    studio_pak_index_free(&idx);
+  }
+  for (int i = 0; i < ctx.count; ++i)
+    SDL_free(ctx.owned[i]);
+  SDL_free(ctx.owned);
+  SDL_free(ctx.entries);
+  return ok;
+}
+
 bool studio_export_game(Studio *s, const char *out_dir) {
   if (!s || !s->has_project || !s->project_dir[0]) {
     if (s)
@@ -221,6 +308,11 @@ bool studio_export_game(Studio *s, const char *out_dir) {
                              "miniaudio, DejaVu Sans.\n";
       ok = SDL_SaveFile(p_lic, fallback, SDL_strlen(fallback));
     }
+  }
+  if (ok) {
+    char p_pak[1280];
+    SDL_snprintf(p_pak, sizeof(p_pak), "%s/game.pak", stage);
+    ok = build_verified_pak(p_proj, p_pak);
   }
   if (ok) {
     char ver_txt[256];

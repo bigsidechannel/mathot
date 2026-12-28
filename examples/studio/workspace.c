@@ -241,6 +241,12 @@ typedef struct {
   StudioPhysicsBank phys;
   StudioTimelineBank tl;
   StudioLightingState light;
+  StudioInputMap input_map;
+  StudioGameUiBank game_ui;
+  StudioAudioMixer audio_mixer;
+  StudioCamera2D camera2d;
+  StudioParticleBank particle_bank;
+  StudioFsmBank fsm_bank;
 } SceneBanks;
 
 static void free_bank_ptr(SceneBanks *bank) {
@@ -250,6 +256,11 @@ static void free_bank_ptr(SceneBanks *bank) {
   studio_physics_bank_free(&bank->phys);
   studio_timeline_bank_free(&bank->tl);
   studio_lighting_free(&bank->light);
+  studio_input_map_free(&bank->input_map);
+  studio_game_ui_free(&bank->game_ui);
+  studio_audio_mixer_free(&bank->audio_mixer);
+  studio_particles_free(&bank->particle_bank);
+  studio_fsm_free(&bank->fsm_bank);
   SDL_free(bank);
 }
 
@@ -261,11 +272,27 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_physics_bank_move(&s->physics_bank, &banks->phys);
     studio_timeline_bank_move(&s->timeline_bank, &banks->tl);
     studio_lighting_move(&s->lighting, &banks->light);
+    studio_input_map_move(&s->input_map, &banks->input_map);
+    studio_game_ui_move(&s->game_ui, &banks->game_ui);
+    studio_audio_mixer_move(&s->audio_mixer, &banks->audio_mixer);
+    s->camera2d = banks->camera2d;
+    studio_particles_free(&s->particle_bank);
+    s->particle_bank = banks->particle_bank;
+    SDL_memset(&banks->particle_bank, 0, sizeof(banks->particle_bank));
+    studio_fsm_free(&s->fsm_bank);
+    s->fsm_bank = banks->fsm_bank;
+    SDL_memset(&banks->fsm_bank, 0, sizeof(banks->fsm_bank));
   } else {
     studio_anim_bank_clear(&s->anim_bank);
     studio_physics_bank_clear(&s->physics_bank);
     studio_timeline_bank_clear(&s->timeline_bank);
     studio_lighting_clear(&s->lighting);
+    studio_input_map_defaults(&s->input_map);
+    studio_game_ui_clear(&s->game_ui);
+    studio_audio_mixer_clear(&s->audio_mixer);
+    studio_camera2d_init(&s->camera2d);
+    studio_particles_clear(&s->particle_bank);
+    studio_fsm_clear(&s->fsm_bank);
   }
   studio_anim_runtime_stop(s);
   studio_timeline_runtime_stop(s);
@@ -289,6 +316,12 @@ static bool load_settings(Studio *s, const char *path,
   studio_physics_bank_clear(&banks->phys);
   studio_timeline_bank_clear(&banks->tl);
   studio_lighting_clear(&banks->light);
+  studio_input_map_defaults(&banks->input_map);
+  studio_game_ui_init(&banks->game_ui);
+  studio_audio_mixer_init(&banks->audio_mixer);
+  studio_camera2d_init(&banks->camera2d);
+  studio_particles_init(&banks->particle_bank, 256);
+  studio_fsm_init(&banks->fsm_bank);
   *fx = studio_default_effects;
   if (studio_anim_bank_load(timeline, &banks->anim, path) < 0) {
     studio_status(s, "Failed to read animation file. Existing work kept.");
@@ -304,6 +337,30 @@ static bool load_settings(Studio *s, const char *path,
   }
   if (studio_lighting_load(&banks->light, path) < 0) {
     studio_status(s, "Failed to read lighting file. Existing work kept.");
+    return false;
+  }
+  if (studio_input_map_load(&banks->input_map, path) < 0) {
+    studio_status(s, "Failed to read input actions file. Existing work kept.");
+    return false;
+  }
+  if (studio_game_ui_load(&banks->game_ui, path) < 0) {
+    studio_status(s, "Failed to read game UI file. Existing work kept.");
+    return false;
+  }
+  if (studio_audio_mixer_load(&banks->audio_mixer, path) < 0) {
+    studio_status(s, "Failed to read audio mixer file. Existing work kept.");
+    return false;
+  }
+  if (studio_camera2d_load(&banks->camera2d, path) < 0) {
+    studio_status(s, "Failed to read 2D camera file. Existing work kept.");
+    return false;
+  }
+  if (studio_particles_load(&banks->particle_bank, path) < 0) {
+    studio_status(s, "Failed to read particles file. Existing work kept.");
+    return false;
+  }
+  if (studio_fsm_load(&banks->fsm_bank, path) < 0) {
+    studio_status(s, "Failed to read FSM file. Existing work kept.");
     return false;
   }
   if (studio_fx_load(fx, path) < 0) {

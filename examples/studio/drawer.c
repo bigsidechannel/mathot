@@ -267,9 +267,15 @@ float bottom_panel_header(Studio *s, float y, float w) {
                         FX_VIEW_MODE, 0, -1, "Effects", s->fx_subtab == 0,
                         false, BTN_TAB);
     studio_ui_ui_button(
-        s, studio_ui_area(next_x + 66.0f, y + 4.0f, 70.0f, 22.0f), FX_VIEW_MODE,
+        s, studio_ui_area(next_x + 66.0f, y + 4.0f, 68.0f, 22.0f), FX_VIEW_MODE,
         1, -1, "Lighting", s->fx_subtab == 1, false, BTN_TAB);
-    next_x += 142.0f;
+    studio_ui_ui_button(
+        s, studio_ui_area(next_x + 138.0f, y + 4.0f, 70.0f, 22.0f),
+        FX_VIEW_MODE, 2, -1, "Particles", s->fx_subtab == 2, false, BTN_TAB);
+    studio_ui_ui_button(
+        s, studio_ui_area(next_x + 212.0f, y + 4.0f, 68.0f, 22.0f),
+        FX_VIEW_MODE, 3, -1, "Systems", s->fx_subtab == 3, false, BTN_TAB);
+    next_x += 286.0f;
   }
   return next_x;
 }
@@ -1035,6 +1041,139 @@ static void lighting_browser(Studio *s, float rx, float ry, float rw,
   }
 }
 
+static void particles_browser(Studio *s, float rx, float ry, float rw,
+                              float rh) {
+  const StudioTheme *th = studio_theme_current();
+  const bool editable = !s->app.playing;
+  FlowRow flow = {.left = rx + 8.0f,
+                  .right = rx + rw - 8.0f,
+                  .x = rx + 8.0f,
+                  .y = ry + 6.0f,
+                  .row_h = 22.0f,
+                  .gap_x = 4.0f,
+                  .gap_y = 4.0f};
+  static const char *const kPresetBtns[STUDIO_PARTICLE_PRESET_COUNT] = {
+      "+ Fire", "+ Smoke", "+ Sparks", "+ Rain", "+ Explode"};
+  for (int p = 0; p < STUDIO_PARTICLE_PRESET_COUNT; ++p)
+    studio_ui_ui_button(s, flow_next(&flow, p == 4 ? 72.0f : 62.0f),
+                        PARTICLE_ADD_PRESET, p, -1, kPresetBtns[p], false,
+                        !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 56.0f), PARTICLE_BURST_ALL, 0, -1,
+                      "Burst", false, s->particle_bank.emitter_count <= 0,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(
+      s, flow_next(&flow, 52.0f), PARTICLE_CLEAR, 0, -1, "Clear", false,
+      !editable || s->particle_bank.emitter_count <= 0, BTN_DEFAULT);
+
+  const float cards_y = flow.y + flow.row_h + 6.0f;
+  const float cards_h = fmaxf(32.0f, (ry + rh) - cards_y - 4.0f);
+  if (s->particle_bank.emitter_count <= 0) {
+    studio_ui_label(
+        s, rx + 10.0f, cards_y + fminf(20.0f, cards_h * 0.5f), 0,
+        th->text_muted,
+        "Add a 2D particle emitter preset; press Play or Burst to preview.",
+        fmaxf(80.0f, rw - 20.0f));
+    return;
+  }
+  static const char *const kPresetNames[STUDIO_PARTICLE_PRESET_COUNT] = {
+      "Fire", "Smoke", "Sparks", "Rain", "Explosion"};
+  const float cw = 120.0f;
+  const float cgap = 6.0f;
+  const float ch = SDL_clamp(cards_h, 36.0f, 52.0f);
+  const int max_cols = SDL_max(1, (int)((rw - 16.0f + cgap) / (cw + cgap)));
+  for (int i = 0; i < s->particle_bank.emitter_count && i < max_cols; ++i) {
+    const StudioParticleEmitter *em = &s->particle_bank.emitters[i];
+    const MtRect card =
+        studio_ui_area(rx + 8.0f + (float)i * (cw + cgap), cards_y, cw, ch);
+    studio_ui_rounded_framed(s, card, th->radius_card, th->surface, th->border);
+    studio_ui_left_accent_bar(s, card, th->focus);
+    const char *pname =
+        (em->preset >= 0 && em->preset < STUDIO_PARTICLE_PRESET_COUNT)
+            ? kPresetNames[em->preset]
+            : "Emitter";
+    char l1[32], l2[36];
+    SDL_snprintf(l1, sizeof(l1), "%s #%d%s", pname, i + 1,
+                 em->node_id ? "*" : "");
+    SDL_snprintf(l2, sizeof(l2), "%.0f/s · %.1fs", (double)em->rate,
+                 (double)em->lifetime);
+    studio_ui_label_ui(s, card.x + 10.0f, card.y + 13.0f, 1, th->text_primary,
+                       l1, cw - 16.0f);
+    studio_ui_label_ui(s, card.x + 10.0f, card.y + ch - 11.0f, 0,
+                       th->text_secondary, l2, cw - 16.0f);
+  }
+}
+
+static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
+  const StudioTheme *th = studio_theme_current();
+  const bool editable = !s->app.playing;
+  FlowRow flow = {.left = rx + 8.0f,
+                  .right = rx + rw - 8.0f,
+                  .x = rx + 8.0f,
+                  .y = ry + 6.0f,
+                  .row_h = 22.0f,
+                  .gap_x = 4.0f,
+                  .gap_y = 4.0f};
+  studio_ui_ui_button(s, flow_next(&flow, 76.0f), SYS_UI_ADD, 0, -1,
+                      "+ HUD Bar", false, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_UI_ADD, 1, -1, "+ Button",
+                      false, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_UI_ADD, 2, -1,
+                      "Clear HUD", false, !editable || s->game_ui.count <= 0,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 78.0f), SYS_CAM_TOGGLE, 0, -1,
+                      "Cam Follow", s->camera2d.follow_node_id != 0, !editable,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 74.0f), SYS_CAM_TOGGLE, 1, -1,
+                      "Pixel-Perf", s->camera2d.pixel_perfect, !editable,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 78.0f), SYS_CAM_TOGGLE, 2, -1,
+                      "Cam Bounds", s->camera2d.use_bounds, !editable,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_CAM_TOGGLE, 3, -1,
+                      "Shake", false, false, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 74.0f), SYS_CAM_TOGGLE, 4, -1,
+                      "+ Parallax", s->camera2d.parallax_count > 0, !editable,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 54.0f), SYS_FSM_ACTION, 0, -1,
+                      "+ FSM", s->fsm_bank.count > 0, !editable, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_AUDIO_MUTE,
+                      STUDIO_BUS_MASTER, -1, "Master M",
+                      s->audio_mixer.buses[STUDIO_BUS_MASTER].muted, false,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_AUDIO_MUTE,
+                      STUDIO_BUS_MUSIC, -1, "Music M",
+                      s->audio_mixer.buses[STUDIO_BUS_MUSIC].muted, false,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(
+      s, flow_next(&flow, 54.0f), SYS_AUDIO_MUTE, STUDIO_BUS_SFX, -1, "SFX M",
+      s->audio_mixer.buses[STUDIO_BUS_SFX].muted, false, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_DEBUG_TOGGLE, 0, -1,
+                      "Nav Grid", s->live_debugger.show_nav_grid, false,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 78.0f), SYS_DEBUG_TOGGLE, 1, -1,
+                      "Bounds DBG", s->live_debugger.show_camera_bounds, false,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 68.0f), SHELL_PANEL, 1, -1,
+                      "Perf HUD", s->show_perf_hud, false, BTN_DEFAULT);
+  if (s->has_project)
+    studio_ui_ui_button(s, flow_next(&flow, 88.0f), EXPORT_GAME, 0, -1,
+                        "Package .pak", false, !editable, BTN_DEFAULT);
+
+  const float info_y = fminf(ry + rh - 18.0f, flow.y + flow.row_h + 14.0f);
+  const StudioProfStats st = studio_debug_compute_stats(&s->live_debugger);
+  char summary[192];
+  SDL_snprintf(summary, sizeof(summary),
+               "Input:%d%s  UI:%d  Particles:%d/%d  Cam:%s  FSM:%d  p50:%.1f "
+               "p95:%.1f ms",
+               s->input_map.count, s->input_map.gamepad_connected ? "(GP)" : "",
+               s->game_ui.count, s->particle_bank.emitter_count,
+               s->particle_bank.active_count,
+               s->camera2d.follow_node_id ? "Follow" : "Free",
+               s->fsm_bank.count, (double)st.p50_ms, (double)st.p95_ms);
+  studio_ui_label(s, rx + 10.0f, info_y, 0, th->text_secondary, summary,
+                  fmaxf(80.0f, rw - 20.0f));
+}
+
 void panel_browser(Studio *s) {
   const StudioTheme *th = studio_theme_current();
   s->browser_hint_visible = false;
@@ -1063,6 +1202,14 @@ void panel_browser(Studio *s) {
   if (s->filter == 5) {
     if (s->fx_subtab == 1) {
       lighting_browser(s, rx, ry, rw, rh);
+      return;
+    }
+    if (s->fx_subtab == 2) {
+      particles_browser(s, rx, ry, rw, rh);
+      return;
+    }
+    if (s->fx_subtab == 3) {
+      systems_browser(s, rx, ry, rw, rh);
       return;
     }
     static const char *const kAlignH[3] = {"Left", "Center", "Right"};
