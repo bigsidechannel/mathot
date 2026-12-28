@@ -2555,7 +2555,8 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     if (SDL_strcmp(w->action, "bind:score") == 0) {
       w->value = SDL_clamp((float)s->app.preview_score, 0.0f,
                            w->max_value > 0.0f ? w->max_value : 100.0f);
-      SDL_snprintf(w->text, sizeof w->text, "Score %lld",
+      SDL_snprintf(w->text, sizeof w->text, "%s %lld",
+                   studio_game_ui_resolve_text(&s->game_ui, "@menu.score"),
                    (long long)s->app.preview_score);
     }
   }

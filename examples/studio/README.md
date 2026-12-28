@@ -1555,3 +1555,11 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - `Cue:<ad>` ile `Jump`/`Hit`/`Music`/`Click`/`Step` seçilip `Bind` ve
   `Loop` ile kaydedilir; `.audio` biçimi eski `duck=` içermeyen v1
   dosyalarıyla geriye uyumludur.
+
+## Çapa tabanlı HUD, `MtI18n` ve tuş yeniden atama (#80 · D3.3)
+
+- `Systems -> UI` sayfası `EN`/`TR` dil anahtarı, `1.0x`/`1.25x`/`1.5x`
+  metin ölçeği ve `Auto`/`16:9`/`4:3`/`9:16` önizleme çerçevesi sunar;
+  `@menu.play` ve `@menu.score` gibi anahtarlar `MtI18n` üzerinden çözülür.
+- `Systems -> Input` sayfası 9 aksiyona kadar bağlı tuş adını gösterir ve
+  `+ Act` ile özel aksiyon (`Dash` / `ActN`) ekler.

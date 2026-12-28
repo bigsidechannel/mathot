@@ -141,6 +141,10 @@ typedef struct {
   int capacity;
   uint32_t next_id;
   uint32_t focused_id;
+  /** @brief Metin olcegi carpani ([0.75, 2.0], varsayilan 1.0). */
+  float text_scale;
+  /** @brief Oyun ici UI yerellestirme tablosu (MtI18n). */
+  MtI18n i18n;
 } StudioGameUiBank;
 
 void studio_game_ui_init(StudioGameUiBank *b);
@@ -157,6 +161,14 @@ const char *studio_game_ui_activate_focused(const StudioGameUiBank *b);
 uint32_t studio_game_ui_hit_test(const StudioGameUiBank *b, MtRect viewport,
                                  MtVec2 mouse_px);
 const char *studio_ui_anchor_name(StudioUiAnchor anchor);
+/** @brief '@' ile baslayan metinleri MtI18n uzerinden etkin dilde cozer. */
+const char *studio_game_ui_resolve_text(const StudioGameUiBank *b,
+                                        const char *raw_text);
+/** @brief Oyun UI etkin dil kodunu degistirir (or. "en", "tr"). */
+bool studio_game_ui_set_locale(StudioGameUiBank *b, const char *locale);
+/** @brief Oyun UI yerellestirme tablosuna ceviri ekler veya gunceller. */
+bool studio_game_ui_set_loc(StudioGameUiBank *b, const char *locale,
+                            const char *key, const char *value);
 uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed);
 bool studio_game_ui_write_fp(const StudioGameUiBank *b, FILE *fp);
 bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path);

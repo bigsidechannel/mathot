@@ -2679,6 +2679,117 @@ static bool check_audio_mixer_studio_d32(void) {
   return ok;
 }
 
+static bool check_ui_i18n_remap_d33(void) {
+  StudioGameUiBank ui;
+  studio_game_ui_init(&ui);
+  bool ok =
+      SDL_strcmp(studio_game_ui_resolve_text(&ui, "@menu.play"), "Play") == 0 &&
+      SDL_strcmp(studio_game_ui_resolve_text(&ui, "@menu.missing"),
+                 "menu.missing") == 0 &&
+      studio_game_ui_set_locale(&ui, "tr") &&
+      SDL_strcmp(studio_game_ui_resolve_text(&ui, "@menu.play"), "Oyna") == 0 &&
+      studio_game_ui_set_loc(&ui, "tr", "menu.boss", "Patron") &&
+      SDL_strcmp(studio_game_ui_resolve_text(&ui, "@menu.boss"), "Patron") == 0;
+
+  StudioUiWidget btn = {.kind = STUDIO_UI_BUTTON,
+                        .anchor = STUDIO_ANCHOR_BOTTOM_RIGHT,
+                        .x = -16.0f,
+                        .y = -16.0f,
+                        .w = 140.0f,
+                        .h = 34.0f,
+                        .visible = true,
+                        .focusable = true};
+  SDL_strlcpy(btn.name, "play_btn", sizeof btn.name);
+  SDL_strlcpy(btn.text, "@menu.play", sizeof btn.text);
+  SDL_strlcpy(btn.action, "play", sizeof btn.action);
+  const uint32_t bid = studio_game_ui_add(&ui, btn);
+  ok = ok && bid != 0U;
+
+  /* 3 ekran orani x 2 yazi olcegi (1.0x ve 1.5x) sinir + tiklama eslesmesi. */
+  const float views[3][2] = {
+      {1280.0f, 720.0f}, {800.0f, 600.0f}, {540.0f, 960.0f}};
+  const float scales[2] = {1.0f, 1.5f};
+  for (int si = 0; si < 2; ++si) {
+    ui.text_scale = scales[si];
+    for (int vi = 0; vi < 3; ++vi) {
+      const float vw = views[vi][0];
+      const float vh = views[vi][1];
+      studio_game_ui_solve_layout(&ui, vw, vh);
+      const MtRect r = ui.items[0].computed;
+      ok = ok && r.x >= 0.0f && r.y >= 0.0f && r.x + r.width <= vw + 0.01f &&
+           r.y + r.height <= vh + 0.01f &&
+           studio_game_ui_hit_test(
+               &ui, (MtRect){0, 0, vw, vh},
+               (MtVec2){r.x + r.width * 0.5f, r.y + r.height * 0.5f}) == bid;
+      if (si == 1)
+        ok = ok && r.width > 140.0f && r.height > 34.0f;
+    }
+  }
+
+  /* .ui gidis-donus + eski locale/text_scale/loc icermeyen dosya uyumlulugu. */
+  const char *tmp_scene = "mathot_ui_d33_tmp.mtscene";
+  const char *tmp_ui = "mathot_ui_d33_tmp.mtscene.ui";
+  ok = ok && studio_game_ui_save(&ui, tmp_scene);
+  StudioGameUiBank reloaded;
+  studio_game_ui_init(&reloaded);
+  ok = ok && studio_game_ui_load(&reloaded, tmp_scene) == 1 &&
+       SDL_strcmp(reloaded.i18n.active_locale, "tr") == 0 &&
+       fabsf(reloaded.text_scale - 1.5f) < 1e-2f &&
+       SDL_strcmp(studio_game_ui_resolve_text(&reloaded, "@menu.boss"),
+                  "Patron") == 0;
+  studio_game_ui_free(&reloaded);
+
+  FILE *leg = fopen(tmp_ui, "w");
+  if (leg) {
+    fputs("mathot-ui-v1\ncount=1\n"
+          "widget=1|0|1|4|0.00|0.00|100.00|30.00|0.00|100.00|111111|FFFFFF|1|1|"
+          "b|go|@menu.play\n",
+          leg);
+    fclose(leg);
+    StudioGameUiBank leg_ui;
+    studio_game_ui_init(&leg_ui);
+    ok = ok && studio_game_ui_load(&leg_ui, tmp_scene) == 1 &&
+         leg_ui.count == 1 &&
+         SDL_strcmp(leg_ui.i18n.active_locale, "en") == 0 &&
+         fabsf(leg_ui.text_scale - 1.0f) < 1e-3f &&
+         SDL_strcmp(studio_game_ui_resolve_text(&leg_ui, "@menu.play"),
+                    "Play") == 0;
+    studio_game_ui_free(&leg_ui);
+  } else {
+    ok = false;
+  }
+  remove(tmp_ui);
+  studio_game_ui_free(&ui);
+
+  /* Ozel girdi aksiyonu + cakismasiz tus yeniden atama + .input kaydi. */
+  StudioInputMap im;
+  studio_input_map_init(&im);
+  studio_input_map_defaults(&im);
+  const int dash = studio_input_map_add(&im, "Dash", SDL_SCANCODE_LSHIFT, 0U,
+                                        MT_PAD_EAST, STUDIO_GPAXIS_NONE, 0.25f);
+  const int jump = studio_input_map_find(&im, "Jump");
+  ok = ok && dash >= 0 && jump >= 0 &&
+       studio_input_map_rebind_key(&im, dash, SDL_SCANCODE_SPACE, false) &&
+       im.items[jump].key_primary == 0U &&
+       im.items[dash].key_primary == SDL_SCANCODE_SPACE;
+  const char *tmp_in_scene = "mathot_input_d33_tmp.mtscene";
+  const char *tmp_in = "mathot_input_d33_tmp.mtscene.input";
+  ok = ok && studio_input_map_save(&im, tmp_in_scene);
+  StudioInputMap im_in;
+  studio_input_map_init(&im_in);
+  ok = ok && studio_input_map_load(&im_in, tmp_in_scene) == 1;
+  const int d2 = studio_input_map_find(&im_in, "Dash");
+  ok = ok && d2 >= 0 && im_in.items[d2].key_primary == SDL_SCANCODE_SPACE;
+  remove(tmp_in);
+  studio_input_map_free(&im_in);
+  studio_input_map_free(&im);
+
+  if (ok)
+    puts("STUDIO_UI_I18N_D33_OK locales=en+tr aspects=3 scale_hit=1 remap=1 "
+         "legacy_io=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2702,7 +2813,7 @@ bool studio_foundation_test(void) {
          check_atlas_slicer_76() && check_particles_camera_d14() &&
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
-         check_audio_mixer_studio_d32();
+         check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

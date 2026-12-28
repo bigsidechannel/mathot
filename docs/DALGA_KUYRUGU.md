@@ -33,8 +33,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
 | D3.1 | `[x]` | Görsel keyframe zaman çizelgesi ve `mathot-player` milisaniye eşliği | `8572059` | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
-| D3.2 | `[x]` | Görsel ses mikseri, geçiş/döngü ve olay bağlantıları (#79) | (bu commit) | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
-| D3.3 | `[ ]` | Çapa tabanlı HUD/menü, `i18n` çoklu dil ve tuş yeniden atama editörü (#80) | — | — |
+| D3.2 | `[x]` | Görsel ses mikseri, geçiş/döngü ve olay bağlantıları (#79) | `28ed10e` | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
+| D3.3 | `[x]` | Çapa tabanlı HUD/menü, `i18n` çoklu dil ve tuş yeniden atama editörü (#80) | (bu commit) | debug 45/45, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
 
 ## Dalga 4 · Gelişmiş Oyun Mantığı ve Canlı Betik Köprüsü
 

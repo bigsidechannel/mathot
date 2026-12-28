@@ -45,15 +45,45 @@ static float wrap_mod(float v, float period) {
 static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
   if (s->game_ui.count <= 0)
     return;
-  studio_game_ui_solve_layout(&s->game_ui, v.width, v.height);
+  MtRect pv = v;
+  if (edit_ghost && s->hud_preview_aspect != 0) {
+    const float target_ar = s->hud_preview_aspect == 1   ? (16.0f / 9.0f)
+                            : s->hud_preview_aspect == 2 ? (4.0f / 3.0f)
+                                                         : (9.0f / 16.0f);
+    float pw = v.width - 16.0f;
+    float ph = pw / target_ar;
+    if (ph > v.height - 16.0f) {
+      ph = v.height - 16.0f;
+      pw = ph * target_ar;
+    }
+    if (pw > 32.0f && ph > 32.0f) {
+      pv = studio_ui_area(v.x + (v.width - pw) * 0.5f,
+                          v.y + (v.height - ph) * 0.5f, pw, ph);
+      const MtColor bc =
+          studio_theme_color(studio_theme_current()->focus, 0.65f);
+      const MtLine2 frame[4] = {
+          studio_ui_rect_line(studio_ui_area(pv.x, pv.y, pv.width, 1.5f), bc),
+          studio_ui_rect_line(
+              studio_ui_area(pv.x, pv.y + pv.height - 1.5f, pv.width, 1.5f),
+              bc),
+          studio_ui_rect_line(studio_ui_area(pv.x, pv.y, 1.5f, pv.height), bc),
+          studio_ui_rect_line(
+              studio_ui_area(pv.x + pv.width - 1.5f, pv.y, 1.5f, pv.height),
+              bc)};
+      studio_ui_submit_lines(s, frame, 4);
+    }
+  }
+  studio_game_ui_solve_layout(&s->game_ui, pv.width, pv.height);
+  const int uf = s->game_ui.text_scale >= 1.35f ? 2 : 1;
   const float alpha_mul = edit_ghost ? 0.72f : 1.0f;
   for (int i = 0; i < s->game_ui.count; ++i) {
     const StudioUiWidget *w = &s->game_ui.items[i];
     if (!w->visible)
       continue;
-    const MtRect r = studio_ui_area(v.x + w->computed.x, v.y + w->computed.y,
+    const MtRect r = studio_ui_area(pv.x + w->computed.x, pv.y + w->computed.y,
                                     fmaxf(2.0f, w->computed.width),
                                     fmaxf(2.0f, w->computed.height));
+    const char *disp = studio_game_ui_resolve_text(&s->game_ui, w->text);
     const bool focused = w->focusable && s->game_ui.focused_id != 0 &&
                          s->game_ui.focused_id == w->id;
     const bool edit_sel = edit_ghost && i == s->selected_ui_widget;
@@ -74,15 +104,15 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
                            fmaxf(2.0f, r.height - 4.0f)),
             4.0f, w->fg_hex, 0.96f * alpha_mul);
       }
-      if (w->text[0])
-        studio_ui_label(s, r.x + 8.0f, r.y + r.height * 0.5f, 1, 0xF4F7FCU,
-                        w->text, fmaxf(12.0f, r.width - 16.0f));
+      if (disp[0])
+        studio_ui_label(s, r.x + 8.0f, r.y + r.height * 0.5f, uf, 0xF4F7FCU,
+                        disp, fmaxf(12.0f, r.width - 16.0f));
     } else if (w->kind == STUDIO_UI_BUTTON) {
       draw_game_ui_frame(s, r, 6.0f, focused ? 0x24405CU : w->bg_hex,
                          border_hex, 0.95f * alpha_mul);
-      if (w->text[0])
-        studio_ui_label(s, r.x + 10.0f, r.y + r.height * 0.5f, 1, w->fg_hex,
-                        w->text, fmaxf(12.0f, r.width - 20.0f));
+      if (disp[0])
+        studio_ui_label(s, r.x + 10.0f, r.y + r.height * 0.5f, uf, w->fg_hex,
+                        disp, fmaxf(12.0f, r.width - 20.0f));
     } else if (w->kind == STUDIO_UI_IMAGE) {
       Media *m = w->text[0] ? studio_find(s, w->text) : NULL;
       if (m && !m->audio && !m->broken && m->texture.id)
@@ -91,9 +121,9 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
         draw_game_ui_frame(s, r, 4.0f, w->bg_hex, border_hex,
                            0.85f * alpha_mul);
     } else {
-      if (w->text[0])
-        studio_ui_label(s, r.x + 4.0f, r.y + r.height * 0.5f, 1, w->fg_hex,
-                        w->text, fmaxf(12.0f, r.width - 8.0f));
+      if (disp[0])
+        studio_ui_label(s, r.x + 4.0f, r.y + r.height * 0.5f, uf, w->fg_hex,
+                        disp, fmaxf(12.0f, r.width - 8.0f));
     }
   }
 }

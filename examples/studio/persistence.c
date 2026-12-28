@@ -736,7 +736,10 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.ui", scene_path) >=
         (int)sizeof(ext_path))
       return STUDIO_SAVE_FAILED;
-    if (s->game_ui.count > 0 || SDL_GetPathInfo(ext_path, NULL)) {
+    const bool has_ui = s->game_ui.count > 0 ||
+                        SDL_strcmp(s->game_ui.i18n.active_locale, "en") != 0 ||
+                        fabsf(s->game_ui.text_scale - 1.0f) > 0.01f;
+    if (has_ui || SDL_GetPathInfo(ext_path, NULL)) {
       SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
       kind[file_count++] = 11;
     }

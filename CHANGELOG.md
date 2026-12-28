@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Gerçek `MtI18n`, metin ölçeği ve tuş yeniden atama (#80 · Dalga 3 · D3.3):**
+  `StudioGameUiBank` artık `MtI18n` ile `@anahtar` çevirilerini (`EN`/`TR`),
+  `text_scale` ölçeklemesini ve `16:9`/`4:3`/`9:16` önizleme çerçevesini
+  destekler; `Input` sayfası bağlı tuş adlarını ve `+ Act` düğmesini gösterir.
 - **Görsel ses mikseri, ducking ve döngülü olay bağlantısı (#79 · Dalga 3 · D3.2):**
   `Audio` sayfasına 4 tıklanabilir veriyolu çubuğu (`Mst`/`Mus`/`SFX`/`UI`),
   anlık aktivite göstergesi, `Vol-`/`Vol+`, otomatik müzik kısma (`Duck`),

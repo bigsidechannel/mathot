@@ -1796,7 +1796,7 @@ void editor_activate(Studio *s, Hit h) {
                               .visible = true,
                               .focusable = true};
         SDL_strlcpy(btn.name, "action_btn", sizeof(btn.name));
-        SDL_strlcpy(btn.text, "Continue", sizeof(btn.text));
+        SDL_strlcpy(btn.text, "@menu.play", sizeof(btn.text));
         SDL_strlcpy(btn.action, "continue", sizeof(btn.action));
         (void)studio_game_ui_add(&s->game_ui, btn);
         editor_record(s);
@@ -1817,7 +1817,7 @@ void editor_activate(Studio *s, Hit h) {
                               .fg_hex = 0xF0F4FCU,
                               .visible = true};
         SDL_strlcpy(lbl.name, "score_lbl", sizeof(lbl.name));
-        SDL_strlcpy(lbl.text, "Score 0", sizeof(lbl.text));
+        SDL_strlcpy(lbl.text, "@menu.score", sizeof(lbl.text));
         SDL_strlcpy(lbl.action, "bind:score", sizeof(lbl.action));
         (void)studio_game_ui_add(&s->game_ui, lbl);
         editor_record(s);
@@ -1952,6 +1952,45 @@ void editor_activate(Studio *s, Hit h) {
       editor_record(s);
       studio_status(s, "Reset input actions to defaults.");
     }
+    break;
+  case SYS_INPUT_ADD:
+    if (!a->playing) {
+      char aname[24];
+      if (studio_input_map_find(&s->input_map, "Dash") < 0)
+        SDL_strlcpy(aname, "Dash", sizeof aname);
+      else
+        SDL_snprintf(aname, sizeof aname, "Act%d", s->input_map.count + 1);
+      if (studio_input_map_add(&s->input_map, aname, SDL_SCANCODE_LSHIFT, 0U,
+                               MT_PAD_EAST, STUDIO_GPAXIS_NONE, 0.25f) >= 0) {
+        editor_record(s);
+        studio_status(s, "Added custom input action.");
+      } else {
+        studio_status(s, "Input action limit reached.");
+      }
+    }
+    break;
+  case SYS_UI_LOCALE:
+    if (!a->playing) {
+      const bool to_tr = SDL_strcmp(s->game_ui.i18n.active_locale, "tr") != 0;
+      (void)studio_game_ui_set_locale(&s->game_ui, to_tr ? "tr" : "en");
+      editor_record(s);
+      studio_status(s,
+                    to_tr ? "HUD locale set to TR." : "HUD locale set to EN.");
+    }
+    break;
+  case SYS_UI_TEXT_SCALE:
+    if (!a->playing) {
+      const float ts = s->game_ui.text_scale;
+      s->game_ui.text_scale = ts < 1.1f ? 1.25f : (ts < 1.35f ? 1.5f : 1.0f);
+      editor_record(s);
+      char msg[48];
+      SDL_snprintf(msg, sizeof msg, "HUD text scale: %.2gx.",
+                   (double)s->game_ui.text_scale);
+      studio_status(s, msg);
+    }
+    break;
+  case SYS_UI_ASPECT:
+    s->hud_preview_aspect = (s->hud_preview_aspect + 1) % 4;
     break;
   case SYS_UI_PREVIEW:
     s->hud_edit_preview = !s->hud_edit_preview;

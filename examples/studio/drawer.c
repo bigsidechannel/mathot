@@ -1222,15 +1222,22 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                   .gap_y = 4.0f};
   char summary[192] = "";
   if (page == 0) {
-    const int n_act = s->input_map.count < 4 ? s->input_map.count : 4;
+    const int n_act = s->input_map.count < 9 ? s->input_map.count : 9;
     for (int a_i = 0; a_i < n_act; ++a_i) {
+      const StudioInputAction *act = &s->input_map.items[a_i];
+      const char *kname =
+          act->key_primary ? SDL_GetScancodeName((SDL_Scancode)act->key_primary)
+                           : "-";
+      if (!kname || !kname[0])
+        kname = "-";
+      char lbl[24];
+      SDL_snprintf(lbl, sizeof lbl, "%.5s:%.5s", act->name, kname);
       studio_ui_ui_button(s, flow_next(&flow, 72.0f), SYS_INPUT_REBIND, a_i, -1,
-                          s->input_map.items[a_i].name,
-                          s->rebind_action_idx == a_i, !editable, BTN_DEFAULT);
+                          lbl, s->rebind_action_idx == a_i, !editable,
+                          BTN_DEFAULT);
     }
-    studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_INPUT_REBIND, 4, -1,
-                        "Jump Key", s->rebind_action_idx == 4, !editable,
-                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_INPUT_ADD, 0, -1,
+                        "+ Act", false, !editable, BTN_DEFAULT);
     studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_INPUT_DEADZONE, 0, -1,
                         "Deadzone", false, !editable, BTN_DEFAULT);
     studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_INPUT_RESET, 0, -1,
@@ -1263,16 +1270,34 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                         BTN_DEFAULT);
     studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_UI_ADD, 2, -1, "Clear",
                         false, !editable || s->game_ui.count <= 0, BTN_DEFAULT);
+    const bool is_tr = SDL_strcmp(s->game_ui.i18n.active_locale, "tr") == 0;
+    studio_ui_ui_button(s, flow_next(&flow, 36.0f), SYS_UI_LOCALE, 0, -1,
+                        is_tr ? "TR" : "EN", is_tr, !editable, BTN_DEFAULT);
+    char ts_lbl[12];
+    SDL_snprintf(
+        ts_lbl, sizeof ts_lbl, "%.2gx",
+        (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale : 1.0f));
+    studio_ui_ui_button(s, flow_next(&flow, 44.0f), SYS_UI_TEXT_SCALE, 0, -1,
+                        ts_lbl, s->game_ui.text_scale > 1.05f, !editable,
+                        BTN_DEFAULT);
+    static const char *const kAspects[4] = {"Auto", "16:9", "4:3", "9:16"};
+    const int asp = SDL_clamp(s->hud_preview_aspect, 0, 3);
+    studio_ui_ui_button(s, flow_next(&flow, 46.0f), SYS_UI_ASPECT, 0, -1,
+                        kAspects[asp], asp != 0, false, BTN_DEFAULT);
     if (s->game_ui.count > 0) {
       const int wi = SDL_clamp(s->selected_ui_widget, 0, s->game_ui.count - 1);
       const StudioUiWidget *uw = &s->game_ui.items[wi];
-      SDL_snprintf(summary, sizeof summary, "HUD:%d  Sel:%s (%s)  Act:%s",
-                   s->game_ui.count, uw->name,
-                   studio_ui_anchor_name(uw->anchor),
-                   uw->action[0] ? uw->action : "none");
+      SDL_snprintf(
+          summary, sizeof summary, "HUD:%d  Lang:%s  Scale:%.2gx  Sel:%s (%s)",
+          s->game_ui.count, is_tr ? "TR" : "EN",
+          (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale : 1.0f),
+          uw->name, studio_ui_anchor_name(uw->anchor));
     } else {
-      SDL_strlcpy(summary, "No HUD widgets. Add + Bar, + Btn, or + Lbl.",
-                  sizeof summary);
+      SDL_snprintf(summary, sizeof summary,
+                   "Lang:%s  Scale:%.2gx  Add + Bar, + Btn, or + Lbl.",
+                   is_tr ? "TR" : "EN",
+                   (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale
+                                                         : 1.0f));
     }
   } else if (page == 2) {
     static const char *const kCueNames[5] = {"Jump", "Hit", "Music", "Click",

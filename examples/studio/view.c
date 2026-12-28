@@ -717,6 +717,14 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Cycle target audio event preset (Jump, Hit, Music, Click, Step)";
   case SYS_AUDIO_CUE_LOOP:
     return "Toggle loop flag on the selected audio cue";
+  case SYS_UI_LOCALE:
+    return "Switch game HUD localization between EN and TR";
+  case SYS_UI_TEXT_SCALE:
+    return "Cycle game HUD text scale (1.0x, 1.25x, 1.5x)";
+  case SYS_UI_ASPECT:
+    return "Preview game HUD inside Auto, 16:9, 4:3, or 9:16 frame";
+  case SYS_INPUT_ADD:
+    return "Add a new custom input action (Dash / ActN)";
   case ASSET:
     return s->media[h.index].broken  ? "Broken asset file"
            : s->media[h.index].audio ? "Click to preview audio"

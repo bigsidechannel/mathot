@@ -636,6 +636,10 @@ typedef enum {
   SYS_UI_BIND_SCORE,
   SYS_UI_PREVIEW,
   SYS_UI_SELECT,
+  SYS_UI_LOCALE,
+  SYS_UI_TEXT_SCALE,
+  SYS_UI_ASPECT,
+  SYS_INPUT_ADD,
   SYS_AUDIO_VOL,
   SYS_AUDIO_SOLO,
   SYS_AUDIO_FADE,
@@ -888,6 +892,7 @@ typedef struct Studio {
   int selected_audio_cue_preset;
   int rebind_action_idx;
   bool hud_edit_preview;
+  int hud_preview_aspect;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;
