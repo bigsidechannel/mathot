@@ -22,9 +22,9 @@ tek tek doğrula ve kilometre taşını kontrol et. Kişisel başlangıç metinl
 ve sohbet dökümlerini proje belgelerinden ayrı tut.
 
 Mimariyi kullanıcı belirler. Uygulama aşaması başladı. Güncel kapsamı
-docs/DURUM.md ve ilgili iş kaydından doğrula. Büyük geliştirmeden önce kapsamı ve kabul koşullarını açıkla,
-kotayı sor ve başlama onayı bekle. Aynı görev için verilmiş onayı tekrar
-isteme. Onaylı işi küçük, doğrulanabilir adımlarla yürüt ve ara teslimlerde
+docs/DURUM.md ve ilgili iş kaydından doğrula. Büyük geliştirmeden önce kapsamı ve
+kabul koşullarını açıkla ve başlama onayı bekle. Aynı görev için verilmiş
+onayı tekrar isteme. Onaylı işi küçük, doğrulanabilir adımlarla yürüt ve ara teslimlerde
 durmadan testler, düzeltmeler ve belgeler dahil tek görev olarak bitir.
 Kapsam değişikliği veya gerçek bir engel varsa açıkça belirt. Derlemeleri
 sırayla tek işçiyle çalıştır. [Kabul listesini](docs/KABUL_KRITERLERI.md) uygula. Oyunun kaynaklarını motor deposuna ekleme.
@@ -52,6 +52,12 @@ API ve kod adlarını İngilizce, Doxygen açıklamalarını ve teknik belgeleri
 Türkçe yaz. Her modüle kendi README.md dosyasını ekle ve rehbere bağla.
 
 Colab üzerinden Linux işlemci testleri için [Colab rehberini](docs/COLAB.md) izle.
+
+## Proje tercihleri
+
+- Mathot geliştirmesinde kota için tam izin var. Kota sorma.
+- Mathot deposu için GitHub erişimine tam izin var. Erişim onayını tekrar sorma.
+  Göreve özel kısıtlamaları ve teslim kurallarını koru.
 
 ## Alt ajan orkestrasyonu
 

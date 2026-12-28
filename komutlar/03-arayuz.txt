@@ -1,6 +1,6 @@
 Türkçe çalış. Mathot deposunu aç (açık Mathot çalışma alanını kullan). pwd ve git rev-parse --show-toplevel ile doğru depoda olduğunu doğrula. Önce AGENTS.md, docs/MASTER_PLAN.md ve docs/DURUM.md içindeki güncel devri oku. AGENTS.md okuma ve doğrulama kurallarını uygula. Önceki sohbeti varsayma. Git durumunu, son commit'leri ve ilgili canlı iş kaydını karşılaştır. Erişemediğin veriyi açıkça belirt. Mevcut değişiklikleri koru.
 
-docs/UI_TASARIM_SISTEMI.md ve docs/UI_REFERANSLARI.md ile oradaki iki PNG'yi incele. Mevcut arayüz kodunu referanslarla karşılaştır. Görmediğin ekranı değerlendirmiş gibi yapma. Tuval alanı, hiyerarşi, tipografi, ikonlar, odak ve dar pencere davranışı için tek bir bütünlüklü görev öner. Dosya sınırını ve kabul ölçütlerini yaz. Kotamı sor ve başlama onayımı bekle.
+docs/UI_TASARIM_SISTEMI.md ve docs/UI_REFERANSLARI.md ile oradaki iki PNG'yi incele. Mevcut arayüz kodunu referanslarla karşılaştır. Görmediğin ekranı değerlendirmiş gibi yapma. Tuval alanı, hiyerarşi, tipografi, ikonlar, odak ve dar pencere davranışı için tek bir bütünlüklü görev öner. Dosya sınırını ve kabul ölçütlerini yaz. Başlama onayımı bekle.
 
 Onaydan sonra işi ara teslimlerde durmadan tamamla. Obsidian Dark, İngilizce arayüz ve C23 uyumunu koru. Tek işçiyle derle, docs/KABUL_KRITERLERI.md kontrollerini uygula. İki boyutta yeni görüntü alıp karşılaştır, hataları gider, belgeleri ve devri güncelle. Sonuçları ve kalan riskleri bildir.
 

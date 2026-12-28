@@ -2,7 +2,7 @@
 
 Yeni bir yapay zekâ sohbetinde **01-devam.txt** dosyasının tamamını
 mesaj olarak gönder. Terminalde çalıştırma. Aracın proje dosyalarına erişimi
-olmalı. İlk yanıtı inceleyip kapsam uygunsa kotayı ve başlama onayını belirt.
+olmalı. İlk yanıtı inceleyip kapsam uygunsa başlama onayını belirt.
 Aynı sohbette onaylanan iş bitene kadar tekrar komut göndermen gerekmez.
 
 - [01-devam.txt](01-devam.txt) · Yeni sohbette geliştirmeye devam et
