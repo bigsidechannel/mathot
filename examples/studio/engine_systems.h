@@ -198,6 +198,12 @@ typedef struct {
   int cue_count;
   int cue_capacity;
   MtVec2 listener_pos;
+  /** @brief SFX veya UI aktifken muzik veriyolunu otomatik kis (ducking). */
+  bool duck_music;
+  /** @brief Anlik veriyolu seviye gostergesi (kalici degil). */
+  float bus_activity[STUDIO_BUS_COUNT];
+  /** @brief Gecerli ses olay tetik sayaci (sessiz aygitta da artar). */
+  uint32_t cues_triggered;
 } StudioAudioMixer;
 
 typedef struct {

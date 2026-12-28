@@ -641,6 +641,11 @@ typedef enum {
   SYS_AUDIO_FADE,
   SYS_AUDIO_BIND_CUE,
   SYS_AUDIO_TEST,
+  SYS_AUDIO_SELECT_BUS,
+  SYS_AUDIO_VOL_STEP,
+  SYS_AUDIO_DUCK,
+  SYS_AUDIO_CUE_PRESET,
+  SYS_AUDIO_CUE_LOOP,
   SYS_CAM_DAMPING,
   SYS_CAM_CLEAR_PARALLAX,
   SYS_PHYS_MAT,
@@ -879,6 +884,8 @@ typedef struct Studio {
   int selected_emitter;
   bool particle_edit_preview;
   int selected_ui_widget;
+  int selected_audio_bus;
+  int selected_audio_cue_preset;
   int rebind_action_idx;
   bool hud_edit_preview;
   bool show_colliders;

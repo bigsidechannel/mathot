@@ -236,12 +236,14 @@ bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
   const int cidx = studio_audio_mixer_find_cue(&s->audio_mixer, event_name);
   StudioAudioBusId bus = STUDIO_BUS_SFX;
   float base_vol = 1.0f;
+  float pitch = 1.0f;
   float radius = spatial ? 14.0f : 0.0f;
   const char *asset_path = NULL;
   if (cidx >= 0) {
     const StudioAudioCue *cue = &s->audio_mixer.cues[cidx];
     bus = cue->bus;
     base_vol = cue->volume;
+    pitch = cue->pitch > 0.25f ? cue->pitch : 1.0f;
     radius = spatial ? cue->spatial_radius : 0.0f;
     asset_path = cue->asset_path;
   } else {
@@ -261,6 +263,10 @@ bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
           : (StudioStereoGain){
                 studio_audio_mixer_bus_gain(&s->audio_mixer, bus) * base_vol,
                 studio_audio_mixer_bus_gain(&s->audio_mixer, bus) * base_vol};
+  s->audio_mixer.cues_triggered++;
+  const float peak = fmaxf(sg.left, sg.right);
+  if (peak > s->audio_mixer.bus_activity[bus])
+    s->audio_mixer.bus_activity[bus] = fminf(1.0f, peak);
   if (sg.left <= 0.0005f && sg.right <= 0.0005f)
     return true;
   char full[1280];
@@ -273,8 +279,10 @@ bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
     SDL_free(buf);
     return false;
   }
+  const int out_freq =
+      (int)SDL_clamp(roundf((float)spec.freq * pitch), 8000.0f, 96000.0f);
   const SDL_AudioSpec f32_stereo = {
-      .format = SDL_AUDIO_F32, .channels = 2, .freq = spec.freq};
+      .format = SDL_AUDIO_F32, .channels = 2, .freq = out_freq};
   Uint8 *conv = NULL;
   int conv_len = 0;
   if (!SDL_ConvertAudioSamples(&spec, buf, (int)len, &f32_stereo, &conv,

@@ -2599,6 +2599,86 @@ static bool check_timeline_events_parity_d31(void) {
   return ok;
 }
 
+static bool check_audio_mixer_studio_d32(void) {
+  StudioAudioMixer mx;
+  studio_audio_mixer_init(&mx);
+  mx.buses[STUDIO_BUS_MASTER].volume = 1.0f;
+  mx.buses[STUDIO_BUS_MUSIC].volume = 0.8f;
+  mx.buses[STUDIO_BUS_SFX].volume = 0.9f;
+  mx.buses[STUDIO_BUS_UI].volume = 0.7f;
+  mx.duck_music = true;
+
+  bool ok =
+      fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) - 0.8f) < 1e-4f;
+  /* 1. SFX aktivitesi muzigi 0.35x kismali, zamanla eski seviyesine donmeli. */
+  mx.bus_activity[STUDIO_BUS_SFX] = 0.8f;
+  ok = ok && fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) -
+                   0.8f * 0.35f) < 1e-4f;
+  studio_audio_mixer_step(&mx, 0.5f);
+  ok = ok && mx.bus_activity[STUDIO_BUS_SFX] < 0.01f &&
+       fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) - 0.8f) < 1e-4f;
+
+  /* 2. Solo/Mute + Music loop ve UI cue baglama. */
+  mx.buses[STUDIO_BUS_UI].solo = true;
+  ok = ok && studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_SFX) == 0.0f &&
+       fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_UI) - 0.7f) < 1e-4f;
+  mx.buses[STUDIO_BUS_UI].solo = false;
+  mx.buses[STUDIO_BUS_MASTER].muted = true;
+  ok = ok && studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_UI) == 0.0f;
+  mx.buses[STUDIO_BUS_MASTER].muted = false;
+
+  StudioAudioCue mc = {.bus = STUDIO_BUS_MUSIC,
+                       .volume = 0.85f,
+                       .pitch = 1.0f,
+                       .spatial_radius = 0.0f,
+                       .loop = true};
+  SDL_strlcpy(mc.event_name, "Music", sizeof mc.event_name);
+  SDL_strlcpy(mc.asset_path, "audio/bgm.wav", sizeof mc.asset_path);
+  StudioAudioCue uc = {.bus = STUDIO_BUS_UI,
+                       .volume = 0.6f,
+                       .pitch = 1.2f,
+                       .spatial_radius = 0.0f,
+                       .loop = false};
+  SDL_strlcpy(uc.event_name, "Click", sizeof uc.event_name);
+  SDL_strlcpy(uc.asset_path, "audio/click.wav", sizeof uc.asset_path);
+  ok = ok && studio_audio_mixer_set_cue(&mx, mc) >= 0 &&
+       studio_audio_mixer_set_cue(&mx, uc) >= 0;
+
+  /* 3. .audio gidis-donus + duck= icermeyen eski v1 dosya uyumlulugu. */
+  const char *tmp_scene = "mathot_audio_d32_tmp.mtscene";
+  const char *tmp_aud = "mathot_audio_d32_tmp.mtscene.audio";
+  ok = ok && studio_audio_mixer_save(&mx, tmp_scene);
+  StudioAudioMixer loaded;
+  studio_audio_mixer_init(&loaded);
+  ok = ok && studio_audio_mixer_load(&loaded, tmp_scene) == 1 &&
+       loaded.duck_music && loaded.cue_count == 2;
+  const int mci = studio_audio_mixer_find_cue(&loaded, "Music");
+  const int uci = studio_audio_mixer_find_cue(&loaded, "Click");
+  ok = ok && mci >= 0 && loaded.cues[mci].loop &&
+       loaded.cues[mci].bus == STUDIO_BUS_MUSIC && uci >= 0 &&
+       !loaded.cues[uci].loop && loaded.cues[uci].bus == STUDIO_BUS_UI &&
+       fabsf(loaded.cues[uci].pitch - 1.2f) < 1e-3f;
+  studio_audio_mixer_free(&loaded);
+
+  FILE *leg = fopen(tmp_aud, "w");
+  if (leg) {
+    fputs("mathot-audio-v1\nbus=0 1.000 0 0\nbus=1 0.750 0 0\n", leg);
+    fclose(leg);
+    StudioAudioMixer leg_mx;
+    studio_audio_mixer_init(&leg_mx);
+    ok = ok && studio_audio_mixer_load(&leg_mx, tmp_scene) == 1 &&
+         !leg_mx.duck_music;
+    studio_audio_mixer_free(&leg_mx);
+  } else {
+    ok = false;
+  }
+  remove(tmp_aud);
+  studio_audio_mixer_free(&mx);
+  if (ok)
+    puts("STUDIO_AUDIO_D32_OK buses=4 duck=1 loop_cue=1 legacy_io=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2621,7 +2701,8 @@ bool studio_foundation_test(void) {
          check_pak_unpack_and_security() && check_collect_rule_sim() &&
          check_atlas_slicer_76() && check_particles_camera_d14() &&
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
-         check_physics_debug_draw_d23() && check_timeline_events_parity_d31();
+         check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
+         check_audio_mixer_studio_d32();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

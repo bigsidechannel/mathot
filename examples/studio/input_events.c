@@ -47,8 +47,10 @@ void editor_activate(Studio *s, Hit h) {
       h.action != FOLDER_SCROLL && h.action != ANIM_SCROLL &&
       h.action != ANIM_VIEW_MODE && h.action != FX_VIEW_MODE &&
       h.action != CAMERA_BOUNDS && h.action != PARTICLE_BURST_ALL &&
-      h.action != SYS_AUDIO_MUTE && h.action != SYS_CAM_TOGGLE &&
-      h.action != SYS_DEBUG_TOGGLE && h.action != SYS_OPEN_PANEL)
+      h.action != SYS_AUDIO_MUTE && h.action != SYS_AUDIO_SELECT_BUS &&
+      h.action != SYS_AUDIO_CUE_PRESET && h.action != SYS_AUDIO_TEST &&
+      h.action != SYS_CAM_TOGGLE && h.action != SYS_DEBUG_TOGGLE &&
+      h.action != SYS_OPEN_PANEL)
     return;
   switch (h.action) {
   case COMMAND:
@@ -2011,8 +2013,53 @@ void editor_activate(Studio *s, Hit h) {
       studio_status(s, "Started audio bus fade.");
     }
     break;
+  case SYS_AUDIO_SELECT_BUS:
+    if (i >= 0 && i < STUDIO_BUS_COUNT)
+      s->selected_audio_bus = i;
+    break;
+  case SYS_AUDIO_VOL_STEP:
+    if (!a->playing) {
+      const int sb = SDL_clamp(s->selected_audio_bus, 0, STUDIO_BUS_COUNT - 1);
+      s->audio_mixer.buses[sb].volume = SDL_clamp(
+          s->audio_mixer.buses[sb].volume + (i < 0 ? -0.1f : 0.1f), 0.0f, 1.0f);
+      s->audio_mixer.buses[sb].fade_target = s->audio_mixer.buses[sb].volume;
+      s->audio_mixer.buses[sb].fade_rate = 0.0f;
+      editor_record(s);
+      studio_status(s, "Adjusted selected audio bus volume.");
+    }
+    break;
+  case SYS_AUDIO_DUCK:
+    if (!a->playing) {
+      s->audio_mixer.duck_music = !s->audio_mixer.duck_music;
+      editor_record(s);
+      studio_status(s, s->audio_mixer.duck_music
+                           ? "Music auto-ducking enabled."
+                           : "Music auto-ducking disabled.");
+    }
+    break;
+  case SYS_AUDIO_CUE_PRESET:
+    s->selected_audio_cue_preset = (s->selected_audio_cue_preset + 1) % 5;
+    break;
+  case SYS_AUDIO_CUE_LOOP:
+    if (!a->playing) {
+      static const char *const kCueNames[5] = {"Jump", "Hit", "Music", "Click",
+                                               "Step"};
+      const int cp = SDL_clamp(s->selected_audio_cue_preset, 0, 4);
+      const int ci =
+          studio_audio_mixer_find_cue(&s->audio_mixer, kCueNames[cp]);
+      if (ci >= 0) {
+        s->audio_mixer.cues[ci].loop = !s->audio_mixer.cues[ci].loop;
+        editor_record(s);
+        studio_status(s, s->audio_mixer.cues[ci].loop ? "Audio cue loop on."
+                                                      : "Audio cue loop off.");
+      }
+    }
+    break;
   case SYS_AUDIO_BIND_CUE:
     if (!a->playing) {
+      static const char *const kCueNames[5] = {"Jump", "Hit", "Music", "Click",
+                                               "Step"};
+      const int cp = SDL_clamp(s->selected_audio_cue_preset, 0, 4);
       const char *wav = NULL;
       if (s->selected_asset >= 0 && s->selected_asset < s->count &&
           s->media[s->selected_asset].audio) {
@@ -2026,25 +2073,37 @@ void editor_activate(Studio *s, Hit h) {
         }
       }
       if (wav) {
-        StudioAudioCue cue = {.bus = STUDIO_BUS_SFX,
+        const bool is_music = (cp == 2);
+        const bool is_ui = (cp == 3);
+        StudioAudioCue cue = {.bus = is_music ? STUDIO_BUS_MUSIC
+                                     : is_ui  ? STUDIO_BUS_UI
+                                              : STUDIO_BUS_SFX,
                               .volume = 0.9f,
                               .pitch = 1.0f,
-                              .spatial_radius = 12.0f};
-        SDL_strlcpy(cue.event_name, "Jump", sizeof cue.event_name);
+                              .spatial_radius =
+                                  (is_music || is_ui) ? 0.0f : 12.0f,
+                              .loop = is_music};
+        SDL_strlcpy(cue.event_name, kCueNames[cp], sizeof cue.event_name);
         SDL_strlcpy(cue.asset_path, wav, sizeof cue.asset_path);
         (void)studio_audio_mixer_set_cue(&s->audio_mixer, cue);
         editor_record(s);
-        studio_status(s, "Bound audio cue 'Jump'.");
+        char msg[64];
+        SDL_snprintf(msg, sizeof msg, "Bound audio cue '%s'.", kCueNames[cp]);
+        studio_status(s, msg);
       } else {
         studio_status(s, "Import a WAV asset first to bind a cue.");
       }
     }
     break;
   case SYS_AUDIO_TEST: {
-    const MtVec2 pos = {s->app.camera.position.x + 2.5f,
+    static const char *const kCueNames[5] = {"Jump", "Hit", "Music", "Click",
+                                             "Step"};
+    const int cp = SDL_clamp(s->selected_audio_cue_preset, 0, 4);
+    const bool spatial = (cp != 2 && cp != 3);
+    const MtVec2 pos = {s->app.camera.position.x + (spatial ? 2.5f : 0.0f),
                         s->app.camera.position.y};
-    if (studio_play_spatial_cue(s, "Jump", pos, true))
-      studio_status(s, "Played 2D spatial audio cue.");
+    if (studio_play_spatial_cue(s, kCueNames[cp], pos, spatial))
+      studio_status(s, "Played 2D audio cue.");
     else
       studio_status(s, "No audio cue or WAV asset available.");
     break;

@@ -62,6 +62,9 @@ void studio_audio_mixer_clear(StudioAudioMixer *mx) {
     return;
   mx->cue_count = 0;
   mx->listener_pos = (MtVec2){0.0f, 0.0f};
+  mx->duck_music = false;
+  memset(mx->bus_activity, 0, sizeof mx->bus_activity);
+  mx->cues_triggered = 0U;
   reset_buses(mx);
 }
 
@@ -79,6 +82,7 @@ bool studio_audio_mixer_copy(StudioAudioMixer *dst,
   studio_audio_mixer_clear(dst);
   memcpy(dst->buses, src->buses, sizeof dst->buses);
   dst->listener_pos = src->listener_pos;
+  dst->duck_music = src->duck_music;
   if (src->cue_count > 0) {
     if (!reserve_cues(dst, src->cue_count))
       return false;
@@ -115,6 +119,11 @@ void studio_audio_mixer_step(StudioAudioMixer *mx, float dt) {
   if (!mx || !isfinite(dt) || dt <= 0.0f)
     return;
   for (int i = 0; i < STUDIO_BUS_COUNT; ++i) {
+    if (mx->bus_activity[i] > 0.0f) {
+      mx->bus_activity[i] -= 2.2f * dt;
+      if (mx->bus_activity[i] < 0.0f)
+        mx->bus_activity[i] = 0.0f;
+    }
     StudioAudioBus *b = &mx->buses[i];
     if (b->fade_rate <= 0.0f)
       continue;
@@ -149,7 +158,13 @@ float studio_audio_mixer_bus_gain(const StudioAudioMixer *mx,
     return 0.0f;
   if (any_solo && !b->solo)
     return 0.0f;
-  return master * clamp01(b->volume);
+  float g = master * clamp01(b->volume);
+  if (bus == STUDIO_BUS_MUSIC && mx->duck_music &&
+      (mx->bus_activity[STUDIO_BUS_SFX] > 0.05f ||
+       mx->bus_activity[STUDIO_BUS_UI] > 0.05f)) {
+    g *= 0.35f;
+  }
+  return g;
 }
 
 StudioStereoGain studio_audio_mixer_spatial_gain(const StudioAudioMixer *mx,
@@ -226,7 +241,7 @@ bool studio_audio_mixer_remove_cue(StudioAudioMixer *mx,
 bool studio_audio_mixer_is_default(const StudioAudioMixer *mx) {
   if (!mx)
     return true;
-  if (mx->cue_count > 0)
+  if (mx->cue_count > 0 || mx->duck_music)
     return false;
   for (int i = 0; i < STUDIO_BUS_COUNT; ++i) {
     const float expected_vol = (i == STUDIO_BUS_MUSIC) ? 0.75f : 1.0f;
@@ -241,6 +256,7 @@ uint64_t studio_audio_mixer_hash(const StudioAudioMixer *mx, uint64_t seed) {
   if (!mx)
     return seed;
   uint64_t h = aud_fnv(seed, mx->buses, sizeof mx->buses);
+  h = aud_fnv(h, &mx->duck_music, sizeof mx->duck_music);
   h = aud_fnv(h, &mx->cue_count, sizeof mx->cue_count);
   for (int i = 0; i < mx->cue_count; ++i) {
     const StudioAudioCue *c = &mx->cues[i];
@@ -259,6 +275,8 @@ bool studio_audio_mixer_write_fp(const StudioAudioMixer *mx, FILE *fp) {
   if (!mx || !fp)
     return false;
   bool ok = fprintf(fp, "mathot-audio-v1\n") >= 0;
+  if (ok && mx->duck_music)
+    ok = fprintf(fp, "duck=1\n") >= 0;
   for (int i = 0; ok && i < STUDIO_BUS_COUNT; ++i) {
     ok = fprintf(fp, "bus=%d %.3f %d %d\n", i, (double)mx->buses[i].volume,
                  mx->buses[i].muted ? 1 : 0, mx->buses[i].solo ? 1 : 0) >= 0;
@@ -340,7 +358,13 @@ int studio_audio_mixer_load(StudioAudioMixer *mx, const char *scene_path) {
   while (ok && fgets(line, sizeof line, fp)) {
     if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
       continue;
-    if (strncmp(line, "bus=", 4) == 0) {
+    if (strncmp(line, "duck=", 5) == 0) {
+      int dv = -1;
+      if (sscanf(line + 5, "%d", &dv) != 1 || (dv != 0 && dv != 1))
+        ok = false;
+      else
+        parsed.duck_music = dv != 0;
+    } else if (strncmp(line, "bus=", 4) == 0) {
       int id = -1, m = 0, s = 0;
       float v = 1.0f;
       if (sscanf(line + 4, "%d %f %d %d", &id, &v, &m, &s) != 4 || id < 0 ||

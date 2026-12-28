@@ -1545,3 +1545,13 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   kaydedilir, eski olay içermeyen dosyalarla uyumludur ve hem editörde
   hem `mathot-player` içinde sabit ve değişken kare süreleriyle birebir
   milisaniyede tetiklenir.
+
+## Görsel ses mikseri, ducking ve döngü (#79 · D3.2)
+
+- `Systems -> Audio` sayfası `Mst`, `Mus`, `SFX` ve `UI` veriyollarını
+  tıklanabilir canlı seviye çubuklarıyla gösterir; `Vol-`/`Vol+`, `Mute`,
+  `Solo`, `Fade` ve `Duck` (SFX/UI aktifken müziği `0.35x` kısar) seçili
+  veriyoluna uygulanır.
+- `Cue:<ad>` ile `Jump`/`Hit`/`Music`/`Click`/`Step` seçilip `Bind` ve
+  `Loop` ile kaydedilir; `.audio` biçimi eski `duck=` içermeyen v1
+  dosyalarıyla geriye uyumludur.

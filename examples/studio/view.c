@@ -707,6 +707,16 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Increase collider friction by 0.10";
   case TL_ADD_EVENT:
     return "Add or remove timeline event marker at playhead";
+  case SYS_AUDIO_SELECT_BUS:
+    return "Select audio mixer bus (Master, Music, SFX, or UI)";
+  case SYS_AUDIO_VOL_STEP:
+    return "Adjust selected audio bus volume by 10%";
+  case SYS_AUDIO_DUCK:
+    return "Auto-duck Music bus while SFX or UI plays";
+  case SYS_AUDIO_CUE_PRESET:
+    return "Cycle target audio event preset (Jump, Hit, Music, Click, Step)";
+  case SYS_AUDIO_CUE_LOOP:
+    return "Toggle loop flag on the selected audio cue";
   case ASSET:
     return s->media[h.index].broken  ? "Broken asset file"
            : s->media[h.index].audio ? "Click to preview audio"

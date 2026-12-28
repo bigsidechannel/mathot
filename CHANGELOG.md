@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Görsel ses mikseri, ducking ve döngülü olay bağlantısı (#79 · Dalga 3 · D3.2):**
+  `Audio` sayfasına 4 tıklanabilir veriyolu çubuğu (`Mst`/`Mus`/`SFX`/`UI`),
+  anlık aktivite göstergesi, `Vol-`/`Vol+`, otomatik müzik kısma (`Duck`),
+  olay şablonu seçimi ve `Loop` anahtarı eklendi.
 - **Zaman çizelgesi olay işaretçileri ve milisaniye eşliği (Dalga 3 · D3.1):**
   `Timeline` araç çubuğuna `+ Evt` eklendi; `anim_events` `.timeline`
   dosyasına (`event|...`) atomik kaydedilir, Undo/Play yedeğine dahildir

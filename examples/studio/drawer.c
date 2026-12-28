@@ -1275,38 +1275,47 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                   sizeof summary);
     }
   } else if (page == 2) {
-    studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_AUDIO_MUTE,
-                        STUDIO_BUS_MASTER, -1, "Master M",
-                        s->audio_mixer.buses[STUDIO_BUS_MASTER].muted, false,
+    static const char *const kCueNames[5] = {"Jump", "Hit", "Music", "Click",
+                                             "Step"};
+    const int sel_bus =
+        SDL_clamp(s->selected_audio_bus, 0, STUDIO_BUS_COUNT - 1);
+    const int cp = SDL_clamp(s->selected_audio_cue_preset, 0, 4);
+    const int ci = studio_audio_mixer_find_cue(&s->audio_mixer, kCueNames[cp]);
+    const bool cue_loop = ci >= 0 && s->audio_mixer.cues[ci].loop;
+    char cue_lbl[20];
+    SDL_snprintf(cue_lbl, sizeof cue_lbl, "Cue:%s", kCueNames[cp]);
+    studio_ui_ui_button(s, flow_next(&flow, 42.0f), SYS_AUDIO_VOL_STEP, -1, -1,
+                        "Vol-", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 42.0f), SYS_AUDIO_VOL_STEP, 1, -1,
+                        "Vol+", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 46.0f), SYS_AUDIO_MUTE, sel_bus, -1,
+                        "Mute", s->audio_mixer.buses[sel_bus].muted, false,
                         BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 62.0f), SYS_AUDIO_MUTE,
-                        STUDIO_BUS_MUSIC, -1, "Music M",
-                        s->audio_mixer.buses[STUDIO_BUS_MUSIC].muted, false,
+    studio_ui_ui_button(s, flow_next(&flow, 44.0f), SYS_AUDIO_SOLO, sel_bus, -1,
+                        "Solo", s->audio_mixer.buses[sel_bus].solo, !editable,
                         BTN_DEFAULT);
-    studio_ui_ui_button(
-        s, flow_next(&flow, 54.0f), SYS_AUDIO_MUTE, STUDIO_BUS_SFX, -1, "SFX M",
-        s->audio_mixer.buses[STUDIO_BUS_SFX].muted, false, BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_AUDIO_VOL,
-                        STUDIO_BUS_SFX, -1, "SFX Vol", false, false,
+    studio_ui_ui_button(s, flow_next(&flow, 44.0f), SYS_AUDIO_FADE, sel_bus, -1,
+                        "Fade", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 44.0f), SYS_AUDIO_DUCK, 0, -1,
+                        "Duck", s->audio_mixer.duck_music, !editable,
                         BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 62.0f), SYS_AUDIO_SOLO,
-                        STUDIO_BUS_SFX, -1, "SFX Solo",
-                        s->audio_mixer.buses[STUDIO_BUS_SFX].solo, false,
-                        BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_AUDIO_FADE,
-                        STUDIO_BUS_MUSIC, -1, "Fade", false, false,
-                        BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_AUDIO_BIND_CUE, 0, -1,
-                        "Bind Cue", false, !editable, BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_AUDIO_TEST, 0, -1,
+    studio_ui_ui_button(s, flow_next(&flow, 72.0f), SYS_AUDIO_CUE_PRESET, 0, -1,
+                        cue_lbl, false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 44.0f), SYS_AUDIO_BIND_CUE, 0, -1,
+                        "Bind", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 44.0f), SYS_AUDIO_CUE_LOOP, 0, -1,
+                        "Loop", cue_loop, !editable || ci < 0, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_AUDIO_TEST, 0, -1,
                         "Test 2D", false, false, BTN_DEFAULT);
     SDL_snprintf(
         summary, sizeof summary,
-        "Master:%d%%  Music:%d%%  SFX:%d%%  Cues:%d  Spatial pan active.",
+        "Mst:%d%%  Mus:%d%%  SFX:%d%%  UI:%d%%  Cues:%d  Trig:%u%s",
         (int)roundf(s->audio_mixer.buses[STUDIO_BUS_MASTER].volume * 100.0f),
         (int)roundf(s->audio_mixer.buses[STUDIO_BUS_MUSIC].volume * 100.0f),
         (int)roundf(s->audio_mixer.buses[STUDIO_BUS_SFX].volume * 100.0f),
-        s->audio_mixer.cue_count);
+        (int)roundf(s->audio_mixer.buses[STUDIO_BUS_UI].volume * 100.0f),
+        s->audio_mixer.cue_count, (unsigned)s->audio_mixer.cues_triggered,
+        s->audio_mixer.duck_music ? "  Duck" : "");
   } else if (page == 3) {
     studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_CAM_TOGGLE, 0, -1,
                         "Follow", s->camera2d.follow_node_id != 0, !editable,
@@ -1411,7 +1420,56 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                  (unsigned long long)s->live_debugger.stepped_frames);
   }
 
-  const float info_y = flow.y + flow.row_h + 14.0f;
+  float bottom_y = flow.y + flow.row_h;
+  if (page == 2 && bottom_y + 30.0f <= ry + rh) {
+    static const char *const kBusShort[STUDIO_BUS_COUNT] = {"Mst", "Mus", "SFX",
+                                                            "UI"};
+    const int sel_bus =
+        SDL_clamp(s->selected_audio_bus, 0, STUDIO_BUS_COUNT - 1);
+    const float strip_y = bottom_y + 5.0f;
+    const float strip_h = 24.0f;
+    const float gap = 4.0f;
+    const float sw = fmaxf(52.0f, floorf((rw - 16.0f - gap * 3.0f) * 0.25f));
+    for (int b = 0; b < STUDIO_BUS_COUNT; ++b) {
+      const float bx = rx + 8.0f + (float)b * (sw + gap);
+      const MtRect br = studio_ui_area(bx, strip_y, sw, strip_h);
+      const bool bsel = b == sel_bus;
+      const bool bhov = studio_ui_hot(s, br, SYS_AUDIO_SELECT_BUS, b);
+      studio_ui_rounded_framed(s, br, th->radius_control,
+                               bhov ? th->hover : th->surface,
+                               bsel ? th->focus : th->border);
+      const StudioAudioBus *bus = &s->audio_mixer.buses[b];
+      const float fill_w =
+          fmaxf(0.0f, (sw - 4.0f) * SDL_clamp(bus->volume, 0.0f, 1.0f));
+      const uint32_t bar_col =
+          bus->muted ? th->stop
+          : bus->solo
+              ? th->pause
+              : (s->audio_mixer.bus_activity[b] > 0.05f ? th->play
+                                                        : th->focus_tint);
+      if (fill_w > 1.0f)
+        studio_ui_rounded_box_alpha(
+            s,
+            studio_ui_area(bx + 2.0f, strip_y + 2.0f, fill_w, strip_h - 4.0f),
+            2.0f, bar_col, bus->muted ? 0.45f : 0.78f);
+      const float act_w =
+          fmaxf(0.0f, (sw - 4.0f) * SDL_clamp(s->audio_mixer.bus_activity[b],
+                                              0.0f, 1.0f));
+      if (act_w > 1.0f)
+        studio_ui_box_alpha(
+            s, studio_ui_area(bx + 2.0f, strip_y + strip_h - 4.0f, act_w, 2.0f),
+            th->play, 0.95f);
+      char blbl[28];
+      SDL_snprintf(blbl, sizeof blbl, "%s %d%%%s%s", kBusShort[b],
+                   (int)roundf(bus->volume * 100.0f), bus->muted ? " M" : "",
+                   bus->solo ? " S" : "");
+      studio_ui_label_ui(s, bx + 6.0f, strip_y + strip_h * 0.5f, 0,
+                         bsel ? th->text_primary : th->text_secondary, blbl,
+                         fmaxf(20.0f, sw - 12.0f));
+    }
+    bottom_y = strip_y + strip_h;
+  }
+  const float info_y = bottom_y + 14.0f;
   const bool show_graph = page == 6 && rw >= 360.0f &&
                           (ry + rh) - (flow.y + flow.row_h) >= 34.0f &&
                           s->live_debugger.count > 0;
