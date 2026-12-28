@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- [#161](https://github.com/bigsidechannel/mathot/issues/161) Proje sahnesi
+  yeniden açıldığında kaydedilen tekli veya çoklu seçim geri gelir.
+  [Seçim dosyası](docs/kararlar/002-secim.md) oyun paketine girmez.
+
 - Editörde katman, nesne etiketi ve prefab bağlantı dizileri büyüyebilir.
   Eksik okunabilen bağlantılar ve adsız katmanların geri yüklenmesi düzeltildi.
   Döşeme ve kural geçmişi yalnız editörde ayrılır.

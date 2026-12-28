@@ -42,7 +42,14 @@ def build_package(args: argparse.Namespace) -> Path:
         raise SystemExit(f"Hata: editor-data dizini bulunamadı: {editor_data}")
     shutil.copytree(editor_data, stage / "editor-data")
 
-    shutil.copytree(proj_dir, stage / "project")
+    def skip_selection(directory: str, names: list[str]) -> list[str]:
+        folder = Path(directory)
+        if not folder.is_relative_to(proj_dir / "scenes"):
+            return []
+        return [name for name in names
+                if name.endswith(".mtscene.selection") and (folder / name).is_file()]
+
+    shutil.copytree(proj_dir, stage / "project", ignore=skip_selection)
 
     lic_dir = stage / "LICENSES"
     lic_dir.mkdir()

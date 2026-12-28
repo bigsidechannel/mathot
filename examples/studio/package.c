@@ -26,6 +26,18 @@ static bool copy_file_mode(const char *src, const char *dst, bool exec_bit) {
   return true;
 }
 
+/* Editör seçimi oyun arşivine veya dağıtım dizinine girmez. */
+static bool is_scene_selection(const char *name) {
+  while (*name == '/' || *name == '\\')
+    ++name;
+  if (SDL_strncmp(name, "scenes/", 7) && SDL_strncmp(name, "scenes\\", 7))
+    return false;
+  const char suffix[] = ".mtscene.selection";
+  const size_t n = SDL_strlen(name);
+  return n >= sizeof suffix &&
+         SDL_strcmp(name + n - (sizeof suffix - 1), suffix) == 0;
+}
+
 static SDL_EnumerationResult SDLCALL copy_tree_cb(void *userdata,
                                                   const char *dirname,
                                                   const char *fname) {
@@ -52,13 +64,17 @@ static SDL_EnumerationResult SDLCALL copy_tree_cb(void *userdata,
       ctx->ok = false;
       return SDL_ENUM_FAILURE;
     }
-    TreeCopyCtx sub = {
-        .src_root = src, .dst_root = dst, .skip_name = NULL, .ok = true};
+    TreeCopyCtx sub = {.src_root = ctx->src_root,
+                       .dst_root = dst,
+                       .skip_name = NULL,
+                       .ok = true};
     if (!SDL_EnumerateDirectory(src, copy_tree_cb, &sub) || !sub.ok) {
       ctx->ok = false;
       return SDL_ENUM_FAILURE;
     }
   } else if (info.type == SDL_PATHTYPE_FILE) {
+    if (is_scene_selection(src + SDL_strlen(ctx->src_root)))
+      return SDL_ENUM_CONTINUE;
     if (!copy_file_mode(src, dst, false)) {
       ctx->ok = false;
       return SDL_ENUM_FAILURE;
@@ -140,7 +156,8 @@ static SDL_EnumerationResult SDLCALL collect_pak_cb(void *userdata,
       ctx->ok = false;
     return ctx->ok ? SDL_ENUM_CONTINUE : SDL_ENUM_FAILURE;
   }
-  if (info.type != SDL_PATHTYPE_FILE)
+  if (info.type != SDL_PATHTYPE_FILE ||
+      is_scene_selection(full + ctx->root_len))
     return SDL_ENUM_CONTINUE;
   const char *rel = full + ctx->root_len;
   while (*rel == '/' || *rel == '\\')

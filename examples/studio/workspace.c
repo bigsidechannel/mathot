@@ -579,8 +579,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
     if (a->scene.nodes[i].id > max_id)
       max_id = a->scene.nodes[i].id;
   a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
-  a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
-  studio_sel_clear(s);
+  studio_restore_selection(s, scene_full);
   s->box_selecting = false;
   s->box_additive = false;
   a->dragging = false;
@@ -673,10 +672,10 @@ bool editor_switch_next_scene(Studio *s) {
 
 static void remove_scene_with_sidecars(const char *scene_path) {
   static const char *const kExts[] = {
-      "",           ".tiles", ".rules", ".physics", ".timeline",
-      ".lighting",  ".input", ".ui",    ".audio",   ".camera",
-      ".particles", ".fsm",   ".nav",   ".meta",    ".layers",
-      ".prefabs",   ".anim",  ".fx",    ".autosave"};
+      "",           ".tiles", ".rules", ".physics",  ".timeline",
+      ".lighting",  ".input", ".ui",    ".audio",    ".camera",
+      ".particles", ".fsm",   ".nav",   ".meta",     ".layers",
+      ".prefabs",   ".anim",  ".fx",    ".autosave", ".selection"};
   for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
     char p[1100];
     if (SDL_snprintf(p, sizeof p, "%s%s", scene_path, kExts[i]) < (int)sizeof p)
@@ -891,8 +890,7 @@ bool studio_open_project(Studio *s, const char *path) {
     if (a->scene.nodes[i].id > max_id)
       max_id = a->scene.nodes[i].id;
   a->next_id = max_id == UINT64_MAX ? 1 : max_id + 1;
-  a->selected = a->scene.count > 0 ? 0 : SIZE_MAX;
-  studio_sel_clear(s);
+  studio_restore_selection(s, scene_full);
   s->box_selecting = false;
   s->box_additive = false;
   a->dragging = false;

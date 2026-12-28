@@ -103,21 +103,43 @@ def run_suite_mode(
     if shot is not None and (not shot.exists() or shot.stat().st_size <= 0):
         raise RuntimeError(f"Ekran goruntusu uretilemedi: {shot}")
 
-    reopen = subprocess.run(
-        [
-            str(editor),
-            "--test-zorder-align-reopen",
-            str(proj / "project.mtproj"),
-            fields["order"],
-        ],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    if reopen.returncode != 0 or "ZORDER_ALIGN_REOPEN_OK" not in reopen.stdout:
-        raise RuntimeError(reopen.stdout + reopen.stderr)
-    print(reopen.stdout.strip())
+    def check_reopen(primary: int, group: str) -> None:
+        reopen = subprocess.run(
+            [str(editor), "--test-zorder-align-reopen", str(proj / "project.mtproj"), fields["order"]],
+            env=env, capture_output=True, text=True, timeout=60,
+        )
+        got = parse_kv(reopen.stdout, "ZORDER_ALIGN_REOPEN_OK")
+        if reopen.returncode or got.get("primary") != str(primary) or got.get("group") != group:
+            raise RuntimeError(f"Beklenen seçim {primary}/{group}\n{reopen.stdout}{reopen.stderr}")
+        print(reopen.stdout.strip())
+
+    if compact == "1":
+        check_reopen(3, "-")
+        return
+    check_reopen(1, "1,2,3")
+    selection = proj / "scenes/main.mtscene.selection"
+    # Yalnız geçici proje değişir. Oyuncuya editör seçimi taşınmamalı.
+    pak = proj.parent / "selection.pak"
+    subprocess.run([str(editor), "--pack-pak", str(proj), str(pak)],
+                   env=env, check=True, timeout=60)
+    data = pak.read_bytes()
+    if b"main.mtscene" not in data or b".mtscene.selection" in data:
+        raise RuntimeError("Paketin sahne veya seçim içeriği hatalı.")
+    header = b"mathot-selection-v1\n"
+    selection.write_bytes(header + b"3\n3\n1\n2\n3\n")
+    check_reopen(3, "1,2,3")
+    selection.write_bytes(header + b"0\n0\n")
+    check_reopen(0, "-")
+    # Kilitli 5, gizli 6 ve silinmiş 99 atlanır. Liste sırası korunur.
+    selection.write_bytes(header + b"99\n5\n5\n3\n99\n6\n1\n")
+    check_reopen(3, "3,1")
+    for bad in (b"1\n2\n1\n", b"1\n2\n1\n1\n", b"18446744073709551616\n0\n", b"1\n0\nx"):
+        selection.write_bytes(header + bad)
+        check_reopen(2, "-")
+    selection.write_bytes(b"mathot-selection-v2\n3\n0\n")
+    check_reopen(2, "-")
+    selection.unlink()
+    check_reopen(2, "-")
 
 
 def run_player_parity(

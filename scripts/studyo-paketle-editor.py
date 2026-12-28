@@ -33,6 +33,10 @@ with tempfile.TemporaryDirectory() as root_str:
     if "export_game_ok files=6 guard=preserved" not in res.stdout:
         raise RuntimeError(res.stdout + res.stderr)
 
+    selection = Path("scenes/main.mtscene.selection")
+    if not (proj / selection).is_file() or (out_pkg / "project" / selection).exists():
+        raise RuntimeError("Seçim dosyası yalnızca editör projesinde kalmalı.")
+
     # Paketi bambaşka temiz dizine taşı ve özgün projeyi sil.
     clean_dir.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(out_pkg), str(clean_dir))

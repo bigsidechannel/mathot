@@ -45,6 +45,10 @@ with tempfile.TemporaryDirectory() as root_str:
         timeout=30,
     )
 
+    selection = Path("scenes/main.mtscene.selection")
+    before = (proj / selection).read_bytes()
+    asset = Path("assets/main.mtscene.selection")
+    (proj / asset).write_bytes(b"asset")
     subprocess.run(
         [
             sys.executable,
@@ -73,6 +77,11 @@ with tempfile.TemporaryDirectory() as root_str:
     with tarfile.open(archive, "r:gz") as tf:
         tf.extractall(clean)
     pkg_dir = clean / f"kodsuz-ornek-{version}-linux-x86_64"
+
+    if (pkg_dir / "project" / selection).exists() or (proj / selection).read_bytes() != before:
+        raise RuntimeError("Editör seçimi pakete girdi veya kaynak değişti")
+    if (pkg_dir / "project" / asset).read_bytes() != b"asset":
+        raise RuntimeError("Aynı adlı varlık korunmadı")
 
     # Varlıklar, lisanslar ve sürüm bilgisini doğrula
     for rel in (
@@ -143,7 +152,10 @@ with tempfile.TemporaryDirectory() as root_str:
         with zipfile.ZipFile(win_zip, "r") as zf:
             names = set(zf.namelist())
         prefix = f"kodsuz-ornek-{version}-windows-x86_64/"
+        if prefix + "project/" + selection.as_posix() in names:
+            raise RuntimeError("Windows paketine editör seçimi girdi")
         for rel in (
+            "project/" + asset.as_posix(),
             "oyna.bat",
             "mathot-player.exe",
             "VERSION.txt",

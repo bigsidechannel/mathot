@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #ifndef _WIN32
 #include <sys/stat.h>
 #endif
@@ -498,6 +499,129 @@ bool studio_lighting_save(const StudioLightingState *st,
   return finish_side(&out, write_lighting_fp(st, out.fp));
 }
 
+/* Seçim yalnız editöre aittir. Sıfır, birincil seçim olmadığını belirtir.
+ * Çoklu seçimin sırası sahne çizim sırasından bağımsızdır. */
+static const char selection_header[] = "mathot-selection-v1\n";
+
+static bool write_selection_fp(const Studio *s, FILE *fp) {
+  const MtEditorApp *app = &s->app;
+  const uint64_t primary =
+      app->selected < app->scene.count ? app->scene.nodes[app->selected].id : 0;
+  if (fprintf(fp, "%s%llu\n%d\n", selection_header, (unsigned long long)primary,
+              s->multi_sel_count) < 0)
+    return false;
+  for (int i = 0; i < s->multi_sel_count; ++i)
+    if (fprintf(fp, "%llu\n", (unsigned long long)s->multi_sel[i]) < 0)
+      return false;
+  return true;
+}
+
+static bool read_selection_number(FILE *fp, uint64_t *value) {
+  uint64_t v = 0;
+  int c = fgetc(fp);
+  int digits = 0;
+  while (c >= '0' && c <= '9') {
+    const uint64_t digit = (uint64_t)(c - '0');
+    if (++digits > 20 || v > (UINT64_MAX - digit) / 10)
+      return false;
+    v = v * 10 + digit;
+    c = fgetc(fp);
+  }
+  *value = v;
+  return digits > 0 && c == '\n';
+}
+
+typedef struct {
+  uint64_t id;
+  size_t slot;
+} SelectionEntry;
+
+static int compare_selection_id(const void *a, const void *b) {
+  const SelectionEntry *x = a, *y = b;
+  return (x->id > y->id) - (x->id < y->id);
+}
+
+/* Dosyayı tamamen doğrulamadan canlı seçimi değiştirme. Bozuk veya eksik
+ * ek dosya eski projelerin açılmasını engellemez. */
+void studio_restore_selection(Studio *s, const char *scene_path) {
+  const MtEditorScene *scene = &s->app.scene;
+  studio_sel_clear(s);
+  s->app.selected = scene->count ? 0 : SIZE_MAX;
+  char path[1100];
+  if (SDL_snprintf(path, sizeof path, "%s.selection", scene_path) >=
+      (int)sizeof path)
+    return;
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE)
+    return;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return;
+  char header[sizeof selection_header];
+  uint64_t primary = 0, count = 0;
+  bool ok = fgets(header, sizeof header, fp) &&
+            !strcmp(header, selection_header) &&
+            read_selection_number(fp, &primary) &&
+            read_selection_number(fp, &count) && count <= scene->count &&
+            count <= INT_MAX && count <= SIZE_MAX / sizeof(SelectionEntry);
+  SelectionEntry *entries = NULL;
+  if (ok && count) {
+    entries = SDL_malloc((size_t)count * sizeof *entries);
+    ok = entries != NULL;
+  }
+  for (size_t i = 0; ok && i < count; ++i) {
+    entries[i].slot = i;
+    ok = read_selection_number(fp, &entries[i].id) && entries[i].id != 0;
+  }
+  ok = ok && fgetc(fp) == EOF && !ferror(fp);
+  if (fclose(fp) != 0)
+    ok = false;
+  if (ok && count > 1) {
+    qsort(entries, (size_t)count, sizeof *entries, compare_selection_id);
+    for (size_t i = 1; i < count; ++i)
+      if (entries[i - 1].id == entries[i].id)
+        ok = false;
+  }
+  if (!ok || !studio_reserve_ids(&s->multi_sel, &s->multi_sel_capacity,
+                                 (size_t)count)) {
+    SDL_free(entries);
+    return;
+  }
+
+  /* Büyük gruplarda her kimlik için tüm sahneyi tarama. Silinen, gizli ve
+   * kilitli üyeleri atla, kalanların özgün seçim sırasını koru. */
+  if (count)
+    SDL_memset(s->multi_sel, 0, (size_t)count * sizeof *s->multi_sel);
+  s->app.selected = SIZE_MAX;
+  size_t first_slot = SIZE_MAX, first_index = SIZE_MAX;
+  for (size_t i = 0; i < scene->count; ++i) {
+    const MtEditorNode *node = &scene->nodes[i];
+    const SelectionEntry key = {.id = node->id};
+    const SelectionEntry *hit =
+        count ? bsearch(&key, entries, (size_t)count, sizeof *entries,
+                        compare_selection_id)
+              : NULL;
+    if ((!hit && node->id != primary) || !node->visible ||
+        studio_is_locked(s, node->id) || studio_node_layer_locked(s, node->id))
+      continue;
+    if (hit) {
+      s->multi_sel[hit->slot] = node->id;
+      if (hit->slot < first_slot) {
+        first_slot = hit->slot;
+        first_index = i;
+      }
+    }
+    if (node->id == primary)
+      s->app.selected = i;
+  }
+  SDL_free(entries);
+  for (size_t i = 0; i < count; ++i)
+    if (s->multi_sel[i])
+      s->multi_sel[s->multi_sel_count++] = s->multi_sel[i];
+  if (s->app.selected == SIZE_MAX)
+    s->app.selected = first_index;
+}
+
 /* Sahne dosyalarını (ve varsa .prefabs / .layers yan dosyalarını) önce ayrı
  * geçici yollara yazar, ardından hedefe taşır. Taşımada hata oluşursa taşınan
  * dosyalar yedekten geri alınır. */
@@ -624,6 +748,13 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     }
   }
 
+  if (s->has_project) {
+    if (SDL_snprintf(dst[file_count], sizeof dst[file_count], "%s.selection",
+                     scene_path) >= (int)sizeof dst[file_count])
+      return STUDIO_SAVE_FAILED;
+    kind[file_count++] = 16;
+  }
+
   /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
   bool stage_ok =
       studio_reserve_stage_file(dst[0], stage[0], sizeof(stage[0]), NULL) &&
@@ -667,8 +798,10 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = studio_camera2d_write_fp(&s->camera2d, fp);
     else if (kind[i] == 14)
       written = studio_particles_write_fp(&s->particle_bank, fp);
-    else
+    else if (kind[i] == 15)
       written = studio_fsm_write_fp(&s->fsm_bank, fp);
+    else if (kind[i] == 16)
+      written = write_selection_fp(s, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)

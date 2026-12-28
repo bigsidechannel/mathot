@@ -13,7 +13,7 @@ API korunur. Yeni 3B geliştirme ürün kapsamı dışındadır.
 |---|---|---|
 | 1 | Temel güvenilirlik: yaşam döngüsü, sahiplik, hata kodları, bellek havuzları, zamanlama/iş kuyruğu, dosya sistemi, tanı, proje/varlık kimliği ve sürümlü atomik kayıt | Bozuk girdi, kesilen kayıt, taşınan proje, sanitizer, uzun süreli çalıştırma, eski C23 tüketici ve dosya biçimi |
 | 2 | Editör doğrudan düzenleme: gizmo, kamera sınırı, panel ayırıcıları, marquee, grup hareketi, hizalama, Z-order, klavye erişimi, arama, odak ve Undo/Redo | #159/#160 kapalı; #161 yerel kabulden geçti. Kapanış için [devri](DURUM.md) kontrol et. Her işlem yeni süreçte kalıcı, 1360×824 ve 960×660 kırpmasız |
-| 3 | Görsel collider ve prefab: box/circle/polygon, sürüklenen kontrol noktaları, katman/mask, prefab instance/override/reset, sahne sekmeleri ve kirli dosya koruması | Aynı sahnede Play ve player temas eşliği; tek Undo/Redo; prefab yeniden içe aktarma ve iki sahne arasında kayıpsız geçiş. Aşama 2 kullanıcı onayı bekler |
+| 3 | Görsel collider ve prefab: box/circle/polygon, sürüklenen kontrol noktaları, katman/mask, prefab instance/override/reset, sahne sekmeleri ve kirli dosya koruması | Aynı sahnede Play ve player temas eşliği; tek Undo/Redo; prefab yeniden içe aktarma ve iki sahne arasında kayıpsız geçiş. Tamamlanan araçlar ve kalan kapsam için [devri](DURUM.md) kontrol et |
 | 4 | 2D çizim: sprite/atlas, sıralama, kamera, parallax, pixel-perfect, culling, batching, render target, shader/material, blend, ışık/gölge ve efektler | Piksel referansları, saydamlık/sıra, farklı pencere oranları, p50/p95 kare süresi ve tahsis sayısı |
 | 5 | Harita ve dünya: grid/tilemap katmanları, atlas tabanlı boyama, fırça/silgi/doldurma, collision/navigation, büyük harita görünürlük ve yükleme | Küçük ve büyük tilemap, kaydet/aç, çarpışma/yol bulma, editör ve player eşliği |
 | 6 | Fizik: sabit adım, dinamik/statik/kinematik gövdeler, temas/trigger, raycast, filtre/mask, sürtünme, yerçekimi, bağlar, hızlı cisim ve platformer davranışı | Deterministik testler, sahnede collider düzenleme ve hata çizimi, yeniden başlatma ve farklı kare hızları |
@@ -27,9 +27,10 @@ API korunur. Yeni 3B geliştirme ürün kapsamı dışındadır.
 
 ## İlerleme ve kararlar
 
-Önce #161 için [kalan teslim koşullarını](DURUM.md) doğrula. Sonra kullanıcı onayıyla Aşama 2 içinde
-collider, prefab iyileştirme ve çoklu sahne sekmelerini ayrı doğrulanabilir
-adımlarda yap. Sonraki alanlarda mevcut `src` modülleri ve testler başlangıç
+Önce #161 için [kalan teslim koşullarını](DURUM.md) doğrula.
+Görsel çarpışma araçları, prefab ve çoklu sahne yönetimi uygulandı.
+Bu alanlarda yeni iş seçmeden önce eksik kullanıcı işlemini doğrula.
+Sonraki alanlarda mevcut `src` modülleri ve testler başlangıç
 noktasıdır; eksik olan üretim bağlantısına öncelik ver. Platformer,
 üstten görünüş ve bulmaca türündeki küçük bağımsız oyunlar uçtan uca
 kanıt hedefidir. Gerçek oyun kaynakları motor deposu dışında tutulur.

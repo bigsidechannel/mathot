@@ -1,5 +1,14 @@
 # Tekrarı önleme
 
+## Seçim ile çizim sırasını ayrı doğrula · #161
+
+Proje açılırken ilk nesne seçiliyor ve grup temizleniyordu. Eski deney
+yalnızca sıra, ebeveyn ve görünürlüğü karşılaştırdığı için seçim kaybını
+yakalayamıyordu. [Yeni süreç deneyi](../scripts/studyo-zorder-hizala.py)
+ilk sırada olmayan birincil kimliği ve sahne sırasından farklı bir grubu
+karşılaştırır. Hedefe taşıma sırasında oluşturulan hata sonrasında önceki
+sahne ve seçimin birlikte kaldığını da denetler.
+
 ## Wayland `xdg-shell` programatik pencere geri açma sınırı ve `libdecor-gtk` · 27 Aralık 2026
 
 Wayland `xdg_toplevel` protokolünde `set_minimized` vardır ancak `unset_minimized`

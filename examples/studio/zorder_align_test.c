@@ -339,9 +339,17 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
       SDL_SetError("#161 reopen hidden gorunurluk bozuldu");
       return false;
     }
-    printf(
-        "ZORDER_ALIGN_REOPEN_OK count=%zu order=%s parent_ok=1 hidden_ok=1\n",
-        s->app.scene.count, actual);
+    const uint64_t primary = s->app.selected < s->app.scene.count
+                                 ? s->app.scene.nodes[s->app.selected].id
+                                 : 0;
+    printf("ZORDER_ALIGN_REOPEN_OK count=%zu order=%s parent_ok=1 hidden_ok=1 "
+           "primary=%llu group=",
+           s->app.scene.count, actual, (unsigned long long)primary);
+    if (!s->multi_sel_count)
+      putchar('-');
+    for (int i = 0; i < s->multi_sel_count; ++i)
+      printf("%s%llu", i ? "," : "", (unsigned long long)s->multi_sel[i]);
+    putchar('\n');
     fflush(stdout);
     return true;
   }
@@ -933,7 +941,8 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
     /* Save project for reopen test in new process. */
     format_order_csv(s, g_st.saved_order, sizeof(g_st.saved_order));
     const uint64_t grp[] = {1, 2, 3};
-    set_multi_ids(s, grp, 3);
+    if (!set_multi_ids(s, grp, 3))
+      return false;
     s->gizmo_mode = STUDIO_GIZMO_MOVE;
     s->hide_gizmo = false;
     s->inspector_scroll = 0.0f;
@@ -973,6 +982,27 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
       SDL_SetError("#161 min splitter clipped=%d", s->ui_clipped_count);
       return false;
     }
+    /* Görüntüden sonra dar pencerede grubu tekli seçimle değiştir.
+     * Geniş pencerede S ile kaydedilen üçlü grup diskte kalır. */
+    if (compact) {
+      studio_sel_clear(s);
+      s->app.selected = (size_t)find_node_index(s, 3);
+      if (studio_save_bundle(s, s->scene_path) != STUDIO_SAVE_OK)
+        return false;
+    }
+    /* Sahne hedefe taşındıktan sonra hata üret. Yeni süreçte hem gizli
+     * düğümün hem de önceki seçimin korunduğunu denetle. */
+    MtEditorNode *hidden = find_node(s, 6);
+    if (!hidden || hidden->visible)
+      return false;
+    hidden->visible = true;
+    studio_sel_clear(s);
+    s->app.selected = SIZE_MAX;
+    s->edit->save_fail_commit = 2;
+    const StudioSaveStatus failed = studio_save_bundle(s, s->scene_path);
+    s->edit->save_fail_commit = 0;
+    if (failed != STUDIO_SAVE_FAILED)
+      return false;
     printf("ZORDER_ALIGN_OK compact=%d size=%ux%u marquee=1 shift_marquee=1 "
            "shift_click=1 group_gizmo=1 snap=1 parent_child=1 undo_redo=1 "
            "cancel_play=1 align_6=1 zorder_ui=1 min_splitters=1 clipped=0 "

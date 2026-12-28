@@ -4,7 +4,40 @@
 
 ## Sıradaki iş
 
-[#161 · Yerel kabul sonrası teslim ve kapsam kontrolü](https://github.com/bigsidechannel/mathot/issues/161)
+[#161 · Seçim kalıcılığı yerelde doğrulandı, uzak kontrolleri izle](https://github.com/bigsidechannel/mathot/issues/161)
+
+**28 Aralık 2026 · Yerel çalışma ağacı.** Temiz `main` tabanı `4b98708`.
+[Seçim kaydı](kararlar/002-secim.md), açılış, paket filtresi, testler ve
+belgeler aynı teslim kapsamında. #159 ve #160 tamamlandı. Kilometre taşı
+21'de #161 açık ve yorumsuz. Yeni geliştirme seçilmedi.
+
+**Yerel kabul.** Fedora 45, SDL X11, RTX 5070 Laptop, Debug, tek işçi.
+Önce üçlü seçimin yeni süreçte kaybolduğu yeniden üretildi. Düzeltmeden
+sonra sıra `2,3,4,5,1,6` iken birincil kimlik 1 ve grup `1,2,3` geri geldi.
+Dar pencerede tekli seçim 3 geri geldi. Boş, eksik, bozuk, kilitli, gizli,
+silinmiş kayıtlar ve taşıma hatasından sonra önceki kayda dönüş geçti.
+
+- [Kabul listesi](KABUL_KRITERLERI.md) ile `build-gpu` CTest 48/48
+  (GPU test kaydı kapalı). `build-night-sanitize` ASan/UBSan ve sızıntı
+  denetimi açık, GPU dışı 56/56 ve GPU 14/14. Dış istisnalar
+  [lsan.supp](../cmake/lsan.supp) içinde.
+- `python3 scripts/kalite-kontrol.py --gorsel build-gpu` iki referansla
+  birebir eşleşti. [#161 deneyi](../scripts/studyo-zorder-hizala.py)
+  normal ve bellek denetimli çalıştı. Gruplama için test son seçimi doğrudan
+  atar. Taşıma, hizalama ve geri alma geçti. Bağımsız oynatıcı her iki
+  çizim sırasında beklenen rengi üretti. Seçim dosyası dağıtım klasörüne
+  ve doğrudan üretilen arşive girmedi.
+- Wayland ile bellek denetimli 14 GPU testi ve #161 deneyi tekrar geçti.
+  Görsel referans karşılaştırması yalnız X11 üzerinde yapıldı.
+
+**Teslim kontrolü.** [Paket deneyi](../scripts/studyo-paket.py) ayrıca
+Linux ve Windows arşivlerinde seçim dosyasının atlandığını ve aynı adlı
+oyun varlığının korunduğunu denetler. Linux oyunu boş dizinde açılır.
+Windows arşiv denetimi tek başına Windows çalıştırma kanıtı değildir.
+Aynı commit için çekirdek ve Windows iş akışlarını denetle. Sürüm
+`1.43.0`, geriye uyumlu editör özelliği `1.44.0` adayında.
+
+## Önceki geliştirmeler · 27–28 Aralık 2026
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
@@ -131,7 +164,6 @@ görsel collider çizimi ile sürüklenebilir 4 yönlü boyutlandırma tutamaçl
 Inspector `Physics` kartı ve `mathot-editor`/`mathot-player` ortak deterministik 2D
 fizik çözücüsü eklendi (`STUDIO_PHYSICS_OK`). İki referans PNG (`1360x824`,
 `960x660`) görsel incelemeyle güncellendi.
-Sıradaki ürün aşaması: **Prefab ve çoklu sahne sistemi**.
 
 ## Temel mimari · 27 Aralık 2026 · Yerel çalışma ağacı
 

@@ -9,6 +9,10 @@ düzenleme komutları, proje yazımı ve paketleme editör hedefinde kalır.
 [Modül haritası](../examples/studio/README.md) uygulama ayrımını,
 [çekirdek](../src/editor/README.md) veri sahipliğini açıklar.
 
+[Editör seçimi](kararlar/002-secim.md) sahneye göre saklanır. Birincil
+nesne ile çoklu seçim sırası kalıcı kimliklere bağlıdır. Oyuncu bu
+bilgiyi yüklemez ve oyun paketleri seçim dosyasını içermez.
+
 **Veri kararı.** 1.x boyunca sahne kimliği kalıcıdır. Dizi konumu yalnız
 geçici erişim ve çizim sırası için kullanılır. Yeni nesne özelliklerini
 kimlikle ilişkilendir. Her özellik için kopyalama, silme, geri alma,

@@ -1054,6 +1054,16 @@ oturumu) üzerinde RTX 5070 Laptop ve Mesa llvmpipe ile `%100`
 
 ## Çoklu seçim ve hizalama kontrolü
 
+Proje sahnesini **S** ile kaydettiğinde editör, birincil nesneyi ve
+çoklu seçim sırasını sahne yanındaki `.selection` dosyasına yazar.
+Seçim değişikliği tek başına kaydetme uyarısı oluşturmaz. Sahneyi veya
+projeyi yeniden açtığında son kayıt geçerlidir. Eski projeler ek dosya
+gerektirmez. [Biçim ve hata davranışı](../../docs/kararlar/002-secim.md).
+
+[Çizim sırası deneyi](../../scripts/studyo-zorder-hizala.py) iki pencere
+boyutunda kaydeder, editörü kapatır ve yeni süreçte seçim kimlikleri ile
+çizim sırasını ayrı ayrı karşılaştırır. [Kabul komutları](../../docs/KABUL_KRITERLERI.md).
+
 #70 ile kaydırılmış ve yakınlaştırılmış kamerada kutuyla çoklu seçim,
 seçime ekleme/çıkarma, kilitli ve gizli nesnelerin seçim/taşıma/hizalama
 dışında tutulması, hizalama ve grup taşımanın tek geçmiş adımı olarak
