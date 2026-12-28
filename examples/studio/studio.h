@@ -107,6 +107,16 @@ typedef enum {
   STUDIO_BODY_KINEMATIC = 2
 } StudioBodyType;
 
+/** @brief Tek tıkla hazır 2D karakter kontrolcü kipi. */
+typedef enum {
+  /** @brief Genel fizik gövdesi (hazır kontrolcü yok). */
+  STUDIO_CHAR_NONE = 0,
+  /** @brief Yandan görünüş platformer (yerçekimi, coyote ve zıplama). */
+  STUDIO_CHAR_PLATFORMER = 1,
+  /** @brief Üstten görünüş 8 yönlü karakter (yerçekimsiz, normalize). */
+  STUDIO_CHAR_TOPDOWN = 2
+} StudioCharMode;
+
 /** @brief Nesne kimliğine bağlı 2D collider ve fizik özellikleri. */
 typedef struct {
   /** Bağlı olduğu sahne nesnesi kimliği. */
@@ -133,6 +143,12 @@ typedef struct {
   uint32_t layer;
   /** Çarpışılacak katmanlar bit maskesi. */
   uint32_t mask;
+  /** Hazır karakter kontrolcü kipi. */
+  StudioCharMode char_mode;
+  /** Karakter yatay veya üstten görünüş hareket hızı (birim/sn). */
+  float move_speed;
+  /** Süpürmeli alt-adım tünelleme koruması (CCD). */
+  bool ccd;
 } StudioCollider;
 
 /** @brief Sahnedeki tüm nesne collider ve fizik kayıtları. */
@@ -549,6 +565,10 @@ typedef enum {
   PHYSICS_MASK,
   PHYSICS_PROP,
   PHYSICS_OVERLAY,
+  PHYSICS_CHAR_MODE,
+  PHYSICS_CCD,
+  PHYSICS_FRIC_DEC,
+  PHYSICS_FRIC_INC,
   ANIM_VIEW_MODE,
   TL_PLAY,
   TL_REWIND,

@@ -2,6 +2,12 @@
 
 ## Yayımlanmamış
 
+- **Süpürmeli CCD ve hazır karakter kontrolcüleri (Dalga 2 · D2.2):**
+  `StudioCollider` içine `char_mode` (`Off`/`Platf`/`TopDn`), `move_speed`
+  ve `ccd` eklendi; hızlı gövdelerde alt-adımlı duvar/karo tünelleme
+  koruması, platformer/top-down hazır düğmeleri ve `Fr-`/`Fr+` sürtünme
+  kontrolleri geldi. `.physics` ve `.mtprefab` eski satırlarıyla geriye
+  uyumludur.
 - **Tilemap stüdyosu ve tam chunk kırpma (#81 · Dalga 2 · D2.1):**
   `Auto Col` (su hariç otomatik çarpışma + A* yenileme + tek Undo),
   `Atlas` dokulu karo çizimi, tüm katmanlarda chunk kırpma ve 4 kenar

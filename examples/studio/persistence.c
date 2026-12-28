@@ -416,13 +416,14 @@ static bool write_physics_bank_fp(const StudioPhysicsBank *bank, FILE *fp) {
       continue;
     if (fprintf(fp,
                 "collider|%llu|%d|%d|%d|%.4f|%.4f|%.4f|%.4f|%.4f|%.4f|%.4f|%"
-                ".4f|%u|%u\n",
+                ".4f|%u|%u|%d|%d|%.4f\n",
                 (unsigned long long)c->node_id, (int)c->shape,
                 (int)c->body_type, c->is_trigger ? 1 : 0, (double)c->offset.x,
                 (double)c->offset.y, (double)c->size.x, (double)c->size.y,
                 (double)c->radius, (double)c->gravity_scale,
                 (double)c->friction, (double)c->restitution,
-                (unsigned int)c->layer, (unsigned int)c->mask) < 0)
+                (unsigned int)c->layer, (unsigned int)c->mask,
+                (int)c->char_mode, c->ccd ? 1 : 0, (double)c->move_speed) < 0)
       return false;
   }
   return true;
@@ -1014,12 +1015,15 @@ bool studio_prefab_save(const StudioPrefab *pf, const char *path) {
     fprintf(fp, "vis=0\n");
   if (pf->has_physics && pf->physics.shape != STUDIO_COLLIDER_NONE) {
     const StudioCollider *c = &pf->physics;
-    fprintf(fp, "phys=%d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %u %u\n",
+    fprintf(fp,
+            "phys=%d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %u %u %d "
+            "%d %.4f\n",
             (int)c->shape, (int)c->body_type, c->is_trigger ? 1 : 0,
             (double)c->offset.x, (double)c->offset.y, (double)c->size.x,
             (double)c->size.y, (double)c->radius, (double)c->gravity_scale,
             (double)c->friction, (double)c->restitution, (unsigned)c->layer,
-            (unsigned)c->mask);
+            (unsigned)c->mask, (int)c->char_mode, c->ccd ? 1 : 0,
+            (double)c->move_speed);
   }
   const bool ok = !ferror(fp) && fflush(fp) == 0 && fclose(fp) == 0 &&
                   SDL_RenamePath(tmp, path);

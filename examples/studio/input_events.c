@@ -1211,6 +1211,69 @@ void editor_activate(Studio *s, Hit h) {
     studio_status(s, s->show_colliders ? "Collider overlay shown."
                                        : "Collider overlay hidden.");
     break;
+  case PHYSICS_CHAR_MODE:
+    if (!a->playing && editor_selection(s) && i >= STUDIO_CHAR_NONE &&
+        i <= STUDIO_CHAR_TOPDOWN) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        c->char_mode = (StudioCharMode)i;
+        if (i == STUDIO_CHAR_PLATFORMER) {
+          c->body_type = STUDIO_BODY_DYNAMIC;
+          c->gravity_scale = 1.0f;
+          c->friction = 0.2f;
+          c->move_speed = 5.5f;
+          c->ccd = true;
+        } else if (i == STUDIO_CHAR_TOPDOWN) {
+          c->body_type = STUDIO_BODY_DYNAMIC;
+          c->gravity_scale = 0.0f;
+          c->friction = 0.6f;
+          c->move_speed = 5.5f;
+          c->ccd = true;
+        }
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
+        editor_record(s);
+        studio_status(s, i == STUDIO_CHAR_PLATFORMER
+                             ? "Platformer controller preset applied (CCD on)."
+                         : i == STUDIO_CHAR_TOPDOWN
+                             ? "Top-down controller preset applied (CCD on)."
+                             : "Character controller disabled.");
+      }
+    }
+    break;
+  case PHYSICS_CCD:
+    if (!a->playing && editor_selection(s)) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        c->ccd = !c->ccd;
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
+        editor_record(s);
+        studio_status(s, c->ccd ? "Swept sub-step CCD enabled."
+                                : "Swept sub-step CCD disabled.");
+      }
+    }
+    break;
+  case PHYSICS_FRIC_DEC:
+  case PHYSICS_FRIC_INC:
+    if (!a->playing && editor_selection(s)) {
+      StudioCollider *c =
+          studio_physics_bank_find(&s->physics_bank, editor_selection(s)->id);
+      if (c) {
+        const float delta = (h.action == PHYSICS_FRIC_INC) ? 0.1f : -0.1f;
+        c->friction = SDL_clamp(c->friction + delta, 0.0f, 1.0f);
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
+        editor_record(s);
+        char msg[48];
+        SDL_snprintf(msg, sizeof(msg), "Friction set to %.2f.",
+                     (double)c->friction);
+        studio_status(s, msg);
+      }
+    }
+    break;
   case ANIM_VIEW_MODE:
     s->anim_view_mode = (i == 1) ? 1 : 0;
     if (s->anim_view_mode == 0)

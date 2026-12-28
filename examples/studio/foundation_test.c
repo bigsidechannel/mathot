@@ -2120,6 +2120,269 @@ static bool check_tilemap_studio_d21(void) {
   return ok;
 }
 
+static bool check_physics_ccd_controllers_d22(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  const uint64_t step_ns = 16666667ULL;
+
+  /* 1. CCD: ince statik duvar (0.2 kalinlik) ve kati karo tunellemesi yok. */
+  s->app.playing = true;
+  s->app.preview.runtime.nodes =
+      calloc(3, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 3;
+    s->app.preview.runtime.nodes[0].id = 1;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){-1.5f, 0.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){0.5f, 0.5f};
+    s->app.preview.runtime.nodes[1].id = 2;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){0.0f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){0.2f, 4.0f};
+    s->app.preview.runtime.nodes[2].id = 3;
+    s->app.preview.runtime.nodes[2].transform.translation =
+        (MtVec2){-2.0f, 2.5f};
+    s->app.preview.runtime.nodes[2].transform.scale = (MtVec2){0.5f, 0.5f};
+
+    StudioCollider *cb = studio_physics_bank_get_or_add(&s->physics_bank, 1,
+                                                        (MtVec2){0.5f, 0.5f});
+    StudioCollider *cw = studio_physics_bank_get_or_add(&s->physics_bank, 2,
+                                                        (MtVec2){0.2f, 4.0f});
+    StudioCollider *ct = studio_physics_bank_get_or_add(&s->physics_bank, 3,
+                                                        (MtVec2){0.5f, 0.5f});
+    ok = ok && cb && cw && ct;
+    if (ok) {
+      cb->body_type = STUDIO_BODY_DYNAMIC;
+      cb->gravity_scale = 0.0f;
+      cb->restitution = 0.0f;
+      cb->ccd = true;
+      cw->body_type = STUDIO_BODY_STATIC;
+      cw->size = (MtVec2){0.2f, 4.0f};
+      ct->body_type = STUDIO_BODY_DYNAMIC;
+      ct->gravity_scale = 0.0f;
+      ct->restitution = 0.0f;
+      ct->ccd = true;
+
+      /* Dunya (0..1, 2..3) hucresini kati karo (2) yap (ROWS=10 -> y:-5..5). */
+      const int col_x = MT_EDITOR_TILE_COLS / 2;
+      const int row_y = MT_EDITOR_TILE_ROWS / 2 + 2;
+      s->app.tiles[row_y * MT_EDITOR_TILE_COLS + col_x] = 2;
+
+      studio_physics_runtime_start(s);
+      s->physics_runtime[0].velocity = (MtVec2){60.0f, 0.0f};
+      s->physics_runtime[2].velocity = (MtVec2){60.0f, 0.0f};
+      bool wall_hit = false;
+      bool tile_hit = false;
+      for (int t = 0; t < 10; ++t) {
+        studio_physics_runtime_step(s, step_ns);
+        if (s->physics_runtime[0].hit_last_step)
+          wall_hit = true;
+        if (s->physics_runtime[2].hit_last_step)
+          tile_hit = true;
+      }
+      const float wall_x =
+          s->app.preview.runtime.nodes[0].transform.translation.x;
+      const float tile_x =
+          s->app.preview.runtime.nodes[2].transform.translation.x;
+      ok = ok && wall_x <= -0.34f && tile_x <= -0.24f && wall_hit && tile_hit;
+    }
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  studio_physics_bank_clear(&s->physics_bank);
+  SDL_memset(s->app.tiles, 0, sizeof(s->app.tiles));
+
+  /* 2. Platformer: yatay hareket + inis + 0.06s coyote ziplama. */
+  studio_input_map_defaults(&s->input_map);
+  s->app.preview.runtime.nodes =
+      calloc(2, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 2;
+    s->app.preview.runtime.nodes[0].id = 10;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){0.0f, 1.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.preview.runtime.nodes[1].id = 11;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){0.0f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){2.0f, 1.0f};
+    StudioCollider *cp = studio_physics_bank_get_or_add(&s->physics_bank, 10,
+                                                        (MtVec2){1.0f, 1.0f});
+    StudioCollider *cf = studio_physics_bank_get_or_add(&s->physics_bank, 11,
+                                                        (MtVec2){2.0f, 1.0f});
+    cp->body_type = STUDIO_BODY_DYNAMIC;
+    cp->char_mode = STUDIO_CHAR_PLATFORMER;
+    cp->move_speed = 5.5f;
+    cp->ccd = true;
+    cf->body_type = STUDIO_BODY_STATIC;
+    cf->size = (MtVec2){2.0f, 1.0f};
+    studio_physics_runtime_start(s);
+    for (int t = 0; t < 15; ++t) {
+      studio_input_map_begin_frame(&s->input_map);
+      studio_physics_runtime_step(s, step_ns);
+    }
+    const bool landed = s->physics_runtime[0].grounded;
+    /* Zeminden cikart ve 0.06s (4 tick) sonra coyote icinde zipla. */
+    s->app.preview.runtime.nodes[0].transform.translation.x = 3.0f;
+    for (int t = 0; t < 3; ++t) {
+      studio_input_map_begin_frame(&s->input_map);
+      studio_physics_runtime_step(s, step_ns);
+    }
+    studio_input_map_begin_frame(&s->input_map);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_SPACE, true);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_D, true);
+    studio_physics_runtime_step(s, step_ns);
+    const bool coyote_jumped = s->physics_runtime[0].velocity.y > 6.0f &&
+                               s->physics_runtime[0].velocity.x > 5.0f;
+    ok = ok && landed && coyote_jumped;
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  studio_physics_bank_clear(&s->physics_bank);
+
+  /* 3. Top-Down: yercekimsiz normalize capraz hareket ve duvar kaymasi. */
+  studio_input_map_defaults(&s->input_map);
+  s->app.preview.runtime.nodes =
+      calloc(2, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 2;
+    s->app.preview.runtime.nodes[0].id = 20;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){-2.0f, 0.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.preview.runtime.nodes[1].id = 21;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){-1.1f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){0.4f, 6.0f};
+    StudioCollider *ctd = studio_physics_bank_get_or_add(&s->physics_bank, 20,
+                                                         (MtVec2){1.0f, 1.0f});
+    StudioCollider *cw = studio_physics_bank_get_or_add(&s->physics_bank, 21,
+                                                        (MtVec2){0.4f, 6.0f});
+    ctd->body_type = STUDIO_BODY_DYNAMIC;
+    ctd->char_mode = STUDIO_CHAR_TOPDOWN;
+    ctd->gravity_scale = 0.0f;
+    ctd->move_speed = 5.5f;
+    ctd->friction = 0.6f;
+    ctd->ccd = true;
+    cw->body_type = STUDIO_BODY_STATIC;
+    cw->size = (MtVec2){0.4f, 6.0f};
+    studio_physics_runtime_start(s);
+    studio_input_map_begin_frame(&s->input_map);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_D, true);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_W, true);
+    studio_physics_runtime_step(s, step_ns);
+    const float diag_y =
+        s->app.preview.runtime.nodes[0].transform.translation.y;
+    const float slide_vy = s->physics_runtime[0].velocity.y;
+    const float expected_diag = 5.5f * 0.70710678f;
+    const bool slide_ok =
+        s->app.preview.runtime.nodes[0].transform.translation.x <= -1.79f &&
+        diag_y > 0.02f && fabsf(slide_vy - expected_diag) < 0.05f;
+    /* Tuslari birakinca surtunme hizi azaltmali. */
+    studio_input_map_begin_frame(&s->input_map);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_D, false);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_W, false);
+    for (int t = 0; t < 10; ++t) {
+      studio_physics_runtime_step(s, step_ns);
+      studio_input_map_begin_frame(&s->input_map);
+    }
+    ok = ok && slide_ok && fabsf(s->physics_runtime[0].velocity.y) < 1.0f;
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  s->app.playing = false;
+
+  /* 4. .physics 17 alan gidis-donus + eski 14 alan geriye uyumluluk. */
+  const char *tmp_scene = "mathot_physics_d22_tmp.mtscene";
+  const char *tmp_phys = "mathot_physics_d22_tmp.mtscene.physics";
+  ok = ok && studio_physics_bank_save(&s->physics_bank, tmp_scene);
+  StudioPhysicsBank loaded = {0};
+  ok = ok && studio_physics_bank_load(&loaded, tmp_scene) == 1;
+  const StudioCollider *lc = studio_physics_bank_find_const(&loaded, 20);
+  ok = ok && lc && lc->char_mode == STUDIO_CHAR_TOPDOWN && lc->ccd &&
+       fabsf(lc->move_speed - 5.5f) < 1e-3f;
+  studio_physics_bank_free(&loaded);
+  FILE *leg = fopen(tmp_phys, "w");
+  if (leg) {
+    fputs("mathot-physics-v1\ncollider|99|1|1|0|0|0|1|1|0.5|1|0.2|0|1|65535\n",
+          leg);
+    fclose(leg);
+    StudioPhysicsBank leg_bank = {0};
+    ok = ok && studio_physics_bank_load(&leg_bank, tmp_scene) == 1;
+    const StudioCollider *lg = studio_physics_bank_find_const(&leg_bank, 99);
+    ok = ok && lg && lg->char_mode == STUDIO_CHAR_NONE && !lg->ccd &&
+         fabsf(lg->move_speed - 5.5f) < 1e-3f;
+    studio_physics_bank_free(&leg_bank);
+  } else {
+    ok = false;
+  }
+  remove(tmp_phys);
+
+  /* 5. Prefab phys= 16 alan gidis-donus + eski 13 alan geriye uyumluluk. */
+  const char *tmp_pf = "mathot_prefab_d22_tmp.mtprefab";
+  StudioPrefab pf = {
+      .scale = {1.0f, 1.0f},
+      .has_physics = true,
+      .physics =
+          {
+              .shape = STUDIO_COLLIDER_BOX,
+              .body_type = STUDIO_BODY_DYNAMIC,
+              .size = {1.0f, 1.0f},
+              .radius = 0.5f,
+              .gravity_scale = 1.0f,
+              .friction = 0.3f,
+              .restitution = 0.1f,
+              .layer = 1U,
+              .mask = 0xFFFFU,
+              .char_mode = STUDIO_CHAR_PLATFORMER,
+              .move_speed = 6.25f,
+              .ccd = true,
+          },
+  };
+  SDL_strlcpy(pf.name, "Runner", sizeof pf.name);
+  SDL_strlcpy(pf.asset, "sprites/box.png", sizeof pf.asset);
+  ok = ok && studio_prefab_save(&pf, tmp_pf);
+  StudioPrefab pf_in = {0};
+  ok = ok && studio_prefab_load(&pf_in, tmp_pf) && pf_in.has_physics &&
+       pf_in.physics.char_mode == STUDIO_CHAR_PLATFORMER && pf_in.physics.ccd &&
+       fabsf(pf_in.physics.move_speed - 6.25f) < 1e-3f;
+  FILE *pf_leg = fopen(tmp_pf, "w");
+  if (pf_leg) {
+    fputs("mathot-prefab-v1\nname=Leg\nasset=sprites/box.png\nscale=1 1\n"
+          "child=-\nphys=1 1 0 0 0 1 1 0.5 1 0.2 0 1 65535\n",
+          pf_leg);
+    fclose(pf_leg);
+    StudioPrefab pf_leg_in = {0};
+    ok = ok && studio_prefab_load(&pf_leg_in, tmp_pf) &&
+         pf_leg_in.has_physics &&
+         pf_leg_in.physics.char_mode == STUDIO_CHAR_NONE &&
+         !pf_leg_in.physics.ccd &&
+         fabsf(pf_leg_in.physics.move_speed - 5.5f) < 1e-3f;
+  } else {
+    ok = false;
+  }
+  remove(tmp_pf);
+
+  studio_physics_runtime_free(s);
+  studio_physics_bank_free(&s->physics_bank);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_PHYSICS_D22_OK ccd_wall=1 ccd_tile=1 platf_coyote=1 "
+         "topdown_slide=1 legacy_io=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2141,7 +2404,7 @@ bool studio_foundation_test(void) {
          check_c23_sdk_live_compile_reload() &&
          check_pak_unpack_and_security() && check_collect_rule_sim() &&
          check_atlas_slicer_76() && check_particles_camera_d14() &&
-         check_tilemap_studio_d21();
+         check_tilemap_studio_d21() && check_physics_ccd_controllers_d22();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

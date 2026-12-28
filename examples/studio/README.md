@@ -1514,3 +1514,14 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   `mt_renderer_sprite_regions` üzerinden tek toplu geçişte çizer.
 - Ön plan ve çarpışma katmanları artık arka planla aynı görünür chunk
   aralığına kırpılır ve 4 dış kenarda auto-tile kabartması gösterir.
+
+## Süpürmeli CCD ve hazır 2D karakter kontrolcüleri (D2.2)
+
+- Denetçideki `Physics` kartı artık dinamik gövdeler için tek tıkla
+  `Off`, `Platf` (yerçekimi, coyote time, zıplama, `CCD` açık) ve
+  `TopDn` (yerçekimsiz normalize 8 yönlü hareket, `CCD` açık) kiplerini,
+  tüm collider'lar için `CCD` ve `Fr-`/`Fr+` sürtünme kontrollerini sunar.
+- Hızlı gövdeler (`step_dist > min_dim * 0.45` veya `ccd` etkin) ince
+  duvar ve katı karolarda tünel oluşmaması için 8 alt adıma kadar
+  süpürmeli olarak çözülür; `.physics` (14/17 alan) ve `.mtprefab`
+  (13/16 alan) eski dosyalarla geriye uyumludur.

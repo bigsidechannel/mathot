@@ -46,7 +46,8 @@ static float inspector_card_height(const Studio *s, int card,
       h += 29.0f; /* Size / Radius row */
       h += 29.0f; /* Offset row */
       if (col->body_type == STUDIO_BODY_DYNAMIC)
-        h += 29.0f; /* Gravity + Bounce row */
+        h += 58.0f; /* Gravity + Bounce row + Character controller row */
+      h += 29.0f;   /* CCD + Friction row */
     }
     return h;
   }
@@ -788,6 +789,52 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                                       fmaxf(20.0f, b.width - 22.0f));
             }
           }
+          py += 29.0f;
+          /* Satır 7: Karakter kontrolcüsü (Off / Platf / TopDn) */
+          if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+            const float b1 = floorf((iw - 8.0f) * 0.30f);
+            const float b2 = floorf((iw - 8.0f) * 0.35f);
+            const float b3 = iw - 8.0f - b1 - b2;
+            studio_ui_ui_button(s, studio_ui_area(ix, py, b1, 24.0f),
+                                PHYSICS_CHAR_MODE, STUDIO_CHAR_NONE, -1, "Off",
+                                col->char_mode == STUDIO_CHAR_NONE,
+                                s->app.playing, BTN_DEFAULT);
+            studio_ui_ui_button(
+                s, studio_ui_area(ix + b1 + 4.0f, py, b2, 24.0f),
+                PHYSICS_CHAR_MODE, STUDIO_CHAR_PLATFORMER, -1, "Platf",
+                col->char_mode == STUDIO_CHAR_PLATFORMER, s->app.playing,
+                BTN_DEFAULT);
+            studio_ui_ui_button(
+                s, studio_ui_area(ix + b1 + b2 + 8.0f, py, b3, 24.0f),
+                PHYSICS_CHAR_MODE, STUDIO_CHAR_TOPDOWN, -1, "TopDn",
+                col->char_mode == STUDIO_CHAR_TOPDOWN, s->app.playing,
+                BTN_DEFAULT);
+          }
+        }
+        py += 29.0f;
+        /* CCD + Friction satırı */
+        if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+          const float b_ccd = floorf((iw - 12.0f) * 0.32f);
+          const float b_fm = floorf((iw - 12.0f) * 0.22f);
+          const float b_val = floorf((iw - 12.0f) * 0.24f);
+          const float b_fp = iw - 12.0f - b_ccd - b_fm - b_val;
+          char fbuf[16];
+          SDL_snprintf(fbuf, sizeof(fbuf), "F%.2f", (double)col->friction);
+          studio_ui_ui_button(s, studio_ui_area(ix, py, b_ccd, 24.0f),
+                              PHYSICS_CCD, 0, -1, "CCD", col->ccd,
+                              s->app.playing, BTN_DEFAULT);
+          studio_ui_ui_button(
+              s, studio_ui_area(ix + b_ccd + 4.0f, py, b_fm, 24.0f),
+              PHYSICS_FRIC_DEC, 0, -1, "Fr-", false, s->app.playing,
+              BTN_DEFAULT);
+          studio_ui_label_numeric(s, ix + b_ccd + b_fm + 8.0f + b_val - 2.0f,
+                                  py + 12.0f, 0, th->text_secondary, fbuf,
+                                  fmaxf(20.0f, b_val));
+          studio_ui_ui_button(s,
+                              studio_ui_area(ix + b_ccd + b_fm + b_val + 12.0f,
+                                             py, b_fp, 24.0f),
+                              PHYSICS_FRIC_INC, 0, -1, "Fr+", false,
+                              s->app.playing, BTN_DEFAULT);
         }
       }
     }

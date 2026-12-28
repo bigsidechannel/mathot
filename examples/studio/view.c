@@ -697,6 +697,14 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Drag horizontally to adjust collider or physics value";
   case PHYSICS_OVERLAY:
     return "Toggle visual collider overlay in viewport";
+  case PHYSICS_CHAR_MODE:
+    return "Apply 1-click character controller (Off, Platformer, Top-Down)";
+  case PHYSICS_CCD:
+    return "Toggle swept sub-step CCD tunneling protection";
+  case PHYSICS_FRIC_DEC:
+    return "Decrease collider friction by 0.10";
+  case PHYSICS_FRIC_INC:
+    return "Increase collider friction by 0.10";
   case ASSET:
     return s->media[h.index].broken  ? "Broken asset file"
            : s->media[h.index].audio ? "Click to preview audio"
