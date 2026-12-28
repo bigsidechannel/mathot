@@ -42,10 +42,12 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
-  STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
-  STUDIO_ANIM_SRC_ATLAS_ID =
-      2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
+  /** @brief Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,
+  /** @brief Proje içi göreli PNG yolu (Faz 1). */
+  STUDIO_ANIM_SRC_PNG_PATH = 1,
+  /** @brief mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
+  STUDIO_ANIM_SRC_ATLAS_ID = 2
 } StudioAnimSourceKind;
 
 /** @brief Tür etiketli animasyon kare kaynağı kaydı. */
@@ -97,10 +99,12 @@ typedef enum {
 
 /** @brief 2D fizik gövdesi hareket türü. */
 typedef enum {
-  STUDIO_BODY_STATIC = 0, /**< Sabit gövde (zemin, duvar). */
-  STUDIO_BODY_DYNAMIC =
-      1, /**< Yerçekimi ve çarpışma tepkili hareketli gövde. */
-  STUDIO_BODY_KINEMATIC = 2 /**< Kural veya senaryo kontrollü katı gövde. */
+  /** @brief Sabit gövde (zemin, duvar). */
+  STUDIO_BODY_STATIC = 0,
+  /** @brief Yerçekimi ve çarpışma tepkili hareketli gövde. */
+  STUDIO_BODY_DYNAMIC = 1,
+  /** @brief Kural veya senaryo kontrollü katı gövde. */
+  STUDIO_BODY_KINEMATIC = 2
 } StudioBodyType;
 
 /** @brief Nesne kimliğine bağlı 2D collider ve fizik özellikleri. */

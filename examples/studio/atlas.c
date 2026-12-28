@@ -1300,9 +1300,14 @@ int studio_active_atlas_frame_index(const Studio *s, int atlas_index) {
   return 0;
 }
 
-static bool id_already_used(const char ids[][64], int count, const char *cand) {
+typedef struct {
+  char value[64];
+} AtlasIdSlot;
+
+static bool id_already_used(const AtlasIdSlot *ids, int count,
+                            const char *cand) {
   for (int i = 0; i < count; ++i)
-    if (SDL_strcmp(ids[i], cand) == 0)
+    if (SDL_strcmp(ids[i].value, cand) == 0)
       return true;
   return false;
 }
@@ -1382,7 +1387,7 @@ bool studio_atlas_slice_png(Studio *s, const char *rel_png, int cell_w,
   }
 
   /* Mevcut atlas varsa kare kimliklerini indeks sirasiyla koru. */
-  char (*ids)[64] = SDL_calloc((size_t)total, sizeof(*ids));
+  AtlasIdSlot *ids = SDL_calloc((size_t)total, sizeof(*ids));
   if (!ids) {
     set_err(err_buf, err_cap, "Out of memory");
     return false;
@@ -1402,18 +1407,18 @@ bool studio_atlas_slice_png(Studio *s, const char *rel_png, int cell_w,
   for (int i = 0; i < total; ++i) {
     if (has_existing && existing && i < existing->frame_count &&
         existing->frames[i].id[0] &&
-        !id_already_used((const char (*)[64])ids, i, existing->frames[i].id)) {
-      SDL_strlcpy(ids[i], existing->frames[i].id, sizeof(ids[i]));
+        !id_already_used(ids, i, existing->frames[i].id)) {
+      SDL_strlcpy(ids[i].value, existing->frames[i].id, sizeof(ids[i].value));
     } else {
       char cand[64];
       int suffix = i;
       for (;;) {
         SDL_snprintf(cand, sizeof(cand), "frame_%d", suffix);
-        if (!id_already_used((const char (*)[64])ids, i, cand))
+        if (!id_already_used(ids, i, cand))
           break;
         ++suffix;
       }
-      SDL_strlcpy(ids[i], cand, sizeof(ids[i]));
+      SDL_strlcpy(ids[i].value, cand, sizeof(ids[i].value));
     }
   }
   SDL_free(existing);
@@ -1461,7 +1466,7 @@ bool studio_atlas_slice_png(Studio *s, const char *rel_png, int cell_w,
       wok = fprintf(fp,
                     "    {\"id\": \"%s\", \"x\": %d, \"y\": %d, "
                     "\"w\": %d, \"h\": %d}%s\n",
-                    ids[idx], fx, fy, cell_w, cell_h,
+                    ids[idx].value, fx, fy, cell_w, cell_h,
                     (idx + 1 < total) ? "," : "") >= 0;
     }
   }
