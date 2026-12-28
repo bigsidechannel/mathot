@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 /* =========================================================================
  * Stage 9: Input Actions & Gamepad Mapping (.input, mathot-input-v1)
@@ -78,7 +79,9 @@ MtVec2 studio_input_map_axis2d(const StudioInputMap *m, const char *neg_x,
                                const char *pos_x, const char *neg_y,
                                const char *pos_y);
 bool studio_input_map_sync_mt_input(StudioInputMap *m, uint64_t interval_ns);
+bool studio_input_map_is_default(const StudioInputMap *m);
 uint64_t studio_input_map_hash(const StudioInputMap *m, uint64_t seed);
+bool studio_input_map_write_fp(const StudioInputMap *m, FILE *fp);
 bool studio_input_map_save(const StudioInputMap *m, const char *scene_path);
 int studio_input_map_load(StudioInputMap *m, const char *scene_path);
 
@@ -151,7 +154,11 @@ bool studio_game_ui_remove(StudioGameUiBank *b, uint32_t id);
 void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh);
 uint32_t studio_game_ui_focus_step(StudioGameUiBank *b, int delta);
 const char *studio_game_ui_activate_focused(const StudioGameUiBank *b);
+uint32_t studio_game_ui_hit_test(const StudioGameUiBank *b, MtRect viewport,
+                                 MtVec2 mouse_px);
+const char *studio_ui_anchor_name(StudioUiAnchor anchor);
 uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed);
+bool studio_game_ui_write_fp(const StudioGameUiBank *b, FILE *fp);
 bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path);
 int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path);
 
@@ -219,7 +226,9 @@ int studio_audio_mixer_find_cue(const StudioAudioMixer *mx,
 int studio_audio_mixer_set_cue(StudioAudioMixer *mx, StudioAudioCue cue);
 bool studio_audio_mixer_remove_cue(StudioAudioMixer *mx,
                                    const char *event_name);
+bool studio_audio_mixer_is_default(const StudioAudioMixer *mx);
 uint64_t studio_audio_mixer_hash(const StudioAudioMixer *mx, uint64_t seed);
+bool studio_audio_mixer_write_fp(const StudioAudioMixer *mx, FILE *fp);
 bool studio_audio_mixer_save(const StudioAudioMixer *mx,
                              const char *scene_path);
 int studio_audio_mixer_load(StudioAudioMixer *mx, const char *scene_path);
@@ -271,6 +280,7 @@ MtVec2 studio_camera2d_render_pos(const StudioCamera2D *c,
 MtVec2 studio_camera2d_parallax_offset(const StudioCamera2D *c, int layer_idx);
 int studio_camera2d_add_parallax(StudioCamera2D *c, StudioParallaxLayer layer);
 uint64_t studio_camera2d_hash(const StudioCamera2D *c, uint64_t seed);
+bool studio_camera2d_write_fp(const StudioCamera2D *c, FILE *fp);
 bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path);
 int studio_camera2d_load(StudioCamera2D *c, const char *scene_path);
 
@@ -358,12 +368,14 @@ typedef struct {
 typedef struct {
   MtVec2 pos;
   MtVec2 vel;
+  MtVec2 gravity;
   float age;
   float lifetime;
   float size_start;
   float size_end;
   uint32_t color_start;
   uint32_t color_end;
+  StudioParticlePreset preset;
   bool alive;
 } StudioParticle;
 
@@ -400,12 +412,15 @@ typedef struct {
 void studio_particles_init(StudioParticleBank *b, int pool_cap);
 void studio_particles_clear(StudioParticleBank *b);
 void studio_particles_free(StudioParticleBank *b);
+bool studio_particles_copy(StudioParticleBank *dst,
+                           const StudioParticleBank *src);
 StudioParticleEmitter studio_particle_preset(StudioParticlePreset preset);
 int studio_particles_add_emitter(StudioParticleBank *b,
                                  StudioParticleEmitter e);
 void studio_particles_burst(StudioParticleBank *b, int emitter_idx, int count);
 void studio_particles_step(StudioParticleBank *b, float dt);
 uint64_t studio_particles_hash(const StudioParticleBank *b, uint64_t seed);
+bool studio_particles_write_fp(const StudioParticleBank *b, FILE *fp);
 bool studio_particles_save(const StudioParticleBank *b, const char *scene_path);
 int studio_particles_load(StudioParticleBank *b, const char *scene_path);
 MtColor studio_light2d_normal_shade(MtColor albedo, MtVec3 normal_ts,
@@ -467,6 +482,7 @@ typedef struct {
 void studio_fsm_init(StudioFsmBank *b);
 void studio_fsm_clear(StudioFsmBank *b);
 void studio_fsm_free(StudioFsmBank *b);
+bool studio_fsm_copy(StudioFsmBank *dst, const StudioFsmBank *src);
 int studio_fsm_get_or_add(StudioFsmBank *b, uint32_t node_id,
                           const char *initial_state);
 bool studio_fsm_add_transition(StudioFsmBank *b, uint32_t node_id,
@@ -476,6 +492,7 @@ bool studio_fsm_trigger(StudioFsmBank *b, uint32_t node_id,
                         const char *event_name);
 const char *studio_fsm_state(const StudioFsmBank *b, uint32_t node_id);
 uint64_t studio_fsm_hash(const StudioFsmBank *b, uint64_t seed);
+bool studio_fsm_write_fp(const StudioFsmBank *b, FILE *fp);
 bool studio_fsm_save(const StudioFsmBank *b, const char *scene_path);
 int studio_fsm_load(StudioFsmBank *b, const char *scene_path);
 
@@ -560,6 +577,7 @@ typedef struct {
 
 typedef struct {
   char module_path[512];
+  char active_copy_path[560];
   void *dl_handle;
   StudioHotModuleApi api;
   int64_t last_mtime_ns;
@@ -577,6 +595,13 @@ bool studio_hot_module_hot_swap(StudioHotModule *hm,
 bool studio_hot_module_load_so(StudioHotModule *hm, const char *so_path,
                                void *user_ctx);
 bool studio_hot_module_needs_reload(const StudioHotModule *hm);
+
+/* C23 oyun modülü tek-tık şablon oluşturma ve canlı derleme */
+bool studio_c23_init_script(const char *project_dir, const char *sdk_header_src,
+                            char *out_script_path, size_t out_cap);
+bool studio_c23_compile_so(const char *script_path, const char *include_dir,
+                           const char *out_so_path, char *err_buf,
+                           size_t err_cap);
 
 /* =========================================================================
  * Stage 18: Smart Asset Pipeline, Persistent IDs & Atlas Packer (.meta)
@@ -706,5 +731,6 @@ void studio_pak_index_free(StudioPakIndex *idx);
 bool studio_pak_extract_entry(const char *pak_path, const StudioPakIndex *idx,
                               const char *entry_path, void **out_data,
                               uint32_t *out_size);
+bool studio_pak_unpack_to_dir(const char *pak_path, const char *dest_dir);
 
 #endif

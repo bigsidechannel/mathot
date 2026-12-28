@@ -148,11 +148,14 @@ static SDL_EnumerationResult SDLCALL collect_pak_cb(void *userdata,
   if (!*rel || SDL_strlen(rel) >= sizeof(ctx->entries[0].path))
     return SDL_ENUM_CONTINUE;
   size_t fsz = 0;
-  void *buf = SDL_LoadFile(full, &fsz);
-  if (!buf || fsz > UINT32_MAX) {
-    SDL_free(buf);
-    ctx->ok = false;
-    return SDL_ENUM_FAILURE;
+  void *buf = NULL;
+  if (info.size > 0) {
+    buf = SDL_LoadFile(full, &fsz);
+    if (!buf || fsz > UINT32_MAX) {
+      SDL_free(buf);
+      ctx->ok = false;
+      return SDL_ENUM_FAILURE;
+    }
   }
   if (ctx->count >= ctx->cap) {
     const int ncap = ctx->cap > 0 ? ctx->cap * 2 : 32;
@@ -188,7 +191,7 @@ static bool build_verified_pak(const char *proj_dir, const char *pak_path) {
             ctx.count > 0 && studio_pak_write(pak_path, ctx.entries, ctx.count);
   if (ok) {
     StudioPakIndex idx = {0};
-    ok = studio_pak_read_index(pak_path, &idx) == ctx.count;
+    ok = studio_pak_read_index(pak_path, &idx) == 1 && idx.count == ctx.count;
     studio_pak_index_free(&idx);
   }
   for (int i = 0; i < ctx.count; ++i)
@@ -196,6 +199,11 @@ static bool build_verified_pak(const char *proj_dir, const char *pak_path) {
   SDL_free(ctx.owned);
   SDL_free(ctx.entries);
   return ok;
+}
+
+bool studio_pack_project_pak(const char *proj_dir, const char *pak_path) {
+  return proj_dir && proj_dir[0] && pak_path && pak_path[0] &&
+         build_verified_pak(proj_dir, pak_path);
 }
 
 bool studio_export_game(Studio *s, const char *out_dir) {

@@ -2,6 +2,7 @@
 #define MATHOT_STUDIO_H
 #include "engine_systems.h"
 #include "gizmo.h"
+#include "mathot_sdk2d.h"
 #include "theme.h"
 #include <SDL3/SDL.h>
 #include <mathot/mathot.h>
@@ -143,6 +144,10 @@ typedef struct {
   MtVec2 velocity;    /**< Anlık hız (dünya birimi / sn). */
   bool grounded;      /**< Son adımda zemine temas etti mi? */
   bool hit_last_step; /**< Son adımda katı çarpışma yaşadı mı? */
+  /** @brief Platformer coyote time sayacı (sn). */
+  float coyote_timer;
+  /** @brief Platformer jump buffer sayacı (sn). */
+  float jump_buffer_timer;
 } StudioPhysicsRuntime;
 
 /** @brief Anahtar kare zaman çizelgesinde canlandırılabilen özellik kanalı. */
@@ -539,12 +544,42 @@ typedef enum {
   PARTICLE_ADD_PRESET,
   PARTICLE_BURST_ALL,
   PARTICLE_CLEAR,
+  PARTICLE_SELECT,
+  PARTICLE_ATTACH,
+  PARTICLE_TOGGLE_LOOP,
+  PARTICLE_REMOVE,
   SYS_UI_ADD,
   SYS_AUDIO_MUTE,
   SYS_CAM_TOGGLE,
   SYS_FSM_ACTION,
   SYS_DEBUG_TOGGLE,
-  SYS_OPEN_PANEL
+  SYS_OPEN_PANEL,
+  SYS_PAGE,
+  SYS_INPUT_REBIND,
+  SYS_INPUT_DEADZONE,
+  SYS_INPUT_RESET,
+  SYS_UI_ANCHOR,
+  SYS_UI_BIND_SCORE,
+  SYS_UI_PREVIEW,
+  SYS_UI_SELECT,
+  SYS_AUDIO_VOL,
+  SYS_AUDIO_SOLO,
+  SYS_AUDIO_FADE,
+  SYS_AUDIO_BIND_CUE,
+  SYS_AUDIO_TEST,
+  SYS_CAM_DAMPING,
+  SYS_CAM_CLEAR_PARALLAX,
+  SYS_PHYS_MAT,
+  SYS_NAV_TOGGLE,
+  SYS_SKEL_ADD,
+  SYS_SAVE_SLOT,
+  SYS_LOAD_SLOT,
+  SYS_C23_INIT,
+  SYS_C23_BUILD,
+  SYS_C23_UNLOAD,
+  SYS_DBG_PAUSE,
+  SYS_DBG_STEP,
+  SYS_DBG_LAYER
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -590,6 +625,24 @@ typedef struct {
   Action action;
   int index;
 } Hit;
+enum { STUDIO_SYS_HIST_MAX = 32 };
+
+typedef struct {
+  uint64_t hash;
+  StudioLightingState lighting;
+  StudioInputMap input_map;
+  StudioGameUiBank game_ui;
+  StudioAudioMixer audio_mixer;
+  StudioCamera2D camera2d;
+  StudioParticleBank particle_bank;
+  StudioFsmBank fsm_bank;
+  StudioTimerBank timer_bank;
+  StudioPhysicsBank physics_bank;
+  StudioTimelineBank timeline_bank;
+  RuleSnap rules;
+  MtCamera2 edit_camera;
+} StudioSysSnap;
+
 typedef struct StudioEditData StudioEditData;
 #ifdef MATHOT_STUDIO_EDITOR
 struct StudioEditData {
@@ -599,6 +652,8 @@ struct StudioEditData {
   int tile_hist_count, tile_hist_cursor;
   RuleSnap *rule_hist;
   int rule_hist_count;
+  StudioSysSnap *sys_hist;
+  int sys_hist_count, sys_hist_cursor;
   Hit hits[HIT_MAX];
   DiagEntry diags[DIAG_MAX];
   char (*scenes)[MT_SCENE_ASSET_PATH_MAX];
@@ -611,6 +666,8 @@ struct StudioEditData {
   StudioPhysicsBank play_backup_physics_bank;
   StudioTimelineBank play_backup_timeline_bank;
   StudioLightingState play_backup_lighting;
+  StudioSysSnap play_backup_sys;
+  bool play_backup_valid;
   PendingAction pending;
   char pending_path[1024];
   char pending_name[MT_PROJECT_NAME_MAX];
@@ -700,6 +757,25 @@ typedef struct Studio {
   StudioHotModule hot_module;
   StudioAssetRegistry asset_registry;
   StudioLiveDebugger live_debugger;
+  StudioAnimEventTrack anim_events;
+  StudioSkeleton2D skeleton;
+  StudioPhysMaterialKind phys_material;
+  uint64_t nav_agent_id;
+  uint64_t nav_target_id;
+  StudioGridCell nav_path[64];
+  int nav_path_len;
+  bool nav_active;
+  uint32_t nav_step_counter;
+  StudioSaveSlot quick_save;
+  bool quick_save_valid;
+  MtSdk2D sdk2d_host;
+  uint32_t hot_poll_counter;
+  uint32_t last_anim_ms;
+  int sys_page;
+  int selected_emitter;
+  int selected_ui_widget;
+  int rebind_action_idx;
+  bool hud_edit_preview;
   bool show_colliders;
   int collider_drag_handle;
   MtVec2 collider_drag_origin;
@@ -794,6 +870,14 @@ typedef struct Studio {
 bool studio_edit_init(Studio *s);
 bool studio_reserve_scenes(Studio *s, size_t n);
 void studio_edit_free(Studio *s);
+void studio_backup_play_state(Studio *s);
+void studio_restore_play_state(Studio *s);
+uint64_t studio_scene_nodes_hash(const MtEditorScene *scene);
+uint64_t studio_systems_combined_hash(const Studio *s);
+void studio_sys_hist_reset(Studio *s);
+void studio_sys_hist_push(Studio *s);
+bool studio_sys_hist_undo(Studio *s);
+bool studio_sys_hist_redo(Studio *s);
 bool studio_reserve_layers(Studio *s, size_t count);
 bool studio_reserve_meta(Studio *s, size_t count);
 bool studio_reserve_prefabs(Studio *s, size_t count);
@@ -822,6 +906,14 @@ int studio_glyph(Uint32 ch);
 Media *studio_find(Studio *s, const char *path);
 void studio_import(Studio *s, const char *path);
 bool studio_listen(Studio *s, const Media *m);
+bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
+                             bool spatial);
+bool studio_execute_ui_action(Studio *s, const char *action);
+bool studio_quick_save_game(Studio *s);
+bool studio_quick_load_game(Studio *s);
+void studio_sdk2d_bind_host(Studio *s);
+bool studio_c23_init_project_script(Studio *s);
+bool studio_c23_build_and_reload_project(Studio *s);
 bool studio_draw(Studio *s);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
@@ -1478,6 +1570,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 bool studio_export_game(Studio *s, const char *out_dir);
+bool studio_pack_project_pak(const char *proj_dir, const char *pak_path);
 bool studio_check_export_game(Studio *s, int step, char **args);
 bool studio_check_tree_search(Studio *s, int step);
 bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload);

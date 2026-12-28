@@ -1540,6 +1540,248 @@ static bool check_live_systems_integration(void) {
   return ok;
 }
 
+static bool check_undo_and_play_restore(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init(&s->app, 960, 660) == MT_SUCCESS;
+  if (ok) {
+    MtEditorNode hero = {
+        .id = 42, .visible = true, .transform = {.scale = {1, 1}}};
+    SDL_strlcpy(hero.name, "Hero", sizeof hero.name);
+    SDL_strlcpy(hero.asset, "sprites/player.png", sizeof hero.asset);
+    ok = mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS;
+    s->app.selected =
+        s->app.scene.count > 0 ? s->app.scene.count - 1 : SIZE_MAX;
+    s->app.next_id = 43;
+    studio_sys_hist_reset(s);
+    ok = ok &&
+         mt_editor_history_push(s->app.history, &s->app.scene, 0) == MT_SUCCESS;
+  }
+  /* 1. Buyuk/kucuk harf ve '_' duyarsiz girdi eylem eslesmesi */
+  ok = ok && studio_input_map_find(&s->input_map, "move_left") >= 0 &&
+       studio_input_map_find(&s->input_map, "MoveLeft") ==
+           studio_input_map_find(&s->input_map, "move_left") &&
+       studio_input_map_find(&s->input_map, "jump") >= 0;
+  /* 2. Sistem Undo/Redo (HUD + Particle + Camera) */
+  if (ok) {
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 0});
+    editor_activate(s, (Hit){.action = PARTICLE_ADD_PRESET,
+                             .index = STUDIO_PARTICLE_SPARKS});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 0});
+    ok = s->game_ui.count == 1 && s->particle_bank.emitter_count == 1 &&
+         s->camera2d.follow_node_id == 42U;
+    editor_command(s, MT_ECMD_UNDO);
+    ok = ok && s->camera2d.follow_node_id == 0U &&
+         s->particle_bank.emitter_count == 1;
+    editor_command(s, MT_ECMD_UNDO);
+    ok = ok && s->particle_bank.emitter_count == 0 && s->game_ui.count == 1;
+    editor_command(s, MT_ECMD_REDO);
+    editor_command(s, MT_ECMD_REDO);
+    ok = ok && s->particle_bank.emitter_count == 1 &&
+         s->camera2d.follow_node_id == 42U;
+  }
+  /* 3. Play -> canli mutasyon -> Stop tam durum geri yukleme */
+  if (ok) {
+    s->app.camera.position = (MtVec2){3.5f, -2.0f};
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    ok = s->app.playing;
+    if (ok) {
+      s->camera2d.pos = (MtVec2){99.0f, 99.0f};
+      s->game_ui.items[0].value = 12.0f;
+      s->app.camera.position = (MtVec2){50.0f, 50.0f};
+      editor_command(s, MT_ECMD_TOGGLE_PLAY);
+      ok = !s->app.playing && fabsf(s->app.camera.position.x - 3.5f) < 1e-3f &&
+           fabsf(s->game_ui.items[0].value - 80.0f) < 1e-3f &&
+           fabsf(s->camera2d.pos.x) < 1e-3f;
+    }
+  }
+  /* 4. Atomik .input/.ui/.audio/.camera/.particles/.fsm yan dosya kaydi */
+  if (ok) {
+    const char *tmp_sc = "/tmp/mathot_bundle_sys_test.mtscene";
+    ok = studio_input_map_rebind_key(&s->input_map, 0, SDL_SCANCODE_Q, false);
+    s->audio_mixer.buses[STUDIO_BUS_SFX].muted = true;
+    ok = ok && studio_save_bundle(s, tmp_sc) == STUDIO_SAVE_OK;
+    StudioInputMap in_re;
+    studio_input_map_init(&in_re);
+    StudioAudioMixer ax_re;
+    studio_audio_mixer_init(&ax_re);
+    ok = ok && studio_input_map_load(&in_re, tmp_sc) == 1 &&
+         in_re.items[0].key_primary == (uint32_t)SDL_SCANCODE_Q &&
+         studio_audio_mixer_load(&ax_re, tmp_sc) == 1 &&
+         ax_re.buses[STUDIO_BUS_SFX].muted;
+    studio_input_map_free(&in_re);
+    studio_audio_mixer_free(&ax_re);
+    static const char *const kExts[] = {
+        "",         ".tiles",    ".rules",     ".anim",  ".fx",
+        ".physics", ".timeline", ".lighting",  ".input", ".ui",
+        ".audio",   ".camera",   ".particles", ".fsm"};
+    for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
+      char p[256];
+      SDL_snprintf(p, sizeof p, "%s%s", tmp_sc, kExts[i]);
+      (void)SDL_RemovePath(p);
+    }
+  }
+  if (ok)
+    puts("STUDIO_UNDO_RESTORE_OK case_fold=1 sys_undo_redo=1 play_restore=1 "
+         "atomic_sidecars=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
+static bool check_c23_sdk_live_compile_reload(void) {
+#ifdef _WIN32
+  puts("STUDIO_C23_SDK_OK skipped=windows");
+  return true;
+#else
+  const char *proj = "/tmp/mathot_c23_hot_proj";
+  const char *scripts = "/tmp/mathot_c23_hot_proj/scripts";
+  const char *so_path = "/tmp/mathot_c23_hot_proj/scripts/game_module.so";
+  (void)SDL_CreateDirectory(proj);
+  char script_path[512], err[256];
+  bool ok = false;
+  const char *base = SDL_GetBasePath();
+  if (base) {
+    char base_hdr[1024];
+    if (SDL_snprintf(base_hdr, sizeof base_hdr, "%seditor-data/mathot_sdk2d.h",
+                     base) < (int)sizeof base_hdr)
+      ok = studio_c23_init_script(proj, base_hdr, script_path,
+                                  sizeof script_path);
+  }
+  if (!ok)
+    ok = studio_c23_init_script(proj, "editor-data/mathot_sdk2d.h", script_path,
+                                sizeof script_path);
+  if (!ok)
+    ok = studio_c23_init_script(proj, "examples/studio/mathot_sdk2d.h",
+                                script_path, sizeof script_path);
+  if (!ok)
+    ok = studio_c23_init_script(proj, "../examples/studio/mathot_sdk2d.h",
+                                script_path, sizeof script_path);
+  const char *v1_src =
+      "#include \"mathot_sdk2d.h\"\n"
+      "#include <string.h>\n"
+      "static int g_acc = 0;\n"
+      "static bool init(void *c) { (void)c; g_acc = 10; return true; }\n"
+      "static void step(void *c, float dt) {\n"
+      "  (void)dt; MtSdk2D *s = (MtSdk2D *)c;\n"
+      "  g_acc += 2;\n"
+      "  if (s && s->score_add) s->score_add(s, 2);\n"
+      "}\n"
+      "static size_t save(void *c, void *b, size_t cap) {\n"
+      "  (void)c; if (cap < sizeof(g_acc)) return 0;\n"
+      "  memcpy(b, &g_acc, sizeof(g_acc)); return sizeof(g_acc);\n"
+      "}\n"
+      "static bool rest(void *c, const void *b, size_t len) {\n"
+      "  (void)c; if (len != sizeof(g_acc)) return false;\n"
+      "  memcpy(&g_acc, b, sizeof(g_acc)); return true;\n"
+      "}\n"
+      "static const MtHotModuleApi kA = {MT_SDK2D_ABI_V1, init, step, save, "
+      "rest};\n"
+      "const MtHotModuleApi *mathot_hot_module_api(void) { return &kA; }\n";
+  const char *v2_src =
+      "#include \"mathot_sdk2d.h\"\n"
+      "#include <string.h>\n"
+      "static int g_acc = 0;\n"
+      "static bool init(void *c) { (void)c; g_acc = 0; return true; }\n"
+      "static void step(void *c, float dt) {\n"
+      "  (void)dt; MtSdk2D *s = (MtSdk2D *)c;\n"
+      "  g_acc += 50;\n"
+      "  if (s && s->score_add) s->score_add(s, g_acc);\n"
+      "}\n"
+      "static size_t save(void *c, void *b, size_t cap) {\n"
+      "  (void)c; if (cap < sizeof(g_acc)) return 0;\n"
+      "  memcpy(b, &g_acc, sizeof(g_acc)); return sizeof(g_acc);\n"
+      "}\n"
+      "static bool rest(void *c, const void *b, size_t len) {\n"
+      "  (void)c; if (len != sizeof(g_acc)) return false;\n"
+      "  memcpy(&g_acc, b, sizeof(g_acc)); return true;\n"
+      "}\n"
+      "static const MtHotModuleApi kA = {MT_SDK2D_ABI_V1, init, step, save, "
+      "rest};\n"
+      "const MtHotModuleApi *mathot_hot_module_api(void) { return &kA; }\n";
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  ok = ok && studio_edit_init(s) &&
+       SDL_SaveFile(script_path, v1_src, strlen(v1_src));
+  if (ok) {
+    ok = studio_c23_compile_so(script_path, scripts, so_path, err, sizeof err);
+    if (!ok) {
+      printf("STUDIO_C23_SDK_FAIL err=%s\n", err);
+    } else {
+      studio_sdk2d_bind_host(s);
+      ok = studio_hot_module_load_so(&s->hot_module, so_path, &s->sdk2d_host);
+      if (ok && s->hot_module.api.on_step)
+        s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
+      ok = ok && s->app.preview_score == 2;
+      /* Ayni .so yoluna v2 derle -> dlopen cache asilmali ve g_acc=12 korunmali
+       */
+      ok =
+          ok && SDL_SaveFile(script_path, v2_src, strlen(v2_src)) &&
+          studio_c23_compile_so(script_path, scripts, so_path, err,
+                                sizeof err) &&
+          studio_hot_module_load_so(&s->hot_module, so_path, &s->sdk2d_host);
+      if (ok && s->hot_module.api.on_step)
+        s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
+      /* g_acc (12) + 50 = 62, total score = 2 + 62 = 64 */
+      ok = ok && s->hot_module.reload_generation == 2U &&
+           s->app.preview_score == 64;
+    }
+  }
+  studio_hot_module_unload(&s->hot_module);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  free(s);
+  (void)SDL_RemovePath(so_path);
+  (void)SDL_RemovePath(script_path);
+  (void)SDL_RemovePath("/tmp/mathot_c23_hot_proj/scripts/mathot_sdk2d.h");
+  (void)SDL_RemovePath(scripts);
+  (void)SDL_RemovePath(proj);
+  if (ok)
+    puts("STUDIO_C23_SDK_OK compile_v1=1 hot_reload_same_path=1 "
+         "state_preserved=64");
+  return ok;
+#endif
+}
+
+static bool check_pak_unpack_and_security(void) {
+  const char *pak = "/tmp/mathot_unpack_test.pak";
+  const char *dir = "/tmp/mathot_unpack_dir";
+  const char *msg = "hello mathot pak";
+  const StudioPakInputEntry good[2] = {
+      {.path = "project.mtproj", .data = msg, .size = (uint32_t)strlen(msg)},
+      {.path = "scenes/empty.txt", .data = "", .size = 0U}};
+  const StudioPakInputEntry evil[1] = {
+      {.path = "../escape.txt", .data = msg, .size = (uint32_t)strlen(msg)}};
+  bool ok = !studio_pak_write("/tmp/mathot_evil.pak", evil, 1) &&
+            studio_pak_write(pak, good, 2) &&
+            studio_pak_unpack_to_dir(pak, dir);
+  if (ok) {
+    size_t sz = 0;
+    void *data = SDL_LoadFile("/tmp/mathot_unpack_dir/project.mtproj", &sz);
+    ok = data && sz == strlen(msg) && memcmp(data, msg, sz) == 0 &&
+         SDL_GetPathInfo("/tmp/mathot_unpack_dir/scenes/empty.txt", NULL);
+    SDL_free(data);
+  }
+  (void)SDL_RemovePath("/tmp/mathot_unpack_dir/scenes/empty.txt");
+  (void)SDL_RemovePath("/tmp/mathot_unpack_dir/scenes");
+  (void)SDL_RemovePath("/tmp/mathot_unpack_dir/project.mtproj");
+  (void)SDL_RemovePath(dir);
+  (void)SDL_RemovePath(pak);
+  (void)SDL_RemovePath("/tmp/mathot_evil.pak");
+  if (ok)
+    puts("STUDIO_PAK_SECURITY_OK unpack=1 empty_file=1 traversal_rejected=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -1557,7 +1799,8 @@ bool studio_foundation_test(void) {
          check_fsm_timers_save() && check_nav_anim_skeleton() &&
          check_hot_reload() && check_asset_pipeline() &&
          check_live_debugger() && check_export_pak() &&
-         check_live_systems_integration();
+         check_live_systems_integration() && check_undo_and_play_restore() &&
+         check_c23_sdk_live_compile_reload() && check_pak_unpack_and_security();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

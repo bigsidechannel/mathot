@@ -31,6 +31,27 @@ void studio_fsm_free(StudioFsmBank *b) {
   memset(b, 0, sizeof *b);
 }
 
+bool studio_fsm_copy(StudioFsmBank *dst, const StudioFsmBank *src) {
+  if (!dst || !src)
+    return false;
+  if (dst == src)
+    return true;
+  studio_fsm_clear(dst);
+  if (src->count <= 0)
+    return true;
+  if (src->count > dst->capacity) {
+    StudioNodeFsm *next =
+        SDL_realloc(dst->items, (size_t)src->count * sizeof(StudioNodeFsm));
+    if (!next)
+      return false;
+    dst->items = next;
+    dst->capacity = src->count;
+  }
+  memcpy(dst->items, src->items, (size_t)src->count * sizeof(StudioNodeFsm));
+  dst->count = src->count;
+  return true;
+}
+
 static int fsm_find(const StudioFsmBank *b, uint32_t node_id) {
   if (!b || node_id == 0U)
     return -1;
@@ -114,15 +135,8 @@ uint64_t studio_fsm_hash(const StudioFsmBank *b, uint64_t seed) {
   return h;
 }
 
-bool studio_fsm_save(const StudioFsmBank *b, const char *scene_path) {
-  if (!b || !scene_path || !scene_path[0])
-    return false;
-  char dst[1100], tmp[1120];
-  if (SDL_snprintf(dst, sizeof dst, "%s.fsm", scene_path) >= (int)sizeof dst ||
-      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
-    return false;
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+bool studio_fsm_write_fp(const StudioFsmBank *b, FILE *fp) {
+  if (!b || !fp)
     return false;
   bool ok = fprintf(fp, "mathot-fsm-v1\ncount=%d\n", b->count) >= 0;
   for (int i = 0; ok && i < b->count; ++i) {
@@ -134,6 +148,20 @@ bool studio_fsm_save(const StudioFsmBank *b, const char *scene_path) {
                    f->transitions[j].to_state) >= 0;
     }
   }
+  return ok;
+}
+
+bool studio_fsm_save(const StudioFsmBank *b, const char *scene_path) {
+  if (!b || !scene_path || !scene_path[0])
+    return false;
+  char dst[1100], tmp[1120];
+  if (SDL_snprintf(dst, sizeof dst, "%s.fsm", scene_path) >= (int)sizeof dst ||
+      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  bool ok = studio_fsm_write_fp(b, fp);
   if (ok && fflush(fp) != 0)
     ok = false;
   if (fclose(fp) != 0)

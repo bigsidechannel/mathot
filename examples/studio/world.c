@@ -33,10 +33,20 @@ static void draw_game_ui_frame(Studio *s, MtRect r, float radius,
   studio_ui_submit_lines(s, b, 4);
 }
 
-static void draw_game_ui_widgets(Studio *s, MtRect v) {
+static float wrap_mod(float v, float period) {
+  if (!isfinite(period) || period <= 0.0f)
+    return 0.0f;
+  float r = fmodf(v, period);
+  if (r < 0.0f)
+    r += period;
+  return r;
+}
+
+static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
   if (s->game_ui.count <= 0)
     return;
   studio_game_ui_solve_layout(&s->game_ui, v.width, v.height);
+  const float alpha_mul = edit_ghost ? 0.72f : 1.0f;
   for (int i = 0; i < s->game_ui.count; ++i) {
     const StudioUiWidget *w = &s->game_ui.items[i];
     if (!w->visible)
@@ -46,12 +56,13 @@ static void draw_game_ui_widgets(Studio *s, MtRect v) {
                                     fmaxf(2.0f, w->computed.height));
     const bool focused = w->focusable && s->game_ui.focused_id != 0 &&
                          s->game_ui.focused_id == w->id;
-    const uint32_t border_hex = focused ? 0x5EC2FFU : 0x3A4556U;
+    const bool edit_sel = edit_ghost && i == s->selected_ui_widget;
+    const uint32_t border_hex = (focused || edit_sel) ? 0x5EC2FFU : 0x3A4556U;
     if (w->kind == STUDIO_UI_PANEL || w->kind == STUDIO_UI_CONTAINER_H ||
         w->kind == STUDIO_UI_CONTAINER_V) {
-      draw_game_ui_frame(s, r, 6.0f, w->bg_hex, border_hex, 0.88f);
+      draw_game_ui_frame(s, r, 6.0f, w->bg_hex, border_hex, 0.88f * alpha_mul);
     } else if (w->kind == STUDIO_UI_PROGRESS) {
-      draw_game_ui_frame(s, r, 5.0f, w->bg_hex, border_hex, 0.92f);
+      draw_game_ui_frame(s, r, 5.0f, w->bg_hex, border_hex, 0.92f * alpha_mul);
       const float frac = w->max_value > 0.0001f
                              ? SDL_clamp(w->value / w->max_value, 0.0f, 1.0f)
                              : 0.0f;
@@ -61,14 +72,14 @@ static void draw_game_ui_widgets(Studio *s, MtRect v) {
             s,
             studio_ui_area(r.x + 2.0f, r.y + 2.0f, fw,
                            fmaxf(2.0f, r.height - 4.0f)),
-            4.0f, w->fg_hex, 0.96f);
+            4.0f, w->fg_hex, 0.96f * alpha_mul);
       }
       if (w->text[0])
         studio_ui_label(s, r.x + 8.0f, r.y + r.height * 0.5f, 1, 0xF4F7FCU,
                         w->text, fmaxf(12.0f, r.width - 16.0f));
     } else if (w->kind == STUDIO_UI_BUTTON) {
       draw_game_ui_frame(s, r, 6.0f, focused ? 0x24405CU : w->bg_hex,
-                         border_hex, 0.95f);
+                         border_hex, 0.95f * alpha_mul);
       if (w->text[0])
         studio_ui_label(s, r.x + 10.0f, r.y + r.height * 0.5f, 1, w->fg_hex,
                         w->text, fmaxf(12.0f, r.width - 20.0f));
@@ -77,7 +88,8 @@ static void draw_game_ui_widgets(Studio *s, MtRect v) {
       if (m && !m->audio && !m->broken && m->texture.id)
         studio_ui_image(s, m->texture, r, 0xFFFFFFU);
       else
-        draw_game_ui_frame(s, r, 4.0f, w->bg_hex, border_hex, 0.85f);
+        draw_game_ui_frame(s, r, 4.0f, w->bg_hex, border_hex,
+                           0.85f * alpha_mul);
     } else {
       if (w->text[0])
         studio_ui_label(s, r.x + 4.0f, r.y + r.height * 0.5f, 1, w->fg_hex,
@@ -108,40 +120,67 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   if (draw_grid_and_sel && !a->playing && !s->sky)
     studio_ui_box(s, v, th->background);
   float cx = v.x + v.width / 2, cy = v.y + v.height / 2, z = a->camera.zoom;
+  const bool pixel_snap = s->camera2d.pixel_perfect && a->playing;
+  if (pixel_snap && s->camera2d.base_width > 0 && s->camera2d.base_height > 0) {
+    const int iscale = studio_camera2d_integer_scale(
+        (int)v.width, (int)v.height, s->camera2d.base_width,
+        s->camera2d.base_height);
+    z = fmaxf(8.0f, (float)iscale * 12.0f);
+  }
   if (s->sky) {
     float w = fmaxf(v.width, v.height * 4 / 3);
     studio_ui_image(s, s->valley,
                     studio_ui_area(cx - w / 2, cy - w * .375f, w, w * .75f),
                     0xFFFFFFU);
   }
-  /* Stage 12: Multi-layer 2D parallax backdrop layers. */
-  for (int li = 0; li < s->camera2d.parallax_count; ++li) {
-    const StudioParallaxLayer *pl = &s->camera2d.parallax[li];
-    const MtVec2 po = studio_camera2d_parallax_offset(&s->camera2d, li);
-    Media *pm = pl->asset_path[0] ? studio_find(s, pl->asset_path) : NULL;
-    const float pw = v.width;
-    const float ph = v.height * 0.45f;
-    const float px = v.x - fmodf(po.x * z, fmaxf(1.0f, pw));
-    const float py = v.y + v.height - ph + po.y * z * 0.5f;
-    if (pm && !pm->audio && !pm->broken && pm->texture.id) {
-      studio_ui_image(s, pm->texture, studio_ui_area(px, py, pw, ph),
-                      0xFFFFFFU);
-      if (pl->repeat_x)
-        studio_ui_image(s, pm->texture,
-                        studio_ui_area(px + (px > v.x ? -pw : pw), py, pw, ph),
+  /* Stage 12: Multi-layer z-sorted 2D parallax backdrop layers. */
+  if (s->camera2d.parallax_count > 0) {
+    int porder[STUDIO_PARALLAX_MAX];
+    for (int li = 0; li < s->camera2d.parallax_count; ++li)
+      porder[li] = li;
+    for (int i = 0; i < s->camera2d.parallax_count; ++i) {
+      for (int j = i + 1; j < s->camera2d.parallax_count; ++j) {
+        if (s->camera2d.parallax[porder[j]].z_order <
+            s->camera2d.parallax[porder[i]].z_order) {
+          const int tmp = porder[i];
+          porder[i] = porder[j];
+          porder[j] = tmp;
+        }
+      }
+    }
+    for (int oi = 0; oi < s->camera2d.parallax_count; ++oi) {
+      const int li = porder[oi];
+      const StudioParallaxLayer *pl = &s->camera2d.parallax[li];
+      const MtVec2 po = studio_camera2d_parallax_offset(&s->camera2d, li);
+      Media *pm = pl->asset_path[0] ? studio_find(s, pl->asset_path) : NULL;
+      const float pw = fmaxf(1.0f, v.width);
+      const float ph = v.height * 0.45f;
+      const float off_x = wrap_mod(po.x * z, pw);
+      const float px = v.x - off_x;
+      const float py = v.y + v.height - ph +
+                       (pl->repeat_y ? wrap_mod(po.y * z * 0.5f, ph * 0.5f)
+                                     : po.y * z * 0.5f);
+      if (pm && !pm->audio && !pm->broken && pm->texture.id) {
+        studio_ui_image(s, pm->texture, studio_ui_area(px, py, pw, ph),
                         0xFFFFFFU);
-    } else {
-      const MtColor band = {0.07f + 0.02f * (float)(li % 3),
-                            0.10f + 0.02f * (float)(li % 3), 0.16f, 0.32f};
-      MtLine2 pline =
-          studio_ui_rect_line(studio_ui_area(v.x, py + (float)li * 14.0f,
-                                             v.width, fmaxf(8.0f, ph * 0.35f)),
-                              band);
-      studio_ui_submit_lines(s, &pline, 1);
+        if (pl->repeat_x && px + pw < v.x + v.width)
+          studio_ui_image(s, pm->texture, studio_ui_area(px + pw, py, pw, ph),
+                          0xFFFFFFU);
+      } else {
+        const MtColor band = {0.07f + 0.02f * (float)(li % 3),
+                              0.10f + 0.02f * (float)(li % 3), 0.16f, 0.32f};
+        MtLine2 pline = studio_ui_rect_line(
+            studio_ui_area(v.x, py + (float)li * 14.0f, v.width,
+                           fmaxf(8.0f, ph * 0.35f)),
+            band);
+        studio_ui_submit_lines(s, &pline, 1);
+      }
     }
   }
-  const float ox = cx - a->camera.position.x * z,
-              oy = cy + a->camera.position.y * z;
+  const float ox = pixel_snap ? floorf(cx - a->camera.position.x * z)
+                              : (cx - a->camera.position.x * z);
+  const float oy = pixel_snap ? floorf(cy + a->camera.position.y * z)
+                              : (cy + a->camera.position.y * z);
   if (draw_grid_and_sel && s->grid && !a->playing) {
     const MtColor faint = studio_theme_color(th->text_primary, th->grid_alpha);
     float d = z * a->grid_size;
@@ -168,24 +207,42 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     studio_ui_submit_lines(s, gbatch, gcount);
   }
   {
+    /* Stage 13: Chunk-culled background tilemap pass. */
+    const float hw = (float)MT_EDITOR_TILE_COLS * 0.5f;
+    const float hh = (float)MT_EDITOR_TILE_ROWS * 0.5f;
+    const MtRect view_grid = {
+        .x = a->camera.position.x - (v.width * 0.5f) / z + hw - 1.0f,
+        .y = a->camera.position.y - (v.height * 0.5f) / z + hh - 1.0f,
+        .width = v.width / z + 2.0f,
+        .height = v.height / z + 2.0f};
+    const StudioChunkRange cr = studio_tilemap_visible_chunks(
+        MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS, 8, 1.0f, view_grid);
     MtLine2 tbatch[128];
     size_t tcount = 0;
-    for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
-      const uint8_t tid = s->tiles.bg[i];
-      if (!tid)
-        continue;
-      const float x =
-          ox + (float)(i % MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_COLS / 2) * z;
-      const float y =
-          oy -
-          (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
-      if (tcount == 128) {
-        studio_ui_submit_lines(s, tbatch, tcount);
-        tcount = 0;
+    for (int cy_i = cr.cy0; cy_i <= cr.cy1; ++cy_i) {
+      for (int cx_i = cr.cx0; cx_i <= cr.cx1; ++cx_i) {
+        const int r0 = cy_i * 8;
+        const int c0 = cx_i * 8;
+        const int r1 = SDL_min(MT_EDITOR_TILE_ROWS, r0 + 8);
+        const int c1 = SDL_min(MT_EDITOR_TILE_COLS, c0 + 8);
+        for (int row = r0; row < r1; ++row) {
+          for (int col = c0; col < c1; ++col) {
+            const int i = row * MT_EDITOR_TILE_COLS + col;
+            const uint8_t tid = s->tiles.bg[i];
+            if (!tid)
+              continue;
+            const float x = ox + (float)(col - MT_EDITOR_TILE_COLS / 2) * z;
+            const float y = oy - (float)(row - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+            if (tcount == 128) {
+              studio_ui_submit_lines(s, tbatch, tcount);
+              tcount = 0;
+            }
+            const uint32_t hex = studio_tile_palette_color(tid);
+            tbatch[tcount++] = studio_ui_rect_line(
+                studio_ui_area(x, y, z, z), studio_theme_color(hex, 0.65f));
+          }
+        }
       }
-      const uint32_t hex = studio_tile_palette_color(tid);
-      tbatch[tcount++] = studio_ui_rect_line(studio_ui_area(x, y, z, z),
-                                             studio_theme_color(hex, 0.65f));
     }
     studio_ui_submit_lines(s, tbatch, tcount);
   }
@@ -236,14 +293,17 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
     studio_ui_submit_lines(s, sh_batch, sh_count);
   }
-  MtSprite sbatch[64];
-  size_t scount = 0;
+  MtSpriteRegion rbatch[64];
+  size_t rcount = 0;
   for (size_t i = 0; i < scene->count; ++i) {
     const MtEditorNode *n = &scene->nodes[i];
     if (!n->visible)
       continue;
     const MtTransform2 t = n->transform;
-    const MtVec2 center = {ox + t.translation.x * z, oy - t.translation.y * z};
+    const MtVec2 center = {pixel_snap ? floorf(ox + t.translation.x * z)
+                                      : (ox + t.translation.x * z),
+                           pixel_snap ? floorf(oy - t.translation.y * z)
+                                      : (oy - t.translation.y * z)};
     const MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
     if (size.x <= 0 || size.y <= 0)
       continue;
@@ -254,19 +314,30 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     StudioAnimResolved resolved = {0};
     if (studio_anim_resolve_node(s, n, &resolved) && resolved.valid &&
         resolved.texture.id) {
-      if (scount == 64) {
-        studio_ui_submit_sprites(s, sbatch, scount);
-        scount = 0;
+      if (rcount == 64) {
+        if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
+                                       rbatch, rcount) != MT_SUCCESS)
+          s->ok = false;
+        rcount = 0;
       }
-      sbatch[scount++] = (MtSprite){.texture = resolved.texture,
-                                    .center = center,
-                                    .size = size,
-                                    .radians = t.radians,
-                                    .screen_space = true,
-                                    .tint = sprite_tint};
+      rbatch[rcount++] = (MtSpriteRegion){
+          .texture = resolved.texture,
+          .center = center,
+          .size = size,
+          .uv_min = {0.0f, 0.0f},
+          .uv_max = {1.0f, 1.0f},
+          .radians = t.radians,
+          .screen_space = true,
+          .tint = sprite_tint,
+          .filter = pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
+          .blend = MT_BLEND_ALPHA};
     } else {
-      studio_ui_submit_sprites(s, sbatch, scount);
-      scount = 0;
+      if (rcount > 0) {
+        if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
+                                       rbatch, rcount) != MT_SUCCESS)
+          s->ok = false;
+        rcount = 0;
+      }
       const MtRect miss = studio_ui_area(center.x - size.x / 2,
                                          center.y - size.y / 2, size.x, size.y);
       studio_ui_box(s, miss, SCENE_MISS_BG);
@@ -280,7 +351,11 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       s->non_color_error_drawn = true;
     }
   }
-  studio_ui_submit_sprites(s, sbatch, scount);
+  if (rcount > 0) {
+    if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1}, rbatch,
+                                   rcount) != MT_SUCCESS)
+      s->ok = false;
+  }
   {
     const MtColor red = studio_theme_color(SCENE_TILE_RED, 0.47f);
     MtLine2 tbatch[128];
@@ -296,13 +371,24 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
           oy -
           (float)(i / MT_EDITOR_TILE_COLS - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
       if (fg_id) {
-        if (tcount == 128) {
+        if (tcount >= 126) {
           studio_ui_submit_lines(s, tbatch, tcount);
           tcount = 0;
         }
         const uint32_t hex = studio_tile_palette_color(fg_id);
         tbatch[tcount++] = studio_ui_rect_line(studio_ui_area(x, y, z, z),
                                                studio_theme_color(hex, 0.85f));
+        /* Stage 13: Auto-tile exposed top-edge highlight via 4-bit mask. */
+        const int tx = i % MT_EDITOR_TILE_COLS;
+        const int ty = i / MT_EDITOR_TILE_COLS;
+        const uint8_t mask4 =
+            studio_autotile_mask4(s->tiles.fg, MT_EDITOR_TILE_COLS,
+                                  MT_EDITOR_TILE_ROWS, tx, ty, fg_id);
+        if ((mask4 & 4U) == 0U) {
+          tbatch[tcount++] = studio_ui_rect_line(
+              studio_ui_area(x, y, z, fmaxf(2.0f, z * 0.14f)),
+              (MtColor){1.0f, 1.0f, 1.0f, 0.28f});
+        }
       }
       if (has_col) {
         if (tcount == 128) {
@@ -353,9 +439,9 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
     studio_ui_submit_lines(s, tbatch, tcount);
   }
-  /* Stage 14: 2D particle pool rendering. */
+  /* Stage 14: GPU-accelerated 2D particle pool rendering (additive glow). */
   if (s->particle_bank.active_count > 0 && s->particle_bank.pool) {
-    MtLine2 pbatch[128];
+    MtSpriteRegion pbatch[128];
     size_t pcount = 0;
     for (int pi = 0; pi < s->particle_bank.pool_capacity; ++pi) {
       const StudioParticle *pt = &s->particle_bank.pool[pi];
@@ -365,18 +451,34 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
           SDL_clamp(pt->age / fmaxf(pt->lifetime, 0.001f), 0.0f, 1.0f);
       const float sz = fmaxf(
           2.0f, (pt->size_start + (pt->size_end - pt->size_start) * t) * z);
-      const float px = ox + pt->pos.x * z - sz * 0.5f;
-      const float py = oy - pt->pos.y * z - sz * 0.5f;
+      const float px = ox + pt->pos.x * z;
+      const float py = oy - pt->pos.y * z;
       const MtColor col =
           lerp_hex_alpha(pt->color_start, pt->color_end, t, (1.0f - t) * 0.92f);
+      const bool add = pt->preset == STUDIO_PARTICLE_FIRE ||
+                       pt->preset == STUDIO_PARTICLE_SPARKS ||
+                       pt->preset == STUDIO_PARTICLE_EXPLOSION;
       if (pcount == 128) {
-        studio_ui_submit_lines(s, pbatch, pcount);
+        if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
+                                       pbatch, pcount) != MT_SUCCESS)
+          s->ok = false;
         pcount = 0;
       }
-      pbatch[pcount++] =
-          studio_ui_rect_line(studio_ui_area(px, py, sz, sz), col);
+      pbatch[pcount++] = (MtSpriteRegion){
+          .texture = {0},
+          .center = {px, py},
+          .size = {sz, sz},
+          .uv_min = {0.0f, 0.0f},
+          .uv_max = {1.0f, 1.0f},
+          .tint = col,
+          .screen_space = true,
+          .filter = pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
+          .blend = add ? MT_BLEND_ADDITIVE : MT_BLEND_ALPHA};
     }
-    studio_ui_submit_lines(s, pbatch, pcount);
+    if (pcount > 0 &&
+        mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1}, pbatch,
+                                   pcount) != MT_SUCCESS)
+      s->ok = false;
   }
   /* Stage 19: Live debugger X-ray overlays (nav grid & 2D camera bounds). */
   if (s->live_debugger.show_nav_grid) {
@@ -403,6 +505,39 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
           blocked ? blocked_col : open_col);
     }
     studio_ui_submit_lines(s, nbatch, ncount);
+  }
+  if (s->live_debugger.show_nav_grid && s->nav_path_len > 1) {
+    MtVec2 ppts[64];
+    const int hw = MT_EDITOR_TILE_COLS / 2;
+    const int hh = MT_EDITOR_TILE_ROWS / 2;
+    const int npts = s->nav_path_len < 64 ? s->nav_path_len : 64;
+    for (int pi = 0; pi < npts; ++pi) {
+      ppts[pi] = (MtVec2){ox + ((float)(s->nav_path[pi].x - hw) + 0.5f) * z,
+                          oy - ((float)(s->nav_path[pi].y - hh) + 0.5f) * z};
+    }
+    (void)mt_renderer_polyline(
+        s->renderer, a->camera,
+        (MtPolyline2){.points = ppts,
+                      .count = (size_t)npts,
+                      .color = (MtColor){0.25f, 0.95f, 0.65f, 0.95f},
+                      .thickness = 2.5f,
+                      .closed = false,
+                      .screen_space = true});
+  }
+  if (s->live_debugger.show_skeleton && s->skeleton.count > 0) {
+    for (int bi = 0; bi < s->skeleton.count; ++bi) {
+      const StudioBone2D *b = &s->skeleton.bones[bi];
+      const MtVec2 p0 = {ox + b->world_pos.x * z, oy - b->world_pos.y * z};
+      const MtVec2 p1 = {ox + b->world_tip.x * z, oy - b->world_tip.y * z};
+      const MtLine2 bone_line = {.start = p0,
+                                 .end = p1,
+                                 .color = (MtColor){0.98f, 0.78f, 0.25f, 0.95f},
+                                 .thickness = 3.0f,
+                                 .screen_space = true};
+      studio_ui_submit_lines(s, &bone_line, 1);
+      studio_ui_box(s, studio_ui_area(p0.x - 3.0f, p0.y - 3.0f, 6.0f, 6.0f),
+                    0x5EC2FFU);
+    }
   }
   if (s->live_debugger.show_camera_bounds && s->camera2d.use_bounds) {
     const float bx0 = ox + s->camera2d.min_x * z;
@@ -437,7 +572,51 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                             vc)};
     studio_ui_submit_lines(s, vlines, 4);
   }
-  if (draw_grid_and_sel && !a->playing && s->lighting.enabled) {
+  if (s->live_debugger.show_colliders && !draw_grid_and_sel &&
+      s->physics_bank.count > 0) {
+    MtLine2 cbatch[64];
+    size_t ccount = 0;
+    const MtColor col_c = {0.28f, 0.90f, 0.56f, 0.72f};
+    for (int ci = 0; ci < s->physics_bank.count; ++ci) {
+      const StudioCollider *col = &s->physics_bank.items[ci];
+      if (col->shape == STUDIO_COLLIDER_NONE)
+        continue;
+      const MtEditorNode *cn = NULL;
+      for (size_t k = 0; k < scene->count; ++k) {
+        if (scene->nodes[k].id == col->node_id) {
+          cn = &scene->nodes[k];
+          break;
+        }
+      }
+      if (!cn)
+        continue;
+      const float cx_w = ox + (cn->transform.translation.x + col->offset.x) * z;
+      const float cy_w = oy - (cn->transform.translation.y + col->offset.y) * z;
+      const float hw =
+          (col->shape == STUDIO_COLLIDER_CIRCLE ? col->radius
+                                                : col->size.x * 0.5f) *
+          z;
+      const float hh =
+          (col->shape == STUDIO_COLLIDER_CIRCLE ? col->radius
+                                                : col->size.y * 0.5f) *
+          z;
+      if (ccount >= 60) {
+        studio_ui_submit_lines(s, cbatch, ccount);
+        ccount = 0;
+      }
+      cbatch[ccount++] = studio_ui_rect_line(
+          studio_ui_area(cx_w - hw, cy_w - hh, hw * 2.0f, 1.5f), col_c);
+      cbatch[ccount++] = studio_ui_rect_line(
+          studio_ui_area(cx_w - hw, cy_w + hh, hw * 2.0f, 1.5f), col_c);
+      cbatch[ccount++] = studio_ui_rect_line(
+          studio_ui_area(cx_w - hw, cy_w - hh, 1.5f, hh * 2.0f), col_c);
+      cbatch[ccount++] = studio_ui_rect_line(
+          studio_ui_area(cx_w + hw, cy_w - hh, 1.5f, hh * 2.0f), col_c);
+    }
+    studio_ui_submit_lines(s, cbatch, ccount);
+  }
+  if (((draw_grid_and_sel && !a->playing) || s->live_debugger.show_lights) &&
+      s->lighting.enabled) {
     for (int li = 0; li < s->lighting.count; ++li) {
       const StudioLight *l = &s->lighting.lights[li];
       if (!l->enabled || l->kind != STUDIO_LIGHT_POINT)
@@ -484,7 +663,11 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                             (MtVec2){12, 12}, &hr);
     s->last_hud_rect = hr;
     game_hud(s, hr, hud);
-    draw_game_ui_widgets(s, v);
+    draw_game_ui_widgets(s, v, false);
+  } else if (s->hud_edit_preview ||
+             (!s->hide_bottom && !s->show_log && s->filter == 5 &&
+              s->fx_subtab == 3 && s->sys_page == 1)) {
+    draw_game_ui_widgets(s, v, true);
   }
 }
 

@@ -1,11 +1,72 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "engine_systems.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
+#ifndef _WIN32
+#include <sys/types.h>
+#endif
 
 static const char kPakMagic[4] = {'M', 'P', 'A', 'K'};
-enum { kPakVersionV1 = 1U };
+enum { kPakVersionV1 = 1U, kPakHdrBytes = 16U, kPakEntryBytes = 148U };
+
+static int pak_seek64(FILE *fp, uint64_t offset) {
+#ifdef _WIN32
+  return _fseeki64(fp, (__int64)offset, SEEK_SET);
+#else
+  return fseeko(fp, (off_t)offset, SEEK_SET);
+#endif
+}
+
+static void put_u32_le(unsigned char *p, uint32_t v) {
+  p[0] = (unsigned char)(v & 0xFFU);
+  p[1] = (unsigned char)((v >> 8) & 0xFFU);
+  p[2] = (unsigned char)((v >> 16) & 0xFFU);
+  p[3] = (unsigned char)((v >> 24) & 0xFFU);
+}
+
+static void put_u64_le(unsigned char *p, uint64_t v) {
+  for (int i = 0; i < 8; ++i)
+    p[i] = (unsigned char)((v >> (i * 8)) & 0xFFU);
+}
+
+static uint32_t get_u32_le(const unsigned char *p) {
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+         ((uint32_t)p[3] << 24);
+}
+
+static uint64_t get_u64_le(const unsigned char *p) {
+  uint64_t v = 0;
+  for (int i = 0; i < 8; ++i)
+    v |= (uint64_t)p[i] << (i * 8);
+  return v;
+}
+
+static bool safe_pak_rel_path(const char *path, char *out, size_t cap) {
+  if (!path || !path[0])
+    return false;
+  size_t len = strlen(path);
+  if (len == 0 || len >= cap)
+    return false;
+  if (path[0] == '/' || path[0] == '\\')
+    return false;
+  for (size_t i = 0; i < len; ++i) {
+    char ch = path[i];
+    if (ch == '\\')
+      ch = '/';
+    if (ch == ':' && i == 1)
+      return false;
+    out[i] = ch;
+  }
+  out[len] = '\0';
+  if (strstr(out, "../") != NULL || strcmp(out, "..") == 0 ||
+      strstr(out, "/..") != NULL)
+    return false;
+  return true;
+}
 
 uint64_t studio_pak_hash_bytes(const void *data, size_t n) {
   uint64_t h = 14695981039346656037ULL;
@@ -16,13 +77,6 @@ uint64_t studio_pak_hash_bytes(const void *data, size_t n) {
   }
   return h;
 }
-
-typedef struct {
-  char magic[4];
-  uint32_t version;
-  uint32_t entry_count;
-  uint32_t reserved;
-} PakDiskHeader;
 
 bool studio_pak_write(const char *pak_path, const StudioPakInputEntry *entries,
                       int count) {
@@ -35,25 +89,30 @@ bool studio_pak_write(const char *pak_path, const StudioPakInputEntry *entries,
   if (!fp)
     return false;
 
-  PakDiskHeader hdr = {0};
-  memcpy(hdr.magic, kPakMagic, 4);
-  hdr.version = kPakVersionV1;
-  hdr.entry_count = (uint32_t)count;
+  unsigned char hdr[kPakHdrBytes];
+  memset(hdr, 0, sizeof hdr);
+  memcpy(hdr, kPakMagic, 4);
+  put_u32_le(hdr + 4, kPakVersionV1);
+  put_u32_le(hdr + 8, (uint32_t)count);
 
-  bool ok = fwrite(&hdr, sizeof hdr, 1, fp) == 1;
+  bool ok = fwrite(hdr, sizeof hdr, 1, fp) == 1;
   uint64_t data_offset =
-      (uint64_t)sizeof(hdr) + (uint64_t)count * sizeof(StudioPakIndexEntry);
+      (uint64_t)kPakHdrBytes + (uint64_t)count * (uint64_t)kPakEntryBytes;
   for (int i = 0; ok && i < count; ++i) {
-    if (!entries[i].path[0] || (entries[i].size > 0U && !entries[i].data)) {
+    char norm[128];
+    if (!safe_pak_rel_path(entries[i].path, norm, sizeof norm) ||
+        (entries[i].size > 0U && !entries[i].data)) {
       ok = false;
       break;
     }
-    StudioPakIndexEntry idx = {0};
-    SDL_strlcpy(idx.path, entries[i].path, sizeof idx.path);
-    idx.offset = data_offset;
-    idx.size = entries[i].size;
-    idx.fnv1a_64 = studio_pak_hash_bytes(entries[i].data, entries[i].size);
-    ok = fwrite(&idx, sizeof idx, 1, fp) == 1;
+    unsigned char rec[kPakEntryBytes];
+    memset(rec, 0, sizeof rec);
+    memcpy(rec, norm, strlen(norm));
+    put_u64_le(rec + 128, data_offset);
+    put_u32_le(rec + 136, entries[i].size);
+    put_u64_le(rec + 140,
+               studio_pak_hash_bytes(entries[i].data, entries[i].size));
+    ok = fwrite(rec, sizeof rec, 1, fp) == 1;
     data_offset += entries[i].size;
   }
   for (int i = 0; ok && i < count; ++i) {
@@ -82,25 +141,46 @@ int studio_pak_read_index(const char *pak_path, StudioPakIndex *out_index) {
   FILE *fp = fopen(pak_path, "rb");
   if (!fp)
     return 0;
-  PakDiskHeader hdr = {0};
-  if (fread(&hdr, sizeof hdr, 1, fp) != 1 ||
-      memcmp(hdr.magic, kPakMagic, 4) != 0 || hdr.version != kPakVersionV1 ||
-      hdr.entry_count > 65536U) {
+  unsigned char hdr[kPakHdrBytes];
+  if (fread(hdr, sizeof hdr, 1, fp) != 1 || memcmp(hdr, kPakMagic, 4) != 0) {
     fclose(fp);
     return -1;
   }
-  if (hdr.entry_count > 0U) {
-    out_index->entries =
-        SDL_calloc(hdr.entry_count, sizeof(StudioPakIndexEntry));
-    if (!out_index->entries ||
-        fread(out_index->entries, sizeof(StudioPakIndexEntry), hdr.entry_count,
-              fp) != hdr.entry_count) {
-      SDL_free(out_index->entries);
-      out_index->entries = NULL;
+  const uint32_t ver = get_u32_le(hdr + 4);
+  const uint32_t count = get_u32_le(hdr + 8);
+  if (ver != kPakVersionV1 || count > 65536U) {
+    fclose(fp);
+    return -1;
+  }
+  if (count > 0U) {
+    out_index->entries = SDL_calloc(count, sizeof(StudioPakIndexEntry));
+    if (!out_index->entries) {
       fclose(fp);
       return -1;
     }
-    out_index->count = (int)hdr.entry_count;
+    for (uint32_t i = 0; i < count; ++i) {
+      unsigned char rec[kPakEntryBytes];
+      if (fread(rec, sizeof rec, 1, fp) != 1) {
+        SDL_free(out_index->entries);
+        out_index->entries = NULL;
+        fclose(fp);
+        return -1;
+      }
+      rec[127] = '\0';
+      char norm[128];
+      if (!safe_pak_rel_path((const char *)rec, norm, sizeof norm)) {
+        SDL_free(out_index->entries);
+        out_index->entries = NULL;
+        fclose(fp);
+        return -1;
+      }
+      SDL_strlcpy(out_index->entries[i].path, norm,
+                  sizeof out_index->entries[i].path);
+      out_index->entries[i].offset = get_u64_le(rec + 128);
+      out_index->entries[i].size = get_u32_le(rec + 136);
+      out_index->entries[i].fnv1a_64 = get_u64_le(rec + 140);
+    }
+    out_index->count = (int)count;
   }
   fclose(fp);
   return 1;
@@ -120,9 +200,12 @@ bool studio_pak_extract_entry(const char *pak_path, const StudioPakIndex *idx,
     return false;
   *out_data = NULL;
   *out_size = 0U;
+  char norm[128];
+  if (!safe_pak_rel_path(entry_path, norm, sizeof norm))
+    return false;
   const StudioPakIndexEntry *found = NULL;
   for (int i = 0; i < idx->count; ++i) {
-    if (strcmp(idx->entries[i].path, entry_path) == 0) {
+    if (strcmp(idx->entries[i].path, norm) == 0) {
       found = &idx->entries[i];
       break;
     }
@@ -138,7 +221,7 @@ bool studio_pak_extract_entry(const char *pak_path, const StudioPakIndex *idx,
     return false;
   }
   bool ok =
-      fseek(fp, (long)found->offset, SEEK_SET) == 0 &&
+      pak_seek64(fp, found->offset) == 0 &&
       (found->size == 0U || fread(buf, 1, found->size, fp) == found->size);
   fclose(fp);
   if (!ok || studio_pak_hash_bytes(buf, found->size) != found->fnv1a_64) {
@@ -148,4 +231,55 @@ bool studio_pak_extract_entry(const char *pak_path, const StudioPakIndex *idx,
   *out_data = buf;
   *out_size = found->size;
   return true;
+}
+
+static bool ensure_parent_dirs(const char *full_path) {
+  char buf[1280];
+  SDL_strlcpy(buf, full_path, sizeof buf);
+  for (char *p = buf + 1; *p; ++p) {
+    if (*p == '/' || *p == '\\') {
+      const char saved = *p;
+      *p = '\0';
+      (void)SDL_CreateDirectory(buf);
+      *p = saved;
+    }
+  }
+  return true;
+}
+
+bool studio_pak_unpack_to_dir(const char *pak_path, const char *dest_dir) {
+  if (!pak_path || !pak_path[0] || !dest_dir || !dest_dir[0])
+    return false;
+  StudioPakIndex idx = {0};
+  if (studio_pak_read_index(pak_path, &idx) != 1 || idx.count <= 0) {
+    studio_pak_index_free(&idx);
+    return false;
+  }
+  bool ok = SDL_CreateDirectory(dest_dir);
+  for (int i = 0; ok && i < idx.count; ++i) {
+    const StudioPakIndexEntry *e = &idx.entries[i];
+    char norm[128];
+    if (!safe_pak_rel_path(e->path, norm, sizeof norm)) {
+      ok = false;
+      break;
+    }
+    void *data = NULL;
+    uint32_t sz = 0;
+    if (!studio_pak_extract_entry(pak_path, &idx, norm, &data, &sz)) {
+      ok = false;
+      break;
+    }
+    char out_file[1280];
+    if (SDL_snprintf(out_file, sizeof out_file, "%s/%s", dest_dir, norm) >=
+        (int)sizeof out_file) {
+      SDL_free(data);
+      ok = false;
+      break;
+    }
+    ensure_parent_dirs(out_file);
+    ok = SDL_SaveFile(out_file, data ? data : "", sz);
+    SDL_free(data);
+  }
+  studio_pak_index_free(&idx);
+  return ok;
 }

@@ -195,6 +195,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       return;
     }
     const uint64_t prev_id = editor_selection(s) ? editor_selection(s)->id : 0U;
+    const uint64_t before_scene_h = studio_scene_nodes_hash(&s->app.scene);
     bool applied = false;
     const MtResult res =
         cmd == MT_ECMD_UNDO
@@ -205,13 +206,20 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
                                            : "Failed to redo action.");
       return;
     }
-    if (!applied) {
+    const uint64_t after_scene_h = studio_scene_nodes_hash(&s->app.scene);
+    bool sys_applied = false;
+    if (!applied || before_scene_h == after_scene_h) {
+      sys_applied = cmd == MT_ECMD_UNDO ? studio_sys_hist_undo(s)
+                                        : studio_sys_hist_redo(s);
+    }
+    if (!applied && !sys_applied) {
       studio_status(s, cmd == MT_ECMD_UNDO ? "Nothing to undo."
                                            : "Nothing to redo.");
       return;
     }
     s->picking_parent = false;
-    reconcile_selection(s, prev_id);
+    if (applied)
+      reconcile_selection(s, prev_id);
     if (s->has_project)
       (void)studio_autosave_write(s);
     studio_status(s,
@@ -248,6 +256,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     s->rule_trace_total = 0;
     s->rule_trace_step = 0;
     if (!s->app.playing) {
+      studio_backup_play_state(s);
       s->anim_playing = false;
       s->anim_preview_node_id = 0;
       s->rule_audio_fires = 0;
@@ -263,6 +272,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       studio_anim_runtime_stop(s);
       studio_timeline_runtime_stop(s);
       studio_physics_runtime_stop(s);
+      studio_restore_play_state(s);
       if (s->runtime_scene_switched) {
         s->studio_rule_count = s->edit->play_backup_rules.count;
         if (s->studio_rule_count > 0)
@@ -328,6 +338,10 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     studio_anim_runtime_start(s);
     studio_timeline_runtime_start(s);
     studio_physics_runtime_start(s);
+    studio_input_map_reset_runtime(&s->input_map);
+    if (s->camera2d.follow_node_id == 0)
+      s->camera2d.pos = s->app.camera.position;
+    studio_debug_set_paused(&s->live_debugger, false);
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->edit->diag_count > 0) {
     s->filter = 3;

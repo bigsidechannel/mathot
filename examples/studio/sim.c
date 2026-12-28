@@ -2041,7 +2041,8 @@ static StudioPhysicsRuntime *physics_rt_find(Studio *s, uint64_t node_id) {
 
 static void resolve_tilemap_body(const MtEditorApp *a, MtEditorNode *n,
                                  const StudioCollider *c,
-                                 StudioPhysicsRuntime *rt) {
+                                 StudioPhysicsRuntime *rt,
+                                 StudioPhysMaterialKind s_mat_kind) {
   static const uint32_t dummy_tiles[MT_EDITOR_TILE_CELLS] = {0};
   const MtTilemap2 map = {
       .tiles = dummy_tiles,
@@ -2082,13 +2083,19 @@ static void resolve_tilemap_body(const MtEditorApp *a, MtEditorNode *n,
     const float vn =
         rt->velocity.x * hit.normal.x + rt->velocity.y * hit.normal.y;
     if (vn < 0.0f) {
-      const float bounce = 1.0f + c->restitution;
+      const StudioPhysMaterial mat = studio_phys_material_preset(s_mat_kind);
+      const float eff_rest =
+          s_mat_kind != STUDIO_PMAT_DEFAULT ? mat.restitution : c->restitution;
+      const float bounce = 1.0f + eff_rest;
       rt->velocity.x -= bounce * vn * hit.normal.x;
       rt->velocity.y -= bounce * vn * hit.normal.y;
     }
     if (hit.normal.y > 0.5f) {
       rt->grounded = true;
-      rt->velocity.x *= fmaxf(0.0f, 1.0f - c->friction * 0.25f);
+      const StudioPhysMaterial mat = studio_phys_material_preset(s_mat_kind);
+      const float eff_fric =
+          s_mat_kind != STUDIO_PMAT_DEFAULT ? mat.friction : c->friction;
+      rt->velocity.x *= fmaxf(0.0f, 1.0f - eff_fric * 0.25f);
     }
   }
 }
@@ -2101,7 +2108,10 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
     return;
   MtEditorScene *scene = &s->app.preview.runtime;
 
-  /* 1. Dinamik gövdeleri yerçekimi ve hızla ilerlet. */
+  const bool jump_pressed = studio_input_map_pressed(&s->input_map, "Jump");
+  /* 1. Dinamik gövdeleri yerçekimi, fizik materyali ve coyote/buffer ile
+   * ilerlet. */
+  const StudioPhysMaterial mat = studio_phys_material_preset(s->phys_material);
   for (int i = 0; i < s->physics_bank.count; ++i) {
     const StudioCollider *c = &s->physics_bank.items[i];
     if (c->shape == STUDIO_COLLIDER_NONE || c->body_type != STUDIO_BODY_DYNAMIC)
@@ -2110,15 +2120,34 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
     StudioPhysicsRuntime *rt = physics_rt_find(s, c->node_id);
     if (!n || !rt)
       continue;
+    if (rt->grounded)
+      rt->coyote_timer = 0.12f;
+    else if (rt->coyote_timer > 0.0f)
+      rt->coyote_timer = fmaxf(0.0f, rt->coyote_timer - dt);
+    if (jump_pressed)
+      rt->jump_buffer_timer = 0.12f;
+    else if (rt->jump_buffer_timer > 0.0f)
+      rt->jump_buffer_timer = fmaxf(0.0f, rt->jump_buffer_timer - dt);
+    if (rt->jump_buffer_timer > 0.0f && rt->coyote_timer > 0.0f) {
+      rt->velocity.y = 8.5f;
+      rt->coyote_timer = 0.0f;
+      rt->jump_buffer_timer = 0.0f;
+      rt->grounded = false;
+      (void)studio_play_spatial_cue(s, "Jump", n->transform.translation, true);
+      if (s->particle_bank.emitter_count > 0)
+        studio_particles_burst(&s->particle_bank, 0, 6);
+    }
     rt->grounded = false;
     rt->hit_last_step = false;
     rt->velocity.y -= 9.8f * c->gravity_scale * dt;
-    const float damp = fmaxf(0.0f, 1.0f - c->friction * 0.05f * dt);
+    const float eff_fric =
+        s->phys_material != STUDIO_PMAT_DEFAULT ? mat.friction : c->friction;
+    const float damp = fmaxf(0.0f, 1.0f - eff_fric * 0.05f * dt);
     rt->velocity.x *= damp;
     n->transform.translation.x += rt->velocity.x * dt;
     n->transform.translation.y += rt->velocity.y * dt;
     if (!c->is_trigger)
-      resolve_tilemap_body(&s->app, n, c, rt);
+      resolve_tilemap_body(&s->app, n, c, rt, s->phys_material);
   }
 
   /* 2. Katı collider çiftlerini deterministik sırada çöz. */
@@ -2246,7 +2275,7 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
   }
   studio_particles_step(&s->particle_bank, dt);
 
-  /* Stage 15: Timers -> FSM triggers. */
+  /* Stage 15: Timers -> FSM triggers + audio cue. */
   int prev_fired[32] = {0};
   const int tcount = s->timer_bank.count < 32 ? s->timer_bank.count : 32;
   for (int i = 0; i < tcount; ++i)
@@ -2255,16 +2284,115 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     for (int i = 0; i < tcount; ++i) {
       if (s->timer_bank.items[i].fired_count > prev_fired[i]) {
         for (int f = 0; f < s->fsm_bank.count; ++f) {
-          (void)studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
-                                   s->timer_bank.items[i].name);
+          if (studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
+                                 s->timer_bank.items[i].name)) {
+            (void)studio_play_spatial_cue(s, s->timer_bank.items[i].name,
+                                          s->app.camera.position, false);
+          }
         }
       }
     }
   }
 
-  /* Stage 17: Hot-reload C23 gameplay module step. */
-  if (s->hot_module.loaded && s->hot_module.api.on_step)
-    s->hot_module.api.on_step(s, dt);
+  /* Stage 10: Bind score widgets dynamically during Play. */
+  for (int i = 0; i < s->game_ui.count; ++i) {
+    StudioUiWidget *w = &s->game_ui.items[i];
+    if (SDL_strcmp(w->action, "bind:score") == 0) {
+      w->value = SDL_clamp((float)s->app.preview_score, 0.0f,
+                           w->max_value > 0.0f ? w->max_value : 100.0f);
+      SDL_snprintf(w->text, sizeof w->text, "Score %lld",
+                   (long long)s->app.preview_score);
+    }
+  }
+
+  /* Stage 16: A* navigation agent step. */
+  if (s->nav_active && s->nav_agent_id && s->nav_target_id) {
+    MtEditorNode *agent =
+        sim_find_node_by_id(&s->app.preview.runtime, s->nav_agent_id);
+    const MtEditorNode *target =
+        sim_find_node_by_id(&s->app.preview.runtime, s->nav_target_id);
+    if (agent && target) {
+      const int hw = MT_EDITOR_TILE_COLS / 2;
+      const int hh = MT_EDITOR_TILE_ROWS / 2;
+      if ((s->nav_step_counter++ % 12U) == 0U) {
+        uint8_t blocked[MT_EDITOR_TILE_CELLS];
+        for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
+          blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
+        const StudioGridCell start = {
+            SDL_clamp((int)floorf(agent->transform.translation.x) + hw, 0,
+                      MT_EDITOR_TILE_COLS - 1),
+            SDL_clamp((int)floorf(agent->transform.translation.y) + hh, 0,
+                      MT_EDITOR_TILE_ROWS - 1)};
+        const StudioGridCell goal = {
+            SDL_clamp((int)floorf(target->transform.translation.x) + hw, 0,
+                      MT_EDITOR_TILE_COLS - 1),
+            SDL_clamp((int)floorf(target->transform.translation.y) + hh, 0,
+                      MT_EDITOR_TILE_ROWS - 1)};
+        s->nav_path_len = studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS,
+                                                 MT_EDITOR_TILE_ROWS, start,
+                                                 goal, s->nav_path, 64);
+      }
+      if (s->nav_path_len > 1) {
+        const MtVec2 wp = {(float)(s->nav_path[1].x - hw) + 0.5f,
+                           (float)(s->nav_path[1].y - hh) + 0.5f};
+        const float dx = wp.x - agent->transform.translation.x;
+        const float dy = wp.y - agent->transform.translation.y;
+        const float d = hypotf(dx, dy);
+        if (d > 0.05f) {
+          const float step = fminf(d, 2.2f * dt);
+          agent->transform.translation.x += (dx / d) * step;
+          agent->transform.translation.y += (dy / d) * step;
+        }
+      }
+    }
+  }
+
+  /* Stage 16: Animation event markers. */
+  if (s->anim_events.count > 0 && s->timeline_bank.count > 0) {
+    const StudioNodeTimeline *nt = &s->timeline_bank.items[0];
+    const uint32_t dur_ms = SDL_max(100U, nt->duration_ms);
+    const uint32_t curr_ms =
+        nt->loop ? (s->tl_playhead_ms % dur_ms)
+                 : (s->tl_playhead_ms > dur_ms ? dur_ms : s->tl_playhead_ms);
+    const bool looped = nt->loop && curr_ms < s->last_anim_ms;
+    int fired[16];
+    const int nfired = studio_anim_events_collect(
+        &s->anim_events, s->last_anim_ms, curr_ms, looped, dur_ms, fired, 16);
+    for (int i = 0; i < nfired; ++i) {
+      const StudioAnimEvent *ev = &s->anim_events.items[fired[i]];
+      (void)studio_play_spatial_cue(s, ev->event_name, s->app.camera.position,
+                                    false);
+      for (int f = 0; f < s->fsm_bank.count; ++f)
+        (void)studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
+                                 ev->event_name);
+    }
+    s->last_anim_ms = curr_ms;
+  }
+
+  /* Stage 16: 2D skeleton forward kinematics solve. */
+  if (s->skeleton.count > 0 && s->app.preview.runtime.count > 0) {
+    const MtEditorNode *root =
+        s->app.selected < s->app.preview.runtime.count
+            ? &s->app.preview.runtime.nodes[s->app.selected]
+            : &s->app.preview.runtime.nodes[0];
+    studio_skeleton2d_solve_fk(&s->skeleton, root->transform.translation,
+                               root->transform.radians);
+  }
+
+  /* Stage 17: Hot-reload C23 gameplay module poll & SDK2D step. */
+  if (s->hot_module.loaded) {
+    studio_sdk2d_bind_host(s);
+    if ((s->hot_poll_counter++ % 30U) == 0U &&
+        studio_hot_module_needs_reload(&s->hot_module)) {
+      char path_copy[512];
+      SDL_strlcpy(path_copy, s->hot_module.module_path, sizeof path_copy);
+      (void)studio_hot_module_load_so(&s->hot_module, path_copy,
+                                      &s->sdk2d_host);
+      studio_status(s, "C23 module hot-reloaded live.");
+    }
+    if (s->hot_module.api.on_step)
+      s->hot_module.api.on_step(&s->sdk2d_host, dt);
+  }
 }
 
 bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
@@ -3051,6 +3179,17 @@ MtColor studio_lighting_sample_point(const Studio *s,
           if (mt_light2_sample(ml, point, NULL, 0, &unocc) == MT_SUCCESS)
             level = unocc * (1.0f - SDL_clamp(st->shadow_strength, 0.0f, 1.0f));
         }
+        if (level > 0.0001f) {
+          const StudioSpriteMaterial mat = {
+              .roughness = 0.65f, .metallic = 0.1f, .emissive = 0.0f};
+          const MtColor nsh = studio_light2d_normal_shade(
+              (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, (MtVec3){0.0f, 0.12f, 0.99f},
+              point, ml.position, 1.2f, ml.radius, lc, level, &mat);
+          acc.r += nsh.r;
+          acc.g += nsh.g;
+          acc.b += nsh.b;
+          continue;
+        }
       }
       acc.r += lc.r * level;
       acc.g += lc.g * level;
@@ -3174,6 +3313,499 @@ int studio_lighting_load(StudioLightingState *st, const char *scene_path) {
   }
   studio_lighting_move(st, &loaded);
   return 1;
+}
+
+static MtEditorScene *sdk_scene(MtSdk2D *sdk) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (!s)
+    return NULL;
+  return s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+}
+
+static const MtEditorScene *sdk_scene_const(const MtSdk2D *sdk) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  if (!s)
+    return NULL;
+  return s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+}
+
+static size_t sdk_node_count(const MtSdk2D *sdk) {
+  const MtEditorScene *sc = sdk_scene_const(sdk);
+  return sc ? sc->count : 0;
+}
+
+static uint64_t sdk_node_id_at(const MtSdk2D *sdk, size_t index) {
+  const MtEditorScene *sc = sdk_scene_const(sdk);
+  return (sc && index < sc->count) ? sc->nodes[index].id : 0ULL;
+}
+
+static uint64_t sdk_node_find(const MtSdk2D *sdk, const char *name) {
+  const MtEditorScene *sc = sdk_scene_const(sdk);
+  if (!sc || !name || !name[0])
+    return 0ULL;
+  for (size_t i = 0; i < sc->count; ++i) {
+    if (SDL_strcmp(sc->nodes[i].name, name) == 0)
+      return sc->nodes[i].id;
+  }
+  return 0ULL;
+}
+
+static MtSdkVec2 sdk_node_get_pos(const MtSdk2D *sdk, uint64_t id) {
+  const MtEditorScene *sc = sdk_scene_const(sdk);
+  if (!sc)
+    return (MtSdkVec2){0.0f, 0.0f};
+  for (size_t i = 0; i < sc->count; ++i) {
+    if (sc->nodes[i].id == id)
+      return (MtSdkVec2){sc->nodes[i].transform.translation.x,
+                         sc->nodes[i].transform.translation.y};
+  }
+  return (MtSdkVec2){0.0f, 0.0f};
+}
+
+static bool sdk_node_set_pos(MtSdk2D *sdk, uint64_t id, MtSdkVec2 pos) {
+  MtEditorScene *sc = sdk_scene(sdk);
+  MtEditorNode *n = sc ? sim_find_node_by_id(sc, id) : NULL;
+  if (!n || !isfinite(pos.x) || !isfinite(pos.y))
+    return false;
+  n->transform.translation = (MtVec2){pos.x, pos.y};
+  return true;
+}
+
+static MtSdkVec2 sdk_node_get_scale(const MtSdk2D *sdk, uint64_t id) {
+  const MtEditorScene *sc = sdk_scene_const(sdk);
+  if (!sc)
+    return (MtSdkVec2){1.0f, 1.0f};
+  for (size_t i = 0; i < sc->count; ++i) {
+    if (sc->nodes[i].id == id)
+      return (MtSdkVec2){sc->nodes[i].transform.scale.x,
+                         sc->nodes[i].transform.scale.y};
+  }
+  return (MtSdkVec2){1.0f, 1.0f};
+}
+
+static bool sdk_node_set_scale(MtSdk2D *sdk, uint64_t id, MtSdkVec2 scale) {
+  MtEditorScene *sc = sdk_scene(sdk);
+  MtEditorNode *n = sc ? sim_find_node_by_id(sc, id) : NULL;
+  if (!n || !isfinite(scale.x) || !isfinite(scale.y) || scale.x == 0.0f ||
+      scale.y == 0.0f)
+    return false;
+  n->transform.scale = (MtVec2){scale.x, scale.y};
+  return true;
+}
+
+static float sdk_node_get_rot(const MtSdk2D *sdk, uint64_t id) {
+  const MtEditorScene *sc = sdk_scene_const(sdk);
+  if (!sc)
+    return 0.0f;
+  for (size_t i = 0; i < sc->count; ++i) {
+    if (sc->nodes[i].id == id)
+      return sc->nodes[i].transform.radians;
+  }
+  return 0.0f;
+}
+
+static bool sdk_node_set_rot(MtSdk2D *sdk, uint64_t id, float radians) {
+  MtEditorScene *sc = sdk_scene(sdk);
+  MtEditorNode *n = sc ? sim_find_node_by_id(sc, id) : NULL;
+  if (!n || !isfinite(radians))
+    return false;
+  n->transform.radians = radians;
+  return true;
+}
+
+static bool sdk_node_set_visible(MtSdk2D *sdk, uint64_t id, bool visible) {
+  MtEditorScene *sc = sdk_scene(sdk);
+  MtEditorNode *n = sc ? sim_find_node_by_id(sc, id) : NULL;
+  if (!n)
+    return false;
+  n->visible = visible;
+  return true;
+}
+
+static bool sdk_input_held(const MtSdk2D *sdk, const char *action) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  return s ? studio_input_map_held(&s->input_map, action) : false;
+}
+
+static bool sdk_input_pressed(const MtSdk2D *sdk, const char *action) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  return s ? studio_input_map_pressed(&s->input_map, action) : false;
+}
+
+static bool sdk_input_released(const MtSdk2D *sdk, const char *action) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  return s ? studio_input_map_released(&s->input_map, action) : false;
+}
+
+static MtSdkVec2 sdk_input_axis2d(const MtSdk2D *sdk, const char *nx,
+                                  const char *px, const char *ny,
+                                  const char *py) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  if (!s)
+    return (MtSdkVec2){0.0f, 0.0f};
+  const MtVec2 v = studio_input_map_axis2d(&s->input_map, nx, px, ny, py);
+  return (MtSdkVec2){v.x, v.y};
+}
+
+static bool sdk_tile_is_solid(const MtSdk2D *sdk, float wx, float wy) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  if (!s)
+    return false;
+  const int col = (int)floorf(wx) + MT_EDITOR_TILE_COLS / 2;
+  const int row = (int)floorf(wy) + MT_EDITOR_TILE_ROWS / 2;
+  if (col < 0 || row < 0 || col >= MT_EDITOR_TILE_COLS ||
+      row >= MT_EDITOR_TILE_ROWS)
+    return false;
+  const int idx = row * MT_EDITOR_TILE_COLS + col;
+  return s->tiles.col[idx] != 0 || s->app.tiles[idx] == 2;
+}
+
+static bool sdk_nav_step_towards(MtSdk2D *sdk, uint64_t agent_id,
+                                 uint64_t target_id, float speed, float dt) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  MtEditorScene *sc = sdk_scene(sdk);
+  if (!s || !sc || dt <= 0.0f || speed <= 0.0f)
+    return false;
+  MtEditorNode *ag = sim_find_node_by_id(sc, agent_id);
+  const MtEditorNode *tg = sim_find_node_by_id(sc, target_id);
+  if (!ag || !tg)
+    return false;
+  const int hw = MT_EDITOR_TILE_COLS / 2;
+  const int hh = MT_EDITOR_TILE_ROWS / 2;
+  uint8_t blocked[MT_EDITOR_TILE_CELLS];
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
+    blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
+  const StudioGridCell start = {
+      SDL_clamp((int)floorf(ag->transform.translation.x) + hw, 0,
+                MT_EDITOR_TILE_COLS - 1),
+      SDL_clamp((int)floorf(ag->transform.translation.y) + hh, 0,
+                MT_EDITOR_TILE_ROWS - 1)};
+  const StudioGridCell goal = {
+      SDL_clamp((int)floorf(tg->transform.translation.x) + hw, 0,
+                MT_EDITOR_TILE_COLS - 1),
+      SDL_clamp((int)floorf(tg->transform.translation.y) + hh, 0,
+                MT_EDITOR_TILE_ROWS - 1)};
+  const int len =
+      studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS,
+                             start, goal, s->nav_path, 64);
+  s->nav_path_len = len;
+  if (len <= 1)
+    return false;
+  const MtVec2 wp = {(float)(s->nav_path[1].x - hw) + 0.5f,
+                     (float)(s->nav_path[1].y - hh) + 0.5f};
+  const float dx = wp.x - ag->transform.translation.x;
+  const float dy = wp.y - ag->transform.translation.y;
+  const float d = hypotf(dx, dy);
+  if (d > 0.001f) {
+    const float st = fminf(d, speed * dt);
+    ag->transform.translation.x += (dx / d) * st;
+    ag->transform.translation.y += (dy / d) * st;
+  }
+  return true;
+}
+
+static void sdk_camera_shake(MtSdk2D *sdk, float trauma) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (s)
+    studio_camera2d_add_trauma(&s->camera2d, trauma);
+}
+
+static void sdk_camera_follow(MtSdk2D *sdk, uint64_t node_id) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (s)
+    s->camera2d.follow_node_id = (uint32_t)node_id;
+}
+
+static void sdk_particles_burst(MtSdk2D *sdk, int emitter_idx, int count) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (s)
+    studio_particles_burst(&s->particle_bank, emitter_idx, count);
+}
+
+static bool sdk_audio_cue(MtSdk2D *sdk, const char *event_name, MtSdkVec2 pos,
+                          bool spatial) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  return s ? studio_play_spatial_cue(s, event_name, (MtVec2){pos.x, pos.y},
+                                     spatial)
+           : false;
+}
+
+static bool sdk_fsm_trigger(MtSdk2D *sdk, uint32_t node_id,
+                            const char *event_name) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  return s ? studio_fsm_trigger(&s->fsm_bank, node_id, event_name) : false;
+}
+
+static const char *sdk_fsm_state(const MtSdk2D *sdk, uint32_t node_id) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  return s ? studio_fsm_state(&s->fsm_bank, node_id) : NULL;
+}
+
+static bool sdk_ui_set_text(MtSdk2D *sdk, const char *widget_name,
+                            const char *text) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (!s || !widget_name || !text)
+    return false;
+  for (int i = 0; i < s->game_ui.count; ++i) {
+    if (SDL_strcmp(s->game_ui.items[i].name, widget_name) == 0) {
+      SDL_strlcpy(s->game_ui.items[i].text, text,
+                  sizeof s->game_ui.items[i].text);
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool sdk_ui_set_value(MtSdk2D *sdk, const char *widget_name, float val) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (!s || !widget_name || !isfinite(val))
+    return false;
+  for (int i = 0; i < s->game_ui.count; ++i) {
+    if (SDL_strcmp(s->game_ui.items[i].name, widget_name) == 0) {
+      s->game_ui.items[i].value = val;
+      return true;
+    }
+  }
+  return false;
+}
+
+static void sdk_score_add(MtSdk2D *sdk, int64_t delta) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (s)
+    s->app.preview_score += delta;
+}
+
+static int64_t sdk_score_get(const MtSdk2D *sdk) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  return s ? s->app.preview_score : 0;
+}
+
+static bool sdk_switch_scene(MtSdk2D *sdk, const char *scene_name) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  return (s && scene_name && scene_name[0])
+             ? switch_runtime_scene(s, scene_name)
+             : false;
+}
+
+static void sdk_log_info(MtSdk2D *sdk, const char *message) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (s && message)
+    studio_status(s, message);
+}
+
+void studio_sdk2d_bind_host(Studio *s) {
+  if (!s)
+    return;
+  s->sdk2d_host = (MtSdk2D){.abi_version = MT_SDK2D_ABI_V1,
+                            .host_priv = s,
+                            .node_count = sdk_node_count,
+                            .node_id_at = sdk_node_id_at,
+                            .node_find = sdk_node_find,
+                            .node_get_pos = sdk_node_get_pos,
+                            .node_set_pos = sdk_node_set_pos,
+                            .node_get_scale = sdk_node_get_scale,
+                            .node_set_scale = sdk_node_set_scale,
+                            .node_get_rot = sdk_node_get_rot,
+                            .node_set_rot = sdk_node_set_rot,
+                            .node_set_visible = sdk_node_set_visible,
+                            .input_held = sdk_input_held,
+                            .input_pressed = sdk_input_pressed,
+                            .input_released = sdk_input_released,
+                            .input_axis2d = sdk_input_axis2d,
+                            .tile_is_solid = sdk_tile_is_solid,
+                            .nav_step_towards = sdk_nav_step_towards,
+                            .camera_shake = sdk_camera_shake,
+                            .camera_follow = sdk_camera_follow,
+                            .particles_burst = sdk_particles_burst,
+                            .audio_cue = sdk_audio_cue,
+                            .fsm_trigger = sdk_fsm_trigger,
+                            .fsm_state = sdk_fsm_state,
+                            .ui_set_text = sdk_ui_set_text,
+                            .ui_set_value = sdk_ui_set_value,
+                            .score_add = sdk_score_add,
+                            .score_get = sdk_score_get,
+                            .switch_scene = sdk_switch_scene,
+                            .log_info = sdk_log_info};
+}
+
+static bool quick_save_path(const Studio *s, char *out, size_t cap) {
+  if (s && s->has_project && s->project_dir[0]) {
+    char saves_dir[1100];
+    if (SDL_snprintf(saves_dir, sizeof saves_dir, "%s/saves", s->project_dir) <
+        (int)sizeof saves_dir)
+      (void)SDL_CreateDirectory(saves_dir);
+    return SDL_snprintf(out, cap, "%s/saves/quick.mtsave", s->project_dir) <
+           (int)cap;
+  }
+  return SDL_snprintf(out, cap, "/tmp/mathot_quicksave.mtsave") < (int)cap;
+}
+
+bool studio_quick_save_game(Studio *s) {
+  if (!s)
+    return false;
+  const MtEditorScene *sc =
+      s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+  StudioSaveSlot slot;
+  studio_save_slot_init(&slot);
+  SDL_strlcpy(slot.scene_name, s->scene_path[0] ? s->scene_path : "sample",
+              sizeof slot.scene_name);
+  if (sc->count > 0)
+    slot.player_pos = sc->nodes[sc->count - 1].transform.translation;
+  char val[64];
+  SDL_snprintf(val, sizeof val, "%lld", (long long)s->app.preview_score);
+  (void)studio_save_slot_set(&slot, "score", val);
+  for (int i = 0; i < s->fsm_bank.count && i < 8; ++i) {
+    char key[32];
+    SDL_snprintf(key, sizeof key, "fsm_%u", s->fsm_bank.items[i].node_id);
+    (void)studio_save_slot_set(&slot, key, s->fsm_bank.items[i].current_state);
+  }
+  char path[1150];
+  if (!quick_save_path(s, path, sizeof path))
+    return false;
+  if (!studio_save_slot_write(&slot, path)) {
+    studio_status(s, "Quick save failed.");
+    return false;
+  }
+  s->quick_save = slot;
+  s->quick_save_valid = true;
+  studio_status(s, "Quick save written (F5).");
+  return true;
+}
+
+bool studio_quick_load_game(Studio *s) {
+  if (!s)
+    return false;
+  char path[1150];
+  if (!quick_save_path(s, path, sizeof path))
+    return false;
+  StudioSaveSlot slot;
+  studio_save_slot_init(&slot);
+  if (studio_save_slot_read(&slot, path) != 1) {
+    studio_status(s, "No valid quick save found (press F5 first).");
+    return false;
+  }
+  MtEditorScene *sc = s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+  if (sc->count > 0)
+    sc->nodes[sc->count - 1].transform.translation = slot.player_pos;
+  const char *score_str = studio_save_slot_get(&slot, "score");
+  if (score_str)
+    s->app.preview_score = SDL_strtoll(score_str, NULL, 10);
+  for (int i = 0; i < s->fsm_bank.count; ++i) {
+    char key[32];
+    SDL_snprintf(key, sizeof key, "fsm_%u", s->fsm_bank.items[i].node_id);
+    const char *st = studio_save_slot_get(&slot, key);
+    if (st && st[0])
+      SDL_strlcpy(s->fsm_bank.items[i].current_state, st,
+                  sizeof s->fsm_bank.items[i].current_state);
+  }
+  s->quick_save = slot;
+  s->quick_save_valid = true;
+  studio_status(s, "Quick save loaded (F6).");
+  return true;
+}
+
+bool studio_execute_ui_action(Studio *s, const char *action) {
+  if (!s || !action || !action[0])
+    return false;
+  if (SDL_strcmp(action, "restart") == 0) {
+    if (s->app.playing && s->scene_path[0])
+      return switch_runtime_scene(s, s->scene_path);
+    s->app.preview_score = 0;
+    return true;
+  }
+  if (SDL_strncmp(action, "scene:", 6) == 0 && s->app.playing)
+    return switch_runtime_scene(s, action + 6);
+  if (SDL_strncmp(action, "fsm:", 4) == 0) {
+    bool any = false;
+    for (int i = 0; i < s->fsm_bank.count; ++i)
+      any = studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[i].node_id,
+                               action + 4) ||
+            any;
+    return any;
+  }
+  if (SDL_strncmp(action, "audio:", 6) == 0)
+    return studio_play_spatial_cue(s, action + 6, s->app.camera.position,
+                                   false);
+  if (SDL_strcmp(action, "save_slot") == 0)
+    return studio_quick_save_game(s);
+  if (SDL_strcmp(action, "load_slot") == 0)
+    return studio_quick_load_game(s);
+  if (SDL_strcmp(action, "shake") == 0) {
+    studio_camera2d_add_trauma(&s->camera2d, 0.7f);
+    return true;
+  }
+  if (SDL_strcmp(action, "pause") == 0) {
+    studio_debug_set_paused(&s->live_debugger, !s->live_debugger.paused);
+    return true;
+  }
+  if (SDL_strcmp(action, "continue") == 0) {
+    studio_debug_set_paused(&s->live_debugger, false);
+    studio_status(s, "HUD action: Continue");
+    return true;
+  }
+  studio_status(s, action);
+  return true;
+}
+
+bool studio_c23_init_project_script(Studio *s) {
+  if (!s || !s->has_project || !s->project_dir[0]) {
+    if (s)
+      studio_status(s, "Open or create a project to initialize C23 SDK.");
+    return false;
+  }
+  char hdr_src[1150] = {0};
+  const char *base = SDL_GetBasePath();
+  if (base) {
+    SDL_snprintf(hdr_src, sizeof hdr_src, "%seditor-data/mathot_sdk2d.h", base);
+    if (!SDL_GetPathInfo(hdr_src, NULL))
+      SDL_snprintf(hdr_src, sizeof hdr_src, "examples/studio/mathot_sdk2d.h");
+  }
+  char script_path[1150];
+  if (!studio_c23_init_script(s->project_dir, hdr_src, script_path,
+                              sizeof script_path)) {
+    studio_status(s, "Failed to initialize C23 game_module.c template.");
+    return false;
+  }
+  studio_status(s, "Initialized scripts/game_module.c (C23 SDK).");
+  return true;
+}
+
+bool studio_c23_build_and_reload_project(Studio *s) {
+  if (!s || !s->has_project || !s->project_dir[0]) {
+    if (s)
+      studio_status(s, "Open or create a project before building C23 module.");
+    return false;
+  }
+  char scripts_dir[1100], script_path[1150], out_so[1150], err_buf[256];
+#ifdef _WIN32
+  const char *so_name = "game_module.dll";
+#else
+  const char *so_name = "game_module.so";
+#endif
+  if (SDL_snprintf(scripts_dir, sizeof scripts_dir, "%s/scripts",
+                   s->project_dir) >= (int)sizeof scripts_dir ||
+      SDL_snprintf(script_path, sizeof script_path, "%s/game_module.c",
+                   scripts_dir) >= (int)sizeof script_path ||
+      SDL_snprintf(out_so, sizeof out_so, "%s/%s", scripts_dir, so_name) >=
+          (int)sizeof out_so)
+    return false;
+  if (!SDL_GetPathInfo(script_path, NULL) && !studio_c23_init_project_script(s))
+    return false;
+  if (!studio_c23_compile_so(script_path, scripts_dir, out_so, err_buf,
+                             sizeof err_buf)) {
+    studio_status(s, err_buf[0] ? err_buf : "C23 compile failed.");
+    return false;
+  }
+  studio_sdk2d_bind_host(s);
+  if (!studio_hot_module_load_so(&s->hot_module, out_so, &s->sdk2d_host)) {
+    studio_status(s, "C23 module compiled but failed to hot-load.");
+    return false;
+  }
+  char msg[128];
+  SDL_snprintf(msg, sizeof msg, "C23 module loaded (gen=%u).",
+               (unsigned)s->hot_module.reload_generation);
+  studio_status(s, msg);
+  return true;
 }
 
 void studio_runtime_shutdown(Studio *s) {

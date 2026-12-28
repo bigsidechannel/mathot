@@ -137,11 +137,29 @@ void studio_input_map_move(StudioInputMap *dst, StudioInputMap *src) {
   memset(src, 0, sizeof *src);
 }
 
+static bool action_name_eq(const char *a, const char *b) {
+  while (*a || *b) {
+    while (*a == '_')
+      ++a;
+    while (*b == '_')
+      ++b;
+    const unsigned char ca = (unsigned char)SDL_tolower((unsigned char)*a);
+    const unsigned char cb = (unsigned char)SDL_tolower((unsigned char)*b);
+    if (ca != cb)
+      return false;
+    if (*a)
+      ++a;
+    if (*b)
+      ++b;
+  }
+  return true;
+}
+
 int studio_input_map_find(const StudioInputMap *m, const char *name) {
   if (!m || !name || !name[0])
     return -1;
   for (int i = 0; i < m->count; ++i) {
-    if (strcmp(m->items[i].name, name) == 0)
+    if (action_name_eq(m->items[i].name, name))
       return i;
   }
   return -1;
@@ -369,6 +387,18 @@ bool studio_input_map_sync_mt_input(StudioInputMap *m, uint64_t interval_ns) {
   return true;
 }
 
+bool studio_input_map_is_default(const StudioInputMap *m) {
+  if (!m || m->count != 8)
+    return m == NULL || m->count == 0;
+  StudioInputMap def;
+  studio_input_map_init(&def);
+  studio_input_map_defaults(&def);
+  const bool same = studio_input_map_hash(m, 14695981039346656037ULL) ==
+                    studio_input_map_hash(&def, 14695981039346656037ULL);
+  studio_input_map_free(&def);
+  return same;
+}
+
 uint64_t studio_input_map_hash(const StudioInputMap *m, uint64_t seed) {
   if (!m)
     return seed;
@@ -385,6 +415,19 @@ uint64_t studio_input_map_hash(const StudioInputMap *m, uint64_t seed) {
   return h;
 }
 
+bool studio_input_map_write_fp(const StudioInputMap *m, FILE *fp) {
+  if (!m || !fp)
+    return false;
+  bool ok = fprintf(fp, "mathot-input-v1\ncount=%d\n", m->count) >= 0;
+  for (int i = 0; ok && i < m->count; ++i) {
+    const StudioInputAction *a = &m->items[i];
+    ok = fprintf(fp, "action=%s %u %u %d %d %.3f\n", a->name, a->key_primary,
+                 a->key_secondary, a->gamepad_button, a->gamepad_axis,
+                 (double)a->deadzone) >= 0;
+  }
+  return ok;
+}
+
 bool studio_input_map_save(const StudioInputMap *m, const char *scene_path) {
   if (!m || !scene_path || !scene_path[0])
     return false;
@@ -396,13 +439,7 @@ bool studio_input_map_save(const StudioInputMap *m, const char *scene_path) {
   FILE *fp = fopen(tmp, "wb");
   if (!fp)
     return false;
-  bool ok = fprintf(fp, "mathot-input-v1\ncount=%d\n", m->count) >= 0;
-  for (int i = 0; ok && i < m->count; ++i) {
-    const StudioInputAction *a = &m->items[i];
-    ok = fprintf(fp, "action=%s %u %u %d %d %.3f\n", a->name, a->key_primary,
-                 a->key_secondary, a->gamepad_button, a->gamepad_axis,
-                 (double)a->deadzone) >= 0;
-  }
+  bool ok = studio_input_map_write_fp(m, fp);
   if (ok && fflush(fp) != 0)
     ok = false;
   if (fclose(fp) != 0)

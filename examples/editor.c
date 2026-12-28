@@ -8,6 +8,9 @@
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--test-foundation") == 0)
     return studio_foundation_test() ? EXIT_SUCCESS : EXIT_FAILURE;
+  if (argc == 4 && strcmp(argv[1], "--pack-pak") == 0)
+    return studio_pack_project_pak(argv[2], argv[3]) ? EXIT_SUCCESS
+                                                     : EXIT_FAILURE;
   const bool placement = argc >= 2 && strcmp(argv[1], "--test-placement") == 0;
   int scale = 0;
   if (placement) {
@@ -400,6 +403,7 @@ int main(int argc, char **argv) {
   bool running = true;
   const int inspect_limit = inspect_reload ? 3 : 18;
   while (ok && running && !s.quit_now) {
+    studio_input_map_begin_frame(&s.input_map);
     SDL_Event ev;
     while (SDL_PollEvent(&ev) && running && !s.quit_now) {
       if (parity) {
@@ -419,7 +423,9 @@ int main(int argc, char **argv) {
     s.perf_frame_ms = s.perf_frame_ms > 0.0f
                           ? (s.perf_frame_ms * 0.85f + frame_ms * 0.15f)
                           : frame_ms;
-    studio_debug_record_frame(&s.live_debugger, frame_ms, 0, 0);
+    studio_debug_record_frame(
+        &s.live_debugger, frame_ms,
+        s.renderer ? mt_renderer_stats(s.renderer).draw_calls : 0U, 0U);
     last = now;
     if (test) {
       if (frames == 1)
@@ -434,6 +440,8 @@ int main(int argc, char **argv) {
                   : STUDIO_TICK_NS;
       ok = editor_preview_input(&s, elapsed_ns, nocode_test);
     }
+    if (ok && !s.app.playing && s.particle_bank.active_count > 0)
+      studio_particles_step(&s.particle_bank, dt);
     if (ok && !s.app.playing && s.anim_playing) {
       if (s.anim_preview_node_id != 0) {
         const StudioAnimClip *clip =

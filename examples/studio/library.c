@@ -228,6 +228,83 @@ bool studio_listen(Studio *s, const Media *m) {
   return ok;
 }
 
+bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
+                             bool spatial) {
+  if (!s || !event_name || !event_name[0])
+    return false;
+  const int cidx = studio_audio_mixer_find_cue(&s->audio_mixer, event_name);
+  StudioAudioBusId bus = STUDIO_BUS_SFX;
+  float base_vol = 1.0f;
+  float radius = spatial ? 14.0f : 0.0f;
+  const char *asset_path = NULL;
+  if (cidx >= 0) {
+    const StudioAudioCue *cue = &s->audio_mixer.cues[cidx];
+    bus = cue->bus;
+    base_vol = cue->volume;
+    radius = spatial ? cue->spatial_radius : 0.0f;
+    asset_path = cue->asset_path;
+  } else {
+    for (int i = 0; i < s->count; ++i) {
+      if (s->media[i].audio && !s->media[i].broken) {
+        asset_path = s->media[i].path;
+        break;
+      }
+    }
+  }
+  if (!asset_path || !asset_path[0])
+    return false;
+  const StudioStereoGain sg =
+      spatial
+          ? studio_audio_mixer_spatial_gain(&s->audio_mixer, bus, base_vol, pos,
+                                            radius)
+          : (StudioStereoGain){
+                studio_audio_mixer_bus_gain(&s->audio_mixer, bus) * base_vol,
+                studio_audio_mixer_bus_gain(&s->audio_mixer, bus) * base_vol};
+  if (sg.left <= 0.0005f && sg.right <= 0.0005f)
+    return true;
+  char full[1280];
+  if (!full_path(s, asset_path, full, sizeof(full)))
+    return false;
+  SDL_AudioSpec spec;
+  Uint8 *buf = NULL;
+  Uint32 len = 0;
+  if (!SDL_LoadWAV(full, &spec, &buf, &len) || len == 0) {
+    SDL_free(buf);
+    return false;
+  }
+  const SDL_AudioSpec f32_stereo = {
+      .format = SDL_AUDIO_F32, .channels = 2, .freq = spec.freq};
+  Uint8 *conv = NULL;
+  int conv_len = 0;
+  if (!SDL_ConvertAudioSamples(&spec, buf, (int)len, &f32_stereo, &conv,
+                               &conv_len) ||
+      conv_len < 8) {
+    SDL_free(buf);
+    SDL_free(conv);
+    return false;
+  }
+  SDL_free(buf);
+  float *samples = (float *)conv;
+  const int frames = conv_len / (int)(2 * sizeof(float));
+  const float master_fx = SDL_clamp(s->fx.audio_volume, 0.0f, 1.0f);
+  const float gl = sg.left * master_fx;
+  const float gr = sg.right * master_fx;
+  for (int i = 0; i < frames; ++i) {
+    samples[i * 2] = SDL_clamp(samples[i * 2] * gl, -1.0f, 1.0f);
+    samples[i * 2 + 1] = SDL_clamp(samples[i * 2 + 1] * gr, -1.0f, 1.0f);
+  }
+  SDL_DestroyAudioStream(s->sound);
+  s->sound = NULL;
+  if (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO))
+    s->sound = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+                                         &f32_stereo, NULL, NULL);
+  const bool ok =
+      s->sound && SDL_PutAudioStreamData(s->sound, conv, conv_len) &&
+      SDL_FlushAudioStream(s->sound) && SDL_ResumeAudioStreamDevice(s->sound);
+  SDL_free(conv);
+  return ok;
+}
+
 typedef struct {
   Studio *s;
   const char *root;
@@ -627,6 +704,46 @@ void studio_reload_assets(Studio *s) {
   }
   studio_atlases_reload(s);
   studio_refresh_folders(s);
+  if (s->has_project && s->project_dir[0]) {
+    char meta_path[1100];
+    if (SDL_snprintf(meta_path, sizeof(meta_path), "%s/project.meta",
+                     s->project_dir) < (int)sizeof(meta_path)) {
+      if (studio_asset_reg_load(&s->asset_registry, meta_path) < 0)
+        studio_asset_reg_init(&s->asset_registry);
+      bool changed = false;
+      for (int i = s->builtin_count; i < s->count; ++i) {
+        const Media *m = &s->media[i];
+        if (m->broken)
+          continue;
+        char full[1280];
+        if (!full_path(s, m->path, full, sizeof(full)))
+          continue;
+        SDL_PathInfo info;
+        if (!SDL_GetPathInfo(full, &info))
+          continue;
+        size_t fsz = 0;
+        void *buf = SDL_LoadFile(full, &fsz);
+        const uint64_t chash = buf ? studio_pak_hash_bytes(buf, fsz) : 0ULL;
+        SDL_free(buf);
+        const StudioAssetKind kind =
+            m->audio ? STUDIO_ASSET_AUDIO : STUDIO_ASSET_IMAGE;
+        const int existing =
+            studio_asset_reg_find_path(&s->asset_registry, m->path);
+        if (existing < 0) {
+          if (studio_asset_reg_register(&s->asset_registry, m->path, kind,
+                                        chash, info.modify_time) != 0ULL)
+            changed = true;
+        } else if (studio_asset_reg_check_reimport(
+                       &s->asset_registry,
+                       s->asset_registry.items[existing].asset_id, chash,
+                       info.modify_time)) {
+          changed = true;
+        }
+      }
+      if (changed || !SDL_GetPathInfo(meta_path, NULL))
+        (void)studio_asset_reg_save(&s->asset_registry, meta_path);
+    }
+  }
 }
 
 bool studio_load(Studio *s) {
@@ -657,6 +774,13 @@ bool studio_load(Studio *s) {
 }
 
 void studio_unload(Studio *s) {
+  studio_asset_reg_free(&s->asset_registry);
+  studio_hot_module_unload(&s->hot_module);
+  studio_fsm_free(&s->fsm_bank);
+  studio_particles_free(&s->particle_bank);
+  studio_audio_mixer_free(&s->audio_mixer);
+  studio_game_ui_free(&s->game_ui);
+  studio_input_map_free(&s->input_map);
   studio_anim_bank_free(&s->anim_bank);
   studio_anim_runtime_free(s);
   studio_physics_bank_free(&s->physics_bank);

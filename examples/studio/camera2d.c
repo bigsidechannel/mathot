@@ -154,16 +154,8 @@ uint64_t studio_camera2d_hash(const StudioCamera2D *c, uint64_t seed) {
   return h;
 }
 
-bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path) {
-  if (!c || !scene_path || !scene_path[0])
-    return false;
-  char dst[1100], tmp[1120];
-  if (SDL_snprintf(dst, sizeof dst, "%s.camera", scene_path) >=
-          (int)sizeof dst ||
-      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
-    return false;
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+bool studio_camera2d_write_fp(const StudioCamera2D *c, FILE *fp) {
+  if (!c || !fp)
     return false;
   bool ok =
       fprintf(fp,
@@ -180,6 +172,21 @@ bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path) {
                  l->asset_path, (double)l->scroll_x, (double)l->scroll_y,
                  l->repeat_x ? 1 : 0, l->repeat_y ? 1 : 0, l->z_order) >= 0;
   }
+  return ok;
+}
+
+bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path) {
+  if (!c || !scene_path || !scene_path[0])
+    return false;
+  char dst[1100], tmp[1120];
+  if (SDL_snprintf(dst, sizeof dst, "%s.camera", scene_path) >=
+          (int)sizeof dst ||
+      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  bool ok = studio_camera2d_write_fp(c, fp);
   if (ok && fflush(fp) != 0)
     ok = false;
   if (fclose(fp) != 0)

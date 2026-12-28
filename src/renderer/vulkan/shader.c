@@ -58,11 +58,15 @@ MtResult mt_vk_pipeline(MtRenderer *r, const MtPipelineSpec *spec,
       .depthWriteEnable = spec->depth_test ? VK_TRUE : VK_FALSE,
       .depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL};
   const VkPipelineColorBlendAttachmentState blend = {
-      .blendEnable = spec->blend,
+      .blendEnable = spec->blend || spec->additive,
       .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
-      .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+      .dstColorBlendFactor = spec->additive
+                                 ? VK_BLEND_FACTOR_ONE
+                                 : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
       .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
-      .dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+      .dstAlphaBlendFactor = spec->additive
+                                 ? VK_BLEND_FACTOR_ONE
+                                 : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
       .colorWriteMask = 0xf};
   const VkPipelineColorBlendStateCreateInfo colors = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,

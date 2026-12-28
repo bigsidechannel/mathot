@@ -1499,8 +1499,56 @@ void editor_activate(Studio *s, Hit h) {
   case PARTICLE_CLEAR:
     if (!a->playing) {
       studio_particles_clear(&s->particle_bank);
+      s->selected_emitter = 0;
       editor_record(s);
       studio_status(s, "Cleared 2D particle emitters.");
+    }
+    break;
+  case PARTICLE_SELECT:
+    if (i >= 0 && i < s->particle_bank.emitter_count)
+      s->selected_emitter = i;
+    break;
+  case PARTICLE_ATTACH:
+    if (!a->playing && s->particle_bank.emitter_count > 0) {
+      const int ei =
+          SDL_clamp(s->selected_emitter, 0, s->particle_bank.emitter_count - 1);
+      if (a->selected < a->scene.count) {
+        s->particle_bank.emitters[ei].node_id =
+            (uint32_t)a->scene.nodes[a->selected].id;
+        s->particle_bank.emitters[ei].pos =
+            a->scene.nodes[a->selected].transform.translation;
+        editor_record(s);
+        studio_status(s, "Emitter attached to selected object.");
+      } else {
+        s->particle_bank.emitters[ei].node_id = 0;
+        editor_record(s);
+        studio_status(s, "Emitter detached from object.");
+      }
+    }
+    break;
+  case PARTICLE_TOGGLE_LOOP:
+    if (!a->playing && s->particle_bank.emitter_count > 0) {
+      const int ei =
+          SDL_clamp(s->selected_emitter, 0, s->particle_bank.emitter_count - 1);
+      s->particle_bank.emitters[ei].looping =
+          !s->particle_bank.emitters[ei].looping;
+      editor_record(s);
+      studio_status(s, s->particle_bank.emitters[ei].looping
+                           ? "Emitter looping enabled."
+                           : "Emitter set to one-shot.");
+    }
+    break;
+  case PARTICLE_REMOVE:
+    if (!a->playing && s->particle_bank.emitter_count > 0) {
+      const int ei =
+          SDL_clamp(s->selected_emitter, 0, s->particle_bank.emitter_count - 1);
+      for (int k = ei + 1; k < s->particle_bank.emitter_count; ++k)
+        s->particle_bank.emitters[k - 1] = s->particle_bank.emitters[k];
+      s->particle_bank.emitter_count--;
+      if (s->selected_emitter >= s->particle_bank.emitter_count)
+        s->selected_emitter = SDL_max(0, s->particle_bank.emitter_count - 1);
+      editor_record(s);
+      studio_status(s, "Removed particle emitter.");
     }
     break;
   case SYS_UI_ADD:
@@ -1541,8 +1589,25 @@ void editor_activate(Studio *s, Hit h) {
         studio_status(s, "Added focusable HUD button.");
       } else if (i == 2) {
         studio_game_ui_clear(&s->game_ui);
+        s->selected_ui_widget = 0;
         editor_record(s);
         studio_status(s, "Cleared in-game HUD widgets.");
+      } else if (i == 3) {
+        StudioUiWidget lbl = {.kind = STUDIO_UI_LABEL,
+                              .anchor = STUDIO_ANCHOR_TOP_RIGHT,
+                              .x = -16.0f,
+                              .y = 16.0f,
+                              .w = 132.0f,
+                              .h = 24.0f,
+                              .bg_hex = 0x1A202CU,
+                              .fg_hex = 0xF0F4FCU,
+                              .visible = true};
+        SDL_strlcpy(lbl.name, "score_lbl", sizeof(lbl.name));
+        SDL_strlcpy(lbl.text, "Score 0", sizeof(lbl.text));
+        SDL_strlcpy(lbl.action, "bind:score", sizeof(lbl.action));
+        (void)studio_game_ui_add(&s->game_ui, lbl);
+        editor_record(s);
+        studio_status(s, "Added score-bound HUD label.");
       }
     }
     break;
@@ -1637,6 +1702,249 @@ void editor_activate(Studio *s, Hit h) {
       studio_apply_layout(s);
     }
     studio_status(s, "Opened 2D Engine Systems panel.");
+    break;
+  case SYS_PAGE:
+    s->sys_page = SDL_clamp(i, 0, 6);
+    s->rebind_action_idx = -1;
+    break;
+  case SYS_INPUT_REBIND:
+    if (!a->playing && i >= 0 && i < s->input_map.count) {
+      s->rebind_action_idx = (s->rebind_action_idx == i) ? -1 : i;
+      studio_status(s, s->rebind_action_idx >= 0
+                           ? "Press any key to rebind (ESC cancels)."
+                           : "Key rebind cancelled.");
+    }
+    break;
+  case SYS_INPUT_DEADZONE:
+    if (!a->playing && s->input_map.count > 0) {
+      const float cur = s->input_map.items[0].deadzone;
+      const float next_dz = cur < 0.20f ? 0.25f : (cur < 0.30f ? 0.35f : 0.15f);
+      for (int k = 0; k < s->input_map.count; ++k)
+        s->input_map.items[k].deadzone = next_dz;
+      editor_record(s);
+      studio_status(s, "Updated input deadzone.");
+    }
+    break;
+  case SYS_INPUT_RESET:
+    if (!a->playing) {
+      studio_input_map_defaults(&s->input_map);
+      s->rebind_action_idx = -1;
+      editor_record(s);
+      studio_status(s, "Reset input actions to defaults.");
+    }
+    break;
+  case SYS_UI_PREVIEW:
+    s->hud_edit_preview = !s->hud_edit_preview;
+    studio_status(s, s->hud_edit_preview ? "HUD edit preview enabled."
+                                         : "HUD edit preview hidden.");
+    break;
+  case SYS_UI_SELECT:
+    if (s->game_ui.count > 0)
+      s->selected_ui_widget = (s->selected_ui_widget + 1) % s->game_ui.count;
+    break;
+  case SYS_UI_ANCHOR:
+    if (!a->playing && s->game_ui.count > 0) {
+      const int wi = SDL_clamp(s->selected_ui_widget, 0, s->game_ui.count - 1);
+      StudioUiWidget *w = &s->game_ui.items[wi];
+      w->anchor = (StudioUiAnchor)(((int)w->anchor + 1) % STUDIO_ANCHOR_COUNT);
+      editor_record(s);
+      char msg[64];
+      SDL_snprintf(msg, sizeof msg, "HUD anchor: %s",
+                   studio_ui_anchor_name(w->anchor));
+      studio_status(s, msg);
+    }
+    break;
+  case SYS_UI_BIND_SCORE:
+    if (!a->playing && s->game_ui.count > 0) {
+      const int wi = SDL_clamp(s->selected_ui_widget, 0, s->game_ui.count - 1);
+      StudioUiWidget *w = &s->game_ui.items[wi];
+      if (SDL_strcmp(w->action, "bind:score") == 0)
+        w->action[0] = '\0';
+      else
+        SDL_strlcpy(w->action, "bind:score", sizeof w->action);
+      editor_record(s);
+      studio_status(s, w->action[0] ? "HUD widget bound to score."
+                                    : "HUD score binding cleared.");
+    }
+    break;
+  case SYS_AUDIO_VOL:
+    if (i >= 0 && i < STUDIO_BUS_COUNT) {
+      float v = s->audio_mixer.buses[i].volume + 0.25f;
+      if (v > 1.05f)
+        v = 0.0f;
+      s->audio_mixer.buses[i].volume = SDL_clamp(v, 0.0f, 1.0f);
+      editor_record(s);
+      studio_status(s, "Adjusted audio bus volume.");
+    }
+    break;
+  case SYS_AUDIO_SOLO:
+    if (i >= 0 && i < STUDIO_BUS_COUNT) {
+      s->audio_mixer.buses[i].solo = !s->audio_mixer.buses[i].solo;
+      editor_record(s);
+      studio_status(s, s->audio_mixer.buses[i].solo ? "Audio bus solo enabled."
+                                                    : "Audio bus solo off.");
+    }
+    break;
+  case SYS_AUDIO_FADE:
+    if (i >= 0 && i < STUDIO_BUS_COUNT) {
+      const float target = s->audio_mixer.buses[i].volume > 0.3f ? 0.1f : 0.8f;
+      studio_audio_mixer_fade_bus(&s->audio_mixer, (StudioAudioBusId)i, target,
+                                  1.2f);
+      studio_status(s, "Started audio bus fade.");
+    }
+    break;
+  case SYS_AUDIO_BIND_CUE:
+    if (!a->playing) {
+      const char *wav = NULL;
+      if (s->selected_asset >= 0 && s->selected_asset < s->count &&
+          s->media[s->selected_asset].audio) {
+        wav = s->media[s->selected_asset].path;
+      } else {
+        for (int k = 0; k < s->count; ++k) {
+          if (s->media[k].audio && !s->media[k].broken) {
+            wav = s->media[k].path;
+            break;
+          }
+        }
+      }
+      if (wav) {
+        StudioAudioCue cue = {.bus = STUDIO_BUS_SFX,
+                              .volume = 0.9f,
+                              .pitch = 1.0f,
+                              .spatial_radius = 12.0f};
+        SDL_strlcpy(cue.event_name, "Jump", sizeof cue.event_name);
+        SDL_strlcpy(cue.asset_path, wav, sizeof cue.asset_path);
+        (void)studio_audio_mixer_set_cue(&s->audio_mixer, cue);
+        editor_record(s);
+        studio_status(s, "Bound audio cue 'Jump'.");
+      } else {
+        studio_status(s, "Import a WAV asset first to bind a cue.");
+      }
+    }
+    break;
+  case SYS_AUDIO_TEST: {
+    const MtVec2 pos = {s->app.camera.position.x + 2.5f,
+                        s->app.camera.position.y};
+    if (studio_play_spatial_cue(s, "Jump", pos, true))
+      studio_status(s, "Played 2D spatial audio cue.");
+    else
+      studio_status(s, "No audio cue or WAV asset available.");
+    break;
+  }
+  case SYS_CAM_DAMPING:
+    if (!a->playing) {
+      s->camera2d.damping = s->camera2d.damping < 5.0f    ? 8.0f
+                            : s->camera2d.damping < 12.0f ? 16.0f
+                                                          : 3.0f;
+      editor_record(s);
+      studio_status(s, "Updated 2D camera damping.");
+    }
+    break;
+  case SYS_CAM_CLEAR_PARALLAX:
+    if (!a->playing) {
+      s->camera2d.parallax_count = 0;
+      editor_record(s);
+      studio_status(s, "Cleared 2D parallax layers.");
+    }
+    break;
+  case SYS_PHYS_MAT:
+    if (!a->playing) {
+      s->phys_material =
+          (StudioPhysMaterialKind)(((int)s->phys_material + 1) % 4);
+      editor_record(s);
+      static const char *const kMatNames[4] = {"Default", "Ice", "Bouncy",
+                                               "Sticky"};
+      char msg[64];
+      SDL_snprintf(msg, sizeof msg, "Physics material: %s",
+                   kMatNames[(int)s->phys_material]);
+      studio_status(s, msg);
+    }
+    break;
+  case SYS_NAV_TOGGLE:
+    s->nav_active = !s->nav_active;
+    if (s->nav_active) {
+      const MtEditorScene *sc = a->playing ? &a->preview.runtime : &a->scene;
+      if (sc->count >= 2) {
+        s->nav_agent_id = sc->nodes[sc->count - 1].id;
+        s->nav_target_id = sc->nodes[0].id;
+      } else if (sc->count == 1) {
+        s->nav_agent_id = sc->nodes[0].id;
+        s->nav_target_id = sc->nodes[0].id;
+      }
+      s->live_debugger.show_nav_grid = true;
+      s->nav_step_counter = 0;
+      studio_status(s, "A* navigation agent enabled.");
+    } else {
+      studio_status(s, "A* navigation agent paused.");
+    }
+    break;
+  case SYS_SKEL_ADD:
+    if (!a->playing) {
+      studio_skeleton2d_init(&s->skeleton);
+      const int root = studio_skeleton2d_add_bone(
+          &s->skeleton, "Spine", -1, (MtVec2){0.0f, 0.0f}, 1.57f, 0.7f);
+      const int arm = studio_skeleton2d_add_bone(
+          &s->skeleton, "Arm", root, (MtVec2){0.7f, 0.0f}, -0.6f, 0.6f);
+      (void)studio_skeleton2d_add_bone(&s->skeleton, "Hand", arm,
+                                       (MtVec2){0.6f, 0.0f}, -0.4f, 0.35f);
+      if (a->scene.count > 0) {
+        const MtEditorNode *n = a->selected < a->scene.count
+                                    ? &a->scene.nodes[a->selected]
+                                    : &a->scene.nodes[0];
+        studio_skeleton2d_solve_fk(&s->skeleton, n->transform.translation,
+                                   n->transform.radians);
+      }
+      s->live_debugger.show_skeleton = true;
+      studio_status(s, "Added 3-bone 2D FK skeleton rig.");
+    }
+    break;
+  case SYS_SAVE_SLOT:
+    (void)studio_quick_save_game(s);
+    break;
+  case SYS_LOAD_SLOT:
+    (void)studio_quick_load_game(s);
+    break;
+  case SYS_C23_INIT:
+    (void)studio_c23_init_project_script(s);
+    break;
+  case SYS_C23_BUILD:
+    (void)studio_c23_build_and_reload_project(s);
+    break;
+  case SYS_C23_UNLOAD:
+    studio_hot_module_unload(&s->hot_module);
+    studio_status(s, "Unloaded C23 hot-reload module.");
+    break;
+  case SYS_DBG_PAUSE:
+    studio_debug_set_paused(&s->live_debugger, !s->live_debugger.paused);
+    studio_status(s, s->live_debugger.paused ? "Live debugger paused."
+                                             : "Live debugger resumed.");
+    break;
+  case SYS_DBG_STEP:
+    studio_debug_request_step(&s->live_debugger, i > 0 ? i : 1);
+    if (a->playing) {
+      if (a->preview.mode == MT_PREVIEW_PLAYING)
+        mt_editor_preview_pause(&a->preview);
+      for (int st = 0; st < (i > 0 ? i : 1); ++st)
+        (void)editor_preview_input(s, STUDIO_TICK_NS, false);
+    }
+    studio_status(s, "Stepped debugger frames.");
+    break;
+  case SYS_DBG_LAYER:
+    if (i == 0) {
+      s->live_debugger.show_colliders = !s->live_debugger.show_colliders;
+      studio_status(s, s->live_debugger.show_colliders
+                           ? "Colliders overlay shown."
+                           : "Colliders overlay hidden.");
+    } else if (i == 1) {
+      s->live_debugger.show_lights = !s->live_debugger.show_lights;
+      studio_status(s, s->live_debugger.show_lights ? "Lights overlay shown."
+                                                    : "Lights overlay hidden.");
+    } else if (i == 2) {
+      s->live_debugger.show_skeleton = !s->live_debugger.show_skeleton;
+      studio_status(s, s->live_debugger.show_skeleton
+                           ? "2D skeleton overlay shown."
+                           : "2D skeleton overlay hidden.");
+    }
     break;
   case INSPECTOR_SCROLL:
     s->inspector_scroll = SDL_clamp(s->inspector_scroll + (float)i * 48.0f,
@@ -1824,6 +2132,19 @@ void editor_press(Studio *s) {
   if (s->edit->pending != PENDING_NONE)
     return;
   s->picking_parent = false;
+  if (s->app.playing && studio_inside(s->layout.viewport, s->mouse) &&
+      s->game_ui.count > 0) {
+    studio_game_ui_solve_layout(&s->game_ui, s->layout.viewport.width,
+                                s->layout.viewport.height);
+    const uint32_t hud_hit =
+        studio_game_ui_hit_test(&s->game_ui, s->layout.viewport, s->mouse);
+    if (hud_hit != 0U) {
+      s->game_ui.focused_id = hud_hit;
+      (void)studio_execute_ui_action(
+          s, studio_game_ui_activate_focused(&s->game_ui));
+      return;
+    }
+  }
   if (!studio_inside(s->layout.viewport, s->mouse))
     return;
   if (s->app.tool != MT_ETOOL_SELECT && !s->app.playing) {
@@ -1980,8 +2301,17 @@ void editor_move(Studio *s, MtVec2 delta) {
     mt_editor_app_pan(a, (MtVec2){delta.x * mult, delta.y * mult});
     return;
   }
-  if (a->playing)
+  if (a->playing) {
+    if (studio_inside(s->layout.viewport, s->mouse) && s->game_ui.count > 0) {
+      studio_game_ui_solve_layout(&s->game_ui, s->layout.viewport.width,
+                                  s->layout.viewport.height);
+      const uint32_t hud_hit =
+          studio_game_ui_hit_test(&s->game_ui, s->layout.viewport, s->mouse);
+      if (hud_hit != 0U)
+        s->game_ui.focused_id = hud_hit;
+    }
     return;
+  }
   if (s->tl_scrubbing) {
     const MtEditorNode *sel = editor_selection(s);
     const StudioNodeTimeline *nt =
@@ -2521,11 +2851,22 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     }
     break;
   case SDLK_TAB:
+    if (s->app.playing && s->game_ui.count > 0) {
+      (void)studio_game_ui_focus_step(&s->game_ui, 1);
+      break;
+    }
     if (!s->app.playing && s->app.scene.count > 0) {
       studio_sel_clear(s);
       s->app.selected = s->app.selected < s->app.scene.count
                             ? (s->app.selected + 1) % s->app.scene.count
                             : 0;
+    }
+    break;
+  case SDLK_RETURN:
+  case SDLK_KP_ENTER:
+    if (s->app.playing && s->game_ui.count > 0 && s->game_ui.focused_id != 0U) {
+      (void)studio_execute_ui_action(
+          s, studio_game_ui_activate_focused(&s->game_ui));
     }
     break;
   case SDLK_UP:
@@ -2568,6 +2909,12 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_F4:
     editor_activate(s, (Hit){.action = RULE_TRACE_TOGGLE});
+    break;
+  case SDLK_F5:
+    (void)studio_quick_save_game(s);
+    break;
+  case SDLK_F6:
+    (void)studio_quick_load_game(s);
     break;
   case SDLK_F7:
     editor_toggle_shell_log(s);
@@ -2705,8 +3052,44 @@ bool editor_event(Studio *s, SDL_Event ev) {
     }
     break;
   case SDL_EVENT_KEY_DOWN:
+    if (s->rebind_action_idx >= 0 && !s->app.playing &&
+        ev.key.scancode != SDL_SCANCODE_UNKNOWN) {
+      if (ev.key.key == SDLK_ESCAPE) {
+        s->rebind_action_idx = -1;
+        studio_status(s, "Key rebind cancelled.");
+      } else if (studio_input_map_rebind_key(
+                     &s->input_map, s->rebind_action_idx,
+                     (uint32_t)ev.key.scancode, false)) {
+        s->rebind_action_idx = -1;
+        editor_record(s);
+        studio_status(s, "Input action key rebound.");
+      }
+      break;
+    }
+    if (s->app.playing)
+      studio_input_map_apply_key(&s->input_map, (uint32_t)ev.key.scancode,
+                                 true);
     if (!ev.key.repeat || s->editing)
       return editor_key(s, ev.key.key, ev.key.mod);
+    break;
+  case SDL_EVENT_KEY_UP:
+    if (s->app.playing)
+      studio_input_map_apply_key(&s->input_map, (uint32_t)ev.key.scancode,
+                                 false);
+    break;
+  case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+  case SDL_EVENT_GAMEPAD_BUTTON_UP:
+    s->input_map.gamepad_connected = true;
+    if (s->app.playing)
+      studio_input_map_apply_gamepad_button(
+          &s->input_map, (int)ev.gbutton.button,
+          ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+    break;
+  case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+    s->input_map.gamepad_connected = true;
+    if (s->app.playing)
+      studio_input_map_apply_gamepad_axis(&s->input_map, (int)ev.gaxis.axis,
+                                          (float)ev.gaxis.value / 32767.0f);
     break;
   case SDL_EVENT_TEXT_INPUT:
     if (s->searching_tree &&
@@ -2764,8 +3147,8 @@ bool editor_event(Studio *s, SDL_Event ev) {
 
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right) {
   const bool *keys = SDL_GetKeyboardState(NULL);
-  const MtVec2 ax = studio_input_map_axis2d(
-      &s->input_map, "move_left", "move_right", "move_down", "move_up");
+  const MtVec2 ax = studio_input_map_axis2d(&s->input_map, "MoveLeft",
+                                            "MoveRight", "MoveDown", "MoveUp");
   const int kdx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
   const int kdy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
   const int dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : kdx;

@@ -155,22 +155,34 @@ bool editor_initial_scene(Studio *s) {
   studio_physics_bank_clear(&s->physics_bank);
   studio_timeline_bank_clear(&s->timeline_bank);
   studio_lighting_clear(&s->lighting);
+  studio_input_map_defaults(&s->input_map);
+  studio_game_ui_clear(&s->game_ui);
+  studio_audio_mixer_clear(&s->audio_mixer);
+  studio_camera2d_init(&s->camera2d);
+  studio_particles_clear(&s->particle_bank);
+  studio_fsm_clear(&s->fsm_bank);
+  studio_timers_init(&s->timer_bank);
   studio_anim_runtime_stop(s);
   studio_timeline_runtime_stop(s);
   s->tl_playing = false;
   s->tl_playhead_ms = 0;
   s->tl_selected_key = -1;
   s->selected_light = -1;
+  s->selected_emitter = 0;
+  s->selected_ui_widget = 0;
+  s->rebind_action_idx = -1;
   s->anim_preview_node_id = 0;
   s->selected_asset = -1;
   editor_frame_scene(s);
   mark_clean(s);
+  studio_sys_hist_reset(s);
   studio_status(
       s, "Sample scene  ·  Drag objects or drop sprites from Content Drawer.");
   return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
 }
 
 void editor_record(Studio *s) {
+  studio_sys_hist_push(s);
   if (mt_editor_history_push(s->app.history, &s->app.scene, 0) != MT_SUCCESS)
     studio_status(s, "Failed to record action in history.");
   else if (s->has_project)
@@ -441,6 +453,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   studio_reload_assets(s);
   editor_frame_scene(s);
   mark_clean(s);
+  studio_sys_hist_reset(s);
   s->edit->has_recovery = false;
   update_title(s);
   studio_status(s, "Empty project created.");
@@ -580,6 +593,7 @@ static bool open_project_scene(Studio *s, const char *scene_full) {
   studio_refresh_scenes(s);
   editor_frame_scene(s);
   mark_clean(s);
+  studio_sys_hist_reset(s);
   s->edit->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
   studio_status(s, s->edit->has_recovery
@@ -902,6 +916,7 @@ bool studio_open_project(Studio *s, const char *path) {
   studio_reload_assets(s);
   editor_frame_scene(s);
   mark_clean(s);
+  studio_sys_hist_reset(s);
   s->edit->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
   studio_status(s, s->edit->has_recovery
@@ -1215,6 +1230,7 @@ bool editor_load_current(Studio *s) {
   (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->app.save_path,
                           &s->studio_rule_count);
   mark_clean(s);
+  studio_sys_hist_reset(s);
   for (size_t i = 0; i < s->app.scene.count; ++i)
     if (!studio_find(s, s->app.scene.nodes[i].asset))
       studio_status(s, "Missing sprite found. Select object and assign from "

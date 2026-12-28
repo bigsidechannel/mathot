@@ -164,3 +164,16 @@ Dahili beyaz doku kullanıcı doku sayaçlarını etkilemez.
 Her iki işlev de geçersiz girdide önceki kuyruğu korur ve hem dünya hem ekran
 koordinatlarını destekler. [Eğri doğrulama testi](../../tests/curves.c) için
 `ctest --test-dir build-gfx -R renderer.curves -V` çalıştır.
+
+## Atlas UV alt bölgesi, piksel filtresi ve toplamsal karışım
+
+`mt_renderer_sprite_regions` aynı 2D çizim kuyruğuna `MtSpriteRegion` dizisi
+kopyalar; her öğe için bağımsız normalize UV dikdörtgeni (`uv_min`, `uv_max` ∈
+`[0, 1]`), örnekleme filtresi (`MtFilterMode`: `MT_FILTER_LINEAR` veya piksel
+sanatı için `MT_FILTER_NEAREST`) ve karışım kipi (`MtBlendMode`:
+`MT_BLEND_ALPHA` veya parçacık/parlama için `MT_BLEND_ADDITIVE`) seçilir.
+`texture` sıfırsa dahili 1 × 1 beyaz doku kullanılır. Ardışık öğeler aynı
+`(descriptor, additive)` çiftini paylaştığında tek Vulkan çizim çağrısında
+birleşir. [Karşılaştırma testi](../../tests/sprites.c) 2 × 2 atlas bölgesi,
+nearest keskinliği, toplamsal parlaklık ve 1.024 öğelik tek çizim yığınını
+sınar (`ctest --test-dir build-gfx -R sprites -V`).

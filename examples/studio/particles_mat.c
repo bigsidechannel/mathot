@@ -59,6 +59,35 @@ void studio_particles_free(StudioParticleBank *b) {
   memset(b, 0, sizeof *b);
 }
 
+bool studio_particles_copy(StudioParticleBank *dst,
+                           const StudioParticleBank *src) {
+  if (!dst || !src)
+    return false;
+  if (dst == src)
+    return true;
+  if (!dst->pool || dst->pool_capacity <= 0)
+    studio_particles_init(dst,
+                          src->pool_capacity > 0 ? src->pool_capacity : 256);
+  else
+    studio_particles_clear(dst);
+  if (src->emitter_count > 0) {
+    if (src->emitter_count > dst->emitter_capacity) {
+      StudioParticleEmitter *next =
+          SDL_realloc(dst->emitters, (size_t)src->emitter_count *
+                                         sizeof(StudioParticleEmitter));
+      if (!next)
+        return false;
+      dst->emitters = next;
+      dst->emitter_capacity = src->emitter_count;
+    }
+    memcpy(dst->emitters, src->emitters,
+           (size_t)src->emitter_count * sizeof(StudioParticleEmitter));
+    dst->emitter_count = src->emitter_count;
+  }
+  dst->rng_state = src->rng_state ? src->rng_state : 0x13579BDFU;
+  return true;
+}
+
 StudioParticleEmitter studio_particle_preset(StudioParticlePreset preset) {
   StudioParticleEmitter e = {.preset = preset,
                              .rate = 24.0f,
@@ -149,12 +178,14 @@ static void spawn_one(StudioParticleBank *b, const StudioParticleEmitter *e) {
       b->pool[i] =
           (StudioParticle){.pos = e->pos,
                            .vel = {cosf(rad) * spd, sinf(rad) * spd},
+                           .gravity = e->gravity,
                            .age = 0.0f,
                            .lifetime = e->lifetime > 0.01f ? e->lifetime : 0.5f,
                            .size_start = e->size_start,
                            .size_end = e->size_end,
                            .color_start = e->color_start_hex,
                            .color_end = e->color_end_hex,
+                           .preset = e->preset,
                            .alive = true};
       b->active_count++;
       return;
@@ -192,6 +223,8 @@ void studio_particles_step(StudioParticleBank *b, float dt) {
       p->alive = false;
       continue;
     }
+    p->vel.x += p->gravity.x * dt;
+    p->vel.y += p->gravity.y * dt;
     p->pos.x += p->vel.x * dt;
     p->pos.y += p->vel.y * dt;
     alive++;
@@ -208,17 +241,8 @@ uint64_t studio_particles_hash(const StudioParticleBank *b, uint64_t seed) {
   return h;
 }
 
-bool studio_particles_save(const StudioParticleBank *b,
-                           const char *scene_path) {
-  if (!b || !scene_path || !scene_path[0])
-    return false;
-  char dst[1100], tmp[1120];
-  if (SDL_snprintf(dst, sizeof dst, "%s.particles", scene_path) >=
-          (int)sizeof dst ||
-      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
-    return false;
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+bool studio_particles_write_fp(const StudioParticleBank *b, FILE *fp) {
+  if (!b || !fp)
     return false;
   bool ok =
       fprintf(fp, "mathot-particles-v1\ncount=%d\n", b->emitter_count) >= 0;
@@ -236,6 +260,22 @@ bool studio_particles_save(const StudioParticleBank *b,
                  e->color_end_hex & 0xFFFFFFU, e->looping ? 1 : 0,
                  e->enabled ? 1 : 0) >= 0;
   }
+  return ok;
+}
+
+bool studio_particles_save(const StudioParticleBank *b,
+                           const char *scene_path) {
+  if (!b || !scene_path || !scene_path[0])
+    return false;
+  char dst[1100], tmp[1120];
+  if (SDL_snprintf(dst, sizeof dst, "%s.particles", scene_path) >=
+          (int)sizeof dst ||
+      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  bool ok = studio_particles_write_fp(b, fp);
   if (ok && fflush(fp) != 0)
     ok = false;
   if (fclose(fp) != 0)

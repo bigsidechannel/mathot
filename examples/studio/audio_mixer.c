@@ -223,6 +223,20 @@ bool studio_audio_mixer_remove_cue(StudioAudioMixer *mx,
   return true;
 }
 
+bool studio_audio_mixer_is_default(const StudioAudioMixer *mx) {
+  if (!mx)
+    return true;
+  if (mx->cue_count > 0)
+    return false;
+  for (int i = 0; i < STUDIO_BUS_COUNT; ++i) {
+    const float expected_vol = (i == STUDIO_BUS_MUSIC) ? 0.75f : 1.0f;
+    if (mx->buses[i].muted || mx->buses[i].solo ||
+        fabsf(mx->buses[i].volume - expected_vol) > 1e-4f)
+      return false;
+  }
+  return true;
+}
+
 uint64_t studio_audio_mixer_hash(const StudioAudioMixer *mx, uint64_t seed) {
   if (!mx)
     return seed;
@@ -241,17 +255,8 @@ uint64_t studio_audio_mixer_hash(const StudioAudioMixer *mx, uint64_t seed) {
   return h;
 }
 
-bool studio_audio_mixer_save(const StudioAudioMixer *mx,
-                             const char *scene_path) {
-  if (!mx || !scene_path || !scene_path[0])
-    return false;
-  char dst[1100], tmp[1120];
-  if (SDL_snprintf(dst, sizeof dst, "%s.audio", scene_path) >=
-          (int)sizeof dst ||
-      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
-    return false;
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+bool studio_audio_mixer_write_fp(const StudioAudioMixer *mx, FILE *fp) {
+  if (!mx || !fp)
     return false;
   bool ok = fprintf(fp, "mathot-audio-v1\n") >= 0;
   for (int i = 0; ok && i < STUDIO_BUS_COUNT; ++i) {
@@ -265,6 +270,22 @@ bool studio_audio_mixer_save(const StudioAudioMixer *mx,
                 c->asset_path, (int)c->bus, (double)c->volume, (double)c->pitch,
                 (double)c->spatial_radius, c->loop ? 1 : 0) >= 0;
   }
+  return ok;
+}
+
+bool studio_audio_mixer_save(const StudioAudioMixer *mx,
+                             const char *scene_path) {
+  if (!mx || !scene_path || !scene_path[0])
+    return false;
+  char dst[1100], tmp[1120];
+  if (SDL_snprintf(dst, sizeof dst, "%s.audio", scene_path) >=
+          (int)sizeof dst ||
+      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  bool ok = studio_audio_mixer_write_fp(mx, fp);
   if (ok && fflush(fp) != 0)
     ok = false;
   if (fclose(fp) != 0)

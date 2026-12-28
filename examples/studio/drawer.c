@@ -1045,6 +1045,10 @@ static void particles_browser(Studio *s, float rx, float ry, float rw,
                               float rh) {
   const StudioTheme *th = studio_theme_current();
   const bool editable = !s->app.playing;
+  const bool has_em = s->particle_bank.emitter_count > 0;
+  if (has_em && (s->selected_emitter < 0 ||
+                 s->selected_emitter >= s->particle_bank.emitter_count))
+    s->selected_emitter = 0;
   FlowRow flow = {.left = rx + 8.0f,
                   .right = rx + rw - 8.0f,
                   .x = rx + 8.0f,
@@ -1058,20 +1062,26 @@ static void particles_browser(Studio *s, float rx, float ry, float rw,
     studio_ui_ui_button(s, flow_next(&flow, p == 4 ? 72.0f : 62.0f),
                         PARTICLE_ADD_PRESET, p, -1, kPresetBtns[p], false,
                         !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 56.0f), PARTICLE_BURST_ALL, 0, -1,
-                      "Burst", false, s->particle_bank.emitter_count <= 0,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(
-      s, flow_next(&flow, 52.0f), PARTICLE_CLEAR, 0, -1, "Clear", false,
-      !editable || s->particle_bank.emitter_count <= 0, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 48.0f), PARTICLE_BURST_ALL, 0, -1,
+                      "Burst", false, !has_em, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 52.0f), PARTICLE_ATTACH, 0, -1,
+                      "Attach", false, !editable || !has_em, BTN_DEFAULT);
+  const bool sel_loop =
+      has_em && s->particle_bank.emitters[s->selected_emitter].looping;
+  studio_ui_ui_button(s, flow_next(&flow, 46.0f), PARTICLE_TOGGLE_LOOP, 0, -1,
+                      "Loop", sel_loop, !editable || !has_em, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 38.0f), PARTICLE_REMOVE, 0, -1, "Del",
+                      false, !editable || !has_em, BTN_DEFAULT);
+  studio_ui_ui_button(s, flow_next(&flow, 48.0f), PARTICLE_CLEAR, 0, -1,
+                      "Clear", false, !editable || !has_em, BTN_DEFAULT);
 
   const float cards_y = flow.y + flow.row_h + 6.0f;
   const float cards_h = fmaxf(32.0f, (ry + rh) - cards_y - 4.0f);
-  if (s->particle_bank.emitter_count <= 0) {
+  if (!has_em) {
     studio_ui_label(
         s, rx + 10.0f, cards_y + fminf(20.0f, cards_h * 0.5f), 0,
         th->text_muted,
-        "Add a 2D particle emitter preset; press Play or Burst to preview.",
+        "Add a 2D particle emitter preset; click Burst to preview live.",
         fmaxf(80.0f, rw - 20.0f));
     return;
   }
@@ -1085,8 +1095,13 @@ static void particles_browser(Studio *s, float rx, float ry, float rw,
     const StudioParticleEmitter *em = &s->particle_bank.emitters[i];
     const MtRect card =
         studio_ui_area(rx + 8.0f + (float)i * (cw + cgap), cards_y, cw, ch);
-    studio_ui_rounded_framed(s, card, th->radius_card, th->surface, th->border);
-    studio_ui_left_accent_bar(s, card, th->focus);
+    const bool sel = (i == s->selected_emitter);
+    const bool hov = studio_ui_hot(s, card, PARTICLE_SELECT, i);
+    studio_ui_rounded_framed(s, card, th->radius_card,
+                             sel ? th->focus_tint
+                                 : (hov ? th->hover : th->surface),
+                             sel ? th->focus : th->border);
+    studio_ui_left_accent_bar(s, card, sel ? th->focus : th->border);
     const char *pname =
         (em->preset >= 0 && em->preset < STUDIO_PARTICLE_PRESET_COUNT)
             ? kPresetNames[em->preset]
@@ -1094,8 +1109,8 @@ static void particles_browser(Studio *s, float rx, float ry, float rw,
     char l1[32], l2[36];
     SDL_snprintf(l1, sizeof(l1), "%s #%d%s", pname, i + 1,
                  em->node_id ? "*" : "");
-    SDL_snprintf(l2, sizeof(l2), "%.0f/s · %.1fs", (double)em->rate,
-                 (double)em->lifetime);
+    SDL_snprintf(l2, sizeof(l2), "%.0f/s · %s", (double)em->rate,
+                 em->looping ? "Loop" : "One");
     studio_ui_label_ui(s, card.x + 10.0f, card.y + 13.0f, 1, th->text_primary,
                        l1, cw - 16.0f);
     studio_ui_label_ui(s, card.x + 10.0f, card.y + ch - 11.0f, 0,
@@ -1106,72 +1121,250 @@ static void particles_browser(Studio *s, float rx, float ry, float rw,
 static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
   const StudioTheme *th = studio_theme_current();
   const bool editable = !s->app.playing;
+  const int page = SDL_clamp(s->sys_page, 0, 6);
+  s->sys_page = page;
+
+  /* Satır 1: 7 kompakt 2D Workbench alt-sekmesi. */
+  static const char *const kTabLabels[7] = {"Input",   "HUD", "Audio", "Cam",
+                                            "AI/Feel", "C23", "Debug"};
+  static const float kTabWidths[7] = {48.0f, 44.0f, 50.0f, 44.0f,
+                                      58.0f, 40.0f, 52.0f};
+  FlowRow tabs = {.left = rx + 8.0f,
+                  .right = rx + rw - 8.0f,
+                  .x = rx + 8.0f,
+                  .y = ry + 4.0f,
+                  .row_h = 20.0f,
+                  .gap_x = 4.0f,
+                  .gap_y = 2.0f};
+  for (int t = 0; t < 7; ++t) {
+    studio_ui_ui_button(s, flow_next(&tabs, kTabWidths[t]), SYS_PAGE, t, -1,
+                        kTabLabels[t], page == t, false, BTN_TAB);
+  }
+
+  /* Satır 2: Seçili sayfa kontrolleri. */
   FlowRow flow = {.left = rx + 8.0f,
                   .right = rx + rw - 8.0f,
                   .x = rx + 8.0f,
-                  .y = ry + 6.0f,
+                  .y = tabs.y + tabs.row_h + 6.0f,
                   .row_h = 22.0f,
                   .gap_x = 4.0f,
                   .gap_y = 4.0f};
-  studio_ui_ui_button(s, flow_next(&flow, 76.0f), SYS_UI_ADD, 0, -1,
-                      "+ HUD Bar", false, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_UI_ADD, 1, -1, "+ Button",
-                      false, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_UI_ADD, 2, -1,
-                      "Clear HUD", false, !editable || s->game_ui.count <= 0,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 78.0f), SYS_CAM_TOGGLE, 0, -1,
-                      "Cam Follow", s->camera2d.follow_node_id != 0, !editable,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 74.0f), SYS_CAM_TOGGLE, 1, -1,
-                      "Pixel-Perf", s->camera2d.pixel_perfect, !editable,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 78.0f), SYS_CAM_TOGGLE, 2, -1,
-                      "Cam Bounds", s->camera2d.use_bounds, !editable,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_CAM_TOGGLE, 3, -1,
-                      "Shake", false, false, BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 74.0f), SYS_CAM_TOGGLE, 4, -1,
-                      "+ Parallax", s->camera2d.parallax_count > 0, !editable,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 54.0f), SYS_FSM_ACTION, 0, -1,
-                      "+ FSM", s->fsm_bank.count > 0, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_AUDIO_MUTE,
-                      STUDIO_BUS_MASTER, -1, "Master M",
-                      s->audio_mixer.buses[STUDIO_BUS_MASTER].muted, false,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_AUDIO_MUTE,
-                      STUDIO_BUS_MUSIC, -1, "Music M",
-                      s->audio_mixer.buses[STUDIO_BUS_MUSIC].muted, false,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(
-      s, flow_next(&flow, 54.0f), SYS_AUDIO_MUTE, STUDIO_BUS_SFX, -1, "SFX M",
-      s->audio_mixer.buses[STUDIO_BUS_SFX].muted, false, BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_DEBUG_TOGGLE, 0, -1,
-                      "Nav Grid", s->live_debugger.show_nav_grid, false,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 78.0f), SYS_DEBUG_TOGGLE, 1, -1,
-                      "Bounds DBG", s->live_debugger.show_camera_bounds, false,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, flow_next(&flow, 68.0f), SHELL_PANEL, 1, -1,
-                      "Perf HUD", s->show_perf_hud, false, BTN_DEFAULT);
-  if (s->has_project)
-    studio_ui_ui_button(s, flow_next(&flow, 88.0f), EXPORT_GAME, 0, -1,
-                        "Package .pak", false, !editable, BTN_DEFAULT);
+  char summary[192] = "";
+  if (page == 0) {
+    const int n_act = s->input_map.count < 4 ? s->input_map.count : 4;
+    for (int a_i = 0; a_i < n_act; ++a_i) {
+      studio_ui_ui_button(s, flow_next(&flow, 72.0f), SYS_INPUT_REBIND, a_i, -1,
+                          s->input_map.items[a_i].name,
+                          s->rebind_action_idx == a_i, !editable, BTN_DEFAULT);
+    }
+    studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_INPUT_REBIND, 4, -1,
+                        "Jump Key", s->rebind_action_idx == 4, !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_INPUT_DEADZONE, 0, -1,
+                        "Deadzone", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_INPUT_RESET, 0, -1,
+                        "Reset", false, !editable, BTN_DEFAULT);
+    const float dz =
+        s->input_map.count > 0 ? s->input_map.items[0].deadzone : 0.2f;
+    SDL_snprintf(
+        summary, sizeof summary,
+        s->rebind_action_idx >= 0
+            ? "Press a key to bind action (ESC cancels)..."
+            : "Actions:%d%s  Deadzone:%.2f  Click action to rebind key.",
+        s->input_map.count, s->input_map.gamepad_connected ? " [Gamepad]" : "",
+        (double)dz);
+  } else if (page == 1) {
+    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_UI_PREVIEW, 0, -1,
+                        "Preview", s->hud_edit_preview, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_UI_ADD, 0, -1, "+ Bar",
+                        false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_UI_ADD, 1, -1, "+ Btn",
+                        false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_UI_ADD, 3, -1, "+ Lbl",
+                        false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_UI_SELECT, 0, -1,
+                        "Next", false, s->game_ui.count <= 0, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 58.0f), SYS_UI_ANCHOR, 0, -1,
+                        "Anchor", false, !editable || s->game_ui.count <= 0,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 72.0f), SYS_UI_BIND_SCORE, 0, -1,
+                        "Bind Score", false, !editable || s->game_ui.count <= 0,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_UI_ADD, 2, -1, "Clear",
+                        false, !editable || s->game_ui.count <= 0, BTN_DEFAULT);
+    if (s->game_ui.count > 0) {
+      const int wi = SDL_clamp(s->selected_ui_widget, 0, s->game_ui.count - 1);
+      const StudioUiWidget *uw = &s->game_ui.items[wi];
+      SDL_snprintf(summary, sizeof summary, "HUD:%d  Sel:%s (%s)  Act:%s",
+                   s->game_ui.count, uw->name,
+                   studio_ui_anchor_name(uw->anchor),
+                   uw->action[0] ? uw->action : "none");
+    } else {
+      SDL_strlcpy(summary, "No HUD widgets. Add + Bar, + Btn, or + Lbl.",
+                  sizeof summary);
+    }
+  } else if (page == 2) {
+    studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_AUDIO_MUTE,
+                        STUDIO_BUS_MASTER, -1, "Master M",
+                        s->audio_mixer.buses[STUDIO_BUS_MASTER].muted, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 62.0f), SYS_AUDIO_MUTE,
+                        STUDIO_BUS_MUSIC, -1, "Music M",
+                        s->audio_mixer.buses[STUDIO_BUS_MUSIC].muted, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(
+        s, flow_next(&flow, 54.0f), SYS_AUDIO_MUTE, STUDIO_BUS_SFX, -1, "SFX M",
+        s->audio_mixer.buses[STUDIO_BUS_SFX].muted, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_AUDIO_VOL,
+                        STUDIO_BUS_SFX, -1, "SFX Vol", false, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 62.0f), SYS_AUDIO_SOLO,
+                        STUDIO_BUS_SFX, -1, "SFX Solo",
+                        s->audio_mixer.buses[STUDIO_BUS_SFX].solo, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_AUDIO_FADE,
+                        STUDIO_BUS_MUSIC, -1, "Fade", false, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 68.0f), SYS_AUDIO_BIND_CUE, 0, -1,
+                        "Bind Cue", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_AUDIO_TEST, 0, -1,
+                        "Test 2D", false, false, BTN_DEFAULT);
+    SDL_snprintf(
+        summary, sizeof summary,
+        "Master:%d%%  Music:%d%%  SFX:%d%%  Cues:%d  Spatial pan active.",
+        (int)roundf(s->audio_mixer.buses[STUDIO_BUS_MASTER].volume * 100.0f),
+        (int)roundf(s->audio_mixer.buses[STUDIO_BUS_MUSIC].volume * 100.0f),
+        (int)roundf(s->audio_mixer.buses[STUDIO_BUS_SFX].volume * 100.0f),
+        s->audio_mixer.cue_count);
+  } else if (page == 3) {
+    studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_CAM_TOGGLE, 0, -1,
+                        "Follow", s->camera2d.follow_node_id != 0, !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 72.0f), SYS_CAM_TOGGLE, 1, -1,
+                        "Pixel-Perf", s->camera2d.pixel_perfect, !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 58.0f), SYS_CAM_TOGGLE, 2, -1,
+                        "Bounds", s->camera2d.use_bounds, !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_CAM_DAMPING, 0, -1,
+                        "Damping", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_CAM_TOGGLE, 3, -1,
+                        "Shake", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 72.0f), SYS_CAM_TOGGLE, 4, -1,
+                        "+ Parallax", s->camera2d.parallax_count > 0, !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(
+        s, flow_next(&flow, 58.0f), SYS_CAM_CLEAR_PARALLAX, 0, -1, "Clr Par",
+        false, !editable || s->camera2d.parallax_count <= 0, BTN_DEFAULT);
+    SDL_snprintf(summary, sizeof summary,
+                 "Cam:%s  Pixel:%s  Bounds:%s  Damp:%.1f  Parallax:%d",
+                 s->camera2d.follow_node_id ? "Follow" : "Free",
+                 s->camera2d.pixel_perfect ? "ON" : "OFF",
+                 s->camera2d.use_bounds ? "ON" : "OFF",
+                 (double)s->camera2d.damping, s->camera2d.parallax_count);
+  } else if (page == 4) {
+    static const char *const kMatNames[4] = {"Default", "Ice", "Bouncy",
+                                             "Sticky"};
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_FSM_ACTION, 0, -1,
+                        "+ FSM", s->fsm_bank.count > 0, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_PHYS_MAT, 0, -1,
+                        "Material", s->phys_material != STUDIO_PMAT_DEFAULT,
+                        !editable, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 58.0f), SYS_NAV_TOGGLE, 0, -1,
+                        "A* Nav", s->nav_active, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_SKEL_ADD, 0, -1,
+                        "+ Bones", s->skeleton.count > 0, !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_SAVE_SLOT, 0, -1,
+                        "Save F5", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_LOAD_SLOT, 0, -1,
+                        "Load F6", false, false, BTN_DEFAULT);
+    const int mi = SDL_clamp((int)s->phys_material, 0, 3);
+    SDL_snprintf(summary, sizeof summary,
+                 "FSM:%d  Mat:%s  A*:%s (len=%d)  Bones:%d  QuickSave:%s",
+                 s->fsm_bank.count, kMatNames[mi], s->nav_active ? "ON" : "OFF",
+                 s->nav_path_len, s->skeleton.count,
+                 s->quick_save_valid ? "ready" : "empty");
+  } else if (page == 5) {
+    studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_C23_INIT, 0, -1,
+                        "Init C23", false, !s->has_project || !editable,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 98.0f), SYS_C23_BUILD, 0, -1,
+                        "Build & Reload", s->hot_module.loaded, !s->has_project,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_C23_UNLOAD, 0, -1,
+                        "Unload", false, !s->hot_module.loaded, BTN_DEFAULT);
+    SDL_snprintf(
+        summary, sizeof summary,
+        s->hot_module.loaded
+            ? "C23 live module loaded (gen=%u). Edit & rebuild to hot-swap."
+            : "SDK: mathot_sdk2d.h · Click Init C23 then Build & Reload.",
+        (unsigned)s->hot_module.reload_generation);
+  } else {
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_DBG_PAUSE, 0, -1,
+                        "Pause", s->live_debugger.paused, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_DBG_STEP, 1, -1,
+                        "Step +1", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 62.0f), SYS_DBG_STEP, 10, -1,
+                        "Step +10", false, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 64.0f), SYS_DBG_LAYER, 0, -1,
+                        "Colliders", s->live_debugger.show_colliders, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_DBG_LAYER, 1, -1,
+                        "Lights", s->live_debugger.show_lights, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 42.0f), SYS_DEBUG_TOGGLE, 0, -1,
+                        "Nav", s->live_debugger.show_nav_grid, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 56.0f), SYS_DEBUG_TOGGLE, 1, -1,
+                        "Bounds", s->live_debugger.show_camera_bounds, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_DBG_LAYER, 2, -1,
+                        "Bones", s->live_debugger.show_skeleton, false,
+                        BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 64.0f), SHELL_PANEL, 1, -1,
+                        "Perf HUD", s->show_perf_hud, false, BTN_DEFAULT);
+    if (s->has_project)
+      studio_ui_ui_button(s, flow_next(&flow, 88.0f), EXPORT_GAME, 0, -1,
+                          "Package .pak", false, !editable, BTN_DEFAULT);
+    const StudioProfStats st = studio_debug_compute_stats(&s->live_debugger);
+    SDL_snprintf(summary, sizeof summary,
+                 "p50:%.1f  p95:%.1f  max:%.1f ms  Draws:%u  Step:%llu",
+                 (double)st.p50_ms, (double)st.p95_ms, (double)st.max_ms,
+                 (unsigned)st.avg_draws,
+                 (unsigned long long)s->live_debugger.stepped_frames);
+  }
 
-  const float info_y = fminf(ry + rh - 18.0f, flow.y + flow.row_h + 14.0f);
-  const StudioProfStats st = studio_debug_compute_stats(&s->live_debugger);
-  char summary[192];
-  SDL_snprintf(summary, sizeof(summary),
-               "Input:%d%s  UI:%d  Particles:%d/%d  Cam:%s  FSM:%d  p50:%.1f "
-               "p95:%.1f ms",
-               s->input_map.count, s->input_map.gamepad_connected ? "(GP)" : "",
-               s->game_ui.count, s->particle_bank.emitter_count,
-               s->particle_bank.active_count,
-               s->camera2d.follow_node_id ? "Follow" : "Free",
-               s->fsm_bank.count, (double)st.p50_ms, (double)st.p95_ms);
-  studio_ui_label(s, rx + 10.0f, info_y, 0, th->text_secondary, summary,
-                  fmaxf(80.0f, rw - 20.0f));
+  const float info_y = flow.y + flow.row_h + 14.0f;
+  const bool show_graph = page == 6 && rw >= 360.0f &&
+                          (ry + rh) - (flow.y + flow.row_h) >= 34.0f &&
+                          s->live_debugger.count > 0;
+  const float label_w =
+      show_graph ? fmaxf(80.0f, rw - 160.0f) : fmaxf(80.0f, rw - 20.0f);
+  if (info_y + 10.0f <= ry + rh)
+    studio_ui_label(s, rx + 10.0f, info_y, 0, th->text_secondary, summary,
+                    label_w);
+  if (show_graph) {
+    const float gx = rx + rw - 140.0f;
+    const float gy = fminf(ry + rh - 28.0f, flow.y + flow.row_h + 6.0f);
+    const float gw = 128.0f;
+    const float gh = 22.0f;
+    studio_ui_rounded_framed(s, studio_ui_area(gx, gy, gw, gh),
+                             th->radius_control, th->background, th->border);
+    const int n = s->live_debugger.count < 32 ? s->live_debugger.count : 32;
+    const int start =
+        (s->live_debugger.head - n + STUDIO_PROF_HISTORY) % STUDIO_PROF_HISTORY;
+    for (int bi = 0; bi < n; ++bi) {
+      const int idx = (start + bi) % STUDIO_PROF_HISTORY;
+      const float ms = s->live_debugger.samples[idx].frame_ms;
+      const float frac = SDL_clamp(ms / 33.3f, 0.08f, 1.0f);
+      const float bh = (gh - 4.0f) * frac;
+      studio_ui_box(s,
+                    studio_ui_area(gx + 2.0f + (float)bi * 3.8f,
+                                   gy + gh - 2.0f - bh, 2.8f, bh),
+                    ms > 16.7f ? th->pause : th->focus);
+    }
+  }
 }
 
 void panel_browser(Studio *s) {

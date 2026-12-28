@@ -8,6 +8,43 @@
 
 [Güncel altyapı özeti](ALTYAPI_DEVIR.md) · [Açık teknik borçlar](TEKNIK_BORCLAR.md)
 
+**28 Aralık 2026.** Beş dalgalık saf 2D motor denetimi ve geliştirmesi
+tamamlandı (`22/22` temel test, `48/48` normal GPU `ctest`, `70/70`
+ASan/UBSan/LSan `ctest`, `PLAYER_EDITOR_SYMS=0`, `state_diff=0`):
+- **Mimari, bellek güvenliği ve geri alma (`library.c`, `edit_storage.c`,
+  `commands.c`, `persistence.c`, `workspace.c`):** `studio_unload()`
+  altında tüm Aşama 9–20 kaynakları temizleniyor; `<proje>/project.meta`
+  FNV-1a hash + mtime yeniden içe aktarma takibi bağlandı; büyük/küçük harf
+  ve `_` duyarsız girdi eylem eşleşmesi eklendi; `.input`/`.ui`/`.audio`/
+  `.camera`/`.particles`/`.fsm` yan dosyaları tek atomik kaydet/geri al
+  döngüsüne alındı; sistem düzeyinde Undo/Redo (`StudioSysSnap`, 32 adım)
+  ve Play->Stop tam durum geri yükleme eklendi (`STUDIO_UNDO_RESTORE_OK`).
+- **Vulkan 2D çizim hattı (`include/mathot/renderer.h`,
+  `shaders/sprite.vert`, `src/renderer/vulkan/{internal.h,shader.c,sprites.c}`):**
+  `MtFilterMode` (`MT_FILTER_LINEAR`/`MT_FILTER_NEAREST`), `MtBlendMode`
+  (`MT_BLEND_ALPHA`/`MT_BLEND_ADDITIVE`), `MtSpriteRegion` ve
+  `mt_renderer_sprite_regions()` eklendi; 2x2 UV atlas alt bölgesi, nearest
+  piksel örnekleme, toplamsal parçacık karışımı ve 1.024 öğelik tek çizim
+  yığını `tests/sprites.c` ile doğrulandı.
+- **Canlı C23 SDK hot-reload, güvenlik ve simülasyon (`mathot_sdk2d.h`,
+  `hot_reload.c`, `export_pak.c`, `package.c`, `sim.c`, `world.c`, `gizmo.c`):**
+  Bağımsız `mathot_sdk2d.h` (`assets/editor/` kopyasıyla birlikte), aynı
+  `.so/.dll` yolundan `dlopen` önbelleğini aşan canlı derleme/yeniden yükleme
+  (`SDL_ReadProcess` `STDERR_TO_STDOUT` düzeltmesi dahil, `STUDIO_C23_SDK_OK`),
+  `MPAK` küçük endian serileştirme, yol geçişi (`..`) reddi, 0 bayt dosya
+  desteği (`STUDIO_PAK_SECURITY_OK`), `package.c` indeks doğrulama hatası
+  düzeltmesi, `particles_mat.c` yerçekimi entegrasyonu, `coyote time`/
+  `jump buffer`/eğim/materyal, A* yol bulma, 2D FK iskelet, uzamsal stereo
+  ses ve normal-map gölgelendirme bağlandı.
+- **7 sayfalı Obsidian Dark çalışma tezgahı ve bağımsız `--pak` oyuncu
+  (`drawer.c`, `input_events.c`, `editor.c`, `player.c`):** Alt çekmecede
+  `Input`, `HUD`, `Audio`, `Cam`, `AI/Feel`, `C23`, `Debug` sayfaları (32
+  örnekli kare süresi çubuk grafiği dahil, sıfır ham hex), `F5`/`F6` hızlı
+  kayıt/yükleme, tıklanabilir/odaklanabilir oyun içi HUD, başsız
+  `mathot-editor --pack-pak <proje> <dosya.pak>` ve `project/` klasörü
+  olmadan çalışan `mathot-player --pak <dosya.pak>` doğrulandı
+  (`GOOD_PAK_RC=0`, bozuk arşiv `BAD_PAK_RC=1`).
+
 **28 Aralık 2026.** Aşama 9–20 editör, çizim ve canlı oynatma entegrasyonu
 tamamlandı (`STUDIO_LIVE_INTEGRATION_OK`, `PLAYER_EDITOR_SYMS=0`):
 - **Canlı simülasyon ve `mathot-player` (`sim.c`, `player.c`, `library.c`):**

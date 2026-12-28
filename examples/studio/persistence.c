@@ -506,7 +506,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     return STUDIO_SAVE_FAILED;
   static const char *const base_suffixes[5] = {"", ".tiles", ".rules", ".anim",
                                                ".fx"};
-  enum { BUNDLE_MAX = 24 };
+  enum { BUNDLE_MAX = 32 };
   char dst[BUNDLE_MAX][1100];
   char stage[BUNDLE_MAX][1128];
   char bak[BUNDLE_MAX][1128];
@@ -574,6 +574,55 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       kind[file_count++] = 9;
     }
   }
+  {
+    char ext_path[1100];
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.input", scene_path) >=
+        (int)sizeof(ext_path))
+      return STUDIO_SAVE_FAILED;
+    if (!studio_input_map_is_default(&s->input_map) ||
+        SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
+      kind[file_count++] = 10;
+    }
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.ui", scene_path) >=
+        (int)sizeof(ext_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->game_ui.count > 0 || SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
+      kind[file_count++] = 11;
+    }
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.audio", scene_path) >=
+        (int)sizeof(ext_path))
+      return STUDIO_SAVE_FAILED;
+    if (!studio_audio_mixer_is_default(&s->audio_mixer) ||
+        SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
+      kind[file_count++] = 12;
+    }
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.camera", scene_path) >=
+        (int)sizeof(ext_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->camera2d.follow_node_id != 0 || s->camera2d.use_bounds ||
+        s->camera2d.pixel_perfect || s->camera2d.parallax_count > 0 ||
+        SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
+      kind[file_count++] = 13;
+    }
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.particles", scene_path) >=
+        (int)sizeof(ext_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->particle_bank.emitter_count > 0 || SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
+      kind[file_count++] = 14;
+    }
+    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.fsm", scene_path) >=
+        (int)sizeof(ext_path))
+      return STUDIO_SAVE_FAILED;
+    if (s->fsm_bank.count > 0 || SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
+      kind[file_count++] = 15;
+    }
+  }
 
   /* 1. Hazırlık: tüm dosyaları hedefe dokunmadan ayrı geçici yollara yaz. */
   bool stage_ok =
@@ -606,8 +655,20 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = write_physics_bank_fp(&s->physics_bank, fp);
     else if (kind[i] == 8)
       written = write_timeline_bank_fp(&s->timeline_bank, fp);
-    else
+    else if (kind[i] == 9)
       written = write_lighting_fp(&s->lighting, fp);
+    else if (kind[i] == 10)
+      written = studio_input_map_write_fp(&s->input_map, fp);
+    else if (kind[i] == 11)
+      written = studio_game_ui_write_fp(&s->game_ui, fp);
+    else if (kind[i] == 12)
+      written = studio_audio_mixer_write_fp(&s->audio_mixer, fp);
+    else if (kind[i] == 13)
+      written = studio_camera2d_write_fp(&s->camera2d, fp);
+    else if (kind[i] == 14)
+      written = studio_particles_write_fp(&s->particle_bank, fp);
+    else
+      written = studio_fsm_write_fp(&s->fsm_bank, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)
@@ -655,35 +716,6 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
     for (int i = 0; i < file_count; ++i)
       if (backed_up[i])
         (void)SDL_RemovePath(bak[i]);
-    /* Aşama 9-15 yan dosyalarını yalnızca veri varsa veya diskte mevcutsa
-     * atomik olarak kaydet (mevcut rollback dizisini bozmaz). */
-    char ext_path[1100];
-    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.input", scene_path) <
-            (int)sizeof(ext_path) &&
-        (s->input_map.count > 0 && SDL_GetPathInfo(ext_path, NULL)))
-      (void)studio_input_map_save(&s->input_map, scene_path);
-    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.ui", scene_path) <
-            (int)sizeof(ext_path) &&
-        (s->game_ui.count > 0 || SDL_GetPathInfo(ext_path, NULL)))
-      (void)studio_game_ui_save(&s->game_ui, scene_path);
-    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.audio", scene_path) <
-            (int)sizeof(ext_path) &&
-        (s->audio_mixer.cue_count > 0 || SDL_GetPathInfo(ext_path, NULL)))
-      (void)studio_audio_mixer_save(&s->audio_mixer, scene_path);
-    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.camera", scene_path) <
-            (int)sizeof(ext_path) &&
-        (s->camera2d.follow_node_id != 0 || s->camera2d.use_bounds ||
-         s->camera2d.pixel_perfect || s->camera2d.parallax_count > 0 ||
-         SDL_GetPathInfo(ext_path, NULL)))
-      (void)studio_camera2d_save(&s->camera2d, scene_path);
-    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.particles", scene_path) <
-            (int)sizeof(ext_path) &&
-        (s->particle_bank.emitter_count > 0 || SDL_GetPathInfo(ext_path, NULL)))
-      (void)studio_particles_save(&s->particle_bank, scene_path);
-    if (SDL_snprintf(ext_path, sizeof(ext_path), "%s.fsm", scene_path) <
-            (int)sizeof(ext_path) &&
-        (s->fsm_bank.count > 0 || SDL_GetPathInfo(ext_path, NULL)))
-      (void)studio_fsm_save(&s->fsm_bank, scene_path);
     return STUDIO_SAVE_OK;
   }
 

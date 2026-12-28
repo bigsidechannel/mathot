@@ -1413,3 +1413,39 @@ dahili kopya ayrımı eklendi. Gerçek SDL kabul testi iki boyutta
 ```sh
 python3 scripts/studyo-ayirici.py build-gpu/mathot-editor
 ```
+
+## 7 sayfalı Obsidian Dark çalışma tezgahı ve canlı C23 SDK
+
+Alt çekmecedeki `Effects -> Systems` görünümü 7 sayfalık bir çalışma tezgahı
+sunar (tema belirteçleri dışında ham hex kullanmaz):
+- **Input:** büyük/küçük harf ve `_` duyarsız girdi eylem haritası, canlı tuş
+  yeniden atama ve analog ölü bölge (`deadzone`) ayarı.
+- **HUD:** anchor seçimi, `bind:score` veri bağı, düzenleme kipi önizlemesi ve
+  oyun içi tıklanabilir/odaklanabilir (`Tab`/`Enter`/fare) widget yönetimi.
+- **Audio:** 4 kanal (`Master`/`Music`/`SFX`/`UI`) ses seviyesi, mute/solo,
+  fade ve 2D uzamsal stereo pan testi.
+- **Cam:** hedef takibi, yumuşatma (`damping`), sınırlar, sarsıntı,
+  `pixel-perfect` tam sayı ölçek (`MT_FILTER_NEAREST`) ve paralaks temizleme.
+- **AI/Feel:** fizik materyali (`Default`/`Ice`/`Bouncy`/`Sticky`),
+  `coyote time`/`jump buffer`, A* yol bulma, 2D FK iskelet ekleme ve hızlı
+  kayıt/yükleme (`F5`/`F6`).
+- **C23:** harici bağımsız [mathot_sdk2d.h](mathot_sdk2d.h) şablonunu
+  `scripts/game_module.c` olarak başlatma, `SDL_CreateProcessWithProperties`
+  ile derleme ve aynı `.so`/`.dll` yolundan `dlopen` önbelleğini aşan canlı
+  durum korumalı yeniden yükleme (`STUDIO_C23_SDK_OK`).
+- **Debug:** duraklatma, kare-kare ilerletme (`step-frame`), görsel röntgen
+  katmanları ve 32 örnekli canlı kare süresi çubuk grafiği (`p50`/`p95`).
+
+Sistem düzeyindeki tüm değişiklikler 32 adımlı `StudioSysSnap` Undo/Redo
+yığınında tutulur; `Play` başlangıcında tam yedek alınıp `Stop` ile geri
+yüklenir (`STUDIO_UNDO_RESTORE_OK`). Bağımsız tek dosya paketleme ve oynatma
+için:
+
+```sh
+./mathot-editor --pack-pak /yol/proje /yol/game.pak
+./mathot-player --pak /yol/game.pak
+```
+
+`mathot-player` yanında `game.pak` bulunduğunda ek argüman gerektirmeden
+arşivi doğrudan açar; bozuk payload veya yol geçişi (`..`) içeren arşivler
+FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`).

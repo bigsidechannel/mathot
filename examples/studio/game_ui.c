@@ -229,6 +229,32 @@ const char *studio_game_ui_activate_focused(const StudioGameUiBank *b) {
   return b->items[idx].action[0] ? b->items[idx].action : b->items[idx].name;
 }
 
+uint32_t studio_game_ui_hit_test(const StudioGameUiBank *b, MtRect viewport,
+                                 MtVec2 mouse_px) {
+  if (!b || b->count <= 0)
+    return 0U;
+  for (int i = b->count - 1; i >= 0; --i) {
+    const StudioUiWidget *w = &b->items[i];
+    if (!w->visible || !w->focusable)
+      continue;
+    const float rx = viewport.x + w->computed.x;
+    const float ry = viewport.y + w->computed.y;
+    if (mouse_px.x >= rx && mouse_px.x <= rx + w->computed.width &&
+        mouse_px.y >= ry && mouse_px.y <= ry + w->computed.height)
+      return w->id;
+  }
+  return 0U;
+}
+
+const char *studio_ui_anchor_name(StudioUiAnchor anchor) {
+  static const char *const kNames[STUDIO_ANCHOR_COUNT] = {
+      "TopLeft",  "TopCenter", "TopRight",  "MidLeft",  "Center",
+      "MidRight", "BotLeft",   "BotCenter", "BotRight", "Stretch"};
+  if ((int)anchor < 0 || anchor >= STUDIO_ANCHOR_COUNT)
+    return "TopLeft";
+  return kNames[anchor];
+}
+
 uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed) {
   if (!b)
     return seed;
@@ -256,15 +282,8 @@ uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed) {
   return h;
 }
 
-bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path) {
-  if (!b || !scene_path || !scene_path[0])
-    return false;
-  char dst[1100], tmp[1120];
-  if (SDL_snprintf(dst, sizeof dst, "%s.ui", scene_path) >= (int)sizeof dst ||
-      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
-    return false;
-  FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+bool studio_game_ui_write_fp(const StudioGameUiBank *b, FILE *fp) {
+  if (!b || !fp)
     return false;
   bool ok = fprintf(fp, "mathot-ui-v1\ncount=%d\n", b->count) >= 0;
   for (int i = 0; ok && i < b->count; ++i) {
@@ -278,6 +297,20 @@ bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path) {
                  w->fg_hex & 0xFFFFFFU, w->visible ? 1 : 0,
                  w->focusable ? 1 : 0, w->name, w->action, w->text) >= 0;
   }
+  return ok;
+}
+
+bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path) {
+  if (!b || !scene_path || !scene_path[0])
+    return false;
+  char dst[1100], tmp[1120];
+  if (SDL_snprintf(dst, sizeof dst, "%s.ui", scene_path) >= (int)sizeof dst ||
+      SDL_snprintf(tmp, sizeof tmp, "%s.tmp", dst) >= (int)sizeof tmp)
+    return false;
+  FILE *fp = fopen(tmp, "wb");
+  if (!fp)
+    return false;
+  bool ok = studio_game_ui_write_fp(b, fp);
   if (ok && fflush(fp) != 0)
     ok = false;
   if (fclose(fp) != 0)

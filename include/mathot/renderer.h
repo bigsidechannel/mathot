@@ -109,6 +109,63 @@ typedef struct {
   bool screen_space; /**< Ekran pikseli kullanma seçimi. */
 } MtSprite;
 
+/** @brief Sprite ve bölge çizimlerinde doku örnekleme filtresi. */
+typedef enum {
+  /** @brief Yumuşak doğrusal örnekleme. */
+  MT_FILTER_LINEAR = 0,
+  /** @brief Keskin piksel sanatı örneklemesi. */
+  MT_FILTER_NEAREST = 1,
+} MtFilterMode;
+
+/** @brief Sprite ve bölge çizimlerinde renk karışım kipi. */
+typedef enum {
+  /** @brief Standart alfa karışımı. */
+  MT_BLEND_ALPHA = 0,
+  /** @brief Parlama ve parçacıklar için toplamsal karışım. */
+  MT_BLEND_ADDITIVE = 1,
+} MtBlendMode;
+
+/** @brief UV alt-bölgesi, filtre ve karışım kipi destekleyen 2D çizim öğesi.
+ * texture sıfır ise 1x1 beyaz doku kullanılır. uv_min ve uv_max [0, 1]
+ * aralığındadır; {0, 0}–{1, 1} tüm dokuyu çizer.
+ */
+typedef struct {
+  /** @brief Çiziciye ait doku (sıfır ise beyaz doku). */
+  MtTexture texture;
+  /** @brief Merkezin konumu. */
+  MtVec2 center;
+  /** @brief Pozitif genişlik ve yükseklik. */
+  MtVec2 size;
+  /** @brief Sol-üst normalize UV koordinatı [0, 1]. */
+  MtVec2 uv_min;
+  /** @brief Sağ-alt normalize UV koordinatı [0, 1]. */
+  MtVec2 uv_max;
+  /** @brief Doğrusal renk çarpanı. */
+  MtColor tint;
+  /** @brief Dönüş açısı (radyan). */
+  float radians;
+  /** @brief Ekran pikseli kullanma seçimi. */
+  bool screen_space;
+  /** @brief Doğrusal veya en yakın komşu filtresi. */
+  MtFilterMode filter;
+  /** @brief Alfa veya toplamsal karışım kipi. */
+  MtBlendMode blend;
+} MtSpriteRegion;
+
+/**
+ * @brief Atlas UV alt-bölgesi, piksel sanatı filtresi ve toplamsal karışımla
+ * 2D sprite dizisini kuyruğa kopyalar.
+ * @param renderer Açık çizici.
+ * @param camera Sonlu değerler, pozitif yakınlık.
+ * @param regions Çağrı boyunca geçerli dizi. Boşsa NULL olabilir.
+ * @param count Öğe sayısı. Toplam kare sayacı uint32_t aralığında kalmalı.
+ * @return MT_SUCCESS veya geçersiz girdi ya da tahsis hatası. Hata önceki
+ * kuyruğu korur.
+ */
+MtResult mt_renderer_sprite_regions(MtRenderer *renderer, MtCamera2 camera,
+                                    const MtSpriteRegion *regions,
+                                    size_t count);
+
 /**
  * @brief Çağrı dönmeden tüm komutları ve kamerayı kopyalayıp doku
  * başvurularını tutar. İptal veya GPU tamamlanmasıyla bırakır.

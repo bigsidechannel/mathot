@@ -29,6 +29,8 @@ typedef struct MtGpuTexture {
   VkExtent2D size;
   VkDescriptorSet descriptor;
   MtDescriptorChunk *descriptor_chunk;
+  VkDescriptorSet descriptor_nearest;
+  MtDescriptorChunk *descriptor_nearest_chunk;
   struct MtGpuTexture *next;
 } MtGpuTexture;
 
@@ -37,6 +39,10 @@ typedef struct {
   VkDescriptorSet descriptor;
   MtSprite sprite;
   MtCamera2 camera;
+  MtVec2 uv_min;
+  MtVec2 uv_max;
+  bool nearest;
+  bool additive;
 } MtSpriteJob;
 
 typedef struct {
@@ -62,6 +68,7 @@ typedef struct {
   const VkPipelineVertexInputStateCreateInfo *input;
   MtShaderCode vertex, fragment;
   bool blend;
+  bool additive;
   bool cull_back;
   bool depth_test;
 } MtPipelineSpec;
@@ -69,9 +76,11 @@ typedef struct {
 struct MtRenderer {
   VkPipelineLayout sprite_layout;
   VkPipeline sprite_pipeline;
+  VkPipeline sprite_additive_pipeline;
   VkDescriptorSetLayout descriptor_layout;
   MtDescriptorChunk *descriptor_chunks;
   VkSampler sampler;
+  VkSampler nearest_sampler;
   MtGpuBuffer instances;
   MtGpuTexture white_texture;
   VkPipelineLayout effect_layout;
