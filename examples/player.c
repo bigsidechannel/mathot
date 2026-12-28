@@ -23,6 +23,8 @@ static void player_init(Studio *s, uint32_t width, uint32_t height) {
   studio_hot_module_init(&s->hot_module);
   studio_asset_reg_init(&s->asset_registry);
   studio_debug_init(&s->live_debugger);
+  studio_replay_init(&s->replay);
+  s->active_layer_filter = -1;
   mt_editor_scene_init(&s->app.scene);
 }
 
@@ -46,7 +48,8 @@ static bool capture_player_png(Studio *s, const char *path) {
 }
 
 static int run_project_mode(const char *project_dir, int smoke_frames,
-                            bool test_right, bool paced, bool frame_perf,
+                            bool test_right, bool paced, int test_jump_at,
+                            const char *shot_path, bool frame_perf,
                             const char *frame_perf_shot,
                             const char *anim_trace_path, const char *anim_shot0,
                             const char *anim_shot1, const char *anim_shot2) {
@@ -255,6 +258,12 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     }
     if (!running)
       break;
+    if (smoke_frames > 0 && test_right)
+      studio_input_map_apply_key(&s.input_map, SDL_SCANCODE_RIGHT, true);
+    if (smoke_frames > 0 && test_jump_at >= 0)
+      studio_input_map_apply_key(&s.input_map, SDL_SCANCODE_SPACE,
+                                 frames >= test_jump_at &&
+                                     frames < test_jump_at + 2);
     const bool *keys = SDL_GetKeyboardState(NULL);
     const MtVec2 ax = studio_input_map_axis2d(
         &s.input_map, "MoveLeft", "MoveRight", "MoveDown", "MoveUp");
@@ -269,7 +278,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     last = now;
     studio_debug_record_frame(
         &s.live_debugger, (float)elapsed_ns * 1e-6f,
-        s.renderer ? mt_renderer_stats(s.renderer).draw_calls : 0U, 0U);
+        s.renderer ? mt_renderer_stats(s.renderer).draw_calls : 0U,
+        studio_estimate_memory_kb(&s));
     if (smoke_frames > 0)
       elapsed_ns = paced ? studio_test_frame_duration(frames) : STUDIO_TICK_NS;
     ok = studio_project_advance(&s, elapsed_ns, test_right ? 1 : dx,
@@ -289,6 +299,9 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       else if (smoke_frames > 0 && frames == smoke_frames - 1 && anim_shot2)
         ok = capture_player_png(&s, anim_shot2);
     }
+    if (ok && smoke_frames > 0 && frames == smoke_frames - 1 && shot_path &&
+        shot_path[0])
+      ok = capture_player_png(&s, shot_path);
     if (ok)
       ok = mt_renderer_present(s.renderer, (MtColor){.009f, .012f, .018f, 1}) ==
            MT_SUCCESS;
@@ -359,8 +372,8 @@ static void remove_dir_recursive(const char *dir) {
 }
 
 static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
-                        bool paced, bool frame_perf,
-                        const char *frame_perf_shot,
+                        bool paced, int test_jump_at, const char *shot_path,
+                        bool frame_perf, const char *frame_perf_shot,
                         const char *anim_trace_path, const char *anim_shot0,
                         const char *anim_shot1, const char *anim_shot2) {
   char tmp_dir[1024];
@@ -379,9 +392,10 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
     fprintf(stderr, "Hata: .pak arsivi acilamadi veya bozuk (%s).\n", pak_path);
     return EXIT_FAILURE;
   }
-  const int rc = run_project_mode(tmp_dir, smoke_frames, test_right, paced,
-                                  frame_perf, frame_perf_shot, anim_trace_path,
-                                  anim_shot0, anim_shot1, anim_shot2);
+  const int rc =
+      run_project_mode(tmp_dir, smoke_frames, test_right, paced, test_jump_at,
+                       shot_path, frame_perf, frame_perf_shot, anim_trace_path,
+                       anim_shot0, anim_shot1, anim_shot2);
   remove_dir_recursive(tmp_dir);
   return rc;
 }
@@ -406,6 +420,8 @@ int main(int argc, char **argv) {
     int smoke_frames = 0;
     bool paced = false;
     bool test_right = false;
+    int test_jump_at = -1;
+    const char *shot_path = NULL;
     bool frame_perf = false;
     const char *frame_perf_shot = NULL;
     const char *anim_trace = NULL;
@@ -424,6 +440,10 @@ int main(int argc, char **argv) {
         test_right = true;
       } else if (strcmp(argv[i], "--test-right") == 0) {
         test_right = true;
+      } else if (strcmp(argv[i], "--test-jump-at") == 0 && i + 1 < argc) {
+        test_jump_at = atoi(argv[++i]);
+      } else if (strcmp(argv[i], "--shot") == 0 && i + 1 < argc) {
+        shot_path = argv[++i];
       } else if (strcmp(argv[i], "--anim-trace") == 0 && i + 1 < argc) {
         anim_trace = argv[++i];
         int shot_idx = 0;
@@ -445,6 +465,8 @@ int main(int argc, char **argv) {
     if (smoke_frames <= 0) {
       paced = false;
       test_right = false;
+      test_jump_at = -1;
+      shot_path = NULL;
       anim_trace = NULL;
       anim_shot0 = NULL;
       anim_shot1 = NULL;
@@ -452,11 +474,12 @@ int main(int argc, char **argv) {
     }
     if (pak_mode)
       return run_pak_mode(target_path, smoke_frames, test_right, paced,
-                          frame_perf, frame_perf_shot, anim_trace, anim_shot0,
-                          anim_shot1, anim_shot2);
+                          test_jump_at, shot_path, frame_perf, frame_perf_shot,
+                          anim_trace, anim_shot0, anim_shot1, anim_shot2);
     return run_project_mode(target_path, smoke_frames, test_right, paced,
-                            frame_perf, frame_perf_shot, anim_trace, anim_shot0,
-                            anim_shot1, anim_shot2);
+                            test_jump_at, shot_path, frame_perf,
+                            frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
+                            anim_shot2);
   }
   if (argc != 6) {
     fprintf(stderr,

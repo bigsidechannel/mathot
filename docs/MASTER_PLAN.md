@@ -34,6 +34,8 @@ Bir modülün varlığı görsel iş akışının bittiği anlamına gelmez.
 | Varlıklar ve davranış | Kaynağı taşı, tekrar içe aktar, kurala bağla, hatadan nesneye git | Kimlikler ve bağlantılar korunur, tanı doğru nesneye gider |
 | Teslim | Performansı incele ve bağımsız paket çıkar | Temiz makinede iki platformda editörsüz çalıştırma |
 
+Çok tür kanıt sonuçları [kanıt oyunları](KANIT_OYUNLARI.md) belgesindedir.
+
 Her alanda [mimari](MIMARI.md), [görsel kurallar](UI_TASARIM_SISTEMI.md)
 ve [kabul listesi](KABUL_KRITERLERI.md) geçerli. Yeni 3B araçlar kapsam
 dışında. [Uzun vadeli seçenekler](UZUN_VADELI_PLAN.md) onaylı görev sayılmaz.

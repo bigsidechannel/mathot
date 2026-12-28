@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+- **Çok türlü kanıt oyunları ve `mathot-player` test kancaları (Dalga 6 · D6.1):**
+  Motor deposu dışında 2 sahneli `platformer-kanit` ve `topdown-kanit` kanıt
+  oyunları kurularak GPU, ASan/LSan ve `oyun-paketle.py` Linux paketiyle
+  doğrulandı (`docs/KANIT_OYUNLARI.md`). `examples/player.c` içine
+  `studio_replay_init`, `active_layer_filter = -1`, `studio_estimate_memory_kb`,
+  `--test-jump-at`, `--shot` ve `--test-right` için `input_map` sağ tuş
+  beslemesi eklendi.
 - **Büyük sahne ölçeklenebilirliği, etiket/katman arama ve görünüm eleme (#75 · Dalga 5 · D5.3):**
   O(1)/O(log N) `studio_node_meta_find_const`, `tag:`/`#`, `layer:`/`@` ve
   `locked:` Outliner sorguları, katman görünürlüğü/kilidi/solo şeridi ve

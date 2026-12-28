@@ -49,13 +49,13 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 |---|---|---|---|---|
 | D5.1 | `[x]` | Varlık kimliği, bağımlılık grafiği, eksik varlık tanısı ve tek tıkla onarım | `cb7b2b8` | gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
 | D5.2 | `[x]` | Canlı Profiler (p50/p95, çizim çağrısı, bellek), hatadan nesneye gitme ve `MtReplayLog` hata tekrarı (#83) | `63a6fa2` | gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
-| D5.3 | `[x]` | Büyük sahne ölçeklenebilirliği: etiket/katman arama ve kilitler (#75) | (bu commit) | debug 45/45, gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
+| D5.3 | `[x]` | Büyük sahne ölçeklenebilirliği: etiket/katman arama ve kilitler (#75) | `8ced25a` | debug 45/45, gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
 
 ## Dalga 6 · Çok Türlü Gerçek Oyun Kanıtı ve Teslim
 
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
-| D6.1 | `[ ]` | İkinci ve üçüncü tür kanıt oyunları (2D platformer, üstten görünüş aksiyon; motor deposu dışında) | — | — |
+| D6.1 | `[x]` | İkinci ve üçüncü tür kanıt oyunları (2D platformer, üstten görünüş aksiyon; [kanıt oyunları](KANIT_OYUNLARI.md)) | (bu commit) | `PROOF_GAMES_D61_OK` (2/2 GPU+ASan+paket), gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
 | D6.2 | `[ ]` | Temiz Linux/Windows paket + C23 SDK ve eski kayıt geriye uyumluluk matrisi (#82) | — | — |
 
 ## BLOCKED_HUMAN
