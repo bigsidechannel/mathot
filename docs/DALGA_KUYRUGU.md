@@ -15,8 +15,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
-| D1.1 | `[x]` | Vulkan 2D `MtRenderTarget`, `MT_BLEND_MULTIPLY`/`PREMULTIPLIED`, `MtPostProcess2` + özel SPIR-V | (bu commit) | debug 48/48, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
-| D1.2 | `[ ]` | Stüdyo/oyuncu gerçek GPU 2D ışık haritası (`MtRenderTarget`) ve GPU Post-Process (`Bloom`/`CRT`) | — | — |
+| D1.1 | `[x]` | Vulkan 2D `MtRenderTarget`, `MT_BLEND_MULTIPLY`/`PREMULTIPLIED`, `MtPostProcess2` + özel SPIR-V | `4dded75` | debug 48/48, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2 |
+| D1.2 | `[x]` | Stüdyo/oyuncu gerçek GPU 2D ışık haritası (`MtRenderTarget`) ve GPU Post-Process (`Bloom`/`CRT`) | (bu commit) | gpu 48/48, night 71/71, ASan/LSan 71/71, `--test-lighting-gpu`, gorsel 2/2, teslim |
 | D1.3 | `[ ]` | Etkileşimli sprite atlas ızgara dilimleyici ve tek-sayfa GPU UV alt-bölge çizimi (#76) | — | — |
 | D1.4 | `[ ]` | Görsel parçacık editörü canlı önizleme ve 2D kamera ölü bölge / paralaks düzenleme (#77) | — | — |
 

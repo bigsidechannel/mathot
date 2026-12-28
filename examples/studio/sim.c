@@ -3181,6 +3181,19 @@ MtColor studio_shader_grade_color(MtColor in, StudioShaderPreset preset,
     graded.b = c;
     break;
   }
+  case STUDIO_SHADER_BLOOM:
+    graded.r =
+        SDL_clamp(in.r * 1.12f + (luma > 0.65f ? 0.14f : 0.0f), 0.0f, 1.0f);
+    graded.g =
+        SDL_clamp(in.g * 1.12f + (luma > 0.65f ? 0.14f : 0.0f), 0.0f, 1.0f);
+    graded.b =
+        SDL_clamp(in.b * 1.12f + (luma > 0.65f ? 0.14f : 0.0f), 0.0f, 1.0f);
+    break;
+  case STUDIO_SHADER_CRT:
+    graded.r = SDL_clamp(in.r * 0.94f, 0.0f, 1.0f);
+    graded.g = SDL_clamp(in.g * 0.96f, 0.0f, 1.0f);
+    graded.b = SDL_clamp(in.b * 0.98f, 0.0f, 1.0f);
+    break;
   case STUDIO_SHADER_NONE:
   default:
     return in;

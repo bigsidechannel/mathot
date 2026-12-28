@@ -96,3 +96,4 @@ bool editor_run_parity_input(Studio *s, const char *scene_out,
                              const char *input_path, const char *state_path);
 
 bool studio_foundation_test(void);
+bool studio_test_lighting_gpu(Studio *s);

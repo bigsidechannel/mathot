@@ -98,6 +98,175 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
   }
 }
 
+static MtPostEffect studio_post_effect_for_preset(StudioShaderPreset preset) {
+  switch (preset) {
+  case STUDIO_SHADER_VIGNETTE:
+    return MT_POST_VIGNETTE;
+  case STUDIO_SHADER_SUNSET:
+    return MT_POST_SUNSET;
+  case STUDIO_SHADER_NIGHT:
+    return MT_POST_NIGHT;
+  case STUDIO_SHADER_SEPIA:
+    return MT_POST_SEPIA;
+  case STUDIO_SHADER_NOIR:
+    return MT_POST_NOIR;
+  case STUDIO_SHADER_BLOOM:
+    return MT_POST_BLOOM_LITE;
+  case STUDIO_SHADER_CRT:
+    return MT_POST_CRT;
+  case STUDIO_SHADER_NONE:
+  default:
+    return MT_POST_NONE;
+  }
+}
+
+static MtColor studio_hex_rgb(uint32_t hex) {
+  return (MtColor){(float)((hex >> 16) & 0xFFU) / 255.0f,
+                   (float)((hex >> 8) & 0xFFU) / 255.0f,
+                   (float)(hex & 0xFFU) / 255.0f, 1.0f};
+}
+
+static void render_gpu_lightmap_pass(Studio *s, MtEditorScene *scene, MtRect v,
+                                     float ox, float oy, float z) {
+  if (!s->renderer || !s->lighting.enabled || !s->light_radial_tex.id ||
+      v.width < 4.0f || v.height < 4.0f)
+    return;
+  const uint32_t lw = (uint32_t)SDL_clamp((int)(v.width * 0.5f), 64, 1024);
+  const uint32_t lh = (uint32_t)SDL_clamp((int)(v.height * 0.5f), 64, 1024);
+  if (!s->lightmap_rt.id || s->lightmap_w != lw || s->lightmap_h != lh) {
+    if (s->lightmap_rt.id)
+      (void)mt_render_target_release(s->renderer, s->lightmap_rt);
+    s->lightmap_rt = (MtRenderTarget){0};
+    if (mt_render_target_create(s->renderer, lw, lh, &s->lightmap_rt) !=
+        MT_SUCCESS) {
+      s->ok = false;
+      return;
+    }
+    s->lightmap_w = lw;
+    s->lightmap_h = lh;
+  }
+  const MtColor amb_rgb = studio_hex_rgb(s->lighting.ambient_hex);
+  const float amb = SDL_clamp(s->lighting.ambient, 0.05f, 1.0f);
+  const MtColor amb_clear = {amb_rgb.r * amb, amb_rgb.g * amb, amb_rgb.b * amb,
+                             1.0f};
+  if (mt_renderer_begin_target(s->renderer, s->lightmap_rt, amb_clear) !=
+      MT_SUCCESS) {
+    s->ok = false;
+    return;
+  }
+  const MtCamera2 cam = {.zoom = 1.0f};
+  const float sx = (float)lw / v.width;
+  const float sy = (float)lh / v.height;
+  for (int li = 0; li < s->lighting.count; ++li) {
+    const StudioLight *l = &s->lighting.lights[li];
+    if (!l->enabled || l->intensity <= 0.001f)
+      continue;
+    const MtColor lc = studio_hex_rgb(l->color_hex);
+    if (l->kind == STUDIO_LIGHT_DIRECTIONAL) {
+      const MtSpriteRegion quad = {
+          .texture = {0},
+          .center = {(float)lw * 0.5f, (float)lh * 0.5f},
+          .size = {(float)lw, (float)lh},
+          .uv_min = {0.0f, 0.0f},
+          .uv_max = {1.0f, 1.0f},
+          .tint = {lc.r, lc.g, lc.b,
+                   SDL_clamp(l->intensity * 0.75f, 0.0f, 1.0f)},
+          .screen_space = true,
+          .filter = MT_FILTER_LINEAR,
+          .blend = MT_BLEND_ADDITIVE};
+      if (mt_renderer_sprite_regions(s->renderer, cam, &quad, 1) != MT_SUCCESS)
+        s->ok = false;
+      continue;
+    }
+    const MtVec2 wp = studio_light_world_pos(l, scene);
+    const float lx = (ox + wp.x * z - v.x) * sx;
+    const float ly = (oy - wp.y * z - v.y) * sy;
+    const float diam_x = fmaxf(4.0f, l->radius * 2.0f * z * sx);
+    const float diam_y = fmaxf(4.0f, l->radius * 2.0f * z * sy);
+    float rem = SDL_clamp(l->intensity, 0.0f, 3.0f);
+    while (rem > 0.001f) {
+      const float alpha = SDL_clamp(rem, 0.0f, 1.0f);
+      const MtSpriteRegion glow = {.texture = s->light_radial_tex,
+                                   .center = {lx, ly},
+                                   .size = {diam_x, diam_y},
+                                   .uv_min = {0.0f, 0.0f},
+                                   .uv_max = {1.0f, 1.0f},
+                                   .tint = {lc.r, lc.g, lc.b, alpha},
+                                   .screen_space = true,
+                                   .filter = MT_FILTER_LINEAR,
+                                   .blend = MT_BLEND_ADDITIVE};
+      if (mt_renderer_sprite_regions(s->renderer, cam, &glow, 1) != MT_SUCCESS)
+        s->ok = false;
+      rem -= alpha;
+    }
+  }
+  if (s->lighting.shadows_enabled && s->lighting.shadow_strength > 0.01f) {
+    const float sh_a =
+        SDL_clamp(s->lighting.shadow_strength, 0.0f, 1.0f) * 0.65f;
+    for (size_t i = 0; i < scene->count; ++i) {
+      const MtEditorNode *n = &scene->nodes[i];
+      if (!n->visible)
+        continue;
+      const MtVec2 pos = n->transform.translation;
+      const float nw = fabsf(n->transform.scale.x) * z * sx;
+      const float nh = fabsf(n->transform.scale.y) * z * sy;
+      if (nw < 2.0f || nh < 2.0f)
+        continue;
+      MtVec2 dir = {0.22f, -0.16f};
+      float best_w = 0.0f;
+      for (int li = 0; li < s->lighting.count; ++li) {
+        const StudioLight *l = &s->lighting.lights[li];
+        if (!l->enabled || !l->cast_shadows || l->kind != STUDIO_LIGHT_POINT)
+          continue;
+        const MtVec2 lp = studio_light_world_pos(l, scene);
+        const float dx = pos.x - lp.x;
+        const float dy = pos.y - lp.y;
+        const float dist = hypotf(dx, dy);
+        if (dist > 0.05f && dist < l->radius) {
+          const float w = l->intensity * (1.0f - dist / l->radius);
+          if (w > best_w) {
+            best_w = w;
+            dir = (MtVec2){(dx / dist) * 0.35f, (dy / dist) * 0.24f};
+          }
+        }
+      }
+      const float sh_x = (ox + (pos.x + dir.x) * z - v.x) * sx;
+      const float sh_y = (oy - (pos.y + dir.y) * z - v.y) * sy + nh * 0.32f;
+      const MtSpriteRegion sh = {.texture = {0},
+                                 .center = {sh_x, sh_y},
+                                 .size = {nw * 0.85f, fmaxf(3.0f, nh * 0.28f)},
+                                 .uv_min = {0.0f, 0.0f},
+                                 .uv_max = {1.0f, 1.0f},
+                                 .tint = {0.02f, 0.03f, 0.05f, sh_a},
+                                 .screen_space = true,
+                                 .filter = MT_FILTER_LINEAR,
+                                 .blend = MT_BLEND_ALPHA};
+      if (mt_renderer_sprite_regions(s->renderer, cam, &sh, 1) != MT_SUCCESS)
+        s->ok = false;
+    }
+  }
+  if (mt_renderer_end_target(s->renderer) != MT_SUCCESS) {
+    s->ok = false;
+    return;
+  }
+  const MtTexture lm_tex =
+      mt_render_target_texture(s->renderer, s->lightmap_rt);
+  if (lm_tex.id) {
+    const MtSpriteRegion comp = {
+        .texture = lm_tex,
+        .center = {v.x + v.width * 0.5f, v.y + v.height * 0.5f},
+        .size = {v.width, v.height},
+        .uv_min = {0.0f, 0.0f},
+        .uv_max = {1.0f, 1.0f},
+        .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+        .screen_space = true,
+        .filter = MT_FILTER_LINEAR,
+        .blend = MT_BLEND_MULTIPLY};
+    if (mt_renderer_sprite_regions(s->renderer, cam, &comp, 1) != MT_SUCCESS)
+      s->ok = false;
+  }
+}
+
 void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                          bool draw_grid_and_sel) {
   /* Oyun sahnesi çizim renkleri editör temasından ayrı tutulur. */
@@ -109,14 +278,23 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   };
   const StudioTheme *th = studio_theme_current();
   MtEditorApp *a = &s->app;
-  if (s->renderer)
-    (void)mt_renderer_effect(s->renderer, s->lighting.gpu_post_fx);
-  const bool lit_active =
-      s->lighting.enabled || s->lighting.shader_preset != STUDIO_SHADER_NONE;
-  MtOccluder2 occ[256];
-  size_t occ_count = 0;
-  if (s->lighting.enabled && s->lighting.shadows_enabled)
-    occ_count = studio_lighting_build_occluders(s, scene, occ, 256);
+  const bool gpu_lightmap_active =
+      s->renderer && s->lighting.enabled && s->light_radial_tex.id;
+  if (s->renderer) {
+    if (s->lighting.gpu_post_fx &&
+        s->lighting.shader_preset != STUDIO_SHADER_NONE) {
+      const MtPostProcess2 cfg = {
+          .effect = studio_post_effect_for_preset(s->lighting.shader_preset),
+          .strength = SDL_clamp(s->lighting.shader_strength, 0.0f, 1.0f),
+          .region = v};
+      (void)mt_renderer_post_process(s->renderer, cfg);
+    } else {
+      (void)mt_renderer_post_process(s->renderer, (MtPostProcess2){0});
+    }
+  }
+  const bool cpu_grade_active = !gpu_lightmap_active &&
+                                !s->lighting.gpu_post_fx &&
+                                s->lighting.shader_preset != STUDIO_SHADER_NONE;
   if (draw_grid_and_sel && !a->playing && !s->sky)
     studio_ui_box(s, v, th->background);
   float cx = v.x + v.width / 2, cy = v.y + v.height / 2, z = a->camera.zoom;
@@ -308,9 +486,11 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     if (size.x <= 0 || size.y <= 0)
       continue;
     const MtColor sprite_tint =
-        lit_active ? studio_lighting_sample_point(s, scene, t.translation, occ,
-                                                  occ_count)
-                   : (MtColor){1.0f, 1.0f, 1.0f, 1.0f};
+        cpu_grade_active
+            ? studio_shader_grade_color((MtColor){1.0f, 1.0f, 1.0f, 1.0f},
+                                        s->lighting.shader_preset,
+                                        s->lighting.shader_strength)
+            : (MtColor){1.0f, 1.0f, 1.0f, 1.0f};
     StudioAnimResolved resolved = {0};
     if (studio_anim_resolve_node(s, n, &resolved) && resolved.valid &&
         resolved.texture.id) {
@@ -439,6 +619,8 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
     studio_ui_submit_lines(s, tbatch, tcount);
   }
+  if (gpu_lightmap_active)
+    render_gpu_lightmap_pass(s, scene, v, ox, oy, z);
   /* Stage 14: GPU-accelerated 2D particle pool rendering (additive glow). */
   if (s->particle_bank.active_count > 0 && s->particle_bank.pool) {
     MtSpriteRegion pbatch[128];

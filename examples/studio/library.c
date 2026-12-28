@@ -1,4 +1,5 @@
 #include "studio.h"
+#include <math.h>
 #include <string.h>
 #include <limits.h>
 
@@ -768,6 +769,27 @@ bool studio_load(Studio *s) {
     if (!ok)
       return false;
   }
+  {
+    enum { RAD_SIZE = 64 };
+    uint8_t rad_px[RAD_SIZE * RAD_SIZE * 4];
+    for (int ry = 0; ry < RAD_SIZE; ++ry) {
+      for (int rx = 0; rx < RAD_SIZE; ++rx) {
+        const float dx = ((float)rx + 0.5f) / (float)RAD_SIZE * 2.0f - 1.0f;
+        const float dy = ((float)ry + 0.5f) / (float)RAD_SIZE * 2.0f - 1.0f;
+        const float d2 = dx * dx + dy * dy;
+        float f = d2 < 1.0f ? (1.0f - d2) : 0.0f;
+        f = f * f;
+        const size_t o = ((size_t)ry * RAD_SIZE + (size_t)rx) * 4u;
+        rad_px[o + 0] = 255u;
+        rad_px[o + 1] = 255u;
+        rad_px[o + 2] = 255u;
+        rad_px[o + 3] = (uint8_t)lroundf(f * 255.0f);
+      }
+    }
+    if (mt_texture_create(s->renderer, (MtImage){RAD_SIZE, RAD_SIZE, rad_px},
+                          &s->light_radial_tex) != MT_SUCCESS)
+      return false;
+  }
   s->builtin_count = s->count;
   studio_reload_assets(s);
   return true;
@@ -806,4 +828,12 @@ void studio_unload(Studio *s) {
       mt_texture_release(s->renderer, s->icons[i]);
   if (s->valley.id)
     mt_texture_release(s->renderer, s->valley);
+  if (s->light_radial_tex.id)
+    mt_texture_release(s->renderer, s->light_radial_tex);
+  if (s->lightmap_rt.id)
+    mt_render_target_release(s->renderer, s->lightmap_rt);
+  s->light_radial_tex = (MtTexture){0};
+  s->lightmap_rt = (MtRenderTarget){0};
+  s->lightmap_w = 0;
+  s->lightmap_h = 0;
 }

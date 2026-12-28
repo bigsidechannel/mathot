@@ -42,7 +42,7 @@ typedef struct {
 
 /** @brief Animasyon kare kaynağının tür etiketi (#145 Seçenek 3). */
 typedef enum {
-  STUDIO_ANIM_SRC_NONE = 0, /**< Kaynak atanmamış (eski v1 kare dizini). */
+  STUDIO_ANIM_SRC_NONE = 0,     /**< Kaynak atanmamış (eski v1 kare dizini). */
   STUDIO_ANIM_SRC_PNG_PATH = 1, /**< Proje içi göreli PNG yolu (Faz 1). */
   STUDIO_ANIM_SRC_ATLAS_ID =
       2 /**< mathot-atlas-v1 kararlı kare kimliği (Faz 2). */
@@ -217,13 +217,24 @@ typedef enum {
 
 /** @brief Sahne renk derecelendirme ve ekran shader ön ayarı. */
 typedef enum {
-  STUDIO_SHADER_NONE = 0,     /**< Doğal görünüm (işlem yok). */
-  STUDIO_SHADER_VIGNETTE = 1, /**< Sinematik kenar karartma. */
-  STUDIO_SHADER_SUNSET = 2,   /**< Sıcak gün batımı tonu. */
-  STUDIO_SHADER_NIGHT = 3,    /**< Soğuk ay ışığı gece tonu. */
-  STUDIO_SHADER_SEPIA = 4,    /**< Retro sepya tonu. */
-  STUDIO_SHADER_NOIR = 5,     /**< Yüksek kontrast siyah-beyaz. */
-  STUDIO_SHADER_COUNT = 6
+  /** @brief Doğal görünüm (işlem yok). */
+  STUDIO_SHADER_NONE = 0,
+  /** @brief Sinematik kenar karartma. */
+  STUDIO_SHADER_VIGNETTE = 1,
+  /** @brief Sıcak gün batımı tonu. */
+  STUDIO_SHADER_SUNSET = 2,
+  /** @brief Soğuk ay ışığı gece tonu. */
+  STUDIO_SHADER_NIGHT = 3,
+  /** @brief Retro sepya tonu. */
+  STUDIO_SHADER_SEPIA = 4,
+  /** @brief Yüksek kontrast siyah-beyaz. */
+  STUDIO_SHADER_NOIR = 5,
+  /** @brief Parlak geçit ışıma (bloom) efekti. */
+  STUDIO_SHADER_BLOOM = 6,
+  /** @brief Yatay tarama çizgili CRT efekti. */
+  STUDIO_SHADER_CRT = 7,
+  /** @brief Toplam shader ön ayarı sayısı. */
+  STUDIO_SHADER_COUNT = 8
 } StudioShaderPreset;
 
 /** @brief Tek bir 2D sahne ışığı tanımı. */
@@ -711,7 +722,9 @@ typedef struct Studio {
   char asset_folder[MT_SCENE_ASSET_PATH_MAX];
   int drawer_grid_cols;
   int anim_scroll;
-  MtTexture glyph[3][GLYPHS], icons[ICONS], valley;
+  MtTexture glyph[3][GLYPHS], icons[ICONS], valley, light_radial_tex;
+  MtRenderTarget lightmap_rt;
+  uint32_t lightmap_w, lightmap_h;
   int advances[3][GLYPHS];
   Media media[LIB_MAX];
   int builtin_count, count, filter, offset, row, drag_asset, selected_asset,

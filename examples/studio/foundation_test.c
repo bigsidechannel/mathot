@@ -703,7 +703,7 @@ static bool check_lighting_and_shaders(void) {
        fabsf(noir.r - noir.g) < 1e-4f && fabsf(noir.g - noir.b) < 1e-4f;
 
   /* 4. Atomik .lighting kayit, yeniden yukleme ve v2 reddi */
-  s->lighting.shader_preset = STUDIO_SHADER_SUNSET;
+  s->lighting.shader_preset = STUDIO_SHADER_CRT;
   s->lighting.gpu_post_fx = true;
   const char *tmp_scene = "/tmp/mathot_lighting_test.mtscene";
   char l_file[256], bad_file[256];
@@ -713,7 +713,13 @@ static bool check_lighting_and_shaders(void) {
   ok = ok && studio_lighting_save(&s->lighting, tmp_scene) &&
        studio_lighting_load(&reloaded, tmp_scene) == 1 && reloaded.enabled &&
        reloaded.count == 1 && reloaded.lights[0].node_id == torch.id &&
-       reloaded.shader_preset == STUDIO_SHADER_SUNSET && reloaded.gpu_post_fx;
+       reloaded.shader_preset == STUDIO_SHADER_CRT && reloaded.gpu_post_fx;
+  s->lighting.shader_preset = STUDIO_SHADER_BLOOM;
+  StudioLightingState reloaded_bloom = studio_lighting_defaults();
+  ok = ok && studio_lighting_save(&s->lighting, tmp_scene) &&
+       studio_lighting_load(&reloaded_bloom, tmp_scene) == 1 &&
+       reloaded_bloom.shader_preset == STUDIO_SHADER_BLOOM;
+  studio_lighting_free(&reloaded_bloom);
 
   FILE *bf = fopen(bad_file, "wb");
   if (bf) {
@@ -732,7 +738,7 @@ static bool check_lighting_and_shaders(void) {
   studio_runtime_shutdown(s);
   free(s);
   if (ok)
-    puts("STUDIO_LIGHTING_OK lights=100 shadow_occluded=1 presets=6 "
+    puts("STUDIO_LIGHTING_OK lights=100 shadow_occluded=1 presets=8 "
          "save_reload=1 bad_rejected=1");
   return ok;
 }
@@ -1941,4 +1947,100 @@ bool studio_foundation_test(void) {
   SDL_free(s->locked_ids);
   free(s);
   return ok;
+}
+
+bool studio_test_lighting_gpu(Studio *s) {
+  if (!s || !s->renderer || !s->light_radial_tex.id)
+    return false;
+  int w = 0, h = 0;
+  if (!SDL_GetWindowSizeInPixels(s->window, &w, &h) || w < 320 || h < 200)
+    return false;
+  const MtRect full = {0, 0, (float)w, (float)h};
+  s->sky = false;
+  s->app.playing = false;
+  s->app.camera = (MtCamera2){.zoom = 40.0f};
+  mt_editor_scene_free(&s->app.scene);
+  mt_editor_scene_init(&s->app.scene);
+  MtEditorNode node = {0};
+  node.id = 1;
+  SDL_strlcpy(node.name, "Floor", sizeof(node.name));
+  SDL_strlcpy(node.asset, "sprites/box.png", sizeof(node.asset));
+  node.transform =
+      (MtTransform2){.scale = {14.0f, 9.0f}, .translation = {0, 0}};
+  node.visible = true;
+  if (mt_editor_scene_add(&s->app.scene, node) != MT_SUCCESS)
+    return false;
+
+  /* 1. GPU isik haritasi: isiga yakin piksel uzak pikselden parlak olmali. */
+  studio_lighting_clear(&s->lighting);
+  s->lighting.enabled = true;
+  s->lighting.ambient = 0.12f;
+  s->lighting.ambient_hex = 0xFFFFFFU;
+  s->lighting.shadows_enabled = false;
+  s->lighting.gpu_post_fx = false;
+  StudioLight pt = {.kind = STUDIO_LIGHT_POINT,
+                    .position = {-3.0f, 0.0f},
+                    .radius = 4.0f,
+                    .intensity = 1.5f,
+                    .color_hex = 0xFFFFFFU,
+                    .enabled = true};
+  if (studio_lighting_add(&s->lighting, pt) != 0)
+    return false;
+  if (!studio_draw_scene_only(s, &s->app.scene, full))
+    return false;
+  MtImage lit_img = {0};
+  if (mt_renderer_capture(s->renderer, (MtColor){0.05f, 0.05f, 0.05f, 1.0f},
+                          &lit_img) != MT_SUCCESS ||
+      !lit_img.rgba) {
+    mt_image_free(&lit_img);
+    return false;
+  }
+  const int lx = (int)((float)w * 0.5f - 3.0f * 40.0f);
+  const int dx = (int)((float)w * 0.5f + 5.0f * 40.0f);
+  const int py = h / 2;
+  const size_t lo = ((size_t)py * lit_img.width + (size_t)lx) * 4u;
+  const size_t d_o = ((size_t)py * lit_img.width + (size_t)dx) * 4u;
+  const int lit_luma =
+      lit_img.rgba[lo] + lit_img.rgba[lo + 1] + lit_img.rgba[lo + 2];
+  const int dark_luma =
+      lit_img.rgba[d_o] + lit_img.rgba[d_o + 1] + lit_img.rgba[d_o + 2];
+  mt_image_free(&lit_img);
+  if (lit_luma <= dark_luma + 60) {
+    fprintf(stderr, "LIGHT_GPU_FAIL lit=%d dark=%d\n", lit_luma, dark_luma);
+    return false;
+  }
+
+  /* 2. GPU FX (Noir, Bloom, CRT) mavi ekran vermemeli. */
+  s->lighting.enabled = false;
+  s->lighting.gpu_post_fx = true;
+  s->lighting.shader_strength = 1.0f;
+  const StudioShaderPreset presets[3] = {
+      STUDIO_SHADER_NOIR, STUDIO_SHADER_BLOOM, STUDIO_SHADER_CRT};
+  for (int i = 0; i < 3; ++i) {
+    s->lighting.shader_preset = presets[i];
+    if (!studio_draw_scene_only(s, &s->app.scene, full))
+      return false;
+    MtImage img = {0};
+    if (mt_renderer_capture(s->renderer, (MtColor){0.5f, 0.1f, 0.1f, 1.0f},
+                            &img) != MT_SUCCESS ||
+        !img.rgba) {
+      mt_image_free(&img);
+      return false;
+    }
+    const size_t mid =
+        ((size_t)(img.height / 2) * img.width + img.width / 2) * 4u;
+    const bool pure_blue =
+        img.rgba[mid] == 0 && img.rgba[mid + 1] == 0 && img.rgba[mid + 2] > 240;
+    const bool noir_ok = presets[i] != STUDIO_SHADER_NOIR ||
+                         (img.rgba[mid] == img.rgba[mid + 1] &&
+                          img.rgba[mid + 1] == img.rgba[mid + 2]);
+    mt_image_free(&img);
+    if (pure_blue || !noir_ok) {
+      fprintf(stderr, "GPU_FX_FAIL preset=%d pure_blue=%d noir_ok=%d\n",
+              (int)presets[i], pure_blue, noir_ok);
+      return false;
+    }
+  }
+  puts("STUDIO_LIGHTING_GPU_OK lightmap=1 fx_noir=1 fx_bloom=1 fx_crt=1");
+  return true;
 }

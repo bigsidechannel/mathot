@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- **Gerçek GPU 2D ışık haritası ve post-process (Dalga 1 · D1.2):**
+  Editör ve `mathot-player` artık 2D ışıkları `MtRenderTarget` +
+  `MT_BLEND_MULTIPLY` ışık haritasında birleştirir; `GPU FX` düğmesi
+  `post2d.frag` efektlerini (`Bloom` ve `CRT` dahil) yalnız oyun sahnesine
+  uygular (`--test-lighting-gpu`).
 - **Vulkan 2D render target, karışım ve post-process (Dalga 1 · D1.1):**
   `MtBlendMode` genişletildi (`MT_BLEND_MULTIPLY`, `MT_BLEND_PREMULTIPLIED`),
   ekran dışı 2D çizim hedefi (`MtRenderTarget`), bölge destekli GPU

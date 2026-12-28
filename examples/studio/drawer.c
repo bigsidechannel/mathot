@@ -931,7 +931,7 @@ static void lighting_browser(Studio *s, float rx, float ry, float rw,
   const StudioTheme *th = studio_theme_current();
   const StudioLightingState *st = &s->lighting;
   static const char *const kShaderNames[STUDIO_SHADER_COUNT] = {
-      "None", "Vignette", "Sunset", "Night", "Sepia", "Noir"};
+      "None", "Vignette", "Sunset", "Night", "Sepia", "Noir", "Bloom", "CRT"};
   if (st->count <= 0)
     s->selected_light = -1;
   else if (s->selected_light < 0 || s->selected_light >= st->count)

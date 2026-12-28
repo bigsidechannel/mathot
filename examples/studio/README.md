@@ -1473,3 +1473,15 @@ için:
 `mathot-player` yanında `game.pak` bulunduğunda ek argüman gerektirmeden
 arşivi doğrudan açar; bozuk payload veya yol geçişi (`..`) içeren arşivler
 FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`).
+
+## Gerçek GPU 2D ışık haritası ve post-process (Dalga 1 · D1.2)
+
+- 2D ışıklandırma açıldığında editör ve bağımsız `mathot-player` artık
+  prosedürel 64×64 radyal ışık dokusunu `MtRenderTarget` ışık haritasına
+  `MT_BLEND_ADDITIVE` ile toplar ve sahne üzerine tek bir
+  `MT_BLEND_MULTIPLY` geçişiyle bindirir.
+- `GPU FX` (`mt_renderer_post_process`) artık eski tek-renk test efekti
+  yerine gömülü `post2d.frag` gölgelendiricisini (`Vignette`, `Sunset`,
+  `Night`, `Sepia`, `Noir`, `Bloom`, `CRT`) editörde yalnız sahne
+  görünümüne, `mathot-player` içinde tam ekrana uygular.
+- GPU doğrulama girişi: `./mathot-editor --test-lighting-gpu`.

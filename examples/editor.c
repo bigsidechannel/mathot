@@ -8,6 +8,33 @@
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--test-foundation") == 0)
     return studio_foundation_test() ? EXIT_SUCCESS : EXIT_FAILURE;
+  if (argc == 2 && strcmp(argv[1], "--test-lighting-gpu") == 0) {
+    MtWindow *win = NULL;
+    Studio s = {.drag_asset = -1,
+                .selected_asset = -1,
+                .selected_atlas = -1,
+                .field = -1,
+                .edit_field = -1,
+                .sky = true,
+                .fx = studio_default_effects};
+    bool ok = studio_edit_init(&s) &&
+              mt_window_create((MtWindowConfig){"mathot light test", 640, 400},
+                               &win) == MT_SUCCESS &&
+              mt_renderer_create(win, &s.renderer) == MT_SUCCESS;
+    if (ok) {
+      s.window = win->handle;
+      ok = studio_load(&s) && studio_test_lighting_gpu(&s);
+    }
+    if (s.renderer) {
+      studio_unload(&s);
+      mt_renderer_destroy(s.renderer);
+    }
+    if (win)
+      mt_window_destroy(win);
+    studio_edit_free(&s);
+    studio_runtime_shutdown(&s);
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+  }
   if (argc == 4 && strcmp(argv[1], "--pack-pak") == 0)
     return studio_pack_project_pak(argv[2], argv[3]) ? EXIT_SUCCESS
                                                      : EXIT_FAILURE;
