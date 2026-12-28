@@ -34,7 +34,10 @@ silinmiş kayıtlar ve taşıma hatasından sonra önceki kayda dönüş geçti.
 Linux ve Windows arşivlerinde seçim dosyasının atlandığını ve aynı adlı
 oyun varlığının korunduğunu denetler. Linux oyunu boş dizinde açılır.
 Windows arşiv denetimi tek başına Windows çalıştırma kanıtı değildir.
-Aynı commit için çekirdek ve Windows iş akışlarını denetle. Sürüm
+`d8f9a0b` uzak dala gitti.
+[Windows paketinde](https://github.com/bigsidechannel/mathot/actions/runs/52328668069)
+eksik boyutlandırma deneyi [#162](https://github.com/bigsidechannel/mathot/issues/162)
+kapsamında eklendi. Yeni commit için çekirdek ve Windows sonuçlarını doğrula. Sürüm
 `1.43.0`, geriye uyumlu editör özelliği `1.44.0` adayında.
 
 ## Önceki geliştirmeler · 27–28 Aralık 2026

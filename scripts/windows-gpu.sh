@@ -52,7 +52,7 @@ cmake --fresh -S "$root" -B cross -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DVulkan_INCLUDE_DIR="$headers/include" -DVulkan_LIBRARY="$work/libvulkan-1.dll.a" \
   -DVulkan_GLSLC_EXECUTABLE="$(command -v glslc)" \
   -DMATHOT_GRAPHICS=ON -DMATHOT_GPU_TESTS=ON -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON
-cmake --build cross
+cmake --build cross -j1
 python3 "$root/scripts/gpu-paketi.py" "$llvm" "$headers"
 sha256sum mathot-windows-gpu.zip > SHA256SUMS
 cat SHA256SUMS

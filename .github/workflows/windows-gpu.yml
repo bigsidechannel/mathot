@@ -106,7 +106,9 @@ jobs:
             if ($status -ne 8 -or $report -notmatch 'Clang \d+\.\d+\.\d+' -or
                 $report -notmatch 'GPU: llvmpipe.*\(cpu\)' -or
                 $report -notmatch 'renderer\.device.*Failed' -or
-                $report -notmatch '(?m)^92% tests passed, 1 tests failed out of 13\r?$') {
+                $report -notmatch 'renderer\.resize.*Passed' -or
+                $report -notmatch 'renderer\.present.*Passed' -or
+                $report -notmatch '(?m)^93% tests passed, 1 tests failed out of 14\r?$') {
               Get-Content gpu-details.txt
               throw 'Yalnız donanım koşulunun reddedilmesi bekleniyordu'
             }

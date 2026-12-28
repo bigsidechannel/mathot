@@ -19,11 +19,12 @@ def gpu_tests(archive):
     names = {test["name"] for test in tests}
     expected = {
         "renderer.device", "renderer.texture", "renderer.shader", "renderer.sprites",
-        "renderer.lines", "renderer.curves", "ui.ui_text", "renderer.present",
+        "renderer.lines", "renderer.curves", "ui.ui_text", "renderer.resize", "renderer.present",
         "example.sprites", "scene.pixels", "resources.pixels", "example.media", "example.scenes",
     }
     if names != expected or len(tests) != len(expected):
-        sys.exit("GPU test listesi değişti. Paket kapsamını doğrula.")
+        sys.exit(f"GPU test listesi değişti. Eksik {sorted(expected - names)}, "
+                 f"fazla {sorted(names - expected)}, tekrar {len(tests) - len(names)}.")
     lines = []
     for test in tests:
         name = test["name"]
@@ -40,7 +41,9 @@ def gpu_tests(archive):
         if exe.parent != build or exe.suffix != ".exe" or not all(
                 re.fullmatch(r"[A-Za-z0-9_.-]+", arg) for arg in [name, exe.name, *args]):
             sys.exit(f"Taşınamayan GPU testi: {name}")
-        archive.write(exe, exe.name)
+        # resize ve present aynı ikiliyi farklı argümanlarla çalıştırır.
+        if exe.name not in archive.namelist():
+            archive.write(exe, exe.name)
         props = {item["name"]: item["value"] for item in test["properties"]}
         fail, = props["FAIL_REGULAR_EXPRESSION"]
         lines.append(f"add_test({name} ./{exe.name} {' '.join(args)})")

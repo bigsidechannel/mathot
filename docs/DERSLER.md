@@ -1,5 +1,14 @@
 # Tekrarı önleme
 
+## Windows GPU testlerini paketle birlikte güncelle · #162
+
+`renderer.resize` eklenince CTest listesi değişti, Windows arşivinin
+izin listesi eski kaldı. [Paketleyicide](../scripts/gpu-paketi.py)
+her testin komutunu ayrı tut, ortak ikiliyi yalnız bir kez ekle.
+[Windows deneyi](../.github/workflows/windows-gpu.yml) yazılım sürücüsünde
+boyutlandırma ve sunumun geçtiğini, yalnız donanım koşulunun reddedildiğini
+denetler. Test sayısı değişirse bu deneyi ve [rehberi](WINDOWS_GPU.md) incele.
+
 ## Seçim ile çizim sırasını ayrı doğrula · #161
 
 Proje açılırken ilk nesne seçiliyor ve grup temizleniyordu. Eski deney

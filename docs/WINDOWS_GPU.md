@@ -19,7 +19,7 @@ gerekmez. Yönetici yetkisi istemez ve raporu kendiliğinden göndermez.
 3. `gpu-test.cmd` dosyasını çalıştır. Açılıp kapanan pencereler ve
    küçültme denemesi beklenir. Her testin 30 saniye süresi vardır.
 4. `gpu-result.txt` içinde Windows sürümü, kaynak commit'i, derleyici,
-   Vulkan aygıtı, sürücü ve 13 sonuç yer almalı. Başarıda 13/13 ve
+   Vulkan aygıtı, sürücü ve 14 sonuç yer almalı. Başarıda 14/14 ve
    `CTest exit code 0` beklenir. Sonucu hangi sistemde çalıştırdığınla
    birlikte [#27](https://github.com/bigsidechannel/mathot/issues/27)
    kaydına ekle veya proje sorumlusuna ilet.
@@ -33,12 +33,14 @@ hata günlüğü üretir. Kararı CTest sonucuna göre ver. Yeniden çalıştır
 
 `renderer.device` bir kare sunar ve çizicinin seçtiği Vulkan aygıtını
 bildirir. Bu pakette `--hardware` yalnız `discrete` ve `integrated`
-türlerini kabul eder. Diğer 12 denetim dokuları, gömülü shader'ı,
+türlerini kabul eder. Diğer 13 denetim dokuları, gömülü shader'ı,
 sprite, çizgi, eğri, Türkçe metin, panel, pencere, sahne, varlık ve
 medya örneklerini sınar. Medya örneği hazır paketi ve aynı verilerin
-klasörünü karşılaştırır. Test paketi Vulkan sürücüsü içermez.
+klasörünü karşılaştırır. `renderer.resize` boyut değişimini,
+`renderer.present` ayrıca küçültme ve geri açmayı sınar. Aynı ikili iki
+farklı komutla çalışır. Test paketi Vulkan sürücüsü içermez.
 
 Aygıt türü tek başına işletim sistemini kanıtlamaz. Wine üzerinde SDL
 Windows bildirebilir. Wine, llvmpipe veya sanal GPU sonuçlarını ayrı
 kaydet. Fiziksel Windows koşulu için doğrudan Windows sürücüsünü kullanan
-donanımın ve 13 testin birlikte doğrulanması gerekir.
+donanımın ve 14 testin birlikte doğrulanması gerekir.
