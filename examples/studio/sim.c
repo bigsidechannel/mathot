@@ -1576,6 +1576,159 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   return true;
 }
 
+int64_t studio_var_get(const Studio *s, const char *name) {
+  if (!s || !name || !name[0])
+    return 0;
+  for (int i = 0; i < s->rule_vars.count; ++i) {
+    if (SDL_strcmp(s->rule_vars.items[i].name, name) == 0)
+      return s->rule_vars.items[i].value;
+  }
+  return 0;
+}
+
+bool studio_var_set(Studio *s, const char *name, int64_t value) {
+  if (!s || !name || !name[0])
+    return false;
+  for (int i = 0; i < s->rule_vars.count; ++i) {
+    if (SDL_strcmp(s->rule_vars.items[i].name, name) == 0) {
+      s->rule_vars.items[i].value = value;
+      return true;
+    }
+  }
+  if (s->rule_vars.count >= STUDIO_VARS_MAX)
+    return false;
+  StudioVar *v = &s->rule_vars.items[s->rule_vars.count++];
+  SDL_strlcpy(v->name, name, sizeof v->name);
+  v->value = value;
+  return true;
+}
+
+int64_t studio_var_add(Studio *s, const char *name, int64_t delta) {
+  const int64_t next = studio_var_get(s, name) + delta;
+  (void)studio_var_set(s, name, next);
+  return next;
+}
+
+static bool rule_apply_var_expr(Studio *s, const char *expr, char *out_trace,
+                                size_t cap) {
+  if (!s || !expr || !expr[0])
+    return false;
+  const char *op_add = SDL_strstr(expr, "+=");
+  const char *op_sub = SDL_strstr(expr, "-=");
+  const char *op_eq = op_add || op_sub ? NULL : SDL_strchr(expr, '=');
+  const char *op_pos = op_add ? op_add : (op_sub ? op_sub : op_eq);
+  if (!op_pos || op_pos == expr)
+    return false;
+  const size_t nlen = (size_t)(op_pos - expr);
+  if (nlen == 0 || nlen >= 32)
+    return false;
+  char name[32];
+  SDL_memcpy(name, expr, nlen);
+  name[nlen] = '\0';
+  const char *val_s = op_pos + (op_eq ? 1 : 2);
+  char *endp = NULL;
+  const int64_t rhs = (int64_t)SDL_strtoll(val_s, &endp, 10);
+  if (endp == val_s)
+    return false;
+  const int64_t old_v = studio_var_get(s, name);
+  const int64_t new_v = op_add   ? studio_var_add(s, name, rhs)
+                        : op_sub ? studio_var_add(s, name, -rhs)
+                                 : (studio_var_set(s, name, rhs) ? rhs : old_v);
+  if (out_trace && cap > 0)
+    SDL_snprintf(out_trace, cap, "%s:%lld->%lld", name, (long long)old_v,
+                 (long long)new_v);
+  return true;
+}
+
+static bool rule_eval_var_scene(const Studio *s, const char *expr,
+                                char *out_scene, size_t scene_cap) {
+  if (!s || !expr || !expr[0] || !out_scene || scene_cap == 0)
+    return false;
+  const char *colon = SDL_strchr(expr, ':');
+  if (!colon || colon[1] == '\0')
+    return false;
+  int op = 0; /* 1:>= 2:<= 3:== 4:> 5:< */
+  const char *op_pos = NULL;
+  int op_len = 0;
+  if ((op_pos = SDL_strstr(expr, ">=")) && op_pos < colon) {
+    op = 1;
+    op_len = 2;
+  } else if ((op_pos = SDL_strstr(expr, "<=")) && op_pos < colon) {
+    op = 2;
+    op_len = 2;
+  } else if ((op_pos = SDL_strstr(expr, "==")) && op_pos < colon) {
+    op = 3;
+    op_len = 2;
+  } else if ((op_pos = SDL_strchr(expr, '>')) && op_pos < colon) {
+    op = 4;
+    op_len = 1;
+  } else if ((op_pos = SDL_strchr(expr, '<')) && op_pos < colon) {
+    op = 5;
+    op_len = 1;
+  } else {
+    return false;
+  }
+  const size_t nlen = (size_t)(op_pos - expr);
+  if (nlen == 0 || nlen >= 32)
+    return false;
+  char name[32];
+  SDL_memcpy(name, expr, nlen);
+  name[nlen] = '\0';
+  char *endp = NULL;
+  const int64_t rhs = (int64_t)SDL_strtoll(op_pos + op_len, &endp, 10);
+  if (endp != colon)
+    return false;
+  const int64_t lhs = studio_var_get(s, name);
+  const bool matched = op == 1   ? (lhs >= rhs)
+                       : op == 2 ? (lhs <= rhs)
+                       : op == 3 ? (lhs == rhs)
+                       : op == 4 ? (lhs > rhs)
+                                 : (lhs < rhs);
+  if (!matched)
+    return false;
+  SDL_strlcpy(out_scene, colon + 1, scene_cap);
+  return true;
+}
+
+static void push_rule_trace(Studio *s, int rule_index, const char *text);
+
+static bool rule_exec_scene_target(Studio *s, int rule_idx, const char *target,
+                                   int *collect_count) {
+  if (SDL_strcmp(target, "restart") == 0) {
+    ++s->rule_scene_switches;
+    SDL_strlcpy(s->switched_scene, target, sizeof(s->switched_scene));
+    if (s->rule_trace_enabled) {
+      char msg[64];
+      SDL_snprintf(msg, sizeof(msg), "#%d scene:restart", rule_idx + 1);
+      push_rule_trace(s, rule_idx + 1, msg);
+    }
+    for (size_t k = 0;
+         k < s->app.preview.runtime.count && k < s->app.scene.count; ++k) {
+      s->app.preview.runtime.nodes[k].transform =
+          s->app.scene.nodes[k].transform;
+      s->app.preview.runtime.nodes[k].visible = s->app.scene.nodes[k].visible;
+    }
+    for (int k = 0; k < s->studio_rule_count; ++k)
+      s->studio_rules[k].consumed = false;
+    s->rule_vars.count = 0;
+    s->rule_break_hit = 0;
+    if (collect_count)
+      *collect_count = 0;
+    studio_anim_runtime_reset(s);
+    studio_timeline_runtime_start(s);
+    return false;
+  }
+  if (switch_runtime_scene(s, target)) {
+    if (s->rule_trace_enabled) {
+      char msg[64];
+      SDL_snprintf(msg, sizeof(msg), "#%d scene:%s", rule_idx + 1, target);
+      push_rule_trace(s, rule_idx + 1, msg);
+    }
+    return true;
+  }
+  return false;
+}
+
 static void push_rule_trace(Studio *s, int rule_index, const char *text) {
   if (!s || !s->rule_trace_enabled || !text)
     return;
@@ -1604,7 +1757,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
     StudioRule *r = &s->studio_rules[i];
     if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_COLLECT)
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_FSM_TRIGGER)
       continue;
     if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
       MtEditorNode *src =
@@ -1670,6 +1823,56 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
         } else if (r->effect == SR_ACT_COLLECT &&
                    collect_count < STUDIO_RULES_MAX) {
           collect[collect_count++] = i;
+        } else if (r->effect == SR_ACT_SET_VAR) {
+          char vmsg[48] = "";
+          if (rule_apply_var_expr(s, r->payload, vmsg, sizeof vmsg) &&
+              s->rule_trace_enabled) {
+            char msg[80];
+            SDL_snprintf(msg, sizeof(msg), "#%d var:%s", i + 1, vmsg);
+            push_rule_trace(s, i + 1, msg);
+          }
+        } else if (r->effect == SR_ACT_FSM_TRIGGER) {
+          if (r->source_id != 0)
+            (void)studio_fsm_trigger(&s->fsm_bank, (uint32_t)r->source_id,
+                                     r->payload);
+          else
+            for (int f = 0; f < s->fsm_bank.count; ++f)
+              (void)studio_fsm_trigger(
+                  &s->fsm_bank, s->fsm_bank.items[f].node_id, r->payload);
+          if (s->rule_trace_enabled) {
+            char msg[64];
+            SDL_snprintf(msg, sizeof(msg), "#%d fsm:%s", i + 1, r->payload);
+            push_rule_trace(s, i + 1, msg);
+          }
+        } else if (r->effect == SR_ACT_IF_VAR_SCENE) {
+          char target_scene[MT_SCENE_ASSET_PATH_MAX] = "";
+          if (rule_eval_var_scene(s, r->payload, target_scene,
+                                  sizeof target_scene)) {
+            if (s->rule_trace_enabled) {
+              char msg[80];
+              SDL_snprintf(msg, sizeof(msg), "#%d if:%s", i + 1, target_scene);
+              push_rule_trace(s, i + 1, msg);
+            }
+            const bool switched =
+                rule_exec_scene_target(s, i, target_scene, &collect_count);
+            if (s->rule_trace_enabled && r->breakpoint) {
+              s->rule_break_hit = i + 1;
+              s->live_debugger.paused = true;
+              char bmsg[32];
+              SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
+              push_rule_trace(s, i + 1, bmsg);
+            }
+            if (switched)
+              return;
+          }
+        }
+        if (s->rule_trace_enabled && r->breakpoint &&
+            r->effect != SR_ACT_IF_VAR_SCENE) {
+          s->rule_break_hit = i + 1;
+          s->live_debugger.paused = true;
+          char bmsg[32];
+          SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
+          push_rule_trace(s, i + 1, bmsg);
         }
       } else if (!touching) {
         r->contact_latch = false;
@@ -1682,38 +1885,21 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
       while (r->elapsed_ns >= period && budget > 0) {
         r->elapsed_ns -= period;
         --budget;
+        bool fired_timer = false;
         if (r->effect == SR_ACT_SWITCH_SCENE) {
-          if (SDL_strcmp(r->payload, "restart") == 0) {
-            ++s->rule_scene_switches;
-            SDL_strlcpy(s->switched_scene, r->payload,
-                        sizeof(s->switched_scene));
-            if (s->rule_trace_enabled) {
-              char msg[64];
-              SDL_snprintf(msg, sizeof(msg), "#%d scene:restart", i + 1);
-              push_rule_trace(s, i + 1, msg);
-            }
-            for (size_t k = 0;
-                 k < s->app.preview.runtime.count && k < s->app.scene.count;
-                 ++k) {
-              s->app.preview.runtime.nodes[k].transform =
-                  s->app.scene.nodes[k].transform;
-              s->app.preview.runtime.nodes[k].visible =
-                  s->app.scene.nodes[k].visible;
-            }
-            for (int k = 0; k < s->studio_rule_count; ++k)
-              s->studio_rules[k].consumed = false;
-            collect_count = 0;
-            studio_anim_runtime_reset(s);
-            studio_timeline_runtime_start(s);
-          } else if (switch_runtime_scene(s, r->payload)) {
-            if (s->rule_trace_enabled) {
-              char msg[64];
-              SDL_snprintf(msg, sizeof(msg), "#%d scene:%s", i + 1, r->payload);
-              push_rule_trace(s, i + 1, msg);
+          fired_timer = true;
+          if (rule_exec_scene_target(s, i, r->payload, &collect_count)) {
+            if (s->rule_trace_enabled && r->breakpoint) {
+              s->rule_break_hit = i + 1;
+              s->live_debugger.paused = true;
+              char bmsg[32];
+              SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
+              push_rule_trace(s, i + 1, bmsg);
             }
             return;
           }
         } else if (r->effect == SR_ACT_ADD_SCORE) {
+          fired_timer = true;
           const int64_t prev = s->app.preview_score;
           s->app.preview_score += 10;
           if (s->rule_trace_enabled) {
@@ -1722,6 +1908,52 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
                          (long long)prev, (long long)s->app.preview_score);
             push_rule_trace(s, i + 1, msg);
           }
+        } else if (r->effect == SR_ACT_SET_VAR) {
+          fired_timer = true;
+          char vmsg[48] = "";
+          if (rule_apply_var_expr(s, r->payload, vmsg, sizeof vmsg) &&
+              s->rule_trace_enabled) {
+            char msg[80];
+            SDL_snprintf(msg, sizeof(msg), "#%d var:%s", i + 1, vmsg);
+            push_rule_trace(s, i + 1, msg);
+          }
+        } else if (r->effect == SR_ACT_FSM_TRIGGER) {
+          fired_timer = true;
+          if (r->source_id != 0)
+            (void)studio_fsm_trigger(&s->fsm_bank, (uint32_t)r->source_id,
+                                     r->payload);
+          else
+            for (int f = 0; f < s->fsm_bank.count; ++f)
+              (void)studio_fsm_trigger(
+                  &s->fsm_bank, s->fsm_bank.items[f].node_id, r->payload);
+          if (s->rule_trace_enabled) {
+            char msg[64];
+            SDL_snprintf(msg, sizeof(msg), "#%d fsm:%s", i + 1, r->payload);
+            push_rule_trace(s, i + 1, msg);
+          }
+        } else if (r->effect == SR_ACT_IF_VAR_SCENE) {
+          char target_scene[MT_SCENE_ASSET_PATH_MAX] = "";
+          if (rule_eval_var_scene(s, r->payload, target_scene,
+                                  sizeof target_scene)) {
+            fired_timer = true;
+            if (rule_exec_scene_target(s, i, target_scene, &collect_count)) {
+              if (s->rule_trace_enabled && r->breakpoint) {
+                s->rule_break_hit = i + 1;
+                s->live_debugger.paused = true;
+                char bmsg[32];
+                SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
+                push_rule_trace(s, i + 1, bmsg);
+              }
+              return;
+            }
+          }
+        }
+        if (fired_timer && s->rule_trace_enabled && r->breakpoint) {
+          s->rule_break_hit = i + 1;
+          s->live_debugger.paused = true;
+          char bmsg[32];
+          SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
+          push_rule_trace(s, i + 1, bmsg);
         }
       }
     }
@@ -2687,6 +2919,8 @@ bool studio_runtime_start_play(Studio *s) {
     s->app.playing = true;
     s->app.dragging = false;
     s->app.preview_score = 0;
+    s->rule_vars.count = 0;
+    s->rule_break_hit = 0;
     for (size_t i = 0; i < s->app.rule_count; ++i)
       s->app.rules[i].elapsed_ns = 0;
   }

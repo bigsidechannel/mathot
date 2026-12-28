@@ -1563,3 +1563,11 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   `@menu.play` ve `@menu.score` gibi anahtarlar `MtI18n` üzerinden çözülür.
 - `Systems -> Input` sayfası 9 aksiyona kadar bağlı tuş adını gösterir ve
   `+ Act` ile özel aksiyon (`Dash` / `ActN`) ekler.
+
+## Kural değişkenleri, koşullu dallanma ve canlı breakpoint (#78 · D4.1)
+
+- `Rules` sekmesine `+ Var` (`keys+=1`), `+ If` (`keys>=1:restart`) ve
+  `+ FSM` (`Move` olayı) düğmeleri eklendi; `.rules` v1 biçimi korunur.
+- `Trace` açıkken her kural satırında `BP` duraklatma düğmesi görünür;
+  tetiklenen breakpoint oynatmayı simülasyon sonucunu değiştirmeden
+  duraklatır.

@@ -56,6 +56,12 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
                      false);
   studio_ui_button(s, flow_next(&flow, 46.0f), RULE_TRACE_TOGGLE, 0, -1,
                    "Trace", s->rule_trace_enabled);
+  studio_ui_button(s, flow_next(&flow, 46.0f), RULE_ADD_VAR, 0, -1, "+ Var",
+                   false);
+  studio_ui_button(s, flow_next(&flow, 38.0f), RULE_ADD_IF_SCENE, 0, -1, "+ If",
+                   false);
+  studio_ui_button(s, flow_next(&flow, 48.0f), RULE_ADD_FSM, 0, -1, "+ FSM",
+                   false);
 
   const float list_top = flow.y + flow.row_h + 6.0f;
   const float list_h = fmaxf(22.0f, ry + rh - list_top - 4.0f);
@@ -76,15 +82,16 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
                      BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false);
   }
   static const char *const kTrigs[3] = {"Input", "Collide", "Timer"};
-  static const char *const kActs[5] = {"Move", "Audio", "Scene", "+10 Score",
-                                       "Collect"};
+  static const char *const kActs[8] = {"Move",      "Audio",   "Scene",
+                                       "+10 Score", "Collect", "Set Var",
+                                       "If Scene",  "FSM"};
   for (int j = 0; j < visible && j + s->offset < count; ++j) {
     const int i = j + s->offset;
     const StudioRule *r = &s->studio_rules[i];
     const char *trigger = r->trigger >= 0 && r->trigger <= SR_TRIG_TIMER
                               ? kTrigs[r->trigger]
                               : "Invalid";
-    const char *action = r->effect >= 0 && r->effect <= SR_ACT_COLLECT
+    const char *action = r->effect >= 0 && r->effect <= SR_ACT_FSM_TRIGGER
                              ? kActs[r->effect]
                              : "Invalid";
     char num[12], detail[320], value[40] = "";
@@ -102,7 +109,7 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
         r->effect == SR_ACT_PLAY_AUDIO && (!wav || !wav->audio || wav->broken);
     const bool row_err = bad_src || bad_dst || bad_wav || r->trigger < 0 ||
                          r->trigger > SR_TRIG_TIMER || r->effect < 0 ||
-                         r->effect > SR_ACT_COLLECT;
+                         r->effect > SR_ACT_FSM_TRIGGER;
     if (row_err)
       s->non_color_error_drawn = true;
     const char *name = rule_node_name(s, r->source_id);
@@ -144,6 +151,13 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
     studio_ui_left_accent_bar(s, row_r, row_err ? th->stop : th->focus);
 
     float right_edge = row_r.x + row_r.width - 4.0f;
+    if (s->rule_trace_enabled) {
+      right_edge -= 26.0f;
+      studio_ui_ui_button(s, studio_ui_area(right_edge, row_y, 26.0f, 20.0f),
+                          RULE_BREAKPOINT, i, -1, "BP", r->breakpoint, false,
+                          r->breakpoint ? BTN_STOP : BTN_DEFAULT);
+      right_edge -= 3.0f;
+    }
     if (editable) {
       right_edge -= 20.0f;
       studio_ui_button(s, studio_ui_area(right_edge, row_y, 20.0f, 20.0f),

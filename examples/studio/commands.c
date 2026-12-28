@@ -27,7 +27,7 @@ static void diagnose_rules(Studio *s) {
     const StudioRule *r = &s->studio_rules[i];
     char msg[128];
     if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_COLLECT) {
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_FSM_TRIGGER) {
       SDL_snprintf(msg, sizeof(msg), "Rule #%d · Invalid rule type", i + 1);
       push_diag(s, r->source_id, msg);
       continue;
@@ -275,6 +275,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       studio_anim_runtime_stop(s);
       studio_timeline_runtime_stop(s);
       studio_physics_runtime_stop(s);
+      s->rule_vars.count = 0;
+      s->rule_break_hit = 0;
       studio_restore_play_state(s);
       if (s->runtime_scene_switched) {
         s->studio_rule_count = s->edit->play_backup_rules.count;
@@ -341,6 +343,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     s->tl_playing = false;
     studio_anim_runtime_start(s);
     studio_timeline_runtime_start(s);
+    s->rule_vars.count = 0;
+    s->rule_break_hit = 0;
     studio_physics_runtime_start(s);
     studio_input_map_reset_runtime(&s->input_map);
     if (s->camera2d.follow_node_id == 0)
@@ -499,15 +503,24 @@ void editor_add_contact_rule(Studio *s, StudioEffect effect) {
       studio_status(s, "Add a WAV asset before creating a hit audio rule.");
       return;
     }
+  } else if (effect == SR_ACT_SET_VAR) {
+    SDL_strlcpy(rule.payload, "keys+=1", sizeof(rule.payload));
+  } else if (effect == SR_ACT_IF_VAR_SCENE) {
+    SDL_strlcpy(rule.payload, "keys>=1:restart", sizeof(rule.payload));
+  } else if (effect == SR_ACT_FSM_TRIGGER) {
+    SDL_strlcpy(rule.payload, "Move", sizeof(rule.payload));
   }
   s->studio_rules[s->studio_rule_count++] = rule;
   s->offset = s->studio_rule_count;
   char msg[160];
   SDL_snprintf(msg, sizeof(msg), "%s · on collide with %s: %s", source->name,
                target->name,
-               effect == SR_ACT_ADD_SCORE ? "+10 score"
-               : effect == SR_ACT_COLLECT ? "collect target"
-                                          : "play audio");
+               effect == SR_ACT_ADD_SCORE      ? "+10 score"
+               : effect == SR_ACT_COLLECT      ? "collect target"
+               : effect == SR_ACT_SET_VAR      ? "set var keys+=1"
+               : effect == SR_ACT_IF_VAR_SCENE ? "if keys>=1 restart"
+               : effect == SR_ACT_FSM_TRIGGER  ? "FSM trigger Move"
+                                               : "play audio");
   studio_status(s, msg);
 }
 

@@ -50,7 +50,8 @@ void editor_activate(Studio *s, Hit h) {
       h.action != SYS_AUDIO_MUTE && h.action != SYS_AUDIO_SELECT_BUS &&
       h.action != SYS_AUDIO_CUE_PRESET && h.action != SYS_AUDIO_TEST &&
       h.action != SYS_CAM_TOGGLE && h.action != SYS_DEBUG_TOGGLE &&
-      h.action != SYS_OPEN_PANEL)
+      h.action != SYS_OPEN_PANEL && h.action != RULE_TRACE_TOGGLE &&
+      h.action != RULE_BREAKPOINT)
     return;
   switch (h.action) {
   case COMMAND:
@@ -915,6 +916,23 @@ void editor_activate(Studio *s, Hit h) {
     break;
   case RULE_ADD_COLLIDE_COLLECT:
     editor_add_contact_rule(s, SR_ACT_COLLECT);
+    break;
+  case RULE_ADD_VAR:
+    editor_add_contact_rule(s, SR_ACT_SET_VAR);
+    break;
+  case RULE_ADD_IF_SCENE:
+    editor_add_contact_rule(s, SR_ACT_IF_VAR_SCENE);
+    break;
+  case RULE_ADD_FSM:
+    editor_add_contact_rule(s, SR_ACT_FSM_TRIGGER);
+    break;
+  case RULE_BREAKPOINT:
+    if (i >= 0 && i < s->studio_rule_count) {
+      s->studio_rules[i].breakpoint = !s->studio_rules[i].breakpoint;
+      studio_status(s, s->studio_rules[i].breakpoint
+                           ? "Rule breakpoint armed."
+                           : "Rule breakpoint cleared.");
+    }
     break;
   case RULE_ADD_TIMER_SCENE:
     if (s->studio_rule_count >= STUDIO_RULES_MAX)

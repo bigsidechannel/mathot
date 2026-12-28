@@ -431,8 +431,34 @@ typedef enum {
   SR_ACT_PLAY_AUDIO = 1,
   SR_ACT_SWITCH_SCENE = 2,
   SR_ACT_ADD_SCORE = 3,
-  SR_ACT_COLLECT = 4 /**< Temasta hedef nesneyi çalışma anında kaldırır. */
+  /** @brief Temasta hedef nesneyi çalışma anında kaldırır. */
+  SR_ACT_COLLECT = 4,
+  /** @brief Çalışma anı kural değişkenini değiştirir (var=val, +=, -=). */
+  SR_ACT_SET_VAR = 5,
+  /** @brief Değişken koşulu tutarsa sahne değiştirir (var>=val:scene). */
+  SR_ACT_IF_VAR_SCENE = 6,
+  /** @brief FSM üzerinde olay tetikler. */
+  SR_ACT_FSM_TRIGGER = 7
 } StudioEffect;
+
+/** @brief En fazla çalışma anı kural değişkeni sayısı. */
+enum { STUDIO_VARS_MAX = 16 };
+
+/** @brief Adlandırılmış çalışma anı kural değişkeni. */
+typedef struct {
+  /** @brief Değişken adı. */
+  char name[32];
+  /** @brief Değişken tamsayı değeri. */
+  int64_t value;
+} StudioVar;
+
+/** @brief Kural motoru değişken deposu. */
+typedef struct {
+  /** @brief Kayıtlı değişkenler. */
+  StudioVar items[STUDIO_VARS_MAX];
+  /** @brief Etkin değişken sayısı. */
+  int count;
+} StudioVarBank;
 
 typedef struct {
   int trigger;
@@ -443,7 +469,10 @@ typedef struct {
   uint32_t interval_ms;
   uint64_t elapsed_ns;
   bool contact_latch;
-  bool consumed; /**< Yalnız çalışma anı: toplama kuralı hedefi kaldırdı. */
+  /** @brief Yalnız çalışma anı: toplama kuralı hedefi kaldırdı. */
+  bool consumed;
+  /** @brief Yalnız hata ayıklama: kural tetiklenince oynatmayı duraklat. */
+  bool breakpoint;
   char payload[MT_SCENE_ASSET_PATH_MAX];
 } StudioRule;
 typedef struct {
@@ -529,6 +558,10 @@ typedef enum {
   RULE_ADD_COLLIDE_AUDIO,
   RULE_ADD_TIMER_SCENE,
   RULE_ADD_COLLIDE_COLLECT,
+  RULE_ADD_VAR,
+  RULE_ADD_IF_SCENE,
+  RULE_ADD_FSM,
+  RULE_BREAKPOINT,
   RULE_CLEAR,
   EXPORT_GAME,
   TREE_SEARCH,
@@ -944,6 +977,10 @@ typedef struct Studio {
   } rule_trace[8];
   int rule_trace_count, rule_trace_total;
   uint64_t rule_trace_step;
+  /** @brief Çalışma anı kural değişkenleri. */
+  StudioVarBank rule_vars;
+  /** @brief Breakpoint ile duraklatan 1 tabanlı kural sırası (0=yok). */
+  int rule_break_hit;
   MtRect browser_hint_rect;
   bool browser_hint_visible;
   uint64_t *multi_sel;
@@ -1709,6 +1746,12 @@ bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy);
  */
 bool studio_project_advance(Studio *s, uint64_t elapsed_ns, int dx, int dy);
 void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy);
+/** @brief Çalışma anı kural değişkenini okur (yoksa 0). */
+int64_t studio_var_get(const Studio *s, const char *name);
+/** @brief Çalışma anı kural değişkenini atar veya oluşturur. */
+bool studio_var_set(Studio *s, const char *name, int64_t value);
+/** @brief Çalışma anı kural değişkenine delta ekler ve yeni değeri döndürür. */
+int64_t studio_var_add(Studio *s, const char *name, int64_t delta);
 bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale);
 bool studio_draw_scene_only(Studio *s, MtEditorScene *scene, MtRect area);
 bool studio_export_game(Studio *s, const char *out_dir);

@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Kodsuz kural değişkenleri, koşullu sahne geçişi, FSM ve breakpoint (#78 · Dalga 4 · D4.1):**
+  `StudioRule` içine `Set Var`, `If Scene` ve `FSM` eylemleri, 16 yuvalı
+  `StudioVarBank` ve `Trace` açıkken satır başı `BP` duraklatma noktası
+  eklendi; `.rules` v1 sağlama toplamı korunur.
 - **Gerçek `MtI18n`, metin ölçeği ve tuş yeniden atama (#80 · Dalga 3 · D3.3):**
   `StudioGameUiBank` artık `MtI18n` ile `@anahtar` çevirilerini (`EN`/`TR`),
   `text_scale` ölçeklemesini ve `16:9`/`4:3`/`9:16` önizleme çerçevesini

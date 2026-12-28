@@ -681,6 +681,14 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Reload project atlas files";
   case RULE_TRACE_TOGGLE:
     return "Toggle live rule trace  ·  F4";
+  case RULE_ADD_VAR:
+    return "Add collide rule to update a runtime variable (keys+=1)";
+  case RULE_ADD_IF_SCENE:
+    return "Add conditional scene branch rule (keys>=1:restart)";
+  case RULE_ADD_FSM:
+    return "Add collide rule to trigger an FSM event";
+  case RULE_BREAKPOINT:
+    return "Pause Play mode when this rule fires (Trace must be ON)";
   case PROPERTY:
     return "Click to type  ·  Drag horizontally to scrub";
   case PHYSICS_SHAPE:

@@ -2790,6 +2790,136 @@ static bool check_ui_i18n_remap_d33(void) {
   return ok;
 }
 
+static bool setup_rules_d41_studio(Studio *s, bool trace_on) {
+  if (!studio_edit_init(s))
+    return false;
+  s->app.scene.nodes = calloc(3, sizeof *s->app.scene.nodes);
+  s->app.preview.runtime.nodes =
+      calloc(3, sizeof *s->app.preview.runtime.nodes);
+  if (!s->app.scene.nodes || !s->app.preview.runtime.nodes)
+    return false;
+  s->app.scene.count = s->app.scene.capacity = 3;
+  s->app.preview.runtime.count = s->app.preview.runtime.capacity = 3;
+  const MtVec2 pos[3] = {{0.0f, 0.0f}, {2.0f, 0.0f}, {4.0f, 0.0f}};
+  for (int i = 0; i < 3; ++i) {
+    s->app.scene.nodes[i].id = (uint64_t)(i + 1);
+    s->app.scene.nodes[i].transform.translation = pos[i];
+    s->app.scene.nodes[i].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.scene.nodes[i].visible = true;
+    s->app.preview.runtime.nodes[i] = s->app.scene.nodes[i];
+  }
+  s->studio_rule_count = 4;
+  s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                    .effect = SR_ACT_COLLECT,
+                                    .source_id = 1,
+                                    .target_id = 2};
+  s->studio_rules[1] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                    .effect = SR_ACT_SET_VAR,
+                                    .source_id = 1,
+                                    .target_id = 2,
+                                    .breakpoint = true};
+  SDL_strlcpy(s->studio_rules[1].payload, "keys+=1",
+              sizeof s->studio_rules[1].payload);
+  s->studio_rules[2] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                    .effect = SR_ACT_FSM_TRIGGER,
+                                    .source_id = 1,
+                                    .target_id = 2};
+  SDL_strlcpy(s->studio_rules[2].payload, "GotKey",
+              sizeof s->studio_rules[2].payload);
+  s->studio_rules[3] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                    .effect = SR_ACT_IF_VAR_SCENE,
+                                    .source_id = 1,
+                                    .target_id = 3};
+  SDL_strlcpy(s->studio_rules[3].payload, "keys>=1:restart",
+              sizeof s->studio_rules[3].payload);
+
+  if (studio_fsm_get_or_add(&s->fsm_bank, 1U, "Idle") < 0 ||
+      !studio_fsm_add_transition(&s->fsm_bank, 1U, "Idle", "GotKey", "Armed"))
+    return false;
+  s->app.playing = true;
+  s->rule_trace_enabled = trace_on;
+  return true;
+}
+
+static void free_rules_d41_studio(Studio *s) {
+  mt_editor_scene_free(&s->app.preview.runtime);
+  mt_editor_scene_free(&s->app.scene);
+  studio_fsm_free(&s->fsm_bank);
+  s->app.playing = false;
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+}
+
+static bool check_rules_vars_fsm_breakpoints_d41(void) {
+  Studio *off = calloc(1, sizeof *off);
+  Studio *on = calloc(1, sizeof *on);
+  if (!off || !on) {
+    free(off);
+    free(on);
+    return false;
+  }
+  bool ok =
+      setup_rules_d41_studio(off, false) && setup_rules_d41_studio(on, true);
+
+  /* 1. .rules checksum gidis-donus tum yeni kural turlerini korumali. */
+  const char *tmp_sc = "mathot_rules_d41_tmp.mtscene";
+  const char *tmp_rf = "mathot_rules_d41_tmp.mtscene.rules";
+  ok = ok && studio_rules_save(on->studio_rules, on->studio_rule_count, tmp_sc);
+  StudioRule loaded[STUDIO_RULES_MAX] = {0};
+  int lc = 0;
+  ok = ok && studio_rules_load(loaded, STUDIO_RULES_MAX, tmp_sc, &lc) == 1 &&
+       lc == 4 && loaded[1].effect == SR_ACT_SET_VAR &&
+       SDL_strcmp(loaded[1].payload, "keys+=1") == 0 &&
+       loaded[2].effect == SR_ACT_FSM_TRIGGER &&
+       loaded[3].effect == SR_ACT_IF_VAR_SCENE;
+  remove(tmp_rf);
+
+  if (ok) {
+    /* 2. Kapiya anahtarsiz degince restart tetiklenmemeli. */
+    off->app.preview.runtime.nodes[0].transform.translation.x = 4.0f;
+    on->app.preview.runtime.nodes[0].transform.translation.x = 4.0f;
+    studio_step_rules(off, STUDIO_TICK_NS, 0, 0);
+    studio_step_rules(on, STUDIO_TICK_NS, 0, 0);
+    ok = ok && off->rule_scene_switches == 0 && on->rule_scene_switches == 0;
+
+    /* 3. Anahtara degince breakpoint duraklatmali, keys=1, FSM=Armed. */
+    off->app.preview.runtime.nodes[0].transform.translation.x = 2.0f;
+    on->app.preview.runtime.nodes[0].transform.translation.x = 2.0f;
+    studio_step_rules(off, STUDIO_TICK_NS, 0, 0);
+    studio_step_rules(on, STUDIO_TICK_NS, 0, 0);
+    const char *st_on = studio_fsm_state(&on->fsm_bank, 1U);
+    ok = ok && !off->live_debugger.paused && on->live_debugger.paused &&
+         on->rule_break_hit == 2 && studio_var_get(on, "keys") == 1 &&
+         studio_var_get(off, "keys") == 1 && st_on &&
+         SDL_strcmp(st_on, "Armed") == 0;
+    on->live_debugger.paused = false;
+
+    /* 4. Kapiya anahtarla degince restart tetiklenmeli ve iki kosu es olmali.
+     */
+    off->app.preview.runtime.nodes[0].transform.translation.x = 4.0f;
+    on->app.preview.runtime.nodes[0].transform.translation.x = 4.0f;
+    studio_step_rules(off, STUDIO_TICK_NS, 0, 0);
+    studio_step_rules(on, STUDIO_TICK_NS, 0, 0);
+    ok =
+        ok && off->rule_scene_switches == 1 && on->rule_scene_switches == 1 &&
+        studio_var_get(off, "keys") == 0 && studio_var_get(on, "keys") == 0 &&
+        fabsf(off->app.preview.runtime.nodes[0].transform.translation.x -
+              on->app.preview.runtime.nodes[0].transform.translation.x) < 1e-5f;
+  }
+
+  free_rules_d41_studio(off);
+  free_rules_d41_studio(on);
+  if (ok)
+    puts("STUDIO_RULES_D41_OK vars=1 cond_branch=1 fsm_hook=1 "
+         "breakpoint_parity=1");
+  return ok;
+}
+
 bool studio_foundation_test(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
@@ -2813,7 +2943,8 @@ bool studio_foundation_test(void) {
          check_atlas_slicer_76() && check_particles_camera_d14() &&
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
-         check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33();
+         check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33() &&
+         check_rules_vars_fsm_breakpoints_d41();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);
