@@ -1,0 +1,366 @@
+"""D7.6: oyun-paketle.py ve varlik-denetle.py paketleme, eksik varlık ve bozuk girdi regresyon testi."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+REPO = Path(__file__).resolve().parents[1]
+AUDITOR = REPO / "scripts" / "varlik-denetle.py"
+PACKAGER = REPO / "scripts" / "oyun-paketle.py"
+VERSION = (REPO / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def fnv1a_64(data: bytes) -> str:
+    h = 14695981039346656037
+    for b in data:
+        h ^= b
+        h = (h * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+
+def write_checksummed(path: Path, tag: str, body: str) -> None:
+    data = body.encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(f"{tag}\nchecksum={fnv1a_64(data)}\n".encode("utf-8") + data)
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    if not root.exists():
+        return {}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def node_line(node_id: int, name: str, asset: str) -> str:
+    return f"{node_id}|0|00000000|00000000|00000000|3f800000|3f800000|1|{name}|{asset}\n"
+
+
+def rule_line(payload: str) -> str:
+    return f"rule|1|2|1|2|1.000000|0|{payload}\n"
+
+
+def run_expect_fail(cmd: list[str], label: str) -> str:
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    combined = res.stdout + res.stderr
+    if res.returncode == 0 or "Hata:" not in combined:
+        raise AssertionError(f"{label} reddedilmedi (rc={res.returncode}):\n{combined}")
+    return combined
+
+
+def build_base_project(proj: Path) -> None:
+    (proj / "assets").mkdir(parents=True, exist_ok=True)
+    (proj / "assets" / "hero.png").write_bytes(b"hero-bytes")
+    (proj / "assets" / "hero_copy.png").write_bytes(b"hero-bytes")
+    (proj / "assets" / "hit.wav").write_bytes(b"wav-bytes")
+    (proj / "assets" / "unused.png").write_bytes(b"unused-bytes")
+    (proj / "assets" / "Coin.png").write_bytes(b"coin-upper")
+    (proj / "assets" / "coin.png").write_bytes(b"coin-lower")
+    write_checksummed(
+        proj / "project.mtproj",
+        "mathot-project-v1",
+        f"name=TestGame\nengine={VERSION}\nmain_scene=scenes/main.mtscene\n",
+    )
+    write_checksummed(
+        proj / "scenes" / "main.mtscene",
+        "mathot-scene-v1",
+        node_line(1, "Hero", "assets/hero.png"),
+    )
+    write_checksummed(
+        proj / "scenes" / "main.mtscene.rules",
+        "mathot-rules-v1",
+        rule_line("assets/HIT.WAV"),
+    )
+    write_checksummed(
+        proj / "scenes" / "level2.mtscene",
+        "mathot-scene-v1",
+        node_line(1, "Hero2", "assets/HERO.png")
+        + node_line(2, "Enemy", "assets/missing_enemy.png"),
+    )
+
+
+def check_auditor(root: Path) -> Path:
+    proj = root / "audit_proj"
+    build_base_project(proj)
+
+    r1 = subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--json"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    rep1 = json.loads(r1.stdout)
+    if (
+        rep1["used"] != {"assets/hero.png": ["scenes/main.mtscene"]}
+        or rep1["missing"] != {"assets/missing_enemy.png": ["scenes/level2.mtscene"]}
+        or rep1["duplicates"] != [["assets/hero.png", "assets/hero_copy.png"]]
+        or rep1["unused"] != ["assets/Coin.png", "assets/coin.png", "assets/hero_copy.png", "assets/unused.png"]
+        or len(rep1["case_conflicts"]) != 3
+        or not (proj / "assets" / "unused.png").is_file()
+    ):
+        raise AssertionError(f"Beklenen ilk denetim raporu eşleşmedi:\n{r1.stdout}")
+
+    kinds = [c["kind"] for c in rep1["case_conflicts"]]
+    if kinds.count("disk_collision") != 1 or kinds.count("ref_case_mismatch") != 2:
+        raise AssertionError(f"Beklenen harf çakışmaları eşleşmedi: {rep1['case_conflicts']}")
+
+    chk_fail = subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check"],
+        capture_output=True, text=True, timeout=20,
+    )
+    if chk_fail.returncode == 0:
+        raise AssertionError("--check eksik/çakışmalı projede 0 döndürdü")
+
+    before_bad_remap = snapshot(proj)
+    for bad in (
+        "no_eq",
+        "=assets/coin.png",
+        "assets/missing_enemy.png=",
+        "assets/missing_enemy.png=../outside.png",
+        "assets/missing_enemy.png=assets/nope.png",
+    ):
+        run_expect_fail(
+            [sys.executable, str(AUDITOR), str(proj), "--repair", "--remap", bad],
+            f"invalid remap {bad}",
+        )
+        if snapshot(proj) != before_bad_remap:
+            raise AssertionError(f"Geçersiz --remap projeyi değiştirdi: {bad}")
+
+    (proj / "assets" / "Coin.png").unlink()
+    r2 = subprocess.run(
+        [
+            sys.executable, str(AUDITOR), str(proj),
+            "--repair", "--remap", "assets/missing_enemy.png=assets/coin.png", "--json",
+        ],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    rep2 = json.loads(r2.stdout)
+    if rep2["missing"] or rep2["case_conflicts"]:
+        raise AssertionError(f"Onarım sonrası hata kaldı:\n{r2.stdout}")
+
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+
+    # Bozuk girdi ve yol güvenliği kontrolleri (ayrı kopyalar, sıfır bayt değişimi)
+    dummy_file = root / "not_a_dir.txt"
+    dummy_file.write_text("file", encoding="utf-8")
+    run_expect_fail([sys.executable, str(AUDITOR), str(root / "missing_dir")], "missing dir")
+    run_expect_fail([sys.executable, str(AUDITOR), str(dummy_file)], "file instead of dir")
+
+    corrupt_cases = [
+        ("missing_mtproj", lambda d: (d / "project.mtproj").unlink()),
+        ("bad_proj_header", lambda d: (d / "project.mtproj").write_text("bozuk\n", encoding="utf-8")),
+        ("bad_proj_checksum", lambda d: (d / "project.mtproj").write_bytes(
+            (d / "project.mtproj").read_bytes().replace(b"TestGame", b"Tampered")
+        )),
+        ("missing_main_scene_key", lambda d: write_checksummed(
+            d / "project.mtproj", "mathot-project-v1", f"name=TestGame\nengine={VERSION}\n"
+        )),
+        ("traversal_main_scene", lambda d: write_checksummed(
+            d / "project.mtproj", "mathot-project-v1",
+            f"name=TestGame\nengine={VERSION}\nmain_scene=../x.mtscene\n",
+        )),
+        ("missing_main_scene_file", lambda d: (d / "scenes" / "main.mtscene").unlink()),
+        ("scene_bad_utf8", lambda d: (d / "scenes" / "main.mtscene").write_bytes(b"\xff\xfe")),
+        ("scene_bad_header", lambda d: (d / "scenes" / "main.mtscene").write_text("wrong\n", encoding="utf-8")),
+        ("scene_bad_checksum", lambda d: (d / "scenes" / "main.mtscene").write_bytes(
+            (d / "scenes" / "main.mtscene").read_bytes().replace(b"Hero", b"Zero")
+        )),
+        ("scene_short_line", lambda d: write_checksummed(
+            d / "scenes" / "main.mtscene", "mathot-scene-v1", "1|0|bad\n"
+        )),
+        ("scene_traversal_asset", lambda d: write_checksummed(
+            d / "scenes" / "main.mtscene", "mathot-scene-v1",
+            node_line(1, "Bad", "assets/../x.png"),
+        )),
+        ("rules_bad_utf8", lambda d: (d / "scenes" / "main.mtscene.rules").write_bytes(b"\xff\xfe")),
+        ("rules_bad_checksum", lambda d: (d / "scenes" / "main.mtscene.rules").write_bytes(
+            (d / "scenes" / "main.mtscene.rules").read_bytes().replace(b"1.000000", b"2.000000")
+        )),
+        ("rules_bad_prefix", lambda d: write_checksummed(
+            d / "scenes" / "main.mtscene.rules", "mathot-rules-v1", "oops|1|2|1|2|1|0|x\n"
+        )),
+        ("rules_traversal_asset", lambda d: write_checksummed(
+            d / "scenes" / "main.mtscene.rules", "mathot-rules-v1",
+            rule_line("assets/../x.wav"),
+        )),
+    ]
+    for label, mutate in corrupt_cases:
+        copy = root / f"audit_bad_{label}"
+        shutil.copytree(proj, copy)
+        mutate(copy)
+        before = snapshot(copy)
+        run_expect_fail([sys.executable, str(AUDITOR), str(copy), "--repair"], f"audit {label}")
+        if snapshot(copy) != before:
+            raise AssertionError(f"Bozuk girdi denetiminde dosya değişti: {label}")
+
+    return proj
+
+
+def check_packager(root: Path, valid_proj: Path) -> None:
+    tools_dir = root / "tools"
+    tools_dir.mkdir()
+    lin_player = tools_dir / "mathot-player"
+    lin_player.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+    lin_player.chmod(0o755)
+    noexec_player = tools_dir / "mathot-player-noexec"
+    noexec_player.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+    noexec_player.chmod(0o644)
+    win_player = tools_dir / "mathot-player.exe"
+    win_player.write_bytes(b"MZ-stub")
+    sdl_dll = tools_dir / "SDL3.dll"
+    sdl_dll.write_bytes(b"SDL3-stub")
+    editor_data = tools_dir / "editor-data"
+    editor_data.mkdir()
+    (editor_data / "font.ttf").write_bytes(b"font-stub")
+
+    (valid_proj / "scenes" / "main.mtscene.selection").write_text("1\n", encoding="utf-8")
+    (valid_proj / "scenes" / "main.mtscene.autosave").write_bytes(
+        (valid_proj / "scenes" / "main.mtscene").read_bytes()
+    )
+    (valid_proj / "assets" / "keep.mtscene.selection").write_bytes(b"asset-keep")
+    dist = root / "dist"
+    name = "deneme-oyun"
+
+    # Linux paketi
+    res_lin = subprocess.run(
+        [
+            sys.executable, str(PACKAGER), "--target", "linux",
+            "--project", str(valid_proj), "--player", str(lin_player),
+            "--editor-data", str(editor_data), "--out", str(dist), "--name", name,
+        ],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    if "PAKET_OK" not in res_lin.stdout:
+        raise AssertionError(res_lin.stdout + res_lin.stderr)
+    lin_pkg = f"{name}-{VERSION}-linux-x86_64"
+    lin_tar = dist / f"{lin_pkg}.tar.gz"
+    lin_sha = (dist / f"{lin_pkg}.tar.gz.sha256").read_text(encoding="utf-8").split()[0]
+    if hashlib.sha256(lin_tar.read_bytes()).hexdigest() != lin_sha:
+        raise AssertionError("Linux paketi SHA-256 uyuşmuyor")
+    with tarfile.open(lin_tar, "r:gz") as tf:
+        members = {m.name: m for m in tf.getmembers()}
+    for rel in (
+        "oyna.sh", "mathot-player", "VERSION.txt", "LICENSES/third_party.md",
+        "editor-data/font.ttf", "project/project.mtproj", "project/scenes/main.mtscene",
+        "project/scenes/level2.mtscene", "project/assets/keep.mtscene.selection",
+    ):
+        if f"{lin_pkg}/{rel}" not in members:
+            raise AssertionError(f"Linux paketinde eksik öğe: {rel}")
+    if not (members[f"{lin_pkg}/oyna.sh"].mode & stat.S_IXUSR):
+        raise AssertionError("Linux paketinde oyna.sh çalıştırılabilir değil")
+    for forbidden in ("project/scenes/main.mtscene.selection", "project/scenes/main.mtscene.autosave"):
+        if f"{lin_pkg}/{forbidden}" in members:
+            raise AssertionError(f"Linux paketine editör durumu sızdı: {forbidden}")
+
+    # Windows paketi
+    res_win = subprocess.run(
+        [
+            sys.executable, str(PACKAGER), "--target", "windows",
+            "--project", str(valid_proj), "--player", str(win_player),
+            "--editor-data", str(editor_data), "--sdl-dll", str(sdl_dll),
+            "--out", str(dist), "--name", name,
+        ],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    if "PAKET_OK" not in res_win.stdout:
+        raise AssertionError(res_win.stdout + res_win.stderr)
+    win_pkg = f"{name}-{VERSION}-windows-x86_64"
+    win_zip = dist / f"{win_pkg}.zip"
+    win_sha = (dist / f"{win_pkg}.zip.sha256").read_text(encoding="utf-8").split()[0]
+    if hashlib.sha256(win_zip.read_bytes()).hexdigest() != win_sha:
+        raise AssertionError("Windows paketi SHA-256 uyuşmuyor")
+    with zipfile.ZipFile(win_zip, "r") as zf:
+        wnames = set(zf.namelist())
+    for rel in (
+        "oyna.bat", "mathot-player.exe", "SDL3.dll", "VERSION.txt", "LICENSES/third_party.md",
+        "editor-data/font.ttf", "project/project.mtproj", "project/scenes/main.mtscene",
+        "project/scenes/level2.mtscene", "project/assets/keep.mtscene.selection",
+    ):
+        if f"{win_pkg}/{rel}" not in wnames:
+            raise AssertionError(f"Windows paketinde eksik öğe: {rel}")
+    for forbidden in ("project/scenes/main.mtscene.selection", "project/scenes/main.mtscene.autosave"):
+        if f"{win_pkg}/{forbidden}" in wnames:
+            raise AssertionError(f"Windows paketine editör durumu sızdı: {forbidden}")
+
+    if not (valid_proj / "scenes" / "main.mtscene.selection").is_file():
+        raise AssertionError("Kaynak .selection dosyası silindi")
+    if not (valid_proj / "scenes" / "main.mtscene.autosave").is_file():
+        raise AssertionError("Kaynak .autosave dosyası silindi")
+
+    dist_before = snapshot(dist)
+
+    def make_bad_copy(label: str, mutate) -> Path:
+        copy = root / f"pkg_bad_{label}"
+        shutil.copytree(valid_proj, copy)
+        mutate(copy)
+        return copy
+
+    missing_proj_dir = root / "pkg_missing_dir"
+    bad_mtproj = make_bad_copy("no_mtproj", lambda d: (d / "project.mtproj").unlink())
+    bad_proj_sum = make_bad_copy("bad_proj_sum", lambda d: (d / "project.mtproj").write_bytes(
+        (d / "project.mtproj").read_bytes().replace(b"TestGame", b"Corrupt!")
+    ))
+    bad_main_missing = make_bad_copy("no_main_scene", lambda d: (d / "scenes" / "main.mtscene").unlink())
+    bad_scene_sum = make_bad_copy("bad_scene_sum", lambda d: (d / "scenes" / "main.mtscene").write_bytes(
+        (d / "scenes" / "main.mtscene").read_bytes().replace(b"Hero", b"Fake")
+    ))
+    bad_rules_sum = make_bad_copy("bad_rules_sum", lambda d: (d / "scenes" / "main.mtscene.rules").write_bytes(
+        (d / "scenes" / "main.mtscene.rules").read_bytes().replace(b"1.000000", b"9.000000")
+    ))
+    bad_scene_asset = make_bad_copy("missing_scene_asset", lambda d: write_checksummed(
+        d / "scenes" / "main.mtscene", "mathot-scene-v1", node_line(1, "Ghost", "assets/ghost.png")
+    ))
+    bad_rules_asset = make_bad_copy("missing_rules_asset", lambda d: write_checksummed(
+        d / "scenes" / "main.mtscene.rules", "mathot-rules-v1", rule_line("assets/ghost.wav")
+    ))
+    bad_case_asset = make_bad_copy("case_asset", lambda d: write_checksummed(
+        d / "scenes" / "main.mtscene", "mathot-scene-v1", node_line(1, "Hero", "assets/HERO.png")
+    ))
+
+    bad_calls = [
+        ("missing_proj", ["--target", "linux", "--project", str(missing_proj_dir), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("no_mtproj", ["--target", "linux", "--project", str(bad_mtproj), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("bad_proj_sum", ["--target", "linux", "--project", str(bad_proj_sum), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("no_main_scene", ["--target", "linux", "--project", str(bad_main_missing), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("bad_scene_sum", ["--target", "linux", "--project", str(bad_scene_sum), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("bad_rules_sum", ["--target", "linux", "--project", str(bad_rules_sum), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("missing_scene_asset", ["--target", "linux", "--project", str(bad_scene_asset), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("missing_rules_asset", ["--target", "linux", "--project", str(bad_rules_asset), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("case_asset", ["--target", "linux", "--project", str(bad_case_asset), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("missing_player", ["--target", "linux", "--project", str(valid_proj), "--player", str(tools_dir / "nope"), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("dir_player", ["--target", "linux", "--project", str(valid_proj), "--player", str(editor_data), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("noexec_player", ["--target", "linux", "--project", str(valid_proj), "--player", str(noexec_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", name]),
+        ("missing_editor_data", ["--target", "linux", "--project", str(valid_proj), "--player", str(lin_player), "--editor-data", str(tools_dir / "no_data"), "--out", str(dist), "--name", name]),
+        ("file_editor_data", ["--target", "linux", "--project", str(valid_proj), "--player", str(lin_player), "--editor-data", str(lin_player), "--out", str(dist), "--name", name]),
+        ("missing_sdl_dll", ["--target", "windows", "--project", str(valid_proj), "--player", str(win_player), "--editor-data", str(editor_data), "--sdl-dll", str(tools_dir / "missing.dll"), "--out", str(dist), "--name", name]),
+        ("empty_name", ["--target", "linux", "--project", str(valid_proj), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", ""]),
+        ("traversal_name", ["--target", "linux", "--project", str(valid_proj), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", "../evil"]),
+        ("slash_name", ["--target", "linux", "--project", str(valid_proj), "--player", str(lin_player), "--editor-data", str(editor_data), "--out", str(dist), "--name", "a/b"]),
+    ]
+    for label, cli in bad_calls:
+        run_expect_fail([sys.executable, str(PACKAGER), *cli], f"package {label}")
+        if snapshot(dist) != dist_before:
+            raise AssertionError(f"Başarısız paketleme önceki çıktıyı bozdu: {label}")
+    if any(p.name.startswith(".") for p in dist.iterdir()):
+        raise AssertionError(f"Geçici dizin temizlenmedi: {list(dist.iterdir())}")
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="mathot_pkg_audit_") as tmp:
+        root = Path(tmp)
+        valid_proj = check_auditor(root)
+        check_packager(root, valid_proj)
+    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1")
+
+
+if __name__ == "__main__":
+    main()

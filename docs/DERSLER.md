@@ -1,5 +1,19 @@
 # Tekrarı önleme
 
+## Paketleme ve varlık denetiminde bozuk girdi ile önceki çıktı koruması · D7.6
+
+[oyun-paketle.py](../scripts/oyun-paketle.py) daha önce proje, sahne ve kural
+sağlama toplamlarını, eksik/harf uyumsuz varlıkları ve çalıştırılabilirlik
+koşulunu doğrulamadan doğrudan hedef klasörde geçici dizin açıyordu;
+[varlik-denetle.py](../scripts/varlik-denetle.py) ise bozuk UTF-8, yanlış
+sağlama toplamı ve geçersiz `--remap` girdilerini sessizce atlayabiliyordu.
+İki betik de bağımsız tek dosya yapısını koruyarak sıkı FNV-1a ve göreli yol
+denetimi ile güncellendi; paketleme yalnız geçerli girdide geçici dizinden
+atomik olarak arşive ve `.sha256` dosyasına taşınıyor. Linux CTest üzerindeki
+[packager_audit.py](../tests/packager_audit.py) (`tools.packager_audit`)
+eksik varlık, harf çakışması, bozuk girdi ve önceki çıktı koruma
+senaryolarını doğrular.
+
 ## Bağımsız oyuncuda pencere öncesi argüman ve yol doğrulaması · D7.5
 
 [player.c](../examples/player.c) daha önce `--smoke-frames` olmadan verilen

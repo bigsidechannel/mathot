@@ -343,6 +343,11 @@ if(MATHOT_FILES)
     find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
     add_test(NAME build.dependency_download COMMAND Python3::Interpreter
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/dependency_download.py" "${CMAKE_COMMAND}")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      add_test(NAME tools.packager_audit COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/packager_audit.py")
+      set_tests_properties(tools.packager_audit PROPERTIES TIMEOUT 30)
+    endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
     add_test(NAME filesystem.package COMMAND Python3::Interpreter
