@@ -670,6 +670,33 @@ bool studio_asset_reg_relocate(StudioAssetRegistry *reg, uint64_t asset_id,
 bool studio_asset_reg_check_reimport(StudioAssetRegistry *reg,
                                      uint64_t asset_id, uint64_t new_hash,
                                      int64_t new_mtime_ns);
+/** @brief Sahne ve sistemler arası varlık bağımlılık özeti. */
+typedef struct {
+  /** @brief Toplam taranan varlık referansı sayısı. */
+  int total_refs;
+  /** @brief Eksik, bozuk veya türü uyumsuz referans sayısı. */
+  int broken_refs;
+  /** @brief Sahne nesnesi sprite referansı sayısı. */
+  int node_refs;
+  /** @brief Animasyon klibi PNG karesi referansı sayısı. */
+  int anim_refs;
+  /** @brief Kural motoru ses dosyası referansı sayısı. */
+  int rule_refs;
+  /** @brief Oyun içi UI görsel bileşeni referansı sayısı. */
+  int ui_refs;
+  /** @brief Kayıt defterinde diskte eksik işaretlenen varlık sayısı. */
+  int missing_assets;
+} StudioAssetDepSummary;
+
+/** @brief Kayıtlı tüm varlıkları tarama öncesi eksik olarak işaretler. */
+void studio_asset_reg_mark_all_missing(StudioAssetRegistry *reg);
+/** @brief Eksik varlıklar içinde tür ve içerik özetine göre tekil eşleşme bulur
+ * (-1 yok/belirsiz). */
+int studio_asset_reg_find_missing_by_hash(const StudioAssetRegistry *reg,
+                                          StudioAssetKind kind,
+                                          uint64_t content_hash);
+/** @brief Kayıt defterindeki eksik işaretli varlık sayısını döndürür. */
+int studio_asset_reg_count_missing(const StudioAssetRegistry *reg);
 bool studio_asset_reg_save(const StudioAssetRegistry *reg,
                            const char *meta_path);
 int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path);

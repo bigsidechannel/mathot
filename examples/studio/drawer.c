@@ -1873,6 +1873,23 @@ void panel_output_log(Studio *s) {
                      show_diag || dhov ? th->text_primary : th->text_secondary,
                      diag_lbl, dr.width - 10.0f);
 
+  float info_x = dr.x + dr.width + 8.0f;
+  if (show_diag && s->edit->diag_count > 0 && !s->app.playing &&
+      dr.x + dr.width + 92.0f <= w - 70.0f) {
+    studio_ui_ui_button(
+        s, studio_ui_area(dr.x + dr.width + 6.0f, y + 4.0f, 82.0f, 22.0f),
+        DIAG_REPAIR_ALL, 0, -1, "Repair All", false, false, BTN_DEFAULT);
+    info_x = dr.x + dr.width + 94.0f;
+  }
+  if (show_diag && info_x + 110.0f <= w - 70.0f) {
+    const StudioAssetDepSummary deps = studio_asset_collect_deps(s);
+    char dep_lbl[64];
+    SDL_snprintf(dep_lbl, sizeof dep_lbl, "Refs:%d  Broken:%d", deps.total_refs,
+                 deps.broken_refs);
+    studio_ui_label(s, info_x, y + 15.0f, 0,
+                    deps.broken_refs > 0 ? th->stop : th->text_muted, dep_lbl,
+                    fmaxf(40.0f, w - 72.0f - info_x));
+  }
   const float body_y = y + 36.0f;
   const float body_h = fmaxf(32.0f, sh - 40.0f);
   if (show_diag) {

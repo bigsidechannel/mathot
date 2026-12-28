@@ -163,6 +163,18 @@ void editor_diagnose_scene(Studio *s) {
   }
   diagnose_rules(s);
   diagnose_anim(s);
+  for (int u = 0; u < s->game_ui.count; ++u) {
+    const StudioUiWidget *w = &s->game_ui.items[u];
+    if (w->kind != STUDIO_UI_IMAGE || !w->text[0])
+      continue;
+    Media *m = studio_find(s, w->text);
+    if (!m || m->broken || m->audio) {
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "UI widget #%u · Missing image: %s",
+                   (unsigned)w->id, w->text);
+      push_diag(s, 0, msg);
+    }
+  }
 }
 
 static void reconcile_selection(Studio *s, uint64_t preferred_id);
@@ -948,6 +960,45 @@ void editor_reset_selected_transform(Studio *s) {
   studio_status(s, "Rotation and scale reset.");
 }
 
+static const char *asset_basename(const char *path) {
+  if (!path)
+    return "";
+  const char *base = path;
+  for (const char *p = path; *p; ++p) {
+    if ((*p == '/' || *p == '\\') && p[1] != '\0')
+      base = p + 1;
+  }
+  return base;
+}
+
+static const Media *pick_repair_media(const Studio *s, const char *broken_path,
+                                      bool want_audio) {
+  const char *base = asset_basename(broken_path);
+  if (base[0]) {
+    for (int i = s->builtin_count; i < s->count; ++i) {
+      const Media *m = &s->media[i];
+      if (!m->broken && m->audio == want_audio &&
+          SDL_strcasecmp(asset_basename(m->path), base) == 0)
+        return m;
+    }
+    for (int i = 0; i < s->builtin_count; ++i) {
+      const Media *m = &s->media[i];
+      if (!m->broken && m->audio == want_audio &&
+          SDL_strcasecmp(asset_basename(m->path), base) == 0)
+        return m;
+    }
+  }
+  for (int i = s->builtin_count; i < s->count; ++i) {
+    if (!s->media[i].broken && s->media[i].audio == want_audio)
+      return &s->media[i];
+  }
+  for (int i = 0; i < s->builtin_count; ++i) {
+    if (!s->media[i].broken && s->media[i].audio == want_audio)
+      return &s->media[i];
+  }
+  return NULL;
+}
+
 void editor_rebind_selected_asset(Studio *s) {
   if (s->app.playing) {
     studio_status(s, "Cannot rebind sprite while playing.");
@@ -956,21 +1007,7 @@ void editor_rebind_selected_asset(Studio *s) {
   MtEditorNode *n = editor_selection(s);
   if (!n)
     return;
-  const Media *pick = NULL;
-  for (int i = s->builtin_count; i < s->count; ++i) {
-    if (!s->media[i].audio && !s->media[i].broken) {
-      pick = &s->media[i];
-      break;
-    }
-  }
-  if (!pick) {
-    for (int i = 0; i < s->builtin_count; ++i) {
-      if (!s->media[i].audio && !s->media[i].broken) {
-        pick = &s->media[i];
-        break;
-      }
-    }
-  }
+  const Media *pick = pick_repair_media(s, n->asset, false);
   if (!pick) {
     studio_status(s, "No valid sprite available to rebind.");
     return;
@@ -981,6 +1018,85 @@ void editor_rebind_selected_asset(Studio *s) {
   char msg[192];
   SDL_snprintf(msg, sizeof(msg), "Sprite rebound: %s", pick->path);
   studio_status(s, msg);
+}
+
+int editor_repair_missing_assets(Studio *s) {
+  if (!s)
+    return 0;
+  if (s->app.playing) {
+    studio_status(s, "Cannot repair assets while playing.");
+    return 0;
+  }
+  int repaired = 0;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->asset[0])
+      continue;
+    Media *m = studio_find(s, n->asset);
+    if (!m || m->broken || m->audio) {
+      const Media *pick = pick_repair_media(s, n->asset, false);
+      if (pick) {
+        SDL_strlcpy(n->asset, pick->path, sizeof n->asset);
+        editor_mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
+        repaired++;
+      }
+    }
+  }
+  for (int c = 0; c < s->anim_bank.count; ++c) {
+    StudioAnimClip *clip = &s->anim_bank.clips[c];
+    for (size_t j = 0; j < clip->count; ++j) {
+      StudioAnimFrameSource *src = &clip->sources[j];
+      if (src->kind != STUDIO_ANIM_SRC_PNG_PATH || !src->data.png.path[0])
+        continue;
+      Media *m = studio_find(s, src->data.png.path);
+      if (!m || m->broken || m->audio || !m->texture.id) {
+        const Media *pick = pick_repair_media(s, src->data.png.path, false);
+        if (pick) {
+          SDL_strlcpy(src->data.png.path, pick->path,
+                      sizeof src->data.png.path);
+          repaired++;
+        }
+      }
+    }
+  }
+  for (int r = 0; r < s->studio_rule_count; ++r) {
+    StudioRule *rule = &s->studio_rules[r];
+    if (rule->effect != SR_ACT_PLAY_AUDIO || !rule->payload[0])
+      continue;
+    Media *m = studio_find(s, rule->payload);
+    if (!m || m->broken || !m->audio) {
+      const Media *pick = pick_repair_media(s, rule->payload, true);
+      if (pick) {
+        SDL_strlcpy(rule->payload, pick->path, sizeof rule->payload);
+        repaired++;
+      }
+    }
+  }
+  for (int u = 0; u < s->game_ui.count; ++u) {
+    StudioUiWidget *w = &s->game_ui.items[u];
+    if (w->kind != STUDIO_UI_IMAGE || !w->text[0])
+      continue;
+    Media *m = studio_find(s, w->text);
+    if (!m || m->broken || m->audio) {
+      const Media *pick = pick_repair_media(s, w->text, false);
+      if (pick) {
+        SDL_strlcpy(w->text, pick->path, sizeof w->text);
+        repaired++;
+      }
+    }
+  }
+  if (repaired > 0) {
+    editor_record(s);
+    editor_diagnose_scene(s);
+    char msg[96];
+    SDL_snprintf(msg, sizeof msg, "Repaired %d broken asset reference(s).",
+                 repaired);
+    studio_status(s, msg);
+  } else {
+    editor_diagnose_scene(s);
+    studio_status(s, "No broken asset references to repair.");
+  }
+  return repaired;
 }
 
 static void prune_multi_sel(Studio *s) {

@@ -1581,3 +1581,12 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   `scripts/scene.mtvm` ve `scripts/game_module.c` değişiklikleri oyun
   sırasında `mt_hotreload_check` ile canlı izlenir, hatalı sözdizimi
   önceki geçerli baytkodu bozmaz.
+
+## Varlık kimliği taşıma ve tek tıkla onarım (D5.1)
+
+- `project.meta` yeniden taramasında taşınan dosyalar benzersiz içerik özetiyle
+  eski `asset_id` kimliğini korur; sahne nesneleri, animasyon kareleri, ses
+  kuralları ve UI görselleri otomatik güncellenir.
+- `Diagnostics` çubuğunda `Refs`/`Broken` bağımlılık özeti ve eksik
+  referansları dosya adı eşleşmesi önceliğiyle onaran `Repair All` düğmesi
+  gösterilir.

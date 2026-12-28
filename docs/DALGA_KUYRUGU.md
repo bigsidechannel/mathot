@@ -41,13 +41,13 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
 | D4.1 | `[x]` | Zengin kodsuz kural motoru: değişkenler, zamanlayıcılar, `MtFsm`, adım adım izleme (#78) | `049fa22` | gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
-| D4.2 | `[x]` | C23 + `script_vm` canlı hot-reload ve AI/pathfinding bileşeni bağlama | (bu commit) | debug 45/45, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
+| D4.2 | `[x]` | C23 + `script_vm` canlı hot-reload ve AI/pathfinding bileşeni bağlama | `423bca8` | debug 45/45, gpu 48/48, night 71/71, ASan/LSan 71/71, gorsel 2/2, teslim OK |
 
 ## Dalga 5 · Profesyonel Editör Üretkenliği ve Tanı
 
 | Paket | Durum | Kapsam | Commit | Kanıt |
 |---|---|---|---|---|
-| D5.1 | `[ ]` | Varlık kimliği, bağımlılık grafiği, eksik varlık tanısı ve tek tıkla onarım | — | — |
+| D5.1 | `[x]` | Varlık kimliği, bağımlılık grafiği, eksik varlık tanısı ve tek tıkla onarım | (bu commit) | gpu 48/48, night 71/71 (0 uyarı), ASan/LSan 71/71, gorsel 2/2, teslim OK |
 | D5.2 | `[ ]` | Canlı Profiler (p50/p95, çizim çağrısı, bellek), hatadan nesneye gitme ve `MtReplayLog` hata tekrarı (#83) | — | — |
 | D5.3 | `[ ]` | Büyük sahne ölçeklenebilirliği: etiket/katman arama ve kilitler (#75) | — | — |
 

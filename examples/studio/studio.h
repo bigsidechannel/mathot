@@ -727,7 +727,9 @@ typedef enum {
   /** @brief Yüklü MtScriptVm programını hemen bir kez çalıştır. */
   SYS_VM_RUN,
   /** @brief Canlı C23 ve .mtvm hot-reload dosya izlemeyi aç/kapat. */
-  SYS_HOT_WATCH
+  SYS_HOT_WATCH,
+  /** @brief Eksik varlık bağlantılarını tek tıkla otomatik onar. */
+  DIAG_REPAIR_ALL
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -1076,6 +1078,15 @@ void studio_runtime_shutdown(Studio *s);
  * @return Varlık ilgili klasör altındaysa true, aksi halde false.
  */
 bool studio_asset_in_folder(const char *asset_path, const char *folder_path);
+/** @brief Sahne, animasyon, kural ve UI içindeki varlık yolunu yeniden bağlar.
+ */
+int studio_relink_asset_path(Studio *s, const char *old_path,
+                             const char *new_path);
+/** @brief project.meta kayıtlarını içerik özetiyle eşitler ve taşınan yolları
+ * yeniden bağlar. */
+int studio_asset_sync_registry(Studio *s);
+/** @brief Sahne, animasyon, kural ve UI varlık bağımlılıklarını özetler. */
+StudioAssetDepSummary studio_asset_collect_deps(const Studio *s);
 void studio_unload(Studio *s);
 int studio_glyph(Uint32 ch);
 Media *studio_find(Studio *s, const char *path);

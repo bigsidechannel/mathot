@@ -255,6 +255,9 @@ void editor_activate(Studio *s, Hit h) {
       studio_status(s, "Advanced preview by one fixed step.");
     }
     break;
+  case DIAG_REPAIR_ALL:
+    (void)editor_repair_missing_assets(s);
+    break;
   case DIAG_JUMP:
     if (i >= 0 && i < s->edit->diag_count) {
       const uint64_t target_id = s->edit->diags[i].node_id;

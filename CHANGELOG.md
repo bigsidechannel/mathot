@@ -2,6 +2,12 @@
 
 ## Yayımlanmamış
 
+- **Kalıcı varlık kimliği taşıma, bağımlılık grafiği ve tek tıkla onarım (Dalga 5 · D5.1):**
+  `project.meta` eşitlemesi taşınan dosyaları içerik özetiyle aynı `asset_id`
+  altında sahne/animasyon/kural/UI genelinde otomatik yeniden bağlar;
+  `Diagnostics` paneline `Refs`/`Broken` özeti ve `Repair All` eklendi.
+  Ayrıca `game_ui.c` `-Wnull-character` uyarısı giderildi ve
+  `cmake/Dependencies.cmake` içine 3 denemeli indirme yeniden denemesi eklendi.
 - **C23 + `MtScriptVm` canlı hot-reload ve AI/yol bulma ajanları (Dalga 4 · D4.2):**
   `.ai` (`mathot-ai-v1`) çoklu ajan bankası (`Chase` A* duvar dolaşma,
   `Patrol` devriye, `Flee` kaçış), `Systems -> AI/Feel` içinde `+ AI`/`AI Mode`,

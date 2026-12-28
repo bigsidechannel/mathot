@@ -713,46 +713,201 @@ void studio_reload_assets(Studio *s) {
   }
   studio_atlases_reload(s);
   studio_refresh_folders(s);
-  if (s->has_project && s->project_dir[0]) {
-    char meta_path[1100];
-    if (SDL_snprintf(meta_path, sizeof(meta_path), "%s/project.meta",
-                     s->project_dir) < (int)sizeof(meta_path)) {
-      if (studio_asset_reg_load(&s->asset_registry, meta_path) < 0)
-        studio_asset_reg_init(&s->asset_registry);
-      bool changed = false;
-      for (int i = s->builtin_count; i < s->count; ++i) {
-        const Media *m = &s->media[i];
-        if (m->broken)
-          continue;
-        char full[1280];
-        if (!full_path(s, m->path, full, sizeof(full)))
-          continue;
-        SDL_PathInfo info;
-        if (!SDL_GetPathInfo(full, &info))
-          continue;
-        size_t fsz = 0;
-        void *buf = SDL_LoadFile(full, &fsz);
-        const uint64_t chash = buf ? studio_pak_hash_bytes(buf, fsz) : 0ULL;
-        SDL_free(buf);
-        const StudioAssetKind kind =
-            m->audio ? STUDIO_ASSET_AUDIO : STUDIO_ASSET_IMAGE;
-        const int existing =
-            studio_asset_reg_find_path(&s->asset_registry, m->path);
-        if (existing < 0) {
-          if (studio_asset_reg_register(&s->asset_registry, m->path, kind,
-                                        chash, info.modify_time) != 0ULL)
-            changed = true;
-        } else if (studio_asset_reg_check_reimport(
-                       &s->asset_registry,
-                       s->asset_registry.items[existing].asset_id, chash,
-                       info.modify_time)) {
-          changed = true;
-        }
-      }
-      if (changed || !SDL_GetPathInfo(meta_path, NULL))
-        (void)studio_asset_reg_save(&s->asset_registry, meta_path);
+  (void)studio_asset_sync_registry(s);
+}
+
+int studio_relink_asset_path(Studio *s, const char *old_path,
+                             const char *new_path) {
+  if (!s || !old_path || !old_path[0] || !new_path || !new_path[0] ||
+      SDL_strcmp(old_path, new_path) == 0)
+    return 0;
+  int relinked = 0;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    MtEditorNode *n = &s->app.scene.nodes[i];
+    if (SDL_strcmp(n->asset, old_path) == 0) {
+      SDL_strlcpy(n->asset, new_path, sizeof n->asset);
+      relinked++;
     }
   }
+  for (int c = 0; c < s->anim_bank.count; ++c) {
+    StudioAnimClip *clip = &s->anim_bank.clips[c];
+    for (size_t j = 0; j < clip->count; ++j) {
+      StudioAnimFrameSource *src = &clip->sources[j];
+      if (src->kind == STUDIO_ANIM_SRC_PNG_PATH &&
+          SDL_strcmp(src->data.png.path, old_path) == 0) {
+        SDL_strlcpy(src->data.png.path, new_path, sizeof src->data.png.path);
+        relinked++;
+      }
+    }
+  }
+  for (int r = 0; r < s->studio_rule_count; ++r) {
+    StudioRule *rule = &s->studio_rules[r];
+    if (rule->effect == SR_ACT_PLAY_AUDIO &&
+        SDL_strcmp(rule->payload, old_path) == 0) {
+      SDL_strlcpy(rule->payload, new_path, sizeof rule->payload);
+      relinked++;
+    }
+  }
+  for (int u = 0; u < s->game_ui.count; ++u) {
+    StudioUiWidget *w = &s->game_ui.items[u];
+    if (w->kind == STUDIO_UI_IMAGE && SDL_strcmp(w->text, old_path) == 0) {
+      SDL_strlcpy(w->text, new_path, sizeof w->text);
+      relinked++;
+    }
+  }
+  return relinked;
+}
+
+StudioAssetDepSummary studio_asset_collect_deps(const Studio *s) {
+  StudioAssetDepSummary sum = {0};
+  if (!s)
+    return sum;
+  Studio *ms = (Studio *)s;
+  for (size_t i = 0; i < s->app.scene.count; ++i) {
+    const MtEditorNode *n = &s->app.scene.nodes[i];
+    if (!n->asset[0])
+      continue;
+    sum.total_refs++;
+    sum.node_refs++;
+    const Media *m = studio_find(ms, n->asset);
+    if (!m || m->broken || m->audio)
+      sum.broken_refs++;
+  }
+  for (int c = 0; c < s->anim_bank.count; ++c) {
+    const StudioAnimClip *clip = &s->anim_bank.clips[c];
+    for (size_t j = 0; j < clip->count; ++j) {
+      const StudioAnimFrameSource *src = &clip->sources[j];
+      if (src->kind != STUDIO_ANIM_SRC_PNG_PATH || !src->data.png.path[0])
+        continue;
+      sum.total_refs++;
+      sum.anim_refs++;
+      const Media *m = studio_find(ms, src->data.png.path);
+      if (!m || m->broken || m->audio)
+        sum.broken_refs++;
+    }
+  }
+  for (int r = 0; r < s->studio_rule_count; ++r) {
+    const StudioRule *rule = &s->studio_rules[r];
+    if (rule->effect != SR_ACT_PLAY_AUDIO || !rule->payload[0])
+      continue;
+    sum.total_refs++;
+    sum.rule_refs++;
+    const Media *m = studio_find(ms, rule->payload);
+    if (!m || m->broken || !m->audio)
+      sum.broken_refs++;
+  }
+  for (int u = 0; u < s->game_ui.count; ++u) {
+    const StudioUiWidget *w = &s->game_ui.items[u];
+    if (w->kind != STUDIO_UI_IMAGE || !w->text[0])
+      continue;
+    sum.total_refs++;
+    sum.ui_refs++;
+    const Media *m = studio_find(ms, w->text);
+    if (!m || m->broken || m->audio)
+      sum.broken_refs++;
+  }
+  sum.missing_assets = studio_asset_reg_count_missing(&s->asset_registry);
+  return sum;
+}
+
+int studio_asset_sync_registry(Studio *s) {
+  if (!s || !s->has_project || !s->project_dir[0])
+    return 0;
+  char meta_path[1100];
+  if (SDL_snprintf(meta_path, sizeof(meta_path), "%s/project.meta",
+                   s->project_dir) >= (int)sizeof(meta_path))
+    return 0;
+  if (studio_asset_reg_load(&s->asset_registry, meta_path) < 0)
+    studio_asset_reg_init(&s->asset_registry);
+  studio_asset_reg_mark_all_missing(&s->asset_registry);
+
+  const int proj_n =
+      s->count > s->builtin_count ? s->count - s->builtin_count : 0;
+  typedef struct {
+    int media_idx;
+    StudioAssetKind kind;
+    uint64_t hash;
+    int64_t mtime_ns;
+    bool valid;
+    bool matched;
+  } SyncItem;
+  SyncItem *items =
+      proj_n > 0 ? SDL_calloc((size_t)proj_n, sizeof *items) : NULL;
+  if (proj_n > 0 && !items)
+    return 0;
+
+  bool changed = false;
+  int relinked = 0;
+  for (int k = 0; k < proj_n; ++k) {
+    const int mi = s->builtin_count + k;
+    const Media *m = &s->media[mi];
+    if (m->broken)
+      continue;
+    char full[1280];
+    if (!full_path(s, m->path, full, sizeof(full)))
+      continue;
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(full, &info))
+      continue;
+    size_t fsz = 0;
+    void *buf = SDL_LoadFile(full, &fsz);
+    const uint64_t chash = buf ? studio_pak_hash_bytes(buf, fsz) : 0ULL;
+    SDL_free(buf);
+    items[k] = (SyncItem){
+        .media_idx = mi,
+        .kind = m->audio ? STUDIO_ASSET_AUDIO : STUDIO_ASSET_IMAGE,
+        .hash = chash,
+        .mtime_ns = info.modify_time,
+        .valid = true,
+        .matched = false,
+    };
+  }
+
+  /* Geçiş 1: mevcut yol eşleşmelerini koru ve yeniden içe aktarmayı denetle. */
+  for (int k = 0; k < proj_n; ++k) {
+    if (!items[k].valid)
+      continue;
+    const Media *m = &s->media[items[k].media_idx];
+    const int existing =
+        studio_asset_reg_find_path(&s->asset_registry, m->path);
+    if (existing >= 0) {
+      StudioAssetRecord *rec = &s->asset_registry.items[existing];
+      rec->missing = false;
+      items[k].matched = true;
+      if (studio_asset_reg_check_reimport(&s->asset_registry, rec->asset_id,
+                                          items[k].hash, items[k].mtime_ns))
+        changed = true;
+    }
+  }
+
+  /* Geçiş 2: yeni yollarda içerik özetiyle taşınan varlık kimliğini koru. */
+  for (int k = 0; k < proj_n; ++k) {
+    if (!items[k].valid || items[k].matched)
+      continue;
+    const Media *m = &s->media[items[k].media_idx];
+    const int reloc = studio_asset_reg_find_missing_by_hash(
+        &s->asset_registry, items[k].kind, items[k].hash);
+    if (reloc >= 0) {
+      char old_path[192];
+      SDL_strlcpy(old_path, s->asset_registry.items[reloc].rel_path,
+                  sizeof old_path);
+      const uint64_t aid = s->asset_registry.items[reloc].asset_id;
+      if (studio_asset_reg_relocate(&s->asset_registry, aid, m->path)) {
+        s->asset_registry.items[reloc].mtime_ns = items[k].mtime_ns;
+        changed = true;
+        relinked += studio_relink_asset_path(s, old_path, m->path);
+      }
+    } else if (studio_asset_reg_register(&s->asset_registry, m->path,
+                                         items[k].kind, items[k].hash,
+                                         items[k].mtime_ns) != 0ULL) {
+      changed = true;
+    }
+  }
+
+  SDL_free(items);
+  if (changed || !SDL_GetPathInfo(meta_path, NULL))
+    (void)studio_asset_reg_save(&s->asset_registry, meta_path);
+  return relinked;
 }
 
 bool studio_load(Studio *s) {

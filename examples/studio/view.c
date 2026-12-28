@@ -663,6 +663,8 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Advance one fixed step  ·  .";
   case DIAG_JUMP:
     return "Jump to and select object";
+  case DIAG_REPAIR_ALL:
+    return "Auto-repair missing sprite, animation, audio, and UI references";
   case ANIM_ADD_PNG:
     return "Add selected PNG to object clip";
   case ANIM_BIND_PNG:

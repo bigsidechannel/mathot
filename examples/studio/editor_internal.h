@@ -54,6 +54,7 @@ void editor_toggle_selected_visible(Studio *s);
 void editor_rotate_selected_step(Studio *s, float deg);
 void editor_reset_selected_transform(Studio *s);
 void editor_rebind_selected_asset(Studio *s);
+int editor_repair_missing_assets(Studio *s);
 bool editor_node_is_descendant_of(const MtEditorScene *sc, uint64_t node_id,
                                   uint64_t ancestor_id);
 bool editor_node_has_selected_ancestor(const Studio *s, uint64_t node_id);

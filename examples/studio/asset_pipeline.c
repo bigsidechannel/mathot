@@ -103,6 +103,41 @@ bool studio_asset_reg_check_reimport(StudioAssetRegistry *reg,
   return changed;
 }
 
+void studio_asset_reg_mark_all_missing(StudioAssetRegistry *reg) {
+  if (!reg)
+    return;
+  for (int i = 0; i < reg->count; ++i)
+    reg->items[i].missing = true;
+}
+
+int studio_asset_reg_find_missing_by_hash(const StudioAssetRegistry *reg,
+                                          StudioAssetKind kind,
+                                          uint64_t content_hash) {
+  if (!reg || content_hash == 0ULL)
+    return -1;
+  int found = -1;
+  for (int i = 0; i < reg->count; ++i) {
+    const StudioAssetRecord *r = &reg->items[i];
+    if (!r->missing || r->kind != kind || r->content_hash != content_hash)
+      continue;
+    if (found >= 0)
+      return -1; /* Belirsiz çoklu eşleşmeyi yeniden bağlama. */
+    found = i;
+  }
+  return found;
+}
+
+int studio_asset_reg_count_missing(const StudioAssetRegistry *reg) {
+  if (!reg)
+    return 0;
+  int n = 0;
+  for (int i = 0; i < reg->count; ++i) {
+    if (reg->items[i].missing)
+      ++n;
+  }
+  return n;
+}
+
 bool studio_asset_reg_save(const StudioAssetRegistry *reg,
                            const char *meta_path) {
   if (!reg || !meta_path || !meta_path[0])

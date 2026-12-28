@@ -3057,6 +3057,144 @@ static bool check_script_vm_ai_d42(void) {
   return ok;
 }
 
+static bool check_asset_deps_repair_d51(void) {
+  const char *proj = "mathot_d51_tmp_proj";
+  const char *assets = "mathot_d51_tmp_proj/assets";
+  const char *sub = "mathot_d51_tmp_proj/assets/sub";
+  const char *hero_old = "mathot_d51_tmp_proj/assets/hero_old.png";
+  const char *hero_moved = "mathot_d51_tmp_proj/assets/sub/hero_moved.png";
+  const char *jump_wav = "mathot_d51_tmp_proj/assets/jump.wav";
+  rm_tmp_dir(proj);
+  bool ok = SDL_CreateDirectory(proj) && SDL_CreateDirectory(assets) &&
+            SDL_CreateDirectory(sub) &&
+            write_text_file(hero_old, "UNIQUE_HERO_PNG_BYTES_D51") &&
+            write_text_file(jump_wav, "UNIQUE_JUMP_WAV_BYTES_D51");
+
+  Studio *s = calloc(1, sizeof *s);
+  if (!s) {
+    rm_tmp_dir(proj);
+    return false;
+  }
+  ok = ok && studio_edit_init(s);
+  mt_editor_scene_init(&s->app.scene);
+  ok = ok && mt_editor_history_create(16, &s->app.history) == MT_SUCCESS;
+  SDL_strlcpy(s->project_dir, proj, sizeof s->project_dir);
+  s->has_project = true;
+
+  /* Sentetik medya girişleri (sahte texture.id serbest bırakılmaz). */
+  s->builtin_count = 1;
+  s->count = 3;
+  SDL_strlcpy(s->media[0].path, "sprites/builtin.png", sizeof s->media[0].path);
+  SDL_strlcpy(s->media[0].name, "builtin", sizeof s->media[0].name);
+  s->media[0].texture.id = 10U;
+  SDL_strlcpy(s->media[1].path, "assets/hero_old.png", sizeof s->media[1].path);
+  SDL_strlcpy(s->media[1].name, "hero_old", sizeof s->media[1].name);
+  s->media[1].texture.id = 11U;
+  SDL_strlcpy(s->media[2].path, "assets/jump.wav", sizeof s->media[2].path);
+  SDL_strlcpy(s->media[2].name, "jump", sizeof s->media[2].name);
+  s->media[2].audio = true;
+
+  (void)studio_asset_sync_registry(s);
+  const int reg_idx =
+      studio_asset_reg_find_path(&s->asset_registry, "assets/hero_old.png");
+  ok = ok && reg_idx >= 0;
+  const uint64_t id_before =
+      reg_idx >= 0 ? s->asset_registry.items[reg_idx].asset_id : 0ULL;
+  ok = ok && id_before != 0ULL;
+
+  const MtEditorNode hero = {.id = 1,
+                             .name = "Hero",
+                             .asset = "assets/hero_old.png",
+                             .visible = true,
+                             .transform = {.scale = {1.0f, 1.0f}}};
+  ok = ok && mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS;
+  StudioAnimClip *clip = studio_anim_bank_get_or_add(&s->anim_bank, 1U);
+  ok = ok && clip &&
+       studio_anim_clip_add_png(clip, "assets/hero_old.png", 100000000ULL);
+  s->studio_rule_count = 1;
+  s->studio_rules[0] = (StudioRule){
+      .trigger = SR_TRIG_INPUT, .effect = SR_ACT_PLAY_AUDIO, .source_id = 1};
+  SDL_strlcpy(s->studio_rules[0].payload, "assets/jump.wav",
+              sizeof s->studio_rules[0].payload);
+  StudioUiWidget img = {.id = 1,
+                        .kind = STUDIO_UI_IMAGE,
+                        .visible = true,
+                        .w = 32.0f,
+                        .h = 32.0f};
+  SDL_strlcpy(img.text, "assets/hero_old.png", sizeof img.text);
+  ok = ok && studio_game_ui_add(&s->game_ui, img) != 0U;
+
+  /* 1. İçerik özetiyle taşıma: kimlik korunur ve 3 referans yeniden bağlanır.
+   */
+  ok = ok && SDL_RenamePath(hero_old, hero_moved);
+  SDL_strlcpy(s->media[1].path, "assets/sub/hero_moved.png",
+              sizeof s->media[1].path);
+  SDL_strlcpy(s->media[1].name, "hero_moved", sizeof s->media[1].name);
+  const int relinked = studio_asset_sync_registry(s);
+  const int after_idx = studio_asset_reg_find_id(&s->asset_registry, id_before);
+  StudioAssetDepSummary deps_ok = studio_asset_collect_deps(s);
+  ok = ok && relinked == 3 && after_idx >= 0 &&
+       SDL_strcmp(s->asset_registry.items[after_idx].rel_path,
+                  "assets/sub/hero_moved.png") == 0 &&
+       s->asset_registry.count == 2 &&
+       SDL_strcmp(s->app.scene.nodes[0].asset, "assets/sub/hero_moved.png") ==
+           0 &&
+       SDL_strcmp(s->anim_bank.clips[0].sources[0].data.png.path,
+                  "assets/sub/hero_moved.png") == 0 &&
+       SDL_strcmp(s->game_ui.items[0].text, "assets/sub/hero_moved.png") == 0 &&
+       deps_ok.total_refs == 4 && deps_ok.broken_refs == 0;
+
+  /* 2. Dört kırık referans oluştur ve tek tıkla onar (basename eşleşmesi
+   * dahil). */
+  SDL_strlcpy(s->app.scene.nodes[0].asset, "assets/old_folder/hero_moved.png",
+              sizeof s->app.scene.nodes[0].asset);
+  SDL_strlcpy(s->anim_bank.clips[0].sources[0].data.png.path,
+              "assets/nonexistent_anim.png",
+              sizeof s->anim_bank.clips[0].sources[0].data.png.path);
+  SDL_strlcpy(s->game_ui.items[0].text, "assets/nonexistent_ui.png",
+              sizeof s->game_ui.items[0].text);
+  SDL_strlcpy(s->studio_rules[0].payload, "assets/missing_sfx.wav",
+              sizeof s->studio_rules[0].payload);
+  StudioAssetDepSummary deps_bad = studio_asset_collect_deps(s);
+  editor_diagnose_scene(s);
+  ok = ok && deps_bad.broken_refs == 4 && s->edit->diag_count >= 4;
+
+  const int repaired = editor_repair_missing_assets(s);
+  StudioAssetDepSummary deps_fixed = studio_asset_collect_deps(s);
+  ok = ok && repaired == 4 &&
+       SDL_strcmp(s->app.scene.nodes[0].asset, "assets/sub/hero_moved.png") ==
+           0 &&
+       SDL_strcmp(s->studio_rules[0].payload, "assets/jump.wav") == 0 &&
+       deps_fixed.broken_refs == 0 && s->edit->diag_count == 0;
+
+  if (!ok) {
+    fprintf(stderr,
+            "D51 FAIL relink=%d rep=%d b0=%d d0=%d b1=%d d1=%d node=%s\n",
+            relinked, repaired, deps_bad.broken_refs, s->edit->diag_count,
+            deps_fixed.broken_refs, s->edit->diag_count,
+            s->app.scene.count > 0 ? s->app.scene.nodes[0].asset : "");
+  }
+
+  s->count = 0;
+  s->builtin_count = 0;
+  studio_anim_bank_free(&s->anim_bank);
+  mt_editor_history_destroy(s->app.history);
+  s->app.history = NULL;
+  mt_editor_scene_free(&s->app.scene);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  rm_tmp_dir(proj);
+  if (ok)
+    puts("STUDIO_ASSET_REPAIR_D51_OK id_preserved=1 auto_relink=3 dep_graph=1 "
+         "repair_all=4 basename_match=1");
+  return ok;
+}
+
 static bool check_rules_vars_fsm_breakpoints_d41(void) {
   Studio *off = calloc(1, sizeof *off);
   Studio *on = calloc(1, sizeof *on);
@@ -3146,7 +3284,8 @@ bool studio_foundation_test(void) {
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
          check_audio_mixer_studio_d32() && check_ui_i18n_remap_d33() &&
-         check_rules_vars_fsm_breakpoints_d41() && check_script_vm_ai_d42();
+         check_rules_vars_fsm_breakpoints_d41() && check_script_vm_ai_d42() &&
+         check_asset_deps_repair_d51();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);
