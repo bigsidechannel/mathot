@@ -39,7 +39,10 @@ static float inspector_card_height(const Studio *s, int card,
                                              sc->nodes[s->app.selected].id)
             : NULL;
     const bool has_col = col && col->shape != STUDIO_COLLIDER_NONE;
+    const bool wrap_shape = s->layout.inspector.width < 236.0f;
     float h = hdr + 6.0f + 24.0f + 6.0f; /* Shape row */
+    if (wrap_shape)
+      h += 29.0f;
     if (has_col) {
       h += 29.0f; /* Body row */
       h += 29.0f; /* Trigger + Layer + Mask row */
@@ -599,8 +602,33 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
       const float ix = x + 8.0f;
       const float iw = w - 16.0f;
       float py = cur_y + 30.0f;
-      /* Satır 1: Shape (None / Box / Circle / Poly) */
-      if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+      /* Satır 1: Shape (None / Box / Circle / Poly; dar panelde 2x2) */
+      const bool wrap_shape = s->layout.inspector.width < 236.0f;
+      if (wrap_shape) {
+        const float half_w = floorf((iw - 4.0f) * 0.5f);
+        const float right_w = iw - 4.0f - half_w;
+        if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+          studio_ui_ui_button(s, studio_ui_area(ix, py, half_w, 24.0f),
+                              PHYSICS_SHAPE, STUDIO_COLLIDER_NONE, -1, "None",
+                              shape == STUDIO_COLLIDER_NONE, s->app.playing,
+                              BTN_DEFAULT);
+          studio_ui_ui_button(
+              s, studio_ui_area(ix + half_w + 4.0f, py, right_w, 24.0f),
+              PHYSICS_SHAPE, STUDIO_COLLIDER_BOX, -1, "Box",
+              shape == STUDIO_COLLIDER_BOX, s->app.playing, BTN_DEFAULT);
+        }
+        py += 29.0f;
+        if (insp_fits(py, 24.0f, content_top, content_bottom)) {
+          studio_ui_ui_button(s, studio_ui_area(ix, py, half_w, 24.0f),
+                              PHYSICS_SHAPE, STUDIO_COLLIDER_CIRCLE, -1,
+                              "Circle", shape == STUDIO_COLLIDER_CIRCLE,
+                              s->app.playing, BTN_DEFAULT);
+          studio_ui_ui_button(
+              s, studio_ui_area(ix + half_w + 4.0f, py, right_w, 24.0f),
+              PHYSICS_SHAPE, STUDIO_COLLIDER_POLYGON, -1, "Poly",
+              shape == STUDIO_COLLIDER_POLYGON, s->app.playing, BTN_DEFAULT);
+        }
+      } else if (insp_fits(py, 24.0f, content_top, content_bottom)) {
         const float b1 = floorf((iw - 12.0f) * 0.24f);
         const float b2 = floorf((iw - 12.0f) * 0.21f);
         const float b3 = floorf((iw - 12.0f) * 0.30f);
