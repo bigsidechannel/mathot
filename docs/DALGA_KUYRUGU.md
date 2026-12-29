@@ -102,6 +102,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D8.1 2D fizik kabul ölçütleri C23 API ve testleriyle kanıtlandı: `06.04` (`tests/physics2.c` içinde `MtInput`+`MtStepper2` ile 30/60/120 Hz ve düzensiz kare aralıklarında bit düzeyinde eşitlik), `06.05` (geriye uyumlu `mt_raycast_aabb2_filtered` API'si, `tests/adv2d.c` katman/maske/eşit uzaklık/sentinel testleri) ve `06.08` (`tests/physics2_ext.c` ileri/geri çoklu bölge `ENTER`/`STAY`/`EXIT` sırası, katman geçişi, üç kare hızı eşliği ve geçersiz girdi testleri); atlas ölçütleri güncellendi.
 - [x] D8.2 `5e88281` üzerinde Colab GCC 13.3.0 ile `tests/physics2.c` Debug, Release, ASan ve UBSan koşuları geçti. 06.06 için yön değiştiren yatay platformda 30 adım boyunca sürtünmeli ve sürtünmesiz gövdeler karşılaştırıldı. 06.07 için eşit kütleli iki gövdenin konum ve hızları yeniden başlatmadan sonra 120 adımın her birinde eşleşti.
 
+- [?] D8.3 01.08 uzun oturumda tutamaç havuzu ve arena kullanımı, hatalı sayaçların reddi.
+
 ## BLOCKED_HUMAN
 
 Otomatik testlerle kapatılamayan, gerçek insan katılımcı veya fiziksel

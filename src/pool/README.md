@@ -15,3 +15,16 @@ doğrusal bellek arenası (`MtArena`) sağlar.
 
 - Birim testleri [tests/pool.c](../../tests/pool.c) içinde `pool.pool` olarak
   koşar.
+
+## Uzun oturum ölçümü
+
+`tests/pool.c` 60 Hz'de bir saatlik yükü 216.000 kareyle simüle eder.
+64 yuvanın sekizi kalıcıdır. Her karede 1–24 geçici nesne oluşturulur.
+Her 1.024 karede tüm yuvalar doldurulur ve bir fazla tahsis denenir.
+Her geçici nesne 16 bayt kullanır. Ölçüm, canlı yuva sayısı ile arena
+konumunu izler. Süreç belleğini veya kare süresini ölçmez.
+
+Kuşak sıfırı geçersizdir. Aynı yuvanın 65.535 kez iadesinden sonra
+16 bitlik kuşak tekrar edebilir. Eski tutamaçları süresiz saklama.
+Sayaçlar tutarsızsa veya sıradaki boş yuva geçersizse tahsis reddedilir.
+Arena konumu kapasiteyi aştığında yeni dilim verilmez.

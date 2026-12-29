@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- Tutamaç havuzu hatalı sayaç ve boş yuva indislerini, arena kapasiteyi
+  aşan konumu reddeder. 216.000 karelik kullanım ölçümü eklendi.
+
 - D8.2 kapsamında yatay platform sürtünmesi için
   `mt_body2_resolve_platform` ve eşit kütleli iki gövdenin mesafe bağı için
   `mt_body2_constrain_distance` eklendi. Mevcut gövde yapısı ve çağrılar

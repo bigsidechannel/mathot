@@ -1054,3 +1054,8 @@ regresyon kontrolünü ekle.
   tetikleyici kabulünde `MtInput`+`MtStepper2` adımları tekil sabit
   adımlarla yürütülerek ara `ENTER`/`EXIT` geçişlerinin atlanmaması
   sağlanır (`tests/physics2.c`, `tests/physics2_ext.c`).
+- D8.3 · Havuz sayacı bozuksa boş yığından indis okumadan önce
+  kapasiteyi ve boş + canlı yuva toplamını denetle. İndisi doğrulamadan
+  sayacı azaltma. Arena konumunu işaretçi oluşturmadan önce sınırla.
+  `tests/pool.c` bozuk sayaç, geçersiz indis ve uzun süreli kullanımdan
+  sonra tüm yuvaların geri alınmasını denetler.
