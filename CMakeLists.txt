@@ -380,6 +380,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.studio_delivery_scenes COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_delivery_scenes.py")
       set_tests_properties(tools.studio_delivery_scenes PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.studio_anim_recovery COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_anim_recovery.py")
+      set_tests_properties(tools.studio_anim_recovery PROPERTIES TIMEOUT 30)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
