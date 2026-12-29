@@ -26,9 +26,9 @@ id	alan	durum	tarih	kaynak	kabul
 03.04	Çarpışma ve prefab	done	2026-12-22	#136	Örneği sıfırla veya bağlantısını ayır
 03.05	Çarpışma ve prefab	done	2026-12-28	#164	Geçiş hedefinin silinmesini engelle
 03.06	Çarpışma ve prefab	done	2026-12-21	#104	İkinci sahneyi oluştur ve aç
-03.07	Çarpışma ve prefab	unknown	-	plan	Poligon köşesini sürükle ve tek adımda geri al
-03.08	Çarpışma ve prefab	unknown	-	plan	Katman maskesini iki oynatıcıda karşılaştır
-03.09	Çarpışma ve prefab	unknown	-	plan	Yerel değişiklikleri yeniden aktarımda koru
+03.07	Çarpışma ve prefab	done	2026-12-30	D8.8	Poligon köşesini sürükle ve tek adımda geri al
+03.08	Çarpışma ve prefab	done	2026-12-30	D8.9	Katman maskesini iki oynatıcıda karşılaştır
+03.09	Çarpışma ve prefab	done	2026-12-30	D8.10	Yerel değişiklikleri yeniden aktarımda koru
 04.01	2D çizim	done	2026-12-28	D1.1	Çizim hedeflerini ve karışım kiplerini sına
 04.02	2D çizim	done	2026-12-28	D1.2	Işık haritası ve işlem sonrası efektleri çiz
 04.03	2D çizim	done	2026-12-28	D1.3	Atlas dilimlerini GPU üzerinde çiz

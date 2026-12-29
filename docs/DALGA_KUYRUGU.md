@@ -108,6 +108,9 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D8.5 01.10 · Colab Linux Debug `d3c8cee` üzerinde 1.0.0 ile güncel paket 19 sonuçta eşleşti. Özgün günlük testi ve 47 tüketici geçti. `419f80b` üzerinde eksik geçmiş, yanlış hata kodu ve çift boş çıktı reddedildi.
 - [x] D8.6 02.10 · `54316be` Colab Linux Xvfb llvmpipe: `editor.keyboard` (4,83 sn) ve `studyo-klavye.py` geçti (`keyboard_ok focus=26 align=2 undo=2 redo=1 branch=1 reopen=2`). `build-debug` 76/76 geçti.
 - [x] D8.7 02.11 · `54316be` Colab Linux Xvfb llvmpipe: `1360x824` ve `960x660` pencerelerinde aynı 26 adımlı odak sırası doğrulandı; `studyo-{agac,coklu,hizala,ergonomi}.py` geçti.
+- [x] D8.8 03.07 · `b5afbd5` Colab Linux Xvfb llvmpipe: dışbükey poligon collider (`STUDIO_COLLIDER_POLYGON`), köşe sürükleme, içbükey/eksik `poly|` reddi, `Escape` iptali ve tek adım Ctrl+Z/Ctrl+Y geri alma doğrulandı (`STUDIO_PHYSICS_OK ... poly_sat=1`, `editor.collider_prefab` 9,73 sn, dar `<236 px` Inspector 2×2 sarma).
+- [x] D8.9 03.08 · `b5afbd5` Colab Linux Xvfb llvmpipe: `mathot-editor`, `mathot-player --project` ve `mathot-player --pak` 90 sabit karede poligon/kutu/daire/tetikleyici ve asimetrik katman-maske durumunda bayt bayt eşleşti (`editor.collider_prefab` 9,73 sn, `PLAYER_EDITOR_SYMS=0`).
+- [x] D8.10 03.09 · `b5afbd5` Colab Linux Xvfb llvmpipe: yeniden aktarılan `mathot-prefab-v1` kaynağında yerel ad/ölçek/dönüş/poligon değişiklikleri korundu, `PREFAB_SYNC` tek adımda geri alınıp yinelendi, `mathot-prefab-v2` reddedildi; `studyo-{prefab,prefab-ui,gizmo,ayirici,klavye}.py` 5/5, `build-debug` 76/76 ve `build-asan` 76/76 geçti.
 
 ## BLOCKED_HUMAN
 

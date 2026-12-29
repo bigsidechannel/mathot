@@ -6,18 +6,23 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-30 Aralık 2026 · [D8.6–D8.7](DALGA_KUYRUGU.md) `54316be` üzerinde Colab
-Linux Xvfb llvmpipe ile doğrulandı: `editor.keyboard` (4,83 sn),
-`editor.studio_scale`, `editor.invalid_test_args` ve `player.invalid_args`
-4/4 geçti. [`studyo-klavye.py`](../scripts/studyo-klavye.py)
-`keyboard_ok focus=26 align=2 undo=2 redo=1 branch=1 reopen=2`,
-`studyo-{agac,coklu,hizala,ergonomi}.py` 4/4 ve `build-debug` CPU CTest
-**76/76** (250,23 sn) geçti. Yalnız `examples/editor.c` satır 394–398
-`clang-format-18` biçim uyarısı verdi (sonraki pakette düzeltilecek).
-[Hedef haritasında](atlas/README.md) 82/117 ölçüt tamamlandı (%70,1;
-Sahne düzenleme 11/11). Sıradaki iş D8.8–D8.10 (`03.07`–`03.09`):
-poligon collider köşe sürükleme/geri alma, katman-maske eşliği ve
-prefab yeniden aktarımda yerel değişikliklerin korunması.
+30 Aralık 2026 · [D8.8–D8.10](DALGA_KUYRUGU.md) `b5afbd5` üzerinde Colab
+Linux Xvfb llvmpipe ile doğrulandı: dışbükey poligon collider (`Poly`,
+en çok 8 köşe), köşe sürükleme/içbükey reddi/`Escape` iptali/tek adım
+geri alma, dar (`<236 px`) Inspector 2×2 sarma, birleşik sahne+sistem
+geri alma eşzamanlaması ve `mathot-player --state-out` eklendi.
+`clang-format-18` (13 dosya) 0 hata, `build-gpu` 0 uyarı,
+`PLAYER_EDITOR_SYMS=0`, `--test-foundation` (`STUDIO_PHYSICS_OK ...
+poly_sat=1`, `STUDIO_PREFAB_MULTISCENE_OK`), hedefli CTest **5/5**
+(`editor.collider_prefab` 9,73 sn, editör == `--project` == `--pak` bayt
+bayt eşlik, `editor.keyboard` 5,48 sn),
+`studyo-{prefab,prefab-ui,gizmo,ayirici,klavye}.py` **5/5**,
+`build-debug` CPU CTest **76/76** (261,94 sn) ve `build-asan`
+ASan+UBSan+LSan **76/76** (258,98 sn) geçti.
+[Hedef haritasında](atlas/README.md) 85/117 ölçüt tamamlandı (%72,6;
+Çekirdek 10/10, Sahne düzenleme 11/11, Çarpışma ve prefab 9/9).
+D8.6–D8.7 (`02.10`–`02.11`) `54316be` üzerinde kapanmıştı.
+Sıradaki otomatik adaylar: Alan 04 (`04.08`–`04.10`, 2D çizim).
 
 D8.5 Colab Linux Debug `d3c8cee` üzerinde [1.0.0 hata kodu
 karşılaştırması](API.md) 19 sonuçta eşleşti. Özgün günlük testi ve 47

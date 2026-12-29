@@ -1631,3 +1631,20 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - `Systems -> Debug` sayfasında `+ Layer`, `Layer>` ve `Tag` düğmeleri
   sunulur; gizli katmanlar ve görüş alanı dışındaki nesneler çizim
   döngüsünde elenir.
+
+## Poligon collider, katman/maske eşliği ve prefab yeniden aktarımı (D8.8–D8.10)
+
+- `Inspector -> Physics` kartındaki `Shape` satırı `None`, `Box`, `Circle`
+  ve `Poly` (`STUDIO_COLLIDER_POLYGON`, en çok 8 köşe) seçeneklerini sunar;
+  sağ panel `< 236 px` olduğunda şekil satırı kırpmasız 2×2 ızgaraya sarılır.
+- Tuvaldeki poligon köşeleri sürüklenirken dışbükeylik (`studio_polygon_is_convex`)
+  korunur; içbükey adaylar ve eksik/bozuk `poly|` veya `poly=` satırları
+  mevcut veriyi bozmadan reddedilir. `Escape` etkin sürüklemeyi iptal eder;
+  bırakılan değişiklik tek adımda `Ctrl+Z` / `Ctrl+Y` ile geri alınıp yinelenir.
+- `PREFAB_SYNC` ve alan düzenlemeleri sahne geçmişiyle sistem geçmişini
+  (`studio_sys_hist_matches_undo`/`redo`) eşzamanlı tutar; yerel ad, konum,
+  ölçek, dönüş ve fizik değişiklikleri yeniden aktarımda korunur.
+- `mathot-player --project <proje> --smoke-frames N --state-out <dosya>`
+  (veya `--pak <game.pak>`) çalışma anı düğüm ve fizik durumunu yazar.
+  `scripts/studyo-carpisma-prefab.py` (`editor.collider_prefab`) editör,
+  `--project` ve `--pak` çıktılarını bayt bayt karşılaştırır.

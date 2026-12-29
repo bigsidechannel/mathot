@@ -2,6 +2,16 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.8–D8.10 kapsamında [dışbükey poligon collider](examples/studio/README.md)
+  (`STUDIO_COLLIDER_POLYGON`, en çok 8 köşe), tuvalde köşe sürükleme,
+  içbükey/eksik `poly|` reddi, `Escape` iptali ve tek adım Ctrl+Z/Ctrl+Y
+  geri alma eklendi (`b5afbd5`). Dar Inspector (`<236 px`) şekil satırı
+  2×2 ızgaraya sarılır; `PREFAB_SYNC` ve alan düzenlemelerinde sahne ve
+  sistem geri alma geçmişi eşzamanlı tutulur; `mathot-player --state-out`
+  ile editör, `--project` ve `--pak` çalışma anı durumları bayt bayt
+  karşılaştırılır (`scripts/studyo-carpisma-prefab.py`). Eklenen stüdyo ve
+  oyuncu davranışları 1.44.0 adayı kapsamındadır.
+
 - Editörde Tab, Shift+Tab ve ok tuşları artık sahne ağacındaki sıralamayı,
   kapalı dalları ve arama sonuçlarını izler. Ctrl+↑ ve Ctrl+↓ ile grup
   seçip klavyeden hizalamak ve tek adımda geri almak mümkündür.
