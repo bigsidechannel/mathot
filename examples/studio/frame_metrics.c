@@ -411,7 +411,9 @@ bool studio_run_frame_perf(Studio *s, bool (*draw_editor)(Studio *),
 uint64_t studio_count_live_textures(const Studio *s) {
   if (!s)
     return 0;
-  uint64_t total = s->valley.id ? 1 : 0;
+  uint64_t total = (s->valley.id ? 1U : 0U) +
+                   (s->light_radial_tex.id ? 1U : 0U) +
+                   (s->lightmap_rt.id ? 1U : 0U);
   for (int i = 0; i < ICONS; ++i)
     if (s->icons[i].id)
       ++total;
@@ -422,13 +424,9 @@ uint64_t studio_count_live_textures(const Studio *s) {
   for (int i = 0; i < s->count; ++i)
     if (s->media[i].texture.id)
       ++total;
-  for (int a = 0; a < s->atlas_count; ++a) {
-    if (!s->atlases[a].frames)
-      continue;
-    for (int k = 0; k < s->atlases[a].frame_count; ++k)
-      if (s->atlases[a].frames[k].texture.id)
-        ++total;
-  }
+  for (int a = 0; a < s->atlas_count && a < STUDIO_ATLAS_MAX; ++a)
+    if (s->atlases[a].sheet_texture.id)
+      ++total;
   return total;
 }
 

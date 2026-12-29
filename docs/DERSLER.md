@@ -1,5 +1,31 @@
 # Tekrarı önleme
 
+## Kare ölçümü, HiDPI ölçek ve kayıt güncelleme araçlarında ölçüm doğrulaması ile atomik JSON koruması · D7.15
+
+[studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py) daha önce
+`--shots-dir` içindeki tüm `*.png` dosyalarını körlemesine siliyor,
+referans ve JSON çıktılarını atomik olmayan biçimde yazıyor,
+`libmathot_alloc_probe.so` ELF başlığını ve `FRAME_PERF_OK` içindeki
+`NaN`/`Inf`/`p50>p95` değerlerini veya `magick compare` çıkış kodunu
+denetlemiyordu. [studyo-olcek.py](../scripts/studyo-olcek.py)
+boş veya hatalı `--test-placement` çıktılarını doğrulamadan kabul
+edebiliyor, `dbus-run-session`/`mutter` ön kontrolü ve atomik JSON
+çıktısı sunmuyordu. [studyo-guncelleme.py](../scripts/studyo-guncelleme.py)
+ise satır sonu kesilmiş `.mtsave` dosyalarını yeniden eklenen `\n` ile
+geçerli sayabiliyor, sembolik/FIFO kayıt dosyalarını reddetmiyor ve
+`PLAYER_PROJECT_OK` alanlarını sıkı denetlemiyordu. Üç araç da sıkı ön
+doğrulama, ELF `ET_DYN` prob kontrolü, aygıt/FIFO/sembolik bağlantı
+reddi, ölçüm/PNG bütünlük denetimi ve önceki çıktıları koruyan
+`fsync`/yedek geri almalı atomik JSON/PNG/referans yayınıyla
+güçlendirildi; Linux CTest üzerindeki
+[frame_scale_update.py](../tests/frame_scale_update.py)
+(`tools.frame_scale_update`) tüm senaryoları doğrular. Gerçek çalıştırma
+sırasında ayrıca [frame_metrics.c](../examples/studio/frame_metrics.c)
+içindeki `studio_count_live_textures` işlevinin D1.3 tek yaprak atlas
+(`sheet_texture`) ve D1.2 ışık (`light_radial_tex`, `lightmap_rt`)
+dokuları yerine her atlas karesini ayrı sayarak `375/370` sahte ömür
+uyuşmazlığı ürettiği yakalandı ve `studio_unload` ile hizalandı.
+
 ## Görev seçici, editör çizim üreticisi ve Z-Order hizalama aracında ön doğrulama ile atomik PNG koruması · D7.14
 
 [gorev.py](../scripts/gorev.py) daha önce boş sorguları, `--grafik`
