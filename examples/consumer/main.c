@@ -2,8 +2,18 @@
 #include <stdio.h>
 #include <string.h>
 
+static void mark_ready(void *context) { *(bool *)context = true; }
+
 int main(int argc, char **argv) {
   if (strcmp(mt_version(), EXPECTED_VERSION) != 0)
+    return 1;
+  MtJobQueue *queue = NULL;
+  bool ready = false;
+  if (mt_job_queue_create(1, &queue) != MT_SUCCESS)
+    return 1;
+  MtResult queued = mt_job_queue_submit(queue, mark_ready, &ready);
+  if (mt_job_queue_destroy(queue) != MT_SUCCESS || queued != MT_SUCCESS ||
+      !ready)
     return 1;
   MtVec2 direction;
   if (mt_vec2_normalize((MtVec2){3, 4}, &direction) != MT_SUCCESS ||

@@ -121,6 +121,7 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 | Modül | Kullandığı modüller | Sorumluluk |
 |---|---|---|
 | core | Yok | Sürüm, hata kodları ve günlük altyapısı |
+| [jobs](kararlar/004-is-kuyrugu.md) | core | Sınırlı iş kuyruğu ve kayıpsız kapanış |
 | math | Yok | Vektörler ve dönüşümler |
 | animation | core | Sprite animasyon zamanlaması ve durum geçişleri |
 | physics | core, math | Temel 2D çarpışma sorguları ve sabit adımlı hareket |

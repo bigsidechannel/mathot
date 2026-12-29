@@ -1059,3 +1059,7 @@ regresyon kontrolünü ekle.
   sayacı azaltma. Arena konumunu işaretçi oluşturmadan önce sınırla.
   `tests/pool.c` bozuk sayaç, geçersiz indis ve uzun süreli kullanımdan
   sonra tüm yuvaların geri alınmasını denetler.
+- D8.4 · Kapatma bayrağını gören işçi bekleyen iş varken çıkarsa son
+  gönderimler kaybolur. Kabul ve kapatma aynı kilitte sıralanır. İşçiyi
+  yalnız kuyruk kapalı ve boşsa durdur. `tests/jobs.c` bekletilen bir iş,
+  dolu tek yuva, işçiden kapatma ve dört üreticinin iş kayıtlarını kapsar.

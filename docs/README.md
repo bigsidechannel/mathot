@@ -55,6 +55,7 @@
 | 2D/3D spline eğrileri ve sabit hızlı 2D yol takipçisi nasıl çalışır? | [spline modülü](../src/spline/README.md) |
 | Sabit kapasiteli olay veri yolu ve sonlu durum makinesi nasıl çalışır? | [events modülü](../src/events/README.md) |
 | Deterministik PCG32 rastgele sayı, ağırlıklı seçim ve karıştırma nasıl çalışır? | [rng modülü](../src/rng/README.md) |
+| Bekleyen işleri kaybetmeden nasıl kapatırım? | [İş kuyruğu](../src/jobs/README.md) |
 | Kuşaklı tutamaç havuzu ve hizalı doğrusal arena nasıl çalışır? | [pool modülü](../src/pool/README.md) |
 | Deterministik zamanlayıcı çizelgeleyici ve cooldown sayacı nasıl çalışır? | [timers modülü](../src/timers/README.md) |
 | Sabit kapasiteli yapay zekâ davranış ağacı nasıl çalışır? | [behavior modülü](../src/behavior/README.md) |

@@ -18,6 +18,7 @@
 #include <mathot/i18n.h>
 #include <mathot/log.h>
 #include <mathot/input.h>
+#include <mathot/jobs.h>
 #include <mathot/math2.h>
 #include <mathot/math3.h>
 #include <mathot/net_replay.h>

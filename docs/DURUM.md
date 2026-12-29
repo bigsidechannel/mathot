@@ -6,6 +6,23 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
+29 Aralık 2026 · D8.3 `ce646d2` sonrasında [D8.4](DALGA_KUYRUGU.md)
+için [sınırlı iş kuyruğu](../src/jobs/README.md) eklendi. Kapanışta
+kabul edilmiş işlerin tam bir kez çalıştığını ve kurulu paketin
+iş parçacığı bağımlılığını Colab'da doğrula. Sırada D8.5 var.
+[Hedef haritasında](atlas/README.md) 78/117 ölçüt tamamlandı (%66,7).
+Motor sürümü 1.43.0, uyumlu API eklemeleri 1.44.0 adayıdır.
+[Her değişiklik hemen eşitlenir](../AGENTS.md). Gönderilmiş olması tek
+başına test kanıtı değildir.
+
+#96 için ilk kez kullanan bir katılımcının temiz kurulumdan iki sahneye,
+kaydetme, yeniden açma ve taşınan paketi çalıştırmaya kadar karşılaştığı
+ilk engeli kaydet. [#73](https://github.com/bigsidechannel/mathot/issues/73)
+teknik deneyi bu gözlemi kapsamaz. Fiziksel Windows GPU ve hoparlör
+deneyleri de bekliyor.
+
+## D7.33 ve D8.1–D8.3 doğrulama geçmişi
+
 29 Aralık 2026 · D7.22 (`3ee5c55`) sonrasında D7.23–D7.33, D8.1 ve
 [ilerleme göstergesi](atlas/README.md) eklendi. Artık her değişiklik
 [depo kuralına](../AGENTS.md) göre hemen GitHub ile eşitlenir.

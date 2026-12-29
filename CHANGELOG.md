@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- [İş kuyruğu](src/jobs/README.md) sınırlı kapasite, çoklu üretici ve
+  kabul sırasına göre kayıpsız kapanış sağlar. Linux'ta en küçük CMake
+  paketi de Threads hedefini bulur. Eklenen C23 API 1.44.0 adayıdır.
+
 - Tutamaç havuzu hatalı sayaç ve boş yuva indislerini, arena kapasiteyi
   aşan konumu reddeder. 216.000 karelik kullanım ölçümü eklendi.
 

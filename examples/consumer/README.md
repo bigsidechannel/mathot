@@ -11,7 +11,9 @@ ctest --test-dir build-client --output-on-failure
 
 Linux GCC arşivinde `clang` yerine `gcc` kullan. Windows x64 için Windows
 SDK ve Visual Studio C++ araçları bulunan Clang ortamında çalıştır.
-Örnek yalnız genel başlığı kullanır. Kamera dönüşümünü iki yönde sınar. Tam sürüm eşleşmezse yapılandırma
+Örnek yalnız genel başlığı kullanır. Bir [iş kuyruğu](../../src/jobs/README.md)
+oluşturur ve kuyruğu yok ederken bekleyen işin tamamlandığını denetler.
+Kamera dönüşümünü iki yönde sınar. Tam sürüm eşleşmezse yapılandırma
 veya çalışma testi başarısız olur. Dosya desteğiyle isteğe bağlı tek
 argüman olarak test paketini alır. Paket içinde `images/red.png` ve ses
 açıksa `audio/tone.flac` bulunmalı. Kaynak ağacına ve GPU'ya ihtiyaç duymaz.

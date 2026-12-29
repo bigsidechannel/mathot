@@ -37,6 +37,7 @@ Her bağlantı ilgili modülün yerel sözleşmesini açar.
 - [graphics2_adv](../src/graphics2_adv/README.md)
 - [i18n](../src/i18n/README.md)
 - [input](../src/input/README.md)
+- [jobs](../src/jobs/README.md)
 - [math](../src/math/README.md)
 - [math3](../src/math3/README.md)
 - [net](../src/net/README.md)
