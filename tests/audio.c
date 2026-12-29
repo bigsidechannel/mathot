@@ -288,10 +288,12 @@ static float test_bus_solo_mute_pcm(MtResources *res) {
   CHECK(mt_audio_mix(ref_sfx, buf_ref, PAN_FRAMES) == MT_SUCCESS);
   CHECK(max_diff_f32(buf_all, buf_ref, PAN_SAMPLES) <= 1e-6f);
 
-  /* MUSIC solo -> yalniz MUSIC duyulur. */
+  /* MUSIC solo -> yalniz MUSIC duyulur (ref_mus'u eng okuma konumuna hizala). */
   mx = mt_audio_bus_mixer_default();
   mx.buses[MT_AUDIO_BUS_MUSIC].solo = true;
   CHECK(mt_audio_set_mixer(eng, &mx) == MT_SUCCESS);
+  for (int skip = 0; skip < 2; ++skip)
+    CHECK(mt_audio_mix(ref_mus, buf_ref, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(ref_mus, buf_ref, PAN_FRAMES) == MT_SUCCESS);
   CHECK(max_diff_f32(buf_all, buf_ref, PAN_SAMPLES) <= 1e-6f);
@@ -312,8 +314,8 @@ static float test_bus_solo_mute_pcm(MtResources *res) {
   /* Solo kapatilinca 3 veri yolu yeniden birlesir. */
   mx = mt_audio_bus_mixer_default();
   CHECK(mt_audio_set_mixer(eng, &mx) == MT_SUCCESS);
-  /* ref_all ile ayni okuma konumuna hizala (4 blok = 4*PAN_FRAMES). */
-  for (int skip = 0; skip < 4; ++skip)
+  /* ref_all ile ayni okuma konumuna hizala (5 blok = 5*PAN_FRAMES). */
+  for (int skip = 0; skip < 5; ++skip)
     CHECK(mt_audio_mix(ref_all, buf_ref, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(ref_all, buf_ref, PAN_FRAMES) == MT_SUCCESS);
