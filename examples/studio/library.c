@@ -407,6 +407,16 @@ void studio_import(Studio *s, const char *path) {
   add_file(s, file, path);
 }
 
+void studio_audio_stop_all(Studio *s) {
+  if (!s)
+    return;
+  SDL_DestroyAudioStream(s->sound);
+  s->sound = NULL;
+  SDL_memset(s->audio_mixer.bus_activity, 0,
+             sizeof s->audio_mixer.bus_activity);
+  s->audio_mixer.last_stereo = (StudioStereoGain){0.0f, 0.0f};
+}
+
 bool studio_listen(Studio *s, const Media *m) {
   SDL_DestroyAudioStream(s->sound);
   s->sound = NULL;
@@ -467,6 +477,7 @@ bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
           : (StudioStereoGain){
                 studio_audio_mixer_bus_gain(&s->audio_mixer, bus) * base_vol,
                 studio_audio_mixer_bus_gain(&s->audio_mixer, bus) * base_vol};
+  s->audio_mixer.last_stereo = sg;
   s->audio_mixer.cues_triggered++;
   const float peak = fmaxf(sg.left, sg.right);
   if (peak > s->audio_mixer.bus_activity[bus])
@@ -891,8 +902,7 @@ void studio_refresh_folders(Studio *s) {
 void studio_reload_assets(Studio *s) {
   if (!s)
     return;
-  SDL_DestroyAudioStream(s->sound);
-  s->sound = NULL;
+  studio_audio_stop_all(s);
   for (int i = s->builtin_count; i < s->count; ++i)
     if (s->media[i].texture.id)
       mt_texture_release(s->renderer, s->media[i].texture);
@@ -1182,7 +1192,7 @@ void studio_unload(Studio *s) {
   SDL_free(s->tree_collapsed);
   SDL_free(s->tree_workspace);
   studio_atlases_clear(s);
-  SDL_DestroyAudioStream(s->sound);
+  studio_audio_stop_all(s);
   for (int i = 0; i < s->count; ++i)
     if (s->media[i].texture.id)
       mt_texture_release(s->renderer, s->media[i].texture);

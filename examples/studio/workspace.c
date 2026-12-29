@@ -158,6 +158,7 @@ bool editor_initial_scene(Studio *s) {
   studio_lighting_clear(&s->lighting);
   studio_input_map_defaults(&s->input_map);
   studio_game_ui_clear(&s->game_ui);
+  studio_audio_stop_all(s);
   studio_audio_mixer_clear(&s->audio_mixer);
   studio_camera2d_init(&s->camera2d);
   studio_particles_clear(&s->particle_bank);
@@ -283,6 +284,7 @@ static void free_bank_ptr(SceneBanks *bank) {
 
 static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
                            SceneBanks *banks, SceneEffects fx) {
+  studio_audio_stop_all(s);
   s->timeline = *timeline;
   if (banks) {
     studio_anim_bank_move(&s->anim_bank, &banks->anim);
@@ -310,7 +312,8 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_lighting_clear(&s->lighting);
     studio_input_map_defaults(&s->input_map);
     studio_game_ui_clear(&s->game_ui);
-    studio_audio_mixer_clear(&s->audio_mixer);
+    studio_audio_stop_all(s);
+  studio_audio_mixer_clear(&s->audio_mixer);
     studio_camera2d_init(&s->camera2d);
     studio_particles_clear(&s->particle_bank);
     studio_fsm_clear(&s->fsm_bank);

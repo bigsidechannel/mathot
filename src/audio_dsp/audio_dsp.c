@@ -112,3 +112,50 @@ MtResult mt_dsp_lowpass_apply(MtLowpassFilter *filter, float *samples,
   filter->state = y;
   return MT_SUCCESS;
 }
+
+MtAudioBusMixer mt_audio_bus_mixer_default(void) {
+  return (MtAudioBusMixer){
+      .master = 1.0F,
+      .muted = false,
+      .buses =
+          {
+              [MT_AUDIO_BUS_MUSIC] = {.volume = 1.0F,
+                                      .muted = false,
+                                      .solo = false},
+              [MT_AUDIO_BUS_SFX] = {.volume = 1.0F,
+                                    .muted = false,
+                                    .solo = false},
+              [MT_AUDIO_BUS_VOICE] = {.volume = 1.0F,
+                                      .muted = false,
+                                      .solo = false},
+          },
+  };
+}
+
+MtResult mt_audio_bus_mixer_gain(const MtAudioBusMixer *mixer, MtAudioBus bus,
+                                 float *out_gain) {
+  if (!mixer || !out_gain || bus < MT_AUDIO_BUS_MUSIC ||
+      bus >= (MtAudioBus)MT_AUDIO_BUS_COUNT || !isfinite(mixer->master)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  bool any_solo = false;
+  for (int i = 0; i < MT_AUDIO_BUS_COUNT; ++i) {
+    if (!isfinite(mixer->buses[i].volume)) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
+    if (mixer->buses[i].solo) {
+      any_solo = true;
+    }
+  }
+  if (mixer->muted) {
+    *out_gain = 0.0F;
+    return MT_SUCCESS;
+  }
+  const MtAudioBusState *state = &mixer->buses[bus];
+  if (state->muted || (any_solo && !state->solo)) {
+    *out_gain = 0.0F;
+    return MT_SUCCESS;
+  }
+  *out_gain = clamp01(mixer->master) * clamp01(state->volume);
+  return MT_SUCCESS;
+}

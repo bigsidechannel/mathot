@@ -1736,6 +1736,7 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   studio_game_ui_clear(&s->game_ui);
   if (studio_game_ui_load(&s->game_ui, target) < 0)
     studio_game_ui_clear(&s->game_ui);
+  studio_audio_stop_all(s);
   studio_audio_mixer_clear(&s->audio_mixer);
   if (studio_audio_mixer_load(&s->audio_mixer, target) < 0)
     studio_audio_mixer_clear(&s->audio_mixer);
@@ -1890,6 +1891,7 @@ static void push_rule_trace(Studio *s, int rule_index, const char *text);
 static bool rule_exec_scene_target(Studio *s, int rule_idx, const char *target,
                                    int *collect_count) {
   if (SDL_strcmp(target, "restart") == 0) {
+    studio_audio_stop_all(s);
     ++s->rule_scene_switches;
     SDL_strlcpy(s->switched_scene, target, sizeof(s->switched_scene));
     if (s->rule_trace_enabled) {
@@ -3563,6 +3565,17 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
                 (double)s->camera2d.shake_offset.x,
                 (double)s->camera2d.shake_offset.y) >= 0;
   }
+  if (ok && (s->audio_mixer.cues_triggered > 0U ||
+             s->audio_mixer.cue_count > 0 || s->rule_scene_switches > 0)) {
+    ok = fprintf(fp,
+                 "audio_rt cues=%u stream=%d switched=%d last_l=%.4f "
+                 "last_r=%.4f bus_sfx=%.4f bus_mus=%.4f\n",
+                 s->audio_mixer.cues_triggered, s->sound != NULL ? 1 : 0,
+                 s->rule_scene_switches, (double)s->audio_mixer.last_stereo.left,
+                 (double)s->audio_mixer.last_stereo.right,
+                 (double)s->audio_mixer.bus_activity[STUDIO_BUS_SFX],
+                 (double)s->audio_mixer.bus_activity[STUDIO_BUS_MUSIC]) >= 0;
+  }
   if (ok && (ferror(fp) || fflush(fp) != 0))
     ok = false;
   if (fclose(fp) != 0)
@@ -3623,6 +3636,10 @@ bool studio_runtime_start_play(Studio *s) {
       s->app.rules[i].elapsed_ns = 0;
     s->camera2d.shake_seed = 0x5A17C2D1U;
     s->camera2d.shake_offset = (MtVec2){0.0f, 0.0f};
+    s->audio_mixer.cues_triggered = 0U;
+    s->audio_mixer.last_stereo = (StudioStereoGain){0.0f, 0.0f};
+    SDL_memset(s->audio_mixer.bus_activity, 0,
+               sizeof s->audio_mixer.bus_activity);
     s->particle_bank.rng_state = 0x13579BDFU;
     s->particle_bank.active_count = 0;
     if (s->particle_bank.pool && s->particle_bank.pool_capacity > 0) {
@@ -4218,9 +4235,11 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
       }
     }
     const uint32_t time_ms = (uint32_t)(rt->elapsed_ns / UINT64_C(1000000));
+    MtVec2 ev_pos = s->app.camera.position;
     for (size_t k = 0; k < scene->count; ++k) {
       if (scene->nodes[k].id == nt->node_id) {
         studio_timeline_apply_node(nt, time_ms, &scene->nodes[k]);
+        ev_pos = scene->nodes[k].transform.translation;
         break;
       }
     }
@@ -4245,8 +4264,13 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
           SDL_strlcpy(s->last_anim_event_name, ev->event_name,
                       sizeof(s->last_anim_event_name));
           dispatch_anim_event_payload(s, ev);
-          (void)studio_play_spatial_cue(s, ev->event_name,
-                                        s->app.camera.position, false);
+          const int cidx =
+              studio_audio_mixer_find_cue(&s->audio_mixer, ev->event_name);
+          const bool cue_spatial =
+              cidx >= 0 && s->audio_mixer.cues[cidx].spatial_radius > 0.0f;
+          (void)studio_play_spatial_cue(
+              s, ev->event_name,
+              cue_spatial ? ev_pos : s->app.camera.position, cue_spatial);
           for (int f = 0; f < s->fsm_bank.count; ++f)
             (void)studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
                                      ev->event_name);
@@ -5176,6 +5200,7 @@ void studio_runtime_shutdown(Studio *s) {
   studio_hot_module_unload(&s->hot_module);
   studio_fsm_free(&s->fsm_bank);
   studio_particles_free(&s->particle_bank);
+  studio_audio_stop_all(s);
   studio_audio_mixer_free(&s->audio_mixer);
   studio_game_ui_free(&s->game_ui);
   studio_input_map_free(&s->input_map);

@@ -205,6 +205,21 @@ typedef struct {
 } StudioAudioCue;
 
 typedef struct {
+  float left;
+  float right;
+} StudioStereoGain;
+
+/** @brief Aygitsiz stereo PCM karisim istatistikleri ve FNV-1a ozeti. */
+typedef struct {
+  float rms_left;
+  float rms_right;
+  float balance;
+  float max_abs;
+  uint64_t sample_hash;
+  int frames;
+} StudioAudioMixStats;
+
+typedef struct {
   StudioAudioBus buses[STUDIO_BUS_COUNT];
   StudioAudioCue *cues;
   int cue_count;
@@ -214,14 +229,11 @@ typedef struct {
   bool duck_music;
   /** @brief Anlik veriyolu seviye gostergesi (kalici degil). */
   float bus_activity[STUDIO_BUS_COUNT];
+  /** @brief Son tetiklenen ses olayinin stereo kazanci (kalici degil). */
+  StudioStereoGain last_stereo;
   /** @brief Gecerli ses olay tetik sayaci (sessiz aygitta da artar). */
   uint32_t cues_triggered;
 } StudioAudioMixer;
-
-typedef struct {
-  float left;
-  float right;
-} StudioStereoGain;
 
 void studio_audio_mixer_init(StudioAudioMixer *mx);
 void studio_audio_mixer_clear(StudioAudioMixer *mx);
@@ -239,6 +251,10 @@ StudioStereoGain studio_audio_mixer_spatial_gain(const StudioAudioMixer *mx,
                                                  float base_vol,
                                                  MtVec2 emitter_pos,
                                                  float max_radius);
+void studio_audio_mix_add_stereo(float *dst_stereo, const float *src_stereo,
+                                 int frames, StudioStereoGain gain);
+void studio_audio_mix_stats(const float *stereo, int frames,
+                            StudioAudioMixStats *out);
 int studio_audio_mixer_find_cue(const StudioAudioMixer *mx,
                                 const char *event_name);
 int studio_audio_mixer_set_cue(StudioAudioMixer *mx, StudioAudioCue cue);

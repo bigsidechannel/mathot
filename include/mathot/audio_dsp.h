@@ -101,4 +101,41 @@ MtResult mt_dsp_lowpass_init(MtLowpassSpec spec, MtLowpassFilter *out);
 MtResult mt_dsp_lowpass_apply(MtLowpassFilter *filter, float *samples,
                               size_t count);
 
+/** @brief Çoklu veri yolu mikserinde desteklenen kanal sayısı. */
+enum { MT_AUDIO_BUS_COUNT = 3 };
+
+/** @brief Tek bir mikser veri yolunun seviye, susturma ve solo durumu. */
+typedef struct {
+  float volume; /**< Kanal ses düzeyi [0..1]. */
+  bool muted;   /**< Kanal susturulmuş mu? */
+  bool solo;    /**< Kanal solo olarak dinleniyor mu? */
+} MtAudioBusState;
+
+/** @brief Solo ve susturma destekli çoklu veri yolu ses mikseri durumu. */
+typedef struct {
+  float master; /**< Ana kazanç [0..1]. */
+  bool muted;   /**< Tüm kanallar susturulmuş mu? */
+  MtAudioBusState
+      buses[MT_AUDIO_BUS_COUNT]; /**< MT_AUDIO_BUS_* dizinli kanal durumları. */
+} MtAudioBusMixer;
+
+/**
+ * @brief Varsayılan açık çoklu veri yolu ses mikserini döndürür.
+ * @return Ana ve tüm alt kanalları 1.0, susturma ve solo kapalı mikser.
+ */
+MtAudioBusMixer mt_audio_bus_mixer_default(void);
+
+/**
+ * @brief Susturma ve solo kurallarıyla belirtilen kanalın etkin doğrusal
+ * kazancını hesaplar.
+ * Herhangi bir kanalda solo etkinse solo olmayan kanallar sıfır kazanç alır.
+ * @param mixer Mikser durumu.
+ * @param bus Hedef veri yolu kimliği.
+ * @param out_gain Başarıda etkin doğrusal kazanç [0..1]. Hatada değişmez.
+ * @return MT_SUCCESS veya geçersiz girdi ya da sonlu olmayan düzeyde
+ * MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_audio_bus_mixer_gain(const MtAudioBusMixer *mixer, MtAudioBus bus,
+                                 float *out_gain);
+
 #endif

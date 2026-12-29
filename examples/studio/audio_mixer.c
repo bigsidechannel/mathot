@@ -63,7 +63,9 @@ void studio_audio_mixer_clear(StudioAudioMixer *mx) {
   mx->cue_count = 0;
   mx->listener_pos = (MtVec2){0.0f, 0.0f};
   mx->duck_music = false;
+  mx->bus_activity[0] = 0.0f;
   memset(mx->bus_activity, 0, sizeof mx->bus_activity);
+  mx->last_stereo = (StudioStereoGain){0.0f, 0.0f};
   mx->cues_triggered = 0U;
   reset_buses(mx);
 }
@@ -191,6 +193,58 @@ StudioStereoGain studio_audio_mixer_spatial_gain(const StudioAudioMixer *mx,
   const float l = gain * atten * (pan <= 0.0f ? 1.0f : 1.0f - pan);
   const float r = gain * atten * (pan >= 0.0f ? 1.0f : 1.0f + pan);
   return (StudioStereoGain){l, r};
+}
+
+void studio_audio_mix_add_stereo(float *dst_stereo, const float *src_stereo,
+                                 int frames, StudioStereoGain gain) {
+  if (!dst_stereo || !src_stereo || frames <= 0)
+    return;
+  const float gl = isfinite(gain.left) ? gain.left : 0.0f;
+  const float gr = isfinite(gain.right) ? gain.right : 0.0f;
+  for (int i = 0; i < frames; ++i) {
+    dst_stereo[i * 2] += src_stereo[i * 2] * gl;
+    dst_stereo[i * 2 + 1] += src_stereo[i * 2 + 1] * gr;
+  }
+}
+
+void studio_audio_mix_stats(const float *stereo, int frames,
+                            StudioAudioMixStats *out) {
+  if (!out)
+    return;
+  memset(out, 0, sizeof *out);
+  if (!stereo || frames <= 0)
+    return;
+  uint64_t h = UINT64_C(14695981039346656037);
+  double sum_l = 0.0;
+  double sum_r = 0.0;
+  float max_abs = 0.0f;
+  for (int i = 0; i < frames; ++i) {
+    float l = stereo[i * 2];
+    float r = stereo[i * 2 + 1];
+    if (l == 0.0f)
+      l = 0.0f;
+    if (r == 0.0f)
+      r = 0.0f;
+    h = aud_fnv(h, &l, sizeof l);
+    h = aud_fnv(h, &r, sizeof r);
+    sum_l += (double)l * l;
+    sum_r += (double)r * r;
+    const float al = fabsf(l);
+    const float ar = fabsf(r);
+    if (al > max_abs)
+      max_abs = al;
+    if (ar > max_abs)
+      max_abs = ar;
+  }
+  const float rms_l = (float)sqrt(sum_l / (double)frames);
+  const float rms_r = (float)sqrt(sum_r / (double)frames);
+  out->rms_left = rms_l;
+  out->rms_right = rms_r;
+  out->balance =
+      (rms_l + rms_r) > 1e-8f ? (rms_r - rms_l) / (rms_r + rms_l) : 0.0f;
+  out->max_abs = max_abs;
+  out->sample_hash = h;
+  out->frames = frames;
 }
 
 int studio_audio_mixer_find_cue(const StudioAudioMixer *mx,
@@ -336,6 +390,37 @@ static bool split_tok(const char **p, char *out, size_t cap, bool last) {
   return true;
 }
 
+static bool only_ws_tail(const char *s) {
+  while (s && *s) {
+    if (*s != ' ' && *s != '\t' && *s != '\r' && *s != '\n')
+      return false;
+    ++s;
+  }
+  return true;
+}
+
+static bool parse_strict_int(const char *tok, int *out) {
+  if (!tok || !tok[0] || !out)
+    return false;
+  char *end = NULL;
+  const long v = strtol(tok, &end, 10);
+  if (end == tok || !only_ws_tail(end) || v < -1000000L || v > 1000000L)
+    return false;
+  *out = (int)v;
+  return true;
+}
+
+static bool parse_strict_float(const char *tok, float *out) {
+  if (!tok || !tok[0] || !out)
+    return false;
+  char *end = NULL;
+  const float v = strtof(tok, &end);
+  if (end == tok || !only_ws_tail(end) || !isfinite(v))
+    return false;
+  *out = v;
+  return true;
+}
+
 int studio_audio_mixer_load(StudioAudioMixer *mx, const char *scene_path) {
   if (!mx || !scene_path || !scene_path[0])
     return -1;
@@ -360,19 +445,21 @@ int studio_audio_mixer_load(StudioAudioMixer *mx, const char *scene_path) {
       continue;
     if (strncmp(line, "duck=", 5) == 0) {
       int dv = -1;
-      if (sscanf(line + 5, "%d", &dv) != 1 || (dv != 0 && dv != 1))
+      if (!parse_strict_int(line + 5, &dv) || (dv != 0 && dv != 1))
         ok = false;
       else
         parsed.duck_music = dv != 0;
     } else if (strncmp(line, "bus=", 4) == 0) {
-      int id = -1, m = 0, s = 0;
+      int id = -1, m = 0, s = 0, used = 0;
       float v = 1.0f;
-      if (sscanf(line + 4, "%d %f %d %d", &id, &v, &m, &s) != 4 || id < 0 ||
-          id >= STUDIO_BUS_COUNT || !isfinite(v)) {
+      if (sscanf(line + 4, "%d %f %d %d %n", &id, &v, &m, &s, &used) != 4 ||
+          !only_ws_tail(line + 4 + used) || id < 0 || id >= STUDIO_BUS_COUNT ||
+          !isfinite(v) || v < 0.0f || v > 1.0f || (m != 0 && m != 1) ||
+          (s != 0 && s != 1)) {
         ok = false;
       } else {
-        parsed.buses[id].volume = clamp01(v);
-        parsed.buses[id].fade_target = parsed.buses[id].volume;
+        parsed.buses[id].volume = v;
+        parsed.buses[id].fade_target = v;
         parsed.buses[id].muted = m != 0;
         parsed.buses[id].solo = s != 0;
       }
@@ -384,15 +471,15 @@ int studio_audio_mixer_load(StudioAudioMixer *mx, const char *scene_path) {
       if (!split_tok(&p, c.event_name, sizeof c.event_name, false) ||
           !split_tok(&p, c.asset_path, sizeof c.asset_path, false) ||
           !split_tok(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%d", &bus) != 1 ||
+          !parse_strict_int(tok, &bus) || bus < 0 || bus >= STUDIO_BUS_COUNT ||
           !split_tok(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &c.volume) != 1 ||
-          !split_tok(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &c.pitch) != 1 ||
-          !split_tok(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &c.spatial_radius) != 1 ||
-          !split_tok(&p, tok, sizeof tok, true) ||
-          sscanf(tok, "%d", &lp) != 1) {
+          !parse_strict_float(tok, &c.volume) || c.volume < 0.0f ||
+          c.volume > 1.0f || !split_tok(&p, tok, sizeof tok, false) ||
+          !parse_strict_float(tok, &c.pitch) || c.pitch < 0.25f ||
+          c.pitch > 4.0f || !split_tok(&p, tok, sizeof tok, false) ||
+          !parse_strict_float(tok, &c.spatial_radius) ||
+          c.spatial_radius < 0.0f || !split_tok(&p, tok, sizeof tok, true) ||
+          !parse_strict_int(tok, &lp) || (lp != 0 && lp != 1)) {
         ok = false;
       } else {
         c.bus = (StudioAudioBusId)bus;

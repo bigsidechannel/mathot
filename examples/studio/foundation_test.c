@@ -2910,6 +2910,53 @@ static bool check_audio_mixer_studio_d32(void) {
     ok = false;
   }
   remove(tmp_aud);
+
+  /* 4. Aygitsiz karisim istatistigi, solo ve siki .audio ayristirma reddi. */
+  const float src_tone[8] = {0.5f, 0.5f, -0.5f, -0.5f,
+                             0.25f, 0.25f, -0.25f, -0.25f};
+  float mix_a[8] = {0};
+  float mix_b[8] = {0};
+  float mix_left[8] = {0};
+  float mix_right[8] = {0};
+  const StudioStereoGain g_sfx = {0.6f, 0.6f};
+  studio_audio_mix_add_stereo(mix_a, src_tone, 4, g_sfx);
+  studio_audio_mix_add_stereo(mix_b, src_tone, 4, g_sfx);
+  StudioAudioMixStats st_a = {0}, st_b = {0}, st_l = {0}, st_r = {0};
+  studio_audio_mix_stats(mix_a, 4, &st_a);
+  studio_audio_mix_stats(mix_b, 4, &st_b);
+  studio_audio_mix_add_stereo(mix_left, src_tone, 4,
+                              (StudioStereoGain){0.8f, 0.2f});
+  studio_audio_mix_add_stereo(mix_right, src_tone, 4,
+                              (StudioStereoGain){0.2f, 0.8f});
+  studio_audio_mix_stats(mix_left, 4, &st_l);
+  studio_audio_mix_stats(mix_right, 4, &st_r);
+  ok = ok && st_a.sample_hash == st_b.sample_hash &&
+       fabsf(st_a.balance) < 1e-5f && st_l.balance < -0.5f &&
+       st_r.balance > 0.5f;
+
+  static const char *const kBadAudio[] = {
+      "mathot-audio-v1\nduck=1junk\n",
+      "mathot-audio-v1\nbus=1 1.500 0 0\n",
+      "mathot-audio-v1\nbus=2 0.500 2 0\n",
+      "mathot-audio-v1\ncue=Hit|assets/a.wav|2|0.8|1.0|10.0|0junk\n",
+  };
+  for (size_t i = 0; i < SDL_arraysize(kBadAudio); ++i) {
+    FILE *bf = fopen(tmp_aud, "wb");
+    if (!bf) {
+      ok = false;
+      break;
+    }
+    fputs(kBadAudio[i], bf);
+    fclose(bf);
+    StudioAudioMixer bad_mx;
+    studio_audio_mixer_init(&bad_mx);
+    bad_mx.buses[STUDIO_BUS_SFX].volume = 0.42f;
+    ok = ok && studio_audio_mixer_load(&bad_mx, tmp_scene) == -1 &&
+         fabsf(bad_mx.buses[STUDIO_BUS_SFX].volume - 0.42f) < 1e-4f;
+    studio_audio_mixer_free(&bad_mx);
+    remove(tmp_aud);
+  }
+
   studio_audio_mixer_free(&mx);
   if (ok)
     puts("STUDIO_AUDIO_D32_OK buses=4 duck=1 loop_cue=1 legacy_io=1");

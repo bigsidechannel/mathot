@@ -263,8 +263,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     return;
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY) {
-    SDL_DestroyAudioStream(s->sound);
-    s->sound = NULL;
+    studio_audio_stop_all(s);
     s->pan = false;
     s->box_selecting = false;
     s->box_additive = false;

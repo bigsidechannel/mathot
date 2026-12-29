@@ -1,5 +1,6 @@
 #ifndef MATHOT_AUDIO_H
 #define MATHOT_AUDIO_H
+#include <mathot/audio_dsp.h>
 #include <mathot/resources.h>
 
 /** @file audio.h
@@ -62,4 +63,69 @@ void mt_audio_collect(MtAudio *audio);
  * Karıştırıcı hatasında çıktı kısmi olabilir.
  */
 MtResult mt_audio_mix(MtAudio *audio, float *stereo, uint32_t frames);
+
+/** @brief Veri yolu, doğrusal ses düzeyi, stereo konum ve döngü ayarları. */
+typedef struct {
+  MtAudioBus bus; /**< Hedef mikser veri yolu. */
+  float volume;   /**< Doğrusal ses düzeyi [0,1]. */
+  float pan;      /**< Stereo denge konumu [-1 sol, 0 merkez, +1 sağ]. */
+  bool loop;      /**< Sonda yeniden başlatma seçimi. */
+} MtVoiceSpec;
+
+/** @brief WAV, FLAC veya MP3 varlığını belirtilen veri yolu ve konumda oynatır.
+ * @param audio Yaşayan ses motoru.
+ * @param asset Aynı depodaki MT_ASSET_BYTES sahibi. Başarıdan sonra
+ * bırakılabilir.
+ * @param spec Veri yolu, ses düzeyi, stereo konum ve döngü ayarları.
+ * @param out Başarıda yeni oynatım kimliği. Hatada değişmez.
+ * @return MT_SUCCESS veya geçersiz girdi, tahsis, çözücü ya da oynatım hatası.
+ */
+MtResult mt_audio_play_bus(MtAudio *audio, MtAsset asset, MtVoiceSpec spec,
+                           MtVoice *out);
+/** @brief Geçerli oynatımın stereo denge konumunu [-1,1] aralığında günceller.
+ * @param audio Yaşayan ses motoru.
+ * @param voice Etkin oynatım kimliği.
+ * @param pan Stereo denge konumu [-1 sol, 0 merkez, +1 sağ].
+ * @return MT_SUCCESS veya geçersiz kimlik ya da aralık dışında
+ * MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_audio_pan(MtAudio *audio, MtVoice voice, float pan);
+/** @brief Dinleyici ve kaynak konumuna göre oynatımın zayıflama ve stereo
+ * konumunu günceller.
+ * @param audio Yaşayan ses motoru.
+ * @param voice Etkin oynatım kimliği.
+ * @param listener Dinleyici konumu ve sağ eksen yönü.
+ * @param source Kaynak konumu ve mesafe parametreleri.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT. Hatada
+ * oynatım korunur.
+ */
+MtResult mt_audio_set_spatial(MtAudio *audio, MtVoice voice,
+                              const MtSpatialListener *listener,
+                              const MtSpatialSource *source);
+/** @brief Motorun çoklu veri yolu mikser durumunu günceller ve tüm etkin
+ * oynatımlara uygular.
+ * @param audio Yaşayan ses motoru.
+ * @param mixer Geçerli düzeylere sahip mikser durumu.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT. Hatada
+ * mevcut mikser korunur.
+ */
+MtResult mt_audio_set_mixer(MtAudio *audio, const MtAudioBusMixer *mixer);
+/** @brief Belirtilen veri yolundaki tüm etkin oynatımları durdurur ve varlık
+ * başvurularını bırakır.
+ * @param audio Yaşayan ses motoru.
+ * @param bus Durdurulacak veri yolu kimliği.
+ * @return MT_SUCCESS veya geçersiz motor ya da veri yolunda
+ * MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_audio_stop_bus(MtAudio *audio, MtAudioBus bus);
+/** @brief Tüm etkin oynatımları durdurur ve varlık başvurularını bırakır.
+ * NULL etkisizdir.
+ * @param audio Ses motoru veya NULL.
+ */
+void mt_audio_stop_all(MtAudio *audio);
+/** @brief Halen canlı olan oynatım sayısını döndürür. NULL için 0.
+ * @param audio Ses motoru veya NULL.
+ * @return Bağlı listedeki oynatım sayısı.
+ */
+size_t mt_audio_voice_count(const MtAudio *audio);
 #endif

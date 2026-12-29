@@ -51,6 +51,93 @@ static int test_audio_dsp(void) {
         buf[2] < buf[3] && buf[3] < 1.0F)) {
     return 6;
   }
+
+  /* 08.04: coklu veri yolu solo / mute / hata koruma */
+  MtAudioBusMixer bmx = mt_audio_bus_mixer_default();
+  bmx.master = 0.8F;
+  bmx.buses[MT_AUDIO_BUS_MUSIC].volume = 0.5F;
+  bmx.buses[MT_AUDIO_BUS_SFX].volume = 0.9F;
+  bmx.buses[MT_AUDIO_BUS_VOICE].volume = 0.75F;
+  if (mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_MUSIC, &g) != MT_SUCCESS ||
+      !near_f(g, 0.4F)) {
+    return 7;
+  }
+  bmx.buses[MT_AUDIO_BUS_SFX].solo = true;
+  if (mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_MUSIC, &g) != MT_SUCCESS ||
+      g != 0.0F ||
+      mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_VOICE, &g) != MT_SUCCESS ||
+      g != 0.0F ||
+      mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_SFX, &g) != MT_SUCCESS ||
+      !near_f(g, 0.72F)) {
+    return 8;
+  }
+  bmx.buses[MT_AUDIO_BUS_VOICE].solo = true;
+  if (mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_VOICE, &g) != MT_SUCCESS ||
+      !near_f(g, 0.6F) ||
+      mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_MUSIC, &g) != MT_SUCCESS ||
+      g != 0.0F) {
+    return 9;
+  }
+  bmx.buses[MT_AUDIO_BUS_SFX].muted = true;
+  if (mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_SFX, &g) != MT_SUCCESS ||
+      g != 0.0F) {
+    return 10;
+  }
+  bmx.muted = true;
+  if (mt_audio_bus_mixer_gain(&bmx, MT_AUDIO_BUS_VOICE, &g) != MT_SUCCESS ||
+      g != 0.0F) {
+    return 11;
+  }
+  float sentinel = 0.37F;
+  MtAudioBusMixer bad_bmx = mt_audio_bus_mixer_default();
+  bad_bmx.buses[MT_AUDIO_BUS_SFX].volume = NAN;
+  if (mt_audio_bus_mixer_gain(NULL, MT_AUDIO_BUS_SFX, &sentinel) !=
+          MT_ERROR_INVALID_ARGUMENT ||
+      mt_audio_bus_mixer_gain(&bmx, (MtAudioBus)99, &sentinel) !=
+          MT_ERROR_INVALID_ARGUMENT ||
+      mt_audio_bus_mixer_gain(&bad_bmx, MT_AUDIO_BUS_MUSIC, &sentinel) !=
+          MT_ERROR_INVALID_ARGUMENT ||
+      !near_f(sentinel, 0.37F)) {
+    return 12;
+  }
+
+  /* 08.05: hareketli kaynagin stereo panning ve mesafe zayiflamasi */
+  static const float kXs[8] = {-8.0F, -4.0F, -2.0F, 0.0F,
+                               2.0F,  4.0F,  8.0F,  25.0F};
+  float prev_bal = -2.0F;
+  MtStereoGains neg4 = {0};
+  MtStereoGains pos4 = {0};
+  for (size_t i = 0; i < 8U; ++i) {
+    const MtSpatialSource mv = {
+        .position = {kXs[i], 2.0F, 0.0F},
+        .ref_dist = 2.0F,
+        .max_dist = 20.0F,
+        .rolloff = 1.0F,
+    };
+    MtStereoGains sg = {0};
+    if (mt_audio_spatial_gains(&listener, &mv, &sg) != MT_SUCCESS) {
+      return 13;
+    }
+    if (i < 7U) {
+      const float bal = (sg.right - sg.left) / (sg.right + sg.left);
+      if (bal <= prev_bal) {
+        return 14;
+      }
+      prev_bal = bal;
+      if (i == 1U) {
+        neg4 = sg;
+      } else if (i == 3U && !near_f(bal, 0.0F)) {
+        return 15;
+      } else if (i == 5U) {
+        pos4 = sg;
+      }
+    } else if (sg.attenuation != 0.0F || sg.left != 0.0F || sg.right != 0.0F) {
+      return 16;
+    }
+  }
+  if (!near_f(neg4.left, pos4.right) || !near_f(neg4.right, pos4.left)) {
+    return 17;
+  }
   return 0;
 }
 

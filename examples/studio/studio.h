@@ -1141,6 +1141,7 @@ int studio_asset_sync_registry(Studio *s);
 /** @brief Sahne, animasyon, kural ve UI varlık bağımlılıklarını özetler. */
 StudioAssetDepSummary studio_asset_collect_deps(const Studio *s);
 void studio_unload(Studio *s);
+void studio_audio_stop_all(Studio *s);
 int studio_glyph(Uint32 ch);
 Media *studio_find(Studio *s, const char *path);
 void studio_import(Studio *s, const char *path);
@@ -2013,4 +2014,7 @@ bool studio_measure_large_map(const char *tmp_dir);
 /** @brief Animasyon tek-tetikleme olayları, eğri yeniden açma ve aynı kare
  * kamera/parçacık senkronizasyon testini yürütür. */
 bool studio_check_anim_adv(Studio *s, bool reopen, char **args);
+/** @brief Aygıtsız ses karışımı, solo susturma, hareketli stereo konum ve
+ * sahne kapanınca ses bırakma testini yürütür. */
+bool studio_check_audio_adv(Studio *s, bool reopen, char **args);
 #endif
