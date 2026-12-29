@@ -41,8 +41,10 @@ static int check_ease_and_same_frame_sync(void) {
 
   /* 07.08: Kamera sarsintisi ve parcacik patlamasi ayni karede baslamali. */
   const uint64_t step_list[] = {33333333ULL, 16666667ULL, 8333333ULL};
-  const MtAnimFrame a_frames[] = {{.frame_index = 0, .duration_ns = ms_ns(400)}};
-  const MtAnimFrame b_frames[] = {{.frame_index = 1, .duration_ns = ms_ns(400)}};
+  const MtAnimFrame a_frames[] = {
+      {.frame_index = 0, .duration_ns = ms_ns(400)}};
+  const MtAnimFrame b_frames[] = {
+      {.frame_index = 1, .duration_ns = ms_ns(400)}};
   const MtAnimClip from_clip = {
       .frames = a_frames, .frame_count = 1, .mode = MT_ANIM_ONCE};
   const MtAnimClip to_clip = {
@@ -108,7 +110,8 @@ static int check_ease_and_same_frame_sync(void) {
         }
       }
       MtCamera2 cam = {0};
-      if (mt_camera_rig2_step(&rig, (MtCameraFollowSpec){{0.0F, 0.0F}, 4.0F, dt},
+      if (mt_camera_rig2_step(&rig,
+                              (MtCameraFollowSpec){{0.0F, 0.0F}, 4.0F, dt},
                               &cam) != MT_SUCCESS ||
           mt_particles2_step(pool, NULL, step_ns) != MT_SUCCESS) {
         mt_particles2_destroy(pool);

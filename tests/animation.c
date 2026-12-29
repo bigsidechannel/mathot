@@ -293,18 +293,17 @@ static void check_transition_single_fire_events(void) {
       const uint64_t delta = rem < step_patterns[p] ? rem : step_patterns[p];
       uint32_t ids[16] = {0};
       MtAnimTransitionOut out = {.event_ids = ids, .capacity = 16};
-      CHECK(mt_anim_transition_step(
-                &tr,
-                (MtAnimTransitionStep){
-                    .from_clip = from_clip,
-                    .from_events = from_events,
-                    .from_event_count = 2,
-                    .to_clip = to_clip,
-                    .to_events = to_events,
-                    .to_event_count = 3,
-                    .delta_ns = delta,
-                },
-                &out) == MT_SUCCESS);
+      CHECK(mt_anim_transition_step(&tr,
+                                    (MtAnimTransitionStep){
+                                        .from_clip = from_clip,
+                                        .from_events = from_events,
+                                        .from_event_count = 2,
+                                        .to_clip = to_clip,
+                                        .to_events = to_events,
+                                        .to_event_count = 3,
+                                        .delta_ns = delta,
+                                    },
+                                    &out) == MT_SUCCESS);
       for (size_t i = 0; i < out.count && i < out.capacity; ++i) {
         if (ids[i] == 101U)
           ++seen_101;

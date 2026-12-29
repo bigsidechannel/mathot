@@ -2760,7 +2760,8 @@ static bool check_timeline_events_parity_d31(void) {
       fclose(bf);
       StudioTimelineBank keep = {0};
       StudioNodeTimeline *kn = studio_timeline_bank_get_or_add(&keep, 77U);
-      ok = kn != NULL && studio_timeline_load_full(&keep, NULL, tmp_scene) == -1 &&
+      ok = kn != NULL &&
+           studio_timeline_load_full(&keep, NULL, tmp_scene) == -1 &&
            keep.count == 1 && keep.items[0].node_id == 77U;
       studio_timeline_bank_free(&keep);
     }

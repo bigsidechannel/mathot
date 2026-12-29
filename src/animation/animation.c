@@ -252,8 +252,7 @@ static bool event_hits_window(const EventCollectCtx *ctx, uint64_t time_ns,
     }
     return false;
   }
-  *out_offset_ns =
-      time_ns > prev_pos ? (time_ns - prev_pos) : (rem + time_ns);
+  *out_offset_ns = time_ns > prev_pos ? (time_ns - prev_pos) : (rem + time_ns);
   return true;
 }
 

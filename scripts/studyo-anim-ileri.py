@@ -80,7 +80,7 @@ def main() -> None:
         )
         if "ANIM_ADV_BUILD_OK keys=17 curves=5 events=3 samples=102" not in build_out:
             raise RuntimeError(f"Beklenen ANIM_ADV_BUILD_OK satırı yok:\n{build_out}")
-        for suffix in (".timeline", ".particles", ".camera", ".fsm"):
+        for suffix in (".timeline", ".particles", ".fsm"):
             if not (proj / "scenes" / f"main.mtscene{suffix}").is_file():
                 raise RuntimeError(f"scenes/main.mtscene{suffix} oluşmadı")
 

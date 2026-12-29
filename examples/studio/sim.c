@@ -3551,17 +3551,17 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
   }
   if (ok &&
       (s->anim_events_fired_total > 0U || s->cam_shake_start_frame > 0U ||
-       s->particle_burst_start_frame > 0U || s->particle_bank.active_count > 0 ||
-       s->camera2d.shake_trauma > 0.0f)) {
-    ok = fprintf(fp,
-                 "anim_fx fired=%u ev_frame=%u cam_frame=%u pt_frame=%u "
-                 "particles=%d shake=%.4f shake_off=%.4f %.4f\n",
-                 s->anim_events_fired_total, s->anim_event_first_frame,
-                 s->cam_shake_start_frame, s->particle_burst_start_frame,
-                 s->particle_bank.active_count,
-                 (double)s->camera2d.shake_trauma,
-                 (double)s->camera2d.shake_offset.x,
-                 (double)s->camera2d.shake_offset.y) >= 0;
+       s->particle_burst_start_frame > 0U ||
+       s->particle_bank.active_count > 0 || s->camera2d.shake_trauma > 0.0f)) {
+    ok =
+        fprintf(fp,
+                "anim_fx fired=%u ev_frame=%u cam_frame=%u pt_frame=%u "
+                "particles=%d shake=%.4f shake_off=%.4f %.4f\n",
+                s->anim_events_fired_total, s->anim_event_first_frame,
+                s->cam_shake_start_frame, s->particle_burst_start_frame,
+                s->particle_bank.active_count, (double)s->camera2d.shake_trauma,
+                (double)s->camera2d.shake_offset.x,
+                (double)s->camera2d.shake_offset.y) >= 0;
   }
   if (ok && (ferror(fp) || fflush(fp) != 0))
     ok = false;
@@ -4081,8 +4081,7 @@ void studio_timeline_runtime_stop(Studio *s) {
   s->timeline_runtime_count = 0;
 }
 
-static void dispatch_anim_event_payload(Studio *s,
-                                        const StudioAnimEvent *ev) {
+static void dispatch_anim_event_payload(Studio *s, const StudioAnimEvent *ev) {
   if (!s || !ev || !ev->payload[0])
     return;
   const char *p = ev->payload;

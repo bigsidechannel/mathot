@@ -99,7 +99,7 @@ enum { MT_ANIM_TRANSITION_MAX_FIRED = 32 };
 /** @brief Klip içi deterministik animasyon olay işaretçisi. */
 typedef struct {
   uint32_t event_id; /**< Uygulama tanımlı kararlı olay kimliği. */
-  uint64_t time_ns;  /**< Klip içi tetik zamanı (nanosaniye, <= toplam süre). */
+  uint64_t time_ns; /**< Klip içi tetik zamanı (nanosaniye, <= toplam süre). */
 } MtAnimEvent;
 
 /** @brief İki animasyon klibi arasındaki geçiş ve tek-tetikleme durumu. */
@@ -108,12 +108,11 @@ typedef struct {
   MtAnimState to_state;   /**< Giren klibin anlık oynatım durumu. */
   uint64_t duration_ns;   /**< Geçiş (blend) toplam süresi (ns). */
   uint64_t elapsed_ns;    /**< Geçişte geçen süre (ns). */
-  uint32_t
-      fired_ids[MT_ANIM_TRANSITION_MAX_FIRED]; /**< Bu geçişte ateşlenen
-                                                  kimlikler. */
-  size_t fired_count;                          /**< Ateşlenen kimlik sayısı. */
-  bool active;    /**< Geçiş hâlâ harmanlama aşamasında mı? */
-  bool completed; /**< Geçiş tamamlanıp giren klibe geçildi mi? */
+  uint32_t fired_ids[MT_ANIM_TRANSITION_MAX_FIRED]; /**< Bu geçişte ateşlenen
+                                                       kimlikler. */
+  size_t fired_count; /**< Ateşlenen kimlik sayısı. */
+  bool active;        /**< Geçiş hâlâ harmanlama aşamasında mı? */
+  bool completed;     /**< Geçiş tamamlanıp giren klibe geçildi mi? */
 } MtAnimTransition;
 
 /** @brief mt_anim_transition_step girdi paketi. */

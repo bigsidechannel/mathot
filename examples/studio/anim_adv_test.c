@@ -92,7 +92,8 @@ static bool aa_build(Studio *s, const char *proj_dir, const char *curves_path) {
 
   if (!aa_add_node(s, 10U, "Hero", "sprites/player.png",
                    (MtVec2){-4.0f, -2.0f}) ||
-      !aa_add_node(s, 20U, "Target", "sprites/goal.png", (MtVec2){3.0f, 0.0f}) ||
+      !aa_add_node(s, 20U, "Target", "sprites/goal.png",
+                   (MtVec2){3.0f, 0.0f}) ||
       !aa_add_node(s, 30U, "Marker", "sprites/box.png",
                    (MtVec2){-3.0f, 1.5f})) {
     return false;
@@ -236,7 +237,8 @@ static bool aa_verify_curves_and_bad(const Studio *s, const char *proj_dir,
   if (seen != STUDIO_PROP_COUNT * AA_SAMPLE_COUNT)
     return false;
 
-  /* Bozuk/eski .timeline surumleri mevcut bankayi degistirmeden reddedilmeli. */
+  /* Bozuk/eski .timeline surumleri mevcut bankayi degistirmeden reddedilmeli.
+   */
   static const char *const kBadPayloads[] = {
       "mathot-timeline-v2\nitems=0\n",
       "mathot-timeline-v1\nitems=1\nnode|10|800|0\nkey|0|0|1.0|9\n",
@@ -372,8 +374,8 @@ static bool aa_reopen(Studio *s, const char *proj_dir, const char *curves_path,
       f12_shake_px =
           hypotf(s->camera2d.shake_offset.x, s->camera2d.shake_offset.y) *
           40.0f;
-      if (s->anim_events_fired_total != 1U || s->anim_event_first_frame != 12U ||
-          s->cam_shake_start_frame != 12U ||
+      if (s->anim_events_fired_total != 1U ||
+          s->anim_event_first_frame != 12U || s->cam_shake_start_frame != 12U ||
           s->particle_burst_start_frame != 12U ||
           s->particle_bank.active_count != 12 || f12_shake_px <= 0.5f || !fsm ||
           SDL_strcmp(fsm, "Burst") != 0) {
