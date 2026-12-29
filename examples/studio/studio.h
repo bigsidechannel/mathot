@@ -243,11 +243,12 @@ typedef struct {
 
 /** @brief Oynatma önizlemesi ve bağımsız oyuncu için zaman çizelgesi durumu. */
 typedef struct {
-  uint64_t node_id;    /**< Bağlı nesne kimliği. */
-  uint64_t elapsed_ns; /**< Geçen süre (nanosaniye). */
-  int item_index;      /**< Önbellekli banka dizini (-1 yok). */
-  bool active;         /**< Etkin oynatma durumu. */
-  bool finished;       /**< Tek seferlik klip bitti mi? */
+  uint64_t node_id;          /**< Bağlı nesne kimliği. */
+  uint64_t elapsed_ns;       /**< Geçen süre (nanosaniye). */
+  int item_index;            /**< Önbellekli banka dizini (-1 yok). */
+  uint32_t event_fired_mask; /**< Etkin döngüde ateşlenen olay bit maskesi. */
+  bool active;               /**< Etkin oynatma durumu. */
+  bool finished;             /**< Tek seferlik klip bitti mi? */
 } StudioTimelineRuntime;
 
 /** @brief 2D ışık kaynağı türü. */
@@ -973,6 +974,11 @@ typedef struct Studio {
   /** @brief Oyun sırasında .mtvm ve C23 kaynak değişimini izle. */
   bool hot_watch_enabled;
   uint32_t last_anim_ms;
+  uint32_t anim_events_fired_total;
+  uint32_t anim_event_first_frame;
+  uint32_t cam_shake_start_frame;
+  uint32_t particle_burst_start_frame;
+  char last_anim_event_name[32];
   int sys_page;
   int selected_emitter;
   bool particle_edit_preview;
@@ -2004,4 +2010,7 @@ bool studio_check_map_world(Studio *s, bool reopen, char **args);
 /** @brief Büyük harita (32..512) bellek, kırpma ve disk yükleme süresini
  * ölçer. */
 bool studio_measure_large_map(const char *tmp_dir);
+/** @brief Animasyon tek-tetikleme olayları, eğri yeniden açma ve aynı kare
+ * kamera/parçacık senkronizasyon testini yürütür. */
+bool studio_check_anim_adv(Studio *s, bool reopen, char **args);
 #endif

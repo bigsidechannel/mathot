@@ -3549,6 +3549,20 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
                  rt->hit_last_step ? 1 : 0, (double)rt->velocity.x,
                  (double)rt->velocity.y) >= 0;
   }
+  if (ok &&
+      (s->anim_events_fired_total > 0U || s->cam_shake_start_frame > 0U ||
+       s->particle_burst_start_frame > 0U || s->particle_bank.active_count > 0 ||
+       s->camera2d.shake_trauma > 0.0f)) {
+    ok = fprintf(fp,
+                 "anim_fx fired=%u ev_frame=%u cam_frame=%u pt_frame=%u "
+                 "particles=%d shake=%.4f shake_off=%.4f %.4f\n",
+                 s->anim_events_fired_total, s->anim_event_first_frame,
+                 s->cam_shake_start_frame, s->particle_burst_start_frame,
+                 s->particle_bank.active_count,
+                 (double)s->camera2d.shake_trauma,
+                 (double)s->camera2d.shake_offset.x,
+                 (double)s->camera2d.shake_offset.y) >= 0;
+  }
   if (ok && (ferror(fp) || fflush(fp) != 0))
     ok = false;
   if (fclose(fp) != 0)
@@ -3607,6 +3621,17 @@ bool studio_runtime_start_play(Studio *s) {
     s->rule_break_hit = 0;
     for (size_t i = 0; i < s->app.rule_count; ++i)
       s->app.rules[i].elapsed_ns = 0;
+    s->camera2d.shake_seed = 0x5A17C2D1U;
+    s->camera2d.shake_offset = (MtVec2){0.0f, 0.0f};
+    s->particle_bank.rng_state = 0x13579BDFU;
+    s->particle_bank.active_count = 0;
+    if (s->particle_bank.pool && s->particle_bank.pool_capacity > 0) {
+      SDL_memset(s->particle_bank.pool, 0,
+                 (size_t)s->particle_bank.pool_capacity *
+                     sizeof(StudioParticle));
+    }
+    for (int ei = 0; ei < s->particle_bank.emitter_count; ++ei)
+      s->particle_bank.emitters[ei].spawn_accum = 0.0f;
   }
   studio_anim_runtime_start(s);
   studio_timeline_runtime_start(s);
@@ -3946,7 +3971,9 @@ int studio_timeline_load_full(StudioTimelineBank *bank,
         break;
       }
       int n = -1;
-      if (sscanf(line + 6, "%d", &n) != 1 || n < 0 || n > 100000) {
+      int used = 0;
+      if (sscanf(line + 6, "%d%n", &n, &used) != 1 || line[6 + used] != '\0' ||
+          n < 0 || n > 100000) {
         ok = false;
         break;
       }
@@ -3955,9 +3982,11 @@ int studio_timeline_load_full(StudioTimelineBank *bank,
       unsigned long long nid = 0;
       unsigned dur = 0;
       int loop_i = 0;
-      if (sscanf(line + 5, "%llu|%u|%d", &nid, &dur, &loop_i) != 3 ||
-          nid == 0 || dur < 100U || dur > 60000U ||
-          (loop_i != 0 && loop_i != 1)) {
+      int used = 0;
+      if (sscanf(line + 5, "%llu|%u|%d%n", &nid, &dur, &loop_i, &used) != 3 ||
+          line[5 + used] != '\0' || nid == 0 || dur < 100U || dur > 60000U ||
+          (loop_i != 0 && loop_i != 1) ||
+          studio_timeline_bank_find(&loaded, (uint64_t)nid) != NULL) {
         ok = false;
         break;
       }
@@ -3976,9 +4005,12 @@ int studio_timeline_load_full(StudioTimelineBank *bank,
       int prop_i = -1, ease_i = -1;
       unsigned t_ms = 0;
       float val = 0.0f;
-      if (sscanf(line + 4, "%d|%u|%f|%d", &prop_i, &t_ms, &val, &ease_i) != 4 ||
-          prop_i < 0 || prop_i >= STUDIO_PROP_COUNT || ease_i < 0 ||
-          ease_i >= STUDIO_EASE_COUNT || !isfinite(val) || t_ms > 60000U) {
+      int used = 0;
+      if (sscanf(line + 4, "%d|%u|%f|%d%n", &prop_i, &t_ms, &val, &ease_i,
+                 &used) != 4 ||
+          line[4 + used] != '\0' || prop_i < 0 || prop_i >= STUDIO_PROP_COUNT ||
+          ease_i < 0 || ease_i >= STUDIO_EASE_COUNT || !isfinite(val) ||
+          t_ms > 60000U) {
         ok = false;
         break;
       }
@@ -4049,12 +4081,80 @@ void studio_timeline_runtime_stop(Studio *s) {
   s->timeline_runtime_count = 0;
 }
 
+static void dispatch_anim_event_payload(Studio *s,
+                                        const StudioAnimEvent *ev) {
+  if (!s || !ev || !ev->payload[0])
+    return;
+  const char *p = ev->payload;
+  while (*p) {
+    while (*p == ' ' || *p == '\t' || *p == ',' || *p == ';')
+      ++p;
+    if (!*p)
+      break;
+    const char *start = p;
+    while (*p && *p != ',' && *p != ';')
+      ++p;
+    const size_t tok_len = (size_t)(p - start);
+    if (tok_len == 0 || tok_len >= 64)
+      continue;
+    char tok[64];
+    SDL_memcpy(tok, start, tok_len);
+    tok[tok_len] = '\0';
+    if (SDL_strncmp(tok, "shake=", 6) == 0) {
+      char *endp = NULL;
+      const float trauma = strtof(tok + 6, &endp);
+      if (endp && *endp == '\0' && isfinite(trauma) && trauma > 0.0f &&
+          trauma <= 1.0f) {
+        studio_camera2d_add_trauma(&s->camera2d, trauma);
+        if (s->cam_shake_start_frame == 0U)
+          s->cam_shake_start_frame = (uint32_t)s->app.preview.step_count;
+      }
+    } else if (SDL_strncmp(tok, "burst=", 6) == 0) {
+      int em_idx = 0;
+      long cnt = 0;
+      const char *colon = SDL_strchr(tok + 6, ':');
+      if (colon) {
+        char *end_a = NULL;
+        char *end_b = NULL;
+        const long parsed_idx = strtol(tok + 6, &end_a, 10);
+        cnt = strtol(colon + 1, &end_b, 10);
+        if (end_a != colon || !end_b || *end_b != '\0' || parsed_idx < 0 ||
+            parsed_idx >= s->particle_bank.emitter_count || cnt <= 0)
+          continue;
+        em_idx = (int)parsed_idx;
+      } else {
+        char *end_b = NULL;
+        cnt = strtol(tok + 6, &end_b, 10);
+        if (!end_b || *end_b != '\0' || cnt <= 0 ||
+            s->particle_bank.emitter_count <= 0)
+          continue;
+      }
+      const int burst_n = cnt > 64 ? 64 : (int)cnt;
+      StudioParticleEmitter *em = &s->particle_bank.emitters[em_idx];
+      if (em->node_id != 0) {
+        const MtEditorNode *en =
+            sim_find_node_by_id(&s->app.preview.runtime, em->node_id);
+        if (en)
+          em->pos = en->transform.translation;
+      }
+      studio_particles_burst(&s->particle_bank, em_idx, burst_n);
+      if (s->particle_burst_start_frame == 0U)
+        s->particle_burst_start_frame = (uint32_t)s->app.preview.step_count;
+    }
+  }
+}
+
 void studio_timeline_runtime_start(Studio *s) {
   if (!s)
     return;
   s->timeline_runtime_count = 0;
   s->last_anim_ms = 0;
   s->tl_playhead_ms = 0;
+  s->anim_events_fired_total = 0U;
+  s->anim_event_first_frame = 0U;
+  s->cam_shake_start_frame = 0U;
+  s->particle_burst_start_frame = 0U;
+  s->last_anim_event_name[0] = '\0';
   if (s->timeline_bank.count <= 0)
     return;
   if (s->timeline_bank.count > s->timeline_runtime_capacity) {
@@ -4078,6 +4178,7 @@ void studio_timeline_runtime_start(Studio *s) {
         (StudioTimelineRuntime){.node_id = nt->node_id,
                                 .elapsed_ns = 0,
                                 .item_index = i,
+                                .event_fired_mask = 0U,
                                 .active = true,
                                 .finished = false};
     for (size_t k = 0; k < scene->count; ++k) {
@@ -4102,7 +4203,8 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
     const uint32_t dur_ms = SDL_max(100U, nt->duration_ms);
     const uint64_t dur_ns = (uint64_t)dur_ms * UINT64_C(1000000);
     const bool was_finished = rt->finished;
-    const uint32_t prev_ms = (uint32_t)(rt->elapsed_ns / UINT64_C(1000000));
+    const uint64_t prev_elapsed_ns = rt->elapsed_ns;
+    const uint32_t prev_ms = (uint32_t)(prev_elapsed_ns / UINT64_C(1000000));
     bool wrapped = false;
     if (!rt->finished) {
       rt->elapsed_ns += step_ns;
@@ -4117,14 +4219,33 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
       }
     }
     const uint32_t time_ms = (uint32_t)(rt->elapsed_ns / UINT64_C(1000000));
+    for (size_t k = 0; k < scene->count; ++k) {
+      if (scene->nodes[k].id == nt->node_id) {
+        studio_timeline_apply_node(nt, time_ms, &scene->nodes[k]);
+        break;
+      }
+    }
     if (i == 0) {
       s->tl_playhead_ms = time_ms;
       if (!was_finished && s->anim_events.count > 0) {
         int fired[16];
-        const int nfired = studio_anim_events_collect(
-            &s->anim_events, prev_ms, time_ms, wrapped, dur_ms, fired, 16);
+        const StudioAnimEventQuery query = {
+            .prev_ms = prev_ms,
+            .curr_ms = time_ms,
+            .duration_ms = dur_ms,
+            .first_step = (prev_elapsed_ns == 0U && step_ns > 0U),
+            .looped = wrapped,
+        };
+        const int nfired = studio_anim_events_collect_cycle(
+            &s->anim_events, query, &rt->event_fired_mask, fired, 16);
         for (int e = 0; e < nfired; ++e) {
           const StudioAnimEvent *ev = &s->anim_events.items[fired[e]];
+          s->anim_events_fired_total++;
+          if (s->anim_event_first_frame == 0U)
+            s->anim_event_first_frame = (uint32_t)s->app.preview.step_count;
+          SDL_strlcpy(s->last_anim_event_name, ev->event_name,
+                      sizeof(s->last_anim_event_name));
+          dispatch_anim_event_payload(s, ev);
           (void)studio_play_spatial_cue(s, ev->event_name,
                                         s->app.camera.position, false);
           for (int f = 0; f < s->fsm_bank.count; ++f)
@@ -4133,12 +4254,6 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
         }
       }
       s->last_anim_ms = time_ms;
-    }
-    for (size_t k = 0; k < scene->count; ++k) {
-      if (scene->nodes[k].id == nt->node_id) {
-        studio_timeline_apply_node(nt, time_ms, &scene->nodes[k]);
-        break;
-      }
     }
   }
 }

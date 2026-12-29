@@ -187,6 +187,12 @@ int main(int argc, char **argv) {
                                 argv[4][0] && argv[5][0] &&
                                 strcmp(argv[1], "--test-map-world-reopen") == 0;
   const bool map_world_test = map_world_build || map_world_reopen;
+  const bool anim_adv_build = argc == 4 && argv[2][0] && argv[3][0] &&
+                              strcmp(argv[1], "--test-anim-adv-build") == 0;
+  const bool anim_adv_reopen = argc == 5 && argv[2][0] && argv[3][0] &&
+                               argv[4][0] &&
+                               strcmp(argv[1], "--test-anim-adv-reopen") == 0;
+  const bool anim_adv_test = anim_adv_build || anim_adv_reopen;
   const bool frame_perf_build =
       frame_perf_test && strcmp(argv[3], "build") == 0;
   const bool frame_perf_play = frame_perf_test && strcmp(argv[3], "play") == 0;
@@ -405,7 +411,7 @@ int main(int argc, char **argv) {
       overlap_pick_test || grid_step_test || shell_test || theme_test ||
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
       delivery_test || frame_perf_test || render2d_test || map_world_test ||
-      test;
+      anim_adv_test || test;
   if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
       !open_proj_cli) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
@@ -471,7 +477,7 @@ int main(int argc, char **argv) {
          ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
          delivery_parity || delivery_missing || delivery_save_fail ||
          keyboard_reopen || cp_reopen || cp_play || frame_perf_edit ||
-         frame_perf_play || map_world_reopen))
+         frame_perf_play || map_world_reopen || anim_adv_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -761,6 +767,13 @@ int main(int argc, char **argv) {
       ok = studio_check_map_world(&s, map_world_reopen, argv + 2);
       if (!ok)
         SDL_SetError("Harita ve dünya testi başarısız");
+      ++frames;
+      break;
+    }
+    if (anim_adv_test && ok) {
+      ok = studio_check_anim_adv(&s, anim_adv_reopen, argv + 2);
+      if (!ok)
+        SDL_SetError("İleri animasyon testi başarısız");
       ++frames;
       break;
     }
@@ -1124,7 +1137,8 @@ int main(int argc, char **argv) {
       (za_test && frames < za_limit) ||
       (delivery_test && frames < delivery_limit) ||
       (frame_perf_test && frames < 1) || (render2d_test && frames < 1) ||
-      (map_world_test && frames < 1) || (test && frames < 5))
+      (map_world_test && frames < 1) || (anim_adv_test && frames < 1) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

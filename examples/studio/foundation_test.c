@@ -2741,6 +2741,94 @@ static bool check_timeline_events_parity_d31(void) {
 
   free_timeline_parity_studio(fixed_s);
   free_timeline_parity_studio(paced_s);
+
+  /* 3. t=0 tek tetikleme, shake+burst ayni kare ve bozuk .timeline reddi */
+  if (ok) {
+    static const char *const kBadFiles[] = {
+        "mathot-timeline-v1\nitems=1\nnode|1|1000|1\nkey|0|500|2.5|2extra\n",
+        "mathot-timeline-v1\nitems=2\nnode|1|1000|1\nnode|1|500|0\n",
+        "mathot-timeline-v1\nitems=1\nnode|1|1000|1\nkey|0|0|1.0|5\n",
+    };
+    for (size_t bi = 0; ok && bi < sizeof(kBadFiles) / sizeof(kBadFiles[0]);
+         ++bi) {
+      FILE *bf = fopen(tmp_tl, "w");
+      if (!bf) {
+        ok = false;
+        break;
+      }
+      fputs(kBadFiles[bi], bf);
+      fclose(bf);
+      StudioTimelineBank keep = {0};
+      StudioNodeTimeline *kn = studio_timeline_bank_get_or_add(&keep, 77U);
+      ok = kn != NULL && studio_timeline_load_full(&keep, NULL, tmp_scene) == -1 &&
+           keep.count == 1 && keep.items[0].node_id == 77U;
+      studio_timeline_bank_free(&keep);
+    }
+    remove(tmp_tl);
+  }
+  if (ok) {
+    Studio *fx_s = calloc(1, sizeof *fx_s);
+    if (!fx_s || !studio_edit_init(fx_s)) {
+      free(fx_s);
+      ok = false;
+    } else {
+      MtEditorNode hero = {.id = 10U,
+                           .visible = true,
+                           .name = "Hero",
+                           .transform = {.scale = {1.0f, 1.0f}}};
+      ok = mt_editor_scene_add(&fx_s->app.scene, hero) == MT_SUCCESS;
+      StudioNodeTimeline *nt =
+          studio_timeline_bank_get_or_add(&fx_s->timeline_bank, 10U);
+      StudioParticleEmitter em =
+          studio_particle_preset(STUDIO_PARTICLE_EXPLOSION);
+      em.node_id = 10U;
+      ok = ok && nt != NULL &&
+           studio_particles_add_emitter(&fx_s->particle_bank, em) == 0;
+      if (ok) {
+        nt->duration_ms = 500U;
+        nt->loop = false;
+        ok = studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 0U,
+                                           0.0f, STUDIO_EASE_LINEAR) >= 0 &&
+             studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 500U,
+                                           5.0f, STUDIO_EASE_LINEAR) >= 0 &&
+             studio_anim_events_add(&fx_s->anim_events, 0U, "Start", "") &&
+             studio_anim_events_add(&fx_s->anim_events, 100U, "Boom",
+                                    "shake=0.80,burst=0:10") &&
+             studio_anim_events_add(&fx_s->anim_events, 100U, "Boom",
+                                    "shake=0.80,burst=0:10") &&
+             studio_runtime_start_play(fx_s);
+      }
+      for (int f = 1; ok && f <= 10; ++f) {
+        ok = studio_project_advance(fx_s, STUDIO_TICK_NS, 0, 0);
+        if (f == 1) {
+          ok = ok && fx_s->anim_events_fired_total == 1U;
+        } else if (f == 5) {
+          ok = ok && fx_s->anim_events_fired_total == 1U &&
+               fx_s->cam_shake_start_frame == 0U &&
+               fx_s->particle_burst_start_frame == 0U &&
+               fx_s->particle_bank.active_count == 0;
+        } else if (f == 6) {
+          ok = ok && fx_s->anim_events_fired_total == 2U &&
+               fx_s->cam_shake_start_frame == 6U &&
+               fx_s->particle_burst_start_frame == 6U &&
+               fx_s->particle_bank.active_count == 10 &&
+               hypotf(fx_s->camera2d.shake_offset.x,
+                      fx_s->camera2d.shake_offset.y) > 0.0f;
+        }
+      }
+      studio_timeline_runtime_stop(fx_s);
+      studio_timeline_runtime_free(fx_s);
+      studio_timeline_bank_free(&fx_s->timeline_bank);
+      studio_particles_free(&fx_s->particle_bank);
+      studio_edit_free(fx_s);
+      studio_runtime_shutdown(fx_s);
+      SDL_free(fx_s->tree_workspace);
+      SDL_free(fx_s->multi_sel);
+      SDL_free(fx_s->tree_collapsed);
+      SDL_free(fx_s->locked_ids);
+      free(fx_s);
+    }
+  }
   if (ok)
     puts("STUDIO_TIMELINE_D31_OK save_reload=1 legacy_ok=1 ms_parity=1 "
          "events_wrap=1");

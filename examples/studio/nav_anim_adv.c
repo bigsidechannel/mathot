@@ -141,6 +141,101 @@ int studio_anim_events_collect(const StudioAnimEventTrack *tr, uint32_t prev_ms,
   return n;
 }
 
+typedef struct {
+  int index;
+  uint32_t offset_ms;
+} StudioAnimEvtHit;
+
+int studio_anim_events_collect_cycle(const StudioAnimEventTrack *tr,
+                                     StudioAnimEventQuery query,
+                                     uint32_t *fired_mask, int *out_indices,
+                                     int max_out) {
+  if (!tr || !out_indices || max_out <= 0)
+    return 0;
+  if (!query.looped && !query.first_step && query.curr_ms <= query.prev_ms)
+    return 0;
+
+  const uint32_t prev_mask = fired_mask ? *fired_mask : 0U;
+  uint32_t next_mask = prev_mask;
+  StudioAnimEvtHit hits[32];
+  int hit_count = 0;
+  const int count = tr->count <= 32 ? tr->count : 32;
+
+  for (int i = 0; i < count; ++i) {
+    const uint32_t t = tr->items[i].time_ms;
+    const uint32_t bit = 1U << (unsigned)i;
+    bool hit = false;
+    uint32_t offset = 0U;
+    if (!query.looped) {
+      if ((prev_mask & bit) != 0U)
+        continue;
+      if (query.first_step && t == 0U) {
+        hit = true;
+        offset = 0U;
+      } else if (t > query.prev_ms && t <= query.curr_ms) {
+        hit = true;
+        offset = t - query.prev_ms;
+      }
+      if (hit)
+        next_mask |= bit;
+    } else {
+      const bool in_tail = (query.first_step && t == 0U) ||
+                           (t > query.prev_ms && t <= query.duration_ms);
+      const bool in_head = (t <= query.curr_ms);
+      if (in_tail && (prev_mask & bit) == 0U) {
+        hit = true;
+        offset = (query.first_step && t == 0U) ? 0U : (t - query.prev_ms);
+      } else if (in_head) {
+        hit = true;
+        offset = (query.duration_ms >= query.prev_ms
+                      ? (query.duration_ms - query.prev_ms)
+                      : 0U) +
+                 t;
+      }
+    }
+    if (hit && hit_count < 32) {
+      hits[hit_count++] = (StudioAnimEvtHit){.index = i, .offset_ms = offset};
+    }
+  }
+
+  for (int i = 1; i < hit_count; ++i) {
+    const StudioAnimEvtHit key = hits[i];
+    int j = i;
+    while (j > 0 && hits[j - 1].offset_ms > key.offset_ms) {
+      hits[j] = hits[j - 1];
+      --j;
+    }
+    hits[j] = key;
+  }
+
+  if (query.looped && fired_mask) {
+    next_mask = 0U;
+    for (int i = 0; i < count; ++i) {
+      if (tr->items[i].time_ms <= query.curr_ms)
+        next_mask |= (1U << (unsigned)i);
+    }
+  }
+
+  int n = 0;
+  for (int i = 0; i < hit_count && n < max_out; ++i) {
+    const int idx = hits[i].index;
+    const char *ename = tr->items[idx].event_name;
+    bool dup = false;
+    for (int k = 0; k < n; ++k) {
+      if (SDL_strcmp(tr->items[out_indices[k]].event_name, ename) == 0) {
+        dup = true;
+        break;
+      }
+    }
+    if (!dup)
+      out_indices[n++] = idx;
+  }
+
+  if (fired_mask)
+    *fired_mask = next_mask;
+  return n;
+}
+
 /* ---- 2D Skeleton Forward Kinematics ---- */
 
 void studio_skeleton2d_init(StudioSkeleton2D *sk) {

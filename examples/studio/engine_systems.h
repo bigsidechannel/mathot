@@ -645,10 +645,22 @@ int studio_nav2d_find_path(const uint8_t *blocked, int w, int h,
                            StudioGridCell *out_path, int max_steps);
 bool studio_anim_events_add(StudioAnimEventTrack *tr, uint32_t time_ms,
                             const char *event_name, const char *payload);
+typedef struct {
+  uint32_t prev_ms;
+  uint32_t curr_ms;
+  uint32_t duration_ms;
+  bool first_step;
+  bool looped;
+} StudioAnimEventQuery;
+
 int studio_anim_events_collect(const StudioAnimEventTrack *tr, uint32_t prev_ms,
                                uint32_t curr_ms, bool looped,
                                uint32_t duration_ms, int *out_indices,
                                int max_out);
+int studio_anim_events_collect_cycle(const StudioAnimEventTrack *tr,
+                                     StudioAnimEventQuery query,
+                                     uint32_t *fired_mask, int *out_indices,
+                                     int max_out);
 void studio_skeleton2d_init(StudioSkeleton2D *sk);
 int studio_skeleton2d_add_bone(StudioSkeleton2D *sk, const char *name,
                                int parent_idx, MtVec2 local_pos,

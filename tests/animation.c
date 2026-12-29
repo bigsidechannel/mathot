@@ -244,9 +244,147 @@ static void check_invalid_inputs(void) {
         MT_ERROR_INVALID_ARGUMENT);
 }
 
+static void check_transition_single_fire_events(void) {
+  const MtAnimFrame windup_frames[] = {
+      {.frame_index = 1, .duration_ns = ms(150)},
+      {.frame_index = 2, .duration_ns = ms(150)},
+  };
+  const MtAnimFrame strike_frames[] = {
+      {.frame_index = 10, .duration_ns = ms(100)},
+      {.frame_index = 11, .duration_ns = ms(200)},
+  };
+  const MtAnimClip from_clip = {
+      .frames = windup_frames, .frame_count = 2, .mode = MT_ANIM_ONCE};
+  const MtAnimClip to_clip = {
+      .frames = strike_frames, .frame_count = 2, .mode = MT_ANIM_LOOP};
+  const MtAnimEvent from_events[] = {
+      {.event_id = 101U, .time_ns = ms(200)},
+      {.event_id = 102U, .time_ns = ms(300)},
+  };
+  const MtAnimEvent to_events[] = {
+      {.event_id = 101U, .time_ns = 0U},
+      {.event_id = 103U, .time_ns = ms(50)},
+      {.event_id = 104U, .time_ns = ms(220)},
+  };
+
+  const uint64_t step_patterns[] = {ms(1), 8333333ULL, 16666667ULL, 33333333ULL,
+                                    ms(200)};
+  MtAnimState ref_to_state = {0};
+  bool have_ref = false;
+  for (size_t p = 0; p < sizeof(step_patterns) / sizeof(step_patterns[0]);
+       ++p) {
+    MtAnimState from_state = {0};
+    CHECK(mt_anim_init(from_clip, &from_state) == MT_SUCCESS);
+    CHECK(mt_anim_step(from_clip, &from_state, ms(150)) == MT_SUCCESS);
+
+    MtAnimTransition tr = {0};
+    CHECK(mt_anim_transition_begin(from_clip, &from_state, to_clip, ms(120),
+                                   &tr) == MT_SUCCESS);
+    CHECK(tr.active && !tr.completed && tr.elapsed_ns == 0);
+
+    uint32_t seen_101 = 0;
+    uint32_t seen_102 = 0;
+    uint32_t seen_103 = 0;
+    uint32_t seen_104 = 0;
+    uint64_t done = 0;
+    const uint64_t total_run = ms(250);
+    while (done < total_run) {
+      const uint64_t rem = total_run - done;
+      const uint64_t delta = rem < step_patterns[p] ? rem : step_patterns[p];
+      uint32_t ids[16] = {0};
+      MtAnimTransitionOut out = {.event_ids = ids, .capacity = 16};
+      CHECK(mt_anim_transition_step(
+                &tr,
+                (MtAnimTransitionStep){
+                    .from_clip = from_clip,
+                    .from_events = from_events,
+                    .from_event_count = 2,
+                    .to_clip = to_clip,
+                    .to_events = to_events,
+                    .to_event_count = 3,
+                    .delta_ns = delta,
+                },
+                &out) == MT_SUCCESS);
+      for (size_t i = 0; i < out.count && i < out.capacity; ++i) {
+        if (ids[i] == 101U)
+          ++seen_101;
+        else if (ids[i] == 102U)
+          ++seen_102;
+        else if (ids[i] == 103U)
+          ++seen_103;
+        else if (ids[i] == 104U)
+          ++seen_104;
+      }
+      done += delta;
+    }
+    CHECK(seen_101 == 1U);
+    CHECK(seen_102 == 0U);
+    CHECK(seen_103 == 1U);
+    CHECK(seen_104 == 1U);
+    CHECK(!tr.active && tr.completed && tr.elapsed_ns == ms(120));
+    if (!have_ref) {
+      ref_to_state = tr.to_state;
+      have_ref = true;
+    } else {
+      CHECK(states_equal(ref_to_state, tr.to_state));
+    }
+  }
+
+  /* Anlık geçiş (duration_ns == 0): t=0 olayı yalnız ilk adımda ateşlenir. */
+  MtAnimState from_zero = {0};
+  CHECK(mt_anim_init(from_clip, &from_zero) == MT_SUCCESS);
+  MtAnimTransition ztr = {0};
+  CHECK(mt_anim_transition_begin(from_clip, &from_zero, to_clip, 0, &ztr) ==
+        MT_SUCCESS);
+  CHECK(!ztr.active && ztr.completed);
+  uint32_t zids[8] = {0};
+  MtAnimTransitionOut zout = {.event_ids = zids, .capacity = 8};
+  CHECK(mt_anim_transition_step(&ztr,
+                                (MtAnimTransitionStep){
+                                    .from_clip = from_clip,
+                                    .to_clip = to_clip,
+                                    .to_events = to_events,
+                                    .to_event_count = 3,
+                                    .delta_ns = ms(16),
+                                },
+                                &zout) == MT_SUCCESS);
+  CHECK(zout.count == 1U && zids[0] == 101U && zout.weight == 1.0F);
+  CHECK(mt_anim_transition_step(&ztr,
+                                (MtAnimTransitionStep){
+                                    .from_clip = from_clip,
+                                    .to_clip = to_clip,
+                                    .to_events = to_events,
+                                    .to_event_count = 3,
+                                    .delta_ns = ms(16),
+                                },
+                                &zout) == MT_SUCCESS);
+  CHECK(zout.count == 0U && zout.weight == 1.0F);
+
+  /* Geçersiz girdiler durum ve çıktıyı değiştirmemeli. */
+  MtAnimTransition sentinel = ztr;
+  const MtAnimEvent bad_event = {.event_id = 999U, .time_ns = ms(400)};
+  uint32_t dummy[2] = {55U, 66U};
+  MtAnimTransitionOut bad_out = {
+      .event_ids = dummy, .capacity = 2, .count = 9, .weight = 0.25F};
+  CHECK(mt_anim_transition_begin(from_clip, NULL, to_clip, ms(50), &sentinel) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_anim_transition_step(&sentinel,
+                                (MtAnimTransitionStep){
+                                    .from_clip = from_clip,
+                                    .to_clip = to_clip,
+                                    .to_events = &bad_event,
+                                    .to_event_count = 1,
+                                    .delta_ns = ms(10),
+                                },
+                                &bad_out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(states_equal(sentinel.to_state, ztr.to_state));
+  CHECK(bad_out.count == 9U && bad_out.weight == 0.25F && dummy[0] == 55U);
+}
+
 int main(void) {
   check_once_and_loop_equivalence();
   check_pause_resume_restart();
   check_invalid_inputs();
+  check_transition_single_fire_events();
   return 0;
 }
