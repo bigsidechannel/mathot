@@ -6,12 +6,18 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-29 Aralık 2026 · [D8.6–7](DALGA_KUYRUGU.md) için [klavye seçimi](../examples/studio/README.md)
-ve panel aynı ağaç sırasını kullanıyor. `e18d9c2` üzerinde Colab Linux
-llvmpipe ile ağaç, çoklu seçim, hizalama ve ergonomi akışları geçti.
-Sırada [`editor.keyboard`](../scripts/studyo-klavye.py) ile odağı,
-geri alma dalını ve yeni süreçte seçimi iki boyutta doğrulamak var.
-[Hedef haritasında](atlas/README.md) 80/117 ölçüt tamamlandı (%68,4).
+30 Aralık 2026 · [D8.6–D8.7](DALGA_KUYRUGU.md) `54316be` üzerinde Colab
+Linux Xvfb llvmpipe ile doğrulandı: `editor.keyboard` (4,83 sn),
+`editor.studio_scale`, `editor.invalid_test_args` ve `player.invalid_args`
+4/4 geçti. [`studyo-klavye.py`](../scripts/studyo-klavye.py)
+`keyboard_ok focus=26 align=2 undo=2 redo=1 branch=1 reopen=2`,
+`studyo-{agac,coklu,hizala,ergonomi}.py` 4/4 ve `build-debug` CPU CTest
+**76/76** (250,23 sn) geçti. Yalnız `examples/editor.c` satır 394–398
+`clang-format-18` biçim uyarısı verdi (sonraki pakette düzeltilecek).
+[Hedef haritasında](atlas/README.md) 82/117 ölçüt tamamlandı (%70,1;
+Sahne düzenleme 11/11). Sıradaki iş D8.8–D8.10 (`03.07`–`03.09`):
+poligon collider köşe sürükleme/geri alma, katman-maske eşliği ve
+prefab yeniden aktarımda yerel değişikliklerin korunması.
 
 D8.5 Colab Linux Debug `d3c8cee` üzerinde [1.0.0 hata kodu
 karşılaştırması](API.md) 19 sonuçta eşleşti. Özgün günlük testi ve 47

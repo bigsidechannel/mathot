@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 990" width="1080" height="990" role="img">
-<title>Mathot Progress Atlas · 80/117 kayıtlı ölçüt</title>
+<title>Mathot Progress Atlas · 82/117 kayıtlı ölçüt</title>
 <rect width="1080" height="990" rx="14" fill="#0d1117"/>
 <g font-family="DejaVu Sans, sans-serif">
 <text x="30" y="36" font-size="16" font-weight="700" fill="#42d392" text-anchor="start">MATHOT    /    VULKAN  1.3    +    C23</text>
 <text x="30" y="82" font-size="36" font-weight="700" fill="#eef5ff" text-anchor="start">2D motor hedefleri</text>
-<text x="30" y="112" font-size="17" font-weight="400" fill="#b1bfd0" text-anchor="start">29.12.2026    ·    13 alan    ·    Son 7 günde +43 ölçüt</text>
-<text x="1050" y="73" font-size="52" font-weight="700" fill="#42d392" text-anchor="end">%68,4</text>
-<text x="1050" y="109" font-size="19" font-weight="400" fill="#b1bfd0" text-anchor="end">80/117 tamamlandı    ·    37 açık</text>
+<text x="30" y="112" font-size="17" font-weight="400" fill="#b1bfd0" text-anchor="start">30.12.2026    ·    13 alan    ·    Son 7 günde +45 ölçüt</text>
+<text x="1050" y="73" font-size="52" font-weight="700" fill="#42d392" text-anchor="end">%70,1</text>
+<text x="1050" y="109" font-size="19" font-weight="400" fill="#b1bfd0" text-anchor="end">82/117 tamamlandı    ·    35 açık</text>
 <rect x="30.0" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="38.717948717948715" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="47.43589743589743" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
@@ -26,8 +26,8 @@
 <rect x="169.48717948717947" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="178.2051282051282" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="186.9230769230769" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
-<rect x="195.64102564102564" y="129" width="7.323076923076922" height="11" rx="1" fill="#60b7ff"/>
-<rect x="204.35897435897434" y="129" width="7.323076923076922" height="11" rx="1" fill="#60b7ff"/>
+<rect x="195.64102564102564" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
+<rect x="204.35897435897434" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="213.07692307692307" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="221.79487179487177" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="230.5128205128205" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
@@ -125,13 +125,11 @@
 <rect x="1032.5641025641025" y="129" width="7.323076923076922" height="11" rx="1" fill="#c79aff"/>
 <rect x="1041.2820512820513" y="129" width="7.323076923076922" height="11" rx="1" fill="#c79aff"/>
 <rect x="30" y="154" width="14" height="14" rx="3" fill="#42d392"/>
-<text x="51" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Tamamlandı (80)</text>
-<rect x="186" y="154" width="14" height="14" rx="3" fill="#60b7ff"/>
-<text x="207" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Test bekliyor (2)</text>
-<rect x="358" y="154" width="14" height="14" rx="3" fill="#c79aff"/>
-<text x="379" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">İnsan / cihaz (7)</text>
-<rect x="530" y="154" width="14" height="14" rx="3" fill="#34445b"/>
-<text x="551" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Kanıt aranıyor (28)</text>
+<text x="51" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Tamamlandı (82)</text>
+<rect x="186" y="154" width="14" height="14" rx="3" fill="#c79aff"/>
+<text x="207" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">İnsan / cihaz (7)</text>
+<rect x="358" y="154" width="14" height="14" rx="3" fill="#34445b"/>
+<text x="379" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Kanıt aranıyor (28)</text>
 <rect x="30" y="184" width="504" height="91" rx="6" fill="#161d27"/>
 <text x="44" y="212" font-size="16" font-weight="700" fill="#b1bfd0" text-anchor="start">01</text>
 <text x="78" y="212" font-size="18" font-weight="700" fill="#eef5ff" text-anchor="start">Çekirdek ve kayıt</text>
@@ -179,7 +177,7 @@
 <rect x="546" y="184" width="504" height="91" rx="6" fill="#161d27"/>
 <text x="560" y="212" font-size="16" font-weight="700" fill="#b1bfd0" text-anchor="start">02</text>
 <text x="594" y="212" font-size="18" font-weight="700" fill="#eef5ff" text-anchor="start">Sahne düzenleme</text>
-<text x="1034" y="212" font-size="17" font-weight="700" fill="#42d392" text-anchor="end">9/11   %82</text>
+<text x="1034" y="212" font-size="17" font-weight="700" fill="#42d392" text-anchor="end">11/11   %100</text>
 <g id="goal-02.01"><title>02.01 · Gizmo ve kamera sınırını düzenle · Tamamlandı · #159</title>
 <rect x="560" y="226" width="34" height="34" rx="3" fill="#42d392"/>
 <text x="577.0" y="248.0" font-size="15" font-weight="700" fill="#071d23" text-anchor="middle">01</text>
@@ -216,12 +214,12 @@
 <rect x="864" y="226" width="34" height="34" rx="3" fill="#42d392"/>
 <text x="881.0" y="248.0" font-size="15" font-weight="700" fill="#071d23" text-anchor="middle">09</text>
 </g>
-<g id="goal-02.10"><title>02.10 · Yalnız klavyeyle hizala ve geri al · Test bekliyor · D8.6</title>
-<rect x="902" y="226" width="34" height="34" rx="3" fill="#60b7ff"/>
+<g id="goal-02.10"><title>02.10 · Yalnız klavyeyle hizala ve geri al · Tamamlandı · D8.6</title>
+<rect x="902" y="226" width="34" height="34" rx="3" fill="#42d392"/>
 <text x="919.0" y="248.0" font-size="15" font-weight="700" fill="#071d23" text-anchor="middle">10</text>
 </g>
-<g id="goal-02.11"><title>02.11 · İki ekran boyutunda odak sırasını karşılaştır · Test bekliyor · D8.7</title>
-<rect x="940" y="226" width="34" height="34" rx="3" fill="#60b7ff"/>
+<g id="goal-02.11"><title>02.11 · İki ekran boyutunda odak sırasını karşılaştır · Tamamlandı · D8.7</title>
+<rect x="940" y="226" width="34" height="34" rx="3" fill="#42d392"/>
 <text x="957.0" y="248.0" font-size="15" font-weight="700" fill="#071d23" text-anchor="middle">11</text>
 </g>
 <rect x="30" y="284" width="504" height="91" rx="6" fill="#161d27"/>
@@ -655,30 +653,33 @@
 <rect x="546" y="784" width="504" height="91" rx="6" fill="#161d27"/>
 <text x="560" y="812" font-size="18" font-weight="700" fill="#eef5ff" text-anchor="start">Birikimli ilerleme</text>
 <g><title>2026-12-20 · 8/117</title>
-<rect x="560.0" y="850.9" width="56.1" height="3.1" rx="1" fill="#42d392"/>
+<rect x="560.0" y="850.9756097560976" width="49.0875" height="3.024390243902439" rx="1" fill="#42d392"/>
 </g>
 <g><title>2026-12-21 · 30/117</title>
-<rect x="626.0" y="842.375" width="56.1" height="11.625" rx="1" fill="#42d392"/>
+<rect x="617.75" y="842.6585365853658" width="49.0875" height="11.341463414634147" rx="1" fill="#42d392"/>
 </g>
 <g><title>2026-12-22 · 37/117</title>
-<rect x="692.0" y="839.6625" width="56.1" height="14.3375" rx="1" fill="#42d392"/>
+<rect x="675.5" y="840.0121951219512" width="49.0875" height="13.987804878048781" rx="1" fill="#42d392"/>
 </g>
 <g><title>2026-12-26 · 44/117</title>
-<rect x="758.0" y="836.95" width="56.1" height="17.05" rx="1" fill="#42d392"/>
+<rect x="733.25" y="837.3658536585366" width="49.0875" height="16.634146341463413" rx="1" fill="#42d392"/>
 </g>
 <g><title>2026-12-27 · 50/117</title>
-<rect x="824.0" y="834.625" width="56.1" height="19.375" rx="1" fill="#42d392"/>
+<rect x="791.0" y="835.0975609756098" width="49.0875" height="18.902439024390244" rx="1" fill="#42d392"/>
 </g>
 <g><title>2026-12-28 · 72/117</title>
-<rect x="890.0" y="826.1" width="56.1" height="27.9" rx="1" fill="#42d392"/>
+<rect x="848.75" y="826.780487804878" width="49.0875" height="27.21951219512195" rx="1" fill="#42d392"/>
 </g>
 <g><title>2026-12-29 · 80/117</title>
-<rect x="956.0" y="823.0" width="56.1" height="31.0" rx="1" fill="#42d392"/>
+<rect x="906.5" y="823.7560975609756" width="49.0875" height="30.24390243902439" rx="1" fill="#42d392"/>
+</g>
+<g><title>2026-12-30 · 82/117</title>
+<rect x="964.25" y="823.0" width="49.0875" height="31.0" rx="1" fill="#42d392"/>
 </g>
 <text x="560" y="870" font-size="13" font-weight="400" fill="#b1bfd0" text-anchor="start">20.12</text>
-<text x="1034" y="870" font-size="13" font-weight="400" fill="#b1bfd0" text-anchor="end">29.12</text>
+<text x="1034" y="870" font-size="13" font-weight="400" fill="#b1bfd0" text-anchor="end">30.12</text>
 <text x="30" y="910" font-size="17" font-weight="700" fill="#eef5ff" text-anchor="start">Geliştirme paketleri</text>
-<text x="1050" y="910" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="end">55/57   ·   Hedef oranına dahil edilmez</text>
+<text x="1050" y="910" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="end">57/57   ·   Hedef oranına dahil edilmez</text>
 <rect x="30.0" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
 <rect x="47.89473684210526" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
 <rect x="65.78947368421052" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
@@ -734,7 +735,7 @@
 <rect x="960.5263157894738" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
 <rect x="978.421052631579" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
 <rect x="996.3157894736843" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
-<rect x="1014.2105263157895" y="924" width="14.673684210526316" height="14" rx="1" fill="#60b7ff"/>
-<rect x="1032.1052631578948" y="924" width="14.673684210526316" height="14" rx="1" fill="#60b7ff"/>
+<rect x="1014.2105263157895" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
+<rect x="1032.1052631578948" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
 <text x="30" y="970" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="start">Her numaralı kare bir kabul ölçütü. Alan ve kare numarası birlikte kayıt kodunu verir (ör. 06.05).</text>
 </g></svg>

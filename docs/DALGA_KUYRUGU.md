@@ -106,8 +106,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D8.4 01.09 · `a44f111` üzerinde dört üreticiyle 30 Colab koşusunda 491.590 kabul edilen iş tam bir kez tamamlandı. Dolu ve kapalı kuyruk, geri çağrıdan kapatma ve en küçük kurulu paket geçerli.
 
 - [x] D8.5 01.10 · Colab Linux Debug `d3c8cee` üzerinde 1.0.0 ile güncel paket 19 sonuçta eşleşti. Özgün günlük testi ve 47 tüketici geçti. `419f80b` üzerinde eksik geçmiş, yanlış hata kodu ve çift boş çıktı reddedildi.
-- [?] D8.6 02.10 · Klavyeyle seçimi genişlet, hizala, tek adımda geri al ve yeni dalı kaydet.
-- [?] D8.7 02.11 · Aynı sahne ağacında odak sırasını normal ve dar pencerede karşılaştır.
+- [x] D8.6 02.10 · `54316be` Colab Linux Xvfb llvmpipe: `editor.keyboard` (4,83 sn) ve `studyo-klavye.py` geçti (`keyboard_ok focus=26 align=2 undo=2 redo=1 branch=1 reopen=2`). `build-debug` 76/76 geçti.
+- [x] D8.7 02.11 · `54316be` Colab Linux Xvfb llvmpipe: `1360x824` ve `960x660` pencerelerinde aynı 26 adımlı odak sırası doğrulandı; `studyo-{agac,coklu,hizala,ergonomi}.py` geçti.
 
 ## BLOCKED_HUMAN
 

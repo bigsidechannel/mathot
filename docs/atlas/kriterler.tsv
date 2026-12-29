@@ -18,8 +18,8 @@ id	alan	durum	tarih	kaynak	kabul
 02.07	Sahne düzenleme	done	2026-12-26	#151	Çoğaltma ve silmede geçmişi koru
 02.08	Sahne düzenleme	done	2026-12-21	#127	Kamerayı seçime odakla
 02.09	Sahne düzenleme	done	2026-12-22	#137	Toplu görünürlük ve kilidi değiştir
-02.10	Sahne düzenleme	ready	-	D8.6	Yalnız klavyeyle hizala ve geri al
-02.11	Sahne düzenleme	ready	-	D8.7	İki ekran boyutunda odak sırasını karşılaştır
+02.10	Sahne düzenleme	done	2026-12-30	D8.6	Yalnız klavyeyle hizala ve geri al
+02.11	Sahne düzenleme	done	2026-12-30	D8.7	İki ekran boyutunda odak sırasını karşılaştır
 03.01	Çarpışma ve prefab	done	2026-12-21	#125	Seçimden prefab üret ve yerleştir
 03.02	Çarpışma ve prefab	done	2026-12-21	#126	Prefab değişikliğini örneklere yay
 03.03	Çarpışma ve prefab	done	2026-12-21	#130	İki sahne arasında prefab paylaş
