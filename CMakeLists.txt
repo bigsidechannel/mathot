@@ -379,10 +379,10 @@ if(MATHOT_FILES)
       set_tests_properties(tools.studio_pack_audit PROPERTIES TIMEOUT 30)
       add_test(NAME tools.studio_delivery_scenes COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_delivery_scenes.py")
-      set_tests_properties(tools.studio_delivery_scenes PROPERTIES TIMEOUT 30)
+      set_tests_properties(tools.studio_delivery_scenes PROPERTIES TIMEOUT 90)
       add_test(NAME tools.studio_anim_recovery COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_anim_recovery.py")
-      set_tests_properties(tools.studio_anim_recovery PROPERTIES TIMEOUT 30)
+      set_tests_properties(tools.studio_anim_recovery PROPERTIES TIMEOUT 90)
       add_test(NAME tools.studio_merge_anim_perf COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_merge_anim_perf.py")
       set_tests_properties(tools.studio_merge_anim_perf PROPERTIES TIMEOUT 30)
@@ -392,6 +392,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.studio_persist_rules_repro COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_persist_rules_repro.py")
       set_tests_properties(tools.studio_persist_rules_repro PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.studio_gizmo_ergonomy_drawer COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_gizmo_ergonomy_drawer.py")
+      set_tests_properties(tools.studio_gizmo_ergonomy_drawer PROPERTIES TIMEOUT 45)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)

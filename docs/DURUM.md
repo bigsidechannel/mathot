@@ -6,6 +6,14 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
+29 Aralık 2026 · D7.21 (`4160e83`) üzerine D7.22 araçları, Linux
+regresyonu ve iki CTest grup süresi güncellendi. Google Colab'da
+`ctest --test-dir build-debug -j1` 71/71 geçti. ASan yapılandırmasında
+D7.21 ve D7.22 araç testleri 2/2 geçti. Gerçek Linux editörüyle sanal
+ekranda gizmo, ergonomi ve çekmece deneyleri 1360×824 ve 960×660
+boyutlarında 10 PNG ve üç JSON üretti. Gizmo ve ergonomi yeni süreçte
+yeniden açıldı. Motor sürümü 1.43.0. Bekleyen izin yok.
+
 Temiz kurulumdan başlayarak iki sahne oluşturma, kaydetme, yeniden
 açma ve taşınan paketi çalıştırma sırasında ilk takılma noktasını kaydet.
 [#73](https://github.com/bigsidechannel/mathot/issues/73) teknik deneyinin

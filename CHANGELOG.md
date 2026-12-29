@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- Gizmo, ergonomi ve çekmece doğrulama araçları artık bozuk proje ve
+  görüntüleri reddeder. İki boyut da geçerse `--shots-dir` görüntülerini
+  ve isteğe bağlı `--json-out` raporunu yazar. Motor API'si ve dosya
+  biçimleri değişmediği için sürüm 1.43.0 olarak kaldı.
+
 - **Temiz Linux/Windows paketleme, 47'li C23 SDK göçü ve geriye uyumluluk matrisi (#82 · Dalga 6 · D6.2):**
   `scripts/tuketici-kontrol.py` listesi `1.36.0`..`1.42.0` sürümlerini
   kapsayacak şekilde `47` eski tüketiciye genişletildi. `foundation_test.c`

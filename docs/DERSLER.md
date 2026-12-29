@@ -1,5 +1,20 @@
 # Tekrarı önleme
 
+## Gizmo, ergonomi ve çekmece çıktılarının korunması · D7.22
+
+Önceki araçlar bağlantıyı çözerek hedefi çalıştırıyor ve ilk boyutun
+PNG dosyalarını ikinci deney bitmeden kullanıcının dizinine yazıyordu.
+[Ortak denetim](../scripts/studio_ui_check.py) editörü çalıştırmadan önce
+yolları denetler. İki boyutun sonuçlarını geçici dizinlerde doğrular.
+Her PNG ve JSON ayrı ayrı atomik yazılır. Yazım hatasında eski içerikler
+geri yüklenir. Bu yöntem süreç kesintisinde tüm grubun birlikte
+değişmesini garanti etmez. [Regresyon](../tests/studio_gizmo_ergonomy_drawer.py)
+ikinci boyuttaki bozuk görüntüyü ve JSON değişiminden sonraki hatayı da sınar.
+
+Colab'da sahne teslimi ve animasyon kurtarma grupları çok sayıda
+alt süreç başlattığı için toplam 30 saniyeyi aşabiliyor. CTest grup
+sınırı 90 saniyeye çıkarıldı. Alt süreçlerin kendi sınırları korunuyor.
+
 ## Kalıcılık, kural editörü ve hata tekrar araçlarında doğrulama ile atomik çıktı koruması · D7.21
 
 [studyo-kalici.py](../scripts/studyo-kalici.py) daha önce ELF64/PE64/kardeş `SDL3.dll`/`editor-data` ön doğrulaması, üretilen `project.mtproj`/`scenes/main.mtscene`/`scenes/main.mtscene.rules` FNV-1a sağlama toplamı, `scenes/main.mtscene.tiles` (`mathot-tiles-v1`) hücre sırası denetimi, sıkı `persist_save`/`persist_reload` ayrıştırması ve `chmod 0555` hatasında güvenli dizin izni geri alması olmadan çalışıyordu; [studyo-kurallar.py](../scripts/studyo-kurallar.py) düzenleyiciyi çalıştırmadan önce `--shots-dir` içindeki mevcut PNG'leri siliyor, WAV fikstürü ile içe aktarılan `assets/tone*.wav`, `editor_scene.mtscene*` FNV-1a ve tam PNG CRC32/piksel bütünlüğünü denetlemiyordu; [studyo-hata-tekrar.py](../scripts/studyo-hata-tekrar.py) ise `--repo-root`/`--json-out` desteği, `hata-tekrar.py` sembolik bağlantı ve işlev denetimi, bozuk paket reddi, CLI onay reddi ve `export_minimal_regression` sembolik bağlantı/AST doğrulamasından yoksundu. Üç araç da sıkı ön doğrulama, aygıt/FIFO/sembolik bağlantı ve korumalı depo yolu reddi ve önceki çıktıyı koruyan `fsync` destekli atomik `--json-out` yazımıyla, [studyo-kurallar.py](../scripts/studyo-kurallar.py) ayrıca `$studio/fixtures` uyumu ve atomik `--shots-dir` yazımıyla güçlendirildi; Linux CTest üzerindeki [studio_persist_rules_repro.py](../tests/studio_persist_rules_repro.py) (`tools.studio_persist_rules_repro`) tüm pozitif, `$studio/fixtures`, PE64/ELF64, geri alma ve bozuk/saldırgan girdi senaryolarını doğrular.
