@@ -225,8 +225,9 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
     SDL_snprintf(nm, sizeof nm, "Crowd_%d", i);
     const float cx = (float)(i % 8 - 4) * 1.2f;
     const float cy = (float)(i / 8 - 4) * 0.9f;
-    if (!add_sprite_node(s, (uint64_t)(100 + i), nm, "assets/sprites/solid_a.png",
-                         (MtVec2){cx, cy}, (MtVec2){0.6f, 0.6f}))
+    if (!add_sprite_node(s, (uint64_t)(100 + i), nm,
+                         "assets/sprites/solid_a.png", (MtVec2){cx, cy},
+                         (MtVec2){0.6f, 0.6f}))
       return false;
   }
   studio_debug_init(&s->live_debugger);
@@ -253,8 +254,9 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
   }
 
   s->app.scene.count = 0;
-  static const char *const kAlt[3] = {
-      "assets/sprites/solid_a.png", "assets/sprites/solid_b.png", "assets/sprites/mover.png"};
+  static const char *const kAlt[3] = {"assets/sprites/solid_a.png",
+                                      "assets/sprites/solid_b.png",
+                                      "assets/sprites/mover.png"};
   for (int i = 0; i < 6; ++i) {
     char nm[32];
     SDL_snprintf(nm, sizeof nm, "Alt_%d", i);

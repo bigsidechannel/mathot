@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-from studio_png import read_png
+from studio_png import read_rgb_rows
 
 ASPECTS = ((640, 360), (640, 480), (480, 480), (360, 640))
 
@@ -27,14 +27,21 @@ def run_cmd(cmd: list[str], label: str) -> str:
     return output
 
 
+def load_rgba(path: Path, expected_size: tuple[int, int]) -> bytes:
+    w, h, rows = read_rgb_rows(path.read_bytes(), path, force_rgba=True)
+    if (w, h) != expected_size:
+        raise RuntimeError(f"{path} boyut uyuşmuyor: {(w, h)} != {expected_size}")
+    raw = b"".join(rows)
+    if len(raw) != w * h * 4:
+        raise RuntimeError(f"{path} RGBA bayt uzunluğu uyumsuz: {len(raw)}")
+    return raw
+
+
 def center_rgb(path: Path, size: tuple[int, int]) -> tuple[int, int, int]:
-    w, h, channels, data = read_png(
-        path.read_bytes(), path, rgb8=True, expected_size=size
-    )
-    if channels != 3:
-        raise RuntimeError(f"{path} beklenmeyen kanal sayısı: {channels}")
-    off = ((h // 2) * w + (w // 2)) * 3
-    return (data[off], data[off + 1], data[off + 2])
+    raw = load_rgba(path, size)
+    w, h = size
+    off = ((h // 2) * w + (w // 2)) * 4
+    return (raw[off], raw[off + 1], raw[off + 2])
 
 
 def main() -> None:
@@ -119,9 +126,7 @@ def main() -> None:
         if "PLAYER_PROJECT_OK" not in pak_out or "exceeded=0" not in pak_out:
             raise RuntimeError(f"player pak hatası:\n{pak_out}")
         assert ref_shot is not None
-        _, _, _, raw_ref = read_png(ref_shot.read_bytes(), ref_shot, rgb8=True, expected_size=(640, 360))
-        _, _, _, raw_pak = read_png(pak_shot.read_bytes(), pak_shot, rgb8=True, expected_size=(640, 360))
-        if raw_ref != raw_pak:
+        if load_rgba(ref_shot, (640, 360)) != load_rgba(pak_shot, (640, 360)):
             raise RuntimeError("player --project ve --pak 640x360 piksel çıktısı farklı")
 
         env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}
