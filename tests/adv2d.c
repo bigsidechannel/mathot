@@ -145,11 +145,9 @@ static void check_raycast_layer_filter(void) {
   CHECK(fabsf(hit.hit.distance - 5.0f) < 1e-4f);
 
   /* Eşleşme yok, menzil dışı ve boş hedef dizisi temiz sıfır sonuç döndürür. */
-  hit = (MtRayLayerHit2){.hit = {.hit = true, .distance = 7.0f},
-                         .index = 9,
-                         .id = 999U};
-  const MtLayerFilter ray_none = {.layer = layer_player_ray,
-                                  .mask = 1U << 4U};
+  hit = (MtRayLayerHit2){
+      .hit = {.hit = true, .distance = 7.0f}, .index = 9, .id = 999U};
+  const MtLayerFilter ray_none = {.layer = layer_player_ray, .mask = 1U << 4U};
   CHECK(mt_raycast_aabb2_filtered(ray, ray_none, targets, target_count, &hit) ==
         MT_SUCCESS);
   CHECK(!hit.hit.hit && hit.hit.distance == 0.0f && hit.index == 0 &&
@@ -193,31 +191,27 @@ static void check_raycast_layer_filter(void) {
   CHECK(hit.hit.distance == 0.0f);
 
   /* Hata yolları çıktı belleğini (sentinel) değiştirmeden reddedilir. */
-  MtRayLayerHit2 sentinel = {.hit = {.hit = true, .distance = 42.0f},
-                             .index = 7,
-                             .id = 777U};
+  MtRayLayerHit2 sentinel = {
+      .hit = {.hit = true, .distance = 42.0f}, .index = 7, .id = 777U};
   CHECK(mt_raycast_aabb2_filtered(ray, ray_both, targets, target_count, NULL) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_raycast_aabb2_filtered(ray, ray_both, NULL, 1, &sentinel) ==
         MT_ERROR_INVALID_ARGUMENT);
-  CHECK(mt_raycast_aabb2_filtered(
-            (MtRay2){.origin = {0.0f, 0.0f},
-                     .direction = {0.0f, 0.0f},
-                     .max_dist = 10.0f},
-            ray_both, targets, target_count,
-            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
-  CHECK(mt_raycast_aabb2_filtered(
-            (MtRay2){.origin = {0.0f, 0.0f},
-                     .direction = {1.0f, 0.0f},
-                     .max_dist = 0.0f},
-            ray_both, targets, target_count,
-            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
-  CHECK(mt_raycast_aabb2_filtered(
-            (MtRay2){.origin = {NAN, 0.0f},
-                     .direction = {1.0f, 0.0f},
-                     .max_dist = 10.0f},
-            ray_both, targets, target_count,
-            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_raycast_aabb2_filtered((MtRay2){.origin = {0.0f, 0.0f},
+                                           .direction = {0.0f, 0.0f},
+                                           .max_dist = 10.0f},
+                                  ray_both, targets, target_count,
+                                  &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_raycast_aabb2_filtered((MtRay2){.origin = {0.0f, 0.0f},
+                                           .direction = {1.0f, 0.0f},
+                                           .max_dist = 0.0f},
+                                  ray_both, targets, target_count,
+                                  &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_raycast_aabb2_filtered((MtRay2){.origin = {NAN, 0.0f},
+                                           .direction = {1.0f, 0.0f},
+                                           .max_dist = 10.0f},
+                                  ray_both, targets, target_count,
+                                  &sentinel) == MT_ERROR_INVALID_ARGUMENT);
   const MtRayTarget2 bad_nonmatching = {
       .bounds = {.min = {5.0f, 0.0f}, .max = {2.0f, 1.0f}},
       .filter = {.layer = layer_ghost, .mask = layer_ghost},

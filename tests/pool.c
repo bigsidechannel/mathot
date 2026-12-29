@@ -25,7 +25,7 @@ static void long_session(void) {
       CHECK(mt_handle_pool_alloc(&pool, &handles[i]) == MT_SUCCESS);
       CHECK(!mt_handle_pool_valid(&pool, old));
       uint8_t *ptr = mt_arena_alloc(&arena, (MtArenaAllocSpec){16, 16});
-      CHECK(ptr == storage + 16 * (i - persistent));
+      CHECK(ptr == storage + (size_t)16 * (size_t)(i - persistent));
       ptr[15] = (uint8_t)i;
     }
     CHECK(pool.alive_count == count && pool.free_top == slots - count);

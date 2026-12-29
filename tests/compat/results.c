@@ -11,6 +11,7 @@ static void expect(const char *operation, MtResult actual, int code,
                    const char *name) {
   const char *result = mt_result_name(actual);
   if (!result || (int)actual != code || strcmp(result, name) != 0) {
+    // NOLINTNEXTLINE(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling)
     fprintf(stderr, "%s: expected %d %s, got %d %s\n", operation, code, name,
             (int)actual, result ? result : "NULL");
     exit(1);
@@ -33,6 +34,7 @@ int main(void) {
   expect("io", MT_ERROR_IO, 3, "MT_ERROR_IO");
   expect("internal", MT_ERROR_INTERNAL, 4, "MT_ERROR_INTERNAL");
   expect("unsupported", MT_ERROR_UNSUPPORTED, 5, "MT_ERROR_UNSUPPORTED");
+  // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
   expect("unknown", (MtResult)999, 999, "MT_ERROR_UNKNOWN");
 
   MtVec2 vector = {17, 23};
