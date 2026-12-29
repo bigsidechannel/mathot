@@ -221,7 +221,10 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     }
     const uint64_t after_scene_h = studio_scene_nodes_hash(&s->app.scene);
     bool sys_applied = false;
-    if (!applied || before_scene_h == after_scene_h) {
+    if (!applied || before_scene_h == after_scene_h ||
+        (cmd == MT_ECMD_UNDO
+             ? studio_sys_hist_matches_undo(s, before_scene_h)
+             : studio_sys_hist_matches_redo(s, after_scene_h))) {
       sys_applied = cmd == MT_ECMD_UNDO ? studio_sys_hist_undo(s)
                                         : studio_sys_hist_redo(s);
     }

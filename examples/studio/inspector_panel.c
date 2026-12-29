@@ -626,8 +626,8 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
         py += 29.0f;
         /* Satır 2: Body (Static / Dynamic / Kinematic) */
         if (insp_fits(py, 24.0f, content_top, content_bottom)) {
-          const float b1 = floorf((iw - 8.0f) * 0.30f);
-          const float b2 = floorf((iw - 8.0f) * 0.35f);
+          const float b1 = floorf((iw - 8.0f) * 0.27f);
+          const float b2 = floorf((iw - 8.0f) * 0.34f);
           const float b3 = iw - 8.0f - b1 - b2;
           studio_ui_ui_button(s, studio_ui_area(ix, py, b1, 24.0f),
                               PHYSICS_BODY, STUDIO_BODY_STATIC, -1, "Static",
@@ -646,8 +646,8 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
         py += 29.0f;
         /* Satır 3: Trigger + Layer + Mask */
         if (insp_fits(py, 24.0f, content_top, content_bottom)) {
-          const float b1 = floorf((iw - 8.0f) * 0.34f);
-          const float b2 = floorf((iw - 8.0f) * 0.33f);
+          const float b1 = floorf((iw - 8.0f) * 0.33f);
+          const float b2 = floorf((iw - 8.0f) * 0.32f);
           const float b3 = iw - 8.0f - b1 - b2;
           char lbuf[16], mbuf[16];
           int lnum = 1;

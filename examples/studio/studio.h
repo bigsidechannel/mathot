@@ -809,6 +809,7 @@ enum { STUDIO_SYS_HIST_MAX = 32 };
 
 typedef struct {
   uint64_t hash;
+  uint64_t scene_hash;
   StudioLightingState lighting;
   StudioInputMap input_map;
   StudioGameUiBank game_ui;
@@ -1096,6 +1097,8 @@ void studio_sys_hist_reset(Studio *s);
 void studio_sys_hist_push(Studio *s);
 bool studio_sys_hist_undo(Studio *s);
 bool studio_sys_hist_redo(Studio *s);
+bool studio_sys_hist_matches_undo(const Studio *s, uint64_t before_scene_h);
+bool studio_sys_hist_matches_redo(const Studio *s, uint64_t after_scene_h);
 bool studio_reserve_layers(Studio *s, size_t count);
 bool studio_reserve_meta(Studio *s, size_t count);
 bool studio_reserve_prefabs(Studio *s, size_t count);

@@ -164,6 +164,7 @@ static bool sys_snap_capture(const Studio *s, StudioSysSnap *snap) {
   if (!s || !snap)
     return false;
   snap->hash = studio_systems_combined_hash(s);
+  snap->scene_hash = studio_scene_nodes_hash(&s->app.scene);
   snap->camera2d = s->camera2d;
   snap->ai_bank = s->ai_bank;
   snap->timer_bank = s->timer_bank;
@@ -284,6 +285,28 @@ bool studio_sys_hist_redo(Studio *s) {
     return false;
   sys_snap_restore(s, &s->edit->sys_hist[s->edit->sys_hist_cursor], false);
   s->edit->sys_hist_cursor++;
+  return true;
+}
+
+bool studio_sys_hist_matches_undo(const Studio *s, uint64_t before_scene_h) {
+  if (!s || !s->edit || !s->edit->sys_hist || s->edit->sys_hist_cursor < 2)
+    return false;
+  const StudioSysSnap *top = &s->edit->sys_hist[s->edit->sys_hist_cursor - 1];
+  return top->scene_hash == before_scene_h &&
+         top->hash == studio_systems_combined_hash(s);
+}
+
+bool studio_sys_hist_matches_redo(const Studio *s, uint64_t after_scene_h) {
+  if (!s || !s->edit || !s->edit->sys_hist ||
+      s->edit->sys_hist_cursor >= s->edit->sys_hist_count)
+    return false;
+  const StudioSysSnap *next = &s->edit->sys_hist[s->edit->sys_hist_cursor];
+  if (next->scene_hash != after_scene_h)
+    return false;
+  if (s->edit->sys_hist_cursor > 0 &&
+      s->edit->sys_hist[s->edit->sys_hist_cursor - 1].hash !=
+          studio_systems_combined_hash(s))
+    return false;
   return true;
 }
 
