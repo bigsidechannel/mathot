@@ -6,8 +6,8 @@ id	alan	durum	tarih	kaynak	kabul
 01.05	Çekirdek ve kayıt	done	2026-12-28	#163	Okunamayan geçişte sahneyi koru
 01.06	Çekirdek ve kayıt	done	2026-12-21	#128	Prefab verisini atomik kaydet
 01.07	Çekirdek ve kayıt	done	2026-12-27	#153	Bellek denetiminde grafik sızıntısını sına
-01.08	Çekirdek ve kayıt	ready	-	D8.3	Uzun oturumda bellek havuzu kullanımını ölç
-01.09	Çekirdek ve kayıt	unknown	-	plan	İş kuyruğunu yük altında kayıpsız kapat
+01.08	Çekirdek ve kayıt	done	2026-12-29	D8.3	Uzun oturumda bellek havuzu kullanımını ölç
+01.09	Çekirdek ve kayıt	planned	-	D8.4	İş kuyruğunu yük altında kayıpsız kapat
 01.10	Çekirdek ve kayıt	unknown	-	plan	Eski C23 tüketicisiyle hata kodlarını karşılaştır
 02.01	Sahne düzenleme	done	2026-12-27	#159	Gizmo ve kamera sınırını düzenle
 02.02	Sahne düzenleme	done	2026-12-28	#161	Kutuyla seç ve çizim sırasını değiştir

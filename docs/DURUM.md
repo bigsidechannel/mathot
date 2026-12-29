@@ -59,13 +59,18 @@ değişmediği için D7.28 sanal editör ekran kanıtları geçerli kaldı.
 
 README'deki [2D hedef haritası](atlas/progress.svg) ve [etkileşimli
 panel](atlas/index.html) aynı katalogdan üretildi. 29 Aralık'ta 117
-ölçütün 77'si tamamlandı (%65,8). Fizik alanı 8/8 oldu.
+ölçütün 78'i tamamlandı (%66,7). Fizik alanı 8/8 oldu.
 D8.1 Colab Debug üzerinde `1c0bb38` ile 74/74 geçti (266,53 sn).
 D8.2 `4c174f0` üzerinde Linux Debug CPU yapılandırmasında iki fizik,
 adv2d ve atlas testleri 4/4 geçti. Tam Git geçmişiyle
 `scripts/tuketici-kontrol.py build-debug --cc /usr/bin/gcc --config Debug --migration`
 47 eski tüketicide geçti. Grafik kapalı, dosya ve ses açıktı.
-D8.3 [uzun oturum ölçümü](../src/pool/README.md) Colab doğrulaması bekliyor.
+D8.3 [uzun oturum ölçümü](../src/pool/README.md) `8ba84ce` ile geçti.
+Colab GCC 13.3.0 üzerinde `tests/pool.c` ve `src/pool/pool.c` aşağıdaki
+dört fizik profiliyle derlendi. ASan sızıntı denetimi açıktı, bastırma
+kullanılmadı. 216.000 karede tepe 64 yuva ve 896 bayt, kapanışta
+0 yuva ve 0 bayt ölçüldü. Sonraki otomatik iş [D8.4](DALGA_KUYRUGU.md)
+iş kuyruğunu yük altında kayıpsız kapatma ölçütüdür.
 D8.2 için [yatay platform ve mesafe bağı](../src/physics/README.md)
 ölçütleri 06.06 ve 06.07, `5e88281` üzerinde Colab GCC 13.3.0 ile geçti.
 `tests/physics2.c` dosyası `src/input/input.c`, `src/core/log.c` ve
