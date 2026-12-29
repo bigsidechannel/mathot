@@ -572,6 +572,7 @@ void studio_restore_selection(Studio *s, const char *scene_path) {
   const MtEditorScene *scene = &s->app.scene;
   studio_sel_clear(s);
   s->app.selected = scene->count ? 0 : SIZE_MAX;
+  s->reveal_tree_selection = true;
   char path[1100];
   if (SDL_snprintf(path, sizeof path, "%s.selection", scene_path) >=
       (int)sizeof path)

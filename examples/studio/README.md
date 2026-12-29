@@ -1075,7 +1075,15 @@ işaretiyle gösterilir.
 
 ```sh
 python3 scripts/studyo-erisim.py build-gpu/mathot-editor
+python3 scripts/studyo-klavye.py build-gpu/mathot-editor
 ```
+
+[`editor.keyboard`](../../scripts/studyo-klavye.py) aynı 24 nesneli
+sahneyi 1360×824 ve 960×660 boyutlarında kurar. [26 adımlık
+deney](keyboard_test.c) her karede seçili kimliği, odak çerçevesinin
+satırla çakışmasını, grup sırasını ve nesne konumlarını denetler. İki
+yeni süreç kaydedilen sahneleri açar ve son seçimi doğrular. Deney için
+grafik, dosya, örnekler ve `MATHOT_GPU_TESTS` seçeneklerini aç.
 
 [Erişilebilirlik testi](a11y_test.c) Fedora 45 Wayland (geçici Mutter
 oturumu) üzerinde RTX 5070 Laptop ve Mesa llvmpipe ile `%100`

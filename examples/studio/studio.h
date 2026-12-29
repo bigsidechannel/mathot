@@ -1725,6 +1725,9 @@ bool studio_check_panels_160(Studio *s, int step, bool compact, char **args);
  */
 bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
                                char **args);
+int studio_keyboard_frames(void);
+bool studio_check_keyboard(Studio *s, int frame, const char *project,
+                           bool reopen);
 bool studio_check_a11y(Studio *s, int step, const char *proj_dir, int scale);
 bool studio_check_shelf(Studio *s, int step, int scale, char **args);
 bool studio_is_selected(const Studio *s, uint64_t id);

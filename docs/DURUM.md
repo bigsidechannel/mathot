@@ -7,8 +7,10 @@
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
 29 Aralık 2026 · [D8.6–7](DALGA_KUYRUGU.md) için [klavye seçimi](../examples/studio/README.md)
-ve panel aynı ağaç sırasını kullanıyor. Sırada Colab'da iki pencere
-boyutunda görünür odağı, geri alma dalını ve yeni süreçte seçimi doğrulamak var.
+ve panel aynı ağaç sırasını kullanıyor. `e18d9c2` üzerinde Colab Linux
+llvmpipe ile ağaç, çoklu seçim, hizalama ve ergonomi akışları geçti.
+Sırada [`editor.keyboard`](../scripts/studyo-klavye.py) ile odağı,
+geri alma dalını ve yeni süreçte seçimi iki boyutta doğrulamak var.
 [Hedef haritasında](atlas/README.md) 80/117 ölçüt tamamlandı (%68,4).
 
 D8.5 Colab Linux Debug `d3c8cee` üzerinde [1.0.0 hata kodu

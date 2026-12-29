@@ -26,8 +26,8 @@
 <rect x="169.48717948717947" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="178.2051282051282" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="186.9230769230769" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
-<rect x="195.64102564102564" y="129" width="7.323076923076922" height="11" rx="1" fill="#ffbf57"/>
-<rect x="204.35897435897434" y="129" width="7.323076923076922" height="11" rx="1" fill="#ffbf57"/>
+<rect x="195.64102564102564" y="129" width="7.323076923076922" height="11" rx="1" fill="#60b7ff"/>
+<rect x="204.35897435897434" y="129" width="7.323076923076922" height="11" rx="1" fill="#60b7ff"/>
 <rect x="213.07692307692307" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="221.79487179487177" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
 <rect x="230.5128205128205" y="129" width="7.323076923076922" height="11" rx="1" fill="#42d392"/>
@@ -126,12 +126,12 @@
 <rect x="1041.2820512820513" y="129" width="7.323076923076922" height="11" rx="1" fill="#c79aff"/>
 <rect x="30" y="154" width="14" height="14" rx="3" fill="#42d392"/>
 <text x="51" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Tamamlandı (80)</text>
-<rect x="186" y="154" width="14" height="14" rx="3" fill="#ffbf57"/>
-<text x="207" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Geliştiriliyor (2)</text>
-<rect x="366" y="154" width="14" height="14" rx="3" fill="#c79aff"/>
-<text x="387" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">İnsan / cihaz (7)</text>
-<rect x="538" y="154" width="14" height="14" rx="3" fill="#34445b"/>
-<text x="559" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Kanıt aranıyor (28)</text>
+<rect x="186" y="154" width="14" height="14" rx="3" fill="#60b7ff"/>
+<text x="207" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Test bekliyor (2)</text>
+<rect x="358" y="154" width="14" height="14" rx="3" fill="#c79aff"/>
+<text x="379" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">İnsan / cihaz (7)</text>
+<rect x="530" y="154" width="14" height="14" rx="3" fill="#34445b"/>
+<text x="551" y="167" font-size="14" font-weight="400" fill="#b1bfd0" text-anchor="start">Kanıt aranıyor (28)</text>
 <rect x="30" y="184" width="504" height="91" rx="6" fill="#161d27"/>
 <text x="44" y="212" font-size="16" font-weight="700" fill="#b1bfd0" text-anchor="start">01</text>
 <text x="78" y="212" font-size="18" font-weight="700" fill="#eef5ff" text-anchor="start">Çekirdek ve kayıt</text>
@@ -216,12 +216,12 @@
 <rect x="864" y="226" width="34" height="34" rx="3" fill="#42d392"/>
 <text x="881.0" y="248.0" font-size="15" font-weight="700" fill="#071d23" text-anchor="middle">09</text>
 </g>
-<g id="goal-02.10"><title>02.10 · Yalnız klavyeyle hizala ve geri al · Geliştiriliyor · D8.6</title>
-<rect x="902" y="226" width="34" height="34" rx="3" fill="#ffbf57"/>
+<g id="goal-02.10"><title>02.10 · Yalnız klavyeyle hizala ve geri al · Test bekliyor · D8.6</title>
+<rect x="902" y="226" width="34" height="34" rx="3" fill="#60b7ff"/>
 <text x="919.0" y="248.0" font-size="15" font-weight="700" fill="#071d23" text-anchor="middle">10</text>
 </g>
-<g id="goal-02.11"><title>02.11 · İki ekran boyutunda odak sırasını karşılaştır · Geliştiriliyor · D8.7</title>
-<rect x="940" y="226" width="34" height="34" rx="3" fill="#ffbf57"/>
+<g id="goal-02.11"><title>02.11 · İki ekran boyutunda odak sırasını karşılaştır · Test bekliyor · D8.7</title>
+<rect x="940" y="226" width="34" height="34" rx="3" fill="#60b7ff"/>
 <text x="957.0" y="248.0" font-size="15" font-weight="700" fill="#071d23" text-anchor="middle">11</text>
 </g>
 <rect x="30" y="284" width="504" height="91" rx="6" fill="#161d27"/>
@@ -734,7 +734,7 @@
 <rect x="960.5263157894738" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
 <rect x="978.421052631579" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
 <rect x="996.3157894736843" y="924" width="14.673684210526316" height="14" rx="1" fill="#42d392"/>
-<rect x="1014.2105263157895" y="924" width="14.673684210526316" height="14" rx="1" fill="#ffbf57"/>
-<rect x="1032.1052631578948" y="924" width="14.673684210526316" height="14" rx="1" fill="#ffbf57"/>
+<rect x="1014.2105263157895" y="924" width="14.673684210526316" height="14" rx="1" fill="#60b7ff"/>
+<rect x="1032.1052631578948" y="924" width="14.673684210526316" height="14" rx="1" fill="#60b7ff"/>
 <text x="30" y="970" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="start">Her numaralı kare bir kabul ölçütü. Alan ve kare numarası birlikte kayıt kodunu verir (ör. 06.05).</text>
 </g></svg>

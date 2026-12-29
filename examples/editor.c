@@ -193,6 +193,14 @@ int main(int argc, char **argv) {
     layout_mode = 2;
   else if (argc == 3 && strcmp(argv[1], "--test-layout-corrupt") == 0)
     layout_mode = 3;
+  const bool keyboard_args =
+      argc == 4 && argv[2][0] &&
+      (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact"));
+  const bool keyboard_reopen =
+      keyboard_args && !strcmp(argv[1], "--test-keyboard-reopen");
+  const bool keyboard_test =
+      keyboard_reopen || (keyboard_args && !strcmp(argv[1], "--test-keyboard"));
+  const int keyboard_limit = keyboard_reopen ? 1 : studio_keyboard_frames();
   const bool a11y_test = argc == 4 && strcmp(argv[1], "--test-a11y") == 0;
   const bool shelf_compact =
       argc == 6 && strcmp(argv[1], "--test-shelf-compact") == 0;
@@ -368,12 +376,12 @@ int main(int argc, char **argv) {
       preview_test || diag_test || anim_test || sprite_anim_test ||
       tiles_test || fx_test || rules_test || persist_test || nocode_test ||
       recovery_mode || perf_test || layout_mode || a11y_test || shelf_test ||
-      multi_test || prefab_test || layers_test || camera_test ||
-      rule_dbg_test || audio_grp_test || i18n_ui_test || map_perf_test ||
-      export_game_test || tree_search_test || multi_scene_test ||
-      asset_search_test || duplicate_test || reorder_test || quick_keys_test ||
-      rebind_test || multi_ops_test || marquee_align_test || lock_node_test ||
-      perf_hud_test || rule_trace_ui_test || prefab_ui_test ||
+      keyboard_test || multi_test || prefab_test || layers_test ||
+      camera_test || rule_dbg_test || audio_grp_test || i18n_ui_test ||
+      map_perf_test || export_game_test || tree_search_test ||
+      multi_scene_test || asset_search_test || duplicate_test || reorder_test ||
+      quick_keys_test || rebind_test || multi_ops_test || marquee_align_test ||
+      lock_node_test || perf_hud_test || rule_trace_ui_test || prefab_ui_test ||
       overlap_pick_test || grid_step_test || shell_test || theme_test ||
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
       delivery_test || frame_perf_test || test;
@@ -383,6 +391,7 @@ int main(int argc, char **argv) {
     return EXIT_FAILURE;
   }
   const bool compact =
+      (keyboard_test && !strcmp(argv[3], "compact")) ||
       nocode_compact || guard_compact || shelf_compact || recovery_compact ||
       fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
       rules_compact || shell_compact || theme_compact || drawer_compact ||
@@ -439,7 +448,7 @@ int main(int argc, char **argv) {
          marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
          ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
          delivery_parity || delivery_missing || delivery_save_fail ||
-         frame_perf_edit || frame_perf_play))
+         keyboard_reopen || frame_perf_edit || frame_perf_play))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -723,6 +732,13 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Düzen adımı %d başarısız", frames);
       if (++frames == 4)
+        break;
+    }
+    if (keyboard_test && ok) {
+      ok = studio_check_keyboard(&s, frames, argv[2], keyboard_reopen);
+      if (!ok)
+        SDL_SetError("Klavye adımı %d başarısız", frames);
+      if (++frames == keyboard_limit)
         break;
     }
     if (a11y_test && ok) {
@@ -1036,6 +1052,7 @@ int main(int argc, char **argv) {
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
       (shelf_test && frames < 5) ||
+      (keyboard_test && frames < keyboard_limit) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||
       (prefab_test && frames < (prefab_verify ? 3 : 5)) ||
       (layers_test && frames < 3) || (camera_test && frames < 3) ||
