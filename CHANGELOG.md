@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.18–D8.20 kapsamında [geriye uyumlu 1.x C23 animasyon geçiş
+  olayları](src/animation/README.md) (`MtAnimEvent`, `MtAnimTransition`,
+  `mt_anim_transition_begin`, `mt_anim_transition_step`), stüdyo döngü
+  tek-tetikleme toplayıcısı (`studio_anim_events_collect_cycle`), sıkı
+  `.timeline` ayrıştırıcısı, `shake=`/`burst=` olay yükü yönlendirmesi ve
+  `scripts/studyo-anim-ileri.py` (`editor.anim_adv`) eklendi (`d02610f`).
+  Alan 07 (`Animasyon`) 8/8 tamamlandı; eklenen API ve stüdyo davranışları
+  1.44.0 adayı kapsamındadır.
+
 - Dalga 8 D8.14–D8.17 kapsamında [geriye uyumlu 1.x C23 harita kamera kırpması](src/tilemap/README.md)
   (`mt_tilemap_clamp_camera`), `tile_col_rev` tabanlı anında A* yol yenileme,
   `studio_camera2d_step_clamped` / `studio_camera2d_measure_boundary`,

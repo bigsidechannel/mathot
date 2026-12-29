@@ -35,9 +35,23 @@ if (mt_anim_init(clip, &state) == MT_SUCCESS &&
   klibe uyumsuz durum `MT_ERROR_INVALID_ARGUMENT` döndürür ve mevcut durumu
   değiştirmez.
 
+## Geçiş sırasında tek seferlik olaylar
+
+`mt_anim_transition_begin` çıkan klibin mevcut durumundan giren klibin ilk
+karesine deterministik bir geçiş (`MtAnimTransition`) başlatır. Süre sıfır
+verildiğinde geçiş doğrudan giren klibe devredilir (`active=false`,
+`completed=true`).
+
+`mt_anim_transition_step` (`MtAnimTransitionStep` ve `MtAnimTransitionOut`)
+iki klibi birlikte ilerletir ve `MtAnimEvent` dizilerindeki olay kimliklerini
+aktif geçiş boyunca yalnızca bir kez üretir. Aynı `event_id` çıkan ve giren
+klipte birlikte yer alsa da yinelenmez; hata veya aralık dışı olay zamanında
+geçiş durumu ve çıktı tamponu değişmez.
+
 ## Testler
 
 [CTest](../../tests/animation.c) için `ctest --test-dir build-debug -R animation
 --output-on-failure` çalıştır. Tek seferlik ve döngüsel kiplerde farklı kare
-aralıklarının eşitliğini, duraklatma/devam/yeniden başlatma geçişlerini ve
+aralıklarının eşitliğini, duraklatma/devam/yeniden başlatma geçişlerini,
+geçiş olaylarının 5 farklı adım örüntüsünde tek kez tetiklenmesini ve
 geçersiz girdi sınırlarını doğrular.

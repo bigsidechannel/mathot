@@ -59,9 +59,9 @@ id	alan	durum	tarih	kaynak	kabul
 07.03	Animasyon	done	2026-12-26	#147	Atlas karelerinin kimliğini koru
 07.04	Animasyon	done	2026-12-21	#94	Zaman çizelgesini proje geçişinde koru
 07.05	Animasyon	done	2026-12-26	#141	Seçili kareyi sil
-07.06	Animasyon	unknown	-	plan	Geçiş sırasında olayı yalnız bir kez tetikle
-07.07	Animasyon	unknown	-	plan	Ara değer eğrisini yeniden açılışta karşılaştır
-07.08	Animasyon	unknown	-	plan	Kamera ve parçacığı aynı karede başlat
+07.06	Animasyon	done	2026-12-30	D8.18	Geçiş sırasında olayı yalnız bir kez tetikle
+07.07	Animasyon	done	2026-12-30	D8.19	Ara değer eğrisini yeniden açılışta karşılaştır
+07.08	Animasyon	done	2026-12-30	D8.20	Kamera ve parçacığı aynı karede başlat
 08.01	Ses	done	2026-12-28	D3.2	Mikser, döngü ve geçişleri düzenle
 08.02	Ses	done	2026-12-20	#79	Ses gruplarının seviyelerini ayarla
 08.03	Ses	unknown	-	plan	Aygıtsız karışımın örneklerini karşılaştır

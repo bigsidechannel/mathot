@@ -1693,3 +1693,20 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
 - `scripts/studyo-harita-dunya.py` (`editor.map_world`, `c0a5cdd` Colab
   Xvfb llvmpipe 7,55 sn) tüm Alan 05 (`05.04`–`05.07`) akışlarını uçtan
   uca doğrular.
+
+## Animasyon geçiş olayları, eğri yeniden açma ve eşzamanlı efektler (D8.18–D8.20)
+
+- `studio_anim_events_collect_cycle` zaman çizelgesindeki olayları döngü
+  maskesi (`event_fired_mask`) ve aynı karede olay adı tekilleştirmesiyle
+  yalnız bir kez üretir; `.timeline` ayrıştırıcısı fazladan karakter ve
+  yinelenen `node|` satırlarını mevcut bankayı bozmadan reddeder.
+- Olay yükleri (`shake=<0..1>`, `burst=<yayıcı>:<adet>` veya `burst=<adet>`)
+  aynı simülasyon adımında kamera sarsıntısı ve parçacık patlaması başlatır;
+  düğüm kanalları olay yönlendirmesinden önce uygulanır. Çalışma anı
+  durumu (`.state`) bu telemetri etkinse `anim_fx` satırını ekler.
+- `scripts/studyo-anim-ileri.py` (`editor.anim_adv`, `d02610f` Colab Xvfb
+  llvmpipe 6,50 sn) iki süreçte 17 anahtar kare ve 5 eğrinin 102 yoğun
+  örneğini (`max_err=0.000001 bad_rejected=1`), çekirdek `mt_anim_transition`
+  tek-tetiklemesini (`trans_once=1`) ve f11/f12/f48 editör, `--project` ve
+  `--pak` durum/piksel eşliğini doğrular (`frame_delta=0 particles=12
+  shake_px=9.94 fsm_final=Done ed_pae=1`).
