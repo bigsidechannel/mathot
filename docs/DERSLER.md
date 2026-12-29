@@ -1,5 +1,22 @@
 # Tekrarı önleme
 
+## Görev seçici, editör çizim üreticisi ve Z-Order hizalama aracında ön doğrulama ile atomik PNG koruması · D7.14
+
+[gorev.py](../scripts/gorev.py) daha önce boş sorguları, `--grafik`
+enjeksiyon/yol kaçışı karakterlerini, sembolik dizin/FIFO kaynaklarını ve
+eksik `DURUM.md` bölümünü denetlemiyordu.
+[editor_art.py](../tools/editor_art.py) doğrudan `assets/editor/` içine
+çizim yazıp yarıda kesilen bir çalışmada veya hatalı Cairo çıktısında
+dosyaları yarım bırakabiliyordu.
+[studyo-zorder-hizala.py](../scripts/studyo-zorder-hizala.py) ise başlangıçta
+`--shots-dir` içindeki tüm `*.png` dosyalarını siliyor, korumalı depo
+dizinlerini, tam PNG bütünlüğünü ve `NaN`/`Inf` piksel değerlerini
+denetlemiyordu. Üç araç da sıkı ön doğrulama, aygıt/FIFO/sembolik bağlantı
+reddi, tam PNG (`IHDR`/`CRC32`/`IDAT`/`IEND`) kontrolü ve `fsync`/yedek
+geri almalı atomik PNG yayınıyla güçlendirildi; Linux CTest üzerindeki
+[task_art_zorder.py](../tests/task_art_zorder.py)
+(`tools.task_art_zorder`) tüm senaryoları doğrular.
+
 ## Belge, kalite ve .pak v1 üreticisinde bağlantı, sembolik bağlantı ve fsync destekli atomik çıktı koruması · D7.13
 
 [belge-kontrol.py](../scripts/belge-kontrol.py) daha önce boş etiket veya

@@ -368,6 +368,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.docs_quality_pack COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/docs_quality_pack.py")
       set_tests_properties(tools.docs_quality_pack PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.task_art_zorder COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/task_art_zorder.py")
+      set_tests_properties(tools.task_art_zorder PROPERTIES TIMEOUT 30)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
