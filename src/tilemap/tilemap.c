@@ -186,6 +186,86 @@ MtResult mt_tilemap_visible_bounds(MtTilemap2 map, MtCamera2 camera,
   return MT_SUCCESS;
 }
 
+static double clamp_axis(double pos, double lo_map, double hi_map,
+                         double half_view) {
+  const double lo = lo_map + half_view;
+  const double hi = hi_map - half_view;
+  if (lo <= hi) {
+    if (pos < lo) {
+      return lo;
+    }
+    if (pos > hi) {
+      return hi;
+    }
+    return pos;
+  }
+  return 0.5 * (lo_map + hi_map);
+}
+
+MtResult mt_tilemap_clamp_camera(MtTilemap2 map, MtCamera2 camera,
+                                 uint32_t width, uint32_t height,
+                                 MtCamera2 *out) {
+  if (out == NULL || mt_tilemap_validate(map) != MT_SUCCESS || width == 0 ||
+      height == 0 || !vec2_finite(camera.position) ||
+      !isfinite(camera.radians) || !isfinite(camera.zoom) ||
+      camera.zoom <= 0.0f) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const MtCamera2 origin_cam = {
+      .position = {0.0f, 0.0f},
+      .radians = camera.radians,
+      .zoom = camera.zoom,
+  };
+  const MtVec2 corners[4] = {
+      {0.0f, 0.0f},
+      {(float)width, 0.0f},
+      {0.0f, (float)height},
+      {(float)width, (float)height},
+  };
+  double half_w = 0.0;
+  double half_h = 0.0;
+  for (size_t i = 0; i < 4; ++i) {
+    MtVec2 w = {0};
+    const MtResult res =
+        mt_camera2_screen_to_world(origin_cam, width, height, corners[i], &w);
+    if (res != MT_SUCCESS) {
+      return res;
+    }
+    const double ax = fabs((double)w.x);
+    const double ay = fabs((double)w.y);
+    if (ax > half_w) {
+      half_w = ax;
+    }
+    if (ay > half_h) {
+      half_h = ay;
+    }
+  }
+  const double map_min_x = (double)map.origin.x;
+  const double map_max_x =
+      map_min_x + (double)map.columns * (double)map.tile_size.x;
+  const double map_min_y = (double)map.origin.y;
+  const double map_max_y =
+      map_min_y + (double)map.rows * (double)map.tile_size.y;
+  if (!isfinite(map_max_x) || !isfinite(map_max_y) || !isfinite(half_w) ||
+      !isfinite(half_h)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const double cx =
+      clamp_axis((double)camera.position.x, map_min_x, map_max_x, half_w);
+  const double cy =
+      clamp_axis((double)camera.position.y, map_min_y, map_max_y, half_h);
+  const MtVec2 pos = {(float)cx, (float)cy};
+  if (!vec2_finite(pos)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  *out = (MtCamera2){
+      .position = pos,
+      .radians = camera.radians,
+      .zoom = camera.zoom,
+  };
+  return MT_SUCCESS;
+}
+
 #ifdef MATHOT_HAS_GRAPHICS
 MtResult mt_renderer_tilemap(MtRenderer *renderer, MtCamera2 camera,
                              uint32_t width, uint32_t height, MtTilemap2 map,

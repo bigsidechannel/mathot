@@ -2408,6 +2408,7 @@ void editor_activate(Studio *s, Hit h) {
       }
       s->live_debugger.show_nav_grid = true;
       s->nav_step_counter = 0;
+      studio_nav_recompute(s);
       studio_status(s, "A* navigation agent enabled.");
     } else {
       studio_status(s, "A* navigation agent paused.");

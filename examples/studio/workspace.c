@@ -1181,6 +1181,8 @@ bool editor_tile_paint_cell(Studio *s, MtVec2 world_pos) {
     return false;
   layer[idx] = val;
   studio_tiles_sync(s);
+  if (s->nav_active || s->ai_bank.count > 0)
+    studio_nav_recompute(s);
   return true;
 }
 
@@ -1217,6 +1219,8 @@ bool editor_tile_flood_fill(Studio *s, MtVec2 world_pos) {
     }
   }
   studio_tiles_sync(s);
+  if (s->nav_active || s->ai_bank.count > 0)
+    studio_nav_recompute(s);
   return true;
 }
 
@@ -1249,7 +1253,7 @@ bool editor_tile_fill_rect(Studio *s, MtVec2 from_world, MtVec2 to_world) {
   }
   if (changed) {
     studio_tiles_sync(s);
-    if (s->nav_active)
+    if (s->nav_active || s->ai_bank.count > 0)
       studio_nav_recompute(s);
   }
   return changed;
@@ -1296,7 +1300,7 @@ bool editor_tile_clear_layer(Studio *s) {
     editor_tile_record(s);
   SDL_memset(layer, 0, MT_EDITOR_TILE_CELLS);
   studio_tiles_sync(s);
-  if (s->nav_active)
+  if (s->nav_active || s->ai_bank.count > 0)
     studio_nav_recompute(s);
   editor_tile_record(s);
   studio_status(s, s->app.tool == MT_ETOOL_COLLIDER_PAINT
@@ -1311,36 +1315,86 @@ void studio_nav_recompute(Studio *s) {
     return;
   const MtEditorScene *sc =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;
-  const MtEditorNode *agent = NULL;
-  const MtEditorNode *target = NULL;
-  for (size_t i = 0; i < sc->count; ++i) {
-    if (sc->nodes[i].id == s->nav_agent_id)
-      agent = &sc->nodes[i];
-    if (sc->nodes[i].id == s->nav_target_id)
-      target = &sc->nodes[i];
-  }
-  if (!agent || !target) {
-    s->nav_path_len = 0;
-    return;
-  }
   uint8_t blocked[MT_EDITOR_TILE_CELLS];
   for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
     blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
   const int hw = MT_EDITOR_TILE_COLS / 2;
   const int hh = MT_EDITOR_TILE_ROWS / 2;
-  const StudioGridCell start = {
-      SDL_clamp((int)floorf(agent->transform.translation.x) + hw, 0,
-                MT_EDITOR_TILE_COLS - 1),
-      SDL_clamp((int)floorf(agent->transform.translation.y) + hh, 0,
-                MT_EDITOR_TILE_ROWS - 1)};
-  const StudioGridCell goal = {
-      SDL_clamp((int)floorf(target->transform.translation.x) + hw, 0,
-                MT_EDITOR_TILE_COLS - 1),
-      SDL_clamp((int)floorf(target->transform.translation.y) + hh, 0,
-                MT_EDITOR_TILE_ROWS - 1)};
-  s->nav_path_len =
-      studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS,
-                             start, goal, s->nav_path, 64);
+  if (s->nav_agent_id && s->nav_target_id) {
+    const MtEditorNode *agent = NULL;
+    const MtEditorNode *target = NULL;
+    for (size_t i = 0; i < sc->count; ++i) {
+      if (sc->nodes[i].id == s->nav_agent_id)
+        agent = &sc->nodes[i];
+      if (sc->nodes[i].id == s->nav_target_id)
+        target = &sc->nodes[i];
+    }
+    if (agent && target) {
+      const StudioGridCell start = {
+          SDL_clamp((int)floorf(agent->transform.translation.x) + hw, 0,
+                    MT_EDITOR_TILE_COLS - 1),
+          SDL_clamp((int)floorf(agent->transform.translation.y) + hh, 0,
+                    MT_EDITOR_TILE_ROWS - 1)};
+      const StudioGridCell goal = {
+          SDL_clamp((int)floorf(target->transform.translation.x) + hw, 0,
+                    MT_EDITOR_TILE_COLS - 1),
+          SDL_clamp((int)floorf(target->transform.translation.y) + hh, 0,
+                    MT_EDITOR_TILE_ROWS - 1)};
+      s->nav_path_len =
+          studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS,
+                                 MT_EDITOR_TILE_ROWS, start, goal,
+                                 s->nav_path, 64);
+    } else {
+      s->nav_path_len = 0;
+    }
+  } else {
+    s->nav_path_len = 0;
+  }
+  s->nav_last_col_rev = s->tile_col_rev;
+
+  if (s->ai_bank.count > 0) {
+    for (int k = 0; k < s->ai_bank.count && k < STUDIO_AI_AGENTS_MAX; ++k) {
+      StudioAiAgent *ai = &s->ai_bank.items[k];
+      if (ai->mode != STUDIO_AI_CHASE) {
+        ai->path_len = 0;
+        continue;
+      }
+      const MtEditorNode *agent = NULL;
+      const MtEditorNode *target = NULL;
+      for (size_t i = 0; i < sc->count; ++i) {
+        if (sc->nodes[i].id == ai->node_id)
+          agent = &sc->nodes[i];
+        if (ai->target_id != 0U && sc->nodes[i].id == ai->target_id)
+          target = &sc->nodes[i];
+      }
+      if (!target) {
+        for (size_t i = 0; i < sc->count; ++i) {
+          if (sc->nodes[i].id != ai->node_id) {
+            target = &sc->nodes[i];
+            break;
+          }
+        }
+      }
+      if (!agent || !target) {
+        ai->path_len = 0;
+        continue;
+      }
+      const StudioGridCell start = {
+          SDL_clamp((int)floorf(agent->transform.translation.x) + hw, 0,
+                    MT_EDITOR_TILE_COLS - 1),
+          SDL_clamp((int)floorf(agent->transform.translation.y) + hh, 0,
+                    MT_EDITOR_TILE_ROWS - 1)};
+      const StudioGridCell goal = {
+          SDL_clamp((int)floorf(target->transform.translation.x) + hw, 0,
+                    MT_EDITOR_TILE_COLS - 1),
+          SDL_clamp((int)floorf(target->transform.translation.y) + hh, 0,
+                    MT_EDITOR_TILE_ROWS - 1)};
+      ai->path_len = studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS,
+                                            MT_EDITOR_TILE_ROWS, start, goal,
+                                            ai->path, 64);
+    }
+    s->ai_last_col_rev = s->tile_col_rev;
+  }
 }
 
 bool editor_tile_auto_collision(Studio *s) {
@@ -1367,7 +1421,7 @@ bool editor_tile_auto_collision(Studio *s) {
     solid_count += (int)next;
   }
   studio_tiles_sync(s);
-  if (s->nav_active)
+  if (s->nav_active || s->ai_bank.count > 0)
     studio_nav_recompute(s);
   editor_tile_record(s);
   char msg[96];

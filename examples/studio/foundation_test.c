@@ -1174,6 +1174,35 @@ static bool check_camera2d(void) {
        jclean.reversals == 0 && jclean.max_subpixel_err == 0.0f &&
        jbad.width_jitter_px > 0 && jbad.max_rel_drift_px > 0.0f &&
        jbad.reversals > 0;
+
+  /* 5. Boundary-clamped camera transition + negative overshoot control */
+  StudioCamera2D bcam;
+  studio_camera2d_init(&bcam);
+  bcam.use_bounds = true;
+  bcam.min_x = -16.0f;
+  bcam.max_x = 16.0f;
+  bcam.min_y = -10.0f;
+  bcam.max_y = 10.0f;
+  bcam.deadzone = (MtVec2){0.5f, 0.5f};
+  bcam.damping = 8.0f;
+  const MtAabb2 mbox = {.min = {-16.0f, -10.0f}, .max = {16.0f, 10.0f}};
+  const MtVec2 view_w = {16.0f, 9.0f};
+  MtVec2 cpos[40], ctgt[40];
+  studio_camera2d_add_trauma(&bcam, 0.9f);
+  for (int i = 0; i < 40; ++i) {
+    ctgt[i] = (MtVec2){15.5f, 9.5f};
+    studio_camera2d_step_clamped(&bcam, ctgt[i], true, 1.0f / 60.0f, view_w);
+    cpos[i] = (MtVec2){bcam.pos.x + bcam.shake_offset.x,
+                       bcam.pos.y + bcam.shake_offset.y};
+  }
+  StudioCamBoundReport brep, bbad;
+  studio_camera2d_measure_boundary(cpos, ctgt, 40, mbox, view_w, &brep);
+  MtVec2 over_pos[4] = {{0.0f, 0.0f}, {9.5f, 0.0f}, {8.5f, 0.0f}, {10.0f, 0.0f}};
+  MtVec2 over_tgt[4] = {{0.0f, 0.0f}, {9.5f, 0.0f}, {8.5f, 0.0f}, {20.0f, 0.0f}};
+  studio_camera2d_measure_boundary(over_pos, over_tgt, 4, mbox, view_w, &bbad);
+  ok = ok && brep.samples == 40 && brep.max_overshoot_x == 0.0f &&
+       brep.max_overshoot_y == 0.0f && bbad.max_overshoot_x > 1.5f &&
+       bbad.reversals > 0 && !bbad.target_always_visible;
   if (ok)
     puts("STUDIO_CAMERA2D_OK deadzone=1 bounds=1 shake=1 pixel_scale=4 "
          "parallax=1 save_reload=1 bad_rejected=1");

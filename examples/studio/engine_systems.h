@@ -334,6 +334,51 @@ void studio_camera2d_measure_jitter(const MtVec2 *screen_pos_a,
                                     const int *widths_px, const int *heights_px,
                                     int count, StudioPixelJitterReport *out);
 
+/** @brief Harita sınırında kamera geçişi, taşma ve görünürlük ölçüm özeti. */
+typedef struct {
+  /** @brief X ekseninde harita sınırı dışına en büyük taşma (dünya birimi). */
+  float max_overshoot_x;
+  /** @brief Y ekseninde harita sınırı dışına en büyük taşma (dünya birimi). */
+  float max_overshoot_y;
+  /** @brief Ardışık iki kare arasındaki en büyük kamera sıçraması. */
+  float max_step_delta;
+  /** @brief Kameranın etkin sınıra temas ettiği kare sayısı. */
+  int clamped_frames;
+  /** @brief Baskın hareket yönüne ters adım (sekme) sayısı. */
+  int reversals;
+  /** @brief Tüm karelerde hedef görünüm alanı içinde kaldı mı? */
+  bool target_always_visible;
+  /** @brief Değerlendirilen kare sayısı. */
+  int samples;
+} StudioCamBoundReport;
+
+/**
+ * @brief Kamerayı ölü bölge, sönümleme, görünüm yarı boyutu ve sarsıntı
+ * kırpmasıyla harita sınırları içinde bir adım ilerletir.
+ * @param c Güncellenecek 2D kamera durumu.
+ * @param target_pos Takip hedefi dünya konumu.
+ * @param has_target Geçerli takip hedefi var mı?
+ * @param dt Pozitif adım süresi (saniye).
+ * @param view_world Görünüm genişlik ve yüksekliği (dünya birimi).
+ */
+void studio_camera2d_step_clamped(StudioCamera2D *c, MtVec2 target_pos,
+                                  bool has_target, float dt, MtVec2 view_world);
+
+/**
+ * @brief Kamera konum dizisini harita sınırları ve görünüm boyutuna göre
+ * ölçer.
+ * @param cam_positions Kare başına kamera merkez konumları.
+ * @param targets İsteğe bağlı hedef konum dizisi (NULL olabilir).
+ * @param count Kare sayısı.
+ * @param map_bounds Harita dünya sınır kutusu.
+ * @param view_world Görünüm genişlik ve yüksekliği (dünya birimi).
+ * @param out Ölçüm sonucunu alan yapı.
+ */
+void studio_camera2d_measure_boundary(const MtVec2 *cam_positions,
+                                      const MtVec2 *targets, int count,
+                                      MtAabb2 map_bounds, MtVec2 view_world,
+                                      StudioCamBoundReport *out);
+
 /* =========================================================================
  * Stage 13: Auto-Tiling, Chunk Culling & 2D Platformer/Top-Down Physics
  * ========================================================================= */

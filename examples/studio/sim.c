@@ -1020,6 +1020,7 @@ void studio_tiles_sync(Studio *s) {
     else
       s->app.tiles[i] = 0;
   }
+  s->tile_col_rev++;
 }
 
 int studio_tiles_load(TileSnap *t, const char *scene_path) {
@@ -3297,7 +3298,8 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     if (agent && target) {
       const int hw = MT_EDITOR_TILE_COLS / 2;
       const int hh = MT_EDITOR_TILE_ROWS / 2;
-      if ((s->nav_step_counter++ % 12U) == 0U) {
+      if ((s->nav_step_counter++ % 12U) == 0U ||
+          s->nav_last_col_rev != s->tile_col_rev) {
         uint8_t blocked[MT_EDITOR_TILE_CELLS];
         for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
           blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
@@ -3314,6 +3316,7 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
         s->nav_path_len = studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS,
                                                  MT_EDITOR_TILE_ROWS, start,
                                                  goal, s->nav_path, 64);
+        s->nav_last_col_rev = s->tile_col_rev;
       }
       if (s->nav_path_len > 1) {
         const MtVec2 wp = {(float)(s->nav_path[1].x - hw) + 0.5f,
@@ -3332,6 +3335,7 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
 
   /* Wave 4 (D4.2): Multi-agent AI/pathfinding bank step. */
   if (s->ai_bank.count > 0) {
+    const bool ai_map_changed = (s->ai_last_col_rev != s->tile_col_rev);
     uint8_t blocked[MT_EDITOR_TILE_CELLS];
     for (int bi = 0; bi < MT_EDITOR_TILE_CELLS; ++bi)
       blocked[bi] = (s->tiles.col[bi] != 0 || s->app.tiles[bi] == 2) ? 1U : 0U;
@@ -3362,7 +3366,7 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
         const float dy_t = target->transform.translation.y - cur.y;
         const float dist_t = hypotf(dx_t, dy_t);
         if (ai->aggro_radius <= 0.0f || dist_t <= ai->aggro_radius) {
-          if ((ai->replan_tick++ % 12U) == 0U) {
+          if ((ai->replan_tick++ % 12U) == 0U || ai_map_changed) {
             const StudioGridCell start = {
                 SDL_clamp((int)floorf(cur.x) + hw, 0, MT_EDITOR_TILE_COLS - 1),
                 SDL_clamp((int)floorf(cur.y) + hh, 0, MT_EDITOR_TILE_ROWS - 1)};
@@ -3434,6 +3438,7 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
         }
       }
     }
+    s->ai_last_col_rev = s->tile_col_rev;
   }
 
   /* Stage 16: 2D skeleton forward kinematics solve. */
@@ -3607,6 +3612,9 @@ bool studio_runtime_start_play(Studio *s) {
   studio_timeline_runtime_start(s);
   studio_physics_runtime_start(s);
   studio_input_map_reset_runtime(&s->input_map);
+  s->nav_step_counter = 0U;
+  s->nav_last_col_rev = s->tile_col_rev - 1U;
+  s->ai_last_col_rev = s->tile_col_rev - 1U;
   if (s->camera2d.follow_node_id == 0)
     s->camera2d.pos = s->app.camera.position;
   studio_debug_set_paused(&s->live_debugger, false);

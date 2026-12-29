@@ -228,9 +228,85 @@ static void check_raycast_layer_filter(void) {
         sentinel.index == 7 && sentinel.id == 777U);
 }
 
+static void check_astar_obstacle_removal(void) {
+  /* Senaryo A: tamamen kapalı dikey duvar -> tek hücre silinince yol açılır. */
+  uint32_t wall[35] = {0};
+  for (uint32_t r = 0; r < 5; ++r) {
+    wall[(size_t)r * 7u + 3u] = 1u;
+  }
+  const MtTilemap2 map_a = {
+      .tiles = wall,
+      .columns = 7,
+      .rows = 5,
+      .tile_size = {1.0f, 1.0f},
+  };
+  MtTileCoord path[64];
+  size_t len = 99;
+  CHECK(mt_astar_tilemap(map_a, (MtPathQuery){.start = {0, 2}, .goal = {6, 2}},
+                         path, 64, &len) == MT_SUCCESS);
+  CHECK(len == 0);
+
+  wall[2u * 7u + 3u] = 0u;
+  CHECK(mt_astar_tilemap(map_a, (MtPathQuery){.start = {0, 2}, .goal = {6, 2}},
+                         path, 64, &len) == MT_SUCCESS);
+  CHECK(len == 7 && path[0].column == 0 && path[0].row == 2 &&
+        path[len - 1].column == 6 && path[len - 1].row == 2);
+  bool passed_gap = false;
+  for (size_t i = 0; i < len; ++i) {
+    uint32_t tid = 9u;
+    CHECK(mt_tilemap_get(map_a, path[i], &tid) == MT_SUCCESS && tid == 0u);
+    if (path[i].column == 3 && path[i].row == 2) {
+      passed_gap = true;
+    }
+    if (i > 0) {
+      const int32_t dc = path[i].column - path[i - 1].column;
+      const int32_t dr = path[i].row - path[i - 1].row;
+      CHECK((dc < 0 ? -dc : dc) + (dr < 0 ? -dr : dr) == 1);
+    }
+  }
+  CHECK(passed_gap);
+
+  /* Senaryo B: dolambaçlı yol -> engel silinince kısa yol -> geri ekleme. */
+  uint32_t maze[25] = {
+      0, 0, 1, 0, 0, /* row 0 */
+      0, 0, 1, 0, 0, /* row 1 */
+      0, 0, 1, 0, 0, /* row 2 */
+      0, 0, 1, 0, 0, /* row 3 */
+      0, 0, 0, 0, 0, /* row 4 */
+  };
+  const MtTilemap2 map_b = {
+      .tiles = maze,
+      .columns = 5,
+      .rows = 5,
+      .tile_size = {1.0f, 1.0f},
+  };
+  CHECK(mt_astar_tilemap(map_b, (MtPathQuery){.start = {0, 0}, .goal = {4, 0}},
+                         path, 64, &len) == MT_SUCCESS);
+  CHECK(len == 13);
+
+  maze[0u * 5u + 2u] = 0u;
+  CHECK(mt_astar_tilemap(map_b, (MtPathQuery){.start = {0, 0}, .goal = {4, 0}},
+                         path, 64, &len) == MT_SUCCESS);
+  CHECK(len == 5 && path[2].column == 2 && path[2].row == 0);
+
+  maze[0u * 5u + 2u] = 1u;
+  CHECK(mt_astar_tilemap(map_b, (MtPathQuery){.start = {0, 0}, .goal = {4, 0}},
+                         path, 64, &len) == MT_SUCCESS);
+  CHECK(len == 13);
+
+  /* Hata yolları: sınır dışı sorgu ve NULL çıktı. */
+  CHECK(mt_astar_tilemap(map_b, (MtPathQuery){.start = {-1, 0}, .goal = {4, 0}},
+                         path, 64, &len) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_astar_tilemap(map_b, (MtPathQuery){.start = {0, 0}, .goal = {5, 0}},
+                         path, 64, &len) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_astar_tilemap(map_b, (MtPathQuery){.start = {0, 0}, .goal = {4, 0}},
+                         path, 64, NULL) == MT_ERROR_INVALID_ARGUMENT);
+}
+
 int main(void) {
   check_lighting_skeleton_richtext();
   check_raycast_obb_astar_bt();
   check_raycast_layer_filter();
+  check_astar_obstacle_removal();
   return 0;
 }

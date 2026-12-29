@@ -957,6 +957,9 @@ typedef struct Studio {
   int nav_path_len;
   bool nav_active;
   uint32_t nav_step_counter;
+  uint32_t tile_col_rev;
+  uint32_t nav_last_col_rev;
+  uint32_t ai_last_col_rev;
   StudioSaveSlot quick_save;
   bool quick_save_valid;
   MtSdk2D sdk2d_host;
@@ -1995,4 +1998,10 @@ bool studio_check_collider_prefab(Studio *s, int frame, const char *project,
 /** @brief 2D çizim, tam piksel kamera titreşimi ve çizim bütçesi testini
  * yürütür. */
 bool studio_check_render2d(Studio *s, const char *project_dir);
+/** @brief Harita katman eşliği, engel silince A* yenileme, kamera sınır
+ * geçişi ve büyük harita bellek/yükleme testini yürütür. */
+bool studio_check_map_world(Studio *s, bool reopen, char **args);
+/** @brief Büyük harita (32..512) bellek, kırpma ve disk yükleme süresini
+ * ölçer. */
+bool studio_measure_large_map(const char *tmp_dir);
 #endif

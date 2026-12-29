@@ -197,6 +197,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       --s->edit->tile_hist_cursor;
       s->tiles = s->edit->tile_hist[s->edit->tile_hist_cursor - 1];
       studio_tiles_sync(s);
+      if (s->nav_active || s->ai_bank.count > 0)
+        studio_nav_recompute(s);
       studio_status(s, "Undid tile edit.");
       return;
     }
@@ -204,6 +206,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
         s->edit->tile_hist_cursor < s->edit->tile_hist_count) {
       s->tiles = s->edit->tile_hist[s->edit->tile_hist_cursor++];
       studio_tiles_sync(s);
+      if (s->nav_active || s->ai_bank.count > 0)
+        studio_nav_recompute(s);
       studio_status(s, "Redid tile edit.");
       return;
     }

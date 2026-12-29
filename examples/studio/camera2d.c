@@ -359,3 +359,92 @@ void studio_camera2d_measure_jitter(const MtVec2 *screen_pos_a,
   if (heights_px)
     out->height_jitter_px = max_h - min_h;
 }
+
+static void effective_cam_bounds(float min_v, float max_v, float half_view,
+                                 float *out_lo, float *out_hi) {
+  const float lo = min_v + half_view;
+  const float hi = max_v - half_view;
+  if (lo <= hi) {
+    *out_lo = lo;
+    *out_hi = hi;
+  } else {
+    const float mid = 0.5f * (min_v + max_v);
+    *out_lo = mid;
+    *out_hi = mid;
+  }
+}
+
+void studio_camera2d_step_clamped(StudioCamera2D *c, MtVec2 target_pos,
+                                  bool has_target, float dt,
+                                  MtVec2 view_world) {
+  if (!c || !isfinite(dt) || dt <= 0.0f)
+    return;
+  studio_camera2d_step(c, target_pos, has_target, dt);
+  if (!c->use_bounds || c->max_x < c->min_x || c->max_y < c->min_y)
+    return;
+  const float hw =
+      isfinite(view_world.x) && view_world.x > 0.0f ? view_world.x * 0.5f : 0.0f;
+  const float hh =
+      isfinite(view_world.y) && view_world.y > 0.0f ? view_world.y * 0.5f : 0.0f;
+  float lo_x = 0.0f, hi_x = 0.0f, lo_y = 0.0f, hi_y = 0.0f;
+  effective_cam_bounds(c->min_x, c->max_x, hw, &lo_x, &hi_x);
+  effective_cam_bounds(c->min_y, c->max_y, hh, &lo_y, &hi_y);
+  c->pos.x = clampf(c->pos.x, lo_x, hi_x);
+  c->pos.y = clampf(c->pos.y, lo_y, hi_y);
+  const float rx = clampf(c->pos.x + c->shake_offset.x, lo_x, hi_x);
+  const float ry = clampf(c->pos.y + c->shake_offset.y, lo_y, hi_y);
+  c->shake_offset.x = rx - c->pos.x;
+  c->shake_offset.y = ry - c->pos.y;
+}
+
+void studio_camera2d_measure_boundary(const MtVec2 *cam_positions,
+                                      const MtVec2 *targets, int count,
+                                      MtAabb2 map_bounds, MtVec2 view_world,
+                                      StudioCamBoundReport *out) {
+  if (!out)
+    return;
+  memset(out, 0, sizeof *out);
+  out->target_always_visible = true;
+  if (!cam_positions || count <= 0)
+    return;
+  out->samples = count;
+  const float hw =
+      isfinite(view_world.x) && view_world.x > 0.0f ? view_world.x * 0.5f : 0.0f;
+  const float hh =
+      isfinite(view_world.y) && view_world.y > 0.0f ? view_world.y * 0.5f : 0.0f;
+  float lo_x = 0.0f, hi_x = 0.0f, lo_y = 0.0f, hi_y = 0.0f;
+  effective_cam_bounds(map_bounds.min.x, map_bounds.max.x, hw, &lo_x, &hi_x);
+  effective_cam_bounds(map_bounds.min.y, map_bounds.max.y, hh, &lo_y, &hi_y);
+  const float net_x = cam_positions[count - 1].x - cam_positions[0].x;
+  const float net_y = cam_positions[count - 1].y - cam_positions[0].y;
+  for (int i = 0; i < count; ++i) {
+    const MtVec2 p = cam_positions[i];
+    const float ox = fmaxf(0.0f, fmaxf(lo_x - p.x, p.x - hi_x));
+    const float oy = fmaxf(0.0f, fmaxf(lo_y - p.y, p.y - hi_y));
+    if (ox > out->max_overshoot_x)
+      out->max_overshoot_x = ox;
+    if (oy > out->max_overshoot_y)
+      out->max_overshoot_y = oy;
+    if (fabsf(p.x - lo_x) <= 1e-3f || fabsf(p.x - hi_x) <= 1e-3f ||
+        fabsf(p.y - lo_y) <= 1e-3f || fabsf(p.y - hi_y) <= 1e-3f) {
+      out->clamped_frames++;
+    }
+    if (i > 0) {
+      const float dx = p.x - cam_positions[i - 1].x;
+      const float dy = p.y - cam_positions[i - 1].y;
+      const float step = hypotf(dx, dy);
+      if (step > out->max_step_delta)
+        out->max_step_delta = step;
+      if ((fabsf(net_x) > 1e-4f && dx * net_x < -1e-4f) ||
+          (fabsf(net_y) > 1e-4f && dy * net_y < -1e-4f)) {
+        out->reversals++;
+      }
+    }
+    if (targets) {
+      if (fabsf(targets[i].x - p.x) > hw + 1e-3f ||
+          fabsf(targets[i].y - p.y) > hh + 1e-3f) {
+        out->target_always_visible = false;
+      }
+    }
+  }
+}

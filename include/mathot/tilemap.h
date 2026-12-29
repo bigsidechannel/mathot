@@ -107,6 +107,22 @@ MtResult mt_tilemap_visible_bounds(MtTilemap2 map, MtCamera2 camera,
                                    uint32_t width, uint32_t height,
                                    MtTileBounds *out);
 
+/**
+ * @brief Kamerayı verilen yüzey boyutunda harita dünya sınırları içinde
+ * tutacak şekilde kırpar. Görünüm haritadan büyükse ilgili eksende harita
+ * merkezine sabitler.
+ * @param map Geçerli karo haritası.
+ * @param camera Sonlu kamera ve pozitif yakınlık.
+ * @param width Pozitif yüzey genişliği (piksel).
+ * @param height Pozitif yüzey yüksekliği (piksel).
+ * @param out Başarıda kırpılmış kamerayı alan bellek. Hatada değişmez.
+ * @return MT_SUCCESS veya geçersiz girdi ya da dönüşüm hatasında
+ * MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_tilemap_clamp_camera(MtTilemap2 map, MtCamera2 camera,
+                                 uint32_t width, uint32_t height,
+                                 MtCamera2 *out);
+
 #ifdef MATHOT_HAS_GRAPHICS
 /**
  * @brief Görünen boş olmayan karoları verilen paletle çizim kuyruğuna ekler.

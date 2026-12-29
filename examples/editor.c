@@ -181,6 +181,12 @@ int main(int argc, char **argv) {
       ((argc == 4 || argc == 5) && strcmp(argv[1], "--test-frame-perf") == 0);
   const bool render2d_test =
       argc == 3 && argv[2][0] && strcmp(argv[1], "--test-render2d") == 0;
+  const bool map_world_build =
+      argc == 3 && argv[2][0] && strcmp(argv[1], "--test-map-world-build") == 0;
+  const bool map_world_reopen =
+      argc == 6 && argv[2][0] && argv[3][0] && argv[4][0] && argv[5][0] &&
+      strcmp(argv[1], "--test-map-world-reopen") == 0;
+  const bool map_world_test = map_world_build || map_world_reopen;
   const bool frame_perf_build =
       frame_perf_test && strcmp(argv[3], "build") == 0;
   const bool frame_perf_play = frame_perf_test && strcmp(argv[3], "play") == 0;
@@ -398,7 +404,8 @@ int main(int argc, char **argv) {
       lock_node_test || perf_hud_test || rule_trace_ui_test || prefab_ui_test ||
       overlap_pick_test || grid_step_test || shell_test || theme_test ||
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
-      delivery_test || frame_perf_test || render2d_test || test;
+      delivery_test || frame_perf_test || render2d_test || map_world_test ||
+      test;
   if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
       !open_proj_cli) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
@@ -463,7 +470,8 @@ int main(int argc, char **argv) {
                lock_node_reopen || ergonomy_reopen || gizmo_reopen ||
                za_reopen || delivery_reopen || delivery_parity ||
                delivery_missing || delivery_save_fail || keyboard_reopen ||
-               cp_reopen || cp_play || frame_perf_edit || frame_perf_play))
+               cp_reopen || cp_play || frame_perf_edit || frame_perf_play ||
+               map_world_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -746,6 +754,13 @@ int main(int argc, char **argv) {
       ok = studio_check_render2d(&s, argv[2]);
       if (!ok)
         SDL_SetError("2D çizim testi başarısız");
+      ++frames;
+      break;
+    }
+    if (map_world_test && ok) {
+      ok = studio_check_map_world(&s, map_world_reopen, argv + 2);
+      if (!ok)
+        SDL_SetError("Harita ve dünya testi başarısız");
       ++frames;
       break;
     }
@@ -1108,7 +1123,8 @@ int main(int argc, char **argv) {
       (gizmo_test && frames < (gizmo_reopen ? 1 : 39)) ||
       (za_test && frames < za_limit) ||
       (delivery_test && frames < delivery_limit) ||
-      (frame_perf_test && frames < 1) || (test && frames < 5))
+      (frame_perf_test && frames < 1) || (render2d_test && frames < 1) ||
+      (map_world_test && frames < 1) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());
