@@ -1,4 +1,5 @@
 #include "editor_internal.h"
+#include "outliner.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1250,31 +1251,96 @@ void editor_toggle_select_index(Studio *s, size_t idx) {
   }
 }
 
+static bool tree_group_eligible(const Studio *s, const MtEditorNode *node) {
+  return node->visible && studio_node_layer_visible(s, node->id) &&
+         !editor_node_locked(s, node->id);
+}
+
+// direction == 0 aramadan sonra ilk eşleşmeyi seçer.
+void editor_focus_tree(Studio *s, int direction, bool extend) {
+  if (s->app.playing)
+    return;
+  const MtEditorScene *scene = &s->app.scene;
+  const int count = studio_tree_rows(s, scene);
+  if (count <= 0) {
+    if (count < 0)
+      studio_status(s, "Unable to build the scene tree.");
+    else if (direction == 0)
+      studio_status(s, "No matching objects.");
+    return;
+  }
+  const TreeWorkspace *rows = s->tree_workspace;
+  int current = -1;
+  if (direction != 0) {
+    for (int i = 0; i < count; ++i) {
+      if ((size_t)rows[i].row.index == s->app.selected) {
+        current = i;
+        break;
+      }
+    }
+  }
+  int row = current;
+  for (int i = 0; i < count; ++i) {
+    if (direction < 0)
+      row = row <= 0 ? count - 1 : row - 1;
+    else
+      row = row == count - 1 ? 0 : row + 1;
+    const size_t next = (size_t)rows[row].row.index;
+    const MtEditorNode *node = &scene->nodes[next];
+    if (!extend) {
+      studio_sel_clear(s);
+      s->app.selected = next;
+    } else {
+      if (row == current || !tree_group_eligible(s, node))
+        continue;
+      if (current < 0 ||
+          !tree_group_eligible(s, &scene->nodes[s->app.selected])) {
+        studio_sel_clear(s);
+        s->app.selected = next;
+      } else if (studio_is_selected(s, node->id)) {
+        s->app.selected = next;
+      } else {
+        if (!studio_reserve_ids(
+                &s->multi_sel, &s->multi_sel_capacity,
+                s->multi_sel_count ? (size_t)s->multi_sel_count + 1 : 2)) {
+          studio_status(s, "Not enough memory to extend selection.");
+          return;
+        }
+        editor_toggle_select_index(s, next);
+      }
+    }
+    s->reveal_tree_selection = true;
+    return;
+  }
+  studio_status(s, "No other unlocked visible objects.");
+}
+
 void editor_select_all_visible(Studio *s) {
   if (s->app.playing) {
     studio_status(s, "Cannot select all objects while playing.");
     return;
   }
-  if (!studio_reserve_ids(&s->multi_sel, &s->multi_sel_capacity,
-                          s->app.scene.count)) {
-    studio_status(s, "Not enough memory to select objects.");
+  const int count = studio_tree_rows(s, &s->app.scene);
+  if (count < 0 || !studio_reserve_ids(&s->multi_sel, &s->multi_sel_capacity,
+                                       (size_t)count)) {
+    studio_status(s, "Unable to select the scene tree.");
     return;
   }
   studio_sel_clear(s);
   size_t first = SIZE_MAX;
-  for (size_t i = 0; i < s->app.scene.count; ++i) {
+  for (int row = 0; row < count; ++row) {
+    const size_t i = (size_t)s->tree_workspace[row].row.index;
     const MtEditorNode *n = &s->app.scene.nodes[i];
-    if (!n->visible || editor_node_locked(s, n->id))
+    if (!tree_group_eligible(s, n))
       continue;
     s->multi_sel[s->multi_sel_count++] = n->id;
     if (first == SIZE_MAX)
       first = i;
   }
-  if (first != SIZE_MAX &&
-      (s->app.selected >= s->app.scene.count ||
-       !studio_is_selected(s, s->app.scene.nodes[s->app.selected].id))) {
+  if (s->app.selected >= s->app.scene.count ||
+      !studio_is_selected(s, s->app.scene.nodes[s->app.selected].id))
     s->app.selected = first;
-  }
+  s->reveal_tree_selection = true;
   char msg[64];
   SDL_snprintf(msg, sizeof(msg), "%d objects selected.", s->multi_sel_count);
   studio_status(s, msg);

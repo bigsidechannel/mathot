@@ -3266,15 +3266,11 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       s->searching_tree = false;
       (void)SDL_StopTextInput(s->window);
       s->row = 0;
+      s->reveal_tree_selection = true;
     } else if (code == SDLK_RETURN || code == SDLK_KP_ENTER) {
       s->searching_tree = false;
       (void)SDL_StopTextInput(s->window);
-      for (size_t i = 0; i < s->app.scene.count; ++i) {
-        if (SDL_strcasestr(s->app.scene.nodes[i].name, s->tree_filter)) {
-          s->app.selected = i;
-          break;
-        }
-      }
+      editor_focus_tree(s, 0, false);
     } else if (code == SDLK_BACKSPACE) {
       size_t n = SDL_strlen(s->tree_filter);
       if (n) {
@@ -3487,24 +3483,14 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       editor_nudge_selected(s, 0.0f, -1.0f);
       break;
     }
-    if (!s->app.playing && s->app.scene.count > 0) {
-      studio_sel_clear(s);
-      s->app.selected = s->app.selected < s->app.scene.count
-                            ? (s->app.selected + 1) % s->app.scene.count
-                            : 0;
-    }
+    editor_focus_tree(s, 1, (mods & SDL_KMOD_CTRL) != 0);
     break;
   case SDLK_TAB:
     if (s->app.playing && s->game_ui.count > 0) {
       (void)studio_game_ui_focus_step(&s->game_ui, 1);
       break;
     }
-    if (!s->app.playing && s->app.scene.count > 0) {
-      studio_sel_clear(s);
-      s->app.selected = s->app.selected < s->app.scene.count
-                            ? (s->app.selected + 1) % s->app.scene.count
-                            : 0;
-    }
+    editor_focus_tree(s, (mods & SDL_KMOD_SHIFT) ? -1 : 1, false);
     break;
   case SDLK_RETURN:
   case SDLK_KP_ENTER:
@@ -3522,13 +3508,7 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       editor_nudge_selected(s, 0.0f, 1.0f);
       break;
     }
-    if (!s->app.playing && s->app.scene.count > 0) {
-      studio_sel_clear(s);
-      s->app.selected =
-          s->app.selected < s->app.scene.count && s->app.selected > 0
-              ? s->app.selected - 1
-              : s->app.scene.count - 1;
-    }
+    editor_focus_tree(s, -1, (mods & SDL_KMOD_CTRL) != 0);
     break;
   case SDLK_F1:
     editor_toggle_shell_panel(s, 1);

@@ -1071,3 +1071,7 @@ regresyon kontrolünü ekle.
   Python başlatmak Colab'da 30 saniyelik test süresini tüketti. Sabit
   metin döndüren denemelerde kabuğu kullan. Gerçek kurulum ve 47 sürümün
   derlenmesi ayrı `--migration` koşusunda kalır.
+- D8.6–7 · Klavye ham sahne dizininde, panel ise ebeveyn öncelikli ağaçta
+  dolaşınca odak filtre dışına veya kapalı dala gidebiliyordu. Panel, arama
+  ve klavye aynı satır üretimini kullanır. Kimliği, odak çerçevesini ve
+  tek adımda geri almayı iki pencere boyutunda birlikte denetle.

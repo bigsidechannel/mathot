@@ -8,7 +8,7 @@ id	alan	durum	tarih	kaynak	kabul
 01.07	Çekirdek ve kayıt	done	2026-12-27	#153	Bellek denetiminde grafik sızıntısını sına
 01.08	Çekirdek ve kayıt	done	2026-12-29	D8.3	Uzun oturumda bellek havuzu kullanımını ölç
 01.09	Çekirdek ve kayıt	done	2026-12-29	D8.4	İş kuyruğunu yük altında kayıpsız kapat
-01.10	Çekirdek ve kayıt	ready	-	D8.5	Eski C23 tüketicisiyle hata kodlarını karşılaştır
+01.10	Çekirdek ve kayıt	done	2026-12-29	D8.5	Eski C23 tüketicisiyle hata kodlarını karşılaştır
 02.01	Sahne düzenleme	done	2026-12-27	#159	Gizmo ve kamera sınırını düzenle
 02.02	Sahne düzenleme	done	2026-12-28	#161	Kutuyla seç ve çizim sırasını değiştir
 02.03	Sahne düzenleme	done	2026-12-22	#133	Çoklu seçimi sağa, alta ve merkeze hizala
@@ -18,8 +18,8 @@ id	alan	durum	tarih	kaynak	kabul
 02.07	Sahne düzenleme	done	2026-12-26	#151	Çoğaltma ve silmede geçmişi koru
 02.08	Sahne düzenleme	done	2026-12-21	#127	Kamerayı seçime odakla
 02.09	Sahne düzenleme	done	2026-12-22	#137	Toplu görünürlük ve kilidi değiştir
-02.10	Sahne düzenleme	unknown	-	plan	Yalnız klavyeyle hizala ve geri al
-02.11	Sahne düzenleme	unknown	-	plan	İki ekran boyutunda odak sırasını karşılaştır
+02.10	Sahne düzenleme	active	-	D8.6	Yalnız klavyeyle hizala ve geri al
+02.11	Sahne düzenleme	active	-	D8.7	İki ekran boyutunda odak sırasını karşılaştır
 03.01	Çarpışma ve prefab	done	2026-12-21	#125	Seçimden prefab üret ve yerleştir
 03.02	Çarpışma ve prefab	done	2026-12-21	#126	Prefab değişikliğini örneklere yay
 03.03	Çarpışma ve prefab	done	2026-12-21	#130	İki sahne arasında prefab paylaş

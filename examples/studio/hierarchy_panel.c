@@ -21,8 +21,13 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
                      s->picking_parent ? "Pick Parent" : "Outliner",
                      fmaxf(44.0f, r.width - (hdr_tx - x) - 44.0f));
 
-  if (s->active_layer_filter >= s->layer_count)
-    s->active_layer_filter = -1;
+  const int total = studio_tree_rows(s, scene);
+  if (total < 0) {
+    studio_status(s, "Unable to build the scene tree.");
+    s->ok = false;
+    return;
+  }
+  TreeWorkspace *order = s->tree_workspace;
   const bool has_filter =
       s->tree_filter[0] != '\0' || s->active_layer_filter >= 0;
   const float search_w = has_filter ? r.width - 42.0f : r.width - 16.0f;
@@ -45,19 +50,6 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
     studio_ui_button(s, studio_ui_area(x + r.width - 30, r.y + 40, 22, 24),
                      TREE_SEARCH_CLEAR, 0, -1, "×", false);
 
-  int raw_total = studio_tree_order(s, scene, !has_filter);
-  if (raw_total < 0) {
-    studio_status(s, "Unable to build the scene tree.");
-    s->ok = false;
-    return;
-  }
-  TreeWorkspace *order = s->tree_workspace;
-  int total = 0;
-  for (int i = 0; i < raw_total; ++i) {
-    if (studio_node_matches_query(s, &scene->nodes[order[i].row.index],
-                                  s->tree_filter, s->active_layer_filter))
-      order[total++].row = order[i].row;
-  }
   char number[32];
   if (s->multi_sel_count > 1)
     SDL_snprintf(number, sizeof(number), "%d/%zu", s->multi_sel_count,
@@ -116,6 +108,15 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
   const float list_top = r.y + top_off;
   const float list_h = fmaxf(32.0f, r.height - top_off - footer_h);
   const int rows = SDL_max(1, (int)(list_h / 32.0f));
+  if (s->reveal_tree_selection) {
+    s->reveal_tree_selection = false;
+    for (int i = 0; i < total; ++i) {
+      if ((size_t)order[i].row.index == s->app.selected) {
+        s->row = SDL_clamp(s->row, SDL_max(0, i - rows + 1), i);
+        break;
+      }
+    }
+  }
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
   const bool scrollable = total > rows;
   const float right_pad = scrollable ? 12.0f : 8.0f;

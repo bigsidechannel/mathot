@@ -19,3 +19,6 @@ typedef struct TreeWorkspace {
 
 int studio_tree_order(Studio *s, const MtEditorScene *scene,
                       bool respect_collapse);
+
+// Panel ve klavye aynı satırları aynı sırada kullanır.
+int studio_tree_rows(Studio *s, const MtEditorScene *scene);

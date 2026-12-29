@@ -167,7 +167,9 @@ okunur. Başlatıcı uygulama verilerini paket dizininden yükler.
 | Sağ sürükleme, tekerlek, F, Shift+F | Kaydır, imleçte yakınlaş, kamerayı sıfırla, seçime odaklan |
 | 1, 2, 3, G, [ / ] | Seç, karo/çarpışma çiz, ızgara hizalamayı aç/kapa ve adımı (0.25–2.0) değiştir |
 | N, Delete, Z, Y | Nesne ekle, sil (çoklu seçimde toplu sil), geri al, yinele |
-| Ctrl+A, Shift+Tık, Shift+Ok | Tüm görünürleri seç, çoklu seçime ekle/çıkar, seçilileri taşı |
+| Tab / Shift+Tab, ↓ / ↑ | Ağaçta sıradaki veya önceki satıra geç |
+| Ctrl+↓ / Ctrl+↑ | Sıradaki veya önceki uygun nesneyi gruba ekle |
+| Ctrl+A, Shift+Tık, Shift+Ok | Listelenen uygun nesneleri seç, gruba ekle/çıkar, seçilileri taşı |
 | Alt+Tık (tuval) | Üst üste binen görünür nesneler arasında sırayla geçiş yap |
 | Boş alandan sürükle, Alt+L/R/T/B/H/V | Kutuyla çoklu seç, seçilileri sola/sağa/üste/alta/merkeze hizala |
 | Ctrl+L, H | Seçili nesne(ler)i kilitle (kalıcı, `.layers`) veya gizle/göster (çoklu seçimde toplu) |
@@ -363,7 +365,8 @@ python3 scripts/studyo-kisayol.py build-gpu/mathot-editor
 ## Sahne ağacında ad araması · #101
 
 Sol paneldeki `Sahne ağacı` başlığının altındaki arama kutusuna
-tıklayarak veya `Ctrl+F` ile gerçek zamanlı ad filtresi girilebilir.
+tıklayarak veya `Ctrl+F` ile ad, etiket (`#boss`, `tag:boss`), katman
+(`@Enemy`, `layer:Enemy`) veya kilit (`locked:`) filtresi girilebilir.
 Eşleşen/toplam sayı başlıkta gösterilir; aynı adlı nesneler kimlikleri
 karışmadan listelenir ve sırayla seçilebilir. `Enter` ilk eşleşeni
 seçer, `×` düğmesi veya `Esc` filtreyi temizleyip etkin seçimi korur.
@@ -1050,6 +1053,19 @@ Mesa llvmpipe ile geçti (`lw=260 rw=310 vw=790 vh=530 sel=2 focus=1`,
 dönüş). Windows sınanmadı.
 
 ## Klavye erişimi ve ekran ölçeklendirme kontrolü
+
+`Tab` ve `↓` listelenen satırları yukarıdan aşağıya izler. `Shift+Tab` ve
+`↑` ters yönde ilerler. Listenin sonunda başa, başında sona geçilir.
+Seçili satır panelin dışındaysa panel o satıra kayar. Filtre yokken
+kapatılan dalların çocukları atlanır. Filtre varken eşleşen çocuklar
+listelenir ve `Enter` ilk sonucu seçer.
+
+Önce bir nesne seç. `Ctrl+↓` veya `Ctrl+↑` ile gruba yeni bir nesne ekle.
+Grup üyesine geri dönmek onu gruptan çıkarmaz. Gizli veya kilitli nesneler
+ve bu durumdaki katmanlar gruba alınmaz. `Ctrl+A` listeden aynı kuralla
+seçer. `Alt+L` ile sola hizala, `Z` ile tek adımda geri al. `Y` aynı
+hizalamayı yineler. Geri aldıktan sonra `Alt+R` sağa hizalar ve eski
+yineleme dalını kapatır. `S` ile kaydedilen grup yeniden açılışta korunur.
 
 #69 ile fare kullanmadan `Down`/`Up`/`Tab` ile nesne seçme, `F2` ile
 yeniden adlandırma, `F3` ile sayısal özellik düzenleme, `Z` ile geri

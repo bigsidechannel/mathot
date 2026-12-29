@@ -60,6 +60,7 @@ bool editor_node_is_descendant_of(const MtEditorScene *sc, uint64_t node_id,
 bool editor_node_has_selected_ancestor(const Studio *s, uint64_t node_id);
 void editor_toggle_select_index(Studio *s, size_t idx);
 void editor_select_all_visible(Studio *s);
+void editor_focus_tree(Studio *s, int direction, bool extend);
 void editor_nudge_selected(Studio *s, float dx, float dy);
 void editor_delete_selected_nodes(Studio *s);
 void editor_toggle_node_lock(Studio *s, size_t idx);

@@ -74,3 +74,22 @@ int studio_tree_order(Studio *s, const MtEditorScene *scene,
   }
   return count;
 }
+
+int studio_tree_rows(Studio *s, const MtEditorScene *scene) {
+  if (s->active_layer_filter >= s->layer_count)
+    s->active_layer_filter = -1;
+  const bool filtered =
+      s->tree_filter[0] != '\0' || s->active_layer_filter >= 0;
+  const int count = studio_tree_order(s, scene, !filtered);
+  if (!filtered || count < 0)
+    return count;
+  int total = 0;
+  TreeWorkspace *order = s->tree_workspace;
+  for (int i = 0; i < count; ++i) {
+    const TreeRow row = order[i].row;
+    if (studio_node_matches_query(s, &scene->nodes[row.index], s->tree_filter,
+                                  s->active_layer_filter))
+      order[total++].row = row;
+  }
+  return total;
+}

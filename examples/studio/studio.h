@@ -1011,6 +1011,7 @@ typedef struct Studio {
   int active_cursor;
   MtRect focus_rect;
   bool focus_visible, non_color_error_drawn;
+  bool reveal_tree_selection;
   bool show_perf_hud, perf_hud_drawn;
   float perf_frame_ms;
   bool rule_trace_enabled, rule_trace_drawn;

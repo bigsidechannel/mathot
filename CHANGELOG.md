@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- Editörde Tab, Shift+Tab ve ok tuşları artık sahne ağacındaki sıralamayı,
+  kapalı dalları ve arama sonuçlarını izler. Ctrl+↑ ve Ctrl+↓ ile grup
+  seçip klavyeden hizalamak ve tek adımda geri almak mümkündür.
+
 - C23 geçiş denetimi artık 1.0.0 ile kurulu paketin hata kodlarını ve
   hata sonrası davranışını karşılaştırır.
 

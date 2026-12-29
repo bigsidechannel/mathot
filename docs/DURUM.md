@@ -6,20 +6,25 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-29 Aralık 2026 · [D8.5](DALGA_KUYRUGU.md) için [1.0.0 hata kodu
-karşılaştırması](API.md) eklendi. `d3c8cee` üzerinde Colab Linux Debug
-19 sonuç, özgün günlük testi ve 47 eski tüketiciyle geçti. Sentetik
-`tools.consumer_colab` 30 saniyeyi aştı. Sahte Git ve tüketici süreçleri
-sadeleştirildi. Aynı süre sınırında negatif senaryoları yeniden doğrula. [Hedef haritasında](atlas/README.md)
-79/117 ölçüt tamamlandı (%67,5).
+29 Aralık 2026 · [D8.6–7](DALGA_KUYRUGU.md) için [klavye seçimi](../examples/studio/README.md)
+ve panel aynı ağaç sırasını kullanıyor. Sırada Colab'da iki pencere
+boyutunda görünür odağı, geri alma dalını ve yeni süreçte seçimi doğrulamak var.
+[Hedef haritasında](atlas/README.md) 80/117 ölçüt tamamlandı (%68,4).
+
+D8.5 Colab Linux Debug `d3c8cee` üzerinde [1.0.0 hata kodu
+karşılaştırması](API.md) 19 sonuçta eşleşti. Özgün günlük testi ve 47
+eski tüketici geçti. Süre sınırını aşan `tools.consumer_colab` testi
+`419f80b` ile aynı 30 saniye sınırı içinde 13,46 saniyede geçti.
 
 D8.4 `a44f111` Linux Colab GCC 13.3.0 üzerinde [iş kuyruğu](../src/jobs/README.md)
 testini 10 Debug, 10 Release ve 10 ASan+UBSan koşusunda geçti. 31 bekleme
 yuvasına dört üreticiden 491.590 iş kabul edildi. Kayıp ve yinelenme sıfır.
 LSan açık, bastırma yoktu. En küçük Release kurulumu 45/45 geçti.
 `scripts/tuketici-kontrol.py build-min --cc gcc --config Release`
-yeni iş kuyruğunu bağımsız tüketicide doğruladı. TSan çalıştırıcısı
-bellek eşleme hatasıyla başlamadı. Windows çalıştırması sınanmadı.
+yeni iş kuyruğunu bağımsız tüketicide doğruladı. `419f80b` Colab Linux
+üzerinde Valgrind Helgrind ve DRD varsayılan ayarlarla sıfır hata bildirdi.
+TSan bellek eşleme hatasıyla başlamadı. MinGW ile çapraz derleme yapıldı,
+Windows'ta çalıştırma sınanmadı.
 
 Motor sürümü 1.43.0, uyumlu API eklemeleri 1.44.0 adayıdır.
 [Her değişiklik hemen eşitlenir](../AGENTS.md). Gönderilmiş olması tek
