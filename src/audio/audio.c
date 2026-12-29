@@ -31,12 +31,17 @@ static MtResult audio_error(const char *operation, ma_result status) {
 }
 
 static bool valid_bus(MtAudioBus bus) {
-  return bus >= MT_AUDIO_BUS_MUSIC && bus < (MtAudioBus)MT_AUDIO_BUS_COUNT;
+  return bus == MT_AUDIO_BUS_MUSIC || bus == MT_AUDIO_BUS_SFX ||
+         bus == MT_AUDIO_BUS_VOICE;
 }
 
-static bool valid_unit(float v) { return isfinite(v) && v >= 0.0f && v <= 1.0f; }
+static bool valid_unit(float v) {
+  return isfinite(v) && v >= 0.0f && v <= 1.0f;
+}
 
-static bool valid_pan(float p) { return isfinite(p) && p >= -1.0f && p <= 1.0f; }
+static bool valid_pan(float p) {
+  return isfinite(p) && p >= -1.0f && p <= 1.0f;
+}
 
 static bool valid_mixer(const MtAudioBusMixer *m) {
   if (!m || !valid_unit(m->master))

@@ -3567,14 +3567,15 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
   }
   if (ok && (s->audio_mixer.cues_triggered > 0U ||
              s->audio_mixer.cue_count > 0 || s->rule_scene_switches > 0)) {
-    ok = fprintf(fp,
-                 "audio_rt cues=%u stream=%d switched=%d last_l=%.4f "
-                 "last_r=%.4f bus_sfx=%.4f bus_mus=%.4f\n",
-                 s->audio_mixer.cues_triggered, s->sound != NULL ? 1 : 0,
-                 s->rule_scene_switches, (double)s->audio_mixer.last_stereo.left,
-                 (double)s->audio_mixer.last_stereo.right,
-                 (double)s->audio_mixer.bus_activity[STUDIO_BUS_SFX],
-                 (double)s->audio_mixer.bus_activity[STUDIO_BUS_MUSIC]) >= 0;
+    ok =
+        fprintf(fp,
+                "audio_rt cues=%u stream=%d switched=%d last_l=%.4f "
+                "last_r=%.4f bus_sfx=%.4f bus_mus=%.4f\n",
+                s->audio_mixer.cues_triggered, s->sound != NULL ? 1 : 0,
+                s->rule_scene_switches, (double)s->audio_mixer.last_stereo.left,
+                (double)s->audio_mixer.last_stereo.right,
+                (double)s->audio_mixer.bus_activity[STUDIO_BUS_SFX],
+                (double)s->audio_mixer.bus_activity[STUDIO_BUS_MUSIC]) >= 0;
   }
   if (ok && (ferror(fp) || fflush(fp) != 0))
     ok = false;
@@ -4269,8 +4270,8 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
           const bool cue_spatial =
               cidx >= 0 && s->audio_mixer.cues[cidx].spatial_radius > 0.0f;
           (void)studio_play_spatial_cue(
-              s, ev->event_name,
-              cue_spatial ? ev_pos : s->app.camera.position, cue_spatial);
+              s, ev->event_name, cue_spatial ? ev_pos : s->app.camera.position,
+              cue_spatial);
           for (int f = 0; f < s->fsm_bank.count; ++f)
             (void)studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[f].node_id,
                                      ev->event_name);

@@ -37,10 +37,9 @@ static bool aud_load_stereo_f32(const char *wav_path, float **out_pcm,
       .format = SDL_AUDIO_F32, .channels = 2, .freq = 48000};
   Uint8 *conv = NULL;
   int conv_len = 0;
-  const bool ok =
-      SDL_ConvertAudioSamples(&spec, raw, (int)raw_len, &dst, &conv,
-                              &conv_len) &&
-      conv && conv_len >= 8;
+  const bool ok = SDL_ConvertAudioSamples(&spec, raw, (int)raw_len, &dst, &conv,
+                                          &conv_len) &&
+                  conv && conv_len >= 8;
   SDL_free(raw);
   if (!ok) {
     SDL_free(conv);
@@ -227,8 +226,8 @@ static bool aud_verify_offline_mix(const float *src, int frames) {
   StudioAudioMixStats sfull = {0}, shalf = {0};
   studio_audio_mix_stats(mix_mus, frames, &sfull);
   studio_audio_mix_stats(mix_half, frames, &shalf);
-  const float ratio = sfull.rms_left > 1e-6f ? shalf.rms_left / sfull.rms_left
-                                             : 0.0f;
+  const float ratio =
+      sfull.rms_left > 1e-6f ? shalf.rms_left / sfull.rms_left : 0.0f;
 
   studio_audio_mix_add_stereo(mix_sfx, src, frames,
                               (StudioStereoGain){0.25f, 0.40f});
@@ -321,12 +320,16 @@ static bool aud_verify_solo_and_bad(Studio *s, const char *proj_dir,
 
   /* SFX solo: MUSIC ve UI tamamen susturulur. */
   s->audio_mixer.buses[STUDIO_BUS_SFX].solo = true;
-  const float gm = studio_audio_mixer_bus_gain(&s->audio_mixer, STUDIO_BUS_MUSIC);
+  const float gm =
+      studio_audio_mixer_bus_gain(&s->audio_mixer, STUDIO_BUS_MUSIC);
   const float gs = studio_audio_mixer_bus_gain(&s->audio_mixer, STUDIO_BUS_SFX);
   const float gu = studio_audio_mixer_bus_gain(&s->audio_mixer, STUDIO_BUS_UI);
-  studio_audio_mix_add_stereo(mix_full, src, frames, (StudioStereoGain){gm, gm});
-  studio_audio_mix_add_stereo(mix_full, src, frames, (StudioStereoGain){gs, gs});
-  studio_audio_mix_add_stereo(mix_full, src, frames, (StudioStereoGain){gu, gu});
+  studio_audio_mix_add_stereo(mix_full, src, frames,
+                              (StudioStereoGain){gm, gm});
+  studio_audio_mix_add_stereo(mix_full, src, frames,
+                              (StudioStereoGain){gs, gs});
+  studio_audio_mix_add_stereo(mix_full, src, frames,
+                              (StudioStereoGain){gu, gu});
   studio_audio_mix_add_stereo(mix_ref, src, frames,
                               (StudioStereoGain){0.90f, 0.90f});
   studio_audio_mix_add_stereo(mix_other, src, frames,
@@ -342,8 +345,7 @@ static bool aud_verify_solo_and_bad(Studio *s, const char *proj_dir,
        s_oth.max_abs == 0.0f && solo_diff == 0.0f;
 
   /* Solo SFX acikken BGM tetiklenirse sessiz kalir, akis acilmaz. */
-  ok = ok &&
-       studio_play_spatial_cue(s, "BGM", (MtVec2){0.0f, 0.0f}, false) &&
+  ok = ok && studio_play_spatial_cue(s, "BGM", (MtVec2){0.0f, 0.0f}, false) &&
        s->audio_mixer.last_stereo.left == 0.0f &&
        s->audio_mixer.last_stereo.right == 0.0f &&
        s->audio_mixer.bus_activity[STUDIO_BUS_MUSIC] == 0.0f &&
@@ -490,8 +492,7 @@ static bool aud_reopen(Studio *s, const char *proj_dir, const char *wav_path,
       return false;
     if (f == 6) {
       if (s->audio_mixer.cues_triggered != 1U || s->sound == NULL ||
-          s->audio_mixer.last_stereo.left <=
-              s->audio_mixer.last_stereo.right) {
+          s->audio_mixer.last_stereo.left <= s->audio_mixer.last_stereo.right) {
         fprintf(stderr,
                 "audio_adv f6 mismatch cues=%u stream=%d l=%.4f r=%.4f\n",
                 s->audio_mixer.cues_triggered, s->sound != NULL ? 1 : 0,
@@ -518,8 +519,7 @@ static bool aud_reopen(Studio *s, const char *proj_dir, const char *wav_path,
         return false;
     } else if (f == 42) {
       if (s->audio_mixer.cues_triggered != 3U || s->sound == NULL ||
-          s->audio_mixer.last_stereo.right <=
-              s->audio_mixer.last_stereo.left) {
+          s->audio_mixer.last_stereo.right <= s->audio_mixer.last_stereo.left) {
         fprintf(stderr,
                 "audio_adv f42 mismatch cues=%u stream=%d l=%.4f r=%.4f\n",
                 s->audio_mixer.cues_triggered, s->sound != NULL ? 1 : 0,

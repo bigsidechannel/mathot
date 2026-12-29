@@ -475,16 +475,15 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok &&
-        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
-         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
-         quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
-         marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
-         ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
-         delivery_parity || delivery_missing || delivery_save_fail ||
-         keyboard_reopen || cp_reopen || cp_play || frame_perf_edit ||
-         frame_perf_play || map_world_reopen || anim_adv_reopen ||
-         audio_adv_reopen))
+    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
+               export_game_test || multi_scene_reopen || duplicate_reopen ||
+               reorder_reopen || quick_keys_reopen || rebind_reopen ||
+               multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
+               lock_node_reopen || ergonomy_reopen || gizmo_reopen ||
+               za_reopen || delivery_reopen || delivery_parity ||
+               delivery_missing || delivery_save_fail || keyboard_reopen ||
+               cp_reopen || cp_play || frame_perf_edit || frame_perf_play ||
+               map_world_reopen || anim_adv_reopen || audio_adv_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);

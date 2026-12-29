@@ -134,8 +134,10 @@ MtAudioBusMixer mt_audio_bus_mixer_default(void) {
 
 MtResult mt_audio_bus_mixer_gain(const MtAudioBusMixer *mixer, MtAudioBus bus,
                                  float *out_gain) {
-  if (!mixer || !out_gain || bus < MT_AUDIO_BUS_MUSIC ||
-      bus >= (MtAudioBus)MT_AUDIO_BUS_COUNT || !isfinite(mixer->master)) {
+  if (!mixer || !out_gain ||
+      (bus != MT_AUDIO_BUS_MUSIC && bus != MT_AUDIO_BUS_SFX &&
+       bus != MT_AUDIO_BUS_VOICE) ||
+      !isfinite(mixer->master)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   bool any_solo = false;

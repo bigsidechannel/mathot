@@ -2912,7 +2912,7 @@ static bool check_audio_mixer_studio_d32(void) {
   remove(tmp_aud);
 
   /* 4. Aygitsiz karisim istatistigi, solo ve siki .audio ayristirma reddi. */
-  const float src_tone[8] = {0.5f, 0.5f, -0.5f, -0.5f,
+  const float src_tone[8] = {0.5f,  0.5f,  -0.5f,  -0.5f,
                              0.25f, 0.25f, -0.25f, -0.25f};
   float mix_a[8] = {0};
   float mix_b[8] = {0};

@@ -3,28 +3,40 @@
 #include <mathot/mathot.h>
 #include <string.h>
 
-enum { MIX_FRAMES = 4800, CHUNK_FRAMES = 1200, PAN_FRAMES = 2400 };
+enum {
+  MIX_FRAMES = 4800,
+  MIX_SAMPLES = MIX_FRAMES * 2,
+  CHUNK_FRAMES = 1200,
+  PAN_FRAMES = 2400,
+  PAN_SAMPLES = PAN_FRAMES * 2
+};
+
+typedef struct {
+  float rms_l;
+  float rms_r;
+  float max_abs;
+} StereoStats;
 
 static uint64_t hash_pcm_f32(const float *pcm, size_t count) {
   uint64_t h = UINT64_C(14695981039346656037);
   for (size_t i = 0; i < count; ++i) {
-    float v = pcm[i] == 0.0f ? 0.0f : pcm[i];
-    uint32_t bits = 0;
-    memcpy(&bits, &v, sizeof(bits));
-    h ^= (uint64_t)bits;
+    const union {
+      float f;
+      uint32_t u;
+    } bits = {.f = pcm[i] == 0.0f ? 0.0f : pcm[i]};
+    h ^= (uint64_t)bits.u;
     h *= UINT64_C(1099511628211);
   }
   return h;
 }
 
-static void measure_stereo(const float *pcm, size_t frames, float *out_l,
-                           float *out_r, float *out_max) {
+static StereoStats measure_stereo(const float *pcm, size_t frames) {
   double sum_l = 0.0;
   double sum_r = 0.0;
   float max_abs = 0.0f;
   for (size_t i = 0; i < frames; ++i) {
-    const float l = pcm[i * 2];
-    const float r = pcm[i * 2 + 1];
+    const float l = pcm[i * 2U];
+    const float r = pcm[i * 2U + 1U];
     CHECK(isfinite(l) && isfinite(r));
     sum_l += (double)l * l;
     sum_r += (double)r * r;
@@ -33,12 +45,11 @@ static void measure_stereo(const float *pcm, size_t frames, float *out_l,
     if (fabsf(r) > max_abs)
       max_abs = fabsf(r);
   }
-  if (out_l)
-    *out_l = (float)sqrt(sum_l / (double)frames);
-  if (out_r)
-    *out_r = (float)sqrt(sum_r / (double)frames);
-  if (out_max)
-    *out_max = max_abs;
+  return (StereoStats){
+      .rms_l = (float)sqrt(sum_l / (double)frames),
+      .rms_r = (float)sqrt(sum_r / (double)frames),
+      .max_abs = max_abs,
+  };
 }
 
 static float max_diff_f32(const float *a, const float *b, size_t count) {
@@ -120,9 +131,10 @@ static uint64_t test_offline_mix_determinism(MtVfs *files) {
   MtVoice va = {0}, vb = {0}, vc = {0};
   MtAudio *engines[3] = {a, b, ch};
   for (int i = 0; i < 3; ++i) {
-    CHECK(mt_audio_play_bus(engines[i], wav,
-                            (MtVoiceSpec){MT_AUDIO_BUS_MUSIC, 0.7f, -0.3f, true},
-                            &va) == MT_SUCCESS);
+    CHECK(
+        mt_audio_play_bus(engines[i], wav,
+                          (MtVoiceSpec){MT_AUDIO_BUS_MUSIC, 0.7f, -0.3f, true},
+                          &va) == MT_SUCCESS);
     CHECK(mt_audio_play_bus(engines[i], flac,
                             (MtVoiceSpec){MT_AUDIO_BUS_SFX, 0.6f, 0.4f, true},
                             &vb) == MT_SUCCESS);
@@ -136,11 +148,11 @@ static uint64_t test_offline_mix_determinism(MtVfs *files) {
     CHECK(mt_audio_mix(ch, buf_chunk + (size_t)k * CHUNK_FRAMES * 2,
                        CHUNK_FRAMES) == MT_SUCCESS);
   }
-  CHECK(memcmp(buf_a, buf_b, sizeof(buf_a)) == 0);
-  const uint64_t h1 = hash_pcm_f32(buf_a, MIX_FRAMES * 2);
-  const uint64_t h2 = hash_pcm_f32(buf_b, MIX_FRAMES * 2);
+  CHECK(max_diff_f32(buf_a, buf_b, MIX_SAMPLES) == 0.0f);
+  const uint64_t h1 = hash_pcm_f32(buf_a, MIX_SAMPLES);
+  const uint64_t h2 = hash_pcm_f32(buf_b, MIX_SAMPLES);
   CHECK(h1 == h2);
-  CHECK(max_diff_f32(buf_a, buf_chunk, MIX_FRAMES * 2) <= 1e-6f);
+  CHECK(max_diff_f32(buf_a, buf_chunk, MIX_SAMPLES) <= 1e-6f);
   mt_audio_destroy(ch);
   mt_audio_destroy(b);
   mt_audio_destroy(a);
@@ -256,11 +268,10 @@ static float test_bus_solo_mute_pcm(MtResources *res) {
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(ref_sfx, buf_ref, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(others, buf_other, PAN_FRAMES) == MT_SUCCESS);
-  const float solo_diff = max_diff_f32(buf_all, buf_ref, PAN_FRAMES * 2);
+  const float solo_diff = max_diff_f32(buf_all, buf_ref, PAN_SAMPLES);
   CHECK(solo_diff <= 1e-6f);
-  float other_max = 1.0f;
-  measure_stereo(buf_other, PAN_FRAMES, NULL, NULL, &other_max);
-  CHECK(other_max == 0.0f);
+  const StereoStats other_st = measure_stereo(buf_other, PAN_FRAMES);
+  CHECK(other_st.max_abs == 0.0f);
 
   /* Gecersiz mikserler canli mikseri degistirmemeli. */
   MtAudioBusMixer bad_nan = mx;
@@ -275,7 +286,7 @@ static float test_bus_solo_mute_pcm(MtResources *res) {
   CHECK(mt_audio_set_mixer(eng, &bad_hi) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(ref_sfx, buf_ref, PAN_FRAMES) == MT_SUCCESS);
-  CHECK(max_diff_f32(buf_all, buf_ref, PAN_FRAMES * 2) <= 1e-6f);
+  CHECK(max_diff_f32(buf_all, buf_ref, PAN_SAMPLES) <= 1e-6f);
 
   /* MUSIC solo -> yalniz MUSIC duyulur. */
   mx = mt_audio_bus_mixer_default();
@@ -283,24 +294,20 @@ static float test_bus_solo_mute_pcm(MtResources *res) {
   CHECK(mt_audio_set_mixer(eng, &mx) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(ref_mus, buf_ref, PAN_FRAMES) == MT_SUCCESS);
-  CHECK(max_diff_f32(buf_all, buf_ref, PAN_FRAMES * 2) <= 1e-6f);
+  CHECK(max_diff_f32(buf_all, buf_ref, PAN_SAMPLES) <= 1e-6f);
 
   /* Solo + mute -> tam sessizlik. */
   mx.buses[MT_AUDIO_BUS_MUSIC].muted = true;
   CHECK(mt_audio_set_mixer(eng, &mx) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
-  float muted_max = 1.0f;
-  measure_stereo(buf_all, PAN_FRAMES, NULL, NULL, &muted_max);
-  CHECK(muted_max == 0.0f);
+  CHECK(measure_stereo(buf_all, PAN_FRAMES).max_abs == 0.0f);
 
   /* Master mute -> tam sessizlik. */
   mx = mt_audio_bus_mixer_default();
   mx.muted = true;
   CHECK(mt_audio_set_mixer(eng, &mx) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
-  muted_max = 1.0f;
-  measure_stereo(buf_all, PAN_FRAMES, NULL, NULL, &muted_max);
-  CHECK(muted_max == 0.0f);
+  CHECK(measure_stereo(buf_all, PAN_FRAMES).max_abs == 0.0f);
 
   /* Solo kapatilinca 3 veri yolu yeniden birlesir. */
   mx = mt_audio_bus_mixer_default();
@@ -310,7 +317,7 @@ static float test_bus_solo_mute_pcm(MtResources *res) {
     CHECK(mt_audio_mix(ref_all, buf_ref, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, buf_all, PAN_FRAMES) == MT_SUCCESS);
   CHECK(mt_audio_mix(ref_all, buf_ref, PAN_FRAMES) == MT_SUCCESS);
-  CHECK(max_diff_f32(buf_all, buf_ref, PAN_FRAMES * 2) <= 1e-6f);
+  CHECK(max_diff_f32(buf_all, buf_ref, PAN_SAMPLES) <= 1e-6f);
 
   mt_audio_destroy(ref_all);
   mt_audio_destroy(others);
@@ -335,22 +342,21 @@ static float test_moving_spatial_stereo_pcm(MtResources *res) {
                           &v) == MT_SUCCESS);
 
   /* Dogrudan stereo pan ve gecersiz deger reddi. */
-  float pcm[PAN_FRAMES * 2];
-  float rms_l = 0.0f, rms_r = 0.0f, max_abs = 0.0f;
+  float pcm[PAN_SAMPLES];
   CHECK(mt_audio_pan(eng, v, -1.0f) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, pcm, PAN_FRAMES) == MT_SUCCESS);
-  measure_stereo(pcm, PAN_FRAMES, &rms_l, &rms_r, &max_abs);
-  CHECK(rms_l > 0.03f && rms_r == 0.0f);
+  StereoStats st = measure_stereo(pcm, PAN_FRAMES);
+  CHECK(st.rms_l > 0.03f && st.rms_r == 0.0f);
 
   CHECK(mt_audio_pan(eng, v, 0.0f) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, pcm, PAN_FRAMES) == MT_SUCCESS);
-  measure_stereo(pcm, PAN_FRAMES, &rms_l, &rms_r, &max_abs);
-  CHECK(fabsf(rms_l - rms_r) <= 1e-5f && rms_l > 0.03f);
+  st = measure_stereo(pcm, PAN_FRAMES);
+  CHECK(fabsf(st.rms_l - st.rms_r) <= 1e-5f && st.rms_l > 0.03f);
 
   CHECK(mt_audio_pan(eng, v, 1.0f) == MT_SUCCESS);
   CHECK(mt_audio_mix(eng, pcm, PAN_FRAMES) == MT_SUCCESS);
-  measure_stereo(pcm, PAN_FRAMES, &rms_l, &rms_r, &max_abs);
-  CHECK(rms_r > 0.03f && rms_l == 0.0f);
+  st = measure_stereo(pcm, PAN_FRAMES);
+  CHECK(st.rms_r > 0.03f && st.rms_l == 0.0f);
 
   CHECK(mt_audio_pan(eng, v, -1.5f) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_audio_pan(eng, v, 1.5f) == MT_ERROR_INVALID_ARGUMENT);
@@ -377,30 +383,30 @@ static float test_moving_spatial_stereo_pcm(MtResources *res) {
     };
     CHECK(mt_audio_set_spatial(eng, v, &listener, &src) == MT_SUCCESS);
     CHECK(mt_audio_mix(eng, pcm, PAN_FRAMES) == MT_SUCCESS);
-    measure_stereo(pcm, PAN_FRAMES, &rms_l, &rms_r, &max_abs);
+    st = measure_stereo(pcm, PAN_FRAMES);
     if (i < 7U) {
-      CHECK(rms_l + rms_r > 0.005f);
-      const float bal = (rms_r - rms_l) / (rms_r + rms_l);
+      CHECK(st.rms_l + st.rms_r > 0.005f);
+      const float bal = (st.rms_r - st.rms_l) / (st.rms_r + st.rms_l);
       CHECK(bal > prev_bal);
       prev_bal = bal;
       if (i == 0U)
         CHECK(bal < -0.85f);
       if (i == 1U) {
-        neg4_l = rms_l;
-        neg4_r = rms_r;
+        neg4_l = st.rms_l;
+        neg4_r = st.rms_r;
       }
       if (i == 3U)
         CHECK(fabsf(bal) < 0.01f);
       if (i == 5U) {
-        pos4_l = rms_l;
-        pos4_r = rms_r;
+        pos4_l = st.rms_l;
+        pos4_r = st.rms_r;
       }
       if (i == 6U) {
         CHECK(bal > 0.85f);
         peak_bal = bal;
       }
     } else {
-      CHECK(max_abs == 0.0f);
+      CHECK(st.max_abs == 0.0f);
     }
   }
   CHECK(fabsf(neg4_l - pos4_r) < 0.005f && fabsf(neg4_r - pos4_l) < 0.005f);
@@ -506,13 +512,16 @@ static void test_scene_close_releases_audio(MtVfs *files) {
   CHECK(mt_audio_stop_bus(audio, MT_AUDIO_BUS_SFX) == MT_SUCCESS);
   CHECK(mt_audio_voice_count(audio) == 2);
   CHECK(!mt_audio_playing(audio, menu_v1));
-  CHECK(mt_audio_stop_bus(audio, (MtAudioBus)99) == MT_ERROR_INVALID_ARGUMENT);
+  const union {
+    int raw;
+    MtAudioBus bus;
+  } invalid_bus = {.raw = 99};
+  CHECK(mt_audio_stop_bus(audio, invalid_bus.bus) == MT_ERROR_INVALID_ARGUMENT);
 
   /* Sahne degisiminde onceki sesler birakilir, yeni sahne sesleri acilir. */
   CHECK(mt_scenes_switch(scenes, "level") == MT_SUCCESS);
   CHECK(menu.leaves == 1);
-  CHECK(!mt_audio_playing(audio, menu_v0) &&
-        !mt_audio_playing(audio, menu_v2));
+  CHECK(!mt_audio_playing(audio, menu_v0) && !mt_audio_playing(audio, menu_v2));
   CHECK(mt_audio_voice_count(audio) == 3);
   const MtVoice lvl_v0 = level.voices[0];
   CHECK(mt_audio_playing(audio, lvl_v0));
@@ -522,11 +531,9 @@ static void test_scene_close_releases_audio(MtVfs *files) {
   CHECK(level.leaves == 1);
   CHECK(mt_audio_voice_count(audio) == 0);
   CHECK(!mt_audio_playing(audio, lvl_v0));
-  float silence[PAN_FRAMES * 2];
-  float sil_max = 1.0f;
+  float silence[PAN_SAMPLES];
   CHECK(mt_audio_mix(audio, silence, PAN_FRAMES) == MT_SUCCESS);
-  measure_stereo(silence, PAN_FRAMES, NULL, NULL, &sil_max);
-  CHECK(sil_max == 0.0f);
+  CHECK(measure_stereo(silence, PAN_FRAMES).max_abs == 0.0f);
 
   const MtResourceStats stats = mt_resources_stats(res);
   CHECK(stats.released == stats.loaded && stats.current_bytes == 0);

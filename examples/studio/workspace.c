@@ -313,7 +313,7 @@ static void apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_input_map_defaults(&s->input_map);
     studio_game_ui_clear(&s->game_ui);
     studio_audio_stop_all(s);
-  studio_audio_mixer_clear(&s->audio_mixer);
+    studio_audio_mixer_clear(&s->audio_mixer);
     studio_camera2d_init(&s->camera2d);
     studio_particles_clear(&s->particle_bank);
     studio_fsm_clear(&s->fsm_bank);
