@@ -1992,4 +1992,7 @@ int studio_collider_prefab_frames(int mode);
  * testini yürütür. */
 bool studio_check_collider_prefab(Studio *s, int frame, const char *project,
                                   int mode, const char *state_out);
+/** @brief 2D çizim, tam piksel kamera titreşimi ve çizim bütçesi testini
+ * yürütür. */
+bool studio_check_render2d(Studio *s, const char *project_dir);
 #endif

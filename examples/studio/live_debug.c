@@ -43,12 +43,21 @@ void studio_debug_record_frame(StudioLiveDebugger *dbg, float frame_ms,
                                uint32_t draw_calls, uint32_t alloc_count) {
   if (!dbg || !isfinite(frame_ms) || frame_ms < 0.0f)
     return;
+  if (dbg->draw_call_budget > 0U && draw_calls > dbg->draw_call_budget)
+    dbg->budget_exceeded_frames++;
   dbg->samples[dbg->head] = (StudioProfSample){.frame_ms = frame_ms,
                                                .draw_calls = draw_calls,
                                                .alloc_count = alloc_count};
   dbg->head = (dbg->head + 1) % STUDIO_PROF_HISTORY;
   if (dbg->count < STUDIO_PROF_HISTORY)
     dbg->count++;
+}
+
+void studio_debug_set_draw_budget(StudioLiveDebugger *dbg, uint32_t max_draws) {
+  if (!dbg)
+    return;
+  dbg->draw_call_budget = max_draws;
+  dbg->budget_exceeded_frames = 0ULL;
 }
 
 static int cmp_float(const void *a, const void *b) {
@@ -59,17 +68,24 @@ static int cmp_float(const void *a, const void *b) {
 
 StudioProfStats studio_debug_compute_stats(const StudioLiveDebugger *dbg) {
   StudioProfStats st = {0};
-  if (!dbg || dbg->count <= 0)
+  if (!dbg)
+    return st;
+  st.draw_budget = dbg->draw_call_budget;
+  st.budget_exceeded = dbg->budget_exceeded_frames;
+  if (dbg->count <= 0)
     return st;
   float sorted[STUDIO_PROF_HISTORY];
   double sum_ms = 0.0;
   uint64_t sum_draws = 0;
+  uint32_t max_draws = 0U;
   uint32_t peak_mem = 0U;
   for (int i = 0; i < dbg->count; ++i) {
     const StudioProfSample *s = &dbg->samples[i];
     sorted[i] = s->frame_ms;
     sum_ms += (double)s->frame_ms;
     sum_draws += s->draw_calls;
+    if (s->draw_calls > max_draws)
+      max_draws = s->draw_calls;
     if (s->alloc_count > peak_mem)
       peak_mem = s->alloc_count;
   }
@@ -87,6 +103,9 @@ StudioProfStats studio_debug_compute_stats(const StudioLiveDebugger *dbg) {
   st.p95_ms = sorted[p95_idx];
   st.max_ms = sorted[dbg->count - 1];
   st.avg_draws = (uint32_t)(sum_draws / (uint64_t)dbg->count);
+  st.max_draws = max_draws;
+  st.over_budget = dbg->draw_call_budget > 0U &&
+                   dbg->samples[last_idx].draw_calls > dbg->draw_call_budget;
   st.last_mem_kb = dbg->samples[last_idx].alloc_count;
   st.peak_mem_kb = peak_mem;
   return st;

@@ -36,7 +36,12 @@ static void viewport(Studio *s, MtEditorScene *scene) {
     else
       SDL_snprintf(line1, sizeof(line1), "%.1f ms · %.0f FPS", (double)ms,
                    (double)fps);
-    if (pst.sample_count > 0)
+    if (pst.sample_count > 0 && pst.draw_budget > 0U)
+      SDL_snprintf(line2, sizeof(line2), "Draws:%u/%u%s Mem:%uKB Obj:%zu",
+                   (unsigned)pst.avg_draws, (unsigned)pst.draw_budget,
+                   pst.over_budget ? "!" : "", (unsigned)pst.last_mem_kb,
+                   scene->count);
+    else if (pst.sample_count > 0)
       SDL_snprintf(line2, sizeof(line2), "Draws:%u  Mem:%uKB  Obj:%zu",
                    (unsigned)pst.avg_draws, (unsigned)pst.last_mem_kb,
                    scene->count);
@@ -48,7 +53,7 @@ static void viewport(Studio *s, MtEditorScene *scene) {
         studio_ui_area(v.x + v.width - 252.0f, v.y + 44.0f, 240.0f, 44.0f);
     studio_ui_rounded_framed_alpha(s, pr, th->radius_card, th->panel,
                                    th->border, th->overlay_alpha);
-    studio_ui_left_accent_bar(s, pr, th->focus);
+    studio_ui_left_accent_bar(s, pr, pst.over_budget ? th->stop : th->focus);
     studio_ui_label_numeric(s, pr.x + pr.width - 10.0f, pr.y + 14.0f, 1,
                             th->text_primary, line1, 216.0f);
     studio_ui_label(s, pr.x + 12.0f, pr.y + 32.0f, 0, th->text_secondary, line2,

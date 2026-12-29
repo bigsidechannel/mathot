@@ -179,6 +179,8 @@ int main(int argc, char **argv) {
   const bool frame_perf_test =
       frame_perf_compact ||
       ((argc == 4 || argc == 5) && strcmp(argv[1], "--test-frame-perf") == 0);
+  const bool render2d_test =
+      argc == 3 && argv[2][0] && strcmp(argv[1], "--test-render2d") == 0;
   const bool frame_perf_build =
       frame_perf_test && strcmp(argv[3], "build") == 0;
   const bool frame_perf_play = frame_perf_test && strcmp(argv[3], "play") == 0;
@@ -396,7 +398,7 @@ int main(int argc, char **argv) {
       lock_node_test || perf_hud_test || rule_trace_ui_test || prefab_ui_test ||
       overlap_pick_test || grid_step_test || shell_test || theme_test ||
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
-      delivery_test || frame_perf_test || test;
+      delivery_test || frame_perf_test || render2d_test || test;
   if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
       !open_proj_cli) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
@@ -737,6 +739,13 @@ int main(int argc, char **argv) {
                                    argc == 5 ? argv[4] : NULL);
       if (!ok)
         SDL_SetError("Kare ölçüm adımı başarısız");
+      ++frames;
+      break;
+    }
+    if (render2d_test && ok) {
+      ok = studio_check_render2d(&s, argv[2]);
+      if (!ok)
+        SDL_SetError("2D çizim testi başarısız");
       ++frames;
       break;
     }

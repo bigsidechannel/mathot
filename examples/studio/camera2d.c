@@ -290,3 +290,73 @@ int studio_camera2d_load(StudioCamera2D *c, const char *scene_path) {
   *c = parsed;
   return 1;
 }
+
+void studio_camera2d_measure_jitter(const MtVec2 *screen_pos_a,
+                                    const MtVec2 *screen_pos_b,
+                                    const int *widths_px, const int *heights_px,
+                                    int count, StudioPixelJitterReport *out) {
+  if (!out)
+    return;
+  memset(out, 0, sizeof *out);
+  if (!screen_pos_a || count <= 0)
+    return;
+  out->samples = count;
+  const float rel_x0 = screen_pos_b ? (screen_pos_b[0].x - screen_pos_a[0].x)
+                                    : 0.0f;
+  const float rel_y0 = screen_pos_b ? (screen_pos_b[0].y - screen_pos_a[0].y)
+                                    : 0.0f;
+  int min_w = widths_px ? widths_px[0] : 0;
+  int max_w = min_w;
+  int min_h = heights_px ? heights_px[0] : 0;
+  int max_h = min_h;
+  const float net_x = screen_pos_a[count - 1].x - screen_pos_a[0].x;
+  const float net_y = screen_pos_a[count - 1].y - screen_pos_a[0].y;
+  const float step_x = count > 1 ? net_x / (float)(count - 1) : 0.0f;
+  const float step_y = count > 1 ? net_y / (float)(count - 1) : 0.0f;
+  for (int i = 0; i < count; ++i) {
+    const float sx = screen_pos_a[i].x;
+    const float sy = screen_pos_a[i].y;
+    const float sub_err =
+        fmaxf(fabsf(sx - roundf(sx)), fabsf(sy - roundf(sy)));
+    if (sub_err > out->max_subpixel_err)
+      out->max_subpixel_err = sub_err;
+    if (screen_pos_b) {
+      const float dx = (screen_pos_b[i].x - sx) - rel_x0;
+      const float dy = (screen_pos_b[i].y - sy) - rel_y0;
+      const float drift = hypotf(dx, dy);
+      if (drift > out->max_rel_drift_px)
+        out->max_rel_drift_px = drift;
+    }
+    if (widths_px) {
+      if (widths_px[i] < min_w)
+        min_w = widths_px[i];
+      if (widths_px[i] > max_w)
+        max_w = widths_px[i];
+    }
+    if (heights_px) {
+      if (heights_px[i] < min_h)
+        min_h = heights_px[i];
+      if (heights_px[i] > max_h)
+        max_h = heights_px[i];
+    }
+    if (count > 1) {
+      const float ex = screen_pos_a[0].x + step_x * (float)i;
+      const float ey = screen_pos_a[0].y + step_y * (float)i;
+      const float err = hypotf(sx - ex, sy - ey);
+      if (err > out->max_step_err_px)
+        out->max_step_err_px = err;
+    }
+    if (i > 0) {
+      const float dx = sx - screen_pos_a[i - 1].x;
+      const float dy = sy - screen_pos_a[i - 1].y;
+      if ((fabsf(net_x) > 1e-4f && dx * net_x < -1e-4f) ||
+          (fabsf(net_y) > 1e-4f && dy * net_y < -1e-4f)) {
+        out->reversals++;
+      }
+    }
+  }
+  if (widths_px)
+    out->width_jitter_px = max_w - min_w;
+  if (heights_px)
+    out->height_jitter_px = max_h - min_h;
+}

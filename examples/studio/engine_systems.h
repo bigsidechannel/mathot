@@ -302,6 +302,38 @@ bool studio_camera2d_write_fp(const StudioCamera2D *c, FILE *fp);
 bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path);
 int studio_camera2d_load(StudioCamera2D *c, const char *scene_path);
 
+/** @brief Tam piksel kamera hareketi titreşim ve kayma ölçüm özeti. */
+typedef struct {
+  /** @brief Piksel merkezlerinden en büyük alt-piksel sapma (px). */
+  float max_subpixel_err;
+  /** @brief İki sabit nesne arasındaki en büyük göreli kayma (px). */
+  float max_rel_drift_px;
+  /** @brief Doğrusal yörüngeden en büyük adım sapması (px). */
+  float max_step_err_px;
+  /** @brief Gözlenen genişlik farkı (en büyük - en küçük, px). */
+  int width_jitter_px;
+  /** @brief Gözlenen yükseklik farkı (en büyük - en küçük, px). */
+  int height_jitter_px;
+  /** @brief Baskın hareket yönüne ters adım sayısı. */
+  int reversals;
+  /** @brief Değerlendirilen örnek (kare) sayısı. */
+  int samples;
+} StudioPixelJitterReport;
+
+/**
+ * @brief Sabit nesnelerin ekran konum ve boyut serisinden titreşim ölçer.
+ * @param screen_pos_a Birinci nesnenin kare başına ekran konum dizisi.
+ * @param screen_pos_b İsteğe bağlı ikinci nesne konum dizisi (NULL olabilir).
+ * @param widths_px İsteğe bağlı nesne piksel genişlik dizisi (NULL olabilir).
+ * @param heights_px İsteğe bağlı nesne piksel yükseklik dizisi (NULL olabilir).
+ * @param count Kare sayısı.
+ * @param out Ölçüm sonucunu alan yapı.
+ */
+void studio_camera2d_measure_jitter(const MtVec2 *screen_pos_a,
+                                    const MtVec2 *screen_pos_b,
+                                    const int *widths_px, const int *heights_px,
+                                    int count, StudioPixelJitterReport *out);
+
 /* =========================================================================
  * Stage 13: Auto-Tiling, Chunk Culling & 2D Platformer/Top-Down Physics
  * ========================================================================= */
@@ -721,6 +753,14 @@ typedef struct {
   float p95_ms;
   float max_ms;
   uint32_t avg_draws;
+  /** @brief Profil penceresindeki en yüksek çizim çağrısı sayısı. */
+  uint32_t max_draws;
+  /** @brief Etkin çizim çağrısı bütçesi (0 = kapalı). */
+  uint32_t draw_budget;
+  /** @brief Bütçeyi aşan toplam kare sayısı. */
+  uint64_t budget_exceeded;
+  /** @brief Son kaydedilen kare çizim bütçesini aştı mı? */
+  bool over_budget;
   int sample_count;
   /** @brief Son kaydedilen tahmini çalışma belleği (KB). */
   uint32_t last_mem_kb;
@@ -737,6 +777,10 @@ typedef struct {
   bool show_nav_grid;
   bool show_camera_bounds;
   bool show_skeleton;
+  /** @brief Kare başına azami çizim çağrısı bütçesi (0 = kapalı). */
+  uint32_t draw_call_budget;
+  /** @brief Bütçeyi aşan toplam kaydedilmiş kare sayısı. */
+  uint64_t budget_exceeded_frames;
   StudioProfSample samples[STUDIO_PROF_HISTORY];
   int head;
   int count;
@@ -748,6 +792,8 @@ void studio_debug_request_step(StudioLiveDebugger *dbg, int frames);
 bool studio_debug_should_advance(StudioLiveDebugger *dbg);
 void studio_debug_record_frame(StudioLiveDebugger *dbg, float frame_ms,
                                uint32_t draw_calls, uint32_t alloc_count);
+/** @brief Çizim çağrısı bütçesini ayarlar ve aşım sayacını sıfırlar. */
+void studio_debug_set_draw_budget(StudioLiveDebugger *dbg, uint32_t max_draws);
 StudioProfStats studio_debug_compute_stats(const StudioLiveDebugger *dbg);
 
 /** @brief Deterministik girdi kaydı, oynatımı ve regresyon dışa aktarım

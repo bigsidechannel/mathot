@@ -511,8 +511,16 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
     r->rebuild = true;
   else if (status != VK_SUCCESS)
     return mt_vk_error("vkQueuePresentKHR", status);
-  if (status != VK_ERROR_OUT_OF_DATE_KHR)
+  if (status != VK_ERROR_OUT_OF_DATE_KHR) {
     ++r->stats.frames;
+    if (r->draw_budget > 0u && r->stats.draw_calls > r->draw_budget) {
+      ++r->draw_budget_exceeded;
+      char msg[128];
+      SDL_snprintf(msg, sizeof(msg), "Draw call budget exceeded: %u > %u",
+                   r->stats.draw_calls, r->draw_budget);
+      MT_LOG(NULL, MT_LOG_WARN, "vulkan", "draw_budget", msg);
+    }
+  }
   return MT_SUCCESS;
 }
 

@@ -274,6 +274,27 @@ void mt_renderer_batching(MtRenderer *r, bool enabled) {
     r->unbatched = !enabled;
 }
 
+MtResult mt_renderer_draw_budget(MtRenderer *r, unsigned max_draw_calls) {
+  if (!r)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "draw_budget",
+                      "Invalid renderer");
+  r->draw_budget = max_draw_calls;
+  return MT_SUCCESS;
+}
+
+unsigned mt_renderer_draw_budget_limit(const MtRenderer *r) {
+  return r ? r->draw_budget : 0u;
+}
+
+uint64_t mt_renderer_draw_budget_exceeded(const MtRenderer *r) {
+  return r ? r->draw_budget_exceeded : 0u;
+}
+
+void mt_renderer_draw_budget_reset(MtRenderer *r) {
+  if (r)
+    r->draw_budget_exceeded = 0u;
+}
+
 static Instance project(const MtSpriteJob *job, VkExtent2D extent) {
   const MtSprite s = job->sprite;
   MtVec2 p = s.center;

@@ -261,6 +261,25 @@ MtResult mt_renderer_curve(MtRenderer *renderer, MtCamera2 camera,
  */
 void mt_renderer_batching(MtRenderer *renderer, bool enabled);
 
+/**
+ * @brief Kare başına azami çizim çağrısı (draw call) bütçesini ayarlar.
+ * 0 değeri bütçe denetimini kapatır. Sunulan bir karede çizim sayısı bu sınırı
+ * aşarsa aşım sayacı artar ve MT_LOG_WARN günlüğü yazılır; kare yine de çizilir.
+ * @param renderer Açık çizici.
+ * @param max_draw_calls Kare başına izin verilen azami çizim sayısı (0 = kapalı).
+ * @return MT_SUCCESS veya NULL çizicide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_renderer_draw_budget(MtRenderer *renderer, unsigned max_draw_calls);
+
+/** @brief Etkin çizim çağrısı bütçesini döndürür. NULL veya kapalıysa 0. */
+unsigned mt_renderer_draw_budget_limit(const MtRenderer *renderer);
+
+/** @brief Bütçeyi aşan toplam sunulan kare sayısını döndürür. NULL için 0. */
+uint64_t mt_renderer_draw_budget_exceeded(const MtRenderer *renderer);
+
+/** @brief Bütçe aşım sayacını sıfırlar. Sınırı değiştirmez; NULL etkisiz. */
+void mt_renderer_draw_budget_reset(MtRenderer *renderer);
+
 /** @brief Ekran dışı 2D çizim hedefi kimliği. Sıfır geçersizdir. */
 typedef struct {
   /** @brief Çiziciye özgü render target kimliği, sıfır geçersiz. */

@@ -191,6 +191,290 @@ static void check_sprite_regions(MtRenderer *r) {
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
 }
 
+// 04.10: Çizim çağrısı bütçesi, aşım sayacı ve sıfırlama.
+static void check_draw_call_budget(MtRenderer *r) {
+  CHECK(mt_renderer_draw_budget(NULL, 2) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_renderer_draw_budget_limit(NULL) == 0u);
+  CHECK(mt_renderer_draw_budget_exceeded(NULL) == 0u);
+  mt_renderer_draw_budget_reset(NULL);
+  CHECK(mt_renderer_draw_budget_limit(r) == 0u);
+  CHECK(mt_renderer_draw_budget_exceeded(r) == 0u);
+
+  const uint64_t before = mt_renderer_stats(r).textures_destroyed;
+  uint8_t white[4] = {255, 255, 255, 255};
+  MtTexture tex[2] = {0};
+  CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &tex[0]) == MT_SUCCESS);
+  CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &tex[1]) == MT_SUCCESS);
+
+  const MtCamera2 cam = {.zoom = 1};
+  mt_renderer_batching(r, true);
+  CHECK(mt_renderer_draw_budget(r, 2u) == MT_SUCCESS);
+  CHECK(mt_renderer_draw_budget_limit(r) == 2u);
+
+  MtSprite crowd[256];
+  for (size_t i = 0; i < 256; ++i) {
+    crowd[i] = (MtSprite){.texture = tex[0],
+                          .center = {(float)(i % 16) * 8.0f + 8.0f,
+                                     (float)(i / 16) * 8.0f + 8.0f},
+                          .size = {4.0f, 4.0f},
+                          .tint = {1, 1, 1, 1},
+                          .screen_space = true};
+  }
+  CHECK(mt_renderer_sprites(r, cam, crowd, 256) == MT_SUCCESS);
+  CHECK(mt_renderer_present(r, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).draw_calls == 1u);
+  CHECK(mt_renderer_draw_budget_exceeded(r) == 0u);
+
+  MtSprite alt[6];
+  for (size_t i = 0; i < 6; ++i) {
+    alt[i] = (MtSprite){.texture = tex[i & 1u],
+                        .center = {160, 120},
+                        .size = {40, 40},
+                        .tint = {1, 1, 1, 1},
+                        .screen_space = true};
+  }
+  CHECK(mt_renderer_sprites(r, cam, alt, 6) == MT_SUCCESS);
+  MtImage over = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &over) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).draw_calls == 6u);
+  CHECK(mt_renderer_draw_budget_exceeded(r) == 1u);
+  const size_t mid = ((size_t)(over.height / 2) * over.width + over.width / 2) * 4;
+  CHECK(over.rgba[mid] > 200 && over.rgba[mid + 1] > 200 &&
+        over.rgba[mid + 2] > 200);
+  mt_image_free(&over);
+
+  mt_renderer_batching(r, false);
+  CHECK(mt_renderer_sprites(r, cam, crowd, 4) == MT_SUCCESS);
+  CHECK(mt_renderer_present(r, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).draw_calls == 4u);
+  CHECK(mt_renderer_draw_budget_exceeded(r) == 2u);
+
+  mt_renderer_batching(r, true);
+  CHECK(mt_renderer_sprites(r, cam, crowd, 4) == MT_SUCCESS);
+  CHECK(mt_renderer_present(r, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).draw_calls == 1u);
+  CHECK(mt_renderer_draw_budget_exceeded(r) == 2u);
+
+  mt_renderer_draw_budget_reset(r);
+  CHECK(mt_renderer_draw_budget_exceeded(r) == 0u);
+  CHECK(mt_renderer_draw_budget(r, 0u) == MT_SUCCESS);
+  CHECK(mt_renderer_sprites(r, cam, alt, 6) == MT_SUCCESS);
+  CHECK(mt_renderer_present(r, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);
+  CHECK(mt_renderer_draw_budget_exceeded(r) == 0u);
+
+  CHECK(mt_texture_release(r, tex[0]) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex[1]) == MT_SUCCESS);
+  CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).textures_destroyed == before + 2);
+}
+
+static bool scan_color_bbox(const MtImage *img, bool want_red, int *min_x,
+                            int *max_x, int *min_y, int *max_y,
+                            bool *has_fringe) {
+  int x0 = (int)img->width, y0 = (int)img->height, x1 = -1, y1 = -1;
+  bool fringe = false;
+  for (uint32_t y = 0; y < img->height; ++y) {
+    for (uint32_t x = 0; x < img->width; ++x) {
+      const size_t off = ((size_t)y * img->width + x) * 4u;
+      const uint8_t cr = img->rgba[off];
+      const uint8_t cg = img->rgba[off + 1];
+      const uint8_t cb = img->rgba[off + 2];
+      const bool hit = want_red ? (cr > 200 && cg < 40 && cb < 40)
+                                : (cg > 200 && cr < 40 && cb < 40);
+      if (hit) {
+        if ((int)x < x0)
+          x0 = (int)x;
+        if ((int)x > x1)
+          x1 = (int)x;
+        if ((int)y < y0)
+          y0 = (int)y;
+        if ((int)y > y1)
+          y1 = (int)y;
+      } else if (want_red && cr > 0 && cr <= 200 && cg < 40 && cb < 40) {
+        fringe = true;
+      }
+    }
+  }
+  if (has_fringe)
+    *has_fringe = fringe;
+  if (x1 < x0 || y1 < y0)
+    return false;
+  *min_x = x0;
+  *max_x = x1;
+  *min_y = y0;
+  *max_y = y1;
+  return true;
+}
+
+// 04.09: Tam piksel kamera hareketinde boyut titreşimi ve göreli kayma sıfır.
+static void check_pixel_perfect_camera_jitter(MtRenderer *r) {
+  const uint64_t before = mt_renderer_stats(r).textures_destroyed;
+  uint8_t red_px[4] = {255, 0, 0, 255};
+  uint8_t green_px[4] = {0, 255, 0, 255};
+  MtTexture tex_a = {0}, tex_b = {0};
+  CHECK(mt_texture_create(r, (MtImage){1, 1, red_px}, &tex_a) == MT_SUCCESS);
+  CHECK(mt_texture_create(r, (MtImage){1, 1, green_px}, &tex_b) == MT_SUCCESS);
+
+  const MtVec2 pos_a = {-24.37f, 8.21f};
+  const MtVec2 pos_b = {24.19f, -12.63f};
+  int first_ax = 0, last_ax = 0, prev_ax = 0, prev_ay = 0;
+  int rel_x0 = 0, rel_y0 = 0;
+  for (int f = 0; f < 32; ++f) {
+    const MtVec2 raw_cam = {0.37f * (float)f, -0.23f * (float)f};
+    const MtCamera2 cam = {.position = {roundf(raw_cam.x), roundf(raw_cam.y)},
+                           .zoom = 1.0f};
+    const MtSpriteRegion regs[2] = {
+        {.texture = tex_a,
+         .center = {roundf(pos_a.x), roundf(pos_a.y)},
+         .size = {16.0f, 16.0f},
+         .uv_min = {0, 0},
+         .uv_max = {1, 1},
+         .tint = {1, 1, 1, 1},
+         .screen_space = false,
+         .filter = MT_FILTER_NEAREST,
+         .blend = MT_BLEND_ALPHA},
+        {.texture = tex_b,
+         .center = {roundf(pos_b.x), roundf(pos_b.y)},
+         .size = {16.0f, 16.0f},
+         .uv_min = {0, 0},
+         .uv_max = {1, 1},
+         .tint = {1, 1, 1, 1},
+         .screen_space = false,
+         .filter = MT_FILTER_NEAREST,
+         .blend = MT_BLEND_ALPHA}};
+    CHECK(mt_renderer_sprite_regions(r, cam, regs, 2) == MT_SUCCESS);
+    MtImage img = {0};
+    CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &img) == MT_SUCCESS);
+    int ax0, ax1, ay0, ay1, bx0, bx1, by0, by1;
+    CHECK(scan_color_bbox(&img, true, &ax0, &ax1, &ay0, &ay1, NULL));
+    CHECK(scan_color_bbox(&img, false, &bx0, &bx1, &by0, &by1, NULL));
+    CHECK((ax1 - ax0 + 1) == 16 && (ay1 - ay0 + 1) == 16);
+    CHECK((bx1 - bx0 + 1) == 16 && (by1 - by0 + 1) == 16);
+    if (f == 0) {
+      first_ax = ax0;
+      rel_x0 = bx0 - ax0;
+      rel_y0 = by0 - ay0;
+    } else {
+      CHECK((bx0 - ax0) == rel_x0 && (by0 - ay0) == rel_y0);
+      const int dx = ax0 - prev_ax;
+      const int dy = ay0 - prev_ay;
+      CHECK((dx == -1 || dx == 0) && (dy == -1 || dy == 0));
+    }
+    prev_ax = ax0;
+    prev_ay = ay0;
+    last_ax = ax0;
+    mt_image_free(&img);
+  }
+  CHECK(first_ax - last_ax >= 10);
+
+  /* Negatif kontrol: kesirli kamera + doğrusal filtre kenar bulanıklığı. */
+  const MtCamera2 frac_cam = {.position = {0.37f, 0.23f}, .zoom = 1.0f};
+  const MtSpriteRegion blur = {.texture = tex_a,
+                               .center = pos_a,
+                               .size = {16.0f, 16.0f},
+                               .uv_min = {0, 0},
+                               .uv_max = {1, 1},
+                               .tint = {1, 1, 1, 1},
+                               .screen_space = false,
+                               .filter = MT_FILTER_LINEAR,
+                               .blend = MT_BLEND_ALPHA};
+  CHECK(mt_renderer_sprite_regions(r, frac_cam, &blur, 1) == MT_SUCCESS);
+  MtImage bimg = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &bimg) == MT_SUCCESS);
+  int fx0, fx1, fy0, fy1;
+  bool fringe = false;
+  CHECK(scan_color_bbox(&bimg, true, &fx0, &fx1, &fy0, &fy1, &fringe));
+  CHECK(fringe || (fx1 - fx0 + 1) > 16 || (fy1 - fy0 + 1) > 16);
+  mt_image_free(&bimg);
+
+  CHECK(mt_texture_release(r, tex_a) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_b) == MT_SUCCESS);
+  CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+  CHECK(mt_renderer_stats(r).textures_destroyed == before + 2);
+}
+
+// 04.08: Farklı pencere oranlarında saydam katman ve karışım eşliği.
+static void check_transparent_aspect_ratios(void) {
+  static const uint32_t sizes[4][2] = {
+      {320, 180}, {320, 240}, {240, 240}, {180, 320}};
+  uint8_t ref_a[4] = {0}, ref_b[4] = {0};
+  uint8_t white[4] = {255, 255, 255, 255};
+  const MtCamera2 cam = {.position = {-10.0f, 5.0f}, .zoom = 1.0f};
+  for (size_t s = 0; s < 4; ++s) {
+    MtWindow *w = NULL;
+    MtRenderer *r = NULL;
+    CHECK(mt_window_create(
+              (MtWindowConfig){"mathot aspect", (int)sizes[s][0], (int)sizes[s][1]},
+              &w) == MT_SUCCESS);
+    CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
+    MtTexture tex[2] = {0};
+    CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &tex[0]) == MT_SUCCESS);
+    CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &tex[1]) == MT_SUCCESS);
+    const MtSpriteRegion layers[11] = {
+        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[1], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0, 1, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[1], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0, 1, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0, 0, 1, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[1], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0.15f, 0.15f, 0.0f, 1.0f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ADDITIVE},
+        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0.0f, 0.2f, 0.0f, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_PREMULTIPLIED},
+        {tex[0], {-30, 20}, {32, 32}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[1], {-30, 20}, {32, 32}, {0, 0}, {1, 1}, {0, 1, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[0], {-30, 20}, {32, 32}, {0, 0}, {1, 1}, {0, 0, 1, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+    };
+    mt_renderer_batching(r, false);
+    CHECK(mt_renderer_sprite_regions(r, cam, layers, 11) == MT_SUCCESS);
+    MtImage unbatched = {0};
+    CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &unbatched) ==
+          MT_SUCCESS);
+    const unsigned unbatched_draws = mt_renderer_stats(r).draw_calls;
+
+    mt_renderer_batching(r, true);
+    CHECK(mt_renderer_sprite_regions(r, cam, layers, 11) == MT_SUCCESS);
+    MtImage batched = {0};
+    CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &batched) ==
+          MT_SUCCESS);
+    const unsigned batched_draws = mt_renderer_stats(r).draw_calls;
+    CHECK(batched_draws < unbatched_draws);
+    CHECK(unbatched.width == batched.width &&
+          unbatched.height == batched.height);
+    CHECK(memcmp(unbatched.rgba, batched.rgba,
+                 (size_t)batched.width * batched.height * 4u) == 0);
+
+    MtVec2 pta = {0}, ptb = {0};
+    CHECK(mt_camera2_world_to_screen(cam, batched.width, batched.height,
+                                     (MtVec2){0, 0}, &pta) == MT_SUCCESS);
+    CHECK(mt_camera2_world_to_screen(cam, batched.width, batched.height,
+                                     (MtVec2){-30, 20}, &ptb) == MT_SUCCESS);
+    const size_t off_a =
+        ((size_t)(uint32_t)pta.y * batched.width + (uint32_t)pta.x) * 4u;
+    const size_t off_b =
+        ((size_t)(uint32_t)ptb.y * batched.width + (uint32_t)ptb.x) * 4u;
+    const size_t off_c = (4u * batched.width + 4u) * 4u;
+    CHECK(batched.rgba[off_c] == 0 && batched.rgba[off_c + 1] == 0 &&
+          batched.rgba[off_c + 2] == 0 && batched.rgba[off_c + 3] == 255);
+    CHECK(batched.rgba[off_b + 2] > batched.rgba[off_b + 1] &&
+          batched.rgba[off_b + 1] > batched.rgba[off_b] &&
+          batched.rgba[off_b] > 0);
+    if (s == 0) {
+      memcpy(ref_a, batched.rgba + off_a, 4u);
+      memcpy(ref_b, batched.rgba + off_b, 4u);
+    } else {
+      CHECK(memcmp(ref_a, batched.rgba + off_a, 4u) == 0);
+      CHECK(memcmp(ref_b, batched.rgba + off_b, 4u) == 0);
+    }
+    mt_image_free(&unbatched);
+    mt_image_free(&batched);
+    CHECK(mt_texture_release(r, tex[0]) == MT_SUCCESS);
+    CHECK(mt_texture_release(r, tex[1]) == MT_SUCCESS);
+    CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+    CHECK(mt_renderer_stats(r).textures_destroyed == 2u);
+    mt_renderer_destroy(r);
+    mt_window_destroy(w);
+  }
+}
+
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
@@ -236,6 +520,8 @@ int main(void) {
   CHECK(mt_renderer_stats(r).textures_destroyed == 2);
   check_descriptor_churn(r);
   check_sprite_regions(r);
+  check_draw_call_budget(r);
+  check_pixel_perfect_camera_jitter(r);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
   CHECK(mt_window_create((MtWindowConfig){"mathot portrait", 240, 320}, &w) ==
@@ -247,5 +533,6 @@ int main(void) {
   CHECK(mt_texture_release(r, textures[0]) == MT_SUCCESS);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
+  check_transparent_aspect_ratios();
   return 0;
 }

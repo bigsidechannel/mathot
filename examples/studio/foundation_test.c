@@ -1147,6 +1147,33 @@ static bool check_camera2d(void) {
        studio_camera2d_load(&bad, "/tmp/mathot_cam_test.mtscene.bad") == -1;
   (void)SDL_RemovePath(f_ok);
   (void)SDL_RemovePath(f_bad);
+
+  /* 4. Pixel-perfect jitter report (clean sequence + jittery control) */
+  MtVec2 clean_a[32], clean_b[32], bad_a[32], bad_b[32];
+  int clean_w[32], clean_h[32], bad_w[32], bad_h[32];
+  for (int i = 0; i < 32; ++i) {
+    const float cx = roundf(0.37f * (float)i);
+    const float cy = roundf(-0.23f * (float)i);
+    clean_a[i] = (MtVec2){100.0f - cx, 80.0f - cy};
+    clean_b[i] = (MtVec2){148.0f - cx, 59.0f - cy};
+    clean_w[i] = 16;
+    clean_h[i] = 16;
+    bad_a[i] = (MtVec2){100.0f - (float)(i / 2) + ((i == 5) ? -3.0f : 0.0f),
+                        80.0f - 0.25f * (float)i};
+    bad_b[i] = (MtVec2){148.0f - (float)(i / 2) + ((i & 1) ? 1.0f : 0.0f),
+                        59.0f - 0.25f * (float)i};
+    bad_w[i] = 16 + (i & 1);
+    bad_h[i] = 16;
+  }
+  StudioPixelJitterReport jclean, jbad;
+  studio_camera2d_measure_jitter(clean_a, clean_b, clean_w, clean_h, 32,
+                                 &jclean);
+  studio_camera2d_measure_jitter(bad_a, bad_b, bad_w, bad_h, 32, &jbad);
+  ok = ok && jclean.samples == 32 && jclean.width_jitter_px == 0 &&
+       jclean.height_jitter_px == 0 && jclean.max_rel_drift_px == 0.0f &&
+       jclean.reversals == 0 && jclean.max_subpixel_err == 0.0f &&
+       jbad.width_jitter_px > 0 && jbad.max_rel_drift_px > 0.0f &&
+       jbad.reversals > 0;
   if (ok)
     puts("STUDIO_CAMERA2D_OK deadzone=1 bounds=1 shake=1 pixel_scale=4 "
          "parallax=1 save_reload=1 bad_rejected=1");
@@ -1490,13 +1517,19 @@ static bool check_live_debugger(void) {
        studio_debug_should_advance(&dbg) &&
        !studio_debug_should_advance(&dbg) && dbg.stepped_frames == 2ULL;
 
+  studio_debug_set_draw_budget(&dbg, 22U);
   for (int i = 1; i <= 100; ++i)
     studio_debug_record_frame(&dbg, (float)i * 0.1f, (uint32_t)(20 + i % 5),
                               0U);
   const StudioProfStats st = studio_debug_compute_stats(&dbg);
   ok = ok && st.sample_count == 100 && fabsf(st.p50_ms - 5.1f) < 0.2f &&
        fabsf(st.p95_ms - 9.5f) < 0.2f && fabsf(st.max_ms - 10.0f) < 0.05f &&
-       st.avg_draws == 22U;
+       st.avg_draws == 22U && st.max_draws == 24U && st.draw_budget == 22U &&
+       st.budget_exceeded == 40ULL;
+  studio_debug_set_draw_budget(&dbg, 0U);
+  const StudioProfStats cleared = studio_debug_compute_stats(&dbg);
+  ok = ok && cleared.draw_budget == 0U && cleared.budget_exceeded == 0ULL &&
+       !cleared.over_budget;
   if (ok)
     puts("STUDIO_LIVE_DEBUG_OK step_frame=2 p50=5.1 p95=9.5 max=10.0");
   return ok;

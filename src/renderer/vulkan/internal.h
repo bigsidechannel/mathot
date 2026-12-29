@@ -137,6 +137,8 @@ struct MtRenderer {
   VmaAllocation depth_alloc;
   VkFormat depth_format;
   MtFrameStats stats;
+  unsigned draw_budget;
+  uint64_t draw_budget_exceeded;
   uint64_t upload_wait_ns; // Yalnız GPU testlerinde ölçülür.
   VkFormat sprite_format;
   VkFormat effect_format;

@@ -115,7 +115,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                             const char *frame_perf_shot,
                             const char *anim_trace_path, const char *anim_shot0,
                             const char *anim_shot1, const char *anim_shot2,
-                            const char *state_out_path) {
+                            const char *state_out_path, uint32_t width,
+                            uint32_t height, int draw_budget) {
   char proj_file[1024];
   if (!project_dir || !project_dir[0] ||
       SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
@@ -150,8 +151,6 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     return EXIT_FAILURE;
   }
 
-  const uint32_t width = 960;
-  const uint32_t height = 600;
   MtWindow *window = NULL;
   Studio s = {.drag_asset = -1,
               .selected_asset = -1,
@@ -232,6 +231,10 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
             project_dir);
   }
   if (ok) {
+    if (draw_budget > 0) {
+      (void)mt_renderer_draw_budget(s.renderer, (unsigned)draw_budget);
+      studio_debug_set_draw_budget(&s.live_debugger, (uint32_t)draw_budget);
+    }
     s.home_zoom = fminf((float)width / 16.0f, (float)height / 9.0f);
     s.app.camera = (MtCamera2){.zoom = s.home_zoom};
     ok = studio_runtime_start_play(&s);
@@ -396,6 +399,15 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   }
   if (ok && state_out_path && state_out_path[0])
     ok = studio_write_runtime_state(&s, frames, state_out_path);
+  if (draw_budget > 0) {
+    const uint64_t exceeded = mt_renderer_draw_budget_exceeded(s.renderer);
+    const StudioProfStats st = studio_debug_compute_stats(&s.live_debugger);
+    printf("PLAYER_DRAW_BUDGET limit=%d max=%u exceeded=%llu\n", draw_budget,
+           (unsigned)st.max_draws, (unsigned long long)exceeded);
+    fflush(stdout);
+    if (exceeded > 0)
+      ok = false;
+  }
   if (ok) {
     printf("PLAYER_PROJECT_OK nodes=%zu rules=%d frames=%d score=%lld\n",
            s.app.preview.runtime.count, s.studio_rule_count, frames,
@@ -449,7 +461,8 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
                         bool frame_perf, const char *frame_perf_shot,
                         const char *anim_trace_path, const char *anim_shot0,
                         const char *anim_shot1, const char *anim_shot2,
-                        const char *state_out_path) {
+                        const char *state_out_path, uint32_t width,
+                        uint32_t height, int draw_budget) {
   if (!is_regular_file(pak_path)) {
     fprintf(stderr, "Hata: .pak dosyasi bulunamadi (%s).\n",
             pak_path ? pak_path : "");
@@ -474,7 +487,8 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
   const int rc =
       run_project_mode(tmp_dir, smoke_frames, test_right, paced, test_jump_at,
                        shot_path, frame_perf, frame_perf_shot, anim_trace_path,
-                       anim_shot0, anim_shot1, anim_shot2, state_out_path);
+                       anim_shot0, anim_shot1, anim_shot2, state_out_path,
+                       width, height, draw_budget);
   remove_dir_recursive(tmp_dir);
   return rc;
 }
@@ -518,11 +532,38 @@ int main(int argc, char **argv) {
     const char *anim_shot1 = NULL;
     const char *anim_shot2 = NULL;
     const char *state_out_path = NULL;
+    int win_w = 960;
+    int win_h = 600;
+    int draw_budget = 0;
     for (int i = arg_start; i < argc; ++i) {
       if (strcmp(argv[i], "--smoke-frames") == 0) {
         if (i + 1 >= argc ||
             !parse_int_range(argv[i + 1], 1, 1000000, &smoke_frames)) {
           fprintf(stderr, "Hata: Gecersiz --smoke-frames degeri (%s).\n",
+                  i + 1 < argc ? argv[i + 1] : "");
+          return EXIT_FAILURE;
+        }
+        ++i;
+      } else if (strcmp(argv[i], "--width") == 0) {
+        if (i + 1 >= argc ||
+            !parse_int_range(argv[i + 1], 320, 16384, &win_w)) {
+          fprintf(stderr, "Hata: Gecersiz --width degeri (%s).\n",
+                  i + 1 < argc ? argv[i + 1] : "");
+          return EXIT_FAILURE;
+        }
+        ++i;
+      } else if (strcmp(argv[i], "--height") == 0) {
+        if (i + 1 >= argc ||
+            !parse_int_range(argv[i + 1], 240, 16384, &win_h)) {
+          fprintf(stderr, "Hata: Gecersiz --height degeri (%s).\n",
+                  i + 1 < argc ? argv[i + 1] : "");
+          return EXIT_FAILURE;
+        }
+        ++i;
+      } else if (strcmp(argv[i], "--draw-budget") == 0) {
+        if (i + 1 >= argc ||
+            !parse_int_range(argv[i + 1], 1, 1000000, &draw_budget)) {
+          fprintf(stderr, "Hata: Gecersiz --draw-budget degeri (%s).\n",
                   i + 1 < argc ? argv[i + 1] : "");
           return EXIT_FAILURE;
         }
@@ -610,11 +651,13 @@ int main(int argc, char **argv) {
       return run_pak_mode(target_path, smoke_frames, test_right, paced,
                           test_jump_at, shot_path, frame_perf, frame_perf_shot,
                           anim_trace, anim_shot0, anim_shot1, anim_shot2,
-                          state_out_path);
+                          state_out_path, (uint32_t)win_w, (uint32_t)win_h,
+                          draw_budget);
     return run_project_mode(target_path, smoke_frames, test_right, paced,
                             test_jump_at, shot_path, frame_perf,
                             frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
-                            anim_shot2, state_out_path);
+                            anim_shot2, state_out_path, (uint32_t)win_w,
+                            (uint32_t)win_h, draw_budget);
   }
   if (argc >= 2 && argv[1][0] == '-') {
     fprintf(stderr, "Hata: Gecersiz secenek (%s).\n", argv[1]);

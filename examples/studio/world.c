@@ -365,11 +365,13 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       Media *pm = pl->asset_path[0] ? studio_find(s, pl->asset_path) : NULL;
       const float pw = fmaxf(1.0f, v.width);
       const float ph = v.height * 0.45f;
-      const float off_x = wrap_mod(po.x * z, pw);
+      const float raw_off_x = wrap_mod(po.x * z, pw);
+      const float off_x = pixel_snap ? roundf(raw_off_x) : raw_off_x;
       const float px = v.x - off_x;
-      const float py = v.y + v.height - ph +
-                       (pl->repeat_y ? wrap_mod(po.y * z * 0.5f, ph * 0.5f)
-                                     : po.y * z * 0.5f);
+      const float raw_py = v.y + v.height - ph +
+                           (pl->repeat_y ? wrap_mod(po.y * z * 0.5f, ph * 0.5f)
+                                         : po.y * z * 0.5f);
+      const float py = pixel_snap ? roundf(raw_py) : raw_py;
       if (pm && !pm->audio && !pm->broken && pm->texture.id) {
         studio_ui_image(s, pm->texture, studio_ui_area(px, py, pw, ph),
                         0xFFFFFFU);
@@ -387,10 +389,18 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       }
     }
   }
-  const float ox = pixel_snap ? floorf(cx - a->camera.position.x * z)
-                              : (cx - a->camera.position.x * z);
-  const float oy = pixel_snap ? floorf(cy + a->camera.position.y * z)
-                              : (cy + a->camera.position.y * z);
+  const bool cam2d_active = s->camera2d.follow_node_id != 0 ||
+                            s->camera2d.shake_trauma > 0.0001f ||
+                            s->camera2d.use_bounds;
+  const MtVec2 cam_pos =
+      (pixel_snap && cam2d_active)
+          ? (MtVec2){s->camera2d.pos.x + s->camera2d.shake_offset.x,
+                     s->camera2d.pos.y + s->camera2d.shake_offset.y}
+          : a->camera.position;
+  const float ox =
+      pixel_snap ? roundf(cx - cam_pos.x * z) : (cx - a->camera.position.x * z);
+  const float oy =
+      pixel_snap ? roundf(cy + cam_pos.y * z) : (cy + a->camera.position.y * z);
   if (draw_grid_and_sel && s->grid && !a->playing) {
     const MtColor faint = studio_theme_color(th->text_primary, th->grid_alpha);
     float d = z * a->grid_size;
@@ -546,14 +556,19 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       continue;
     }
     const MtTransform2 t = n->transform;
-    const MtVec2 center = {pixel_snap ? floorf(ox + t.translation.x * z)
-                                      : (ox + t.translation.x * z),
-                           pixel_snap ? floorf(oy - t.translation.y * z)
-                                      : (oy - t.translation.y * z)};
-    const MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
+    MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
     if (size.x <= 0 || size.y <= 0) {
       s->last_culled_nodes++;
       continue;
+    }
+    MtVec2 center = {ox + t.translation.x * z, oy - t.translation.y * z};
+    if (pixel_snap) {
+      size.x = fmaxf(1.0f, roundf(size.x));
+      size.y = fmaxf(1.0f, roundf(size.y));
+      const float odd_x = (((int)size.x & 1) != 0) ? 0.5f : 0.0f;
+      const float odd_y = (((int)size.y & 1) != 0) ? 0.5f : 0.0f;
+      center.x = ox + roundf(t.translation.x * z) + odd_x;
+      center.y = oy - roundf(t.translation.y * z) + odd_y;
     }
     const float cull_r = 0.5f * hypotf(size.x, size.y) + 2.0f;
     if (center.x + cull_r < v.x || center.x - cull_r > v.x + v.width ||
