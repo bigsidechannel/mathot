@@ -183,9 +183,9 @@ int main(int argc, char **argv) {
       argc == 3 && argv[2][0] && strcmp(argv[1], "--test-render2d") == 0;
   const bool map_world_build =
       argc == 3 && argv[2][0] && strcmp(argv[1], "--test-map-world-build") == 0;
-  const bool map_world_reopen =
-      argc == 6 && argv[2][0] && argv[3][0] && argv[4][0] && argv[5][0] &&
-      strcmp(argv[1], "--test-map-world-reopen") == 0;
+  const bool map_world_reopen = argc == 6 && argv[2][0] && argv[3][0] &&
+                                argv[4][0] && argv[5][0] &&
+                                strcmp(argv[1], "--test-map-world-reopen") == 0;
   const bool map_world_test = map_world_build || map_world_reopen;
   const bool frame_perf_build =
       frame_perf_test && strcmp(argv[3], "build") == 0;
@@ -463,15 +463,15 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
-               export_game_test || multi_scene_reopen || duplicate_reopen ||
-               reorder_reopen || quick_keys_reopen || rebind_reopen ||
-               multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
-               lock_node_reopen || ergonomy_reopen || gizmo_reopen ||
-               za_reopen || delivery_reopen || delivery_parity ||
-               delivery_missing || delivery_save_fail || keyboard_reopen ||
-               cp_reopen || cp_play || frame_perf_edit || frame_perf_play ||
-               map_world_reopen))
+    if (ok &&
+        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
+         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
+         quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
+         marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
+         ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
+         delivery_parity || delivery_missing || delivery_save_fail ||
+         keyboard_reopen || cp_reopen || cp_play || frame_perf_edit ||
+         frame_perf_play || map_world_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);

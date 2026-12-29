@@ -176,7 +176,7 @@ static void check_camera_boundary_clamp(void) {
   /* 4 pencere oranında tüm kenar/köşe taşmalarında 4 köşe harita içinde. */
   const uint32_t sizes[4][2] = {{640, 360}, {640, 480}, {480, 480}, {360, 640}};
   const MtVec2 targets[8] = {
-      {-40.0f, 0.0f},  {40.0f, 0.0f},   {0.0f, -40.0f},  {0.0f, 40.0f},
+      {-40.0f, 0.0f},   {40.0f, 0.0f},   {0.0f, -40.0f},  {0.0f, 40.0f},
       {-40.0f, -40.0f}, {40.0f, -40.0f}, {-40.0f, 40.0f}, {40.0f, 40.0f},
   };
   for (size_t s = 0; s < 4; ++s) {
@@ -210,7 +210,8 @@ static void check_camera_boundary_clamp(void) {
       .position = {30.0f, 25.0f}, .radians = 0.35f, .zoom = 48.0f};
   CHECK(mt_tilemap_clamp_camera(map, rot_req, 640, 360, &clamped) ==
         MT_SUCCESS);
-  const MtVec2 rc[4] = {{0.0f, 0.0f}, {640.0f, 0.0f}, {0.0f, 360.0f}, {640.0f, 360.0f}};
+  const MtVec2 rc[4] = {
+      {0.0f, 0.0f}, {640.0f, 0.0f}, {0.0f, 360.0f}, {640.0f, 360.0f}};
   for (size_t c = 0; c < 4; ++c) {
     MtVec2 world = {0};
     CHECK(mt_camera2_screen_to_world(clamped, 640, 360, rc[c], &world) ==
@@ -227,7 +228,8 @@ static void check_camera_boundary_clamp(void) {
   /* 120 adımlı yumuşak yaklaşma, kilitlenme ve dönüşte overshoot/sekme yok. */
   float prev_x = 0.0f;
   for (int i = 0; i < 120; ++i) {
-    const float desired_x = i < 60 ? (float)i * 0.45f : (float)(119 - i) * 0.45f;
+    const float desired_x =
+        i < 60 ? (float)i * 0.45f : (float)(119 - i) * 0.45f;
     const MtCamera2 step_req = {.position = {desired_x, 0.0f}, .zoom = 40.0f};
     CHECK(mt_tilemap_clamp_camera(map, step_req, 640, 360, &clamped) ==
           MT_SUCCESS);
@@ -242,7 +244,8 @@ static void check_camera_boundary_clamp(void) {
   }
 
   /* Geçersiz girdiler sentinel çıktıyı değiştirmemeli. */
-  MtCamera2 sentinel = {.position = {7.0f, 8.0f}, .radians = 0.2f, .zoom = 5.0f};
+  MtCamera2 sentinel = {
+      .position = {7.0f, 8.0f}, .radians = 0.2f, .zoom = 5.0f};
   CHECK(mt_tilemap_clamp_camera(map, inside, 640, 360, NULL) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_tilemap_clamp_camera((MtTilemap2){.tiles = NULL}, inside, 640, 360,
@@ -253,10 +256,12 @@ static void check_camera_boundary_clamp(void) {
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_tilemap_clamp_camera(map, (MtCamera2){.zoom = 0.0f}, 640, 360,
                                 &sentinel) == MT_ERROR_INVALID_ARGUMENT);
-  CHECK(mt_tilemap_clamp_camera(map, (MtCamera2){.position = {NAN, 0.0f}, .zoom = 10.0f},
-                                640, 360, &sentinel) == MT_ERROR_INVALID_ARGUMENT);
-  CHECK(mt_tilemap_clamp_camera(map, (MtCamera2){.radians = INFINITY, .zoom = 10.0f},
-                                640, 360, &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_tilemap_clamp_camera(
+            map, (MtCamera2){.position = {NAN, 0.0f}, .zoom = 10.0f}, 640, 360,
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_tilemap_clamp_camera(
+            map, (MtCamera2){.radians = INFINITY, .zoom = 10.0f}, 640, 360,
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(near_f(sentinel.position.x, 7.0f) &&
         near_f(sentinel.position.y, 8.0f) && near_f(sentinel.radians, 0.2f) &&
         near_f(sentinel.zoom, 5.0f));

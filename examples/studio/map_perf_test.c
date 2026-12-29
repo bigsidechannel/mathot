@@ -191,10 +191,9 @@ static bool load_and_verify_map_file(const char *path, uint32_t expected_side,
     fclose(fp);
     return false;
   }
-  const bool read_ok = fread(bg, 1u, total, fp) == total &&
-                       fread(fg, 1u, total, fp) == total &&
-                       fread(col, 1u, total, fp) == total && fgetc(fp) == EOF &&
-                       !ferror(fp);
+  const bool read_ok =
+      fread(bg, 1u, total, fp) == total && fread(fg, 1u, total, fp) == total &&
+      fread(col, 1u, total, fp) == total && fgetc(fp) == EOF && !ferror(fp);
   fclose(fp);
   if (!read_ok) {
     free(bg);
@@ -280,9 +279,8 @@ bool studio_measure_large_map(const char *tmp_dir) {
   const char *dir = (tmp_dir && tmp_dir[0]) ? tmp_dir : ".";
   if (SDL_snprintf(path, sizeof path, "%s/mathot_large_map_bench.mtmap", dir) >=
           (int)sizeof path ||
-      SDL_snprintf(bad_path, sizeof bad_path,
-                   "%s/mathot_large_map_bad.mtmap", dir) >=
-          (int)sizeof bad_path) {
+      SDL_snprintf(bad_path, sizeof bad_path, "%s/mathot_large_map_bad.mtmap",
+                   dir) >= (int)sizeof bad_path) {
     return false;
   }
   bool all_ok = true;

@@ -382,10 +382,12 @@ void studio_camera2d_step_clamped(StudioCamera2D *c, MtVec2 target_pos,
   studio_camera2d_step(c, target_pos, has_target, dt);
   if (!c->use_bounds || c->max_x < c->min_x || c->max_y < c->min_y)
     return;
-  const float hw =
-      isfinite(view_world.x) && view_world.x > 0.0f ? view_world.x * 0.5f : 0.0f;
-  const float hh =
-      isfinite(view_world.y) && view_world.y > 0.0f ? view_world.y * 0.5f : 0.0f;
+  const float hw = isfinite(view_world.x) && view_world.x > 0.0f
+                       ? view_world.x * 0.5f
+                       : 0.0f;
+  const float hh = isfinite(view_world.y) && view_world.y > 0.0f
+                       ? view_world.y * 0.5f
+                       : 0.0f;
   float lo_x = 0.0f, hi_x = 0.0f, lo_y = 0.0f, hi_y = 0.0f;
   effective_cam_bounds(c->min_x, c->max_x, hw, &lo_x, &hi_x);
   effective_cam_bounds(c->min_y, c->max_y, hh, &lo_y, &hi_y);
@@ -408,10 +410,12 @@ void studio_camera2d_measure_boundary(const MtVec2 *cam_positions,
   if (!cam_positions || count <= 0)
     return;
   out->samples = count;
-  const float hw =
-      isfinite(view_world.x) && view_world.x > 0.0f ? view_world.x * 0.5f : 0.0f;
-  const float hh =
-      isfinite(view_world.y) && view_world.y > 0.0f ? view_world.y * 0.5f : 0.0f;
+  const float hw = isfinite(view_world.x) && view_world.x > 0.0f
+                       ? view_world.x * 0.5f
+                       : 0.0f;
+  const float hh = isfinite(view_world.y) && view_world.y > 0.0f
+                       ? view_world.y * 0.5f
+                       : 0.0f;
   float lo_x = 0.0f, hi_x = 0.0f, lo_y = 0.0f, hi_y = 0.0f;
   effective_cam_bounds(map_bounds.min.x, map_bounds.max.x, hw, &lo_x, &hi_x);
   effective_cam_bounds(map_bounds.min.y, map_bounds.max.y, hh, &lo_y, &hi_y);

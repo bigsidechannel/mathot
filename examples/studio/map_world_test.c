@@ -267,8 +267,8 @@ static bool mw_verify_reopen(Studio *s, const char *proj_dir,
   editor_command(s, MT_ECMD_UNDO);
   const int undo_len = s->nav_path_len;
   if (undo_len != 0 || s->ai_bank.items[0].path_len != 0) {
-    fprintf(stderr, "map_world undo did not block A*: nav=%d ai=%d\n",
-            undo_len, s->ai_bank.items[0].path_len);
+    fprintf(stderr, "map_world undo did not block A*: nav=%d ai=%d\n", undo_len,
+            s->ai_bank.items[0].path_len);
     return false;
   }
   editor_command(s, MT_ECMD_REDO);

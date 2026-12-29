@@ -1340,10 +1340,9 @@ void studio_nav_recompute(Studio *s) {
                     MT_EDITOR_TILE_COLS - 1),
           SDL_clamp((int)floorf(target->transform.translation.y) + hh, 0,
                     MT_EDITOR_TILE_ROWS - 1)};
-      s->nav_path_len =
-          studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS,
-                                 MT_EDITOR_TILE_ROWS, start, goal,
-                                 s->nav_path, 64);
+      s->nav_path_len = studio_nav2d_find_path(blocked, MT_EDITOR_TILE_COLS,
+                                               MT_EDITOR_TILE_ROWS, start, goal,
+                                               s->nav_path, 64);
     } else {
       s->nav_path_len = 0;
     }

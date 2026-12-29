@@ -1197,8 +1197,10 @@ static bool check_camera2d(void) {
   }
   StudioCamBoundReport brep, bbad;
   studio_camera2d_measure_boundary(cpos, ctgt, 40, mbox, view_w, &brep);
-  MtVec2 over_pos[4] = {{0.0f, 0.0f}, {9.5f, 0.0f}, {8.5f, 0.0f}, {10.0f, 0.0f}};
-  MtVec2 over_tgt[4] = {{0.0f, 0.0f}, {9.5f, 0.0f}, {8.5f, 0.0f}, {20.0f, 0.0f}};
+  MtVec2 over_pos[4] = {
+      {0.0f, 0.0f}, {9.5f, 0.0f}, {8.5f, 0.0f}, {10.0f, 0.0f}};
+  MtVec2 over_tgt[4] = {
+      {0.0f, 0.0f}, {9.5f, 0.0f}, {8.5f, 0.0f}, {20.0f, 0.0f}};
   studio_camera2d_measure_boundary(over_pos, over_tgt, 4, mbox, view_w, &bbad);
   ok = ok && brep.samples == 40 && brep.max_overshoot_x == 0.0f &&
        brep.max_overshoot_y == 0.0f && bbad.max_overshoot_x > 1.5f &&
