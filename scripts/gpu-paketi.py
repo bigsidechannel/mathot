@@ -8,7 +8,9 @@ import struct
 import subprocess
 import sys
 import tempfile
-from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
+
+FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
 EXPECTED_GPU_TESTS = frozenset({
     "renderer.device", "renderer.texture", "renderer.shader", "renderer.sprites",
@@ -25,6 +27,20 @@ REQUIRED_ZIP_ENTRIES = frozenset({
     "VERSION", "COMMIT", "COMPILER", "SDL3.dll", "bin/ctest.exe",
     "doc/cmake/LICENSE.rst",
 })
+
+
+def _zip_add_bytes(archive: ZipFile, arcname: str, data: bytes | str) -> None:
+    payload = data.encode("utf-8") if isinstance(data, str) else data
+    info = ZipInfo(filename=arcname, date_time=FIXED_ZIP_TIME)
+    info.compress_type = ZIP_DEFLATED
+    info.create_system = 3
+    mode = 0o755 if arcname.endswith((".exe", ".dll", ".cmd")) else 0o644
+    info.external_attr = ((0o100000 | mode) & 0xFFFF) << 16
+    archive.writestr(info, payload)
+
+
+def _zip_add_file(archive: ZipFile, path: Path, arcname: str) -> None:
+    _zip_add_bytes(archive, arcname, path.read_bytes())
 
 
 class _ErrorParser(argparse.ArgumentParser):
@@ -189,7 +205,7 @@ def _write_gpu_tests(
         validate_pe_file(exe, exe.name)
         # resize ve present aynı ikiliyi farklı argümanlarla çalıştırır.
         if exe.name not in added_exes:
-            archive.write(exe, exe.name)
+            _zip_add_file(archive, exe, exe.name)
             added_exes.add(exe.name)
         props = {item["name"]: item["value"] for item in test["properties"]}
         (fail,) = props["FAIL_REGULAR_EXPRESSION"]
@@ -198,7 +214,7 @@ def _write_gpu_tests(
             f'set_tests_properties({name} PROPERTIES TIMEOUT {props["TIMEOUT"]} '
             f'FAIL_REGULAR_EXPRESSION "{fail}" LABELS gpu)'
         )
-    archive.writestr("CTestTestfile.cmake", "\n".join(lines) + "\n")
+    _zip_add_bytes(archive, "CTestTestfile.cmake", "\n".join(lines) + "\n")
 
 
 def package(
@@ -361,29 +377,30 @@ def package(
 
             with ZipFile(tmp_zip, "w", ZIP_DEFLATED) as archive:
                 _write_gpu_tests(archive, build_resolved, fixtures_dir, fixtures_resolved)
-                archive.write(pak, pak.name)
+                _zip_add_file(archive, pak, pak.name)
                 for file in sorted(fixtures_dir.rglob("*")):
                     if file.is_file():
-                        archive.write(file, file.relative_to(fixtures_dir.parent).as_posix())
-                archive.writestr(
+                        _zip_add_file(archive, file, file.relative_to(fixtures_dir.parent).as_posix())
+                _zip_add_bytes(
+                    archive,
                     "gpu-test.cmd",
                     gpu_cmd_text.replace("\r\n", "\n").replace("\n", "\r\n"),
                 )
-                archive.write(windows_gpu_doc, "WINDOWS_GPU.md")
-                archive.write(version_file, "VERSION")
-                archive.writestr("COMMIT", revision + "\n")
-                archive.writestr("COMPILER", f"Clang {clang} (LLVM-MinGW UCRT)\n")
-                archive.write(sdl_dll, "SDL3.dll")
-                archive.write(sdl_license, "licenses/SDL3.txt")
-                archive.write(llvm_resolved / "LICENSE.TXT", "licenses/LLVM.txt")
-                archive.write(headers_path / "LICENSE.md", "licenses/Vulkan.md")
-                archive.write(vulkan_def, "licenses/vulkan-1.def")
+                _zip_add_file(archive, windows_gpu_doc, "WINDOWS_GPU.md")
+                _zip_add_file(archive, version_file, "VERSION")
+                _zip_add_bytes(archive, "COMMIT", revision + "\n")
+                _zip_add_bytes(archive, "COMPILER", f"Clang {clang} (LLVM-MinGW UCRT)\n")
+                _zip_add_file(archive, sdl_dll, "SDL3.dll")
+                _zip_add_file(archive, sdl_license, "licenses/SDL3.txt")
+                _zip_add_file(archive, llvm_resolved / "LICENSE.TXT", "licenses/LLVM.txt")
+                _zip_add_file(archive, headers_path / "LICENSE.md", "licenses/Vulkan.md")
+                _zip_add_file(archive, vulkan_def, "licenses/vulkan-1.def")
                 for file in header_licenses:
-                    archive.write(file, f"licenses/LICENSES/{file.name}")
+                    _zip_add_file(archive, file, f"licenses/LICENSES/{file.name}")
                 for file in third_party_licenses:
-                    archive.write(file, f"licenses/{file.name}")
+                    _zip_add_file(archive, file, f"licenses/{file.name}")
                 for rel, data in cmake_entries:
-                    archive.writestr(rel, data)
+                    _zip_add_bytes(archive, rel, data)
 
             with tmp_zip.open("r+b") as fp:
                 os.fsync(fp.fileno())

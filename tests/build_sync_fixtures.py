@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -766,7 +767,8 @@ print(json.dumps({"tests": json.loads(os.environ["FAKE_CTEST_JSON"])}))
     if sha_text != f"{expected_sha}  mathot-windows-gpu.zip" or sha_text not in cold.stdout:
         raise AssertionError(f"SHA256SUMS uyuşmadı: {sha_text!r} / stdout={cold.stdout!r}")
 
-    # Başarılı sıcak önbellek koşusu (curl çağrılması yasak)
+    # Başarılı sıcak önbellek koşusu (2 s DOS ZIP zaman sınırını geçerek, curl yasak)
+    time.sleep(2.1)
     warm = subprocess.run(
         ["bash", str(script), "--work-dir", str(work_dir), "--root", str(syn_root)],
         env={**base_env, "FAKE_CURL_FORBID": "1"},

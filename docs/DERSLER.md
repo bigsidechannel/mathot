@@ -16,6 +16,11 @@ reddi, tam PNG (`IHDR`/`CRC32`/`IDAT`/`IEND`) kontrolü ve `fsync`/yedek
 geri almalı atomik PNG yayınıyla güçlendirildi; Linux CTest üzerindeki
 [task_art_zorder.py](../tests/task_art_zorder.py)
 (`tools.task_art_zorder`) tüm senaryoları doğrular.
+Uzak CI'da (`52448475919`) yakalanan 2 saniyelik DOS ZIP zaman sınırı
+sapması nedeniyle [gpu-paketi.py](../scripts/gpu-paketi.py) içindeki arşiv
+kayıt zaman damgaları ve izinleri sabit döneme bağlandı; böylece
+`mathot-windows-gpu.zip` SHA-256 özeti `tools.build_sync_fixtures` sıcak
+önbellek koşusunda deterministik kalır.
 
 ## Belge, kalite ve .pak v1 üreticisinde bağlantı, sembolik bağlantı ve fsync destekli atomik çıktı koruması · D7.13
 
