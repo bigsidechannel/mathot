@@ -484,11 +484,10 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
     fprintf(stderr, "Hata: .pak arsivi acilamadi veya bozuk (%s).\n", pak_path);
     return EXIT_FAILURE;
   }
-  const int rc =
-      run_project_mode(tmp_dir, smoke_frames, test_right, paced, test_jump_at,
-                       shot_path, frame_perf, frame_perf_shot, anim_trace_path,
-                       anim_shot0, anim_shot1, anim_shot2, state_out_path,
-                       width, height, draw_budget);
+  const int rc = run_project_mode(
+      tmp_dir, smoke_frames, test_right, paced, test_jump_at, shot_path,
+      frame_perf, frame_perf_shot, anim_trace_path, anim_shot0, anim_shot1,
+      anim_shot2, state_out_path, width, height, draw_budget);
   remove_dir_recursive(tmp_dir);
   return rc;
 }

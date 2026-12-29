@@ -301,10 +301,10 @@ void studio_camera2d_measure_jitter(const MtVec2 *screen_pos_a,
   if (!screen_pos_a || count <= 0)
     return;
   out->samples = count;
-  const float rel_x0 = screen_pos_b ? (screen_pos_b[0].x - screen_pos_a[0].x)
-                                    : 0.0f;
-  const float rel_y0 = screen_pos_b ? (screen_pos_b[0].y - screen_pos_a[0].y)
-                                    : 0.0f;
+  const float rel_x0 =
+      screen_pos_b ? (screen_pos_b[0].x - screen_pos_a[0].x) : 0.0f;
+  const float rel_y0 =
+      screen_pos_b ? (screen_pos_b[0].y - screen_pos_a[0].y) : 0.0f;
   int min_w = widths_px ? widths_px[0] : 0;
   int max_w = min_w;
   int min_h = heights_px ? heights_px[0] : 0;
@@ -316,8 +316,7 @@ void studio_camera2d_measure_jitter(const MtVec2 *screen_pos_a,
   for (int i = 0; i < count; ++i) {
     const float sx = screen_pos_a[i].x;
     const float sy = screen_pos_a[i].y;
-    const float sub_err =
-        fmaxf(fabsf(sx - roundf(sx)), fabsf(sy - roundf(sy)));
+    const float sub_err = fmaxf(fabsf(sx - roundf(sx)), fabsf(sy - roundf(sy)));
     if (sub_err > out->max_subpixel_err)
       out->max_subpixel_err = sub_err;
     if (screen_pos_b) {

@@ -99,12 +99,9 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
     uint8_t r, g, b, a;
   };
   static const struct AssetDef kAssets[7] = {
-      {"bg_dark.png", 16, 20, 28, 255},
-      {"layer_r.png", 255, 0, 0, 128},
-      {"layer_g.png", 0, 255, 0, 128},
-      {"layer_b.png", 0, 0, 255, 128},
-      {"solid_a.png", 255, 0, 0, 255},
-      {"solid_b.png", 0, 255, 0, 255},
+      {"bg_dark.png", 16, 20, 28, 255}, {"layer_r.png", 255, 0, 0, 128},
+      {"layer_g.png", 0, 255, 0, 128},  {"layer_b.png", 0, 0, 255, 128},
+      {"solid_a.png", 255, 0, 0, 255},  {"solid_b.png", 0, 255, 0, 255},
       {"mover.png", 0, 0, 255, 255},
   };
   for (size_t i = 0; i < 7; ++i) {
@@ -128,13 +125,13 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
   s->sky = false;
   s->app.camera = (MtCamera2){.position = {0.0f, 0.0f}, .zoom = 48.0f};
   const uint64_t mover_id = 40;
-  if (!add_sprite_node(s, 10, "Backdrop", "sprites/bg_dark.png",
+  if (!add_sprite_node(s, 10, "Backdrop", "assets/sprites/bg_dark.png",
                        (MtVec2){0.0f, 0.0f}, (MtVec2){40.0f, 40.0f}) ||
-      !add_sprite_node(s, 20, "StaticA", "sprites/solid_a.png",
+      !add_sprite_node(s, 20, "StaticA", "assets/sprites/solid_a.png",
                        (MtVec2){-1.37f, 0.23f}, (MtVec2){1.0f, 1.0f}) ||
-      !add_sprite_node(s, 30, "StaticB", "sprites/solid_b.png",
+      !add_sprite_node(s, 30, "StaticB", "assets/sprites/solid_b.png",
                        (MtVec2){1.84f, -0.41f}, (MtVec2){0.73f, 0.73f}) ||
-      !add_sprite_node(s, mover_id, "Mover", "sprites/mover.png",
+      !add_sprite_node(s, mover_id, "Mover", "assets/sprites/mover.png",
                        (MtVec2){0.0f, -2.5f}, (MtVec2){0.5f, 0.5f})) {
     fprintf(stderr, "render2d scene build failed\n");
     return false;
@@ -228,7 +225,7 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
     SDL_snprintf(nm, sizeof nm, "Crowd_%d", i);
     const float cx = (float)(i % 8 - 4) * 1.2f;
     const float cy = (float)(i / 8 - 4) * 0.9f;
-    if (!add_sprite_node(s, (uint64_t)(100 + i), nm, "sprites/solid_a.png",
+    if (!add_sprite_node(s, (uint64_t)(100 + i), nm, "assets/sprites/solid_a.png",
                          (MtVec2){cx, cy}, (MtVec2){0.6f, 0.6f}))
       return false;
   }
@@ -256,9 +253,8 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
   }
 
   s->app.scene.count = 0;
-  static const char *const kAlt[3] = {"sprites/solid_a.png",
-                                      "sprites/solid_b.png",
-                                      "sprites/mover.png"};
+  static const char *const kAlt[3] = {
+      "assets/sprites/solid_a.png", "assets/sprites/solid_b.png", "assets/sprites/mover.png"};
   for (int i = 0; i < 6; ++i) {
     char nm[32];
     SDL_snprintf(nm, sizeof nm, "Alt_%d", i);
@@ -300,13 +296,13 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
   /* 3. Farklı pencere oranlarında saydam katman projesi (04.08) */
   s->app.scene.count = 0;
   studio_camera2d_init(&s->camera2d);
-  if (!add_sprite_node(s, 300, "Backdrop", "sprites/bg_dark.png",
+  if (!add_sprite_node(s, 300, "Backdrop", "assets/sprites/bg_dark.png",
                        (MtVec2){0.0f, 0.0f}, (MtVec2){40.0f, 40.0f}) ||
-      !add_sprite_node(s, 301, "LayerRed", "sprites/layer_r.png",
+      !add_sprite_node(s, 301, "LayerRed", "assets/sprites/layer_r.png",
                        (MtVec2){0.0f, 0.0f}, (MtVec2){4.0f, 4.0f}) ||
-      !add_sprite_node(s, 302, "LayerGreen", "sprites/layer_g.png",
+      !add_sprite_node(s, 302, "LayerGreen", "assets/sprites/layer_g.png",
                        (MtVec2){0.0f, 0.0f}, (MtVec2){4.0f, 4.0f}) ||
-      !add_sprite_node(s, 303, "LayerBlue", "sprites/layer_b.png",
+      !add_sprite_node(s, 303, "LayerBlue", "assets/sprites/layer_b.png",
                        (MtVec2){0.0f, 0.0f}, (MtVec2){4.0f, 4.0f})) {
     return false;
   }

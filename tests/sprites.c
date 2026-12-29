@@ -238,7 +238,8 @@ static void check_draw_call_budget(MtRenderer *r) {
   CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &over) == MT_SUCCESS);
   CHECK(mt_renderer_stats(r).draw_calls == 6u);
   CHECK(mt_renderer_draw_budget_exceeded(r) == 1u);
-  const size_t mid = ((size_t)(over.height / 2) * over.width + over.width / 2) * 4;
+  const size_t mid =
+      ((size_t)(over.height / 2) * over.width + over.width / 2) * 4;
   CHECK(over.rgba[mid] > 200 && over.rgba[mid + 1] > 200 &&
         over.rgba[mid + 2] > 200);
   mt_image_free(&over);
@@ -367,9 +368,15 @@ static void check_pixel_perfect_camera_jitter(MtRenderer *r) {
   }
   CHECK(first_ax - last_ax >= 10);
 
-  /* Negatif kontrol: kesirli kamera + doğrusal filtre kenar bulanıklığı. */
+  /* Negatif kontrol: kesirli kamera + 2x2 dama dokusunda doğrusal filtre ara
+   * ton (fringe) üretmeli. */
+  uint8_t checker_px[16] = {255, 0, 0, 255, 0,   0, 0, 255,
+                            0,   0, 0, 255, 255, 0, 0, 255};
+  MtTexture tex_checker = {0};
+  CHECK(mt_texture_create(r, (MtImage){2, 2, checker_px}, &tex_checker) ==
+        MT_SUCCESS);
   const MtCamera2 frac_cam = {.position = {0.37f, 0.23f}, .zoom = 1.0f};
-  const MtSpriteRegion blur = {.texture = tex_a,
+  const MtSpriteRegion blur = {.texture = tex_checker,
                                .center = pos_a,
                                .size = {16.0f, 16.0f},
                                .uv_min = {0, 0},
@@ -387,10 +394,11 @@ static void check_pixel_perfect_camera_jitter(MtRenderer *r) {
   CHECK(fringe || (fx1 - fx0 + 1) > 16 || (fy1 - fy0 + 1) > 16);
   mt_image_free(&bimg);
 
+  CHECK(mt_texture_release(r, tex_checker) == MT_SUCCESS);
   CHECK(mt_texture_release(r, tex_a) == MT_SUCCESS);
   CHECK(mt_texture_release(r, tex_b) == MT_SUCCESS);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
-  CHECK(mt_renderer_stats(r).textures_destroyed == before + 2);
+  CHECK(mt_renderer_stats(r).textures_destroyed == before + 3);
 }
 
 // 04.08: Farklı pencere oranlarında saydam katman ve karışım eşliği.
@@ -403,25 +411,124 @@ static void check_transparent_aspect_ratios(void) {
   for (size_t s = 0; s < 4; ++s) {
     MtWindow *w = NULL;
     MtRenderer *r = NULL;
-    CHECK(mt_window_create(
-              (MtWindowConfig){"mathot aspect", (int)sizes[s][0], (int)sizes[s][1]},
-              &w) == MT_SUCCESS);
+    CHECK(mt_window_create((MtWindowConfig){"mathot aspect", (int)sizes[s][0],
+                                            (int)sizes[s][1]},
+                           &w) == MT_SUCCESS);
     CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
     MtTexture tex[2] = {0};
     CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &tex[0]) == MT_SUCCESS);
     CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &tex[1]) == MT_SUCCESS);
     const MtSpriteRegion layers[11] = {
-        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[1], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0, 1, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[1], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0, 1, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0, 0, 1, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[1], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0.15f, 0.15f, 0.0f, 1.0f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ADDITIVE},
-        {tex[0], {0, 0}, {40, 40}, {0, 0}, {1, 1}, {0.0f, 0.2f, 0.0f, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_PREMULTIPLIED},
-        {tex[0], {-30, 20}, {32, 32}, {0, 0}, {1, 1}, {1, 0, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[1], {-30, 20}, {32, 32}, {0, 0}, {1, 1}, {0, 1, 0, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
-        {tex[0], {-30, 20}, {32, 32}, {0, 0}, {1, 1}, {0, 0, 1, 0.5f}, 0, false, MT_FILTER_LINEAR, MT_BLEND_ALPHA},
+        {tex[0],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {1, 0, 0, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[0],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {1, 0, 0, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[0],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {1, 0, 0, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[1],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {0, 1, 0, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[1],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {0, 1, 0, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[0],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {0, 0, 1, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[1],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {0.15f, 0.15f, 0.0f, 1.0f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ADDITIVE},
+        {tex[0],
+         {0, 0},
+         {40, 40},
+         {0, 0},
+         {1, 1},
+         {0.0f, 0.2f, 0.0f, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_PREMULTIPLIED},
+        {tex[0],
+         {-30, 20},
+         {32, 32},
+         {0, 0},
+         {1, 1},
+         {1, 0, 0, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[1],
+         {-30, 20},
+         {32, 32},
+         {0, 0},
+         {1, 1},
+         {0, 1, 0, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
+        {tex[0],
+         {-30, 20},
+         {32, 32},
+         {0, 0},
+         {1, 1},
+         {0, 0, 1, 0.5f},
+         0,
+         false,
+         MT_FILTER_LINEAR,
+         MT_BLEND_ALPHA},
     };
     mt_renderer_batching(r, false);
     CHECK(mt_renderer_sprite_regions(r, cam, layers, 11) == MT_SUCCESS);

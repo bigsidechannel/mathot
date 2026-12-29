@@ -264,9 +264,11 @@ void mt_renderer_batching(MtRenderer *renderer, bool enabled);
 /**
  * @brief Kare başına azami çizim çağrısı (draw call) bütçesini ayarlar.
  * 0 değeri bütçe denetimini kapatır. Sunulan bir karede çizim sayısı bu sınırı
- * aşarsa aşım sayacı artar ve MT_LOG_WARN günlüğü yazılır; kare yine de çizilir.
+ * aşarsa aşım sayacı artar ve MT_LOG_WARN günlüğü yazılır; kare yine de
+ * çizilir.
  * @param renderer Açık çizici.
- * @param max_draw_calls Kare başına izin verilen azami çizim sayısı (0 = kapalı).
+ * @param max_draw_calls Kare başına izin verilen azami çizim sayısı (0 =
+ * kapalı).
  * @return MT_SUCCESS veya NULL çizicide MT_ERROR_INVALID_ARGUMENT.
  */
 MtResult mt_renderer_draw_budget(MtRenderer *renderer, unsigned max_draw_calls);
