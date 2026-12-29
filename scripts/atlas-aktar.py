@@ -386,7 +386,7 @@ def init_atlas(
         raise ValueError(f"Atlas yolu düzenli dosya değil: {atlas_path}")
     if atlas_path.is_symlink():
         raise ValueError(f"Atlas yolu sembolik bağlantı olamaz: {atlas_path}")
-    if not src_png.is_file():
+    if src_png.is_symlink() or any(p.is_symlink() for p in src_png.parents) or not src_png.is_file():
         raise ValueError(f"Kaynak PNG bulunamadı veya düzenli dosya değil: {src_png}")
     png_bytes = src_png.read_bytes()
     w, h = _validate_png_bytes(png_bytes, str(src_png))
@@ -448,7 +448,7 @@ def reimport(
     if not img_path.is_file():
         raise ValueError(f"Mevcut atlas görseli bulunamadı: {img_path}")
     _validate_png_bytes(img_path.read_bytes(), str(img_path))
-    if not new_png.is_file():
+    if new_png.is_symlink() or any(p.is_symlink() for p in new_png.parents) or not new_png.is_file():
         raise ValueError(f"Yeni PNG bulunamadı veya düzenli dosya değil: {new_png}")
     new_png_bytes = new_png.read_bytes()
     w, h = _validate_png_bytes(new_png_bytes, str(new_png))

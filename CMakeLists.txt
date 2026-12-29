@@ -386,6 +386,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.studio_merge_anim_perf COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_merge_anim_perf.py")
       set_tests_properties(tools.studio_merge_anim_perf PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.studio_splitter_parity_atlas COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_splitter_parity_atlas.py")
+      set_tests_properties(tools.studio_splitter_parity_atlas PROPERTIES TIMEOUT 30)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
