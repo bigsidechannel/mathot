@@ -1,5 +1,23 @@
 # Tekrarı önleme
 
+## Paketleme, editör dışa aktarımı ve varlık denetimi araçlarında arşiv doğrulaması ile atomik JSON koruması · D7.16
+
+[studyo-paket.py](../scripts/studyo-paket.py) daha önce Linux
+`.tar.gz` arşivini `tarfile.extractall` ile üye türü veya dizin geçişi
+denetimi yapmadan açıyor, `.sha256` yan dosyalarını ve Windows PE64
+başlıklarını/ZIP CRC32 bütünlüğünü doğrulamıyordu.
+[studyo-paketle-editor.py](../scripts/studyo-paketle-editor.py) ile
+[studyo-varlik-denetimi.py](../scripts/studyo-varlik-denetimi.py) ise
+sembolik bağlantı/FIFO/aygıt yollarını, bozuk PNG/WAV fikstürlerini,
+dışa aktarılan paket ağacındaki yasak dosya türlerini ve onarım sonrası
+FNV-1a sağlama toplamlarını denetlemeden ilerliyor, korumalı atomik
+`--json-out` raporu sunmuyordu. Üç araç da sıkı ön doğrulama, güvenli
+arşiv açma ve önceki çıktıyı koruyan `fsync` destekli atomik JSON
+yazımıyla güçlendirildi; `windows-gpu.yml` içindeki `$studio/fixtures`
+ve `scripts/varlik-denetle.py` düzeni korundu ve Linux CTest üzerindeki
+[studio_pack_audit.py](../tests/studio_pack_audit.py)
+(`tools.studio_pack_audit`) tüm senaryoları doğrular.
+
 ## Kare ölçümü, HiDPI ölçek ve kayıt güncelleme araçlarında ölçüm doğrulaması ile atomik JSON koruması · D7.15
 
 [studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py) daha önce

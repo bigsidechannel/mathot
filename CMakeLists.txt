@@ -374,6 +374,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.frame_scale_update COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/frame_scale_update.py")
       set_tests_properties(tools.frame_scale_update PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.studio_pack_audit COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_pack_audit.py")
+      set_tests_properties(tools.studio_pack_audit PROPERTIES TIMEOUT 30)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)

@@ -75,7 +75,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D7.13 belge-kontrol.py, kalite-kontrol.py ve tools/pack.py girdi/bağlantı/sürüm/başlık çapası doğrulaması, aygıt/FIFO/sembolik bağlantı reddi ve fsync destekli üzerine yazmayan atomik .pak üretimiyle güçlendirildi; Linux CTest `tools.docs_quality_pack` eklendi.
 - [x] D7.14 gorev.py, tools/editor_art.py ve studyo-zorder-hizala.py girdi/bağlantı/çizim ve tam PNG (IHDR/CRC32/IDAT) doğrulaması, aygıt/FIFO/sembolik bağlantı reddi ve fsync/yedek geri almalı atomik PNG üretimiyle güçlendirildi; Linux CTest `tools.task_art_zorder` eklendi.
 - [x] D7.15 studyo-kare-olcum.py, studyo-olcek.py ve studyo-guncelleme.py girdi/yürütülebilir/ELF-prob/ölçüm ve tam PNG bütünlük doğrulaması, aygıt/FIFO/sembolik bağlantı reddi ve önceki çıktıyı koruyan fsync destekli atomik JSON/PNG/referans üretimiyle güçlendirildi; `examples/studio/frame_metrics.c` içindeki `studio_count_live_textures` tek yaprak atlas (`sheet_texture`) ve ışık (`light_radial_tex`, `lightmap_rt`) ömrüyle hizalandı; Linux CTest `tools.frame_scale_update` eklendi.
-- [ ] D7.16 studyo-paket.py, studyo-paketle-editor.py ve studyo-varlik-denetimi.py girdi/yürütülebilir/arşiv doğrulaması, aygıt/sembolik bağlantı reddi ve önceki çıktıyı koruyan atomik JSON üretimini Linux CTest regresyonuna bağla.
+- [x] D7.16 studyo-paket.py, studyo-paketle-editor.py ve studyo-varlik-denetimi.py girdi/yürütülebilir/PE64/fikstür ve güvenli tar/zip arşiv (CRC32, `.sha256`, üye türü ve dizin geçişi) doğrulaması, aygıt/FIFO/sembolik bağlantı reddi, `windows-gpu.yml` `$studio/fixtures` düzeni uyumu ve önceki çıktıyı koruyan `fsync` destekli atomik JSON üretimiyle güçlendirildi; Linux CTest `tools.studio_pack_audit` eklendi.
+- [ ] D7.17 studyo-teslim.py, studyo-coklu-sahne.py ve studyo-iki-sahne.py girdi/yürütülebilir/arşiv doğrulaması, aygıt/sembolik bağlantı reddi ve önceki çıktıyı koruyan atomik JSON üretimini Linux CTest regresyonuna bağla.
 
 ## BLOCKED_HUMAN
 
