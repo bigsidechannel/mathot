@@ -6,6 +6,30 @@
 
 [Belge rehberi](docs/README.md) · [Sürüm geçmişi](CHANGELOG.md) · [Sürüm politikası](docs/SURUMLER.md)
 
+## 2D motor hedefleri
+
+[![Mathot Progress Atlas — Vulkan ve C23 ile 2D motor hedefleri](docs/atlas/progress.svg)](docs/atlas/kriterler.tsv)
+
+Her kare bir [kabul ölçütüne](docs/atlas/kriterler.tsv) karşılık gelir.
+Örneğin **06.05**, Fizik alanındaki katman filtreli ışın sorgusudur.
+Her ölçüt eşit ağırlıktadır. Yüzde, [2D yol haritasında](docs/2D_MOTOR_YOL_HARITASI.md)
+tamamlandı olarak kaydedilen payı gösterir. Diğer motorlarla kalite karşılaştırması yapmaz.
+
+[Gösterge rehberi](docs/atlas/README.md) · [İndirip tarayıcıda açılabilen etkileşimli harita](docs/atlas/index.html) · [Geliştirme paketleri](docs/DALGA_KUYRUGU.md)
+
+<details>
+<summary>İlerleme nasıl kaydedilir?</summary>
+
+Ölçütün durumunu, kanıt kaynağını ve tamamlanma tarihini
+`docs/atlas/kriterler.tsv` içinde kaydet. Paket bağlantılı satırlarda
+durumu dalga kuyruğu belirler. Rapor gününü `docs/atlas/tarih.txt`
+içinde güncelle. `python3 scripts/progress_atlas.py` ile SVG ve HTML
+çıktılarını birlikte üret. Yeni paketler tek başına ürün yüzdesini artırmaz.
+
+</details>
+
+## Mathot
+
 Linux ve Windows için C23 ile profesyonel, hızlı ve eksiksiz bir
 **2D oyun üretim ortamı** olmayı hedefleyen motor; temiz projeden
 bağımsız oynanabilir 2D oyuna giden akış önceliklidir (26 Aralık 2026

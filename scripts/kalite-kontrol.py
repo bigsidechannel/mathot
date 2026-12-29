@@ -12,6 +12,11 @@ import unicodedata
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from studio_png import read_png
+
 REQUIRED = set("architecture c23 conduct documentation editor implement memory performance review testing ui-design verify vulkan".split())
 PANELS = {"panels", "inspector_panel", "hierarchy_panel", "drawer", "widgets", "view"}
 SHARED = {
@@ -28,7 +33,10 @@ RESERVED_WIN_NAMES = (
 )
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 PERSONAL_PATH_RE = re.compile(r"~/|/home/|/Users/|/root/|[A-Za-z]:[\\/][Uu]sers[\\/]|\.codex/skills/")
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+VISUAL_SPECS = (
+    ("1360x824", (1360, 824)),
+    ("960x660", (960, 660)),
+)
 
 
 class _ErrorParser(argparse.ArgumentParser):
@@ -408,16 +416,26 @@ def check(root=ROOT):
     print("Beceri, bağımlılık ve panel rengi kontrolleri geçti.")
 
 
-def _validate_png_bytes(path: Path, label: str) -> bytes:
+def _validate_png_bytes(
+    path: Path,
+    label: str,
+    *,
+    expected_size: tuple[int, int] | None = None,
+) -> bytes:
     try:
         st = os.lstat(path)
     except OSError as exc:
-        raise SystemExit(f"{label} bulunamadı: {path}") from exc
-    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_size <= 24:
-        raise SystemExit(f"{label} geçerli bir PNG dosyası değil: {path}")
+        raise ValueError(f"{label} bulunamadı: {path}") from exc
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_size <= 33:
+        raise ValueError(f"{label} geçerli bir PNG dosyası değil: {path}")
     data = path.read_bytes()
-    if len(data) <= 24 or not data.startswith(PNG_SIGNATURE):
-        raise SystemExit(f"{label} geçerli PNG imzası taşımıyor: {path}")
+    read_png(
+        data,
+        f"{label} ({path})",
+        rgb8=True,
+        allow_interlace=True,
+        expected_size=expected_size,
+    )
     return data
 
 
@@ -454,9 +472,16 @@ def compare(build, root=ROOT):
     if stat.S_ISLNK(hst.st_mode) or not stat.S_ISREG(hst.st_mode) or hst.st_size <= 0:
         raise SystemExit("scripts/studyo-zorder-hizala.py geçerli bir dosya değil.")
     references = {}
-    for size in ("1360x824", "960x660"):
+    for size, expected_size in VISUAL_SPECS:
         name = f"align-zorder-{size}.png"
-        references[name] = _validate_png_bytes(root_resolved / "docs/ui" / name, f"docs/ui/{name}")
+        references[name] = (
+            _validate_png_bytes(
+                root_resolved / "docs/ui" / name,
+                f"docs/ui/{name}",
+                expected_size=expected_size,
+            ),
+            expected_size,
+        )
     with tempfile.TemporaryDirectory() as tmp:
         res = subprocess.run(
             [sys.executable, str(helper), str(editor), str(player), "--shots-dir", tmp],
@@ -465,8 +490,8 @@ def compare(build, root=ROOT):
         )
         if res.returncode != 0:
             raise SystemExit(res.returncode)
-        for name, ref_bytes in references.items():
-            actual_bytes = _validate_png_bytes(Path(tmp) / name, name)
+        for name, (ref_bytes, expected_size) in references.items():
+            actual_bytes = _validate_png_bytes(Path(tmp) / name, name, expected_size=expected_size)
             if ref_bytes != actual_bytes:
                 raise SystemExit(f"{name} PNG verisi değişti. Aynı ortamda görsel inceleme gerekli.")
             print(name, "referansla aynı")

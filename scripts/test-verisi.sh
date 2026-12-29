@@ -89,6 +89,12 @@ for rel in images/red.png images/green.png images/blue.jpg audio/tone.wav audio/
   fi
 done
 
+studio_png_py="$script_dir/studio_png.py"
+if [[ -L "$studio_png_py" || ! -f "$studio_png_py" || ! -s "$studio_png_py" ]]; then
+  echo "Hata: Ortak PNG doğrulayıcısı eksik, boş veya sembolik bağlantı: $studio_png_py" >&2
+  exit 1
+fi
+
 mkdir -p "$out_abs"
 stage_dir=""
 cleanup() {
@@ -117,15 +123,18 @@ for format in wav flac mp3; do
   fi
 done
 
-if ! PYTHONDONTWRITEBYTECODE=1 python3 - "$stage_dir" "$out_abs" <<'PY'
+if ! PYTHONDONTWRITEBYTECODE=1 python3 - "$stage_dir" "$out_abs" "$script_dir" <<'PY'
 import os
 from pathlib import Path
 import shutil
-import struct
 import sys
 
 stage = Path(sys.argv[1])
 out_dir = Path(sys.argv[2])
+script_dir = Path(sys.argv[3])
+if str(script_dir) not in sys.path:
+    sys.path.insert(0, str(script_dir))
+from studio_png import read_png
 rels = (
     "images/red.png",
     "images/green.png",
@@ -155,11 +164,10 @@ def validate_bytes(rel: str, data: bytes) -> None:
     if not data:
         fail(f"Üretilen test dosyası boş: {rel}")
     if rel.endswith(".png"):
-        if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
-            fail(f"Geçersiz PNG başlığı: {rel}")
-        width, height = struct.unpack(">II", data[16:24])
-        if (width, height) != (16, 12):
-            fail(f"Beklenmeyen PNG boyutu ({width}x{height}): {rel}")
+        try:
+            read_png(data, rel, expected_size=(16, 12))
+        except ValueError as exc:
+            fail(str(exc))
     elif rel.endswith(".jpg"):
         if len(data) < 4 or data[:3] != b"\xff\xd8\xff" or data[-2:] != b"\xff\xd9":
             fail(f"Geçersiz JPEG başlığı veya sonu: {rel}")

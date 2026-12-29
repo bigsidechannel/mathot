@@ -1,4 +1,4 @@
-"""D7.12: windows-gpu.sh, senkron-kontrol.sh ve test-verisi.sh regresyonu."""
+"""D7.12/D7.33: windows-gpu.sh, senkron-kontrol.sh ve test-verisi.sh regresyonu."""
 import hashlib
 import io
 import json
@@ -13,9 +13,14 @@ import tarfile
 import tempfile
 import time
 import zipfile
+import zlib
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
+SCRIPTS = REPO / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+from studio_png import read_png
 WINDOWS_GPU_SH = REPO / "scripts" / "windows-gpu.sh"
 SENKRON_SH = REPO / "scripts" / "senkron-kontrol.sh"
 TEST_VERISI_SH = REPO / "scripts" / "test-verisi.sh"
@@ -61,10 +66,19 @@ def make_pe_bytes(payload: bytes = b"mathot-pe") -> bytes:
     return bytes(header) + coff + payload
 
 
-def make_png_bytes(width: int = 16, height: int = 12) -> bytes:
-    sig = b"\x89PNG\r\n\x1a\n"
+def make_png_bytes(width: int = 16, height: int = 12, rgb: tuple[int, int, int] = (255, 0, 0)) -> bytes:
+    def png_chunk(kind: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return sig + struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr + b"\x00\x00\x00\x00"
+    raw = (b"\x00" + bytes(rgb) * width) * height
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + png_chunk(b"IHDR", ihdr)
+        + png_chunk(b"IDAT", zlib.compress(raw))
+        + png_chunk(b"IEND", b"")
+    )
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
@@ -285,8 +299,25 @@ def test_test_verisi(tmp: Path) -> None:
     write_exec(
         stub_bin / "ffmpeg",
         r"""#!/usr/bin/env python3
-import os, struct, sys
+import os, struct, sys, zlib
 from pathlib import Path
+
+
+def png_chunk(kind: bytes, payload: bytes) -> bytes:
+    crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+
+def make_rgb_png(width: int, height: int, rgb: tuple[int, int, int], *, interlace: int = 0) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, interlace)
+    raw = (b"\x00" + bytes(rgb) * width) * height
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + png_chunk(b"IHDR", ihdr)
+        + png_chunk(b"IDAT", zlib.compress(raw))
+        + png_chunk(b"IEND", b"")
+    )
+
 
 out = Path(sys.argv[-1])
 out.parent.mkdir(parents=True, exist_ok=True)
@@ -299,16 +330,78 @@ if mode == "empty_file" and name.endswith(".png"):
     out.write_bytes(b"")
     sys.exit(0)
 if mode == "bad_png_dim" and name.endswith(".png"):
-    ihdr = struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0)
-    out.write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr + b"\x00\x00\x00\x00")
+    out.write_bytes(make_rgb_png(8, 8, (255, 0, 0)))
+    sys.exit(0)
+if name == "red.png" and mode.startswith("bad_png_"):
+    ihdr_ok = struct.pack(">IIBBBBB", 16, 12, 8, 2, 0, 0, 0)
+    raw_ok = (b"\x00" + bytes((255, 0, 0)) * 16) * 12
+    stream_ok = zlib.compress(raw_ok)
+    valid = make_rgb_png(16, 12, (255, 0, 0))
+    if mode == "bad_png_header_only":
+        out.write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(ihdr_ok)) + b"IHDR" + ihdr_ok + b"\x00\x00\x00\x00")
+        sys.exit(0)
+    if mode == "bad_png_crc":
+        out.write_bytes(valid[:-13] + bytes([valid[-13] ^ 0xFF]) + valid[-12:])
+        sys.exit(0)
+    if mode == "bad_png_extra_stream":
+        out.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr_ok) + png_chunk(b"IDAT", stream_ok + b"x") + png_chunk(b"IEND", b""))
+        sys.exit(0)
+    if mode == "bad_png_truncated_stream":
+        out.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr_ok) + png_chunk(b"IDAT", zlib.compress(raw_ok[:-1])) + png_chunk(b"IEND", b""))
+        sys.exit(0)
+    if mode == "bad_png_split_idat":
+        out.write_bytes(
+            b"\x89PNG\r\n\x1a\n"
+            + png_chunk(b"IHDR", ihdr_ok)
+            + png_chunk(b"IDAT", stream_ok[:4])
+            + png_chunk(b"tEXt", b"k\x00v")
+            + png_chunk(b"IDAT", stream_ok[4:])
+            + png_chunk(b"IEND", b"")
+        )
+        sys.exit(0)
+    if mode == "bad_png_second_ihdr":
+        out.write_bytes(
+            b"\x89PNG\r\n\x1a\n"
+            + png_chunk(b"IHDR", ihdr_ok)
+            + png_chunk(b"IHDR", ihdr_ok)
+            + png_chunk(b"IDAT", stream_ok)
+            + png_chunk(b"IEND", b"")
+        )
+        sys.exit(0)
+    if mode == "bad_png_trailing_iend":
+        out.write_bytes(valid + png_chunk(b"IEND", b""))
+        sys.exit(0)
+    if mode == "bad_png_bad_filter":
+        out.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr_ok) + png_chunk(b"IDAT", zlib.compress(b"\x05" + raw_ok[1:])) + png_chunk(b"IEND", b""))
+        sys.exit(0)
+    if mode == "bad_png_indexed":
+        ihdr_idx = struct.pack(">IIBBBBB", 16, 12, 8, 3, 0, 0, 0)
+        raw_idx = (b"\x00" + bytes(16)) * 12
+        out.write_bytes(
+            b"\x89PNG\r\n\x1a\n"
+            + png_chunk(b"IHDR", ihdr_idx)
+            + png_chunk(b"PLTE", bytes(3))
+            + png_chunk(b"IDAT", zlib.compress(raw_idx))
+            + png_chunk(b"IEND", b"")
+        )
+        sys.exit(0)
+    if mode == "bad_png_interlaced":
+        out.write_bytes(make_rgb_png(16, 12, (255, 0, 0), interlace=1))
+        sys.exit(0)
+if mode == "bad_png_double_stream" and name == "green.png":
+    ihdr_ok = struct.pack(">IIBBBBB", 16, 12, 8, 2, 0, 0, 0)
+    raw_ok = (b"\x00" + bytes((0, 255, 0)) * 16) * 12
+    stream_ok = zlib.compress(raw_ok)
+    out.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr_ok) + png_chunk(b"IDAT", stream_ok + stream_ok) + png_chunk(b"IEND", b""))
     sys.exit(0)
 if mode == "bad_wav_magic" and name.endswith(".wav"):
     out.write_bytes(b"BAD!" + b"\x00" * 64)
     sys.exit(0)
 
-if name.endswith(".png"):
-    ihdr = struct.pack(">IIBBBBB", 16, 12, 8, 2, 0, 0, 0)
-    out.write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr + b"\x00\x00\x00\x00")
+if name == "red.png":
+    out.write_bytes(make_rgb_png(16, 12, (255, 0, 0)))
+elif name == "green.png":
+    out.write_bytes(make_rgb_png(16, 12, (0, 255, 0)))
 elif name.endswith(".jpg"):
     out.write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 16 + b"\xff\xd9")
 elif name.endswith(".wav"):
@@ -347,9 +440,46 @@ else:
         ("fail on mp3", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "fail_on_mp3"}, "audio/tone.mp3"),
         ("empty file", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "empty_file"}, "boş"),
         ("bad png dim", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_dim"}, "8x8"),
+        ("bad png header only", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_header_only"}, "CRC32"),
+        ("bad png crc", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_crc"}, "CRC32"),
+        ("bad png extra stream", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_extra_stream"}, "IDAT eksik, fazla veya boyutla uyuşmuyor"),
+        ("bad png double stream", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_double_stream"}, "IDAT eksik, fazla veya boyutla uyuşmuyor"),
+        ("bad png truncated stream", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_truncated_stream"}, "IDAT eksik, fazla veya boyutla uyuşmuyor"),
+        ("bad png split idat", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_split_idat"}, "Geçersiz PNG IDAT sırası"),
+        ("bad png second ihdr", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_second_ihdr"}, "Yinelenen PNG IHDR"),
+        ("bad png trailing iend", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_trailing_iend"}, "Geçersiz PNG sonu"),
+        ("bad png bad filter", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_bad_filter"}, "Geçersiz PNG satır filtresi"),
+        ("bad png indexed", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_indexed"}, "Desteklenmeyen PNG biçimi"),
+        ("bad png interlaced", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_png_interlaced"}, "Desteklenmeyen PNG biçimi"),
         ("bad wav magic", ["--out", str(fix_dir)], {**base_env, "FAKE_FFMPEG_MODE": "bad_wav_magic"}, "WAV"),
     ):
         run_expect_fail(["bash", str(TEST_VERISI_SH), *cli_args], f"test-verisi {label}", env=env, expect_substr=substr)
+
+    # Eksik ve sembolik bağlantılı studio_png.py reddi
+    iso_missing = tmp / "iso_missing_png" / "scripts"
+    iso_missing.mkdir(parents=True)
+    iso_missing_sh = iso_missing / "test-verisi.sh"
+    shutil.copy2(TEST_VERISI_SH, iso_missing_sh)
+    iso_missing_sh.chmod(0o755)
+    run_expect_fail(
+        ["bash", str(iso_missing_sh), "--out", str(fix_dir)],
+        "test-verisi missing studio_png.py",
+        env=base_env,
+        expect_substr="studio_png.py",
+    )
+
+    iso_sym = tmp / "iso_sym_png" / "scripts"
+    iso_sym.mkdir(parents=True)
+    iso_sym_sh = iso_sym / "test-verisi.sh"
+    shutil.copy2(TEST_VERISI_SH, iso_sym_sh)
+    iso_sym_sh.chmod(0o755)
+    (iso_sym / "studio_png.py").symlink_to(REPO / "scripts" / "studio_png.py")
+    run_expect_fail(
+        ["bash", str(iso_sym_sh), "--out", str(fix_dir)],
+        "test-verisi symlink studio_png.py",
+        env=base_env,
+        expect_substr="sembolik bağlantı",
+    )
 
     if reg_out.read_bytes() != b"KEEP_FILE":
         raise AssertionError("test-verisi.sh normal dosyayı değiştirdi.")
@@ -399,8 +529,11 @@ else:
         data = (fix_dir / rel).read_bytes()
         if data.startswith(b"SENTINEL_"):
             raise AssertionError(f"{rel} güncellenmedi.")
-    if struct.unpack(">II", (fix_dir / "images" / "red.png").read_bytes()[16:24]) != (16, 12):
-        raise AssertionError("red.png boyutu beklenenden farklı.")
+    for img_name in ("red.png", "green.png"):
+        img_path = fix_dir / "images" / img_name
+        w, h, bits, _ = read_png(img_path.read_bytes(), img_path, expected_size=(16, 12))
+        if (w, h, bits) != (16, 12, 24):
+            raise AssertionError(f"{img_name} biçimi beklenenden farklı: {w}x{h} ({bits} bit)")
 
 
 def _add_tar_bytes(tf: tarfile.TarFile, name: str, data: bytes, mode: int = 0o644) -> None:

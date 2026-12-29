@@ -100,6 +100,7 @@ def make_synthetic_repo(base: Path, *, version: str = "1.43.0", with_fixtures: b
         (repo / d).mkdir(parents=True, exist_ok=True)
     (repo / "VERSION").write_text(f"{version}\n", encoding="utf-8")
     shutil.copy2(ATLAS_AKTAR_PY, repo / "scripts/atlas-aktar.py")
+    shutil.copy2(ROOT / "scripts/studio_png.py", repo / "scripts/studio_png.py")
     if with_fixtures:
         (repo / "tests/fixtures/images").mkdir(parents=True, exist_ok=True)
         (repo / "tests/fixtures/audio").mkdir(parents=True, exist_ok=True)
@@ -157,7 +158,8 @@ def load_module(name: str, path: Path):
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Modül yüklenemedi: {path}")
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    with mock.patch.object(sys, "path", [str(path.parent), *sys.path]):
+        spec.loader.exec_module(mod)
     return mod
 
 
@@ -276,6 +278,15 @@ def main() -> int:
             else:
                 color = (40, 120, 200, 255) if compact else (20, 90, 160, 255)
                 write_png(shot, w, h, color)
+                if compact and fault in ("extra_stream", "second_header", "split_idat"):
+                    data = shot.read_bytes()
+                    if fault == "extra_stream":
+                        data = data[:-12] + chunk(b"IDAT", zlib.compress(b"extra")) + data[-12:]
+                    elif fault == "second_header":
+                        data = data[:33] + data[8:]
+                    elif fault == "split_idat":
+                        data = data[:33] + chunk(b"IDAT", b"") + chunk(b"tEXt", b"k\0v") + data[33:]
+                    shot.write_bytes(data)
         clipped = 1 if fault == "clipped" else 0
         print(
             f"PANELS_160_OK compact={compact} size={size} min_max=1 focus_hist=1 "
@@ -294,6 +305,10 @@ def main() -> int:
             scene_out.write_bytes(checksummed("mathot-scene-v1", s_body))
         if fault == "crop_oob":
             vx, vy, vw, vh = 900, 500, 320, 200
+        elif fault == "oversized_rgb":
+            vx, vy, vw, vh = 0, 0, 8192, 8192
+        elif os.environ.get("FAKE_PNG_MODE") == "large_canvas_crop":
+            vx, vy, vw, vh = 21, 30, 320, 200
         else:
             vx, vy, vw, vh = 20, 30, 320, 200
         steps = 59 if fault == "bad_steps" else 60
@@ -373,9 +388,50 @@ def main() -> int:
         out_path.write_bytes(b"CORRUPT")
         return 0
     if "2D Editor" in title:
+        if fault == "oversized_rgb":
+            # 1 bit gri satırlar sığar, karşılaştırılan RGB8 alanı 192 MiB olur.
+            header = struct.pack(">IIBBBBB", 8192, 8192, 1, 0, 0, 0, 0)
+            stream = zlib.compress(bytes(1025 * 8192), 1)
+            out_path.write_bytes(PNG_SIG + chunk(b"IHDR", header)
+                                 + chunk(b"IDAT", stream) + chunk(b"IEND", b""))
+            return 0
+        if mode == "large_canvas_crop":
+            # Tam RGB8 çıktısı 192 MiB olurken 320x200 kırpma alanı sığar.
+            header = struct.pack(">IIBBBBB", 8192, 8192, 1, 0, 0, 0, 0)
+            white_row = b"\x00" + b"\xff" * 1024
+            crop_buf = bytearray(white_row)
+            for x in range(21, 341):
+                crop_buf[1 + (x // 8)] &= ~(1 << (7 - (x % 8)))
+            crop_row = bytes(crop_buf)
+            stream = zlib.compress(white_row * 30 + crop_row * 200 + white_row * (8192 - 230), 1)
+            out_path.write_bytes(PNG_SIG + chunk(b"IHDR", header)
+                                 + chunk(b"IDAT", stream) + chunk(b"IEND", b""))
+            return 0
         write_png(out_path, 420, 300, (12, 34, 56), mode)
+        if fault in ("extra_stream", "second_header", "split_idat", "oob_palette"):
+            if fault == "oob_palette":
+                ihdr = struct.pack(">IIBBBBB", 420, 300, 8, 3, 0, 0, 0)
+                plte = bytes((12, 34, 56))
+                idat = zlib.compress((b"\x00" + b"\x01" * 420) * 300)
+                data = PNG_SIG + chunk(b"IHDR", ihdr) + chunk(b"PLTE", plte) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+            else:
+                data = out_path.read_bytes()
+                if fault == "extra_stream":
+                    data = data[:-12] + chunk(b"IDAT", zlib.compress(b"extra")) + data[-12:]
+                elif fault == "second_header":
+                    data = data[:33] + data[8:]
+                elif fault == "split_idat":
+                    data = data[:33] + chunk(b"IDAT", b"") + chunk(b"tEXt", b"k\0v") + data[33:]
+            out_path.write_bytes(data)
     else:
-        if fault == "pae_high":
+        if fault == "player_oversized_mismatch":
+            header = struct.pack(">IIBBBBB", 8192, 8192, 1, 0, 0, 0, 0)
+            stream = zlib.compress(bytes(1025 * 8192), 1)
+            out_path.write_bytes(PNG_SIG + chunk(b"IHDR", header)
+                                 + chunk(b"IDAT", stream) + chunk(b"IEND", b""))
+        elif mode == "large_canvas_crop":
+            write_png(out_path, 320, 200, (0, 1, 0), "rgb")
+        elif fault == "pae_high":
             write_png(out_path, 320, 200, (12, 40, 56), mode)
         else:
             write_png(out_path, 320, 200, (12, 35, 56), mode)
@@ -442,7 +498,8 @@ def test_studyo_ayirici(tmp: Path, wrapper: Path) -> None:
     # Sentinel preservation on hostile/faulty runs
     snap, jdata = seed_sentinels(shots, jout)
     base_cmd = [sys.executable, str(AYIRICI_PY), str(editor), "--repo-root", str(repo), "--shots-dir", str(shots), "--json-out", str(jout)]
-    for fault in ("clipped", "bad_proj_fnv", "bad_scene_fnv", "bad_layout_compact", "bad_compact_png"):
+    for fault in ("clipped", "bad_proj_fnv", "bad_scene_fnv", "bad_layout_compact", "bad_compact_png",
+                  "extra_stream", "second_header", "split_idat"):
         run_expect_fail(base_cmd, f"ayirici fault={fault}", env={**os.environ, "FAKE_FAULT": fault})
         assert_sentinels(shots, jout, snap, jdata, f"ayirici fault={fault}")
 
@@ -491,6 +548,16 @@ def test_studyo_ayirici(tmp: Path, wrapper: Path) -> None:
         "ayirici corrupt red.png",
     )
     assert_sentinels(shots, jout, snap, jdata, "ayirici corrupt red.png")
+    oob_ihdr = struct.pack(">IIBBBBB", 2, 1, 8, 3, 0, 0, 0)
+    oob_png = (PNG_SIG + make_chunk(b"IHDR", oob_ihdr) + make_chunk(b"PLTE", bytes(3))
+               + make_chunk(b"IDAT", zlib.compress(bytes((0, 0, 1)))) + make_chunk(b"IEND", b""))
+    (bad_repo / "tests/fixtures/images/red.png").write_bytes(oob_png)
+    run_expect_fail(
+        [sys.executable, str(AYIRICI_PY), str(editor), "--repo-root", str(bad_repo), "--shots-dir", str(shots), "--json-out", str(jout)],
+        "ayirici oob palette red.png",
+    )
+    assert_sentinels(shots, jout, snap, jdata, "ayirici oob palette red.png")
+    assert_sentinels(shots, jout, snap, jdata, "ayirici corrupt red.png")
 
     (bad_repo / "tests/fixtures/images/red.png").write_bytes(FIX_PNG.read_bytes())
     (bad_repo / "tests/fixtures/audio/tone.wav").write_bytes(b"BAD-WAV")
@@ -512,7 +579,7 @@ def test_studyo_eslik(tmp: Path, wrapper: Path) -> None:
 
     shots = tmp / "eslik_shots"
     jout = tmp / "eslik.json"
-    for mode in ("rgba", "rgb", "indexed"):
+    for mode in ("rgba", "rgb", "indexed", "large_canvas_crop"):
         res = run_expect_ok(
             [
                 sys.executable, str(ESLIK_PY), str(editor), str(player),
@@ -524,7 +591,9 @@ def test_studyo_eslik(tmp: Path, wrapper: Path) -> None:
         if "parity_ok viewport=320x200 state_diff=0 PAE=257 " not in res.stdout:
             raise AssertionError(f"Beklenen parity_ok satırı yok ({mode}): {res.stdout}")
         summary = json.loads(jout.read_text(encoding="utf-8"))
-        if summary["steps"] != 60 or summary["state_diff"] != 0 or summary["pae_q16"] != 257.0:
+        if (summary["steps"] != 60 or summary["state_diff"] != 0
+                or summary["pae_q16"] != 257.0
+                or abs(summary["mae_q16"] - (257.0 / 3.0)) >= 1e-6):
             raise AssertionError(f"Beklenmeyen parity JSON ({mode}): {summary}")
 
     snap, jdata = seed_sentinels(shots, jout)
@@ -532,8 +601,14 @@ def test_studyo_eslik(tmp: Path, wrapper: Path) -> None:
         sys.executable, str(ESLIK_PY), str(editor), str(player),
         "--repo-root", str(repo), "--shots-dir", str(shots), "--json-out", str(jout),
     ]
-    for fault in ("bad_parity_scene", "bad_steps", "nan_node", "state_mismatch", "crop_oob", "bad_import_png", "pae_high"):
-        run_expect_fail(base_cmd, f"eslik fault={fault}", env={**base_env, "FAKE_FAULT": fault})
+    for fault in ("bad_parity_scene", "bad_steps", "nan_node", "state_mismatch", "crop_oob",
+                  "bad_import_png", "extra_stream", "second_header", "split_idat", "oob_palette",
+                  "oversized_rgb", "player_oversized_mismatch", "pae_high"):
+        result = run_expect_fail(base_cmd, f"eslik fault={fault}", env={**base_env, "FAKE_FAULT": fault})
+        if fault == "oversized_rgb":
+            assert "PNG dönüşüm" in result.stdout + result.stderr, result
+        elif fault == "player_oversized_mismatch":
+            assert "PNG boyutu" in result.stdout + result.stderr, result
         assert_sentinels(shots, jout, snap, jdata, f"eslik fault={fault}")
 
     run_expect_fail(
@@ -636,6 +711,32 @@ def test_studyo_atlas(tmp: Path) -> None:
         "atlas json collides png",
     )
     assert_sentinels(shots, jout, snap, jdata, "atlas final sentinels")
+
+    atlas_mod = load_module("atlas_mod", ATLAS_PY)
+    good_rgba = make_png_rgba(2, 1, (10, 20, 30, 255))
+    bad_atlas_pngs = {
+        "extra_stream": good_rgba[:-12] + make_chunk(b"IDAT", zlib.compress(b"extra")) + good_rgba[-12:],
+        "second_header": good_rgba[:33] + good_rgba[8:],
+        "split_idat": good_rgba[:33] + make_chunk(b"IDAT", b"") + make_chunk(b"tEXt", b"k\0v") + good_rgba[33:],
+        "rgb8": make_png_rgb(2, 1, (10, 20, 30)),
+    }
+    probe = tmp / "atlas_probe.png"
+    for label, payload in bad_atlas_pngs.items():
+        probe.write_bytes(payload)
+        try:
+            atlas_mod._read_png_validated(probe, label)
+        except ValueError as exc:
+            if "PNG" not in str(exc):
+                raise AssertionError(f"atlas {label} beklenmeyen hata metni: {exc}")
+        else:
+            raise AssertionError(f"atlas {label} reddedilmedi")
+    sub_rgba = (PNG_SIG + make_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 6, 0, 0, 0))
+                + make_chunk(b"IDAT", zlib.compress(bytes((1, 10, 20, 30, 255, 5, 6, 7, 0))))
+                + make_chunk(b"IEND", b""))
+    probe.write_bytes(sub_rgba)
+    aw, ah, _, pixels, _ = atlas_mod._read_png_validated(probe, "sub_rgba")
+    if (aw, ah, pixels) != (2, 1, bytes((10, 20, 30, 255, 15, 26, 37, 255))):
+        raise AssertionError(f"atlas sub RGBA çözümlenmesi hatalı: {(aw, ah, pixels)}")
 
 
 def main() -> None:

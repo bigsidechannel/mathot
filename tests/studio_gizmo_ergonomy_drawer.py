@@ -4,15 +4,17 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from unittest import mock
 
 sys.dont_write_bytecode = True
 
 from studio_persist_rules_repro import (
-    ROOT, build_elf_wrapper, load_module, make_elf32_file, make_png_rgba,
+    ROOT, make_chunk, build_elf_wrapper, load_module, make_elf32_file, make_png_rgba,
     make_synthetic_repo, populate_editor_dir,
 )
 
@@ -53,6 +55,16 @@ def driver(flag, directory, *args):
             target.write_bytes(b"bad")
     for name in args:
         data = make_png_rgba(w, h, (42, 1, 3, 255))
+        if compact and fault == "extra_stream":
+            data = data[:-12] + make_chunk(b"IDAT", zlib.compress(b"extra")) + data[-12:]
+        if compact and fault == "second_header":
+            data = data[:33] + data[8:]
+        if compact and fault == "split_idat":
+            data = data[:33] + make_chunk(b"IDAT", b"") + make_chunk(b"tEXt", b"key\0value") + data[33:]
+        if compact and fault == "bad_filter":
+            ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+            idat = zlib.compress((b"\x05" + bytes((42, 1, 3, 255)) * w) * h)
+            data = b"\x89PNG\r\n\x1a\n" + make_chunk(b"IHDR", ihdr) + make_chunk(b"IDAT", idat) + make_chunk(b"IEND", b"")
         Path(name).write_bytes(data[:-1] + b"!" if compact and fault == "crc" else data)
     lines = {
         "gizmo": f"width={w} height={h} clipped=0 bounds_ratio=1.778",
@@ -112,7 +124,8 @@ def regression(root):
         assert other.read_bytes() == b"keep"
         (shots / data["shots"][0]).write_bytes(b"previous")
         report.write_bytes(b"previous")
-        for fault in ("checksum", "crc", "duplicate", "copy" if mode == "drawer" else "reopen"):
+        for fault in ("checksum", "crc", "extra_stream", "second_header", "split_idat", "bad_filter",
+                      "duplicate", "copy" if mode == "drawer" else "reopen"):
             call(*options, fault=fault, fail=True)
         for binary in (link, fifo, bad, "/dev/null"):
             call(binary=binary, fail=True)
@@ -123,6 +136,20 @@ def regression(root):
         asset.write_bytes(b"corrupt")
         call(*options, fail=True)
         asset.write_bytes(old)
+    old_png = png.read_bytes()
+    idx_ihdr = struct.pack(">IIBBBBB", 3, 1, 2, 3, 0, 0, 0)
+    idx_plte = bytes((255, 0, 0, 0, 255, 0))
+    valid_idx = (b"\x89PNG\r\n\x1a\n" + make_chunk(b"IHDR", idx_ihdr) + make_chunk(b"PLTE", idx_plte)
+                 + make_chunk(b"IDAT", zlib.compress(b"\x00\x13")) + make_chunk(b"IEND", b""))
+    oob_idx = (b"\x89PNG\r\n\x1a\n" + make_chunk(b"IHDR", idx_ihdr) + make_chunk(b"PLTE", idx_plte)
+               + make_chunk(b"IDAT", zlib.compress(b"\x00\x18")) + make_chunk(b"IEND", b""))
+    try:
+        png.write_bytes(valid_idx)
+        call(*options)
+        png.write_bytes(oob_idx)
+        call(*options, fail=True)
+    finally:
+        png.write_bytes(old_png)
     shutil.move(repo / "tests/fixtures", editor.parent / "fixtures")
     call(*options)
 

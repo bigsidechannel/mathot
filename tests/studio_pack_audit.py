@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from unittest.mock import patch
 import wave
 import zipfile
 import zlib
@@ -36,6 +37,30 @@ def fnv1a_64(data: bytes) -> str:
         h ^= b
         h = (h * 1099511628211) & 0xFFFFFFFFFFFFFFFF
     return f"{h:016x}"
+
+
+def _make_bad_png_fixtures() -> dict[str, bytes]:
+    def _chunk(ctype: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+    fx_stream = zlib.compress((b"\x00" + bytes((220, 20, 20, 255)) * 2) * 2, 1)
+    fx_ihdr = struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0)
+    return {
+        "trailing_zlib": PNG_SIG + _chunk(b"IHDR", fx_ihdr) + _chunk(b"IDAT", fx_stream + b"x") + _chunk(b"IEND", b""),
+        "split_idat": (
+            PNG_SIG + _chunk(b"IHDR", fx_ihdr)
+            + _chunk(b"IDAT", fx_stream[:3]) + _chunk(b"tEXt", b"k\0v") + _chunk(b"IDAT", fx_stream[3:])
+            + _chunk(b"IEND", b"")
+        ),
+        "oob_palette": (
+            PNG_SIG
+            + _chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 3, 0, 0, 0))
+            + _chunk(b"PLTE", bytes(6))
+            + _chunk(b"IDAT", zlib.compress(b"\x00\x00\x02"))
+            + _chunk(b"IEND", b"")
+        ),
+    }
 
 
 def make_png_bytes(width: int = 8, height: int = 8, rgba: tuple[int, int, int, int] = (200, 30, 40, 255)) -> bytes:
@@ -229,7 +254,8 @@ raise SystemExit(0)
     assert len(d2["windows_sha256"]) == 64
 
     # Birim testleri: tar/zip/sha256 kurcalama reddi
-    mod = runpy.run_path(str(PAKET_PY))
+    with patch.object(sys, "path", [str(PAKET_PY.parent), *sys.path]):
+        mod = runpy.run_path(str(PAKET_PY))
     prefix = "kodsuz-ornek-1.43.0-linux-x86_64"
     tdir = base / "tamper"
     tdir.mkdir()
@@ -370,6 +396,16 @@ raise SystemExit(0)
     ]:
         run_expect_fail(cmd, label, env=env)
         assert guard_json.read_bytes() == guard_bytes, f"{label} önceki JSON'u bozdu"
+
+    for tag, blob in _make_bad_png_fixtures().items():
+        bad_pk_repo = base / f"pk_bad_{tag}"
+        shutil.copytree(syn, bad_pk_repo)
+        (bad_pk_repo / "tests/fixtures/images/red.png").write_bytes(blob)
+        run_expect_fail(
+            [sys.executable, str(PAKET_PY), str(fake_editor), str(fake_player), "--json-out", str(guard_json), "--repo-root", str(bad_pk_repo)],
+            f"paket bad fixture {tag}",
+        )
+        assert guard_json.read_bytes() == guard_bytes
 
     # CLI, sembolik bağlantı, FIFO, aygıt, boş/çalıştırılamaz yürütülebilir, korumalı dizin reddi
     sym_ed = base / "sym_ed"
@@ -553,6 +589,16 @@ raise SystemExit(2)
         )
         assert guard_json.read_bytes() == guard_bytes
 
+    for tag, blob in _make_bad_png_fixtures().items():
+        bad_repo = base / f"pe_bad_{tag}"
+        shutil.copytree(syn, bad_repo)
+        (bad_repo / "tests/fixtures/images/red.png").write_bytes(blob)
+        run_expect_fail(
+            [sys.executable, str(PAKETLE_EDITOR_PY), str(fake_editor), "--json-out", str(guard_json), "--repo-root", str(bad_repo)],
+            f"paketle-editor bad fixture {tag}",
+        )
+        assert guard_json.read_bytes() == guard_bytes
+
     # CLI, sembolik, FIFO, aygıt, eksik kardeş player/editor-data ve korumalı dizin reddi
     sym_ed = base / "sym_ed"
     sym_ed.symlink_to(fake_editor)
@@ -706,6 +752,16 @@ raise SystemExit(2)
         "varlik broken auditor json",
     )
     assert guard_json.read_bytes() == guard_bytes
+
+    for tag, blob in _make_bad_png_fixtures().items():
+        bad_vd_repo = base / f"vd_bad_{tag}"
+        shutil.copytree(syn, bad_vd_repo)
+        (bad_vd_repo / "tests/fixtures/images/red.png").write_bytes(blob)
+        run_expect_fail(
+            [sys.executable, str(VARLIK_PY), str(fake_editor), "--json-out", str(guard_json), "--repo-root", str(bad_vd_repo)],
+            f"varlik bad fixture {tag}",
+        )
+        assert guard_json.read_bytes() == guard_bytes
 
     # CLI, sembolik, FIFO, aygıt, sembolik fixture ve korumalı dizin reddi
     sym_ed = base / "sym_ed"

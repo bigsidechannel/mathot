@@ -385,8 +385,10 @@ static void add_file(Studio *s, const char *file, const char *src) {
     studio_status(s, "Asset added to assets folder.");
   }
   s->media[s->count++] = m;
-  if (src)
+  if (src) {
     studio_refresh_folders(s);
+    (void)studio_asset_sync_registry(s);
+  }
 }
 
 void studio_import(Studio *s, const char *path) {

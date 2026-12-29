@@ -1,0 +1,118 @@
+id	alan	durum	tarih	kaynak	kabul
+01.01	Çekirdek ve kayıt	done	2026-12-21	#95	Çok dosyalı kayıtta yarım yazmayı önle
+01.02	Çekirdek ve kayıt	done	2026-12-20	#58	Komşu geçici dosyayı koru
+01.03	Çekirdek ve kayıt	done	2026-12-22	#131	Kurtarma kopyasını yeniden aç
+01.04	Çekirdek ve kayıt	done	2026-12-20	#88	Kaydedilmemiş kuralı kapatmadan uyar
+01.05	Çekirdek ve kayıt	done	2026-12-28	#163	Okunamayan geçişte sahneyi koru
+01.06	Çekirdek ve kayıt	done	2026-12-21	#128	Prefab verisini atomik kaydet
+01.07	Çekirdek ve kayıt	done	2026-12-27	#153	Bellek denetiminde grafik sızıntısını sına
+01.08	Çekirdek ve kayıt	unknown	-	plan	Uzun oturumda bellek havuzu kullanımını ölç
+01.09	Çekirdek ve kayıt	unknown	-	plan	İş kuyruğunu yük altında kayıpsız kapat
+01.10	Çekirdek ve kayıt	unknown	-	plan	Eski C23 tüketicisiyle hata kodlarını karşılaştır
+02.01	Sahne düzenleme	done	2026-12-27	#159	Gizmo ve kamera sınırını düzenle
+02.02	Sahne düzenleme	done	2026-12-28	#161	Kutuyla seç ve çizim sırasını değiştir
+02.03	Sahne düzenleme	done	2026-12-22	#133	Çoklu seçimi sağa, alta ve merkeze hizala
+02.04	Sahne düzenleme	done	2026-12-22	#132	Üst üste nesneleri sırayla seç
+02.05	Sahne düzenleme	done	2026-12-22	#134	Nesne kilitlerini yeniden açılışta koru
+02.06	Sahne düzenleme	done	2026-12-22	#135	Izgara adımını değiştir
+02.07	Sahne düzenleme	done	2026-12-26	#151	Çoğaltma ve silmede geçmişi koru
+02.08	Sahne düzenleme	done	2026-12-21	#127	Kamerayı seçime odakla
+02.09	Sahne düzenleme	done	2026-12-22	#137	Toplu görünürlük ve kilidi değiştir
+02.10	Sahne düzenleme	unknown	-	plan	Yalnız klavyeyle hizala ve geri al
+02.11	Sahne düzenleme	unknown	-	plan	İki ekran boyutunda odak sırasını karşılaştır
+03.01	Çarpışma ve prefab	done	2026-12-21	#125	Seçimden prefab üret ve yerleştir
+03.02	Çarpışma ve prefab	done	2026-12-21	#126	Prefab değişikliğini örneklere yay
+03.03	Çarpışma ve prefab	done	2026-12-21	#130	İki sahne arasında prefab paylaş
+03.04	Çarpışma ve prefab	done	2026-12-22	#136	Örneği sıfırla veya bağlantısını ayır
+03.05	Çarpışma ve prefab	done	2026-12-28	#164	Geçiş hedefinin silinmesini engelle
+03.06	Çarpışma ve prefab	done	2026-12-21	#104	İkinci sahneyi oluştur ve aç
+03.07	Çarpışma ve prefab	unknown	-	plan	Poligon köşesini sürükle ve tek adımda geri al
+03.08	Çarpışma ve prefab	unknown	-	plan	Katman maskesini iki oynatıcıda karşılaştır
+03.09	Çarpışma ve prefab	unknown	-	plan	Yerel değişiklikleri yeniden aktarımda koru
+04.01	2D çizim	done	2026-12-28	D1.1	Çizim hedeflerini ve karışım kiplerini sına
+04.02	2D çizim	done	2026-12-28	D1.2	Işık haritası ve işlem sonrası efektleri çiz
+04.03	2D çizim	done	2026-12-28	D1.3	Atlas dilimlerini GPU üzerinde çiz
+04.04	2D çizim	done	2026-12-28	D1.4	Parçacık önizlemesi ve paralaksı düzenle
+04.05	2D çizim	done	2026-12-27	#155	Kalabalık sahnede kare maliyetini ölç
+04.06	2D çizim	done	2026-12-26	#142	Efekt ayarlarını sıfırla
+04.07	2D çizim	done	2026-12-21	#109	Nesne çizim sırasını değiştir
+04.08	2D çizim	unknown	-	plan	Saydam katmanları farklı pencere oranlarında karşılaştır
+04.09	2D çizim	unknown	-	plan	Tam piksel kamera hareketinde titreşimi ölç
+04.10	2D çizim	unknown	-	plan	Toplu çizim çağrılarına bütçe koy
+05.01	Harita ve dünya	done	2026-12-28	D2.1	Karo boyama ve otomatik çarpışmayı sına
+05.02	Harita ve dünya	done	2026-12-21	#93	Karo değişince kapatmadan önce uyar
+05.03	Harita ve dünya	done	2026-12-20	#81	Büyük haritada görünür alanın maliyetini ölç
+05.04	Harita ve dünya	unknown	-	plan	Katmanları kaydedip iki süreçte karşılaştır
+05.05	Harita ve dünya	unknown	-	plan	Engeli silince yolu yeniden hesapla
+05.06	Harita ve dünya	unknown	-	plan	Harita sınırında kamera geçişini ölç
+05.07	Harita ve dünya	unknown	-	plan	Büyük haritada bellek ve yükleme süresini kaydet
+06.01	Fizik	done	2026-12-28	D2.2	Hızlı gövdeler ve karakter kontrolünü sına
+06.02	Fizik	done	2026-12-28	D2.3	Temas noktalarını ve hızları canlı çiz
+06.03	Fizik	done	2026-12-21	#92	Düşük kare hızında oyun zamanını koru
+06.04	Fizik	done	2026-12-29	D8.1	Aynı girdiyi üç kare hızında karşılaştır
+06.05	Fizik	done	2026-12-29	D8.1	Işın sorgusuna katman filtresi uygula
+06.06	Fizik	unknown	-	plan	Hareketli platformda sürtünmeyi ölç
+06.07	Fizik	unknown	-	plan	Bağlı gövdeleri yeniden başlatıp karşılaştır
+06.08	Fizik	done	2026-12-29	D8.1	Tetikleyici giriş ve çıkış sırasını kaydet
+07.01	Animasyon	done	2026-12-28	D3.1	Zaman çizelgesini oynatıcı ile eşleştir
+07.02	Animasyon	done	2026-12-26	#146	Nesneye PNG kareleri bağla
+07.03	Animasyon	done	2026-12-26	#147	Atlas karelerinin kimliğini koru
+07.04	Animasyon	done	2026-12-21	#94	Zaman çizelgesini proje geçişinde koru
+07.05	Animasyon	done	2026-12-26	#141	Seçili kareyi sil
+07.06	Animasyon	unknown	-	plan	Geçiş sırasında olayı yalnız bir kez tetikle
+07.07	Animasyon	unknown	-	plan	Ara değer eğrisini yeniden açılışta karşılaştır
+07.08	Animasyon	unknown	-	plan	Kamera ve parçacığı aynı karede başlat
+08.01	Ses	done	2026-12-28	D3.2	Mikser, döngü ve geçişleri düzenle
+08.02	Ses	done	2026-12-20	#79	Ses gruplarının seviyelerini ayarla
+08.03	Ses	unknown	-	plan	Aygıtsız karışımın örneklerini karşılaştır
+08.04	Ses	unknown	-	plan	Tek kanalı dinlerken diğer grupları sustur
+08.05	Ses	unknown	-	plan	Hareketli kaynağın stereo konumunu ölç
+08.06	Ses	unknown	-	plan	Sahne kapanınca ses kaynağını bırak
+08.07	Ses	human	-	#96	Fiziksel Windows hoparlöründe sesi dinle
+08.08	Ses	human	-	#96	Oynatma sırasında ses aygıtını değiştir
+09.01	Girdi ve oyun arayüzü	done	2026-12-28	D3.3	HUD çapaları ve tuş atamayı düzenle
+09.02	Girdi ve oyun arayüzü	done	2026-12-20	#80	Farklı dil ve ekranlarda arayüzü sına
+09.03	Girdi ve oyun arayüzü	unknown	-	plan	Yeniden atanan tuşu açılışta koru
+09.04	Girdi ve oyun arayüzü	unknown	-	plan	Fareden klavyeye geçerken odağı koru
+09.05	Girdi ve oyun arayüzü	unknown	-	plan	UTF-8 metnini dar ekranda taşırmadan göster
+09.06	Girdi ve oyun arayüzü	unknown	-	plan	Renk bilgisi olmadan menüyü gez
+09.07	Girdi ve oyun arayüzü	human	-	#96	Fiziksel oyun kumandasıyla menüyü tamamla
+10.01	Varlık yönetimi	done	2026-12-28	D5.1	Eksik bağımlılığı tanı ve onar
+10.02	Varlık yönetimi	done	2026-12-20	#76	Atlası bağlantıları koruyarak yeniden aktar
+10.03	Varlık yönetimi	done	2026-12-21	#106	Varlıkları ara ve göreli yolu göster
+10.04	Varlık yönetimi	done	2026-12-21	#116	Eksik görseli yeniden bağla
+10.05	Varlık yönetimi	done	2026-12-20	#72	Taşınan projenin bağımlılıklarını denetle
+10.06	Varlık yönetimi	unknown	-	plan	Dosya adını değiştirirken kimliği koru
+10.07	Varlık yönetimi	unknown	-	plan	Bozuk içe aktarımda eski önizlemeyi koru
+10.08	Varlık yönetimi	unknown	-	plan	Silinen kaynağın önbelleğini temizle
+11.01	Oyun mantığı	done	2026-12-28	D4.1	Değişkenleri ve durum makinesini izle
+11.02	Oyun mantığı	done	2026-12-28	D4.2	Canlı betik yenileme ve yol bulmayı bağla
+11.03	Oyun mantığı	done	2026-12-28	#166	Temasta hedefi topla
+11.04	Oyun mantığı	done	2026-12-21	#90	Temasla puan ekle
+11.05	Oyun mantığı	done	2026-12-21	#105	Kuraldan sahne değiştir
+11.06	Oyun mantığı	done	2026-12-21	#91	Hareket hızı ve yeniden başlatmayı ayarla
+11.07	Oyun mantığı	done	2026-12-21	#129	Tek adımda kural durumunu izle
+11.08	Oyun mantığı	done	2026-12-21	#114	Eksik hedefi ve sesi bildir
+11.09	Oyun mantığı	done	2026-12-21	#86	Önizleme ve oyuncuda aynı kuralı yürüt
+11.10	Oyun mantığı	unknown	-	plan	Kayıt sürümü değişince davranışı karşılaştır
+11.11	Oyun mantığı	unknown	-	plan	Aynı girdiyi C23 oyununda yeniden oynat
+12.01	Üretim editörü	done	2026-12-28	D5.2	Performans, hata konumu ve tekrarı sına
+12.02	Üretim editörü	done	2026-12-28	D5.3	Kalabalık sahnede katman ve etiket ara
+12.03	Üretim editörü	done	2026-12-27	#160	Ayırıcılarla içerik çekmecesini düzenle
+12.04	Üretim editörü	done	2026-12-26	#150	Konsol ve durum çubuğunu göster
+12.05	Üretim editörü	done	2026-12-21	#122	Panel konumlarını yeniden açılışta koru
+12.06	Üretim editörü	done	2026-12-27	#154	Küçük ekranda puan etiketini göster
+12.07	Üretim editörü	done	2026-12-26	#144	Tam ekranda sahne başlığını koru
+12.08	Üretim editörü	unknown	-	plan	Hata konumundan düzenlemeye klavyeyle dön
+12.09	Üretim editörü	human	-	#96	İlk kullanıcı kendi görseli ve sesiyle iki sahne kursun
+12.10	Üretim editörü	human	-	#96	İlk kullanıcının takıldığı ilk adımı kaydet
+13.01	Dağıtım ve kalite	done	2026-12-28	D6.1	İki oyun türünde paket kanıtı üret
+13.02	Dağıtım ve kalite	done	2026-12-28	D6.2	SDK ve eski kayıt uyumunu doğrula
+13.03	Dağıtım ve kalite	done	2026-12-27	#152	Animasyon, ses ve kurallarla bağımsız oyun çıkar
+13.04	Dağıtım ve kalite	done	2026-12-28	#165	Kurtarma kopyasını paketten çıkar
+13.05	Dağıtım ve kalite	done	2026-12-21	#113	Türkçe ve boşluklu dizinde paket oluştur
+13.06	Dağıtım ve kalite	done	2026-12-21	#110	İki sahneli oyunu bağımsız paketle
+13.07	Dağıtım ve kalite	done	2026-12-20	#85	Linux arşivinde oynatıcıyı denetle
+13.08	Dağıtım ve kalite	unknown	-	plan	Lisans listesini paket içeriğiyle karşılaştır
+13.09	Dağıtım ve kalite	human	-	#96	Fiziksel Windows GPU üzerinde çizimi doğrula
+13.10	Dağıtım ve kalite	human	-	#96	İlk kullanıcı paketi başka bilgisayarda çalıştırsın

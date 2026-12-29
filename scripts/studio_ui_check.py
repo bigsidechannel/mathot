@@ -92,7 +92,7 @@ def run(mode, args):
     if mode == "drawer":
         fixtures = checks._resolve_fixtures_dir(repo, editor)
         png = fixtures / "images/red.png"
-        _, _, image, _ = checks._read_png_validated(png, "red.png")
+        _, _, image, _ = checks._read_png_validated(png, "red.png", require_rgb_8bit=False)
         wav = checks._validate_wav_fixture(fixtures / "audio/tone.wav", "tone.wav")
         inputs = [png, wav]
         assets = {"chars/hero.png": image, "props/crate_alt.png": image, "audio/tone.wav": wav.read_bytes()}

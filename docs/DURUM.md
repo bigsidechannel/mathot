@@ -6,19 +6,87 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-29 Aralık 2026 · D7.21 (`4160e83`) üzerine D7.22 araçları, Linux
-regresyonu ve iki CTest grup süresi güncellendi. Google Colab'da
-`ctest --test-dir build-debug -j1` 71/71 geçti. ASan yapılandırmasında
-D7.21 ve D7.22 araç testleri 2/2 geçti. Gerçek Linux editörüyle sanal
-ekranda gizmo, ergonomi ve çekmece deneyleri 1360×824 ve 960×660
-boyutlarında 10 PNG ve üç JSON üretti. Gizmo ve ergonomi yeni süreçte
-yeniden açıldı. Motor sürümü 1.43.0. Bekleyen izin yok.
+29 Aralık 2026 · D7.22 (`3ee5c55`) sonrasında D7.23–D7.33, D8.1 ve
+[ilerleme göstergesi](atlas/README.md) eklendi. Artık her değişiklik
+[depo kuralına](../AGENTS.md) göre hemen GitHub ile eşitlenir.
+Uzak dalın eşleşmesi test veya sürüm yayını kanıtı sayılmaz.
+D7.22 de `[skip ci]` ile gönderildi. O sürümün 71/71 Debug ve iki ASan
+araç testi GitHub doğrulaması değildi. Motor sürümü 1.43.0.
+
+D7.33'te `scripts/test-verisi.sh` içindeki satır içi PNG başlık
+kontrolü ortak `studio_png.py` modülüne
+(`read_png(..., expected_size=(16, 12))`) taşındı ve betik başında
+`studio_png.py` dosyasının mevcut, boş olmayan ve sembolik bağlantı
+olmayan normal bir dosya olduğu denetlendi.
+`tests/build_sync_fixtures.py` gerçek RGB8 PNG üretimi, 11 bozuk
+akış/parça/biçim/boyut durumu, eksik/sembolik bağlantılı
+`studio_png.py` reddi ve sentinel koruma testiyle güncellendi;
+`tests/studio_png_stream.py` ise `test-verisi.sh` içinde satır içi
+PNG/zlib kontrolü kalmadığını ve depo fikstür PNG'lerini (`red.png`,
+`green.png`) `16x12` RGB8 olarak doğruladı. `docs/atlas/progress.svg`
+ve `docs/atlas/index.html` güncel kuyruğa göre Colab'da yeniden üretildi.
+
+Colab'da `MATHOT_TEST_TIMINGS=1 ctest --test-dir build-debug -j1` ve
+aynı komutun `build-asan`, `build-ubsan` koşuları (`MATHOT_GRAPHICS=OFF`,
+`MATHOT_FILES=ON`, `MATHOT_AUDIO=ON`, GCC 13.3.0) ayrı ayrı **74/74**
+geçti. Sanitizer denetimi derlenen C koduna uygulanır, Python betiklerine
+uygulanmaz. Toplam süreler Debug 155,46 sn, ASan 155,87 sn, UBSan
+156,92 sn. Öne çıkan gruplar (Debug / ASan / UBSan sn):
+`build_sync_fixtures` 8,78/8,36/8,54; `studio_png_stream`
+0,93/0,91/0,91; `docs.progress_atlas` 0,23/0,23/0,22;
+`docs_quality_pack` 9,01/8,58/8,85; `task_art_zorder`
+10,97/11,16/10,91; `merge_atlas` 3,33/2,75/2,84;
+`frame_scale_update` 10,10/10,14/10,35; `studio_pack_audit`
+6,11/6,33/6,51; `studio_delivery_scenes` 20,84/20,75/20,73;
+`studio_anim_recovery` 9,51/9,23/9,65; `studio_merge_anim_perf`
+5,31/5,77/5,78; `studio_splitter_parity_atlas` 12,13/12,11/12,23;
+`studio_gizmo_ergonomy_drawer` 14,68/15,13/15,22;
+`studio_project_guard_sample` 10,92/11,05/11,10.
+
+Colab'da `kalite-kontrol.py`, çevrimdışı `belge-kontrol.py` (Colab'da
+GitHub oturumu bulunmadığından `--canli` çalıştırılmadı; `#96` açık
+durumu yerelde salt okunur GitHub API sorgusuyla doğrulandı),
+`progress_atlas.py --check`, `tests/progress_atlas.py`,
+`tests/build_sync_fixtures.py`, `tests/kalite_kontrol.py` (4/4),
+`tests/gorev.py` (2/2), `tests/studio_display.py` (3/3),
+`tests/studio_png_stream.py` (12/12), `tests/docs_quality_pack.py`,
+`tests/task_art_zorder.py`, gerçek `ffmpeg 6.1.1` ile
+`bash scripts/test-verisi.sh` (0,59 sn, 6/6 dosya; `red.png` 99 B ve
+`green.png` 98 B `16x12` RGB8), depodaki 21/21 PNG, 9/9
+`assets/editor/*.png`, 2/2 `docs/ui/align-zorder-*.png` ve 2/2
+`tests/fixtures/images/*.png` geçti. D7.33'te editör çizimi
+değişmediği için D7.28 sanal editör ekran kanıtları geçerli kaldı.
+
+README'deki [2D hedef haritası](atlas/progress.svg) ve [etkileşimli
+panel](atlas/index.html) aynı katalogdan üretildi. 29 Aralık'ta 117
+ölçütün 75'i tamamlandı olarak kayıtlı (%64,1). Bu sayı yerel
+[D8.1](DALGA_KUYRUGU.md) fizik ölçütlerini de içeriyor (`06.04`,
+`06.05`, `06.08`). D7.33 sonuçları bu değişiklikleri kapsamıyor.
+D8.2 öncesi D8.1 ve yeni atlas çıktılarının Colab doğrulaması bekliyor.
+#96 ve fiziksel
+Windows GPU/hoparlör doğrulaması BLOCKED_HUMAN altında.
 
 Temiz kurulumdan başlayarak iki sahne oluşturma, kaydetme, yeniden
 açma ve taşınan paketi çalıştırma sırasında ilk takılma noktasını kaydet.
 [#73](https://github.com/bigsidechannel/mathot/issues/73) teknik deneyinin
 kapatmadığı kısım gerçek katılımcı gözlemidir. Otomatik testler bunun
 yerine geçmez. Fiziksel Windows GPU ve hoparlör de ayrıca sınanmalı.
+
+## Progress Atlas · 29 Aralık 2026 · D8.1 öncesi ilk kayıt
+
+[Progress Atlas](atlas/index.html) 13 ürün alanındaki 117 kabul ölçütünü
+kare haritası olarak gösterir: 72/117 doğrulandı (%61,5), son 7 günde +35.
+Bu oran motorun genel tamamlanma yüzdesi değildir; kanıtı eklenmemiş
+ölçütler "kanıt aranıyor" olarak kalır. #96 ve fiziksel cihaz ölçütleri
+"insan / cihaz" durumundadır ve test tarafından tamamlanamaz.
+
+Kaynak [atlas/kriterler.tsv](atlas/kriterler.tsv) ve [DALGA_KUYRUGU.md](DALGA_KUYRUGU.md).
+Bunlardan biri değişince `python3 scripts/progress_atlas.py` ile
+`progress.svg` ve `index.html` yeniden üretilir; `docs.progress_atlas`
+CTest'i güncel olmayan çıktıyı, bozuk satırı ve sahte tamamlamayı reddeder.
+Colab'da üretim, test (0,35 sn) ve Chromium'da masaüstü/mobil panel
+etkileşimleri (sekme, filtre, kare seçimi, klavye, ipucu) konsol hatasız geçti.
+Etkileşimli panel GitHub'da kaynak olarak görünür; tarayıcıda yerel açılır veya GitHub Pages açılırsa (bekleyen karar) yayınlanabilir.
 
 ## Temasta nesne toplama kuralı · 28 Aralık 2026
 

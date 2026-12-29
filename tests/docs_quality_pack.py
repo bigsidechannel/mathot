@@ -11,24 +11,47 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
 PACK_PY = REPO / "tools" / "pack.py"
 BELGE_PY = REPO / "scripts" / "belge-kontrol.py"
 KALITE_PY = REPO / "scripts" / "kalite-kontrol.py"
+STUDIO_PNG_PY = REPO / "scripts" / "studio_png.py"
 
 REQUIRED_SKILLS = sorted(
     "architecture c23 conduct documentation editor implement memory "
     "performance review testing ui-design verify vulkan".split()
 )
-VALID_PNG = (
+HEADER_ONLY_PNG = (
     b"\x89PNG\r\n\x1a\n"
     + struct.pack(">I", 13)
     + b"IHDR"
     + struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
     + b"\x00\x00\x00\x00"
 )
+
+
+def _png_chunk(ctype: bytes, payload: bytes) -> bytes:
+    crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+
+def _make_png(width: int, height: int, rgb: tuple[int, int, int] = (16, 32, 48)) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    raw = (b"\x00" + bytes(rgb) * width) * height
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", zlib.compress(raw, 1))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+VALID_PNG_1360 = _make_png(1360, 824)
+VALID_PNG_960 = _make_png(960, 660)
+DIFF_PNG_960 = _make_png(960, 660, (200, 40, 40))
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "Test",
     "GIT_AUTHOR_EMAIL": "t@example.invalid",
@@ -331,8 +354,8 @@ def build_synthetic_repo(root: Path, *, with_git: bool = False) -> None:
         "[#96 İlk kullanıcı](https://github.com/bigsidechannel/mathot/issues/96)\n",
         encoding="utf-8",
     )
-    (root / "docs" / "ui" / "align-zorder-1360x824.png").write_bytes(VALID_PNG)
-    (root / "docs" / "ui" / "align-zorder-960x660.png").write_bytes(VALID_PNG)
+    (root / "docs" / "ui" / "align-zorder-1360x824.png").write_bytes(VALID_PNG_1360)
+    (root / "docs" / "ui" / "align-zorder-960x660.png").write_bytes(VALID_PNG_960)
 
     map_lines = ["# Modül haritası\n"]
     for key in REQUIRED_SKILLS:
@@ -360,14 +383,19 @@ def build_synthetic_repo(root: Path, *, with_git: bool = False) -> None:
 
     shutil.copy2(BELGE_PY, root / "scripts" / "belge-kontrol.py")
     shutil.copy2(KALITE_PY, root / "scripts" / "kalite-kontrol.py")
+    shutil.copy2(STUDIO_PNG_PY, root / "scripts" / "studio_png.py")
     (root / "scripts" / "studyo-zorder-hizala.py").write_text(
-        "import argparse\nfrom pathlib import Path\n"
+        "import argparse, struct, zlib\nfrom pathlib import Path\n"
+        "def chunk(k, p): return struct.pack('>I', len(p)) + k + p + struct.pack('>I', zlib.crc32(k + p) & 0xFFFFFFFF)\n"
+        "def png(w, h):\n"
+        "    raw = (b'\\x00' + bytes((16, 32, 48)) * w) * h\n"
+        "    return b'\\x89PNG\\r\\n\\x1a\\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 1)) + chunk(b'IEND', b'')\n"
         "p = argparse.ArgumentParser()\n"
         "p.add_argument('editor'); p.add_argument('player'); p.add_argument('--shots-dir', required=True)\n"
         "a = p.parse_args()\n"
         "d = Path(a.shots_dir)\n"
-        f"data = {VALID_PNG!r}\n"
-        "for s in ('1360x824', '960x660'): (d / f'align-zorder-{s}.png').write_bytes(data)\n",
+        "(d / 'align-zorder-1360x824.png').write_bytes(png(1360, 824))\n"
+        "(d / 'align-zorder-960x660.png').write_bytes(png(960, 660))\n",
         encoding="utf-8",
     )
     if with_git:
@@ -556,6 +584,11 @@ def test_kalite_kontrol(tmp: Path) -> None:
         expect_substr="Beceri, bağımlılık ve panel rengi kontrolleri geçti.",
     )
     run_expect_ok(
+        [sys.executable, str(syn / "scripts" / "kalite-kontrol.py"), "--root", str(syn)],
+        "kalite copied script valid",
+        expect_substr="Beceri, bağımlılık ve panel rengi kontrolleri geçti.",
+    )
+    run_expect_ok(
         [sys.executable, str(KALITE_PY), "--durum", "--root", str(syn)],
         "kalite durum",
         expect_substr="#96",
@@ -699,9 +732,75 @@ def test_kalite_kontrol(tmp: Path) -> None:
     )
     mutate(
         "diff_png",
-        lambda r: (r / "docs/ui/align-zorder-960x660.png").write_bytes(VALID_PNG + b"DIFF"),
+        lambda r: (r / "docs/ui/align-zorder-960x660.png").write_bytes(DIFF_PNG_960),
         extra_args=["--gorsel", str(stub_build)],
         expect="PNG verisi değişti",
+    )
+    raw_960 = (b"\x00" + bytes((16, 32, 48)) * 960) * 660
+    stream_960 = zlib.compress(raw_960, 1)
+    ihdr_960 = struct.pack(">IIBBBBB", 960, 660, 8, 2, 0, 0, 0)
+    extra_stream_960 = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", ihdr_960)
+        + _png_chunk(b"IDAT", stream_960 + b"x")
+        + _png_chunk(b"IEND", b"")
+    )
+    split_idat_960 = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", ihdr_960)
+        + _png_chunk(b"IDAT", stream_960[:16])
+        + _png_chunk(b"tEXt", b"Comment\x00gap")
+        + _png_chunk(b"IDAT", stream_960[16:])
+        + _png_chunk(b"IEND", b"")
+    )
+    mutate(
+        "header_only_ref_png",
+        lambda r: (r / "docs/ui/align-zorder-960x660.png").write_bytes(HEADER_ONLY_PNG),
+        extra_args=["--gorsel", str(stub_build)],
+        expect="PNG",
+    )
+    mutate(
+        "trailing_ref_png",
+        lambda r: (r / "docs/ui/align-zorder-960x660.png").write_bytes(VALID_PNG_960 + b"DIFF"),
+        extra_args=["--gorsel", str(stub_build)],
+        expect="PNG",
+    )
+    mutate(
+        "extra_stream_ref_png",
+        lambda r: (r / "docs/ui/align-zorder-960x660.png").write_bytes(extra_stream_960),
+        extra_args=["--gorsel", str(stub_build)],
+        expect="PNG",
+    )
+    mutate(
+        "split_idat_ref_png",
+        lambda r: (r / "docs/ui/align-zorder-960x660.png").write_bytes(split_idat_960),
+        extra_args=["--gorsel", str(stub_build)],
+        expect="PNG",
+    )
+    mutate(
+        "wrong_size_ref_png",
+        lambda r: (r / "docs/ui/align-zorder-960x660.png").write_bytes(_make_png(16, 16)),
+        extra_args=["--gorsel", str(stub_build)],
+        expect="PNG boyutu",
+    )
+    mutate(
+        "bad_actual_extra_stream",
+        lambda r: (r / "scripts" / "studyo-zorder-hizala.py").write_text(
+            "import argparse, struct, zlib\nfrom pathlib import Path\n"
+            "def chunk(k, p): return struct.pack('>I', len(p)) + k + p + struct.pack('>I', zlib.crc32(k + p) & 0xFFFFFFFF)\n"
+            "def png(w, h, tail=b''):\n"
+            "    raw = (b'\\x00' + bytes((16, 32, 48)) * w) * h\n"
+            "    return b'\\x89PNG\\r\\n\\x1a\\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 1) + tail) + chunk(b'IEND', b'')\n"
+            "p = argparse.ArgumentParser()\n"
+            "p.add_argument('editor'); p.add_argument('player'); p.add_argument('--shots-dir', required=True)\n"
+            "a = p.parse_args()\n"
+            "d = Path(a.shots_dir)\n"
+            "(d / 'align-zorder-1360x824.png').write_bytes(png(1360, 824))\n"
+            "(d / 'align-zorder-960x660.png').write_bytes(png(960, 660, b'x'))\n",
+            encoding="utf-8",
+        ),
+        extra_args=["--gorsel", str(stub_build)],
+        expect="PNG",
     )
 
 

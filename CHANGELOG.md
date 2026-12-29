@@ -2,6 +2,74 @@
 
 ## Yayımlanmamış
 
+- README’deki [2D hedef haritası](docs/atlas/README.md) 13 alandaki
+  ölçütleri numaralı karelerle gösterir. Alan yüzdeleri, haftalık artış,
+  birikimli ilerleme ve etkileşimli panel aynı kaynaktan üretilir.
+
+- Dalga 8 D8.1 ile `ai_physics2` modülüne geriye uyumlu 1.x C23
+  katman/maske filtreli çoklu kutu ışın sorgusu
+  (`MtRayTarget2`, `MtRayLayerHit2`, `mt_raycast_aabb2_filtered`)
+  eklendi; çıktı belleğini değiştirmeden önce ışın ve eşleşmeyen
+  katmandakiler dahil tüm hedef kutuları doğrulanır. `tests/physics2.c`
+  (`06.04`: `MtInput`+`MtStepper2` ile 30/60/120 Hz ve düzensiz kare
+  aralıklarında bit düzeyinde eşitlik), `tests/adv2d.c` (`06.05`:
+  katman/maske, eşit uzaklıkta düşük dizin seçimi ve sentinel koruma)
+  ve `tests/physics2_ext.c` (`06.08`: ileri/geri çoklu bölge
+  `ENTER`/`STAY`/`EXIT` sırası, sınır teması, içeride katman değişimi,
+  üç kare hızı eşliği ve geçersiz girdi) testleri eklendi; Progress
+  Atlas `75/117` olarak güncellendi. `VERSION` `1.43.0` kaldı
+  (1.44.0 adayı olarak birikmektedir).
+- `scripts/test-verisi.sh` içindeki satır içi PNG başlık kontrolü
+  ortak `studio_png` okuyucusuna (`read_png(..., expected_size=(16, 12))`)
+  taşındı ve eksik/sembolik bağlantılı `studio_png.py` reddi eklendi.
+  `tests/build_sync_fixtures.py` gerçek RGB8 PNG üretimi, 11 bozuk
+  akış/parça/biçim/boyut durumu ve sentinel koruma testiyle,
+  `tests/studio_png_stream.py` ise `test-verisi.sh` ortak okuyucu ve
+  depo fikstür PNG (`red.png`, `green.png`) denetimiyle güncellendi.
+  Motor sürümü 1.43.0 kaldı.
+- Depo genelinde kalan son iki PNG doğrulayıcısı (`tools/editor_art.py`
+  ve `scripts/kalite-kontrol.py`) ortak `studio_png` okuyucusuna
+  (`read_png(..., rgb8=True, allow_interlace=True, expected_size=...)`)
+  taşındı. `tests/studio_png_stream.py` AST denetimi `scripts/*.py` ve
+  `tools/*.py` genelinde `zlib.decompress` dönüşünü engeller;
+  `tests/docs_quality_pack.py` gerçek `1360x824`/`960x660` PNG
+  örnekleriyle ek akış, bölünmüş `IDAT`, `IEND` sonrası veri ve boyut
+  uyuşmazlığı reddini sınar. Motor sürümü 1.43.0 kaldı.
+- Son üç betik (`studyo-paket`, `studyo-varlik-denetimi`, `atlas-aktar`)
+  ortak `studio_png` okuyucusuna taşındı ve `scripts/` altındaki
+  sınırsız `zlib.decompress` kullanımı tamamen kaldırıldı. `read_png`
+  artık açma öncesi `max_dim` kontrolü yapar; `tests/studio_png_stream.py`
+  AST denetimiyle `scripts/` içinde `zlib.decompress` dönüşünü engeller.
+  Motor sürümü 1.43.0 kaldı.
+- Beş stüdyo aracı (`studyo-anim`, `studyo-kare-olcum`,
+  `studyo-guncelleme`, `studyo-zorder-hizala`, `studyo-paketle-editor`)
+  ortak `studio_png` okuyucusuna taşındı ve bu araçlardaki sınırsız
+  `zlib.decompress` kullanımı kaldırıldı. `read_png` artık açma öncesi
+  `expected_size` kontrolü yapar; `windows-gpu.yml` bağımsız pakete
+  `scripts/studio_png.py` dosyasını ekler. Motor sürümü 1.43.0 kaldı.
+- Eşlik aracı ve ortak PNG okuyucusu artık yalnız karşılaştırılan
+  alanı satır akışıyla RGB8'e çevirip kırpma ve PAE/MAE hesabını
+  yapar. Tam PNG bütünlük denetimleri, ölçü değerleri ve hata
+  durumunda önceki çıktılar korunur; motor sürümü 1.43.0 kaldı.
+- Gizmo, ergonomi, çekmece, ayırıcı, eşlik ve atlas araçları aynı PNG
+  doğrulamasını kullanır. Motor API'si değişmediği için sürüm 1.43.0 kaldı.
+- PNG dönüşümünde RGB veya RGBA çıktısı 160 MiB sınırını aşacaksa
+  stüdyo araçları görüntüyü açmadan durur. Önceki eşlik raporu ve
+  görüntüler korunur. Bu değişiklik motorun dosya biçimini etkilemez.
+- Ortak stüdyo PNG okuyucusu indeksli PNG palet sınırlarını, eksik
+  veya geçersiz `PLTE`/`tRNS` parçalarını ve geçerli 1/2/4/8 bit
+  derinliklerini (dolgu bitleri, beş filtre ve Adam7 geçişleri dahil)
+  doğrular. Motor API'si değişmediği için sürüm 1.43.0 olarak kaldı.
+- RGB8 görüntülerde saydam renk, teslim ve animasyon kontrollerinde
+  görünür sayılmaz. Kurallar aracı da bu saydamlığı piksel özetine katar.
+- Beş stüdyo aracı PNG parça sırasını ortak okuyucuda doğrular.
+  Yinelenen başlık ve kesintili görüntü verisi reddedilir. Piksel
+  filtreleri ve RGB dönüşümü aynı örneklerle sınanır. Motor API'si
+  değişmediği için sürüm 1.43.0 olarak kaldı.
+- Stüdyo araçlarında PNG piksel verisinin açılması sınırlandı. Kesik
+  ve fazladan sıkıştırılmış veri reddedilir. Sahne ve animasyon
+  regresyonlarında adım süreleri isteğe bağlı olarak yazdırılabilir.
+  Değişiklik araçlarla sınırlı olduğu için motor sürümü 1.43.0 kaldı.
 - Gizmo, ergonomi ve çekmece doğrulama araçları artık bozuk proje ve
   görüntüleri reddeder. İki boyut da geçerse `--shots-dir` görüntülerini
   ve isteğe bağlı `--json-out` raporunu yazar. Motor API'si ve dosya

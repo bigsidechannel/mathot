@@ -441,6 +441,39 @@ def check_atlas(root: Path) -> None:
     bad_idat.write_bytes(make_png_bytes(72, 72, (1, 2, 3, 255), corrupt_idat=True))
     bad_trail = work / "bad_trail.png"
     bad_trail.write_bytes(make_png_bytes(72, 72, (1, 2, 3, 255), trailing=b"X"))
+    fx_ihdr = struct.pack(">IIBBBBB", 72, 72, 8, 6, 0, 0, 0)
+    fx_stream = zlib.compress((b"\x00" + bytes((1, 2, 3, 255)) * 72) * 72, 1)
+    bad_trailing_zlib = work / "bad_trailing_zlib.png"
+    bad_trailing_zlib.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + make_chunk(b"IHDR", fx_ihdr)
+        + make_chunk(b"IDAT", fx_stream + b"x")
+        + make_chunk(b"IEND", b"")
+    )
+    bad_split_idat = work / "bad_split_idat.png"
+    bad_split_idat.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + make_chunk(b"IHDR", fx_ihdr)
+        + make_chunk(b"IDAT", fx_stream[:8])
+        + make_chunk(b"tEXt", b"k\x00v")
+        + make_chunk(b"IDAT", fx_stream[8:])
+        + make_chunk(b"IEND", b"")
+    )
+    bad_oob_palette = work / "bad_oob_palette.png"
+    bad_oob_palette.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + make_chunk(b"IHDR", struct.pack(">IIBBBBB", 72, 72, 8, 3, 0, 0, 0))
+        + make_chunk(b"PLTE", bytes(6))
+        + make_chunk(b"IDAT", zlib.compress((b"\x00" + b"\x02" + b"\x00" * 71) * 72, 1))
+        + make_chunk(b"IEND", b"")
+    )
+    bad_oversized_dim = work / "bad_oversized_dim.png"
+    bad_oversized_dim.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + make_chunk(b"IHDR", struct.pack(">IIBBBBB", 16385, 1, 8, 6, 0, 0, 0))
+        + make_chunk(b"IDAT", b"x")
+        + make_chunk(b"IEND", b"")
+    )
     v2_snap = snapshot(work)
 
     bad_reimports = [
@@ -448,6 +481,10 @@ def check_atlas(root: Path) -> None:
         ("bozuk CRC", bad_crc, "32", "32", "2", "4", "walk_0,walk_1,jump_0", False),
         ("bozuk IDAT", bad_idat, "32", "32", "2", "4", "walk_0,walk_1,jump_0", False),
         ("IEND sonrası veri", bad_trail, "32", "32", "2", "4", "walk_0,walk_1,jump_0", False),
+        ("ek zlib akışı", bad_trailing_zlib, "32", "32", "2", "4", "walk_0,walk_1,jump_0", False),
+        ("bölünmüş IDAT", bad_split_idat, "32", "32", "2", "4", "walk_0,walk_1,jump_0", False),
+        ("sınır dışı palet", bad_oob_palette, "32", "32", "2", "4", "walk_0,walk_1,jump_0", False),
+        ("aşırı PNG boyutu", bad_oversized_dim, "32", "32", "2", "4", "walk_0,walk_1,jump_0", False),
         ("sıfır hücre", v3_src, "0", "32", "2", "4", "walk_0", False),
         ("negatif margin", v3_src, "32", "32", "-1", "4", "walk_0", False),
         ("ızgaraya sığmayan kare", v3_src, "32", "32", "2", "4", "a,b,c,d,e", False),

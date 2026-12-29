@@ -82,6 +82,24 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D7.20 studyo-ayirici.py, studyo-eslik.py ve studyo-atlas.py girdi/yürütülebilir/ELF64/PE64/WAV/PNG/FNV-1a/piksel eşliği doğrulaması, aygıt/FIFO/sembolik bağlantı reddi, `$studio/fixtures` uyumu ve önceki çıktıyı koruyan `fsync` destekli atomik `--shots-dir`/`--json-out` üretimiyle güçlendirildi; Linux CTest `tools.studio_splitter_parity_atlas` eklendi.
 - [x] D7.21 studyo-kalici.py, studyo-kurallar.py ve studyo-hata-tekrar.py girdi/yürütülebilir/ELF64/PE64/WAV/PNG/FNV-1a/geri-üretim paketi doğrulaması, aygıt/FIFO/sembolik bağlantı reddi, `studyo-kurallar.py` için `$studio/fixtures` uyumu ile atomik `--shots-dir` ve üç araçta önceki çıktıyı koruyan `fsync` destekli atomik `--json-out` üretimiyle güçlendirildi; Linux CTest `tools.studio_persist_rules_repro` eklendi.
 - [x] D7.22 Gizmo, ergonomi ve çekmece araçlarında yürütülebilir dosya, PNG, WAV ve FNV-1a denetimi, aygıt ve bağlantı reddi, hata halinde önceki PNG ve JSON çıktılarının geri yüklenmesi tamamlandı. Linux CTest `tools.studio_gizmo_ergonomy_drawer` ve Colab'da iki boyutlu editör deneyi geçti.
+- [x] D7.23 Editör, animasyon ve sahne araçlarında PNG piksel akışını sınırlı aç, kesik veya ek akışı reddet ve eski çıktıları koru.
+- [x] D7.24 Teslim ve animasyon regresyonlarını adım adım ölç, yapay editör başlangıcını ve görüntü üretimini hızlandır.
+- [x] D7.25 PNG parça sırası bozuksa (yinelenen başlık veya kesintili IDAT) önceki çıktıları koruyarak reddet.
+- [x] D7.26 PNG filtre çözümünü ortaklaştır ve beş filtrenin aynı görüntü için aynı sonucu verdiğini doğrula.
+- [x] D7.27 İndeksli PNG dosyalarında palet indeks sınırları, eksik/geçersiz `PLTE` ve `tRNS` hataları ile geçerli düşük bit derinlikleri (1/2/4/8 bit, satır sonu dolgu bitleri, beş PNG filtresi ve Adam7 geçişi) ortak `studio_png.py` ve `tests/studio_png_stream.py` ile doğrulandı; Colab'da Debug/ASan/UBSan 73/73 ve 21 depo PNG'si geçti.
+  - [x] RGB8 saydam rengini teslim, kurallar ve animasyon kontrollerinde koru.
+  - [x] Saydam kareyi animasyon aracında uçtan uca reddet ve eski ekran görüntüsüyle raporun değişmediğini doğrula.
+- [x] D7.28 Gizmo, ergonomi, çekmece, ayırıcı, eşlik ve atlas denetimlerinde ortak PNG okuyucusunu doğrula. RGB ve RGBA dönüşüm boyutunu sınırla, hata durumunda mevcut çıktıları koru.
+- [x] D7.29 Eşlik aracında (`studyo-eslik.py`) ve ortak `studio_png.py` modülünde yalnız karşılaştırılan alan RGB8 satırlarına dönüştürülerek kırpma PNG kodlaması ile PAE/MAE hesabı satır akışına taşındı; mevcut piksel farkı ölçüleri ve hata durumunda önceki çıktılar korundu.
+- [x] D7.30 Kalan beş araçtaki (`studyo-anim`, `studyo-kare-olcum`, `studyo-guncelleme`, `studyo-zorder-hizala`, `studyo-paketle-editor`) satır içi PNG okuyucuları ortak `studio_png` modülüne (`read_png(..., expected_size=...)` ve `read_rgb_rows`) taşındı, bu beş araçta sınırsız `zlib.decompress` kullanımı kaldırıldı ve `windows-gpu.yml` paketine `scripts/studio_png.py` eklendi.
+- [x] D7.31 Kalan son üç araçtaki (`studyo-paket`, `studyo-varlik-denetimi`, `atlas-aktar`) satır içi PNG okuyucuları ortak `studio_png` modülüne (`read_png(..., max_dim=...)`) taşındı, `scripts/` altındaki sınırsız `zlib.decompress` kullanımı tamamen kaldırıldı ve tüm stüdyo/atlas betiklerinde tek PNG doğrulama yolu tamamlandı.
+- [x] D7.32 Depo genelinde kalan son iki PNG doğrulayıcısı (`tools/editor_art.py` içindeki sınırsız `zlib.decompress` okuyucusu ve `scripts/kalite-kontrol.py` içindeki yalnız imza kontrol eden `_validate_png_bytes`) ortak `studio_png` modülüne (`read_png(..., rgb8=True, allow_interlace=True, expected_size=...)`) taşındı; `scripts/` ve `tools/` altında sınırsız `zlib.decompress` kullanımı kalmadı.
+- [x] D7.33 `scripts/test-verisi.sh` içindeki satır içi PNG başlık kontrolü ortak `studio_png` modülüne (`read_png(..., expected_size=(16, 12))`) taşındı ve eksik/sembolik bağlantılı `studio_png.py` reddi eklendi; `tests/build_sync_fixtures.py` gerçek PNG üretimi ile 11 bozuk akış/parça/biçim/boyut ve sentinel koruma testiyle, `tests/studio_png_stream.py` ise `test-verisi.sh` ortak okuyucu ve depo fikstür PNG denetimiyle güncellendi.
+
+## Dalga 8 · 2D Motor Kabul Kanıtları
+
+- [x] D8.1 2D fizik kabul ölçütleri C23 API ve testleriyle kanıtlandı: `06.04` (`tests/physics2.c` içinde `MtInput`+`MtStepper2` ile 30/60/120 Hz ve düzensiz kare aralıklarında bit düzeyinde eşitlik), `06.05` (geriye uyumlu `mt_raycast_aabb2_filtered` API'si, `tests/adv2d.c` katman/maske/eşit uzaklık/sentinel testleri) ve `06.08` (`tests/physics2_ext.c` ileri/geri çoklu bölge `ENTER`/`STAY`/`EXIT` sırası, katman geçişi, üç kare hızı eşliği ve geçersiz girdi testleri); atlas ölçütleri güncellendi.
+- [ ] D8.2 Kalan 2D fizik kabul ölçütlerini (06.06 hareketli platformda sürtünme, 06.07 bağlı gövdeleri yeniden başlatıp karşılaştırma) C23 testleriyle kanıtla ve Fizik alanını tamamla.
 
 ## BLOCKED_HUMAN
 

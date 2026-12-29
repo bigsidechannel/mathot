@@ -36,9 +36,15 @@ Erişemediğin bir araç veya varlık gerekirse kullanımını, teknik biçimini
 sürümünü, lisansını, hedef konumunu ve doğrulama yolunu kullanıcıya bildir.
 
 Değişiklikten önce git fetch origin ile karşılaştır. Çalışmayı koru.
-Tasarım kararlarını ve devri güncelle. Her adımı doğrula. Commit ve push için
-kullanıcının o işlem için verdiği izni esas al. İzin yoksa yerel değişiklikleri
-koru ve bekleyen teslimi yaz. Yalnızca ilgili dosyaları teslim et. İş dalı açtıysan test ve güvenli
+Tasarım kararlarını ve devri güncelle. Her adımı doğrula.
+
+- Mathot'ta yapılan her değişikliği hemen GitHub ile eşitle. Kod, belge ve
+  [ilerleme haritası](docs/atlas/README.md) dahil her tamamlanan değişikliği
+  commit et ve bekletmeden push et. Yeniden izin sorma, oturum sonunu bekleme.
+- Kullanıcının göreve özel salt okuma veya gönderim kısıtlamasına uy.
+  Yalnızca ilgili dosyaları teslim et. Eşitleme sürüm yayını izni vermez.
+
+İş dalı açtıysan test ve güvenli
 birleştirmeyi kendin tamamla. Geçmişi yeniden yazma. Ana dalda
 bash scripts/senkron-kontrol.sh ile uzak commit'i ve varsa CI sonucunu
 kontrol et. Eşitleme engellenirse bekleyen işi açıkça bildir.

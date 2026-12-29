@@ -100,7 +100,7 @@ import struct
 import sys
 import zlib
 
-def write_png(path: str, w: int, h: int, bad: bool = False) -> None:
+def write_png(path: str, w: int, h: int, bad: bool = False, mode: str = "ok") -> None:
     def chunk(ctype: bytes, payload: bytes) -> bytes:
         crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
         return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
@@ -109,7 +109,14 @@ def write_png(path: str, w: int, h: int, bad: bool = False) -> None:
         return
     row = b"\\x00" + bytes((12, 34, 56, 255)) * w
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
-    data = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(row * h, 1)) + chunk(b"IEND", b"")
+    stream = zlib.compress(row * h, 1)
+    if mode == "trailing_zlib_png":
+        idat = chunk(b"IDAT", stream + b"x")
+    elif mode == "split_idat_png":
+        idat = chunk(b"IDAT", stream[:3]) + chunk(b"tEXt", b"k\\0v") + chunk(b"IDAT", stream[3:])
+    else:
+        idat = chunk(b"IDAT", stream)
+    data = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr) + idat + chunk(b"IEND", b"")
     Path(path).write_bytes(data)
 
 mode = os.environ.get("FAKE_PERF_MODE", "ok")
@@ -136,7 +143,7 @@ if mode == "wrong_size":
 
 bad_png = mode == "bad_png"
 png_w, png_h = (100, 100) if mode == "wrong_png_dims" else (w, h)
-write_png(shot, png_w, png_h, bad=bad_png)
+write_png(shot, png_w, png_h, bad=bad_png, mode=mode)
 
 cpu_p50, cpu_p95 = "120.5", "180.0"
 if mode == "nan_metric":
@@ -292,7 +299,8 @@ raise SystemExit(0)
     for mode in (
         "bad_fixture", "wrong_role", "wrong_size", "nan_metric", "inf_metric",
         "inverted_p50_p95", "tex_destroy", "life_fail", "life_short",
-        "probe_zero", "bad_png", "wrong_png_dims", "hash_mismatch", "score_mismatch",
+        "probe_zero", "bad_png", "wrong_png_dims", "trailing_zlib_png",
+        "split_idat_png", "hash_mismatch", "score_mismatch",
     ):
         run_expect_fail(
             [
@@ -649,8 +657,36 @@ def test_guncelleme(tmp: Path) -> None:
     base.mkdir()
     syn = make_synthetic_repo(base)
 
-    mod = runpy.run_path(str(GUNC_PY))
+    with patch.object(sys, "path", [str(GUNC_PY.parent), *sys.path]):
+        mod = runpy.run_path(str(GUNC_PY))
     assert mod["f32_hex"](1.0) == "3f800000"
+
+    def _chunk(ctype: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+    rgba_stream = zlib.compress((b"\x00" + bytes((1, 2, 3, 255)) * 2) * 2, 1)
+    ihdr_rgba = struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0)
+    ihdr_rgb = struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)
+    bad_png_cases = {
+        "trailing_zlib": PNG_SIG + _chunk(b"IHDR", ihdr_rgba) + _chunk(b"IDAT", rgba_stream + b"x") + _chunk(b"IEND", b""),
+        "split_idat": (
+            PNG_SIG + _chunk(b"IHDR", ihdr_rgba)
+            + _chunk(b"IDAT", rgba_stream[:3]) + _chunk(b"tEXt", b"k\0v") + _chunk(b"IDAT", rgba_stream[3:])
+            + _chunk(b"IEND", b"")
+        ),
+        "rgb24": PNG_SIG + _chunk(b"IHDR", ihdr_rgb) + _chunk(b"IDAT", zlib.compress((b"\x00" + bytes((1, 2, 3)) * 2) * 2, 1)) + _chunk(b"IEND", b""),
+        "wrong_dims": make_png_bytes(3, 2),
+    }
+    bad_png_path = base / "bad_gunc.png"
+    for label, blob in bad_png_cases.items():
+        bad_png_path.write_bytes(blob)
+        try:
+            mod["_validate_png_file"](bad_png_path, 2, 2)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"studyo-guncelleme {label} PNG reddedilmedi")
     for bad_f in (float("nan"), float("inf"), float("-inf"), True):
         try:
             mod["f32_hex"](bad_f)
@@ -739,6 +775,18 @@ print("PLAYER_PROJECT_OK nodes=1 rules=3 frames=35 score=10")
     assert "legacy_player=1" in r2.stdout
     d2 = json.loads(j2.read_text(encoding="utf-8"))
     assert d2["legacy_player"] is True and d2["player_metrics"] == {"nodes": 1, "rules": 3, "frames": 35, "score": 10}
+
+    # windows-gpu.yml $studio bağımsız düzen uyumluluğu.
+    studio_dir = base / "studio"
+    (studio_dir / "scripts").mkdir(parents=True)
+    shutil.copy2(GUNC_PY, studio_dir / "scripts/studyo-guncelleme.py")
+    shutil.copy2(ROOT / "scripts/studio_png.py", studio_dir / "scripts/studio_png.py")
+    run_expect_ok(
+        [sys.executable, str(studio_dir / "scripts/studyo-guncelleme.py"), "--player", str(fake_pl), "--repo-root", str(studio_dir)],
+        "guncelleme standalone studio layout",
+    )
+    wf_text = (ROOT / ".github/workflows/windows-gpu.yml").read_text(encoding="utf-8")
+    assert "scripts/studio_png.py" in wf_text, "windows-gpu.yml studio_png.py paketlemeli"
 
     # Hata geri alma: önceki JSON korunmalı.
     guard_bytes = b'{"update":"prev"}\n'

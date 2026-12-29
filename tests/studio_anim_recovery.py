@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,10 +53,19 @@ def make_synthetic_repo(base: Path, *, version: str = "1.43.0") -> Path:
     return repo
 
 
+def run_case(cmd, label, env):
+    start = time.monotonic()
+    try:
+        return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30, check=False)
+    finally:
+        if os.environ.get("MATHOT_TEST_TIMINGS") == "1":
+            print(f"{time.monotonic() - start:.3f} {label}", flush=True)
+
+
 def run_expect_ok(
     cmd: list[str], label: str, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30, check=False)
+    res = run_case(cmd, label, env)
     if res.returncode != 0:
         raise AssertionError(
             f"{label} beklenmeyen hata (rc={res.returncode})\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
@@ -66,7 +76,7 @@ def run_expect_ok(
 def run_expect_fail(
     cmd: list[str], label: str, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30, check=False)
+    res = run_case(cmd, label, env)
     combined = res.stdout + res.stderr
     if res.returncode == 0 or "Hata:" not in combined or "Traceback" in combined:
         raise AssertionError(
@@ -79,16 +89,18 @@ def build_elf_wrapper(dest: Path, driver_py: Path) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not cc:
         raise RuntimeError("ELF64 sarmalayıcı derlemek için C derleyicisi bulunamadı.")
+    # Yapay editör ve oyuncu yalnız standart kitaplık kullanır.
     src = (
         "#include <stdlib.h>\n"
         "#include <unistd.h>\n"
         "int main(int argc, char **argv) {\n"
-        "  char **nargv = calloc((size_t)argc + 3, sizeof(char *));\n"
+        "  char **nargv = calloc((size_t)argc + 4, sizeof(char *));\n"
         "  if (!nargv) return 127;\n"
         f'  nargv[0] = "{sys.executable}";\n'
-        f'  nargv[1] = "{driver_py}";\n'
-        "  for (int i = 0; i < argc; ++i) nargv[i + 2] = argv[i];\n"
-        "  nargv[argc + 2] = NULL;\n"
+        '  nargv[1] = "-S";\n'
+        f'  nargv[2] = "{driver_py}";\n'
+        "  for (int i = 0; i < argc; ++i) nargv[i + 3] = argv[i];\n"
+        "  nargv[argc + 3] = NULL;\n"
         f'  execv("{sys.executable}", nargv);\n'
         "  return 127;\n"
         "}\n"
@@ -173,14 +185,12 @@ def write_png(
     corner_rgba: tuple[int, int, int, int] | None = None,
     bad_crc: bool = False,
 ) -> None:
-    raw = bytearray()
-    for y in range(height):
-        raw.append(0)
-        for x in range(width):
-            px = corner_rgba if (corner_rgba is not None and x == 0 and y == 0) else rgba
-            raw.extend(px)
+    row = bytes([0]) + bytes(rgba) * width
+    raw = bytearray(row) * height
+    if corner_rgba is not None:
+        raw[1:5] = bytes(corner_rgba)
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    idat = png_chunk(b"IDAT", zlib.compress(bytes(raw), 1))
+    idat = png_chunk(b"IDAT", zlib.compress(raw, 1))
     if bad_crc:
         idat = idat[:-1] + bytes([idat[-1] ^ 0xFF])
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -229,7 +239,18 @@ def handle_player(args: list[str], fault: str) -> int:
     red = (255, 0, 0, 255)
     green = (0, 255, 0, 255)
     if len(shots) >= 1:
-        write_png(shots[0], 16, 16, green if fault == "bad_center_color" else red)
+        if fault == "transparent_red":
+            # Renk doğru olsa da RGB8 anahtar rengi bu kareyi görünmez yapar.
+            header = struct.pack(">IIBBBBB", 16, 16, 8, 2, 0, 0, 0)
+            key = struct.pack(">HHH", *red[:3])
+            pixels = (bytes([0]) + bytes(red[:3]) * 16) * 16
+            shots[0].parent.mkdir(parents=True, exist_ok=True)
+            shots[0].write_bytes(PNG_SIG + png_chunk(b"IHDR", header)
+                                 + png_chunk(b"tRNS", key)
+                                 + png_chunk(b"IDAT", zlib.compress(pixels))
+                                 + png_chunk(b"IEND", b""))
+        else:
+            write_png(shots[0], 16, 16, green if fault == "bad_center_color" else red)
     if len(shots) >= 2:
         write_png(shots[1], 16, 16, green)
     if len(shots) >= 3:
@@ -524,13 +545,16 @@ def test_studyo_sprite_anim(tmp: Path, wrapper: Path) -> None:
         "short_trace",
         "trace_mismatch",
         "bad_center_color",
+        "transparent_red",
         "player_fail",
     ):
-        run_expect_fail(
+        result = run_expect_fail(
             [sys.executable, str(SPRITE_PY), str(ed), str(pl), "--shots-dir", str(shots), "--json-out", str(jout), "--repo-root", str(syn)],
             f"sprite fault={fault}",
             env={**os.environ, "FAKE_STUDIO_MODE": fault},
         )
+        if fault == "transparent_red":
+            assert "expect=red rgba=(255,0,0,0)" in result.stdout + result.stderr, result
         assert snapshot_dir(shots) == snap_before, f"{fault} shots bozuldu"
         assert jout.read_bytes() == guard_json, f"{fault} JSON bozuldu"
 
@@ -607,13 +631,16 @@ def test_studyo_atlas_anim(tmp: Path, wrapper: Path) -> None:
         "short_trace",
         "trace_mismatch",
         "bad_center_color",
+        "transparent_red",
         "player_fail",
     ):
-        run_expect_fail(
+        result = run_expect_fail(
             [sys.executable, str(ATLAS_PY), str(ed), str(pl), "--shots-dir", str(shots), "--json-out", str(jout), "--repo-root", str(syn)],
             f"atlas fault={fault}",
             env={**os.environ, "FAKE_STUDIO_MODE": fault},
         )
+        if fault == "transparent_red":
+            assert "expect=red rgba=(255,0,0,0)" in result.stdout + result.stderr, result
         assert snapshot_dir(shots) == snap_before, f"{fault} atlas shots bozuldu"
         assert jout.read_bytes() == guard_json, f"{fault} atlas JSON bozuldu"
 

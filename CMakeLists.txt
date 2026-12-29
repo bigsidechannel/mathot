@@ -392,9 +392,18 @@ if(MATHOT_FILES)
       add_test(NAME tools.studio_persist_rules_repro COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_persist_rules_repro.py")
       set_tests_properties(tools.studio_persist_rules_repro PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.studio_png_stream COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_png_stream.py")
+      set_tests_properties(tools.studio_png_stream PROPERTIES TIMEOUT 10)
+      add_test(NAME docs.progress_atlas COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/progress_atlas.py")
+      set_tests_properties(docs.progress_atlas PROPERTIES TIMEOUT 20)
       add_test(NAME tools.studio_gizmo_ergonomy_drawer COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_gizmo_ergonomy_drawer.py")
       set_tests_properties(tools.studio_gizmo_ergonomy_drawer PROPERTIES TIMEOUT 45)
+      add_test(NAME tools.studio_project_guard_sample COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_project_guard_sample.py")
+      set_tests_properties(tools.studio_project_guard_sample PROPERTIES TIMEOUT 45)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)

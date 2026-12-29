@@ -7,11 +7,13 @@ from pathlib import Path
 import random
 import shutil
 import stat
-import struct
+import sys
 import tempfile
-import zlib
 
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1] / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from studio_png import read_png
 EXPECTED_SPECS: dict[str, tuple[int, int]] = {
     "valley": (1600, 1200),
     "ground": (780, 290),
@@ -107,53 +109,13 @@ def _validate_png_file(path: Path, expected_w: int, expected_h: int) -> None:
         raise ValueError(f"PNG dosyası bulunamadı: {path}") from exc
     if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_size <= 33:
         raise ValueError(f"PNG dosyası geçerli değil: {path}")
-    data = path.read_bytes()
-    if len(data) <= 33 or not data.startswith(PNG_SIGNATURE):
-        raise ValueError(f"PNG imzası geçersiz: {path}")
-    offset = 8
-    idat_parts: list[bytes] = []
-    ihdr_seen = False
-    iend_seen = False
-    while offset + 12 <= len(data):
-        (length,) = struct.unpack_from(">I", data, offset)
-        ctype = data[offset + 4 : offset + 8]
-        payload_start = offset + 8
-        payload_end = payload_start + length
-        crc_end = payload_end + 4
-        if crc_end > len(data):
-            raise ValueError(f"PNG parçası kesik: {path}")
-        payload = data[payload_start:payload_end]
-        (crc_got,) = struct.unpack_from(">I", data, payload_end)
-        crc_exp = zlib.crc32(ctype + payload) & 0xFFFFFFFF
-        if crc_got != crc_exp:
-            raise ValueError(f"PNG CRC32 uyuşmuyor: {path}")
-        if not ihdr_seen:
-            if ctype != b"IHDR" or length != 13:
-                raise ValueError(f"PNG IHDR başlığı geçersiz: {path}")
-            w, h, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", payload)
-            if (w, h) != (expected_w, expected_h):
-                raise ValueError(f"PNG boyutu beklenenden farklı ({w}x{h} != {expected_w}x{expected_h}): {path}")
-            if bit_depth != 8 or color_type not in (2, 6) or comp != 0 or filt != 0 or interlace not in (0, 1):
-                raise ValueError(f"PNG biçimi desteklenmiyor: {path}")
-            ihdr_seen = True
-        elif ctype == b"IDAT":
-            if length > 0:
-                idat_parts.append(payload)
-        elif ctype == b"IEND":
-            if length != 0:
-                raise ValueError(f"PNG IEND uzunluğu geçersiz: {path}")
-            offset = crc_end
-            iend_seen = True
-            break
-        offset = crc_end
-    if not ihdr_seen or not iend_seen or offset != len(data) or not idat_parts:
-        raise ValueError(f"PNG yapısı eksik veya fazladan veri içeriyor: {path}")
-    try:
-        raw_pixels = zlib.decompress(b"".join(idat_parts))
-    except zlib.error as exc:
-        raise ValueError(f"PNG IDAT verisi açılamadı: {path}") from exc
-    if not raw_pixels:
-        raise ValueError(f"PNG piksel verisi boş: {path}")
+    read_png(
+        path.read_bytes(),
+        path,
+        rgb8=True,
+        allow_interlace=True,
+        expected_size=(expected_w, expected_h),
+    )
 
 
 def _validate_output_dir(output_dir: Path | str | None) -> tuple[Path, Path, bool]:

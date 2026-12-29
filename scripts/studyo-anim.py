@@ -11,9 +11,9 @@ import struct
 import subprocess
 import sys
 import tempfile
-import zlib
 
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+from studio_png import read_rgb_rows
+
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9._-]+)?$")
 HEX16_BYTES = b"0123456789abcdefABCDEF"
 PROTECTED_REPO_SUBDIRS = (
@@ -520,113 +520,13 @@ def _validate_anim_v1_file(path: Path) -> None:
         )
 
 
-def _paeth(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa = abs(p - a)
-    pb = abs(p - b)
-    pc = abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
-
-
 def _read_png_validated(path: Path, label: str) -> tuple[int, int, bytes, str]:
     resolved = _validate_regular_file(path, label, require_nonempty=True)
     data = resolved.read_bytes()
-    if len(data) < 33 or not data.startswith(PNG_MAGIC):
-        raise RuntimeError(f"Geçersiz PNG ekran görüntüsü ({label}): {resolved}")
-    offset = 8
-    ihdr_seen = iend_seen = False
-    width = height = bit_depth = color_type = interlace = 0
-    idat_parts: list[bytes] = []
-    while offset + 12 <= len(data):
-        (length,) = struct.unpack_from(">I", data, offset)
-        ctype = data[offset + 4 : offset + 8]
-        p_start = offset + 8
-        p_end = p_start + length
-        crc_end = p_end + 4
-        if crc_end > len(data):
-            raise RuntimeError(f"PNG parçası kesik ({label}): {resolved}")
-        payload = data[p_start:p_end]
-        (crc_got,) = struct.unpack_from(">I", data, p_end)
-        if crc_got != (zlib.crc32(ctype + payload) & 0xFFFFFFFF):
-            raise RuntimeError(f"PNG CRC32 uyuşmuyor ({label}): {resolved}")
-        if not ihdr_seen:
-            if ctype != b"IHDR" or length != 13:
-                raise RuntimeError(f"PNG IHDR geçersiz ({label}): {resolved}")
-            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(
-                ">IIBBBBB", payload
-            )
-            if (
-                width <= 0
-                or height <= 0
-                or bit_depth != 8
-                or color_type not in (2, 6)
-                or comp != 0
-                or filt != 0
-                or interlace != 0
-            ):
-                raise RuntimeError(
-                    f"Desteklenmeyen PNG biçimi ({label}): {width}x{height} "
-                    f"depth={bit_depth} color={color_type} comp={comp} filt={filt} interlace={interlace}"
-                )
-            ihdr_seen = True
-        elif ctype == b"IDAT" and length > 0:
-            idat_parts.append(payload)
-        elif ctype == b"IEND":
-            if length != 0:
-                raise RuntimeError(f"PNG IEND geçersiz ({label}): {resolved}")
-            offset = crc_end
-            iend_seen = True
-            break
-        offset = crc_end
-    if not ihdr_seen or not iend_seen or offset != len(data) or not idat_parts:
-        raise RuntimeError(f"PNG yapısı eksik veya fazladan veri içeriyor ({label}): {resolved}")
-    bpp = 3 if color_type == 2 else 4
-    stride = width * bpp
-    try:
-        raw = zlib.decompress(b"".join(idat_parts))
-    except zlib.error as exc:
-        raise RuntimeError(f"PNG IDAT açılamadı ({label}): {resolved}") from exc
-    expected_len = height * (1 + stride)
-    if len(raw) != expected_len:
-        raise RuntimeError(
-            f"PNG piksel verisi uzunluğu tutarsız ({label}): {len(raw)} != {expected_len}"
-        )
-    prev = bytearray(stride)
-    cur = bytearray(stride)
+    width, height, rows = read_rgb_rows(data, resolved)
     px_hasher = hashlib.sha256()
-    off = 0
-    for _ in range(height):
-        flt = raw[off]
-        off += 1
-        line = raw[off : off + stride]
-        off += stride
-        if flt == 0:
-            cur[:] = line
-        elif flt == 1:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + left) & 0xFF
-        elif flt == 2:
-            for i in range(stride):
-                cur[i] = (line[i] + prev[i]) & 0xFF
-        elif flt == 3:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
-        elif flt == 4:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                up = prev[i]
-                ul = prev[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + _paeth(left, up, ul)) & 0xFF
-        else:
-            raise RuntimeError(f"Bilinmeyen PNG filtresi ({flt}, {label}): {resolved}")
-        px_hasher.update(cur)
-        prev, cur = cur, prev
+    for row in rows:
+        px_hasher.update(row)
     return width, height, data, px_hasher.hexdigest()
 
 

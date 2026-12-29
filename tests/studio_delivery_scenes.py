@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 import zlib
 
@@ -76,8 +77,17 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def run_case(cmd, label, env):
+    start = time.monotonic()
+    try:
+        return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30, check=False)
+    finally:
+        if os.environ.get("MATHOT_TEST_TIMINGS") == "1":
+            print(f"{time.monotonic() - start:.3f} {label}", flush=True)
+
+
 def run_expect_ok(cmd: list[str], label: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30, check=False)
+    res = run_case(cmd, label, env)
     if res.returncode != 0:
         raise AssertionError(
             f"{label} beklenmeyen hata (rc={res.returncode})\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
@@ -86,7 +96,7 @@ def run_expect_ok(cmd: list[str], label: str, env: dict[str, str] | None = None)
 
 
 def run_expect_fail(cmd: list[str], label: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30, check=False)
+    res = run_case(cmd, label, env)
     combined = res.stdout + res.stderr
     if res.returncode == 0 or "Hata:" not in combined or "Traceback" in combined:
         raise AssertionError(
@@ -446,16 +456,18 @@ def build_elf_wrapper(dest: Path, driver_py: Path) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not cc:
         raise RuntimeError("ELF64 sarmalayıcı derlemek için C derleyicisi bulunamadı.")
+    # Yapay editör ve oyuncu yalnız standart kitaplık kullanır.
     src = (
         "#include <stdlib.h>\n"
         "#include <unistd.h>\n"
         "int main(int argc, char **argv) {\n"
-        "  char **nargv = calloc((size_t)argc + 3, sizeof(char *));\n"
+        "  char **nargv = calloc((size_t)argc + 4, sizeof(char *));\n"
         "  if (!nargv) return 127;\n"
         f'  nargv[0] = "{sys.executable}";\n'
-        f'  nargv[1] = "{driver_py}";\n'
-        "  for (int i = 0; i < argc; ++i) nargv[i + 2] = argv[i];\n"
-        "  nargv[argc + 2] = NULL;\n"
+        '  nargv[1] = "-S";\n'
+        f'  nargv[2] = "{driver_py}";\n'
+        "  for (int i = 0; i < argc; ++i) nargv[i + 3] = argv[i];\n"
+        "  nargv[argc + 3] = NULL;\n"
         f'  execv("{sys.executable}", nargv);\n'
         "  return 127;\n"
         "}\n"

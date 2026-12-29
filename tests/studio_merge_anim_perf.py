@@ -120,7 +120,8 @@ def load_module(name: str, path: Path):
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Modül yüklenemedi: {path}")
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    with mock.patch.object(sys, "path", [str(path.parent), *sys.path]):
+        spec.loader.exec_module(mod)
     return mod
 
 
@@ -162,10 +163,18 @@ def make_png(
     level: int = 1,
     bad_crc: bool = False,
     trunc: bool = False,
+    trailing_zlib: bool = False,
+    split_idat: bool = False,
 ) -> bytes:
     row = b"\x00" + bytes(rgba) * w
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
-    idat = png_chunk(b"IDAT", zlib.compress(row * h, level))
+    stream = zlib.compress(row * h, level)
+    if trailing_zlib:
+        idat = png_chunk(b"IDAT", stream + b"x")
+    elif split_idat:
+        idat = png_chunk(b"IDAT", stream[:3]) + png_chunk(b"tEXt", b"k\0v") + png_chunk(b"IDAT", stream[3:])
+    else:
+        idat = png_chunk(b"IDAT", stream)
     if bad_crc:
         idat = idat[:-1] + bytes([idat[-1] ^ 0xFF])
     data = PNG_SIG + png_chunk(b"IHDR", ihdr) + idat + png_chunk(b"IEND", b"")
@@ -234,6 +243,8 @@ def main() -> int:
                     w, h, (200, 30, 30, 255),
                     bad_crc=(mode == "bad_png_crc"),
                     trunc=(mode == "bad_png_trunc"),
+                    trailing_zlib=(mode == "bad_png_trailing_zlib"),
+                    split_idat=(mode == "bad_png_split_idat"),
                 )
             )
             after_png.write_bytes(make_png(w, h, (30, 200, 30, 255)))
@@ -443,6 +454,8 @@ def test_studyo_anim(tmp: Path, wrapper: Path) -> None:
         "bad_anim_frames",
         "bad_png_crc",
         "bad_png_trunc",
+        "bad_png_trailing_zlib",
+        "bad_png_split_idat",
         "same_pixels_recompressed",
         "reload_fail",
         "reload_bad_line",

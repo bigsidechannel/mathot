@@ -15,7 +15,8 @@ import tempfile
 import zipfile
 import zlib
 
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+from studio_png import read_png
+
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9._-]+)?$")
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 UINT_RE = re.compile(r"^[0-9]+$")
@@ -283,50 +284,7 @@ def _resolve_fixtures_dir(repo_root: Path, editor: Path) -> Path:
 
 def _validate_png_fixture(raw: Path | str, label: str) -> Path:
     path = _validate_regular_file(raw, label, require_nonempty=True)
-    data = path.read_bytes()
-    if len(data) <= 33 or not data.startswith(PNG_SIGNATURE):
-        raise ValueError(f"{label} geçerli PNG imzasına sahip değil: {path}")
-    offset = 8
-    ihdr_seen = iend_seen = False
-    idat_parts: list[bytes] = []
-    while offset + 12 <= len(data):
-        (length,) = struct.unpack_from(">I", data, offset)
-        ctype = data[offset + 4 : offset + 8]
-        p_start = offset + 8
-        p_end = p_start + length
-        crc_end = p_end + 4
-        if crc_end > len(data):
-            raise ValueError(f"{label} PNG parçası kesik: {path}")
-        payload = data[p_start:p_end]
-        (crc_got,) = struct.unpack_from(">I", data, p_end)
-        if crc_got != (zlib.crc32(ctype + payload) & 0xFFFFFFFF):
-            raise ValueError(f"{label} PNG CRC32 uyuşmuyor: {path}")
-        if not ihdr_seen:
-            if ctype != b"IHDR" or length != 13:
-                raise ValueError(f"{label} PNG IHDR geçersiz: {path}")
-            w, h, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", payload)
-            if w <= 0 or h <= 0 or bit_depth == 0 or comp != 0 or filt != 0 or interlace not in (0, 1):
-                raise ValueError(f"{label} PNG IHDR alanları geçersiz: {path}")
-            if color_type not in (0, 2, 3, 4, 6):
-                raise ValueError(f"{label} PNG renk türü geçersiz: {path}")
-            ihdr_seen = True
-        elif ctype == b"IDAT" and length > 0:
-            idat_parts.append(payload)
-        elif ctype == b"IEND":
-            if length != 0:
-                raise ValueError(f"{label} PNG IEND geçersiz: {path}")
-            offset = crc_end
-            iend_seen = True
-            break
-        offset = crc_end
-    if not ihdr_seen or not iend_seen or offset != len(data) or not idat_parts:
-        raise ValueError(f"{label} PNG yapısı eksik veya fazladan veri içeriyor: {path}")
-    try:
-        raw_pixels = zlib.decompress(b"".join(idat_parts))
-    except zlib.error as exc:
-        raise ValueError(f"{label} PNG IDAT açılamadı: {path}") from exc
-    if not raw_pixels:
-        raise ValueError(f"{label} PNG piksel verisi boş: {path}")
+    read_png(path.read_bytes(), path, rgb8=False, allow_interlace=True)
     return path
 
 

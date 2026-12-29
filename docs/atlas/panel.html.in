@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mathot • Progress Atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09121f;color:#edf4ff;font:15px/1.5 system-ui,sans-serif;--mint:#44db9d;--dim:#adbed4;--line:#253750}main{max-width:1220px;margin:auto;padding:32px 4% 60px}
+header,.row,nav,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px;color:var(--mint);letter-spacing:.22em;font-weight:800}
+.logo{width:13px;height:13px;background:var(--mint);box-shadow:16px 0 #327c76,0 16px #327c76,16px 16px var(--mint);margin:0 26px 16px 0}
+small,.muted,time,p{color:var(--dim)}h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.05em;line-height:1.2;margin:24px 0 8px}
+h2{font-size:21px}h3{font-size:16px}b,output{font-variant-numeric:tabular-nums}a{color:var(--mint)}
+.top,.grid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}.top{grid-template-columns:1.3fr 1fr 1.7fr;margin:28px 0 24px}
+article,aside{padding:18px;background:#122035;border:1px solid var(--line);border-radius:15px;min-width:0}
+.big{display:block;font-size:34px;line-height:1.4;color:var(--mint);letter-spacing:-.04em}
+.bar{height:6px;background:#334155;border-radius:6px;overflow:hidden;margin-top:13px}.bar div{height:100%;background:var(--mint)}
+#history{display:flex;align-items:end;gap:5px;height:84px;margin-top:6px}
+#history div{flex:1;background:#319a7d;border-radius:4px 4px 0 0;position:relative;min-width:0}
+#history div:last-child{background:var(--mint)}#history span{position:absolute;bottom:100%;font-size:12px}
+button,select,input{font:inherit;background:#101e30;color:inherit;border:1px solid #344961;border-radius:9px;padding:8px 12px;min-width:0}
+button,select{cursor:pointer}button:hover,:focus-visible{outline:2px solid #fff;outline-offset:2px}button[aria-pressed=true]{color:#09201b;background:var(--mint);border-color:var(--mint);font-weight:700}
+nav,.actions{justify-content:start;gap:8px}nav{border-bottom:1px solid var(--line);padding-bottom:18px}.actions{margin:16px 0}.actions input{flex:1;min-width:145px}
+#legend{display:flex;gap:9px 18px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin:16px 0}
+i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#map{margin:16px 0}.tiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.tile{width:30px;height:30px;padding:0;border-radius:6px;border:1px solid #ffffff28;color:#081521;font-weight:800;font-size:13px}.tile[aria-current=true]{outline:2px solid white;outline-offset:2px}
+aside{border-left:4px solid var(--mint);overflow-wrap:anywhere;margin:14px 0}aside p,aside h2{margin:6px 0}
+details{margin:12px 0}summary{cursor:pointer;color:var(--mint)}#list button{display:block;width:100%;text-align:left;margin:7px 0}
+#tip{position:fixed;pointer-events:none;padding:10px 14px;border-radius:8px;background:#edf4ff;color:#112035;max-width:min(340px,90vw);box-shadow:0 8px 24px #0006;font-size:14px;z-index:2}
+footer{border-top:1px solid var(--line);padding-top:20px;margin-top:22px;font-size:14px} [hidden]{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}.top{grid-template-columns:1fr 1fr}.top article:last-child{grid-column:1/-1}}
+@media(max-width:590px){.grid{grid-template-columns:1fr}main{padding:22px 14px}article,aside{padding:13px}.big{font-size:27px}.actions>*{width:100%}button{font-size:14px}.tile{width:34px;height:34px}}
+</style>
+<main>
+<header><div class="brand"><span class="logo"></span>MATHOT / VULKAN 1.3 + C23</div><time id="stamp"></time></header>
+<h1>2D motor hedefleri</h1>
+<p>13 ürün alanında kayıtlı kabul ölçütleri. Her kare bir ölçütü gösterir.</p>
+<section class="top">
+<article><small>Tamamlandı olarak kaydedilenler</small><b class="big" id="ratio"></b><span id="totals"></span><div class="bar"><div id="fill"></div></div></article>
+<article><small>Son 7 gün</small><b class="big" id="gain"></b><span id="period"></span></article>
+<article><div class="row"><small>Birikimli kapanışlar</small><small id="range"></small></div><div id="history"></div></article>
+</section>
+<nav><button id="product" aria-pressed="true">Ürün haritası</button><button id="work" aria-pressed="false">Geliştirme paketleri</button><button id="recent" aria-pressed="false">Son 7 gün</button></nav>
+<div class="actions"><input id="query" type="search" placeholder="Ölçüt, alan veya kayıt ara" aria-label="Ara"><select id="state" aria-label="Durum"><option value="">Tüm durumlar</option></select><select id="area" aria-label="Alan"></select><button id="clear">Temizle</button></div>
+<div id="legend"></div>
+<div class="row"><b id="matches" aria-live="polite"></b><small>İncelemek için kareye dokun veya klavyeyle seç.</small></div>
+<aside id="detail" aria-live="polite"></aside>
+<section class="grid" id="map"></section>
+<details><summary>Eşleşenleri listele</summary><div id="list"></div></details>
+<footer><p>Oran, kayıtlı ölçütlerin ne kadarının tamamlandı olarak kaydedildiğini gösterir. Motorun genel tamamlanma oranı değildir. Paketler ayrıca sayılır. Eksik kanıt, özelliğin bulunmadığı anlamına gelmez.</p>
+<p>Kapanışlar, bu katalogdaki GitHub işlerinin kapanış ve paketlerin kayıt tarihlerine dayanır. Üstteki sayılar rapor gününe göre sabittir. Yerel paketler GitHub’da henüz görünmeyebilir.</p></footer>
+</main><div id="tip" hidden></div>
+<script>
+const data=@DATA@;
+const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+const [total,done,weekly,events]=data.stats, fmt=s=>s.split('-').reverse().join('.'), start=new Date(Date.parse(data.end)-6*86400000).toISOString().slice(0,10);
+$('stamp').textContent=fmt(data.end)+' • Rapor tarihi';
+$('ratio').textContent='%'+(100*done/total).toFixed(1).replace('.',',');
+$('fill').style.width=100*done/total+'%';
+$('totals').textContent=done+' / '+total+' ölçüt';
+$('gain').textContent='+'+weekly;
+$('period').textContent=fmt(start).slice(0,5)+' – '+fmt(data.end).slice(0,5);
+let sum=0;
+for(const [day,n] of events){
+ sum+=n;const bar=el('div');bar.style.height=65*sum/done+'px';bar.title=fmt(day)+' • +'+n+' / '+sum;bar.setAttribute('role','img');bar.setAttribute('aria-label',bar.title);
+ if(events.length<12||sum===done)bar.append(el('span',sum));$('history').append(bar)
+}
+$('range').textContent=events.length?fmt(events[0][0]).slice(0,5)+' – '+fmt(events.at(-1)[0]).slice(0,5):'';
+const symbols={done:'✓',ready:'◷',active:'↗',planned:'○',human:'◆',blocked:'!',unknown:'?'};
+for(const [id,[label,color]] of Object.entries(data.states)){
+ $('state').add(new Option(label,id));const key=el('span'),swatch=el('i');swatch.style.background=color;key.append(swatch,label);$('legend').append(key)
+}
+let mode='product',groups=data.groups;
+const lower=s=>s.toLocaleLowerCase('tr-TR');
+function select(t,area,btn){
+ const detail=$('detail'),[label,color]=data.states[t.state];
+ document.querySelectorAll('[aria-current]').forEach(n=>n.removeAttribute('aria-current'));btn.setAttribute('aria-current','true');
+ detail.style.borderColor=color;const a=el('a',t.ref+' ↗');a.href=t.url;a.target='_blank';a.rel='noopener noreferrer';
+ detail.replaceChildren(el('small',area+'  /  '+t.id+'  •  '+label+(t.date&&t.date!=='-'?'  •  '+fmt(t.date):'')),el('h2',t.name));
+ if(t.note!==t.name)detail.append(el('p',t.note));detail.append(a)
+}
+function render(){
+ const q=lower($('query').value.trim()),state=$('state').value,area=$('area').value,map=$('map'),list=$('list'),tip=$('tip');
+ map.replaceChildren();list.replaceChildren();tip.hidden=true;let count=0,first;
+ for(const g of groups){
+  if(area&&area!==g.area)continue;
+  const items=g.items.filter(t=>(mode!=='recent'||t.date>=start)&&(!state||state===t.state)&&lower([t.name,t.id,t.ref,g.area].join(' ')).includes(q));
+  if(!items.length)continue;
+  const box=el('article'),head=el('div',null,'row'),tiles=el('div',null,'tiles');
+  head.append(el('h3',g.area),el('small',items.filter(t=>t.state==='done').length+' / '+items.length+' doğrulandı'));
+  for(const t of items){
+   const [label,color]=data.states[t.state],title=t.id+' · '+t.name+' · '+label,btn=el('button',symbols[t.state],'tile');
+   btn.style.background=color;if(['unknown','planned'].includes(t.state))btn.style.color='white';
+   btn.setAttribute('aria-label',title);
+   btn.onclick=()=>select(t,g.area,btn);
+   btn.onmouseenter=()=>{tip.textContent=title+(t.note!==t.name?' • '+t.note:'');tip.hidden=false;const r=btn.getBoundingClientRect();tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-8,r.left))+'px';tip.style.top=Math.max(6,r.top-tip.offsetHeight-8)+'px'};
+   btn.onmouseleave=()=>tip.hidden=true;btn.onfocus=btn.onclick;
+   const line=el('button',title);line.onclick=()=>{btn.focus();$('detail').scrollIntoView({block:'center'})};
+   tiles.append(btn);list.append(line);count++;if(!first)first=btn
+  }
+  box.append(head,tiles);map.append(box)
+ }
+ $('detail').hidden=!count;$('matches').textContent=count?count+(mode==='work'?' paket':' ölçüt')+' gösteriliyor':'Eşleşme yok. Filtreleri temizleyin.';
+ if(first)first.click()
+}
+function change(next){
+ mode=next;for(const id of ['product','work','recent'])$(id).setAttribute('aria-pressed',String(mode===id));
+ groups=data.groups;
+ if(mode==='work'){
+  const waves=new Map();
+  for(const p of data.packs){const k=p.id.split('.')[0];if(!waves.has(k))waves.set(k,[]);waves.get(k).push(p)}
+  groups=Array.from(waves,([k,items])=>({area:'Dalga '+k.slice(1),items}))
+ }
+ $('area').replaceChildren(new Option(mode==='work'?'Tüm dalgalar':'Tüm alanlar',''));for(const g of groups)$('area').add(new Option(g.area,g.area));
+ $('query').value='';$('state').value='';render()
+}
+for(const id of ['product','work','recent'])$(id).onclick=()=>change(id);
+$('clear').onclick=()=>change(mode);$('query').oninput=render;$('state').onchange=render;$('area').onchange=render;change(mode)
+</script>
+</html>

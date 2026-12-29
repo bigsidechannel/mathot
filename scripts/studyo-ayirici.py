@@ -15,9 +15,9 @@ import stat
 import struct
 import subprocess
 import tempfile
-import zlib
 
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+from studio_png import pixel_rows, read_png, read_rgb_rows
+
 HEX16_BYTES = frozenset(b"0123456789abcdefABCDEF")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 WIN_RESERVED = frozenset(
@@ -40,14 +40,6 @@ PROTECTED_REPO_SUBDIRS = (
 )
 SHOT_CLEAN_EXTS = (".png",)
 EXPECTED_SHOT_NAMES = ("layout-drawer-1360x824.png", "layout-drawer-960x660.png")
-PNG_COLOR_TYPES = {
-    0: (1, frozenset((1, 2, 4, 8, 16))),
-    2: (3, frozenset((8, 16))),
-    3: (1, frozenset((1, 2, 4, 8))),
-    4: (2, frozenset((8, 16))),
-    6: (4, frozenset((8, 16))),
-}
-
 
 class _ErrorParser(argparse.ArgumentParser):
     def error(self, message: str):
@@ -314,130 +306,19 @@ def _resolve_fixtures_dir(repo_root: Path, editor: Path) -> Path:
     raise ValueError(f"fixtures dizini bulunamadı: {candidates[0]}")
 
 
-def _paeth(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa = abs(p - a)
-    pb = abs(p - b)
-    pc = abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
-
-
 def _read_png_validated(
     path: Path, label: str, *, require_rgb_8bit: bool = True
 ) -> tuple[int, int, bytes, str]:
     resolved = _validate_regular_file(path, label, require_nonempty=True)
     data = resolved.read_bytes()
-    if len(data) < 33 or not data.startswith(PNG_MAGIC):
-        raise ValueError(f"Geçersiz PNG dosyası ({label}): {resolved}")
-    offset = 8
-    ihdr_seen = iend_seen = False
-    width = height = bit_depth = color_type = interlace = 0
-    plte_data: bytes | None = None
-    idat_parts: list[bytes] = []
-    while offset + 12 <= len(data):
-        (length,) = struct.unpack_from(">I", data, offset)
-        ctype = data[offset + 4 : offset + 8]
-        p_start = offset + 8
-        p_end = p_start + length
-        crc_end = p_end + 4
-        if crc_end > len(data):
-            raise ValueError(f"PNG parçası kesik ({label}): {resolved}")
-        payload = data[p_start:p_end]
-        (crc_got,) = struct.unpack_from(">I", data, p_end)
-        if crc_got != (zlib.crc32(ctype + payload) & 0xFFFFFFFF):
-            raise ValueError(f"PNG CRC32 uyuşmuyor ({label}): {resolved}")
-        if not ihdr_seen:
-            if ctype != b"IHDR" or length != 13:
-                raise ValueError(f"PNG IHDR geçersiz ({label}): {resolved}")
-            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(
-                ">IIBBBBB", payload
-            )
-            spec = PNG_COLOR_TYPES.get(color_type)
-            if (
-                width <= 0
-                or height <= 0
-                or spec is None
-                or bit_depth not in spec[1]
-                or comp != 0
-                or filt != 0
-                or interlace != 0
-            ):
-                raise ValueError(
-                    f"Desteklenmeyen PNG biçimi ({label}): {width}x{height} "
-                    f"depth={bit_depth} color={color_type} comp={comp} filt={filt} interlace={interlace}"
-                )
-            if require_rgb_8bit and (bit_depth != 8 or color_type not in (2, 6)):
-                raise ValueError(
-                    f"Ekran görüntüsü 8-bit RGB/RGBA olmalı ({label}): "
-                    f"depth={bit_depth} color={color_type}"
-                )
-            ihdr_seen = True
-        elif ctype == b"PLTE":
-            if length == 0 or length % 3 != 0 or length > 768:
-                raise ValueError(f"PNG PLTE geçersiz ({label}): {resolved}")
-            plte_data = payload
-        elif ctype == b"IDAT" and length > 0:
-            idat_parts.append(payload)
-        elif ctype == b"IEND":
-            if length != 0:
-                raise ValueError(f"PNG IEND geçersiz ({label}): {resolved}")
-            offset = crc_end
-            iend_seen = True
-            break
-        offset = crc_end
-    if not ihdr_seen or not iend_seen or offset != len(data) or not idat_parts:
-        raise ValueError(f"PNG yapısı eksik veya fazladan veri içeriyor ({label}): {resolved}")
-    if color_type == 3 and plte_data is None:
-        raise ValueError(f"İndeksli PNG için PLTE eksik ({label}): {resolved}")
-    channels = PNG_COLOR_TYPES[color_type][0]
-    bits_per_px = channels * bit_depth
-    stride = (width * bits_per_px + 7) // 8
-    bpp = max(1, bits_per_px // 8)
-    try:
-        raw = zlib.decompress(b"".join(idat_parts))
-    except zlib.error as exc:
-        raise ValueError(f"PNG IDAT açılamadı ({label}): {resolved}") from exc
-    expected_len = height * (1 + stride)
-    if len(raw) != expected_len:
-        raise ValueError(
-            f"PNG piksel verisi uzunluğu tutarsız ({label}): {len(raw)} != {expected_len}"
-        )
-    prev = bytearray(stride)
-    cur = bytearray(stride)
+    if require_rgb_8bit:
+        width, height, rows = read_rgb_rows(data, resolved)
+    else:
+        width, height, bits, raw = read_png(data, resolved, rgb8=False)
+        rows = pixel_rows(width, height, bits, raw)
     px_hasher = hashlib.sha256()
-    off = 0
-    for _ in range(height):
-        flt = raw[off]
-        off += 1
-        line = raw[off : off + stride]
-        off += stride
-        if flt == 0:
-            cur[:] = line
-        elif flt == 1:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + left) & 0xFF
-        elif flt == 2:
-            for i in range(stride):
-                cur[i] = (line[i] + prev[i]) & 0xFF
-        elif flt == 3:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
-        elif flt == 4:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                up = prev[i]
-                ul = prev[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + _paeth(left, up, ul)) & 0xFF
-        else:
-            raise ValueError(f"Bilinmeyen PNG filtresi ({flt}, {label}): {resolved}")
-        px_hasher.update(cur)
-        prev, cur = cur, prev
+    for row in rows:
+        px_hasher.update(row)
     return width, height, data, px_hasher.hexdigest()
 
 

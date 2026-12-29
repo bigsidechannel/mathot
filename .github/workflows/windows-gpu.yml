@@ -33,6 +33,7 @@ jobs:
             zf.write('scripts/studyo-performans.py', 'scripts/studyo-performans.py')
             zf.write('scripts/varlik-denetle.py', 'scripts/varlik-denetle.py')
             zf.write('scripts/studyo-varlik-denetimi.py', 'scripts/studyo-varlik-denetimi.py')
+            zf.write('scripts/studio_png.py', 'scripts/studio_png.py')
             zf.write('scripts/studyo-guncelleme.py', 'scripts/studyo-guncelleme.py')
             zf.write('scripts/studyo-windows.cmd', 'studyo-windows.cmd')
             zf.writestr('COMMIT', os.environ['GITHUB_SHA'] + chr(10))

@@ -1,8 +1,225 @@
 #include <math.h>
 #include <mathot/mathot.h>
+#include "check.h"
 #include <stdio.h>
 
 static int near_f(float a, float b) { return fabsf(a - b) < 1e-3F; }
+
+typedef struct {
+  uint64_t step;
+  size_t zone_id;
+  MtTriggerState state;
+} TriggerLogEntry;
+
+enum {
+  TRIG_LOG_CAP = 32,
+  TRIG_ZONE_COUNT = 3,
+};
+
+typedef struct {
+  TriggerLogEntry entries[TRIG_LOG_CAP];
+  size_t count;
+  size_t stay_counts[TRIG_ZONE_COUNT];
+} TriggerLog;
+
+static MtAabb2 body_bounds(const MtBody2 *body) {
+  return (MtAabb2){
+      .min = {body->position.x - body->half_extents.x,
+              body->position.y - body->half_extents.y},
+      .max = {body->position.x + body->half_extents.x,
+              body->position.y + body->half_extents.y},
+  };
+}
+
+static void record_trigger_sweep(const uint64_t *deltas, size_t delta_count,
+                                 TriggerLog *out_log) {
+  const uint64_t fixed_ns = 10000000ULL;
+  const uint64_t leg_steps = 120ULL;
+  const uint64_t total_ns = leg_steps * 2ULL * fixed_ns;
+  const MtLayerFilter player = {.layer = 1U << 0U, .mask = 1U << 2U};
+  const MtLayerFilter sensor_player = {.layer = 1U << 2U, .mask = 1U << 0U};
+  const MtLayerFilter sensor_ghost = {.layer = 1U << 2U, .mask = 1U << 3U};
+
+  MtTriggerZone2 zones[TRIG_ZONE_COUNT];
+  CHECK(mt_trigger2_init((MtAabb2){{2.0F, 0.0F}, {6.0F, 4.0F}}, sensor_player,
+                         &zones[0]) == MT_SUCCESS);
+  CHECK(mt_trigger2_init((MtAabb2){{5.0F, 0.0F}, {9.0F, 4.0F}}, sensor_player,
+                         &zones[1]) == MT_SUCCESS);
+  CHECK(mt_trigger2_init((MtAabb2){{3.0F, 0.0F}, {7.0F, 4.0F}}, sensor_ghost,
+                         &zones[2]) == MT_SUCCESS);
+
+  MtStepper2 stepper = {0};
+  CHECK(mt_stepper2_init(fixed_ns, &stepper) == MT_SUCCESS);
+  MtBody2 body = {
+      .position = {0.0F, 2.0F},
+      .velocity = {10.0F, 0.0F},
+      .acceleration = {0.0F, 0.0F},
+      .half_extents = {0.4F, 0.4F},
+  };
+
+  *out_log = (TriggerLog){0};
+  uint64_t elapsed_ns = 0;
+  uint64_t pending_ns = 0;
+  size_t sched_idx = 0;
+  while (elapsed_ns < total_ns) {
+    const uint64_t rem = total_ns - elapsed_ns;
+    const uint64_t sched_dt = deltas[sched_idx % delta_count];
+    ++sched_idx;
+    const uint64_t dt = rem < sched_dt ? rem : sched_dt;
+    elapsed_ns += dt;
+    pending_ns += dt;
+    while (pending_ns >= fixed_ns) {
+      pending_ns -= fixed_ns;
+      if (stepper.step_count == leg_steps) {
+        body.velocity.x = -10.0F;
+      }
+      size_t ran = 0;
+      CHECK(mt_body2_advance(&stepper, fixed_ns, &body, NULL, 0, &ran, NULL) ==
+            MT_SUCCESS);
+      CHECK(ran == 1);
+      const MtTriggerProbe2 probe = {
+          .actor_bounds = body_bounds(&body),
+          .actor_filter = player,
+      };
+      for (size_t z = 0; z < TRIG_ZONE_COUNT; ++z) {
+        MtTriggerState st = MT_TRIGGER_NONE;
+        CHECK(mt_trigger2_update(&zones[z], probe, &st) == MT_SUCCESS);
+        if (st == MT_TRIGGER_ENTER || st == MT_TRIGGER_EXIT) {
+          CHECK(out_log->count < TRIG_LOG_CAP);
+          out_log->entries[out_log->count++] = (TriggerLogEntry){
+              .step = stepper.step_count,
+              .zone_id = z,
+              .state = st,
+          };
+        } else if (st == MT_TRIGGER_STAY) {
+          ++out_log->stay_counts[z];
+        }
+      }
+    }
+  }
+  CHECK(stepper.step_count == leg_steps * 2ULL);
+  CHECK(pending_ns == 0);
+}
+
+static void check_trigger_ordered_sequence(void) {
+  static const uint64_t fixed_10ms[] = {10000000ULL};
+  TriggerLog log = {0};
+  record_trigger_sweep(fixed_10ms, 1, &log);
+
+  const size_t expected_zones[8] = {0, 1, 0, 1, 1, 0, 1, 0};
+  const MtTriggerState expected_states[8] = {
+      MT_TRIGGER_ENTER, MT_TRIGGER_ENTER, MT_TRIGGER_EXIT, MT_TRIGGER_EXIT,
+      MT_TRIGGER_ENTER, MT_TRIGGER_ENTER, MT_TRIGGER_EXIT, MT_TRIGGER_EXIT,
+  };
+  CHECK(log.count == 8);
+  for (size_t i = 0; i < 8; ++i) {
+    CHECK(log.entries[i].zone_id == expected_zones[i]);
+    CHECK(log.entries[i].state == expected_states[i]);
+    if (i > 0) {
+      CHECK(log.entries[i].step > log.entries[i - 1].step);
+    }
+  }
+  CHECK(log.stay_counts[0] > 0 && log.stay_counts[1] > 0);
+  CHECK(log.stay_counts[2] == 0);
+
+  /* Sınır teması giriş sayılır; 0.01 uzaklaşmak çıkış üretir. */
+  const MtLayerFilter player = {.layer = 1U << 0U, .mask = 1U << 2U};
+  const MtLayerFilter ghost = {.layer = 1U << 3U, .mask = 1U << 2U};
+  const MtLayerFilter sensor = {.layer = 1U << 2U, .mask = 1U << 0U};
+  MtTriggerZone2 zone = {0};
+  MtTriggerState st = MT_TRIGGER_NONE;
+  CHECK(mt_trigger2_init((MtAabb2){{2.0F, 0.0F}, {6.0F, 4.0F}}, sensor,
+                         &zone) == MT_SUCCESS);
+  CHECK(mt_trigger2_update(
+            &zone,
+            (MtTriggerProbe2){.actor_bounds = {{1.0F, 1.0F}, {2.0F, 2.0F}},
+                              .actor_filter = player},
+            &st) == MT_SUCCESS);
+  CHECK(st == MT_TRIGGER_ENTER && zone.inside);
+  CHECK(mt_trigger2_update(
+            &zone,
+            (MtTriggerProbe2){.actor_bounds = {{1.0F, 1.0F}, {1.99F, 2.0F}},
+                              .actor_filter = player},
+            &st) == MT_SUCCESS);
+  CHECK(st == MT_TRIGGER_EXIT && !zone.inside);
+
+  /* İçerideyken katman değişirse anında EXIT, geri dönünce ENTER üretir. */
+  const MtTriggerProbe2 inside_player = {
+      .actor_bounds = {{3.0F, 1.0F}, {4.0F, 2.0F}}, .actor_filter = player};
+  const MtTriggerProbe2 inside_ghost = {
+      .actor_bounds = {{3.0F, 1.0F}, {4.0F, 2.0F}}, .actor_filter = ghost};
+  CHECK(mt_trigger2_update(&zone, inside_player, &st) == MT_SUCCESS &&
+        st == MT_TRIGGER_ENTER);
+  CHECK(mt_trigger2_update(&zone, inside_player, &st) == MT_SUCCESS &&
+        st == MT_TRIGGER_STAY);
+  CHECK(mt_trigger2_update(&zone, inside_ghost, &st) == MT_SUCCESS &&
+        st == MT_TRIGGER_EXIT);
+  CHECK(mt_trigger2_update(&zone, inside_ghost, &st) == MT_SUCCESS &&
+        st == MT_TRIGGER_NONE);
+  CHECK(mt_trigger2_update(&zone, inside_player, &st) == MT_SUCCESS &&
+        st == MT_TRIGGER_ENTER);
+}
+
+static void check_trigger_sequence_three_framerates(void) {
+  static const uint64_t hz30[] = {33333333ULL, 33333333ULL, 33333334ULL};
+  static const uint64_t hz60[] = {16666666ULL, 16666667ULL, 16666667ULL};
+  static const uint64_t hz120[] = {8333333ULL, 8333333ULL, 8333334ULL};
+
+  TriggerLog logs[3];
+  record_trigger_sweep(hz30, 3, &logs[0]);
+  record_trigger_sweep(hz60, 3, &logs[1]);
+  record_trigger_sweep(hz120, 3, &logs[2]);
+
+  for (size_t k = 1; k < 3; ++k) {
+    CHECK(logs[k].count == logs[0].count);
+    for (size_t i = 0; i < logs[0].count; ++i) {
+      CHECK(logs[k].entries[i].step == logs[0].entries[i].step);
+      CHECK(logs[k].entries[i].zone_id == logs[0].entries[i].zone_id);
+      CHECK(logs[k].entries[i].state == logs[0].entries[i].state);
+    }
+    for (size_t z = 0; z < TRIG_ZONE_COUNT; ++z) {
+      CHECK(logs[k].stay_counts[z] == logs[0].stay_counts[z]);
+    }
+  }
+}
+
+static void check_trigger_invalid_inputs(void) {
+  const MtLayerFilter sensor = {.layer = 1U << 2U, .mask = 1U << 0U};
+  const MtLayerFilter player = {.layer = 1U << 0U, .mask = 1U << 2U};
+  MtTriggerZone2 zone = {0};
+  CHECK(mt_trigger2_init((MtAabb2){{0.0F, 0.0F}, {4.0F, 4.0F}}, sensor, NULL) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  zone.inside = true;
+  CHECK(mt_trigger2_init((MtAabb2){{4.0F, 0.0F}, {0.0F, 4.0F}}, sensor,
+                         &zone) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(zone.inside);
+  CHECK(mt_trigger2_init((MtAabb2){{NAN, 0.0F}, {4.0F, 4.0F}}, sensor, &zone) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(zone.inside);
+
+  CHECK(mt_trigger2_init((MtAabb2){{0.0F, 0.0F}, {4.0F, 4.0F}}, sensor,
+                         &zone) == MT_SUCCESS);
+  zone.inside = true;
+  MtTriggerState st = MT_TRIGGER_STAY;
+  const MtTriggerProbe2 valid_probe = {
+      .actor_bounds = {{1.0F, 1.0F}, {2.0F, 2.0F}}, .actor_filter = player};
+  CHECK(mt_trigger2_update(NULL, valid_probe, &st) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_trigger2_update(&zone, valid_probe, NULL) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_trigger2_update(
+            &zone,
+            (MtTriggerProbe2){.actor_bounds = {{3.0F, 1.0F}, {2.0F, 2.0F}},
+                              .actor_filter = player},
+            &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_TRIGGER_STAY && zone.inside);
+  CHECK(mt_trigger2_update(
+            &zone,
+            (MtTriggerProbe2){.actor_bounds = {{1.0F, NAN}, {2.0F, 2.0F}},
+                              .actor_filter = player},
+            &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_TRIGGER_STAY && zone.inside);
+}
 
 int main(void) {
   /* Katman / maske filtreleme */
@@ -86,5 +303,8 @@ int main(void) {
       !hit.hit || !near_f(hit.depth, 0.5F)) {
     return 12;
   }
+  check_trigger_ordered_sequence();
+  check_trigger_sequence_three_framerates();
+  check_trigger_invalid_inputs();
   return 0;
 }

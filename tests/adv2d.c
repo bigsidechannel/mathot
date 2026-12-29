@@ -92,8 +92,151 @@ static void check_raycast_obb_astar_bt(void) {
   CHECK(mt_bt_selector(sel_ok, 2) == MT_BT_SUCCESS);
 }
 
+static void check_raycast_layer_filter(void) {
+  const uint32_t layer_player_ray = 1U << 0U;
+  const uint32_t layer_solid = 1U << 1U;
+  const uint32_t layer_enemy = 1U << 2U;
+  const uint32_t layer_ghost = 1U << 3U;
+
+  const MtRay2 ray = {
+      .origin = {-5.0f, 1.0f}, .direction = {1.0f, 0.0f}, .max_dist = 30.0f};
+  const MtRayTarget2 targets[] = {
+      {.bounds = {.min = {0.0f, 0.0f}, .max = {2.0f, 4.0f}},
+       .filter = {.layer = layer_ghost, .mask = layer_ghost},
+       .id = 101U},
+      {.bounds = {.min = {4.0f, 0.0f}, .max = {6.0f, 4.0f}},
+       .filter = {.layer = layer_enemy, .mask = layer_solid},
+       .id = 102U},
+      {.bounds = {.min = {12.0f, 0.0f}, .max = {15.0f, 4.0f}},
+       .filter = {.layer = layer_solid, .mask = layer_player_ray},
+       .id = 103U},
+      {.bounds = {.min = {8.0f, 0.0f}, .max = {10.0f, 4.0f}},
+       .filter = {.layer = layer_enemy, .mask = layer_player_ray},
+       .id = 104U},
+  };
+  const size_t target_count = sizeof(targets) / sizeof(targets[0]);
+
+  /* Daha yakın ghost ve tek yönlü eşleşmeyen enemy atlanır, en yakın
+   * eşleşen hedef (id=104) döner. */
+  MtRayLayerHit2 hit = {0};
+  const MtLayerFilter ray_both = {.layer = layer_player_ray,
+                                  .mask = layer_enemy | layer_solid};
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_both, targets, target_count, &hit) ==
+        MT_SUCCESS);
+  CHECK(hit.hit.hit && hit.index == 3 && hit.id == 104U);
+  CHECK(fabsf(hit.hit.distance - 13.0f) < 1e-4f);
+  CHECK(fabsf(hit.hit.point.x - 8.0f) < 1e-4f &&
+        fabsf(hit.hit.point.y - 1.0f) < 1e-4f);
+  CHECK(fabsf(hit.hit.normal.x + 1.0f) < 1e-4f &&
+        fabsf(hit.hit.normal.y) < 1e-4f);
+
+  /* Aynı hedef dizisinde maske değişince ilgili katman seçilir. */
+  const MtLayerFilter ray_solid = {.layer = layer_player_ray,
+                                   .mask = layer_solid};
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_solid, targets, target_count,
+                                  &hit) == MT_SUCCESS);
+  CHECK(hit.hit.hit && hit.index == 2 && hit.id == 103U);
+  CHECK(fabsf(hit.hit.distance - 17.0f) < 1e-4f);
+
+  const MtLayerFilter ray_ghost = {.layer = layer_ghost, .mask = layer_ghost};
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_ghost, targets, target_count,
+                                  &hit) == MT_SUCCESS);
+  CHECK(hit.hit.hit && hit.index == 0 && hit.id == 101U);
+  CHECK(fabsf(hit.hit.distance - 5.0f) < 1e-4f);
+
+  /* Eşleşme yok, menzil dışı ve boş hedef dizisi temiz sıfır sonuç döndürür. */
+  hit = (MtRayLayerHit2){.hit = {.hit = true, .distance = 7.0f},
+                         .index = 9,
+                         .id = 999U};
+  const MtLayerFilter ray_none = {.layer = layer_player_ray,
+                                  .mask = 1U << 4U};
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_none, targets, target_count, &hit) ==
+        MT_SUCCESS);
+  CHECK(!hit.hit.hit && hit.hit.distance == 0.0f && hit.index == 0 &&
+        hit.id == 0U);
+
+  const MtRay2 short_ray = {
+      .origin = {-5.0f, 1.0f}, .direction = {1.0f, 0.0f}, .max_dist = 10.0f};
+  CHECK(mt_raycast_aabb2_filtered(short_ray, ray_both, targets, target_count,
+                                  &hit) == MT_SUCCESS);
+  CHECK(!hit.hit.hit && hit.index == 0 && hit.id == 0U);
+
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_both, NULL, 0, &hit) == MT_SUCCESS);
+  CHECK(!hit.hit.hit && hit.index == 0 && hit.id == 0U);
+
+  /* Eşit uzaklıkta en düşük dizi dizini deterministik olarak seçilir. */
+  const MtRayTarget2 tied[] = {
+      {.bounds = {.min = {8.0f, 0.0f}, .max = {10.0f, 4.0f}},
+       .filter = {.layer = layer_solid, .mask = layer_player_ray},
+       .id = 201U},
+      {.bounds = {.min = {8.0f, 0.0f}, .max = {10.0f, 4.0f}},
+       .filter = {.layer = layer_enemy, .mask = layer_player_ray},
+       .id = 202U},
+  };
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_both, tied, 2, &hit) == MT_SUCCESS);
+  CHECK(hit.hit.hit && hit.index == 0 && hit.id == 201U);
+
+  /* Başlangıç noktası eşleşmeyen kutu içindeyse atlanır, eşleşen kutu içindeyse
+   * distance == 0 döner. */
+  const MtRay2 inside_ghost = {
+      .origin = {1.0f, 1.0f}, .direction = {1.0f, 0.0f}, .max_dist = 20.0f};
+  CHECK(mt_raycast_aabb2_filtered(inside_ghost, ray_both, targets, target_count,
+                                  &hit) == MT_SUCCESS);
+  CHECK(hit.hit.hit && hit.index == 3 && hit.id == 104U);
+  CHECK(fabsf(hit.hit.distance - 7.0f) < 1e-4f);
+
+  const MtRay2 inside_enemy = {
+      .origin = {9.0f, 1.0f}, .direction = {1.0f, 0.0f}, .max_dist = 20.0f};
+  CHECK(mt_raycast_aabb2_filtered(inside_enemy, ray_both, targets, target_count,
+                                  &hit) == MT_SUCCESS);
+  CHECK(hit.hit.hit && hit.index == 3 && hit.id == 104U);
+  CHECK(hit.hit.distance == 0.0f);
+
+  /* Hata yolları çıktı belleğini (sentinel) değiştirmeden reddedilir. */
+  MtRayLayerHit2 sentinel = {.hit = {.hit = true, .distance = 42.0f},
+                             .index = 7,
+                             .id = 777U};
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_both, targets, target_count, NULL) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_both, NULL, 1, &sentinel) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_raycast_aabb2_filtered(
+            (MtRay2){.origin = {0.0f, 0.0f},
+                     .direction = {0.0f, 0.0f},
+                     .max_dist = 10.0f},
+            ray_both, targets, target_count,
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_raycast_aabb2_filtered(
+            (MtRay2){.origin = {0.0f, 0.0f},
+                     .direction = {1.0f, 0.0f},
+                     .max_dist = 0.0f},
+            ray_both, targets, target_count,
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_raycast_aabb2_filtered(
+            (MtRay2){.origin = {NAN, 0.0f},
+                     .direction = {1.0f, 0.0f},
+                     .max_dist = 10.0f},
+            ray_both, targets, target_count,
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  const MtRayTarget2 bad_nonmatching = {
+      .bounds = {.min = {5.0f, 0.0f}, .max = {2.0f, 1.0f}},
+      .filter = {.layer = layer_ghost, .mask = layer_ghost},
+      .id = 301U};
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_both, &bad_nonmatching, 1,
+                                  &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  const MtRayTarget2 nan_nonmatching = {
+      .bounds = {.min = {0.0f, NAN}, .max = {2.0f, 1.0f}},
+      .filter = {.layer = layer_ghost, .mask = layer_ghost},
+      .id = 302U};
+  CHECK(mt_raycast_aabb2_filtered(ray, ray_both, &nan_nonmatching, 1,
+                                  &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(sentinel.hit.hit && sentinel.hit.distance == 42.0f &&
+        sentinel.index == 7 && sentinel.id == 777U);
+}
+
 int main(void) {
   check_lighting_skeleton_richtext();
   check_raycast_obb_astar_bt();
+  check_raycast_layer_filter();
   return 0;
 }

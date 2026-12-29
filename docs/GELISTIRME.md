@@ -96,6 +96,11 @@ başarısız ve sınanmadı ayrımını koru. Bir ölçüt eksikse iş açık ka
 Ölçüt değiştirmek veya önkoşulu kaldırmak kullanıcı kararı gerektirir.
 
 Aynı değişiklikte ilgili modül belgesini ve güncel durumu güncelle.
+[Depo kuralına](../AGENTS.md) göre her değişikliği hemen GitHub ile eşitle.
+Kabul kaydı değiştiğinde [ilerleme haritasını](atlas/README.md) aynı
+commit içinde güncelle. [Karar kaydı](kararlar/003-esitleme-atlas.md)
+eşitleme ile kabul kanıtının nasıl ayrıldığını açıklar.
+
 Geçmiş kanıtları [arşivde](DOGRULAMA_GECMISI.md) tut. Ana dalda
 `bash scripts/senkron-kontrol.sh` ile dal uçlarını, GitHub Actions ile
 aynı commit'in sonucunu ayrı kontrol et. Yayın ve sürüm artışı

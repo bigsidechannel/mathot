@@ -170,10 +170,188 @@ static void check_invalid_inputs(void) {
         MT_ERROR_INVALID_ARGUMENT);
 }
 
+typedef struct {
+  float px;
+  float py;
+  float vx;
+  float vy;
+  bool collided;
+} BodySnapshot;
+
+typedef struct {
+  const uint64_t *deltas;
+  size_t delta_count;
+} FrameSchedule;
+
+enum {
+  DET_STEP_COUNT = 240,
+  DET_ACT_RIGHT = 0,
+  DET_ACT_LEFT = 1,
+  DET_ACT_JUMP = 2,
+  DET_KEY_RIGHT = 101,
+  DET_KEY_LEFT = 102,
+  DET_KEY_JUMP = 103,
+};
+
+static void run_input_physics_schedule(FrameSchedule schedule,
+                                       BodySnapshot out_trace[DET_STEP_COUNT],
+                                       MtStepper2 *out_stepper,
+                                       MtBody2 *out_body) {
+  const uint64_t fixed_ns = ms(10);
+  const uint64_t total_ns = (uint64_t)DET_STEP_COUNT * fixed_ns;
+  const MtAabb2 obstacles[] = {
+      {.min = {-20.0f, -1.0f}, .max = {30.0f, 0.0f}},
+      {.min = {3.0f, 1.5f}, .max = {6.5f, 2.0f}},
+      {.min = {9.0f, 0.0f}, .max = {10.0f, 8.0f}},
+      {.min = {-20.0f, 8.0f}, .max = {30.0f, 9.0f}},
+  };
+  const MtKeyEvent script[] = {
+      {.time_ns = ms(50), .key = DET_KEY_RIGHT, .down = true},
+      {.time_ns = ms(400), .key = DET_KEY_JUMP, .down = true},
+      {.time_ns = ms(520), .key = DET_KEY_JUMP, .down = false},
+      {.time_ns = ms(1300), .key = DET_KEY_RIGHT, .down = false},
+      {.time_ns = ms(1350), .key = DET_KEY_LEFT, .down = true},
+      {.time_ns = ms(1500), .key = DET_KEY_JUMP, .down = true},
+      {.time_ns = ms(1620), .key = DET_KEY_JUMP, .down = false},
+      {.time_ns = ms(2100), .key = DET_KEY_LEFT, .down = false},
+  };
+  const size_t event_count = sizeof(script) / sizeof(script[0]);
+
+  MtInput *input = NULL;
+  CHECK(mt_input_create(fixed_ns, &input) == MT_SUCCESS);
+  CHECK(mt_input_bind(input, DET_KEY_RIGHT, DET_ACT_RIGHT) == MT_SUCCESS);
+  CHECK(mt_input_bind(input, DET_KEY_LEFT, DET_ACT_LEFT) == MT_SUCCESS);
+  CHECK(mt_input_bind(input, DET_KEY_JUMP, DET_ACT_JUMP) == MT_SUCCESS);
+
+  MtStepper2 stepper = {0};
+  CHECK(mt_stepper2_init(fixed_ns, &stepper) == MT_SUCCESS);
+  MtBody2 body = {
+      .position = {0.0f, 0.5f},
+      .velocity = {0.0f, 0.0f},
+      .acceleration = {0.0f, -12.0f},
+      .half_extents = {0.5f, 0.5f},
+  };
+
+  uint64_t elapsed_ns = 0;
+  size_t sched_idx = 0;
+  size_t next_ev = 0;
+  size_t step_idx = 0;
+  while (elapsed_ns < total_ns) {
+    const uint64_t rem = total_ns - elapsed_ns;
+    const uint64_t sched_dt = schedule.deltas[sched_idx % schedule.delta_count];
+    ++sched_idx;
+    elapsed_ns += rem < sched_dt ? rem : sched_dt;
+    while (next_ev < event_count && script[next_ev].time_ns <= elapsed_ns) {
+      CHECK(mt_input_push(input, script[next_ev]) == MT_SUCCESS);
+      ++next_ev;
+    }
+    MtStep step = {0};
+    while (mt_input_step(input, elapsed_ns, &step)) {
+      const bool move_right = step.actions[DET_ACT_RIGHT].held;
+      const bool move_left = step.actions[DET_ACT_LEFT].held;
+      if (move_right && !move_left) {
+        body.acceleration.x = body.velocity.x < 5.5f ? 12.0f : 0.0f;
+      } else if (move_left && !move_right) {
+        body.acceleration.x = body.velocity.x > -5.5f ? -12.0f : 0.0f;
+      } else {
+        body.acceleration.x = 0.0f;
+        body.velocity.x *= 0.9f;
+      }
+      if (step.actions[DET_ACT_JUMP].presses > 0) {
+        body.velocity.y = 7.5f;
+      }
+      size_t ran = 0;
+      bool step_hit = false;
+      CHECK(mt_body2_advance(&stepper, fixed_ns, &body, obstacles, 4, &ran,
+                             &step_hit) == MT_SUCCESS);
+      CHECK(ran == 1);
+      CHECK(step_idx < DET_STEP_COUNT);
+      out_trace[step_idx] = (BodySnapshot){
+          .px = body.position.x,
+          .py = body.position.y,
+          .vx = body.velocity.x,
+          .vy = body.velocity.y,
+          .collided = step_hit,
+      };
+      ++step_idx;
+    }
+  }
+
+  mt_input_destroy(input);
+  CHECK(next_ev == event_count);
+  CHECK(step_idx == DET_STEP_COUNT);
+  CHECK(stepper.step_count == DET_STEP_COUNT);
+  CHECK(stepper.accumulator_ns == 0);
+  *out_stepper = stepper;
+  *out_body = body;
+}
+
+static void check_three_framerates_input_determinism(void) {
+  static const uint64_t hz30[] = {33333333ULL, 33333333ULL, 33333334ULL};
+  static const uint64_t hz60[] = {16666666ULL, 16666667ULL, 16666667ULL};
+  static const uint64_t hz120[] = {8333333ULL, 8333333ULL, 8333334ULL};
+  static const uint64_t jitter[] = {4000000ULL, 16666667ULL, 33333333ULL,
+                                    8333333ULL, 47666667ULL};
+  const FrameSchedule schedules[] = {
+      {hz30, sizeof(hz30) / sizeof(hz30[0])},
+      {hz60, sizeof(hz60) / sizeof(hz60[0])},
+      {hz120, sizeof(hz120) / sizeof(hz120[0])},
+      {jitter, sizeof(jitter) / sizeof(jitter[0])},
+  };
+
+  BodySnapshot ref_trace[DET_STEP_COUNT];
+  MtStepper2 ref_stepper = {0};
+  MtBody2 ref_body = {0};
+  run_input_physics_schedule(schedules[0], ref_trace, &ref_stepper, &ref_body);
+
+  float max_x = ref_trace[0].px;
+  float max_y = ref_trace[0].py;
+  float max_vx = ref_trace[0].vx;
+  float min_vx = ref_trace[0].vx;
+  size_t collision_steps = 0;
+  for (size_t i = 0; i < DET_STEP_COUNT; ++i) {
+    if (ref_trace[i].px > max_x)
+      max_x = ref_trace[i].px;
+    if (ref_trace[i].py > max_y)
+      max_y = ref_trace[i].py;
+    if (ref_trace[i].vx > max_vx)
+      max_vx = ref_trace[i].vx;
+    if (ref_trace[i].vx < min_vx)
+      min_vx = ref_trace[i].vx;
+    if (ref_trace[i].collided)
+      ++collision_steps;
+  }
+  CHECK(max_y > 2.0f);
+  CHECK(max_x > 4.0f);
+  CHECK(max_vx > 3.0f && min_vx < -1.0f);
+  CHECK(collision_steps > 0);
+
+  for (size_t s = 1; s < sizeof(schedules) / sizeof(schedules[0]); ++s) {
+    BodySnapshot trace[DET_STEP_COUNT];
+    MtStepper2 stepper = {0};
+    MtBody2 body = {0};
+    run_input_physics_schedule(schedules[s], trace, &stepper, &body);
+    CHECK(stepper.step_count == ref_stepper.step_count);
+    CHECK(stepper.accumulator_ns == ref_stepper.accumulator_ns);
+    CHECK(body.position.x == ref_body.position.x);
+    CHECK(body.position.y == ref_body.position.y);
+    CHECK(body.velocity.x == ref_body.velocity.x);
+    CHECK(body.velocity.y == ref_body.velocity.y);
+    for (size_t i = 0; i < DET_STEP_COUNT; ++i) {
+      CHECK(trace[i].px == ref_trace[i].px);
+      CHECK(trace[i].py == ref_trace[i].py);
+      CHECK(trace[i].vx == ref_trace[i].vx);
+      CHECK(trace[i].vy == ref_trace[i].vy);
+      CHECK(trace[i].collided == ref_trace[i].collided);
+    }
+  }
+}
+
 int main(void) {
   check_aabb_collisions();
   check_circle_and_mixed_collisions();
   check_fixed_step_equivalence();
+  check_three_framerates_input_determinism();
   check_invalid_inputs();
   return 0;
 }

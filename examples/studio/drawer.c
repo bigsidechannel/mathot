@@ -30,7 +30,8 @@ static MtRect flow_next(FlowRow *f, float bw) {
   return r;
 }
 
-static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
+static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
+                         bool header_has_utils) {
   const StudioTheme *th = studio_theme_current();
   FlowRow flow = {.left = rx + 6.0f,
                   .right = rx + rw - 6.0f,
@@ -39,29 +40,31 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
                   .row_h = 22.0f,
                   .gap_x = 3.0f,
                   .gap_y = 4.0f};
-  studio_ui_button(s, flow_next(&flow, 54.0f), RULE_ADD_MOVE, 0, -1, "+ Move",
+  studio_ui_button(s, flow_next(&flow, 56.0f), RULE_ADD_MOVE, 0, -1, "+ Move",
                    false);
-  studio_ui_button(s, flow_next(&flow, 58.0f), RULE_ADD_COLLIDE_AUDIO, 0, -1,
+  studio_ui_button(s, flow_next(&flow, 60.0f), RULE_ADD_COLLIDE_AUDIO, 0, -1,
                    "+ Audio", false);
   studio_ui_button(s, flow_next(&flow, 58.0f), RULE_ADD_COLLIDE_SCORE, 0, -1,
                    "+ Score", false);
-  studio_ui_button(s, flow_next(&flow, 68.0f), RULE_ADD_COLLIDE_COLLECT, 0, -1,
+  studio_ui_button(s, flow_next(&flow, 67.0f), RULE_ADD_COLLIDE_COLLECT, 0, -1,
                    "+ Collect", false);
   studio_ui_button(s, flow_next(&flow, 68.0f), RULE_ADD_TIMER_SCENE, 0, -1,
                    "+ Restart", false);
-  studio_ui_button(s, flow_next(&flow, 44.0f), RULE_CLEAR, 0, -1, "Clear",
+  studio_ui_button(s, flow_next(&flow, 42.0f), RULE_ADD_VAR, 0, -1, "+ Var",
                    false);
-  if (!s->app.playing)
-    studio_ui_button(s, flow_next(&flow, 42.0f), RULE_UNDO, 0, -1, "Undo",
+  studio_ui_button(s, flow_next(&flow, 30.0f), RULE_ADD_IF_SCENE, 0, -1, "+ If",
+                   false);
+  studio_ui_button(s, flow_next(&flow, 49.0f), RULE_ADD_FSM, 0, -1, "+ FSM",
+                   false);
+  if (!header_has_utils) {
+    studio_ui_button(s, flow_next(&flow, 44.0f), RULE_CLEAR, 0, -1, "Clear",
                      false);
-  studio_ui_button(s, flow_next(&flow, 46.0f), RULE_TRACE_TOGGLE, 0, -1,
-                   "Trace", s->rule_trace_enabled);
-  studio_ui_button(s, flow_next(&flow, 46.0f), RULE_ADD_VAR, 0, -1, "+ Var",
-                   false);
-  studio_ui_button(s, flow_next(&flow, 38.0f), RULE_ADD_IF_SCENE, 0, -1, "+ If",
-                   false);
-  studio_ui_button(s, flow_next(&flow, 48.0f), RULE_ADD_FSM, 0, -1, "+ FSM",
-                   false);
+    if (!s->app.playing)
+      studio_ui_button(s, flow_next(&flow, 44.0f), RULE_UNDO, 0, -1, "Undo",
+                       false);
+    studio_ui_button(s, flow_next(&flow, 46.0f), RULE_TRACE_TOGGLE, 0, -1,
+                     "Trace", s->rule_trace_enabled);
+  }
 
   const float list_top = flow.y + flow.row_h + 6.0f;
   const float list_h = fmaxf(22.0f, ry + rh - list_top - 4.0f);
@@ -239,7 +242,10 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh) {
 }
 
 /** Alt panel üstündeki gerçek iki sekme (Content Drawer | Console) şeridi. */
-float bottom_panel_header(Studio *s, float y, float w) {
+static float bottom_panel_header_ex(Studio *s, float y, float w,
+                                    bool *out_rules_utils) {
+  if (out_rules_utils)
+    *out_rules_utils = false;
   const StudioTheme *th = studio_theme_current();
   const float hh = STUDIO_TAB_HEIGHT;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, hh), th->surface);
@@ -293,8 +299,27 @@ float bottom_panel_header(Studio *s, float y, float w) {
         s, studio_ui_area(next_x + 212.0f, y + 4.0f, 68.0f, 22.0f),
         FX_VIEW_MODE, 3, -1, "Systems", s->fx_subtab == 3, false, BTN_TAB);
     next_x += 286.0f;
+  } else if (!console_active && !s->hide_bottom && s->filter == 6 &&
+             w >= 560.0f && next_x + 144.0f <= w - 70.0f) {
+    studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 44.0f, 22.0f),
+                     RULE_CLEAR, 0, -1, "Clear", false);
+    next_x += 48.0f;
+    if (!s->app.playing) {
+      studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 44.0f, 22.0f),
+                       RULE_UNDO, 0, -1, "Undo", false);
+      next_x += 48.0f;
+    }
+    studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 46.0f, 22.0f),
+                     RULE_TRACE_TOGGLE, 0, -1, "Trace", s->rule_trace_enabled);
+    next_x += 50.0f;
+    if (out_rules_utils)
+      *out_rules_utils = true;
   }
   return next_x;
+}
+
+float bottom_panel_header(Studio *s, float y, float w) {
+  return bottom_panel_header_ex(s, y, w, NULL);
 }
 
 static bool folder_is_visible_in_tree(const Studio *s, int idx) {
@@ -1597,7 +1622,9 @@ void panel_browser(Studio *s) {
   const float y = s->layout.statusbar.y - sh;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, sh), th->panel);
 
-  const float hdr_right_x = bottom_panel_header(s, y, w);
+  bool rules_utils_in_header = false;
+  const float hdr_right_x =
+      bottom_panel_header_ex(s, y, w, &rules_utils_in_header);
   const float nav_w = studio_drawer_nav_width(w);
   drawer_sidebar(s, y, sh, nav_w);
 
@@ -1607,7 +1634,7 @@ void panel_browser(Studio *s) {
   const float rh = fmaxf(40.0f, sh - 30.0f);
 
   if (s->filter == 6) {
-    rule_browser(s, rx, ry, rw, rh);
+    rule_browser(s, rx, ry, rw, rh, rules_utils_in_header);
     return;
   }
   if (s->filter == 5) {

@@ -1,5 +1,212 @@
 # Tekrarı önleme
 
+## Test verisi üretecinde ortak PNG doğrulaması · D7.33
+
+[test-verisi.sh](../scripts/test-verisi.sh) içindeki gömülü Python
+doğrulama bloğu PNG çıktılarında yalnız 24 bayt uzunluk, PNG imzası,
+`IHDR` etiketi ve `16x12` boyutuna bakıyordu; `CRC32`, parça sırası,
+tek zlib akışı, satır filtreleri ve indeksli/geçişli biçim hatalarını
+yakalamıyordu. [build_sync_fixtures.py](../tests/build_sync_fixtures.py)
+içindeki yapay `ffmpeg` betiği de `IDAT` ve `IEND` içermeyen, sıfır
+CRC'li başlık örnekleri üretiyordu.
+
+Doğrulama yolu `read_png(..., expected_size=(16, 12))` ile
+[ortak PNG okuyucusuna](../scripts/studio_png.py) taşındı ve betik
+başlamadan önce `studio_png.py` dosyasının mevcut, boş olmayan ve
+sembolik bağlantı olmayan normal bir dosya olduğu denetleniyor. Mevcut
+geçici sahneleme, `fsync`, yedekleme ve atomik geri alma mantığı ile
+diğer medya denetimleri korundu.
+
+[Fikstür testi](../tests/build_sync_fixtures.py) artık gerçek RGB8 PNG
+üretir; başlık-yalnız dosya, bozuk `CRC32`, ek/çift/kesik akış,
+bölünmüş `IDAT`, yinelenen `IHDR`, `IEND` sonrası veri, geçersiz satır
+filtresi, indeksli/geçişli biçim, yanlış boyut ve eksik/sembolik
+bağlantılı `studio_png.py` durumlarında önceki sentinel dosyalarının
+korunduğunu sınar. [Akış testi](../tests/studio_png_stream.py) de
+`test-verisi.sh` içinde satır içi PNG/zlib kontrolü kalmadığını ve
+depo fikstür PNG'lerinin (`red.png`, `green.png`) `16x12` RGB8 olarak
+doğrulandığını kontrol eder.
+
+## Son iki PNG doğrulayıcısı ortak modülde · D7.32
+
+Depo genelinde kalan son iki doğrulayıcıdan `tools/editor_art.py`
+sınırsız `zlib.decompress` ile `IDAT` açıyor ve parça sırası, tek
+zlib akışı ile satır filtrelerini tam doğrulamıyordu;
+`scripts/kalite-kontrol.py` içindeki `_validate_png_bytes` ise yalnız
+24 bayttan uzunluk ve PNG imzasına bakıyordu. Ayrıca
+`tests/docs_quality_pack.py` testindeki `VALID_PNG` sabiti `IDAT` ve
+`IEND` içermeyen 29 baytlık bir başlık parçasıydı.
+
+Her iki araç da `read_png(..., rgb8=True, allow_interlace=True,
+expected_size=...)` ile [ortak PNG okuyucusuna](../scripts/studio_png.py)
+taşındı; `tools/editor_art.py` ve `scripts/kalite-kontrol.py`,
+`runpy.run_path` altında da `studio_png` bulabilmek için `scripts/`
+dizinini `sys.path` içine ekler. `scripts/kalite-kontrol.py` görsel
+karşılaştırmada `VISUAL_SPECS` (`1360x824` ve `960x660`) boyutlarını
+açma öncesi doğrular ve hata durumunda `ValueError` fırlatır (CLI
+katmanı bunu `Hata: ...` çıkışına çevirir).
+
+[Akış testi](../tests/studio_png_stream.py) artık hem `scripts/*.py`
+hem `tools/*.py` içinde AST taramasıyla `zlib.decompress` dönüşünü
+engeller ve iki yeni okuyucuyu da sınar.
+[Belge/kalite/paket testi](../tests/docs_quality_pack.py) gerçek
+`1360x824` ve `960x660` PNG örnekleri ile başlık-yalnız, `IEND` sonrası
+veri, ek zlib akışı, bölünmüş `IDAT`, boyut uyuşmazlığı ve bozuk çıktı
+reddini doğrular. [Görev/sanat/sıralama testi](../tests/task_art_zorder.py)
+ise bozuk `icons.png` çıktılarında dokuz işaret dosyasının korunduğunu
+ve geçici sahne klasörü kalmadığını sınar.
+
+## Son üç betikte ortak PNG okuyucu ve `max_dim` sınırı · D7.31
+
+Kalan son üç betik (`studyo-paket.py`, `studyo-varlik-denetimi.py`,
+`atlas-aktar.py`) satır içi `zlib.decompress` tabanlı PNG doğrulama
+yapıyordu; bu yollar parça sırasını, tek zlib akışını, filtre
+baytlarını, palet sınırlarını ve 160 MiB boyut sınırını ortak kuralla
+denetlemiyordu. Ayrıca `tests/studio_pack_audit.py` içindeki
+`runpy.run_path(str(PAKET_PY))` çağrısı `scripts/` dizinini
+`sys.path` içine almıyordu.
+
+[Ortak PNG okuyucu](../scripts/studio_png.py) içindeki `_parse_png`
+ve `read_png` işlevlerine açma öncesi `max_dim` denetimi eklendi;
+böylece `atlas-aktar.py` için `16385x1` gibi aşırı boyutlu PNG'ler
+hiç `IDAT` açılmadan reddediliyor. Üç betik ortak modüle taşındı ve
+`scripts/` altında `zlib.decompress` çağrısı kalmadı
+(`studyo-paket.py` ZIP hata yakalaması için yalnız `import zlib`
+korur).
+
+[Akış testi](../tests/studio_png_stream.py) üç okuyucuyu, `max_dim`
+sınırını ve `scripts/*.py` genelinde `zlib.decompress` dönüşünü
+engelleyen AST denetimini sınar. [Paket/denetim](../tests/studio_pack_audit.py)
+ve [birleştirme/atlas](../tests/merge_atlas.py) testleri ek akış,
+bölünmüş `IDAT`, palet taşması ve aşırı boyutta önceki çıktı ile
+`.bak` dosyalarının korunduğunu doğrular;
+[ayırıcı/eşlik/atlas](../tests/studio_splitter_parity_atlas.py)
+testi yapay depo düzenine `scripts/studio_png.py` dosyasını ekler.
+
+## Kalan beş stüdyo aracında ortak PNG okuyucu · D7.30
+
+Beş stüdyo aracı (`studyo-anim.py`, `studyo-kare-olcum.py`,
+`studyo-guncelleme.py`, `studyo-zorder-hizala.py`,
+`studyo-paketle-editor.py`) satır içi `zlib.decompress` tabanlı PNG
+okuyucuları koruyordu. Bu yollar parça sırasını, tek zlib akışını,
+satır filtre baytlarını, indeksli palet sınırlarını ve 160 MiB boyut
+sınırını denetlemiyordu. Ayrıca `.github/workflows/windows-gpu.yml`
+`$studio\scripts\studyo-guncelleme.py` için `scripts/studio_png.py`
+dosyasını paketlemiyordu ve testlerde `runpy.run_path` / `load_module`
+çağrıları `scripts/` dizinini `sys.path` içine almıyordu.
+
+[Ortak PNG okuyucu](../scripts/studio_png.py) içindeki `read_png`
+işlevine `expected_size` eklendi ve boyut uyuşmazlığı açmadan önce
+reddediliyor. Beş araç ortak modüle taşındı (`studyo-anim.py`
+`read_rgb_rows` ile `tRNS` saydamlığını da piksel özetine katar;
+`studyo-guncelleme.py` yalnız yazıcıda `zlib.compress`/`zlib.crc32`
+korur). `windows-gpu.yml` paketine `scripts/studio_png.py` eklendi.
+
+[Akış testi](../tests/studio_png_stream.py) beş yeni okuyucuyu, `anim`
+için `tRNS` ve beş filtre eşliğini, `paketle-editor` için indeksli
+palet sınırlarını ve `read_png(..., expected_size=...)` reddini sınar.
+[Kare/güncelleme](../tests/frame_scale_update.py),
+[animasyon](../tests/studio_merge_anim_perf.py),
+[sıralama/hizalama](../tests/task_art_zorder.py) ve
+[editör paketleme](../tests/studio_pack_audit.py) testleri ek akış,
+bölünmüş `IDAT`, palet taşması, `$studio` bağımsız düzeni ve çıktı
+korumayı doğrular.
+
+## Eşlik aracında alan bazlı RGB dönüşümü · D7.29
+
+[Eşlik aracı](../scripts/studyo-eslik.py) daha önce editör önizleme
+görüntüsünün ve oynatıcı görüntüsünün tamamını bellekte 8-bit RGB'ye
+çevirip ardından kırpıyordu. Geniş 1-bit veya düşük bit derinlikli
+tuvalde küçük bir viewport karşılaştırılırken bile tam RGB dönüşümü
+160 MiB sınırını aşarak gereksiz bellek tüketiyordu.
+
+[Ortak PNG okuyucu](../scripts/studio_png.py) içine `region` ve
+`expected_size` parametreli `read_rgb8_rows` eklendi. Tüm görüntünün
+CRC, parça sırası, tek zlib akışı, filtre baytları ve palet sınır
+denetimleri korunurken yalnız karşılaştırılan satır aralığı RGB8'e
+dönüştürülüyor. [Eşlik aracı](../scripts/studyo-eslik.py) kırpılmış
+PNG kodlamasını (`_encode_png_rgb8_rows`) ve PAE/MAE hesabını
+(`_compute_pae_mae_rows`) satır akışıyla yapıyor; oynatıcı boyutu
+uyuşmazlığı RGB dönüşümünden önce reddediliyor.
+
+[Akış testi](../tests/studio_png_stream.py) 5 filtre ve tüm desteklenen
+PNG biçimlerinde hizasız kırpma eşliğini, çıktı sınırı davranışını,
+boyut uyuşmazlığını ve kırpma dışı bozuk verilerin reddini doğrular.
+[Eşlik testi](../tests/studio_splitter_parity_atlas.py) 8192×8192
+1-bit editör tuvalinde 320×200 alan karşılaştırmasını, büyük boyut
+uyuşmazlığını ve eski PNG/JSON çıktılarının korunmasını sınar.
+
+## PNG dönüşümünde çıktı boyutu · D7.28
+
+Bir bitlik gri görüntü RGB8 biçimine çevrilince piksel başına 24 bit
+gerektirir. 8192 × 8192 örneğinde filtreli veri yaklaşık 8 MiB iken
+sonuç 192 MiB olur. [Okuyucu](../scripts/studio_png.py) artık satırları
+açmadan önce hedef biçimin boyutunu da denetler. Filtreli veri ve
+dönüştürülmüş görüntü ayrı ayrı 160 MiB ile sınırlıdır. Bu değer
+işlemin toplam bellek sınırı değildir. Satırdaki örnekler tamsayı
+listeleri oluşturmadan sırayla işlenir.
+
+[Akış testi](../tests/studio_png_stream.py) tam sınırı, bir bayt aşımı,
+paletli ve gri görüntüleri, saydam renk nedeniyle eklenen alfa kanalını
+sınar. [Eşlik testi](../tests/studio_splitter_parity_atlas.py) 192 MiB
+çıktının boyut gerekçesiyle reddini ve eski PNG ile JSON'un korunmasını
+denetler.
+
+## İndeksli PNG palet ve tRNS sınırları · D7.27
+
+Önceki ortak [PNG okuyucu](../scripts/studio_png.py) `PLTE` uzunluğunu
+denetliyor ancak piksel indekslerinin palet sayısını aşıp aşmadığını,
+filtre sonrası değerleri ve `tRNS` sırası/uzunluğunu doğrulamıyordu.
+Özellikle Sub filtreli 8 bit indeksli veride ham baytlar sınır içinde
+görünürken çözülen piksel palet dışına çıkabilir; 1/2/4 bit satır sonu
+dolgu bitleri ise geçerli görüntülerde sıfır dışı olabilir.
+`_check_palette_indices` filtreleri ve Adam7 geçişlerini çözerek yalnızca
+gerçek piksel yuvalarını `palette_entries` ile karşılaştırır; `tRNS`
+parçası renk türüne ve `PLTE` sayısına göre sınırlandırılır.
+[Akış testi](../tests/studio_png_stream.py) geçerli 1/2/4/8 bit,
+dolgu bitli, `tRNS`'li, Adam7 geçişli ve depodaki indeksli örneği;
+eksik/bozuk `PLTE`/`tRNS` ve filtreli/geçişli sınır taşmalarını sınar.
+
+RGB8 dosyasında tRNS bir rengi saydam yapabilir. Teslim, sprite ve atlas
+araçları daha önce bu piksele 255 alfa veriyordu. Böylece görünmeyen
+kırmızı bir piksel renk kontrolünü geçebiliyordu. [Regresyon](../tests/studio_png_stream.py)
+filtreli iki komşu kırmızı tonda yalnız eşleşenin alfa değerinin sıfır
+olduğunu doğrular. Kurallar aracında aynı görüntünün RGB8 + tRNS ve
+RGBA8 sürümlerinin piksel özetleri eşleşmelidir.
+[Animasyon testi](../tests/studio_anim_recovery.py) yapay oynatıcının
+saydam kırmızı karesini sprite ve atlas araçlarına verir. İki araç da
+merkezde sıfır alfa bildirmeli ve eski PNG ile JSON çıktılarını korumalı.
+
+## PNG parçalarının sırası ve filtreler · D7.25 ve D7.26
+
+Beş araçta altı ayrı okuma yolu, tek tek CRC denetimlerinden sonra
+tüm IDAT içeriklerini birleştiriyordu. Bu yüzden yinelenen IHDR ve
+araya açıklama giren IDAT dizisi kabul ediliyordu. Ortak
+[PNG okuyucu](../scripts/studio_png.py) başlığın yalnız bir kez,
+paletin görüntü verisinden önce ve IDAT parçalarının art arda
+gelmesini denetler. Sıfır uzunluklu bir IDAT da bu dizinin parçasıdır.
+[Akış testi](../tests/studio_png_stream.py) geçerli bölünmüş veriyi ve
+beş filtreyle aynı RGB görüntüsünün merkez pikselini, özetini ve RGBA
+dönüşümünü karşılaştırır. [Editör araç testi](../tests/studio_gizmo_ergonomy_drawer.py)
+ikinci boyuttaki hatada önceki PNG ve JSON dosyalarını karşılaştırır.
+
+## PNG piksel akışı ve test süreleri · D7.23 ve D7.24
+
+PNG parçasının CRC değeri doğru olsa da sıkıştırılmış akışın sonuna
+ikinci bir akış eklenebilir. Tek çağrıda açma bu veriyi göz ardı eder.
+[Ortak okuyucu](../scripts/studio_png.py) filtre baytları dahil beklenen
+uzunluğu başlıktan hesaplar. Adam7 geçişlerinde boş satırları saymaz.
+Açılmış satır verisi için üst sınır 160 MiB. Bu sınır motorun dosya
+biçimini değiştirmez. [Regresyon](../tests/studio_png_stream.py) tek akışın
+birkaç IDAT parçasına bölünebildiğini de denetler.
+
+D7.22'de iki CTest grubu 30 saniyeden 90 saniyeye çıkarıldı. Bu,
+alt işlemlerin 30 saniyelik sınırını değiştirmedi. Her adımı görmek için
+`MATHOT_TEST_TIMINGS=1 ctest --test-dir build-debug -V -j1 -R 'studio_(delivery_scenes|anim_recovery)' --no-tests=error`
+kullan. Yapay sürücülerde yalnız standart kitaplık gerekiyor. Tek renkli
+deney görüntüsünü satır tekrarıyla oluşturmak piksel başına Python döngüsünü
+kaldırıyor. Gerçek uygulamanın başlangıcı veya görüntü üretimi değişmiyor.
+
 ## Gizmo, ergonomi ve çekmece çıktılarının korunması · D7.22
 
 Önceki araçlar bağlantıyı çözerek hedefi çalıştırıyor ve ilk boyutun
@@ -837,3 +1044,13 @@ regresyon kontrolünü ekle.
   başarısız oldu. İki yerde de platformlar arası mevcut dosyanın üzerine
   yazan `SDL_RenamePath(tmp, path)` kullanıldı; `.github/workflows/windows-gpu.yml`
   aynı projeyi açıp yeniden kaydetmeyi (`--test-perf`) Windows 2022'de sınar.
+- D8.1 katman filtreli 2D ışın sorgusunda (`mt_raycast_aabb2_filtered`),
+  yalnız eşleşen hedefler doğrulansaydı geçersiz/ters/NaN AABB'ler
+  katman maskesi değiştiğinde sessizce gizlenebilirdi; ayrıca çıktı
+  belleği erken sıfırlansaydı hata yolunda sentinel değer bozulurdu.
+  Tüm hedef kutuları ve ışın çıktı yazılmadan önce doğrulanır; eşit
+  uzaklıklarda determinizm için katı `<` karşılaştırmasıyla en düşük
+  dizi dizini seçilir (`tests/adv2d.c`). Çok kare hızlı fizik ve
+  tetikleyici kabulünde `MtInput`+`MtStepper2` adımları tekil sabit
+  adımlarla yürütülerek ara `ENTER`/`EXIT` geçişlerinin atlanmaması
+  sağlanır (`tests/physics2.c`, `tests/physics2_ext.c`).

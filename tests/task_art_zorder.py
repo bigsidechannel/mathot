@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 import zlib
 
 sys.dont_write_bytecode = True
@@ -37,7 +38,8 @@ def load_module(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    with mock.patch.object(sys, "path", [str(path.parent), *sys.path]):
+        spec.loader.exec_module(mod)
     return mod
 
 
@@ -307,6 +309,9 @@ class _FakeSurface:
         if self.mod.bad_dim_name == name:
             Path(path_str).write_bytes(make_valid_png(self.w + 1, self.h))
             return
+        if name in self.mod.custom_bytes:
+            Path(path_str).write_bytes(self.mod.custom_bytes[name])
+            return
         Path(path_str).write_bytes(make_valid_png(self.w, self.h, (self.mod.write_count % 250, 120, 200, 255)))
 
 
@@ -315,11 +320,20 @@ class _FakeCairoModule:
     LINE_JOIN_ROUND = 1
     LINE_CAP_ROUND = 1
 
-    def __init__(self, *, fail_on_name=None, corrupt_name=None, bad_dim_name=None, fail_status=0):
+    def __init__(
+        self,
+        *,
+        fail_on_name=None,
+        corrupt_name=None,
+        bad_dim_name=None,
+        fail_status=0,
+        custom_bytes: dict[str, bytes] | None = None,
+    ):
         self.fail_on_name = fail_on_name
         self.corrupt_name = corrupt_name
         self.bad_dim_name = bad_dim_name
         self.fail_status = fail_status
+        self.custom_bytes = custom_bytes or {}
         self.write_count = 0
 
     def ImageSurface(self, fmt, w, h):
@@ -452,6 +466,52 @@ def test_editor_art(tmp: Path) -> None:
             assert (d / f"{name}.png").read_bytes() == raw, f"{tag} sonrası {name}.png bozuldu"
         assert not list(d.glob(".editor-art-stage-*"))
 
+    # CRC doğru olsa da bozuk IDAT akışı, bölünmüş IDAT, IEND sonrası veri, geçersiz filtre ve indeksli PNG reddedilir.
+    icons_w, icons_h = EXPECTED_SPECS["icons"]
+    icons_ihdr = struct.pack(">IIBBBBB", icons_w, icons_h, 8, 6, 0, 0, 0)
+    icons_raw = (b"\x00" + bytes((40, 180, 90, 255)) * icons_w) * icons_h
+    icons_stream = zlib.compress(icons_raw, 1)
+    bad_icons_cases = {
+        "extra_stream": (
+            b"\x89PNG\r\n\x1a\n"
+            + _png_chunk(b"IHDR", icons_ihdr)
+            + _png_chunk(b"IDAT", icons_stream + b"x")
+            + _png_chunk(b"IEND", b"")
+        ),
+        "split_idat": (
+            b"\x89PNG\r\n\x1a\n"
+            + _png_chunk(b"IHDR", icons_ihdr)
+            + _png_chunk(b"IDAT", icons_stream[:12])
+            + _png_chunk(b"tEXt", b"k\x00v")
+            + _png_chunk(b"IDAT", icons_stream[12:])
+            + _png_chunk(b"IEND", b"")
+        ),
+        "trailing_iend": make_valid_png(icons_w, icons_h) + b"x",
+        "bad_filter": (
+            b"\x89PNG\r\n\x1a\n"
+            + _png_chunk(b"IHDR", icons_ihdr)
+            + _png_chunk(b"IDAT", zlib.compress(b"\x05" + icons_raw[1:], 1))
+            + _png_chunk(b"IEND", b"")
+        ),
+        "indexed_png": (
+            b"\x89PNG\r\n\x1a\n"
+            + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", icons_w, icons_h, 8, 3, 0, 0, 0))
+            + _png_chunk(b"PLTE", bytes((10, 20, 30, 40, 50, 60)))
+            + _png_chunk(b"IDAT", zlib.compress((b"\x00" + b"\x00" * icons_w) * icons_h, 1))
+            + _png_chunk(b"IEND", b"")
+        ),
+    }
+    for tag, bad_bytes in bad_icons_cases.items():
+        d, sent = make_sentinel_dir(f"bad_icons_{tag}")
+        try:
+            art_mod.generate_editor_art(d, cairo_module=_FakeCairoModule(custom_bytes={"icons": bad_bytes}))
+            raise AssertionError(f"bad_icons_{tag} hata vermeliydi")
+        except ValueError as exc:
+            assert "PNG" in str(exc), f"bad_icons_{tag} beklenmeyen hata: {exc}"
+        for name, raw in sent.items():
+            assert (d / f"{name}.png").read_bytes() == raw, f"bad_icons_{tag} sonrası {name}.png bozuldu"
+        assert not list(d.glob(".editor-art-stage-*"))
+
     # Commit ortasında 5. dosyada hata -> ilk 4 dosya yedekten geri alınır.
     d_rb, sent_rb = make_sentinel_dir("commit_rollback")
     orig_replace = art_mod._replace_atomic
@@ -511,6 +571,13 @@ def test_zorder(tmp: Path) -> None:
     png_960 = make_valid_png(960, 660, (40, 50, 60, 255))
     png_bad_size = make_valid_png(800, 600, (10, 20, 30, 255))
     png_corrupt = png_960[:-1] + bytes([png_960[-1] ^ 0xFF])
+    stream_960 = zlib.compress((b"\x00" + bytes((40, 50, 60, 255)) * 960) * 660)
+    png_trailing_zlib = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", 960, 660, 8, 6, 0, 0, 0))
+        + _png_chunk(b"IDAT", stream_960 + b"x")
+        + _png_chunk(b"IEND", b"")
+    )
     png_parity = make_valid_png(16, 16, (0, 200, 0, 255))
 
     write_exec(
@@ -543,7 +610,11 @@ if flag == "--test-zorder-align-compact":
     clipped = "1" if mode == "compact_clipped" else "0"
     order_str = "2,,1" if mode == "compact_bad_order" else "2,3,4,5,1,6"
     if len(args) >= 6:
-        src_key = "PNG_BAD_SIZE" if mode == "compact_wrong_size" else ("PNG_CORRUPT" if mode == "compact_corrupt" else "PNG_960")
+        src_key = (
+            "PNG_BAD_SIZE" if mode == "compact_wrong_size"
+            else ("PNG_CORRUPT" if mode == "compact_corrupt"
+                  else ("PNG_TRAILING_ZLIB" if mode == "compact_trailing_zlib" else "PNG_960"))
+        )
         Path(args[5]).write_bytes(Path(os.environ[src_key]).read_bytes())
     print(f"ZORDER_ALIGN_OK compact=1 size=960x660 marquee=1 shift_marquee=1 shift_click=1 group_gizmo=1 snap=1 parent_child=1 undo_redo=1 cancel_play=1 align_6=1 zorder_ui=1 min_splitters=1 clipped={clipped} overlap=0 order={order_str} shot=" + ("1" if len(args) >= 6 else "0"))
     sys.exit(0)
@@ -635,6 +706,7 @@ sys.exit(1)
         ("960.png", png_960),
         ("bad_size.png", png_bad_size),
         ("corrupt.png", png_corrupt),
+        ("trailing_zlib.png", png_trailing_zlib),
         ("parity.png", png_parity),
     ]:
         (data_dir / fname).write_bytes(blob)
@@ -646,6 +718,7 @@ sys.exit(1)
         "PNG_960": str(data_dir / "960.png"),
         "PNG_BAD_SIZE": str(data_dir / "bad_size.png"),
         "PNG_CORRUPT": str(data_dir / "corrupt.png"),
+        "PNG_TRAILING_ZLIB": str(data_dir / "trailing_zlib.png"),
         "PNG_PARITY": str(data_dir / "parity.png"),
         "FAKE_ZORDER_MODE": "ok",
     }
@@ -686,6 +759,7 @@ sys.exit(1)
         "compact_bad_order",
         "compact_wrong_size",
         "compact_corrupt",
+        "compact_trailing_zlib",
         "pak_leak_selection",
         "pak_bad_magic",
         "player_fail",
@@ -753,8 +827,16 @@ sys.exit(1)
         run_expect_fail(cmd, label, env=env_override)
 
     # Bozuk / sembolik / FIFO fixture reddi.
+    stream_8 = zlib.compress((b"\x00" + bytes((255, 0, 0, 255)) * 8) * 8)
+    bad_red_trailing = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 6, 0, 0, 0))
+        + _png_chunk(b"IDAT", stream_8 + b"x")
+        + _png_chunk(b"IEND", b"")
+    )
     for tag, fn in [
         ("bad_red_png", lambda r: (r / "tests/fixtures/images/red.png").write_bytes(b"BAD")),
+        ("bad_red_trailing_zlib", lambda r: (r / "tests/fixtures/images/red.png").write_bytes(bad_red_trailing)),
         ("sym_red_png", lambda r: ((r / "tests/fixtures/images/red.png").unlink(), (r / "tests/fixtures/images/red.png").symlink_to(file_shots))),
         ("fifo_red_png", lambda r: ((r / "tests/fixtures/images/red.png").unlink(), os.mkfifo(r / "tests/fixtures/images/red.png"))),
         ("bad_blue_jpg", lambda r: (r / "tests/fixtures/images/blue.jpg").write_bytes(b"NOT_JPEG")),

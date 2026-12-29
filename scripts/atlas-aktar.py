@@ -5,21 +5,13 @@ import json
 import math
 import os
 from pathlib import Path
-import struct
 import tempfile
-import zlib
 
-PNG_SIG = b"\x89PNG\r\n\x1a\n"
+from studio_png import read_png
+
 ATLAS_MAX_FRAMES = 256
 ATLAS_PATH_MAX_BYTES = 256
 PNG_MAX_DIM = 16384
-PNG_COLOR_TYPES = {
-    0: (1, frozenset((1, 2, 4, 8, 16))),
-    2: (3, frozenset((8, 16))),
-    3: (1, frozenset((1, 2, 4, 8))),
-    4: (2, frozenset((8, 16))),
-    6: (4, frozenset((8, 16))),
-}
 FRAME_ID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
 
 
@@ -98,74 +90,7 @@ def _restore_bytes(path: Path, previous: bytes | None) -> None:
 
 
 def _validate_png_bytes(data: bytes, label: str) -> tuple[int, int]:
-    if len(data) < 33 or data[:8] != PNG_SIG:
-        raise ValueError(f"Geçersiz PNG: {label}")
-    pos = 8
-    seen_ihdr = False
-    seen_plte = False
-    idat_chunks: list[bytes] = []
-    seen_iend = False
-    w = h = bit_depth = color_type = interlace = channels = 0
-
-    while pos < len(data):
-        if pos + 8 > len(data):
-            raise ValueError(f"Kesik PNG chunk başlığı: {label}")
-        length, ctype = struct.unpack(">I4s", data[pos:pos + 8])
-        pos += 8
-        if pos + length + 4 > len(data):
-            raise ValueError(f"Kesik PNG chunk verisi: {label}")
-        cdata = data[pos:pos + length]
-        pos += length
-        (crc_expected,) = struct.unpack(">I", data[pos:pos + 4])
-        pos += 4
-        crc_actual = zlib.crc32(ctype + cdata) & 0xFFFFFFFF
-        if crc_actual != crc_expected:
-            raise ValueError(f"PNG CRC32 uyuşmuyor ({ctype!r}): {label}")
-        if seen_iend:
-            raise ValueError(f"IEND sonrası beklenmeyen veri: {label}")
-        if not seen_ihdr:
-            if ctype != b"IHDR" or length != 13:
-                raise ValueError(f"PNG ilk chunk IHDR (13 bayt) olmalı: {label}")
-            w, h, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", cdata)
-            if not (1 <= w <= PNG_MAX_DIM and 1 <= h <= PNG_MAX_DIM):
-                raise ValueError(f"Geçersiz PNG boyutu ({w}x{h}): {label}")
-            spec = PNG_COLOR_TYPES.get(color_type)
-            if spec is None or bit_depth not in spec[1]:
-                raise ValueError(
-                    f"Desteklenmeyen PNG renk/derinlik ({color_type}/{bit_depth}): {label}"
-                )
-            if comp != 0 or filt != 0 or interlace not in (0, 1):
-                raise ValueError(f"Geçersiz PNG sıkıştırma/filtre/interlace: {label}")
-            channels = spec[0]
-            seen_ihdr = True
-        elif ctype == b"IHDR":
-            raise ValueError(f"Yinelenen PNG IHDR chunk: {label}")
-        elif ctype == b"PLTE":
-            if seen_plte or idat_chunks or length == 0 or (length % 3) != 0:
-                raise ValueError(f"Geçersiz PNG PLTE chunk: {label}")
-            seen_plte = True
-        elif ctype == b"IDAT":
-            if color_type == 3 and not seen_plte:
-                raise ValueError(f"İndeksli PNG için IDAT öncesi PLTE zorunlu: {label}")
-            idat_chunks.append(cdata)
-        elif ctype == b"IEND":
-            if length != 0:
-                raise ValueError(f"PNG IEND sıfır uzunlukta olmalı: {label}")
-            seen_iend = True
-
-    if not seen_ihdr or not idat_chunks or not seen_iend or pos != len(data):
-        raise ValueError(f"Eksik veya kesik PNG yapısı: {label}")
-    if color_type == 3 and not seen_plte:
-        raise ValueError(f"İndeksli PNG PLTE eksik: {label}")
-    try:
-        raw_pixels = zlib.decompress(b"".join(idat_chunks))
-    except zlib.error as exc:
-        raise ValueError(f"Bozuk PNG IDAT zlib akışı: {label}") from exc
-    if interlace == 0:
-        row_bytes = (w * channels * bit_depth + 7) // 8
-        expected_len = h * (1 + row_bytes)
-        if len(raw_pixels) != expected_len:
-            raise ValueError(f"PNG piksel verisi uzunluğu uyuşmuyor: {label}")
+    w, h, _, _ = read_png(data, label, rgb8=False, allow_interlace=True, max_dim=PNG_MAX_DIM)
     return w, h
 
 

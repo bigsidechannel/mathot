@@ -4,6 +4,7 @@
 #include <mathot/log.h>
 #include <mathot/math2.h>
 #include <mathot/physics2.h>
+#include <mathot/physics2_ext.h>
 #include <mathot/tilemap.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -28,6 +29,20 @@ typedef struct {
   MtVec2 normal;  /**< Yüzey normali. */
 } MtRayHit2;
 
+/** @brief Katman filtreli 2D ışın sorgusu hedefi. */
+typedef struct {
+  MtAabb2 bounds;       /**< Hedefin AABB sınırları (min <= max). */
+  MtLayerFilter filter; /**< Hedefin çarpışma katmanı ve etkileşim maskesi. */
+  uint32_t id;          /**< Çağıranın atadığı hedef kimliği. */
+} MtRayTarget2;
+
+/** @brief Katman filtreli 2D ışın çarpışma sonucu. */
+typedef struct {
+  MtRayHit2 hit; /**< En yakın eşleşen çarpışma bilgisi. */
+  size_t index;  /**< Eşleşen hedefin dizi dizini (çarpışma yoksa 0). */
+  uint32_t id;   /**< Eşleşen hedefin kimliği (çarpışma yoksa 0). */
+} MtRayLayerHit2;
+
 /** @brief Döndürülmüş 2D kutu (OBB). */
 typedef struct {
   MtVec2 center;       /**< Merkez konumu. */
@@ -50,6 +65,22 @@ typedef enum {
 
 /** @brief Işının eksen hizalı kutuyla en yakın kesişimini hesaplar. */
 MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out);
+
+/**
+ * @brief Işını karşılıklı katman/maske eşleşen AABB hedefleriyle sınar ve en
+ * yakın kesişimi döndürür.
+ * Eşit uzaklıkta daha düşük dizi dizinli hedef seçilir.
+ * @param ray Geçerli 2D ışın (sonlu, sıfırdan farklı yön, max_dist > 0).
+ * @param ray_filter Işının katman ve kabul maskesi.
+ * @param targets Sınanacak hedef dizisi. target_count == 0 ise NULL olabilir.
+ * @param target_count Hedef sayısı.
+ * @param out En yakın eşleşen sonucu alan bellek. Hatada değişmez.
+ * @return MT_SUCCESS veya geçersiz girdi ya da NULL çıktıda
+ * MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_raycast_aabb2_filtered(MtRay2 ray, MtLayerFilter ray_filter,
+                                   const MtRayTarget2 *targets,
+                                   size_t target_count, MtRayLayerHit2 *out);
 
 /** @brief İki döndürülmüş 2D kutunun (OBB) SAT çarpışma testini yapar. */
 MtResult mt_collide_obb2(MtObb2 a, MtObb2 b, bool *out_hit);

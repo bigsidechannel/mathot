@@ -16,6 +16,8 @@ import sys
 import tempfile
 import zlib
 
+from studio_png import read_png
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PROTECTED_REPO_SUBDIRS = (
     "src", "include", "docs", "scripts", "tests", "examples",
@@ -287,44 +289,21 @@ def _write_json_atomic(target_abs: Path, data: object) -> None:
 
 
 def _validate_png_file(path: Path, expected_w: int, expected_h: int) -> None:
-    data = path.read_bytes()
-    if len(data) <= 33 or not data.startswith(PNG_SIGNATURE):
-        raise ValueError(f"PNG imzası geçersiz: {path}")
-    offset = 8
-    ihdr_seen = iend_seen = False
-    idat_parts: list[bytes] = []
-    while offset + 12 <= len(data):
-        (length,) = struct.unpack_from(">I", data, offset)
-        ctype = data[offset + 4 : offset + 8]
-        p_start = offset + 8
-        p_end = p_start + length
-        crc_end = p_end + 4
-        if crc_end > len(data):
-            raise ValueError(f"PNG parçası kesik: {path}")
-        payload = data[p_start:p_end]
-        (crc_got,) = struct.unpack_from(">I", data, p_end)
-        if crc_got != (zlib.crc32(ctype + payload) & 0xFFFFFFFF):
-            raise ValueError(f"PNG CRC32 uyuşmuyor: {path}")
-        if not ihdr_seen:
-            if ctype != b"IHDR" or length != 13:
-                raise ValueError(f"PNG IHDR geçersiz: {path}")
-            w, h, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", payload)
-            if (w, h) != (expected_w, expected_h) or bit_depth != 8 or color_type != 6 or comp != 0 or filt != 0 or interlace != 0:
-                raise ValueError(f"PNG biçimi geçersiz: {path}")
-            ihdr_seen = True
-        elif ctype == b"IDAT" and length > 0:
-            idat_parts.append(payload)
-        elif ctype == b"IEND":
-            if length != 0:
-                raise ValueError(f"PNG IEND geçersiz: {path}")
-            offset = crc_end
-            iend_seen = True
-            break
-        offset = crc_end
-    if not ihdr_seen or not iend_seen or offset != len(data) or not idat_parts:
-        raise ValueError(f"PNG yapısı eksik: {path}")
-    if not zlib.decompress(b"".join(idat_parts)):
-        raise ValueError(f"PNG piksel verisi boş: {path}")
+    try:
+        st = os.lstat(path)
+    except OSError as exc:
+        raise ValueError(f"PNG dosyası bulunamadı: {path}") from exc
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_size <= 33:
+        raise ValueError(f"PNG dosyası geçerli değil: {path}")
+    _, _, bits, _ = read_png(
+        path.read_bytes(),
+        path,
+        rgb8=True,
+        allow_interlace=False,
+        expected_size=(expected_w, expected_h),
+    )
+    if bits != 32:
+        raise ValueError(f"PNG biçimi geçersiz (8-bit RGBA bekleniyor): {path}")
 
 
 def fnv1a_64(data: bytes) -> str:

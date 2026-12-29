@@ -4,8 +4,10 @@ import sys
 sys.dont_write_bytecode = True
 
 import argparse
+from collections.abc import Iterable
 import errno
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -19,6 +21,8 @@ import subprocess
 import tempfile
 import time
 import zlib
+
+from studio_png import read_rgb8, read_rgb8_rows
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 HEX16_BYTES = frozenset(b"0123456789abcdefABCDEF")
@@ -43,14 +47,6 @@ PROTECTED_REPO_SUBDIRS = (
 )
 SHOT_CLEAN_EXTS = (".png",)
 EXPECTED_SHOT_NAMES = ("parity-preview.png", "parity-preview-crop.png", "parity-player.png")
-PNG_COLOR_TYPES = {
-    0: (1, frozenset((1, 2, 4, 8, 16))),
-    2: (3, frozenset((8, 16))),
-    3: (1, frozenset((1, 2, 4, 8))),
-    4: (2, frozenset((8, 16))),
-    6: (4, frozenset((8, 16))),
-}
-
 
 class _ErrorParser(argparse.ArgumentParser):
     def error(self, message: str):
@@ -510,202 +506,34 @@ def _validate_checksummed_file(path: Path, tag: str) -> bytes:
     return raw
 
 
-def _paeth(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa = abs(p - a)
-    pb = abs(p - b)
-    pc = abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
-
-
-def _sample_to_u8(val: int, bit_depth: int) -> int:
-    if bit_depth == 8:
-        return val
-    if bit_depth == 16:
-        return (val + 128) // 257
-    max_val = (1 << bit_depth) - 1
-    return (val * 255 + (max_val // 2)) // max_val
-
-
-def _unpack_samples(row: bytes, count: int, bit_depth: int) -> list[int]:
-    if bit_depth == 8:
-        return list(row[:count])
-    if bit_depth == 16:
-        return [struct.unpack_from(">H", row, i * 2)[0] for i in range(count)]
-    mask = (1 << bit_depth) - 1
-    per_byte = 8 // bit_depth
-    out: list[int] = []
-    for i in range(count):
-        b = row[i // per_byte]
-        shift = 8 - bit_depth * ((i % per_byte) + 1)
-        out.append((b >> shift) & mask)
-    return out
-
-
-def _decode_png_rgb8(path: Path, label: str) -> tuple[int, int, bytes, bytes]:
+def _decode_png_rgb8_rows(
+    path: Path,
+    label: str,
+    *,
+    region: tuple[int, int, int, int] | None = None,
+    expected_size: tuple[int, int] | None = None,
+) -> tuple[int, int, bytes, Iterable[bytes]]:
     resolved = _validate_regular_file(path, label, require_nonempty=True)
     data = resolved.read_bytes()
-    if len(data) < 33 or not data.startswith(PNG_MAGIC):
-        raise RuntimeError(f"Geçersiz PNG dosyası ({label}): {resolved}")
-    offset = 8
-    ihdr_seen = iend_seen = False
-    width = height = bit_depth = color_type = interlace = 0
-    plte_data: bytes | None = None
-    idat_parts: list[bytes] = []
-    while offset + 12 <= len(data):
-        (length,) = struct.unpack_from(">I", data, offset)
-        ctype = data[offset + 4 : offset + 8]
-        p_start = offset + 8
-        p_end = p_start + length
-        crc_end = p_end + 4
-        if crc_end > len(data):
-            raise RuntimeError(f"PNG parçası kesik ({label}): {resolved}")
-        payload = data[p_start:p_end]
-        (crc_got,) = struct.unpack_from(">I", data, p_end)
-        if crc_got != (zlib.crc32(ctype + payload) & 0xFFFFFFFF):
-            raise RuntimeError(f"PNG CRC32 uyuşmuyor ({label}): {resolved}")
-        if not ihdr_seen:
-            if ctype != b"IHDR" or length != 13:
-                raise RuntimeError(f"PNG IHDR geçersiz ({label}): {resolved}")
-            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(
-                ">IIBBBBB", payload
-            )
-            spec = PNG_COLOR_TYPES.get(color_type)
-            if (
-                width <= 0
-                or height <= 0
-                or spec is None
-                or bit_depth not in spec[1]
-                or comp != 0
-                or filt != 0
-                or interlace != 0
-            ):
-                raise RuntimeError(
-                    f"Desteklenmeyen PNG biçimi ({label}): {width}x{height} "
-                    f"depth={bit_depth} color={color_type} comp={comp} filt={filt} interlace={interlace}"
-                )
-            ihdr_seen = True
-        elif ctype == b"PLTE":
-            if length == 0 or length % 3 != 0 or length > 768:
-                raise RuntimeError(f"PNG PLTE geçersiz ({label}): {resolved}")
-            plte_data = payload
-        elif ctype == b"IDAT" and length > 0:
-            idat_parts.append(payload)
-        elif ctype == b"IEND":
-            if length != 0:
-                raise RuntimeError(f"PNG IEND geçersiz ({label}): {resolved}")
-            offset = crc_end
-            iend_seen = True
-            break
-        offset = crc_end
-    if not ihdr_seen or not iend_seen or offset != len(data) or not idat_parts:
-        raise RuntimeError(f"PNG yapısı eksik veya fazladan veri içeriyor ({label}): {resolved}")
-    if color_type == 3 and plte_data is None:
-        raise RuntimeError(f"İndeksli PNG için PLTE eksik ({label}): {resolved}")
-    channels = PNG_COLOR_TYPES[color_type][0]
-    bits_per_px = channels * bit_depth
-    stride = (width * bits_per_px + 7) // 8
-    bpp = max(1, bits_per_px // 8)
-    try:
-        raw = zlib.decompress(b"".join(idat_parts))
-    except zlib.error as exc:
-        raise RuntimeError(f"PNG IDAT açılamadı ({label}): {resolved}") from exc
-    expected_len = height * (1 + stride)
-    if len(raw) != expected_len:
-        raise RuntimeError(
-            f"PNG piksel verisi uzunluğu tutarsız ({label}): {len(raw)} != {expected_len}"
-        )
-    prev = bytearray(stride)
-    cur = bytearray(stride)
-    rgb = bytearray(width * height * 3)
-    num_plte = (len(plte_data) // 3) if plte_data is not None else 0
-    off = 0
-    dst = 0
-    for _ in range(height):
-        flt = raw[off]
-        off += 1
-        line = raw[off : off + stride]
-        off += stride
-        if flt == 0:
-            cur[:] = line
-        elif flt == 1:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + left) & 0xFF
-        elif flt == 2:
-            for i in range(stride):
-                cur[i] = (line[i] + prev[i]) & 0xFF
-        elif flt == 3:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
-        elif flt == 4:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                up = prev[i]
-                ul = prev[i - bpp] if i >= bpp else 0
-                cur[i] = (line[i] + _paeth(left, up, ul)) & 0xFF
-        else:
-            raise RuntimeError(f"Bilinmeyen PNG filtresi ({flt}, {label}): {resolved}")
-        if color_type == 2 and bit_depth == 8:
-            rgb[dst : dst + width * 3] = cur
-            dst += width * 3
-        elif color_type == 6 and bit_depth == 8:
-            for px in range(width):
-                si = px * 4
-                rgb[dst] = cur[si]
-                rgb[dst + 1] = cur[si + 1]
-                rgb[dst + 2] = cur[si + 2]
-                dst += 3
-        elif color_type == 3:
-            indices = _unpack_samples(cur, width, bit_depth)
-            assert plte_data is not None
-            for idx in indices:
-                if idx >= num_plte:
-                    raise RuntimeError(
-                        f"PNG palet indeksi aralık dışı ({idx} >= {num_plte}, {label}): {resolved}"
-                    )
-                pi = idx * 3
-                rgb[dst] = plte_data[pi]
-                rgb[dst + 1] = plte_data[pi + 1]
-                rgb[dst + 2] = plte_data[pi + 2]
-                dst += 3
-        elif color_type == 0:
-            samples = _unpack_samples(cur, width, bit_depth)
-            for s_val in samples:
-                g = _sample_to_u8(s_val, bit_depth)
-                rgb[dst] = g
-                rgb[dst + 1] = g
-                rgb[dst + 2] = g
-                dst += 3
-        elif color_type == 4:
-            samples = _unpack_samples(cur, width * 2, bit_depth)
-            for px in range(width):
-                g = _sample_to_u8(samples[px * 2], bit_depth)
-                rgb[dst] = g
-                rgb[dst + 1] = g
-                rgb[dst + 2] = g
-                dst += 3
-        elif color_type == 2 and bit_depth == 16:
-            samples = _unpack_samples(cur, width * 3, 16)
-            for px in range(width):
-                rgb[dst] = _sample_to_u8(samples[px * 3], 16)
-                rgb[dst + 1] = _sample_to_u8(samples[px * 3 + 1], 16)
-                rgb[dst + 2] = _sample_to_u8(samples[px * 3 + 2], 16)
-                dst += 3
-        elif color_type == 6 and bit_depth == 16:
-            samples = _unpack_samples(cur, width * 4, 16)
-            for px in range(width):
-                rgb[dst] = _sample_to_u8(samples[px * 4], 16)
-                rgb[dst + 1] = _sample_to_u8(samples[px * 4 + 1], 16)
-                rgb[dst + 2] = _sample_to_u8(samples[px * 4 + 2], 16)
-                dst += 3
-        prev, cur = cur, prev
-    return width, height, data, bytes(rgb)
+    width, height, rows = read_rgb8_rows(
+        data, resolved, region=region, expected_size=expected_size
+    )
+    return width, height, data, rows
+
+
+def _decode_png_rgb8(
+    path: Path,
+    label: str,
+    *,
+    region: tuple[int, int, int, int] | None = None,
+    expected_size: tuple[int, int] | None = None,
+) -> tuple[int, int, bytes, bytes]:
+    resolved = _validate_regular_file(path, label, require_nonempty=True)
+    data = resolved.read_bytes()
+    width, height, rgb = read_rgb8(
+        data, resolved, region=region, expected_size=expected_size
+    )
+    return width, height, data, rgb
 
 
 def _crop_rgb8(rgb: bytes, w: int, h: int, vx: int, vy: int, vw: int, vh: int) -> bytes:
@@ -725,9 +553,9 @@ def _crop_rgb8(rgb: bytes, w: int, h: int, vx: int, vy: int, vw: int, vh: int) -
     return bytes(out)
 
 
-def _encode_png_rgb8(w: int, h: int, rgb: bytes) -> bytes:
-    if w <= 0 or h <= 0 or len(rgb) != w * h * 3:
-        raise RuntimeError(f"Geçersiz RGB8 tampon boyutu: {w}x{h}, len={len(rgb)}")
+def _encode_png_rgb8_rows(w: int, h: int, rows: Iterable[bytes]) -> bytes:
+    if w <= 0 or h <= 0:
+        raise RuntimeError(f"Geçersiz RGB8 boyutu: {w}x{h}")
 
     def chunk(tag: bytes, payload: bytes) -> bytes:
         return (
@@ -739,26 +567,56 @@ def _encode_png_rgb8(w: int, h: int, rgb: bytes) -> bytes:
 
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
     stride = w * 3
-    raw = bytearray()
-    for row in range(h):
-        raw.append(0)
-        start = row * stride
-        raw.extend(rgb[start : start + stride])
-    idat = zlib.compress(bytes(raw))
-    return PNG_MAGIC + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+    compressor = zlib.compressobj()
+    idat_parts: list[bytes] = []
+    count = 0
+    for row in rows:
+        if len(row) != stride:
+            raise RuntimeError(f"Geçersiz RGB8 satır uzunluğu: {len(row)} != {stride}")
+        idat_parts.append(compressor.compress(b"\x00"))
+        idat_parts.append(compressor.compress(row))
+        count += 1
+    if count != h:
+        raise RuntimeError(f"Geçersiz RGB8 satır sayısı: {count} != {h}")
+    idat_parts.append(compressor.flush())
+    return PNG_MAGIC + chunk(b"IHDR", ihdr) + chunk(b"IDAT", b"".join(idat_parts)) + chunk(b"IEND", b"")
 
 
-def _compute_pae_mae(rgb_a: bytes, rgb_b: bytes, w: int, h: int) -> dict[str, float | int]:
-    total = w * h * 3
-    if len(rgb_a) != total or len(rgb_b) != total:
+def _encode_png_rgb8(w: int, h: int, rgb: bytes) -> bytes:
+    if w <= 0 or h <= 0 or len(rgb) != w * h * 3:
+        raise RuntimeError(f"Geçersiz RGB8 tampon boyutu: {w}x{h}, len={len(rgb)}")
+    stride = w * 3
+    return _encode_png_rgb8_rows(w, h, (rgb[row * stride : (row + 1) * stride] for row in range(h)))
+
+
+def _compute_pae_mae_rows(
+    rows_a: Iterable[bytes], rows_b: Iterable[bytes], w: int, h: int
+) -> dict[str, float | int]:
+    if w <= 0 or h <= 0:
         raise RuntimeError("Piksel karşılaştırma boyutları uyuşmuyor.")
+    stride = w * 3
+    sentinel = object()
     max_diff = 0
     sum_diff = 0
-    for a, b in zip(rgb_a, rgb_b):
-        d = abs(a - b)
-        sum_diff += d
-        if d > max_diff:
-            max_diff = d
+    row_count = 0
+    for row_a, row_b in itertools.zip_longest(rows_a, rows_b, fillvalue=sentinel):
+        if row_a is sentinel or row_b is sentinel:
+            raise RuntimeError("Piksel karşılaştırma satır sayıları uyuşmuyor.")
+        assert isinstance(row_a, (bytes, bytearray, memoryview))
+        assert isinstance(row_b, (bytes, bytearray, memoryview))
+        if len(row_a) != stride or len(row_b) != stride:
+            raise RuntimeError("Piksel karşılaştırma boyutları uyuşmuyor.")
+        row_count += 1
+        if row_a == row_b:
+            continue
+        for a, b in zip(row_a, row_b):
+            d = abs(a - b)
+            sum_diff += d
+            if d > max_diff:
+                max_diff = d
+    if row_count != h:
+        raise RuntimeError("Piksel karşılaştırma satır sayıları uyuşmuyor.")
+    total = stride * h
     pae_q16 = max_diff * 257.0
     pae_norm = max_diff / 255.0
     mae_8 = sum_diff / total
@@ -772,6 +630,19 @@ def _compute_pae_mae(rgb_a: bytes, rgb_b: bytes, w: int, h: int) -> dict[str, fl
         "mae_q16": mae_q16,
         "mae_norm": mae_norm,
     }
+
+
+def _compute_pae_mae(rgb_a: bytes, rgb_b: bytes, w: int, h: int) -> dict[str, float | int]:
+    total = w * h * 3
+    if len(rgb_a) != total or len(rgb_b) != total:
+        raise RuntimeError("Piksel karşılaştırma boyutları uyuşmuyor.")
+    stride = w * 3
+    return _compute_pae_mae_rows(
+        (rgb_a[row * stride : (row + 1) * stride] for row in range(h)),
+        (rgb_b[row * stride : (row + 1) * stride] for row in range(h)),
+        w,
+        h,
+    )
 
 
 def _parse_ready_line(line: str, prefix: str) -> tuple[int, int, int, int]:
@@ -1033,12 +904,13 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError(f"Geçersiz editör viewport değeri: {vx},{vy},{vw},{vh}")
         _validate_checksummed_file(scene_file, "mathot-scene-v1")
 
-        pw0, ph0, prev_bytes, prev_rgb = _decode_png_rgb8(preview_png, preview_png.name)
-        crop_rgb = _crop_rgb8(prev_rgb, pw0, ph0, vx, vy, vw, vh)
-        crop_png_bytes = _encode_png_rgb8(vw, vh, crop_rgb)
+        cw0, ch0, prev_bytes, crop_rows = _decode_png_rgb8_rows(
+            preview_png, preview_png.name, region=(vx, vy, vw, vh)
+        )
+        crop_png_bytes = _encode_png_rgb8_rows(cw0, ch0, crop_rows)
         _write_bytes_atomic(preview_crop_png, crop_png_bytes)
-        cw, ch, crop_checked_bytes, crop_checked_rgb = _decode_png_rgb8(
-            preview_crop_png, preview_crop_png.name
+        cw, ch, crop_checked_bytes, crop_checked_rows = _decode_png_rgb8_rows(
+            preview_crop_png, preview_crop_png.name, region=(0, 0, vw, vh), expected_size=(vw, vh)
         )
         if (cw, ch) != (vw, vh):
             raise RuntimeError(f"Kırpılan PNG boyutu uyuşmuyor: {cw}x{ch} != {vw}x{vh}")
@@ -1061,13 +933,15 @@ def main(argv: list[str] | None = None) -> int:
         if p_lines != s_lines:
             raise RuntimeError(f"Sabit adım durumu farklı:\n{p_lines}\n!=\n{s_lines}")
 
-        pw1, ph1, player_bytes, player_rgb = _decode_png_rgb8(player_png, player_png.name)
+        pw1, ph1, player_bytes, player_rows = _decode_png_rgb8_rows(
+            player_png, player_png.name, region=(px, py, pw, ph), expected_size=(vw, vh)
+        )
         if (pw1, ph1) != (vw, vh):
             raise RuntimeError(
                 f"Oyuncu PNG boyutu viewport ile uyuşmuyor: {pw1}x{ph1} != {vw}x{vh}"
             )
 
-        metrics = _compute_pae_mae(crop_checked_rgb, player_rgb, vw, vh)
+        metrics = _compute_pae_mae_rows(crop_checked_rows, player_rows, vw, vh)
         pae_q16 = float(metrics["pae_q16"])
         pae_norm = float(metrics["pae_norm"])
         mae_q16 = float(metrics["mae_q16"])

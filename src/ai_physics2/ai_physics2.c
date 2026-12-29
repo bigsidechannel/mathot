@@ -4,10 +4,14 @@
 
 static bool vec2_ok(MtVec2 v) { return isfinite(v.x) && isfinite(v.y); }
 
+static bool aabb2_ok(MtAabb2 box) {
+  return vec2_ok(box.min) && vec2_ok(box.max) && box.min.x <= box.max.x &&
+         box.min.y <= box.max.y;
+}
+
 MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out) {
   if (out == NULL || !vec2_ok(ray.origin) || !vec2_ok(ray.direction) ||
-      !isfinite(ray.max_dist) || ray.max_dist <= 0.0f || !vec2_ok(box.min) ||
-      !vec2_ok(box.max) || box.min.x > box.max.x || box.min.y > box.max.y) {
+      !isfinite(ray.max_dist) || ray.max_dist <= 0.0f || !aabb2_ok(box)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   MtVec2 dir = {0};
@@ -59,6 +63,50 @@ MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out) {
                 (float)((double)ray.origin.y + (double)dir.y * tmin)},
       .normal = hit_normal,
   };
+  return MT_SUCCESS;
+}
+
+MtResult mt_raycast_aabb2_filtered(MtRay2 ray, MtLayerFilter ray_filter,
+                                   const MtRayTarget2 *targets,
+                                   size_t target_count, MtRayLayerHit2 *out) {
+  if (out == NULL || (target_count > 0 && targets == NULL) ||
+      !vec2_ok(ray.origin) || !vec2_ok(ray.direction) ||
+      !isfinite(ray.max_dist) || ray.max_dist <= 0.0f) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  MtVec2 dir = {0};
+  const MtResult nres = mt_vec2_normalize(ray.direction, &dir);
+  if (nres != MT_SUCCESS) {
+    return nres;
+  }
+  for (size_t i = 0; i < target_count; ++i) {
+    if (!aabb2_ok(targets[i].bounds)) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
+  }
+
+  bool found = false;
+  MtRayLayerHit2 best = {0};
+  for (size_t i = 0; i < target_count; ++i) {
+    if (!mt_layers_match((MtLayerPair){ray_filter, targets[i].filter})) {
+      continue;
+    }
+    MtRayHit2 candidate = {0};
+    const MtResult res = mt_raycast_aabb2(ray, targets[i].bounds, &candidate);
+    if (res != MT_SUCCESS) {
+      return res;
+    }
+    if (candidate.hit && (!found || candidate.distance < best.hit.distance)) {
+      found = true;
+      best = (MtRayLayerHit2){
+          .hit = candidate,
+          .index = i,
+          .id = targets[i].id,
+      };
+    }
+  }
+
+  *out = found ? best : (MtRayLayerHit2){0};
   return MT_SUCCESS;
 }
 
