@@ -4,7 +4,10 @@
 haritasında hücre-dünya dönüşümlerini, sınır kutusu hesaplamasını ve
 kamera görünürlük kırpmasını (`mt_tilemap_visible_bounds`) sağlar.
 Grafik açık derlemelerde `mt_renderer_tilemap` görünen boş olmayan karoları
-`mt_renderer_sprites` üzerinden çizim kuyruğuna ekler.
+`mt_renderer_sprites` üzerinden çizim kuyruğuna ekler. `mt_tilemap_clamp_camera`
+kamerayı dönüş açısını da kapsayan görünür köşe boyutlarıyla harita dünya
+sınırları içinde tutar; görünüm haritadan büyükse kamerayı harita merkezine
+sabitler.
 
 ## Koordinat kuralları
 

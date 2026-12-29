@@ -2,6 +2,14 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.14–D8.17 kapsamında [geriye uyumlu 1.x C23 harita kamera kırpması](src/tilemap/README.md)
+  (`mt_tilemap_clamp_camera`), `tile_col_rev` tabanlı anında A* yol yenileme,
+  `studio_camera2d_step_clamped` / `studio_camera2d_measure_boundary`,
+  `studio_measure_large_map` ve `scripts/studyo-harita-dunya.py`
+  (`editor.map_world`) eklendi (`c0a5cdd`). Alan 05 (`Harita ve dünya`)
+  7/7 tamamlandı; eklenen API ve stüdyo davranışları 1.44.0 adayı
+  kapsamındadır.
+
 - Dalga 8 D8.11–D8.13 kapsamında [geriye uyumlu 1.x C23 çizim çağrısı bütçesi](src/renderer/README.md)
   (`mt_renderer_draw_budget`, `mt_renderer_draw_budget_limit`,
   `mt_renderer_draw_budget_exceeded`, `mt_renderer_draw_budget_reset`),

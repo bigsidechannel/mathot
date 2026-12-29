@@ -217,3 +217,24 @@ SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy python3 scripts/studyo-kare-olcum.py 
   `studyo-harita-olcum.py` (`large_p95=0.0001 ms`) ve `#124`
   `studyo-perf-hud.py` (`perf_hud_ok`) korundu ve tekrar geçti. Fiziksel
   Windows GPU sınanmadı.
+
+## Büyük harita disk yükleme ve bellek ölçümü (D8.17 · 05.07)
+
+30 Aralık 2026 tarihinde `c0a5cdd` üzerinde Google Colab Linux (Mesa
+`llvmpipe`, Xvfb, `SDL_AUDIO_DRIVER=dummy`) ortamında
+`studio_measure_large_map` ([map_perf_test.c](../examples/studio/map_perf_test.c))
+ile 3 katmanlı (`bg`, `fg`, `col`) ve FNV-1a sağlama toplamlı `.mtmap`
+dosyaları için 3 turlu ortanca yükleme süresi, tepe yığın belleği, görünür
+alan kırpma süresi (`p50`/`p95`, 60 kayan kamera karesi), kırpılan hücre
+oranı ve süreç RSS/HWM değerleri ölçüldü (`missing=0`, `dup=0`,
+`bad_rejected=1`, `after_free=0`).
+
+| Harita | Hücre | Dosya (B) | Tepe yığın (B) | Yükleme (ms) | Kırpma p50 / p95 (ms) | Görünür (%) | RSS / HWM (KB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `32×32` | 1.024 | 3.104 | 7.168 | 0,024 | 0,0002 / 0,0003 | 16,602 | 146.480 / 146.480 |
+| `128×128` | 16.384 | 49.186 | 114.688 | 0,261 | 0,0002 / 0,0002 | 1,038 | 146.480 / 146.480 |
+| `256×256` | 65.536 | 196.642 | 458.752 | 1,007 | 0,0002 / 0,0003 | 0,244 | 146.480 / 146.480 |
+| `512×512` | 262.144 | 786.466 | 1.835.008 | 4,214 | 0,0002 / 0,0004 | 0,065 | 146.480 / 146.480 |
+
+Tekrar komutu: `python3 scripts/studyo-harita-dunya.py build-gpu/mathot-editor build-gpu/mathot-player`.
+Kesik ve sağlama toplamı bozuk dosyalar sızıntısız reddedilir.

@@ -42,10 +42,10 @@ id	alan	durum	tarih	kaynak	kabul
 05.01	Harita ve dünya	done	2026-12-28	D2.1	Karo boyama ve otomatik çarpışmayı sına
 05.02	Harita ve dünya	done	2026-12-21	#93	Karo değişince kapatmadan önce uyar
 05.03	Harita ve dünya	done	2026-12-20	#81	Büyük haritada görünür alanın maliyetini ölç
-05.04	Harita ve dünya	unknown	-	plan	Katmanları kaydedip iki süreçte karşılaştır
-05.05	Harita ve dünya	unknown	-	plan	Engeli silince yolu yeniden hesapla
-05.06	Harita ve dünya	unknown	-	plan	Harita sınırında kamera geçişini ölç
-05.07	Harita ve dünya	unknown	-	plan	Büyük haritada bellek ve yükleme süresini kaydet
+05.04	Harita ve dünya	done	2026-12-30	D8.14	Katmanları kaydedip iki süreçte karşılaştır
+05.05	Harita ve dünya	done	2026-12-30	D8.15	Engeli silince yolu yeniden hesapla
+05.06	Harita ve dünya	done	2026-12-30	D8.16	Harita sınırında kamera geçişini ölç
+05.07	Harita ve dünya	done	2026-12-30	D8.17	Büyük haritada bellek ve yükleme süresini kaydet
 06.01	Fizik	done	2026-12-28	D2.2	Hızlı gövdeler ve karakter kontrolünü sına
 06.02	Fizik	done	2026-12-28	D2.3	Temas noktalarını ve hızları canlı çiz
 06.03	Fizik	done	2026-12-21	#92	Düşük kare hızında oyun zamanını koru

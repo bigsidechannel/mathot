@@ -1668,3 +1668,28 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   sprite tek çağrı bütçesini (`crowd_draws=1`), sıkı bütçe yakalamasını
   (`tight_draws=6 tight_exceeded=2`), dört pencere oranında saydam katman
   eşliğini ve `--project`/`--pak` piksel eşitliğini doğrular.
+
+## Harita katman eşliği, dinamik A* yenileme, kamera sınırı ve büyük harita (D8.14–D8.17)
+
+- Çok katmanlı (`bg`/`fg`/`col`) ve çok paletli karolar iki ayrı editör
+  sürecinde, `mathot-player --project` ve `mathot-player --pak` üzerinde
+  bayt bayt eşleşir; bozuk ve `mathot-tiles-v2` dosyaları mevcut veriyi
+  bozmadan reddedilir (`MAP_WORLD_REOPEN_OK bg=4 fg=3 col=3 hero_x=0.5500
+  bad_rejected=1`, `ed_pae=1`, `PLAYER_EDITOR_SYMS=0`).
+- `tile_col_rev` sayacı karo boyama, doldurma, dikdörtgen, temizleme,
+  otomatik çarpışma, Undo/Redo ve canlı Play sırasında çarpışma katmanı
+  değişikliklerinde hem `nav_path` hem `ai_bank` A* yolunu beklemeden
+  yeniler (`MAP_WORLD_NAV_OK blocked=0 opened=8 undo=0 redo=8 detour=16
+  shortcut=8 live_replan_ticks=1 crossed_x=3.500`).
+- `studio_camera2d_step_clamped` ve `studio_camera2d_measure_boundary`
+  etkin görünüm yarı boyutları ve trauma sarsıntısı dahil harita sınırında
+  sıfır taşma/sıfır sekme doğrulaması sağlar (`MAP_WORLD_CAM_OK aspects=4
+  overshoot=0.0000 reversals=0 clamped_frames=254 max_step=0.4049
+  shake_clamped=1 zone_settle=0.0000`).
+- `studio_measure_large_map` (`32×32`..`512×512`) disk I/O yükleme süresi,
+  FNV-1a doğrulaması, yığın/RSS belleği ve görünür alan kırpmasını ölçer
+  (`512×512`: `load_ms=4.214`, `p95=0.0004ms`, `vis_pct=0.065`,
+  `bad_rejected=1 after_free=0`).
+- `scripts/studyo-harita-dunya.py` (`editor.map_world`, `c0a5cdd` Colab
+  Xvfb llvmpipe 7,55 sn) tüm Alan 05 (`05.04`–`05.07`) akışlarını uçtan
+  uca doğrular.

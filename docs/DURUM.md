@@ -6,28 +6,37 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-30 Aralık 2026 · [D8.11–D8.13](DALGA_KUYRUGU.md) `eae7850` üzerinde Colab
+30 Aralık 2026 · [D8.14–D8.17](DALGA_KUYRUGU.md) `c0a5cdd` üzerinde Colab
 Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23
-`mt_renderer_draw_budget*` API'si, `studio_camera2d_measure_jitter`,
-`world.c` tam piksel kamera tek aşamalı yuvarlaması ve tek boyutlu sprite
-hizalaması, `studio_debug_set_draw_budget` / Perf HUD bütçe göstergesi ve
-`mathot-player --width/--height/--draw-budget` eklendi. `clang-format-18`
-(15 dosya) 0 hata, `build-gpu` 0 uyarı, `PLAYER_EDITOR_SYMS=0`,
-`--test-foundation` OK, hedefli CTest **8/8** (20,97 sn;
-`renderer.sprites` 0,97 sn, `renderer.render_target` 0,22 sn,
-`editor.render2d` 3,94 sn, `editor.collider_prefab` 9,88 sn,
-`editor.keyboard` 5,44 sn), `studyo-perf-hud.py`
-(`perf_hud_ok toggle=1 play=1 clean=1`), `studyo-cizim2d.py`
-(`RENDER2D_PIXELCAM_OK frames=24 w_jitter=0 h_jitter=0 rel_drift=0.000
-reversals=0 move_px=114`, `RENDER2D_BUDGET_OK crowd_draws=1
-within_exceeded=0 tight_draws=6 tight_exceeded=2`,
-`render2d_ok aspects=4 pixel_jitter=0 draw_budget=1 pak_parity=1`),
-`build-debug` CPU CTest **76/76** (250,95 sn) ve `build-asan`
-ASan+UBSan+LSan **76/76** (257,02 sn) geçti.
-[Hedef haritasında](atlas/README.md) 88/117 ölçüt tamamlandı (%75,2;
+`mt_tilemap_clamp_camera` API'si (`include/mathot/tilemap.h`,
+`src/tilemap/tilemap.c`), `tile_col_rev` tabanlı anında A* yol yenileme
+(`sim.c`, `workspace.c`, `commands.c`, `input_events.c`),
+`studio_camera2d_step_clamped` / `studio_camera2d_measure_boundary`,
+`studio_measure_large_map` ve `examples/studio/map_world_test.c`
+(`scripts/studyo-harita-dunya.py`, `editor.map_world`) eklendi.
+`clang-format-18` (15 dosya) 0 hata, `api-belgesi.py` (340 işlev),
+`build-gpu` 0 uyarı, `PLAYER_EDITOR_SYMS=0`, `--test-foundation` OK,
+hedefli CTest **9/9** (28,03 sn; `tilemap.tilemap` 0,01 sn,
+`adv2d.adv2d` 0,00 sn, `editor.map_world` 7,55 sn, `editor.render2d`
+4,61 sn, `editor.collider_prefab` 9,24 sn, `editor.keyboard` 6,10 sn),
+`studyo-harita.py`, `studyo-harita-olcum.py`, `studyo-kamera.py`,
+`studyo-harita-dunya.py` (`MAP_WORLD_REOPEN_OK bg=4 fg=3 col=3
+hero_x=0.5500 bad_rejected=1`, `MAP_WORLD_NAV_OK blocked=0 opened=8
+undo=0 redo=8 detour=16 shortcut=8 live_replan_ticks=1 crossed_x=3.500`,
+`MAP_WORLD_CAM_OK aspects=4 overshoot=0.0000 reversals=0
+clamped_frames=254 max_step=0.4049 shake_clamped=1 zone_settle=0.0000`,
+`512x512`: `peak_bytes=1835008`, `load_ms=4.214`, `p50=0.0002ms`,
+`p95=0.0004ms`, `vis_pct=0.065`, `rss_kb=146480`, `bad_rejected=1
+after_free=0`, `map_world_ok layers_parity=1 nav_replan=1 cam_boundary=1
+large_map=1 pak_parity=1 ed_pae=1`), `build-debug` CPU CTest **76/76**
+(252,55 sn) ve `build-asan` ASan+UBSan+LSan **76/76** (258,15 sn) geçti.
+[Hedef haritasında](atlas/README.md) 92/117 ölçüt tamamlandı (%78,6;
 Çekirdek 10/10, Sahne düzenleme 11/11, Çarpışma ve prefab 9/9,
-2D çizim 10/10). D8.8–D8.10 (`03.07`–`03.09`) `b5afbd5` üzerinde
-kapanmıştı. Sıradaki otomatik adaylar: Alan 05 (`05.04`–`05.07`, Harita ve dünya).
+2D çizim 10/10, Harita ve dünya 7/7, Fizik 8/8). Sıradaki otomatik
+adaylar: Alan 07 (`07.06`–`07.08`, Animasyon).
+
+D8.11–D8.13 (`04.08`–`04.10`) `eae7850` üzerinde, D8.8–D8.10
+(`03.07`–`03.09`) `b5afbd5` üzerinde kapanmıştı.
 
 D8.5 Colab Linux Debug `d3c8cee` üzerinde [1.0.0 hata kodu
 karşılaştırması](API.md) 19 sonuçta eşleşti. Özgün günlük testi ve 47
