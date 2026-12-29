@@ -59,12 +59,16 @@ değişmediği için D7.28 sanal editör ekran kanıtları geçerli kaldı.
 
 README'deki [2D hedef haritası](atlas/progress.svg) ve [etkileşimli
 panel](atlas/index.html) aynı katalogdan üretildi. 29 Aralık'ta 117
-ölçütün 75'i tamamlandı olarak kayıtlı (%64,1). Bu sayı yerel
-[D8.1](DALGA_KUYRUGU.md) fizik ölçütlerini de içeriyor (`06.04`,
-`06.05`, `06.08`). D7.33 sonuçları bu değişiklikleri kapsamıyor.
+ölçütün 77'si tamamlandı (%65,8). Fizik alanı 8/8 oldu.
 D8.1 fizik testleri Colab Debug üzerinde `1c0bb38` ile geçti.
 D8.2 için [yatay platform ve mesafe bağı](../src/physics/README.md)
-uygulandı. 06.06 ve 06.07 Colab doğrulaması bekliyor.
+ölçütleri 06.06 ve 06.07, `5e88281` üzerinde Colab GCC 13.3.0 ile geçti.
+`tests/physics2.c` dosyası `src/input/input.c`, `src/core/log.c` ve
+`src/physics/physics2.c` ile `-std=c2x -Wall -Wextra -Werror -Iinclude`
+ve `-lm` kullanılarak ayrı ayrı çalıştırıldı. Debug (`-O0`), Release
+(`-O2 -DNDEBUG`), ASan (`-O1 -fsanitize=address -no-pie`) ve UBSan
+(`-O1 -fsanitize=undefined -fno-sanitize-recover=undefined`) geçti.
+Bu sonuçlar fizik testine aittir. Tam motor ve GPU kapsamı ayrıdır.
 #96 ve fiziksel
 Windows GPU/hoparlör doğrulaması BLOCKED_HUMAN altında.
 

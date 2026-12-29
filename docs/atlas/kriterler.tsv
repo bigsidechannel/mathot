@@ -51,8 +51,8 @@ id	alan	durum	tarih	kaynak	kabul
 06.03	Fizik	done	2026-12-21	#92	Düşük kare hızında oyun zamanını koru
 06.04	Fizik	done	2026-12-29	D8.1	Aynı girdiyi üç kare hızında karşılaştır
 06.05	Fizik	done	2026-12-29	D8.1	Işın sorgusuna katman filtresi uygula
-06.06	Fizik	ready	-	D8.2	Hareketli platformda sürtünmeyi ölç
-06.07	Fizik	ready	-	D8.2	Bağlı gövdeleri yeniden başlatıp karşılaştır
+06.06	Fizik	done	2026-12-29	D8.2	Hareketli platformda sürtünmeyi ölç
+06.07	Fizik	done	2026-12-29	D8.2	Bağlı gövdeleri yeniden başlatıp karşılaştır
 06.08	Fizik	done	2026-12-29	D8.1	Tetikleyici giriş ve çıkış sırasını kaydet
 07.01	Animasyon	done	2026-12-28	D3.1	Zaman çizelgesini oynatıcı ile eşleştir
 07.02	Animasyon	done	2026-12-26	#146	Nesneye PNG kareleri bağla
