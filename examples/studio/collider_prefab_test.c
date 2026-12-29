@@ -342,11 +342,11 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
                   (MtVec2){-2.5f, 2.2f}, (MtVec2){0.8f, 0.8f}) ||
         !add_node(s, 21, "GhostBox", "sprites/box.png", (MtVec2){0.0f, 2.2f},
                   (MtVec2){0.8f, 0.8f}) ||
-        !add_node(s, 22, "AsymCircle", "sprites/box.png", (MtVec2){2.5f, 2.2f},
+        !add_node(s, 22, "AsymCircle", "sprites/box.png", (MtVec2){6.0f, 2.2f},
                   (MtVec2){0.8f, 0.8f}) ||
-        !add_node(s, 23, "AsymBlocker", "sprites/box.png", (MtVec2){2.5f, 0.0f},
+        !add_node(s, 23, "AsymBlocker", "sprites/box.png", (MtVec2){6.0f, 0.0f},
                   (MtVec2){1.6f, 0.6f}) ||
-        !add_node(s, 24, "TriggerSensor", "sprites/goal.png",
+        !add_node(s, 24, "TriggerSensor", "sprites/box.png",
                   (MtVec2){-2.5f, 1.0f}, (MtVec2){1.6f, 1.2f}))
       return false;
     StudioCollider *c_solid = studio_physics_bank_get_or_add(
