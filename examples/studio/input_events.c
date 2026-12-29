@@ -1307,8 +1307,7 @@ void editor_activate(Studio *s, Hit h) {
           s->show_colliders = true;
           editor_mark_prefab_override(s, sel->id, PREFAB_OVR_PHYSICS);
           editor_record(s);
-          studio_status(s, i == STUDIO_COLLIDER_BOX
-                               ? "Box collider enabled."
+          studio_status(s, i == STUDIO_COLLIDER_BOX ? "Box collider enabled."
                            : i == STUDIO_COLLIDER_CIRCLE
                                ? "Circle collider enabled."
                                : "Polygon collider enabled.");

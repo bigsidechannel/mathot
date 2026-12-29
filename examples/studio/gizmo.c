@@ -1690,7 +1690,8 @@ void studio_colliders_draw(Studio *s, const MtEditorScene *scene) {
           if (!studio_gizmo_world_to_screen(s, wp, &hs))
             continue;
           const bool active_h = s->collider_drag_handle == h + 1;
-          const MtRect hr = studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
+          const MtRect hr =
+              studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
           studio_ui_rounded_framed(s, hr, 2.0f, active_h ? col : th->panel,
                                    col);
         }
@@ -1702,7 +1703,8 @@ void studio_colliders_draw(Studio *s, const MtEditorScene *scene) {
           if (!studio_gizmo_world_to_screen(s, hw[h], &hs))
             continue;
           const bool active_h = s->collider_drag_handle == h + 1;
-          const MtRect hr = studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
+          const MtRect hr =
+              studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
           studio_ui_rounded_framed(s, hr, 2.0f, active_h ? col : th->panel,
                                    col);
         }

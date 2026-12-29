@@ -2552,8 +2552,7 @@ static int collider_world_poly(const MtEditorNode *n, const StudioCollider *c,
     const MtVec2 ctr = {n->transform.translation.x + c->offset.x,
                         n->transform.translation.y + c->offset.y};
     for (int i = 0; i < c->poly_count; ++i)
-      out[i] =
-          (MtVec2){ctr.x + c->poly_verts[i].x, ctr.y + c->poly_verts[i].y};
+      out[i] = (MtVec2){ctr.x + c->poly_verts[i].x, ctr.y + c->poly_verts[i].y};
     return c->poly_count;
   }
   const MtAabb2 b = collider_aabb(n, c);
@@ -2692,7 +2691,8 @@ static bool collide_poly_circle(const MtVec2 *poly, int n, MtCircle2 circ,
     }
   }
   const MtVec2 cp = poly_centroid(poly, n);
-  if ((cp.x - circ.center.x) * best.x + (cp.y - circ.center.y) * best.y < 0.0f) {
+  if ((cp.x - circ.center.x) * best.x + (cp.y - circ.center.y) * best.y <
+      0.0f) {
     best.x = -best.x;
     best.y = -best.y;
   }
@@ -4276,7 +4276,8 @@ size_t studio_lighting_build_occluders(const Studio *s,
       for (int k = 0; k < c->poly_count; ++k) {
         const MtVec2 a = c->poly_verts[k];
         const MtVec2 b = c->poly_verts[(k + 1) % c->poly_count];
-        out[count++] = (MtOccluder2){{cx + a.x, cy + a.y}, {cx + b.x, cy + b.y}};
+        out[count++] =
+            (MtOccluder2){{cx + a.x, cy + a.y}, {cx + b.x, cy + b.y}};
       }
       continue;
     }

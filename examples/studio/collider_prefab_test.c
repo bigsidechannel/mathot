@@ -23,8 +23,7 @@ static bool push_mouse_move(MtVec2 p) {
 }
 
 static bool push_key(SDL_Keycode key, SDL_Keymod mod) {
-  SDL_Event ev = {
-      .key = {.type = SDL_EVENT_KEY_DOWN, .key = key, .mod = mod}};
+  SDL_Event ev = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = key, .mod = mod}};
   return SDL_PushEvent(&ev);
 }
 
@@ -61,27 +60,25 @@ static bool write_text_file(const char *path, const char *body) {
 static bool write_hero_prefab(const char *path, const char *name,
                               const char *asset, MtVec2 scale, float rad,
                               uint32_t mask, MtVec2 v2) {
-  StudioPrefab pf = {.scale = scale,
-                     .radians = rad,
-                     .hidden = false,
-                     .has_physics = true,
-                     .physics = {
-                         .shape = STUDIO_COLLIDER_POLYGON,
-                         .body_type = STUDIO_BODY_STATIC,
-                         .size = {1.0f, 1.0f},
-                         .radius = 0.5f,
-                         .gravity_scale = 1.0f,
-                         .friction = 0.2f,
-                         .restitution = 0.0f,
-                         .layer = 1U,
-                         .mask = mask,
-                         .move_speed = 5.5f,
-                         .poly_count = 4,
-                         .poly_verts = {{-0.5f, -0.5f},
-                                        {0.5f, -0.5f},
-                                        v2,
-                                        {-0.5f, 0.5f}},
-                     }};
+  StudioPrefab pf = {
+      .scale = scale,
+      .radians = rad,
+      .hidden = false,
+      .has_physics = true,
+      .physics = {
+          .shape = STUDIO_COLLIDER_POLYGON,
+          .body_type = STUDIO_BODY_STATIC,
+          .size = {1.0f, 1.0f},
+          .radius = 0.5f,
+          .gravity_scale = 1.0f,
+          .friction = 0.2f,
+          .restitution = 0.0f,
+          .layer = 1U,
+          .mask = mask,
+          .move_speed = 5.5f,
+          .poly_count = 4,
+          .poly_verts = {{-0.5f, -0.5f}, {0.5f, -0.5f}, v2, {-0.5f, 0.5f}},
+      }};
   SDL_strlcpy(pf.name, name, sizeof pf.name);
   SDL_strlcpy(pf.asset, asset, sizeof pf.asset);
   return studio_prefab_save(&pf, path);
@@ -135,7 +132,8 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
     return !studio_dirty(s);
   }
   case 1: {
-    /* Physics kartındaki 4 şekil düğmesi kırpmasız çizilmeli ve Poly'ye tıkla. */
+    /* Physics kartındaki 4 şekil düğmesi kırpmasız çizilmeli ve Poly'ye tıkla.
+     */
     if (s->ui_clipped_count != 0) {
       fprintf(stderr, "collider_prefab clip=%d (%ux%u)\n", s->ui_clipped_count,
               s->app.width, s->app.height);
@@ -148,7 +146,8 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
            push_mouse_btn(SDL_EVENT_MOUSE_BUTTON_UP, btn);
   }
   case 2: {
-    const StudioCollider *c = studio_physics_bank_find_const(&s->physics_bank, 10);
+    const StudioCollider *c =
+        studio_physics_bank_find_const(&s->physics_bank, 10);
     if (!c || c->shape != STUDIO_COLLIDER_POLYGON || c->poly_count != 4 ||
         !studio_dirty(s) || s->ui_clipped_count != 0) {
       fprintf(stderr, "collider_prefab poly enable failed clip=%d dirty=%d\n",
@@ -157,8 +156,8 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
     }
     /* Escape ile köşe sürüklemeyi iptal et. */
     MtVec2 v2s = {0}, move_s = {0};
-    if (!studio_gizmo_world_to_screen(
-            s, (MtVec2){base_v2.x, -1.0f + base_v2.y}, &v2s) ||
+    if (!studio_gizmo_world_to_screen(s, (MtVec2){base_v2.x, -1.0f + base_v2.y},
+                                      &v2s) ||
         !studio_gizmo_world_to_screen(
             s, (MtVec2){base_v2.x + 1.0f, -1.0f + base_v2.y + 0.5f}, &move_s))
       return false;
@@ -166,15 +165,16 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
            push_mouse_move(move_s) && push_key(SDLK_ESCAPE, 0);
   }
   case 3: {
-    const StudioCollider *c = studio_physics_bank_find_const(&s->physics_bank, 10);
+    const StudioCollider *c =
+        studio_physics_bank_find_const(&s->physics_bank, 10);
     if (!c || s->collider_drag_handle != 0 ||
         !nearf(c->poly_verts[2].x, base_v2.x) ||
         !nearf(c->poly_verts[2].y, base_v2.y))
       return false;
     /* İçbükey denemesi reddedilmeli, sonra geçerli dışbükey konuma bırak. */
     MtVec2 v2s = {0}, bad_s = {0}, mid_s = {0}, end_s = {0};
-    if (!studio_gizmo_world_to_screen(
-            s, (MtVec2){base_v2.x, -1.0f + base_v2.y}, &v2s) ||
+    if (!studio_gizmo_world_to_screen(s, (MtVec2){base_v2.x, -1.0f + base_v2.y},
+                                      &v2s) ||
         !studio_gizmo_world_to_screen(s, (MtVec2){-3.5f, -1.8f}, &bad_s) ||
         !studio_gizmo_world_to_screen(
             s, (MtVec2){base_v2.x + 0.5f, -1.0f + base_v2.y + 0.3f}, &mid_s) ||
@@ -187,10 +187,11 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
            push_mouse_btn(SDL_EVENT_MOUSE_BUTTON_UP, end_s);
   }
   case 4: {
-    const StudioCollider *c = studio_physics_bank_find_const(&s->physics_bank, 10);
-    if (!c || c->poly_count != 4 || !studio_polygon_is_convex(c->poly_verts, 4) ||
-        !nearf(c->poly_verts[2].x, 4.0f) ||
-        !nearf(c->poly_verts[2].y, 0.7f)) {
+    const StudioCollider *c =
+        studio_physics_bank_find_const(&s->physics_bank, 10);
+    if (!c || c->poly_count != 4 ||
+        !studio_polygon_is_convex(c->poly_verts, 4) ||
+        !nearf(c->poly_verts[2].x, 4.0f) || !nearf(c->poly_verts[2].y, 0.7f)) {
       fprintf(stderr, "collider_prefab drag failed v2=(%.3f,%.3f)\n",
               c ? (double)c->poly_verts[2].x : 0.0,
               c ? (double)c->poly_verts[2].y : 0.0);
@@ -201,7 +202,8 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
     return push_key(SDLK_Z, SDL_KMOD_CTRL);
   }
   case 5: {
-    const StudioCollider *c = studio_physics_bank_find_const(&s->physics_bank, 10);
+    const StudioCollider *c =
+        studio_physics_bank_find_const(&s->physics_bank, 10);
     if (!c || !nearf(c->poly_verts[2].x, base_v2.x) ||
         !nearf(c->poly_verts[2].y, base_v2.y))
       return false;
@@ -209,7 +211,8 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
     return push_key(SDLK_Y, SDL_KMOD_CTRL);
   }
   case 6: {
-    const StudioCollider *c = studio_physics_bank_find_const(&s->physics_bank, 10);
+    const StudioCollider *c =
+        studio_physics_bank_find_const(&s->physics_bank, 10);
     if (!c || !nearf(c->poly_verts[2].x, s_drag_v2.x) ||
         !nearf(c->poly_verts[2].y, s_drag_v2.y))
       return false;
@@ -325,8 +328,7 @@ static bool run_build_step(Studio *s, int frame, const char *project) {
     const int saved_refs = s->prefab_ref_count;
     s->prefab_refs[s->prefab_ref_count++] =
         (StudioPrefabRef){.node_id = 999, .override_mask = 0};
-    SDL_strlcpy(s->prefab_refs[saved_refs].prefab_path,
-                "prefabs/bad.mtprefab",
+    SDL_strlcpy(s->prefab_refs[saved_refs].prefab_path, "prefabs/bad.mtprefab",
                 sizeof s->prefab_refs[saved_refs].prefab_path);
     const int prev_diags = s->edit->diag_count;
     const int errs = studio_prefab_sync(s);

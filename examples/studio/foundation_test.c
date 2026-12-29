@@ -225,8 +225,7 @@ static bool check_physics_editor_and_sim(void) {
   CHECK_SCALE(studio_physics_bank_load(&poly_loaded, tmp_scene) == 1);
   const StudioCollider *lp = studio_physics_bank_find_const(&poly_loaded, 10);
   CHECK_SCALE(lp && lp->shape == STUDIO_COLLIDER_POLYGON &&
-              lp->poly_count == 4 &&
-              fabsf(lp->poly_verts[2].y - 0.7f) < 1e-3f);
+              lp->poly_count == 4 && fabsf(lp->poly_verts[2].y - 0.7f) < 1e-3f);
 
   /* Eksik poly| satırı ve içbükey poligon reddedilmeli, eski banka korunmalı */
   FILE *bad_poly = fopen(tmp_phys, "w");
@@ -254,6 +253,9 @@ static bool check_physics_editor_and_sim(void) {
   remove(tmp_phys);
 
   /* Poligon-poligon ve poligon-daire SAT simülasyonu */
+  mt_editor_preview_stop(&s->app.preview);
+  s->app.playing = false;
+  studio_physics_runtime_stop(s);
   studio_physics_bank_move(&s->physics_bank, &poly_loaded);
   studio_physics_bank_free(&poly_bank);
   s->app.scene.nodes[0] = (MtEditorNode){.id = 10,
