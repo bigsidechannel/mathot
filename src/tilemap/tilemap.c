@@ -186,20 +186,26 @@ MtResult mt_tilemap_visible_bounds(MtTilemap2 map, MtCamera2 camera,
   return MT_SUCCESS;
 }
 
-static double clamp_axis(double pos, double lo_map, double hi_map,
-                         double half_view) {
-  const double lo = lo_map + half_view;
-  const double hi = hi_map - half_view;
+typedef struct AxisClamp {
+  double pos;
+  double lo_map;
+  double hi_map;
+  double half_view;
+} AxisClamp;
+
+static double clamp_axis(AxisClamp axis) {
+  const double lo = axis.lo_map + axis.half_view;
+  const double hi = axis.hi_map - axis.half_view;
   if (lo <= hi) {
-    if (pos < lo) {
+    if (axis.pos < lo) {
       return lo;
     }
-    if (pos > hi) {
+    if (axis.pos > hi) {
       return hi;
     }
-    return pos;
+    return axis.pos;
   }
-  return 0.5 * (lo_map + hi_map);
+  return 0.5 * (axis.lo_map + axis.hi_map);
 }
 
 MtResult mt_tilemap_clamp_camera(MtTilemap2 map, MtCamera2 camera,
@@ -250,10 +256,18 @@ MtResult mt_tilemap_clamp_camera(MtTilemap2 map, MtCamera2 camera,
       !isfinite(half_h)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const double cx =
-      clamp_axis((double)camera.position.x, map_min_x, map_max_x, half_w);
-  const double cy =
-      clamp_axis((double)camera.position.y, map_min_y, map_max_y, half_h);
+  const double cx = clamp_axis((AxisClamp){
+      .pos = (double)camera.position.x,
+      .lo_map = map_min_x,
+      .hi_map = map_max_x,
+      .half_view = half_w,
+  });
+  const double cy = clamp_axis((AxisClamp){
+      .pos = (double)camera.position.y,
+      .lo_map = map_min_y,
+      .hi_map = map_max_y,
+      .half_view = half_h,
+  });
   const MtVec2 pos = {(float)cx, (float)cy};
   if (!vec2_finite(pos)) {
     return MT_ERROR_INVALID_ARGUMENT;
