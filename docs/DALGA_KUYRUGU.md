@@ -103,9 +103,9 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D8.2 `5e88281` üzerinde Colab GCC 13.3.0 ile `tests/physics2.c` Debug, Release, ASan ve UBSan koşuları geçti. 06.06 için yön değiştiren yatay platformda 30 adım boyunca sürtünmeli ve sürtünmesiz gövdeler karşılaştırıldı. 06.07 için eşit kütleli iki gövdenin konum ve hızları yeniden başlatmadan sonra 120 adımın her birinde eşleşti.
 
 - [x] D8.3 01.08 · `8ba84ce` Colab GCC 13.3.0 üzerinde 216.000 karede 64 canlı yuva ve 896 bayt tepe kullanımı ölçüldü. 211 dolu havuz denemesi güvenli biçimde reddedildi. Dört profilde de kapanışta canlı yuva sayısı ve arena konumu sıfırdı.
-- [?] D8.4 01.09 · İş kuyruğunu yük altında kayıpsız kapat. Kabul edilen işlerin her birinin tam bir kez tamamlandığını doğrula.
+- [x] D8.4 01.09 · `a44f111` üzerinde dört üreticiyle 30 Colab koşusunda 491.590 kabul edilen iş tam bir kez tamamlandı. Dolu ve kapalı kuyruk, geri çağrıdan kapatma ve en küçük kurulu paket geçerli.
 
-- [ ] D8.5 01.10 · Eski C23 tüketicisinin hata sonuçlarını güncel kütüphane ile karşılaştır.
+- [?] D8.5 01.10 · Eski C23 tüketicisinin hata sonuçlarını güncel kütüphane ile karşılaştır.
 
 ## BLOCKED_HUMAN
 

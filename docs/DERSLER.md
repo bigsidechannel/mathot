@@ -1063,3 +1063,7 @@ regresyon kontrolünü ekle.
   gönderimler kaybolur. Kabul ve kapatma aynı kilitte sıralanır. İşçiyi
   yalnız kuyruk kapalı ve boşsa durdur. `tests/jobs.c` bekletilen bir iş,
   dolu tek yuva, işçiden kapatma ve dört üreticinin iş kayıtlarını kapsar.
+- D8.5 · Eski örneğin başarıyla derlenmesi hata sözleşmesinin korunduğunu
+  kanıtlamaz. Aynı C23 çağrılarının sayısal sonucunu ve adını iki sürümde
+  karşılaştır. İki boş çıktının eşit sayılmasını önlemek için senaryo
+  sayısını da denetle. Hatalı durumda önceki arşivi koru.

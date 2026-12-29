@@ -35,8 +35,25 @@ python3 scripts/tuketici-kontrol.py build-release --cc gcc --migration
 ```
 
 Denetim arşivi ayrı bir köke açar. Asgari sürüm 1.0 kabul edilmeli, 0.9
-reddedilmelidir. 0.5.0, 0.7.0, 0.8.0, 0.9.0 ve 1.0.0–1.35.0 örneklerinde
+reddedilmelidir. 0.5.0, 0.7.0, 0.8.0, 0.9.0 ve 1.0.0–1.42.0 örneklerinde
 eski EXACT isteği reddedilir. Yalnızca CMake sürüm sabitlemesi güncellenir.
 Aynı C kaynağı yeniden derlenir, sürüm testi ve paketli PNG ile FLAC
 okumaları çalıştırılır. Aynı C kodunu paylaşan örnekler vardır. Bu test
 genel API'nin tüm çağrılarını veya fiziksel Windows GPU'sunu doğrulamaz.
+
+
+## 1.0.0 sonuç kodu karşılaştırması
+
+`--migration` seçeneği 1.0.0 kaydından (`242722f`) günlük, matematik ve
+girdi kaynaklarını ve başlıklarını geçici bir dizine alır. Aynı
+[C23 tüketicisini](../tests/compat/results.c) önce o kaynaklarla, sonra
+CPack arşivinden çıkarılan güncel başlık ve kütüphaneyle derler.
+Eski sürümün özgün `tests/log.c` dosyasını da güncel paketle çalıştırır.
+
+İki çalışmanın 19 satırlık çıktıları eşleşmelidir. Altı sonuç sabiti ve
+bilinmeyen kodun adı, geçersiz vektör ve giriş değerleri, dolu bağ ve
+olay tabloları, zaman sırası, aynı tuşu tekrar bağlama ve hatadan sonra
+işleme devam etme sınanır. İşlem, sayısal değer ve ad ayrı kaydedilir.
+Tanı iletisinin dosya ve satır numarası karşılaştırmaya girmez.
+Geçmiş eksikse veya çıktılar farklıysa önceki teslim arşivi korunur.
+Yalnız geçerli ağacın davranışı için `core.results` CTest testi yeterlidir.

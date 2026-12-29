@@ -6,11 +6,19 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-29 Aralık 2026 · D8.3 `ce646d2` sonrasında [D8.4](DALGA_KUYRUGU.md)
-için [sınırlı iş kuyruğu](../src/jobs/README.md) eklendi. Kapanışta
-kabul edilmiş işlerin tam bir kez çalıştığını ve kurulu paketin
-iş parçacığı bağımlılığını Colab'da doğrula. Sırada D8.5 var.
-[Hedef haritasında](atlas/README.md) 78/117 ölçüt tamamlandı (%66,7).
+29 Aralık 2026 · [D8.5](DALGA_KUYRUGU.md) için [1.0.0 hata kodu
+karşılaştırması](API.md) eklendi. Tam Git geçmişiyle kurulu paketi ve
+negatif senaryoları Colab'da doğrula. [Hedef haritasında](atlas/README.md)
+79/117 ölçüt tamamlandı (%67,5).
+
+D8.4 `a44f111` Linux Colab GCC 13.3.0 üzerinde [iş kuyruğu](../src/jobs/README.md)
+testini 10 Debug, 10 Release ve 10 ASan+UBSan koşusunda geçti. 31 bekleme
+yuvasına dört üreticiden 491.590 iş kabul edildi. Kayıp ve yinelenme sıfır.
+LSan açık, bastırma yoktu. En küçük Release kurulumu 45/45 geçti.
+`scripts/tuketici-kontrol.py build-min --cc gcc --config Release`
+yeni iş kuyruğunu bağımsız tüketicide doğruladı. TSan çalıştırıcısı
+bellek eşleme hatasıyla başlamadı. Windows çalıştırması sınanmadı.
+
 Motor sürümü 1.43.0, uyumlu API eklemeleri 1.44.0 adayıdır.
 [Her değişiklik hemen eşitlenir](../AGENTS.md). Gönderilmiş olması tek
 başına test kanıtı değildir.

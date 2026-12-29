@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- C23 geçiş denetimi artık 1.0.0 ile kurulu paketin hata kodlarını ve
+  hata sonrası davranışını karşılaştırır.
+
 - [İş kuyruğu](src/jobs/README.md) sınırlı kapasite, çoklu üretici ve
   kabul sırasına göre kayıpsız kapanış sağlar. Linux'ta en küçük CMake
   paketi de Threads hedefini bulur. Eklenen C23 API 1.44.0 adayıdır.

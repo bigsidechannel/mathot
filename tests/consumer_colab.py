@@ -75,6 +75,7 @@ def test_tuketici_kontrol(tmp: Path) -> None:
     version = "1.43.0"
     syn_root = tmp / "syn_root"
     (syn_root / "tests" / "fixtures").mkdir(parents=True)
+    shutil.copytree(REPO / "tests" / "compat", syn_root / "tests" / "compat")
     (syn_root / "tests" / "fixtures" / "sample.txt").write_text("ok\n", encoding="utf-8")
     (syn_root / "VERSION").write_text(f"{version}\n", encoding="utf-8")
     (syn_root / "include" / "mathot").mkdir(parents=True)
@@ -191,6 +192,17 @@ args = sys.argv[1:]
 if "--build" in args:
     bdir = Path(args[args.index("--build") + 1])
     bdir.mkdir(parents=True, exist_ok=True)
+    if bdir.name == "result-build":
+        for name in ("reference", "current", "legacy_log"):
+            exe = bdir / name
+            codes = [f"case-{i} {i}" for i in range(19)]
+            if name == "current" and os.environ.get("FAKE_MIG_MODE") == "wrong_code":
+                codes[3] = "case-3 9"
+            if os.environ.get("FAKE_MIG_MODE") == "empty_trace":
+                codes = []
+            exe.write_text("#!/bin/sh\n" + "".join(f"echo '{code}'\n" for code in codes), encoding="utf-8")
+            exe.chmod(0o755)
+        sys.exit(0)
     exe = bdir / "consumer"
     mode = os.environ.get("FAKE_CONSUMER_MODE", "ok")
     lines = ["mathot 0.0.0"] if mode == "mismatch" else [f"mathot {os.environ['FAKE_VER']}", "audio", "files"]
@@ -237,6 +249,11 @@ if args and args[0] == "show" and ":examples/consumer/" in args[1]:
                 sys.stdout.write(f"set(required_version {k})\n")
             sys.exit(0)
     sys.exit(1)
+if args and args[0] == "show" and args[1].endswith((".c", ".h")):
+    if os.environ.get("FAKE_MIG_MODE") == "no_history":
+        sys.exit(1)
+    sys.stdout.write("/* historical fixture */\n")
+    sys.exit(0)
 real_git = os.environ["REAL_GIT"]
 sys.exit(subprocess.call([real_git, *args]))
 """,
@@ -339,6 +356,17 @@ sys.exit(subprocess.call([real_git, *args]))
         expect_substr="Beklenmeyen sürüm sabitlemesi",
     )
 
+    for mode, reason in (("wrong_code", "Sonuç kodu değişti"),
+                         ("empty_trace", "Eksik sonuç izi"),
+                         ("no_history", "Tam Git geçmişi gerekli")):
+        run_expect_fail(
+            [sys.executable, str(CONSUMER_TOOL), str(syn_build), "--cc", "fake-cc",
+             "--migration", "--root", str(syn_root)],
+            f"tuketici migration {mode}",
+            env={**base_env, "FAKE_MIG_MODE": mode},
+            expect_substr=reason,
+        )
+
     # Hedef arşiv sembolik bağlantı ise reddedilmeli
     sym_dest_build = tmp / "sym_dest_build"
     shutil.copytree(syn_build, sym_dest_build)
@@ -400,6 +428,8 @@ sys.exit(subprocess.call([real_git, *args]))
         ],
         env=base_env, capture_output=True, text=True, check=True, timeout=30,
     )
+    if "Result compatibility 1.0.0 OK (19 cases, legacy_log)" not in ok.stdout:
+        raise AssertionError("Eski C23 hata kodu karşılaştırması çalışmadı.")
     if "99.0.0 reddedildi" not in ok.stdout or ok.stdout.count(f"-> {version} OK") != len(mod.PREVIOUS_RELEASES):
         raise AssertionError(f"Beklenmeyen tüketici çıktısı:\n{ok.stdout}")
     if sentinel_archive.read_bytes() == b"PREV_ARCHIVE_SENTINEL":

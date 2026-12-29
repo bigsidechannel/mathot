@@ -1,5 +1,6 @@
 """CPack çıktısını ayrı bir köke taşıyıp bağımsız C23 tüketicisini çalıştır."""
 import argparse
+from collections.abc import Callable
 import os
 from pathlib import Path, PurePosixPath
 import platform
@@ -297,6 +298,47 @@ def _write_archive_atomic(src: Path, dest: Path) -> None:
                 pass
 
 
+def _compare_result_codes(root: Path, work: Path,
+                          configure: Callable[[Path, Path], list[str]]) -> None:
+    """1.0.0 kaynakları ve kurulu paket için aynı C23 sonuç izini karşılaştır."""
+    source = work / "result-source"
+    binary = work / "result-build"
+    source.mkdir()
+    probe = root / "tests" / "compat"
+    if probe.is_symlink() or not probe.is_dir():
+        raise ValueError("Sonuç karşılaştırma dizini bulunamadı veya bağlantı.")
+    for name in ("results.c", "CMakeLists.txt"):
+        _validate_regular_nonempty_file(probe / name, name)
+        shutil.copyfile(probe / name, source / name)
+    old = PREVIOUS_RELEASES["1.0.0"]
+    for name in ("include/mathot/log.h", "include/mathot/math2.h", "include/mathot/input.h",
+                 "src/core/log.c", "src/math/math2.c", "src/input/input.c", "tests/log.c"):
+        git = subprocess.run(["git", "show", f"{old}:{name}"], cwd=root, capture_output=True)
+        if git.returncode or not git.stdout:
+            raise ValueError(f"1.0.0 sonuç kaynağı okunamadı: {name}. Tam Git geçmişi gerekli.")
+        dest = source / "old" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(git.stdout)
+    _run_checked(configure(source, binary), cwd=work, label="Sonuç karşılaştırma yapılandırması")
+    _run_checked(["cmake", "--build", str(binary), "--parallel", "1"], cwd=work,
+                 label="Sonuç karşılaştırma derlemesi")
+
+    def execute(name: str) -> list[str]:
+        exe = binary / (name + (".exe" if sys.platform == "win32" else ""))
+        _validate_regular_nonempty_file(exe, name)
+        return _run_checked([str(exe)], cwd=work, label=name).stdout.splitlines()
+
+    execute("legacy_log")
+    baseline = execute("reference")
+    current = execute("current")
+    if len(baseline) != 19 or len(current) != len(baseline):
+        raise ValueError(f"Eksik sonuç izi: 1.0.0={len(baseline)}, paket={len(current)}")
+    for before, after in zip(baseline, current):
+        if before != after:
+            raise ValueError(f"Sonuç kodu değişti: {before!r} / {after!r}")
+    print(f"Result compatibility 1.0.0 OK ({len(baseline)} cases, legacy_log)")
+
+
 def verify_consumer_package(
     build_dir: Path | str,
     cc: str,
@@ -484,6 +526,7 @@ def verify_consumer_package(
         reject(source, "99.0.0")
 
         if migration:
+            _compare_result_codes(root_resolved, work, configure)
             minimum = work / "minimum"
             minimum.mkdir()
             for requested in ("1.0", "0.9"):
