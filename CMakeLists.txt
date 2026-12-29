@@ -359,6 +359,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.gpu_disk_api COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/gpu_disk_api.py")
       set_tests_properties(tools.gpu_disk_api PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.consumer_colab COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer_colab.py")
+      set_tests_properties(tools.consumer_colab PROPERTIES TIMEOUT 30)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)

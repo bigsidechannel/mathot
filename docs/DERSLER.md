@@ -1,5 +1,21 @@
 # Tekrarı önleme
 
+## Tüketici doğrulaması ve Colab araçlarında yerel yol sızıntısı, kirli ağaç ve atomik çıktı koruması · D7.11
+
+[tuketici-kontrol.py](../scripts/tuketici-kontrol.py) daha önce arşiv içeriğini
+`shutil.unpack_archive` ile üye denetimi yapmadan açıyor, yerel yol sızıntısını
+yalnız `package/*.cmake` içinde depo kökü ve `_deps/` ile sınırlıyor ve
+`shutil.copy2` ile önceki arşivi doğrudan ezebiliyordu.
+[colab_cpu.py](../scripts/colab_cpu.py) `cmake -E capabilities` JSON hatasında
+ham istisna veriyor, sıfır Git kimliğini ve `https://` dışı ya da kirli kaynak
+depoları reddetmiyordu. [colab.sh](../scripts/colab.sh) ise `colab_cpu.py`
+varlığını, günlük dosyası sembolik bağlantı/aygıt yolu güvenliğini ve
+`MATHOT_CPU_OK` işaretinden önce çıktı yazımını atomik korumaya almıyordu.
+Üç araç da ön doğrulama, güvenli arşiv çıkarma, genişletilmiş sızıntı taraması,
+kirli çalışma ağacı reddi ve atomik değiştirmeyle güçlendirildi; Linux CTest
+üzerindeki [consumer_colab.py](../tests/consumer_colab.py) (`tools.consumer_colab`)
+tüm senaryoları doğrular.
+
 ## GPU paketi, Windows test diski ve API belgesinde aygıt yolu ile atomik çıktı koruması · D7.10
 
 [gpu-paketi.py](../scripts/gpu-paketi.py) daha önce eksik argümanda

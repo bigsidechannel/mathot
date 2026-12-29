@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/scripts"
-cp scripts/colab.sh "$tmp/scripts/"
+cp scripts/colab.sh scripts/colab_cpu.py "$tmp/scripts/"
 export SHA=0123456789012345678901234567890123456789
 git() {
     case "$1" in
