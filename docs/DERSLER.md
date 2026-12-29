@@ -1,5 +1,9 @@
 # Tekrarı önleme
 
+## Teslim, çoklu sahne ve iki sahne araçlarında arşiv doğrulaması ile atomik çıktı koruması · D7.17
+
+[studyo-teslim.py](../scripts/studyo-teslim.py) daha önce `--shots-dir` altındaki mevcut PNG dosyalarını koşunun başında siliyor, Linux `.tar.gz` arşivini `tarfile.extractall` ile üye türü ve dizin geçişi denetimi yapmadan açıyor, `.sha256` yan dosyalarını, ELF64/PE64 başlıklarını, Windows ZIP CRC32/üye güvenliğini ve ekran görüntüsü PNG CRC32/uzunluğunu doğrulamıyordu. [studyo-coklu-sahne.py](../scripts/studyo-coklu-sahne.py) ile [studyo-iki-sahne.py](../scripts/studyo-iki-sahne.py) ise eksik `win_player` girdisini sessizce atlıyor, `shutil.unpack_archive`/`tarfile.extractall` kullanıyor, FNV-1a ve `.sha256` özetlerini doğrulamıyor, `windows-gpu.yml` içindeki Windows paketleme dalını kapsamıyor ve korumalı atomik `--json-out` çıktısı sunmuyordu. Üç araç da sıkı ön doğrulama, güvenli çapraz platform arşiv açma, PNG/WAV/FNV-1a bütünlük denetimi ve hata durumunda önceki çıktıyı koruyan `fsync` destekli atomik `--shots-dir` ile `--json-out` yazımıyla güçlendirildi; Linux CTest üzerindeki [studio_delivery_scenes.py](../tests/studio_delivery_scenes.py) (`tools.studio_delivery_scenes`) tüm pozitif ve bozuk/saldırgan girdi senaryolarını doğrular.
+
 ## Paketleme, editör dışa aktarımı ve varlık denetimi araçlarında arşiv doğrulaması ile atomik JSON koruması · D7.16
 
 [studyo-paket.py](../scripts/studyo-paket.py) daha önce Linux
