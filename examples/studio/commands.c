@@ -473,9 +473,12 @@ void editor_finish_edit(Studio *s, bool commit) {
         if (s->edit_field == 4)
           value *= 0.017453293f;
         *editor_property(n, s->edit_field) = value;
-        if (s->edit_field == 2 || s->edit_field == 3)
-          editor_mark_prefab_override(s, n->id,
-                                      PREFAB_OVR_SCALE | PREFAB_OVR_ROT);
+        if (s->edit_field == 0 || s->edit_field == 1)
+          editor_mark_prefab_override(s, n->id, PREFAB_OVR_POS);
+        else if (s->edit_field == 2 || s->edit_field == 3)
+          editor_mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
+        else if (s->edit_field == 4)
+          editor_mark_prefab_override(s, n->id, PREFAB_OVR_ROT);
         editor_record(s);
         studio_status(s, "Property updated.");
       }
@@ -1665,7 +1668,7 @@ void editor_place_last_prefab(Studio *s) {
     }
   }
   studio_sel_clear(s);
-  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  editor_record(s);
   const MtEditorNode *placed = editor_selection(s);
   char msg[160];
   SDL_snprintf(msg, sizeof(msg), "Prefab placed: %s",
@@ -1740,7 +1743,7 @@ void editor_sync_prefabs_cmd(Studio *s) {
   const uint64_t before = studio_edit_hash(s);
   const int errs = studio_prefab_sync(s);
   if (studio_edit_hash(s) != before)
-    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+    editor_record(s);
   if (errs > 0) {
     s->filter = 3;
     s->show_log = true;

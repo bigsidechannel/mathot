@@ -201,6 +201,20 @@ int main(int argc, char **argv) {
   const bool keyboard_test =
       keyboard_reopen || (keyboard_args && !strcmp(argv[1], "--test-keyboard"));
   const int keyboard_limit = keyboard_reopen ? 1 : studio_keyboard_frames();
+  const bool cp_build_args =
+      argc == 4 && argv[2][0] &&
+      (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact"));
+  const bool cp_build =
+      cp_build_args && !strcmp(argv[1], "--test-collider-prefab-build");
+  const bool cp_reopen =
+      argc == 3 && argv[2][0] &&
+      !strcmp(argv[1], "--test-collider-prefab-reopen");
+  const bool cp_play =
+      argc == 4 && argv[2][0] && argv[3][0] &&
+      !strcmp(argv[1], "--test-collider-prefab-play");
+  const bool cp_test = cp_build || cp_reopen || cp_play;
+  const int cp_mode = cp_build ? 0 : cp_reopen ? 1 : 2;
+  const int cp_limit = studio_collider_prefab_frames(cp_mode);
   const bool a11y_test = argc == 4 && strcmp(argv[1], "--test-a11y") == 0;
   const bool shelf_compact =
       argc == 6 && strcmp(argv[1], "--test-shelf-compact") == 0;
@@ -376,7 +390,7 @@ int main(int argc, char **argv) {
       preview_test || diag_test || anim_test || sprite_anim_test ||
       tiles_test || fx_test || rules_test || persist_test || nocode_test ||
       recovery_mode || perf_test || layout_mode || a11y_test || shelf_test ||
-      keyboard_test || multi_test || prefab_test || layers_test ||
+      keyboard_test || cp_test || multi_test || prefab_test || layers_test ||
       camera_test || rule_dbg_test || audio_grp_test || i18n_ui_test ||
       map_perf_test || export_game_test || tree_search_test ||
       multi_scene_test || asset_search_test || duplicate_test || reorder_test ||
@@ -390,15 +404,17 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
     return EXIT_FAILURE;
   }
-  const bool compact =
-      (keyboard_test && !strcmp(argv[3], "compact")) ||
-      nocode_compact || guard_compact || shelf_compact || recovery_compact ||
-      fx_save_compact || anim_save_compact || sprite_anim_save_compact ||
-      rules_compact || shell_compact || theme_compact || drawer_compact ||
-      panels160_compact || ergonomy_compact || gizmo_compact || za_compact ||
-      delivery_build_compact || frame_perf_compact ||
-      (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
-      layout_mode == 3;
+  const bool compact = (keyboard_test && !strcmp(argv[3], "compact")) ||
+                       (cp_build && !strcmp(argv[3], "compact")) ||
+                       nocode_compact || guard_compact || shelf_compact ||
+                       recovery_compact || fx_save_compact ||
+                       anim_save_compact || sprite_anim_save_compact ||
+                       rules_compact || shell_compact || theme_compact ||
+                       drawer_compact || panels160_compact ||
+                       ergonomy_compact || gizmo_compact || za_compact ||
+                       delivery_build_compact || frame_perf_compact ||
+                       (argc == 2 && strcmp(argv[1], "--compact") == 0) ||
+                       layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
   const bool interactive = argc == 1 || open_proj_cli || new_proj_cli ||
@@ -448,7 +464,8 @@ int main(int argc, char **argv) {
          marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
          ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
          delivery_parity || delivery_missing || delivery_save_fail ||
-         keyboard_reopen || frame_perf_edit || frame_perf_play))
+         keyboard_reopen || cp_reopen || cp_play || frame_perf_edit ||
+         frame_perf_play))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -739,6 +756,14 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Klavye adımı %d başarısız", frames);
       if (++frames == keyboard_limit)
+        break;
+    }
+    if (cp_test && ok) {
+      ok = studio_check_collider_prefab(&s, frames, argv[2], cp_mode,
+                                        cp_play ? argv[3] : NULL);
+      if (!ok)
+        SDL_SetError("Çarpışma/prefab adımı %d başarısız", frames);
+      if (++frames == cp_limit)
         break;
     }
     if (a11y_test && ok) {
@@ -1053,6 +1078,7 @@ int main(int argc, char **argv) {
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
       (shelf_test && frames < 5) ||
       (keyboard_test && frames < keyboard_limit) ||
+      (cp_test && frames < cp_limit) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||
       (prefab_test && frames < (prefab_verify ? 3 : 5)) ||
       (layers_test && frames < 3) || (camera_test && frames < 3) ||

@@ -198,10 +198,92 @@ static bool check_physics_editor_and_sim(void) {
   CHECK_SCALE(saw_trigger_overlap);
   CHECK_SCALE(ghost_y < -2.0f); /* Layer 2 maske 2 zeminden geçti */
 
+  /* 4. Poligon collider kayıt/yeniden yükleme, bozuk/içbükey reddi ve SAT */
+  StudioPhysicsBank poly_bank = {0};
+  StudioCollider *cp =
+      studio_physics_bank_get_or_add(&poly_bank, 10, (MtVec2){4.0f, 1.0f});
+  StudioCollider *cp_dyn =
+      studio_physics_bank_get_or_add(&poly_bank, 11, (MtVec2){1.0f, 1.0f});
+  StudioCollider *cp_circ =
+      studio_physics_bank_get_or_add(&poly_bank, 12, (MtVec2){1.0f, 1.0f});
+  CHECK_SCALE(cp && cp_dyn && cp_circ);
+  cp->shape = STUDIO_COLLIDER_POLYGON;
+  cp->poly_count = 4;
+  cp->poly_verts[0] = (MtVec2){-2.0f, -0.5f};
+  cp->poly_verts[1] = (MtVec2){2.0f, -0.5f};
+  cp->poly_verts[2] = (MtVec2){2.0f, 0.7f};
+  cp->poly_verts[3] = (MtVec2){-2.0f, 0.5f};
+  cp_dyn->shape = STUDIO_COLLIDER_POLYGON;
+  cp_dyn->body_type = STUDIO_BODY_DYNAMIC;
+  studio_physics_collider_init_polygon(cp_dyn);
+  cp_circ->shape = STUDIO_COLLIDER_CIRCLE;
+  cp_circ->body_type = STUDIO_BODY_DYNAMIC;
+  cp_circ->radius = 0.5f;
+  CHECK_SCALE(studio_physics_bank_save(&poly_bank, tmp_scene));
+
+  StudioPhysicsBank poly_loaded = {0};
+  CHECK_SCALE(studio_physics_bank_load(&poly_loaded, tmp_scene) == 1);
+  const StudioCollider *lp = studio_physics_bank_find_const(&poly_loaded, 10);
+  CHECK_SCALE(lp && lp->shape == STUDIO_COLLIDER_POLYGON &&
+              lp->poly_count == 4 &&
+              fabsf(lp->poly_verts[2].y - 0.7f) < 1e-3f);
+
+  /* Eksik poly| satırı ve içbükey poligon reddedilmeli, eski banka korunmalı */
+  FILE *bad_poly = fopen(tmp_phys, "w");
+  CHECK_SCALE(bad_poly != NULL);
+  fputs("mathot-physics-v1\n"
+        "collider|10|3|0|0|0.0|0.0|4.0|1.0|0.5|1.0|0.2|0.0|1|65535|0|0|5.5\n",
+        bad_poly);
+  fclose(bad_poly);
+  CHECK_SCALE(studio_physics_bank_load(&poly_loaded, tmp_scene) == -1);
+  CHECK_SCALE(poly_loaded.count == 3);
+
+  bad_poly = fopen(tmp_phys, "w");
+  CHECK_SCALE(bad_poly != NULL);
+  fputs("mathot-physics-v1\n"
+        "collider|10|3|0|0|0.0|0.0|4.0|1.0|0.5|1.0|0.2|0.0|1|65535|0|0|5.5\n"
+        "poly|10|4|-2|-0.5|2|-0.5|0|0|-2|0.5\n",
+        bad_poly);
+  fclose(bad_poly);
+  CHECK_SCALE(studio_physics_bank_load(&poly_loaded, tmp_scene) == -1);
+  CHECK_SCALE(poly_loaded.count == 3);
+
+  /* Bozuk olmayan içbükey API testi */
+  const MtVec2 concave[4] = {{-1, -1}, {1, -1}, {0, -0.2f}, {-1, 1}};
+  CHECK_SCALE(!studio_polygon_is_convex(concave, 4));
+  remove(tmp_phys);
+
+  /* Poligon-poligon ve poligon-daire SAT simülasyonu */
+  studio_physics_bank_move(&s->physics_bank, &poly_loaded);
+  studio_physics_bank_free(&poly_bank);
+  s->app.scene.nodes[0] = (MtEditorNode){.id = 10,
+                                         .name = "PolyFloor",
+                                         .visible = true,
+                                         .transform.translation = {0.0f, 0.0f},
+                                         .transform.scale = {4.0f, 1.0f}};
+  s->app.scene.nodes[1] = (MtEditorNode){.id = 11,
+                                         .name = "PolyBox",
+                                         .visible = true,
+                                         .transform.translation = {-0.8f, 2.0f},
+                                         .transform.scale = {1.0f, 1.0f}};
+  s->app.scene.nodes[2] = (MtEditorNode){.id = 12,
+                                         .name = "PolyBall",
+                                         .visible = true,
+                                         .transform.translation = {0.9f, 2.0f},
+                                         .transform.scale = {1.0f, 1.0f}};
+  s->app.scene.count = 3;
+  CHECK_SCALE(studio_runtime_start_play(s));
+  for (int step = 0; step < 90; ++step)
+    studio_physics_runtime_step(s, STUDIO_TICK_NS);
+  CHECK_SCALE(s->physics_runtime[1].grounded);
+  CHECK_SCALE(s->physics_runtime[2].grounded);
+  CHECK_SCALE(s->app.preview.runtime.nodes[1].transform.translation.y > 0.5f);
+  CHECK_SCALE(s->app.preview.runtime.nodes[2].transform.translation.y > 0.5f);
+
   studio_runtime_shutdown(s);
   free(s);
   puts("STUDIO_PHYSICS_OK bank=200 save_reload=1 v2_rejected=1 bounce=1 "
-       "trigger=1 mask_filter=1");
+       "trigger=1 mask_filter=1 poly_sat=1");
   return true;
 }
 

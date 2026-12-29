@@ -87,6 +87,12 @@ expect_prewindow_reject("Gecersiz veya eksik --anim-trace yolu" --project "${vp}
 execute_process(COMMAND "${PROGRAM}" --project "${vp}" --frame-perf "" RESULT_VARIABLE status ERROR_VARIABLE error TIMEOUT 5)
 check_prewindow_result("Gecersiz --frame-perf cikti yolu" "${status}" "${error}" "--frame-perf empty")
 expect_prewindow_reject("Gecersiz --frame-perf cikti yolu" --project "${vp}" --frame-perf "${TEST_DIR}/no_dir/f.png")
+expect_prewindow_reject("Gecersiz veya eksik --state-out yolu" --project "${vp}" --smoke-frames 5 --state-out)
+execute_process(COMMAND "${PROGRAM}" --project "${vp}" --smoke-frames 5 --state-out "" RESULT_VARIABLE status ERROR_VARIABLE error TIMEOUT 5)
+check_prewindow_result("Gecersiz veya eksik --state-out yolu" "${status}" "${error}" "--state-out empty")
+expect_prewindow_reject("Gecersiz veya eksik --state-out yolu" --project "${vp}" --smoke-frames 5 --state-out --test-right)
+expect_prewindow_reject("Gecersiz veya eksik --state-out yolu" --project "${vp}" --smoke-frames 5 --state-out "${TEST_DIR}/no_dir/s.state")
+expect_prewindow_reject("Test ve izleme secenekleri --smoke-frames gerektirir" --project "${vp}" --state-out "${TEST_DIR}/ok.state")
 expect_prewindow_reject("Test ve izleme secenekleri --smoke-frames gerektirir" --project "${vp}" --test-right)
 
 # Eksik veya bozuk proje ve paket

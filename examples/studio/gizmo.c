@@ -1663,18 +1663,49 @@ void studio_colliders_draw(Studio *s, const MtEditorScene *scene) {
           has_prev = false;
         }
       }
+    } else if (c->shape == STUDIO_COLLIDER_POLYGON && c->poly_count >= 3) {
+      MtVec2 sc[STUDIO_COLLIDER_MAX_VERTS];
+      bool ok = true;
+      for (int k = 0; k < c->poly_count && k < STUDIO_COLLIDER_MAX_VERTS; ++k) {
+        const MtVec2 wp = {ctr.x + c->poly_verts[k].x,
+                           ctr.y + c->poly_verts[k].y};
+        if (!studio_gizmo_world_to_screen(s, wp, &sc[k])) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok)
+        continue;
+      for (int k = 0; k < c->poly_count; ++k)
+        studio_ui_stroke(s, sc[k], sc[(k + 1) % c->poly_count], lw, col);
     }
 
     if (selected) {
-      MtVec2 hw[4];
-      collider_cardinal_world(n, c, hw);
-      for (int h = 0; h < 4; ++h) {
-        MtVec2 hs = {0};
-        if (!studio_gizmo_world_to_screen(s, hw[h], &hs))
-          continue;
-        const bool active_h = s->collider_drag_handle == h + 1;
-        const MtRect hr = studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
-        studio_ui_rounded_framed(s, hr, 2.0f, active_h ? col : th->panel, col);
+      if (c->shape == STUDIO_COLLIDER_POLYGON && c->poly_count >= 3) {
+        for (int h = 0; h < c->poly_count && h < STUDIO_COLLIDER_MAX_VERTS;
+             ++h) {
+          const MtVec2 wp = {ctr.x + c->poly_verts[h].x,
+                             ctr.y + c->poly_verts[h].y};
+          MtVec2 hs = {0};
+          if (!studio_gizmo_world_to_screen(s, wp, &hs))
+            continue;
+          const bool active_h = s->collider_drag_handle == h + 1;
+          const MtRect hr = studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
+          studio_ui_rounded_framed(s, hr, 2.0f, active_h ? col : th->panel,
+                                   col);
+        }
+      } else {
+        MtVec2 hw[4];
+        collider_cardinal_world(n, c, hw);
+        for (int h = 0; h < 4; ++h) {
+          MtVec2 hs = {0};
+          if (!studio_gizmo_world_to_screen(s, hw[h], &hs))
+            continue;
+          const bool active_h = s->collider_drag_handle == h + 1;
+          const MtRect hr = studio_ui_area(hs.x - 4.0f, hs.y - 4.0f, 8.0f, 8.0f);
+          studio_ui_rounded_framed(s, hr, 2.0f, active_h ? col : th->panel,
+                                   col);
+        }
       }
     }
   }
@@ -1692,6 +1723,22 @@ int studio_collider_hit_handle(const Studio *s, const MtEditorScene *scene,
       studio_physics_bank_find_const(&s->physics_bank, n->id);
   if (!c || c->shape == STUDIO_COLLIDER_NONE)
     return 0;
+  if (c->shape == STUDIO_COLLIDER_POLYGON && c->poly_count >= 3) {
+    const MtVec2 ctr = {n->transform.translation.x + c->offset.x,
+                        n->transform.translation.y + c->offset.y};
+    for (int h = 0; h < c->poly_count && h < STUDIO_COLLIDER_MAX_VERTS; ++h) {
+      const MtVec2 wp = {ctr.x + c->poly_verts[h].x,
+                         ctr.y + c->poly_verts[h].y};
+      MtVec2 hs = {0};
+      if (!studio_gizmo_world_to_screen(s, wp, &hs))
+        continue;
+      const float dx = mouse.x - hs.x;
+      const float dy = mouse.y - hs.y;
+      if (dx * dx + dy * dy <= 81.0f)
+        return h + 1;
+    }
+    return 0;
+  }
   MtVec2 hw[4];
   collider_cardinal_world(n, c, hw);
   for (int h = 0; h < 4; ++h) {
@@ -1709,7 +1756,8 @@ int studio_collider_hit_handle(const Studio *s, const MtEditorScene *scene,
 void studio_collider_drag_update(Studio *s, const MtEditorScene *scene,
                                  MtVec2 mouse, bool snap) {
   if (!s || !scene || s->collider_drag_handle < 1 ||
-      s->collider_drag_handle > 4 || s->app.selected >= scene->count)
+      s->collider_drag_handle > STUDIO_COLLIDER_MAX_VERTS ||
+      s->app.selected >= scene->count)
     return;
   const MtEditorNode *n = &scene->nodes[s->app.selected];
   StudioCollider *c = studio_physics_bank_find(&s->physics_bank, n->id);
@@ -1724,6 +1772,26 @@ void studio_collider_drag_update(Studio *s, const MtEditorScene *scene,
       (snap && s->app.grid_size > 0.0f) ? s->app.grid_size * 0.5f : 0.0f;
   const StudioCollider base = s->collider_drag_start;
 
+  if (c->shape == STUDIO_COLLIDER_POLYGON) {
+    const int vi = s->collider_drag_handle - 1;
+    if (vi < 0 || vi >= base.poly_count ||
+        base.poly_count > STUDIO_COLLIDER_MAX_VERTS)
+      return;
+    MtVec2 cand[STUDIO_COLLIDER_MAX_VERTS];
+    SDL_memcpy(cand, base.poly_verts, sizeof(cand));
+    float nx = base.poly_verts[vi].x + dx;
+    float ny = base.poly_verts[vi].y + dy;
+    if (step > 0.0f) {
+      nx = roundf(nx / step) * step;
+      ny = roundf(ny / step) * step;
+    }
+    cand[vi] = (MtVec2){nx, ny};
+    if (studio_polygon_is_convex(cand, base.poly_count)) {
+      c->poly_count = base.poly_count;
+      SDL_memcpy(c->poly_verts, cand, sizeof(cand));
+    }
+    return;
+  }
   if (c->shape == STUDIO_COLLIDER_CIRCLE) {
     float delta = 0.0f;
     if (s->collider_drag_handle == 1)

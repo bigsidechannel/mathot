@@ -1296,17 +1296,22 @@ void editor_activate(Studio *s, Hit h) {
           editor_record(s);
           studio_status(s, "Collider removed.");
         }
-      } else if (i == STUDIO_COLLIDER_BOX || i == STUDIO_COLLIDER_CIRCLE) {
+      } else if (i == STUDIO_COLLIDER_BOX || i == STUDIO_COLLIDER_CIRCLE ||
+                 i == STUDIO_COLLIDER_POLYGON) {
         StudioCollider *c = studio_physics_bank_get_or_add(
             &s->physics_bank, sel->id, sel->transform.scale);
         if (c) {
           c->shape = (StudioColliderShape)i;
+          if (i == STUDIO_COLLIDER_POLYGON)
+            studio_physics_collider_init_polygon(c);
           s->show_colliders = true;
           editor_mark_prefab_override(s, sel->id, PREFAB_OVR_PHYSICS);
           editor_record(s);
           studio_status(s, i == STUDIO_COLLIDER_BOX
                                ? "Box collider enabled."
-                               : "Circle collider enabled.");
+                           : i == STUDIO_COLLIDER_CIRCLE
+                               ? "Circle collider enabled."
+                               : "Polygon collider enabled.");
         }
       }
     }
@@ -3033,9 +3038,13 @@ void editor_move(Studio *s, MtVec2 delta) {
     if (SDL_GetModState() & SDL_KMOD_SHIFT)
       speed *= .1f;
     float value = s->start_value + (s->mouse.x - s->start_x) * speed;
-    if (s->field == 2 || s->field == 3) {
+    if (s->field == 0 || s->field == 1)
+      editor_mark_prefab_override(s, n->id, PREFAB_OVR_POS);
+    else if (s->field == 2 || s->field == 3) {
       value = fmaxf(.1f, value);
       editor_mark_prefab_override(s, n->id, PREFAB_OVR_SCALE);
+    } else if (s->field == 4) {
+      editor_mark_prefab_override(s, n->id, PREFAB_OVR_ROT);
     }
     *editor_property(n, s->field) = value;
     s->gesture = 1;
@@ -3105,8 +3114,14 @@ void editor_release(Studio *s) {
   }
   if (s->collider_drag_handle > 0) {
     s->collider_drag_handle = 0;
-    editor_record(s);
-    studio_status(s, "Collider updated.");
+    MtEditorNode *sel = editor_selection(s);
+    const StudioCollider *cur =
+        sel ? studio_physics_bank_find_const(&s->physics_bank, sel->id) : NULL;
+    if (cur && !studio_collider_equal(cur, &s->collider_drag_start)) {
+      editor_mark_prefab_override(s, sel->id, PREFAB_OVR_PHYSICS);
+      editor_record(s);
+      studio_status(s, "Collider updated.");
+    }
     return;
   }
   if (s->field >= 10 && s->field <= 15) {
@@ -3114,6 +3129,9 @@ void editor_release(Studio *s) {
     s->field = -1;
     s->dragged_field = false;
     if (dragged) {
+      if (editor_selection(s))
+        editor_mark_prefab_override(s, editor_selection(s)->id,
+                                    PREFAB_OVR_PHYSICS);
       editor_record(s);
       studio_status(s, "Physics property updated.");
     }
@@ -3327,6 +3345,18 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   }
   if (s->shell_menu != 0 && code == SDLK_ESCAPE) {
     s->shell_menu = 0;
+    return true;
+  }
+  if (s->collider_drag_handle > 0) {
+    if (code == SDLK_ESCAPE) {
+      MtEditorNode *sel = editor_selection(s);
+      StudioCollider *c =
+          sel ? studio_physics_bank_find(&s->physics_bank, sel->id) : NULL;
+      if (c && c->node_id == s->collider_drag_start.node_id)
+        *c = s->collider_drag_start;
+      s->collider_drag_handle = 0;
+      studio_status(s, "Collider edit cancelled.");
+    }
     return true;
   }
   if (s->gizmo.active) {

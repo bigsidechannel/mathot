@@ -580,9 +580,10 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
         studio_physics_bank_find_const(&s->physics_bank, n->id);
     const StudioColliderShape shape = col ? col->shape : STUDIO_COLLIDER_NONE;
     const bool has_col = shape != STUDIO_COLLIDER_NONE;
-    const char *pbadge = shape == STUDIO_COLLIDER_BOX      ? "Box"
-                         : shape == STUDIO_COLLIDER_CIRCLE ? "Circle"
-                                                           : "None";
+    const char *pbadge = shape == STUDIO_COLLIDER_BOX       ? "Box"
+                         : shape == STUDIO_COLLIDER_CIRCLE  ? "Circle"
+                         : shape == STUDIO_COLLIDER_POLYGON ? "Poly"
+                                                            : "None";
     const uint32_t pbadge_col = !has_col          ? th->text_muted
                                 : col->is_trigger ? th->pause
                                                   : th->play;
@@ -598,11 +599,12 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
       const float ix = x + 8.0f;
       const float iw = w - 16.0f;
       float py = cur_y + 30.0f;
-      /* Satır 1: Shape (None / Box / Circle) */
+      /* Satır 1: Shape (None / Box / Circle / Poly) */
       if (insp_fits(py, 24.0f, content_top, content_bottom)) {
-        const float b1 = floorf((iw - 8.0f) * 0.34f);
-        const float b2 = floorf((iw - 8.0f) * 0.31f);
-        const float b3 = iw - 8.0f - b1 - b2;
+        const float b1 = floorf((iw - 12.0f) * 0.24f);
+        const float b2 = floorf((iw - 12.0f) * 0.21f);
+        const float b3 = floorf((iw - 12.0f) * 0.30f);
+        const float b4 = iw - 12.0f - b1 - b2 - b3;
         studio_ui_ui_button(s, studio_ui_area(ix, py, b1, 24.0f), PHYSICS_SHAPE,
                             STUDIO_COLLIDER_NONE, -1, "None",
                             shape == STUDIO_COLLIDER_NONE, s->app.playing,
@@ -615,6 +617,10 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
             s, studio_ui_area(ix + b1 + b2 + 8.0f, py, b3, 24.0f),
             PHYSICS_SHAPE, STUDIO_COLLIDER_CIRCLE, -1, "Circle",
             shape == STUDIO_COLLIDER_CIRCLE, s->app.playing, BTN_DEFAULT);
+        studio_ui_ui_button(
+            s, studio_ui_area(ix + b1 + b2 + b3 + 12.0f, py, b4, 24.0f),
+            PHYSICS_SHAPE, STUDIO_COLLIDER_POLYGON, -1, "Poly",
+            shape == STUDIO_COLLIDER_POLYGON, s->app.playing, BTN_DEFAULT);
       }
       if (has_col) {
         py += 29.0f;
@@ -707,6 +713,18 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                                       th->text_primary, vstr,
                                       fmaxf(20.0f, b.width - 22.0f));
             }
+          } else if (shape == STUDIO_COLLIDER_POLYGON) {
+            studio_ui_label_ui(s, ix, py + 12.0f, 0, th->text_secondary,
+                               "Verts", lbl_w);
+            const MtRect b = studio_ui_area(pval_x, py, pval_w, 24.0f);
+            studio_ui_rounded_framed(s, b, th->radius_control, th->background,
+                                     th->border);
+            studio_ui_left_accent_bar(s, b, th->play);
+            char vstr[32];
+            SDL_snprintf(vstr, sizeof(vstr), "%d pts", col->poly_count);
+            studio_ui_label_numeric(s, b.x + b.width - 6.0f, py + 12.0f, 0,
+                                    th->text_primary, vstr,
+                                    fmaxf(24.0f, b.width - 14.0f));
           } else {
             studio_ui_label_ui(s, ix, py + 12.0f, 0, th->text_secondary,
                                "Radius", lbl_w);

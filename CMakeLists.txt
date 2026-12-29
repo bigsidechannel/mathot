@@ -239,6 +239,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/recovery_test.c examples/studio/perf_test.c
       examples/studio/layout_test.c examples/studio/a11y_test.c
       examples/studio/keyboard_test.c
+      examples/studio/collider_prefab_test.c
       examples/studio/multi_test.c examples/studio/prefab_test.c
       examples/studio/layers_test.c examples/studio/camera_test.c
       examples/studio/rule_debug_test.c examples/studio/audio_group_test.c
@@ -435,6 +436,11 @@ if(MATHOT_FILES)
         add_test(NAME editor.keyboard COMMAND Python3::Interpreter
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-klavye.py" "$<TARGET_FILE:mathot_editor_app>")
         set_tests_properties(editor.keyboard PROPERTIES LABELS studio TIMEOUT 180
+          FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+        add_test(NAME editor.collider_prefab COMMAND Python3::Interpreter
+          "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-carpisma-prefab.py"
+          "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")
+        set_tests_properties(editor.collider_prefab PROPERTIES LABELS studio TIMEOUT 180
           FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
       endif()
       add_test(NAME scene.pixels COMMAND mathot_scene_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" --gpu)

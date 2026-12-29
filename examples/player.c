@@ -114,7 +114,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                             const char *shot_path, bool frame_perf,
                             const char *frame_perf_shot,
                             const char *anim_trace_path, const char *anim_shot0,
-                            const char *anim_shot1, const char *anim_shot2) {
+                            const char *anim_shot1, const char *anim_shot2,
+                            const char *state_out_path) {
   char proj_file[1024];
   if (!project_dir || !project_dir[0] ||
       SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
@@ -393,6 +394,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
             smoke_frames);
     ok = false;
   }
+  if (ok && state_out_path && state_out_path[0])
+    ok = studio_write_runtime_state(&s, frames, state_out_path);
   if (ok) {
     printf("PLAYER_PROJECT_OK nodes=%zu rules=%d frames=%d score=%lld\n",
            s.app.preview.runtime.count, s.studio_rule_count, frames,
@@ -445,7 +448,8 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
                         bool paced, int test_jump_at, const char *shot_path,
                         bool frame_perf, const char *frame_perf_shot,
                         const char *anim_trace_path, const char *anim_shot0,
-                        const char *anim_shot1, const char *anim_shot2) {
+                        const char *anim_shot1, const char *anim_shot2,
+                        const char *state_out_path) {
   if (!is_regular_file(pak_path)) {
     fprintf(stderr, "Hata: .pak dosyasi bulunamadi (%s).\n",
             pak_path ? pak_path : "");
@@ -470,7 +474,7 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
   const int rc =
       run_project_mode(tmp_dir, smoke_frames, test_right, paced, test_jump_at,
                        shot_path, frame_perf, frame_perf_shot, anim_trace_path,
-                       anim_shot0, anim_shot1, anim_shot2);
+                       anim_shot0, anim_shot1, anim_shot2, state_out_path);
   remove_dir_recursive(tmp_dir);
   return rc;
 }
@@ -513,6 +517,7 @@ int main(int argc, char **argv) {
     const char *anim_shot0 = NULL;
     const char *anim_shot1 = NULL;
     const char *anim_shot2 = NULL;
+    const char *state_out_path = NULL;
     for (int i = arg_start; i < argc; ++i) {
       if (strcmp(argv[i], "--smoke-frames") == 0) {
         if (i + 1 >= argc ||
@@ -557,6 +562,15 @@ int main(int argc, char **argv) {
         }
         shot_path = argv[++i];
         smoke_only_opt = true;
+      } else if (strcmp(argv[i], "--state-out") == 0) {
+        if (i + 1 >= argc || argv[i + 1][0] == '-' ||
+            !is_valid_output_path(argv[i + 1])) {
+          fprintf(stderr, "Hata: Gecersiz veya eksik --state-out yolu (%s).\n",
+                  i + 1 < argc ? argv[i + 1] : "");
+          return EXIT_FAILURE;
+        }
+        state_out_path = argv[++i];
+        smoke_only_opt = true;
       } else if (strcmp(argv[i], "--anim-trace") == 0) {
         if (i + 1 >= argc || argv[i + 1][0] == '-' ||
             !is_valid_output_path(argv[i + 1])) {
@@ -595,11 +609,12 @@ int main(int argc, char **argv) {
     if (pak_mode)
       return run_pak_mode(target_path, smoke_frames, test_right, paced,
                           test_jump_at, shot_path, frame_perf, frame_perf_shot,
-                          anim_trace, anim_shot0, anim_shot1, anim_shot2);
+                          anim_trace, anim_shot0, anim_shot1, anim_shot2,
+                          state_out_path);
     return run_project_mode(target_path, smoke_frames, test_right, paced,
                             test_jump_at, shot_path, frame_perf,
                             frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
-                            anim_shot2);
+                            anim_shot2, state_out_path);
   }
   if (argc >= 2 && argv[1][0] == '-') {
     fprintf(stderr, "Hata: Gecersiz secenek (%s).\n", argv[1]);

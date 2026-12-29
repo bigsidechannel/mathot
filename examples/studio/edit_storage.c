@@ -120,9 +120,7 @@ uint64_t studio_systems_combined_hash(const Studio *s) {
   h = studio_particles_hash(&s->particle_bank, h);
   h = studio_fsm_hash(&s->fsm_bank, h);
   h = studio_ai_bank_hash(&s->ai_bank, h);
-  h = es_fnv(h, &s->physics_bank.count, sizeof(s->physics_bank.count));
-  for (int i = 0; i < s->physics_bank.count; ++i)
-    h = es_fnv(h, &s->physics_bank.items[i], sizeof(s->physics_bank.items[i]));
+  h = studio_physics_bank_hash(&s->physics_bank, h);
   h = es_fnv(h, &s->anim_events.count, sizeof(s->anim_events.count));
   if (s->anim_events.count > 0) {
     const int ec = SDL_clamp(s->anim_events.count, 0, 32);

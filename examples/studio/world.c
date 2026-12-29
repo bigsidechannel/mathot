@@ -971,6 +971,22 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                                                  .thickness = 1.75f,
                                                  .closed = true,
                                                  .screen_space = true});
+      } else if (col->shape == STUDIO_COLLIDER_POLYGON &&
+                 col->poly_count >= 3) {
+        MtVec2 pts[STUDIO_COLLIDER_MAX_VERTS];
+        const int pcnt = col->poly_count <= STUDIO_COLLIDER_MAX_VERTS
+                             ? col->poly_count
+                             : STUDIO_COLLIDER_MAX_VERTS;
+        for (int k = 0; k < pcnt; ++k)
+          pts[k] = (MtVec2){cx_w + col->poly_verts[k].x * z,
+                            cy_w - col->poly_verts[k].y * z};
+        (void)mt_renderer_polyline(s->renderer, a->camera,
+                                   (MtPolyline2){.points = pts,
+                                                 .count = (size_t)pcnt,
+                                                 .color = col_c,
+                                                 .thickness = 1.75f,
+                                                 .closed = true,
+                                                 .screen_space = true});
       } else {
         const float hw = fmaxf(1.0f, col->size.x * 0.5f * z);
         const float hh = fmaxf(1.0f, col->size.y * 0.5f * z);

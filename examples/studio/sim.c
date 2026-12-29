@@ -4,6 +4,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -1205,11 +1206,172 @@ bool studio_resolve_scene_path(const Studio *s, const char *payload, char *out,
   return false;
 }
 
-static bool prefab_physics_valid(const StudioCollider *c) {
+static void poly_reverse(MtVec2 *verts, int count) {
+  for (int i = 0; i < count / 2; ++i) {
+    const MtVec2 tmp = verts[i];
+    verts[i] = verts[count - 1 - i];
+    verts[count - 1 - i] = tmp;
+  }
+}
+
+static bool poly_check_orientation(const MtVec2 *verts, int count,
+                                   bool *out_cw) {
+  if (!verts || count < 3 || count > STUDIO_COLLIDER_MAX_VERTS)
+    return false;
+  for (int i = 0; i < count; ++i) {
+    if (!isfinite(verts[i].x) || !isfinite(verts[i].y) ||
+        fabsf(verts[i].x) > 1000.0f || fabsf(verts[i].y) > 1000.0f)
+      return false;
+  }
+  float double_area = 0.0f;
+  int pos = 0, neg = 0;
+  for (int i = 0; i < count; ++i) {
+    const MtVec2 p0 = verts[i];
+    const MtVec2 p1 = verts[(i + 1) % count];
+    const MtVec2 p2 = verts[(i + 2) % count];
+    const float e1x = p1.x - p0.x;
+    const float e1y = p1.y - p0.y;
+    const float e2x = p2.x - p1.x;
+    const float e2y = p2.y - p1.y;
+    if (hypotf(e1x, e1y) <= 1e-4f)
+      return false;
+    double_area += p0.x * p1.y - p1.x * p0.y;
+    const float cross = e1x * e2y - e1y * e2x;
+    if (cross > 1e-5f)
+      ++pos;
+    else if (cross < -1e-5f)
+      ++neg;
+    else
+      return false;
+  }
+  if (fabsf(double_area) <= 1e-4f || (pos > 0 && neg > 0))
+    return false;
+  if (out_cw)
+    *out_cw = neg == count;
+  return true;
+}
+
+bool studio_polygon_is_convex(const MtVec2 *verts, int count) {
+  bool cw = false;
+  return poly_check_orientation(verts, count, &cw) && !cw;
+}
+
+static bool poly_normalize_ccw(MtVec2 *verts, int count) {
+  bool cw = false;
+  if (!poly_check_orientation(verts, count, &cw))
+    return false;
+  if (cw)
+    poly_reverse(verts, count);
+  return true;
+}
+
+void studio_physics_collider_init_polygon(StudioCollider *c) {
+  if (!c)
+    return;
+  if (studio_polygon_is_convex(c->poly_verts, c->poly_count))
+    return;
+  const float hx = fmaxf(0.1f, c->size.x * 0.5f);
+  const float hy = fmaxf(0.1f, c->size.y * 0.5f);
+  c->poly_count = 4;
+  c->poly_verts[0] = (MtVec2){-hx, -hy};
+  c->poly_verts[1] = (MtVec2){hx, -hy};
+  c->poly_verts[2] = (MtVec2){hx, hy};
+  c->poly_verts[3] = (MtVec2){-hx, hy};
+  for (int i = 4; i < STUDIO_COLLIDER_MAX_VERTS; ++i)
+    c->poly_verts[i] = (MtVec2){0.0f, 0.0f};
+}
+
+static bool parse_strict_float(const char *s, float *out) {
+  if (!s || !s[0] || !out || SDL_isspace((unsigned char)s[0]))
+    return false;
+  errno = 0;
+  char *end = NULL;
+  const float v = strtof(s, &end);
+  if (errno != 0 || !end || *end != '\0' || !isfinite(v))
+    return false;
+  *out = v;
+  return true;
+}
+
+static bool parse_strict_int(const char *s, int *out) {
+  if (!s || !s[0] || !out || SDL_isspace((unsigned char)s[0]))
+    return false;
+  errno = 0;
+  char *end = NULL;
+  const long v = strtol(s, &end, 10);
+  if (errno != 0 || !end || *end != '\0' || v < INT_MIN || v > INT_MAX)
+    return false;
+  *out = (int)v;
+  return true;
+}
+
+static bool parse_strict_u64(const char *s, unsigned long long *out) {
+  if (!s || !s[0] || !out || s[0] < '0' || s[0] > '9')
+    return false;
+  errno = 0;
+  char *end = NULL;
+  const unsigned long long v = strtoull(s, &end, 10);
+  if (errno != 0 || !end || *end != '\0')
+    return false;
+  *out = v;
+  return true;
+}
+
+static bool parse_poly_line_delim(char *body, char delim,
+                                  unsigned long long *out_nid, int *out_count,
+                                  MtVec2 out_verts[STUDIO_COLLIDER_MAX_VERTS]) {
+  char *p = body;
+  if (out_nid) {
+    char *sep = SDL_strchr(p, delim);
+    if (!sep)
+      return false;
+    *sep = '\0';
+    if (!parse_strict_u64(p, out_nid) || *out_nid == 0ULL)
+      return false;
+    p = sep + 1;
+  }
+  char *sep = SDL_strchr(p, delim);
+  if (!sep)
+    return false;
+  *sep = '\0';
+  int count = 0;
+  if (!parse_strict_int(p, &count) || count < 3 ||
+      count > STUDIO_COLLIDER_MAX_VERTS)
+    return false;
+  p = sep + 1;
+  const int total_floats = count * 2;
+  for (int i = 0; i < total_floats; ++i) {
+    if (i + 1 < total_floats) {
+      sep = SDL_strchr(p, delim);
+      if (!sep)
+        return false;
+      *sep = '\0';
+    } else if (SDL_strchr(p, delim) != NULL) {
+      return false;
+    }
+    float v = 0.0f;
+    if (!parse_strict_float(p, &v))
+      return false;
+    if (i % 2 == 0)
+      out_verts[i / 2].x = v;
+    else
+      out_verts[i / 2].y = v;
+    if (i + 1 < total_floats)
+      p = sep + 1;
+  }
+  for (int i = count; i < STUDIO_COLLIDER_MAX_VERTS; ++i)
+    out_verts[i] = (MtVec2){0.0f, 0.0f};
+  if (!poly_normalize_ccw(out_verts, count))
+    return false;
+  *out_count = count;
+  return true;
+}
+
+static bool collider_basic_valid(const StudioCollider *c) {
   if (!c)
     return false;
   if ((int)c->shape < STUDIO_COLLIDER_NONE ||
-      (int)c->shape > STUDIO_COLLIDER_CIRCLE)
+      (int)c->shape > STUDIO_COLLIDER_POLYGON)
     return false;
   if ((int)c->body_type < STUDIO_BODY_STATIC ||
       (int)c->body_type > STUDIO_BODY_KINEMATIC)
@@ -1233,6 +1395,15 @@ static bool prefab_physics_valid(const StudioCollider *c) {
   return true;
 }
 
+static bool prefab_physics_valid(const StudioCollider *c) {
+  if (!collider_basic_valid(c))
+    return false;
+  if (c->shape == STUDIO_COLLIDER_POLYGON &&
+      !studio_polygon_is_convex(c->poly_verts, c->poly_count))
+    return false;
+  return true;
+}
+
 bool studio_prefab_load(StudioPrefab *pf, const char *path) {
   if (!pf || !path || !path[0])
     return false;
@@ -1241,6 +1412,7 @@ bool studio_prefab_load(StudioPrefab *pf, const char *path) {
     return false;
   StudioPrefab tmp = {0};
   tmp.hidden = false;
+  bool waiting_poly = false;
   char line[512];
   char child[MT_SCENE_ASSET_PATH_MAX] = {0};
   bool ok = false;
@@ -1281,16 +1453,22 @@ bool studio_prefab_load(StudioPrefab *pf, const char *path) {
     if (line[0] == '\0')
       continue;
     if (strncmp(line, "rot=", 4) == 0) {
+      if (waiting_poly)
+        goto done;
       float rad = 0.0f;
       if (sscanf(line + 4, "%f", &rad) != 1 || !isfinite(rad))
         goto done;
       tmp.radians = rad;
     } else if (strncmp(line, "vis=", 4) == 0) {
+      if (waiting_poly)
+        goto done;
       int vis = 1;
       if (sscanf(line + 4, "%d", &vis) != 1 || (vis != 0 && vis != 1))
         goto done;
       tmp.hidden = vis == 0;
     } else if (strncmp(line, "phys=", 5) == 0) {
+      if (waiting_poly)
+        goto done;
       int shape = 0, body = 0, trig = 0, char_mode = 0, ccd_i = 0;
       float move_speed = 5.5f;
       unsigned int layer = 1U, mask = 0xFFFFFFFFU;
@@ -1312,15 +1490,28 @@ bool studio_prefab_load(StudioPrefab *pf, const char *path) {
           parsed == 16 ? (StudioCharMode)char_mode : STUDIO_CHAR_NONE;
       col.ccd = parsed == 16 && ccd_i != 0;
       col.move_speed = parsed == 16 ? move_speed : 5.5f;
-      if (!prefab_physics_valid(&col))
+      if (!collider_basic_valid(&col))
         goto done;
       tmp.physics = col;
       tmp.has_physics = col.shape != STUDIO_COLLIDER_NONE;
+      waiting_poly = col.shape == STUDIO_COLLIDER_POLYGON;
+    } else if (strncmp(line, "poly=", 5) == 0) {
+      if (!waiting_poly)
+        goto done;
+      int pcount = 0;
+      MtVec2 pverts[STUDIO_COLLIDER_MAX_VERTS] = {0};
+      if (!parse_poly_line_delim(line + 5, ' ', NULL, &pcount, pverts))
+        goto done;
+      tmp.physics.poly_count = pcount;
+      SDL_memcpy(tmp.physics.poly_verts, pverts, sizeof(pverts));
+      if (!prefab_physics_valid(&tmp.physics))
+        goto done;
+      waiting_poly = false;
     } else {
       goto done;
     }
   }
-  if (ferror(fp))
+  if (waiting_poly || ferror(fp))
     goto done;
   if (SDL_strcmp(child, "-") != 0)
     SDL_strlcpy(tmp.child_prefab, child, sizeof(tmp.child_prefab));
@@ -1978,10 +2169,77 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   }
 }
 
+static uint64_t phys_fnv(uint64_t h, const void *data, size_t n) {
+  const unsigned char *p = (const unsigned char *)data;
+  for (size_t i = 0; i < n; ++i) {
+    h ^= (uint64_t)p[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+bool studio_collider_equal(const StudioCollider *a, const StudioCollider *b) {
+  if (!a || !b)
+    return a == b;
+  if (a->node_id != b->node_id || a->shape != b->shape ||
+      a->body_type != b->body_type || a->is_trigger != b->is_trigger ||
+      a->offset.x != b->offset.x || a->offset.y != b->offset.y ||
+      a->size.x != b->size.x || a->size.y != b->size.y ||
+      a->radius != b->radius || a->gravity_scale != b->gravity_scale ||
+      a->friction != b->friction || a->restitution != b->restitution ||
+      a->layer != b->layer || a->mask != b->mask ||
+      a->char_mode != b->char_mode || a->move_speed != b->move_speed ||
+      a->ccd != b->ccd)
+    return false;
+  if (a->shape == STUDIO_COLLIDER_POLYGON) {
+    if (a->poly_count != b->poly_count)
+      return false;
+    for (int i = 0; i < a->poly_count; ++i) {
+      if (a->poly_verts[i].x != b->poly_verts[i].x ||
+          a->poly_verts[i].y != b->poly_verts[i].y)
+        return false;
+    }
+  }
+  return true;
+}
+
+uint64_t studio_physics_bank_hash(const StudioPhysicsBank *bank, uint64_t h) {
+  const int count = bank ? bank->count : 0;
+  h = phys_fnv(h, &count, sizeof(count));
+  if (!bank)
+    return h;
+  for (int i = 0; i < bank->count; ++i) {
+    const StudioCollider *c = &bank->items[i];
+    h = phys_fnv(h, &c->node_id, sizeof(c->node_id));
+    h = phys_fnv(h, &c->shape, sizeof(c->shape));
+    h = phys_fnv(h, &c->body_type, sizeof(c->body_type));
+    h = phys_fnv(h, &c->is_trigger, sizeof(c->is_trigger));
+    h = phys_fnv(h, &c->offset, sizeof(c->offset));
+    h = phys_fnv(h, &c->size, sizeof(c->size));
+    h = phys_fnv(h, &c->radius, sizeof(c->radius));
+    h = phys_fnv(h, &c->gravity_scale, sizeof(c->gravity_scale));
+    h = phys_fnv(h, &c->friction, sizeof(c->friction));
+    h = phys_fnv(h, &c->restitution, sizeof(c->restitution));
+    h = phys_fnv(h, &c->layer, sizeof(c->layer));
+    h = phys_fnv(h, &c->mask, sizeof(c->mask));
+    h = phys_fnv(h, &c->char_mode, sizeof(c->char_mode));
+    h = phys_fnv(h, &c->move_speed, sizeof(c->move_speed));
+    h = phys_fnv(h, &c->ccd, sizeof(c->ccd));
+    if (c->shape == STUDIO_COLLIDER_POLYGON) {
+      h = phys_fnv(h, &c->poly_count, sizeof(c->poly_count));
+      for (int k = 0; k < c->poly_count && k < STUDIO_COLLIDER_MAX_VERTS; ++k)
+        h = phys_fnv(h, &c->poly_verts[k], sizeof(c->poly_verts[k]));
+    }
+  }
+  return h;
+}
+
 StudioCollider studio_physics_collider_defaults(uint64_t node_id,
                                                 MtVec2 scale) {
   const float sx = fmaxf(0.1f, fabsf(scale.x));
   const float sy = fmaxf(0.1f, fabsf(scale.y));
+  const float hx = sx * 0.5f;
+  const float hy = sy * 0.5f;
   return (StudioCollider){
       .node_id = node_id,
       .shape = STUDIO_COLLIDER_BOX,
@@ -1998,6 +2256,8 @@ StudioCollider studio_physics_collider_defaults(uint64_t node_id,
       .char_mode = STUDIO_CHAR_NONE,
       .move_speed = 5.5f,
       .ccd = false,
+      .poly_count = 4,
+      .poly_verts = {{-hx, -hy}, {hx, -hy}, {hx, hy}, {-hx, hy}},
   };
 }
 
@@ -2117,26 +2377,7 @@ bool studio_physics_bank_remove(StudioPhysicsBank *bank, uint64_t node_id) {
 static bool collider_valid(const StudioCollider *c) {
   if (!c || c->node_id == 0)
     return false;
-  if (c->shape < STUDIO_COLLIDER_NONE || c->shape > STUDIO_COLLIDER_CIRCLE)
-    return false;
-  if (c->body_type < STUDIO_BODY_STATIC || c->body_type > STUDIO_BODY_KINEMATIC)
-    return false;
-  if (!isfinite(c->offset.x) || !isfinite(c->offset.y) ||
-      !isfinite(c->size.x) || !isfinite(c->size.y) || !isfinite(c->radius) ||
-      !isfinite(c->gravity_scale) || !isfinite(c->friction) ||
-      !isfinite(c->restitution))
-    return false;
-  if (c->size.x <= 0.0f || c->size.y <= 0.0f || c->radius <= 0.0f)
-    return false;
-  if (c->friction < 0.0f || c->friction > 1.0f || c->restitution < 0.0f ||
-      c->restitution > 1.0f)
-    return false;
-  if (c->char_mode < STUDIO_CHAR_NONE || c->char_mode > STUDIO_CHAR_TOPDOWN)
-    return false;
-  if (!isfinite(c->move_speed) || c->move_speed < 0.0f ||
-      c->move_speed > 100.0f)
-    return false;
-  return true;
+  return prefab_physics_valid(c);
 }
 
 int studio_physics_bank_load(StudioPhysicsBank *bank, const char *scene_path) {
@@ -2159,6 +2400,7 @@ int studio_physics_bank_load(StudioPhysicsBank *bank, const char *scene_path) {
   }
 
   StudioPhysicsBank tmp = {0};
+  int pending_poly_idx = -1;
   bool ok = true;
   while (ok && fgets(line, sizeof(line), fp)) {
     char *nl = line + SDL_strlen(line);
@@ -2167,6 +2409,10 @@ int studio_physics_bank_load(StudioPhysicsBank *bank, const char *scene_path) {
     if (!line[0])
       continue;
     if (SDL_strncmp(line, "collider|", 9) == 0) {
+      if (pending_poly_idx >= 0) {
+        ok = false;
+        break;
+      }
       unsigned long long nid = 0;
       int shape = 0, body = 0, trig = 0, char_mode = 0, ccd_i = 0;
       float ox = 0.0f, oy = 0.0f, sx = 1.0f, sy = 1.0f, rad = 0.5f;
@@ -2199,28 +2445,55 @@ int studio_physics_bank_load(StudioPhysicsBank *bank, const char *scene_path) {
           .move_speed = parsed == 17 ? move_speed : 5.5f,
           .ccd = parsed == 17 && ccd_i != 0,
       };
-      if (!collider_valid(&item)) {
+      if (item.node_id == 0 || !collider_basic_valid(&item)) {
         ok = false;
         break;
       }
       if (item.shape == STUDIO_COLLIDER_NONE)
         continue;
-      if (!physics_bank_reserve(&tmp, tmp.count + 1)) {
+      StudioCollider *existing = studio_physics_bank_find(&tmp, item.node_id);
+      if (existing) {
+        *existing = item;
+        if (item.shape == STUDIO_COLLIDER_POLYGON)
+          pending_poly_idx = (int)(existing - tmp.items);
+      } else {
+        if (!physics_bank_reserve(&tmp, tmp.count + 1)) {
+          ok = false;
+          break;
+        }
+        tmp.items[tmp.count] = item;
+        if (item.shape == STUDIO_COLLIDER_POLYGON)
+          pending_poly_idx = tmp.count;
+        ++tmp.count;
+      }
+    } else if (SDL_strncmp(line, "poly|", 5) == 0) {
+      if (pending_poly_idx < 0 || pending_poly_idx >= tmp.count) {
         ok = false;
         break;
       }
-      StudioCollider *existing = studio_physics_bank_find(&tmp, item.node_id);
-      if (existing)
-        *existing = item;
-      else
-        tmp.items[tmp.count++] = item;
+      unsigned long long nid = 0;
+      int pcount = 0;
+      MtVec2 pverts[STUDIO_COLLIDER_MAX_VERTS] = {0};
+      if (!parse_poly_line_delim(line + 5, '|', &nid, &pcount, pverts) ||
+          (uint64_t)nid != tmp.items[pending_poly_idx].node_id) {
+        ok = false;
+        break;
+      }
+      tmp.items[pending_poly_idx].poly_count = pcount;
+      SDL_memcpy(tmp.items[pending_poly_idx].poly_verts, pverts,
+                 sizeof(pverts));
+      if (!collider_valid(&tmp.items[pending_poly_idx])) {
+        ok = false;
+        break;
+      }
+      pending_poly_idx = -1;
     } else {
       ok = false;
       break;
     }
   }
   fclose(fp);
-  if (!ok) {
+  if (!ok || pending_poly_idx >= 0) {
     studio_physics_bank_free(&tmp);
     return -1;
   }
@@ -2238,6 +2511,27 @@ static bool layers_match(const StudioCollider *a, const StudioCollider *b) {
 
 static MtAabb2 collider_aabb(const MtEditorNode *n, const StudioCollider *c) {
   const MtVec2 pos = n->transform.translation;
+  if (c && c->shape == STUDIO_COLLIDER_POLYGON && c->poly_count >= 3) {
+    const float ox = pos.x + c->offset.x;
+    const float oy = pos.y + c->offset.y;
+    float min_x = ox + c->poly_verts[0].x;
+    float max_x = min_x;
+    float min_y = oy + c->poly_verts[0].y;
+    float max_y = min_y;
+    for (int i = 1; i < c->poly_count && i < STUDIO_COLLIDER_MAX_VERTS; ++i) {
+      const float vx = ox + c->poly_verts[i].x;
+      const float vy = oy + c->poly_verts[i].y;
+      if (vx < min_x)
+        min_x = vx;
+      if (vx > max_x)
+        max_x = vx;
+      if (vy < min_y)
+        min_y = vy;
+      if (vy > max_y)
+        max_y = vy;
+    }
+    return (MtAabb2){.min = {min_x, min_y}, .max = {max_x, max_y}};
+  }
   if (c && c->shape == STUDIO_COLLIDER_BOX) {
     const MtVec2 ctr = {pos.x + c->offset.x, pos.y + c->offset.y};
     const MtVec2 half = {fmaxf(0.05f, c->size.x * 0.5f),
@@ -2249,6 +2543,166 @@ static MtAabb2 collider_aabb(const MtEditorNode *n, const StudioCollider *c) {
                        fabsf(n->transform.scale.y) * 0.5f};
   return (MtAabb2){.min = {pos.x - half.x, pos.y - half.y},
                    .max = {pos.x + half.x, pos.y + half.y}};
+}
+
+static int collider_world_poly(const MtEditorNode *n, const StudioCollider *c,
+                               MtVec2 out[STUDIO_COLLIDER_MAX_VERTS]) {
+  if (c && c->shape == STUDIO_COLLIDER_POLYGON &&
+      studio_polygon_is_convex(c->poly_verts, c->poly_count)) {
+    const MtVec2 ctr = {n->transform.translation.x + c->offset.x,
+                        n->transform.translation.y + c->offset.y};
+    for (int i = 0; i < c->poly_count; ++i)
+      out[i] =
+          (MtVec2){ctr.x + c->poly_verts[i].x, ctr.y + c->poly_verts[i].y};
+    return c->poly_count;
+  }
+  const MtAabb2 b = collider_aabb(n, c);
+  out[0] = (MtVec2){b.min.x, b.min.y};
+  out[1] = (MtVec2){b.max.x, b.min.y};
+  out[2] = (MtVec2){b.max.x, b.max.y};
+  out[3] = (MtVec2){b.min.x, b.max.y};
+  return 4;
+}
+
+static MtVec2 poly_centroid(const MtVec2 *verts, int count) {
+  float sx = 0.0f, sy = 0.0f;
+  for (int i = 0; i < count; ++i) {
+    sx += verts[i].x;
+    sy += verts[i].y;
+  }
+  const float inv = count > 0 ? 1.0f / (float)count : 0.0f;
+  return (MtVec2){sx * inv, sy * inv};
+}
+
+static void poly_project(const MtVec2 *verts, int count, MtVec2 axis,
+                         float *out_min, float *out_max) {
+  float mn = verts[0].x * axis.x + verts[0].y * axis.y;
+  float mx = mn;
+  for (int i = 1; i < count; ++i) {
+    const float d = verts[i].x * axis.x + verts[i].y * axis.y;
+    if (d < mn)
+      mn = d;
+    if (d > mx)
+      mx = d;
+  }
+  *out_min = mn;
+  *out_max = mx;
+}
+
+static bool sat_test_axis(const MtVec2 *a, int na, const MtVec2 *b, int nb,
+                          MtVec2 axis, float *min_overlap, MtVec2 *best_axis) {
+  float min_a = 0.0f, max_a = 0.0f, min_b = 0.0f, max_b = 0.0f;
+  poly_project(a, na, axis, &min_a, &max_a);
+  poly_project(b, nb, axis, &min_b, &max_b);
+  const float overlap = fminf(max_a, max_b) - fmaxf(min_a, min_b);
+  if (overlap < -1e-6f)
+    return false;
+  if (overlap < *min_overlap) {
+    *min_overlap = overlap;
+    *best_axis = axis;
+  }
+  return true;
+}
+
+static bool collide_poly_poly(const MtVec2 *a, int na, const MtVec2 *b, int nb,
+                              MtHit2 *out) {
+  float min_overlap = INFINITY;
+  MtVec2 best = {0.0f, 1.0f};
+  for (int s = 0; s < 2; ++s) {
+    const MtVec2 *p = s == 0 ? a : b;
+    const int n = s == 0 ? na : nb;
+    for (int i = 0; i < n; ++i) {
+      const MtVec2 p0 = p[i];
+      const MtVec2 p1 = p[(i + 1) % n];
+      const float ex = p1.x - p0.x;
+      const float ey = p1.y - p0.y;
+      const float len = hypotf(ex, ey);
+      if (len <= 1e-6f)
+        continue;
+      const MtVec2 axis = {ey / len, -ex / len};
+      if (!sat_test_axis(a, na, b, nb, axis, &min_overlap, &best))
+        return false;
+    }
+  }
+  const MtVec2 ca = poly_centroid(a, na);
+  const MtVec2 cb = poly_centroid(b, nb);
+  if ((ca.x - cb.x) * best.x + (ca.y - cb.y) * best.y < 0.0f) {
+    best.x = -best.x;
+    best.y = -best.y;
+  }
+  if (out) {
+    *out = (MtHit2){.hit = true,
+                    .touching = min_overlap <= 1e-6f,
+                    .normal = best,
+                    .depth = fmaxf(0.0f, min_overlap)};
+  }
+  return true;
+}
+
+static bool collide_poly_circle(const MtVec2 *poly, int n, MtCircle2 circ,
+                                MtHit2 *out) {
+  float min_overlap = INFINITY;
+  MtVec2 best = {0.0f, 1.0f};
+  for (int i = 0; i < n; ++i) {
+    const MtVec2 p0 = poly[i];
+    const MtVec2 p1 = poly[(i + 1) % n];
+    const float ex = p1.x - p0.x;
+    const float ey = p1.y - p0.y;
+    const float len = hypotf(ex, ey);
+    if (len <= 1e-6f)
+      continue;
+    const MtVec2 axis = {ey / len, -ex / len};
+    float min_p = 0.0f, max_p = 0.0f;
+    poly_project(poly, n, axis, &min_p, &max_p);
+    const float cc = circ.center.x * axis.x + circ.center.y * axis.y;
+    const float overlap =
+        fminf(max_p, cc + circ.radius) - fmaxf(min_p, cc - circ.radius);
+    if (overlap < -1e-6f)
+      return false;
+    if (overlap < min_overlap) {
+      min_overlap = overlap;
+      best = axis;
+    }
+  }
+  int closest = 0;
+  float best_d2 = INFINITY;
+  for (int i = 0; i < n; ++i) {
+    const float dx = circ.center.x - poly[i].x;
+    const float dy = circ.center.y - poly[i].y;
+    const float d2 = dx * dx + dy * dy;
+    if (d2 < best_d2) {
+      best_d2 = d2;
+      closest = i;
+    }
+  }
+  if (best_d2 > 1e-12f) {
+    const float len = sqrtf(best_d2);
+    const MtVec2 axis = {(circ.center.x - poly[closest].x) / len,
+                         (circ.center.y - poly[closest].y) / len};
+    float min_p = 0.0f, max_p = 0.0f;
+    poly_project(poly, n, axis, &min_p, &max_p);
+    const float cc = circ.center.x * axis.x + circ.center.y * axis.y;
+    const float overlap =
+        fminf(max_p, cc + circ.radius) - fmaxf(min_p, cc - circ.radius);
+    if (overlap < -1e-6f)
+      return false;
+    if (overlap < min_overlap) {
+      min_overlap = overlap;
+      best = axis;
+    }
+  }
+  const MtVec2 cp = poly_centroid(poly, n);
+  if ((cp.x - circ.center.x) * best.x + (cp.y - circ.center.y) * best.y < 0.0f) {
+    best.x = -best.x;
+    best.y = -best.y;
+  }
+  if (out) {
+    *out = (MtHit2){.hit = true,
+                    .touching = min_overlap <= 1e-6f,
+                    .normal = best,
+                    .depth = fmaxf(0.0f, min_overlap)};
+  }
+  return true;
 }
 
 static MtCircle2 collider_circle(const MtEditorNode *n,
@@ -2265,11 +2719,34 @@ static bool collide_pair(const MtEditorNode *na, const StudioCollider *ca,
                          MtHit2 *out) {
   const bool a_circ = ca && ca->shape == STUDIO_COLLIDER_CIRCLE;
   const bool b_circ = cb && cb->shape == STUDIO_COLLIDER_CIRCLE;
+  const bool a_poly = ca && ca->shape == STUDIO_COLLIDER_POLYGON;
+  const bool b_poly = cb && cb->shape == STUDIO_COLLIDER_POLYGON;
   MtHit2 hit = {0};
   if (a_circ && b_circ) {
     if (mt_collide_circle2(collider_circle(na, ca), collider_circle(nb, cb),
                            &hit) != MT_SUCCESS)
       return false;
+  } else if (a_poly || b_poly) {
+    if (a_poly && b_circ) {
+      MtVec2 pa[STUDIO_COLLIDER_MAX_VERTS];
+      const int np = collider_world_poly(na, ca, pa);
+      if (!collide_poly_circle(pa, np, collider_circle(nb, cb), &hit))
+        return false;
+    } else if (b_poly && a_circ) {
+      MtVec2 pb[STUDIO_COLLIDER_MAX_VERTS];
+      const int np = collider_world_poly(nb, cb, pb);
+      if (!collide_poly_circle(pb, np, collider_circle(na, ca), &hit))
+        return false;
+      hit.normal.x = -hit.normal.x;
+      hit.normal.y = -hit.normal.y;
+    } else {
+      MtVec2 pa[STUDIO_COLLIDER_MAX_VERTS];
+      MtVec2 pb[STUDIO_COLLIDER_MAX_VERTS];
+      const int na_cnt = collider_world_poly(na, ca, pa);
+      const int nb_cnt = collider_world_poly(nb, cb, pb);
+      if (!collide_poly_poly(pa, na_cnt, pb, nb_cnt, &hit))
+        return false;
+    }
   } else if (!a_circ && !b_circ) {
     if (mt_collide_aabb2(collider_aabb(na, ca), collider_aabb(nb, cb), &hit) !=
         MT_SUCCESS)
@@ -2423,6 +2900,15 @@ static void resolve_tilemap_body(Studio *s, const MtEditorApp *a,
         hit.normal.y = -hit.normal.y;
         collided = true;
       }
+    } else if (c->shape == STUDIO_COLLIDER_POLYGON) {
+      MtVec2 poly[STUDIO_COLLIDER_MAX_VERTS];
+      const int np = collider_world_poly(n, c, poly);
+      const MtVec2 cell_poly[4] = {{cell.min.x, cell.min.y},
+                                   {cell.max.x, cell.min.y},
+                                   {cell.max.x, cell.max.y},
+                                   {cell.min.x, cell.max.y}};
+      if (collide_poly_poly(poly, np, cell_poly, 4, &hit) && hit.hit)
+        collided = true;
     } else {
       if (mt_collide_aabb2(collider_aabb(n, c), cell, &hit) == MT_SUCCESS &&
           hit.hit)
@@ -2572,9 +3058,15 @@ void studio_physics_runtime_step(Studio *s, uint64_t step_ns) {
         rt->velocity.x *= damp;
       }
     }
-    const float min_dim = c->shape == STUDIO_COLLIDER_CIRCLE
-                              ? fmaxf(0.1f, c->radius * 2.0f)
-                              : fmaxf(0.1f, fminf(c->size.x, c->size.y));
+    float min_dim = 0.1f;
+    if (c->shape == STUDIO_COLLIDER_CIRCLE) {
+      min_dim = fmaxf(0.1f, c->radius * 2.0f);
+    } else if (c->shape == STUDIO_COLLIDER_POLYGON) {
+      const MtAabb2 ab = collider_aabb(n, c);
+      min_dim = fmaxf(0.1f, fminf(ab.max.x - ab.min.x, ab.max.y - ab.min.y));
+    } else {
+      min_dim = fmaxf(0.1f, fminf(c->size.x, c->size.y));
+    }
     const float step_dist = hypotf(rt->velocity.x * dt, rt->velocity.y * dt);
     int substeps = 1;
     if (c->ccd || step_dist > min_dim * 0.45f) {
@@ -3026,6 +3518,37 @@ bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   studio_step_rules(s, step_ns, dx, dy);
   studio_step_engine_systems(s, step_ns);
   return true;
+}
+
+bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
+  if (!s || !path || !path[0])
+    return false;
+  FILE *fp = fopen(path, "w");
+  if (!fp)
+    return false;
+  bool ok = fprintf(fp, "frames %d\nscore %lld\nrules_audio %d\n", frames,
+                    (long long)s->app.preview_score, s->rule_audio_fires) >= 0;
+  const MtEditorScene *sc = &s->app.preview.runtime;
+  for (size_t i = 0; ok && i < sc->count; ++i) {
+    const MtEditorNode *n = &sc->nodes[i];
+    ok = fprintf(fp, "node %llu %.4f %.4f %.4f %.4f %.4f %d\n",
+                 (unsigned long long)n->id, (double)n->transform.translation.x,
+                 (double)n->transform.translation.y,
+                 (double)n->transform.scale.x, (double)n->transform.scale.y,
+                 (double)n->transform.radians, n->visible ? 1 : 0) >= 0;
+  }
+  for (int i = 0; ok && i < s->physics_runtime_count; ++i) {
+    const StudioPhysicsRuntime *rt = &s->physics_runtime[i];
+    ok = fprintf(fp, "phys %llu %d %d %.4f %.4f\n",
+                 (unsigned long long)rt->node_id, rt->grounded ? 1 : 0,
+                 rt->hit_last_step ? 1 : 0, (double)rt->velocity.x,
+                 (double)rt->velocity.y) >= 0;
+  }
+  if (ok && (ferror(fp) || fflush(fp) != 0))
+    ok = false;
+  if (fclose(fp) != 0)
+    ok = false;
+  return ok;
 }
 
 bool studio_project_advance(Studio *s, uint64_t elapsed_ns, int dx, int dy) {
@@ -3744,6 +4267,19 @@ size_t studio_lighting_build_occluders(const Studio *s,
     }
     if (!n)
       continue;
+    if (c->shape == STUDIO_COLLIDER_POLYGON &&
+        studio_polygon_is_convex(c->poly_verts, c->poly_count)) {
+      if (count + (size_t)c->poly_count > cap)
+        break;
+      const float cx = n->transform.translation.x + c->offset.x;
+      const float cy = n->transform.translation.y + c->offset.y;
+      for (int k = 0; k < c->poly_count; ++k) {
+        const MtVec2 a = c->poly_verts[k];
+        const MtVec2 b = c->poly_verts[(k + 1) % c->poly_count];
+        out[count++] = (MtOccluder2){{cx + a.x, cy + a.y}, {cx + b.x, cy + b.y}};
+      }
+      continue;
+    }
     const float cx = n->transform.translation.x + c->offset.x;
     const float cy = n->transform.translation.y + c->offset.y;
     const float hx = c->shape == STUDIO_COLLIDER_CIRCLE

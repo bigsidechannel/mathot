@@ -92,10 +92,14 @@ typedef struct {
 
 /** @brief 2D çarpışma alanı (collider) geometrisi. */
 typedef enum {
-  STUDIO_COLLIDER_NONE = 0,  /**< Çarpışma alanı yok. */
-  STUDIO_COLLIDER_BOX = 1,   /**< Eksen hizalı dikdörtgen kutu (AABB). */
-  STUDIO_COLLIDER_CIRCLE = 2 /**< Yarıçaplı daire. */
+  STUDIO_COLLIDER_NONE = 0,   /**< Çarpışma alanı yok. */
+  STUDIO_COLLIDER_BOX = 1,    /**< Eksen hizalı dikdörtgen kutu (AABB). */
+  STUDIO_COLLIDER_CIRCLE = 2, /**< Yarıçaplı daire. */
+  STUDIO_COLLIDER_POLYGON = 3 /**< Dışbükey 2D poligon (en çok 8 köşe). */
 } StudioColliderShape;
+
+/** @brief Poligon collider için en fazla köşe sayısı. */
+enum { STUDIO_COLLIDER_MAX_VERTS = 8 };
 
 /** @brief 2D fizik gövdesi hareket türü. */
 typedef enum {
@@ -149,6 +153,10 @@ typedef struct {
   float move_speed;
   /** Süpürmeli alt-adım tünelleme koruması (CCD). */
   bool ccd;
+  /** Poligon köşe sayısı (3..STUDIO_COLLIDER_MAX_VERTS). */
+  int poly_count;
+  /** Nesne merkezine ve ofsete göre yerel CCW köşeler. */
+  MtVec2 poly_verts[STUDIO_COLLIDER_MAX_VERTS];
 } StudioCollider;
 
 /** @brief Sahnedeki tüm nesne collider ve fizik kayıtları. */
@@ -1229,6 +1237,20 @@ void studio_anim_bank_move(StudioAnimBank *dst, StudioAnimBank *src);
 
 /** @brief Verilen nesne için varsayılan kutu collider ayarlarını döndürür. */
 StudioCollider studio_physics_collider_defaults(uint64_t node_id, MtVec2 scale);
+/** @brief Eksik/geçersiz poligon köşelerini kutu boyutundan CCW dörtgene
+ * başlatır. */
+void studio_physics_collider_init_polygon(StudioCollider *c);
+/** @brief Verilen köşe listesinin kesin dışbükey CCW poligon olup olmadığını
+ * denetler. */
+bool studio_polygon_is_convex(const MtVec2 *verts, int count);
+/** @brief İki collider kaydını dolgu baytlarına dokunmadan alan bazında
+ * karşılaştırır. */
+bool studio_collider_equal(const StudioCollider *a, const StudioCollider *b);
+/** @brief Fizik bankasının kararlı FNV-1a özetini üretir. */
+uint64_t studio_physics_bank_hash(const StudioPhysicsBank *bank, uint64_t h);
+/** @brief Çalışma anı düğüm ve fizik durumunu editör/oyuncu eşliği için
+ * diske yazar (s->edit erişmez). */
+bool studio_write_runtime_state(const Studio *s, int frames, const char *path);
 /** @brief Fizik bankasındaki kayıtları bellek ayrımını koruyarak temizler. */
 void studio_physics_bank_clear(StudioPhysicsBank *bank);
 /** @brief Fizik bankasının dinamik belleğini serbest bırakır. */
@@ -1961,4 +1983,10 @@ uint64_t studio_count_live_textures(const Studio *s);
  * @return Tüm beklenen dokular serbest bırakıldıysa true, aksi halde false.
  */
 bool studio_log_frame_perf_lifetime(MtRenderer *r, uint64_t expected_released);
+/** @brief Çarpışma/prefab uçtan uca testinin toplam kare sayısını döndürür. */
+int studio_collider_prefab_frames(int mode);
+/** @brief Poligon collider, katman/maske eşliği ve prefab yeniden aktarım
+ * testini yürütür. */
+bool studio_check_collider_prefab(Studio *s, int frame, const char *project,
+                                  int mode, const char *state_out);
 #endif

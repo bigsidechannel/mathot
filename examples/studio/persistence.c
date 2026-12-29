@@ -137,6 +137,8 @@ uint64_t studio_edit_hash(const Studio *s) {
   h = hash_bytes(h, &s->locked_count, sizeof(s->locked_count));
   for (int i = 0; i < s->locked_count; ++i)
     h = hash_bytes(h, &s->locked_ids[i], sizeof(s->locked_ids[i]));
+  /* Fizik ve collider tanımları (.physics). */
+  h = studio_physics_bank_hash(&s->physics_bank, h);
   return h;
 }
 
@@ -432,6 +434,20 @@ static bool write_physics_bank_fp(const StudioPhysicsBank *bank, FILE *fp) {
                 (unsigned int)c->layer, (unsigned int)c->mask,
                 (int)c->char_mode, c->ccd ? 1 : 0, (double)c->move_speed) < 0)
       return false;
+    if (c->shape == STUDIO_COLLIDER_POLYGON) {
+      if (c->poly_count < 3 || c->poly_count > STUDIO_COLLIDER_MAX_VERTS)
+        return false;
+      if (fprintf(fp, "poly|%llu|%d", (unsigned long long)c->node_id,
+                  c->poly_count) < 0)
+        return false;
+      for (int k = 0; k < c->poly_count; ++k) {
+        if (fprintf(fp, "|%.4f|%.4f", (double)c->poly_verts[k].x,
+                    (double)c->poly_verts[k].y) < 0)
+          return false;
+      }
+      if (fprintf(fp, "\n") < 0)
+        return false;
+    }
   }
   return true;
 }
@@ -1054,6 +1070,12 @@ bool studio_prefab_save(const StudioPrefab *pf, const char *path) {
     fprintf(fp, "vis=0\n");
   if (pf->has_physics && pf->physics.shape != STUDIO_COLLIDER_NONE) {
     const StudioCollider *c = &pf->physics;
+    if (c->shape == STUDIO_COLLIDER_POLYGON &&
+        !studio_polygon_is_convex(c->poly_verts, c->poly_count)) {
+      (void)fclose(fp);
+      (void)remove(tmp);
+      return false;
+    }
     fprintf(fp,
             "phys=%d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %u %u %d "
             "%d %.4f\n",
@@ -1063,6 +1085,13 @@ bool studio_prefab_save(const StudioPrefab *pf, const char *path) {
             (double)c->friction, (double)c->restitution, (unsigned)c->layer,
             (unsigned)c->mask, (int)c->char_mode, c->ccd ? 1 : 0,
             (double)c->move_speed);
+    if (c->shape == STUDIO_COLLIDER_POLYGON) {
+      fprintf(fp, "poly=%d", c->poly_count);
+      for (int k = 0; k < c->poly_count; ++k)
+        fprintf(fp, " %.4f %.4f", (double)c->poly_verts[k].x,
+                (double)c->poly_verts[k].y);
+      fputc('\n', fp);
+    }
   }
   const bool ok = !ferror(fp) && fflush(fp) == 0 && fclose(fp) == 0 &&
                   SDL_RenamePath(tmp, path);
