@@ -7,8 +7,10 @@
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
 29 Aralık 2026 · [D8.5](DALGA_KUYRUGU.md) için [1.0.0 hata kodu
-karşılaştırması](API.md) eklendi. Tam Git geçmişiyle kurulu paketi ve
-negatif senaryoları Colab'da doğrula. [Hedef haritasında](atlas/README.md)
+karşılaştırması](API.md) eklendi. `d3c8cee` üzerinde Colab Linux Debug
+19 sonuç, özgün günlük testi ve 47 eski tüketiciyle geçti. Sentetik
+`tools.consumer_colab` 30 saniyeyi aştı. Sahte Git ve tüketici süreçleri
+sadeleştirildi. Aynı süre sınırında negatif senaryoları yeniden doğrula. [Hedef haritasında](atlas/README.md)
 79/117 ölçüt tamamlandı (%67,5).
 
 D8.4 `a44f111` Linux Colab GCC 13.3.0 üzerinde [iş kuyruğu](../src/jobs/README.md)

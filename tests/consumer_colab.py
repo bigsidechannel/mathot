@@ -116,7 +116,7 @@ def test_tuketici_kontrol(tmp: Path) -> None:
     write_exec(stub_bin / "fake-cc", r"#!/bin/sh" "\nexit 0\n")
     write_exec(
         stub_bin / "cpack",
-        r"""#!/usr/bin/env python3
+        r"""#!/usr/bin/env -S python3 -S
 import io, os, sys, tarfile
 from pathlib import Path
 
@@ -184,7 +184,7 @@ for fname in names:
     )
     write_exec(
         stub_bin / "cmake",
-        r"""#!/usr/bin/env python3
+        r"""#!/usr/bin/env -S python3 -S
 import os, re, sys
 from pathlib import Path
 
@@ -204,10 +204,11 @@ if "--build" in args:
             exe.chmod(0o755)
         sys.exit(0)
     exe = bdir / "consumer"
-    mode = os.environ.get("FAKE_CONSUMER_MODE", "ok")
-    lines = ["mathot 0.0.0"] if mode == "mismatch" else [f"mathot {os.environ['FAKE_VER']}", "audio", "files"]
-    body = "\n".join(lines) + "\n"
-    exe.write_text(f"#!/usr/bin/env python3\nimport sys\nsys.stdout.write({body!r})\n", encoding="utf-8")
+    if os.environ.get("FAKE_CONSUMER_MODE") == "mismatch":
+        body = 'echo "mathot 0.0.0"'
+    else:
+        body = 'echo "mathot $FAKE_VER"\necho audio\necho files'
+    exe.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     exe.chmod(0o755)
     sys.exit(0)
 
@@ -231,31 +232,29 @@ sys.exit(0)
     write_exec(stub_bin / "ctest", r"#!/bin/sh" "\nexit 0\n")
     write_exec(
         stub_bin / "git",
-        r"""#!/usr/bin/env python3
-import os, subprocess, sys
-args = sys.argv[1:]
-if args and args[0] == "show" and ":examples/consumer/" in args[1]:
-    if args[1].endswith("/main.c"):
-        sys.stdout.write("int main(void){return 0;}\n")
-        sys.exit(0)
-    ver = os.environ.get("FAKE_MIG_MAP", "")
-    commit = args[1].split(":", 1)[0]
-    for item in ver.split(","):
-        k, v = item.split("=", 1)
-        if v == commit:
-            if os.environ.get("FAKE_MIG_MODE") == "bad_pin":
-                sys.stdout.write("set(required_version wrong)\n")
-            else:
-                sys.stdout.write(f"set(required_version {k})\n")
-            sys.exit(0)
-    sys.exit(1)
-if args and args[0] == "show" and args[1].endswith((".c", ".h")):
-    if os.environ.get("FAKE_MIG_MODE") == "no_history":
-        sys.exit(1)
-    sys.stdout.write("/* historical fixture */\n")
-    sys.exit(0)
-real_git = os.environ["REAL_GIT"]
-sys.exit(subprocess.call([real_git, *args]))
+        r"""#!/bin/sh
+# 47 ayrı tüketicide aynı kısa dosyalar için Python başlatma.
+if [ "$1" != show ]; then
+    exec "$REAL_GIT" "$@"
+fi
+case "$2" in
+    *:examples/consumer/main.c) echo 'int main(void){return 0;}' ;;
+    *:examples/consumer/CMakeLists.txt)
+        IFS=,
+        for item in $FAKE_MIG_MAP; do
+            if [ "${item#*=}" = "${2%%:*}" ]; then
+                version=${item%%=*}
+                if [ "$FAKE_MIG_MODE" = bad_pin ]; then version=wrong; fi
+                printf 'set(required_version %s)\n' "$version"
+                exit 0
+            fi
+        done
+        exit 1 ;;
+    *.c|*.h)
+        if [ "$FAKE_MIG_MODE" = no_history ]; then exit 1; fi
+        echo '/* historical fixture */' ;;
+    *) exit 1 ;;
+esac
 """,
     )
 

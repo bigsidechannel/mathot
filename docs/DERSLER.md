@@ -1067,3 +1067,7 @@ regresyon kontrolünü ekle.
   kanıtlamaz. Aynı C23 çağrılarının sayısal sonucunu ve adını iki sürümde
   karşılaştır. İki boş çıktının eşit sayılmasını önlemek için senaryo
   sayısını da denetle. Hatalı durumda önceki arşivi koru.
+- D8.5 · 47 tüketici için sahte Git ve sonuç programlarında her seferinde
+  Python başlatmak Colab'da 30 saniyelik test süresini tüketti. Sabit
+  metin döndüren denemelerde kabuğu kullan. Gerçek kurulum ve 47 sürümün
+  derlenmesi ayrı `--migration` koşusunda kalır.
