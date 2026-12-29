@@ -1,5 +1,22 @@
 # Tekrarı önleme
 
+## Çapraz GPU derleyicisi, dal eşitleme ve test verisi araçlarında ön doğrulama ile atomik çıktı koruması · D7.12
+
+[windows-gpu.sh](../scripts/windows-gpu.sh) daha önce araç varlığını ve hedef
+yolları indirme öncesinde doğrulamıyor, sabit `.part` adı kullanıyor,
+`tar`/`unzip` arşiv üyelerini denetlemiyor ve `libvulkan-1.dll.a` ile
+`SHA256SUMS` çıktılarını doğrudan hedefe yazıyordu.
+[senkron-kontrol.sh](../scripts/senkron-kontrol.sh) yarım kalmış Git
+işlemlerini/kilit dosyalarını, izlenmeyen alt dizin dosyalarını ve bozuk
+veya çok satırlı `ls-remote` çıktılarını ayıklamıyordu.
+[test-verisi.sh](../scripts/test-verisi.sh) ise `ffmpeg` çıktılarını
+doğrudan `tests/fixtures/` içine yazıp altı dosyadan biri başarısız olursa
+yarım güncellenmiş veri bırakabiliyordu. Üç betik de ön doğrulama,
+arşiv/biçim/SHA-256 ve sembolik bağlantı reddi ile geri almalı atomik
+değiştirmeyle güçlendirildi; Linux CTest üzerindeki
+[build_sync_fixtures.py](../tests/build_sync_fixtures.py)
+(`tools.build_sync_fixtures`) tüm senaryoları doğrular.
+
 ## Tüketici doğrulaması ve Colab araçlarında yerel yol sızıntısı, kirli ağaç ve atomik çıktı koruması · D7.11
 
 [tuketici-kontrol.py](../scripts/tuketici-kontrol.py) daha önce arşiv içeriğini
