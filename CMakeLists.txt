@@ -365,6 +365,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.build_sync_fixtures COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/build_sync_fixtures.py")
       set_tests_properties(tools.build_sync_fixtures PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.docs_quality_pack COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/docs_quality_pack.py")
+      set_tests_properties(tools.docs_quality_pack PROPERTIES TIMEOUT 30)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)

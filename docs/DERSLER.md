@@ -1,5 +1,21 @@
 # Tekrarı önleme
 
+## Belge, kalite ve .pak v1 üreticisinde bağlantı, sembolik bağlantı ve fsync destekli atomik çıktı koruması · D7.13
+
+[belge-kontrol.py](../scripts/belge-kontrol.py) daha önce boş etiket veya
+yinelenen sürüm başlıklarını atlıyor, `#başlık` çapalarını, HTTPS dışı
+bağlantıları, depo dışına çıkan göreli yolları ve sembolik/FIFO dosyaları
+denetlemiyordu. [kalite-kontrol.py](../scripts/kalite-kontrol.py) sembolik
+beceri klasörlerini, hedef silinmelerini, `--durum` eksik bölümünü ve
+`--gorsel` yürütülebilir/PNG imzasını doğrulamıyordu.
+[pack.py](../tools/pack.py) ise çıktı öncesi aygıt/FIFO/bozuk UTF-8
+girdilerini, üzerine yazmama garantili atomik yayını ve dosya ile üst dizin
+`fsync` çağrılarını uygulamıyordu. Üç araç da sıkı ön doğrulama,
+sembolik bağlantı/aygıt/FIFO reddi, başlık çapası kontrolü ve `fsync`
+destekli atomik yayınla güçlendirildi; Linux CTest üzerindeki
+[docs_quality_pack.py](../tests/docs_quality_pack.py)
+(`tools.docs_quality_pack`) tüm senaryoları doğrular.
+
 ## Çapraz GPU derleyicisi, dal eşitleme ve test verisi araçlarında ön doğrulama ile atomik çıktı koruması · D7.12
 
 [windows-gpu.sh](../scripts/windows-gpu.sh) daha önce araç varlığını ve hedef

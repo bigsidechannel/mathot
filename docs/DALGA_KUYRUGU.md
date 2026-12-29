@@ -72,7 +72,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D7.10 gpu-paketi.py, windows-test-diski.sh ve api-belgesi.py boş/aygıt/sanal sistem yolu, PE ikili biçimi, sembolik bağlantı ve Doxyfile enjeksiyonu reddi ile önceki çıktıyı koruyan atomik arşiv, disk görüntüsü ve `html/` değişimiyle güçlendirildi; Linux CTest `tools.gpu_disk_api` eklendi.
 - [x] D7.11 tuketici-kontrol.py, colab_cpu.py ve colab.sh sıkı girdi/derleyici/depo kaynağı doğrulaması, güvenli arşiv açma, genişletilmiş yerel yol sızıntısı ve kirli çalışma ağacı reddi ile önceki çıktıyı koruyan atomik arşiv/günlük yazımıyla güçlendirildi; Linux CTest `tools.consumer_colab` eklendi.
 - [x] D7.12 windows-gpu.sh, senkron-kontrol.sh ve test-verisi.sh ön araç/argüman doğrulaması, arşiv üyesi ve SHA-256/sembolik bağlantı reddi, Git kilit/çok satırlı `ls-remote` denetimi ve önceki çıktıyı koruyan atomik yazımla güçlendirildi; Linux CTest `tools.build_sync_fixtures` eklendi.
-- [ ] D7.13 belge-kontrol.py, kalite-kontrol.py ve tools/pack.py girdi/bağlantı/sürüm doğrulaması, aygıt/sembolik bağlantı reddi ve fsync destekli atomik .pak üretimini Linux CTest regresyonuna bağla.
+- [x] D7.13 belge-kontrol.py, kalite-kontrol.py ve tools/pack.py girdi/bağlantı/sürüm/başlık çapası doğrulaması, aygıt/FIFO/sembolik bağlantı reddi ve fsync destekli üzerine yazmayan atomik .pak üretimiyle güçlendirildi; Linux CTest `tools.docs_quality_pack` eklendi.
+- [ ] D7.14 gorev.py, tools/editor_art.py ve studyo-zorder-hizala.py girdi/bağlantı/çizim doğrulaması, aygıt/sembolik bağlantı reddi ve önceki çıktıyı koruyan atomik PNG üretimini Linux CTest regresyonuna bağla.
 
 ## BLOCKED_HUMAN
 
