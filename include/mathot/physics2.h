@@ -120,4 +120,30 @@ MtResult mt_body2_advance(MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body,
                           const MtAabb2 *obstacles, size_t obstacle_count,
                           size_t *out_steps, bool *out_collided);
 
+/**
+ * @brief Yatay platformun üst yüzeyindeki normal ve sürtünme itkisini uygular.
+ * Serbest adımdan sonra çağır. Platform o andaki kutudur. Gövdenin alt
+ * kenarı kutu yüksekliği içinde, merkezi üst yüzeyde veya yukarıda olmalı.
+ * Pozitif yatay örtüşme yoksa veya gövde yükseliyorsa işlem etkisizdir.
+ * @param body Geçerli gövde. Hatada korunur.
+ * @param platform Sonlu ve pozitif boyutlu platform.
+ * @param speed_x Yatay yüzey hızı (birim/s).
+ * @param friction Sonlu ve negatif olmayan sürtünme katsayısı.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_body2_resolve_platform(MtBody2 *body, MtAabb2 platform,
+                                   float speed_x, float friction);
+
+/**
+ * @brief Eşit kütleli iki gövdenin merkez uzaklığını sabitler.
+ * Adımdan sonra merkezleri simetrik düzeltir, bağ boyunca göreli hızı
+ * kaldırır. Çakışık merkezlerde yön belirsizdir ve işlem reddedilir.
+ * @param a Birinci gövde. Hatada korunur.
+ * @param b Ayrı ikinci gövde. Hatada korunur.
+ * @param length Pozitif sonlu hedef uzaklık (dünya birimi).
+ * @return MT_SUCCESS veya geçersiz girdi, temsil edilemeyen sonuç
+ * ya da çakışık merkezlerde MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_body2_constrain_distance(MtBody2 *a, MtBody2 *b, float length);
+
 #endif

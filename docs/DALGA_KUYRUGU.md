@@ -2,13 +2,14 @@
 
 Bu belge [vizyon](VIZYON.md), [2D motor yol haritası](2D_MOTOR_YOL_HARITASI.md),
 [ana plan](MASTER_PLAN.md) ve [güncel devir](DURUM.md) temel alınarak
-otonom geliştirme paketlerini (`Dalga 1 -> 7`) ve insan/dış donanım
+otonom geliştirme paketlerini (`Dalga 1 -> 8`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 ## Durum İşaretleri
 
 - `[ ]` Planlandı
 - `[~]` Uygulanıyor
+- `[?]` Uygulandı, doğrulama bekliyor
 - `[x]` Tamamlandı ve doğrulama kapısından geçti
 
 ## Dalga 1 · Görsel Çizim, Kamera ve Efekt Stüdyosu
@@ -99,7 +100,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 ## Dalga 8 · 2D Motor Kabul Kanıtları
 
 - [x] D8.1 2D fizik kabul ölçütleri C23 API ve testleriyle kanıtlandı: `06.04` (`tests/physics2.c` içinde `MtInput`+`MtStepper2` ile 30/60/120 Hz ve düzensiz kare aralıklarında bit düzeyinde eşitlik), `06.05` (geriye uyumlu `mt_raycast_aabb2_filtered` API'si, `tests/adv2d.c` katman/maske/eşit uzaklık/sentinel testleri) ve `06.08` (`tests/physics2_ext.c` ileri/geri çoklu bölge `ENTER`/`STAY`/`EXIT` sırası, katman geçişi, üç kare hızı eşliği ve geçersiz girdi testleri); atlas ölçütleri güncellendi.
-- [ ] D8.2 Kalan 2D fizik kabul ölçütlerini (06.06 hareketli platformda sürtünme, 06.07 bağlı gövdeleri yeniden başlatıp karşılaştırma) C23 testleriyle kanıtla ve Fizik alanını tamamla.
+- [?] D8.2 Kalan 2D fizik kabul ölçütlerini (06.06 hareketli platformda sürtünme, 06.07 bağlı gövdeleri yeniden başlatıp karşılaştırma) C23 testleriyle kanıtla ve Fizik alanını tamamla.
 
 ## BLOCKED_HUMAN
 

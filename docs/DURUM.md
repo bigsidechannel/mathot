@@ -62,7 +62,9 @@ panel](atlas/index.html) aynı katalogdan üretildi. 29 Aralık'ta 117
 ölçütün 75'i tamamlandı olarak kayıtlı (%64,1). Bu sayı yerel
 [D8.1](DALGA_KUYRUGU.md) fizik ölçütlerini de içeriyor (`06.04`,
 `06.05`, `06.08`). D7.33 sonuçları bu değişiklikleri kapsamıyor.
-D8.2 öncesi D8.1 ve yeni atlas çıktılarının Colab doğrulaması bekliyor.
+D8.1 fizik testleri Colab Debug üzerinde `1c0bb38` ile geçti.
+D8.2 için [yatay platform ve mesafe bağı](../src/physics/README.md)
+uygulandı. 06.06 ve 06.07 Colab doğrulaması bekliyor.
 #96 ve fiziksel
 Windows GPU/hoparlör doğrulaması BLOCKED_HUMAN altında.
 

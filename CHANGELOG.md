@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- D8.2 kapsamında yatay platform sürtünmesi için
+  `mt_body2_resolve_platform` ve eşit kütleli iki gövdenin mesafe bağı için
+  `mt_body2_constrain_distance` eklendi. Mevcut gövde yapısı ve çağrılar
+  korundu. Bu iki yeni işlev 1.44.0 adayı kapsamındadır.
+
 - README’deki [2D hedef haritası](docs/atlas/README.md) 13 alandaki
   ölçütleri numaralı karelerle gösterir. Alan yüzdeleri, haftalık artış,
   birikimli ilerleme ve etkileşimli panel aynı kaynaktan üretilir.

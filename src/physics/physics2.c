@@ -1,4 +1,5 @@
 #include <mathot/physics2.h>
+#include <float.h>
 #include <math.h>
 
 static bool vec2_finite(MtVec2 v) { return isfinite(v.x) && isfinite(v.y); }
@@ -305,5 +306,81 @@ MtResult mt_body2_advance(MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body,
   if (out_collided != NULL) {
     *out_collided = any_collision;
   }
+  return MT_SUCCESS;
+}
+
+MtResult mt_body2_resolve_platform(MtBody2 *body, MtAabb2 platform,
+                                   float speed_x, float friction) {
+  if (!body_valid(body) || !aabb_valid(platform) ||
+      platform.min.x >= platform.max.x || platform.min.y >= platform.max.y ||
+      !isfinite(speed_x) || !isfinite(friction) || friction < 0) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const MtAabb2 box = body_aabb(body);
+  if (!aabb_valid(box)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  if (body->velocity.y > 0 || body->position.y < platform.max.y ||
+      box.min.y > platform.max.y || box.min.y < platform.min.y ||
+      fmaxf(box.min.x, platform.min.x) >= fminf(box.max.x, platform.max.x)) {
+    return MT_SUCCESS;
+  }
+  const double y = (double)platform.max.y + body->half_extents.y;
+  if (y > FLT_MAX) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const double limit = -(double)body->velocity.y * friction;
+  const double slip = (double)speed_x - body->velocity.x;
+  MtBody2 next = *body;
+  next.position.y = (float)y;
+  next.velocity.y = 0;
+  next.velocity.x = fabs(slip) <= limit
+                        ? speed_x
+                        : (float)(body->velocity.x + copysign(limit, slip));
+  if (!aabb_valid(body_aabb(&next))) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  *body = next;
+  return MT_SUCCESS;
+}
+
+MtResult mt_body2_constrain_distance(MtBody2 *a, MtBody2 *b, float length) {
+  if (!body_valid(a) || !body_valid(b) || a == b || !isfinite(length) ||
+      length <= 0) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const double dx = (double)b->position.x - a->position.x;
+  const double dy = (double)b->position.y - a->position.y;
+  const double distance = hypot(dx, dy);
+  if (distance == 0) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const double nx = dx / distance;
+  const double ny = dy / distance;
+  const double radial = ((double)b->velocity.x - a->velocity.x) * nx +
+                        ((double)b->velocity.y - a->velocity.y) * ny;
+  const double cx = ((double)a->position.x + b->position.x) * 0.5;
+  const double cy = ((double)a->position.y + b->position.y) * 0.5;
+  MtBody2 pair[2] = {*a, *b};
+  for (int i = 0; i < 2; ++i) {
+    const double sign = i == 0 ? -0.5 : 0.5;
+    const double x = cx + sign * length * nx;
+    const double y = cy + sign * length * ny;
+    const double vx = pair[i].velocity.x - sign * radial * nx;
+    const double vy = pair[i].velocity.y - sign * radial * ny;
+    if (fabs(x) > FLT_MAX || fabs(y) > FLT_MAX || fabs(vx) > FLT_MAX ||
+        fabs(vy) > FLT_MAX) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
+    pair[i].position = (MtVec2){(float)x, (float)y};
+    pair[i].velocity = (MtVec2){(float)vx, (float)vy};
+  }
+  const double actual = hypot((double)pair[1].position.x - pair[0].position.x,
+                              (double)pair[1].position.y - pair[0].position.y);
+  if (fabs(actual - length) > 1e-5 * length) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  *a = pair[0];
+  *b = pair[1];
   return MT_SUCCESS;
 }

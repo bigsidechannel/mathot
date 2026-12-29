@@ -48,3 +48,23 @@ daire-doğru parçası çarpışma sorgusunu (`mt_collide_circle_segment2`) ekle
 
 [CTest](../../tests/physics2.c) ve [genişletme testi](../../tests/physics2_ext.c)
 için `ctest --test-dir build-debug -R physics --output-on-failure` çalıştır.
+
+## Yatay platform ve mesafe bağı
+
+Her sabit adımda platform kutusunu yatay hızla taşı. Gövdeyi
+`mt_body2_step` ile ilerletirken bu platformu statik engeller arasına
+ekleme. Ardından `mt_body2_resolve_platform` çağır. Aşağı düşen gövdenin
+düşey hızını sıfırlayan itki, yatay hız değişimini de sınırlar.
+Sınır sürtünme katsayısı ile düşey hızın mutlak değerinin çarpımıdır.
+Yatay hız platformun hızını aşacak şekilde düzeltilmez. Yerçekimi yoksa
+ve gövde düşmüyorsa sürtünme itkisi sıfırdır. Bu tek yönlü yüzey çözümü
+sürekli çarpışma taraması yapmaz. Adımı, gövdenin merkezi yüzeyin altına
+geçmeyecek ve alt kenarı platformu atlamayacak kadar küçük seç.
+
+İki eşit kütleli gövdeyi ilerlettikten sonra
+`mt_body2_constrain_distance(&a, &b, length)` çağır. Düzeltme orta noktayı,
+toplam momentumu ve teğetsel hızları korur. Merkezler çakışırsa veya
+uzaklığın bağıl hatası 0,00001 değerini aşarsa iki gövde de korunur.
+Bağ ek durum saklamaz. Yeniden başlatırken iki başlangıç gövdesini
+ve varsa adım biriktiricisini geri yükle. Çoklu bağ ve engel etkileşimi
+için yinelemeli çözüm bu iki bağımsız işlevin kapsamı dışındadır.

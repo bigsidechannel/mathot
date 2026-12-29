@@ -1,5 +1,6 @@
 #include <mathot/mathot.h>
 #include "check.h"
+#include <float.h>
 #include <math.h>
 #include <stdint.h>
 
@@ -347,7 +348,94 @@ static void check_three_framerates_input_determinism(void) {
   }
 }
 
+static void check_platform_friction(void) {
+  MtBody2 rider = {.position = {0, 0.5f},
+                   .acceleration = {0, -10},
+                   .half_extents = {0.5f, 0.5f}};
+  MtBody2 slider = rider;
+  MtAabb2 floor = {{-20, -1}, {20, 0}};
+  for (int i = 0; i < 30; ++i) {
+    const float speed = i < 10 ? 2 : -2;
+    floor.min.x += speed * 0.1f;
+    floor.max.x += speed * 0.1f;
+    CHECK(mt_body2_step(&rider, ms(100), NULL, 0, NULL) == MT_SUCCESS);
+    CHECK(mt_body2_step(&slider, ms(100), NULL, 0, NULL) == MT_SUCCESS);
+    CHECK(mt_body2_resolve_platform(&rider, floor, speed, 0.5f) == MT_SUCCESS);
+    CHECK(mt_body2_resolve_platform(&slider, floor, speed, 0) == MT_SUCCESS);
+    const float expected = i < 10 ? fminf(2, 0.5f * (float)(i + 1))
+                                  : fmaxf(-2, 2 - 0.5f * (float)(i - 9));
+    CHECK(near_f(rider.velocity.x, expected));
+    CHECK(rider.position.y == 0.5f && rider.velocity.y == 0);
+    CHECK(slider.position.x == 0 && slider.velocity.x == 0);
+  }
+  CHECK(rider.position.x < 0);
+  rider.position.x = floor.max.x + 1;
+  rider.velocity.y = -1;
+  CHECK(mt_body2_resolve_platform(&rider, floor, 8, 2) == MT_SUCCESS);
+  CHECK(rider.velocity.x == -2 && rider.velocity.y == -1);
+  rider.position.x = 0;
+  rider.velocity.y = 1;
+  CHECK(mt_body2_resolve_platform(&rider, floor, 8, 2) == MT_SUCCESS);
+  CHECK(rider.velocity.y == 1);
+  CHECK(mt_body2_resolve_platform(&rider, floor, 0, -1) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_body2_resolve_platform(&rider, floor, NAN, 1) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_body2_resolve_platform(NULL, floor, 0, 1) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(rider.velocity.x == -2 && rider.velocity.y == 1);
+}
+
+static void check_distance_restart(void) {
+  MtBody2 history[120][2];
+  for (int run = 0; run < 2; ++run) {
+    MtBody2 a = {
+        .position = {-1, 0}, .velocity = {-1, 1}, .acceleration = {0, -2}};
+    MtBody2 b = {
+        .position = {1, 0}, .velocity = {1, -1}, .acceleration = {0, -2}};
+    for (int i = 0; i < 120; ++i) {
+      CHECK(mt_body2_step(&a, ms(10), NULL, 0, NULL) == MT_SUCCESS);
+      CHECK(mt_body2_step(&b, ms(10), NULL, 0, NULL) == MT_SUCCESS);
+      CHECK(mt_body2_constrain_distance(&a, &b, 2) == MT_SUCCESS);
+      const float dx = b.position.x - a.position.x;
+      const float dy = b.position.y - a.position.y;
+      CHECK(near_f(hypotf(dx, dy), 2));
+      CHECK(near_f(dx * (b.velocity.x - a.velocity.x) +
+                       dy * (b.velocity.y - a.velocity.y),
+                   0));
+      CHECK(near_f(a.position.x + b.position.x, 0));
+      CHECK(near_f(a.velocity.y + b.velocity.y, -0.04f * (float)(i + 1)));
+      if (i == 0)
+        CHECK(a.velocity.y > 0.9f && b.velocity.y < -0.9f);
+      const MtBody2 pair[2] = {a, b};
+      for (int j = 0; j < 2; ++j) {
+        if (run == 0) {
+          history[i][j] = pair[j];
+        } else {
+          CHECK(history[i][j].position.x == pair[j].position.x);
+          CHECK(history[i][j].position.y == pair[j].position.y);
+          CHECK(history[i][j].velocity.x == pair[j].velocity.x);
+          CHECK(history[i][j].velocity.y == pair[j].velocity.y);
+        }
+      }
+    }
+  }
+  MtBody2 a = {.velocity = {3, 0}}, b = {0};
+  CHECK(mt_body2_constrain_distance(&a, &b, 1) == MT_ERROR_INVALID_ARGUMENT);
+  b.position.x = 2;
+  CHECK(mt_body2_constrain_distance(&a, &a, 1) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_body2_constrain_distance(&a, &b, 0) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_body2_constrain_distance(&a, &b, NAN) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_body2_constrain_distance(&a, NULL, 1) == MT_ERROR_INVALID_ARGUMENT);
+  b.position.x = FLT_MAX;
+  CHECK(mt_body2_constrain_distance(&a, &b, 1) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(a.velocity.x == 3 && b.velocity.x == 0);
+  CHECK(a.position.x == 0 && b.position.x == FLT_MAX);
+}
+
 int main(void) {
+  check_platform_friction();
+  check_distance_restart();
   check_aabb_collisions();
   check_circle_and_mixed_collisions();
   check_fixed_step_equivalence();
