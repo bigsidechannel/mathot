@@ -6,23 +6,28 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-30 Aralık 2026 · [D8.8–D8.10](DALGA_KUYRUGU.md) `b5afbd5` üzerinde Colab
-Linux Xvfb llvmpipe ile doğrulandı: dışbükey poligon collider (`Poly`,
-en çok 8 köşe), köşe sürükleme/içbükey reddi/`Escape` iptali/tek adım
-geri alma, dar (`<236 px`) Inspector 2×2 sarma, birleşik sahne+sistem
-geri alma eşzamanlaması ve `mathot-player --state-out` eklendi.
-`clang-format-18` (13 dosya) 0 hata, `build-gpu` 0 uyarı,
-`PLAYER_EDITOR_SYMS=0`, `--test-foundation` (`STUDIO_PHYSICS_OK ...
-poly_sat=1`, `STUDIO_PREFAB_MULTISCENE_OK`), hedefli CTest **5/5**
-(`editor.collider_prefab` 9,73 sn, editör == `--project` == `--pak` bayt
-bayt eşlik, `editor.keyboard` 5,48 sn),
-`studyo-{prefab,prefab-ui,gizmo,ayirici,klavye}.py` **5/5**,
-`build-debug` CPU CTest **76/76** (261,94 sn) ve `build-asan`
-ASan+UBSan+LSan **76/76** (258,98 sn) geçti.
-[Hedef haritasında](atlas/README.md) 85/117 ölçüt tamamlandı (%72,6;
-Çekirdek 10/10, Sahne düzenleme 11/11, Çarpışma ve prefab 9/9).
-D8.6–D8.7 (`02.10`–`02.11`) `54316be` üzerinde kapanmıştı.
-Sıradaki otomatik adaylar: Alan 04 (`04.08`–`04.10`, 2D çizim).
+30 Aralık 2026 · [D8.11–D8.13](DALGA_KUYRUGU.md) `eae7850` üzerinde Colab
+Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23
+`mt_renderer_draw_budget*` API'si, `studio_camera2d_measure_jitter`,
+`world.c` tam piksel kamera tek aşamalı yuvarlaması ve tek boyutlu sprite
+hizalaması, `studio_debug_set_draw_budget` / Perf HUD bütçe göstergesi ve
+`mathot-player --width/--height/--draw-budget` eklendi. `clang-format-18`
+(15 dosya) 0 hata, `build-gpu` 0 uyarı, `PLAYER_EDITOR_SYMS=0`,
+`--test-foundation` OK, hedefli CTest **8/8** (20,97 sn;
+`renderer.sprites` 0,97 sn, `renderer.render_target` 0,22 sn,
+`editor.render2d` 3,94 sn, `editor.collider_prefab` 9,88 sn,
+`editor.keyboard` 5,44 sn), `studyo-perf-hud.py`
+(`perf_hud_ok toggle=1 play=1 clean=1`), `studyo-cizim2d.py`
+(`RENDER2D_PIXELCAM_OK frames=24 w_jitter=0 h_jitter=0 rel_drift=0.000
+reversals=0 move_px=114`, `RENDER2D_BUDGET_OK crowd_draws=1
+within_exceeded=0 tight_draws=6 tight_exceeded=2`,
+`render2d_ok aspects=4 pixel_jitter=0 draw_budget=1 pak_parity=1`),
+`build-debug` CPU CTest **76/76** (250,95 sn) ve `build-asan`
+ASan+UBSan+LSan **76/76** (257,02 sn) geçti.
+[Hedef haritasında](atlas/README.md) 88/117 ölçüt tamamlandı (%75,2;
+Çekirdek 10/10, Sahne düzenleme 11/11, Çarpışma ve prefab 9/9,
+2D çizim 10/10). D8.8–D8.10 (`03.07`–`03.09`) `b5afbd5` üzerinde
+kapanmıştı. Sıradaki otomatik adaylar: Alan 05 (`05.04`–`05.07`, Harita ve dünya).
 
 D8.5 Colab Linux Debug `d3c8cee` üzerinde [1.0.0 hata kodu
 karşılaştırması](API.md) 19 sonuçta eşleşti. Özgün günlük testi ve 47

@@ -2,6 +2,17 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.11–D8.13 kapsamında [geriye uyumlu 1.x C23 çizim çağrısı bütçesi](src/renderer/README.md)
+  (`mt_renderer_draw_budget`, `mt_renderer_draw_budget_limit`,
+  `mt_renderer_draw_budget_exceeded`, `mt_renderer_draw_budget_reset`),
+  `studio_camera2d_measure_jitter`, `world.c` tam piksel kamera tek aşamalı
+  yuvarlaması, `studio_debug_set_draw_budget` / Perf HUD bütçe göstergesi ve
+  `mathot-player --width/--height/--draw-budget` eklendi (`eae7850`).
+  `tests/sprites.c` ve `scripts/studyo-cizim2d.py` (`editor.render2d`) dört
+  pencere oranında saydam katman eşliğini, 24 karelik tam piksel hareketini
+  ve çizim bütçesini doğrular. Eklenen API ve stüdyo davranışları 1.44.0
+  adayı kapsamındadır.
+
 - Dalga 8 D8.8–D8.10 kapsamında [dışbükey poligon collider](examples/studio/README.md)
   (`STUDIO_COLLIDER_POLYGON`, en çok 8 köşe), tuvalde köşe sürükleme,
   içbükey/eksik `poly|` reddi, `Escape` iptali ve tek adım Ctrl+Z/Ctrl+Y

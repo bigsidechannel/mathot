@@ -36,9 +36,9 @@ id	alan	durum	tarih	kaynak	kabul
 04.05	2D çizim	done	2026-12-27	#155	Kalabalık sahnede kare maliyetini ölç
 04.06	2D çizim	done	2026-12-26	#142	Efekt ayarlarını sıfırla
 04.07	2D çizim	done	2026-12-21	#109	Nesne çizim sırasını değiştir
-04.08	2D çizim	unknown	-	plan	Saydam katmanları farklı pencere oranlarında karşılaştır
-04.09	2D çizim	unknown	-	plan	Tam piksel kamera hareketinde titreşimi ölç
-04.10	2D çizim	unknown	-	plan	Toplu çizim çağrılarına bütçe koy
+04.08	2D çizim	done	2026-12-30	D8.11	Saydam katmanları farklı pencere oranlarında karşılaştır
+04.09	2D çizim	done	2026-12-30	D8.12	Tam piksel kamera hareketinde titreşimi ölç
+04.10	2D çizim	done	2026-12-30	D8.13	Toplu çizim çağrılarına bütçe koy
 05.01	Harita ve dünya	done	2026-12-28	D2.1	Karo boyama ve otomatik çarpışmayı sına
 05.02	Harita ve dünya	done	2026-12-21	#93	Karo değişince kapatmadan önce uyar
 05.03	Harita ve dünya	done	2026-12-20	#81	Büyük haritada görünür alanın maliyetini ölç

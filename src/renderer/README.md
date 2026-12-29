@@ -193,3 +193,17 @@ sınar (`ctest --test-dir build-gfx -R sprites -V`).
 - `mt_renderer_post_shader` özel Vulkan 1.3 fragment SPIR-V yükler
   (`NULL, 0` gömülü gölgelendiriciyi geri yükler).
 - Doğrulama testi: `ctest --test-dir build-night-normal -R renderer.render_target -V`.
+
+## Çizim çağrısı bütçesi, tam piksel kamera ve en-boy oranı eşliği (D8.11–D8.13)
+
+- `mt_renderer_draw_budget(renderer, max_draw_calls)` kare başına azami
+  çizim çağrısı sınırını ayarlar (`0` denetimi kapatır). Sunulan bir karede
+  sınır aşılırsa `mt_renderer_draw_budget_exceeded` artar ve `MT_LOG_WARN`
+  kaydı yazılır; kare yine de çizilir. Atlanan kareler (`minimized`,
+  `VK_TIMEOUT`, `VK_ERROR_OUT_OF_DATE_KHR`) sayılmaz.
+- `mt_renderer_draw_budget_limit` etkin sınırı döndürür;
+  `mt_renderer_draw_budget_reset` sınırı değiştirmeden aşım sayacını sıfırlar.
+- `tests/sprites.c` (`renderer.sprites`, `eae7850` Colab Xvfb llvmpipe 0,97 sn)
+  çizim bütçesi, 32 karelik tam piksel kamera hareketi (2×2 doğrusal filtre
+  negatif kontrolüyle) ve dört pencere oranında (`320x180`, `320x240`,
+  `240x240`, `180x320`) saydam katman/karışım eşliğini doğrular.

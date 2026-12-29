@@ -1648,3 +1648,23 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   (veya `--pak <game.pak>`) çalışma anı düğüm ve fizik durumunu yazar.
   `scripts/studyo-carpisma-prefab.py` (`editor.collider_prefab`) editör,
   `--project` ve `--pak` çıktılarını bayt bayt karşılaştırır.
+
+## Saydamlık oranı, tam piksel kamera ve çizim bütçesi (D8.11–D8.13)
+
+- `world.c` içinde `pixel_perfect` açıkken kamera konumu (`camera2d.pos` +
+  `shake_offset`) etkin tam piksel ölçeğinde tek aşamada `roundf` ile
+  yuvarlanır; tek boyutlu sprite'lar yarım piksel merkeze hizalanarak çift ve
+  tek boyutlu nesnelerde `0 px` boyut titreşimi ve `0,000 px` göreli kayma
+  sağlar (`studio_camera2d_measure_jitter`).
+- `StudioLiveDebugger` (`studio_debug_set_draw_budget`) ve Perf HUD etkin
+  çizim çağrısı bütçesini (`Draws:avg/limit!`) ve aşım uyarısını tema
+  belirteçleriyle (`th->stop`/`th->focus`) gösterir.
+- `mathot-player --project|--pak` artık `--width <w>`, `--height <h>` ve
+  `--draw-budget <N>` seçeneklerini pencere öncesi doğrulamayla kabul eder;
+  bütçe aşımında `PLAYER_DRAW_BUDGET limit=N max=M exceeded=K` yazar ve
+  sıfır dışı kodla çıkar.
+- `scripts/studyo-cizim2d.py` (`editor.render2d`, `eae7850` Colab Xvfb
+  llvmpipe 3,94 sn) 24 karelik tam piksel hareketini (`move_px=114`), 64
+  sprite tek çağrı bütçesini (`crowd_draws=1`), sıkı bütçe yakalamasını
+  (`tight_draws=6 tight_exceeded=2`), dört pencere oranında saydam katman
+  eşliğini ve `--project`/`--pak` piksel eşitliğini doğrular.
