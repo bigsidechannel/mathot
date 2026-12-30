@@ -48,6 +48,11 @@ jobs:
               kit.write("scripts/studyo-windows.cmd", "studyo-windows.cmd")
               kit.writestr("COMMIT", os.environ["GITHUB_SHA"] + chr(10))
               kit.write("VERSION")
+              kit.write("docs/WINDOWS_RC_TEST.md", "WINDOWS_RC_TEST.md")
+              kit.writestr("kumanda-test.cmd", Path("scripts/kumanda-test.cmd").read_text().replace("\n", "\r\n"))
+              checks = ("08.07", "08.08", "09.07", "12.09", "12.10", "13.09", "13.10")
+              kit.writestr("SONUC.txt", "Commit " + os.environ["GITHUB_SHA"] + "\r\n" +
+                           "".join(code + " DENENMEDİ - \r\n" for code in checks))
           with ZipFile(build / "mathot-windows-studio.zip") as kit:
               for helper in ("scripts/studio_png.py", "scripts/package_notices.py"):
                   if kit.read(helper) != Path(helper).read_bytes():

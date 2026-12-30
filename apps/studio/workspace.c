@@ -113,7 +113,7 @@ void editor_mark_prefab_override(Studio *s, uint64_t node_id, unsigned mask) {
   }
 }
 
-void workspace_workspace_mark_clean(Studio *s) {
+void workspace_mark_clean(Studio *s) {
   s->edit->saved_hash = studio_edit_hash(s);
 }
 
@@ -255,7 +255,7 @@ static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
   return true;
 }
 
-void workspace_workspace_free_bank_ptr(SceneBanks *bank) {
+void workspace_free_bank_ptr(SceneBanks *bank) {
   if (!bank)
     return;
   studio_anim_bank_free(&bank->anim);
@@ -270,9 +270,8 @@ void workspace_workspace_free_bank_ptr(SceneBanks *bank) {
   SDL_free(bank);
 }
 
-void workspace_workspace_apply_settings(Studio *s,
-                                        const MtEditorTimeline *timeline,
-                                        SceneBanks *banks, SceneEffects fx) {
+void workspace_apply_settings(Studio *s, const MtEditorTimeline *timeline,
+                              SceneBanks *banks, SceneEffects fx) {
   studio_audio_stop_all(s);
   s->timeline = *timeline;
   if (banks) {
@@ -322,9 +321,9 @@ void workspace_workspace_apply_settings(Studio *s,
   mt_particles2_clear(s->particles);
 }
 
-bool workspace_workspace_load_settings(Studio *s, const char *path,
-                                       MtEditorTimeline *timeline,
-                                       SceneBanks *banks, SceneEffects *fx) {
+bool workspace_load_settings(Studio *s, const char *path,
+                             MtEditorTimeline *timeline, SceneBanks *banks,
+                             SceneEffects *fx) {
   *timeline = (MtEditorTimeline){0};
   studio_anim_bank_clear(&banks->anim);
   studio_physics_bank_clear(&banks->phys);
@@ -672,7 +671,7 @@ static bool load_project_scene(Studio *s, const char *scene_full,
   return true;
 }
 
-bool workspace_workspace_open_project_scene(Studio *s, const char *scene_full) {
+bool workspace_open_project_scene(Studio *s, const char *scene_full) {
   return load_project_scene(s, scene_full, NULL);
 }
 

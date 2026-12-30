@@ -25,7 +25,9 @@ Aday commit için başarılı **Windows x64 Vulkan test paketi** koşusundan iki
 
 ### C. Fiziksel Oyun Kumandası ile Menü (`09.07`)
 1. Windows makineye fiziksel bir oyun kumandası (Xbox / DualSense / XInput) bağlayın.
-2. `mathot-player.exe` içinde yalnızca kumanda yön/onay tuşlarıyla menüde gezinip oyunu başlatın (`09.07`).
+2. Studio klasöründe `kumanda-test.cmd` çalıştırın. Geçici klasörde örnek menü projesi oluşturulur ve Player açılır.
+3. Yön tuşlarıyla yukarı ve aşağı ilerleyin. Odak değişimini izleyin, Ayarlar seçeneğini alttaki yüz düğmesiyle (Xbox A) onaylayın. Sonucu kaydedin. Onay etkisi gözlenemiyorsa geçti saymayın.
+4. `studyo-windows.cmd` otomatik kontrollerde sanal ses kullanır. Fiziksel ses ve kumanda için yukarıdaki adımları ayrı uygulayın.
 
 ### D. İlk Kullanıcı İki Sahneli Oyun Akışı ve Taşınan Paket (`12.09`, `12.10`, `13.10`)
 1. Projeyi daha önce kullanmamış bir katılımcı:
