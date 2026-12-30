@@ -13,6 +13,11 @@ on:
       - "tools/build_docs_site.py"
       - ".github/workflows/docs-pages.yml"
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy to GitHub Pages (requires Pages enabled in repo/org settings)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,12 +39,19 @@ jobs:
         run: python3 tools/mathot_cli.py check api build-api
       - name: Build Static Documentation Site
         run: python3 tools/mathot_cli.py package docs-site --out dist/site --api-dir build-api/html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mathot-docs-site
+          path: dist/site
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
+        if: vars.ENABLE_GITHUB_PAGES == 'true' || inputs.deploy == true
         with:
           path: dist/site
 
   deploy:
     needs: build
+    if: vars.ENABLE_GITHUB_PAGES == 'true' || inputs.deploy == true
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
