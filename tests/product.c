@@ -1,3 +1,4 @@
+#include <float.h>
 #include <math.h>
 #include <mathot/mathot.h>
 #include <stdio.h>
@@ -137,6 +138,53 @@ static int test_audio_dsp(void) {
   }
   if (!near_f(neg4.left, pos4.right) || !near_f(neg4.right, pos4.left)) {
     return 17;
+  }
+
+  /* D9.8: buyuk koordinatlarda (dist_sq float tasmasi) sessiz zayiflama,
+     uc frekanslarda lowpass alpha ve bozuk/NaN ornek korumasi */
+  const MtSpatialSource far_src = {
+      .position = {1.0e20F, 0.0F},
+      .ref_dist = 2.0F,
+      .max_dist = 100.0F,
+      .rolloff = 1.0F,
+  };
+  const MtSpatialListener far_listener = {
+      .position = {-1.0e20F, 0.0F},
+      .right = {1.0F, 0.0F},
+  };
+  if (mt_audio_spatial_gains(&far_listener, &far_src, &gains) != MT_SUCCESS ||
+      gains.attenuation != 0.0F || gains.left != 0.0F || gains.right != 0.0F) {
+    return 18;
+  }
+  const MtSpatialSource nan_src = {
+      .position = {NAN, 0.0F},
+      .ref_dist = 2.0F,
+      .max_dist = 10.0F,
+      .rolloff = 1.0F,
+  };
+  if (mt_audio_spatial_gains(&listener, &nan_src, &gains) !=
+      MT_ERROR_INVALID_ARGUMENT) {
+    return 19;
+  }
+
+  MtLowpassFilter tiny_lp = {0};
+  if (mt_dsp_lowpass_init((MtLowpassSpec){FLT_TRUE_MIN, FLT_TRUE_MIN},
+                          &tiny_lp) != MT_SUCCESS ||
+      !isfinite(tiny_lp.alpha) || tiny_lp.alpha < 0.0F ||
+      tiny_lp.alpha > 1.0F) {
+    return 20;
+  }
+  float nan_buf[2] = {0.5F, NAN};
+  const float prev_state = lp.state;
+  if (mt_dsp_lowpass_apply(&lp, nan_buf, 2U) != MT_ERROR_INVALID_ARGUMENT ||
+      lp.state != prev_state || nan_buf[0] != 0.5F) {
+    return 21;
+  }
+  MtLowpassFilter bad_state_lp = {.alpha = 0.5F, .state = NAN};
+  float ok_buf[1] = {0.25F};
+  if (mt_dsp_lowpass_apply(&bad_state_lp, ok_buf, 1U) !=
+      MT_ERROR_INVALID_ARGUMENT) {
+    return 22;
   }
   return 0;
 }

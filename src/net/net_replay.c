@@ -1,10 +1,15 @@
-#include <mathot/net_replay.h>
 #include <math.h>
+#include <mathot/net_replay.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { NET_QUEUE_CAP = 256 };
+
+static bool snapshot_finite(MtNetSnapshot snap) {
+  return isfinite(snap.position.x) && isfinite(snap.position.y) &&
+         isfinite(snap.velocity.x) && isfinite(snap.velocity.y);
+}
 
 void mt_replay_init(MtReplayLog *log, uint64_t seed) {
   if (log == NULL)
@@ -20,7 +25,8 @@ void mt_replay_free(MtReplayLog *log) {
 }
 
 MtResult mt_replay_push(MtReplayLog *log, MtKeyEvent event) {
-  if (log == NULL || event.key == 0)
+  if (log == NULL || event.key == 0 || log->count > log->capacity ||
+      (log->capacity > 0U && log->events == NULL))
     return MT_ERROR_INVALID_ARGUMENT;
   if (log->count > 0 && log->events[log->count - 1].time_ns > event.time_ns)
     return MT_ERROR_INVALID_ARGUMENT;
@@ -39,8 +45,15 @@ MtResult mt_replay_push(MtReplayLog *log, MtKeyEvent event) {
 }
 
 MtResult mt_replay_save(const MtReplayLog *log, const char *path) {
-  if (log == NULL || path == NULL || path[0] == '\0')
+  if (log == NULL || path == NULL || path[0] == '\0' ||
+      (log->count > 0U && log->events == NULL))
     return MT_ERROR_INVALID_ARGUMENT;
+  for (size_t i = 0; i < log->count; ++i) {
+    if (log->events[i].key == 0 ||
+        (i > 0U && log->events[i].time_ns < log->events[i - 1U].time_ns)) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
+  }
   FILE *fp = fopen(path, "wb");
   if (fp == NULL)
     return MT_ERROR_IO;
@@ -118,7 +131,7 @@ static uint64_t replay_fnv_bytes(uint64_t hash, const void *data, size_t len) {
 }
 
 uint64_t mt_replay_hash(const MtReplayLog *log) {
-  if (log == NULL)
+  if (log == NULL || (log->count > 0U && log->events == NULL))
     return 0ULL;
   uint64_t hash = 14695981039346656037ULL;
   const uint64_t count = (uint64_t)log->count;
@@ -146,7 +159,8 @@ MtResult mt_replay_player_init(MtReplayPlayer *player, const MtReplayLog *log) {
 MtResult mt_replay_player_feed(MtReplayPlayer *player, MtInput *input,
                                uint64_t up_to_ns, size_t *out_pushed) {
   if (player == NULL || player->log == NULL || input == NULL ||
-      up_to_ns < player->time_ns) {
+      (player->log->count > 0U && player->log->events == NULL) ||
+      player->cursor > player->log->count || up_to_ns < player->time_ns) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   size_t pushed = 0U;
@@ -177,11 +191,15 @@ MtResult mt_net_interpolate(MtNetSnapshot a, MtNetSnapshot b, float alpha,
       !isfinite(b.position.x) || !isfinite(b.position.y)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const float inv = 1.0f - alpha;
-  *out_pos = (MtVec2){
-      a.position.x * inv + b.position.x * alpha,
-      a.position.y * inv + b.position.y * alpha,
-  };
+  const double inv = 1.0 - (double)alpha;
+  const float xf = (float)(((double)a.position.x * inv) +
+                           ((double)b.position.x * (double)alpha));
+  const float yf = (float)(((double)a.position.y * inv) +
+                           ((double)b.position.y * (double)alpha));
+  if (!isfinite(xf) || !isfinite(yf)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  *out_pos = (MtVec2){xf, yf};
   return MT_SUCCESS;
 }
 
@@ -213,15 +231,19 @@ void mt_netsim_destroy(MtNetSim *sim) { free(sim); }
 
 MtResult mt_netsim_send(MtNetSim *sim, uint64_t send_time_ns,
                         MtNetSnapshot snap) {
-  if (sim == NULL)
+  if (sim == NULL || !snapshot_finite(snap) ||
+      send_time_ns > (UINT64_MAX - sim->config.latency_ns)) {
     return MT_ERROR_INVALID_ARGUMENT;
-  ++sim->sent_seq;
+  }
+  const uint64_t next_seq = sim->sent_seq + 1ULL;
   if (sim->config.drop_every > 0 &&
-      (sim->sent_seq % (uint64_t)sim->config.drop_every) == 0) {
+      (next_seq % (uint64_t)sim->config.drop_every) == 0) {
+    sim->sent_seq = next_seq;
     return MT_SUCCESS;
   }
   if (sim->count >= NET_QUEUE_CAP)
     return MT_ERROR_OUT_OF_MEMORY;
+  sim->sent_seq = next_seq;
   const size_t tail = (sim->head + sim->count) % NET_QUEUE_CAP;
   sim->queue[tail] = (QueuedPacket){
       .deliver_ns = send_time_ns + sim->config.latency_ns,

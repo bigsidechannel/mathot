@@ -2,7 +2,7 @@
 #include <mathot/audio_dsp.h>
 
 static float clamp01(float v) {
-  if (v < 0.0F) {
+  if (!isfinite(v) || v < 0.0F) {
     return 0.0F;
   }
   if (v > 1.0F) {
@@ -14,7 +14,9 @@ static float clamp01(float v) {
 MtResult mt_audio_spatial_gains(const MtSpatialListener *listener,
                                 const MtSpatialSource *source,
                                 MtStereoGains *out) {
-  if (!listener || !source || !out || !isfinite(source->ref_dist) ||
+  if (!listener || !source || !out || !isfinite(listener->position.x) ||
+      !isfinite(listener->position.y) || !isfinite(source->position.x) ||
+      !isfinite(source->position.y) || !isfinite(source->ref_dist) ||
       source->ref_dist <= 0.0F || !isfinite(source->max_dist) ||
       source->max_dist <= source->ref_dist || !isfinite(source->rolloff) ||
       source->rolloff < 0.0F) {
@@ -25,35 +27,41 @@ MtResult mt_audio_spatial_gains(const MtSpatialListener *listener,
     return MT_ERROR_INVALID_ARGUMENT;
   }
 
-  const MtVec2 delta = mt_vec2_sub(source->position, listener->position);
-  const float dist_sq = (delta.x * delta.x) + (delta.y * delta.y);
-  if (!isfinite(dist_sq)) {
+  const double dx = (double)source->position.x - (double)listener->position.x;
+  const double dy = (double)source->position.y - (double)listener->position.y;
+  const double dist = hypot(dx, dy);
+  if (!isfinite(dist)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const float dist = sqrtf(dist_sq);
 
-  float atten = 1.0F;
-  if (dist >= source->max_dist) {
-    atten = 0.0F;
-  } else if (dist > source->ref_dist) {
-    const float denom =
-        source->ref_dist + (source->rolloff * (dist - source->ref_dist));
-    atten = denom > 1e-6F ? clamp01(source->ref_dist / denom) : 0.0F;
+  double atten_d = 1.0;
+  if (dist >= (double)source->max_dist) {
+    atten_d = 0.0;
+  } else if (dist > (double)source->ref_dist) {
+    const double denom =
+        (double)source->ref_dist +
+        ((double)source->rolloff * (dist - (double)source->ref_dist));
+    atten_d = (isfinite(denom) && denom > 1e-12)
+                  ? ((double)source->ref_dist / denom)
+                  : 0.0;
   }
+  const float atten = clamp01((float)atten_d);
 
-  float pan = 0.0F;
-  if (dist > 1e-6F) {
-    const MtVec2 dir = {delta.x / dist, delta.y / dist};
-    pan = (dir.x * right.x) + (dir.y * right.y);
-    if (pan < -1.0F) {
-      pan = -1.0F;
-    } else if (pan > 1.0F) {
-      pan = 1.0F;
+  double pan = 0.0;
+  if (dist > 1e-12) {
+    const double dir_x = dx / dist;
+    const double dir_y = dy / dist;
+    pan = (dir_x * (double)right.x) + (dir_y * (double)right.y);
+    if (pan < -1.0) {
+      pan = -1.0;
+    } else if (pan > 1.0) {
+      pan = 1.0;
     }
   }
 
   /* Sabit guc (constant-power) stereo dagitimi */
-  const float angle = (pan + 1.0F) * 0.78539816F; /* [0 .. pi/2] */
+  const float angle =
+      (float)((pan + 1.0) * 0.7853981633974483); /* [0 .. pi/2] */
   out->attenuation = atten;
   out->left = atten * cosf(angle);
   out->right = atten * sinf(angle);
@@ -90,9 +98,9 @@ MtResult mt_dsp_lowpass_init(MtLowpassSpec spec, MtLowpassFilter *out) {
       !isfinite(spec.sample_rate_hz) || spec.sample_rate_hz <= 0.0F) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const float dt = 1.0F / spec.sample_rate_hz;
-  const float rc = 1.0F / (6.2831853F * spec.cutoff_hz);
-  out->alpha = clamp01(dt / (rc + dt));
+  const double omega = 6.283185307179586 * (double)spec.cutoff_hz;
+  const double sr = (double)spec.sample_rate_hz;
+  out->alpha = clamp01((float)(omega / (omega + sr)));
   out->state = 0.0F;
   return MT_SUCCESS;
 }
@@ -100,8 +108,14 @@ MtResult mt_dsp_lowpass_init(MtLowpassSpec spec, MtLowpassFilter *out) {
 MtResult mt_dsp_lowpass_apply(MtLowpassFilter *filter, float *samples,
                               size_t count) {
   if (!filter || (!samples && count > 0U) || !isfinite(filter->alpha) ||
-      filter->alpha < 0.0F || filter->alpha > 1.0F) {
+      filter->alpha < 0.0F || filter->alpha > 1.0F ||
+      !isfinite(filter->state)) {
     return MT_ERROR_INVALID_ARGUMENT;
+  }
+  for (size_t i = 0; i < count; ++i) {
+    if (!isfinite(samples[i])) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
   }
   float y = filter->state;
   const float a = filter->alpha;

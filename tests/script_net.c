@@ -1,3 +1,4 @@
+#include <float.h>
 #include <limits.h>
 #include <mathot/mathot.h>
 #include "check.h"
@@ -96,7 +97,30 @@ static void check_replay_and_netsim(void) {
   MtVec2 mid = {0};
   CHECK(mt_net_interpolate(a, b, 0.5f, &mid) == MT_SUCCESS);
   CHECK(fabsf(mid.x - 5.0f) < 1e-4f);
+
+  /* D9.8: FLT_MAX ara degerleme tasmasi, zaman damgasi tasmasi, NaN anlik
+     goruntu ve bozuk replay bellek/dosya korumasi. */
+  const MtNetSnapshot max_snap = {
+      .tick = 10, .position = {FLT_MAX, -FLT_MAX}, .velocity = {0.0f, 0.0f}};
+  MtVec2 max_interp = {0};
+  CHECK(mt_net_interpolate(max_snap, max_snap, 0.3f, &max_interp) ==
+        MT_SUCCESS);
+  CHECK(max_interp.x == FLT_MAX && max_interp.y == -FLT_MAX);
+
+  CHECK(mt_netsim_send(sim, UINT64_MAX - 10ULL, a) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtNetSnapshot nan_snap = {
+      .tick = 11, .position = {NAN, 0.0f}, .velocity = {0.0f, 0.0f}};
+  CHECK(mt_netsim_send(sim, 40000000ULL, nan_snap) ==
+        MT_ERROR_INVALID_ARGUMENT);
   mt_netsim_destroy(sim);
+
+  MtReplayLog corrupt_log = {
+      .seed = 1ULL, .events = NULL, .count = 2U, .capacity = 2U};
+  CHECK(mt_replay_hash(&corrupt_log) == 0ULL);
+  CHECK(mt_replay_push(&corrupt_log, (MtKeyEvent){100ULL, 1U, true}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_replay_save(&corrupt_log, rpath) == MT_ERROR_INVALID_ARGUMENT);
 }
 
 typedef struct {
