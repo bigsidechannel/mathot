@@ -40,13 +40,18 @@ jobs:
               for p in sorted(Path("tests/fixtures").rglob("*")):
                   if p.is_file():
                       kit.write(p, Path("fixtures") / p.relative_to("tests/fixtures"))
-              for script in ("oyun-paketle.py", "package_notices.py", "studyo-coklu-sahne.py",
-                             "studyo-performans.py", "varlik-denetle.py", "studyo-varlik-denetimi.py",
-                             "studio_png.py", "studyo-guncelleme.py"):
-                  kit.write("scripts/" + script)
+              for script in ("scripts/oyun-paketle.py", "scripts/package_notices.py",
+                             "scripts/studyo-coklu-sahne.py", "scripts/studyo-performans.py",
+                             "scripts/varlik-denetle.py", "scripts/studyo-varlik-denetimi.py",
+                             "scripts/studio_png.py", "scripts/studyo-guncelleme.py"):
+                  kit.write(script)
               kit.write("scripts/studyo-windows.cmd", "studyo-windows.cmd")
               kit.writestr("COMMIT", os.environ["GITHUB_SHA"] + chr(10))
               kit.write("VERSION")
+          with ZipFile(build / "mathot-windows-studio.zip") as kit:
+              for helper in ("scripts/studio_png.py", "scripts/package_notices.py"):
+                  if kit.read(helper) != Path(helper).read_bytes():
+                      raise SystemExit(f"Paketteki yardımcı farklı: {helper}")
           PYKIT
           python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-studio.zip --kind windows-apps
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

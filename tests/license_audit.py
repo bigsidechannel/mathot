@@ -1,4 +1,5 @@
 """D8.35: lisans-kontrol.py ve tüm paketleyicilerin lisans-içerik eşliği testi."""
+import hashlib
 import io
 import json
 import os
@@ -89,6 +90,7 @@ def test_repo_audit(tmp: Path) -> None:
     (bad / "cmake").mkdir(parents=True)
     (bad / "examples/studio").mkdir(parents=True)
     shutil.copy2(REPO / "third_party/README.md", bad / "third_party/README.md")
+    shutil.copy2(REPO / "third_party/windows-gpu.sha256", bad / "third_party/windows-gpu.sha256")
     shutil.copytree(REPO / "third_party/licenses", bad / "third_party/licenses", dirs_exist_ok=True)
     shutil.copy2(REPO / "assets/editor/OFL.txt", bad / "assets/editor/OFL.txt")
     shutil.copy2(REPO / "CMakeLists.txt", bad / "CMakeLists.txt")
@@ -97,6 +99,13 @@ def test_repo_audit(tmp: Path) -> None:
     shutil.copy2(REPO / "examples/studio/package.c", bad / "examples/studio/package.c")
 
     run_ok([sys.executable, str(AUDIT), "--repo", "--root", str(bad)], "copied repo audit")
+
+    hashes = bad / "third_party/windows-gpu.sha256"
+    saved = hashes.read_bytes()
+    for corrupt in (saved + saved, saved.split(b"\n", 1)[1], b"!" + saved[1:]):
+        hashes.write_bytes(corrupt)
+        run_fail([sys.executable, str(AUDIT), "--repo", "--root", str(bad)], "GPU digest list")
+    hashes.write_bytes(saved)
 
     orphan = bad / "third_party/licenses/ExtraOrphan.txt"
     orphan.write_text("extra\n", encoding="utf-8")
@@ -266,14 +275,35 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
         "licenses/Vulkan.md": b"Vulkan\n",
         "licenses/vulkan-1.def": b"EXPORTS\n",
         "licenses/LICENSES/Apache-2.0.txt": b"Apache\n",
+        "licenses/LICENSES/MIT.txt": b"MIT\n",
         "doc/cmake/LICENSE.rst": b"CMake\n",
     }
+    # Yapay araç metinlerini bağımsız bir kaynak dizinindeki özetlerle denetle.
+    gpu_root = tmp / "gpu_root"
+    shutil.copytree(REPO / "third_party/licenses", gpu_root / "third_party/licenses")
+    (gpu_root / "assets/editor").mkdir(parents=True)
+    (gpu_root / "assets/editor/OFL.txt").write_bytes(ofl)
+    external = [row.split("  ")[1] for row in
+                (REPO / "third_party/windows-gpu.sha256").read_text(encoding="ascii").splitlines()]
+    (gpu_root / "third_party/windows-gpu.sha256").write_text(
+        "".join(f"{hashlib.sha256(gpu_entries[name]).hexdigest()}  {name}\n" for name in external),
+        encoding="ascii",
+    )
+    gpu_cmd = [sys.executable, str(AUDIT), "--root", str(gpu_root), "--package"]
     gpu_zip = make_zip(tmp / "gpu_ok.zip", gpu_entries)
-    run_ok([sys.executable, str(AUDIT), "--package", str(gpu_zip)], "audit windows-gpu")
+    run_ok([*gpu_cmd, str(gpu_zip)], "audit windows-gpu")
 
+    for path in external:
+        for variant in ("tamper", "omit"):
+            mutated = dict(gpu_entries)
+            original = mutated.pop(path)
+            if variant == "tamper":
+                mutated[path] = b"!" + original[1:]
+            bad = make_zip(tmp / "gpu_bad.zip", mutated)
+            run_fail([*gpu_cmd, str(bad)], f"{variant} {path}")
     gpu_tracy = dict(gpu_entries)
     gpu_tracy["licenses/Tracy.txt"] = lics["Tracy.txt"]
-    run_fail([sys.executable, str(AUDIT), "--package", str(make_zip(tmp / "gpu_tracy.zip", gpu_tracy))], "windows-gpu extra Tracy")
+    run_fail([*gpu_cmd, str(make_zip(tmp / "gpu_tracy.zip", gpu_tracy))], "windows-gpu extra Tracy")
 
     dup_zip = tmp / "gpu_dup.zip"
     with zipfile.ZipFile(dup_zip, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -282,29 +312,29 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             zf.writestr("licenses/SDL3.txt", lics["SDL3.txt"])
-    run_fail([sys.executable, str(AUDIT), "--package", str(dup_zip)], "windows-gpu duplicate entry")
+    run_fail([*gpu_cmd, str(dup_zip)], "windows-gpu duplicate entry")
 
     trav_zip = tmp / "bad_trav.zip"
     with zipfile.ZipFile(trav_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("../escape.txt", b"x")
-    run_fail([sys.executable, str(AUDIT), "--package", str(trav_zip)], "zip traversal")
+    run_fail([*gpu_cmd, str(trav_zip)], "zip traversal")
 
-    run_fail([sys.executable, str(AUDIT), "--package", "/dev/null"], "/dev/null package")
+    run_fail([*gpu_cmd, "/dev/null"], "/dev/null package")
     nested = {f"kit/{name}": data for name, data in gpu_entries.items()}
-    run_ok([sys.executable, str(AUDIT), "--package", str(make_zip(tmp / "wrapped.zip", nested))],
+    run_ok([*gpu_cmd, str(make_zip(tmp / "wrapped.zip", nested))],
            "wrapped Windows GPU kit")
     for bad_name in ("kit/CON", "kit/./a", "kit/../a", "kit/x:y", "kit/a//b",
                      "kit/LICENSES/sdl3.TXT", "kit/licenses", "kit/SDL3.dll/extra"):
         bad = make_zip(tmp / "bad.zip", {**nested, bad_name: b"bad"})
-        run_fail([sys.executable, str(AUDIT), "--package", str(bad)], bad_name)
+        run_fail([*gpu_cmd, str(bad)], bad_name)
     for ext, pack in (("zip", make_zip), ("tgz", make_tar)):
         shadow = pack(tmp / f"shadow.{ext}", {"doc": b"bad", **gpu_entries})
-        run_fail([sys.executable, str(AUDIT), "--package", str(shadow)], f"{ext} parent is file")
+        run_fail([*gpu_cmd, str(shadow)], f"{ext} parent is file")
         oversized = pack(tmp / f"large.{ext}", {**gpu_entries, "licenses/VMA.txt": b"x" * (1024**2 + 1)})
-        run_fail([sys.executable, str(AUDIT), "--package", str(oversized)], f"{ext} oversize")
+        run_fail([*gpu_cmd, str(oversized)], f"{ext} oversize")
         broken = pack(tmp / f"broken.{ext}", gpu_entries)
         broken.write_bytes(broken.read_bytes()[:-5])
-        run_fail([sys.executable, str(AUDIT), "--package", str(broken)], f"{ext} truncated")
+        run_fail([*gpu_cmd, str(broken)], f"{ext} truncated")
 
 
 def main() -> int:

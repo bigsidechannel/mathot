@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,8 +25,13 @@ WIN_DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", re.I)
 LIBRARIES = ("lib/libmathot.a", "lib/mathot.lib", "lib/libmathot.lib")
 APPLICATIONS = ("mathot-editor", "mathot-editor.exe", "mathot-player", "mathot-player.exe")
 TARGETS = "lib/cmake/mathot/mathotTargets.cmake"
+GPU_FILES = {
+    "doc/cmake/LICENSE.rst", "licenses/LLVM.txt", "licenses/Vulkan.md",
+    "licenses/vulkan-1.def", "licenses/LICENSES/Apache-2.0.txt", "licenses/LICENSES/MIT.txt",
+}
 # İçerik karşılaştırması gerekenlerin dışında yalnız boyut ve Tracy işareti saklanır.
 METADATA = {
+    *GPU_FILES,
     TARGETS, "share/mathot/third_party.md", "LICENSES/third_party.md", "editor-data/OFL.txt",
     *(f"{prefix}/{name}" for prefix in ("share/mathot/licenses", "LICENSES/licenses", "licenses")
       for name in (*CANONICAL_LICENSES, "OFL.txt")),
@@ -69,9 +75,23 @@ def _canonical(root: Path) -> dict[str, bytes]:
     return texts
 
 
+def _gpu_hashes(root: Path) -> dict[str, str]:
+    table = notice_bytes(root / "third_party/windows-gpu.sha256").decode("ascii")
+    hashes = {}
+    for row in table.splitlines():
+        digest, _, name = row.partition("  ")
+        if name not in GPU_FILES or name in hashes or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("Geçersiz windows-gpu.sha256 kaydı.")
+        hashes[name] = digest
+    if hashes.keys() != GPU_FILES:
+        raise ValueError("Eksik windows-gpu.sha256 kaydı.")
+    return hashes
+
+
 def audit_repo(root_raw: Path | str) -> dict:
     root = _checked_path(root_raw)
     texts = _canonical(root)
+    _gpu_hashes(root)
     catalog = notice_bytes(root / "third_party/README.md").decode("utf-8")
     for entry in (root / "third_party/licenses").iterdir():
         if entry.is_symlink() or not entry.is_file() or entry.name not in CANONICAL_LICENSES:
@@ -286,7 +306,8 @@ def _app_names(files: dict[str, Entry], kind: str, canonical: dict[str, bytes]) 
 
 
 def audit_package(pkg_raw: Path | str, kind: str, root_raw: Path | str) -> dict:
-    canonical = _canonical(_checked_path(root_raw))
+    root = _checked_path(root_raw)
+    canonical = _canonical(root)
     files, container = _load_package_entries(_checked_path(pkg_raw))
     detected = _detect_kind(files)
     if kind != "auto" and kind != detected:
@@ -298,16 +319,12 @@ def audit_package(pkg_raw: Path | str, kind: str, root_raw: Path | str) -> dict:
         prefix = "licenses/"
         _required(files, "SDL3.dll")
         names = [*RUNTIME, "SDL3.txt"]
-        extras = {"LLVM.txt", "Vulkan.md", "vulkan-1.def"}
-        vulkan = {k[len(prefix):] for k in files
-                  if re.fullmatch(r"licenses/LICENSES/[^/]+\.txt", k)}
-        if not vulkan:
-            raise ValueError("Vulkan başlıklarının bildirimi eksik.")
-        extras.update(vulkan)
-        for name in extras:
-            _required(files, prefix + name)
-        _required(files, "doc/cmake/LICENSE.rst")
-        matched += len(extras) + 1
+        for path, digest in _gpu_hashes(root).items():
+            if hashlib.sha256(_required(files, path).data).hexdigest() != digest:
+                raise ValueError(f"GPU kiti bildiriminin içeriği farklı: {path}")
+            if path.startswith(prefix):
+                extras.add(path[len(prefix):])
+            matched += 1
     else:
         base = "share/mathot/" if kind == "sdk" else "LICENSES/"
         prefix = base + "licenses/"

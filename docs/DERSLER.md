@@ -15,6 +15,12 @@ girdilerde hem komutun başarısız olması hem de önceki paketteki her
 dosyanın özetinin aynı kalması gerekir. En son oyun başka bir dizine
 taşınır ve kendi oynatıcısıyla açılır.
 
+`MATHOT_TRACY=ON` ile de gerçek çıktıyı denetle. Debug SDK arşivindeki
+Tracy nesnesi konsola başvurmayan oynatıcıya bağlanmaz. Aynı bayrakla
+derlenen SDK ile dışa aktarılan oyuna aynı bildirimi eklemek bu nedenle
+yanlıştı. Windows stüdyo kitinde ayrıca PNG ve bildirim yardımcılarını
+tam göreli yollarıyla arşive koy ve kaynakla karşılaştır.
+
 ## Test verisi üretecinde ortak PNG doğrulaması · D7.33
 
 [test-verisi.sh](../scripts/test-verisi.sh) içindeki gömülü Python

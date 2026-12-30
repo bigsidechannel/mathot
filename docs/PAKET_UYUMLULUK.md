@@ -29,10 +29,10 @@ python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-gpu
 [Denetleyici](../scripts/lisans-kontrol.py) dizin, ZIP, TAR.GZ ve TGZ
 okur. Arşivi diske açmaz. Listedeki yollar ve sıra, eksik ya da fazladan
 bildirimler ve depo kopyalarındaki baytlar karşılaştırılır. SDL3 metni
-3.4.22 sürümüne sabitlenmiştir. GPU kitinde dış araçlara ait LLVM, Vulkan
-ve CMake dosyaları için varlık ve boş olmama koşulu aranır. Kaynak
-arşivlerinin SHA-256 değerlerini [çapraz derleme](../scripts/windows-gpu.sh)
-ayrıca doğrular.
+3.4.22 sürümüne sabitlenmiştir. GPU kitinin LLVM, Vulkan ve CMake
+dosyaları [altı sabit SHA-256 değeriyle](../third_party/windows-gpu.sha256)
+denetlenir. Araç sürümlerini değiştirirken [çapraz derlemenin](../scripts/windows-gpu.sh)
+doğruladığı kaynak arşivlerindeki metinleri incele ve özetleri güncelle.
 
 Taşınmış bir editörde de **File → Package Game** bildirimleri üretebilir.
 Paketleyiciler ve olumsuz örnekler [paket testinde](../tests/license_audit.py),
