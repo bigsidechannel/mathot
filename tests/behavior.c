@@ -41,7 +41,7 @@ int main(void) {
   uint16_t leaf_atk = 0U;
   uint16_t leaf_ret = 0U;
 
-  if (mt_bt_add_composite(&bt, (MtBtNodeKind)99, &root) !=
+  if (mt_bt_add_composite(&bt, MT_BT_LEAF, &root) !=
       MT_ERROR_INVALID_ARGUMENT) {
     return 1;
   }
