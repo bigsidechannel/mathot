@@ -143,6 +143,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D9.2 `script_compiler` ve `script_vm` işaretli 64-bit taşma/`INT64_MIN` koruması, sayısal sabit taşması, 64 özyineleme derinlik sınırı, aşırı uzun tanımlayıcı/konak arity doğrulaması, blok sonu `HALT` garantisi (`if (0) { return 1; }`), hatalı derleme sıfırlaması, yığın/çağrı yığını sınırları ve konak hata yayılımı testleri (`src/script/script_compiler.c`, `tests/script_net.c`).
 - [x] D9.3 `physics2` (`src/physics/physics2_ccd.c`: swept CCD başlangıç örtüşme normali ve hata anında gövde koruması, SAT dejenere çokgen reddi ve CW/temas testleri, yay bağlantısı ve tek yönlü platform `NaN`/taşma korumaları) uç durum ve sayısal kararlılık test kapsamı (`tests/physics2_ext.c`).
 - [x] D9.4 13.09 · `083c850` Windows x64 fiziksel Intel Graphics, Vulkan 1.4.323, sürücü 101.7092. CTest 15/15 geçti. Ayrıntılar docs/WINDOWS_RC_TEST.md içinde.
+- [x] D9.5 `spatial2` (`src/spatial/spatial2.c`): `cell_coord` float→`int32_t` taşma/UB koruması, 64-bit hücre aralığı ve `INT32_MAX` döngü taşması önlemi, geniş sorgu alanı için doğrusal tarama yedeklemesi, bozuk sayaç ve döngüsel bağlantı zinciri koruması ile gerileme testleri (`tests/spatial2.c`); `build-night-normal` ve `build-night-sanitize` (ASan/LSan/UBSan) 109/109 geçti.
 
 ## BLOCKED_HUMAN
 
