@@ -234,8 +234,8 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
         ++rest;
       if (spec.max_lines > 0 && line_count >= spec.max_lines) {
         if (*rest != '\0') {
-          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
-                                   &max_line_cols);
+          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols},
+                                   &cur_cols, &max_line_cols);
           truncated = true;
         }
         break;
@@ -278,8 +278,8 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
         if (cur_cols > max_line_cols)
           max_line_cols = cur_cols;
         if (spec.max_lines > 0 && line_count >= spec.max_lines) {
-          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
-                                   &max_line_cols);
+          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols},
+                                   &cur_cols, &max_line_cols);
           truncated = true;
           break;
         }
@@ -297,8 +297,8 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
       if (cur_cols > max_line_cols)
         max_line_cols = cur_cols;
       if (spec.max_lines > 0 && line_count >= spec.max_lines) {
-        ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
-                                 &max_line_cols);
+        ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols},
+                                 &cur_cols, &max_line_cols);
         truncated = true;
         break;
       }
@@ -315,8 +315,8 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
         if (cur_cols > max_line_cols)
           max_line_cols = cur_cols;
         if (spec.max_lines > 0 && line_count >= spec.max_lines) {
-          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
-                                   &max_line_cols);
+          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols},
+                                   &cur_cols, &max_line_cols);
           truncated = true;
           break;
         }

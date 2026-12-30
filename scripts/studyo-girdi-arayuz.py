@@ -236,6 +236,43 @@ def main() -> None:
                     f"best={best} scores={scores} margin={margin:.3f}"
                 )
 
+        # 4. Dar 320x480 gorunumde project/pak ui_overflow=0, durum ve piksel esligi
+        narrow_states: dict[str, str] = {}
+        narrow_rows: dict[str, list[bytes]] = {}
+        for tag, flag, target in (("project", "--project", proj), ("pak", "--pak", pak_file)):
+            st = root / f"pl_narrow_{tag}.state"
+            shot = root / f"shot_narrow_{tag}.png"
+            out = run_cmd(
+                [
+                    str(player), flag, str(target), "--smoke-frames", "4",
+                    "--width", "320", "--height", "480",
+                    "--state-out", str(st), "--shot", str(shot),
+                ],
+                f"narrow 320x480 {tag}",
+            )
+            if "PLAYER_PROJECT_OK" not in out:
+                raise RuntimeError(f"narrow 320x480 {tag} çıkış hatası:\n{out}")
+            state_txt = st.read_text(encoding="utf-8")
+            rt_lines = [ln for ln in state_txt.splitlines() if ln.startswith("input_ui_rt ")]
+            if len(rt_lines) != 1 or " ui_overflow=0 " not in rt_lines[0]:
+                raise RuntimeError(
+                    f"narrow 320x480 {tag} ui_overflow!=0:\n{state_txt}"
+                )
+            wn, hn, rows_n_gen = read_rgb8_rows(
+                shot.read_bytes(), str(shot), expected_size=(320, 480)
+            )
+            if (wn, hn) != (320, 480):
+                raise RuntimeError(f"narrow 320x480 {tag} boyut hatası: {wn}x{hn}")
+            narrow_states[tag] = state_txt
+            narrow_rows[tag] = list(rows_n_gen)
+        if narrow_states["project"] != narrow_states["pak"]:
+            raise RuntimeError(
+                "narrow 320x480 project/pak durum eşliği uyuşmuyor!\n"
+                f"--- project ---\n{narrow_states['project']}\n--- pak ---\n{narrow_states['pak']}"
+            )
+        if narrow_rows["project"] != narrow_rows["pak"]:
+            raise RuntimeError("narrow 320x480 project/pak piksel eşliği uyuşmuyor")
+
     print("input_ui_adv_ok rebind=1 focus_handoff=1 utf8_narrow=1 nocolor_menu=1 pak_parity=1")
 
 

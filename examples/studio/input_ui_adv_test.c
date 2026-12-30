@@ -379,18 +379,51 @@ static bool iu_reopen(Studio *s, const char *proj_dir, const char *out_prefix) {
   const float b2_cx = r2.x + r2.width * 0.5f;
   const float b2_cy = r2.y + r2.height * 0.5f;
 
-  s->mouse = (MtVec2){b2_cx, b2_cy};
-  editor_move(s, (MtVec2){0.0f, 0.0f});
-  const uint32_t f_hover = s->game_ui.focused_id;
-  s->mouse = (MtVec2){4.0f, 4.0f};
-  editor_move(s, (MtVec2){0.0f, 0.0f});
-  editor_press(s);
-  const uint32_t f_empty = s->game_ui.focused_id;
-  (void)editor_key(s, SDLK_DOWN, SDL_KMOD_NONE);
-  const uint32_t f_down = s->game_ui.focused_id;
-  (void)editor_key(s, SDLK_TAB, SDL_KMOD_SHIFT);
-  const uint32_t f_back = s->game_ui.focused_id;
-  (void)editor_key(s, SDLK_RETURN, SDL_KMOD_NONE);
+  uint32_t f_hover = 0U;
+  uint32_t f_empty = 0U;
+  uint32_t f_down = 0U;
+  uint32_t f_back = 0U;
+  for (int f = 0; f < 10; ++f) {
+    studio_input_map_begin_frame(&s->input_map);
+    if (f == 1) {
+      s->mouse = (MtVec2){b2_cx, b2_cy};
+      editor_move(s, (MtVec2){0.0f, 0.0f});
+      f_hover = s->game_ui.focused_id;
+    } else if (f == 2) {
+      s->mouse = (MtVec2){4.0f, 4.0f};
+      editor_move(s, (MtVec2){0.0f, 0.0f});
+    } else if (f == 3) {
+      s->hit_count = 0;
+      editor_press(s);
+      f_empty = s->game_ui.focused_id;
+    } else if (f == 4) {
+      studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_DOWN, true);
+      (void)editor_key(s, SDLK_DOWN, SDL_KMOD_NONE);
+      f_down = s->game_ui.focused_id;
+    } else if (f == 5) {
+      studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_DOWN, false);
+    } else if (f == 6) {
+      studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_TAB, true);
+      (void)editor_key(s, SDLK_TAB, SDL_KMOD_SHIFT);
+      f_back = s->game_ui.focused_id;
+    } else if (f == 7) {
+      studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_TAB, false);
+    } else if (f == 8) {
+      studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_RETURN, true);
+      (void)editor_key(s, SDLK_RETURN, SDL_KMOD_NONE);
+    } else if (f == 9) {
+      studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_RETURN, false);
+    }
+    const MtVec2 ax = studio_input_map_axis2d_kb(
+        &s->input_map, NULL, 0,
+        (StudioInputAxisSpec){"MoveLeft", "MoveRight", "MoveDown", "MoveUp"});
+    const int dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : 0;
+    const int dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : 0;
+    if (!studio_project_advance(s, STUDIO_TICK_NS, dx, dy)) {
+      s->layout.viewport = saved_vp;
+      return false;
+    }
+  }
   const char *fsm_st = studio_fsm_state(&s->fsm_bank, 10U);
   if (f_hover != wb2->id || f_empty != wb2->id || f_down != wb3->id ||
       f_back != wb2->id || s->game_ui_activations != 1U ||
