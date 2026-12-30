@@ -44,6 +44,16 @@ class NewProjectTests(unittest.TestCase):
 
     def test_all_templates_generate_valid_projects_and_compile_c23(self) -> None:
         cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+        std_flag = "-std=c23"
+        if cc:
+            probe = subprocess.run(
+                [cc, "-std=c23", "-x", "c", "-c", "-", "-o", "/dev/null"],
+                input="",
+                capture_output=True,
+                text=True,
+            )
+            if probe.returncode != 0:
+                std_flag = "-std=c2x"
         canonical_sdk = (ROOT / "assets" / "editor" / "mathot_sdk2d.h").read_bytes()
         with tempfile.TemporaryDirectory(prefix="mathot_tpl_") as tmp:
             for tpl in sorted(EXPECTED_TEMPLATES):
@@ -76,7 +86,7 @@ class NewProjectTests(unittest.TestCase):
                     res = subprocess.run(
                         [
                             cc,
-                            "-std=c23",
+                            std_flag,
                             "-Wall",
                             "-Wextra",
                             "-Wpedantic",
