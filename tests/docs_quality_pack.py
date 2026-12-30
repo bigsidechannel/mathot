@@ -322,7 +322,8 @@ def test_pack(tmp: Path) -> None:
 def build_synthetic_repo(root: Path, *, with_git: bool = False) -> None:
     (root / "docs" / "ui").mkdir(parents=True)
     (root / "examples" / "consumer").mkdir(parents=True)
-    (root / "examples" / "studio").mkdir(parents=True)
+    (root / "apps" / "studio").mkdir(parents=True)
+    (root / "apps" / "player").mkdir(parents=True)
     (root / "include" / "mathot").mkdir(parents=True)
     (root / "src" / "core").mkdir(parents=True)
     (root / "scripts").mkdir(parents=True)

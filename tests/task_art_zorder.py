@@ -133,6 +133,8 @@ def build_gorev_repo(root: Path) -> None:
         "src/editor",
         "src/renderer/vulkan",
         "apps/studio",
+        "apps/player",
+        "examples",
         "tests",
         "scripts",
         ".agents/skills",

@@ -27,7 +27,7 @@ kabul koşullarını açıkla ve başlama onayı bekle. Aynı görev için veril
 onayı tekrar isteme. Onaylı işi küçük, doğrulanabilir adımlarla yürüt ve ara teslimlerde
 durmadan testler, düzeltmeler ve belgeler dahil tek görev olarak bitir.
 Kapsam değişikliği veya gerçek bir engel varsa açıkça belirt. Derlemeleri
-sırayla tek işçiyle çalıştır. [Kabul listesini](docs/KABUL_KRITERLERI.md) uygula. Oyunun kaynaklarını motor deposuna ekleme.
+sırayla tek işçiyle çalıştır. [Kabul listesini](docs/KABUL_KRITERLERI.md) uygula. Harici oyunların kaynaklarını motor deposuna ekleme; yalnızca resmi 2D vitrin oyunu `showcase/` altında tutulur.
 
 Açık ve kapalı işlerde mükerrer kayıt ara. Motor hatalarını bug, somut önerileri
 enhancement etiketiyle kaydet. Çevrimdışı kayıtlar docs/BEKLEYEN.md içinde
@@ -54,7 +54,9 @@ ve [sürüm geçmişini](CHANGELOG.md) değişiklikle ilgili ölçüde oku. Belg
 güncelle. Sürüm numarasını [politikaya](docs/SURUMLER.md) göre sen seç,
 gerekçesini kaydet ve kullanıcıya açıkla. Her push sürüm anlamına gelmez.
 
-API ve kod adlarını İngilizce, Doxygen açıklamalarını ve teknik belgeleri
+API, kod, CLI (`tools/mathot_cli.py`), kök `README.md`, `CONTRIBUTING.md`,
+`docs/GETTING_STARTED.md` ve GitHub issue şablonlarını İngilizce; iç süreç,
+devir ve mühendislik belgelerini (`docs/DURUM.md`, `docs/DERSLER.md` vb.)
 Türkçe yaz. Her modüle kendi README.md dosyasını ekle ve rehbere bağla.
 
 Colab üzerinden Linux işlemci testleri için [Colab rehberini](docs/COLAB.md) izle.
