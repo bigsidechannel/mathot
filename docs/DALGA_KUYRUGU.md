@@ -148,6 +148,15 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D9.7 `behavior` ve `ai_physics2` (`src/behavior/behavior.c`, `src/ai_physics2/ai_physics2.c`): geçersiz bileşik düğüm türü reddi, `mt_bt_attach` döngü algılama (`creates_cycle`), bozuk `node_count`/`child_count` sınır korumaları ve `mt_raycast_circle2` büyük vektör kare taşmasını önleyen `double`/`hypot` hesabı ile gerileme testleri (`tests/behavior.c`) eklendi.
 - [x] D9.8 `audio_dsp` ve `net_replay` (`src/audio_dsp/audio_dsp.c`, `src/net/net_replay.c`): `clamp01` `NaN` koruması, `mt_audio_spatial_gains` büyük koordinat `double`/`hypot` hesabı, `mt_dsp_lowpass_init` uç frekans `NaN` önlemi, `mt_dsp_lowpass_apply` atomik `NaN` örnek/durum reddi, `mt_net_interpolate` `FLT_MAX` ara değerleme kararlılığı, `mt_netsim_send` `uint64_t` gecikme taşması/`NaN` anlık görüntü reddi ve bozuk `MtReplayLog` sınır kontrolleri ile gerileme testleri (`tests/product.c`, `tests/script_net.c`) eklendi.
 
+## Dalga 10 · Mathot 2.1 Dünya İnşası, Geliştirici Hızı ve Çekirdek Genişleme
+
+- [x] D10.1 `GH-04.01` + `GH-04.02` + `GH-04.03` · `src/tilemap/tilemap_world.c`, `include/mathot/tilemap.h`: sıfır yığın tahsisli 16/47-bit Blob Auto-Tiling (`mt_tilemap_autotile_mask4`, `mask8`, `blob47_index`, `apply` ve deterministik ağırlıklı iç varyantlar), beş topolojili `MtGrid2` (dikdörtgen, eşkenar dörtgen/kademeli izometrik, sivri/düz üstlü altıgen dönüşüm, komşuluk, mesafe ve Y-sıralama anahtarı) ve açgözlü dikdörtgen çarpışma birleştirici (`mt_tilemap_merge_scratch_bytes`, `mt_tilemap_merge_colliders`); çift yollu birim testleri (`tests/tilemap.c`) eklendi.
+- [ ] D10.2 `GH-06.01` + `GH-06.02` + `GH-06.09`: `script_vm` 2.0 korutin/duraklatma desteği ve deterministik kum havuzu kotaları.
+- [ ] D10.3 `GH-07.01` + `GH-18.01`: Studio Project Hub karşılama/şablon ekranı ve genişletilmiş tür başlangıç şablonları.
+- [ ] D10.4 `GH-06.03` + `GH-06.04` + `GH-07.03`: Studio içi hafif Mathot Script düzenleyici sekmesi ve `Ctrl+K` komut paleti.
+- [ ] D10.5 `GH-04.07` + `GH-04.08`: Deterministik `MtProcGen2D` prosedürel üretim kütüphanesi ve LDtk/Tiled içe aktarıcı.
+- [ ] D10.6 `GH-17.07` + `GH-17.02`: Ajan dostu `llms.txt`/`sdk-manifest.json` çıktısı ve şemalı `mathot_cli.py scene apply` aracı.
+
 ## BLOCKED_HUMAN
 
 Otomatik testlerle kapatılamayan, gerçek insan katılımcı veya fiziksel
