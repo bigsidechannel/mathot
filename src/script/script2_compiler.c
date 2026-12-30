@@ -149,6 +149,8 @@ typedef struct {
   uint8_t reg_top;
   uint8_t saved_reg_top;
   bool in_func;
+  uint8_t cur_func_idx;
+  uint32_t emit_line;
   MtVm2Type cur_func_ret;
   uint32_t depth;
   bool has_error;
@@ -496,6 +498,7 @@ static size_t emit_word(Comp2 *c, uint32_t word) {
   }
   const size_t pc = c->prog->length++;
   c->prog->code[pc] = word;
+  c->prog->code_lines[pc] = (c->emit_line > 0U) ? c->emit_line : c->cur.line;
   return pc;
 }
 
@@ -649,7 +652,21 @@ static bool parse_scalar_type(Comp2 *c, MtVm2Type *out) {
   return false;
 }
 
+static void record_local_meta(Comp2 *c, const LocalVar *lv) {
+  if (c->prog->local_count >= MT_VM2_LOCALS_MAX)
+    return;
+  MtVm2LocalInfo meta = {
+      .type = lv->type,
+      .reg = lv->reg,
+      .func_index = c->in_func ? c->cur_func_idx : 0xFFU,
+      .elem_type = (uint8_t)lv->elem_type,
+  };
+  copy_str32(meta.name, lv->name);
+  c->prog->locals[c->prog->local_count++] = meta;
+}
+
 static void record_top_var(Comp2 *c, const LocalVar *lv) {
+  record_local_meta(c, lv);
   if (c->in_func || c->prog->var_count >= MT_VM2_REGS_MAX)
     return;
   MtVm2VarInfo info = {
@@ -1478,18 +1495,20 @@ static void parse_let_stmt(Comp2 *c) {
 
   const uint8_t var_reg = c->reg_top;
   const uint8_t saved_top = c->reg_top;
+  const uint32_t rhs_line = c->cur.line;
+  const uint32_t rhs_col = c->cur.col;
   const ExprVal rhs = parse_expr2(c);
   expect2(c, T2_SEMI, "expected ';' after let statement");
   if (c->has_error)
     return;
   if (rhs.type == MT_VM2_TYPE_ARRAY) {
-    fail_cur(c, "cannot alias array variable");
+    fail_at(c, rhs_line, "cannot alias array variable", rhs_col);
     return;
   }
   if (rhs.type == MT_VM2_TYPE_STRUCT) {
     if (has_ann &&
         (ann_type != MT_VM2_TYPE_STRUCT || ann_struct != rhs.struct_id)) {
-      fail_cur(c, "struct type mismatch in let");
+      fail_at(c, rhs_line, "struct type mismatch in let", rhs_col);
       return;
     }
     const StructDef *sd = &c->structs[rhs.struct_id];
@@ -1513,7 +1532,8 @@ static void parse_let_stmt(Comp2 *c) {
     return;
   }
   if (has_ann && rhs.type != ann_type) {
-    fail_cur(c, "let initializer type does not match annotation");
+    fail_at(c, rhs_line, "let initializer type does not match annotation",
+            rhs_col);
     return;
   }
   store_value_into_reg(c, var_reg, rhs);
@@ -1527,6 +1547,7 @@ static void parse_let_stmt(Comp2 *c) {
 static void parse_stmt2(Comp2 *c) {
   if (c->has_error)
     return;
+  c->emit_line = c->cur.line;
   if (c->cur.kind == T2_LET) {
     parse_let_stmt(c);
     return;
@@ -1539,18 +1560,19 @@ static void parse_stmt2(Comp2 *c) {
     expect2(c, T2_RPAREN, "expected ')' after if condition");
     if (c->has_error)
       return;
+    const size_t jz_pc =
+        emit_abx(c, (MtVm2InstrAbx){.op = MT_VM2_JZ, .a = cond.reg, .bx = 0U});
     if (cond.type != MT_VM2_TYPE_BOOL) {
       fail_cur(c, "if condition must be bool");
       return;
     }
-    const size_t jz_pc =
-        emit_abx(c, (MtVm2InstrAbx){.op = MT_VM2_JZ, .a = cond.reg, .bx = 0U});
     c->reg_top = saved_top;
     parse_block2(c);
     if (c->cur.kind == T2_ELSE) {
       next_tok2(c);
       const size_t jmp_pc =
           emit_abx(c, (MtVm2InstrAbx){.op = MT_VM2_JMP, .a = 0U, .bx = 0U});
+      c->prog->code_lines[jmp_pc] = 0U;
       patch_bx(c, jz_pc, (uint16_t)c->prog->length);
       parse_block2(c);
       patch_bx(c, jmp_pc, (uint16_t)c->prog->length);
@@ -1560,6 +1582,7 @@ static void parse_stmt2(Comp2 *c) {
     return;
   }
   if (c->cur.kind == T2_WHILE) {
+    const uint32_t loop_line = c->cur.line;
     next_tok2(c);
     const size_t loop_pc = c->prog->length;
     expect2(c, T2_LPAREN, "expected '(' after while");
@@ -1576,6 +1599,7 @@ static void parse_stmt2(Comp2 *c) {
         emit_abx(c, (MtVm2InstrAbx){.op = MT_VM2_JZ, .a = cond.reg, .bx = 0U});
     c->reg_top = saved_top;
     parse_block2(c);
+    c->emit_line = loop_line;
     emit_abx(
         c, (MtVm2InstrAbx){.op = MT_VM2_JMP, .a = 0U, .bx = (uint16_t)loop_pc});
     patch_bx(c, jz_pc, (uint16_t)c->prog->length);
@@ -1949,9 +1973,12 @@ static void parse_fn_decl(Comp2 *c) {
     fail_cur(c, "duplicate function name");
     return;
   }
+  const uint32_t decl_line = c->cur.line;
   const size_t jmp_over =
       emit_abx(c, (MtVm2InstrAbx){.op = MT_VM2_JMP, .a = 0U, .bx = 0U});
-  FuncDef *fd = &c->funcs[c->func_count++];
+  c->prog->code_lines[jmp_over] = 0U;
+  const size_t fn_idx = c->func_count++;
+  FuncDef *fd = &c->funcs[fn_idx];
   copy_str32(fd->name, c->cur.text);
   fd->param_count = 0U;
   fd->entry_pc = (uint16_t)c->prog->length;
@@ -1961,6 +1988,7 @@ static void parse_fn_decl(Comp2 *c) {
   c->saved_reg_top = c->reg_top;
   c->reg_top = 0U;
   c->in_func = true;
+  c->cur_func_idx = (uint8_t)fn_idx;
 
   expect2(c, T2_LPAREN, "expected '(' after function name");
   if (c->cur.kind != T2_RPAREN) {
@@ -1981,6 +2009,7 @@ static void parse_fn_decl(Comp2 *c) {
         return;
       fd->param_types[fd->param_count++] = pv.type;
       c->locals[c->local_count++] = pv;
+      record_local_meta(c, &pv);
       if (c->cur.kind != T2_COMMA)
         break;
       next_tok2(c);
@@ -1992,12 +2021,25 @@ static void parse_fn_decl(Comp2 *c) {
     return;
   c->cur_func_ret = fd->return_type;
   parse_block2(c);
+  c->emit_line = (c->cur.line > 0U) ? c->cur.line : c->line;
   const uint8_t z = alloc_temp(c);
   emit_load_imm(z, c, 0);
   emit_abc(c, (MtVm2InstrAbc){.op = MT_VM2_RET, .a = z, .b = 0U, .c = 0U});
+  if (fn_idx < MT_VM2_FUNCS_MAX) {
+    MtVm2FuncInfo fi = {
+        .entry_pc = fd->entry_pc,
+        .end_pc = (uint16_t)c->prog->length,
+        .decl_line = decl_line,
+        .param_count = (uint8_t)fd->param_count,
+    };
+    copy_str32(fi.name, fd->name);
+    c->prog->funcs[fn_idx] = fi;
+    c->prog->func_count = c->func_count;
+  }
   patch_bx(c, jmp_over, (uint16_t)c->prog->length);
 
   c->in_func = false;
+  c->cur_func_idx = 0xFFU;
   c->local_count = saved_locals;
   c->reg_top = c->saved_reg_top;
 }
@@ -2046,6 +2088,7 @@ MtResult mt_script2_compile(const char *source, const MtVm2HostBinding *hosts,
       .hosts = hosts,
       .host_count = host_count,
       .err_out = out_err,
+      .cur_func_idx = 0xFFU,
   };
   next_tok2(&c);
   while (!c.has_error && c.cur.kind != T2_EOF) {
@@ -2064,12 +2107,18 @@ MtResult mt_script2_compile(const char *source, const MtVm2HostBinding *hosts,
     *out = (MtVm2Program){0};
     return MT_ERROR_INVALID_ARGUMENT;
   }
+  c.emit_line = 0U;
   if (c.reg_top < MT_VM2_REGS_MAX) {
     const uint8_t z = alloc_temp(&c);
-    emit_load_imm(z, &c, 0);
-    emit_abc(&c, (MtVm2InstrAbc){.op = MT_VM2_HALT, .a = z, .b = 0U, .c = 0U});
+    const size_t p1 = emit_load_imm(z, &c, 0);
+    const size_t p2 = emit_abc(
+        &c, (MtVm2InstrAbc){.op = MT_VM2_HALT, .a = z, .b = 0U, .c = 0U});
+    out->code_lines[p1] = 0U;
+    out->code_lines[p2] = 0U;
   } else {
-    emit_abc(&c, (MtVm2InstrAbc){.op = MT_VM2_HALT, .a = 0U, .b = 0U, .c = 0U});
+    const size_t p1 = emit_abc(
+        &c, (MtVm2InstrAbc){.op = MT_VM2_HALT, .a = 0U, .b = 0U, .c = 0U});
+    out->code_lines[p1] = 0U;
   }
   if (c.has_error || mt_vm2_program_finalize(out) != MT_SUCCESS) {
     *out = (MtVm2Program){0};

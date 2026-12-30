@@ -37,7 +37,17 @@ void editor_activate(Studio *s, Hit h) {
       h.action != HUB_CAT_FILTER && h.action != HUB_SELECT_TEMPLATE &&
       h.action != HUB_CREATE_TEMPLATE && h.action != HUB_OPEN_RECENT &&
       h.action != HUB_REMOVE_RECENT && h.action != HUB_COPY_SHOWCASE &&
-      h.action != HUB_PAGE)
+      h.action != HUB_PAGE && h.action != SCRIPT_OPEN &&
+      h.action != SCRIPT_CLOSE && h.action != SCRIPT_SAVE &&
+      h.action != SCRIPT_RUN && h.action != SCRIPT_DEBUG &&
+      h.action != SCRIPT_DEBUG_STOP && h.action != SCRIPT_STEP_OVER &&
+      h.action != SCRIPT_STEP_INTO && h.action != SCRIPT_STEP_OUT &&
+      h.action != SCRIPT_BP_TOGGLE && h.action != SCRIPT_UNDO &&
+      h.action != SCRIPT_REDO && h.action != SCRIPT_FIND_TOGGLE &&
+      h.action != SCRIPT_FIND_NEXT && h.action != SCRIPT_REPLACE_ONE &&
+      h.action != SCRIPT_REPLACE_ALL && h.action != SCRIPT_LINE_CLICK &&
+      h.action != SCRIPT_STACK_SELECT && h.action != PALETTE_OPEN &&
+      h.action != PALETTE_CLOSE && h.action != PALETTE_SELECT)
     return;
   switch (h.action) {
   case COMMAND:
@@ -247,7 +257,11 @@ void editor_activate(Studio *s, Hit h) {
     (void)editor_jump_to_diag(s, i);
     break;
   case LOG_JUMP:
-    if (i >= 0 && i < s->log_count && s->log_node_ids[i] != 0U) {
+    if (i >= 0 && i < s->log_count && s->log_script_lines[i] != 0U) {
+      studio_script_jump_to(s, s->log_script_files[i],
+                            (MtScriptLineCol){.line = s->log_script_lines[i],
+                                              .col = s->log_script_cols[i]});
+    } else if (i >= 0 && i < s->log_count && s->log_node_ids[i] != 0U) {
       const uint64_t target_id = s->log_node_ids[i];
       if (a->playing)
         editor_command(s, MT_ECMD_TOGGLE_PLAY);
@@ -428,7 +442,8 @@ void editor_activate(Studio *s, Hit h) {
     }
     break;
   default:
-    if (!studio_hub_activate(s, h) && !editor_activate_anim(s, h))
+    if (!studio_palette_activate(s, h) && !studio_script_activate(s, h) &&
+        !studio_hub_activate(s, h) && !editor_activate_anim(s, h))
       (void)editor_activate_systems(s, h);
     break;
   }

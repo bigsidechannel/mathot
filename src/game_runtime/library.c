@@ -49,9 +49,16 @@ void studio_status_node(Studio *s, uint64_t node_id, const char *text) {
   for (int i = last; i > 0; --i) {
     SDL_strlcpy(s->log_lines[i], s->log_lines[i - 1], sizeof(s->log_lines[i]));
     s->log_node_ids[i] = s->log_node_ids[i - 1];
+    s->log_script_lines[i] = s->log_script_lines[i - 1];
+    s->log_script_cols[i] = s->log_script_cols[i - 1];
+    SDL_strlcpy(s->log_script_files[i], s->log_script_files[i - 1],
+                sizeof(s->log_script_files[i]));
   }
   SDL_strlcpy(s->log_lines[0], msg, sizeof(s->log_lines[0]));
   s->log_node_ids[0] = resolved;
+  s->log_script_lines[0] = 0U;
+  s->log_script_cols[0] = 0U;
+  s->log_script_files[0][0] = '\0';
   if (s->log_count < cap)
     s->log_count++;
 }

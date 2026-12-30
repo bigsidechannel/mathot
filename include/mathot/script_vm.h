@@ -143,6 +143,9 @@ enum : uint32_t {
   MT_VM2_STRING_LEN_MAX = 32U,   /**< Max bytes per string including NUL. */
   MT_VM2_HOSTS_MAX = 32U,        /**< Maximum host bindings in VM 2.0. */
   MT_VM2_HOST_ARITY_MAX = 16U,   /**< Maximum arguments per host binding. */
+  MT_VM2_FUNCS_MAX = 16U,        /**< Maximum user functions tracked. */
+  MT_VM2_BREAKPOINTS_MAX = 32U,  /**< Maximum source line breakpoints. */
+  MT_VM2_LOCALS_MAX = 64U,       /**< Maximum debug local metadata entries. */
   MT_VM2_FIXED_SCALE = 1000000U, /**< Micro-fixed-point scale (1.0 == 1e6). */
   MT_VM2_SNAPSHOT_MAGIC = 0x324D564DU, /**< LE snapshot magic ('MVM2'). */
   MT_VM2_SNAPSHOT_VERSION = 1U,        /**< Snapshot wire format version. */
@@ -293,6 +296,64 @@ typedef struct {
   uint8_t elem_type; /**< Element MtVm2Type when type == ARRAY. */
 } MtVm2VarInfo;
 
+/** @brief Debug metadata for a compiled Mathot Script 2.0 function. */
+typedef struct {
+  char name[32];       /**< NUL-terminated function identifier. */
+  uint16_t entry_pc;   /**< First instruction index of the function body. */
+  uint16_t end_pc;     /**< Exclusive end instruction index of the body. */
+  uint32_t decl_line;  /**< 1-based declaration line number. */
+  uint8_t param_count; /**< Number of declared parameters. */
+} MtVm2FuncInfo;
+
+/** @brief Debug metadata for a top-level or function-scoped local variable. */
+typedef struct {
+  char name[32];      /**< NUL-terminated local variable identifier. */
+  MtVm2Type type;     /**< Static variable type tag. */
+  uint8_t reg;        /**< Frame-relative register slot index. */
+  uint8_t func_index; /**< Function index, or 0xFFU for top-level scope. */
+  uint8_t elem_type;  /**< Element MtVm2Type when type == ARRAY. */
+} MtVm2LocalInfo;
+
+/** @brief Execution stepping modes supported by mt_vm2_debug_step. */
+typedef enum {
+  MT_VM2_STEP_CONTINUE = 0, /**< Run until breakpoint, suspend, or finish. */
+  MT_VM2_STEP_INTO = 1,     /**< Stop on next source line or nested call. */
+  MT_VM2_STEP_OVER = 2,     /**< Stop on next line in same or outer frame. */
+  MT_VM2_STEP_OUT = 3       /**< Stop after returning from current frame. */
+} MtVm2StepMode;
+
+/** @brief Breakpoint table and step mode for mt_vm2_debug_step. */
+typedef struct {
+  uint32_t lines[MT_VM2_BREAKPOINTS_MAX]; /**< 1-based breakpoint line list. */
+  size_t count;       /**< Active entries in lines (0..32). */
+  MtVm2StepMode mode; /**< Requested debug step mode. */
+} MtVm2DebugSpec;
+
+/** @brief Stop location and reason reported by mt_vm2_debug_step. */
+typedef struct {
+  bool hit_breakpoint; /**< True when stopped on a matching breakpoint. */
+  bool stepped;        /**< True when stopped by a step command. */
+  uint32_t line;       /**< 1-based source line at stop (0 if synthetic). */
+  uint32_t pc;         /**< Instruction index at stop or fault site. */
+} MtVm2DebugStop;
+
+/** @brief Snapshot of one call stack frame for debugger display. */
+typedef struct {
+  char name[32];    /**< Function name or "<main>". */
+  uint32_t line;    /**< 1-based source line inside this frame. */
+  uint32_t pc;      /**< Instruction index inside this frame. */
+  uint8_t reg_base; /**< Absolute register base offset of this frame. */
+  uint8_t func_idx; /**< Function index, or 0xFFU for top-level scope. */
+} MtVm2StackFrame;
+
+/** @brief Live value watch entry returned by mt_vm2_debug_locals. */
+typedef struct {
+  int64_t value;  /**< Current register value (or array handle/first field). */
+  MtVm2Type type; /**< Static variable type tag. */
+  uint8_t reg;    /**< Frame-relative register slot index. */
+  char name[32];  /**< NUL-terminated variable identifier. */
+} MtVm2VarWatch;
+
 /** @brief Immutable compiled VM 2.0 bytecode program and constant pools. */
 typedef struct {
   uint32_t code[MT_VM2_CODE_MAX];    /**< 32-bit encoded instruction words. */
@@ -300,11 +361,16 @@ typedef struct {
   int64_t consts[MT_VM2_CONSTS_MAX]; /**< 64-bit constant pool entries. */
   size_t const_count;                /**< Number of constant entries. */
   char strings[MT_VM2_STRINGS_MAX]
-              [MT_VM2_STRING_LEN_MAX]; /**< Interned event string literals. */
-  size_t string_count;                 /**< Number of interned strings. */
-  MtVm2VarInfo vars[MT_VM2_REGS_MAX];  /**< Top-level variable symbol table. */
-  size_t var_count;                    /**< Number of symbol table entries. */
-  uint64_t program_hash;               /**< FNV-1a digest set by finalize. */
+              [MT_VM2_STRING_LEN_MAX];  /**< Interned event string literals. */
+  size_t string_count;                  /**< Number of interned strings. */
+  MtVm2VarInfo vars[MT_VM2_REGS_MAX];   /**< Top-level variable symbol table. */
+  size_t var_count;                     /**< Number of symbol table entries. */
+  uint64_t program_hash;                /**< FNV-1a digest set by finalize. */
+  uint32_t code_lines[MT_VM2_CODE_MAX]; /**< 1-based line per instruction. */
+  MtVm2FuncInfo funcs[MT_VM2_FUNCS_MAX]; /**< Compiled function debug table. */
+  size_t func_count;                     /**< Number of entries in funcs. */
+  MtVm2LocalInfo locals[MT_VM2_LOCALS_MAX]; /**< Scoped local debug table. */
+  size_t local_count;                       /**< Number of entries in locals. */
 } MtVm2Program;
 
 /** @brief Active call frame stored inside MtVm2State. */
@@ -533,5 +599,50 @@ int mt_script2_find_var(const MtVm2Program *program, const char *name);
 MtResult mt_script2_eval(const char *source, const MtVm2Context *ctx,
                          MtVm2Sandbox sandbox, MtVm2State *out_state,
                          MtScript2Error *out_err);
+
+/**
+ * @brief Returns the 1-based source line associated with a bytecode PC.
+ * @param program Compiled VM 2.0 program.
+ * @param pc Instruction index to look up.
+ * @return 1-based source line number, or 0 if unavailable.
+ */
+uint32_t mt_vm2_pc_line(const MtVm2Program *program, uint32_t pc);
+
+/**
+ * @brief Advances VM 2.0 execution under debugger breakpoints and step mode.
+ * @param vm Active VM 2.0 runtime state.
+ * @param program Matching finalized bytecode program with debug metadata.
+ * @param ctx Optional host binding context.
+ * @param spec Active breakpoints and requested step mode.
+ * @param out_stop Output stop location and stop reason.
+ * @return MT_SUCCESS on stop/suspend/finish, or error code on fault.
+ */
+MtResult mt_vm2_debug_step(MtVm2State *vm, const MtVm2Program *program,
+                           const MtVm2Context *ctx, MtVm2DebugSpec spec,
+                           MtVm2DebugStop *out_stop);
+
+/**
+ * @brief Captures the current VM 2.0 call stack from innermost frame outward.
+ * @param vm Active or faulted VM 2.0 runtime state.
+ * @param program Matching compiled bytecode program.
+ * @param out_frames Destination buffer for stack frames.
+ * @param max_frames Maximum frames to write into out_frames.
+ * @return Number of frames written (0 on invalid input).
+ */
+size_t mt_vm2_debug_stack(const MtVm2State *vm, const MtVm2Program *program,
+                          MtVm2StackFrame *out_frames, size_t max_frames);
+
+/**
+ * @brief Reads live local variables and parameters for the requested frame.
+ * @param vm Active or faulted VM 2.0 runtime state.
+ * @param program Matching compiled bytecode program.
+ * @param frame_index 0 for active frame, increasing toward "<main>".
+ * @param out_vars Destination buffer for live variable watch entries.
+ * @param max_vars Maximum entries to write into out_vars.
+ * @return Number of variable entries written (0 if invalid or empty).
+ */
+size_t mt_vm2_debug_locals(const MtVm2State *vm, const MtVm2Program *program,
+                           uint8_t frame_index, MtVm2VarWatch *out_vars,
+                           size_t max_vars);
 
 #endif

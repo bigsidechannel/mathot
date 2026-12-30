@@ -107,6 +107,35 @@ bool studio_hub_activate(Studio *s, Hit h);
 bool studio_hub_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
 bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact);
 
+/* script_ui.c */
+void studio_script_init(Studio *s);
+void studio_script_free(Studio *s);
+void studio_script_open(Studio *s);
+void studio_script_close(Studio *s);
+void studio_script_toggle(Studio *s);
+void studio_script_jump_to(Studio *s, const char *file_path,
+                           MtScriptLineCol loc);
+void studio_script_draw(Studio *s);
+bool studio_script_activate(Studio *s, Hit h);
+bool studio_script_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
+void studio_script_text_input(Studio *s, const char *text);
+void studio_script_wheel(Studio *s, int dir);
+void studio_status_script(Studio *s, const char *file_path, MtScriptLineCol loc,
+                          const char *text);
+
+/* palette_ui.c */
+void studio_palette_init(Studio *s);
+void studio_palette_open(Studio *s);
+void studio_palette_close(Studio *s);
+void studio_palette_toggle(Studio *s);
+void studio_palette_draw(Studio *s);
+bool studio_palette_activate(Studio *s, Hit h);
+bool studio_palette_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
+void studio_palette_text_input(Studio *s, const char *text);
+void studio_palette_wheel(Studio *s, int dir);
+bool studio_check_script_palette(Studio *s, int step, const char *tmp_dir,
+                                 bool compact);
+
 /* shell_test.c */
 bool editor_exercise(Studio *s);
 bool editor_check_media(Studio *s, char **files);

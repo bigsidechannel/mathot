@@ -549,6 +549,9 @@ static bool vm2_program_struct_valid(const MtVm2Program *program) {
     return false;
   if (program->var_count > MT_VM2_REGS_MAX)
     return false;
+  if (program->func_count > MT_VM2_FUNCS_MAX ||
+      program->local_count > MT_VM2_LOCALS_MAX)
+    return false;
   for (size_t i = 0U; i < program->string_count; ++i) {
     if (!vm2_string_valid(program->strings[i]))
       return false;
@@ -660,387 +663,389 @@ typedef struct {
   size_t *steps_in_slice;
 } ExecEnv;
 
-static MtResult vm2_exec_slice(MtVm2State *vm, ExecEnv env) {
+static MtResult vm2_exec_one(MtVm2State *vm, ExecEnv env) {
   const MtVm2Program *program = env.program;
   const MtVm2Context *ctx = env.ctx;
   size_t *steps = env.steps_in_slice;
 
+  if (*steps >= vm->sandbox.max_steps_per_resume)
+    return vm2_fault(vm, MT_VM2_FAULT_STEP_BUDGET, MT_ERROR_INVALID_ARGUMENT);
+  if (vm->sandbox.max_total_steps > 0U &&
+      vm->total_steps >= vm->sandbox.max_total_steps)
+    return vm2_fault(vm, MT_VM2_FAULT_STEP_BUDGET, MT_ERROR_INVALID_ARGUMENT);
+
+  const uint32_t word = program->code[vm->pc++];
+  ++(*steps);
+  ++vm->total_steps;
+  ++vm->last_resume_steps;
+
+  MtVm2Op op = MT_VM2_OP_INVALID;
+  if (!decode_valid_op(word & 0xFFU, &op))
+    return vm2_fault(vm, MT_VM2_FAULT_INVALID_OPCODE,
+                     MT_ERROR_INVALID_ARGUMENT);
+
+  const uint8_t a = (uint8_t)((word >> 8U) & 0xFFU);
+  const uint8_t b = (uint8_t)((word >> 16U) & 0xFFU);
+  const uint8_t c = (uint8_t)((word >> 24U) & 0xFFU);
+  const uint16_t bx = (uint16_t)((word >> 16U) & 0xFFFFU);
+
+  size_t ra = 0U;
+  size_t rb = 0U;
+  size_t rc = 0U;
+
+  switch (op) {
+  case MT_VM2_HALT:
+    if (!vm2_reg_index(vm, a, &ra))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->result = vm->regs[ra];
+    vm->status = MT_VM2_STATUS_FINISHED;
+    return MT_SUCCESS;
+
+  case MT_VM2_LOAD_K:
+    if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->const_count)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->regs[ra] = program->consts[bx];
+    return MT_SUCCESS;
+
+  case MT_VM2_LOAD_I16: {
+    if (!vm2_reg_index(vm, a, &ra))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t imm = (bx <= 32767U) ? (int64_t)bx : (int64_t)bx - 65536LL;
+    vm->regs[ra] = imm;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_MOV:
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->regs[ra] = vm->regs[rb];
+    return MT_SUCCESS;
+
+  case MT_VM2_ADD:
+  case MT_VM2_SUB:
+  case MT_VM2_MUL:
+  case MT_VM2_DIV:
+  case MT_VM2_MOD:
+  case MT_VM2_FMUL:
+  case MT_VM2_FDIV: {
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
+        !vm2_reg_index(vm, c, &rc))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    int64_t val = 0;
+    bool ok = false;
+    if (op == MT_VM2_ADD)
+      ok = safe_add_i64(vm->regs[rb], vm->regs[rc], &val);
+    else if (op == MT_VM2_SUB)
+      ok = safe_sub_i64(vm->regs[rb], vm->regs[rc], &val);
+    else if (op == MT_VM2_MUL)
+      ok = safe_mul_i64(vm->regs[rb], vm->regs[rc], &val);
+    else if (op == MT_VM2_DIV)
+      ok = safe_div_i64(vm->regs[rb], vm->regs[rc], &val);
+    else if (op == MT_VM2_MOD)
+      ok = safe_mod_i64(vm->regs[rb], vm->regs[rc], &val);
+    else if (op == MT_VM2_FMUL)
+      ok = safe_fixed_mul_i64(vm->regs[rb], vm->regs[rc], &val);
+    else
+      ok = safe_fixed_div_i64(vm->regs[rb], vm->regs[rc], &val);
+    if (!ok)
+      return vm2_fault(vm, MT_VM2_FAULT_ARITHMETIC, MT_ERROR_INVALID_ARGUMENT);
+    vm->regs[ra] = val;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_NEG:
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (!safe_neg_i64(vm->regs[rb], &vm->regs[ra]))
+      return vm2_fault(vm, MT_VM2_FAULT_ARITHMETIC, MT_ERROR_INVALID_ARGUMENT);
+    return MT_SUCCESS;
+
+  case MT_VM2_ITOF:
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (!safe_mul_i64(vm->regs[rb], (int64_t)MT_VM2_FIXED_SCALE, &vm->regs[ra]))
+      return vm2_fault(vm, MT_VM2_FAULT_ARITHMETIC, MT_ERROR_INVALID_ARGUMENT);
+    return MT_SUCCESS;
+
+  case MT_VM2_FTOI:
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->regs[ra] = vm->regs[rb] / (int64_t)MT_VM2_FIXED_SCALE;
+    return MT_SUCCESS;
+
+  case MT_VM2_EQ:
+  case MT_VM2_NE:
+  case MT_VM2_LT:
+  case MT_VM2_LE:
+  case MT_VM2_GT:
+  case MT_VM2_GE:
+  case MT_VM2_AND:
+  case MT_VM2_OR: {
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
+        !vm2_reg_index(vm, c, &rc))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t lv = vm->regs[rb];
+    const int64_t rv = vm->regs[rc];
+    int64_t res = 0;
+    if (op == MT_VM2_EQ)
+      res = (lv == rv) ? 1 : 0;
+    else if (op == MT_VM2_NE)
+      res = (lv != rv) ? 1 : 0;
+    else if (op == MT_VM2_LT)
+      res = (lv < rv) ? 1 : 0;
+    else if (op == MT_VM2_LE)
+      res = (lv <= rv) ? 1 : 0;
+    else if (op == MT_VM2_GT)
+      res = (lv > rv) ? 1 : 0;
+    else if (op == MT_VM2_GE)
+      res = (lv >= rv) ? 1 : 0;
+    else if (op == MT_VM2_AND)
+      res = (lv != 0 && rv != 0) ? 1 : 0;
+    else
+      res = (lv != 0 || rv != 0) ? 1 : 0;
+    vm->regs[ra] = res;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_NOT:
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->regs[ra] = (vm->regs[rb] == 0) ? 1 : 0;
+    return MT_SUCCESS;
+
+  case MT_VM2_JMP:
+    if ((size_t)bx >= program->length)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->pc = (uint32_t)bx;
+    return MT_SUCCESS;
+
+  case MT_VM2_JZ:
+    if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->length)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (vm->regs[ra] == 0)
+      vm->pc = (uint32_t)bx;
+    return MT_SUCCESS;
+
+  case MT_VM2_JNZ:
+    if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->length)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (vm->regs[ra] != 0)
+      vm->pc = (uint32_t)bx;
+    return MT_SUCCESS;
+
+  case MT_VM2_CALL: {
+    if ((size_t)bx >= program->length)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (vm->call_depth >= vm->sandbox.max_call_depth ||
+        vm->call_depth >= MT_VM2_CALL_STACK_MAX)
+      return vm2_fault(vm, MT_VM2_FAULT_CALL_DEPTH, MT_ERROR_INVALID_ARGUMENT);
+    const size_t new_base = (size_t)vm->reg_base + (size_t)a;
+    if (new_base >= MT_VM2_REGS_MAX)
+      return vm2_fault(vm, MT_VM2_FAULT_CALL_DEPTH, MT_ERROR_INVALID_ARGUMENT);
+    vm->call_frames[vm->call_depth++] = (MtVm2CallFrame){
+        .return_pc = (uint16_t)vm->pc,
+        .prev_base = vm->reg_base,
+        .ret_reg = (uint8_t)new_base,
+    };
+    vm->reg_base = (uint8_t)new_base;
+    vm->pc = (uint32_t)bx;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_RET: {
+    if (vm->call_depth == 0U || !vm2_reg_index(vm, a, &ra))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t ret_val = vm->regs[ra];
+    const MtVm2CallFrame fr = vm->call_frames[--vm->call_depth];
+    vm->reg_base = fr.prev_base;
+    vm->pc = (uint32_t)fr.return_pc;
+    vm->regs[fr.ret_reg] = ret_val;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_ARR_NEW: {
+    if (!vm2_reg_index(vm, a, &ra))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (bx == 0U || bx > MT_VM2_ARRAY_LEN_MAX)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (vm->array_count >= vm->sandbox.max_arrays ||
+        vm->array_count >= MT_VM2_ARRAYS_MAX ||
+        (size_t)vm->array_cells_used + (size_t)bx >
+            (size_t)vm->sandbox.max_array_cells ||
+        (size_t)vm->array_cells_used + (size_t)bx > MT_VM2_ARRAY_CELLS_MAX)
+      return vm2_fault(vm, MT_VM2_FAULT_ARRAY_QUOTA, MT_ERROR_OUT_OF_MEMORY);
+    const uint16_t offset = vm->array_cells_used;
+    for (uint16_t i = 0U; i < bx; ++i)
+      vm->array_cells[offset + i] = 0;
+    const uint8_t handle = vm->array_count++;
+    vm->arrays[handle] = (MtVm2ArrayDesc){.offset = offset, .length = bx};
+    vm->array_cells_used = (uint16_t)(offset + bx);
+    vm->regs[ra] = (int64_t)handle;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_ARR_GET: {
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
+        !vm2_reg_index(vm, c, &rc))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t h = vm->regs[rb];
+    const int64_t idx = vm->regs[rc];
+    if (h < 0 || (uint64_t)h >= vm->array_count)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const MtVm2ArrayDesc desc = vm->arrays[h];
+    if (idx < 0 || (uint64_t)idx >= desc.length)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->regs[ra] = vm->array_cells[(size_t)desc.offset + (size_t)idx];
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_ARR_SET: {
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
+        !vm2_reg_index(vm, c, &rc))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t h = vm->regs[ra];
+    const int64_t idx = vm->regs[rb];
+    if (h < 0 || (uint64_t)h >= vm->array_count)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const MtVm2ArrayDesc desc = vm->arrays[h];
+    if (idx < 0 || (uint64_t)idx >= desc.length)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->array_cells[(size_t)desc.offset + (size_t)idx] = vm->regs[rc];
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_ARR_LEN: {
+    if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t h = vm->regs[rb];
+    if (h < 0 || (uint64_t)h >= vm->array_count)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->regs[ra] = (int64_t)vm->arrays[h].length;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_HOST_CALL: {
+    if (!ctx || !ctx->hosts || (size_t)b >= ctx->host_count)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const MtVm2HostBinding host = ctx->hosts[b];
+    if (!host.fn || (size_t)c != host.arity ||
+        host.arity > MT_VM2_HOST_ARITY_MAX)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (!vm2_reg_index(vm, a, &ra) || ra + (size_t)c > MT_VM2_REGS_MAX)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if ((host.required_caps & ~vm->sandbox.allowed_caps) != 0U)
+      return vm2_fault(vm, MT_VM2_FAULT_CAPABILITY_DENIED,
+                       MT_ERROR_UNSUPPORTED);
+    if (vm->sandbox.max_host_calls > 0U &&
+        vm->total_host_calls >= (uint64_t)vm->sandbox.max_host_calls)
+      return vm2_fault(vm, MT_VM2_FAULT_HOST_CALL_BUDGET,
+                       MT_ERROR_INVALID_ARGUMENT);
+    int64_t args[MT_VM2_HOST_ARITY_MAX] = {0};
+    for (size_t i = 0U; i < host.arity; ++i)
+      args[i] = vm->regs[ra + i];
+    int64_t ret = 0;
+    ++vm->total_host_calls;
+    const MtResult hr = host.fn(ctx->user_data, args, host.arity, &ret);
+    if (hr != MT_SUCCESS)
+      return vm2_fault(vm, MT_VM2_FAULT_HOST_ERROR, hr);
+    vm->regs[ra] = ret;
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_YIELD:
+    if (!vm2_reg_index(vm, a, &ra))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->yield_value = vm->regs[ra];
+    vm->status = MT_VM2_STATUS_YIELDED;
+    return MT_SUCCESS;
+
+  case MT_VM2_WAIT_FRAMES: {
+    if (!vm2_reg_index(vm, a, &ra))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t n = vm->regs[ra];
+    if (n < 0)
+      return vm2_fault(vm, MT_VM2_FAULT_INVALID_WAIT,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (n > 0) {
+      vm->wait_frames_remaining = (uint64_t)n;
+      vm->status = MT_VM2_STATUS_WAIT_FRAMES;
+    }
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_WAIT_US: {
+    if (!vm2_reg_index(vm, a, &ra))
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    const int64_t us = vm->regs[ra];
+    if (us < 0 || (uint64_t)us > UINT64_MAX / 1000ULL)
+      return vm2_fault(vm, MT_VM2_FAULT_INVALID_WAIT,
+                       MT_ERROR_INVALID_ARGUMENT);
+    if (us > 0) {
+      vm->wait_ns_remaining = (uint64_t)us * 1000ULL;
+      vm->status = MT_VM2_STATUS_WAIT_TIME;
+    }
+    return MT_SUCCESS;
+  }
+
+  case MT_VM2_AWAIT_EVENT:
+    if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->string_count)
+      return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
+                       MT_ERROR_INVALID_ARGUMENT);
+    vm->wait_event_index = (uint8_t)bx;
+    vm->wait_event_dst_reg = (uint8_t)ra;
+    vm->wait_event_hash = hash_cstr(program->strings[bx]);
+    vm->status = MT_VM2_STATUS_WAIT_EVENT;
+    return MT_SUCCESS;
+
+  case MT_VM2_OP_INVALID:
+    return vm2_fault(vm, MT_VM2_FAULT_INVALID_OPCODE,
+                     MT_ERROR_INVALID_ARGUMENT);
+  }
+  return vm2_fault(vm, MT_VM2_FAULT_INVALID_OPCODE, MT_ERROR_INVALID_ARGUMENT);
+}
+
+static MtResult vm2_exec_slice(MtVm2State *vm, ExecEnv env) {
+  const MtVm2Program *program = env.program;
   vm->status = MT_VM2_STATUS_READY;
   vm->fault = MT_VM2_FAULT_NONE;
 
   while ((size_t)vm->pc < program->length) {
-    if (*steps >= vm->sandbox.max_steps_per_resume)
-      return vm2_fault(vm, MT_VM2_FAULT_STEP_BUDGET, MT_ERROR_INVALID_ARGUMENT);
-    if (vm->sandbox.max_total_steps > 0U &&
-        vm->total_steps >= vm->sandbox.max_total_steps)
-      return vm2_fault(vm, MT_VM2_FAULT_STEP_BUDGET, MT_ERROR_INVALID_ARGUMENT);
-
-    const uint32_t word = program->code[vm->pc++];
-    ++(*steps);
-    ++vm->total_steps;
-    ++vm->last_resume_steps;
-
-    MtVm2Op op = MT_VM2_OP_INVALID;
-    if (!decode_valid_op(word & 0xFFU, &op))
-      return vm2_fault(vm, MT_VM2_FAULT_INVALID_OPCODE,
-                       MT_ERROR_INVALID_ARGUMENT);
-
-    const uint8_t a = (uint8_t)((word >> 8U) & 0xFFU);
-    const uint8_t b = (uint8_t)((word >> 16U) & 0xFFU);
-    const uint8_t c = (uint8_t)((word >> 24U) & 0xFFU);
-    const uint16_t bx = (uint16_t)((word >> 16U) & 0xFFFFU);
-
-    size_t ra = 0U;
-    size_t rb = 0U;
-    size_t rc = 0U;
-
-    switch (op) {
-    case MT_VM2_HALT:
-      if (!vm2_reg_index(vm, a, &ra))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->result = vm->regs[ra];
-      vm->status = MT_VM2_STATUS_FINISHED;
+    const MtResult er = vm2_exec_one(vm, env);
+    if (er != MT_SUCCESS)
+      return er;
+    if (vm->status != MT_VM2_STATUS_READY)
       return MT_SUCCESS;
-
-    case MT_VM2_LOAD_K:
-      if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->const_count)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->regs[ra] = program->consts[bx];
-      break;
-
-    case MT_VM2_LOAD_I16: {
-      if (!vm2_reg_index(vm, a, &ra))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t imm = (bx <= 32767U) ? (int64_t)bx : (int64_t)bx - 65536LL;
-      vm->regs[ra] = imm;
-      break;
-    }
-
-    case MT_VM2_MOV:
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->regs[ra] = vm->regs[rb];
-      break;
-
-    case MT_VM2_ADD:
-    case MT_VM2_SUB:
-    case MT_VM2_MUL:
-    case MT_VM2_DIV:
-    case MT_VM2_MOD:
-    case MT_VM2_FMUL:
-    case MT_VM2_FDIV: {
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
-          !vm2_reg_index(vm, c, &rc))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      int64_t val = 0;
-      bool ok = false;
-      if (op == MT_VM2_ADD)
-        ok = safe_add_i64(vm->regs[rb], vm->regs[rc], &val);
-      else if (op == MT_VM2_SUB)
-        ok = safe_sub_i64(vm->regs[rb], vm->regs[rc], &val);
-      else if (op == MT_VM2_MUL)
-        ok = safe_mul_i64(vm->regs[rb], vm->regs[rc], &val);
-      else if (op == MT_VM2_DIV)
-        ok = safe_div_i64(vm->regs[rb], vm->regs[rc], &val);
-      else if (op == MT_VM2_MOD)
-        ok = safe_mod_i64(vm->regs[rb], vm->regs[rc], &val);
-      else if (op == MT_VM2_FMUL)
-        ok = safe_fixed_mul_i64(vm->regs[rb], vm->regs[rc], &val);
-      else
-        ok = safe_fixed_div_i64(vm->regs[rb], vm->regs[rc], &val);
-      if (!ok)
-        return vm2_fault(vm, MT_VM2_FAULT_ARITHMETIC,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->regs[ra] = val;
-      break;
-    }
-
-    case MT_VM2_NEG:
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (!safe_neg_i64(vm->regs[rb], &vm->regs[ra]))
-        return vm2_fault(vm, MT_VM2_FAULT_ARITHMETIC,
-                         MT_ERROR_INVALID_ARGUMENT);
-      break;
-
-    case MT_VM2_ITOF:
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (!safe_mul_i64(vm->regs[rb], (int64_t)MT_VM2_FIXED_SCALE,
-                        &vm->regs[ra]))
-        return vm2_fault(vm, MT_VM2_FAULT_ARITHMETIC,
-                         MT_ERROR_INVALID_ARGUMENT);
-      break;
-
-    case MT_VM2_FTOI:
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->regs[ra] = vm->regs[rb] / (int64_t)MT_VM2_FIXED_SCALE;
-      break;
-
-    case MT_VM2_EQ:
-    case MT_VM2_NE:
-    case MT_VM2_LT:
-    case MT_VM2_LE:
-    case MT_VM2_GT:
-    case MT_VM2_GE:
-    case MT_VM2_AND:
-    case MT_VM2_OR: {
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
-          !vm2_reg_index(vm, c, &rc))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t lv = vm->regs[rb];
-      const int64_t rv = vm->regs[rc];
-      int64_t res = 0;
-      if (op == MT_VM2_EQ)
-        res = (lv == rv) ? 1 : 0;
-      else if (op == MT_VM2_NE)
-        res = (lv != rv) ? 1 : 0;
-      else if (op == MT_VM2_LT)
-        res = (lv < rv) ? 1 : 0;
-      else if (op == MT_VM2_LE)
-        res = (lv <= rv) ? 1 : 0;
-      else if (op == MT_VM2_GT)
-        res = (lv > rv) ? 1 : 0;
-      else if (op == MT_VM2_GE)
-        res = (lv >= rv) ? 1 : 0;
-      else if (op == MT_VM2_AND)
-        res = (lv != 0 && rv != 0) ? 1 : 0;
-      else
-        res = (lv != 0 || rv != 0) ? 1 : 0;
-      vm->regs[ra] = res;
-      break;
-    }
-
-    case MT_VM2_NOT:
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->regs[ra] = (vm->regs[rb] == 0) ? 1 : 0;
-      break;
-
-    case MT_VM2_JMP:
-      if ((size_t)bx >= program->length)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->pc = (uint32_t)bx;
-      break;
-
-    case MT_VM2_JZ:
-      if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->length)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (vm->regs[ra] == 0)
-        vm->pc = (uint32_t)bx;
-      break;
-
-    case MT_VM2_JNZ:
-      if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->length)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (vm->regs[ra] != 0)
-        vm->pc = (uint32_t)bx;
-      break;
-
-    case MT_VM2_CALL: {
-      if ((size_t)bx >= program->length)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (vm->call_depth >= vm->sandbox.max_call_depth ||
-          vm->call_depth >= MT_VM2_CALL_STACK_MAX)
-        return vm2_fault(vm, MT_VM2_FAULT_CALL_DEPTH,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const size_t new_base = (size_t)vm->reg_base + (size_t)a;
-      if (new_base >= MT_VM2_REGS_MAX)
-        return vm2_fault(vm, MT_VM2_FAULT_CALL_DEPTH,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->call_frames[vm->call_depth++] = (MtVm2CallFrame){
-          .return_pc = (uint16_t)vm->pc,
-          .prev_base = vm->reg_base,
-          .ret_reg = (uint8_t)new_base,
-      };
-      vm->reg_base = (uint8_t)new_base;
-      vm->pc = (uint32_t)bx;
-      break;
-    }
-
-    case MT_VM2_RET: {
-      if (vm->call_depth == 0U || !vm2_reg_index(vm, a, &ra))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t ret_val = vm->regs[ra];
-      const MtVm2CallFrame fr = vm->call_frames[--vm->call_depth];
-      vm->reg_base = fr.prev_base;
-      vm->pc = (uint32_t)fr.return_pc;
-      vm->regs[fr.ret_reg] = ret_val;
-      break;
-    }
-
-    case MT_VM2_ARR_NEW: {
-      if (!vm2_reg_index(vm, a, &ra))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (bx == 0U || bx > MT_VM2_ARRAY_LEN_MAX)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (vm->array_count >= vm->sandbox.max_arrays ||
-          vm->array_count >= MT_VM2_ARRAYS_MAX ||
-          (size_t)vm->array_cells_used + (size_t)bx >
-              (size_t)vm->sandbox.max_array_cells ||
-          (size_t)vm->array_cells_used + (size_t)bx > MT_VM2_ARRAY_CELLS_MAX)
-        return vm2_fault(vm, MT_VM2_FAULT_ARRAY_QUOTA, MT_ERROR_OUT_OF_MEMORY);
-      const uint16_t offset = vm->array_cells_used;
-      for (uint16_t i = 0U; i < bx; ++i)
-        vm->array_cells[offset + i] = 0;
-      const uint8_t handle = vm->array_count++;
-      vm->arrays[handle] = (MtVm2ArrayDesc){.offset = offset, .length = bx};
-      vm->array_cells_used = (uint16_t)(offset + bx);
-      vm->regs[ra] = (int64_t)handle;
-      break;
-    }
-
-    case MT_VM2_ARR_GET: {
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
-          !vm2_reg_index(vm, c, &rc))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t h = vm->regs[rb];
-      const int64_t idx = vm->regs[rc];
-      if (h < 0 || (uint64_t)h >= vm->array_count)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const MtVm2ArrayDesc desc = vm->arrays[h];
-      if (idx < 0 || (uint64_t)idx >= desc.length)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->regs[ra] = vm->array_cells[(size_t)desc.offset + (size_t)idx];
-      break;
-    }
-
-    case MT_VM2_ARR_SET: {
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb) ||
-          !vm2_reg_index(vm, c, &rc))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t h = vm->regs[ra];
-      const int64_t idx = vm->regs[rb];
-      if (h < 0 || (uint64_t)h >= vm->array_count)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const MtVm2ArrayDesc desc = vm->arrays[h];
-      if (idx < 0 || (uint64_t)idx >= desc.length)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->array_cells[(size_t)desc.offset + (size_t)idx] = vm->regs[rc];
-      break;
-    }
-
-    case MT_VM2_ARR_LEN: {
-      if (!vm2_reg_index(vm, a, &ra) || !vm2_reg_index(vm, b, &rb))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t h = vm->regs[rb];
-      if (h < 0 || (uint64_t)h >= vm->array_count)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->regs[ra] = (int64_t)vm->arrays[h].length;
-      break;
-    }
-
-    case MT_VM2_HOST_CALL: {
-      if (!ctx || !ctx->hosts || (size_t)b >= ctx->host_count)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const MtVm2HostBinding host = ctx->hosts[b];
-      if (!host.fn || (size_t)c != host.arity ||
-          host.arity > MT_VM2_HOST_ARITY_MAX)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (!vm2_reg_index(vm, a, &ra) || ra + (size_t)c > MT_VM2_REGS_MAX)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if ((host.required_caps & ~vm->sandbox.allowed_caps) != 0U)
-        return vm2_fault(vm, MT_VM2_FAULT_CAPABILITY_DENIED,
-                         MT_ERROR_UNSUPPORTED);
-      if (vm->sandbox.max_host_calls > 0U &&
-          vm->total_host_calls >= (uint64_t)vm->sandbox.max_host_calls)
-        return vm2_fault(vm, MT_VM2_FAULT_HOST_CALL_BUDGET,
-                         MT_ERROR_INVALID_ARGUMENT);
-      int64_t args[MT_VM2_HOST_ARITY_MAX] = {0};
-      for (size_t i = 0U; i < host.arity; ++i)
-        args[i] = vm->regs[ra + i];
-      int64_t ret = 0;
-      ++vm->total_host_calls;
-      const MtResult hr = host.fn(ctx->user_data, args, host.arity, &ret);
-      if (hr != MT_SUCCESS)
-        return vm2_fault(vm, MT_VM2_FAULT_HOST_ERROR, hr);
-      vm->regs[ra] = ret;
-      break;
-    }
-
-    case MT_VM2_YIELD:
-      if (!vm2_reg_index(vm, a, &ra))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->yield_value = vm->regs[ra];
-      vm->status = MT_VM2_STATUS_YIELDED;
-      return MT_SUCCESS;
-
-    case MT_VM2_WAIT_FRAMES: {
-      if (!vm2_reg_index(vm, a, &ra))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t n = vm->regs[ra];
-      if (n < 0)
-        return vm2_fault(vm, MT_VM2_FAULT_INVALID_WAIT,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (n > 0) {
-        vm->wait_frames_remaining = (uint64_t)n;
-        vm->status = MT_VM2_STATUS_WAIT_FRAMES;
-        return MT_SUCCESS;
-      }
-      break;
-    }
-
-    case MT_VM2_WAIT_US: {
-      if (!vm2_reg_index(vm, a, &ra))
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      const int64_t us = vm->regs[ra];
-      if (us < 0 || (uint64_t)us > UINT64_MAX / 1000ULL)
-        return vm2_fault(vm, MT_VM2_FAULT_INVALID_WAIT,
-                         MT_ERROR_INVALID_ARGUMENT);
-      if (us > 0) {
-        vm->wait_ns_remaining = (uint64_t)us * 1000ULL;
-        vm->status = MT_VM2_STATUS_WAIT_TIME;
-        return MT_SUCCESS;
-      }
-      break;
-    }
-
-    case MT_VM2_AWAIT_EVENT:
-      if (!vm2_reg_index(vm, a, &ra) || (size_t)bx >= program->string_count)
-        return vm2_fault(vm, MT_VM2_FAULT_OUT_OF_BOUNDS,
-                         MT_ERROR_INVALID_ARGUMENT);
-      vm->wait_event_index = (uint8_t)bx;
-      vm->wait_event_dst_reg = (uint8_t)ra;
-      vm->wait_event_hash = hash_cstr(program->strings[bx]);
-      vm->status = MT_VM2_STATUS_WAIT_EVENT;
-      return MT_SUCCESS;
-
-    case MT_VM2_OP_INVALID:
-      return vm2_fault(vm, MT_VM2_FAULT_INVALID_OPCODE,
-                       MT_ERROR_INVALID_ARGUMENT);
-    }
   }
 
   vm->result = 0;
@@ -1437,4 +1442,208 @@ MtResult mt_vm2_snapshot_load(MtVm2State *vm, const MtVm2Program *program,
     return MT_ERROR_INVALID_ARGUMENT;
   *vm = tmp;
   return MT_SUCCESS;
+}
+
+uint32_t mt_vm2_pc_line(const MtVm2Program *program, uint32_t pc) {
+  if (!program || (size_t)pc >= program->length)
+    return 0U;
+  return program->code_lines[pc];
+}
+
+static void copy_name32(char dst[32], const char *src) {
+  size_t i = 0U;
+  while (i < 31U && src[i] != '\0') {
+    dst[i] = src[i];
+    ++i;
+  }
+  dst[i] = '\0';
+}
+
+static bool has_breakpoint(MtVm2DebugSpec spec, uint32_t line) {
+  if (line == 0U)
+    return false;
+  for (size_t i = 0U; i < spec.count && i < MT_VM2_BREAKPOINTS_MAX; ++i) {
+    if (spec.lines[i] == line)
+      return true;
+  }
+  return false;
+}
+
+static uint8_t resolve_func_for_pc(const MtVm2Program *program, uint32_t pc,
+                                   char out_name[32]) {
+  for (size_t i = 0U; i < program->func_count && i < MT_VM2_FUNCS_MAX; ++i) {
+    const MtVm2FuncInfo fi = program->funcs[i];
+    if (pc >= (uint32_t)fi.entry_pc && pc < (uint32_t)fi.end_pc) {
+      copy_name32(out_name, fi.name);
+      return (uint8_t)i;
+    }
+  }
+  copy_name32(out_name, "<main>");
+  return 0xFFU;
+}
+
+MtResult mt_vm2_debug_step(MtVm2State *vm, const MtVm2Program *program,
+                           const MtVm2Context *ctx, MtVm2DebugSpec spec,
+                           MtVm2DebugStop *out_stop) {
+  if (out_stop)
+    *out_stop = (MtVm2DebugStop){0};
+  if (!vm || !vm2_program_struct_valid(program) || !vm2_ctx_valid(ctx) ||
+      !vm2_state_valid(vm, program) || spec.count > MT_VM2_BREAKPOINTS_MAX ||
+      !out_stop)
+    return MT_ERROR_INVALID_ARGUMENT;
+  if ((int)spec.mode < (int)MT_VM2_STEP_CONTINUE ||
+      (int)spec.mode > (int)MT_VM2_STEP_OUT)
+    return MT_ERROR_INVALID_ARGUMENT;
+  if (vm->status == MT_VM2_STATUS_FINISHED) {
+    out_stop->pc = vm->pc;
+    out_stop->line = mt_vm2_pc_line(program, vm->pc);
+    return MT_SUCCESS;
+  }
+  if (vm->status == MT_VM2_STATUS_FAULTED)
+    return MT_ERROR_INVALID_ARGUMENT;
+
+  vm->wait_frames_remaining = 0ULL;
+  vm->wait_ns_remaining = 0ULL;
+  vm->wait_event_hash = 0ULL;
+  vm->wait_event_index = 0U;
+  vm->wait_event_dst_reg = 0U;
+  vm->status = MT_VM2_STATUS_READY;
+  vm->fault = MT_VM2_FAULT_NONE;
+  vm->last_resume_steps = 0U;
+
+  const uint32_t start_line = mt_vm2_pc_line(program, vm->pc);
+  const uint8_t start_depth = vm->call_depth;
+  uint32_t prev_line = start_line;
+  uint32_t returned_to_line = 0U;
+  bool ran_any = false;
+  size_t steps = 0U;
+  const ExecEnv env = {
+      .program = program, .ctx = ctx, .steps_in_slice = &steps};
+
+  while (vm->status == MT_VM2_STATUS_READY &&
+         (size_t)vm->pc < program->length) {
+    const uint32_t cur_line = mt_vm2_pc_line(program, vm->pc);
+    if (returned_to_line != 0U && cur_line != 0U &&
+        cur_line != returned_to_line)
+      returned_to_line = 0U;
+    const bool on_return_tail =
+        (returned_to_line != 0U && cur_line == returned_to_line);
+    if (cur_line != 0U) {
+      const bool bp_eligible = (!ran_any && vm->total_steps == 0U) ||
+                               (ran_any && cur_line != prev_line);
+      if (!on_return_tail && bp_eligible && has_breakpoint(spec, cur_line)) {
+        out_stop->hit_breakpoint = true;
+        out_stop->line = cur_line;
+        out_stop->pc = vm->pc;
+        return MT_SUCCESS;
+      }
+      if (ran_any && !on_return_tail) {
+        bool stop_here = false;
+        if (spec.mode == MT_VM2_STEP_INTO)
+          stop_here = (cur_line != start_line || vm->call_depth != start_depth);
+        else if (spec.mode == MT_VM2_STEP_OVER)
+          stop_here = (vm->call_depth <= start_depth && cur_line != start_line);
+        else if (spec.mode == MT_VM2_STEP_OUT)
+          stop_here = (vm->call_depth < start_depth);
+        if (stop_here) {
+          out_stop->stepped = true;
+          out_stop->line = cur_line;
+          out_stop->pc = vm->pc;
+          return MT_SUCCESS;
+        }
+      }
+    }
+    const uint8_t depth_before = vm->call_depth;
+    const uint32_t ret_call_line =
+        (depth_before > 0U && vm->call_frames[depth_before - 1U].return_pc > 0U)
+            ? mt_vm2_pc_line(
+                  program,
+                  (uint32_t)vm->call_frames[depth_before - 1U].return_pc - 1U)
+            : 0U;
+    const MtResult er = vm2_exec_one(vm, env);
+    ran_any = true;
+    if (vm->call_depth < depth_before)
+      returned_to_line = ret_call_line;
+    if (cur_line != 0U)
+      prev_line = cur_line;
+    if (er != MT_SUCCESS) {
+      const uint32_t fault_pc = vm->pc > 0U ? vm->pc - 1U : 0U;
+      out_stop->pc = fault_pc;
+      out_stop->line = mt_vm2_pc_line(program, fault_pc);
+      return er;
+    }
+  }
+
+  if (vm->status == MT_VM2_STATUS_READY) {
+    vm->result = 0;
+    vm->status = MT_VM2_STATUS_FINISHED;
+  }
+  out_stop->pc = vm->pc;
+  out_stop->line = mt_vm2_pc_line(program, vm->pc);
+  return MT_SUCCESS;
+}
+
+size_t mt_vm2_debug_stack(const MtVm2State *vm, const MtVm2Program *program,
+                          MtVm2StackFrame *out_frames, size_t max_frames) {
+  if (!vm || !vm2_program_struct_valid(program) ||
+      !vm2_state_valid(vm, program) || !out_frames || max_frames == 0U)
+    return 0U;
+  size_t count = 0U;
+  const uint32_t top_pc = (vm->status == MT_VM2_STATUS_FAULTED && vm->pc > 0U)
+                              ? vm->pc - 1U
+                              : vm->pc;
+  MtVm2StackFrame top = {
+      .line = mt_vm2_pc_line(program, top_pc),
+      .pc = top_pc,
+      .reg_base = vm->reg_base,
+  };
+  top.func_idx = resolve_func_for_pc(program, top_pc, top.name);
+  out_frames[count++] = top;
+
+  for (size_t i = vm->call_depth; i > 0U && count < max_frames; --i) {
+    const MtVm2CallFrame cf = vm->call_frames[i - 1U];
+    const uint32_t call_pc =
+        cf.return_pc > 0U ? (uint32_t)cf.return_pc - 1U : 0U;
+    MtVm2StackFrame fr = {
+        .line = mt_vm2_pc_line(program, call_pc),
+        .pc = call_pc,
+        .reg_base = cf.prev_base,
+    };
+    fr.func_idx = resolve_func_for_pc(program, call_pc, fr.name);
+    out_frames[count++] = fr;
+  }
+  return count;
+}
+
+size_t mt_vm2_debug_locals(const MtVm2State *vm, const MtVm2Program *program,
+                           uint8_t frame_index, MtVm2VarWatch *out_vars,
+                           size_t max_vars) {
+  if (!vm || !vm2_program_struct_valid(program) ||
+      !vm2_state_valid(vm, program) || !out_vars || max_vars == 0U)
+    return 0U;
+  MtVm2StackFrame frames[MT_VM2_CALL_STACK_MAX + 1U];
+  const size_t nframes =
+      mt_vm2_debug_stack(vm, program, frames, MT_VM2_CALL_STACK_MAX + 1U);
+  if ((size_t)frame_index >= nframes)
+    return 0U;
+  const MtVm2StackFrame fr = frames[frame_index];
+  size_t written = 0U;
+  for (size_t i = 0U;
+       i < program->local_count && i < MT_VM2_LOCALS_MAX && written < max_vars;
+       ++i) {
+    const MtVm2LocalInfo loc = program->locals[i];
+    if (loc.func_index != fr.func_idx)
+      continue;
+    const size_t abs_reg = (size_t)fr.reg_base + (size_t)loc.reg;
+    if (abs_reg >= MT_VM2_REGS_MAX)
+      continue;
+    MtVm2VarWatch w = {
+        .type = loc.type,
+        .value = vm->regs[abs_reg],
+        .reg = loc.reg,
+    };
+    copy_name32(w.name, loc.name);
+    out_vars[written++] = w;
+  }
+  return written;
 }

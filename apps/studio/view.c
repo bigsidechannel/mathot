@@ -324,6 +324,8 @@ static void shell_dropdown(Studio *s) {
     items[count++] = (MenuItem){"Export Manifest",       "Ctrl+E", COMMAND,
                                 MT_ECMD_EXPORT_MANIFEST, false,    false};
   } else if (s->shell_menu == 2) {
+    items[count++] = (MenuItem){
+        "Command Palette...", "Ctrl+K", PALETTE_OPEN, 0, false, true};
     items[count++] =
         (MenuItem){"Undo", "Z", COMMAND, MT_ECMD_UNDO, false, false};
     items[count++] =
@@ -411,6 +413,8 @@ static void shell_dropdown(Studio *s) {
                                 0,
                                 s->filter == 5 && s->fx_subtab == 3,
                                 false};
+    items[count++] = (MenuItem){"Script Editor", "Ctrl+Shift+S", SCRIPT_OPEN, 0,
+                                s->script_open,  false};
     items[count++] =
         (MenuItem){"Diagnostics", "Shift+F7", FILTER, 3, s->filter == 3, true};
     if (s->has_project)
@@ -642,6 +646,44 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Create a new project from the selected template";
   case HUB_COPY_SHOWCASE:
     return "Clone showcase source into a new Studio project";
+  case SCRIPT_OPEN:
+    return "Open Script 2.0 Editor  ·  Ctrl+Shift+S";
+  case SCRIPT_CLOSE:
+    return "Close Script 2.0 Editor  ·  Esc";
+  case SCRIPT_SAVE:
+    return "Save script atomically  ·  Ctrl+S";
+  case SCRIPT_RUN:
+    return "Compile and run script  ·  F5";
+  case SCRIPT_DEBUG:
+    return "Start or continue script debugger";
+  case SCRIPT_DEBUG_STOP:
+    return "Stop script debugger";
+  case SCRIPT_STEP_OVER:
+    return "Step over statement  ·  F10";
+  case SCRIPT_STEP_INTO:
+    return "Step into function  ·  F11";
+  case SCRIPT_STEP_OUT:
+    return "Step out of function  ·  Shift+F11";
+  case SCRIPT_BP_TOGGLE:
+    return "Toggle breakpoint on this line  ·  F9";
+  case SCRIPT_UNDO:
+    return "Undo script edit  ·  Ctrl+Z";
+  case SCRIPT_REDO:
+    return "Redo script edit  ·  Ctrl+Y";
+  case SCRIPT_FIND_TOGGLE:
+    return "Find and replace in script  ·  Ctrl+F";
+  case SCRIPT_FIND_NEXT:
+    return "Jump to next match";
+  case SCRIPT_REPLACE_ONE:
+    return "Replace current match";
+  case SCRIPT_REPLACE_ALL:
+    return "Replace all matches (single undo step)";
+  case PALETTE_OPEN:
+    return "Open universal Command Palette  ·  Ctrl+K";
+  case PALETTE_CLOSE:
+    return "Close Command Palette  ·  Esc";
+  case PALETTE_SELECT:
+    return "Run selected Command Palette entry  ·  Enter";
   case SCENE_NEW:
     return "Create a new scene in this project";
   case SCENE_NEXT:
@@ -850,12 +892,18 @@ bool studio_draw(Studio *s) {
   s->rule_trace_drawn = false;
   s->edit->hub_drawn = false;
   s->edit->hub_warning_badge_drawn = false;
+  s->edit->script_drawn = false;
+  s->edit->palette_drawn = false;
   s->ui_clipped_count = 0;
   s->ok = true;
   MtEditorScene *scene =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;
-  viewport(s, scene);
-  recovery_banner(s);
+  if (s->script_open) {
+    studio_script_draw(s);
+  } else {
+    viewport(s, scene);
+    recovery_banner(s);
+  }
   if (!s->hide_left)
     panel_tree(s, scene);
   if (!s->hide_right)
@@ -1046,6 +1094,8 @@ bool studio_draw(Studio *s) {
                     studio_ui_area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));
   if (s->hub_open)
     studio_hub_draw(s);
+  if (s->palette_open)
+    studio_palette_draw(s);
   shell_dropdown(s);
   prompt_dialog(s);
   return s->ok;

@@ -3,9 +3,11 @@
 
 #include <mathot/editor_app.h>
 #include <mathot/editor_logic.h>
+#include <mathot/editor_palette.h>
 #include <mathot/editor_project.h>
 #include <mathot/editor_runtime.h>
 #include <mathot/editor_scene.h>
+#include <mathot/editor_script.h>
 #include <mathot/editor_tools.h>
 
 #endif

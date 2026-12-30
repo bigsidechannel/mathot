@@ -488,6 +488,9 @@ typedef struct {
 typedef struct {
   uint64_t node_id;
   char message[128];
+  uint32_t script_line;
+  uint32_t script_col;
+  char script_file[MT_SCENE_ASSET_PATH_MAX];
 } DiagEntry;
 typedef struct {
   char path[MT_SCENE_ASSET_PATH_MAX], name[MT_SCENE_ASSET_PATH_MAX];
@@ -781,7 +784,49 @@ typedef enum {
   /** @brief Vitrin (showcase) projesini kopyalayıp aç. */
   HUB_COPY_SHOWCASE,
   /** @brief Project Hub şablon listesi sayfasını değiştir. */
-  HUB_PAGE
+  HUB_PAGE,
+  /** @brief Script 2.0 düzenleyici sekmesini aç. */
+  SCRIPT_OPEN,
+  /** @brief Script 2.0 düzenleyici sekmesini kapat. */
+  SCRIPT_CLOSE,
+  /** @brief Betiği diske atomik kaydet. */
+  SCRIPT_SAVE,
+  /** @brief Betiği derleyip çalıştır. */
+  SCRIPT_RUN,
+  /** @brief Betik hata ayıklayıcıyı başlat / sürdür. */
+  SCRIPT_DEBUG,
+  /** @brief Hata ayıklayıcıyı durdur. */
+  SCRIPT_DEBUG_STOP,
+  /** @brief Adım üstünden geç (F10). */
+  SCRIPT_STEP_OVER,
+  /** @brief Adım içine gir (F11). */
+  SCRIPT_STEP_INTO,
+  /** @brief İşlevden çık (Shift+F11). */
+  SCRIPT_STEP_OUT,
+  /** @brief Satır kesme noktasını aç/kapat. */
+  SCRIPT_BP_TOGGLE,
+  /** @brief Geri al (Ctrl+Z). */
+  SCRIPT_UNDO,
+  /** @brief Yinele (Ctrl+Y). */
+  SCRIPT_REDO,
+  /** @brief Bul / Değiştir çubuğunu aç/kapat. */
+  SCRIPT_FIND_TOGGLE,
+  /** @brief Sonraki eşleşmeyi bul. */
+  SCRIPT_FIND_NEXT,
+  /** @brief Etkin eşleşmeyi değiştir. */
+  SCRIPT_REPLACE_ONE,
+  /** @brief Tüm eşleşmeleri tek adımda değiştir. */
+  SCRIPT_REPLACE_ALL,
+  /** @brief Satır tıklamasıyla imleci taşı. */
+  SCRIPT_LINE_CLICK,
+  /** @brief Hata ayıklayıcı yığın çerçevesi seç. */
+  SCRIPT_STACK_SELECT,
+  /** @brief Evrensel Ctrl+K Komut Paletini aç. */
+  PALETTE_OPEN,
+  /** @brief Komut Paletini kapat. */
+  PALETTE_CLOSE,
+  /** @brief Komut Paletinden bir satırı çalıştır. */
+  PALETTE_SELECT
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -900,6 +945,26 @@ struct StudioEditData {
   int hub_scroll;
   bool hub_drawn;
   bool hub_warning_badge_drawn;
+  MtScriptDoc script_doc;
+  MtScriptSession script_sess;
+  bool script_inited;
+  bool script_drawn;
+  int script_scroll_line;
+  bool script_find_open;
+  int script_focus_input; /* 0=code, 1=find, 2=replace */
+  char script_find_buf[MT_SCRIPT_QUERY_MAX];
+  char script_replace_buf[MT_SCRIPT_QUERY_MAX];
+  int script_last_match_count;
+  uint8_t script_selected_frame;
+  char script_output[160];
+  MtPaletteItem palette_items[MT_PALETTE_MAX_ITEMS];
+  size_t palette_item_count;
+  MtPaletteMatch palette_matches[MT_PALETTE_MAX_ITEMS];
+  size_t palette_match_count;
+  char palette_query[96];
+  int palette_selected;
+  int palette_scroll;
+  bool palette_drawn;
 };
 #endif
 

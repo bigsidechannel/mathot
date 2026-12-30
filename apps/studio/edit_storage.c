@@ -1,3 +1,4 @@
+#include "editor_internal.h"
 #include "studio.h"
 #include <limits.h>
 
@@ -369,6 +370,7 @@ bool studio_edit_init(Studio *s) {
 void studio_edit_free(Studio *s) {
   if (!s->edit)
     return;
+  studio_script_free(s);
   if (s->edit->sys_hist) {
     for (int i = 0; i < STUDIO_SYS_HIST_MAX; ++i)
       sys_snap_free(&s->edit->sys_hist[i]);

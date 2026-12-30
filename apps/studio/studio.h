@@ -19,6 +19,8 @@ typedef struct Studio {
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
   bool has_project, quit_now;
   bool hub_open;
+  bool script_open;
+  bool palette_open;
   uint64_t tick_remainder_ns;
   MtEditorProject project;
   char project_dir[1024];
@@ -231,6 +233,12 @@ typedef struct Studio {
   char log_lines[6][256];
   /** @brief Her konsol satırına bağlı nesne kimliği (0 ise yok). */
   uint64_t log_node_ids[6];
+  /** @brief Her konsol satırına bağlı betik satır numarası (0 ise yok). */
+  uint32_t log_script_lines[6];
+  /** @brief Her konsol satırına bağlı betik sütun numarası. */
+  uint32_t log_script_cols[6];
+  /** @brief Her konsol satırına bağlı betik dosya yolu. */
+  char log_script_files[6][MT_SCENE_ASSET_PATH_MAX];
   int log_count;
   /** @brief Deterministik girdi kayıt ve regresyon oynatma oturumu. */
   StudioReplaySession replay;

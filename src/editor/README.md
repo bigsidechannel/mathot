@@ -91,3 +91,14 @@ oturumu kullanır. Tuval seçimi birim sprite için yarı boyut 0,5 kullanır.
 taşınır. Bir sürükleme tek geçmiş adımıdır. Örnek sahnenin önizlemesi
 kendi hareketlerini çalışma kopyasına uygular. Genel `mt_editor_app_tick`
 davranışı korunur.
+
+## Başsız Betik Düzenleyici ve Komut Paleti
+
+- [`script_editor.c`](script_editor.c) (`editor_script.h`): UTF-8 uyumlu
+  Piece-Table metin tamponu, satır başı önbelleği (çizimde sıfır yığın
+  tahsisi), çoklu geri al/yinele, bul/değiştir (tek geri alma adımlı toplu
+  değiştirme), atomik `.tmp` dosya kayıt/yükleme, Mathot Script 2.0 sözdizimi
+  ayrıştırıcısı ve artımlı derleme/canlı hata ayıklama oturumu (`MtScriptSession`).
+- [`palette.c`](palette.c) (`editor_palette.h`): Türkçe karakter katlamalı
+  bulanık arama (fuzzy matching) ve kategori önekli (`>`, `@`, `#`, `,`, `?`)
+  sıfır tahsisli komut paleti süzgeci.

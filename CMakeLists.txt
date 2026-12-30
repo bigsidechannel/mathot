@@ -35,7 +35,8 @@ mathot_module(input src/input/input.c)
 mathot_module(save src/save/save.c)
 add_library(mathot_editor_core STATIC
   src/editor/project.c src/editor/hub.c src/editor/scene.c src/editor/tools.c
-  src/editor/runtime.c src/editor/logic.c src/editor/app.c)
+  src/editor/runtime.c src/editor/logic.c src/editor/app.c
+  src/editor/script_editor.c src/editor/palette.c)
 target_compile_features(mathot_editor_core PRIVATE c_std_23)
 target_include_directories(mathot_editor_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/include")
@@ -105,6 +106,8 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_editor_test(editor_runtime)
     mathot_editor_test(editor_logic)
     mathot_editor_test(editor_app)
+    mathot_editor_test(editor_script)
+    mathot_editor_test(editor_palette)
     mathot_test(ui menu)
     mathot_test(ui ui_layout)
     mathot_test(ui ui_focus)
@@ -234,6 +237,7 @@ if(MATHOT_GRAPHICS)
       apps/studio/inspector_panel.c apps/studio/drawer.c apps/studio/drawer_tabs.c
       apps/studio/drawer_tabs_fx.c
       apps/studio/widgets.c apps/studio/selection.c apps/studio/hub_ui.c
+      apps/studio/script_ui.c apps/studio/palette_ui.c
       apps/studio/layout.c apps/studio/package.c apps/studio/persistence.c
       apps/studio/gizmo.c apps/studio/gizmo_draw.c tests/studio/gizmo_test.c
       tests/studio/zorder_align_test.c

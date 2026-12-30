@@ -92,6 +92,16 @@ void editor_press(Studio *s) {
   }
   /* Ayırıcı sürüklemesi seçim, odak, metin düzenleme, gizmo ve sahneyi
    * değiştirmeden öncelikli olarak yakalanır. */
+  if (s->palette_open && s->edit->pending == PENDING_NONE) {
+    for (int i = s->hit_count - 1; i >= 0; --i) {
+      if (studio_inside(s->edit->hits[i].area, s->mouse)) {
+        editor_activate(s, s->edit->hits[i]);
+        return;
+      }
+    }
+    studio_palette_close(s);
+    return;
+  }
   if (s->hub_open && s->edit->pending == PENDING_NONE) {
     for (int i = s->hit_count - 1; i >= 0; --i) {
       if (studio_inside(s->edit->hits[i].area, s->mouse)) {
@@ -660,6 +670,13 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     }
     return true;
   }
+  if (code == SDLK_K && (mods & SDL_KMOD_CTRL) &&
+      !(mods & (SDL_KMOD_ALT | SDL_KMOD_SHIFT))) {
+    studio_palette_toggle(s);
+    return true;
+  }
+  if (s->palette_open)
+    return studio_palette_key(s, code, mods);
   if (s->searching_tree) {
     if (code == SDLK_ESCAPE) {
       s->tree_filter[0] = '\0';
@@ -766,6 +783,14 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     return true;
   if (studio_hub_key(s, code, mods))
     return true;
+  if (code == SDLK_S && (mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT)) {
+    studio_script_toggle(s);
+    return true;
+  }
+  if (s->script_open && !diagnostics_have_focus(s)) {
+    if (studio_script_key(s, code, mods))
+      return true;
+  }
   if (diagnostics_have_focus(s)) {
     if (code == SDLK_F2 || code == SDLK_F3) {
       studio_status(s, "Press Enter to jump to the object before editing.");
@@ -1105,8 +1130,16 @@ bool editor_event(Studio *s, SDL_Event ev) {
       editor_move(s, (MtVec2){ev.motion.xrel * ratio, ev.motion.yrel * ratio});
     break;
   case SDL_EVENT_MOUSE_WHEEL:
+    if (s->palette_open) {
+      studio_palette_wheel(s, ev.wheel.y < 0 ? 1 : -1);
+      break;
+    }
     if (s->hub_open)
       break;
+    if (s->script_open && studio_inside(s->layout.viewport, s->mouse)) {
+      studio_script_wheel(s, ev.wheel.y < 0 ? 1 : -1);
+      break;
+    }
     if (studio_inside(s->layout.viewport, s->mouse)) {
       const MtVec2 anchor = editor_world(s);
       editor_command(s, ev.wheel.y > 0 ? MT_ECMD_ZOOM_IN : MT_ECMD_ZOOM_OUT);
@@ -1157,7 +1190,7 @@ bool editor_event(Studio *s, SDL_Event ev) {
     if (s->app.playing && !diagnostics_have_focus(s))
       studio_input_map_apply_key(&s->input_map, (uint32_t)ev.key.scancode,
                                  true);
-    if (!ev.key.repeat || s->editing)
+    if (!ev.key.repeat || s->editing || s->palette_open || s->script_open)
       return editor_key(s, ev.key.key, ev.key.mod);
     break;
   case SDL_EVENT_KEY_UP:
@@ -1166,9 +1199,11 @@ bool editor_event(Studio *s, SDL_Event ev) {
                                  false);
     break;
   case SDL_EVENT_TEXT_INPUT:
-    if (s->searching_tree &&
-        SDL_strlen(s->tree_filter) + SDL_strlen(ev.text.text) <
-            sizeof(s->tree_filter)) {
+    if (s->palette_open) {
+      studio_palette_text_input(s, ev.text.text);
+    } else if (s->searching_tree &&
+               SDL_strlen(s->tree_filter) + SDL_strlen(ev.text.text) <
+                   sizeof(s->tree_filter)) {
       SDL_strlcat(s->tree_filter, ev.text.text, sizeof(s->tree_filter));
       s->row = 0;
     } else if (s->searching_assets &&
@@ -1177,8 +1212,11 @@ bool editor_event(Studio *s, SDL_Event ev) {
       SDL_strlcat(s->asset_filter, ev.text.text, sizeof(s->asset_filter));
       s->offset = 0;
     } else if (s->editing && SDL_strlen(s->input) + SDL_strlen(ev.text.text) <
-                                 sizeof(s->input))
+                                 sizeof(s->input)) {
       SDL_strlcat(s->input, ev.text.text, sizeof(s->input));
+    } else if (s->script_open && !s->hub_open && !diagnostics_have_focus(s)) {
+      studio_script_text_input(s, ev.text.text);
+    }
     break;
   case SDL_EVENT_DROP_FILE:
     if (ev.drop.data) {

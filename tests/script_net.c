@@ -4,6 +4,7 @@
 #include "check.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static void check_vm_and_hotreload(void) {
   /* 1'den 5'e kadar toplam = 15 hesaplayan döngülü baytkod programı. */
@@ -1135,6 +1136,103 @@ static void check_vm2_sandbox_quotas(void) {
         MT_ERROR_INVALID_ARGUMENT);
 }
 
+static void check_vm2_debugger(void) {
+  const char *src = "fn inner(a: int) -> int {\n"
+                    "  let b: int = a * 2;\n"
+                    "  return b + 1;\n"
+                    "}\n"
+                    "let x: int = 4;\n"
+                    "let y: int = inner(x);\n"
+                    "let z: int = y + 10;\n"
+                    "return z;\n";
+  MtVm2Program prog = {0};
+  MtScript2Error err = {0};
+  CHECK(mt_script2_compile(src, NULL, 0U, &prog, &err) == MT_SUCCESS);
+  CHECK(prog.func_count == 1U && prog.local_count >= 5U);
+
+  /* Breakpoint on line 6 (call to inner), then STEP_INTO, check stack/locals,
+     then STEP_OUT back to line 7, then STEP_OVER to line 8, then continue. */
+  MtVm2State vm = {0};
+  CHECK(mt_vm2_init(&vm, &prog, mt_vm2_sandbox_default()) == MT_SUCCESS);
+  MtVm2DebugSpec spec = {
+      .lines = {6U}, .count = 1U, .mode = MT_VM2_STEP_CONTINUE};
+  MtVm2DebugStop stop = {0};
+  CHECK(mt_vm2_debug_step(&vm, &prog, NULL, spec, &stop) == MT_SUCCESS);
+  CHECK(stop.hit_breakpoint && stop.line == 6U);
+
+  /* STEP_INTO enters inner() body on line 2. */
+  spec.count = 0U;
+  spec.mode = MT_VM2_STEP_INTO;
+  CHECK(mt_vm2_debug_step(&vm, &prog, NULL, spec, &stop) == MT_SUCCESS);
+  CHECK(stop.stepped && stop.line == 2U);
+
+  MtVm2StackFrame frames[4] = {0};
+  const size_t nf = mt_vm2_debug_stack(&vm, &prog, frames, 4U);
+  CHECK(nf == 2U);
+  CHECK(strcmp(frames[0].name, "inner") == 0 && frames[0].line == 2U);
+  CHECK(strcmp(frames[1].name, "<main>") == 0 && frames[1].line == 6U);
+
+  /* Step over line 2 so b = 8 is computed; inspect locals in frame 0 & 1. */
+  spec.mode = MT_VM2_STEP_OVER;
+  CHECK(mt_vm2_debug_step(&vm, &prog, NULL, spec, &stop) == MT_SUCCESS);
+  CHECK(stop.stepped && stop.line == 3U);
+
+  MtVm2VarWatch locals0[8] = {0};
+  const size_t nloc0 = mt_vm2_debug_locals(&vm, &prog, 0U, locals0, 8U);
+  CHECK(nloc0 == 2U);
+  CHECK(strcmp(locals0[0].name, "a") == 0 && locals0[0].value == 4);
+  CHECK(strcmp(locals0[1].name, "b") == 0 && locals0[1].value == 8);
+
+  MtVm2VarWatch locals1[8] = {0};
+  const size_t nloc1 = mt_vm2_debug_locals(&vm, &prog, 1U, locals1, 8U);
+  CHECK(nloc1 >= 1U && strcmp(locals1[0].name, "x") == 0 &&
+        locals1[0].value == 4);
+
+  /* STEP_OUT returns to <main> line 7 with y = 9. */
+  spec.mode = MT_VM2_STEP_OUT;
+  CHECK(mt_vm2_debug_step(&vm, &prog, NULL, spec, &stop) == MT_SUCCESS);
+  CHECK(stop.stepped && stop.line == 7U);
+
+  /* Continue to completion: z = 9 + 10 = 19. */
+  spec.mode = MT_VM2_STEP_CONTINUE;
+  CHECK(mt_vm2_debug_step(&vm, &prog, NULL, spec, &stop) == MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_FINISHED && vm.result == 19);
+
+  /* STEP_OVER on line 6 skips inner body directly to line 7. */
+  CHECK(mt_vm2_init(&vm, &prog, mt_vm2_sandbox_default()) == MT_SUCCESS);
+  spec = (MtVm2DebugSpec){
+      .lines = {6U}, .count = 1U, .mode = MT_VM2_STEP_CONTINUE};
+  CHECK(mt_vm2_debug_step(&vm, &prog, NULL, spec, &stop) == MT_SUCCESS &&
+        stop.hit_breakpoint && stop.line == 6U);
+  spec.count = 0U;
+  spec.mode = MT_VM2_STEP_OVER;
+  CHECK(mt_vm2_debug_step(&vm, &prog, NULL, spec, &stop) == MT_SUCCESS &&
+        stop.stepped && stop.line == 7U);
+
+  /* Runtime fault reports exact faulting source line (line 3). */
+  const char *fault_src = "let a: int = 10;\n"
+                          "let b: int = 0;\n"
+                          "let c: int = a / b;\n"
+                          "return c;\n";
+  MtVm2Program fprog = {0};
+  CHECK(mt_script2_compile(fault_src, NULL, 0U, &fprog, &err) == MT_SUCCESS);
+  CHECK(mt_vm2_init(&vm, &fprog, mt_vm2_sandbox_default()) == MT_SUCCESS);
+  spec = (MtVm2DebugSpec){.mode = MT_VM2_STEP_CONTINUE};
+  CHECK(mt_vm2_debug_step(&vm, &fprog, NULL, spec, &stop) ==
+            MT_ERROR_INVALID_ARGUMENT &&
+        vm.status == MT_VM2_STATUS_FAULTED &&
+        vm.fault == MT_VM2_FAULT_ARITHMETIC && stop.line == 3U);
+
+  /* Negative debugger argument checks. */
+  CHECK(mt_vm2_debug_step(&vm, &fprog, NULL, spec, &stop) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  spec.count = MT_VM2_BREAKPOINTS_MAX + 1U;
+  CHECK(mt_vm2_debug_step(NULL, &fprog, NULL, spec, &stop) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_debug_locals(&vm, &fprog, 9U, locals0, 8U) == 0U);
+  CHECK(mt_vm2_debug_stack(NULL, &fprog, frames, 4U) == 0U);
+}
+
 int main(void) {
   check_vm_and_hotreload();
   check_script_compiler_and_hosts();
@@ -1143,5 +1241,6 @@ int main(void) {
   check_vm2_register_and_types();
   check_vm2_coroutines_and_rollback();
   check_vm2_sandbox_quotas();
+  check_vm2_debugger();
   return 0;
 }

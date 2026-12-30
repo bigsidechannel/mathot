@@ -193,6 +193,40 @@ def _run_hub_suite(args: list[str]) -> int:
     return 0
 
 
+def _run_script_palette_suite(args: list[str]) -> int:
+    import re
+
+    if len(args) != 1:
+        sys.stderr.write("Usage: mathot_cli.py studio script-palette <mathot-editor>\n")
+        return 2
+    editor = Path(args[0]).resolve(strict=True)
+    env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}
+    with tempfile.TemporaryDirectory(prefix="mathot_sp_") as tmp:
+        for mode in ("normal", "compact"):
+            run_dir = Path(tmp) / mode
+            run_dir.mkdir(parents=True, exist_ok=True)
+            result = subprocess.run(
+                [str(editor), "--test-script-palette", str(run_dir), mode],
+                capture_output=True,
+                text=True,
+                timeout=45,
+                env=env,
+            )
+            output = result.stdout + result.stderr
+            expected = f"SCRIPT_PALETTE_TEST_OK compact={1 if mode == 'compact' else 0} "
+            if (
+                result.returncode != 0
+                or expected not in result.stdout
+                or re.search(r"VUID-|Validation Error|SYNC-HAZARD", output)
+            ):
+                sys.stderr.write(
+                    f"--test-script-palette {mode} failed ({result.returncode})\n{output}\n"
+                )
+                return 1
+    print("script_palette_ok modes=2 bp=1 step_into=1 step_out=1 diag_jump=1 palette=1 clipped=0")
+    return 0
+
+
 def _cmd_studio(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
         print("Usage: mathot_cli.py studio [--list | <suite> <args...>]")
@@ -203,7 +237,7 @@ def _cmd_studio(args: list[str]) -> int:
             | set(PROJECT_CHECK_SUITES)
             | set(SIMPLE_EDITOR_SUITES)
             | set(SCRIPT_STUDIO_SUITES)
-            | {"keyboard", "hub"}
+            | {"keyboard", "hub", "script-palette"}
         )
         for name in all_suites:
             print(name)
@@ -214,6 +248,8 @@ def _cmd_studio(args: list[str]) -> int:
         return _run_keyboard_suite(rest)
     if suite == "hub":
         return _run_hub_suite(rest)
+    if suite == "script-palette":
+        return _run_script_palette_suite(rest)
     if suite in UI_CHECK_SUITES:
         from studio_ui_check import main as ui_main
 

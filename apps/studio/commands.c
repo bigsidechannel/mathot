@@ -275,6 +275,15 @@ bool editor_jump_to_diag(Studio *s, int index) {
   if (!s)
     return false;
   const bool valid = index >= 0 && index < s->edit->diag_count;
+  if (valid && s->edit->diags[index].script_line > 0U) {
+    const DiagEntry d = s->edit->diags[index];
+    s->edit->diag_focus = false;
+    s->edit->diag_selected = index;
+    studio_script_jump_to(
+        s, d.script_file,
+        (MtScriptLineCol){.line = d.script_line, .col = d.script_col});
+    return true;
+  }
   const uint64_t target_id = valid ? s->edit->diags[index].node_id : 0U;
   return_to_outliner(s);
   if (!valid) {

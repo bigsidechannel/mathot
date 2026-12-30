@@ -874,7 +874,8 @@ void panel_output_log(Studio *s) {
   for (int i = 0; i < rows; ++i) {
     const float ry = body_y + (float)i * 20.0f;
     const MtRect rr = studio_ui_area(12.0f, ry, fmaxf(40.0f, w - 24.0f), 18.0f);
-    const bool linked = s->log_node_ids[i] != 0U;
+    const bool linked =
+        s->log_node_ids[i] != 0U || s->log_script_lines[i] != 0U;
     const bool lhov = linked && studio_ui_hot(s, rr, LOG_JUMP, i);
     if (lhov)
       studio_ui_rounded_box_alpha(s, rr, th->radius_control, th->hover, 0.90f);

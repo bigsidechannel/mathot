@@ -452,6 +452,8 @@ void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                         !s->script_vm.loaded && !s->has_project, BTN_DEFAULT);
     studio_ui_ui_button(s, flow_next(&flow, 54.0f), SYS_HOT_WATCH, 0, -1,
                         "Watch", s->hot_watch_enabled, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, flow_next(&flow, 72.0f), SCRIPT_OPEN, 0, -1,
+                        "Script 2.0", s->script_open, false, BTN_DEFAULT);
     if (s->script_vm.last_error[0]) {
       SDL_snprintf(summary, sizeof summary, "C23 gen=%u  Watch:%s  VM err: %s",
                    (unsigned)s->hot_module.reload_generation,
