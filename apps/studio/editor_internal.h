@@ -115,5 +115,3 @@ uint32_t editor_timeline_x_to_ms(const Studio *s, float mouse_x,
                                  uint32_t dur_ms);
 void editor_timeline_apply_scrub(Studio *s);
 bool editor_can_edit_selection(Studio *s);
-
-

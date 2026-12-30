@@ -10,7 +10,8 @@
 
 MtEditorNode *studio_sim_find_node_by_id(MtEditorScene *scene, uint64_t id);
 
-static inline int sim_open_side(const char *scene, const char *suffix, FILE **fp) {
+static inline int sim_open_side(const char *scene, const char *suffix,
+                                FILE **fp) {
   char path[1100];
   if (!scene || !scene[0] ||
       SDL_snprintf(path, sizeof(path), "%s%s", scene, suffix) >=

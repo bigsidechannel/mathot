@@ -22,7 +22,7 @@ MtResult mt_job_queue_submit(MtJobQueue *q, MtJobFn run, void *context) {
   if (!q || !run)
     return MT_ERROR_INVALID_ARGUMENT;
   if (q->closed)
-    return MT_ERROR_CLOSED;
+    return MT_ERROR_INVALID_ARGUMENT;
   run(context);
   return MT_SUCCESS;
 }

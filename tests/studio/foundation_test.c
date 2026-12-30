@@ -1733,7 +1733,6 @@ static bool check_export_pak(void) {
   return ok;
 }
 
-
 bool studio_foundation_test_systems(void);
 bool studio_foundation_test_pipeline(void);
 
@@ -1744,17 +1743,17 @@ bool studio_foundation_test(void) {
   bool ok = studio_edit_init(s) && studio_reserve_meta(s, 10000);
   if (ok) {
     s->node_meta[9999].node_id = 10000;
-    ok =
-        !studio_reserve_meta(s, SIZE_MAX) &&
-        s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
-        check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
-        check_tilemap_editor() && check_animation_timeline() &&
-        check_lighting_and_shaders() && check_input_actions() &&
-        check_game_ui() && check_audio_mixer() && check_camera2d() &&
-        check_tile_phys_adv() && check_particles_and_materials() &&
-        check_fsm_timers_save() && check_nav_anim_skeleton() &&
-        check_hot_reload() && check_asset_pipeline() && check_live_debugger() &&
-        check_export_pak() && studio_foundation_test_systems() && studio_foundation_test_pipeline();
+    ok = !studio_reserve_meta(s, SIZE_MAX) &&
+         s->node_meta[9999].node_id == 10000 && check_large_scene(s) &&
+         check_physics_editor_and_sim() && check_prefab_and_multiscene() &&
+         check_tilemap_editor() && check_animation_timeline() &&
+         check_lighting_and_shaders() && check_input_actions() &&
+         check_game_ui() && check_audio_mixer() && check_camera2d() &&
+         check_tile_phys_adv() && check_particles_and_materials() &&
+         check_fsm_timers_save() && check_nav_anim_skeleton() &&
+         check_hot_reload() && check_asset_pipeline() &&
+         check_live_debugger() && check_export_pak() &&
+         studio_foundation_test_systems() && studio_foundation_test_pipeline();
   }
   studio_edit_free(s);
   studio_runtime_shutdown(s);

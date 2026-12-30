@@ -4,31 +4,15 @@
 
 static const char *const kLevelMaps[SC_LEVEL_COUNT][SC_ROWS] = {
     {/* Sector 1: Docking Bay */
-     "####################",
-     "#..................#",
-     "#..................#",
-     "#.............C....#",
-     "#...........####...#",
-     "#.......C..........#",
-     "#.....####.........#",
-     "#..C...........P...#",
-     "#..####......#####.#",
-     "#..................#",
-     "#..................#",
-     "####################"},
+     "####################", "#..................#", "#..................#",
+     "#.............C....#", "#...........####...#", "#.......C..........#",
+     "#.....####.........#", "#..C...........P...#", "#..####......#####.#",
+     "#..................#", "#..................#", "####################"},
     {/* Sector 2: Reactor Core */
-     "####################",
-     "#..................#",
-     "#................P.#",
-     "#..............#####",
-     "#........C.........#",
-     "#......#####.......#",
-     "#..C...............#",
-     "#..####.....C......#",
-     "#..........####....#",
-     "#..................#",
-     "#..................#",
-     "####################"},
+     "####################", "#..................#", "#................P.#",
+     "#..............#####", "#........C.........#", "#......#####.......#",
+     "#..C...............#", "#..####.....C......#", "#..........####....#",
+     "#..................#", "#..................#", "####################"},
 };
 
 static uint64_t fnv1a_u32(uint64_t h, uint32_t v) {
@@ -114,22 +98,29 @@ static bool box_hits_tilemap(const ScGame *g, MtVec2 pos, float hw, float hh) {
 static void init_i18n(ScGame *g) {
   (void)mt_i18n_init(&g->i18n, "en");
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "title", "STAR COURIER"});
-  (void)mt_i18n_add(&g->i18n,
-                    (MtI18nBinding){"en", "prompt", "PRESS SPACE / ENTER TO LAUNCH"});
+  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "prompt",
+                                              "PRESS SPACE / ENTER TO LAUNCH"});
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "paused", "PAUSED"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "victory", "MISSION COMPLETE!"});
+  (void)mt_i18n_add(&g->i18n,
+                    (MtI18nBinding){"en", "victory", "MISSION COMPLETE!"});
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "gameover", "SIGNAL LOST"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "sector1", "SECTOR 1: DOCKING BAY"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "sector2", "SECTOR 2: REACTOR CORE"});
+  (void)mt_i18n_add(&g->i18n,
+                    (MtI18nBinding){"en", "sector1", "SECTOR 1: DOCKING BAY"});
+  (void)mt_i18n_add(&g->i18n,
+                    (MtI18nBinding){"en", "sector2", "SECTOR 2: REACTOR CORE"});
 
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"tr", "title", "YILDIZ KURYESI"});
-  (void)mt_i18n_add(&g->i18n,
-                    (MtI18nBinding){"tr", "prompt", "BASLAMAK ICIN SPACE / ENTER"});
+  (void)mt_i18n_add(
+      &g->i18n, (MtI18nBinding){"tr", "prompt", "BASLAMAK ICIN SPACE / ENTER"});
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"tr", "paused", "DURAKLATILDI"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"tr", "victory", "GOREV TAMAMLANDI!"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"tr", "gameover", "SINYAL KAYBOLDU"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"tr", "sector1", "SEKTOR 1: LIMAN"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"tr", "sector2", "SEKTOR 2: REAKTOR"});
+  (void)mt_i18n_add(&g->i18n,
+                    (MtI18nBinding){"tr", "victory", "GOREV TAMAMLANDI!"});
+  (void)mt_i18n_add(&g->i18n,
+                    (MtI18nBinding){"tr", "gameover", "SINYAL KAYBOLDU"});
+  (void)mt_i18n_add(&g->i18n,
+                    (MtI18nBinding){"tr", "sector1", "SEKTOR 1: LIMAN"});
+  (void)mt_i18n_add(&g->i18n,
+                    (MtI18nBinding){"tr", "sector2", "SEKTOR 2: REAKTOR"});
 }
 
 bool sc_game_init(ScGame *g) {
@@ -211,13 +202,22 @@ void sc_game_load_level(ScGame *g, int level) {
   g->coyote_timer = 0.0f;
 
   if (level == 0) {
-    g->drones[g->drone_count++] = (ScDrone){
-        .pos = {10.5f, 10.5f}, .min_x = 8.0f, .max_x = 14.5f, .speed = 2.6f, .dir = 1.0f};
+    g->drones[g->drone_count++] = (ScDrone){.pos = {10.5f, 10.5f},
+                                            .min_x = 8.0f,
+                                            .max_x = 14.5f,
+                                            .speed = 2.6f,
+                                            .dir = 1.0f};
   } else {
-    g->drones[g->drone_count++] = (ScDrone){
-        .pos = {7.5f, 10.5f}, .min_x = 5.0f, .max_x = 13.5f, .speed = 3.2f, .dir = 1.0f};
-    g->drones[g->drone_count++] = (ScDrone){
-        .pos = {11.0f, 4.5f}, .min_x = 8.5f, .max_x = 13.5f, .speed = 2.4f, .dir = -1.0f};
+    g->drones[g->drone_count++] = (ScDrone){.pos = {7.5f, 10.5f},
+                                            .min_x = 5.0f,
+                                            .max_x = 13.5f,
+                                            .speed = 3.2f,
+                                            .dir = 1.0f};
+    g->drones[g->drone_count++] = (ScDrone){.pos = {11.0f, 4.5f},
+                                            .min_x = 8.5f,
+                                            .max_x = 13.5f,
+                                            .speed = 2.4f,
+                                            .dir = -1.0f};
   }
 }
 
@@ -283,7 +283,8 @@ void sc_game_step(ScGame *g, ScInput input, float dt) {
   }
 
   if (pause_edge) {
-    g->state = (g->state == SC_STATE_PLAYING) ? SC_STATE_PAUSED : SC_STATE_PLAYING;
+    g->state =
+        (g->state == SC_STATE_PLAYING) ? SC_STATE_PAUSED : SC_STATE_PLAYING;
     return;
   }
 
@@ -291,8 +292,8 @@ void sc_game_step(ScGame *g, ScInput input, float dt) {
     return;
 
   ++g->tick;
-  const uint32_t mask = (input.left ? 1U : 0U) | (input.right ? 2U : 0U) |
-                        (input.jump ? 4U : 0U);
+  const uint32_t mask =
+      (input.left ? 1U : 0U) | (input.right ? 2U : 0U) | (input.jump ? 4U : 0U);
   if (mask != 0U && g->replay.count < 4096U) {
     (void)mt_replay_push(&g->replay,
                          (MtKeyEvent){.time_ns = (uint64_t)(g->time_sec * 1e9f),

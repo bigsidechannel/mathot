@@ -8,7 +8,8 @@ static ScInput g_input;
 
 EM_JS(void, sc_js_clear, (int w, int h), {
   var c = document.getElementById('canvas');
-  if (!c) return;
+  if (!c)
+    return;
   var ctx = c.getContext('2d');
   ctx.fillStyle = '#0b1020';
   ctx.fillRect(0, 0, w, h);
@@ -16,20 +17,23 @@ EM_JS(void, sc_js_clear, (int w, int h), {
 
 EM_JS(void, sc_js_rect, (float x, float y, float w, float h, const char *col), {
   var c = document.getElementById('canvas');
-  if (!c) return;
+  if (!c)
+    return;
   var ctx = c.getContext('2d');
   ctx.fillStyle = UTF8ToString(col);
   ctx.fillRect(x, y, w, h);
 });
 
-EM_JS(void, sc_js_text, (float x, float y, int px, const char *col, const char *txt), {
-  var c = document.getElementById('canvas');
-  if (!c) return;
-  var ctx = c.getContext('2d');
-  ctx.fillStyle = UTF8ToString(col);
-  ctx.font = 'bold ' + px + 'px monospace';
-  ctx.fillText(UTF8ToString(txt), x, y);
-});
+EM_JS(void, sc_js_text,
+      (float x, float y, int px, const char *col, const char *txt), {
+        var c = document.getElementById('canvas');
+        if (!c)
+          return;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = UTF8ToString(col);
+        ctx.font = 'bold ' + px + 'px monospace';
+        ctx.fillText(UTF8ToString(txt), x, y);
+      });
 
 EM_JS(void, sc_js_beep, (float freq, float dur, float pan), {
   try {
@@ -45,10 +49,12 @@ EM_JS(void, sc_js_beep, (float freq, float dur, float pan), {
     gain.connect(ac.destination);
     osc.start();
     osc.stop(ac.currentTime + dur);
-  } catch (e) {}
+}
+catch(e) {}
 });
 
-static EM_BOOL on_key(int event_type, const EmscriptenKeyboardEvent *e, void *user) {
+static EM_BOOL on_key(int event_type, const EmscriptenKeyboardEvent *e,
+                      void *user) {
   (void)user;
   const bool down = (event_type == EMSCRIPTEN_EVENT_KEYDOWN);
   if (!e)
@@ -92,7 +98,8 @@ static void frame_loop(void) {
   for (uint32_t r = 0; r < SC_ROWS; ++r) {
     for (uint32_t c = 0; c < SC_COLS; ++c) {
       if (g_game.tiles[r * SC_COLS + c] == 1U) {
-        sc_js_rect(ox + (float)c * ts, oy + (float)r * ts, ts - 1.0f, ts - 1.0f, "#26334d");
+        sc_js_rect(ox + (float)c * ts, oy + (float)r * ts, ts - 1.0f, ts - 1.0f,
+                   "#26334d");
       }
     }
   }
@@ -126,7 +133,8 @@ static void frame_loop(void) {
   char hud[128];
   snprintf(hud, sizeof hud, "%s  |  SCORE: %d  |  LIVES: %d  |  CORES: %d/%d",
            sc_game_text(&g_game, g_game.level == 0 ? "sector1" : "sector2"),
-           g_game.score, g_game.lives, g_game.cores_collected, g_game.core_count);
+           g_game.score, g_game.lives, g_game.cores_collected,
+           g_game.core_count);
   sc_js_text(38.0f, 30.0f, 16, "#e2e8f0", hud);
 
   if (g_game.state == SC_STATE_TITLE) {
@@ -137,15 +145,18 @@ static void frame_loop(void) {
   } else if (g_game.state == SC_STATE_VICTORY) {
     sc_js_text(290.0f, 250.0f, 32, "#2dd4bf", sc_game_text(&g_game, "victory"));
   } else if (g_game.state == SC_STATE_GAME_OVER) {
-    sc_js_text(340.0f, 250.0f, 32, "#f43f5e", sc_game_text(&g_game, "gameover"));
+    sc_js_text(340.0f, 250.0f, 32, "#f43f5e",
+               sc_game_text(&g_game, "gameover"));
   }
 }
 
 int main(void) {
   if (!sc_game_init(&g_game))
     return 1;
-  emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, on_key);
-  emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, on_key);
+  emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE,
+                                  on_key);
+  emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE,
+                                on_key);
   emscripten_set_main_loop(frame_loop, 60, 1);
   return 0;
 }

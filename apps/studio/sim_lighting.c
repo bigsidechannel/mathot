@@ -281,8 +281,8 @@ MtColor studio_lighting_sample_point(const Studio *s,
               .roughness = 0.65f, .metallic = 0.1f, .emissive = 0.0f};
           const MtColor nsh = studio_light2d_normal_shade(
               (MtColor){1.0f, 1.0f, 1.0f, 1.0f},
-              (StudioNormal3){0.0f, 0.12f, 0.99f},
-              point, ml.position, 1.2f, ml.radius, lc, level, &mat);
+              (StudioNormal3){0.0f, 0.12f, 0.99f}, point, ml.position, 1.2f,
+              ml.radius, lc, level, &mat);
           acc.r += nsh.r;
           acc.g += nsh.g;
           acc.b += nsh.b;
@@ -412,4 +412,3 @@ int studio_lighting_load(StudioLightingState *st, const char *scene_path) {
   studio_lighting_move(st, &loaded);
   return 1;
 }
-

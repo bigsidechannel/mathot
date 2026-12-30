@@ -13,26 +13,25 @@ static int check_save_roundtrip(int score) {
     return 2;
   }
   const char *path = "star_courier_test.mtsave";
-  if (mt_save_write_versioned(path, save, 2U) != MT_SUCCESS) {
+  if (mt_save_write_versioned(save, 2U, path) != MT_SUCCESS) {
     mt_save_destroy(save);
     return 3;
   }
   MtSave *loaded = NULL;
-  MtSaveMigrateInfo info = {0};
+  uint32_t source_version = 0U;
   const MtSaveReadOptions opts = {
       .min_version = 1U,
-      .max_version = 2U,
       .target_version = 2U,
       .migrate = NULL,
-      .user = NULL,
+      .user_data = NULL,
   };
   int64_t val = 0;
-  const bool ok =
-      mt_save_read_migrated(path, &opts, &loaded, &info) == MT_SUCCESS &&
-      info.source_version == 2U &&
-      mt_save_get_int(loaded, "best_score", &val) == MT_SUCCESS &&
-      val == score && mt_save_equal(save, loaded);
-  (void)mt_save_remove(path);
+  const bool ok = mt_save_read_migrated(path, opts, &loaded, &source_version) ==
+                      MT_SUCCESS &&
+                  source_version == 2U &&
+                  mt_save_get_int(loaded, "best_score", &val) == MT_SUCCESS &&
+                  val == score && mt_save_equal((MtSavePair){save, loaded});
+  (void)remove(path);
   mt_save_destroy(loaded);
   mt_save_destroy(save);
   return ok ? 0 : 4;

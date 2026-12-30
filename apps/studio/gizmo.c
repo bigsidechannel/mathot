@@ -163,16 +163,18 @@ MtVec2 studio_gizmo_normalize_or(MtVec2 v, MtVec2 fallback) {
   return (MtVec2){v.x / len, v.y / len};
 }
 
-static bool studio_gizmo_world_axis_screen_dir(const Studio *s, MtVec2 origin_world,
-                                  MtVec2 origin_screen, MtVec2 dir_world,
-                                  MtVec2 fallback_screen, MtVec2 *out) {
+static bool
+studio_gizmo_world_axis_screen_dir(const Studio *s, MtVec2 origin_world,
+                                   MtVec2 origin_screen, MtVec2 dir_world,
+                                   MtVec2 fallback_screen, MtVec2 *out) {
   MtVec2 tip = {0};
   if (!studio_gizmo_world_to_screen(s, mt_vec2_add(origin_world, dir_world),
                                     &tip)) {
     *out = fallback_screen;
     return false;
   }
-  *out = studio_gizmo_normalize_or(mt_vec2_sub(tip, origin_screen), fallback_screen);
+  *out = studio_gizmo_normalize_or(mt_vec2_sub(tip, origin_screen),
+                                   fallback_screen);
   return true;
 }
 
@@ -194,8 +196,8 @@ bool studio_gizmo_compute(const Studio *s, StudioGizmoGeom *out) {
   const bool group_move =
       (s->gizmo_mode == STUDIO_GIZMO_MOVE) && (group_count >= 2);
 
-  const MtEditorNode *n =
-      group_move ? studio_gizmo_primary_for_drag(s) : studio_gizmo_primary_node(s);
+  const MtEditorNode *n = group_move ? studio_gizmo_primary_for_drag(s)
+                                     : studio_gizmo_primary_node(s);
   if (!n || !n->visible)
     return false;
 
@@ -232,12 +234,12 @@ bool studio_gizmo_compute(const Studio *s, StudioGizmoGeom *out) {
   }
 
   /* Move (W): dünya +X ve +Y eksenleri */
-  (void)studio_gizmo_world_axis_screen_dir(s, out->origin_world, origin_screen,
-                              (MtVec2){1.0f, 0.0f}, (MtVec2){1.0f, 0.0f},
-                              &out->move_x_dir_screen);
-  (void)studio_gizmo_world_axis_screen_dir(s, out->origin_world, origin_screen,
-                              (MtVec2){0.0f, 1.0f}, (MtVec2){0.0f, -1.0f},
-                              &out->move_y_dir_screen);
+  (void)studio_gizmo_world_axis_screen_dir(
+      s, out->origin_world, origin_screen, (MtVec2){1.0f, 0.0f},
+      (MtVec2){1.0f, 0.0f}, &out->move_x_dir_screen);
+  (void)studio_gizmo_world_axis_screen_dir(
+      s, out->origin_world, origin_screen, (MtVec2){0.0f, 1.0f},
+      (MtVec2){0.0f, -1.0f}, &out->move_y_dir_screen);
   const float max_arm = fmaxf(32.0f * d, fminf(v.width, v.height) * 0.36f);
   const float move_arm = clampf(58.0f * d, 36.0f * d, max_arm);
   out->move_x_end =
@@ -256,8 +258,8 @@ bool studio_gizmo_compute(const Studio *s, StudioGizmoGeom *out) {
   const float sn = sinf(n->transform.radians);
   MtVec2 rot_dir_screen = {1.0f, 0.0f};
   (void)studio_gizmo_world_axis_screen_dir(s, out->origin_world, origin_screen,
-                              (MtVec2){c, sn}, (MtVec2){c, -sn},
-                              &rot_dir_screen);
+                                           (MtVec2){c, sn}, (MtVec2){c, -sn},
+                                           &rot_dir_screen);
   out->rotate_knob =
       (MtVec2){origin_screen.x + rot_dir_screen.x * out->ring_radius,
                origin_screen.y + rot_dir_screen.y * out->ring_radius};
@@ -265,12 +267,12 @@ bool studio_gizmo_compute(const Studio *s, StudioGizmoGeom *out) {
   /* Scale (R): döndürülmüş yerel +X ve +Y eksenleri + 4 köşe */
   out->scale_x_dir_world = (MtVec2){c, sn};
   out->scale_y_dir_world = (MtVec2){-sn, c};
-  (void)studio_gizmo_world_axis_screen_dir(s, out->origin_world, origin_screen,
-                              out->scale_x_dir_world, (MtVec2){c, -sn},
-                              &out->scale_x_dir_screen);
-  (void)studio_gizmo_world_axis_screen_dir(s, out->origin_world, origin_screen,
-                              out->scale_y_dir_world, (MtVec2){-sn, -c},
-                              &out->scale_y_dir_screen);
+  (void)studio_gizmo_world_axis_screen_dir(
+      s, out->origin_world, origin_screen, out->scale_x_dir_world,
+      (MtVec2){c, -sn}, &out->scale_x_dir_screen);
+  (void)studio_gizmo_world_axis_screen_dir(
+      s, out->origin_world, origin_screen, out->scale_y_dir_world,
+      (MtVec2){-sn, -c}, &out->scale_y_dir_screen);
   const float z = fmaxf(s->app.camera.zoom, 1.0f);
   const float sx_arm =
       clampf(fabsf(n->transform.scale.x) * 0.5f * z + 18.0f * d, 46.0f * d,
@@ -887,4 +889,3 @@ void studio_gizmo_reset(Studio *s) {
   free_gizmo_targets(s);
   s->gizmo.hover = STUDIO_GIZMO_HANDLE_NONE;
 }
-

@@ -1148,4 +1148,3 @@ void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
     }
   }
 }
-

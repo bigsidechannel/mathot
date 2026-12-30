@@ -11,7 +11,8 @@ void panel_inspector(Studio *s, MtEditorScene *scene);
 void drawer_timeline_browser(Studio *s, float rx, float ry, float rw, float rh);
 void drawer_anim_browser(Studio *s, float rx, float ry, float rw, float rh);
 void drawer_lighting_browser(Studio *s, float rx, float ry, float rw, float rh);
-void drawer_particles_browser(Studio *s, float rx, float ry, float rw, float rh);
+void drawer_particles_browser(Studio *s, float rx, float ry, float rw,
+                              float rh);
 void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh);
 void panel_browser(Studio *s);
 void panel_output_log(Studio *s);

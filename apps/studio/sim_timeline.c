@@ -617,4 +617,3 @@ void studio_timeline_runtime_step(Studio *s, uint64_t step_ns) {
 }
 
 /* --- 2D Işıklandırma, Gölgeler ve Shader Araçları (StudioLightingState) --- */
-

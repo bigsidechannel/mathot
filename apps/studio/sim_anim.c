@@ -859,4 +859,3 @@ void studio_anim_format_trace_line(const Studio *s, int frame,
                (unsigned long long)rt->state.frame_elapsed_ns,
                rt->state.finished ? 1 : 0, asset);
 }
-

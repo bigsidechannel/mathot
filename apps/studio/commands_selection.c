@@ -271,7 +271,7 @@ void editor_nudge_selected(Studio *s, float dx, float dy) {
     if (s->app.grid_snap) {
       MtVec2 target = {0};
       if (!editor_cmd_snap_step_pos(anchor->transform.translation, dx, dy,
-                         s->app.grid_size, &target))
+                                    s->app.grid_size, &target))
         return;
       delta = mt_vec2_sub(target, anchor->transform.translation);
     }

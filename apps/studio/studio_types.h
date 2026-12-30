@@ -873,5 +873,4 @@ struct StudioEditData {
 };
 #endif
 
-
 #endif

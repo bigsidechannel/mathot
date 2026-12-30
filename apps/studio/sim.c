@@ -2329,8 +2329,8 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     MtVec2 target = s->camera2d.pos;
     bool has_target = false;
     if (s->camera2d.follow_node_id != 0) {
-      const MtEditorNode *fn = studio_sim_find_node_by_id(&s->app.preview.runtime,
-                                                   s->camera2d.follow_node_id);
+      const MtEditorNode *fn = studio_sim_find_node_by_id(
+          &s->app.preview.runtime, s->camera2d.follow_node_id);
       if (fn) {
         target = fn->transform.translation;
         has_target = true;
@@ -2444,7 +2444,8 @@ static void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
         continue;
       const MtEditorNode *target = NULL;
       if (ai->target_id != 0U) {
-        target = studio_sim_find_node_by_id(&s->app.preview.runtime, ai->target_id);
+        target =
+            studio_sim_find_node_by_id(&s->app.preview.runtime, ai->target_id);
       } else {
         for (size_t ni = 0; ni < s->app.preview.runtime.count; ++ni) {
           if (s->app.preview.runtime.nodes[ni].id != ai->node_id) {
@@ -3215,8 +3216,8 @@ bool studio_save_slot_apply(Studio *s, const StudioSaveSlot *slot) {
   }
   for (int ri = 0; ri < s->studio_rule_count; ++ri) {
     if (s->studio_rules[ri].target_id != 0U) {
-      const MtEditorNode *tn =
-          studio_sim_find_node_by_id(sc, (uint64_t)s->studio_rules[ri].target_id);
+      const MtEditorNode *tn = studio_sim_find_node_by_id(
+          sc, (uint64_t)s->studio_rules[ri].target_id);
       if (tn && !tn->visible) {
         s->studio_rules[ri].consumed = true;
         s->studio_rules[ri].contact_latch = true;

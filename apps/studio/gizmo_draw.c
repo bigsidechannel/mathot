@@ -388,8 +388,9 @@ void studio_gizmo_draw(Studio *s, const MtEditorScene *scene) {
       const float r0 = s->gizmo.start_primary.radians;
       const float dr = s->gizmo.current_delta_rad;
       MtVec2 dir0 = {cosf(r0), -sinf(r0)};
-      (void)studio_gizmo_world_axis_screen_dir(s, g.origin_world, g.origin_screen,
-                                  (MtVec2){cosf(r0), sinf(r0)}, dir0, &dir0);
+      (void)studio_gizmo_world_axis_screen_dir(
+          s, g.origin_world, g.origin_screen, (MtVec2){cosf(r0), sinf(r0)},
+          dir0, &dir0);
       const MtVec2 p0 = {g.origin_screen.x + dir0.x * g.ring_radius,
                          g.origin_screen.y + dir0.y * g.ring_radius};
       batch_line(s, &batch, v, g.origin_screen, p0, 1.5f * d,
@@ -403,10 +404,12 @@ void studio_gizmo_draw(Studio *s, const MtEditorScene *scene) {
           const float t1 = r0 + dr * ((float)(k + 1) / (float)arc_steps);
           MtVec2 u0 = {cosf(t0), -sinf(t0)};
           MtVec2 u1 = {cosf(t1), -sinf(t1)};
-          (void)studio_gizmo_world_axis_screen_dir(s, g.origin_world, g.origin_screen,
-                                      (MtVec2){cosf(t0), sinf(t0)}, u0, &u0);
-          (void)studio_gizmo_world_axis_screen_dir(s, g.origin_world, g.origin_screen,
-                                      (MtVec2){cosf(t1), sinf(t1)}, u1, &u1);
+          (void)studio_gizmo_world_axis_screen_dir(
+              s, g.origin_world, g.origin_screen, (MtVec2){cosf(t0), sinf(t0)},
+              u0, &u0);
+          (void)studio_gizmo_world_axis_screen_dir(
+              s, g.origin_world, g.origin_screen, (MtVec2){cosf(t1), sinf(t1)},
+              u1, &u1);
           batch_line(s, &batch, v,
                      (MtVec2){g.origin_screen.x + u0.x * arc_r,
                               g.origin_screen.y + u0.y * arc_r},
@@ -586,8 +589,10 @@ void studio_camera_bounds_draw(Studio *s) {
   for (int i = 0; i < 4; ++i) {
     const MtVec2 prev = scr[(i + 3) % 4];
     const MtVec2 next = scr[(i + 1) % 4];
-    const MtVec2 d1 = studio_gizmo_normalize_or(mt_vec2_sub(prev, scr[i]), (MtVec2){1, 0});
-    const MtVec2 d2 = studio_gizmo_normalize_or(mt_vec2_sub(next, scr[i]), (MtVec2){0, 1});
+    const MtVec2 d1 =
+        studio_gizmo_normalize_or(mt_vec2_sub(prev, scr[i]), (MtVec2){1, 0});
+    const MtVec2 d2 =
+        studio_gizmo_normalize_or(mt_vec2_sub(next, scr[i]), (MtVec2){0, 1});
     batch_line(s, &batch, v, scr[i],
                (MtVec2){scr[i].x + d1.x * tick, scr[i].y + d1.y * tick},
                2.0f * d, corner_c);

@@ -12,7 +12,6 @@
     }                                                                          \
   } while (0)
 
-
 static void rm_tmp_dir(const char *path) {
   SDL_PathInfo info;
   if (!SDL_GetPathInfo(path, &info))
@@ -1359,12 +1358,12 @@ static bool check_audio_mixer_studio_d32(void) {
   return ok;
 }
 
-
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
-         check_c23_sdk_live_compile_reload() && check_pak_unpack_and_security() &&
-         check_collect_rule_sim() && check_atlas_slicer_76() &&
-         check_particles_camera_d14() && check_tilemap_studio_d21() &&
-         check_physics_ccd_controllers_d22() && check_physics_debug_draw_d23() &&
-         check_timeline_events_parity_d31() && check_audio_mixer_studio_d32();
+         check_c23_sdk_live_compile_reload() &&
+         check_pak_unpack_and_security() && check_collect_rule_sim() &&
+         check_atlas_slicer_76() && check_particles_camera_d14() &&
+         check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
+         check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
+         check_audio_mixer_studio_d32();
 }

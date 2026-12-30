@@ -1,7 +1,6 @@
 #ifndef MATHOT_STUDIO_API_H
 #define MATHOT_STUDIO_API_H
 
-
 bool studio_edit_init(Studio *s);
 bool studio_reserve_scenes(Studio *s, size_t n);
 void studio_edit_free(Studio *s);

@@ -33,7 +33,8 @@ static void diagnose_rules(Studio *s) {
       editor_cmd_push_diag(s, r->source_id, msg);
       continue;
     }
-    if (r->source_id != 0 && !editor_cmd_find_node_by_id(&s->app.scene, r->source_id)) {
+    if (r->source_id != 0 &&
+        !editor_cmd_find_node_by_id(&s->app.scene, r->source_id)) {
       SDL_snprintf(msg, sizeof(msg), "Rule #%d · Broken source object #%llu",
                    i + 1, (unsigned long long)r->source_id);
       editor_cmd_push_diag(s, 0, msg);
@@ -63,7 +64,8 @@ static void diagnose_rules(Studio *s) {
 static void diagnose_anim(Studio *s) {
   for (int c = 0; c < s->anim_bank.count; ++c) {
     const StudioAnimClip *clip = &s->anim_bank.clips[c];
-    const MtEditorNode *node = editor_cmd_find_node_by_id(&s->app.scene, clip->node_id);
+    const MtEditorNode *node =
+        editor_cmd_find_node_by_id(&s->app.scene, clip->node_id);
     char msg[128];
     if (!node) {
       SDL_snprintf(msg, sizeof(msg), "Animation clip · Broken object #%llu",
@@ -309,7 +311,6 @@ bool editor_jump_to_diag(Studio *s, int index) {
   studio_status(s, "Returned to editing (diagnostic target not found).");
   return false;
 }
-
 
 void editor_command(Studio *s, MtEditorCmd cmd) {
   studio_gizmo_cancel(s, false);
@@ -895,8 +896,8 @@ bool editor_node_locked(const Studio *s, uint64_t id) {
  * @param out Hesaplanan hizalı hedef konum.
  * @return Hesaplama geçerliyse true, aksi halde false.
  */
-bool editor_cmd_snap_step_pos(MtVec2 origin, float dx, float dy, float grid_size,
-                          MtVec2 *out) {
+bool editor_cmd_snap_step_pos(MtVec2 origin, float dx, float dy,
+                              float grid_size, MtVec2 *out) {
   if (!out || !isfinite(origin.x) || !isfinite(origin.y) ||
       !isfinite(grid_size) || grid_size <= 0.0f)
     return false;
@@ -940,7 +941,8 @@ void editor_duplicate_selected(Studio *s) {
   copy.id = new_id;
   if (s->app.grid_snap) {
     if (!editor_cmd_snap_step_pos(src->transform.translation, 1.0f, -1.0f,
-                       s->app.grid_size, &copy.transform.translation)) {
+                                  s->app.grid_size,
+                                  &copy.transform.translation)) {
       studio_status(s, "Failed to snap duplicated object to grid.");
       return;
     }
@@ -1030,7 +1032,6 @@ void editor_reorder_selected_cmd(Studio *s, StudioZOrderOp op) {
     break;
   }
 }
-
 
 void editor_toggle_selected_visible(Studio *s) {
   if (s->app.playing) {
@@ -1280,4 +1281,3 @@ int editor_repair_missing_assets(Studio *s) {
   }
   return repaired;
 }
-

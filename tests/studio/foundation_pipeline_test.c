@@ -12,7 +12,6 @@
     }                                                                          \
   } while (0)
 
-
 static void rm_tmp_dir(const char *path) {
   SDL_PathInfo info;
   if (!SDL_GetPathInfo(path, &info))
@@ -1180,10 +1179,10 @@ static bool check_legacy_compat_matrix_d62(void) {
   return ok;
 }
 
-
 bool studio_foundation_test_pipeline(void) {
   return check_ui_i18n_remap_d33() && check_rules_vars_fsm_breakpoints_d41() &&
          check_script_vm_ai_d42() && check_asset_deps_repair_d51() &&
-         check_profiler_logjump_replay_d52() && check_large_scene_scalability_d53() &&
+         check_profiler_logjump_replay_d52() &&
+         check_large_scene_scalability_d53() &&
          check_legacy_compat_matrix_d62();
 }
