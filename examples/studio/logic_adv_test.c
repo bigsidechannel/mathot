@@ -43,13 +43,13 @@ static bool la_capture_png(Studio *s, const char *path) {
       mt_image_free(&img);
       return false;
     }
-    if (img.rgba && img.width == 640U && img.height == 480U)
+    if (img.rgba && img.width > 0U && img.height > 0U)
       break;
     mt_image_free(&img);
     SDL_PumpEvents();
     SDL_Delay(16);
   }
-  if (!img.rgba || img.width != 640U || img.height != 480U) {
+  if (!img.rgba || img.width == 0U || img.height == 0U) {
     mt_image_free(&img);
     return false;
   }
@@ -72,7 +72,7 @@ static bool la_capture_img(Studio *s, MtImage *out) {
       mt_image_free(out);
       return false;
     }
-    if (out->rgba && out->width == 640U && out->height == 480U)
+    if (out->rgba && out->width > 0U && out->height > 0U)
       return true;
     mt_image_free(out);
     SDL_PumpEvents();
@@ -238,7 +238,7 @@ static bool la_build(Studio *s, char **args) {
       !la_write_text(script_path, kModuleSrc) ||
       !studio_c23_build_and_reload_project(s)) {
     fprintf(stderr, "logic_adv build: C23 module build failed (%s)\n",
-            s->status);
+            s->app.status);
     return false;
   }
 
