@@ -57,13 +57,16 @@ mathot_module(jobs src/jobs/jobs.c)
 mathot_module(timers src/timers/timers.c)
 mathot_module(behavior src/behavior/behavior.c)
 mathot_module(steering src/steering/steering.c)
-if(UNIX)
+if(UNIX AND NOT EMSCRIPTEN)
   find_package(Threads REQUIRED)
   target_link_libraries(mathot_jobs PRIVATE Threads::Threads)
   target_link_libraries(mathot PRIVATE m Threads::Threads)
+elseif(EMSCRIPTEN)
+  target_link_libraries(mathot PRIVATE m)
 endif()
 
 option(MATHOT_BUILD_EXAMPLES "Build mathot examples" ${PROJECT_IS_TOP_LEVEL})
+option(MATHOT_BUILD_SHOWCASE "Build mathot 2D showcase game" ${PROJECT_IS_TOP_LEVEL})
 if(MATHOT_BUILD_EXAMPLES)
   add_executable(mathot_version examples/version.c)
   target_link_libraries(mathot_version PRIVATE mathot::mathot)
@@ -427,6 +430,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.mathot_cli COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/mathot_cli.py")
       set_tests_properties(tools.mathot_cli PROPERTIES TIMEOUT 20)
+      add_test(NAME tools.wasm_package COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm_package.py")
+      set_tests_properties(tools.wasm_package PROPERTIES TIMEOUT 20)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
@@ -595,6 +601,10 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND MATHOT_GRAPHICS AND MATHOT_GPU_TES
 endif()
 
 include(cmake/Debug.cmake)
+
+if(MATHOT_BUILD_SHOWCASE)
+  add_subdirectory(showcase/star_courier)
+endif()
 
 if(PROJECT_IS_TOP_LEVEL)
   include(cmake/Install.cmake)

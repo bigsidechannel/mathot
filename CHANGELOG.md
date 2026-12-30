@@ -9,6 +9,22 @@
   örneği ve 3B testleri kaldırıldı. `audio_dsp` (`MtSpatialListener`,
   `MtSpatialSource`) ve `spline` (`MtCatmullRom2`) yalnızca 2D vektörlerle
   (`MtVec2`) sadeleştirildi.
+- **Mimari & DX yenilemesi (`2.0.0`):**
+  - Stüdyo ve oyuncu `apps/studio/` ve `apps/player/` altına taşındı; 39+
+    stüdyo testi `tests/studio/` içine izole edildi; `mathot_sdk2d.h` yalnızca
+    `assets/editor/mathot_sdk2d.h` konumunda tek kaynak yapıldı.
+  - Monolitik stüdyo dosyaları (`studio.h`, `sim.c`, `gizmo.c`, `drawer.c`,
+    `commands.c`, `input_events.c`, `foundation_test.c`) odaklanmış alt
+    modüllere bölündü.
+  - 36 küçük wrapper betiği [`tools/mathot_cli.py`](tools/mathot_cli.py) tek
+    İngilizce CLI'sında toplandı.
+  - Şişkin 1.x günlükleri `docs/archive/` altına arşivlendi; kök `README.md`,
+    `CONTRIBUTING.md`, `docs/GETTING_STARTED.md` ve GitHub issue şablonları
+    İngilizce hibrit belge politikasına geçirildi.
+  - WebAssembly / Itch.io HTML5 paketleme (`tools/package_wasm.py`,
+    `.github/workflows/wasm.yml`), macOS (`macos-14`) CI iş akışı ve
+    [`showcase/star_courier/`](showcase/star_courier/README.md) oynanabilir
+    2D vitrin oyunu eklendi.
 - **D8.34** · [Tanı listesinden](apps/studio/README.md) `Shift+F7`
   ve `Enter` ile sorunlu nesneye, `F2` ve `F3` ile ad ve dönüşüm
   alanlarına gidilebilir. `Shift+F3` bozuk görsel bağlantısını onarır.

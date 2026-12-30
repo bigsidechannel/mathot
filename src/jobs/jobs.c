@@ -3,6 +3,43 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#ifdef __EMSCRIPTEN__
+struct MtJobQueue {
+  bool closed;
+};
+
+MtResult mt_job_queue_create(size_t capacity, MtJobQueue **out) {
+  if (!out || capacity == 0)
+    return MT_ERROR_INVALID_ARGUMENT;
+  MtJobQueue *q = calloc(1, sizeof *q);
+  if (!q)
+    return MT_ERROR_OUT_OF_MEMORY;
+  *out = q;
+  return MT_SUCCESS;
+}
+
+MtResult mt_job_queue_submit(MtJobQueue *q, MtJobFn run, void *context) {
+  if (!q || !run)
+    return MT_ERROR_INVALID_ARGUMENT;
+  if (q->closed)
+    return MT_ERROR_CLOSED;
+  run(context);
+  return MT_SUCCESS;
+}
+
+MtResult mt_job_queue_close(MtJobQueue *q) {
+  if (!q)
+    return MT_ERROR_INVALID_ARGUMENT;
+  q->closed = true;
+  return MT_SUCCESS;
+}
+
+MtResult mt_job_queue_destroy(MtJobQueue *q) {
+  free(q);
+  return MT_SUCCESS;
+}
+#else
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -175,3 +212,4 @@ MtResult mt_job_queue_destroy(MtJobQueue *q) {
   free(q);
   return MT_SUCCESS;
 }
+#endif
