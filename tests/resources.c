@@ -1,15 +1,26 @@
 #include <mathot/mathot.h>
 #include "check.h"
+#include <string.h>
 
 static const char scratch[] = "mathot-reload.png";
+static const char renamed[] = "mathot-reload-renamed.png";
+static const char conflict_path[] = "mathot-reload-conflict.png";
 
-static void replace_image(const MtBlob *blob) {
-  static bool created = false;
-  FILE *file = fopen(scratch, created ? "wb" : "wbx");
+static void write_file_blob(const char *path, const MtBlob *blob, bool create) {
+  FILE *file = fopen(path, create ? "wbx" : "wb");
   CHECK(file);
-  created = true;
   CHECK(fwrite(blob->bytes, 1, blob->size, file) == blob->size);
   CHECK(fclose(file) == 0);
+}
+
+static void replace_image(const char *path, const MtBlob *blob) {
+  static bool scratch_created = false;
+  if (strcmp(path, scratch) == 0) {
+    write_file_blob(path, blob, !scratch_created);
+    scratch_created = true;
+    return;
+  }
+  write_file_blob(path, blob, false);
 }
 
 #ifdef MATHOT_HAS_GRAPHICS
@@ -60,32 +71,79 @@ int main(int argc, char **argv) {
   CHECK(mt_vfs_read(fixtures, "images/green.png", &green) == MT_SUCCESS);
   mt_vfs_close(fixtures);
 
-  replace_image(&red);
+  replace_image(scratch, &red);
   CHECK(mt_vfs_open(".", &local) == MT_SUCCESS);
   CHECK(mt_resources_create(local, &resources) == MT_SUCCESS);
+  CHECK(!mt_resources_is_cached(resources, scratch, MT_ASSET_IMAGE));
   MtAsset first, second;
   CHECK(mt_asset_acquire(resources, scratch, MT_ASSET_IMAGE, &first) ==
         MT_SUCCESS);
   CHECK(mt_asset_acquire(resources, scratch, MT_ASSET_IMAGE, &second) ==
         MT_SUCCESS);
   CHECK(first.id != second.id && mt_resources_stats(resources).loaded == 1);
+  CHECK(mt_resources_is_cached(resources, scratch, MT_ASSET_IMAGE));
+  CHECK(!mt_resources_is_cached(resources, scratch, MT_ASSET_BYTES));
+  CHECK(strcmp(mt_asset_path(resources, first), scratch) == 0);
   image = mt_asset_image(resources, first);
   CHECK(image && image == mt_asset_image(resources, second));
   const uint8_t *pixels = image->rgba;
   CHECK(pixels[0] > 240 && pixels[1] < 10);
   CHECK(mt_asset_release(resources, first) == MT_SUCCESS);
   CHECK(!mt_asset_image(resources, first));
+  CHECK(!mt_asset_path(resources, first));
   CHECK(mt_asset_release(resources, first) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_resources_stats(resources).released == 0);
 
   uint8_t broken[] = {1, 2, 3};
-  replace_image(&(MtBlob){broken, sizeof(broken)});
+  replace_image(scratch, &(MtBlob){broken, sizeof(broken)});
   CHECK(mt_resources_refresh(resources) == MT_ERROR_IO);
   CHECK(mt_asset_image(resources, second)->rgba == pixels && pixels[0] > 240);
 #ifdef MATHOT_HAS_GRAPHICS
   verify_pixel(renderer, mt_asset_image(resources, second), 0);
 #endif
-  replace_image(&green);
+
+  /* 10.06: Dosya yeniden adlandırma / relocate — sahip kimliği korunur. */
+  CHECK(mt_resources_relocate(resources, (MtAssetRelocate){NULL, renamed}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_resources_relocate(resources, (MtAssetRelocate){scratch, ""}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_resources_relocate(resources,
+                              (MtAssetRelocate){"missing.png", renamed}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  (void)remove(renamed);
+  CHECK(rename(scratch, renamed) == 0);
+  CHECK(mt_resources_relocate(resources, (MtAssetRelocate){scratch, renamed}) ==
+        MT_SUCCESS);
+  CHECK(mt_resources_relocate(resources, (MtAssetRelocate){renamed, renamed}) ==
+        MT_SUCCESS);
+  CHECK(strcmp(mt_asset_path(resources, second), renamed) == 0);
+  CHECK(!mt_resources_is_cached(resources, scratch, MT_ASSET_IMAGE));
+  CHECK(mt_resources_is_cached(resources, renamed, MT_ASSET_IMAGE));
+  MtAsset third = {0};
+  CHECK(mt_asset_acquire(resources, renamed, MT_ASSET_IMAGE, &third) ==
+        MT_SUCCESS);
+  CHECK(mt_resources_stats(resources).loaded == 1);
+  CHECK(mt_asset_image(resources, third) == image);
+  CHECK(mt_asset_release(resources, third) == MT_SUCCESS);
+
+  /* Çakışan hedefe taşıma reddedilir ve eski yol korunur. */
+  write_file_blob(conflict_path, &red, false);
+  MtAsset clash = {0};
+  CHECK(mt_asset_acquire(resources, conflict_path, MT_ASSET_BYTES, &clash) ==
+        MT_SUCCESS);
+  CHECK(mt_resources_relocate(
+            resources, (MtAssetRelocate){renamed, conflict_path}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(strcmp(mt_asset_path(resources, second), renamed) == 0);
+  CHECK(mt_asset_release(resources, clash) == MT_SUCCESS);
+  CHECK(remove(conflict_path) == 0);
+  CHECK(!mt_resources_is_cached(resources, conflict_path, MT_ASSET_BYTES));
+
+  /* 10.07: Yeni yolda bozuk yenileme eski pikselleri korur. */
+  replace_image(renamed, &(MtBlob){broken, sizeof(broken)});
+  CHECK(mt_resources_refresh(resources) == MT_ERROR_IO);
+  CHECK(mt_asset_image(resources, second)->rgba == pixels && pixels[0] > 240);
+  replace_image(renamed, &green);
   CHECK(mt_resources_refresh(resources) == MT_SUCCESS);
   CHECK(mt_resources_refresh(resources) == MT_SUCCESS);
   CHECK(mt_resources_stats(resources).reloaded == 1);
@@ -96,9 +154,21 @@ int main(int argc, char **argv) {
   mt_renderer_destroy(renderer);
   mt_window_destroy(window);
 #endif
+
+  /* 10.08: Silinen kaynağın önbelleği son sahip bırakılınca temizlenir. */
+  CHECK(remove(renamed) == 0);
+  CHECK(mt_resources_refresh(resources) == MT_ERROR_IO);
+  CHECK(mt_asset_image(resources, second)->rgba[1] > 100);
+  const uint64_t rel_before = mt_resources_stats(resources).released;
   CHECK(mt_asset_release(resources, second) == MT_SUCCESS);
-  CHECK(mt_resources_stats(resources).released == 1);
-  CHECK(remove(scratch) == 0);
+  CHECK(!mt_asset_path(resources, second));
+  CHECK(!mt_resources_is_cached(resources, renamed, MT_ASSET_IMAGE));
+  CHECK(mt_resources_stats(resources).current_bytes == 0);
+  CHECK(mt_resources_stats(resources).released == rel_before + 1u);
+  MtAsset gone = {0};
+  CHECK(mt_asset_acquire(resources, renamed, MT_ASSET_IMAGE, &gone) ==
+        MT_ERROR_IO);
+  CHECK(mt_resources_stats(resources).current_bytes == 0);
   mt_blob_free(&red);
   mt_blob_free(&green);
   mt_resources_destroy(resources);

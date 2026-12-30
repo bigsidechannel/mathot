@@ -492,7 +492,7 @@ typedef struct {
   char path[MT_SCENE_ASSET_PATH_MAX], name[MT_SCENE_ASSET_PATH_MAX];
   MtTexture texture;
   float aspect;
-  bool audio, broken;
+  bool audio, broken, stale_preview;
 } Media;
 
 typedef enum {
@@ -1136,8 +1136,25 @@ void studio_runtime_shutdown(Studio *s);
 bool studio_asset_in_folder(const char *asset_path, const char *folder_path);
 /** @brief Sahne, animasyon, kural ve UI içindeki varlık yolunu yeniden bağlar.
  */
+/** @brief Proje içi varlık yeniden adlandırma/taşıma isteği. */
+typedef struct {
+  const char *old_path; /**< Mevcut assets/... göreli yolu. */
+  const char *new_path; /**< Yeni assets/... göreli yolu. */
+} StudioAssetRename;
+
+/** @brief Varlığı bozmadan yerine yeniden içe aktarma isteği. */
+typedef struct {
+  const char *rel_path; /**< Hedef assets/... göreli yolu. */
+  const char *src_path; /**< Diskteki yeni kaynak dosya yolu. */
+} StudioAssetReimport;
+
 int studio_relink_asset_path(Studio *s, const char *old_path,
                              const char *new_path);
+bool studio_rename_asset(Studio *s, StudioAssetRename spec);
+bool studio_reimport_asset(Studio *s, StudioAssetReimport spec);
+bool studio_delete_asset(Studio *s, const char *rel_path);
+int studio_asset_prune_missing_cache(Studio *s);
+bool studio_check_asset_adv(Studio *s, bool reopen, char **args);
 /** @brief project.meta kayıtlarını içerik özetiyle eşitler ve taşınan yolları
  * yeniden bağlar. */
 int studio_asset_sync_registry(Studio *s);

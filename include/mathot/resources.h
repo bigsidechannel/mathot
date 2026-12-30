@@ -74,6 +74,27 @@ const MtBlob *mt_asset_bytes(const MtResources *resources, MtAsset asset);
  * döndürür. İkili varlıklar değişmez.
  */
 MtResult mt_resources_refresh(MtResources *resources);
+/** @brief Yüklü varlıkların mantıksal yolunu taşıma isteği. */
+typedef struct {
+  const char *old_path; /**< Mevcut mantıksal UTF-8 yol. */
+  const char *new_path; /**< Yeni mantıksal UTF-8 yol. */
+} MtAssetRelocate;
+
+/** @brief Mantıksal yolu değişen yüklü varlıkların kimliklerini koruyarak
+ * yollarını atomik olarak günceller. Aynı yol için no-op MT_SUCCESS döner.
+ * Boş/NULL yol, eksik old_path veya çakışan new_path MT_ERROR_INVALID_ARGUMENT
+ * döndürür ve mevcut yolları korur.
+ */
+MtResult mt_resources_relocate(MtResources *resources, MtAssetRelocate spec);
+/** @brief Yaşayan varlık sahibinin güncel mantıksal UTF-8 yolunu döndürür.
+ * Geçersiz veya bırakılmış kimlikte NULL verir. Ömrü sahip/taşıma ile sınırlı.
+ */
+const char *mt_asset_path(const MtResources *resources, MtAsset asset);
+/** @brief Verilen yol ve türde depoda canlı önbellek kaydı olup olmadığını
+ * döndürür. NULL veya geçersiz girdide false verir.
+ */
+bool mt_resources_is_cached(const MtResources *resources, const char *path,
+                            MtAssetKind kind);
 /** @brief Sayaç kopyası. NULL için tümü sıfır. */
 MtResourceStats mt_resources_stats(const MtResources *resources);
 

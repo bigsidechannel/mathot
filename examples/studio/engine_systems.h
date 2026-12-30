@@ -821,6 +821,11 @@ int studio_asset_reg_find_missing_by_hash(const StudioAssetRegistry *reg,
                                           uint64_t content_hash);
 /** @brief Kayıt defterindeki eksik işaretli varlık sayısını döndürür. */
 int studio_asset_reg_count_missing(const StudioAssetRegistry *reg);
+/** @brief Verilen göreli yoldaki kaydı kaldırır; next_id monoton kalır. */
+bool studio_asset_reg_remove_path(StudioAssetRegistry *reg,
+                                  const char *rel_path);
+/** @brief Eksik işaretli tüm kayıtları kaldırıp silinen adedi döndürür. */
+int studio_asset_reg_prune_missing(StudioAssetRegistry *reg);
 bool studio_asset_reg_save(const StudioAssetRegistry *reg,
                            const char *meta_path);
 int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path);

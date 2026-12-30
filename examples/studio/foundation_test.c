@@ -1594,7 +1594,45 @@ static bool check_asset_pipeline(void) {
   }
   StudioAssetRegistry bad;
   studio_asset_reg_init(&bad);
-  ok = ok && studio_asset_reg_load(&bad, f_bad) == -1;
+  const uint64_t keep_id = studio_asset_reg_register(
+      &bad, "assets/keep.png", STUDIO_ASSET_IMAGE, 0x1234ULL, 10LL);
+  ok = ok && keep_id != 0ULL && studio_asset_reg_load(&bad, f_bad) == -1 &&
+       bad.count == 1 && bad.items[0].asset_id == keep_id;
+
+  /* Sıkı .meta reddi: yinelenen kimlik, yinelenen yol, aid=0, geçersiz tür,
+   * çöp sonek ve çakışan relocate. */
+  static const char *const kBadMetas[5] = {
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "asset=1001|0|20|2|assets/b.png\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "asset=1002|0|20|2|assets/a.png\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=0|0|10|1|assets/a.png\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|9|10|1|assets/a.png\n",
+      "mathot-assets-v1\nnext=1000 trailing\n",
+  };
+  for (size_t i = 0; i < SDL_arraysize(kBadMetas); ++i) {
+    FILE *mf = fopen(f_bad, "wb");
+    if (mf) {
+      fputs(kBadMetas[i], mf);
+      fclose(mf);
+    }
+    ok = ok && studio_asset_reg_load(&bad, f_bad) == -1 && bad.count == 1;
+  }
+  ok = ok && !studio_asset_reg_relocate(&reg, id1, "assets/jump.wav");
+  const uint64_t next_before = reg.next_id;
+  reg.items[0].missing = true;
+  ok = ok && studio_asset_reg_prune_missing(&reg) == 1 && reg.count == 1 &&
+       reg.next_id == next_before;
+  ok = ok && studio_asset_reg_remove_path(&reg, "assets/jump.wav") &&
+       reg.count == 0 && reg.next_id == next_before;
+  const uint64_t fresh_id = studio_asset_reg_register(
+      &reg, "assets/fresh.png", STUDIO_ASSET_IMAGE, 0xAABBULL, 5000LL);
+  ok = ok && fresh_id == next_before;
+
   studio_asset_reg_free(&bad);
   studio_asset_reg_free(&re);
   studio_asset_reg_free(&reg);
@@ -1602,7 +1640,7 @@ static bool check_asset_pipeline(void) {
   (void)SDL_RemovePath(f_bad);
   if (ok)
     puts("STUDIO_ASSET_PIPELINE_OK relocate=1 reimport=1 atlas_pack=1 "
-         "save_reload=1 bad_rejected=1");
+         "save_reload=1 bad_rejected=6 prune=1");
   return ok;
 }
 

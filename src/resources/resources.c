@@ -25,7 +25,7 @@ typedef struct Entry {
   size_t references;
   MtAssetKind kind;
   bool libc_pixels;
-  char path[];
+  char *path;
 } Entry;
 
 typedef struct Owner {
@@ -177,9 +177,22 @@ MtResult mt_resources_create(const MtVfs *files, MtResources **out) {
   return MT_SUCCESS;
 }
 
+static char *dup_str(const char *src) {
+  if (!src)
+    return NULL;
+  const size_t length = strlen(src);
+  char *copy = length < SIZE_MAX ? malloc(length + 1u) : NULL;
+  if (!copy)
+    return NULL;
+  for (size_t i = 0; i <= length; ++i)
+    copy[i] = src[i];
+  return copy;
+}
+
 static void discard(Entry *entry) {
   free_pixels(&entry->image, entry->libc_pixels);
   mt_blob_free(&entry->source);
+  free(entry->path);
   free(entry);
 }
 
@@ -270,7 +283,7 @@ static MtResult own(MtResources *resources, Entry *entry, MtAsset *out) {
   return MT_SUCCESS;
 }
 
-static Entry *find_entry(MtResources *resources, const char *path,
+static Entry *find_entry(const MtResources *resources, const char *path,
                          MtAssetKind kind) {
   for (Entry *entry = resources->entries; entry; entry = entry->next)
     if (entry->kind == kind && strcmp(path, entry->path) == 0)
@@ -279,14 +292,14 @@ static Entry *find_entry(MtResources *resources, const char *path,
 }
 
 static Entry *alloc_entry(const char *path, MtAssetKind kind) {
-  const size_t length = strlen(path);
-  Entry *entry = length < SIZE_MAX - sizeof(*entry)
-                     ? calloc(1, sizeof(*entry) + length + 1)
-                     : NULL;
+  Entry *entry = calloc(1, sizeof(*entry));
   if (!entry)
     return NULL;
-  for (size_t i = 0; i <= length; ++i)
-    entry->path[i] = path[i];
+  entry->path = dup_str(path);
+  if (!entry->path) {
+    free(entry);
+    return NULL;
+  }
   entry->kind = kind;
   return entry;
 }
@@ -367,6 +380,71 @@ MtResult mt_resources_refresh(MtResources *resources) {
         first = result;
     }
   return first;
+}
+
+MtResult mt_resources_relocate(MtResources *resources, MtAssetRelocate spec) {
+  if (!resources || !spec.old_path || !spec.old_path[0] || !spec.new_path ||
+      !spec.new_path[0])
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "resources", "relocate",
+                   "Invalid relocate path");
+  size_t match_count = 0;
+  for (Entry *entry = resources->entries; entry; entry = entry->next) {
+    if (strcmp(entry->path, spec.old_path) == 0)
+      ++match_count;
+  }
+  if (match_count == 0)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "resources", spec.old_path,
+                   "Relocate source not cached");
+  if (strcmp(spec.old_path, spec.new_path) == 0)
+    return MT_SUCCESS;
+  for (Entry *entry = resources->entries; entry; entry = entry->next) {
+    if (strcmp(entry->path, spec.new_path) == 0)
+      return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "resources",
+                     spec.new_path, "Relocate target already cached");
+  }
+  Entry **targets = calloc(match_count, sizeof(*targets));
+  char **copies = calloc(match_count, sizeof(*copies));
+  if (!targets || !copies) {
+    free(targets);
+    free(copies);
+    return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "resources", "relocate",
+                   "Cannot allocate relocate buffers");
+  }
+  size_t idx = 0;
+  for (Entry *entry = resources->entries; entry; entry = entry->next) {
+    if (strcmp(entry->path, spec.old_path) == 0) {
+      copies[idx] = dup_str(spec.new_path);
+      if (!copies[idx]) {
+        for (size_t k = 0; k < idx; ++k)
+          free(copies[k]);
+        free(copies);
+        free(targets);
+        return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "resources", "relocate",
+                       "Cannot allocate relocated path");
+      }
+      targets[idx++] = entry;
+    }
+  }
+  for (size_t i = 0; i < match_count; ++i) {
+    free(targets[i]->path);
+    targets[i]->path = copies[i];
+  }
+  free(copies);
+  free(targets);
+  return MT_SUCCESS;
+}
+
+const char *mt_asset_path(const MtResources *resources, MtAsset asset) {
+  const Entry *entry = lookup(resources, asset);
+  return entry ? entry->path : NULL;
+}
+
+bool mt_resources_is_cached(const MtResources *resources, const char *path,
+                            MtAssetKind kind) {
+  if (!resources || !path || !path[0] ||
+      (kind != MT_ASSET_IMAGE && kind != MT_ASSET_BYTES))
+    return false;
+  return find_entry(resources, path, kind) != NULL;
 }
 
 MtResourceStats mt_resources_stats(const MtResources *resources) {

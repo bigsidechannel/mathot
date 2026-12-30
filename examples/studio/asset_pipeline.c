@@ -80,6 +80,9 @@ bool studio_asset_reg_relocate(StudioAssetRegistry *reg, uint64_t asset_id,
   const int idx = studio_asset_reg_find_id(reg, asset_id);
   if (idx < 0 || !new_rel_path || !new_rel_path[0])
     return false;
+  const int conflict = studio_asset_reg_find_path(reg, new_rel_path);
+  if (conflict >= 0 && conflict != idx)
+    return false;
   SDL_strlcpy(reg->items[idx].rel_path, new_rel_path,
               sizeof reg->items[idx].rel_path);
   reg->items[idx].missing = false;
@@ -138,6 +141,35 @@ int studio_asset_reg_count_missing(const StudioAssetRegistry *reg) {
   return n;
 }
 
+bool studio_asset_reg_remove_path(StudioAssetRegistry *reg,
+                                  const char *rel_path) {
+  const int idx = studio_asset_reg_find_path(reg, rel_path);
+  if (idx < 0)
+    return false;
+  for (int i = idx; i + 1 < reg->count; ++i)
+    reg->items[i] = reg->items[i + 1];
+  reg->count--;
+  return true;
+}
+
+int studio_asset_reg_prune_missing(StudioAssetRegistry *reg) {
+  if (!reg || reg->count <= 0)
+    return 0;
+  int dst = 0;
+  int removed = 0;
+  for (int i = 0; i < reg->count; ++i) {
+    if (reg->items[i].missing) {
+      ++removed;
+      continue;
+    }
+    if (dst != i)
+      reg->items[dst] = reg->items[i];
+    ++dst;
+  }
+  reg->count = dst;
+  return removed;
+}
+
 bool studio_asset_reg_save(const StudioAssetRegistry *reg,
                            const char *meta_path) {
   if (!reg || !meta_path || !meta_path[0])
@@ -172,6 +204,29 @@ bool studio_asset_reg_save(const StudioAssetRegistry *reg,
   return true;
 }
 
+static bool reg_only_ws(const char *p) {
+  while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+    ++p;
+  return *p == '\0';
+}
+
+static bool reg_path_valid(const char *path) {
+  if (!path || !path[0] || strpbrk(path, "|\\\r\n") != NULL || path[0] == '/')
+    return false;
+  const char *p = path;
+  while (*p) {
+    const char *sl = strchr(p, '/');
+    const size_t len = sl ? (size_t)(sl - p) : strlen(p);
+    if (len == 0u || (len == 1u && p[0] == '.') ||
+        (len == 2u && p[0] == '.' && p[1] == '.'))
+      return false;
+    if (!sl)
+      break;
+    p = sl + 1;
+  }
+  return true;
+}
+
 int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
   if (!reg || !meta_path || !meta_path[0])
     return -1;
@@ -179,7 +234,7 @@ int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
   if (!fp)
     return 0;
   char line[512];
-  if (!fgets(line, sizeof line, fp) ||
+  if (!fgets(line, sizeof line, fp) || (!strchr(line, '\n') && !feof(fp)) ||
       strncmp(line, "mathot-assets-v1", 16) != 0 ||
       (line[16] != '\n' && line[16] != '\r' && line[16] != '\0')) {
     fclose(fp);
@@ -189,6 +244,10 @@ int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
   studio_asset_reg_init(&parsed);
   bool ok = true;
   while (ok && fgets(line, sizeof line, fp)) {
+    if (!strchr(line, '\n') && !feof(fp)) {
+      ok = false;
+      break;
+    }
     if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
       continue;
     char *nl = strpbrk(line, "\r\n");
@@ -196,16 +255,24 @@ int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
       *nl = '\0';
     if (strncmp(line, "next=", 5) == 0) {
       unsigned long long nxt = 0;
-      ok = sscanf(line + 5, "%llu", &nxt) == 1;
+      int nread = 0;
+      ok = sscanf(line + 5, "%llu%n", &nxt, &nread) == 1 && nxt > 0ULL &&
+           reg_only_ws(line + 5 + nread);
       if (ok && nxt > parsed.next_id)
         parsed.next_id = (uint64_t)nxt;
     } else if (strncmp(line, "asset=", 6) == 0) {
       unsigned long long aid = 0, chash = 0;
       long long mt = 0;
       int kind = 0;
+      int nread = 0;
       char path[192];
-      if (sscanf(line + 6, "%llu|%d|%llu|%lld|%191[^\n]", &aid, &kind, &chash,
-                 &mt, path) != 5) {
+      if (sscanf(line + 6, "%llu|%d|%llu|%lld|%191[^\n]%n", &aid, &kind, &chash,
+                 &mt, path, &nread) != 5 ||
+          line[6 + nread] != '\0' || aid == 0ULL ||
+          kind < (int)STUDIO_ASSET_IMAGE || kind > (int)STUDIO_ASSET_OTHER ||
+          !reg_path_valid(path) ||
+          studio_asset_reg_find_id(&parsed, (uint64_t)aid) >= 0 ||
+          studio_asset_reg_find_path(&parsed, path) >= 0) {
         ok = false;
       } else {
         const uint64_t got = studio_asset_reg_register(
@@ -222,6 +289,8 @@ int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
       ok = false;
     }
   }
+  if (ferror(fp))
+    ok = false;
   fclose(fp);
   if (!ok) {
     studio_asset_reg_free(&parsed);

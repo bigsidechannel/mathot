@@ -1842,11 +1842,15 @@ void panel_browser(Studio *s) {
       const float tx = tb.x + tb.width + 7.0f;
       const float tw_lim = fmaxf(24.0f, b.x + b.width - tx - 6.0f);
       studio_ui_label(s, tx, cy + card_h * 0.36f, selected ? 1 : 0,
-                      m->broken ? th->stop : th->text_primary, caption, tw_lim);
+                      (m->broken || m->stale_preview) ? th->stop
+                                                      : th->text_primary,
+                      caption, tw_lim);
       char meta[64];
       const char *slash = SDL_strrchr(m->path, '/');
       if (m->broken) {
         SDL_strlcpy(meta, "Broken", sizeof(meta));
+      } else if (m->stale_preview) {
+        SDL_strlcpy(meta, "Stale · Reimport err", sizeof(meta));
       } else if (m->audio) {
         SDL_strlcpy(meta, "Audio · WAV", sizeof(meta));
       } else if (slash && slash > m->path) {
@@ -1858,7 +1862,9 @@ void panel_browser(Studio *s) {
         SDL_strlcpy(meta, "Sprite", sizeof(meta));
       }
       studio_ui_label(s, tx, cy + card_h * 0.72f, 0,
-                      m->broken ? th->stop : th->text_muted, meta, tw_lim);
+                      (m->broken || m->stale_preview) ? th->stop
+                                                      : th->text_muted,
+                      meta, tw_lim);
     }
   }
 

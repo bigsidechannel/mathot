@@ -1087,6 +1087,19 @@ int editor_repair_missing_assets(Studio *s) {
       }
     }
   }
+  for (int q = 0; q < s->audio_mixer.cue_count; ++q) {
+    StudioAudioCue *cue = &s->audio_mixer.cues[q];
+    if (!cue->asset_path[0])
+      continue;
+    Media *m = studio_find(s, cue->asset_path);
+    if (!m || m->broken || !m->audio) {
+      const Media *pick = pick_repair_media(s, cue->asset_path, true);
+      if (pick) {
+        SDL_strlcpy(cue->asset_path, pick->path, sizeof cue->asset_path);
+        repaired++;
+      }
+    }
+  }
   for (int u = 0; u < s->game_ui.count; ++u) {
     StudioUiWidget *w = &s->game_ui.items[u];
     if (w->kind != STUDIO_UI_IMAGE || !w->text[0])

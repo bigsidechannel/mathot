@@ -204,6 +204,13 @@ int main(int argc, char **argv) {
   const bool input_ui_reopen = argc == 4 && argv[2][0] && argv[3][0] &&
                                strcmp(argv[1], "--test-input-ui-reopen") == 0;
   const bool input_ui_test = input_ui_build || input_ui_reopen;
+  const bool asset_adv_build = argc == 6 && argv[2][0] && argv[3][0] &&
+                               argv[4][0] && argv[5][0] &&
+                               strcmp(argv[1], "--test-asset-adv-build") == 0;
+  const bool asset_adv_reopen = argc == 6 && argv[2][0] && argv[3][0] &&
+                                argv[4][0] && argv[5][0] &&
+                                strcmp(argv[1], "--test-asset-adv-reopen") == 0;
+  const bool asset_adv_test = asset_adv_build || asset_adv_reopen;
   const bool frame_perf_build =
       frame_perf_test && strcmp(argv[3], "build") == 0;
   const bool frame_perf_play = frame_perf_test && strcmp(argv[3], "play") == 0;
@@ -422,7 +429,8 @@ int main(int argc, char **argv) {
       overlap_pick_test || grid_step_test || shell_test || theme_test ||
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
       delivery_test || frame_perf_test || render2d_test || map_world_test ||
-      anim_adv_test || audio_adv_test || input_ui_test || test;
+      anim_adv_test || audio_adv_test || input_ui_test || asset_adv_test ||
+      test;
   if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
       !open_proj_cli) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
@@ -489,7 +497,7 @@ int main(int argc, char **argv) {
          delivery_parity || delivery_missing || delivery_save_fail ||
          keyboard_reopen || cp_reopen || cp_play || frame_perf_edit ||
          frame_perf_play || map_world_reopen || anim_adv_reopen ||
-         audio_adv_reopen || input_ui_reopen))
+         audio_adv_reopen || input_ui_reopen || asset_adv_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -800,6 +808,13 @@ int main(int argc, char **argv) {
       ok = studio_check_input_ui_adv(&s, input_ui_reopen, argv + 2);
       if (!ok)
         SDL_SetError("İleri girdi ve oyun UI testi başarısız");
+      ++frames;
+      break;
+    }
+    if (asset_adv_test && ok) {
+      ok = studio_check_asset_adv(&s, asset_adv_reopen, argv + 2);
+      if (!ok)
+        SDL_SetError("İleri varlık yönetimi testi başarısız");
       ++frames;
       break;
     }
@@ -1165,7 +1180,7 @@ int main(int argc, char **argv) {
       (frame_perf_test && frames < 1) || (render2d_test && frames < 1) ||
       (map_world_test && frames < 1) || (anim_adv_test && frames < 1) ||
       (audio_adv_test && frames < 1) || (input_ui_test && frames < 1) ||
-      (test && frames < 5))
+      (asset_adv_test && frames < 1) || (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

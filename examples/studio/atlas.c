@@ -952,11 +952,59 @@ void studio_atlases_reload(Studio *s) {
       SDL_strlcpy(prev_fid, prev->frames[s->selected_atlas_frame].id,
                   sizeof(prev_fid));
   }
-  studio_atlases_clear(s);
+  StudioAtlas prev_atlases[STUDIO_ATLAS_MAX];
+  const int prev_count =
+      s->atlas_count < STUDIO_ATLAS_MAX ? s->atlas_count : STUDIO_ATLAS_MAX;
+  for (int i = 0; i < prev_count; ++i)
+    prev_atlases[i] = s->atlases[i];
+  SDL_memset(s->atlases, 0, sizeof(s->atlases));
+  s->atlas_count = 0;
+  s->selected_atlas = -1;
+  s->selected_atlas_frame = 0;
   char dir[1280];
-  if (!full_project_path(s, "assets", dir, sizeof(dir)))
+  if (!full_project_path(s, "assets", dir, sizeof(dir))) {
+    for (int p = 0; p < prev_count; ++p)
+      release_atlas_frames(s->renderer, &prev_atlases[p]);
     return;
+  }
   scan_atlas_dir(s, dir, "", 0);
+  /* Bozuk atlas yeniden yüklemesinde önceki geçerli önizlemeyi koru. */
+  bool preserved_any = false;
+  for (int i = 0; i < s->atlas_count; ++i) {
+    StudioAtlas *cur = &s->atlases[i];
+    if (!cur->broken)
+      continue;
+    for (int p = 0; p < prev_count; ++p) {
+      StudioAtlas *pr = &prev_atlases[p];
+      if (!pr->broken && pr->frame_count > 0 && pr->frames &&
+          (!s->renderer || pr->sheet_texture.id != 0) &&
+          SDL_strcmp(pr->path, cur->path) == 0) {
+        release_atlas_frames(s->renderer, cur);
+        cur->sheet_texture = pr->sheet_texture;
+        cur->sheet_w = pr->sheet_w;
+        cur->sheet_h = pr->sheet_h;
+        cur->frames = pr->frames;
+        cur->frame_count = pr->frame_count;
+        cur->cell_w = pr->cell_w;
+        cur->cell_h = pr->cell_h;
+        cur->margin = pr->margin;
+        cur->spacing = pr->spacing;
+        SDL_strlcpy(cur->image, pr->image, sizeof(cur->image));
+        cur->broken = false;
+        cur->error[0] = '\0';
+        pr->sheet_texture = (MtTexture){0};
+        pr->frames = NULL;
+        pr->frame_count = 0;
+        preserved_any = true;
+        break;
+      }
+    }
+  }
+  for (int p = 0; p < prev_count; ++p)
+    release_atlas_frames(s->renderer, &prev_atlases[p]);
+  if (preserved_any)
+    studio_status(s,
+                  "Broken atlas reimport ignored; previous preview preserved.");
   /* Deterministik sıralama (dosya sistemi sırasından bağımsız). */
   for (int i = 0; i < s->atlas_count; ++i) {
     for (int j = i + 1; j < s->atlas_count; ++j) {
