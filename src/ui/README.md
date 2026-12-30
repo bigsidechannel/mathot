@@ -58,3 +58,12 @@ devre dışı denetimleri otomatik atlar ve tüm denetimler devre dışıysa
 ölçeklenmiş iç boşlukla birleştirerek farklı ölçeklerde orantılı etkileşim
 alanları üretir. [Odak testi](../../tests/ui_focus.c) için
 `ctest --test-dir build-debug -R ui.ui_focus` çalıştır.
+
+## İşaretçi devri ve dar ekranda UTF-8 satır sarma (1.44.0 adayı)
+
+`mt_ui_pointer_hover` fare etkin bir denetimin üzerindeyken odağı günceller;
+boş alana veya devre dışı denetime gidildiğinde önceki klavye odağını korur
+(`D8.26`, `09.04`). `MtUiTextWrapSpec`, `MtUiTextLayout`, `mt_ui_text_wrap`
+ve grafik etkin derlemede `mt_ui_text_wrapped` UTF-8 kod noktası ve kelime
+sınırlarını izleyerek metni dar genişliğe sarar ve `max_lines` sınırında
+üç nokta (`...`) ile taşmadan kısaltır (`D8.27`, `09.05`).

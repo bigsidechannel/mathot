@@ -2,6 +2,22 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.25–D8.28 kapsamında [geriye uyumlu 1.x C23 tuş bağı yeniden
+  atama](src/input/README.md) (`MtKeyBinding`, `MtKeyRebind`,
+  `mt_input_unbind`, `mt_input_rebind`, `mt_input_get_bindings`),
+  [işaretçi odak devri ve UTF-8 metin sarma](src/ui/README.md)
+  (`mt_ui_pointer_hover`, `MtUiTextWrapSpec`, `MtUiTextLayout`,
+  `mt_ui_text_wrap`, `mt_ui_text_wrapped`) ve [erişilebilirlik parlaklık/gri
+  tonlama yardımcıları](src/accessibility/README.md) (`MtColorPair`,
+  `mt_color_luminance`, `mt_color_contrast_ratio`, `mt_color_grayscale`),
+  stüdyo sıkı `.input`/`.ui` ayrıştırıcıları, `studio_input_map_axis2d_kb`,
+  `input_ui_rt` telemetrisi, renk dışı üçlü geometrik odak çerçevesi,
+  `mathot-player --test-input-script` ve `scripts/studyo-girdi-arayuz.py`
+  (`editor.input_ui_adv`) eklendi (`6f9e546`). Alan 09 (`Girdi ve oyun
+  arayüzü`) otomatik ölçütlerinin tamamı (6/7; `09.07` fiziksel oyun
+  kumandası insan/cihaz) tamamlandı; eklenen API ve stüdyo davranışları
+  1.44.0 adayı kapsamındadır.
+
 - Dalga 8 D8.21–D8.24 kapsamında [geriye uyumlu 1.x C23 çoklu veri yolu ses mikseri](src/audio_dsp/README.md)
   (`MtAudioBusState`, `MtAudioBusMixer`, `mt_audio_bus_mixer_default`,
   `mt_audio_bus_mixer_gain`) ve [ses oynatım uzantıları](src/audio/README.md)

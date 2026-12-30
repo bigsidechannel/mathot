@@ -72,10 +72,10 @@ id	alan	durum	tarih	kaynak	kabul
 08.08	Ses	human	-	#96	Oynatma sırasında ses aygıtını değiştir
 09.01	Girdi ve oyun arayüzü	done	2026-12-28	D3.3	HUD çapaları ve tuş atamayı düzenle
 09.02	Girdi ve oyun arayüzü	done	2026-12-20	#80	Farklı dil ve ekranlarda arayüzü sına
-09.03	Girdi ve oyun arayüzü	unknown	-	plan	Yeniden atanan tuşu açılışta koru
-09.04	Girdi ve oyun arayüzü	unknown	-	plan	Fareden klavyeye geçerken odağı koru
-09.05	Girdi ve oyun arayüzü	unknown	-	plan	UTF-8 metnini dar ekranda taşırmadan göster
-09.06	Girdi ve oyun arayüzü	unknown	-	plan	Renk bilgisi olmadan menüyü gez
+09.03	Girdi ve oyun arayüzü	done	2026-12-30	D8.25	Yeniden atanan tuşu açılışta koru
+09.04	Girdi ve oyun arayüzü	done	2026-12-30	D8.26	Fareden klavyeye geçerken odağı koru
+09.05	Girdi ve oyun arayüzü	done	2026-12-30	D8.27	UTF-8 metnini dar ekranda taşırmadan göster
+09.06	Girdi ve oyun arayüzü	done	2026-12-30	D8.28	Renk bilgisi olmadan menüyü gez
 09.07	Girdi ve oyun arayüzü	human	-	#96	Fiziksel oyun kumandasıyla menüyü tamamla
 10.01	Varlık yönetimi	done	2026-12-28	D5.1	Eksik bağımlılığı tanı ve onar
 10.02	Varlık yönetimi	done	2026-12-20	#76	Atlası bağlantıları koruyarak yeniden aktar

@@ -48,3 +48,10 @@ iki tuşu SDL kuyruğuna gönderir ve iki onay bekler.
 [Pencere tekrar testi](../platform/README.md) otomatik tekrarı tek
 okuyucuyla ayırt eder. Basılı bir tuşun yinelenen olayları eşleyiciye
 de iletilse bile yeni fizik basışı oluşmaz.
+
+## Tuş bağı yeniden atama (1.44.0 adayı)
+
+`MtKeyBinding`, `MtKeyRebind`, `mt_input_unbind`, `mt_input_rebind` ve
+`mt_input_get_bindings` çalışma anında çakışmasız tuş değişimini, basılı
+sayaç dengesini ve bağ listesini okumayı sağlar (`D8.25`, `09.03`).
+Bellek veya girdi hatasında mevcut bağlar korunur.

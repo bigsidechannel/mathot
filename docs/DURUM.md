@@ -6,44 +6,51 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-30 Aralık 2026 · [D8.21–D8.24](DALGA_KUYRUGU.md) `9917859` üzerinde Colab
-Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 `MtAudioBusState`,
-`MtAudioBusMixer`, `mt_audio_bus_mixer_default`, `mt_audio_bus_mixer_gain`
-(`include/mathot/audio_dsp.h`, `src/audio_dsp/audio_dsp.c`), `MtVoiceSpec`,
-`mt_audio_play_bus`, `mt_audio_pan`, `mt_audio_set_spatial`,
-`mt_audio_set_mixer`, `mt_audio_stop_bus`, `mt_audio_stop_all`,
-`mt_audio_voice_count` (`include/mathot/audio.h`, `src/audio/audio.c`,
-`ma_pan_mode_balance`), stüdyoda `studio_audio_stop_all`,
-`studio_audio_mix_add_stereo`/`studio_audio_mix_stats`, sıkı `.audio`
-ayrıştırıcısı, uzamsal zaman çizelgesi olay yönlendirmesi ve `audio_rt`
-telemetrisi (`audio_mixer.c`, `engine_systems.h`, `library.c`, `workspace.c`,
-`commands.c`, `sim.c`, `studio.h`), `examples/studio/audio_adv_test.c` ve
-`scripts/studyo-ses-ileri.py` (`editor.audio_adv`) eklendi.
-`clang-format-18` 0 hata, `clang-tidy-18 -p build-debug` (4 ses dosyası)
-`CI_TIDY_RC=0`, `api-belgesi.py` (351 işlev), sıkı C23
-(`-std=c23 -Wall -Wextra -Wpedantic -Werror`) 4/4, stüdyo ses sıkı kontrolü
-2/2, `PLAYER_EDITOR_SYMS=0`, `--test-foundation` OK
-(`STUDIO_AUDIO_MIXER_OK`, `STUDIO_AUDIO_D32_OK`), `build-gpu` hedefli CTest
-**11/11** (43,61 sn; `product.product` 0,00 sn, `scene.transition` 0,00 sn,
-`audio.playback` 0,05 sn, `editor.audio_adv` 10,95 sn, `editor.anim_adv`
-7,43 sn, `editor.map_world` 7,85 sn, `editor.render2d` 5,45 sn,
-`editor.collider_prefab` 11,10 sn, `build.gpu_manifest` 0,30 sn),
-`studyo-ses-grup.py` (silent+dummy) ve `studyo-ses-ileri.py`
-(`AUDIO_CORE_OK offline_hash=524a81a3e34afa75 solo_diff=0.000000
-pan_bal=0.9420 scene_voices=0 scene_bytes=0`,
-`AUDIO_ADV_OFFLINE_OK hash=1c9f5451d4084d55 frames=12000 diff=0.000000
-scale_ratio=0.5000 superpose_diff=0.000000`,
-`AUDIO_ADV_SOLO_OK solo_diff=0.000000 others_rms=0.0000 bad_rejected=1`,
-`AUDIO_ADV_SPATIAL_OK bal_left=-0.7143 bal_center=0.0000 bal_right=0.7143
-out_of_range=0`, `AUDIO_ADV_SCENE_RELEASE_OK editor_switch_closed=1
-runtime_switch_closed=1 stop_play_closed=1`, `audio_adv_ok offline=1 solo=1
-spatial=1 scene_release=1 pak_parity=1`), `build-debug` CPU CTest **76/76**
-(276,42 sn), `build-asan` ASan+UBSan+LSan **76/76** (278,89 sn) ve
-`build-ubsan` hedefli **3/3** (0,19 sn) geçti. [Hedef haritasında](atlas/README.md)
-99/117 ölçüt tamamlandı (%84,6; Alan 08 `Ses` 6/8 — tüm otomatik ölçütler
-kapandı, `08.07`/`08.08` `#96` altında insan/cihaz). Sıradaki otomatik
-adaylar: Alan 09 (`09.03`–`09.06`, Girdi ve oyun arayüzü).
+30 Aralık 2026 · [D8.25–D8.28](DALGA_KUYRUGU.md) `6f9e546` üzerinde Colab
+Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 `MtKeyBinding`,
+`MtKeyRebind`, `mt_input_unbind`, `mt_input_rebind`, `mt_input_get_bindings`
+(`include/mathot/input.h`, `src/input/input.c`), `mt_ui_pointer_hover`,
+`MtUiTextWrapSpec`, `MtUiTextLayout`, `mt_ui_text_wrap`, `mt_ui_text_wrapped`
+(`include/mathot/ui.h`, `src/ui/ui.c`, `src/ui/text.c`), `MtColorPair`,
+`mt_color_luminance`, `mt_color_contrast_ratio`, `mt_color_grayscale`
+(`include/mathot/accessibility.h`, `src/accessibility/accessibility.c`),
+stüdyoda `key_prim_down`/`key_sec_down`, `SDL_SCANCODE_COUNT` doğrulaması,
+sıkı `.input`/`.ui` ayrıştırıcıları, `studio_input_map_axis2d_kb`,
+`studio_game_ui_has_focusable`, `studio_game_ui_check_layout_overflow`,
+`input_ui_rt` telemetrisi, dar ekranda UTF-8 satır sarma/kısaltma ve renk
+dışı üçlü geometrik odak çerçevesi (`engine_systems.h`, `input_actions.c`,
+`game_ui.c`, `studio.h`, `sim.c`, `world.c`, `input_events.c`),
+`mathot-player --test-input-script`, `examples/studio/input_ui_adv_test.c` ve
+`scripts/studyo-girdi-arayuz.py` (`editor.input_ui_adv`) eklendi.
+`clang-format-18` 0 hata, sıkı C23 (`-std=c23 -Wall -Wextra -Wpedantic
+-Werror`) 8/8, `run-clang-tidy-18 -p build-debug` `CI_TIDY_RC=0`,
+`api-belgesi.py` (**360 işlev**), `build-gpu` (GCC 13.3.0, 297/297,
+`PLAYER_EDITOR_SYMS=0`), `--test-foundation` OK (`STUDIO_INPUT_ACTIONS_OK`,
+`STUDIO_GAME_UI_OK`), `build-gpu` hedefli CTest **8/8** (28,03 sn;
+`input.input` 0,00 sn, `product.product` 0,00 sn, `editor.invalid_test_args`
+0,10 sn, `player.invalid_args` 0,27 sn, `editor.keyboard` 7,66 sn,
+`editor.audio_adv` 10,92 sn, `editor.input_ui_adv` 8,75 sn,
+`build.gpu_manifest` 0,31 sn) + `ui.*` **4/4** (0,19 sn; `ui.menu`,
+`ui.ui_layout`, `ui.ui_focus`, `ui.ui_text` 0,16 sn),
+`studyo-dil-arayuz.py` ve `studyo-girdi-arayuz.py`
+(`INPUT_UI_BUILD_OK action=MoveRight key=L widgets=5 locale=tr scale=1.50`,
+`INPUT_UI_REBIND_OK key=L old_d_dx=0.000 new_l_dx=2.333 bad_rejected=5`,
+`INPUT_UI_FOCUS_OK hover_b2=3 empty_kept=3 down_b3=4 shift_tab_b2=3
+act=fsm:OpenSettings fsm=Settings b2_xy=320,141`,
+`INPUT_UI_UTF8_NARROW_OK overflow=0 w320_lit=1970 w360_lit=1970 out_lit=0`,
+`INPUT_UI_NOCOLOR_OK classified=3/3 min_margin=0.783`, `320x480`
+`--project`/`--pak` `ui_overflow=0` ve RGB8 piksel eşliği,
+`input_ui_adv_ok rebind=1 focus_handoff=1 utf8_narrow=1 nocolor_menu=1
+pak_parity=1`), `build-debug` CPU CTest **76/76** (284,19 sn), `build-asan`
+(Clang-18 + `libclang-rt-18-dev`, ASan+UBSan+LSan) **76/76** (290,31 sn),
+`build-ubsan` (Clang-18) hedefli **5/5** (0,03 sn) ve `build-release` (GCC)
+`tuketici-kontrol.py --migration --cc gcc` (19 hata kodu eşliği + **47/47**
+eski tüketici göçü) geçti. [Hedef haritasında](atlas/README.md) **103/117**
+ölçüt tamamlandı (%88,0; Alan 09 `Girdi ve oyun arayüzü` 6/7 — tüm otomatik
+ölçütler kapandı, `09.07` fiziksel oyun kumandası `#96` altında insan/cihaz).
+Sıradaki otomatik adaylar: Alan 10 (`10.06`–`10.08`, Varlık yönetimi).
 
+D8.21–D8.24 (`08.03`–`08.06`) `9917859` (`f17cb47` CI 8/8) üzerinde,
 D8.18–D8.20 (`07.06`–`07.08`) `d02610f` (`d068c85` CI 8/8) üzerinde,
 D8.14–D8.17 (`05.04`–`05.07`) `c0a5cdd` (`b531792` CI 8/8) üzerinde,
 D8.11–D8.13 (`04.08`–`04.10`) `eae7850` üzerinde, D8.8–D8.10

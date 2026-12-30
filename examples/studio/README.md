@@ -1734,3 +1734,27 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   f6/f24/f42/f60 `mathot-editor`, `--project` ve `--pak` bayt eşliğini
   doğrular (`audio_adv_ok offline=1 solo=1 spatial=1 scene_release=1
   pak_parity=1`).
+
+## Yeniden atanan tuş, fare-klavye odak devri, dar UTF-8 ve renksiz menü (D8.25–D8.28)
+
+- `input_actions.c` ve `engine_systems.h` birincil/ikincil tuş takibini
+  (`key_prim_down`/`key_sec_down`), `SDL_SCANCODE_COUNT` doğrulamasını, sıkı
+  `.input` ayrıştırıcısını ve yalnız atanmış eylem tuşlarını okuyan
+  `studio_input_map_axis2d_kb` yardımcısını sağlar.
+- `game_ui.c`, `world.c`, `sim.c` ve `input_events.c` sıkı `.ui`
+  ayrıştırıcısını, `Tab`/`Shift+Tab`/`↓`/`↑` odak devrini, dar ekranda
+  kapsayıcı/UTF-8 sarma ve üç nokta kırpmasını (`input_ui_rt`
+  `ui_overflow=0`), renk dışı üçlü geometrik odak çerçevesini (dış halka,
+  iç çerçeve, `0xF5FAFF` sol çubuk ve `>` öneki) uygular.
+- `mathot-player --test-input-script <dosya>` (`--smoke-frames` zorunlu)
+  en çok 128 `key_down`/`key_up`/`mouse_move`/`mouse_click` olayını
+  pencere açmadan önce doğrular.
+- `scripts/studyo-girdi-arayuz.py` (`editor.input_ui_adv`, `6f9e546` Colab
+  Xvfb llvmpipe 8,75 sn) `MoveRight` `D -> L` atamasını ve Undo/Redo'yu
+  (`INPUT_UI_REBIND_OK ... bad_rejected=5`), 10 karelik
+  fare→boş alan→klavye→FSM üçlü eşliğini (`INPUT_UI_FOCUS_OK`),
+  `320x480`/`360x640` editör ve `320x480` `--project`/`--pak` sıfır taşma
+  ile RGB8 piksel eşliğini (`INPUT_UI_UTF8_NARROW_OK overflow=0`) ve saf
+  gri tonlamada 3 odak hedefinin kör ayrışmasını (`INPUT_UI_NOCOLOR_OK
+  classified=3/3 min_margin=0.783`) doğrular (`input_ui_adv_ok rebind=1
+  focus_handoff=1 utf8_narrow=1 nocolor_menu=1 pak_parity=1`).
