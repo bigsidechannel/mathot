@@ -335,8 +335,7 @@ void studio_fill_folders(Studio *s, StudioFolder *out, int max_out,
   char dir[1280];
   SDL_PathInfo info;
   if (studio_lib_full_path(s, "assets", dir, sizeof(dir)) &&
-      SDL_GetPathInfo(dir, &info) &&
-      info.type == SDL_PATHTYPE_DIRECTORY) {
+      SDL_GetPathInfo(dir, &info) && info.type == SDL_PATHTYPE_DIRECTORY) {
     const int before_dirs = set.count;
     if (s->has_project)
       folder_set_add(&set, "assets");
