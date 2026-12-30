@@ -142,6 +142,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D9.1 `b389585`: `soft2d` alt-piksel blit negatif-float UBSan düzeltmesi, Liang-Barsky çizgi kırpması, ekran dışı float→int taşma koruması ve karışım/argüman doğrulaması ile `runtime2d` `NaN`/sınır/alfa korumaları ve genişletilmiş birim testleri (`tests/soft2d.c`, `tests/runtime2d.c`); WebAssembly CI, clang-tidy/format/Doxygen ve çekirdek/UBSan C testleri geçti.
 - [x] D9.2 `script_compiler` ve `script_vm` işaretli 64-bit taşma/`INT64_MIN` koruması, sayısal sabit taşması, 64 özyineleme derinlik sınırı, aşırı uzun tanımlayıcı/konak arity doğrulaması, blok sonu `HALT` garantisi (`if (0) { return 1; }`), hatalı derleme sıfırlaması, yığın/çağrı yığını sınırları ve konak hata yayılımı testleri (`src/script/script_compiler.c`, `tests/script_net.c`).
 - [x] D9.3 `physics2` (`src/physics/physics2_ccd.c`: swept CCD başlangıç örtüşme normali ve hata anında gövde koruması, SAT dejenere çokgen reddi ve CW/temas testleri, yay bağlantısı ve tek yönlü platform `NaN`/taşma korumaları) uç durum ve sayısal kararlılık test kapsamı (`tests/physics2_ext.c`).
+- [x] D9.4 13.09 · `083c850` Windows x64 fiziksel Intel Graphics, Vulkan 1.4.323, sürücü 101.7092. CTest 15/15 geçti. Ayrıntılar docs/WINDOWS_RC_TEST.md içinde.
 
 ## BLOCKED_HUMAN
 
@@ -149,4 +150,4 @@ Otomatik testlerle kapatılamayan, gerçek insan katılımcı veya fiziksel
 donanım gerektiren maddeler aşağıda ayrı izlenir:
 
 - **[#96](https://github.com/bigsidechannel/mathot/issues/96) İlk kullanıcıyla iki sahneli oyun akışını ölç:** Temiz kurulumdan başlayarak gerçek dış katılımcıyla iki sahne oluşturma, kaydetme, yeniden açma ve taşınan paketi çalıştırma gözlemi.
-- **Fiziksel Windows GPU ve hoparlör doğrulaması:** Aynı Git commit'i üzerinde gerçek Windows makinesinde GPU çizimi ve hoparlör ses çıkışı doğrulaması.
+- **Windows ses ve kumanda** · `083c850` üzerinde hoparlör, oynatma sırasında aygıt değiştirme ve gerçek kumandayla menü akışı bekliyor.

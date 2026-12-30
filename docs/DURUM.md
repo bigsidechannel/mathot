@@ -34,9 +34,11 @@
 
 ## Sıradaki iş
 
-[#96 gerçek dış kullanıcı ve 2.0.0 doğrulaması](https://github.com/bigsidechannel/mathot/issues/96) — WebAssembly (Itch.io), macOS CI ve `showcase/` vitrin oyunu `1356303` üzerinde CI yeşil; [D8.34 (`12.08`) ve D8.35 (`13.08`)](DALGA_KUYRUGU.md) `692eb39` Colab Linux Xvfb llvmpipe (`build-debug` 77/77, SDK/Linux-Apps lisans eşliği, `build-gpu` 3/3, `build-gpu-asan` 3/3) ile doğrulandı ve [hedef haritasında](atlas/README.md) **110/117** (%94,0 — tüm otomatik ölçütler tamamlandı) işaretlendi. Canlı akış [dalga kuyruğunda](DALGA_KUYRUGU.md) izlenir.
+[Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Fiziksel Windows GPU
+[15/15 geçti](WINDOWS_RC_TEST.md). [#96](https://github.com/bigsidechannel/mathot/issues/96)
+için aynı `083c850` Studio paketinde altı gözlem bekleniyor.
 
 ## Kullanıcıda Bekleyenler (`BLOCKED_HUMAN`)
 
-- `#96` gerçek dış kullanıcıyla iki sahneli oyun akışı gözlemi.
-- Fiziksel Windows GPU / hoparlör ve fiziksel oyun kumandası doğrulaması.
+- `12.09`, `12.10`, `13.10` · İlk kullanıcı kendi görsel ve sesiyle iki sahne kursun, ilk takıldığı adımı kaydetsin ve paketi başka bilgisayarda çalıştırsın.
+- `08.07`, `08.08`, `09.07` · Windows hoparlörü, canlı çıkış değişimi ve fiziksel kumanda menüsü.
