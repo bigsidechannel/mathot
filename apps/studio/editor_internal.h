@@ -105,3 +105,15 @@ bool editor_run_parity_input(Studio *s, const char *scene_out,
 
 bool studio_foundation_test(void);
 bool studio_test_lighting_gpu(Studio *s);
+void editor_cmd_push_diag(Studio *s, uint64_t node_id, const char *text);
+MtEditorNode *editor_cmd_find_node_by_id(MtEditorScene *scene, uint64_t id);
+bool editor_cmd_snap_step_pos(MtVec2 origin, float dx, float dy,
+                              float grid_size, bool snap, MtVec2 *out);
+void editor_cmd_prune_multi_sel(Studio *s);
+void editor_cmd_reconcile_selection(Studio *s, uint64_t preferred_id);
+uint32_t editor_timeline_x_to_ms(const Studio *s, float mouse_x,
+                                 uint32_t dur_ms);
+void editor_timeline_apply_scrub(Studio *s);
+bool editor_can_edit_selection(Studio *s);
+
+

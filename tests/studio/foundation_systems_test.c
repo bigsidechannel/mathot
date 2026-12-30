@@ -1,0 +1,1370 @@
+#include "editor_internal.h"
+#include "outliner.h"
+#include <stdio.h>
+#include <math.h>
+#include <stdlib.h>
+
+#define CHECK_SCALE(expr)                                                      \
+  do {                                                                         \
+    if (!(expr)) {                                                             \
+      fprintf(stderr, "Studio scale failure at %d: %s\n", __LINE__, #expr);    \
+      return false;                                                            \
+    }                                                                          \
+  } while (0)
+
+
+static void rm_tmp_dir(const char *path) {
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(path, &info))
+    return;
+  if (info.type == SDL_PATHTYPE_DIRECTORY)
+    (void)SDL_EnumerateDirectory(path, rm_tmp_tree_cb, NULL);
+  (void)SDL_RemovePath(path);
+}
+
+static bool check_live_systems_integration(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init(&s->app, 960, 600) == MT_SUCCESS;
+  if (ok) {
+    MtEditorNode hero = {
+        .id = 42,
+        .visible = true,
+        .transform = {.translation = {3.0f, 1.5f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(hero.name, "Hero", sizeof(hero.name));
+    SDL_strlcpy(hero.asset, "assets/hero.png", sizeof(hero.asset));
+    ok = mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS;
+    s->app.selected =
+        s->app.scene.count > 0 ? s->app.scene.count - 1 : SIZE_MAX;
+  }
+  if (ok) {
+    const uint32_t nid = (uint32_t)s->app.scene.nodes[s->app.selected].id;
+    editor_activate(s, (Hit){.action = SYS_OPEN_PANEL});
+    editor_activate(
+        s, (Hit){.action = PARTICLE_ADD_PRESET, .index = STUDIO_PARTICLE_FIRE});
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 0});
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 1});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 0});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 2});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 3});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 4});
+    editor_activate(s, (Hit){.action = SYS_FSM_ACTION, .index = 0});
+    editor_activate(s,
+                    (Hit){.action = SYS_AUDIO_MUTE, .index = STUDIO_BUS_SFX});
+    editor_activate(s, (Hit){.action = SYS_DEBUG_TOGGLE, .index = 0});
+    editor_activate(s, (Hit){.action = SYS_DEBUG_TOGGLE, .index = 1});
+    (void)studio_timers_start(&s->timer_bank, "collide", 0.02f, false);
+    studio_debug_record_frame(&s->live_debugger, 6.2f, 12, 0);
+    studio_debug_record_frame(&s->live_debugger, 8.4f, 14, 0);
+
+    ok = s->filter == 5 && s->fx_subtab == 3 &&
+         s->particle_bank.emitter_count == 1 && s->game_ui.count == 2 &&
+         s->camera2d.follow_node_id == nid && s->camera2d.parallax_count == 1 &&
+         s->live_debugger.show_nav_grid &&
+         s->live_debugger.show_camera_bounds &&
+         studio_audio_mixer_bus_gain(&s->audio_mixer, STUDIO_BUS_SFX) == 0.0f &&
+         studio_runtime_start_play(s);
+    for (int f = 0; ok && f < 5; ++f)
+      ok = studio_project_advance(s, STUDIO_TICK_NS, 0, 0);
+    studio_game_ui_solve_layout(&s->game_ui, 960.0f, 600.0f);
+    const char *st = studio_fsm_state(&s->fsm_bank, nid);
+    const StudioProfStats pst = studio_debug_compute_stats(&s->live_debugger);
+    ok = ok && s->particle_bank.active_count > 0 &&
+         s->game_ui.items[0].computed.width > 100.0f && st &&
+         SDL_strcmp(st, "hit") == 0 && pst.sample_count == 2 &&
+         pst.p50_ms > 5.0f;
+  }
+  if (ok)
+    puts("STUDIO_LIVE_INTEGRATION_OK panels=1 particles=1 hud=2 cam_follow=1 "
+         "audio_mute=1 fsm_timer=1 debug=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
+static bool check_undo_and_play_restore(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init(&s->app, 960, 660) == MT_SUCCESS;
+  if (ok) {
+    MtEditorNode hero = {
+        .id = 42, .visible = true, .transform = {.scale = {1, 1}}};
+    SDL_strlcpy(hero.name, "Hero", sizeof hero.name);
+    SDL_strlcpy(hero.asset, "sprites/player.png", sizeof hero.asset);
+    ok = mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS;
+    s->app.selected =
+        s->app.scene.count > 0 ? s->app.scene.count - 1 : SIZE_MAX;
+    s->app.next_id = 43;
+    studio_sys_hist_reset(s);
+    ok = ok &&
+         mt_editor_history_push(s->app.history, &s->app.scene, 0) == MT_SUCCESS;
+  }
+  /* 1. Buyuk/kucuk harf ve '_' duyarsiz girdi eylem eslesmesi */
+  ok = ok && studio_input_map_find(&s->input_map, "move_left") >= 0 &&
+       studio_input_map_find(&s->input_map, "MoveLeft") ==
+           studio_input_map_find(&s->input_map, "move_left") &&
+       studio_input_map_find(&s->input_map, "jump") >= 0;
+  /* 2. Sistem Undo/Redo (HUD + Particle + Camera) */
+  if (ok) {
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 0});
+    editor_activate(s, (Hit){.action = PARTICLE_ADD_PRESET,
+                             .index = STUDIO_PARTICLE_SPARKS});
+    editor_activate(s, (Hit){.action = SYS_CAM_TOGGLE, .index = 0});
+    ok = s->game_ui.count == 1 && s->particle_bank.emitter_count == 1 &&
+         s->camera2d.follow_node_id == 42U;
+    editor_command(s, MT_ECMD_UNDO);
+    ok = ok && s->camera2d.follow_node_id == 0U &&
+         s->particle_bank.emitter_count == 1;
+    editor_command(s, MT_ECMD_UNDO);
+    ok = ok && s->particle_bank.emitter_count == 0 && s->game_ui.count == 1;
+    editor_command(s, MT_ECMD_REDO);
+    editor_command(s, MT_ECMD_REDO);
+    ok = ok && s->particle_bank.emitter_count == 1 &&
+         s->camera2d.follow_node_id == 42U;
+  }
+  /* 3. Play -> canli mutasyon -> Stop tam durum geri yukleme */
+  if (ok) {
+    s->app.camera.position = (MtVec2){3.5f, -2.0f};
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    ok = s->app.playing;
+    if (ok) {
+      s->camera2d.pos = (MtVec2){99.0f, 99.0f};
+      s->game_ui.items[0].value = 12.0f;
+      s->app.camera.position = (MtVec2){50.0f, 50.0f};
+      editor_command(s, MT_ECMD_TOGGLE_PLAY);
+      ok = !s->app.playing && fabsf(s->app.camera.position.x - 3.5f) < 1e-3f &&
+           fabsf(s->game_ui.items[0].value - 80.0f) < 1e-3f &&
+           fabsf(s->camera2d.pos.x) < 1e-3f;
+    }
+  }
+  /* 4. Atomik .input/.ui/.audio/.camera/.particles/.fsm yan dosya kaydi */
+  if (ok) {
+    const char *tmp_sc = "/tmp/mathot_bundle_sys_test.mtscene";
+    ok = studio_input_map_rebind_key(&s->input_map, 0, SDL_SCANCODE_Q, false);
+    s->audio_mixer.buses[STUDIO_BUS_SFX].muted = true;
+    ok = ok && studio_save_bundle(s, tmp_sc) == STUDIO_SAVE_OK;
+    StudioInputMap in_re;
+    studio_input_map_init(&in_re);
+    StudioAudioMixer ax_re;
+    studio_audio_mixer_init(&ax_re);
+    ok = ok && studio_input_map_load(&in_re, tmp_sc) == 1 &&
+         in_re.items[0].key_primary == (uint32_t)SDL_SCANCODE_Q &&
+         studio_audio_mixer_load(&ax_re, tmp_sc) == 1 &&
+         ax_re.buses[STUDIO_BUS_SFX].muted;
+    studio_input_map_free(&in_re);
+    studio_audio_mixer_free(&ax_re);
+    static const char *const kExts[] = {
+        "",         ".tiles",    ".rules",     ".anim",  ".fx",
+        ".physics", ".timeline", ".lighting",  ".input", ".ui",
+        ".audio",   ".camera",   ".particles", ".fsm"};
+    for (size_t i = 0; i < SDL_arraysize(kExts); ++i) {
+      char p[256];
+      SDL_snprintf(p, sizeof p, "%s%s", tmp_sc, kExts[i]);
+      (void)SDL_RemovePath(p);
+    }
+  }
+  if (ok)
+    puts("STUDIO_UNDO_RESTORE_OK case_fold=1 sys_undo_redo=1 play_restore=1 "
+         "atomic_sidecars=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
+static bool check_c23_sdk_live_compile_reload(void) {
+#ifdef _WIN32
+  puts("STUDIO_C23_SDK_OK skipped=windows");
+  return true;
+#else
+  const char *proj = "/tmp/mathot_c23_hot_proj";
+  const char *scripts = "/tmp/mathot_c23_hot_proj/scripts";
+  const char *so_path = "/tmp/mathot_c23_hot_proj/scripts/game_module.so";
+  (void)SDL_CreateDirectory(proj);
+  char script_path[512], err[256];
+  bool ok = false;
+  const char *base = SDL_GetBasePath();
+  if (base) {
+    char base_hdr[1024];
+    if (SDL_snprintf(base_hdr, sizeof base_hdr, "%seditor-data/mathot_sdk2d.h",
+                     base) < (int)sizeof base_hdr)
+      ok = studio_c23_init_script(proj, base_hdr, script_path,
+                                  sizeof script_path);
+  }
+  if (!ok)
+    ok = studio_c23_init_script(proj, "editor-data/mathot_sdk2d.h", script_path,
+                                sizeof script_path);
+  if (!ok)
+    ok = studio_c23_init_script(proj, "assets/editor/mathot_sdk2d.h",
+                                script_path, sizeof script_path);
+  if (!ok)
+    ok = studio_c23_init_script(proj, "../assets/editor/mathot_sdk2d.h",
+                                script_path, sizeof script_path);
+  const char *v1_src =
+      "#include \"mathot_sdk2d.h\"\n"
+      "#include <string.h>\n"
+      "static int g_acc = 0;\n"
+      "static bool init(void *c) { (void)c; g_acc = 10; return true; }\n"
+      "static void step(void *c, float dt) {\n"
+      "  (void)dt; MtSdk2D *s = (MtSdk2D *)c;\n"
+      "  g_acc += 2;\n"
+      "  if (s && s->score_add) s->score_add(s, 2);\n"
+      "}\n"
+      "static size_t save(void *c, void *b, size_t cap) {\n"
+      "  (void)c; if (cap < sizeof(g_acc)) return 0;\n"
+      "  memcpy(b, &g_acc, sizeof(g_acc)); return sizeof(g_acc);\n"
+      "}\n"
+      "static bool rest(void *c, const void *b, size_t len) {\n"
+      "  (void)c; if (len != sizeof(g_acc)) return false;\n"
+      "  memcpy(&g_acc, b, sizeof(g_acc)); return true;\n"
+      "}\n"
+      "static const MtHotModuleApi kA = {MT_SDK2D_ABI_V1, init, step, save, "
+      "rest};\n"
+      "const MtHotModuleApi *mathot_hot_module_api(void) { return &kA; }\n";
+  const char *v2_src =
+      "#include \"mathot_sdk2d.h\"\n"
+      "#include <string.h>\n"
+      "static int g_acc = 0;\n"
+      "static bool init(void *c) { (void)c; g_acc = 0; return true; }\n"
+      "static void step(void *c, float dt) {\n"
+      "  (void)dt; MtSdk2D *s = (MtSdk2D *)c;\n"
+      "  g_acc += 50;\n"
+      "  if (s && s->score_add) s->score_add(s, g_acc);\n"
+      "}\n"
+      "static size_t save(void *c, void *b, size_t cap) {\n"
+      "  (void)c; if (cap < sizeof(g_acc)) return 0;\n"
+      "  memcpy(b, &g_acc, sizeof(g_acc)); return sizeof(g_acc);\n"
+      "}\n"
+      "static bool rest(void *c, const void *b, size_t len) {\n"
+      "  (void)c; if (len != sizeof(g_acc)) return false;\n"
+      "  memcpy(&g_acc, b, sizeof(g_acc)); return true;\n"
+      "}\n"
+      "static const MtHotModuleApi kA = {MT_SDK2D_ABI_V1, init, step, save, "
+      "rest};\n"
+      "const MtHotModuleApi *mathot_hot_module_api(void) { return &kA; }\n";
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  ok = ok && studio_edit_init(s) &&
+       SDL_SaveFile(script_path, v1_src, strlen(v1_src));
+  if (ok) {
+    ok = studio_c23_compile_so(script_path, scripts, so_path, err, sizeof err);
+    if (!ok) {
+      printf("STUDIO_C23_SDK_FAIL err=%s\n", err);
+    } else {
+      studio_sdk2d_bind_host(s);
+      ok = studio_hot_module_load_so(&s->hot_module, so_path, &s->sdk2d_host);
+      if (ok && s->hot_module.api.on_step)
+        s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
+      ok = ok && s->app.preview_score == 2;
+      /* Ayni .so yoluna v2 derle -> dlopen cache asilmali ve g_acc=12 korunmali
+       */
+      ok = ok && SDL_SaveFile(script_path, v2_src, strlen(v2_src)) &&
+           studio_c23_compile_so(script_path, scripts, so_path, err,
+                                 sizeof err) &&
+           studio_hot_module_load_so(&s->hot_module, so_path, &s->sdk2d_host);
+      if (ok && s->hot_module.api.on_step)
+        s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
+      /* g_acc (12) + 50 = 62, total score = 2 + 62 = 64 */
+      ok = ok && s->hot_module.reload_generation == 2U &&
+           s->app.preview_score == 64;
+    }
+  }
+  studio_hot_module_unload(&s->hot_module);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  free(s);
+  (void)SDL_RemovePath(so_path);
+  (void)SDL_RemovePath(script_path);
+  (void)SDL_RemovePath("/tmp/mathot_c23_hot_proj/scripts/mathot_sdk2d.h");
+  (void)SDL_RemovePath(scripts);
+  (void)SDL_RemovePath(proj);
+  if (ok)
+    puts("STUDIO_C23_SDK_OK compile_v1=1 hot_reload_same_path=1 "
+         "state_preserved=64");
+  return ok;
+#endif
+}
+
+static bool check_pak_unpack_and_security(void) {
+  const char *pak = "/tmp/mathot_unpack_test.pak";
+  const char *dir = "/tmp/mathot_unpack_dir";
+  const char *msg = "hello mathot pak";
+  const StudioPakInputEntry good[2] = {
+      {.path = "project.mtproj", .data = msg, .size = (uint32_t)strlen(msg)},
+      {.path = "scenes/empty.txt", .data = "", .size = 0U}};
+  const StudioPakInputEntry evil[1] = {
+      {.path = "../escape.txt", .data = msg, .size = (uint32_t)strlen(msg)}};
+  bool ok = !studio_pak_write("/tmp/mathot_evil.pak", evil, 1) &&
+            studio_pak_write(pak, good, 2) &&
+            studio_pak_unpack_to_dir(pak, dir);
+  if (ok) {
+    size_t sz = 0;
+    void *data = SDL_LoadFile("/tmp/mathot_unpack_dir/project.mtproj", &sz);
+    ok = data && sz == strlen(msg) && memcmp(data, msg, sz) == 0 &&
+         SDL_GetPathInfo("/tmp/mathot_unpack_dir/scenes/empty.txt", NULL);
+    SDL_free(data);
+  }
+  (void)SDL_RemovePath("/tmp/mathot_unpack_dir/scenes/empty.txt");
+  (void)SDL_RemovePath("/tmp/mathot_unpack_dir/scenes");
+  (void)SDL_RemovePath("/tmp/mathot_unpack_dir/project.mtproj");
+  (void)SDL_RemovePath(dir);
+  (void)SDL_RemovePath(pak);
+  (void)SDL_RemovePath("/tmp/mathot_evil.pak");
+  if (ok)
+    puts("STUDIO_PAK_SECURITY_OK unpack=1 empty_file=1 traversal_rejected=1");
+  return ok;
+}
+
+static bool check_collect_rule_sim(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init(&s->app, 960, 660) == MT_SUCCESS;
+  if (ok) {
+    s->app.scene.count = 0;
+    MtEditorNode hero = {
+        .id = 1,
+        .visible = true,
+        .transform = {.translation = {0.0f, 0.0f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(hero.name, "Hero", sizeof hero.name);
+    MtEditorNode coin = {
+        .id = 2,
+        .visible = true,
+        .transform = {.translation = {1.2f, 0.0f}, .scale = {1.0f, 1.0f}}};
+    SDL_strlcpy(coin.name, "Coin", sizeof coin.name);
+    ok = mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS &&
+         mt_editor_scene_add(&s->app.scene, coin) == MT_SUCCESS;
+    s->app.selected = 0;
+    s->app.next_id = 3;
+  }
+  if (ok) {
+    StudioCollider *ch = studio_physics_bank_get_or_add(&s->physics_bank, 1,
+                                                        (MtVec2){0.8f, 0.8f});
+    StudioCollider *cc = studio_physics_bank_get_or_add(&s->physics_bank, 2,
+                                                        (MtVec2){0.8f, 0.8f});
+    ok = ch != NULL && cc != NULL;
+    if (ok) {
+      ch->body_type = STUDIO_BODY_DYNAMIC;
+      ch->gravity_scale = 0.0f;
+      ch->size = (MtVec2){0.8f, 0.8f};
+      cc->body_type = STUDIO_BODY_STATIC;
+      cc->is_trigger = false;
+      cc->size = (MtVec2){0.8f, 0.8f};
+    }
+  }
+  if (ok) {
+    /* 1. UI eylemiyle + Collect once, + Hit Score sonra: sira bagimsiz olmali.
+     */
+    editor_activate(s, (Hit){.action = RULE_ADD_COLLIDE_COLLECT, .index = 0});
+    editor_activate(s, (Hit){.action = RULE_ADD_COLLIDE_SCORE, .index = 0});
+    editor_activate(s, (Hit){.action = RULE_ADD_MOVE, .index = 0});
+    ok = s->studio_rule_count == 3 &&
+         s->studio_rules[0].trigger == SR_TRIG_COLLIDE &&
+         s->studio_rules[0].effect == SR_ACT_COLLECT &&
+         s->studio_rules[0].source_id == 1 &&
+         s->studio_rules[0].target_id == 2 &&
+         s->studio_rules[1].effect == SR_ACT_ADD_SCORE &&
+         s->studio_rules[2].effect == SR_ACT_MOVE;
+    if (ok) {
+      s->studio_rules[2].speed = 4.0f;
+      StudioRule restart = {.trigger = SR_TRIG_TIMER,
+                            .effect = SR_ACT_SWITCH_SCENE,
+                            .source_id = 1,
+                            .interval_ms = 500};
+      SDL_strlcpy(restart.payload, "restart", sizeof restart.payload);
+      s->studio_rules[s->studio_rule_count++] = restart;
+    }
+  }
+  if (ok) {
+    /* 2. .rules kaydi ve yeniden yukleme. */
+    const char *tmp_sc = "/tmp/mathot_collect_rule_test.mtscene";
+    const char *tmp_rl = "/tmp/mathot_collect_rule_test.mtscene.rules";
+    StudioRule loaded[STUDIO_RULES_MAX] = {0};
+    int count = 0;
+    ok = studio_rules_save(s->studio_rules, s->studio_rule_count, tmp_sc) &&
+         studio_rules_load(loaded, STUDIO_RULES_MAX, tmp_sc, &count) == 1 &&
+         count == 4 && loaded[0].trigger == SR_TRIG_COLLIDE &&
+         loaded[0].effect == SR_ACT_COLLECT && loaded[0].source_id == 1 &&
+         loaded[0].target_id == 2 && !loaded[0].consumed;
+    (void)SDL_RemovePath(tmp_rl);
+  }
+  if (ok) {
+    /* 3. Play: temas aninda hem puan artar hem Coin kaybolur ve engeli kalkar.
+     */
+    s->edit->saved_hash = studio_edit_hash(s);
+    s->rule_trace_enabled = true;
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    ok = s->app.playing;
+    bool collected = false;
+    for (int step = 0; ok && step < 20; ++step) {
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 0);
+      if (s->studio_rules[0].consumed) {
+        collected = true;
+        break;
+      }
+    }
+    bool trace_hit = false;
+    for (int i = 0; i < s->rule_trace_count; ++i)
+      if (SDL_strstr(s->rule_trace[i].text, "collect:Coin"))
+        trace_hit = true;
+    ok = ok && collected && trace_hit && s->app.preview_score == 10 &&
+         !s->app.preview.runtime.nodes[1].visible;
+    /* Toplanan kati Coin artik Hero'yu engellememeli ve tekrar puan vermemeli.
+     */
+    for (int step = 0; ok && step < 20; ++step)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 0);
+    ok = ok && s->app.preview.runtime.nodes[0].transform.translation.x > 1.3f &&
+         s->app.preview_score == 10;
+    /* 4. Restart zamanlayicisi Coin gorunurlugunu ve toplama durumunu sifirlar.
+     */
+    for (int step = 0; ok && step < 30 && s->rule_scene_switches == 0; ++step)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 0, 0);
+    ok = ok && s->rule_scene_switches == 1 &&
+         s->app.preview.runtime.nodes[1].visible &&
+         !s->studio_rules[0].consumed;
+    /* Yeniden toplanabilmeli. */
+    for (int step = 0; ok && step < 20 && !s->studio_rules[0].consumed; ++step)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 0);
+    ok = ok && s->studio_rules[0].consumed &&
+         !s->app.preview.runtime.nodes[1].visible && s->app.preview_score == 20;
+    /* 5. Stop: editör sahnesi temiz ve bozulmamis kalir. */
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    ok = ok && !s->app.playing && s->app.scene.nodes[1].visible &&
+         !s->studio_rules[0].consumed && !studio_dirty(s);
+  }
+  if (ok)
+    puts("STUDIO_COLLECT_RULE_OK score=20 restart=1 clean_stop=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
+static bool check_atlas_slicer_76(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  const char *pdir = "/tmp/mathot_atlas_slice_76";
+  char adir[256], png_path[300], atlas_path[320], err[128] = {0};
+  SDL_snprintf(adir, sizeof(adir), "%s/assets", pdir);
+  SDL_snprintf(png_path, sizeof(png_path), "%s/sheet.png", adir);
+  SDL_snprintf(atlas_path, sizeof(atlas_path), "%s/sheet.atlas.json", adir);
+  (void)SDL_RemovePath(atlas_path);
+  (void)SDL_RemovePath(png_path);
+  ok = ok && SDL_CreateDirectory(pdir) && SDL_CreateDirectory(adir);
+  if (ok) {
+    SDL_strlcpy(s->project_dir, pdir, sizeof(s->project_dir));
+    s->has_project = true;
+    SDL_Surface *surf = SDL_CreateSurface(64, 32, SDL_PIXELFORMAT_RGBA32);
+    ok = surf && SDL_ClearSurface(surf, 0.2f, 0.6f, 0.9f, 1.0f) &&
+         SDL_SavePNG(surf, png_path);
+    SDL_DestroySurface(surf);
+  }
+  /* 1. Ilk 32x32 dilimleme: 2 kare uretilir ve UV normalize olur. */
+  ok = ok && studio_atlas_slice_png(s, "assets/sheet.png", 32, 32, 0, 0, err,
+                                    sizeof(err));
+  ok = ok && s->atlas_count == 1 && !s->atlases[0].broken &&
+       s->atlases[0].frame_count == 2 &&
+       fabsf(s->atlases[0].frames[1].uv_min.x - 0.5f) < 1e-4f &&
+       fabsf(s->atlases[0].frames[1].uv_max.x - 1.0f) < 1e-4f;
+  /* 2. Ilk kare kimligini ozel ada tasi, margin/spacing ile yeniden dilimle:
+   *    kimlik indekse gore korunmali. */
+  if (ok) {
+    FILE *fp = fopen(atlas_path, "wb");
+    ok = fp &&
+         fputs("{\n  \"format\": \"mathot-atlas-v1\",\n"
+               "  \"image\": \"sheet.png\",\n"
+               "  \"cell_w\": 32, \"cell_h\": 32,\n"
+               "  \"margin\": 0, \"spacing\": 0,\n"
+               "  \"frames\": [\n"
+               "    {\"id\": \"hero_idle\", \"x\": 0, \"y\": 0, \"w\": 32, "
+               "\"h\": 32},\n"
+               "    {\"id\": \"hero_run\", \"x\": 32, \"y\": 0, \"w\": 32, "
+               "\"h\": 32}\n"
+               "  ]\n}\n",
+               fp) >= 0 &&
+         fclose(fp) == 0;
+  }
+  ok = ok && studio_atlas_slice_png(s, "assets/sheet.png", 12, 12, 2, 2, err,
+                                    sizeof(err));
+  ok = ok && s->atlases[0].frame_count == 8 &&
+       SDL_strcmp(s->atlases[0].frames[0].id, "hero_idle") == 0 &&
+       SDL_strcmp(s->atlases[0].frames[1].id, "hero_run") == 0 &&
+       SDL_strcmp(s->atlases[0].frames[2].id, "frame_2") == 0;
+  /* 3. Gecersiz dilimleme reddedilmeli ve onceki JSON bayt-bayt korunmali. */
+  size_t len_before = 0, len_after = 0;
+  void *before = SDL_LoadFile(atlas_path, &len_before);
+  ok = ok && before != NULL &&
+       !studio_atlas_slice_png(s, "assets/sheet.png", 0, 12, 0, 0, err,
+                               sizeof(err)) &&
+       !studio_atlas_slice_png(s, "assets/sheet.png", 12, 12, 999, 0, err,
+                               sizeof(err));
+  void *after = SDL_LoadFile(atlas_path, &len_after);
+  ok = ok && after != NULL && len_before == len_after &&
+       SDL_memcmp(before, after, len_before) == 0;
+  SDL_free(before);
+  SDL_free(after);
+  (void)SDL_RemovePath(atlas_path);
+  (void)SDL_RemovePath(png_path);
+  (void)SDL_RemovePath(adir);
+  (void)SDL_RemovePath(pdir);
+  studio_atlases_clear(s);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_ATLAS_SLICE_76_OK frames=8 ids_preserved=1 bad_kept=1 uv=1");
+  return ok;
+}
+
+static bool check_particles_camera_d14(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+
+  /* 1. Parcacik canli onizleme adimi, parametre degisikligi ve .particles
+   * kaydi. */
+  StudioParticleEmitter em = studio_particle_preset(STUDIO_PARTICLE_FIRE);
+  em.looping = true;
+  em.enabled = true;
+  em.rate = 30.0f;
+  em.gravity = (MtVec2){0.0f, -4.0f};
+  em.size_start = 0.35f;
+  const int ei = studio_particles_add_emitter(&s->particle_bank, em);
+  ok = ok && ei == 0;
+  s->particle_edit_preview = true;
+  for (int f = 0; ok && f < 10; ++f)
+    studio_particles_step(&s->particle_bank, 0.05f);
+  ok = ok && s->particle_bank.active_count > 0;
+  const char *tmp_scene = "/tmp/mathot_d14_test.mtscene";
+  char p_file[256];
+  SDL_snprintf(p_file, sizeof(p_file), "%s.particles", tmp_scene);
+  StudioParticleBank reloaded;
+  studio_particles_init(&reloaded, 256);
+  ok = ok && studio_particles_save(&s->particle_bank, tmp_scene) &&
+       studio_particles_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.emitter_count == 1 &&
+       fabsf(reloaded.emitters[0].rate - 30.0f) < 1e-3f &&
+       fabsf(reloaded.emitters[0].gravity.y - (-4.0f)) < 1e-3f &&
+       fabsf(reloaded.emitters[0].size_start - 0.35f) < 1e-3f;
+  studio_particles_free(&reloaded);
+  (void)SDL_RemovePath(p_file);
+
+  /* 2. #77 Iki en-boy orani (16:9 ve 4:3) takip + olu bolge + paralaks. */
+  studio_camera2d_init(&s->camera2d);
+  s->camera2d.deadzone = (MtVec2){1.0f, 0.75f};
+  s->camera2d.damping = 0.0f;
+  StudioParallaxLayer p0 = {
+      .scroll_x = 0.25f, .scroll_y = 0.1f, .repeat_x = true};
+  StudioParallaxLayer p1 = {
+      .scroll_x = 0.50f, .scroll_y = 0.2f, .repeat_x = true};
+  ok = ok && studio_camera2d_add_parallax(&s->camera2d, p0) == 0 &&
+       studio_camera2d_add_parallax(&s->camera2d, p1) == 1;
+  const MtVec2 target = {6.0f, 3.0f};
+  studio_camera2d_step(&s->camera2d, target, true, 0.016f);
+  const float zoom = 40.0f;
+  const float half_w_16_9 = (960.0f * 0.5f) / zoom;
+  const float half_h_16_9 = (540.0f * 0.5f) / zoom;
+  const float half_w_4_3 = (800.0f * 0.5f) / zoom;
+  const float half_h_4_3 = (600.0f * 0.5f) / zoom;
+  const float dx = fabsf(target.x - s->camera2d.pos.x);
+  const float dy = fabsf(target.y - s->camera2d.pos.y);
+  const MtVec2 o0 = studio_camera2d_parallax_offset(&s->camera2d, 0);
+  const MtVec2 o1 = studio_camera2d_parallax_offset(&s->camera2d, 1);
+  ok = ok && dx < half_w_16_9 && dy < half_h_16_9 && dx < half_w_4_3 &&
+       dy < half_h_4_3 && fabsf(o1.x - o0.x * 2.0f) < 1e-4f;
+
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_PARTICLES_CAMERA_D14_OK preview=1 saved=1 aspects=16:9+4:3 "
+         "parallax=2x");
+  return ok;
+}
+
+static bool check_tilemap_studio_d21(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  const int hw = MT_EDITOR_TILE_COLS / 2;
+  const int hh = MT_EDITOR_TILE_ROWS / 2;
+  /* 1. Tas (1), cim (2), su (5) boya ve otomatik carpisma uret. */
+  const int idx_stone = hh * MT_EDITOR_TILE_COLS + hw;
+  const int idx_grass = hh * MT_EDITOR_TILE_COLS + (hw + 1);
+  const int idx_water = hh * MT_EDITOR_TILE_COLS + (hw + 2);
+  s->tiles.fg[idx_stone] = 1;
+  s->tiles.fg[idx_grass] = 2;
+  s->tiles.fg[idx_water] = 5;
+  ok = ok && editor_tile_auto_collision(s) && s->tiles.col[idx_stone] == 1 &&
+       s->tiles.col[idx_grass] == 1 && s->tiles.col[idx_water] == 0 &&
+       s->app.tiles[idx_stone] == 2 && s->app.tiles[idx_water] == 1;
+  /* Tekrar cagri no-op olmali. */
+  ok = ok && !editor_tile_auto_collision(s);
+  /* 2. A* yol bulma uretilen engeli dolasmali. */
+  uint8_t blocked[MT_EDITOR_TILE_CELLS];
+  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
+    blocked[i] = s->tiles.col[i] ? 1U : 0U;
+  StudioGridCell path[64];
+  const int plen = studio_nav2d_find_path(
+      blocked, MT_EDITOR_TILE_COLS, MT_EDITOR_TILE_ROWS,
+      (StudioGridCell){hw - 1, hh}, (StudioGridCell){hw + 2, hh}, path, 64);
+  ok = ok && plen > 4;
+  /* 3. Buyuk 256x256 haritada gorunur chunk kirpma calismali. */
+  const StudioChunkRange big_cr = studio_tilemap_visible_chunks(
+      256, 256, 8, 1.0f, (MtRect){40.0f, 40.0f, 16.0f, 12.0f});
+  ok = ok && big_cr.visible_chunks > 0 && big_cr.visible_chunks <= 12;
+  /* 4. Tek adim Undo tum otomatik carpisma degisikligini geri almali. */
+  s->app.tool = MT_ETOOL_TILE_PAINT;
+  editor_command(s, MT_ECMD_UNDO);
+  ok = ok && s->tiles.col[idx_stone] == 0 && s->tiles.col[idx_grass] == 0;
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_TILEMAP_D21_OK auto_col=1 water_pass=1 nav_detour=1 "
+         "chunk_cull=1 undo=1");
+  return ok;
+}
+
+static bool check_physics_ccd_controllers_d22(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  const uint64_t step_ns = 16666667ULL;
+
+  /* 1. CCD: ince statik duvar (0.2 kalinlik) ve kati karo tunellemesi yok. */
+  s->app.playing = true;
+  s->app.preview.runtime.nodes =
+      calloc(3, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 3;
+    s->app.preview.runtime.nodes[0].id = 1;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){-1.5f, 0.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){0.5f, 0.5f};
+    s->app.preview.runtime.nodes[1].id = 2;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){0.0f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){0.2f, 4.0f};
+    s->app.preview.runtime.nodes[2].id = 3;
+    s->app.preview.runtime.nodes[2].transform.translation =
+        (MtVec2){-2.0f, 2.5f};
+    s->app.preview.runtime.nodes[2].transform.scale = (MtVec2){0.5f, 0.5f};
+
+    StudioCollider *cb = studio_physics_bank_get_or_add(&s->physics_bank, 1,
+                                                        (MtVec2){0.5f, 0.5f});
+    StudioCollider *cw = studio_physics_bank_get_or_add(&s->physics_bank, 2,
+                                                        (MtVec2){0.2f, 4.0f});
+    StudioCollider *ct = studio_physics_bank_get_or_add(&s->physics_bank, 3,
+                                                        (MtVec2){0.5f, 0.5f});
+    ok = ok && cb && cw && ct;
+    if (ok) {
+      cb->body_type = STUDIO_BODY_DYNAMIC;
+      cb->gravity_scale = 0.0f;
+      cb->restitution = 0.0f;
+      cb->ccd = true;
+      cw->body_type = STUDIO_BODY_STATIC;
+      cw->size = (MtVec2){0.2f, 4.0f};
+      ct->body_type = STUDIO_BODY_DYNAMIC;
+      ct->gravity_scale = 0.0f;
+      ct->restitution = 0.0f;
+      ct->ccd = true;
+
+      /* Dunya (0..1, 2..3) hucresini kati karo (2) yap (ROWS=10 -> y:-5..5). */
+      const int col_x = MT_EDITOR_TILE_COLS / 2;
+      const int row_y = MT_EDITOR_TILE_ROWS / 2 + 2;
+      s->app.tiles[row_y * MT_EDITOR_TILE_COLS + col_x] = 2;
+
+      studio_physics_runtime_start(s);
+      s->physics_runtime[0].velocity = (MtVec2){60.0f, 0.0f};
+      s->physics_runtime[2].velocity = (MtVec2){60.0f, 0.0f};
+      bool wall_hit = false;
+      bool tile_hit = false;
+      for (int t = 0; t < 10; ++t) {
+        studio_physics_runtime_step(s, step_ns);
+        if (s->physics_runtime[0].hit_last_step)
+          wall_hit = true;
+        if (s->physics_runtime[2].hit_last_step)
+          tile_hit = true;
+      }
+      const float wall_x =
+          s->app.preview.runtime.nodes[0].transform.translation.x;
+      const float tile_x =
+          s->app.preview.runtime.nodes[2].transform.translation.x;
+      ok = ok && wall_x <= -0.34f && tile_x <= -0.24f && wall_hit && tile_hit;
+    }
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  studio_physics_bank_clear(&s->physics_bank);
+  SDL_memset(s->app.tiles, 0, sizeof(s->app.tiles));
+
+  /* 2. Platformer: yatay hareket + inis + 0.06s coyote ziplama. */
+  studio_input_map_defaults(&s->input_map);
+  s->app.preview.runtime.nodes =
+      calloc(2, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 2;
+    s->app.preview.runtime.nodes[0].id = 10;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){0.0f, 1.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.preview.runtime.nodes[1].id = 11;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){0.0f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){2.0f, 1.0f};
+    StudioCollider *cp = studio_physics_bank_get_or_add(&s->physics_bank, 10,
+                                                        (MtVec2){1.0f, 1.0f});
+    StudioCollider *cf = studio_physics_bank_get_or_add(&s->physics_bank, 11,
+                                                        (MtVec2){2.0f, 1.0f});
+    cp->body_type = STUDIO_BODY_DYNAMIC;
+    cp->char_mode = STUDIO_CHAR_PLATFORMER;
+    cp->move_speed = 5.5f;
+    cp->ccd = true;
+    cf->body_type = STUDIO_BODY_STATIC;
+    cf->size = (MtVec2){2.0f, 1.0f};
+    studio_physics_runtime_start(s);
+    for (int t = 0; t < 15; ++t) {
+      studio_input_map_begin_frame(&s->input_map);
+      studio_physics_runtime_step(s, step_ns);
+    }
+    const bool landed = s->physics_runtime[0].grounded;
+    /* Zeminden cikart ve 0.06s (4 tick) sonra coyote icinde zipla. */
+    s->app.preview.runtime.nodes[0].transform.translation.x = 3.0f;
+    for (int t = 0; t < 3; ++t) {
+      studio_input_map_begin_frame(&s->input_map);
+      studio_physics_runtime_step(s, step_ns);
+    }
+    studio_input_map_begin_frame(&s->input_map);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_SPACE, true);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_D, true);
+    studio_physics_runtime_step(s, step_ns);
+    const bool coyote_jumped = s->physics_runtime[0].velocity.y > 6.0f &&
+                               s->physics_runtime[0].velocity.x > 5.0f;
+    ok = ok && landed && coyote_jumped;
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  studio_physics_bank_clear(&s->physics_bank);
+
+  /* 3. Top-Down: yercekimsiz normalize capraz hareket ve duvar kaymasi. */
+  studio_input_map_defaults(&s->input_map);
+  s->app.preview.runtime.nodes =
+      calloc(2, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 2;
+    s->app.preview.runtime.nodes[0].id = 20;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){-2.0f, 0.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.preview.runtime.nodes[1].id = 21;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){-1.1f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){0.4f, 6.0f};
+    StudioCollider *ctd = studio_physics_bank_get_or_add(&s->physics_bank, 20,
+                                                         (MtVec2){1.0f, 1.0f});
+    StudioCollider *cw = studio_physics_bank_get_or_add(&s->physics_bank, 21,
+                                                        (MtVec2){0.4f, 6.0f});
+    ctd->body_type = STUDIO_BODY_DYNAMIC;
+    ctd->char_mode = STUDIO_CHAR_TOPDOWN;
+    ctd->gravity_scale = 0.0f;
+    ctd->move_speed = 5.5f;
+    ctd->friction = 0.6f;
+    ctd->ccd = true;
+    cw->body_type = STUDIO_BODY_STATIC;
+    cw->size = (MtVec2){0.4f, 6.0f};
+    studio_physics_runtime_start(s);
+    studio_input_map_begin_frame(&s->input_map);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_D, true);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_W, true);
+    studio_physics_runtime_step(s, step_ns);
+    const float diag_y =
+        s->app.preview.runtime.nodes[0].transform.translation.y;
+    const float slide_vy = s->physics_runtime[0].velocity.y;
+    const float expected_diag = 5.5f * 0.70710678f;
+    const bool slide_ok =
+        s->app.preview.runtime.nodes[0].transform.translation.x <= -1.79f &&
+        diag_y > 0.02f && fabsf(slide_vy - expected_diag) < 0.05f;
+    /* Tuslari birakinca surtunme hizi azaltmali. */
+    studio_input_map_begin_frame(&s->input_map);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_D, false);
+    studio_input_map_apply_key(&s->input_map, SDL_SCANCODE_W, false);
+    for (int t = 0; t < 10; ++t) {
+      studio_physics_runtime_step(s, step_ns);
+      studio_input_map_begin_frame(&s->input_map);
+    }
+    ok = ok && slide_ok && fabsf(s->physics_runtime[0].velocity.y) < 1.0f;
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  s->app.playing = false;
+
+  /* 4. .physics 17 alan gidis-donus + eski 14 alan geriye uyumluluk. */
+  const char *tmp_scene = "mathot_physics_d22_tmp.mtscene";
+  const char *tmp_phys = "mathot_physics_d22_tmp.mtscene.physics";
+  ok = ok && studio_physics_bank_save(&s->physics_bank, tmp_scene);
+  StudioPhysicsBank loaded = {0};
+  ok = ok && studio_physics_bank_load(&loaded, tmp_scene) == 1;
+  const StudioCollider *lc = studio_physics_bank_find_const(&loaded, 20);
+  ok = ok && lc && lc->char_mode == STUDIO_CHAR_TOPDOWN && lc->ccd &&
+       fabsf(lc->move_speed - 5.5f) < 1e-3f;
+  studio_physics_bank_free(&loaded);
+  FILE *leg = fopen(tmp_phys, "w");
+  if (leg) {
+    fputs("mathot-physics-v1\ncollider|99|1|1|0|0|0|1|1|0.5|1|0.2|0|1|65535\n",
+          leg);
+    fclose(leg);
+    StudioPhysicsBank leg_bank = {0};
+    ok = ok && studio_physics_bank_load(&leg_bank, tmp_scene) == 1;
+    const StudioCollider *lg = studio_physics_bank_find_const(&leg_bank, 99);
+    ok = ok && lg && lg->char_mode == STUDIO_CHAR_NONE && !lg->ccd &&
+         fabsf(lg->move_speed - 5.5f) < 1e-3f;
+    studio_physics_bank_free(&leg_bank);
+  } else {
+    ok = false;
+  }
+  remove(tmp_phys);
+
+  /* 5. Prefab phys= 16 alan gidis-donus + eski 13 alan geriye uyumluluk. */
+  const char *tmp_pf = "mathot_prefab_d22_tmp.mtprefab";
+  StudioPrefab pf = {
+      .scale = {1.0f, 1.0f},
+      .has_physics = true,
+      .physics =
+          {
+              .shape = STUDIO_COLLIDER_BOX,
+              .body_type = STUDIO_BODY_DYNAMIC,
+              .size = {1.0f, 1.0f},
+              .radius = 0.5f,
+              .gravity_scale = 1.0f,
+              .friction = 0.3f,
+              .restitution = 0.1f,
+              .layer = 1U,
+              .mask = 0xFFFFU,
+              .char_mode = STUDIO_CHAR_PLATFORMER,
+              .move_speed = 6.25f,
+              .ccd = true,
+          },
+  };
+  SDL_strlcpy(pf.name, "Runner", sizeof pf.name);
+  SDL_strlcpy(pf.asset, "sprites/box.png", sizeof pf.asset);
+  ok = ok && studio_prefab_save(&pf, tmp_pf);
+  StudioPrefab pf_in = {0};
+  ok = ok && studio_prefab_load(&pf_in, tmp_pf) && pf_in.has_physics &&
+       pf_in.physics.char_mode == STUDIO_CHAR_PLATFORMER && pf_in.physics.ccd &&
+       fabsf(pf_in.physics.move_speed - 6.25f) < 1e-3f;
+  FILE *pf_leg = fopen(tmp_pf, "w");
+  if (pf_leg) {
+    fputs("mathot-prefab-v1\nname=Leg\nasset=sprites/box.png\nscale=1 1\n"
+          "child=-\nphys=1 1 0 0 0 1 1 0.5 1 0.2 0 1 65535\n",
+          pf_leg);
+    fclose(pf_leg);
+    StudioPrefab pf_leg_in = {0};
+    ok = ok && studio_prefab_load(&pf_leg_in, tmp_pf) &&
+         pf_leg_in.has_physics &&
+         pf_leg_in.physics.char_mode == STUDIO_CHAR_NONE &&
+         !pf_leg_in.physics.ccd &&
+         fabsf(pf_leg_in.physics.move_speed - 5.5f) < 1e-3f;
+  } else {
+    ok = false;
+  }
+  remove(tmp_pf);
+
+  studio_physics_runtime_free(s);
+  studio_physics_bank_free(&s->physics_bank);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts("STUDIO_PHYSICS_D22_OK ccd_wall=1 ccd_tile=1 platf_coyote=1 "
+         "topdown_slide=1 legacy_io=1");
+  return ok;
+}
+
+static bool check_physics_debug_draw_d23(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s);
+  s->app.playing = true;
+  s->app.preview.runtime.nodes =
+      calloc(3, sizeof *s->app.preview.runtime.nodes);
+  ok = ok && s->app.preview.runtime.nodes != NULL;
+  if (ok) {
+    s->app.preview.runtime.count = s->app.preview.runtime.capacity = 3;
+    s->app.preview.runtime.nodes[0].id = 1;
+    s->app.preview.runtime.nodes[0].transform.translation =
+        (MtVec2){0.0f, 1.0f};
+    s->app.preview.runtime.nodes[0].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.preview.runtime.nodes[1].id = 2;
+    s->app.preview.runtime.nodes[1].transform.translation =
+        (MtVec2){0.0f, 0.0f};
+    s->app.preview.runtime.nodes[1].transform.scale = (MtVec2){4.0f, 1.0f};
+    s->app.preview.runtime.nodes[2].id = 3;
+    s->app.preview.runtime.nodes[2].transform.translation =
+        (MtVec2){0.0f, 1.0f};
+    s->app.preview.runtime.nodes[2].transform.scale = (MtVec2){2.0f, 2.0f};
+
+    StudioCollider *c_ball = studio_physics_bank_get_or_add(
+        &s->physics_bank, 1, (MtVec2){1.0f, 1.0f});
+    StudioCollider *c_floor = studio_physics_bank_get_or_add(
+        &s->physics_bank, 2, (MtVec2){4.0f, 1.0f});
+    StudioCollider *c_trig = studio_physics_bank_get_or_add(
+        &s->physics_bank, 3, (MtVec2){2.0f, 2.0f});
+    ok = ok && c_ball && c_floor && c_trig;
+    if (ok) {
+      c_ball->shape = STUDIO_COLLIDER_CIRCLE;
+      c_ball->body_type = STUDIO_BODY_DYNAMIC;
+      c_ball->radius = 0.5f;
+      c_ball->gravity_scale = 1.0f;
+      c_ball->restitution = 0.0f;
+      c_floor->body_type = STUDIO_BODY_STATIC;
+      c_floor->size = (MtVec2){4.0f, 1.0f};
+      c_trig->body_type = STUDIO_BODY_STATIC;
+      c_trig->is_trigger = true;
+      c_trig->size = (MtVec2){2.0f, 2.0f};
+
+      studio_physics_runtime_start(s);
+      bool saw_solid_floor = false;
+      bool saw_trigger = false;
+      for (int t = 0; t < 10; ++t) {
+        studio_physics_runtime_step(s, 16666667ULL);
+        for (int ci = 0; ci < s->debug_contact_count; ++ci) {
+          const StudioPhysicsContact *ct = &s->debug_contacts[ci];
+          if (!ct->is_trigger && ct->normal.y > 0.5f)
+            saw_solid_floor = true;
+          if (ct->is_trigger)
+            saw_trigger = true;
+        }
+      }
+      studio_physics_runtime_stop(s);
+      ok = ok && saw_solid_floor && saw_trigger && s->debug_contact_count == 0;
+    }
+  }
+  studio_physics_runtime_stop(s);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  s->app.playing = false;
+  studio_physics_runtime_free(s);
+  studio_physics_bank_free(&s->physics_bank);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  if (ok)
+    puts(
+        "STUDIO_PHYSICS_D23_OK solid_contact=1 trigger_contact=1 stop_clear=1");
+  return ok;
+}
+
+static bool setup_timeline_parity_studio(Studio *s) {
+  if (!studio_edit_init(s))
+    return false;
+  s->app.playing = true;
+  s->app.preview.mode = MT_PREVIEW_PLAYING;
+  s->app.preview.runtime.nodes =
+      calloc(1, sizeof *s->app.preview.runtime.nodes);
+  if (!s->app.preview.runtime.nodes)
+    return false;
+  s->app.preview.runtime.count = s->app.preview.runtime.capacity = 1;
+  s->app.preview.runtime.nodes[0].id = 1;
+  StudioNodeTimeline *nt =
+      studio_timeline_bank_get_or_add(&s->timeline_bank, 1);
+  if (!nt)
+    return false;
+  nt->duration_ms = 1000U;
+  nt->loop = true;
+  const bool k_ok =
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 0U, 0.0f,
+                                    STUDIO_EASE_LINEAR) >= 0 &&
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 1000U,
+                                    10.0f, STUDIO_EASE_LINEAR) >= 0 &&
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_ROT], 0U, 0.0f,
+                                    STUDIO_EASE_EASE_IN_OUT) >= 0 &&
+      studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_ROT], 1000U, 1.5f,
+                                    STUDIO_EASE_EASE_IN_OUT) >= 0;
+  const bool e_ok =
+      studio_anim_events_add(&s->anim_events, 250U, "Hit", "p1") &&
+      studio_anim_events_add(&s->anim_events, 750U, "Step", "");
+  const bool f_ok =
+      studio_fsm_get_or_add(&s->fsm_bank, 1U, "Idle") >= 0 &&
+      studio_fsm_add_transition(&s->fsm_bank, 1U, "Idle", "Hit", "Attack") &&
+      studio_fsm_add_transition(&s->fsm_bank, 1U, "Attack", "Step", "Run") &&
+      studio_fsm_add_transition(&s->fsm_bank, 1U, "Run", "Hit", "Attack");
+  if (!(k_ok && e_ok && f_ok))
+    return false;
+  studio_timeline_runtime_start(s);
+  return true;
+}
+
+static void free_timeline_parity_studio(Studio *s) {
+  studio_timeline_runtime_stop(s);
+  studio_timeline_runtime_free(s);
+  studio_timeline_bank_free(&s->timeline_bank);
+  studio_fsm_free(&s->fsm_bank);
+  mt_editor_scene_free(&s->app.preview.runtime);
+  s->app.playing = false;
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+}
+
+static bool check_timeline_events_parity_d31(void) {
+  Studio *fixed_s = calloc(1, sizeof *fixed_s);
+  Studio *paced_s = calloc(1, sizeof *paced_s);
+  if (!fixed_s || !paced_s) {
+    free(fixed_s);
+    free(paced_s);
+    return false;
+  }
+  bool ok = setup_timeline_parity_studio(fixed_s) &&
+            setup_timeline_parity_studio(paced_s);
+
+  /* 1. Kayit / geri yukleme + eski event'siz dosya geriye uyumlulugu. */
+  const char *tmp_scene = "mathot_timeline_d31_tmp.mtscene";
+  const char *tmp_tl = "mathot_timeline_d31_tmp.mtscene.timeline";
+  ok = ok && studio_timeline_save_full(&fixed_s->timeline_bank,
+                                       &fixed_s->anim_events, tmp_scene);
+  StudioTimelineBank loaded_tl = {0};
+  StudioAnimEventTrack loaded_ev = {0};
+  ok = ok &&
+       studio_timeline_load_full(&loaded_tl, &loaded_ev, tmp_scene) == 1 &&
+       loaded_tl.count == 1 && loaded_ev.count == 2 &&
+       loaded_ev.items[0].time_ms == 250U &&
+       SDL_strcmp(loaded_ev.items[0].event_name, "Hit") == 0 &&
+       SDL_strcmp(loaded_ev.items[0].payload, "p1") == 0 &&
+       loaded_ev.items[1].time_ms == 750U &&
+       SDL_strcmp(loaded_ev.items[1].event_name, "Step") == 0 &&
+       loaded_ev.items[1].payload[0] == '\0';
+  studio_timeline_bank_free(&loaded_tl);
+
+  FILE *leg = fopen(tmp_tl, "w");
+  if (leg) {
+    fputs("mathot-timeline-v1\nitems=1\nnode|1|1000|1\nkey|0|0|0.0|0\n", leg);
+    fclose(leg);
+    StudioTimelineBank leg_tl = {0};
+    StudioAnimEventTrack leg_ev = {.count = 5};
+    ok = ok && studio_timeline_load_full(&leg_tl, &leg_ev, tmp_scene) == 1 &&
+         leg_tl.count == 1 && leg_ev.count == 0;
+    studio_timeline_bank_free(&leg_tl);
+  } else {
+    ok = false;
+  }
+  remove(tmp_tl);
+
+  /* 2. Sabit 78 tick vs degisken kare sureleriyle 52 kare = birebir 78 tick. */
+  if (ok) {
+    bool saw_attack_1 = false;
+    bool saw_run = false;
+    bool saw_attack_2 = false;
+    for (int t = 0; t < 78; ++t) {
+      studio_timeline_runtime_step(fixed_s, STUDIO_TICK_NS);
+      const char *st = studio_fsm_state(&fixed_s->fsm_bank, 1U);
+      if (st && SDL_strcmp(st, "Attack") == 0 && !saw_run)
+        saw_attack_1 = true;
+      if (st && SDL_strcmp(st, "Run") == 0 && saw_attack_1)
+        saw_run = true;
+      if (st && SDL_strcmp(st, "Attack") == 0 && saw_run)
+        saw_attack_2 = true;
+    }
+    for (int f = 0; f < 52; ++f) {
+      ok = ok &&
+           studio_project_advance(paced_s, studio_test_frame_duration(f), 0, 0);
+    }
+    const MtEditorNode *fn = &fixed_s->app.preview.runtime.nodes[0];
+    const MtEditorNode *pn = &paced_s->app.preview.runtime.nodes[0];
+    const char *fs = studio_fsm_state(&fixed_s->fsm_bank, 1U);
+    const char *ps = studio_fsm_state(&paced_s->fsm_bank, 1U);
+    ok = ok && saw_attack_1 && saw_run && saw_attack_2 && fs && ps &&
+         SDL_strcmp(fs, "Attack") == 0 && SDL_strcmp(ps, "Attack") == 0 &&
+         fixed_s->tl_playhead_ms == paced_s->tl_playhead_ms &&
+         fabsf(fn->transform.translation.x - pn->transform.translation.x) <
+             1e-5f &&
+         fabsf(fn->transform.radians - pn->transform.radians) < 1e-5f;
+  }
+
+  free_timeline_parity_studio(fixed_s);
+  free_timeline_parity_studio(paced_s);
+
+  /* 3. t=0 tek tetikleme, shake+burst ayni kare ve bozuk .timeline reddi */
+  if (ok) {
+    static const char *const kBadFiles[] = {
+        "mathot-timeline-v1\nitems=1\nnode|1|1000|1\nkey|0|500|2.5|2extra\n",
+        "mathot-timeline-v1\nitems=2\nnode|1|1000|1\nnode|1|500|0\n",
+        "mathot-timeline-v1\nitems=1\nnode|1|1000|1\nkey|0|0|1.0|5\n",
+    };
+    for (size_t bi = 0; ok && bi < sizeof(kBadFiles) / sizeof(kBadFiles[0]);
+         ++bi) {
+      FILE *bf = fopen(tmp_tl, "w");
+      if (!bf) {
+        ok = false;
+        break;
+      }
+      fputs(kBadFiles[bi], bf);
+      fclose(bf);
+      StudioTimelineBank keep = {0};
+      StudioNodeTimeline *kn = studio_timeline_bank_get_or_add(&keep, 77U);
+      ok = kn != NULL &&
+           studio_timeline_load_full(&keep, NULL, tmp_scene) == -1 &&
+           keep.count == 1 && keep.items[0].node_id == 77U;
+      studio_timeline_bank_free(&keep);
+    }
+    remove(tmp_tl);
+  }
+  if (ok) {
+    Studio *fx_s = calloc(1, sizeof *fx_s);
+    if (!fx_s || !studio_edit_init(fx_s)) {
+      free(fx_s);
+      ok = false;
+    } else {
+      MtEditorNode hero = {.id = 10U,
+                           .visible = true,
+                           .name = "Hero",
+                           .transform = {.scale = {1.0f, 1.0f}}};
+      ok = mt_editor_scene_add(&fx_s->app.scene, hero) == MT_SUCCESS;
+      StudioNodeTimeline *nt =
+          studio_timeline_bank_get_or_add(&fx_s->timeline_bank, 10U);
+      StudioParticleEmitter em =
+          studio_particle_preset(STUDIO_PARTICLE_EXPLOSION);
+      em.node_id = 10U;
+      ok = ok && nt != NULL &&
+           studio_particles_add_emitter(&fx_s->particle_bank, em) == 0;
+      if (ok) {
+        nt->duration_ms = 500U;
+        nt->loop = false;
+        ok = studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 0U,
+                                           0.0f, STUDIO_EASE_LINEAR) >= 0 &&
+             studio_timeline_track_set_key(&nt->tracks[STUDIO_PROP_POS_X], 500U,
+                                           5.0f, STUDIO_EASE_LINEAR) >= 0 &&
+             studio_anim_events_add(&fx_s->anim_events, 0U, "Start", "") &&
+             studio_anim_events_add(&fx_s->anim_events, 100U, "Boom",
+                                    "shake=0.80,burst=0:10") &&
+             studio_anim_events_add(&fx_s->anim_events, 100U, "Boom",
+                                    "shake=0.80,burst=0:10") &&
+             studio_runtime_start_play(fx_s);
+      }
+      for (int f = 1; ok && f <= 10; ++f) {
+        ok = studio_project_advance(fx_s, STUDIO_TICK_NS, 0, 0);
+        if (f == 1) {
+          ok = ok && fx_s->anim_events_fired_total == 1U;
+        } else if (f == 5) {
+          ok = ok && fx_s->anim_events_fired_total == 1U &&
+               fx_s->cam_shake_start_frame == 0U &&
+               fx_s->particle_burst_start_frame == 0U &&
+               fx_s->particle_bank.active_count == 0;
+        } else if (f == 6) {
+          ok = ok && fx_s->anim_events_fired_total == 2U &&
+               fx_s->cam_shake_start_frame == 6U &&
+               fx_s->particle_burst_start_frame == 6U &&
+               fx_s->particle_bank.active_count == 10 &&
+               hypotf(fx_s->camera2d.shake_offset.x,
+                      fx_s->camera2d.shake_offset.y) > 0.0f;
+        }
+      }
+      studio_timeline_runtime_stop(fx_s);
+      studio_timeline_runtime_free(fx_s);
+      studio_timeline_bank_free(&fx_s->timeline_bank);
+      studio_particles_free(&fx_s->particle_bank);
+      studio_edit_free(fx_s);
+      studio_runtime_shutdown(fx_s);
+      SDL_free(fx_s->tree_workspace);
+      SDL_free(fx_s->multi_sel);
+      SDL_free(fx_s->tree_collapsed);
+      SDL_free(fx_s->locked_ids);
+      free(fx_s);
+    }
+  }
+  if (ok)
+    puts("STUDIO_TIMELINE_D31_OK save_reload=1 legacy_ok=1 ms_parity=1 "
+         "events_wrap=1");
+  return ok;
+}
+
+static bool check_audio_mixer_studio_d32(void) {
+  StudioAudioMixer mx;
+  studio_audio_mixer_init(&mx);
+  mx.buses[STUDIO_BUS_MASTER].volume = 1.0f;
+  mx.buses[STUDIO_BUS_MUSIC].volume = 0.8f;
+  mx.buses[STUDIO_BUS_SFX].volume = 0.9f;
+  mx.buses[STUDIO_BUS_UI].volume = 0.7f;
+  mx.duck_music = true;
+
+  bool ok =
+      fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) - 0.8f) < 1e-4f;
+  /* 1. SFX aktivitesi muzigi 0.35x kismali, zamanla eski seviyesine donmeli. */
+  mx.bus_activity[STUDIO_BUS_SFX] = 0.8f;
+  ok = ok && fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) -
+                   0.8f * 0.35f) < 1e-4f;
+  studio_audio_mixer_step(&mx, 0.5f);
+  ok = ok && mx.bus_activity[STUDIO_BUS_SFX] < 0.01f &&
+       fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_MUSIC) - 0.8f) < 1e-4f;
+
+  /* 2. Solo/Mute + Music loop ve UI cue baglama. */
+  mx.buses[STUDIO_BUS_UI].solo = true;
+  ok = ok && studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_SFX) == 0.0f &&
+       fabsf(studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_UI) - 0.7f) < 1e-4f;
+  mx.buses[STUDIO_BUS_UI].solo = false;
+  mx.buses[STUDIO_BUS_MASTER].muted = true;
+  ok = ok && studio_audio_mixer_bus_gain(&mx, STUDIO_BUS_UI) == 0.0f;
+  mx.buses[STUDIO_BUS_MASTER].muted = false;
+
+  StudioAudioCue mc = {.bus = STUDIO_BUS_MUSIC,
+                       .volume = 0.85f,
+                       .pitch = 1.0f,
+                       .spatial_radius = 0.0f,
+                       .loop = true};
+  SDL_strlcpy(mc.event_name, "Music", sizeof mc.event_name);
+  SDL_strlcpy(mc.asset_path, "audio/bgm.wav", sizeof mc.asset_path);
+  StudioAudioCue uc = {.bus = STUDIO_BUS_UI,
+                       .volume = 0.6f,
+                       .pitch = 1.2f,
+                       .spatial_radius = 0.0f,
+                       .loop = false};
+  SDL_strlcpy(uc.event_name, "Click", sizeof uc.event_name);
+  SDL_strlcpy(uc.asset_path, "audio/click.wav", sizeof uc.asset_path);
+  ok = ok && studio_audio_mixer_set_cue(&mx, mc) >= 0 &&
+       studio_audio_mixer_set_cue(&mx, uc) >= 0;
+
+  /* 3. .audio gidis-donus + duck= icermeyen eski v1 dosya uyumlulugu. */
+  const char *tmp_scene = "mathot_audio_d32_tmp.mtscene";
+  const char *tmp_aud = "mathot_audio_d32_tmp.mtscene.audio";
+  ok = ok && studio_audio_mixer_save(&mx, tmp_scene);
+  StudioAudioMixer loaded;
+  studio_audio_mixer_init(&loaded);
+  ok = ok && studio_audio_mixer_load(&loaded, tmp_scene) == 1 &&
+       loaded.duck_music && loaded.cue_count == 2;
+  const int mci = studio_audio_mixer_find_cue(&loaded, "Music");
+  const int uci = studio_audio_mixer_find_cue(&loaded, "Click");
+  ok = ok && mci >= 0 && loaded.cues[mci].loop &&
+       loaded.cues[mci].bus == STUDIO_BUS_MUSIC && uci >= 0 &&
+       !loaded.cues[uci].loop && loaded.cues[uci].bus == STUDIO_BUS_UI &&
+       fabsf(loaded.cues[uci].pitch - 1.2f) < 1e-3f;
+  studio_audio_mixer_free(&loaded);
+
+  FILE *leg = fopen(tmp_aud, "w");
+  if (leg) {
+    fputs("mathot-audio-v1\nbus=0 1.000 0 0\nbus=1 0.750 0 0\n", leg);
+    fclose(leg);
+    StudioAudioMixer leg_mx;
+    studio_audio_mixer_init(&leg_mx);
+    ok = ok && studio_audio_mixer_load(&leg_mx, tmp_scene) == 1 &&
+         !leg_mx.duck_music;
+    studio_audio_mixer_free(&leg_mx);
+  } else {
+    ok = false;
+  }
+  remove(tmp_aud);
+
+  /* 4. Aygitsiz karisim istatistigi, solo ve siki .audio ayristirma reddi. */
+  const float src_tone[8] = {0.5f,  0.5f,  -0.5f,  -0.5f,
+                             0.25f, 0.25f, -0.25f, -0.25f};
+  float mix_a[8] = {0};
+  float mix_b[8] = {0};
+  float mix_left[8] = {0};
+  float mix_right[8] = {0};
+  const StudioStereoGain g_sfx = {0.6f, 0.6f};
+  studio_audio_mix_add_stereo(mix_a, src_tone, 4, g_sfx);
+  studio_audio_mix_add_stereo(mix_b, src_tone, 4, g_sfx);
+  StudioAudioMixStats st_a = {0}, st_b = {0}, st_l = {0}, st_r = {0};
+  studio_audio_mix_stats(mix_a, 4, &st_a);
+  studio_audio_mix_stats(mix_b, 4, &st_b);
+  studio_audio_mix_add_stereo(mix_left, src_tone, 4,
+                              (StudioStereoGain){0.8f, 0.2f});
+  studio_audio_mix_add_stereo(mix_right, src_tone, 4,
+                              (StudioStereoGain){0.2f, 0.8f});
+  studio_audio_mix_stats(mix_left, 4, &st_l);
+  studio_audio_mix_stats(mix_right, 4, &st_r);
+  ok = ok && st_a.sample_hash == st_b.sample_hash &&
+       fabsf(st_a.balance) < 1e-5f && st_l.balance < -0.5f &&
+       st_r.balance > 0.5f;
+
+  static const char *const kBadAudio[] = {
+      "mathot-audio-v1\nduck=1junk\n",
+      "mathot-audio-v1\nbus=1 1.500 0 0\n",
+      "mathot-audio-v1\nbus=2 0.500 2 0\n",
+      "mathot-audio-v1\ncue=Hit|assets/a.wav|2|0.8|1.0|10.0|0junk\n",
+  };
+  for (size_t i = 0; i < SDL_arraysize(kBadAudio); ++i) {
+    FILE *bf = fopen(tmp_aud, "wb");
+    if (!bf) {
+      ok = false;
+      break;
+    }
+    fputs(kBadAudio[i], bf);
+    fclose(bf);
+    StudioAudioMixer bad_mx;
+    studio_audio_mixer_init(&bad_mx);
+    bad_mx.buses[STUDIO_BUS_SFX].volume = 0.42f;
+    ok = ok && studio_audio_mixer_load(&bad_mx, tmp_scene) == -1 &&
+         fabsf(bad_mx.buses[STUDIO_BUS_SFX].volume - 0.42f) < 1e-4f;
+    studio_audio_mixer_free(&bad_mx);
+    remove(tmp_aud);
+  }
+
+  studio_audio_mixer_free(&mx);
+  if (ok)
+    puts("STUDIO_AUDIO_D32_OK buses=4 duck=1 loop_cue=1 legacy_io=1");
+  return ok;
+}
+
+
+bool studio_foundation_test_systems(void) {
+  return check_live_systems_integration() && check_undo_and_play_restore() &&
+         check_c23_sdk_live_compile_reload() && check_pak_unpack_and_security() &&
+         check_collect_rule_sim() && check_atlas_slicer_76() &&
+         check_particles_camera_d14() && check_tilemap_studio_d21() &&
+         check_physics_ccd_controllers_d22() && check_physics_debug_draw_d23() &&
+         check_timeline_events_parity_d31() && check_audio_mixer_studio_d32();
+}

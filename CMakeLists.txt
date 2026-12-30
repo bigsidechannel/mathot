@@ -195,7 +195,8 @@ if(MATHOT_GRAPHICS)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_library(mathot_studio_runtime OBJECT
       apps/studio/theme.c apps/studio/draw.c apps/studio/world.c
-      apps/studio/library.c apps/studio/atlas.c apps/studio/sim.c
+      apps/studio/library.c apps/studio/atlas.c apps/studio/sim.c apps/studio/sim_anim.c
+      apps/studio/sim_timeline.c apps/studio/sim_lighting.c
       apps/studio/frame_metrics.c apps/studio/input_actions.c
       apps/studio/gamepad.c
       apps/studio/game_ui.c apps/studio/audio_mixer.c
@@ -211,13 +212,14 @@ if(MATHOT_GRAPHICS)
     target_link_libraries(mathot_studio_runtime PRIVATE mathot::mathot SDL3::SDL3)
     add_executable(mathot_editor_app apps/studio/editor.c
       apps/studio/edit_storage.c tests/studio/foundation_test.c
-      apps/studio/workspace.c apps/studio/commands.c
-      apps/studio/input_events.c tests/studio/shell_test.c
+      tests/studio/foundation_systems_test.c tests/studio/foundation_pipeline_test.c
+      apps/studio/workspace.c apps/studio/commands.c apps/studio/commands_selection.c
+      apps/studio/input_events.c apps/studio/input_activate.c tests/studio/shell_test.c
       apps/studio/panels.c apps/studio/hierarchy_panel.c
-      apps/studio/inspector_panel.c apps/studio/drawer.c
+      apps/studio/inspector_panel.c apps/studio/drawer.c apps/studio/drawer_tabs.c
       apps/studio/widgets.c apps/studio/selection.c
       apps/studio/layout.c apps/studio/package.c apps/studio/persistence.c
-      apps/studio/gizmo.c tests/studio/gizmo_test.c
+      apps/studio/gizmo.c apps/studio/gizmo_draw.c tests/studio/gizmo_test.c
       tests/studio/zorder_align_test.c
       tests/studio/theme_test.c tests/studio/ergonomy_test.c
       tests/studio/delivery_test.c apps/studio/view.c apps/studio/outliner.c
