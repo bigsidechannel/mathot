@@ -3,7 +3,7 @@
 #include <mathot/mathot.h>
 #include <stdio.h>
 
-static bool contains_id(const uint32_t *ids, size_t count, uint32_t id) {
+static bool contains_id(uint32_t id, const uint32_t *ids, size_t count) {
   for (size_t i = 0U; i < count; ++i) {
     if (ids[i] == id) {
       return true;
@@ -54,7 +54,7 @@ int main(void) {
     fputs("spatial2: sorgu sayisi hatali\n", stderr);
     return 6;
   }
-  if (!contains_id(ids, count, 101U) || !contains_id(ids, count, 102U)) {
+  if (!contains_id(101U, ids, count) || !contains_id(102U, ids, count)) {
     fputs("spatial2: beklenen kimlikler bulunamadi\n", stderr);
     return 7;
   }
@@ -103,8 +103,8 @@ int main(void) {
       .max_ids = 8U,
   };
   if (mt_spatial2_query(&grid, huge_q, &count) != MT_SUCCESS || count != 3U ||
-      !contains_id(ids, count, 101U) || !contains_id(ids, count, 102U) ||
-      !contains_id(ids, count, 103U)) {
+      !contains_id(101U, ids, count) || !contains_id(102U, ids, count) ||
+      !contains_id(103U, ids, count)) {
     fputs("spatial2: genis sorgu yedeklemesi basarisiz\n", stderr);
     return 13;
   }
