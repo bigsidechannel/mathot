@@ -1,11 +1,59 @@
+#include <limits.h>
 #include <mathot/script_vm.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+static bool safe_add_i64(int64_t a, int64_t b, int64_t *out) {
+  if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b))
+    return false;
+  *out = a + b;
+  return true;
+}
+
+static bool safe_sub_i64(int64_t a, int64_t b, int64_t *out) {
+  if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b))
+    return false;
+  *out = a - b;
+  return true;
+}
+
+static bool safe_mul_i64(int64_t a, int64_t b, int64_t *out) {
+  if (a == 0 || b == 0) {
+    *out = 0;
+    return true;
+  }
+  if (a == -1 && b == INT64_MIN)
+    return false;
+  if (b == -1 && a == INT64_MIN)
+    return false;
+  if (a > 0) {
+    if (b > 0) {
+      if (a > INT64_MAX / b)
+        return false;
+    } else if (b < INT64_MIN / a) {
+      return false;
+    }
+  } else {
+    if (b > 0) {
+      if (a < INT64_MIN / b)
+        return false;
+    } else if (a < INT64_MAX / b) {
+      return false;
+    }
+  }
+  *out = a * b;
+  return true;
+}
 
 MtResult mt_vm_run_ctx(MtVmProgram program, const MtVmContext *ctx,
                        MtVmResult *out) {
   if (program.code == NULL || program.length == 0 || program.max_steps == 0 ||
       out == NULL) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  if (ctx && ((ctx->host_count > 0 && ctx->hosts == NULL) ||
+              ctx->host_count > MT_SCRIPT_MAX_HOSTS ||
+              (ctx->initial_var_count > 0 && ctx->initial_vars == NULL))) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
 
@@ -56,7 +104,7 @@ MtResult mt_vm_run_ctx(MtVmProgram program, const MtVmContext *ctx,
       stack[sp - 1] = stack[sp - 1] == 0 ? 1 : 0;
       break;
     case MT_VM_NEG:
-      if (sp < 1)
+      if (sp < 1 || stack[sp - 1] == INT64_MIN)
         return MT_ERROR_INVALID_ARGUMENT;
       stack[sp - 1] = -stack[sp - 1];
       break;
@@ -78,18 +126,21 @@ MtResult mt_vm_run_ctx(MtVmProgram program, const MtVmContext *ctx,
       const int64_t b = stack[--sp];
       const int64_t a = stack[--sp];
       int64_t val = 0;
-      if (ins.op == MT_VM_ADD)
-        val = a + b;
-      else if (ins.op == MT_VM_SUB)
-        val = a - b;
-      else if (ins.op == MT_VM_MUL)
-        val = a * b;
-      else if (ins.op == MT_VM_DIV) {
-        if (b == 0)
+      if (ins.op == MT_VM_ADD) {
+        if (!safe_add_i64(a, b, &val))
+          return MT_ERROR_INVALID_ARGUMENT;
+      } else if (ins.op == MT_VM_SUB) {
+        if (!safe_sub_i64(a, b, &val))
+          return MT_ERROR_INVALID_ARGUMENT;
+      } else if (ins.op == MT_VM_MUL) {
+        if (!safe_mul_i64(a, b, &val))
+          return MT_ERROR_INVALID_ARGUMENT;
+      } else if (ins.op == MT_VM_DIV) {
+        if (b == 0 || (a == INT64_MIN && b == -1))
           return MT_ERROR_INVALID_ARGUMENT;
         val = a / b;
       } else if (ins.op == MT_VM_MOD) {
-        if (b == 0)
+        if (b == 0 || (a == INT64_MIN && b == -1))
           return MT_ERROR_INVALID_ARGUMENT;
         val = a % b;
       } else if (ins.op == MT_VM_LT)

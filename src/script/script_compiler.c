@@ -1,7 +1,10 @@
 #include <ctype.h>
+#include <limits.h>
 #include <mathot/script_vm.h>
 #include <stdlib.h>
 #include <string.h>
+
+enum { MT_SCRIPT_MAX_DEPTH = 64 };
 
 typedef enum {
   TOK_EOF = 0,
@@ -49,6 +52,7 @@ typedef struct {
   MtScriptBytecode *bc;
   const MtVmHostBinding *hosts;
   size_t host_count;
+  size_t depth;
   bool error;
 } Parser;
 
@@ -75,7 +79,13 @@ static void next_tok(Parser *p) {
   if (isdigit((unsigned char)c)) {
     int64_t val = 0;
     while (isdigit((unsigned char)p->src[p->pos])) {
-      val = val * 10 + (p->src[p->pos++] - '0');
+      const int64_t digit = (int64_t)(p->src[p->pos++] - '0');
+      if (val > (INT64_MAX - digit) / 10) {
+        p->error = true;
+        p->cur = (Token){.kind = TOK_INVALID};
+        return;
+      }
+      val = val * 10 + digit;
     }
     p->cur = (Token){.kind = TOK_NUM, .num = val};
     return;
@@ -84,8 +94,12 @@ static void next_tok(Parser *p) {
     Token t = {.kind = TOK_IDENT};
     size_t n = 0;
     while (isalnum((unsigned char)p->src[p->pos]) || p->src[p->pos] == '_') {
-      if (n + 1 < sizeof(t.text))
-        t.text[n++] = p->src[p->pos];
+      if (n + 1 >= sizeof(t.text)) {
+        p->error = true;
+        p->cur = (Token){.kind = TOK_INVALID};
+        return;
+      }
+      t.text[n++] = p->src[p->pos];
       ++p->pos;
     }
     t.text[n] = '\0';
@@ -243,15 +257,21 @@ static void parse_stmt(Parser *p);
 static void parse_primary(Parser *p) {
   if (p->error)
     return;
+  if (p->depth >= MT_SCRIPT_MAX_DEPTH) {
+    p->error = true;
+    return;
+  }
   if (p->cur.kind == TOK_NUM) {
     emit(p, MT_VM_PUSH, p->cur.num);
     next_tok(p);
     return;
   }
   if (p->cur.kind == TOK_LPAREN) {
+    ++p->depth;
     next_tok(p);
     parse_expr(p);
     expect(p, TOK_RPAREN);
+    --p->depth;
     return;
   }
   if (p->cur.kind == TOK_IDENT) {
@@ -264,19 +284,30 @@ static void parse_primary(Parser *p) {
         p->error = true;
         return;
       }
+      ++p->depth;
       next_tok(p);
       size_t argc = 0;
       if (p->cur.kind != TOK_RPAREN) {
         for (;;) {
           parse_expr(p);
+          if (p->error) {
+            --p->depth;
+            return;
+          }
           ++argc;
+          if (argc > 16) {
+            p->error = true;
+            --p->depth;
+            return;
+          }
           if (p->cur.kind != TOK_COMMA)
             break;
           next_tok(p);
         }
       }
       expect(p, TOK_RPAREN);
-      if (argc != p->hosts[hi].arity) {
+      --p->depth;
+      if (p->error || argc != p->hosts[hi].arity) {
         p->error = true;
         return;
       }
@@ -292,15 +323,25 @@ static void parse_primary(Parser *p) {
 }
 
 static void parse_unary(Parser *p) {
+  if (p->error)
+    return;
+  if (p->depth >= MT_SCRIPT_MAX_DEPTH) {
+    p->error = true;
+    return;
+  }
   if (p->cur.kind == TOK_MINUS) {
+    ++p->depth;
     next_tok(p);
     parse_unary(p);
+    --p->depth;
     emit(p, MT_VM_NEG, 0);
     return;
   }
   if (p->cur.kind == TOK_BANG) {
+    ++p->depth;
     next_tok(p);
     parse_unary(p);
+    --p->depth;
     emit(p, MT_VM_NOT, 0);
     return;
   }
@@ -374,11 +415,17 @@ static void parse_expr(Parser *p) {
 }
 
 static void parse_block(Parser *p) {
+  if (p->error || p->depth >= MT_SCRIPT_MAX_DEPTH) {
+    p->error = true;
+    return;
+  }
   if (!expect(p, TOK_LBRACE))
     return;
+  ++p->depth;
   while (!p->error && p->cur.kind != TOK_RBRACE && p->cur.kind != TOK_EOF) {
     parse_stmt(p);
   }
+  --p->depth;
   expect(p, TOK_RBRACE);
 }
 
@@ -467,8 +514,14 @@ static void parse_stmt(Parser *p) {
 
 MtResult mt_script_compile(const char *source, const MtVmHostBinding *hosts,
                            size_t host_count, MtScriptBytecode *out) {
-  if (!source || !out || (host_count > 0 && !hosts))
+  if (!source || !out || host_count > MT_SCRIPT_MAX_HOSTS ||
+      (host_count > 0 && !hosts)) {
     return MT_ERROR_INVALID_ARGUMENT;
+  }
+  for (size_t i = 0; i < host_count; ++i) {
+    if (!hosts[i].name || hosts[i].name[0] == '\0' || hosts[i].arity > 16)
+      return MT_ERROR_INVALID_ARGUMENT;
+  }
   *out = (MtScriptBytecode){0};
   Parser p = {
       .src = source,

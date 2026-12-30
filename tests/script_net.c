@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <mathot/mathot.h>
 #include "check.h"
 #include <math.h>
@@ -414,7 +415,95 @@ static void check_script_compiler_and_hosts(void) {
   /* Division by zero and syntax errors must fail cleanly. */
   CHECK(mt_script_eval("return 10 / 0;", NULL, 50, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("return 10 % 0;", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_script_eval("let = ;", NULL, 50, &res) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("return missing_var;", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("return unknown_host(1);", &ctx, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("return add_score(1);", &ctx, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("return add_score(1, , 2);", &ctx, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("if (1) { return 1;", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* Step budget protects against infinite loops. */
+  CHECK(mt_script_eval("while (1) { let x = 1; }", NULL, 64, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* Numeric literal overflow and overlong identifier are rejected cleanly. */
+  CHECK(mt_script_eval("return 99999999999999999999999;", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval(
+            "let identifier_that_is_way_too_long_for_31_chars = 1; return 0;",
+            NULL, 50, &res) == MT_ERROR_INVALID_ARGUMENT);
+
+  /* Deeply nested expressions and unary ops hit depth cap without stack
+   * overflow. */
+  char deep_parens[256];
+  size_t dp = 0;
+  deep_parens[dp++] = 'r';
+  deep_parens[dp++] = 'e';
+  deep_parens[dp++] = 't';
+  deep_parens[dp++] = 'u';
+  deep_parens[dp++] = 'r';
+  deep_parens[dp++] = 'n';
+  deep_parens[dp++] = ' ';
+  for (size_t k = 0; k < 70; ++k)
+    deep_parens[dp++] = '(';
+  deep_parens[dp++] = '1';
+  for (size_t k = 0; k < 70; ++k)
+    deep_parens[dp++] = ')';
+  deep_parens[dp++] = ';';
+  deep_parens[dp] = '\0';
+  CHECK(mt_script_eval(deep_parens, NULL, 500, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+
+  /* Invalid host descriptor rejected at compile time. */
+  MtScriptBytecode bc = {0};
+  const MtVmHostBinding bad_host = {
+      .name = "too_many", .fn = host_add_score, .arity = 17};
+  CHECK(mt_script_compile("return 1;", &bad_host, 1, &bc) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_compile("let a = 7; return a;", NULL, 0, &bc) == MT_SUCCESS);
+  CHECK(mt_script_find_var(&bc, "a") == 0);
+  CHECK(mt_script_find_var(&bc, "nope") == -1);
+
+  /* Signed 64-bit overflow and INT64_MIN edge cases are rejected cleanly. */
+  const MtVmInstr ov_add[] = {{MT_VM_PUSH, INT64_MAX},
+                              {MT_VM_PUSH, 1},
+                              {MT_VM_ADD, 0},
+                              {MT_VM_HALT, 0}};
+  CHECK(mt_vm_run((MtVmProgram){ov_add, 4, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr ov_sub[] = {{MT_VM_PUSH, INT64_MIN},
+                              {MT_VM_PUSH, 1},
+                              {MT_VM_SUB, 0},
+                              {MT_VM_HALT, 0}};
+  CHECK(mt_vm_run((MtVmProgram){ov_sub, 4, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr ov_mul[] = {{MT_VM_PUSH, INT64_MAX},
+                              {MT_VM_PUSH, 2},
+                              {MT_VM_MUL, 0},
+                              {MT_VM_HALT, 0}};
+  CHECK(mt_vm_run((MtVmProgram){ov_mul, 4, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr ov_neg[] = {
+      {MT_VM_PUSH, INT64_MIN}, {MT_VM_NEG, 0}, {MT_VM_HALT, 0}};
+  CHECK(mt_vm_run((MtVmProgram){ov_neg, 3, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr ov_div[] = {{MT_VM_PUSH, INT64_MIN},
+                              {MT_VM_PUSH, -1},
+                              {MT_VM_DIV, 0},
+                              {MT_VM_HALT, 0}};
+  CHECK(mt_vm_run((MtVmProgram){ov_div, 4, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr ov_mod[] = {{MT_VM_PUSH, INT64_MIN},
+                              {MT_VM_PUSH, -1},
+                              {MT_VM_MOD, 0},
+                              {MT_VM_HALT, 0}};
+  CHECK(mt_vm_run((MtVmProgram){ov_mod, 4, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
 }
 
 int main(void) {
