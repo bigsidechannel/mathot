@@ -34,9 +34,10 @@
 
 ## Sıradaki iş
 
-[Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Fiziksel Windows GPU
-[15/15 geçti](WINDOWS_RC_TEST.md). [#96](https://github.com/bigsidechannel/mathot/issues/96)
+[#96 İlk kullanıcı, ses ve kumanda doğrulaması](https://github.com/bigsidechannel/mathot/issues/96)
 için aynı `083c850` Studio paketinde altı gözlem bekleniyor.
+[Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Fiziksel Windows GPU
+[15/15 geçti](WINDOWS_RC_TEST.md).
 
 ## Kullanıcıda Bekleyenler (`BLOCKED_HUMAN`)
 
