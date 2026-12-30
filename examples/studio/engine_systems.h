@@ -602,11 +602,18 @@ typedef struct {
   char value[64];
 } StudioSaveVar;
 
+/** @brief Desteklenen stüdyo kayıt yuvası biçim sürümleri. */
+enum { STUDIO_SAVE_VERSION_V1 = 1U, STUDIO_SAVE_VERSION_V2 = 2U };
+
 typedef struct {
   char scene_name[64];
   MtVec2 player_pos;
   StudioSaveVar vars[32];
   int var_count;
+  /** @brief Bellekteki kayıt yuvasının biçim sürümü (1 veya 2). */
+  uint32_t version;
+  /** @brief Diskten okunan özgün biçim sürümü (göç denetimi için). */
+  uint32_t source_version;
 } StudioSaveSlot;
 
 void studio_fsm_init(StudioFsmBank *b);
@@ -635,9 +642,19 @@ int studio_timers_fired(const StudioTimerBank *tb, const char *name);
 void studio_save_slot_init(StudioSaveSlot *slot);
 bool studio_save_slot_set(StudioSaveSlot *slot, const char *key,
                           const char *value);
+/** @brief Kayıt yuvasından belirtilen anahtarı siler. */
+bool studio_save_slot_remove(StudioSaveSlot *slot, const char *key);
 const char *studio_save_slot_get(const StudioSaveSlot *slot, const char *key);
 bool studio_save_slot_write(const StudioSaveSlot *slot, const char *file_path);
+/** @brief Kayıt yuvasını belirtilen sürüm başlığıyla (v2 sağlama toplamlı)
+ * atomik yazar. */
+bool studio_save_slot_write_versioned(const StudioSaveSlot *slot,
+                                      uint32_t version, const char *file_path);
 int studio_save_slot_read(StudioSaveSlot *slot, const char *file_path);
+/** @brief Sürümlü kayıt yuvasını okur, v1->v2 göçünü uygular (0 yok, 1 ok, -1
+ * hata). */
+int studio_save_slot_read_migrated(StudioSaveSlot *slot, const char *file_path,
+                                   uint32_t max_version);
 
 /* =========================================================================
  * Stage 16: 2D A* Pathfinding, Animation Event Markers & 2D Skeleton FK
@@ -922,15 +939,32 @@ void studio_replay_free(StudioReplaySession *rs);
 void studio_replay_start_record(StudioReplaySession *rs, uint64_t seed);
 /** @brief Kayıt veya geri oynatmayı durdurur. */
 void studio_replay_stop(StudioReplaySession *rs);
+/** @brief Tekrar oynatma kaydında taşınan ek eylem bitleri. */
+enum {
+  STUDIO_REPLAY_ACT_JUMP = 1U << 0,
+  STUDIO_REPLAY_ACT_INTERACT = 1U << 1
+};
+
 /** @brief Bir sabit adımda değişen eksen tuşlarını MtReplayLog içine kaydeder.
  */
 bool studio_replay_record_axis(StudioReplaySession *rs, uint64_t tick_ns,
                                int dx, int dy);
+/** @brief Eksen ve ek eylem bitlerini MtReplayLog içine kaydeder. */
+bool studio_replay_record_frame(StudioReplaySession *rs, uint64_t tick_ns,
+                                int dx, int dy, uint32_t action_bits);
 /** @brief Kaydedilmiş olayları baştan deterministik geri oynatmaya hazırlar. */
 void studio_replay_start_playback(StudioReplaySession *rs);
 /** @brief Bir sabit adım için oynatma eksen girdisini üretir. */
 bool studio_replay_step_axis(StudioReplaySession *rs, uint64_t tick_ns,
                              int *out_dx, int *out_dy);
+/** @brief Bir sabit adım için oynatma eksen ve eylem bitlerini üretir. */
+bool studio_replay_step_frame(StudioReplaySession *rs, uint64_t tick_ns,
+                              int *out_dx, int *out_dy,
+                              uint32_t *out_action_bits);
+/** @brief Tekrar oynatma eksen/eylem durumunu StudioInputMap üzerine uygular.
+ */
+void studio_replay_apply_to_input(StudioInputMap *m, int dx, int dy,
+                                  uint32_t action_bits);
 /** @brief Kayıt günlüğünü .mtrply dosyasına kaydeder. */
 bool studio_replay_save_file(const StudioReplaySession *rs, const char *path);
 /** @brief .mtrply dosyasını doğrular ve oturuma yükler. */

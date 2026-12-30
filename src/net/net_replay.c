@@ -85,13 +85,88 @@ MtResult mt_replay_load(const char *path, MtReplayLog *out) {
       (void)fclose(fp);
       return MT_ERROR_INVALID_ARGUMENT;
     }
+    for (size_t i = 0; i < (size_t)count; ++i) {
+      if (loaded.events[i].key == 0 ||
+          (i > 0U && loaded.events[i].time_ns < loaded.events[i - 1U].time_ns)) {
+        mt_replay_free(&loaded);
+        (void)fclose(fp);
+        return MT_ERROR_INVALID_ARGUMENT;
+      }
+    }
     loaded.count = (size_t)count;
     loaded.capacity = (size_t)count;
   }
+  const int trailing = fgetc(fp);
   (void)fclose(fp);
+  if (trailing != EOF) {
+    mt_replay_free(&loaded);
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
   mt_replay_free(out);
   *out = loaded;
   return MT_SUCCESS;
+}
+
+static uint64_t replay_fnv_bytes(uint64_t hash, const void *data, size_t len) {
+  const unsigned char *bytes = (const unsigned char *)data;
+  for (size_t i = 0; i < len; ++i) {
+    hash ^= (uint64_t)bytes[i];
+    hash *= 1099511628211ULL;
+  }
+  return hash;
+}
+
+uint64_t mt_replay_hash(const MtReplayLog *log) {
+  if (log == NULL)
+    return 0ULL;
+  uint64_t hash = 14695981039346656037ULL;
+  const uint64_t count = (uint64_t)log->count;
+  hash = replay_fnv_bytes(hash, &log->seed, sizeof(log->seed));
+  hash = replay_fnv_bytes(hash, &count, sizeof(count));
+  for (size_t i = 0; i < log->count; ++i) {
+    const MtKeyEvent ev = log->events[i];
+    const uint8_t down = ev.down ? 1U : 0U;
+    hash = replay_fnv_bytes(hash, &ev.time_ns, sizeof(ev.time_ns));
+    hash = replay_fnv_bytes(hash, &ev.key, sizeof(ev.key));
+    hash = replay_fnv_bytes(hash, &down, sizeof(down));
+  }
+  return hash;
+}
+
+MtResult mt_replay_player_init(MtReplayPlayer *player, const MtReplayLog *log) {
+  if (player == NULL || log == NULL ||
+      (log->count > 0U && log->events == NULL)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  *player = (MtReplayPlayer){.log = log, .cursor = 0U, .time_ns = 0ULL};
+  return MT_SUCCESS;
+}
+
+MtResult mt_replay_player_feed(MtReplayPlayer *player, MtInput *input,
+                               uint64_t up_to_ns, size_t *out_pushed) {
+  if (player == NULL || player->log == NULL || input == NULL ||
+      up_to_ns < player->time_ns) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  size_t pushed = 0U;
+  while (player->cursor < player->log->count &&
+         player->log->events[player->cursor].time_ns <= up_to_ns) {
+    const MtResult res =
+        mt_input_push(input, player->log->events[player->cursor]);
+    if (res != MT_SUCCESS)
+      return res;
+    ++player->cursor;
+    ++pushed;
+  }
+  player->time_ns = up_to_ns;
+  if (out_pushed != NULL)
+    *out_pushed = pushed;
+  return MT_SUCCESS;
+}
+
+bool mt_replay_player_done(const MtReplayPlayer *player) {
+  return player == NULL || player->log == NULL ||
+         player->cursor >= player->log->count;
 }
 
 MtResult mt_net_interpolate(MtNetSnapshot a, MtNetSnapshot b, float alpha,

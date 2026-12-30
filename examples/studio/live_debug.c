@@ -154,8 +154,8 @@ void studio_replay_stop(StudioReplaySession *rs) {
   rs->held_mask = 0U;
 }
 
-bool studio_replay_record_axis(StudioReplaySession *rs, uint64_t tick_ns,
-                               int dx, int dy) {
+bool studio_replay_record_frame(StudioReplaySession *rs, uint64_t tick_ns,
+                                int dx, int dy, uint32_t action_bits) {
   if (!rs || !rs->recording)
     return false;
   uint32_t next_mask = 0U;
@@ -167,8 +167,12 @@ bool studio_replay_record_axis(StudioReplaySession *rs, uint64_t tick_ns,
     next_mask |= 1U << 2;
   if (dy > 0)
     next_mask |= 1U << 3;
+  if ((action_bits & STUDIO_REPLAY_ACT_JUMP) != 0U)
+    next_mask |= 1U << 4;
+  if ((action_bits & STUDIO_REPLAY_ACT_INTERACT) != 0U)
+    next_mask |= 1U << 5;
   bool ok = true;
-  for (uint32_t bit = 0; bit < 4U; ++bit) {
+  for (uint32_t bit = 0; bit < 6U; ++bit) {
     const bool prev_on = (rs->held_mask & (1U << bit)) != 0U;
     const bool next_on = (next_mask & (1U << bit)) != 0U;
     if (prev_on != next_on) {
@@ -183,6 +187,11 @@ bool studio_replay_record_axis(StudioReplaySession *rs, uint64_t tick_ns,
   return ok;
 }
 
+bool studio_replay_record_axis(StudioReplaySession *rs, uint64_t tick_ns,
+                               int dx, int dy) {
+  return studio_replay_record_frame(rs, tick_ns, dx, dy, 0U);
+}
+
 void studio_replay_start_playback(StudioReplaySession *rs) {
   if (!rs || rs->log.count == 0)
     return;
@@ -193,18 +202,21 @@ void studio_replay_start_playback(StudioReplaySession *rs) {
   rs->held_mask = 0U;
 }
 
-bool studio_replay_step_axis(StudioReplaySession *rs, uint64_t tick_ns,
-                             int *out_dx, int *out_dy) {
+bool studio_replay_step_frame(StudioReplaySession *rs, uint64_t tick_ns,
+                              int *out_dx, int *out_dy,
+                              uint32_t *out_action_bits) {
   if (out_dx)
     *out_dx = 0;
   if (out_dy)
     *out_dy = 0;
+  if (out_action_bits)
+    *out_action_bits = 0U;
   if (!rs || !rs->playing_back)
     return false;
   while (rs->playback_cursor < rs->log.count &&
          rs->log.events[rs->playback_cursor].time_ns <= rs->elapsed_ns) {
     const MtKeyEvent ev = rs->log.events[rs->playback_cursor++];
-    if (ev.key >= 1U && ev.key <= 4U) {
+    if (ev.key >= 1U && ev.key <= 6U) {
       const uint32_t mask = 1U << (ev.key - 1U);
       if (ev.down)
         rs->held_mask |= mask;
@@ -216,14 +228,52 @@ bool studio_replay_step_axis(StudioReplaySession *rs, uint64_t tick_ns,
                  ((rs->held_mask & (1U << 0)) != 0U ? 1 : 0);
   const int dy = ((rs->held_mask & (1U << 3)) != 0U ? 1 : 0) -
                  ((rs->held_mask & (1U << 2)) != 0U ? 1 : 0);
+  uint32_t act = 0U;
+  if ((rs->held_mask & (1U << 4)) != 0U)
+    act |= STUDIO_REPLAY_ACT_JUMP;
+  if ((rs->held_mask & (1U << 5)) != 0U)
+    act |= STUDIO_REPLAY_ACT_INTERACT;
   if (out_dx)
     *out_dx = dx;
   if (out_dy)
     *out_dy = dy;
+  if (out_action_bits)
+    *out_action_bits = act;
   rs->elapsed_ns += tick_ns;
   if (rs->playback_cursor >= rs->log.count && rs->held_mask == 0U)
     rs->playing_back = false;
   return true;
+}
+
+bool studio_replay_step_axis(StudioReplaySession *rs, uint64_t tick_ns,
+                             int *out_dx, int *out_dy) {
+  return studio_replay_step_frame(rs, tick_ns, out_dx, out_dy, NULL);
+}
+
+static void replay_apply_action_bit(StudioInputMap *m, const char *name,
+                                    bool down) {
+  const int idx = studio_input_map_find(m, name);
+  if (idx < 0)
+    return;
+  const uint32_t sc = m->items[idx].key_primary != 0U
+                          ? m->items[idx].key_primary
+                          : m->items[idx].key_secondary;
+  if (sc != 0U)
+    studio_input_map_apply_key(m, sc, down);
+}
+
+void studio_replay_apply_to_input(StudioInputMap *m, int dx, int dy,
+                                  uint32_t action_bits) {
+  if (!m)
+    return;
+  replay_apply_action_bit(m, "MoveLeft", dx < 0);
+  replay_apply_action_bit(m, "MoveRight", dx > 0);
+  replay_apply_action_bit(m, "MoveDown", dy < 0);
+  replay_apply_action_bit(m, "MoveUp", dy > 0);
+  replay_apply_action_bit(m, "Jump",
+                          (action_bits & STUDIO_REPLAY_ACT_JUMP) != 0U);
+  replay_apply_action_bit(m, "Interact",
+                          (action_bits & STUDIO_REPLAY_ACT_INTERACT) != 0U);
 }
 
 bool studio_replay_save_file(const StudioReplaySession *rs, const char *path) {

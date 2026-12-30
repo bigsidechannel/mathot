@@ -51,6 +51,46 @@ MtResult mt_replay_save(const MtReplayLog *log, const char *path);
 /** @brief Sürümlü günlük dosyasını okuyup doğrular. */
 MtResult mt_replay_load(const char *path, MtReplayLog *out);
 
+/** @brief Tekrar oynatma günlüğünü zaman sırasıyla MtInput'a besleyen imleç. */
+typedef struct {
+  const MtReplayLog *log; /**< İzlenen salt okunur girdi günlüğü. */
+  size_t cursor;          /**< Sıradaki gönderilecek olay dizini. */
+  uint64_t time_ns;       /**< Beslenen son zaman sınırı (ns). */
+} MtReplayPlayer;
+
+/**
+ * @brief Tekrar oynatma günlüğünün alan bazlı FNV-1a özetini üretir.
+ * @param log Günlük adresi (NULL ise 0 döner).
+ * @return 64 bit deterministik FNV-1a özeti.
+ */
+uint64_t mt_replay_hash(const MtReplayLog *log);
+
+/**
+ * @brief Tekrar oynatıcı imlecini verilen günlükle başlatır.
+ * @param player Başlatılacak oynatıcı.
+ * @param log Oynatılacak girdi günlüğü.
+ * @return MT_SUCCESS veya geçersiz argümanda MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_replay_player_init(MtReplayPlayer *player, const MtReplayLog *log);
+
+/**
+ * @brief Verilen zaman sınırına kadar olan olayları MtInput kuyruğuna iletir.
+ * @param player Etkin tekrar oynatıcı.
+ * @param input Olayların aktarılacağı girdi kuyruğu.
+ * @param up_to_ns Kapsayıcı zaman üst sınırı (ns, geri gidemez).
+ * @param out_pushed İsteğe bağlı olarak iletilen olay sayısını alır.
+ * @return MT_SUCCESS veya hata kodu.
+ */
+MtResult mt_replay_player_feed(MtReplayPlayer *player, MtInput *input,
+                               uint64_t up_to_ns, size_t *out_pushed);
+
+/**
+ * @brief Günlükteki tüm olayların iletilip iletilmediğini bildirir.
+ * @param player Denetlenecek oynatıcı.
+ * @return Tüm olaylar tüketildiyse true, aksi halde false.
+ */
+bool mt_replay_player_done(const MtReplayPlayer *player);
+
 /** @brief İki anlık görüntü arasında t in [0,1] oranında konum ara değerler. */
 MtResult mt_net_interpolate(MtNetSnapshot a, MtNetSnapshot b, float alpha,
                             MtVec2 *out_pos);

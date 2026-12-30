@@ -98,8 +98,288 @@ static void check_replay_and_netsim(void) {
   mt_netsim_destroy(sim);
 }
 
+typedef struct {
+  MtBody2 body;
+  MtRng rng;
+  uint32_t collected_mask;
+  int64_t score;
+  bool grounded;
+} ReplaySimState;
+
+static void replay_sim_init(ReplaySimState *st, uint64_t seed) {
+  *st = (ReplaySimState){
+      .body = {.position = {-2.5f, 0.5f},
+               .velocity = {0.0f, 0.0f},
+               .acceleration = {0.0f, -12.0f},
+               .half_extents = {0.4f, 0.5f}},
+      .grounded = true,
+  };
+  mt_rng_seed(&st->rng, (MtRngSeed){.initstate = seed, .initseq = 17ULL});
+}
+
+static uint64_t replay_fnv_step(uint64_t hash, const void *data, size_t len) {
+  const unsigned char *bytes = (const unsigned char *)data;
+  for (size_t i = 0; i < len; ++i) {
+    hash ^= (uint64_t)bytes[i];
+    hash *= 1099511628211ULL;
+  }
+  return hash;
+}
+
+static uint64_t replay_sim_hash(const ReplaySimState *st) {
+  uint64_t h = 14695981039346656037ULL;
+  h = replay_fnv_step(h, &st->body.position.x, sizeof(float));
+  h = replay_fnv_step(h, &st->body.position.y, sizeof(float));
+  h = replay_fnv_step(h, &st->body.velocity.x, sizeof(float));
+  h = replay_fnv_step(h, &st->body.velocity.y, sizeof(float));
+  h = replay_fnv_step(h, &st->collected_mask, sizeof(st->collected_mask));
+  h = replay_fnv_step(h, &st->score, sizeof(st->score));
+  h = replay_fnv_step(h, &st->rng.state, sizeof(st->rng.state));
+  return h;
+}
+
+static void replay_sim_apply_step(ReplaySimState *st, const MtStep *step,
+                                  uint64_t step_ns) {
+  static const MtAabb2 kGround = {{-20.0f, -1.0f}, {20.0f, 0.0f}};
+  static const MtAabb2 kCoins[3] = {
+      {{-1.2f, 0.1f}, {-0.6f, 0.9f}},
+      {{0.4f, 0.9f}, {1.0f, 1.7f}},
+      {{1.8f, 0.1f}, {2.4f, 0.9f}},
+  };
+  /* Eylemler: 0=Sol, 1=Sağ, 2=Zıpla, 3=Atıl. */
+  const float dir =
+      (step->actions[1].held ? 1.0f : 0.0f) -
+      (step->actions[0].held ? 1.0f : 0.0f);
+  float speed = 4.0f;
+  if (step->actions[3].held)
+    speed = 7.0f;
+  st->body.velocity.x = dir * speed;
+  if (step->actions[2].presses > 0U && st->grounded) {
+    st->body.velocity.y = 6.2f;
+    st->grounded = false;
+  }
+  bool collided = false;
+  CHECK(mt_body2_step(&st->body, step_ns, &kGround, 1U, &collided) ==
+        MT_SUCCESS);
+  st->grounded = collided && st->body.velocity.y == 0.0f;
+  const MtAabb2 player_box = {
+      {st->body.position.x - st->body.half_extents.x,
+       st->body.position.y - st->body.half_extents.y},
+      {st->body.position.x + st->body.half_extents.x,
+       st->body.position.y + st->body.half_extents.y},
+  };
+  for (uint32_t i = 0; i < 3U; ++i) {
+    const uint32_t bit = 1U << i;
+    if ((st->collected_mask & bit) != 0U)
+      continue;
+    MtHit2 hit = {0};
+    CHECK(mt_collide_aabb2(player_box, kCoins[i], &hit) == MT_SUCCESS);
+    if (hit.hit) {
+      st->collected_mask |= bit;
+      st->score += 10 + (int64_t)mt_rng_range_i32(
+                            &st->rng, (MtRangeI32){.min = 1, .max = 5});
+    }
+  }
+}
+
+typedef struct {
+  int tick;
+  uint32_t key;
+  bool down;
+} ScriptedKey;
+
+static void check_c23_game_replay_determinism(void) {
+  enum { TICKS = 120 };
+  const uint64_t step_ns = 16666667ULL;
+  const uint64_t seed = 0xC23D833ULL;
+  const char *rpath = "mathot_c23_replay.mtrply";
+  const char *bad_path = "mathot_c23_replay_bad.mtrply";
+  (void)remove(rpath);
+  (void)remove(bad_path);
+
+  static const ScriptedKey kScript[] = {
+      {0, 2U, true},   /* Sağ */
+      {18, 3U, true},  /* Zıpla */
+      {22, 3U, false},
+      {24, 4U, true},  /* Atıl */
+      {50, 4U, false},
+      {72, 2U, false},
+      {74, 1U, true},  /* Sol */
+      {80, 3U, true},  /* Zıpla */
+      {85, 3U, false},
+      {110, 1U, false},
+  };
+
+  /* 1. Canlı 60 Hz koşu ve kayıt. */
+  MtInput *live_in = NULL;
+  CHECK(mt_input_create(step_ns, &live_in) == MT_SUCCESS);
+  for (uint32_t k = 1U; k <= 4U; ++k)
+    CHECK(mt_input_bind(live_in, k, k - 1U) == MT_SUCCESS);
+  MtReplayLog log = {0};
+  mt_replay_init(&log, seed);
+  ReplaySimState live_sim = {0};
+  replay_sim_init(&live_sim, seed);
+  size_t script_i = 0U;
+  for (int t = 0; t < TICKS; ++t) {
+    const uint64_t now_ns = (uint64_t)(t + 1) * step_ns;
+    while (script_i < sizeof(kScript) / sizeof(kScript[0]) &&
+           kScript[script_i].tick == t) {
+      const MtKeyEvent ev = {.time_ns = now_ns,
+                             .key = kScript[script_i].key,
+                             .down = kScript[script_i].down};
+      CHECK(mt_input_push(live_in, ev) == MT_SUCCESS);
+      CHECK(mt_replay_push(&log, ev) == MT_SUCCESS);
+      ++script_i;
+    }
+    MtStep st = {0};
+    CHECK(mt_input_step(live_in, now_ns, &st));
+    replay_sim_apply_step(&live_sim, &st, step_ns);
+  }
+  const uint64_t live_hash = replay_sim_hash(&live_sim);
+  const uint64_t live_replay_hash = mt_replay_hash(&log);
+  const uint32_t live_rng_next = mt_rng_u32(&live_sim.rng);
+  CHECK(live_sim.score > 20 && live_sim.collected_mask != 0U);
+  CHECK(mt_replay_save(&log, rpath) == MT_SUCCESS);
+  mt_input_destroy(live_in);
+
+  /* 2. Diskten yükle ve 60 Hz yeniden oynat. */
+  MtReplayLog loaded = {0};
+  CHECK(mt_replay_load(rpath, &loaded) == MT_SUCCESS);
+  CHECK(mt_replay_hash(&loaded) == live_replay_hash);
+  MtInput *rep_in = NULL;
+  CHECK(mt_input_create(step_ns, &rep_in) == MT_SUCCESS);
+  for (uint32_t k = 1U; k <= 4U; ++k)
+    CHECK(mt_input_bind(rep_in, k, k - 1U) == MT_SUCCESS);
+  MtReplayPlayer player = {0};
+  CHECK(mt_replay_player_init(&player, &loaded) == MT_SUCCESS);
+  ReplaySimState rep_sim = {0};
+  replay_sim_init(&rep_sim, loaded.seed);
+  for (int t = 0; t < TICKS; ++t) {
+    const uint64_t now_ns = (uint64_t)(t + 1) * step_ns;
+    size_t pushed = 0U;
+    CHECK(mt_replay_player_feed(&player, rep_in, now_ns, &pushed) ==
+          MT_SUCCESS);
+    MtStep st = {0};
+    CHECK(mt_input_step(rep_in, now_ns, &st));
+    replay_sim_apply_step(&rep_sim, &st, step_ns);
+  }
+  CHECK(mt_replay_player_done(&player));
+  CHECK(replay_sim_hash(&rep_sim) == live_hash &&
+        rep_sim.score == live_sim.score &&
+        rep_sim.collected_mask == live_sim.collected_mask &&
+        mt_rng_u32(&rep_sim.rng) == live_rng_next);
+  mt_input_destroy(rep_in);
+
+  /* 3. Düzensiz kare aralıkları (MtStepper2 ile aynı toplam süre). */
+  const uint64_t total_ns = (uint64_t)TICKS * step_ns;
+  static const uint64_t kFrameDeltas[] = {33333334ULL, 8333333ULL, 25000000ULL,
+                                          16666667ULL};
+  MtStepper2 stepper = {0};
+  CHECK(mt_stepper2_init(step_ns, &stepper) == MT_SUCCESS);
+  MtInput *var_in = NULL;
+  CHECK(mt_input_create(step_ns, &var_in) == MT_SUCCESS);
+  for (uint32_t k = 1U; k <= 4U; ++k)
+    CHECK(mt_input_bind(var_in, k, k - 1U) == MT_SUCCESS);
+  MtReplayPlayer var_player = {0};
+  CHECK(mt_replay_player_init(&var_player, &loaded) == MT_SUCCESS);
+  ReplaySimState var_sim = {0};
+  replay_sim_init(&var_sim, loaded.seed);
+  uint64_t elapsed_ns = 0ULL;
+  size_t frame_idx = 0U;
+  while (elapsed_ns < total_ns) {
+    uint64_t dt = kFrameDeltas[frame_idx++ % 4U];
+    if (elapsed_ns + dt > total_ns)
+      dt = total_ns - elapsed_ns;
+    elapsed_ns += dt;
+    stepper.accumulator_ns += dt;
+    while (stepper.accumulator_ns >= stepper.fixed_step_ns) {
+      stepper.accumulator_ns -= stepper.fixed_step_ns;
+      stepper.step_count++;
+      const uint64_t sim_ns = stepper.step_count * step_ns;
+      CHECK(mt_replay_player_feed(&var_player, var_in, sim_ns, NULL) ==
+            MT_SUCCESS);
+      MtStep st = {0};
+      CHECK(mt_input_step(var_in, sim_ns, &st));
+      replay_sim_apply_step(&var_sim, &st, step_ns);
+    }
+  }
+  CHECK(stepper.step_count == (uint64_t)TICKS);
+  CHECK(mt_replay_player_done(&var_player));
+  CHECK(replay_sim_hash(&var_sim) == live_hash &&
+        var_sim.score == live_sim.score &&
+        mt_rng_u32(&var_sim.rng) == live_rng_next);
+
+  /* 4. Negatif kontroller: bozuk dosyalar yüklü günlüğü korumalı. */
+  const uint64_t keep_hash = mt_replay_hash(&loaded);
+  FILE *fp = fopen(bad_path, "wb");
+  CHECK(fp != NULL && fwrite("BADMAGIC", 1, 8, fp) == 8 && fclose(fp) == 0);
+  CHECK(mt_replay_load(bad_path, &loaded) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_replay_hash(&loaded) == keep_hash);
+
+  /* Kesik olay baytları. */
+  static const uint8_t kMagic[8] = {'M', 'T', 'R', 'P', 'L', 'Y', 'v', '1'};
+  const uint64_t cnt1 = 1ULL;
+  fp = fopen(bad_path, "wb");
+  CHECK(fp != NULL && fwrite(kMagic, 1, 8, fp) == 8 &&
+        fwrite(&seed, sizeof(seed), 1, fp) == 1 &&
+        fwrite(&cnt1, sizeof(cnt1), 1, fp) == 1 &&
+        fwrite("abc", 1, 3, fp) == 3 && fclose(fp) == 0);
+  CHECK(mt_replay_load(bad_path, &loaded) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_replay_hash(&loaded) == keep_hash);
+
+  /* Fazladan kuyruk baytı. */
+  const MtKeyEvent ev_ok = {.time_ns = 1000ULL, .key = 2U, .down = true};
+  fp = fopen(bad_path, "wb");
+  CHECK(fp != NULL && fwrite(kMagic, 1, 8, fp) == 8 &&
+        fwrite(&seed, sizeof(seed), 1, fp) == 1 &&
+        fwrite(&cnt1, sizeof(cnt1), 1, fp) == 1 &&
+        fwrite(&ev_ok, sizeof(ev_ok), 1, fp) == 1 && fputc(0x55, fp) != EOF &&
+        fclose(fp) == 0);
+  CHECK(mt_replay_load(bad_path, &loaded) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_replay_hash(&loaded) == keep_hash);
+
+  /* Geriye giden zaman damgası. */
+  const uint64_t cnt2 = 2ULL;
+  const MtKeyEvent ev_bad_ord[2] = {
+      {.time_ns = 5000ULL, .key = 2U, .down = true},
+      {.time_ns = 4000ULL, .key = 2U, .down = false},
+  };
+  fp = fopen(bad_path, "wb");
+  CHECK(fp != NULL && fwrite(kMagic, 1, 8, fp) == 8 &&
+        fwrite(&seed, sizeof(seed), 1, fp) == 1 &&
+        fwrite(&cnt2, sizeof(cnt2), 1, fp) == 1 &&
+        fwrite(ev_bad_ord, sizeof(MtKeyEvent), 2, fp) == 2 && fclose(fp) == 0);
+  CHECK(mt_replay_load(bad_path, &loaded) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_replay_hash(&loaded) == keep_hash);
+
+  /* key == 0 içeren bozuk olay. */
+  const MtKeyEvent ev_zero = {.time_ns = 1000ULL, .key = 0U, .down = true};
+  fp = fopen(bad_path, "wb");
+  CHECK(fp != NULL && fwrite(kMagic, 1, 8, fp) == 8 &&
+        fwrite(&seed, sizeof(seed), 1, fp) == 1 &&
+        fwrite(&cnt1, sizeof(cnt1), 1, fp) == 1 &&
+        fwrite(&ev_zero, sizeof(ev_zero), 1, fp) == 1 && fclose(fp) == 0);
+  CHECK(mt_replay_load(bad_path, &loaded) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_replay_hash(&loaded) == keep_hash);
+
+  /* Geriye giden up_to_ns reddi. */
+  CHECK(mt_replay_player_feed(&var_player, var_in, total_ns - 1ULL, NULL) ==
+        MT_ERROR_INVALID_ARGUMENT);
+
+  mt_input_destroy(var_in);
+  mt_replay_free(&log);
+  mt_replay_free(&loaded);
+  (void)remove(rpath);
+  (void)remove(bad_path);
+  printf("C23_REPLAY_CORE_OK events=%zu replay_hash=%016llx "
+         "state_hash=%016llx fps60_eq=1 var_dt_eq=1 bad_rejected=6\n",
+         sizeof(kScript) / sizeof(kScript[0]),
+         (unsigned long long)live_replay_hash, (unsigned long long)live_hash);
+}
+
 int main(void) {
   check_vm_and_hotreload();
   check_replay_and_netsim();
+  check_c23_game_replay_determinism();
   return 0;
 }

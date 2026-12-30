@@ -4156,6 +4156,38 @@ static bool check_legacy_compat_matrix_d62(void) {
   studio_save_slot_init(&bad_re);
   ok = ok && write_text_tmp_d62(f_slot[3], "mathot-save-v99\nscene=x\n") &&
        studio_save_slot_read(&bad_re, f_slot[3]) == -1;
+  /* StudioSaveSlot v1 -> v2 göç ve v2 sağlama toplamı doğrulaması. */
+  StudioSaveSlot mig_src = {0}, mig_dst = {0}, mig_keep = {0};
+  studio_save_slot_init(&mig_src);
+  studio_save_slot_init(&mig_dst);
+  studio_save_slot_init(&mig_keep);
+  SDL_strlcpy(mig_src.scene_name, "level_mig", sizeof mig_src.scene_name);
+  mig_src.player_pos = (MtVec2){1.5f, 0.25f};
+  ok = ok && studio_save_slot_set(&mig_src, "points", "75") &&
+       studio_save_slot_set(&mig_src, "collected", "2") &&
+       studio_save_slot_write_versioned(&mig_src, STUDIO_SAVE_VERSION_V1,
+                                        f_slot[0]) &&
+       studio_save_slot_read_migrated(&mig_dst, f_slot[0],
+                                      STUDIO_SAVE_VERSION_V2) == 1 &&
+       mig_dst.source_version == STUDIO_SAVE_VERSION_V1 &&
+       mig_dst.version == STUDIO_SAVE_VERSION_V2 &&
+       studio_save_slot_get(&mig_dst, "points") == NULL &&
+       studio_save_slot_get(&mig_dst, "collected") == NULL &&
+       SDL_strcmp(studio_save_slot_get(&mig_dst, "score"), "75") == 0 &&
+       SDL_strcmp(studio_save_slot_get(&mig_dst, "vis_2"), "0") == 0 &&
+       studio_save_slot_write_versioned(&mig_dst, STUDIO_SAVE_VERSION_V2,
+                                        f_slot[1]) &&
+       studio_save_slot_read_migrated(&mig_keep, f_slot[1],
+                                      STUDIO_SAVE_VERSION_V1) == -1 &&
+       studio_save_slot_read_migrated(&mig_keep, f_slot[1],
+                                      STUDIO_SAVE_VERSION_V2) == 1 &&
+       mig_keep.source_version == STUDIO_SAVE_VERSION_V2 &&
+       write_text_tmp_d62(f_slot[3],
+                          "mathot-save-v2\nchecksum=0000000000000000\n"
+                          "scene=x\npos=0.0 0.0\n") &&
+       studio_save_slot_read_migrated(&mig_keep, f_slot[3],
+                                      STUDIO_SAVE_VERSION_V2) == -1 &&
+       SDL_strcmp(mig_keep.scene_name, "level_mig") == 0;
   MtSave *bad_ms = NULL;
   ok = ok &&
        write_text_tmp_d62(

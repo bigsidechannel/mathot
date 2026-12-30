@@ -261,6 +261,12 @@ static bool capture_player_png(Studio *s, const char *path) {
   return saved;
 }
 
+typedef struct {
+  const char *replay_path;
+  bool has_load_save;
+  StudioSaveSlot load_save_slot;
+} PlayerRunOptions;
+
 static int run_project_mode(const char *project_dir, int smoke_frames,
                             bool test_right, bool paced, int test_jump_at,
                             const char *shot_path, bool frame_perf,
@@ -269,7 +275,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                             const char *anim_shot1, const char *anim_shot2,
                             const char *state_out_path, uint32_t width,
                             uint32_t height, int draw_budget,
-                            const PlayerInputScript *input_script) {
+                            const PlayerInputScript *input_script,
+                            const PlayerRunOptions *run_opts) {
   char proj_file[1024];
   if (!project_dir || !project_dir[0] ||
       SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
@@ -391,6 +398,27 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     s.home_zoom = fminf((float)width / 16.0f, (float)height / 9.0f);
     s.app.camera = (MtCamera2){.zoom = s.home_zoom};
     ok = studio_runtime_start_play(&s);
+    if (ok) {
+      char mod_path[1150];
+#ifdef _WIN32
+      const char *mod_name = "game_module.dll";
+#else
+      const char *mod_name = "game_module.so";
+#endif
+      if (SDL_snprintf(mod_path, sizeof mod_path, "%s/scripts/%s", project_dir,
+                       mod_name) < (int)sizeof mod_path &&
+          is_regular_file(mod_path)) {
+        studio_sdk2d_bind_host(&s);
+        ok = studio_hot_module_load_so(&s.hot_module, mod_path, &s.sdk2d_host);
+      }
+    }
+    if (ok && run_opts && run_opts->has_load_save)
+      ok = studio_save_slot_apply(&s, &run_opts->load_save_slot);
+    if (ok && run_opts && run_opts->replay_path) {
+      ok = studio_replay_load_file(&s.replay, run_opts->replay_path);
+      if (ok)
+        studio_replay_start_playback(&s.replay);
+    }
   }
   if (ok && frame_perf) {
     ok = studio_run_frame_perf(&s, NULL, true, frame_perf_shot);
@@ -508,37 +536,49 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       studio_input_map_apply_key(&s.input_map, SDL_SCANCODE_SPACE,
                                  frames >= test_jump_at &&
                                      frames < test_jump_at + 2);
-    int kb_count = 0;
-    const bool *keys = SDL_GetKeyboardState(&kb_count);
     int dx = 0;
     int dy = 0;
-    if (s.input_map.count > 0) {
-      const MtVec2 ax = studio_input_map_axis2d_kb(
-          &s.input_map, keys, kb_count,
-          (StudioInputAxisSpec){"MoveLeft", "MoveRight", "MoveDown", "MoveUp"});
-      dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : 0;
-      dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : 0;
-    } else if (keys) {
-      const int kdx =
-          ((SDL_SCANCODE_D < kb_count && keys[SDL_SCANCODE_D]) ||
-                   (SDL_SCANCODE_RIGHT < kb_count && keys[SDL_SCANCODE_RIGHT])
-               ? 1
-               : 0) -
-          ((SDL_SCANCODE_A < kb_count && keys[SDL_SCANCODE_A]) ||
-                   (SDL_SCANCODE_LEFT < kb_count && keys[SDL_SCANCODE_LEFT])
-               ? 1
-               : 0);
-      const int kdy =
-          ((SDL_SCANCODE_W < kb_count && keys[SDL_SCANCODE_W]) ||
-                   (SDL_SCANCODE_UP < kb_count && keys[SDL_SCANCODE_UP])
-               ? 1
-               : 0) -
-          ((SDL_SCANCODE_S < kb_count && keys[SDL_SCANCODE_S]) ||
-                   (SDL_SCANCODE_DOWN < kb_count && keys[SDL_SCANCODE_DOWN])
-               ? 1
-               : 0);
-      dx = kdx;
-      dy = kdy;
+    if (run_opts && run_opts->replay_path) {
+      int rdx = 0;
+      int rdy = 0;
+      uint32_t ract = 0U;
+      (void)studio_replay_step_frame(&s.replay, STUDIO_TICK_NS, &rdx, &rdy,
+                                     &ract);
+      studio_replay_apply_to_input(&s.input_map, rdx, rdy, ract);
+      dx = rdx;
+      dy = rdy;
+    } else {
+      int kb_count = 0;
+      const bool *keys = SDL_GetKeyboardState(&kb_count);
+      if (s.input_map.count > 0) {
+        const MtVec2 ax = studio_input_map_axis2d_kb(
+            &s.input_map, keys, kb_count,
+            (StudioInputAxisSpec){"MoveLeft", "MoveRight", "MoveDown",
+                                  "MoveUp"});
+        dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : 0;
+        dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : 0;
+      } else if (keys) {
+        const int kdx =
+            ((SDL_SCANCODE_D < kb_count && keys[SDL_SCANCODE_D]) ||
+                     (SDL_SCANCODE_RIGHT < kb_count && keys[SDL_SCANCODE_RIGHT])
+                 ? 1
+                 : 0) -
+            ((SDL_SCANCODE_A < kb_count && keys[SDL_SCANCODE_A]) ||
+                     (SDL_SCANCODE_LEFT < kb_count && keys[SDL_SCANCODE_LEFT])
+                 ? 1
+                 : 0);
+        const int kdy =
+            ((SDL_SCANCODE_W < kb_count && keys[SDL_SCANCODE_W]) ||
+                     (SDL_SCANCODE_UP < kb_count && keys[SDL_SCANCODE_UP])
+                 ? 1
+                 : 0) -
+            ((SDL_SCANCODE_S < kb_count && keys[SDL_SCANCODE_S]) ||
+                     (SDL_SCANCODE_DOWN < kb_count && keys[SDL_SCANCODE_DOWN])
+                 ? 1
+                 : 0);
+        dx = kdx;
+        dy = kdy;
+      }
     }
     const uint64_t now = mt_time_ns();
     uint64_t elapsed_ns = now > last ? now - last : 0;
@@ -656,7 +696,8 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
                         const char *anim_shot1, const char *anim_shot2,
                         const char *state_out_path, uint32_t width,
                         uint32_t height, int draw_budget,
-                        const PlayerInputScript *input_script) {
+                        const PlayerInputScript *input_script,
+                        const PlayerRunOptions *run_opts) {
   if (!is_regular_file(pak_path)) {
     fprintf(stderr, "Hata: .pak dosyasi bulunamadi (%s).\n",
             pak_path ? pak_path : "");
@@ -681,7 +722,8 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
   const int rc = run_project_mode(
       tmp_dir, smoke_frames, test_right, paced, test_jump_at, shot_path,
       frame_perf, frame_perf_shot, anim_trace_path, anim_shot0, anim_shot1,
-      anim_shot2, state_out_path, width, height, draw_budget, input_script);
+      anim_shot2, state_out_path, width, height, draw_budget, input_script,
+      run_opts);
   remove_dir_recursive(tmp_dir);
   return rc;
 }
@@ -730,6 +772,7 @@ int main(int argc, char **argv) {
     int draw_budget = 0;
     PlayerInputScript input_script = {0};
     bool has_input_script = false;
+    PlayerRunOptions run_opts = {0};
     for (int i = arg_start; i < argc; ++i) {
       if (strcmp(argv[i], "--smoke-frames") == 0) {
         if (i + 1 >= argc ||
@@ -791,6 +834,34 @@ int main(int argc, char **argv) {
         }
         ++i;
         has_input_script = true;
+        smoke_only_opt = true;
+      } else if (strcmp(argv[i], "--replay") == 0) {
+        MtReplayLog check_log = {0};
+        if (i + 1 >= argc || !argv[i + 1][0] || argv[i + 1][0] == '-' ||
+            !is_regular_file(argv[i + 1]) ||
+            mt_replay_load(argv[i + 1], &check_log) != MT_SUCCESS) {
+          mt_replay_free(&check_log);
+          fprintf(stderr,
+                  "Hata: Gecersiz veya okunamayan --replay dosyasi (%s).\n",
+                  i + 1 < argc ? argv[i + 1] : "");
+          return EXIT_FAILURE;
+        }
+        mt_replay_free(&check_log);
+        run_opts.replay_path = argv[++i];
+        smoke_only_opt = true;
+      } else if (strcmp(argv[i], "--load-save") == 0) {
+        studio_save_slot_init(&run_opts.load_save_slot);
+        if (i + 1 >= argc || !argv[i + 1][0] || argv[i + 1][0] == '-' ||
+            !is_regular_file(argv[i + 1]) ||
+            studio_save_slot_read_migrated(&run_opts.load_save_slot, argv[i + 1],
+                                           STUDIO_SAVE_VERSION_V2) != 1) {
+          fprintf(stderr,
+                  "Hata: Gecersiz veya okunamayan --load-save dosyasi (%s).\n",
+                  i + 1 < argc ? argv[i + 1] : "");
+          return EXIT_FAILURE;
+        }
+        ++i;
+        run_opts.has_load_save = true;
         smoke_only_opt = true;
       } else if (strcmp(argv[i], "--test-jump-at") == 0) {
         if (i + 1 >= argc ||
@@ -859,12 +930,13 @@ int main(int argc, char **argv) {
                           test_jump_at, shot_path, frame_perf, frame_perf_shot,
                           anim_trace, anim_shot0, anim_shot1, anim_shot2,
                           state_out_path, (uint32_t)win_w, (uint32_t)win_h,
-                          draw_budget, has_input_script ? &input_script : NULL);
+                          draw_budget, has_input_script ? &input_script : NULL,
+                          &run_opts);
     return run_project_mode(
         target_path, smoke_frames, test_right, paced, test_jump_at, shot_path,
         frame_perf, frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
         anim_shot2, state_out_path, (uint32_t)win_w, (uint32_t)win_h,
-        draw_budget, has_input_script ? &input_script : NULL);
+        draw_budget, has_input_script ? &input_script : NULL, &run_opts);
   }
   if (argc >= 2 && argv[1][0] == '-') {
     fprintf(stderr, "Hata: Gecersiz secenek (%s).\n", argv[1]);

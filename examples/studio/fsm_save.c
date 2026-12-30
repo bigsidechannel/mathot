@@ -291,14 +291,124 @@ int studio_timers_fired(const StudioTimerBank *tb, const char *name) {
 
 /* ---- Save/Load Slots ---- */
 
+static bool save_has_ctl(const char *s) {
+  if (!s)
+    return false;
+  for (; *s; ++s) {
+    if (*s == '\r' || *s == '\n')
+      return true;
+  }
+  return false;
+}
+
+static bool save_parse_hex64(const char *src, uint64_t *out) {
+  if (!src || !out)
+    return false;
+  uint64_t acc = 0ULL;
+  for (int i = 0; i < 16; ++i) {
+    const unsigned char c = (unsigned char)src[i];
+    uint64_t nib = 0ULL;
+    if (c >= '0' && c <= '9')
+      nib = (uint64_t)(c - '0');
+    else if (c >= 'a' && c <= 'f')
+      nib = (uint64_t)(c - 'a') + 10ULL;
+    else if (c >= 'A' && c <= 'F')
+      nib = (uint64_t)(c - 'A') + 10ULL;
+    else
+      return false;
+    acc = (acc << 4U) | nib;
+  }
+  *out = acc;
+  return true;
+}
+
+static bool save_buf_append(char **buf, size_t *len, size_t *cap,
+                            const char *text, size_t n) {
+  if (*len + n + 1U > *cap) {
+    size_t next = *cap > 0U ? *cap * 2U : 512U;
+    while (next < *len + n + 1U)
+      next *= 2U;
+    char *grown = SDL_realloc(*buf, next);
+    if (!grown)
+      return false;
+    *buf = grown;
+    *cap = next;
+  }
+  if (n > 0U)
+    memcpy(*buf + *len, text, n);
+  *len += n;
+  (*buf)[*len] = '\0';
+  return true;
+}
+
+static bool save_parse_version_line(const char *line, size_t len,
+                                    uint32_t *out_ver) {
+  static const char kPrefix[] = "mathot-save-v";
+  const size_t plen = sizeof(kPrefix) - 1U;
+  if (len <= plen || strncmp(line, kPrefix, plen) != 0)
+    return false;
+  if (line[plen] < '1' || line[plen] > '9')
+    return false;
+  uint64_t ver = 0ULL;
+  for (size_t i = plen; i < len; ++i) {
+    if (line[i] < '0' || line[i] > '9')
+      return false;
+    ver = ver * 10ULL + (uint64_t)(line[i] - '0');
+    if (ver > 1000000ULL)
+      return false;
+  }
+  *out_ver = (uint32_t)ver;
+  return true;
+}
+
+static bool save_migrate_v1_to_v2(StudioSaveSlot *slot) {
+  const char *points = studio_save_slot_get(slot, "points");
+  if (points && !studio_save_slot_get(slot, "score")) {
+    char copy[64];
+    SDL_strlcpy(copy, points, sizeof copy);
+    if (!studio_save_slot_set(slot, "score", copy))
+      return false;
+    (void)studio_save_slot_remove(slot, "points");
+  }
+  const char *collected = studio_save_slot_get(slot, "collected");
+  if (collected) {
+    char csv[64];
+    SDL_strlcpy(csv, collected, sizeof csv);
+    (void)studio_save_slot_remove(slot, "collected");
+    char *p = csv;
+    while (*p) {
+      while (*p == ',' || *p == ' ')
+        ++p;
+      if (!*p)
+        break;
+      char *endp = NULL;
+      const unsigned long long id = SDL_strtoull(p, &endp, 10);
+      if (endp == p || id == 0ULL || (*endp != ',' && *endp != '\0' && *endp != ' '))
+        return false;
+      char key[32];
+      SDL_snprintf(key, sizeof key, "vis_%llu", id);
+      if (!studio_save_slot_set(slot, key, "0"))
+        return false;
+      p = endp;
+    }
+  }
+  if (!slot->scene_name[0])
+    SDL_strlcpy(slot->scene_name, "default", sizeof slot->scene_name);
+  return true;
+}
+
 void studio_save_slot_init(StudioSaveSlot *slot) {
-  if (slot)
-    memset(slot, 0, sizeof *slot);
+  if (!slot)
+    return;
+  memset(slot, 0, sizeof *slot);
+  slot->version = STUDIO_SAVE_VERSION_V1;
+  slot->source_version = 0U;
 }
 
 bool studio_save_slot_set(StudioSaveSlot *slot, const char *key,
                           const char *value) {
-  if (!slot || !key || !key[0] || !value)
+  if (!slot || !key || !key[0] || !value || save_has_ctl(key) ||
+      save_has_ctl(value))
     return false;
   for (int i = 0; i < slot->var_count; ++i) {
     if (strcmp(slot->vars[i].key, key) == 0) {
@@ -316,6 +426,20 @@ bool studio_save_slot_set(StudioSaveSlot *slot, const char *key,
   return true;
 }
 
+bool studio_save_slot_remove(StudioSaveSlot *slot, const char *key) {
+  if (!slot || !key || !key[0])
+    return false;
+  for (int i = 0; i < slot->var_count; ++i) {
+    if (strcmp(slot->vars[i].key, key) == 0) {
+      for (int k = i; k + 1 < slot->var_count; ++k)
+        slot->vars[k] = slot->vars[k + 1];
+      slot->var_count--;
+      return true;
+    }
+  }
+  return false;
+}
+
 const char *studio_save_slot_get(const StudioSaveSlot *slot, const char *key) {
   if (!slot || !key)
     return NULL;
@@ -326,26 +450,61 @@ const char *studio_save_slot_get(const StudioSaveSlot *slot, const char *key) {
   return NULL;
 }
 
-bool studio_save_slot_write(const StudioSaveSlot *slot, const char *file_path) {
-  if (!slot || !file_path || !file_path[0])
+bool studio_save_slot_write_versioned(const StudioSaveSlot *slot,
+                                      uint32_t version, const char *file_path) {
+  if (!slot || !file_path || !file_path[0] ||
+      (version != STUDIO_SAVE_VERSION_V1 &&
+       version != STUDIO_SAVE_VERSION_V2) ||
+      !isfinite(slot->player_pos.x) || !isfinite(slot->player_pos.y) ||
+      save_has_ctl(slot->scene_name))
     return false;
+  char *body = NULL;
+  size_t blen = 0U, bcap = 0U;
+  char line[256];
+  int n = SDL_snprintf(line, sizeof line, "scene=%s\npos=%.6f %.6f\n",
+                       slot->scene_name[0] ? slot->scene_name : "default",
+                       (double)slot->player_pos.x, (double)slot->player_pos.y);
+  bool ok = n > 0 && (size_t)n < sizeof line &&
+            save_buf_append(&body, &blen, &bcap, line, (size_t)n);
+  for (int i = 0; ok && i < slot->var_count; ++i) {
+    if (save_has_ctl(slot->vars[i].key) || save_has_ctl(slot->vars[i].value)) {
+      ok = false;
+      break;
+    }
+    n = SDL_snprintf(line, sizeof line, "var=%s=%s\n", slot->vars[i].key,
+                     slot->vars[i].value);
+    ok = n > 0 && (size_t)n < sizeof line &&
+         save_buf_append(&body, &blen, &bcap, line, (size_t)n);
+  }
+  if (!ok) {
+    SDL_free(body);
+    return false;
+  }
   char tmp[1120];
-  if (SDL_snprintf(tmp, sizeof tmp, "%s.tmp", file_path) >= (int)sizeof tmp)
+  if (SDL_snprintf(tmp, sizeof tmp, "%s.tmp", file_path) >= (int)sizeof tmp) {
+    SDL_free(body);
     return false;
+  }
   FILE *fp = fopen(tmp, "wb");
-  if (!fp)
+  if (!fp) {
+    SDL_free(body);
     return false;
-  bool ok =
-      fprintf(fp, "mathot-save-v1\nscene=%s\npos=%.3f %.3f\n",
-              slot->scene_name[0] ? slot->scene_name : "default",
-              (double)slot->player_pos.x, (double)slot->player_pos.y) >= 0;
-  for (int i = 0; ok && i < slot->var_count; ++i)
-    ok =
-        fprintf(fp, "var=%s=%s\n", slot->vars[i].key, slot->vars[i].value) >= 0;
+  }
+  if (version == STUDIO_SAVE_VERSION_V1) {
+    ok = fprintf(fp, "mathot-save-v1\n") >= 0;
+  } else {
+    const uint64_t sum =
+        fsm_fnv(14695981039346656037ULL, body ? body : "", blen);
+    ok = fprintf(fp, "mathot-save-v2\nchecksum=%016llx\n",
+                 (unsigned long long)sum) >= 0;
+  }
+  if (ok && blen > 0U)
+    ok = fwrite(body, 1, blen, fp) == blen;
   if (ok && fflush(fp) != 0)
     ok = false;
   if (fclose(fp) != 0)
     ok = false;
+  SDL_free(body);
   if (!ok) {
     (void)SDL_RemovePath(tmp);
     return false;
@@ -357,48 +516,134 @@ bool studio_save_slot_write(const StudioSaveSlot *slot, const char *file_path) {
   return true;
 }
 
-int studio_save_slot_read(StudioSaveSlot *slot, const char *file_path) {
-  if (!slot || !file_path || !file_path[0])
+bool studio_save_slot_write(const StudioSaveSlot *slot, const char *file_path) {
+  if (!slot)
+    return false;
+  const uint32_t ver = slot->version >= STUDIO_SAVE_VERSION_V2
+                           ? STUDIO_SAVE_VERSION_V2
+                           : STUDIO_SAVE_VERSION_V1;
+  return studio_save_slot_write_versioned(slot, ver, file_path);
+}
+
+int studio_save_slot_read_migrated(StudioSaveSlot *slot, const char *file_path,
+                                   uint32_t max_version) {
+  if (!slot || !file_path || !file_path[0] || max_version < 1U ||
+      max_version > STUDIO_SAVE_VERSION_V2)
     return -1;
-  FILE *fp = fopen(file_path, "rb");
-  if (!fp)
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(file_path, &info))
     return 0;
-  char line[256];
-  if (!fgets(line, sizeof line, fp) ||
-      strncmp(line, "mathot-save-v1", 14) != 0 ||
-      (line[14] != '\n' && line[14] != '\r' && line[14] != '\0')) {
-    fclose(fp);
+  if (info.type != SDL_PATHTYPE_FILE || info.size == 0 ||
+      info.size > 1024 * 1024)
+    return -1;
+  size_t raw_len = 0U;
+  char *raw = SDL_LoadFile(file_path, &raw_len);
+  if (!raw || raw_len == 0U || memchr(raw, '\0', raw_len) != NULL) {
+    SDL_free(raw);
     return -1;
   }
+
+  const char *nl1 = memchr(raw, '\n', raw_len);
+  if (!nl1) {
+    SDL_free(raw);
+    return -1;
+  }
+  size_t len1 = (size_t)(nl1 - raw);
+  if (len1 > 0U && raw[len1 - 1U] == '\r')
+    len1--;
+  uint32_t file_ver = 0U;
+  if (!save_parse_version_line(raw, len1, &file_ver) ||
+      file_ver > max_version) {
+    SDL_free(raw);
+    return -1;
+  }
+
+  const char *body = nl1 + 1;
+  size_t body_len = raw_len - (size_t)(body - raw);
+  if (file_ver == STUDIO_SAVE_VERSION_V2) {
+    if (body_len < 26U || strncmp(body, "checksum=", 9) != 0 ||
+        body[25] != '\n') {
+      SDL_free(raw);
+      return -1;
+    }
+    uint64_t expected = 0ULL;
+    if (!save_parse_hex64(body + 9, &expected)) {
+      SDL_free(raw);
+      return -1;
+    }
+    body += 26;
+    body_len -= 26U;
+    const uint64_t actual = fsm_fnv(14695981039346656037ULL, body, body_len);
+    if (actual != expected) {
+      SDL_free(raw);
+      return -1;
+    }
+  }
+
   StudioSaveSlot parsed;
   studio_save_slot_init(&parsed);
   bool ok = true;
-  while (ok && fgets(line, sizeof line, fp)) {
-    if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
+  size_t pos = 0U;
+  while (ok && pos < body_len) {
+    size_t line_len = 0U;
+    while (pos + line_len < body_len && body[pos + line_len] != '\n')
+      ++line_len;
+    size_t trimmed = line_len;
+    if (trimmed > 0U && body[pos + trimmed - 1U] == '\r')
+      trimmed--;
+    if (trimmed == 0U || body[pos] == '#') {
+      pos += line_len + (pos + line_len < body_len ? 1U : 0U);
       continue;
-    char *nl = strpbrk(line, "\r\n");
-    if (nl)
-      *nl = '\0';
+    }
+    if (trimmed >= 256U) {
+      ok = false;
+      break;
+    }
+    char line[256];
+    memcpy(line, body + pos, trimmed);
+    line[trimmed] = '\0';
     if (strncmp(line, "scene=", 6) == 0) {
       SDL_strlcpy(parsed.scene_name, line + 6, sizeof parsed.scene_name);
     } else if (strncmp(line, "pos=", 4) == 0) {
-      ok = sscanf(line + 4, "%f %f", &parsed.player_pos.x,
-                  &parsed.player_pos.y) == 2;
+      float px = 0.0f;
+      float py = 0.0f;
+      int nread = 0;
+      ok = sscanf(line + 4, "%f %f%n", &px, &py, &nread) == 2 &&
+           line[4 + nread] == '\0' && isfinite(px) && isfinite(py);
+      if (ok)
+        parsed.player_pos = (MtVec2){px, py};
     } else if (strncmp(line, "var=", 4) == 0) {
       char *eq = strchr(line + 4, '=');
       if (!eq || eq == line + 4) {
         ok = false;
       } else {
         *eq = '\0';
-        ok = studio_save_slot_set(&parsed, line + 4, eq + 1);
+        if (studio_save_slot_get(&parsed, line + 4) != NULL)
+          ok = false;
+        else
+          ok = studio_save_slot_set(&parsed, line + 4, eq + 1);
       }
     } else {
       ok = false;
     }
+    pos += line_len + (pos + line_len < body_len ? 1U : 0U);
   }
-  fclose(fp);
+  SDL_free(raw);
   if (!ok)
     return -1;
+  parsed.source_version = file_ver;
+  parsed.version = file_ver;
+  if (file_ver == STUDIO_SAVE_VERSION_V1 &&
+      max_version >= STUDIO_SAVE_VERSION_V2) {
+    if (!save_migrate_v1_to_v2(&parsed))
+      return -1;
+    parsed.version = STUDIO_SAVE_VERSION_V2;
+  }
   *slot = parsed;
   return 1;
+}
+
+int studio_save_slot_read(StudioSaveSlot *slot, const char *file_path) {
+  return studio_save_slot_read_migrated(slot, file_path,
+                                        STUDIO_SAVE_VERSION_V2);
 }

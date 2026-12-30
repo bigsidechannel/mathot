@@ -1171,6 +1171,15 @@ bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
 bool studio_execute_ui_action(Studio *s, const char *action);
 bool studio_quick_save_game(Studio *s);
 bool studio_quick_load_game(Studio *s);
+/** @brief Etkin sahne, puan, FSM, kural değişkeni ve düğüm durumunu yuvaya
+ * yakalar. */
+bool studio_save_slot_capture(const Studio *s, StudioSaveSlot *out);
+/** @brief Kayıt yuvasındaki durumu çalışma anı sahnesi ve sistemlere uygular.
+ */
+bool studio_save_slot_apply(Studio *s, const StudioSaveSlot *slot);
+/** @brief Alan 11 kayıt sürümü göçü ve C23 tekrar oynatma kabul testini
+ * yürütür. */
+bool studio_check_logic_adv(Studio *s, bool reopen, char **args);
 void studio_sdk2d_bind_host(Studio *s);
 bool studio_c23_init_project_script(Studio *s);
 bool studio_c23_build_and_reload_project(Studio *s);

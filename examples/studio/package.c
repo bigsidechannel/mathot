@@ -26,9 +26,16 @@ static bool copy_file_mode(const char *src, const char *dst, bool exec_bit) {
   return true;
 }
 
-/* Editör seçimi ve kurtarma kopyası oyun arşivine veya dağıtım dizinine
+/* Editör seçimi, kurtarma kopyası ve geçici hot-reload .so kopyaları pakete
  * girmez. */
+static bool is_hot_reload_temp(const char *name) {
+  return name && (SDL_strstr(name, ".so.hot.") != NULL ||
+                  SDL_strstr(name, ".dll.hot.") != NULL);
+}
+
 static bool is_scene_editor_state(const char *name) {
+  if (is_hot_reload_temp(name))
+    return true;
   while (*name == '/' || *name == '\\')
     ++name;
   if (SDL_strncmp(name, "scenes/", 7) && SDL_strncmp(name, "scenes\\", 7))

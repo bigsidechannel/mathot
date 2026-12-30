@@ -5,7 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MT_SAVE_MAX_BYTES = 16 * 1024 * 1024 };
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
+enum { MT_SAVE_MAX_BYTES = 16 * 1024 * 1024, MT_SAVE_MAX_VERSION = 1000000U };
 
 typedef struct {
   char *key;
@@ -20,6 +25,7 @@ struct MtSave {
   SaveEntry *entries;
   size_t count;
   size_t capacity;
+  uint32_t version;
 };
 
 static char *dup_str(const char *src) {
@@ -95,8 +101,29 @@ MtResult mt_save_create(MtSave **out) {
   MtSave *save = calloc(1, sizeof(*save));
   if (save == NULL)
     return MT_ERROR_OUT_OF_MEMORY;
+  save->version = 1U;
   *out = save;
   return MT_SUCCESS;
+}
+
+uint32_t mt_save_version(const MtSave *save) {
+  return save != NULL ? save->version : 0U;
+}
+
+MtResult mt_save_remove(MtSave *save, const char *key) {
+  if (save == NULL || !key_valid(key))
+    return MT_ERROR_INVALID_ARGUMENT;
+  for (size_t i = 0; i < save->count; ++i) {
+    if (strcmp(save->entries[i].key, key) == 0) {
+      free(save->entries[i].key);
+      free(save->entries[i].string);
+      for (size_t k = i; k + 1U < save->count; ++k)
+        save->entries[k] = save->entries[k + 1U];
+      save->count--;
+      return MT_SUCCESS;
+    }
+  }
+  return MT_ERROR_INVALID_ARGUMENT;
 }
 
 void mt_save_destroy(MtSave *save) {
@@ -318,9 +345,62 @@ static MtResult serialize_body(const MtSave *save, StrBuf *body) {
   return MT_SUCCESS;
 }
 
-MtResult mt_save_write_file(const MtSave *save, const char *path) {
-  if (save == NULL || path == NULL || path[0] == '\0')
+static MtResult buf_append_u32(StrBuf *buf, uint32_t value) {
+  char rev[16];
+  size_t n = 0;
+  do {
+    rev[n++] = (char)('0' + (value % 10U));
+    value /= 10U;
+  } while (value > 0U);
+  while (n > 0U) {
+    const MtResult res = buf_append_char(buf, rev[--n]);
+    if (res != MT_SUCCESS)
+      return res;
+  }
+  return MT_SUCCESS;
+}
+
+static bool write_atomic_file(const char *path, const char *data, size_t len) {
+  const size_t plen = strlen(path);
+  if (plen > SIZE_MAX - 5U)
+    return false;
+  char *tmp = malloc(plen + 5U);
+  if (tmp == NULL)
+    return false;
+  memcpy(tmp, path, plen);
+  memcpy(tmp + plen, ".tmp", 5U);
+
+  FILE *fp = fopen(tmp, "wb");
+  if (fp == NULL) {
+    free(tmp);
+    return false;
+  }
+  const bool written = (len == 0U || fwrite(data, 1, len, fp) == len) &&
+                       fflush(fp) == 0;
+  const int closed = fclose(fp);
+  if (!written || closed != 0) {
+    (void)remove(tmp);
+    free(tmp);
+    return false;
+  }
+#ifdef _WIN32
+  const bool moved =
+      MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+  const bool moved = rename(tmp, path) == 0;
+#endif
+  if (!moved)
+    (void)remove(tmp);
+  free(tmp);
+  return moved;
+}
+
+MtResult mt_save_write_versioned(const MtSave *save, uint32_t version,
+                                 const char *path) {
+  if (save == NULL || version == 0U || version > MT_SAVE_MAX_VERSION ||
+      path == NULL || path[0] == '\0') {
     return MT_ERROR_INVALID_ARGUMENT;
+  }
 
   StrBuf body = {0};
   const MtResult sres = serialize_body(save, &body);
@@ -331,7 +411,11 @@ MtResult mt_save_write_file(const MtSave *save, const char *path) {
 
   const uint64_t sum = fnv1a_64(body.data ? body.data : "", body.len);
   StrBuf full = {0};
-  MtResult hres = buf_append_str(&full, "mathot-save-v1\nchecksum=");
+  MtResult hres = buf_append_str(&full, "mathot-save-v");
+  if (hres == MT_SUCCESS)
+    hres = buf_append_u32(&full, version);
+  if (hres == MT_SUCCESS)
+    hres = buf_append_str(&full, "\nchecksum=");
   if (hres == MT_SUCCESS)
     hres = buf_append_hex64(&full, sum);
   if (hres == MT_SUCCESS)
@@ -344,15 +428,13 @@ MtResult mt_save_write_file(const MtSave *save, const char *path) {
     return hres;
   }
 
-  FILE *fp = fopen(path, "wb");
-  if (fp == NULL) {
-    free(full.data);
-    return MT_ERROR_IO;
-  }
-  const bool written = fwrite(full.data, 1, full.len, fp) == full.len;
-  const int closed = fclose(fp);
+  const bool ok = write_atomic_file(path, full.data, full.len);
   free(full.data);
-  return (written && closed == 0) ? MT_SUCCESS : MT_ERROR_IO;
+  return ok ? MT_SUCCESS : MT_ERROR_IO;
+}
+
+MtResult mt_save_write_file(const MtSave *save, const char *path) {
+  return mt_save_write_versioned(save, 1U, path);
 }
 
 static MtResult read_all_file(const char *path, char **out_data,
@@ -520,9 +602,57 @@ static MtResult parse_entry_line(MtSave *save, const char *line, size_t len) {
   return MT_ERROR_INVALID_ARGUMENT;
 }
 
-MtResult mt_save_read_file(const char *path, MtSave **out) {
-  if (path == NULL || path[0] == '\0' || out == NULL)
+static bool parse_save_header(const char *raw, size_t raw_len,
+                              uint32_t *out_ver, uint64_t *out_checksum,
+                              size_t *out_body_offset) {
+  static const char prefix[] = "mathot-save-v";
+  const size_t prefix_len = sizeof(prefix) - 1U;
+  static const char chk_prefix[] = "\nchecksum=";
+  const size_t chk_prefix_len = sizeof(chk_prefix) - 1U;
+
+  if (raw_len < prefix_len + 1U + chk_prefix_len + 17U)
+    return false;
+  if (memcmp(raw, prefix, prefix_len) != 0)
+    return false;
+
+  size_t pos = prefix_len;
+  if (pos >= raw_len || raw[pos] < '1' || raw[pos] > '9')
+    return false;
+  uint64_t ver = 0;
+  size_t digits = 0;
+  while (pos < raw_len && raw[pos] >= '0' && raw[pos] <= '9') {
+    if (++digits > 7U)
+      return false;
+    ver = ver * 10ULL + (uint64_t)(raw[pos] - '0');
+    ++pos;
+  }
+  if (ver == 0ULL || ver > MT_SAVE_MAX_VERSION)
+    return false;
+  if (raw_len - pos < chk_prefix_len + 17U)
+    return false;
+  if (memcmp(raw + pos, chk_prefix, chk_prefix_len) != 0)
+    return false;
+  pos += chk_prefix_len;
+  uint64_t expected = 0;
+  if (!parse_hex64(raw + pos, 16U, &expected))
+    return false;
+  pos += 16U;
+  if (raw[pos] != '\n')
+    return false;
+  *out_ver = (uint32_t)ver;
+  *out_checksum = expected;
+  *out_body_offset = pos + 1U;
+  return true;
+}
+
+MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options,
+                               MtSave **out, uint32_t *out_source_version) {
+  if (path == NULL || path[0] == '\0' || out == NULL ||
+      options.min_version == 0U ||
+      options.target_version < options.min_version ||
+      options.target_version > MT_SAVE_MAX_VERSION) {
     return MT_ERROR_INVALID_ARGUMENT;
+  }
 
   char *raw = NULL;
   size_t raw_len = 0;
@@ -530,18 +660,22 @@ MtResult mt_save_read_file(const char *path, MtSave **out) {
   if (rres != MT_SUCCESS)
     return rres;
 
-  static const char header[] = "mathot-save-v1\nchecksum=";
-  const size_t header_len = sizeof(header) - 1;
-  uint64_t expected = 0;
-  if (raw_len < header_len + 17 || memcmp(raw, header, header_len) != 0 ||
-      raw[header_len + 16] != '\n' ||
-      !parse_hex64(raw + header_len, 16, &expected)) {
+  if (raw_len > 0U && memchr(raw, '\0', raw_len) != NULL) {
     free(raw);
     return MT_ERROR_INVALID_ARGUMENT;
   }
 
-  const char *body = raw + header_len + 17;
-  const size_t body_len = raw_len - (header_len + 17);
+  uint32_t file_ver = 0U;
+  uint64_t expected = 0ULL;
+  size_t body_offset = 0U;
+  if (!parse_save_header(raw, raw_len, &file_ver, &expected, &body_offset) ||
+      file_ver < options.min_version || file_ver > options.target_version) {
+    free(raw);
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+
+  const char *body = raw + body_offset;
+  const size_t body_len = raw_len - body_offset;
   if (fnv1a_64(body, body_len) != expected) {
     free(raw);
     return MT_ERROR_INVALID_ARGUMENT;
@@ -553,6 +687,7 @@ MtResult mt_save_read_file(const char *path, MtSave **out) {
     free(raw);
     return cres;
   }
+  save->version = file_ver;
 
   size_t pos = 0;
   while (pos < body_len) {
@@ -573,7 +708,61 @@ MtResult mt_save_read_file(const char *path, MtSave **out) {
     pos += line_len + 1;
   }
 
+  if (file_ver < options.target_version && options.migrate != NULL) {
+    const MtSaveMigrateInfo info = {
+        .from_version = file_ver,
+        .target_version = options.target_version,
+        .user_data = options.user_data,
+    };
+    const MtResult mres = options.migrate(save, info);
+    if (mres != MT_SUCCESS) {
+      mt_save_destroy(save);
+      free(raw);
+      return mres;
+    }
+    save->version = options.target_version;
+  }
+
   free(raw);
   *out = save;
+  if (out_source_version != NULL)
+    *out_source_version = file_ver;
   return MT_SUCCESS;
+}
+
+MtResult mt_save_read_file(const char *path, MtSave **out) {
+  return mt_save_read_migrated(
+      path, (MtSaveReadOptions){.min_version = 1U, .target_version = 1U}, out,
+      NULL);
+}
+
+bool mt_save_equal(MtSavePair pair) {
+  if (pair.first == NULL || pair.second == NULL ||
+      pair.first->count != pair.second->count) {
+    return false;
+  }
+  for (size_t i = 0; i < pair.first->count; ++i) {
+    const SaveEntry *a = &pair.first->entries[i];
+    const SaveEntry *b = find_entry_const(pair.second, a->key);
+    if (b == NULL || a->type != b->type)
+      return false;
+    if (a->type == MT_SAVE_INT) {
+      if (a->integer != b->integer)
+        return false;
+    } else if (a->type == MT_SAVE_NUMBER) {
+      if (double_to_bits(a->number) != double_to_bits(b->number))
+        return false;
+    } else if (a->type == MT_SAVE_BOOL) {
+      if (a->boolean != b->boolean)
+        return false;
+    } else if (a->type == MT_SAVE_STRING) {
+      if (a->string == NULL || b->string == NULL ||
+          strcmp(a->string, b->string) != 0) {
+        return false;
+      }
+    } else {
+      return false;
+    }
+  }
+  return true;
 }

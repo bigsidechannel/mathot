@@ -113,4 +113,76 @@ MtResult mt_save_write_file(const MtSave *save, const char *path);
  */
 MtResult mt_save_read_file(const char *path, MtSave **out);
 
+/** @brief Kayıt sürümü yükseltme geri çağrısına iletilen sürüm bilgisi. */
+typedef struct {
+  uint32_t from_version;   /**< Dosyadan okunan özgün biçim sürümü. */
+  uint32_t target_version; /**< Hedeflenen güncel biçim sürümü. */
+  void *user_data;         /**< Çağıran tarafından verilen bağlam. */
+} MtSaveMigrateInfo;
+
+/** @brief Eski sürüm kaydını hedef sürüme dönüştüren geri çağrı türü. */
+typedef MtResult (*MtSaveMigrateFn)(MtSave *save, MtSaveMigrateInfo info);
+
+/** @brief Sürümlü ve göç destekli kayıt okuma seçenekleri. */
+typedef struct {
+  uint32_t min_version;    /**< Kabul edilen en düşük biçim sürümü (>= 1). */
+  uint32_t target_version; /**< Hedeflenen en yüksek biçim sürümü. */
+  MtSaveMigrateFn migrate; /**< Eski sürümü yükselten isteğe bağlı işlev. */
+  void *user_data;         /**< Geri çağrıya iletilecek kullanıcı bağlamı. */
+} MtSaveReadOptions;
+
+/** @brief İçerik karşılaştırması için iki kayıt nesnesi çifti. */
+typedef struct {
+  const MtSave *first;  /**< Birinci kayıt nesnesi. */
+  const MtSave *second; /**< İkinci kayıt nesnesi. */
+} MtSavePair;
+
+/**
+ * @brief Kayıt nesnesinin etkin biçim sürümünü döndürür.
+ * @param save Kayıt nesnesi (NULL olabilir).
+ * @return Etkin sürüm numarası veya NULL için 0.
+ */
+uint32_t mt_save_version(const MtSave *save);
+
+/**
+ * @brief Kayıt nesnesinden belirtilen anahtarı siler.
+ * @param save Yaşayan kayıt nesnesi.
+ * @param key Silinecek geçerli anahtar adı.
+ * @return MT_SUCCESS veya eksik/geçersiz anahtarda MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_save_remove(MtSave *save, const char *key);
+
+/**
+ * @brief Kayıt nesnesini belirtilen sürüm başlığıyla atomik olarak dosyaya
+ * yazar.
+ * @param save Yaşayan kayıt nesnesi.
+ * @param version Yazılacak biçim sürümü (1..1000000).
+ * @param path Hedef dosya yolu (UTF-8, boş olamaz).
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT, MT_ERROR_OUT_OF_MEMORY veya
+ * MT_ERROR_IO.
+ */
+MtResult mt_save_write_versioned(const MtSave *save, uint32_t version,
+                                 const char *path);
+
+/**
+ * @brief Sürümlü kayıt dosyasını doğrular, gerekirse göç geri çağrısıyla hedef
+ * sürüme yükseltir.
+ * @param path Okunacak dosya yolu (UTF-8, boş olamaz).
+ * @param options Kabul edilen sürüm aralığı ve göç geri çağrısı seçenekleri.
+ * @param out Başarıda yeni kayıt nesnesinin sahipliğini alan adres.
+ * @param out_source_version İsteğe bağlı olarak dosyadaki özgün sürümü alır.
+ * @return MT_SUCCESS, MT_ERROR_IO, MT_ERROR_INVALID_ARGUMENT,
+ * MT_ERROR_OUT_OF_MEMORY veya göç işlevinin hata kodu.
+ */
+MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options,
+                               MtSave **out, uint32_t *out_source_version);
+
+/**
+ * @brief İki kayıt nesnesinin aynı anahtarlara ve bit düzeyinde aynı değerlere
+ * sahip olup olmadığını denetler.
+ * @param pair Karşılaştırılacak kayıt çifti.
+ * @return İçerikler birebir eşitse true, aksi halde false.
+ */
+bool mt_save_equal(MtSavePair pair);
+
 #endif

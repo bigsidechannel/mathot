@@ -3593,6 +3593,22 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
                 (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale
                                                       : 1.0f)) >= 0;
   }
+  if (ok && (s->fsm_bank.count > 0 || s->rule_vars.count > 0 ||
+             s->hot_module.loaded)) {
+    ok = fprintf(fp, "logic_rt hot=%d fsm=%d vars=%d",
+                 s->hot_module.loaded ? 1 : 0, s->fsm_bank.count,
+                 s->rule_vars.count) >= 0;
+    for (int i = 0; ok && i < s->fsm_bank.count; ++i) {
+      ok = fprintf(fp, " f%u=%s", s->fsm_bank.items[i].node_id,
+                   s->fsm_bank.items[i].current_state) >= 0;
+    }
+    for (int i = 0; ok && i < s->rule_vars.count; ++i) {
+      ok = fprintf(fp, " v:%s=%lld", s->rule_vars.items[i].name,
+                   (long long)s->rule_vars.items[i].value) >= 0;
+    }
+    if (ok)
+      ok = fprintf(fp, "\n") >= 0;
+  }
   if (ok && (ferror(fp) || fflush(fp) != 0))
     ok = false;
   if (fclose(fp) != 0)
@@ -3649,6 +3665,20 @@ bool studio_runtime_start_play(Studio *s) {
     s->app.preview_score = 0;
     s->rule_vars.count = 0;
     s->rule_break_hit = 0;
+    for (int ri = 0; ri < s->studio_rule_count; ++ri) {
+      s->studio_rules[ri].consumed = false;
+      s->studio_rules[ri].contact_latch = false;
+    }
+    for (int fi = 0; fi < s->fsm_bank.count; ++fi) {
+      SDL_strlcpy(s->fsm_bank.items[fi].current_state,
+                  s->fsm_bank.items[fi].initial_state,
+                  sizeof s->fsm_bank.items[fi].current_state);
+    }
+    s->hot_poll_counter = 0U;
+    if (s->hot_module.loaded && s->hot_module.api.on_init) {
+      studio_sdk2d_bind_host(s);
+      (void)s->hot_module.api.on_init(&s->sdk2d_host);
+    }
     for (size_t i = 0; i < s->app.rule_count; ++i)
       s->app.rules[i].elapsed_ns = 0;
     s->camera2d.shake_seed = 0x5A17C2D1U;
@@ -5041,13 +5071,14 @@ static bool quick_save_path(const Studio *s, char *out, size_t cap) {
   return SDL_snprintf(out, cap, "/tmp/mathot_quicksave.mtsave") < (int)cap;
 }
 
-bool studio_quick_save_game(Studio *s) {
-  if (!s)
+bool studio_save_slot_capture(const Studio *s, StudioSaveSlot *out) {
+  if (!s || !out)
     return false;
   const MtEditorScene *sc =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;
   StudioSaveSlot slot;
   studio_save_slot_init(&slot);
+  slot.version = STUDIO_SAVE_VERSION_V2;
   SDL_strlcpy(slot.scene_name, s->scene_path[0] ? s->scene_path : "sample",
               sizeof slot.scene_name);
   if (sc->count > 0)
@@ -5060,10 +5091,120 @@ bool studio_quick_save_game(Studio *s) {
     SDL_snprintf(key, sizeof key, "fsm_%u", s->fsm_bank.items[i].node_id);
     (void)studio_save_slot_set(&slot, key, s->fsm_bank.items[i].current_state);
   }
+  for (int i = 0; i < s->rule_vars.count && i < 8; ++i) {
+    char key[32];
+    SDL_snprintf(key, sizeof key, "rv_%s", s->rule_vars.items[i].name);
+    SDL_snprintf(val, sizeof val, "%lld", (long long)s->rule_vars.items[i].value);
+    (void)studio_save_slot_set(&slot, key, val);
+  }
+  for (size_t i = 0; i < sc->count && i < 8U; ++i) {
+    const MtEditorNode *n = &sc->nodes[i];
+    char key[32];
+    SDL_snprintf(key, sizeof key, "n_%llu", (unsigned long long)n->id);
+    SDL_snprintf(val, sizeof val, "%.6f %.6f %d",
+                 (double)n->transform.translation.x,
+                 (double)n->transform.translation.y, n->visible ? 1 : 0);
+    (void)studio_save_slot_set(&slot, key, val);
+  }
+  *out = slot;
+  return true;
+}
+
+bool studio_save_slot_apply(Studio *s, const StudioSaveSlot *slot) {
+  if (!s || !slot)
+    return false;
+  MtEditorScene *sc = s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+  if (sc->count > 0)
+    sc->nodes[sc->count - 1].transform.translation = slot->player_pos;
+  for (int vi = 0; vi < slot->var_count; ++vi) {
+    const char *k = slot->vars[vi].key;
+    const char *v = slot->vars[vi].value;
+    if (SDL_strncmp(k, "n_", 2) == 0) {
+      char *endp = NULL;
+      const unsigned long long id = SDL_strtoull(k + 2, &endp, 10);
+      if (endp == k + 2 || *endp != '\0' || id == 0ULL)
+        return false;
+      float nx = 0.0f;
+      float ny = 0.0f;
+      int vis = 1;
+      int nread = 0;
+      if (sscanf(v, "%f %f %d%n", &nx, &ny, &vis, &nread) != 3 ||
+          v[nread] != '\0' || !isfinite(nx) || !isfinite(ny) ||
+          (vis != 0 && vis != 1)) {
+        return false;
+      }
+      MtEditorNode *n = sim_find_node_by_id(sc, (uint64_t)id);
+      if (n) {
+        n->transform.translation = (MtVec2){nx, ny};
+        n->visible = vis != 0;
+      }
+    } else if (SDL_strncmp(k, "vis_", 4) == 0) {
+      char *endp = NULL;
+      const unsigned long long id = SDL_strtoull(k + 4, &endp, 10);
+      if (endp == k + 4 || *endp != '\0' || id == 0ULL)
+        return false;
+      const int vis = (int)SDL_strtol(v, NULL, 10);
+      MtEditorNode *n = sim_find_node_by_id(sc, (uint64_t)id);
+      if (n)
+        n->visible = vis != 0;
+    }
+  }
+  for (int ri = 0; ri < s->studio_rule_count; ++ri) {
+    if (s->studio_rules[ri].target_id != 0U) {
+      const MtEditorNode *tn =
+          sim_find_node_by_id(sc, (uint64_t)s->studio_rules[ri].target_id);
+      if (tn && !tn->visible) {
+        s->studio_rules[ri].consumed = true;
+        s->studio_rules[ri].contact_latch = true;
+      }
+    }
+  }
+  for (int pi = 0; pi < s->physics_runtime_count; ++pi) {
+    s->physics_runtime[pi].velocity = (MtVec2){0.0f, 0.0f};
+    s->physics_runtime[pi].hit_last_step = false;
+  }
+  const char *score_str = studio_save_slot_get(slot, "score");
+  if (score_str)
+    s->app.preview_score = SDL_strtoll(score_str, NULL, 10);
+  for (int i = 0; i < s->fsm_bank.count; ++i) {
+    char key[32];
+    SDL_snprintf(key, sizeof key, "fsm_%u", s->fsm_bank.items[i].node_id);
+    const char *st = studio_save_slot_get(slot, key);
+    if (st && st[0])
+      SDL_strlcpy(s->fsm_bank.items[i].current_state, st,
+                  sizeof s->fsm_bank.items[i].current_state);
+  }
+  bool has_rv = false;
+  for (int vi = 0; vi < slot->var_count; ++vi) {
+    if (SDL_strncmp(slot->vars[vi].key, "rv_", 3) == 0 &&
+        slot->vars[vi].key[3] != '\0') {
+      has_rv = true;
+      break;
+    }
+  }
+  if (has_rv) {
+    s->rule_vars.count = 0;
+    for (int vi = 0; vi < slot->var_count; ++vi) {
+      if (SDL_strncmp(slot->vars[vi].key, "rv_", 3) == 0 &&
+          slot->vars[vi].key[3] != '\0') {
+        (void)studio_var_set(s, slot->vars[vi].key + 3,
+                             SDL_strtoll(slot->vars[vi].value, NULL, 10));
+      }
+    }
+  }
+  return true;
+}
+
+bool studio_quick_save_game(Studio *s) {
+  if (!s)
+    return false;
+  StudioSaveSlot slot;
+  if (!studio_save_slot_capture(s, &slot))
+    return false;
   char path[1150];
   if (!quick_save_path(s, path, sizeof path))
     return false;
-  if (!studio_save_slot_write(&slot, path)) {
+  if (!studio_save_slot_write_versioned(&slot, STUDIO_SAVE_VERSION_V2, path)) {
     studio_status(s, "Quick save failed.");
     return false;
   }
@@ -5081,23 +5222,14 @@ bool studio_quick_load_game(Studio *s) {
     return false;
   StudioSaveSlot slot;
   studio_save_slot_init(&slot);
-  if (studio_save_slot_read(&slot, path) != 1) {
+  if (studio_save_slot_read_migrated(&slot, path, STUDIO_SAVE_VERSION_V2) !=
+      1) {
     studio_status(s, "No valid quick save found (press F5 first).");
     return false;
   }
-  MtEditorScene *sc = s->app.playing ? &s->app.preview.runtime : &s->app.scene;
-  if (sc->count > 0)
-    sc->nodes[sc->count - 1].transform.translation = slot.player_pos;
-  const char *score_str = studio_save_slot_get(&slot, "score");
-  if (score_str)
-    s->app.preview_score = SDL_strtoll(score_str, NULL, 10);
-  for (int i = 0; i < s->fsm_bank.count; ++i) {
-    char key[32];
-    SDL_snprintf(key, sizeof key, "fsm_%u", s->fsm_bank.items[i].node_id);
-    const char *st = studio_save_slot_get(&slot, key);
-    if (st && st[0])
-      SDL_strlcpy(s->fsm_bank.items[i].current_state, st,
-                  sizeof s->fsm_bank.items[i].current_state);
+  if (!studio_save_slot_apply(s, &slot)) {
+    studio_status(s, "Quick save data invalid.");
+    return false;
   }
   s->quick_save = slot;
   s->quick_save_valid = true;
