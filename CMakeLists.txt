@@ -194,55 +194,58 @@ if(MATHOT_GRAPHICS)
     add_executable(mathot_clear examples/clear.c)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_library(mathot_studio_runtime OBJECT
-      examples/studio/theme.c examples/studio/draw.c examples/studio/world.c
-      examples/studio/library.c examples/studio/atlas.c examples/studio/sim.c
-      examples/studio/frame_metrics.c examples/studio/input_actions.c
-      examples/studio/gamepad.c
-      examples/studio/game_ui.c examples/studio/audio_mixer.c
-      examples/studio/camera2d.c examples/studio/tile_phys_adv.c
-      examples/studio/particles_mat.c examples/studio/fsm_save.c
-      examples/studio/nav_anim_adv.c examples/studio/hot_reload.c
-      examples/studio/ai_script.c
-      examples/studio/asset_pipeline.c examples/studio/live_debug.c
-      examples/studio/export_pak.c)
+      apps/studio/theme.c apps/studio/draw.c apps/studio/world.c
+      apps/studio/library.c apps/studio/atlas.c apps/studio/sim.c
+      apps/studio/frame_metrics.c apps/studio/input_actions.c
+      apps/studio/gamepad.c
+      apps/studio/game_ui.c apps/studio/audio_mixer.c
+      apps/studio/camera2d.c apps/studio/tile_phys_adv.c
+      apps/studio/particles_mat.c apps/studio/fsm_save.c
+      apps/studio/nav_anim_adv.c apps/studio/hot_reload.c
+      apps/studio/ai_script.c
+      apps/studio/asset_pipeline.c apps/studio/live_debug.c
+      apps/studio/export_pak.c)
+    target_include_directories(mathot_studio_runtime PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
     target_link_libraries(mathot_studio_runtime PRIVATE mathot::mathot SDL3::SDL3)
-    add_executable(mathot_editor_app examples/editor.c
-      examples/studio/edit_storage.c examples/studio/foundation_test.c
-      examples/studio/workspace.c examples/studio/commands.c
-      examples/studio/input_events.c examples/studio/shell_test.c
-      examples/studio/panels.c examples/studio/hierarchy_panel.c
-      examples/studio/inspector_panel.c examples/studio/drawer.c
-      examples/studio/widgets.c examples/studio/selection.c
-      examples/studio/layout.c examples/studio/package.c examples/studio/persistence.c
-      examples/studio/gizmo.c examples/studio/gizmo_test.c
-      examples/studio/zorder_align_test.c
-      examples/studio/theme_test.c examples/studio/ergonomy_test.c
-      examples/studio/delivery_test.c examples/studio/view.c examples/studio/outliner.c
-      examples/studio/test_input.c
-      examples/studio/placement.c
-      examples/studio/inspector.c examples/studio/history.c
-      examples/studio/project_flow.c examples/studio/guard.c
-      examples/studio/preview_test.c examples/studio/diag_test.c
-      examples/studio/anim_test.c examples/studio/sprite_anim_test.c
-      examples/studio/tile_test.c
-      examples/studio/fx_test.c examples/studio/rules_test.c
-      examples/studio/persist_test.c examples/studio/nocode_test.c
-      examples/studio/recovery_test.c examples/studio/perf_test.c
-      examples/studio/layout_test.c examples/studio/a11y_test.c
-      examples/studio/keyboard_test.c
-      examples/studio/diag_kb_test.c
-      examples/studio/collider_prefab_test.c
-      examples/studio/render2d_test.c
-      examples/studio/map_world_test.c
-      examples/studio/anim_adv_test.c
-      examples/studio/audio_adv_test.c
-      examples/studio/input_ui_adv_test.c examples/studio/gamepad_test.c
-      examples/studio/asset_adv_test.c
-      examples/studio/logic_adv_test.c
-      examples/studio/multi_test.c examples/studio/prefab_test.c
-      examples/studio/layers_test.c examples/studio/camera_test.c
-      examples/studio/rule_debug_test.c examples/studio/audio_group_test.c
-      examples/studio/i18n_ui_test.c examples/studio/map_perf_test.c)
+    add_executable(mathot_editor_app apps/studio/editor.c
+      apps/studio/edit_storage.c tests/studio/foundation_test.c
+      apps/studio/workspace.c apps/studio/commands.c
+      apps/studio/input_events.c tests/studio/shell_test.c
+      apps/studio/panels.c apps/studio/hierarchy_panel.c
+      apps/studio/inspector_panel.c apps/studio/drawer.c
+      apps/studio/widgets.c apps/studio/selection.c
+      apps/studio/layout.c apps/studio/package.c apps/studio/persistence.c
+      apps/studio/gizmo.c tests/studio/gizmo_test.c
+      tests/studio/zorder_align_test.c
+      tests/studio/theme_test.c tests/studio/ergonomy_test.c
+      tests/studio/delivery_test.c apps/studio/view.c apps/studio/outliner.c
+      apps/studio/test_input.c
+      apps/studio/placement.c
+      apps/studio/inspector.c apps/studio/history.c
+      apps/studio/project_flow.c apps/studio/guard.c
+      tests/studio/preview_test.c tests/studio/diag_test.c
+      tests/studio/anim_test.c tests/studio/sprite_anim_test.c
+      tests/studio/tile_test.c
+      tests/studio/fx_test.c tests/studio/rules_test.c
+      tests/studio/persist_test.c tests/studio/nocode_test.c
+      tests/studio/recovery_test.c tests/studio/perf_test.c
+      tests/studio/layout_test.c tests/studio/a11y_test.c
+      tests/studio/keyboard_test.c
+      tests/studio/diag_kb_test.c
+      tests/studio/collider_prefab_test.c
+      tests/studio/render2d_test.c
+      tests/studio/map_world_test.c
+      tests/studio/anim_adv_test.c
+      tests/studio/audio_adv_test.c
+      tests/studio/input_ui_adv_test.c tests/studio/gamepad_test.c
+      tests/studio/asset_adv_test.c
+      tests/studio/logic_adv_test.c
+      tests/studio/multi_test.c tests/studio/prefab_test.c
+      tests/studio/layers_test.c tests/studio/camera_test.c
+      tests/studio/rule_debug_test.c tests/studio/audio_group_test.c
+      tests/studio/i18n_ui_test.c tests/studio/map_perf_test.c)
     mathot_editor_notices(mathot_editor_app)
     add_custom_target(mathot_editor_assets
       COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -250,13 +253,19 @@ if(MATHOT_GRAPHICS)
     target_compile_definitions(mathot_editor_app PRIVATE MATHOT_STUDIO_EDITOR=1)
     add_dependencies(mathot_editor_app mathot_editor_assets)
     set_target_properties(mathot_editor_app PROPERTIES OUTPUT_NAME mathot-editor)
+    target_include_directories(mathot_editor_app PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
     target_link_libraries(mathot_editor_app PRIVATE mathot_studio_runtime mathot::mathot SDL3::SDL3)
     if(UNIX AND NOT APPLE)
       target_link_libraries(mathot_editor_app PRIVATE ${CMAKE_DL_LIBS})
     endif()
-    add_executable(mathot_player examples/player.c)
+    add_executable(mathot_player apps/player/player.c)
     add_dependencies(mathot_player mathot_editor_assets)
     set_target_properties(mathot_player PROPERTIES OUTPUT_NAME mathot-player)
+    target_include_directories(mathot_player PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
     target_link_libraries(mathot_player PRIVATE mathot_studio_runtime mathot::mathot SDL3::SDL3)
     if(UNIX AND NOT APPLE)
       target_link_libraries(mathot_player PRIVATE ${CMAKE_DL_LIBS})

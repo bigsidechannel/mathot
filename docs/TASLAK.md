@@ -27,8 +27,8 @@
 - **27 Aralık 2026 [Obsidian Dark tasarım sistemi (#148), kabuk/panel yapısı (#149) ve Content Drawer/Console/cila (#150)](UI_TASARIM_SISTEMI.md):**
   Kullanıcı onayıyla `#148` Adım 1 (`a1cf303`, CI `52020243940` `8/8`
   kapalı) kapsamında merkezi tek C23 `StudioTheme` token yapısı
-  ([theme.h](../examples/studio/theme.h),
-  [theme.c](../examples/studio/theme.c)), `4/8/12 px` boşluk, `4/6 px` köşe
+  ([theme.h](../apps/studio/theme.h),
+  [theme.c](../apps/studio/theme.c)), `4/8/12 px` boşluk, `4/6 px` köşe
   yarıçapları, `16/14 px` tutarlı çizgi ikonları, sayısal hizalama ve
   İngilizce editör UI sözlüğü uygulandı. `#149` Adım 2 (`33c1e70`, CI
   `52023362263` `8/8` kapalı) kapsamında çift üst şerit kaldırılarak ince

@@ -60,7 +60,7 @@ belgelerinde ayrı tutulur.
 ## Editör performans ölçümleri (#56)
 
 [#56](https://github.com/bigsidechannel/mathot/issues/56) kapsamında
-[perf_test.c](../examples/studio/perf_test.c) ve
+[perf_test.c](../tests/studio/perf_test.c) ve
 [studyo-performans.py](../scripts/studyo-performans.py) ile küçük (`8`
 nesne) ve büyük (`256` nesne) sahnelerde proje açılış, 100 seçim
 ortalaması, atomik kaydetme, 60 gerçek Vulkan çizim+sunum karesi
@@ -106,14 +106,14 @@ aşama bazlı süre dağılımı (`step`, `draw`, `present`) ve doku kaynak ömr
 
 ### Test-only fixture ve ölçüm protokolü
 
-- **Fixture** ([perf_test.c](../examples/studio/perf_test.c)
+- **Fixture** ([perf_test.c](../tests/studio/perf_test.c)
   `studio_build_frame_perf_fixture`): `128` sahne nesnesi (`8` PNG
   animasyon klibi × 4 kare + `8` `mathot-atlas-v1` kararlı kimlikli klip ×
   4 kare + `112` yerleşik sprite nesnesi), `32` boyalı karo (`24` arka
   plan + `8` çarpışma), `2` atlas (`assets/atlas_a.atlas.json`,
   `assets/atlas_b.atlas.json`) ve `3` deterministik kural (girdi hareketi,
   temas puanı, zamanlayıcı puanı).
-- **Koşu** ([frame_metrics.c](../examples/studio/frame_metrics.c),
+- **Koşu** ([frame_metrics.c](../apps/studio/frame_metrics.c),
   [alloc_probe.c](../tests/alloc_probe.c),
   [studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py)): `15` ısınma
   karesi sonrası `120` sabit adımlı (`16.666667 ms`) kare ölçülür; her
@@ -148,8 +148,8 @@ SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy python3 scripts/studyo-kare-olcum.py 
    ile kare başına `vmaMapMemory`/`vmaUnmapMemory` kaldırıldı, 2× kapasite
    büyümesi ve `angle == 0` / yatay dikdörtgen trigonometri atlaması eklendi.
 4. **Toplu çizim gönderimi ve O(1) klip erişimi**
-   ([view.c](../examples/studio/view.c), [sim.c](../examples/studio/sim.c),
-   [studio.h](../examples/studio/studio.h)): Sahne sprite'ları, karolar,
+   ([view.c](../apps/studio/view.c), [sim.c](../apps/studio/sim.c),
+   [studio.h](../apps/studio/studio.h)): Sahne sprite'ları, karolar,
    ızgara, yuvarlatılmış kutular, kenarlıklar ve metin glifleri birebir
    aynı çizim sırasıyla yığın tamponlarında toplu gönderildi; `top()`
    içindeki çift `studio_dirty` hesabı teke indirildi; `StudioAnimRuntime`
@@ -222,7 +222,7 @@ SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy python3 scripts/studyo-kare-olcum.py 
 
 30 Aralık 2026 tarihinde `c0a5cdd` üzerinde Google Colab Linux (Mesa
 `llvmpipe`, Xvfb, `SDL_AUDIO_DRIVER=dummy`) ortamında
-`studio_measure_large_map` ([map_perf_test.c](../examples/studio/map_perf_test.c))
+`studio_measure_large_map` ([map_perf_test.c](../tests/studio/map_perf_test.c))
 ile 3 katmanlı (`bg`, `fg`, `col`) ve FNV-1a sağlama toplamlı `.mtmap`
 dosyaları için 3 turlu ortanca yükleme süresi, tepe yığın belleği, görünür
 alan kırpma süresi (`p50`/`p95`, 60 kayan kamera karesi), kırpılan hücre

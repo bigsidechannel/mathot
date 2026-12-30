@@ -108,7 +108,7 @@ def audit_repo(root_raw: Path | str) -> dict:
     for name in texts:
         if name not in notices:
             raise ValueError(f"Editör bildirimi tanımlanmamış: {name}")
-    package = notice_bytes(root / "examples/studio/package.c")
+    package = notice_bytes(root / "apps/studio/package.c")
     if b"DejaVu Sans" in package or b"editor_notices.h" not in package:
         raise ValueError("Editör güncel bildirimleri kullanmıyor.")
     return {"ok": True, "mode": "repo", "notices": len(texts), "links": len(links)}

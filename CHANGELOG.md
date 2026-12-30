@@ -9,7 +9,7 @@
   örneği ve 3B testleri kaldırıldı. `audio_dsp` (`MtSpatialListener`,
   `MtSpatialSource`) ve `spline` (`MtCatmullRom2`) yalnızca 2D vektörlerle
   (`MtVec2`) sadeleştirildi.
-- **D8.34** · [Tanı listesinden](examples/studio/README.md) `Shift+F7`
+- **D8.34** · [Tanı listesinden](apps/studio/README.md) `Shift+F7`
   ve `Enter` ile sorunlu nesneye, `F2` ve `F3` ile ad ve dönüşüm
   alanlarına gidilebilir. `Shift+F3` bozuk görsel bağlantısını onarır.
   İki pencere boyutunda odak, geri alma ve yeniden açma sınanır.
@@ -101,7 +101,7 @@
   ve çizim bütçesini doğrular. Eklenen API ve stüdyo davranışları 1.44.0
   adayı kapsamındadır.
 
-- Dalga 8 D8.8–D8.10 kapsamında [dışbükey poligon collider](examples/studio/README.md)
+- Dalga 8 D8.8–D8.10 kapsamında [dışbükey poligon collider](apps/studio/README.md)
   (`STUDIO_COLLIDER_POLYGON`, en çok 8 köşe), tuvalde köşe sürükleme,
   içbükey/eksik `poly|` reddi, `Escape` iptali ve tek adım Ctrl+Z/Ctrl+Y
   geri alma eklendi (`b5afbd5`). Dar Inspector (`<236 px`) şekil satırı
@@ -214,7 +214,7 @@
 - **Çok türlü kanıt oyunları ve `mathot-player` test kancaları (Dalga 6 · D6.1):**
   Motor deposu dışında 2 sahneli `platformer-kanit` ve `topdown-kanit` kanıt
   oyunları kurularak GPU, ASan/LSan ve `oyun-paketle.py` Linux paketiyle
-  doğrulandı (`docs/KANIT_OYUNLARI.md`). `examples/player.c` içine
+  doğrulandı (`docs/KANIT_OYUNLARI.md`). `apps/player/player.c` içine
   `studio_replay_init`, `active_layer_filter = -1`, `studio_estimate_memory_kb`,
   `--test-jump-at`, `--shot` ve `--test-right` için `input_map` sağ tuş
   beslemesi eklendi.
@@ -336,14 +336,14 @@
     bayt-bayt özdeş dahili dosyaların (ve yalnız bunları içeren
     klasörün) filtrelenmesi eklendi.
   - Yeni `--test-panels-160` ve `--test-panels-160-compact`
-    ([layout_test.c](examples/studio/layout_test.c)) iki boyutta
+    ([layout_test.c](tests/studio/layout_test.c)) iki boyutta
     (`1360×824`, `960×660`) `clipped=0 overlap=0` ile doğrulandı
     (`build` `44/44`, `build-gpu` `46/46`).
 
 - **Etkileşimli 2D Gizmo ve Camera Bounds (#159, `1.44.0` aday birikimi):**
   - Ortak çizim/hit geometrisi, HiDPI `SDL_GetWindowPixelDensity` ölçeği
     ve viewport kırpmalı 2D doğrudan dönüşüm gizmosu eklendi
-    ([gizmo.h](examples/studio/gizmo.h), [gizmo.c](examples/studio/gizmo.c)):
+    ([gizmo.h](apps/studio/gizmo.h), [gizmo.c](apps/studio/gizmo.c)):
     `W` Move (X/Y eksen okları, merkez serbest taşıma, Snap sırasında
     sabit off-grid eksen korunumu), `E` Rotate (mavi halka, açı yayı,
     15° snap ve canlı açı rozeti), `R` Scale (yerel X/Y ve orantılı 4
@@ -360,9 +360,9 @@
   - Kısayol uyarlaması: çıplak `W`/`E`/`R` gizmo kipleri oldu;
     `Export Manifest` -> `Ctrl+E`, `+15°` döndürme -> `Ctrl+R` oldu
     (`Shift+R`, `Alt+R`, `Ctrl+Shift+R` korundu). İlgili testler
-    ([diag_test.c](examples/studio/diag_test.c),
-    [project_flow.c](examples/studio/project_flow.c)) güncellendi.
-  - Yeni [gizmo_test.c](examples/studio/gizmo_test.c) ve
+    ([diag_test.c](tests/studio/diag_test.c),
+    [project_flow.c](apps/studio/project_flow.c)) güncellendi.
+  - Yeni [gizmo_test.c](tests/studio/gizmo_test.c) ve
     [studyo-gizmo.py](scripts/studyo-gizmo.py) iki boyutta (`1360×824`,
     `960×660`) ve yeni süreç kaydet/aç ile doğrulandı (`clipped=0`,
     `bounds_ratio=1.600`, `studyo-eslik.py` `state_diff=0`,
@@ -404,7 +404,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   alındı; loglar `%run%` altında kaldı ve kayıt koruması değiştirilmedi
   (Windows GPU CI `52088674565`, #158).
 
-- `examples/studio/frame_perf_test.c` `_WIN32` dalında `<psapi.h>`
+- `apps/studio/frame_perf_test.c` `_WIN32` dalında `<psapi.h>`
   `<windows.h>` öncesinden sonrasına taşındı (`perf_test.c` sırası;
   Windows GPU CI `52088355883` `HANDLE`/`DWORD` hatası, #157).
   `CMakeLists.txt` değişikliği gerekmedi; `bash scripts/windows-gpu.sh`
@@ -412,7 +412,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   `build-gpu` `46/46`) geçti.
 
 - `Rules` sekmesinde `+10 Score` eylem etiketi kırpması (`65 px > 64 px`,
-  `examples/studio/view.c` `rule_browser`) `th->space_xs` (`4 px`)
+  `apps/studio/view.c` `rule_browser`) `th->space_xs` (`4 px`)
   sütun boşlukları, `trig_w = 50 px`, `act_w = 68 px` ve `detail_x =
   row_r.x + 152 px` düzeniyle giderildi (#154). `delivery_test.c` ve
   `scripts/studyo-teslim.py` sekme değiştirmeden gerçek `Rules`
@@ -425,7 +425,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   başı tahsis, draw ve süre ölçümü ile düşük riskli Vulkan/stüdyo
   iyileştirmeleri uygulandı (`573e9a6`, CI `52084829257` `8/8`, #155):
   [tests/alloc_probe.c](tests/alloc_probe.c),
-  [examples/studio/frame_metrics.c](examples/studio/frame_metrics.c) ve
+  [apps/studio/frame_metrics.c](apps/studio/frame_metrics.c) ve
   [scripts/studyo-kare-olcum.py](scripts/studyo-kare-olcum.py) ile `128`
   nesne + `16` animasyon klibi (8 PNG + 8 Atlas; draw sayıları
   `1093`/`918`/`1059`/`138`) üzerinde önce/sonra ölçümü eklendi. Doku
@@ -451,8 +451,8 @@ katılımcı oturumu (`#73`) sınanmadı.
   sanitizer GPU test hedefleri için [cmake/Sanitizer.cmake](cmake/Sanitizer.cmake),
   [tests/lsan_nodelete.c](tests/lsan_nodelete.c) ve dar
   [cmake/lsan.supp](cmake/lsan.supp) eklendi (`libmathot.a` ve normal
-  derlemeler değişmedi). `src/ui/text.c`, `examples/studio/sprite_anim_test.c`
-  ve `examples/studio/map_perf_test.c` içindeki kalan `-Wall -Wextra -Wpedantic`
+  derlemeler değişmedi). `src/ui/text.c`, `tests/studio/sprite_anim_test.c`
+  ve `tests/studio/map_perf_test.c` içindeki kalan `-Wall -Wextra -Wpedantic`
   uyarıları giderildi.
 
 - Temiz projeden bağımsız 2D oyun teslimi regresyonu (`ac1ed45`, CI
@@ -470,7 +470,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   `snap_step_pos` ile negatif ve off-grid başlangıçlardan `0.25/0.5/1/2`
   ızgara adımlarına nudge/çoğaltma hizalaması eklendi; UTF-8 güvenli
   `Copy` adı kesmesi ve `autosave` korundu. Gerçek UI/klavye kabul testi
-  ([ergonomy_test.c](examples/studio/ergonomy_test.c),
+  ([ergonomy_test.c](tests/studio/ergonomy_test.c),
   [studyo-ergonomi.py](scripts/studyo-ergonomi.py); en fazla 2 PNG:
   `1360×824` ve `960×660`) eklendi.
 
@@ -512,7 +512,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   `--test-theme-compact` iki boyutta genişletildi.
 
 - 2D editör için merkezi Obsidian Dark tasarım sistemi (`StudioTheme`,
-  `examples/studio/theme.h`/`theme.c`, `docs/UI_TASARIM_SISTEMI.md`)
+  `apps/studio/theme.h`/`theme.c`, `docs/UI_TASARIM_SISTEMI.md`)
   eklendi: tüm editör UI renkleri merkezi yapıya alındı (oyun sahnesi
   renkleri ve `mathot-player` eşliği korundu), `4/8/12 px` boşluk,
   `4/6 px` köşe yarıçapları, `16/14 px` tutarlı çizgi ikonları, sayısal
@@ -842,7 +842,7 @@ Açık sınırlar: fiziksel GPU/hoparlör ve dış insan kullanıcı oturumu
 #61 Tuvalde seçim ve dar yerleşim düzeltildi. #62 Türkçe 2D
 çalışma alanı, örnek sahne ve Linux başlatıcısı eklendi. #41 PNG ve WAV
 rafı ile görsel bağlantısı kayıt turu Fedora üzerinde sınandı.
-[Kullanım ve sınırlar](examples/studio/README.md).
+[Kullanım ve sınırlar](apps/studio/README.md).
 
 #58 Sahne kaydında mevcut geçici dosyalar korunur. #59 Yeniden açılan
 sahnede eklenen düğüm boş bir kimlik alır. #60 Yönlendirme hesapları

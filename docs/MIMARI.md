@@ -6,7 +6,7 @@
 `mathot_studio_runtime` nesne kütüphanesinde tek kez derler. Editör ve
 player bu kodu bağlar. Panel çizimi, gizmo, giriş yönlendirme, sahne
 düzenleme komutları, proje yazımı ve paketleme editör hedefinde kalır.
-[Modül haritası](../examples/studio/README.md) uygulama ayrımını,
+[Modül haritası](../apps/studio/README.md) uygulama ayrımını,
 [çekirdek](../src/editor/README.md) veri sahipliğini açıklar.
 
 [Editör seçimi](kararlar/002-secim.md) sahneye göre saklanır. Birincil
@@ -21,7 +21,7 @@ bileşen biçimine taşımak kayıt ve C23 uyumluluğunu riske atacağından
 mevcut biçim korundu. Genel bileşen deposu henüz yok.
 
 **Sınır ve geri dönüş.** İki uygulama hâlâ Studio ve MtEditorApp veri
-yapılarını paylaşır. Tam bellek ayrımı sağlanmadı. [Düzenleme belleği](../examples/studio/edit_storage.c) artık yalnız editörde
+yapılarını paylaşır. Tam bellek ayrımı sağlanmadı. [Düzenleme belleği](../apps/studio/edit_storage.c) artık yalnız editörde
 ayrılır. StudioEditData tanımı yalnız editör hedefinde görünür. Tıklama bölgeleri,
 tanılar, sahne listesi, kural ve döşeme geçmişi ile sahne geçiş yedekleri
 bu depodadır. Simülasyon ilk geçişten önce editörün yedekleme işlevini
@@ -41,7 +41,7 @@ ortamıdır; yeni 3B editör yatırımı güncel ürün yol haritasından
 çıkarılmıştır, mevcut 1.x C23 API ve mevcut 3B modülleri korunur.
 [#38](https://github.com/bigsidechannel/mathot/issues/38) kapsamında
 [editör çekirdeği](../src/editor/README.md) grafik kapalıyken çalışır.
-[Masaüstü uygulaması](../examples/studio/README.md) SDL3 olaylarını alır
+[Masaüstü uygulaması](../apps/studio/README.md) SDL3 olaylarını alır
 ve Vulkan ile çizer. Düzenlenen veriyi oynatma kopyasından ayırır.
 [Sahne biçimi ve kararlar](EDITOR_PLANI.md) bu sınırların parçasıdır.
 [#51](https://github.com/bigsidechannel/mathot/issues/51) kapsamında
@@ -196,11 +196,11 @@ ve aşamalı uygulama) seçildi:
   `clip|<node_id>|<mode>|<count>` ile
   `cframe|<idx>|<duration_ns>|png|<rel_path>` satırlarını ekler;
   sahnede klip yokken `mathot-anim-v1` yazılır ve v1 okuma/geri dönüş
-  yolu korunur ([sim.c](../examples/studio/sim.c)). Yalnız göreli PNG
+  yolu korunur ([sim.c](../apps/studio/sim.c)). Yalnız göreli PNG
   yolları kabul edilir; bozuk v2 dosyaları hedef yapıyı değiştirmeden
   reddedilir ve kayıt `studio_save_bundle` ile atomiktir.
   Faz 2 ([#147](https://github.com/bigsidechannel/mathot/issues/147))
-  [atlas.c](../examples/studio/atlas.c) ile `mathot-atlas-v1` JSON
+  [atlas.c](../apps/studio/atlas.c) ile `mathot-atlas-v1` JSON
   doğrulamasını (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`,
   ızgara üst verisi `cell_w`/`cell_h`/`margin`/`spacing` ve kararlı
   kimlikli açık `{id, x, y, w, h, pivot}` kare kayıtları), atomik
@@ -216,22 +216,22 @@ ve aşamalı uygulama) seçildi:
 [#148](https://github.com/bigsidechannel/mathot/issues/148) Adım 1
 (`a1cf303`, CI `52020243940` `8/8`) kapsamında 2D editörün tüm arayüz
 renk, boşluk, köşe yarıçapı, ikon ve durum tokenları
-[theme.h](../examples/studio/theme.h) ve
-[theme.c](../examples/studio/theme.c) içinde tek bir merkezi `StudioTheme`
+[theme.h](../apps/studio/theme.h) ve
+[theme.c](../apps/studio/theme.c) içinde tek bir merkezi `StudioTheme`
 C23 yapısında toplandı; kurallar ve terim sözlüğü
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md) dosyasında belgelendi.
 [#149](https://github.com/bigsidechannel/mathot/issues/149) Adım 2
 (`33c1e70`, CI `52023362263` `8/8`) kapsamında `studio_apply_layout`
-([sim.c](../examples/studio/sim.c)) ikinci `40 px` viewport üst şeridini
+([sim.c](../apps/studio/sim.c)) ikinci `40 px` viewport üst şeridini
 kaldırarak viewport'u doğrudan tek `Toolbar` altından başlatır;
-`viewport_pick` ([editor.c](../examples/editor.c)) tuval seçimini etkin
+`viewport_pick` ([editor.c](../apps/studio/editor.c)) tuval seçimini etkin
 `s->layout.viewport` üzerinden `mt_editor_scene_pick` ile yapar.
 [#150](https://github.com/bigsidechannel/mathot/issues/150) Adım 3
 kapsamında alt panel gerçek iki sekmeye (`Content Drawer` | `Console`)
-ayrıldı; [library.c](../examples/studio/library.c) içindeki
+ayrıldı; [library.c](../apps/studio/library.c) içindeki
 `studio_refresh_folders` / `studio_asset_in_folder` ile gerçek proje ve
 yerleşik klasör ağacı (`StudioFolder`) oluşturuldu.
-[view.c](../examples/studio/view.c) ince `Menu Bar`, tek `Toolbar`,
+[view.c](../apps/studio/view.c) ince `Menu Bar`, tek `Toolbar`,
 viewport üstünde tek satır yarı saydam yüzer kapsül
 (`Speed`/`Zoom`/`Gizmo`/`Grid`), gerçek ağaçlı `Outliner` (`TREE_TOGGLE`,
 arama, kilit/görünürlük), 4 açılır kapanır kaydırılabilir kartlı
@@ -242,7 +242,7 @@ düzenli çok satırlı kart ızgarası, duyarlı `Animations`/`Effects`/`Rules`
 ipucu/seçim ve kamera/fare koordinat özeti) çizer. `Export Manifest` ve
 `Package Game` `File`/`Tools` menülerindedir; `mathot-editor` ve
 `mathot-player` `-Wformat=2` ile derlenir. Oyun sahnesi çizimi,
-[mathot-player](../examples/player.c) piksel eşliği ve 1.x C23 genel API
+[mathot-player](../apps/player/player.c) piksel eşliği ve 1.x C23 genel API
 sözleşmesi etkilenmez.
 
 [Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)

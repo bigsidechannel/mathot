@@ -9,9 +9,9 @@
 | 2D hedeflerini nasıl takip ederim? | [İlerleme haritası](atlas/README.md) |
 | Değişiklikler ne zaman GitHub’a gider? | [Eşitleme kararı](kararlar/003-esitleme-atlas.md) |
 | Colab ile işlemci testlerini nasıl çalıştırırım? | [Colab ve ajan akışı](COLAB.md) |
-| Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](../examples/studio/README.md) |
+| Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](../apps/studio/README.md) |
 | 2D editör arayüz tasarım sistemi ve token kuralları neler? | [UI tasarım sistemi (Obsidian Dark)](UI_TASARIM_SISTEMI.md) |
-| 2D dönüşüm gizmosu ve Camera Bounds nasıl çalışır? | [2D çalışma alanı](../examples/studio/README.md#etkileşimli-2d-gizmo-ve-camera-bounds-159) |
+| 2D dönüşüm gizmosu ve Camera Bounds nasıl çalışır? | [2D çalışma alanı](../apps/studio/README.md#etkileşimli-2d-gizmo-ve-camera-bounds-159) |
 | 1.x hangi uyumluluğu sağlar? | [Genel API sözleşmesi](API.md) |
 | Sürümü nasıl kurar, tüketiciyi ve API belgelerini nasıl sınarım? | [Dağıtım ve geçiş](DAGITIM.md) |
 | Oyun geçişinde hangi sınırlar ve sürüm kararı kaydedildi? | [Uyumluluk](YOL_HARITASI.md#uyum) |

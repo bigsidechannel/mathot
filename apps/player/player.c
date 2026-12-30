@@ -1,5 +1,5 @@
-#include "studio/studio.h"
-#include "studio/virtual_gamepad.h"
+#include "studio.h"
+#include "virtual_gamepad.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>

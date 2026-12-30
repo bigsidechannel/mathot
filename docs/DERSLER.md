@@ -301,7 +301,7 @@ reddi, ölçüm/PNG bütünlük denetimi ve önceki çıktıları koruyan
 güçlendirildi; Linux CTest üzerindeki
 [frame_scale_update.py](../tests/frame_scale_update.py)
 (`tools.frame_scale_update`) tüm senaryoları doğrular. Gerçek çalıştırma
-sırasında ayrıca [frame_metrics.c](../examples/studio/frame_metrics.c)
+sırasında ayrıca [frame_metrics.c](../apps/studio/frame_metrics.c)
 içindeki `studio_count_live_textures` işlevinin D1.3 tek yaprak atlas
 (`sheet_texture`) ve D1.2 ışık (`light_radial_tex`, `lightmap_rt`)
 dokuları yerine her atlas karesini ayrı sayarak `375/370` sahte ömür
@@ -456,7 +456,7 @@ senaryolarını doğrular.
 
 ## Bağımsız oyuncuda pencere öncesi argüman ve yol doğrulaması · D7.5
 
-[player.c](../examples/player.c) daha önce `--smoke-frames` olmadan verilen
+[player.c](../apps/player/player.c) daha önce `--smoke-frames` olmadan verilen
 test seçeneklerini sessizce temizleyip etkileşimli döngüye düşüyor, 6 argümanlı
 kipte pencere boyutlarını `(uint32_t)atoi` ile taşmaya açık çeviriyor ve
 proje/sahne/girdi doğrulamasından önce SDL penceresi ile Vulkan çizicisini
@@ -482,7 +482,7 @@ süzer. [window_repeat.c](../tests/window_repeat.c) geçersiz pencere
 
 ## Sahneyi silmeden önce geçişi doğrula · #163
 
-[Silme akışında](../examples/studio/workspace.c) önceki hata, kalan sahne
+[Silme akışında](../apps/studio/workspace.c) önceki hata, kalan sahne
 yüklenemediğinde ana dosyayı ve beş yan dosyayı kaybettiriyordu.
 Geçiş verisini ayrı yükle. Kaynakları geri alınabilir biçimde taşı ve en
 son başlangıç kaydını değiştir. Mevcut geçici dosyayı açma veya silme.
@@ -530,10 +530,10 @@ başına yeterli değildir. [Kayıt testi](../tests/editor_scene.c) daha yeni
 ## 27 Aralık 2026 · Yan dosyaları eksiksiz aç
 
 Eski yazıcı adsız katmanı boş son alanla kaydedebiliyor. Okuyucu bu
-alanı zorunlu sayınca katmanlar kayboluyordu. [Gizmo testi](../examples/studio/gizmo_test.c)
+alanı zorunlu sayınca katmanlar kayboluyordu. [Gizmo testi](../tests/studio/gizmo_test.c)
 yeniden açılan adsız katmanın görünürlüğünü denetler. Ayrıca prefab
 okumasının kapasiteye gelince başarıyla kesilmesi eksik kayda yol açıyordu.
-[Katman testi](../examples/studio/layers_test.c) 17 katman ve 129 bağlantıyı
+[Katman testi](../tests/studio/layers_test.c) 17 katman ve 129 bağlantıyı
 geri okur. Bozuk son satırda önceki veri korunmalıdır.
 
 ## 27 Aralık 2026 · Sahne ile aynı boyutta çalışma alanı
@@ -541,7 +541,7 @@ geri okur. Bozuk son satırda önceki veri korunmalıdır.
 Nesne sayısı dinamikken ağaç gezinmesindeki sabit 256 elemanlı ziyaret
 dizisi, üst düzeyde az sayıda kök bulunan büyük sahnelerde sınır dışı
 erişime açıktı. Yalnız çizilecek satır sayısını sınırlamak yeterli olmaz.
-Dizinleri gerçek sahne boyutuna göre ayır. [Ölçek deneyi](../examples/studio/foundation_test.c)
+Dizinleri gerçek sahne boyutuna göre ayır. [Ölçek deneyi](../tests/studio/foundation_test.c)
 geniş ve derin ağaç, daraltma, çoklu seçim ve kilitleri birlikte doğrular.
 
 ## `#160` bağımsız kabul regresyonları: `2×` ayırıcı tutma payı ve `--parity-preview` harici `F1` olayı · #160
@@ -549,14 +549,14 @@ geniş ve derin ağaç, daraltma, çoklu seçim ve kilitleri birlikte doğrular.
 `#160` bağımsız kabulünde iki gerçek regresyon yakalandı ve kök nedenleri
 ayrıştırıldı:
 (1) **Wayland `2×` `studyo-olcek.py` (`step=5 picked=9`, beklenen `0`)**:
-[sim.c](../examples/studio/sim.c) `studio_splitter_hit` tutma paylarını
+[sim.c](../apps/studio/sim.c) `studio_splitter_hit` tutma paylarını
 `layout_window_density(s)` ile çarptığında (`v_pad = 5.0f * d`,
 `h_pad_down = 3.5f * d`), tüm UI yerleşimi ham piksel uzayında sabit
 ölçülü olduğu için `2×` (`2720×1648`) yoğunlukta `v_pad = 10 px` oldu ve
-[placement.c](../examples/studio/placement.c) adım 4'teki `(v.x + 8, v.y + 8)`
+[placement.c](../apps/studio/placement.c) adım 4'teki `(v.x + 8, v.y + 8)`
 boş alan tıklaması Outliner ayırıcısı (`split = 1`) tarafından yutuldu
 (`h_pad_down = 7 px` de `split_y + 4` alt panel sekmelerine taşıyordu).
-`2×`'te `zoom=160.000` ise 20 Aralık 2026 [README.md](../examples/studio/README.md)
+`2×`'te `zoom=160.000` ise 20 Aralık 2026 [README.md](../apps/studio/README.md)
 kayıtlı orijinal davranışıdır (`2210/16 * 1.2` -> `fminf(160.0f, ...)`).
 `layout_window_density` kaldırılarak `studio_splitter_hit` sabit piksel
 paylarına (`v_pad = 5.0f`, `h_pad_up = 5.0f`, `h_pad_down = 3.5f`) alındı.
@@ -567,9 +567,9 @@ Piksel farkı yalnızca F1 Performance HUD dikdörtgenindeydi
 geometrisinden `0` regresyon). Saf `libSDL3.so.0` probu ve `gdb` ile
 X11/XWayland oturumunda yeni pencereye harici `SDL_EVENT_KEY_DOWN`
 (`SDLK_F1`, `scancode=58`, `raw=67`) geldiği ve
-[editor.c](../examples/editor.c) `--parity-preview` döngüsünün bunu
+[editor.c](../apps/studio/editor.c) `--parity-preview` döngüsünün bunu
 işleyip `s->show_perf_hud = true` yaptığı kanıtlandı. `--parity-preview`
-olay döngüsü [player.c](../examples/player.c) ile simetrik biçimde
+olay döngüsü [player.c](../apps/player/player.c) ile simetrik biçimde
 yalnızca `SDL_EVENT_QUIT` / `SDL_EVENT_WINDOW_CLOSE_REQUESTED` işleyecek
 şekilde yalıtıldı (`--test-perf-hud` oynatma içi F1 davranışı korundu).
 Regresyon kontrolü: `env -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER
@@ -581,7 +581,7 @@ scripts/studyo-eslik.py build-gpu/mathot-editor build-gpu/mathot-player`
 
 ## `#160` panel/Content Drawer SDL testi: metin odağı, `F11` ve opak geçmiş API · #160
 
-Yeni `--test-panels-160` (`examples/studio/layout_test.c`) kabul testi
+Yeni `--test-panels-160` (`tests/studio/layout_test.c`) kabul testi
 yazılırken üç test düzeneği noktası doğrulandı:
 (1) `s->editing == true` iken `SDLK_2` göndermek aracı `Tile` moduna
 çevirmek yerine metin kutusuna yazdı (beklenen odak koruması); araç
@@ -600,7 +600,7 @@ build-gpu/mathot-editor --test-panels-160 ...` ve
 
 ## Test içi `gizmo` sürükleme noktası, tarihçe başlangıç kaydı ve `layer_count` · #159
 
-Yeni [gizmo_test.c](../examples/studio/gizmo_test.c) kabul testi
+Yeni [gizmo_test.c](../tests/studio/gizmo_test.c) kabul testi
 yazılırken üç test düzeneği hatası yakalandı:
 (1) İki ekran noktası arasında doğrusal ara nokta alınırken
 `(a + b) * 0.55f` yazmak `a + (b - a) * 0.55f` yerine yanlış piksele
@@ -622,7 +622,7 @@ Windows GPU CI `52088674565` koşusunda `--test-anim-save` adım 8'de
 başarısız oldu. Kök neden `scripts/studyo-windows.cmd` içinde daha önce
 aynı `%run%` çalışma dizininde koşan `--test-rules` adımının
 `editor_scene.mtscene` (ve yan dosyalarını) yazması ve
-[editor.c](../examples/editor.c) `save_current` yolunun proje dışı örnek
+[editor.c](../apps/studio/editor.c) `save_current` yolunun proje dışı örnek
 sahnede `!s->opened` iken var olan `editor_scene.mtscene` dosyasını
 bilinçli olarak korumasıdır. Kayıt koruması değiştirilmedi;
 [studyo-windows.cmd](../scripts/studyo-windows.cmd) içinde
@@ -635,9 +635,9 @@ dosyalar korunur; ayrıca CTest.
 
 ## Windows `psapi.h` başlık sırası · #157
 
-`examples/studio/frame_perf_test.c` içinde `_WIN32` dalında `<psapi.h>`,
+`apps/studio/frame_perf_test.c` içinde `_WIN32` dalında `<psapi.h>`,
 `<windows.h>` öncesinde eklendiği için Windows GPU CI `52088355883`
-koşusunda `HANDLE`/`DWORD` tanımsız kaldı. [perf_test.c](../examples/studio/perf_test.c)
+koşusunda `HANDLE`/`DWORD` tanımsız kaldı. [perf_test.c](../tests/studio/perf_test.c)
 içindeki doğru sıra (`<windows.h>` önce, `<psapi.h>` sonra) uygulandı;
 `.clang-format` `SortIncludes: Never` ayarlıdır ve ek bağlama bayrağı
 (`CMakeLists.txt`) gerekmedi. Regresyon kontrolü:
@@ -703,9 +703,9 @@ yakalanmasıdır.
 
 ## Birleşik teslimde `Rules` etiket kırpması ve `SDL_VIDEODRIVER` yalıtımı · #152 / #154
 
-`#152` birleşik teslim kurulum testi (`examples/studio/delivery_test.c`)
+`#152` birleşik teslim kurulum testi (`tests/studio/delivery_test.c`)
 son adımda `Rules` sekmesinde kalıp `s->ui_clipped_count == 0` denetlediğinde
-`clipped=1` raporladı. Kök neden `examples/studio/view.c` (`rule_browser`)
+`clipped=1` raporladı. Kök neden `apps/studio/view.c` (`rule_browser`)
 satır düzeninde `"+10 Score"` metninin (`font=0`, `65 px`) `64.0f` genişlik
 sınırını `1 px` aşmasıydı (`#152` sırasında `FILTER, 4` sekmesine geçiş
 kırpmayı gizlemişti). `#154` ile `rule_browser` sütunları `th->space_xs`
@@ -732,7 +732,7 @@ ve `two_scales=ok` denetimini birlikte sınar.
 
 ## Seçim/geçmiş tutarlılığı, katman kilidi ve negatif/off-grid Snap · #151
 
-Önceki `examples/editor.c` ve `examples/studio/sim.c` yollarında
+Önceki `apps/studio/editor.c` ve `apps/studio/sim.c` yollarında
 `studio_node_layer_locked` yalnız bazı noktalarda denetleniyor,
 `Undo`/`Redo` veya silme sonrası `multi_sel` ile `selected` dizinleri
 uyumsuz kalabiliyor ve `snap_step_pos` olmadan off-grid/negatif başlangıçta
@@ -740,7 +740,7 @@ uyumsuz kalabiliyor ve `snap_step_pos` olmadan off-grid/negatif başlangıçta
 tüm seçim/hizalama/taşıma/silme yollarına bağlandı, sahne değiştiren
 işlemler atomik sonraki sahne kopyasıyla `mt_editor_history_push`
 kullandı ve `reconcile_selection` eklendi. Regresyon kontrolü:
-[ergonomy_test.c](../examples/studio/ergonomy_test.c) ve
+[ergonomy_test.c](../tests/studio/ergonomy_test.c) ve
 [studyo-ergonomi.py](../scripts/studyo-ergonomi.py) (`--test-ergonomy`,
 `--test-ergonomy-compact`, `--test-ergonomy-reopen`) gerçek UI/klavye
 girdileriyle tüm koruma, Snap (`0.25/0.5/1/2`), undo/redo dal iptali ve
@@ -750,9 +750,9 @@ yeniden açma eşliğini sınar; test-only kurulumlar (`ParentA`/`ChildB`/
 ## `-Wformat=2` sabit biçim dizgeleri ve Content Drawer ağaç düzeni · #150
 
 `mathot-editor` ve `mathot-player` hedeflerine `-Wformat=2` eklendiğinde
-[sim.c](../examples/studio/sim.c) içindeki `resolve_runtime_scene_path`
+[sim.c](../apps/studio/sim.c) içindeki `resolve_runtime_scene_path`
 biçim dizgesi dizisi (`fmts[i]`) `-Wformat-nonliteral` uyarısı üretti ve
-[editor.c](../examples/editor.c) içindeki koşullu biçim dizgesi sabit
+[editor.c](../apps/studio/editor.c) içindeki koşullu biçim dizgesi sabit
 literal biçimine çevrildi. Ayrıca 2 sütunlu Content Drawer klasör
 ağacında `FOLDER_TOGGLE` tıklama kutusu `FOLDER_SELECT` kutusunun içine
 bindiğinde çakışma denetimi (`studyo-raf.py`) bunu örtüşme sayabilirdi;
@@ -779,11 +779,11 @@ ile zaman çizelgesinde bir/iki kareyi gerçek editörde iki boyutta sına.
   karede `studio_test_click_at` ile çoklu tıklama ve
   `studio_test_key(SDLK_SPACE)` kuyruğa atıldığında oynatma durumu
   beklenenden erken değişebildi. Kalıcı düzeltme olarak
-  `studio_atlas_import` ([atlas.c](../examples/studio/atlas.c)) mevcut
-  `studio_reload_assets(s)` ([library.c](../examples/studio/library.c))
+  `studio_atlas_import` ([atlas.c](../apps/studio/atlas.c)) mevcut
+  `studio_reload_assets(s)` ([library.c](../apps/studio/library.c))
   akışını çağıracak ve aktif sekme, PNG seçimi ile kararlı atlas kare
   kimliğini koruyacak biçimde güncellendi;
-  [sprite_anim_test.c](../examples/studio/sprite_anim_test.c) içindeki
+  [sprite_anim_test.c](../tests/studio/sprite_anim_test.c) içindeki
   geçici `studio_reload_assets(s)` adımı kaldırılarak iki pencere
   boyutunda (`1360×824`, `960×660`) import sonrası anlık medya rafı
   kartı görünürlüğü (`ASSET`) ile `atlas_format_ok` içinde
@@ -797,7 +797,7 @@ ile zaman çizelgesinde bir/iki kareyi gerçek editörde iki boyutta sına.
   18 kontrolü unutulmamalıdır.
 
 - #146 ilk CI (`51979774222`, `7/8`) biçim kontrolünde
-  `examples/studio/studio.h:25` satırındaki `STUDIO_ANIM_SRC_NONE`
+  `apps/studio/studio.h:25` satırındaki `STUDIO_ANIM_SRC_NONE`
   Doxygen yorumu `clang-format` 18.1.8 ile hizalama hatası verdi. Kök
   neden yerel `clang-format` sürümünün (23.1.8) CI'daki sürümle
   (18.1.8) farklı yorum hizalama kuralı uygulamasıdır. Satır `7b1bd57`
@@ -806,7 +806,7 @@ ile zaman çizelgesinde bir/iki kareyi gerçek editörde iki boyutta sına.
   önce değişen tüm C/H dosyalarında `clang-format` sürüm 18
   (`--dry-run --Werror`) kontrolü çalıştır.
 
-- #146 sırasında `examples/studio/sprite_anim_test.c` içinde sahne
+- #146 sırasında `tests/studio/sprite_anim_test.c` içinde sahne
   nesnelerinin ön kurulumu, başlangıç ve `Bağla` öncesi
   `s->selected_asset` seçimi, kamera `home_zoom` hizalaması,
   `switch`/`restart` kurulumu ve `save_fail_commit` hata enjeksiyonu
@@ -819,7 +819,7 @@ ile zaman çizelgesinde bir/iki kareyi gerçek editörde iki boyutta sına.
   değişen tüm C dosyalarında `clang-format --dry-run --Werror` ve
   `python3 scripts/studyo-sprite-anim.py` doğrulaması çalıştır.
 
-- #141 sırasında `examples/editor.c` içindeki eski `frames < 11` çıkış
+- #141 sırasında `apps/studio/editor.c` içindeki eski `frames < 11` çıkış
   koşulu `14` adımlık animasyon kabul testinin eksik tamamlanmasını
   kabul edebilirdi. Tek `anim_limit` değişkeniyle
   (`anim_reload ? 2 : STUDIO_ANIM_SAVE_STEPS`) giderildi; regresyon
@@ -839,7 +839,7 @@ ile zaman çizelgesinde bir/iki kareyi gerçek editörde iki boyutta sına.
   `scripts/studyo-eslik.py build-gpu/mathot-editor build-gpu/mathot-player`
   (`state_diff=0`, `PAE=257`) ile doğrula.
 
-- #128 sırasında `<sahne>.prefabs` yan dosyası `examples/editor.c` içinde
+- #128 sırasında `<sahne>.prefabs` yan dosyası `apps/studio/editor.c` içinde
   `studio_save_bundle` dışında ve dönüş değeri yoksayılarak yazıldığı,
   `studio_prefab_refs_save` sabit `.tmp` kullandığı ve `studio_edit_hash`
   `prefab_refs` alanlarını kapsamadığı için `.prefabs` yazım engelinde
@@ -1050,7 +1050,7 @@ regresyon kontrolünü ekle.
   oluşmasıyla oyunun temiz makinede açılmasını ayrı doğrula.
 
 - #42 için sanal ekran %200 olsa bile varsayılan SDL penceresi 1360×824
-  pikselde kaldı. [Yerleştirme kontrolü](../examples/studio/README.md)
+  pikselde kaldı. [Yerleştirme kontrolü](../apps/studio/README.md)
   yüksek yoğunluk ister. Pencere boyutu, piksel boyutu ve SDL yoğunluğu
   beklenen oranı vermeden sonuç kabul edilmez. Ayrı oturumda otomatik
   portal başlatmayı kapatmak geçici dizinde dosya sistemi bağlanmasını önler.

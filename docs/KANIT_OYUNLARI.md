@@ -52,7 +52,7 @@ motor pürüzlerini kaydeder.
 
 ## 4. Yakalanan Motor Pürüzleri
 
-### D6.1 içinde giderilenler (`examples/player.c`)
+### D6.1 içinde giderilenler (`apps/player/player.c`)
 
 - `--test-right` daha önce yalnız kural hareketini (`dx=1`) sürüyordu,
   `s.input_map` içine `SDL_SCANCODE_RIGHT` yazmadığı için

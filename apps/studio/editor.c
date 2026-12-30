@@ -1,5 +1,5 @@
-#include "../src/platform/window.h"
-#include "studio/editor_internal.h"
+#include "../../src/platform/window.h"
+#include "editor_internal.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -65,7 +65,7 @@ oturumda doğrulanmadı; [dalga kuyruğu](DALGA_KUYRUGU.md) içindeki
 
 ## 3. Eski Kayıt ve Yan Dosya Geriye Uyumluluk Matrisi (#82)
 
-`examples/studio/foundation_test.c` içindeki `check_legacy_compat_matrix_d62`
+`tests/studio/foundation_test.c` içindeki `check_legacy_compat_matrix_d62`
 ve `scripts/studyo-guncelleme.py --player` gerçek C23 yükleyicilerini sınar:
 
 | Biçim | Eski girdi | Sonuç |

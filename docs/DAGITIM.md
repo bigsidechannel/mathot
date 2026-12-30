@@ -12,7 +12,7 @@ Arşivi açarken dizin yapısını ve `share/mathot/licenses` bildirimlerini kor
 İndirdiğin dosyaların SHA-256 özetlerini sürümdeki `SHA256SUMS` ile
 karşılaştır. 1.36.0 sürümünde Linux Apps arşivi üç hazır uygulama
 içerir. SDL3 3.4.22 ve Vulkan 1.3 kurulu sistemde arşivi açıp
-`./editor.sh` çalıştır. [Kayıt ve kullanım](../examples/studio/README.md).
+`./editor.sh` çalıştır. [Kayıt ve kullanım](../apps/studio/README.md).
 
 [Windows GPU denemesi](WINDOWS_GPU.md) için 1.0.0 sürümüne ait
 test paketi veya ilgili commit için başarılı Windows GPU iş akışı gerekir.

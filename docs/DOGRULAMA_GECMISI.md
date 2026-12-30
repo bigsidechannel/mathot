@@ -88,7 +88,7 @@ ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 12 (uzamsal ses/DSP,
 çoklu dil i18n ve erişilebilirlik) tamamlandı.
 
 [1.18.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.18.0)
-ile görsel 2D editör masaüstü uygulaması (`mathot-editor`, `examples/editor.c`)
+ile görsel 2D editör masaüstü uygulaması (`mathot-editor`, `apps/studio/editor.c`)
 ve grafikten bağımsız oturum API'si (`editor_app.h`) eklendi.
 
 [1.19.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.19.0)

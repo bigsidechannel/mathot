@@ -8,7 +8,7 @@
 
 30 Aralık 2026 · Gamepad başlatma, menü gezintisi (D-pad/South) ve bağlantı
 kopması `edf6ca0` üzerinde Colab Linux Xvfb llvmpipe ile doğrulandı:
-`examples/studio/gamepad.c`, `gamepad_test.c`, `virtual_gamepad.h`;
+`apps/studio/gamepad.c`, `gamepad_test.c`, `virtual_gamepad.h`;
 `build-gpu` (GCC) CTest 109/109, ASan/UBSan `editor.*` 20/20,
 `clang-format-18` 0 hata. `logic_adv` testindeki replay sızıntısı giderildi.
 Fiziksel oyun kumandası doğrulaması (`09.07`) insanda bekliyor.
@@ -28,7 +28,7 @@ Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 kayıt sürümü gö
 `STUDIO_REPLAY_ACT_JUMP`/`INTERACT`, `studio_replay_record_frame`,
 `studio_replay_step_frame`, `studio_replay_apply_to_input`, `logic_rt`
 telemetrisi, `package.c` geçici `.so.hot.`/`.dll.hot.` filtresi,
-`mathot-player --load-save`/`--replay`, `examples/studio/logic_adv_test.c` ve
+`mathot-player --load-save`/`--replay`, `tests/studio/logic_adv_test.c` ve
 `scripts/studyo-oyun-mantigi.py` (`editor.logic_adv`) eklendi.
 `clang-format-18` 0 hata, Clang-18 sıkı C23 derlemesi,
 `run-clang-tidy-18 -p build-tidy` `CI_TIDY_RC=0`, `api-belgesi.py`
@@ -456,9 +456,9 @@ süitinin geçtiği varsayılmamalı. [Görsel dayanaklar](UI_REFERANSLARI.md).
 
 ## Panel ayırıcıları ve temiz Content Drawer · [#160](https://github.com/bigsidechannel/mathot/issues/160)
 
-- **Üretim ve mimari özet ([studio.h](../examples/studio/studio.h),
-  [sim.c](../examples/studio/sim.c), [library.c](../examples/studio/library.c),
-  [view.c](../examples/studio/view.c), [editor.c](../examples/editor.c))**:
+- **Üretim ve mimari özet ([studio.h](../apps/studio/studio.h),
+  [sim.c](../apps/studio/sim.c), [library.c](../apps/studio/library.c),
+  [view.c](../apps/studio/view.c), [editor.c](../apps/studio/editor.c))**:
   Güvenli min/max sınırları (`STUDIO_LEFT_MIN_W=152`,
   `STUDIO_RIGHT_MIN_W=204`, `STUDIO_BOTTOM_MIN_H=154`,
   `STUDIO_VIEWPORT_MIN_W=320`, `STUDIO_VIEWPORT_MIN_H=180`,
@@ -467,13 +467,13 @@ süitinin geçtiği varsayılmamalı. [Görsel dayanaklar](UI_REFERANSLARI.md).
   düzen reddi, küçültme/geri yükleme sırasında kullanıcı `panel_*`
   tercihlerinin korunması, dar `152 px` Outliner 2 satır Tile bar ve
   dar tuval (`320..379 px`) 2 satır yüzer kapsül düzeni uygulandı.
-  [library.c](../examples/studio/library.c) içinde `is_bundled_editor_file`
+  [library.c](../apps/studio/library.c) içinde `is_bundled_editor_file`
   yalnız dağıtılan `editor-data/<dosya>` ile bayt-bayt özdeş
   `assets/editor/` dosyalarını ve yalnız bu dosyaları içeren
   `assets/editor` klasörünü gizler; farklı içerikli aynı adlı dosyalar,
   karışık klasörler ve kullanıcı `icons`/`type` varlıkları korunur.
-- **Gerçek SDL regresyon testi ([layout_test.c](../examples/studio/layout_test.c),
-  [editor.c](../examples/editor.c))**:
+- **Gerçek SDL regresyon testi ([layout_test.c](../tests/studio/layout_test.c),
+  [editor.c](../apps/studio/editor.c))**:
   `--test-panels-160` (`1360×824`) ve `--test-panels-160-compact`
   (`960×660`) eklendi; üç ayırıcı min/max sürükleme, odak/seçim/history
   undo-redo korunumu, dar Outliner Tile bar, dar tuval kapsülleri,
@@ -511,7 +511,7 @@ Onaylı `v1.43.0` sürümünün `VERSION` ve
 [examples/consumer/CMakeLists.txt](../examples/consumer/CMakeLists.txt)
 karşılığı `1.43.0` oldu. Yayın engeli
 `#158` (Windows GPU CI `52088674565`: `--test-anim-save` adım 8) için
-[editor.c](../examples/editor.c) `save_current` kayıt koruması
+[editor.c](../apps/studio/editor.c) `save_current` kayıt koruması
 değiştirilmeden [studyo-windows.cmd](../scripts/studyo-windows.cmd)
 içinde `--test-anim-save` ve `--test-anim-reload` aynı yeni ayrı alt
 dizinde (`%run%\anim`) çalıştırıldı; loglar mevcut `%run%` altında
@@ -519,9 +519,9 @@ kaldı. Gerçek Linux (NVIDIA RTX 5070, X11) doğrulamasında aynı
 dizinde `--test-rules` sonrası `--test-anim-save` adım 8'de reddedildi
 (`editor_scene.*` SHA256 korundu), ayrı alt dizinde `anim-save` ve
 `anim-reload` geçti ve önceki dosyalar korundu. Yayın engeli
-`#157` (Windows GPU CI `52088355883`: `examples/studio/frame_perf_test.c`
+`#157` (Windows GPU CI `52088355883`: `apps/studio/frame_perf_test.c`
 `_WIN32` dalında `<psapi.h>`/`<windows.h>` sırası nedeniyle
-`HANDLE`/`DWORD` tanımsız) `examples/studio/perf_test.c` sırasına
+`HANDLE`/`DWORD` tanımsız) `tests/studio/perf_test.c` sırasına
 (`<windows.h>` önce) alınarak yerelde düzeltildi; `CMakeLists.txt`
 değişikliği gerekmedi. `bash scripts/windows-gpu.sh` (`240/240`,
 `mathot-windows-gpu.zip` SHA256 `b711884d24c4b864ad128a18ae9bad19b4d6b69a0cca0075006f6f17b6a3cdbe`),
@@ -557,7 +557,7 @@ oturumu) ve fiziksel Windows GPU/hoparlör sınırları ayrı izlenir.
 
 ## Rules sekmesinde `+10 Score` kırpma düzeltmesi · [#154](https://github.com/bigsidechannel/mathot/issues/154)
 
-- **Düzeltme ([view.c](../examples/studio/view.c))**: `rule_browser`
+- **Düzeltme ([view.c](../apps/studio/view.c))**: `rule_browser`
   satır sütunları `col_gap = th->space_xs` (`4 px`) token boşluğuyla
   hizalandı: `num` sağ sınırı `row_r.x + 22 px` (`18 px`), tetikleyici
   `trig_w = 50 px` (`Input` `36`, `Timer` `38`, `Invalid` `46`, `Collide`
@@ -566,9 +566,9 @@ oturumu) ve fiziksel Windows GPU/hoparlör sınırları ayrı izlenir.
   `detail_x = act_x + act_w + col_gap` (`row_r.x + 152 px`; önceki
   `150 px` ile yalnızca `2 px` fark, sağ tıklama alanları ve düğme
   davranışı aynen korundu, sabit etiketlerde ellipsis kullanılmadı).
-- **Gerçek regresyonlar ([delivery_test.c](../examples/studio/delivery_test.c),
-  [rules_test.c](../examples/studio/rules_test.c),
-  [studio.h](../examples/studio/studio.h), [editor.c](../examples/editor.c),
+- **Gerçek regresyonlar ([delivery_test.c](../tests/studio/delivery_test.c),
+  [rules_test.c](../tests/studio/rules_test.c),
+  [studio.h](../apps/studio/studio.h), [editor.c](../apps/studio/editor.c),
   [studyo-teslim.py](../scripts/studyo-teslim.py),
   [studyo-kurallar.py](../scripts/studyo-kurallar.py))**:
   - `delivery_test.c` adım 30'daki `FILTER, 4` sekme geçişi kaldırıldı;
@@ -620,8 +620,8 @@ animasyonlu 2D sahne (`128` nesne, `16` klip = `8` PNG × 4 kare + `8`
 sabit kare) için kare başına `malloc`/`calloc`/`realloc`, draw sayısı,
 aşama süreleri (`step`/`draw`/`present`) ve kaynak ömrü ölçüldü
 ([alloc_probe.c](../tests/alloc_probe.c),
-[frame_metrics.c](../examples/studio/frame_metrics.c),
-[perf_test.c](../examples/studio/perf_test.c),
+[frame_metrics.c](../apps/studio/frame_metrics.c),
+[perf_test.c](../tests/studio/perf_test.c),
 [studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py)):
 
 - **Kök bulgular (Önce)**:
@@ -647,8 +647,8 @@ aşama süreleri (`step`/`draw`/`present`) ve kaynak ömrü ölçüldü
     arama tablosu (geri kaydırmalı silme), sürekli eşlenmiş (`MAPPED_BIT`)
     2× büyüyen örnek arabelleği ve eksen hizalı çizgi / `angle == 0` hızlı
     yolu.
-  - [view.c](../examples/studio/view.c), [sim.c](../examples/studio/sim.c),
-    [studio.h](../examples/studio/studio.h): `mt_renderer_sprites` /
+  - [view.c](../apps/studio/view.c), [sim.c](../apps/studio/sim.c),
+    [studio.h](../apps/studio/studio.h): `mt_renderer_sprites` /
     `mt_renderer_lines` toplu yığın gönderimi (birebir aynı çizim sırası),
     tek `studio_dirty` hesabı ve `StudioAnimRuntime` için O(1) `clip_index`
     + düğüm kimliği aralığı hızlı elemesi.
@@ -737,10 +737,10 @@ testindeki LeakSanitizer raporlarının kök nedeni kesinleştirildi:
 - **Derleyici uyarı temizliği (`0` uyarı)**:
   [src/ui/text.c](../src/ui/text.c) (`ascii_glyphs` `MATHOT_HAS_GRAPHICS`
   içine alındı),
-  [examples/studio/sprite_anim_test.c](../examples/studio/sprite_anim_test.c)
+  [tests/studio/sprite_anim_test.c](../tests/studio/sprite_anim_test.c)
   (kullanılmayan `p` kaldırıldı) ve
-  [examples/studio/map_perf_test.c](../examples/studio/map_perf_test.c)
-  (`uint32_t` döngü sayaçları); `examples/player.c` uyarısı `#152`
+  [tests/studio/map_perf_test.c](../tests/studio/map_perf_test.c)
+  (`uint32_t` döngü sayaçları); `apps/player/player.c` uyarısı `#152`
   (`ac1ed45`) içinde zaten giderilmişti. Normal, tam sanitizer ve
   grafiksiz sanitizer derlemelerinde `0` uyarı.
 - **Doğrulama**:
@@ -769,9 +769,9 @@ testindeki LeakSanitizer raporlarının kök nedeni kesinleştirildi:
 ## Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152)
 
 Tek boş projeden bağımsız oynanabilir 2D oyun teslimi otomatik zinciri
-tamamlandı ([delivery_test.c](../examples/studio/delivery_test.c),
-[editor.c](../examples/editor.c), [player.c](../examples/player.c),
-[studio.h](../examples/studio/studio.h),
+tamamlandı ([delivery_test.c](../tests/studio/delivery_test.c),
+[editor.c](../apps/studio/editor.c), [player.c](../apps/player/player.c),
+[studio.h](../apps/studio/studio.h),
 [CMakeLists.txt](../CMakeLists.txt),
 [studyo-teslim.py](../scripts/studyo-teslim.py)):
 
@@ -794,7 +794,7 @@ tamamlandı ([delivery_test.c](../examples/studio/delivery_test.c),
   eksik oynatıcı enjeksiyonunda önceki paketin bayt bayt korunduğunu
   sınar (`DELIVERY_REOPEN_EXPORT_OK file_export=1 tools_guard=1`).
 - **Taşınan Unicode paket başlatıcısı ve tek koşuda eşlik**:
-  `examples/player.c` argüman ayrıştırıcısı `--test-right` ve
+  `apps/player/player.c` argüman ayrıştırıcısı `--test-right` ve
   `--anim-trace` seçeneklerini aynı koşuda birleştirecek ve
   `PLAYER_AUDIO_STREAM` kanıtı üretecek biçimde güncellendi. Paket
   boşluk + Türkçe/Unicode dizine (`Temiz Sistem/Taşınmış Oyun Şölen 152`)
@@ -823,7 +823,7 @@ tamamlandı ([delivery_test.c](../examples/studio/delivery_test.c),
   integrated=ok two_scales=ok`), `studyo-paketle-editor.py`,
   `studyo-atlas-anim.py`, `studyo-sprite-anim.py`, `studyo-eslik.py`
   (`state_diff=0`, `PAE=257`) ve `studyo-ergonomi.py` geçti; 4 kabul
-  PNG'si incelendi. Açık küçük bulgu: `examples/studio/view.c:1786`
+  PNG'si incelendi. Açık küçük bulgu: `apps/studio/view.c:1786`
   satırında `Rules` sekmesindeki `"+10 Score"` etiketi `65 px > 64.0f`
   (`1 px`) kırpma sayacı üretiyor (`view.c` kapsam dışı tutulduğu için
   `DERSLER.md` kaydına alındı; `#154` ayrı açıldı). `ac1ed45` ile
@@ -836,10 +836,10 @@ tamamlandı ([delivery_test.c](../examples/studio/delivery_test.c),
 
 `#150` (`2c97667`, CI `52025466484` `8/8` geçti) üzerine açık `#151`
 kapsamında editörün seçim, çoğaltma, silme, geri alma/yineleme ve
-Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../examples/editor.c),
-[sim.c](../examples/studio/sim.c),
-[ergonomy_test.c](../examples/studio/ergonomy_test.c),
-[studio.h](../examples/studio/studio.h),
+Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../apps/studio/editor.c),
+[sim.c](../apps/studio/sim.c),
+[ergonomy_test.c](../tests/studio/ergonomy_test.c),
+[studio.h](../apps/studio/studio.h),
 [studyo-ergonomi.py](../scripts/studyo-ergonomi.py)):
 
 - **Tek/çoklu seçim, silme ve geri alma eşliği**: `Undo`/`Redo`
@@ -861,7 +861,7 @@ Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../examples/editor.c)
   hedef hücreye hizalanır; UTF-8 güvenli `Copy` adı kesmesi ve
   `autosave` güncellemesi korunur.
 - **Kabul testi ve test-only ayrımı**:
-  [ergonomy_test.c](../examples/studio/ergonomy_test.c) ve
+  [ergonomy_test.c](../tests/studio/ergonomy_test.c) ve
   [studyo-ergonomi.py](../scripts/studyo-ergonomi.py) (`--test-ergonomy`,
   `--test-ergonomy-compact`, `--test-ergonomy-reopen`; en fazla 2 PNG:
   `ergonomy-1360x824.png` ve `ergonomy-960x660.png`) eklendi. Gerçek
@@ -901,9 +901,9 @@ Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../examples/editor.c)
 27 Aralık 2026 kullanıcı onayıyla `#149` (`33c1e70`, CI `52023362263`
 `8/8`) üzerine Adım 3 kapsamında alt panel, 2 sütunlu Content Drawer,
 Console/Diagnostics erişimi, sade Status Bar ve son görsel cila uygulandı
-([view.c](../examples/studio/view.c), [editor.c](../examples/editor.c),
-[library.c](../examples/studio/library.c), [studio.h](../examples/studio/studio.h),
-[sim.c](../examples/studio/sim.c), [theme_test.c](../examples/studio/theme_test.c),
+([view.c](../apps/studio/view.c), [editor.c](../apps/studio/editor.c),
+[library.c](../apps/studio/library.c), [studio.h](../apps/studio/studio.h),
+[sim.c](../apps/studio/sim.c), [theme_test.c](../tests/studio/theme_test.c),
 [studyo-cekmece.py](../scripts/studyo-cekmece.py),
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)):
 
@@ -966,8 +966,8 @@ Console/Diagnostics erişimi, sade Status Bar ve son görsel cila uygulandı
 27 Aralık 2026 kullanıcı onayıyla `#148` (`a1cf303`, CI `52020243940`
 `8/8`) üzerine Adım 2 kapsamında üst kabuk, viewport katmanı, Outliner
 ve Inspector yeniden yapılandırıldı
-([view.c](../examples/studio/view.c), [editor.c](../examples/editor.c),
-[sim.c](../examples/studio/sim.c), [studio.h](../examples/studio/studio.h),
+([view.c](../apps/studio/view.c), [editor.c](../apps/studio/editor.c),
+[sim.c](../apps/studio/sim.c), [studio.h](../apps/studio/studio.h),
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)):
 
 - **İnce Menu Bar + tek Toolbar (çift üst şerit kaldırıldı)**: `40 px`
@@ -1018,8 +1018,8 @@ ve Inspector yeniden yapılandırıldı
 
 27 Aralık 2026 kullanıcı onayı ve `#143` üzerine yeni kapsam olarak
 merkezi C23 `StudioTheme` tasarım sistemi
-([theme.h](../examples/studio/theme.h),
-[theme.c](../examples/studio/theme.c),
+([theme.h](../apps/studio/theme.h),
+[theme.c](../apps/studio/theme.c),
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)) uygulandı:
 
 - Tüm editör UI renkleri tek merkezi `StudioTheme` yapısına alındı
@@ -1034,7 +1034,7 @@ merkezi C23 `StudioTheme` tasarım sistemi
   köşe yarıçapları, `16/14 px` tutarlı çizgi ikonları, sabit rakam
   genişlikli sağa hizalı sayısal biçimlendirme (`label_numeric`),
   `2 px` odak halkası ve `default / hover / active / disabled` bileşen
-  durumları [view.c](../examples/studio/view.c) içinde uygulandı.
+  durumları [view.c](../apps/studio/view.c) içinde uygulandı.
 - Tüm editör UI metinleri İngilizce sözlüğe (`File`, `Edit`, `View`,
   `Tools`, `Help`, `Outliner`, `Inspector`, `Transform`, `Position`,
   `Scale`, `Rotation`, `Sprite`, `Animation`, `Rules`,
@@ -1044,7 +1044,7 @@ merkezi C23 `StudioTheme` tasarım sistemi
   ve alt tooltip alanında gösterilir; kırpılmış sabit metin ve anlamsız
   kısaltmalar (`A.Bağla`, `Sol F9`, `K`) kaldırıldı.
 - Tema ve taşmasızlık doğrulaması için
-  [theme_test.c](../examples/studio/theme_test.c) (`--test-theme`,
+  [theme_test.c](../tests/studio/theme_test.c) (`--test-theme`,
   `--test-theme-compact`) eklendi; `--test-shell` / `--test-shell-compact`
   ve mevcut stüdyo testleri İngilizce durum/tanı metinlerine uyarlandı.
   Fedora NVIDIA RTX 5070 Laptop, X11 ve sanal ses ile iki boyutta
@@ -1060,22 +1060,22 @@ merkezi C23 `StudioTheme` tasarım sistemi
 `#147` (`81d5e08`, CI `52016720604` `8/8` geçti) uzak depoda kapatıldı.
 
 `#145` **Seçenek 3** kapsamında Faz 2 olarak
-[atlas.c](../examples/studio/atlas.c) eklendi (`STUDIO_ATLAS_MAX=16`,
-`STUDIO_ATLAS_MAX_FRAMES=256`, [studio.h](../examples/studio/studio.h)).
+[atlas.c](../apps/studio/atlas.c) eklendi (`STUDIO_ATLAS_MAX=16`,
+`STUDIO_ATLAS_MAX_FRAMES=256`, [studio.h](../apps/studio/studio.h)).
 `mathot-atlas-v1` JSON biçimi ızgara üst verisini (`cell_w`, `cell_h`,
 `margin`, `spacing`) ve kararlı kimlikli açık bölge kare kayıtlarını
 (`id`, `x`, `y`, `w`, `h`, isteğe bağlı `pivot`) doğrular; kareler GPU
 dokularına kesilir ve `mathot-anim-v2` içinde
 `cframe|<idx>|<ns>|atlas|<atlas_path>|<frame_id>` satırıyla saklanır
-([sim.c](../examples/studio/sim.c)). `studio_atlas_import` atomik
+([sim.c](../apps/studio/sim.c)). `studio_atlas_import` atomik
 kopyalama sonrasında mevcut `studio_reload_assets`
-([library.c](../examples/studio/library.c)) akışıyla hem medya rafını
+([library.c](../apps/studio/library.c)) akışıyla hem medya rafını
 (`s->media[]`) hem atlasları yeniler; aktif sekme, önceki PNG seçimi,
 atlas seçimi ve reorder/reimport sırasında kararlı kare kimliği korunur.
 `Anim` sekmesine `+Atlas`,
 `A.Bağla`, `Atlas>`, `Kare>` ve `Yenile` düğmeleri eklendi
-([view.c](../examples/studio/view.c)); bağımsız
-[mathot-player](../examples/player.c) aynı sabit adımlı çözümleme ve
+([view.c](../apps/studio/view.c)); bağımsız
+[mathot-player](../apps/player/player.c) aynı sabit adımlı çözümleme ve
 izleme biçimini (`studio_anim_resolve_node`,
 `studio_anim_format_trace_line`) kullanır.
 
@@ -1114,7 +1114,7 @@ RTX 5070 Laptop, Vulkan `1.4.357`, `SDL_AUDIO_DRIVER=dummy`):
   (`SPRITE_ANIM_ALL_OK`) ve `44/44` çekirdek CTest geçti.
 
 **Test-only durum atamaları ile gerçek UI eylemleri:**
-[sprite_anim_test.c](../examples/studio/sprite_anim_test.c) içindeki
+[sprite_anim_test.c](../tests/studio/sprite_anim_test.c) içindeki
 `MATHOT_TEST_ATLAS=1` yolunda ilk sahne nesnelerinin eklenmesi, kamera
 `home_zoom` hizalaması ve `s->save_fail_commit = 4` hata enjeksiyonu
 test-only adımlardır (önceki `studio_reload_assets(s)` geçici adımı
@@ -1140,16 +1140,16 @@ akışıdır.
 
 `#145` **Seçenek 3** kararına göre Faz 1 kapsamında nesne kimliğine
 bağlı ortak klip modeli (`STUDIO_ANIM_CLIPS_MAX=16`,
-`STUDIO_ANIM_CLIP_MAX_FRAMES=16`, [studio.h](../examples/studio/studio.h))
+`STUDIO_ANIM_CLIP_MAX_FRAMES=16`, [studio.h](../apps/studio/studio.h))
 ve tür etiketli kare kaynağı (`StudioAnimSourceKind`: `NONE`, `PNG_PATH`,
 Faz 2 için ayrılmış `ATLAS_ID`) uygulandı. Yeni `mathot-anim-v2` metin
 biçimi (`clips=`, `clip|<node_id>|<mode>|<count>`,
 `cframe|<idx>|<ns>|png|<rel_path>`) `studio_save_bundle` atomik kayıt
 paketindedir; sahnede nesneye bağlı klip yoksa `mathot-anim-v1` yazılır
 ve mevcut v1 dosyaları geri dönüş/okuma yolu olarak korunur
-([sim.c](../examples/studio/sim.c)). `Anim` sekmesine `+PNG`, `Bağla`
-ve `PNG>` düğmeleri eklendi ([view.c](../examples/studio/view.c));
-bağımsız [mathot-player](../examples/player.c) aynı sabit adımlı
+([sim.c](../apps/studio/sim.c)). `Anim` sekmesine `+PNG`, `Bağla`
+ve `PNG>` düğmeleri eklendi ([view.c](../apps/studio/view.c));
+bağımsız [mathot-player](../apps/player/player.c) aynı sabit adımlı
 çalışma zamanını kullanır.
 
 Şef doğrulaması (Debug `build-gpu`, Fedora NVIDIA GeForce RTX 5070
@@ -1167,7 +1167,7 @@ Laptop, Vulkan `1.4.357`):
   efekt, eski anim ve `44/44` CTest geçti.
 
 **Test-only durum atamaları ile gerçek UI eylemleri:**
-[sprite_anim_test.c](../examples/studio/sprite_anim_test.c) içinde
+[sprite_anim_test.c](../tests/studio/sprite_anim_test.c) içinde
 sahne nesnelerinin ön kurulumu, başlangıç ve `Bağla` öncesi
 `s->selected_asset` seçimi, kamera `home_zoom` hizalaması,
 `switch`/`restart` test kuralı/sahne kurulumu ve
@@ -2158,7 +2158,7 @@ biriktirildi, sürüm `1.36.0` kaldı.
 
 ## Varlık rafı çakışması · [#97](https://github.com/bigsidechannel/mathot/issues/97)
 
-Önceki sürümde `examples/studio/view.c` içindeki PNG/WAV bırakma ipucu
+Önceki sürümde `apps/studio/view.c` içindeki PNG/WAV bırakma ipucu
 `x=508` konumunda çizildiği için `1360×824` ve `960×660` pencerelerde
 `Efekt` (`x=501`) ve `Kural` (`x=569`) sekmelerini örtüyordu. Geniş
 rafta ipucu sekmelerin sağına (`x=644`), dar rafta (`960×660`) sekmelerin
@@ -2199,7 +2199,7 @@ yeniden açma ve 10 adımlı oynatma geçti (`scripts/studyo-koruma.py`).
 çıkış kodu 0 ile `guard_bundle_ok atomic=5`, `guard_bundle_reopen_ok`
 ve `WINDOWS_PROJECT_OK` verdi. Fiziksel GPU, fiziksel hoparlör ve
 Windows `960×660` ayrı sınanmadı. Ani kesinti (güç kaybı) ve aynı proje
-dizinine eşzamanlı erişim sınırları [çalışma alanı belgesine](../examples/studio/README.md#kaydedilmemiş-değişiklik-koruması)
+dizinine eşzamanlı erişim sınırları [çalışma alanı belgesine](../apps/studio/README.md#kaydedilmemiş-değişiklik-koruması)
 eklendi. Kamuya açık 1.x C23 API ve dosya biçimleri korundu.
 [Yama düzeyindeki düzeltme](SURUMLER.md) sonraki yayına biriktirildi,
 sürüm `1.36.0` kaldı.
@@ -2214,7 +2214,7 @@ tek işlemle paketleme ve #73 dış kullanıcı oturumu açık. Plan değişikli
 
 ## Animasyon ve efekt kaydı · [#94](https://github.com/bigsidechannel/mathot/issues/94)
 
-Önceki kod [koruma testinde](../examples/studio/README.md#kaydedilmemiş-değişiklik-koruması)
+Önceki kod [koruma testinde](../apps/studio/README.md#kaydedilmemiş-değişiklik-koruması)
 45. adımdan önce uyarısız kapandı. Fedora 45 X11 Release, Vulkan
 llvmpipe ve sanal sesle 960×660 ve 1360×824 pencerelerde kapatma,
 Esc, yükleme ve proje değişimi sınandı. İptal, Vazgeç, Kaydet,
@@ -2232,7 +2232,7 @@ biriktirildi. Sürüm 1.36.0 kaldı.
 ## Karo kaydı · [#93](https://github.com/bigsidechannel/mathot/issues/93)
 
 7592bcd ile tek engel boyanınca pencere uyarısız kapanıyordu.
-[Koruma testi](../examples/studio/README.md#kaydedilmemiş-değişiklik-koruması)
+[Koruma testi](../apps/studio/README.md#kaydedilmemiş-değişiklik-koruması)
 düzeltme öncesinde 29. adımı beklerken çıktı. Fedora 45 X11 Release,
 Vulkan llvmpipe ve sanal sesle 960×660 ve 1360×824 pencerelerde
 arka plan, ön plan ve çarpışma boyama ve silme geçti. Kapatma, Esc ve
@@ -2248,7 +2248,7 @@ sonraki yayına biriktirildi, sürüm 1.36.0 kaldı.
 ## Kodsuz örneğin teslimi · [#86](https://github.com/bigsidechannel/mathot/issues/86)
 
 7592bcd, Release, Fedora 45 X11 ve Windows 10 19044 sanal makine,
-Vulkan llvmpipe, sanal ses. [Boş projeden kurulum](../examples/studio/README.md)
+Vulkan llvmpipe, sanal ses. [Boş projeden kurulum](../apps/studio/README.md)
 komut satırından başladı. SDL olaylarıyla içe aktarma, sürükleme,
 özellikler, engel, dört kural, kaydetme ve Oynat geçti. Dosyalar
 yeniden açıldı. Durdurma tasarımı korudu. Aynı yön ve süreler testten
@@ -2276,7 +2276,7 @@ küçük sürüm için [biriktiriliyor](SURUMLER.md).
 
 Fedora 45 X11 Release, Vulkan llvmpipe ve sanal sesle önceki sürümde
 karelere 18 ms bekleme eklendiğinde bağımsız oyun temas puanını
-kaçırıyordu. Yeni [ortak sabit adımla](../examples/studio/README.md)
+kaçırıyordu. Yeni [ortak sabit adımla](../apps/studio/README.md)
 gerçek sağ ok denemesi normal ve yavaş sunumda iki uygulamada da hız
 4 için 10, hız 1 için 0 puan verdi. İlk kareden yaklaşık 220 ms sonra
 600 ms tuş girdisi gönderildi. İki uygulamanın gerçek kare süreleri farklı.
@@ -2290,7 +2290,7 @@ düzeltmesi yama düzeyinde. Ayrı yayın yapılmadığı için sürüm 1.36.0 k
 ## Oynat döngüsünde karşılaştırma · #86
 
 Fedora 45 X11 Release, Vulkan llvmpipe ve sanal ses ile gerçek Oynat
-döngüsünde [iki hızın 60 karesi](../examples/studio/README.md) kurulum,
+döngüsünde [iki hızın 60 karesi](../apps/studio/README.md) kurulum,
 yeni süreç ve Linux paketindeki bağımsız oyun arasında eşleşti. Yön ve
 zaman testten geldi. Durdurma sonrasında tasarım korundu. Yanlış hız
 beklentisi ve 500 kare istenirken 33. karede kapatma hata verdi. 40 CTest,
@@ -2306,7 +2306,7 @@ Test araçları değişti, sürüm 1.36.0 kaldı.
 
 ## Kodsuz kurulum · #86
 
-[Kurulum ve tekrar adımları](../examples/studio/README.md) Fedora 45
+[Kurulum ve tekrar adımları](../apps/studio/README.md) Fedora 45
 X11 Release, Vulkan llvmpipe ve sanal sesle 1360×824 ve 960×660
 pencerelerde geçti. Proje dizini komut satırından verildi. Dosyalar
 bırakıldı. İki görsel sürüklendi, adlar ve ölçekler düzenlendi, engel
@@ -2323,7 +2323,7 @@ Test kapsamı değiştiği için sürüm 1.36.0 kaldı.
 ## Hareket ve süre · [#91](https://github.com/bigsidechannel/mathot/issues/91)
 
 Fedora 45 X11 Release, Vulkan llvmpipe ve sanal sesle
-[değer düğmeleri](../examples/studio/README.md) 960×660 ve 1360×824
+[değer düğmeleri](../apps/studio/README.md) 960×660 ve 1360×824
 pencerelerde sınandı. Hız 4 → 3, süre 800 → 700 ms değiştirildi.
 Kaydedip yeni süreçte tekrar açınca değerler korundu. Artırıp tekrar
 kaydedilen kural dosyası ilk hâliyle aynı. Oynat sırasında düzenleme
@@ -2338,7 +2338,7 @@ sürüme biriktirildi. Yayın yapılmadığı için sürüm 1.36.0 kaldı.
 ## Ölçek denetimi · #89
 
 Fedora 45 Mutter 51.2, Release ve Vulkan llvmpipe ile
-[iki yoğunluk denetiminde](../examples/studio/README.md) Wayland soketi
+[iki yoğunluk denetiminde](../apps/studio/README.md) Wayland soketi
 D-Bus hizmetinden önce açıldığında eski betik ServiceUnknown verdi.
 Yeni betik aynı gecikmeyle ve ardından 15 normal çalıştırmada 1× ve 2×
 denetimlerini geçti. Seçim sırası boş, 9, 8. Süre aşımı, hizmetin geç
@@ -2349,7 +2349,7 @@ sınırlı. Sürüm 1.36.0 kaldı.
 ## Temas puanı · [#90](https://github.com/bigsidechannel/mathot/issues/90)
 
 Fedora 45 X11 Release, llvmpipe ve sanal ses ile 960×660 ve 1360×824
-pencerelerde [temas düğmesi ve dördüncü satır](../examples/studio/README.md)
+pencerelerde [temas düğmesi ve dördüncü satır](../apps/studio/README.md)
 doğrulandı. SDL fare olaylarıyla ekleme, S, süreci kapatıp yeniden açma,
 Oynat ve sağ ok geçti. Boş seçim ve tek nesne reddedildi. Beşinci satıra
 ve ilk satıra erişildi. Bağımsız oyunda aynı 60 adımda puan kuralı
@@ -2361,7 +2361,7 @@ Yayın yapılmadığı için sürüm 1.36.0.
 
 ## Proje kurallarını koruma · #88
 
-[Koruma testi](../examples/studio/README.md) Fedora 45 X11 Release,
+[Koruma testi](../apps/studio/README.md) Fedora 45 X11 Release,
 Vulkan llvmpipe ve sanal sesle geçti. Eski sürümde yalnız kural ekleyince
 pencere uyarısız kapanıyordu. Artık ekleme ve temizleme kapatmada ve
 proje geçişinde onay istiyor. 1360×824 ve 960×660 pencerelerde 16 deneme
@@ -2380,7 +2380,7 @@ yayın yapılmadı, sürüm 1.36.0 kaldı.
 ## Özellikler paneli · #87
 
 Fedora 45 X11 Release, Vulkan llvmpipe ve sanal sesle 1360×824 ve
-960×660 pencerelerde [sayaç karşılaştırması](../examples/studio/README.md)
+960×660 pencerelerde [sayaç karşılaştırması](../apps/studio/README.md)
 geçti. Dört kurallı proje test kipinde oluşturuldu. Gerçek editöre SDL
 fare olayları ve X11 tuşları gönderildi. Açılış ve Oynat 4, hareket
 ekleme ve yeni süreçte açma 5, yerleşik puan ekleme 6, temizleme 1,
@@ -2394,7 +2394,7 @@ yapılmadı, sürüm 1.36.0 kaldı.
 [260c76a Windows paketleri](https://github.com/bigsidechannel/mathot/actions/runs/50680312539)
 Windows 10 x64 19044.7846 sanal makinesinde geçti. Release, SDL 3.4.22,
 sanal ses, Mesa 26.3.2 llvmpipe (CPU), Vulkan 1.4.363. [Test diski ve
-komutlar](../examples/studio/README.md) ile iki kez WINDOWS_PROJECT_OK
+komutlar](../apps/studio/README.md) ile iki kez WINDOWS_PROJECT_OK
 görüldü. Son çıkış kodu 0. 60 adımda en büyük X 0,500, son X −1,700,
 ses olayı 1, puan 10 ve yeniden başlatma 1. Windows Server CI ile aynı.
 
@@ -2410,7 +2410,7 @@ ses çıkışı sınanmadı. Test aracı ve belge değişikliği sürümü etkil
 
 
 Fedora 45 X11 Release, Vulkan llvmpipe, SDL sanal ses. Eski oynatıcı
-dört kuralı yüklüyor ancak çalıştırmıyordu. Yeni [teslim kontrolünde](../examples/studio/README.md)
+dört kuralı yüklüyor ancak çalıştırmıyordu. Yeni [teslim kontrolünde](../apps/studio/README.md)
 60 adımın sonuçları eşleşti. Kural, kalıcılık, kodsuz örnek ve 20 tur
 önizleme testleri geçti. Normal pencerelere X11 ile Boşluk (editör) ve
 600 ms sağ ok gönderildi. Her iki ekranda puan 10 oldu. Geçici kopyada
@@ -2425,7 +2425,7 @@ korundu. Yama düzeyindeki düzeltme yayımlanmadığı için sürüm 1.36.0.
 Fedora 45 X11 Release, Vulkan llvmpipe, sanal ses. Eski paketleyici
 oynatıcı eksikken arşiv üretti. Yeni teslim kontrolü eksik ve yürütme
 izni olmayan dosyaları reddetti. Temiz arşivde iki uygulamanın bağımlılık
-denetimi, iki ölçek ve [oynatıcı kontrolü](../examples/studio/README.md)
+denetimi, iki ölçek ve [oynatıcı kontrolü](../apps/studio/README.md)
 geçti (2 nesne, 4 kural, 5 kare). Ayrı oyun paketinde eksik veri çıkış
 kodu 3 oldu. Windows ve etkileşimli oyun eşliği sınanmadı. Paketleme
 düzeltmesi yama düzeyinde. Yeni yayın olmadığı için sürüm 1.36.0 kaldı.
@@ -2440,7 +2440,7 @@ proje oluşmadı. #67 teslim testi yeni kaynak ağacına aittir.
 
 Fedora 45 X11 Release, Vulkan llvmpipe, sanal ses. e43bcbd temiz
 derlemesinde proje paket altında oluşuyordu. Düzeltilen başlatıcıyla
-[oluşturma ve iki ayrı süreçte açma](../examples/studio/README.md)
+[oluşturma ve iki ayrı süreçte açma](../apps/studio/README.md)
 geçti. İlk doğrudan açma X11 BadAccess verdi, tekrarda iki yolda da
 sahne erişimi izlendi (strace openat, süreçler timeout ile durduruldu).
 `python3 scripts/studyo-teslim.py <derleme>` geçti (nocode=matched,
@@ -2449,7 +2449,7 @@ yama düzeyinde, ayrı yayın yapılmadığı için VERSION 1.36.0 kaldı.
 
 ## Kaynak ağacı · #83
 
-[Yayımlanan oyundan gelen hatayı yeniden üretme kontrolü](../examples/studio/README.md)
+[Yayımlanan oyundan gelen hatayı yeniden üretme kontrolü](../apps/studio/README.md)
 Fedora 45 üzerinde geçti (`consent=enforced`, `pii=redacted`,
 `mismatch=2`, `div=(step=4,node=1)`, `minimal_steps=5`). Kullanıcı
 onaysız kayıt reddedildi, kişisel yol ve e-posta ayıklandı, sürüm ve
@@ -2459,7 +2459,7 @@ Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #82
 
-[Oyun güncellemesi ve eski kayıt doğrulama kontrolü](../examples/studio/README.md)
+[Oyun güncellemesi ve eski kayıt doğrulama kontrolü](../apps/studio/README.md)
 Fedora 45 üzerinde geçti (`slots=3 valid=3 corrupted=1
 rollback=sha_match legacy_reopen=3`) ve Windows Server 2022
 (`.github/workflows/windows-gpu.yml`) akışına eklendi. Genel C23 API
@@ -2467,7 +2467,7 @@ değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #81
 
-[Büyük harita görünürlük ve yükleme ölçümü](../examples/studio/README.md)
+[Büyük harita görünürlük ve yükleme ölçümü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. `32×32` ve `256×256` haritada sabit kamera rotası
 (`small_p95=0.0003 ms`, `large_p95=0.0003 ms`), bölge sınırında
@@ -2477,7 +2477,7 @@ API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #80
 
-[Çoklu dil ve ekran arayüz kontrolü](../examples/studio/README.md)
+[Çoklu dil ve ekran arayüz kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. İki dil (`tr=Oyna`, `en=Play`), eksik çeviri bildirimi
 (`AnaMenu / menu.credits`), uzun metin taşma işareti (`351>124`),
@@ -2487,7 +2487,7 @@ API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #79
 
-[Ses grupları, ducking ve bölüm geçişi kontrolü](../examples/studio/README.md)
+[Ses grupları, ducking ve bölüm geçişi kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. Müzik/efekt grupları, solo (`solo_sfx=0.90`), diyalog ducking
 (`0.20->0.80`) ve bölüm geçişinde eski ses temizliği
@@ -2497,7 +2497,7 @@ Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #78
 
-[Kural çalışmasını adım adım izleme kontrolü](../examples/studio/README.md)
+[Kural çalışmasını adım adım izleme kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. Seçilen çarpışma olayında duraklatma, tetikleyen nesne ve koşul
 değeri (`cond_dist=0.20`), tek eylemle değişen alan (`score:0->10`),
@@ -2507,7 +2507,7 @@ sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #77
 
-[Bölüm kamerası ve sinematik geçiş kontrolü](../examples/studio/README.md)
+[Bölüm kamerası ve sinematik geçiş kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. Ölü bölge (`(0,0)->(2,1)`), harita kenar sınırı (`(4.0,3.5)`),
 iki kamera arası süreli geçiş (`(3.0,1.0)`), yarıda kesince oyuncuya
@@ -2517,7 +2517,7 @@ doğrulandı. Windows sınanmadı. Genel C23 API değişmediği için sürüm
 
 ## Kaynak ağacı · #76
 
-[Görsel atlası yeniden içe aktarma kontrolü](../examples/studio/README.md)
+[Görsel atlası yeniden içe aktarma kontrolü](../apps/studio/README.md)
 Fedora 45 üzerinde geçti. `scripts/atlas-aktar.py` ile ızgara+boşluk
 (`32×32`, `margin=2`, `spacing=4`), kare başına dönme merkezi, yeniden
 sıralamada klip kare kimliği koruma (`yurume[2,1]`), silinen kareye
@@ -2527,7 +2527,7 @@ API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #75
 
-[Kalabalık sahnede katman ve seçim kontrolü](../examples/studio/README.md)
+[Kalabalık sahnede katman ve seçim kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. 1000 nesnede ad+etiket araması (`search=777`), kilitli katmanda
 taşıma/silme engeli (`locked_guard=1`), tek katman solo ve önceki
@@ -2538,7 +2538,7 @@ için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #74
 
-[Proje değişikliği karşılaştırma ve birleştirme kontrolü](../examples/studio/README.md)
+[Proje değişikliği karşılaştırma ve birleştirme kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. `scripts/sahne-birlestir.py` ile kimlik bazlı fark
 (`changed=[1,2,3,4]`), ayrı nesnelerde otomatik birleştirme, aynı
@@ -2550,7 +2550,7 @@ API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #72
 
-[Varlık bağımlılık denetimi ve ikinci sistem taşıma kontrolü](../examples/studio/README.md)
+[Varlık bağımlılık denetimi ve ikinci sistem taşıma kontrolü](../apps/studio/README.md)
 Fedora 45 X11 (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve Windows
 Server 2022 (`.github/workflows/windows-gpu.yml`, Mesa llvmpipe)
 üzerinde geçti. Kullanılan, eksik (`missing=1`), yinelenen (`dup=1`),
@@ -2562,7 +2562,7 @@ C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #71
 
-[Paylaşılan nesne grupları (Prefab) ve iki sahne kontrolü](../examples/studio/README.md)
+[Paylaşılan nesne grupları (Prefab) ve iki sahne kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. Veri modeli kararı [MIMARI.md](MIMARI.md) içine işlendi
 (`mathot-prefab-v1` + `mathot-prefab-refs-v1`). Kaynak prefab
@@ -2574,7 +2574,7 @@ Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #70
 
-[Çoklu seçim ve hizalama kontrolü](../examples/studio/README.md) Fedora
+[Çoklu seçim ve hizalama kontrolü](../apps/studio/README.md) Fedora
 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile geçti.
 Kaydırılmış ve yakınlaştırılmış kamerada kutuyla seçim, ekleme/çıkarma,
 kilitli (`id=4`) ve gizli (`id=5`) nesnelerin hariç tutulması, hizalama
@@ -2585,7 +2585,7 @@ doğrulandı. Windows sınanmadı. Genel C23 API değişmediği için sürüm
 
 ## Kaynak ağacı · #69
 
-[Klavye erişimi ve ekran ölçeklendirme kontrolü](../examples/studio/README.md)
+[Klavye erişimi ve ekran ölçeklendirme kontrolü](../apps/studio/README.md)
 Fedora 45 Wayland (geçici Mutter oturumu) üzerinde NVIDIA RTX 5070
 Laptop ve Mesa llvmpipe ile geçti. Fare kullanmadan `Down` → `F2`
 (`Şehir_Öncü`) → `F3` (`3.25`) → `Z` → `S` akışı her adımda görünür
@@ -2596,7 +2596,7 @@ Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #68
 
-[Panel düzeni, saklama ve sıfırlama kontrolü](../examples/studio/README.md)
+[Panel düzeni, saklama ve sıfırlama kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve Mesa llvmpipe ile
 geçti. Dört panel iki boyutta yeniden düzenlendi (`lw=260 rw=310
 vw=790 vh=530`), daraltmada seçili nesne (`sel=2`) ve odak (`focus=1`)
@@ -2618,7 +2618,7 @@ değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #67
 
-[Temiz kurulumdan editör teslim kontrolü](../examples/studio/README.md)
+[Temiz kurulumdan editör teslim kontrolü](../apps/studio/README.md)
 Fedora 45 (NVIDIA RTX 5070 Laptop + Mesa llvmpipe) ve Windows Server
 2022 (Mesa llvmpipe, koşu `50662681239`) üzerinde geçti. Linux
 (`scripts/paketle-uygulamalar.sh`) ve Windows
@@ -2633,7 +2633,7 @@ değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #55
 
-[Otomatik kayıt, kurtarma ve eski proje geçişi kontrolü](../examples/studio/README.md)
+[Otomatik kayıt, kurtarma ve eski proje geçişi kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Kaydetme sırasında yarım bırakılan `.tmp` dosyaları sonrası son geçerli
 sürüm `(0.00, 0.00)` açıldı; `.autosave` kurtarma seçiminde `Yoksay`
@@ -2645,7 +2645,7 @@ dönüldü. Windows sınanmadı. Genel C23 API değişmediği için sürüm
 
 ## Kaynak ağacı · #54
 
-[Bağımsız oyun paketi kontrolü](../examples/studio/README.md) Fedora 45
+[Bağımsız oyun paketi kontrolü](../apps/studio/README.md) Fedora 45
 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti. #53 örneği
 `scripts/oyun-paketle.py` ile Linux (`.tar.gz` + `oyna.sh`) ve Windows
 (`.zip` + `oyna.bat` + `SDL3.dll`) hedeflerinde paketlendi; `VERSION.txt`,
@@ -2658,7 +2658,7 @@ değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #53
 
-[Boş projeden kodsuz örnek kontrolü](../examples/studio/README.md)
+[Boş projeden kodsuz örnek kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Yörünge Lab kaynakları kullanılmadan `red.png`, `green.png` ve
 `tone.wav` ile boş projeden hareket, katı engel, hedefe temasla ses/puan
@@ -2669,7 +2669,7 @@ değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #66
 
-[Kalıcı proje kaydı ve sürüm koruma kontrolü](../examples/studio/README.md)
+[Kalıcı proje kaydı ve sürüm koruma kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 `mathot-scene-v1` uyumluluğu korunarak `.tiles` ve `.rules` yan dosyaları
 atomik kaydedildi; nesne+karo+çarpışma+kural projesi yeni süreçte aynı
@@ -2680,7 +2680,7 @@ Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #52
 
-[Kodsuz olay ve eylem kuralları kontrolü](../examples/studio/README.md)
+[Kodsuz olay ve eylem kuralları kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Alt rafta `Kural` sekmesi ve `mathot-rules-v1` (FNV-1a) eklendi; girdiyle
 hareket, temasla ses (`SDL_AUDIO_DRIVER=dummy`), `600 ms` sonunda
@@ -2699,7 +2699,7 @@ belge güncellendiği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #50
 
-[Parçacık, ses ve arayüz kontrolü](../examples/studio/README.md)
+[Parçacık, ses ve arayüz kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Alt rafta `Efekt` sekmesi ile parçacık ömrü (`800 ms`), ses seviyesi
 (`0.40`) ve HUD hizalaması (`Sağ/Alt`) düzenlenip `<sahne>.fx` dosyasına
@@ -2710,7 +2710,7 @@ sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #49
 
-[Harita boyama ve çarpışma kontrolü](../examples/studio/README.md)
+[Harita boyama ve çarpışma kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Arka/Ön karo katmanı, silgi, karo geri al/yinele ve `<sahne>.tiles`
 kalıcı kaydı eklendi; yeni süreçte yükleme sonrası `(7, 4)` hücre sınırı
@@ -2721,7 +2721,7 @@ ile doğrulandı. Windows sınanmadı. Genel C23 API değişmediği için sürü
 
 ## Kaynak ağacı · #48
 
-[Animasyon zaman çizelgesi kontrolü](../examples/studio/README.md)
+[Animasyon zaman çizelgesi kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Alt rafta `Anim` sekmesi ile kare ekleme, sıralama (`0, 2, 1`), süre
 değiştirme (`150/200/100 ms`), `Döngü`/`Tek` önizleme ve `<sahne>.anim`
@@ -2731,9 +2731,9 @@ sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #47
 
-[Önizleme ve bağımsız çalıştırma eşliği](../examples/studio/README.md)
+[Önizleme ve bağımsız çalıştırma eşliği](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
-Bağımsız [mathot-player](../examples/player.c) ile editör önizlemesi
+Bağımsız [mathot-player](../apps/player/player.c) ile editör önizlemesi
 60 sabit adımda sıfır durum farkı verdi; `850×528` kamera, katman ve
 `Puan` metin çıktılarında en büyük kanal farkı `1/255`, MAE NVIDIA'da
 `4.66e-08`, llvmpipe'da `1.01e-06` ölçüldü. Ses karşılaştırması ve
@@ -2741,7 +2741,7 @@ Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #46
 
-[Önizleme tanısı ve nesneye gitme kontrolü](../examples/studio/README.md)
+[Önizleme tanısı ve nesneye gitme kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Alt raftaki `Tanı` sekmesi 16 kayıtla sınırlı tutuldu; eksik doku (`id=2`)
 ve geçersiz dönüşüm (`id=4`) satırlarına tıklanınca doğru nesne seçilip
@@ -2751,7 +2751,7 @@ Windows sınanmadı. Genel C23 API değişmediği için sürüm `1.36.0` kaldı.
 
 ## Kaynak ağacı · #45
 
-[Önizleme izolasyonu ve 20 tur kontrolü](../examples/studio/README.md)
+[Önizleme izolasyonu ve 20 tur kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Masaüstü editörüne `Duraklat/Sürdür` (`P`) ve `Adım` (`.`) kontrolleri
 eklendi. 20 ardışık turda düzenlenen sahne ilk halinde kaldı; pencere
@@ -2761,7 +2761,7 @@ için sürüm `1.36.0` olarak kaldı.
 
 ## Kaynak ağacı · #65
 
-[Kaydedilmemiş değişiklik koruması](../examples/studio/README.md)
+[Kaydedilmemiş değişiklik koruması](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Düzenleme sonrası pencere kapatma, `Esc`, `L` ile yükleme ve `.mtproj`
 bırakarak proje değiştirmede `Kaydet / Vazgeç / İptal` onay kartı
@@ -2773,7 +2773,7 @@ olarak kaldı.
 
 ## Kaynak ağacı · #64
 
-[Proje oluşturma, taşıma ve yeniden açma kontrolü](../examples/studio/README.md)
+[Proje oluşturma, taşıma ve yeniden açma kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Örnek sahne ile boş proje ayrı açıldı; `Çalışma Alanı/İlk Proje` ve
 `İkinci Proje` arasında geçişte sahneler ve varlıklar karışmadı; eksik,
@@ -2785,7 +2785,7 @@ Genel C23 API değişmediği için sürüm `1.36.0` olarak kaldı.
 
 ## Kaynak ağacı · #44
 
-[Geri alma ve yineleme kontrolü](../examples/studio/README.md) Fedora 45
+[Geri alma ve yineleme kontrolü](../apps/studio/README.md) Fedora 45
 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti. Aynı nesnedeki
 iki ayrı sürükleme (serbest `(-1.537,-0.290)` ve ızgaralı `(-1.00,-1.00)`),
 döndürme (`0.698 rad`) ve ölçekleme (`2.56`) dört ayrı adım olarak geri
@@ -2798,7 +2798,7 @@ Fiziksel fare/klavye ve Windows sınanmadı. Genel C23 API değişmediği için
 
 ## Kaynak ağacı · #43
 
-[Özellik paneli ve hiyerarşi kontrolü](../examples/studio/README.md)
+[Özellik paneli ve hiyerarşi kontrolü](../apps/studio/README.md)
 Fedora 45 X11 üzerinde NVIDIA RTX 5070 Laptop ve llvmpipe ile geçti.
 Panelden ad, konum, ölçek, açı ve üst nesne düzenlendi; `bozuk|ad`,
 `abc`, `nan`, `inf`, `<= 0` ölçek ve döngü oluşturan üst nesne reddedildi.
@@ -2817,7 +2817,7 @@ Yalnız plan değiştiği için sürüm 1.36.0 olarak kaldı.
 
 ## Kaynak ağacı · #42
 
-[Yerleştirme testi ve ölçümler](../examples/studio/README.md) Fedora
+[Yerleştirme testi ve ölçümler](../apps/studio/README.md) Fedora
 Wayland üzerinde NVIDIA ve llvmpipe ile 1× ve 2× yoğunlukta geçti.
 Raftan bırakılan iki nesnede konum farkı 0,00000 piksel, seçim sırası
 boş, 9, 8 oldu. SDL olayları otomatik üretildi. Windows ve kesirli ölçek
@@ -2834,7 +2834,7 @@ gerektirdi. [Ana CI](https://github.com/bigsidechannel/mathot/actions/runs/50647
 [Windows grafik kontrolü](https://github.com/bigsidechannel/mathot/actions/runs/50647511894)
 yazılım sürücüsünde geçti. Fiziksel Windows kanıtı #27 ile 1.0.0'a aittir.
 
-- **Mevcut.** [Linux editörü](../examples/studio/README.md) örnek sahne,
+- **Mevcut.** [Linux editörü](../apps/studio/README.md) örnek sahne,
   nesne düzenleme, PNG ve WAV rafı, görseli yeniden bağlama ve oynatma
   sunar. #61 ve #62 için 1360×824 ve 960×660 görüntüleri kaydedildi.
 - **Sınırlar.** Çalışma dizini proje köküdür. Masaüstünde proje seçimi

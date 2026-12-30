@@ -71,7 +71,7 @@ reddedilip açık çalışma korunur.
 
 ## Masaüstü
 
-[2D editör](../../examples/studio/README.md) SDL ve Vulkan ile bu
+[2D editör](../../apps/studio/README.md) SDL ve Vulkan ile bu
 oturumu kullanır. Tuval seçimi birim sprite için yarı boyut 0,5 kullanır.
 İşaretçi önce kamera, sonra nesnenin ters dönüşüyle yerel eksenlere
 taşınır. Bir sürükleme tek geçmiş adımıdır. Örnek sahnenin önizlemesi

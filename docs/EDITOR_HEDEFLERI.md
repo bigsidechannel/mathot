@@ -116,7 +116,7 @@ etkisini ve geri dönüş yolunu kullanıcıya sun. [1.x C23 tüketicisi](API.md
 grafiksiz derleme, isteğe bağlı grafik ve oyun kaynaklarının ayrı kalması
 her aşamada korunur.
 
-[Çalışma alanındaki](../examples/studio/README.md) testleri başlangıç
+[Çalışma alanındaki](../apps/studio/README.md) testleri başlangıç
 noktası olarak kullan. Her kabul maddesi için aynı commit üzerinde geçti,
 başarısız veya sınanmadı durumunu ve tekrarlama komutunu kaydet.
 [GitHub takibini](https://github.com/bigsidechannel/mathot/issues/96)

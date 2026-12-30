@@ -141,7 +141,7 @@ mathot ${VER} Son Kullanici Uygulamalari (Linux x86_64)
 - ./editor.sh     : Görsel 2D editör (SDL3 3.4.22 + Vulkan 1.3)
   Sahneye bir resim sürükleyin. S ile kaydedin, L ile açın.
   editor-data klasörünü koruyun.
-  https://github.com/bigsidechannel/mathot/blob/v${VER}/examples/studio/README.md
+  https://github.com/bigsidechannel/mathot/blob/v${VER}/apps/studio/README.md
 - ./mathot-player --project "/tam/yol/İlk Proje" ile proje klasörünü açın.
 - ./mathot-arcade  : Star Hopper 2D Ornek Oyun (SDL3 + Vulkan 1.3)
 EOF

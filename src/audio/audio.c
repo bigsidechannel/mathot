@@ -228,11 +228,11 @@ MtResult mt_audio_set_spatial(MtAudio *audio, MtVoice handle,
   if (res != MT_SUCCESS)
     return res;
   const MtVec2 delta = mt_vec2_sub(source->position, listener->position);
-  const float dist = sqrtf(mt_vec2_dot(delta, delta));
+  const float dist = sqrtf((delta.x * delta.x) + (delta.y * delta.y));
   float pan = 0.0f;
   if (dist > 1e-6f) {
     const MtVec2 dir = {delta.x / dist, delta.y / dist};
-    pan = mt_vec2_dot(dir, right);
+    pan = (dir.x * right.x) + (dir.y * right.y);
     if (pan < -1.0f)
       pan = -1.0f;
     else if (pan > 1.0f)

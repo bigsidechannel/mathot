@@ -132,7 +132,7 @@ def build_gorev_repo(root: Path) -> None:
         "src/core",
         "src/editor",
         "src/renderer/vulkan",
-        "examples/studio",
+        "apps/studio",
         "tests",
         "scripts",
         ".agents/skills",
@@ -143,8 +143,8 @@ def build_gorev_repo(root: Path) -> None:
     (root / "docs/KABUL_KRITERLERI.md").write_text("# Kabul\n", encoding="utf-8")
     (root / "docs/AJAN_ORKESTRASYONU.md").write_text("# Orkestrasyon\n", encoding="utf-8")
     (root / "CMakeLists.txt").write_text(
-        "add_library(mathot_studio_runtime OBJECT examples/studio/theme.c)\n"
-        "add_executable(mathot_player examples/player.c)\n"
+        "add_library(mathot_studio_runtime OBJECT apps/studio/theme.c)\n"
+        "add_executable(mathot_player apps/player/player.c)\n"
         "target_link_libraries(mathot_player PRIVATE mathot_studio_runtime)\n",
         encoding="utf-8",
     )
@@ -155,10 +155,10 @@ def build_gorev_repo(root: Path) -> None:
     (root / "src/editor/tools.c").write_text("int t(void){return 0;}\n", encoding="utf-8")
     (root / "src/renderer/vulkan/present.c").write_text("int p(void){return 0;}\n", encoding="utf-8")
     (root / "examples/clear.c").write_text("int main(void){return 0;}\n", encoding="utf-8")
-    (root / "examples/player.c").write_text("int main(void){return 0;}\n", encoding="utf-8")
-    (root / "examples/studio/theme.c").write_text("int th(void){return 0;}\n", encoding="utf-8")
-    (root / "examples/studio/workspace.c").write_text("int w(void){return 0;}\n", encoding="utf-8")
-    (root / "examples/studio/frame_metrics.c").write_text("int f(void){return 0;}\n", encoding="utf-8")
+    (root / "apps/player/player.c").write_text("int main(void){return 0;}\n", encoding="utf-8")
+    (root / "apps/studio/theme.c").write_text("int th(void){return 0;}\n", encoding="utf-8")
+    (root / "apps/studio/workspace.c").write_text("int w(void){return 0;}\n", encoding="utf-8")
+    (root / "apps/studio/frame_metrics.c").write_text("int f(void){return 0;}\n", encoding="utf-8")
     for tf in (
         "tests/kalite_kontrol.py",
         "tests/editor_scene.c",

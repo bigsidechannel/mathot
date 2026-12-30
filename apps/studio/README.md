@@ -691,7 +691,7 @@ play_guard=1 mode=1`; ayrı süreçte `anim_reload_ok frames=3
 order=0,2,1 ms=150,200,100 samples=18`) ve dört PNG çıktısı bizzat
 incelendi. Raf Wayland `1×`/`2×` iki boyutta `overlap=0`, efekt iki
 boyutta ve ses aygıtsız yeniden açmayla, grafiksiz build `44/44` geçti.
-Önceki `eecd7d7` kaydında (`git show eecd7d7:examples/studio/README.md`
+Önceki `eecd7d7` kaydında (`git show eecd7d7:apps/studio/README.md`
 ve `git show eecd7d7:docs/DURUM.md`) Release (`build-gfx-release`), başsız
 Mutter 51.2 Wayland, Mesa `llvmpipe` (sanal ses) ve NVIDIA RTX 5070
 (Vulkan `1.4.357`) kanıtı ile `eecd7d7` CI (`51104535552`, `8/8`)

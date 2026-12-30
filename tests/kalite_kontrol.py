@@ -13,20 +13,20 @@ class Quality(unittest.TestCase):
     def test_dependency(self):
         for path, header in [('src/core/test.c', 'SDL3/SDL.h'),
                              ('src/math/a.c', 'mathot/editor_scene.h'),
-                             ('include/mathot/a.h', '../../examples/studio/studio.h')]:
+                             ('include/mathot/a.h', '../../apps/studio/studio.h')]:
             with self.subTest(path=path):
                 self.assertTrue(checks['boundaries'](path, f'# include "{header}"'))
         self.assertFalse(checks['boundaries']('src/editor/a.c', '#include <mathot/editor_scene.h>'))
 
     def test_panel(self):
-        self.assertTrue(checks['boundaries']('examples/studio/view.c', 'color = 0xABCDEFu;'))
-        self.assertFalse(checks['boundaries']('examples/studio/theme.c', 'color = 0xABCDEFu;'))
+        self.assertTrue(checks['boundaries']('apps/studio/view.c', 'color = 0xABCDEFu;'))
+        self.assertFalse(checks['boundaries']('apps/studio/theme.c', 'color = 0xABCDEFu;'))
 
     def test_player(self):
         source = (root / 'CMakeLists.txt').read_text(encoding='utf8')
         self.assertFalse(checks['targets'](source))
         for target in ('mathot_player', 'mathot_studio_runtime'):
-            self.assertTrue(checks['targets'](source + f'\ntarget_sources({target} PRIVATE examples/studio/panels.c)'))
+            self.assertTrue(checks['targets'](source + f'\ntarget_sources({target} PRIVATE apps/studio/panels.c)'))
 
     def test_missing_skill(self):
         with tempfile.TemporaryDirectory() as tmp:

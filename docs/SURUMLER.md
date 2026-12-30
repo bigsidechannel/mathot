@@ -65,12 +65,12 @@ geçti), `#148` (`a1cf303`, CI `52020243940` `8/8` geçti), `#149`
 [`#151`](https://github.com/bigsidechannel/mathot/issues/151) kapalıdır;
 `#151` (editör seçme/çoğaltma/silme, katman/düğüm/oynatma korumaları,
 negatif/off-grid Snap ve çoklu göreli düzen ergonomisi ile
-[ergonomy_test.c](../examples/studio/ergonomy_test.c) /
+[ergonomy_test.c](../tests/studio/ergonomy_test.c) /
 [studyo-ergonomi.py](../scripts/studyo-ergonomi.py) testleri) yerel şef kabul doğrulaması ve `2f1d63c` CI `52027680445` `8/8` geçti.
 [`#152`](https://github.com/bigsidechannel/mathot/issues/152) (temiz 2D
 projeden PNG + Atlas animasyon, WAV ve kuralla bağımsız oyun teslimi
-otomatik zinciri: [delivery_test.c](../examples/studio/delivery_test.c),
-[player.c](../examples/player.c) birleşik argüman/ses kanıtı ve
+otomatik zinciri: [delivery_test.c](../tests/studio/delivery_test.c),
+[player.c](../apps/player/player.c) birleşik argüman/ses kanıtı ve
 [studyo-teslim.py](../scripts/studyo-teslim.py)) `ac1ed45` ile CI
 `52080512115` `8/8` geçti (ilk Windows Release HTTP indirme hatası
 retry ile geçti) ve uzak depoda kapatıldı.

@@ -5312,7 +5312,7 @@ bool studio_c23_init_project_script(Studio *s) {
   if (base) {
     SDL_snprintf(hdr_src, sizeof hdr_src, "%seditor-data/mathot_sdk2d.h", base);
     if (!SDL_GetPathInfo(hdr_src, NULL))
-      SDL_snprintf(hdr_src, sizeof hdr_src, "examples/studio/mathot_sdk2d.h");
+      SDL_snprintf(hdr_src, sizeof hdr_src, "assets/editor/mathot_sdk2d.h");
   }
   char script_path[1150];
   if (!studio_c23_init_script(s->project_dir, hdr_src, script_path,

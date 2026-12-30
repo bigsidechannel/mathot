@@ -88,7 +88,7 @@ def test_repo_audit(tmp: Path) -> None:
     (bad / "third_party/licenses").mkdir(parents=True)
     (bad / "assets/editor").mkdir(parents=True)
     (bad / "cmake").mkdir(parents=True)
-    (bad / "examples/studio").mkdir(parents=True)
+    (bad / "apps/studio").mkdir(parents=True)
     shutil.copy2(REPO / "third_party/README.md", bad / "third_party/README.md")
     shutil.copy2(REPO / "third_party/windows-gpu.sha256", bad / "third_party/windows-gpu.sha256")
     shutil.copytree(REPO / "third_party/licenses", bad / "third_party/licenses", dirs_exist_ok=True)
@@ -96,7 +96,7 @@ def test_repo_audit(tmp: Path) -> None:
     shutil.copy2(REPO / "CMakeLists.txt", bad / "CMakeLists.txt")
     shutil.copy2(REPO / "cmake/Notices.cmake", bad / "cmake/Notices.cmake")
     shutil.copy2(REPO / "cmake/Install.cmake", bad / "cmake/Install.cmake")
-    shutil.copy2(REPO / "examples/studio/package.c", bad / "examples/studio/package.c")
+    shutil.copy2(REPO / "apps/studio/package.c", bad / "apps/studio/package.c")
 
     run_ok([sys.executable, str(AUDIT), "--repo", "--root", str(bad)], "copied repo audit")
 
@@ -118,7 +118,7 @@ def test_repo_audit(tmp: Path) -> None:
     run_fail([sys.executable, str(AUDIT), "--repo", "--root", str(bad)], "wrong link")
     catalog.write_bytes(original)
 
-    pkg_c = bad / "examples/studio/package.c"
+    pkg_c = bad / "apps/studio/package.c"
     orig_pkg_c = pkg_c.read_text(encoding="utf-8")
     pkg_c.write_text(orig_pkg_c + "// DejaVu Sans\n", encoding="utf-8")
     run_fail([sys.executable, str(AUDIT), "--repo", "--root", str(bad)], "stale DejaVu Sans")

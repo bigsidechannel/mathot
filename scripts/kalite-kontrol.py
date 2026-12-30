@@ -175,7 +175,7 @@ def boundaries(path, body):
                     (path.startswith(("include/", "src/core/", "src/math/", "src/editor/"))
                      and header.startswith(("SDL3/", "vulkan/")))):
                 errors.append(f"{path}:{line} yasak doğrudan bağımlılık {header}")
-        if path.startswith("examples/studio/") and Path(path).stem in PANELS:
+        if path.startswith("apps/studio/") and Path(path).stem in PANELS:
             if re.search(r'\b0x[0-9a-fA-F]{6,8}(?:[uU])?\b', row.split("//")[0]):
                 errors.append(f"{path}:{line} renk için theme.c belirteci kullan")
     return errors
@@ -192,8 +192,8 @@ def targets(body):
         if "mathot_editor_app" in args:
             errors.append(f"{name} editöre bağlanıyor")
         for source in re.findall(r'[\w./-]+\.c\b', args):
-            allowed = {"examples/player.c"} if name == "mathot_player" else {
-                f"examples/studio/{stem}.c" for stem in SHARED}
+            allowed = {"apps/player/player.c"} if name == "mathot_player" else {
+                f"apps/studio/{stem}.c" for stem in SHARED}
             if source not in allowed:
                 errors.append(f"{name} beklenmeyen kaynak {source}")
     if not re.search(r'target_link_libraries\(mathot_player\b[^)]*\bmathot_studio_runtime\b', body):
@@ -341,7 +341,7 @@ def check(root=ROOT):
     root_resolved = _validate_dir(root, "Kök dizin")
     cmake_body = read(root_resolved / "CMakeLists.txt")
     errors = guides(root_resolved) + targets(cmake_body)
-    for folder in ("src", "include", "examples/studio"):
+    for folder in ("src", "include", "apps/studio"):
         fdir = root_resolved / folder
         if not os.path.lexists(fdir):
             errors.append(f"{folder} dizini bulunamadı")

@@ -14,11 +14,11 @@ ve seçim ayrı okunur. Sahne v1 biçimi ve genel C23 arayüzü korunur.
 pozitif kimlik bulunur. Sayılar ondalıktır ve her satır LF ile biter.
 Tekli seçimde grup büyüklüğü sıfırdır. Boş seçimde iki değer de sıfırdır.
 
-[Kaydetme](../../examples/studio/persistence.c) bu dosyayı sahneyle
+[Kaydetme](../../apps/studio/persistence.c) bu dosyayı sahneyle
 birlikte hazırlar ve taşıma hatasında önceki kayda döner. Seçim tek başına
 sahneyi değiştirilmiş saydırmaz. Sahne çoğaltıldığında yeni kopyaya o anki
 seçim yazılır. Sahne silindiğinde yan dosyası da kaldırılır.
-[Dağıtım](../../examples/studio/package.c) dosyayı hem proje kopyasından
+[Dağıtım](../../apps/studio/package.c) dosyayı hem proje kopyasından
 hem de doğrudan üretilen `.pak` arşivinden çıkarır. [Komut satırı
 paketleyicisi](../../scripts/oyun-paketle.py) Linux ve Windows için aynı
 kuralı uygular. `assets` altındaki aynı adlı dosyalar korunur.

@@ -2,7 +2,7 @@
 
 Hedef, boş projeden başlayıp kod yazmadan küçük bir 2D oyun oluşturmak
 ve Linux ile Windows üzerinde editöre ihtiyaç duymadan çalıştırmak.
-[Masaüstü prototipi](../examples/editor.c) C23 ve Vulkan kullanır.
+[Masaüstü prototipi](../apps/studio/editor.c) C23 ve Vulkan kullanır.
 
 [Güncel iş](DURUM.md) ve [destek hedefleri](UZUN_VADELI_PLAN.md)
 temel planla birlikte izlenir. #51 ile olay ve eylem listesi, #57 ile
@@ -77,7 +77,7 @@ geçerlidir. Mevcut kodla geliştirme yolu korunur.
 
 ### [#42 · Sahne görünümünde nesne yerleştir ve seç](https://github.com/bigsidechannel/mathot/issues/42) (tamamlandı)
 
-[SDL olaylarıyla kamera ve seçim sonuçları](../examples/studio/README.md)
+[SDL olaylarıyla kamera ve seçim sonuçları](../apps/studio/README.md)
 iki yüzey yoğunluğunda aynı seçim sırasını doğruladı.
 
 Önce [#41](https://github.com/bigsidechannel/mathot/issues/41) tamamlanır.
@@ -98,7 +98,7 @@ ve yeni süreçte yeniden açmayı doğruladı.
 
 ### [#44 · Taşıma, döndürme ve ölçekleme işlemlerini geri al](https://github.com/bigsidechannel/mathot/issues/44) (tamamlandı)
 
-[Geçmiş testi](../examples/studio/history.c) iki ayrı sürüklemeyi (serbest
+[Geçmiş testi](../apps/studio/history.c) iki ayrı sürüklemeyi (serbest
 ve ızgaralı), döndürme/ölçeklemeyi, ebeveyn silme + geri alma sonrası
 bağlantı korumayı ve yeni değişiklikte yineleme dalı temizliğini doğruladı.
 
@@ -137,7 +137,7 @@ kayıt sınırını ve özel yolların dışa aktarılmadığını doğruladı.
 ### [#47 · Sahne ve bağımsız çalıştırma sonuçlarını karşılaştır](https://github.com/bigsidechannel/mathot/issues/47) (tamamlandı)
 
 [Eşlik kontrolü](../scripts/studyo-eslik.py) editör önizlemesi ile
-bağımsız [mathot-player](../examples/player.c) arasında 60 sabit adımda
+bağımsız [mathot-player](../apps/player/player.c) arasında 60 sabit adımda
 sıfır durum farkı ve aynı sürücüde `<= 1/255` piksel farkı doğruladı.
 
 Önce [#46](https://github.com/bigsidechannel/mathot/issues/46) tamamlanır.
@@ -217,7 +217,7 @@ ve sonsuz döngüde editörün donmadan tanı üretmesini doğruladı.
 
 [Kodsuz örnek kontrolü](../scripts/studyo-ornek.py) boş projeye iki PNG
 ve bir WAV bırakır. Nesneler, katı engel, hareket, temasla ses ve puan
-ile yeniden başlatma [editör işlemleriyle](../examples/studio/README.md)
+ile yeniden başlatma [editör işlemleriyle](../apps/studio/README.md)
 kurulur. Kaydetme ve yeni süreçte açma sonrasında
 [#86 karşılaştırması](https://github.com/bigsidechannel/mathot/issues/86)
 iki hızda ve iki farklı kare düzeninde Linux ve Windows üzerinde geçti.
@@ -329,8 +329,8 @@ kullanıcı kararı.
 - Ortak `16` klip × `16` kare modeli (`StudioAnimBank`), tür etiketli
   kare kaynağı (`STUDIO_ANIM_SRC_PNG_PATH`, Faz 2 için ayrılmış
   `STUDIO_ANIM_SRC_ATLAS_ID`), `mathot-anim-v2` kaydı ve klip yokken
-  `mathot-anim-v1` geri dönüşü uygulandı ([studio.h](../examples/studio/studio.h),
-  [sim.c](../examples/studio/sim.c)).
+  `mathot-anim-v1` geri dönüşü uygulandı ([studio.h](../apps/studio/studio.h),
+  [sim.c](../apps/studio/sim.c)).
 - Şef testinde Debug `build-gpu` NVIDIA RTX 5070 Laptop (Vulkan
   `1.4.357`) üzerinde iki pencere boyutu (`1360×824`, `960×660`),
   `24+24` sabit adım trace eşliği, merkez RGBA
@@ -347,7 +347,7 @@ kullanıcı kararı.
 ### Faz 2 · [#147](https://github.com/bigsidechannel/mathot/issues/147) (tamamlandı)
 
 Önkoşul `#146` tamamlandı (`2b5ac66`, biçim `7b1bd57`, CI
-`51980151076` `8/8`). [atlas.c](../examples/studio/atlas.c) ile
+`51980151076` `8/8`). [atlas.c](../apps/studio/atlas.c) ile
 `mathot-atlas-v1` (ızgara üst verisi + kararlı kimlikli açık bölge
 kayıtları), atomik içe/yeniden içe aktarım, `mathot-anim-v2`
 `cframe|...|atlas|<atlas_path>|<frame_id>` desteği, editör `Anim`
@@ -361,8 +361,8 @@ geçti; CI `52016720604` `8/8` geçti ve `#147` kapatıldı.
 ### Birleşik bağımsız 2D oyun teslimi · [#152](https://github.com/bigsidechannel/mathot/issues/152) (tamamlandı)
 
 Önkoşullar `#151`, `#147`, `#146` ve `#100` tamamlandı.
-[delivery_test.c](../examples/studio/delivery_test.c),
-[editor.c](../examples/editor.c), [player.c](../examples/player.c) ve
+[delivery_test.c](../tests/studio/delivery_test.c),
+[editor.c](../apps/studio/editor.c), [player.c](../apps/player/player.c) ve
 [studyo-teslim.py](../scripts/studyo-teslim.py) ile tek boş projeden
 yeni sahne (`scene2.mtscene`), aynı sahnede PNG ve kararlı ID Atlas
 animasyon klipleri, WAV ses ve kural kurulumu iki pencere boyutunda
@@ -398,9 +398,9 @@ geçti (zaman oynaklığı). Son görseller:
 ### Etkileşimli 2D Gizmo ve Camera Bounds · [#159](https://github.com/bigsidechannel/mathot/issues/159) (Aşama 1 doğrulandı)
 
 `VERSION` `1.43.0` üzerinde `1.44.0` adayı olarak
-[gizmo.h](../examples/studio/gizmo.h),
-[gizmo.c](../examples/studio/gizmo.c),
-[gizmo_test.c](../examples/studio/gizmo_test.c) ve
+[gizmo.h](../apps/studio/gizmo.h),
+[gizmo.c](../apps/studio/gizmo.c),
+[gizmo_test.c](../tests/studio/gizmo_test.c) ve
 [studyo-gizmo.py](../scripts/studyo-gizmo.py) ile iki boyutta (`1360×824`,
 `960×660`) `W` Move (`X`/`Y`/merkez, Snap sabit off-grid eksen), `E`
 Rotate (mavi halka, 15° snap, canlı açı), `R` Scale (yerel `X`/`Y`,
@@ -411,8 +411,8 @@ düğüm/katman kilidi, oynatma/`hide_gizmo`/`Tile`/`Collision`/`Shift`/`Alt`
 (`1×`/`2×`, `error=0.00000 px`) doğrulandı (`clipped=0`,
 `studyo-eslik.py` `state_diff=0`). Çıplak `E`/`R` kısayol değişimi
 (`Ctrl+E` Export Manifest, `Ctrl+R` `+15°`) nedeniyle
-[diag_test.c](../examples/studio/diag_test.c) ve
-[project_flow.c](../examples/studio/project_flow.c) güncellendi.
+[diag_test.c](../tests/studio/diag_test.c) ve
+[project_flow.c](../apps/studio/project_flow.c) güncellendi.
 
 ### Panel ayırıcıları ve temiz Content Drawer · [#160](https://github.com/bigsidechannel/mathot/issues/160) (doğrulandı)
 

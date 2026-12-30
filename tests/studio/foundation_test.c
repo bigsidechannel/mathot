@@ -1921,10 +1921,10 @@ static bool check_c23_sdk_live_compile_reload(void) {
     ok = studio_c23_init_script(proj, "editor-data/mathot_sdk2d.h", script_path,
                                 sizeof script_path);
   if (!ok)
-    ok = studio_c23_init_script(proj, "examples/studio/mathot_sdk2d.h",
+    ok = studio_c23_init_script(proj, "assets/editor/mathot_sdk2d.h",
                                 script_path, sizeof script_path);
   if (!ok)
-    ok = studio_c23_init_script(proj, "../examples/studio/mathot_sdk2d.h",
+    ok = studio_c23_init_script(proj, "../assets/editor/mathot_sdk2d.h",
                                 script_path, sizeof script_path);
   const char *v1_src =
       "#include \"mathot_sdk2d.h\"\n"

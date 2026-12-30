@@ -370,8 +370,8 @@ def build_synthetic_repo(root: Path, *, with_git: bool = False) -> None:
     (root / "docs" / "MODUL_HARITASI.md").write_text("".join(map_lines), encoding="utf-8")
 
     (root / "CMakeLists.txt").write_text(
-        "add_library(mathot_studio_runtime OBJECT examples/studio/theme.c)\n"
-        "add_executable(mathot_player examples/player.c)\n"
+        "add_library(mathot_studio_runtime OBJECT apps/studio/theme.c)\n"
+        "add_executable(mathot_player apps/player/player.c)\n"
         "target_link_libraries(mathot_player PRIVATE mathot_studio_runtime)\n",
         encoding="utf-8",
     )
@@ -684,19 +684,19 @@ def test_kalite_kontrol(tmp: Path) -> None:
     )
     mutate(
         "panel_color",
-        lambda r: (r / "examples/studio/view.c").write_text("int c = 0xABCDEF;\n", encoding="utf-8"),
+        lambda r: (r / "apps/studio/view.c").write_text("int c = 0xABCDEF;\n", encoding="utf-8"),
         expect="theme.c",
     )
     mutate(
         "target_missing_player",
-        lambda r: (r / "CMakeLists.txt").write_text("add_library(mathot_studio_runtime OBJECT examples/studio/theme.c)\n", encoding="utf-8"),
+        lambda r: (r / "CMakeLists.txt").write_text("add_library(mathot_studio_runtime OBJECT apps/studio/theme.c)\n", encoding="utf-8"),
         expect="mathot_player hedefi eksik",
     )
     mutate(
         "target_bad_source",
         lambda r: (r / "CMakeLists.txt").write_text(
-            "add_library(mathot_studio_runtime OBJECT examples/studio/panels.c)\n"
-            "add_executable(mathot_player examples/player.c)\n"
+            "add_library(mathot_studio_runtime OBJECT apps/studio/panels.c)\n"
+            "add_executable(mathot_player apps/player/player.c)\n"
             "target_link_libraries(mathot_player PRIVATE mathot_studio_runtime)\n",
             encoding="utf-8",
         ),

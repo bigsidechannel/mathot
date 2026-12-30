@@ -36,12 +36,12 @@ bağımsız oynanabilir 2D oyuna giden akış önceliklidir (26 Aralık 2026
 [vizyon kararı](docs/VIZYON.md)). İsteğe bağlı Vulkan 1.3 çizicisi 2D
 sahneler çizer; mevcut 3B modülleri ve geçmiş kanıtlar 1.x C23
 uyumluluğu kapsamında korunur, 3D/Unreal klonu hedefi yoktur.
-[2D editör](examples/studio/README.md) sahne düzenleme ve oynatma
+[2D editör](apps/studio/README.md) sahne düzenleme ve oynatma
 sunar. [Eksik iş akışları](docs/EDITOR_PLANI.md) ayrı izlenir.
 
-[![mathot editörü](docs/editor.png)](examples/studio/README.md)
+[![mathot editörü](docs/editor.png)](apps/studio/README.md)
 
-[Linux ve Windows uygulamalarını indir](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0) · [İlk sahnen](examples/studio/README.md) · [2D kod örneği](examples/sprites.c)
+[Linux ve Windows uygulamalarını indir](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0) · [İlk sahnen](apps/studio/README.md) · [2D kod örneği](examples/sprites.c)
 
 **Statik kütüphane** · Sürüm, günlük, [eylem eşleme ve sabit adım](src/input/README.md)
 ile [2D dönüşümler](src/math/README.md) statik kütüphanededir.
