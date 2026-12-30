@@ -66,6 +66,9 @@ typedef enum {
 /** @brief Işının eksen hizalı kutuyla en yakın kesişimini hesaplar. */
 MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out);
 
+/** @brief Işının 2D daire ile en yakın kesişimini hesaplar. */
+MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out);
+
 /**
  * @brief Işını karşılıklı katman/maske eşleşen AABB hedefleriyle sınar ve en
  * yakın kesişimi döndürür.

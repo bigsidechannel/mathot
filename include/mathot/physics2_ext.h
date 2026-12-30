@@ -89,21 +89,6 @@ MtResult mt_trigger2_update(MtTriggerZone2 *zone, MtTriggerProbe2 probe,
 MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment,
                                     MtHit2 *out);
 
-/** @brief 2D ray with origin, direction (need not be unit), and max distance. */
-typedef struct {
-  MtVec2 origin;
-  MtVec2 direction;
-  float max_distance;
-} MtRay2;
-
-/** @brief 2D raycast hit result. */
-typedef struct {
-  bool hit;
-  float distance;
-  MtVec2 point;
-  MtVec2 normal;
-} MtRayHit2;
-
 /** @brief Swept AABB continuous collision detection (CCD) hit result. */
 typedef struct {
   bool hit;
@@ -118,12 +103,6 @@ typedef struct {
   MtVec2 verts[MT_POLY2_MAX_VERTS];
   size_t count;
 } MtPoly2;
-
-/** @brief Raycast against an axis-aligned 2D box. */
-MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out);
-
-/** @brief Raycast against a 2D circle. */
-MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out);
 
 /** @brief Swept AABB vs static AABB continuous collision test (prevents tunneling). */
 MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,

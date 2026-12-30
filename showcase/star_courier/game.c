@@ -109,7 +109,7 @@ static bool drone_has_los(const ScGame *g, const ScDrone *d) {
     return false;
   /* Raycast against solid tiles between drone and player. */
   const MtRay2 ray = {
-      .origin = d->pos, .direction = {dx, dy}, .max_distance = dist};
+      .origin = d->pos, .direction = {dx, dy}, .max_dist = dist};
   for (uint32_t r = 0; r < SC_ROWS; ++r) {
     for (uint32_t c = 0; c < SC_COLS; ++c) {
       if (g->tiles[r * SC_COLS + c] != 1U)

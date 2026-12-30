@@ -295,3 +295,50 @@ MtBtStatus mt_bt_selector(const MtBtStatus *children, size_t count) {
   }
   return MT_BT_FAILURE;
 }
+
+MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out) {
+  if (!out || !isfinite(ray.origin.x) || !isfinite(ray.origin.y) ||
+      !isfinite(ray.direction.x) || !isfinite(ray.direction.y) ||
+      !isfinite(ray.max_dist) || ray.max_dist < 0.0F ||
+      !isfinite(circle.center.x) || !isfinite(circle.center.y) ||
+      !isfinite(circle.radius) || circle.radius < 0.0F) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const float dir_len = sqrtf(ray.direction.x * ray.direction.x +
+                              ray.direction.y * ray.direction.y);
+  if (dir_len <= 1e-8F) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const MtVec2 d = {ray.direction.x / dir_len, ray.direction.y / dir_len};
+  const MtVec2 oc = {ray.origin.x - circle.center.x,
+                     ray.origin.y - circle.center.y};
+  const float b = oc.x * d.x + oc.y * d.y;
+  const float c = oc.x * oc.x + oc.y * oc.y - circle.radius * circle.radius;
+  const float disc = b * b - c;
+  if (disc < 0.0F) {
+    *out = (MtRayHit2){0};
+    return MT_SUCCESS;
+  }
+  const float s = sqrtf(disc);
+  float t = -b - s;
+  if (t < 0.0F) {
+    t = -b + s;
+    if (t < 0.0F) {
+      *out = (MtRayHit2){0};
+      return MT_SUCCESS;
+    }
+    t = 0.0F;
+  }
+  if (t > ray.max_dist) {
+    *out = (MtRayHit2){0};
+    return MT_SUCCESS;
+  }
+  const MtVec2 pt = {ray.origin.x + d.x * t, ray.origin.y + d.y * t};
+  const float nx = pt.x - circle.center.x;
+  const float ny = pt.y - circle.center.y;
+  const float nlen = sqrtf(nx * nx + ny * ny);
+  const MtVec2 normal =
+      nlen > 1e-6F ? (MtVec2){nx / nlen, ny / nlen} : (MtVec2){-d.x, -d.y};
+  *out = (MtRayHit2){.hit = true, .distance = t, .point = pt, .normal = normal};
+  return MT_SUCCESS;
+}

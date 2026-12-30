@@ -114,33 +114,21 @@ MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment,
   return MT_SUCCESS;
 }
 
-MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out) {
-  if (!out || !valid_vec2(ray.origin) || !valid_vec2(ray.direction) ||
-      !isfinite(ray.max_distance) || ray.max_distance < 0.0F ||
-      !valid_aabb2(box)) {
-    return MT_ERROR_INVALID_ARGUMENT;
-  }
-  const float dir_len =
-      sqrtf(ray.direction.x * ray.direction.x + ray.direction.y * ray.direction.y);
-  if (dir_len <= 1e-8F) {
-    return MT_ERROR_INVALID_ARGUMENT;
-  }
-  const MtVec2 d = {ray.direction.x / dir_len, ray.direction.y / dir_len};
+static bool sweep_ray_aabb(MtVec2 origin, MtVec2 delta, float max_dist,
+                           MtAabb2 box, float *out_dist, MtVec2 *out_normal) {
+  const float dir_len = sqrtf(delta.x * delta.x + delta.y * delta.y);
+  const MtVec2 d = {delta.x / dir_len, delta.y / dir_len};
   float tmin = 0.0F;
-  float tmax = ray.max_distance;
+  float tmax = max_dist;
   MtVec2 normal = {0.0F, 0.0F};
-
-  const float orig[2] = {ray.origin.x, ray.origin.y};
+  const float orig[2] = {origin.x, origin.y};
   const float dir[2] = {d.x, d.y};
   const float bmin[2] = {box.min.x, box.min.y};
   const float bmax[2] = {box.max.x, box.max.y};
-
   for (int axis = 0; axis < 2; ++axis) {
     if (fabsf(dir[axis]) < 1e-8F) {
-      if (orig[axis] < bmin[axis] || orig[axis] > bmax[axis]) {
-        *out = (MtRayHit2){0};
-        return MT_SUCCESS;
-      }
+      if (orig[axis] < bmin[axis] || orig[axis] > bmax[axis])
+        return false;
     } else {
       const float inv = 1.0F / dir[axis];
       float t1 = (bmin[axis] - orig[axis]) * inv;
@@ -156,68 +144,15 @@ MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out) {
         tmin = t1;
         normal = axis == 0 ? (MtVec2){sign, 0.0F} : (MtVec2){0.0F, sign};
       }
-      if (t2 < tmax) {
+      if (t2 < tmax)
         tmax = t2;
-      }
-      if (tmin > tmax) {
-        *out = (MtRayHit2){0};
-        return MT_SUCCESS;
-      }
+      if (tmin > tmax)
+        return false;
     }
   }
-  *out = (MtRayHit2){
-      .hit = true,
-      .distance = tmin,
-      .point = {ray.origin.x + d.x * tmin, ray.origin.y + d.y * tmin},
-      .normal = normal,
-  };
-  return MT_SUCCESS;
-}
-
-MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out) {
-  if (!out || !valid_vec2(ray.origin) || !valid_vec2(ray.direction) ||
-      !isfinite(ray.max_distance) || ray.max_distance < 0.0F ||
-      !valid_vec2(circle.center) || !isfinite(circle.radius) ||
-      circle.radius < 0.0F) {
-    return MT_ERROR_INVALID_ARGUMENT;
-  }
-  const float dir_len =
-      sqrtf(ray.direction.x * ray.direction.x + ray.direction.y * ray.direction.y);
-  if (dir_len <= 1e-8F) {
-    return MT_ERROR_INVALID_ARGUMENT;
-  }
-  const MtVec2 d = {ray.direction.x / dir_len, ray.direction.y / dir_len};
-  const MtVec2 oc = {ray.origin.x - circle.center.x,
-                     ray.origin.y - circle.center.y};
-  const float b = oc.x * d.x + oc.y * d.y;
-  const float c = oc.x * oc.x + oc.y * oc.y - circle.radius * circle.radius;
-  const float disc = b * b - c;
-  if (disc < 0.0F) {
-    *out = (MtRayHit2){0};
-    return MT_SUCCESS;
-  }
-  const float s = sqrtf(disc);
-  float t = -b - s;
-  if (t < 0.0F) {
-    t = -b + s;
-    if (t < 0.0F) {
-      *out = (MtRayHit2){0};
-      return MT_SUCCESS;
-    }
-    t = 0.0F;
-  }
-  if (t > ray.max_distance) {
-    *out = (MtRayHit2){0};
-    return MT_SUCCESS;
-  }
-  const MtVec2 pt = {ray.origin.x + d.x * t, ray.origin.y + d.y * t};
-  const float nx = pt.x - circle.center.x;
-  const float ny = pt.y - circle.center.y;
-  const float nlen = sqrtf(nx * nx + ny * ny);
-  const MtVec2 normal = nlen > 1e-6F ? (MtVec2){nx / nlen, ny / nlen}
-                                     : (MtVec2){-d.x, -d.y};
-  *out = (MtRayHit2){.hit = true, .distance = t, .point = pt, .normal = normal};
-  return MT_SUCCESS;
+  *out_dist = tmin;
+  *out_normal = normal;
+  return true;
 }
 
 MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
@@ -226,7 +161,6 @@ MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
       !valid_vec2(delta)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  /* Minkowski sum: inflate target by moving box half-extents and raycast center. */
   const MtVec2 half = {(moving.max.x - moving.min.x) * 0.5F,
                        (moving.max.y - moving.min.y) * 0.5F};
   const MtVec2 center = {(moving.min.x + moving.max.x) * 0.5F,
@@ -241,25 +175,22 @@ MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
     const MtResult r = mt_collide_aabb2(moving, target, &overlap);
     if (r != MT_SUCCESS)
       return r;
-    *out = (MtSweepHit2){.hit = overlap.hit, .toi = 0.0F, .normal = overlap.normal};
+    *out =
+        (MtSweepHit2){.hit = overlap.hit, .toi = 0.0F, .normal = overlap.normal};
     return MT_SUCCESS;
   }
-  MtRayHit2 rh = {0};
-  const MtResult r = mt_raycast_aabb2(
-      (MtRay2){.origin = center, .direction = delta, .max_distance = dlen},
-      expanded, &rh);
-  if (r != MT_SUCCESS)
-    return r;
-  if (!rh.hit) {
+  float hit_dist = 0.0F;
+  MtVec2 hit_normal = {0.0F, 0.0F};
+  if (!sweep_ray_aabb(center, delta, dlen, expanded, &hit_dist, &hit_normal)) {
     *out = (MtSweepHit2){0};
     return MT_SUCCESS;
   }
-  float toi = rh.distance / dlen;
+  float toi = hit_dist / dlen;
   if (toi < 0.0F)
     toi = 0.0F;
   if (toi > 1.0F)
     toi = 1.0F;
-  *out = (MtSweepHit2){.hit = true, .toi = toi, .normal = rh.normal};
+  *out = (MtSweepHit2){.hit = true, .toi = toi, .normal = hit_normal};
   return MT_SUCCESS;
 }
 
