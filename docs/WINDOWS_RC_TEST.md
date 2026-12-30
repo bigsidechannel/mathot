@@ -1,15 +1,15 @@
 # Mathot 2.0 RC · Windows Fiziksel Donanım ve Son Kabul Kılavuzu (`#96`)
 
-Bu kılavuz, kod tarafı %100 tamamlanan Mathot 2.0 RC sürümünde kalan son **7 fiziksel donanım / insan kabul kriterini** (`08.07`, `08.08`, `09.07`, `12.09`, `12.10`, `13.09`, `13.10`) tek bir Windows oturumunda doğrulamak için hazırlanmıştır.
+2.0 kapsamındaki geliştirme ve otomatik kontroller tamamlandığında aday commit sabitlenir. Aşağıdaki yedi ölçüt gerçek donanım ve ilk kullanıcı gerektirir. Hatalar giderildikten sonra etkilenen kontroller yeni adayda tekrarlanır. Sürüm yayını ayrı bir karardır.
 
 ## 1. İndirilecek Paketler (GitHub Actions)
 
-GitHub deposundaki **Actions → `Windows x64 Vulkan test paketi`** son başarılı koşusundan şu iki arşivi indirip boş bir klasöre açın:
+Aday commit için başarılı **Windows x64 Vulkan test paketi** koşusundan iki arşivi ayrı boş klasörlere açın. İki COMMIT dosyası aday kimliğiyle aynı olmalıdır.
 
 1. `mathot-windows-gpu.zip` (fiziksel Vulkan GPU + 2D ışık shader + bellek ayırıcı doğrulama paketi)
 2. `mathot-windows-studio.zip` (`mathot-editor.exe`, `mathot-player.exe`, fikstürler ve `studyo-windows.cmd`)
 
-## 2. Adım Adım Test Akışı (~15–20 dk)
+## 2. Adım Adım Test Akışı
 
 ### A. Fiziksel Windows GPU Doğrulaması (`13.09`)
 1. `mathot-windows-gpu` klasöründe `gpu-test.cmd` dosyasını çalıştırın.
@@ -28,15 +28,15 @@ GitHub deposundaki **Actions → `Windows x64 Vulkan test paketi`** son başarı
 2. `mathot-player.exe` içinde yalnızca kumanda yön/onay tuşlarıyla menüde gezinip oyunu başlatın (`09.07`).
 
 ### D. İlk Kullanıcı İki Sahneli Oyun Akışı ve Taşınan Paket (`12.09`, `12.10`, `13.10`)
-1. Projeyi daha önce kullanmamış bir katılımcı (veya temiz akış gözlemi):
+1. Projeyi daha önce kullanmamış bir katılımcı:
    - Kendi PNG görseli ve WAV sesiyle 2 sahneli küçük bir oyun oluşturur (`12.09`).
    - İlk takıldığı/tereddüt ettiği adımı not alır (`12.10`).
-   - Oyunu dışa aktarıp oluşan paketi farklı bir klasörde veya ikinci bir bilgisayarda `mathot-player.exe` ile çalıştırır (`13.10`).
+   - Oyunu dışa aktarıp oluşan paketi başka bir bilgisayarda paketteki `oyna.bat` ile çalıştırır (`13.10`).
 
 ## 3. Geri Gönderilecek Kanıtlar
 
-Test sonrası şu 3 çıktıyı paylaşmanız yeterlidir; bulgular yamalandıktan sonra `2.0.0` etiketi çıkarılır:
+Raporu aday commit kimliğiyle birlikte saklayın. Paylaşmadan önce kişisel bilgileri çıkarın.
 
-1. `gpu-result.txt` (ve varsa `studyo-windows.cmd` çıktısı)
-2. 7 kriter için kısa `OK / HATA` notu (varsa ekran görüntüsü veya hata mesajı)
+1. `gpu-result.txt` (hata varsa `gpu-details.txt`)
+2. 7 kriter için kısa `OK / HATA / DENENMEDİ` notu (varsa ekran görüntüsü veya hata mesajı)
 3. `12.10` ilk takılan adım notu

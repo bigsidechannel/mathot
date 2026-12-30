@@ -12,15 +12,6 @@
     }                                                                          \
   } while (0)
 
-static void rm_tmp_dir(const char *path) {
-  SDL_PathInfo info;
-  if (!SDL_GetPathInfo(path, &info))
-    return;
-  if (info.type == SDL_PATHTYPE_DIRECTORY)
-    (void)SDL_EnumerateDirectory(path, rm_tmp_tree_cb, NULL);
-  (void)SDL_RemovePath(path);
-}
-
 static bool check_live_systems_integration(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)

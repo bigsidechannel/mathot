@@ -1,5 +1,6 @@
 #include "editor_internal.h"
 #include "outliner.h"
+#include "foundation_cleanup.h"
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
@@ -11,15 +12,6 @@
       return false;                                                            \
     }                                                                          \
   } while (0)
-
-static void rm_tmp_dir(const char *path) {
-  SDL_PathInfo info;
-  if (!SDL_GetPathInfo(path, &info))
-    return;
-  if (info.type == SDL_PATHTYPE_DIRECTORY)
-    (void)SDL_EnumerateDirectory(path, rm_tmp_tree_cb, NULL);
-  (void)SDL_RemovePath(path);
-}
 
 static bool check_ui_i18n_remap_d33(void) {
   StudioGameUiBank ui;

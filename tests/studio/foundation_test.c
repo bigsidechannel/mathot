@@ -1,5 +1,6 @@
 #include "editor_internal.h"
 #include "outliner.h"
+#include "foundation_cleanup.h"
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
@@ -287,30 +288,6 @@ static bool check_physics_editor_and_sim(void) {
   puts("STUDIO_PHYSICS_OK bank=200 save_reload=1 v2_rejected=1 bounce=1 "
        "trigger=1 mask_filter=1 poly_sat=1");
   return true;
-}
-
-static SDL_EnumerationResult SDLCALL rm_tmp_tree_cb(void *userdata,
-                                                    const char *dirname,
-                                                    const char *fname) {
-  (void)userdata;
-  char full[1280];
-  if (SDL_snprintf(full, sizeof(full), "%s/%s", dirname, fname) >=
-      (int)sizeof(full))
-    return SDL_ENUM_CONTINUE;
-  SDL_PathInfo info;
-  if (SDL_GetPathInfo(full, &info) && info.type == SDL_PATHTYPE_DIRECTORY)
-    (void)SDL_EnumerateDirectory(full, rm_tmp_tree_cb, NULL);
-  (void)SDL_RemovePath(full);
-  return SDL_ENUM_CONTINUE;
-}
-
-static void rm_tmp_dir(const char *path) {
-  SDL_PathInfo info;
-  if (!SDL_GetPathInfo(path, &info))
-    return;
-  if (info.type == SDL_PATHTYPE_DIRECTORY)
-    (void)SDL_EnumerateDirectory(path, rm_tmp_tree_cb, NULL);
-  (void)SDL_RemovePath(path);
 }
 
 static bool check_prefab_and_multiscene(void) {
