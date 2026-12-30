@@ -11,18 +11,36 @@ static float clamp01(float v) {
   return v;
 }
 
-static float seg_length(MtVec2 a, MtVec2 b) {
-  const float dx = b.x - a.x;
-  const float dy = b.y - a.y;
-  return sqrtf((dx * dx) + (dy * dy));
+static double seg_length_d(MtVec2 a, MtVec2 b) {
+  const double dx = (double)b.x - (double)a.x;
+  const double dy = (double)b.y - (double)a.y;
+  return hypot(dx, dy);
 }
 
 static MtVec2 unit_dir(MtVec2 a, MtVec2 b) {
-  const float dx = b.x - a.x;
-  const float dy = b.y - a.y;
-  const float len = sqrtf((dx * dx) + (dy * dy));
-  if (len > 1e-6F) {
-    return (MtVec2){dx / len, dy / len};
+  const double dx = (double)b.x - (double)a.x;
+  const double dy = (double)b.y - (double)a.y;
+  const double len = hypot(dx, dy);
+  if (isfinite(len) && len > 1e-6) {
+    return (MtVec2){(float)(dx / len), (float)(dy / len)};
+  }
+  return (MtVec2){1.0F, 0.0F};
+}
+
+static MtVec2 first_valid_tangent(const MtPath2 *path) {
+  for (uint32_t i = 0U; i < (path->count - 1U); ++i) {
+    if (seg_length_d(path->points[i], path->points[i + 1U]) > 1e-6) {
+      return unit_dir(path->points[i], path->points[i + 1U]);
+    }
+  }
+  return (MtVec2){1.0F, 0.0F};
+}
+
+static MtVec2 last_valid_tangent(const MtPath2 *path) {
+  for (uint32_t i = path->count - 1U; i > 0U; --i) {
+    if (seg_length_d(path->points[i - 1U], path->points[i]) > 1e-6) {
+      return unit_dir(path->points[i - 1U], path->points[i]);
+    }
   }
   return (MtVec2){1.0F, 0.0F};
 }
@@ -79,6 +97,7 @@ MtResult mt_path2_init(MtPath2Spec spec, MtPath2 *out) {
   }
   MtPath2 path = {
       .count = spec.count, .total_length = 0.0F, .closed = spec.closed};
+  double total_d = 0.0;
   for (uint32_t i = 0U; i < spec.count; ++i) {
     if (!isfinite(spec.points[i].x) || !isfinite(spec.points[i].y)) {
       return MT_ERROR_INVALID_ARGUMENT;
@@ -87,14 +106,28 @@ MtResult mt_path2_init(MtPath2Spec spec, MtPath2 *out) {
     if (i == 0U) {
       path.cum_lengths[0] = 0.0F;
     } else {
-      path.total_length += seg_length(path.points[i - 1U], path.points[i]);
-      path.cum_lengths[i] = path.total_length;
+      const double seg = seg_length_d(path.points[i - 1U], path.points[i]);
+      total_d += seg;
+      const float cum_f = (float)total_d;
+      if (!isfinite(seg) || !isfinite(cum_f)) {
+        return MT_ERROR_INVALID_ARGUMENT;
+      }
+      path.cum_lengths[i] = cum_f;
     }
   }
   if (spec.closed) {
-    path.total_length +=
-        seg_length(path.points[spec.count - 1U], path.points[0]);
+    const double seg =
+        seg_length_d(path.points[spec.count - 1U], path.points[0]);
+    total_d += seg;
+    if (!isfinite(seg)) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
   }
+  const float total_f = (float)total_d;
+  if (!isfinite(total_f)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  path.total_length = total_f;
   *out = path;
   return MT_SUCCESS;
 }
@@ -120,29 +153,36 @@ MtResult mt_path2_sample_distance(const MtPath2 *path, float distance,
     if (d < 0.0F) {
       d += path->total_length;
     }
+    if (d >= path->total_length) {
+      d = 0.0F;
+    }
   } else {
     if (d <= 0.0F) {
       *out_sample = (MtPathSample2){
           .position = path->points[0],
-          .tangent = unit_dir(path->points[0], path->points[1]),
+          .tangent = first_valid_tangent(path),
       };
       return MT_SUCCESS;
     }
     if (d >= path->total_length) {
       *out_sample = (MtPathSample2){
           .position = path->points[path->count - 1U],
-          .tangent = unit_dir(path->points[path->count - 2U],
-                              path->points[path->count - 1U]),
+          .tangent = last_valid_tangent(path),
       };
       return MT_SUCCESS;
     }
   }
 
   for (uint32_t i = 0U; i < (path->count - 1U); ++i) {
+    if (!isfinite(path->cum_lengths[i]) ||
+        !isfinite(path->cum_lengths[i + 1U])) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
     if (d <= path->cum_lengths[i + 1U]) {
       const float seg_len = path->cum_lengths[i + 1U] - path->cum_lengths[i];
-      const float local_t =
-          seg_len > 1e-6F ? ((d - path->cum_lengths[i]) / seg_len) : 0.0F;
+      const float local_t = seg_len > 1e-6F
+                                ? clamp01((d - path->cum_lengths[i]) / seg_len)
+                                : 0.0F;
       const MtVec2 a = path->points[i];
       const MtVec2 b = path->points[i + 1U];
       *out_sample = (MtPathSample2){
@@ -158,6 +198,9 @@ MtResult mt_path2_sample_distance(const MtPath2 *path, float distance,
   const MtVec2 a = path->points[path->count - 1U];
   const MtVec2 b = path->points[0];
   const float base = path->cum_lengths[path->count - 1U];
+  if (!isfinite(base)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
   const float seg_len = path->total_length - base;
   const float local_t = seg_len > 1e-6F ? clamp01((d - base) / seg_len) : 0.0F;
   *out_sample = (MtPathSample2){

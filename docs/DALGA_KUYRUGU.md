@@ -144,6 +144,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D9.3 `physics2` (`src/physics/physics2_ccd.c`: swept CCD başlangıç örtüşme normali ve hata anında gövde koruması, SAT dejenere çokgen reddi ve CW/temas testleri, yay bağlantısı ve tek yönlü platform `NaN`/taşma korumaları) uç durum ve sayısal kararlılık test kapsamı (`tests/physics2_ext.c`).
 - [x] D9.4 13.09 · `083c850` Windows x64 fiziksel Intel Graphics, Vulkan 1.4.323, sürücü 101.7092. CTest 15/15 geçti. Ayrıntılar docs/WINDOWS_RC_TEST.md içinde.
 - [x] D9.5 `spatial2` (`src/spatial/spatial2.c`): `cell_coord` float→`int32_t` taşma/UB koruması, 64-bit hücre aralığı ve `INT32_MAX` döngü taşması önlemi, geniş sorgu alanı için doğrusal tarama yedeklemesi, bozuk sayaç ve döngüsel bağlantı zinciri koruması ile gerileme testleri (`tests/spatial2.c`); `build-night-normal` ve `build-night-sanitize` (ASan/LSan/UBSan) 109/109 geçti.
+- [x] D9.6 `ui/text.c` ve `spline` (`src/ui/text.c`, `src/spline/spline.c`): `-Wunterminated-string-initialization` uyarısı giderildi; `seg_length`/`unit_dir` büyük koordinat kare taşması `double`/`hypot` ile önlendi, `mt_path2_init` toplam uzunluk taşma reddi, kapalı yol negatif sarma yuvarlama koruması, açık yol yinelenen uç nokta teğeti ve gerileme testleri (`tests/spline.c`) eklendi.
 
 ## BLOCKED_HUMAN
 

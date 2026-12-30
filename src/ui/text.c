@@ -159,7 +159,7 @@ static bool wrap_apply_ellipsis(WrapBuf *b, WrapLineCtx ctx, size_t *cur_cols,
   b->len = ctx.line_start + (size_t)(p - (b->data + ctx.line_start));
   if (b->data)
     b->data[b->len] = '\0';
-  static const char kDots[3] = "...";
+  static const char kDots[3] = {'.', '.', '.'};
   if (!wrap_buf_append(b, kDots, ell_len))
     return false;
   *cur_cols = kept + ell_len;
