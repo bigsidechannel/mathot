@@ -97,6 +97,16 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
 bool editor_event(Studio *s, SDL_Event ev);
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);
 
+/* hub_ui.c */
+void studio_hub_init(Studio *s);
+void studio_hub_open(Studio *s);
+void studio_hub_close(Studio *s);
+void studio_hub_record_recent(Studio *s);
+void studio_hub_draw(Studio *s);
+bool studio_hub_activate(Studio *s, Hit h);
+bool studio_hub_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
+bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact);
+
 /* shell_test.c */
 bool editor_exercise(Studio *s);
 bool editor_check_media(Studio *s, char **files);

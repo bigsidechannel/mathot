@@ -34,7 +34,7 @@ mathot_module(animation src/animation/animation.c)
 mathot_module(input src/input/input.c)
 mathot_module(save src/save/save.c)
 add_library(mathot_editor_core STATIC
-  src/editor/project.c src/editor/scene.c src/editor/tools.c
+  src/editor/project.c src/editor/hub.c src/editor/scene.c src/editor/tools.c
   src/editor/runtime.c src/editor/logic.c src/editor/app.c)
 target_compile_features(mathot_editor_core PRIVATE c_std_23)
 target_include_directories(mathot_editor_core PUBLIC
@@ -233,7 +233,7 @@ if(MATHOT_GRAPHICS)
       apps/studio/panels.c apps/studio/hierarchy_panel.c
       apps/studio/inspector_panel.c apps/studio/drawer.c apps/studio/drawer_tabs.c
       apps/studio/drawer_tabs_fx.c
-      apps/studio/widgets.c apps/studio/selection.c
+      apps/studio/widgets.c apps/studio/selection.c apps/studio/hub_ui.c
       apps/studio/layout.c apps/studio/package.c apps/studio/persistence.c
       apps/studio/gizmo.c apps/studio/gizmo_draw.c tests/studio/gizmo_test.c
       tests/studio/zorder_align_test.c
@@ -442,6 +442,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.mathot_cli COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/mathot_cli.py")
       set_tests_properties(tools.mathot_cli PROPERTIES TIMEOUT 20)
+      add_test(NAME tools.new_project COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_new_project.py")
+      set_tests_properties(tools.new_project PROPERTIES TIMEOUT 45)
       add_test(NAME tools.wasm_package COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm_package.py")
       set_tests_properties(tools.wasm_package PROPERTIES TIMEOUT 20)

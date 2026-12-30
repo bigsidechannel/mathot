@@ -39,6 +39,20 @@ Mevcut 1.x C23 tüketicilerini etkilemez, SDL veya GPU gerektirmez.
 - Eksik dosya `MT_ERROR_IO`, desteklenmeyen sürüm `MT_ERROR_UNSUPPORTED`,
   bozuk bütünlük veya eksik alan `MT_ERROR_INVALID_ARGUMENT` döndürür.
 
+## Project Hub, şablonlar ve son projeler
+
+- [`hub.c`](hub.c) (`editor_project.h`), argümansız açılışta kullanılan
+  başsız Project Hub çekirdeğini sağlar: 15 tür şablonu (`blank`, `platformer`,
+  `topdown`, `metroidvania`, `roguelike`, `fighter`, `bullet_hell`,
+  `tower_defense`, `physics_puzzle`, `cozy_rpg`, `rhythm`, `visual_novel`,
+  `twin_stick`, `deckbuilder`, `endless_runner`), vitrin kopyalama
+  (`mt_editor_hub_copy_showcase`), mini sahne önizleme kutuları ve canlı
+  SDK/sürüm/varlık sağlık denetimi (`mt_editor_hub_inspect_project`).
+- `mt_editor_hub_recent_load` / `save`, `mathot-hub-v1` başlığı ve 64-bit
+  FNV-1a sağlama toplamıyla atomik `.tmp` değişimi kullanır; önceden var olan
+  `.tmp` dosyasına, sembolik bağlantıya veya bozuk sürüme karşı önceki veriyi
+  korur.
+
 ## Testler
 
 [Proje testi](../../tests/editor_project.c) ve [sahne testi](../../tests/editor_scene.c)

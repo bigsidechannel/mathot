@@ -443,6 +443,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->picking_parent = false;
   s->has_project = true;
   s->opened = true;
+  s->hub_open = false;
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
@@ -463,6 +464,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   studio_sys_hist_reset(s);
   s->edit->has_recovery = false;
   update_title(s);
+  studio_hub_record_recent(s);
   studio_status(s, "Empty project created.");
   return true;
 }
@@ -1034,6 +1036,7 @@ bool studio_open_project(Studio *s, const char *path) {
   s->picking_parent = false;
   s->has_project = true;
   s->opened = true;
+  s->hub_open = false;
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
@@ -1050,6 +1053,7 @@ bool studio_open_project(Studio *s, const char *path) {
   studio_sys_hist_reset(s);
   s->edit->has_recovery = studio_autosave_exists(scene_full);
   update_title(s);
+  studio_hub_record_recent(s);
   studio_status(s, s->edit->has_recovery
                        ? "Project opened. Autosave recovery available."
                        : "Project opened.");

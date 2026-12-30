@@ -1,0 +1,830 @@
+#include "editor_internal.h"
+#include "widgets.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+static const char *const kHubCategories[] = {
+    "All", "Core", "Action", "Strategy", "RPG & Story", "Arcade",
+};
+
+static const char *const kHubCatLabels[] = {
+    "All", "Core", "Action", "Strategy", "RPG", "Arcade",
+};
+
+enum {
+  HUB_CAT_COUNT = (int)(sizeof(kHubCategories) / sizeof(kHubCategories[0])),
+  HUB_TEMPLATES_PER_PAGE = 6,
+  HUB_RECENT_SIDE_MAX = 4,
+  HUB_RECENT_TAB_MAX = 8,
+};
+
+typedef struct {
+  const char *dir_name;
+  const char *title;
+  const char *genre;
+  const char *summary;
+  uint32_t accent_rgb;
+} HubShowcaseSpec;
+
+static const HubShowcaseSpec kShowcases[3] = {
+    {
+        .dir_name = "star_courier",
+        .title = "Star Courier",
+        .genre = "Top-Down Action + WASM",
+        .summary = "Fast delivery loop with enemies, soft2d and web export.",
+        .accent_rgb = 0x2D7FF9U,
+    },
+    {
+        .dir_name = "sky_jumper",
+        .title = "Sky Jumper",
+        .genre = "2D Platformer",
+        .summary = "Swept CCD, one-way ledges, coyote time and jump buffer.",
+        .accent_rgb = 0x2EA043U,
+    },
+    {
+        .dir_name = "nova_swarm",
+        .title = "Nova Swarm",
+        .genre = "Bullet-Hell Arena",
+        .summary = "Spatial hash broad-phase, steering waves and particles.",
+        .accent_rgb = 0xEC4899U,
+    },
+};
+
+static bool hub_template_matches_cat(const MtHubTemplateInfo *info, int cat) {
+  if (info == NULL)
+    return false;
+  if (cat <= 0 || cat >= HUB_CAT_COUNT)
+    return true;
+  return SDL_strcmp(info->category, kHubCategories[cat]) == 0;
+}
+
+typedef struct {
+  int cat;
+  int *out_idx;
+} HubFilterQuery;
+
+static int hub_collect_filtered(HubFilterQuery query) {
+  const size_t total = mt_editor_hub_template_count();
+  int n = 0;
+  for (size_t i = 0; i < total && n < MT_HUB_TEMPLATE_MAX; ++i) {
+    const MtHubTemplateInfo *info = mt_editor_hub_template_at(i);
+    if (hub_template_matches_cat(info, query.cat))
+      query.out_idx[n++] = (int)i;
+  }
+  return n;
+}
+
+static void hub_editor_data_path(char *out_buf, size_t cap) {
+  out_buf[0] = '\0';
+  const char *base = SDL_GetBasePath();
+  if (base == NULL || base[0] == '\0')
+    return;
+  if (SDL_snprintf(out_buf, cap, "%seditor-data", base) >= (int)cap)
+    out_buf[0] = '\0';
+}
+
+static bool hub_dir_exists(const char *path) {
+  SDL_PathInfo info = {0};
+  return path != NULL && path[0] != '\0' && SDL_GetPathInfo(path, &info) &&
+         info.type == SDL_PATHTYPE_DIRECTORY;
+}
+
+static void hub_find_showcase_root(Studio *s) {
+  if (s->edit->hub_showcase_root[0] != '\0' &&
+      hub_dir_exists(s->edit->hub_showcase_root))
+    return;
+  const char *candidates[3] = {"showcase", "../showcase", NULL};
+  char base_buf[1024] = {0};
+  const char *base = SDL_GetBasePath();
+  if (base != NULL && base[0] != '\0' &&
+      SDL_snprintf(base_buf, sizeof(base_buf), "%s../showcase", base) <
+          (int)sizeof(base_buf)) {
+    candidates[2] = base_buf;
+  }
+  for (size_t i = 0; i < 3; ++i) {
+    if (candidates[i] != NULL && hub_dir_exists(candidates[i])) {
+      SDL_strlcpy(s->edit->hub_showcase_root, candidates[i],
+                  sizeof(s->edit->hub_showcase_root));
+      return;
+    }
+  }
+}
+
+void studio_hub_init(Studio *s) {
+  if (!s || !s->edit)
+    return;
+  s->edit->hub_selected_template = 0;
+  s->edit->hub_tab = 0;
+  s->edit->hub_cat_filter = 0;
+  s->edit->hub_scroll = 0;
+  s->edit->hub_drawn = false;
+  s->edit->hub_warning_badge_drawn = false;
+  hub_find_showcase_root(s);
+  if (s->hub_open && s->edit->hub_recent_path[0] == '\0') {
+    char *pref = SDL_GetPrefPath("mathot", "studio");
+    if (pref != NULL) {
+      if (SDL_snprintf(s->edit->hub_recent_path,
+                       sizeof(s->edit->hub_recent_path), "%shub_recent.txt",
+                       pref) >= (int)sizeof(s->edit->hub_recent_path)) {
+        s->edit->hub_recent_path[0] = '\0';
+      }
+      SDL_free(pref);
+    }
+  }
+  if (s->edit->hub_recent_path[0] != '\0') {
+    MtHubRecentList loaded = {0};
+    if (mt_editor_hub_recent_load(s->edit->hub_recent_path, &loaded) ==
+        MT_SUCCESS) {
+      s->edit->hub_recent = loaded;
+    }
+  }
+}
+
+void studio_hub_open(Studio *s) {
+  if (!s || !s->edit || s->app.playing)
+    return;
+  s->shell_menu = 0;
+  s->hub_open = true;
+  if (s->edit->hub_recent_path[0] != '\0') {
+    MtHubRecentList loaded = {0};
+    if (mt_editor_hub_recent_load(s->edit->hub_recent_path, &loaded) ==
+        MT_SUCCESS) {
+      s->edit->hub_recent = loaded;
+    }
+  }
+  studio_status(s, "Project Hub open. Press Esc to return to workspace.");
+}
+
+void studio_hub_close(Studio *s) {
+  if (!s)
+    return;
+  s->hub_open = false;
+  studio_status(s, "Returned to workspace.");
+}
+
+void studio_hub_record_recent(Studio *s) {
+  if (!s || !s->edit || !s->has_project || s->project_dir[0] == '\0')
+    return;
+  if (s->edit->hub_recent_path[0] == '\0')
+    return;
+  const uint64_t now_sec = (uint64_t)time(NULL);
+  if (mt_editor_hub_recent_record(&s->edit->hub_recent, s->project_dir,
+                                  now_sec) == MT_SUCCESS) {
+    (void)mt_editor_hub_recent_save(s->edit->hub_recent_path,
+                                    &s->edit->hub_recent);
+  }
+}
+
+static void hub_format_warnings(uint32_t flags, char *out_buf, size_t cap) {
+  out_buf[0] = '\0';
+  if (flags == MT_HUB_HEALTH_OK)
+    return;
+  const char *parts[6] = {NULL};
+  size_t n = 0;
+  if ((flags & MT_HUB_WARN_MISSING_PROJECT) != 0U)
+    parts[n++] = "Missing";
+  if ((flags & MT_HUB_WARN_CORRUPT_PROJECT) != 0U)
+    parts[n++] = "Corrupt";
+  if ((flags & MT_HUB_WARN_VERSION_MISMATCH) != 0U)
+    parts[n++] = "Version";
+  if ((flags & MT_HUB_WARN_MISSING_SDK) != 0U)
+    parts[n++] = "No SDK";
+  if ((flags & MT_HUB_WARN_MISSING_SCENE) != 0U)
+    parts[n++] = "No Scene";
+  if ((flags & MT_HUB_WARN_MISSING_ASSETS) != 0U)
+    parts[n++] = "Assets";
+  SDL_strlcpy(out_buf, "[!]", cap);
+  for (size_t i = 0; i < n; ++i) {
+    SDL_strlcat(out_buf, i == 0 ? " " : " / ", cap);
+    SDL_strlcat(out_buf, parts[i], cap);
+  }
+}
+
+static void hub_draw_preview(Studio *s, MtRect box,
+                             const MtHubRecentEntry *entry) {
+  const StudioTheme *th = studio_theme_current();
+  studio_ui_rounded_framed(s, box, 4.0f, th->background, th->border);
+  if (entry->preview_count == 0) {
+    studio_ui_box(s,
+                  studio_ui_area(box.x + box.width * 0.5f - 4.0f,
+                                 box.y + box.height * 0.5f - 4.0f, 8.0f, 8.0f),
+                  th->text_muted);
+    return;
+  }
+  const float pad = 4.0f;
+  const float iw = fmaxf(4.0f, box.width - pad * 2.0f);
+  const float ih = fmaxf(4.0f, box.height - pad * 2.0f);
+  for (size_t i = 0; i < entry->preview_count; ++i) {
+    const MtHubPreviewBox p = entry->preview[i];
+    const float rx = box.x + pad + p.x * iw;
+    const float ry = box.y + pad + (1.0f - (p.y + p.h)) * ih;
+    const float rw = fmaxf(3.0f, p.w * iw);
+    const float rh = fmaxf(3.0f, p.h * ih);
+    studio_ui_box(s, studio_ui_area(rx, ry, rw, rh), p.color_rgb);
+  }
+}
+
+static void hub_draw_recent_card(Studio *s, MtRect card, int idx) {
+  const StudioTheme *th = studio_theme_current();
+  const MtHubRecentEntry *e = &s->edit->hub_recent.entries[idx];
+  const bool warn = e->health_flags != MT_HUB_HEALTH_OK;
+  const uint32_t edge = warn ? th->pause : th->border;
+  studio_ui_rounded_framed(s, card, th->radius_card, th->surface, edge);
+  studio_ui_left_accent_bar(s, card, warn ? th->pause : th->focus);
+
+  const float pw = card.width >= 360.0f ? 84.0f : 56.0f;
+  const float ph = card.height - 16.0f;
+  hub_draw_preview(s, studio_ui_area(card.x + 10.0f, card.y + 8.0f, pw, ph), e);
+
+  const float tx = card.x + 10.0f + pw + 10.0f;
+  const float btn_area = 76.0f;
+  const float tw = fmaxf(60.0f, card.width - (tx - card.x) - btn_area - 10.0f);
+  studio_ui_label_ui(s, tx, card.y + 18.0f, 1, th->text_primary, e->name, tw);
+
+  char meta[96] = {0};
+  if (e->engine_version[0] != '\0') {
+    SDL_snprintf(meta, sizeof(meta), "v%s  ·  %zu nodes", e->engine_version,
+                 e->scene_node_count);
+  } else {
+    SDL_strlcpy(meta, "Project unavailable", sizeof(meta));
+  }
+  studio_ui_label(s, tx, card.y + 38.0f, 0, th->text_secondary, meta, tw);
+
+  if (warn) {
+    char wbuf[96] = {0};
+    hub_format_warnings(e->health_flags, wbuf, sizeof(wbuf));
+    studio_ui_label(s, tx, card.y + 56.0f, 0, th->pause, wbuf, tw);
+    s->edit->hub_warning_badge_drawn = true;
+    s->non_color_error_drawn = true;
+  } else {
+    studio_ui_label(s, tx, card.y + 56.0f, 0, th->play, "OK · SDK ready", tw);
+  }
+
+  const float bx = card.x + card.width - 78.0f;
+  studio_ui_ui_button(s, studio_ui_area(bx, card.y + 12.0f, 46.0f, 24.0f),
+                      HUB_OPEN_RECENT, idx, -1, "Open", false, false,
+                      BTN_PRIMARY);
+  studio_ui_button(s, studio_ui_area(bx + 50.0f, card.y + 12.0f, 20.0f, 24.0f),
+                   HUB_REMOVE_RECENT, idx, -1, "x", false);
+}
+
+static void hub_draw_template_grid(Studio *s, MtRect pane) {
+  const StudioTheme *th = studio_theme_current();
+  const float fx = pane.x;
+  float fy = pane.y;
+  const float chip_gap = 6.0f;
+  const float chip_w =
+      fminf(84.0f, floorf((pane.width - chip_gap * (float)(HUB_CAT_COUNT - 1)) /
+                          (float)HUB_CAT_COUNT));
+  for (int c = 0; c < HUB_CAT_COUNT; ++c) {
+    studio_ui_button(
+        s,
+        studio_ui_area(fx + (float)c * (chip_w + chip_gap), fy, chip_w, 26.0f),
+        HUB_CAT_FILTER, c, -1, kHubCatLabels[c], s->edit->hub_cat_filter == c);
+  }
+  fy += 36.0f;
+
+  int filtered[MT_HUB_TEMPLATE_MAX] = {0};
+  const int fcount = hub_collect_filtered(
+      (HubFilterQuery){.cat = s->edit->hub_cat_filter, .out_idx = filtered});
+  const int pages = fcount > 0 ? (fcount + HUB_TEMPLATES_PER_PAGE - 1) /
+                                     HUB_TEMPLATES_PER_PAGE
+                               : 1;
+  if (s->edit->hub_scroll >= pages)
+    s->edit->hub_scroll = pages - 1;
+  if (s->edit->hub_scroll < 0)
+    s->edit->hub_scroll = 0;
+
+  bool sel_in_filter = false;
+  for (int i = 0; i < fcount; ++i) {
+    if (filtered[i] == s->edit->hub_selected_template) {
+      sel_in_filter = true;
+      break;
+    }
+  }
+  if (!sel_in_filter && fcount > 0)
+    s->edit->hub_selected_template = filtered[0];
+
+  const int start = s->edit->hub_scroll * HUB_TEMPLATES_PER_PAGE;
+  const float col_gap = 10.0f;
+  const float row_gap = 10.0f;
+  const float card_w = floorf((pane.width - col_gap) * 0.5f);
+  const float card_h = 98.0f;
+
+  for (int slot = 0; slot < HUB_TEMPLATES_PER_PAGE; ++slot) {
+    const int fi = start + slot;
+    if (fi >= fcount)
+      break;
+    const int tidx = filtered[fi];
+    const MtHubTemplateInfo *info = mt_editor_hub_template_at((size_t)tidx);
+    if (info == NULL)
+      continue;
+    const int col = slot % 2;
+    const int row = slot / 2;
+    const MtRect card =
+        studio_ui_area(fx + (float)col * (card_w + col_gap),
+                       fy + (float)row * (card_h + row_gap), card_w, card_h);
+    const bool selected = tidx == s->edit->hub_selected_template;
+    const bool hov = studio_ui_hot(s, card, HUB_SELECT_TEMPLATE, tidx);
+    studio_ui_rounded_framed(s, card, th->radius_card,
+                             selected ? th->focus_tint
+                                      : (hov ? th->hover : th->surface),
+                             selected ? th->focus : th->border);
+    studio_ui_left_accent_bar(s, card, selected ? th->focus : info->accent_rgb);
+
+    studio_ui_label_ui(s, card.x + 12.0f, card.y + 20.0f, 1, th->text_primary,
+                       info->title, card.width - 94.0f);
+    studio_ui_label_right(s, card.x + card.width - 10.0f, card.y + 20.0f, 0,
+                          th->text_muted, info->category, 78.0f);
+    studio_ui_label(s, card.x + 12.0f, card.y + 48.0f, 0, th->text_secondary,
+                    info->summary, card.width - 24.0f);
+
+    char fbuf[64] = {0};
+    SDL_snprintf(fbuf, sizeof(fbuf), "%zu nodes", info->node_count);
+    if ((info->features & MT_TPL_FEAT_PHYSICS) != 0U)
+      SDL_strlcat(fbuf, " · Phys", sizeof(fbuf));
+    if ((info->features & MT_TPL_FEAT_TILEMAP) != 0U)
+      SDL_strlcat(fbuf, " · Tile", sizeof(fbuf));
+    if ((info->features & MT_TPL_FEAT_MULTIPLAYER) != 0U)
+      SDL_strlcat(fbuf, " · Net", sizeof(fbuf));
+    if ((info->features & MT_TPL_FEAT_DIALOGUE) != 0U)
+      SDL_strlcat(fbuf, " · Story", sizeof(fbuf));
+    if ((info->features & MT_TPL_FEAT_AUDIO_SYNC) != 0U)
+      SDL_strlcat(fbuf, " · Audio", sizeof(fbuf));
+    if ((info->features & MT_TPL_FEAT_CARDS_UI) != 0U)
+      SDL_strlcat(fbuf, " · UI", sizeof(fbuf));
+    studio_ui_label(s, card.x + 12.0f, card.y + 76.0f, 0, th->text_muted, fbuf,
+                    card.width - 24.0f);
+  }
+
+  const MtRect foot =
+      studio_ui_area(fx, pane.y + pane.height - 76.0f, pane.width, 76.0f);
+  studio_ui_rounded_framed(s, foot, th->radius_card, th->surface, th->border);
+  const MtHubTemplateInfo *sel =
+      mt_editor_hub_template_at((size_t)s->edit->hub_selected_template);
+  if (sel != NULL) {
+    studio_ui_left_accent_bar(s, foot, sel->accent_rgb);
+    studio_ui_label_ui(s, foot.x + 14.0f, foot.y + 24.0f, 1, th->text_primary,
+                       sel->title, foot.width - 260.0f);
+    studio_ui_label(s, foot.x + 14.0f, foot.y + 48.0f, 0, th->text_secondary,
+                    sel->summary, foot.width - 260.0f);
+  }
+
+  char pbuf[24] = {0};
+  SDL_snprintf(pbuf, sizeof(pbuf), "%d/%d", s->edit->hub_scroll + 1, pages);
+  const float rx = foot.x + foot.width - 14.0f;
+  studio_ui_ui_button(
+      s, studio_ui_area(rx - 132.0f, foot.y + 12.0f, 132.0f, 28.0f),
+      HUB_CREATE_TEMPLATE, s->edit->hub_selected_template, -1, "Create Project",
+      true, false, BTN_PRIMARY);
+  studio_ui_button(s, studio_ui_area(rx - 132.0f, foot.y + 44.0f, 40.0f, 22.0f),
+                   HUB_PAGE, -1, -1, "<", false);
+  studio_ui_label(s, rx - 80.0f, foot.y + 55.0f, 0, th->text_secondary, pbuf,
+                  32.0f);
+  studio_ui_button(s, studio_ui_area(rx - 40.0f, foot.y + 44.0f, 40.0f, 22.0f),
+                   HUB_PAGE, 1, -1, ">", false);
+}
+
+static void hub_draw_showcases(Studio *s, MtRect pane) {
+  const StudioTheme *th = studio_theme_current();
+  const float card_h = 104.0f;
+  const float gap = 12.0f;
+  for (int i = 0; i < 3; ++i) {
+    const HubShowcaseSpec sc = kShowcases[i];
+    const MtRect card = studio_ui_area(
+        pane.x, pane.y + (float)i * (card_h + gap), pane.width, card_h);
+    studio_ui_rounded_framed(s, card, th->radius_card, th->surface, th->border);
+    studio_ui_left_accent_bar(s, card, sc.accent_rgb);
+    studio_ui_label_ui(s, card.x + 14.0f, card.y + 24.0f, 1, th->text_primary,
+                       sc.title, card.width - 170.0f);
+    studio_ui_label(s, card.x + 14.0f, card.y + 48.0f, 0, th->focus, sc.genre,
+                    card.width - 170.0f);
+    studio_ui_label(s, card.x + 14.0f, card.y + 72.0f, 0, th->text_secondary,
+                    sc.summary, card.width - 170.0f);
+    studio_ui_ui_button(s,
+                        studio_ui_area(card.x + card.width - 144.0f,
+                                       card.y + 36.0f, 128.0f, 30.0f),
+                        HUB_COPY_SHOWCASE, i, -1, "Clone Showcase", false,
+                        false, BTN_PRIMARY);
+  }
+}
+
+void studio_hub_draw(Studio *s) {
+  if (!s || !s->edit || !s->hub_open)
+    return;
+  const StudioTheme *th = studio_theme_current();
+  const float sw = (float)s->app.width;
+  const float sh = (float)s->app.height;
+  s->hit_count = 0;
+
+  studio_ui_box_alpha(s, studio_ui_area(0.0f, 0.0f, sw, sh), th->background,
+                      0.96f);
+
+  const float cw = fminf(sw - 32.0f, 1080.0f);
+  const float ch = fminf(sh - 32.0f, 620.0f);
+  const float cx = floorf((sw - cw) * 0.5f);
+  const float cy = floorf((sh - ch) * 0.5f);
+  const MtRect card = studio_ui_area(cx, cy, cw, ch);
+  studio_ui_rounded_framed(s, card, th->radius_card, th->panel, th->border);
+
+  /* Header */
+  const MtRect hdr = studio_ui_area(cx, cy, cw, 56.0f);
+  studio_ui_box(s, studio_ui_area(cx + 1.0f, cy + 55.0f, cw - 2.0f, 1.0f),
+                th->separator);
+  studio_ui_label_ui(s, hdr.x + 18.0f, hdr.y + 28.0f, 1, th->text_primary,
+                     "Mathot Project Hub", 200.0f);
+  char ver[48] = {0};
+  SDL_snprintf(ver, sizeof(ver), "v%s", mt_version());
+  studio_ui_rounded_framed(
+      s, studio_ui_area(hdr.x + 190.0f, hdr.y + 16.0f, 62.0f, 24.0f), 4.0f,
+      th->surface, th->border);
+  studio_ui_label(s, hdr.x + 200.0f, hdr.y + 28.0f, 0, th->text_secondary, ver,
+                  44.0f);
+
+  const float close_w = 128.0f;
+  const float close_x = hdr.x + hdr.width - close_w - 16.0f;
+  studio_ui_button(s, studio_ui_area(close_x, hdr.y + 14.0f, close_w, 28.0f),
+                   HUB_CLOSE, 0, -1, "Sample Scene", false);
+
+  const float show_w = 92.0f;
+  const float rec_w = 78.0f;
+  const float tpl_w = 114.0f;
+  const float show_x = close_x - show_w - 12.0f;
+  const float rec_x = show_x - rec_w - 6.0f;
+  const float tpl_x = rec_x - tpl_w - 6.0f;
+  studio_ui_button(s, studio_ui_area(tpl_x, hdr.y + 14.0f, tpl_w, 28.0f),
+                   HUB_TAB, 0, -1, "Templates (15)", s->edit->hub_tab == 0);
+  studio_ui_button(s, studio_ui_area(rec_x, hdr.y + 14.0f, rec_w, 28.0f),
+                   HUB_TAB, 1, -1, "Recent", s->edit->hub_tab == 1);
+  studio_ui_button(s, studio_ui_area(show_x, hdr.y + 14.0f, show_w, 28.0f),
+                   HUB_TAB, 2, -1, "Showcases", s->edit->hub_tab == 2);
+
+  /* Body */
+  const float bx = cx + 16.0f;
+  const float by = cy + 72.0f;
+  const float bw = cw - 32.0f;
+  const float bh = ch - 88.0f;
+
+  if (s->edit->hub_tab == 1) {
+    studio_ui_label_ui(s, bx, by + 10.0f, 1, th->text_primary,
+                       "Recent Projects", 220.0f);
+    if (s->edit->hub_recent.count == 0) {
+      studio_ui_label(s, bx, by + 44.0f, 0, th->text_secondary,
+                      "No recent projects yet. Create one from Templates.", bw);
+    } else {
+      const float gap = 10.0f;
+      const float rcw = floorf((bw - gap) * 0.5f);
+      const float rch = 78.0f;
+      const size_t lim = s->edit->hub_recent.count < HUB_RECENT_TAB_MAX
+                             ? s->edit->hub_recent.count
+                             : HUB_RECENT_TAB_MAX;
+      for (size_t i = 0; i < lim; ++i) {
+        const int col = (int)(i % 2U);
+        const int row = (int)(i / 2U);
+        hub_draw_recent_card(
+            s,
+            studio_ui_area(bx + (float)col * (rcw + gap),
+                           by + 28.0f + (float)row * (rch + gap), rcw, rch),
+            (int)i);
+      }
+    }
+  } else {
+    const float lw = fmaxf(276.0f, floorf(bw * 0.31f));
+    studio_ui_label_ui(s, bx, by + 10.0f, 1, th->text_primary,
+                       "Recent Projects", lw);
+    if (s->edit->hub_recent.count == 0) {
+      studio_ui_rounded_framed(s, studio_ui_area(bx, by + 28.0f, lw, 76.0f),
+                               th->radius_card, th->surface, th->border);
+      studio_ui_label(s, bx + 12.0f, by + 56.0f, 0, th->text_secondary,
+                      "No recent projects yet.", lw - 24.0f);
+      studio_ui_label(s, bx + 12.0f, by + 76.0f, 0, th->text_muted,
+                      "Pick a template to start.", lw - 24.0f);
+    } else {
+      const size_t lim = s->edit->hub_recent.count < HUB_RECENT_SIDE_MAX
+                             ? s->edit->hub_recent.count
+                             : HUB_RECENT_SIDE_MAX;
+      for (size_t i = 0; i < lim; ++i) {
+        hub_draw_recent_card(
+            s, studio_ui_area(bx, by + 28.0f + (float)i * 88.0f, lw, 78.0f),
+            (int)i);
+      }
+    }
+
+    const MtRect right_pane =
+        studio_ui_area(bx + lw + 16.0f, by, bw - lw - 16.0f, bh);
+    if (s->edit->hub_tab == 2)
+      hub_draw_showcases(s, right_pane);
+    else
+      hub_draw_template_grid(s, right_pane);
+  }
+  s->edit->hub_drawn = true;
+}
+
+static bool hub_pick_default_dir(const char *prefix, char *out_buf,
+                                 size_t cap) {
+  for (int n = 0; n < 100; ++n) {
+    const int wrote =
+        n == 0 ? SDL_snprintf(out_buf, cap, "mathot_%s", prefix)
+               : SDL_snprintf(out_buf, cap, "mathot_%s_%d", prefix, n);
+    if (wrote < 0 || wrote >= (int)cap)
+      return false;
+    if (!SDL_GetPathInfo(out_buf, NULL))
+      return true;
+  }
+  return false;
+}
+
+bool studio_hub_activate(Studio *s, Hit h) {
+  if (!s || !s->edit)
+    return false;
+  switch (h.action) {
+  case HUB_OPEN:
+    studio_hub_open(s);
+    return true;
+  case HUB_CLOSE:
+    studio_hub_close(s);
+    return true;
+  case HUB_TAB:
+    if (h.index >= 0 && h.index <= 2)
+      s->edit->hub_tab = h.index;
+    return true;
+  case HUB_CAT_FILTER:
+    if (h.index >= 0 && h.index < HUB_CAT_COUNT) {
+      s->edit->hub_cat_filter = h.index;
+      s->edit->hub_scroll = 0;
+    }
+    return true;
+  case HUB_PAGE: {
+    int filtered[MT_HUB_TEMPLATE_MAX] = {0};
+    const int fcount = hub_collect_filtered(
+        (HubFilterQuery){.cat = s->edit->hub_cat_filter, .out_idx = filtered});
+    const int pages = fcount > 0 ? (fcount + HUB_TEMPLATES_PER_PAGE - 1) /
+                                       HUB_TEMPLATES_PER_PAGE
+                                 : 1;
+    const int next = s->edit->hub_scroll + h.index;
+    if (next >= 0 && next < pages)
+      s->edit->hub_scroll = next;
+    return true;
+  }
+  case HUB_SELECT_TEMPLATE:
+    if (h.index >= 0 && (size_t)h.index < mt_editor_hub_template_count())
+      s->edit->hub_selected_template = h.index;
+    return true;
+  case HUB_CREATE_TEMPLATE: {
+    const MtHubTemplateInfo *info = mt_editor_hub_template_at((size_t)h.index);
+    if (info == NULL) {
+      studio_status(s, "Invalid template selection.");
+      return true;
+    }
+    char target[1024] = {0};
+    if (s->edit->hub_target_dir[0] != '\0') {
+      SDL_strlcpy(target, s->edit->hub_target_dir, sizeof(target));
+      s->edit->hub_target_dir[0] = '\0';
+    } else if (!hub_pick_default_dir(info->id, target, sizeof(target))) {
+      studio_status(s, "Could not pick an empty project directory.");
+      return true;
+    }
+    char data_dir[1024] = {0};
+    hub_editor_data_path(data_dir, sizeof(data_dir));
+    MtEditorProject created = {0};
+    const MtResult res = mt_editor_hub_create_from_template(
+        (MtHubCreateFromTemplateSpec){
+            .directory = target,
+            .name = info->title,
+            .template_id = info->id,
+            .editor_data_dir = data_dir[0] != '\0' ? data_dir : NULL,
+        },
+        &created);
+    if (res != MT_SUCCESS || !studio_open_project(s, target)) {
+      studio_status(s, "Failed to create project from template.");
+      return true;
+    }
+    s->hub_open = false;
+    return true;
+  }
+  case HUB_OPEN_RECENT:
+    if (h.index >= 0 && (size_t)h.index < s->edit->hub_recent.count) {
+      const char *path = s->edit->hub_recent.entries[h.index].path;
+      if (studio_open_project(s, path))
+        s->hub_open = false;
+      else
+        studio_status(s, "Could not open recent project.");
+    }
+    return true;
+  case HUB_REMOVE_RECENT:
+    if (h.index >= 0 && (size_t)h.index < s->edit->hub_recent.count) {
+      const char *path = s->edit->hub_recent.entries[h.index].path;
+      if (mt_editor_hub_recent_remove(&s->edit->hub_recent, path) ==
+              MT_SUCCESS &&
+          s->edit->hub_recent_path[0] != '\0') {
+        (void)mt_editor_hub_recent_save(s->edit->hub_recent_path,
+                                        &s->edit->hub_recent);
+      }
+    }
+    return true;
+  case HUB_COPY_SHOWCASE:
+    if (h.index >= 0 && h.index < 3) {
+      hub_find_showcase_root(s);
+      if (s->edit->hub_showcase_root[0] == '\0') {
+        studio_status(s, "Showcase directory not found.");
+        return true;
+      }
+      char src[1150] = {0};
+      char target[1024] = {0};
+      SDL_snprintf(src, sizeof(src), "%s/%s", s->edit->hub_showcase_root,
+                   kShowcases[h.index].dir_name);
+      if (s->edit->hub_target_dir[0] != '\0') {
+        SDL_strlcpy(target, s->edit->hub_target_dir, sizeof(target));
+        s->edit->hub_target_dir[0] = '\0';
+      } else if (!hub_pick_default_dir(kShowcases[h.index].dir_name, target,
+                                       sizeof(target))) {
+        studio_status(s, "Could not pick a showcase target directory.");
+        return true;
+      }
+      char data_dir[1024] = {0};
+      hub_editor_data_path(data_dir, sizeof(data_dir));
+      MtEditorProject created = {0};
+      if (mt_editor_hub_copy_showcase(
+              (MtHubCopyShowcaseSpec){
+                  .showcase_dir = src,
+                  .target_dir = target,
+                  .project_name = kShowcases[h.index].title,
+                  .editor_data_dir = data_dir[0] != '\0' ? data_dir : NULL,
+              },
+              &created) == MT_SUCCESS &&
+          studio_open_project(s, target)) {
+        s->hub_open = false;
+      } else {
+        studio_status(s, "Failed to clone showcase project.");
+      }
+    }
+    return true;
+  default:
+    return false;
+  }
+}
+
+bool studio_hub_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
+  if (!s)
+    return false;
+  if (code == SDLK_H && (mod & SDL_KMOD_CTRL) && (mod & SDL_KMOD_SHIFT)) {
+    if (s->hub_open)
+      studio_hub_close(s);
+    else
+      studio_hub_open(s);
+    return true;
+  }
+  if (s->hub_open && code == SDLK_ESCAPE) {
+    studio_hub_close(s);
+    return true;
+  }
+  return s->hub_open;
+}
+
+static bool hub_write_outdated_proj(const char *dir) {
+  char path[1150] = {0};
+  if (SDL_snprintf(path, sizeof(path), "%s/project.mtproj", dir) >=
+      (int)sizeof(path))
+    return false;
+  static const char kBody[] =
+      "name=OldDemo\nengine=1.0.0\nmain_scene=scenes/main.mtscene\n";
+  uint64_t hash = 14695981039346656037ULL;
+  for (size_t i = 0; i < sizeof(kBody) - 1U; ++i) {
+    hash ^= (uint64_t)(unsigned char)kBody[i];
+    hash *= 1099511628211ULL;
+  }
+  static const char kHex[] = "0123456789abcdef";
+  char hex[17] = {0};
+  for (int i = 0; i < 16; ++i)
+    hex[i] = kHex[(hash >> (unsigned)((15 - i) * 4)) & 0xfU];
+  FILE *fp = fopen(path, "wb");
+  if (fp == NULL)
+    return false;
+  const bool ok = fputs("mathot-project-v1\nchecksum=", fp) != EOF &&
+                  fputs(hex, fp) != EOF && fputc('\n', fp) != EOF &&
+                  fputs(kBody, fp) != EOF;
+  return fclose(fp) == 0 && ok;
+}
+
+bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact) {
+  if (!s || !s->edit || !tmp_dir || tmp_dir[0] == '\0')
+    return false;
+  char healthy_dir[1024] = {0};
+  char old_dir[1024] = {0};
+  char new_mv_dir[1024] = {0};
+  char recent_file[1024] = {0};
+  SDL_snprintf(healthy_dir, sizeof(healthy_dir), "%s/healthy_plat", tmp_dir);
+  SDL_snprintf(old_dir, sizeof(old_dir), "%s/outdated_proj", tmp_dir);
+  SDL_snprintf(new_mv_dir, sizeof(new_mv_dir), "%s/new_mv", tmp_dir);
+  SDL_snprintf(recent_file, sizeof(recent_file), "%s/hub_recent.txt", tmp_dir);
+
+  switch (step) {
+  case 0: {
+    if (!s->hub_open || !s->edit->hub_drawn || s->ui_clipped_count != 0 ||
+        mt_editor_hub_template_count() != 15U)
+      return false;
+    char data_dir[1024] = {0};
+    hub_editor_data_path(data_dir, sizeof(data_dir));
+    MtEditorProject p1 = {0};
+    MtEditorProject p2 = {0};
+    if (mt_editor_hub_create_from_template(
+            (MtHubCreateFromTemplateSpec){
+                .directory = healthy_dir,
+                .name = "Healthy Plat",
+                .template_id = "platformer",
+                .editor_data_dir = data_dir[0] != '\0' ? data_dir : NULL,
+            },
+            &p1) != MT_SUCCESS)
+      return false;
+    if (mt_editor_hub_create_from_template(
+            (MtHubCreateFromTemplateSpec){
+                .directory = old_dir,
+                .name = "Old Demo",
+                .template_id = "blank",
+                .editor_data_dir = data_dir[0] != '\0' ? data_dir : NULL,
+            },
+            &p2) != MT_SUCCESS)
+      return false;
+    char old_sdk[1150] = {0};
+    SDL_snprintf(old_sdk, sizeof(old_sdk), "%s/include/mathot_sdk2d.h",
+                 old_dir);
+    (void)SDL_RemovePath(old_sdk);
+    if (!hub_write_outdated_proj(old_dir))
+      return false;
+    SDL_strlcpy(s->edit->hub_recent_path, recent_file,
+                sizeof(s->edit->hub_recent_path));
+    s->edit->hub_recent = (MtHubRecentList){0};
+    if (mt_editor_hub_recent_record(&s->edit->hub_recent, old_dir, 100ULL) !=
+            MT_SUCCESS ||
+        mt_editor_hub_recent_record(&s->edit->hub_recent, healthy_dir,
+                                    200ULL) != MT_SUCCESS ||
+        mt_editor_hub_recent_save(recent_file, &s->edit->hub_recent) !=
+            MT_SUCCESS)
+      return false;
+    s->edit->hub_recent = (MtHubRecentList){0};
+    if (mt_editor_hub_recent_load(recent_file, &s->edit->hub_recent) !=
+            MT_SUCCESS ||
+        s->edit->hub_recent.count != 2U)
+      return false;
+    const MtHubRecentEntry *e_ok = &s->edit->hub_recent.entries[0];
+    const MtHubRecentEntry *e_bad = &s->edit->hub_recent.entries[1];
+    if (e_ok->health_flags != MT_HUB_HEALTH_OK || e_ok->preview_count == 0U)
+      return false;
+    if ((e_bad->health_flags & MT_HUB_WARN_MISSING_SDK) == 0U ||
+        (e_bad->health_flags & MT_HUB_WARN_VERSION_MISMATCH) == 0U)
+      return false;
+    s->edit->hub_warning_badge_drawn = false;
+    return true;
+  }
+  case 1:
+    if (!s->edit->hub_warning_badge_drawn || !s->non_color_error_drawn ||
+        s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_CAT_FILTER, 2);
+  case 2:
+    if (s->edit->hub_cat_filter != 2 || s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_SELECT_TEMPLATE, 3);
+  case 3:
+    if (s->edit->hub_selected_template != 3 || s->ui_clipped_count != 0)
+      return false;
+    SDL_strlcpy(s->edit->hub_target_dir, new_mv_dir,
+                sizeof(s->edit->hub_target_dir));
+    return studio_test_click(s, HUB_CREATE_TEMPLATE, 3);
+  case 4: {
+    if (!s->has_project || s->hub_open || s->app.scene.count != 7U ||
+        s->edit->hub_recent.count != 3U)
+      return false;
+    SDL_Event ev = {.key = {.type = SDL_EVENT_KEY_DOWN,
+                            .key = SDLK_H,
+                            .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT,
+                            .down = 1}};
+    return SDL_PushEvent(&ev);
+  }
+  case 5:
+    if (!s->hub_open || !s->edit->hub_drawn || s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_TAB, 1);
+  case 6:
+    if (s->edit->hub_tab != 1 || s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_TAB, 2);
+  case 7:
+    if (s->edit->hub_tab != 2 || s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_CLOSE, 0);
+  case 8:
+    if (s->hub_open || s->ui_clipped_count != 0)
+      return false;
+    printf("HUB_TEST_OK compact=%d templates=15 recent=%zu warnings=1 "
+           "created=metroidvania clipped=0\n",
+           compact ? 1 : 0, s->edit->hub_recent.count);
+    fflush(stdout);
+    return true;
+  default:
+    return false;
+  }
+}

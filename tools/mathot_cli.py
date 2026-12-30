@@ -6,7 +6,7 @@ Usage:
   python3 tools/mathot_cli.py studio <suite> <editor-bin> [args...]
   python3 tools/mathot_cli.py studio --list
   python3 tools/mathot_cli.py package <apps|game|windows-editor|gpu-kit|wasm|docs-site> [args...]
-  python3 tools/mathot_cli.py new [--list | <blank|platformer|topdown> <dir> [--name <title>]]
+  python3 tools/mathot_cli.py new [--list [--category <cat>] [--json] | <template> <dir> [--name <title>]]
   python3 tools/mathot_cli.py atlas [--check] [args...]
   python3 tools/mathot_cli.py colab [debug|release|asan|ubsan]
   python3 tools/mathot_cli.py task <query> [args...]
@@ -161,6 +161,38 @@ def _run_keyboard_suite(args: list[str]) -> int:
     return 0
 
 
+def _run_hub_suite(args: list[str]) -> int:
+    import re
+
+    if len(args) != 1:
+        sys.stderr.write("Usage: mathot_cli.py studio hub <mathot-editor>\n")
+        return 2
+    editor = Path(args[0]).resolve(strict=True)
+    env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}
+    with tempfile.TemporaryDirectory(prefix="mathot_hub_") as tmp:
+        for mode in ("normal", "compact"):
+            run_dir = Path(tmp) / mode
+            run_dir.mkdir(parents=True, exist_ok=True)
+            result = subprocess.run(
+                [str(editor), "--test-hub", str(run_dir), mode],
+                capture_output=True,
+                text=True,
+                timeout=45,
+                env=env,
+            )
+            output = result.stdout + result.stderr
+            expected = f"HUB_TEST_OK compact={1 if mode == 'compact' else 0} templates=15 "
+            if (
+                result.returncode != 0
+                or expected not in result.stdout
+                or re.search(r"VUID-|Validation Error|SYNC-HAZARD", output)
+            ):
+                sys.stderr.write(f"--test-hub {mode} failed ({result.returncode})\n{output}\n")
+                return 1
+    print("hub_ok modes=2 templates=15 warnings=1 created=metroidvania clipped=0")
+    return 0
+
+
 def _cmd_studio(args: list[str]) -> int:
     if not args or args[0] in ("-h", "--help"):
         print("Usage: mathot_cli.py studio [--list | <suite> <args...>]")
@@ -171,7 +203,7 @@ def _cmd_studio(args: list[str]) -> int:
             | set(PROJECT_CHECK_SUITES)
             | set(SIMPLE_EDITOR_SUITES)
             | set(SCRIPT_STUDIO_SUITES)
-            | {"keyboard"}
+            | {"keyboard", "hub"}
         )
         for name in all_suites:
             print(name)
@@ -180,6 +212,8 @@ def _cmd_studio(args: list[str]) -> int:
     rest = args[1:]
     if suite == "keyboard":
         return _run_keyboard_suite(rest)
+    if suite == "hub":
+        return _run_hub_suite(rest)
     if suite in UI_CHECK_SUITES:
         from studio_ui_check import main as ui_main
 

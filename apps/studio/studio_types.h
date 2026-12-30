@@ -761,7 +761,27 @@ typedef enum {
   /** @brief Seçili nesnenin atandığı katmanı döndür. */
   NODE_LAYER_CYCLE,
   /** @brief Seçili nesnenin etiketini döndür. */
-  NODE_TAG_CYCLE
+  NODE_TAG_CYCLE,
+  /** @brief Project Hub penceresini aç. */
+  HUB_OPEN,
+  /** @brief Project Hub penceresini kapatıp çalışma alanına dön. */
+  HUB_CLOSE,
+  /** @brief Project Hub sekme seçimi (Templates / Recent / Showcases). */
+  HUB_TAB,
+  /** @brief Project Hub şablon kategori süzgeci. */
+  HUB_CAT_FILTER,
+  /** @brief Project Hub içinde şablon seçimi. */
+  HUB_SELECT_TEMPLATE,
+  /** @brief Seçili şablondan yeni proje oluştur ve aç. */
+  HUB_CREATE_TEMPLATE,
+  /** @brief Son açılan projeyi aç. */
+  HUB_OPEN_RECENT,
+  /** @brief Son açılan projeyi listeden kaldır. */
+  HUB_REMOVE_RECENT,
+  /** @brief Vitrin (showcase) projesini kopyalayıp aç. */
+  HUB_COPY_SHOWCASE,
+  /** @brief Project Hub şablon listesi sayfasını değiştir. */
+  HUB_PAGE
 } Action;
 
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
@@ -870,6 +890,16 @@ struct StudioEditData {
   StudioFolder folders[STUDIO_FOLDERS_MAX];
   int folder_count;
   int folder_scroll;
+  MtHubRecentList hub_recent;
+  char hub_recent_path[1024];
+  char hub_target_dir[1024];
+  char hub_showcase_root[1024];
+  int hub_tab;
+  int hub_cat_filter;
+  int hub_selected_template;
+  int hub_scroll;
+  bool hub_drawn;
+  bool hub_warning_badge_drawn;
 };
 #endif
 

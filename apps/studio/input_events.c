@@ -92,6 +92,15 @@ void editor_press(Studio *s) {
   }
   /* Ayırıcı sürüklemesi seçim, odak, metin düzenleme, gizmo ve sahneyi
    * değiştirmeden öncelikli olarak yakalanır. */
+  if (s->hub_open && s->edit->pending == PENDING_NONE) {
+    for (int i = s->hit_count - 1; i >= 0; --i) {
+      if (studio_inside(s->edit->hits[i].area, s->mouse)) {
+        editor_activate(s, s->edit->hits[i]);
+        return;
+      }
+    }
+    return;
+  }
   if (s->edit->pending == PENDING_NONE) {
     const int split = studio_splitter_hit(s, s->mouse);
     if (split != 0) {
@@ -755,6 +764,8 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   }
   if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
     return true;
+  if (studio_hub_key(s, code, mods))
+    return true;
   if (diagnostics_have_focus(s)) {
     if (code == SDLK_F2 || code == SDLK_F3) {
       studio_status(s, "Press Enter to jump to the object before editing.");
@@ -1083,16 +1094,19 @@ bool editor_event(Studio *s, SDL_Event ev) {
       } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && s->shell_menu != 0) {
         s->shell_menu = 0;
       } else {
-        s->pan = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+        s->pan = !s->hub_open && ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                  studio_inside(s->layout.viewport, s->mouse);
       }
     }
     break;
   case SDL_EVENT_MOUSE_MOTION:
     s->mouse = (MtVec2){ev.motion.x * ratio, ev.motion.y * ratio};
-    editor_move(s, (MtVec2){ev.motion.xrel * ratio, ev.motion.yrel * ratio});
+    if (!s->hub_open)
+      editor_move(s, (MtVec2){ev.motion.xrel * ratio, ev.motion.yrel * ratio});
     break;
   case SDL_EVENT_MOUSE_WHEEL:
+    if (s->hub_open)
+      break;
     if (studio_inside(s->layout.viewport, s->mouse)) {
       const MtVec2 anchor = editor_world(s);
       editor_command(s, ev.wheel.y > 0 ? MT_ECMD_ZOOM_IN : MT_ECMD_ZOOM_OUT);

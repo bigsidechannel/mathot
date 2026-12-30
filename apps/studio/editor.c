@@ -422,6 +422,11 @@ int main(int argc, char **argv) {
                              : delivery_missing ? 2
                                                 : 3;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
+  const bool hub_cli = argc == 2 && strcmp(argv[1], "--hub") == 0;
+  const bool hub_test =
+      argc == 4 && argv[2][0] && strcmp(argv[1], "--test-hub") == 0 &&
+      (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact"));
+  const bool hub_compact = hub_test && !strcmp(argv[3], "compact");
   const bool new_proj_cli =
       (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
   const bool open_proj_cli = (argc == 3 && strcmp(argv[1], "--project") == 0) ||
@@ -443,14 +448,14 @@ int main(int argc, char **argv) {
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
       delivery_test || frame_perf_test || render2d_test || map_world_test ||
       anim_adv_test || audio_adv_test || input_ui_test || asset_adv_test ||
-      logic_adv_test || test;
+      logic_adv_test || hub_test || test;
   if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
       !open_proj_cli) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
     return EXIT_FAILURE;
   }
   const bool compact =
-      (keyboard_test && !strcmp(argv[3], "compact")) ||
+      (keyboard_test && !strcmp(argv[3], "compact")) || hub_compact ||
       (diag_kb_test && !strcmp(argv[3], "compact")) ||
       (cp_build && !strcmp(argv[3], "compact")) || nocode_compact ||
       guard_compact || shelf_compact || recovery_compact || fx_save_compact ||
@@ -462,10 +467,13 @@ int main(int argc, char **argv) {
       layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
-  const bool interactive = argc == 1 || open_proj_cli || new_proj_cli ||
+  const bool interactive = argc == 1 || hub_cli || open_proj_cli ||
+                           new_proj_cli ||
                            (argc == 2 && strcmp(argv[1], "--compact") == 0);
   Studio s = {.drag_asset = -1,
               .hide_bottom = interactive || shell_test,
+              .hub_open = argc == 1 || hub_cli || hub_test ||
+                          (argc == 2 && strcmp(argv[1], "--compact") == 0),
               .selected_asset = -1,
               .selected_atlas = -1,
               .field = -1,
@@ -496,6 +504,8 @@ int main(int argc, char **argv) {
       editor_init_cursors(&s);
       studio_apply_layout(&s);
       ok = studio_edit_init(&s) && studio_load(&s) && editor_initial_scene(&s);
+      if (ok)
+        studio_hub_init(&s);
     }
     if (ok && (new_proj_cli || nocode_build))
       ok = studio_new_project(&s, argv[2],
@@ -854,6 +864,13 @@ int main(int argc, char **argv) {
       if (++frames == keyboard_limit)
         break;
     }
+    if (hub_test && ok) {
+      ok = studio_check_hub(&s, frames, argv[2], hub_compact);
+      if (!ok)
+        SDL_SetError("Project Hub adımı %d başarısız", frames);
+      if (++frames == 9)
+        break;
+    }
     if (diag_kb_test && ok) {
       ok = studio_check_diag_kb(&s, frames, argv[2], diag_kb_reopen,
                                 diag_shots ? argv[5] : NULL);
@@ -1181,7 +1198,7 @@ int main(int argc, char **argv) {
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
       (shelf_test && frames < 5) ||
-      (keyboard_test && frames < keyboard_limit) ||
+      (keyboard_test && frames < keyboard_limit) || (hub_test && frames < 9) ||
       (diag_kb_test && frames < diag_kb_limit) ||
       (cp_test && frames < cp_limit) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||

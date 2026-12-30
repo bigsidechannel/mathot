@@ -32,7 +32,12 @@ void editor_activate(Studio *s, Hit h) {
       h.action != SYS_OPEN_PANEL && h.action != RULE_TRACE_TOGGLE &&
       h.action != RULE_BREAKPOINT && h.action != LOG_JUMP &&
       h.action != SYS_REPLAY_REC && h.action != SYS_REPLAY_PLAY &&
-      h.action != SYS_REPLAY_EXPORT)
+      h.action != SYS_REPLAY_EXPORT && h.action != HUB_OPEN &&
+      h.action != HUB_CLOSE && h.action != HUB_TAB &&
+      h.action != HUB_CAT_FILTER && h.action != HUB_SELECT_TEMPLATE &&
+      h.action != HUB_CREATE_TEMPLATE && h.action != HUB_OPEN_RECENT &&
+      h.action != HUB_REMOVE_RECENT && h.action != HUB_COPY_SHOWCASE &&
+      h.action != HUB_PAGE)
     return;
   switch (h.action) {
   case COMMAND:
@@ -423,7 +428,7 @@ void editor_activate(Studio *s, Hit h) {
     }
     break;
   default:
-    if (!editor_activate_anim(s, h))
+    if (!studio_hub_activate(s, h) && !editor_activate_anim(s, h))
       (void)editor_activate_systems(s, h);
     break;
   }

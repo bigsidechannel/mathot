@@ -18,6 +18,7 @@ typedef struct Studio {
   MtVec2 mouse, grab;
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
   bool has_project, quit_now;
+  bool hub_open;
   uint64_t tick_remainder_ns;
   MtEditorProject project;
   char project_dir[1024];

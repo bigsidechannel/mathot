@@ -1,3 +1,4 @@
+#include "editor_internal.h"
 #include "panels.h"
 #include "widgets.h"
 #include <math.h>
@@ -290,6 +291,8 @@ static void shell_dropdown(Studio *s) {
   const float mx = kMenuX[s->shell_menu - 1];
 
   if (s->shell_menu == 1) {
+    items[count++] =
+        (MenuItem){"Project Hub...", "Ctrl+Shift+H", HUB_OPEN, 0, false, false};
     items[count++] =
         (MenuItem){"New Project...", "", PROJECT_NEW, 0, false, false};
     items[count++] =
@@ -631,6 +634,14 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Create a new project in an empty folder";
   case PROJECT_OPEN:
     return "Open a project (.mtproj)";
+  case HUB_OPEN:
+    return "Open Project Hub  ·  Ctrl+Shift+H";
+  case HUB_CLOSE:
+    return "Close Project Hub  ·  Esc";
+  case HUB_CREATE_TEMPLATE:
+    return "Create a new project from the selected template";
+  case HUB_COPY_SHOWCASE:
+    return "Clone showcase source into a new Studio project";
   case SCENE_NEW:
     return "Create a new scene in this project";
   case SCENE_NEXT:
@@ -837,6 +848,8 @@ bool studio_draw(Studio *s) {
   s->edit->recovery_banner_drawn = false;
   s->perf_hud_drawn = false;
   s->rule_trace_drawn = false;
+  s->edit->hub_drawn = false;
+  s->edit->hub_warning_badge_drawn = false;
   s->ui_clipped_count = 0;
   s->ok = true;
   MtEditorScene *scene =
@@ -1031,6 +1044,8 @@ bool studio_draw(Studio *s) {
   if (s->drag_asset >= 0)
     panel_thumbnail(s, &s->media[s->drag_asset],
                     studio_ui_area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));
+  if (s->hub_open)
+    studio_hub_draw(s);
   shell_dropdown(s);
   prompt_dialog(s);
   return s->ok;

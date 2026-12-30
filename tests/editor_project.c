@@ -250,8 +250,400 @@ static void check_nonempty_and_errors(void) {
   cleanup_project(full_dir);
 }
 
+typedef struct {
+  const char *path;
+  const char *text;
+} TestWriteSpec;
+
+static bool write_text_path(TestWriteSpec spec) {
+#ifdef _WIN32
+  FILE *fp = open_u8(spec.path, L"wb");
+#else
+  FILE *fp = open_u8(spec.path, "wb");
+#endif
+  if (fp == NULL)
+    return false;
+  const bool ok = fputs(spec.text, fp) != EOF && fclose(fp) == 0;
+  return ok;
+}
+
+typedef struct {
+  char *dst;
+  size_t cap;
+  const char *prefix;
+  const char *suffix;
+} TestJoinSpec;
+
+typedef struct {
+  char *dst;
+  size_t cap;
+  const char *prefix;
+  size_t value;
+} TestIdxSpec;
+
+static bool join_pair(TestJoinSpec spec) {
+  size_t pos = 0;
+  for (size_t i = 0; spec.prefix[i] != '\0'; ++i) {
+    if (pos + 1U >= spec.cap)
+      return false;
+    spec.dst[pos++] = spec.prefix[i];
+  }
+  for (size_t i = 0; spec.suffix[i] != '\0'; ++i) {
+    if (pos + 1U >= spec.cap)
+      return false;
+    spec.dst[pos++] = spec.suffix[i];
+  }
+  spec.dst[pos] = '\0';
+  return true;
+}
+
+static bool join_indexed(TestIdxSpec spec) {
+  size_t pos = 0;
+  for (size_t i = 0; spec.prefix[i] != '\0'; ++i) {
+    if (pos + 1U >= spec.cap)
+      return false;
+    spec.dst[pos++] = spec.prefix[i];
+  }
+  char digits[32] = {0};
+  size_t d = 0;
+  size_t v = spec.value;
+  if (v == 0U) {
+    digits[d++] = '0';
+  } else {
+    while (v > 0U && d < sizeof(digits)) {
+      digits[d++] = (char)('0' + (v % 10U));
+      v /= 10U;
+    }
+  }
+  while (d > 0U) {
+    if (pos + 1U >= spec.cap)
+      return false;
+    spec.dst[pos++] = digits[--d];
+  }
+  spec.dst[pos] = '\0';
+  return true;
+}
+
+static bool format_outdated_mtproj(TestJoinSpec spec, uint64_t hash) {
+  static const char kHex[] = "0123456789abcdef";
+  char hex[17] = {0};
+  for (int i = 0; i < 16; ++i)
+    hex[i] = kHex[(hash >> (unsigned)((15 - i) * 4)) & 0xfU];
+  char mid[64] = {0};
+  if (!join_pair((TestJoinSpec){.dst = mid,
+                                .cap = sizeof(mid),
+                                .prefix = "mathot-project-v1\nchecksum=",
+                                .suffix = hex}))
+    return false;
+  char tail[128] = {0};
+  if (!join_pair((TestJoinSpec){.dst = tail,
+                                .cap = sizeof(tail),
+                                .prefix = "\n",
+                                .suffix = spec.prefix}))
+    return false;
+  return join_pair((TestJoinSpec){
+      .dst = spec.dst, .cap = spec.cap, .prefix = mid, .suffix = tail});
+}
+
+static void rm_tree_shallow_hub(const char *dir) {
+  static const char *const kFiles[] = {
+      "/project.mtproj",
+      "/project.mtproj.tmp",
+      "/scenes/main.mtscene",
+      "/include/mathot_sdk2d.h",
+      "/src/game_module.c",
+      "/assets/player.png",
+      "/assets/ground.png",
+      "/assets/ledge.png",
+      "/assets/box.png",
+      "/assets/goal.png",
+      "/assets/pine.png",
+      "/assets/valley.png",
+      "/showcase_src/game.c",
+      "/showcase_src/game.h",
+      "/showcase_src/CMakeLists.txt",
+      "/showcase_src/README.md",
+      "/mathot_sdk2d.h",
+      "/player.png",
+      "/ground.png",
+      "/ledge.png",
+      "/box.png",
+      "/goal.png",
+      "/pine.png",
+      "/valley.png",
+      "/game.c",
+      "/game.h",
+      "/CMakeLists.txt",
+      "/README.md",
+      "/keep.txt",
+  };
+  static const char *const kDirs[] = {
+      "/assets", "/scenes", "/include", "/src", "/showcase_src",
+  };
+  char path[512] = {0};
+  for (size_t i = 0; i < sizeof(kFiles) / sizeof(kFiles[0]); ++i) {
+    if (join_pair((TestJoinSpec){.dst = path,
+                                 .cap = sizeof(path),
+                                 .prefix = dir,
+                                 .suffix = kFiles[i]}))
+      rm_file(path);
+  }
+  for (size_t i = 0; i < sizeof(kDirs) / sizeof(kDirs[0]); ++i) {
+    if (join_pair((TestJoinSpec){.dst = path,
+                                 .cap = sizeof(path),
+                                 .prefix = dir,
+                                 .suffix = kDirs[i]}))
+      rm_dir(path);
+  }
+  rm_dir(dir);
+}
+
+static void write_outdated_mtproj(const char *dir) {
+  static const char kBody[] =
+      "name=OldProj\nengine=1.0.0\nmain_scene=scenes/main.mtscene\n";
+  uint64_t hash = 14695981039346656037ULL;
+  for (size_t i = 0; i < sizeof(kBody) - 1U; ++i) {
+    hash ^= (uint64_t)(unsigned char)kBody[i];
+    hash *= 1099511628211ULL;
+  }
+  char pfile[512] = {0};
+  char content[512] = {0};
+  CHECK(join_pair((TestJoinSpec){.dst = pfile,
+                                 .cap = sizeof(pfile),
+                                 .prefix = dir,
+                                 .suffix = "/project.mtproj"}));
+  CHECK(format_outdated_mtproj((TestJoinSpec){.dst = content,
+                                              .cap = sizeof(content),
+                                              .prefix = kBody,
+                                              .suffix = ""},
+                               hash));
+  CHECK(write_text_path((TestWriteSpec){.path = pfile, .text = content}));
+}
+
+static void check_hub_templates_and_health(void) {
+  CHECK(mt_editor_hub_template_count() == 15U);
+  CHECK(mt_editor_hub_template_at(99U) == NULL);
+  CHECK(mt_editor_hub_template_find(NULL) == NULL);
+  CHECK(mt_editor_hub_template_find("") == NULL);
+  CHECK(mt_editor_hub_template_find("nonexistent") == NULL);
+
+  for (size_t i = 0; i < 15U; ++i) {
+    const MtHubTemplateInfo *info = mt_editor_hub_template_at(i);
+    CHECK(info != NULL && info->id != NULL && info->id[0] != '\0');
+    CHECK(info->title != NULL && info->title[0] != '\0');
+    CHECK(info->category != NULL && info->category[0] != '\0');
+    CHECK(info->summary != NULL && info->summary[0] != '\0');
+    CHECK(info->node_count >= 1U);
+    CHECK(mt_editor_hub_template_find(info->id) == info);
+    for (size_t j = i + 1U; j < 15U; ++j) {
+      const MtHubTemplateInfo *other = mt_editor_hub_template_at(j);
+      CHECK(other != NULL && strcmp(info->id, other->id) != 0);
+    }
+  }
+
+  /* Mock editor-data directory so test is CWD-independent. */
+  const char *mock_data = "hub_mock_data";
+  rm_tree_shallow_hub(mock_data);
+  CHECK(mk_dir(mock_data));
+  static const char *const kMockFiles[] = {
+      "mathot_sdk2d.h", "player.png", "ground.png", "ledge.png",
+      "box.png",        "goal.png",   "pine.png",   "valley.png",
+  };
+  for (size_t i = 0; i < sizeof(kMockFiles) / sizeof(kMockFiles[0]); ++i) {
+    char mp[512] = {0};
+    CHECK(join_pair((TestJoinSpec){.dst = mp,
+                                   .cap = sizeof(mp),
+                                   .prefix = "hub_mock_data/",
+                                   .suffix = kMockFiles[i]}));
+    CHECK(write_text_path((TestWriteSpec){.path = mp, .text = "stub"}));
+  }
+
+  /* Create and verify representative templates across all categories. */
+  static const char *const kSampleTpls[] = {
+      "blank",  "metroidvania", "roguelike",   "fighter",
+      "rhythm", "visual_novel", "deckbuilder", "endless_runner",
+  };
+  for (size_t i = 0; i < sizeof(kSampleTpls) / sizeof(kSampleTpls[0]); ++i) {
+    char dir[128] = {0};
+    CHECK(join_pair((TestJoinSpec){.dst = dir,
+                                   .cap = sizeof(dir),
+                                   .prefix = "hub_tpl_",
+                                   .suffix = kSampleTpls[i]}));
+    rm_tree_shallow_hub(dir);
+    MtEditorProject created = {0};
+    CHECK(mt_editor_hub_create_from_template(
+              (MtHubCreateFromTemplateSpec){
+                  .directory = dir,
+                  .name = kSampleTpls[i],
+                  .template_id = kSampleTpls[i],
+                  .editor_data_dir = mock_data,
+              },
+              &created) == MT_SUCCESS);
+    MtHubRecentEntry entry = {0};
+    CHECK(mt_editor_hub_inspect_project(dir, &entry) == MT_SUCCESS);
+    CHECK(entry.health_flags == MT_HUB_HEALTH_OK);
+    CHECK(entry.scene_node_count >= 1U && entry.preview_count >= 1U);
+    rm_tree_shallow_hub(dir);
+  }
+
+  /* Negative template creation preserves sentinel and existing files. */
+  const char *clash_dir = "hub_clash_dir";
+  rm_tree_shallow_hub(clash_dir);
+  CHECK(mk_dir(clash_dir));
+  CHECK(write_text_path(
+      (TestWriteSpec){.path = "hub_clash_dir/keep.txt", .text = "safe"}));
+  MtEditorProject sentinel = {.format_version = 42};
+  CHECK(mt_editor_hub_create_from_template(
+            (MtHubCreateFromTemplateSpec){
+                .directory = clash_dir,
+                .name = "Clash",
+                .template_id = "platformer",
+                .editor_data_dir = mock_data,
+            },
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_editor_hub_create_from_template(
+            (MtHubCreateFromTemplateSpec){
+                .directory = "hub_bad_tpl",
+                .name = "Bad",
+                .template_id = "unknown_tpl",
+                .editor_data_dir = NULL,
+            },
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(sentinel.format_version == 42);
+  rm_tree_shallow_hub(clash_dir);
+
+  /* Health diagnostics: missing SDK, version mismatch, missing asset, corrupt,
+     missing directory. */
+  const char *warn_dir = "hub_warn_proj";
+  rm_tree_shallow_hub(warn_dir);
+  MtEditorProject wp = {0};
+  CHECK(mt_editor_hub_create_from_template(
+            (MtHubCreateFromTemplateSpec){
+                .directory = warn_dir,
+                .name = "WarnProj",
+                .template_id = "platformer",
+                .editor_data_dir = mock_data,
+            },
+            &wp) == MT_SUCCESS);
+  rm_file("hub_warn_proj/include/mathot_sdk2d.h");
+  rm_file("hub_warn_proj/assets/ledge.png");
+  write_outdated_mtproj(warn_dir);
+  MtHubRecentEntry wentry = {0};
+  CHECK(mt_editor_hub_inspect_project(warn_dir, &wentry) == MT_SUCCESS);
+  CHECK((wentry.health_flags & MT_HUB_WARN_MISSING_SDK) != 0U);
+  CHECK((wentry.health_flags & MT_HUB_WARN_VERSION_MISMATCH) != 0U);
+  CHECK((wentry.health_flags & MT_HUB_WARN_MISSING_ASSETS) != 0U);
+
+  CHECK(write_text_path((TestWriteSpec){
+      .path = "hub_warn_proj/project.mtproj",
+      .text = "mathot-project-v1\nchecksum=deadbeef00000000\n"}));
+  CHECK(mt_editor_hub_inspect_project(warn_dir, &wentry) == MT_SUCCESS);
+  CHECK((wentry.health_flags & MT_HUB_WARN_CORRUPT_PROJECT) != 0U);
+  rm_tree_shallow_hub(warn_dir);
+
+  CHECK(mt_editor_hub_inspect_project("hub_nonexistent_dir_xyz", &wentry) ==
+        MT_SUCCESS);
+  CHECK((wentry.health_flags & MT_HUB_WARN_MISSING_PROJECT) != 0U);
+
+  /* Showcase copy positive + negative path. */
+  const char *mock_sc = "hub_mock_showcase";
+  const char *sc_dst = "hub_sc_clone";
+  rm_tree_shallow_hub(mock_sc);
+  rm_tree_shallow_hub(sc_dst);
+  CHECK(mk_dir(mock_sc));
+  CHECK(write_text_path((TestWriteSpec){
+      .path = "hub_mock_showcase/CMakeLists.txt", .text = "project(sc C)\n"}));
+  CHECK(
+      write_text_path((TestWriteSpec){.path = "hub_mock_showcase/game.c",
+                                      .text = "int sc_ok(void){return 1;}\n"}));
+  CHECK(write_text_path((TestWriteSpec){.path = "hub_mock_showcase/game.h",
+                                        .text = "int sc_ok(void);\n"}));
+  MtEditorProject sc_proj = {0};
+  CHECK(mt_editor_hub_copy_showcase(
+            (MtHubCopyShowcaseSpec){
+                .showcase_dir = mock_sc,
+                .target_dir = sc_dst,
+                .project_name = "ShowcaseClone",
+                .editor_data_dir = mock_data,
+            },
+            &sc_proj) == MT_SUCCESS);
+  MtHubRecentEntry sc_entry = {0};
+  CHECK(mt_editor_hub_inspect_project(sc_dst, &sc_entry) == MT_SUCCESS);
+  CHECK(sc_entry.health_flags == MT_HUB_HEALTH_OK);
+  CHECK(mt_editor_hub_copy_showcase(
+            (MtHubCopyShowcaseSpec){
+                .showcase_dir = "hub_missing_showcase",
+                .target_dir = "hub_sc_missing",
+                .project_name = "Bad",
+                .editor_data_dir = NULL,
+            },
+            &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(sentinel.format_version == 42);
+  rm_tree_shallow_hub(mock_sc);
+  rm_tree_shallow_hub(sc_dst);
+
+  /* Recent list MRU, dedup, cap, save/load, and corruption guards. */
+  const char *rfile = "hub_recent_test.txt";
+  const char *rtmp = "hub_recent_test.txt.tmp";
+  rm_file(rfile);
+  rm_file(rtmp);
+
+  MtHubRecentList list = {0};
+  CHECK(mt_editor_hub_recent_load(rfile, &list) == MT_SUCCESS &&
+        list.count == 0U);
+  for (size_t i = 0; i < MT_HUB_RECENT_MAX + 2U; ++i) {
+    char p[64] = {0};
+    CHECK(join_indexed((TestIdxSpec){
+        .dst = p, .cap = sizeof(p), .prefix = "proj_", .value = i}));
+    CHECK(mt_editor_hub_recent_record(&list, p, (uint64_t)(100U + i)) ==
+          MT_SUCCESS);
+  }
+  CHECK(list.count == MT_HUB_RECENT_MAX);
+  CHECK(strcmp(list.entries[0].path, "proj_17") == 0);
+  /* Dedup moves existing entry to index 0 without growing count. */
+  CHECK(mt_editor_hub_recent_record(&list, "proj_10", 999ULL) == MT_SUCCESS);
+  CHECK(list.count == MT_HUB_RECENT_MAX &&
+        strcmp(list.entries[0].path, "proj_10") == 0 &&
+        list.entries[0].last_opened_sec == 999ULL);
+  CHECK(mt_editor_hub_recent_remove(&list, "proj_10") == MT_SUCCESS);
+  CHECK(list.count == MT_HUB_RECENT_MAX - 1U);
+
+  CHECK(mt_editor_hub_recent_save(rfile, &list) == MT_SUCCESS);
+  MtHubRecentList reloaded = {0};
+  CHECK(mt_editor_hub_recent_load(rfile, &reloaded) == MT_SUCCESS);
+  CHECK(reloaded.count == list.count &&
+        strcmp(reloaded.entries[0].path, list.entries[0].path) == 0 &&
+        reloaded.entries[0].last_opened_sec == list.entries[0].last_opened_sec);
+
+  /* Pre-existing .tmp must fail safely without clobbering prior file. */
+  CHECK(write_text_path((TestWriteSpec){.path = rtmp, .text = "keep-tmp"}));
+  CHECK(mt_editor_hub_recent_save(rfile, &list) == MT_ERROR_IO);
+  rm_file(rtmp);
+
+  /* Bad checksum and future version leave output untouched. */
+  const size_t keep_count = reloaded.count;
+  CHECK(write_text_path((TestWriteSpec){
+      .path = rfile, .text = "mathot-hub-v9\nchecksum=0000000000000000\n"}));
+  CHECK(mt_editor_hub_recent_load(rfile, &reloaded) == MT_ERROR_UNSUPPORTED);
+  CHECK(reloaded.count == keep_count);
+  CHECK(write_text_path((TestWriteSpec){
+      .path = rfile,
+      .text = "mathot-hub-v1\nchecksum=0000000000000000\n1|x\n"}));
+  CHECK(mt_editor_hub_recent_load(rfile, &reloaded) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(reloaded.count == keep_count);
+  CHECK(write_text_path((TestWriteSpec){.path = rfile, .text = "garbage\n"}));
+  CHECK(mt_editor_hub_recent_load(rfile, &reloaded) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(reloaded.count == keep_count);
+
+  rm_file(rfile);
+  rm_tree_shallow_hub(mock_data);
+}
+
 int main(void) {
   check_turkish_path_and_move();
   check_nonempty_and_errors();
+  check_hub_templates_and_health();
   return 0;
 }

@@ -23,7 +23,7 @@ def main() -> int:
     res = run_cli("studio", "--list")
     assert res.returncode == 0, res.stderr
     suites = set(res.stdout.split())
-    for expected in ("keyboard", "gizmo", "drawer", "ergonomy", "project", "guard", "sample", "logic-adv"):
+    for expected in ("keyboard", "hub", "gizmo", "drawer", "ergonomy", "project", "guard", "sample", "logic-adv"):
         assert expected in suites, f"missing suite {expected}"
 
     res = run_cli("check", "--help")
