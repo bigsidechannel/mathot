@@ -6,43 +6,53 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-30 Aralık 2026 · [D8.29–D8.31](DALGA_KUYRUGU.md) `5c0fa0f` üzerinde Colab
-Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 `MtAssetRelocate`,
-`mt_resources_relocate`, `mt_asset_path`, `mt_resources_is_cached`
-(`include/mathot/resources.h`, `src/resources/resources.c`, `RelocSlot`),
-stüdyoda sıkı `.meta` ayrıştırıcısı, `studio_asset_reg_remove_path`,
-`studio_asset_reg_prune_missing`, `studio_rename_asset`,
-`studio_reimport_asset`, `studio_delete_asset`,
-`studio_asset_prune_missing_cache`, bozuk yerinde yenilemede görsel/atlas
-önizleme koruma (`stale_preview`), `audio_mixer.cues` yeniden bağlama/onarım
-(`engine_systems.h`, `asset_pipeline.c`, `library.c`, `atlas.c`,
-`commands.c`, `drawer.c`, `studio.h`), `examples/studio/asset_adv_test.c` ve
-`scripts/studyo-varlik-ileri.py` (`editor.asset_adv`) eklendi.
-`clang-format-18` 0 hata, Clang-18 sıkı C23 derlemesi (`162/162`),
-`run-clang-tidy-18 -p build-debug` `CI_TIDY_RC=0`, `api-belgesi.py`
-(**363 işlev**), `build-gpu` (GCC 13.3.0, `PLAYER_EDITOR_SYMS=0`),
-`--test-foundation` OK (`STUDIO_ASSET_PIPELINE_OK relocate=1 reimport=1
-atlas_pack=1 save_reload=1 bad_rejected=6 prune=1`,
-`STUDIO_ASSET_REPAIR_D51_OK`), `build-gpu` hedefli CTest **10/10**
-(22,71 sn; `resources.image` 0,00 sn, `resources.ktx2` 0,00 sn,
-`resources.async` 0,01 sn, `resources.pixels` 0,17 sn, `editor.asset_adv`
-1,95 sn, `editor.input_ui_adv` 8,62 sn, `editor.audio_adv` 11,21 sn,
-`build.gpu_manifest` 0,29 sn), `studyo-varlik-ileri.py`
-(`ASSET_ADV_BUILD_OK hero_id=1001 sfx_id=1006 extra_id=1003 live_tex=366`,
-`ASSET_ADV_RENAME_OK hero_id=1001 sfx_id=1006 refs=6 bad_meta_rejected=4`,
-`ASSET_ADV_REIMPORT_OK bad_diff=0 stale_preserved=1 atlas_preserved=1
-recovered_g=225.0`, `ASSET_ADV_CACHE_CLEAN_OK pruned=1 live_delta=-3
-destroyed_delta=4`, `asset_adv_ok rename_id=1 bad_reimport_preserve=1
-delete_cache_clean=1 pak_parity=1`), `studyo-atlas-anim.py`
-(`ATLAS_ANIM_ALL_OK`), `build-debug` CPU CTest **76/76** (256,79 sn),
-`build-asan` (Clang-18 + `libclang-rt-18-dev`, ASan+UBSan+LSan) **76/76**
-(281,74 sn), `build-ubsan` (Clang-18) hedefli **6/6** (0,42 sn;
-`resources.*` + `filesystem.*`) ve `build-release` (GCC)
+30 Aralık 2026 · [D8.32–D8.33](DALGA_KUYRUGU.md) `4226738` üzerinde Colab
+Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 kayıt sürümü göçü
+(`MtSaveMigrateInfo`, `MtSaveMigrateFn`, `MtSaveReadOptions`, `MtSavePair`,
+`mt_save_version`, `mt_save_remove`, `mt_save_write_versioned`,
+`mt_save_read_migrated`, `mt_save_equal`; `include/mathot/save.h`,
+`src/save/save.c`, `SaveHeader`) ve deterministik tekrar oynatma
+(`MtReplayPlayer`, `mt_replay_hash`, `mt_replay_player_init`,
+`mt_replay_player_feed`, `mt_replay_player_done`, sıkı `mt_replay_load`;
+`include/mathot/net_replay.h`, `src/net/net_replay.c`), stüdyo/oyuncuda
+`STUDIO_SAVE_VERSION_V1`/`V2`, `studio_save_slot_remove`,
+`studio_save_slot_write_versioned`, `studio_save_slot_read_migrated`
+(`v1->v2` şema göçü), `studio_save_slot_capture`/`apply`,
+`STUDIO_REPLAY_ACT_JUMP`/`INTERACT`, `studio_replay_record_frame`,
+`studio_replay_step_frame`, `studio_replay_apply_to_input`, `logic_rt`
+telemetrisi, `package.c` geçici `.so.hot.`/`.dll.hot.` filtresi,
+`mathot-player --load-save`/`--replay`, `examples/studio/logic_adv_test.c` ve
+`scripts/studyo-oyun-mantigi.py` (`editor.logic_adv`) eklendi.
+`clang-format-18` 0 hata, Clang-18 sıkı C23 derlemesi,
+`run-clang-tidy-18 -p build-tidy` `CI_TIDY_RC=0`, `api-belgesi.py`
+(**372 işlev**), `build-gpu` (GCC 13.3.0, SDL3 3.4.22,
+`PLAYER_EDITOR_SYMS=0`), `--test-foundation` OK
+(`STUDIO_C23_SDK_OK`, `STUDIO_PROF_REPLAY_D52_OK`,
+`STUDIO_LEGACY_COMPAT_D62_OK`), `studyo-oyun-mantigi.py`
+(`LOGIC_ADV_BUILD_OK score=29 keys=1 fsm=Boosted rhash=b50477a869c59c25
+shash=24adda191edb66f0 events=7`, `LOGIC_ADV_SAVE_VER_OK v1_src=1 v2_src=2
+score=25 hash=029125213f73e14b px_diff=0 bad_rejected=3`,
+`LOGIC_ADV_REPLAY_OK score=29 keys=1 fsm=Boosted hash=24adda191edb66f0`,
+`logic_adv_ok save_ver_parity=1 c23_replay_parity=1 pak_parity=1
+bad_rejected=1`), `studyo-guncelleme.py --player` (`update_saves_ok os=Linux
+slots=3 valid=3 corrupted=1 rollback=sha_match legacy_reopen=3
+legacy_player=1`), `build-gpu` hedefli CTest **6/6** (18,19 sn;
+`editor.invalid_test_args` 0,14 sn, `player.invalid_args` 0,25 sn,
+`editor.input_ui_adv` 8,04 sn, `editor.asset_adv` 1,74 sn,
+`editor.logic_adv` 7,65 sn, `build.gpu_manifest` 0,36 sn), `build-debug`
+CPU CTest **76/76** (249,91 sn; `SAVE_MIGRATION_CORE_OK v1_src=1 v2_src=2
+equal=1 sim_hash=c772128861b102b7 rejected=7`, `C23_REPLAY_CORE_OK events=10
+replay_hash=7956b72c4fe98103 state_hash=bb9029b4cd1fcec1 fps60_eq=1
+var_dt_eq=1 bad_rejected=6`), `build-asan` (Clang-18, ASan+LSan) **76/76**
+(261,93 sn), `build-ubsan` (Clang-18) hedefli **9/9** (0,97 sn;
+`save.*` + `editor.*` + `script_net.*`) ve `build-release` (GCC)
 `tuketici-kontrol.py --migration --cc gcc` (19 hata kodu eşliği + **47/47**
-eski tüketici göçü) geçti. [Hedef haritasında](atlas/README.md) **106/117**
-ölçüt tamamlandı (%90,6; Alan 10 `Varlık yönetimi` **8/8**). Sıradaki
-otomatik adaylar: Alan 11 (`11.10`–`11.11`, Oyun mantığı).
+eski tüketici göçü) geçti. [Hedef haritasında](atlas/README.md) **108/117**
+ölçüt tamamlandı (%92,3; Alan 11 `Oyun mantığı` **11/11**). Sıradaki
+otomatik adaylar: Alan 12 (`12.08`, Üretim editörü) ve Alan 13 (`13.08`,
+Dağıtım ve kalite).
 
+D8.29–D8.31 (`10.06`–`10.08`) `5c0fa0f` (`91d7a0c` CI 8/8) üzerinde,
 D8.25–D8.28 (`09.03`–`09.06`) `6f9e546` (`22f366f` CI 8/8) üzerinde,
 D8.21–D8.24 (`08.03`–`08.06`) `9917859` (`f17cb47` CI 8/8) üzerinde,
 D8.18–D8.20 (`07.06`–`07.08`) `d02610f` (`d068c85` CI 8/8) üzerinde,

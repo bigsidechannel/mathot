@@ -94,8 +94,8 @@ id	alan	durum	tarih	kaynak	kabul
 11.07	Oyun mantığı	done	2026-12-21	#129	Tek adımda kural durumunu izle
 11.08	Oyun mantığı	done	2026-12-21	#114	Eksik hedefi ve sesi bildir
 11.09	Oyun mantığı	done	2026-12-21	#86	Önizleme ve oyuncuda aynı kuralı yürüt
-11.10	Oyun mantığı	unknown	-	plan	Kayıt sürümü değişince davranışı karşılaştır
-11.11	Oyun mantığı	unknown	-	plan	Aynı girdiyi C23 oyununda yeniden oynat
+11.10	Oyun mantığı	done	2026-12-30	D8.32	Kayıt sürümü değişince davranışı karşılaştır
+11.11	Oyun mantığı	done	2026-12-30	D8.33	Aynı girdiyi C23 oyununda yeniden oynat
 12.01	Üretim editörü	done	2026-12-28	D5.2	Performans, hata konumu ve tekrarı sına
 12.02	Üretim editörü	done	2026-12-28	D5.3	Kalabalık sahnede katman ve etiket ara
 12.03	Üretim editörü	done	2026-12-27	#160	Ayırıcılarla içerik çekmecesini düzenle

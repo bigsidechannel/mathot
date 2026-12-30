@@ -2,6 +2,21 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.32–D8.33 kapsamında [geriye uyumlu 1.x C23 kayıt sürümü göçü](src/save/README.md)
+  (`MtSaveMigrateInfo`, `MtSaveMigrateFn`, `MtSaveReadOptions`, `MtSavePair`,
+  `mt_save_version`, `mt_save_remove`, `mt_save_write_versioned`,
+  `mt_save_read_migrated`, `mt_save_equal`) ve [deterministik tekrar oynatma](src/net/README.md)
+  (`MtReplayPlayer`, `mt_replay_hash`, `mt_replay_player_init`,
+  `mt_replay_player_feed`, `mt_replay_player_done`, sıkılaştırılmış
+  `mt_replay_load`), stüdyo `STUDIO_SAVE_VERSION_V1`/`V2`, `v1->v2` şema
+  göçü (`points->score`, `collected->vis_<id>=0`),
+  `studio_save_slot_capture`/`apply`, `studio_replay_record_frame`/
+  `step_frame`/`apply_to_input`, `logic_rt` telemetrisi, `package.c` geçici
+  `.so.hot.`/`.dll.hot.` filtresi, `mathot-player --load-save`/`--replay` ve
+  `scripts/studyo-oyun-mantigi.py` (`editor.logic_adv`) eklendi (`4226738`).
+  Alan 11 (`Oyun mantığı`) 11/11 tamamlandı; eklenen API ve stüdyo/oyuncu
+  davranışları 1.44.0 adayı kapsamındadır.
+
 - Dalga 8 D8.29–D8.31 kapsamında [geriye uyumlu 1.x C23 varlık taşıma ve
   önbellek sorgu yardımcıları](src/resources/README.md) (`MtAssetRelocate`,
   `mt_resources_relocate`, `mt_asset_path`, `mt_resources_is_cached`),

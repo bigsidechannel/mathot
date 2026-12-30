@@ -1783,3 +1783,26 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   `mathot-editor`/`--project`/`--pak` üçlü eşliğini doğrular
   (`asset_adv_ok rename_id=1 bad_reimport_preserve=1 delete_cache_clean=1
   pak_parity=1`).
+
+## Kayıt sürümü göçü ve C23 tekrar oynatma (D8.32–D8.33)
+
+- `fsm_save.c` ve `engine_systems.h` `STUDIO_SAVE_VERSION_V1`/`V2`,
+  `studio_save_slot_remove`, `studio_save_slot_write_versioned` (v2 FNV-1a
+  sağlama toplamlı atomik kayıt) ve `studio_save_slot_read_migrated`
+  (`v1 -> v2`: `points->score`, `collected->vis_<id>=0`) işlevlerini sağlar.
+- `sim.c` ve `live_debug.c` `studio_save_slot_capture`/`apply`,
+  `STUDIO_REPLAY_ACT_JUMP`/`INTERACT`, `studio_replay_record_frame`,
+  `studio_replay_step_frame`, `studio_replay_apply_to_input` ve `logic_rt`
+  telemetrisini ekler; `package.c` geçici `.so.hot.`/`.dll.hot.` kopyalarını
+  arşivden dışlar.
+- `mathot-player --load-save <dosya.mtsave>` ve `--replay <dosya.mtrply>`
+  (`--smoke-frames` zorunlu) pencere açmadan önce dosyaları doğrular;
+  `scripts/game_module.so` (`.dll`) varsa otomatik yükler.
+- `scripts/studyo-oyun-mantigi.py` (`editor.logic_adv`, `4226738` Colab
+  Xvfb llvmpipe 7,65 sn) `v1->v2` kayıt göçü ve doğrudan `v2` devam
+  koşularının durum/piksel eşliğini (`LOGIC_ADV_SAVE_VER_OK v1_src=1 v2_src=2
+  score=25 hash=029125213f73e14b px_diff=0 bad_rejected=3`), gerçek C23 oyun
+  modülüyle 45 karelik deterministik tekrar oynatma ve üçlü eşliğini
+  (`LOGIC_ADV_REPLAY_OK score=29 keys=1 fsm=Boosted hash=24adda191edb66f0`,
+  `logic_adv_ok save_ver_parity=1 c23_replay_parity=1 pak_parity=1
+  bad_rejected=1`) doğrular.
