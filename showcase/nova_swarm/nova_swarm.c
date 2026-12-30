@@ -60,10 +60,10 @@ void ns_game_init(NsGame *g, uint64_t seed) {
   g->wave = 1U;
   (void)mt_spatial2_init(32.0f, &g->grid);
   mt_rng_seed(&g->rng, (MtRngSeed){seed, 17U});
-  mt_camera2d_init(&g->camera, g->arena_size);
+  (void)mt_camera2d_init(&g->camera, g->arena_size);
   g->camera.position = g->player_pos;
   g->camera.target = g->player_pos;
-  mt_cooldown2d_init(&g->cooldowns);
+  memset(&g->cooldowns, 0, sizeof(g->cooldowns));
   (void)mt_particles2_create((MtParticleConfig){.capacity = 128U, .seed = seed},
                              &g->particles);
   for (int i = 0; i < 6; ++i)

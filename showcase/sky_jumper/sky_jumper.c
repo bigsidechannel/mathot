@@ -25,7 +25,7 @@ static void build_level(SjGame *g, uint32_t level_index) {
   g->grounded = false;
 
   g->player = (MtBody2){
-      .center = {64.0f, 260.0f},
+      .position = {64.0f, 260.0f},
       .half_extents = {10.0f, 14.0f},
       .velocity = {0.0f, 0.0f},
   };
@@ -75,14 +75,14 @@ static void build_level(SjGame *g, uint32_t level_index) {
                            &g->goal_zone);
   }
 
-  mt_camera2d_init(&g->camera, (MtVec2){480.0f, 320.0f});
-  g->camera.position = g->player.center;
-  g->camera.target = g->player.center;
+  (void)mt_camera2d_init(&g->camera, (MtVec2){480.0f, 320.0f});
+  g->camera.position = g->player.position;
+  g->camera.target = g->player.position;
   g->camera.follow_speed = 8.0f;
   (void)mt_camera2d_set_bounds(&g->camera, (MtVec2){0.0f, 0.0f},
                                (MtVec2){960.0f, 340.0f});
-  mt_fade2d_start(&g->fade, 1.0f, 0.0f, 0.35f);
-  mt_cooldown2d_init(&g->cooldowns);
+  (void)mt_fade2d_start(&g->fade, false, 0.35f);
+  memset(&g->cooldowns, 0, sizeof(g->cooldowns));
   if (g->particles)
     mt_particles2_clear(g->particles);
 }
@@ -134,8 +134,8 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
     (void)mt_cooldown2d_trigger(&g->cooldowns, SJ_CD_COYOTE, 0.0f);
     if (g->particles) {
       const MtEmitter2 em = {
-          .origin = {g->player.center.x,
-                     g->player.center.y + g->player.half_extents.y},
+          .origin = {g->player.position.x,
+                     g->player.position.y + g->player.half_extents.y},
           .velocity_min = {-45.0f, -60.0f},
           .velocity_max = {45.0f, -10.0f},
           .acceleration = {0.0f, 120.0f},
@@ -152,7 +152,7 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
   if (!input.jump_held && g->player.velocity.y < -120.0f)
     g->player.velocity.y *= 0.92f;
 
-  const float prev_bottom = g->player.center.y + g->player.half_extents.y;
+  const float prev_bottom = g->player.position.y + g->player.half_extents.y;
   bool collided = false;
   (void)mt_body2_step_ccd(&g->player, step_ns, g->solids, g->solid_count,
                           &collided);
@@ -165,10 +165,10 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
       landed = true;
   }
 
-  const float now_bottom = g->player.center.y + g->player.half_extents.y;
+  const float now_bottom = g->player.position.y + g->player.half_extents.y;
   for (size_t i = 0; i < g->solid_count; ++i) {
-    if (g->player.center.x + g->player.half_extents.x > g->solids[i].min.x &&
-        g->player.center.x - g->player.half_extents.x < g->solids[i].max.x &&
+    if (g->player.position.x + g->player.half_extents.x > g->solids[i].min.x &&
+        g->player.position.x - g->player.half_extents.x < g->solids[i].max.x &&
         fabsf(now_bottom - g->solids[i].min.y) <= 1.5f &&
         g->player.velocity.y >= 0.0f) {
       landed = true;
@@ -179,8 +179,8 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
   for (uint32_t i = 0; i < g->crystals_total; ++i) {
     if (g->crystals[i].collected)
       continue;
-    const float dx = g->player.center.x - g->crystals[i].pos.x;
-    const float dy = g->player.center.y - g->crystals[i].pos.y;
+    const float dx = g->player.position.x - g->crystals[i].pos.x;
+    const float dy = g->player.position.y - g->crystals[i].pos.y;
     if (dx * dx + dy * dy <= 24.0f * 24.0f) {
       g->crystals[i].collected = true;
       g->crystals_collected++;
@@ -188,10 +188,11 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
     }
   }
 
-  const MtAabb2 pbox = {.min = {g->player.center.x - g->player.half_extents.x,
-                                g->player.center.y - g->player.half_extents.y},
-                        .max = {g->player.center.x + g->player.half_extents.x,
-                                g->player.center.y + g->player.half_extents.y}};
+  const MtAabb2 pbox = {
+      .min = {g->player.position.x - g->player.half_extents.x,
+              g->player.position.y - g->player.half_extents.y},
+      .max = {g->player.position.x + g->player.half_extents.x,
+              g->player.position.y + g->player.half_extents.y}};
   MtTriggerState goal_state = MT_TRIGGER_NONE;
   (void)mt_trigger2_update(
       &g->goal_zone, (MtTriggerProbe2){pbox, {SJ_LAYER_PLAYER, SJ_LAYER_GOAL}},
@@ -206,7 +207,7 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
     return;
   }
 
-  g->camera.target = g->player.center;
+  g->camera.target = g->player.position;
   (void)mt_camera2d_update(&g->camera, dt_sec);
 }
 
@@ -251,7 +252,8 @@ void sj_game_render(const SjGame *g, MtSoft2D *fb) {
       fb, gmin, (MtVec2){gmax.x - gmin.x, gmax.y - gmin.y},
       (MtSoft2DColor){84, 232, 138, 220}, MT_SOFT2D_BLEND_ALPHA);
 
-  const MtVec2 ppos = mt_camera2d_world_to_screen(&g->camera, g->player.center);
+  const MtVec2 ppos =
+      mt_camera2d_world_to_screen(&g->camera, g->player.position);
   (void)mt_soft2d_fill_rect(fb,
                             (MtVec2){ppos.x - g->player.half_extents.x,
                                      ppos.y - g->player.half_extents.y},
