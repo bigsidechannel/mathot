@@ -131,8 +131,8 @@ int main(int argc, char **argv) {
   MtAsset clash = {0};
   CHECK(mt_asset_acquire(resources, conflict_path, MT_ASSET_BYTES, &clash) ==
         MT_SUCCESS);
-  CHECK(mt_resources_relocate(
-            resources, (MtAssetRelocate){renamed, conflict_path}) ==
+  CHECK(mt_resources_relocate(resources,
+                              (MtAssetRelocate){renamed, conflict_path}) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(strcmp(mt_asset_path(resources, second), renamed) == 0);
   CHECK(mt_asset_release(resources, clash) == MT_SUCCESS);

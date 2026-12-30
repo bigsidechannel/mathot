@@ -943,10 +943,10 @@ static bool atomic_replace_asset_file(const char *src_path,
   char stage[1440] = {0};
   bool staged = false;
   for (int attempt = 0; attempt <= 32; ++attempt) {
-    const int n = attempt == 0 ? SDL_snprintf(stage, sizeof stage, "%s.tmp",
-                                              dst_path)
-                               : SDL_snprintf(stage, sizeof stage, "%s.tmp.%d",
-                                              dst_path, attempt - 1);
+    const int n = attempt == 0
+                      ? SDL_snprintf(stage, sizeof stage, "%s.tmp", dst_path)
+                      : SDL_snprintf(stage, sizeof stage, "%s.tmp.%d", dst_path,
+                                     attempt - 1);
     if (n < 0 || (size_t)n >= sizeof stage)
       return false;
     FILE *fp = fopen(stage, "wbx");
@@ -996,10 +996,10 @@ static bool atomic_replace_asset_file(const char *src_path,
       return false;
     }
     for (int attempt = 0; attempt <= 32; ++attempt) {
-      const int n = attempt == 0 ? SDL_snprintf(bak, sizeof bak, "%s.bak",
-                                                dst_path)
-                                 : SDL_snprintf(bak, sizeof bak, "%s.bak.%d",
-                                                dst_path, attempt - 1);
+      const int n = attempt == 0
+                        ? SDL_snprintf(bak, sizeof bak, "%s.bak", dst_path)
+                        : SDL_snprintf(bak, sizeof bak, "%s.bak.%d", dst_path,
+                                       attempt - 1);
       if (n < 0 || (size_t)n >= sizeof bak) {
         (void)SDL_RemovePath(stage);
         return false;
@@ -1041,10 +1041,9 @@ void studio_reload_assets(Studio *s) {
     return;
   studio_audio_stop_all(s);
   Media prev_media[LIB_MAX];
-  const int prev_count =
-      (s->count > s->builtin_count && s->builtin_count >= 0)
-          ? SDL_min(s->count - s->builtin_count, LIB_MAX)
-          : 0;
+  const int prev_count = (s->count > s->builtin_count && s->builtin_count >= 0)
+                             ? SDL_min(s->count - s->builtin_count, LIB_MAX)
+                             : 0;
   for (int k = 0; k < prev_count; ++k)
     prev_media[k] = s->media[s->builtin_count + k];
   s->count = s->builtin_count;
@@ -1080,8 +1079,8 @@ void studio_reload_assets(Studio *s) {
       (void)mt_texture_release(s->renderer, prev_media[p].texture);
   }
   if (preserved_any)
-    studio_status(
-        s, "Broken asset reimport ignored; previous preview preserved.");
+    studio_status(s,
+                  "Broken asset reimport ignored; previous preview preserved.");
   /* Proje varlıklarını dosya sistemi sırasından bağımsız deterministik sırala.
    */
   for (int i = s->builtin_count; i < s->count; ++i) {
@@ -1449,9 +1448,9 @@ int studio_asset_sync_registry(Studio *s) {
       items[k].matched = true;
       if (items[k].stale_keep) {
         rec->dirty_reimport = true;
-      } else if (studio_asset_reg_check_reimport(
-                     &s->asset_registry, rec->asset_id, items[k].hash,
-                     items[k].mtime_ns)) {
+      } else if (studio_asset_reg_check_reimport(&s->asset_registry,
+                                                 rec->asset_id, items[k].hash,
+                                                 items[k].mtime_ns)) {
         changed = true;
       }
     }

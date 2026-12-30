@@ -209,12 +209,12 @@ static bool aa_build(Studio *s, char **args) {
     return false;
   }
 
-  if (!studio_rename_asset(s, (StudioAssetRename){
-                                  "assets/hero.png",
-                                  "assets/chars/hero_renamed.png"}) ||
-      !studio_rename_asset(s, (StudioAssetRename){
-                                  "assets/sfx.wav",
-                                  "assets/audio/sfx_renamed.wav"})) {
+  if (!studio_rename_asset(
+          s, (StudioAssetRename){"assets/hero.png",
+                                 "assets/chars/hero_renamed.png"}) ||
+      !studio_rename_asset(
+          s, (StudioAssetRename){"assets/sfx.wav",
+                                 "assets/audio/sfx_renamed.wav"})) {
     fprintf(stderr, "asset_adv build: rename failed\n");
     return false;
   }
@@ -409,12 +409,12 @@ static bool aa_reopen(Studio *s, char **args) {
   hero_m = studio_find(s, "assets/chars/hero_disk_moved.png");
   at0 = studio_atlas_find(s, "assets/sheet.atlas.json");
   MtImage img_after_stale = {0};
-  const bool stale_ok =
-      hero_m && !hero_m->broken && hero_m->stale_preview &&
-      hero_m->texture.id == hero_tex0 && at0 && !at0->broken &&
-      at0->frame_count == 2 && at0->sheet_texture.id == atlas_tex0 &&
-      aa_capture(s, vp640, &img_after_stale) &&
-      aa_patch_max_diff(&img_red, &img_after_stale) == 0U;
+  const bool stale_ok = hero_m && !hero_m->broken && hero_m->stale_preview &&
+                        hero_m->texture.id == hero_tex0 && at0 &&
+                        !at0->broken && at0->frame_count == 2 &&
+                        at0->sheet_texture.id == atlas_tex0 &&
+                        aa_capture(s, vp640, &img_after_stale) &&
+                        aa_patch_max_diff(&img_red, &img_after_stale) == 0U;
   mt_image_free(&img_after_stale);
   mt_image_free(&img_red);
   if (!stale_ok) {
@@ -426,9 +426,8 @@ static bool aa_reopen(Studio *s, char **args) {
   /* Geçerli green_png ile kurtarma reimport -> stale temizlenir, yeşil çizilir.
    */
   if (!studio_reimport_asset(
-          s,
-          (StudioAssetReimport){"assets/chars/hero_disk_moved.png",
-                                green_png})) {
+          s, (StudioAssetReimport){"assets/chars/hero_disk_moved.png",
+                                   green_png})) {
     fprintf(stderr, "asset_adv reopen: recovery reimport failed\n");
     s->layout.viewport = saved_vp;
     return false;

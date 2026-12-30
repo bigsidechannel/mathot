@@ -402,35 +402,38 @@ MtResult mt_resources_relocate(MtResources *resources, MtAssetRelocate spec) {
       return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "resources",
                      spec.new_path, "Relocate target already cached");
   }
-  Entry **targets = calloc(match_count, sizeof(*targets));
-  char **copies = calloc(match_count, sizeof(*copies));
-  if (!targets || !copies) {
-    free(targets);
-    free(copies);
+  typedef struct {
+    Entry *entry;
+    char *copy;
+  } RelocSlot;
+  RelocSlot *slots = calloc(match_count, sizeof(*slots));
+  if (!slots)
     return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "resources", "relocate",
                    "Cannot allocate relocate buffers");
-  }
   size_t idx = 0;
-  for (Entry *entry = resources->entries; entry; entry = entry->next) {
+  for (Entry *entry = resources->entries; entry && idx < match_count;
+       entry = entry->next) {
     if (strcmp(entry->path, spec.old_path) == 0) {
-      copies[idx] = dup_str(spec.new_path);
-      if (!copies[idx]) {
+      char *copy = dup_str(spec.new_path);
+      if (!copy) {
         for (size_t k = 0; k < idx; ++k)
-          free(copies[k]);
-        free(copies);
-        free(targets);
+          free(slots[k].copy);
+        free(slots);
         return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "resources", "relocate",
                        "Cannot allocate relocated path");
       }
-      targets[idx++] = entry;
+      slots[idx].entry = entry;
+      slots[idx].copy = copy;
+      ++idx;
     }
   }
-  for (size_t i = 0; i < match_count; ++i) {
-    free(targets[i]->path);
-    targets[i]->path = copies[i];
+  for (size_t i = 0; i < idx; ++i) {
+    if (slots[i].entry) {
+      free(slots[i].entry->path);
+      slots[i].entry->path = slots[i].copy;
+    }
   }
-  free(copies);
-  free(targets);
+  free(slots);
   return MT_SUCCESS;
 }
 
