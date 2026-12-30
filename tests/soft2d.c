@@ -1,7 +1,6 @@
 #include <assert.h>
 #include <math.h>
 #include <mathot/soft2d.h>
-#include <string.h>
 
 static void test_blends_and_primitives(void) {
   MtSoft2D *fb = NULL;
@@ -146,11 +145,13 @@ static void test_invalid_arguments(void) {
   assert(mt_soft2d_fill_rect(fb, (MtVec2){0.0f, 0.0f}, (MtVec2){-1.0f, 4.0f},
                              white, MT_SOFT2D_BLEND_ALPHA) ==
          MT_ERROR_INVALID_ARGUMENT);
-  MtSoft2DBlend bad_blend = MT_SOFT2D_BLEND_ALPHA;
-  const int raw_bad_blend = 99;
-  memcpy(&bad_blend, &raw_bad_blend, sizeof(bad_blend));
+  union {
+    int raw;
+    MtSoft2DBlend mode;
+  } bad_blend = {.raw = 99};
   assert(mt_soft2d_fill_rect(fb, (MtVec2){0.0f, 0.0f}, (MtVec2){4.0f, 4.0f},
-                             white, bad_blend) == MT_ERROR_INVALID_ARGUMENT);
+                             white,
+                             bad_blend.mode) == MT_ERROR_INVALID_ARGUMENT);
   assert(mt_soft2d_stroke_rect(fb, (MtVec2){INFINITY, 0.0f},
                                (MtVec2){4.0f, 4.0f},
                                white) == MT_ERROR_INVALID_ARGUMENT);
