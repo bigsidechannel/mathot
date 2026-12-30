@@ -175,8 +175,8 @@ MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
     const MtResult r = mt_collide_aabb2(moving, target, &overlap);
     if (r != MT_SUCCESS)
       return r;
-    *out =
-        (MtSweepHit2){.hit = overlap.hit, .toi = 0.0F, .normal = overlap.normal};
+    *out = (MtSweepHit2){
+        .hit = overlap.hit, .toi = 0.0F, .normal = overlap.normal};
     return MT_SUCCESS;
   }
   float hit_dist = 0.0F;

@@ -28,8 +28,8 @@ MtResult mt_camera2d_init(MtCamera2D *cam, MtVec2 viewport_size) {
 }
 
 MtResult mt_camera2d_set_bounds(MtCamera2D *cam, MtVec2 min_pt, MtVec2 max_pt) {
-  if (!cam || !finite_v2(min_pt) || !finite_v2(max_pt) ||
-      min_pt.x > max_pt.x || min_pt.y > max_pt.y) {
+  if (!cam || !finite_v2(min_pt) || !finite_v2(max_pt) || min_pt.x > max_pt.x ||
+      min_pt.y > max_pt.y) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   cam->bounds_min = min_pt;

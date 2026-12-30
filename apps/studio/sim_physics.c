@@ -296,7 +296,8 @@ int studio_physics_bank_load(StudioPhysicsBank *bank, const char *scene_path) {
       unsigned long long nid = 0;
       int pcount = 0;
       MtVec2 pverts[STUDIO_COLLIDER_MAX_VERTS] = {0};
-      if (!studio_sim_parse_poly_line_delim(line + 5, '|', &nid, &pcount, pverts) ||
+      if (!studio_sim_parse_poly_line_delim(line + 5, '|', &nid, &pcount,
+                                            pverts) ||
           (uint64_t)nid != tmp.items[pending_poly_idx].node_id) {
         ok = false;
         break;
@@ -593,7 +594,8 @@ bool studio_physics_nodes_overlap(const Studio *s, const MtEditorNode *a,
                                   const MtEditorNode *b) {
   if (!s || !a || !b)
     return false;
-  if (studio_sim_rule_target_removed(s, a->id) || studio_sim_rule_target_removed(s, b->id))
+  if (studio_sim_rule_target_removed(s, a->id) ||
+      studio_sim_rule_target_removed(s, b->id))
     return false;
   const StudioCollider *ca =
       studio_physics_bank_find_const(&s->physics_bank, a->id);
@@ -1335,4 +1337,3 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     }
   }
 }
-

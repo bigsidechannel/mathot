@@ -151,11 +151,10 @@ static void apply_sector_clear_script(ScGame *g) {
       .initial_vars = init_vars,
       .initial_var_count = 2,
   };
-  const char *bonus_script =
-      "let lives = 0;\n"
-      "let sector = 0;\n"
-      "let bonus = 250 + sector * 50 + lives * 25;\n"
-      "return award(bonus);\n";
+  const char *bonus_script = "let lives = 0;\n"
+                             "let sector = 0;\n"
+                             "let bonus = 250 + sector * 50 + lives * 25;\n"
+                             "return award(bonus);\n";
   MtVmResult res = {0};
   if (mt_script_eval(bonus_script, &ctx, 128, &res) != MT_SUCCESS) {
     g->score += 250;
@@ -165,16 +164,17 @@ static void apply_sector_clear_script(ScGame *g) {
 static void init_i18n(ScGame *g) {
   (void)mt_i18n_init(&g->i18n, "en");
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "title", "STAR COURIER"});
-  (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "prompt",
-                                              "SPACE/ENTER LAUNCH | SHIFT DASH"});
+  (void)mt_i18n_add(
+      &g->i18n,
+      (MtI18nBinding){"en", "prompt", "SPACE/ENTER LAUNCH | SHIFT DASH"});
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "paused", "PAUSED"});
   (void)mt_i18n_add(&g->i18n,
                     (MtI18nBinding){"en", "victory", "MISSION COMPLETE!"});
   (void)mt_i18n_add(&g->i18n, (MtI18nBinding){"en", "gameover", "SIGNAL LOST"});
   (void)mt_i18n_add(&g->i18n,
                     (MtI18nBinding){"en", "sector1", "SECTOR 1: DOCKING BAY"});
-  (void)mt_i18n_add(&g->i18n,
-                    (MtI18nBinding){"en", "sector2", "SECTOR 2: ASTEROID TRENCH"});
+  (void)mt_i18n_add(
+      &g->i18n, (MtI18nBinding){"en", "sector2", "SECTOR 2: ASTEROID TRENCH"});
   (void)mt_i18n_add(&g->i18n,
                     (MtI18nBinding){"en", "sector3", "SECTOR 3: CORE REACTOR"});
 
@@ -570,12 +570,11 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
                                 (MtSoft2DColor){45, 212, 191, 90},
                                 MT_SOFT2D_BLEND_ADDITIVE);
   }
-  (void)mt_soft2d_fill_rect(
-      fb, (MtVec2){px - 0.4f * ts, py - 0.5f * ts},
-      (MtVec2){0.8f * ts, 1.0f * ts},
-      g->portal_open ? (MtSoft2DColor){45, 212, 191, 255}
-                     : (MtSoft2DColor){71, 85, 105, 255},
-      MT_SOFT2D_BLEND_ALPHA);
+  (void)mt_soft2d_fill_rect(fb, (MtVec2){px - 0.4f * ts, py - 0.5f * ts},
+                            (MtVec2){0.8f * ts, 1.0f * ts},
+                            g->portal_open ? (MtSoft2DColor){45, 212, 191, 255}
+                                           : (MtSoft2DColor){71, 85, 105, 255},
+                            MT_SOFT2D_BLEND_ALPHA);
 
   /* Energy cores */
   for (int i = 0; i < g->core_count; ++i) {
@@ -599,23 +598,22 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
           (MtVec2){ox + g->player_pos.x * ts, oy + g->player_pos.y * ts},
           (MtSoft2DColor){251, 113, 133, 200});
     }
-    (void)mt_soft2d_fill_rect(
-        fb, (MtVec2){dx - 0.35f * ts, dy - 0.35f * ts},
-        (MtVec2){0.7f * ts, 0.7f * ts},
-        d->alerted ? (MtSoft2DColor){255, 60, 90, 255}
-                   : (MtSoft2DColor){244, 63, 94, 255},
-        MT_SOFT2D_BLEND_ALPHA);
+    (void)mt_soft2d_fill_rect(fb, (MtVec2){dx - 0.35f * ts, dy - 0.35f * ts},
+                              (MtVec2){0.7f * ts, 0.7f * ts},
+                              d->alerted ? (MtSoft2DColor){255, 60, 90, 255}
+                                         : (MtSoft2DColor){244, 63, 94, 255},
+                              MT_SOFT2D_BLEND_ALPHA);
   }
 
   /* Player */
   const MtSoft2DColor pcol = g->dash_timer > 0.0f
                                  ? (MtSoft2DColor){186, 230, 253, 255}
                                  : (MtSoft2DColor){56, 189, 248, 255};
-  (void)mt_soft2d_fill_rect(
-      fb,
-      (MtVec2){ox + (g->player_pos.x - 0.34f) * ts,
-               oy + (g->player_pos.y - 0.44f) * ts},
-      (MtVec2){0.68f * ts, 0.88f * ts}, pcol, MT_SOFT2D_BLEND_ALPHA);
+  (void)mt_soft2d_fill_rect(fb,
+                            (MtVec2){ox + (g->player_pos.x - 0.34f) * ts,
+                                     oy + (g->player_pos.y - 0.44f) * ts},
+                            (MtVec2){0.68f * ts, 0.88f * ts}, pcol,
+                            MT_SOFT2D_BLEND_ALPHA);
 
   /* HUD text */
   static const char *const kSectorKeys[SC_LEVEL_COUNT] = {"sector1", "sector2",

@@ -325,7 +325,8 @@ bool studio_lib_decode(Studio *s, Media *m, const char *path) {
   return ok;
 }
 
-bool studio_lib_full_path(const Studio *s, const char *rel, char *out, size_t cap) {
+bool studio_lib_full_path(const Studio *s, const char *rel, char *out,
+                          size_t cap) {
   if (s->has_project && s->project_dir[0])
     return SDL_snprintf(out, cap, "%s/%s", s->project_dir, rel) < (int)cap;
   return SDL_snprintf(out, cap, "%s", rel) < (int)cap;
@@ -538,4 +539,3 @@ typedef struct {
   const char *sub;
   int depth;
 } AssetScanCtx;
-

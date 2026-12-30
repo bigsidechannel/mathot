@@ -149,7 +149,8 @@ static SDL_EnumerationResult SDLCALL scan_assets_cb(void *userdata,
     if (ctx->depth < 4)
       scan_assets_dir(ctx->s, ctx->root, rel, ctx->depth + 1);
   } else if (info.type == SDL_PATHTYPE_FILE &&
-             (extension(fname, ".png") || studio_lib_extension(fname, ".wav"))) {
+             (extension(fname, ".png") ||
+              studio_lib_extension(fname, ".wav"))) {
     if (ctx->depth == 1 && SDL_strcasecmp(ctx->sub, "editor") == 0 &&
         is_bundled_editor_file(full, fname))
       return SDL_ENUM_CONTINUE;
@@ -393,7 +394,8 @@ static bool ensure_asset_parent_dirs(const Studio *s, const char *rel_path) {
       continue;
     *p = '\0';
     char dir[1280];
-    if (!studio_lib_full_path(s, rel_buf, dir, sizeof dir) || !SDL_CreateDirectory(dir))
+    if (!studio_lib_full_path(s, rel_buf, dir, sizeof dir) ||
+        !SDL_CreateDirectory(dir))
       return false;
     *p = '/';
   }

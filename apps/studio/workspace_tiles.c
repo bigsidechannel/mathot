@@ -364,7 +364,8 @@ bool editor_load_current(Studio *s) {
   MtEditorTimeline timeline;
   SceneBanks *bank = (SceneBanks *)SDL_calloc(1, sizeof(*bank));
   SceneEffects fx;
-  if (!bank || !workspace_load_settings(s, s->app.save_path, &timeline, bank, &fx)) {
+  if (!bank ||
+      !workspace_load_settings(s, s->app.save_path, &timeline, bank, &fx)) {
     workspace_free_bank_ptr(bank);
     return false;
   }

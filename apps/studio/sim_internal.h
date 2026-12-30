@@ -60,12 +60,10 @@ static inline bool sim_finish_read(FILE *fp) {
   return fclose(fp) == 0 && complete;
 }
 
-
 bool studio_sim_rule_target_removed(const Studio *s, uint64_t id);
-bool studio_sim_parse_poly_line_delim(char *body, char delim,
-                                      unsigned long long *out_nid,
-                                      int *out_count,
-                                      MtVec2 out_verts[STUDIO_COLLIDER_MAX_VERTS]);
+bool studio_sim_parse_poly_line_delim(
+    char *body, char delim, unsigned long long *out_nid, int *out_count,
+    MtVec2 out_verts[STUDIO_COLLIDER_MAX_VERTS]);
 bool studio_sim_collider_basic_valid(const StudioCollider *c);
 bool studio_sim_prefab_physics_valid(const StudioCollider *c);
 bool studio_sim_switch_runtime_scene(Studio *s, const char *payload);

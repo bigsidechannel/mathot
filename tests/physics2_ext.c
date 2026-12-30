@@ -310,7 +310,8 @@ int main(void) {
   /* Raycast AABB & Circle */
   MtRayHit2 rh = {0};
   CHECK(mt_raycast_aabb2((MtRay2){{0.0F, 1.0F}, {1.0F, 0.0F}, 20.0F},
-                         (MtAabb2){{5.0F, 0.0F}, {7.0F, 2.0F}}, &rh) == MT_SUCCESS);
+                         (MtAabb2){{5.0F, 0.0F}, {7.0F, 2.0F}},
+                         &rh) == MT_SUCCESS);
   CHECK(rh.hit && near_f(rh.distance, 5.0F) && near_f(rh.normal.x, -1.0F));
 
   CHECK(mt_raycast_circle2((MtRay2){{0.0F, 0.0F}, {1.0F, 0.0F}, 10.0F},
@@ -333,8 +334,8 @@ int main(void) {
                          .count = 3};
   const MtPoly2 tri_b = {.verts = {{1.5F, 0.0F}, {3.5F, 0.0F}, {2.5F, 2.0F}},
                          .count = 3};
-  const MtPoly2 tri_far = {.verts = {{10.0F, 0.0F}, {12.0F, 0.0F}, {11.0F, 2.0F}},
-                           .count = 3};
+  const MtPoly2 tri_far = {
+      .verts = {{10.0F, 0.0F}, {12.0F, 0.0F}, {11.0F, 2.0F}}, .count = 3};
   MtHit2 ph = {0};
   CHECK(mt_collide_poly2(&tri_a, &tri_b, &ph) == MT_SUCCESS && ph.hit &&
         ph.depth > 0.0F);

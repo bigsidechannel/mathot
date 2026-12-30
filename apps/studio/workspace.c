@@ -113,7 +113,9 @@ void editor_mark_prefab_override(Studio *s, uint64_t node_id, unsigned mask) {
   }
 }
 
-void workspace_workspace_mark_clean(Studio *s) { s->edit->saved_hash = studio_edit_hash(s); }
+void workspace_workspace_mark_clean(Studio *s) {
+  s->edit->saved_hash = studio_edit_hash(s);
+}
 
 bool editor_initial_scene(Studio *s) {
   // Örnek içerik yalnız masaüstü uygulamasına aittir.
@@ -253,7 +255,6 @@ static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
   return true;
 }
 
-
 void workspace_workspace_free_bank_ptr(SceneBanks *bank) {
   if (!bank)
     return;
@@ -269,8 +270,9 @@ void workspace_workspace_free_bank_ptr(SceneBanks *bank) {
   SDL_free(bank);
 }
 
-void workspace_workspace_apply_settings(Studio *s, const MtEditorTimeline *timeline,
-                           SceneBanks *banks, SceneEffects fx) {
+void workspace_workspace_apply_settings(Studio *s,
+                                        const MtEditorTimeline *timeline,
+                                        SceneBanks *banks, SceneEffects fx) {
   studio_audio_stop_all(s);
   s->timeline = *timeline;
   if (banks) {
@@ -321,8 +323,8 @@ void workspace_workspace_apply_settings(Studio *s, const MtEditorTimeline *timel
 }
 
 bool workspace_workspace_load_settings(Studio *s, const char *path,
-                          MtEditorTimeline *timeline, SceneBanks *banks,
-                          SceneEffects *fx) {
+                                       MtEditorTimeline *timeline,
+                                       SceneBanks *banks, SceneEffects *fx) {
   *timeline = (MtEditorTimeline){0};
   studio_anim_bank_clear(&banks->anim);
   studio_physics_bank_clear(&banks->phys);
@@ -427,7 +429,8 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = 0;
-  workspace_apply_settings(s, &(MtEditorTimeline){0}, NULL, studio_default_effects);
+  workspace_apply_settings(s, &(MtEditorTimeline){0}, NULL,
+                           studio_default_effects);
   a->next_id = 1;
   a->selected = SIZE_MAX;
   studio_sel_clear(s);
@@ -1092,4 +1095,3 @@ bool studio_open_project(Studio *s, const char *path) {
 }
 
 static Uint32 dialog_event_type = 0;
-

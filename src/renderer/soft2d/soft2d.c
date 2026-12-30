@@ -242,8 +242,7 @@ MtResult mt_soft2d_blit_rgba(MtSoft2D *fb, MtSoft2DBlit blit) {
       uint32_t sx = (uint32_t)(u * (float)blit.src_w);
       if (sx >= blit.src_w)
         sx = blit.src_w - 1;
-      const uint8_t *sp =
-          blit.src_rgba + ((size_t)sy * blit.src_w + sx) * 4U;
+      const uint8_t *sp = blit.src_rgba + ((size_t)sy * blit.src_w + sx) * 4U;
       const MtSoft2DColor c = {
           .r = (uint8_t)((sp[0] * blit.tint.r) / 255),
           .g = (uint8_t)((sp[1] * blit.tint.g) / 255),

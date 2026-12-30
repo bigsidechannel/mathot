@@ -408,9 +408,9 @@ static bool parse_strict_u64(const char *s, unsigned long long *out) {
   return true;
 }
 
-bool studio_sim_studio_sim_parse_poly_line_delim(char *body, char delim,
-                                  unsigned long long *out_nid, int *out_count,
-                                  MtVec2 out_verts[STUDIO_COLLIDER_MAX_VERTS]) {
+bool studio_sim_studio_sim_parse_poly_line_delim(
+    char *body, char delim, unsigned long long *out_nid, int *out_count,
+    MtVec2 out_verts[STUDIO_COLLIDER_MAX_VERTS]) {
   char *p = body;
   if (out_nid) {
     char *sep = SDL_strchr(p, delim);
@@ -591,7 +591,8 @@ bool studio_prefab_load(StudioPrefab *pf, const char *path) {
         goto done;
       int pcount = 0;
       MtVec2 pverts[STUDIO_COLLIDER_MAX_VERTS] = {0};
-      if (!studio_sim_parse_poly_line_delim(line + 5, ' ', NULL, &pcount, pverts))
+      if (!studio_sim_parse_poly_line_delim(line + 5, ' ', NULL, &pcount,
+                                            pverts))
         goto done;
       tmp.physics.poly_count = pcount;
       SDL_memcpy(tmp.physics.poly_verts, pverts, sizeof(pverts));
@@ -785,7 +786,8 @@ bool studio_prefab_sync_from_file(Studio *s, MtEditorScene *scene,
   return !io_err;
 }
 
-bool studio_sim_studio_sim_switch_runtime_scene(Studio *s, const char *payload) {
+bool studio_sim_studio_sim_switch_runtime_scene(Studio *s,
+                                                const char *payload) {
   char target[1024] = {0};
   if (!studio_resolve_scene_path(s, payload, target, sizeof(target)))
     return false;
@@ -1052,7 +1054,8 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
     if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
       MtEditorNode *src =
           studio_sim_find_node_by_id(&s->app.preview.runtime, r->source_id);
-      if (src && (dx != 0 || dy != 0) && !studio_sim_rule_target_removed(s, src->id)) {
+      if (src && (dx != 0 || dy != 0) &&
+          !studio_sim_rule_target_removed(s, src->id)) {
         const float spd = r->speed > 0.0f ? r->speed : 3.0f;
         const MtVec2 before = src->transform.translation;
         MtVec2 cur = before;
@@ -1265,7 +1268,8 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   }
 }
 
-uint64_t studio_sim_studio_sim_phys_fnv(uint64_t h, const void *data, size_t n) {
+uint64_t studio_sim_studio_sim_phys_fnv(uint64_t h, const void *data,
+                                        size_t n) {
   const unsigned char *p = (const unsigned char *)data;
   for (size_t i = 0; i < n; ++i) {
     h ^= (uint64_t)p[i];
@@ -1273,4 +1277,3 @@ uint64_t studio_sim_studio_sim_phys_fnv(uint64_t h, const void *data, size_t n) 
   }
   return h;
 }
-

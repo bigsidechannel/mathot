@@ -16,7 +16,6 @@ static MtRect flow_next(FlowRow *f, float bw) {
   return r;
 }
 
-
 void drawer_lighting_browser(Studio *s, float rx, float ry, float rw,
                              float rh) {
   const StudioTheme *th = studio_theme_current();

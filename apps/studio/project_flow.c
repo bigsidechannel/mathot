@@ -743,4 +743,3 @@ bool studio_check_rebind(Studio *s, int step, char **args, bool reload) {
     return false;
   }
 }
-

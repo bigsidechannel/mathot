@@ -309,14 +309,13 @@ static void parse_unary(Parser *p) {
 
 static void parse_mul(Parser *p) {
   parse_unary(p);
-  while (!p->error &&
-         (p->cur.kind == TOK_STAR || p->cur.kind == TOK_SLASH ||
-          p->cur.kind == TOK_PERCENT)) {
+  while (!p->error && (p->cur.kind == TOK_STAR || p->cur.kind == TOK_SLASH ||
+                       p->cur.kind == TOK_PERCENT)) {
     const TokKind op = p->cur.kind;
     next_tok(p);
     parse_unary(p);
-    emit(p, op == TOK_STAR ? MT_VM_MUL
-                           : (op == TOK_SLASH ? MT_VM_DIV : MT_VM_MOD),
+    emit(p,
+         op == TOK_STAR ? MT_VM_MUL : (op == TOK_SLASH ? MT_VM_DIV : MT_VM_MOD),
          0);
   }
 }
@@ -333,16 +332,15 @@ static void parse_add(Parser *p) {
 
 static void parse_rel(Parser *p) {
   parse_add(p);
-  while (!p->error &&
-         (p->cur.kind == TOK_LT || p->cur.kind == TOK_LE ||
-          p->cur.kind == TOK_GT || p->cur.kind == TOK_GE)) {
+  while (!p->error && (p->cur.kind == TOK_LT || p->cur.kind == TOK_LE ||
+                       p->cur.kind == TOK_GT || p->cur.kind == TOK_GE)) {
     const TokKind op = p->cur.kind;
     next_tok(p);
     parse_add(p);
     emit(p,
-         op == TOK_LT ? MT_VM_LT
-                      : (op == TOK_LE ? MT_VM_LE
-                                      : (op == TOK_GT ? MT_VM_GT : MT_VM_GE)),
+         op == TOK_LT
+             ? MT_VM_LT
+             : (op == TOK_LE ? MT_VM_LE : (op == TOK_GT ? MT_VM_GT : MT_VM_GE)),
          0);
   }
 }
@@ -455,7 +453,8 @@ static void parse_stmt(Parser *p) {
         emit(p, MT_VM_STORE, slot);
       return;
     }
-    /* Not an assignment: rewind and parse expression statement (e.g. host call). */
+    /* Not an assignment: rewind and parse expression statement (e.g. host
+     * call). */
     p->pos = saved_pos;
     p->cur = saved_tok;
     parse_expr(p);
@@ -505,12 +504,12 @@ MtResult mt_script_eval(const char *source, const MtVmContext *ctx,
   if (!source || !out || max_steps == 0)
     return MT_ERROR_INVALID_ARGUMENT;
   MtScriptBytecode bc;
-  const MtResult cr = mt_script_compile(
-      source, ctx ? ctx->hosts : NULL, ctx ? ctx->host_count : 0, &bc);
+  const MtResult cr = mt_script_compile(source, ctx ? ctx->hosts : NULL,
+                                        ctx ? ctx->host_count : 0, &bc);
   if (cr != MT_SUCCESS)
     return cr;
-  return mt_vm_run_ctx(
-      (MtVmProgram){
-          .code = bc.code, .length = bc.length, .max_steps = max_steps},
-      ctx, out);
+  return mt_vm_run_ctx((MtVmProgram){.code = bc.code,
+                                     .length = bc.length,
+                                     .max_steps = max_steps},
+                       ctx, out);
 }

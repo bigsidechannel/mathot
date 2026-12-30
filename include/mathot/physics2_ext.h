@@ -105,7 +105,8 @@ typedef struct {
   size_t count;                     /**< Active vertex count (3..16). */
 } MtPoly2;
 
-/** @brief Swept AABB vs static AABB continuous collision test (prevents tunneling). */
+/** @brief Swept AABB vs static AABB continuous collision test (prevents
+ * tunneling). */
 MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
                         MtSweepHit2 *out);
 
@@ -122,7 +123,8 @@ MtResult mt_body2_constrain_spring(MtBody2 *a, MtBody2 *b, float rest_length,
                                    float stiffness, float damping,
                                    float dt_sec);
 
-/** @brief One-way platform resolution (only lands when descending from above). */
+/** @brief One-way platform resolution (only lands when descending from above).
+ */
 MtResult mt_body2_resolve_oneway(MtBody2 *body, MtAabb2 platform,
                                  float prev_bottom_y);
 
