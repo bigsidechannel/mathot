@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(mathot_result_comparison LANGUAGES C)
 set(CMAKE_C_EXTENSIONS OFF)
-find_package(mathot 1.0 CONFIG REQUIRED PATHS "${mathot_DIR}" NO_DEFAULT_PATH)
+find_package(mathot 2.0 CONFIG REQUIRED PATHS "${mathot_DIR}" NO_DEFAULT_PATH)
 if(mathot_GRAPHICS)
   enable_language(CXX)
 endif()

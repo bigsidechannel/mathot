@@ -358,10 +358,9 @@ MtColor studio_light2d_normal_shade(MtColor albedo, StudioNormal3 normal_ts,
       sqrtf(normal_ts.x * normal_ts.x + normal_ts.y * normal_ts.y +
             normal_ts.z * normal_ts.z);
   const StudioNormal3 N =
-      nlen > 1e-6f
-          ? (StudioNormal3){normal_ts.x / nlen, normal_ts.y / nlen,
-                            normal_ts.z / nlen}
-          : (StudioNormal3){0.0f, 0.0f, 1.0f};
+      nlen > 1e-6f ? (StudioNormal3){normal_ts.x / nlen, normal_ts.y / nlen,
+                                     normal_ts.z / nlen}
+                   : (StudioNormal3){0.0f, 0.0f, 1.0f};
   const float dx = light_pos.x - frag_pos.x;
   const float dy = light_pos.y - frag_pos.y;
   const float dz = light_z > 0.01f ? light_z : 0.5f;

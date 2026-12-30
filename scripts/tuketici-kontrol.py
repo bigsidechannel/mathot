@@ -529,14 +529,15 @@ def verify_consumer_package(
             _compare_result_codes(root_resolved, work, configure)
             minimum = work / "minimum"
             minimum.mkdir()
-            for requested in ("1.0", "0.9"):
+            major_req = f"{version.split('.', 1)[0]}.0"
+            for requested in (major_req, "0.9"):
                 (minimum / "CMakeLists.txt").write_text(
                     "cmake_minimum_required(VERSION 3.25)\n"
                     "project(minimum LANGUAGES C)\n"
                     f'find_package(mathot {requested} CONFIG REQUIRED PATHS "${{mathot_DIR}}" NO_DEFAULT_PATH)\n',
                     encoding="utf-8",
                 )
-                if requested == "1.0":
+                if requested == major_req:
                     _run_checked(configure(minimum, work / "compatible"), cwd=work, label="minimum compatible")
                 else:
                     reject(minimum, requested)

@@ -1,10 +1,15 @@
+#ifdef __APPLE__
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include <mathot/mathot.h>
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <time.h>
 #else
 #include <threads.h>
 #include <time.h>
@@ -24,6 +29,8 @@ static bool play(MtAudio *audio, MtResources *resources, const char *path,
   for (int i = 0; i < 500 && mt_audio_playing(audio, voice); ++i) {
 #ifdef _WIN32
     Sleep(10);
+#elif defined(__APPLE__)
+    nanosleep(&(struct timespec){.tv_nsec = 10000000}, NULL);
 #else
     thrd_sleep(&(struct timespec){.tv_nsec = 10000000}, NULL);
 #endif

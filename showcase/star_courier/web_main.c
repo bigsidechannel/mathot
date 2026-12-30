@@ -6,6 +6,7 @@
 static ScGame g_game;
 static ScInput g_input;
 
+/* clang-format off */
 EM_JS(void, sc_js_clear, (int w, int h), {
   var c = document.getElementById('canvas');
   if (!c)
@@ -52,6 +53,7 @@ EM_JS(void, sc_js_beep, (float freq, float dur, float pan), {
 }
 catch(e) {}
 });
+/* clang-format on */
 
 static EM_BOOL on_key(int event_type, const EmscriptenKeyboardEvent *e,
                       void *user) {
