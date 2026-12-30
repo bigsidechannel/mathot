@@ -46,10 +46,11 @@ typedef struct {
   MtRng rng;
   MtCamera2D camera;
   MtCooldownBank2D cooldowns;
-  MtParticleSystem2 particles;
+  MtParticlePool2 *particles;
 } NsGame;
 
 void ns_game_init(NsGame *g, uint64_t seed);
+void ns_game_destroy(NsGame *g);
 void ns_game_step(NsGame *g, NsInput input, float dt_sec);
 void ns_game_render(const NsGame *g, MtSoft2D *fb);
 

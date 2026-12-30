@@ -83,22 +83,34 @@ static void build_level(SjGame *g, uint32_t level_index) {
                                (MtVec2){960.0f, 340.0f});
   mt_fade2d_start(&g->fade, 1.0f, 0.0f, 0.35f);
   mt_cooldown2d_init(&g->cooldowns);
-  mt_particles2_init(&g->particles);
+  if (g->particles)
+    mt_particles2_clear(g->particles);
 }
 
 void sj_game_init(SjGame *g, uint32_t level_index) {
   if (!g)
     return;
   memset(g, 0, sizeof(*g));
+  (void)mt_particles2_create((MtParticleConfig){.capacity = 64U, .seed = 77U},
+                             &g->particles);
   build_level(g, level_index);
+}
+
+void sj_game_destroy(SjGame *g) {
+  if (!g)
+    return;
+  mt_particles2_destroy(g->particles);
+  g->particles = NULL;
 }
 
 void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
   if (!g || g->won || dt_sec <= 0.0f)
     return;
+  const uint64_t step_ns = (uint64_t)(dt_sec * 1e9f);
   mt_cooldown2d_update(&g->cooldowns, dt_sec);
   (void)mt_fade2d_update(&g->fade, dt_sec);
-  mt_particles2_update(&g->particles, dt_sec);
+  if (g->particles)
+    (void)mt_particles2_step(g->particles, NULL, step_ns);
 
   if (input.jump_pressed)
     (void)mt_cooldown2d_trigger(&g->cooldowns, SJ_CD_JUMP_BUF, 0.14f);
@@ -120,17 +132,20 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
     g->grounded = false;
     (void)mt_cooldown2d_trigger(&g->cooldowns, SJ_CD_JUMP_BUF, 0.0f);
     (void)mt_cooldown2d_trigger(&g->cooldowns, SJ_CD_COYOTE, 0.0f);
-    MtParticleBurst2 burst = {
-        .origin = {g->player.center.x,
-                   g->player.center.y + g->player.half_extents.y},
-        .min_velocity = {-45.0f, -60.0f},
-        .max_velocity = {45.0f, -10.0f},
-        .min_life = 0.15f,
-        .max_life = 0.35f,
-        .min_size = 2.0f,
-        .max_size = 4.0f,
-        .count = 6U};
-    (void)mt_particles2_emit(&g->particles, burst);
+    if (g->particles) {
+      const MtEmitter2 em = {
+          .origin = {g->player.center.x,
+                     g->player.center.y + g->player.half_extents.y},
+          .velocity_min = {-45.0f, -60.0f},
+          .velocity_max = {45.0f, -10.0f},
+          .acceleration = {0.0f, 120.0f},
+          .lifetime_min_ns = 150000000ULL,
+          .lifetime_max_ns = 350000000ULL,
+          .size = 3.0f,
+          .emit_interval_ns = 0ULL,
+      };
+      (void)mt_particles2_burst(g->particles, em, 6U, NULL);
+    }
   }
 
   g->player.velocity.y += SJ_GRAVITY * dt_sec;
@@ -138,7 +153,6 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
     g->player.velocity.y *= 0.92f;
 
   const float prev_bottom = g->player.center.y + g->player.half_extents.y;
-  const uint64_t step_ns = (uint64_t)(dt_sec * 1e9f);
   bool collided = false;
   (void)mt_body2_step_ccd(&g->player, step_ns, g->solids, g->solid_count,
                           &collided);
@@ -199,49 +213,56 @@ void sj_game_step(SjGame *g, SjInput input, float dt_sec) {
 void sj_game_render(const SjGame *g, MtSoft2D *fb) {
   if (!g || !fb)
     return;
-  mt_soft2d_clear(fb, (MtSoftColor){24, 34, 62, 255});
+  (void)mt_soft2d_clear(fb, (MtSoft2DColor){24, 34, 62, 255});
 
   for (size_t i = 0; i < g->solid_count; ++i) {
     const MtVec2 smin =
         mt_camera2d_world_to_screen(&g->camera, g->solids[i].min);
     const MtVec2 smax =
         mt_camera2d_world_to_screen(&g->camera, g->solids[i].max);
-    mt_soft2d_fill_rect(fb, smin.x, smin.y, smax.x - smin.x, smax.y - smin.y,
-                        (MtSoftColor){68, 86, 118, 255}, MT_SOFT_BLEND_ALPHA);
+    (void)mt_soft2d_fill_rect(
+        fb, smin, (MtVec2){smax.x - smin.x, smax.y - smin.y},
+        (MtSoft2DColor){68, 86, 118, 255}, MT_SOFT2D_BLEND_ALPHA);
   }
   for (size_t i = 0; i < g->oneway_count; ++i) {
     const MtVec2 smin =
         mt_camera2d_world_to_screen(&g->camera, g->oneways[i].min);
     const MtVec2 smax =
         mt_camera2d_world_to_screen(&g->camera, g->oneways[i].max);
-    mt_soft2d_fill_rect(fb, smin.x, smin.y, smax.x - smin.x, smax.y - smin.y,
-                        (MtSoftColor){140, 210, 255, 255}, MT_SOFT_BLEND_ALPHA);
+    (void)mt_soft2d_fill_rect(
+        fb, smin, (MtVec2){smax.x - smin.x, smax.y - smin.y},
+        (MtSoft2DColor){140, 210, 255, 255}, MT_SOFT2D_BLEND_ALPHA);
   }
   for (uint32_t i = 0; i < g->crystals_total; ++i) {
     if (g->crystals[i].collected)
       continue;
     const MtVec2 sp =
         mt_camera2d_world_to_screen(&g->camera, g->crystals[i].pos);
-    mt_soft2d_fill_circle(fb, sp, 7.0f, (MtSoftColor){255, 224, 96, 255},
-                          MT_SOFT_BLEND_ALPHA);
+    (void)mt_soft2d_fill_circle(fb, sp, 7.0f,
+                                (MtSoft2DColor){255, 224, 96, 255},
+                                MT_SOFT2D_BLEND_ALPHA);
   }
 
   const MtVec2 gmin =
       mt_camera2d_world_to_screen(&g->camera, g->goal_zone.bounds.min);
   const MtVec2 gmax =
       mt_camera2d_world_to_screen(&g->camera, g->goal_zone.bounds.max);
-  mt_soft2d_fill_rect(fb, gmin.x, gmin.y, gmax.x - gmin.x, gmax.y - gmin.y,
-                      (MtSoftColor){84, 232, 138, 220}, MT_SOFT_BLEND_ALPHA);
+  (void)mt_soft2d_fill_rect(
+      fb, gmin, (MtVec2){gmax.x - gmin.x, gmax.y - gmin.y},
+      (MtSoft2DColor){84, 232, 138, 220}, MT_SOFT2D_BLEND_ALPHA);
 
   const MtVec2 ppos = mt_camera2d_world_to_screen(&g->camera, g->player.center);
-  mt_soft2d_fill_rect(
-      fb, ppos.x - g->player.half_extents.x, ppos.y - g->player.half_extents.y,
-      g->player.half_extents.x * 2.0f, g->player.half_extents.y * 2.0f,
-      (MtSoftColor){255, 118, 88, 255}, MT_SOFT_BLEND_ALPHA);
+  (void)mt_soft2d_fill_rect(fb,
+                            (MtVec2){ppos.x - g->player.half_extents.x,
+                                     ppos.y - g->player.half_extents.y},
+                            (MtVec2){g->player.half_extents.x * 2.0f,
+                                     g->player.half_extents.y * 2.0f},
+                            (MtSoft2DColor){255, 118, 88, 255},
+                            MT_SOFT2D_BLEND_ALPHA);
 
   char hud[64];
   (void)snprintf(hud, sizeof(hud), "SKY JUMPER LV%u SCORE %u",
                  g->level_index + 1U, g->score);
-  mt_soft2d_draw_text(fb, (MtVec2){10.0f, 10.0f}, hud, 2,
-                      (MtSoftColor){245, 248, 255, 255});
+  (void)mt_soft2d_draw_text(fb, (MtVec2){10.0f, 10.0f}, 2,
+                            (MtSoft2DColor){245, 248, 255, 255}, hud);
 }

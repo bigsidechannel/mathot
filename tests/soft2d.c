@@ -145,9 +145,11 @@ static void test_invalid_arguments(void) {
   assert(mt_soft2d_fill_rect(fb, (MtVec2){0.0f, 0.0f}, (MtVec2){-1.0f, 4.0f},
                              white, MT_SOFT2D_BLEND_ALPHA) ==
          MT_ERROR_INVALID_ARGUMENT);
+  MtSoft2DBlend bad_blend = MT_SOFT2D_BLEND_ALPHA;
+  const int raw_bad_blend = 99;
+  memcpy(&bad_blend, &raw_bad_blend, sizeof(bad_blend));
   assert(mt_soft2d_fill_rect(fb, (MtVec2){0.0f, 0.0f}, (MtVec2){4.0f, 4.0f},
-                             white,
-                             (MtSoft2DBlend)99) == MT_ERROR_INVALID_ARGUMENT);
+                             white, bad_blend) == MT_ERROR_INVALID_ARGUMENT);
   assert(mt_soft2d_stroke_rect(fb, (MtVec2){INFINITY, 0.0f},
                                (MtVec2){4.0f, 4.0f},
                                white) == MT_ERROR_INVALID_ARGUMENT);

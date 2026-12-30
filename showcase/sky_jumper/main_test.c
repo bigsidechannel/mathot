@@ -23,23 +23,28 @@ int main(void) {
   if (!jumped_once || game.score < 100U) {
     fprintf(stderr, "sky_jumper: progression failed (score=%u, level=%u)\n",
             game.score, game.level_index);
+    sj_game_destroy(&game);
     return 1;
   }
 
-  MtSoft2D fb = {0};
-  if (mt_soft2d_init(&fb, 480U, 320U) != MT_SUCCESS) {
-    fprintf(stderr, "sky_jumper: soft2d init failed\n");
+  MtSoft2D *fb = NULL;
+  if (mt_soft2d_create(480U, 320U, &fb) != MT_SUCCESS) {
+    fprintf(stderr, "sky_jumper: soft2d create failed\n");
+    sj_game_destroy(&game);
     return 1;
   }
-  sj_game_render(&game, &fb);
+  sj_game_render(&game, fb);
 
+  const uint8_t *pixels = mt_soft2d_pixels(fb);
+  const uint32_t total = mt_soft2d_width(fb) * mt_soft2d_height(fb);
   uint32_t non_bg = 0U;
-  for (uint32_t i = 0; i < fb.width * fb.height; ++i) {
-    const uint8_t *px = &fb.pixels[(size_t)i * 4U];
+  for (uint32_t i = 0; i < total; ++i) {
+    const uint8_t *px = &pixels[(size_t)i * 4U];
     if (px[0] != 24U || px[1] != 34U || px[2] != 62U)
       non_bg++;
   }
-  mt_soft2d_free(&fb);
+  mt_soft2d_destroy(fb);
+  sj_game_destroy(&game);
 
   if (non_bg < 2000U) {
     fprintf(stderr, "sky_jumper: render check failed (non_bg=%u)\n", non_bg);

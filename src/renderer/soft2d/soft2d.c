@@ -23,7 +23,8 @@ static inline bool valid_blend(MtSoft2DBlend mode) {
          mode == MT_SOFT2D_BLEND_MULTIPLY;
 }
 
-static inline int clamp_coord_lo(float v, uint32_t limit) {
+static inline int clamp_coord_lo(const uint32_t *limit_ptr, float v) {
+  const uint32_t limit = *limit_ptr;
   if (v <= 0.0f)
     return 0;
   const float max_f = (float)limit;
@@ -32,7 +33,8 @@ static inline int clamp_coord_lo(float v, uint32_t limit) {
   return (int)floorf(v);
 }
 
-static inline int clamp_coord_hi(float v, uint32_t limit) {
+static inline int clamp_coord_hi(const uint32_t *limit_ptr, float v) {
+  const uint32_t limit = *limit_ptr;
   if (v <= 0.0f)
     return 0;
   const float max_f = (float)limit;
@@ -167,10 +169,10 @@ MtResult mt_soft2d_fill_rect(MtSoft2D *fb, MtVec2 pos, MtVec2 size,
       size.y < 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const int x0 = clamp_coord_lo(pos.x, fb->width);
-  const int y0 = clamp_coord_lo(pos.y, fb->height);
-  const int x1 = clamp_coord_hi(pos.x + size.x, fb->width);
-  const int y1 = clamp_coord_hi(pos.y + size.y, fb->height);
+  const int x0 = clamp_coord_lo(&fb->width, pos.x);
+  const int y0 = clamp_coord_lo(&fb->height, pos.y);
+  const int x1 = clamp_coord_hi(&fb->width, pos.x + size.x);
+  const int y1 = clamp_coord_hi(&fb->height, pos.y + size.y);
   for (int py = y0; py < y1; ++py) {
     uint8_t *row =
         fb->pixels + ((size_t)(uint32_t)py * fb->width + (uint32_t)x0) * 4U;
@@ -216,10 +218,10 @@ MtResult mt_soft2d_fill_circle(MtSoft2D *fb, MtVec2 center, float radius,
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const float r2 = radius * radius;
-  const int x0 = clamp_coord_lo(center.x - radius, fb->width);
-  const int y0 = clamp_coord_lo(center.y - radius, fb->height);
-  const int x1 = clamp_coord_hi(center.x + radius, fb->width);
-  const int y1 = clamp_coord_hi(center.y + radius, fb->height);
+  const int x0 = clamp_coord_lo(&fb->width, center.x - radius);
+  const int y0 = clamp_coord_lo(&fb->height, center.y - radius);
+  const int x1 = clamp_coord_hi(&fb->width, center.x + radius);
+  const int y1 = clamp_coord_hi(&fb->height, center.y + radius);
   for (int py = y0; py < y1; ++py) {
     const float dy = ((float)py + 0.5f) - center.y;
     for (int px = x0; px < x1; ++px) {
@@ -280,10 +282,10 @@ MtResult mt_soft2d_blit_rgba(MtSoft2D *fb, MtSoft2DBlit blit) {
       blit.dst_size.y <= 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const int x0 = clamp_coord_lo(blit.dst_pos.x, fb->width);
-  const int y0 = clamp_coord_lo(blit.dst_pos.y, fb->height);
-  const int x1 = clamp_coord_hi(blit.dst_pos.x + blit.dst_size.x, fb->width);
-  const int y1 = clamp_coord_hi(blit.dst_pos.y + blit.dst_size.y, fb->height);
+  const int x0 = clamp_coord_lo(&fb->width, blit.dst_pos.x);
+  const int y0 = clamp_coord_lo(&fb->height, blit.dst_pos.y);
+  const int x1 = clamp_coord_hi(&fb->width, blit.dst_pos.x + blit.dst_size.x);
+  const int y1 = clamp_coord_hi(&fb->height, blit.dst_pos.y + blit.dst_size.y);
   for (int py = y0; py < y1; ++py) {
     float v = (((float)py + 0.5f) - blit.dst_pos.y) / blit.dst_size.y;
     if (v < 0.0f)

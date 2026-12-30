@@ -64,17 +64,27 @@ void ns_game_init(NsGame *g, uint64_t seed) {
   g->camera.position = g->player_pos;
   g->camera.target = g->player_pos;
   mt_cooldown2d_init(&g->cooldowns);
-  mt_particles2_init(&g->particles);
+  (void)mt_particles2_create((MtParticleConfig){.capacity = 128U, .seed = seed},
+                             &g->particles);
   for (int i = 0; i < 6; ++i)
     spawn_enemy(g);
+}
+
+void ns_game_destroy(NsGame *g) {
+  if (!g)
+    return;
+  mt_particles2_destroy(g->particles);
+  g->particles = NULL;
 }
 
 void ns_game_step(NsGame *g, NsInput input, float dt_sec) {
   if (!g || g->player_hp <= 0 || dt_sec <= 0.0f)
     return;
 
+  const uint64_t step_ns = (uint64_t)(dt_sec * 1e9f);
   mt_cooldown2d_update(&g->cooldowns, dt_sec);
-  mt_particles2_update(&g->particles, dt_sec);
+  if (g->particles)
+    (void)mt_particles2_step(g->particles, NULL, step_ns);
 
   float mlen = hypotf(input.move.x, input.move.y);
   if (mlen > 1.0f) {
@@ -182,17 +192,19 @@ void ns_game_step(NsGame *g, NsInput input, float dt_sec) {
           g->kills++;
           g->score += 50U;
           g->wave = 1U + g->kills / 8U;
-          MtParticleBurst2 burst = {
-              .origin = g->enemies[ei].agent.position,
-              .min_velocity = {-90.0f, -90.0f},
-              .max_velocity = {90.0f, 90.0f},
-              .min_life = 0.15f,
-              .max_life = 0.35f,
-              .min_size = 2.0f,
-              .max_size = 4.0f,
-              .count = 8U,
-          };
-          (void)mt_particles2_emit(&g->particles, burst);
+          if (g->particles) {
+            const MtEmitter2 em = {
+                .origin = g->enemies[ei].agent.position,
+                .velocity_min = {-90.0f, -90.0f},
+                .velocity_max = {90.0f, 90.0f},
+                .acceleration = {0.0f, 0.0f},
+                .lifetime_min_ns = 150000000ULL,
+                .lifetime_max_ns = 350000000ULL,
+                .size = 3.0f,
+                .emit_interval_ns = 0ULL,
+            };
+            (void)mt_particles2_burst(g->particles, em, 8U, NULL);
+          }
         }
         break;
       }
@@ -206,32 +218,34 @@ void ns_game_step(NsGame *g, NsInput input, float dt_sec) {
 void ns_game_render(const NsGame *g, MtSoft2D *fb) {
   if (!g || !fb)
     return;
-  mt_soft2d_clear(fb, (MtSoftColor){14, 16, 28, 255});
+  (void)mt_soft2d_clear(fb, (MtSoft2DColor){14, 16, 28, 255});
 
   for (uint32_t i = 0; i < NS_MAX_ENEMIES; ++i) {
     if (!g->enemies[i].active)
       continue;
     const MtVec2 sp =
         mt_camera2d_world_to_screen(&g->camera, g->enemies[i].agent.position);
-    mt_soft2d_fill_circle(fb, sp, g->enemies[i].radius,
-                          (MtSoftColor){235, 76, 98, 255}, MT_SOFT_BLEND_ALPHA);
+    (void)mt_soft2d_fill_circle(fb, sp, g->enemies[i].radius,
+                                (MtSoft2DColor){235, 76, 98, 255},
+                                MT_SOFT2D_BLEND_ALPHA);
   }
   for (uint32_t b = 0; b < NS_MAX_BULLETS; ++b) {
     if (!g->bullets[b].active)
       continue;
     const MtVec2 sp =
         mt_camera2d_world_to_screen(&g->camera, g->bullets[b].pos);
-    mt_soft2d_fill_circle(fb, sp, 3.0f, (MtSoftColor){96, 238, 255, 255},
-                          MT_SOFT_BLEND_ADDITIVE);
+    (void)mt_soft2d_fill_circle(fb, sp, 3.0f,
+                                (MtSoft2DColor){96, 238, 255, 255},
+                                MT_SOFT2D_BLEND_ADDITIVE);
   }
 
   const MtVec2 p = mt_camera2d_world_to_screen(&g->camera, g->player_pos);
-  mt_soft2d_fill_circle(fb, p, 9.0f, (MtSoftColor){120, 255, 164, 255},
-                        MT_SOFT_BLEND_ALPHA);
+  (void)mt_soft2d_fill_circle(fb, p, 9.0f, (MtSoft2DColor){120, 255, 164, 255},
+                              MT_SOFT2D_BLEND_ALPHA);
 
   char hud[64];
   (void)snprintf(hud, sizeof(hud), "NOVA SWARM W%u K%u S%u", g->wave, g->kills,
                  g->score);
-  mt_soft2d_draw_text(fb, (MtVec2){10.0f, 10.0f}, hud, 2,
-                      (MtSoftColor){245, 248, 255, 255});
+  (void)mt_soft2d_draw_text(fb, (MtVec2){10.0f, 10.0f}, 2,
+                            (MtSoft2DColor){245, 248, 255, 255}, hud);
 }

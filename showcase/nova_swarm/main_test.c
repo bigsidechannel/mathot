@@ -35,23 +35,28 @@ int main(void) {
     fprintf(stderr,
             "nova_swarm: combat progression failed (kills=%u, score=%u)\n",
             game.kills, game.score);
+    ns_game_destroy(&game);
     return 1;
   }
 
-  MtSoft2D fb = {0};
-  if (mt_soft2d_init(&fb, 480U, 320U) != MT_SUCCESS) {
-    fprintf(stderr, "nova_swarm: soft2d init failed\n");
+  MtSoft2D *fb = NULL;
+  if (mt_soft2d_create(480U, 320U, &fb) != MT_SUCCESS) {
+    fprintf(stderr, "nova_swarm: soft2d create failed\n");
+    ns_game_destroy(&game);
     return 1;
   }
-  ns_game_render(&game, &fb);
+  ns_game_render(&game, fb);
 
+  const uint8_t *pixels = mt_soft2d_pixels(fb);
+  const uint32_t total = mt_soft2d_width(fb) * mt_soft2d_height(fb);
   uint32_t non_bg = 0U;
-  for (uint32_t i = 0; i < fb.width * fb.height; ++i) {
-    const uint8_t *px = &fb.pixels[(size_t)i * 4U];
+  for (uint32_t i = 0; i < total; ++i) {
+    const uint8_t *px = &pixels[(size_t)i * 4U];
     if (px[0] != 14U || px[1] != 16U || px[2] != 28U)
       non_bg++;
   }
-  mt_soft2d_free(&fb);
+  mt_soft2d_destroy(fb);
+  ns_game_destroy(&game);
 
   if (non_bg < 1000U) {
     fprintf(stderr, "nova_swarm: render check failed (non_bg=%u)\n", non_bg);

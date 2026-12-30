@@ -41,10 +41,11 @@ typedef struct {
   MtCamera2D camera;
   MtFade2D fade;
   MtCooldownBank2D cooldowns;
-  MtParticleSystem2 particles;
+  MtParticlePool2 *particles;
 } SjGame;
 
 void sj_game_init(SjGame *g, uint32_t level_index);
+void sj_game_destroy(SjGame *g);
 void sj_game_step(SjGame *g, SjInput input, float dt_sec);
 void sj_game_render(const SjGame *g, MtSoft2D *fb);
 
