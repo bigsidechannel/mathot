@@ -103,7 +103,7 @@ id	alan	durum	tarih	kaynak	kabul
 12.05	Üretim editörü	done	2026-12-21	#122	Panel konumlarını yeniden açılışta koru
 12.06	Üretim editörü	done	2026-12-27	#154	Küçük ekranda puan etiketini göster
 12.07	Üretim editörü	done	2026-12-26	#144	Tam ekranda sahne başlığını koru
-12.08	Üretim editörü	unknown	-	plan	Hata konumundan düzenlemeye klavyeyle dön
+12.08	Üretim editörü	done	2026-12-30	D8.34	Hata konumundan düzenlemeye klavyeyle dön
 12.09	Üretim editörü	human	-	#96	İlk kullanıcı kendi görseli ve sesiyle iki sahne kursun
 12.10	Üretim editörü	human	-	#96	İlk kullanıcının takıldığı ilk adımı kaydet
 13.01	Dağıtım ve kalite	done	2026-12-28	D6.1	İki oyun türünde paket kanıtı üret
@@ -113,6 +113,6 @@ id	alan	durum	tarih	kaynak	kabul
 13.05	Dağıtım ve kalite	done	2026-12-21	#113	Türkçe ve boşluklu dizinde paket oluştur
 13.06	Dağıtım ve kalite	done	2026-12-21	#110	İki sahneli oyunu bağımsız paketle
 13.07	Dağıtım ve kalite	done	2026-12-20	#85	Linux arşivinde oynatıcıyı denetle
-13.08	Dağıtım ve kalite	unknown	-	plan	Lisans listesini paket içeriğiyle karşılaştır
+13.08	Dağıtım ve kalite	done	2026-12-30	D8.35	Lisans listesini paket içeriğiyle karşılaştır
 13.09	Dağıtım ve kalite	human	-	#96	Fiziksel Windows GPU üzerinde çizimi doğrula
 13.10	Dağıtım ve kalite	human	-	#96	İlk kullanıcı paketi başka bilgisayarda çalıştırsın

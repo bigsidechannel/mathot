@@ -22,7 +22,7 @@
 
 ## Sıradaki iş
 
-[#96 gerçek dış kullanıcı ve 2.0.0 doğrulaması](https://github.com/bigsidechannel/mathot/issues/96) — WebAssembly (Itch.io), macOS CI ve `showcase/` vitrin oyunu tamamlanıyor; canlı akış [dalga kuyruğunda](DALGA_KUYRUGU.md) izlenir.
+[#96 gerçek dış kullanıcı ve 2.0.0 doğrulaması](https://github.com/bigsidechannel/mathot/issues/96) — WebAssembly (Itch.io), macOS CI ve `showcase/` vitrin oyunu `1356303` üzerinde CI yeşil; [D8.34 (`12.08`) ve D8.35 (`13.08`)](DALGA_KUYRUGU.md) `692eb39` Colab Linux Xvfb llvmpipe (`build-debug` 77/77, SDK/Linux-Apps lisans eşliği, `build-gpu` 3/3, `build-gpu-asan` 3/3) ile doğrulandı ve [hedef haritasında](atlas/README.md) **110/117** (%94,0 — tüm otomatik ölçütler tamamlandı) işaretlendi. Canlı akış [dalga kuyruğunda](DALGA_KUYRUGU.md) izlenir.
 
 ## Kullanıcıda Bekleyenler (`BLOCKED_HUMAN`)
 

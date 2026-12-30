@@ -56,13 +56,17 @@ def main():
         copy[index][column] = value
         return copy
 
+    def with_plan(index, state, stamp):
+        copy = [list(r) for r in rows]
+        copy[index] = [*copy[index][:2], state, stamp, "plan", copy[index][5]]
+        return copy
+
     human = next(i for i, r in enumerate(rows) if r[4] == "#96")
-    todo = next(i for i, r in enumerate(rows) if r[2] != "done" and r[4] == "plan")
     finished = next(i for i, r in enumerate(rows) if r[2] == "done")
     bad = [
         [r if i != human else [*r[:2], "done", "2026-12-29", *r[4:]] for i, r in enumerate(rows)],
-        mutate(todo, 2, "done"),
-        mutate(todo, 3, "2026-12-29"),
+        with_plan(human, "done", "2026-12-29"),
+        with_plan(human, "unknown", "2026-12-29"),
         mutate(finished, 3, "2026-13-40"),
         mutate(finished, 2, "bitti"),
         mutate(finished, 5, " "),
