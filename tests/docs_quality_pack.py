@@ -341,7 +341,7 @@ def build_synthetic_repo(root: Path, *, with_git: bool = False) -> None:
     )
     (root / "README.md").write_text(
         "# Örnek\n\nBakınız [Durum](docs/DURUM.md) ve [Başlık](docs/REHBER.md#gerçek-başlık).\n"
-        "Eski çapa [Uyum](docs/REHBER.md#uyum) ve iş [#96](https://github.com/bigsidechannel/mathot/issues/96).\n",
+        "Eski çapa [Uyum](docs/REHBER.md#uyum) ve iş [#96](https://github.com/melihbaha/mathot/issues/96).\n",
         encoding="utf-8",
     )
     (root / "AGENTS.md").write_text("# Çalışma kuralları\n\nYerel kurallar burada.\n", encoding="utf-8")
@@ -352,7 +352,7 @@ def build_synthetic_repo(root: Path, *, with_git: bool = False) -> None:
     )
     (root / "docs" / "DURUM.md").write_text(
         "# Durum\n\n## Sıradaki iş\n"
-        "[#96 İlk kullanıcı](https://github.com/bigsidechannel/mathot/issues/96)\n",
+        "[#96 İlk kullanıcı](https://github.com/melihbaha/mathot/issues/96)\n",
         encoding="utf-8",
     )
     (root / "docs" / "ui" / "align-zorder-1360x824.png").write_bytes(VALID_PNG_1360)
@@ -480,7 +480,7 @@ def test_belge_kontrol(tmp: Path) -> None:
     mutate("utf8_md", lambda r: (r / "docs/REHBER.md").write_bytes(b"# \xff\xfe"), "UTF-8")
     mutate(
         "issue_mismatch",
-        lambda r: (r / "README.md").write_text("[#10](https://github.com/bigsidechannel/mathot/issues/11)\n", encoding="utf-8"),
+        lambda r: (r / "README.md").write_text("[#10](https://github.com/melihbaha/mathot/issues/11)\n", encoding="utf-8"),
         "#10 bağlantısı #11",
     )
     for tag, body in [

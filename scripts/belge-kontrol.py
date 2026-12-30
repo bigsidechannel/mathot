@@ -178,7 +178,7 @@ def _extract_markdown_anchors(md_text: str) -> set[str]:
 
 def _fetch_issue(gh_bin: str, number: str) -> dict:
     output = subprocess.check_output(
-        [gh_bin, "api", f"repos/bigsidechannel/mathot/issues/{number}"],
+        [gh_bin, "api", f"repos/melihbaha/mathot/issues/{number}"],
         timeout=30,
         stderr=subprocess.PIPE,
     )
@@ -335,7 +335,7 @@ def _validate_docs(root_resolved: Path, tag: str | None, canli: bool) -> tuple[s
         text = content or ""
         text_cache[page.resolve()] = text
         for label, number in re.findall(
-            r"\[#(\d+)\b[^\]\n]*\]\(https://github\.com/bigsidechannel/mathot/issues/(\d+)\)",
+            r"\[#(\d+)\b[^\]\n]*\]\(https://github\.com/melihbaha/mathot/issues/(\d+)\)",
             text,
         ):
             if label != number:
@@ -404,7 +404,7 @@ def _validate_docs(root_resolved: Path, tag: str | None, canli: bool) -> tuple[s
         sections = re.findall(r"^## Sıradaki iş\n(.*?)(?=^## |\Z)", status_text or "", re.M | re.S)
         first = sections[0].strip().split("\n")[0] if len(sections) == 1 and sections[0].strip() else ""
         task = re.match(
-            r"\[#(\d+)\b[^\]]*\]\(https://github\.com/bigsidechannel/mathot/issues/\1\)",
+            r"\[#(\d+)\b[^\]]*\]\(https://github\.com/melihbaha/mathot/issues/\1\)",
             first,
         )
         waiting_ok = first.startswith("Beklemede — ") and len(first.removeprefix("Beklemede — ").strip()) > 0

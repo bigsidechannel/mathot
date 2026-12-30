@@ -15,10 +15,10 @@ Bu işlem Windows donanım sınamasını karşılamaz.
 
 ## Çalıştırma
 
-1. [Sürümler](https://github.com/bigsidechannel/mathot/releases)
+1. [Sürümler](https://github.com/melihbaha/mathot/releases)
    sayfasından `mathot-<sürüm>-Windows-GPU.zip` dosyasını al ve
    SHA-256 özetini `SHA256SUMS` ile karşılaştır. Geliştirme sürümü için
-   [GitHub Actions](https://github.com/bigsidechannel/mathot/actions/workflows/windows-gpu.yml)
+   [GitHub Actions](https://github.com/melihbaha/mathot/actions/workflows/windows-gpu.yml)
    içinde sınanacak commit'in başarılı çalışmasından
    `mathot-windows-gpu.zip` dosyasını indir. Arşivi yazılabilir yeni bir
    klasöre çıkar. `COMMIT` dosyasını ve sürümü kontrol et.
@@ -29,7 +29,7 @@ Bu işlem Windows donanım sınamasını karşılamaz.
 4. `gpu-result.txt` içinde Windows sürümü, kaynak commit'i, derleyici,
    Vulkan aygıtı, sürücü ve 15 sonuç yer almalı. Başarıda 15/15 ve
    `CTest exit code 0` beklenir. Sonucu hangi sistemde çalıştırdığınla
-   birlikte [#27](https://github.com/bigsidechannel/mathot/issues/27)
+   birlikte [#27](https://github.com/melihbaha/mathot/issues/27)
    kaydına ekle veya proje sorumlusuna ilet.
 
 Ayrıntılar aynı dizindeki `gpu-details.txt` dosyasındadır. Yerel klasör

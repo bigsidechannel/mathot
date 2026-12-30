@@ -92,7 +92,7 @@ if [[ ! "$sha" =~ ^[0-9a-f]{40}$ || "$sha" == "$null_sha" ]]; then
     exit 1
 fi
 
-if ! remote=$(git ls-remote --exit-code https://github.com/bigsidechannel/mathot.git refs/heads/main); then
+if ! remote=$(git ls-remote --exit-code https://github.com/melihbaha/mathot.git refs/heads/main); then
     echo "Hata: Uzak main kaydı doğrulanamadı." >&2
     exit 1
 fi

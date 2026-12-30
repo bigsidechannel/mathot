@@ -67,7 +67,7 @@ uyumluluğu korumak için masaüstü editörü karo/çarpışma (`.tiles`,
 isteğe bağlı yan dosyalar olarak atomik kaydeder. Yan dosyası olmayan
 eski projeler veri kaybetmeden açılır; desteklenmeyen yan dosya sürümü
 reddedilip açık çalışma korunur.
-[Bağımsız oyun dağıtımı](https://github.com/bigsidechannel/mathot/issues/54) açıktır.
+[Bağımsız oyun dağıtımı](https://github.com/melihbaha/mathot/issues/54) açıktır.
 
 ## Masaüstü
 

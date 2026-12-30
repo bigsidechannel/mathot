@@ -39,12 +39,12 @@ Değişiklik 1.44.0 adayında birikir. Genel yapı düzeni ve dosya biçimi ayn�
 2D oyuna giden akışı önceliklendiren profesyonel bir 2D oyun üretim
 ortamıdır; yeni 3B editör yatırımı güncel ürün yol haritasından
 çıkarılmıştır, mevcut 1.x C23 API ve mevcut 3B modülleri korunur.
-[#38](https://github.com/bigsidechannel/mathot/issues/38) kapsamında
+[#38](https://github.com/melihbaha/mathot/issues/38) kapsamında
 [editör çekirdeği](../src/editor/README.md) grafik kapalıyken çalışır.
 [Masaüstü uygulaması](../apps/studio/README.md) SDL3 olaylarını alır
 ve Vulkan ile çizer. Düzenlenen veriyi oynatma kopyasından ayırır.
 [Sahne biçimi ve kararlar](ROADMAP.md) bu sınırların parçasıdır.
-[#51](https://github.com/bigsidechannel/mathot/issues/51) kapsamında
+[#51](https://github.com/melihbaha/mathot/issues/51) kapsamında
 20 Aralık 2026 tarihinde kullanıcı onayıyla kodsuz etkileşimler için
 **Olay ve Eylem Listesi (`mathot-rules-v1`)** seçildi; düğüm grafiği
 yüksek arayüz/hata ayıklama maliyeti nedeniyle ertelendi. Mevcut 1.x C23
@@ -167,7 +167,7 @@ döngüleri (`A -> B -> A`) `Tanı` sekmesinde kaynak kimliğiyle bildirilir.
 ## 2D sprite animasyon nesne ve kare kaynağı modeli · #145
 
 26 Aralık 2026 tarihinde kullanıcı onayıyla
-[#145](https://github.com/bigsidechannel/mathot/issues/145) için
+[#145](https://github.com/melihbaha/mathot/issues/145) için
 **Seçenek 3** (iki kare kaynağı türünü tanımlayan ortak nesne/klip modeli
 ve aşamalı uygulama) seçildi:
 
@@ -185,7 +185,7 @@ ve aşamalı uygulama) seçildi:
   davranışını ve verisini korur; yeni biçim veya çalışma zamanı
   beklenen eşliği sağlayamazsa proje ve okuyucu mevcut v1 akışına geri
   dönebilir.
-- **Faz ayrımı:** Faz 1 ([#146](https://github.com/bigsidechannel/mathot/issues/146))
+- **Faz ayrımı:** Faz 1 ([#146](https://github.com/melihbaha/mathot/issues/146))
   ortak model ve PNG kare kaynaklarıyla nesneye bağlı animasyonu
   uyguladı: `STUDIO_ANIM_CLIPS_MAX=16` klip ×
   `STUDIO_ANIM_CLIP_MAX_FRAMES=16` kare, tür etiketli
@@ -199,7 +199,7 @@ ve aşamalı uygulama) seçildi:
   yolu korunur ([sim.c](../src/game_runtime/sim.c)). Yalnız göreli PNG
   yolları kabul edilir; bozuk v2 dosyaları hedef yapıyı değiştirmeden
   reddedilir ve kayıt `studio_save_bundle` ile atomiktir.
-  Faz 2 ([#147](https://github.com/bigsidechannel/mathot/issues/147))
+  Faz 2 ([#147](https://github.com/melihbaha/mathot/issues/147))
   [atlas.c](../src/game_runtime/atlas.c) ile `mathot-atlas-v1` JSON
   doğrulamasını (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`,
   ızgara üst verisi `cell_w`/`cell_h`/`margin`/`spacing` ve kararlı
@@ -213,20 +213,20 @@ ve aşamalı uygulama) seçildi:
 ## 2D editör merkezi tasarım sistemi ve kabuk yapısı · #148 / #149 / #150
 
 27 Aralık 2026 kullanıcı onayıyla
-[#148](https://github.com/bigsidechannel/mathot/issues/148) Adım 1
+[#148](https://github.com/melihbaha/mathot/issues/148) Adım 1
 (`a1cf303`, CI `52020243940` `8/8`) kapsamında 2D editörün tüm arayüz
 renk, boşluk, köşe yarıçapı, ikon ve durum tokenları
 [theme.h](../apps/studio/theme.h) ve
 [theme.c](../src/game_runtime/theme.c) içinde tek bir merkezi `StudioTheme`
 C23 yapısında toplandı; kurallar ve terim sözlüğü
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md) dosyasında belgelendi.
-[#149](https://github.com/bigsidechannel/mathot/issues/149) Adım 2
+[#149](https://github.com/melihbaha/mathot/issues/149) Adım 2
 (`33c1e70`, CI `52023362263` `8/8`) kapsamında `studio_apply_layout`
 ([sim.c](../src/game_runtime/sim.c)) ikinci `40 px` viewport üst şeridini
 kaldırarak viewport'u doğrudan tek `Toolbar` altından başlatır;
 `viewport_pick` ([editor.c](../apps/studio/editor.c)) tuval seçimini etkin
 `s->layout.viewport` üzerinden `mt_editor_scene_pick` ile yapar.
-[#150](https://github.com/bigsidechannel/mathot/issues/150) Adım 3
+[#150](https://github.com/melihbaha/mathot/issues/150) Adım 3
 kapsamında alt panel gerçek iki sekmeye (`Content Drawer` | `Console`)
 ayrıldı; [library.c](../src/game_runtime/library.c) içindeki
 `studio_refresh_folders` / `studio_asset_in_folder` ile gerçek proje ve

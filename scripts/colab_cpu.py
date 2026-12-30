@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-REPO = "https://github.com/bigsidechannel/mathot.git"
+REPO = "https://github.com/melihbaha/mathot.git"
 NULL_SHA = "0" * 40
 HTTPS_URL_RE = re.compile(r"^https://[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+$")
 BLOCKED_POSIX_ROOTS = (Path("/dev"), Path("/proc"), Path("/sys"))

@@ -2,7 +2,7 @@
 
 ## SDL 3.4.22
 
-[#4](https://github.com/bigsidechannel/mathot/issues/4) için
+[#4](https://github.com/melihbaha/mathot/issues/4) için
 [resmî sürümün](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22)
 kaynak arşivini seçtik. Linux'ta kurulu geliştirme paketi de aynı sürümde.
 Platform modülü SDL3'ü pencere ve olay yönetimi için özel

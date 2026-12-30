@@ -194,19 +194,19 @@ Linux sürücülerine aittir. Fiziksel Windows denemesi #27 ile ayrı kaydedildi
 
 ### Windows Server 2022 · Yazılım sürücüsü
 
-[356b35d için paket ve Windows denemesi](https://github.com/bigsidechannel/mathot/actions/runs/50586081055)
+[356b35d için paket ve Windows denemesi](https://github.com/melihbaha/mathot/actions/runs/50586081055)
 iki işi de geçti. Windows 10.0.20348.6019 x64, Clang 23.1.8 Release,
 SDL 3.4.22, Vulkan 1.4.363, Mesa 26.3.2 llvmpipe (LLVM 23.1.7).
 Normal aygıt testi bir kare sundu. Pakette 12/12 işlev testi geçti,
 yalnız `renderer.device --hardware` CPU'yu reddetti. Bu nedenle CTest
 çıkış kodu 8 oldu. Aynı ZIP indirildikten sonra SHA-256 özeti, commit
-ve Wine sonuçları tekrar doğrulandı. [Ana CI](https://github.com/bigsidechannel/mathot/actions/runs/50586068484)
+ve Wine sonuçları tekrar doğrulandı. [Ana CI](https://github.com/melihbaha/mathot/actions/runs/50586068484)
 8/8 geçti.
 
 ## #27 · Fiziksel Windows GPU sonucu
 
-20 Aralık 2026 tarihinde [1.0.0 Windows x64 Release paketinin](https://github.com/bigsidechannel/mathot/releases/tag/v1.0.0)
-[donanım denemesi](https://github.com/bigsidechannel/mathot/issues/27)
+20 Aralık 2026 tarihinde [1.0.0 Windows x64 Release paketinin](https://github.com/melihbaha/mathot/releases/tag/v1.0.0)
+[donanım denemesi](https://github.com/melihbaha/mathot/issues/27)
 doğrulandı. Testi yapan kullanıcı paketi fiziksel Windows masaüstünde
 temiz bir klasöre çıkarıp çalıştırdığını teyit etti.
 

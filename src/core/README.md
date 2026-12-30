@@ -51,7 +51,7 @@ seviyeyi ve tekrarlanan bağımsız hataları sınar. Çalıştırmak için
 Linux GCC ve Windows Clang ile Debug ve Release derlemelerinde core.version,
 core.log, example.version ve example.log testleri geçti. Linux'ta ASan
 ve UBSan ayrı çalıştırıldı. [Profil komutları](../../docs/KALITE.md)
-ve [CI sonuçları](https://github.com/bigsidechannel/mathot/actions/workflows/check.yml)
+ve [CI sonuçları](https://github.com/melihbaha/mathot/actions/workflows/check.yml)
 üzerinden aynı testler izlenebilir.
 
 ## Kurulu kütüphane

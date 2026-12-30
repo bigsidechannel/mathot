@@ -305,22 +305,22 @@
   post-process (`MtPostProcess2`: vignette/sunset/night/sepia/noir/bloom/CRT)
   ve özel SPIR-V yükleme (`mt_renderer_post_shader`) eklendi.
   `tests/render_target.c` ve [dalga kuyruğu](docs/DALGA_KUYRUGU.md) eklendi.
-- [#166](https://github.com/bigsidechannel/mathot/issues/166) `Rules` sekmesine
+- [#166](https://github.com/melihbaha/mathot/issues/166) `Rules` sekmesine
   temasta hedef nesneyi çalışma anında kaldıran `+ Collect` (`SR_ACT_COLLECT`)
   eylemi eklendi. Toplama adım sonunda uygulanır, katı çarpışmayı kapatır ve
   `restart` / `Stop` ile temiz geri yüklenir.
-- [#165](https://github.com/bigsidechannel/mathot/issues/165) Oyun paketi
+- [#165](https://github.com/melihbaha/mathot/issues/165) Oyun paketi
   editörün `.autosave` kurtarma kopyasını artık içermez. Editörün dışa aktarma
   yolu ve `scripts/oyun-paketle.py` aynı kuralı uygular.
-- [#164](https://github.com/bigsidechannel/mathot/issues/164) `File > Delete
+- [#164](https://github.com/melihbaha/mathot/issues/164) `File > Delete
   Scene` başka bir sahnenin geçiş kuralının hedefi olan sahneyi silmez. Bozuk
   veya fazla uzun kural dosyası artık sessizce kısmen yüklenmez.
-- [#163](https://github.com/bigsidechannel/mathot/issues/163) Kalan sahne
+- [#163](https://github.com/melihbaha/mathot/issues/163) Kalan sahne
   açılamadığında veya başlangıç kaydı yazılamadığında etkin sahnenin
   dosyalarını kaybetmesine yol açan silme hatası giderildi.
-- [#162](https://github.com/bigsidechannel/mathot/issues/162) Windows GPU
+- [#162](https://github.com/melihbaha/mathot/issues/162) Windows GPU
   paketi boyutlandırma ve sunum testlerini ayrı çalıştırır.
-- [#161](https://github.com/bigsidechannel/mathot/issues/161) Proje sahnesi
+- [#161](https://github.com/melihbaha/mathot/issues/161) Proje sahnesi
   yeniden açıldığında kaydedilen tekli veya çoklu seçim geri gelir.
   [Seçim dosyası](docs/kararlar/002-secim.md) oyun paketine girmez.
 
@@ -388,7 +388,7 @@
 
 `#154` (`ccaff60`, CI `52087807994` `8/8`) ve `#156` (`097fc4b`,
 CI `52085492457` `8/8`) kapatıldı, yayın onayı verildi. Bu sürümün
-CI, paket ve doğrulama bilgileri [GitHub Release](https://github.com/bigsidechannel/mathot/releases/tag/v1.43.0)
+CI, paket ve doğrulama bilgileri [GitHub Release](https://github.com/melihbaha/mathot/releases/tag/v1.43.0)
 kaydında yer alır.
 
 **Sürüm gerekçesi:** `#138`, `#141–#144` ve `#146–#155` birikiminde
@@ -1196,7 +1196,7 @@ Grafik kullanımı için kaynak derlemesi gerekir.
 
 - #22 Çizicinin seçtiği Vulkan aygıtını ve sürücüyü raporlayan test,
   [Windows x64 test paketi](docs/WINDOWS_GPU.md) ve donanım koşulu eklendi.
-  [Windows fiziksel GPU testi #27](https://github.com/bigsidechannel/mathot/issues/27)
+  [Windows fiziksel GPU testi #27](https://github.com/melihbaha/mathot/issues/27)
   ayrı izleniyor.
 
 - #23 AMD RADV 26.2.8 X11/Wayland sunum zinciri tanısı bağımsız `vkcube`,

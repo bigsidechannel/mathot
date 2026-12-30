@@ -4,7 +4,7 @@
 
 ## 30 Aralık 2026 · Fiziksel GPU kabulü
 
-`13.09` geçti. [Windows x64 paketinin](https://github.com/bigsidechannel/mathot/actions/runs/52796189768)
+`13.09` geçti. [Windows x64 paketinin](https://github.com/melihbaha/mathot/actions/runs/52796189768)
 `083c850a8120ebfa245958b62ed616c9bf0bb6c7` sürümü, Windows 10.0.26300.10251
 üzerinde tümleşik Intel Graphics ile çalıştı. Vulkan 1.4.323, Intel 101.7092,
 Clang 23.1.8 UCRT. İki rapordaki 15 test adı, süreleri ve sonuçları eşleşti.

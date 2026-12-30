@@ -2,7 +2,7 @@
 
 ## Hazır arşiv
 
-[Sürüm sayfasından](https://github.com/bigsidechannel/mathot/releases/tag/v1.36.0)
+[Sürüm sayfasından](https://github.com/melihbaha/mathot/releases/tag/v1.36.0)
 hedef sistemin arşivini al. Linux x86-64 için GCC ile üretilen tar.gz,
 Windows x64 için Clang ile üretilen zip kullanılır. İki Release paketi de
 çekirdek, matematik, girdi, menü, dosya, sahne, görsel ve ses içerir.
@@ -23,7 +23,7 @@ Yeni bir dizinde etiketin işaret ettiği commit'i kaydet. Özel depoya
 okuma yetkisi gerekir. Linux için aşağıdaki adımları uygula.
 
 ```sh
-git clone --branch v1.36.0 --depth 1 https://github.com/bigsidechannel/mathot.git
+git clone --branch v1.36.0 --depth 1 https://github.com/melihbaha/mathot.git
 cd mathot
 git rev-parse HEAD
 cmake --preset release -DCMAKE_C_COMPILER=gcc -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON
@@ -72,7 +72,7 @@ Bu adımlar bağımsız örnek içindir. Yörünge Lab v0.5.0 ile [alt modül ge
 
 Asenkron yükleme kullanan UNIX paketlerinde `MATHOT_FILES=ON` ile
 `Threads::Threads` gerekir. Paket bunu ses kapalıyken de bulur.
-Uygulama `mathot::mathot` hedefine bağlanır. [#28](https://github.com/bigsidechannel/mathot/issues/28)
+Uygulama `mathot::mathot` hedefine bağlanır. [#28](https://github.com/melihbaha/mathot/issues/28)
 regresyonunu güncel kaynakta sınamak için ayrı bir dizin kullan.
 
 ```sh
@@ -96,8 +96,8 @@ NVIDIA, llvmpipe ve Windows donanım sınırını kapsar.
 
 ## 0.5.0 doğrulama sonuçları
 
-[Etiket](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
-`0db8e70` commit'ini gösterir. [CI](https://github.com/bigsidechannel/mathot/actions/runs/50545291433)
+[Etiket](https://github.com/melihbaha/mathot/releases/tag/v0.5.0)
+`0db8e70` commit'ini gösterir. [CI](https://github.com/melihbaha/mathot/actions/runs/50545291433)
 20 Aralık 2026'da sekiz kontrolü tamamladı.
 
 | Platform | Debug | Release | Arşivden C23 tüketicisi |

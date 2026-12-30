@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "docs/atlas"
-REPO = "https://github.com/bigsidechannel/mathot"
+REPO = "https://github.com/melihbaha/mathot"
 STATES = {
     "done": ("Tamamlandı", "#42d392"),
     "ready": ("Test bekliyor", "#60b7ff"),

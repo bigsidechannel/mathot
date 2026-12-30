@@ -20,7 +20,7 @@ Derin ağaç deneyi ayrı bir doğruluk testidir. 10.000 düğümde sıra,
 Kare testinde editör ve player durum özeti `0e4f1bc69e970917` oldu.
 [Kabul yöntemi](KABUL_KRITERLERI.md)
 
-Bu belge, [#36](https://github.com/bigsidechannel/mathot/issues/36)
+Bu belge, [#36](https://github.com/melihbaha/mathot/issues/36)
 kapsamında tekrarlanabilir karma 2D oyun iş yüküyle yapılan CPU ve bellek
 ölçümlerini kaydeder. Ölçüm programı [tests/benchmark.c](../tests/benchmark.c)
 içindedir ve `ctest --test-dir build-release -R perf.benchmark -V` ile
@@ -59,7 +59,7 @@ belgelerinde ayrı tutulur.
 
 ## Editör performans ölçümleri (#56)
 
-[#56](https://github.com/bigsidechannel/mathot/issues/56) kapsamında
+[#56](https://github.com/melihbaha/mathot/issues/56) kapsamında
 [perf_test.c](../tests/studio/perf_test.c) ve
 [studyo-performans.py](../scripts/studyo-performans.py) ile küçük (`8`
 nesne) ve büyük (`256` nesne) sahnelerde proje açılış, 100 seçim
@@ -97,7 +97,7 @@ llvmpipe) üzerinde doğrulandı; fiziksel Windows GPU ayrıca sınanmadı.
 
 ## Çok nesneli ve çok animasyonlu 2D sahne kare maliyeti (#155)
 
-[#155](https://github.com/bigsidechannel/mathot/issues/155) kapsamında
+[#155](https://github.com/melihbaha/mathot/issues/155) kapsamında
 editör (`mathot-editor`) ve bağımsız oyuncuda (`mathot-player`) aynı
 test-only çok nesneli/çok animasyonlu 2D sahne için kare başına dinamik
 bellek tahsisi (`malloc`/`calloc`/`realloc`/`free`), draw çağrısı sayısı,

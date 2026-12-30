@@ -1,6 +1,6 @@
 # 002 · Proje sahnesinde son kaydedilen seçim
 
-28 Aralık 2026 · [#161](https://github.com/bigsidechannel/mathot/issues/161)
+28 Aralık 2026 · [#161](https://github.com/melihbaha/mathot/issues/161)
 
 Editör, her proje sahnesinin yanına `<sahne>.mtscene.selection` yazar.
 Birincil seçim ve grup üyeleri kalıcı nesne kimlikleridir. Çizim sırası
@@ -37,4 +37,4 @@ proje dışına taşınabilir. [Yeni süreç deneyi](../../scripts/studyo-zorder
 seçimi, hata yollarını ve oyuncudaki çizim sırasını denetler.
 
 Kurtarma kopyası `<sahne>.mtscene.autosave` da yalnız editöre aittir. Oyun
-paketine girmez ([#165](https://github.com/bigsidechannel/mathot/issues/165)).
+paketine girmez ([#165](https://github.com/melihbaha/mathot/issues/165)).

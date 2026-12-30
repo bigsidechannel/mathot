@@ -70,7 +70,7 @@
 | Hangi kararları aldık? | [Tasarım ve modüller](ROADMAP.md) |
 | Arayüzleri nasıl belgeleyeceğiz? | [Geliştirme kuralları](GELISTIRME.md) |
 | Son sürüm ne içeriyor? | [Değişiklik günlüğü](../CHANGELOG.md) ve [sürüm kuralları](SURUMLER.md) |
-| Hangi hata nasıl önlenir? | [Dersler](DERSLER.md) ve [motor kayıtları](https://github.com/bigsidechannel/mathot/issues) |
+| Hangi hata nasıl önlenir? | [Dersler](DERSLER.md) ve [motor kayıtları](https://github.com/melihbaha/mathot/issues) |
 | GitHub'a aktarılmamış kayıt var mı? | [Bekleyenler](BEKLEYEN.md) |
 
 Bu sayfadan yeni modül belgelerine bağlantı ver. Bir kuralı tek yerde tut.

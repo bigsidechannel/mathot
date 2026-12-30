@@ -2,11 +2,11 @@
 
 [Görsel örnekler ve inceleme yöntemi](UI_REFERANSLARI.md) · [Kabul listesi](KABUL_KRITERLERI.md)
 
-[#148](https://github.com/bigsidechannel/mathot/issues/148) (Adım 1, `a1cf303`,
+[#148](https://github.com/melihbaha/mathot/issues/148) (Adım 1, `a1cf303`,
 CI `52020243940` `8/8`),
-[#149](https://github.com/bigsidechannel/mathot/issues/149) (Adım 2, `33c1e70`,
+[#149](https://github.com/melihbaha/mathot/issues/149) (Adım 2, `33c1e70`,
 CI `52023362263` `8/8`) ve
-[#150](https://github.com/bigsidechannel/mathot/issues/150) (Adım 3, `2c97667`,
+[#150](https://github.com/melihbaha/mathot/issues/150) (Adım 3, `2c97667`,
 CI `52025466484` `8/8`) kapsamında
 mathot 2D editörünün bütün arayüz renkleri, boşluk ölçekleri, köşe
 yarıçapları, çizgi ikon boyutları, tek araç çubuğu yerleşimi, yüzer viewport
@@ -100,7 +100,7 @@ uzayına çevrilir.
 - `1360 × 824` pencerede tuval `850 × 726 px`, `960 × 660` pencerede
   `519 × 562 px` olur. Varsayılan `172 px` çekmece açıldığında yükseklikler
   sırasıyla `584` ve `420 px` olur. Özel panel ölçüleri korunur.
-- [#154](https://github.com/bigsidechannel/mathot/issues/154)
+- [#154](https://github.com/melihbaha/mathot/issues/154)
   ile `Rules` satır sütunları `th->space_xs` (`4 px`) aralığı, `50 px`
   tetikleyici (`Input`/`Collide`/`Timer`/`Invalid`), `68 px` eylem
   (`Move`/`Audio`/`Scene`/`+10 Score`/`Invalid`) ve `row_r.x + 152 px`

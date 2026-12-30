@@ -153,5 +153,5 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 Otomatik testlerle kapatılamayan, gerçek insan katılımcı veya fiziksel
 donanım gerektiren maddeler aşağıda ayrı izlenir:
 
-- **[#96](https://github.com/bigsidechannel/mathot/issues/96) İlk kullanıcıyla iki sahneli oyun akışını ölç:** Temiz kurulumdan başlayarak gerçek dış katılımcıyla iki sahne oluşturma, kaydetme, yeniden açma ve taşınan paketi çalıştırma gözlemi.
+- **[#96](https://github.com/melihbaha/mathot/issues/96) İlk kullanıcıyla iki sahneli oyun akışını ölç:** Temiz kurulumdan başlayarak gerçek dış katılımcıyla iki sahne oluşturma, kaydetme, yeniden açma ve taşınan paketi çalıştırma gözlemi.
 - **Windows ses ve kumanda** · `083c850` üzerinde hoparlör, oynatma sırasında aygıt değiştirme ve gerçek kumandayla menü akışı bekliyor.

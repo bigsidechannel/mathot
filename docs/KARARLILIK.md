@@ -1,6 +1,6 @@
 # mathot 1.x kararlılık matrisi
 
-Bu belge, [#37](https://github.com/bigsidechannel/mathot/issues/37)
+Bu belge, [#37](https://github.com/melihbaha/mathot/issues/37)
 kapsamında 1.0.0–1.9.0 dönemi için doğrulanan kurulum, geriye uyumluluk,
 uzun süreli kararlılık (soak) ve gerçek oyun senaryolarını özetler.
 

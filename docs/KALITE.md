@@ -183,4 +183,4 @@ LSan etkin `60/60` (`0` uyarı) geçti. Hata yolları (`--hardware` llvmpipe
 reddi, geçersiz `SDL_VIDEODRIVER`) `0` sızıntıyla beklenen hatayı verdi;
 negatif kontrol (`77 B` ve `mt_image_free` atlanan `65536 B`
 `mt_renderer_capture` sızıntısı) `cmake/lsan.supp` etkinken LSan ile
-yakalandı (`exit=1`). [Canlı iş](https://github.com/bigsidechannel/mathot/issues/153).
+yakalandı (`exit=1`). [Canlı iş](https://github.com/melihbaha/mathot/issues/153).

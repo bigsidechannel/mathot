@@ -71,7 +71,7 @@ def _rewrite_href(href: str, is_img: bool) -> str:
     if clean in DOC_LINK_MAP:
         return DOC_LINK_MAP[clean]
     if clean.endswith(".md") or clean.endswith(".h"):
-        return f"https://github.com/bigsidechannel/mathot/blob/main/{clean.lstrip('./')}"
+        return f"https://github.com/melihbaha/mathot/blob/main/{clean.lstrip('./')}"
     return href
 
 
@@ -347,7 +347,7 @@ def _page_shell(title: str, active_slug: str, body_html: str, version: str, has_
     nav_items.append('<a href="atlas/index.html">Progress Atlas</a>')
     if has_api:
         nav_items.append('<a href="api/index.html">Doxygen C23 API</a>')
-    nav_items.append('<a href="https://github.com/bigsidechannel/mathot/releases/latest">Download Releases</a>')
+    nav_items.append('<a href="https://github.com/melihbaha/mathot/releases/latest">Download Releases</a>')
 
     return (
         "<!doctype html>\n"
