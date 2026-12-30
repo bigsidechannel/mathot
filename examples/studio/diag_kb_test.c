@@ -23,7 +23,8 @@ static bool focus_matches_hit(const Studio *s, Action action, int index) {
     return false;
   for (int i = 0; i < s->hit_count; ++i) {
     const Hit h = s->edit->hits[i];
-    if (h.action == action && h.index == index && rect_eq(h.area, s->focus_rect))
+    if (h.action == action && h.index == index &&
+        rect_eq(h.area, s->focus_rect))
       return true;
   }
   return false;

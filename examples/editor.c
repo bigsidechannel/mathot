@@ -432,9 +432,8 @@ int main(int argc, char **argv) {
       tiles_test || fx_test || rules_test || persist_test || nocode_test ||
       recovery_mode || perf_test || layout_mode || a11y_test || shelf_test ||
       keyboard_test || diag_kb_test || cp_test || multi_test || prefab_test ||
-      layers_test ||
-      camera_test || rule_dbg_test || audio_grp_test || i18n_ui_test ||
-      map_perf_test || export_game_test || tree_search_test ||
+      layers_test || camera_test || rule_dbg_test || audio_grp_test ||
+      i18n_ui_test || map_perf_test || export_game_test || tree_search_test ||
       multi_scene_test || asset_search_test || duplicate_test || reorder_test ||
       quick_keys_test || rebind_test || multi_ops_test || marquee_align_test ||
       lock_node_test || perf_hud_test || rule_trace_ui_test || prefab_ui_test ||
@@ -501,17 +500,17 @@ int main(int argc, char **argv) {
                               nocode_build ? "Kodsuz Örnek"
                               : argc == 4  ? argv[3]
                                            : NULL);
-    if (ok && (open_proj_cli || nocode_play || guard_reopen ||
-               export_game_test || multi_scene_reopen || duplicate_reopen ||
-               reorder_reopen || quick_keys_reopen || rebind_reopen ||
-               multi_ops_reopen || marquee_align_reopen || prefab_ui_reopen ||
-               lock_node_reopen || ergonomy_reopen || gizmo_reopen ||
-               za_reopen || delivery_reopen || delivery_parity ||
-               delivery_missing || delivery_save_fail || keyboard_reopen ||
-               diag_kb_reopen || cp_reopen || cp_play || frame_perf_edit ||
-               frame_perf_play ||
-               map_world_reopen || anim_adv_reopen || audio_adv_reopen ||
-               input_ui_reopen || asset_adv_reopen || logic_adv_reopen))
+    if (ok &&
+        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
+         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
+         quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
+         marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
+         ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
+         delivery_parity || delivery_missing || delivery_save_fail ||
+         keyboard_reopen || diag_kb_reopen || cp_reopen || cp_play ||
+         frame_perf_edit || frame_perf_play || map_world_reopen ||
+         anim_adv_reopen || audio_adv_reopen || input_ui_reopen ||
+         asset_adv_reopen || logic_adv_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);

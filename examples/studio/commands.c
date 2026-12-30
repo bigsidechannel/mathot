@@ -199,7 +199,8 @@ static void diag_scroll_into_view(Studio *s, int idx) {
     s->offset = idx;
   else if (idx >= s->offset + visible)
     s->offset = idx - visible + 1;
-  s->offset = SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
+  s->offset =
+      SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
 }
 
 static void expand_node_ancestors(Studio *s, uint64_t node_id) {
@@ -231,11 +232,10 @@ void editor_focus_diagnostics(Studio *s) {
       s->edit->diag_selected = 0;
     diag_scroll_into_view(s, s->edit->diag_selected);
     char msg[128];
-    SDL_snprintf(
-        msg, sizeof msg,
-        "Diagnostics focused (%d). Up/Down select, Enter jump & edit, "
-        "Esc return.",
-        s->edit->diag_count);
+    SDL_snprintf(msg, sizeof msg,
+                 "Diagnostics focused (%d). Up/Down select, Enter jump & edit, "
+                 "Esc return.",
+                 s->edit->diag_count);
     studio_status(s, msg);
   } else {
     s->edit->diag_selected = -1;
@@ -288,7 +288,8 @@ bool editor_jump_to_diag(Studio *s, int index) {
     editor_command(s, MT_ECMD_TOGGLE_PLAY);
   if (target_id == 0U) {
     s->reveal_tree_selection = true;
-    studio_status(s, "Returned to editing from Diagnostics (scene-level issue).");
+    studio_status(s,
+                  "Returned to editing from Diagnostics (scene-level issue).");
     return false;
   }
   for (size_t k = 0; k < s->app.scene.count; ++k) {

@@ -364,7 +364,7 @@ bool studio_export_game(Studio *s, const char *out_dir) {
       SDL_snprintf(p_lic_sub, sizeof(p_lic_sub), "%s/licenses", p_lic_dir);
       ok = SDL_CreateDirectory(p_lic_sub);
       static const char *const kBundledLics[] = {
-          "VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt",
+          "VMA.txt",  "tomlc17.txt", "stb_image.txt", "miniaudio.txt",
 #ifdef _WIN32
           "SDL3.txt",
 #endif
