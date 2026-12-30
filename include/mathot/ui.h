@@ -138,15 +138,15 @@ typedef struct {
 
 /** @brief UTF-8 metin sarma çıktısının yerleşim ve taşma özeti. */
 typedef struct {
-  size_t line_count;   /**< Üretilen satır sayısı (boş metinde 0). */
+  size_t line_count; /**< Üretilen satır sayısı (boş metinde 0). */
   size_t bytes_needed; /**< Sıfır sonlandırıcı hariç gereken bayt sayısı. */
   MtVec2 bounds;       /**< Sarılmış metnin ölçülen piksel boyutu. */
   bool truncated;      /**< max_lines nedeniyle kısaltma yapıldı mı? */
 } MtUiTextLayout;
 
 /**
- * @brief Geçerli UTF-8 metni kod noktası ve kelime sınırlarında sarar; gerekirse
- * max_lines sınırında "..." (dar kutuda ".") ile kısaltır.
+ * @brief Geçerli UTF-8 metni kod noktası ve kelime sınırlarında sarar;
+ * gerekirse max_lines sınırında "..." (dar kutuda ".") ile kısaltır.
  * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
  * @param spec Ölçek, maksimum genişlik ve satır sınırı.
  * @param out Sonuç tamponu (yalnız boyut sorgusu için NULL ve capacity == 0).

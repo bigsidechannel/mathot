@@ -171,7 +171,8 @@ bool studio_game_ui_remove(StudioGameUiBank *b, uint32_t id);
 void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh);
 /** @brief En az bir görünür ve odaklanabilir oyun UI öğesi varsa true döner. */
 bool studio_game_ui_has_focusable(const StudioGameUiBank *b);
-/** @brief Görünüm dışına taşan veya çakışan görünür UI öğe sayısını döndürür. */
+/** @brief Görünüm dışına taşan veya çakışan görünür UI öğe sayısını döndürür.
+ */
 int studio_game_ui_check_layout_overflow(const StudioGameUiBank *b, float vw,
                                          float vh);
 uint32_t studio_game_ui_focus_step(StudioGameUiBank *b, int delta);

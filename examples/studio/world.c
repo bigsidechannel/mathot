@@ -229,9 +229,10 @@ static void draw_game_ui_focus_chrome(Studio *s, MtRect pv, MtRect r,
     draw_game_ui_rect_border(s, studio_ui_area(ox0, oy0, ox1 - ox0, oy1 - oy0),
                              2.0f, 0xF2F7FFU, alpha);
   draw_game_ui_rect_border(s, r, 2.0f, 0xF2F7FFU, alpha);
-  studio_ui_box_alpha(
-      s, studio_ui_area(r.x + 2.0f, r.y + 2.0f, 4.0f, fmaxf(2.0f, r.height - 4.0f)),
-      0xF5FAFFU, alpha);
+  studio_ui_box_alpha(s,
+                      studio_ui_area(r.x + 2.0f, r.y + 2.0f, 4.0f,
+                                     fmaxf(2.0f, r.height - 4.0f)),
+                      0xF5FAFFU, alpha);
 }
 
 static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
@@ -301,11 +302,11 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
             4.0f, w->fg_hex, 0.96f * alpha_mul);
       }
       if (disp[0])
-        draw_game_ui_text_fitted(
-            s,
-            studio_ui_area(r.x + 8.0f, r.y, fmaxf(12.0f, r.width - 16.0f),
-                           r.height),
-            uf, 0xF4F7FCU, disp, false);
+        draw_game_ui_text_fitted(s,
+                                 studio_ui_area(r.x + 8.0f, r.y,
+                                                fmaxf(12.0f, r.width - 16.0f),
+                                                r.height),
+                                 uf, 0xF4F7FCU, disp, false);
     } else if (w->kind == STUDIO_UI_BUTTON) {
       draw_game_ui_frame(s, r, 6.0f, focused ? 0x24405CU : w->bg_hex,
                          border_hex, 0.95f * alpha_mul);
@@ -316,8 +317,8 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
       }
       if (disp[0]) {
         const float tx = focused ? r.x + 22.0f : r.x + 10.0f;
-        const float tw =
-            focused ? fmaxf(12.0f, r.width - 28.0f) : fmaxf(12.0f, r.width - 20.0f);
+        const float tw = focused ? fmaxf(12.0f, r.width - 28.0f)
+                                 : fmaxf(12.0f, r.width - 20.0f);
         draw_game_ui_text_fitted(s, studio_ui_area(tx, r.y, tw, r.height), uf,
                                  w->fg_hex, disp, false);
       }
@@ -331,11 +332,11 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
     } else {
       if (disp[0]) {
         const bool multi = r.height >= 30.0f || SDL_strchr(disp, '\n') != NULL;
-        draw_game_ui_text_fitted(
-            s,
-            studio_ui_area(r.x + 4.0f, r.y, fmaxf(12.0f, r.width - 8.0f),
-                           r.height),
-            uf, w->fg_hex, disp, multi);
+        draw_game_ui_text_fitted(s,
+                                 studio_ui_area(r.x + 4.0f, r.y,
+                                                fmaxf(12.0f, r.width - 8.0f),
+                                                r.height),
+                                 uf, w->fg_hex, disp, multi);
       }
     }
     if (focused && w->kind != STUDIO_UI_BUTTON)

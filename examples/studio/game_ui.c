@@ -217,9 +217,9 @@ static MtRect place_anchored(MtRect parent, const StudioUiWidget *w, float ts) {
 }
 
 static bool widget_scales_text(const StudioUiWidget *w, float ts) {
-  return ts > 1.01f && (w->kind == STUDIO_UI_BUTTON ||
-                        w->kind == STUDIO_UI_LABEL ||
-                        w->kind == STUDIO_UI_PROGRESS);
+  return ts > 1.01f &&
+         (w->kind == STUDIO_UI_BUTTON || w->kind == STUDIO_UI_LABEL ||
+          w->kind == STUDIO_UI_PROGRESS);
 }
 
 void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh) {
@@ -251,18 +251,18 @@ void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh) {
     }
     if (vis_count == 0)
       continue;
-    const float avail_main = fmaxf(
-        1.0f, horiz ? fminf(p->computed.width, vw - p->computed.x)
-                    : (vh - p->computed.y));
+    const float avail_main =
+        fmaxf(1.0f, horiz ? fminf(p->computed.width, vw - p->computed.x)
+                          : (vh - p->computed.y));
     float gap = 8.0f;
     float total_main = sum_main + (float)(vis_count - 1) * gap;
     float fit_scale = 1.0f;
     if (total_main > avail_main) {
-      gap = vis_count > 1
-                ? fmaxf(0.0f, fminf(4.0f, (avail_main - sum_main) /
-                                              (float)(vis_count - 1)))
-                : 0.0f;
-      const float budget = fmaxf(1.0f, avail_main - (float)(vis_count - 1) * gap);
+      gap = vis_count > 1 ? fmaxf(0.0f, fminf(4.0f, (avail_main - sum_main) /
+                                                        (float)(vis_count - 1)))
+                          : 0.0f;
+      const float budget =
+          fmaxf(1.0f, avail_main - (float)(vis_count - 1) * gap);
       if (sum_main > budget && sum_main > 0.001f)
         fit_scale = budget / sum_main;
     }
@@ -287,7 +287,8 @@ void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh) {
         offset += cw + gap;
       } else {
         const float cw =
-            fmaxf(1.0f, fminf(c->w * sc, fminf(p->computed.width, vw - p->computed.x)));
+            fmaxf(1.0f, fminf(c->w * sc,
+                              fminf(p->computed.width, vw - p->computed.x)));
         const float ch = fmaxf(1.0f, c->h * sc * fit_scale);
         const float cx = SDL_clamp(p->computed.x, 0.0f, fmaxf(0.0f, vw - cw));
         const float cy =
@@ -626,7 +627,8 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
       StudioUiWidget w = {0};
       int kind = 0, anchor = 0, vis = 1, foc = 0;
       unsigned bg = 0, fg = 0;
-      if (!split_field(&p, tok, sizeof tok, false) || !ui_parse_u32(tok, &w.id) ||
+      if (!split_field(&p, tok, sizeof tok, false) ||
+          !ui_parse_u32(tok, &w.id) ||
           !split_field(&p, tok, sizeof tok, false) ||
           !ui_parse_u32(tok, &w.parent_id) ||
           !split_field(&p, tok, sizeof tok, false) ||
@@ -645,18 +647,16 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
           !ui_parse_float(tok, &w.value) ||
           !split_field(&p, tok, sizeof tok, false) ||
           !ui_parse_float(tok, &w.max_value) ||
-          !split_field(&p, tok, sizeof tok, false) ||
-          !ui_parse_hex(tok, &bg) ||
-          !split_field(&p, tok, sizeof tok, false) ||
-          !ui_parse_hex(tok, &fg) ||
+          !split_field(&p, tok, sizeof tok, false) || !ui_parse_hex(tok, &bg) ||
+          !split_field(&p, tok, sizeof tok, false) || !ui_parse_hex(tok, &fg) ||
           !split_field(&p, tok, sizeof tok, false) ||
           !ui_parse_int(tok, &vis) ||
           !split_field(&p, tok, sizeof tok, false) ||
           !ui_parse_int(tok, &foc) ||
           !split_field(&p, w.name, sizeof w.name, false) ||
           !split_field(&p, w.action, sizeof w.action, false) ||
-          !split_field(&p, w.text, sizeof w.text, true) ||
-          kind < 0 || kind >= STUDIO_UI_KIND_COUNT || anchor < 0 ||
+          !split_field(&p, w.text, sizeof w.text, true) || kind < 0 ||
+          kind >= STUDIO_UI_KIND_COUNT || anchor < 0 ||
           anchor >= STUDIO_ANCHOR_COUNT || w.w <= 0.0f || w.h <= 0.0f ||
           w.max_value <= 0.0f || (vis != 0 && vis != 1) ||
           (foc != 0 && foc != 1)) {

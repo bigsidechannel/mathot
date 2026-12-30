@@ -156,12 +156,13 @@ static bool parse_input_script(const char *path, PlayerInputScript *out) {
       float x = 0.0f;
       float y = 0.0f;
       int n2 = 0;
-      if (sscanf(rest, "%f %f%n", &x, &y, &n2) != 2 || !pis_only_ws(rest + n2) ||
-          !isfinite(x) || !isfinite(y)) {
+      if (sscanf(rest, "%f %f%n", &x, &y, &n2) != 2 ||
+          !pis_only_ws(rest + n2) || !isfinite(x) || !isfinite(y)) {
         ok = false;
         break;
       }
-      ev.kind = strcmp(op, "mouse_move") == 0 ? PIS_MOUSE_MOVE : PIS_MOUSE_CLICK;
+      ev.kind =
+          strcmp(op, "mouse_move") == 0 ? PIS_MOUSE_MOVE : PIS_MOUSE_CLICK;
       ev.x = x;
       ev.y = y;
     } else {
@@ -193,7 +194,8 @@ static void push_script_events(const PlayerInputScript *script, int frame,
     SDL_zero(ev);
     if (se->kind == PIS_KEY_DOWN || se->kind == PIS_KEY_UP) {
       const SDL_Keymod mods = se->shift ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
-      ev.type = se->kind == PIS_KEY_DOWN ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+      ev.type =
+          se->kind == PIS_KEY_DOWN ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
       ev.key.scancode = (SDL_Scancode)se->scancode;
       ev.key.mod = mods;
       ev.key.key = SDL_GetKeyFromScancode(ev.key.scancode, mods, false);
@@ -857,14 +859,12 @@ int main(int argc, char **argv) {
                           test_jump_at, shot_path, frame_perf, frame_perf_shot,
                           anim_trace, anim_shot0, anim_shot1, anim_shot2,
                           state_out_path, (uint32_t)win_w, (uint32_t)win_h,
-                          draw_budget,
-                          has_input_script ? &input_script : NULL);
-    return run_project_mode(target_path, smoke_frames, test_right, paced,
-                            test_jump_at, shot_path, frame_perf,
-                            frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
-                            anim_shot2, state_out_path, (uint32_t)win_w,
-                            (uint32_t)win_h, draw_budget,
-                            has_input_script ? &input_script : NULL);
+                          draw_budget, has_input_script ? &input_script : NULL);
+    return run_project_mode(
+        target_path, smoke_frames, test_right, paced, test_jump_at, shot_path,
+        frame_perf, frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
+        anim_shot2, state_out_path, (uint32_t)win_w, (uint32_t)win_h,
+        draw_budget, has_input_script ? &input_script : NULL);
   }
   if (argc >= 2 && argv[1][0] == '-') {
     fprintf(stderr, "Hata: Gecersiz secenek (%s).\n", argv[1]);

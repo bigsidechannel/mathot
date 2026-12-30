@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 
 enum {
   GLYPH_COLS = 5,
@@ -123,22 +122,32 @@ static bool wrap_buf_reserve(WrapBuf *b, size_t extra) {
   return true;
 }
 
+static void copy_bytes(char *dst, const char *src, size_t n) {
+  for (size_t i = 0; i < n; ++i)
+    dst[i] = src[i];
+}
+
 static bool wrap_buf_append(WrapBuf *b, const char *src, size_t n) {
   if (n == 0)
     return true;
   if (!wrap_buf_reserve(b, n))
     return false;
-  memcpy(b->data + b->len, src, n);
+  copy_bytes(b->data + b->len, src, n);
   b->len += n;
   b->data[b->len] = '\0';
   return true;
 }
 
-static bool wrap_apply_ellipsis(WrapBuf *b, size_t line_start, size_t max_cols,
-                                size_t *cur_cols, size_t *max_line_cols) {
-  const size_t ell_len = max_cols >= 3u ? 3u : 1u;
-  const size_t keep_cols = max_cols - ell_len;
-  const char *p = b->data + line_start;
+typedef struct {
+  size_t line_start;
+  size_t max_cols;
+} WrapLineCtx;
+
+static bool wrap_apply_ellipsis(WrapBuf *b, WrapLineCtx ctx, size_t *cur_cols,
+                                size_t *max_line_cols) {
+  const size_t ell_len = ctx.max_cols >= 3u ? 3u : 1u;
+  const size_t keep_cols = ctx.max_cols - ell_len;
+  const char *p = b->data + ctx.line_start;
   const char *end = b->data + b->len;
   size_t kept = 0;
   while (p < end && kept < keep_cols) {
@@ -147,7 +156,7 @@ static bool wrap_apply_ellipsis(WrapBuf *b, size_t line_start, size_t max_cols,
       break;
     ++kept;
   }
-  b->len = line_start + (size_t)(p - (b->data + line_start));
+  b->len = ctx.line_start + (size_t)(p - (b->data + ctx.line_start));
   if (b->data)
     b->data[b->len] = '\0';
   static const char kDots[3] = "...";
@@ -225,7 +234,7 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
         ++rest;
       if (spec.max_lines > 0 && line_count >= spec.max_lines) {
         if (*rest != '\0') {
-          ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
                                    &max_line_cols);
           truncated = true;
         }
@@ -269,7 +278,7 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
         if (cur_cols > max_line_cols)
           max_line_cols = cur_cols;
         if (spec.max_lines > 0 && line_count >= spec.max_lines) {
-          ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
                                    &max_line_cols);
           truncated = true;
           break;
@@ -288,7 +297,7 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
       if (cur_cols > max_line_cols)
         max_line_cols = cur_cols;
       if (spec.max_lines > 0 && line_count >= spec.max_lines) {
-        ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+        ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
                                  &max_line_cols);
         truncated = true;
         break;
@@ -306,12 +315,15 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
         if (cur_cols > max_line_cols)
           max_line_cols = cur_cols;
         if (spec.max_lines > 0 && line_count >= spec.max_lines) {
-          ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+          ok = wrap_apply_ellipsis(&buf, (WrapLineCtx){line_start, max_cols}, &cur_cols,
                                    &max_line_cols);
           truncated = true;
           break;
         }
-        ok = wrap_buf_append(&buf, "\n", 1u);
+        if (!wrap_buf_append(&buf, "\n", 1u)) {
+          ok = false;
+          break;
+        }
         ++line_count;
         line_start = buf.len;
         cur_cols = 0;
@@ -338,10 +350,10 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
   const float bw = line_count > 0 && max_line_cols > 0
                        ? (float)(max_line_cols * GLYPH_STEP_X - 1u) * spec.scale
                        : 0.0f;
-  const float bh = line_count > 0
-                       ? (float)((line_count - 1u) * LINE_STEP_Y + GLYPH_ROWS) *
-                             spec.scale
-                       : 0.0f;
+  const float bh =
+      line_count > 0
+          ? (float)((line_count - 1u) * LINE_STEP_Y + GLYPH_ROWS) * spec.scale
+          : 0.0f;
   if (!isfinite(bw) || !isfinite(bh)) {
     free(buf.data);
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrap",
@@ -354,7 +366,7 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
   }
   if (out) {
     if (buf.len > 0)
-      memcpy(out, buf.data, buf.len);
+      copy_bytes(out, buf.data, buf.len);
     out[buf.len] = '\0';
   }
   if (layout) {

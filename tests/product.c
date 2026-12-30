@@ -217,13 +217,16 @@ static int test_accessibility(void) {
     return 6;
   }
   const MtColor gray = mt_color_grayscale((MtColor){0.2F, 0.6F, 0.4F, 0.8F});
-  const float expected_l = (0.2126F * 0.2F) + (0.7152F * 0.6F) + (0.0722F * 0.4F);
+  const float expected_l =
+      (0.2126F * 0.2F) + (0.7152F * 0.6F) + (0.0722F * 0.4F);
   if (!near_f(gray.r, expected_l) || !near_f(gray.g, expected_l) ||
       !near_f(gray.b, expected_l) || !near_f(gray.a, 0.8F)) {
     return 7;
   }
-  const MtColor deut = mt_color_accessibility(focus_fg, MT_COLORBLIND_DEUTERANOPIA, true);
-  const MtColor trit = mt_color_accessibility(focus_fg, MT_COLORBLIND_TRITANOPIA, true);
+  const MtColor deut =
+      mt_color_accessibility(focus_fg, MT_COLORBLIND_DEUTERANOPIA, true);
+  const MtColor trit =
+      mt_color_accessibility(focus_fg, MT_COLORBLIND_TRITANOPIA, true);
   if (mt_color_contrast_ratio((MtColorPair){deut, focus_bg}) < 4.5F ||
       mt_color_contrast_ratio((MtColorPair){trit, focus_bg}) < 4.5F) {
     return 8;

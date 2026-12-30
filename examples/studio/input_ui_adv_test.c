@@ -252,8 +252,8 @@ static bool iu_check_bad_files(const char *proj_dir) {
     StudioInputMap keep;
     studio_input_map_init(&keep);
     studio_input_map_defaults(&keep);
-    const bool rej = studio_input_map_load(&keep, base) == -1 &&
-                     keep.count == 8;
+    const bool rej =
+        studio_input_map_load(&keep, base) == -1 && keep.count == 8;
     studio_input_map_free(&keep);
     (void)SDL_RemovePath(p_in);
     if (!rej) {
@@ -394,8 +394,8 @@ static bool iu_reopen(Studio *s, const char *proj_dir, const char *out_prefix) {
   const char *fsm_st = studio_fsm_state(&s->fsm_bank, 10U);
   if (f_hover != wb2->id || f_empty != wb2->id || f_down != wb3->id ||
       f_back != wb2->id || s->game_ui_activations != 1U ||
-      SDL_strcmp(s->game_ui_last_action, "fsm:OpenSettings") != 0 ||
-      !fsm_st || SDL_strcmp(fsm_st, "Settings") != 0) {
+      SDL_strcmp(s->game_ui_last_action, "fsm:OpenSettings") != 0 || !fsm_st ||
+      SDL_strcmp(fsm_st, "Settings") != 0) {
     fprintf(stderr,
             "input_ui focus handoff fail h=%u e=%u d=%u b=%u acts=%u act=%s "
             "fsm=%s\n",

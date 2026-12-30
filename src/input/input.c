@@ -1,7 +1,7 @@
 #include <mathot/input.h>
 #include <stdlib.h>
 
-enum { MT_GAMEPAD_KEY_BASE = 0x80000000U };
+static const uint32_t MT_GAMEPAD_KEY_BASE = 0x80000000U;
 
 typedef struct {
   uint32_t key;
@@ -272,8 +272,7 @@ MtResult mt_input_rebind(MtInput *input, MtKeyRebind spec) {
   const Binding *old_b =
       spec.old_key != 0U ? find_key(input, spec.old_key) : NULL;
   const Binding *new_b = find_key(input, spec.new_key);
-  const bool has_old_for_action =
-      old_b != NULL && old_b->action == spec.action;
+  const bool has_old_for_action = old_b != NULL && old_b->action == spec.action;
   if (spec.old_key == spec.new_key && has_old_for_action)
     return MT_SUCCESS;
   if (!new_b && !has_old_for_action && input->bound == MT_BINDINGS)

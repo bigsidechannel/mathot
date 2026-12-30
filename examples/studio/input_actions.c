@@ -531,8 +531,7 @@ int studio_input_map_load(StudioInputMap *m, const char *scene_path) {
   if (!fp)
     return 0;
   char line[256];
-  if (!fgets(line, sizeof line, fp) ||
-      (!strchr(line, '\n') && !feof(fp)) ||
+  if (!fgets(line, sizeof line, fp) || (!strchr(line, '\n') && !feof(fp)) ||
       strncmp(line, "mathot-input-v1", 15) != 0 ||
       !only_trailing_ws(line + 15)) {
     fclose(fp);

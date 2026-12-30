@@ -3580,19 +3580,18 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
   if (ok &&
       (s->game_ui.count > 0 || !studio_input_map_is_default(&s->input_map))) {
     ok =
-        fprintf(
-            fp,
-            "input_ui_rt input_hash=%016llx ui_count=%d focused=%u "
-            "ui_acts=%u last_act=%s ui_overflow=%d locale=%s scale=%.2f\n",
-            (unsigned long long)studio_input_map_hash(&s->input_map,
-                                                      14695981039346656037ULL),
-            s->game_ui.count, s->game_ui.focused_id, s->game_ui_activations,
-            s->game_ui_last_action[0] ? s->game_ui_last_action : "-",
-            s->game_ui_overflow_count,
-            s->game_ui.i18n.active_locale[0] ? s->game_ui.i18n.active_locale
-                                             : "en",
-            (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale
-                                                  : 1.0f)) >= 0;
+        fprintf(fp,
+                "input_ui_rt input_hash=%016llx ui_count=%d focused=%u "
+                "ui_acts=%u last_act=%s ui_overflow=%d locale=%s scale=%.2f\n",
+                (unsigned long long)studio_input_map_hash(
+                    &s->input_map, 14695981039346656037ULL),
+                s->game_ui.count, s->game_ui.focused_id, s->game_ui_activations,
+                s->game_ui_last_action[0] ? s->game_ui_last_action : "-",
+                s->game_ui_overflow_count,
+                s->game_ui.i18n.active_locale[0] ? s->game_ui.i18n.active_locale
+                                                 : "en",
+                (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale
+                                                      : 1.0f)) >= 0;
   }
   if (ok && (ferror(fp) || fflush(fp) != 0))
     ok = false;
