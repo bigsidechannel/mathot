@@ -64,10 +64,10 @@ id	alan	durum	tarih	kaynak	kabul
 07.08	Animasyon	done	2026-12-30	D8.20	Kamera ve parçacığı aynı karede başlat
 08.01	Ses	done	2026-12-28	D3.2	Mikser, döngü ve geçişleri düzenle
 08.02	Ses	done	2026-12-20	#79	Ses gruplarının seviyelerini ayarla
-08.03	Ses	unknown	-	plan	Aygıtsız karışımın örneklerini karşılaştır
-08.04	Ses	unknown	-	plan	Tek kanalı dinlerken diğer grupları sustur
-08.05	Ses	unknown	-	plan	Hareketli kaynağın stereo konumunu ölç
-08.06	Ses	unknown	-	plan	Sahne kapanınca ses kaynağını bırak
+08.03	Ses	done	2026-12-30	D8.21	Aygıtsız karışımın örneklerini karşılaştır
+08.04	Ses	done	2026-12-30	D8.22	Tek kanalı dinlerken diğer grupları sustur
+08.05	Ses	done	2026-12-30	D8.23	Hareketli kaynağın stereo konumunu ölç
+08.06	Ses	done	2026-12-30	D8.24	Sahne kapanınca ses kaynağını bırak
 08.07	Ses	human	-	#96	Fiziksel Windows hoparlöründe sesi dinle
 08.08	Ses	human	-	#96	Oynatma sırasında ses aygıtını değiştir
 09.01	Girdi ve oyun arayüzü	done	2026-12-28	D3.3	HUD çapaları ve tuş atamayı düzenle

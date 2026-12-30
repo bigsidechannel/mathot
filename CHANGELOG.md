@@ -2,6 +2,19 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.21–D8.24 kapsamında [geriye uyumlu 1.x C23 çoklu veri yolu ses mikseri](src/audio_dsp/README.md)
+  (`MtAudioBusState`, `MtAudioBusMixer`, `mt_audio_bus_mixer_default`,
+  `mt_audio_bus_mixer_gain`) ve [ses oynatım uzantıları](src/audio/README.md)
+  (`MtVoiceSpec`, `mt_audio_play_bus`, `mt_audio_pan`, `mt_audio_set_spatial`,
+  `mt_audio_set_mixer`, `mt_audio_stop_bus`, `mt_audio_stop_all`,
+  `mt_audio_voice_count`), stüdyo `studio_audio_stop_all`,
+  `studio_audio_mix_add_stereo`/`studio_audio_mix_stats`, sıkı `.audio`
+  ayrıştırıcısı, uzamsal zaman çizelgesi olay yönlendirmesi, `audio_rt`
+  telemetrisi ve `scripts/studyo-ses-ileri.py` (`editor.audio_adv`) eklendi
+  (`9917859`). Alan 08 (`Ses`) otomatik ölçütlerinin tamamı (6/8; `08.07` ve
+  `08.08` insan/cihaz) tamamlandı; eklenen API ve stüdyo davranışları 1.44.0
+  adayı kapsamındadır.
+
 - Dalga 8 D8.18–D8.20 kapsamında [geriye uyumlu 1.x C23 animasyon geçiş
   olayları](src/animation/README.md) (`MtAnimEvent`, `MtAnimTransition`,
   `mt_anim_transition_begin`, `mt_anim_transition_step`), stüdyo döngü

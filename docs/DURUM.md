@@ -6,32 +6,45 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-30 Aralık 2026 · [D8.18–D8.20](DALGA_KUYRUGU.md) `d02610f` üzerinde Colab
-Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23
-`mt_anim_transition_begin`/`mt_anim_transition_step` (`include/mathot/animation.h`,
-`src/animation/animation.c`), stüdyo tek-tetikleme olay toplayıcısı
-`studio_anim_events_collect_cycle` (`nav_anim_adv.c`, `engine_systems.h`),
-sıkılaştırılmış `.timeline` ayrıştırıcısı ve `shake=`/`burst=` olay yükü
-yönlendirmesi (`sim.c`, `studio.h`), `examples/studio/anim_adv_test.c` ve
-`scripts/studyo-anim-ileri.py` (`editor.anim_adv`) eklendi.
-`clang-format-18` (11 dosya) 0 hata, `clang-tidy-18 -p=build-debug` (3
-çekirdek dosya) 0 hata, `api-belgesi.py` (342 işlev), `build-gpu` 0 uyarı,
-`PLAYER_EDITOR_SYMS=0`, `--test-foundation` OK, hedefli CTest **9/9**
-(27,71 sn; `animation.animation` 0,00 sn, `tween.tween` 0,00 sn,
-`editor.anim_adv` 6,50 sn, `editor.map_world` 7,19 sn, `editor.render2d`
-3,39 sn, `editor.collider_prefab` 10,13 sn), `studyo-anim.py`,
-`studyo-sprite-anim.py` (`SPRITE_ANIM_ALL_OK`) ve `studyo-anim-ileri.py`
-(`ANIM_ADV_BUILD_OK keys=17 curves=5 events=3 samples=102`,
-`ANIM_ADV_CURVES_OK samples=102 eases=5 max_err=0.000001 bad_rejected=1`,
-`ANIM_ADV_SYNC_OK fired=2 ev_frame=12 cam_frame=12 pt_frame=12 frame_delta=0
-particles=12 shake_px=9.94 fsm_final=Done trans_once=1`, `anim_adv_ok
-trans_once=1 curves_reopen=1 same_frame_sync=1 pak_parity=1 ed_pae=1`),
-`build-debug` CPU CTest **76/76** (220,02 sn) ve `build-asan`
-ASan+UBSan+LSan **76/76** (227,43 sn) geçti. [Hedef haritasında](atlas/README.md)
-95/117 ölçüt tamamlandı (%81,2; Çekirdek 10/10, Sahne düzenleme 11/11,
-Çarpışma ve prefab 9/9, 2D çizim 10/10, Harita ve dünya 7/7, Fizik 8/8,
-Animasyon 8/8). Sıradaki otomatik adaylar: Alan 08 (`08.03`–`08.06`, Ses).
+30 Aralık 2026 · [D8.21–D8.24](DALGA_KUYRUGU.md) `9917859` üzerinde Colab
+Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 `MtAudioBusState`,
+`MtAudioBusMixer`, `mt_audio_bus_mixer_default`, `mt_audio_bus_mixer_gain`
+(`include/mathot/audio_dsp.h`, `src/audio_dsp/audio_dsp.c`), `MtVoiceSpec`,
+`mt_audio_play_bus`, `mt_audio_pan`, `mt_audio_set_spatial`,
+`mt_audio_set_mixer`, `mt_audio_stop_bus`, `mt_audio_stop_all`,
+`mt_audio_voice_count` (`include/mathot/audio.h`, `src/audio/audio.c`,
+`ma_pan_mode_balance`), stüdyoda `studio_audio_stop_all`,
+`studio_audio_mix_add_stereo`/`studio_audio_mix_stats`, sıkı `.audio`
+ayrıştırıcısı, uzamsal zaman çizelgesi olay yönlendirmesi ve `audio_rt`
+telemetrisi (`audio_mixer.c`, `engine_systems.h`, `library.c`, `workspace.c`,
+`commands.c`, `sim.c`, `studio.h`), `examples/studio/audio_adv_test.c` ve
+`scripts/studyo-ses-ileri.py` (`editor.audio_adv`) eklendi.
+`clang-format-18` 0 hata, `clang-tidy-18 -p build-debug` (4 ses dosyası)
+`CI_TIDY_RC=0`, `api-belgesi.py` (351 işlev), sıkı C23
+(`-std=c23 -Wall -Wextra -Wpedantic -Werror`) 4/4, stüdyo ses sıkı kontrolü
+2/2, `PLAYER_EDITOR_SYMS=0`, `--test-foundation` OK
+(`STUDIO_AUDIO_MIXER_OK`, `STUDIO_AUDIO_D32_OK`), `build-gpu` hedefli CTest
+**11/11** (43,61 sn; `product.product` 0,00 sn, `scene.transition` 0,00 sn,
+`audio.playback` 0,05 sn, `editor.audio_adv` 10,95 sn, `editor.anim_adv`
+7,43 sn, `editor.map_world` 7,85 sn, `editor.render2d` 5,45 sn,
+`editor.collider_prefab` 11,10 sn, `build.gpu_manifest` 0,30 sn),
+`studyo-ses-grup.py` (silent+dummy) ve `studyo-ses-ileri.py`
+(`AUDIO_CORE_OK offline_hash=524a81a3e34afa75 solo_diff=0.000000
+pan_bal=0.9420 scene_voices=0 scene_bytes=0`,
+`AUDIO_ADV_OFFLINE_OK hash=1c9f5451d4084d55 frames=12000 diff=0.000000
+scale_ratio=0.5000 superpose_diff=0.000000`,
+`AUDIO_ADV_SOLO_OK solo_diff=0.000000 others_rms=0.0000 bad_rejected=1`,
+`AUDIO_ADV_SPATIAL_OK bal_left=-0.7143 bal_center=0.0000 bal_right=0.7143
+out_of_range=0`, `AUDIO_ADV_SCENE_RELEASE_OK editor_switch_closed=1
+runtime_switch_closed=1 stop_play_closed=1`, `audio_adv_ok offline=1 solo=1
+spatial=1 scene_release=1 pak_parity=1`), `build-debug` CPU CTest **76/76**
+(276,42 sn), `build-asan` ASan+UBSan+LSan **76/76** (278,89 sn) ve
+`build-ubsan` hedefli **3/3** (0,19 sn) geçti. [Hedef haritasında](atlas/README.md)
+99/117 ölçüt tamamlandı (%84,6; Alan 08 `Ses` 6/8 — tüm otomatik ölçütler
+kapandı, `08.07`/`08.08` `#96` altında insan/cihaz). Sıradaki otomatik
+adaylar: Alan 09 (`09.03`–`09.06`, Girdi ve oyun arayüzü).
 
+D8.18–D8.20 (`07.06`–`07.08`) `d02610f` (`d068c85` CI 8/8) üzerinde,
 D8.14–D8.17 (`05.04`–`05.07`) `c0a5cdd` (`b531792` CI 8/8) üzerinde,
 D8.11–D8.13 (`04.08`–`04.10`) `eae7850` üzerinde, D8.8–D8.10
 (`03.07`–`03.09`) `b5afbd5` üzerinde kapanmıştı.

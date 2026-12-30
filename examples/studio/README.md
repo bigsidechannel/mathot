@@ -1710,3 +1710,27 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   tek-tetiklemesini (`trans_once=1`) ve f11/f12/f48 editör, `--project` ve
   `--pak` durum/piksel eşliğini doğrular (`frame_delta=0 particles=12
   shake_px=9.94 fsm_final=Done ed_pae=1`).
+
+## Aygıtsız ses karışımı, solo susturma, hareketli stereo ve sahne kapanışı (D8.21–D8.24)
+
+- `studio_audio_mix_add_stereo` ve `studio_audio_mix_stats` (`audio_mixer.c`)
+  aygıtsız stereo PCM karışımını, `-0.0f` normalize edilmiş FNV-1a özetini,
+  RMS ve stereo denge hesabını deterministik olarak ölçer.
+- `.audio` ayrıştırıcısı fazladan karakterleri, aralık dışı `bus=`/`cue=`
+  düzeylerini ve geçersiz bayrakları mevcut mikseri bozmadan reddeder.
+- `studio_audio_stop_all` sahne açılış/değişim, `studio_unload`, `restart`
+  ve Play durdurma yollarında açık `SDL_AudioStream` kaynağını kapatır ve
+  veri yolu etkinliğini sıfırlar; `sim.c` zaman çizelgesindeki uzamsal
+  olaylara düğümün anlık konumunu iletir ve çalışma anı durumuna `audio_rt`
+  satırını ekler.
+- `scripts/studyo-ses-ileri.py` (`editor.audio_adv`, `9917859` Colab Xvfb
+  llvmpipe 10,95 sn) aygıtsız karışım determinizmini
+  (`AUDIO_ADV_OFFLINE_OK hash=1c9f5451d4084d55 diff=0.000000
+  scale_ratio=0.5000 superpose_diff=0.000000`), solo susturma ve bozuk
+  `.audio` reddini (`AUDIO_ADV_SOLO_OK solo_diff=0.000000 others_rms=0.0000
+  bad_rejected=1`), hareketli stereo taramasını (`AUDIO_ADV_SPATIAL_OK
+  bal_left=-0.7143 bal_center=0.0000 bal_right=0.7143 out_of_range=0`),
+  sahne kapanışında ses bırakmayı (`AUDIO_ADV_SCENE_RELEASE_OK`) ve
+  f6/f24/f42/f60 `mathot-editor`, `--project` ve `--pak` bayt eşliğini
+  doğrular (`audio_adv_ok offline=1 solo=1 spatial=1 scene_release=1
+  pak_parity=1`).
