@@ -741,7 +741,7 @@ tüm seçim/hizalama/taşıma/silme yollarına bağlandı, sahne değiştiren
 işlemler atomik sonraki sahne kopyasıyla `mt_editor_history_push`
 kullandı ve `reconcile_selection` eklendi. Regresyon kontrolü:
 [ergonomy_test.c](../tests/studio/ergonomy_test.c) ve
-[studyo-ergonomi.py](../scripts/studyo-ergonomi.py) (`--test-ergonomy`,
+[studyo-ergonomi.py](../tools/mathot_cli.py) (`--test-ergonomy`,
 `--test-ergonomy-compact`, `--test-ergonomy-reopen`) gerçek UI/klavye
 girdileriyle tüm koruma, Snap (`0.25/0.5/1/2`), undo/redo dal iptali ve
 yeniden açma eşliğini sınar; test-only kurulumlar (`ParentA`/`ChildB`/
@@ -1031,7 +1031,7 @@ regresyon kontrolünü ekle.
   ekrana taşı, tıkla, tut ve sonucu denetle. Döndürülmüş ince dikdörtgeni
   yerel eksenlerde sına. Dar pencerede tuvalin iki boyutu da pozitif kalmalı.
 - #41 dosya imzası görüntünün çözülebildiğini göstermez.
-  [Masaüstü kontrolü](../scripts/studyo-kontrol.py) PNG'nin yalnız başlık
+  [Masaüstü kontrolü](../tools/mathot_cli.py) PNG'nin yalnız başlık
   bölümünü bırakır. Editörün bunu reddetmesini ve yeniden bağlanan
   gerçek görselin kayıt turunu geçmesini bekler.
 

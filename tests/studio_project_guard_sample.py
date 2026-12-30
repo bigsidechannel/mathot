@@ -278,18 +278,18 @@ def regression(root: Path) -> None:
     for asset in (red, wav):
         old = asset.read_bytes()
         asset.write_bytes(b"corrupt")
-        call(ROOT / "scripts/studyo-proje.py", "--json-out", report, fail=True)
+        call(ROOT / "tools/mathot_cli.py", "studio", "project", "--json-out", report, fail=True)
         asset.write_bytes(old)
     for asset in (red, green, wav):
         old = asset.read_bytes()
         asset.write_bytes(b"corrupt")
-        call(ROOT / "scripts/studyo-ornek.py", "--json-out", report, fail=True)
+        call(ROOT / "tools/mathot_cli.py", "studio", "sample", "--json-out", report, fail=True)
         asset.write_bytes(old)
 
     # Paketlenmiş $studio/fixtures geri dönüşü
     shutil.move(str(repo / "tests/fixtures"), str(editor.parent / "fixtures"))
-    call(ROOT / "scripts/studyo-proje.py", "--json-out", report)
-    call(ROOT / "scripts/studyo-ornek.py", "--json-out", report)
+    call(ROOT / "tools/mathot_cli.py", "studio", "project", "--json-out", report)
+    call(ROOT / "tools/mathot_cli.py", "studio", "sample", "--json-out", report)
 
     # Atomik JSON yazım geri alması (mevcut dosya ve yeni üst dizinler)
     mod = load_module("studio_project_check", ROOT / "scripts/studio_project_check.py")

@@ -424,6 +424,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.studio_project_guard_sample COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_project_guard_sample.py")
       set_tests_properties(tools.studio_project_guard_sample PROPERTIES TIMEOUT 45)
+      add_test(NAME tools.mathot_cli COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/mathot_cli.py")
+      set_tests_properties(tools.mathot_cli PROPERTIES TIMEOUT 20)
     endif()
     add_executable(mathot_package_test tests/package.c)
     target_link_libraries(mathot_package_test PRIVATE mathot::mathot)
@@ -445,7 +448,7 @@ if(MATHOT_FILES)
     if(MATHOT_GRAPHICS AND MATHOT_GPU_TESTS)
       if(MATHOT_BUILD_EXAMPLES)
         add_test(NAME editor.keyboard COMMAND Python3::Interpreter
-          "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-klavye.py" "$<TARGET_FILE:mathot_editor_app>")
+          "${CMAKE_CURRENT_SOURCE_DIR}/tools/mathot_cli.py" studio keyboard "$<TARGET_FILE:mathot_editor_app>")
         set_tests_properties(editor.keyboard PROPERTIES LABELS studio TIMEOUT 180
           FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
         add_test(NAME editor.diag_kb COMMAND Python3::Interpreter

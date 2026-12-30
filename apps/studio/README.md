@@ -965,7 +965,7 @@ Boş projede [kırmızı](../../tests/fixtures/images/red.png) ve
 python3 scripts/studyo-ornek.py build-gpu/mathot-editor
 ```
 
-[Denetim](../../scripts/studyo-ornek.py) 1360×824 ve 960×660 pencerelerde
+[Denetim](../../tools/mathot_cli.py) 1360×824 ve 960×660 pencerelerde
 oluşturulan projeleri dosya dosya karşılaştırır. İki projeyi de yeni
 süreçte açar. Durdurma sonrasında sahneyi, kuralları ve engeli kontrol
 eder. Fedora 45 X11 Release, llvmpipe ve sanal sesle iki boyut geçti.
@@ -1115,7 +1115,7 @@ python3 scripts/studyo-erisim.py build-gpu/mathot-editor
 python3 scripts/studyo-klavye.py build-gpu/mathot-editor
 ```
 
-[`editor.keyboard`](../../scripts/studyo-klavye.py) aynı 24 nesneli
+[`editor.keyboard`](../../tools/mathot_cli.py) aynı 24 nesneli
 sahneyi 1360×824 ve 960×660 boyutlarında kurar. [26 adımlık
 deney](keyboard_test.c) her karede seçili kimliği, odak çerçevesinin
 satırla çakışmasını, grup sırasını ve nesne konumlarını denetler. İki
@@ -1273,7 +1273,7 @@ python3 scripts/studyo-atlas.py
 ## Bölüm kamerası ve sinematik geçiş kontrolü
 
 #77 ile [kamera testi](camera_test.c) ve
-[studyo-kamera.py](../../scripts/studyo-kamera.py) takip hedefi + ölü
+[studyo-kamera.py](../../tools/mathot_cli.py) takip hedefi + ölü
 bölge, harita kenar sınırlaması, iki kamera arası süreli geçiş, geçişi
 yarıda kesince kontrolün oyuncuya dönmesi ve `16:9` ile `4:3` en boy
 oranlarında hedefin görünür kalmasını doğrular.
@@ -1289,7 +1289,7 @@ geçti (`deadzone=(0,0)->(2,1)`, `clamp=(4.0,3.5)`, `blend=(3.0,1.0)`,
 ## Kural çalışmasını adım adım izleme kontrolü
 
 #78 ile [kural izleme testi](rule_debug_test.c) ve
-[studyo-kural-izle.py](../../scripts/studyo-kural-izle.py) seçilen
+[studyo-kural-izle.py](../../tools/mathot_cli.py) seçilen
 olayda duraklatmayı, tetikleyen nesne ve koşul değerini, tek eylemle
 değişen alan vurgusunu (`score:0->10`), olay zincirinin kök kaynağına
 kadar izlenmesini (`7->8->9`) ve izleme açık/kapalı determinizm
@@ -1306,7 +1306,7 @@ sınanmadı.
 ## Ses grupları, ducking ve bölüm geçişi kontrolü
 
 #79 ile [ses grubu testi](audio_group_test.c) ve
-[studyo-ses-grup.py](../../scripts/studyo-ses-grup.py) müzik/efekt ayrı
+[studyo-ses-grup.py](../../tools/mathot_cli.py) müzik/efekt ayrı
 gruplarını, tek grup solo dinlemeyi (`solo_sfx=0.90`), diyalog sırasında
 müzik azaltmayı (`duck_music=0.20->0.80`) ve bölüm geçişinde eski
 seslerin sonlandırılmasını (`transition_voices=0`) sessiz aygıt
@@ -1323,7 +1323,7 @@ geçti. Fiziksel hoparlör çıkışı ve Windows sınanmadı.
 ## Çoklu dil ve ekran arayüz kontrolü
 
 #80 ile [dil/arayüz testi](i18n_ui_test.c) ve
-[studyo-dil-arayuz.py](../../scripts/studyo-dil-arayuz.py) anahtar
+[studyo-dil-arayuz.py](../../tools/mathot_cli.py) anahtar
 üzerinden iki dil (`tr=Oyna`, `en=Play`), eksik çeviri ekran/anahtar
 bildirimi (`screen=AnaMenu key=menu.credits lang=en`), uzun metin taşma
 işaretlemesi (`351>124 px`), kumanda odağının baştan sona dolaşması
@@ -1340,7 +1340,7 @@ geçti. Fiziksel oyun kumandası ve Windows sınanmadı.
 ## Büyük harita görünürlük ve yükleme ölçümü
 
 #81 ile [harita ölçüm testi](map_perf_test.c) ve
-[studyo-harita-olcum.py](../../scripts/studyo-harita-olcum.py) küçük
+[studyo-harita-olcum.py](../../tools/mathot_cli.py) küçük
 (`32×32`) ve büyük (`256×256`) haritalarda sabit 60 adımlı kamera
 rotasında `mt_tilemap_visible_bounds` ile kare `p95` süresini, `32×32`
 bölge sınırlarında kayıp/çift karo sayısını (`missing=0 dup=0`), geri
@@ -1433,7 +1433,7 @@ python3 scripts/studyo-cekmece.py build-gpu/mathot-editor --shots-dir /tmp/matho
 
 `#150` (`2c97667`, CI `52025466484` `8/8`) üzerine açık `#151`
 kapsamında [ergonomy_test.c](ergonomy_test.c) ve
-[studyo-ergonomi.py](../../scripts/studyo-ergonomi.py) eklendi:
+[studyo-ergonomi.py](../../tools/mathot_cli.py) eklendi:
 - Gerçek Outliner ve Viewport seçimi, `Ctrl+D`, `Edit` menüsü
   `Duplicate`/`Delete Object`, Inspector `Copy`/`Delete` ve `Delete`
   tuşu;
@@ -1456,7 +1456,7 @@ python3 scripts/studyo-ergonomi.py build-gpu/mathot-editor --shots-dir /tmp/math
 
 `#159` Aşama 1 (`1.44.0` aday birikimi) kapsamında
 [gizmo.h](gizmo.h), [gizmo.c](gizmo.c), [gizmo_test.c](gizmo_test.c) ve
-[studyo-gizmo.py](../../scripts/studyo-gizmo.py) eklendi:
+[studyo-gizmo.py](../../tools/mathot_cli.py) eklendi:
 - `W` **Move**: kırmızı `X` ve yeşil `Y` eksen okları ile merkez serbest
   taşıma; Snap açıkken yalnız hareket eden eksen snaplenir, sabit
   off-grid eksen korunur.

@@ -840,7 +840,7 @@ Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../apps/studio/editor
 [sim.c](../apps/studio/sim.c),
 [ergonomy_test.c](../tests/studio/ergonomy_test.c),
 [studio.h](../apps/studio/studio.h),
-[studyo-ergonomi.py](../scripts/studyo-ergonomi.py)):
+[studyo-ergonomi.py](../tools/mathot_cli.py)):
 
 - **Tek/çoklu seçim, silme ve geri alma eşliği**: `Undo`/`Redo`
   (`MT_ECMD_UNDO`/`MT_ECMD_REDO`) ve `delete_selected_nodes` atomik
@@ -862,7 +862,7 @@ Snap/ızgara akışları sağlamlaştırıldı ([editor.c](../apps/studio/editor
   `autosave` güncellemesi korunur.
 - **Kabul testi ve test-only ayrımı**:
   [ergonomy_test.c](../tests/studio/ergonomy_test.c) ve
-  [studyo-ergonomi.py](../scripts/studyo-ergonomi.py) (`--test-ergonomy`,
+  [studyo-ergonomi.py](../tools/mathot_cli.py) (`--test-ergonomy`,
   `--test-ergonomy-compact`, `--test-ergonomy-reopen`; en fazla 2 PNG:
   `ergonomy-1360x824.png` ve `ergonomy-960x660.png`) eklendi. Gerçek
   Outliner/Viewport seçimi, `Ctrl+D`, `Edit` menü `Duplicate`/`Delete`,
@@ -904,7 +904,7 @@ Console/Diagnostics erişimi, sade Status Bar ve son görsel cila uygulandı
 ([view.c](../apps/studio/view.c), [editor.c](../apps/studio/editor.c),
 [library.c](../apps/studio/library.c), [studio.h](../apps/studio/studio.h),
 [sim.c](../apps/studio/sim.c), [theme_test.c](../tests/studio/theme_test.c),
-[studyo-cekmece.py](../scripts/studyo-cekmece.py),
+[studyo-cekmece.py](../tools/mathot_cli.py),
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md)):
 
 - **Alt panel gerçek iki sekme (`Content Drawer` | `Console`)**: Alt
@@ -2843,7 +2843,7 @@ yazılım sürücüsünde geçti. Fiziksel Windows kanıtı #27 ile 1.0.0'a aitt
 - **Kanıt.** X11 NVIDIA ve llvmpipe ile Debug 69/69, Release 68/68,
   Wayland alt kümesi 12/12 geçti. ASan ve UBSan ayrı ayrı 55/55 geçti.
   Linux Release ile 40 eski tüketici çalıştı. #41 için
-  [masaüstü testi](../scripts/studyo-kontrol.py) iki sürücüde geçti.
+  [masaüstü testi](../tools/mathot_cli.py) iki sürücüde geçti.
   WAV sanal aygıtta sınandı. Kayıt turu aynı süreçte yapıldı.
 
 ## Plan değişikliği · #63

@@ -363,7 +363,7 @@
     ([diag_test.c](tests/studio/diag_test.c),
     [project_flow.c](apps/studio/project_flow.c)) güncellendi.
   - Yeni [gizmo_test.c](tests/studio/gizmo_test.c) ve
-    [studyo-gizmo.py](scripts/studyo-gizmo.py) iki boyutta (`1360×824`,
+    [studyo-gizmo.py](tools/mathot_cli.py) iki boyutta (`1360×824`,
     `960×660`) ve yeni süreç kaydet/aç ile doğrulandı (`clipped=0`,
     `bounds_ratio=1.600`, `studyo-eslik.py` `state_diff=0`,
     `studyo-olcek.py` HiDPI `1×`/`2×` `error=0.00000 px`).
@@ -471,7 +471,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   ızgara adımlarına nudge/çoğaltma hizalaması eklendi; UTF-8 güvenli
   `Copy` adı kesmesi ve `autosave` korundu. Gerçek UI/klavye kabul testi
   ([ergonomy_test.c](tests/studio/ergonomy_test.c),
-  [studyo-ergonomi.py](scripts/studyo-ergonomi.py); en fazla 2 PNG:
+  [studyo-ergonomi.py](tools/mathot_cli.py); en fazla 2 PNG:
   `1360×824` ve `960×660`) eklendi.
 
 - 2D editör alt paneli, Content Drawer, Console ve durum çubuğu Adım 3

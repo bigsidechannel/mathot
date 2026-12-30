@@ -68,7 +68,7 @@ geçerlidir. Mevcut kodla geliştirme yolu korunur.
 
 ### [#41 · Varlık tarayıcısında görsel ve sesi önizle](https://github.com/bigsidechannel/mathot/issues/41) (tamamlandı)
 
-[1.36.0 masaüstü kontrolü](../scripts/studyo-kontrol.py) PNG ve WAV çözme, filtreleme, sanal aygıtta ses ve eksik bağlantının onarımını sınar. Genel varlık inceleme API’si yalnız başlığa bakar.
+[1.36.0 masaüstü kontrolü](../tools/mathot_cli.py) PNG ve WAV çözme, filtreleme, sanal aygıtta ses ve eksik bağlantının onarımını sınar. Genel varlık inceleme API’si yalnız başlığa bakar.
 
 Önce [#40](https://github.com/bigsidechannel/mathot/issues/40) tamamlanır.
 
@@ -87,7 +87,7 @@ iki yüzey yoğunluğunda aynı seçim sırasını doğruladı.
 
 ### [#43 · Hiyerarşi ve özellik panelini eşleştir](https://github.com/bigsidechannel/mathot/issues/43) (tamamlandı)
 
-[Panel ve hiyerarşi kontrolü](../scripts/studyo-panel.py) ad, konum,
+[Panel ve hiyerarşi kontrolü](../tools/mathot_cli.py) ad, konum,
 ölçek, açı ve üst nesne değişikliklerini, geçersiz sayı ve döngü reddini
 ve yeni süreçte yeniden açmayı doğruladı.
 
@@ -113,7 +113,7 @@ bağlantı korumayı ve yeni değişiklikte yineleme dalı temizliğini doğrula
 
 ### [#45 · Düzenleme ve oynatma durumlarını ayır](https://github.com/bigsidechannel/mathot/issues/45) (tamamlandı)
 
-[Önizleme kontrolü](../scripts/studyo-onizleme.py) 20 ardışık turda
+[Önizleme kontrolü](../tools/mathot_cli.py) 20 ardışık turda
 oynat/duraklat/tek adım/durdur döngüsünü, düzenlenen sahnenin
 korunduğunu ve pencere, girdi, ses ve canlı doku sayılarının sabit
 kaldığını doğruladı.
@@ -125,7 +125,7 @@ kaldığını doğruladı.
 
 ### [#46 · Önizleme hatasını ilgili nesne ve varlıkla ilişkilendir](https://github.com/bigsidechannel/mathot/issues/46) (tamamlandı)
 
-[Tanı kontrolü](../scripts/studyo-tani.py) eksik doku ve geçersiz veri
+[Tanı kontrolü](../tools/mathot_cli.py) eksik doku ve geçersiz veri
 için günlükten doğru nesneye gitmeyi, düzeltip yeniden oynatmayı, 16
 kayıt sınırını ve özel yolların dışa aktarılmadığını doğruladı.
 
@@ -162,7 +162,7 @@ ve 18 zaman örneğinde motor #30 eşleşmesini doğruladı.
 
 ### [#49 · Harita boyama ve çarpışma alanı düzenlemeyi birleştir](https://github.com/bigsidechannel/mathot/issues/49) (tamamlandı)
 
-[Harita kontrolü](../scripts/studyo-harita.py) iki katmanda boyama, silme,
+[Harita kontrolü](../tools/mathot_cli.py) iki katmanda boyama, silme,
 geri alma/yineleme, yeni süreçte yükleme, #32 hücre sınırları ve oynatmada
 #31 çarpışma sonucunu doğruladı.
 
@@ -173,7 +173,7 @@ geri alma/yineleme, yeni süreçte yükleme, #32 hücre sınırları ve oynatmad
 
 ### [#50 · Parçacık, ses ve arayüz özelliklerini önizle](https://github.com/bigsidechannel/mathot/issues/50) (tamamlandı)
 
-[Efekt kontrolü](../scripts/studyo-efekt.py) parçacık ömrü, ses seviyesi
+[Efekt kontrolü](../tools/mathot_cli.py) parçacık ömrü, ses seviyesi
 ve HUD hizalamasının kaydedilip ses aygıtı olmadan yeni süreçte
 açıldığını ve önizlemede #33 ile #34 sonuçlarının eşleştiğini doğruladı.
 
@@ -215,7 +215,7 @@ ve sonsuz döngüde editörün donmadan tanı üretmesini doğruladı.
 
 ### [#53 · Boş projeden kod yazmadan oynanabilir örnek üret](https://github.com/bigsidechannel/mathot/issues/53) (tamamlandı)
 
-[Kodsuz örnek kontrolü](../scripts/studyo-ornek.py) boş projeye iki PNG
+[Kodsuz örnek kontrolü](../tools/mathot_cli.py) boş projeye iki PNG
 ve bir WAV bırakır. Nesneler, katı engel, hareket, temasla ses ve puan
 ile yeniden başlatma [editör işlemleriyle](../apps/studio/README.md)
 kurulur. Kaydetme ve yeni süreçte açma sonrasında
@@ -401,7 +401,7 @@ geçti (zaman oynaklığı). Son görseller:
 [gizmo.h](../apps/studio/gizmo.h),
 [gizmo.c](../apps/studio/gizmo.c),
 [gizmo_test.c](../tests/studio/gizmo_test.c) ve
-[studyo-gizmo.py](../scripts/studyo-gizmo.py) ile iki boyutta (`1360×824`,
+[studyo-gizmo.py](../tools/mathot_cli.py) ile iki boyutta (`1360×824`,
 `960×660`) `W` Move (`X`/`Y`/merkez, Snap sabit off-grid eksen), `E`
 Rotate (mavi halka, 15° snap, canlı açı), `R` Scale (yerel `X`/`Y`,
 orantılı köşe), tek atomik undo/redo, no-op/`Esc`/sağ tık iptali,
