@@ -458,10 +458,12 @@ static void parse_stmt(Parser *p) {
     if (p->cur.kind == TOK_ELSE) {
       next_tok(p);
       const size_t jmp_idx = emit(p, MT_VM_JMP, 0);
-      p->bc->code[jz_idx].operand = (int64_t)p->bc->length;
+      if (!p->error)
+        p->bc->code[jz_idx].operand = (int64_t)p->bc->length;
       parse_block(p);
-      p->bc->code[jmp_idx].operand = (int64_t)p->bc->length;
-    } else {
+      if (!p->error)
+        p->bc->code[jmp_idx].operand = (int64_t)p->bc->length;
+    } else if (!p->error) {
       p->bc->code[jz_idx].operand = (int64_t)p->bc->length;
     }
     return;
@@ -475,7 +477,8 @@ static void parse_stmt(Parser *p) {
     const size_t jz_idx = emit(p, MT_VM_JZ, 0);
     parse_block(p);
     emit(p, MT_VM_JMP, (int64_t)loop_start);
-    p->bc->code[jz_idx].operand = (int64_t)p->bc->length;
+    if (!p->error)
+      p->bc->code[jz_idx].operand = (int64_t)p->bc->length;
     return;
   }
   if (p->cur.kind == TOK_RETURN) {
@@ -535,11 +538,18 @@ MtResult mt_script_compile(const char *source, const MtVmHostBinding *hosts,
   while (!p.error && p.cur.kind != TOK_EOF) {
     parse_stmt(&p);
   }
-  if (p.error || out->length == 0)
+  if (p.error || out->length == 0) {
+    *out = (MtScriptBytecode){0};
     return MT_ERROR_INVALID_ARGUMENT;
-  if (out->code[out->length - 1].op != MT_VM_HALT)
-    emit(&p, MT_VM_HALT, 0);
-  return p.error ? MT_ERROR_INVALID_ARGUMENT : MT_SUCCESS;
+  }
+  /* Always append a sentinel HALT so forward jumps to block ends stay in
+   * bounds (e.g. `if (0) { return 1; }`). */
+  emit(&p, MT_VM_HALT, 0);
+  if (p.error) {
+    *out = (MtScriptBytecode){0};
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  return MT_SUCCESS;
 }
 
 int mt_script_find_var(const MtScriptBytecode *bc, const char *name) {

@@ -383,14 +383,35 @@ static MtResult host_add_score(void *ud, const int64_t *args, size_t argc,
   return MT_SUCCESS;
 }
 
+static MtResult host_fail_err(void *ud, const int64_t *args, size_t argc,
+                              int64_t *out_ret) {
+  (void)ud;
+  (void)args;
+  (void)argc;
+  (void)out_ret;
+  return MT_ERROR_IO;
+}
+
+static MtResult host_zero_arity(void *ud, const int64_t *args, size_t argc,
+                                int64_t *out_ret) {
+  (void)ud;
+  (void)args;
+  if (argc != 0 || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 42;
+  return MT_SUCCESS;
+}
+
 static void check_script_compiler_and_hosts(void) {
   int64_t host_score = 10;
   const MtVmHostBinding hosts[] = {
       {.name = "add_score", .fn = host_add_score, .arity = 2},
+      {.name = "fail_now", .fn = host_fail_err, .arity = 0},
+      {.name = "answer", .fn = host_zero_arity, .arity = 0},
   };
   const MtVmContext ctx = {
       .hosts = hosts,
-      .host_count = 1,
+      .host_count = 3,
       .user_data = &host_score,
   };
   const char *src =
@@ -412,17 +433,48 @@ static void check_script_compiler_and_hosts(void) {
   CHECK(host_score == 100);
   CHECK(res.top == 100);
 
+  /* False-branch if/return and zero-arity host calls must jump cleanly. */
+  CHECK(mt_script_eval("if (0) { return 1; }", NULL, 50, &res) == MT_SUCCESS &&
+        res.top == 0);
+  CHECK(mt_script_eval("if (1) { return 7; } else { return 9; }", NULL, 50,
+                       &res) == MT_SUCCESS &&
+        res.top == 7);
+  CHECK(mt_script_eval("if (0) { return 7; } else { return 9; }", NULL, 50,
+                       &res) == MT_SUCCESS &&
+        res.top == 9);
+  CHECK(mt_script_eval("return answer();", &ctx, 50, &res) == MT_SUCCESS &&
+        res.top == 42);
+  /* Host error propagates without overwriting previous result. */
+  res.top = 777;
+  CHECK(mt_script_eval("return fail_now();", &ctx, 50, &res) == MT_ERROR_IO);
+  CHECK(res.top == 777);
+
+  /* Expression statement with host call pops result cleanly. */
+  host_score = 0;
+  CHECK(mt_script_eval("add_score(3, 4); return answer();", &ctx, 50, &res) ==
+        MT_SUCCESS);
+  CHECK(host_score == 12 && res.top == 42);
+
   /* Division by zero and syntax errors must fail cleanly. */
   CHECK(mt_script_eval("return 10 / 0;", NULL, 50, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_script_eval("return 10 % 0;", NULL, 50, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("", NULL, 50, &res) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("// only comment\n", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_script_eval("let = ;", NULL, 50, &res) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("return @;", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_script_eval("return missing_var;", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("missing_var = 5;", NULL, 50, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_script_eval("return unknown_host(1);", &ctx, 50, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_script_eval("return add_score(1);", &ctx, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("return add_score(1, 2, 3);", &ctx, 50, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_script_eval("return add_score(1, , 2);", &ctx, 50, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
@@ -438,8 +490,8 @@ static void check_script_compiler_and_hosts(void) {
             "let identifier_that_is_way_too_long_for_31_chars = 1; return 0;",
             NULL, 50, &res) == MT_ERROR_INVALID_ARGUMENT);
 
-  /* Deeply nested expressions and unary ops hit depth cap without stack
-   * overflow. */
+  /* Deeply nested expressions, unary chains, and blocks hit depth cap cleanly.
+   */
   char deep_parens[256];
   size_t dp = 0;
   deep_parens[dp++] = 'r';
@@ -459,15 +511,61 @@ static void check_script_compiler_and_hosts(void) {
   CHECK(mt_script_eval(deep_parens, NULL, 500, &res) ==
         MT_ERROR_INVALID_ARGUMENT);
 
-  /* Invalid host descriptor rejected at compile time. */
-  MtScriptBytecode bc = {0};
+  char deep_unary[128];
+  size_t du = 0;
+  deep_unary[du++] = 'r';
+  deep_unary[du++] = 'e';
+  deep_unary[du++] = 't';
+  deep_unary[du++] = 'u';
+  deep_unary[du++] = 'r';
+  deep_unary[du++] = 'n';
+  deep_unary[du++] = ' ';
+  for (size_t k = 0; k < 70; ++k)
+    deep_unary[du++] = '!';
+  deep_unary[du++] = '1';
+  deep_unary[du++] = ';';
+  deep_unary[du] = '\0';
+  CHECK(mt_script_eval(deep_unary, NULL, 500, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+
+  /* Invalid host descriptor & failed compile must zero out bytecode. */
+  MtScriptBytecode bc = {.length = 99};
   const MtVmHostBinding bad_host = {
       .name = "too_many", .fn = host_add_score, .arity = 17};
   CHECK(mt_script_compile("return 1;", &bad_host, 1, &bc) ==
         MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_compile("let a = ;", NULL, 0, &bc) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(bc.length == 0 && bc.var_count == 0);
   CHECK(mt_script_compile("let a = 7; return a;", NULL, 0, &bc) == MT_SUCCESS);
   CHECK(mt_script_find_var(&bc, "a") == 0);
   CHECK(mt_script_find_var(&bc, "nope") == -1);
+
+  /* VM stack overflow, call-stack overflow/underflow, bad jump & null host. */
+  MtVmInstr stack_ov[MT_VM_STACK_MAX + 2];
+  for (size_t i = 0; i <= MT_VM_STACK_MAX; ++i)
+    stack_ov[i] = (MtVmInstr){MT_VM_PUSH, (int64_t)i};
+  stack_ov[MT_VM_STACK_MAX + 1] = (MtVmInstr){MT_VM_HALT, 0};
+  CHECK(mt_vm_run((MtVmProgram){stack_ov, MT_VM_STACK_MAX + 2, 256}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+
+  const MtVmInstr call_ov[] = {{MT_VM_CALL, 0}};
+  CHECK(mt_vm_run((MtVmProgram){call_ov, 1, 256}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr ret_uf[] = {{MT_VM_RET, 0}};
+  CHECK(mt_vm_run((MtVmProgram){ret_uf, 1, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr bad_jmp[] = {{MT_VM_JMP, 99}};
+  CHECK(mt_vm_run((MtVmProgram){bad_jmp, 1, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmInstr bad_load[] = {{MT_VM_LOAD, MT_VM_VARS_MAX}};
+  CHECK(mt_vm_run((MtVmProgram){bad_load, 1, 16}, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVmHostBinding null_fn_host = {.name = "n", .fn = NULL, .arity = 0};
+  const MtVmContext bad_ctx = {.hosts = &null_fn_host, .host_count = 1};
+  const MtVmInstr call_null_host[] = {{MT_VM_HOST_CALL, 0}, {MT_VM_HALT, 0}};
+  CHECK(mt_vm_run_ctx((MtVmProgram){call_null_host, 2, 16}, &bad_ctx, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
 
   /* Signed 64-bit overflow and INT64_MIN edge cases are rejected cleanly. */
   const MtVmInstr ov_add[] = {{MT_VM_PUSH, INT64_MAX},

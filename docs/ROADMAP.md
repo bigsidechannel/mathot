@@ -6,15 +6,16 @@ Mathot is a pure **C23 2D game engine** with an integrated visual Studio (`apps/
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
-| Core Engine (Pure C23) | `include/mathot/`, `src/` | 2D math, physics (AABB, circle, SAT polygons, raycast, swept CCD, spring & distance joints, one-way platforms), particles, tilemap, animation, audio/DSP, i18n, UI, save/migration, replay/netsim, Mathot Script compiler + VM (`script_vm.h`), core 2D runtime (`runtime2d.h`), and pure C23 software 2D renderer (`soft2d.h`). |
-| Desktop GPU Renderer | `src/renderer/vulkan/` | Vulkan 1.3 + SDL3 desktop sprite/post2d renderer. |
+| Core Engine (Pure C23) | `include/mathot/`, `src/` | 2D math, physics (AABB, circle, SAT polygons, raycast, swept CCD, spring & distance joints, one-way platforms in `physics2.h`), particles, tilemap, animation, audio/DSP, i18n, UI, save/migration, replay/netsim, Mathot Script compiler + VM (`script_vm.h`), core 2D runtime (`runtime2d.h`), and pure C23 software 2D renderer (`soft2d.h`). |
+| Shared Game Runtime | `src/game_runtime/` | Single shared runtime library (`mathot_studio_runtime`) used by both `mathot-editor` and `mathot-player`. |
+| Desktop GPU Renderer | `src/renderer/vulkan/` | Pure C23 Vulkan 1.3 (`alloc.c`) + SDL3 desktop sprite, 2D dynamic lighting, and post2d renderer. |
 | Web / CPU Renderer | `src/renderer/soft2d/` | Zero-dependency C23 RGBA8 software renderer (CPU headless + WebAssembly Canvas2D `putImageData`). |
-| Headless Editor Core | `src/editor/` | Project, scene, tools, logic, and runtime data model. |
+| Headless Editor Core | `src/editor/` | Isolated project, scene, tools, logic, and runtime data model (`mathot_editor_core`). |
 | Studio & Player Apps | `apps/studio/`, `apps/player/` | Visual 2D editor and standalone game runner. |
-| Showcase Game | `showcase/star_courier/` | 3-sector playable 2D action-platformer built on Mathot 2.0 (native CTest + WebAssembly). |
+| Showcase Games | `showcase/` | 3 playable 2D genres: `star_courier` (top-down action + WASM), `sky_jumper` (platformer), and `nova_swarm` (bullet-hell arena). |
 | Unified CLI | `tools/mathot_cli.py` | Single entry point for checks, studio suites, packaging, atlas, and Colab workflows. |
 
 ## Milestones
 
-- **2.0.0 (Completed):** Pure 2D core (3D modules removed), modularized `apps/studio/` and `tests/studio/`, unified `tools/mathot_cli.py`, `runtime2d` core, upgraded `physics2_ext` (CCD, raycast, SAT polygons, spring joints, one-way platforms), Mathot Script compiler + host C bindings, pure C23 `soft2d` renderer for CPU/WASM, 3-sector Star Courier showcase, macOS ARM64 & WebAssembly CI pipelines.
-- **2.1.x (Next):** Hardware GPU verification on physical Windows/macOS/Linux drivers, live gamepad ergonomics, and mobile (Android/iOS) export templates.
+- **2.0.0 (Code Complete — Pending Final Physical Hardware/Human RC Sign-off):** Pure C23 2D core (3D & C++/VMA removed), pure C23 Vulkan allocator + 2D dynamic lighting shaders, single `src/game_runtime/`, isolated editor core & clean public SDK, unified `tools/mathot_cli.py`, hardened `runtime2d` / `soft2d` / `script_vm` / `physics2` (CCD, raycast, SAT polygons, spring joints, one-way platforms), 3-genre `showcase/` games, Linux/Windows/macOS/WebAssembly CI pipelines.
+- **2.1.x (Next):** Mobile (Android/iOS) export templates and post-2.0 ecosystem expansions.

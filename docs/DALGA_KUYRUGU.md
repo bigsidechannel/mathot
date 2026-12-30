@@ -140,8 +140,8 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 ## Dalga 9 · Mathot 2.0 Çekirdek Sertleştirme ve Kapsam
 
 - [x] D9.1 `b389585`: `soft2d` alt-piksel blit negatif-float UBSan düzeltmesi, Liang-Barsky çizgi kırpması, ekran dışı float→int taşma koruması ve karışım/argüman doğrulaması ile `runtime2d` `NaN`/sınır/alfa korumaları ve genişletilmiş birim testleri (`tests/soft2d.c`, `tests/runtime2d.c`); WebAssembly CI, clang-tidy/format/Doxygen ve çekirdek/UBSan C testleri geçti.
-- [?] D9.2 `script_compiler` ve `script_vm` işaretli 64-bit taşma/`INT64_MIN` koruması, sayısal sabit taşması, 64 özyineleme derinlik sınırı, aşırı uzun tanımlayıcı/konak arity doğrulaması ve genişletilmiş birim testleri (`tests/script_net.c`).
-- [ ] D9.3 `physics2_ext` (swept CCD, SAT çokgen, tek yönlü platform, yay bağlantısı) uç durum ve sayısal kararlılık test kapsamı.
+- [x] D9.2 `script_compiler` ve `script_vm` işaretli 64-bit taşma/`INT64_MIN` koruması, sayısal sabit taşması, 64 özyineleme derinlik sınırı, aşırı uzun tanımlayıcı/konak arity doğrulaması, blok sonu `HALT` garantisi (`if (0) { return 1; }`), hatalı derleme sıfırlaması, yığın/çağrı yığını sınırları ve konak hata yayılımı testleri (`src/script/script_compiler.c`, `tests/script_net.c`).
+- [x] D9.3 `physics2` (`src/physics/physics2_ccd.c`: swept CCD başlangıç örtüşme normali ve hata anında gövde koruması, SAT dejenere çokgen reddi ve CW/temas testleri, yay bağlantısı ve tek yönlü platform `NaN`/taşma korumaları) uç durum ve sayısal kararlılık test kapsamı (`tests/physics2_ext.c`).
 
 ## BLOCKED_HUMAN
 

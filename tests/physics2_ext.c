@@ -318,37 +318,98 @@ int main(void) {
                            (MtCircle2){{5.0F, 0.0F}, 1.0F}, &rh) == MT_SUCCESS);
   CHECK(rh.hit && near_f(rh.distance, 4.0F) && near_f(rh.normal.x, -1.0F));
 
-  /* Swept AABB CCD prevents tunneling through thin walls */
+  /* Swept AABB CCD prevents tunneling through thin walls and slides cleanly */
   const MtAabb2 thin_wall = {{5.0F, -2.0F}, {5.1F, 2.0F}};
   MtBody2 fast = {.position = {0.0F, 0.0F},
-                  .velocity = {500.0F, 0.0F},
+                  .velocity = {500.0F, 20.0F},
                   .acceleration = {0.0F, 0.0F},
                   .half_extents = {0.5F, 0.5F}};
   bool ccd_hit = false;
   CHECK(mt_body2_step_ccd(&fast, 20000000ULL, &thin_wall, 1, &ccd_hit) ==
         MT_SUCCESS);
-  CHECK(ccd_hit && fast.position.x < 5.0F);
+  CHECK(ccd_hit && fast.position.x < 5.0F && near_f(fast.velocity.x, 0.0F) &&
+        fast.velocity.y > 0.0F);
 
-  /* Convex Polygon SAT */
+  /* CCD edge cases: initial overlap returns non-zero normal; invalid obstacle
+   * leaves body unchanged. */
+  MtSweepHit2 sh = {0};
+  CHECK(mt_sweep_aabb2(
+            (MtAabb2){{0.0F, 0.0F}, {2.0F, 2.0F}}, (MtVec2){1.0F, 0.0F},
+            (MtAabb2){{1.0F, 0.0F}, {3.0F, 2.0F}}, &sh) == MT_SUCCESS);
+  CHECK(sh.hit && near_f(sh.toi, 0.0F) &&
+        (fabsf(sh.normal.x) > 0.5F || fabsf(sh.normal.y) > 0.5F));
+  CHECK(mt_sweep_aabb2(
+            (MtAabb2){{0.0F, 0.0F}, {1.0F, 1.0F}}, (MtVec2){0.0F, 0.0F},
+            (MtAabb2){{5.0F, 5.0F}, {6.0F, 6.0F}}, &sh) == MT_SUCCESS &&
+        !sh.hit);
+  CHECK(mt_sweep_aabb2((MtAabb2){{0.0F, 0.0F}, {1.0F, 1.0F}},
+                       (MtVec2){NAN, 0.0F},
+                       (MtAabb2){{5.0F, 5.0F}, {6.0F, 6.0F}},
+                       &sh) == MT_ERROR_INVALID_ARGUMENT);
+  const MtAabb2 bad_obs = {{5.0F, 0.0F}, {2.0F, 1.0F}};
+  MtBody2 keep_body = {.position = {1.0F, 2.0F},
+                       .velocity = {3.0F, 4.0F},
+                       .acceleration = {10.0F, -10.0F},
+                       .half_extents = {0.5F, 0.5F}};
+  CHECK(mt_body2_step_ccd(&keep_body, 16666667ULL, &bad_obs, 1, &ccd_hit) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(near_f(keep_body.position.x, 1.0F) &&
+        near_f(keep_body.velocity.x, 3.0F));
+
+  /* Convex Polygon SAT (overlap, separated, touching, CW winding, invalid) */
   const MtPoly2 tri_a = {.verts = {{0.0F, 0.0F}, {2.0F, 0.0F}, {1.0F, 2.0F}},
                          .count = 3};
   const MtPoly2 tri_b = {.verts = {{1.5F, 0.0F}, {3.5F, 0.0F}, {2.5F, 2.0F}},
                          .count = 3};
+  const MtPoly2 tri_cw = {.verts = {{1.5F, 0.0F}, {2.5F, 2.0F}, {3.5F, 0.0F}},
+                          .count = 3};
+  const MtPoly2 tri_touch = {
+      .verts = {{2.0F, 0.0F}, {4.0F, 0.0F}, {3.0F, 2.0F}}, .count = 3};
   const MtPoly2 tri_far = {
       .verts = {{10.0F, 0.0F}, {12.0F, 0.0F}, {11.0F, 2.0F}}, .count = 3};
+  const MtPoly2 poly_degen = {
+      .verts = {{1.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 1.0F}}, .count = 3};
+  const MtPoly2 poly_nan = {.verts = {{NAN, 0.0F}, {1.0F, 0.0F}, {0.0F, 1.0F}},
+                            .count = 3};
   MtHit2 ph = {0};
   CHECK(mt_collide_poly2(&tri_a, &tri_b, &ph) == MT_SUCCESS && ph.hit &&
         ph.depth > 0.0F);
+  CHECK(mt_collide_poly2(&tri_a, &tri_cw, &ph) == MT_SUCCESS && ph.hit &&
+        ph.depth > 0.0F);
+  CHECK(mt_collide_poly2(&tri_a, &tri_touch, &ph) == MT_SUCCESS && ph.hit &&
+        ph.touching && near_f(ph.depth, 0.0F));
   CHECK(mt_collide_poly2(&tri_a, &tri_far, &ph) == MT_SUCCESS && !ph.hit);
+  CHECK(mt_collide_poly2(&poly_degen, &poly_degen, &ph) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_collide_poly2(&poly_nan, &tri_a, &ph) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_collide_poly2(
+            &(MtPoly2){.verts = {{0.0F, 0.0F}, {1.0F, 0.0F}}, .count = 2},
+            &tri_a, &ph) == MT_ERROR_INVALID_ARGUMENT);
 
-  /* Damped spring joint pulls stretched bodies together */
+  /* Damped spring joint pulls stretched bodies together & rejects invalid */
   MtBody2 sa = {.position = {0.0F, 0.0F}, .half_extents = {0.5F, 0.5F}};
   MtBody2 sb = {.position = {10.0F, 0.0F}, .half_extents = {0.5F, 0.5F}};
   CHECK(mt_body2_constrain_spring(&sa, &sb, 2.0F, 20.0F, 1.0F, 0.05F) ==
         MT_SUCCESS);
-  CHECK(sa.velocity.x > 0.0F && sb.velocity.x < 0.0F);
+  CHECK(sa.velocity.x > 0.0F && sb.velocity.x < 0.0F &&
+        near_f(sa.velocity.x, -sb.velocity.x));
+  /* Coincident bodies are a safe no-op. */
+  MtBody2 sc1 = {.position = {3.0F, 3.0F}};
+  MtBody2 sc2 = {.position = {3.0F, 3.0F}};
+  CHECK(mt_body2_constrain_spring(&sc1, &sc2, 1.0F, 10.0F, 1.0F, 0.016F) ==
+            MT_SUCCESS &&
+        near_f(sc1.velocity.x, 0.0F));
+  /* Self-constraint, negative stiffness, and NaN body rejected cleanly. */
+  CHECK(mt_body2_constrain_spring(&sa, &sa, 1.0F, 10.0F, 1.0F, 0.016F) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_body2_constrain_spring(&sa, &sb, 1.0F, -1.0F, 1.0F, 0.016F) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  MtBody2 bad_spring = {.position = {NAN, 0.0F}};
+  CHECK(mt_body2_constrain_spring(&bad_spring, &sb, 1.0F, 10.0F, 1.0F,
+                                  0.016F) == MT_ERROR_INVALID_ARGUMENT);
 
-  /* One-way platform blocks descent from above, ignores ascent from below */
+  /* One-way platform blocks descent from above, ignores ascent and horizontal
+   * miss, and rejects invalid body/platform inputs. */
   const MtAabb2 plat = {{0.0F, 4.0F}, {10.0F, 4.5F}};
   MtBody2 runner = {.position = {5.0F, 4.8F},
                     .velocity = {0.0F, -3.0F},
@@ -359,5 +420,20 @@ int main(void) {
   runner.velocity.y = 5.0F;
   CHECK(mt_body2_resolve_oneway(&runner, plat, 3.5F) == MT_SUCCESS);
   CHECK(near_f(runner.position.y, 4.2F) && near_f(runner.velocity.y, 5.0F));
+  /* Horizontal miss is ignored. */
+  MtBody2 outside_runner = {.position = {15.0F, 4.8F},
+                            .velocity = {0.0F, -3.0F},
+                            .half_extents = {0.5F, 0.5F}};
+  CHECK(mt_body2_resolve_oneway(&outside_runner, plat, 4.6F) == MT_SUCCESS);
+  CHECK(near_f(outside_runner.position.y, 4.8F) &&
+        near_f(outside_runner.velocity.y, -3.0F));
+  /* Invalid NaN prev_bottom_y and negative half_extents rejected. */
+  CHECK(mt_body2_resolve_oneway(&runner, plat, NAN) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  MtBody2 bad_runner = {.position = {5.0F, 4.8F},
+                        .velocity = {0.0F, -1.0F},
+                        .half_extents = {-0.5F, 0.5F}};
+  CHECK(mt_body2_resolve_oneway(&bad_runner, plat, 4.6F) ==
+        MT_ERROR_INVALID_ARGUMENT);
   return 0;
 }

@@ -114,12 +114,11 @@ MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment,
   return MT_SUCCESS;
 }
 
-static bool sweep_ray_aabb(MtVec2 origin, MtVec2 delta, float max_dist,
+static bool sweep_ray_aabb(MtVec2 origin, MtVec2 delta, float dir_len,
                            MtAabb2 box, float *out_dist, MtVec2 *out_normal) {
-  const float dir_len = sqrtf(delta.x * delta.x + delta.y * delta.y);
   const MtVec2 d = {delta.x / dir_len, delta.y / dir_len};
   float tmin = 0.0F;
-  float tmax = max_dist;
+  float tmax = dir_len;
   MtVec2 normal = {0.0F, 0.0F};
   const float orig[2] = {origin.x, origin.y};
   const float dir[2] = {d.x, d.y};
@@ -169,7 +168,13 @@ MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
       .min = {target.min.x - half.x, target.min.y - half.y},
       .max = {target.max.x + half.x, target.max.y + half.y},
   };
-  const float dlen = sqrtf(delta.x * delta.x + delta.y * delta.y);
+  if (!valid_vec2(half) || !valid_vec2(center) || !valid_aabb2(expanded)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const float dlen = hypotf(delta.x, delta.y);
+  if (!isfinite(dlen)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
   if (dlen <= 1e-8F) {
     MtHit2 overlap = {0};
     const MtResult r = mt_collide_aabb2(moving, target, &overlap);
@@ -184,6 +189,13 @@ MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
   if (!sweep_ray_aabb(center, delta, dlen, expanded, &hit_dist, &hit_normal)) {
     *out = (MtSweepHit2){0};
     return MT_SUCCESS;
+  }
+  if (hit_dist == 0.0F && hit_normal.x == 0.0F && hit_normal.y == 0.0F) {
+    MtHit2 overlap = {0};
+    const MtResult r = mt_collide_aabb2(moving, target, &overlap);
+    if (r != MT_SUCCESS)
+      return r;
+    hit_normal = overlap.normal;
   }
   float toi = hit_dist / dlen;
   if (toi < 0.0F)
@@ -204,20 +216,27 @@ MtResult mt_body2_step_ccd(MtBody2 *body, uint64_t step_ns,
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const float dt = (float)((double)step_ns * 1e-9);
-  body->velocity.x += body->acceleration.x * dt;
-  body->velocity.y += body->acceleration.y * dt;
+  MtBody2 next = *body;
+  next.velocity.x += next.acceleration.x * dt;
+  next.velocity.y += next.acceleration.y * dt;
+  if (!valid_vec2(next.velocity)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
 
   float remaining = 1.0F;
   bool collided = false;
   for (int iter = 0; iter < 3 && remaining > 1e-5F; ++iter) {
-    const MtVec2 delta = {body->velocity.x * dt * remaining,
-                          body->velocity.y * dt * remaining};
+    const MtVec2 delta = {next.velocity.x * dt * remaining,
+                          next.velocity.y * dt * remaining};
     const MtAabb2 cur = {
-        .min = {body->position.x - body->half_extents.x,
-                body->position.y - body->half_extents.y},
-        .max = {body->position.x + body->half_extents.x,
-                body->position.y + body->half_extents.y},
+        .min = {next.position.x - next.half_extents.x,
+                next.position.y - next.half_extents.y},
+        .max = {next.position.x + next.half_extents.x,
+                next.position.y + next.half_extents.y},
     };
+    if (!valid_vec2(delta) || !valid_aabb2(cur)) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
     float best_toi = 1.0F;
     MtVec2 best_normal = {0.0F, 0.0F};
     bool hit_any = false;
@@ -233,23 +252,29 @@ MtResult mt_body2_step_ccd(MtBody2 *body, uint64_t step_ns,
       }
     }
     if (!hit_any) {
-      body->position.x += delta.x;
-      body->position.y += delta.y;
+      next.position.x += delta.x;
+      next.position.y += delta.y;
+      if (!valid_vec2(next.position))
+        return MT_ERROR_INVALID_ARGUMENT;
       break;
     }
     collided = true;
     const float safe_toi = best_toi > 1e-4F ? (best_toi - 1e-4F) : 0.0F;
-    body->position.x += delta.x * safe_toi;
-    body->position.y += delta.y * safe_toi;
+    next.position.x += delta.x * safe_toi;
+    next.position.y += delta.y * safe_toi;
     /* Slide along the remaining tangent velocity. */
     const float vn =
-        body->velocity.x * best_normal.x + body->velocity.y * best_normal.y;
+        next.velocity.x * best_normal.x + next.velocity.y * best_normal.y;
     if (vn < 0.0F) {
-      body->velocity.x -= vn * best_normal.x;
-      body->velocity.y -= vn * best_normal.y;
+      next.velocity.x -= vn * best_normal.x;
+      next.velocity.y -= vn * best_normal.y;
+    }
+    if (!valid_vec2(next.position) || !valid_vec2(next.velocity)) {
+      return MT_ERROR_INVALID_ARGUMENT;
     }
     remaining *= (1.0F - best_toi);
   }
+  *body = next;
   if (out_collided)
     *out_collided = collided;
   return MT_SUCCESS;
@@ -300,6 +325,7 @@ MtResult mt_collide_poly2(const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out) {
 
   float min_overlap = 1e30F;
   MtVec2 best_axis = {0.0F, 1.0F};
+  bool tested_axis = false;
   const MtPoly2 *polys[2] = {a, b};
   for (int pi = 0; pi < 2; ++pi) {
     const MtPoly2 *p = polys[pi];
@@ -308,12 +334,17 @@ MtResult mt_collide_poly2(const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out) {
       const MtVec2 p1 = p->verts[(i + 1) % p->count];
       const float ex = p1.x - p0.x;
       const float ey = p1.y - p0.y;
-      const float len = sqrtf(ex * ex + ey * ey);
-      if (len <= 1e-7F)
+      const float len = hypotf(ex, ey);
+      if (!isfinite(len) || len <= 1e-7F)
         continue;
+      tested_axis = true;
       const MtVec2 axis = {-ey / len, ex / len};
       const PolySpan sa = poly_project(a, axis);
       const PolySpan sb = poly_project(b, axis);
+      if (!isfinite(sa.min) || !isfinite(sa.max) || !isfinite(sb.min) ||
+          !isfinite(sb.max)) {
+        return MT_ERROR_INVALID_ARGUMENT;
+      }
       const float overlap = (sa.max < sb.max ? sa.max : sb.max) -
                             (sa.min > sb.min ? sa.min : sb.min);
       if (overlap < -1e-5F) {
@@ -325,6 +356,9 @@ MtResult mt_collide_poly2(const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out) {
         best_axis = axis;
       }
     }
+  }
+  if (!tested_axis) {
+    return MT_ERROR_INVALID_ARGUMENT;
   }
 
   const MtVec2 ca = poly_centroid(a);
@@ -347,14 +381,20 @@ MtResult mt_collide_poly2(const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out) {
 MtResult mt_body2_constrain_spring(MtBody2 *a, MtBody2 *b, float rest_length,
                                    float stiffness, float damping,
                                    float dt_sec) {
-  if (!a || !b || a == b || !isfinite(rest_length) || rest_length < 0.0F ||
-      !isfinite(stiffness) || stiffness < 0.0F || !isfinite(damping) ||
-      damping < 0.0F || !isfinite(dt_sec) || dt_sec < 0.0F) {
+  if (!a || !b || a == b || !valid_vec2(a->position) ||
+      !valid_vec2(a->velocity) || !valid_vec2(b->position) ||
+      !valid_vec2(b->velocity) || !isfinite(rest_length) ||
+      rest_length < 0.0F || !isfinite(stiffness) || stiffness < 0.0F ||
+      !isfinite(damping) || damping < 0.0F || !isfinite(dt_sec) ||
+      dt_sec < 0.0F) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const float dx = b->position.x - a->position.x;
   const float dy = b->position.y - a->position.y;
-  const float dist = sqrtf(dx * dx + dy * dy);
+  const float dist = hypotf(dx, dy);
+  if (!isfinite(dist)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
   if (dist <= 1e-6F) {
     return MT_SUCCESS;
   }
@@ -364,16 +404,27 @@ MtResult mt_body2_constrain_spring(MtBody2 *a, MtBody2 *b, float rest_length,
                       (b->velocity.y - a->velocity.y) * dir.y;
   const float force = stiffness * stretch + damping * rel_v;
   const float impulse = force * dt_sec * 0.5F;
-  a->velocity.x += dir.x * impulse;
-  a->velocity.y += dir.y * impulse;
-  b->velocity.x -= dir.x * impulse;
-  b->velocity.y -= dir.y * impulse;
+  if (!isfinite(impulse)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const MtVec2 va = {a->velocity.x + dir.x * impulse,
+                     a->velocity.y + dir.y * impulse};
+  const MtVec2 vb = {b->velocity.x - dir.x * impulse,
+                     b->velocity.y - dir.y * impulse};
+  if (!valid_vec2(va) || !valid_vec2(vb)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  a->velocity = va;
+  b->velocity = vb;
   return MT_SUCCESS;
 }
 
 MtResult mt_body2_resolve_oneway(MtBody2 *body, MtAabb2 platform,
                                  float prev_bottom_y) {
-  if (!body || !valid_aabb2(platform) || !isfinite(prev_bottom_y)) {
+  if (!body || !valid_vec2(body->position) || !valid_vec2(body->velocity) ||
+      !valid_vec2(body->half_extents) || body->half_extents.x < 0.0F ||
+      body->half_extents.y < 0.0F || !valid_aabb2(platform) ||
+      !isfinite(prev_bottom_y)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const float left = body->position.x - body->half_extents.x;
