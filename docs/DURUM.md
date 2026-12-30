@@ -6,6 +6,13 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
+30 Aralık 2026 · Gamepad başlatma, menü gezintisi (D-pad/South) ve bağlantı
+kopması `edf6ca0` üzerinde Colab Linux Xvfb llvmpipe ile doğrulandı:
+`examples/studio/gamepad.c`, `gamepad_test.c`, `virtual_gamepad.h`;
+`build-gpu` (GCC) CTest 109/109, ASan/UBSan `editor.*` 20/20,
+`clang-format-18` 0 hata. `logic_adv` testindeki replay sızıntısı giderildi.
+Fiziksel oyun kumandası doğrulaması (`09.07`) insanda bekliyor.
+
 30 Aralık 2026 · [D8.32–D8.33](DALGA_KUYRUGU.md) `4226738` üzerinde Colab
 Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 kayıt sürümü göçü
 (`MtSaveMigrateInfo`, `MtSaveMigrateFn`, `MtSaveReadOptions`, `MtSavePair`,
