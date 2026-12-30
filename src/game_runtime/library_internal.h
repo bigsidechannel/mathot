@@ -8,13 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-  Studio *s;
-  const char *root;
-  const char *sub;
-  int depth;
-} AssetScanCtx;
-
 bool studio_lib_upload(Studio *s, SDL_Surface *src, MtTexture *out);
 SDL_Surface *studio_lib_builtin(const char *name);
 bool studio_lib_sheet(Studio *s, bool icons);
