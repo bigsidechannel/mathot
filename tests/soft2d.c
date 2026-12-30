@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <math.h>
 #include <mathot/soft2d.h>
+#include <string.h>
 
 static void test_blends_and_primitives(void) {
   MtSoft2D *fb = NULL;
