@@ -6,50 +6,44 @@
 
 [#96 · İlk kullanıcıyla iki sahneli oyun akışını ölç](https://github.com/bigsidechannel/mathot/issues/96)
 
-30 Aralık 2026 · [D8.25–D8.28](DALGA_KUYRUGU.md) `6f9e546` üzerinde Colab
-Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 `MtKeyBinding`,
-`MtKeyRebind`, `mt_input_unbind`, `mt_input_rebind`, `mt_input_get_bindings`
-(`include/mathot/input.h`, `src/input/input.c`), `mt_ui_pointer_hover`,
-`MtUiTextWrapSpec`, `MtUiTextLayout`, `mt_ui_text_wrap`, `mt_ui_text_wrapped`
-(`include/mathot/ui.h`, `src/ui/ui.c`, `src/ui/text.c`), `MtColorPair`,
-`mt_color_luminance`, `mt_color_contrast_ratio`, `mt_color_grayscale`
-(`include/mathot/accessibility.h`, `src/accessibility/accessibility.c`),
-stüdyoda `key_prim_down`/`key_sec_down`, `SDL_SCANCODE_COUNT` doğrulaması,
-sıkı `.input`/`.ui` ayrıştırıcıları, `studio_input_map_axis2d_kb`,
-`studio_game_ui_has_focusable`, `studio_game_ui_check_layout_overflow`,
-`input_ui_rt` telemetrisi, dar ekranda UTF-8 satır sarma/kısaltma ve renk
-dışı üçlü geometrik odak çerçevesi (`engine_systems.h`, `input_actions.c`,
-`game_ui.c`, `studio.h`, `sim.c`, `world.c`, `input_events.c`),
-`mathot-player --test-input-script`, `examples/studio/input_ui_adv_test.c` ve
-`scripts/studyo-girdi-arayuz.py` (`editor.input_ui_adv`) eklendi.
-`clang-format-18` 0 hata, sıkı C23 (`-std=c23 -Wall -Wextra -Wpedantic
--Werror`) 8/8, `run-clang-tidy-18 -p build-debug` `CI_TIDY_RC=0`,
-`api-belgesi.py` (**360 işlev**), `build-gpu` (GCC 13.3.0, 297/297,
-`PLAYER_EDITOR_SYMS=0`), `--test-foundation` OK (`STUDIO_INPUT_ACTIONS_OK`,
-`STUDIO_GAME_UI_OK`), `build-gpu` hedefli CTest **8/8** (28,03 sn;
-`input.input` 0,00 sn, `product.product` 0,00 sn, `editor.invalid_test_args`
-0,10 sn, `player.invalid_args` 0,27 sn, `editor.keyboard` 7,66 sn,
-`editor.audio_adv` 10,92 sn, `editor.input_ui_adv` 8,75 sn,
-`build.gpu_manifest` 0,31 sn) + `ui.*` **4/4** (0,19 sn; `ui.menu`,
-`ui.ui_layout`, `ui.ui_focus`, `ui.ui_text` 0,16 sn),
-`studyo-dil-arayuz.py` ve `studyo-girdi-arayuz.py`
-(`INPUT_UI_BUILD_OK action=MoveRight key=L widgets=5 locale=tr scale=1.50`,
-`INPUT_UI_REBIND_OK key=L old_d_dx=0.000 new_l_dx=2.333 bad_rejected=5`,
-`INPUT_UI_FOCUS_OK hover_b2=3 empty_kept=3 down_b3=4 shift_tab_b2=3
-act=fsm:OpenSettings fsm=Settings b2_xy=320,141`,
-`INPUT_UI_UTF8_NARROW_OK overflow=0 w320_lit=1970 w360_lit=1970 out_lit=0`,
-`INPUT_UI_NOCOLOR_OK classified=3/3 min_margin=0.783`, `320x480`
-`--project`/`--pak` `ui_overflow=0` ve RGB8 piksel eşliği,
-`input_ui_adv_ok rebind=1 focus_handoff=1 utf8_narrow=1 nocolor_menu=1
-pak_parity=1`), `build-debug` CPU CTest **76/76** (284,19 sn), `build-asan`
-(Clang-18 + `libclang-rt-18-dev`, ASan+UBSan+LSan) **76/76** (290,31 sn),
-`build-ubsan` (Clang-18) hedefli **5/5** (0,03 sn) ve `build-release` (GCC)
+30 Aralık 2026 · [D8.29–D8.31](DALGA_KUYRUGU.md) `5c0fa0f` üzerinde Colab
+Linux Xvfb llvmpipe ile doğrulandı: geriye uyumlu 1.x C23 `MtAssetRelocate`,
+`mt_resources_relocate`, `mt_asset_path`, `mt_resources_is_cached`
+(`include/mathot/resources.h`, `src/resources/resources.c`, `RelocSlot`),
+stüdyoda sıkı `.meta` ayrıştırıcısı, `studio_asset_reg_remove_path`,
+`studio_asset_reg_prune_missing`, `studio_rename_asset`,
+`studio_reimport_asset`, `studio_delete_asset`,
+`studio_asset_prune_missing_cache`, bozuk yerinde yenilemede görsel/atlas
+önizleme koruma (`stale_preview`), `audio_mixer.cues` yeniden bağlama/onarım
+(`engine_systems.h`, `asset_pipeline.c`, `library.c`, `atlas.c`,
+`commands.c`, `drawer.c`, `studio.h`), `examples/studio/asset_adv_test.c` ve
+`scripts/studyo-varlik-ileri.py` (`editor.asset_adv`) eklendi.
+`clang-format-18` 0 hata, Clang-18 sıkı C23 derlemesi (`162/162`),
+`run-clang-tidy-18 -p build-debug` `CI_TIDY_RC=0`, `api-belgesi.py`
+(**363 işlev**), `build-gpu` (GCC 13.3.0, `PLAYER_EDITOR_SYMS=0`),
+`--test-foundation` OK (`STUDIO_ASSET_PIPELINE_OK relocate=1 reimport=1
+atlas_pack=1 save_reload=1 bad_rejected=6 prune=1`,
+`STUDIO_ASSET_REPAIR_D51_OK`), `build-gpu` hedefli CTest **10/10**
+(22,71 sn; `resources.image` 0,00 sn, `resources.ktx2` 0,00 sn,
+`resources.async` 0,01 sn, `resources.pixels` 0,17 sn, `editor.asset_adv`
+1,95 sn, `editor.input_ui_adv` 8,62 sn, `editor.audio_adv` 11,21 sn,
+`build.gpu_manifest` 0,29 sn), `studyo-varlik-ileri.py`
+(`ASSET_ADV_BUILD_OK hero_id=1001 sfx_id=1006 extra_id=1003 live_tex=366`,
+`ASSET_ADV_RENAME_OK hero_id=1001 sfx_id=1006 refs=6 bad_meta_rejected=4`,
+`ASSET_ADV_REIMPORT_OK bad_diff=0 stale_preserved=1 atlas_preserved=1
+recovered_g=225.0`, `ASSET_ADV_CACHE_CLEAN_OK pruned=1 live_delta=-3
+destroyed_delta=4`, `asset_adv_ok rename_id=1 bad_reimport_preserve=1
+delete_cache_clean=1 pak_parity=1`), `studyo-atlas-anim.py`
+(`ATLAS_ANIM_ALL_OK`), `build-debug` CPU CTest **76/76** (256,79 sn),
+`build-asan` (Clang-18 + `libclang-rt-18-dev`, ASan+UBSan+LSan) **76/76**
+(281,74 sn), `build-ubsan` (Clang-18) hedefli **6/6** (0,42 sn;
+`resources.*` + `filesystem.*`) ve `build-release` (GCC)
 `tuketici-kontrol.py --migration --cc gcc` (19 hata kodu eşliği + **47/47**
-eski tüketici göçü) geçti. [Hedef haritasında](atlas/README.md) **103/117**
-ölçüt tamamlandı (%88,0; Alan 09 `Girdi ve oyun arayüzü` 6/7 — tüm otomatik
-ölçütler kapandı, `09.07` fiziksel oyun kumandası `#96` altında insan/cihaz).
-Sıradaki otomatik adaylar: Alan 10 (`10.06`–`10.08`, Varlık yönetimi).
+eski tüketici göçü) geçti. [Hedef haritasında](atlas/README.md) **106/117**
+ölçüt tamamlandı (%90,6; Alan 10 `Varlık yönetimi` **8/8**). Sıradaki
+otomatik adaylar: Alan 11 (`11.10`–`11.11`, Oyun mantığı).
 
+D8.25–D8.28 (`09.03`–`09.06`) `6f9e546` (`22f366f` CI 8/8) üzerinde,
 D8.21–D8.24 (`08.03`–`08.06`) `9917859` (`f17cb47` CI 8/8) üzerinde,
 D8.18–D8.20 (`07.06`–`07.08`) `d02610f` (`d068c85` CI 8/8) üzerinde,
 D8.14–D8.17 (`05.04`–`05.07`) `c0a5cdd` (`b531792` CI 8/8) üzerinde,

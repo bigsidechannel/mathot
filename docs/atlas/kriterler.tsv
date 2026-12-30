@@ -82,9 +82,9 @@ id	alan	durum	tarih	kaynak	kabul
 10.03	Varlık yönetimi	done	2026-12-21	#106	Varlıkları ara ve göreli yolu göster
 10.04	Varlık yönetimi	done	2026-12-21	#116	Eksik görseli yeniden bağla
 10.05	Varlık yönetimi	done	2026-12-20	#72	Taşınan projenin bağımlılıklarını denetle
-10.06	Varlık yönetimi	unknown	-	plan	Dosya adını değiştirirken kimliği koru
-10.07	Varlık yönetimi	unknown	-	plan	Bozuk içe aktarımda eski önizlemeyi koru
-10.08	Varlık yönetimi	unknown	-	plan	Silinen kaynağın önbelleğini temizle
+10.06	Varlık yönetimi	done	2026-12-30	D8.29	Dosya adını değiştirirken kimliği koru
+10.07	Varlık yönetimi	done	2026-12-30	D8.30	Bozuk içe aktarımda eski önizlemeyi koru
+10.08	Varlık yönetimi	done	2026-12-30	D8.31	Silinen kaynağın önbelleğini temizle
 11.01	Oyun mantığı	done	2026-12-28	D4.1	Değişkenleri ve durum makinesini izle
 11.02	Oyun mantığı	done	2026-12-28	D4.2	Canlı betik yenileme ve yol bulmayı bağla
 11.03	Oyun mantığı	done	2026-12-28	#166	Temasta hedefi topla

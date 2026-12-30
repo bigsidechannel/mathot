@@ -1758,3 +1758,28 @@ FNV-1a doğrulamasıyla Türkçe hata verip reddedilir (`STUDIO_PAK_SECURITY_OK`
   gri tonlamada 3 odak hedefinin kör ayrışmasını (`INPUT_UI_NOCOLOR_OK
   classified=3/3 min_margin=0.783`) doğrular (`input_ui_adv_ok rebind=1
   focus_handoff=1 utf8_narrow=1 nocolor_menu=1 pak_parity=1`).
+
+## Kimlik korumalı yeniden adlandırma, güvenli reimport ve önbellek temizliği (D8.29–D8.31)
+
+- `asset_pipeline.c` (`studio_asset_reg_load`, `studio_asset_reg_relocate`,
+  `studio_asset_reg_remove_path`, `studio_asset_reg_prune_missing`) kesik
+  satır, yinelenen kimlik/yol, `aid=0`, geçersiz tür, `..` ve çöp sonekleri
+  reddeder; budama sonrasında `next_id` monoton kalır.
+- `library.c` ve `atlas.c` içinde `studio_rename_asset` dosya ve tüm sahne,
+  animasyon, kural, ses mikseri ve UI başvurularını kalıcı `asset_id` ile
+  doku kimliğini koruyarak günceller. `studio_reimport_asset` yeni dosyayı
+  diske yazmadan önce çözer ve atomik değiştirir; bozuk yerinde yeniden
+  yüklemede önceki geçerli görsel (`stale_preview=true`) ve atlas dokusu
+  korunur (`drawer.c` üzerinde `"Stale · Reimport err"` etiketi).
+- `studio_delete_asset` ve `studio_asset_prune_missing_cache` silinen
+  kaynağın GPU dokusunu ve `project.meta` kaydını temizler.
+- `scripts/studyo-varlik-ileri.py` (`editor.asset_adv`, `5c0fa0f` Colab
+  Xvfb llvmpipe 1,95 sn) yeniden adlandırma ve kapalıyken diskte taşımayı
+  (`ASSET_ADV_RENAME_OK hero_id=1001 sfx_id=1006 refs=6
+  bad_meta_rejected=4`), bozuk reimport ve atlas korumasını
+  (`ASSET_ADV_REIMPORT_OK bad_diff=0 stale_preserved=1 atlas_preserved=1
+  recovered_g=225.0`), silinen 3 dokunun GPU temizliğini
+  (`ASSET_ADV_CACHE_CLEAN_OK pruned=1 live_delta=-3 destroyed_delta=4`) ve
+  `mathot-editor`/`--project`/`--pak` üçlü eşliğini doğrular
+  (`asset_adv_ok rename_id=1 bad_reimport_preserve=1 delete_cache_clean=1
+  pak_parity=1`).

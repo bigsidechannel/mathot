@@ -2,6 +2,17 @@
 
 ## Yayımlanmamış
 
+- Dalga 8 D8.29–D8.31 kapsamında [geriye uyumlu 1.x C23 varlık taşıma ve
+  önbellek sorgu yardımcıları](src/resources/README.md) (`MtAssetRelocate`,
+  `mt_resources_relocate`, `mt_asset_path`, `mt_resources_is_cached`),
+  stüdyo sıkı `.meta` ayrıştırıcısı, `studio_rename_asset`,
+  `studio_reimport_asset`, `studio_delete_asset`,
+  `studio_asset_prune_missing_cache`, bozuk yerinde yenilemede görsel/atlas
+  önizleme koruma (`stale_preview`), `audio_mixer.cues` yeniden bağlama ve
+  `scripts/studyo-varlik-ileri.py` (`editor.asset_adv`) eklendi (`5c0fa0f`).
+  Alan 10 (`Varlık yönetimi`) 8/8 tamamlandı; eklenen API ve stüdyo
+  davranışları 1.44.0 adayı kapsamındadır.
+
 - Dalga 8 D8.25–D8.28 kapsamında [geriye uyumlu 1.x C23 tuş bağı yeniden
   atama](src/input/README.md) (`MtKeyBinding`, `MtKeyRebind`,
   `mt_input_unbind`, `mt_input_rebind`, `mt_input_get_bindings`),

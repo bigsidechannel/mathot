@@ -50,3 +50,13 @@ sonlandırır. `MtResourceStats` içindeki `current_bytes` ve `peak_bytes`
 depodaki etkin ve tepe CPU bellek kullanımını izler. [Asenkron
 test](../../tests/async_load.c) için `ctest --test-dir build-files -R
 resources.async -V` çalıştır.
+
+## Yeniden adlandırma ve önbellek sorgusu (1.44.0 adayı)
+
+`MtAssetRelocate`, `mt_resources_relocate`, `mt_asset_path` ve
+`mt_resources_is_cached` yüklü varlıkların mantıksal yolunu sahip kimliğini
+ve piksel verisini bozmadan atomik biçimde taşır (`D8.29`, `10.06`). Çakışan
+hedef, boş veya eksik kaynak `MT_ERROR_INVALID_ARGUMENT` ile mevcut yolları
+korur. Bozuk yenilemede önceki pikseller korunur (`D8.30`, `10.07`); silinen
+kaynağın son sahibi bırakıldığında önbellek girdisi ve bellek sayacı
+sıfırlanır (`D8.31`, `10.08`).
