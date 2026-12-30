@@ -8,9 +8,9 @@ static bool pump_pad(Studio *s) {
   SDL_PumpEvents();
   SDL_Event ev;
   int n;
-  while ((n = SDL_PeepEvents(&ev, 1, SDL_GETEVENT,
-                             SDL_EVENT_GAMEPAD_AXIS_MOTION,
-                             SDL_EVENT_GAMEPAD_REMAPPED)) == 1)
+  while (
+      (n = SDL_PeepEvents(&ev, 1, SDL_GETEVENT, SDL_EVENT_GAMEPAD_AXIS_MOTION,
+                          SDL_EVENT_GAMEPAD_REMAPPED)) == 1)
     if (!editor_event(s, ev))
       return false;
   return n == 0;
@@ -28,10 +28,9 @@ static bool check_menu(Studio *s, const char *prefix, const uint32_t ids[3]) {
     editor_command(s, MT_ECMD_TOGGLE_PLAY);
   if (!studio_runtime_start_play(s))
     return false;
-  const int buttons[] = {SDL_GAMEPAD_BUTTON_DPAD_UP,
-                         SDL_GAMEPAD_BUTTON_DPAD_DOWN,
-                         SDL_GAMEPAD_BUTTON_DPAD_DOWN,
-                         SDL_GAMEPAD_BUTTON_SOUTH};
+  const int buttons[] = {
+      SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+      SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_SOUTH};
   const uint32_t focused[] = {ids[2], ids[0], ids[1], ids[1]};
   for (int f = 0; f < 10; ++f) {
     studio_input_map_begin_frame(&s->input_map);
@@ -121,7 +120,8 @@ static bool check_bindings(Studio *s) {
   return true;
 }
 
-bool studio_check_gamepad(Studio *s, const char *prefix, const uint32_t ids[3]) {
+bool studio_check_gamepad(Studio *s, const char *prefix,
+                          const uint32_t ids[3]) {
   const bool already_connected = s->gamepad != NULL;
   SDL_JoystickID first = studio_attach_test_gamepad();
   SDL_JoystickID second = 0;
@@ -142,8 +142,8 @@ bool studio_check_gamepad(Studio *s, const char *prefix, const uint32_t ids[3]) 
   if (!second || !pump_pad(s) || s->gamepad_id != first)
     goto done;
   SDL_Event foreign = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN,
-                                  .which = second,
-                                  .button = SDL_GAMEPAD_BUTTON_SOUTH}};
+                                   .which = second,
+                                   .button = SDL_GAMEPAD_BUTTON_SOUTH}};
   StudioInputMap *m = &s->input_map;
   studio_input_map_apply_key(m, SDL_SCANCODE_A, true);
   if (!editor_event(s, foreign) || studio_input_map_held(m, "Jump") ||
@@ -151,8 +151,7 @@ bool studio_check_gamepad(Studio *s, const char *prefix, const uint32_t ids[3]) 
                                   SDL_GAMEPAD_AXIS_LEFTY, -32768) ||
       !press(s, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true) ||
       !studio_input_map_held(m, "MoveRight") ||
-      !studio_input_map_held(m, "MoveUp") ||
-      !SDL_DetachVirtualJoystick(first))
+      !studio_input_map_held(m, "MoveUp") || !SDL_DetachVirtualJoystick(first))
     goto done;
   first = 0;
   if (!pump_pad(s) || studio_input_map_held(m, "MoveRight") ||
