@@ -898,6 +898,50 @@ static bool check_input_actions(void) {
   studio_input_map_init(&bad);
   ok = ok &&
        studio_input_map_load(&bad, "/tmp/mathot_input_test.mtscene.bad") == -1;
+  /* Strict .input validation + simultaneous primary/secondary + axis2d_kb. */
+  static const char *const kBadInputs[4] = {
+      "mathot-input-v1\ncount=99\naction=Jump 44 0 1 -1 0.200\n",
+      "mathot-input-v1\ncount=1\naction=Jump 99999 0 1 -1 0.200\n",
+      "mathot-input-v1\ncount=1\naction=Jump 44 0 1 -1 0.200 junk\n",
+      "mathot-input-v1\ncount=2\naction=Jump 44 0 1 -1 0.200\n"
+      "action=Jump 45 0 1 -1 0.200\n",
+  };
+  for (size_t bi = 0; ok && bi < SDL_arraysize(kBadInputs); ++bi) {
+    FILE *ef = fopen(f_bad, "wb");
+    if (ef) {
+      fputs(kBadInputs[bi], ef);
+      fclose(ef);
+    }
+    StudioInputMap keep;
+    studio_input_map_init(&keep);
+    studio_input_map_defaults(&keep);
+    ok = studio_input_map_load(&keep, "/tmp/mathot_input_test.mtscene.bad") ==
+             -1 &&
+         keep.count == 8;
+    studio_input_map_free(&keep);
+  }
+  studio_input_map_reset_runtime(&m);
+  const int mr_i = studio_input_map_find(&m, "MoveRight");
+  ok = ok && mr_i >= 0 &&
+       studio_input_map_rebind_key(&m, mr_i, SDL_SCANCODE_L, false) &&
+       studio_input_map_rebind_key(&m, mr_i, SDL_SCANCODE_RIGHT, true);
+  studio_input_map_apply_key(&m, SDL_SCANCODE_L, true);
+  studio_input_map_apply_key(&m, SDL_SCANCODE_RIGHT, true);
+  studio_input_map_apply_key(&m, SDL_SCANCODE_L, false);
+  ok = ok && studio_input_map_held(&m, "MoveRight");
+  studio_input_map_apply_key(&m, SDL_SCANCODE_RIGHT, false);
+  ok = ok && !studio_input_map_held(&m, "MoveRight");
+  bool fake_kb[SDL_SCANCODE_COUNT] = {false};
+  fake_kb[SDL_SCANCODE_D] = true;
+  const MtVec2 ax_old = studio_input_map_axis2d_kb(
+      &m, fake_kb, SDL_SCANCODE_COUNT,
+      (StudioInputAxisSpec){"MoveLeft", "MoveRight", "MoveDown", "MoveUp"});
+  fake_kb[SDL_SCANCODE_D] = false;
+  fake_kb[SDL_SCANCODE_L] = true;
+  const MtVec2 ax_new = studio_input_map_axis2d_kb(
+      &m, fake_kb, SDL_SCANCODE_COUNT,
+      (StudioInputAxisSpec){"MoveLeft", "MoveRight", "MoveDown", "MoveUp"});
+  ok = ok && ax_old.x == 0.0f && fabsf(ax_new.x - 1.0f) < 1e-4f;
   studio_input_map_free(&bad);
   studio_input_map_free(&reloaded);
   studio_input_map_free(&m);
@@ -996,6 +1040,31 @@ static bool check_game_ui(void) {
   StudioGameUiBank bad;
   studio_game_ui_init(&bad);
   ok = ok && studio_game_ui_load(&bad, "/tmp/mathot_ui_test.mtscene.bad") == -1;
+  /* Narrow 320x480 with 1.5x text scale must stay in-bounds without overlap. */
+  ui.text_scale = 1.5f;
+  studio_game_ui_solve_layout(&ui, 320.0f, 480.0f);
+  ok = ok && studio_game_ui_has_focusable(&ui) &&
+       studio_game_ui_check_layout_overflow(&ui, 320.0f, 480.0f) == 0;
+  static const char *const kBadUis[3] = {
+      "mathot-ui-v1\ncount=99\nlocale=tr\ntext_scale=1.00\n",
+      "mathot-ui-v1\ncount=1\nlocale=tr\ntext_scale=1.00\n"
+      "widget=1|0|2|0|0|0|-5|30|0|100|1E2633|E8EEF8|1|1|B|a|t\n",
+      "mathot-ui-v1\ncount=1\nlocale=tr\ntext_scale=1.00 junk\n"
+      "widget=1|0|2|0|0|0|100|30|0|100|1E2633|E8EEF8|1|1|B|a|t\n",
+  };
+  for (size_t bi = 0; ok && bi < SDL_arraysize(kBadUis); ++bi) {
+    FILE *ef = fopen(f_bad, "wb");
+    if (ef) {
+      fputs(kBadUis[bi], ef);
+      fclose(ef);
+    }
+    StudioGameUiBank keep;
+    studio_game_ui_init(&keep);
+    keep.text_scale = 1.25f;
+    ok = studio_game_ui_load(&keep, "/tmp/mathot_ui_test.mtscene.bad") == -1 &&
+         fabsf(keep.text_scale - 1.25f) < 1e-4f;
+    studio_game_ui_free(&keep);
+  }
   studio_game_ui_free(&bad);
   studio_game_ui_free(&reloaded);
   studio_game_ui_free(&ui);

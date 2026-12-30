@@ -244,6 +244,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/map_world_test.c
       examples/studio/anim_adv_test.c
       examples/studio/audio_adv_test.c
+      examples/studio/input_ui_adv_test.c
       examples/studio/multi_test.c examples/studio/prefab_test.c
       examples/studio/layers_test.c examples/studio/camera_test.c
       examples/studio/rule_debug_test.c examples/studio/audio_group_test.c
@@ -465,6 +466,11 @@ if(MATHOT_FILES)
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-ses-ileri.py"
           "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")
         set_tests_properties(editor.audio_adv PROPERTIES LABELS studio TIMEOUT 180
+          FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+        add_test(NAME editor.input_ui_adv COMMAND Python3::Interpreter
+          "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-girdi-arayuz.py"
+          "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")
+        set_tests_properties(editor.input_ui_adv PROPERTIES LABELS studio TIMEOUT 180
           FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
       endif()
       add_test(NAME scene.pixels COMMAND mathot_scene_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" --gpu)

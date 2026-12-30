@@ -110,9 +110,64 @@ static void check_invalid_inputs(void) {
   CHECK(rect.width == 3 && rect.height == 4);
 }
 
+static void check_mouse_to_keyboard_handoff(void) {
+  const MtUiWidget widgets[4] = {
+      {.id = 1, .bounds = {10, 10, 100, 30}, .enabled = false},
+      {.id = 2, .bounds = {10, 50, 100, 30}, .enabled = true},
+      {.id = 3, .bounds = {10, 90, 100, 30}, .enabled = true},
+      {.id = 4, .bounds = {10, 130, 100, 30}, .enabled = true},
+  };
+  MtUiFocus focus = {
+      .focused = MT_UI_NO_FOCUS, .previous = 0, .next = 1, .confirm = 2};
+  MtUiEvent ev = {0};
+
+  /* Fareyle denetim 2 uzerine gel -> odak=2, etkinlesme yok. */
+  CHECK(mt_ui_pointer_hover(widgets, 4, (MtVec2){20, 100}, &focus, &ev) ==
+        MT_SUCCESS);
+  CHECK(focus.focused == 2 && ev.focused_index == 2 && !ev.activated);
+
+  /* Bos alana ve devre disi denetime (0) gecis odagi bozmamali. */
+  CHECK(mt_ui_pointer_hover(widgets, 4, (MtVec2){300, 300}, &focus, &ev) ==
+        MT_SUCCESS);
+  CHECK(focus.focused == 2 && ev.focused_index == 2 && !ev.activated);
+  CHECK(mt_ui_pointer_hover(widgets, 4, (MtVec2){20, 20}, &focus, &ev) ==
+        MT_SUCCESS);
+  CHECK(focus.focused == 2 && ev.focused_index == 2 && !ev.activated);
+
+  /* Klavye ileri -> 3. */
+  MtStep step = {.end_ns = 10000000ULL};
+  step.actions[1].presses = 1;
+  CHECK(mt_ui_focus_step(&focus, widgets, 4, &step, &ev) == MT_SUCCESS);
+  CHECK(focus.focused == 3 && ev.focused_index == 3);
+
+  /* Fareyle 1'e tikla -> etkinlesir ve odak=1. */
+  CHECK(mt_ui_pointer_hit(widgets, 4, (MtVec2){20, 60}, true, &focus, &ev) ==
+        MT_SUCCESS);
+  CHECK(ev.activated && ev.activated_index == 1 && ev.activated_id == 2 &&
+        focus.focused == 1);
+
+  /* Bos alana tiklama odagi korur. */
+  CHECK(mt_ui_pointer_hit(widgets, 4, (MtVec2){400, 400}, true, &focus, &ev) ==
+        MT_SUCCESS);
+  CHECK(!ev.activated && focus.focused == 1 && ev.focused_index == 1);
+
+  /* Klavye geri -> devre disi (0) atlanip 3'e sarar. */
+  step.actions[1].presses = 0;
+  step.actions[0].presses = 1;
+  CHECK(mt_ui_focus_step(&focus, widgets, 4, &step, &ev) == MT_SUCCESS);
+  CHECK(focus.focused == 3 && ev.focused_index == 3);
+
+  /* Gecersiz argumanlar odak ve ciktiyi korur. */
+  MtUiEvent keep = {.activated = true, .activated_id = 77, .focused_index = 3};
+  CHECK(mt_ui_pointer_hover(widgets, 4, (MtVec2){NAN, 0}, &focus, &keep) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(focus.focused == 3 && keep.activated && keep.activated_id == 77);
+}
+
 int main(void) {
   check_focus_and_disabled();
   check_pointer_and_scaling();
   check_invalid_inputs();
+  check_mouse_to_keyboard_handoff();
   return 0;
 }

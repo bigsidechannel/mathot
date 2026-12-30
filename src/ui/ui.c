@@ -171,6 +171,36 @@ MtResult mt_ui_pointer_hit(const MtUiWidget *widgets, size_t count,
   return MT_SUCCESS;
 }
 
+MtResult mt_ui_pointer_hover(const MtUiWidget *widgets, size_t count,
+                             MtVec2 pointer, MtUiFocus *focus, MtUiEvent *out) {
+  if (!out || !widgets_valid(widgets, count) || !isfinite(pointer.x) ||
+      !isfinite(pointer.y))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "pointer_hover",
+                   "Invalid widgets or pointer");
+
+  size_t hit_index = MT_UI_NO_FOCUS;
+  for (size_t i = 0; i < count; ++i) {
+    if (!widgets[i].enabled)
+      continue;
+    const MtRect r = widgets[i].bounds;
+    if (pointer.x >= r.x && pointer.x < r.x + r.width && pointer.y >= r.y &&
+        pointer.y < r.y + r.height) {
+      hit_index = i;
+      break;
+    }
+  }
+
+  if (hit_index != MT_UI_NO_FOCUS && focus)
+    focus->focused = hit_index;
+  *out = (MtUiEvent){
+      .activated = false,
+      .activated_index = MT_UI_NO_FOCUS,
+      .activated_id = 0,
+      .focused_index = focus ? focus->focused : MT_UI_NO_FOCUS,
+  };
+  return MT_SUCCESS;
+}
+
 MtResult mt_ui_control_rect(const char *utf8, float scale, MtVec2 padding,
                             MtVec2 origin, MtRect *out) {
   if (!out || !isfinite(padding.x) || !isfinite(padding.y) || padding.x < 0 ||

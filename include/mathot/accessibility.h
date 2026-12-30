@@ -50,4 +50,33 @@ MtResult mt_accessibility_scale_font(const MtAccessibility *profile,
 MtColor mt_color_accessibility(MtColor color, MtColorblindMode mode,
                                bool high_contrast);
 
+/** @brief Ön plan ve arka plan renk çifti (karşıtlık ölçümü için). */
+typedef struct {
+  MtColor foreground; /**< Ön plan / metin rengi [0..1]. */
+  MtColor background; /**< Arka plan rengi [0..1]. */
+} MtColorPair;
+
+/**
+ * @brief Doğrusal RGB rengin Rec.709 göreli parlaklığını hesaplar.
+ * Sonlu olmayan veya [0..1] dışındaki kanallar güvenli biçimde kırpılır.
+ * @param color Doğrusal RGBA renk.
+ * @return [0..1] aralığında göreli parlaklık değeri.
+ */
+float mt_color_luminance(MtColor color);
+
+/**
+ * @brief İki doğrusal renk arasındaki WCAG göreli karşıtlık oranını hesaplar.
+ * @param pair Ön plan ve arka plan renk çifti.
+ * @return [1..21] aralığında karşıtlık oranı.
+ */
+float mt_color_contrast_ratio(MtColorPair pair);
+
+/**
+ * @brief Doğrusal RGBA rengini saydamlık kanalını koruyarak gri tonlamaya
+ * dönüştürür.
+ * @param color Girdi doğrusal RGBA rengi.
+ * @return r == g == b == luminance olan gri tonlamalı renk.
+ */
+MtColor mt_color_grayscale(MtColor color);
+
 #endif

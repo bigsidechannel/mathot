@@ -246,3 +246,70 @@ bool mt_input_step(MtInput *input, uint64_t elapsed_ns, MtStep *out) {
     out->actions[i].held = input->held[i] != 0;
   return true;
 }
+
+MtResult mt_input_unbind(MtInput *input, uint32_t key) {
+  if (!input || !key || key >= MT_GAMEPAD_KEY_BASE)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "unbind",
+                   "Invalid input or key");
+  for (unsigned i = 0; i < input->bound; ++i) {
+    if (input->bindings[i].key != key)
+      continue;
+    if (input->bindings[i].down && input->held[input->bindings[i].action] > 0)
+      --input->held[input->bindings[i].action];
+    for (unsigned j = i; j + 1 < input->bound; ++j)
+      input->bindings[j] = input->bindings[j + 1];
+    --input->bound;
+    return MT_SUCCESS;
+  }
+  return MT_SUCCESS;
+}
+
+MtResult mt_input_rebind(MtInput *input, MtKeyRebind spec) {
+  if (!input || !spec.new_key || spec.new_key >= MT_GAMEPAD_KEY_BASE ||
+      spec.old_key >= MT_GAMEPAD_KEY_BASE || spec.action >= MT_ACTIONS)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "rebind",
+                   "Invalid rebind specification");
+  const Binding *old_b =
+      spec.old_key != 0U ? find_key(input, spec.old_key) : NULL;
+  const Binding *new_b = find_key(input, spec.new_key);
+  const bool has_old_for_action =
+      old_b != NULL && old_b->action == spec.action;
+  if (spec.old_key == spec.new_key && has_old_for_action)
+    return MT_SUCCESS;
+  if (!new_b && !has_old_for_action && input->bound == MT_BINDINGS)
+    return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "input", "rebind",
+                   "Binding table full");
+  if (has_old_for_action)
+    (void)mt_input_unbind(input, spec.old_key);
+  Binding *dst = find_key(input, spec.new_key);
+  if (dst) {
+    if (dst->action != spec.action) {
+      if (dst->down && input->held[dst->action] > 0)
+        --input->held[dst->action];
+      dst->down = false;
+      dst->action = spec.action;
+    }
+    return MT_SUCCESS;
+  }
+  input->bindings[input->bound++] = (Binding){spec.new_key, spec.action, false};
+  return MT_SUCCESS;
+}
+
+size_t mt_input_get_bindings(const MtInput *input, MtKeyBinding *out,
+                             size_t capacity) {
+  if (!input)
+    return 0;
+  size_t total = 0;
+  for (unsigned i = 0; i < input->bound; ++i) {
+    if (input->bindings[i].key >= MT_GAMEPAD_KEY_BASE)
+      continue;
+    if (out && total < capacity) {
+      out[total] = (MtKeyBinding){
+          .key = input->bindings[i].key,
+          .action = input->bindings[i].action,
+      };
+    }
+    ++total;
+  }
+  return total;
+}

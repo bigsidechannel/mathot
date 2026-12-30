@@ -35,9 +35,19 @@ typedef struct {
   bool released;
   float value;
   bool key_down;
+  bool key_prim_down;
+  bool key_sec_down;
   bool gp_btn_down;
   float gp_axis_val;
 } StudioInputAction;
+
+/** @brief 2D eksen sorgusu için eylem adı dörtlüsü. */
+typedef struct {
+  const char *neg_x;
+  const char *pos_x;
+  const char *neg_y;
+  const char *pos_y;
+} StudioInputAxisSpec;
 
 typedef struct {
   StudioInputAction *items;
@@ -78,6 +88,9 @@ float studio_input_map_value(const StudioInputMap *m, const char *name);
 MtVec2 studio_input_map_axis2d(const StudioInputMap *m, const char *neg_x,
                                const char *pos_x, const char *neg_y,
                                const char *pos_y);
+/** @brief Yalnız atanmış eylem tuşları ve klavye durumundan 2D eksen üretir. */
+MtVec2 studio_input_map_axis2d_kb(const StudioInputMap *m, const bool *kb_state,
+                                  int kb_count, StudioInputAxisSpec spec);
 bool studio_input_map_sync_mt_input(StudioInputMap *m, uint64_t interval_ns);
 bool studio_input_map_is_default(const StudioInputMap *m);
 uint64_t studio_input_map_hash(const StudioInputMap *m, uint64_t seed);
@@ -156,6 +169,11 @@ int studio_game_ui_find(const StudioGameUiBank *b, uint32_t id);
 uint32_t studio_game_ui_add(StudioGameUiBank *b, StudioUiWidget w);
 bool studio_game_ui_remove(StudioGameUiBank *b, uint32_t id);
 void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh);
+/** @brief En az bir görünür ve odaklanabilir oyun UI öğesi varsa true döner. */
+bool studio_game_ui_has_focusable(const StudioGameUiBank *b);
+/** @brief Görünüm dışına taşan veya çakışan görünür UI öğe sayısını döndürür. */
+int studio_game_ui_check_layout_overflow(const StudioGameUiBank *b, float vw,
+                                         float vh);
 uint32_t studio_game_ui_focus_step(StudioGameUiBank *b, int delta);
 const char *studio_game_ui_activate_focused(const StudioGameUiBank *b);
 uint32_t studio_game_ui_hit_test(const StudioGameUiBank *b, MtRect viewport,

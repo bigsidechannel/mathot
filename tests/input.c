@@ -76,5 +76,61 @@ int main(void) {
     CHECK(fast[i].actions[JUMP].held == held[i]);
     CHECK(slow[i].actions[JUMP].held == held[i]);
   }
+
+  /* 09.03: rebind, unbind, cakismali devir, tam kapasite ve geri yukleme. */
+  MtInput *rb = NULL;
+  CHECK(mt_input_create(10, &rb) == MT_SUCCESS);
+  CHECK(mt_input_bind(rb, SPACE, JUMP) == MT_SUCCESS);
+  CHECK(mt_input_bind(rb, ENTER, 1U) == MT_SUCCESS);
+  CHECK(mt_input_rebind(rb, (MtKeyRebind){0U, 0U, JUMP}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_rebind(rb, (MtKeyRebind){SPACE, 0x80000001U, JUMP}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_rebind(rb, (MtKeyRebind){SPACE, 50U, MT_ACTIONS}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_unbind(rb, 0U) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_unbind(rb, 0x80000001U) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_unbind(rb, 999U) == MT_SUCCESS);
+
+  /* Basili tus baska eyleme devredilirken held sayaci takili kalmamali. */
+  CHECK(mt_input_push(rb, (MtKeyEvent){1, SPACE, true}) == MT_SUCCESS);
+  CHECK(mt_input_push(rb, (MtKeyEvent){2, ENTER, true}) == MT_SUCCESS);
+  CHECK(mt_input_step(rb, 10, &step));
+  CHECK(step.actions[JUMP].held && step.actions[1U].held);
+  CHECK(mt_input_rebind(rb, (MtKeyRebind){SPACE, ENTER, JUMP}) == MT_SUCCESS);
+  CHECK(mt_input_step(rb, 20, &step));
+  CHECK(!step.actions[JUMP].held && !step.actions[1U].held);
+  CHECK(mt_input_push(rb, (MtKeyEvent){21, ENTER, true}) == MT_SUCCESS);
+  CHECK(mt_input_step(rb, 30, &step));
+  CHECK(step.actions[JUMP].held && step.actions[JUMP].presses == 1U &&
+        !step.actions[1U].held);
+
+  /* Tam kapasite (64) doluyken yeni tus reddedilir, yerinde rebind gecer. */
+  for (unsigned k = 100U; k < 100U + (MT_BINDINGS - 1U); ++k)
+    CHECK(mt_input_bind(rb, k, 2U) == MT_SUCCESS);
+  CHECK(mt_input_rebind(rb, (MtKeyRebind){0U, 500U, 3U}) ==
+        MT_ERROR_OUT_OF_MEMORY);
+  CHECK(mt_input_get_bindings(rb, NULL, 0) == MT_BINDINGS);
+  CHECK(mt_input_rebind(rb, (MtKeyRebind){ENTER, 500U, JUMP}) == MT_SUCCESS);
+  MtKeyBinding saved[MT_BINDINGS];
+  const size_t nsaved = mt_input_get_bindings(rb, saved, MT_BINDINGS);
+  CHECK(nsaved == MT_BINDINGS);
+  mt_input_destroy(rb);
+
+  /* Baglari yeni MtInput ornegine yukle; eski tus etkisiz, yeni tus etkin. */
+  MtInput *reloaded = NULL;
+  CHECK(mt_input_create(10, &reloaded) == MT_SUCCESS);
+  for (size_t i = 0; i < nsaved; ++i)
+    CHECK(mt_input_bind(reloaded, saved[i].key, saved[i].action) == MT_SUCCESS);
+  CHECK(mt_input_push(reloaded, (MtKeyEvent){1, ENTER, true}) == MT_SUCCESS);
+  CHECK(mt_input_step(reloaded, 10, &step));
+  CHECK(!step.actions[JUMP].held && step.actions[JUMP].presses == 0U);
+  CHECK(mt_input_push(reloaded, (MtKeyEvent){11, 500U, true}) == MT_SUCCESS);
+  CHECK(mt_input_step(reloaded, 20, &step));
+  CHECK(step.actions[JUMP].held && step.actions[JUMP].presses == 1U);
+  CHECK(mt_input_unbind(reloaded, 500U) == MT_SUCCESS);
+  CHECK(mt_input_step(reloaded, 30, &step));
+  CHECK(!step.actions[JUMP].held);
+  mt_input_destroy(reloaded);
   return 0;
 }

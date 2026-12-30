@@ -172,11 +172,15 @@ bool studio_game_ui_remove(StudioGameUiBank *b, uint32_t id) {
 
 static MtRect place_anchored(MtRect parent, const StudioUiWidget *w, float ts) {
   if (w->anchor == STUDIO_ANCHOR_STRETCH) {
-    return (MtRect){
-        parent.x + w->x, parent.y + w->y,
-        parent.width - 2.0f * w->x > 1.0f ? parent.width - 2.0f * w->x : 1.0f,
-        parent.height - 2.0f * w->y > 1.0f ? parent.height - 2.0f * w->y
-                                           : 1.0f};
+    const float x =
+        SDL_clamp(parent.x + w->x, parent.x, parent.x + parent.width - 1.0f);
+    const float y =
+        SDL_clamp(parent.y + w->y, parent.y, parent.y + parent.height - 1.0f);
+    const float max_w = fmaxf(1.0f, parent.x + parent.width - x);
+    const float max_h = fmaxf(1.0f, parent.y + parent.height - y);
+    const float rw = fminf(fmaxf(1.0f, parent.width - 2.0f * w->x), max_w);
+    const float rh = fminf(fmaxf(1.0f, parent.height - 2.0f * w->y), max_h);
+    return (MtRect){x, y, rw, rh};
   }
   const bool scale_text = ts > 1.01f && (w->kind == STUDIO_UI_BUTTON ||
                                          w->kind == STUDIO_UI_LABEL ||
@@ -212,6 +216,12 @@ static MtRect place_anchored(MtRect parent, const StudioUiWidget *w, float ts) {
   return (MtRect){x, y, ew, eh};
 }
 
+static bool widget_scales_text(const StudioUiWidget *w, float ts) {
+  return ts > 1.01f && (w->kind == STUDIO_UI_BUTTON ||
+                        w->kind == STUDIO_UI_LABEL ||
+                        w->kind == STUDIO_UI_PROGRESS);
+}
+
 void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh) {
   if (!b || vw <= 0.0f || vh <= 0.0f)
     return;
@@ -223,7 +233,71 @@ void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh) {
     if (b->items[i].parent_id == 0U)
       b->items[i].computed = place_anchored(root, &b->items[i], ts);
   }
-  /* Pass 2: child widgets (respecting H/V containers) */
+  /* Pass 2: H/V container children laid out with viewport clamping */
+  for (int pi = 0; pi < b->count; ++pi) {
+    const StudioUiWidget *p = &b->items[pi];
+    if (p->kind != STUDIO_UI_CONTAINER_H && p->kind != STUDIO_UI_CONTAINER_V)
+      continue;
+    const bool horiz = p->kind == STUDIO_UI_CONTAINER_H;
+    int vis_count = 0;
+    float sum_main = 0.0f;
+    for (int i = 0; i < b->count; ++i) {
+      const StudioUiWidget *c = &b->items[i];
+      if (c->parent_id != p->id || !c->visible)
+        continue;
+      const float sc = widget_scales_text(c, ts) ? ts : 1.0f;
+      sum_main += (horiz ? c->w : c->h) * sc;
+      ++vis_count;
+    }
+    if (vis_count == 0)
+      continue;
+    const float avail_main = fmaxf(
+        1.0f, horiz ? fminf(p->computed.width, vw - p->computed.x)
+                    : (vh - p->computed.y));
+    float gap = 8.0f;
+    float total_main = sum_main + (float)(vis_count - 1) * gap;
+    float fit_scale = 1.0f;
+    if (total_main > avail_main) {
+      gap = vis_count > 1
+                ? fmaxf(0.0f, fminf(4.0f, (avail_main - sum_main) /
+                                              (float)(vis_count - 1)))
+                : 0.0f;
+      const float budget = fmaxf(1.0f, avail_main - (float)(vis_count - 1) * gap);
+      if (sum_main > budget && sum_main > 0.001f)
+        fit_scale = budget / sum_main;
+    }
+    float offset = 0.0f;
+    for (int i = 0; i < b->count; ++i) {
+      StudioUiWidget *c = &b->items[i];
+      if (c->parent_id != p->id)
+        continue;
+      if (!c->visible) {
+        c->computed = (MtRect){p->computed.x, p->computed.y, c->w, c->h};
+        continue;
+      }
+      const float sc = widget_scales_text(c, ts) ? ts : 1.0f;
+      if (horiz) {
+        const float cw = fmaxf(1.0f, c->w * sc * fit_scale);
+        const float ch =
+            fmaxf(1.0f, fminf(c->h * sc, fmaxf(1.0f, vh - p->computed.y)));
+        const float cx =
+            SDL_clamp(p->computed.x + offset, 0.0f, fmaxf(0.0f, vw - cw));
+        const float cy = SDL_clamp(p->computed.y, 0.0f, fmaxf(0.0f, vh - ch));
+        c->computed = (MtRect){cx, cy, cw, ch};
+        offset += cw + gap;
+      } else {
+        const float cw =
+            fmaxf(1.0f, fminf(c->w * sc, fminf(p->computed.width, vw - p->computed.x)));
+        const float ch = fmaxf(1.0f, c->h * sc * fit_scale);
+        const float cx = SDL_clamp(p->computed.x, 0.0f, fmaxf(0.0f, vw - cw));
+        const float cy =
+            SDL_clamp(p->computed.y + offset, 0.0f, fmaxf(0.0f, vh - ch));
+        c->computed = (MtRect){cx, cy, cw, ch};
+        offset += ch + gap;
+      }
+    }
+  }
+  /* Pass 3: non-container child widgets */
   for (int i = 0; i < b->count; ++i) {
     if (b->items[i].parent_id == 0U)
       continue;
@@ -233,27 +307,52 @@ void studio_game_ui_solve_layout(StudioGameUiBank *b, float vw, float vh) {
       continue;
     }
     const StudioUiWidget *p = &b->items[pidx];
-    if (p->kind == STUDIO_UI_CONTAINER_H || p->kind == STUDIO_UI_CONTAINER_V) {
-      float offset = 0.0f;
-      const float gap = 8.0f;
-      for (int j = 0; j < i; ++j) {
-        if (b->items[j].parent_id == p->id && b->items[j].visible) {
-          offset += (p->kind == STUDIO_UI_CONTAINER_H ? b->items[j].w
-                                                      : b->items[j].h) +
-                    gap;
-        }
-      }
-      if (p->kind == STUDIO_UI_CONTAINER_H) {
-        b->items[i].computed = (MtRect){p->computed.x + offset, p->computed.y,
-                                        b->items[i].w, b->items[i].h};
-      } else {
-        b->items[i].computed = (MtRect){p->computed.x, p->computed.y + offset,
-                                        b->items[i].w, b->items[i].h};
-      }
-    } else {
+    if (p->kind != STUDIO_UI_CONTAINER_H && p->kind != STUDIO_UI_CONTAINER_V)
       b->items[i].computed = place_anchored(p->computed, &b->items[i], ts);
+  }
+}
+
+bool studio_game_ui_has_focusable(const StudioGameUiBank *b) {
+  if (!b)
+    return false;
+  for (int i = 0; i < b->count; ++i) {
+    if (b->items[i].visible && b->items[i].focusable)
+      return true;
+  }
+  return false;
+}
+
+int studio_game_ui_check_layout_overflow(const StudioGameUiBank *b, float vw,
+                                         float vh) {
+  if (!b || vw <= 0.0f || vh <= 0.0f)
+    return 0;
+  int overflows = 0;
+  for (int i = 0; i < b->count; ++i) {
+    const StudioUiWidget *w = &b->items[i];
+    if (!w->visible)
+      continue;
+    const MtRect r = w->computed;
+    if (!isfinite(r.x) || !isfinite(r.y) || !isfinite(r.width) ||
+        !isfinite(r.height) || r.width <= 0.0f || r.height <= 0.0f ||
+        r.x < -0.5f || r.y < -0.5f || r.x + r.width > vw + 0.5f ||
+        r.y + r.height > vh + 0.5f) {
+      ++overflows;
+    }
+    if (!w->focusable)
+      continue;
+    for (int j = i + 1; j < b->count; ++j) {
+      const StudioUiWidget *o = &b->items[j];
+      if (!o->visible || !o->focusable || o->parent_id != w->parent_id)
+        continue;
+      const MtRect q = o->computed;
+      const bool ox = r.x + r.width > q.x + 0.5f && q.x + q.width > r.x + 0.5f;
+      const bool oy =
+          r.y + r.height > q.y + 0.5f && q.y + q.height > r.y + 0.5f;
+      if (ox && oy)
+        ++overflows;
     }
   }
+  return overflows;
 }
 
 uint32_t studio_game_ui_focus_step(StudioGameUiBank *b, int delta) {
@@ -425,6 +524,37 @@ static bool split_field(const char **p, char *out, size_t cap, bool last) {
   return true;
 }
 
+static bool ui_only_ws(const char *p) {
+  if (!p)
+    return false;
+  while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+    ++p;
+  return *p == '\0';
+}
+
+static bool ui_parse_u32(const char *tok, uint32_t *out) {
+  int nread = 0;
+  return tok[0] >= '0' && tok[0] <= '9' &&
+         sscanf(tok, "%u%n", out, &nread) == 1 && ui_only_ws(tok + nread);
+}
+
+static bool ui_parse_int(const char *tok, int *out) {
+  int nread = 0;
+  return sscanf(tok, "%d%n", out, &nread) == 1 && ui_only_ws(tok + nread);
+}
+
+static bool ui_parse_float(const char *tok, float *out) {
+  int nread = 0;
+  return sscanf(tok, "%f%n", out, &nread) == 1 && ui_only_ws(tok + nread) &&
+         isfinite(*out);
+}
+
+static bool ui_parse_hex(const char *tok, unsigned *out) {
+  int nread = 0;
+  return tok[0] != '\0' && sscanf(tok, "%X%n", out, &nread) == 1 &&
+         ui_only_ws(tok + nread) && *out <= 0xFFFFFFU;
+}
+
 int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
   if (!b || !scene_path || !scene_path[0])
     return -1;
@@ -435,19 +565,33 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
   if (!fp)
     return 0;
   char line[512];
-  if (!fgets(line, sizeof line, fp) || strncmp(line, "mathot-ui-v1", 12) != 0 ||
-      (line[12] != '\n' && line[12] != '\r' && line[12] != '\0')) {
+  if (!fgets(line, sizeof line, fp) || (!strchr(line, '\n') && !feof(fp)) ||
+      strncmp(line, "mathot-ui-v1", 12) != 0 || !ui_only_ws(line + 12)) {
     fclose(fp);
     return -1;
   }
   StudioGameUiBank parsed;
   studio_game_ui_init(&parsed);
   bool ok = true;
+  bool has_count = false;
+  int declared_count = 0;
   while (ok && fgets(line, sizeof line, fp)) {
+    if (!strchr(line, '\n') && !feof(fp)) {
+      ok = false;
+      break;
+    }
     if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
       continue;
-    if (strncmp(line, "count=", 6) == 0)
+    if (strncmp(line, "count=", 6) == 0) {
+      int cnt = -1;
+      if (has_count || !ui_parse_int(line + 6, &cnt) || cnt < 0 || cnt > 4096)
+        ok = false;
+      else {
+        has_count = true;
+        declared_count = cnt;
+      }
       continue;
+    }
     if (strncmp(line, "locale=", 7) == 0) {
       char lbuf[MT_I18N_LOCALE_MAX];
       const char *p = line + 7;
@@ -458,8 +602,7 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
     }
     if (strncmp(line, "text_scale=", 11) == 0) {
       float ts = 1.0f;
-      if (sscanf(line + 11, "%f", &ts) != 1 || !isfinite(ts) || ts < 0.75f ||
-          ts > 2.0f)
+      if (!ui_parse_float(line + 11, &ts) || ts < 0.75f || ts > 2.0f)
         ok = false;
       else
         parsed.text_scale = ts;
@@ -483,37 +626,40 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
       StudioUiWidget w = {0};
       int kind = 0, anchor = 0, vis = 1, foc = 0;
       unsigned bg = 0, fg = 0;
-      if (!split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%u", &w.id) != 1 ||
+      if (!split_field(&p, tok, sizeof tok, false) || !ui_parse_u32(tok, &w.id) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%u", &w.parent_id) != 1 ||
+          !ui_parse_u32(tok, &w.parent_id) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%d", &kind) != 1 ||
+          !ui_parse_int(tok, &kind) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%d", &anchor) != 1 ||
+          !ui_parse_int(tok, &anchor) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &w.x) != 1 ||
+          !ui_parse_float(tok, &w.x) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &w.y) != 1 ||
+          !ui_parse_float(tok, &w.y) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &w.w) != 1 ||
+          !ui_parse_float(tok, &w.w) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &w.h) != 1 ||
+          !ui_parse_float(tok, &w.h) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &w.value) != 1 ||
+          !ui_parse_float(tok, &w.value) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%f", &w.max_value) != 1 ||
+          !ui_parse_float(tok, &w.max_value) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%X", &bg) != 1 ||
+          !ui_parse_hex(tok, &bg) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%X", &fg) != 1 ||
+          !ui_parse_hex(tok, &fg) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%d", &vis) != 1 ||
+          !ui_parse_int(tok, &vis) ||
           !split_field(&p, tok, sizeof tok, false) ||
-          sscanf(tok, "%d", &foc) != 1 ||
+          !ui_parse_int(tok, &foc) ||
           !split_field(&p, w.name, sizeof w.name, false) ||
           !split_field(&p, w.action, sizeof w.action, false) ||
-          !split_field(&p, w.text, sizeof w.text, true)) {
+          !split_field(&p, w.text, sizeof w.text, true) ||
+          kind < 0 || kind >= STUDIO_UI_KIND_COUNT || anchor < 0 ||
+          anchor >= STUDIO_ANCHOR_COUNT || w.w <= 0.0f || w.h <= 0.0f ||
+          w.max_value <= 0.0f || (vis != 0 && vis != 1) ||
+          (foc != 0 && foc != 1)) {
         ok = false;
         break;
       }
@@ -529,8 +675,10 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
       ok = false;
     }
   }
+  if (ferror(fp))
+    ok = false;
   fclose(fp);
-  if (!ok) {
+  if (!ok || (has_count && parsed.count != declared_count)) {
     studio_game_ui_free(&parsed);
     return -1;
   }

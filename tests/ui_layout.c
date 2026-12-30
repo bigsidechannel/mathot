@@ -69,5 +69,55 @@ int main(void) {
   CHECK(mt_ui_text_measure("Açı: 45°\nHız: 10 m/s", 1, &measured) ==
         MT_SUCCESS);
   CHECK(near(measured.x, 65) && near(measured.y, 24));
+
+  // 09.05: UTF-8 Turkce metin sarma, max_lines kirpma ve hata korumasi.
+  const char *sample = "Çiftçi Ğürkan: İleri Şehir Özeti 45°";
+  const float widths[3] = {60.0f, 96.0f, 120.0f};
+  for (size_t wi = 0; wi < 3; ++wi) {
+    char wrapped[256];
+    MtUiTextLayout lay = {0};
+    CHECK(mt_ui_text_wrap(sample, (MtUiTextWrapSpec){1.0f, widths[wi], 0}, NULL,
+                          0, &lay) == MT_SUCCESS);
+    CHECK(lay.bytes_needed > 0 && lay.bytes_needed < sizeof(wrapped));
+    CHECK(mt_ui_text_wrap(sample, (MtUiTextWrapSpec){1.0f, widths[wi], 0},
+                          wrapped, sizeof(wrapped), &lay) == MT_SUCCESS);
+    CHECK(!lay.truncated && lay.line_count >= 2);
+    CHECK(mt_ui_text_measure(wrapped, 1.0f, &measured) == MT_SUCCESS);
+    CHECK(measured.x <= widths[wi] + 1e-4f);
+  }
+
+  // Bosluksuz uzun Turkce kelime kod noktasi sinirinda bolunmeli.
+  char long_buf[256];
+  MtUiTextLayout long_lay = {0};
+  CHECK(mt_ui_text_wrap("ŞehirlileştirmeÖlçütü",
+                        (MtUiTextWrapSpec){1.0f, 48.0f, 0}, long_buf,
+                        sizeof(long_buf), &long_lay) == MT_SUCCESS);
+  CHECK(long_lay.line_count >= 3 && !long_lay.truncated);
+  CHECK(mt_ui_text_measure(long_buf, 1.0f, &measured) == MT_SUCCESS);
+  CHECK(measured.x <= 48.0f + 1e-4f);
+
+  // max_lines siniri "..." ile kirpma uretmeli ve satir sinirini korumali.
+  char trunc_buf[256];
+  MtUiTextLayout trunc_lay = {0};
+  CHECK(mt_ui_text_wrap(sample, (MtUiTextWrapSpec){1.0f, 72.0f, 2}, trunc_buf,
+                        sizeof(trunc_buf), &trunc_lay) == MT_SUCCESS);
+  CHECK(trunc_lay.truncated && trunc_lay.line_count == 2);
+  CHECK(mt_ui_text_measure(trunc_buf, 1.0f, &measured) == MT_SUCCESS);
+  CHECK(measured.x <= 72.0f + 1e-4f);
+
+  // Gecersiz UTF-8, dar kutu ve kucuk tampon ciktiyi korumali.
+  char sentinel[8] = "KEEP";
+  MtUiTextLayout keep_lay = {.line_count = 99};
+  CHECK(mt_ui_text_wrap("\xC3", (MtUiTextWrapSpec){1.0f, 60.0f, 0}, sentinel,
+                        sizeof(sentinel),
+                        &keep_lay) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_ui_text_wrap("abc", (MtUiTextWrapSpec){1.0f, 4.0f, 0}, sentinel,
+                        sizeof(sentinel),
+                        &keep_lay) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_ui_text_wrap("uzun metin denemesi",
+                        (MtUiTextWrapSpec){1.0f, 60.0f, 0}, sentinel, 4,
+                        &keep_lay) == MT_ERROR_OUT_OF_MEMORY);
+  CHECK(sentinel[0] == 'K' && sentinel[1] == 'E' && sentinel[2] == 'E' &&
+        sentinel[3] == 'P' && keep_lay.line_count == 99);
   return 0;
 }

@@ -197,6 +197,37 @@ static int test_accessibility(void) {
   if (!(hc.r > 0.7F && hc.g < 0.3F && near_f(hc.b, 0.5F))) {
     return 3;
   }
+
+  /* 09.06: parlaklik, WCAG karsitlik orani ve gri tonlama. */
+  const MtColor white = {1.0F, 1.0F, 1.0F, 1.0F};
+  const MtColor black = {0.0F, 0.0F, 0.0F, 1.0F};
+  if (!near_f(mt_color_luminance(white), 1.0F) ||
+      !near_f(mt_color_luminance(black), 0.0F) ||
+      !near_f(mt_color_luminance((MtColor){NAN, -2.0F, 5.0F, 1.0F}), 0.0722F)) {
+    return 4;
+  }
+  const float bw_ratio = mt_color_contrast_ratio((MtColorPair){white, black});
+  const float same_ratio = mt_color_contrast_ratio((MtColorPair){white, white});
+  if (!near_f(bw_ratio, 21.0F) || !near_f(same_ratio, 1.0F)) {
+    return 5;
+  }
+  const MtColor focus_fg = {0.95F, 0.97F, 1.0F, 1.0F};
+  const MtColor focus_bg = {0.12F, 0.15F, 0.20F, 1.0F};
+  if (mt_color_contrast_ratio((MtColorPair){focus_fg, focus_bg}) < 4.5F) {
+    return 6;
+  }
+  const MtColor gray = mt_color_grayscale((MtColor){0.2F, 0.6F, 0.4F, 0.8F});
+  const float expected_l = (0.2126F * 0.2F) + (0.7152F * 0.6F) + (0.0722F * 0.4F);
+  if (!near_f(gray.r, expected_l) || !near_f(gray.g, expected_l) ||
+      !near_f(gray.b, expected_l) || !near_f(gray.a, 0.8F)) {
+    return 7;
+  }
+  const MtColor deut = mt_color_accessibility(focus_fg, MT_COLORBLIND_DEUTERANOPIA, true);
+  const MtColor trit = mt_color_accessibility(focus_fg, MT_COLORBLIND_TRITANOPIA, true);
+  if (mt_color_contrast_ratio((MtColorPair){deut, focus_bg}) < 4.5F ||
+      mt_color_contrast_ratio((MtColorPair){trit, focus_bg}) < 4.5F) {
+    return 8;
+  }
   return 0;
 }
 

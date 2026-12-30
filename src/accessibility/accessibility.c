@@ -2,7 +2,7 @@
 #include <mathot/accessibility.h>
 
 static float clamp01(float v) {
-  if (v < 0.0F) {
+  if (!isfinite(v) || v < 0.0F) {
     return 0.0F;
   }
   if (v > 1.0F) {
@@ -68,4 +68,24 @@ MtColor mt_color_accessibility(MtColor color, MtColorblindMode mode,
   }
 
   return (MtColor){clamp01(r), clamp01(g), clamp01(b), a};
+}
+
+float mt_color_luminance(MtColor color) {
+  const float r = clamp01(color.r);
+  const float g = clamp01(color.g);
+  const float b = clamp01(color.b);
+  return (0.2126F * r) + (0.7152F * g) + (0.0722F * b);
+}
+
+float mt_color_contrast_ratio(MtColorPair pair) {
+  const float l1 = mt_color_luminance(pair.foreground);
+  const float l2 = mt_color_luminance(pair.background);
+  const float hi = fmaxf(l1, l2);
+  const float lo = fminf(l1, l2);
+  return (hi + 0.05F) / (lo + 0.05F);
+}
+
+MtColor mt_color_grayscale(MtColor color) {
+  const float l = mt_color_luminance(color);
+  return (MtColor){l, l, l, clamp01(color.a)};
 }

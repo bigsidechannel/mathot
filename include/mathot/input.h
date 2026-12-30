@@ -3,6 +3,7 @@
 
 #include <mathot/log.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /** @file input.h
@@ -155,5 +156,48 @@ bool mt_input_gamepad_connected(const MtInput *input, uint32_t device_id);
  * MT_ERROR_INVALID_ARGUMENT, kuyruk doluysa MT_ERROR_OUT_OF_MEMORY.
  */
 MtResult mt_input_push_gamepad(MtInput *input, MtGamepadEvent event);
+
+/** @brief Klavye tuşu ile eylem dizini arasındaki bağ kaydı. */
+typedef struct {
+  uint32_t key;    /**< Fiziksel tuş kodu (MT_GAMEPAD_KEY_BASE altında). */
+  unsigned action; /**< [0, MT_ACTIONS) aralığında eylem dizini. */
+} MtKeyBinding;
+
+/** @brief Bir klavye bağını güvenli biçimde değiştirme tanımı. */
+typedef struct {
+  uint32_t old_key; /**< Kaldırılacak eski tuş kodu (0 ise yalnız ekler). */
+  uint32_t new_key; /**< Atanacak yeni tuş kodu (sıfırdan farklı). */
+  unsigned action;  /**< [0, MT_ACTIONS) aralığında hedef eylem dizini. */
+} MtKeyRebind;
+
+/**
+ * @brief Klavye tuşu bağını kaldırır; tuş basılıysa eylem sayacını dengeler.
+ * Bağlı olmayan geçerli bir tuş kodu etkisiz biçimde MT_SUCCESS döndürür.
+ * @param input Yaşayan eşleyici.
+ * @param key Kaldırılacak sıfırdan farklı klavye tuş kodu.
+ * @return MT_SUCCESS veya geçersiz girdi / oyun kumandası kodunda
+ * MT_ERROR_INVALID_ARGUMENT. Hata mevcut bağları korur.
+ */
+MtResult mt_input_unbind(MtInput *input, uint32_t key);
+
+/**
+ * @brief Bir eylemin klavye bağını çakışmadan ve takılı tuş bırakmadan
+ * değiştirir. Yeni tuş başka bir eyleme bağlıysa o eylemden devralınır.
+ * @param input Yaşayan eşleyici.
+ * @param spec Eski tuş, yeni tuş ve hedef eylem tanımı.
+ * @return MT_SUCCESS, geçersiz girdide MT_ERROR_INVALID_ARGUMENT veya tablo
+ * doluysa MT_ERROR_OUT_OF_MEMORY. Hata mevcut bağları korur.
+ */
+MtResult mt_input_rebind(MtInput *input, MtKeyRebind spec);
+
+/**
+ * @brief Eşleyicideki tüm klavye bağlarını listeler.
+ * @param input Salt okunur eşleyici (NULL ise 0 döner).
+ * @param out Bağların yazılacağı çağıran tamponu (yalnız sayım için NULL).
+ * @param capacity out dizisinin eleman kapasitesi.
+ * @return Toplam klavye bağı sayısı (out doluysa en çok capacity yazılır).
+ */
+size_t mt_input_get_bindings(const MtInput *input, MtKeyBinding *out,
+                             size_t capacity);
 
 #endif

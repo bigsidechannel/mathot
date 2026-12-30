@@ -983,6 +983,9 @@ typedef struct Studio {
   int selected_emitter;
   bool particle_edit_preview;
   int selected_ui_widget;
+  int game_ui_overflow_count;
+  uint32_t game_ui_activations;
+  char game_ui_last_action[64];
   int selected_audio_bus;
   int selected_audio_cue_preset;
   int rebind_action_idx;
@@ -2017,4 +2020,7 @@ bool studio_check_anim_adv(Studio *s, bool reopen, char **args);
 /** @brief Aygıtsız ses karışımı, solo susturma, hareketli stereo konum ve
  * sahne kapanınca ses bırakma testini yürütür. */
 bool studio_check_audio_adv(Studio *s, bool reopen, char **args);
+/** @brief Tuş yeniden atama kalıcılığı, fare-klavye odak geçişi, dar ekran
+ * UTF-8 sarma ve renksiz menü erişilebilirliği testini yürütür. */
+bool studio_check_input_ui_adv(Studio *s, bool reopen, char **args);
 #endif

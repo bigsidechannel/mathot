@@ -114,6 +114,51 @@ MtResult mt_ui_pointer_hit(const MtUiWidget *widgets, size_t count,
                            MtUiEvent *out);
 
 /**
+ * @brief İşaretçi konumuyla etkin denetim üzerine gelme (hover) olayını
+ * değerlendirir. Denetim dışına çıkıldığında veya devre dışı denetimde mevcut
+ * klavye odağını korur.
+ * @param widgets Denetim dizisi. count == 0 ise NULL olabilir.
+ * @param count Denetim sayısı.
+ * @param pointer Sol üstten piksel konumu (sonlu).
+ * @param focus İsteğe bağlı odak durumu. Yalnız etkin denetim üzerinde
+ * güncellenir; boş alanda değişmez. NULL olabilir.
+ * @param out Başarıda hover sonucunu (activated her zaman false) alan bellek.
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * Hata odak ve çıktıyı korur.
+ */
+MtResult mt_ui_pointer_hover(const MtUiWidget *widgets, size_t count,
+                             MtVec2 pointer, MtUiFocus *focus, MtUiEvent *out);
+
+/** @brief UTF-8 metin sarma ve kırpma parametreleri. */
+typedef struct {
+  float scale;      /**< Pozitif piksel ölçeği. */
+  float max_width;  /**< Pozitif en büyük satır genişliği (piksel). */
+  size_t max_lines; /**< İzin verilen en fazla satır (0 ise sınırsız). */
+} MtUiTextWrapSpec;
+
+/** @brief UTF-8 metin sarma çıktısının yerleşim ve taşma özeti. */
+typedef struct {
+  size_t line_count;   /**< Üretilen satır sayısı (boş metinde 0). */
+  size_t bytes_needed; /**< Sıfır sonlandırıcı hariç gereken bayt sayısı. */
+  MtVec2 bounds;       /**< Sarılmış metnin ölçülen piksel boyutu. */
+  bool truncated;      /**< max_lines nedeniyle kısaltma yapıldı mı? */
+} MtUiTextLayout;
+
+/**
+ * @brief Geçerli UTF-8 metni kod noktası ve kelime sınırlarında sarar; gerekirse
+ * max_lines sınırında "..." (dar kutuda ".") ile kısaltır.
+ * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
+ * @param spec Ölçek, maksimum genişlik ve satır sınırı.
+ * @param out Sonuç tamponu (yalnız boyut sorgusu için NULL ve capacity == 0).
+ * @param capacity out tamponunun bayt kapasitesi (sonlandırıcı dahil).
+ * @param layout İsteğe bağlı yerleşim özeti çıktısı (NULL olabilir).
+ * @return MT_SUCCESS, geçersiz girdide/bozuk UTF-8'de MT_ERROR_INVALID_ARGUMENT
+ * veya yetersiz tampondan MT_ERROR_OUT_OF_MEMORY. Hata out ve layout'u korur.
+ */
+MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
+                         size_t capacity, MtUiTextLayout *layout);
+
+/**
  * @brief UTF-8 etiket metni, ölçek ve iç boşluktan etkileşim alanı hesaplar.
  * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
  * @param scale Pozitif arayüz ölçeği.
@@ -157,5 +202,19 @@ MtResult mt_ui_rect(MtRenderer *renderer, MtRect bounds, MtColor color);
  */
 MtResult mt_ui_text(MtRenderer *renderer, MtVec2 position, float scale,
                     const char *utf8, MtColor color);
+
+/**
+ * @brief Geçerli UTF-8 Türkçe metni verilen sınır kutusu içinde sararak çizer.
+ * Sığmayan satırlar "..." (çok dar kutuda ".") ile kırpılır.
+ * @param renderer Açık çizici.
+ * @param bounds Sol üstten ekran piksellerinde hedef kutu (pozitif boyut).
+ * @param scale Pozitif piksel ölçeği.
+ * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
+ * @param color Doğrusal RGBA renk.
+ * @return MT_SUCCESS veya geçersiz girdi, bozuk UTF-8 ya da tahsis hatası.
+ * Hata önceki çizim kuyruğunu korur.
+ */
+MtResult mt_ui_text_wrapped(MtRenderer *renderer, MtRect bounds, float scale,
+                            const char *utf8, MtColor color);
 #endif
 #endif

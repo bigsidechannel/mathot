@@ -128,6 +128,32 @@ int main(void) {
         mt_renderer_stats(r).height == 360);
   check_responsive_panel(r);
 
+  // 3. 09.05: Dar 160x80 kutuda sarilmis Turkce UTF-8 piksel siniri.
+  const MtRect box = {24.0f, 32.0f, 160.0f, 80.0f};
+  CHECK(mt_ui_text_wrapped(r, box, 1.0f,
+                           "Çiftçi Ğürkan: İleri Şehir Özeti 45° uzun metin "
+                           "satır sarma doğrulaması",
+                           (MtColor){1, 1, 1, 1}) == MT_SUCCESS);
+  CHECK(mt_ui_text_wrapped(r, box, 1.0f, "\xC3", (MtColor){1, 0, 0, 1}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  MtImage wimg = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &wimg) == MT_SUCCESS);
+  unsigned inside_lit = 0;
+  unsigned outside_lit = 0;
+  for (unsigned y = 0; y < wimg.height; ++y) {
+    for (unsigned x = 0; x < wimg.width; ++x) {
+      if (!lit(pixel_at(&wimg, x, y)))
+        continue;
+      if (x >= (unsigned)box.x && x < (unsigned)(box.x + box.width) &&
+          y >= (unsigned)box.y && y < (unsigned)(box.y + box.height))
+        ++inside_lit;
+      else
+        ++outside_lit;
+    }
+  }
+  CHECK(inside_lit > 40 && outside_lit == 0);
+  mt_image_free(&wimg);
+
   mt_renderer_destroy(r);
   mt_window_destroy(w);
   return 0;

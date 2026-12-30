@@ -1,5 +1,6 @@
 #include "draw.h"
 #include <math.h>
+#include <string.h>
 
 static void game_hud(Studio *s, MtRect r, const char *text) {
   enum { GAME_HUD_BG = 0x11151B, GAME_HUD_TEXT = 0xFFC56F };
@@ -42,9 +43,202 @@ static float wrap_mod(float v, float period) {
   return r;
 }
 
-static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
-  if (s->game_ui.count <= 0)
+static float ui_line_height(int font) {
+  return font == 2 ? 22.0f : (font == 1 ? 18.0f : 15.0f);
+}
+
+static bool ui_wrap_into_lines(const Studio *s, const char *text, int font,
+                               float max_w, int max_lines,
+                               char lines_out[][128], int *out_count,
+                               bool *out_truncated) {
+  *out_count = 0;
+  *out_truncated = false;
+  if (!text || !text[0] || max_w <= 2.0f || max_lines <= 0)
+    return true;
+  const float ell_w = (float)s->advances[font][studio_glyph(0x2026U)];
+  const char *p = text;
+  int li = 0;
+  while (*p && li < max_lines) {
+    char *dst = lines_out[li];
+    size_t dlen = 0;
+    float dw = 0.0f;
+    dst[0] = '\0';
+    bool pending_sp = false;
+    bool line_full = false;
+    while (*p && !line_full) {
+      if (*p == '\r') {
+        ++p;
+        continue;
+      }
+      if (*p == '\n') {
+        ++p;
+        break;
+      }
+      if (*p == ' ' || *p == '\t') {
+        while (*p == ' ' || *p == '\t')
+          ++p;
+        if (dlen > 0)
+          pending_sp = true;
+        continue;
+      }
+      const char *wstart = p;
+      float ww = 0.0f;
+      while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') {
+        const Uint32 cp = SDL_StepUTF8(&p, NULL);
+        ww += (float)s->advances[font][studio_glyph(cp)];
+      }
+      const size_t wbytes = (size_t)(p - wstart);
+      const float sp_w =
+          pending_sp ? (float)s->advances[font][studio_glyph(' ')] : 0.0f;
+      if (dlen == 0 && ww <= max_w && wbytes < 127u) {
+        memcpy(dst, wstart, wbytes);
+        dlen = wbytes;
+        dst[dlen] = '\0';
+        dw = ww;
+        pending_sp = false;
+      } else if (dlen > 0 && dw + sp_w + ww <= max_w &&
+                 dlen + (pending_sp ? 1u : 0u) + wbytes < 127u) {
+        if (pending_sp) {
+          dst[dlen++] = ' ';
+          dw += sp_w;
+        }
+        memcpy(dst + dlen, wstart, wbytes);
+        dlen += wbytes;
+        dst[dlen] = '\0';
+        dw += ww;
+        pending_sp = false;
+      } else if (dlen > 0) {
+        p = wstart;
+        line_full = true;
+      } else {
+        const char *wp = wstart;
+        while (wp < p) {
+          const char *cp_start = wp;
+          const Uint32 cp = SDL_StepUTF8(&wp, NULL);
+          const float cw = (float)s->advances[font][studio_glyph(cp)];
+          const size_t cbytes = (size_t)(wp - cp_start);
+          if (dlen > 0 && dw + cw > max_w) {
+            p = cp_start;
+            break;
+          }
+          if (dlen + cbytes >= 127u) {
+            p = cp_start;
+            break;
+          }
+          memcpy(dst + dlen, cp_start, cbytes);
+          dlen += cbytes;
+          dst[dlen] = '\0';
+          dw += cw;
+        }
+        line_full = true;
+      }
+    }
+    ++li;
+    while (*p == '\r' || *p == ' ' || *p == '\t')
+      ++p;
+    if (*p && li == max_lines) {
+      *out_truncated = true;
+      const char *ell = "\xE2\x80\xA6";
+      const size_t ell_bytes = 3u;
+      while (dlen > 0 && (dw + ell_w > max_w || dlen + ell_bytes >= 127u)) {
+        size_t back = dlen;
+        while (back > 0 && ((unsigned char)dst[back - 1] & 0xC0U) == 0x80U)
+          --back;
+        if (back > 0)
+          --back;
+        const char *tmp = dst + back;
+        const Uint32 cp = SDL_StepUTF8(&tmp, NULL);
+        dw -= (float)s->advances[font][studio_glyph(cp)];
+        dlen = back;
+        dst[dlen] = '\0';
+      }
+      if (dlen + ell_bytes < 127u) {
+        memcpy(dst + dlen, ell, ell_bytes);
+        dlen += ell_bytes;
+        dst[dlen] = '\0';
+      }
+      break;
+    }
+  }
+  *out_count = li;
+  return !*out_truncated;
+}
+
+static void draw_game_ui_text_fitted(Studio *s, MtRect box, int pref_font,
+                                     uint32_t tint, const char *text,
+                                     bool multiline) {
+  if (!text || !text[0] || box.width <= 4.0f || box.height <= 4.0f)
     return;
+  if (!multiline) {
+    int chosen = 0;
+    for (int f = pref_font; f >= 0; --f) {
+      if (studio_ui_text_width(s, f, text) <= box.width) {
+        chosen = f;
+        break;
+      }
+    }
+    studio_ui_label_draw(s, box.x, box.y + box.height * 0.5f, chosen, tint,
+                         text, box.width, true, false);
+    return;
+  }
+  char lines[12][128];
+  int chosen = 0;
+  int line_count = 0;
+  bool truncated = false;
+  for (int f = pref_font; f >= 0; --f) {
+    const float lh = ui_line_height(f);
+    const int ml = SDL_clamp((int)floorf(box.height / lh), 1, 12);
+    if (ui_wrap_into_lines(s, text, f, box.width, ml, lines, &line_count,
+                           &truncated)) {
+      chosen = f;
+      break;
+    }
+    if (f == 0)
+      chosen = 0;
+  }
+  const float lh = ui_line_height(chosen);
+  for (int i = 0; i < line_count; ++i) {
+    const float ly = box.y + lh * ((float)i + 0.5f);
+    if (ly + lh * 0.25f > box.y + box.height + 1.0f)
+      break;
+    studio_ui_label_draw(s, box.x, ly, chosen, tint, lines[i], box.width, true,
+                         false);
+  }
+}
+
+static void draw_game_ui_rect_border(Studio *s, MtRect r, float thick,
+                                     uint32_t hex, float alpha) {
+  const MtColor c = studio_theme_color(hex, alpha);
+  const MtLine2 b[4] = {
+      studio_ui_rect_line(studio_ui_area(r.x, r.y, r.width, thick), c),
+      studio_ui_rect_line(
+          studio_ui_area(r.x, r.y + r.height - thick, r.width, thick), c),
+      studio_ui_rect_line(studio_ui_area(r.x, r.y, thick, r.height), c),
+      studio_ui_rect_line(
+          studio_ui_area(r.x + r.width - thick, r.y, thick, r.height), c)};
+  studio_ui_submit_lines(s, b, 4);
+}
+
+static void draw_game_ui_focus_chrome(Studio *s, MtRect pv, MtRect r,
+                                      float alpha) {
+  const float ox0 = fmaxf(pv.x, r.x - 3.0f);
+  const float oy0 = fmaxf(pv.y, r.y - 3.0f);
+  const float ox1 = fminf(pv.x + pv.width, r.x + r.width + 3.0f);
+  const float oy1 = fminf(pv.y + pv.height, r.y + r.height + 3.0f);
+  if (ox1 > ox0 + 4.0f && oy1 > oy0 + 4.0f)
+    draw_game_ui_rect_border(s, studio_ui_area(ox0, oy0, ox1 - ox0, oy1 - oy0),
+                             2.0f, 0xF2F7FFU, alpha);
+  draw_game_ui_rect_border(s, r, 2.0f, 0xF2F7FFU, alpha);
+  studio_ui_box_alpha(
+      s, studio_ui_area(r.x + 2.0f, r.y + 2.0f, 4.0f, fmaxf(2.0f, r.height - 4.0f)),
+      0xF5FAFFU, alpha);
+}
+
+static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
+  if (s->game_ui.count <= 0) {
+    s->game_ui_overflow_count = 0;
+    return;
+  }
   MtRect pv = v;
   if (edit_ghost && s->hud_preview_aspect != 0) {
     const float target_ar = s->hud_preview_aspect == 1   ? (16.0f / 9.0f)
@@ -74,6 +268,8 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
     }
   }
   studio_game_ui_solve_layout(&s->game_ui, pv.width, pv.height);
+  s->game_ui_overflow_count =
+      studio_game_ui_check_layout_overflow(&s->game_ui, pv.width, pv.height);
   const int uf = s->game_ui.text_scale >= 1.35f ? 2 : 1;
   const float alpha_mul = edit_ghost ? 0.72f : 1.0f;
   for (int i = 0; i < s->game_ui.count; ++i) {
@@ -105,14 +301,26 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
             4.0f, w->fg_hex, 0.96f * alpha_mul);
       }
       if (disp[0])
-        studio_ui_label(s, r.x + 8.0f, r.y + r.height * 0.5f, uf, 0xF4F7FCU,
-                        disp, fmaxf(12.0f, r.width - 16.0f));
+        draw_game_ui_text_fitted(
+            s,
+            studio_ui_area(r.x + 8.0f, r.y, fmaxf(12.0f, r.width - 16.0f),
+                           r.height),
+            uf, 0xF4F7FCU, disp, false);
     } else if (w->kind == STUDIO_UI_BUTTON) {
       draw_game_ui_frame(s, r, 6.0f, focused ? 0x24405CU : w->bg_hex,
                          border_hex, 0.95f * alpha_mul);
-      if (disp[0])
-        studio_ui_label(s, r.x + 10.0f, r.y + r.height * 0.5f, uf, w->fg_hex,
-                        disp, fmaxf(12.0f, r.width - 20.0f));
+      if (focused) {
+        draw_game_ui_focus_chrome(s, pv, r, alpha_mul);
+        studio_ui_label_draw(s, r.x + 10.0f, r.y + r.height * 0.5f, 1,
+                             0xF5FAFFU, ">", 12.0f, false, false);
+      }
+      if (disp[0]) {
+        const float tx = focused ? r.x + 22.0f : r.x + 10.0f;
+        const float tw =
+            focused ? fmaxf(12.0f, r.width - 28.0f) : fmaxf(12.0f, r.width - 20.0f);
+        draw_game_ui_text_fitted(s, studio_ui_area(tx, r.y, tw, r.height), uf,
+                                 w->fg_hex, disp, false);
+      }
     } else if (w->kind == STUDIO_UI_IMAGE) {
       Media *m = w->text[0] ? studio_find(s, w->text) : NULL;
       if (m && !m->audio && !m->broken && m->texture.id)
@@ -121,10 +329,17 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
         draw_game_ui_frame(s, r, 4.0f, w->bg_hex, border_hex,
                            0.85f * alpha_mul);
     } else {
-      if (disp[0])
-        studio_ui_label(s, r.x + 4.0f, r.y + r.height * 0.5f, uf, w->fg_hex,
-                        disp, fmaxf(12.0f, r.width - 8.0f));
+      if (disp[0]) {
+        const bool multi = r.height >= 30.0f || SDL_strchr(disp, '\n') != NULL;
+        draw_game_ui_text_fitted(
+            s,
+            studio_ui_area(r.x + 4.0f, r.y, fmaxf(12.0f, r.width - 8.0f),
+                           r.height),
+            uf, w->fg_hex, disp, multi);
+      }
     }
+    if (focused && w->kind != STUDIO_UI_BUTTON)
+      draw_game_ui_focus_chrome(s, pv, r, alpha_mul);
   }
 }
 

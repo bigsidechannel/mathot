@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum {
   GLYPH_COLS = 5,
@@ -91,6 +92,280 @@ MtResult mt_ui_text_measure(const char *utf8, float scale, MtVec2 *out) {
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_measure",
                    "Measured text size overflow");
   *out = (MtVec2){width, height};
+  return MT_SUCCESS;
+}
+
+typedef struct {
+  char *data;
+  size_t len;
+  size_t cap;
+} WrapBuf;
+
+static bool wrap_buf_reserve(WrapBuf *b, size_t extra) {
+  if (extra > SIZE_MAX - b->len - 1u)
+    return false;
+  const size_t need = b->len + extra + 1u;
+  if (need <= b->cap)
+    return true;
+  size_t next = b->cap ? b->cap : 64u;
+  while (next < need) {
+    if (next > SIZE_MAX / 2u) {
+      next = need;
+      break;
+    }
+    next *= 2u;
+  }
+  char *grown = realloc(b->data, next);
+  if (!grown)
+    return false;
+  b->data = grown;
+  b->cap = next;
+  return true;
+}
+
+static bool wrap_buf_append(WrapBuf *b, const char *src, size_t n) {
+  if (n == 0)
+    return true;
+  if (!wrap_buf_reserve(b, n))
+    return false;
+  memcpy(b->data + b->len, src, n);
+  b->len += n;
+  b->data[b->len] = '\0';
+  return true;
+}
+
+static bool wrap_apply_ellipsis(WrapBuf *b, size_t line_start, size_t max_cols,
+                                size_t *cur_cols, size_t *max_line_cols) {
+  const size_t ell_len = max_cols >= 3u ? 3u : 1u;
+  const size_t keep_cols = max_cols - ell_len;
+  const char *p = b->data + line_start;
+  const char *end = b->data + b->len;
+  size_t kept = 0;
+  while (p < end && kept < keep_cols) {
+    uint32_t cp = 0;
+    if (!decode_utf8(&p, &cp))
+      break;
+    ++kept;
+  }
+  b->len = line_start + (size_t)(p - (b->data + line_start));
+  if (b->data)
+    b->data[b->len] = '\0';
+  static const char kDots[3] = "...";
+  if (!wrap_buf_append(b, kDots, ell_len))
+    return false;
+  *cur_cols = kept + ell_len;
+  if (*cur_cols > *max_line_cols)
+    *max_line_cols = *cur_cols;
+  return true;
+}
+
+MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
+                         size_t capacity, MtUiTextLayout *layout) {
+  if (!utf8 || !isfinite(spec.scale) || spec.scale <= 0.0f ||
+      !isfinite(spec.max_width) || spec.max_width <= 0.0f ||
+      (out == NULL && capacity > 0))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrap",
+                   "Invalid text, wrap specification or buffer");
+  const double max_cols_d =
+      floor(((double)spec.max_width / (double)spec.scale + 1.0) /
+            (double)GLYPH_STEP_X);
+  if (!isfinite(max_cols_d) || max_cols_d < 1.0)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrap",
+                   "Wrap width is too narrow for a single glyph");
+  const size_t max_cols = max_cols_d > (double)(SIZE_MAX / 2u)
+                              ? (SIZE_MAX / 2u)
+                              : (size_t)max_cols_d;
+
+  const char *check = utf8;
+  while (*check) {
+    uint32_t cp = 0;
+    if (!decode_utf8(&check, &cp))
+      return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrap",
+                     "Invalid UTF-8 byte sequence");
+  }
+
+  if (!*utf8) {
+    if (out && capacity == 0)
+      return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "ui", "text_wrap",
+                     "Output buffer too small");
+    if (out)
+      out[0] = '\0';
+    if (layout)
+      *layout = (MtUiTextLayout){0};
+    return MT_SUCCESS;
+  }
+
+  WrapBuf buf = {0};
+  if (!wrap_buf_reserve(&buf, 0))
+    return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "ui", "text_wrap",
+                   "Cannot allocate wrap buffer");
+  buf.data[0] = '\0';
+
+  size_t line_count = 1u;
+  size_t line_start = 0;
+  size_t cur_cols = 0;
+  size_t max_line_cols = 0;
+  bool truncated = false;
+  bool pending_space = false;
+  bool ok = true;
+
+  const char *p = utf8;
+  while (ok && *p) {
+    if (*p == '\r') {
+      ++p;
+      continue;
+    }
+    if (*p == '\n') {
+      ++p;
+      pending_space = false;
+      if (cur_cols > max_line_cols)
+        max_line_cols = cur_cols;
+      const char *rest = p;
+      while (*rest == '\r')
+        ++rest;
+      if (spec.max_lines > 0 && line_count >= spec.max_lines) {
+        if (*rest != '\0') {
+          ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+                                   &max_line_cols);
+          truncated = true;
+        }
+        break;
+      }
+      ok = wrap_buf_append(&buf, "\n", 1u);
+      ++line_count;
+      line_start = buf.len;
+      cur_cols = 0;
+      continue;
+    }
+    if (*p == ' ' || *p == '\t') {
+      while (*p == ' ' || *p == '\t')
+        ++p;
+      if (cur_cols > 0)
+        pending_space = true;
+      continue;
+    }
+
+    const char *wstart = p;
+    size_t wcols = 0;
+    while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') {
+      uint32_t cp = 0;
+      decode_utf8(&p, &cp);
+      ++wcols;
+    }
+    const size_t wbytes = (size_t)(p - wstart);
+
+    if (wcols <= max_cols) {
+      if (cur_cols == 0) {
+        ok = wrap_buf_append(&buf, wstart, wbytes);
+        cur_cols = wcols;
+      } else if (pending_space && cur_cols + 1u + wcols <= max_cols) {
+        ok = wrap_buf_append(&buf, " ", 1u) &&
+             wrap_buf_append(&buf, wstart, wbytes);
+        cur_cols += 1u + wcols;
+      } else if (!pending_space && cur_cols + wcols <= max_cols) {
+        ok = wrap_buf_append(&buf, wstart, wbytes);
+        cur_cols += wcols;
+      } else {
+        if (cur_cols > max_line_cols)
+          max_line_cols = cur_cols;
+        if (spec.max_lines > 0 && line_count >= spec.max_lines) {
+          ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+                                   &max_line_cols);
+          truncated = true;
+          break;
+        }
+        ok = wrap_buf_append(&buf, "\n", 1u) &&
+             wrap_buf_append(&buf, wstart, wbytes);
+        ++line_count;
+        line_start = buf.len - wbytes;
+        cur_cols = wcols;
+      }
+      pending_space = false;
+      continue;
+    }
+
+    if (cur_cols > 0) {
+      if (cur_cols > max_line_cols)
+        max_line_cols = cur_cols;
+      if (spec.max_lines > 0 && line_count >= spec.max_lines) {
+        ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+                                 &max_line_cols);
+        truncated = true;
+        break;
+      }
+      ok = wrap_buf_append(&buf, "\n", 1u);
+      ++line_count;
+      line_start = buf.len;
+      cur_cols = 0;
+    }
+    pending_space = false;
+
+    const char *wp = wstart;
+    while (ok && wp < p) {
+      if (cur_cols == max_cols) {
+        if (cur_cols > max_line_cols)
+          max_line_cols = cur_cols;
+        if (spec.max_lines > 0 && line_count >= spec.max_lines) {
+          ok = wrap_apply_ellipsis(&buf, line_start, max_cols, &cur_cols,
+                                   &max_line_cols);
+          truncated = true;
+          break;
+        }
+        ok = wrap_buf_append(&buf, "\n", 1u);
+        ++line_count;
+        line_start = buf.len;
+        cur_cols = 0;
+      }
+      const char *cp_start = wp;
+      uint32_t cp = 0;
+      decode_utf8(&wp, &cp);
+      ok = wrap_buf_append(&buf, cp_start, (size_t)(wp - cp_start));
+      ++cur_cols;
+    }
+    if (truncated)
+      break;
+  }
+
+  if (!ok) {
+    free(buf.data);
+    return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "ui", "text_wrap",
+                   "Cannot grow wrap buffer");
+  }
+  if (cur_cols > max_line_cols)
+    max_line_cols = cur_cols;
+  if (buf.len == 0 && !truncated)
+    line_count = 0;
+  const float bw = line_count > 0 && max_line_cols > 0
+                       ? (float)(max_line_cols * GLYPH_STEP_X - 1u) * spec.scale
+                       : 0.0f;
+  const float bh = line_count > 0
+                       ? (float)((line_count - 1u) * LINE_STEP_Y + GLYPH_ROWS) *
+                             spec.scale
+                       : 0.0f;
+  if (!isfinite(bw) || !isfinite(bh)) {
+    free(buf.data);
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrap",
+                   "Wrapped text size overflow");
+  }
+  if (out && capacity <= buf.len) {
+    free(buf.data);
+    return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "ui", "text_wrap",
+                   "Output buffer too small for wrapped text");
+  }
+  if (out) {
+    if (buf.len > 0)
+      memcpy(out, buf.data, buf.len);
+    out[buf.len] = '\0';
+  }
+  if (layout) {
+    *layout = (MtUiTextLayout){
+        .line_count = line_count,
+        .bytes_needed = buf.len,
+        .bounds = {bw, bh},
+        .truncated = truncated,
+    };
+  }
+  free(buf.data);
   return MT_SUCCESS;
 }
 
@@ -278,5 +553,42 @@ MtResult mt_ui_text(MtRenderer *renderer, MtVec2 position, float scale,
       mt_renderer_lines(renderer, (MtCamera2){.zoom = 1}, lines, offset);
   free(lines);
   return result;
+}
+
+MtResult mt_ui_text_wrapped(MtRenderer *renderer, MtRect bounds, float scale,
+                            const char *utf8, MtColor color) {
+  if (!renderer || !utf8 || !isfinite(bounds.x) || !isfinite(bounds.y) ||
+      !isfinite(bounds.width) || !isfinite(bounds.height) ||
+      bounds.width <= 0.0f || bounds.height <= 0.0f || !isfinite(scale) ||
+      scale <= 0.0f)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrapped",
+                   "Invalid renderer, bounds, scale or text");
+  const float min_h = (float)GLYPH_ROWS * scale;
+  if (bounds.height < min_h)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrapped",
+                   "Bounds height too small for a single text line");
+  const double extra_lines = floor(((double)bounds.height - (double)min_h) /
+                                   ((double)LINE_STEP_Y * (double)scale));
+  const size_t max_lines = 1u + (extra_lines > 0.0 ? (size_t)extra_lines : 0u);
+  const MtUiTextWrapSpec spec = {
+      .scale = scale,
+      .max_width = bounds.width,
+      .max_lines = max_lines,
+  };
+  MtUiTextLayout layout = {0};
+  MtResult res = mt_ui_text_wrap(utf8, spec, NULL, 0, &layout);
+  if (res != MT_SUCCESS)
+    return res;
+  if (layout.bytes_needed == 0)
+    return MT_SUCCESS;
+  char *buf = malloc(layout.bytes_needed + 1u);
+  if (!buf)
+    return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "ui", "text_wrapped",
+                   "Cannot allocate wrapped text buffer");
+  res = mt_ui_text_wrap(utf8, spec, buf, layout.bytes_needed + 1u, &layout);
+  if (res == MT_SUCCESS)
+    res = mt_ui_text(renderer, (MtVec2){bounds.x, bounds.y}, scale, buf, color);
+  free(buf);
+  return res;
 }
 #endif

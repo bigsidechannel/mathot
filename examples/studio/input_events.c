@@ -3513,11 +3513,17 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       editor_nudge_selected(s, 0.0f, -1.0f);
       break;
     }
+    if (s->app.playing && studio_game_ui_has_focusable(&s->game_ui) &&
+        !(mods & SDL_KMOD_CTRL)) {
+      (void)studio_game_ui_focus_step(&s->game_ui, 1);
+      break;
+    }
     editor_focus_tree(s, 1, (mods & SDL_KMOD_CTRL) != 0);
     break;
   case SDLK_TAB:
-    if (s->app.playing && s->game_ui.count > 0) {
-      (void)studio_game_ui_focus_step(&s->game_ui, 1);
+    if (s->app.playing && studio_game_ui_has_focusable(&s->game_ui)) {
+      (void)studio_game_ui_focus_step(&s->game_ui,
+                                      (mods & SDL_KMOD_SHIFT) ? -1 : 1);
       break;
     }
     editor_focus_tree(s, (mods & SDL_KMOD_SHIFT) ? -1 : 1, false);
@@ -3536,6 +3542,11 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     }
     if (mods & SDL_KMOD_SHIFT) {
       editor_nudge_selected(s, 0.0f, 1.0f);
+      break;
+    }
+    if (s->app.playing && studio_game_ui_has_focusable(&s->game_ui) &&
+        !(mods & SDL_KMOD_CTRL)) {
+      (void)studio_game_ui_focus_step(&s->game_ui, -1);
       break;
     }
     editor_focus_tree(s, -1, (mods & SDL_KMOD_CTRL) != 0);
@@ -3800,13 +3811,27 @@ bool editor_event(Studio *s, SDL_Event ev) {
 }
 
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right) {
-  const bool *keys = SDL_GetKeyboardState(NULL);
-  const MtVec2 ax = studio_input_map_axis2d(&s->input_map, "MoveLeft",
-                                            "MoveRight", "MoveDown", "MoveUp");
-  const int kdx = (int)keys[SDL_SCANCODE_RIGHT] - (int)keys[SDL_SCANCODE_LEFT];
-  const int kdy = (int)keys[SDL_SCANCODE_UP] - (int)keys[SDL_SCANCODE_DOWN];
-  const int dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : kdx;
-  const int dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : kdy;
+  int kb_count = 0;
+  const bool *keys = SDL_GetKeyboardState(&kb_count);
+  int dx = 0;
+  int dy = 0;
+  if (s->input_map.count > 0) {
+    const MtVec2 ax = studio_input_map_axis2d_kb(
+        &s->input_map, keys, kb_count,
+        (StudioInputAxisSpec){"MoveLeft", "MoveRight", "MoveDown", "MoveUp"});
+    dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : 0;
+    dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : 0;
+  } else if (keys) {
+    const int right =
+        SDL_SCANCODE_RIGHT < kb_count ? (int)keys[SDL_SCANCODE_RIGHT] : 0;
+    const int left =
+        SDL_SCANCODE_LEFT < kb_count ? (int)keys[SDL_SCANCODE_LEFT] : 0;
+    const int up = SDL_SCANCODE_UP < kb_count ? (int)keys[SDL_SCANCODE_UP] : 0;
+    const int down =
+        SDL_SCANCODE_DOWN < kb_count ? (int)keys[SDL_SCANCODE_DOWN] : 0;
+    dx = right - left;
+    dy = up - down;
+  }
   if (s->replay.playing_back) {
     int rdx = 0, rdy = 0;
     if (!studio_replay_step_axis(&s->replay, STUDIO_TICK_NS, &rdx, &rdy))

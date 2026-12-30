@@ -205,22 +205,34 @@ bool studio_input_map_remove(StudioInputMap *m, int index) {
 
 bool studio_input_map_rebind_key(StudioInputMap *m, int index, uint32_t key,
                                  bool secondary) {
-  if (!m || index < 0 || index >= m->count)
+  if (!m || index < 0 || index >= m->count ||
+      key >= (uint32_t)SDL_SCANCODE_COUNT)
     return false;
   if (key != 0U) {
     for (int i = 0; i < m->count; ++i) {
-      if (i == index)
-        continue;
-      if (m->items[i].key_primary == key)
+      if (m->items[i].key_primary == key && !(i == index && !secondary)) {
         m->items[i].key_primary = 0U;
-      if (m->items[i].key_secondary == key)
+        m->items[i].key_prim_down = false;
+      }
+      if (m->items[i].key_secondary == key && !(i == index && secondary)) {
         m->items[i].key_secondary = 0U;
+        m->items[i].key_sec_down = false;
+      }
+      m->items[i].key_down =
+          m->items[i].key_prim_down || m->items[i].key_sec_down;
+      recompute_action(&m->items[i]);
     }
   }
-  if (secondary)
+  if (secondary) {
     m->items[index].key_secondary = key;
-  else
+    m->items[index].key_sec_down = false;
+  } else {
     m->items[index].key_primary = key;
+    m->items[index].key_prim_down = false;
+  }
+  m->items[index].key_down =
+      m->items[index].key_prim_down || m->items[index].key_sec_down;
+  recompute_action(&m->items[index]);
   return true;
 }
 
@@ -250,12 +262,21 @@ void studio_input_map_begin_frame(StudioInputMap *m) {
 
 void studio_input_map_apply_key(StudioInputMap *m, uint32_t scancode,
                                 bool down) {
-  if (!m || scancode == 0U)
+  if (!m || scancode == 0U || scancode >= (uint32_t)SDL_SCANCODE_COUNT)
     return;
   for (int i = 0; i < m->count; ++i) {
     StudioInputAction *a = &m->items[i];
-    if (a->key_primary == scancode || a->key_secondary == scancode) {
-      a->key_down = down;
+    bool changed = false;
+    if (a->key_primary == scancode) {
+      a->key_prim_down = down;
+      changed = true;
+    }
+    if (a->key_secondary == scancode) {
+      a->key_sec_down = down;
+      changed = true;
+    }
+    if (changed) {
+      a->key_down = a->key_prim_down || a->key_sec_down;
       recompute_action(a);
     }
   }
@@ -323,6 +344,8 @@ void studio_input_map_reset_runtime(StudioInputMap *m) {
     m->items[i].released = false;
     m->items[i].value = 0.0f;
     m->items[i].key_down = false;
+    m->items[i].key_prim_down = false;
+    m->items[i].key_sec_down = false;
     m->items[i].gp_btn_down = false;
     m->items[i].gp_axis_val = 0.0f;
   }
@@ -353,6 +376,41 @@ MtVec2 studio_input_map_axis2d(const StudioInputMap *m, const char *neg_x,
                                const char *pos_y) {
   float x = studio_input_map_value(m, pos_x) - studio_input_map_value(m, neg_x);
   float y = studio_input_map_value(m, pos_y) - studio_input_map_value(m, neg_y);
+  const float len2 = x * x + y * y;
+  if (len2 > 1.0f) {
+    const float inv = 1.0f / sqrtf(len2);
+    x *= inv;
+    y *= inv;
+  }
+  return (MtVec2){x, y};
+}
+
+static float action_axis_value_kb(const StudioInputMap *m, const bool *kb_state,
+                                  int kb_count, const char *name) {
+  const int idx = studio_input_map_find(m, name);
+  if (idx < 0)
+    return 0.0f;
+  const StudioInputAction *a = &m->items[idx];
+  float v = a->value;
+  if (kb_state && kb_count > 0) {
+    if (a->key_primary != 0U && a->key_primary < (uint32_t)kb_count &&
+        kb_state[a->key_primary])
+      v = 1.0f;
+    if (a->key_secondary != 0U && a->key_secondary < (uint32_t)kb_count &&
+        kb_state[a->key_secondary])
+      v = 1.0f;
+  }
+  return v;
+}
+
+MtVec2 studio_input_map_axis2d_kb(const StudioInputMap *m, const bool *kb_state,
+                                  int kb_count, StudioInputAxisSpec spec) {
+  if (!m || m->count <= 0)
+    return (MtVec2){0.0f, 0.0f};
+  float x = action_axis_value_kb(m, kb_state, kb_count, spec.pos_x) -
+            action_axis_value_kb(m, kb_state, kb_count, spec.neg_x);
+  float y = action_axis_value_kb(m, kb_state, kb_count, spec.pos_y) -
+            action_axis_value_kb(m, kb_state, kb_count, spec.neg_y);
   const float len2 = x * x + y * y;
   if (len2 > 1.0f) {
     const float inv = 1.0f / sqrtf(len2);
@@ -455,6 +513,14 @@ bool studio_input_map_save(const StudioInputMap *m, const char *scene_path) {
   return true;
 }
 
+static bool only_trailing_ws(const char *p) {
+  if (!p)
+    return false;
+  while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+    ++p;
+  return *p == '\0';
+}
+
 int studio_input_map_load(StudioInputMap *m, const char *scene_path) {
   if (!m || !scene_path || !scene_path[0])
     return -1;
@@ -466,27 +532,52 @@ int studio_input_map_load(StudioInputMap *m, const char *scene_path) {
     return 0;
   char line[256];
   if (!fgets(line, sizeof line, fp) ||
+      (!strchr(line, '\n') && !feof(fp)) ||
       strncmp(line, "mathot-input-v1", 15) != 0 ||
-      (line[15] != '\n' && line[15] != '\r' && line[15] != '\0')) {
+      !only_trailing_ws(line + 15)) {
     fclose(fp);
     return -1;
   }
   StudioInputMap parsed;
   studio_input_map_init(&parsed);
   bool ok = true;
+  bool has_count = false;
+  int declared_count = 0;
   while (ok && fgets(line, sizeof line, fp)) {
+    if (!strchr(line, '\n') && !feof(fp)) {
+      ok = false;
+      break;
+    }
     if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
       continue;
-    if (strncmp(line, "count=", 6) == 0)
+    if (strncmp(line, "count=", 6) == 0) {
+      int cnt = -1;
+      int nread = 0;
+      if (has_count || sscanf(line + 6, "%d%n", &cnt, &nread) != 1 ||
+          !only_trailing_ws(line + 6 + nread) || cnt < 0 || cnt > 64) {
+        ok = false;
+      } else {
+        has_count = true;
+        declared_count = cnt;
+      }
       continue;
+    }
     if (strncmp(line, "action=", 7) == 0) {
       char name[32];
       unsigned k1 = 0, k2 = 0;
       int gb = -1, ga = -1;
       float dz = 0.2f;
-      if (sscanf(line + 7, "%31s %u %u %d %d %f", name, &k1, &k2, &gb, &ga,
-                 &dz) != 6 ||
-          !isfinite(dz) || dz < 0.0f || dz > 0.95f ||
+      int nread = 0;
+      if (sscanf(line + 7, "%31s %u %u %d %d %f%n", name, &k1, &k2, &gb, &ga,
+                 &dz, &nread) != 6 ||
+          !only_trailing_ws(line + 7 + nread) ||
+          k1 >= (unsigned)SDL_SCANCODE_COUNT ||
+          k2 >= (unsigned)SDL_SCANCODE_COUNT ||
+          (gb != -1 &&
+           (gb < (int)MT_PAD_SOUTH || gb > (int)MT_PAD_DPAD_RIGHT)) ||
+          ga < -1 || ga >= STUDIO_GPAXIS_COUNT || !isfinite(dz) || dz < 0.0f ||
+          dz > 0.95f || studio_input_map_find(&parsed, name) >= 0 ||
+          parsed.count >= 64 ||
           studio_input_map_add(&parsed, name, k1, k2, gb, ga, dz) < 0) {
         ok = false;
       }
@@ -494,8 +585,10 @@ int studio_input_map_load(StudioInputMap *m, const char *scene_path) {
       ok = false;
     }
   }
+  if (ferror(fp))
+    ok = false;
   fclose(fp);
-  if (!ok) {
+  if (!ok || (has_count && parsed.count != declared_count)) {
     studio_input_map_free(&parsed);
     return -1;
   }

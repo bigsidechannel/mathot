@@ -3577,6 +3577,23 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
                 (double)s->audio_mixer.bus_activity[STUDIO_BUS_SFX],
                 (double)s->audio_mixer.bus_activity[STUDIO_BUS_MUSIC]) >= 0;
   }
+  if (ok &&
+      (s->game_ui.count > 0 || !studio_input_map_is_default(&s->input_map))) {
+    ok =
+        fprintf(
+            fp,
+            "input_ui_rt input_hash=%016llx ui_count=%d focused=%u "
+            "ui_acts=%u last_act=%s ui_overflow=%d locale=%s scale=%.2f\n",
+            (unsigned long long)studio_input_map_hash(&s->input_map,
+                                                      14695981039346656037ULL),
+            s->game_ui.count, s->game_ui.focused_id, s->game_ui_activations,
+            s->game_ui_last_action[0] ? s->game_ui_last_action : "-",
+            s->game_ui_overflow_count,
+            s->game_ui.i18n.active_locale[0] ? s->game_ui.i18n.active_locale
+                                             : "en",
+            (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale
+                                                  : 1.0f)) >= 0;
+  }
   if (ok && (ferror(fp) || fflush(fp) != 0))
     ok = false;
   if (fclose(fp) != 0)
@@ -3655,6 +3672,10 @@ bool studio_runtime_start_play(Studio *s) {
   studio_timeline_runtime_start(s);
   studio_physics_runtime_start(s);
   studio_input_map_reset_runtime(&s->input_map);
+  s->game_ui.focused_id = 0U;
+  s->game_ui_activations = 0U;
+  s->game_ui_last_action[0] = '\0';
+  s->game_ui_overflow_count = 0;
   s->nav_step_counter = 0U;
   s->nav_last_col_rev = s->tile_col_rev - 1U;
   s->ai_last_col_rev = s->tile_col_rev - 1U;
@@ -5088,44 +5109,46 @@ bool studio_quick_load_game(Studio *s) {
 bool studio_execute_ui_action(Studio *s, const char *action) {
   if (!s || !action || !action[0])
     return false;
+  bool ok = false;
   if (SDL_strcmp(action, "restart") == 0) {
     if (s->app.playing && s->scene_path[0])
-      return switch_runtime_scene(s, s->scene_path);
-    s->app.preview_score = 0;
-    return true;
-  }
-  if (SDL_strncmp(action, "scene:", 6) == 0 && s->app.playing)
-    return switch_runtime_scene(s, action + 6);
-  if (SDL_strncmp(action, "fsm:", 4) == 0) {
-    bool any = false;
+      ok = switch_runtime_scene(s, s->scene_path);
+    else {
+      s->app.preview_score = 0;
+      ok = true;
+    }
+  } else if (SDL_strncmp(action, "scene:", 6) == 0 && s->app.playing) {
+    ok = switch_runtime_scene(s, action + 6);
+  } else if (SDL_strncmp(action, "fsm:", 4) == 0) {
     for (int i = 0; i < s->fsm_bank.count; ++i)
-      any = studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[i].node_id,
-                               action + 4) ||
-            any;
-    return any;
-  }
-  if (SDL_strncmp(action, "audio:", 6) == 0)
-    return studio_play_spatial_cue(s, action + 6, s->app.camera.position,
-                                   false);
-  if (SDL_strcmp(action, "save_slot") == 0)
-    return studio_quick_save_game(s);
-  if (SDL_strcmp(action, "load_slot") == 0)
-    return studio_quick_load_game(s);
-  if (SDL_strcmp(action, "shake") == 0) {
+      ok = studio_fsm_trigger(&s->fsm_bank, s->fsm_bank.items[i].node_id,
+                              action + 4) ||
+           ok;
+  } else if (SDL_strncmp(action, "audio:", 6) == 0) {
+    ok = studio_play_spatial_cue(s, action + 6, s->app.camera.position, false);
+  } else if (SDL_strcmp(action, "save_slot") == 0) {
+    ok = studio_quick_save_game(s);
+  } else if (SDL_strcmp(action, "load_slot") == 0) {
+    ok = studio_quick_load_game(s);
+  } else if (SDL_strcmp(action, "shake") == 0) {
     studio_camera2d_add_trauma(&s->camera2d, 0.7f);
-    return true;
-  }
-  if (SDL_strcmp(action, "pause") == 0) {
+    ok = true;
+  } else if (SDL_strcmp(action, "pause") == 0) {
     studio_debug_set_paused(&s->live_debugger, !s->live_debugger.paused);
-    return true;
-  }
-  if (SDL_strcmp(action, "continue") == 0) {
+    ok = true;
+  } else if (SDL_strcmp(action, "continue") == 0) {
     studio_debug_set_paused(&s->live_debugger, false);
     studio_status(s, "HUD action: Continue");
-    return true;
+    ok = true;
+  } else {
+    studio_status(s, action);
+    ok = true;
   }
-  studio_status(s, action);
-  return true;
+  if (ok) {
+    s->game_ui_activations++;
+    SDL_strlcpy(s->game_ui_last_action, action, sizeof s->game_ui_last_action);
+  }
+  return ok;
 }
 
 bool studio_c23_init_project_script(Studio *s) {

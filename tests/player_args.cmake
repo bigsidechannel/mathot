@@ -22,6 +22,8 @@ file(WRITE "${TEST_DIR}/valid.mtscene"
   "mathot-scene-v1\nchecksum=cbf29ce484222325\n")
 file(WRITE "${TEST_DIR}/corrupt.mtscene" "bozuk\n")
 file(WRITE "${TEST_DIR}/valid.input" "16666667 0 0\n")
+file(WRITE "${TEST_DIR}/bad_script.txt" "0 teleport 1 2\n")
+file(WRITE "${TEST_DIR}/ok_script.txt" "0 key_down 44\n")
 
 function(expect_prewindow_reject expected_regex)
   execute_process(COMMAND "${PROGRAM}" ${ARGN}
@@ -106,6 +108,12 @@ expect_prewindow_reject("Gecersiz veya eksik --state-out yolu" --project "${vp}"
 expect_prewindow_reject("Gecersiz veya eksik --state-out yolu" --project "${vp}" --smoke-frames 5 --state-out "${TEST_DIR}/no_dir/s.state")
 expect_prewindow_reject("Test ve izleme secenekleri --smoke-frames gerektirir" --project "${vp}" --state-out "${TEST_DIR}/ok.state")
 expect_prewindow_reject("Test ve izleme secenekleri --smoke-frames gerektirir" --project "${vp}" --test-right)
+expect_prewindow_reject("Gecersiz veya okunamayan --test-input-script dosyasi" --project "${vp}" --smoke-frames 5 --test-input-script)
+execute_process(COMMAND "${PROGRAM}" --project "${vp}" --smoke-frames 5 --test-input-script "" RESULT_VARIABLE status ERROR_VARIABLE error TIMEOUT 5)
+check_prewindow_result("Gecersiz veya okunamayan --test-input-script dosyasi" "${status}" "${error}" "--test-input-script empty")
+expect_prewindow_reject("Gecersiz veya okunamayan --test-input-script dosyasi" --project "${vp}" --smoke-frames 5 --test-input-script "${TEST_DIR}/missing_script.txt")
+expect_prewindow_reject("Gecersiz veya okunamayan --test-input-script dosyasi" --project "${vp}" --smoke-frames 5 --test-input-script "${TEST_DIR}/bad_script.txt")
+expect_prewindow_reject("Test ve izleme secenekleri --smoke-frames gerektirir" --project "${vp}" --test-input-script "${TEST_DIR}/ok_script.txt")
 
 # Eksik veya bozuk proje ve paket
 expect_prewindow_reject("Proje dosyasi bulunamadi" --project "${TEST_DIR}/missing_proj" --smoke-frames 1)

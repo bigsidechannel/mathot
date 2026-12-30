@@ -66,6 +66,156 @@ static bool is_valid_output_path(const char *path) {
   return SDL_GetPathInfo(parent, &info) && info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
+typedef enum {
+  PIS_KEY_DOWN = 0,
+  PIS_KEY_UP = 1,
+  PIS_MOUSE_MOVE = 2,
+  PIS_MOUSE_CLICK = 3,
+} PlayerInputScriptKind;
+
+typedef struct {
+  int frame;
+  PlayerInputScriptKind kind;
+  int scancode;
+  bool shift;
+  float x;
+  float y;
+} PlayerInputScriptEvent;
+
+typedef struct {
+  PlayerInputScriptEvent items[128];
+  int count;
+} PlayerInputScript;
+
+static bool pis_only_ws(const char *p) {
+  while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+    ++p;
+  return *p == '\0';
+}
+
+static bool parse_input_script(const char *path, PlayerInputScript *out) {
+  if (!out || !is_regular_file(path))
+    return false;
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return false;
+  PlayerInputScript parsed = {0};
+  bool ok = true;
+  char line[256];
+  while (ok && fgets(line, sizeof line, fp)) {
+    if (!strchr(line, '\n') && !feof(fp)) {
+      ok = false;
+      break;
+    }
+    if (pis_only_ws(line) || line[0] == '#')
+      continue;
+    if (parsed.count >= 128) {
+      ok = false;
+      break;
+    }
+    int frame = -1;
+    char op[32] = {0};
+    int nread = 0;
+    if (sscanf(line, "%d %31s%n", &frame, op, &nread) != 2 || frame < 0 ||
+        frame > 1000000) {
+      ok = false;
+      break;
+    }
+    const char *rest = line + nread;
+    PlayerInputScriptEvent ev = {.frame = frame};
+    if (strcmp(op, "key_down") == 0) {
+      int sc = 0;
+      int sh = 0;
+      int n2 = 0;
+      if (sscanf(rest, "%d %d%n", &sc, &sh, &n2) == 2 &&
+          pis_only_ws(rest + n2) && (sh == 0 || sh == 1)) {
+        ev.shift = sh != 0;
+      } else if (sscanf(rest, "%d%n", &sc, &n2) != 1 ||
+                 !pis_only_ws(rest + n2)) {
+        ok = false;
+        break;
+      }
+      if (sc <= 0 || sc >= (int)SDL_SCANCODE_COUNT) {
+        ok = false;
+        break;
+      }
+      ev.kind = PIS_KEY_DOWN;
+      ev.scancode = sc;
+    } else if (strcmp(op, "key_up") == 0) {
+      int sc = 0;
+      int n2 = 0;
+      if (sscanf(rest, "%d%n", &sc, &n2) != 1 || !pis_only_ws(rest + n2) ||
+          sc <= 0 || sc >= (int)SDL_SCANCODE_COUNT) {
+        ok = false;
+        break;
+      }
+      ev.kind = PIS_KEY_UP;
+      ev.scancode = sc;
+    } else if (strcmp(op, "mouse_move") == 0 ||
+               strcmp(op, "mouse_click") == 0) {
+      float x = 0.0f;
+      float y = 0.0f;
+      int n2 = 0;
+      if (sscanf(rest, "%f %f%n", &x, &y, &n2) != 2 || !pis_only_ws(rest + n2) ||
+          !isfinite(x) || !isfinite(y)) {
+        ok = false;
+        break;
+      }
+      ev.kind = strcmp(op, "mouse_move") == 0 ? PIS_MOUSE_MOVE : PIS_MOUSE_CLICK;
+      ev.x = x;
+      ev.y = y;
+    } else {
+      ok = false;
+      break;
+    }
+    parsed.items[parsed.count++] = ev;
+  }
+  if (ferror(fp))
+    ok = false;
+  fclose(fp);
+  if (!ok)
+    return false;
+  *out = parsed;
+  return true;
+}
+
+static void push_script_events(const PlayerInputScript *script, int frame,
+                               SDL_Window *win) {
+  if (!script || script->count <= 0)
+    return;
+  const float raw_ratio = win ? SDL_GetWindowPixelDensity(win) : 1.0f;
+  const float ratio = raw_ratio > 0.0f ? raw_ratio : 1.0f;
+  for (int i = 0; i < script->count; ++i) {
+    const PlayerInputScriptEvent *se = &script->items[i];
+    if (se->frame != frame)
+      continue;
+    SDL_Event ev;
+    SDL_zero(ev);
+    if (se->kind == PIS_KEY_DOWN || se->kind == PIS_KEY_UP) {
+      const SDL_Keymod mods = se->shift ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
+      ev.type = se->kind == PIS_KEY_DOWN ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+      ev.key.scancode = (SDL_Scancode)se->scancode;
+      ev.key.mod = mods;
+      ev.key.key = SDL_GetKeyFromScancode(ev.key.scancode, mods, false);
+      ev.key.down = se->kind == PIS_KEY_DOWN;
+      (void)SDL_PushEvent(&ev);
+    } else if (se->kind == PIS_MOUSE_MOVE) {
+      ev.type = SDL_EVENT_MOUSE_MOTION;
+      ev.motion.x = se->x / ratio;
+      ev.motion.y = se->y / ratio;
+      (void)SDL_PushEvent(&ev);
+    } else if (se->kind == PIS_MOUSE_CLICK) {
+      ev.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      ev.button.button = SDL_BUTTON_LEFT;
+      ev.button.down = true;
+      ev.button.clicks = 1;
+      ev.button.x = se->x / ratio;
+      ev.button.y = se->y / ratio;
+      (void)SDL_PushEvent(&ev);
+    }
+  }
+}
+
 /* Oyuncuda örnek düzenleme sahnesi ve geri alma geçmişi oluşturma. */
 static void player_init(Studio *s, uint32_t width, uint32_t height) {
   s->app.width = width;
@@ -116,7 +266,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                             const char *anim_trace_path, const char *anim_shot0,
                             const char *anim_shot1, const char *anim_shot2,
                             const char *state_out_path, uint32_t width,
-                            uint32_t height, int draw_budget) {
+                            uint32_t height, int draw_budget,
+                            const PlayerInputScript *input_script) {
   char proj_file[1024];
   if (!project_dir || !project_dir[0] ||
       SDL_snprintf(proj_file, sizeof(proj_file), "%s/project.mtproj",
@@ -260,9 +411,19 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
                             : NULL;
   if (anim_trace_path && anim_trace_path[0] && !anim_trace_fp)
     ok = false;
+  SDL_Window *player_win = NULL;
+  {
+    int wcnt = 0;
+    SDL_Window **ws = SDL_GetWindows(&wcnt);
+    if (wcnt == 1)
+      player_win = ws[0];
+    SDL_free(ws);
+  }
   uint64_t last = mt_time_ns();
   while (ok && running) {
     studio_input_map_begin_frame(&s.input_map);
+    if (input_script && input_script->count > 0)
+      push_script_events(input_script, frames, player_win);
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
       if (ev.type == SDL_EVENT_QUIT ||
@@ -277,23 +438,25 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
             (void)studio_quick_save_game(&s);
           else if (ev.key.key == SDLK_F6)
             (void)studio_quick_load_game(&s);
-          else if (s.game_ui.count > 0) {
+          else if (studio_game_ui_has_focusable(&s.game_ui)) {
             if (ev.key.scancode == SDL_SCANCODE_TAB)
+              (void)studio_game_ui_focus_step(
+                  &s.game_ui, (ev.key.mod & SDL_KMOD_SHIFT) ? -1 : 1);
+            else if (ev.key.scancode == SDL_SCANCODE_DOWN)
               (void)studio_game_ui_focus_step(&s.game_ui, 1);
+            else if (ev.key.scancode == SDL_SCANCODE_UP)
+              (void)studio_game_ui_focus_step(&s.game_ui, -1);
             else if (ev.key.scancode == SDL_SCANCODE_RETURN ||
-                     ev.key.scancode == SDL_SCANCODE_SPACE)
+                     ev.key.scancode == SDL_SCANCODE_KP_ENTER ||
+                     (ev.key.scancode == SDL_SCANCODE_SPACE &&
+                      s.game_ui.focused_id != 0U))
               (void)studio_execute_ui_action(
                   &s, studio_game_ui_activate_focused(&s.game_ui));
           }
         }
       } else if (ev.type == SDL_EVENT_MOUSE_MOTION && s.game_ui.count > 0) {
-        SDL_Window *win = NULL;
-        int wcnt = 0;
-        SDL_Window **ws = SDL_GetWindows(&wcnt);
-        if (wcnt == 1)
-          win = ws[0];
-        SDL_free(ws);
-        const float ratio = win ? SDL_GetWindowPixelDensity(win) : 1.0f;
+        const float ratio =
+            player_win ? SDL_GetWindowPixelDensity(player_win) : 1.0f;
         studio_game_ui_solve_layout(&s.game_ui, (float)width, (float)height);
         const uint32_t hid = studio_game_ui_hit_test(
             &s.game_ui, (MtRect){0, 0, (float)width, (float)height},
@@ -302,13 +465,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
           s.game_ui.focused_id = hid;
       } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                  ev.button.button == SDL_BUTTON_LEFT && s.game_ui.count > 0) {
-        SDL_Window *win = NULL;
-        int wcnt = 0;
-        SDL_Window **ws = SDL_GetWindows(&wcnt);
-        if (wcnt == 1)
-          win = ws[0];
-        SDL_free(ws);
-        const float ratio = win ? SDL_GetWindowPixelDensity(win) : 1.0f;
+        const float ratio =
+            player_win ? SDL_GetWindowPixelDensity(player_win) : 1.0f;
         studio_game_ui_solve_layout(&s.game_ui, (float)width, (float)height);
         const uint32_t hid = studio_game_ui_hit_test(
             &s.game_ui, (MtRect){0, 0, (float)width, (float)height},
@@ -324,6 +482,16 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
         studio_input_map_apply_gamepad_button(
             &s.input_map, (int)ev.gbutton.button,
             ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+        if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+            studio_game_ui_has_focusable(&s.game_ui)) {
+          if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)
+            (void)studio_game_ui_focus_step(&s.game_ui, 1);
+          else if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP)
+            (void)studio_game_ui_focus_step(&s.game_ui, -1);
+          else if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH)
+            (void)studio_execute_ui_action(
+                &s, studio_game_ui_activate_focused(&s.game_ui));
+        }
       } else if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
         s.input_map.gamepad_connected = true;
         studio_input_map_apply_gamepad_axis(&s.input_map, (int)ev.gaxis.axis,
@@ -338,15 +506,38 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       studio_input_map_apply_key(&s.input_map, SDL_SCANCODE_SPACE,
                                  frames >= test_jump_at &&
                                      frames < test_jump_at + 2);
-    const bool *keys = SDL_GetKeyboardState(NULL);
-    const MtVec2 ax = studio_input_map_axis2d(
-        &s.input_map, "MoveLeft", "MoveRight", "MoveDown", "MoveUp");
-    const int kdx = (keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT] ? 1 : 0) -
-                    (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT] ? 1 : 0);
-    const int kdy = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP] ? 1 : 0) -
-                    (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN] ? 1 : 0);
-    const int dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : kdx;
-    const int dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : kdy;
+    int kb_count = 0;
+    const bool *keys = SDL_GetKeyboardState(&kb_count);
+    int dx = 0;
+    int dy = 0;
+    if (s.input_map.count > 0) {
+      const MtVec2 ax = studio_input_map_axis2d_kb(
+          &s.input_map, keys, kb_count,
+          (StudioInputAxisSpec){"MoveLeft", "MoveRight", "MoveDown", "MoveUp"});
+      dx = fabsf(ax.x) > 0.15f ? (ax.x > 0.0f ? 1 : -1) : 0;
+      dy = fabsf(ax.y) > 0.15f ? (ax.y > 0.0f ? 1 : -1) : 0;
+    } else if (keys) {
+      const int kdx =
+          ((SDL_SCANCODE_D < kb_count && keys[SDL_SCANCODE_D]) ||
+                   (SDL_SCANCODE_RIGHT < kb_count && keys[SDL_SCANCODE_RIGHT])
+               ? 1
+               : 0) -
+          ((SDL_SCANCODE_A < kb_count && keys[SDL_SCANCODE_A]) ||
+                   (SDL_SCANCODE_LEFT < kb_count && keys[SDL_SCANCODE_LEFT])
+               ? 1
+               : 0);
+      const int kdy =
+          ((SDL_SCANCODE_W < kb_count && keys[SDL_SCANCODE_W]) ||
+                   (SDL_SCANCODE_UP < kb_count && keys[SDL_SCANCODE_UP])
+               ? 1
+               : 0) -
+          ((SDL_SCANCODE_S < kb_count && keys[SDL_SCANCODE_S]) ||
+                   (SDL_SCANCODE_DOWN < kb_count && keys[SDL_SCANCODE_DOWN])
+               ? 1
+               : 0);
+      dx = kdx;
+      dy = kdy;
+    }
     const uint64_t now = mt_time_ns();
     uint64_t elapsed_ns = now > last ? now - last : 0;
     last = now;
@@ -462,7 +653,8 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
                         const char *anim_trace_path, const char *anim_shot0,
                         const char *anim_shot1, const char *anim_shot2,
                         const char *state_out_path, uint32_t width,
-                        uint32_t height, int draw_budget) {
+                        uint32_t height, int draw_budget,
+                        const PlayerInputScript *input_script) {
   if (!is_regular_file(pak_path)) {
     fprintf(stderr, "Hata: .pak dosyasi bulunamadi (%s).\n",
             pak_path ? pak_path : "");
@@ -487,7 +679,7 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
   const int rc = run_project_mode(
       tmp_dir, smoke_frames, test_right, paced, test_jump_at, shot_path,
       frame_perf, frame_perf_shot, anim_trace_path, anim_shot0, anim_shot1,
-      anim_shot2, state_out_path, width, height, draw_budget);
+      anim_shot2, state_out_path, width, height, draw_budget, input_script);
   remove_dir_recursive(tmp_dir);
   return rc;
 }
@@ -534,6 +726,8 @@ int main(int argc, char **argv) {
     int win_w = 960;
     int win_h = 600;
     int draw_budget = 0;
+    PlayerInputScript input_script = {0};
+    bool has_input_script = false;
     for (int i = arg_start; i < argc; ++i) {
       if (strcmp(argv[i], "--smoke-frames") == 0) {
         if (i + 1 >= argc ||
@@ -583,6 +777,18 @@ int main(int argc, char **argv) {
         smoke_only_opt = true;
       } else if (strcmp(argv[i], "--test-right") == 0) {
         test_right = true;
+        smoke_only_opt = true;
+      } else if (strcmp(argv[i], "--test-input-script") == 0) {
+        if (i + 1 >= argc || argv[i + 1][0] == '-' ||
+            !parse_input_script(argv[i + 1], &input_script)) {
+          fprintf(stderr,
+                  "Hata: Gecersiz veya okunamayan --test-input-script dosyasi "
+                  "(%s).\n",
+                  i + 1 < argc ? argv[i + 1] : "");
+          return EXIT_FAILURE;
+        }
+        ++i;
+        has_input_script = true;
         smoke_only_opt = true;
       } else if (strcmp(argv[i], "--test-jump-at") == 0) {
         if (i + 1 >= argc ||
@@ -651,12 +857,14 @@ int main(int argc, char **argv) {
                           test_jump_at, shot_path, frame_perf, frame_perf_shot,
                           anim_trace, anim_shot0, anim_shot1, anim_shot2,
                           state_out_path, (uint32_t)win_w, (uint32_t)win_h,
-                          draw_budget);
+                          draw_budget,
+                          has_input_script ? &input_script : NULL);
     return run_project_mode(target_path, smoke_frames, test_right, paced,
                             test_jump_at, shot_path, frame_perf,
                             frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
                             anim_shot2, state_out_path, (uint32_t)win_w,
-                            (uint32_t)win_h, draw_budget);
+                            (uint32_t)win_h, draw_budget,
+                            has_input_script ? &input_script : NULL);
   }
   if (argc >= 2 && argv[1][0] == '-') {
     fprintf(stderr, "Hata: Gecersiz secenek (%s).\n", argv[1]);
