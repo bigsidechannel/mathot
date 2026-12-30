@@ -145,6 +145,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D9.4 13.09 · `083c850` Windows x64 fiziksel Intel Graphics, Vulkan 1.4.323, sürücü 101.7092. CTest 15/15 geçti. Ayrıntılar docs/WINDOWS_RC_TEST.md içinde.
 - [x] D9.5 `spatial2` (`src/spatial/spatial2.c`): `cell_coord` float→`int32_t` taşma/UB koruması, 64-bit hücre aralığı ve `INT32_MAX` döngü taşması önlemi, geniş sorgu alanı için doğrusal tarama yedeklemesi, bozuk sayaç ve döngüsel bağlantı zinciri koruması ile gerileme testleri (`tests/spatial2.c`); `build-night-normal` ve `build-night-sanitize` (ASan/LSan/UBSan) 109/109 geçti.
 - [x] D9.6 `ui/text.c` ve `spline` (`src/ui/text.c`, `src/spline/spline.c`): `-Wunterminated-string-initialization` uyarısı giderildi; `seg_length`/`unit_dir` büyük koordinat kare taşması `double`/`hypot` ile önlendi, `mt_path2_init` toplam uzunluk taşma reddi, kapalı yol negatif sarma yuvarlama koruması, açık yol yinelenen uç nokta teğeti ve gerileme testleri (`tests/spline.c`) eklendi.
+- [x] D9.7 `behavior` ve `ai_physics2` (`src/behavior/behavior.c`, `src/ai_physics2/ai_physics2.c`): geçersiz bileşik düğüm türü reddi, `mt_bt_attach` döngü algılama (`creates_cycle`), bozuk `node_count`/`child_count` sınır korumaları ve `mt_raycast_circle2` büyük vektör kare taşmasını önleyen `double`/`hypot` hesabı ile gerileme testleri (`tests/behavior.c`) eklendi.
 
 ## BLOCKED_HUMAN
 

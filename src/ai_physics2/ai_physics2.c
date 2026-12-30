@@ -304,41 +304,50 @@ MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out) {
       !isfinite(circle.radius) || circle.radius < 0.0F) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const float dir_len = sqrtf(ray.direction.x * ray.direction.x +
-                              ray.direction.y * ray.direction.y);
-  if (dir_len <= 1e-8F) {
+  const double dir_len =
+      hypot((double)ray.direction.x, (double)ray.direction.y);
+  if (!isfinite(dir_len) || dir_len <= 1e-8) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const MtVec2 d = {ray.direction.x / dir_len, ray.direction.y / dir_len};
-  const MtVec2 oc = {ray.origin.x - circle.center.x,
-                     ray.origin.y - circle.center.y};
-  const float b = oc.x * d.x + oc.y * d.y;
-  const float c = oc.x * oc.x + oc.y * oc.y - circle.radius * circle.radius;
-  const float disc = b * b - c;
-  if (disc < 0.0F) {
+  const double dx = (double)ray.direction.x / dir_len;
+  const double dy = (double)ray.direction.y / dir_len;
+  const double ocx = (double)ray.origin.x - (double)circle.center.x;
+  const double ocy = (double)ray.origin.y - (double)circle.center.y;
+  const double b = (ocx * dx) + (ocy * dy);
+  const double r = (double)circle.radius;
+  const double c = (ocx * ocx) + (ocy * ocy) - (r * r);
+  const double disc = (b * b) - c;
+  if (!isfinite(disc) || disc < 0.0) {
     *out = (MtRayHit2){0};
     return MT_SUCCESS;
   }
-  const float s = sqrtf(disc);
-  float t = -b - s;
-  if (t < 0.0F) {
+  const double s = sqrt(disc);
+  double t = -b - s;
+  if (t < 0.0) {
     t = -b + s;
-    if (t < 0.0F) {
+    if (t < 0.0) {
       *out = (MtRayHit2){0};
       return MT_SUCCESS;
     }
-    t = 0.0F;
+    t = 0.0;
   }
-  if (t > ray.max_dist) {
+  if (t > (double)ray.max_dist) {
     *out = (MtRayHit2){0};
     return MT_SUCCESS;
   }
-  const MtVec2 pt = {ray.origin.x + d.x * t, ray.origin.y + d.y * t};
-  const float nx = pt.x - circle.center.x;
-  const float ny = pt.y - circle.center.y;
-  const float nlen = sqrtf(nx * nx + ny * ny);
-  const MtVec2 normal =
-      nlen > 1e-6F ? (MtVec2){nx / nlen, ny / nlen} : (MtVec2){-d.x, -d.y};
-  *out = (MtRayHit2){.hit = true, .distance = t, .point = pt, .normal = normal};
+  const double ptx = (double)ray.origin.x + (dx * t);
+  const double pty = (double)ray.origin.y + (dy * t);
+  const double nx = ptx - (double)circle.center.x;
+  const double ny = pty - (double)circle.center.y;
+  const double nlen = hypot(nx, ny);
+  const MtVec2 normal = (isfinite(nlen) && nlen > 1e-6)
+                            ? (MtVec2){(float)(nx / nlen), (float)(ny / nlen)}
+                            : (MtVec2){(float)-dx, (float)-dy};
+  *out = (MtRayHit2){
+      .hit = true,
+      .distance = (float)t,
+      .point = {(float)ptx, (float)pty},
+      .normal = normal,
+  };
   return MT_SUCCESS;
 }
