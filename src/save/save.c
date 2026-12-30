@@ -360,15 +360,18 @@ static MtResult buf_append_u32(StrBuf *buf, uint32_t value) {
   return MT_SUCCESS;
 }
 
-static bool write_atomic_file(const char *path, const char *data, size_t len) {
+static bool write_atomic_file(const char *path, size_t len, const char *data) {
   const size_t plen = strlen(path);
   if (plen > SIZE_MAX - 5U)
     return false;
   char *tmp = malloc(plen + 5U);
   if (tmp == NULL)
     return false;
-  memcpy(tmp, path, plen);
-  memcpy(tmp + plen, ".tmp", 5U);
+  for (size_t i = 0U; i < plen; ++i)
+    tmp[i] = path[i];
+  static const char suffix[5] = ".tmp";
+  for (size_t i = 0U; i < 5U; ++i)
+    tmp[plen + i] = suffix[i];
 
   FILE *fp = fopen(tmp, "wb");
   if (fp == NULL) {
@@ -427,7 +430,7 @@ MtResult mt_save_write_versioned(const MtSave *save, uint32_t version,
     return hres;
   }
 
-  const bool ok = write_atomic_file(path, full.data, full.len);
+  const bool ok = write_atomic_file(path, full.len, full.data);
   free(full.data);
   return ok ? MT_SUCCESS : MT_ERROR_IO;
 }
@@ -601,9 +604,14 @@ static MtResult parse_entry_line(MtSave *save, const char *line, size_t len) {
   return MT_ERROR_INVALID_ARGUMENT;
 }
 
+typedef struct {
+  uint32_t version;
+  uint64_t checksum;
+  size_t body_offset;
+} SaveHeader;
+
 static bool parse_save_header(const char *raw, size_t raw_len,
-                              uint32_t *out_ver, uint64_t *out_checksum,
-                              size_t *out_body_offset) {
+                              SaveHeader *out) {
   static const char prefix[] = "mathot-save-v";
   const size_t prefix_len = sizeof(prefix) - 1U;
   static const char chk_prefix[] = "\nchecksum=";
@@ -638,9 +646,11 @@ static bool parse_save_header(const char *raw, size_t raw_len,
   pos += 16U;
   if (raw[pos] != '\n')
     return false;
-  *out_ver = (uint32_t)ver;
-  *out_checksum = expected;
-  *out_body_offset = pos + 1U;
+  *out = (SaveHeader){
+      .version = (uint32_t)ver,
+      .checksum = expected,
+      .body_offset = pos + 1U,
+  };
   return true;
 }
 
@@ -664,18 +674,17 @@ MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options,
     return MT_ERROR_INVALID_ARGUMENT;
   }
 
-  uint32_t file_ver = 0U;
-  uint64_t expected = 0ULL;
-  size_t body_offset = 0U;
-  if (!parse_save_header(raw, raw_len, &file_ver, &expected, &body_offset) ||
-      file_ver < options.min_version || file_ver > options.target_version) {
+  SaveHeader header = {0};
+  if (!parse_save_header(raw, raw_len, &header) ||
+      header.version < options.min_version ||
+      header.version > options.target_version) {
     free(raw);
     return MT_ERROR_INVALID_ARGUMENT;
   }
 
-  const char *body = raw + body_offset;
-  const size_t body_len = raw_len - body_offset;
-  if (fnv1a_64(body, body_len) != expected) {
+  const char *body = raw + header.body_offset;
+  const size_t body_len = raw_len - header.body_offset;
+  if (fnv1a_64(body, body_len) != header.checksum) {
     free(raw);
     return MT_ERROR_INVALID_ARGUMENT;
   }
@@ -686,7 +695,7 @@ MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options,
     free(raw);
     return cres;
   }
-  save->version = file_ver;
+  save->version = header.version;
 
   size_t pos = 0;
   while (pos < body_len) {
@@ -707,9 +716,9 @@ MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options,
     pos += line_len + 1;
   }
 
-  if (file_ver < options.target_version && options.migrate != NULL) {
+  if (header.version < options.target_version && options.migrate != NULL) {
     const MtSaveMigrateInfo info = {
-        .from_version = file_ver,
+        .from_version = header.version,
         .target_version = options.target_version,
         .user_data = options.user_data,
     };
@@ -725,7 +734,7 @@ MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options,
   free(raw);
   *out = save;
   if (out_source_version != NULL)
-    *out_source_version = file_ver;
+    *out_source_version = header.version;
   return MT_SUCCESS;
 }
 

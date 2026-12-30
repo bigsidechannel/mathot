@@ -267,11 +267,27 @@ static uint64_t save_fnv_body(const char *text) {
   return h;
 }
 
-static void write_raw_save_text(const char *path, const char *data,
-                                size_t len) {
+static void write_raw_save_text(const char *path, size_t len,
+                                const char *data) {
   FILE *fp = fopen(path, "wb");
   CHECK(fp != NULL);
   CHECK(fwrite(data, 1, len, fp) == len);
+  CHECK(fclose(fp) == 0);
+}
+
+static void write_headered_save_text(const char *path, uint64_t checksum,
+                                     const char *ver_header) {
+  static const char digits[] = "0123456789abcdef";
+  char hex[17];
+  for (int i = 0; i < 16; ++i)
+    hex[i] = digits[(checksum >> (unsigned)((15 - i) * 4)) & 0xfU];
+  hex[16] = '\0';
+  FILE *fp = fopen(path, "wb");
+  CHECK(fp != NULL);
+  CHECK(fputs(ver_header, fp) != EOF);
+  CHECK(fputs("\nchecksum=", fp) != EOF);
+  CHECK(fputs(hex, fp) != EOF);
+  CHECK(fputs("\ni score=5\n", fp) != EOF);
   CHECK(fclose(fp) == 0);
 }
 
@@ -400,13 +416,8 @@ static void check_save_version_migration_and_behavior(void) {
   MtSave *neg = NULL;
   uint32_t sentinel_ver = 77U;
   /* 1. Geçerli sağlama toplamlı v3 -> target_version=2 reddeder. */
-  const char *body_v3 = "i score=5\n";
-  char buf_v3[128];
-  const int nv3 =
-      snprintf(buf_v3, sizeof(buf_v3), "mathot-save-v3\nchecksum=%016llx\n%s",
-               (unsigned long long)save_fnv_body(body_v3), body_v3);
-  CHECK(nv3 > 0);
-  write_raw_save_text(p_bad, buf_v3, (size_t)nv3);
+  const uint64_t body_v3_sum = save_fnv_body("i score=5\n");
+  write_headered_save_text(p_bad, body_v3_sum, "mathot-save-v3");
   CHECK(mt_save_read_migrated(
             p_bad, (MtSaveReadOptions){.min_version = 1U, .target_version = 2U},
             &neg, &sentinel_ver) == MT_ERROR_INVALID_ARGUMENT);
@@ -428,27 +439,18 @@ static void check_save_version_migration_and_behavior(void) {
   /* 4. Bozuk v2 sağlama toplamı. */
   const char *corrupt_v2 =
       "mathot-save-v2\nchecksum=0000000000000000\ni score=5\n";
-  write_raw_save_text(p_bad, corrupt_v2, strlen(corrupt_v2));
+  write_raw_save_text(p_bad, strlen(corrupt_v2), corrupt_v2);
   CHECK(mt_save_read_migrated(
             p_bad, (MtSaveReadOptions){.min_version = 1U, .target_version = 2U},
             &neg, &sentinel_ver) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(neg == NULL && sentinel_ver == 77U);
 
   /* 5. Öncü sıfırlı v02 ve v0. */
-  const char *lead_zero = "mathot-save-v02\nchecksum=%016llx\ni score=5\n";
-  char buf_lz[128];
-  const int nlz = snprintf(buf_lz, sizeof(buf_lz), lead_zero,
-                           (unsigned long long)save_fnv_body(body_v3));
-  CHECK(nlz > 0);
-  write_raw_save_text(p_bad, buf_lz, (size_t)nlz);
+  write_headered_save_text(p_bad, body_v3_sum, "mathot-save-v02");
   CHECK(mt_save_read_migrated(
             p_bad, (MtSaveReadOptions){.min_version = 1U, .target_version = 2U},
             &neg, &sentinel_ver) == MT_ERROR_INVALID_ARGUMENT);
-  const char *ver_zero = "mathot-save-v0\nchecksum=%016llx\ni score=5\n";
-  const int nvz = snprintf(buf_lz, sizeof(buf_lz), ver_zero,
-                           (unsigned long long)save_fnv_body(body_v3));
-  CHECK(nvz > 0);
-  write_raw_save_text(p_bad, buf_lz, (size_t)nvz);
+  write_headered_save_text(p_bad, body_v3_sum, "mathot-save-v0");
   CHECK(mt_save_read_migrated(
             p_bad, (MtSaveReadOptions){.min_version = 1U, .target_version = 2U},
             &neg, &sentinel_ver) == MT_ERROR_INVALID_ARGUMENT);
@@ -456,7 +458,7 @@ static void check_save_version_migration_and_behavior(void) {
   /* 6. Gömülü NUL baytı. */
   static const char nul_buf[] =
       "mathot-save-v1\nchecksum=0000000000000000\ns a=x\0y\n";
-  write_raw_save_text(p_bad, nul_buf, sizeof(nul_buf) - 1U);
+  write_raw_save_text(p_bad, sizeof(nul_buf) - 1U, nul_buf);
   CHECK(mt_save_read_migrated(
             p_bad, (MtSaveReadOptions){.min_version = 1U, .target_version = 2U},
             &neg, &sentinel_ver) == MT_ERROR_INVALID_ARGUMENT);
