@@ -17,5 +17,12 @@ Mathot is a pure **C23 2D game engine** with an integrated visual Studio (`apps/
 
 ## Milestones
 
-- **2.0.0 (Code Complete — Pending Final Physical Hardware/Human RC Sign-off):** Pure C23 2D core (3D & C++/VMA removed), pure C23 Vulkan allocator + 2D dynamic lighting shaders, single `src/game_runtime/`, isolated editor core & clean public SDK, unified `tools/mathot_cli.py`, hardened `runtime2d` / `soft2d` / `script_vm` / `physics2` (CCD, raycast, SAT polygons, spring joints, one-way platforms), 3-genre `showcase/` games, Linux/Windows/macOS/WebAssembly CI pipelines.
-- **2.1.x (Next):** Mobile (Android/iOS) export templates and post-2.0 ecosystem expansions.
+- **2.0.0 (Released Stable):** Pure C23 2D core (3D & C++/VMA removed), pure C23 Vulkan allocator + 2D dynamic lighting shaders, single `src/game_runtime/`, isolated editor core & clean public SDK, unified `tools/mathot_cli.py`, hardened `runtime2d` / `soft2d` / `script_vm` / `physics2` (CCD, raycast, SAT polygons, spring joints, one-way platforms), 3-genre `showcase/` games, starter project templates (`mathot_cli.py new`), and Linux/Windows/macOS/WebAssembly CI pipelines.
+- **2.1.x (Developer Velocity & World Building):** Studio Project Hub, built-in lightweight Mathot Script editor & debugger/LSP, 16/47-bit Blob Auto-Tiling, hex/isometric grids, 12 genre starter kits, and live `.aseprite` / LDtk / Tiled bridges.
+- **2.2.x (Next-Gen 2D Rendering, Animation & VFX):** Declarative 2D Render Graph, bindless indirect sprite batching (250k+ sprites @ 60 FPS), SDF + Jump-Flooding soft 2D shadows, PBR-2D normal/roughness maps, HDR post-processing, 2D skeletal/IK/skinned-mesh animation, and Vulkan Compute GPU particles.
+- **2.3.x (Deep Mechanics, Interactive Audio & Typography):** Full sequential-impulse joint solver, destructible 2D terrain & fluids, cross-ISA deterministic physics, beat-synced interactive music & C23 DSP chain, branching narrative/dialogue engine, and MSDF rich-text UI with full accessibility/i18n 2.0.
+- **2.4.x (Data-Oriented Scale & Observability):** Pure-C23 archetype/SoA 2D ECS, work-stealing fiber job graph, zero-hitch open-world chunk streaming, incremental asset cooker + `.pak v2` (LZ4/Zstd/mmap), and built-in CPU/GPU flamegraph profiler.
+- **2.5.x (Universal Publishing & Modding):** One-click Studio export templates for WebGPU/WASM, Android, iOS, macOS Universal, Linux Flatpak/AppImage, Steam Deck / C-ABI store bridges, and sandboxed player modding.
+- **3.0.x+ (Rollback Multiplayer, Time-Travel, Agent-Native & HD-2D):** GGPO-style deterministic rollback netcode + headless dedicated server, frame-by-frame time-travel debugger, built-in MCP automation server, and optional 2.5D depth/perspective (*HD-2D*) layer.
+
+For the complete specification covering **20 strategic engineering domains and 180 numbered goals (`GH-01.01` – `GH-20.09`)**, see [`docs/GELECEK_HEDEFLERI.md`](GELECEK_HEDEFLERI.md).

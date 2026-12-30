@@ -2,10 +2,11 @@
 
 [Görev haritası](MODUL_HARITASI.md) · [Bağımlılıklar](BAGIMLILIKLAR.md) · [Teknik borçlar](TEKNIK_BORCLAR.md)
 
-[Ana plan](ROADMAP.md) · [Kabul listesi](KABUL_KRITERLERI.md)
+[Ana plan](ROADMAP.md) · [İleri seviye gelecek hedefleri (2.1 → 3.0+)](GELECEK_HEDEFLERI.md) · [Kabul listesi](KABUL_KRITERLERI.md)
 
 | Soru | Belge |
 |---|---|
+| Yeni dönem (2.1 → 3.0+) uzun vadeli 180 ileri seviye mühendislik hedefi nedir? | [Gelecek hedefleri ve mimari vizyon](GELECEK_HEDEFLERI.md) |
 | 2D hedeflerini nasıl takip ederim? | [İlerleme haritası](atlas/README.md) |
 | Değişiklikler ne zaman GitHub’a gider? | [Eşitleme kararı](kararlar/003-esitleme-atlas.md) |
 | Colab ile işlemci testlerini nasıl çalıştırırım? | [Colab ve ajan akışı](COLAB.md) |

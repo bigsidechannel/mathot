@@ -26,6 +26,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("api-guide", "API Reference Guide", "docs/API.md", "Public C23 headers, stability guarantees, and module boundaries."),
     ("architecture", "Architecture", "docs/MIMARI.md", "Pure-C23 2D engine architecture, Vulkan 1.3 renderer, and runtime layers."),
     ("modules", "Module Map", "docs/MODUL_HARITASI.md", "Directory-by-directory map of all engine and Studio modules."),
+    ("future-goals", "Future Vision (2.1 → 3.0+)", "docs/GELECEK_HEDEFLERI.md", "20 strategic engineering domains and 180 advanced future goals for Mathot."),
     ("changelog", "Changelog", "CHANGELOG.md", "Release history including Mathot 2.0.0."),
 ]
 
@@ -55,6 +56,8 @@ DOC_LINK_MAP = {
     "docs/API.md": "api-guide.html",
     "MIMARI.md": "architecture.html",
     "MODUL_HARITASI.md": "modules.html",
+    "GELECEK_HEDEFLERI.md": "future-goals.html",
+    "docs/GELECEK_HEDEFLERI.md": "future-goals.html",
     "CHANGELOG.md": "changelog.html",
 }
 
