@@ -226,9 +226,9 @@ static MtResult migrate_v1_to_v2(MtSave *save, MtSaveMigrateInfo info) {
     res = mt_save_set(save, "vel.x",
                       (MtSaveValue){.type = MT_SAVE_NUMBER, .number = vx});
   if (res == MT_SUCCESS)
-    res = mt_save_set(
-        save, "difficulty",
-        (MtSaveValue){.type = MT_SAVE_STRING, .string = "normal"});
+    res =
+        mt_save_set(save, "difficulty",
+                    (MtSaveValue){.type = MT_SAVE_STRING, .string = "normal"});
   if (res == MT_SUCCESS)
     res = mt_save_remove(save, "points");
   if (res == MT_SUCCESS)
@@ -462,12 +462,12 @@ static void check_save_version_migration_and_behavior(void) {
             &neg, &sentinel_ver) == MT_ERROR_INVALID_ARGUMENT);
 
   /* 7. Başarısız göç geri çağrısı hata döndürmeli ve bellek sızdırmamalı. */
-  CHECK(mt_save_read_migrated(p_v1,
-                              (MtSaveReadOptions){.min_version = 1U,
-                                                  .target_version = 2U,
-                                                  .migrate = migrate_always_fail},
-                              &neg, &sentinel_ver) ==
-        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(
+      mt_save_read_migrated(p_v1,
+                            (MtSaveReadOptions){.min_version = 1U,
+                                                .target_version = 2U,
+                                                .migrate = migrate_always_fail},
+                            &neg, &sentinel_ver) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(neg == NULL && sentinel_ver == 77U);
 
   (void)remove(p_v1);

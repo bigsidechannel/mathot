@@ -719,11 +719,11 @@ static int run_pak_mode(const char *pak_path, int smoke_frames, bool test_right,
     fprintf(stderr, "Hata: .pak arsivi acilamadi veya bozuk (%s).\n", pak_path);
     return EXIT_FAILURE;
   }
-  const int rc = run_project_mode(
-      tmp_dir, smoke_frames, test_right, paced, test_jump_at, shot_path,
-      frame_perf, frame_perf_shot, anim_trace_path, anim_shot0, anim_shot1,
-      anim_shot2, state_out_path, width, height, draw_budget, input_script,
-      run_opts);
+  const int rc =
+      run_project_mode(tmp_dir, smoke_frames, test_right, paced, test_jump_at,
+                       shot_path, frame_perf, frame_perf_shot, anim_trace_path,
+                       anim_shot0, anim_shot1, anim_shot2, state_out_path,
+                       width, height, draw_budget, input_script, run_opts);
   remove_dir_recursive(tmp_dir);
   return rc;
 }
@@ -853,7 +853,8 @@ int main(int argc, char **argv) {
         studio_save_slot_init(&run_opts.load_save_slot);
         if (i + 1 >= argc || !argv[i + 1][0] || argv[i + 1][0] == '-' ||
             !is_regular_file(argv[i + 1]) ||
-            studio_save_slot_read_migrated(&run_opts.load_save_slot, argv[i + 1],
+            studio_save_slot_read_migrated(&run_opts.load_save_slot,
+                                           argv[i + 1],
                                            STUDIO_SAVE_VERSION_V2) != 1) {
           fprintf(stderr,
                   "Hata: Gecersiz veya okunamayan --load-save dosyasi (%s).\n",
@@ -926,12 +927,11 @@ int main(int argc, char **argv) {
       return EXIT_FAILURE;
     }
     if (pak_mode)
-      return run_pak_mode(target_path, smoke_frames, test_right, paced,
-                          test_jump_at, shot_path, frame_perf, frame_perf_shot,
-                          anim_trace, anim_shot0, anim_shot1, anim_shot2,
-                          state_out_path, (uint32_t)win_w, (uint32_t)win_h,
-                          draw_budget, has_input_script ? &input_script : NULL,
-                          &run_opts);
+      return run_pak_mode(
+          target_path, smoke_frames, test_right, paced, test_jump_at, shot_path,
+          frame_perf, frame_perf_shot, anim_trace, anim_shot0, anim_shot1,
+          anim_shot2, state_out_path, (uint32_t)win_w, (uint32_t)win_h,
+          draw_budget, has_input_script ? &input_script : NULL, &run_opts);
     return run_project_mode(
         target_path, smoke_frames, test_right, paced, test_jump_at, shot_path,
         frame_perf, frame_perf_shot, anim_trace, anim_shot0, anim_shot1,

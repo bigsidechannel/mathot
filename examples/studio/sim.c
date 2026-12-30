@@ -5094,7 +5094,8 @@ bool studio_save_slot_capture(const Studio *s, StudioSaveSlot *out) {
   for (int i = 0; i < s->rule_vars.count && i < 8; ++i) {
     char key[32];
     SDL_snprintf(key, sizeof key, "rv_%s", s->rule_vars.items[i].name);
-    SDL_snprintf(val, sizeof val, "%lld", (long long)s->rule_vars.items[i].value);
+    SDL_snprintf(val, sizeof val, "%lld",
+                 (long long)s->rule_vars.items[i].value);
     (void)studio_save_slot_set(&slot, key, val);
   }
   for (size_t i = 0; i < sc->count && i < 8U; ++i) {

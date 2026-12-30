@@ -147,9 +147,8 @@ static void replay_sim_apply_step(ReplaySimState *st, const MtStep *step,
       {{1.8f, 0.1f}, {2.4f, 0.9f}},
   };
   /* Eylemler: 0=Sol, 1=Sağ, 2=Zıpla, 3=Atıl. */
-  const float dir =
-      (step->actions[1].held ? 1.0f : 0.0f) -
-      (step->actions[0].held ? 1.0f : 0.0f);
+  const float dir = (step->actions[1].held ? 1.0f : 0.0f) -
+                    (step->actions[0].held ? 1.0f : 0.0f);
   float speed = 4.0f;
   if (step->actions[3].held)
     speed = 7.0f;
@@ -198,16 +197,12 @@ static void check_c23_game_replay_determinism(void) {
   (void)remove(bad_path);
 
   static const ScriptedKey kScript[] = {
-      {0, 2U, true},   /* Sağ */
-      {18, 3U, true},  /* Zıpla */
-      {22, 3U, false},
-      {24, 4U, true},  /* Atıl */
-      {50, 4U, false},
-      {72, 2U, false},
-      {74, 1U, true},  /* Sol */
-      {80, 3U, true},  /* Zıpla */
-      {85, 3U, false},
-      {110, 1U, false},
+      {0, 2U, true},                                     /* Sağ */
+      {18, 3U, true},                                    /* Zıpla */
+      {22, 3U, false}, {24, 4U, true},                   /* Atıl */
+      {50, 4U, false}, {72, 2U, false},  {74, 1U, true}, /* Sol */
+      {80, 3U, true},                                    /* Zıpla */
+      {85, 3U, false}, {110, 1U, false},
   };
 
   /* 1. Canlı 60 Hz koşu ve kayıt. */

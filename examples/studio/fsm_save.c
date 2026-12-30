@@ -383,7 +383,8 @@ static bool save_migrate_v1_to_v2(StudioSaveSlot *slot) {
         break;
       char *endp = NULL;
       const unsigned long long id = SDL_strtoull(p, &endp, 10);
-      if (endp == p || id == 0ULL || (*endp != ',' && *endp != '\0' && *endp != ' '))
+      if (endp == p || id == 0ULL ||
+          (*endp != ',' && *endp != '\0' && *endp != ' '))
         return false;
       char key[32];
       SDL_snprintf(key, sizeof key, "vis_%llu", id);

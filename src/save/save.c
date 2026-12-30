@@ -375,8 +375,8 @@ static bool write_atomic_file(const char *path, const char *data, size_t len) {
     free(tmp);
     return false;
   }
-  const bool written = (len == 0U || fwrite(data, 1, len, fp) == len) &&
-                       fflush(fp) == 0;
+  const bool written =
+      (len == 0U || fwrite(data, 1, len, fp) == len) && fflush(fp) == 0;
   const int closed = fclose(fp);
   if (!written || closed != 0) {
     (void)remove(tmp);
@@ -384,8 +384,7 @@ static bool write_atomic_file(const char *path, const char *data, size_t len) {
     return false;
   }
 #ifdef _WIN32
-  const bool moved =
-      MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING) != 0;
+  const bool moved = MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING) != 0;
 #else
   const bool moved = rename(tmp, path) == 0;
 #endif

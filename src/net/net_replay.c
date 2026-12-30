@@ -87,7 +87,8 @@ MtResult mt_replay_load(const char *path, MtReplayLog *out) {
     }
     for (size_t i = 0; i < (size_t)count; ++i) {
       if (loaded.events[i].key == 0 ||
-          (i > 0U && loaded.events[i].time_ns < loaded.events[i - 1U].time_ns)) {
+          (i > 0U &&
+           loaded.events[i].time_ns < loaded.events[i - 1U].time_ns)) {
         mt_replay_free(&loaded);
         (void)fclose(fp);
         return MT_ERROR_INVALID_ARGUMENT;

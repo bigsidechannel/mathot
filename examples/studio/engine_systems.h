@@ -940,10 +940,7 @@ void studio_replay_start_record(StudioReplaySession *rs, uint64_t seed);
 /** @brief Kayıt veya geri oynatmayı durdurur. */
 void studio_replay_stop(StudioReplaySession *rs);
 /** @brief Tekrar oynatma kaydında taşınan ek eylem bitleri. */
-enum {
-  STUDIO_REPLAY_ACT_JUMP = 1U << 0,
-  STUDIO_REPLAY_ACT_INTERACT = 1U << 1
-};
+enum { STUDIO_REPLAY_ACT_JUMP = 1U << 0, STUDIO_REPLAY_ACT_INTERACT = 1U << 1 };
 
 /** @brief Bir sabit adımda değişen eksen tuşlarını MtReplayLog içine kaydeder.
  */

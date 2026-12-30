@@ -141,10 +141,8 @@ static bool la_build(Studio *s, char **args) {
   studio_import(s, red_png);
   studio_import(s, green_png);
 
-  if (!la_add_node(s, 10U, "Hero", "assets/hero.png",
-                   (MtVec2){-3.0f, 0.0f}) ||
-      !la_add_node(s, 11U, "CoinA", "assets/coin.png",
-                   (MtVec2){-1.0f, 0.0f}) ||
+  if (!la_add_node(s, 10U, "Hero", "assets/hero.png", (MtVec2){-3.0f, 0.0f}) ||
+      !la_add_node(s, 11U, "CoinA", "assets/coin.png", (MtVec2){-1.0f, 0.0f}) ||
       !la_add_node(s, 12U, "CoinB", "assets/coin.png", (MtVec2){0.5f, 0.0f})) {
     fprintf(stderr, "logic_adv build: failed to add nodes\n");
     return false;
@@ -235,8 +233,7 @@ static bool la_build(Studio *s, char **args) {
 
   char script_path[1150];
   if (!studio_c23_init_project_script(s) ||
-      SDL_snprintf(script_path, sizeof script_path,
-                   "%s/scripts/game_module.c",
+      SDL_snprintf(script_path, sizeof script_path, "%s/scripts/game_module.c",
                    proj_dir) >= (int)sizeof script_path ||
       !la_write_text(script_path, kModuleSrc) ||
       !studio_c23_build_and_reload_project(s)) {
@@ -335,9 +332,8 @@ static bool la_build(Studio *s, char **args) {
       studio_save_slot_write_versioned(&slot_v1, STUDIO_SAVE_VERSION_V1,
                                        f_v1) &&
       la_write_text(f_v99, "mathot-save-v99\nscene=x\npos=0.0 0.0\n") &&
-      la_write_text(f_bad,
-                    "mathot-save-v2\nchecksum=0000000000000000\n"
-                    "scene=x\npos=0.0 0.0\n");
+      la_write_text(f_bad, "mathot-save-v2\nchecksum=0000000000000000\n"
+                           "scene=x\npos=0.0 0.0\n");
   la_stop_play(s);
   if (!save_ok) {
     fprintf(stderr, "logic_adv build: save fixture write failed\n");
@@ -391,12 +387,11 @@ static bool la_build(Studio *s, char **args) {
   const float rec_y = s->app.preview.runtime.nodes[0].transform.translation.y;
   const char *rec_fsm = studio_fsm_state(&s->fsm_bank, 10U);
   studio_replay_stop(&s->replay);
-  const bool rec_ok =
-      rec_score == 29 && rec_keys == 1 && rec_y > 0.2f && rec_fsm &&
-      SDL_strcmp(rec_fsm, "Boosted") == 0 &&
-      studio_replay_save_file(&s->replay, f_c23) &&
-      studio_write_runtime_state(s, 45, f_rec_state) &&
-      la_capture_png(s, f_rec_png);
+  const bool rec_ok = rec_score == 29 && rec_keys == 1 && rec_y > 0.2f &&
+                      rec_fsm && SDL_strcmp(rec_fsm, "Boosted") == 0 &&
+                      studio_replay_save_file(&s->replay, f_c23) &&
+                      studio_write_runtime_state(s, 45, f_rec_state) &&
+                      la_capture_png(s, f_rec_png);
   la_stop_play(s);
   studio_hot_module_unload(&s->hot_module);
   s->layout.viewport = saved_vp;
@@ -459,10 +454,10 @@ static bool la_reopen(Studio *s, char **args) {
                                      STUDIO_SAVE_VERSION_V2) != -1 ||
       studio_save_slot_read_migrated(&tmp_slot, f_bad,
                                      STUDIO_SAVE_VERSION_V2) != -1 ||
-      studio_save_slot_read_migrated(&tmp_slot, f_v2,
-                                     STUDIO_SAVE_VERSION_V1) != -1 ||
-      studio_save_slot_read_migrated(&tmp_slot, f_v1,
-                                     STUDIO_SAVE_VERSION_V1) != 1) {
+      studio_save_slot_read_migrated(&tmp_slot, f_v2, STUDIO_SAVE_VERSION_V1) !=
+          -1 ||
+      studio_save_slot_read_migrated(&tmp_slot, f_v1, STUDIO_SAVE_VERSION_V1) !=
+          1) {
     fprintf(stderr, "logic_adv reopen: save version guard failed\n");
     studio_hot_module_unload(&s->hot_module);
     return false;

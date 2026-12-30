@@ -125,10 +125,10 @@ typedef MtResult (*MtSaveMigrateFn)(MtSave *save, MtSaveMigrateInfo info);
 
 /** @brief Sürümlü ve göç destekli kayıt okuma seçenekleri. */
 typedef struct {
-  uint32_t min_version;    /**< Kabul edilen en düşük biçim sürümü (>= 1). */
+  uint32_t min_version; /**< Kabul edilen en düşük biçim sürümü (>= 1). */
   uint32_t target_version; /**< Hedeflenen en yüksek biçim sürümü. */
   MtSaveMigrateFn migrate; /**< Eski sürümü yükselten isteğe bağlı işlev. */
-  void *user_data;         /**< Geri çağrıya iletilecek kullanıcı bağlamı. */
+  void *user_data; /**< Geri çağrıya iletilecek kullanıcı bağlamı. */
 } MtSaveReadOptions;
 
 /** @brief İçerik karşılaştırması için iki kayıt nesnesi çifti. */
