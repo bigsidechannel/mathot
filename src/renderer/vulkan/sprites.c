@@ -648,15 +648,16 @@ void mt_vk_record_frame_sprites(MtRenderer *r, const MtFrame *frame,
   const VkDeviceSize offset = 0;
   VkPipeline active_pipeline = VK_NULL_HANDLE;
   SpriteLightingPC pc = {0};
-  const float aspect = (r->extent.height > 0U)
-                           ? (float)r->extent.width / (float)r->extent.height
-                           : 1.0f;
+  const VkExtent2D extent = offscreen ? r->active_target->size : r->extent;
+  const float aspect =
+      (extent.height > 0U) ? (float)extent.width / (float)extent.height : 1.0f;
   pc.ambient_params[0] = r->lighting2d.ambient.r;
   pc.ambient_params[1] = r->lighting2d.ambient.g;
   pc.ambient_params[2] = r->lighting2d.ambient.b;
   pc.ambient_params[3] =
-      r->lighting2d.enabled ? (float)r->lighting2d.light_count : 0.0f;
-  for (uint32_t i = 0; i < 3U && i < r->lighting2d.light_count; ++i) {
+      r->lighting2d.enabled ? (float)r->lighting2d.light_count : -1.0f;
+  for (uint32_t i = 0; r->lighting2d.enabled && i < r->lighting2d.light_count;
+       ++i) {
     const MtPointLight2D *l = &r->lighting2d.lights[i];
     pc.light_pos[i][0] = l->position.x;
     pc.light_pos[i][1] = l->position.y;

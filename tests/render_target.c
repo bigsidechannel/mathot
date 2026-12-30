@@ -69,6 +69,29 @@ static size_t px_offset(const MtImage *img, unsigned x, unsigned y) {
   return ((size_t)y * img->width + x) * 4u;
 }
 
+static void check_ambient(MtRenderer *r) {
+  const MtCamera2 cam = {.zoom = 1};
+  const MtSpriteRegion quad = {.center = {160, 120},
+                               .size = {64, 64},
+                               .uv_max = {1, 1},
+                               .tint = {1, 1, 1, 1},
+                               .screen_space = true};
+  MtLighting2D light = {.enabled = true, .ambient = {0, 1, 0, 1}};
+  CHECK(mt_renderer_set_lighting2d(r, &light) == MT_SUCCESS);
+  light.light_count = 4;
+  CHECK(mt_renderer_set_lighting2d(r, &light) == MT_ERROR_INVALID_ARGUMENT);
+  light.light_count = 1;
+  CHECK(mt_renderer_set_lighting2d(r, &light) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_renderer_sprite_regions(r, cam, &quad, 1) == MT_SUCCESS);
+  MtImage img = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0, 0, 0, 1}, &img) == MT_SUCCESS);
+  CHECK(img.rgba && img.width > 160 && img.height > 120);
+  const size_t px = px_offset(&img, 160, 120);
+  CHECK(img.rgba[px] == 0 && img.rgba[px + 1] > 240 && img.rgba[px + 2] == 0);
+  mt_image_free(&img);
+  CHECK(mt_renderer_set_lighting2d(r, NULL) == MT_SUCCESS);
+}
+
 static void check_blend_modes(MtRenderer *r) {
   const MtCamera2 cam = {.zoom = 1};
   const MtSpriteRegion base_and_mul[2] = {
@@ -178,8 +201,17 @@ static void check_render_targets(MtRenderer *r) {
                                     .screen_space = true,
                                     .filter = MT_FILTER_LINEAR,
                                     .blend = MT_BLEND_ADDITIVE};
+  const MtLighting2D light = {.enabled = true,
+                              .light_count = 1,
+                              .lights = {{.radius = 0.625f,
+                                          .intensity = 1,
+                                          .color = {1, 1, 1, 1},
+                                          .falloff = 1}}};
+  CHECK(mt_renderer_set_lighting2d(r, &light) == MT_SUCCESS);
   CHECK(mt_renderer_sprite_regions(r, cam, &rt_sprite, 1) == MT_SUCCESS);
   CHECK(mt_renderer_end_target(r) == MT_SUCCESS);
+
+  CHECK(mt_renderer_set_lighting2d(r, NULL) == MT_SUCCESS);
 
   /* Hem önceki ana sahne yeşili hem hedef dokusu kırmızı çizilmeli. */
   const MtSpriteRegion show_rt = {.texture = rt_tex,
@@ -203,6 +235,12 @@ static void check_render_targets(MtRenderer *r) {
   const size_t right_px = px_offset(&img, 220, 120);
   CHECK(img.rgba[left_px + 1] > 240 && img.rgba[left_px] == 0);
   CHECK(img.rgba[right_px] > 240 && img.rgba[right_px + 1] == 0);
+  /* A square target must retain a circular light in a 4:3 window. */
+  const int horizontal = img.rgba[px_offset(&img, 235, 120)];
+  const int vertical = img.rgba[px_offset(&img, 220, 135)];
+  CHECK(horizontal > 40 && horizontal < 220);
+  CHECK(abs(horizontal - vertical) <= 3);
+  CHECK(img.rgba[px_offset(&img, 242, 120)] == 0);
   mt_image_free(&img);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(mt_renderer_stats(r).textures_destroyed == destroyed_before + 1);
@@ -285,6 +323,7 @@ int main(void) {
   CHECK(mt_window_create((MtWindowConfig){"mathot rt", 320, 240}, &w) ==
         MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
+  check_ambient(r);
   check_blend_modes(r);
   check_render_targets(r);
   check_post_process(r);

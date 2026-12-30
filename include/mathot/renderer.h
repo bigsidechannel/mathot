@@ -411,9 +411,10 @@ typedef struct {
 
 /** @brief GPU 2D dinamik ışıklandırma ve SDF materyal durumu. */
 typedef struct {
-  bool enabled;             /**< Dinamik ışıklandırma etkin mi. */
-  MtColor ambient;          /**< Ortam ışığı rengi. */
-  uint32_t light_count;     /**< Aktif ışık sayısı (en fazla 3). */
+  bool enabled;         /**< Dinamik ışıklandırma etkin mi. */
+  MtColor ambient;      /**< Ortam ışığı rengi. */
+  uint32_t light_count; /**< 0–3 lights. Zero keeps ambient and emission when
+                           enabled. */
   MtPointLight2D lights[3]; /**< Dinamik nokta ışıkları. */
   bool sdf_mode;            /**< SDF/MSDF kenar yumuşatma etkin mi. */
   float sdf_edge;           /**< SDF geçiş genişliği (varsayılan 0.08). */
