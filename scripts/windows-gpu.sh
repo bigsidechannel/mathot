@@ -346,7 +346,7 @@ if ! cmake --fresh -S "$root" -B cross -G Ninja -DCMAKE_BUILD_TYPE=Release \
   echo "Hata: CMake Windows çapraz yapılandırması başarısız." >&2
   exit 1
 fi
-if ! cmake --build cross -j1; then
+if ! cmake --build cross -j1 -- -k 0; then
   echo "Hata: Windows çapraz derlemesi başarısız." >&2
   exit 1
 fi

@@ -1093,5 +1093,3 @@ bool studio_open_project(Studio *s, const char *path) {
         "Project opened with missing sprite(s). Assign from Content Drawer.");
   return true;
 }
-
-static Uint32 dialog_event_type = 0;

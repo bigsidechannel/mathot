@@ -1,5 +1,7 @@
 #include "workspace_internal.h"
 
+static Uint32 dialog_event_type = 0;
+
 void editor_register_dialog_event(void) {
   dialog_event_type = SDL_RegisterEvents(1);
 }
