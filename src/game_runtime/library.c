@@ -338,7 +338,7 @@ static void add_file(Studio *s, const char *file, const char *src) {
     return;
   }
   Media m = {.audio = studio_lib_extension(file, ".wav")};
-  if (!m.audio && !extension(file, ".png")) {
+  if (!m.audio && !studio_lib_extension(file, ".png")) {
     studio_status(s, "Select a PNG or WAV file.");
     return;
   }
