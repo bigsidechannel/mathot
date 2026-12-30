@@ -1,4 +1,5 @@
 #include "studio/studio.h"
+#include "studio/virtual_gamepad.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -71,12 +72,14 @@ typedef enum {
   PIS_KEY_UP = 1,
   PIS_MOUSE_MOVE = 2,
   PIS_MOUSE_CLICK = 3,
+  PIS_PAD_DOWN,
+  PIS_PAD_UP,
 } PlayerInputScriptKind;
 
 typedef struct {
   int frame;
   PlayerInputScriptKind kind;
-  int scancode;
+  int code;
   bool shift;
   float x;
   float y;
@@ -85,6 +88,7 @@ typedef struct {
 typedef struct {
   PlayerInputScriptEvent items[128];
   int count;
+  bool uses_gamepad;
 } PlayerInputScript;
 
 static bool pis_only_ws(const char *p) {
@@ -140,7 +144,7 @@ static bool parse_input_script(const char *path, PlayerInputScript *out) {
         break;
       }
       ev.kind = PIS_KEY_DOWN;
-      ev.scancode = sc;
+      ev.code = sc;
     } else if (strcmp(op, "key_up") == 0) {
       int sc = 0;
       int n2 = 0;
@@ -150,7 +154,17 @@ static bool parse_input_script(const char *path, PlayerInputScript *out) {
         break;
       }
       ev.kind = PIS_KEY_UP;
-      ev.scancode = sc;
+      ev.code = sc;
+    } else if (strcmp(op, "pad_down") == 0 || strcmp(op, "pad_up") == 0) {
+      char button[32] = {0};
+      int n2 = 0;
+      if (sscanf(rest, "%31s%n", button, &n2) != 1 || !pis_only_ws(rest + n2) ||
+          !parse_int_range(button, 0, SDL_GAMEPAD_BUTTON_COUNT - 1, &ev.code)) {
+        ok = false;
+        break;
+      }
+      ev.kind = strcmp(op, "pad_down") == 0 ? PIS_PAD_DOWN : PIS_PAD_UP;
+      parsed.uses_gamepad = true;
     } else if (strcmp(op, "mouse_move") == 0 ||
                strcmp(op, "mouse_click") == 0) {
       float x = 0.0f;
@@ -180,10 +194,10 @@ static bool parse_input_script(const char *path, PlayerInputScript *out) {
   return true;
 }
 
-static void push_script_events(const PlayerInputScript *script, int frame,
-                               SDL_Window *win) {
+static bool push_script_events(const PlayerInputScript *script, int frame,
+                               SDL_Window *win, SDL_JoystickID pad) {
   if (!script || script->count <= 0)
-    return;
+    return true;
   const float raw_ratio = win ? SDL_GetWindowPixelDensity(win) : 1.0f;
   const float ratio = raw_ratio > 0.0f ? raw_ratio : 1.0f;
   for (int i = 0; i < script->count; ++i) {
@@ -196,16 +210,25 @@ static void push_script_events(const PlayerInputScript *script, int frame,
       const SDL_Keymod mods = se->shift ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
       ev.type =
           se->kind == PIS_KEY_DOWN ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-      ev.key.scancode = (SDL_Scancode)se->scancode;
+      ev.key.scancode = (SDL_Scancode)se->code;
       ev.key.mod = mods;
       ev.key.key = SDL_GetKeyFromScancode(ev.key.scancode, mods, false);
       ev.key.down = se->kind == PIS_KEY_DOWN;
-      (void)SDL_PushEvent(&ev);
+      if (!SDL_PushEvent(&ev))
+        return false;
+    } else if (se->kind == PIS_PAD_DOWN || se->kind == PIS_PAD_UP) {
+      SDL_Joystick *stick = SDL_GetJoystickFromID(pad);
+      if (!stick || !SDL_IsJoystickVirtual(pad) ||
+          !SDL_SetJoystickVirtualButton(stick, se->code,
+                                        se->kind == PIS_PAD_DOWN))
+        return false;
+      SDL_UpdateJoysticks();
     } else if (se->kind == PIS_MOUSE_MOVE) {
       ev.type = SDL_EVENT_MOUSE_MOTION;
       ev.motion.x = se->x / ratio;
       ev.motion.y = se->y / ratio;
-      (void)SDL_PushEvent(&ev);
+      if (!SDL_PushEvent(&ev))
+        return false;
     } else if (se->kind == PIS_MOUSE_CLICK) {
       ev.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
       ev.button.button = SDL_BUTTON_LEFT;
@@ -213,9 +236,11 @@ static void push_script_events(const PlayerInputScript *script, int frame,
       ev.button.clicks = 1;
       ev.button.x = se->x / ratio;
       ev.button.y = se->y / ratio;
-      (void)SDL_PushEvent(&ev);
+      if (!SDL_PushEvent(&ev))
+        return false;
     }
   }
+  return true;
 }
 
 /* Oyuncuda örnek düzenleme sahnesi ve geri alma geçmişi oluşturma. */
@@ -449,13 +474,26 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       player_win = ws[0];
     SDL_free(ws);
   }
+  SDL_JoystickID test_pad = 0;
+  if (ok && input_script && input_script->uses_gamepad) {
+    test_pad = studio_attach_test_gamepad();
+    ok = studio_gamepad_select(&s, test_pad);
+    if (!ok)
+      fprintf(stderr, "Virtual gamepad unavailable: %s\n", SDL_GetError());
+  }
   uint64_t last = mt_time_ns();
   while (ok && running) {
     studio_input_map_begin_frame(&s.input_map);
-    if (input_script && input_script->count > 0)
-      push_script_events(input_script, frames, player_win);
+    if (!push_script_events(input_script, frames, player_win, test_pad)) {
+      fprintf(stderr, "Input script failed at frame %d: %s\n", frames,
+              SDL_GetError());
+      ok = false;
+      break;
+    }
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
+      if (studio_gamepad_event(&s, &ev, !run_opts || !run_opts->replay_path))
+        continue;
       if (ev.type == SDL_EVENT_QUIT ||
           ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
           (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE))
@@ -506,26 +544,6 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
           (void)studio_execute_ui_action(
               &s, studio_game_ui_activate_focused(&s.game_ui));
         }
-      } else if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
-                 ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
-        s.input_map.gamepad_connected = true;
-        studio_input_map_apply_gamepad_button(
-            &s.input_map, (int)ev.gbutton.button,
-            ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
-        if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
-            studio_game_ui_has_focusable(&s.game_ui)) {
-          if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)
-            (void)studio_game_ui_focus_step(&s.game_ui, 1);
-          else if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP)
-            (void)studio_game_ui_focus_step(&s.game_ui, -1);
-          else if (ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH)
-            (void)studio_execute_ui_action(
-                &s, studio_game_ui_activate_focused(&s.game_ui));
-        }
-      } else if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
-        s.input_map.gamepad_connected = true;
-        studio_input_map_apply_gamepad_axis(&s.input_map, (int)ev.gaxis.axis,
-                                            (float)ev.gaxis.value / 32767.0f);
       }
     }
     if (!running)
@@ -630,6 +648,8 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
             smoke_frames);
     ok = false;
   }
+  if (test_pad && !SDL_DetachVirtualJoystick(test_pad))
+    ok = false;
   if (ok && state_out_path && state_out_path[0])
     ok = studio_write_runtime_state(&s, frames, state_out_path);
   if (draw_budget > 0) {

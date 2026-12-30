@@ -208,6 +208,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/theme.c examples/studio/draw.c examples/studio/world.c
       examples/studio/library.c examples/studio/atlas.c examples/studio/sim.c
       examples/studio/frame_metrics.c examples/studio/input_actions.c
+      examples/studio/gamepad.c
       examples/studio/game_ui.c examples/studio/audio_mixer.c
       examples/studio/camera2d.c examples/studio/tile_phys_adv.c
       examples/studio/particles_mat.c examples/studio/fsm_save.c
@@ -246,7 +247,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/map_world_test.c
       examples/studio/anim_adv_test.c
       examples/studio/audio_adv_test.c
-      examples/studio/input_ui_adv_test.c
+      examples/studio/input_ui_adv_test.c examples/studio/gamepad_test.c
       examples/studio/asset_adv_test.c
       examples/studio/logic_adv_test.c
       examples/studio/multi_test.c examples/studio/prefab_test.c

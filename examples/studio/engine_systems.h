@@ -53,8 +53,6 @@ typedef struct {
   StudioInputAction *items;
   int count;
   int capacity;
-  bool gamepad_connected;
-  uint32_t active_gamepad_id;
   MtInput *mt_input;
 } StudioInputMap;
 
@@ -80,6 +78,7 @@ void studio_input_map_apply_gamepad_button(StudioInputMap *m, int button,
                                            bool down);
 void studio_input_map_apply_gamepad_axis(StudioInputMap *m, int sdl_axis,
                                          float raw_value);
+void studio_input_map_release_gamepad(StudioInputMap *m);
 void studio_input_map_reset_runtime(StudioInputMap *m);
 bool studio_input_map_held(const StudioInputMap *m, const char *name);
 bool studio_input_map_pressed(const StudioInputMap *m, const char *name);

@@ -1288,8 +1288,7 @@ static void systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
         s->rebind_action_idx >= 0
             ? "Press a key to bind action (ESC cancels)..."
             : "Actions:%d%s  Deadzone:%.2f  Click action to rebind key.",
-        s->input_map.count, s->input_map.gamepad_connected ? " [Gamepad]" : "",
-        (double)dz);
+        s->input_map.count, s->gamepad ? " [Gamepad]" : "", (double)dz);
   } else if (page == 1) {
     studio_ui_ui_button(s, flow_next(&flow, 60.0f), SYS_UI_PREVIEW, 0, -1,
                         "Preview", s->hud_edit_preview, false, BTN_DEFAULT);

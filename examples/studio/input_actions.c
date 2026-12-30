@@ -57,8 +57,6 @@ void studio_input_map_clear(StudioInputMap *m) {
   if (!m)
     return;
   m->count = 0;
-  m->gamepad_connected = false;
-  m->active_gamepad_id = 0;
   if (m->mt_input) {
     mt_input_destroy(m->mt_input);
     m->mt_input = NULL;
@@ -124,8 +122,6 @@ bool studio_input_map_copy(StudioInputMap *dst, const StudioInputMap *src) {
   memcpy(dst->items, src->items,
          (size_t)src->count * sizeof(StudioInputAction));
   dst->count = src->count;
-  dst->gamepad_connected = src->gamepad_connected;
-  dst->active_gamepad_id = src->active_gamepad_id;
   return true;
 }
 
@@ -331,6 +327,17 @@ void studio_input_map_apply_gamepad_axis(StudioInputMap *m, int sdl_axis,
       a->gp_axis_val = apply_deadzone(mag, a->deadzone);
       recompute_action(a);
     }
+  }
+}
+
+void studio_input_map_release_gamepad(StudioInputMap *m) {
+  if (!m)
+    return;
+  for (int i = 0; i < m->count; ++i) {
+    StudioInputAction *a = &m->items[i];
+    a->gp_btn_down = false;
+    a->gp_axis_val = 0.0f;
+    recompute_action(a);
   }
 }
 

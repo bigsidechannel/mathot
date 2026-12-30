@@ -1699,6 +1699,9 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
   char target[1024] = {0};
   if (!studio_resolve_scene_path(s, payload, target, sizeof(target)))
     return false;
+  /* Kural ve arayüz dizileri aşağıda yeniden yüklenecek. */
+  char label[sizeof s->switched_scene];
+  SDL_strlcpy(label, payload, sizeof label);
   MtEditorScene next = {0};
   mt_editor_scene_init(&next);
   if (mt_editor_scene_load(target, &next) != MT_SUCCESS) {
@@ -1768,7 +1771,7 @@ static bool switch_runtime_scene(Studio *s, const char *payload) {
     s->studio_rules[k].consumed = false;
   }
   ++s->rule_scene_switches;
-  SDL_strlcpy(s->switched_scene, payload, sizeof(s->switched_scene));
+  SDL_strlcpy(s->switched_scene, label, sizeof(s->switched_scene));
   return true;
 }
 
@@ -5241,11 +5244,25 @@ bool studio_quick_load_game(Studio *s) {
 bool studio_execute_ui_action(Studio *s, const char *action) {
   if (!s || !action || !action[0])
     return false;
+  /* Sahne geçişi düğmeyi ve içindeki eylem metnini serbest bırakabilir. */
+  char saved_action[sizeof s->game_ui_last_action];
+  if (SDL_strlcpy(saved_action, action, sizeof saved_action) >=
+      sizeof saved_action)
+    return false;
+  action = saved_action;
   bool ok = false;
   if (SDL_strcmp(action, "restart") == 0) {
-    if (s->app.playing && s->scene_path[0])
-      ok = switch_runtime_scene(s, s->scene_path);
-    else {
+    if (s->app.playing && s->scene_path[0]) {
+      const char *relative = s->scene_path;
+      const size_t len = SDL_strlen(s->project_dir);
+      if (s->runtime_scene_switched && s->switched_scene[0] &&
+          SDL_strcmp(s->switched_scene, "restart") != 0)
+        relative = s->switched_scene;
+      else if (len && SDL_strncmp(relative, s->project_dir, len) == 0 &&
+               (relative[len] == '/' || relative[len] == '\\'))
+        relative += len + 1;
+      ok = switch_runtime_scene(s, relative);
+    } else {
       s->app.preview_score = 0;
       ok = true;
     }

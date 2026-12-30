@@ -879,6 +879,10 @@ typedef struct Studio {
   MtEditorApp app;
   MtRenderer *renderer;
   SDL_Window *window;
+  /* Aygıt sahneye veya geri alma geçmişine değil, oturuma aittir. */
+  SDL_Gamepad *gamepad;
+  SDL_JoystickID gamepad_id;
+  bool gamepad_initialized;
   MtEditorLayout layout;
   MtVec2 mouse, grab;
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
@@ -1117,6 +1121,10 @@ bool studio_reserve_layers(Studio *s, size_t count);
 bool studio_reserve_meta(Studio *s, size_t count);
 bool studio_reserve_prefabs(Studio *s, size_t count);
 bool studio_load(Studio *s);
+void studio_gamepad_start(Studio *s);
+void studio_gamepad_stop(Studio *s);
+bool studio_gamepad_select(Studio *s, SDL_JoystickID id);
+bool studio_gamepad_event(Studio *s, const SDL_Event *event, bool allow_input);
 void studio_reload_assets(Studio *s);
 /**
  * @brief Content Drawer klasör ağacını yüklü varlıklar ve proje dizininden
@@ -2053,6 +2061,7 @@ bool studio_check_audio_adv(Studio *s, bool reopen, char **args);
 /** @brief Tuş yeniden atama kalıcılığı, fare-klavye odak geçişi, dar ekran
  * UTF-8 sarma ve renksiz menü erişilebilirliği testini yürütür. */
 bool studio_check_input_ui_adv(Studio *s, bool reopen, char **args);
+bool studio_check_gamepad(Studio *s, const char *prefix, const uint32_t ids[3]);
 /** @brief Klavyeyle Diagnostics odaklama, seçme, atlama ve düzenlemeye dönüş
  * testinin toplam kare sayısını döndürür. */
 int studio_diag_kb_frames(void);

@@ -21,7 +21,7 @@ REQUIRED = set("architecture c23 conduct documentation editor implement memory p
 PANELS = {"panels", "inspector_panel", "hierarchy_panel", "drawer", "widgets", "view"}
 SHARED = {
     "theme", "draw", "world", "library", "atlas", "sim", "frame_metrics",
-    "input_actions", "game_ui", "audio_mixer", "camera2d", "tile_phys_adv",
+    "input_actions", "gamepad", "game_ui", "audio_mixer", "camera2d", "tile_phys_adv",
     "particles_mat", "fsm_save", "nav_anim_adv", "hot_reload", "ai_script",
     "asset_pipeline", "live_debug", "export_pak",
 }

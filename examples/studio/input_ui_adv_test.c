@@ -530,7 +530,10 @@ static bool iu_reopen(Studio *s, const char *proj_dir, const char *out_prefix) {
     if (margin < min_margin)
       min_margin = margin;
   }
+  const bool gamepad_ok = studio_check_gamepad(s, out_prefix, ids);
   s->layout.viewport = saved_vp;
+  if (!gamepad_ok)
+    return false;
   printf("INPUT_UI_NOCOLOR_OK classified=3/3 min_margin=%.3f "
          "b1=%.0f,%.0f,%.0f,%.0f b2=%.0f,%.0f,%.0f,%.0f "
          "b3=%.0f,%.0f,%.0f,%.0f\n",

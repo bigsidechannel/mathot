@@ -1531,10 +1531,12 @@ bool studio_load(Studio *s) {
   }
   s->builtin_count = s->count;
   studio_reload_assets(s);
+  studio_gamepad_start(s);
   return true;
 }
 
 void studio_unload(Studio *s) {
+  studio_gamepad_stop(s);
   studio_asset_reg_free(&s->asset_registry);
   studio_hot_module_unload(&s->hot_module);
   studio_fsm_free(&s->fsm_bank);

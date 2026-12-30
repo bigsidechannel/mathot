@@ -3663,6 +3663,10 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
 }
 
 bool editor_event(Studio *s, SDL_Event ev) {
+  if (studio_gamepad_event(s, &ev,
+                           s->app.playing && !diagnostics_have_focus(s) &&
+                               !s->replay.playing_back))
+    return true;
   float ratio = SDL_GetWindowPixelDensity(s->window);
   switch (ev.type) {
   case SDL_EVENT_QUIT:
@@ -3789,20 +3793,6 @@ bool editor_event(Studio *s, SDL_Event ev) {
     if (s->app.playing)
       studio_input_map_apply_key(&s->input_map, (uint32_t)ev.key.scancode,
                                  false);
-    break;
-  case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-  case SDL_EVENT_GAMEPAD_BUTTON_UP:
-    s->input_map.gamepad_connected = true;
-    if (s->app.playing)
-      studio_input_map_apply_gamepad_button(
-          &s->input_map, (int)ev.gbutton.button,
-          ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
-    break;
-  case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-    s->input_map.gamepad_connected = true;
-    if (s->app.playing)
-      studio_input_map_apply_gamepad_axis(&s->input_map, (int)ev.gaxis.axis,
-                                          (float)ev.gaxis.value / 32767.0f);
     break;
   case SDL_EVENT_TEXT_INPUT:
     if (s->searching_tree &&

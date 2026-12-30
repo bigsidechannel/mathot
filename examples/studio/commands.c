@@ -203,6 +203,7 @@ void editor_focus_diagnostics(Studio *s) {
     editor_diagnose_scene(s);
   else {
     /* Tanı paneli açılırken basılı kalan tuşlar oyunu sürüklemesin. */
+    studio_input_map_release_gamepad(&s->input_map);
     for (int i = 0; i < s->input_map.count; ++i) {
       const StudioInputAction *action = &s->input_map.items[i];
       if (action->key_prim_down)
@@ -519,7 +520,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     studio_apply_layout(s);
     char note[128];
     SDL_snprintf(note, sizeof(note),
-                 "Preview has %d diagnostic warning(s). Check Diagnostics.",
+                 "Diagnostics (%d) · Up/Down select · Enter jump · Esc return",
                  s->edit->diag_count);
     studio_status(s, note);
   } else if (cmd == MT_ECMD_TOGGLE_PLAY) {
