@@ -332,7 +332,7 @@ bool studio_lib_full_path(const Studio *s, const char *rel, char *out,
   return SDL_snprintf(out, cap, "%s", rel) < (int)cap;
 }
 
-static void add_file(Studio *s, const char *file, const char *src) {
+void studio_lib_add_file(Studio *s, const char *file, const char *src) {
   if (s->count >= LIB_MAX) {
     studio_status(s, "Asset library limit reached.");
     return;
@@ -408,7 +408,7 @@ void studio_import(Studio *s, const char *path) {
   for (const char *p = path; *p; ++p)
     if (*p == '/' || *p == '\\')
       file = p + 1;
-  add_file(s, file, path);
+  studio_lib_add_file(s, file, path);
 }
 
 void studio_audio_stop_all(Studio *s) {
@@ -532,10 +532,3 @@ bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
   SDL_free(conv);
   return ok;
 }
-
-typedef struct {
-  Studio *s;
-  const char *root;
-  const char *sub;
-  int depth;
-} AssetScanCtx;

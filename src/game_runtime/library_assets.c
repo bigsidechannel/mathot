@@ -154,7 +154,7 @@ static SDL_EnumerationResult SDLCALL scan_assets_cb(void *userdata,
     if (ctx->depth == 1 && SDL_strcasecmp(ctx->sub, "editor") == 0 &&
         is_bundled_editor_file(full, fname))
       return SDL_ENUM_CONTINUE;
-    add_file(ctx->s, rel, NULL);
+    studio_lib_add_file(ctx->s, rel, NULL);
   }
   return SDL_ENUM_CONTINUE;
 }
@@ -334,7 +334,8 @@ void studio_fill_folders(Studio *s, StudioFolder *out, int max_out,
     folder_set_add_ancestors(&set, s->media[i].path);
   char dir[1280];
   SDL_PathInfo info;
-  if (full_path(s, "assets", dir, sizeof(dir)) && SDL_GetPathInfo(dir, &info) &&
+  if (studio_lib_full_path(s, "assets", dir, sizeof(dir)) &&
+      SDL_GetPathInfo(dir, &info) &&
       info.type == SDL_PATHTYPE_DIRECTORY) {
     const int before_dirs = set.count;
     if (s->has_project)
@@ -516,7 +517,7 @@ void studio_reload_assets(Studio *s) {
   s->drag_asset = -1;
   s->selected_asset = -1;
   char dir[1280];
-  if (full_path(s, "assets", dir, sizeof(dir)))
+  if (studio_lib_full_path(s, "assets", dir, sizeof(dir)))
     scan_assets_dir(s, dir, "", 0);
   /* Bozuk yerinde yeniden içe aktarmada önceki geçerli önizlemeyi koru. */
   bool preserved_any = false;
