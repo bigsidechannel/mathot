@@ -288,7 +288,7 @@ static float test_bus_solo_mute_pcm(MtResources *res) {
   CHECK(mt_audio_mix(ref_sfx, buf_ref, PAN_FRAMES) == MT_SUCCESS);
   CHECK(max_diff_f32(buf_all, buf_ref, PAN_SAMPLES) <= 1e-6f);
 
-  /* MUSIC solo -> yalniz MUSIC duyulur (ref_mus'u eng okuma konumuna hizala). */
+  /* MUSIC solo -> yalniz MUSIC duyulur (okuma konumu hizalama). */
   mx = mt_audio_bus_mixer_default();
   mx.buses[MT_AUDIO_BUS_MUSIC].solo = true;
   CHECK(mt_audio_set_mixer(eng, &mx) == MT_SUCCESS);
@@ -467,13 +467,11 @@ static void audio_scene_step(void *user, const MtStep *step) {
 
 static void audio_scene_leave(void *user) {
   AudioSceneCtx *ctx = user;
-  if (ctx->fail_after_voice) {
-    for (size_t i = 0; i < ctx->voice_count; ++i)
+  for (size_t i = 0; i < ctx->voice_count; ++i) {
+    if (mt_audio_playing(ctx->audio, ctx->voices[i]))
       CHECK(mt_audio_stop(ctx->audio, ctx->voices[i]) == MT_SUCCESS);
-    ctx->voice_count = 0;
-  } else {
-    mt_audio_stop_all(ctx->audio);
   }
+  ctx->voice_count = 0;
   ++ctx->leaves;
 }
 
@@ -539,6 +537,31 @@ static void test_scene_close_releases_audio(MtVfs *files) {
 
   const MtResourceStats stats = mt_resources_stats(res);
   CHECK(stats.released == stats.loaded && stats.current_bytes == 0);
+
+  /* Acik mt_audio_stop_all dogrulamasi (NULL guvenli + tum sesleri birakir). */
+  MtAsset sw = {0}, sf = {0};
+  MtVoice sv0 = {0}, sv1 = {0};
+  CHECK(mt_asset_acquire(res, "audio/tone.wav", MT_ASSET_BYTES, &sw) ==
+        MT_SUCCESS);
+  CHECK(mt_asset_acquire(res, "audio/tone.flac", MT_ASSET_BYTES, &sf) ==
+        MT_SUCCESS);
+  CHECK(mt_audio_play_bus(audio, sw,
+                          (MtVoiceSpec){MT_AUDIO_BUS_MUSIC, 0.5f, 0.0f, true},
+                          &sv0) == MT_SUCCESS);
+  CHECK(mt_audio_play_bus(audio, sf,
+                          (MtVoiceSpec){MT_AUDIO_BUS_SFX, 0.5f, 0.0f, true},
+                          &sv1) == MT_SUCCESS);
+  CHECK(mt_asset_release(res, sw) == MT_SUCCESS);
+  CHECK(mt_asset_release(res, sf) == MT_SUCCESS);
+  CHECK(mt_audio_voice_count(audio) == 2);
+  mt_audio_stop_all(NULL);
+  mt_audio_stop_all(audio);
+  CHECK(mt_audio_voice_count(audio) == 0);
+  CHECK(mt_audio_mix(audio, silence, PAN_FRAMES) == MT_SUCCESS);
+  CHECK(measure_stereo(silence, PAN_FRAMES).max_abs == 0.0f);
+  const MtResourceStats stats2 = mt_resources_stats(res);
+  CHECK(stats2.released == stats2.loaded && stats2.current_bytes == 0);
+
   mt_audio_destroy(audio);
   mt_resources_destroy(res);
 }
