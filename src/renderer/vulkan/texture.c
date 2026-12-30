@@ -389,7 +389,7 @@ MtResult mt_render_target_create(MtRenderer *r, uint32_t width, uint32_t height,
       .viewType = VK_IMAGE_VIEW_TYPE_2D,
       .format = info.format,
       .subresourceRange = color_range};
-  status = vkCreateImageView(r->device, &view, NULL, &item->view);
+  VkResult status = vkCreateImageView(r->device, &view, NULL, &item->view);
   if (status != VK_SUCCESS) {
     destroy_texture(r, item);
     return mt_vk_error("vkCreateImageView", status);
