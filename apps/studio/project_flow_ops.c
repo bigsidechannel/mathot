@@ -1,4 +1,5 @@
 #include "editor_internal.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 

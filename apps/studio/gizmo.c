@@ -163,10 +163,9 @@ MtVec2 studio_gizmo_normalize_or(MtVec2 v, MtVec2 fallback) {
   return (MtVec2){v.x / len, v.y / len};
 }
 
-static bool
-studio_gizmo_world_axis_screen_dir(const Studio *s, MtVec2 origin_world,
-                                   MtVec2 origin_screen, MtVec2 dir_world,
-                                   MtVec2 fallback_screen, MtVec2 *out) {
+bool studio_gizmo_world_axis_screen_dir(const Studio *s, MtVec2 origin_world,
+                                        MtVec2 origin_screen, MtVec2 dir_world,
+                                        MtVec2 fallback_screen, MtVec2 *out) {
   MtVec2 tip = {0};
   if (!studio_gizmo_world_to_screen(s, mt_vec2_add(origin_world, dir_world),
                                     &tip)) {

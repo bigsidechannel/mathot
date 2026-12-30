@@ -17,7 +17,8 @@ float studio_gizmo_window_density(const Studio *s);
 const MtEditorNode *studio_gizmo_primary_node(const Studio *s);
 const MtEditorNode *studio_gizmo_primary_for_drag(const Studio *s);
 MtVec2 studio_gizmo_normalize_or(MtVec2 v, MtVec2 fallback);
-MtVec2 studio_gizmo_world_axis_screen_dir(const Studio *s, MtVec2 origin_world,
-                                          MtVec2 axis_world, MtVec2 fallback);
+bool studio_gizmo_world_axis_screen_dir(const Studio *s, MtVec2 origin_world,
+                                        MtVec2 origin_screen, MtVec2 dir_world,
+                                        MtVec2 fallback_screen, MtVec2 *out);
 
 #endif
