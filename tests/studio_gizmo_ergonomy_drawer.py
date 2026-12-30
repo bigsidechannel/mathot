@@ -102,17 +102,16 @@ def regression(root):
     def call(*options, binary=editor, fault="", fail=False):
         before = snapshot()
         result = subprocess.run(
-            [sys.executable, "-B", script, binary, "--repo-root", repo, *options],
+            [sys.executable, "-B", ROOT / "tools/mathot_cli.py", "studio", mode, binary, "--repo-root", repo, *options],
             env={**os.environ, "UI_FAULT": fault}, capture_output=True, text=True, timeout=12,
         )
         if result.returncode != int(fail) or (fail and not result.stderr.startswith("Hata:")):
-            raise AssertionError((script, options, fault, result.stdout, result.stderr))
+            raise AssertionError((mode, options, fault, result.stdout, result.stderr))
         if fail and before != snapshot():
             raise AssertionError("Başarısız çalıştırma çıktıları değiştirdi")
 
     options = ("--shots-dir", shots, "--json-out", report)
-    for mode, name in TOOLS.items():
-        script = ROOT / f"scripts/studyo-{name}.py"
+    for mode, _name in TOOLS.items():
         call()
         call(*options)
         data = json.loads(report.read_bytes())

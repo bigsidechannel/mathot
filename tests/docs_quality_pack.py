@@ -379,7 +379,7 @@ def build_synthetic_repo(root: Path, *, with_git: bool = False) -> None:
     (root / "src" / "core" / "README.md").write_text("# Core\n", encoding="utf-8")
     (root / "src" / "core" / "a.c").write_text('#include "mathot/a.h"\nint a(void){return 0;}\n', encoding="utf-8")
     (root / "include" / "mathot" / "a.h").write_text("#pragma once\nint a(void);\n", encoding="utf-8")
-    (root / "examples" / "studio" / "theme.c").write_text("int theme_c = 0x112233;\n", encoding="utf-8")
+    (root / "apps" / "studio" / "theme.c").write_text("int theme_c = 0x112233;\n", encoding="utf-8")
     (root / "examples" / "studio" / "view.c").write_text("int view_ok = 0;\n", encoding="utf-8")
 
     shutil.copy2(BELGE_PY, root / "scripts" / "belge-kontrol.py")

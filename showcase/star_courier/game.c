@@ -45,17 +45,19 @@ static uint64_t fnv1a_f32(uint64_t h, float v) {
 }
 
 static void emit_burst(ScGame *g, MtVec2 pos, int count, float speed) {
-  if (!g || !g->particles)
+  if (!g || !g->particles || count <= 0)
     return;
-  for (int i = 0; i < count; ++i) {
-    const float angle = ((float)i / (float)(count > 0 ? count : 1)) * 6.2831853f;
-    const MtParticleSpawn sp = {
-        .position = pos,
-        .velocity = {cosf(angle) * speed, sinf(angle) * speed},
-        .lifetime_s = 0.45f,
-    };
-    (void)mt_particles2_emit(g->particles, sp);
-  }
+  const MtEmitter2 em = {
+      .origin = pos,
+      .velocity_min = {-speed, -speed},
+      .velocity_max = {speed, speed},
+      .acceleration = {0.0f, 6.0f},
+      .lifetime_min_ns = 250000000ULL,
+      .lifetime_max_ns = 500000000ULL,
+      .size = 0.15f,
+      .emit_interval_ns = 0ULL,
+  };
+  (void)mt_particles2_burst(g->particles, em, (size_t)count, NULL);
 }
 
 static void trigger_spatial_sfx(ScGame *g, ScSfxEvent sfx, MtVec2 source_pos) {
@@ -146,7 +148,7 @@ bool sc_game_init(ScGame *g) {
       .voice = 1.0f,
       .muted = false,
   };
-  mt_replay_init(&g->replay);
+  mt_replay_init(&g->replay, 2026ULL);
   g->state = SC_STATE_TITLE;
   g->lives = 3;
   sc_game_load_level(g, 0);
@@ -156,6 +158,7 @@ bool sc_game_init(ScGame *g) {
 void sc_game_shutdown(ScGame *g) {
   if (!g)
     return;
+  mt_replay_free(&g->replay);
   if (g->particles) {
     mt_particles2_destroy(g->particles);
     g->particles = NULL;
@@ -221,7 +224,7 @@ void sc_game_load_level(ScGame *g, int level) {
 const char *sc_game_text(const ScGame *g, const char *key) {
   if (!g || !key)
     return "";
-  const char *val = mt_i18n_lookup(&g->i18n, key);
+  const char *val = mt_i18n_get(&g->i18n, key);
   return val ? val : key;
 }
 
@@ -252,7 +255,8 @@ void sc_game_step(ScGame *g, ScInput input, float dt) {
   if (restart_edge) {
     g->lives = 3;
     g->score = 0;
-    mt_replay_init(&g->replay);
+    mt_replay_free(&g->replay);
+    mt_replay_init(&g->replay, 2026ULL);
     sc_game_load_level(g, 0);
     g->state = SC_STATE_PLAYING;
     return;
@@ -289,11 +293,11 @@ void sc_game_step(ScGame *g, ScInput input, float dt) {
   ++g->tick;
   const uint32_t mask = (input.left ? 1U : 0U) | (input.right ? 2U : 0U) |
                         (input.jump ? 4U : 0U);
-  if (mask != 0U && g->replay.count < MT_REPLAY_MAX_EVENTS) {
-    (void)mt_replay_record(&g->replay,
-                           (MtReplayEvent){.time_s = g->time_sec,
-                                           .key = mask,
-                                           .pressed = true});
+  if (mask != 0U && g->replay.count < 4096U) {
+    (void)mt_replay_push(&g->replay,
+                         (MtKeyEvent){.time_ns = (uint64_t)(g->time_sec * 1e9f),
+                                      .key = mask,
+                                      .down = true});
   }
 
   /* Horizontal movement */
@@ -407,7 +411,7 @@ void sc_game_step(ScGame *g, ScInput input, float dt) {
     }
   }
 
-  (void)mt_particles2_step(g->particles, dt);
+  (void)mt_particles2_step(g->particles, NULL, (uint64_t)(dt * 1e9f));
 }
 
 uint64_t sc_game_state_hash(const ScGame *g) {

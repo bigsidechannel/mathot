@@ -219,19 +219,19 @@ def regression(root: Path) -> None:
     def snapshot() -> dict[Path, bytes]:
         return {report: report.read_bytes()} if report.is_file() else {}
 
-    def call(script: Path, *options: object, binary: object = editor, fault: str = "", fail: bool = False) -> None:
+    def call(suite: str, *options: object, binary: object = editor, fault: str = "", fail: bool = False) -> None:
         before = snapshot()
         result = subprocess.run(
-            [sys.executable, "-B", str(script), str(binary), "--repo-root", str(repo), *map(str, options)],
+            [sys.executable, "-B", str(ROOT / "tools/mathot_cli.py"), "studio", suite, str(binary), "--repo-root", str(repo), *map(str, options)],
             env={**os.environ, "PROJ_FAULT": fault},
             capture_output=True,
             text=True,
             timeout=15,
         )
         if result.returncode != int(fail) or (fail and not result.stderr.startswith("Hata:")):
-            raise AssertionError((script.name, options, fault, result.returncode, result.stdout, result.stderr))
+            raise AssertionError((suite, options, fault, result.returncode, result.stdout, result.stderr))
         if fail and before != snapshot():
-            raise AssertionError(f"Başarısız çalıştırma önceki JSON çıktısını değiştirdi: {script.name} {fault}")
+            raise AssertionError(f"Başarısız çalıştırma önceki JSON çıktısını değiştirdi: {suite} {fault}")
 
     faults_by_mode = {
         "project": ("checksum", "asset_leak", "asset_copy", "reopen_mutate", "reopen_dir", "bad_proj_mutate", "duplicate"),
@@ -239,10 +239,9 @@ def regression(root: Path) -> None:
         "sample": ("scene_checksum", "tiles_hdr", "asset_copy", "play_mismatch", "reopen_mutate", "compact_diff", "compact_meta_diff", "duplicate"),
     }
 
-    for mode, name in TOOLS.items():
-        script = ROOT / f"scripts/studyo-{name}.py"
-        call(script)
-        call(script, "--json-out", report)
+    for mode, _name in TOOLS.items():
+        call(mode)
+        call(mode, "--json-out", report)
         data = json.loads(report.read_text(encoding="utf-8"))
         assert data["tool"] == mode and data["version"] == "1.43.0"
         if mode == "project":
@@ -259,9 +258,9 @@ def regression(root: Path) -> None:
 
         report.write_bytes(b"previous")
         for fault in faults_by_mode[mode]:
-            call(script, "--json-out", report, fault=fault, fail=True)
+            call(mode, "--json-out", report, fault=fault, fail=True)
         for bad_bin in (link, fifo, bad, "/dev/null", root / "missing-editor"):
-            call(script, binary=bad_bin, fail=True)
+            call(mode, binary=bad_bin, fail=True)
         for target in (
             fifo,
             link,
@@ -271,25 +270,25 @@ def regression(root: Path) -> None:
             editor.parent / "out.json",
             "/dev/null",
         ):
-            call(script, "--json-out", target, fail=True)
-        call(script, "--unknown", fail=True)
+            call(mode, "--json-out", target, fail=True)
+        call(mode, "--unknown", fail=True)
 
     # Bozuk fikstür reddi
     for asset in (red, wav):
         old = asset.read_bytes()
         asset.write_bytes(b"corrupt")
-        call(ROOT / "tools/mathot_cli.py", "studio", "project", "--json-out", report, fail=True)
+        call("project", "--json-out", report, fail=True)
         asset.write_bytes(old)
     for asset in (red, green, wav):
         old = asset.read_bytes()
         asset.write_bytes(b"corrupt")
-        call(ROOT / "tools/mathot_cli.py", "studio", "sample", "--json-out", report, fail=True)
+        call("sample", "--json-out", report, fail=True)
         asset.write_bytes(old)
 
     # Paketlenmiş $studio/fixtures geri dönüşü
     shutil.move(str(repo / "tests/fixtures"), str(editor.parent / "fixtures"))
-    call(ROOT / "tools/mathot_cli.py", "studio", "project", "--json-out", report)
-    call(ROOT / "tools/mathot_cli.py", "studio", "sample", "--json-out", report)
+    call("project", "--json-out", report)
+    call("sample", "--json-out", report)
 
     # Atomik JSON yazım geri alması (mevcut dosya ve yeni üst dizinler)
     mod = load_module("studio_project_check", ROOT / "scripts/studio_project_check.py")
