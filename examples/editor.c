@@ -239,6 +239,11 @@ int main(int argc, char **argv) {
   const bool keyboard_test =
       keyboard_reopen || (keyboard_args && !strcmp(argv[1], "--test-keyboard"));
   const int keyboard_limit = keyboard_reopen ? 1 : studio_keyboard_frames();
+  const bool diag_kb_reopen =
+      keyboard_args && !strcmp(argv[1], "--test-diag-kb-reopen");
+  const bool diag_kb_test =
+      diag_kb_reopen || (keyboard_args && !strcmp(argv[1], "--test-diag-kb"));
+  const int diag_kb_limit = diag_kb_reopen ? 2 : studio_diag_kb_frames();
   const bool cp_build_args =
       argc == 4 && argv[2][0] &&
       (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact"));
@@ -426,7 +431,8 @@ int main(int argc, char **argv) {
       preview_test || diag_test || anim_test || sprite_anim_test ||
       tiles_test || fx_test || rules_test || persist_test || nocode_test ||
       recovery_mode || perf_test || layout_mode || a11y_test || shelf_test ||
-      keyboard_test || cp_test || multi_test || prefab_test || layers_test ||
+      keyboard_test || diag_kb_test || cp_test || multi_test || prefab_test ||
+      layers_test ||
       camera_test || rule_dbg_test || audio_grp_test || i18n_ui_test ||
       map_perf_test || export_game_test || tree_search_test ||
       multi_scene_test || asset_search_test || duplicate_test || reorder_test ||
@@ -444,6 +450,7 @@ int main(int argc, char **argv) {
   }
   const bool compact =
       (keyboard_test && !strcmp(argv[3], "compact")) ||
+      (diag_kb_test && !strcmp(argv[3], "compact")) ||
       (cp_build && !strcmp(argv[3], "compact")) || nocode_compact ||
       guard_compact || shelf_compact || recovery_compact || fx_save_compact ||
       anim_save_compact || sprite_anim_save_compact || rules_compact ||
@@ -501,7 +508,8 @@ int main(int argc, char **argv) {
                lock_node_reopen || ergonomy_reopen || gizmo_reopen ||
                za_reopen || delivery_reopen || delivery_parity ||
                delivery_missing || delivery_save_fail || keyboard_reopen ||
-               cp_reopen || cp_play || frame_perf_edit || frame_perf_play ||
+               diag_kb_reopen || cp_reopen || cp_play || frame_perf_edit ||
+               frame_perf_play ||
                map_world_reopen || anim_adv_reopen || audio_adv_reopen ||
                input_ui_reopen || asset_adv_reopen || logic_adv_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
@@ -845,6 +853,13 @@ int main(int argc, char **argv) {
       if (++frames == keyboard_limit)
         break;
     }
+    if (diag_kb_test && ok) {
+      ok = studio_check_diag_kb(&s, frames, argv[2], diag_kb_reopen);
+      if (!ok)
+        SDL_SetError("Tanı klavye adımı %d başarısız", frames);
+      if (++frames == diag_kb_limit)
+        break;
+    }
     if (cp_test && ok) {
       ok = studio_check_collider_prefab(&s, frames, argv[2], cp_mode,
                                         cp_play ? argv[3] : NULL);
@@ -1165,6 +1180,7 @@ int main(int argc, char **argv) {
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
       (shelf_test && frames < 5) ||
       (keyboard_test && frames < keyboard_limit) ||
+      (diag_kb_test && frames < diag_kb_limit) ||
       (cp_test && frames < cp_limit) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||
       (prefab_test && frames < (prefab_verify ? 3 : 5)) ||

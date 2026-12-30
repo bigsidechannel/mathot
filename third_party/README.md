@@ -26,6 +26,7 @@ tar -xOf SDL3-3.4.22.tar.gz SDL3-3.4.22/LICENSE.txt
 ### Lisans ve atıf
 
 [Zlib lisansı](https://github.com/libsdl-org/SDL/blob/release-3.4.22/LICENSE.txt)
+([yerel kopya: Zlib bildirimi](licenses/SDL3.txt))
 ticari kullanıma izin verir. Kaynağın kökenini doğru belirt, değiştirilmiş
 kaynakları açıkça işaretle ve kaynak dağıtımlarında lisans bildirimini
 aynen koru. Ürün belgelerinde atıf isteğe bağlıdır.

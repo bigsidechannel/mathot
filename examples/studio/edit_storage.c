@@ -334,6 +334,7 @@ bool studio_edit_init(Studio *s) {
   if (!s->edit)
     return false;
   s->lighting = studio_lighting_defaults();
+  s->edit->diag_selected = -1;
   s->selected_light = -1;
   s->atlas_slice_w = 32;
   s->atlas_slice_h = 32;

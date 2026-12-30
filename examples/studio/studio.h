@@ -832,6 +832,8 @@ typedef struct StudioEditData StudioEditData;
 struct StudioEditData {
   int project_scene_count, scene_index;
   int diag_count;
+  int diag_selected;
+  bool diag_focus;
   TileSnap *tile_hist;
   int tile_hist_count, tile_hist_cursor;
   RuleSnap *rule_hist;
@@ -2048,5 +2050,13 @@ bool studio_check_anim_adv(Studio *s, bool reopen, char **args);
 bool studio_check_audio_adv(Studio *s, bool reopen, char **args);
 /** @brief Tuş yeniden atama kalıcılığı, fare-klavye odak geçişi, dar ekran
  * UTF-8 sarma ve renksiz menü erişilebilirliği testini yürütür. */
+/** @brief İleri girdi ve oyun UI testi. */
 bool studio_check_input_ui_adv(Studio *s, bool reopen, char **args);
+/** @brief Klavyeyle Diagnostics odaklama, seçme, atlama ve düzenlemeye dönüş
+ * testinin toplam kare sayısını döndürür. */
+int studio_diag_kb_frames(void);
+/** @brief Hata konumundan düzenlemeye klavyeyle dönüş kabul testini yürütür
+ * (12.08). */
+bool studio_check_diag_kb(Studio *s, int frame, const char *project,
+                          bool reopen);
 #endif

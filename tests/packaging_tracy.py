@@ -73,10 +73,13 @@ def write_exec(path: Path, data: bytes) -> None:
 def test_windows_packager(tmp: Path) -> None:
     syn_root = tmp / "win_root"
     (syn_root / "assets" / "editor").mkdir(parents=True)
-    (syn_root / "third_party").mkdir(parents=True)
+    (syn_root / "third_party" / "licenses").mkdir(parents=True)
     (syn_root / "VERSION").write_text("1.43.0\n", encoding="utf-8")
     (syn_root / "assets" / "editor" / "icon.bin").write_bytes(b"ICON")
+    (syn_root / "assets" / "editor" / "OFL.txt").write_text("OFL\n", encoding="utf-8")
     (syn_root / "third_party" / "README.md").write_text("# Third Party\n", encoding="utf-8")
+    for lf in ("VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "Tracy.txt"):
+        (syn_root / "third_party" / "licenses" / lf).write_text(f"{lf} license\n", encoding="utf-8")
     (syn_root / "LICENSE").write_text("MIT\n", encoding="utf-8")
 
     cross = tmp / "cross"
@@ -125,11 +128,19 @@ def test_windows_packager(tmp: Path) -> None:
             "SDL3.dll",
             "VERSION.txt",
             "LICENSES/third_party.md",
+            "LICENSES/licenses/VMA.txt",
+            "LICENSES/licenses/tomlc17.txt",
+            "LICENSES/licenses/stb_image.txt",
+            "LICENSES/licenses/miniaudio.txt",
+            "LICENSES/licenses/SDL3.txt",
+            "LICENSES/licenses/OFL.txt",
             "LICENSES/LICENSE",
             "editor-data/icon.bin",
         ):
             if f"{pkg_name}/{rel}" not in names:
                 raise AssertionError(f"ZIP içinde eksik öğe: {rel}")
+        if f"{pkg_name}/LICENSES/licenses/Tracy.txt" in names:
+            raise AssertionError("Release Windows ZIP içinde Tracy.txt olmamalı.")
         bat = zf.read(f"{pkg_name}/editor.bat")
         if b"\r\r\n" in bat or b"\n" in bat.replace(b"\r\n", b""):
             raise AssertionError(f"editor.bat CRLF biçimi bozuk: {bat!r}")
@@ -228,6 +239,8 @@ def test_windows_packager(tmp: Path) -> None:
         ("empty VERSION", lambda r: (r / "VERSION").write_text("  \n", encoding="utf-8")),
         ("symlink in assets/editor", lambda r: (r / "assets" / "editor" / "link.bin").symlink_to(sdl_dll)),
         ("missing third_party README", lambda r: (r / "third_party" / "README.md").unlink()),
+        ("missing VMA license", lambda r: (r / "third_party" / "licenses" / "VMA.txt").unlink()),
+        ("symlink VMA license", lambda r: ((r / "third_party" / "licenses" / "VMA.txt").unlink(), (r / "third_party" / "licenses" / "VMA.txt").symlink_to(sdl_dll))),
         ("symlink LICENSE", lambda r: ((r / "LICENSE").unlink(), (r / "LICENSE").symlink_to(sdl_dll))),
     ):
         mroot = tmp / f"win_mut_{label.replace(' ', '_')}"
@@ -303,10 +316,17 @@ def test_linux_packager(tmp: Path) -> None:
             "VERSION.txt",
             "README.txt",
             "LICENSES/third_party.md",
+            "LICENSES/licenses/VMA.txt",
+            "LICENSES/licenses/tomlc17.txt",
+            "LICENSES/licenses/stb_image.txt",
+            "LICENSES/licenses/miniaudio.txt",
         ):
             key = f"{pkg_name}/{rel}"
             if key not in members or not members[key].isfile():
                 raise AssertionError(f"Linux arşivinde eksik/dosya değil: {rel}")
+        for forbidden in ("LICENSES/licenses/Tracy.txt", "LICENSES/licenses/SDL3.txt"):
+            if f"{pkg_name}/{forbidden}" in members:
+                raise AssertionError(f"Linux arşivinde olmaması gereken lisans: {forbidden}")
         for app in ("editor.sh", "mathot-editor", "mathot-player", "mathot-cube3d", "mathot-arcade"):
             if not (members[f"{pkg_name}/{app}"].mode & stat.S_IXUSR):
                 raise AssertionError(f"Çalıştırma izni eksik: {app}")

@@ -183,10 +183,36 @@ def build_package(args: argparse.Namespace) -> Path:
         shutil.copytree(proj_dir, stage / "project", ignore=skip_editor_state)
 
         lic_dir = stage / "LICENSES"
-        lic_dir.mkdir()
+        lic_sub = lic_dir / "licenses"
+        lic_sub.mkdir(parents=True)
         if (root / "LICENSE").exists():
             shutil.copy2(root / "LICENSE", lic_dir / "LICENSE")
         shutil.copy2(root / "third_party/README.md", lic_dir / "third_party.md")
+        src_lics = root / "third_party/licenses"
+        for lf in ("VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt"):
+            lp = src_lics / lf
+            if lp.is_symlink() or not lp.is_file() or lp.stat().st_size <= 0:
+                raise SystemExit(f"Hata: Eksik veya geçersiz lisans dosyası: {lp}")
+            shutil.copy2(lp, lic_sub / lf)
+        if args.target == "windows" and sdl_dll is not None:
+            sdl_cand = sdl_dll.parents[2] / "LICENSE.txt" if len(sdl_dll.parents) >= 3 else None
+            if (
+                sdl_cand is not None
+                and not sdl_cand.is_symlink()
+                and sdl_cand.is_file()
+                and sdl_cand.stat().st_size > 0
+            ):
+                shutil.copy2(sdl_cand, lic_sub / "SDL3.txt")
+            else:
+                sdl_fb = src_lics / "SDL3.txt"
+                if sdl_fb.is_symlink() or not sdl_fb.is_file() or sdl_fb.stat().st_size <= 0:
+                    raise SystemExit(f"Hata: Eksik veya geçersiz SDL3 lisans dosyası: {sdl_fb}")
+                shutil.copy2(sdl_fb, lic_sub / "SDL3.txt")
+        ofl_src = editor_data / "OFL.txt"
+        if ofl_src.exists() or ofl_src.is_symlink():
+            if ofl_src.is_symlink() or not ofl_src.is_file() or ofl_src.stat().st_size <= 0:
+                raise SystemExit(f"Hata: Geçersiz OFL lisans dosyası: {ofl_src}")
+            shutil.copy2(ofl_src, lic_sub / "OFL.txt")
 
         (stage / "VERSION.txt").write_text(
             f"game={args.name}\nmathot={version}\ntarget={args.target}\n",

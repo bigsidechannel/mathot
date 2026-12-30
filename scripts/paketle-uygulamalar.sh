@@ -76,6 +76,20 @@ if [[ ! -f "$ROOT/third_party/README.md" || -L "$ROOT/third_party/README.md" || 
   echo "Hata: $ROOT/third_party/README.md eksik, boş veya sembolik bağlantı." >&2
   exit 1
 fi
+lic_files=(VMA.txt tomlc17.txt stb_image.txt miniaudio.txt)
+for lf in "${lic_files[@]}"; do
+  lp="$ROOT/third_party/licenses/$lf"
+  if [[ ! -f "$lp" || -L "$lp" || ! -s "$lp" ]]; then
+    echo "Hata: $lp eksik, boş veya sembolik bağlantı." >&2
+    exit 1
+  fi
+done
+if [[ -e "$BUILD/editor-data/OFL.txt" || -L "$BUILD/editor-data/OFL.txt" ]]; then
+  if [[ ! -f "$BUILD/editor-data/OFL.txt" || -L "$BUILD/editor-data/OFL.txt" || ! -s "$BUILD/editor-data/OFL.txt" ]]; then
+    echo "Hata: $BUILD/editor-data/OFL.txt geçersiz veya sembolik bağlantı." >&2
+    exit 1
+  fi
+fi
 if [[ -e "$ROOT/LICENSE" || -L "$ROOT/LICENSE" ]]; then
   if [[ ! -f "$ROOT/LICENSE" || -L "$ROOT/LICENSE" || ! -s "$ROOT/LICENSE" ]]; then
     echo "Hata: $ROOT/LICENSE geçersiz veya sembolik bağlantı." >&2
@@ -119,8 +133,14 @@ for app in "${apps[@]}"; do
   cp -L "$BUILD/$app" "$STAGE/$PKG/"
 done
 cp -RL "$BUILD/editor-data" "$STAGE/$PKG/"
-mkdir -p "$STAGE/$PKG/LICENSES"
+mkdir -p "$STAGE/$PKG/LICENSES/licenses"
 cp "$ROOT/third_party/README.md" "$STAGE/$PKG/LICENSES/third_party.md"
+for lf in "${lic_files[@]}"; do
+  cp "$ROOT/third_party/licenses/$lf" "$STAGE/$PKG/LICENSES/licenses/$lf"
+done
+if [[ -f "$BUILD/editor-data/OFL.txt" ]]; then
+  cp "$BUILD/editor-data/OFL.txt" "$STAGE/$PKG/LICENSES/licenses/OFL.txt"
+fi
 if [[ -f "$ROOT/LICENSE" ]]; then
   cp "$ROOT/LICENSE" "$STAGE/$PKG/LICENSES/LICENSE"
 fi

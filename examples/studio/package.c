@@ -342,9 +342,52 @@ bool studio_export_game(Studio *s, const char *out_dir) {
     else if (SDL_GetPathInfo(lic_cand2, NULL))
       ok = copy_file_mode(lic_cand2, p_lic, false);
     else {
-      const char *fallback = "mathot third-party licenses: SDL3, stb, "
-                             "miniaudio, DejaVu Sans.\n";
+      const char *fallback =
+          "mathot third-party licenses: SDL3 (Zlib), Vulkan (Apache-2.0), "
+          "VMA (MIT), tomlc17 (MIT), stb_image (MIT), miniaudio (MIT-0), "
+          "Liberation Sans (SIL OFL 1.1).\n";
       ok = SDL_SaveFile(p_lic, fallback, SDL_strlen(fallback));
+    }
+    if (ok) {
+      char root_lic1[1280], root_lic2[1280], p_root_lic[1280];
+      SDL_snprintf(root_lic1, sizeof(root_lic1), "%s/LICENSES/LICENSE", base);
+      SDL_snprintf(root_lic2, sizeof(root_lic2), "%s/../LICENSE", base);
+      SDL_snprintf(p_root_lic, sizeof(p_root_lic), "%s/LICENSE", p_lic_dir);
+      if (SDL_GetPathInfo(root_lic1, &info) && info.type == SDL_PATHTYPE_FILE)
+        ok = copy_file_mode(root_lic1, p_root_lic, false);
+      else if (SDL_GetPathInfo(root_lic2, &info) &&
+               info.type == SDL_PATHTYPE_FILE)
+        ok = copy_file_mode(root_lic2, p_root_lic, false);
+    }
+    if (ok) {
+      char p_lic_sub[1280];
+      SDL_snprintf(p_lic_sub, sizeof(p_lic_sub), "%s/licenses", p_lic_dir);
+      ok = SDL_CreateDirectory(p_lic_sub);
+      static const char *const kBundledLics[] = {
+          "VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt",
+#ifdef _WIN32
+          "SDL3.txt",
+#endif
+      };
+      for (size_t li = 0; ok && li < SDL_arraysize(kBundledLics); ++li) {
+        char lc1[1280], lc2[1280], ldst[1280];
+        SDL_snprintf(lc1, sizeof(lc1), "%s/LICENSES/licenses/%s", base,
+                     kBundledLics[li]);
+        SDL_snprintf(lc2, sizeof(lc2), "%s/../third_party/licenses/%s", base,
+                     kBundledLics[li]);
+        SDL_snprintf(ldst, sizeof(ldst), "%s/%s", p_lic_sub, kBundledLics[li]);
+        if (SDL_GetPathInfo(lc1, &info) && info.type == SDL_PATHTYPE_FILE)
+          ok = copy_file_mode(lc1, ldst, false);
+        else if (SDL_GetPathInfo(lc2, &info) && info.type == SDL_PATHTYPE_FILE)
+          ok = copy_file_mode(lc2, ldst, false);
+      }
+      if (ok) {
+        char ofl_src[1280], ofl_dst[1280];
+        SDL_snprintf(ofl_src, sizeof(ofl_src), "%s/OFL.txt", data_src);
+        SDL_snprintf(ofl_dst, sizeof(ofl_dst), "%s/OFL.txt", p_lic_sub);
+        if (SDL_GetPathInfo(ofl_src, &info) && info.type == SDL_PATHTYPE_FILE)
+          ok = copy_file_mode(ofl_src, ofl_dst, false);
+      }
     }
   }
   if (ok) {

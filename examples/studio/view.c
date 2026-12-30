@@ -672,7 +672,7 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case PREVIEW_STEP:
     return "Advance one fixed step  ·  .";
   case DIAG_JUMP:
-    return "Jump to and select object";
+    return "Jump to object and edit  ·  Enter (Esc: return)";
   case DIAG_REPAIR_ALL:
     return "Auto-repair missing sprite, animation, audio, and UI references";
   case LOG_JUMP:

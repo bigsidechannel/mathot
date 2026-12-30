@@ -176,6 +176,144 @@ void editor_diagnose_scene(Studio *s) {
       push_diag(s, 0, msg);
     }
   }
+  if (s->edit->diag_count <= 0)
+    s->edit->diag_selected = -1;
+  else if (s->edit->diag_selected < 0 ||
+           s->edit->diag_selected >= s->edit->diag_count)
+    s->edit->diag_selected = 0;
+}
+
+static void diag_scroll_into_view(Studio *s, int idx) {
+  if (!s || s->edit->diag_count <= 0) {
+    if (s)
+      s->offset = 0;
+    return;
+  }
+  float sh = s->layout.statusbar.y -
+             (s->layout.viewport.y + s->layout.viewport.height);
+  if (sh < (float)STUDIO_BOTTOM_MIN_H - 1.0f)
+    sh = 172.0f;
+  const float body_h = fmaxf(32.0f, sh - 40.0f);
+  const int visible = SDL_max(1, (int)(body_h / 28.0f));
+  if (idx < s->offset)
+    s->offset = idx;
+  else if (idx >= s->offset + visible)
+    s->offset = idx - visible + 1;
+  s->offset = SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
+}
+
+static void expand_node_ancestors(Studio *s, uint64_t node_id) {
+  uint64_t cur = node_id;
+  for (size_t step = 0; step < s->app.scene.count; ++step) {
+    const MtEditorNode *n = find_node_by_id(&s->app.scene, cur);
+    if (!n || n->parent_id == 0U)
+      break;
+    const uint64_t pid = n->parent_id;
+    if (studio_tree_is_collapsed(s, pid))
+      studio_tree_toggle_collapse(s, pid);
+    cur = pid;
+  }
+}
+
+void editor_focus_diagnostics(Studio *s) {
+  if (!s)
+    return;
+  if (!s->app.playing)
+    editor_diagnose_scene(s);
+  s->show_log = true;
+  s->filter = 3;
+  s->hide_bottom = false;
+  studio_apply_layout(s);
+  s->edit->diag_focus = true;
+  if (s->edit->diag_count > 0) {
+    if (s->edit->diag_selected < 0 ||
+        s->edit->diag_selected >= s->edit->diag_count)
+      s->edit->diag_selected = 0;
+    diag_scroll_into_view(s, s->edit->diag_selected);
+    char msg[128];
+    SDL_snprintf(
+        msg, sizeof msg,
+        "Diagnostics focused (%d). Up/Down select, Enter jump & edit, "
+        "Esc return.",
+        s->edit->diag_count);
+    studio_status(s, msg);
+  } else {
+    s->edit->diag_selected = -1;
+    s->offset = 0;
+    studio_status(s, "No diagnostics found. Press Esc to return to editing.");
+  }
+}
+
+void editor_leave_diagnostics(Studio *s) {
+  if (!s)
+    return;
+  s->edit->diag_focus = false;
+  if (s->app.playing)
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+  s->reveal_tree_selection = true;
+  studio_status(s, "Returned to editing from Diagnostics.");
+}
+
+void editor_step_diag_selection(Studio *s, int direction) {
+  if (!s)
+    return;
+  if (s->edit->diag_count <= 0) {
+    s->edit->diag_selected = -1;
+    return;
+  }
+  int cur = s->edit->diag_selected;
+  if (cur < 0 || cur >= s->edit->diag_count)
+    cur = direction < 0 ? s->edit->diag_count - 1 : 0;
+  else
+    cur = (cur + (direction < 0 ? -1 : 1) + s->edit->diag_count) %
+          s->edit->diag_count;
+  s->edit->diag_selected = cur;
+  diag_scroll_into_view(s, cur);
+}
+
+bool editor_jump_to_diag(Studio *s, int index) {
+  if (!s)
+    return false;
+  s->edit->diag_focus = false;
+  if (index < 0 || index >= s->edit->diag_count) {
+    if (s->app.playing)
+      editor_command(s, MT_ECMD_TOGGLE_PLAY);
+    s->reveal_tree_selection = true;
+    studio_status(s, "Returned to editing (no diagnostic selected).");
+    return false;
+  }
+  s->edit->diag_selected = index;
+  const uint64_t target_id = s->edit->diags[index].node_id;
+  if (s->app.playing)
+    editor_command(s, MT_ECMD_TOGGLE_PLAY);
+  if (target_id == 0U) {
+    s->reveal_tree_selection = true;
+    studio_status(s, "Returned to editing from Diagnostics (scene-level issue).");
+    return false;
+  }
+  for (size_t k = 0; k < s->app.scene.count; ++k) {
+    if (s->app.scene.nodes[k].id == target_id) {
+      expand_node_ancestors(s, target_id);
+      if ((s->tree_filter[0] != '\0' || s->active_layer_filter >= 0) &&
+          !studio_node_matches_query(s, &s->app.scene.nodes[k], s->tree_filter,
+                                     s->active_layer_filter)) {
+        s->tree_filter[0] = '\0';
+        s->active_layer_filter = -1;
+      }
+      studio_sel_clear(s);
+      s->app.selected = k;
+      s->reveal_tree_selection = true;
+      s->app.camera.position = s->app.scene.nodes[k].transform.translation;
+      char note[128];
+      SDL_snprintf(note, sizeof(note), "Jumped to object from Diagnostics: %s",
+                   s->app.scene.nodes[k].name);
+      studio_status(s, note);
+      return true;
+    }
+  }
+  s->reveal_tree_selection = true;
+  studio_status(s, "Returned to editing (diagnostic target not found).");
+  return false;
 }
 
 static void reconcile_selection(Studio *s, uint64_t preferred_id);
@@ -240,6 +378,8 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     s->picking_parent = false;
     if (applied)
       reconcile_selection(s, prev_id);
+    if (s->show_log && s->filter == 3)
+      editor_diagnose_scene(s);
     if (s->has_project)
       (void)studio_autosave_write(s);
     studio_status(s,
@@ -381,12 +521,16 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     s->show_log = true;
     s->hide_bottom = false;
     s->offset = 0;
+    s->edit->diag_selected = 0;
+    s->edit->diag_focus = true;
     studio_apply_layout(s);
     char note[128];
     SDL_snprintf(note, sizeof(note),
                  "Preview has %d diagnostic warning(s). Check Diagnostics.",
                  s->edit->diag_count);
     studio_status(s, note);
+  } else if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing) {
+    s->edit->diag_focus = false;
   }
   if (cmd == MT_ECMD_ADD_NODE) {
     studio_sel_clear(s);
@@ -458,6 +602,7 @@ static bool parse_number(const char *text, float *out) {
 void editor_finish_edit(Studio *s, bool commit) {
   if (!s->editing)
     return;
+  bool updated = false;
   MtEditorNode *n = editor_selection(s);
   if (commit && n) {
     if (s->edit_field < 0) {
@@ -465,6 +610,7 @@ void editor_finish_edit(Studio *s, bool commit) {
         SDL_strlcpy(n->name, s->input, sizeof(n->name));
         editor_mark_prefab_override(s, n->id, PREFAB_OVR_NAME);
         editor_record(s);
+        updated = true;
         studio_status(s, "Object name updated.");
       } else {
         studio_status(s, "Invalid name. Previous name kept.");
@@ -486,10 +632,13 @@ void editor_finish_edit(Studio *s, bool commit) {
         else if (s->edit_field == 4)
           editor_mark_prefab_override(s, n->id, PREFAB_OVR_ROT);
         editor_record(s);
+        updated = true;
         studio_status(s, "Property updated.");
       }
     }
   }
+  if (updated && s->show_log && s->filter == 3)
+    editor_diagnose_scene(s);
   SDL_StopTextInput(s->window);
   s->editing = false;
   s->edit_field = -1;
@@ -1030,6 +1179,8 @@ void editor_rebind_selected_asset(Studio *s) {
   SDL_strlcpy(n->asset, pick->path, sizeof(n->asset));
   editor_mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
   (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  if (s->show_log && s->filter == 3)
+    editor_diagnose_scene(s);
   char msg[192];
   SDL_snprintf(msg, sizeof(msg), "Sprite rebound: %s", pick->path);
   studio_status(s, msg);
@@ -1989,6 +2140,7 @@ void editor_toggle_shell_panel(Studio *s, int which) {
   case 8:
     studio_layout_reset(s);
     s->show_log = false;
+    s->edit->diag_focus = false;
     if (editor_save_layout_cfg(s))
       studio_status(s, "Layout reset to default.");
     editor_update_cursor(s);
@@ -2011,6 +2163,7 @@ void editor_toggle_shell_panel(Studio *s, int which) {
   case 11:
     if (s->show_log && !s->hide_bottom) {
       s->show_log = false;
+      s->edit->diag_focus = false;
       if (s->filter == 3)
         s->filter = 0;
       if (editor_save_layout_cfg(s))
@@ -2018,6 +2171,7 @@ void editor_toggle_shell_panel(Studio *s, int which) {
       break;
     }
     s->hide_bottom = !s->hide_bottom;
+    s->edit->diag_focus = false;
     if (!s->hide_bottom) {
       s->show_log = false;
       if (s->filter == 3)
@@ -2049,8 +2203,11 @@ void editor_toggle_shell_log(Studio *s) {
     studio_apply_layout(s);
   } else {
     s->show_log = !s->show_log;
-    if (!s->show_log && s->filter == 3)
-      s->filter = 0;
+    if (!s->show_log) {
+      s->edit->diag_focus = false;
+      if (s->filter == 3)
+        s->filter = 0;
+    }
   }
   if (editor_save_layout_cfg(s))
     studio_status(s, s->show_log ? "Console opened." : "Console closed.");

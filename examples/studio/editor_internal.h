@@ -34,6 +34,10 @@ void editor_request_guard(Studio *s, PendingAction act, const char *path,
 
 /* commands.c */
 void editor_diagnose_scene(Studio *s);
+void editor_focus_diagnostics(Studio *s);
+void editor_leave_diagnostics(Studio *s);
+void editor_step_diag_selection(Studio *s, int direction);
+bool editor_jump_to_diag(Studio *s, int index);
 void editor_command(Studio *s, MtEditorCmd cmd);
 MtVec2 editor_world(Studio *s);
 float *editor_property(MtEditorNode *n, int i);

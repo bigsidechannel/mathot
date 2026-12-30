@@ -398,6 +398,8 @@ def package(
                 for file in header_licenses:
                     _zip_add_file(archive, file, f"licenses/LICENSES/{file.name}")
                 for file in third_party_licenses:
+                    if file.name in ("SDL3.txt", "Tracy.txt"):
+                        continue
                     _zip_add_file(archive, file, f"licenses/{file.name}")
                 for rel, data in cmake_entries:
                     _zip_add_bytes(archive, rel, data)
@@ -409,7 +411,10 @@ def package(
                 bad_entry = check_zf.testzip()
                 if bad_entry is not None:
                     raise ValueError(f"Üretilen Windows GPU arşivi bozuk: {bad_entry}")
-                missing = sorted(REQUIRED_ZIP_ENTRIES - set(check_zf.namelist()))
+                zip_names = check_zf.namelist()
+                if len(zip_names) != len(set(zip_names)):
+                    raise ValueError("Üretilen Windows GPU arşivinde yinelenen öğeler var.")
+                missing = sorted(REQUIRED_ZIP_ENTRIES - set(zip_names))
                 if missing:
                     raise ValueError(f"Üretilen arşivde eksik öğeler: {', '.join(missing)}")
 

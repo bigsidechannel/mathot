@@ -1946,6 +1946,9 @@ void panel_output_log(Studio *s) {
       return;
     }
     const int visible = SDL_max(1, (int)(body_h / 28.0f));
+    if (s->edit->diag_selected < 0 ||
+        s->edit->diag_selected >= s->edit->diag_count)
+      s->edit->diag_selected = 0;
     s->offset =
         SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
     if (s->edit->diag_count > visible) {
@@ -1959,11 +1962,26 @@ void panel_output_log(Studio *s) {
       const MtRect row_r =
           studio_ui_area(12.0f, body_y + (float)j * 28.0f, w - 24.0f, 25.0f);
       const bool hover = studio_ui_hot(s, row_r, DIAG_JUMP, idx);
-      studio_ui_rounded_framed(s, row_r, th->radius_control,
-                               hover ? th->hover : th->stop_tint, th->stop);
-      studio_ui_left_accent_bar(s, row_r, th->stop);
-      studio_ui_label(s, row_r.x + 12.0f, row_r.y + 12.0f, 0, th->text_primary,
-                      s->edit->diags[idx].message, row_r.width - 20.0f);
+      const bool kb_focused =
+          s->edit->diag_focus && idx == s->edit->diag_selected;
+      if (kb_focused) {
+        studio_ui_focus_framed(s, row_r, th->radius_control, th->focus_tint);
+        studio_ui_left_accent_bar(s, row_r, th->focus);
+        s->focus_rect = row_r;
+        s->focus_visible = true;
+        char row_txt[160];
+        SDL_snprintf(row_txt, sizeof row_txt, "> %s",
+                     s->edit->diags[idx].message);
+        studio_ui_label(s, row_r.x + 12.0f, row_r.y + 12.0f, 1,
+                        th->text_primary, row_txt, row_r.width - 20.0f);
+      } else {
+        studio_ui_rounded_framed(s, row_r, th->radius_control,
+                                 hover ? th->hover : th->stop_tint, th->stop);
+        studio_ui_left_accent_bar(s, row_r, th->stop);
+        studio_ui_label(s, row_r.x + 12.0f, row_r.y + 12.0f, 0,
+                        th->text_primary, s->edit->diags[idx].message,
+                        row_r.width - 20.0f);
+      }
     }
     return;
   }

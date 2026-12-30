@@ -1,6 +1,7 @@
 #include "editor_internal.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static bool aa_write_bytes(const char *path, const void *data, size_t size) {

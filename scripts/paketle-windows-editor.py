@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9._-]+)?$")
+BUNDLED_LICENSES = ("VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt")
 REQUIRED_ENTRIES = (
     "editor.bat",
     "mathot-editor.exe",
@@ -18,6 +19,11 @@ REQUIRED_ENTRIES = (
     "SDL3.dll",
     "VERSION.txt",
     "LICENSES/third_party.md",
+    "LICENSES/licenses/VMA.txt",
+    "LICENSES/licenses/tomlc17.txt",
+    "LICENSES/licenses/stb_image.txt",
+    "LICENSES/licenses/miniaudio.txt",
+    "LICENSES/licenses/SDL3.txt",
 )
 EDITOR_BAT = (
     "@echo off\r\n"
@@ -118,6 +124,18 @@ def package_windows_editor(
 
     third_party = root_path / "third_party" / "README.md"
     _validate_regular_nonempty_file(third_party, "third_party/README.md")
+    lic_dir = root_path / "third_party" / "licenses"
+    if lic_dir.is_symlink() or not lic_dir.exists() or not lic_dir.is_dir():
+        raise ValueError(f"third_party/licenses eksik, klasör değil veya sembolik bağlantı: {lic_dir}")
+    bundled_lic_paths = []
+    for lf in BUNDLED_LICENSES:
+        lp = lic_dir / lf
+        _validate_regular_nonempty_file(lp, f"third_party/licenses/{lf}")
+        bundled_lic_paths.append((lf, lp))
+    ofl_file = assets_dir / "OFL.txt"
+    has_ofl = ofl_file.exists() or ofl_file.is_symlink()
+    if has_ofl:
+        _validate_regular_nonempty_file(ofl_file, "assets/editor/OFL.txt")
 
     license_file = root_path / "LICENSE"
     has_license = license_file.exists() or license_file.is_symlink()
@@ -134,6 +152,12 @@ def package_windows_editor(
     validate_pe_binary(editor_exe, "mathot-editor.exe")
     validate_pe_binary(player_exe, "mathot-player.exe")
     validate_pe_binary(sdl_path, "SDL3.dll")
+    sdl_lic_cand = sdl_path.parents[2] / "LICENSE.txt" if len(sdl_path.parents) >= 3 else None
+    if sdl_lic_cand is not None and (sdl_lic_cand.exists() or sdl_lic_cand.is_symlink()) and not sdl_lic_cand.is_symlink() and sdl_lic_cand.is_file() and sdl_lic_cand.stat().st_size > 0:
+        sdl_license = sdl_lic_cand
+    else:
+        sdl_license = lic_dir / "SDL3.txt"
+        _validate_regular_nonempty_file(sdl_license, "third_party/licenses/SDL3.txt")
 
     input_paths = {editor_exe.resolve(), player_exe.resolve(), sdl_path.resolve()}
     if len(input_paths) != 3:
@@ -172,8 +196,14 @@ def package_windows_editor(
             shutil.copytree(assets_dir, stage / "editor-data")
 
             lic = stage / "LICENSES"
-            lic.mkdir()
+            lic_sub = lic / "licenses"
+            lic_sub.mkdir(parents=True)
             shutil.copy2(third_party, lic / "third_party.md")
+            for lf, lp in bundled_lic_paths:
+                shutil.copy2(lp, lic_sub / lf)
+            shutil.copy2(sdl_license, lic_sub / "SDL3.txt")
+            if has_ofl:
+                shutil.copy2(ofl_file, lic_sub / "OFL.txt")
             if has_license:
                 shutil.copy2(license_file, lic / "LICENSE")
 

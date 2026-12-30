@@ -250,11 +250,16 @@ def check_packager(root: Path, valid_proj: Path) -> None:
         members = {m.name: m for m in tf.getmembers()}
     for rel in (
         "oyna.sh", "mathot-player", "VERSION.txt", "LICENSES/third_party.md",
+        "LICENSES/licenses/VMA.txt", "LICENSES/licenses/tomlc17.txt",
+        "LICENSES/licenses/stb_image.txt", "LICENSES/licenses/miniaudio.txt",
         "editor-data/font.ttf", "project/project.mtproj", "project/scenes/main.mtscene",
         "project/scenes/level2.mtscene", "project/assets/keep.mtscene.selection",
     ):
         if f"{lin_pkg}/{rel}" not in members:
             raise AssertionError(f"Linux paketinde eksik öğe: {rel}")
+    for forbidden_lic in ("LICENSES/licenses/Tracy.txt", "LICENSES/licenses/SDL3.txt"):
+        if f"{lin_pkg}/{forbidden_lic}" in members:
+            raise AssertionError(f"Linux paketinde beklenmeyen lisans: {forbidden_lic}")
     if not (members[f"{lin_pkg}/oyna.sh"].mode & stat.S_IXUSR):
         raise AssertionError("Linux paketinde oyna.sh çalıştırılabilir değil")
     for forbidden in ("project/scenes/main.mtscene.selection", "project/scenes/main.mtscene.autosave"):
@@ -282,11 +287,16 @@ def check_packager(root: Path, valid_proj: Path) -> None:
         wnames = set(zf.namelist())
     for rel in (
         "oyna.bat", "mathot-player.exe", "SDL3.dll", "VERSION.txt", "LICENSES/third_party.md",
+        "LICENSES/licenses/VMA.txt", "LICENSES/licenses/tomlc17.txt",
+        "LICENSES/licenses/stb_image.txt", "LICENSES/licenses/miniaudio.txt",
+        "LICENSES/licenses/SDL3.txt",
         "editor-data/font.ttf", "project/project.mtproj", "project/scenes/main.mtscene",
         "project/scenes/level2.mtscene", "project/assets/keep.mtscene.selection",
     ):
         if f"{win_pkg}/{rel}" not in wnames:
             raise AssertionError(f"Windows paketinde eksik öğe: {rel}")
+    if f"{win_pkg}/LICENSES/licenses/Tracy.txt" in wnames:
+        raise AssertionError("Windows paketinde Tracy.txt olmamalı")
     for forbidden in ("project/scenes/main.mtscene.selection", "project/scenes/main.mtscene.autosave"):
         if f"{win_pkg}/{forbidden}" in wnames:
             raise AssertionError(f"Windows paketine editör durumu sızdı: {forbidden}")

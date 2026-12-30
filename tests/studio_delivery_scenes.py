@@ -23,6 +23,7 @@ PACK_APPS_SH = ROOT / "scripts/paketle-uygulamalar.sh"
 PACK_WIN_ED_PY = ROOT / "scripts/paketle-windows-editor.py"
 PACK_GAME_PY = ROOT / "scripts/oyun-paketle.py"
 THIRD_PARTY = ROOT / "third_party/README.md"
+THIRD_PARTY_LICENSES = ROOT / "third_party/licenses"
 LICENSE_FILE = ROOT / "LICENSE"
 
 PROTECTED_DIRS = (
@@ -119,6 +120,7 @@ def make_synthetic_repo(base: Path) -> Path:
         (repo / d).mkdir(parents=True, exist_ok=True)
     (repo / "VERSION").write_text("1.43.0\n", encoding="utf-8")
     shutil.copy2(THIRD_PARTY, repo / "third_party/README.md")
+    shutil.copytree(THIRD_PARTY_LICENSES, repo / "third_party/licenses", dirs_exist_ok=True)
     if LICENSE_FILE.is_file():
         shutil.copy2(LICENSE_FILE, repo / "LICENSE")
     shutil.copy2(PACK_APPS_SH, repo / "scripts/paketle-uygulamalar.sh")
@@ -849,6 +851,7 @@ def test_studyo_coklu_sahne(tmp: Path, wrapper: Path) -> None:
     (studio / "third_party").mkdir(parents=True)
     (studio / "VERSION").write_text("1.43.0\n", encoding="utf-8")
     shutil.copy2(THIRD_PARTY, studio / "third_party/README.md")
+    shutil.copytree(THIRD_PARTY_LICENSES, studio / "third_party/licenses", dirs_exist_ok=True)
     shutil.copy2(PACK_GAME_PY, studio / "scripts/oyun-paketle.py")
     studio_script = studio / "scripts/studyo-coklu-sahne.py"
     shutil.copy2(COKLU_PY, studio_script)
@@ -951,6 +954,7 @@ def test_studyo_iki_sahne(tmp: Path, wrapper: Path) -> None:
     (studio / "third_party").mkdir(parents=True)
     (studio / "VERSION").write_text("1.43.0\n", encoding="utf-8")
     shutil.copy2(THIRD_PARTY, studio / "third_party/README.md")
+    shutil.copytree(THIRD_PARTY_LICENSES, studio / "third_party/licenses", dirs_exist_ok=True)
     shutil.copy2(PACK_GAME_PY, studio / "scripts/oyun-paketle.py")
     write_fixtures(studio / "fixtures")
     j2 = base / "iki_studio.json"

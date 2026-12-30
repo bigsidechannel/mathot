@@ -239,6 +239,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/recovery_test.c examples/studio/perf_test.c
       examples/studio/layout_test.c examples/studio/a11y_test.c
       examples/studio/keyboard_test.c
+      examples/studio/diag_kb_test.c
       examples/studio/collider_prefab_test.c
       examples/studio/render2d_test.c
       examples/studio/map_world_test.c
@@ -363,6 +364,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.packager_audit COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/packager_audit.py")
       set_tests_properties(tools.packager_audit PROPERTIES TIMEOUT 30)
+      add_test(NAME tools.license_audit COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/license_audit.py")
+      set_tests_properties(tools.license_audit PROPERTIES TIMEOUT 30)
       add_test(NAME tools.merge_atlas COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/merge_atlas.py")
       set_tests_properties(tools.merge_atlas PROPERTIES TIMEOUT 30)
@@ -443,6 +447,10 @@ if(MATHOT_FILES)
         add_test(NAME editor.keyboard COMMAND Python3::Interpreter
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-klavye.py" "$<TARGET_FILE:mathot_editor_app>")
         set_tests_properties(editor.keyboard PROPERTIES LABELS studio TIMEOUT 180
+          FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+        add_test(NAME editor.diag_kb COMMAND Python3::Interpreter
+          "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-tani-klavye.py" "$<TARGET_FILE:mathot_editor_app>")
+        set_tests_properties(editor.diag_kb PROPERTIES LABELS studio TIMEOUT 180
           FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
         add_test(NAME editor.collider_prefab COMMAND Python3::Interpreter
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-carpisma-prefab.py"

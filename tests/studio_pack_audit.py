@@ -112,6 +112,7 @@ def make_synthetic_repo(base: Path, *, with_tests_fixtures: bool = True, with_ro
         (repo / d).mkdir(parents=True, exist_ok=True)
     (repo / "VERSION").write_text("1.43.0\n", encoding="utf-8")
     (repo / "third_party/README.md").write_text("Third-party notices\n", encoding="utf-8")
+    shutil.copytree(ROOT / "third_party/licenses", repo / "third_party/licenses", dirs_exist_ok=True)
     shutil.copy2(OYUN_PAKETLE_SRC, repo / "scripts/oyun-paketle.py")
     shutil.copy2(VARLIK_DENETLE_SRC, repo / "scripts/varlik-denetle.py")
     if with_tests_fixtures:

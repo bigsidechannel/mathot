@@ -83,10 +83,13 @@ void editor_activate(Studio *s, Hit h) {
         s->hide_bottom = false;
         studio_apply_layout(s);
       }
-    } else if (s->hide_bottom || s->show_log) {
-      s->hide_bottom = false;
-      s->show_log = false;
-      studio_apply_layout(s);
+    } else {
+      s->edit->diag_focus = false;
+      if (s->hide_bottom || s->show_log) {
+        s->hide_bottom = false;
+        s->show_log = false;
+        studio_apply_layout(s);
+      }
     }
     break;
   case BROWSER_PREV: {
@@ -261,27 +264,7 @@ void editor_activate(Studio *s, Hit h) {
     (void)editor_repair_missing_assets(s);
     break;
   case DIAG_JUMP:
-    if (i >= 0 && i < s->edit->diag_count) {
-      const uint64_t target_id = s->edit->diags[i].node_id;
-      if (target_id != 0U) {
-        if (a->playing)
-          editor_command(s, MT_ECMD_TOGGLE_PLAY);
-        for (size_t k = 0; k < a->scene.count; ++k) {
-          if (a->scene.nodes[k].id == target_id) {
-            studio_sel_clear(s);
-            a->selected = k;
-            s->row = (int)k;
-            a->camera.position = a->scene.nodes[k].transform.translation;
-            char note[128];
-            SDL_snprintf(note, sizeof(note),
-                         "Jumped to object from Diagnostics: %s",
-                         a->scene.nodes[k].name);
-            studio_status(s, note);
-            break;
-          }
-        }
-      }
-    }
+    (void)editor_jump_to_diag(s, i);
     break;
   case LOG_JUMP:
     if (i >= 0 && i < s->log_count && s->log_node_ids[i] != 0U) {
@@ -2611,6 +2594,7 @@ void editor_activate(Studio *s, Hit h) {
     studio_status(s, "Opened Animations in Content Drawer.");
     break;
   case BOTTOM_TAB:
+    s->edit->diag_focus = false;
     if (!s->hide_bottom && i == (int)s->show_log) {
       s->hide_bottom = true;
       s->show_log = false;
@@ -2641,6 +2625,7 @@ void editor_activate(Studio *s, Hit h) {
     }
     break;
   case CONSOLE_VIEW:
+    s->edit->diag_focus = false;
     s->show_log = true;
     if (s->filter == 3)
       s->filter = 0;
@@ -2719,6 +2704,7 @@ static void viewport_pick(Studio *s, MtVec2 pointer) {
 }
 
 void editor_press(Studio *s) {
+  s->edit->diag_focus = false;
   if (s->shell_menu != 0) {
     editor_finish_edit(s, true);
     if (s->searching_tree || s->searching_assets) {
@@ -3323,11 +3309,24 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     return true;
   }
   if (s->editing) {
-    if (code == SDLK_RETURN || code == SDLK_KP_ENTER || code == SDLK_ESCAPE)
+    if (code == SDLK_RETURN || code == SDLK_KP_ENTER || code == SDLK_ESCAPE) {
       editor_finish_edit(s, code != SDLK_ESCAPE);
-    else if (code == SDLK_DELETE)
+    } else if (code == SDLK_TAB) {
+      const int cur_f = s->edit_field;
+      const bool has_input = s->input[0] != '\0';
+      editor_finish_edit(s, has_input);
+      if (editor_selection(s)) {
+        const int next_f = (mods & SDL_KMOD_SHIFT)
+                               ? (cur_f <= -1 ? 4 : cur_f - 1)
+                               : (cur_f >= 4 ? -1 : cur_f + 1);
+        s->input[0] = '\0';
+        s->edit_field = next_f;
+        s->editing = true;
+        (void)SDL_StartTextInput(s->window);
+      }
+    } else if (code == SDLK_DELETE) {
       s->input[0] = 0;
-    else if (code == SDLK_BACKSPACE) {
+    } else if (code == SDLK_BACKSPACE) {
       size_t n = SDL_strlen(s->input);
       if (n) {
         do {
@@ -3374,6 +3373,30 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   }
   if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
     return true;
+  if (s->edit->diag_focus && s->show_log && s->filter == 3 && !s->hide_bottom) {
+    if (code == SDLK_ESCAPE) {
+      editor_leave_diagnostics(s);
+      return true;
+    }
+    if (code == SDLK_DOWN &&
+        !(mods & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT))) {
+      editor_step_diag_selection(s, 1);
+      return true;
+    }
+    if (code == SDLK_UP &&
+        !(mods & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_SHIFT))) {
+      editor_step_diag_selection(s, -1);
+      return true;
+    }
+    if (code == SDLK_TAB) {
+      editor_step_diag_selection(s, (mods & SDL_KMOD_SHIFT) ? -1 : 1);
+      return true;
+    }
+    if (code == SDLK_RETURN || code == SDLK_KP_ENTER) {
+      (void)editor_jump_to_diag(s, s->edit->diag_selected);
+      return true;
+    }
+  }
   switch (code) {
   case SDLK_ESCAPE:
     editor_request_guard(s, PENDING_QUIT, NULL, NULL);
@@ -3565,11 +3588,15 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_F3:
     if (!s->app.playing && editor_selection(s)) {
-      s->picking_parent = false;
-      s->input[0] = '\0';
-      s->edit_field = 0;
-      s->editing = true;
-      (void)SDL_StartTextInput(s->window);
+      if (mods & SDL_KMOD_SHIFT) {
+        editor_rebind_selected_asset(s);
+      } else {
+        s->picking_parent = false;
+        s->input[0] = '\0';
+        s->edit_field = 0;
+        s->editing = true;
+        (void)SDL_StartTextInput(s->window);
+      }
     }
     break;
   case SDLK_F4:
@@ -3582,7 +3609,10 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     (void)studio_quick_load_game(s);
     break;
   case SDLK_F7:
-    editor_toggle_shell_log(s);
+    if (mods & SDL_KMOD_SHIFT)
+      editor_focus_diagnostics(s);
+    else
+      editor_toggle_shell_log(s);
     break;
   case SDLK_F8:
     editor_toggle_shell_panel(s, 8);
