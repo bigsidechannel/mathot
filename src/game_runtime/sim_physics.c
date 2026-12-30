@@ -1,4 +1,5 @@
 #include "sim_internal.h"
+#include <limits.h>
 
 bool studio_collider_equal(const StudioCollider *a, const StudioCollider *b) {
   if (!a || !b)

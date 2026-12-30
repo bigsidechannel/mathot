@@ -1,4 +1,5 @@
 #include "sim_internal.h"
+#include <limits.h>
 
 static bool anim_rel_path_base_valid(const char *path, const char **out_last) {
   if (!path || !path[0])
