@@ -5,7 +5,8 @@ Usage:
   python3 tools/mathot_cli.py check <docs|quality|licenses|api|consumer|tracy|assets|sync> [args...]
   python3 tools/mathot_cli.py studio <suite> <editor-bin> [args...]
   python3 tools/mathot_cli.py studio --list
-  python3 tools/mathot_cli.py package <apps|game|windows-editor|gpu-kit|wasm> [args...]
+  python3 tools/mathot_cli.py package <apps|game|windows-editor|gpu-kit|wasm|docs-site> [args...]
+  python3 tools/mathot_cli.py new [--list | <blank|platformer|topdown> <dir> [--name <title>]]
   python3 tools/mathot_cli.py atlas [--check] [args...]
   python3 tools/mathot_cli.py colab [debug|release|asan|ubsan]
   python3 tools/mathot_cli.py task <query> [args...]
@@ -43,6 +44,7 @@ PACKAGE_MAP: dict[str, list[str]] = {
     "windows-editor": [sys.executable, str(SCRIPTS / "paketle-windows-editor.py")],
     "gpu-kit": [sys.executable, str(SCRIPTS / "gpu-paketi.py")],
     "wasm": [sys.executable, str(ROOT / "tools" / "package_wasm.py")],
+    "docs-site": [sys.executable, str(ROOT / "tools" / "build_docs_site.py")],
 }
 
 # Suites handled by scripts/studio_ui_check.py
@@ -231,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write(f"Unknown package target: {rest[0]}\n")
             return 2
         return subprocess.run([*PACKAGE_MAP[rest[0]], *rest[1:]]).returncode
+    if group == "new":
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "new_project.py"), *rest]).returncode
     if group == "atlas":
         return subprocess.run([sys.executable, str(SCRIPTS / "progress_atlas.py"), *rest]).returncode
     if group == "colab":

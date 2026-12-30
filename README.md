@@ -2,7 +2,7 @@
 
 **Mathot** is a pure-2D, C23 game engine and visual studio built on SDL3 and Vulkan 1.3, focused on taking a 2D game from an empty project to standalone Linux, Windows, macOS, and WebAssembly (Itch.io) builds.
 
-[Getting Started](docs/GETTING_STARTED.md) · [Studio Guide](apps/studio/README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Internal Docs (TR)](docs/README.md)
+[Getting Started](docs/GETTING_STARTED.md) · [First 2D Game](docs/FIRST_2D_GAME.md) · [C23 SDK & VS Code](docs/C23_SDK_VSCODE.md) · [Studio Guide](apps/studio/README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Internal Docs (TR)](docs/README.md)
 
 ## 2D Engine Progress Atlas
 

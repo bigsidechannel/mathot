@@ -1,8 +1,17 @@
 # Getting Started with Mathot 2.0
 
-Mathot 2.0 is a pure-2D C23 game engine with a visual Studio (`mathot-editor`), standalone Player (`mathot-player`), and WebAssembly (Itch.io) export support.
+Mathot 2.0 is a pure-2D C23 game engine with a visual Studio (`mathot-editor`), standalone Player (`mathot-player`), starter project generator, and WebAssembly (Itch.io) export support.
 
-## 1. Prerequisites
+> **New to Mathot?** Start with the step-by-step **[Your First 2D Game](FIRST_2D_GAME.md)** tutorial or the **[C23 SDK & VS Code Guide](C23_SDK_VSCODE.md)**.
+
+## 1. Create a Starter Project (Fastest Path)
+
+```bash
+python3 tools/mathot_cli.py new --list
+python3 tools/mathot_cli.py new platformer my-first-game --name "My First Game"
+```
+
+## 2. Prerequisites
 
 - **Core CPU build:** C23 compiler (GCC 13+, Clang 18+, or MSVC 2022), CMake 3.25+, Ninja, Python 3.9+.
 - **Studio & Vulkan build:** SDL 3.4.22 and Vulkan 1.3 SDK (`glslc`).

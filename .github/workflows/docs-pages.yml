@@ -1,0 +1,50 @@
+name: Documentation Site (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "CHANGELOG.md"
+      - "VERSION"
+      - "docs/**"
+      - "apps/studio/README.md"
+      - "include/mathot/**"
+      - "tools/build_docs_site.py"
+      - ".github/workflows/docs-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Doxygen
+        run: sudo apt-get update && sudo apt-get install -y doxygen
+      - name: Build Doxygen C23 API HTML
+        run: python3 tools/mathot_cli.py check api build-api
+      - name: Build Static Documentation Site
+        run: python3 tools/mathot_cli.py package docs-site --out dist/site --api-dir build-api/html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
