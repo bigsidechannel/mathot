@@ -2,7 +2,6 @@
 #include <math.h>
 #include <mathot/soft2d.h>
 #include <stdlib.h>
-#include <string.h>
 
 struct MtSoft2D {
   uint32_t width;
@@ -101,16 +100,16 @@ MtResult mt_soft2d_clear(MtSoft2D *fb, MtSoft2DColor color) {
   return MT_SUCCESS;
 }
 
-MtResult mt_soft2d_fill_rect(MtSoft2D *fb, float x, float y, float w, float h,
+MtResult mt_soft2d_fill_rect(MtSoft2D *fb, MtVec2 pos, MtVec2 size,
                              MtSoft2DColor color, MtSoft2DBlend blend) {
-  if (!fb || !isfinite(x) || !isfinite(y) || !isfinite(w) || !isfinite(h) ||
-      w < 0.0f || h < 0.0f) {
+  if (!fb || !isfinite(pos.x) || !isfinite(pos.y) || !isfinite(size.x) ||
+      !isfinite(size.y) || size.x < 0.0f || size.y < 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  int x0 = (int)floorf(x);
-  int y0 = (int)floorf(y);
-  int x1 = (int)ceilf(x + w);
-  int y1 = (int)ceilf(y + h);
+  int x0 = (int)floorf(pos.x);
+  int y0 = (int)floorf(pos.y);
+  int x1 = (int)ceilf(pos.x + size.x);
+  int y1 = (int)ceilf(pos.y + size.y);
   if (x0 < 0)
     x0 = 0;
   if (y0 < 0)
@@ -131,35 +130,37 @@ MtResult mt_soft2d_fill_rect(MtSoft2D *fb, float x, float y, float w, float h,
   return MT_SUCCESS;
 }
 
-MtResult mt_soft2d_stroke_rect(MtSoft2D *fb, float x, float y, float w, float h,
+MtResult mt_soft2d_stroke_rect(MtSoft2D *fb, MtVec2 pos, MtVec2 size,
                                MtSoft2DColor color) {
-  if (!fb || w < 0.0f || h < 0.0f)
+  if (!fb || size.x < 0.0f || size.y < 0.0f)
     return MT_ERROR_INVALID_ARGUMENT;
-  const MtResult r1 =
-      mt_soft2d_fill_rect(fb, x, y, w, 1.0f, color, MT_SOFT2D_BLEND_ALPHA);
-  const MtResult r2 = mt_soft2d_fill_rect(fb, x, y + h - 1.0f, w, 1.0f, color,
-                                          MT_SOFT2D_BLEND_ALPHA);
-  const MtResult r3 =
-      mt_soft2d_fill_rect(fb, x, y, 1.0f, h, color, MT_SOFT2D_BLEND_ALPHA);
-  const MtResult r4 = mt_soft2d_fill_rect(fb, x + w - 1.0f, y, 1.0f, h, color,
-                                          MT_SOFT2D_BLEND_ALPHA);
+  const MtResult r1 = mt_soft2d_fill_rect(fb, pos, (MtVec2){size.x, 1.0f},
+                                          color, MT_SOFT2D_BLEND_ALPHA);
+  const MtResult r2 =
+      mt_soft2d_fill_rect(fb, (MtVec2){pos.x, pos.y + size.y - 1.0f},
+                          (MtVec2){size.x, 1.0f}, color, MT_SOFT2D_BLEND_ALPHA);
+  const MtResult r3 = mt_soft2d_fill_rect(fb, pos, (MtVec2){1.0f, size.y},
+                                          color, MT_SOFT2D_BLEND_ALPHA);
+  const MtResult r4 =
+      mt_soft2d_fill_rect(fb, (MtVec2){pos.x + size.x - 1.0f, pos.y},
+                          (MtVec2){1.0f, size.y}, color, MT_SOFT2D_BLEND_ALPHA);
   return (r1 == MT_SUCCESS && r2 == MT_SUCCESS && r3 == MT_SUCCESS &&
           r4 == MT_SUCCESS)
              ? MT_SUCCESS
              : MT_ERROR_INVALID_ARGUMENT;
 }
 
-MtResult mt_soft2d_fill_circle(MtSoft2D *fb, float cx, float cy, float radius,
+MtResult mt_soft2d_fill_circle(MtSoft2D *fb, MtVec2 center, float radius,
                                MtSoft2DColor color, MtSoft2DBlend blend) {
-  if (!fb || !isfinite(cx) || !isfinite(cy) || !isfinite(radius) ||
+  if (!fb || !isfinite(center.x) || !isfinite(center.y) || !isfinite(radius) ||
       radius < 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const float r2 = radius * radius;
-  int x0 = (int)floorf(cx - radius);
-  int y0 = (int)floorf(cy - radius);
-  int x1 = (int)ceilf(cx + radius);
-  int y1 = (int)ceilf(cy + radius);
+  int x0 = (int)floorf(center.x - radius);
+  int y0 = (int)floorf(center.y - radius);
+  int x1 = (int)ceilf(center.x + radius);
+  int y1 = (int)ceilf(center.y + radius);
   if (x0 < 0)
     x0 = 0;
   if (y0 < 0)
@@ -169,9 +170,9 @@ MtResult mt_soft2d_fill_circle(MtSoft2D *fb, float cx, float cy, float radius,
   if (y1 > (int)fb->height)
     y1 = (int)fb->height;
   for (int py = y0; py < y1; ++py) {
-    const float dy = ((float)py + 0.5f) - cy;
+    const float dy = ((float)py + 0.5f) - center.y;
     for (int px = x0; px < x1; ++px) {
-      const float dx = ((float)px + 0.5f) - cx;
+      const float dx = ((float)px + 0.5f) - center.x;
       if (dx * dx + dy * dy <= r2) {
         put_pixel(fb, px, py, color, blend);
       }
@@ -181,16 +182,16 @@ MtResult mt_soft2d_fill_circle(MtSoft2D *fb, float cx, float cy, float radius,
   return MT_SUCCESS;
 }
 
-MtResult mt_soft2d_draw_line(MtSoft2D *fb, float x0f, float y0f, float x1f,
-                             float y1f, MtSoft2DColor color) {
-  if (!fb || !isfinite(x0f) || !isfinite(y0f) || !isfinite(x1f) ||
-      !isfinite(y1f)) {
+MtResult mt_soft2d_draw_line(MtSoft2D *fb, MtVec2 start, MtVec2 end,
+                             MtSoft2DColor color) {
+  if (!fb || !isfinite(start.x) || !isfinite(start.y) || !isfinite(end.x) ||
+      !isfinite(end.y)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  int x0 = (int)lroundf(x0f);
-  int y0 = (int)lroundf(y0f);
-  const int x1 = (int)lroundf(x1f);
-  const int y1 = (int)lroundf(y1f);
+  int x0 = (int)lroundf(start.x);
+  int y0 = (int)lroundf(start.y);
+  const int x1 = (int)lroundf(end.x);
+  const int y1 = (int)lroundf(end.y);
   const int dx = abs(x1 - x0);
   const int sx = x0 < x1 ? 1 : -1;
   const int dy = -abs(y1 - y0);
@@ -214,18 +215,15 @@ MtResult mt_soft2d_draw_line(MtSoft2D *fb, float x0f, float y0f, float x1f,
   return MT_SUCCESS;
 }
 
-MtResult mt_soft2d_blit_rgba(MtSoft2D *fb, const uint8_t *src_rgba,
-                             uint32_t src_w, uint32_t src_h, float dst_x,
-                             float dst_y, float dst_w, float dst_h,
-                             MtSoft2DColor tint, MtSoft2DBlend blend) {
-  if (!fb || !src_rgba || src_w == 0 || src_h == 0 || dst_w <= 0.0f ||
-      dst_h <= 0.0f) {
+MtResult mt_soft2d_blit_rgba(MtSoft2D *fb, MtSoft2DBlit blit) {
+  if (!fb || !blit.src_rgba || blit.src_w == 0 || blit.src_h == 0 ||
+      blit.dst_size.x <= 0.0f || blit.dst_size.y <= 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  int x0 = (int)floorf(dst_x);
-  int y0 = (int)floorf(dst_y);
-  int x1 = (int)ceilf(dst_x + dst_w);
-  int y1 = (int)ceilf(dst_y + dst_h);
+  int x0 = (int)floorf(blit.dst_pos.x);
+  int y0 = (int)floorf(blit.dst_pos.y);
+  int x1 = (int)ceilf(blit.dst_pos.x + blit.dst_size.x);
+  int y1 = (int)ceilf(blit.dst_pos.y + blit.dst_size.y);
   if (x0 < 0)
     x0 = 0;
   if (y0 < 0)
@@ -235,95 +233,93 @@ MtResult mt_soft2d_blit_rgba(MtSoft2D *fb, const uint8_t *src_rgba,
   if (y1 > (int)fb->height)
     y1 = (int)fb->height;
   for (int py = y0; py < y1; ++py) {
-    const float v = ((float)py - dst_y) / dst_h;
-    uint32_t sy = (uint32_t)(v * (float)src_h);
-    if (sy >= src_h)
-      sy = src_h - 1;
+    const float v = ((float)py - blit.dst_pos.y) / blit.dst_size.y;
+    uint32_t sy = (uint32_t)(v * (float)blit.src_h);
+    if (sy >= blit.src_h)
+      sy = blit.src_h - 1;
     for (int px = x0; px < x1; ++px) {
-      const float u = ((float)px - dst_x) / dst_w;
-      uint32_t sx = (uint32_t)(u * (float)src_w);
-      if (sx >= src_w)
-        sx = src_w - 1;
-      const uint8_t *sp = src_rgba + ((size_t)sy * src_w + sx) * 4U;
+      const float u = ((float)px - blit.dst_pos.x) / blit.dst_size.x;
+      uint32_t sx = (uint32_t)(u * (float)blit.src_w);
+      if (sx >= blit.src_w)
+        sx = blit.src_w - 1;
+      const uint8_t *sp =
+          blit.src_rgba + ((size_t)sy * blit.src_w + sx) * 4U;
       const MtSoft2DColor c = {
-          .r = (uint8_t)((sp[0] * tint.r) / 255),
-          .g = (uint8_t)((sp[1] * tint.g) / 255),
-          .b = (uint8_t)((sp[2] * tint.b) / 255),
-          .a = (uint8_t)((sp[3] * tint.a) / 255),
+          .r = (uint8_t)((sp[0] * blit.tint.r) / 255),
+          .g = (uint8_t)((sp[1] * blit.tint.g) / 255),
+          .b = (uint8_t)((sp[2] * blit.tint.b) / 255),
+          .a = (uint8_t)((sp[3] * blit.tint.a) / 255),
       };
-      put_pixel(fb, px, py, c, blend);
+      put_pixel(fb, px, py, c, blit.blend);
     }
   }
   ++fb->draw_calls;
   return MT_SUCCESS;
 }
 
-/* Compact 5x7 uppercase/digit/symbol bitmap font (5 bits per row). */
-static void glyph_rows(char ch, uint8_t rows[7]) {
+static const uint8_t *glyph_rows(char ch) {
   static const uint8_t kBlank[7] = {0, 0, 0, 0, 0, 0, 0};
-  memcpy(rows, kBlank, 7);
-  const char u = (char)toupper((unsigned char)ch);
-  switch (u) {
-  case '0': { const uint8_t g[7]={14,17,19,21,25,17,14}; memcpy(rows,g,7); break; }
-  case '1': { const uint8_t g[7]={4,12,4,4,4,4,14}; memcpy(rows,g,7); break; }
-  case '2': { const uint8_t g[7]={14,17,1,6,8,16,31}; memcpy(rows,g,7); break; }
-  case '3': { const uint8_t g[7]={30,1,1,14,1,1,30}; memcpy(rows,g,7); break; }
-  case '4': { const uint8_t g[7]={2,6,10,18,31,2,2}; memcpy(rows,g,7); break; }
-  case '5': { const uint8_t g[7]={31,16,30,1,1,17,14}; memcpy(rows,g,7); break; }
-  case '6': { const uint8_t g[7]={14,16,30,17,17,17,14}; memcpy(rows,g,7); break; }
-  case '7': { const uint8_t g[7]={31,1,2,4,8,8,8}; memcpy(rows,g,7); break; }
-  case '8': { const uint8_t g[7]={14,17,17,14,17,17,14}; memcpy(rows,g,7); break; }
-  case '9': { const uint8_t g[7]={14,17,17,15,1,2,12}; memcpy(rows,g,7); break; }
-  case 'A': { const uint8_t g[7]={14,17,17,31,17,17,17}; memcpy(rows,g,7); break; }
-  case 'B': { const uint8_t g[7]={30,17,17,30,17,17,30}; memcpy(rows,g,7); break; }
-  case 'C': { const uint8_t g[7]={14,17,16,16,16,17,14}; memcpy(rows,g,7); break; }
-  case 'D': { const uint8_t g[7]={30,17,17,17,17,17,30}; memcpy(rows,g,7); break; }
-  case 'E': { const uint8_t g[7]={31,16,16,30,16,16,31}; memcpy(rows,g,7); break; }
-  case 'F': { const uint8_t g[7]={31,16,16,30,16,16,16}; memcpy(rows,g,7); break; }
-  case 'G': { const uint8_t g[7]={14,17,16,23,17,17,14}; memcpy(rows,g,7); break; }
-  case 'H': { const uint8_t g[7]={17,17,17,31,17,17,17}; memcpy(rows,g,7); break; }
-  case 'I': { const uint8_t g[7]={14,4,4,4,4,4,14}; memcpy(rows,g,7); break; }
-  case 'J': { const uint8_t g[7]={7,2,2,2,18,18,12}; memcpy(rows,g,7); break; }
-  case 'K': { const uint8_t g[7]={17,18,20,24,20,18,17}; memcpy(rows,g,7); break; }
-  case 'L': { const uint8_t g[7]={16,16,16,16,16,16,31}; memcpy(rows,g,7); break; }
-  case 'M': { const uint8_t g[7]={17,27,21,21,17,17,17}; memcpy(rows,g,7); break; }
-  case 'N': { const uint8_t g[7]={17,25,21,19,17,17,17}; memcpy(rows,g,7); break; }
-  case 'O': { const uint8_t g[7]={14,17,17,17,17,17,14}; memcpy(rows,g,7); break; }
-  case 'P': { const uint8_t g[7]={30,17,17,30,16,16,16}; memcpy(rows,g,7); break; }
-  case 'Q': { const uint8_t g[7]={14,17,17,17,21,18,13}; memcpy(rows,g,7); break; }
-  case 'R': { const uint8_t g[7]={30,17,17,30,20,18,17}; memcpy(rows,g,7); break; }
-  case 'S': { const uint8_t g[7]={15,16,16,14,1,1,30}; memcpy(rows,g,7); break; }
-  case 'T': { const uint8_t g[7]={31,4,4,4,4,4,4}; memcpy(rows,g,7); break; }
-  case 'U': { const uint8_t g[7]={17,17,17,17,17,17,14}; memcpy(rows,g,7); break; }
-  case 'V': { const uint8_t g[7]={17,17,17,17,17,10,4}; memcpy(rows,g,7); break; }
-  case 'W': { const uint8_t g[7]={17,17,17,21,21,27,17}; memcpy(rows,g,7); break; }
-  case 'X': { const uint8_t g[7]={17,17,10,4,10,17,17}; memcpy(rows,g,7); break; }
-  case 'Y': { const uint8_t g[7]={17,17,10,4,4,4,4}; memcpy(rows,g,7); break; }
-  case 'Z': { const uint8_t g[7]={31,1,2,4,8,16,31}; memcpy(rows,g,7); break; }
-  case ':': { const uint8_t g[7]={0,4,4,0,4,4,0}; memcpy(rows,g,7); break; }
-  case '/': { const uint8_t g[7]={1,2,2,4,8,8,16}; memcpy(rows,g,7); break; }
-  case '-': { const uint8_t g[7]={0,0,0,31,0,0,0}; memcpy(rows,g,7); break; }
-  case '!': { const uint8_t g[7]={4,4,4,4,4,0,4}; memcpy(rows,g,7); break; }
-  case '.': { const uint8_t g[7]={0,0,0,0,0,0,4}; memcpy(rows,g,7); break; }
-  default: break;
-  }
+  static const uint8_t kDigits[10][7] = {
+      {14, 17, 19, 21, 25, 17, 14}, {4, 12, 4, 4, 4, 4, 14},
+      {14, 17, 1, 6, 8, 16, 31},    {30, 1, 1, 14, 1, 1, 30},
+      {2, 6, 10, 18, 31, 2, 2},     {31, 16, 30, 1, 1, 17, 14},
+      {14, 16, 30, 17, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8},
+      {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 2, 12},
+  };
+  static const uint8_t kLetters[26][7] = {
+      {14, 17, 17, 31, 17, 17, 17}, {30, 17, 17, 30, 17, 17, 30},
+      {14, 17, 16, 16, 16, 17, 14}, {30, 17, 17, 17, 17, 17, 30},
+      {31, 16, 16, 30, 16, 16, 31}, {31, 16, 16, 30, 16, 16, 16},
+      {14, 17, 16, 23, 17, 17, 14}, {17, 17, 17, 31, 17, 17, 17},
+      {14, 4, 4, 4, 4, 4, 14},      {7, 2, 2, 2, 18, 18, 12},
+      {17, 18, 20, 24, 20, 18, 17}, {16, 16, 16, 16, 16, 16, 31},
+      {17, 27, 21, 21, 17, 17, 17}, {17, 25, 21, 19, 17, 17, 17},
+      {14, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 16, 16, 16},
+      {14, 17, 17, 17, 21, 18, 13}, {30, 17, 17, 30, 20, 18, 17},
+      {15, 16, 16, 14, 1, 1, 30},   {31, 4, 4, 4, 4, 4, 4},
+      {17, 17, 17, 17, 17, 17, 14}, {17, 17, 17, 17, 17, 10, 4},
+      {17, 17, 17, 21, 21, 27, 17}, {17, 17, 10, 4, 10, 17, 17},
+      {17, 17, 10, 4, 4, 4, 4},     {31, 1, 2, 4, 8, 16, 31},
+  };
+  static const uint8_t kColon[7] = {0, 4, 4, 0, 4, 4, 0};
+  static const uint8_t kSlash[7] = {1, 2, 2, 4, 8, 8, 16};
+  static const uint8_t kDash[7] = {0, 0, 0, 31, 0, 0, 0};
+  static const uint8_t kBang[7] = {4, 4, 4, 4, 4, 0, 4};
+  static const uint8_t kDot[7] = {0, 0, 0, 0, 0, 0, 4};
+
+  const int u = toupper((unsigned char)ch);
+  if (u >= '0' && u <= '9')
+    return kDigits[u - '0'];
+  if (u >= 'A' && u <= 'Z')
+    return kLetters[u - 'A'];
+  if (u == ':')
+    return kColon;
+  if (u == '/')
+    return kSlash;
+  if (u == '-')
+    return kDash;
+  if (u == '!')
+    return kBang;
+  if (u == '.')
+    return kDot;
+  return kBlank;
 }
 
-MtResult mt_soft2d_draw_text(MtSoft2D *fb, float x, float y, int scale,
+MtResult mt_soft2d_draw_text(MtSoft2D *fb, MtVec2 pos, int scale,
                              MtSoft2DColor color, const char *text) {
   if (!fb || !text || scale <= 0)
     return MT_ERROR_INVALID_ARGUMENT;
-  float cx = x;
+  float cx = pos.x;
   for (const char *p = text; *p; ++p) {
-    uint8_t rows[7];
-    glyph_rows(*p, rows);
+    const uint8_t *rows = glyph_rows(*p);
     for (int ry = 0; ry < 7; ++ry) {
       for (int rx = 0; rx < 5; ++rx) {
         if ((rows[ry] >> (4 - rx)) & 1U) {
           for (int sy = 0; sy < scale; ++sy) {
             for (int sx = 0; sx < scale; ++sx) {
               put_pixel(fb, (int)cx + rx * scale + sx,
-                        (int)y + ry * scale + sy, color, MT_SOFT2D_BLEND_ALPHA);
+                        (int)pos.y + ry * scale + sy, color,
+                        MT_SOFT2D_BLEND_ALPHA);
             }
           }
         }

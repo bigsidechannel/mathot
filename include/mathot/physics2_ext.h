@@ -91,17 +91,18 @@ MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment,
 
 /** @brief Swept AABB continuous collision detection (CCD) hit result. */
 typedef struct {
-  bool hit;
+  bool hit;      /**< Whether a collision occurred along the sweep. */
   float toi;     /**< Time of impact in [0, 1]. */
   MtVec2 normal; /**< Impact normal pushing moving box away from target. */
 } MtSweepHit2;
 
+/** @brief Maximum vertex count for convex 2D polygons. */
 enum { MT_POLY2_MAX_VERTS = 16 };
 
 /** @brief Convex 2D polygon (3..MT_POLY2_MAX_VERTS vertices, CCW or CW). */
 typedef struct {
-  MtVec2 verts[MT_POLY2_MAX_VERTS];
-  size_t count;
+  MtVec2 verts[MT_POLY2_MAX_VERTS]; /**< Polygon vertex positions. */
+  size_t count;                     /**< Active vertex count (3..16). */
 } MtPoly2;
 
 /** @brief Swept AABB vs static AABB continuous collision test (prevents tunneling). */

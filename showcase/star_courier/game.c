@@ -545,7 +545,7 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
   for (int i = 0; i < 24; ++i) {
     const float sx = (float)((i * 97 + 41) % 940) + 10.0f;
     const float sy = (float)((i * 53 + 29) % 510) + 15.0f;
-    (void)mt_soft2d_fill_rect(fb, sx, sy, 2.0f, 2.0f,
+    (void)mt_soft2d_fill_rect(fb, (MtVec2){sx, sy}, (MtVec2){2.0f, 2.0f},
                               (MtSoft2DColor){120, 150, 210, 140},
                               MT_SOFT2D_BLEND_ALPHA);
   }
@@ -554,10 +554,10 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
   for (uint32_t r = 0; r < SC_ROWS; ++r) {
     for (uint32_t c = 0; c < SC_COLS; ++c) {
       if (g->tiles[r * SC_COLS + c] == 1U) {
-        (void)mt_soft2d_fill_rect(fb, ox + (float)c * ts, oy + (float)r * ts,
-                                  ts - 1.0f, ts - 1.0f,
-                                  (MtSoft2DColor){38, 51, 77, 255},
-                                  MT_SOFT2D_BLEND_ALPHA);
+        (void)mt_soft2d_fill_rect(
+            fb, (MtVec2){ox + (float)c * ts, oy + (float)r * ts},
+            (MtVec2){ts - 1.0f, ts - 1.0f}, (MtSoft2DColor){38, 51, 77, 255},
+            MT_SOFT2D_BLEND_ALPHA);
       }
     }
   }
@@ -566,12 +566,13 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
   const float px = ox + g->portal_pos.x * ts;
   const float py = oy + g->portal_pos.y * ts;
   if (g->portal_open) {
-    (void)mt_soft2d_fill_circle(fb, px, py, 24.0f + g->pulse_t * 6.0f,
+    (void)mt_soft2d_fill_circle(fb, (MtVec2){px, py}, 24.0f + g->pulse_t * 6.0f,
                                 (MtSoft2DColor){45, 212, 191, 90},
                                 MT_SOFT2D_BLEND_ADDITIVE);
   }
   (void)mt_soft2d_fill_rect(
-      fb, px - 0.4f * ts, py - 0.5f * ts, 0.8f * ts, 1.0f * ts,
+      fb, (MtVec2){px - 0.4f * ts, py - 0.5f * ts},
+      (MtVec2){0.8f * ts, 1.0f * ts},
       g->portal_open ? (MtSoft2DColor){45, 212, 191, 255}
                      : (MtSoft2DColor){71, 85, 105, 255},
       MT_SOFT2D_BLEND_ALPHA);
@@ -582,7 +583,7 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
       continue;
     const float cx = ox + g->cores[i].pos.x * ts;
     const float cy = oy + g->cores[i].pos.y * ts;
-    (void)mt_soft2d_fill_circle(fb, cx, cy, 11.0f,
+    (void)mt_soft2d_fill_circle(fb, (MtVec2){cx, cy}, 11.0f,
                                 (MtSoft2DColor){250, 204, 21, 255},
                                 MT_SOFT2D_BLEND_ALPHA);
   }
@@ -593,12 +594,14 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
     const float dx = ox + d->pos.x * ts;
     const float dy = oy + d->pos.y * ts;
     if (d->alerted) {
-      (void)mt_soft2d_draw_line(fb, dx, dy, ox + g->player_pos.x * ts,
-                                oy + g->player_pos.y * ts,
-                                (MtSoft2DColor){251, 113, 133, 200});
+      (void)mt_soft2d_draw_line(
+          fb, (MtVec2){dx, dy},
+          (MtVec2){ox + g->player_pos.x * ts, oy + g->player_pos.y * ts},
+          (MtSoft2DColor){251, 113, 133, 200});
     }
     (void)mt_soft2d_fill_rect(
-        fb, dx - 0.35f * ts, dy - 0.35f * ts, 0.7f * ts, 0.7f * ts,
+        fb, (MtVec2){dx - 0.35f * ts, dy - 0.35f * ts},
+        (MtVec2){0.7f * ts, 0.7f * ts},
         d->alerted ? (MtSoft2DColor){255, 60, 90, 255}
                    : (MtSoft2DColor){244, 63, 94, 255},
         MT_SOFT2D_BLEND_ALPHA);
@@ -608,9 +611,11 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
   const MtSoft2DColor pcol = g->dash_timer > 0.0f
                                  ? (MtSoft2DColor){186, 230, 253, 255}
                                  : (MtSoft2DColor){56, 189, 248, 255};
-  (void)mt_soft2d_fill_rect(fb, ox + (g->player_pos.x - 0.34f) * ts,
-                            oy + (g->player_pos.y - 0.44f) * ts, 0.68f * ts,
-                            0.88f * ts, pcol, MT_SOFT2D_BLEND_ALPHA);
+  (void)mt_soft2d_fill_rect(
+      fb,
+      (MtVec2){ox + (g->player_pos.x - 0.34f) * ts,
+               oy + (g->player_pos.y - 0.44f) * ts},
+      (MtVec2){0.68f * ts, 0.88f * ts}, pcol, MT_SOFT2D_BLEND_ALPHA);
 
   /* HUD text */
   static const char *const kSectorKeys[SC_LEVEL_COUNT] = {"sector1", "sector2",
@@ -619,26 +624,26 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
   snprintf(hud, sizeof hud, "%s  SCORE:%d  LIVES:%d  CORES:%d/%d",
            sc_game_text(g, kSectorKeys[g->level]), g->score, g->lives,
            g->cores_collected, g->core_count);
-  (void)mt_soft2d_draw_text(fb, 38.0f, 14.0f, 2,
+  (void)mt_soft2d_draw_text(fb, (MtVec2){38.0f, 14.0f}, 2,
                             (MtSoft2DColor){226, 232, 240, 255}, hud);
 
   if (g->state == SC_STATE_TITLE) {
-    (void)mt_soft2d_draw_text(fb, 280.0f, 210.0f, 4,
+    (void)mt_soft2d_draw_text(fb, (MtVec2){280.0f, 210.0f}, 4,
                               (MtSoft2DColor){56, 189, 248, 255},
                               sc_game_text(g, "title"));
-    (void)mt_soft2d_draw_text(fb, 220.0f, 270.0f, 2,
+    (void)mt_soft2d_draw_text(fb, (MtVec2){220.0f, 270.0f}, 2,
                               (MtSoft2DColor){250, 204, 21, 255},
                               sc_game_text(g, "prompt"));
   } else if (g->state == SC_STATE_PAUSED) {
-    (void)mt_soft2d_draw_text(fb, 380.0f, 250.0f, 4,
+    (void)mt_soft2d_draw_text(fb, (MtVec2){380.0f, 250.0f}, 4,
                               (MtSoft2DColor){248, 250, 252, 255},
                               sc_game_text(g, "paused"));
   } else if (g->state == SC_STATE_VICTORY) {
-    (void)mt_soft2d_draw_text(fb, 240.0f, 240.0f, 4,
+    (void)mt_soft2d_draw_text(fb, (MtVec2){240.0f, 240.0f}, 4,
                               (MtSoft2DColor){45, 212, 191, 255},
                               sc_game_text(g, "victory"));
   } else if (g->state == SC_STATE_GAME_OVER) {
-    (void)mt_soft2d_draw_text(fb, 310.0f, 240.0f, 4,
+    (void)mt_soft2d_draw_text(fb, (MtVec2){310.0f, 240.0f}, 4,
                               (MtSoft2DColor){244, 63, 94, 255},
                               sc_game_text(g, "gameover"));
   }
@@ -646,10 +651,10 @@ void sc_game_render(const ScGame *g, MtSoft2D *fb) {
   /* Fade overlay */
   if (g->fade.alpha > 0.01f) {
     const uint8_t a = (uint8_t)(g->fade.alpha * 255.0f);
-    (void)mt_soft2d_fill_rect(fb, 0.0f, 0.0f, (float)mt_soft2d_width(fb),
-                              (float)mt_soft2d_height(fb),
-                              (MtSoft2DColor){0, 0, 0, a},
-                              MT_SOFT2D_BLEND_ALPHA);
+    (void)mt_soft2d_fill_rect(
+        fb, (MtVec2){0.0f, 0.0f},
+        (MtVec2){(float)mt_soft2d_width(fb), (float)mt_soft2d_height(fb)},
+        (MtSoft2DColor){0, 0, 0, a}, MT_SOFT2D_BLEND_ALPHA);
   }
 }
 

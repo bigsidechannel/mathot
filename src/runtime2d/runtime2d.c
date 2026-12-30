@@ -18,7 +18,7 @@ MtResult mt_camera2d_init(MtCamera2D *cam, MtVec2 viewport_size) {
       viewport_size.y <= 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  memset(cam, 0, sizeof(*cam));
+  *cam = (MtCamera2D){0};
   cam->viewport_size = viewport_size;
   cam->zoom = 1.0f;
   cam->follow_speed = 8.0f;
@@ -181,7 +181,7 @@ MtResult mt_fixed_loop2d_init(MtFixedLoop2D *loop, double fixed_dt,
       fixed_dt <= 0.0 || max_frame_dt < fixed_dt) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  memset(loop, 0, sizeof(*loop));
+  *loop = (MtFixedLoop2D){0};
   loop->fixed_dt = fixed_dt;
   loop->max_frame_dt = max_frame_dt;
   return MT_SUCCESS;

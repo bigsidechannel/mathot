@@ -206,6 +206,13 @@ static bool expect(Parser *p, TokKind kind) {
   return true;
 }
 
+static void copy_ident(char dst[32], const char *src) {
+  size_t i = 0;
+  for (; i < 31 && src[i] != '\0'; ++i)
+    dst[i] = src[i];
+  dst[i] = '\0';
+}
+
 static int find_or_add_var(Parser *p, const char *name, bool create) {
   for (size_t i = 0; i < p->bc->var_count; ++i) {
     if (strcmp(p->bc->var_names[i], name) == 0)
@@ -216,8 +223,7 @@ static int find_or_add_var(Parser *p, const char *name, bool create) {
     return -1;
   }
   const size_t slot = p->bc->var_count++;
-  strncpy(p->bc->var_names[slot], name, sizeof(p->bc->var_names[slot]) - 1);
-  p->bc->var_names[slot][sizeof(p->bc->var_names[slot]) - 1] = '\0';
+  copy_ident(p->bc->var_names[slot], name);
   return (int)slot;
 }
 
@@ -250,7 +256,7 @@ static void parse_primary(Parser *p) {
   }
   if (p->cur.kind == TOK_IDENT) {
     char name[32];
-    memcpy(name, p->cur.text, sizeof(name));
+    copy_ident(name, p->cur.text);
     next_tok(p);
     if (p->cur.kind == TOK_LPAREN) {
       const int hi = find_host(p, name);
@@ -436,7 +442,7 @@ static void parse_stmt(Parser *p) {
   }
   if (p->cur.kind == TOK_IDENT) {
     char name[32];
-    memcpy(name, p->cur.text, sizeof(name));
+    copy_ident(name, p->cur.text);
     const size_t saved_pos = p->pos;
     const Token saved_tok = p->cur;
     next_tok(p);
@@ -464,7 +470,7 @@ MtResult mt_script_compile(const char *source, const MtVmHostBinding *hosts,
                            size_t host_count, MtScriptBytecode *out) {
   if (!source || !out || (host_count > 0 && !hosts))
     return MT_ERROR_INVALID_ARGUMENT;
-  memset(out, 0, sizeof(*out));
+  *out = (MtScriptBytecode){0};
   Parser p = {
       .src = source,
       .pos = 0,

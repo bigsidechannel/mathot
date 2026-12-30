@@ -12,46 +12,48 @@
  * scene fade transitions, cooldowns, and fixed-timestep loop state.
  */
 
+/** @brief Cooldown bank capacity. */
 enum { MT_COOLDOWN_MAX = 32 };
 
-/** @brief 2D runtime camera with smooth follow, world bounds, and trauma shake. */
+/** @brief 2D runtime camera with smooth follow, world bounds, and trauma shake.
+ */
 typedef struct {
-  MtVec2 position;
-  MtVec2 target;
-  MtVec2 viewport_size;
-  MtVec2 bounds_min;
-  MtVec2 bounds_max;
-  MtVec2 shake_offset;
-  float zoom;
-  float follow_speed;
-  float trauma;
-  float max_shake_px;
-  float trauma_decay;
-  float shake_time;
-  bool use_bounds;
+  MtVec2 position;      /**< Current camera center in world coordinates. */
+  MtVec2 target;        /**< Desired target position to follow. */
+  MtVec2 viewport_size; /**< Viewport width and height in pixels. */
+  MtVec2 bounds_min;    /**< Minimum world clamp corner. */
+  MtVec2 bounds_max;    /**< Maximum world clamp corner. */
+  MtVec2 shake_offset;  /**< Current trauma shake offset in pixels. */
+  float zoom;           /**< Positive zoom multiplier (default 1.0). */
+  float follow_speed;   /**< Exponential smoothing rate (0 = snap). */
+  float trauma;         /**< Shake intensity in [0, 1]. */
+  float max_shake_px;   /**< Maximum shake displacement in pixels. */
+  float trauma_decay;   /**< Trauma decay rate per second. */
+  float shake_time;     /**< Accumulated oscillation time in seconds. */
+  bool use_bounds;      /**< Whether world clamping is active. */
 } MtCamera2D;
 
 /** @brief Screen fade transition state for 2D scenes. */
 typedef struct {
-  float alpha;
-  float duration;
-  float elapsed;
-  int direction; /* -1 = fade in (1->0), +1 = fade out (0->1), 0 = idle */
+  float alpha;    /**< Current overlay opacity in [0, 1]. */
+  float duration; /**< Total transition duration in seconds. */
+  float elapsed;  /**< Elapsed time in seconds. */
+  int direction;  /**< -1 = fade in, +1 = fade out, 0 = idle. */
 } MtFade2D;
 
 /** @brief Compact cooldown timer bank for abilities, i-frames, and weapons. */
 typedef struct {
-  float remaining[MT_COOLDOWN_MAX];
-  float duration[MT_COOLDOWN_MAX];
+  float remaining[MT_COOLDOWN_MAX]; /**< Remaining seconds per slot. */
+  float duration[MT_COOLDOWN_MAX];  /**< Initial duration per slot. */
 } MtCooldownBank2D;
 
 /** @brief Fixed-timestep accumulator with frame-delta clamping and alpha. */
 typedef struct {
-  double fixed_dt;
-  double max_frame_dt;
-  double accumulator;
-  uint64_t ticks;
-  float alpha;
+  double fixed_dt;     /**< Fixed simulation step in seconds. */
+  double max_frame_dt; /**< Maximum accepted frame delta in seconds. */
+  double accumulator;  /**< Unconsumed accumulated time in seconds. */
+  uint64_t ticks;      /**< Total fixed ticks simulated. */
+  float alpha;         /**< Render interpolation factor in [0, 1). */
 } MtFixedLoop2D;
 
 /** @brief Initialize a 2D camera with safe defaults (zoom=1, no bounds). */
@@ -63,7 +65,8 @@ MtResult mt_camera2d_set_bounds(MtCamera2D *cam, MtVec2 min_pt, MtVec2 max_pt);
 /** @brief Add camera shake trauma in [0, 1]. */
 MtResult mt_camera2d_add_trauma(MtCamera2D *cam, float amount);
 
-/** @brief Advance camera follow, bounds clamping, and trauma shake by dt_sec. */
+/** @brief Advance camera follow, bounds clamping, and trauma shake by dt_sec.
+ */
 MtResult mt_camera2d_update(MtCamera2D *cam, float dt_sec);
 
 /** @brief Convert world coordinates to screen pixels. */

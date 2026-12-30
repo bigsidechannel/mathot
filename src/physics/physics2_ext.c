@@ -255,8 +255,12 @@ MtResult mt_body2_step_ccd(MtBody2 *body, uint64_t step_ns,
   return MT_SUCCESS;
 }
 
-static void poly_project(const MtPoly2 *p, MtVec2 axis, float *out_min,
-                         float *out_max) {
+typedef struct {
+  float min;
+  float max;
+} PolySpan;
+
+static PolySpan poly_project(const MtPoly2 *p, MtVec2 axis) {
   float mn = p->verts[0].x * axis.x + p->verts[0].y * axis.y;
   float mx = mn;
   for (size_t i = 1; i < p->count; ++i) {
@@ -266,8 +270,7 @@ static void poly_project(const MtPoly2 *p, MtVec2 axis, float *out_min,
     if (d > mx)
       mx = d;
   }
-  *out_min = mn;
-  *out_max = mx;
+  return (PolySpan){.min = mn, .max = mx};
 }
 
 static MtVec2 poly_centroid(const MtPoly2 *p) {
@@ -309,11 +312,10 @@ MtResult mt_collide_poly2(const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out) {
       if (len <= 1e-7F)
         continue;
       const MtVec2 axis = {-ey / len, ex / len};
-      float a_min = 0.0F, a_max = 0.0F, b_min = 0.0F, b_max = 0.0F;
-      poly_project(a, axis, &a_min, &a_max);
-      poly_project(b, axis, &b_min, &b_max);
-      const float overlap =
-          (a_max < b_max ? a_max : b_max) - (a_min > b_min ? a_min : b_min);
+      const PolySpan sa = poly_project(a, axis);
+      const PolySpan sb = poly_project(b, axis);
+      const float overlap = (sa.max < sb.max ? sa.max : sb.max) -
+                            (sa.min > sb.min ? sa.min : sb.min);
       if (overlap < -1e-5F) {
         *out = (MtHit2){0};
         return MT_SUCCESS;
