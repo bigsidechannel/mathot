@@ -35,7 +35,7 @@ RESERVED_WIN_NAMES = (
     | {f"COM{i}" for i in range(1, 10)}
     | {f"LPT{i}" for i in range(1, 10)}
 )
-LINUX_APPS = ("mathot-editor", "mathot-player", "mathot-cube3d", "mathot-arcade")
+LINUX_APPS = ("mathot-editor", "mathot-player", "mathot-arcade")
 SHOT_NAMES = (
     "delivery-editor-1360x824.png",
     "delivery-editor-960x660.png",
@@ -1128,7 +1128,7 @@ def main(argv: list[str] | None = None) -> int:
 
         incomplete = root / "eksik"
         incomplete.mkdir()
-        for name in ("mathot-editor", "mathot-cube3d", "mathot-arcade", "editor-data"):
+        for name in ("mathot-editor", "mathot-arcade", "editor-data"):
             (incomplete / name).symlink_to(build_dir / name)
         for case in ("eksik", "çalıştırılamaz"):
             if case == "çalıştırılamaz":

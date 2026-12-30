@@ -102,14 +102,6 @@ struct MtRenderer {
   MtGpuTexture *active_target;
   MtColor active_target_clear;
   MtFrame target_frame;
-  VkPipelineLayout mesh3_layout;
-  VkPipeline mesh3_pipeline;
-  VkFormat mesh3_format;
-  MtGpuBuffer mesh3_vb;
-  MtGpuBuffer mesh3_ib;
-  void *mesh3_jobs;
-  uint32_t mesh3_count;
-  uint32_t mesh3_capacity;
   char *watch_path;
   void *watch_data;
   size_t watch_bytes;
@@ -176,9 +168,6 @@ MtResult mt_vk_prepare_post(MtRenderer *r);
 void mt_vk_record_post(MtRenderer *r);
 void mt_vk_drop_post_scene(MtRenderer *r);
 void mt_vk_drop_post(MtRenderer *r);
-MtResult mt_vk_prepare_mesh3(MtRenderer *r);
-void mt_vk_record_mesh3(MtRenderer *r);
-void mt_vk_drop_mesh3(MtRenderer *r);
 MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
                       VkBufferUsageFlags usage, MtGpuBuffer *out);
 void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer);

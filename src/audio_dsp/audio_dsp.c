@@ -20,13 +20,13 @@ MtResult mt_audio_spatial_gains(const MtSpatialListener *listener,
       source->rolloff < 0.0F) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  MtVec3 right = {0};
-  if (mt_vec3_normalize(listener->right, &right) != MT_SUCCESS) {
+  MtVec2 right = {0};
+  if (mt_vec2_normalize(listener->right, &right) != MT_SUCCESS) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
 
-  const MtVec3 delta = mt_vec3_sub(source->position, listener->position);
-  const float dist_sq = mt_vec3_dot(delta, delta);
+  const MtVec2 delta = mt_vec2_sub(source->position, listener->position);
+  const float dist_sq = mt_vec2_dot(delta, delta);
   if (!isfinite(dist_sq)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
@@ -43,8 +43,8 @@ MtResult mt_audio_spatial_gains(const MtSpatialListener *listener,
 
   float pan = 0.0F;
   if (dist > 1e-6F) {
-    const MtVec3 dir = {delta.x / dist, delta.y / dist, delta.z / dist};
-    pan = mt_vec3_dot(dir, right);
+    const MtVec2 dir = {delta.x / dist, delta.y / dist};
+    pan = mt_vec2_dot(dir, right);
     if (pan < -1.0F) {
       pan = -1.0F;
     } else if (pan > 1.0F) {

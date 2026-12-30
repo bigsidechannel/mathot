@@ -2,13 +2,13 @@
 #define MATHOT_AUDIO_DSP_H
 
 #include <mathot/log.h>
-#include <mathot/math3.h>
+#include <mathot/math2.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 /** @file audio_dsp.h
- * @brief 2D/3B uzamsal ses zayıflama/panning, mikser veri yolu kazancı ve
+ * @brief 2D uzamsal ses zayıflama/panning, mikser veri yolu kazancı ve
  * tek kutuplu alçak geçiren (low-pass) DSP filtresi.
  */
 
@@ -19,15 +19,15 @@ typedef enum {
   MT_AUDIO_BUS_VOICE = 2  /**< Konuşma/diyalog kanalı. */
 } MtAudioBus;
 
-/** @brief 3B dinleyici konumu ve sağ eksen yönü. */
+/** @brief 2D dinleyici konumu ve sağ eksen yönü. */
 typedef struct {
-  MtVec3 position; /**< Dinleyici konumu. */
-  MtVec3 right;    /**< Dinleyicinin sağ yön vektörü. */
+  MtVec2 position; /**< Dinleyici konumu. */
+  MtVec2 right;    /**< Dinleyicinin sağ yön vektörü. */
 } MtSpatialListener;
 
 /** @brief Uzamsal ses kaynağı parametreleri. */
 typedef struct {
-  MtVec3 position; /**< Kaynak konumu. */
+  MtVec2 position; /**< Kaynak konumu. */
   float ref_dist;  /**< Tam ses uzaklığı (> 0). */
   float max_dist;  /**< En fazla duyulma uzaklığı (> ref_dist). */
   float rolloff;   /**< Mesafe zayıflama katsayısı (>= 0). */

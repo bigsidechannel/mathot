@@ -655,7 +655,7 @@ def write_tamper_game_packager(repo: Path) -> None:
 
 def populate_build_dir(build_dir: Path, wrapper: Path) -> None:
     build_dir.mkdir(parents=True, exist_ok=True)
-    for app in ("mathot-editor", "mathot-player", "mathot-cube3d", "mathot-arcade"):
+    for app in ("mathot-editor", "mathot-player", "mathot-arcade"):
         shutil.copy2(wrapper, build_dir / app)
         (build_dir / app).chmod(0o755)
     (build_dir / "editor-data").mkdir(parents=True, exist_ok=True)

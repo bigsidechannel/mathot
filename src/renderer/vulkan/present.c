@@ -373,7 +373,6 @@ static MtResult record(MtRenderer *r, MtBackbuffer *b, MtColor clear) {
     vkCmdDraw(r->command, 3, 1, 0, 0);
     r->stats.draw_calls++;
   }
-  mt_vk_record_mesh3(r);
   mt_vk_record_sprites(r);
   vkCmdEndRendering(r->command);
   if (post_active) {
@@ -453,9 +452,6 @@ static MtResult draw(MtRenderer *r, MtColor clear) {
   MtResult sprites = mt_vk_prepare_sprites(r);
   if (sprites != MT_SUCCESS)
     return sprites;
-  MtResult mesh3 = mt_vk_prepare_mesh3(r);
-  if (mesh3 != MT_SUCCESS)
-    return mesh3;
   if (mt_vk_post_active(r)) {
     MtResult post_scene = ensure_post_scene(r);
     if (post_scene != MT_SUCCESS)

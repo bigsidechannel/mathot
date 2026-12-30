@@ -185,7 +185,7 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
     # 1. Linux Apps
     lbuild = tmp / "lbuild"
     lbuild.mkdir()
-    for app in ("mathot-editor", "mathot-player", "mathot-cube3d", "mathot-arcade"):
+    for app in ("mathot-editor", "mathot-player", "mathot-arcade"):
         p = lbuild / app
         p.write_bytes(make_elf_bytes(app.encode("utf-8")))
         p.chmod(0o755)

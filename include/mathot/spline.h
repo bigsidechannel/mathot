@@ -3,12 +3,11 @@
 
 #include <mathot/log.h>
 #include <mathot/math2.h>
-#include <mathot/math3.h>
 #include <stdbool.h>
 #include <stdint.h>
 
 /** @file spline.h
- * @brief Kübik Bézier, 2D/3D Catmull-Rom eğrileri ve sabit hızlı yay uzunluğu
+ * @brief Kübik Bézier, 2D Catmull-Rom eğrileri ve sabit hızlı yay uzunluğu
  * parametreli 2D yol takipçisi (MtPath2).
  */
 
@@ -30,14 +29,6 @@ typedef struct {
   MtVec2 p2; /**< Segment bitişi (t = 1). */
   MtVec2 p3; /**< Sonraki komşu nokta. */
 } MtCatmullRom2;
-
-/** @brief 3D Catmull-Rom eğrisi segmenti (p1..p2 arası). */
-typedef struct {
-  MtVec3 p0; /**< Önceki komşu nokta. */
-  MtVec3 p1; /**< Segment başlangıcı (t = 0). */
-  MtVec3 p2; /**< Segment bitişi (t = 1). */
-  MtVec3 p3; /**< Sonraki komşu nokta. */
-} MtCatmullRom3;
 
 /** @brief Yeni 2D çoklu doğru yolu oluşturma girdisi. */
 typedef struct {
@@ -86,14 +77,6 @@ MtVec2 mt_bezier2_tangent(MtCubicBezier2 curve, float t);
  * @return Eğri üzerindeki 2D konum.
  */
 MtVec2 mt_catmull_rom2_eval(MtCatmullRom2 seg, float t);
-
-/**
- * @brief 3D Catmull-Rom segmentini t in [0..1] için (p1..p2 arası) hesaplar.
- * @param seg Dört 3D kontrol noktası.
- * @param t [0..1] aralığına kırpılan parametre.
- * @return Eğri üzerindeki 3D konum.
- */
-MtVec3 mt_catmull_rom3_eval(MtCatmullRom3 seg, float t);
 
 /**
  * @brief Kontrol noktalarından yay uzunluğu önbellekli 2D yol kurar.

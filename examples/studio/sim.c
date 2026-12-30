@@ -4617,7 +4617,8 @@ MtColor studio_lighting_sample_point(const Studio *s,
           const StudioSpriteMaterial mat = {
               .roughness = 0.65f, .metallic = 0.1f, .emissive = 0.0f};
           const MtColor nsh = studio_light2d_normal_shade(
-              (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, (MtVec3){0.0f, 0.12f, 0.99f},
+              (MtColor){1.0f, 1.0f, 1.0f, 1.0f},
+              (StudioNormal3){0.0f, 0.12f, 0.99f},
               point, ml.position, 1.2f, ml.radius, lc, level, &mat);
           acc.r += nsh.r;
           acc.g += nsh.g;

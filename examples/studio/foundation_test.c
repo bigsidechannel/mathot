@@ -1339,11 +1339,11 @@ static bool check_particles_and_materials(void) {
                                     .metallic = 0.4f,
                                     .roughness = 0.3f};
   const MtColor front = studio_light2d_normal_shade(
-      (MtColor){0.8f, 0.8f, 0.8f, 1.0f}, (MtVec3){1.0f, 0.0f, 0.5f},
+      (MtColor){0.8f, 0.8f, 0.8f, 1.0f}, (StudioNormal3){1.0f, 0.0f, 0.5f},
       (MtVec2){0.0f, 0.0f}, (MtVec2){2.0f, 0.0f}, 1.0f, 10.0f,
       (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, 1.2f, &mat);
   const MtColor back = studio_light2d_normal_shade(
-      (MtColor){0.8f, 0.8f, 0.8f, 1.0f}, (MtVec3){-1.0f, 0.0f, 0.1f},
+      (MtColor){0.8f, 0.8f, 0.8f, 1.0f}, (StudioNormal3){-1.0f, 0.0f, 0.1f},
       (MtVec2){0.0f, 0.0f}, (MtVec2){2.0f, 0.0f}, 1.0f, 10.0f,
       (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, 1.2f, &mat);
   ok = ok && front.r > back.r + 0.3f;

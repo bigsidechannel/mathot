@@ -217,7 +217,6 @@ void mt_renderer_destroy(MtRenderer *r) {
     vkDeviceWaitIdle(r->device);
     mt_vk_drop_effect(r);
     mt_vk_drop_post(r);
-    mt_vk_drop_mesh3(r);
     if (r->allocator) {
       mt_vk_free_textures(r);
       mt_vk_free_buffer(r, &r->readback);

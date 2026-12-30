@@ -72,15 +72,6 @@ MtVec2 mt_catmull_rom2_eval(MtCatmullRom2 seg, float t) {
   };
 }
 
-MtVec3 mt_catmull_rom3_eval(MtCatmullRom3 seg, float t) {
-  const float u = clamp01(t);
-  return (MtVec3){
-      catmull_scalar(seg.p0.x, seg.p1.x, seg.p2.x, seg.p3.x, u),
-      catmull_scalar(seg.p0.y, seg.p1.y, seg.p2.y, seg.p3.y, u),
-      catmull_scalar(seg.p0.z, seg.p1.z, seg.p2.z, seg.p3.z, u),
-  };
-}
-
 MtResult mt_path2_init(MtPath2Spec spec, MtPath2 *out) {
   if (!out || !spec.points || spec.count < 2U ||
       spec.count > MT_PATH2_MAX_POINTS) {

@@ -349,7 +349,7 @@ int studio_particles_load(StudioParticleBank *b, const char *scene_path) {
   return 1;
 }
 
-MtColor studio_light2d_normal_shade(MtColor albedo, MtVec3 normal_ts,
+MtColor studio_light2d_normal_shade(MtColor albedo, StudioNormal3 normal_ts,
                                     MtVec2 frag_pos, MtVec2 light_pos,
                                     float light_z, float radius,
                                     MtColor light_color, float intensity,
@@ -357,17 +357,18 @@ MtColor studio_light2d_normal_shade(MtColor albedo, MtVec3 normal_ts,
   const float nlen =
       sqrtf(normal_ts.x * normal_ts.x + normal_ts.y * normal_ts.y +
             normal_ts.z * normal_ts.z);
-  const MtVec3 N =
+  const StudioNormal3 N =
       nlen > 1e-6f
-          ? (MtVec3){normal_ts.x / nlen, normal_ts.y / nlen, normal_ts.z / nlen}
-          : (MtVec3){0.0f, 0.0f, 1.0f};
+          ? (StudioNormal3){normal_ts.x / nlen, normal_ts.y / nlen,
+                            normal_ts.z / nlen}
+          : (StudioNormal3){0.0f, 0.0f, 1.0f};
   const float dx = light_pos.x - frag_pos.x;
   const float dy = light_pos.y - frag_pos.y;
   const float dz = light_z > 0.01f ? light_z : 0.5f;
   const float dist = sqrtf(dx * dx + dy * dy + dz * dz);
   const float atten =
       (radius > 0.0f && dist < radius) ? (1.0f - dist / radius) : 0.0f;
-  const MtVec3 L = {dx / dist, dy / dist, dz / dist};
+  const StudioNormal3 L = {dx / dist, dy / dist, dz / dist};
   float ndl = N.x * L.x + N.y * L.y + N.z * L.z;
   if (ndl < 0.0f)
     ndl = 0.0f;

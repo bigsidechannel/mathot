@@ -22,7 +22,7 @@ int main(void) {
     return 1;
   }
 
-  /* 2D ve 3D Catmull-Rom uclari p1 ve p2'den gecmeli */
+  /* 2D Catmull-Rom uclari p1 ve p2'den gecmeli */
   const MtCatmullRom2 cr2 = {
       .p0 = {-1.0F, 0.0F},
       .p1 = {0.0F, 0.0F},
@@ -33,17 +33,6 @@ int main(void) {
   const MtVec2 c2_1 = mt_catmull_rom2_eval(cr2, 1.0F);
   if (!near_f(c2_0.x, 0.0F) || !near_f(c2_1.x, 2.0F) || !near_f(c2_1.y, 2.0F)) {
     return 2;
-  }
-
-  const MtCatmullRom3 cr3 = {
-      .p0 = {0.0F, 0.0F, -1.0F},
-      .p1 = {0.0F, 0.0F, 0.0F},
-      .p2 = {0.0F, 0.0F, 4.0F},
-      .p3 = {0.0F, 0.0F, 5.0F},
-  };
-  const MtVec3 c3_mid = mt_catmull_rom3_eval(cr3, 0.5F);
-  if (!near_f(c3_mid.z, 2.0F)) {
-    return 3;
   }
 
   /* Acik ve kapali MtPath2 yay uzunlugu orneklemesi */

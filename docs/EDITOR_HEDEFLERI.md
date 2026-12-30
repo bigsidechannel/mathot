@@ -91,9 +91,9 @@ platform taahhüdü taşımaz.
 
 | Basamak | Mevcut dayanak ve deney | İlerleme koşulu |
 |---|---|---|
-| Görünüm | [Örnek küpü](../examples/cube3d.c) döndür, kamerayı yaklaştır ve [ışın sorgusuyla](../src/physics3/README.md) öndeki nesneyi seç. | Örtüşen iki küpte görünen nesne seçilir. Dönüşüm geri alınır. 2D testleri geçer. |
-| Sahne ve içerik | [3B düğümler ve GLB incelemesi](../src/scene3/README.md) üzerinden örnek bir modelin hiyerarşisini, eksenlerini, ölçeğini ve malzeme bağlantılarını incele. | Tam model içe aktarma ve kalıcı sahne temsili için mevcut biçimi genişletme ile ayrı sürümlü belge seçeneklerini eski okuyucu ve geri dönüş maliyetiyle değerlendir. |
-| Görsel kalite | [Mevcut çizici](../src/render3/README.md) ile derinlik, yüzey, doku ve aydınlatma örneğini ölç. Ardından gölge ve malzeme düzenleme ihtiyacını ölç. | Görsel referans ve fiziksel GPU ölçümüyle darboğazı göster. Çizim altyapısı değişecekse alternatifleri karşılaştır. |
+| Görünüm (Arşiv / 2.0.0'da kaldırıldı) | Önceki 3B deneyleri (`cube3d`, `physics3`) 2.0.0 saf 2B geçişiyle kaldırıldı. | 2D testleri geçer. |
+| Sahne ve içerik (Arşiv / 2.0.0'da kaldırıldı) | Önceki 3B sahne/GLB deneyleri (`scene3`) 2.0.0 saf 2B geçişiyle kaldırıldı. | 2D sahne/varlık akışı korunur. |
+| Görsel kalite (Arşiv / 2.0.0'da kaldırıldı) | Önceki 3B çizici (`render3`) 2.0.0 saf 2B geçişiyle kaldırıldı. | 2D Vulkan çizici ölçümü korunur. |
 | Oynanabilir bölüm | Kamera, girdi, katı engel, hareket, animasyon, ses, hedef ve yeniden başlatmayı tek odada birleştir. | Editör ile bağımsız oyunda aynı girdinin konum ve olay sonuçları eşleşir. İki platformda taşınan paketi çalıştır. |
 | Ölçek | Birden fazla bölümde görünürlük, kaynak yükleme, bellek, fizik ve kare süresini ölç. | Ölçülen sınıra göre ayrıntı düzeyi, parça yükleme veya toplu çizim deneylerinden birini seç. Küçük sahneyi geriletirse geri dön. |
 

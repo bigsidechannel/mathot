@@ -1260,7 +1260,7 @@ korundu; `#138` ve `#141–#144` birikimi henüz yayımlanmadığı için
 yeni mimari veya dosya biçimi eklemeden mevcut `math3`
 (`mt_camera3_in_frustum`), `scene3`, `physics3` (`mt_raycast_aabb3`) ve
 `render3` modülleriyle küçük (1 oda, 8 düğüm) ve çok odalı büyük (4 oda,
-64 düğüm) 3B sahneleri sınayan [tests/scale3d.c](../tests/scale3d.c)
+64 düğüm) 3B sahneleri sınayan `tests/scale3d.c`
 (`core3d.scale3d`) eklendi. Görünürlük kesiti kırpması uzak odaları
 eleyerek yalnızca kameranın gördüğü 16 düğümü çizer ve kırpmasız 64
 düğümlü çizimle birebir aynı `64×64` RGBA8 çıktısını üretir; 3B ışın
@@ -1278,7 +1278,7 @@ dosya biçimleri korundu. Yalnız test eklendiği için [sürüm](SURUMLER.md)
 bölüm) kapsamında yeni mimari veya dosya biçimi eklemeden mevcut
 `math3`, `scene3`, `physics3`, `render3`, `input` (`MtInput`/`MtStep`)
 ve `audio_dsp` modüllerini tek 3B odada birleştiren
-[tests/room3d.c](../tests/room3d.c) (`core3d.room3d`) eklendi. 70 sabit
+`tests/room3d.c` (`core3d.room3d`) eklendi. 70 sabit
 karelik koşu ile aynı 70 adımı üreten 40 değişken süreli kare koşusu
 3B AABB engel çarpışması, hedef teması, 3B uzamsal ses kazancı, puanlama
 ve yeniden başlatma sonunda birebir eşleşir ve oda `64×64`
@@ -1659,7 +1659,7 @@ ve fiziksel hoparlör sınanmadı.
 
 `docs/EDITOR_HEDEFLERI.md` 3B karar sırası 3. basamağı kapsamında yeni
 mimari veya dosya biçimi eklemeden mevcut `render3` modülüyle
-[tests/render3_quality.c](../tests/render3_quality.c)
+`tests/render3_quality.c`
 (`render3.render3_quality`) eklendi. İki `128×128` hedef üzerinde
 örtüşen ön/arka küplerin çizim sırasından bağımsız olarak birebir aynı
 RGBA8 ve Z-buffer çıktısı ürettiği (`z_order_match=1`), yönlü PBR
@@ -1802,7 +1802,7 @@ kaldı.
 
 `docs/EDITOR_HEDEFLERI.md` 3B karar sırası 2. basamağı kapsamında yeni
 mimari veya dosya biçimi eklemeden mevcut `scene3` modülüyle
-[tests/scene3_glb.c](../tests/scene3_glb.c) (`core3d.scene3_glb`)
+`tests/scene3_glb.c` (`core3d.scene3_glb`)
 eklendi. Bellek içi geçerli bir glTF 2.0 `.glb` belgesi (`mt_gltf_inspect`:
 sürüm 2, JSON + 16 bayt BIN, `scenes`/`nodes`/`meshes`/`materials`)
 ayrıştırılır, bozuk başlık ve kesik veri reddedilir; ebeveyn-çocuk 3B
@@ -2052,7 +2052,7 @@ sonraki küçük sürüme biriktirildi, sürüm `1.36.0` kaldı.
 ## 3B ışınla seçme ve taşıma deneyi · [#102](https://github.com/bigsidechannel/mathot/issues/102)
 
 Yeni mimari veya dosya biçimi eklemeden mevcut `math3`, `scene3` ve
-`physics3` modülleriyle [tests/pick3d.c](../tests/pick3d.c) (`core3d.pick3d`)
+`physics3` modülleriyle `tests/pick3d.c` (`core3d.pick3d`)
 eklendi. Örtüşen iki küpte (`ArkaKup` `z=-3`, `OnKup` `z=0`) ışın
 sorgusu (`mt_raycast_aabb3`) ekleme sırasından bağımsız olarak öndeki
 küpü (`distance=4.5`) seçer; öndeki küp kenara taşındığında arka küpü

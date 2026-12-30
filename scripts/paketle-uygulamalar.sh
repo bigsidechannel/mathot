@@ -43,7 +43,7 @@ if [[ ! -d "$BUILD" ]]; then
   exit 1
 fi
 
-apps=(mathot-editor mathot-player mathot-cube3d mathot-arcade)
+apps=(mathot-editor mathot-player mathot-arcade)
 for app in "${apps[@]}"; do
   if [[ ! -f "$BUILD/$app" || ! -x "$BUILD/$app" || ! -s "$BUILD/$app" ]]; then
     echo "Hata: $BUILD/$app eksik veya çalıştırılamıyor." >&2
@@ -143,7 +143,6 @@ mathot ${VER} Son Kullanici Uygulamalari (Linux x86_64)
   editor-data klasörünü koruyun.
   https://github.com/bigsidechannel/mathot/blob/v${VER}/examples/studio/README.md
 - ./mathot-player --project "/tam/yol/İlk Proje" ile proje klasörünü açın.
-- ./mathot-cube3d  : 3B PBR Kup Demosu (SDL3 + Vulkan 1.3)
 - ./mathot-arcade  : Star Hopper 2D Ornek Oyun (SDL3 + Vulkan 1.3)
 EOF
 

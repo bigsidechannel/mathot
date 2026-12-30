@@ -552,7 +552,13 @@ uint64_t studio_particles_hash(const StudioParticleBank *b, uint64_t seed);
 bool studio_particles_write_fp(const StudioParticleBank *b, FILE *fp);
 bool studio_particles_save(const StudioParticleBank *b, const char *scene_path);
 int studio_particles_load(StudioParticleBank *b, const char *scene_path);
-MtColor studio_light2d_normal_shade(MtColor albedo, MtVec3 normal_ts,
+typedef struct {
+  float x;
+  float y;
+  float z;
+} StudioNormal3;
+
+MtColor studio_light2d_normal_shade(MtColor albedo, StudioNormal3 normal_ts,
                                     MtVec2 frag_pos, MtVec2 light_pos,
                                     float light_z, float radius,
                                     MtColor light_color, float intensity,

@@ -38,7 +38,7 @@ aç. Fedora x86-64 üzerinde SDL3 3.4.22 ve Vulkan 1.3 ile sınandı.
 
 ## Kaynak ağacından üretilen Linux paketi
 
-Linux Apps derlemesinde mathot-editor, mathot-player, mathot-cube3d
+Linux Apps derlemesinde mathot-editor, mathot-player ve mathot-arcade
 ve mathot-arcade çalıştırılabilir olmalı. Paket dizininde
 `./mathot-player --project "/tam/yol/İlk Proje"` ile kayıtlı projeyi aç.
 `python3 scripts/studyo-teslim.py build-gpu` eksik oynatıcıyı ve

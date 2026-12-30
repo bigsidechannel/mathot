@@ -368,8 +368,8 @@ static float test_moving_spatial_stereo_pcm(MtResources *res) {
 
   /* Hareketli uzamsal kaynak taramasi (sol -> merkez -> sag -> menzil disi). */
   const MtSpatialListener listener = {
-      .position = {0.0f, 0.0f, 0.0f},
-      .right = {1.0f, 0.0f, 0.0f},
+      .position = {0.0f, 0.0f},
+      .right = {1.0f, 0.0f},
   };
   static const float kXs[8] = {-8.0f, -4.0f, -2.0f, 0.0f,
                                2.0f,  4.0f,  8.0f,  25.0f};
@@ -378,7 +378,7 @@ static float test_moving_spatial_stereo_pcm(MtResources *res) {
   float peak_bal = 0.0f;
   for (size_t i = 0; i < 8U; ++i) {
     const MtSpatialSource src = {
-        .position = {kXs[i], 2.0f, 0.0f},
+        .position = {kXs[i], 2.0f},
         .ref_dist = 2.0f,
         .max_dist = 20.0f,
         .rolloff = 1.0f,

@@ -7,11 +7,11 @@ static int near_f(float a, float b) { return fabsf(a - b) < 1e-3F; }
 
 static int test_audio_dsp(void) {
   const MtSpatialListener listener = {
-      .position = {0.0F, 0.0F, 0.0F},
-      .right = {1.0F, 0.0F, 0.0F},
+      .position = {0.0F, 0.0F},
+      .right = {1.0F, 0.0F},
   };
   const MtSpatialSource right_src = {
-      .position = {4.0F, 0.0F, 0.0F},
+      .position = {4.0F, 0.0F},
       .ref_dist = 2.0F,
       .max_dist = 20.0F,
       .rolloff = 1.0F,
@@ -109,7 +109,7 @@ static int test_audio_dsp(void) {
   MtStereoGains pos4 = {0};
   for (size_t i = 0; i < 8U; ++i) {
     const MtSpatialSource mv = {
-        .position = {kXs[i], 2.0F, 0.0F},
+        .position = {kXs[i], 2.0F},
         .ref_dist = 2.0F,
         .max_dist = 20.0F,
         .rolloff = 1.0F,

@@ -42,17 +42,13 @@
 | 2D raycast, OBB ve A* yol bulma nasıl çalışır? | [ai_physics2 modülü](../src/ai_physics2/README.md) |
 | Baytkod betik VM ve hot-reload nasıl çalışır? | [script modülü](../src/script/README.md) |
 | Deterministik tekrar oynatma ve ağ benzetimi nasıl çalışır? | [net modülü](../src/net/README.md) |
-| 3B vektör, dörtlü, 4x4 matris ve kamera nasıl çalışır? | [math3 modülü](../src/math3/README.md) |
-| 3B AABB/küre çarpışmaları ve ışın izleme nasıl çalışır? | [physics3 modülü](../src/physics3/README.md) |
-| 3B sahne hiyerarşisi, PBR ve glTF incelemesi nasıl çalışır? | [scene3 modülü](../src/scene3/README.md) |
-| 3B üçgen ağı, Z-buffer ve PBR çizimi nasıl çalışır? | [render3 modülü](../src/render3/README.md) |
 | Uzamsal ses panning, mikser ve DSP filtresi nasıl çalışır? | [audio_dsp modülü](../src/audio_dsp/README.md) |
 | Çalışma zamanı çoklu dil (i18n) nasıl çalışır? | [i18n modülü](../src/i18n/README.md) |
 | Erişilebilirlik profili ve renk körlüğü dönüşümü nasıl çalışır? | [accessibility modülü](../src/accessibility/README.md) |
 | Easing/tween animasyonu ve 2D kamera takibi/sarsıntı nasıl çalışır? | [tween modülü](../src/tween/README.md) |
 | Deterministik 2D gürültü ve prosedürel RGBA8 dokular nasıl üretilir? | [noise modülü](../src/noise/README.md) |
 | Broad-phase 2D uzamsal hash ızgarası nasıl çalışır? | [spatial modülü](../src/spatial/README.md) |
-| 2D/3D spline eğrileri ve sabit hızlı 2D yol takipçisi nasıl çalışır? | [spline modülü](../src/spline/README.md) |
+| 2D spline eğrileri ve sabit hızlı 2D yol takipçisi nasıl çalışır? | [spline modülü](../src/spline/README.md) |
 | Sabit kapasiteli olay veri yolu ve sonlu durum makinesi nasıl çalışır? | [events modülü](../src/events/README.md) |
 | Deterministik PCG32 rastgele sayı, ağırlıklı seçim ve karıştırma nasıl çalışır? | [rng modülü](../src/rng/README.md) |
 | Bekleyen işleri kaybetmeden nasıl kapatırım? | [İş kuyruğu](../src/jobs/README.md) |

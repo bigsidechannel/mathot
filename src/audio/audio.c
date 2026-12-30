@@ -223,16 +223,16 @@ MtResult mt_audio_set_spatial(MtAudio *audio, MtVoice handle,
   MtResult res = mt_audio_spatial_gains(listener, source, &gains);
   if (res != MT_SUCCESS)
     return res;
-  MtVec3 right = {0};
-  res = mt_vec3_normalize(listener->right, &right);
+  MtVec2 right = {0};
+  res = mt_vec2_normalize(listener->right, &right);
   if (res != MT_SUCCESS)
     return res;
-  const MtVec3 delta = mt_vec3_sub(source->position, listener->position);
-  const float dist = sqrtf(mt_vec3_dot(delta, delta));
+  const MtVec2 delta = mt_vec2_sub(source->position, listener->position);
+  const float dist = sqrtf(mt_vec2_dot(delta, delta));
   float pan = 0.0f;
   if (dist > 1e-6f) {
-    const MtVec3 dir = {delta.x / dist, delta.y / dist, delta.z / dist};
-    pan = mt_vec3_dot(dir, right);
+    const MtVec2 dir = {delta.x / dist, delta.y / dist};
+    pan = mt_vec2_dot(dir, right);
     if (pan < -1.0f)
       pan = -1.0f;
     else if (pan > 1.0f)

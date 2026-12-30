@@ -289,7 +289,7 @@ def test_windows_packager(tmp: Path) -> None:
 def test_linux_packager(tmp: Path) -> None:
     real_build = tmp / "linux_build"
     real_build.mkdir()
-    for app in ("mathot-editor", "mathot-player", "mathot-cube3d", "mathot-arcade"):
+    for app in ("mathot-editor", "mathot-player", "mathot-arcade"):
         write_exec(real_build / app, make_elf_bytes(app.encode("utf-8")))
     (real_build / "editor-data").mkdir()
     (real_build / "editor-data" / "font.bin").write_bytes(b"FONT")
@@ -310,7 +310,6 @@ def test_linux_packager(tmp: Path) -> None:
             "editor.sh",
             "mathot-editor",
             "mathot-player",
-            "mathot-cube3d",
             "mathot-arcade",
             "editor-data/font.bin",
             "VERSION.txt",
@@ -327,7 +326,7 @@ def test_linux_packager(tmp: Path) -> None:
         for forbidden in ("LICENSES/licenses/Tracy.txt", "LICENSES/licenses/SDL3.txt"):
             if f"{pkg_name}/{forbidden}" in members:
                 raise AssertionError(f"Linux arşivinde olmaması gereken lisans: {forbidden}")
-        for app in ("editor.sh", "mathot-editor", "mathot-player", "mathot-cube3d", "mathot-arcade"):
+        for app in ("editor.sh", "mathot-editor", "mathot-player", "mathot-arcade"):
             if not (members[f"{pkg_name}/{app}"].mode & stat.S_IXUSR):
                 raise AssertionError(f"Çalıştırma izni eksik: {app}")
         if (REPO / "LICENSE").exists() and f"{pkg_name}/LICENSES/LICENSE" not in members:
@@ -336,7 +335,7 @@ def test_linux_packager(tmp: Path) -> None:
     # Sembolik bağlantılı derleme girdileri (studyo-teslim.py uyumluluğu): gerçek dosya olarak paketlenmeli
     sym_build = tmp / "linux_sym_build"
     sym_build.mkdir()
-    for app in ("mathot-editor", "mathot-cube3d", "mathot-arcade"):
+    for app in ("mathot-editor", "mathot-arcade"):
         (sym_build / app).symlink_to(real_build / app)
     write_exec(sym_build / "mathot-player", make_elf_bytes(b"player"))
     (sym_build / "editor-data").symlink_to(real_build / "editor-data")
@@ -365,7 +364,7 @@ def test_linux_packager(tmp: Path) -> None:
     # Eksik ve çalıştırılamaz mathot-player (studyo-teslim.py stderr sözleşmesi)
     inc = tmp / "linux_incomplete"
     inc.mkdir()
-    for name in ("mathot-editor", "mathot-cube3d", "mathot-arcade", "editor-data"):
+    for name in ("mathot-editor", "mathot-arcade", "editor-data"):
         (inc / name).symlink_to(real_build / name)
     run_expect_fail(
         ["bash", str(LINUX_PACK), str(inc), str(dist)],

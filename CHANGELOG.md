@@ -2,6 +2,13 @@
 
 ## Yayımlanmamış
 
+## 2.0.0 — 2026-12-30
+
+- **Saf 2D kırıcı sürüm (`2.0.0`):** `math3`, `physics3`, `scene3`, `render3`,
+  `gltf_mesh`, 3B Vulkan ağ yolu (`mesh3.c`, `shaders/mesh3d.*`), `cube3d`
+  örneği ve 3B testleri kaldırıldı. `audio_dsp` (`MtSpatialListener`,
+  `MtSpatialSource`) ve `spline` (`MtCatmullRom2`) yalnızca 2D vektörlerle
+  (`MtVec2`) sadeleştirildi.
 - **D8.34** · [Tanı listesinden](examples/studio/README.md) `Shift+F7`
   ve `Enter` ile sorunlu nesneye, `F2` ve `F3` ile ad ve dönüşüm
   alanlarına gidilebilir. `Shift+F3` bozuk görsel bağlantısını onarır.
