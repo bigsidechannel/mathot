@@ -80,7 +80,7 @@ def make_zip(path: Path, entries: dict[str, bytes]) -> Path:
 def test_repo_audit(tmp: Path) -> None:
     res = run_ok([sys.executable, str(AUDIT), "--repo", "--json"], "repo audit")
     data = json.loads(res.stdout)
-    if not data["ok"] or data["notices"] < 7:
+    if not data["ok"] or data["notices"] < 6:
         raise AssertionError(f"Beklenmeyen repo denetim raporu: {data}")
 
     # Bozuk depo kopyası: yetim lisans, eksik bağlantı ve eski DejaVu Sans
@@ -136,7 +136,7 @@ def test_sdk_packages(tmp: Path, lics: dict[str, bytes]) -> None:
         ("core", "", b"libcore", []),
         ("files", "MATHOT_HAS_FILES", b"libfiles", ["tomlc17.txt", "stb_image.txt"]),
         ("audio", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO", b"libaudio", ["tomlc17.txt", "stb_image.txt", "miniaudio.txt"]),
-        ("gfx", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO;MATHOT_HAS_GRAPHICS", b"libgfx", ["tomlc17.txt", "stb_image.txt", "miniaudio.txt", "VMA.txt"]),
+        ("gfx", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO;MATHOT_HAS_GRAPHICS", b"libgfx", ["tomlc17.txt", "stb_image.txt", "miniaudio.txt"]),
         ("tracy", "MATHOT_HAS_FILES;MATHOT_HAS_DEBUG", b"a" * 65533 + b"___tracy_emit", ["tomlc17.txt", "stb_image.txt", "Tracy.txt"]),
     ]
     for name, defs, lib_data, expected in configs:
@@ -169,7 +169,7 @@ def test_sdk_packages(tmp: Path, lics: dict[str, bytes]) -> None:
         ("bad link", lambda e: e.__setitem__(f"{pref}/share/mathot/third_party.md",
                                               readme.replace(b"licenses/", b"unrelated/"))),
         ("unmentioned Tracy", lambda e: e.__setitem__(f"{pref}/lib/libmathot.a", b"TracyClient")),
-        ("extra VMA", lambda e: e.__setitem__(f"{pref}/share/mathot/licenses/VMA.txt", lics["VMA.txt"])),
+        ("extra SDL3", lambda e: e.__setitem__(f"{pref}/share/mathot/licenses/SDL3.txt", lics["SDL3.txt"])),
         ("extra Tracy", lambda e: e.__setitem__(f"{pref}/share/mathot/licenses/Tracy.txt", lics["Tracy.txt"])),
         ("missing miniaudio", lambda e: e.pop(f"{pref}/share/mathot/licenses/miniaudio.txt")),
         ("tampered license", lambda e: e.__setitem__(f"{pref}/share/mathot/licenses/tomlc17.txt", b"tampered")),
@@ -256,7 +256,7 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
     (inner / "LICENSES/licenses/SDL3.txt").write_bytes(lics["SDL3.txt"])
     run_fail([sys.executable, str(AUDIT), "--package", str(inner)], "stale license index")
     (inner / "LICENSES/third_party.md").write_bytes(make_index([
-        "VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "OFL.txt"]))
+        "tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "OFL.txt"]))
     run_ok([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "game dir with SDL3")
     (inner / "LICENSES/licenses/link.txt").symlink_to(sdl_dll)
     run_fail([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "symlink inside package dir")
@@ -266,7 +266,6 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
         "CTestTestfile.cmake": b"add_test(a ./a.exe)\n",
         "gpu-test.cmd": b"@echo off\n",
         "SDL3.dll": make_pe_bytes(b"sdl"),
-        "licenses/VMA.txt": lics["VMA.txt"],
         "licenses/tomlc17.txt": lics["tomlc17.txt"],
         "licenses/stb_image.txt": lics["stb_image.txt"],
         "licenses/miniaudio.txt": lics["miniaudio.txt"],
@@ -330,7 +329,7 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
     for ext, pack in (("zip", make_zip), ("tgz", make_tar)):
         shadow = pack(tmp / f"shadow.{ext}", {"doc": b"bad", **gpu_entries})
         run_fail([*gpu_cmd, str(shadow)], f"{ext} parent is file")
-        oversized = pack(tmp / f"large.{ext}", {**gpu_entries, "licenses/VMA.txt": b"x" * (1024**2 + 1)})
+        oversized = pack(tmp / f"large.{ext}", {**gpu_entries, "licenses/tomlc17.txt": b"x" * (1024**2 + 1)})
         run_fail([*gpu_cmd, str(oversized)], f"{ext} oversize")
         broken = pack(tmp / f"broken.{ext}", gpu_entries)
         broken.write_bytes(broken.read_bytes()[:-5])

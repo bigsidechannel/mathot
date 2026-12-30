@@ -17,10 +17,10 @@ TASKS = {
     "editor": ("sahne undo seçim prefab düzenle", "apps/studio/workspace.c", "tests/editor_scene.c"),
     "implement": ("uygula işçi geliştir", "AGENTS.md", "docs/KABUL_KRITERLERI.md"),
     "memory": ("bellek sızıntı tahsis asan", "src/editor/tools.c", "tests/editor_tools.c"),
-    "performance": ("performans kare hız ölçek gecikme", "apps/studio/frame_metrics.c", "tests/editor_scale.c"),
+    "performance": ("performans kare hız ölçek gecikme", "src/game_runtime/frame_metrics.c", "tests/editor_scale.c"),
     "review": ("incele risk denetle", "docs/KABUL_KRITERLERI.md", "scripts/kalite-kontrol.py"),
     "testing": ("test regresyon sanitizer", "CMakeLists.txt", "docs/KABUL_KRITERLERI.md"),
-    "ui-design": ("arayüz panel ikon tema tasarım", "apps/studio/theme.c", "scripts/studyo-zorder-hizala.py"),
+    "ui-design": ("arayüz panel ikon tema tasarım", "src/game_runtime/theme.c", "scripts/studyo-zorder-hizala.py"),
     "verify": ("kabul teslim doğrula", "docs/KABUL_KRITERLERI.md", "scripts/kalite-kontrol.py"),
     "vulkan": ("vulkan gpu wayland sunum", "src/renderer/vulkan/present.c", "examples/clear.c"),
 }
@@ -220,7 +220,7 @@ def edges(root=ROOT):
                 for op, header in re.findall(r'^\s*#\s*include\s*([<"])([^>"]+)', body, re.M):
                     if any(ch in header for ch in ("\x00", "\r", "\n", "\\")):
                         continue
-                    dirs = [root_resolved / "include"]
+                    dirs = [root_resolved / "include", root_resolved / "src/editor/include"]
                     if op == '"':
                         dirs.insert(0, fp.parent)
                     for base in dirs:

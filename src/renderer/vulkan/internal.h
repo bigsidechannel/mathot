@@ -5,7 +5,13 @@
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
 #include <stdlib.h>
-#include <vk_mem_alloc.h>
+
+typedef struct {
+  VkDeviceMemory memory;
+  VkDeviceSize size;
+  void *mapped;
+  bool host_coherent;
+} MtVkAlloc;
 
 typedef struct {
   VkImage image;
@@ -25,7 +31,7 @@ typedef struct MtGpuTexture {
   unsigned references;
   VkImage image;
   VkImageView view;
-  VmaAllocation allocation;
+  MtVkAlloc allocation;
   VkExtent2D size;
   VkDescriptorSet descriptor;
   MtDescriptorChunk *descriptor_chunk;
@@ -55,7 +61,7 @@ typedef struct {
 
 typedef struct {
   VkBuffer buffer;
-  VmaAllocation allocation;
+  MtVkAlloc allocation;
   VkDeviceSize size;
   void *mapped;
 } MtGpuBuffer;
@@ -91,6 +97,7 @@ struct MtRenderer {
   VkPipelineLayout effect_layout;
   VkPipeline effect;
   MtPostProcess2 post_config;
+  MtLighting2D lighting2d;
   VkPipelineLayout post_layout;
   VkPipeline post_pipeline;
   VkFormat post_format;
@@ -105,7 +112,8 @@ struct MtRenderer {
   char *watch_path;
   void *watch_data;
   size_t watch_bytes;
-  VmaAllocator allocator;
+  VkPhysicalDeviceMemoryProperties mem_props;
+  bool allocator_ready;
   MtGpuTexture *textures;
   MtGpuTexture **tex_table;
   uint32_t tex_cap;
@@ -126,7 +134,7 @@ struct MtRenderer {
   MtBackbuffer *buffers;
   VkImage depth_image;
   VkImageView depth_view;
-  VmaAllocation depth_alloc;
+  MtVkAlloc depth_alloc;
   VkFormat depth_format;
   MtFrameStats stats;
   unsigned draw_budget;
@@ -170,6 +178,20 @@ void mt_vk_drop_post_scene(MtRenderer *r);
 void mt_vk_drop_post(MtRenderer *r);
 MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
                       VkBufferUsageFlags usage, MtGpuBuffer *out);
+void mt_vk_alloc_init(MtRenderer *r);
+MtResult mt_vk_alloc_buffer(MtRenderer *r, const VkBufferCreateInfo *ci,
+                            bool host_visible, bool host_cached,
+                            bool persistent_map, VkBuffer *out_buffer,
+                            MtVkAlloc *out_alloc);
+void mt_vk_destroy_buffer(MtRenderer *r, VkBuffer buffer, MtVkAlloc *alloc);
+MtResult mt_vk_alloc_image(MtRenderer *r, const VkImageCreateInfo *ci,
+                           VkImage *out_image, MtVkAlloc *out_alloc);
+void mt_vk_destroy_image(MtRenderer *r, VkImage image, MtVkAlloc *alloc);
+MtResult mt_vk_alloc_flush(MtRenderer *r, const MtVkAlloc *alloc);
+MtResult mt_vk_alloc_write(MtRenderer *r, MtVkAlloc *alloc, const void *src,
+                           VkDeviceSize size);
+MtResult mt_vk_alloc_read(MtRenderer *r, MtVkAlloc *alloc, void *dst,
+                          VkDeviceSize size);
 void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer);
 void mt_vk_free_textures(MtRenderer *r);
 MtResult mt_vk_upload_image(MtRenderer *r, MtImage image, MtGpuTexture *item);

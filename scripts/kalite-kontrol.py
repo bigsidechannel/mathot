@@ -21,8 +21,8 @@ REQUIRED = set("architecture c23 conduct documentation editor implement memory p
 PANELS = {"panels", "inspector_panel", "hierarchy_panel", "drawer", "drawer_tabs", "drawer_tabs_fx", "widgets", "view"}
 SHARED = {
     "theme", "draw", "world", "library", "library_assets", "atlas", "sim", "sim_physics", "sim_runtime", "sim_anim", "sim_timeline", "sim_lighting", "frame_metrics",
-    "input_actions", "gamepad", "game_ui", "audio_mixer", "camera2d", "tile_phys_adv",
-    "particles_mat", "fsm_save", "nav_anim_adv", "hot_reload", "ai_script",
+    "input_actions", "gamepad", "game_ui", "audio_mixer", "camera2d", "tile_physics", "tile_phys_adv",
+    "particles_mat", "fsm_save", "nav_anim", "nav_anim_adv", "hot_reload", "ai_script",
     "asset_pipeline", "live_debug", "export_pak",
 }
 BLOCKED_SYS_ROOTS = (Path("/dev"), Path("/proc"), Path("/sys"))
@@ -170,7 +170,7 @@ def boundaries(path, body):
             header = match[1]
             parts = Path(header).parts
             if ((not path.startswith("examples/") and ("examples" in parts or "studio" in parts)) or
-                    (not path.startswith(("src/editor/", "include/mathot/editor"))
+                    (not path.startswith(("src/editor/", "include/mathot/editor", "src/game_runtime/"))
                      and path != "include/mathot/mathot.h" and header.startswith("mathot/editor")) or
                     (path.startswith(("include/", "src/core/", "src/math/", "src/editor/"))
                      and header.startswith(("SDL3/", "vulkan/")))):
@@ -192,8 +192,10 @@ def targets(body):
         if "mathot_editor_app" in args:
             errors.append(f"{name} editöre bağlanıyor")
         for source in re.findall(r'[\w./-]+\.c\b', args):
-            allowed = {"apps/player/player.c"} if name == "mathot_player" else {
-                f"apps/studio/{stem}.c" for stem in SHARED}
+            allowed = {"apps/player/player.c"} if name == "mathot_player" else (
+                {f"src/game_runtime/{stem}.c" for stem in SHARED}
+                | {f"apps/studio/{stem}.c" for stem in SHARED}
+            )
             if source not in allowed:
                 errors.append(f"{name} beklenmeyen kaynak {source}")
     if not re.search(r'target_link_libraries\(mathot_player\b[^)]*\bmathot_studio_runtime\b', body):

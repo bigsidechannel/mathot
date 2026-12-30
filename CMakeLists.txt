@@ -33,13 +33,19 @@ endfunction()
 mathot_module(animation src/animation/animation.c)
 mathot_module(input src/input/input.c)
 mathot_module(save src/save/save.c)
-mathot_module(editor src/editor/project.c src/editor/scene.c src/editor/tools.c src/editor/runtime.c src/editor/logic.c src/editor/app.c)
+add_library(mathot_editor_core STATIC
+  src/editor/project.c src/editor/scene.c src/editor/tools.c
+  src/editor/runtime.c src/editor/logic.c src/editor/app.c)
+target_compile_features(mathot_editor_core PRIVATE c_std_23)
+target_include_directories(mathot_editor_core PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/include")
+target_link_libraries(mathot_editor_core PUBLIC mathot::mathot)
 mathot_module(ui src/ui/ui.c src/ui/text.c)
 mathot_module(math src/math/math2.c)
-mathot_module(physics src/physics/physics2.c src/physics/physics2_ext.c)
+mathot_module(physics src/physics/physics2.c src/physics/physics2_ccd.c)
 mathot_module(particles src/particles/particles2.c)
 mathot_module(tilemap src/tilemap/tilemap.c)
-mathot_module(graphics2_adv src/graphics2_adv/graphics2_adv.c)
+mathot_module(graphics2 src/graphics2/graphics2.c)
 mathot_module(ai_physics2 src/ai_physics2/ai_physics2.c)
 mathot_module(script src/script/script_vm.c src/script/script_compiler.c)
 mathot_module(soft2d src/renderer/soft2d/soft2d.c)
@@ -87,13 +93,18 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_test(animation animation)
     mathot_test(input input)
     mathot_test(save save_gamepad)
-    mathot_test(editor editor_project)
-    mathot_test(editor editor_scene)
-    mathot_test(editor editor_scale)
-    mathot_test(editor editor_tools)
-    mathot_test(editor editor_runtime)
-    mathot_test(editor editor_logic)
-    mathot_test(editor editor_app)
+    function(mathot_editor_test name)
+      add_executable(mathot_${name}_test tests/${name}.c)
+      target_link_libraries(mathot_${name}_test PRIVATE mathot_editor_core mathot::mathot)
+      add_test(NAME editor.${name} COMMAND mathot_${name}_test)
+    endfunction()
+    mathot_editor_test(editor_project)
+    mathot_editor_test(editor_scene)
+    mathot_editor_test(editor_scale)
+    mathot_editor_test(editor_tools)
+    mathot_editor_test(editor_runtime)
+    mathot_editor_test(editor_logic)
+    mathot_editor_test(editor_app)
     mathot_test(ui menu)
     mathot_test(ui ui_layout)
     mathot_test(ui ui_focus)
@@ -177,19 +188,13 @@ if(MATHOT_GRAPHICS)
   find_package(Vulkan 1.3 REQUIRED COMPONENTS glslc)
   mathot_module(platform src/platform/window.c)
   target_link_libraries(mathot_platform PRIVATE SDL3::SDL3)
-  enable_language(CXX)
-  mathot_download(vma/vk_mem_alloc.h
-    https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/v3.5.0/include/vk_mem_alloc.h
-    41a5897caee36a46d636873a1f6a2518371d4d419cd299d40457e63bde64ecea)
   mathot_module(renderer src/renderer/vulkan/device.c src/renderer/vulkan/present.c
-    src/renderer/vulkan/texture.c src/renderer/vulkan/vma.cpp src/renderer/vulkan/shader.c
+    src/renderer/vulkan/texture.c src/renderer/vulkan/alloc.c src/renderer/vulkan/shader.c
     src/renderer/vulkan/sprites.c)
   include(cmake/Shaders.cmake)
   target_compile_definitions(mathot PUBLIC "$<$<CONFIG:Debug>:MATHOT_DEVELOPER>")
   target_compile_definitions(mathot_renderer PRIVATE "$<$<CONFIG:Debug>:MATHOT_DEVELOPER>"
     "$<$<CONFIG:Debug>:MT_GLSLC=\"$<TARGET_FILE:Vulkan::glslc>\">")
-  target_compile_features(mathot_renderer PRIVATE cxx_std_17)
-  target_include_directories(mathot_renderer SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/vma")
   target_link_libraries(mathot_renderer PRIVATE SDL3::SDL3 Vulkan::Vulkan)
   target_link_libraries(mathot PRIVATE SDL3::SDL3 Vulkan::Vulkan)
   target_compile_definitions(mathot PUBLIC MATHOT_HAS_GRAPHICS)
@@ -201,23 +206,24 @@ if(MATHOT_GRAPHICS)
     add_executable(mathot_clear examples/clear.c)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_library(mathot_studio_runtime OBJECT
-      apps/studio/theme.c apps/studio/draw.c apps/studio/world.c
-      apps/studio/library.c apps/studio/library_assets.c apps/studio/atlas.c apps/studio/sim.c
-      apps/studio/sim_physics.c apps/studio/sim_runtime.c apps/studio/sim_anim.c
-      apps/studio/sim_timeline.c apps/studio/sim_lighting.c
-      apps/studio/frame_metrics.c apps/studio/input_actions.c
-      apps/studio/gamepad.c
-      apps/studio/game_ui.c apps/studio/audio_mixer.c
-      apps/studio/camera2d.c apps/studio/tile_phys_adv.c
-      apps/studio/particles_mat.c apps/studio/fsm_save.c
-      apps/studio/nav_anim_adv.c apps/studio/hot_reload.c
-      apps/studio/ai_script.c
-      apps/studio/asset_pipeline.c apps/studio/live_debug.c
-      apps/studio/export_pak.c)
+      src/game_runtime/theme.c src/game_runtime/draw.c src/game_runtime/world.c
+      src/game_runtime/library.c src/game_runtime/library_assets.c src/game_runtime/atlas.c src/game_runtime/sim.c
+      src/game_runtime/sim_physics.c src/game_runtime/sim_runtime.c src/game_runtime/sim_anim.c
+      src/game_runtime/sim_timeline.c src/game_runtime/sim_lighting.c
+      src/game_runtime/frame_metrics.c src/game_runtime/input_actions.c
+      src/game_runtime/gamepad.c
+      src/game_runtime/game_ui.c src/game_runtime/audio_mixer.c
+      src/game_runtime/camera2d.c src/game_runtime/tile_physics.c
+      src/game_runtime/particles_mat.c src/game_runtime/fsm_save.c
+      src/game_runtime/nav_anim.c src/game_runtime/hot_reload.c
+      src/game_runtime/ai_script.c
+      src/game_runtime/asset_pipeline.c src/game_runtime/live_debug.c
+      src/game_runtime/export_pak.c)
     target_include_directories(mathot_studio_runtime PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/game_runtime"
       "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
-    target_link_libraries(mathot_studio_runtime PRIVATE mathot::mathot SDL3::SDL3)
+    target_link_libraries(mathot_studio_runtime PRIVATE mathot_editor_core mathot::mathot SDL3::SDL3)
     add_executable(mathot_editor_app apps/studio/editor.c
       apps/studio/edit_storage.c tests/studio/foundation_test.c
       tests/studio/foundation_systems_test.c tests/studio/foundation_pipeline_test.c
@@ -266,9 +272,10 @@ if(MATHOT_GRAPHICS)
     add_dependencies(mathot_editor_app mathot_editor_assets)
     set_target_properties(mathot_editor_app PROPERTIES OUTPUT_NAME mathot-editor)
     target_include_directories(mathot_editor_app PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/game_runtime"
       "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
-    target_link_libraries(mathot_editor_app PRIVATE mathot_studio_runtime mathot::mathot SDL3::SDL3)
+    target_link_libraries(mathot_editor_app PRIVATE mathot_studio_runtime mathot_editor_core mathot::mathot SDL3::SDL3)
     if(UNIX AND NOT APPLE)
       target_link_libraries(mathot_editor_app PRIVATE ${CMAKE_DL_LIBS})
     endif()
@@ -276,9 +283,10 @@ if(MATHOT_GRAPHICS)
     add_dependencies(mathot_player mathot_editor_assets)
     set_target_properties(mathot_player PROPERTIES OUTPUT_NAME mathot-player)
     target_include_directories(mathot_player PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/game_runtime"
       "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
-    target_link_libraries(mathot_player PRIVATE mathot_studio_runtime mathot::mathot SDL3::SDL3)
+    target_link_libraries(mathot_player PRIVATE mathot_studio_runtime mathot_editor_core mathot::mathot SDL3::SDL3)
     if(UNIX AND NOT APPLE)
       target_link_libraries(mathot_player PRIVATE ${CMAKE_DL_LIBS})
     endif()
@@ -306,16 +314,13 @@ if(MATHOT_GRAPHICS)
   if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     mathot_test(renderer capabilities)
     target_link_libraries(mathot_capabilities_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
-    target_include_directories(mathot_capabilities_test SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/vma")
     if(MATHOT_GPU_TESTS)
       mathot_test(renderer device)
       target_link_libraries(mathot_device_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
-      target_include_directories(mathot_device_test SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/vma")
       mathot_test(renderer texture)
       target_compile_definitions(mathot_renderer PRIVATE MT_MEASURE_UPLOAD)
       target_sources(mathot_texture_test PRIVATE tests/texture_reuse.c)
       target_link_libraries(mathot_texture_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
-      target_include_directories(mathot_texture_test SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/vma")
       mathot_test(renderer shader)
       mathot_test(renderer sprites)
       mathot_test(renderer render_target)
@@ -611,6 +616,8 @@ include(cmake/Debug.cmake)
 
 if(MATHOT_BUILD_SHOWCASE)
   add_subdirectory(showcase/star_courier)
+  add_subdirectory(showcase/sky_jumper)
+  add_subdirectory(showcase/nova_swarm)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)

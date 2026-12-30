@@ -14,11 +14,13 @@ Each tile maps to an acceptance criterion in [`docs/atlas/kriterler.tsv`](docs/a
 
 | Directory | Purpose |
 |---|---|
-| `include/mathot/`, `src/` | Pure-2D C23 engine library (`math2`, `physics2`, `tilemap`, `particles2`, `animation`, `audio`, `audio_dsp`, `ui`, `save`, `net_replay`, `script_vm`, `renderer/vulkan`, headless `src/editor/`) |
-| `apps/studio/` | Visual 2D editor (`mathot-editor`) built on top of `src/editor/` and shared runtime |
-| `apps/player/` | Standalone 2D game player (`mathot-player`) |
+| `include/mathot/`, `src/` | 100% pure-C23 2D engine library (`math2`, `physics2`, `tilemap`, `particles2`, `graphics2`, `animation`, `audio`, `audio_dsp`, `ui`, `save`, `runtime2d`, `script_vm`, `renderer/vulkan` with pure-C23 allocator & GPU 2D lighting/SDF shaders) |
+| `src/game_runtime/` | Single shared 2D game runtime (`mathot_studio_runtime`) linked by both editor play-mode and standalone player |
+| `src/editor/` | Internal headless editor core (`mathot_editor_core`, headers isolated outside public SDK) |
+| `apps/studio/` | Visual 2D editor UI (`mathot-editor`) built on top of `src/editor/` and `src/game_runtime/` |
+| `apps/player/` | Standalone 2D game player (`mathot-player`) sharing `src/game_runtime/` |
 | `assets/editor/` | Canonical editor assets and single-source C23 gameplay SDK (`mathot_sdk2d.h`) |
-| `showcase/` | Playable end-to-end 2D showcase game (desktop + WebAssembly) |
+| `showcase/` | 3 playable 2D showcase games across genres (`star_courier` top-down + WASM, `sky_jumper` platformer, `nova_swarm` bullet-hell) |
 | `examples/` | Small focused C23 SDK examples (`version`, `log`, `sprites`, `arcade`, `consumer`) |
 | `tests/` | Core C23 tests, Python tooling tests, and isolated studio tests (`tests/studio/`) |
 | `tools/mathot_cli.py` | Unified English CLI (`check`, `studio`, `package`, `atlas`, `colab`, `task`) |

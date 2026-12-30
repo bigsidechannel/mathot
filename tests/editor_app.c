@@ -1,5 +1,6 @@
 #include "check.h"
 #include <math.h>
+#include <mathot/editor.h>
 #include <mathot/mathot.h>
 #include <stdio.h>
 

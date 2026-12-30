@@ -20,7 +20,6 @@ REQUIRED_ENTRIES = (
     "SDL3.dll",
     "VERSION.txt",
     "LICENSES/third_party.md",
-    "LICENSES/licenses/VMA.txt",
     "LICENSES/licenses/tomlc17.txt",
     "LICENSES/licenses/stb_image.txt",
     "LICENSES/licenses/miniaudio.txt",

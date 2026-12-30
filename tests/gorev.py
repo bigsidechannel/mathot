@@ -49,7 +49,7 @@ class Context(unittest.TestCase):
     def test_graph(self):
         graph = set(api["edges"]())
         self.assertIn(("mathot_player", "mathot_studio_runtime"), graph)
-        self.assertIn(("src/editor/scene.c", "include/mathot/editor_scene.h"), graph)
+        self.assertIn(("src/editor/scene.c", "src/editor/include/mathot/editor_scene.h"), graph)
         self.assertNotIn(("mathot_player", "apps/studio/panels.c"), graph)
 
 

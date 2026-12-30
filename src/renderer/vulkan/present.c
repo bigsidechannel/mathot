@@ -11,10 +11,9 @@ void mt_vk_drop_swapchain(MtRenderer *r) {
     vkDestroyImageView(r->device, r->depth_view, NULL);
     r->depth_view = VK_NULL_HANDLE;
   }
-  if (r->depth_image && r->allocator) {
-    vmaDestroyImage(r->allocator, r->depth_image, r->depth_alloc);
+  if (r->depth_image && r->allocator_ready) {
+    mt_vk_destroy_image(r, r->depth_image, &r->depth_alloc);
     r->depth_image = VK_NULL_HANDLE;
-    r->depth_alloc = VK_NULL_HANDLE;
   }
   for (uint32_t i = 0; i < r->count; ++i) {
     vkDestroyImageView(r->device, r->buffers[i].view, NULL);
@@ -190,9 +189,9 @@ static MtResult rebuild(MtRenderer *r, VkExtent2D extent) {
       .tiling = VK_IMAGE_TILING_OPTIMAL,
       .usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
       .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
-  const VmaAllocationCreateInfo depth_ai = {.usage = VMA_MEMORY_USAGE_AUTO};
-  MT_VK_TRY(vmaCreateImage(r->allocator, &depth_ci, &depth_ai, &r->depth_image,
-                           &r->depth_alloc, NULL));
+  result = mt_vk_alloc_image(r, &depth_ci, &r->depth_image, &r->depth_alloc);
+  if (result != MT_SUCCESS)
+    return result;
   const VkImageViewCreateInfo depth_vi = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
       .image = r->depth_image,
@@ -272,10 +271,10 @@ static MtResult ensure_post_scene(MtRenderer *r) {
                (VkImageUsageFlags)VK_IMAGE_USAGE_SAMPLED_BIT |
                (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT};
-  const VmaAllocationCreateInfo alloc = {
-      .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
-  MT_VK_TRY(vmaCreateImage(r->allocator, &info, &alloc, &r->post_scene.image,
-                           &r->post_scene.allocation, NULL));
+  MtResult alloc_res = mt_vk_alloc_image(r, &info, &r->post_scene.image,
+                                         &r->post_scene.allocation);
+  if (alloc_res != MT_SUCCESS)
+    return alloc_res;
   r->post_scene.size = r->extent;
   const VkImageViewCreateInfo view = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,

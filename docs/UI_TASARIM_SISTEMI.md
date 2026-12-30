@@ -12,7 +12,7 @@ mathot 2D editörünün bütün arayüz renkleri, boşluk ölçekleri, köşe
 yarıçapları, çizgi ikon boyutları, tek araç çubuğu yerleşimi, yüzer viewport
 kapsülü, Outliner/Inspector düzeni, 2 sütunlu Content Drawer, Console
 sekmesi ve sade Status Bar tek bir merkezi C23 yapısında
-([theme.h](../apps/studio/theme.h), [theme.c](../apps/studio/theme.c))
+([theme.h](../apps/studio/theme.h), [theme.c](../src/game_runtime/theme.c))
 toplanmıştır.
 
 Oyun sahnesi çizim renkleri (`valley`, sprite dokuları, karo boyama ve oyun

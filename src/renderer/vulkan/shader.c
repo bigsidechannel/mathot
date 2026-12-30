@@ -449,9 +449,8 @@ void mt_vk_drop_post_scene(MtRenderer *r) {
   mt_vk_release_descriptor(r, &r->post_scene);
   if (r->post_scene.view)
     vkDestroyImageView(r->device, r->post_scene.view, NULL);
-  if (r->post_scene.image && r->allocator)
-    vmaDestroyImage(r->allocator, r->post_scene.image,
-                    r->post_scene.allocation);
+  if (r->post_scene.image && r->allocator_ready)
+    mt_vk_destroy_image(r, r->post_scene.image, &r->post_scene.allocation);
   r->post_scene = (MtGpuTexture){0};
   r->post_scene_format = VK_FORMAT_UNDEFINED;
 }

@@ -113,7 +113,7 @@ aşama bazlı süre dağılımı (`step`, `draw`, `present`) ve doku kaynak ömr
   plan + `8` çarpışma), `2` atlas (`assets/atlas_a.atlas.json`,
   `assets/atlas_b.atlas.json`) ve `3` deterministik kural (girdi hareketi,
   temas puanı, zamanlayıcı puanı).
-- **Koşu** ([frame_metrics.c](../apps/studio/frame_metrics.c),
+- **Koşu** ([frame_metrics.c](../src/game_runtime/frame_metrics.c),
   [alloc_probe.c](../tests/alloc_probe.c),
   [studyo-kare-olcum.py](../scripts/studyo-kare-olcum.py)): `15` ısınma
   karesi sonrası `120` sabit adımlı (`16.666667 ms`) kare ölçülür; her
@@ -148,7 +148,7 @@ SDL_VIDEODRIVER=x11 SDL_AUDIO_DRIVER=dummy python3 scripts/studyo-kare-olcum.py 
    ile kare başına `vmaMapMemory`/`vmaUnmapMemory` kaldırıldı, 2× kapasite
    büyümesi ve `angle == 0` / yatay dikdörtgen trigonometri atlaması eklendi.
 4. **Toplu çizim gönderimi ve O(1) klip erişimi**
-   ([view.c](../apps/studio/view.c), [sim.c](../apps/studio/sim.c),
+   ([view.c](../apps/studio/view.c), [sim.c](../src/game_runtime/sim.c),
    [studio.h](../apps/studio/studio.h)): Sahne sprite'ları, karolar,
    ızgara, yuvarlatılmış kutular, kenarlıklar ve metin glifleri birebir
    aynı çizim sırasıyla yığın tamponlarında toplu gönderildi; `top()`

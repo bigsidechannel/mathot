@@ -19,7 +19,7 @@ geçerlidir. Yeni veri alanında kopyalama ve bırakma kararını yeniden incele
 [Ölçek testi](../../tests/editor_scale.c) 100, 1.000 ve 10.000 nesneyi,
 kayıt birleştirmeyi, boyut değişimini, geçmiş taşmasını ve dal değiştirmeyi sınar.
 
-[Genel arayüz](../../include/mathot/editor_project.h) görsel 2D editörün
+[Genel arayüz](include/mathot/editor_project.h) görsel 2D editörün
 temel proje oluşturma, taşıma ve yeniden açma katmanını sağlar.
 Mevcut 1.x C23 tüketicilerini etkilemez, SDL veya GPU gerektirmez.
 

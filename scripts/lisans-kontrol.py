@@ -276,8 +276,6 @@ def _sdk_names(files: dict[str, Entry]) -> list[str]:
         if "MATHOT_HAS_FILES" not in flags:
             raise ValueError("Ses modülü dosya modülünü gerektirir.")
         names.append("miniaudio.txt")
-    if "MATHOT_HAS_GRAPHICS" in flags:
-        names.append("VMA.txt")
     if libs[0].tracy:
         names.append("Tracy.txt")
     return names

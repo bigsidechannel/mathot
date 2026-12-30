@@ -1,5 +1,5 @@
-#ifndef MATHOT_GRAPHICS2_ADV_H
-#define MATHOT_GRAPHICS2_ADV_H
+#ifndef MATHOT_GRAPHICS2_H
+#define MATHOT_GRAPHICS2_H
 
 #include <mathot/log.h>
 #include <mathot/math2.h>
@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** @file graphics2_adv.h
+/** @file graphics2.h
  * @brief 2D ışık/gölge görüş hattı, 2D iskelet animasyonu ve zengin metin.
  */
 

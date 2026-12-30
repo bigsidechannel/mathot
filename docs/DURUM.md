@@ -5,9 +5,21 @@
 
 ## Mevcut Sürüm ve Mimari (`2.0.0`)
 
-- **Saf 2D motor (`2.0.0`):** `math3`, `physics3`, `scene3`, `render3`,
-  `gltf_mesh`, 3B Vulkan ağ yolu ve `cube3d` kaldırıldı; `audio_dsp` ve
-  `spline` saf `MtVec2` ile sadeleştirildi.
+- **%100 Saf C23 + Gerçek 2D Vulkan:** `vma.cpp` ve C++ derleyici bağımlılığı
+  kaldırıldı; Vulkan bellek yönetimi saf C23 `src/renderer/vulkan/alloc.c` ile
+  sağlanır. `shaders/sprite.vert` ve `sprite.frag` 128 baytlık push-constant
+  ile GPU 2D çoklu nokta ışıklandırma, ortam ışığı ve SDF kenar yumuşatma
+  (`mt_renderer_set_lighting2d`) destekler.
+- **Tek Runtime Kuralı ve Temiz Public SDK:** `include/mathot/editor_*.h`
+  başlıkları public SDK'dan sökülüp dahili `mathot_editor_core`
+  (`src/editor/include/mathot/`) altına izole edildi; `physics2_ext.h` ->
+  `physics2.h`, `graphics2_adv.h` -> `graphics2.h` olarak birleştirildi. Tüm
+  ortak oyun/simülasyon runtime kaynakları `src/game_runtime/` altında
+  toplanarak `apps/studio` ve `apps/player` tarafından paylaşılır.
+- **3 Türde 2D Vitrin Oyunu:** `showcase/star_courier/` (top-down + WASM),
+  `showcase/sky_jumper/` (2D platformer: CCD + tek yönlü platform + coyote/jump
+  buffer) ve `showcase/nova_swarm/` (2D bullet-hell: spatial hash + steering +
+  parçacık).
 - **Ürün dizinleri:** Stüdyo `apps/studio/`, oyuncu `apps/player/`, 39+
   stüdyo testi `tests/studio/` altına taşındı; `mathot_sdk2d.h` yalnızca
   `assets/editor/mathot_sdk2d.h` konumunda tek kaynak olarak tutuluyor.

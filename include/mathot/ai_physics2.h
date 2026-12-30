@@ -4,7 +4,6 @@
 #include <mathot/log.h>
 #include <mathot/math2.h>
 #include <mathot/physics2.h>
-#include <mathot/physics2_ext.h>
 #include <mathot/tilemap.h>
 #include <stdbool.h>
 #include <stddef.h>

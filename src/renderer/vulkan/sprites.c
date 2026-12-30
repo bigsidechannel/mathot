@@ -356,10 +356,14 @@ MtResult mt_vk_ensure_sprite_layout(MtRenderer *r) {
       .pBindings = &binding};
   MT_VK_TRY(vkCreateDescriptorSetLayout(r->device, &descriptors, NULL,
                                         &r->descriptor_layout));
+  const VkPushConstantRange push_range = {
+      .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT, .offset = 0, .size = 128};
   const VkPipelineLayoutCreateInfo layout = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
       .setLayoutCount = 1,
-      .pSetLayouts = &r->descriptor_layout};
+      .pSetLayouts = &r->descriptor_layout,
+      .pushConstantRangeCount = 1,
+      .pPushConstantRanges = &push_range};
   MT_VK_TRY(
       vkCreatePipelineLayout(r->device, &layout, NULL, &r->sprite_layout));
   return MT_SUCCESS;
@@ -434,7 +438,7 @@ static MtResult ensure_white_texture(MtRenderer *r) {
     if (white.view)
       vkDestroyImageView(r->device, white.view, NULL);
     if (white.image)
-      vmaDestroyImage(r->allocator, white.image, white.allocation);
+      mt_vk_destroy_image(r, white.image, &white.allocation);
     return result;
   }
   r->white_texture = white;
@@ -578,23 +582,61 @@ MtResult mt_vk_prepare_frame_sprites(MtRenderer *r, MtFrame *frame,
   bool temp_map = false;
   if (!instances) {
     void *mapped = NULL;
-    MT_VK_TRY(vmaMapMemory(r->allocator, r->instances.allocation, &mapped));
+    MT_VK_TRY(vkMapMemory(r->device, r->instances.allocation.memory, 0,
+                          VK_WHOLE_SIZE, 0, &mapped));
     instances = (Instance *)mapped;
     temp_map = true;
   }
   for (uint32_t i = 0; i < frame->count; ++i)
     instances[i] = project(&frame->jobs[i], extent);
-  VkResult status =
-      vmaFlushAllocation(r->allocator, r->instances.allocation, 0, size);
+  MtResult flush_res = mt_vk_alloc_flush(r, &r->instances.allocation);
   if (temp_map)
-    vmaUnmapMemory(r->allocator, r->instances.allocation);
-  if (status != VK_SUCCESS)
-    return mt_vk_error("vmaFlushAllocation", status);
+    vkUnmapMemory(r->device, r->instances.allocation.memory);
+  if (flush_res != MT_SUCCESS)
+    return flush_res;
   return MT_SUCCESS;
 }
 
 MtResult mt_vk_prepare_sprites(MtRenderer *r) {
   return mt_vk_prepare_frame_sprites(r, &r->queued, r->extent, false);
+}
+
+typedef struct {
+  float ambient_params[4];
+  float light_pos[3][4];
+  float light_col[3][4];
+  float material_params[4];
+} SpriteLightingPC;
+
+static_assert(sizeof(SpriteLightingPC) == 128,
+              "SpriteLightingPC must be 128 bytes");
+
+MtResult mt_renderer_set_lighting2d(MtRenderer *r,
+                                    const MtLighting2D *lighting) {
+  if (!r)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "set_lighting2d",
+                      "Missing renderer");
+  if (!lighting) {
+    r->lighting2d = (MtLighting2D){0};
+    return MT_SUCCESS;
+  }
+  if (lighting->light_count > 3U || !valid_color(lighting->ambient) ||
+      !isfinite(lighting->sdf_edge) || lighting->sdf_edge < 0.0f ||
+      !isfinite(lighting->emissive_boost) || lighting->emissive_boost < 0.0f) {
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "set_lighting2d",
+                      "Invalid lighting parameters");
+  }
+  for (uint32_t i = 0; i < lighting->light_count; ++i) {
+    const MtPointLight2D *l = &lighting->lights[i];
+    if (!finite_point(l->position) || !isfinite(l->radius) ||
+        l->radius <= 0.0f || !isfinite(l->intensity) || l->intensity < 0.0f ||
+        !valid_color(l->color) || !isfinite(l->falloff) || l->falloff < 0.0f) {
+      return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "set_lighting2d",
+                        "Invalid point light parameters");
+    }
+  }
+  r->lighting2d = *lighting;
+  return MT_SUCCESS;
 }
 
 void mt_vk_record_frame_sprites(MtRenderer *r, const MtFrame *frame,
@@ -605,7 +647,35 @@ void mt_vk_record_frame_sprites(MtRenderer *r, const MtFrame *frame,
       offscreen ? r->rt_sprite_pipelines : r->sprite_pipelines;
   const VkDeviceSize offset = 0;
   VkPipeline active_pipeline = VK_NULL_HANDLE;
+  SpriteLightingPC pc = {0};
+  const float aspect = (r->extent.height > 0U)
+                           ? (float)r->extent.width / (float)r->extent.height
+                           : 1.0f;
+  pc.ambient_params[0] = r->lighting2d.ambient.r;
+  pc.ambient_params[1] = r->lighting2d.ambient.g;
+  pc.ambient_params[2] = r->lighting2d.ambient.b;
+  pc.ambient_params[3] =
+      r->lighting2d.enabled ? (float)r->lighting2d.light_count : 0.0f;
+  for (uint32_t i = 0; i < 3U && i < r->lighting2d.light_count; ++i) {
+    const MtPointLight2D *l = &r->lighting2d.lights[i];
+    pc.light_pos[i][0] = l->position.x;
+    pc.light_pos[i][1] = l->position.y;
+    pc.light_pos[i][2] = l->radius;
+    pc.light_pos[i][3] = l->intensity;
+    pc.light_col[i][0] = l->color.r;
+    pc.light_col[i][1] = l->color.g;
+    pc.light_col[i][2] = l->color.b;
+    pc.light_col[i][3] = l->falloff > 0.0f ? l->falloff : 1.5f;
+  }
+  pc.material_params[0] = r->lighting2d.sdf_mode ? 1.0f : 0.0f;
+  pc.material_params[1] =
+      r->lighting2d.sdf_edge > 0.0f ? r->lighting2d.sdf_edge : 0.08f;
+  pc.material_params[2] = r->lighting2d.emissive_boost;
+  pc.material_params[3] = aspect;
+
   vkCmdBindVertexBuffers(r->command, 0, 1, &r->instances.buffer, &offset);
+  vkCmdPushConstants(r->command, r->sprite_layout, VK_SHADER_STAGE_FRAGMENT_BIT,
+                     0, sizeof(pc), &pc);
   for (uint32_t first = 0; first < frame->count;) {
     const MtBlendMode mode = frame->jobs[first].blend;
     VkPipeline want = pipelines[mode];
@@ -786,7 +856,7 @@ void mt_vk_drop_sprites(MtRenderer *r) {
   if (r->white_texture.view)
     vkDestroyImageView(r->device, r->white_texture.view, NULL);
   if (r->white_texture.image)
-    vmaDestroyImage(r->allocator, r->white_texture.image,
-                    r->white_texture.allocation);
+    mt_vk_destroy_image(r, r->white_texture.image,
+                        &r->white_texture.allocation);
   r->white_texture = (MtGpuTexture){0};
 }

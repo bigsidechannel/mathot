@@ -38,7 +38,7 @@
 | 2D çarpışma ve sabit adımlı hareket nasıl çalışır? | [physics modülü](../src/physics/README.md) |
 | Karo haritası dönüşümleri ve görünürlük nasıl çalışır? | [tilemap modülü](../src/tilemap/README.md) |
 | 2D parçacık havuzu ve yaşam döngüsü nasıl çalışır? | [particles modülü](../src/particles/README.md) |
-| İleri 2D ışık, iskelet ve zengin metin nasıl çalışır? | [graphics2_adv modülü](../src/graphics2_adv/README.md) |
+| İleri 2D ışık, iskelet ve zengin metin nasıl çalışır? | [graphics2_adv modülü](../src/graphics2/README.md) |
 | 2D raycast, OBB ve A* yol bulma nasıl çalışır? | [ai_physics2 modülü](../src/ai_physics2/README.md) |
 | Baytkod betik VM ve hot-reload nasıl çalışır? | [script modülü](../src/script/README.md) |
 | Deterministik tekrar oynatma ve ağ benzetimi nasıl çalışır? | [net modülü](../src/net/README.md) |

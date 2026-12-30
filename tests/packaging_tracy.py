@@ -78,7 +78,7 @@ def test_windows_packager(tmp: Path) -> None:
     (syn_root / "assets" / "editor" / "icon.bin").write_bytes(b"ICON")
     (syn_root / "assets" / "editor" / "OFL.txt").write_text("OFL\n", encoding="utf-8")
     (syn_root / "third_party" / "README.md").write_text("# Third Party\n", encoding="utf-8")
-    for lf in ("VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "Tracy.txt"):
+    for lf in ("tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "Tracy.txt"):
         (syn_root / "third_party" / "licenses" / lf).write_text(f"{lf} license\n", encoding="utf-8")
     (syn_root / "LICENSE").write_text("MIT\n", encoding="utf-8")
 
@@ -128,7 +128,6 @@ def test_windows_packager(tmp: Path) -> None:
             "SDL3.dll",
             "VERSION.txt",
             "LICENSES/third_party.md",
-            "LICENSES/licenses/VMA.txt",
             "LICENSES/licenses/tomlc17.txt",
             "LICENSES/licenses/stb_image.txt",
             "LICENSES/licenses/miniaudio.txt",
@@ -239,8 +238,8 @@ def test_windows_packager(tmp: Path) -> None:
         ("empty VERSION", lambda r: (r / "VERSION").write_text("  \n", encoding="utf-8")),
         ("symlink in assets/editor", lambda r: (r / "assets" / "editor" / "link.bin").symlink_to(sdl_dll)),
         ("missing third_party README", lambda r: (r / "third_party" / "README.md").unlink()),
-        ("missing VMA license", lambda r: (r / "third_party" / "licenses" / "VMA.txt").unlink()),
-        ("symlink VMA license", lambda r: ((r / "third_party" / "licenses" / "VMA.txt").unlink(), (r / "third_party" / "licenses" / "VMA.txt").symlink_to(sdl_dll))),
+        ("missing tomlc17 license", lambda r: (r / "third_party" / "licenses" / "tomlc17.txt").unlink()),
+        ("symlink tomlc17 license", lambda r: ((r / "third_party" / "licenses" / "tomlc17.txt").unlink(), (r / "third_party" / "licenses" / "tomlc17.txt").symlink_to(sdl_dll))),
         ("symlink LICENSE", lambda r: ((r / "LICENSE").unlink(), (r / "LICENSE").symlink_to(sdl_dll))),
     ):
         mroot = tmp / f"win_mut_{label.replace(' ', '_')}"
@@ -315,7 +314,6 @@ def test_linux_packager(tmp: Path) -> None:
             "VERSION.txt",
             "README.txt",
             "LICENSES/third_party.md",
-            "LICENSES/licenses/VMA.txt",
             "LICENSES/licenses/tomlc17.txt",
             "LICENSES/licenses/stb_image.txt",
             "LICENSES/licenses/miniaudio.txt",

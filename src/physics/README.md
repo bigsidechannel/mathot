@@ -39,7 +39,7 @@ if (mt_stepper2_init(10000000ULL, &stepper) == MT_SUCCESS) {
 
 ## Katmanlar, tetikleyici bölgeler ve doğru parçası (1.28.0)
 
-[Genişletilmiş arayüz](../../include/mathot/physics2_ext.h) 32-bit
+[Birleşik fizik arayüzü](../../include/mathot/physics2.h) 32-bit
 katman/maske eşleşmesini (`mt_layers_match`), AABB tabanlı
 `Enter`/`Stay`/`Exit` tetikleyici bölgelerini (`MtTriggerZone2`) ve
 daire-doğru parçası çarpışma sorgusunu (`mt_collide_circle_segment2`) ekler.

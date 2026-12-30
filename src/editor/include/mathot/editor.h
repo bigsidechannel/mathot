@@ -1,0 +1,11 @@
+#ifndef MATHOT_EDITOR_UMBRELLA_H
+#define MATHOT_EDITOR_UMBRELLA_H
+
+#include <mathot/editor_app.h>
+#include <mathot/editor_logic.h>
+#include <mathot/editor_project.h>
+#include <mathot/editor_runtime.h>
+#include <mathot/editor_scene.h>
+#include <mathot/editor_tools.h>
+
+#endif

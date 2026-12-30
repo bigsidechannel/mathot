@@ -441,7 +441,7 @@ katılımcı oturumu (`#73`) sınanmadı.
   başı tahsis, draw ve süre ölçümü ile düşük riskli Vulkan/stüdyo
   iyileştirmeleri uygulandı (`573e9a6`, CI `52084829257` `8/8`, #155):
   [tests/alloc_probe.c](tests/alloc_probe.c),
-  [apps/studio/frame_metrics.c](apps/studio/frame_metrics.c) ve
+  [src/game_runtime/frame_metrics.c](src/game_runtime/frame_metrics.c) ve
   [scripts/studyo-kare-olcum.py](scripts/studyo-kare-olcum.py) ile `128`
   nesne + `16` animasyon klibi (8 PNG + 8 Atlas; draw sayıları
   `1093`/`918`/`1059`/`138`) üzerinde önce/sonra ölçümü eklendi. Doku

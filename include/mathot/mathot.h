@@ -6,14 +6,8 @@
 #include <mathot/animation.h>
 #include <mathot/audio_dsp.h>
 #include <mathot/behavior.h>
-#include <mathot/editor_app.h>
-#include <mathot/editor_logic.h>
-#include <mathot/editor_project.h>
-#include <mathot/editor_runtime.h>
-#include <mathot/editor_scene.h>
-#include <mathot/editor_tools.h>
 #include <mathot/events.h>
-#include <mathot/graphics2_adv.h>
+#include <mathot/graphics2.h>
 #include <mathot/i18n.h>
 #include <mathot/log.h>
 #include <mathot/input.h>
@@ -23,7 +17,6 @@
 #include <mathot/noise.h>
 #include <mathot/particles2.h>
 #include <mathot/physics2.h>
-#include <mathot/physics2_ext.h>
 #include <mathot/pool.h>
 #include <mathot/rng.h>
 #include <mathot/runtime2d.h>

@@ -1,6 +1,7 @@
 #ifndef MATHOT_STUDIO_ENGINE_SYSTEMS_H
 #define MATHOT_STUDIO_ENGINE_SYSTEMS_H
 
+#include <mathot/editor.h>
 #include <mathot/mathot.h>
 #include <stdbool.h>
 #include <stddef.h>

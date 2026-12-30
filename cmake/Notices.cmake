@@ -13,7 +13,7 @@ endfunction()
 # Taşınan editör kaynak ağacına veya bir üst dizindeki rastgele bir LICENSE
 # dosyasına başvurmadan aynı bildirimleri yazabilmeli. Oyuncuya veri eklenmez.
 function(mathot_editor_notices target)
-  set(names VMA.txt tomlc17.txt stb_image.txt miniaudio.txt)
+  set(names tomlc17.txt stb_image.txt miniaudio.txt)
   if(WIN32)
     list(APPEND names SDL3.txt)
   endif()

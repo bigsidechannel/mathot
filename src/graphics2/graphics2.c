@@ -1,4 +1,4 @@
-#include <mathot/graphics2_adv.h>
+#include <mathot/graphics2.h>
 #include <mathot/ui.h>
 #include <math.h>
 #include <stdlib.h>

@@ -139,7 +139,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 ## Dalga 9 · Mathot 2.0 Çekirdek Sertleştirme ve Kapsam
 
-- [?] D9.1 `soft2d` alt-piksel blit negatif-float UBSan düzeltmesi, Liang-Barsky çizgi kırpması, ekran dışı float→int taşma koruması ve karışım/argüman doğrulaması ile `runtime2d` `NaN`/sınır/alfa korumaları ve genişletilmiş birim testleri (`tests/soft2d.c`, `tests/runtime2d.c`).
+- [x] D9.1 `b389585`: `soft2d` alt-piksel blit negatif-float UBSan düzeltmesi, Liang-Barsky çizgi kırpması, ekran dışı float→int taşma koruması ve karışım/argüman doğrulaması ile `runtime2d` `NaN`/sınır/alfa korumaları ve genişletilmiş birim testleri (`tests/soft2d.c`, `tests/runtime2d.c`); WebAssembly CI, clang-tidy/format/Doxygen ve çekirdek/UBSan C testleri geçti.
 - [ ] D9.2 `script_compiler` ve `script_vm` bozuk sözdizimi, derin ifade, döngü/yığın sınırı ve konak bağlama uç durum sertleştirmesi.
 - [ ] D9.3 `physics2_ext` (swept CCD, SAT çokgen, tek yönlü platform, yay bağlantısı) uç durum ve sayısal kararlılık test kapsamı.
 

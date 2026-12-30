@@ -1,3 +1,4 @@
+#include <mathot/editor.h>
 #include <mathot/mathot.h>
 #include "check.h"
 #include <math.h>

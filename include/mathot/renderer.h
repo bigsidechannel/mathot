@@ -399,6 +399,38 @@ MtResult mt_renderer_post_process(MtRenderer *renderer, MtPostProcess2 config);
 MtResult mt_renderer_post_shader(MtRenderer *renderer, const uint32_t *spirv,
                                  size_t bytes);
 
+/** @brief GPU 2D nokta ışığı tanımı (normalize ekran [-1, 1] koordinatları).
+ */
+typedef struct {
+  MtVec2 position; /**< Işık konumu (NDC [-1, 1]). */
+  float radius;    /**< Etki yarıçapı (NDC birimi, > 0). */
+  float intensity; /**< Işık şiddeti (>= 0). */
+  MtColor color;   /**< Doğrusal ışık rengi. */
+  float falloff;   /**< Sönümleme üssü (varsayılan 1.5). */
+} MtPointLight2D;
+
+/** @brief GPU 2D dinamik ışıklandırma ve SDF materyal durumu. */
+typedef struct {
+  bool enabled;             /**< Dinamik ışıklandırma etkin mi. */
+  MtColor ambient;          /**< Ortam ışığı rengi. */
+  uint32_t light_count;     /**< Aktif ışık sayısı (en fazla 3). */
+  MtPointLight2D lights[3]; /**< Dinamik nokta ışıkları. */
+  bool sdf_mode;            /**< SDF/MSDF kenar yumuşatma etkin mi. */
+  float sdf_edge;           /**< SDF geçiş genişliği (varsayılan 0.08). */
+  float emissive_boost;     /**< Kendinden parlayan katkı (>= 0). */
+} MtLighting2D;
+
+/**
+ * @brief Vulkan 2D sprite işlem hattı için GPU ışıklandırma ve SDF ayarlarını
+ * günceller.
+ * @param renderer Açık çizici.
+ * @param lighting Işıklandırma yapılandırması (NULL verilirse ışıklandırma
+ * kapatılır).
+ * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_renderer_set_lighting2d(MtRenderer *renderer,
+                                    const MtLighting2D *lighting);
+
 #ifdef MATHOT_DEVELOPER
 /** @brief Geliştirme derlemesinde güvenilen GLSL fragment kaynağını izler.
  * @param renderer Yaşayan çizici. Efekti ayrıca etkinleştir.

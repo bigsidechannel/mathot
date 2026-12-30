@@ -52,11 +52,11 @@ def verify(editor, player, root):
     if (package / "LICENSES/LICENSE").exists():
         raise AssertionError("Kurulumun üst dizininden ilgisiz lisans kopyalandı.")
     report = json.loads(run(*audit))
-    if not report["ok"] or report["matched"] < 6:
+    if not report["ok"] or report["matched"] < 5:
         raise AssertionError(report)
     # İkinci geçerli dışa aktarımın gerçekten hedefi yenilediğini de denetle.
-    (package / "LICENSES/licenses/VMA.txt").write_bytes(b"corrupt")
-    run(*audit, failure="VMA.txt")
+    (package / "LICENSES/licenses/tomlc17.txt").write_bytes(b"corrupt")
+    run(*audit, failure="tomlc17.txt")
     run(*export)
     run(*audit)
     ofl = data / "OFL.txt"

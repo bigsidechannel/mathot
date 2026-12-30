@@ -1,5 +1,5 @@
 #include <math.h>
-#include <mathot/physics2_ext.h>
+#include <mathot/physics2.h>
 
 static bool valid_vec2(MtVec2 v) { return isfinite(v.x) && isfinite(v.y); }
 

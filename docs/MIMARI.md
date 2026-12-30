@@ -196,11 +196,11 @@ ve aşamalı uygulama) seçildi:
   `clip|<node_id>|<mode>|<count>` ile
   `cframe|<idx>|<duration_ns>|png|<rel_path>` satırlarını ekler;
   sahnede klip yokken `mathot-anim-v1` yazılır ve v1 okuma/geri dönüş
-  yolu korunur ([sim.c](../apps/studio/sim.c)). Yalnız göreli PNG
+  yolu korunur ([sim.c](../src/game_runtime/sim.c)). Yalnız göreli PNG
   yolları kabul edilir; bozuk v2 dosyaları hedef yapıyı değiştirmeden
   reddedilir ve kayıt `studio_save_bundle` ile atomiktir.
   Faz 2 ([#147](https://github.com/bigsidechannel/mathot/issues/147))
-  [atlas.c](../apps/studio/atlas.c) ile `mathot-atlas-v1` JSON
+  [atlas.c](../src/game_runtime/atlas.c) ile `mathot-atlas-v1` JSON
   doğrulamasını (`STUDIO_ATLAS_MAX=16`, `STUDIO_ATLAS_MAX_FRAMES=256`,
   ızgara üst verisi `cell_w`/`cell_h`/`margin`/`spacing` ve kararlı
   kimlikli açık `{id, x, y, w, h, pivot}` kare kayıtları), atomik
@@ -217,18 +217,18 @@ ve aşamalı uygulama) seçildi:
 (`a1cf303`, CI `52020243940` `8/8`) kapsamında 2D editörün tüm arayüz
 renk, boşluk, köşe yarıçapı, ikon ve durum tokenları
 [theme.h](../apps/studio/theme.h) ve
-[theme.c](../apps/studio/theme.c) içinde tek bir merkezi `StudioTheme`
+[theme.c](../src/game_runtime/theme.c) içinde tek bir merkezi `StudioTheme`
 C23 yapısında toplandı; kurallar ve terim sözlüğü
 [UI_TASARIM_SISTEMI.md](UI_TASARIM_SISTEMI.md) dosyasında belgelendi.
 [#149](https://github.com/bigsidechannel/mathot/issues/149) Adım 2
 (`33c1e70`, CI `52023362263` `8/8`) kapsamında `studio_apply_layout`
-([sim.c](../apps/studio/sim.c)) ikinci `40 px` viewport üst şeridini
+([sim.c](../src/game_runtime/sim.c)) ikinci `40 px` viewport üst şeridini
 kaldırarak viewport'u doğrudan tek `Toolbar` altından başlatır;
 `viewport_pick` ([editor.c](../apps/studio/editor.c)) tuval seçimini etkin
 `s->layout.viewport` üzerinden `mt_editor_scene_pick` ile yapar.
 [#150](https://github.com/bigsidechannel/mathot/issues/150) Adım 3
 kapsamında alt panel gerçek iki sekmeye (`Content Drawer` | `Console`)
-ayrıldı; [library.c](../apps/studio/library.c) içindeki
+ayrıldı; [library.c](../src/game_runtime/library.c) içindeki
 `studio_refresh_folders` / `studio_asset_in_folder` ile gerçek proje ve
 yerleşik klasör ağacı (`StudioFolder`) oluşturuldu.
 [view.c](../apps/studio/view.c) ince `Menu Bar`, tek `Toolbar`,

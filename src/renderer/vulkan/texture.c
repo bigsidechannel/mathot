@@ -9,25 +9,20 @@ MtResult mt_vk_buffer(MtRenderer *r, VkDeviceSize size,
                                          VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
                                      .size = size,
                                      .usage = usage};
-  const VmaAllocationCreateFlags access =
-      usage == VK_BUFFER_USAGE_TRANSFER_DST_BIT
-          ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT
-          : VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
-  const VmaAllocationCreateInfo alloc = {
-      .usage = VMA_MEMORY_USAGE_AUTO,
-      .flags = access | VMA_ALLOCATION_CREATE_MAPPED_BIT};
-  VmaAllocationInfo info = {0};
+  const bool host_cached = (usage == VK_BUFFER_USAGE_TRANSFER_DST_BIT);
   MtGpuBuffer buffer = {.size = size};
-  MT_VK_TRY(vmaCreateBuffer(r->allocator, &create, &alloc, &buffer.buffer,
-                            &buffer.allocation, &info));
-  buffer.mapped = info.pMappedData;
+  MtResult res = mt_vk_alloc_buffer(r, &create, true, host_cached, true,
+                                    &buffer.buffer, &buffer.allocation);
+  if (res != MT_SUCCESS)
+    return res;
+  buffer.mapped = buffer.allocation.mapped;
   *out = buffer;
   return MT_SUCCESS;
 }
 
 void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer) {
   if (buffer->buffer)
-    vmaDestroyBuffer(r->allocator, buffer->buffer, buffer->allocation);
+    mt_vk_destroy_buffer(r, buffer->buffer, &buffer->allocation);
   *buffer = (MtGpuBuffer){0};
 }
 
@@ -106,7 +101,7 @@ static void destroy_texture(MtRenderer *r, MtGpuTexture *item) {
   mt_vk_release_descriptor(r, item);
   vkDestroyImageView(r->device, item->view, NULL);
   if (item->image)
-    vmaDestroyImage(r->allocator, item->image, item->allocation);
+    mt_vk_destroy_image(r, item->image, &item->allocation);
   free(item);
 }
 
@@ -198,10 +193,10 @@ static MtResult allocate_image(MtRenderer *r, MtGpuTexture *item,
       .usage = (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                (VkImageUsageFlags)VK_IMAGE_USAGE_SAMPLED_BIT |
                (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
-  const VmaAllocationCreateInfo alloc = {
-      .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
-  MT_VK_TRY(vmaCreateImage(r->allocator, &info, &alloc, &item->image,
-                           &item->allocation, NULL));
+  MtResult alloc_res =
+      mt_vk_alloc_image(r, &info, &item->image, &item->allocation);
+  if (alloc_res != MT_SUCCESS)
+    return alloc_res;
   item->size = (VkExtent2D){image.width, image.height};
   const VkImageViewCreateInfo view = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
@@ -216,11 +211,13 @@ static MtResult allocate_image(MtRenderer *r, MtGpuTexture *item,
 
 static MtResult upload(MtRenderer *r, MtGpuTexture *item, MtGpuBuffer buffer,
                        MtImage image) {
-  if (!buffer.allocation)
+  if (!buffer.allocation.memory)
     return MT_VK_FAIL(MT_ERROR_INTERNAL, "upload",
                       "Missing staging allocation");
-  MT_VK_TRY(vmaCopyMemoryToAllocation(r->allocator, image.rgba,
-                                      buffer.allocation, 0, buffer.size));
+  MtResult wr =
+      mt_vk_alloc_write(r, &buffer.allocation, image.rgba, buffer.size);
+  if (wr != MT_SUCCESS)
+    return wr;
   if (!item->image) {
     MtResult created = allocate_image(r, item, image);
     if (created != MT_SUCCESS)
@@ -379,13 +376,11 @@ MtResult mt_render_target_create(MtRenderer *r, uint32_t width, uint32_t height,
                (VkImageUsageFlags)VK_IMAGE_USAGE_SAMPLED_BIT |
                (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                (VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_DST_BIT};
-  const VmaAllocationCreateInfo alloc = {
-      .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
-  VkResult status = vmaCreateImage(r->allocator, &info, &alloc, &item->image,
-                                   &item->allocation, NULL);
-  if (status != VK_SUCCESS) {
+  MtResult alloc_res =
+      mt_vk_alloc_image(r, &info, &item->image, &item->allocation);
+  if (alloc_res != MT_SUCCESS) {
     free(item);
-    return mt_vk_error("vmaCreateImage", status);
+    return alloc_res;
   }
   item->size = (VkExtent2D){width, height};
   const VkImageViewCreateInfo view = {
@@ -499,11 +494,11 @@ MtResult mt_renderer_capture(MtRenderer *r, MtColor clear, MtImage *out) {
   if (!pixels)
     return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "capture",
                       "Pixel allocation failed");
-  VkResult status = vmaCopyAllocationToMemory(
-      r->allocator, r->readback.allocation, 0, pixels, r->readback.size);
-  if (status != VK_SUCCESS) {
+  MtResult rd =
+      mt_vk_alloc_read(r, &r->readback.allocation, pixels, r->readback.size);
+  if (rd != MT_SUCCESS) {
     free(pixels);
-    return mt_vk_error("vmaCopyAllocationToMemory", status);
+    return rd;
   }
   if (r->format == VK_FORMAT_B8G8R8A8_SRGB) {
     for (size_t i = 0; i < r->readback.size; i += 4) {

@@ -34,7 +34,7 @@ Her bağlantı ilgili modülün yerel sözleşmesini açar.
 - [editor](../src/editor/README.md)
 - [events](../src/events/README.md)
 - [filesystem](../src/filesystem/README.md)
-- [graphics2_adv](../src/graphics2_adv/README.md)
+- [graphics2_adv](../src/graphics2/README.md)
 - [i18n](../src/i18n/README.md)
 - [input](../src/input/README.md)
 - [jobs](../src/jobs/README.md)

@@ -49,17 +49,6 @@ Fedora 45 geliştirme ortamı ve Khronos doğrulama katmanı 1.4.363.
 Dağıtıma katılırsa telif, lisans ve varsa NOTICE bildirimlerini koru,
 değişiklikleri belirt. Sürücü işletim sistemine aittir.
 
-## Vulkan Memory Allocator 3.5.0
-
-[AMD VMA v3.5.0](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/releases/tag/v3.5.0)
-GPU tampon ve görüntü tahsislerini yönetir. [MIT bildirimi](licenses/VMA.txt)
-kopyalarda ve önemli bölümlerde korunmalıdır. Grafik açıkken CMake
-`vk_mem_alloc.h` dosyasını [SHA-256 denetimiyle](../CMakeLists.txt)
-`MATHOT_DEPS_DIR/vma` altına indirir. Çevrimdışı kullanımda aynı başlığı
-önceden yerleştir. Varsayılan kök derleme dizinindeki `_deps` klasörüdür.
-Uygulama tek C++17 dosyasında derlenir. Linux GCC 16 ve Clang 23 C23
-tüketicileri CMake ile bağlandı.
-
 ## glslc
 
 [Shaderc](https://github.com/google/shaderc) aracının Fedora 45'te
