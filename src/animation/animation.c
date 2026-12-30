@@ -328,6 +328,8 @@ MtResult mt_anim_transition_step(MtAnimTransition *transition,
                                  MtAnimTransitionStep step,
                                  MtAnimTransitionOut *out) {
   if (transition == NULL || out == NULL ||
+      transition->fired_count > MT_ANIM_TRANSITION_MAX_FIRED ||
+      transition->elapsed_ns > transition->duration_ns ||
       (out->capacity > 0 && out->event_ids == NULL)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }

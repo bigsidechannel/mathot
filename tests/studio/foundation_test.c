@@ -880,8 +880,8 @@ static bool check_input_actions(void) {
       "mathot-input-v1\ncount=99\naction=Jump 44 0 1 -1 0.200\n",
       "mathot-input-v1\ncount=1\naction=Jump 99999 0 1 -1 0.200\n",
       "mathot-input-v1\ncount=1\naction=Jump 44 0 1 -1 0.200 junk\n",
-      "mathot-input-v1\ncount=2\naction=Jump 44 0 1 -1 0.200\n"
-      "action=Jump 45 0 1 -1 0.200\n",
+      ("mathot-input-v1\ncount=2\naction=Jump 44 0 1 -1 0.200\n"
+       "action=Jump 45 0 1 -1 0.200\n"),
   };
   for (size_t bi = 0; ok && bi < SDL_arraysize(kBadInputs); ++bi) {
     FILE *ef = fopen(f_bad, "wb");

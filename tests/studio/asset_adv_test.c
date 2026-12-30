@@ -259,8 +259,8 @@ static bool aa_check_bad_metas(const char *proj_dir) {
       "mathot-assets-v1\nnext=2000\n"
       "asset=1001|0|10|1|assets/a.png\n"
       "asset=1001|0|20|2|assets/b.png\n",
-      "mathot-assets-v1\nnext=2000\n"
-      "asset=1001|0|10|1|assets/../escape.png\n",
+      ("mathot-assets-v1\nnext=2000\n"
+       "asset=1001|0|10|1|assets/../escape.png\n"),
       "mathot-assets-v1\nnext=0\n",
   };
   char path[1120];

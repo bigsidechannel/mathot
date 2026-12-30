@@ -5,7 +5,6 @@
 #include <stdio.h>
 
 static const float kPi = 3.14159265358979323846f;
-static const float kRadToDeg = 57.2957795130823208768f;
 static const float kDegToRad = 0.01745329251994329577f;
 static const float kScaleMin = 0.1f;
 static const float kScaleMax = 1000.0f;

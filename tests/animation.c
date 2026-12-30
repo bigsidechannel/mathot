@@ -380,10 +380,46 @@ static void check_transition_single_fire_events(void) {
   CHECK(bad_out.count == 9U && bad_out.weight == 0.25F && dummy[0] == 55U);
 }
 
+static void check_transition_bounds(void) {
+  const MtAnimFrame frame = {.frame_index = 1, .duration_ns = 10};
+  const MtAnimClip clip = {
+      .frames = &frame, .frame_count = 1, .mode = MT_ANIM_LOOP};
+  MtAnimState state = {0};
+  MtAnimTransition tr = {0};
+  CHECK(mt_anim_init(clip, &state) == MT_SUCCESS);
+  CHECK(mt_anim_transition_begin(clip, &state, clip, 5, &tr) == MT_SUCCESS);
+  const MtAnimEvent event = {.event_id = 42, .time_ns = 1};
+  const MtAnimTransitionStep step = {.from_clip = clip,
+                                     .to_clip = clip,
+                                     .to_events = &event,
+                                     .to_event_count = 1,
+                                     .delta_ns = 1};
+  uint32_t id = 99;
+  MtAnimTransitionOut out = {
+      .event_ids = &id, .capacity = 1, .count = 1, .weight = 0.5F};
+  tr.fired_count = MT_ANIM_TRANSITION_MAX_FIRED + 1;
+  CHECK(mt_anim_transition_step(&tr, step, &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(tr.elapsed_ns == 0 && states_equal(tr.to_state, state));
+  CHECK(out.count == 1 && out.weight == 0.5F && id == 99);
+
+  tr.fired_count = 0;
+  tr.elapsed_ns = tr.duration_ns + 1;
+  CHECK(mt_anim_transition_step(&tr, step, &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(tr.elapsed_ns == 6 && states_equal(tr.from_state, state));
+  CHECK(out.count == 1 && out.weight == 0.5F && id == 99);
+
+  tr.elapsed_ns = 0;
+  tr.fired_count = MT_ANIM_TRANSITION_MAX_FIRED;
+  tr.fired_ids[tr.fired_count - 1] = event.event_id;
+  CHECK(mt_anim_transition_step(&tr, step, &out) == MT_SUCCESS);
+  CHECK(tr.elapsed_ns == 1 && out.count == 0 && id == 99);
+}
+
 int main(void) {
   check_once_and_loop_equivalence();
   check_pause_resume_restart();
   check_invalid_inputs();
+  check_transition_bounds();
   check_transition_single_fire_events();
   return 0;
 }
