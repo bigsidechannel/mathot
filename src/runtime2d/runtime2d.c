@@ -48,8 +48,12 @@ MtResult mt_camera2d_add_trauma(MtCamera2D *cam, float amount) {
 
 MtResult mt_camera2d_update(MtCamera2D *cam, float dt_sec) {
   if (!cam || !finite_f(dt_sec) || dt_sec < 0.0f || !finite_f(cam->zoom) ||
-      cam->zoom <= 0.0f || !finite_v2(cam->position) ||
-      !finite_v2(cam->target)) {
+      cam->zoom <= 0.0f || !finite_v2(cam->viewport_size) ||
+      cam->viewport_size.x <= 0.0f || cam->viewport_size.y <= 0.0f ||
+      !finite_v2(cam->position) || !finite_v2(cam->target) ||
+      !finite_f(cam->follow_speed) || !finite_f(cam->max_shake_px) ||
+      !finite_f(cam->trauma_decay) || !finite_f(cam->trauma) ||
+      !finite_f(cam->shake_time)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
 
@@ -96,8 +100,11 @@ MtResult mt_camera2d_update(MtCamera2D *cam, float dt_sec) {
 }
 
 MtVec2 mt_camera2d_world_to_screen(const MtCamera2D *cam, MtVec2 world) {
-  if (!cam || cam->zoom <= 0.0f)
+  if (!cam || !finite_f(cam->zoom) || cam->zoom <= 0.0f ||
+      !finite_v2(cam->viewport_size) || !finite_v2(cam->position) ||
+      !finite_v2(cam->shake_offset) || !finite_v2(world)) {
     return (MtVec2){0.0f, 0.0f};
+  }
   const float cx = cam->viewport_size.x * 0.5f;
   const float cy = cam->viewport_size.y * 0.5f;
   return (MtVec2){
@@ -107,8 +114,11 @@ MtVec2 mt_camera2d_world_to_screen(const MtCamera2D *cam, MtVec2 world) {
 }
 
 MtVec2 mt_camera2d_screen_to_world(const MtCamera2D *cam, MtVec2 screen) {
-  if (!cam || cam->zoom <= 0.0f)
+  if (!cam || !finite_f(cam->zoom) || cam->zoom <= 0.0f ||
+      !finite_v2(cam->viewport_size) || !finite_v2(cam->position) ||
+      !finite_v2(cam->shake_offset) || !finite_v2(screen)) {
     return (MtVec2){0.0f, 0.0f};
+  }
   const float cx = cam->viewport_size.x * 0.5f;
   const float cy = cam->viewport_size.y * 0.5f;
   return (MtVec2){
@@ -128,8 +138,11 @@ MtResult mt_fade2d_start(MtFade2D *fade, bool fade_out, float duration_sec) {
 }
 
 bool mt_fade2d_update(MtFade2D *fade, float dt_sec) {
-  if (!fade || fade->direction == 0 || !finite_f(dt_sec) || dt_sec < 0.0f)
+  if (!fade || fade->direction == 0 || !finite_f(dt_sec) || dt_sec < 0.0f ||
+      !finite_f(fade->duration) || fade->duration <= 0.0f ||
+      !finite_f(fade->elapsed)) {
     return false;
+  }
   fade->elapsed += dt_sec;
   const float t = clamp_f(fade->elapsed / fade->duration, 0.0f, 1.0f);
   fade->alpha = fade->direction > 0 ? t : (1.0f - t);
@@ -190,7 +203,9 @@ MtResult mt_fixed_loop2d_init(MtFixedLoop2D *loop, double fixed_dt,
 MtResult mt_fixed_loop2d_begin(MtFixedLoop2D *loop, double frame_dt,
                                size_t *out_steps) {
   if (!loop || !out_steps || !isfinite(frame_dt) || frame_dt < 0.0 ||
-      loop->fixed_dt <= 0.0) {
+      !isfinite(loop->fixed_dt) || !isfinite(loop->max_frame_dt) ||
+      !isfinite(loop->accumulator) || loop->fixed_dt <= 0.0 ||
+      loop->max_frame_dt < loop->fixed_dt || loop->accumulator < 0.0) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const double clamped =
@@ -202,7 +217,12 @@ MtResult mt_fixed_loop2d_begin(MtFixedLoop2D *loop, double frame_dt,
     ++steps;
     ++loop->ticks;
   }
-  loop->alpha = (float)(loop->accumulator / loop->fixed_dt);
+  float alpha = (float)(loop->accumulator / loop->fixed_dt);
+  if (alpha < 0.0f)
+    alpha = 0.0f;
+  if (alpha >= 1.0f)
+    alpha = nextafterf(1.0f, 0.0f);
+  loop->alpha = alpha;
   *out_steps = steps;
   return MT_SUCCESS;
 }

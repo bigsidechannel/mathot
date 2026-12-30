@@ -18,6 +18,66 @@ static inline uint8_t clamp_u8(int v) {
   return (uint8_t)v;
 }
 
+static inline bool valid_blend(MtSoft2DBlend mode) {
+  return mode == MT_SOFT2D_BLEND_ALPHA || mode == MT_SOFT2D_BLEND_ADDITIVE ||
+         mode == MT_SOFT2D_BLEND_MULTIPLY;
+}
+
+static inline int clamp_coord_lo(float v, uint32_t limit) {
+  if (v <= 0.0f)
+    return 0;
+  const float max_f = (float)limit;
+  if (v >= max_f)
+    return (int)limit;
+  return (int)floorf(v);
+}
+
+static inline int clamp_coord_hi(float v, uint32_t limit) {
+  if (v <= 0.0f)
+    return 0;
+  const float max_f = (float)limit;
+  if (v >= max_f)
+    return (int)limit;
+  return (int)ceilf(v);
+}
+
+static bool clip_line_to_fb(const MtSoft2D *fb, MtVec2 *a, MtVec2 *b) {
+  const float min_x = -0.5f;
+  const float min_y = -0.5f;
+  const float max_x = (float)fb->width - 0.5f;
+  const float max_y = (float)fb->height - 0.5f;
+  const float dx = b->x - a->x;
+  const float dy = b->y - a->y;
+  const float p[4] = {-dx, dx, -dy, dy};
+  const float q[4] = {a->x - min_x, max_x - a->x, a->y - min_y, max_y - a->y};
+  float t0 = 0.0f;
+  float t1 = 1.0f;
+  for (int i = 0; i < 4; ++i) {
+    if (p[i] == 0.0f) {
+      if (q[i] < 0.0f)
+        return false;
+    } else {
+      const float r = q[i] / p[i];
+      if (p[i] < 0.0f) {
+        if (r > t1)
+          return false;
+        if (r > t0)
+          t0 = r;
+      } else {
+        if (r < t0)
+          return false;
+        if (r < t1)
+          t1 = r;
+      }
+    }
+  }
+  const MtVec2 na = {a->x + t0 * dx, a->y + t0 * dy};
+  const MtVec2 nb = {a->x + t1 * dx, a->y + t1 * dy};
+  *a = na;
+  *b = nb;
+  return true;
+}
+
 static inline void blend_pixel(uint8_t *dst, MtSoft2DColor src,
                                MtSoft2DBlend mode) {
   if (src.a == 0)
@@ -102,22 +162,15 @@ MtResult mt_soft2d_clear(MtSoft2D *fb, MtSoft2DColor color) {
 
 MtResult mt_soft2d_fill_rect(MtSoft2D *fb, MtVec2 pos, MtVec2 size,
                              MtSoft2DColor color, MtSoft2DBlend blend) {
-  if (!fb || !isfinite(pos.x) || !isfinite(pos.y) || !isfinite(size.x) ||
-      !isfinite(size.y) || size.x < 0.0f || size.y < 0.0f) {
+  if (!fb || !valid_blend(blend) || !isfinite(pos.x) || !isfinite(pos.y) ||
+      !isfinite(size.x) || !isfinite(size.y) || size.x < 0.0f ||
+      size.y < 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  int x0 = (int)floorf(pos.x);
-  int y0 = (int)floorf(pos.y);
-  int x1 = (int)ceilf(pos.x + size.x);
-  int y1 = (int)ceilf(pos.y + size.y);
-  if (x0 < 0)
-    x0 = 0;
-  if (y0 < 0)
-    y0 = 0;
-  if (x1 > (int)fb->width)
-    x1 = (int)fb->width;
-  if (y1 > (int)fb->height)
-    y1 = (int)fb->height;
+  const int x0 = clamp_coord_lo(pos.x, fb->width);
+  const int y0 = clamp_coord_lo(pos.y, fb->height);
+  const int x1 = clamp_coord_hi(pos.x + size.x, fb->width);
+  const int y1 = clamp_coord_hi(pos.y + size.y, fb->height);
   for (int py = y0; py < y1; ++py) {
     uint8_t *row =
         fb->pixels + ((size_t)(uint32_t)py * fb->width + (uint32_t)x0) * 4U;
@@ -132,8 +185,14 @@ MtResult mt_soft2d_fill_rect(MtSoft2D *fb, MtVec2 pos, MtVec2 size,
 
 MtResult mt_soft2d_stroke_rect(MtSoft2D *fb, MtVec2 pos, MtVec2 size,
                                MtSoft2DColor color) {
-  if (!fb || size.x < 0.0f || size.y < 0.0f)
+  if (!fb || !isfinite(pos.x) || !isfinite(pos.y) || !isfinite(size.x) ||
+      !isfinite(size.y) || size.x < 0.0f || size.y < 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
+  }
+  if (size.x == 0.0f || size.y == 0.0f) {
+    ++fb->draw_calls;
+    return MT_SUCCESS;
+  }
   const MtResult r1 = mt_soft2d_fill_rect(fb, pos, (MtVec2){size.x, 1.0f},
                                           color, MT_SOFT2D_BLEND_ALPHA);
   const MtResult r2 =
@@ -152,23 +211,15 @@ MtResult mt_soft2d_stroke_rect(MtSoft2D *fb, MtVec2 pos, MtVec2 size,
 
 MtResult mt_soft2d_fill_circle(MtSoft2D *fb, MtVec2 center, float radius,
                                MtSoft2DColor color, MtSoft2DBlend blend) {
-  if (!fb || !isfinite(center.x) || !isfinite(center.y) || !isfinite(radius) ||
-      radius < 0.0f) {
+  if (!fb || !valid_blend(blend) || !isfinite(center.x) ||
+      !isfinite(center.y) || !isfinite(radius) || radius < 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const float r2 = radius * radius;
-  int x0 = (int)floorf(center.x - radius);
-  int y0 = (int)floorf(center.y - radius);
-  int x1 = (int)ceilf(center.x + radius);
-  int y1 = (int)ceilf(center.y + radius);
-  if (x0 < 0)
-    x0 = 0;
-  if (y0 < 0)
-    y0 = 0;
-  if (x1 > (int)fb->width)
-    x1 = (int)fb->width;
-  if (y1 > (int)fb->height)
-    y1 = (int)fb->height;
+  const int x0 = clamp_coord_lo(center.x - radius, fb->width);
+  const int y0 = clamp_coord_lo(center.y - radius, fb->height);
+  const int x1 = clamp_coord_hi(center.x + radius, fb->width);
+  const int y1 = clamp_coord_hi(center.y + radius, fb->height);
   for (int py = y0; py < y1; ++py) {
     const float dy = ((float)py + 0.5f) - center.y;
     for (int px = x0; px < x1; ++px) {
@@ -188,10 +239,16 @@ MtResult mt_soft2d_draw_line(MtSoft2D *fb, MtVec2 start, MtVec2 end,
       !isfinite(end.y)) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  int x0 = (int)lroundf(start.x);
-  int y0 = (int)lroundf(start.y);
-  const int x1 = (int)lroundf(end.x);
-  const int y1 = (int)lroundf(end.y);
+  MtVec2 a = start;
+  MtVec2 b = end;
+  if (!clip_line_to_fb(fb, &a, &b)) {
+    ++fb->draw_calls;
+    return MT_SUCCESS;
+  }
+  int x0 = (int)lroundf(a.x);
+  int y0 = (int)lroundf(a.y);
+  const int x1 = (int)lroundf(b.x);
+  const int y1 = (int)lroundf(b.y);
   const int dx = abs(x1 - x0);
   const int sx = x0 < x1 ? 1 : -1;
   const int dy = -abs(y1 - y0);
@@ -216,32 +273,35 @@ MtResult mt_soft2d_draw_line(MtSoft2D *fb, MtVec2 start, MtVec2 end,
 }
 
 MtResult mt_soft2d_blit_rgba(MtSoft2D *fb, MtSoft2DBlit blit) {
-  if (!fb || !blit.src_rgba || blit.src_w == 0 || blit.src_h == 0 ||
-      blit.dst_size.x <= 0.0f || blit.dst_size.y <= 0.0f) {
+  if (!fb || !blit.src_rgba || !valid_blend(blit.blend) || blit.src_w == 0 ||
+      blit.src_h == 0 || !isfinite(blit.dst_pos.x) ||
+      !isfinite(blit.dst_pos.y) || !isfinite(blit.dst_size.x) ||
+      !isfinite(blit.dst_size.y) || blit.dst_size.x <= 0.0f ||
+      blit.dst_size.y <= 0.0f) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  int x0 = (int)floorf(blit.dst_pos.x);
-  int y0 = (int)floorf(blit.dst_pos.y);
-  int x1 = (int)ceilf(blit.dst_pos.x + blit.dst_size.x);
-  int y1 = (int)ceilf(blit.dst_pos.y + blit.dst_size.y);
-  if (x0 < 0)
-    x0 = 0;
-  if (y0 < 0)
-    y0 = 0;
-  if (x1 > (int)fb->width)
-    x1 = (int)fb->width;
-  if (y1 > (int)fb->height)
-    y1 = (int)fb->height;
+  const int x0 = clamp_coord_lo(blit.dst_pos.x, fb->width);
+  const int y0 = clamp_coord_lo(blit.dst_pos.y, fb->height);
+  const int x1 = clamp_coord_hi(blit.dst_pos.x + blit.dst_size.x, fb->width);
+  const int y1 = clamp_coord_hi(blit.dst_pos.y + blit.dst_size.y, fb->height);
   for (int py = y0; py < y1; ++py) {
-    const float v = ((float)py - blit.dst_pos.y) / blit.dst_size.y;
+    float v = (((float)py + 0.5f) - blit.dst_pos.y) / blit.dst_size.y;
+    if (v < 0.0f)
+      v = 0.0f;
+    else if (v > 1.0f)
+      v = 1.0f;
     uint32_t sy = (uint32_t)(v * (float)blit.src_h);
     if (sy >= blit.src_h)
-      sy = blit.src_h - 1;
+      sy = blit.src_h - 1U;
     for (int px = x0; px < x1; ++px) {
-      const float u = ((float)px - blit.dst_pos.x) / blit.dst_size.x;
+      float u = (((float)px + 0.5f) - blit.dst_pos.x) / blit.dst_size.x;
+      if (u < 0.0f)
+        u = 0.0f;
+      else if (u > 1.0f)
+        u = 1.0f;
       uint32_t sx = (uint32_t)(u * (float)blit.src_w);
       if (sx >= blit.src_w)
-        sx = blit.src_w - 1;
+        sx = blit.src_w - 1U;
       const uint8_t *sp = blit.src_rgba + ((size_t)sy * blit.src_w + sx) * 4U;
       const MtSoft2DColor c = {
           .r = (uint8_t)((sp[0] * blit.tint.r) / 255),
@@ -306,19 +366,35 @@ static const uint8_t *glyph_rows(char ch) {
 
 MtResult mt_soft2d_draw_text(MtSoft2D *fb, MtVec2 pos, int scale,
                              MtSoft2DColor color, const char *text) {
-  if (!fb || !text || scale <= 0)
+  if (!fb || !text || scale <= 0 || scale > 64 || !isfinite(pos.x) ||
+      !isfinite(pos.y)) {
     return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const float fb_w = (float)fb->width;
+  const float fb_h = (float)fb->height;
+  const float glyph_w = (float)(5 * scale);
+  const float glyph_h = (float)(7 * scale);
+  if (pos.y >= fb_h || pos.y + glyph_h <= 0.0f) {
+    ++fb->draw_calls;
+    return MT_SUCCESS;
+  }
+  const int base_y = (int)floorf(pos.y);
   float cx = pos.x;
   for (const char *p = text; *p; ++p) {
-    const uint8_t *rows = glyph_rows(*p);
-    for (int ry = 0; ry < 7; ++ry) {
-      for (int rx = 0; rx < 5; ++rx) {
-        if ((rows[ry] >> (4 - rx)) & 1U) {
-          for (int sy = 0; sy < scale; ++sy) {
-            for (int sx = 0; sx < scale; ++sx) {
-              put_pixel(fb, (int)cx + rx * scale + sx,
-                        (int)pos.y + ry * scale + sy, color,
-                        MT_SOFT2D_BLEND_ALPHA);
+    if (cx >= fb_w)
+      break;
+    if (cx + glyph_w > 0.0f) {
+      const int base_x = (int)floorf(cx);
+      const uint8_t *rows = glyph_rows(*p);
+      for (int ry = 0; ry < 7; ++ry) {
+        for (int rx = 0; rx < 5; ++rx) {
+          if ((rows[ry] >> (4 - rx)) & 1U) {
+            for (int sy = 0; sy < scale; ++sy) {
+              for (int sx = 0; sx < scale; ++sx) {
+                put_pixel(fb, base_x + rx * scale + sx,
+                          base_y + ry * scale + sy, color,
+                          MT_SOFT2D_BLEND_ALPHA);
+              }
             }
           }
         }

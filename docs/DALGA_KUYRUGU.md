@@ -137,6 +137,12 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D8.34 12.08 · `836c613`/`96719ba`/`692eb39` Colab Linux Xvfb llvmpipe: Tanı listesinden `Shift+F7`/`Enter` ile sorunlu nesneye, `F2`/`F3` ile ad/dönüşüm düzenlemeye, `Shift+F3` ile eksik görsel onarımına ve `Escape` ile düzenli dönüşe klavye akışı ile görünür odak çerçevesi (`diag_kb_test.c`, `studyo-tani-klavye.py`) eklendi; `1360x824` ve `960x660` pencere boyutlarında kaydetme, yeniden açma, 6 odak PNG doğrulaması, geri alma/yineleme ve kilitli/gizli panel koruması hem normal `build-gpu` (7,86 sn) hem `build-gpu-asan` (ASan+LSan+UBSan, 11,29 sn) koşularında geçti (`diag_kb_ok modes=2 escape_return=1 collapsed_expand=1 tab_edit=1 undo_redo=1 rebind=1 zero_diag_reopen=1 hidden_panels=1 locked=1 wrap=16 isolated_input=1 focus_png=6`, `editor.invalid_test_args` OK).
 - [x] D8.35 13.08 · `836c613`/`96719ba`/`4da4f4b`/`692eb39` Colab Linux Xvfb llvmpipe: `scripts/lisans-kontrol.py`, `scripts/package_notices.py`, `cmake/Notices.cmake`, `third_party/windows-gpu.sha256`, `tests/license_audit.py` ve `tests/export_notices.py` ile depo, SDK, Linux/Windows uygulama, oyun ve Windows GPU kiti bildirimlerinin paket içeriğiyle bayt ve SHA-256 eşliği doğrulandı; `lisans-kontrol.py --repo` (`notices=7 links=7`), `build-debug` CPU CTest 77/77 (`tools.license_audit` 7,40 sn), `build-release` SDK `cpack` (`matched=4 missing=0 extra=0 byte_mismatch=0`), `paketle-uygulamalar.sh` Linux arşivi (`matched=6 missing=0 extra=0 byte_mismatch=0`) ile taşınmış editörde `editor.export_notices` hem normal `build-gpu` (14,84 sn) hem `build-gpu-asan` (20,66 sn) koşularında geçti (`EXPORT_NOTICES_OK matched=6 relocated=1 repaired=1 corrupt_preserved=1 conflicts=3 player=1`, `4da4f4b`/`edf6ca0`/`1356303` uzak CI yeşil).
 
+## Dalga 9 · Mathot 2.0 Çekirdek Sertleştirme ve Kapsam
+
+- [?] D9.1 `soft2d` alt-piksel blit negatif-float UBSan düzeltmesi, Liang-Barsky çizgi kırpması, ekran dışı float→int taşma koruması ve karışım/argüman doğrulaması ile `runtime2d` `NaN`/sınır/alfa korumaları ve genişletilmiş birim testleri (`tests/soft2d.c`, `tests/runtime2d.c`).
+- [ ] D9.2 `script_compiler` ve `script_vm` bozuk sözdizimi, derin ifade, döngü/yığın sınırı ve konak bağlama uç durum sertleştirmesi.
+- [ ] D9.3 `physics2_ext` (swept CCD, SAT çokgen, tek yönlü platform, yay bağlantısı) uç durum ve sayısal kararlılık test kapsamı.
+
 ## BLOCKED_HUMAN
 
 Otomatik testlerle kapatılamayan, gerçek insan katılımcı veya fiziksel
