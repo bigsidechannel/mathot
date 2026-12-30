@@ -39,5 +39,5 @@ python3 tests/kalite_kontrol.py
 
 İlk komut yerel Git bilgisi ve güncel devri okur. İkincisi kaynaklar,
 belgeler ve becerileri tarar. Son komut kural ihlallerinin yakalandığını
-sınar. GitHub Actions son iki denetimi çalıştırır. [Başlangıç komutu](../komutlar/06-temiz-baslangic.txt)
+sınar. GitHub Actions son iki denetimi çalıştırır. [Başlangıç komutu](ROADMAP.md)
 ile yeni sohbetten görev seçimini ayrıca sınayabilirsin.

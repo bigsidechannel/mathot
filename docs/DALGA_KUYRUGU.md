@@ -1,7 +1,7 @@
 # Mathot 2D Motor Dalga Kuyruğu
 
-Bu belge [vizyon](VIZYON.md), [2D motor yol haritası](2D_MOTOR_YOL_HARITASI.md),
-[ana plan](MASTER_PLAN.md) ve [güncel devir](DURUM.md) temel alınarak
+Bu belge [vizyon](ROADMAP.md), [2D motor yol haritası](ROADMAP.md),
+[ana plan](ROADMAP.md) ve [güncel devir](DURUM.md) temel alınarak
 otonom geliştirme paketlerini (`Dalga 1 -> 8`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 

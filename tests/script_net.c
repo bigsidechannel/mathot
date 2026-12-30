@@ -372,8 +372,54 @@ static void check_c23_game_replay_determinism(void) {
          (unsigned long long)live_replay_hash, (unsigned long long)live_hash);
 }
 
+static MtResult host_add_score(void *ud, const int64_t *args, size_t argc,
+                               int64_t *out_ret) {
+  if (!ud || argc != 2 || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  int64_t *acc = (int64_t *)ud;
+  *acc += args[0] * args[1];
+  *out_ret = *acc;
+  return MT_SUCCESS;
+}
+
+static void check_script_compiler_and_hosts(void) {
+  int64_t host_score = 10;
+  const MtVmHostBinding hosts[] = {
+      {.name = "add_score", .fn = host_add_score, .arity = 2},
+  };
+  const MtVmContext ctx = {
+      .hosts = hosts,
+      .host_count = 1,
+      .user_data = &host_score,
+  };
+  const char *src =
+      "// Compute boss bonus using while, if/else, mod, and host binding\n"
+      "let total = 0;\n"
+      "let i = 1;\n"
+      "while (i <= 5) {\n"
+      "  if (i % 2 == 1) {\n"
+      "    total = add_score(i, 10);\n"
+      "  } else {\n"
+      "    total = total + i;\n"
+      "  }\n"
+      "  i = i + 1;\n"
+      "}\n"
+      "return total;\n";
+  MtVmResult res = {0};
+  CHECK(mt_script_eval(src, &ctx, 500, &res) == MT_SUCCESS);
+  /* host_score starts 10, adds 1*10 + 3*10 + 5*10 = 90 => host_score == 100. */
+  CHECK(host_score == 100);
+  CHECK(res.top == 100);
+
+  /* Division by zero and syntax errors must fail cleanly. */
+  CHECK(mt_script_eval("return 10 / 0;", NULL, 50, &res) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_script_eval("let = ;", NULL, 50, &res) == MT_ERROR_INVALID_ARGUMENT);
+}
+
 int main(void) {
   check_vm_and_hotreload();
+  check_script_compiler_and_hosts();
   check_replay_and_netsim();
   check_c23_game_replay_determinism();
   return 0;

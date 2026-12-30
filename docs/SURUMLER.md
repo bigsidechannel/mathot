@@ -107,7 +107,7 @@ Beklemede — yayın sonrası `#96` içinde iki sahneli temiz kurulumdan
 ilk kez kullanan gerçek dış katılımcıyla üretim deneyine öncelik
 önerisi, kullanıcı kararı.
 Fiziksel Windows GPU/hoparlör sınanmadı; 1.x C23 API İngilizce, Doxygen
-Türkçe korunur. 26 Aralık 2026 [vizyon kararı](VIZYON.md) (`c136794`,
+Türkçe korunur. 26 Aralık 2026 [vizyon kararı](ROADMAP.md) (`c136794`,
 CI `51976269777` `8/8`, senkron temiz),
 [`#145`](https://github.com/bigsidechannel/mathot/issues/145)
 Seçenek 3 onayı / `#146`–`#147` faz ayrımı ile 27 Aralık 2026

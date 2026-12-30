@@ -1,0 +1,19 @@
+#ifndef MATHOT_STUDIO_LIBRARY_INTERNAL_H
+#define MATHOT_STUDIO_LIBRARY_INTERNAL_H
+
+#include "studio.h"
+#include <errno.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+bool studio_lib_upload(Studio *s, SDL_Surface *src, MtTexture *out);
+SDL_Surface *studio_lib_builtin(const char *name);
+bool studio_lib_sheet(Studio *s, bool icons);
+bool studio_lib_extension(const char *path, const char *suffix);
+bool studio_lib_decode(Studio *s, Media *m, const char *path);
+bool studio_lib_full_path(const Studio *s, const char *rel, char *out,
+                          size_t cap);
+
+#endif

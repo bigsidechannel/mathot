@@ -26,8 +26,10 @@
 #include <mathot/physics2_ext.h>
 #include <mathot/pool.h>
 #include <mathot/rng.h>
+#include <mathot/runtime2d.h>
 #include <mathot/save.h>
 #include <mathot/script_vm.h>
+#include <mathot/soft2d.h>
 #include <mathot/spatial2.h>
 #include <mathot/spline.h>
 #include <mathot/steering.h>

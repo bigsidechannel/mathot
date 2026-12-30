@@ -69,7 +69,7 @@ def catalog(rows, packs):
             url = REPO + "/issues/" + ref[1:]
             note = "GitHub iş kapanışı" if state == "done" else "İş kaydı"
         elif ref == "plan" and state != "done":
-            url = REPO + "/blob/main/docs/2D_MOTOR_YOL_HARITASI.md"
+            url = REPO + "/blob/main/docs/2D_MOTOR_ROADMAP.md"
             note = "Yol haritası · doğrulama kaydı eklenmedi"
         else:
             raise ValueError(f"{ident} kaynak eksik: {ref}")

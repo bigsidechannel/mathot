@@ -65,31 +65,35 @@ int main(void) {
   if (g.state != SC_STATE_PLAYING)
     return 6;
 
-  /* Step gameplay with movement + jumps and verify core collection + portal */
+  /* Step gameplay with movement + jump + dash and verify core collection */
   for (int i = 0; i < 40; ++i) {
-    sc_game_step(&g, (ScInput){.right = true, .jump = (i == 2)}, 1.0f / 60.0f);
+    sc_game_step(&g,
+                 (ScInput){.right = true, .jump = (i == 2), .dash = (i == 10)},
+                 1.0f / 60.0f);
   }
-  /* Simulate collecting all cores on Level 1 and entering portal */
-  for (int i = 0; i < g.core_count; ++i) {
-    g.player_pos = g.cores[i].pos;
+  /* Verify pure C23 Soft2D rendering of live game frame */
+  MtSoft2D *fb = NULL;
+  if (mt_soft2d_create(960, 540, &fb) != MT_SUCCESS)
+    return 12;
+  sc_game_render(&g, fb);
+  if (mt_soft2d_draw_calls(fb) < 10) {
+    mt_soft2d_destroy(fb);
+    return 13;
+  }
+  mt_soft2d_destroy(fb);
+
+  /* Clear all 3 sectors (including Mathot Script bonus) and reach Victory */
+  for (int lvl = 0; lvl < SC_LEVEL_COUNT; ++lvl) {
+    for (int i = 0; i < g.core_count; ++i) {
+      g.player_pos = g.cores[i].pos;
+      sc_game_step(&g, (ScInput){0}, 1.0f / 60.0f);
+    }
+    if (!g.portal_open || g.cores_collected != g.core_count)
+      return 7;
+    g.player_pos = g.portal_pos;
     sc_game_step(&g, (ScInput){0}, 1.0f / 60.0f);
   }
-  if (!g.portal_open || g.cores_collected != g.core_count)
-    return 7;
-
-  g.player_pos = g.portal_pos;
-  sc_game_step(&g, (ScInput){0}, 1.0f / 60.0f);
-  if (g.level != 1 || g.state != SC_STATE_PLAYING)
-    return 8;
-
-  /* Collect all cores on Level 2 and reach Victory */
-  for (int i = 0; i < g.core_count; ++i) {
-    g.player_pos = g.cores[i].pos;
-    sc_game_step(&g, (ScInput){0}, 1.0f / 60.0f);
-  }
-  g.player_pos = g.portal_pos;
-  sc_game_step(&g, (ScInput){0}, 1.0f / 60.0f);
-  if (g.state != SC_STATE_VICTORY || g.score < 1000)
+  if (g.state != SC_STATE_VICTORY || g.score < 1500)
     return 9;
 
   /* Verify deterministic replay hash & versioned save round-trip */

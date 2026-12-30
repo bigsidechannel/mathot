@@ -34,7 +34,7 @@ kayıt kaybı, farklı oyuncu çıktısı veya kapasite aşımı gösterirse ilg
 değişikliği ayır, önceki davranışla karşılaştır ve yayını durdur.
 Değişiklik 1.44.0 adayında birikir. Genel yapı düzeni ve dosya biçimi aynı.
 
-[Ürün vizyonu](VIZYON.md) öncelik ve karar sınırlarını açıklar.
+[Ürün vizyonu](ROADMAP.md) öncelik ve karar sınırlarını açıklar.
 26 Aralık 2026 kararıyla mathot, temiz projeden bağımsız oynanabilir
 2D oyuna giden akışı önceliklendiren profesyonel bir 2D oyun üretim
 ortamıdır; yeni 3B editör yatırımı güncel ürün yol haritasından
@@ -43,7 +43,7 @@ ortamıdır; yeni 3B editör yatırımı güncel ürün yol haritasından
 [editör çekirdeği](../src/editor/README.md) grafik kapalıyken çalışır.
 [Masaüstü uygulaması](../apps/studio/README.md) SDL3 olaylarını alır
 ve Vulkan ile çizer. Düzenlenen veriyi oynatma kopyasından ayırır.
-[Sahne biçimi ve kararlar](EDITOR_PLANI.md) bu sınırların parçasıdır.
+[Sahne biçimi ve kararlar](ROADMAP.md) bu sınırların parçasıdır.
 [#51](https://github.com/bigsidechannel/mathot/issues/51) kapsamında
 20 Aralık 2026 tarihinde kullanıcı onayıyla kodsuz etkileşimler için
 **Olay ve Eylem Listesi (`mathot-rules-v1`)** seçildi; düğüm grafiği
@@ -245,4 +245,4 @@ ipucu/seçim ve kamera/fare koordinat özeti) çizer. `Export Manifest` ve
 [mathot-player](../apps/player/player.c) piksel eşliği ve 1.x C23 genel API
 sözleşmesi etkilenmez.
 
-[Uygulama sırası](YOL_HARITASI.md) · [Geliştirme kuralları](GELISTIRME.md)
+[Uygulama sırası](ROADMAP.md) · [Geliştirme kuralları](GELISTIRME.md)

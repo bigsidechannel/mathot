@@ -1,7 +1,7 @@
 # Mathot Mühendislik Dersleri
 
 1.x dönemine ait ayrıntılı kök neden kayıtları
-[`docs/archive/DERSLER_1X.md`](archive/DERSLER_1X.md) içine arşivlenmiştir.
+[`docs/archive/SUMMARY_1X.md`](archive/SUMMARY_1X.md) içine arşivlenmiştir.
 
 ## Aktif Kurallar (2.0.0)
 

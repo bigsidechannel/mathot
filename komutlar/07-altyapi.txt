@@ -1,1 +1,0 @@
-Mathot deposunda AGENTS.md ve docs/ALTYAPI_DEVIR.md dosyalarını oku. git status -sb -uall ile mevcut çalışmayı koru. Son doğrulanan noktadan devam et. Hiçbir değişikliği sıfırlama. Yapılan işi tekrar etme. Tek işçi kullan. Yeni bir oturumda eksik yetkiyi varsayma. Commit veya push yapma.

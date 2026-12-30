@@ -89,4 +89,61 @@ MtResult mt_trigger2_update(MtTriggerZone2 *zone, MtTriggerProbe2 probe,
 MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment,
                                     MtHit2 *out);
 
+/** @brief 2D ray with origin, direction (need not be unit), and max distance. */
+typedef struct {
+  MtVec2 origin;
+  MtVec2 direction;
+  float max_distance;
+} MtRay2;
+
+/** @brief 2D raycast hit result. */
+typedef struct {
+  bool hit;
+  float distance;
+  MtVec2 point;
+  MtVec2 normal;
+} MtRayHit2;
+
+/** @brief Swept AABB continuous collision detection (CCD) hit result. */
+typedef struct {
+  bool hit;
+  float toi;     /**< Time of impact in [0, 1]. */
+  MtVec2 normal; /**< Impact normal pushing moving box away from target. */
+} MtSweepHit2;
+
+enum { MT_POLY2_MAX_VERTS = 16 };
+
+/** @brief Convex 2D polygon (3..MT_POLY2_MAX_VERTS vertices, CCW or CW). */
+typedef struct {
+  MtVec2 verts[MT_POLY2_MAX_VERTS];
+  size_t count;
+} MtPoly2;
+
+/** @brief Raycast against an axis-aligned 2D box. */
+MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out);
+
+/** @brief Raycast against a 2D circle. */
+MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out);
+
+/** @brief Swept AABB vs static AABB continuous collision test (prevents tunneling). */
+MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target,
+                        MtSweepHit2 *out);
+
+/** @brief Step a 2D body with swept AABB CCD against static obstacles. */
+MtResult mt_body2_step_ccd(MtBody2 *body, uint64_t step_ns,
+                           const MtAabb2 *obstacles, size_t obstacle_count,
+                           bool *out_collided);
+
+/** @brief Convex polygon vs convex polygon SAT collision test. */
+MtResult mt_collide_poly2(const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out);
+
+/** @brief Damped Hookean spring joint between two equal-mass 2D bodies. */
+MtResult mt_body2_constrain_spring(MtBody2 *a, MtBody2 *b, float rest_length,
+                                   float stiffness, float damping,
+                                   float dt_sec);
+
+/** @brief One-way platform resolution (only lands when descending from above). */
+MtResult mt_body2_resolve_oneway(MtBody2 *body, MtAabb2 platform,
+                                 float prev_bottom_y);
+
 #endif

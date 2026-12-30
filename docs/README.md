@@ -2,7 +2,7 @@
 
 [Görev haritası](MODUL_HARITASI.md) · [Bağımlılıklar](BAGIMLILIKLAR.md) · [Teknik borçlar](TEKNIK_BORCLAR.md)
 
-[Ana plan](MASTER_PLAN.md) · [Yeni sohbet komutları](../komutlar/README.md) · [Kabul listesi](KABUL_KRITERLERI.md)
+[Ana plan](ROADMAP.md) · [Kabul listesi](KABUL_KRITERLERI.md)
 
 | Soru | Belge |
 |---|---|
@@ -11,14 +11,14 @@
 | Colab ile işlemci testlerini nasıl çalıştırırım? | [Colab ve ajan akışı](COLAB.md) |
 | Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](../apps/studio/README.md) |
 | 2D editör arayüz tasarım sistemi ve token kuralları neler? | [UI tasarım sistemi (Obsidian Dark)](UI_TASARIM_SISTEMI.md) |
-| 2D dönüşüm gizmosu ve Camera Bounds nasıl çalışır? | [2D çalışma alanı](archive/STUDIO_1X_NOTES.md#etkileşimli-2d-gizmo-ve-camera-bounds-159) |
+| 2D dönüşüm gizmosu ve Camera Bounds nasıl çalışır? | [2D çalışma alanı](archive/SUMMARY_1X.md) |
 | 1.x hangi uyumluluğu sağlar? | [Genel API sözleşmesi](API.md) |
 | Sürümü nasıl kurar, tüketiciyi ve API belgelerini nasıl sınarım? | [Dağıtım ve geçiş](DAGITIM.md) |
-| Oyun geçişinde hangi sınırlar ve sürüm kararı kaydedildi? | [Uyumluluk](YOL_HARITASI.md#uyum) |
-| Ürünün yönü ve karar sınırları neler? | [Ürün vizyonu](VIZYON.md) |
+| Oyun geçişinde hangi sınırlar ve sürüm kararı kaydedildi? | [Uyumluluk](ROADMAP.md) |
+| Ürünün yönü ve karar sınırları neler? | [Ürün vizyonu](ROADMAP.md) |
 | Geçmiş sürümler nerede sınandı? | [Doğrulama geçmişi](DOGRULAMA_GECMISI.md) |
-| Editör hedefleri ve koşullu öneriler neler? | [Görsel editör planı](EDITOR_PLANI.md) ve [Uzun vadeli plan](UZUN_VADELI_PLAN.md) |
-| Editörden oyun teslimine ve 3B araçlara nasıl ilerlenir? | [Üretim hedefleri ve deneyler](EDITOR_HEDEFLERI.md) |
+| Editör hedefleri ve koşullu öneriler neler? | [Görsel editör planı](ROADMAP.md) ve [Uzun vadeli plan](ROADMAP.md) |
+| Editörden oyun teslimine ve 3B araçlara nasıl ilerlenir? | [Üretim hedefleri ve deneyler](ROADMAP.md) |
 | Projenin güncel aşaması nedir? | [Durum](DURUM.md) |
 | Otonom 2D geliştirme dalga kuyruğu ve `BLOCKED_HUMAN` listesi nedir? | [Dalga kuyruğu](DALGA_KUYRUGU.md) |
 | Modüller nasıl ayrılır? | [Mimari](MIMARI.md) |
@@ -56,9 +56,9 @@
 | Deterministik zamanlayıcı çizelgeleyici ve cooldown sayacı nasıl çalışır? | [timers modülü](../src/timers/README.md) |
 | Sabit kapasiteli yapay zekâ davranış ağacı nasıl çalışır? | [behavior modülü](../src/behavior/README.md) |
 | 2D ajan yönlendirme (Seek, Flee, Arrive, Separation) nasıl çalışır? | [steering modülü](../src/steering/README.md) |
-| Tam donanımlı 2D motorun hedefleri ve kabul sırası neler? | [2D motor yol haritası](2D_MOTOR_YOL_HARITASI.md) |
+| Tam donanımlı 2D motorun hedefleri ve kabul sırası neler? | [2D motor yol haritası](ROADMAP.md) |
 | Alt ajanlarla kim hangi işi yapar? | [Ajan orkestrasyonu](AJAN_ORKESTRASYONU.md) |
-| Hangi sırayla geliştireceğiz? | [Yol haritası](YOL_HARITASI.md) |
+| Hangi sırayla geliştireceğiz? | [Yol haritası](ROADMAP.md) |
 | Sesler ve görseller nasıl yüklenir? | [Varlık yönetimi](VARLIKLAR.md) |
 | Konsol ve Tracy nasıl çalışır? | [debug modülü](../src/debug/README.md) |
 | Nasıl test edip performans ölçeceğiz? | [Kalite planı](KALITE.md), [Performans ölçümleri](PERFORMANS.md) ve [Kararlılık matrisi](KARARLILIK.md) |
@@ -66,7 +66,7 @@
 | Vulkan penceresi nasıl açılır? | [renderer modülü](../src/renderer/README.md) |
 | Windows fiziksel GPU testi nasıl çalışır? | [Windows x64 Vulkan paketi](WINDOWS_GPU.md) |
 | Grafik katmanı nasıl çalışacak? | [Grafik mimarisi](GRAFIK.md) |
-| Hangi kararları aldık? | [Tasarım ve modüller](TASLAK.md) |
+| Hangi kararları aldık? | [Tasarım ve modüller](ROADMAP.md) |
 | Arayüzleri nasıl belgeleyeceğiz? | [Geliştirme kuralları](GELISTIRME.md) |
 | Son sürüm ne içeriyor? | [Değişiklik günlüğü](../CHANGELOG.md) ve [sürüm kuralları](SURUMLER.md) |
 | Hangi hata nasıl önlenir? | [Dersler](DERSLER.md) ve [motor kayıtları](https://github.com/bigsidechannel/mathot/issues) |

@@ -18,4 +18,4 @@
 
 ## Historical Notes
 
-Detailed 1.x milestone logs and acceptance transcripts are archived in [`docs/archive/STUDIO_1X_NOTES.md`](../../docs/archive/STUDIO_1X_NOTES.md).
+Detailed 1.x milestone logs and acceptance transcripts are archived in [`docs/archive/SUMMARY_1X.md`](../../docs/archive/SUMMARY_1X.md).

@@ -41,7 +41,8 @@ mathot_module(particles src/particles/particles2.c)
 mathot_module(tilemap src/tilemap/tilemap.c)
 mathot_module(graphics2_adv src/graphics2_adv/graphics2_adv.c)
 mathot_module(ai_physics2 src/ai_physics2/ai_physics2.c)
-mathot_module(script src/script/script_vm.c)
+mathot_module(script src/script/script_vm.c src/script/script_compiler.c)
+mathot_module(soft2d src/renderer/soft2d/soft2d.c)
 mathot_module(net src/net/net_replay.c)
 mathot_module(audio_dsp src/audio_dsp/audio_dsp.c)
 mathot_module(i18n src/i18n/i18n.c)
@@ -52,6 +53,7 @@ mathot_module(spatial src/spatial/spatial2.c)
 mathot_module(spline src/spline/spline.c)
 mathot_module(events src/events/events.c)
 mathot_module(rng src/rng/rng.c)
+mathot_module(runtime2d src/runtime2d/runtime2d.c)
 mathot_module(pool src/pool/pool.c)
 mathot_module(jobs src/jobs/jobs.c)
 mathot_module(timers src/timers/timers.c)
@@ -102,6 +104,7 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_test(tilemap tilemap)
     mathot_test(adv2d adv2d)
     mathot_test(script_net script_net)
+    mathot_test(soft2d soft2d)
     mathot_test(product product)
     mathot_test(tween tween)
     mathot_test(noise noise)
@@ -109,6 +112,7 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_test(spline spline)
     mathot_test(events events)
     mathot_test(rng rng)
+    mathot_test(runtime2d runtime2d)
     mathot_test(pool pool)
     mathot_test(jobs jobs)
     set_tests_properties(jobs.jobs PROPERTIES TIMEOUT 30)
@@ -198,7 +202,8 @@ if(MATHOT_GRAPHICS)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_library(mathot_studio_runtime OBJECT
       apps/studio/theme.c apps/studio/draw.c apps/studio/world.c
-      apps/studio/library.c apps/studio/atlas.c apps/studio/sim.c apps/studio/sim_anim.c
+      apps/studio/library.c apps/studio/library_assets.c apps/studio/atlas.c apps/studio/sim.c
+      apps/studio/sim_physics.c apps/studio/sim_runtime.c apps/studio/sim_anim.c
       apps/studio/sim_timeline.c apps/studio/sim_lighting.c
       apps/studio/frame_metrics.c apps/studio/input_actions.c
       apps/studio/gamepad.c
@@ -216,10 +221,12 @@ if(MATHOT_GRAPHICS)
     add_executable(mathot_editor_app apps/studio/editor.c
       apps/studio/edit_storage.c tests/studio/foundation_test.c
       tests/studio/foundation_systems_test.c tests/studio/foundation_pipeline_test.c
-      apps/studio/workspace.c apps/studio/commands.c apps/studio/commands_selection.c
-      apps/studio/input_events.c apps/studio/input_activate.c tests/studio/shell_test.c
+      apps/studio/workspace.c apps/studio/workspace_tiles.c apps/studio/commands.c apps/studio/commands_selection.c
+      apps/studio/input_events.c apps/studio/input_activate.c apps/studio/input_activate_anim.c
+      apps/studio/input_activate_systems.c tests/studio/shell_test.c
       apps/studio/panels.c apps/studio/hierarchy_panel.c
       apps/studio/inspector_panel.c apps/studio/drawer.c apps/studio/drawer_tabs.c
+      apps/studio/drawer_tabs_fx.c
       apps/studio/widgets.c apps/studio/selection.c
       apps/studio/layout.c apps/studio/package.c apps/studio/persistence.c
       apps/studio/gizmo.c apps/studio/gizmo_draw.c tests/studio/gizmo_test.c
@@ -229,7 +236,7 @@ if(MATHOT_GRAPHICS)
       apps/studio/test_input.c
       apps/studio/placement.c
       apps/studio/inspector.c apps/studio/history.c
-      apps/studio/project_flow.c apps/studio/guard.c
+      apps/studio/project_flow.c apps/studio/project_flow_ops.c apps/studio/guard.c
       tests/studio/preview_test.c tests/studio/diag_test.c
       tests/studio/anim_test.c tests/studio/sprite_anim_test.c
       tests/studio/tile_test.c

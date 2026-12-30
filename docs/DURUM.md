@@ -1,7 +1,7 @@
 # Mathot Güncel Durum ve Devir (`2.0.0`)
 
 1.x dönemine ait tüm ayrıntılı devir ve dalga kayıtları
-[`docs/archive/DURUM_1X.md`](archive/DURUM_1X.md) içine arşivlenmiştir.
+[`docs/archive/SUMMARY_1X.md`](archive/SUMMARY_1X.md) içine arşivlenmiştir.
 
 ## Mevcut Sürüm ve Mimari (`2.0.0`)
 

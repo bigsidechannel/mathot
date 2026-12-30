@@ -306,5 +306,57 @@ int main(void) {
   check_trigger_ordered_sequence();
   check_trigger_sequence_three_framerates();
   check_trigger_invalid_inputs();
+
+  /* Raycast AABB & Circle */
+  MtRayHit2 rh = {0};
+  CHECK(mt_raycast_aabb2((MtRay2){{0.0F, 1.0F}, {1.0F, 0.0F}, 20.0F},
+                         (MtAabb2){{5.0F, 0.0F}, {7.0F, 2.0F}}, &rh) == MT_SUCCESS);
+  CHECK(rh.hit && near_f(rh.distance, 5.0F) && near_f(rh.normal.x, -1.0F));
+
+  CHECK(mt_raycast_circle2((MtRay2){{0.0F, 0.0F}, {1.0F, 0.0F}, 10.0F},
+                           (MtCircle2){{5.0F, 0.0F}, 1.0F}, &rh) == MT_SUCCESS);
+  CHECK(rh.hit && near_f(rh.distance, 4.0F) && near_f(rh.normal.x, -1.0F));
+
+  /* Swept AABB CCD prevents tunneling through thin walls */
+  const MtAabb2 thin_wall = {{5.0F, -2.0F}, {5.1F, 2.0F}};
+  MtBody2 fast = {.position = {0.0F, 0.0F},
+                  .velocity = {500.0F, 0.0F},
+                  .acceleration = {0.0F, 0.0F},
+                  .half_extents = {0.5F, 0.5F}};
+  bool ccd_hit = false;
+  CHECK(mt_body2_step_ccd(&fast, 20000000ULL, &thin_wall, 1, &ccd_hit) ==
+        MT_SUCCESS);
+  CHECK(ccd_hit && fast.position.x < 5.0F);
+
+  /* Convex Polygon SAT */
+  const MtPoly2 tri_a = {.verts = {{0.0F, 0.0F}, {2.0F, 0.0F}, {1.0F, 2.0F}},
+                         .count = 3};
+  const MtPoly2 tri_b = {.verts = {{1.5F, 0.0F}, {3.5F, 0.0F}, {2.5F, 2.0F}},
+                         .count = 3};
+  const MtPoly2 tri_far = {.verts = {{10.0F, 0.0F}, {12.0F, 0.0F}, {11.0F, 2.0F}},
+                           .count = 3};
+  MtHit2 ph = {0};
+  CHECK(mt_collide_poly2(&tri_a, &tri_b, &ph) == MT_SUCCESS && ph.hit &&
+        ph.depth > 0.0F);
+  CHECK(mt_collide_poly2(&tri_a, &tri_far, &ph) == MT_SUCCESS && !ph.hit);
+
+  /* Damped spring joint pulls stretched bodies together */
+  MtBody2 sa = {.position = {0.0F, 0.0F}, .half_extents = {0.5F, 0.5F}};
+  MtBody2 sb = {.position = {10.0F, 0.0F}, .half_extents = {0.5F, 0.5F}};
+  CHECK(mt_body2_constrain_spring(&sa, &sb, 2.0F, 20.0F, 1.0F, 0.05F) ==
+        MT_SUCCESS);
+  CHECK(sa.velocity.x > 0.0F && sb.velocity.x < 0.0F);
+
+  /* One-way platform blocks descent from above, ignores ascent from below */
+  const MtAabb2 plat = {{0.0F, 4.0F}, {10.0F, 4.5F}};
+  MtBody2 runner = {.position = {5.0F, 4.8F},
+                    .velocity = {0.0F, -3.0F},
+                    .half_extents = {0.5F, 0.5F}};
+  CHECK(mt_body2_resolve_oneway(&runner, plat, 4.6F) == MT_SUCCESS);
+  CHECK(near_f(runner.position.y, 5.0F) && near_f(runner.velocity.y, 0.0F));
+  runner.position.y = 4.2F;
+  runner.velocity.y = 5.0F;
+  CHECK(mt_body2_resolve_oneway(&runner, plat, 3.5F) == MT_SUCCESS);
+  CHECK(near_f(runner.position.y, 4.2F) && near_f(runner.velocity.y, 5.0F));
   return 0;
 }

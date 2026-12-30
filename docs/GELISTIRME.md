@@ -78,7 +78,7 @@ kullanım örneği, kaynak ömrü, hata davranışı ve test komutlarını yaz.
 
 ## Bir işi teslim etme
 
-İşe başlamadan önce [ürün yönü](VIZYON.md), [güncel hedef](DURUM.md)
+İşe başlamadan önce [ürün yönü](ROADMAP.md), [güncel hedef](DURUM.md)
 ve işin son yorumlarını karşılaştır. Değişecek davranışı ve başarısız
 durumu yaz. Her kabul maddesi için ilgili kanıtı iş kaydına ekle.
 

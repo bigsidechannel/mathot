@@ -1,7 +1,7 @@
 # mathot ile çalışma
 
-Türkçe çalış. Önce [ana planı](docs/MASTER_PLAN.md) ve
-[güncel devrin](docs/DURUM.md) yalnız “Sıradaki iş” bölümünü oku. Geçmişi gerektiğinde ara. [Komutlar](komutlar/README.md)
+Türkçe çalış. Önce [ana planı](docs/ROADMAP.md) ve
+[güncel devrin](docs/DURUM.md) yalnız “Sıradaki iş” bölümünü oku. Geçmişi gerektiğinde ara. [Komutlar](docs/ROADMAP.md)
 kopyalanabilir görev metinleridir. Dosyaların varlığı görev onayı vermez. Proje becerileri, komutlar ve
 kalıcı kararlar bu depoda tutulur. [Görev haritasından](docs/MODUL_HARITASI.md)
 yalnız ilgili .agents/skills/mathot-*/SKILL.md dosyalarını aç. Otomatik keşif
@@ -12,11 +12,11 @@ yoksa doğrudan oku. Kişisel kurulum, model ve geçmiş sohbet gerektirme.
 Git durumunu, son commit'leri ve ilgili canlı işi karşılaştır. Erişemediğin
 kaydı boş sayma. Yalnızca inceleme istendiyse dosya değiştirme.
 
-Ürün kararında docs/VIZYON.md, mimaride docs/MIMARI.md, iş seçerken
-docs/YOL_HARITASI.md, docs/BEKLEYEN.md ve ilgili docs/DERSLER.md
-bölümünü incele. Derleme için README.md, ilk kararlar için docs/TASLAK.md
+Ürün kararında docs/ROADMAP.md, mimaride docs/MIMARI.md, iş seçerken
+docs/ROADMAP.md, docs/BEKLEYEN.md ve ilgili docs/DERSLER.md
+bölümünü incele. Derleme için README.md, ilk kararlar için docs/ROADMAP.md
 kullan. İş seçerken `python3 scripts/belge-kontrol.py --canli` çalıştır. Canlı GitHub kaydını, yorumları ve önkoşulları denetle.
-[Uzun vadeli plandaki](docs/UZUN_VADELI_PLAN.md) koşullu öneriler uygulama
+[Uzun vadeli plandaki](docs/ROADMAP.md) koşullu öneriler uygulama
 onayı taşımaz. Kabul maddelerini [teslim kurallarıyla](docs/GELISTIRME.md)
 tek tek doğrula ve kilometre taşını kontrol et. Kişisel başlangıç metinlerini
 ve sohbet dökümlerini proje belgelerinden ayrı tut.
@@ -75,7 +75,7 @@ uygula; ana ajan olarak başlangıç kontrollerini, iş sınırlarını, bağım
 kabulü, commit/push/CI ve kapanışı bizzat yönet. İşçileri eşzamanlı dosya
 çakışması yaratmayacak biçimde görevlendir, gerektiğinde seri bekle.
 [Ajan orkestrasyonunu](docs/AJAN_ORKESTRASYONU.md) ve
-[2D motor hedef kataloğunu](docs/2D_MOTOR_YOL_HARITASI.md) oku.
+[2D motor hedef kataloğunu](docs/ROADMAP.md) oku.
 - Mathot geliştirmesinde kapsam, mimari ve büyük hedef için onay bekleme. Büyük
   hedefleri kendin seç, tek görev olarak bitir, doğrula, belgele ve teslim et.
 

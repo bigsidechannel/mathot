@@ -2,7 +2,7 @@
 
 Sonuçlar yalnızca belirtilen dönemi ve sınanan sürümü kapsar.
 Aşama adları o dönemin planına aittir. [Güncel durum](DURUM.md)
-ve [editör kabul ölçütleri](EDITOR_PLANI.md) ayrıca izlenir.
+ve [editör kabul ölçütleri](ROADMAP.md) ayrıca izlenir.
 
 ## Geçmiş dönemler
 
@@ -72,19 +72,19 @@ kararlılık testi (`stability.soak`) tamamlandı. Onaylı ikinci dönem
 [Doğrulama ve CI kanıtı](https://github.com/bigsidechannel/mathot/issues/37).
 
 [1.14.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.14.0)
-ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 7–8 (ileri 2D ışık,
+ile [uzun vadeli plan](ROADMAP.md) Aşama 7–8 (ileri 2D ışık,
 iskelet, zengin metin, raycast, OBB SAT, A* ve davranış ağacı) tamamlandı.
 
 [1.15.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.15.0)
-ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 9–10 (adım sınırlı baytkod
+ile [uzun vadeli plan](ROADMAP.md) Aşama 9–10 (adım sınırlı baytkod
 betik VM, hot-reload, deterministik tekrar oynatma ve ağ benzetimi) tamamlandı.
 
 [1.16.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.16.0)
-ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 11 (3B matematik, 3B fizik
+ile [uzun vadeli plan](ROADMAP.md) Aşama 11 (3B matematik, 3B fizik
 ve 3B sahne/PBR/glTF doğrulaması) tamamlandı.
 
 [1.17.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.17.0)
-ile [uzun vadeli plan](UZUN_VADELI_PLAN.md) Aşama 12 (uzamsal ses/DSP,
+ile [uzun vadeli plan](ROADMAP.md) Aşama 12 (uzamsal ses/DSP,
 çoklu dil i18n ve erişilebilirlik) tamamlandı.
 
 [1.18.0](https://github.com/bigsidechannel/mathot/releases/tag/v1.18.0)
@@ -199,7 +199,7 @@ Bu kayıt yalnızca test kanıtı ekler. Motor sürümü 1.1.0 olarak kaldı.
 
 - [v0.5.0](https://github.com/bigsidechannel/mathot/releases/tag/v0.5.0)
   `0db8e70` ile yayımlandı. #1–#17 ve beş kilometre taşı kapalı.
-  İlk plan tamamlandı. Yeni [0.6.0–1.0.0 planı](YOL_HARITASI.md) onaylandı.
+  İlk plan tamamlandı. Yeni [0.6.0–1.0.0 planı](ROADMAP.md) onaylandı.
   [Sürüm CI sonuçları](https://github.com/bigsidechannel/mathot/actions/runs/50545291433)
   8/8 geçti. [Platform sonuçları ve paketler](DAGITIM.md).
 
@@ -256,7 +256,7 @@ ve [donanım sonucu](GRAFIK.md) birlikte tutulur.
 [mathot #18](https://github.com/bigsidechannel/mathot/issues/18) ve
 [oyun #5](https://github.com/bigsidechannel/yorunge-lab/issues/5) kapsamında
 v0.5.0 sabitlendi. Temiz klon ve iki sunum ortamının sonuçları
-[yol haritasında](YOL_HARITASI.md). [Oyun #6](https://github.com/bigsidechannel/yorunge-lab/issues/6)
+[yol haritasında](ROADMAP.md). [Oyun #6](https://github.com/bigsidechannel/yorunge-lab/issues/6)
 ile motorlu hedef 10 ms sabit adım ve eylem eşlemesine geçti. Temiz
 klonda Debug ve Release 3/3 geçti. [Oyun #7](https://github.com/bigsidechannel/yorunge-lab/issues/7)
 kapsamında pencere ve Vulkan sunumu mathot'a geçti. Fedora 45 X11
@@ -270,7 +270,7 @@ ve [sunum karşılaştırması](https://github.com/bigsidechannel/yorunge-lab/bl
 tamamlandı. Oyun sessiz kalıyor. Fedora 45 üzerinde aynı atışta süre
 medyanı SDL ile 11,889 ms, mathot ile 6,953 ms oldu.
 
-[Motor #19 kararı](YOL_HARITASI.md#uyum) o aşamada v0.5.0 sürümünü korudu.
+[Motor #19 kararı](ROADMAP.md) o aşamada v0.5.0 sürümünü korudu.
 Motor kodu değişmediği için v0.6.0 etiketi oluşturulmadı. Tuş tekrarları
 ve sık güncellenen dokular için #25 ve #26 tamamlandı.
 

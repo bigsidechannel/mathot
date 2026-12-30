@@ -1075,7 +1075,7 @@ düzenleme, ızgara hizalama ve sürükleme birleştirmeli geri al/yinele
 ## 1.10.0 — 2026-12-20
 
 #38, #39, #40 Editör Aşama 1 (proje ve sürümlü sahne dosyaları) ile
-[uzun vadeli geliştirme planı](docs/UZUN_VADELI_PLAN.md) tamamlandı.
+[uzun vadeli geliştirme planı](docs/ROADMAP.md) tamamlandı.
 `editor_project.h` (UTF-8 Türkçe yol, klasör taşıma, dolu klasör koruması)
 ve `editor_scene.h` (atomik yazma, FNV-1a bütünlük, bilinmeyen sürüm ve
 yinelenen kimlik koruması) 1.x genel API sözleşmesini koruyarak eklendi;
@@ -1236,7 +1236,7 @@ llvmpipe üzerinde doğrulandı. Windows fiziksel GPU testi yapılmadı.
 - #20 Dünya ve ekran uzayında pozitif kalınlıklı, toplu çizilen 2D çizgi
   API'si (`MtLine2`, `mt_renderer_lines`) ve piksel doğrulama testi eklendi.
 
-- #19 [Yörünge Lab uyumluluk değerlendirmesi](docs/YOL_HARITASI.md#uyum)
+- #19 [Yörünge Lab uyumluluk değerlendirmesi](docs/ROADMAP.md)
   tamamlandı. 0.6.0 entegrasyon hedefinde motor kodu ve genel API
   değişmediği için v0.5.0 korundu.
 

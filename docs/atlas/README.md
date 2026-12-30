@@ -1,6 +1,6 @@
 # Mathot 2D ilerleme haritası
 
-[README](../../README.md) · [Katalog](kriterler.tsv) · [Etkileşimli panel](index.html) · [2D hedefleri](../2D_MOTOR_YOL_HARITASI.md)
+[README](../../README.md) · [Katalog](kriterler.tsv) · [Etkileşimli panel](index.html) · [2D hedefleri](../ROADMAP.md)
 
 ![Vulkan 1.3 ve C23 ile Mathot 2D hedefleri](progress.svg)
 

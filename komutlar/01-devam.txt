@@ -1,7 +1,0 @@
-Türkçe çalış. Mathot deposunu aç (açık Mathot çalışma alanını kullan). pwd ve git rev-parse --show-toplevel ile doğru depoda olduğunu doğrula. Önce AGENTS.md, docs/MASTER_PLAN.md ve docs/DURUM.md içindeki güncel devri oku. AGENTS.md okuma ve doğrulama kurallarını uygula. docs/MODUL_HARITASI.md üzerinden görevle ilişkili SKILL.md dosyalarını aç. Önceki sohbeti varsayma. Git durumunu, son commit'leri ve ilgili canlı iş kaydını karşılaştır. Erişemediğin veriyi açıkça belirt. Mevcut değişiklikleri koru.
-
-Tamamlanmış işleri tekrarlamadan sıradaki tek görevi öner. Bekleyen teslim ile yeni geliştirmeyi ayır. Hedefi, dosya sınırını, testleri ve varsa gerekli kararları kısa yaz. Büyük geliştirme öncesi başlama onayımı bekle. Onaydan önce dosya değiştirme veya derleme başlatma.
-
-Onay verdiğimde o kapsamı tek görev olarak bitir. Ara aşamalarda teslim için durma. Tek işçiyle derle, docs/KABUL_KRITERLERI.md uyarınca test et, kapsam içindeki hataları gider ve tekrar doğrula. Arayüz değişiyorsa docs/UI_REFERANSLARI.md içindeki iki görseli incele. Belgeleri ve güncel devri diskte güncelle. Sonunda değişiklikleri, test sonuçlarını ve açık riskleri bildir.
-
-Commit, push, GitHub'da değişiklik veya yayın yapma.
