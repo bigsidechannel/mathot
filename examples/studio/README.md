@@ -377,20 +377,30 @@ python3 scripts/studyo-agac.py build-gpu/mathot-editor
 
 ## Editörden tek işlemle oyun paketleme · #100
 
-Kayıtlı bir proje açıkken sağ panelin altındaki `Oyunu paketle` (dar
-pencerede `Paketle`) düğmesi `studio_export_game` ile Python veya kaynak
-ağacı gerektirmeden mevcut platform için bağımsız oyun dizini üretir:
+Kayıtlı bir proje açıkken **File → Package Game** veya **Tools → Package
+Game** ile kullandığın platform için bağımsız bir oyun dizini oluştur.
+`studio_export_game` Python veya kaynak ağacı gerektirmez. Çıktıya
+şu bileşenleri ekler.
 oynatıcı (`mathot-player` / `mathot-player.exe`), Windows'ta `SDL3.dll`,
 `editor-data/`, `project/` (`dist/` hariç), `VERSION.txt`,
-`LICENSES/third_party.md` ve başlatıcı (`oyna.sh` / `oyna.bat`).
+`game.pak`, `LICENSES/third_party.md`, listedeki `LICENSES/licenses/`
+metinleri ve başlatıcı (`oyna.sh` / `oyna.bat`).
 
 Zorunlu oynatıcı, `editor-data`, `project.mtproj` veya Windows'ta `SDL3.dll`
-eksikse hiçbir dosya yazmadan eksik bileşeni bildirir; paketleme geçici
-`.tmp` dizininde tamamlanıp atomik taşınır ve hatada önceki sağlam çıktı
-korunur.
+eksikse editör eksik bileşeni bildirir. Paketleme geçici `.tmp` dizininde
+tamamlanır. Hedefte önceki oyun paketi varsa değişim sırasında `.bak`
+olarak saklanır. Başka bir klasörün veya önceden kalmış bir `.tmp` ya da
+`.bak` dizininin üzerine yazılmaz.
+
+Editör, üçüncü taraf metinlerini kendi içinden çıkarır. Taşınmış bir
+kurulumda üst dizinlerden lisans toplamaz. Eksik `editor-data/OFL.txt`
+pakete eklenir. Kurulumdaki kopya farklıysa dışa aktarım durur ve önceki
+paket korunur. [Bildirim denetimi](../../docs/PAKET_UYUMLULUK.md)
+hem klasörü hem de dağıtılacak arşivi okuyabilir.
 
 ```sh
 python3 scripts/studyo-paketle-editor.py build-gpu/mathot-editor
+python3 tests/export_notices.py build-gpu/mathot-editor build-gpu/mathot-player
 ```
 
 ## Kural satırı düzenleme, sıralama ve geri alma · #99, #103 ve #105
@@ -613,6 +623,33 @@ python3 scripts/studyo-tani.py build-gpu/mathot-editor
 
 [Tanı testi](diag_test.c) Fedora 45 X11 üzerinde RTX 5070 Laptop ve
 llvmpipe ile geçti (`cap=16 fixed_count=0`). Windows sınanmadı.
+
+### Tanıdan düzenlemeye klavyeyle dönme · D8.34
+
+1. `Shift+F7` veya **Tools → Diagnostics** ile tanı listesini aç.
+   `↑` ve `↓` ya da `Shift+Tab` ve `Tab` ile kayıtlar arasında dolaş.
+   Odaktaki satır görünür kalır. Son kayıttan tekrar ilkine geçebilirsin.
+   Tanı odağı açıkken bu tuşlar oyundaki karakteri hareket ettirmez.
+2. `Enter` ile önizlemeyi durdur ve sorunun bağlı olduğu nesneyi seç.
+   Gizli sahne ağacı ve kapalı üst dallar açılır. Hedefi gizleyen
+   filtreler temizlenir. Nesnesi olmayan bir tanıda başka bir nesne
+   seçilmez. `Esc` ile de doğrudan düzenlemeye dönebilirsin.
+3. `F2` ile adı, `F3` ile X konumunu düzenle. `Tab` ve `Shift+Tab` ad
+   ve beş dönüşüm alanı arasında geçer. Boş geçilen alan değişmez.
+   `Enter` değeri uygular, `Esc` o alandaki girişi iptal eder.
+4. Kayıp veya bozuk bir görseli mevcut bir görselle yeniden bağlamak
+   için `Shift+F3` kullan. Sağlam görseller korunur. Kilitli nesne veya
+   katman için önce kilidi aç. `Z` ile geri al, `Y` ile yinele.
+   `S` ile kaydet ve tanıları tekrar aç.
+
+[Klavye testi](../../scripts/studyo-tani-klavye.py) 1360×824 ve 960×660
+pencerelerde tanı satırının, ölçek alanının ve boş listenin odak
+çerçevelerini denetler. Altı PNG'yi saklamak için henüz var olmayan bir
+dizin ver. Parametreyi çıkarırsan görüntüler geçici dizinde kalır.
+
+```sh
+python3 scripts/studyo-tani-klavye.py build-gpu/mathot-editor --shots-dir build-gpu/tani-odak
+```
 
 ## Önizleme ve bağımsız çalıştırma eşliği
 

@@ -231,8 +231,10 @@ int main(int argc, char **argv) {
     layout_mode = 2;
   else if (argc == 3 && strcmp(argv[1], "--test-layout-corrupt") == 0)
     layout_mode = 3;
+  const bool diag_shots = argc == 6 && !strcmp(argv[1], "--test-diag-kb") &&
+                          !strcmp(argv[4], "--shots-dir") && argv[5][0];
   const bool keyboard_args =
-      argc == 4 && argv[2][0] &&
+      (argc == 4 || diag_shots) && argv[2][0] &&
       (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact"));
   const bool keyboard_reopen =
       keyboard_args && !strcmp(argv[1], "--test-keyboard-reopen");
@@ -853,7 +855,8 @@ int main(int argc, char **argv) {
         break;
     }
     if (diag_kb_test && ok) {
-      ok = studio_check_diag_kb(&s, frames, argv[2], diag_kb_reopen);
+      ok = studio_check_diag_kb(&s, frames, argv[2], diag_kb_reopen,
+                                diag_shots ? argv[5] : NULL);
       if (!ok)
         SDL_SetError("Tanı klavye adımı %d başarısız", frames);
       if (++frames == diag_kb_limit)

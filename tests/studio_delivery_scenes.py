@@ -127,6 +127,7 @@ def make_synthetic_repo(base: Path) -> Path:
     (repo / "scripts/paketle-uygulamalar.sh").chmod(0o755)
     shutil.copy2(PACK_WIN_ED_PY, repo / "scripts/paketle-windows-editor.py")
     shutil.copy2(PACK_GAME_PY, repo / "scripts/oyun-paketle.py")
+    shutil.copy2(ROOT / "scripts/package_notices.py", repo / "scripts/package_notices.py")
     (repo / "scripts/studyo-olcek.py").write_text(
         "import os, sys\n"
         "if os.environ.get('FAKE_SCALE_MODE') == 'fail':\n"
@@ -853,6 +854,7 @@ def test_studyo_coklu_sahne(tmp: Path, wrapper: Path) -> None:
     shutil.copy2(THIRD_PARTY, studio / "third_party/README.md")
     shutil.copytree(THIRD_PARTY_LICENSES, studio / "third_party/licenses", dirs_exist_ok=True)
     shutil.copy2(PACK_GAME_PY, studio / "scripts/oyun-paketle.py")
+    shutil.copy2(ROOT / "scripts/package_notices.py", studio / "scripts/package_notices.py")
     studio_script = studio / "scripts/studyo-coklu-sahne.py"
     shutil.copy2(COKLU_PY, studio_script)
     populate_build_dir(studio, wrapper)
@@ -956,6 +958,7 @@ def test_studyo_iki_sahne(tmp: Path, wrapper: Path) -> None:
     shutil.copy2(THIRD_PARTY, studio / "third_party/README.md")
     shutil.copytree(THIRD_PARTY_LICENSES, studio / "third_party/licenses", dirs_exist_ok=True)
     shutil.copy2(PACK_GAME_PY, studio / "scripts/oyun-paketle.py")
+    shutil.copy2(ROOT / "scripts/package_notices.py", studio / "scripts/package_notices.py")
     write_fixtures(studio / "fixtures")
     j2 = base / "iki_studio.json"
     ok2 = run_expect_ok(

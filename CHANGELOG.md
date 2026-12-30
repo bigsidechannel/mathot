@@ -2,6 +2,15 @@
 
 ## Yayımlanmamış
 
+- **D8.34** · [Tanı listesinden](examples/studio/README.md) `Shift+F7`
+  ve `Enter` ile sorunlu nesneye, `F2` ve `F3` ile ad ve dönüşüm
+  alanlarına gidilebilir. `Shift+F3` bozuk görsel bağlantısını onarır.
+  İki pencere boyutunda odak, geri alma ve yeniden açma sınanır.
+- **D8.35** · [Paket denetimi](docs/PAKET_UYUMLULUK.md) SDK, uygulama,
+  oyun ve Windows GPU kitindeki bildirimleri paket içeriğiyle karşılaştırır.
+  Taşınmış editör eksiksiz bir bildirim dizini üretir. Dışa aktarma
+  başarısız olduğunda önceki oyun paketi korunur.
+
 - Dalga 8 D8.32–D8.33 kapsamında [geriye uyumlu 1.x C23 kayıt sürümü göçü](src/save/README.md)
   (`MtSaveMigrateInfo`, `MtSaveMigrateFn`, `MtSaveReadOptions`, `MtSavePair`,
   `mt_save_version`, `mt_save_remove`, `mt_save_write_versioned`,

@@ -4,6 +4,41 @@ Bu belge `mathot 1.43.0` için temiz Linux ve Windows paketleme sonuçlarını,
 C23 SDK sürüm geçiş matrisini ve Dalga 1 öncesi eski kayıt / yan dosya
 biçimlerinin gerçek C23 yükleyicilerle doğrulama özetini kaydeder.
 
+## Dağıtılacak dosyaların bildirimlerini denetleme · D8.35
+
+Önce [kaynak listesini](../third_party/README.md), ardından **üretilen**
+klasörü veya arşivi denetle. Aşağıdaki örneklerde her kalıpla yalnız bir
+arşiv eşleşmelidir. Her başarılı denetim sıfır çıkış kodu verir. CI için
+`--json` seçeneği de kullanılabilir.
+
+```sh
+python3 scripts/lisans-kontrol.py --repo
+python3 scripts/lisans-kontrol.py --package build-release/mathot-*.tar.gz --kind sdk
+python3 scripts/lisans-kontrol.py --package dist/mathot-*-Apps-Linux-*.tar.gz --kind linux-apps
+python3 scripts/lisans-kontrol.py --package build-windows-gpu/dist/mathot-*-Apps-Windows-*.zip --kind windows-apps
+python3 scripts/lisans-kontrol.py --package ornek-proje/dist/linux --kind game --json
+python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-gpu.zip --kind windows-gpu
+```
+
+| Çıktı | Beklenen içerik nasıl belirlenir? |
+|---|---|
+| SDK | `mathotTargets.cmake` içindeki dosya, ses ve grafik özellikleri ile statik kitaplıktaki Tracy işaretleri kullanılır. Liste `share/mathot/third_party.md` konumundadır. |
+| Uygulama ve oyun | Çalışma zamanı için VMA, tomlc17, stb_image ve miniaudio metinleri bulunur. Dağıtılan SDL3.dll, yazı atlası ve Tracy için ilgili metinler eklenir. Liste `LICENSES/third_party.md` konumundadır. |
+| Windows GPU test kiti | `licenses/` altındaki çalışma zamanı ve SDL3 metinleri, LLVM, Vulkan ve CMake dosyalarıyla birlikte denetlenir. |
+
+[Denetleyici](../scripts/lisans-kontrol.py) dizin, ZIP, TAR.GZ ve TGZ
+okur. Arşivi diske açmaz. Listedeki yollar ve sıra, eksik ya da fazladan
+bildirimler ve depo kopyalarındaki baytlar karşılaştırılır. SDL3 metni
+3.4.22 sürümüne sabitlenmiştir. GPU kitinde dış araçlara ait LLVM, Vulkan
+ve CMake dosyaları için varlık ve boş olmama koşulu aranır. Kaynak
+arşivlerinin SHA-256 değerlerini [çapraz derleme](../scripts/windows-gpu.sh)
+ayrıca doğrular.
+
+Taşınmış bir editörde de **File → Package Game** bildirimleri üretebilir.
+Paketleyiciler ve olumsuz örnekler [paket testinde](../tests/license_audit.py),
+eski çıktının korunması [editör testinde](../tests/export_notices.py)
+denetlenir. Aşağıdaki D6.2 boyutları ve özetleri o dönemin paketlerine aittir.
+
 ## 1. Paketleme Özeti
 
 | Paket | Boyut / Kapsam | SHA256 | Doğrulama |

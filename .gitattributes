@@ -1,0 +1,3 @@
+# Windows ve Linux paketlerinde bildirimler aynı baytları taşımalı.
+third_party/licenses/*.txt text eol=lf
+assets/editor/OFL.txt text eol=lf

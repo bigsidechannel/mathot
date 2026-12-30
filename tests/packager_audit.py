@@ -227,6 +227,12 @@ def check_packager(root: Path, valid_proj: Path) -> None:
         (valid_proj / "scenes" / "main.mtscene").read_bytes()
     )
     (valid_proj / "assets" / "keep.mtscene.selection").write_bytes(b"asset-keep")
+    (valid_proj / "dist").mkdir()
+    (valid_proj / "dist/old.tar.gz").write_bytes(b"old")
+    (valid_proj / "game.so.hot.1").write_bytes(b"temporary")
+    (valid_proj / "game.dll.hot.2").write_bytes(b"temporary")
+    excluded = ("project/scenes/main.mtscene.selection", "project/scenes/main.mtscene.autosave",
+                "project/dist/old.tar.gz", "project/game.so.hot.1", "project/game.dll.hot.2")
     dist = root / "dist"
     name = "deneme-oyun"
 
@@ -262,7 +268,7 @@ def check_packager(root: Path, valid_proj: Path) -> None:
             raise AssertionError(f"Linux paketinde beklenmeyen lisans: {forbidden_lic}")
     if not (members[f"{lin_pkg}/oyna.sh"].mode & stat.S_IXUSR):
         raise AssertionError("Linux paketinde oyna.sh çalıştırılabilir değil")
-    for forbidden in ("project/scenes/main.mtscene.selection", "project/scenes/main.mtscene.autosave"):
+    for forbidden in excluded:
         if f"{lin_pkg}/{forbidden}" in members:
             raise AssertionError(f"Linux paketine editör durumu sızdı: {forbidden}")
 
@@ -297,7 +303,7 @@ def check_packager(root: Path, valid_proj: Path) -> None:
             raise AssertionError(f"Windows paketinde eksik öğe: {rel}")
     if f"{win_pkg}/LICENSES/licenses/Tracy.txt" in wnames:
         raise AssertionError("Windows paketinde Tracy.txt olmamalı")
-    for forbidden in ("project/scenes/main.mtscene.selection", "project/scenes/main.mtscene.autosave"):
+    for forbidden in excluded:
         if f"{win_pkg}/{forbidden}" in wnames:
             raise AssertionError(f"Windows paketine editör durumu sızdı: {forbidden}")
 
@@ -307,6 +313,27 @@ def check_packager(root: Path, valid_proj: Path) -> None:
         raise AssertionError("Kaynak .autosave dosyası silindi")
 
     dist_before = snapshot(dist)
+    cmd = [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(valid_proj),
+           "--player", str(lin_player), "--editor-data", str(editor_data), "--name", name, "--out"]
+    for out in (valid_proj, valid_proj / "assets/tmp", editor_data / "out"):
+        run_expect_fail([*cmd, str(out)], "recursive output")
+    nested = valid_proj / "dist"
+    for _ in range(2):
+        subprocess.run([*cmd, str(nested)], capture_output=True, check=True, timeout=20)
+    with tarfile.open(nested / lin_tar.name, "r:gz") as tf:
+        if any(m.name.startswith(f"{lin_pkg}/project/dist") for m in tf):
+            raise AssertionError("Eski çıktılar veya geçici dosyalar paketlendi.")
+    for link in (valid_proj / "assets/outside", editor_data / "outside"):
+        link.symlink_to(tools_dir)
+        run_expect_fail([*cmd, str(dist)], "linked directory")
+        link.unlink()
+    sha_target = nested / (lin_tar.name + ".sha256")
+    sha_target.unlink()
+    sha_target.mkdir()
+    before = snapshot(nested)
+    run_expect_fail([*cmd, str(nested)], "sha target is directory")
+    if snapshot(nested) != before or snapshot(dist) != dist_before:
+        raise AssertionError("Geçersiz bir çıktı eski paketi değiştirdi.")
 
     def make_bad_copy(label: str, mutate) -> Path:
         copy = root / f"pkg_bad_{label}"

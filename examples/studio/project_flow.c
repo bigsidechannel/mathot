@@ -117,8 +117,10 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
   static size_t saved_ver_len = 0;
   const char *out_dir = args[1];
   if (step == 0) {
-    SDL_strlcpy(s->edit->export_out_dir, out_dir,
-                sizeof(s->edit->export_out_dir));
+    if (SDL_strlcpy(s->edit->export_out_dir, out_dir,
+                    sizeof(s->edit->export_out_dir)) >=
+        sizeof(s->edit->export_out_dir))
+      return false;
     SDL_snprintf(ver_path, sizeof(ver_path), "%s/VERSION.txt", out_dir);
     SDL_snprintf(empty_base, sizeof(empty_base), "%s.empty_base", out_dir);
     SDL_snprintf(stage_path, sizeof(stage_path), "%s.tmp", out_dir);
@@ -131,6 +133,11 @@ bool studio_check_export_game(Studio *s, int step, char **args) {
     return s->shell_menu == 1 && studio_test_click(s, EXPORT_GAME, 0);
   }
   if (step == 2) {
+    /* Önceki başarılı paketin dosyaları yeni bir hata sonucunu gizlemesin. */
+    if (!SDL_strstr(s->app.status, "Standalone game package created.")) {
+      fprintf(stderr, "export failed: %s\n", s->app.status);
+      return false;
+    }
     char p_player[1280], p_data[1280], p_proj[1280], p_lic[1280],
         p_launch[1280];
 #ifdef _WIN32

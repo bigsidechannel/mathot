@@ -73,3 +73,31 @@ bool studio_test_edit(const Studio *s, Action action, int index,
   return studio_test_click(s, action, index) && studio_test_key(SDLK_DELETE) &&
          push_text(text) && studio_test_key(SDLK_RETURN);
 }
+
+bool studio_test_capture_png(Studio *s, const char *path) {
+  if (!path || !path[0])
+    return true;
+  const MtColor clear_bg =
+      studio_theme_color(studio_theme_current()->background, 1.0f);
+  MtImage img = {0};
+  for (int attempt = 0; attempt < 4; ++attempt) {
+    if (!studio_draw(s))
+      return false;
+    if (mt_renderer_capture(s->renderer, clear_bg, &img) != MT_SUCCESS)
+      return false;
+    if (img.rgba && img.width > 0 && img.height > 0)
+      break;
+    mt_image_free(&img);
+  }
+  if (!img.rgba || img.width == 0 || img.height == 0) {
+    mt_image_free(&img);
+    return false;
+  }
+  SDL_Surface *surf = SDL_CreateSurfaceFrom((int)img.width, (int)img.height,
+                                            SDL_PIXELFORMAT_RGBA32, img.rgba,
+                                            (int)img.width * 4);
+  const bool saved = surf && SDL_SavePNG(surf, path);
+  SDL_DestroySurface(surf);
+  mt_image_free(&img);
+  return saved;
+}

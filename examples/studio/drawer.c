@@ -1912,7 +1912,13 @@ void panel_output_log(Studio *s) {
   const uint32_t dedge = (show_diag || s->edit->diag_count > 0)
                              ? (s->edit->diag_count > 0 ? th->stop : th->focus)
                              : th->border;
-  studio_ui_rounded_framed(s, dr, th->radius_control, dbg, dedge);
+  if (show_diag && s->edit->diag_focus && !s->edit->diag_count) {
+    studio_ui_focus_framed(s, dr, th->radius_control, dbg);
+    s->focus_visible = true;
+    s->focus_rect = dr;
+  } else {
+    studio_ui_rounded_framed(s, dr, th->radius_control, dbg, dedge);
+  }
   if (show_diag)
     studio_ui_left_accent_bar(s, dr,
                               s->edit->diag_count > 0 ? th->stop : th->focus);
@@ -1949,6 +1955,11 @@ void panel_output_log(Studio *s) {
     if (s->edit->diag_selected < 0 ||
         s->edit->diag_selected >= s->edit->diag_count)
       s->edit->diag_selected = 0;
+    if (s->edit->diag_focus) {
+      /* Boyut değişiminde görünür satır sayısını yeniden kullan. */
+      const int selected = s->edit->diag_selected;
+      s->offset = SDL_clamp(s->offset, selected - visible + 1, selected);
+    }
     s->offset =
         SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
     if (s->edit->diag_count > visible) {

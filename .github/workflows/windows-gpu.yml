@@ -15,35 +15,40 @@ jobs:
       - run: bash scripts/windows-gpu.sh
       - name: Windows editör ve oyuncu ikililerini paketle
         run: |
-          python3 -c "
-          from pathlib import Path
-          import os, zipfile
-          with zipfile.ZipFile('build-windows-gpu/mathot-windows-studio.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
-            zf.write('build-windows-gpu/cross/mathot-editor.exe', 'mathot-editor.exe')
-            zf.write('build-windows-gpu/cross/mathot-player.exe', 'mathot-player.exe')
-            zf.write('build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll', 'SDL3.dll')
-            for p in sorted(Path('assets/editor').rglob('*')):
-              if p.is_file():
-                zf.write(p, Path('editor-data') / p.relative_to('assets/editor'))
-            for p in sorted(Path('tests/fixtures').rglob('*')):
-              if p.is_file():
-                zf.write(p, Path('fixtures') / p.relative_to('tests/fixtures'))
-            zf.write('scripts/oyun-paketle.py', 'scripts/oyun-paketle.py')
-            zf.write('scripts/studyo-coklu-sahne.py', 'scripts/studyo-coklu-sahne.py')
-            zf.write('scripts/studyo-performans.py', 'scripts/studyo-performans.py')
-            zf.write('scripts/varlik-denetle.py', 'scripts/varlik-denetle.py')
-            zf.write('scripts/studyo-varlik-denetimi.py', 'scripts/studyo-varlik-denetimi.py')
-            zf.write('scripts/studio_png.py', 'scripts/studio_png.py')
-            zf.write('scripts/studyo-guncelleme.py', 'scripts/studyo-guncelleme.py')
-            zf.write('scripts/studyo-windows.cmd', 'studyo-windows.cmd')
-            zf.writestr('COMMIT', os.environ['GITHUB_SHA'] + chr(10))
-            zf.write('VERSION', 'VERSION')
-            zf.write('third_party/README.md', 'third_party/README.md')
-            for lf in ('VMA.txt', 'tomlc17.txt', 'stb_image.txt', 'miniaudio.txt', 'SDL3.txt'):
-              zf.write(f'third_party/licenses/{lf}', f'third_party/licenses/{lf}')
-          "
+          python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-gpu.zip --kind windows-gpu
           python3 scripts/paketle-windows-editor.py --cross-dir build-windows-gpu/cross --sdl-dll build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll --out build-windows-gpu/dist
           cp build-windows-gpu/dist/mathot-*-Apps-Windows-x86_64.zip build-windows-gpu/mathot-windows-editor-app.zip
+          python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-editor-app.zip --kind windows-apps
+          python3 - <<'PYKIT'
+          import os
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+          build = Path("build-windows-gpu")
+          with ZipFile(build / "mathot-windows-editor-app.zip") as app, ZipFile(
+              build / "mathot-windows-studio.zip", "w", ZIP_DEFLATED
+          ) as kit:
+              for entry in app.infolist():
+                  if entry.is_dir():
+                      continue
+                  name = entry.filename.split("/", 1)[1]
+                  data = app.read(entry)
+                  kit.writestr(name, data)
+                  if name.startswith("LICENSES/licenses/"):
+                      kit.writestr("third_party/" + name[len("LICENSES/"):], data)
+                  if name == "LICENSES/third_party.md":
+                      kit.writestr("third_party/README.md", data)
+              for p in sorted(Path("tests/fixtures").rglob("*")):
+                  if p.is_file():
+                      kit.write(p, Path("fixtures") / p.relative_to("tests/fixtures"))
+              for script in ("oyun-paketle.py", "package_notices.py", "studyo-coklu-sahne.py",
+                             "studyo-performans.py", "varlik-denetle.py", "studyo-varlik-denetimi.py",
+                             "studio_png.py", "studyo-guncelleme.py"):
+                  kit.write("scripts/" + script)
+              kit.write("scripts/studyo-windows.cmd", "studyo-windows.cmd")
+              kit.writestr("COMMIT", os.environ["GITHUB_SHA"] + chr(10))
+              kit.write("VERSION")
+          PYKIT
+          python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-studio.zip --kind windows-apps
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: build-windows-gpu/mathot-windows-gpu.zip

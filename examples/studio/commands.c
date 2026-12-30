@@ -183,26 +183,6 @@ void editor_diagnose_scene(Studio *s) {
     s->edit->diag_selected = 0;
 }
 
-static void diag_scroll_into_view(Studio *s, int idx) {
-  if (!s || s->edit->diag_count <= 0) {
-    if (s)
-      s->offset = 0;
-    return;
-  }
-  float sh = s->layout.statusbar.y -
-             (s->layout.viewport.y + s->layout.viewport.height);
-  if (sh < (float)STUDIO_BOTTOM_MIN_H - 1.0f)
-    sh = 172.0f;
-  const float body_h = fmaxf(32.0f, sh - 40.0f);
-  const int visible = SDL_max(1, (int)(body_h / 28.0f));
-  if (idx < s->offset)
-    s->offset = idx;
-  else if (idx >= s->offset + visible)
-    s->offset = idx - visible + 1;
-  s->offset =
-      SDL_clamp(s->offset, 0, SDL_max(s->edit->diag_count - visible, 0));
-}
-
 static void expand_node_ancestors(Studio *s, uint64_t node_id) {
   uint64_t cur = node_id;
   for (size_t step = 0; step < s->app.scene.count; ++step) {
@@ -221,6 +201,17 @@ void editor_focus_diagnostics(Studio *s) {
     return;
   if (!s->app.playing)
     editor_diagnose_scene(s);
+  else {
+    /* Tanı paneli açılırken basılı kalan tuşlar oyunu sürüklemesin. */
+    for (int i = 0; i < s->input_map.count; ++i) {
+      const StudioInputAction *action = &s->input_map.items[i];
+      if (action->key_prim_down)
+        studio_input_map_apply_key(&s->input_map, action->key_primary, false);
+      if (action->key_sec_down)
+        studio_input_map_apply_key(&s->input_map, action->key_secondary, false);
+    }
+  }
+  s->picking_parent = false;
   s->show_log = true;
   s->filter = 3;
   s->hide_bottom = false;
@@ -230,7 +221,6 @@ void editor_focus_diagnostics(Studio *s) {
     if (s->edit->diag_selected < 0 ||
         s->edit->diag_selected >= s->edit->diag_count)
       s->edit->diag_selected = 0;
-    diag_scroll_into_view(s, s->edit->diag_selected);
     char msg[128];
     SDL_snprintf(msg, sizeof msg,
                  "Diagnostics focused (%d). Up/Down select, Enter jump & edit, "
@@ -244,13 +234,21 @@ void editor_focus_diagnostics(Studio *s) {
   }
 }
 
-void editor_leave_diagnostics(Studio *s) {
-  if (!s)
-    return;
+static void return_to_outliner(Studio *s) {
   s->edit->diag_focus = false;
   if (s->app.playing)
     editor_command(s, MT_ECMD_TOGGLE_PLAY);
+  if (s->hide_left) {
+    s->hide_left = false;
+    studio_apply_layout(s);
+  }
   s->reveal_tree_selection = true;
+}
+
+void editor_leave_diagnostics(Studio *s) {
+  if (!s)
+    return;
+  return_to_outliner(s);
   studio_status(s, "Returned to editing from Diagnostics.");
 }
 
@@ -268,26 +266,20 @@ void editor_step_diag_selection(Studio *s, int direction) {
     cur = (cur + (direction < 0 ? -1 : 1) + s->edit->diag_count) %
           s->edit->diag_count;
   s->edit->diag_selected = cur;
-  diag_scroll_into_view(s, cur);
 }
 
 bool editor_jump_to_diag(Studio *s, int index) {
   if (!s)
     return false;
-  s->edit->diag_focus = false;
-  if (index < 0 || index >= s->edit->diag_count) {
-    if (s->app.playing)
-      editor_command(s, MT_ECMD_TOGGLE_PLAY);
-    s->reveal_tree_selection = true;
+  const bool valid = index >= 0 && index < s->edit->diag_count;
+  const uint64_t target_id = valid ? s->edit->diags[index].node_id : 0U;
+  return_to_outliner(s);
+  if (!valid) {
     studio_status(s, "Returned to editing (no diagnostic selected).");
     return false;
   }
   s->edit->diag_selected = index;
-  const uint64_t target_id = s->edit->diags[index].node_id;
-  if (s->app.playing)
-    editor_command(s, MT_ECMD_TOGGLE_PLAY);
   if (target_id == 0U) {
-    s->reveal_tree_selection = true;
     studio_status(s,
                   "Returned to editing from Diagnostics (scene-level issue).");
     return false;
@@ -303,8 +295,9 @@ bool editor_jump_to_diag(Studio *s, int index) {
       }
       studio_sel_clear(s);
       s->app.selected = k;
-      s->reveal_tree_selection = true;
-      s->app.camera.position = s->app.scene.nodes[k].transform.translation;
+      const MtVec2 pos = s->app.scene.nodes[k].transform.translation;
+      if (isfinite(pos.x) && isfinite(pos.y))
+        s->app.camera.position = pos;
       char note[128];
       SDL_snprintf(note, sizeof(note), "Jumped to object from Diagnostics: %s",
                    s->app.scene.nodes[k].name);
@@ -312,7 +305,6 @@ bool editor_jump_to_diag(Studio *s, int index) {
       return true;
     }
   }
-  s->reveal_tree_selection = true;
   studio_status(s, "Returned to editing (diagnostic target not found).");
   return false;
 }
@@ -530,7 +522,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
                  "Preview has %d diagnostic warning(s). Check Diagnostics.",
                  s->edit->diag_count);
     studio_status(s, note);
-  } else if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing) {
+  } else if (cmd == MT_ECMD_TOGGLE_PLAY) {
     s->edit->diag_focus = false;
   }
   if (cmd == MT_ECMD_ADD_NODE) {
@@ -605,7 +597,9 @@ void editor_finish_edit(Studio *s, bool commit) {
     return;
   bool updated = false;
   MtEditorNode *n = editor_selection(s);
-  if (commit && n) {
+  if (commit && n && editor_node_locked(s, n->id)) {
+    studio_status(s, "Object or layer locked. Previous value kept.");
+  } else if (commit && n) {
     if (s->edit_field < 0) {
       if (s->input[0] && !SDL_strpbrk(s->input, "|\r\n")) {
         SDL_strlcpy(n->name, s->input, sizeof(n->name));
@@ -1172,6 +1166,15 @@ void editor_rebind_selected_asset(Studio *s) {
   MtEditorNode *n = editor_selection(s);
   if (!n)
     return;
+  if (editor_node_locked(s, n->id)) {
+    studio_status(s, "Unlock the object or layer before rebinding.");
+    return;
+  }
+  const Media *current = studio_find(s, n->asset);
+  if (current && !current->broken && !current->audio) {
+    studio_status(s, "The selected sprite is already available.");
+    return;
+  }
   const Media *pick = pick_repair_media(s, n->asset, false);
   if (!pick) {
     studio_status(s, "No valid sprite available to rebind.");
@@ -1179,7 +1182,7 @@ void editor_rebind_selected_asset(Studio *s) {
   }
   SDL_strlcpy(n->asset, pick->path, sizeof(n->asset));
   editor_mark_prefab_override(s, n->id, PREFAB_OVR_ASSET);
-  (void)mt_editor_history_push(s->app.history, &s->app.scene, 0U);
+  editor_record(s);
   if (s->show_log && s->filter == 3)
     editor_diagnose_scene(s);
   char msg[192];

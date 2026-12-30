@@ -188,9 +188,11 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
         studio_ui_area(x, cur_y, fmaxf(48.0f, w - 60.0f), 26.0f);
     const bool hover = studio_ui_hot(s, field, RENAME, 0);
     const bool renaming = s->editing && s->edit_field < 0;
-    if (renaming)
+    if (renaming) {
       studio_ui_focus_framed(s, field, th->radius_control, th->background);
-    else
+      s->focus_rect = field;
+      s->focus_visible = true;
+    } else
       studio_ui_rounded_framed(s, field, th->radius_control,
                                hover ? th->hover : th->background, th->border);
     studio_ui_icon_sm(s, 22, x + 6.0f, cur_y + 6.0f, th->focus);
@@ -359,9 +361,11 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           studio_ui_label_ui(s, fx + 7.0f, fy + 12.0f, 1, axis,
                              fi == 4 ? "°" : (fi % 2 ? "Y" : "X"), 14.0f);
           char value[40];
-          if (active_edit)
+          if (active_edit) {
+            s->focus_rect = b;
+            s->focus_visible = true;
             SDL_strlcpy(value, s->input, sizeof(value));
-          else
+          } else
             SDL_snprintf(value, sizeof(value), "%.2f", (double)vals[fi]);
           studio_ui_label_numeric(s, b.x + b.width - 6.0f, fy + 12.0f, 0,
                                   th->text_primary, value,

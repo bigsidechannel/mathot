@@ -10,6 +10,7 @@ endif()
 
 set(CMAKE_C_EXTENSIONS OFF)
 include(cmake/Dependencies.cmake)
+include(cmake/Notices.cmake)
 add_library(mathot_core OBJECT src/core/version.c src/core/log.c)
 target_compile_features(mathot_core PRIVATE c_std_23)
 target_compile_definitions(mathot_core PRIVATE MT_BUILD_VERSION="${MATHOT_VERSION}")
@@ -252,6 +253,7 @@ if(MATHOT_GRAPHICS)
       examples/studio/layers_test.c examples/studio/camera_test.c
       examples/studio/rule_debug_test.c examples/studio/audio_group_test.c
       examples/studio/i18n_ui_test.c examples/studio/map_perf_test.c)
+    mathot_editor_notices(mathot_editor_app)
     add_custom_target(mathot_editor_assets
       COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor" "$<TARGET_FILE_DIR:mathot_editor_app>/editor-data" VERBATIM)
@@ -451,6 +453,11 @@ if(MATHOT_FILES)
         add_test(NAME editor.diag_kb COMMAND Python3::Interpreter
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-tani-klavye.py" "$<TARGET_FILE:mathot_editor_app>")
         set_tests_properties(editor.diag_kb PROPERTIES LABELS studio TIMEOUT 180
+          FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+        add_test(NAME editor.export_notices COMMAND Python3::Interpreter
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/export_notices.py"
+          "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")
+        set_tests_properties(editor.export_notices PROPERTIES LABELS studio TIMEOUT 180
           FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
         add_test(NAME editor.collider_prefab COMMAND Python3::Interpreter
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-carpisma-prefab.py"

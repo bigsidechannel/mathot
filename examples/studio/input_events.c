@@ -28,6 +28,17 @@ static void timeline_apply_scrub(Studio *s) {
     studio_timeline_apply_node(nt, s->tl_playhead_ms, sel);
 }
 
+static bool can_edit_selection(Studio *s) {
+  const MtEditorNode *node = editor_selection(s);
+  if (!node || s->app.playing)
+    return false;
+  if (editor_node_locked(s, node->id)) {
+    studio_status(s, "Unlock the object or layer before editing.");
+    return false;
+  }
+  return true;
+}
+
 void editor_activate(Studio *s, Hit h) {
   MtEditorApp *a = &s->app;
   const int i = h.index;
@@ -78,11 +89,7 @@ void editor_activate(Studio *s, Hit h) {
     s->offset = 0;
     s->anim_scroll = 0;
     if (i == 3) {
-      s->show_log = true;
-      if (s->hide_bottom) {
-        s->hide_bottom = false;
-        studio_apply_layout(s);
-      }
+      editor_focus_diagnostics(s);
     } else {
       s->edit->diag_focus = false;
       if (s->hide_bottom || s->show_log) {
@@ -153,7 +160,7 @@ void editor_activate(Studio *s, Hit h) {
     editor_detach_prefab_cmd(s);
     break;
   case RENAME:
-    if (editor_selection(s)) {
+    if (can_edit_selection(s)) {
       s->picking_parent = false;
       SDL_strlcpy(s->input, editor_selection(s)->name, sizeof(s->input));
       s->edit_field = -1;
@@ -181,7 +188,7 @@ void editor_activate(Studio *s, Hit h) {
     }
     break;
   case PROPERTY:
-    if (editor_selection(s)) {
+    if (can_edit_selection(s)) {
       s->picking_parent = false;
       s->field = i;
       s->dragged_field = false;
@@ -3253,6 +3260,29 @@ void editor_release(Studio *s) {
   }
 }
 
+static bool diagnostics_have_focus(const Studio *s) {
+  return s->edit->diag_focus && s->show_log && s->filter == 3 &&
+         !s->hide_bottom;
+}
+
+static void begin_keyboard_edit(Studio *s, int field) {
+  if (!can_edit_selection(s))
+    return;
+  if (s->hide_right) {
+    s->hide_right = false;
+    studio_apply_layout(s);
+  }
+  s->inspector_scroll = 0.0f;
+  if (field >= 0)
+    s->inspector_collapsed[0] = false;
+  s->picking_parent = false;
+  s->input[0] = '\0';
+  s->editing = SDL_StartTextInput(s->window);
+  s->edit_field = s->editing ? field : -1;
+  if (!s->editing)
+    studio_status(s, "Could not start keyboard editing.");
+}
+
 bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   const SDL_Keymod mods = mod | SDL_GetModState();
   if (s->edit->pending != PENDING_NONE) {
@@ -3315,15 +3345,10 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       const int cur_f = s->edit_field;
       const bool has_input = s->input[0] != '\0';
       editor_finish_edit(s, has_input);
-      if (editor_selection(s)) {
-        const int next_f = (mods & SDL_KMOD_SHIFT)
-                               ? (cur_f <= -1 ? 4 : cur_f - 1)
-                               : (cur_f >= 4 ? -1 : cur_f + 1);
-        s->input[0] = '\0';
-        s->edit_field = next_f;
-        s->editing = true;
-        (void)SDL_StartTextInput(s->window);
-      }
+      const int next_f = (mods & SDL_KMOD_SHIFT)
+                             ? (cur_f <= -1 ? 4 : cur_f - 1)
+                             : (cur_f >= 4 ? -1 : cur_f + 1);
+      begin_keyboard_edit(s, next_f);
     } else if (code == SDLK_DELETE) {
       s->input[0] = 0;
     } else if (code == SDLK_BACKSPACE) {
@@ -3373,7 +3398,11 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   }
   if (s->field >= 0 || s->app.dragging || s->drag_asset >= 0)
     return true;
-  if (s->edit->diag_focus && s->show_log && s->filter == 3 && !s->hide_bottom) {
+  if (diagnostics_have_focus(s)) {
+    if (code == SDLK_F2 || code == SDLK_F3) {
+      studio_status(s, "Press Enter to jump to the object before editing.");
+      return true;
+    }
     if (code == SDLK_ESCAPE) {
       editor_leave_diagnostics(s);
       return true;
@@ -3578,26 +3607,13 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     editor_toggle_shell_panel(s, 1);
     break;
   case SDLK_F2:
-    if (!s->app.playing && editor_selection(s)) {
-      s->picking_parent = false;
-      s->input[0] = '\0';
-      s->edit_field = -1;
-      s->editing = true;
-      (void)SDL_StartTextInput(s->window);
-    }
+    begin_keyboard_edit(s, -1);
     break;
   case SDLK_F3:
-    if (!s->app.playing && editor_selection(s)) {
-      if (mods & SDL_KMOD_SHIFT) {
-        editor_rebind_selected_asset(s);
-      } else {
-        s->picking_parent = false;
-        s->input[0] = '\0';
-        s->edit_field = 0;
-        s->editing = true;
-        (void)SDL_StartTextInput(s->window);
-      }
-    }
+    if (mods & SDL_KMOD_SHIFT)
+      editor_rebind_selected_asset(s);
+    else
+      begin_keyboard_edit(s, 0);
     break;
   case SDLK_F4:
     editor_activate(s, (Hit){.action = RULE_TRACE_TOGGLE});
@@ -3734,7 +3750,9 @@ bool editor_event(Studio *s, SDL_Event ev) {
           s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
       const float nav_w = studio_drawer_nav_width(bw);
       const int dir = ev.wheel.y < 0 ? 1 : -1;
-      if (!s->show_log && s->mouse.x < nav_w) {
+      if (diagnostics_have_focus(s)) {
+        editor_step_diag_selection(s, dir);
+      } else if (!s->show_log && s->mouse.x < nav_w) {
         s->edit->folder_scroll = SDL_max(0, s->edit->folder_scroll + dir);
       } else if (!s->show_log && s->filter == 4) {
         s->anim_scroll = SDL_max(0, s->anim_scroll + dir);
@@ -3761,7 +3779,7 @@ bool editor_event(Studio *s, SDL_Event ev) {
       }
       break;
     }
-    if (s->app.playing)
+    if (s->app.playing && !diagnostics_have_focus(s))
       studio_input_map_apply_key(&s->input_map, (uint32_t)ev.key.scancode,
                                  true);
     if (!ev.key.repeat || s->editing)
@@ -3842,7 +3860,8 @@ bool editor_event(Studio *s, SDL_Event ev) {
 
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right) {
   int kb_count = 0;
-  const bool *keys = SDL_GetKeyboardState(&kb_count);
+  const bool *keys =
+      diagnostics_have_focus(s) ? NULL : SDL_GetKeyboardState(&kb_count);
   int dx = 0;
   int dy = 0;
   if (s->input_map.count > 0) {

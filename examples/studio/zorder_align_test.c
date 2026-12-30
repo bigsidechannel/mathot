@@ -77,34 +77,6 @@ static bool send_drag_cancel_rclick(const Studio *s, MtVec2 a, MtVec2 b) {
          send_button(s, b, SDL_BUTTON_LEFT, false);
 }
 
-static bool capture_png(Studio *s, const char *path) {
-  if (!path || !path[0])
-    return true;
-  const MtColor clear_bg =
-      studio_theme_color(studio_theme_current()->background, 1.0f);
-  MtImage img = {0};
-  for (int attempt = 0; attempt < 4; ++attempt) {
-    if (!studio_draw(s))
-      return false;
-    if (mt_renderer_capture(s->renderer, clear_bg, &img) != MT_SUCCESS)
-      return false;
-    if (img.rgba && img.width > 0 && img.height > 0)
-      break;
-    mt_image_free(&img);
-  }
-  if (!img.rgba || img.width == 0 || img.height == 0) {
-    mt_image_free(&img);
-    return false;
-  }
-  SDL_Surface *surf = SDL_CreateSurfaceFrom((int)img.width, (int)img.height,
-                                            SDL_PIXELFORMAT_RGBA32, img.rgba,
-                                            (int)img.width * 4);
-  const bool saved = surf && SDL_SavePNG(surf, path);
-  SDL_DestroySurface(surf);
-  mt_image_free(&img);
-  return saved;
-}
-
 static MtEditorNode *find_node(Studio *s, uint64_t id) {
   for (size_t i = 0; i < s->app.scene.count; ++i) {
     if (s->app.scene.nodes[i].id == id)
@@ -965,7 +937,7 @@ bool studio_check_zorder_align(Studio *s, int step, bool compact, int mode,
       return false;
     }
     if (shot_path && shot_path[0]) {
-      if (!capture_png(s, shot_path)) {
+      if (!studio_test_capture_png(s, shot_path)) {
         SDL_SetError("#161 PNG kaydedilemedi: %s", shot_path);
         return false;
       }

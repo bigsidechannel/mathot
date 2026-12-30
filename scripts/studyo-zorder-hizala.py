@@ -333,11 +333,14 @@ def parse_kv(stdout: str, prefix: str) -> dict[str, str]:
     return {}
 
 
-def center_pixel_rgba(png_path: Path, magick_bin: str = "magick") -> tuple[int, int, int, int]:
+def center_pixel_rgba(
+    png_path: Path, magick_bin: str = "magick", identify_bin: str | None = None,
+) -> tuple[int, int, int, int]:
     """ImageMagick kullanarak PNG merkez pikselinin 8-bit RGBA değerini okur."""
     png_w, png_h = _validate_png_file(png_path)
+    identify = [identify_bin] if identify_bin else [magick_bin, "identify"]
     info = subprocess.run(
-        [magick_bin, "identify", "-format", "%w %h", str(png_path)],
+        [*identify, "-format", "%w %h", str(png_path)],
         capture_output=True,
         text=True,
         check=False,
@@ -504,6 +507,7 @@ def run_player_parity(
     green: Path,
     env: dict[str, str],
     magick_bin: str = "magick",
+    identify_bin: str | None = None,
 ) -> None:
     for order, top in ((0, "green"), (1, "red")):
         proj = root / f"parity_{order}"
@@ -548,7 +552,7 @@ def run_player_parity(
         if play.returncode != 0:
             raise RuntimeError(play.stdout + play.stderr)
         _validate_png_file(shot)
-        r, g, b, a = center_pixel_rgba(shot, magick_bin)
+        r, g, b, a = center_pixel_rgba(shot, magick_bin, identify_bin)
         print(f"PLAYER_ZORDER_PIXEL order={order} expected_top={top} rgba=({r},{g},{b},{a})")
         if top == "green" and not (g >= 100 and r < 40 and b < 40 and a > 200):
             raise RuntimeError(f"Beklenen ust sprite green, gercek rgba=({r},{g},{b},{a})")
@@ -574,8 +578,14 @@ def main(argv: list[str] | None = None) -> int:
         repo = _validate_repo_root(args.repo_root)
         red, green, blue_jpg = _validate_fixture_chain(repo)
         magick_bin = shutil.which("magick")
+        identify_bin = None
+        # Linux dağıtımlarındaki ImageMagick 6 iki ayrı komut sunar.
+        if magick_bin is None and sys.platform.startswith("linux"):
+            identify_bin = shutil.which("identify")
+            if identify_bin:
+                magick_bin = shutil.which("convert")
         if magick_bin is None:
-            raise ValueError("ImageMagick (magick) bulunamadı.")
+            raise ValueError("ImageMagick (magick veya Linux'ta convert ve identify) bulunamadı.")
 
         shots_abs: Path | None = None
         shots_existed = False
@@ -634,7 +644,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             if s2 is not None:
                 staged_shots.append((SHOT_SPECS[1][0], s2, SHOT_SPECS[1][1], SHOT_SPECS[1][2]))
-            run_player_parity(editor, player, root, red, green, env, magick_bin)
+            run_player_parity(editor, player, root, red, green, env, magick_bin, identify_bin)
 
             if shots_abs is not None:
                 if len(staged_shots) != 2:

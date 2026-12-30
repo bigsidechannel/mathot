@@ -409,7 +409,7 @@ static void shell_dropdown(Studio *s) {
                                 s->filter == 5 && s->fx_subtab == 3,
                                 false};
     items[count++] =
-        (MenuItem){"Diagnostics", "", FILTER, 3, s->filter == 3, true};
+        (MenuItem){"Diagnostics", "Shift+F7", FILTER, 3, s->filter == 3, true};
     if (s->has_project)
       items[count++] =
           (MenuItem){"Package Game", "", EXPORT_GAME, 0, false, false};
@@ -724,7 +724,7 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case RULE_BREAKPOINT:
     return "Pause Play mode when this rule fires (Trace must be ON)";
   case PROPERTY:
-    return "Click to type  ·  Drag horizontally to scrub";
+    return "Edit value  ·  F3 then Tab  ·  Drag to scrub";
   case PHYSICS_SHAPE:
     return "Set collider shape (None, Box, or Circle)";
   case PHYSICS_BODY:
@@ -801,7 +801,7 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case SYS_OPEN_PANEL:
     return "Open 2D Engine Systems panel (Input, HUD, Audio, Camera, FSM)";
   case REBIND_ASSET:
-    return "Rebind missing sprite to valid asset";
+    return "Rebind missing sprite  ·  Shift+F3";
   case COMMAND:
     if (h.index == MT_ECMD_SAVE_SCENE)
       return "Save scene  ·  S";

@@ -1,5 +1,20 @@
 # Tekrarı önleme
 
+## Paket bildirimlerini taşınmış kurulumda doğrula · D8.35
+
+Geliştirme dizinindeki editör üst klasördeki `third_party` dizinini
+bulabiliyordu. İkililer ve `editor-data` başka yere taşınınca aynı işlem
+dört bildirim dosyasını atlayıp başarı bildiriyordu. Hedefte önceki
+çıktı kaldığında yalnız dosya varlığına bakan deneme de bu hatayı
+gizleyebiliyordu.
+
+[Dışa aktarım testi](../tests/export_notices.py) komşu dizine ilgisiz bir
+lisans bırakır. Üretilen dosyaları ve dizini denetler, bir bildirimi
+bozar ve tekrar paketlemenin onu yenilemesini bekler. Sonraki hatalı
+girdilerde hem komutun başarısız olması hem de önceki paketteki her
+dosyanın özetinin aynı kalması gerekir. En son oyun başka bir dizine
+taşınır ve kendi oynatıcısıyla açılır.
+
 ## Test verisi üretecinde ortak PNG doğrulaması · D7.33
 
 [test-verisi.sh](../scripts/test-verisi.sh) içindeki gömülü Python

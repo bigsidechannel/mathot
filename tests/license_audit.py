@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import warnings
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -91,7 +92,7 @@ def test_repo_audit(tmp: Path) -> None:
     shutil.copytree(REPO / "third_party/licenses", bad / "third_party/licenses", dirs_exist_ok=True)
     shutil.copy2(REPO / "assets/editor/OFL.txt", bad / "assets/editor/OFL.txt")
     shutil.copy2(REPO / "CMakeLists.txt", bad / "CMakeLists.txt")
-    shutil.copy2(REPO / "cmake/Debug.cmake", bad / "cmake/Debug.cmake")
+    shutil.copy2(REPO / "cmake/Notices.cmake", bad / "cmake/Notices.cmake")
     shutil.copy2(REPO / "cmake/Install.cmake", bad / "cmake/Install.cmake")
     shutil.copy2(REPO / "examples/studio/package.c", bad / "examples/studio/package.c")
 
@@ -102,6 +103,12 @@ def test_repo_audit(tmp: Path) -> None:
     run_fail([sys.executable, str(AUDIT), "--repo", "--root", str(bad)], "orphan license")
     orphan.unlink()
 
+    catalog = bad / "third_party/README.md"
+    original = catalog.read_bytes()
+    catalog.write_bytes(original.replace(b"](licenses/SDL3.txt)", b"](notices/SDL3.txt)"))
+    run_fail([sys.executable, str(AUDIT), "--repo", "--root", str(bad)], "wrong link")
+    catalog.write_bytes(original)
+
     pkg_c = bad / "examples/studio/package.c"
     orig_pkg_c = pkg_c.read_text(encoding="utf-8")
     pkg_c.write_text(orig_pkg_c + "// DejaVu Sans\n", encoding="utf-8")
@@ -109,20 +116,26 @@ def test_repo_audit(tmp: Path) -> None:
     pkg_c.write_text(orig_pkg_c, encoding="utf-8")
 
 
-def test_sdk_packages(tmp: Path, readme: bytes, lics: dict[str, bytes]) -> None:
+def make_index(names: list[str]) -> bytes:
+    lines = ["# Mathot · Üçüncü taraf bildirimleri", ""]
+    lines.extend(f"- [{name}](licenses/{name})" for name in names)
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def test_sdk_packages(tmp: Path, lics: dict[str, bytes]) -> None:
     configs = [
         ("core", "", b"libcore", []),
         ("files", "MATHOT_HAS_FILES", b"libfiles", ["tomlc17.txt", "stb_image.txt"]),
         ("audio", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO", b"libaudio", ["tomlc17.txt", "stb_image.txt", "miniaudio.txt"]),
         ("gfx", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO;MATHOT_HAS_GRAPHICS", b"libgfx", ["tomlc17.txt", "stb_image.txt", "miniaudio.txt", "VMA.txt"]),
-        ("tracy", "MATHOT_HAS_FILES;MATHOT_HAS_DEBUG", b"___tracy_emit", ["tomlc17.txt", "stb_image.txt", "Tracy.txt"]),
+        ("tracy", "MATHOT_HAS_FILES;MATHOT_HAS_DEBUG", b"a" * 65533 + b"___tracy_emit", ["tomlc17.txt", "stb_image.txt", "Tracy.txt"]),
     ]
     for name, defs, lib_data, expected in configs:
         pref = f"mathot-{VERSION}-Linux-{name}"
         entries = {
             f"{pref}/lib/cmake/mathot/mathotTargets.cmake": f'INTERFACE_COMPILE_DEFINITIONS "{defs}"\n'.encode("utf-8"),
             f"{pref}/lib/libmathot.a": lib_data,
-            f"{pref}/share/mathot/third_party.md": readme,
+            f"{pref}/share/mathot/third_party.md": make_index(expected),
         }
         for lf in expected:
             entries[f"{pref}/share/mathot/licenses/{lf}"] = lics[lf]
@@ -133,6 +146,7 @@ def test_sdk_packages(tmp: Path, readme: bytes, lics: dict[str, bytes]) -> None:
 
     # Negatif: core paketinde fazla VMA.txt, audio paketinde eksik miniaudio.txt, bozuk içerik, Tracy sızıntısı
     pref = f"mathot-{VERSION}-Linux-neg"
+    readme = make_index(["tomlc17.txt", "stb_image.txt", "miniaudio.txt"])
     base = {
         f"{pref}/lib/cmake/mathot/mathotTargets.cmake": b'INTERFACE_COMPILE_DEFINITIONS "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO"\n',
         f"{pref}/lib/libmathot.a": b"release",
@@ -142,6 +156,10 @@ def test_sdk_packages(tmp: Path, readme: bytes, lics: dict[str, bytes]) -> None:
         f"{pref}/share/mathot/licenses/miniaudio.txt": lics["miniaudio.txt"],
     }
     for label, mutate in (
+        ("missing archive", lambda e: e.pop(f"{pref}/lib/libmathot.a")),
+        ("bad link", lambda e: e.__setitem__(f"{pref}/share/mathot/third_party.md",
+                                              readme.replace(b"licenses/", b"unrelated/"))),
+        ("unmentioned Tracy", lambda e: e.__setitem__(f"{pref}/lib/libmathot.a", b"TracyClient")),
         ("extra VMA", lambda e: e.__setitem__(f"{pref}/share/mathot/licenses/VMA.txt", lics["VMA.txt"])),
         ("extra Tracy", lambda e: e.__setitem__(f"{pref}/share/mathot/licenses/Tracy.txt", lics["Tracy.txt"])),
         ("missing miniaudio", lambda e: e.pop(f"{pref}/share/mathot/licenses/miniaudio.txt")),
@@ -154,7 +172,7 @@ def test_sdk_packages(tmp: Path, readme: bytes, lics: dict[str, bytes]) -> None:
         run_fail([sys.executable, str(AUDIT), "--package", str(tar_path)], f"sdk neg {label}")
 
 
-def test_real_packagers(tmp: Path, readme: bytes, lics: dict[str, bytes], ofl: bytes) -> None:
+def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
     # 1. Linux Apps
     lbuild = tmp / "lbuild"
     lbuild.mkdir()
@@ -170,12 +188,22 @@ def test_real_packagers(tmp: Path, readme: bytes, lics: dict[str, bytes], ofl: b
     l_tar = next(ldist.glob("*.tar.gz"))
     run_ok([sys.executable, str(AUDIT), "--package", str(l_tar)], "audit linux apps")
 
+    run_fail([sys.executable, str(AUDIT), "--package", str(l_tar), "--kind", "game"], "wrong kind")
+    l_original = l_tar.read_bytes()
+    (lbuild / "editor-data/OFL.txt").unlink()
+    run_fail(["bash", str(LINUX_PACK), str(lbuild), str(ldist)], "missing OFL at source")
+    if l_tar.read_bytes() != l_original:
+        raise AssertionError("Eksik yazı bildirimi önceki arşivi değiştirdi.")
+    (lbuild / "editor-data/OFL.txt").write_bytes(ofl)
+
     # 2. Windows Apps
     cross = tmp / "cross"
     cross.mkdir()
     (cross / "mathot-editor.exe").write_bytes(make_pe_bytes(b"ed"))
     (cross / "mathot-player.exe").write_bytes(make_pe_bytes(b"pl"))
-    sdl_dll = tmp / "SDL3.dll"
+    sdl_dll = tmp / "vc/lib/x64/SDL3.dll"
+    sdl_dll.parent.mkdir(parents=True)
+    (tmp / "vc/LICENSE.txt").write_bytes(b"unrelated license")
     sdl_dll.write_bytes(make_pe_bytes(b"sdl"))
     wdist = tmp / "wdist"
     run_ok([sys.executable, str(WIN_PACK), "--cross-dir", str(cross), "--sdl-dll", str(sdl_dll), "--out", str(wdist)], "win apps pack")
@@ -205,15 +233,21 @@ def test_real_packagers(tmp: Path, readme: bytes, lics: dict[str, bytes], ofl: b
     # Açılmış klasörden oyun denetimi + OFL eksik reddi + SDL3 eksik reddi
     ext_dir = tmp / "game_dir"
     with tarfile.open(g_tar, "r:gz") as tf:
-        tf.extractall(ext_dir)
+        tf.extractall(ext_dir, filter="data") if hasattr(tarfile, "data_filter") else tf.extractall(ext_dir)
     inner = next(ext_dir.iterdir())
     run_ok([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "audit game dir")
+    (inner / "editor-data/OFL.txt").write_bytes(b"corrupt")
+    run_fail([sys.executable, str(AUDIT), "--package", str(inner)], "tampered editor-data OFL")
+    (inner / "editor-data/OFL.txt").write_bytes(ofl)
     (inner / "LICENSES/licenses/OFL.txt").unlink()
     run_fail([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "missing OFL with type.png")
     (inner / "LICENSES/licenses/OFL.txt").write_bytes(ofl)
     (inner / "SDL3.dll").write_bytes(make_pe_bytes(b"sdl"))
     run_fail([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "missing SDL3.txt with SDL3.dll")
     (inner / "LICENSES/licenses/SDL3.txt").write_bytes(lics["SDL3.txt"])
+    run_fail([sys.executable, str(AUDIT), "--package", str(inner)], "stale license index")
+    (inner / "LICENSES/third_party.md").write_bytes(make_index([
+        "VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "OFL.txt"]))
     run_ok([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "game dir with SDL3")
     (inner / "LICENSES/licenses/link.txt").symlink_to(sdl_dll)
     run_fail([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "symlink inside package dir")
@@ -245,7 +279,9 @@ def test_real_packagers(tmp: Path, readme: bytes, lics: dict[str, bytes], ofl: b
     with zipfile.ZipFile(dup_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         for k, v in gpu_entries.items():
             zf.writestr(k, v)
-        zf.writestr("licenses/SDL3.txt", lics["SDL3.txt"])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            zf.writestr("licenses/SDL3.txt", lics["SDL3.txt"])
     run_fail([sys.executable, str(AUDIT), "--package", str(dup_zip)], "windows-gpu duplicate entry")
 
     trav_zip = tmp / "bad_trav.zip"
@@ -254,17 +290,31 @@ def test_real_packagers(tmp: Path, readme: bytes, lics: dict[str, bytes], ofl: b
     run_fail([sys.executable, str(AUDIT), "--package", str(trav_zip)], "zip traversal")
 
     run_fail([sys.executable, str(AUDIT), "--package", "/dev/null"], "/dev/null package")
+    nested = {f"kit/{name}": data for name, data in gpu_entries.items()}
+    run_ok([sys.executable, str(AUDIT), "--package", str(make_zip(tmp / "wrapped.zip", nested))],
+           "wrapped Windows GPU kit")
+    for bad_name in ("kit/CON", "kit/./a", "kit/../a", "kit/x:y", "kit/a//b",
+                     "kit/LICENSES/sdl3.TXT", "kit/licenses", "kit/SDL3.dll/extra"):
+        bad = make_zip(tmp / "bad.zip", {**nested, bad_name: b"bad"})
+        run_fail([sys.executable, str(AUDIT), "--package", str(bad)], bad_name)
+    for ext, pack in (("zip", make_zip), ("tgz", make_tar)):
+        shadow = pack(tmp / f"shadow.{ext}", {"doc": b"bad", **gpu_entries})
+        run_fail([sys.executable, str(AUDIT), "--package", str(shadow)], f"{ext} parent is file")
+        oversized = pack(tmp / f"large.{ext}", {**gpu_entries, "licenses/VMA.txt": b"x" * (1024**2 + 1)})
+        run_fail([sys.executable, str(AUDIT), "--package", str(oversized)], f"{ext} oversize")
+        broken = pack(tmp / f"broken.{ext}", gpu_entries)
+        broken.write_bytes(broken.read_bytes()[:-5])
+        run_fail([sys.executable, str(AUDIT), "--package", str(broken)], f"{ext} truncated")
 
 
 def main() -> int:
-    readme = (REPO / "third_party/README.md").read_bytes()
     lics = {p.name: p.read_bytes() for p in (REPO / "third_party/licenses").glob("*.txt")}
     ofl = (REPO / "assets/editor/OFL.txt").read_bytes()
     with tempfile.TemporaryDirectory(prefix="mathot_lic_audit_") as tmp_str:
         tmp = Path(tmp_str)
         test_repo_audit(tmp)
-        test_sdk_packages(tmp, readme, lics)
-        test_real_packagers(tmp, readme, lics, ofl)
+        test_sdk_packages(tmp, lics)
+        test_real_packagers(tmp, lics, ofl)
     print("LICENSE_AUDIT_TEST_OK")
     return 0
 

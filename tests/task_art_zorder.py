@@ -677,7 +677,7 @@ from pathlib import Path
 
 args = sys.argv[1:]
 mode = os.environ.get("FAKE_ZORDER_MODE", "ok")
-if args and args[0] == "identify":
+if Path(sys.argv[0]).name == "identify" or (args and args[0] == "identify"):
     raw = Path(args[-1]).read_bytes()
     w, h = struct.unpack(">II", raw[16:24])
     print(f"{w} {h}")
@@ -732,6 +732,18 @@ sys.exit(1)
         env=env_base,
         expect_substr="ZORDER_ALIGN_ALL_OK shots_count=0 player_parity=1",
     )
+    if sys.platform.startswith("linux"):
+        legacy_bin = base / "imagemagick6"
+        legacy_bin.mkdir()
+        (legacy_bin / "python3").symlink_to(sys.executable)
+        for tool in ("convert", "identify"):
+            shutil.copy2(stub_bin / "magick", legacy_bin / tool)
+        run_expect_ok(
+            [sys.executable, str(ZORDER_PY), str(ed), str(pl), "--repo-root", str(syn)],
+            "zorder ImageMagick 6",
+            env={**env_base, "PATH": str(legacy_bin)},
+            expect_substr="ZORDER_ALIGN_ALL_OK shots_count=0 player_parity=1",
+        )
     shots = base / "shots_ok"
     shots.mkdir()
     (shots / "keep_me.png").write_bytes(b"KEEP_ME")

@@ -9,6 +9,8 @@ import tarfile
 import tempfile
 import zipfile
 
+from package_notices import stage_notices
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -35,6 +37,20 @@ def is_safe_rel_path(rel: str, prefix: str = "") -> bool:
         return False
     parts = rel.split("/")
     return all(part not in ("", ".", "..") for part in parts)
+
+
+def check_tree(directory: Path, *, project: bool = False) -> None:
+    """Kopyalama sırasında dışarı taşacak bağlantıları okumadan reddet."""
+    if directory.is_symlink() or getattr(directory, "is_junction", lambda: False)():
+        raise ValueError(f"Bağlantı paketlenemez: {directory}")
+    for child in directory.iterdir():
+        if project and child.name == "dist":
+            continue
+        mode = child.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            check_tree(child)
+        elif not stat.S_ISREG(mode):
+            raise ValueError(f"Normal dosya veya klasör bekleniyor: {child}")
 
 
 def parse_checksummed_lines(path: Path, tag: str) -> list[str]:
@@ -68,6 +84,7 @@ def validate_project_for_package(proj_dir: Path) -> None:
     proj_file = proj_dir / "project.mtproj"
     if not proj_dir.is_dir() or not proj_file.is_file():
         raise SystemExit(f"Hata: {proj_dir} içinde project.mtproj bulunamadı.")
+    check_tree(proj_dir, project=True)
     fields: dict[str, str] = {}
     for line in parse_checksummed_lines(proj_file, "mathot-project-v1"):
         if "=" not in line:
@@ -78,7 +95,8 @@ def validate_project_for_package(proj_dir: Path) -> None:
         if not fields.get(req):
             raise SystemExit(f"Hata: Proje üstverisinde eksik alan ({req}): {proj_file}")
     main_scene = fields["main_scene"]
-    if not is_safe_rel_path(main_scene) or not (proj_dir / main_scene).is_file():
+    if (not is_safe_rel_path(main_scene) or main_scene.startswith("dist/") or
+            not (proj_dir / main_scene).is_file()):
         raise SystemExit(f"Hata: Ana sahne eksik veya geçersiz: {main_scene}")
 
     scenes_dir = proj_dir / "scenes"
@@ -147,6 +165,7 @@ def build_package(args: argparse.Namespace) -> Path:
     editor_data = Path(args.editor_data).resolve()
     if not editor_data.is_dir():
         raise SystemExit(f"Hata: editor-data dizini bulunamadı: {editor_data}")
+    check_tree(editor_data)
 
     sdl_dll = None
     if args.sdl_dll:
@@ -157,19 +176,31 @@ def build_package(args: argparse.Namespace) -> Path:
     out_dir = Path(args.out).resolve()
     if out_dir.exists() and not out_dir.is_dir():
         raise SystemExit(f"Hata: Çıktı yolu bir dizin değil: {out_dir}")
+    if out_dir.is_relative_to(editor_data) or (
+        out_dir.is_relative_to(proj_dir) and not out_dir.is_relative_to(proj_dir / "dist")
+    ):
+        raise ValueError("Çıktıyı proje dışına veya projenin dist klasörüne yazın.")
 
     pkg_name = f"{args.name}-{version}-{args.target}-x86_64"
     archive_name = f"{pkg_name}.tar.gz" if args.target == "linux" else f"{pkg_name}.zip"
     archive = out_dir / archive_name
     sha_path = out_dir / f"{archive_name}.sha256"
+    for item in (archive, sha_path):
+        if item.is_symlink() or (item.exists() and not item.is_file()) or item in (player_bin, sdl_dll):
+            raise ValueError(f"Geçersiz arşiv veya özet hedefi: {item}")
     editor_state = (".mtscene.selection", ".mtscene.autosave")
 
     def skip_editor_state(directory: str, names: list[str]) -> list[str]:
         folder = Path(directory)
-        if not folder.is_relative_to(proj_dir / "scenes"):
-            return []
-        return [name for name in names
-                if name.endswith(editor_state) and (folder / name).is_file()]
+        scenes = folder.is_relative_to(proj_dir / "scenes")
+        skipped = []
+        for name in names:
+            temporary = ".so.hot." in name or ".dll.hot." in name
+            if folder == proj_dir and name == "dist":
+                skipped.append(name)
+            elif (temporary or (scenes and name.endswith(editor_state))) and (folder / name).is_file():
+                skipped.append(name)
+        return skipped
 
     out_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out_dir, prefix=f".{pkg_name}.tmp.") as tmp_root_str:
@@ -182,37 +213,9 @@ def build_package(args: argparse.Namespace) -> Path:
         shutil.copytree(editor_data, stage / "editor-data")
         shutil.copytree(proj_dir, stage / "project", ignore=skip_editor_state)
 
-        lic_dir = stage / "LICENSES"
-        lic_sub = lic_dir / "licenses"
-        lic_sub.mkdir(parents=True)
-        if (root / "LICENSE").exists():
-            shutil.copy2(root / "LICENSE", lic_dir / "LICENSE")
-        shutil.copy2(root / "third_party/README.md", lic_dir / "third_party.md")
-        src_lics = root / "third_party/licenses"
-        for lf in ("VMA.txt", "tomlc17.txt", "stb_image.txt", "miniaudio.txt"):
-            lp = src_lics / lf
-            if lp.is_symlink() or not lp.is_file() or lp.stat().st_size <= 0:
-                raise SystemExit(f"Hata: Eksik veya geçersiz lisans dosyası: {lp}")
-            shutil.copy2(lp, lic_sub / lf)
         if args.target == "windows" and sdl_dll is not None:
-            sdl_cand = sdl_dll.parents[2] / "LICENSE.txt" if len(sdl_dll.parents) >= 3 else None
-            if (
-                sdl_cand is not None
-                and not sdl_cand.is_symlink()
-                and sdl_cand.is_file()
-                and sdl_cand.stat().st_size > 0
-            ):
-                shutil.copy2(sdl_cand, lic_sub / "SDL3.txt")
-            else:
-                sdl_fb = src_lics / "SDL3.txt"
-                if sdl_fb.is_symlink() or not sdl_fb.is_file() or sdl_fb.stat().st_size <= 0:
-                    raise SystemExit(f"Hata: Eksik veya geçersiz SDL3 lisans dosyası: {sdl_fb}")
-                shutil.copy2(sdl_fb, lic_sub / "SDL3.txt")
-        ofl_src = editor_data / "OFL.txt"
-        if ofl_src.exists() or ofl_src.is_symlink():
-            if ofl_src.is_symlink() or not ofl_src.is_file() or ofl_src.stat().st_size <= 0:
-                raise SystemExit(f"Hata: Geçersiz OFL lisans dosyası: {ofl_src}")
-            shutil.copy2(ofl_src, lic_sub / "OFL.txt")
+            shutil.copy2(sdl_dll, stage / "SDL3.dll")
+        stage_notices(root, stage)
 
         (stage / "VERSION.txt").write_text(
             f"game={args.name}\nmathot={version}\ntarget={args.target}\n",
@@ -251,8 +254,6 @@ def build_package(args: argparse.Namespace) -> Path:
             with tarfile.open(tmp_archive, "w:gz") as tf:
                 tf.add(stage, arcname=pkg_name)
         else:
-            if sdl_dll is not None:
-                shutil.copy2(sdl_dll, stage / "SDL3.dll")
             launcher = stage / "oyna.bat"
             launcher.write_text(
                 "@echo off\r\n"
@@ -296,7 +297,10 @@ def main() -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--name", default="mathot-oyun")
     p.add_argument("--sdl-dll", default="")
-    build_package(p.parse_args())
+    try:
+        build_package(p.parse_args())
+    except (ValueError, OSError) as exc:
+        raise SystemExit(f"Hata: {exc}") from None
 
 
 if __name__ == "__main__":

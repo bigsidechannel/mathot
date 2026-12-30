@@ -59,6 +59,38 @@ pip ile CMake ve Ninja kurar. Dosya ve ses modülleri açık, grafik kapalıdır
 Derleme ve CTest tek işçi kullanır. Vulkan performansı, ekran, fiziksel
 hoparlör ve Windows doğrulaması ayrı yapılır.
 
+## Editör ve Vulkan testlerini ayrı bir Colab CPU oturumunda çalıştırma
+
+Grafik denemeleri için Linux üzerinde SDL 3.4.22, Xvfb, Xauth, Openbox,
+Mesa Vulkan (llvmpipe), Vulkan doğrulama katmanları ve `glslc` gerekir.
+SDL'yi [doğrulanmış kaynak arşivinden](../third_party/README.md)
+derlerken X11 geliştirme paketlerine `libxtst-dev` ve `libxss-dev`
+ekle. SDL kurulumunu `CMAKE_PREFIX_PATH` ve `LD_LIBRARY_PATH` ile
+yalnız bu oturumda göster. Clang 18 ile bellek denetimi için
+`libclang-rt-18-dev` kur. Görüntü denetimi ImageMagick 7'nin `magick`
+veya 6'nın `identify` ve `convert` komutlarını kullanabilir.
+
+Her derleme dizinini tek işçiyle ayrı çalıştır. Aşağıdaki komutlar
+Colab içindeki depo kökü ve grafik testlerine hazır bir dizin içindir.
+Pencere sunumu ve yeniden boyutlandırma için Xvfb içinde pencere
+yöneticisini başlat.
+
+```bash
+export SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy
+cmake --build build-night-normal -j1
+xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
+  openbox >/tmp/mathot-wm.log 2>&1 &
+  wm=$!
+  trap "kill $wm || true" EXIT
+  ctest --test-dir build-night-normal -j1 --no-tests=error --output-on-failure
+'
+```
+
+[Bellek ve görsel denetimler](KABUL_KRITERLERI.md) için aynı ekran
+ayarlarını kullan. Yazılım sürücüsü ve sanal ses çıkışı fiziksel aygıt
+ölçütlerini karşılamaz. Çıktıları geçici dizinde tut. Gerekli kanıtları
+aldıktan sonra yalnız bu iş için açtığın oturumu kapat.
+
 ## Hesapsız yerel doğrulama
 
 Aşağıdaki komut aynı Git kaydını GitHub'dan geçici dizine indirir.
