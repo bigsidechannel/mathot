@@ -587,7 +587,11 @@ bool studio_check_logic_adv(Studio *s, bool reopen, char **args) {
   if (!reopen) {
     if (!args[2] || !args[3])
       return false;
-    return la_build(s, args);
+    const bool ok = la_build(s, args);
+    studio_replay_free(&s->replay);
+    return ok;
   }
-  return la_reopen(s, args);
+  const bool ok = la_reopen(s, args);
+  studio_replay_free(&s->replay);
+  return ok;
 }
