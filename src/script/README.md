@@ -1,6 +1,9 @@
-# script · Gömülü C23 baytkod VM ve canlı yenileme
+# script · Gömülü C23 baytkod VM (v1 ve kayıt tabanlı v2) ve canlı yenileme
 
-[Genel arayüz](../../include/mathot/script_vm.h) sabit adım limitli,
-harici bağımlılıksız yığın tabanlı baytkod sanal makinesini (`mt_vm_run`)
-ve FNV-1a içerik özetiyle çalışan canlı yenileme algılayıcısını
-(`mt_hotreload_check`) sağlar.
+[Genel arayüz](../../include/mathot/script_vm.h) iki geriye uyumlu katman sağlar:
+
+- **VM 1.0 (`mt_vm_*`, `mt_script_*`, `mt_hotreload_check`):** Sabit adım limitli, harici bağımlılıksız yığın tabanlı baytkod sanal makinesi, basit betik derleyicisi ve FNV-1a içerik özetiyle canlı yenileme algılayıcısı.
+- **VM 2.0 (`mt_vm2_*`, `mt_script2_*` — `GH-06.01`, `GH-06.02`, `GH-06.09`):**
+  - Sıfır yığın tahsisli, 32-bit sabit genişlikli kayıt tabanlı komut kümesi (`ABC`/`ABx`) ve statik tipli Mathot Script 2.0 derleyicisi (`int`, `bool`, ondalık mikro-`fixed`, `enum`, değer açılımlı `struct`, sabit kapasiteli `array<T, N>`, özyinelemeli `fn`).
+  - Kaydedilebilir ve rollback uyumlu korutin ilkelleri (`yield`, `wait_frames(n)`, `wait_seconds(t)`, `await_event("name")`), kare hızından bağımsız deterministik artık süre devri ve sağlama toplamlı little-endian anlık görüntü (`mt_vm2_snapshot_save`/`load`, `mt_vm2_state_hash`).
+  - Deterministik kum havuzu kotaları (`max_steps_per_resume`, `max_total_steps`, `max_call_depth`, `max_host_calls`, `max_arrays`, `max_array_cells`) ve dosya/ağ/süreç erişimini varsayılan olarak reddeden yetenek maskeleri (`MT_VM2_CAP_*`).

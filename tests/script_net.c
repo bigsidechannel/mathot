@@ -628,10 +628,520 @@ static void check_script_compiler_and_hosts(void) {
         MT_ERROR_INVALID_ARGUMENT);
 }
 
+typedef struct {
+  int64_t invokes;
+  int64_t acc;
+  MtResult force_err;
+} Vm2HostStats;
+
+static MtResult vm2_host_add_score(void *ud, const int64_t *args, size_t argc,
+                                   int64_t *out_ret) {
+  if (!ud || argc != 2U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  Vm2HostStats *st = (Vm2HostStats *)ud;
+  ++st->invokes;
+  if (st->force_err != MT_SUCCESS)
+    return st->force_err;
+  st->acc += args[0] * args[1];
+  *out_ret = st->acc;
+  return MT_SUCCESS;
+}
+
+static MtResult vm2_host_forbidden(void *ud, const int64_t *args, size_t argc,
+                                   int64_t *out_ret) {
+  (void)args;
+  (void)argc;
+  if (!ud || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  Vm2HostStats *st = (Vm2HostStats *)ud;
+  ++st->invokes;
+  *out_ret = 999;
+  return MT_SUCCESS;
+}
+
+static MtResult vm2_host_ping(void *ud, const int64_t *args, size_t argc,
+                              int64_t *out_ret) {
+  (void)args;
+  if (!ud || argc != 0U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  Vm2HostStats *st = (Vm2HostStats *)ud;
+  ++st->invokes;
+  if (st->force_err != MT_SUCCESS)
+    return st->force_err;
+  *out_ret = st->invokes;
+  return MT_SUCCESS;
+}
+
+static void check_vm2_register_and_types(void) {
+  /* 32-bit ABC / ABx encode/decode round-trip and invalid opcode sentinel. */
+  const MtVm2InstrAbc abc = {.op = MT_VM2_ARR_GET, .a = 5U, .b = 12U, .c = 33U};
+  const MtVm2InstrAbc abc_dec = mt_vm2_decode_abc(mt_vm2_encode_abc(abc));
+  CHECK(abc_dec.op == abc.op && abc_dec.a == 5U && abc_dec.b == 12U &&
+        abc_dec.c == 33U);
+  const MtVm2InstrAbx abx = {.op = MT_VM2_LOAD_K, .a = 7U, .bx = 513U};
+  const MtVm2InstrAbx abx_dec = mt_vm2_decode_abx(mt_vm2_encode_abx(abx));
+  CHECK(abx_dec.op == abx.op && abx_dec.a == 7U && abx_dec.bx == 513U);
+  CHECK(mt_vm2_decode_abc(0x000000FEU).op == MT_VM2_OP_INVALID);
+  CHECK(mt_vm2_decode_abx(0x000000FEU).op == MT_VM2_OP_INVALID);
+
+  /* Typed language showcase: enum, struct, copy/mutate, fixed math, array,
+     recursive fn, and nested non-clobbering calls. */
+  const char *src =
+      "enum Mode { Idle = 0, Boost = 5, Max }\n"
+      "struct Vec2 { x: fixed; y: fixed; }\n"
+      "fn fact(n: int) -> int {\n"
+      "  if (n <= 1) { return 1; }\n"
+      "  return n * fact(n - 1);\n"
+      "}\n"
+      "fn double_it(v: int) -> int { return v * 2; }\n"
+      "fn add2(p: int, q: int) -> int { return p + q; }\n"
+      "let fsum: fixed = 0.1 + 0.2;\n"
+      "let ok_fixed: bool = (fsum == 0.3);\n"
+      "let scaled: fixed = (1.5 * 2.0) / 0.5;\n"
+      "let p = Vec2 { x: 1.25, y: 2.5 };\n"
+      "let p_copy: Vec2 = p;\n"
+      "p.x = p.x + 0.75;\n"
+      "let arr = array<int, 4>(3);\n"
+      "arr[0] = Mode.Max;\n"
+      "arr[2] = add2(double_it(4), double_it(5));\n"
+      "let total_arr: int = arr[0] + arr[1] + arr[2] + arr[3] + len(arr);\n"
+      "let f10: int = fact(10);\n"
+      "if (ok_fixed && scaled == 6.0 && p.x == 2.0 && p_copy.x == 1.25) {\n"
+      "  return f10 + total_arr + int(scaled);\n"
+      "}\n"
+      "return -1;\n";
+  MtVm2Program prog = {0};
+  MtScript2Error err = {0};
+  CHECK(mt_script2_compile(src, NULL, 0U, &prog, &err) == MT_SUCCESS);
+  CHECK(prog.program_hash != 0ULL && err.line == 0U);
+  CHECK(mt_script2_find_var(&prog, "fsum") >= 0);
+  CHECK(mt_script2_find_var(&prog, "p") >= 0);
+  CHECK(mt_script2_find_var(&prog, "missing") == -1);
+
+  MtVm2State vm = {0};
+  CHECK(mt_vm2_init(&vm, &prog, mt_vm2_sandbox_default()) == MT_SUCCESS);
+  CHECK(mt_vm2_resume(&vm, &prog, NULL) == MT_SUCCESS);
+  /* fact(10)=3628800, arr=[6,3,18,3] sum=30 + len=4 => 34, int(6.0)=6 */
+  CHECK(vm.status == MT_VM2_STATUS_FINISHED);
+  CHECK(vm.result == 3628800 + 34 + 6);
+
+  /* Instruction-count comparison vs v1 on sum 1..100 == 5050. */
+  const char *v1_sum =
+      "let s = 0; let i = 1; let lim = 100; let step = 1;"
+      " while (i <= lim) { s = s + i; i = i + step; } return s;";
+  const char *v2_sum =
+      "let s: int = 0; let i: int = 1; let lim: int = 100; let step: int = 1;"
+      " while (i <= lim) { s = s + i; i = i + step; } return s;";
+  MtVmResult v1_res = {0};
+  CHECK(mt_script_eval(v1_sum, NULL, 4096U, &v1_res) == MT_SUCCESS &&
+        v1_res.top == 5050);
+  MtVm2State v2_st = {0};
+  CHECK(mt_script2_eval(v2_sum, NULL, mt_vm2_sandbox_default(), &v2_st, &err) ==
+            MT_SUCCESS &&
+        v2_st.status == MT_VM2_STATUS_FINISHED && v2_st.result == 5050);
+  CHECK(v2_st.total_steps * 2U <= v1_res.steps_executed);
+  printf("VM2_BENCH_OK v1_steps=%zu v2_steps=%zu\n", v1_res.steps_executed,
+         v2_st.total_steps);
+
+  /* Checked arithmetic: div/0, INT64_MIN negation, overflow, fixed div/0. */
+  MtVm2State bad_st = {0};
+  CHECK(mt_script2_eval("return 10 / 0;", NULL, mt_vm2_sandbox_default(),
+                        &bad_st, &err) == MT_ERROR_INVALID_ARGUMENT &&
+        bad_st.status == MT_VM2_STATUS_FAULTED &&
+        bad_st.fault == MT_VM2_FAULT_ARITHMETIC);
+  CHECK(mt_script2_eval("return 1.5 / 0.0;", NULL, mt_vm2_sandbox_default(),
+                        &bad_st, &err) == MT_ERROR_INVALID_ARGUMENT &&
+        bad_st.fault == MT_VM2_FAULT_ARITHMETIC);
+  CHECK(mt_script2_eval("let x: int = 9223372036854775807; return x + 1;", NULL,
+                        mt_vm2_sandbox_default(), &bad_st,
+                        &err) == MT_ERROR_INVALID_ARGUMENT &&
+        bad_st.fault == MT_VM2_FAULT_ARITHMETIC);
+  MtVm2Program min_prog = {
+      .length = 4U,
+      .const_count = 1U,
+      .consts = {INT64_MIN},
+  };
+  min_prog.code[0] = mt_vm2_encode_abx((MtVm2InstrAbx){MT_VM2_LOAD_K, 0U, 0U});
+  min_prog.code[1] = mt_vm2_encode_abc((MtVm2InstrAbc){MT_VM2_NEG, 1U, 0U, 0U});
+  min_prog.code[2] =
+      mt_vm2_encode_abc((MtVm2InstrAbc){MT_VM2_HALT, 1U, 0U, 0U});
+  min_prog.length = 3U;
+  CHECK(mt_vm2_program_finalize(&min_prog) == MT_SUCCESS);
+  CHECK(mt_vm2_init(&bad_st, &min_prog, mt_vm2_sandbox_default()) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_resume(&bad_st, &min_prog, NULL) == MT_ERROR_INVALID_ARGUMENT &&
+        bad_st.fault == MT_VM2_FAULT_ARITHMETIC);
+
+  /* Out-of-bounds array index faults cleanly. */
+  CHECK(mt_script2_eval("let a = array<int, 2>(1); return a[2];", NULL,
+                        mt_vm2_sandbox_default(), &bad_st,
+                        &err) == MT_ERROR_INVALID_ARGUMENT &&
+        bad_st.fault == MT_VM2_FAULT_OUT_OF_BOUNDS);
+
+  /* Negative compile tests: zeroed program + line > 0 diagnostic. */
+  static const char *const kBadScripts[] = {
+      "",
+      "let x: int = 1.5;",
+      "let x: int = 1 + 2.0;",
+      "let x: bool = 1;",
+      "if (1) { return 0; }",
+      "while (2) { return 0; }",
+      "let x: fixed = 1.0 % 0.5;",
+      "let x: int = 1; let y: bool = x && true;",
+      "let x: int = 1; let y: bool = !x;",
+      "let x = 1; let x = 2;",
+      "let x = missing;",
+      "struct S { a: int; } let s = S { a: true };",
+      "struct S { a: int; b: int; } let s = S { a: 1 };",
+      "let a = array<int, 0>(1);",
+      "let a = array<int, 65>(1);",
+      "let a = array<int, 2>(1); return a[true];",
+      "fn f(x: int) -> int { return true; }",
+      "await_event(\"\");",
+      "let s: fixed = 1.1234567;",
+      "return 99999999999999999999999;",
+  };
+  for (size_t i = 0U; i < sizeof(kBadScripts) / sizeof(kBadScripts[0]); ++i) {
+    MtVm2Program bad_p = {.length = 99U, .program_hash = 123ULL};
+    MtScript2Error ce = {0};
+    CHECK(mt_script2_compile(kBadScripts[i], NULL, 0U, &bad_p, &ce) ==
+          MT_ERROR_INVALID_ARGUMENT);
+    CHECK(bad_p.length == 0U && bad_p.program_hash == 0ULL);
+    CHECK(ce.line > 0U && ce.message[0] != '\0');
+  }
+}
+
+static void check_vm2_coroutines_and_rollback(void) {
+  const char *src = "struct Boss { hp: int; phase: int; }\n"
+                    "fn stage_step(bonus: int) -> int {\n"
+                    "  yield bonus;\n"
+                    "  wait_frames(3);\n"
+                    "  wait_seconds(0.2);\n"
+                    "  let dmg: int = await_event(\"door_opened\");\n"
+                    "  return dmg + bonus;\n"
+                    "}\n"
+                    "let b = Boss { hp: 100, phase: 1 };\n"
+                    "let log = array<int, 2>(7);\n"
+                    "let extra: int = stage_step(5);\n"
+                    "await_event(\"finish\");\n"
+                    "b.hp = b.hp - extra;\n"
+                    "return b.hp + log[0] + log[1];\n";
+  MtVm2Program prog = {0};
+  MtScript2Error err = {0};
+  CHECK(mt_script2_compile(src, NULL, 0U, &prog, &err) == MT_SUCCESS);
+
+  /* Reference run with snapshot capture at every suspended state. */
+  MtVm2State vm = {0};
+  CHECK(mt_vm2_init(&vm, &prog, mt_vm2_sandbox_default()) == MT_SUCCESS);
+  CHECK(mt_vm2_resume(&vm, &prog, NULL) == MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_YIELDED && vm.yield_value == 5);
+
+  uint8_t snap_yield[MT_VM2_SNAPSHOT_MAX_BYTES];
+  size_t snap_yield_len = 0U;
+  CHECK(mt_vm2_snapshot_save(&vm, snap_yield, sizeof(snap_yield),
+                             &snap_yield_len) == MT_SUCCESS);
+  CHECK(snap_yield_len == mt_vm2_snapshot_size(&vm));
+
+  CHECK(mt_vm2_tick(&vm, &prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 0ULL}) ==
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_WAIT_FRAMES &&
+        vm.wait_frames_remaining == 3ULL);
+  uint8_t snap_frames[MT_VM2_SNAPSHOT_MAX_BYTES];
+  size_t snap_frames_len = 0U;
+  CHECK(mt_vm2_snapshot_save(&vm, snap_frames, sizeof(snap_frames),
+                             &snap_frames_len) == MT_SUCCESS);
+
+  CHECK(mt_vm2_tick(&vm, &prog, NULL,
+                    (MtVm2TickInput){.frames = 2U, .delta_ns = 0ULL}) ==
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_WAIT_FRAMES &&
+        vm.wait_frames_remaining == 1ULL);
+  CHECK(mt_vm2_tick(&vm, &prog, NULL,
+                    (MtVm2TickInput){.frames = 1U, .delta_ns = 0ULL}) ==
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_WAIT_TIME &&
+        vm.wait_ns_remaining == 200000000ULL);
+  uint8_t snap_time[MT_VM2_SNAPSHOT_MAX_BYTES];
+  size_t snap_time_len = 0U;
+  CHECK(mt_vm2_snapshot_save(&vm, snap_time, sizeof(snap_time),
+                             &snap_time_len) == MT_SUCCESS);
+
+  /* Framerate independence across 20x10ms, 2x100ms, and 1x200ms ticks. */
+  MtVm2State t_a = {0};
+  MtVm2State t_b = {0};
+  MtVm2State t_c = {0};
+  CHECK(mt_vm2_snapshot_load(&t_a, &prog, snap_time, snap_time_len) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_snapshot_load(&t_b, &prog, snap_time, snap_time_len) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_snapshot_load(&t_c, &prog, snap_time, snap_time_len) ==
+        MT_SUCCESS);
+  for (int i = 0; i < 20; ++i) {
+    CHECK(mt_vm2_tick(&t_a, &prog, NULL,
+                      (MtVm2TickInput){.frames = 0U,
+                                       .delta_ns = 10000000ULL}) == MT_SUCCESS);
+  }
+  for (int i = 0; i < 2; ++i) {
+    CHECK(
+        mt_vm2_tick(&t_b, &prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 100000000ULL}) ==
+        MT_SUCCESS);
+  }
+  CHECK(mt_vm2_tick(&t_c, &prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 200000000ULL}) ==
+        MT_SUCCESS);
+  CHECK(t_a.status == MT_VM2_STATUS_WAIT_EVENT &&
+        t_b.status == MT_VM2_STATUS_WAIT_EVENT &&
+        t_c.status == MT_VM2_STATUS_WAIT_EVENT);
+  CHECK(mt_vm2_state_hash(&t_a) == mt_vm2_state_hash(&t_b) &&
+        mt_vm2_state_hash(&t_b) == mt_vm2_state_hash(&t_c));
+
+  /* Advance reference VM into WAIT_EVENT and save snapshot. */
+  CHECK(mt_vm2_tick(&vm, &prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 200000000ULL}) ==
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_WAIT_EVENT);
+  uint8_t snap_event[MT_VM2_SNAPSHOT_MAX_BYTES];
+  size_t snap_event_len = 0U;
+  CHECK(mt_vm2_snapshot_save(&vm, snap_event, sizeof(snap_event),
+                             &snap_event_len) == MT_SUCCESS);
+
+  /* Wrong event is ignored without resuming. */
+  bool delivered = true;
+  CHECK(mt_vm2_signal(&vm, &prog, NULL,
+                      (MtVm2Event){.name = "other_event", .payload = 123},
+                      &delivered) == MT_SUCCESS &&
+        !delivered && vm.status == MT_VM2_STATUS_WAIT_EVENT);
+
+  /* Deliver matching event payload -> resumes -> awaits statement "finish". */
+  CHECK(mt_vm2_signal(&vm, &prog, NULL,
+                      (MtVm2Event){.name = "door_opened", .payload = 25},
+                      &delivered) == MT_SUCCESS &&
+        delivered && vm.status == MT_VM2_STATUS_WAIT_EVENT);
+  CHECK(mt_vm2_signal(&vm, &prog, NULL,
+                      (MtVm2Event){.name = "finish", .payload = 0},
+                      &delivered) == MT_SUCCESS &&
+        delivered && vm.status == MT_VM2_STATUS_FINISHED);
+  /* b.hp = 100 - (25 + 5) = 70; + log[0](7) + log[1](7) = 84. */
+  CHECK(vm.result == 84);
+  const uint64_t expected_final_hash = mt_vm2_state_hash(&vm);
+
+  /* Restore from the earliest yield snapshot and verify identical outcome. */
+  MtVm2State replay = {0};
+  CHECK(mt_vm2_snapshot_load(&replay, &prog, snap_yield, snap_yield_len) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_tick(&replay, &prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 0ULL}) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_tick(&replay, &prog, NULL,
+                    (MtVm2TickInput){.frames = 3U, .delta_ns = 0ULL}) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_tick(&replay, &prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 200000000ULL}) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_signal(&replay, &prog, NULL,
+                      (MtVm2Event){.name = "door_opened", .payload = 25},
+                      &delivered) == MT_SUCCESS &&
+        delivered);
+  CHECK(mt_vm2_signal(&replay, &prog, NULL,
+                      (MtVm2Event){.name = "finish", .payload = 0},
+                      &delivered) == MT_SUCCESS &&
+        delivered);
+  CHECK(replay.status == MT_VM2_STATUS_FINISHED && replay.result == 84);
+  /* Total resume steps differ only in wait slice scheduling, so verify state
+     values and event-snapshot exact hash match. */
+  MtVm2State ev_restore = {0};
+  CHECK(mt_vm2_snapshot_load(&ev_restore, &prog, snap_event, snap_event_len) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_signal(&ev_restore, &prog, NULL,
+                      (MtVm2Event){.name = "door_opened", .payload = 25},
+                      &delivered) == MT_SUCCESS &&
+        delivered);
+  CHECK(mt_vm2_signal(&ev_restore, &prog, NULL,
+                      (MtVm2Event){.name = "finish", .payload = 0},
+                      &delivered) == MT_SUCCESS &&
+        delivered);
+  CHECK(mt_vm2_state_hash(&ev_restore) == expected_final_hash);
+
+  /* Atomic carry-over across consecutive wait_seconds inside a single tick. */
+  MtVm2Program carry_prog = {0};
+  CHECK(mt_script2_compile("wait_seconds(0.1); wait_seconds(0.1); return 77;",
+                           NULL, 0U, &carry_prog, &err) == MT_SUCCESS);
+  MtVm2State carry = {0};
+  CHECK(mt_vm2_init(&carry, &carry_prog, mt_vm2_sandbox_default()) ==
+        MT_SUCCESS);
+  CHECK(mt_vm2_resume(&carry, &carry_prog, NULL) == MT_SUCCESS &&
+        carry.status == MT_VM2_STATUS_WAIT_TIME);
+  CHECK(mt_vm2_tick(&carry, &carry_prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 250000000ULL}) ==
+        MT_SUCCESS);
+  CHECK(carry.status == MT_VM2_STATUS_FINISHED && carry.result == 77);
+
+  /* Negative snapshot tests must leave target state untouched. */
+  const uint64_t keep_hash = mt_vm2_state_hash(&ev_restore);
+  uint8_t tiny[4] = {0xAAU, 0xBBU, 0xCCU, 0xDDU};
+  CHECK(mt_vm2_snapshot_save(&vm, tiny, sizeof(tiny), NULL) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(tiny[0] == 0xAAU && tiny[3] == 0xDDU);
+  CHECK(mt_vm2_snapshot_load(&ev_restore, &prog, snap_frames,
+                             snap_frames_len - 1U) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  uint8_t bad_snap[MT_VM2_SNAPSHOT_MAX_BYTES];
+  for (size_t i = 0U; i < snap_frames_len; ++i)
+    bad_snap[i] = snap_frames[i];
+  bad_snap[snap_frames_len] = 0x55U;
+  CHECK(mt_vm2_snapshot_load(&ev_restore, &prog, bad_snap,
+                             snap_frames_len + 1U) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  bad_snap[0] ^= 0xFFU; /* bad magic */
+  CHECK(mt_vm2_snapshot_load(&ev_restore, &prog, bad_snap, snap_frames_len) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  bad_snap[0] = snap_frames[0];
+  bad_snap[4] ^= 0x01U; /* bad version */
+  CHECK(mt_vm2_snapshot_load(&ev_restore, &prog, bad_snap, snap_frames_len) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  bad_snap[4] = snap_frames[4];
+  bad_snap[snap_frames_len - 1U] ^= 0x01U; /* bad checksum */
+  CHECK(mt_vm2_snapshot_load(&ev_restore, &prog, bad_snap, snap_frames_len) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_snapshot_load(&ev_restore, &carry_prog, snap_frames,
+                             snap_frames_len) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_state_hash(&ev_restore) == keep_hash);
+
+  /* Negative wait arguments fault cleanly. */
+  MtVm2State wfault = {0};
+  CHECK(mt_script2_eval("wait_frames(-1);", NULL, mt_vm2_sandbox_default(),
+                        &wfault, &err) == MT_ERROR_INVALID_ARGUMENT &&
+        wfault.fault == MT_VM2_FAULT_INVALID_WAIT);
+  CHECK(mt_script2_eval("wait_seconds(-0.5);", NULL, mt_vm2_sandbox_default(),
+                        &wfault, &err) == MT_ERROR_INVALID_ARGUMENT &&
+        wfault.fault == MT_VM2_FAULT_INVALID_WAIT);
+}
+
+static void check_vm2_sandbox_quotas(void) {
+  static const MtVm2Type kTwoInts[2] = {MT_VM2_TYPE_INT, MT_VM2_TYPE_INT};
+  const MtVm2HostBinding hosts[] = {
+      {.name = "add_score",
+       .fn = vm2_host_add_score,
+       .arity = 2U,
+       .required_caps = MT_VM2_CAP_WORLD_WRITE,
+       .return_type = MT_VM2_TYPE_INT,
+       .param_types = kTwoInts},
+      {.name = "read_fs",
+       .fn = vm2_host_forbidden,
+       .arity = 0U,
+       .required_caps = MT_VM2_CAP_FILESYSTEM,
+       .return_type = MT_VM2_TYPE_INT,
+       .param_types = NULL},
+      {.name = "ping",
+       .fn = vm2_host_ping,
+       .arity = 0U,
+       .required_caps = MT_VM2_CAP_WORLD_READ,
+       .return_type = MT_VM2_TYPE_INT,
+       .param_types = NULL},
+  };
+  Vm2HostStats stats = {0};
+  const MtVm2Context ctx = {
+      .hosts = hosts,
+      .host_count = 3U,
+      .user_data = &stats,
+  };
+  MtScript2Error err = {0};
+  MtVm2State st = {0};
+
+  /* 1. Infinite loop hits per-resume step budget. */
+  MtVm2Sandbox sb_steps = mt_vm2_sandbox_default();
+  sb_steps.max_steps_per_resume = 40U;
+  CHECK(mt_script2_eval("let a = 0; while (true) { a = a + 1; }", &ctx,
+                        sb_steps, &st, &err) == MT_ERROR_INVALID_ARGUMENT &&
+        st.status == MT_VM2_STATUS_FAULTED &&
+        st.fault == MT_VM2_FAULT_STEP_BUDGET);
+
+  /* 2. Multi-resume lifetime total step cap. */
+  MtVm2Program yield_prog = {0};
+  CHECK(mt_script2_compile("let i = 0; while (true) { i = i + 1; yield i; }",
+                           hosts, 3U, &yield_prog, &err) == MT_SUCCESS);
+  MtVm2Sandbox sb_total = mt_vm2_sandbox_default();
+  sb_total.max_steps_per_resume = 100U;
+  sb_total.max_total_steps = 18U;
+  CHECK(mt_vm2_init(&st, &yield_prog, sb_total) == MT_SUCCESS);
+  bool hit_total = false;
+  for (int i = 0; i < 10; ++i) {
+    const MtResult r = mt_vm2_resume(&st, &yield_prog, &ctx);
+    if (r != MT_SUCCESS) {
+      hit_total = (st.fault == MT_VM2_FAULT_STEP_BUDGET);
+      break;
+    }
+  }
+  CHECK(hit_total);
+
+  /* 3. Unbounded recursion hits call depth quota. */
+  MtVm2Sandbox sb_depth = mt_vm2_sandbox_default();
+  sb_depth.max_call_depth = 5U;
+  CHECK(mt_script2_eval("fn bomb(n: int) -> int { return bomb(n + 1); }"
+                        " return bomb(0);",
+                        &ctx, sb_depth, &st,
+                        &err) == MT_ERROR_INVALID_ARGUMENT &&
+        st.fault == MT_VM2_FAULT_CALL_DEPTH);
+
+  /* 4. Host call burst hits max_host_calls budget. */
+  stats = (Vm2HostStats){0};
+  MtVm2Sandbox sb_host = mt_vm2_sandbox_default();
+  sb_host.max_host_calls = 3U;
+  CHECK(mt_script2_eval(
+            "let i = 0; while (i < 10) { ping(); i = i + 1; } return i;", &ctx,
+            sb_host, &st, &err) == MT_ERROR_INVALID_ARGUMENT &&
+        st.fault == MT_VM2_FAULT_HOST_CALL_BUDGET && stats.invokes == 3);
+
+  /* 5. Strict sandbox enforces array count and cell quotas. */
+  MtVm2Sandbox sb_strict = mt_vm2_sandbox_strict();
+  CHECK(mt_script2_eval("let a = array<int, 20>(1); let b = array<int, 20>(1);"
+                        " let c = array<int, 20>(1); let d = array<int, 20>(1);"
+                        " return len(d);",
+                        &ctx, sb_strict, &st, &err) == MT_ERROR_OUT_OF_MEMORY &&
+        st.fault == MT_VM2_FAULT_ARRAY_QUOTA);
+  CHECK(mt_script2_eval("let a = array<int, 1>(0); let b = array<int, 1>(0);"
+                        " let c = array<int, 1>(0); let d = array<int, 1>(0);"
+                        " let e = array<int, 1>(0); return len(e);",
+                        &ctx, sb_strict, &st, &err) == MT_ERROR_OUT_OF_MEMORY &&
+        st.fault == MT_VM2_FAULT_ARRAY_QUOTA);
+
+  /* 6. Filesystem capability denied by default without invoking callback. */
+  stats = (Vm2HostStats){0};
+  CHECK(mt_script2_eval("return read_fs();", &ctx, mt_vm2_sandbox_default(),
+                        &st, &err) == MT_ERROR_UNSUPPORTED &&
+        st.fault == MT_VM2_FAULT_CAPABILITY_DENIED && stats.invokes == 0);
+  /* Explicitly granting FILESYSTEM allows the call. */
+  MtVm2Sandbox sb_fs = mt_vm2_sandbox_default();
+  sb_fs.allowed_caps |= MT_VM2_CAP_FILESYSTEM;
+  CHECK(mt_script2_eval("return read_fs();", &ctx, sb_fs, &st, &err) ==
+            MT_SUCCESS &&
+        st.status == MT_VM2_STATUS_FINISHED && st.result == 999 &&
+        stats.invokes == 1);
+
+  /* 7. Host error propagates cleanly with MT_VM2_FAULT_HOST_ERROR. */
+  stats = (Vm2HostStats){.force_err = MT_ERROR_IO};
+  CHECK(mt_script2_eval("return add_score(2, 3);", &ctx,
+                        mt_vm2_sandbox_default(), &st, &err) == MT_ERROR_IO &&
+        st.fault == MT_VM2_FAULT_HOST_ERROR && stats.invokes == 1);
+
+  /* 8. Corrupted MtVm2State is rejected cleanly without crashing. */
+  MtVm2State corrupt = st;
+  corrupt.call_depth = (uint8_t)(MT_VM2_CALL_STACK_MAX + 1U);
+  CHECK(mt_vm2_state_hash(&corrupt) == 0ULL);
+  CHECK(mt_vm2_snapshot_size(&corrupt) == 0U);
+  CHECK(mt_vm2_resume(&corrupt, &yield_prog, &ctx) ==
+        MT_ERROR_INVALID_ARGUMENT);
+}
+
 int main(void) {
   check_vm_and_hotreload();
   check_script_compiler_and_hosts();
   check_replay_and_netsim();
   check_c23_game_replay_determinism();
+  check_vm2_register_and_types();
+  check_vm2_coroutines_and_rollback();
+  check_vm2_sandbox_quotas();
   return 0;
 }
