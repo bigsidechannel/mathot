@@ -1,5 +1,7 @@
 # Getting Started with Mathot 2.0
 
+> **Türkçe sürüm:** [Mathot 2.0 ile Başlangıç](BASLANGIC.md)
+
 Mathot 2.0 is a pure-2D C23 game engine with a visual Studio (`mathot-editor`), standalone Player (`mathot-player`), starter project generator, and WebAssembly (Itch.io) export support.
 
 > **New to Mathot?** Start with the step-by-step **[Your First 2D Game](FIRST_2D_GAME.md)** tutorial or the **[C23 SDK & VS Code Guide](C23_SDK_VSCODE.md)**.

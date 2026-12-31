@@ -2,6 +2,8 @@
 
 This guide takes you from zero to a playable, standalone 2D game in about 10 minutes using **Mathot Studio** (`mathot-editor`) and **Mathot Player** (`mathot-player`). No prior engine experience is required.
 
+> **Türkçe sürüm:** [Mathot ile İlk 2D Oyununuz](ILK_2D_OYUN.md)
+>
 > **Türkçe özet:** Bu rehber, sıfırdan bir Mathot 2D şablon projesi oluşturup görsel editörde düzenlemeyi, kod yazmadan çarpışma/puan kuralları eklemeyi ve bağımsız oyun olarak dışa aktarmayı adım adım anlatır.
 
 ## 1. Create a Starter Project
