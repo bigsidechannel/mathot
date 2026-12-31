@@ -2,7 +2,7 @@
 
 [Türkçe belge sitesi](https://melihbaha.github.io/mathot/tr/) · [English documentation](https://melihbaha.github.io/mathot/)
 
-[Başlangıç](BASLANGIC.md) · [İlk 2D oyununuz](ILK_2D_OYUN.md) · [Studio ve Player](STUDYO.md) · [C23 SDK ve VS Code](C23_SDK_VSCODE_TR.md)
+[Başlangıç](BASLANGIC.md) · [İlk 2D oyununuz](ILK_2D_OYUN.md) · [Studio ve Player](STUDYO.md) · [C23 SDK ve VS Code](C23_SDK_VSCODE_TR.md) · [Script oyun alanı](OYUN_ALANI.md) · [Playground modülü](../apps/playground/README.md)
 
 [Görev haritası](MODUL_HARITASI.md) · [Bağımlılıklar](BAGIMLILIKLAR.md) · [Teknik borçlar](TEKNIK_BORCLAR.md)
 

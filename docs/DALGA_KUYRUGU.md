@@ -2,7 +2,7 @@
 
 Bu belge [vizyon](ROADMAP.md), [2D motor yol haritası](ROADMAP.md),
 [ana plan](ROADMAP.md) ve [güncel devir](DURUM.md) temel alınarak
-otonom geliştirme paketlerini (`Dalga 1–11`) ve insan/dış donanım
+otonom geliştirme paketlerini (`Dalga 1–12`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 ## Durum İşaretleri
@@ -161,7 +161,13 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 - [x] D11.1 Türkçe ve İngilizce belge sitesi · Konu eşleştirme, Türkçe tam metin arama, çevrimdışı bağlantılar, menü ve kopyalama desteği. İki dilde Studio, C23 SDK ve oyun paketleme rehberleri. Colab Doxygen ve site üretimi, `tests/test_docs_site.py` 6/6, içerik özetiyle önbellek yenileme, masaüstü ve dar ekran denetimi.
 - [x] D11.2 `GH-18.01` + `GH-18.08` · Tek kaynaklı şablon kataloğu (`cmake/Starters.cmake`, `tools/starters/`), `src/game_module.c` / `scripts/game_module.so|dll` güvenli C23 derleme ve sıcak yükleme, 15 başlangıç şablonunun CLI/Hub bayt eşliği, `tests/starter_host.c` ABI denetimi ve EN/TR rehber örneklerinin çalıştırılabilir doğrulaması (`tests/test_docs_examples.py`, `editor.docs_player`). Colab: `FORMAT_18_OK`, `clang-tidy-18` (0 uyarı), `editor.editor_project`, `editor.studio_scale`, `editor.invalid_test_args`, `editor.asset_adv`, `editor.logic_adv`, `editor.docs_player` (`DOCS_PLAYER_OK ledge=1 pickup=10 moved=1 visual_rules=10 sdk_score=2`), `tools.docs_site`, `tools.docs_examples`, `tools.new_project`, `studio hub` ve `studio script-palette` geçti; `PLAYER_EDITOR_SYMS=0`.
-- [ ] D11.3 `GH-18.02` · Türkçe ve İngilizce tarayıcı içi Mathot Script 2.0 oyun alanı.
+- [x] D11.3 `GH-18.02` · `apps/playground/`, `tests/playground.c`, `tests/test_playground_wasm.mjs`, `tools/docs_site/playground.js`, `tools/build_docs_site.py`, `tools/docs_catalog.py`, `docs/PLAYGROUND.md`, `docs/OYUN_ALANI.md`, `.github/workflows/docs-pages.yml`: `MtVm2` + `MtSoft2D` (`360×240`) saf C23 WebAssembly etkileşimli oyun alanı (`8000` adım/kare, `512` çizim/kare, 12 tipli konak işlevi, olay sinyali, canlı değişken izleme, sağlama toplamlı geri alma, `MtPlaygroundInput` + `PgBuf`/`PgRange`, sıfır `memcpy`/`memset`/`memmove`/`snprintf`, `-sSTACK_SIZE=131072`). İki dilli belge sitesine (`playground.html`, `tr/oyun-alani.html`) çevrimdışı tek-dosya `playground-wasm.js` ile bağlandı. Colab `mathot-d11`: `clang-format-18`, `clang-tidy-18` (0 kullanıcı uyarısı), `playground.core` Debug (`0.04s`), ASan (`0.10s`), UBSan (`0.13s`), GCC Release (`0.01s`), Doxygen (`367` işlev), Emscripten `playground-wasm.js` (`PLAYGROUND_WASM_OK presets=4`) ve `tests/test_docs_site.py --playground-dir` (`7/7`, `0.466s`) geçti.
+
+## Dalga 12 · Harita Veri Katmanları, Geliştirici Araçları ve Script AOT
+
+- [ ] D12.1 `GH-04.09` + `GH-04.06` · Harita üstü IntGrid/yüzey-malzeme veri katmanları, çok katmanlı parallax ve kamera bölge tetikleyicileri.
+- [ ] D12.2 `GH-06.05` + `GH-06.08` · Mathot Script 2.0 ve sahne/girdi sembolleri için `mathot_cli.py lsp` sunucusu ile `mathot-rules-v2` ↔ Script 2.0 dönüştürme köprüsü.
+- [ ] D12.3 `GH-06.06` · Doğrulanmış Mathot Script 2.0 kaynaklarını saf C23 koda çeviren `mtscript -> C23` AOT derleyicisi ve yorumlayıcı eşlik testleri.
 
 ## BLOCKED_HUMAN
 

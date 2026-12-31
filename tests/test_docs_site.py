@@ -31,6 +31,8 @@ class Document(HTMLParser):
 
 
 class SiteTests(unittest.TestCase):
+    playground_dir: Path | None = None
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix="mathot-site-")
@@ -39,7 +41,7 @@ class SiteTests(unittest.TestCase):
         api = cls.base / "generated"
         api.mkdir()
         (api / "index.html").write_text("API", encoding="utf-8")
-        cls.out = site.build_site(cls.base / "nested" / "site", api)
+        cls.out = site.build_site(cls.base / "nested" / "site", api, cls.playground_dir)
         cls.docs = {path: Document(path) for lang in site.LANGUAGES
                     for path in (cls.out / ("tr" if lang == "tr" else "")).glob("*.html")}
 
@@ -142,5 +144,35 @@ class SiteTests(unittest.TestCase):
         self.assertEqual((other / "keep").read_text(encoding="utf-8"), "untouched")
 
 
+    def test_playground_pages_and_validation(self):
+        en_pg = (self.out / "playground.html").read_text(encoding="utf-8")
+        tr_pg = (self.out / "tr/oyun-alani.html").read_text(encoding="utf-8")
+        self.assertIn('id="pg-root"', en_pg)
+        self.assertIn("Script source", en_pg)
+        self.assertIn('id="pg-root"', tr_pg)
+        self.assertIn("Script kaynak kodu", tr_pg)
+        if self.playground_dir is not None:
+            self.assertIn("playground-wasm.js?v=", en_pg)
+            self.assertIn("../playground-wasm.js?v=", tr_pg)
+        out = self.base / "pg-bundle"
+        pg = self.base / "pg-mock"
+        pg.mkdir()
+        (pg / "playground-wasm.js").write_text("var MathotPlaygroundWasm = function(){};\n", encoding="utf-8")
+        site.build_site(out, None, pg)
+        self.assertTrue((out / "playground-wasm.js").is_file())
+        first = (out / "tr/oyun-alani.html").read_bytes()
+        self.assertIn(b"../playground-wasm.js?v=", first)
+        self.assertIn(b"../playground.js?v=", first)
+        bad_pg = self.base / "pg-bad"
+        bad_pg.mkdir()
+        (bad_pg / "playground-wasm.js").write_text("invalid\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            site.build_site(out, None, bad_pg)
+        self.assertEqual(first, (out / "tr/oyun-alani.html").read_bytes())
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--playground-dir":
+        SiteTests.playground_dir = Path(sys.argv[2]).resolve()
+        del sys.argv[1:3]
     unittest.main()

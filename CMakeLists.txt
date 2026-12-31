@@ -81,6 +81,7 @@ endif()
 
 option(MATHOT_BUILD_EXAMPLES "Build mathot examples" ${PROJECT_IS_TOP_LEVEL})
 option(MATHOT_BUILD_SHOWCASE "Build mathot 2D showcase game" ${PROJECT_IS_TOP_LEVEL})
+option(MATHOT_BUILD_PLAYGROUND "Build Mathot Script 2.0 WebAssembly playground" ${PROJECT_IS_TOP_LEVEL})
 if(MATHOT_BUILD_EXAMPLES)
   add_executable(mathot_version examples/version.c)
   target_link_libraries(mathot_version PRIVATE mathot::mathot)
@@ -656,6 +657,10 @@ if(MATHOT_BUILD_SHOWCASE)
   add_subdirectory(showcase/star_courier)
   add_subdirectory(showcase/sky_jumper)
   add_subdirectory(showcase/nova_swarm)
+endif()
+
+if(MATHOT_BUILD_PLAYGROUND)
+  add_subdirectory(apps/playground)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)

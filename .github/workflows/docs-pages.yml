@@ -9,12 +9,17 @@ on:
       - "VERSION"
       - "docs/**"
       - "apps/studio/README.md"
+      - "apps/playground/**"
+      - "src/script/**"
+      - "src/soft2d/**"
       - "include/mathot/**"
       - "tools/build_docs_site.py"
       - "tools/docs_site/**"
       - "tools/docs_catalog.py"
       - "tests/test_docs_site.py"
       - "tests/test_docs_examples.py"
+      - "tests/playground.c"
+      - "tests/test_playground_wasm.mjs"
       - "tests/starter_host.c"
       - "tests/starter_support.py"
       - "tools/starters/**"
@@ -42,16 +47,29 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Doxygen
-        run: sudo apt-get update && sudo apt-get install -y doxygen
+      - name: Install Doxygen and Ninja
+        run: sudo apt-get update && sudo apt-get install -y doxygen ninja-build
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.73
       - name: Build Doxygen C23 API HTML
         run: python3 tools/mathot_cli.py check api build-api
+      - name: Build and verify WebAssembly Script 2.0 playground
+        run: |
+          emcmake cmake -S . -B build-wasm-pg -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DMATHOT_GRAPHICS=OFF -DMATHOT_FILES=OFF -DMATHOT_AUDIO=OFF \
+            -DMATHOT_BUILD_EXAMPLES=OFF -DMATHOT_BUILD_SHOWCASE=OFF \
+            -DMATHOT_BUILD_PLAYGROUND=ON -DBUILD_TESTING=OFF
+          cmake --build build-wasm-pg -j1
+          node tests/test_playground_wasm.mjs build-wasm-pg/apps/playground/playground-wasm.js
       - name: Check language pairs and offline links
         run: |
           python3 tests/test_docs_site.py
+          python3 tests/test_docs_site.py --playground-dir build-wasm-pg/apps/playground
           python3 tests/test_docs_examples.py
       - name: Build Static Documentation Site
-        run: python3 tools/mathot_cli.py package docs-site --out dist/site --api-dir build-api/html
+        run: python3 tools/mathot_cli.py package docs-site --out dist/site --api-dir build-api/html --playground-dir build-wasm-pg/apps/playground
       - uses: actions/upload-artifact@v4
         with:
           name: mathot-docs-site
