@@ -453,6 +453,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.mathot_cli COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/mathot_cli.py")
       set_tests_properties(tools.mathot_cli PROPERTIES TIMEOUT 20)
+      add_test(NAME tools.docs_site COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_docs_site.py")
+      set_tests_properties(tools.docs_site PROPERTIES TIMEOUT 45)
       add_test(NAME tools.new_project COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_new_project.py")
       set_tests_properties(tools.new_project PROPERTIES TIMEOUT 45)

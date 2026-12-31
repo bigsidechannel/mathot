@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- D11.1 ile [Türkçe belgeler](docs/BASLANGIC.md) ve [İngilizce belgeler](docs/GETTING_STARTED.md) konu bazında eşlendi. Site araması Türkçe karakterlerle ve sade Latin harfleriyle çalışır. [Studio](docs/STUDYO.md), [C23 SDK](docs/C23_SDK_VSCODE_TR.md) ve oyun paketleme örnekleri güncellendi. Motor API’si ve `VERSION` değişmedi.
+
 - D10.6 ile ajanlar için `docs/llms.txt` ve `docs/sdk-manifest.json`
   (`mathot_cli.py llms`) ve şemalı `mathot_cli.py scene apply` eklendi.
   C23 API değişmedi. `VERSION` 2.0.0 kalır.

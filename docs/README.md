@@ -1,5 +1,9 @@
 # mathot belge rehberi
 
+[Türkçe belge sitesi](https://melihbaha.github.io/mathot/tr/) · [English documentation](https://melihbaha.github.io/mathot/)
+
+[Başlangıç](BASLANGIC.md) · [İlk 2D oyununuz](ILK_2D_OYUN.md) · [Studio ve Player](STUDYO.md) · [C23 SDK ve VS Code](C23_SDK_VSCODE_TR.md)
+
 [Görev haritası](MODUL_HARITASI.md) · [Bağımlılıklar](BAGIMLILIKLAR.md) · [Teknik borçlar](TEKNIK_BORCLAR.md)
 
 [Ana plan](ROADMAP.md) · [İleri seviye gelecek hedefleri (2.1 → 3.0+)](GELECEK_HEDEFLERI.md) · [Kabul listesi](KABUL_KRITERLERI.md)
@@ -10,7 +14,7 @@
 | 2D hedeflerini nasıl takip ederim? | [İlerleme haritası](atlas/README.md) |
 | Değişiklikler ne zaman GitHub’a gider? | [Eşitleme kararı](kararlar/003-esitleme-atlas.md) |
 | Colab ile işlemci testlerini nasıl çalıştırırım? | [Colab ve ajan akışı](COLAB.md) |
-| Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](../apps/studio/README.md) |
+| Editörü nasıl açar ve kullanırım? | [2D çalışma alanı](STUDYO.md) |
 | 2D editör arayüz tasarım sistemi ve token kuralları neler? | [UI tasarım sistemi (Obsidian Dark)](UI_TASARIM_SISTEMI.md) |
 | 2D dönüşüm gizmosu ve Camera Bounds nasıl çalışır? | [2D çalışma alanı](archive/SUMMARY_1X.md) |
 | 1.x hangi uyumluluğu sağlar? | [Genel API sözleşmesi](API.md) |
@@ -38,7 +42,7 @@
 | Sprite animasyon zamanlaması nasıl çalışır? | [animation modülü](../src/animation/README.md) |
 | 2D çarpışma ve sabit adımlı hareket nasıl çalışır? | [physics modülü](../src/physics/README.md) |
 | Karo haritası dönüşümleri, görünürlük ve tohumlu üretim nasıl çalışır? | [tilemap modülü](../src/tilemap/README.md) |
-| LDtk veya Tiled haritasını nasıl bağlarım? | [Studio](../apps/studio/README.md) · [Biçim desteği](../src/editor/README.md) · [Sahiplik ve kayıt](kararlar/005-harita-aktarimi.md) |
+| LDtk veya Tiled haritasını nasıl bağlarım? | [Studio](STUDYO.md) · [Biçim desteği](../src/editor/README.md) · [Sahiplik ve kayıt](kararlar/005-harita-aktarimi.md) |
 | 2D parçacık havuzu ve yaşam döngüsü nasıl çalışır? | [particles modülü](../src/particles/README.md) |
 | İleri 2D ışık, iskelet ve zengin metin nasıl çalışır? | [graphics2_adv modülü](../src/graphics2/README.md) |
 | 2D raycast, OBB ve A* yol bulma nasıl çalışır? | [ai_physics2 modülü](../src/ai_physics2/README.md) |

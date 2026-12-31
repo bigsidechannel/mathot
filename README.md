@@ -4,6 +4,8 @@
 
 [Getting Started](docs/GETTING_STARTED.md) · [First 2D Game](docs/FIRST_2D_GAME.md) · [C23 SDK & VS Code](docs/C23_SDK_VSCODE.md) · [Studio Guide](apps/studio/README.md) · [Roadmap & Future Vision](docs/GELECEK_HEDEFLERI.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Internal Docs (TR)](docs/README.md)
 
+[English documentation](https://melihbaha.github.io/mathot/) · [Türkçe belgeler](https://melihbaha.github.io/mathot/tr/) · [Başlangıç](docs/BASLANGIC.md) · [İlk 2D oyununuz](docs/ILK_2D_OYUN.md)
+
 ## 2D Engine Progress Atlas
 
 [![Mathot Progress Atlas — 2D Engine Goals with C23 and Vulkan](docs/atlas/progress.svg)](docs/atlas/kriterler.tsv)

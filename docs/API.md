@@ -1,10 +1,25 @@
-# mathot 1.x genel API sözleşmesi
+# Mathot C23 API rehberi
+
+Bağımsız bir C uygulamasında [motor kitaplığını](../include/mathot/mathot.h) kullanın. Studio’nun yüklediği oyun modülleri için [C23 oyun SDK’sı](C23_SDK_VSCODE_TR.md) yeterlidir. İki arayüzün başlangıç noktaları farklıdır.
+
+## Mathot 2.0 ile bir CMake projesi bağlama
+
+SDK’yı bir Release derlemesinden kurun. Uygulamanızın `CMAKE_PREFIX_PATH` değerine bu kurulumun dizinini verin. `my_game` hedefini tanımladıktan sonra şu satırları ekleyin.
+
+```cmake
+find_package(mathot 2.0 CONFIG REQUIRED)
+target_link_libraries(my_game PRIVATE mathot::mathot)
+```
+
+[Örnek uygulama](../examples/consumer/README.md) kurulu paketin nasıl kullanıldığını gösterir. Bağlanan sürümü `mt_version()` ile öğrenebilirsiniz. Mathot 2.0, 2D oyunlara odaklanır. 1.x projesinden geçiyorsanız [sürüm notlarında](../CHANGELOG.md) kaldırılan 3B işlevleri ve birleştirilen başlıkları inceleyin.
+
+## 1.x kaynak uyumluluğu
 
 1.0.0 ile C23 kaynak uyumluluğu taahhüdü başlar. Aynı modüller ve
 desteklenen derleme ayarlarıyla çalışan bir 1.x tüketicisi daha yeni
 bir 1.x sürümünde kaynak değişikliği gerektirmeden derlenebilmelidir.
 
-## Kapsam
+### Kapsam
 
 - `include/mathot` altındaki belgelenmiş işlevler, türler, sabitler,
   yapı alanları ve `mathot::mathot` CMake hedefi kapsamdadır. İsteğe bağlı
@@ -19,7 +34,7 @@ bir 1.x sürümünde kaynak değişikliği gerektirmeden derlenebilmelidir.
   İç başlıklar, SDL ve Vulkan uygulama ayrıntıları kapsam dışındadır.
   `.pak` biçiminin kendi sürümü vardır.
 
-## Geçiş ve doğrulama
+### Geçiş ve doğrulama
 
 Belirli bir sürüm için `find_package(mathot 1.0.0 EXACT CONFIG REQUIRED)`,
 uyumlu 1.x güncellemelerini kabul etmek için

@@ -14,8 +14,9 @@
    sabiti kullanılmaz; tüm renkler `theme.c` belirteçlerinden gelir.
 4. **Saf 2D kapsamı:** 3B modülleri 2.0.0 ile kaldırılmıştır; yeni modüller
    yalnızca 2D oyun üretimini hedefler.
-5. **Colab doğrulaması:** Derleme ve testler yalnızca Google Colab ve GitHub
-   Actions üzerinde doğrulanır; yerelde uygulama açılmaz.
+5. **Colab doğrulaması:** Linux derleme ve uygulama testleri için önce Google Colab kullanılır.
+   Erişim veya çalışma başarısız olursa yerel doğrulama denenir. Windows paketi
+   yerel sanal makinede sınanır. Yazılım Vulkan sonucu ayrı kaydedilir.
 6. **Biçim denetimi** · D10.2 ve D10.3 başlıklarında uzun Doxygen
    yorumları ile çok satırlı bayrak maskeleri Clang 18 ve 23'te farklı
    hizalandı. Değişen dosyaların denetimi eski bir başlıktaki hatayı
@@ -26,3 +27,7 @@
    git ls-files -z --cached --others --exclude-standard -- '*.c' '*.h' |
      xargs -0 -r clang-format-18 --dry-run --Werror
    ```
+7. **Belge dili** · Bir bağlantının adı tek başına hangi dilde açılacağını göstermez.
+   Çevirileri sabit konu anahtarıyla eşleştir. Dil geçişini her iki yönde ve eski
+   doğrudan bağlantıları çevrimdışı denetle. `tests/test_docs_site.py` bu
+   sözleşmeyi ve sayfa içi hedefleri kapsar.

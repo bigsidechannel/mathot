@@ -1,10 +1,10 @@
 # Mathot ile İlk 2D Oyununuz
 
-Bu rehber, **Mathot Studio** (`mathot-editor`) ve **Mathot Player** (`mathot-player`) ile sıfırdan oynanabilir, bağımsız bir 2D oyuna yaklaşık 10 dakikada ulaşmanızı sağlar. Önceden motor deneyimi gerekmez. İngilizce sürüm: [Your First 2D Game](FIRST_2D_GAME.md).
+Bu rehberde bir platform sahnesi kuracak, temasla puan kazandıracak ve oyunu bağımsız bir klasörden çalıştıracaksınız. [Başlangıç rehberindeki](BASLANGIC.md) Studio ve Player derlemesini tamamlayın. [English guide](FIRST_2D_GAME.md)
 
-## 1. Başlangıç Projesi Oluşturun
+## 1. Başlangıç projesi oluşturun
 
-Mathot üç hazır şablon sunar (`blank`, `platformer`, `topdown`) ve toplam 15 tür şablonu vardır (`new --list`). Tek komutla bir **platformer** projesi üretin:
+Başlangıç rehberinde `my-first-game` klasörünü oluşturduysanız ikinci adıma geçin. Yeni bir proje açacaksanız depo kökünde şu komutu çalıştırın. `new --list` ile 15 şablonun tamamını görebilirsiniz.
 
 ```bash
 python3 tools/mathot_cli.py new platformer my-first-game --name "My First Game"
@@ -62,13 +62,13 @@ Oyun davranışını görsel olarak eklemek için alt çekmecedeki **Rules** sek
 
 ![Mathot Studio Rules sayacı](editor-kural-sayaci.png)
 
-1. `Player`, `Goal` veya toplanabilir bir `Box` nesnesine değdiğinde `+10` puan vermek için **Collide → Score** düğmesine tıklayın.
+1. `Player`, `Goal` veya `Crate` nesnesine değdiğinde `+10` puan vermek için **Collide → Score** düğmesine tıklayın.
 2. Temas anında ses çalmak için **Collide → Audio** düğmesine tıklayın.
 3. Toplanan nesneleri otomatik gizlemek için **Collide → Collect** düğmesine tıklayın.
 
 ![Mathot Studio temas puanı kuralı](editor-temas-puani.png)
 
-Studio içinde **Oyun Modu**'na girmek için istediğiniz an **`F5`** tuşuna basın; düzenlemeye dönmek için tekrar **`F5`** tuşuna basın.
+Studio’da **`F5`** ile oyunu başlatın. Düzenlemeye dönmek için tekrar **`F5`** tuşuna basın. Değişiklikleri **`Ctrl+S`** ile kaydedin.
 
 ## 5. Bağımsız Çalıştırın ve Oyununuzu Paketleyin
 
@@ -78,14 +78,20 @@ Sahneniz istediğiniz gibi çalışınca hafif bağımsız Player ile çalışt�
 ./build-gpu/mathot-player --project my-first-game
 ```
 
-Paylaşılabilir bir oyun klasörü veya arşivi oluşturmak için:
+Linux’ta oyunu paketlemek için depo kökünde şu komutu çalıştırın.
 
 ```bash
-python3 tools/mathot_cli.py package game my-first-game --out dist/my-first-game
+python3 tools/mathot_cli.py package game --target linux --project my-first-game \
+  --player build-gpu/mathot-player --editor-data build-gpu/editor-data \
+  --name my-first-game --out dist
 ```
+
+`dist/` klasöründeki `.tar.gz` arşivini boş bir klasöre çıkarın. Oyunun klasörüne geçip `./oyna.sh --smoke-frames 60` çalıştırın. `PLAYER_PROJECT_OK` satırı oyunun yüklenip 60 kare çalıştığını gösterir. Ardından `./oyna.sh` ile oynayın.
+
+Windows için `--target windows`, Windows Player ikilisi ve `--sdl-dll` ile `SDL3.dll` yolunu verin. Oluşan ZIP’in tamamını çıkarın ve `oyna.bat` dosyasını açın.
 
 ## 6. Sonraki Adımlar
 
-- **Özel C23 oyun mantığı yazın:** Sıcak yüklemeyle `src/game_module.c` dosyasını düzenlemek için [C23 SDK ve VS Code Rehberi](C23_SDK_VSCODE.md) belgesini izleyin.
+- **Özel C23 oyun mantığı yazın:** Sıcak yüklemeyle `src/game_module.c` dosyasını düzenlemek için [C23 SDK ve VS Code Rehberi](C23_SDK_VSCODE_TR.md) belgesini izleyin.
 - **Tam örnek oyunları inceleyin:** [`showcase/star_courier/`](../showcase/star_courier/README.md) (yukarıdan görünüm + WebAssembly), [`showcase/sky_jumper/`](../showcase/sky_jumper/README.md) (platformer) ve [`showcase/nova_swarm/`](../showcase/nova_swarm/README.md) (bullet-hell).
 - **Tüm C23 API'sini keşfedin:** [`docs/API.md`](API.md) belgesine veya çevrimiçi belge sitesine bakın.

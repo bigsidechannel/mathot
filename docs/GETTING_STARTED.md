@@ -6,6 +6,13 @@ Mathot 2.0 is a pure-2D C23 game engine with a visual Studio (`mathot-editor`), 
 
 > **New to Mathot?** Start with the step-by-step **[Your First 2D Game](FIRST_2D_GAME.md)** tutorial or the **[C23 SDK & VS Code Guide](C23_SDK_VSCODE.md)**.
 
+These examples use the development branch. With Git installed, get the source and enter the repository root. Skip this step if you already have a checkout.
+
+```bash
+git clone https://github.com/melihbaha/mathot.git
+cd mathot
+```
+
 ## 1. Create a Starter Project (Fastest Path)
 
 ```bash
@@ -13,13 +20,15 @@ python3 tools/mathot_cli.py new --list
 python3 tools/mathot_cli.py new platformer my-first-game --name "My First Game"
 ```
 
+Use the same `my-first-game` folder in [Your first 2D game](FIRST_2D_GAME.md).
+
 ## 2. Prerequisites
 
-- **Core CPU build:** C23 compiler (GCC 13+, Clang 18+, or MSVC 2022), CMake 3.25+, Ninja, Python 3.9+.
+- **Core CPU build:** C23 compiler (GCC 13+, Clang 18+, or Windows Clang), CMake 3.25+, Ninja, Python 3.9+.
 - **Studio & Vulkan build:** SDL 3.4.22 and Vulkan 1.3 SDK (`glslc`).
 - **WebAssembly (Itch.io) build:** Emscripten SDK (`emcmake`, `emcc`).
 
-## 2. Build Core Library & Run CPU Tests
+## 3. Build Core Library & Run CPU Tests
 
 ```bash
 cmake --preset debug -DMATHOT_GRAPHICS=OFF -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON
@@ -27,7 +36,7 @@ cmake --build build-debug -j1
 ctest --test-dir build-debug -j1 --output-on-failure
 ```
 
-## 3. Build Studio & Player (SDL3 + Vulkan 1.3)
+## 4. Build Studio & Player (SDL3 + Vulkan 1.3)
 
 ```bash
 cmake -S . -B build-gpu -G Ninja -DCMAKE_BUILD_TYPE=Debug \
@@ -35,13 +44,15 @@ cmake -S . -B build-gpu -G Ninja -DCMAKE_BUILD_TYPE=Debug \
 cmake --build build-gpu -j1
 
 # Launch Studio
-./build-gpu/mathot-editor
+./build-gpu/mathot-editor my-first-game/project.mtproj
 
 # Run a project with the standalone Player
-./build-gpu/mathot-player --project /path/to/my-game
+./build-gpu/mathot-player --project my-first-game
 ```
 
-## 4. Unified CLI (`tools/mathot_cli.py`)
+## 5. Unified CLI (`tools/mathot_cli.py`)
+
+Run these examples separately from the repository root. The keyboard suite needs a graphical session. Web packaging needs a WebAssembly build of [Star Courier](../showcase/star_courier/README.md).
 
 ```bash
 python3 tools/mathot_cli.py check docs
@@ -50,15 +61,16 @@ python3 tools/mathot_cli.py check licenses --repo
 python3 tools/mathot_cli.py studio --list
 python3 tools/mathot_cli.py studio keyboard build-gpu/mathot-editor
 python3 tools/mathot_cli.py package apps build-gpu dist
-python3 tools/mathot_cli.py package wasm --out dist/wasm
+python3 tools/mathot_cli.py package wasm --build-dir build-wasm/showcase/star_courier --app star_courier --out dist/wasm
+python3 tools/mathot_cli.py llms --check
 ```
 
-## 5. Cloud Verification via Google Colab
+## 6. Cloud Verification via Google Colab
 
-If you do not want to compile locally, run CPU profiles on Google Colab:
+Use a clean checkout matching the remote main branch to run a CPU profile on Google Colab.
 
 ```bash
 python3 tools/mathot_cli.py colab debug
 ```
 
-See [`docs/COLAB.md`](COLAB.md) for setup details.
+See [`docs/COLAB.md`](en/COLAB.md) for setup details.

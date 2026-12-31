@@ -2,7 +2,7 @@
 
 Bu belge [vizyon](ROADMAP.md), [2D motor yol haritası](ROADMAP.md),
 [ana plan](ROADMAP.md) ve [güncel devir](DURUM.md) temel alınarak
-otonom geliştirme paketlerini (`Dalga 1–10`) ve insan/dış donanım
+otonom geliştirme paketlerini (`Dalga 1–11`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 ## Durum İşaretleri
@@ -157,10 +157,16 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 - [x] D10.5 `GH-04.07` + `GH-04.08` · `include/mathot/procgen2d.h`, `src/tilemap/procgen2d.c`, `src/tilemap/procgen_graph.c`, `src/editor/include/mathot/editor_map.h`, `src/editor/map_*.c`, `src/game_runtime/map_runtime.c`, `apps/studio/map_import.c`, `scripts/studyo-harita-aktar.py`: sıfır yığın tahsisli PCG32 tohumlu `MtProcGen2D` (WFC, mağara hücresel otomatı, zayıf Delaunay + Prim MST, BSP zindanı, Bridson Poisson disk örneklemesi; `PROCGEN_NO_HEAP_REFS_OK`), Studio/Player ortak harita çalışma zamanı, güvenli bağımlılık izlemeli LDtk/TMJ/TSX içe aktarıcı, `Ctrl+K` `@` özel alan araması ve taşınabilir sağlama toplamlı `.mtmap` sahne eki; Colab doğrulaması: `build-night-normal` 115/115, `build-night-sanitize` 4/4 + `script-palette`, `map_import_ok modes=2 orientation_cases=8 state_parity=1 pixel_parity=1 corrupt_rejected=1`, `PLAYER_EDITOR_SYMS=0`, Release GCC SDK tüketici (47/47 göç, 1.0.0 19 durum, lisans `matched=4`, sembol hijyeni), `clang-format-18`, `clang-tidy-18` (0 uyarı) ve Doxygen (367 işlev) geçti (`docs-site` üretildi).
 - [x] D10.6 `GH-17.07` + `GH-17.02` · `tools/llms_export.py`, `tools/scene_apply.py`, `tools/mathot_cli.py`, `docs/llms.txt`, `docs/sdk-manifest.json`, `tests/test_scene_apply.py`: başlıklardan deterministik (zaman damgasız) ajan bağlamı (`llms.txt` + `sdk-manifest.json`: 367 C23 işlevi, tipler, Script 2.0 dilbilgisi, CLI) ve `--check` bayatlık denetimi; `mathot-scene-patch-v1` şemalı, bellek içi uygulanıp son doğrulamadan sonra atomik yazılan `mathot_cli.py scene apply` (`add_node`/`remove_node`/`rename`/`set_transform`/`set_visible`/`set_asset`/`reparent`/`validate`, `@ref` takma adları, `--dry-run`, `--backup`); hata halinde dosya değişmez. Karo boyama, kural bağlama ve çarpıştırıcı işlemleri sonraki `GH-17.02` genişletmesine kalır. Çift yollu testler: `tests/test_scene_apply.py`.
 
+## Dalga 11 · İki dilli öğrenme ve çalıştırılabilir örnekler
+
+- [x] D11.1 Türkçe ve İngilizce belge sitesi · Konu eşleştirme, Türkçe tam metin arama, çevrimdışı bağlantılar, menü ve kopyalama desteği. İki dilde Studio, C23 SDK ve oyun paketleme rehberleri. Colab Doxygen ve site üretimi, `tests/test_docs_site.py` 5/5, masaüstü ve dar ekran denetimi.
+- [ ] D11.2 `GH-18.01` + `GH-18.08` · Üretilen sahnelerin görünürlüğü, C23 modüllerinin yüklenmesi ve belge örneklerinin gerçek çalışma zamanıyla sınanması.
+- [ ] D11.3 `GH-18.02` · Türkçe ve İngilizce tarayıcı içi Mathot Script 2.0 oyun alanı.
+
 ## BLOCKED_HUMAN
 
-Otomatik testlerle kapatılamayan, gerçek insan katılımcı veya fiziksel
-donanım gerektiren maddeler aşağıda ayrı izlenir:
-
 - **[#96](https://github.com/melihbaha/mathot/issues/96) İlk kullanıcıyla iki sahneli oyun akışını ölç:** Temiz kurulumdan başlayarak gerçek dış katılımcıyla iki sahne oluşturma, kaydetme, yeniden açma ve taşınan paketi çalıştırma gözlemi.
-- **Windows ses ve kumanda** · `083c850` üzerinde hoparlör, oynatma sırasında aygıt değiştirme ve gerçek kumandayla menü akışı bekliyor.
+
+## Windows donanım kapsamı
+
+Hoparlör, canlı aygıt değişimi ve fiziksel kumanda gözlemleri VM kapsamı dışında. [Sanal Windows sonuçları](WINDOWS_RC_TEST.md) ayrı tutulur. Fiziksel test bir sonraki geliştirme adımı için beklenmez.

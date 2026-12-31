@@ -24,3 +24,9 @@ aygıtsız FLAC karışımı karşılaştırılır. Otomatik test için
 `MATHOT_GPU_TESTS=ON` ile `ctest --test-dir build -R example.media -V`
 çalıştır. [Üretici ve okuyucu testi](../tests/package.py) grafik olmadan
 `ctest --test-dir build -R filesystem.package -V` ile çalışır.
+
+## İki dilli belge sitesi
+
+`python3 tools/mathot_cli.py package docs-site --out build-docs/site` ile çevrimdışı HTML üretin. Doxygen için önce `python3 tools/mathot_cli.py check api build-api` çalıştırıp site komutuna `--api-dir build-api/html` ekleyin. `index.html` İngilizce, `tr/index.html` Türkçe giriş noktasıdır. Siteyi açmak için sunucu gerekmez.
+
+Yeni rehberi [konu listesinde](docs_catalog.py) her iki dilde aynı anahtarla ve ayrı kaynak yollarıyla tanımlayın. Markdown bağlantılarını belgenin kaynak dizinine göre yazın. Site, eşleşen konuları yerel HTML’ye ve diğer kaynakları GitHub’a bağlar. `python3 tests/test_docs_site.py` eski bağlantıları, dil eşleşmelerini, sayfa içi hedefleri ve indeksleri denetler.

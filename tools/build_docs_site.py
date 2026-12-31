@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Build a self-contained, searchable static documentation site for Mathot.
-
-Zero external dependencies (Python 3 stdlib only). Renders core guides and
-reference Markdown files into an Obsidian-Dark HTML documentation portal,
-copies screenshots and the Progress Atlas, and optionally embeds Doxygen HTML
-under `api/`.
-"""
+"""Build the bilingual Mathot documentation with Python's standard library."""
 
 from __future__ import annotations
 
@@ -13,460 +7,368 @@ import argparse
 import html
 import json
 from pathlib import Path
+import posixpath
 import re
 import shutil
+import tempfile
+import unicodedata
+from urllib.parse import quote, unquote, urlsplit
+
+if __package__:
+    from .docs_catalog import PAGES, TEXT
+else:
+    from docs_catalog import PAGES, TEXT
 
 ROOT = Path(__file__).resolve().parents[1]
-
-PAGES: list[tuple[str, str, str, str]] = [
-    ("getting-started", "Getting Started", "docs/GETTING_STARTED.md", "Quick installation, build commands, and CLI overview."),
-    ("first-2d-game", "Your First 2D Game", "docs/FIRST_2D_GAME.md", "Step-by-step 10-minute tutorial from starter template to standalone game."),
-    ("baslangic", "Başlangıç (Türkçe)", "docs/BASLANGIC.md", "Hızlı kurulum, derleme komutları ve CLI özeti (Türkçe)."),
-    ("ilk-2d-oyun", "İlk 2D Oyununuz (Türkçe)", "docs/ILK_2D_OYUN.md", "Şablondan bağımsız oyuna adım adım 10 dakikalık rehber (Türkçe)."),
-    ("c23-sdk-vscode", "C23 SDK & VS Code", "docs/C23_SDK_VSCODE.md", "Write hot-reloadable C23 gameplay modules with mathot_sdk2d.h and VS Code."),
-    ("studio", "Mathot Studio & Player", "apps/studio/README.md", "Visual 2D editor panels, shortcuts, and standalone player CLI."),
-    ("api-guide", "API Reference Guide", "docs/API.md", "Public C23 headers, stability guarantees, and module boundaries."),
-    ("architecture", "Architecture", "docs/MIMARI.md", "Pure-C23 2D engine architecture, Vulkan 1.3 renderer, and runtime layers."),
-    ("modules", "Module Map", "docs/MODUL_HARITASI.md", "Directory-by-directory map of all engine and Studio modules."),
-    ("future-goals", "Future Vision (2.1 → 3.0+)", "docs/GELECEK_HEDEFLERI.md", "20 strategic engineering domains and 180 advanced future goals for Mathot."),
-    ("changelog", "Changelog", "CHANGELOG.md", "Release history including Mathot 2.0.0."),
-]
-
-IMAGES = (
-    "docs/editor.png",
-    "docs/editor-compact.png",
-    "docs/editor-kural-sayaci.png",
-    "docs/editor-temas-puani.png",
-    "docs/scenes.png",
-    "docs/sprites.png",
-    "docs/console.png",
-)
-
+ASSETS = ROOT / "tools" / "docs_site"
+REPO = "https://github.com/melihbaha/mathot"
+IMAGES = ("editor.png", "editor-compact.png", "editor-kural-sayaci.png",
+          "editor-temas-puani.png", "scenes.png", "sprites.png", "console.png")
+LANGUAGES = ("en", "tr")
+SOURCES = {page.source: (lang, key) for lang in LANGUAGES for key, page in PAGES[lang].items()}
 LINK_RE = re.compile(r"(!?)\[([^\]]+)\]\(([^)]+)\)")
 CODE_SPAN_RE = re.compile(r"`([^`]+)`")
 BOLD_RE = re.compile(r"\*\*([^*]+)\*\*")
-
-DOC_LINK_MAP = {
-    "GETTING_STARTED.md": "getting-started.html",
-    "docs/GETTING_STARTED.md": "getting-started.html",
-    "FIRST_2D_GAME.md": "first-2d-game.html",
-    "BASLANGIC.md": "baslangic.html",
-    "docs/BASLANGIC.md": "baslangic.html",
-    "ILK_2D_OYUN.md": "ilk-2d-oyun.html",
-    "docs/ILK_2D_OYUN.md": "ilk-2d-oyun.html",
-    "docs/FIRST_2D_GAME.md": "first-2d-game.html",
-    "C23_SDK_VSCODE.md": "c23-sdk-vscode.html",
-    "docs/C23_SDK_VSCODE.md": "c23-sdk-vscode.html",
-    "apps/studio/README.md": "studio.html",
-    "API.md": "api-guide.html",
-    "docs/API.md": "api-guide.html",
-    "MIMARI.md": "architecture.html",
-    "MODUL_HARITASI.md": "modules.html",
-    "GELECEK_HEDEFLERI.md": "future-goals.html",
-    "docs/GELECEK_HEDEFLERI.md": "future-goals.html",
-    "CHANGELOG.md": "changelog.html",
-}
+ESC = html.escape
 
 
-def _rewrite_href(href: str, is_img: bool) -> str:
-    if href.startswith(("http://", "https://", "#")):
+def route(lang: str, key: str = "home") -> str:
+    prefix = "tr/" if lang == "tr" else ""
+    return prefix + ("index" if key == "home" else PAGES[lang][key].slug) + ".html"
+
+
+def relative(page: str, target: str) -> str:
+    """Paths must work under a project subdirectory and over file://."""
+    return posixpath.relpath(target, posixpath.dirname(page) or ".")
+
+
+def _rewrite_href(href: str, is_img: bool, source: str, page: str) -> str:
+    if href.startswith("#"):
         return href
-    clean = href.split("#", 1)[0]
-    if is_img:
-        return f"img/{Path(clean).name}"
-    if clean in DOC_LINK_MAP:
-        return DOC_LINK_MAP[clean]
-    if clean.endswith(".md") or clean.endswith(".h"):
-        return f"https://github.com/melihbaha/mathot/blob/main/{clean.lstrip('./')}"
-    return href
+    parts = urlsplit(href)
+    if parts.scheme or parts.netloc:
+        return href if parts.scheme in ("https", "http", "mailto") else "#"
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), unquote(parts.path)))
+    if path.startswith(("../", "/")) or path in ("..", "."):
+        raise ValueError(f"Link escapes repository in {source}: {href}")
+    if is_img and path.startswith("docs/") and path[5:] in IMAGES:
+        dest = relative(page, "img/" + path[5:])
+    elif path in SOURCES:
+        dest = relative(page, route(*SOURCES[path]))
+    elif path == "docs/atlas/index.html":
+        dest = relative(page, "atlas/index.html")
+    elif path in ("docs/llms.txt", "docs/sdk-manifest.json"):
+        dest = relative(page, path[5:])
+    else:
+        kind = "tree" if (ROOT / path).is_dir() else "blob"
+        dest = f"{REPO}/{kind}/main/{quote(path)}"
+    return dest + ("?" + parts.query if parts.query else "") + ("#" + parts.fragment if parts.fragment else "")
 
 
-def _render_inline(text: str) -> str:
-    # Protect inline code spans first
-    code_tokens: list[str] = []
+def _render_inline(text: str, source: str, page: str) -> str:
+    spans: list[str] = []
 
-    def _stash_code(match: re.Match[str]) -> str:
-        code_tokens.append(f"<code>{html.escape(match.group(1))}</code>")
-        return f"\x00CODE{len(code_tokens) - 1}\x00"
+    def stash(match: re.Match[str]) -> str:
+        spans.append(f"<code>{ESC(match[1])}</code>")
+        return f"\x00{len(spans) - 1}\x00"
 
-    work = CODE_SPAN_RE.sub(_stash_code, text)
-    work = html.escape(work)
+    def link(match: re.Match[str]) -> str:
+        image = bool(match[1])
+        target = ESC(_rewrite_href(html.unescape(match[3]), image, source, page))
+        if image:
+            label = re.sub(r"\x00(\d+)\x00", lambda m: spans[int(m[1])][6:-7], match[2])
+            return f'<img src="{target}" alt="{label}" loading="lazy">'
+        return f'<a href="{target}">{match[2]}</a>'
 
-    def _sub_link(match: re.Match[str]) -> str:
-        bang, label, href = match.group(1), match.group(2), match.group(3)
-        target = _rewrite_href(html.unescape(href), is_img=(bang == "!"))
-        if bang == "!":
-            return f'<img src="{html.escape(target)}" alt="{label}" loading="lazy" />'
-        return f'<a href="{html.escape(target)}">{label}</a>'
-
-    work = LINK_RE.sub(_sub_link, work)
-    work = BOLD_RE.sub(r"<strong>\1</strong>", work)
-    for idx, snippet in enumerate(code_tokens):
-        work = work.replace(f"\x00CODE{idx}\x00", snippet)
-    return work
+    work = ESC(CODE_SPAN_RE.sub(stash, text))
+    work = BOLD_RE.sub(r"<strong>\1</strong>", LINK_RE.sub(link, work))
+    return re.sub(r"\x00(\d+)\x00", lambda m: spans[int(m[1])], work)
 
 
-def render_markdown(md_text: str) -> str:
+def anchor(title: str, used: dict[str, int]) -> str:
+    title = LINK_RE.sub(r"\2", title).lower()
+    base = "".join("-" if c.isspace() else c for c in title
+                   if c.isspace() or c in "-_" or unicodedata.category(c)[0] in "LN") or "section"
+    count = used.get(base, 0)
+    used[base] = count + 1
+    return base + (f"-{count}" if count else "")
+
+
+def render_markdown(md_text: str, source: str = "docs/GETTING_STARTED.md",
+                    page: str = "index.html", toc: list | None = None) -> str:
+    """Render the documented Markdown subset, including wrapped prose and lists."""
+    def inline(s: str) -> str:
+        return _render_inline(s, source, page)
+
     lines = md_text.splitlines()
     out: list[str] = []
-    in_code = False
-    code_lang = ""
-    code_lines: list[str] = []
-    in_ul = False
-    in_ol = False
-    in_table = False
-
-    def close_lists() -> None:
-        nonlocal in_ul, in_ol, in_table
-        if in_ul:
-            out.append("</ul>")
-            in_ul = False
-        if in_ol:
-            out.append("</ol>")
-            in_ol = False
-        if in_table:
-            out.append("</tbody></table>")
-            in_table = False
-
+    ids: dict[str, int] = {}
     i = 0
+    block = re.compile(r"^(?:#{1,6}\s|```|>\s?|[-*]\s+|\d+\.\s+|\||---$)")
+
+    def cells(row: str, tag: str) -> str:
+        parts = re.split(r"(?<!\\)\|", row.strip()[1:-1])
+        values = (inline(part.strip().replace(r"\|", "|")) for part in parts)
+        return "<tr>" + "".join(f"<{tag}>{v}</{tag}>" for v in values) + "</tr>"
+
+    def wrapped(start: str) -> str:
+        nonlocal i
+        parts = [start]
+        while i < len(lines) and (line := lines[i].strip()) and not block.match(line):
+            parts.append(line)
+            i += 1
+        return inline(" ".join(parts))
+
     while i < len(lines):
-        line = lines[i]
-        if line.startswith("```"):
-            if not in_code:
-                close_lists()
-                in_code = True
-                code_lang = line[3:].strip()
-                code_lines = []
-            else:
-                cls = f' class="lang-{html.escape(code_lang)}"' if code_lang else ""
-                out.append(f"<pre><code{cls}>{html.escape(chr(10).join(code_lines))}</code></pre>")
-                in_code = False
-            i += 1
-            continue
-        if in_code:
-            code_lines.append(line)
-            i += 1
-            continue
-
-        stripped = line.strip()
-        if not stripped:
-            close_lists()
-            i += 1
-            continue
-
-        # Table detection
-        if stripped.startswith("|") and stripped.endswith("|") and i + 1 < len(lines):
-            nxt = lines[i + 1].strip()
-            if not in_table and nxt.startswith("|") and set(nxt.replace("|", "").replace(":", "").replace("-", "").strip()) == set():
-                close_lists()
-                headers = [c.strip() for c in stripped.strip("|").split("|")]
-                out.append("<table><thead><tr>" + "".join(f"<th>{_render_inline(h)}</th>" for h in headers) + "</tr></thead><tbody>")
-                in_table = True
-                i += 2
-                continue
-        if in_table and stripped.startswith("|") and stripped.endswith("|"):
-            cells = [c.strip() for c in stripped.strip("|").split("|")]
-            out.append("<tr>" + "".join(f"<td>{_render_inline(c)}</td>" for c in cells) + "</tr>")
-            i += 1
-            continue
-        if in_table:
-            close_lists()
-
-        # Headings
-        hm = re.match(r"^(#{1,4})\s+(.*)$", stripped)
-        if hm:
-            close_lists()
-            lvl = len(hm.group(1))
-            out.append(f"<h{lvl}>{_render_inline(hm.group(2))}</h{lvl}>")
-            i += 1
-            continue
-
-        # Blockquote
-        if stripped.startswith("> "):
-            close_lists()
-            out.append(f"<blockquote>{_render_inline(stripped[2:])}</blockquote>")
-            i += 1
-            continue
-
-        # Unordered list
-        if re.match(r"^[-*]\s+", stripped):
-            if in_ol:
-                out.append("</ol>")
-                in_ol = False
-            if not in_ul:
-                out.append("<ul>")
-                in_ul = True
-            out.append(f"<li>{_render_inline(stripped[2:])}</li>")
-            i += 1
-            continue
-
-        # Ordered list
-        om = re.match(r"^\d+\.\s+(.*)$", stripped)
-        if om:
-            if in_ul:
-                out.append("</ul>")
-                in_ul = False
-            if not in_ol:
-                out.append("<ol>")
-                in_ol = True
-            out.append(f"<li>{_render_inline(om.group(1))}</li>")
-            i += 1
-            continue
-
-        close_lists()
-        out.append(f"<p>{_render_inline(stripped)}</p>")
+        line = lines[i].strip()
         i += 1
-
-    close_lists()
+        if not line:
+            continue
+        if line.startswith("```"):
+            language = line[3:].strip()
+            code = []
+            while i < len(lines) and lines[i].strip() != "```":
+                code.append(lines[i])
+                i += 1
+            if i == len(lines):
+                raise ValueError(f"Unclosed code fence in {source}")
+            i += 1
+            cls = f' class="lang-{ESC(language)}"' if language else ""
+            out.append(f"<pre><code{cls}>{ESC(chr(10).join(code))}</code></pre>")
+        elif line == "---":
+            out.append("<hr>")
+        elif match := re.match(r"^(#{1,6})\s+(.*)$", line):
+            level, title = len(match[1]), match[2]
+            key = anchor(title, ids)
+            if toc is not None and level == 2:
+                toc.append((key, LINK_RE.sub(r"\2", title).replace("`", "").replace("**", "")))
+            out.append(f'<h{level} id="{key}">{inline(title)}</h{level}>')
+        elif line.startswith("|") and i < len(lines) and re.fullmatch(
+                r"\|(?:\s*:?-+:?\s*\|)+", lines[i].strip()):
+            i += 1
+            out.append('<div class="table-wrap"><table><thead>' + cells(line, "th") + "</thead><tbody>")
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                out.append(cells(lines[i], "td"))
+                i += 1
+            out.append("</tbody></table></div>")
+        elif line.startswith(">"):
+            if line[1:].strip():
+                out.append("<blockquote>" + inline(line[1:].strip()) + "</blockquote>")
+        elif match := re.match(r"^([-*]|\d+\.)\s+(.+)", line):
+            ordered = match[1].endswith(".")
+            tag = "ol" if ordered else "ul"
+            item = re.compile(r"^\d+\.\s+(.+)" if ordered else r"^[-*]\s+(.+)")
+            start = f' start="{int(match[1][:-1])}"' if ordered and match[1] != "1." else ""
+            out.append(f"<{tag}{start}>")
+            out.append("<li>" + wrapped(match[2]) + "</li>")
+            while i < len(lines) and (nxt := item.match(lines[i].strip())):
+                i += 1
+                out.append("<li>" + wrapped(nxt[1]) + "</li>")
+            out.append(f"</{tag}>")
+        else:
+            out.append("<p>" + wrapped(line) + "</p>")
     return "\n".join(out)
 
 
-STYLE_CSS = """
-:root {
-  --bg: #0f1117;
-  --panel: #161a24;
-  --border: #262c3d;
-  --text: #e6eaf2;
-  --muted: #98a2b8;
-  --accent: #5fa8ff;
-  --accent-bg: rgba(95, 168, 255, 0.12);
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.65;
-}
-.layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
-aside {
-  background: var(--panel);
-  border-right: 1px solid var(--border);
-  padding: 20px 16px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
-}
-.brand { font-size: 1.15rem; font-weight: 700; color: #fff; text-decoration: none; display: block; margin-bottom: 4px; }
-.ver { font-size: 0.8rem; color: var(--muted); margin-bottom: 14px; }
-#search {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-  margin-bottom: 14px;
-}
-nav a {
-  display: block;
-  padding: 7px 10px;
-  border-radius: 6px;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 0.93rem;
-  margin-bottom: 2px;
-}
-nav a:hover, nav a.active { background: var(--accent-bg); color: #fff; }
-main { max-width: 900px; padding: 36px 44px; width: 100%; }
-h1, h2, h3 { color: #fff; line-height: 1.3; }
-h1 { margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-h2 { margin-top: 28px; }
-a { color: var(--accent); }
-code {
-  background: #1c2230;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.9em;
-}
-pre {
-  background: #0b0e14;
-  border: 1px solid var(--border);
-  padding: 14px 16px;
-  border-radius: 8px;
-  overflow-x: auto;
-}
-pre code { background: none; padding: 0; }
-blockquote {
-  border-left: 3px solid var(--accent);
-  margin: 14px 0;
-  padding: 8px 14px;
-  background: var(--panel);
-  border-radius: 0 6px 6px 0;
-}
-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
-th { background: var(--panel); }
-img { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); margin: 12px 0; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 20px 0; }
-.card {
-  display: block;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
-  text-decoration: none;
-  color: var(--text);
-}
-.card:hover { border-color: var(--accent); }
-.card h3 { margin: 0 0 6px 0; font-size: 1.02rem; }
-.card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
-#search-results { margin-bottom: 16px; }
-@media (max-width: 820px) {
-  .layout { grid-template-columns: 1fr; }
-  aside { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
-  main { padding: 22px 18px; }
-}
-""".strip()
-
-SEARCH_JS = """
-(function () {
-  const input = document.getElementById('search');
-  const box = document.getElementById('search-results');
-  if (!input || !box || !window.MATHOT_SEARCH_INDEX) return;
-  input.addEventListener('input', function () {
-    const q = input.value.trim().toLowerCase();
-    if (!q) { box.innerHTML = ''; return; }
-    const hits = window.MATHOT_SEARCH_INDEX.filter(
-      (item) => item.title.toLowerCase().includes(q) || item.text.toLowerCase().includes(q)
-    ).slice(0, 8);
-    if (!hits.length) {
-      box.innerHTML = '<p style="color:#98a2b8">No matching pages.</p>';
-      return;
-    }
-    box.innerHTML = '<div class="cards">' + hits.map((h) =>
-      '<a class="card" href="' + h.url + '"><h3>' + h.title + '</h3><p>' + h.summary + '</p></a>'
-    ).join('') + '</div>';
-  });
-})();
-""".strip()
+def _home(lang: str, version: str) -> str:
+    t = TEXT[lang]
+    pages = PAGES[lang]
+    cards = []
+    for n, p in enumerate(pages.values(), 1):
+        cards.append(f'<a class="card" href="{p.slug}.html"><span class="ordinal">{n:02d}</span>'
+                     f'<h3>{ESC(p.title)}</h3><p>{ESC(p.summary)}</p></a>')
+    return f"""
+<section class="hero">
+  <div><p class="kicker">Mathot {ESC(version)} · {t["docs"]}</p>
+    <h1>{t["headline"]}</h1><p>{t["intro"]}</p>
+    <a class="start" href="{pages['start'].slug}.html">{t["cta"]} <span aria-hidden="true">→</span></a>
+  </div>
+  <a class="preview" href="{pages['studio'].slug}.html">
+    <img src="{relative(route(lang), 'img/editor.png')}" alt="{t['alt']}">
+  </a>
+</section>
+<h2 class="quick">{t["quick"]}</h2>
+<pre><code class="lang-bash">python3 tools/mathot_cli.py new platformer my-first-game
+./build-gpu/mathot-editor my-first-game/project.mtproj</code></pre>
+<h2>{t["guide"]}</h2>
+<div class="cards">{''.join(cards)}</div>
+"""
 
 
-def _page_shell(title: str, active_slug: str, body_html: str, version: str, has_api: bool) -> str:
-    nav_items = [f'<a href="index.html" class="{"active" if active_slug == "index" else ""}">Home</a>']
-    for slug, label, _src, _desc in PAGES:
-        cls = "active" if slug == active_slug else ""
-        nav_items.append(f'<a href="{slug}.html" class="{cls}">{html.escape(label)}</a>')
-    nav_items.append('<a href="atlas/index.html">Progress Atlas</a>')
+def _page_shell(lang: str, key: str, current: str, content: str, version: str,
+                has_api: bool, toc: list, extra_scripts: str = "") -> str:
+    pages, t = PAGES[lang], TEXT[lang]
+    other = "tr" if lang == "en" else "en"
+    home = key == "home"
+    title = t["docs"] if home else pages[key].title
+    desc = t["intro"] if home else pages[key].summary
+
+    def url(path: str) -> str:
+        return relative(current, path)
+
+    def link(topic: str) -> str:
+        label = t["home"] if topic == "home" else pages[topic].title
+        state = ' aria-current="page"' if key == topic else ""
+        return f'<a href="{url(route(lang, topic))}"{state}>{ESC(label)}</a>'
+
+    nav = [link("home")]
+    for topic in pages:
+        if topic in ("start", "api"):
+            heading = t["guide"] if topic == "start" else t["reference"]
+            nav.append(f'<h2>{heading}</h2>')
+        nav.append(link(topic))
+    nav.append(f'<h2>{t["resources"]}</h2><a href="{url("atlas/index.html")}">{t["atlas"]}</a>')
     if has_api:
-        nav_items.append('<a href="api/index.html">Doxygen C23 API</a>')
-    nav_items.append('<a href="https://github.com/melihbaha/mathot/releases/latest">Download Releases</a>')
+        nav.append(f'<a href="{url("api/index.html")}">{t["api"]}</a>')
+    nav.append(f'<a href="{REPO}/releases">{t["download"]} ↗</a>')
+    nav.append(f'<a href="{REPO}">GitHub ↗</a>')
+    variants = "".join(f'<link rel="alternate" hreflang="{code}" href="{url(route(code, key))}">'
+                       for code in LANGUAGES)
+    bottom = ""
+    top = ""
+    if not home:
+        topics = list(pages)
+        index = topics.index(key)
+        for offset, label in ((-1, t["prev"]), (1, t["next"])):
+            if 0 <= index + offset < len(topics):
+                next_key = topics[index + offset]
+                bottom += (f'<a href="{url(route(lang, next_key))}"><small>{label}</small>'
+                           f'{ESC(pages[next_key].title)}</a>')
+        top = (f'<div class="crumb"><a href="{url(route(lang))}">{t["docs"]}</a> / {ESC(title)}'
+               f'<a class="source" href="{REPO}/blob/main/{pages[key].source}">{t["view"]} ↗</a></div>')
+        bottom = f'<div class="pager">{bottom}</div><a class="back" href="#top">{t["top"]} ↑</a>'
+    contents = ""
+    if len(toc) > 2:
+        items = "".join(f'<li><a href="#{a}">{ESC(name)}</a></li>' for a, name in toc)
+        contents = f'<details class="toc"><summary>{t["onpage"]}</summary><ul>{items}</ul></details>'
+        content = content.replace("</h1>", "</h1>" + contents, 1)
+    return f"""<!doctype html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="{ESC(desc)}">
+<title>{ESC(title)} · Mathot {ESC(version)}</title>
+{variants}
+<link rel="stylesheet" href="{url('style.css')}">
+</head>
+<body id="top" data-copy="{t['copy']}" data-copied="{t['copied']}" data-fallback="{t['fallback']}">
+<a class="skip" href="#content">{t['skip']}</a>
+<header><div class="bar">
+  <a class="brand" href="{url(route(lang))}">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+      <path fill="currentColor" d="M1 27 7 5h4l5 11 5-11h4l6 22h-6l-3-12-5 11h-2l-5-11-3 12z"/>
+    </svg>{t['brand']}</a>
+  <span class="version">v{ESC(version)}</span>
+  <div class="locale" role="group" aria-label="{t['lang']}">
+    <a rel="alternate" lang="{other}" hreflang="{other}" href="{url(route(other, key))}">{t['other']}</a>
+  </div>
+</div></header>
+<div class="layout">
+  <aside>
+    <div class="search">
+      <label for="search" class="sr">{t['search']}</label>
+      <input type="search" id="search" placeholder="{t['search']}" autocomplete="off" aria-controls="search-results">
+      <kbd aria-hidden="true">/</kbd>
+      <section id="search-results" aria-live="polite" aria-label="{t['results']}" data-empty="{t['empty']}" hidden></section>
+    </div>
+    <details class="menu" open><summary>{t['menu']}</summary>
+      <nav aria-label="{t['menu']}">{''.join(nav)}</nav>
+    </details>
+  </aside>
+  <main id="content" class="{'home' if home else 'article'}" tabindex="-1">{top}
+  {content}
+  {bottom}</main>
+</div>
+<script defer src="{url(('tr/' if lang == 'tr' else '') + 'search-index.js')}"></script>
+<script defer src="{url('search.js')}"></script>{extra_scripts}
+</body>
+</html>
+"""
 
-    return (
-        "<!doctype html>\n"
-        '<html lang="en">\n<head>\n'
-        '  <meta charset="utf-8" />\n'
-        '  <meta name="viewport" content="width=device-width, initial-scale=1" />\n'
-        f"  <title>{html.escape(title)} · Mathot {html.escape(version)}</title>\n"
-        '  <link rel="stylesheet" href="style.css" />\n'
-        "</head>\n<body>\n"
-        '<div class="layout">\n'
-        "  <aside>\n"
-        '    <a class="brand" href="index.html">Mathot 2D Engine</a>\n'
-        f'    <div class="ver">v{html.escape(version)} · Pure C23 + Vulkan 1.3</div>\n'
-        '    <input id="search" type="search" placeholder="Search docs..." aria-label="Search docs" />\n'
-        f'    <nav>{"".join(nav_items)}</nav>\n'
-        "  </aside>\n"
-        "  <main>\n"
-        '    <div id="search-results"></div>\n'
-        f"    {body_html}\n"
-        "  </main>\n"
-        "</div>\n"
-        '<script src="search-index.js"></script>\n'
-        '<script src="search.js"></script>\n'
-        "</body>\n</html>\n"
-    )
+
+def _generate(out: Path, api_dir: Path | None) -> None:
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    if list(PAGES["en"]) != list(PAGES["tr"]) or len(SOURCES) != sum(map(len, PAGES.values())):
+        raise ValueError("Each topic needs one distinct source per language in the same order.")
+    (out / "img").mkdir()
+    (out / "tr").mkdir()
+    for name in IMAGES:
+        shutil.copy2(ROOT / "docs" / name, out / "img" / name)
+    for name in ("style.css", "search.js", "globe.svg"):
+        shutil.copy2(ASSETS / name, out / name)
+    for name in ("llms.txt", "sdk-manifest.json"):
+        shutil.copy2(ROOT / "docs" / name, out / name)
+    shutil.copytree(ROOT / "docs/atlas", out / "atlas")
+    if api_dir is not None:
+        if not (api_dir / "index.html").is_file():
+            raise ValueError(f"Missing Doxygen index: {api_dir}")
+        shutil.copytree(api_dir, out / "api")
+    (out / ".nojekyll").touch()
+    for lang in LANGUAGES:
+        index = []
+        folder = out / posixpath.dirname(route(lang))
+        for key, p in PAGES[lang].items():
+            raw = (ROOT / p.source).read_text(encoding="utf-8")
+            if not raw.strip():
+                raise ValueError(f"Empty source: {p.source}")
+            filenames = [route(lang, key)]
+            if lang == "tr" and key in ("start", "game"):
+                # Keep pre-localization bookmarks useful even without JavaScript.
+                filenames.append(p.slug + ".html")
+            for filename in filenames:
+                path = out / filename
+                if path.exists():
+                    raise ValueError(f"Duplicate page: {filename}")
+                toc: list[tuple[str, str]] = []
+                body = render_markdown(raw, p.source, filename, toc)
+                page = _page_shell(lang, key, filename, body, version, api_dir is not None, toc)
+                path.write_text(page, encoding="utf-8")
+            plain = html.unescape(re.sub(r"<[^>]+>", " ", body))
+            index.append({"title": p.title, "url": p.slug + ".html", "summary": p.summary,
+                          "text": " ".join(plain.split())})
+        (folder / "search-index.js").write_text(
+            "window.MATHOT_SEARCH_INDEX = " + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
+        page = _page_shell(lang, "home", route(lang), _home(lang, version), version, api_dir is not None, [])
+        (folder / "index.html").write_text(page, encoding="utf-8")
 
 
 def build_site(out_dir: Path, api_dir: Path | None = None) -> Path:
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    """Stage the site before replacement. Never delete an unrelated directory."""
     out = out_dir.resolve()
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "img").mkdir(exist_ok=True)
-
-    # Copy images
-    for rel in IMAGES:
-        src = ROOT / rel
-        if src.is_file():
-            shutil.copy2(src, out / "img" / src.name)
-
-    # Copy Progress Atlas
-    atlas_src = ROOT / "docs" / "atlas"
-    if atlas_src.is_dir():
-        shutil.copytree(atlas_src, out / "atlas")
-
-    # Optionally embed Doxygen HTML API
-    has_api = False
-    if api_dir and api_dir.is_dir():
-        shutil.copytree(api_dir, out / "api")
-        has_api = True
-
-    (out / "style.css").write_text(STYLE_CSS + "\n", encoding="utf-8")
-    (out / "search.js").write_text(SEARCH_JS + "\n", encoding="utf-8")
-    (out / ".nojekyll").write_text("", encoding="utf-8")
-
-    search_index: list[dict[str, str]] = []
-    cards_html: list[str] = []
-
-    for slug, title, rel_path, summary in PAGES:
-        src = ROOT / rel_path
-        if not src.is_file():
-            continue
-        md_text = src.read_text(encoding="utf-8")
-        body = render_markdown(md_text)
-        (out / f"{slug}.html").write_text(
-            _page_shell(title, slug, body, version, has_api),
-            encoding="utf-8",
-        )
-        plain = re.sub(r"[`#*_\[\]()>|]", " ", md_text)
-        plain = re.sub(r"\s+", " ", plain).strip()[:4000]
-        search_index.append(
-            {
-                "title": title,
-                "url": f"{slug}.html",
-                "summary": summary,
-                "text": plain,
-            }
-        )
-        cards_html.append(
-            f'<a class="card" href="{slug}.html"><h3>{html.escape(title)}</h3>'
-            f"<p>{html.escape(summary)}</p></a>"
-        )
-
-    hero_html = (
-        f"<h1>Mathot {html.escape(version)} Documentation</h1>\n"
-        "<p>Pure-2D, C23 game engine with a visual Studio (<code>mathot-editor</code>), "
-        "standalone Player (<code>mathot-player</code>), starter project templates, and "
-        "Linux / Windows / macOS / WebAssembly (Itch.io) export.</p>\n"
-        "<pre><code>python3 tools/mathot_cli.py new platformer my-first-game\n"
-        "mathot-editor my-first-game/project.mtproj</code></pre>\n"
-        f'<div class="cards">{"".join(cards_html)}</div>\n'
-        '<h2>Mathot Studio</h2>\n'
-        '<img src="img/editor.png" alt="Mathot Studio Obsidian Dark" />\n'
-    )
-    (out / "index.html").write_text(
-        _page_shell("Home", "index", hero_html, version, has_api),
-        encoding="utf-8",
-    )
-    (out / "search-index.js").write_text(
-        "window.MATHOT_SEARCH_INDEX = " + json.dumps(search_index, ensure_ascii=False) + ";\n",
-        encoding="utf-8",
-    )
+    if out_dir.is_symlink() or out == ROOT or out in ROOT.parents:
+        raise ValueError(f"Unsafe output path: {out_dir}")
+    if out.exists() and (not out.is_dir() or (any(out.iterdir()) and
+            not all((out / f).is_file() for f in (".nojekyll", "search-index.js", "index.html")))):
+        raise ValueError(f"Use an empty directory or an existing Mathot site: {out}")
+    if api_dir and api_dir.resolve().is_relative_to(out):
+        raise ValueError("The API directory must be outside the site output.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".mathot-site-") as tmp:
+        stage = Path(tmp) / "site"
+        stage.mkdir()
+        _generate(stage, api_dir)
+        previous = Path(tmp) / "previous"
+        if out.exists():
+            out.rename(previous)
+        try:
+            stage.rename(out)
+        except OSError:
+            if previous.exists():
+                previous.rename(out)
+            raise
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build Mathot static documentation site.")
-    parser.add_argument("--out", default="dist/site", help="Output directory (default: dist/site).")
-    parser.add_argument("--api-dir", default=None, help="Optional Doxygen HTML directory to embed under api/.")
-    args = parser.parse_args(argv)
-    out = build_site(Path(args.out), Path(args.api_dir) if args.api_dir else None)
-    print(f"Built Mathot documentation site at {out}")
+    ap = argparse.ArgumentParser(description="Build the English and Turkish Mathot documentation.")
+    ap.add_argument("--out", type=Path, default=Path("dist/site"), help="Output directory")
+    ap.add_argument("--api-dir", type=Path, help="Doxygen HTML directory to include under api/")
+    args = ap.parse_args(argv)
+    try:
+        print(f"Built Mathot documentation site at {build_site(args.out, args.api_dir)}")
+    except (ValueError, OSError) as exc:
+        ap.error(str(exc))
     return 0
 
 

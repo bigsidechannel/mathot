@@ -1,5 +1,7 @@
 # Mathot Studio & Player
 
+[Türkçe rehber](../../docs/STUDYO.md) · [Getting started](../../docs/GETTING_STARTED.md) · [C23 SDK](../../docs/C23_SDK_VSCODE.md)
+
 `apps/studio/` contains the visual 2D editor (`mathot-editor`) and shared gameplay runtime (`mathot_studio_runtime`), while `apps/player/` contains the standalone runner (`mathot-player`). Headless editor data models and serialization live in [`src/editor/`](../../src/editor/README.md).
 
 ## Module Structure

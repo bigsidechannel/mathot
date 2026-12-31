@@ -11,6 +11,9 @@ on:
       - "apps/studio/README.md"
       - "include/mathot/**"
       - "tools/build_docs_site.py"
+      - "tools/docs_site/**"
+      - "tools/docs_catalog.py"
+      - "tests/test_docs_site.py"
       - ".github/workflows/docs-pages.yml"
   workflow_dispatch:
     inputs:
@@ -37,6 +40,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y doxygen
       - name: Build Doxygen C23 API HTML
         run: python3 tools/mathot_cli.py check api build-api
+      - name: Check language pairs and offline links
+        run: python3 tests/test_docs_site.py
       - name: Build Static Documentation Site
         run: python3 tools/mathot_cli.py package docs-site --out dist/site --api-dir build-api/html
       - uses: actions/upload-artifact@v4

@@ -2,7 +2,14 @@
 
 Mathot 2.0, saf 2D bir C23 oyun motorudur. Görsel Studio (`mathot-editor`), bağımsız Player (`mathot-player`), başlangıç projesi üreticisi ve WebAssembly (Itch.io) dışa aktarımı içerir.
 
-> **Mathot'a yeni misiniz?** Adım adım **[İlk 2D Oyununuz](ILK_2D_OYUN.md)** rehberiyle ya da **[C23 SDK ve VS Code Rehberi](C23_SDK_VSCODE.md)** ile başlayın. İngilizce sürüm: [Getting Started](GETTING_STARTED.md).
+> **Mathot'a yeni misiniz?** Adım adım **[İlk 2D Oyununuz](ILK_2D_OYUN.md)** rehberiyle ya da **[C23 SDK ve VS Code Rehberi](C23_SDK_VSCODE_TR.md)** ile başlayın. İngilizce sürüm: [Getting Started](GETTING_STARTED.md).
+
+Bu komutlar geliştirme dalındaki kaynak kodu kullanır. Git kuruluysa aşağıdaki iki komutla depoyu alıp kök klasöre geçin. Zaten bir kopyanız varsa bu adımı atlayın.
+
+```bash
+git clone https://github.com/melihbaha/mathot.git
+cd mathot
+```
 
 ## 1. Başlangıç Projesi Oluşturun (En Hızlı Yol)
 
@@ -11,9 +18,11 @@ python3 tools/mathot_cli.py new --list
 python3 tools/mathot_cli.py new platformer my-first-game --name "My First Game"
 ```
 
+Bu adım `my-first-game` klasörünü oluşturur. [İlk 2D oyununuz](ILK_2D_OYUN.md) rehberine geçtiğinizde aynı klasörü kullanın.
+
 ## 2. Gereksinimler
 
-- **Çekirdek CPU derlemesi:** C23 derleyici (GCC 13+, Clang 18+ veya MSVC 2022), CMake 3.25+, Ninja, Python 3.9+.
+- **Çekirdek CPU derlemesi:** C23 derleyici (GCC 13+, Clang 18+ veya Windows Clang), CMake 3.25+, Ninja, Python 3.9+.
 - **Studio ve Vulkan derlemesi:** SDL 3.4.22 ve Vulkan 1.3 SDK (`glslc`).
 - **WebAssembly (Itch.io) derlemesi:** Emscripten SDK (`emcmake`, `emcc`).
 
@@ -25,7 +34,9 @@ cmake --build build-debug -j1
 ctest --test-dir build-debug -j1 --output-on-failure
 ```
 
-## 4. Studio ve Player Derleyin (SDL3 + Vulkan 1.3)
+## 4. Studio ve Player’ı derleyin
+
+Aşağıdaki Linux komutları için SDL 3.4.22 ve Vulkan 1.3 geliştirme dosyaları ile `glslc` gerekir. Yalnızca motorun çekirdeğini kullanıyorsanız bu adımı atlayın.
 
 ```bash
 cmake -S . -B build-gpu -G Ninja -DCMAKE_BUILD_TYPE=Debug \
@@ -33,13 +44,15 @@ cmake -S . -B build-gpu -G Ninja -DCMAKE_BUILD_TYPE=Debug \
 cmake --build build-gpu -j1
 
 # Studio'yu açın
-./build-gpu/mathot-editor
+./build-gpu/mathot-editor my-first-game/project.mtproj
 
 # Projeyi bağımsız Player ile çalıştırın
-./build-gpu/mathot-player --project /path/to/my-game
+./build-gpu/mathot-player --project my-first-game
 ```
 
-## 5. Birleşik CLI (`tools/mathot_cli.py`)
+## 5. Komut satırı araçları
+
+Aşağıdaki örnekleri depo kökünde ayrı ayrı çalıştırabilirsiniz. `studio keyboard` için çalışan bir grafik ortamı gerekir. Web paketleme adımı [Star Courier](../showcase/star_courier/README.md) örneğinin WebAssembly derlemesini kullanır.
 
 ```bash
 python3 tools/mathot_cli.py check docs
@@ -48,14 +61,13 @@ python3 tools/mathot_cli.py check licenses --repo
 python3 tools/mathot_cli.py studio --list
 python3 tools/mathot_cli.py studio keyboard build-gpu/mathot-editor
 python3 tools/mathot_cli.py package apps build-gpu dist
-python3 tools/mathot_cli.py package wasm --out dist/wasm
-python3 tools/mathot_cli.py scene apply scenes/main.mtscene patch.json --dry-run
+python3 tools/mathot_cli.py package wasm --build-dir build-wasm/showcase/star_courier --app star_courier --out dist/wasm
 python3 tools/mathot_cli.py llms --check
 ```
 
 ## 6. Google Colab ile Bulutta Doğrulama
 
-Yerelde derlemek istemezseniz CPU profillerini Google Colab'da çalıştırın:
+GitHub’daki `main` dalıyla eşleşen temiz bir kopyada aşağıdaki komutu çalıştırın.
 
 ```bash
 python3 tools/mathot_cli.py colab debug

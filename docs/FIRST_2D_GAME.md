@@ -1,14 +1,10 @@
 # Your First 2D Game with Mathot
 
-This guide takes you from zero to a playable, standalone 2D game in about 10 minutes using **Mathot Studio** (`mathot-editor`) and **Mathot Player** (`mathot-player`). No prior engine experience is required.
+Set up a platform scene, add points on contact and run the game from a separate folder. First build Studio and Player using [Getting started](GETTING_STARTED.md). [Türkçe rehber](ILK_2D_OYUN.md)
 
-> **Türkçe sürüm:** [Mathot ile İlk 2D Oyununuz](ILK_2D_OYUN.md)
->
-> **Türkçe özet:** Bu rehber, sıfırdan bir Mathot 2D şablon projesi oluşturup görsel editörde düzenlemeyi, kod yazmadan çarpışma/puan kuralları eklemeyi ve bağımsız oyun olarak dışa aktarmayı adım adım anlatır.
+## 1. Create a starter project
 
-## 1. Create a Starter Project
-
-Mathot includes three ready-to-run starter templates (`blank`, `platformer`, `topdown`). Generate a **platformer** project with one command:
+If you already created `my-first-game` in Getting started, skip to step 2. Otherwise run this command from the repository root. Use `new --list` to see all 15 templates.
 
 ```bash
 python3 tools/mathot_cli.py new platformer my-first-game --name "My First Game"
@@ -65,7 +61,7 @@ Open the **Rules** tab in the bottom drawer to add game behavior visually:
 
 ![Mathot Studio Rules counter](editor-kural-sayaci.png)
 
-1. Click **Collide → Score** to award `+10` points when `Player` touches `Goal` or a collectible `Box`.
+1. Click **Collide → Score** to award `+10` points when `Player` touches `Goal` or `Crate`.
 2. Click **Collide → Audio** to trigger a sound cue on contact.
 3. Click **Collide → Collect** to hide collected items automatically.
 
@@ -81,14 +77,20 @@ Once your scene plays as expected, run it in the lightweight standalone player:
 ./build-gpu/mathot-player --project my-first-game
 ```
 
-To package a distributable game folder or archive for sharing:
+To package the game on Linux, run this from the repository root.
 
 ```bash
-python3 tools/mathot_cli.py package game my-first-game --out dist/my-first-game
+python3 tools/mathot_cli.py package game --target linux --project my-first-game \
+  --player build-gpu/mathot-player --editor-data build-gpu/editor-data \
+  --name my-first-game --out dist
 ```
+
+Extract the `.tar.gz` archive from `dist/` into an empty directory. Enter the game folder and run `./oyna.sh --smoke-frames 60`. Look for `PLAYER_PROJECT_OK`, then play with `./oyna.sh`.
+
+For Windows use `--target windows`, the Windows Player executable and `--sdl-dll` with the path to `SDL3.dll`. Extract the whole ZIP and launch `oyna.bat`.
 
 ## 6. Next Steps
 
 - **Write custom C23 gameplay logic:** Follow the [C23 SDK & VS Code Guide](C23_SDK_VSCODE.md) to edit `src/game_module.c` with hot-reload.
 - **Study full showcase games:** Explore [`showcase/star_courier/`](../showcase/star_courier/README.md) (top-down + WebAssembly), [`showcase/sky_jumper/`](../showcase/sky_jumper/README.md) (platformer), and [`showcase/nova_swarm/`](../showcase/nova_swarm/README.md) (bullet-hell).
-- **Explore the full C23 API:** See [`docs/API.md`](API.md) or the online documentation site.
+- **Explore the full C23 API:** See [`docs/API.md`](en/API.md) or the online documentation site.

@@ -45,14 +45,20 @@ D10.6 (`GH-17.07`, `GH-17.02`) ile `docs/llms.txt`, `docs/sdk-manifest.json`
 işlemleri düğüm düzeyindedir. Karo, kural ve çarpıştırıcı işlemleri sonraya
 kaldı.
 
+## Dalga 11 · Belgeler ve örnekler
+
+[Belge sitesi](https://melihbaha.github.io/mathot/tr/) aynı konu için Türkçe ve İngilizce arasında geçiş yapar. [Başlangıç](BASLANGIC.md), [Studio](STUDYO.md) ve [C23 SDK](C23_SDK_VSCODE_TR.md) rehberlerine doğrudan erişilebilir. İki dilin menüleri ve arama dizinleri ayrıdır.
+
 ## Sıradaki iş
 
-[#96 İlk kullanıcı, ses ve kumanda doğrulaması](https://github.com/melihbaha/mathot/issues/96)
-için aynı `083c850` Studio paketinde altı gözlem bekleniyor.
-[Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Fiziksel Windows GPU
-[15/15 geçti](WINDOWS_RC_TEST.md).
+[#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
+ayrı izleniyor. [Dalga 11](DALGA_KUYRUGU.md) içinde şablon, oyun modülü ve örnek denetimleri sırada.
+[Windows sanal makinesinde](WINDOWS_RC_TEST.md) `408a808` için Studio ve Player doğrulandı.
+[Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Önceki `083c850` fiziksel Windows GPU
+[15/15 geçti](WINDOWS_RC_TEST.md). `408a808` için sanal makinede 14/15 geçti.
+Donanım şartı olan test yazılım aygıtını reddetti.
 
-## Kullanıcıda Bekleyenler (`BLOCKED_HUMAN`)
+## Otomasyon kapsamı dışındakiler (`BLOCKED_HUMAN`)
 
 - `12.09`, `12.10`, `13.10` · İlk kullanıcı kendi görsel ve sesiyle iki sahne kursun, ilk takıldığı adımı kaydetsin ve paketi başka bilgisayarda çalıştırsın.
-- `08.07`, `08.08`, `09.07` · Windows hoparlörü, canlı çıkış değişimi ve fiziksel kumanda menüsü.
+- `08.07`, `08.08`, `09.07` · Fiziksel ses ve kumanda gözlemleri VM ile kanıtlanamaz. Geliştirme bu gözlemler beklenmeden sürer.

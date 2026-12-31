@@ -1,6 +1,24 @@
-# Mathot 2.0 RC · Windows Fiziksel Donanım ve Son Kabul Kılavuzu (`#96`)
+# Mathot 2.0 RC · Windows Testleri ve Son Kabul Kılavuzu (`#96`)
 
-2.0 kapsamındaki geliştirme ve otomatik kontroller tamamlandığında aday commit sabitlenir. Aşağıdaki yedi ölçüt gerçek donanım ve ilk kullanıcı gerektirir. Hatalar giderildikten sonra etkilenen kontroller yeni adayda tekrarlanır. Sürüm yayını ayrı bir karardır.
+2.0 kapsamındaki geliştirme ve otomatik kontroller tamamlandığında aday commit sabitlenir. Sanal makine sonuçları, eski fiziksel donanım ölçümleri ve ilk kullanıcı gözlemleri ayrı kaydedilir. Hatalar giderildikten sonra etkilenen kontroller yeni adayda tekrarlanır. Sürüm yayını ayrı bir karardır.
+
+## 31 Aralık 2026 · Windows sanal makinesi
+
+Güncel Windows denemeleri sanal makinede yapılır. Sanal aygıt ve gerçek donanım sonuçları farklı ölçümlerdir. Donanım gözlemleri geliştirme için bekleme koşulu değildir.
+
+[Windows paketleri](https://github.com/melihbaha/mathot/actions/runs/53000793566) içindeki `COMMIT` dosyaları `408a808e094461ab00ecb6bc023b6b6e053f6bf0` ile eşleşti. Windows 10.0.19044.7943, Mesa llvmpipe 26.3.2 ve Vulkan 1.4.363 ile yapılan denemede şu sonuçlar alındı.
+
+| Deneme | Sonuç |
+|---|---|
+| `gpu-test.cmd --batch` | 14/15 geçti. `renderer.device --hardware` yazılım aygıtını reddetti. CTest çıkış kodu 8. |
+| `studyo-windows.cmd` | `WINDOWS_PROJECT_OK`, dört kare karşılaştırması, iki sahne, yeniden açma ve taşınan oyun paketi geçti. Sanal ses kullanıldı. |
+| `--test-script-palette`, `--test-hub`, `--test-map-import` | 1360×824 ve 960×660 boyutlarında geçti. |
+| `--test-map-reopen` ve Player | Kaynak harita taşındıktan sonra iki boyutta Studio, proje ve `.pak` durum dosyaları aynıydı. Player’ın iki PNG çıktısı bayt bayt eşleşti. |
+
+Günlüklerin SHA-256 değerleri
+
+- `gpu-result.txt` — `7135f9c0692f7cd2489619247a3a471d91ac88a55d61bffd2d2c249e2be91099`
+- `gpu-details.txt` — `14dea4ccfd80551949884fbd4918251eaf5ac922cb722cc388283e06175cead7`
 
 ## 30 Aralık 2026 · Fiziksel GPU kabulü
 
