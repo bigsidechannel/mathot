@@ -1926,6 +1926,7 @@
         "MtScriptBytecode",
         "MtVm2ArrayDesc",
         "MtVm2CallFrame",
+        "MtVm2CallSpec",
         "MtVm2Context",
         "MtVm2DebugSpec",
         "MtVm2DebugStop",
@@ -2092,6 +2093,18 @@
           "returns": "int",
           "params": "const MtVm2Program *program, const char *name",
           "brief": "Looks up a top-level variable index by name in a VM 2.0 program."
+        },
+        {
+          "name": "mt_script2_find_func",
+          "returns": "int",
+          "params": "const MtVm2Program *program, const char *name",
+          "brief": "Looks up a compiled Script 2.0 function index by name."
+        },
+        {
+          "name": "mt_vm2_call",
+          "returns": "MtResult",
+          "params": "MtVm2State *vm, const MtVm2Program *program, const MtVm2Context *ctx, MtVm2Sandbox sandbox, MtVm2CallSpec call",
+          "brief": "Invokes one compiled Script 2.0 function by name with typed arguments. Validates the program, context, sandbox, and call specification, checks the argument count and optional argument types against the compiled signature, installs a synthetic root call frame, and executes the function body in a single slice. The resulting state is left in vm so callers can inspect vm->status, vm->result, and vm->fault."
         },
         {
           "name": "mt_script2_eval",
@@ -2902,6 +2915,8 @@
     "python3 tools/mathot_cli.py llms [--out <dir>] [--check]",
     "python3 tools/mathot_cli.py atlas [--check] [args...]",
     "python3 tools/mathot_cli.py colab [debug|release|asan|ubsan]",
-    "python3 tools/mathot_cli.py task <query> [args...]"
+    "python3 tools/mathot_cli.py task <query> [args...]",
+    "python3 tools/mathot_cli.py lsp [--root <dir> | --check <path> [--json] | --print-editor-config <vscode|neovim|zed|helix>]",
+    "python3 tools/mathot_cli.py rules to-script <scene.mtscene.rules> [--scene <scene.mtscene>] [--out <file.mt2>]"
   ]
 }

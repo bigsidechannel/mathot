@@ -52,6 +52,8 @@ Bir görsel yüklenmiyorsa `Shift+F7` ile **Diagnostics** panelini açın. Sorun
 3. `F5` ile betiği çalıştırın. Durduğunda **Call Stack** çağrı sırasını, **Locals** yerel değişkenleri gösterir.
 4. `F10` ile çağrıyı tek adımda geçin, `F11` ile işleve girin, `Shift+F11` ile çağırana dönün. Derleme hatasında **Console** veya **Diagnostics** satırına tıklayarak ilgili konuma gidin.
 
+Kurallar sekmesinde **+ Script** düğmesi `mathot-rules-v2` tabanlı betik çağrısı kuralı ekler, **-> Script** ise mevcut kuralları tek tıkla `scripts/rules_generated.mt2` dosyası olarak Script Editor içinde açar. Harici düzenleyicide (VS Code, Neovim, Zed, Helix) çalışma alanı tanılaması için `python3 tools/mathot_cli.py lsp`, görsel kuralları Script 2.0’a aktarmak için `python3 tools/mathot_cli.py rules to-script` komutunu kullanabilirsiniz.
+
 C ile çalışıyorsanız [C23 SDK ve VS Code rehberindeki](C23_SDK_VSCODE_TR.md) modül akışını izleyin.
 
 ## LDtk veya Tiled haritası ekleme

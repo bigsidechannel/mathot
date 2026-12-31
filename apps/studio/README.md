@@ -17,6 +17,7 @@
 - **Project Hub:** Opens on launch without arguments (or `--hub` / `Ctrl+Shift+H` / `File -> Project Hub...`); lists recent projects with mini scene previews and SDK/version warnings, 15 genre starter templates, and 3 showcase quick-clones.
 - **Viewport:** Middle-drag / Space+drag to pan, scroll to zoom, `W/E/R` for Move/Rotate/Scale gizmos, `Ctrl+Z` / `Ctrl+Y` for Undo/Redo, `F5` to Play/Stop.
 - **Script 2.0 Editor & Debugger:** `Ctrl+Shift+S` (or `Tools -> Script Editor` / `--script-editor` / `Systems -> C23 -> Script 2.0`); Piece-Table UTF-8 editor with syntax highlighting, Find/Replace, atomic save (`Ctrl+S`), incremental compile, breakpoints (`F9` or gutter click), Run (`F5`), Step Over/Into/Out (`F10`/`F11`/`Shift+F11`), live Call Stack/Locals watch, and clickable Console/Diagnostics jump-to-line.
+- **Rules ↔ Script 2.0 Bridge:** In the Rules tab, **+ Script** adds a `mathot-rules-v2` script-call rule (`SR_ACT_CALL_SCRIPT`), and **-> Script** converts the current rules into Script 2.0 (`scripts/rules_generated.mt2`) and opens it in the Script Editor.
 - **Command Palette:** `Ctrl+K` (or `Edit -> Command Palette...`) fuzzy-searches across Commands (`>`), Scene Nodes (`@`), Assets (`#`), Settings (`,`), and Help (`?`).
 - **Diagnostics & Keyboard:** `Shift+F7` opens Diagnostics, `Enter` jumps to the offending node, `F2`/`F3` edit name/transform, `Shift+F3` repairs missing assets.
 - **Player CLI:** `mathot-player --project <dir> [--load-save <slot>] [--replay <file>]`.

@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
+#include <mathot/editor_rules.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -208,54 +209,37 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
   FILE *fp = fopen(path, "rb");
   if (!fp)
     return errno == ENOENT ? 0 : -1;
-  char buf[9216];
+  char buf[16385];
   const size_t got = fread(buf, 1, sizeof(buf) - 1, fp);
   const bool complete = feof(fp) && !ferror(fp);
-  if (fclose(fp) != 0 || !complete || memchr(buf, 0, got))
+  if (fclose(fp) != 0 || !complete || got == 0U || memchr(buf, 0, got))
     return -1;
-  buf[got] = '\0';
-  if (SDL_strncmp(buf, "mathot-rules-v1\nchecksum=", 25) != 0)
+  MtRuleEntry parsed[STUDIO_RULES_MAX];
+  size_t count = 0U;
+  uint32_t version = 0U;
+  if (mt_rules_parse_text(buf, got,
+                          (MtRuleParseOut){.rules = parsed,
+                                           .cap = (size_t)STUDIO_RULES_MAX,
+                                           .out_count = &count,
+                                           .out_version = &version}) !=
+      MT_SUCCESS)
     return -1;
-  unsigned long long expected_sum = 0;
-  if (sscanf(buf + 25, "%16llx", &expected_sum) != 1)
+  if (version != 1U && version != 2U)
     return -1;
-  const char *nl = SDL_strchr(buf + 25, '\n');
-  if (!nl)
+  if (count > (size_t)cap)
     return -1;
-  const char *body = nl + 1;
-  const size_t body_len = got - (size_t)(body - buf);
-  if (studio_rules_checksum(body, body_len) != (uint64_t)expected_sum)
-    return -1;
-  StudioRule next[STUDIO_RULES_MAX] = {0};
-  int count = 0;
-  const char *p = body;
-  while (*p) {
-    const char *end = SDL_strchr(p, '\n');
-    if (!end || count >= cap || count >= STUDIO_RULES_MAX)
-      return -1;
-    char line[512];
-    const size_t len = (size_t)(end - p);
-    if (len >= sizeof(line))
-      return -1;
-    SDL_memcpy(line, p, len);
-    line[len] = '\0';
+  for (size_t i = 0U; i < count; ++i) {
     StudioRule r = {0};
-    unsigned long long sid = 0, tid = 0;
-    unsigned iv = 0;
-    int scanned =
-        sscanf(line, "rule|%d|%d|%llu|%llu|%f|%u|%255[^\n]", &r.trigger,
-               &r.effect, &sid, &tid, &r.speed, &iv, r.payload);
-    if (scanned < 6)
-      return -1;
-    r.source_id = (uint64_t)sid;
-    r.target_id = (uint64_t)tid;
-    r.interval_ms = iv;
-    next[count++] = r;
-    p = end + 1;
+    r.trigger = parsed[i].trigger;
+    r.effect = parsed[i].effect;
+    r.source_id = parsed[i].source_id;
+    r.target_id = parsed[i].target_id;
+    r.speed = parsed[i].speed;
+    r.interval_ms = parsed[i].interval_ms;
+    SDL_strlcpy(r.payload, parsed[i].payload, sizeof r.payload);
+    rules[i] = r;
   }
-  for (int i = 0; i < count; ++i)
-    rules[i] = next[i];
-  *out_count = count;
+  *out_count = (int)count;
   return 1;
 }
 
@@ -1044,6 +1028,387 @@ static void push_rule_trace(Studio *s, int rule_index, const char *text) {
   ++s->rule_trace_total;
 }
 
+/** @brief Per-call runtime context handed to the rule host callbacks. */
+typedef struct {
+  Studio *s; /**< Owning studio session. */
+  int dx;    /**< Current input direction on X. */
+  int dy;    /**< Current input direction on Y. */
+} RuleScriptCtx;
+
+static MtResult rule_host_add_score(void *ud, const int64_t *args, size_t argc,
+                                    int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  c->s->app.preview_score += args[0];
+  *out_ret = c->s->app.preview_score;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_get_score(void *ud, const int64_t *args, size_t argc,
+                                    int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  (void)args;
+  if (!c || !c->s || argc != 0U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = c->s->app.preview_score;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_move(void *ud, const int64_t *args, size_t argc,
+                               int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 4U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 0;
+  MtEditorNode *n =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[0]);
+  if (!n || studio_sim_rule_target_removed(c->s, n->id))
+    return MT_SUCCESS;
+  const float spd = (float)args[1] / 1e6f;
+  const float dt = (float)STUDIO_TICK_NS * 1e-9f;
+  MtVec2 cur = n->transform.translation;
+  MtVec2 nx = {cur.x + spd * dt * (float)args[2], cur.y};
+  if (!studio_collides_solid(&c->s->app, nx, n->transform.scale))
+    cur.x = nx.x;
+  MtVec2 ny = {cur.x, cur.y + spd * dt * (float)args[3]};
+  if (!studio_collides_solid(&c->s->app, ny, n->transform.scale))
+    cur.y = ny.y;
+  n->transform.translation = cur;
+  *out_ret = 1;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_collect(void *ud, const int64_t *args, size_t argc,
+                                  int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  MtEditorNode *n =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[0]);
+  if (n)
+    n->visible = false;
+  *out_ret = n ? 1 : 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_set_visible(void *ud, const int64_t *args,
+                                      size_t argc, int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 2U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  MtEditorNode *n =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[0]);
+  if (n)
+    n->visible = args[1] != 0;
+  *out_ret = n ? 1 : 0;
+  return MT_SUCCESS;
+}
+
+static int64_t rule_host_micro(double v) {
+  const double scaled = v * 1e6;
+  if (scaled > 9.0e15)
+    return INT64_C(9000000000000000);
+  if (scaled < -9.0e15)
+    return -INT64_C(9000000000000000);
+  return (int64_t)scaled;
+}
+
+static MtResult rule_host_node_x(void *ud, const int64_t *args, size_t argc,
+                                 int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  const MtEditorNode *n =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[0]);
+  *out_ret = n ? rule_host_micro((double)n->transform.translation.x) : 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_node_y(void *ud, const int64_t *args, size_t argc,
+                                 int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  const MtEditorNode *n =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[0]);
+  *out_ret = n ? rule_host_micro((double)n->transform.translation.y) : 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_set_pos(void *ud, const int64_t *args, size_t argc,
+                                  int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 3U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  MtEditorNode *n =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[0]);
+  if (n) {
+    n->transform.translation.x = (float)args[1] / 1e6f;
+    n->transform.translation.y = (float)args[2] / 1e6f;
+  }
+  *out_ret = n ? 1 : 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_var_get(void *ud, const int64_t *args, size_t argc,
+                                  int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  const int idx = (int)args[0];
+  *out_ret = (idx >= 0 && idx < c->s->rule_vars.count)
+                 ? c->s->rule_vars.items[idx].value
+                 : 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_var_set(void *ud, const int64_t *args, size_t argc,
+                                  int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 2U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  const int idx = (int)args[0];
+  if (idx < 0 || idx >= STUDIO_VARS_MAX) {
+    *out_ret = 0;
+    return MT_SUCCESS;
+  }
+  if (idx >= c->s->rule_vars.count) {
+    for (int k = c->s->rule_vars.count; k <= idx; ++k) {
+      SDL_snprintf(c->s->rule_vars.items[k].name,
+                   sizeof c->s->rule_vars.items[k].name, "v%d", k);
+      c->s->rule_vars.items[k].value = 0;
+    }
+    c->s->rule_vars.count = idx + 1;
+  }
+  c->s->rule_vars.items[idx].value = args[1];
+  *out_ret = args[1];
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_play_audio(void *ud, const int64_t *args, size_t argc,
+                                     int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  (void)args;
+  if (!c || !c->s || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_switch_scene(void *ud, const int64_t *args,
+                                       size_t argc, int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  (void)args;
+  if (!c || !c->s || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_fsm_trigger(void *ud, const int64_t *args,
+                                      size_t argc, int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  (void)args;
+  if (!c || !c->s || argc != 2U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_collide_enter(void *ud, const int64_t *args,
+                                        size_t argc, int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  if (!c || !c->s || !args || argc != 3U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 0;
+  const MtEditorNode *a =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[1]);
+  const MtEditorNode *b =
+      studio_sim_find_node_by_id(&c->s->app.preview.runtime, (uint64_t)args[2]);
+  if (a && b)
+    *out_ret = studio_physics_nodes_overlap(c->s, a, b) ? 1 : 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_timer_tick(void *ud, const int64_t *args, size_t argc,
+                                     int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  (void)args;
+  if (!c || !c->s || argc != 3U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 0;
+  return MT_SUCCESS;
+}
+
+static MtResult rule_host_call_script(void *ud, const int64_t *args,
+                                      size_t argc, int64_t *out_ret) {
+  RuleScriptCtx *c = (RuleScriptCtx *)ud;
+  (void)args;
+  if (!c || !c->s || argc != 1U || !out_ret)
+    return MT_ERROR_INVALID_ARGUMENT;
+  *out_ret = 0;
+  return MT_SUCCESS;
+}
+
+static size_t rule_script_hosts(MtVm2HostBinding *out, size_t cap) {
+  static const MtVmHostFn kFns[MT_RULES_BRIDGE_HOST_COUNT] = {
+      rule_host_add_score,   rule_host_get_score,     rule_host_move,
+      rule_host_collect,     rule_host_set_visible,   rule_host_node_x,
+      rule_host_node_y,      rule_host_set_pos,       rule_host_var_get,
+      rule_host_var_set,     rule_host_play_audio,    rule_host_switch_scene,
+      rule_host_fsm_trigger, rule_host_collide_enter, rule_host_timer_tick,
+      rule_host_call_script};
+  const size_t n = mt_rules_bridge_host_specs(out, cap);
+  if (out) {
+    for (size_t i = 0U; i < cap && i < n; ++i)
+      out[i].fn = kFns[i];
+  }
+  return n;
+}
+
+static void rule_script_fail(Studio *s, int rule_idx, const char *what) {
+  if (!s)
+    return;
+  ++s->rule_script_errors;
+  if (!s->rule_trace_enabled)
+    return;
+  char msg[96];
+  SDL_snprintf(msg, sizeof(msg), "#%d script_err:%s", rule_idx + 1,
+               what ? what : "?");
+  push_rule_trace(s, rule_idx + 1, msg);
+}
+
+static void studio_exec_rule_script(Studio *s, const StudioRule *r,
+                                    int rule_idx, int dx, int dy) {
+  if (!s || !r)
+    return;
+  MtRuleScriptCall call = {0};
+  if (mt_rules_parse_script_call(r->payload, &call) != MT_SUCCESS) {
+    rule_script_fail(s, rule_idx, r->payload);
+    return;
+  }
+  char full[1200];
+  if (s->has_project && s->project_dir[0]) {
+    if (SDL_snprintf(full, sizeof full, "%s/%s", s->project_dir,
+                     call.script_path) >= (int)sizeof full) {
+      rule_script_fail(s, rule_idx, call.script_path);
+      return;
+    }
+  } else {
+    SDL_strlcpy(full, call.script_path, sizeof full);
+  }
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(full, &info) || info.type != SDL_PATHTYPE_FILE ||
+      info.size > (Uint64)MT_SCRIPT_DOC_MAX_BYTES) {
+    rule_script_fail(s, rule_idx, call.script_path);
+    return;
+  }
+  FILE *fp = fopen(full, "rb");
+  if (!fp) {
+    rule_script_fail(s, rule_idx, call.script_path);
+    return;
+  }
+  const size_t src_cap = (size_t)info.size + 1U;
+  char *src = (char *)calloc(src_cap, 1U);
+  if (!src) {
+    (void)fclose(fp);
+    rule_script_fail(s, rule_idx, call.script_path);
+    return;
+  }
+  const size_t got = fread(src, 1, src_cap, fp);
+  const bool complete = feof(fp) && !ferror(fp);
+  (void)fclose(fp);
+  if (!complete || got > (size_t)info.size || memchr(src, 0, got)) {
+    free(src);
+    rule_script_fail(s, rule_idx, call.script_path);
+    return;
+  }
+  src[got] = '\0';
+  MtVm2Program *prog = (MtVm2Program *)calloc(1U, sizeof *prog);
+  MtVm2State *vm = (MtVm2State *)calloc(1U, sizeof *vm);
+  if (!prog || !vm) {
+    free(prog);
+    free(vm);
+    free(src);
+    rule_script_fail(s, rule_idx, call.script_path);
+    return;
+  }
+  MtVm2HostBinding hosts[MT_RULES_BRIDGE_HOST_COUNT];
+  (void)rule_script_hosts(hosts, MT_RULES_BRIDGE_HOST_COUNT);
+  MtScript2Error err = {0};
+  if (mt_script2_compile(src, hosts, MT_RULES_BRIDGE_HOST_COUNT, prog, &err) !=
+      MT_SUCCESS) {
+    free(prog);
+    free(vm);
+    free(src);
+    rule_script_fail(s, rule_idx, call.script_path);
+    return;
+  }
+  free(src);
+  int64_t arg_vals[MT_RULE_SCRIPT_ARGS_MAX];
+  MtVm2Type arg_types[MT_RULE_SCRIPT_ARGS_MAX];
+  for (size_t i = 0U; i < call.arg_count; ++i) {
+    const MtRuleScriptArg *a = &call.args[i];
+    arg_types[i] = MT_VM2_TYPE_INT;
+    switch (a->kind) {
+    case MT_RULE_ARG_BOOL:
+      arg_vals[i] = a->value;
+      arg_types[i] = MT_VM2_TYPE_BOOL;
+      break;
+    case MT_RULE_ARG_FIXED:
+      arg_vals[i] = a->value;
+      arg_types[i] = MT_VM2_TYPE_FIXED;
+      break;
+    case MT_RULE_ARG_SOURCE_ID:
+      arg_vals[i] = (int64_t)r->source_id;
+      break;
+    case MT_RULE_ARG_TARGET_ID:
+      arg_vals[i] = (int64_t)r->target_id;
+      break;
+    case MT_RULE_ARG_SCORE:
+      arg_vals[i] = s->app.preview_score;
+      break;
+    case MT_RULE_ARG_DX:
+      arg_vals[i] = (int64_t)dx;
+      break;
+    case MT_RULE_ARG_DY:
+      arg_vals[i] = (int64_t)dy;
+      break;
+    case MT_RULE_ARG_VAR:
+      arg_vals[i] = studio_var_get(s, a->var_name);
+      break;
+    default:
+      arg_vals[i] = a->value;
+      break;
+    }
+  }
+  RuleScriptCtx rc = {.s = s, .dx = dx, .dy = dy};
+  const MtVm2Context ctx = {.hosts = hosts,
+                            .host_count = MT_RULES_BRIDGE_HOST_COUNT,
+                            .user_data = &rc};
+  const MtResult res =
+      mt_vm2_call(vm, prog, &ctx, mt_vm2_sandbox_default(),
+                  (MtVm2CallSpec){.name = call.func_name,
+                                  .args = arg_vals,
+                                  .arg_types = arg_types,
+                                  .arg_count = call.arg_count});
+  if (res == MT_SUCCESS && vm->status != MT_VM2_STATUS_FAULTED) {
+    ++s->rule_script_calls;
+    s->rule_script_last_result = vm->result;
+    if (s->rule_trace_enabled) {
+      char msg[96];
+      SDL_snprintf(msg, sizeof(msg), "#%d script:%s=%lld", rule_idx + 1,
+                   call.script_path, (long long)vm->result);
+      push_rule_trace(s, rule_idx + 1, msg);
+    }
+  } else {
+    rule_script_fail(s, rule_idx, call.script_path);
+  }
+  free(vm);
+  free(prog);
+}
+
 void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   if (!s || !s->app.playing || s->studio_rule_count <= 0)
     return;
@@ -1057,7 +1422,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
     StudioRule *r = &s->studio_rules[i];
     if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_FSM_TRIGGER)
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_CALL_SCRIPT)
       continue;
     if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
       MtEditorNode *src =
@@ -1086,6 +1451,18 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           push_rule_trace(s, i + 1, msg);
         }
         --budget;
+      }
+    } else if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_CALL_SCRIPT) {
+      if (dx != 0 || dy != 0) {
+        --budget;
+        studio_exec_rule_script(s, r, i, dx, dy);
+        if (s->rule_trace_enabled && r->breakpoint) {
+          s->rule_break_hit = i + 1;
+          s->live_debugger.paused = true;
+          char bmsg[32];
+          SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
+          push_rule_trace(s, i + 1, bmsg);
+        }
       }
     } else if (r->trigger == SR_TRIG_COLLIDE) {
       MtEditorNode *src =
@@ -1166,6 +1543,8 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
             if (switched)
               return;
           }
+        } else if (r->effect == SR_ACT_CALL_SCRIPT) {
+          studio_exec_rule_script(s, r, i, dx, dy);
         }
         if (s->rule_trace_enabled && r->breakpoint &&
             r->effect != SR_ACT_IF_VAR_SCENE) {
@@ -1248,6 +1627,9 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
               return;
             }
           }
+        } else if (r->effect == SR_ACT_CALL_SCRIPT) {
+          fired_timer = true;
+          studio_exec_rule_script(s, r, i, dx, dy);
         }
         if (fired_timer && s->rule_trace_enabled && r->breakpoint) {
           s->rule_break_hit = i + 1;

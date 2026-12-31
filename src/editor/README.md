@@ -77,8 +77,8 @@ sonra nesne eklemeyi sınar. Kimlik sayacı kullanılan değerleri atlar.
 Sahne dosyası (`mathot-scene-v1`) düğümleri saklar; eski okuyucularla
 uyumluluğu korumak için masaüstü editörü karo/çarpışma (`.tiles`,
 `mathot-tiles-v1`), animasyon (`.anim`, `mathot-anim-v1`), efekt (`.fx`,
-`mathot-fx-v1`) ve kuralları (`.rules`, `mathot-rules-v1`, FNV-1a)
-isteğe bağlı yan dosyalar olarak atomik kaydeder. Yan dosyası olmayan
+`mathot-fx-v1`) ve kuralları (`.rules`, `mathot-rules-v1` /
+`mathot-rules-v2`, FNV-1a) isteğe bağlı yan dosyalar olarak atomik kaydeder. Yan dosyası olmayan
 eski projeler veri kaybetmeden açılır; desteklenmeyen yan dosya sürümü
 reddedilip açık çalışma korunur.
 [Bağımsız oyun dağıtımı](https://github.com/melihbaha/mathot/issues/54) açıktır.
@@ -145,3 +145,24 @@ dikdörtgen olmayan katı şekil, ayrı görüntülerden oluşan karo seti,
 [Studio](../../apps/studio/README.md) son çalışan sürümü gösterir.
 [Çekirdek testi](../../tests/editor_map.c) kaynakları ve hatalı girişleri
 grafik aygıtı olmadan denetler.
+
+## Kural ↔ Script 2.0 köprüsü · D12.2
+
+[`editor_rules.h`](include/mathot/editor_rules.h) ve
+[`rules_bridge.c`](rules_bridge.c) yığın tahsisi, SDL3 veya Vulkan
+bağımlılığı olmadan görsel kurallar (`mathot-rules-v1`/`mathot-rules-v2`) ile
+Mathot Script 2.0 arasında ortak köprü sağlar:
+
+- `MT_RULE_ACT_CALL_SCRIPT` (`effect=8`) `<script_path>#<func>(<args>)`
+  çağrısını doğrular (`mt_rules_validate_script_path`,
+  `mt_rules_parse_script_call`); göreli `.mt2`/`.mtscript` yollarında mutlak
+  yol, `..`, sürücü eki, ters eğik çizgi ve kontrol karakterleri reddedilir.
+- `mt_rules_parse_text` her iki sürümü de doğrular; `mt_rules_format_text`
+  varsayılan olarak `mathot-rules-v1` üretir, `effect=8` varsa veya `force_v2`
+  seçiliyse otomatik olarak `mathot-rules-v2` yazar.
+- `mt_rules_export_script2` görsel kuralları `rules_step` işlevli Script 2.0
+  kaynağına dönüştürür.
+- `mt_rules_bridge_host_specs` 16 standart konak işlev bağlamasını
+  (`MT_RULES_BRIDGE_HOST_COUNT`) döndürür. [Çekirdek testi](../../tests/editor_rules.c)
+  ayrıştırma, biçimlendirme, güvenlik reddi ve dışa aktarmayı grafik olmadan
+  sınar.

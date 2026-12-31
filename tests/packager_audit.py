@@ -48,6 +48,10 @@ def rule_line(payload: str) -> str:
     return f"rule|1|2|1|2|1.000000|0|{payload}\n"
 
 
+def rule_line_effect(effect: int, payload: str) -> str:
+    return f"rule|1|{effect}|1|2|1.000000|0|{payload}\n"
+
+
 def run_expect_fail(cmd: list[str], label: str) -> str:
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
     combined = res.stdout + res.stderr
@@ -391,12 +395,132 @@ def check_packager(root: Path, valid_proj: Path) -> None:
         raise AssertionError(f"Geçici dizin temizlenmedi: {list(dist.iterdir())}")
 
 
+def build_v2_project(proj: Path) -> None:
+    (proj / "assets").mkdir(parents=True, exist_ok=True)
+    (proj / "assets" / "hero.png").write_bytes(b"hero-bytes")
+    (proj / "assets" / "coin.png").write_bytes(b"coin-bytes")
+    (proj / "assets" / "hit.wav").write_bytes(b"wav-bytes")
+    (proj / "assets" / "hit2.wav").write_bytes(b"wav2-bytes")
+    (proj / "scripts").mkdir(parents=True, exist_ok=True)
+    (proj / "scripts" / "main.mt2").write_text(
+        "fn on_hit(dmg: int, crit: bool, score: int) -> int {\n"
+        "  return dmg + score;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    write_checksummed(
+        proj / "project.mtproj",
+        "mathot-project-v1",
+        f"name=TestGame\nengine={VERSION}\nmain_scene=scenes/main.mtscene\n",
+    )
+    write_checksummed(
+        proj / "scenes" / "main.mtscene",
+        "mathot-scene-v1",
+        node_line(1, "Hero", "assets/hero.png") + node_line(2, "Coin", "assets/coin.png"),
+    )
+    write_checksummed(
+        proj / "scenes" / "main.mtscene.rules",
+        "mathot-rules-v2",
+        rule_line_effect(2, "assets/hit.wav")
+        + rule_line_effect(8, "scripts/main.mt2#on_hit(10, true, $score)"),
+    )
+
+
+def check_rules_v2(root: Path) -> None:
+    proj = root / "rules_v2_proj"
+    build_v2_project(proj)
+
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--repair",
+         "--remap", "assets/hit.wav=assets/hit2.wav"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    rules_bytes = (proj / "scenes" / "main.mtscene.rules").read_bytes()
+    if not rules_bytes.startswith(b"mathot-rules-v2\nchecksum="):
+        raise AssertionError("--repair mathot-rules-v2 başlığını korumadı")
+    if b"assets/hit2.wav" not in rules_bytes:
+        raise AssertionError("--repair kural varlık yolunu güncellemedi")
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+
+    tools_dir = root / "v2_tools"
+    tools_dir.mkdir()
+    lin_player = tools_dir / "mathot-player"
+    lin_player.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+    lin_player.chmod(0o755)
+    win_player = tools_dir / "mathot-player.exe"
+    win_player.write_bytes(b"MZ-stub")
+    sdl_dll = tools_dir / "SDL3.dll"
+    sdl_dll.write_bytes(b"SDL3-stub")
+    editor_data = tools_dir / "editor-data"
+    editor_data.mkdir()
+    (editor_data / "font.ttf").write_bytes(b"font-stub")
+    dist = root / "v2_dist"
+    name = "kural-oyun"
+
+    for target, extra in (
+        ("linux", ["--player", str(lin_player)]),
+        ("windows", ["--player", str(win_player), "--sdl-dll", str(sdl_dll)]),
+    ):
+        res = subprocess.run(
+            [sys.executable, str(PACKAGER), "--target", target, "--project", str(proj),
+             *extra, "--editor-data", str(editor_data), "--out", str(dist), "--name", name],
+            capture_output=True, text=True, timeout=20,
+        )
+        if res.returncode != 0 or "PAKET_OK" not in res.stdout:
+            raise AssertionError(
+                f"mathot-rules-v2 {target} paketi başarısız:\n{res.stdout}{res.stderr}"
+            )
+
+    def make_bad(label: str, tag: str, body: str) -> Path:
+        copy = root / f"v2_bad_{label}"
+        shutil.copytree(proj, copy)
+        write_checksummed(copy / "scenes" / "main.mtscene.rules", tag, body)
+        return copy
+
+    bad_cases = [
+        ("missing_script", "mathot-rules-v2",
+         rule_line_effect(8, "scripts/ghost.mt2#on_hit(1, true, 2)"), False),
+        ("traversal_script", "mathot-rules-v2",
+         rule_line_effect(8, "../evil.mt2#f()"), True),
+        ("malformed_call", "mathot-rules-v2",
+         rule_line_effect(8, "scripts/main.mt2#bad("), True),
+        ("v1_effect8", "mathot-rules-v1",
+         rule_line_effect(8, "scripts/main.mt2#on_hit(10, true, $score)"), True),
+    ]
+    for label, tag, body, audit_rejects in bad_cases:
+        copy = make_bad(label, tag, body)
+        before = snapshot(copy)
+        if audit_rejects:
+            run_expect_fail([sys.executable, str(AUDITOR), str(copy), "--repair"],
+                            f"audit v2 {label}")
+            if snapshot(copy) != before:
+                raise AssertionError(
+                    f"Bozuk v2 kuralı denetimde dosya değiştirdi: {label}")
+        run_expect_fail(
+            [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(copy),
+             "--player", str(lin_player), "--editor-data", str(editor_data),
+             "--out", str(dist), "--name", name],
+            f"package v2 {label}",
+        )
+        if snapshot(copy) != before:
+            raise AssertionError(f"Bozuk v2 kuralı paketlemede dosya değiştirdi: {label}")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="mathot_pkg_audit_") as tmp:
         root = Path(tmp)
         valid_proj = check_auditor(root)
         check_packager(root, valid_proj)
-    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1")
+        check_rules_v2(root)
+    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1 rules_v2=1")
 
 
 if __name__ == "__main__":

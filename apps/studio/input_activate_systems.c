@@ -159,6 +159,64 @@ bool editor_activate_systems(Studio *s, Hit h) {
   case RULE_ADD_FSM:
     editor_add_contact_rule(s, SR_ACT_FSM_TRIGGER);
     break;
+  case RULE_ADD_SCRIPT:
+    editor_add_contact_rule(s, SR_ACT_CALL_SCRIPT);
+    break;
+  case RULE_TO_SCRIPT: {
+    MtRuleEntry entries[STUDIO_RULES_MAX];
+    for (int k = 0; k < s->studio_rule_count; ++k) {
+      const StudioRule *r = &s->studio_rules[k];
+      entries[k].trigger = r->trigger;
+      entries[k].effect = r->effect;
+      entries[k].source_id = r->source_id;
+      entries[k].target_id = r->target_id;
+      entries[k].speed = r->speed;
+      entries[k].interval_ms = r->interval_ms;
+      SDL_strlcpy(entries[k].payload, r->payload, sizeof entries[k].payload);
+    }
+    char *code = (char *)calloc(32768U, 1U);
+    if (!code) {
+      studio_status(s, "[!] Failed to convert visual rules to Script 2.0.");
+      break;
+    }
+    size_t code_len = 0U;
+    const MtResult res = mt_rules_export_script2(
+        entries, (size_t)s->studio_rule_count, &s->app.scene,
+        (MtRuleTextOut){.buf = code, .cap = 32768U, .out_len = &code_len});
+    if (res != MT_SUCCESS) {
+      free(code);
+      studio_status(s, "[!] Failed to convert visual rules to Script 2.0.");
+      break;
+    }
+    studio_script_open(s);
+    if (!s->edit) {
+      free(code);
+      studio_status(s, "[!] Failed to convert visual rules to Script 2.0.");
+      break;
+    }
+    (void)mt_script_doc_set_text(&s->edit->script_doc, code, code_len);
+    if (s->has_project && s->project_dir[0])
+      SDL_snprintf(s->edit->script_doc.path, sizeof s->edit->script_doc.path,
+                   "%s/scripts/rules_generated.mt2", s->project_dir);
+    else
+      SDL_strlcpy(s->edit->script_doc.path, "scripts/rules_generated.mt2",
+                  sizeof s->edit->script_doc.path);
+    s->edit->script_sess.compiled_rev = UINT64_MAX;
+    MtVm2HostBinding hosts[MT_RULES_BRIDGE_HOST_COUNT];
+    (void)mt_rules_bridge_host_specs(hosts, MT_RULES_BRIDGE_HOST_COUNT);
+    const MtVm2Context ctx = {.hosts = hosts,
+                              .host_count = MT_RULES_BRIDGE_HOST_COUNT,
+                              .user_data = NULL};
+    (void)mt_script_session_compile_if_dirty(&s->edit->script_sess,
+                                             &s->edit->script_doc, &ctx, NULL);
+    free(code);
+    char msg[96];
+    SDL_snprintf(msg, sizeof(msg),
+                 "Converted %d visual rules to Mathot Script 2.0.",
+                 s->studio_rule_count);
+    studio_status(s, msg);
+    break;
+  }
   case RULE_BREAKPOINT:
     if (i >= 0 && i < s->studio_rule_count) {
       s->studio_rules[i].breakpoint = !s->studio_rules[i].breakpoint;

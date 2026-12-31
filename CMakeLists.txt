@@ -38,7 +38,7 @@ add_library(mathot_editor_core STATIC
   src/editor/runtime.c src/editor/logic.c src/editor/app.c
   src/editor/script_editor.c src/editor/palette.c
   src/editor/map_io.c src/editor/map_parse.c src/editor/map_scene.c src/editor/map_codec.c
-  src/editor/map_ldtk.c src/editor/map_tiled.c)
+  src/editor/map_ldtk.c src/editor/map_tiled.c src/editor/rules_bridge.c)
 include(cmake/Starters.cmake)
 mathot_embed_starters(mathot_editor_core)
 target_compile_features(mathot_editor_core PRIVATE c_std_23)
@@ -116,6 +116,7 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_editor_test(editor_script)
     mathot_editor_test(editor_palette)
     mathot_editor_test(editor_map)
+    mathot_editor_test(editor_rules)
     mathot_test(ui menu)
     mathot_test(ui ui_layout)
     mathot_test(ui ui_focus)
@@ -471,6 +472,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.scene_apply COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_scene_apply.py")
       set_tests_properties(tools.scene_apply PROPERTIES TIMEOUT 45)
+      add_test(NAME tools.lsp_rules COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_lsp.py")
+      set_tests_properties(tools.lsp_rules PROPERTIES TIMEOUT 45)
       add_test(NAME tools.wasm_package COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm_package.py")
       set_tests_properties(tools.wasm_package PROPERTIES TIMEOUT 20)

@@ -16,6 +16,8 @@ Include: `#include <mathot/mathot.h>`. Build with `-std=c23 -Wall -Wextra -Wpeda
 - `python3 tools/mathot_cli.py atlas [--check] [args...]`
 - `python3 tools/mathot_cli.py colab [debug|release|asan|ubsan]`
 - `python3 tools/mathot_cli.py task <query> [args...]`
+- `python3 tools/mathot_cli.py lsp [--root <dir> | --check <path> [--json] | --print-editor-config <vscode|neovim|zed|helix>]`
+- `python3 tools/mathot_cli.py rules to-script <scene.mtscene.rules> [--scene <scene.mtscene>] [--out <file.mt2>]`
 
 ## Scene patches
 
@@ -376,7 +378,7 @@ Types: MtScene, MtSceneScope, MtScenes
 - `MtResult mt_scene_acquire(MtSceneScope *scope, const char *path, MtAssetKind kind, MtAsset *out)` - Sahne için varlık edinir. Sahibi yöneticidir.
 
 ### mathot/script_vm.h
-Types: MtFileStamp, MtScript2Error, MtScriptBytecode, MtVm2ArrayDesc, MtVm2CallFrame, MtVm2Context, MtVm2DebugSpec, MtVm2DebugStop, MtVm2Event, MtVm2Fault, MtVm2FuncInfo, MtVm2HostBinding, MtVm2InstrAbc, MtVm2InstrAbx, MtVm2LocalInfo, MtVm2Op, MtVm2Program, MtVm2Sandbox, MtVm2StackFrame, MtVm2State, MtVm2Status, MtVm2StepMode, MtVm2TickInput, MtVm2Type, MtVm2VarInfo, MtVm2VarWatch, MtVmContext, MtVmHostBinding, MtVmInstr, MtVmOp, MtVmProgram, MtVmResult
+Types: MtFileStamp, MtScript2Error, MtScriptBytecode, MtVm2ArrayDesc, MtVm2CallFrame, MtVm2CallSpec, MtVm2Context, MtVm2DebugSpec, MtVm2DebugStop, MtVm2Event, MtVm2Fault, MtVm2FuncInfo, MtVm2HostBinding, MtVm2InstrAbc, MtVm2InstrAbx, MtVm2LocalInfo, MtVm2Op, MtVm2Program, MtVm2Sandbox, MtVm2StackFrame, MtVm2State, MtVm2Status, MtVm2StepMode, MtVm2TickInput, MtVm2Type, MtVm2VarInfo, MtVm2VarWatch, MtVmContext, MtVmHostBinding, MtVmInstr, MtVmOp, MtVmProgram, MtVmResult
 - `MtResult mt_vm_run(MtVmProgram program, MtVmResult *out)` - Sandboxed C23 bytecode VM, Mathot Script compiler, host C bindings, and content-based hot reload.
 - `MtResult mt_vm_run_ctx(MtVmProgram program, const MtVmContext *ctx, MtVmResult *out)` - Run bytecode program with optional host callbacks and initial vars.
 - `MtResult mt_script_compile(const char *source, const MtVmHostBinding *hosts, size_t host_count, MtScriptBytecode *out)` - Compile Mathot Script source text into VM bytecode.
@@ -400,6 +402,8 @@ Types: MtFileStamp, MtScript2Error, MtScriptBytecode, MtVm2ArrayDesc, MtVm2CallF
 - `MtResult mt_vm2_snapshot_load(MtVm2State *vm, const MtVm2Program *program, const uint8_t *buf, size_t buf_size)` - Atomically verifies and restores a VM 2.0 snapshot bound to program. Leaves vm untouched when verification fails.
 - `MtResult mt_script2_compile(const char *source, const MtVm2HostBinding *hosts, size_t host_count, MtVm2Program *out, MtScript2Error *out_err)` - Compiles typed Mathot Script 2.0 source into finalized VM 2.0 bytecode. Zeroes out on any error and records line/column in out_err.
 - `int mt_script2_find_var(const MtVm2Program *program, const char *name)` - Looks up a top-level variable index by name in a VM 2.0 program.
+- `int mt_script2_find_func(const MtVm2Program *program, const char *name)` - Looks up a compiled Script 2.0 function index by name.
+- `MtResult mt_vm2_call(MtVm2State *vm, const MtVm2Program *program, const MtVm2Context *ctx, MtVm2Sandbox sandbox, MtVm2CallSpec call)` - Invokes one compiled Script 2.0 function by name with typed arguments. Validates the program, context, sandbox, and call specification, checks the argument count and optional argument types against the compiled signature, installs a synthetic root call frame, and executes the function body in a single slice. The resulting state is left in vm so callers can inspect vm->status, vm->result, and vm->fault.
 - `MtResult mt_script2_eval(const char *source, const MtVm2Context *ctx, MtVm2Sandbox sandbox, MtVm2State *out_state, MtScript2Error *out_err)` - Compiles, initializes, and runs a Mathot Script 2.0 program once.
 - `uint32_t mt_vm2_pc_line(const MtVm2Program *program, uint32_t pc)` - Returns the 1-based source line associated with a bytecode PC.
 - `MtResult mt_vm2_debug_step(MtVm2State *vm, const MtVm2Program *program, const MtVm2Context *ctx, MtVm2DebugSpec spec, MtVm2DebugStop *out_stop)` - Advances VM 2.0 execution under debugger breakpoints and step mode.

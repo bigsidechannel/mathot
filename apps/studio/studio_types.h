@@ -448,7 +448,9 @@ typedef enum {
   /** @brief Değişken koşulu tutarsa sahne değiştirir (var>=val:scene). */
   SR_ACT_IF_VAR_SCENE = 6,
   /** @brief FSM üzerinde olay tetikler. */
-  SR_ACT_FSM_TRIGGER = 7
+  SR_ACT_FSM_TRIGGER = 7,
+  /** @brief Kural yükünde belirtilen Script 2.0 fonksiyonunu çağırır. */
+  SR_ACT_CALL_SCRIPT = 8
 } StudioEffect;
 
 /** @brief En fazla çalışma anı kural değişkeni sayısı. */
@@ -574,6 +576,10 @@ typedef enum {
   RULE_ADD_VAR,
   RULE_ADD_IF_SCENE,
   RULE_ADD_FSM,
+  /** @brief Temas kuralı olarak Script 2.0 çağrısı ekler. */
+  RULE_ADD_SCRIPT,
+  /** @brief Görsel kuralları Mathot Script 2.0 kaynağına dönüştürür. */
+  RULE_TO_SCRIPT,
   RULE_BREAKPOINT,
   RULE_CLEAR,
   EXPORT_GAME,

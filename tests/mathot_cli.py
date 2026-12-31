@@ -38,6 +38,19 @@ def main() -> int:
     bad_suite = run_cli("studio", "nonexistent-suite")
     assert bad_suite.returncode == 2
 
+    lsp_help = run_cli("lsp", "--help")
+    assert lsp_help.returncode == 0, lsp_help.stderr
+    assert "--print-editor-config" in lsp_help.stdout and "--check" in lsp_help.stdout
+
+    for editor in ("vscode", "neovim", "zed", "helix"):
+        cfg = run_cli("lsp", "--print-editor-config", editor)
+        assert cfg.returncode == 0, cfg.stderr
+        assert "mathot_cli.py" in cfg.stdout and "lsp" in cfg.stdout, cfg.stdout
+
+    rules_help = run_cli("rules", "--help")
+    assert rules_help.returncode == 0, rules_help.stderr
+    assert "to-script" in rules_help.stdout
+
     docs_ok = run_cli("check", "docs")
     assert docs_ok.returncode == 0, docs_ok.stdout + docs_ok.stderr
 

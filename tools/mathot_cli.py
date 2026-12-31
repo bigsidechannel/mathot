@@ -12,6 +12,8 @@ Usage:
   python3 tools/mathot_cli.py atlas [--check] [args...]
   python3 tools/mathot_cli.py colab [debug|release|asan|ubsan]
   python3 tools/mathot_cli.py task <query> [args...]
+  python3 tools/mathot_cli.py lsp [--root <dir> | --check <path> [--json] | --print-editor-config <vscode|neovim|zed|helix>]
+  python3 tools/mathot_cli.py rules to-script <scene.mtscene.rules> [--scene <scene.mtscene>] [--out <file.mt2>]
 """
 
 from __future__ import annotations
@@ -321,6 +323,10 @@ def main(argv: list[str] | None = None) -> int:
         return subprocess.run(["bash", str(SCRIPTS / "colab.sh"), *rest]).returncode
     if group == "task":
         return subprocess.run([sys.executable, str(SCRIPTS / "gorev.py"), *rest]).returncode
+    if group == "lsp":
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "mathot_lsp.py"), *rest]).returncode
+    if group == "rules":
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "rules_bridge.py"), *rest]).returncode
     sys.stderr.write(f"Unknown command group: {group}. Run --help for usage.\n")
     return 2
 

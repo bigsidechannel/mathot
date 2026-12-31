@@ -1,6 +1,7 @@
 #include "editor_internal.h"
 #include "outliner.h"
 #include "foundation_cleanup.h"
+#include <mathot/editor_rules.h>
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
@@ -901,6 +902,214 @@ static bool write_text_tmp_d62(const char *path, const char *text) {
   return fclose(fp) == 0 && ok;
 }
 
+static bool setup_rules_d122_studio(Studio *s) {
+  if (!studio_edit_init(s))
+    return false;
+  s->app.scene.nodes = calloc(2, sizeof *s->app.scene.nodes);
+  s->app.preview.runtime.nodes =
+      calloc(2, sizeof *s->app.preview.runtime.nodes);
+  if (!s->app.scene.nodes || !s->app.preview.runtime.nodes)
+    return false;
+  s->app.scene.count = s->app.scene.capacity = 2;
+  s->app.preview.runtime.count = s->app.preview.runtime.capacity = 2;
+  const MtVec2 pos[2] = {{0.0f, 0.0f}, {0.5f, 0.0f}};
+  for (int i = 0; i < 2; ++i) {
+    s->app.scene.nodes[i].id = (uint64_t)(i + 1);
+    s->app.scene.nodes[i].transform.translation = pos[i];
+    s->app.scene.nodes[i].transform.scale = (MtVec2){1.0f, 1.0f};
+    s->app.scene.nodes[i].visible = true;
+    s->app.preview.runtime.nodes[i] = s->app.scene.nodes[i];
+  }
+  s->app.playing = true;
+  return true;
+}
+
+static void free_rules_d122_studio(Studio *s) {
+  mt_editor_scene_free(&s->app.preview.runtime);
+  mt_editor_scene_free(&s->app.scene);
+  studio_fsm_free(&s->fsm_bank);
+  s->app.playing = false;
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+}
+
+static bool write_rules_header_d122(const char *path, const char *magic) {
+  char head[64] = {0};
+  FILE *fp = fopen(path, "rb");
+  if (!fp)
+    return false;
+  const size_t n = fread(head, 1, sizeof head - 1, fp);
+  (void)fclose(fp);
+  const size_t want = SDL_strlen(magic);
+  return n >= want && SDL_strncmp(head, magic, want) == 0;
+}
+
+static bool write_rules_doc_d122(const char *path, const char *version,
+                                 const char *body) {
+  char text[512];
+  const int n = SDL_snprintf(
+      text, sizeof text, "mathot-rules-%s\nchecksum=%016llx\n%s", version,
+      (unsigned long long)mt_rules_checksum(body, SDL_strlen(body)), body);
+  if (n < 0 || (size_t)n >= sizeof text)
+    return false;
+  return write_text_tmp_d62(path, text);
+}
+
+static bool check_rules_v2_script_bridge_d122(void) {
+  const char *sc = "mathot_d122_tmp.mtscene";
+  const char *rf = "mathot_d122_tmp.mtscene.rules";
+  const char *mt2 = "mathot_d122_tmp.mt2";
+  const char *v1sc = "mathot_d122_v1_tmp.mtscene";
+  const char *v1rf = "mathot_d122_v1_tmp.mtscene.rules";
+  const char *badsc = "mathot_d122_bad_tmp.mtscene";
+  const char *badrf = "mathot_d122_bad_tmp.mtscene.rules";
+  remove(rf);
+  remove(mt2);
+  remove(v1rf);
+  remove(badrf);
+
+  bool ok = write_text_tmp_d62(
+      mt2, "fn on_hit(bonus: int, mult_two: bool, cur_score: int) -> int {\n"
+           "  let add: int = bonus;\n"
+           "  if (mult_two) {\n"
+           "    add = add * 2;\n"
+           "  }\n"
+           "  rule_add_score(add);\n"
+           "  return cur_score + add;\n"
+           "}\n");
+
+  Studio *s = calloc(1, sizeof *s);
+  if (!s) {
+    remove(mt2);
+    return false;
+  }
+  ok = ok && setup_rules_d122_studio(s);
+
+  s->studio_rule_count = 1;
+  s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                    .effect = SR_ACT_CALL_SCRIPT,
+                                    .source_id = 1,
+                                    .target_id = 2};
+  SDL_strlcpy(s->studio_rules[0].payload,
+              "mathot_d122_tmp.mt2#on_hit(15, true, $score)",
+              sizeof s->studio_rules[0].payload);
+  ok = ok && studio_rules_save(s->studio_rules, s->studio_rule_count, sc);
+  ok = ok && write_rules_header_d122(rf, "mathot-rules-v2\nchecksum=");
+
+  StudioRule loaded[STUDIO_RULES_MAX] = {0};
+  int lc = 0;
+  ok = ok && studio_rules_load(loaded, STUDIO_RULES_MAX, sc, &lc) == 1 &&
+       lc == 1 && loaded[0].effect == SR_ACT_CALL_SCRIPT &&
+       SDL_strcmp(loaded[0].payload,
+                  "mathot_d122_tmp.mt2#on_hit(15, true, $score)") == 0;
+
+  s->app.preview_score = 5;
+  studio_step_rules(s, STUDIO_TICK_NS, 0, 0);
+  ok = ok && s->rule_script_calls == 1U && s->rule_script_errors == 0U &&
+       s->app.preview_score == 35 && s->rule_script_last_result == 35;
+
+  MtRuleEntry mix[10] = {0};
+  mix[0] = (MtRuleEntry){.trigger = MT_RULE_TRIG_INPUT,
+                         .effect = MT_RULE_ACT_MOVE,
+                         .source_id = 1,
+                         .speed = 3.0f};
+  mix[1] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                         .effect = MT_RULE_ACT_ADD_SCORE,
+                         .source_id = 1,
+                         .target_id = 2};
+  mix[2] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                         .effect = MT_RULE_ACT_COLLECT,
+                         .source_id = 1,
+                         .target_id = 2};
+  mix[3] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                         .effect = MT_RULE_ACT_PLAY_AUDIO,
+                         .source_id = 1,
+                         .target_id = 2};
+  SDL_strlcpy(mix[3].payload, "assets/tone2.wav", sizeof mix[3].payload);
+  mix[4] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                         .effect = MT_RULE_ACT_SET_VAR,
+                         .source_id = 1,
+                         .target_id = 2};
+  SDL_strlcpy(mix[4].payload, "keys+=1", sizeof mix[4].payload);
+  mix[5] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                         .effect = MT_RULE_ACT_IF_VAR_SCENE,
+                         .source_id = 1,
+                         .target_id = 2};
+  SDL_strlcpy(mix[5].payload, "keys>=1:restart", sizeof mix[5].payload);
+  mix[6] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                         .effect = MT_RULE_ACT_FSM_TRIGGER,
+                         .source_id = 1,
+                         .target_id = 2};
+  SDL_strlcpy(mix[6].payload, "GotKey", sizeof mix[6].payload);
+  mix[7] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                         .effect = MT_RULE_ACT_CALL_SCRIPT,
+                         .source_id = 1,
+                         .target_id = 2};
+  SDL_strlcpy(mix[7].payload, "mathot_d122_tmp.mt2#on_hit(15, true, $score)",
+              sizeof mix[7].payload);
+  mix[8] = (MtRuleEntry){.trigger = MT_RULE_TRIG_TIMER,
+                         .effect = MT_RULE_ACT_SWITCH_SCENE,
+                         .interval_ms = 500U};
+  SDL_strlcpy(mix[8].payload, "restart", sizeof mix[8].payload);
+  mix[9] = (MtRuleEntry){.trigger = MT_RULE_TRIG_TIMER,
+                         .effect = MT_RULE_ACT_ADD_SCORE,
+                         .interval_ms = 250U};
+
+  char *code = calloc(32768U, 1U);
+  MtVm2Program *prog = calloc(1U, sizeof *prog);
+  ok = ok && code && prog;
+  if (ok) {
+    size_t code_len = 0U;
+    ok = mt_rules_export_script2(mix, 10U, &s->app.scene,
+                                 (MtRuleTextOut){.buf = code,
+                                                 .cap = 32768U,
+                                                 .out_len = &code_len}) ==
+             MT_SUCCESS &&
+         code_len > 0U;
+  }
+  if (ok) {
+    MtVm2HostBinding hosts[MT_RULES_BRIDGE_HOST_COUNT];
+    const size_t hn =
+        mt_rules_bridge_host_specs(hosts, MT_RULES_BRIDGE_HOST_COUNT);
+    MtScript2Error err = {0};
+    ok = hn == (size_t)MT_RULES_BRIDGE_HOST_COUNT &&
+         mt_script2_compile(code, hosts, hn, prog, &err) == MT_SUCCESS;
+  }
+  free(code);
+  free(prog);
+
+  StudioRule v1[1] = {{.trigger = SR_TRIG_COLLIDE,
+                       .effect = SR_ACT_ADD_SCORE,
+                       .source_id = 1,
+                       .target_id = 2}};
+  ok = ok && studio_rules_save(v1, 1, v1sc);
+  ok = ok && write_rules_header_d122(v1rf, "mathot-rules-v1\nchecksum=");
+  remove(v1rf);
+
+  StudioRule junk[STUDIO_RULES_MAX];
+  int jc = 0;
+  ok = ok &&
+       write_rules_doc_d122(badrf, "v1", "rule|1|8|1|2|0.0000|0|a.mt2#f()\n");
+  ok = ok && studio_rules_load(junk, STUDIO_RULES_MAX, badsc, &jc) == -1;
+  remove(badrf);
+  ok = ok && write_rules_doc_d122(badrf, "v2",
+                                  "rule|1|8|1|2|0.0000|0|../evil.mt2#f()\n");
+  ok = ok && studio_rules_load(junk, STUDIO_RULES_MAX, badsc, &jc) == -1;
+  remove(badrf);
+
+  free_rules_d122_studio(s);
+  remove(rf);
+  remove(mt2);
+  if (ok)
+    puts("STUDIO_RULES_V2_D122_OK calls=1 score=35 exported_compiled=1");
+  return ok;
+}
+
 static bool check_legacy_compat_matrix_d62(void) {
   const char *sc = "mathot_d62_compat_tmp.mtscene";
   const char *f_phys = "mathot_d62_compat_tmp.mtscene.physics";
@@ -1173,8 +1382,8 @@ static bool check_legacy_compat_matrix_d62(void) {
 
 bool studio_foundation_test_pipeline(void) {
   return check_ui_i18n_remap_d33() && check_rules_vars_fsm_breakpoints_d41() &&
-         check_script_vm_ai_d42() && check_asset_deps_repair_d51() &&
-         check_profiler_logjump_replay_d52() &&
+         check_rules_v2_script_bridge_d122() && check_script_vm_ai_d42() &&
+         check_asset_deps_repair_d51() && check_profiler_logjump_replay_d52() &&
          check_large_scene_scalability_d53() &&
          check_legacy_compat_matrix_d62();
 }

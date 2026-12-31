@@ -351,23 +351,27 @@ bool studio_fx_save(const SceneEffects *fx, const char *scene_path) {
 static bool write_rules_fp(const StudioRule *rules, int count, FILE *fp) {
   if (!rules || count < 0 || count > STUDIO_RULES_MAX)
     return false;
-  char body[8192];
-  size_t pos = 0;
-  body[0] = '\0';
+  MtRuleEntry entries[STUDIO_RULES_MAX];
   for (int i = 0; i < count; ++i) {
     const StudioRule *r = &rules[i];
-    int n = SDL_snprintf(body + pos, sizeof(body) - pos,
-                         "rule|%d|%d|%llu|%llu|%.4f|%u|%s\n", r->trigger,
-                         r->effect, (unsigned long long)r->source_id,
-                         (unsigned long long)r->target_id, (double)r->speed,
-                         r->interval_ms, r->payload);
-    if (n < 0 || pos + (size_t)n >= sizeof(body))
-      return false;
-    pos += (size_t)n;
+    MtRuleEntry *e = &entries[i];
+    e->trigger = r->trigger;
+    e->effect = r->effect;
+    e->source_id = r->source_id;
+    e->target_id = r->target_id;
+    e->speed = r->speed;
+    e->interval_ms = r->interval_ms;
+    SDL_strlcpy(e->payload, r->payload, sizeof e->payload);
   }
-  const uint64_t sum = studio_rules_checksum(body, pos);
-  return fprintf(fp, "mathot-rules-v1\nchecksum=%016llx\n%s",
-                 (unsigned long long)sum, body) >= 0;
+  char buf[16384];
+  size_t len = 0;
+  if (mt_rules_format_text(
+          entries, (size_t)count,
+          (MtRuleFormatOpts){.force_v2 = false, .out_version = NULL},
+          (MtRuleTextOut){.buf = buf, .cap = sizeof buf, .out_len = &len}) !=
+      MT_SUCCESS)
+    return false;
+  return fwrite(buf, 1, len, fp) == len;
 }
 
 bool studio_rules_save(const StudioRule *rules, int count,

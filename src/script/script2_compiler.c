@@ -2033,6 +2033,9 @@ static void parse_fn_decl(Comp2 *c) {
         .param_count = (uint8_t)fd->param_count,
     };
     copy_str32(fi.name, fd->name);
+    for (size_t k = 0U; k < fd->param_count && k < 8U; ++k)
+      fi.param_types[k] = fd->param_types[k];
+    fi.return_type = fd->return_type;
     c->prog->funcs[fn_idx] = fi;
     c->prog->func_count = c->func_count;
   }

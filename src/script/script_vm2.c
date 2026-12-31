@@ -872,6 +872,13 @@ static MtResult vm2_exec_one(MtVm2State *vm, ExecEnv env) {
                        MT_ERROR_INVALID_ARGUMENT);
     const int64_t ret_val = vm->regs[ra];
     const MtVm2CallFrame fr = vm->call_frames[--vm->call_depth];
+    if (vm->call_depth == 0U && (size_t)fr.return_pc == program->length) {
+      vm->reg_base = 0U;
+      vm->pc = (uint32_t)fr.return_pc;
+      vm->result = ret_val;
+      vm->status = MT_VM2_STATUS_FINISHED;
+      return MT_SUCCESS;
+    }
     vm->reg_base = fr.prev_base;
     vm->pc = (uint32_t)fr.return_pc;
     vm->regs[fr.ret_reg] = ret_val;
@@ -1051,6 +1058,54 @@ static MtResult vm2_exec_slice(MtVm2State *vm, ExecEnv env) {
   vm->result = 0;
   vm->status = MT_VM2_STATUS_FINISHED;
   return MT_SUCCESS;
+}
+
+int mt_script2_find_func(const MtVm2Program *program, const char *name) {
+  if (!program || !name || name[0] == '\0')
+    return -1;
+  for (size_t i = 0U; i < program->func_count && i < MT_VM2_FUNCS_MAX; ++i) {
+    if (strcmp(program->funcs[i].name, name) == 0)
+      return (int)i;
+  }
+  return -1;
+}
+
+MtResult mt_vm2_call(MtVm2State *vm, const MtVm2Program *program,
+                     const MtVm2Context *ctx, MtVm2Sandbox sandbox,
+                     MtVm2CallSpec call) {
+  if (!vm || !vm2_program_struct_valid(program) ||
+      program->program_hash == 0ULL || !vm2_ctx_valid(ctx) ||
+      !vm2_sandbox_valid(sandbox) || !call.name || call.name[0] == '\0' ||
+      call.arg_count > 8U || (call.arg_count > 0U && !call.args))
+    return MT_ERROR_INVALID_ARGUMENT;
+  const int fn_idx = mt_script2_find_func(program, call.name);
+  if (fn_idx < 0)
+    return MT_ERROR_INVALID_ARGUMENT;
+  const MtVm2FuncInfo *fi = &program->funcs[fn_idx];
+  if (call.arg_count != (size_t)fi->param_count)
+    return MT_ERROR_INVALID_ARGUMENT;
+  for (size_t i = 0U; i < call.arg_count; ++i) {
+    if (call.arg_types && call.arg_types[i] != fi->param_types[i])
+      return MT_ERROR_INVALID_ARGUMENT;
+    if (fi->param_types[i] == MT_VM2_TYPE_BOOL && call.args[i] != 0 &&
+        call.args[i] != 1)
+      return MT_ERROR_INVALID_ARGUMENT;
+  }
+  if (sandbox.max_call_depth < 1U || (size_t)fi->entry_pc >= program->length)
+    return MT_ERROR_INVALID_ARGUMENT;
+  const MtResult ir = mt_vm2_init(vm, program, sandbox);
+  if (ir != MT_SUCCESS)
+    return ir;
+  for (size_t i = 0U; i < call.arg_count; ++i)
+    vm->regs[i] = call.args[i];
+  vm->call_frames[0] = (MtVm2CallFrame){
+      .return_pc = (uint16_t)program->length, .prev_base = 0U, .ret_reg = 0U};
+  vm->call_depth = 1U;
+  vm->reg_base = 0U;
+  vm->pc = (uint32_t)fi->entry_pc;
+  size_t steps = 0U;
+  return vm2_exec_slice(
+      vm, (ExecEnv){.program = program, .ctx = ctx, .steps_in_slice = &steps});
 }
 
 MtResult mt_vm2_resume(MtVm2State *vm, const MtVm2Program *program,
@@ -1602,6 +1657,8 @@ size_t mt_vm2_debug_stack(const MtVm2State *vm, const MtVm2Program *program,
 
   for (size_t i = vm->call_depth; i > 0U && count < max_frames; --i) {
     const MtVm2CallFrame cf = vm->call_frames[i - 1U];
+    if ((size_t)cf.return_pc == program->length)
+      continue;
     const uint32_t call_pc =
         cf.return_pc > 0U ? (uint32_t)cf.return_pc - 1U : 0U;
     MtVm2StackFrame fr = {

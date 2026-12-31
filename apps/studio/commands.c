@@ -28,7 +28,7 @@ static void diagnose_rules(Studio *s) {
     const StudioRule *r = &s->studio_rules[i];
     char msg[128];
     if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_FSM_TRIGGER) {
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_CALL_SCRIPT) {
       SDL_snprintf(msg, sizeof(msg), "Rule #%d · Invalid rule type", i + 1);
       editor_cmd_push_diag(s, r->source_id, msg);
       continue;
@@ -57,6 +57,26 @@ static void diagnose_rules(Studio *s) {
       SDL_snprintf(msg, sizeof(msg),
                    "Rule #%d · Zero-duration infinite loop rejected", i + 1);
       editor_cmd_push_diag(s, r->source_id, msg);
+    }
+    if (r->effect == SR_ACT_CALL_SCRIPT) {
+      MtRuleScriptCall call = {0};
+      if (mt_rules_parse_script_call(r->payload, &call) != MT_SUCCESS) {
+        SDL_snprintf(msg, sizeof(msg), "Rule #%d · Invalid script call: %s",
+                     i + 1, r->payload);
+        editor_cmd_push_diag(s, r->source_id, msg);
+      } else {
+        char full[1200];
+        if (s->has_project && s->project_dir[0])
+          SDL_snprintf(full, sizeof full, "%s/%s", s->project_dir,
+                       call.script_path);
+        else
+          SDL_strlcpy(full, call.script_path, sizeof full);
+        if (!SDL_GetPathInfo(full, NULL)) {
+          SDL_snprintf(msg, sizeof(msg), "Rule #%d · Missing script file: %s",
+                       i + 1, call.script_path);
+          editor_cmd_push_diag(s, r->source_id, msg);
+        }
+      }
     }
   }
 }
@@ -694,6 +714,9 @@ void editor_add_contact_rule(Studio *s, StudioEffect effect) {
     SDL_strlcpy(rule.payload, "keys>=1:restart", sizeof(rule.payload));
   } else if (effect == SR_ACT_FSM_TRIGGER) {
     SDL_strlcpy(rule.payload, "Move", sizeof(rule.payload));
+  } else if (effect == SR_ACT_CALL_SCRIPT) {
+    SDL_strlcpy(rule.payload, "scripts/main.mt2#on_rule(10)",
+                sizeof(rule.payload));
   }
   s->studio_rules[s->studio_rule_count++] = rule;
   s->offset = s->studio_rule_count;
@@ -705,6 +728,7 @@ void editor_add_contact_rule(Studio *s, StudioEffect effect) {
                : effect == SR_ACT_SET_VAR      ? "set var keys+=1"
                : effect == SR_ACT_IF_VAR_SCENE ? "if keys>=1 restart"
                : effect == SR_ACT_FSM_TRIGGER  ? "FSM trigger Move"
+               : effect == SR_ACT_CALL_SCRIPT  ? "call script"
                                                : "play audio");
   studio_status(s, msg);
 }

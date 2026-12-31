@@ -26,6 +26,8 @@ static bool is_rule_hit_action(Action a) {
   case RULE_DELETE:
   case RULE_MOVE_UP:
   case RULE_MOVE_DOWN:
+  case RULE_ADD_SCRIPT:
+  case RULE_TO_SCRIPT:
     return true;
   default:
     return false;

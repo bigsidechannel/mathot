@@ -31,7 +31,7 @@ static MtRect flow_next(FlowRow *f, float bw) {
 }
 
 static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
-                         bool header_has_utils) {
+                         bool header_has_utils, bool script_in_header) {
   const StudioTheme *th = studio_theme_current();
   FlowRow flow = {.left = rx + 6.0f,
                   .right = rx + rw - 6.0f,
@@ -56,6 +56,9 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
                    false);
   studio_ui_button(s, flow_next(&flow, 49.0f), RULE_ADD_FSM, 0, -1, "+ FSM",
                    false);
+  if (!script_in_header)
+    studio_ui_button(s, flow_next(&flow, 62.0f), RULE_ADD_SCRIPT, 0, -1,
+                     "+ Script", false);
   if (!header_has_utils) {
     studio_ui_button(s, flow_next(&flow, 44.0f), RULE_CLEAR, 0, -1, "Clear",
                      false);
@@ -64,6 +67,8 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
                        false);
     studio_ui_button(s, flow_next(&flow, 46.0f), RULE_TRACE_TOGGLE, 0, -1,
                      "Trace", s->rule_trace_enabled);
+    studio_ui_button(s, flow_next(&flow, 66.0f), RULE_TO_SCRIPT, 0, -1,
+                     "-> Script", false);
   }
 
   const float list_top = flow.y + flow.row_h + 6.0f;
@@ -85,16 +90,16 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
                      BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false);
   }
   static const char *const kTrigs[3] = {"Input", "Collide", "Timer"};
-  static const char *const kActs[8] = {"Move",      "Audio",   "Scene",
+  static const char *const kActs[9] = {"Move",      "Audio",   "Scene",
                                        "+10 Score", "Collect", "Set Var",
-                                       "If Scene",  "FSM"};
+                                       "If Scene",  "FSM",     "Script"};
   for (int j = 0; j < visible && j + s->offset < count; ++j) {
     const int i = j + s->offset;
     const StudioRule *r = &s->studio_rules[i];
     const char *trigger = r->trigger >= 0 && r->trigger <= SR_TRIG_TIMER
                               ? kTrigs[r->trigger]
                               : "Invalid";
-    const char *action = r->effect >= 0 && r->effect <= SR_ACT_FSM_TRIGGER
+    const char *action = r->effect >= 0 && r->effect <= SR_ACT_CALL_SCRIPT
                              ? kActs[r->effect]
                              : "Invalid";
     char num[12], detail[320], value[40] = "";
@@ -112,7 +117,7 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
         r->effect == SR_ACT_PLAY_AUDIO && (!wav || !wav->audio || wav->broken);
     const bool row_err = bad_src || bad_dst || bad_wav || r->trigger < 0 ||
                          r->trigger > SR_TRIG_TIMER || r->effect < 0 ||
-                         r->effect > SR_ACT_FSM_TRIGGER;
+                         r->effect > SR_ACT_CALL_SCRIPT;
     if (row_err)
       s->non_color_error_drawn = true;
     const char *name = rule_node_name(s, r->source_id);
@@ -241,11 +246,17 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
   }
 }
 
+/** @brief Alt panel başlığına taşınan kural düğmesi bayrakları. */
+typedef struct {
+  bool utils;  /**< Clear/Undo/Trace/-> Script başlıkta mı. */
+  bool script; /**< + Script düğmesi başlıkta mı. */
+} RuleHeaderFlags;
+
 /** Alt panel üstündeki gerçek iki sekme (Content Drawer | Console) şeridi. */
 static float bottom_panel_header_ex(Studio *s, float y, float w,
-                                    bool *out_rules_utils) {
-  if (out_rules_utils)
-    *out_rules_utils = false;
+                                    RuleHeaderFlags *out_flags) {
+  if (out_flags)
+    *out_flags = (RuleHeaderFlags){false, false};
   const StudioTheme *th = studio_theme_current();
   const float hh = STUDIO_TAB_HEIGHT;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, hh), th->surface);
@@ -300,7 +311,7 @@ static float bottom_panel_header_ex(Studio *s, float y, float w,
         FX_VIEW_MODE, 3, -1, "Systems", s->fx_subtab == 3, false, BTN_TAB);
     next_x += 286.0f;
   } else if (!console_active && !s->hide_bottom && s->filter == 6 &&
-             w >= 560.0f && next_x + 144.0f <= w - 70.0f) {
+             w >= 560.0f && next_x + 214.0f <= w - 70.0f) {
     studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 44.0f, 22.0f),
                      RULE_CLEAR, 0, -1, "Clear", false);
     next_x += 48.0f;
@@ -312,8 +323,18 @@ static float bottom_panel_header_ex(Studio *s, float y, float w,
     studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 46.0f, 22.0f),
                      RULE_TRACE_TOGGLE, 0, -1, "Trace", s->rule_trace_enabled);
     next_x += 50.0f;
-    if (out_rules_utils)
-      *out_rules_utils = true;
+    studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 66.0f, 22.0f),
+                     RULE_TO_SCRIPT, 0, -1, "-> Script", false);
+    next_x += 70.0f;
+    if (next_x + 65.0f <= w - 70.0f) {
+      studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 62.0f, 22.0f),
+                       RULE_ADD_SCRIPT, 0, -1, "+ Script", false);
+      next_x += 65.0f;
+      if (out_flags)
+        out_flags->script = true;
+    }
+    if (out_flags)
+      out_flags->utils = true;
   }
   return next_x;
 }
@@ -488,9 +509,8 @@ void panel_browser(Studio *s) {
   const float y = s->layout.statusbar.y - sh;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, sh), th->panel);
 
-  bool rules_utils_in_header = false;
-  const float hdr_right_x =
-      bottom_panel_header_ex(s, y, w, &rules_utils_in_header);
+  RuleHeaderFlags rules_header = {false, false};
+  const float hdr_right_x = bottom_panel_header_ex(s, y, w, &rules_header);
   const float nav_w = studio_drawer_nav_width(w);
   drawer_sidebar(s, y, sh, nav_w);
 
@@ -500,7 +520,7 @@ void panel_browser(Studio *s) {
   const float rh = fmaxf(40.0f, sh - 30.0f);
 
   if (s->filter == 6) {
-    rule_browser(s, rx, ry, rw, rh, rules_utils_in_header);
+    rule_browser(s, rx, ry, rw, rh, rules_header.utils, rules_header.script);
     return;
   }
   if (s->filter == 5) {

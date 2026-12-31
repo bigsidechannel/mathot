@@ -188,6 +188,12 @@ typedef struct Studio {
   StudioVarBank rule_vars;
   /** @brief Breakpoint ile duraklatan 1 tabanlı kural sırası (0=yok). */
   int rule_break_hit;
+  /** @brief Number of successful rule-triggered Script 2.0 calls. */
+  uint32_t rule_script_calls;
+  /** @brief Return value of the most recent rule-triggered Script 2.0 call. */
+  int64_t rule_script_last_result;
+  /** @brief Number of failed rule-triggered Script 2.0 calls. */
+  uint32_t rule_script_errors;
   MtRect browser_hint_rect;
   bool browser_hint_visible;
   uint64_t *multi_sel;

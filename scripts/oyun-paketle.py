@@ -80,6 +80,170 @@ def parse_checksummed_lines(path: Path, tag: str) -> list[str]:
     return text.splitlines()
 
 
+def parse_rules_lines(path: Path) -> tuple[str, list[str]]:
+    """mathot-rules-v1 ve mathot-rules-v2 belgelerini aynı denetimlerle okur."""
+    if not path.is_file():
+        raise SystemExit(f"Hata: Dosya bulunamadı veya düzenli dosya değil: {path}")
+    raw = path.read_bytes()
+    for tag in ("mathot-rules-v1", "mathot-rules-v2"):
+        if raw.startswith(f"{tag}\nchecksum=".encode("utf-8")):
+            return tag, parse_checksummed_lines(path, tag)
+    raise SystemExit(
+        f"Hata: Geçersiz kural başlığı (mathot-rules-v1/v2 bekleniyordu): {path}"
+    )
+
+
+_RULE_ARG_MAX = 8
+_RULE_PATH_MAX = 128
+_INT64_MAX = (1 << 63) - 1
+_INT64_MIN = -(1 << 63)
+_FIXED_SCALE = 1000000
+
+
+def _rule_ident_ok(name: str) -> bool:
+    if not name or len(name) > 31:
+        return False
+    if not (name[0].isascii() and (name[0].isalpha() or name[0] == "_")):
+        return False
+    return all(c.isascii() and (c.isalnum() or c == "_") for c in name[1:])
+
+
+def _rule_script_path_ok(path: str) -> bool:
+    if not path:
+        return False
+    try:
+        data = path.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    if len(data) + 1 >= _RULE_PATH_MAX:
+        return False
+    if data[0:1] in (b"/", b"\\"):
+        return False
+    for c in data:
+        if c < 32 or c == 127 or c in (0x7C, 0x5C, 0x3A):
+            return False
+    parts = data.split(b"/")
+    if any(not part or part == b".." for part in parts):
+        return False
+    last = parts[-1]
+    if last.endswith(b".mt2"):
+        ext = 4
+    elif last.endswith(b".mtscript"):
+        ext = 9
+    else:
+        return False
+    return len(last) > ext
+
+
+def _rule_parse_i64(text: str) -> int:
+    if not text:
+        raise ValueError("boş tamsayı")
+    body = text
+    neg = body[0] == "-"
+    if body[0] in "+-":
+        body = body[1:]
+    if not body:
+        raise ValueError("boş tamsayı")
+    limit = (_INT64_MAX + 1) if neg else _INT64_MAX
+    mag = 0
+    for c in body:
+        if c < "0" or c > "9":
+            raise ValueError("geçersiz tamsayı")
+        d = ord(c) - 48
+        if mag > (limit - d) // 10:
+            raise ValueError("tamsayı taşması")
+        mag = mag * 10 + d
+    if neg:
+        return _INT64_MIN if mag == _INT64_MAX + 1 else -mag
+    return mag
+
+
+def _rule_parse_fixed(text: str) -> int:
+    body = text
+    neg = body[:1] == "-"
+    if body[:1] in ("+", "-"):
+        body = body[1:]
+    dot = body.find(".")
+    if dot < 0:
+        raise ValueError("sabit için ondalık nokta gerekli")
+    ip, fp = body[:dot], body[dot + 1:]
+    if not ip or not fp or len(fp) > 6:
+        raise ValueError("geçersiz sabit")
+    if not (ip + fp).isascii() or not (ip + fp).isdigit():
+        raise ValueError("geçersiz sabit")
+    limit = (_INT64_MAX + 1) if neg else _INT64_MAX
+    mag = 0
+    for c in ip:
+        d = ord(c) - 48
+        if mag > (limit - d) // 10:
+            raise ValueError("sabit taşması")
+        mag = mag * 10 + d
+    if mag > limit // _FIXED_SCALE:
+        raise ValueError("sabit taşması")
+    mag *= _FIXED_SCALE
+    frac = int(fp) * (10 ** (6 - len(fp)))
+    if mag > limit - frac:
+        raise ValueError("sabit taşması")
+    mag += frac
+    if neg:
+        return _INT64_MIN if mag == _INT64_MAX + 1 else -mag
+    return mag
+
+
+def _rule_arg_ok(token: str) -> bool:
+    if not token:
+        return False
+    if token in ("true", "false", "$source_id", "$target_id", "$score", "$dx", "$dy"):
+        return True
+    if token.startswith("$var:"):
+        return _rule_ident_ok(token[5:])
+    try:
+        if "." in token:
+            _rule_parse_fixed(token)
+        else:
+            _rule_parse_i64(token)
+    except ValueError:
+        return False
+    return True
+
+
+def _validate_rule_script_call(payload: str) -> str:
+    """<yol>#<işlev>(<argümanlar>) çağrısını doğrular ve göreli yolu döndürür."""
+    def bad(reason: str) -> SystemExit:
+        return SystemExit(f"Hata: Geçersiz kural betik çağrısı ({reason}): {payload}")
+
+    if not payload:
+        raise bad("boş")
+    if len(payload) > 512:
+        raise bad("çok uzun")
+    for c in payload:
+        if ord(c) < 32 or ord(c) == 127 or c == "|":
+            raise bad("kontrol karakteri veya '|'")
+    hash_at = payload.find("#")
+    if hash_at <= 0 or hash_at >= _RULE_PATH_MAX:
+        raise bad("yol#işlev biçimi gerekli")
+    script_path = payload[:hash_at]
+    if not _rule_script_path_ok(script_path):
+        raise bad(f"güvensiz betik yolu: {script_path}")
+    lparen = payload.find("(", hash_at + 1)
+    if lparen < 0 or lparen < hash_at + 2:
+        raise bad("işlev adı gerekli")
+    if payload[-1] != ")" or lparen + 1 > len(payload) - 1:
+        raise bad("')' ile bitmeli")
+    if not _rule_ident_ok(payload[hash_at + 1:lparen]):
+        raise bad("geçersiz işlev adı")
+    inner = payload[lparen + 1:len(payload) - 1].strip(" \t")
+    if inner:
+        args = inner.split(",")
+        if len(args) > _RULE_ARG_MAX:
+            raise bad("çok fazla argüman")
+        for arg in args:
+            token = arg.strip(" \t")
+            if not _rule_arg_ok(token):
+                raise bad(f"geçersiz argüman: {token}")
+    return script_path
+
+
 def validate_project_for_package(proj_dir: Path) -> None:
     proj_file = proj_dir / "project.mtproj"
     if not proj_dir.is_dir() or not proj_file.is_file():
@@ -129,11 +293,26 @@ def validate_project_for_package(proj_dir: Path) -> None:
         if rules.exists():
             if not rules.is_file():
                 raise SystemExit(f"Hata: Kural yolu düzenli dosya değil: {rules}")
-            for line in parse_checksummed_lines(rules, "mathot-rules-v1"):
+            tag, rule_lines = parse_rules_lines(rules)
+            for line in rule_lines:
                 parts = line.split("|", 7)
                 if len(parts) < 7 or parts[0] != "rule":
                     raise SystemExit(f"Hata: Bozuk kural satırı: {rules}")
                 payload = parts[7].strip() if len(parts) == 8 else ""
+                if parts[2].strip() == "8":
+                    if tag != "mathot-rules-v2" or len(parts) != 8:
+                        raise SystemExit(
+                            "Hata: effect 8 yalnızca mathot-rules-v2 içinde ve "
+                            f"8 alanla kullanılabilir: {rules}"
+                        )
+                    script_path = _validate_rule_script_call(payload)
+                    script_file = proj_dir / script_path
+                    if script_file.is_symlink() or not script_file.is_file():
+                        raise SystemExit(
+                            "Hata: Kural betiği bulunamadı veya düzenli dosya "
+                            f"değil ({script_path}): {rules}"
+                        )
+                    continue
                 if payload.startswith("assets/"):
                     if not is_safe_rel_path(payload, "assets/"):
                         raise SystemExit(f"Hata: Geçersiz kural varlık yolu ({payload}): {rules}")

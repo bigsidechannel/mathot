@@ -35,6 +35,11 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
                  rt->hit_last_step ? 1 : 0, (double)rt->velocity.x,
                  (double)rt->velocity.y) >= 0;
   }
+  if (ok && (s->rule_script_calls > 0U || s->rule_script_errors > 0U)) {
+    ok = fprintf(fp, "script_rules calls=%u last=%lld errs=%u\n",
+                 s->rule_script_calls, (long long)s->rule_script_last_result,
+                 s->rule_script_errors) >= 0;
+  }
   if (ok &&
       (s->anim_events_fired_total > 0U || s->cam_shake_start_frame > 0U ||
        s->particle_burst_start_frame > 0U ||
@@ -149,6 +154,9 @@ bool studio_runtime_start_play(Studio *s) {
     s->app.preview_score = 0;
     s->rule_vars.count = 0;
     s->rule_break_hit = 0;
+    s->rule_script_calls = 0U;
+    s->rule_script_last_result = 0;
+    s->rule_script_errors = 0U;
     for (int ri = 0; ri < s->studio_rule_count; ++ri) {
       s->studio_rules[ri].consumed = false;
       s->studio_rules[ri].contact_latch = false;

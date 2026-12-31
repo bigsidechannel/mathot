@@ -304,6 +304,8 @@ typedef struct {
   uint16_t end_pc;     /**< Exclusive end instruction index of the body. */
   uint32_t decl_line;  /**< 1-based declaration line number. */
   uint8_t param_count; /**< Number of declared parameters. */
+  MtVm2Type param_types[8]; /**< Static scalar parameter types (0..7). */
+  MtVm2Type return_type;    /**< Static scalar return type. */
 } MtVm2FuncInfo;
 
 /** @brief Debug metadata for a top-level or function-scoped local variable. */
@@ -432,6 +434,15 @@ typedef struct {
   uint32_t column;  /**< 1-based source column of the error (0 if none). */
   char message[96]; /**< NUL-terminated human-readable error message. */
 } MtScript2Error;
+
+/** @brief Arguments and optional type tags for invoking a Script 2.0 function.
+ */
+typedef struct {
+  const char *name;           /**< Non-empty compiled function identifier. */
+  const int64_t *args;        /**< Argument values (NULL if arg_count == 0). */
+  const MtVm2Type *arg_types; /**< Optional types verified against signature. */
+  size_t arg_count; /**< Argument count (matches param_count, 0..8). */
+} MtVm2CallSpec;
 
 /**
  * @brief Packs an ABC-format instruction into a 32-bit word.
@@ -587,6 +598,37 @@ MtResult mt_script2_compile(const char *source, const MtVm2HostBinding *hosts,
  * @return Non-negative symbol index, or -1 if not found.
  */
 int mt_script2_find_var(const MtVm2Program *program, const char *name);
+
+/**
+ * @brief Looks up a compiled Script 2.0 function index by name.
+ * @param program Compiled VM 2.0 program.
+ * @param name NUL-terminated function identifier.
+ * @return Index in 0..(int)program->func_count - 1, or -1 when program or name
+ * is NULL, name is empty, or no matching function exists.
+ */
+int mt_script2_find_func(const MtVm2Program *program, const char *name);
+
+/**
+ * @brief Invokes one compiled Script 2.0 function by name with typed
+ * arguments.
+ *
+ * Validates the program, context, sandbox, and call specification, checks the
+ * argument count and optional argument types against the compiled signature,
+ * installs a synthetic root call frame, and executes the function body in a
+ * single slice. The resulting state is left in vm so callers can inspect
+ * vm->status, vm->result, and vm->fault.
+ *
+ * @param vm Output runtime state receiving the executed coroutine.
+ * @param program Finalized bytecode program containing the function.
+ * @param ctx Optional host binding table and user data.
+ * @param sandbox Sandbox quotas and capability flags.
+ * @param call Function name, argument values, and optional argument types.
+ * @return MT_SUCCESS on clean finish/suspend, or an error code on rejection or
+ * fault.
+ */
+MtResult mt_vm2_call(MtVm2State *vm, const MtVm2Program *program,
+                     const MtVm2Context *ctx, MtVm2Sandbox sandbox,
+                     MtVm2CallSpec call);
 
 /**
  * @brief Compiles, initializes, and runs a Mathot Script 2.0 program once.

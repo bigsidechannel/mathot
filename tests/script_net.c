@@ -1233,6 +1233,156 @@ static void check_vm2_debugger(void) {
   CHECK(mt_vm2_debug_stack(NULL, &fprog, frames, 4U) == 0U);
 }
 
+static void check_vm2_named_call(void) {
+  const char *src = "fn zero() -> int {\n"
+                    "  return 7;\n"
+                    "}\n"
+                    "fn one(a: int) -> int {\n"
+                    "  return a + 1;\n"
+                    "}\n"
+                    "fn three(a: int, b: bool, c: fixed) -> int {\n"
+                    "  if (b) {\n"
+                    "    return a + int(c);\n"
+                    "  }\n"
+                    "  return a;\n"
+                    "}\n"
+                    "fn outer(a: int) -> int {\n"
+                    "  return one(a) + zero();\n"
+                    "}\n"
+                    "fn co(a: int) -> int {\n"
+                    "  yield a;\n"
+                    "  wait_frames(2);\n"
+                    "  let e: int = await_event(\"done\");\n"
+                    "  return a + e;\n"
+                    "}\n";
+  MtVm2Program prog = {0};
+  MtScript2Error err = {0};
+  CHECK(mt_script2_compile(src, NULL, 0U, &prog, &err) == MT_SUCCESS);
+  CHECK(prog.func_count == 5U);
+  CHECK(mt_script2_find_func(&prog, "zero") == 0);
+  CHECK(mt_script2_find_func(&prog, "outer") == 3);
+  CHECK(mt_script2_find_func(&prog, "co") == 4);
+  CHECK(mt_script2_find_func(&prog, "missing") == -1);
+  CHECK(mt_script2_find_func(&prog, "") == -1);
+  CHECK(mt_script2_find_func(NULL, "zero") == -1);
+  CHECK(mt_script2_find_func(&prog, NULL) == -1);
+  CHECK(prog.funcs[2].param_count == 3U);
+  CHECK(prog.funcs[2].param_types[0] == MT_VM2_TYPE_INT);
+  CHECK(prog.funcs[2].param_types[1] == MT_VM2_TYPE_BOOL);
+  CHECK(prog.funcs[2].param_types[2] == MT_VM2_TYPE_FIXED);
+  CHECK(prog.funcs[2].return_type == MT_VM2_TYPE_INT);
+  CHECK(prog.funcs[0].return_type == MT_VM2_TYPE_INT);
+
+  MtVm2State vm = {0};
+  const MtVm2Sandbox sb = mt_vm2_sandbox_default();
+  CHECK(mt_vm2_call(&vm, &prog, NULL, sb, (MtVm2CallSpec){.name = "zero"}) ==
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_FINISHED && vm.result == 7);
+
+  const int64_t a1[1] = {41};
+  CHECK(mt_vm2_call(
+            &vm, &prog, NULL, sb,
+            (MtVm2CallSpec){.name = "one", .args = a1, .arg_count = 1U}) ==
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_FINISHED && vm.result == 42);
+
+  const int64_t a3[3] = {10, 1, 2500000};
+  const MtVm2Type t3[3] = {MT_VM2_TYPE_INT, MT_VM2_TYPE_BOOL,
+                           MT_VM2_TYPE_FIXED};
+  CHECK(mt_vm2_call(&vm, &prog, NULL, sb,
+                    (MtVm2CallSpec){.name = "three",
+                                    .args = a3,
+                                    .arg_types = t3,
+                                    .arg_count = 3U}) == MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_FINISHED && vm.result == 12);
+
+  CHECK(mt_vm2_call(
+            &vm, &prog, NULL, sb,
+            (MtVm2CallSpec){.name = "outer", .args = a1, .arg_count = 1U}) ==
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_FINISHED && vm.result == 49);
+
+  CHECK(
+      mt_vm2_call(&vm, &prog, NULL, sb,
+                  (MtVm2CallSpec){.name = "co", .args = a1, .arg_count = 1U}) ==
+      MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_YIELDED && vm.yield_value == 41);
+  MtVm2StackFrame frames[4] = {0};
+  const size_t nf = mt_vm2_debug_stack(&vm, &prog, frames, 4U);
+  CHECK(nf == 1U && strcmp(frames[0].name, "co") == 0);
+
+  uint8_t snap[MT_VM2_SNAPSHOT_MAX_BYTES];
+  size_t snap_len = 0U;
+  CHECK(mt_vm2_snapshot_save(&vm, snap, sizeof(snap), &snap_len) == MT_SUCCESS);
+  MtVm2State vm2 = {0};
+  CHECK(mt_vm2_snapshot_load(&vm2, &prog, snap, snap_len) == MT_SUCCESS);
+  CHECK(vm2.status == MT_VM2_STATUS_YIELDED && vm2.yield_value == 41);
+  CHECK(mt_vm2_tick(&vm2, &prog, NULL,
+                    (MtVm2TickInput){.frames = 0U, .delta_ns = 0ULL}) ==
+        MT_SUCCESS);
+  CHECK(vm2.status == MT_VM2_STATUS_WAIT_FRAMES &&
+        vm2.wait_frames_remaining == 2ULL);
+  uint8_t snap2[MT_VM2_SNAPSHOT_MAX_BYTES];
+  size_t snap2_len = 0U;
+  CHECK(mt_vm2_snapshot_save(&vm2, snap2, sizeof(snap2), &snap2_len) ==
+        MT_SUCCESS);
+  MtVm2State vm3 = {0};
+  CHECK(mt_vm2_snapshot_load(&vm3, &prog, snap2, snap2_len) == MT_SUCCESS);
+  CHECK(mt_vm2_tick(&vm3, &prog, NULL,
+                    (MtVm2TickInput){.frames = 2U, .delta_ns = 0ULL}) ==
+        MT_SUCCESS);
+  CHECK(vm3.status == MT_VM2_STATUS_WAIT_EVENT);
+  bool delivered = false;
+  CHECK(mt_vm2_signal(&vm3, &prog, NULL,
+                      (MtVm2Event){.name = "done", .payload = 25},
+                      &delivered) == MT_SUCCESS &&
+        delivered);
+  CHECK(vm3.status == MT_VM2_STATUS_FINISHED && vm3.result == 66);
+
+  /* Rejections. */
+  CHECK(mt_vm2_call(&vm, &prog, NULL, sb, (MtVm2CallSpec){.name = "nope"}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_call(&vm, &prog, NULL, sb, (MtVm2CallSpec){.name = "one"}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_call(
+            &vm, &prog, NULL, sb,
+            (MtVm2CallSpec){.name = "one", .args = a1, .arg_count = 2U}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const MtVm2Type bad_type[1] = {MT_VM2_TYPE_BOOL};
+  CHECK(mt_vm2_call(&vm, &prog, NULL, sb,
+                    (MtVm2CallSpec){.name = "one",
+                                    .args = a1,
+                                    .arg_types = bad_type,
+                                    .arg_count = 1U}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  const int64_t bad_bool[3] = {10, 2, 2500000};
+  CHECK(mt_vm2_call(&vm, &prog, NULL, sb,
+                    (MtVm2CallSpec){
+                        .name = "three", .args = bad_bool, .arg_count = 3U}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  MtVm2Sandbox no_depth = sb;
+  no_depth.max_call_depth = 0U;
+  CHECK(mt_vm2_call(
+            &vm, &prog, NULL, no_depth,
+            (MtVm2CallSpec){.name = "one", .args = a1, .arg_count = 1U}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_call(&vm, &prog, NULL, sb,
+                    (MtVm2CallSpec){.name = "one", .arg_count = 1U}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_call(NULL, &prog, NULL, sb, (MtVm2CallSpec){.name = "zero"}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vm2_call(&vm, NULL, NULL, sb, (MtVm2CallSpec){.name = "zero"}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  MtVm2Sandbox tiny = sb;
+  tiny.max_steps_per_resume = 1U;
+  CHECK(mt_vm2_call(
+            &vm, &prog, NULL, tiny,
+            (MtVm2CallSpec){.name = "outer", .args = a1, .arg_count = 1U}) !=
+        MT_SUCCESS);
+  CHECK(vm.status == MT_VM2_STATUS_FAULTED &&
+        vm.fault == MT_VM2_FAULT_STEP_BUDGET);
+}
+
 int main(void) {
   check_vm_and_hotreload();
   check_script_compiler_and_hosts();
@@ -1242,5 +1392,6 @@ int main(void) {
   check_vm2_coroutines_and_rollback();
   check_vm2_sandbox_quotas();
   check_vm2_debugger();
+  check_vm2_named_call();
   return 0;
 }
