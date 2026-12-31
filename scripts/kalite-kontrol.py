@@ -20,7 +20,7 @@ from studio_png import read_png
 REQUIRED = set("architecture c23 conduct documentation editor implement memory performance review testing ui-design verify vulkan".split())
 PANELS = {"panels", "inspector_panel", "hierarchy_panel", "drawer", "drawer_tabs", "drawer_tabs_fx", "widgets", "view"}
 SHARED = {
-    "theme", "draw", "world", "library", "library_assets", "atlas", "sim", "sim_physics", "sim_runtime", "sim_anim", "sim_timeline", "sim_lighting", "frame_metrics",
+    "theme", "draw", "world", "map_runtime", "library", "library_assets", "atlas", "sim", "sim_physics", "sim_runtime", "sim_anim", "sim_timeline", "sim_lighting", "frame_metrics",
     "input_actions", "gamepad", "game_ui", "audio_mixer", "camera2d", "tile_physics", "tile_phys_adv",
     "particles_mat", "fsm_save", "nav_anim", "nav_anim_adv", "hot_reload", "ai_script",
     "asset_pipeline", "live_debug", "export_pak",

@@ -9,6 +9,7 @@
 #include <string.h>
 
 typedef struct {
+  StudioMap *world;
   StudioAnimBank anim;
   StudioPhysicsBank phys;
   StudioTimelineBank tl;

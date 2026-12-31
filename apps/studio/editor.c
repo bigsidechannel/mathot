@@ -424,6 +424,12 @@ int main(int argc, char **argv) {
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
   const bool hub_cli = argc == 2 && strcmp(argv[1], "--hub") == 0;
   const bool script_cli = argc == 2 && strcmp(argv[1], "--script-editor") == 0;
+  const bool map_reopen = argc == 4 && argv[2][0] && argv[3][0] &&
+                          !strcmp(argv[1], "--test-map-reopen");
+  const bool map_import_test =
+      map_reopen ||
+      (argc == 4 && argv[2][0] && !strcmp(argv[1], "--test-map-import") &&
+       (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact")));
   const bool script_palette_test =
       argc == 4 && argv[2][0] &&
       strcmp(argv[1], "--test-script-palette") == 0 &&
@@ -455,7 +461,8 @@ int main(int argc, char **argv) {
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
       delivery_test || frame_perf_test || render2d_test || map_world_test ||
       anim_adv_test || audio_adv_test || input_ui_test || asset_adv_test ||
-      logic_adv_test || hub_test || script_palette_test || test;
+      logic_adv_test || hub_test || script_palette_test || map_import_test ||
+      test;
   if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
       !open_proj_cli) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
@@ -463,6 +470,7 @@ int main(int argc, char **argv) {
   }
   const bool compact =
       (keyboard_test && !strcmp(argv[3], "compact")) || hub_compact ||
+      (map_import_test && !map_reopen && !strcmp(argv[3], "compact")) ||
       script_palette_compact || (diag_kb_test && !strcmp(argv[3], "compact")) ||
       (cp_build && !strcmp(argv[3], "compact")) || nocode_compact ||
       guard_compact || shelf_compact || recovery_compact || fx_save_compact ||
@@ -531,7 +539,7 @@ int main(int argc, char **argv) {
          ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
          delivery_parity || delivery_missing || delivery_save_fail ||
          keyboard_reopen || diag_kb_reopen || cp_reopen || cp_play ||
-         frame_perf_edit || frame_perf_play || map_world_reopen ||
+         frame_perf_edit || frame_perf_play || map_world_reopen || map_reopen ||
          anim_adv_reopen || audio_adv_reopen || input_ui_reopen ||
          asset_adv_reopen || logic_adv_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
@@ -559,6 +567,7 @@ int main(int argc, char **argv) {
     if (!running || s.quit_now)
       break;
     uint64_t now = mt_time_ns();
+    editor_map_poll(&s, now / UINT64_C(1000000));
     uint64_t elapsed_ns = now > last ? now - last : 0;
     float dt = fminf(.05f, fmaxf(.001f, (float)elapsed_ns * 1e-9f));
     const float frame_ms = (float)elapsed_ns * 1e-6f;
@@ -816,6 +825,14 @@ int main(int argc, char **argv) {
       ok = studio_check_render2d(&s, argv[2]);
       if (!ok)
         SDL_SetError("2D çizim testi başarısız");
+      ++frames;
+      break;
+    }
+    if (map_import_test && ok) {
+      ok = studio_check_map_import(&s, map_reopen,
+                                   map_reopen ? argv[3] : argv[2]);
+      if (!ok)
+        SDL_SetError("Map import check failed.");
       ++frames;
       break;
     }
@@ -1246,9 +1263,10 @@ int main(int argc, char **argv) {
       (za_test && frames < za_limit) ||
       (delivery_test && frames < delivery_limit) ||
       (frame_perf_test && frames < 1) || (render2d_test && frames < 1) ||
-      (map_world_test && frames < 1) || (anim_adv_test && frames < 1) ||
-      (audio_adv_test && frames < 1) || (input_ui_test && frames < 1) ||
-      (asset_adv_test && frames < 1) || (test && frames < 5))
+      (map_import_test && frames < 1) || (map_world_test && frames < 1) ||
+      (anim_adv_test && frames < 1) || (audio_adv_test && frames < 1) ||
+      (input_ui_test && frames < 1) || (asset_adv_test && frames < 1) ||
+      (test && frames < 5))
     ok = false;
   if (!ok)
     fprintf(stderr, "mathot-editor: %s\n", SDL_GetError());

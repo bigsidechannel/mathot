@@ -3,6 +3,7 @@
 
 #include <mathot/editor_app.h>
 #include <mathot/editor_logic.h>
+#include <mathot/editor_map.h>
 #include <mathot/editor_palette.h>
 #include <mathot/editor_project.h>
 #include <mathot/editor_runtime.h>

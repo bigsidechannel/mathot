@@ -22,6 +22,15 @@ static void SDLCALL on_dialog_path(void *userdata, const char *const *filelist,
     SDL_free(copy);
 }
 
+void editor_map_dialog(Studio *s) {
+  static const SDL_DialogFileFilter types[] = {
+      {"LDtk and Tiled maps", "ldtk;tmj;tsx"}};
+  if (s->app.playing || !dialog_event_type)
+    return;
+  SDL_ShowOpenFileDialog(on_dialog_path, (void *)(intptr_t)3, s->window, types,
+                         1, s->has_project ? s->project_dir : NULL, false);
+}
+
 void editor_tile_record(Studio *s) {
   if (s->edit->tile_hist_count == 0) {
     s->edit->tile_hist[0] = s->tiles;
@@ -216,7 +225,7 @@ void studio_nav_recompute(Studio *s) {
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;
   uint8_t blocked[MT_EDITOR_TILE_CELLS];
   for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
-    blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
+    blocked[i] = studio_nav_blocked(s, i) ? 1U : 0U;
   const int hw = MT_EDITOR_TILE_COLS / 2;
   const int hh = MT_EDITOR_TILE_ROWS / 2;
   if (s->nav_agent_id && s->nav_target_id) {

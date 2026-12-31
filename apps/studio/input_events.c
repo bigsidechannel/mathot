@@ -1225,6 +1225,8 @@ bool editor_event(Studio *s, SDL_Event ev) {
           (SDL_GetPathInfo(ev.drop.data, &info) &&
            info.type == SDL_PATHTYPE_DIRECTORY))
         editor_request_guard(s, PENDING_OPEN_PROJECT, ev.drop.data, NULL);
+      else if (mt_map_path_supported(ev.drop.data))
+        (void)editor_map_import(s, ev.drop.data);
       else
         studio_import(s, ev.drop.data);
     }
@@ -1250,6 +1252,8 @@ bool editor_event(Studio *s, SDL_Event ev) {
         studio_new_project(s, chosen, NULL);
       else if (ev.user.code == 2)
         studio_open_project(s, chosen);
+      else if (ev.user.code == 3)
+        (void)editor_map_import(s, chosen);
       SDL_free(chosen);
     }
     break;

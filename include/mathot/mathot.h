@@ -18,6 +18,7 @@
 #include <mathot/particles2.h>
 #include <mathot/physics2.h>
 #include <mathot/pool.h>
+#include <mathot/procgen2d.h>
 #include <mathot/rng.h>
 #include <mathot/runtime2d.h>
 #include <mathot/save.h>

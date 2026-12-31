@@ -381,7 +381,14 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   s.app.scene = loaded;
   s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
   studio_reload_assets(&s);
-  if (studio_anim_bank_load(&s.timeline, &s.anim_bank, scene_file) < 0 ||
+  StudioMap *world = NULL;
+  if (!studio_map_load(&s, scene_file, &world)) {
+    SDL_SetError("Invalid scene map");
+    ok = false;
+  }
+  studio_map_swap(&s, &world);
+  studio_map_free(world);
+  if (!ok || studio_anim_bank_load(&s.timeline, &s.anim_bank, scene_file) < 0 ||
       studio_physics_bank_load(&s.physics_bank, scene_file) < 0 ||
       studio_timeline_load_full(&s.timeline_bank, &s.anim_events, scene_file) <
           0 ||

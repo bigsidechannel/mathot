@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- D10.5 ile [tohumlu dünya üretimi](src/tilemap/README.md), Studio'da
+  [LDtk ve Tiled canlı aktarımı](apps/studio/README.md) ve taşınabilir
+  `.mtmap` sahne eki eklendi. Beş yeni C23 işlevi mevcut çağrıları
+  değiştirmez. Dalga 10, 2.1 hedefiyle geliştirilir. `VERSION` 2.0.0 kalır.
+
 ## 2.0.0 — 2026-12-30
 
 - **Saf 2D kırıcı sürüm (`2.0.0`):** `math3`, `physics3`, `scene3`, `render3`,

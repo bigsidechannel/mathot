@@ -450,6 +450,9 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
         if (s->studio_rule_count > 0)
           SDL_memcpy(s->studio_rules, s->edit->play_backup_rules.items,
                      (size_t)s->studio_rule_count * sizeof(StudioRule));
+        studio_map_swap(s, &s->edit->play_backup_map);
+        studio_map_free(s->edit->play_backup_map);
+        s->edit->play_backup_map = NULL;
         s->tiles = s->edit->play_backup_tiles;
         s->fx = s->edit->play_backup_fx;
         s->timeline = s->edit->play_backup_timeline;

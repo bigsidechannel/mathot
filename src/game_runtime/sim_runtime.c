@@ -334,7 +334,11 @@ static MtSdkVec2 sdk_input_axis2d(const MtSdk2D *sdk, const char *nx,
 
 static bool sdk_tile_is_solid(const MtSdk2D *sdk, float wx, float wy) {
   const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
-  if (!s)
+  if (!s || !isfinite(wx) || !isfinite(wy))
+    return false;
+  if (studio_map_solid_at(s->app.world_map, (MtVec2){wx, wy}))
+    return true;
+  if (fabsf(wx) > MT_EDITOR_TILE_COLS || fabsf(wy) > MT_EDITOR_TILE_ROWS)
     return false;
   const int col = (int)floorf(wx) + MT_EDITOR_TILE_COLS / 2;
   const int row = (int)floorf(wy) + MT_EDITOR_TILE_ROWS / 2;
@@ -359,7 +363,7 @@ static bool sdk_nav_step_towards(MtSdk2D *sdk, uint64_t agent_id,
   const int hh = MT_EDITOR_TILE_ROWS / 2;
   uint8_t blocked[MT_EDITOR_TILE_CELLS];
   for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
-    blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
+    blocked[i] = studio_nav_blocked(s, i) ? 1U : 0U;
   const StudioGridCell start = {
       SDL_clamp((int)floorf(ag->transform.translation.x) + hw, 0,
                 MT_EDITOR_TILE_COLS - 1),

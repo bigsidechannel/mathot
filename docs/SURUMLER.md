@@ -32,6 +32,14 @@ düzeltmesi veya biçim değişikliği ayrı sürüm gerektirmez.
 
 ## Güncel durum
 
+[`VERSION`](../VERSION) ve [bağımsız tüketicinin istediği sürüm](../examples/consumer/CMakeLists.txt)
+`2.0.0` değerindedir. [Dalga 10](DALGA_KUYRUGU.md) geriye uyumlu
+eklemeleri 2.1 için toplar. D10.5'in `MtProcGen2D` arayüzü mevcut
+işlevleri değiştirmez. `.mtmap` isteğe bağlı bir sahne ekidir. Sürüm
+etiketi ve yayın için ayrıca kullanıcı onayı gerekir.
+
+## 1.x döneminden kayıtlar
+
 `VERSION` ve [tüketici sürümü](../examples/consumer/CMakeLists.txt)
 `1.43.0` olarak kalır. `#159` Aşama 1 (Etkileşimli 2D Gizmo ve Camera
 Bounds), `#160` (Panel ayırıcıları ve temiz Content Drawer), `#161`

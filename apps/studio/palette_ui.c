@@ -17,6 +17,10 @@ enum {
   PAL_CMD_CONSOLE = 9,
   PAL_CMD_FRAME = 10,
   PAL_CMD_RESET_LAYOUT = 11,
+  PAL_CMD_MAP_IMPORT,
+  PAL_CMD_MAP_TOGGLE,
+  PAL_CMD_MAP_RESTORE,
+  PAL_CMD_MAP_REMOVE,
   PAL_SET_GRID = 100,
   PAL_SET_SNAP = 101,
   PAL_SET_GIZMO = 102,
@@ -46,6 +50,27 @@ static void pal_add(Studio *s, PalAddSpec spec) {
   it->extra = spec.extra;
   SDL_strlcpy(it->label, spec.label ? spec.label : "", sizeof(it->label));
   SDL_strlcpy(it->detail, spec.detail ? spec.detail : "", sizeof(it->detail));
+  /* A narrow @ query must also reach entities beyond the first 256 items. */
+  if (s->app.world_map && s->edit->palette_query[0] == '@') {
+    MtPaletteMatch match;
+    if (!mt_palette_filter(
+            (MtPaletteFilterSpec){.items = it,
+                                  .item_count = 1,
+                                  .query = s->edit->palette_query,
+                                  .out_matches = &match,
+                                  .max_matches = 1}))
+      --s->edit->palette_item_count;
+  }
+}
+
+/* Leave space for both halves of a field and truncate only at glyph
+ * boundaries so a long object name never hides the field completely. */
+static void pal_map_pair(const char *key, MtMapSpan value, bool label,
+                         char *out, size_t capacity) {
+  studio_map_caption((MtMapSpan){key, SDL_strlen(key)}, out, capacity / 2);
+  SDL_strlcat(out, label ? " / " : " = ", capacity);
+  const size_t used = SDL_strlen(out);
+  studio_map_caption(value, out + used, capacity - used);
 }
 
 static void pal_rebuild_items(Studio *s) {
@@ -96,6 +121,30 @@ static void pal_rebuild_items(Studio *s) {
                           .id = PAL_CMD_RESET_LAYOUT,
                           .label = "Reset Layout",
                           .detail = "F8"});
+
+  if (!s->app.playing) {
+    pal_add(s, (PalAddSpec){.category = MT_PAL_COMMAND,
+                            .id = PAL_CMD_MAP_IMPORT,
+                            .label = "Import Map...",
+                            .detail = "LDtk / Tiled (TMJ, TSX)"});
+    if (mt_map_path(s->app.world_map))
+      pal_add(s,
+              (PalAddSpec){.category = MT_PAL_COMMAND,
+                           .id = PAL_CMD_MAP_TOGGLE,
+                           .label = s->edit->map_paused ? "Resume Map Watch"
+                                                        : "Pause Map Watch",
+                           .detail = mt_map_source(s->app.world_map, 0).name});
+    if (s->edit->map_history)
+      pal_add(s, (PalAddSpec){.category = MT_PAL_COMMAND,
+                              .id = PAL_CMD_MAP_RESTORE,
+                              .label = "Restore Previous Map",
+                              .detail = "Pauses live changes"});
+    if (s->app.world_map)
+      pal_add(s, (PalAddSpec){.category = MT_PAL_COMMAND,
+                              .id = PAL_CMD_MAP_REMOVE,
+                              .label = "Remove Imported Map",
+                              .detail = "Keep painted tiles"});
+  }
 
   /* Scene Nodes ('@') */
   for (size_t i = 0U; i < s->app.scene.count; ++i) {
@@ -155,9 +204,48 @@ static void pal_rebuild_items(Studio *s) {
                           .id = PAL_HELP_PREFIX,
                           .label = "Palette Prefix Filters",
                           .detail = "> Cmd  @ Node  # Asset  , Set  ? Help"});
+
+  const MtMap2D *map = s->app.world_map;
+  if (!map || s->app.playing)
+    return;
+  for (uint32_t i = 0; i < map->entity_count &&
+                       s->edit->palette_item_count < MT_PALETTE_MAX_ITEMS;
+       ++i) {
+    const MtMapEntity *obj = &map->entities[i];
+    const char *raw = *obj->name ? obj->name : obj->type;
+    char name[MT_PALETTE_LABEL_MAX];
+    studio_map_caption((MtMapSpan){raw, SDL_strlen(raw)}, name, sizeof name);
+    char detail[MT_PALETTE_DETAIL_MAX], type[MT_PALETTE_LABEL_MAX];
+    studio_map_caption((MtMapSpan){obj->type, SDL_strlen(obj->type)}, type,
+                       sizeof type);
+    SDL_snprintf(detail, sizeof detail, "Map / %s / %u fields",
+                 *type ? type : "Object", obj->field_count);
+    pal_add(s, (PalAddSpec){.category = MT_PAL_NODE,
+                            .id = (int32_t)i,
+                            .extra = 1,
+                            .label = *name ? name : obj->id,
+                            .detail = detail});
+    for (uint32_t j = 0; j < obj->field_count &&
+                         s->edit->palette_item_count < MT_PALETTE_MAX_ITEMS;
+         ++j) {
+      const MtMapField *f = &map->fields[obj->first_field + j];
+      char label[MT_PALETTE_LABEL_MAX];
+      pal_map_pair(*name ? name : obj->id,
+                   (MtMapSpan){f->name, SDL_strlen(f->name)}, true, label,
+                   sizeof label);
+      pal_map_pair(f->type, f->value, false, detail, sizeof detail);
+      pal_add(s, (PalAddSpec){.category = MT_PAL_NODE,
+                              .id = (int32_t)i,
+                              .extra = 1,
+                              .label = label,
+                              .detail = detail});
+    }
+  }
 }
 
 static void pal_refilter(Studio *s) {
+  if (s->app.world_map)
+    pal_rebuild_items(s);
   s->edit->palette_match_count = mt_palette_filter((MtPaletteFilterSpec){
       .items = s->edit->palette_items,
       .item_count = s->edit->palette_item_count,
@@ -190,7 +278,8 @@ void studio_palette_open(Studio *s) {
     editor_finish_edit(s, false);
   s->palette_open = true;
   s->edit->palette_query[0] = '\0';
-  pal_rebuild_items(s);
+  if (!s->app.world_map)
+    pal_rebuild_items(s);
   pal_refilter(s);
   if (s->window)
     (void)SDL_StartTextInput(s->window);
@@ -252,12 +341,34 @@ static void pal_exec_item(Studio *s, MtPaletteItem it) {
     case PAL_CMD_RESET_LAYOUT:
       editor_toggle_shell_panel(s, 8);
       break;
+    case PAL_CMD_MAP_IMPORT:
+      editor_map_dialog(s);
+      break;
+    case PAL_CMD_MAP_TOGGLE:
+      editor_map_toggle(s);
+      break;
+    case PAL_CMD_MAP_RESTORE:
+      editor_map_restore(s);
+      break;
+    case PAL_CMD_MAP_REMOVE:
+      editor_map_remove(s);
+      break;
     default:
       break;
     }
     break;
   case MT_PAL_NODE:
-    if (it.id >= 0 && (size_t)it.id < s->app.scene.count) {
+    if (it.extra) {
+      const MtMap2D *map = s->app.world_map;
+      if (map && (uint32_t)it.id < map->entity_count && !s->app.playing) {
+        const MtRect r = map->entities[it.id].rect;
+        s->script_open = false;
+        s->hub_open = false;
+        s->app.camera.position =
+            (MtVec2){r.x + r.width * 0.5f, r.y + r.height * 0.5f};
+        studio_status(s, it.detail);
+      }
+    } else if (it.id >= 0 && (size_t)it.id < s->app.scene.count) {
       s->script_open = false;
       s->hub_open = false;
       studio_sel_clear(s);
@@ -412,12 +523,15 @@ void studio_palette_draw(Studio *s) {
       studio_ui_rounded_framed(
           s, studio_ui_area(rr.x + 8.0f, rr.y + 5.0f, 40.0f, 18.0f), 3.0f,
           th->surface, th->border);
-      studio_ui_label_ui(s, rr.x + 12.0f, rr.y + 14.0f, 0,
-                         sel ? th->text_primary : th->text_secondary,
-                         cat_tag(it.category), 34.0f);
+      studio_ui_label_ui(
+          s, rr.x + 12.0f, rr.y + 14.0f, 0,
+          sel ? th->text_primary : th->text_secondary,
+          it.category == MT_PAL_NODE && it.extra ? "MAP" : cat_tag(it.category),
+          34.0f);
       char ltxt[80] = {0};
       SDL_snprintf(ltxt, sizeof(ltxt), "%s%s", sel ? "> " : "", it.label);
-      const float detail_w = 150.0f;
+      const float detail_w =
+          it.category == MT_PAL_NODE && it.extra ? 224.0f : 150.0f;
       studio_ui_label(s, rr.x + 56.0f, rr.y + 14.0f, sel ? 1 : 0,
                       th->text_primary, ltxt,
                       fmaxf(60.0f, rr.width - detail_w - 68.0f));

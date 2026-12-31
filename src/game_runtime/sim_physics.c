@@ -707,15 +707,33 @@ static void resolve_tilemap_body(Studio *s, const MtEditorApp *a,
                  -(float)MT_EDITOR_TILE_ROWS * 0.5f},
       .tile_size = {1.0f, 1.0f},
   };
-  for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
-    if (a->tiles[i] != 2)
-      continue;
+  const uint32_t extra = a->world_map ? a->world_map->collider_count : 0;
+  for (uint32_t i = 0; i < MT_EDITOR_TILE_CELLS + extra; ++i) {
     MtAabb2 cell = {0};
     MtHit2 hit = {0};
-    const MtTileCoord coord = {.column = i % MT_EDITOR_TILE_COLS,
-                               .row = i / MT_EDITOR_TILE_COLS};
-    if (mt_tilemap_cell_bounds(map, coord, &cell) != MT_SUCCESS)
-      continue;
+    if (i < MT_EDITOR_TILE_CELLS) {
+      if (a->tiles[i] != 2)
+        continue;
+      const MtTileCoord coord = {.column = (int32_t)(i % MT_EDITOR_TILE_COLS),
+                                 .row = (int32_t)(i / MT_EDITOR_TILE_COLS)};
+      if (mt_tilemap_cell_bounds(map, coord, &cell) != MT_SUCCESS)
+        continue;
+    } else {
+      MtAabb2 body = collider_aabb(n, c);
+      if (c->shape == STUDIO_COLLIDER_CIRCLE) {
+        const MtCircle2 circle = collider_circle(n, c);
+        body.min = (MtVec2){circle.center.x - circle.radius,
+                            circle.center.y - circle.radius};
+        body.max = (MtVec2){circle.center.x + circle.radius,
+                            circle.center.y + circle.radius};
+      }
+      const uint32_t next =
+          mt_map_next_collider(a->world_map, body, i - MT_EDITOR_TILE_CELLS);
+      if (next == UINT32_MAX)
+        break;
+      i = MT_EDITOR_TILE_CELLS + next;
+      cell = a->world_map->colliders[next].box;
+    }
     bool collided = false;
     if (c->shape == STUDIO_COLLIDER_CIRCLE) {
       if (mt_collide_aabb2_circle2(cell, collider_circle(n, c), &hit) ==
@@ -1126,7 +1144,7 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
           s->nav_last_col_rev != s->tile_col_rev) {
         uint8_t blocked[MT_EDITOR_TILE_CELLS];
         for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i)
-          blocked[i] = (s->tiles.col[i] != 0 || s->app.tiles[i] == 2) ? 1U : 0U;
+          blocked[i] = studio_nav_blocked(s, i) ? 1U : 0U;
         const StudioGridCell start = {
             SDL_clamp((int)floorf(agent->transform.translation.x) + hw, 0,
                       MT_EDITOR_TILE_COLS - 1),
@@ -1162,7 +1180,7 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     const bool ai_map_changed = (s->ai_last_col_rev != s->tile_col_rev);
     uint8_t blocked[MT_EDITOR_TILE_CELLS];
     for (int bi = 0; bi < MT_EDITOR_TILE_CELLS; ++bi)
-      blocked[bi] = (s->tiles.col[bi] != 0 || s->app.tiles[bi] == 2) ? 1U : 0U;
+      blocked[bi] = studio_nav_blocked(s, bi) ? 1U : 0U;
     const int hw = MT_EDITOR_TILE_COLS / 2;
     const int hh = MT_EDITOR_TILE_ROWS / 2;
     for (int k = 0; k < s->ai_bank.count && k < STUDIO_AI_AGENTS_MAX; ++k) {

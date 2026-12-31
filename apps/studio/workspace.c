@@ -258,6 +258,7 @@ static bool resolve_project_dir(const char *input, char *out_dir, size_t cap) {
 void workspace_free_bank_ptr(SceneBanks *bank) {
   if (!bank)
     return;
+  studio_map_free(bank->world);
   studio_anim_bank_free(&bank->anim);
   studio_physics_bank_free(&bank->phys);
   studio_timeline_bank_free(&bank->tl);
@@ -274,6 +275,14 @@ void workspace_apply_settings(Studio *s, const MtEditorTimeline *timeline,
                               SceneBanks *banks, SceneEffects fx) {
   studio_audio_stop_all(s);
   s->timeline = *timeline;
+  studio_map_free(s->edit->previous_map);
+  s->edit->previous_map = NULL;
+  s->edit->map_history = false;
+  s->edit->map_paused = false;
+  s->edit->map_failed = false;
+  StudioMap *empty = NULL;
+  studio_map_swap(s, banks ? &banks->world : &empty);
+  studio_map_free(empty);
   if (banks) {
     studio_anim_bank_move(&s->anim_bank, &banks->anim);
     studio_physics_bank_move(&s->physics_bank, &banks->phys);
@@ -379,6 +388,10 @@ bool workspace_load_settings(Studio *s, const char *path,
   }
   if (studio_ai_bank_load(&banks->ai_bank, path) < 0) {
     studio_status(s, "Failed to read AI file. Existing work kept.");
+    return false;
+  }
+  if (!studio_map_load(s, path, &banks->world)) {
+    studio_status(s, "Failed to read map snapshot. Existing work kept.");
     return false;
   }
   if (studio_fx_load(fx, path) < 0) {

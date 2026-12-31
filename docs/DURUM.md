@@ -32,6 +32,18 @@
   `docs/GETTING_STARTED.md`, CLI ve GitHub issue şablonları İngilizce; iç
   devir ve ders belgeleri Türkçe.
 
+## Dalga 10 · Dünya inşası
+
+[D10.5](DALGA_KUYRUGU.md) için `MtProcGen2D` ve [harita aktarımı](kararlar/005-harita-aktarimi.md)
+eklendi. Studio'da `Ctrl+K` ile `Import Map...` seçilir. Sahne kaydı
+`.mtmap` ekini taşır. Yeniden açılışta canlı izlemek için kaynak yeniden
+seçilir. Boyanmış karolar ve yerleşik düğümler korunur. Genel C23 SDK'sına
+beş işlev eklendi. 2.1 hedefi yayımlanana kadar `VERSION` 2.0.0 kalır.
+
+Yazılımda D10.5 doğrulamaları ve platform CI işleri tamamlandıktan sonra
+D10.6 (`GH-17.07`, `GH-17.02`) ile `llms.txt`, `sdk-manifest.json` ve
+şemalı `mathot_cli.py scene apply` ele alınacak.
+
 ## Sıradaki iş
 
 [#96 İlk kullanıcı, ses ve kumanda doğrulaması](https://github.com/melihbaha/mathot/issues/96)

@@ -37,7 +37,8 @@
 | 2D dönüşümlerde birimler nelerdir? | [math modülü](../src/math/README.md) |
 | Sprite animasyon zamanlaması nasıl çalışır? | [animation modülü](../src/animation/README.md) |
 | 2D çarpışma ve sabit adımlı hareket nasıl çalışır? | [physics modülü](../src/physics/README.md) |
-| Karo haritası dönüşümleri ve görünürlük nasıl çalışır? | [tilemap modülü](../src/tilemap/README.md) |
+| Karo haritası dönüşümleri, görünürlük ve tohumlu üretim nasıl çalışır? | [tilemap modülü](../src/tilemap/README.md) |
+| LDtk veya Tiled haritasını nasıl bağlarım? | [Studio](../apps/studio/README.md) · [Biçim desteği](../src/editor/README.md) · [Sahiplik ve kayıt](kararlar/005-harita-aktarimi.md) |
 | 2D parçacık havuzu ve yaşam döngüsü nasıl çalışır? | [particles modülü](../src/particles/README.md) |
 | İleri 2D ışık, iskelet ve zengin metin nasıl çalışır? | [graphics2_adv modülü](../src/graphics2/README.md) |
 | 2D raycast, OBB ve A* yol bulma nasıl çalışır? | [ai_physics2 modülü](../src/ai_physics2/README.md) |

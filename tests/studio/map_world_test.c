@@ -22,8 +22,8 @@ static bool mw_write_text(const char *path, const char *body) {
   return fclose(fp) == 0 && ok;
 }
 
-static bool mw_capture_png(Studio *s, MtEditorScene *sc, MtRect area,
-                           const char *out_path) {
+bool studio_test_capture_world(Studio *s, MtEditorScene *sc, MtRect area,
+                               const char *out_path) {
   const MtColor clear = {.009f, .012f, .018f, 1.0f};
   for (int attempt = 0; attempt < 8; ++attempt) {
     if (!studio_draw_scene_only(s, sc, area))
@@ -199,8 +199,8 @@ static bool mw_verify_reopen(Studio *s, const char *proj_dir,
     return false;
   }
   if (!studio_write_runtime_state(s, 60, ed_state_out) ||
-      !mw_capture_png(s, &s->app.preview.runtime, (MtRect){0, 0, 640, 360},
-                      ed_shot_out)) {
+      !studio_test_capture_world(s, &s->app.preview.runtime,
+                                 (MtRect){0, 0, 640, 360}, ed_shot_out)) {
     fprintf(stderr, "map_world state/shot export failed\n");
     return false;
   }

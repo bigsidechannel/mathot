@@ -36,6 +36,9 @@ uint64_t studio_edit_hash(const Studio *s) {
   h = hash_bytes(h, s->tiles.bg, sizeof(s->tiles.bg));
   h = hash_bytes(h, s->tiles.fg, sizeof(s->tiles.fg));
   h = hash_bytes(h, s->tiles.col, sizeof(s->tiles.col));
+  if (s->app.world_map)
+    h = hash_bytes(h, &s->app.world_map->digest,
+                   sizeof s->app.world_map->digest);
   /* Seçili kare, oynatma saati ve canlı parçacıklar oturuma aittir. */
   h = hash_bytes(h, &s->timeline.mode, sizeof(s->timeline.mode));
   h = hash_bytes(h, &s->timeline.count, sizeof(s->timeline.count));
@@ -799,6 +802,13 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
       kind[file_count++] = 17;
     }
+    if (SDL_snprintf(ext_path, sizeof ext_path, "%s.mtmap", scene_path) >=
+        (int)sizeof ext_path)
+      return STUDIO_SAVE_FAILED;
+    if (s->app.world_map || SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof dst[file_count]);
+      kind[file_count++] = 18;
+    }
   }
 
   if (s->has_project) {
@@ -857,6 +867,8 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = write_selection_fp(s, fp);
     else if (kind[i] == 17)
       written = studio_ai_bank_write_fp(&s->ai_bank, fp);
+    else if (kind[i] == 18)
+      written = mt_map_write(s->app.world_map, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)
@@ -942,7 +954,7 @@ StudioSaveStatus studio_delete_bundle(Studio *s, const char *scene_path,
       ".lighting",  ".input", ".ui",    ".audio",    ".camera",
       ".particles", ".fsm",   ".nav",   ".meta",     ".layers",
       ".prefabs",   ".anim",  ".fx",    ".autosave", ".selection",
-      ".ai"};
+      ".ai",        ".mtmap"};
   struct {
     char path[1100], backup[1128];
   } files[SDL_arraysize(suffixes)];

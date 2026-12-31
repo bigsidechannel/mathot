@@ -20,6 +20,8 @@ bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale) {
   const MtVec2 half = {fabsf(scale.x) * 0.45f, fabsf(scale.y) * 0.45f};
   const MtAabb2 player_box = {.min = {center.x - half.x, center.y - half.y},
                               .max = {center.x + half.x, center.y + half.y}};
+  if (mt_map_next_collider(a->world_map, player_box, 0) != UINT32_MAX)
+    return true;
   static const uint32_t dummy_tiles[MT_EDITOR_TILE_CELLS] = {0};
   const MtTilemap2 map = {
       .tiles = dummy_tiles,
@@ -799,8 +801,15 @@ bool studio_sim_switch_runtime_scene(Studio *s, const char *payload) {
     mt_editor_scene_free(&next);
     return false;
   }
+  StudioMap *world = NULL;
+  if (!studio_map_load(s, target, &world)) {
+    mt_editor_scene_free(&next);
+    return false;
+  }
   if (!s->runtime_scene_switched && s->before_scene_switch)
     s->before_scene_switch(s);
+  studio_map_swap(s, &world);
+  studio_map_free(world);
   s->runtime_scene_switched = true;
   mt_editor_scene_free(&s->app.preview.runtime);
   s->app.preview.runtime = next;

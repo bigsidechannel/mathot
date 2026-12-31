@@ -57,6 +57,44 @@ if (mt_tilemap_world_to_cell(map, (MtVec2){-0.1f, 0.0f}, &cell) == MT_SUCCESS) {
   dolu (veya `match_tile` ile filtrelenen) karoları iç kenar takılması
   olmadan en az sayıda `MtAabb2` dikdörtgenine indirger.
 
+## Tohumlu dünya üretimi · D10.5
+
+[`MtProcGen2D`](../../include/mathot/procgen2d.h) girdisinde her kenar
+1–8192 hücredir. PCG32 başlangıç değeri ve akış numarası her çağrıda
+yeniden uygulanır. Boyutlar, tohum ve kurallar sabitken sonuç
+tekrarlanabilir. Tamponlar çağırana aittir ve çakışmamalıdır.
+Kapasiteler öğe sayısıdır. Hata durumunda yalnız çalışma alanı değişebilir.
+
+```c
+#include <mathot/procgen2d.h>
+
+enum { WIDTH = 48, HEIGHT = 32 };
+static uint32_t tiles[WIDTH * HEIGHT];
+static MtDungeon rooms;
+
+MtResult make_world(void) {
+  const MtProcGen2D gen = {
+      .seed = {.initstate = 42, .initseq = 7},
+      .columns = WIDTH, .rows = HEIGHT,
+  };
+  return mt_procgen2d_dungeon(gen, (MtDungeonSpec){.min_room = 4, .max_rooms = 9},
+                              (MtProcGrid){tiles, WIDTH * HEIGHT}, &rooms);
+}
+```
+
+| İşlev | Seçim ve tamponlar |
+|---|---|
+| `mt_procgen2d_wfc` | En az adayı olan hücreden başlar. 1–32 kuralın ağırlıkları 1–65535 aralığındadır. Komşular karşılıklı izin vermelidir. `allowed` dizisinde tek bit, hücreyi bir kurala sabitler. Hücre başına bir `MtWfcCell` gerekir. En çok 64 ek denemeden sonra çözülemeyen kısıtlar `MT_ERROR_UNSUPPORTED` döndürür. |
+| `mt_procgen2d_cave` | En küçük alan 3×3'tür. Kenarlar duvardır. Sekiz komşudan en az beşi duvarsa hücre duvar olur, dördü duvarsa önceki değer korunur. Bir geçici ızgara gerekir. |
+| `mt_procgen2d_dungeon` | BSP ile en çok 128 oda oluşturur. Odaların en küçük kenarı en az iki hücredir. Her yanda bir duvar hücresi kalır. Ağaç boyunca L biçimli geçitler açar. Mağarada ve zindanda duvar 1, açık alan 0'dır. |
+| `mt_procgen2d_connect` | 1–128 ayrı merkezin boş çember koşulunu tam sayılarla denetler. Eş çemberdeki geçerli köşegenleri de aday sayar. Prim algoritmasıyla en kısa bağlantı ağacını seçer. Eşitlikleri girdi sırası çözer. |
+| `mt_procgen2d_poisson` | Bridson yöntemiyle tam sayı noktaları seçer. `radius` en küçük uzaklıktır. Hücre başına bir arama indisi ve istenen nokta başına bir etkin indis yeterlidir. Etkin liste tükenirse sonuç kapasiteden az olabilir. |
+
+[Üretim testi](../../tests/procgen2d.c) için `ctest --test-dir build-debug
+-R '^tilemap\.procgen2d$' --no-tests=error --output-on-failure` çalıştır.
+Sabit tohum özetlerine ek olarak komşulukları, çıkmaz sonrası yeniden
+denemeyi, erişilebilirliği ve kısa tamponda önceki çıktının korunduğunu sınar.
+
 ## Testler
 
 [CTest](../../tests/tilemap.c) için `ctest --test-dir build-debug -R tilemap

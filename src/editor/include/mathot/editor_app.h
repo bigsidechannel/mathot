@@ -2,6 +2,7 @@
 #define MATHOT_EDITOR_APP_H
 
 #include <mathot/editor_logic.h>
+#include <mathot/editor_map.h>
 #include <mathot/editor_runtime.h>
 #include <mathot/editor_scene.h>
 #include <mathot/editor_tools.h>
@@ -88,6 +89,8 @@ typedef struct {
   size_t rule_count;     /**< Etkin kural sayısı. */
   int64_t preview_score; /**< Önizleme puanı. */
   char export_path[128]; /**< Manifest yolu. */
+  /** Borrowed from the current scene attachment. */
+  const MtMap2D *world_map;
 } MtEditorApp;
 
 /**

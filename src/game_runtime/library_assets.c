@@ -1000,6 +1000,9 @@ bool studio_load(Studio *s) {
 }
 
 void studio_unload(Studio *s) {
+  studio_map_free(s->world);
+  s->world = NULL;
+  s->app.world_map = NULL;
   studio_gamepad_stop(s);
   studio_asset_reg_free(&s->asset_registry);
   studio_hot_module_unload(&s->hot_module);

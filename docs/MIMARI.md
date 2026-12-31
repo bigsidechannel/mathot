@@ -9,6 +9,11 @@ düzenleme komutları, proje yazımı ve paketleme editör hedefinde kalır.
 [Modül haritası](../apps/studio/README.md) uygulama ayrımını,
 [çekirdek](../src/editor/README.md) veri sahipliğini açıklar.
 
+[Harita sahipliği ve canlı aktarım](kararlar/005-harita-aktarimi.md)
+kararı, harici haritayı boyanmış karolardan ayrı tutar. İçe aktarımı
+`mathot_editor_core` doğrular. Bağlantı ve izleme Studio'ya aittir.
+Ortak çalışma zamanı aynı harita görünümünü çizer ve çarpışmaları sorgular.
+
 [Editör seçimi](kararlar/002-secim.md) sahneye göre saklanır. Birincil
 nesne ile çoklu seçim sırası kalıcı kimliklere bağlıdır. Oyuncu bu
 bilgiyi yüklemez ve oyun paketleri seçim dosyasını içermez.
@@ -125,7 +130,7 @@ Bu sınırlar ilk CMake hedefleri oluşturulduğunda testlerle doğrulanacak.
 | math | Yok | Vektörler ve dönüşümler |
 | animation | core | Sprite animasyon zamanlaması ve durum geçişleri |
 | physics | core, math | Temel 2D çarpışma sorguları ve sabit adımlı hareket |
-| tilemap | core, math, physics | Dünya koordinatlı 2D karo haritası ve görünürlük kırpması |
+| tilemap | core, math, physics, rng | Dünya koordinatlı 2D karo haritası, görünürlük kırpması ve deterministik üretim |
 | particles | core, math | Sabit kapasiteli deterministik 2D parçacık yaşam döngüsü |
 | memory | core | Standart bellek işlemleri ve sahiplik |
 | platform | core | SDL3 penceresi, zaman ve olaylar |

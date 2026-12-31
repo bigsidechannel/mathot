@@ -312,6 +312,7 @@ bool studio_sys_hist_matches_redo(const Studio *s, uint64_t after_scene_h) {
 }
 
 static void backup_edit_scene(Studio *s) {
+  studio_map_swap(s, &s->edit->play_backup_map);
   s->edit->play_backup_rules.count = s->studio_rule_count;
   if (s->studio_rule_count > 0)
     SDL_memcpy(s->edit->play_backup_rules.items, s->studio_rules,
@@ -371,6 +372,8 @@ void studio_edit_free(Studio *s) {
   if (!s->edit)
     return;
   studio_script_free(s);
+  studio_map_free(s->edit->previous_map);
+  studio_map_free(s->edit->play_backup_map);
   if (s->edit->sys_hist) {
     for (int i = 0; i < STUDIO_SYS_HIST_MAX; ++i)
       sys_snap_free(&s->edit->sys_hist[i]);

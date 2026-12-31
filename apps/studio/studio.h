@@ -8,6 +8,7 @@ typedef struct Studio {
   void (*refresh_folders)(struct Studio *s);
   StudioEditData *edit; /**< Yalnız editörde ayrılır, oyuncuda NULL. */
   MtEditorApp app;
+  StudioMap *world;
   MtRenderer *renderer;
   SDL_Window *window;
   /* Aygıt sahneye veya geri alma geçmişine değil, oturuma aittir. */

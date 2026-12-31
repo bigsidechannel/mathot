@@ -1,6 +1,17 @@
 #pragma once
 #include "studio.h"
 
+/* map_import.c */
+bool editor_map_import(Studio *s, const char *path);
+void editor_map_poll(Studio *s, uint64_t now_ms);
+void editor_map_restore(Studio *s);
+void editor_map_remove(Studio *s);
+void editor_map_toggle(Studio *s);
+void editor_map_dialog(Studio *s);
+bool studio_check_map_import(Studio *s, bool reopen, const char *dir);
+bool studio_test_capture_world(Studio *s, MtEditorScene *sc, MtRect area,
+                               const char *out_path);
+
 /* workspace.c */
 void editor_register_dialog_event(void);
 Uint32 editor_dialog_event_type(void);

@@ -18,6 +18,16 @@ bool studio_reserve_layers(Studio *s, size_t count);
 bool studio_reserve_meta(Studio *s, size_t count);
 bool studio_reserve_prefabs(Studio *s, size_t count);
 bool studio_load(Studio *s);
+/* These functions transfer ownership of a map, including its textures. */
+bool studio_map_build(Studio *s, MtMap2D *map, StudioMap **out);
+bool studio_map_load(Studio *s, const char *scene, StudioMap **out);
+void studio_map_free(StudioMap *world);
+void studio_map_caption(MtMapSpan input, char *out, size_t size);
+bool studio_nav_blocked(const Studio *s, int index);
+bool studio_map_solid_at(const MtMap2D *map, MtVec2 point);
+void studio_map_swap(Studio *s, StudioMap **other);
+void studio_map_draw(Studio *s, MtRect viewport, MtVec2 origin, float zoom);
+void studio_map_guides(Studio *s, MtRect viewport, MtVec2 origin, float zoom);
 void studio_gamepad_start(Studio *s);
 void studio_gamepad_stop(Studio *s);
 bool studio_gamepad_select(Studio *s, SDL_JoystickID id);

@@ -102,3 +102,42 @@ davranışı korunur.
 - [`palette.c`](palette.c) (`editor_palette.h`): Türkçe karakter katlamalı
   bulanık arama (fuzzy matching) ve kategori önekli (`>`, `@`, `#`, `,`, `?`)
   sıfır tahsisli komut paleti süzgeci.
+
+## Harita aktarımı · D10.5
+
+[`editor_map.h`](include/mathot/editor_map.h) dosyadan `mt_map_load`,
+kapalı bir kaynak kümesinden `mt_map_decode` ile harita yükler.
+`MtMap2D *map = NULL` ile başla. Başarıda önceki harita bırakılır.
+Hata durumunda eski işaretçi ve bütün görünümleri geçerlidir.
+`mt_map_free` işlemi tüm bağlı görünümlerin ömrünü sonlandırır.
+
+| Kaynak | İşlenen veri |
+|---|---|
+| [LDtk](https://ldtk.io/docs/game-dev/json-overview/layer-instances/) `.ldtk` | Proje içi ve harici `.ldtkl` seviyeleri, `worlds`, `Tiles`, `AutoLayer`, `IntGrid`, `Entities`, katman ofsetleri, varlık dayanak noktası, `__tile` görseli ve özel alanlar. İlk seviye merkezde kalır. Kaynaktaki üstten alta katman sırası çizim için çevrilir. |
+| [Tiled JSON](https://doc.mapeditor.org/en/stable/reference/json-map-format/) `.tmj` | Dik ızgara, sabit alan veya parçalı sonsuz harita, grup, karo, görüntü ve nesne katmanları. Dört `renderorder` yönü her ızgara parçasında uygulanır. Sabit harita merkezlenir, sonsuz haritanın kaynak başlangıcı korunur. Sayı dizisi ve Base64 kabul edilir. `MATHOT_FILES=ON` ile zlib ve gzip katmanlarında açılan boyut ve sağlama toplamı doğrulanır. |
+| [Tiled karo seti](https://doc.mapeditor.org/en/stable/reference/tmx-map-format/) | Gömülü veya harici `.tsj` ve `.tsx` düzenli atlasları, PNG, kenar boşluğu, aralık, ofset ve dikdörtgen çarpışma grupları. Tek başına açılan `.tsx` bütün karoları sırayla gösterir. [Yön bayrakları](https://doc.mapeditor.org/en/stable/reference/global-tile-ids/) görsele ve kutulara aynı sırayla uygulanır. |
+
+Sahne ekseni yukarı, kaynak görüntü ekseni aşağı yönlüdür. Bir dünya
+birimi Tiled'da ilgili eksenin karo boyutuna, LDtk'da `defaultGridSize`
+değerine karşılık gelir. `Collision`, `Collisions`, `Collider`, `Colliders`,
+`Solid`, `Solids` ve `Walls` adları büyük/küçük harf ayrımı olmadan katı
+olarak tanınır. Çarpışma katmanındaki LDtk `intGridCsv` değerleri sıfırdan
+farklıysa grup kodları korunur. Görünürlüğü kapatmak fiziği kapatmaz.
+Varlığın `solid` veya `Solid` mantıksal alanı katman seçimini değiştirebilir.
+Tiled karo nesnelerinde `objectalignment` dayanak noktasıdır. Varsayılan
+sol alttır. Karonun kısmi çarpışma kutuları varsa katı nesne grubu ikinci
+bir tam kutu eklemez. Böylece örneğin kapı açıklığı korunur.
+
+`MtMapField.value` JSON değerinin özgün bayt aralığıdır. Büyük tam sayılar,
+diziler, `null` ve kaçışlar korunur. `mt_map_source` ile görsel dahil
+kaynak baytları alınabilir. Anlık görüntünün tamamı ve bağlantı ömrü
+[karar 005](../../docs/kararlar/005-harita-aktarimi.md) içinde açıklanır.
+
+Sınırlar 64 dosya, toplam 32 MiB kaynak, 48 iç içe düzey, 2.048 katman,
+tür başına 262.144 sahne öğesi ve toplam 33.554.432 görüntü pikselidir.
+TSX okuyucu DTD ve harici varlıkları kabul etmez. Döndürülmüş karo nesnesi,
+dikdörtgen olmayan katı şekil, ayrı görüntülerden oluşan karo seti,
+`zstd` ve dik olmayan Tiled haritaları desteklenmez. Bir harita geçersizse
+[Studio](../../apps/studio/README.md) son çalışan sürümü gösterir.
+[Çekirdek testi](../../tests/editor_map.c) kaynakları ve hatalı girişleri
+grafik aygıtı olmadan denetler.

@@ -57,6 +57,13 @@ int main(int argc, char **argv) {
           MT_SUCCESS ||
       cell.column != 1 || cell.row != 1)
     return 1;
+  uint32_t generated[16], scratch[16];
+  const MtProcGen2D generator = {.columns = 4, .rows = 4};
+  const MtCaveSpec cave = {.scratch = {scratch, 16}, .wall_percent = 0};
+  if (mt_procgen2d_cave(generator, cave, (MtProcGrid){generated, 16}) !=
+          MT_SUCCESS ||
+      generated[0] != 1 || generated[5] != 0)
+    return 1;
   MtParticlePool2 *particles = NULL;
   if (mt_particles2_create((MtParticleConfig){.capacity = 4, .seed = 7},
                            &particles) != MT_SUCCESS)

@@ -2,7 +2,7 @@
 
 Colab, GitHub'a gönderilmiş bir değişikliği ayrı bir Linux makinesinde
 sınamak için isteğe bağlıdır. Motorun kurulumu ve GitHub Actions buna bağlı
-değildir. Geliştirme araçları değiştiği için motor sürümü 1.43.0 olarak kaldı.
+değildir. Her profil belirtilen Git kaydının [VERSION](../VERSION) değerini kullanır.
 
 ## İlk bağlantı
 
@@ -76,7 +76,7 @@ Pencere sunumu ve yeniden boyutlandırma için Xvfb içinde pencere
 yöneticisini başlat.
 
 ```bash
-export SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy
+export SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy LP_NUM_THREADS=2
 cmake --build build-night-normal -j1
 xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
   openbox >/tmp/mathot-wm.log 2>&1 &
@@ -85,6 +85,22 @@ xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
   ctest --test-dir build-night-normal -j1 --no-tests=error --output-on-failure
 '
 ```
+
+`LP_NUM_THREADS=2` llvmpipe işçi sayısını sınırlar. Derleme ile CTest yine
+`-j1` kullanır. D10.5 için çekirdek ve grafik kontrollerini ayrı çalıştırmak
+istersen aşağıdaki ilk komutu CPU oturumunda, son iki satırı grafik
+oturumunda aynı Xvfb ve Openbox betiğinin içinde çalıştır.
+
+```bash
+ctest --test-dir build-debug -j1 -R '^(tilemap\.procgen2d|editor\.editor_map)$' --output-on-failure --no-tests=error
+B=build-night-normal
+python3 tools/mathot_cli.py studio map-import "$B/mathot-editor" "$B/mathot-player" --shots-dir /content/mapshots
+```
+
+İkinci grafik geçişinde `B=build-night-sanitize` ve
+`LSAN_OPTIONS=suppressions=$PWD/cmake/lsan.supp` kullan. `map_import_ok`
+işareti iki pencere boyutunda canlı aktarımı, sekiz karo yönünü, taşınan
+projenin Studio ve Player karşılaştırmasını ve bozuk kayıt reddini özetler.
 
 [Bellek ve görsel denetimler](KABUL_KRITERLERI.md) için aynı ekran
 ayarlarını kullan. Yazılım sürücüsü ve sanal ses çıkışı fiziksel aygıt

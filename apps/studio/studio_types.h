@@ -893,9 +893,13 @@ typedef struct {
   MtCamera2 edit_camera;
 } StudioSysSnap;
 
+typedef struct StudioMap StudioMap;
 typedef struct StudioEditData StudioEditData;
 #ifdef MATHOT_STUDIO_EDITOR
 struct StudioEditData {
+  StudioMap *previous_map, *play_backup_map;
+  uint64_t next_map_poll;
+  bool map_paused, map_history, map_failed;
   int project_scene_count, scene_index;
   int diag_count;
   int diag_selected;

@@ -19,6 +19,41 @@
 - **Diagnostics & Keyboard:** `Shift+F7` opens Diagnostics, `Enter` jumps to the offending node, `F2`/`F3` edit name/transform, `Shift+F3` repairs missing assets.
 - **Player CLI:** `mathot-player --project <dir> [--load-save <slot>] [--replay <file>]`.
 
+## Import an LDtk or Tiled map
+
+1. Open a scene and stop Play. Drop an `.ldtk`, `.tmj` or `.tsx` file on Studio,
+   or press `Ctrl+K` and choose **Import Map...**. Keep dependencies under
+   the main file's folder. A standalone TSX opens as a sheet of tiles.
+2. Keep editing in LDtk or Tiled. The scene watches the source and its
+   referenced level, tileset and PNG files. Studio keeps your painted tiles
+   and native nodes on top. A partial save or a missing image leaves the
+   previous map intact.
+3. Search `@Lantern` or `@Lantern coins` in the command palette. Rows marked
+   **MAP** show the imported entity and its typed fields. Press Enter to
+   center the camera on it. Edit these fields in the source editor.
+4. Use **Pause Map Watch**, **Resume Map Watch**, **Remove Imported Map** or
+   **Restore Previous Map** in the command palette. Restore keeps one previous
+   revision and pauses the live link so a new disk change cannot overwrite it.
+5. Save the scene to write a `.mtmap` companion file. Copy it with the scene.
+   The standalone player and `.pak` exports use the embedded map and images.
+   After reopening, import the original file again to resume watching it.
+
+Use orthogonal Tiled maps with a regular PNG sheet, or LDtk levels with
+tiles, IntGrid and entities. Use **Walls**, **Collision** or **Solid** for a
+collision layer. An LDtk IntGrid value of zero is empty. Tiled tileset
+collision rectangles inherit tile flips. Solid shapes must be axis-aligned
+rectangles. Export Tiled data as a JSON array or Base64 with optional zlib or
+gzip compression. The [headless importer](../../src/editor/README.md) lists
+the limits and supported formats.
+
+Run the end-to-end check on a Vulkan display with both executables.
+
+```bash
+python3 tools/mathot_cli.py studio map-import \
+  build-night-normal/mathot-editor build-night-normal/mathot-player \
+  --shots-dir build-night-normal/map-shots
+```
+
 ## Historical Notes
 
 Detailed 1.x milestone logs and acceptance transcripts are archived in [`docs/archive/SUMMARY_1X.md`](../../docs/archive/SUMMARY_1X.md).

@@ -100,6 +100,7 @@ SCRIPT_STUDIO_SUITES: dict[str, str] = {
     "collider-prefab": "studyo-carpisma-prefab.py",
     "render2d": "studyo-cizim2d.py",
     "map-world": "studyo-harita-dunya.py",
+    "map-import": "studyo-harita-aktar.py",
     "anim-adv": "studyo-anim-ileri.py",
     "audio-adv": "studyo-ses-ileri.py",
     "input-ui-adv": "studyo-girdi-arayuz.py",

@@ -639,8 +639,13 @@ void panel_browser(Studio *s) {
   const float hint_x = search_x + search_w + 10.0f;
   const float hint_avail = right_lim - hint_x;
   if (hint_avail >= 112.0f) {
-    const char *hint =
-        hint_avail >= 196.0f ? "Drop PNG or WAV files here" : "Drop PNG / WAV";
+    const char *hint = "Drop files";
+    if (hint_avail >=
+        studio_ui_text_width(s, 0, "Drop PNG, WAV, LDtk, TMJ or TSX"))
+      hint = "Drop PNG, WAV, LDtk, TMJ or TSX";
+    else if (hint_avail >=
+             studio_ui_text_width(s, 0, "Drop images, audio or maps"))
+      hint = "Drop images, audio or maps";
     studio_ui_label_ui(s, hint_x, y + 15.0f, 0, th->text_muted, hint,
                        hint_avail);
     s->browser_hint_rect = studio_ui_area(hint_x, y + 7.0f, hint_avail, 16.0f);

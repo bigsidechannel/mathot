@@ -617,6 +617,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       pixel_snap ? roundf(cx - cam_pos.x * z) : (cx - a->camera.position.x * z);
   const float oy =
       pixel_snap ? roundf(cy + cam_pos.y * z) : (cy + a->camera.position.y * z);
+  studio_map_draw(s, v, (MtVec2){ox, oy}, z);
   if (draw_grid_and_sel && s->grid && !a->playing) {
     const MtColor faint = studio_theme_color(th->text_primary, th->grid_alpha);
     float d = z * a->grid_size;
@@ -1021,7 +1022,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     const MtColor blocked_col = {0.95f, 0.35f, 0.28f, 0.34f};
     const MtColor open_col = {0.22f, 0.85f, 0.72f, 0.14f};
     for (int i = 0; i < MT_EDITOR_TILE_CELLS; ++i) {
-      const bool blocked = s->tiles.col[i] != 0 || a->tiles[i] == 2;
+      const bool blocked = studio_nav_blocked(s, i);
       if (!blocked && (i % 3 != 0))
         continue;
       const float x =
@@ -1343,6 +1344,8 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       studio_ui_submit_lines(s, cross, 2);
     }
   }
+  if (draw_grid_and_sel && !a->playing)
+    studio_map_guides(s, v, (MtVec2){ox, oy}, z);
   if (a->playing) {
     char hud[64];
     SDL_snprintf(hud, sizeof(hud), "Score %lld", (long long)a->preview_score);

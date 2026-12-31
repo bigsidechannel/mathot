@@ -36,7 +36,9 @@ mathot_module(save src/save/save.c)
 add_library(mathot_editor_core STATIC
   src/editor/project.c src/editor/hub.c src/editor/scene.c src/editor/tools.c
   src/editor/runtime.c src/editor/logic.c src/editor/app.c
-  src/editor/script_editor.c src/editor/palette.c)
+  src/editor/script_editor.c src/editor/palette.c
+  src/editor/map_io.c src/editor/map_parse.c src/editor/map_scene.c src/editor/map_codec.c
+  src/editor/map_ldtk.c src/editor/map_tiled.c)
 target_compile_features(mathot_editor_core PRIVATE c_std_23)
 target_include_directories(mathot_editor_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/include")
@@ -45,7 +47,8 @@ mathot_module(ui src/ui/ui.c src/ui/text.c)
 mathot_module(math src/math/math2.c)
 mathot_module(physics src/physics/physics2.c src/physics/physics2_ccd.c)
 mathot_module(particles src/particles/particles2.c)
-mathot_module(tilemap src/tilemap/tilemap.c src/tilemap/tilemap_world.c)
+mathot_module(tilemap src/tilemap/tilemap.c src/tilemap/tilemap_world.c
+  src/tilemap/procgen2d.c src/tilemap/procgen_graph.c)
 mathot_module(graphics2 src/graphics2/graphics2.c)
 mathot_module(ai_physics2 src/ai_physics2/ai_physics2.c)
 mathot_module(script src/script/script_vm.c src/script/script_compiler.c src/script/script_vm2.c src/script/script2_compiler.c)
@@ -108,6 +111,7 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_editor_test(editor_app)
     mathot_editor_test(editor_script)
     mathot_editor_test(editor_palette)
+    mathot_editor_test(editor_map)
     mathot_test(ui menu)
     mathot_test(ui ui_layout)
     mathot_test(ui ui_focus)
@@ -116,6 +120,7 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_test(physics physics2_ext)
     mathot_test(particles particles2)
     mathot_test(tilemap tilemap)
+    mathot_test(tilemap procgen2d)
     mathot_test(adv2d adv2d)
     mathot_test(script_net script_net)
     mathot_test(soft2d soft2d)
@@ -210,6 +215,7 @@ if(MATHOT_GRAPHICS)
     target_link_libraries(mathot_clear PRIVATE mathot::mathot)
     add_library(mathot_studio_runtime OBJECT
       src/game_runtime/theme.c src/game_runtime/draw.c src/game_runtime/world.c
+      src/game_runtime/map_runtime.c
       src/game_runtime/library.c src/game_runtime/library_assets.c src/game_runtime/atlas.c src/game_runtime/sim.c
       src/game_runtime/sim_physics.c src/game_runtime/sim_runtime.c src/game_runtime/sim_anim.c
       src/game_runtime/sim_timeline.c src/game_runtime/sim_lighting.c
@@ -237,7 +243,7 @@ if(MATHOT_GRAPHICS)
       apps/studio/inspector_panel.c apps/studio/drawer.c apps/studio/drawer_tabs.c
       apps/studio/drawer_tabs_fx.c
       apps/studio/widgets.c apps/studio/selection.c apps/studio/hub_ui.c
-      apps/studio/script_ui.c apps/studio/palette_ui.c
+      apps/studio/script_ui.c apps/studio/palette_ui.c apps/studio/map_import.c
       apps/studio/layout.c apps/studio/package.c apps/studio/persistence.c
       apps/studio/gizmo.c apps/studio/gizmo_draw.c tests/studio/gizmo_test.c
       tests/studio/zorder_align_test.c
@@ -258,7 +264,7 @@ if(MATHOT_GRAPHICS)
       tests/studio/diag_kb_test.c
       tests/studio/collider_prefab_test.c
       tests/studio/render2d_test.c
-      tests/studio/map_world_test.c
+      tests/studio/map_world_test.c tests/studio/map_import_test.c
       tests/studio/anim_adv_test.c
       tests/studio/audio_adv_test.c
       tests/studio/input_ui_adv_test.c tests/studio/gamepad_test.c
@@ -372,6 +378,7 @@ if(MATHOT_FILES)
   mathot_module(resources src/resources/resources.c src/resources/ktx2.c)
   mathot_module(scene src/scene/scene.c)
   target_include_directories(mathot_resources SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/stb")
+  target_include_directories(mathot_editor_core SYSTEM PRIVATE "${MATHOT_DEPS_DIR}/stb")
   if(UNIX)
     target_link_libraries(mathot_resources PRIVATE Threads::Threads)
   endif()
@@ -499,6 +506,11 @@ if(MATHOT_FILES)
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-harita-dunya.py"
           "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")
         set_tests_properties(editor.map_world PROPERTIES LABELS studio TIMEOUT 180
+          FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+        add_test(NAME editor.map_import COMMAND Python3::Interpreter
+          "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-harita-aktar.py"
+          "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")
+        set_tests_properties(editor.map_import PROPERTIES LABELS studio TIMEOUT 180
           FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
         add_test(NAME editor.anim_adv COMMAND Python3::Interpreter
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-anim-ileri.py"

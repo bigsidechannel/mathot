@@ -10,6 +10,17 @@
 
 Each tile maps to an acceptance criterion in [`docs/atlas/kriterler.tsv`](docs/atlas/kriterler.tsv) ([interactive map](docs/atlas/index.html) · [atlas guide](docs/atlas/README.md) · [wave queue](docs/DALGA_KUYRUGU.md)).
 
+## Build a 2D world
+
+Use the [C23 world generation API](include/mathot/procgen2d.h) to generate
+seeded caves, connected dungeons, tile patterns and spaced points. The
+[SDK example](examples/consumer/main.c) shows the buffers for a small cave.
+
+In Studio, drop an LDtk project, a Tiled JSON map or a TSX tileset onto a
+scene. Search imported objects and their fields with `Ctrl+K` and `@`.
+[Map import and live updates](apps/studio/README.md#import-an-ldtk-or-tiled-map)
+explains how to keep changes linked and save a portable copy.
+
 ## Architecture Overview
 
 | Directory | Purpose |
