@@ -456,6 +456,9 @@ if(MATHOT_FILES)
       add_test(NAME tools.new_project COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_new_project.py")
       set_tests_properties(tools.new_project PROPERTIES TIMEOUT 45)
+      add_test(NAME tools.scene_apply COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_scene_apply.py")
+      set_tests_properties(tools.scene_apply PROPERTIES TIMEOUT 45)
       add_test(NAME tools.wasm_package COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm_package.py")
       set_tests_properties(tools.wasm_package PROPERTIES TIMEOUT 20)

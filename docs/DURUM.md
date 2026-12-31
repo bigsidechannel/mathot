@@ -40,9 +40,10 @@ eklendi. Studio'da `Ctrl+K` ile `Import Map...` seçilir. Sahne kaydı
 seçilir. Boyanmış karolar ve yerleşik düğümler korunur. Genel C23 SDK'sına
 beş işlev eklendi. 2.1 hedefi yayımlanana kadar `VERSION` 2.0.0 kalır.
 
-Yazılımda D10.5 doğrulamaları ve platform CI işleri tamamlandıktan sonra
-D10.6 (`GH-17.07`, `GH-17.02`) ile `llms.txt`, `sdk-manifest.json` ve
-şemalı `mathot_cli.py scene apply` ele alınacak.
+D10.6 (`GH-17.07`, `GH-17.02`) ile `docs/llms.txt`, `docs/sdk-manifest.json`
+(`mathot_cli.py llms`) ve şemalı `mathot_cli.py scene apply` eklendi. Sahne
+işlemleri düğüm düzeyindedir. Karo, kural ve çarpıştırıcı işlemleri sonraya
+kaldı.
 
 ## Sıradaki iş
 

@@ -1,0 +1,2777 @@
+{
+  "schema": "mathot-sdk-manifest-v1",
+  "version": "2.0.0",
+  "language": "C23 (ISO), pure 2D",
+  "include": "#include <mathot/mathot.h>",
+  "modules": [
+    {
+      "header": "mathot/accessibility.h",
+      "types": [
+        "MtAccessibility",
+        "MtColorPair",
+        "MtColorblindMode"
+      ],
+      "functions": [
+        {
+          "name": "mt_accessibility_default",
+          "returns": "MtAccessibility",
+          "params": "void",
+          "brief": "Metin ölçekleme, azaltılmış hareket, yüksek karşıtlık ve renk körlüğü uyarlama profili."
+        },
+        {
+          "name": "mt_accessibility_scale_font",
+          "returns": "MtResult",
+          "params": "const MtAccessibility *profile, float base_px, float *out_px",
+          "brief": "Temel yazı boyutunu erişilebilirlik profiliyle ölçekler."
+        },
+        {
+          "name": "mt_color_accessibility",
+          "returns": "MtColor",
+          "params": "MtColor color, MtColorblindMode mode, bool high_contrast",
+          "brief": "Doğrusal RGBA rengini seçilen renk körlüğü ve yüksek karşıtlık kipine göre dönüştürür."
+        },
+        {
+          "name": "mt_color_luminance",
+          "returns": "float",
+          "params": "MtColor color",
+          "brief": "Ön plan ve arka plan renk çifti (karşıtlık ölçümü için)."
+        },
+        {
+          "name": "mt_color_contrast_ratio",
+          "returns": "float",
+          "params": "MtColorPair pair",
+          "brief": "İki doğrusal renk arasındaki WCAG göreli karşıtlık oranını hesaplar."
+        },
+        {
+          "name": "mt_color_grayscale",
+          "returns": "MtColor",
+          "params": "MtColor color",
+          "brief": "Doğrusal RGBA rengini saydamlık kanalını koruyarak gri tonlamaya dönüştürür."
+        }
+      ]
+    },
+    {
+      "header": "mathot/ai_physics2.h",
+      "types": [
+        "MtBtStatus",
+        "MtObb2",
+        "MtPathQuery",
+        "MtRay2",
+        "MtRayHit2",
+        "MtRayLayerHit2",
+        "MtRayTarget2"
+      ],
+      "functions": [
+        {
+          "name": "mt_raycast_aabb2",
+          "returns": "MtResult",
+          "params": "MtRay2 ray, MtAabb2 box, MtRayHit2 *out",
+          "brief": "2D ışın izleme, OBB çarpışma (SAT), A* yol bulma ve AI yapıları."
+        },
+        {
+          "name": "mt_raycast_circle2",
+          "returns": "MtResult",
+          "params": "MtRay2 ray, MtCircle2 circle, MtRayHit2 *out",
+          "brief": "Işının 2D daire ile en yakın kesişimini hesaplar."
+        },
+        {
+          "name": "mt_raycast_aabb2_filtered",
+          "returns": "MtResult",
+          "params": "MtRay2 ray, MtLayerFilter ray_filter, const MtRayTarget2 *targets, size_t target_count, MtRayLayerHit2 *out",
+          "brief": "Işını karşılıklı katman/maske eşleşen AABB hedefleriyle sınar ve en yakın kesişimi döndürür. Eşit uzaklıkta daha düşük dizi dizinli hedef seçilir."
+        },
+        {
+          "name": "mt_collide_obb2",
+          "returns": "MtResult",
+          "params": "MtObb2 a, MtObb2 b, bool *out_hit",
+          "brief": "İki döndürülmüş 2D kutunun (OBB) SAT çarpışma testini yapar."
+        },
+        {
+          "name": "mt_astar_tilemap",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtPathQuery query, MtTileCoord *out_path, size_t max_steps, size_t *out_len",
+          "brief": "Karo haritasında boş (tile == 0) hücreler üzerinden 4-komşulu A* en kısa yolunu bulur."
+        },
+        {
+          "name": "mt_bt_sequence",
+          "returns": "MtBtStatus",
+          "params": "const MtBtStatus *children, size_t count",
+          "brief": "Sıralı davranış ağacı (Sequence): tümü başarılıysa SUCCESS."
+        },
+        {
+          "name": "mt_bt_selector",
+          "returns": "MtBtStatus",
+          "params": "const MtBtStatus *children, size_t count",
+          "brief": "Seçici davranış ağacı (Selector): biri başarılıysa SUCCESS."
+        }
+      ]
+    },
+    {
+      "header": "mathot/animation.h",
+      "types": [
+        "MtAnimClip",
+        "MtAnimEvent",
+        "MtAnimFrame",
+        "MtAnimMode",
+        "MtAnimState",
+        "MtAnimTransition",
+        "MtAnimTransitionOut",
+        "MtAnimTransitionStep"
+      ],
+      "functions": [
+        {
+          "name": "mt_anim_validate",
+          "returns": "MtResult",
+          "params": "MtAnimClip clip, uint64_t *total_duration_ns",
+          "brief": "Deterministik sprite animasyon zamanlaması ve durum geçişleri."
+        },
+        {
+          "name": "mt_anim_init",
+          "returns": "MtResult",
+          "params": "MtAnimClip clip, MtAnimState *out",
+          "brief": "Klibi doğrulayıp animasyon durumunu ilk karede başlatır."
+        },
+        {
+          "name": "mt_anim_restart",
+          "returns": "MtResult",
+          "params": "MtAnimClip clip, MtAnimState *state",
+          "brief": "Oynatmayı ilk kareye ve sıfır zamana döndürüp yeniden başlatır."
+        },
+        {
+          "name": "mt_anim_pause",
+          "returns": "MtResult",
+          "params": "MtAnimState *state",
+          "brief": "Oynatmayı mevcut kare ve zamanda duraklatır."
+        },
+        {
+          "name": "mt_anim_resume",
+          "returns": "MtResult",
+          "params": "MtAnimState *state",
+          "brief": "Duraklatılmış ve tamamlanmamış oynatmayı kaldığı yerden sürdürür. Tamamlanmış tek seferlik klip mt_anim_restart ile yeniden başlatılır."
+        },
+        {
+          "name": "mt_anim_step",
+          "returns": "MtResult",
+          "params": "MtAnimClip clip, MtAnimState *state, uint64_t delta_ns",
+          "brief": "Animasyon durumunu nanosaniye cinsinden verilen aralıkla ilerletir. Aynı toplam süre farklı pozitif aralıklarla bölündüğünde aynı kare ve kare içi zamana ulaşır. Duraklatılmış veya tamamlanmış durumda değişmez."
+        },
+        {
+          "name": "mt_anim_current_frame",
+          "returns": "MtResult",
+          "params": "MtAnimClip clip, const MtAnimState *state, uint32_t *out_frame_index",
+          "brief": "Tek bir geçişte tek seferlik izlenen en fazla olay kimliği."
+        },
+        {
+          "name": "mt_anim_transition_begin",
+          "returns": "MtResult",
+          "params": "MtAnimClip from_clip, const MtAnimState *from_state, MtAnimClip to_clip, uint64_t duration_ns, MtAnimTransition *out",
+          "brief": "Çıkan klipten giren klibe deterministik bir geçiş başlatır. Süre sıfırsa geçiş doğrudan tamamlanmış olarak giren klibe devredilir."
+        },
+        {
+          "name": "mt_anim_transition_step",
+          "returns": "MtResult",
+          "params": "MtAnimTransition *transition, MtAnimTransitionStep step, MtAnimTransitionOut *out",
+          "brief": "Animasyon geçişini ilerletir ve olayları geçiş başına bir kez döndürür. Aynı olay kimliği çıkan ve giren klipte birlikte bulunsa bile aktif geçiş boyunca yalnızca bir kez üretilir. Çıktı tamponu dolsa da count toplam tetiklenen sayıyı bildirir; kapasite dışındaki kimlikler yazılmaz."
+        }
+      ]
+    },
+    {
+      "header": "mathot/audio.h",
+      "types": [
+        "MtAudio",
+        "MtPlayback",
+        "MtVoice",
+        "MtVoiceSpec"
+      ],
+      "functions": [
+        {
+          "name": "mt_audio_create",
+          "returns": "MtResult",
+          "params": "MtResources *resources, MtAudioMode mode, MtAudio **out",
+          "brief": "48 kHz stereo ses çıkışı veya aygıtsız PCM üretimi."
+        },
+        {
+          "name": "mt_audio_destroy",
+          "returns": "void",
+          "params": "MtAudio *audio",
+          "brief": "Tüm oynatımları durdurur, varlıkları ve motoru bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_audio_play",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, MtAsset asset, MtPlayback playback, MtVoice *out",
+          "brief": "WAV, FLAC veya MP3 ikili varlığından bağımsız oynatım başlatır."
+        },
+        {
+          "name": "mt_audio_volume",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, MtVoice voice, float volume",
+          "brief": "Geçerli oynatımın düzeyini [0,1] aralığında değiştirir. Hatalı kimlik veya değer MT_ERROR_INVALID_ARGUMENT döndürür, düzeyi korur."
+        },
+        {
+          "name": "mt_audio_stop",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, MtVoice voice",
+          "brief": "Belirtilen oynatımı ve varlık başvurusunu bırakır. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir."
+        },
+        {
+          "name": "mt_audio_playing",
+          "returns": "bool",
+          "params": "const MtAudio *audio, MtVoice voice",
+          "brief": "Geçerli kimlik çalıyorsa true, bitmiş veya geçersizse false."
+        },
+        {
+          "name": "mt_audio_collect",
+          "returns": "void",
+          "params": "MtAudio *audio",
+          "brief": "Doğal olarak biten oynatımları ve varlıklarını bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_audio_mix",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, float *stereo, uint32_t frames",
+          "brief": "Aygıtsız motorun karışımını çağıran belleğine yazar."
+        },
+        {
+          "name": "mt_audio_play_bus",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, MtAsset asset, MtVoiceSpec spec, MtVoice *out",
+          "brief": "Veri yolu, doğrusal ses düzeyi, stereo konum ve döngü ayarları."
+        },
+        {
+          "name": "mt_audio_pan",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, MtVoice voice, float pan",
+          "brief": "Geçerli oynatımın stereo denge konumunu [-1,1] aralığında günceller."
+        },
+        {
+          "name": "mt_audio_set_spatial",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, MtVoice voice, const MtSpatialListener *listener, const MtSpatialSource *source",
+          "brief": "Dinleyici ve kaynak konumuna göre oynatımın zayıflama ve stereo konumunu günceller."
+        },
+        {
+          "name": "mt_audio_set_mixer",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, const MtAudioBusMixer *mixer",
+          "brief": "Motorun çoklu veri yolu mikser durumunu günceller ve tüm etkin oynatımlara uygular."
+        },
+        {
+          "name": "mt_audio_stop_bus",
+          "returns": "MtResult",
+          "params": "MtAudio *audio, MtAudioBus bus",
+          "brief": "Belirtilen veri yolundaki tüm etkin oynatımları durdurur ve varlık başvurularını bırakır."
+        },
+        {
+          "name": "mt_audio_stop_all",
+          "returns": "void",
+          "params": "MtAudio *audio",
+          "brief": "Tüm etkin oynatımları durdurur ve varlık başvurularını bırakır. NULL etkisizdir."
+        },
+        {
+          "name": "mt_audio_voice_count",
+          "returns": "size_t",
+          "params": "const MtAudio *audio",
+          "brief": "Halen canlı olan oynatım sayısını döndürür. NULL için 0."
+        }
+      ]
+    },
+    {
+      "header": "mathot/audio_dsp.h",
+      "types": [
+        "MtAudioBus",
+        "MtAudioBusMixer",
+        "MtAudioBusState",
+        "MtAudioMixer",
+        "MtLowpassFilter",
+        "MtLowpassSpec",
+        "MtSpatialListener",
+        "MtSpatialSource",
+        "MtStereoGains"
+      ],
+      "functions": [
+        {
+          "name": "mt_audio_spatial_gains",
+          "returns": "MtResult",
+          "params": "const MtSpatialListener *listener, const MtSpatialSource *source, MtStereoGains *out",
+          "brief": "2D uzamsal ses zayıflama/panning, mikser veri yolu kazancı ve tek kutuplu alçak geçiren (low-pass) DSP filtresi."
+        },
+        {
+          "name": "mt_audio_mixer_gain",
+          "returns": "MtResult",
+          "params": "const MtAudioMixer *mixer, MtAudioBus bus, float *out_gain",
+          "brief": "Belirtilen mikser kanalının etkin doğrusal kazancını hesaplar."
+        },
+        {
+          "name": "mt_dsp_lowpass_init",
+          "returns": "MtResult",
+          "params": "MtLowpassSpec spec, MtLowpassFilter *out",
+          "brief": "Tek kutuplu alçak geçiren DSP filtresini başlatır."
+        },
+        {
+          "name": "mt_dsp_lowpass_apply",
+          "returns": "MtResult",
+          "params": "MtLowpassFilter *filter, float *samples, size_t count",
+          "brief": "Mono kayan noktalı örnek dizisine yerinde alçak geçiren filtre uygular."
+        },
+        {
+          "name": "mt_audio_bus_mixer_default",
+          "returns": "MtAudioBusMixer",
+          "params": "void",
+          "brief": "Çoklu veri yolu mikserinde desteklenen kanal sayısı."
+        },
+        {
+          "name": "mt_audio_bus_mixer_gain",
+          "returns": "MtResult",
+          "params": "const MtAudioBusMixer *mixer, MtAudioBus bus, float *out_gain",
+          "brief": "Susturma ve solo kurallarıyla belirtilen kanalın etkin doğrusal kazancını hesaplar. Herhangi bir kanalda solo etkinse solo olmayan kanallar sıfır kazanç alır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/behavior.h",
+      "types": [
+        "MtBtLinkSpec",
+        "MtBtNode",
+        "MtBtNodeKind",
+        "MtBtTree"
+      ],
+      "functions": [
+        {
+          "name": "mt_bt_init",
+          "returns": "void",
+          "params": "MtBtTree *tree",
+          "brief": "Sabit kapasiteli, dinamik bellek ayırmayan yapay zekâ davranış ağacı (Behavior Tree: Leaf, Sequence, Selector, Inverter)."
+        },
+        {
+          "name": "mt_bt_add_leaf",
+          "returns": "MtResult",
+          "params": "MtBtTree *tree, MtBtLeafFn fn, uint16_t *out_id",
+          "brief": "Ağaca yeni bir yaprak düğüm ekler."
+        },
+        {
+          "name": "mt_bt_add_composite",
+          "returns": "MtResult",
+          "params": "MtBtTree *tree, MtBtNodeKind kind, uint16_t *out_id",
+          "brief": "Ağaca bileşik (Sequence, Selector, Inverter) düğüm ekler."
+        },
+        {
+          "name": "mt_bt_attach",
+          "returns": "MtResult",
+          "params": "MtBtTree *tree, MtBtLinkSpec link",
+          "brief": "Bir alt düğümü bileşik üst düğüme bağlar."
+        },
+        {
+          "name": "mt_bt_set_root",
+          "returns": "MtResult",
+          "params": "MtBtTree *tree, uint16_t root_id",
+          "brief": "Ağacın kök düğümünü belirler."
+        },
+        {
+          "name": "mt_bt_tick",
+          "returns": "MtResult",
+          "params": "const MtBtTree *tree, void *blackboard, MtBtStatus *out_status",
+          "brief": "Davranış ağacını kök düğümden başlayarak bir adım yürütür."
+        }
+      ]
+    },
+    {
+      "header": "mathot/debug.h",
+      "types": [
+        "MtConsole",
+        "MtConsoleActions",
+        "MtFrameEnd",
+        "MtMetrics"
+      ],
+      "functions": [
+        {
+          "name": "mt_console_create",
+          "returns": "MtResult",
+          "params": "MtConsoleActions actions, MtConsole **out",
+          "brief": "Debug ve RelWithDebInfo derlemeleri için geliştirici konsolu."
+        },
+        {
+          "name": "mt_console_destroy",
+          "returns": "void",
+          "params": "MtConsole *console",
+          "brief": "Açık ölçümü iptal edip konsolu bırakır. NULL etkisizdir."
+        },
+        {
+          "name": "mt_console_command",
+          "returns": "MtResult",
+          "params": "MtConsole *console, const char *command",
+          "brief": "Tek komut çalıştırır. Komut çağrıda geçerli, sıfır sonlu ASCII. fps ve log görünümü açıp kapatır. scene AD ve reload kayıtlı işlemleri çağırır. AD 1–63 harf, rakam, alt çizgi veya tire içerir. Başarı MT_SUCCESS, tanımsız komut veya eksik veri MT_ERROR_INVALID_ARGUMENT, uygulama hatası kendi kodunu döndürür. Hata geçmişe yazılır."
+        },
+        {
+          "name": "mt_console_fps_visible",
+          "returns": "bool",
+          "params": "const MtConsole *console",
+          "brief": "FPS görünümü açık mı? NULL için false."
+        },
+        {
+          "name": "mt_console_log_visible",
+          "returns": "bool",
+          "params": "const MtConsole *console",
+          "brief": "Günlük görünümü açık mı? NULL için false."
+        },
+        {
+          "name": "mt_console_logger",
+          "returns": "MtLogger",
+          "params": "MtConsole *console",
+          "brief": "Konsol ömrü boyunca geçerli günlük alıcısı döndürür. NULL için sessiz alıcı. Kayıt metnini kopyalar."
+        },
+        {
+          "name": "mt_console_line",
+          "returns": "const char",
+          "params": "const MtConsole *console, unsigned index",
+          "brief": "En yenisi 0 olmak üzere son 16 satırdan birini ödünç verir. Sonraki kayda veya kapanışa kadar geçerlidir. Eksikse NULL döner."
+        },
+        {
+          "name": "mt_console_begin_frame",
+          "returns": "MtResult",
+          "params": "MtConsole *console, uint64_t time_ns",
+          "brief": "Artan zaman kaynağından nanosaniye cinsinden başlangıç kaydeder. Açık ölçüm veya NULL durumunda MT_ERROR_INVALID_ARGUMENT, aksi halde MT_SUCCESS döner. Hata önceki durumu korur."
+        },
+        {
+          "name": "mt_console_end_frame",
+          "returns": "MtResult",
+          "params": "MtConsole *console, MtFrameEnd end",
+          "brief": "Ölçümü bitirir. Aynı kaynaktan başlangıçtan büyük bitiş zamanı (ns) ve karedeki çizim çağrısı sayısını alır. Başarıda MT_SUCCESS, geçersiz durumda MT_ERROR_INVALID_ARGUMENT döner. Hata açık ölçümü ve son tamamlanan değerleri korur."
+        },
+        {
+          "name": "mt_console_cancel_frame",
+          "returns": "void",
+          "params": "MtConsole *console",
+          "brief": "Açık ölçümü sayaçları değiştirmeden bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_console_metrics",
+          "returns": "MtMetrics",
+          "params": "const MtConsole *console",
+          "brief": "Son ölçüm kopyası. İlk bitişten önce ve NULL için sıfırlar."
+        }
+      ]
+    },
+    {
+      "header": "mathot/events.h",
+      "types": [
+        "MtBusEvent",
+        "MtEventBus",
+        "MtEventSubSpec",
+        "MtFsm",
+        "MtFsmTransition"
+      ],
+      "functions": [
+        {
+          "name": "mt_event_bus_init",
+          "returns": "void",
+          "params": "MtEventBus *bus",
+          "brief": "Sabit kapasiteli, dinamik bellek ayırmayan tür güvenli olay veri yolu (pub/sub FIFO kuyruğu) ve deterministik sonlu durum makinesi (FSM)."
+        },
+        {
+          "name": "mt_event_bus_subscribe",
+          "returns": "MtResult",
+          "params": "MtEventBus *bus, MtEventSubSpec spec",
+          "brief": "Olay veri yoluna yeni bir abone ekler."
+        },
+        {
+          "name": "mt_event_bus_publish",
+          "returns": "MtResult",
+          "params": "MtEventBus *bus, MtBusEvent event",
+          "brief": "Olayı FIFO kuyruğunun sonuna ekler."
+        },
+        {
+          "name": "mt_event_bus_dispatch",
+          "returns": "MtResult",
+          "params": "MtEventBus *bus, size_t *out_dispatched",
+          "brief": "Kuyruktaki bekleyen tüm olayları FIFO sırayla abonelere dağıtır. Dağıtım sırasında yeni yayınlanan olaylar bir sonraki dispatch çağrısına bırakılır."
+        },
+        {
+          "name": "mt_fsm_init",
+          "returns": "MtResult",
+          "params": "uint32_t initial_state, MtFsm *out",
+          "brief": "Sonlu durum makinesini başlangıç durumuyla kurar."
+        },
+        {
+          "name": "mt_fsm_add_transition",
+          "returns": "MtResult",
+          "params": "MtFsm *fsm, MtFsmTransition transition",
+          "brief": "Durum makinesine deterministik bir geçiş kuralı ekler."
+        },
+        {
+          "name": "mt_fsm_trigger",
+          "returns": "MtResult",
+          "params": "MtFsm *fsm, uint32_t trigger, bool *out_changed",
+          "brief": "Verilen tetikleyiciyi güncel duruma uygular."
+        }
+      ]
+    },
+    {
+      "header": "mathot/files.h",
+      "types": [
+        "MtBlob",
+        "MtSettings",
+        "MtValue",
+        "MtVfs"
+      ],
+      "functions": [
+        {
+          "name": "mt_vfs_open",
+          "returns": "MtResult",
+          "params": "const char *root, MtVfs **out",
+          "brief": "Klasör ve paket tabanlı mantıksal yollar ve TOML değerleri."
+        },
+        {
+          "name": "mt_vfs_open_package",
+          "returns": "MtResult",
+          "params": "const char *path, MtVfs **out",
+          "brief": "Yerel UTF-8 yoldan küçük bir .pak v1 arşivini belleğe alır. Başarıda out çağırana ait kökü alır. mt_vfs_close ile bırakılır. Geçersiz girdi, tahsis, eksik veya bozuk paket hatası çıktıyı korur."
+        },
+        {
+          "name": "mt_vfs_close",
+          "returns": "void",
+          "params": "MtVfs *files",
+          "brief": "Dosya kökünü bırakır. NULL etkisizdir."
+        },
+        {
+          "name": "mt_vfs_read",
+          "returns": "MtResult",
+          "params": "const MtVfs *files, const char *path, MtBlob *out",
+          "brief": "Bağıl UTF-8 yolu okur. Ayraç eğik çizgidir."
+        },
+        {
+          "name": "mt_blob_free",
+          "returns": "void",
+          "params": "MtBlob *blob",
+          "brief": "Çağıranın verisini bırakıp alanları sıfırlar. NULL etkisizdir."
+        },
+        {
+          "name": "mt_settings_load",
+          "returns": "MtResult",
+          "params": "const MtVfs *files, const char *path, MtSettings **out",
+          "brief": "Yaşayan kökten UTF-8 mantıksal yoldaki TOML verisini ayrıştırır. Başarıda out bağımsız nesneyi alır, mt_settings_destroy ile bırakır. Hatalı TOML, geçersiz girdi, tahsis veya G/Ç hatası çıktıyı korur."
+        },
+        {
+          "name": "mt_settings_destroy",
+          "returns": "void",
+          "params": "MtSettings *settings",
+          "brief": "Ayarları ve ödünç metinleri bırakır. NULL etkisizdir."
+        },
+        {
+          "name": "mt_settings_get",
+          "returns": "MtResult",
+          "params": "const MtSettings *settings, const char *key, MtValueType type, MtValue *out",
+          "brief": "Noktayla ayrılmış 1–255 baytlık anahtarı seçilen türde okur."
+        }
+      ]
+    },
+    {
+      "header": "mathot/graphics2.h",
+      "types": [
+        "MtBone2",
+        "MtLight2",
+        "MtOccluder2",
+        "MtRichTextLayout",
+        "MtRichTextMetrics",
+        "MtSkeletonBlendSpec"
+      ],
+      "functions": [
+        {
+          "name": "mt_light2_sample",
+          "returns": "MtResult",
+          "params": "MtLight2 light, MtVec2 point, const MtOccluder2 *occluders, size_t occluder_count, float *out_level",
+          "brief": "2D ışık/gölge görüş hattı, 2D iskelet animasyonu ve zengin metin."
+        },
+        {
+          "name": "mt_skeleton2_solve",
+          "returns": "MtResult",
+          "params": "const MtBone2 *bones, size_t count, MtTransform2 *out_world",
+          "brief": "2D kemik hiyerarşisinin dünya dönüşümlerini hesaplar."
+        },
+        {
+          "name": "mt_skeleton2_blend",
+          "returns": "MtResult",
+          "params": "MtSkeletonBlendSpec spec, MtBone2 *out_pose",
+          "brief": "İskelet poz karışımı girdisi."
+        },
+        {
+          "name": "mt_richtext_wrap",
+          "returns": "MtResult",
+          "params": "const char *utf8, MtRichTextLayout layout, MtRichTextMetrics *out",
+          "brief": "Renk etiketlerini ([color=...], [/color]) ayıklayıp metni kırar."
+        }
+      ]
+    },
+    {
+      "header": "mathot/i18n.h",
+      "types": [
+        "MtI18n",
+        "MtI18nBinding",
+        "MtI18nEntry",
+        "MtI18nPluralQuery"
+      ],
+      "functions": [
+        {
+          "name": "mt_i18n_init",
+          "returns": "MtResult",
+          "params": "MtI18n *table, const char *default_locale",
+          "brief": "UTF-8 destekli anahtar-değer yerelleştirme tablosu, çalışma zamanı dil değişimi ve tekil/çoğul seçim yardımcısı."
+        },
+        {
+          "name": "mt_i18n_set_locale",
+          "returns": "MtResult",
+          "params": "MtI18n *table, const char *locale",
+          "brief": "Çalışma zamanında etkin dili değiştirir."
+        },
+        {
+          "name": "mt_i18n_add",
+          "returns": "MtResult",
+          "params": "MtI18n *table, MtI18nBinding binding",
+          "brief": "Tabloya yeni çeviri ekler veya aynı dil+anahtar varsa günceller."
+        },
+        {
+          "name": "mt_i18n_get",
+          "returns": "const char",
+          "params": "const MtI18n *table, const char *key",
+          "brief": "Etkin dilde anahtara karşılık gelen UTF-8 metni döndürür. Bulunamazsa anahtarın kendisini geri dönüş olarak döndürür."
+        },
+        {
+          "name": "mt_i18n_plural",
+          "returns": "const char",
+          "params": "const MtI18n *table, MtI18nPluralQuery query",
+          "brief": "Sayıya göre tekil veya çoğul anahtarın çevirisini döndürür."
+        }
+      ]
+    },
+    {
+      "header": "mathot/image.h",
+      "types": [
+        "MtImage"
+      ],
+      "functions": []
+    },
+    {
+      "header": "mathot/input.h",
+      "types": [
+        "MtAction",
+        "MtGamepadButton",
+        "MtGamepadDisconnect",
+        "MtGamepadEvent",
+        "MtInput",
+        "MtKeyBinding",
+        "MtKeyEvent",
+        "MtKeyRebind",
+        "MtStep"
+      ],
+      "functions": [
+        {
+          "name": "mt_input_create",
+          "returns": "MtResult",
+          "params": "uint64_t interval_ns, MtInput **out",
+          "brief": "Zaman damgalı tuşları sabit fizik adımlarına dağıtır."
+        },
+        {
+          "name": "mt_input_destroy",
+          "returns": "void",
+          "params": "MtInput *input",
+          "brief": "Sahip olunan eşleyiciyi ve olaylarını bırakır. NULL etkisizdir."
+        },
+        {
+          "name": "mt_input_bind",
+          "returns": "MtResult",
+          "params": "MtInput *input, uint32_t key, unsigned action",
+          "brief": "Fiziksel tuşu uygulamanın seçtiği eyleme bağlar."
+        },
+        {
+          "name": "mt_input_push",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtKeyEvent event",
+          "brief": "Bağlı tuş değişimini kopyalar. Bağsız tuşu yok sayar."
+        },
+        {
+          "name": "mt_input_step",
+          "returns": "bool",
+          "params": "MtInput *input, uint64_t elapsed_ns, MtStep *out",
+          "brief": "Hazırsa bir fizik adımı tüketir. Her görüntü karesinde false alınana dek çağır. Önce karedeki tüm olayları zaman sırasıyla ilet."
+        },
+        {
+          "name": "mt_input_bind_gamepad",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtGamepadButton button, unsigned action",
+          "brief": "Kumanda düğmesini seçilen eyleme bağlar. Klavye tuşlarıyla aynı eylemi paylaşabilir."
+        },
+        {
+          "name": "mt_input_gamepad_connect",
+          "returns": "MtResult",
+          "params": "MtInput *input, uint32_t device_id",
+          "brief": "Pozitif kimlikli oyun kumandasını bağlı olarak kaydeder."
+        },
+        {
+          "name": "mt_input_gamepad_disconnect",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtGamepadDisconnect event",
+          "brief": "Bağlı oyun kumandasını ayırır ve basılı bıraktığı düğmeler için verilen zamanda bırakma olayları üretir."
+        },
+        {
+          "name": "mt_input_gamepad_connected",
+          "returns": "bool",
+          "params": "const MtInput *input, uint32_t device_id",
+          "brief": "Verilen kumanda kimliğinin bağlı olup olmadığını döndürür."
+        },
+        {
+          "name": "mt_input_push_gamepad",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtGamepadEvent event",
+          "brief": "Bağlı kumandadan gelen düğme olayını zaman sırasıyla kuyruğa ekler."
+        },
+        {
+          "name": "mt_input_unbind",
+          "returns": "MtResult",
+          "params": "MtInput *input, uint32_t key",
+          "brief": "Klavye tuşu ile eylem dizini arasındaki bağ kaydı."
+        },
+        {
+          "name": "mt_input_rebind",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtKeyRebind spec",
+          "brief": "Bir eylemin klavye bağını çakışmadan ve takılı tuş bırakmadan değiştirir. Yeni tuş başka bir eyleme bağlıysa o eylemden devralınır."
+        },
+        {
+          "name": "mt_input_get_bindings",
+          "returns": "size_t",
+          "params": "const MtInput *input, MtKeyBinding *out, size_t capacity",
+          "brief": "Eşleyicideki tüm klavye bağlarını listeler."
+        }
+      ]
+    },
+    {
+      "header": "mathot/jobs.h",
+      "types": [
+        "MtJobQueue"
+      ],
+      "functions": [
+        {
+          "name": "mt_job_queue_create",
+          "returns": "MtResult",
+          "params": "size_t capacity, MtJobQueue **out",
+          "brief": "Tek işçili, sınırlı ve kabul sırasını koruyan iş kuyruğu."
+        },
+        {
+          "name": "mt_job_queue_submit",
+          "returns": "MtResult",
+          "params": "MtJobQueue *queue, MtJobFn run, void *context",
+          "brief": "Yer açılmasını beklemeden iş gönderir. Çoklu üreticiye uygundur."
+        },
+        {
+          "name": "mt_job_queue_close",
+          "returns": "MtResult",
+          "params": "MtJobQueue *queue",
+          "brief": "Yeni gönderimleri durdurur. Kabul edilen işler tamamlanana dek işçi çalışır. Bu çağrı işlerin bitmesini beklemez. Tekrarlanabilir."
+        },
+        {
+          "name": "mt_job_queue_destroy",
+          "returns": "MtResult",
+          "params": "MtJobQueue *queue",
+          "brief": "Kuyruğu kapatır, tüm işleri bekler ve kuyruğu serbest bırakır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/log.h",
+      "types": [
+        "MtLogEvent",
+        "MtLogLevel",
+        "MtLogger",
+        "MtResult"
+      ],
+      "functions": [
+        {
+          "name": "mt_result_name",
+          "returns": "const char",
+          "params": "MtResult result",
+          "brief": "İşlem sonuçları ve eşzamanlı günlük bildirimi."
+        },
+        {
+          "name": "mt_logger_default",
+          "returns": "MtLogger",
+          "params": "void",
+          "brief": "Varsayılan stderr alıcısı ve derleme profiline uygun eşik döndürür."
+        },
+        {
+          "name": "mt_log_emit",
+          "returns": "MtResult",
+          "params": "const MtLogger *logger, MtLogEvent event",
+          "brief": "Eşiği geçen bir olayı alıcıya iletir, sonucu değiştirmeden döndürür."
+        },
+        {
+          "name": "mt_report_failure",
+          "returns": "MtResult",
+          "params": "const MtLogger *logger, MtResult result, const char *module, const char *operation, const char *message, const char *file, int line",
+          "brief": "Bir hata sonucunu kaynağında bildirir. Başarı sessizce geçer."
+        }
+      ]
+    },
+    {
+      "header": "mathot/math2.h",
+      "types": [
+        "MtCamera2",
+        "MtRect",
+        "MtTransform2",
+        "MtVec2"
+      ],
+      "functions": [
+        {
+          "name": "mt_vec2_add",
+          "returns": "MtVec2",
+          "params": "MtVec2 a, MtVec2 b",
+          "brief": "İki boyutta sağa X, yukarı Y. Değer türleri tahsis gerektirmez."
+        },
+        {
+          "name": "mt_vec2_sub",
+          "returns": "MtVec2",
+          "params": "MtVec2 a, MtVec2 b",
+          "brief": "a - b farkını aynı birimde döndürür. Sonuç sonlu olmalı."
+        },
+        {
+          "name": "mt_vec2_normalize",
+          "returns": "MtResult",
+          "params": "MtVec2 value, MtVec2 *out",
+          "brief": "Aynı yönde birim vektör üretir."
+        },
+        {
+          "name": "mt_transform2_identity",
+          "returns": "MtTransform2",
+          "params": "void",
+          "brief": "Noktaları değiştirmeyen birim dönüşümü değer olarak döndürür."
+        },
+        {
+          "name": "mt_transform2_point",
+          "returns": "MtVec2",
+          "params": "MtTransform2 transform, MtVec2 point",
+          "brief": "Yerel noktayı önce ölçekleyip döndürür, sonra öteler."
+        },
+        {
+          "name": "mt_camera2_world_to_screen",
+          "returns": "MtResult",
+          "params": "MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 world, MtVec2 *out",
+          "brief": "Ortografik kamera. Konum dünya biriminde, açı radyan, yakınlık dünya birimi başına pozitif piksel sayısıdır."
+        },
+        {
+          "name": "mt_camera2_screen_to_world",
+          "returns": "MtResult",
+          "params": "MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 screen, MtVec2 *out",
+          "brief": "Ekran pikselini dünya noktasına taşır. Yüzey dışını da kabul eder."
+        }
+      ]
+    },
+    {
+      "header": "mathot/mathot.h",
+      "types": [],
+      "functions": [
+        {
+          "name": "mt_version",
+          "returns": "const char",
+          "params": "void",
+          "brief": "mathot kütüphanesinin genel C23 arayüzü."
+        }
+      ]
+    },
+    {
+      "header": "mathot/net_replay.h",
+      "types": [
+        "MtNetSim",
+        "MtNetSimConfig",
+        "MtNetSnapshot",
+        "MtReplayLog",
+        "MtReplayPlayer"
+      ],
+      "functions": [
+        {
+          "name": "mt_replay_init",
+          "returns": "void",
+          "params": "MtReplayLog *log, uint64_t seed",
+          "brief": "Deterministik girdi tekrar oynatma ve kayıplı/gecikmeli ağ eşitleme."
+        },
+        {
+          "name": "mt_replay_free",
+          "returns": "void",
+          "params": "MtReplayLog *log",
+          "brief": "Günlük belleğini serbest bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_replay_push",
+          "returns": "MtResult",
+          "params": "MtReplayLog *log, MtKeyEvent event",
+          "brief": "Zaman sırasıyla girdi olayı kaydeder."
+        },
+        {
+          "name": "mt_replay_save",
+          "returns": "MtResult",
+          "params": "const MtReplayLog *log, const char *path",
+          "brief": "Günlüğü sürümlü metin dosyasına yazar."
+        },
+        {
+          "name": "mt_replay_load",
+          "returns": "MtResult",
+          "params": "const char *path, MtReplayLog *out",
+          "brief": "Sürümlü günlük dosyasını okuyup doğrular."
+        },
+        {
+          "name": "mt_replay_hash",
+          "returns": "uint64_t",
+          "params": "const MtReplayLog *log",
+          "brief": "Tekrar oynatma günlüğünü zaman sırasıyla MtInput'a besleyen imleç."
+        },
+        {
+          "name": "mt_replay_player_init",
+          "returns": "MtResult",
+          "params": "MtReplayPlayer *player, const MtReplayLog *log",
+          "brief": "Tekrar oynatıcı imlecini verilen günlükle başlatır."
+        },
+        {
+          "name": "mt_replay_player_feed",
+          "returns": "MtResult",
+          "params": "MtReplayPlayer *player, MtInput *input, uint64_t up_to_ns, size_t *out_pushed",
+          "brief": "Verilen zaman sınırına kadar olan olayları MtInput kuyruğuna iletir."
+        },
+        {
+          "name": "mt_replay_player_done",
+          "returns": "bool",
+          "params": "const MtReplayPlayer *player",
+          "brief": "Günlükteki tüm olayların iletilip iletilmediğini bildirir."
+        },
+        {
+          "name": "mt_net_interpolate",
+          "returns": "MtResult",
+          "params": "MtNetSnapshot a, MtNetSnapshot b, float alpha, MtVec2 *out_pos",
+          "brief": "İki anlık görüntü arasında t in [0,1] oranında konum ara değerler."
+        },
+        {
+          "name": "mt_netsim_create",
+          "returns": "MtResult",
+          "params": "MtNetSimConfig config, MtNetSim **out",
+          "brief": "Deterministik ağ simülatörü oluşturur."
+        },
+        {
+          "name": "mt_netsim_destroy",
+          "returns": "void",
+          "params": "MtNetSim *sim",
+          "brief": "Ağ simülatörünü serbest bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_netsim_send",
+          "returns": "MtResult",
+          "params": "MtNetSim *sim, uint64_t send_time_ns, MtNetSnapshot snap",
+          "brief": "Anlık görüntüyü verilen gönderim zamanında kuyruğa koyar."
+        },
+        {
+          "name": "mt_netsim_recv",
+          "returns": "bool",
+          "params": "MtNetSim *sim, uint64_t now_ns, MtNetSnapshot *out",
+          "brief": "Teslim zamanı gelmiş bir sonraki anlık görüntüyü okur."
+        }
+      ]
+    },
+    {
+      "header": "mathot/noise.h",
+      "types": [
+        "MtCheckerSpec",
+        "MtFbm2Spec",
+        "MtNoise2Spec",
+        "MtNoiseTexSpec",
+        "MtProcTexDesc",
+        "MtRgba8"
+      ],
+      "functions": [
+        {
+          "name": "mt_noise_value2",
+          "returns": "float",
+          "params": "MtNoise2Spec spec",
+          "brief": "Deterministik 2D değer gürültüsü, fBm (Fractal Brownian Motion) ve prosedürel RGBA8 doku üreticileri (dama tahtası ve gürültü haritası)."
+        },
+        {
+          "name": "mt_noise_fbm2",
+          "returns": "float",
+          "params": "MtFbm2Spec spec",
+          "brief": "Çok katmanlı 2D fBm gürültüsü üretir."
+        },
+        {
+          "name": "mt_proc_tex_checker",
+          "returns": "MtResult",
+          "params": "MtProcTexDesc desc, MtCheckerSpec spec",
+          "brief": "Çağıranın RGBA8 tamponuna prosedürel dama tahtası dokusu yazar."
+        },
+        {
+          "name": "mt_proc_tex_noise",
+          "returns": "MtResult",
+          "params": "MtProcTexDesc desc, MtNoiseTexSpec spec",
+          "brief": "Çağıranın RGBA8 tamponuna prosedürel fBm gürültü dokusu yazar."
+        }
+      ]
+    },
+    {
+      "header": "mathot/particles2.h",
+      "types": [
+        "MtEmitter2",
+        "MtParticle2",
+        "MtParticleConfig",
+        "MtParticlePool2",
+        "MtParticleStats"
+      ],
+      "functions": [
+        {
+          "name": "mt_particles2_create",
+          "returns": "MtResult",
+          "params": "MtParticleConfig config, MtParticlePool2 **out",
+          "brief": "Sabit kapasiteli, deterministik 2D parçacık havuzu ve yaşam döngüsü."
+        },
+        {
+          "name": "mt_particles2_destroy",
+          "returns": "void",
+          "params": "MtParticlePool2 *pool",
+          "brief": "Havuzu ve tüm parçacık belleğini serbest bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_particles2_clear",
+          "returns": "void",
+          "params": "MtParticlePool2 *pool",
+          "brief": "Tüm etkin parçacıkları temizler, sabit belleği korur. NULL etkisiz."
+        },
+        {
+          "name": "mt_particles2_burst",
+          "returns": "MtResult",
+          "params": "MtParticlePool2 *pool, MtEmitter2 emitter, size_t count, size_t *out_spawned",
+          "brief": "Verilen yayıcı ile anlık parçacık patlaması üretir. Kapasite dolduğunda kalan istekler dropped sayacına eklenir."
+        },
+        {
+          "name": "mt_particles2_step",
+          "returns": "MtResult",
+          "params": "MtParticlePool2 *pool, const MtEmitter2 *emitter, uint64_t delta_ns",
+          "brief": "Etkin parçacıkları ilerletir, ömrü bitenleri kaldırır ve isteğe bağlı sürekli yayıcıdan yeni parçacık üretir."
+        },
+        {
+          "name": "mt_particles2_stats",
+          "returns": "MtParticleStats",
+          "params": "const MtParticlePool2 *pool",
+          "brief": "Havuz istatistiklerinin kopyasını döndürür. NULL için sıfırdır."
+        },
+        {
+          "name": "mt_particles2_items",
+          "returns": "const MtParticle2",
+          "params": "const MtParticlePool2 *pool, size_t *out_count",
+          "brief": "Etkin parçacıkların salt okunur dizisine işaretçi döndürür. İşaretçi bir sonraki güncelleme veya havuz yok edilene kadar geçerlidir."
+        },
+        {
+          "name": "mt_particles2_live_bytes",
+          "returns": "size_t",
+          "params": "void",
+          "brief": "Tüm açık parçacık havuzlarının toplam bellek kullanımını (bayt) döndürür. Tüm havuzlar bırakıldığında sıfırdır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/physics2.h",
+      "types": [
+        "MtAabb2",
+        "MtBody2",
+        "MtCircle2",
+        "MtHit2",
+        "MtLayerFilter",
+        "MtLayerPair",
+        "MtPoly2",
+        "MtSegment2",
+        "MtStepper2",
+        "MtSweepHit2",
+        "MtTriggerProbe2",
+        "MtTriggerState",
+        "MtTriggerZone2"
+      ],
+      "functions": [
+        {
+          "name": "mt_collide_aabb2",
+          "returns": "MtResult",
+          "params": "MtAabb2 a, MtAabb2 b, MtHit2 *out",
+          "brief": "Temel 2D çarpışma sorguları ve sabit adımlı deterministik hareket."
+        },
+        {
+          "name": "mt_collide_circle2",
+          "returns": "MtResult",
+          "params": "MtCircle2 a, MtCircle2 b, MtHit2 *out",
+          "brief": "İki dairenin ayrık, temas veya kesişim durumunu hesaplar."
+        },
+        {
+          "name": "mt_collide_aabb2_circle2",
+          "returns": "MtResult",
+          "params": "MtAabb2 box, MtCircle2 circle, MtHit2 *out",
+          "brief": "Kutu ile dairenin ayrık, temas veya kesişim durumunu hesaplar. Normal vektörü kutuyu daireden ayıran yöndedir."
+        },
+        {
+          "name": "mt_stepper2_init",
+          "returns": "MtResult",
+          "params": "uint64_t fixed_step_ns, MtStepper2 *out",
+          "brief": "Sabit adımlı fizik biriktiricisini sıfır durumda başlatır."
+        },
+        {
+          "name": "mt_body2_step",
+          "returns": "MtResult",
+          "params": "MtBody2 *body, uint64_t step_ns, const MtAabb2 *obstacles, size_t obstacle_count, bool *out_collided",
+          "brief": "Gövdeyi tek bir sabit adımda ilerletir ve statik engelleri çözer."
+        },
+        {
+          "name": "mt_body2_advance",
+          "returns": "MtResult",
+          "params": "MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body, const MtAabb2 *obstacles, size_t obstacle_count, size_t *out_steps, bool *out_collided",
+          "brief": "Değişken kare süresini sabit adımlara bölerek gövdeyi ilerletir. Aynı toplam süre farklı kare aralıklarıyla verildiğinde aynı adım sayısını ve aynı gövde durumunu üretir."
+        },
+        {
+          "name": "mt_body2_resolve_platform",
+          "returns": "MtResult",
+          "params": "MtBody2 *body, MtAabb2 platform, float speed_x, float friction",
+          "brief": "Yatay platformun üst yüzeyindeki normal ve sürtünme itkisini uygular. Serbest adımdan sonra çağır. Platform o andaki kutudur. Gövdenin alt kenarı kutu yüksekliği içinde, merkezi üst yüzeyde veya yukarıda olmalı. Pozitif yatay örtüşme yoksa veya gövde yükseliyorsa işlem etkisizdir."
+        },
+        {
+          "name": "mt_body2_constrain_distance",
+          "returns": "MtResult",
+          "params": "MtBody2 *a, MtBody2 *b, float length",
+          "brief": "Eşit kütleli iki gövdenin merkez uzaklığını sabitler. Adımdan sonra merkezleri simetrik düzeltir, bağ boyunca göreli hızı kaldırır. Çakışık merkezlerde yön belirsizdir ve işlem reddedilir."
+        },
+        {
+          "name": "mt_layers_match",
+          "returns": "bool",
+          "params": "MtLayerPair pair",
+          "brief": "32-bit çarpışma katmanı ve etkileşim maskesi."
+        },
+        {
+          "name": "mt_trigger2_init",
+          "returns": "MtResult",
+          "params": "MtAabb2 bounds, MtLayerFilter filter, MtTriggerZone2 *out",
+          "brief": "2D AABB tetikleyici bölgesini başlatır."
+        },
+        {
+          "name": "mt_trigger2_update",
+          "returns": "MtResult",
+          "params": "MtTriggerZone2 *zone, MtTriggerProbe2 probe, MtTriggerState *out_state",
+          "brief": "Tetikleyici bölgeyi verilen aktörle günceller ve durum geçişini döndürür."
+        },
+        {
+          "name": "mt_collide_circle_segment2",
+          "returns": "MtResult",
+          "params": "MtCircle2 circle, MtSegment2 segment, MtHit2 *out",
+          "brief": "2D daire ile doğru parçası arasındaki çarpışmayı hesaplar."
+        },
+        {
+          "name": "mt_sweep_aabb2",
+          "returns": "MtResult",
+          "params": "MtAabb2 moving, MtVec2 delta, MtAabb2 target, MtSweepHit2 *out",
+          "brief": "Swept AABB continuous collision detection (CCD) hit result."
+        },
+        {
+          "name": "mt_body2_step_ccd",
+          "returns": "MtResult",
+          "params": "MtBody2 *body, uint64_t step_ns, const MtAabb2 *obstacles, size_t obstacle_count, bool *out_collided",
+          "brief": "Step a 2D body with swept AABB CCD against static obstacles."
+        },
+        {
+          "name": "mt_collide_poly2",
+          "returns": "MtResult",
+          "params": "const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out",
+          "brief": "Convex polygon vs convex polygon SAT collision test."
+        },
+        {
+          "name": "mt_body2_constrain_spring",
+          "returns": "MtResult",
+          "params": "MtBody2 *a, MtBody2 *b, float rest_length, float stiffness, float damping, float dt_sec",
+          "brief": "Damped Hookean spring joint between two equal-mass 2D bodies."
+        },
+        {
+          "name": "mt_body2_resolve_oneway",
+          "returns": "MtResult",
+          "params": "MtBody2 *body, MtAabb2 platform, float prev_bottom_y",
+          "brief": "One-way platform resolution (only lands when descending from above)."
+        }
+      ]
+    },
+    {
+      "header": "mathot/pool.h",
+      "types": [
+        "MtArena",
+        "MtArenaAllocSpec",
+        "MtArenaSpec",
+        "MtHandle",
+        "MtHandlePool"
+      ],
+      "functions": [
+        {
+          "name": "mt_handle_pool_init",
+          "returns": "MtResult",
+          "params": "uint16_t capacity, MtHandlePool *out",
+          "brief": "Kuşaklı (generational) tutamaç havuzu (MtHandlePool) ve sabit tamponlu hizalı doğrusal arena tahsisçisi (MtArena)."
+        },
+        {
+          "name": "mt_handle_pool_alloc",
+          "returns": "MtResult",
+          "params": "MtHandlePool *pool, MtHandle *out_handle",
+          "brief": "Havuzdan yeni bir kuşaklı tutamaç tahsis eder."
+        },
+        {
+          "name": "mt_handle_pool_valid",
+          "returns": "bool",
+          "params": "const MtHandlePool *pool, MtHandle handle",
+          "brief": "Tutamacın havuzda hâlâ canlı ve aynı kuşakta olup olmadığını sınar."
+        },
+        {
+          "name": "mt_handle_pool_free",
+          "returns": "MtResult",
+          "params": "MtHandlePool *pool, MtHandle handle",
+          "brief": "Geçerli bir tutamacı serbest bırakır ve yuvanın kuşağını artırır."
+        },
+        {
+          "name": "mt_arena_init",
+          "returns": "MtResult",
+          "params": "MtArenaSpec spec, MtArena *out",
+          "brief": "Çağıran tamponu üzerinde doğrusal arena başlatır."
+        },
+        {
+          "name": "mt_arena_alloc",
+          "returns": "void",
+          "params": "MtArena *arena, MtArenaAllocSpec spec",
+          "brief": "Arenadan hizalı bir bellek dilimi ayırır."
+        },
+        {
+          "name": "mt_arena_reset",
+          "returns": "void",
+          "params": "MtArena *arena",
+          "brief": "Arena konumunu başa sararak tüm tahsisleri tek adımda serbest bırakır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/procgen2d.h",
+      "types": [
+        "MtCaveSpec",
+        "MtDungeon",
+        "MtDungeonSpec",
+        "MtPoissonSpec",
+        "MtProcGen2D",
+        "MtProcGrid",
+        "MtProcSamples",
+        "MtRoomEdge",
+        "MtRoomTree",
+        "MtWfcCell",
+        "MtWfcRule",
+        "MtWfcSpec"
+      ],
+      "functions": [
+        {
+          "name": "mt_procgen2d_wfc",
+          "returns": "MtResult",
+          "params": "MtProcGen2D gen, MtWfcSpec spec, MtProcGrid out",
+          "brief": "Allocation-free procedural generation on integer grids. Each call restarts PCG32 from the supplied seed and stream. The caller owns all buffers. Provide disjoint storage for inputs, outputs and scratch. Only scratch may change on failure. Capacities count elements."
+        },
+        {
+          "name": "mt_procgen2d_cave",
+          "returns": "MtResult",
+          "params": "MtProcGen2D gen, MtCaveSpec spec, MtProcGrid out",
+          "brief": "Cellular automaton parameters for a cave with solid borders."
+        },
+        {
+          "name": "mt_procgen2d_connect",
+          "returns": "MtResult",
+          "params": "const MtTileCoord *points, size_t count, MtRoomTree *out",
+          "brief": "Room indices on a directed spanning tree edge."
+        },
+        {
+          "name": "mt_procgen2d_dungeon",
+          "returns": "MtResult",
+          "params": "MtProcGen2D gen, MtDungeonSpec spec, MtProcGrid out, MtDungeon *layout",
+          "brief": "Binary space partitioning limits."
+        },
+        {
+          "name": "mt_procgen2d_poisson",
+          "returns": "MtResult",
+          "params": "MtProcGen2D gen, MtPoissonSpec spec, MtProcSamples *out",
+          "brief": "Workspace and limits for discrete Poisson disk sampling."
+        }
+      ]
+    },
+    {
+      "header": "mathot/renderer.h",
+      "types": [
+        "MtBlendMode",
+        "MtColor",
+        "MtCurve2",
+        "MtFilterMode",
+        "MtFrameStats",
+        "MtLighting2D",
+        "MtLine2",
+        "MtPointLight2D",
+        "MtPolyline2",
+        "MtPostEffect",
+        "MtPostProcess2",
+        "MtRenderTarget",
+        "MtRenderer",
+        "MtSprite",
+        "MtSpriteRegion",
+        "MtTexture"
+      ],
+      "functions": [
+        {
+          "name": "mt_renderer_create",
+          "returns": "MtResult",
+          "params": "MtWindow *window, MtRenderer **out",
+          "brief": "Tek pencereli çizim arayüzü. Ana iş parçacığında kullanılır."
+        },
+        {
+          "name": "mt_renderer_destroy",
+          "returns": "void",
+          "params": "MtRenderer *renderer",
+          "brief": "GPU'yu bekler ve çiziciyi bırakır. NULL etkisizdir."
+        },
+        {
+          "name": "mt_renderer_present",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtColor clear",
+          "brief": "Açık çizicide doğrusal arka plan rengiyle bir kare sunar. Küçültülmüş veya geçici olarak hazır olmayan yüzeyde kareyi atlar. MT_SUCCESS durumunda sunumu mt_renderer_stats ile ayırt et. Geçersiz girdiyi düzeltip yeniden dene. Sürücü hatasında çiziciyi bırak."
+        },
+        {
+          "name": "mt_renderer_stats",
+          "returns": "MtFrameStats",
+          "params": "const MtRenderer *renderer",
+          "brief": "Son sayaçların kopyasını verir. NULL için tümü sıfırdır."
+        },
+        {
+          "name": "mt_texture_create",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtImage image, MtTexture *out",
+          "brief": "Çiziciye özel doku kimliği. Sıfır geçersizdir."
+        },
+        {
+          "name": "mt_texture_release",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtTexture texture",
+          "brief": "Canlı kimliği hemen geçersiz kılar. Bekleyen işler kaynağı korur. Başarı MT_SUCCESS, geçersiz kimlik MT_ERROR_INVALID_ARGUMENT döndürür."
+        },
+        {
+          "name": "mt_renderer_background",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtTexture texture",
+          "brief": "Sonraki karede pencereyi dolduran dokuyu seçer. En son istek geçerlidir. Geçersiz kimlik önceki isteği korur ve hata döndürür."
+        },
+        {
+          "name": "mt_renderer_cancel",
+          "returns": "void",
+          "params": "MtRenderer *renderer",
+          "brief": "Gönderilmemiş kareyi ve tutulan kaynaklarını bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_renderer_wait",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer",
+          "brief": "Gönderilmiş kareyi bekler ve işi biten kaynakları toplar. Geçersiz çizicide veya sürücü hatasında hata kodu verir."
+        },
+        {
+          "name": "mt_renderer_capture",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtColor clear, MtImage *out",
+          "brief": "Bir kare sunup GPU görüntüsünü kopyalar. Renk aralığı [0,1]. Başarıda out sahipliği alır. Atlanan karede boş görsel döner. Hata çıktıyı korur. mt_image_free ile bırak."
+        },
+        {
+          "name": "mt_image_free",
+          "returns": "void",
+          "params": "MtImage *image",
+          "brief": "Yakalanmış görselin belleğini bırakıp alanları sıfırlar. NULL etkisiz."
+        },
+        {
+          "name": "mt_renderer_effect",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, bool enabled",
+          "brief": "Tam ekran efektini etkinleştirir. Gömülü SPIR-V kullanır. NULL çizicide MT_ERROR_INVALID_ARGUMENT, başarıda MT_SUCCESS döner."
+        },
+        {
+          "name": "mt_renderer_sprite_regions",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtCamera2 camera, const MtSpriteRegion *regions, size_t count",
+          "brief": "Merkez, pozitif boyut, saat yönünün tersine radyan ve RGBA çarpanı. screen_space açıksa konum sol üstten sağa ve aşağı piksel olarak ölçülür. Aksi halde merkez ve boyut dünya birimindedir."
+        },
+        {
+          "name": "mt_renderer_sprites",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtCamera2 camera, const MtSprite *sprites, size_t count",
+          "brief": "Çağrı dönmeden tüm komutları ve kamerayı kopyalayıp doku başvurularını tutar. İptal veya GPU tamamlanmasıyla bırakır."
+        },
+        {
+          "name": "mt_renderer_lines",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtCamera2 camera, const MtLine2 *lines, size_t count",
+          "brief": "İki nokta arasında pozitif kalınlıklı 2D çizgi parçası. screen_space açıksa uç noktalar ve kalınlık sol üstten sağa ve aşağı piksel cinsindendir. Aksi halde dünya birimindedir."
+        },
+        {
+          "name": "mt_renderer_polyline",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtCamera2 camera, MtPolyline2 polyline",
+          "brief": "Ardışık noktaları birleştiren 2D çoklu doğru. screen_space açıksa noktalar ve kalınlık sol üstten sağa ve aşağı piksel cinsindendir. Aksi halde dünya birimindedir."
+        },
+        {
+          "name": "mt_renderer_curve",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtCamera2 camera, MtCurve2 curve",
+          "brief": "Kuadratik Bézier 2D eğrisi (B(t) = (1-t)²P0 + 2(1-t)tP1 + t²P2). screen_space açıksa noktalar ve kalınlık ekran pikseli, aksi halde dünya birimindedir."
+        },
+        {
+          "name": "mt_renderer_batching",
+          "returns": "void",
+          "params": "MtRenderer *renderer, bool enabled",
+          "brief": "Sonraki sunumlarda ardışık uyumlu komutları birleştirir. Başlangıçta açık. NULL işlem yapmaz."
+        },
+        {
+          "name": "mt_renderer_draw_budget",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, unsigned max_draw_calls",
+          "brief": "Kare başına azami çizim çağrısı (draw call) bütçesini ayarlar. 0 değeri bütçe denetimini kapatır. Sunulan bir karede çizim sayısı bu sınırı aşarsa aşım sayacı artar ve MT_LOG_WARN günlüğü yazılır; kare yine de çizilir."
+        },
+        {
+          "name": "mt_renderer_draw_budget_limit",
+          "returns": "unsigned",
+          "params": "const MtRenderer *renderer",
+          "brief": "Etkin çizim çağrısı bütçesini döndürür. NULL veya kapalıysa 0."
+        },
+        {
+          "name": "mt_renderer_draw_budget_exceeded",
+          "returns": "uint64_t",
+          "params": "const MtRenderer *renderer",
+          "brief": "Bütçeyi aşan toplam sunulan kare sayısını döndürür. NULL için 0."
+        },
+        {
+          "name": "mt_renderer_draw_budget_reset",
+          "returns": "void",
+          "params": "MtRenderer *renderer",
+          "brief": "Bütçe aşım sayacını sıfırlar. Sınırı değiştirmez; NULL etkisiz."
+        },
+        {
+          "name": "mt_render_target_create",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, uint32_t width, uint32_t height, MtRenderTarget *out",
+          "brief": "Ekran dışı 2D çizim hedefi kimliği. Sıfır geçersizdir."
+        },
+        {
+          "name": "mt_render_target_release",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtRenderTarget target",
+          "brief": "Ekran dışı çizim hedefini geçersiz kılar ve GPU işleri bitince siler. Etkin (begin/end arasındaki) hedef bırakılamaz."
+        },
+        {
+          "name": "mt_render_target_texture",
+          "returns": "MtTexture",
+          "params": "const MtRenderer *renderer, MtRenderTarget target",
+          "brief": "Çizim hedefinin örneklenebilir doku kimliğini döndürür. Dönen kimlik mt_texture_release ile bırakılamaz; sahip MtRenderTarget'tır."
+        },
+        {
+          "name": "mt_renderer_begin_target",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtRenderTarget target, MtColor clear",
+          "brief": "Sonraki 2D çizim komutlarını ekran dışı hedefe yönlendirir. Ana sahne kuyruğu korunur; hedef mt_renderer_end_target ile işlenir."
+        },
+        {
+          "name": "mt_renderer_end_target",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer",
+          "brief": "Etkin ekran dışı çizim hedefini işler ve kuyruğu ana sahneye döndürür. Hedef kendi içinde örneklenemez."
+        },
+        {
+          "name": "mt_renderer_post_process",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtPostProcess2 config",
+          "brief": "GPU 2D tam ekran veya bölge içi post-process efekt türü."
+        },
+        {
+          "name": "mt_renderer_post_shader",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, const uint32_t *spirv, size_t bytes",
+          "brief": "Post-process geçişi için özel Vulkan 1.3 fragment SPIR-V yükler. spirv == NULL ve bytes == 0 gömülü post2d.frag gölgelendiricisine döner. Derleme başarısız olursa önceki çalışan işlem hattı korunur."
+        },
+        {
+          "name": "mt_renderer_set_lighting2d",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, const MtLighting2D *lighting",
+          "brief": "GPU 2D nokta ışığı tanımı (normalize ekran [-1, 1] koordinatları)."
+        },
+        {
+          "name": "mt_renderer_watch_fragment",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, const char *path",
+          "brief": "Geliştirme derlemesinde güvenilen GLSL fragment kaynağını izler."
+        }
+      ]
+    },
+    {
+      "header": "mathot/resources.h",
+      "types": [
+        "MtAsset",
+        "MtAssetJob",
+        "MtAssetRelocate",
+        "MtJobState",
+        "MtResourceStats",
+        "MtResources"
+      ],
+      "functions": [
+        {
+          "name": "mt_resources_create",
+          "returns": "MtResult",
+          "params": "const MtVfs *files, MtResources **out",
+          "brief": "Eşzamanlı ve asenkron varlık deposu."
+        },
+        {
+          "name": "mt_resources_destroy",
+          "returns": "void",
+          "params": "MtResources *resources",
+          "brief": "Depoyu ve tüm sahipleri bırakır. Önce bağlı oynatıcıları kapat. NULL etkisizdir."
+        },
+        {
+          "name": "mt_asset_acquire",
+          "returns": "MtResult",
+          "params": "MtResources *resources, const char *path, MtAssetKind kind, MtAsset *out",
+          "brief": "Mantıksal yolu ve türü eşleşen veriyi paylaşır."
+        },
+        {
+          "name": "mt_asset_retain",
+          "returns": "MtResult",
+          "params": "MtResources *resources, MtAsset asset, MtAsset *out",
+          "brief": "Geçerli sahipten yeni sahip oluşturur. Hata çıktıyı korur. Başarıda out kimliğini ayrı bırakmak gerekir."
+        },
+        {
+          "name": "mt_asset_release",
+          "returns": "MtResult",
+          "params": "MtResources *resources, MtAsset asset",
+          "brief": "Sahibi düşürür. Son sahipte veri bırakılır. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir."
+        },
+        {
+          "name": "mt_asset_image",
+          "returns": "const MtImage",
+          "params": "const MtResources *resources, MtAsset asset",
+          "brief": "Geçerli görseli salt okunur ödünç verir. Hatalı tür veya kimlik için NULL. Piksel ömrü başarılı yenileme veya sahip bırakmayla biter."
+        },
+        {
+          "name": "mt_asset_bytes",
+          "returns": "const MtBlob",
+          "params": "const MtResources *resources, MtAsset asset",
+          "brief": "Geçerli ikili içeriği sahip yaşadıkça salt okunur ödünç verir. Geçersiz tür veya kimlik için NULL."
+        },
+        {
+          "name": "mt_resources_refresh",
+          "returns": "MtResult",
+          "params": "MtResources *resources",
+          "brief": "Tüm görsellerde değişiklikleri denetler. Yeni görüntü çözülmeden eskiyi bırakmaz. Başarılı dosyaları günceller, ilk hatayı veya MT_SUCCESS döndürür. İkili varlıklar değişmez."
+        },
+        {
+          "name": "mt_resources_relocate",
+          "returns": "MtResult",
+          "params": "MtResources *resources, MtAssetRelocate spec",
+          "brief": "Yüklü varlıkların mantıksal yolunu taşıma isteği."
+        },
+        {
+          "name": "mt_asset_path",
+          "returns": "const char",
+          "params": "const MtResources *resources, MtAsset asset",
+          "brief": "Yaşayan varlık sahibinin güncel mantıksal UTF-8 yolunu döndürür. Geçersiz veya bırakılmış kimlikte NULL verir. Ömrü sahip/taşıma ile sınırlı."
+        },
+        {
+          "name": "mt_resources_is_cached",
+          "returns": "bool",
+          "params": "const MtResources *resources, const char *path, MtAssetKind kind",
+          "brief": "Verilen yol ve türde depoda canlı önbellek kaydı olup olmadığını döndürür. NULL veya geçersiz girdide false verir."
+        },
+        {
+          "name": "mt_resources_stats",
+          "returns": "MtResourceStats",
+          "params": "const MtResources *resources",
+          "brief": "Sayaç kopyası. NULL için tümü sıfır."
+        },
+        {
+          "name": "mt_asset_acquire_async",
+          "returns": "MtResult",
+          "params": "MtResources *resources, const char *path, MtAssetKind kind, MtAssetJob *out",
+          "brief": "Varlığı arka plan iş parçacığında okumaya ve çözmeye başlar."
+        },
+        {
+          "name": "mt_asset_job_poll",
+          "returns": "MtResult",
+          "params": "MtResources *resources, MtAssetJob job, MtJobState *state, MtAsset *out",
+          "brief": "Asenkron işin durumunu beklemeden denetler. İş tamamlandıysa sonucu ana depoya aktarır ve iş kaydını kapatır."
+        },
+        {
+          "name": "mt_asset_job_wait",
+          "returns": "MtResult",
+          "params": "MtResources *resources, MtAssetJob job, MtAsset *out",
+          "brief": "Asenkron iş bitene kadar bekler ve sonucu ana depoya aktarır."
+        },
+        {
+          "name": "mt_asset_job_cancel",
+          "returns": "MtResult",
+          "params": "MtResources *resources, MtAssetJob job",
+          "brief": "Asenkron işi iptal eder, işçiyi bekler ve geçici veriyi bırakır. Depoya yeni varlık eklenmez. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir."
+        }
+      ]
+    },
+    {
+      "header": "mathot/rng.h",
+      "types": [
+        "MtRangeF32",
+        "MtRangeI32",
+        "MtRng",
+        "MtRngSeed",
+        "MtShuffleSlice",
+        "MtWeightedTable"
+      ],
+      "functions": [
+        {
+          "name": "mt_rng_seed",
+          "returns": "void",
+          "params": "MtRng *rng, MtRngSeed seed",
+          "brief": "PCG32 tabanlı deterministik rastgele sayı üreteci, aralık örnekleme, ağırlıklı seçim ve Fisher-Yates karıştırma yardımcıları."
+        },
+        {
+          "name": "mt_rng_u32",
+          "returns": "uint32_t",
+          "params": "MtRng *rng",
+          "brief": "Bir sonraki 32-bit işaretsiz rastgele sayıyı üretir."
+        },
+        {
+          "name": "mt_rng_unit",
+          "returns": "float",
+          "params": "MtRng *rng",
+          "brief": "[0.0F, 1.0F) aralığında düzgün dağılımlı float üretir."
+        },
+        {
+          "name": "mt_rng_range_i32",
+          "returns": "int32_t",
+          "params": "MtRng *rng, MtRangeI32 range",
+          "brief": "[min..max] kapalı aralığında yansız tam sayı üretir."
+        },
+        {
+          "name": "mt_rng_range_f32",
+          "returns": "float",
+          "params": "MtRng *rng, MtRangeF32 range",
+          "brief": "[min..max] aralığında kayan noktalı değer üretir."
+        },
+        {
+          "name": "mt_rng_weighted_index",
+          "returns": "MtResult",
+          "params": "MtRng *rng, MtWeightedTable table, size_t *out_index",
+          "brief": "Ağırlık tablosuna göre deterministik indis seçer."
+        },
+        {
+          "name": "mt_rng_shuffle_u32",
+          "returns": "MtResult",
+          "params": "MtRng *rng, MtShuffleSlice slice",
+          "brief": "Verilen uint32_t dizisini yerinde Fisher-Yates ile karıştırır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/runtime2d.h",
+      "types": [
+        "MtCamera2D",
+        "MtCooldownBank2D",
+        "MtFade2D",
+        "MtFixedLoop2D"
+      ],
+      "functions": [
+        {
+          "name": "mt_camera2d_init",
+          "returns": "MtResult",
+          "params": "MtCamera2D *cam, MtVec2 viewport_size",
+          "brief": "Pure C23 core 2D runtime utilities: camera follow/shake/bounds, scene fade transitions, cooldowns, and fixed-timestep loop state."
+        },
+        {
+          "name": "mt_camera2d_set_bounds",
+          "returns": "MtResult",
+          "params": "MtCamera2D *cam, MtVec2 min_pt, MtVec2 max_pt",
+          "brief": "Configure world clamping bounds (min <= max)."
+        },
+        {
+          "name": "mt_camera2d_add_trauma",
+          "returns": "MtResult",
+          "params": "MtCamera2D *cam, float amount",
+          "brief": "Add camera shake trauma in [0, 1]."
+        },
+        {
+          "name": "mt_camera2d_update",
+          "returns": "MtResult",
+          "params": "MtCamera2D *cam, float dt_sec",
+          "brief": "Advance camera follow, bounds clamping, and trauma shake by dt_sec."
+        },
+        {
+          "name": "mt_camera2d_world_to_screen",
+          "returns": "MtVec2",
+          "params": "const MtCamera2D *cam, MtVec2 world",
+          "brief": "Convert world coordinates to screen pixels."
+        },
+        {
+          "name": "mt_camera2d_screen_to_world",
+          "returns": "MtVec2",
+          "params": "const MtCamera2D *cam, MtVec2 screen",
+          "brief": "Convert screen pixels to world coordinates."
+        },
+        {
+          "name": "mt_fade2d_start",
+          "returns": "MtResult",
+          "params": "MtFade2D *fade, bool fade_out, float duration_sec",
+          "brief": "Start a fade-in (from 1 to 0) or fade-out (from 0 to 1)."
+        },
+        {
+          "name": "mt_fade2d_update",
+          "returns": "bool",
+          "params": "MtFade2D *fade, float dt_sec",
+          "brief": "Advance fade transition by dt_sec; returns true when active."
+        },
+        {
+          "name": "mt_cooldown2d_trigger",
+          "returns": "MtResult",
+          "params": "MtCooldownBank2D *bank, size_t index, float duration_sec",
+          "brief": "Trigger cooldown slot `index` for `duration_sec` seconds."
+        },
+        {
+          "name": "mt_cooldown2d_update",
+          "returns": "void",
+          "params": "MtCooldownBank2D *bank, float dt_sec",
+          "brief": "Advance all cooldown slots by dt_sec."
+        },
+        {
+          "name": "mt_cooldown2d_ready",
+          "returns": "bool",
+          "params": "const MtCooldownBank2D *bank, size_t index",
+          "brief": "Query whether cooldown slot `index` is ready (remaining <= 0)."
+        },
+        {
+          "name": "mt_cooldown2d_ratio",
+          "returns": "float",
+          "params": "const MtCooldownBank2D *bank, size_t index",
+          "brief": "Normalized remaining ratio in [0, 1] for cooldown slot `index`."
+        },
+        {
+          "name": "mt_fixed_loop2d_init",
+          "returns": "MtResult",
+          "params": "MtFixedLoop2D *loop, double fixed_dt, double max_frame_dt",
+          "brief": "Initialize fixed-timestep loop helper."
+        },
+        {
+          "name": "mt_fixed_loop2d_begin",
+          "returns": "MtResult",
+          "params": "MtFixedLoop2D *loop, double frame_dt, size_t *out_steps",
+          "brief": "Accumulate frame_dt and output how many fixed ticks to simulate."
+        }
+      ]
+    },
+    {
+      "header": "mathot/save.h",
+      "types": [
+        "MtSave",
+        "MtSaveMigrateInfo",
+        "MtSavePair",
+        "MtSaveReadOptions",
+        "MtSaveType",
+        "MtSaveValue"
+      ],
+      "functions": [
+        {
+          "name": "mt_save_create",
+          "returns": "MtResult",
+          "params": "MtSave **out",
+          "brief": "Sürümlü ve bütünlük doğrulamalı kayıt ile ayar deposu."
+        },
+        {
+          "name": "mt_save_destroy",
+          "returns": "void",
+          "params": "MtSave *save",
+          "brief": "Kayıt nesnesini ve tüm kopyalanmış metinleri bırakır. NULL etkisiz."
+        },
+        {
+          "name": "mt_save_count",
+          "returns": "size_t",
+          "params": "const MtSave *save",
+          "brief": "Kayıtlı anahtar sayısını döndürür. NULL için 0 döner."
+        },
+        {
+          "name": "mt_save_set",
+          "returns": "MtResult",
+          "params": "MtSave *save, const char *key, MtSaveValue value",
+          "brief": "Desteklenen kayıt/ayar değer türleri."
+        },
+        {
+          "name": "mt_save_get_int",
+          "returns": "MtResult",
+          "params": "const MtSave *save, const char *key, int64_t *out",
+          "brief": "Anahtara ait tam sayı değerini okur."
+        },
+        {
+          "name": "mt_save_get_number",
+          "returns": "MtResult",
+          "params": "const MtSave *save, const char *key, double *out",
+          "brief": "Anahtara ait ondalık sayıyı okur."
+        },
+        {
+          "name": "mt_save_get_bool",
+          "returns": "MtResult",
+          "params": "const MtSave *save, const char *key, bool *out",
+          "brief": "Anahtara ait mantıksal değeri okur."
+        },
+        {
+          "name": "mt_save_get_string",
+          "returns": "MtResult",
+          "params": "const MtSave *save, const char *key, const char **out",
+          "brief": "Anahtara ait metni ödünç işaretçi olarak okur. Döndürülen metin kayıt nesnesi değiştirilene veya bırakılana kadar geçerlidir."
+        },
+        {
+          "name": "mt_save_write_file",
+          "returns": "MtResult",
+          "params": "const MtSave *save, const char *path",
+          "brief": "Kayıt nesnesini sürümlü ve bütünlük sağlama toplamlı metin dosyasına yazar."
+        },
+        {
+          "name": "mt_save_read_file",
+          "returns": "MtResult",
+          "params": "const char *path, MtSave **out",
+          "brief": "Sürümlü kayıt dosyasını okuyup bütünlüğünü ve tüm alanlarını doğrular. Eksik dosya MT_ERROR_IO, bozuk sağlama toplamı, desteklenmeyen sürüm veya hatalı satır MT_ERROR_INVALID_ARGUMENT döndürür ve out değişmez."
+        },
+        {
+          "name": "mt_save_version",
+          "returns": "uint32_t",
+          "params": "const MtSave *save",
+          "brief": "Kayıt sürümü yükseltme geri çağrısına iletilen sürüm bilgisi."
+        },
+        {
+          "name": "mt_save_remove",
+          "returns": "MtResult",
+          "params": "MtSave *save, const char *key",
+          "brief": "Kayıt nesnesinden belirtilen anahtarı siler."
+        },
+        {
+          "name": "mt_save_write_versioned",
+          "returns": "MtResult",
+          "params": "const MtSave *save, uint32_t version, const char *path",
+          "brief": "Kayıt nesnesini belirtilen sürüm başlığıyla atomik olarak dosyaya yazar."
+        },
+        {
+          "name": "mt_save_read_migrated",
+          "returns": "MtResult",
+          "params": "const char *path, MtSaveReadOptions options, MtSave **out, uint32_t *out_source_version",
+          "brief": "Sürümlü kayıt dosyasını doğrular, gerekirse göç geri çağrısıyla hedef sürüme yükseltir."
+        },
+        {
+          "name": "mt_save_equal",
+          "returns": "bool",
+          "params": "MtSavePair pair",
+          "brief": "İki kayıt nesnesinin aynı anahtarlara ve bit düzeyinde aynı değerlere sahip olup olmadığını denetler."
+        }
+      ]
+    },
+    {
+      "header": "mathot/scene.h",
+      "types": [
+        "MtScene",
+        "MtSceneScope",
+        "MtScenes"
+      ],
+      "functions": [
+        {
+          "name": "mt_scenes_create",
+          "returns": "MtResult",
+          "params": "MtResources *resources, const MtScene *scenes, size_t count, MtScenes **out",
+          "brief": "Tek etkin sahne, sabit adım iletimi ve sahneye bağlı sahiplik."
+        },
+        {
+          "name": "mt_scenes_destroy",
+          "returns": "void",
+          "params": "MtScenes *scenes",
+          "brief": "Etkin sahneden çıkar, varlıkları ve yöneticiyi bırakır. NULL ve geri çağrı içindeki istekler etkisizdir."
+        },
+        {
+          "name": "mt_scenes_active",
+          "returns": "const char",
+          "params": "const MtScenes *scenes",
+          "brief": "Etkin sahnenin tanımdaki adını ödünç verir. Yönetici veya etkin sahne yoksa NULL döner."
+        },
+        {
+          "name": "mt_scenes_switch",
+          "returns": "MtResult",
+          "params": "MtScenes *scenes, const char *name",
+          "brief": "Çağrı boyunca geçerli adla sahneyi seçer. Aynı ad etkisizdir. Önce yeni sahneyi hazırlar. Geçersiz ad, yeniden giriş veya hazırlık hatasında önceki sahne etkin kalır. Başarı MT_SUCCESS döndürür."
+        },
+        {
+          "name": "mt_scenes_step",
+          "returns": "MtResult",
+          "params": "MtScenes *scenes, const MtStep *step",
+          "brief": "Tek bir girdi adımını yalnız etkin sahneye iletir."
+        },
+        {
+          "name": "mt_scene_acquire",
+          "returns": "MtResult",
+          "params": "MtSceneScope *scope, const char *path, MtAssetKind kind, MtAsset *out",
+          "brief": "Sahne için varlık edinir. Sahibi yöneticidir."
+        }
+      ]
+    },
+    {
+      "header": "mathot/script_vm.h",
+      "types": [
+        "MtFileStamp",
+        "MtScript2Error",
+        "MtScriptBytecode",
+        "MtVm2ArrayDesc",
+        "MtVm2CallFrame",
+        "MtVm2Context",
+        "MtVm2DebugSpec",
+        "MtVm2DebugStop",
+        "MtVm2Event",
+        "MtVm2Fault",
+        "MtVm2FuncInfo",
+        "MtVm2HostBinding",
+        "MtVm2InstrAbc",
+        "MtVm2InstrAbx",
+        "MtVm2LocalInfo",
+        "MtVm2Op",
+        "MtVm2Program",
+        "MtVm2Sandbox",
+        "MtVm2StackFrame",
+        "MtVm2State",
+        "MtVm2Status",
+        "MtVm2StepMode",
+        "MtVm2TickInput",
+        "MtVm2Type",
+        "MtVm2VarInfo",
+        "MtVm2VarWatch",
+        "MtVmContext",
+        "MtVmHostBinding",
+        "MtVmInstr",
+        "MtVmOp",
+        "MtVmProgram",
+        "MtVmResult"
+      ],
+      "functions": [
+        {
+          "name": "mt_vm_run",
+          "returns": "MtResult",
+          "params": "MtVmProgram program, MtVmResult *out",
+          "brief": "Sandboxed C23 bytecode VM, Mathot Script compiler, host C bindings, and content-based hot reload."
+        },
+        {
+          "name": "mt_vm_run_ctx",
+          "returns": "MtResult",
+          "params": "MtVmProgram program, const MtVmContext *ctx, MtVmResult *out",
+          "brief": "Run bytecode program with optional host callbacks and initial vars."
+        },
+        {
+          "name": "mt_script_compile",
+          "returns": "MtResult",
+          "params": "const char *source, const MtVmHostBinding *hosts, size_t host_count, MtScriptBytecode *out",
+          "brief": "Compile Mathot Script source text into VM bytecode."
+        },
+        {
+          "name": "mt_script_find_var",
+          "returns": "int",
+          "params": "const MtScriptBytecode *bc, const char *name",
+          "brief": "Look up a variable slot index by name in compiled bytecode (-1 if absent)."
+        },
+        {
+          "name": "mt_script_eval",
+          "returns": "MtResult",
+          "params": "const char *source, const MtVmContext *ctx, size_t max_steps, MtVmResult *out",
+          "brief": "Compile and immediately execute Mathot Script source text."
+        },
+        {
+          "name": "mt_hotreload_check",
+          "returns": "MtResult",
+          "params": "const char *path, MtFileStamp *stamp, bool *out_changed",
+          "brief": "Check whether a file's content changed since the previous stamp."
+        },
+        {
+          "name": "mt_vm2_encode_abc",
+          "returns": "uint32_t",
+          "params": "MtVm2InstrAbc instr",
+          "brief": "Capacity and binary format constants for register-based VM 2.0."
+        },
+        {
+          "name": "mt_vm2_encode_abx",
+          "returns": "uint32_t",
+          "params": "MtVm2InstrAbx instr",
+          "brief": "Packs an ABx-format instruction into a 32-bit word."
+        },
+        {
+          "name": "mt_vm2_decode_abc",
+          "returns": "MtVm2InstrAbc",
+          "params": "uint32_t word",
+          "brief": "Decodes a 32-bit word into ABC instruction fields. Unknown opcode bytes decode to MT_VM2_OP_INVALID."
+        },
+        {
+          "name": "mt_vm2_decode_abx",
+          "returns": "MtVm2InstrAbx",
+          "params": "uint32_t word",
+          "brief": "Decodes a 32-bit word into ABx instruction fields. Unknown opcode bytes decode to MT_VM2_OP_INVALID."
+        },
+        {
+          "name": "mt_vm2_sandbox_default",
+          "returns": "MtVm2Sandbox",
+          "params": "void",
+          "brief": "Returns the default gameplay sandbox policy (no FS/network/process)."
+        },
+        {
+          "name": "mt_vm2_sandbox_strict",
+          "returns": "MtVm2Sandbox",
+          "params": "void",
+          "brief": "Returns a strict sandbox policy suitable for untrusted mod scripts."
+        },
+        {
+          "name": "mt_vm2_program_finalize",
+          "returns": "MtResult",
+          "params": "MtVm2Program *program",
+          "brief": "Validates a VM 2.0 program and computes its deterministic FNV-1a hash."
+        },
+        {
+          "name": "mt_vm2_init",
+          "returns": "MtResult",
+          "params": "MtVm2State *vm, const MtVm2Program *program, MtVm2Sandbox sandbox",
+          "brief": "Initializes a clean VM 2.0 runtime state bound to a finalized program."
+        },
+        {
+          "name": "mt_vm2_resume",
+          "returns": "MtResult",
+          "params": "MtVm2State *vm, const MtVm2Program *program, const MtVm2Context *ctx",
+          "brief": "Resumes execution from READY or YIELDED state (or immediately from wait states)."
+        },
+        {
+          "name": "mt_vm2_tick",
+          "returns": "MtResult",
+          "params": "MtVm2State *vm, const MtVm2Program *program, const MtVm2Context *ctx, MtVm2TickInput tick",
+          "brief": "Advances coroutine timers deterministically with carry-over across consecutive waits."
+        },
+        {
+          "name": "mt_vm2_signal",
+          "returns": "MtResult",
+          "params": "MtVm2State *vm, const MtVm2Program *program, const MtVm2Context *ctx, MtVm2Event event, bool *out_delivered",
+          "brief": "Delivers a named event to a coroutine suspended in WAIT_EVENT."
+        },
+        {
+          "name": "mt_vm2_state_hash",
+          "returns": "uint64_t",
+          "params": "const MtVm2State *vm",
+          "brief": "Computes a portable FNV-1a hash of the active VM 2.0 runtime state."
+        },
+        {
+          "name": "mt_vm2_snapshot_size",
+          "returns": "size_t",
+          "params": "const MtVm2State *vm",
+          "brief": "Returns the exact serialized little-endian snapshot size in bytes."
+        },
+        {
+          "name": "mt_vm2_snapshot_save",
+          "returns": "MtResult",
+          "params": "const MtVm2State *vm, uint8_t *out_buf, size_t buf_cap, size_t *out_size",
+          "brief": "Serializes VM 2.0 state into a portable checksummed binary snapshot. Leaves out_buf untouched when returning an error."
+        },
+        {
+          "name": "mt_vm2_snapshot_load",
+          "returns": "MtResult",
+          "params": "MtVm2State *vm, const MtVm2Program *program, const uint8_t *buf, size_t buf_size",
+          "brief": "Atomically verifies and restores a VM 2.0 snapshot bound to program. Leaves vm untouched when verification fails."
+        },
+        {
+          "name": "mt_script2_compile",
+          "returns": "MtResult",
+          "params": "const char *source, const MtVm2HostBinding *hosts, size_t host_count, MtVm2Program *out, MtScript2Error *out_err",
+          "brief": "Compiles typed Mathot Script 2.0 source into finalized VM 2.0 bytecode. Zeroes out on any error and records line/column in out_err."
+        },
+        {
+          "name": "mt_script2_find_var",
+          "returns": "int",
+          "params": "const MtVm2Program *program, const char *name",
+          "brief": "Looks up a top-level variable index by name in a VM 2.0 program."
+        },
+        {
+          "name": "mt_script2_eval",
+          "returns": "MtResult",
+          "params": "const char *source, const MtVm2Context *ctx, MtVm2Sandbox sandbox, MtVm2State *out_state, MtScript2Error *out_err",
+          "brief": "Compiles, initializes, and runs a Mathot Script 2.0 program once."
+        },
+        {
+          "name": "mt_vm2_pc_line",
+          "returns": "uint32_t",
+          "params": "const MtVm2Program *program, uint32_t pc",
+          "brief": "Returns the 1-based source line associated with a bytecode PC."
+        },
+        {
+          "name": "mt_vm2_debug_step",
+          "returns": "MtResult",
+          "params": "MtVm2State *vm, const MtVm2Program *program, const MtVm2Context *ctx, MtVm2DebugSpec spec, MtVm2DebugStop *out_stop",
+          "brief": "Advances VM 2.0 execution under debugger breakpoints and step mode."
+        },
+        {
+          "name": "mt_vm2_debug_stack",
+          "returns": "size_t",
+          "params": "const MtVm2State *vm, const MtVm2Program *program, MtVm2StackFrame *out_frames, size_t max_frames",
+          "brief": "Captures the current VM 2.0 call stack from innermost frame outward."
+        },
+        {
+          "name": "mt_vm2_debug_locals",
+          "returns": "size_t",
+          "params": "const MtVm2State *vm, const MtVm2Program *program, uint8_t frame_index, MtVm2VarWatch *out_vars, size_t max_vars",
+          "brief": "Reads live local variables and parameters for the requested frame."
+        }
+      ]
+    },
+    {
+      "header": "mathot/soft2d.h",
+      "types": [
+        "MtSoft2D",
+        "MtSoft2DBlend",
+        "MtSoft2DBlit",
+        "MtSoft2DColor"
+      ],
+      "functions": [
+        {
+          "name": "mt_soft2d_create",
+          "returns": "MtResult",
+          "params": "uint32_t width, uint32_t height, MtSoft2D **out",
+          "brief": "Pure C23 software 2D RGBA8 renderer backend for headless/CPU verification and WebAssembly Canvas2D output without Vulkan or C++."
+        },
+        {
+          "name": "mt_soft2d_destroy",
+          "returns": "void",
+          "params": "MtSoft2D *fb",
+          "brief": "Destroy framebuffer and release memory. NULL is a no-op."
+        },
+        {
+          "name": "mt_soft2d_clear",
+          "returns": "MtResult",
+          "params": "MtSoft2D *fb, MtSoft2DColor color",
+          "brief": "Clear entire framebuffer to solid RGBA color and reset draw_calls."
+        },
+        {
+          "name": "mt_soft2d_fill_rect",
+          "returns": "MtResult",
+          "params": "MtSoft2D *fb, MtVec2 pos, MtVec2 size, MtSoft2DColor color, MtSoft2DBlend blend",
+          "brief": "Fill an axis-aligned rectangle in pixel coordinates."
+        },
+        {
+          "name": "mt_soft2d_stroke_rect",
+          "returns": "MtResult",
+          "params": "MtSoft2D *fb, MtVec2 pos, MtVec2 size, MtSoft2DColor color",
+          "brief": "Draw a 1px rectangle outline in pixel coordinates."
+        },
+        {
+          "name": "mt_soft2d_fill_circle",
+          "returns": "MtResult",
+          "params": "MtSoft2D *fb, MtVec2 center, float radius, MtSoft2DColor color, MtSoft2DBlend blend",
+          "brief": "Fill a 2D circle in pixel coordinates."
+        },
+        {
+          "name": "mt_soft2d_draw_line",
+          "returns": "MtResult",
+          "params": "MtSoft2D *fb, MtVec2 start, MtVec2 end, MtSoft2DColor color",
+          "brief": "Draw a 2D line segment using Bresenham rasterization."
+        },
+        {
+          "name": "mt_soft2d_blit_rgba",
+          "returns": "MtResult",
+          "params": "MtSoft2D *fb, MtSoft2DBlit blit",
+          "brief": "Blit an RGBA8 sprite with nearest scaling, tint, and blend mode."
+        },
+        {
+          "name": "mt_soft2d_draw_text",
+          "returns": "MtResult",
+          "params": "MtSoft2D *fb, MtVec2 pos, int scale, MtSoft2DColor color, const char *text",
+          "brief": "Draw ASCII HUD text with built-in 5x7 bitmap font."
+        },
+        {
+          "name": "mt_soft2d_pixels",
+          "returns": "const uint8_t",
+          "params": "const MtSoft2D *fb",
+          "brief": "Read-only pointer to packed RGBA8 pixel data (width * height * 4)."
+        },
+        {
+          "name": "mt_soft2d_width",
+          "returns": "uint32_t",
+          "params": "const MtSoft2D *fb",
+          "brief": "Framebuffer width in pixels."
+        },
+        {
+          "name": "mt_soft2d_height",
+          "returns": "uint32_t",
+          "params": "const MtSoft2D *fb",
+          "brief": "Framebuffer height in pixels."
+        },
+        {
+          "name": "mt_soft2d_draw_calls",
+          "returns": "uint32_t",
+          "params": "const MtSoft2D *fb",
+          "brief": "Draw call count since the last clear."
+        }
+      ]
+    },
+    {
+      "header": "mathot/spatial2.h",
+      "types": [
+        "MtSpatialGrid2",
+        "MtSpatialItem2",
+        "MtSpatialLink2",
+        "MtSpatialQuery2"
+      ],
+      "functions": [
+        {
+          "name": "mt_spatial2_init",
+          "returns": "MtResult",
+          "params": "float cell_size, MtSpatialGrid2 *out",
+          "brief": "Sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası (broad-phase komşuluk ve alan sorguları)."
+        },
+        {
+          "name": "mt_spatial2_clear",
+          "returns": "void",
+          "params": "MtSpatialGrid2 *grid",
+          "brief": "Izgaradaki tüm öğe ve hücre bağlantılarını sıfırlar."
+        },
+        {
+          "name": "mt_spatial2_insert",
+          "returns": "MtResult",
+          "params": "MtSpatialGrid2 *grid, MtSpatialItem2 item",
+          "brief": "Izgaraya yeni bir AABB öğesi ekler."
+        },
+        {
+          "name": "mt_spatial2_query",
+          "returns": "MtResult",
+          "params": "const MtSpatialGrid2 *grid, MtSpatialQuery2 query, size_t *out_count",
+          "brief": "Verilen AABB alanıyla kesişen benzersiz öğe kimliklerini toplar."
+        }
+      ]
+    },
+    {
+      "header": "mathot/spline.h",
+      "types": [
+        "MtCatmullRom2",
+        "MtCubicBezier2",
+        "MtPath2",
+        "MtPath2Spec",
+        "MtPathSample2"
+      ],
+      "functions": [
+        {
+          "name": "mt_bezier2_eval",
+          "returns": "MtVec2",
+          "params": "MtCubicBezier2 curve, float t",
+          "brief": "Kübik Bézier, 2D Catmull-Rom eğrileri ve sabit hızlı yay uzunluğu parametreli 2D yol takipçisi (MtPath2)."
+        },
+        {
+          "name": "mt_bezier2_tangent",
+          "returns": "MtVec2",
+          "params": "MtCubicBezier2 curve, float t",
+          "brief": "2D kübik Bézier eğrisinin t in [0..1] noktasındaki türevini döndürür."
+        },
+        {
+          "name": "mt_catmull_rom2_eval",
+          "returns": "MtVec2",
+          "params": "MtCatmullRom2 seg, float t",
+          "brief": "2D Catmull-Rom segmentini t in [0..1] için (p1..p2 arası) hesaplar."
+        },
+        {
+          "name": "mt_path2_init",
+          "returns": "MtResult",
+          "params": "MtPath2Spec spec, MtPath2 *out",
+          "brief": "Kontrol noktalarından yay uzunluğu önbellekli 2D yol kurar."
+        },
+        {
+          "name": "mt_path2_sample_distance",
+          "returns": "MtResult",
+          "params": "const MtPath2 *path, float distance, MtPathSample2 *out_sample",
+          "brief": "Yol üzerinde verilen mesafedeki konum ve birim teğeti hesaplar. Kapalı yollarda mesafe toplam uzunluğa göre modüler sarılır; açık yollarda [0..total_length] aralığına kırpılır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/steering.h",
+      "types": [
+        "MtSteerAgent2",
+        "MtSteerNeighbors2",
+        "MtSteerTarget2"
+      ],
+      "functions": [
+        {
+          "name": "mt_steer2_seek",
+          "returns": "MtResult",
+          "params": "MtSteerAgent2 agent, MtVec2 target, MtVec2 *out_force",
+          "brief": "2D özerk ajan yönlendirme davranışları (Seek, Flee, Arrive, Separation ve hız sınırlı entegrasyon)."
+        },
+        {
+          "name": "mt_steer2_flee",
+          "returns": "MtResult",
+          "params": "MtSteerAgent2 agent, MtVec2 threat, MtVec2 *out_force",
+          "brief": "Ajanı tehditten uzaklaştıran Flee kuvvetini hesaplar."
+        },
+        {
+          "name": "mt_steer2_arrive",
+          "returns": "MtResult",
+          "params": "MtSteerAgent2 agent, MtSteerTarget2 spec, MtVec2 *out_force",
+          "brief": "Hedefe yaklaşırken yumuşak yavaşlayarak duran Arrive kuvvetini hesaplar."
+        },
+        {
+          "name": "mt_steer2_separation",
+          "returns": "MtResult",
+          "params": "MtSteerAgent2 agent, MtSteerNeighbors2 neighbors, MtVec2 *out_force",
+          "brief": "Yakın komşulardan itici ayrışma (Separation) kuvvetini hesaplar."
+        },
+        {
+          "name": "mt_steer2_integrate",
+          "returns": "MtResult",
+          "params": "MtSteerAgent2 *agent, MtVec2 steering_force, float dt",
+          "brief": "Yönlendirme kuvvetini ajana dt saniye boyunca uygular. Hız büyüklüğü agent->max_speed ile sınırlandırılır. Sıfır sürede durum korunur. Konum taşarsa MT_ERROR_INVALID_ARGUMENT döner ve ajan değişmez."
+        }
+      ]
+    },
+    {
+      "header": "mathot/tilemap.h",
+      "types": [
+        "MtAutoTileEdgePolicy",
+        "MtAutoTileMode",
+        "MtAutoTileRule",
+        "MtGrid2",
+        "MtGridTopology",
+        "MtTileBounds",
+        "MtTileCoord",
+        "MtTileMergeOptions",
+        "MtTilePair",
+        "MtTilemap2"
+      ],
+      "functions": [
+        {
+          "name": "mt_tilemap_validate",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map",
+          "brief": "Dünya koordinatlı 2D karo haritası dönüşümleri ve görünürlük seçimi."
+        },
+        {
+          "name": "mt_tilemap_world_to_cell",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtVec2 world, MtTileCoord *out",
+          "brief": "Dünya koordinatını kapsayan işaretli hücre dizinine çevirir. Alt ve sol sınırlar hücreye dahildir (floor tabanlı)."
+        },
+        {
+          "name": "mt_tilemap_cell_to_world",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtTileCoord cell, MtVec2 *out_center",
+          "brief": "Hücre koordinatının dünya merkez noktasını hesaplar."
+        },
+        {
+          "name": "mt_tilemap_cell_bounds",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtTileCoord cell, MtAabb2 *out_bounds",
+          "brief": "Hücrenin dünya koordinatlarındaki eksen hizalı sınır kutusunu verir."
+        },
+        {
+          "name": "mt_tilemap_get",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtTileCoord cell, uint32_t *out_tile",
+          "brief": "Belirtilen hücredeki karo kimliğini okur. Harita dışı hücreler 0 (boş) döndürür."
+        },
+        {
+          "name": "mt_tilemap_visible_bounds",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtTileBounds *out",
+          "brief": "Verilen kamera ve yüzey boyutunda görünen harita hücre aralığını hesaplar. Kamera tamamen harita dışındaysa boş aralık (min == max) döner."
+        },
+        {
+          "name": "mt_tilemap_clamp_camera",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtCamera2 *out",
+          "brief": "Kamerayı verilen yüzey boyutunda harita dünya sınırları içinde tutacak şekilde kırpar. Görünüm haritadan büyükse ilgili eksende harita merkezine sabitler."
+        },
+        {
+          "name": "mt_tilemap_autotile_mask4",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtTileCoord cell, MtAutoTileRule rule, uint8_t *out_mask",
+          "brief": "Bit flags and state counts for 4-bit and 47-state blob auto-tiling."
+        },
+        {
+          "name": "mt_tilemap_autotile_mask8",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtTileCoord cell, MtAutoTileRule rule, uint8_t *out_mask",
+          "brief": "Computes the corner-gated 8-neighbor blob mask for a cell. Diagonal bits are cleared unless both adjacent cardinal bits are set."
+        },
+        {
+          "name": "mt_tilemap_autotile_blob47_index",
+          "returns": "MtResult",
+          "params": "uint8_t mask8, uint8_t *out_index",
+          "brief": "Maps an 8-neighbor mask to its canonical 47-state blob index [0, 46]. Corner bits are gated before lookup."
+        },
+        {
+          "name": "mt_tilemap_autotile_apply",
+          "returns": "MtResult",
+          "params": "MtTilemap2 source, MtTileBounds region, MtAutoTileRule rule, uint32_t *out_tiles, size_t out_count",
+          "brief": "Applies an auto-tiling rule over a sub-region into a separate output buffer with zero heap allocations. Cells outside region are left unchanged in out_tiles; non-matching cells inside region copy source tile IDs directly."
+        },
+        {
+          "name": "mt_grid2_validate",
+          "returns": "MtResult",
+          "params": "MtGrid2 grid",
+          "brief": "Supported 2D grid coordinate topologies."
+        },
+        {
+          "name": "mt_grid2_cell_to_world",
+          "returns": "MtResult",
+          "params": "MtGrid2 grid, MtTileCoord cell, MtVec2 *out_center",
+          "brief": "Converts a cell coordinate to its world-space center point."
+        },
+        {
+          "name": "mt_grid2_world_to_cell",
+          "returns": "MtResult",
+          "params": "MtGrid2 grid, MtVec2 world, MtTileCoord *out_cell",
+          "brief": "Converts a world-space point to the enclosing cell coordinate. Rejects non-finite and out-of-range coordinates without overflow."
+        },
+        {
+          "name": "mt_grid2_neighbors",
+          "returns": "MtResult",
+          "params": "MtGrid2 grid, MtTileCoord cell, bool include_diagonals, MtTileCoord *out_neighbors, size_t capacity, size_t *out_count",
+          "brief": "Writes valid adjacent neighbor coordinates for a cell. Orthogonal and isometric grids produce 4 neighbors (or 8 with diagonals); hexagonal grids always produce 6 neighbors."
+        },
+        {
+          "name": "mt_grid2_cell_distance",
+          "returns": "MtResult",
+          "params": "MtGrid2 grid, MtTilePair pair, uint32_t *out_distance",
+          "brief": "Computes exact discrete step distance between two grid cells. Uses Manhattan/diamond metric for orthogonal and isometric grids and cube metric for hexagonal grids."
+        },
+        {
+          "name": "mt_grid2_sort_key",
+          "returns": "MtResult",
+          "params": "MtGrid2 grid, MtTileCoord cell, float elevation, float *out_key",
+          "brief": "Computes a deterministic painter's-order Y-sort key for a cell. Larger keys should be drawn later (closer to the camera)."
+        },
+        {
+          "name": "mt_tilemap_merge_scratch_bytes",
+          "returns": "size_t",
+          "params": "MtTilemap2 map",
+          "brief": "Caller-provided scratch buffer and filter for greedy collider merging."
+        },
+        {
+          "name": "mt_tilemap_merge_colliders",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtTileMergeOptions options, MtAabb2 *out_colliders, size_t capacity, size_t *out_count",
+          "brief": "Merges contiguous matching tiles into maximal axis-aligned colliders using greedy rectangle meshing with zero heap allocations. Pass out_colliders = NULL and capacity = 0 to query the rectangle count."
+        },
+        {
+          "name": "mt_renderer_tilemap",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtCamera2 camera, uint32_t width, uint32_t height, MtTilemap2 map, const MtTexture *palette, size_t palette_count, MtColor tint",
+          "brief": "Görünen boş olmayan karoları verilen paletle çizim kuyruğuna ekler. Karo kimliği k >= 1 için palette[k - 1] dokusu kullanılır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/timers.h",
+      "types": [
+        "MtCooldown",
+        "MtTimerScheduler",
+        "MtTimerSlot",
+        "MtTimerSpec"
+      ],
+      "functions": [
+        {
+          "name": "mt_timer_scheduler_init",
+          "returns": "void",
+          "params": "MtTimerScheduler *sched",
+          "brief": "Sabit kapasiteli deterministik zamanlayıcı çizelgeleyici (MtTimerScheduler) ve yetenek/eylem bekleme süresi yöneticisi (MtCooldown)."
+        },
+        {
+          "name": "mt_timer_scheduler_add",
+          "returns": "MtResult",
+          "params": "MtTimerScheduler *sched, MtTimerSpec spec",
+          "brief": "Çizelgeleyiciye tek seferlik veya yinelemeli zamanlayıcı ekler."
+        },
+        {
+          "name": "mt_timer_scheduler_cancel",
+          "returns": "MtResult",
+          "params": "MtTimerScheduler *sched, uint32_t timer_id",
+          "brief": "Verilen kimliğe sahip tüm etkin zamanlayıcıları iptal eder."
+        },
+        {
+          "name": "mt_timer_scheduler_step",
+          "returns": "MtResult",
+          "params": "MtTimerScheduler *sched, float dt, uint32_t *out_fired",
+          "brief": "Çizelgeleyiciyi dt saniye ilerletip süresi dolanları tetikler."
+        },
+        {
+          "name": "mt_cooldown_init",
+          "returns": "MtResult",
+          "params": "float duration, MtCooldown *out",
+          "brief": "Bekleme süresi (cooldown) sayacını hazır durumda başlatır."
+        },
+        {
+          "name": "mt_cooldown_ready",
+          "returns": "bool",
+          "params": "const MtCooldown *cd",
+          "brief": "Bekleme süresinin dolup dolmadığını döndürür."
+        },
+        {
+          "name": "mt_cooldown_trigger",
+          "returns": "bool",
+          "params": "MtCooldown *cd",
+          "brief": "Sayaç hazırsa bekleme süresini başlatır ve true döndürür."
+        },
+        {
+          "name": "mt_cooldown_step",
+          "returns": "MtResult",
+          "params": "MtCooldown *cd, float dt",
+          "brief": "Bekleme süresini dt saniye azaltır (0 altına inmez)."
+        }
+      ]
+    },
+    {
+      "header": "mathot/tween.h",
+      "types": [
+        "MtCameraFollowSpec",
+        "MtCameraRig2",
+        "MtEaseInput",
+        "MtEaseKind",
+        "MtTween",
+        "MtTweenSpec"
+      ],
+      "functions": [
+        {
+          "name": "mt_ease",
+          "returns": "float",
+          "params": "MtEaseInput input",
+          "brief": "12 standart yumuşatma (easing) eğrisi, deterministik tween motoru ve yumuşak takipli / sarsıntılı 2D kamera kontrolörü (MtCameraRig2)."
+        },
+        {
+          "name": "mt_tween_init",
+          "returns": "MtResult",
+          "params": "MtTweenSpec spec, MtTween *out",
+          "brief": "Verilen parametrelerle yeni tween başlatır."
+        },
+        {
+          "name": "mt_tween_step",
+          "returns": "MtResult",
+          "params": "MtTween *tween, float dt, float *out_value",
+          "brief": "Tween animasyonunu dt saniye ilerletip güncel değeri üretir."
+        },
+        {
+          "name": "mt_camera_rig2_init",
+          "returns": "MtResult",
+          "params": "MtCamera2 base, MtCameraRig2 *out",
+          "brief": "2D kamera takip ve sarsıntı kontrolörünü başlatır."
+        },
+        {
+          "name": "mt_camera_rig2_shake",
+          "returns": "MtResult",
+          "params": "MtCameraRig2 *rig, float trauma",
+          "brief": "Kamera kontrolörüne [0..1] aralığında sarsıntı travması ekler."
+        },
+        {
+          "name": "mt_camera_rig2_step",
+          "returns": "MtResult",
+          "params": "MtCameraRig2 *rig, MtCameraFollowSpec spec, MtCamera2 *out_camera",
+          "brief": "Kamerayı hedefe yumuşak yaklaştırır ve sarsıntılı çıktıyı üretir."
+        }
+      ]
+    },
+    {
+      "header": "mathot/ui.h",
+      "types": [
+        "MtAlign",
+        "MtMenu",
+        "MtUiEvent",
+        "MtUiFocus",
+        "MtUiTextLayout",
+        "MtUiTextWrapSpec",
+        "MtUiWidget"
+      ],
+      "functions": [
+        {
+          "name": "mt_ui_menu_step",
+          "returns": "MtResult",
+          "params": "MtMenu *menu, const MtStep *step, bool *confirmed",
+          "brief": "Sabit adımlı menü, hizalı panel ve Türkçe UTF-8 yazı arayüzü."
+        },
+        {
+          "name": "mt_ui_anchor_rect",
+          "returns": "MtResult",
+          "params": "MtRect viewport, MtVec2 size, MtAlign horizontal, MtAlign vertical, MtVec2 margin, MtRect *out",
+          "brief": "Yatay veya dikey hizalama seçimi."
+        },
+        {
+          "name": "mt_ui_text_measure",
+          "returns": "MtResult",
+          "params": "const char *utf8, float scale, MtVec2 *out",
+          "brief": "Geçerli UTF-8 metnin piksel genişlik ve yüksekliğini ölçer. ASCII, Türkçe harfler (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), derece (°) ve çok satırlı '\\\\n' desteklenir. Boş metin {0, 0} verir."
+        },
+        {
+          "name": "mt_ui_focus_step",
+          "returns": "MtResult",
+          "params": "MtUiFocus *focus, const MtUiWidget *widgets, size_t count, const MtStep *step, MtUiEvent *out",
+          "brief": "Etkin odak bulunmadığını gösteren dizin değeri."
+        },
+        {
+          "name": "mt_ui_pointer_hit",
+          "returns": "MtResult",
+          "params": "const MtUiWidget *widgets, size_t count, MtVec2 pointer, bool pressed, MtUiFocus *focus, MtUiEvent *out",
+          "brief": "Ekran işaretçisi ile etkin denetim seçimi ve tıklama değerlendirir. Devre dışı denetimler isabet üretmez."
+        },
+        {
+          "name": "mt_ui_pointer_hover",
+          "returns": "MtResult",
+          "params": "const MtUiWidget *widgets, size_t count, MtVec2 pointer, MtUiFocus *focus, MtUiEvent *out",
+          "brief": "İşaretçi konumuyla etkin denetim üzerine gelme (hover) olayını değerlendirir. Denetim dışına çıkıldığında veya devre dışı denetimde mevcut klavye odağını korur."
+        },
+        {
+          "name": "mt_ui_text_wrap",
+          "returns": "MtResult",
+          "params": "const char *utf8, MtUiTextWrapSpec spec, char *out, size_t capacity, MtUiTextLayout *layout",
+          "brief": "UTF-8 metin sarma ve kırpma parametreleri."
+        },
+        {
+          "name": "mt_ui_control_rect",
+          "returns": "MtResult",
+          "params": "const char *utf8, float scale, MtVec2 padding, MtVec2 origin, MtRect *out",
+          "brief": "UTF-8 etiket metni, ölçek ve iç boşluktan etkileşim alanı hesaplar."
+        },
+        {
+          "name": "mt_ui_panel",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtTexture texture, MtRect bounds, MtColor tint",
+          "brief": "Ekrana sabit bir dikdörtgeni çizim sırasına ekler."
+        },
+        {
+          "name": "mt_ui_rect",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtRect bounds, MtColor color",
+          "brief": "Doku gerektirmeden ekrana sabit renkli dikdörtgen çizer."
+        },
+        {
+          "name": "mt_ui_text",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtVec2 position, float scale, const char *utf8, MtColor color",
+          "brief": "Geçerli UTF-8 Türkçe metni ekran piksellerinde çizim sırasına ekler."
+        },
+        {
+          "name": "mt_ui_text_wrapped",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtRect bounds, float scale, const char *utf8, MtColor color",
+          "brief": "Geçerli UTF-8 Türkçe metni verilen sınır kutusu içinde sararak çizer. Sığmayan satırlar \"...\" (çok dar kutuda \".\") ile kırpılır."
+        }
+      ]
+    },
+    {
+      "header": "mathot/window.h",
+      "types": [
+        "MtEvent",
+        "MtEventType",
+        "MtWindow",
+        "MtWindowConfig"
+      ],
+      "functions": [
+        {
+          "name": "mt_window_create",
+          "returns": "MtResult",
+          "params": "MtWindowConfig config, MtWindow **out",
+          "brief": "Grafik penceresi ve olayları. Tüm işlemler ana iş parçacığındadır."
+        },
+        {
+          "name": "mt_window_destroy",
+          "returns": "void",
+          "params": "MtWindow *window",
+          "brief": "Önce çiziciyi bırak. Pencereyi ve video başvurusunu bırakır. NULL etkisizdir."
+        },
+        {
+          "name": "mt_window_poll",
+          "returns": "bool",
+          "params": "MtWindow *window, MtEvent *out",
+          "brief": "Sıradaki olayı beklemeden kopyalar. Otomatik tuş tekrarlarını süzer. Olay yoksa veya NULL girdide false döner, çıktı korunur."
+        },
+        {
+          "name": "mt_window_poll_with_repeat",
+          "returns": "bool",
+          "params": "MtWindow *window, MtEvent *out, bool *repeated",
+          "brief": "Ana iş parçacığında aynı kuyruktan otomatik tekrarları da okur."
+        },
+        {
+          "name": "mt_window_resize",
+          "returns": "MtResult",
+          "params": "MtWindow *window, int width, int height",
+          "brief": "Geçerli pencere için pozitif pencere birimleriyle boyut ister. MT_SUCCESS isteğin kabulüdür. Sonuç eşzamansızdır. Geçersiz girdi veya platform hatasında hata kodu döner."
+        },
+        {
+          "name": "mt_window_minimize",
+          "returns": "MtResult",
+          "params": "MtWindow *window, bool minimized",
+          "brief": "true ile küçültme, false ile geri açma isteği yollar. MT_SUCCESS kabul edilen istektir. Wayland oturumunda küçültülmüş pencereyi programatik geri açma desteklenmediğinden MT_ERROR_UNSUPPORTED döner. NULL veya platform hatasında hata döner."
+        },
+        {
+          "name": "mt_window_minimized",
+          "returns": "bool",
+          "params": "const MtWindow *window",
+          "brief": "Etkin pencere küçültülmüşse true döner. NULL için false döner."
+        },
+        {
+          "name": "mt_time_ns",
+          "returns": "uint64_t",
+          "params": "void",
+          "brief": "SDL zaman tabanında geçen nanosaniye. Pencere açıkken kullan."
+        },
+        {
+          "name": "mt_delay_ms",
+          "returns": "void",
+          "params": "uint32_t milliseconds",
+          "brief": "Çağıran iş parçacığını belirtilen milisaniye kadar bekletir."
+        }
+      ]
+    }
+  ],
+  "script": {
+    "language": "Mathot Script 2.0",
+    "keywords": [
+      "let",
+      "fn",
+      "if",
+      "else",
+      "while",
+      "return",
+      "struct",
+      "enum",
+      "yield",
+      "wait_frames",
+      "wait_seconds",
+      "await_event"
+    ],
+    "types": [
+      "int",
+      "fixed",
+      "bool",
+      "array<T, N>"
+    ],
+    "notes": [
+      "Statically typed; int and fixed math is overflow-checked.",
+      "Coroutine primitives are rollback compatible and use no heap."
+    ]
+  },
+  "scene_patch": {
+    "schema": "mathot-scene-patch-v1",
+    "command": "python3 tools/mathot_cli.py scene apply <scene.mtscene> <patch.json> [--dry-run] [--backup]",
+    "ops": [
+      "add_node",
+      "remove_node",
+      "rename",
+      "set_transform",
+      "set_visible",
+      "set_asset",
+      "reparent",
+      "validate"
+    ]
+  },
+  "cli": [
+    "python3 tools/mathot_cli.py check <docs|quality|licenses|api|consumer|tracy|assets|sync> [args...]",
+    "python3 tools/mathot_cli.py studio <suite> <editor-bin> [args...]",
+    "python3 tools/mathot_cli.py studio --list",
+    "python3 tools/mathot_cli.py package <apps|game|windows-editor|gpu-kit|wasm|docs-site> [args...]",
+    "python3 tools/mathot_cli.py new [--list [--category <cat>] [--json] | <template> <dir> [--name <title>]]",
+    "python3 tools/mathot_cli.py scene apply <scene.mtscene> <patch.json> [--dry-run] [--backup]",
+    "python3 tools/mathot_cli.py llms [--out <dir>] [--check]",
+    "python3 tools/mathot_cli.py atlas [--check] [args...]",
+    "python3 tools/mathot_cli.py colab [debug|release|asan|ubsan]",
+    "python3 tools/mathot_cli.py task <query> [args...]"
+  ]
+}

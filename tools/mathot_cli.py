@@ -7,6 +7,8 @@ Usage:
   python3 tools/mathot_cli.py studio --list
   python3 tools/mathot_cli.py package <apps|game|windows-editor|gpu-kit|wasm|docs-site> [args...]
   python3 tools/mathot_cli.py new [--list [--category <cat>] [--json] | <template> <dir> [--name <title>]]
+  python3 tools/mathot_cli.py scene apply <scene.mtscene> <patch.json> [--dry-run] [--backup]
+  python3 tools/mathot_cli.py llms [--out <dir>] [--check]
   python3 tools/mathot_cli.py atlas [--check] [args...]
   python3 tools/mathot_cli.py colab [debug|release|asan|ubsan]
   python3 tools/mathot_cli.py task <query> [args...]
@@ -306,6 +308,13 @@ def main(argv: list[str] | None = None) -> int:
         return subprocess.run([*PACKAGE_MAP[rest[0]], *rest[1:]]).returncode
     if group == "new":
         return subprocess.run([sys.executable, str(ROOT / "tools" / "new_project.py"), *rest]).returncode
+    if group == "scene":
+        if not rest or rest[0] != "apply":
+            sys.stderr.write("Usage: mathot_cli.py scene apply <scene.mtscene> <patch.json> [--dry-run] [--backup]\n")
+            return 2
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "scene_apply.py"), *rest[1:]]).returncode
+    if group == "llms":
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "llms_export.py"), *rest]).returncode
     if group == "atlas":
         return subprocess.run([sys.executable, str(SCRIPTS / "progress_atlas.py"), *rest]).returncode
     if group == "colab":

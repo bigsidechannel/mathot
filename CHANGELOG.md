@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- D10.6 ile ajanlar için `docs/llms.txt` ve `docs/sdk-manifest.json`
+  (`mathot_cli.py llms`) ve şemalı `mathot_cli.py scene apply` eklendi.
+  C23 API değişmedi. `VERSION` 2.0.0 kalır.
 - D10.5 ile [tohumlu dünya üretimi](src/tilemap/README.md), Studio'da
   [LDtk ve Tiled canlı aktarımı](apps/studio/README.md) ve taşınabilir
   `.mtmap` sahne eki eklendi. Beş yeni C23 işlevi mevcut çağrıları

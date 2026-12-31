@@ -17,6 +17,8 @@ jobs:
       - run: python3 tools/mathot_cli.py check licenses --repo
       - run: python3 tests/kalite_kontrol.py
       - run: python3 tests/gorev.py
+      - run: python3 tools/mathot_cli.py llms --check
+      - run: python3 tests/test_scene_apply.py
       - run: python3 tests/studio_display.py
       - run: sudo apt-get update && sudo apt-get install -y clang-format-18 doxygen
       - run: python3 tools/mathot_cli.py check api
