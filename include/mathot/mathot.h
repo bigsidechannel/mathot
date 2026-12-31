@@ -31,6 +31,7 @@
 #include <mathot/timers.h>
 #include <mathot/tween.h>
 #include <mathot/ui.h>
+#include <mathot/world2d.h>
 #ifdef MATHOT_HAS_DEBUG
 #include <mathot/debug.h>
 #endif

@@ -4,6 +4,7 @@
 #include "mathot_sdk2d.h"
 #include <mathot/editor.h>
 #include <mathot/mathot.h>
+#include <mathot/world2d.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -301,7 +302,17 @@ typedef struct {
   bool repeat_x;
   bool repeat_y;
   int z_order;
+  /* 0.0f means default 1.0f for zero-initialized callers; range (0, 1]. */
+  float opacity;
 } StudioParallaxLayer;
+
+enum { STUDIO_CAM_ZONE_MAX = 16 };
+
+/** @brief Adlandırılmış Metroidvania kamera bölgesi. */
+typedef struct {
+  char name[32];
+  MtCameraZone2 zone;
+} StudioCameraZone;
 
 typedef struct {
   MtVec2 pos;
@@ -321,6 +332,10 @@ typedef struct {
   MtVec2 shake_offset;
   StudioParallaxLayer parallax[STUDIO_PARALLAX_MAX];
   int parallax_count;
+  StudioCameraZone zones[STUDIO_CAM_ZONE_MAX];
+  int zone_count;
+  MtCameraZoneRig2 zone_rig;
+  bool zone_rig_initialized;
 } StudioCamera2D;
 
 void studio_camera2d_init(StudioCamera2D *c);
@@ -333,6 +348,13 @@ MtVec2 studio_camera2d_render_pos(const StudioCamera2D *c,
                                   float pixels_per_unit);
 MtVec2 studio_camera2d_parallax_offset(const StudioCamera2D *c, int layer_idx);
 int studio_camera2d_add_parallax(StudioCamera2D *c, StudioParallaxLayer layer);
+
+/** @brief Bölgeyi sonuna ekler ve dizinini verir, geçersizse -1. */
+int studio_camera2d_add_zone(StudioCamera2D *c, StudioCameraZone zone);
+
+/** @brief Tüm bölgeleri ve takip durumunu temizler. */
+void studio_camera2d_clear_zones(StudioCamera2D *c);
+
 uint64_t studio_camera2d_hash(const StudioCamera2D *c, uint64_t seed);
 bool studio_camera2d_write_fp(const StudioCamera2D *c, FILE *fp);
 bool studio_camera2d_save(const StudioCamera2D *c, const char *scene_path);

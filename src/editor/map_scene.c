@@ -291,6 +291,115 @@ bool map_box(MapContext ctx, MtRect rect, uint32_t group) {
   return true;
 }
 
+static bool reserve_cells(MtMap2D *map, uint32_t extra) {
+  if ((uint64_t)extra > (uint64_t)(MAP_ITEM_LIMIT - map->int_cell_count)) {
+    unsupported(map, "Map exceeds the scene item limit.");
+    return false;
+  }
+  const uint32_t need = map->int_cell_count + extra;
+  if (need <= map->store->int_cell_cap)
+    return true;
+  uint32_t capacity = map->store->int_cell_cap ? map->store->int_cell_cap : 32;
+  while (capacity < need)
+    capacity *= 2;
+  if (capacity > MAP_ITEM_LIMIT)
+    capacity = MAP_ITEM_LIMIT;
+  uint32_t *cells = realloc(map->int_cells, (size_t)capacity * sizeof *cells);
+  if (!cells) {
+    map_fail(map, MT_ERROR_OUT_OF_MEMORY, "Cannot allocate map items.");
+    return false;
+  }
+  map->int_cells = cells;
+  map->store->int_cell_cap = capacity;
+  return true;
+}
+
+MtMapIntGrid *map_intgrid_begin(MapContext ctx, MapIntGridSpec spec) {
+  MtMap2D *map = ctx.map;
+  if (!map_ok(map))
+    return NULL;
+  if (!spec.name || !spec.level || !spec.columns || !spec.rows ||
+      spec.columns > MAP_DIMENSION || spec.rows > MAP_DIMENSION) {
+    invalid(map, "Invalid IntGrid layer dimensions.");
+    return NULL;
+  }
+  if (!map->layer_count) {
+    invalid(map, "IntGrid layer without a parent layer.");
+    return NULL;
+  }
+  MtMapIntGrid *grids = reserve(
+      map, (Storage){map->int_grids, &map->store->int_grid_cap, sizeof *grids,
+                     map->int_grid_count, MAP_LAYER_LIMIT});
+  if (!grids)
+    return NULL;
+  map->int_grids = grids;
+  const uint32_t cells = spec.columns * spec.rows;
+  if (!reserve_cells(map, cells))
+    return NULL;
+  MtMapIntGrid *grid = &map->int_grids[map->int_grid_count];
+  *grid = (MtMapIntGrid){.name = spec.name,
+                         .level = spec.level,
+                         .layer = map->layer_count - 1,
+                         .columns = spec.columns,
+                         .rows = spec.rows,
+                         .first_cell = map->int_cell_count,
+                         .origin = spec.origin,
+                         .tile_size = spec.tile_size};
+  for (uint32_t i = 0; i < cells; ++i)
+    map->int_cells[map->int_cell_count + i] = 0;
+  map->int_cell_count += cells;
+  ++map->int_grid_count;
+  return grid;
+}
+
+bool map_intgrid_cell(MtMap2D *map, uint32_t value) {
+  if (!map_ok(map) || !map->int_grid_count)
+    return invalid(map, "IntGrid cell without a layer.");
+  if (!reserve_cells(map, 1))
+    return false;
+  map->int_cells[map->int_cell_count++] = value;
+  return true;
+}
+
+uint32_t mt_map_intgrid_get(const MtMap2D *map, uint32_t grid_index,
+                            MtTileCoord cell) {
+  if (!map || grid_index >= map->int_grid_count)
+    return 0;
+  const MtMapIntGrid *grid = &map->int_grids[grid_index];
+  if (grid->first_cell > map->int_cell_count)
+    return 0;
+  const uint64_t cells = (uint64_t)grid->columns * (uint64_t)grid->rows;
+  if (cells > (uint64_t)(map->int_cell_count - grid->first_cell) ||
+      !map->int_cells)
+    return 0;
+  if (cell.column < 0 || cell.row < 0 ||
+      (uint32_t)cell.column >= grid->columns ||
+      (uint32_t)cell.row >= grid->rows)
+    return 0;
+  return map->int_cells[grid->first_cell + (uint32_t)cell.row * grid->columns +
+                        (uint32_t)cell.column];
+}
+
+uint32_t mt_map_intgrid_sample_world(const MtMap2D *map, uint32_t grid_index,
+                                     MtVec2 world) {
+  if (!map || grid_index >= map->int_grid_count)
+    return 0;
+  const MtMapIntGrid *grid = &map->int_grids[grid_index];
+  if (!isfinite(world.x) || !isfinite(world.y) ||
+      !isfinite(grid->tile_size.x) || !isfinite(grid->tile_size.y) ||
+      grid->tile_size.x <= 0.0f || grid->tile_size.y <= 0.0f)
+    return 0;
+  const double column = floor(((double)world.x - (double)grid->origin.x) /
+                              (double)grid->tile_size.x);
+  const double row = floor(((double)world.y - (double)grid->origin.y) /
+                           (double)grid->tile_size.y);
+  if (!(column >= (double)INT32_MIN && column <= (double)INT32_MAX) ||
+      !(row >= (double)INT32_MIN && row <= (double)INT32_MAX))
+    return 0;
+  return mt_map_intgrid_get(map, grid_index,
+                            (MtTileCoord){(int32_t)column, (int32_t)row});
+}
+
 bool map_solid_name(const char *name) {
   static const char *const names[] = {"collision", "collisions", "collider",
                                       "colliders", "solid",      "solids",

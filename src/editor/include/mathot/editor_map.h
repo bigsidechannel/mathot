@@ -2,6 +2,7 @@
 #define MATHOT_EDITOR_MAP_H
 
 #include <mathot/physics2.h>
+#include <mathot/tilemap.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -74,6 +75,19 @@ typedef struct {
   uint32_t group; /* IntGrid value, object group ID or tile GID. */
 } MtMapCollider;
 
+/** Data layer decoded from an LDtk IntGrid CSV. Rows use +Y up order, so row
+ * zero is the bottom row of the source grid. */
+typedef struct {
+  const char *name;
+  const char *level;
+  uint32_t layer;
+  uint32_t columns;
+  uint32_t rows;
+  uint32_t first_cell;
+  MtVec2 origin;
+  MtVec2 tile_size;
+} MtMapIntGrid;
+
 typedef struct MtMap2D {
   struct MapStore *store;
   MtMapLayer *layers;
@@ -84,6 +98,9 @@ typedef struct MtMap2D {
   uint64_t digest;
   uint32_t layer_count, tile_count, entity_count, field_count;
   uint32_t collider_count, file_count;
+  MtMapIntGrid *int_grids;
+  uint32_t *int_cells;
+  uint32_t int_grid_count, int_cell_count;
 } MtMap2D;
 
 typedef struct {
@@ -132,5 +149,15 @@ MtResult mt_map_read(FILE *file, MtMap2D **out, MtMapError *error);
 
 /** Release a map and all views. NULL is allowed. */
 void mt_map_free(MtMap2D *map);
+
+/** Return the IntGrid value at cell (row 0 at bottom, +Y up), or 0 when
+ * out of range or invalid. */
+uint32_t mt_map_intgrid_get(const MtMap2D *map, uint32_t grid_index,
+                            MtTileCoord cell);
+
+/** Sample an IntGrid layer at world position using floor rounding, or 0
+ * when out of range, non-finite or invalid. */
+uint32_t mt_map_intgrid_sample_world(const MtMap2D *map, uint32_t grid_index,
+                                     MtVec2 world);
 
 #endif

@@ -91,21 +91,40 @@ static bool read_entities(MapContext ctx) {
   return true;
 }
 
-static bool int_grid(MapContext ctx, float size, bool paint) {
+static bool int_grid(MapContext ctx, MapIntGridSpec spec, float size,
+                     bool paint) {
+  MtMap2D *map = ctx.map;
   const Token *values = map_get(ctx.value, "intGridCsv");
   const uint32_t cols = map_unsigned(ctx, "__cWid", 0);
   const uint32_t rows = map_unsigned(ctx, "__cHei", 0);
   if (!cols || !rows || cols > MAP_DIMENSION || rows > MAP_DIMENSION ||
       !is_kind(values, MAP_ARRAY) || (uint64_t)cols * rows != values->span - 1U)
-    return invalid(ctx.map, "Invalid LDtk IntGrid dimensions.");
+    return invalid(map, "Invalid LDtk IntGrid dimensions.");
+  spec.columns = cols;
+  spec.rows = rows;
+  spec.origin = (MtVec2){ctx.offset.x / ctx.unit.x,
+                         -(ctx.offset.y + (float)rows * size) / ctx.unit.y};
+  spec.tile_size = (MtVec2){size / ctx.unit.x, size / ctx.unit.y};
+  if (!map_intgrid_begin(ctx, spec))
+    return false;
+  /* map_intgrid_begin may realloc int_grids, so index it on every write. */
+  const uint32_t grid_index = map->int_grid_count - 1U;
+  const uint32_t first_cell = map->int_grids[grid_index].first_cell;
+  if (first_cell > map->int_cell_count ||
+      (uint64_t)cols * rows > (uint64_t)(map->int_cell_count - first_cell))
+    return invalid(map, "IntGrid cells exceed the layer capacity.");
   uint32_t i = 0;
   MAP_EACH(t, values) {
     uint32_t group;
     if (!is_kind(t, MAP_NUMBER) || !map_uint(t, &group))
-      return invalid(ctx.map, "Expected an unsigned IntGrid cell.");
+      return invalid(map, "Expected an unsigned IntGrid cell.");
     const uint32_t row = i / cols;
-    const MtRect px = {(float)(i % cols) * size, (float)row * size, size, size};
+    const uint32_t col = i % cols;
+    const MtRect px = {(float)col * size, (float)row * size, size, size};
     ++i;
+    /* LDtk stores rows top-down; the data layer keeps +Y up. */
+    map->int_cells[map->int_grids[grid_index].first_cell +
+                   (rows - 1U - row) * cols + col] = group;
     if (!group)
       continue;
     const MtRect r = map_world(ctx, px);
@@ -146,7 +165,8 @@ static bool layer(MapContext ctx, const char *level) {
       (same(type, "Entities") && !map_get(v, "entityInstances")))
     return invalid(ctx.map, "Missing LDtk layer contents.");
   if (same(type, "IntGrid")) {
-    if (!int_grid(ctx, size,
+    const MapIntGridSpec spec = {.name = name, .level = level};
+    if (!int_grid(ctx, spec, size,
                   (!automatic || automatic->span == 1) &&
                       (!manual || manual->span == 1)))
       return false;

@@ -5,6 +5,7 @@
 #include <mathot/math2.h>
 #include <mathot/physics2.h>
 #include <mathot/tilemap.h>
+#include <mathot/world2d.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -94,6 +95,32 @@ MtResult mt_collide_obb2(MtObb2 a, MtObb2 b, bool *out_hit);
 MtResult mt_astar_tilemap(MtTilemap2 map, MtPathQuery query,
                           MtTileCoord *out_path, size_t max_steps,
                           size_t *out_len);
+
+/** @brief Ağırlıklı A* yol bulma için tehlike/maliyet katmanı ayarları. */
+typedef struct {
+  const MtDataLayer2 *danger_layer; /**< İsteğe bağlı tehlike/maliyet katmanı
+                                       (NULL olabilir). */
+  uint32_t danger_weight; /**< Hücre değeri başına ek maliyet çarpanı. */
+  uint16_t impassable_threshold; /**< Bu değer ve üstü geçilmez (0 = yalnız
+                                    karo haritası). */
+} MtPathCostOptions;
+
+/**
+ * @brief Opsiyonel tehlike/maliyet veri katmanıyla 4-komşulu ağırlıklı A*
+ * en kısa yolunu bulur.
+ * @param map Geçerli karo haritası (0 = açık, sıfır dışı = duvar).
+ * @param query Başlangıç ve hedef hücre koordinatları.
+ * @param options Opsiyonel tehlike katmanı, ağırlık ve geçilmezlik eşiği.
+ * @param out_path Yolu alan çağıran dizisi (max_steps == 0 ise NULL olabilir).
+ * @param max_steps out_path kapasitesi.
+ * @param out_len Başarıda yol uzunluğunu alan bellek. Hatada değişmez.
+ * @return MT_SUCCESS, MT_ERROR_OUT_OF_MEMORY veya geçersiz girdide
+ * MT_ERROR_INVALID_ARGUMENT.
+ */
+MtResult mt_astar_tilemap_weighted(MtTilemap2 map, MtPathQuery query,
+                                   MtPathCostOptions options,
+                                   MtTileCoord *out_path, size_t max_steps,
+                                   size_t *out_len);
 
 /** @brief Sıralı davranış ağacı (Sequence): tümü başarılıysa SUCCESS. */
 MtBtStatus mt_bt_sequence(const MtBtStatus *children, size_t count);

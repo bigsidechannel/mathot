@@ -1072,7 +1072,7 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
 
   /* Stage 12: 2D camera follow, bounds, shake & pixel-perfect sync. */
   if (s->camera2d.follow_node_id != 0 || s->camera2d.shake_trauma > 0.0001f ||
-      s->camera2d.use_bounds) {
+      s->camera2d.use_bounds || s->camera2d.zone_count > 0) {
     MtVec2 target = s->camera2d.pos;
     bool has_target = false;
     if (s->camera2d.follow_node_id != 0) {
@@ -1083,7 +1083,15 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
         has_target = true;
       }
     }
-    studio_camera2d_step(&s->camera2d, target, has_target, dt);
+    if (s->camera2d.zone_count > 0) {
+      const MtVec2 view_world = {
+          fmaxf(1.0f, (float)s->camera2d.base_width / 20.0f),
+          fmaxf(1.0f, (float)s->camera2d.base_height / 20.0f)};
+      studio_camera2d_step_clamped(&s->camera2d, target, has_target, dt,
+                                   view_world);
+    } else {
+      studio_camera2d_step(&s->camera2d, target, has_target, dt);
+    }
     s->app.camera.position =
         studio_camera2d_render_pos(&s->camera2d, s->app.camera.zoom);
   }

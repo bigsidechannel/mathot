@@ -53,6 +53,12 @@ static const char ldtk[] =
 static const char external[] =
     "{\"layerInstances\":[{\"__identifier\":\"Terrain\",\"__type\":\"Tiles\","
     "\"__gridSize\":16,\"gridTiles\":[{\"px\":[0,0],\"t\":5}]}]}";
+static const char ldtk_surface[] =
+    "{\"defaultGridSize\":16,\"levels\":[{\"identifier\":\"Shore\","
+    "\"worldX\":0,\"worldY\":0,\"pxWid\":64,\"pxHei\":32,\"layerInstances\":["
+    "{\"__identifier\":\"Surface\",\"__type\":\"IntGrid\",\"__gridSize\":16,"
+    "\"__cWid\":4,\"__cHei\":2,\"intGridCsv\":[1,2,3,4,4,3,2,1],"
+    "\"autoLayerTiles\":[{\"px\":[0,0],\"t\":0},{\"px\":[16,0],\"t\":1}]}]}]}";
 
 static bool equal(MtMapSpan span, const char *s) {
   return strlen(s) == span.size && memcmp(span.data, s, span.size) == 0;
@@ -69,6 +75,10 @@ static void snapshot(const MtMap2D *input) {
   CHECK(!mt_map_changed(map) && !mt_map_path(map));
   CHECK(map->field_count == input->field_count &&
         map->collider_count == input->collider_count);
+  CHECK(map->int_grid_count == input->int_grid_count &&
+        map->int_cell_count == input->int_cell_count);
+  for (uint32_t i = 0; i < input->int_cell_count; ++i)
+    CHECK(map->int_cells[i] == input->int_cells[i]);
   for (uint32_t i = 0; i < input->file_count; ++i) {
     const MtMapSource a = mt_map_source(input, i);
     const MtMapSource b = mt_map_source(map, i);
@@ -143,6 +153,73 @@ static void check_ldtk(void) {
         equal(map->fields[0].value, "[\"Köy\",\"A\"]") &&
         equal(map->fields[1].value, "null") &&
         !strcmp(map->fields[1].type, "EntityRef"));
+  /* The Walls IntGrid keeps its CSV values with +Y up row order. */
+  CHECK(map->int_grid_count == 1 && map->int_cell_count == 4);
+  CHECK(!strcmp(map->int_grids[0].name, "Walls") &&
+        !strcmp(map->int_grids[0].level, "Hills") &&
+        map->int_grids[0].layer == 0 && map->int_grids[0].columns == 2 &&
+        map->int_grids[0].rows == 2 && map->int_grids[0].first_cell == 0);
+  CHECK(map->int_grids[0].origin.x == -1 && map->int_grids[0].origin.y == -1 &&
+        map->int_grids[0].tile_size.x == 1 &&
+        map->int_grids[0].tile_size.y == 1);
+  CHECK(mt_map_intgrid_get(map, 0, (MtTileCoord){0, 1}) == 0 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){1, 1}) == 2);
+  CHECK(mt_map_intgrid_get(map, 0, (MtTileCoord){0, 0}) == 3 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){1, 0}) == 0);
+  CHECK(mt_map_intgrid_get(map, 0, (MtTileCoord){-1, 0}) == 0 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){0, 2}) == 0 &&
+        mt_map_intgrid_get(map, 1, (MtTileCoord){0, 0}) == 0 &&
+        mt_map_intgrid_get(NULL, 0, (MtTileCoord){0, 0}) == 0);
+  CHECK(mt_map_intgrid_sample_world(map, 0, (MtVec2){-0.5f, -0.5f}) == 3 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){0.5f, 0.5f}) == 2 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){0.5f, -0.5f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){-0.5f, 0.5f}) == 0);
+  CHECK(mt_map_intgrid_sample_world(map, 0, (MtVec2){-1.5f, -0.5f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){1.5f, 0.5f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){NAN, 0.0f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){0.0f, INFINITY}) == 0);
+  snapshot(map);
+  mt_map_free(map);
+}
+
+/* A non-solid IntGrid layer with visual autoLayerTiles still keeps its data
+ * values, and the snapshot restores them byte for byte. */
+static void check_ldtk_intgrid_data(void) {
+  const MtMapSource file = {"shore.ldtk",
+                            {ldtk_surface, sizeof ldtk_surface - 1}};
+  MtMap2D *map = NULL;
+  CHECK(mt_map_decode(&file, 1, &map, NULL) == MT_SUCCESS);
+  CHECK(map->layer_count == 1 && map->collider_count == 0);
+  CHECK(map->tile_count == 2 && map->tiles[0].id == 0 && map->tiles[1].id == 1);
+  CHECK(map->int_grid_count == 1 && map->int_cell_count == 8);
+  CHECK(!strcmp(map->int_grids[0].name, "Surface") &&
+        !strcmp(map->int_grids[0].level, "Shore") &&
+        map->int_grids[0].layer == 0 && map->int_grids[0].columns == 4 &&
+        map->int_grids[0].rows == 2 && map->int_grids[0].first_cell == 0);
+  CHECK(map->int_grids[0].origin.x == -2 && map->int_grids[0].origin.y == -1 &&
+        map->int_grids[0].tile_size.x == 1 &&
+        map->int_grids[0].tile_size.y == 1);
+  /* Top row is stone/grass/water/ice, bottom row is the mirrored order. */
+  CHECK(mt_map_intgrid_get(map, 0, (MtTileCoord){0, 1}) == 1 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){1, 1}) == 2 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){2, 1}) == 3 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){3, 1}) == 4);
+  CHECK(mt_map_intgrid_get(map, 0, (MtTileCoord){0, 0}) == 4 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){1, 0}) == 3 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){2, 0}) == 2 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){3, 0}) == 1);
+  CHECK(mt_map_intgrid_get(map, 0, (MtTileCoord){4, 0}) == 0 &&
+        mt_map_intgrid_get(map, 0, (MtTileCoord){0, -1}) == 0);
+  CHECK(mt_map_intgrid_sample_world(map, 0, (MtVec2){-1.5f, -0.5f}) == 4 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){1.5f, 0.5f}) == 4 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){0.5f, -0.5f}) == 2);
+  CHECK(mt_map_intgrid_sample_world(map, 0, (MtVec2){-2.0f, -1.0f}) == 4 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){-1.0f, -1.0f}) == 3);
+  CHECK(mt_map_intgrid_sample_world(map, 0, (MtVec2){-2.5f, -0.5f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){2.0f, 0.5f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){0.5f, 1.0f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){0.5f, -1.5f}) == 0 &&
+        mt_map_intgrid_sample_world(map, 0, (MtVec2){NAN, NAN}) == 0);
   snapshot(map);
   mt_map_free(map);
 }
@@ -454,6 +531,7 @@ static void corpus(MtMapSource *files) {
 int main(void) {
   check_tiled();
   check_ldtk();
+  check_ldtk_intgrid_data();
   check_chunks();
   check_tile_objects();
   check_order();

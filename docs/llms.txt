@@ -41,12 +41,13 @@ Types: MtAccessibility, MtColorPair, MtColorblindMode
 - `MtColor mt_color_grayscale(MtColor color)` - Doğrusal RGBA rengini saydamlık kanalını koruyarak gri tonlamaya dönüştürür.
 
 ### mathot/ai_physics2.h
-Types: MtBtStatus, MtObb2, MtPathQuery, MtRay2, MtRayHit2, MtRayLayerHit2, MtRayTarget2
+Types: MtBtStatus, MtObb2, MtPathCostOptions, MtPathQuery, MtRay2, MtRayHit2, MtRayLayerHit2, MtRayTarget2
 - `MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out)` - 2D ışın izleme, OBB çarpışma (SAT), A* yol bulma ve AI yapıları.
 - `MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out)` - Işının 2D daire ile en yakın kesişimini hesaplar.
 - `MtResult mt_raycast_aabb2_filtered(MtRay2 ray, MtLayerFilter ray_filter, const MtRayTarget2 *targets, size_t target_count, MtRayLayerHit2 *out)` - Işını karşılıklı katman/maske eşleşen AABB hedefleriyle sınar ve en yakın kesişimi döndürür. Eşit uzaklıkta daha düşük dizi dizinli hedef seçilir.
 - `MtResult mt_collide_obb2(MtObb2 a, MtObb2 b, bool *out_hit)` - İki döndürülmüş 2D kutunun (OBB) SAT çarpışma testini yapar.
 - `MtResult mt_astar_tilemap(MtTilemap2 map, MtPathQuery query, MtTileCoord *out_path, size_t max_steps, size_t *out_len)` - Karo haritasında boş (tile == 0) hücreler üzerinden 4-komşulu A* en kısa yolunu bulur.
+- `MtResult mt_astar_tilemap_weighted(MtTilemap2 map, MtPathQuery query, MtPathCostOptions options, MtTileCoord *out_path, size_t max_steps, size_t *out_len)` - Ağırlıklı A* yol bulma için tehlike/maliyet katmanı ayarları.
 - `MtBtStatus mt_bt_sequence(const MtBtStatus *children, size_t count)` - Sıralı davranış ağacı (Sequence): tümü başarılıysa SUCCESS.
 - `MtBtStatus mt_bt_selector(const MtBtStatus *children, size_t count)` - Seçici davranış ağacı (Selector): biri başarılıysa SUCCESS.
 
@@ -513,3 +514,23 @@ Types: MtEvent, MtEventType, MtWindow, MtWindowConfig
 - `bool mt_window_minimized(const MtWindow *window)` - Etkin pencere küçültülmüşse true döner. NULL için false döner.
 - `uint64_t mt_time_ns(void)` - SDL zaman tabanında geçen nanosaniye. Pencere açıkken kullan.
 - `void mt_delay_ms(uint32_t milliseconds)` - Çağıran iş parçacığını belirtilen milisaniye kadar bekletir.
+
+### mathot/world2d.h
+Types: MtCameraZone2, MtCameraZoneRig2, MtCameraZoneStep2, MtDataCellWrite, MtDataLayer2, MtDataLayerKind, MtDataLayerSpec, MtFlowDir, MtHeatStamp, MtParallaxLayer2, MtParallaxPlane, MtParallaxTileSpan2, MtParallaxView2, MtSurfaceMaterial
+- `size_t mt_data_layer_required_bytes(MtDataLayerSpec spec)` - Veri katmanları, çok katmanlı paralaks ve kamera bölgesi tetikleyicileri.
+- `MtResult mt_data_layer_validate(const MtDataLayer2 *layer)` - Katman görünümünün tanım, bellek ve kapasite tutarlılığını denetler.
+- `MtResult mt_data_layer_init(MtDataLayer2 *layer, MtDataLayerSpec spec, uint8_t *storage, size_t storage_bytes)` - Katmanı çağıranın belleği üzerinde sıfırlayarak başlatır. Hata durumunda layer ve storage değişmez.
+- `MtResult mt_data_layer_set(MtDataLayer2 *layer, MtDataCellWrite write)` - Tek hücreye bit paketli değer yazar.
+- `MtResult mt_data_layer_get(const MtDataLayer2 *layer, MtTileCoord cell, uint16_t *out_value)` - Hücredeki bit paketli değeri okur. Harita dışı hücre 0 döndürür.
+- `MtResult mt_data_layer_sample_world(const MtDataLayer2 *layer, MtVec2 world, uint16_t *out_value)` - Dünya koordinatını kapsayan hücrenin değerini okur (floor tabanlı).
+- `MtResult mt_data_layer_fill(MtDataLayer2 *layer, MtTileBounds region, uint16_t value)` - Yarım açık [min, max) bölgeyi harita sınırlarına kırparak doldurur.
+- `MtResult mt_data_layer_stamp_heat(MtDataLayer2 *layer, MtHeatStamp stamp)` - Radyal azalan ısı damgasını doygun toplamayla uygular. Merkez harita dışındaysa hiçbir hücre değişmez ve MT_SUCCESS döner.
+- `MtResult mt_data_layer_flow_vector(uint16_t flow_code, MtVec2 *out_dir)` - Akış kodunu birim yön vektörüne çevirir.
+- `MtResult mt_data_layer_hash(const MtDataLayer2 *layer, uint64_t *out_hash)` - Katman tanımı ve bit paketli içerik için 64 bit FNV-1a özeti üretir. Kullanılmayan yüksek bitler özete katılmaz.
+- `MtResult mt_parallax_validate(MtParallaxLayer2 layer)` - Paralaks katmanının kamera arkasında mı önünde mi çizileceği.
+- `MtResult mt_parallax_compute_span(MtParallaxLayer2 layer, MtParallaxView2 view, MtParallaxTileSpan2 *out)` - Görünümü tam kaplayan döşeme aralığını çift duyarlıkla hesaplar.
+- `MtResult mt_parallax_sort_order(const MtParallaxLayer2 *layers, size_t count, size_t *out_indices)` - Katmanları arkadan öne kararlı biçimde sıralar. Arka düzlem önce gelir, eşit düzlemde artan z_order; eşitlikte girdi sırası korunur.
+- `MtResult mt_camera_zone_validate(MtCameraZone2 zone)` - Metroidvania kamera bölgesi tetikleyicisi.
+- `MtResult mt_camera_zone_pick(const MtCameraZone2 *zones, size_t count, MtVec2 point, size_t *out_index)` - Noktayı kapsayan en yüksek öncelikli bölgeyi seçer. Eşit öncelikte en küçük dizin kazanır; eşleşme yoksa SIZE_MAX döner.
+- `MtResult mt_camera_zone_rig_init(MtCameraZoneRig2 *rig, MtVec2 initial_pos, float initial_zoom)` - Kamera takip durumunu başlangıç konumu ve yakınlığıyla sıfırlar.
+- `MtResult mt_camera_zone_rig_step(MtCameraZoneRig2 *rig, const MtCameraZone2 *zones, size_t zone_count, MtCameraZoneStep2 step)` - Kamera takip durumunu tek adım ilerletir. Hata durumunda *rig değişmez.

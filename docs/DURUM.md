@@ -53,10 +53,14 @@ D11.2 (`GH-18.01`, `GH-18.08`) ile CLI ve Project Hub aynı tek kaynak şablon k
 
 D11.3 (`GH-18.02`) ile `apps/playground/` altında saf C23 WebAssembly (`MtVm2` + `MtSoft2D` `360×240`) etkileşimli Mathot Script 2.0 oyun alanı eklendi ve belge sitesine (`playground.html`, `tr/oyun-alani.html`) çevrimdışı tek-dosya `playground-wasm.js` olarak bağlandı. Dört hazır örnek, kare adım/duraklatma, `pulse` olayı, canlı değişken izleme, sağlama toplamlı geri alma, `8000` adım / `512` çizim bütçesi ve çift yollu `tests/playground.c` ile `tests/test_playground_wasm.mjs` doğrulamaları Colab üzerinde geçti.
 
+## Dalga 12 · Harita veri katmanları, parallax ve kamera bölgeleri
+
+D12.1 (`GH-04.09`, `GH-04.06`) ile [`include/mathot/world2d.h`](../include/mathot/world2d.h) altında sıfır yığın tahsisli bit-paketlenmiş `MtDataLayer2` (1/2/4/8/16-bit IntGrid, ısı haritası, biyom, yüzey malzemesi, akış vektörü), arka/ön plan silüet sonsuz `MtParallaxLayer2`, Metroidvania `MtCameraZoneRig2`, ağırlıklı `mt_astar_tilemap_weighted`, LDtk `MtMapIntGrid` veri koruması ve ortak Studio/Player çalışma zamanında saydam ön plan paralaks ile `.camera` bölge tetikleyicileri eklendi. 18 yeni geriye uyumlu C23 işlevi Colab CPU/ASan/UBSan/Release GCC, Doxygen (`385` işlev) ve Vulkan/Xvfb/llvmpipe testlerinden geçti; `VERSION` `2.0.0` kalır.
+
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. [Dalga 12](DALGA_KUYRUGU.md) içinde sırada `D12.1` (`GH-04.09` + `GH-04.06`): harita üstü IntGrid/yüzey-malzeme veri katmanları, çok katmanlı parallax ve kamera bölge tetikleyicileri.
+ayrı izleniyor. [Dalga 12](DALGA_KUYRUGU.md) içinde sırada `D12.2` (`GH-06.05` + `GH-06.08`): Mathot Script 2.0 ve sahne/girdi sembolleri için `mathot_cli.py lsp` sunucusu ile `mathot-rules-v2` ↔ Script 2.0 dönüştürme köprüsü.
 [Windows sanal makinesinde](WINDOWS_RC_TEST.md) `408a808` için Studio ve Player doğrulandı.
 [Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Önceki `083c850` fiziksel Windows GPU
 [15/15 geçti](WINDOWS_RC_TEST.md). `408a808` için sanal makinede 14/15 geçti.

@@ -777,7 +777,7 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       return STUDIO_SAVE_FAILED;
     if (s->camera2d.follow_node_id != 0 || s->camera2d.use_bounds ||
         s->camera2d.pixel_perfect || s->camera2d.parallax_count > 0 ||
-        SDL_GetPathInfo(ext_path, NULL)) {
+        s->camera2d.zone_count > 0 || SDL_GetPathInfo(ext_path, NULL)) {
       SDL_strlcpy(dst[file_count], ext_path, sizeof(dst[file_count]));
       kind[file_count++] = 13;
     }

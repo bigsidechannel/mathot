@@ -72,6 +72,8 @@ void mt_map_free(MtMap2D *map) {
   free(map->entities);
   free(map->fields);
   free(map->colliders);
+  free(map->int_grids);
+  free(map->int_cells);
   free(map);
 }
 

@@ -122,7 +122,11 @@ birimi Tiled'da ilgili eksenin karo boyutuna, LDtk'da `defaultGridSize`
 değerine karşılık gelir. `Collision`, `Collisions`, `Collider`, `Colliders`,
 `Solid`, `Solids` ve `Walls` adları büyük/küçük harf ayrımı olmadan katı
 olarak tanınır. Çarpışma katmanındaki LDtk `intGridCsv` değerleri sıfırdan
-farklıysa grup kodları korunur. Görünürlüğü kapatmak fiziği kapatmaz.
+farklıysa grup kodları korunur. Ayrıca tüm LDtk `IntGrid` katmanları (katı
+olmayan yüzey/tehlike/biyom verileri ve `autoLayerTiles` bulunan katmanlar
+dahil) `+Y yukarı` satır düzeniyle `MtMapIntGrid` olarak saklanır ve
+`mt_map_intgrid_get` ile `mt_map_intgrid_sample_world` üzerinden okunabilir.
+Görünürlüğü kapatmak fiziği kapatmaz.
 Varlığın `solid` veya `Solid` mantıksal alanı katman seçimini değiştirebilir.
 Tiled karo nesnelerinde `objectalignment` dayanak noktasıdır. Varsayılan
 sol alttır. Karonun kısmi çarpışma kutuları varsa katı nesne grubu ikinci

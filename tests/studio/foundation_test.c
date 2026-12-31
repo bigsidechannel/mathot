@@ -1251,6 +1251,76 @@ static bool check_camera2d(void) {
   ok = ok && brep.samples == 40 && brep.max_overshoot_x == 0.0f &&
        brep.max_overshoot_y == 0.0f && bbad.max_overshoot_x > 1.5f &&
        bbad.reversals > 0 && !bbad.target_always_visible;
+
+  /* 6. Parallax opacity + Metroidvania camera zones with save/reload */
+  StudioCamera2D zcam;
+  studio_camera2d_init(&zcam);
+  zcam.damping = 8.0f;
+  ok = ok && studio_camera2d_add_parallax(
+                 &zcam, (StudioParallaxLayer){.name = "Fore",
+                                              .asset_path = "assets/fore.png",
+                                              .scroll_x = 1.4f,
+                                              .scroll_y = 0.0f,
+                                              .repeat_x = true,
+                                              .z_order = 10,
+                                              .opacity = 0.65f}) == 0;
+  const StudioCameraZone room_a = {
+      .name = "RoomA",
+      .zone = {.id = 1,
+               .trigger = {{-10.0f, -5.0f}, {0.0f, 5.0f}},
+               .bounds = {{-10.0f, -5.0f}, {0.0f, 5.0f}},
+               .transition_sec = 0.0f,
+               .target_zoom = 0.0f,
+               .priority = 0}};
+  const StudioCameraZone room_b = {
+      .name = "RoomB",
+      .zone = {.id = 2,
+               .trigger = {{0.1f, -5.0f}, {12.0f, 5.0f}},
+               .bounds = {{0.0f, -5.0f}, {12.0f, 5.0f}},
+               .transition_sec = 0.4f,
+               .target_zoom = 1.25f,
+               .priority = 0}};
+  ok = ok && studio_camera2d_add_zone(&zcam, room_a) == 0 &&
+       studio_camera2d_add_zone(&zcam, room_b) == 1 &&
+       studio_camera2d_add_zone(&zcam, room_a) == -1 && zcam.zone_count == 2;
+  const MtVec2 zone_view = {6.0f, 4.0f};
+  studio_camera2d_step_clamped(&zcam, (MtVec2){-4.0f, 0.0f}, true, 1.0f / 60.0f,
+                               zone_view);
+  ok = ok && zcam.zone_rig.active_zone_id == 1;
+  bool saw_transition = false;
+  for (int i = 0; i < 40; ++i) {
+    studio_camera2d_step_clamped(&zcam, (MtVec2){8.0f, 0.0f}, true,
+                                 1.0f / 60.0f, zone_view);
+    if (zcam.zone_rig.transitioning)
+      saw_transition = true;
+  }
+  ok = ok && saw_transition && zcam.zone_rig.active_zone_id == 2 &&
+       fabsf(zcam.zoom - 1.25f) < 1e-3f && zcam.pos.x >= 0.0f &&
+       zcam.pos.x <= 12.0f && zcam.pos.y >= -5.0f && zcam.pos.y <= 5.0f;
+
+  const char *zone_scene = "/tmp/mathot_cam_zone_test.mtscene";
+  const char *zone_bad = "/tmp/mathot_cam_zone_bad.mtscene";
+  char zf_ok[256], zf_bad[256];
+  SDL_snprintf(zf_ok, sizeof zf_ok, "%s.camera", zone_scene);
+  SDL_snprintf(zf_bad, sizeof zf_bad, "%s.camera", zone_bad);
+  StudioCamera2D zreload;
+  studio_camera2d_init(&zreload);
+  ok = ok && studio_camera2d_save(&zcam, zone_scene) &&
+       studio_camera2d_load(&zreload, zone_scene) == 1 &&
+       zreload.parallax_count == 1 &&
+       fabsf(zreload.parallax[0].opacity - 0.65f) < 0.01f &&
+       zreload.zone_count == 2 && strcmp(zreload.zones[1].name, "RoomB") == 0 &&
+       fabsf(zreload.zones[1].zone.target_zoom - 1.25f) < 1e-3f;
+  FILE *zbf = fopen(zf_bad, "wb");
+  if (zbf) {
+    fputs("mathot-camera-v1\nzone=Broken|0|0|0|1|1|0|0|1|1|0|0|0\n", zbf);
+    fclose(zbf);
+  }
+  ok = ok && studio_camera2d_load(&zreload, zone_bad) == -1 &&
+       zreload.zone_count == 2 && strcmp(zreload.zones[1].name, "RoomB") == 0;
+  (void)SDL_RemovePath(zf_ok);
+  (void)SDL_RemovePath(zf_bad);
+
   if (ok)
     puts("STUDIO_CAMERA2D_OK deadzone=1 bounds=1 shake=1 pixel_scale=4 "
          "parallax=1 save_reload=1 bad_rejected=1");

@@ -55,6 +55,7 @@
       "types": [
         "MtBtStatus",
         "MtObb2",
+        "MtPathCostOptions",
         "MtPathQuery",
         "MtRay2",
         "MtRayHit2",
@@ -91,6 +92,12 @@
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtPathQuery query, MtTileCoord *out_path, size_t max_steps, size_t *out_len",
           "brief": "Karo haritasında boş (tile == 0) hücreler üzerinden 4-komşulu A* en kısa yolunu bulur."
+        },
+        {
+          "name": "mt_astar_tilemap_weighted",
+          "returns": "MtResult",
+          "params": "MtTilemap2 map, MtPathQuery query, MtPathCostOptions options, MtTileCoord *out_path, size_t max_steps, size_t *out_len",
+          "brief": "Ağırlıklı A* yol bulma için tehlike/maliyet katmanı ayarları."
         },
         {
           "name": "mt_bt_sequence",
@@ -2717,6 +2724,129 @@
           "returns": "void",
           "params": "uint32_t milliseconds",
           "brief": "Çağıran iş parçacığını belirtilen milisaniye kadar bekletir."
+        }
+      ]
+    },
+    {
+      "header": "mathot/world2d.h",
+      "types": [
+        "MtCameraZone2",
+        "MtCameraZoneRig2",
+        "MtCameraZoneStep2",
+        "MtDataCellWrite",
+        "MtDataLayer2",
+        "MtDataLayerKind",
+        "MtDataLayerSpec",
+        "MtFlowDir",
+        "MtHeatStamp",
+        "MtParallaxLayer2",
+        "MtParallaxPlane",
+        "MtParallaxTileSpan2",
+        "MtParallaxView2",
+        "MtSurfaceMaterial"
+      ],
+      "functions": [
+        {
+          "name": "mt_data_layer_required_bytes",
+          "returns": "size_t",
+          "params": "MtDataLayerSpec spec",
+          "brief": "Veri katmanları, çok katmanlı paralaks ve kamera bölgesi tetikleyicileri."
+        },
+        {
+          "name": "mt_data_layer_validate",
+          "returns": "MtResult",
+          "params": "const MtDataLayer2 *layer",
+          "brief": "Katman görünümünün tanım, bellek ve kapasite tutarlılığını denetler."
+        },
+        {
+          "name": "mt_data_layer_init",
+          "returns": "MtResult",
+          "params": "MtDataLayer2 *layer, MtDataLayerSpec spec, uint8_t *storage, size_t storage_bytes",
+          "brief": "Katmanı çağıranın belleği üzerinde sıfırlayarak başlatır. Hata durumunda layer ve storage değişmez."
+        },
+        {
+          "name": "mt_data_layer_set",
+          "returns": "MtResult",
+          "params": "MtDataLayer2 *layer, MtDataCellWrite write",
+          "brief": "Tek hücreye bit paketli değer yazar."
+        },
+        {
+          "name": "mt_data_layer_get",
+          "returns": "MtResult",
+          "params": "const MtDataLayer2 *layer, MtTileCoord cell, uint16_t *out_value",
+          "brief": "Hücredeki bit paketli değeri okur. Harita dışı hücre 0 döndürür."
+        },
+        {
+          "name": "mt_data_layer_sample_world",
+          "returns": "MtResult",
+          "params": "const MtDataLayer2 *layer, MtVec2 world, uint16_t *out_value",
+          "brief": "Dünya koordinatını kapsayan hücrenin değerini okur (floor tabanlı)."
+        },
+        {
+          "name": "mt_data_layer_fill",
+          "returns": "MtResult",
+          "params": "MtDataLayer2 *layer, MtTileBounds region, uint16_t value",
+          "brief": "Yarım açık [min, max) bölgeyi harita sınırlarına kırparak doldurur."
+        },
+        {
+          "name": "mt_data_layer_stamp_heat",
+          "returns": "MtResult",
+          "params": "MtDataLayer2 *layer, MtHeatStamp stamp",
+          "brief": "Radyal azalan ısı damgasını doygun toplamayla uygular. Merkez harita dışındaysa hiçbir hücre değişmez ve MT_SUCCESS döner."
+        },
+        {
+          "name": "mt_data_layer_flow_vector",
+          "returns": "MtResult",
+          "params": "uint16_t flow_code, MtVec2 *out_dir",
+          "brief": "Akış kodunu birim yön vektörüne çevirir."
+        },
+        {
+          "name": "mt_data_layer_hash",
+          "returns": "MtResult",
+          "params": "const MtDataLayer2 *layer, uint64_t *out_hash",
+          "brief": "Katman tanımı ve bit paketli içerik için 64 bit FNV-1a özeti üretir. Kullanılmayan yüksek bitler özete katılmaz."
+        },
+        {
+          "name": "mt_parallax_validate",
+          "returns": "MtResult",
+          "params": "MtParallaxLayer2 layer",
+          "brief": "Paralaks katmanının kamera arkasında mı önünde mi çizileceği."
+        },
+        {
+          "name": "mt_parallax_compute_span",
+          "returns": "MtResult",
+          "params": "MtParallaxLayer2 layer, MtParallaxView2 view, MtParallaxTileSpan2 *out",
+          "brief": "Görünümü tam kaplayan döşeme aralığını çift duyarlıkla hesaplar."
+        },
+        {
+          "name": "mt_parallax_sort_order",
+          "returns": "MtResult",
+          "params": "const MtParallaxLayer2 *layers, size_t count, size_t *out_indices",
+          "brief": "Katmanları arkadan öne kararlı biçimde sıralar. Arka düzlem önce gelir, eşit düzlemde artan z_order; eşitlikte girdi sırası korunur."
+        },
+        {
+          "name": "mt_camera_zone_validate",
+          "returns": "MtResult",
+          "params": "MtCameraZone2 zone",
+          "brief": "Metroidvania kamera bölgesi tetikleyicisi."
+        },
+        {
+          "name": "mt_camera_zone_pick",
+          "returns": "MtResult",
+          "params": "const MtCameraZone2 *zones, size_t count, MtVec2 point, size_t *out_index",
+          "brief": "Noktayı kapsayan en yüksek öncelikli bölgeyi seçer. Eşit öncelikte en küçük dizin kazanır; eşleşme yoksa SIZE_MAX döner."
+        },
+        {
+          "name": "mt_camera_zone_rig_init",
+          "returns": "MtResult",
+          "params": "MtCameraZoneRig2 *rig, MtVec2 initial_pos, float initial_zoom",
+          "brief": "Kamera takip durumunu başlangıç konumu ve yakınlığıyla sıfırlar."
+        },
+        {
+          "name": "mt_camera_zone_rig_step",
+          "returns": "MtResult",
+          "params": "MtCameraZoneRig2 *rig, const MtCameraZone2 *zones, size_t zone_count, MtCameraZoneStep2 step",
+          "brief": "Kamera takip durumunu tek adım ilerletir. Hata durumunda *rig değişmez."
         }
       ]
     }

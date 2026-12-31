@@ -75,6 +75,7 @@ typedef struct MapStore {
   uint32_t pixels;
   uint32_t grid_cells;
   uint32_t layer_cap, tile_cap, entity_cap, field_cap, collider_cap;
+  uint32_t int_grid_cap, int_cell_cap;
   MtResult result;
   MtMapError *error;
 } MapStore;
@@ -90,6 +91,16 @@ typedef struct {
   bool solid;
   uint32_t group;
 } MapContext;
+
+/* IntGrid layer definition gathered before its cells are reserved. */
+typedef struct {
+  const char *name;
+  const char *level;
+  uint32_t columns;
+  uint32_t rows;
+  MtVec2 origin;
+  MtVec2 tile_size;
+} MapIntGridSpec;
 
 void map_error(MtMap2D *map, MtResult result, const char *message);
 static inline bool map_fail(MtMap2D *map, MtResult result,
@@ -115,6 +126,8 @@ bool map_build_index(MtMap2D *map);
 bool map_tile(MapContext ctx, MtMapTile tile);
 bool map_entity(MapContext ctx, MtMapEntity entity);
 bool map_box(MapContext ctx, MtRect rect, uint32_t group);
+MtMapIntGrid *map_intgrid_begin(MapContext ctx, MapIntGridSpec spec);
+bool map_intgrid_cell(MtMap2D *map, uint32_t value);
 bool map_solid_name(const char *name);
 bool map_ldtk(MapContext ctx);
 bool map_tiled(MapContext ctx);

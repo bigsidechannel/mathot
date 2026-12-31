@@ -276,6 +276,175 @@ MtResult mt_astar_tilemap(MtTilemap2 map, MtPathQuery query,
   return MT_SUCCESS;
 }
 
+typedef struct {
+  MtTilemap2 map;
+  MtPathCostOptions options;
+} CostGrid;
+
+static bool cost_cell_blocked(CostGrid grid, MtTileCoord cell) {
+  const size_t index = (size_t)(uint32_t)cell.row * (size_t)grid.map.columns +
+                       (size_t)(uint32_t)cell.column;
+  if (grid.map.tiles[index] != 0U) {
+    return true;
+  }
+  if (grid.options.danger_layer == NULL ||
+      grid.options.impassable_threshold == 0U) {
+    return false;
+  }
+  uint16_t value = 0U;
+  if (mt_data_layer_get(grid.options.danger_layer, cell, &value) !=
+      MT_SUCCESS) {
+    return true;
+  }
+  return value >= grid.options.impassable_threshold;
+}
+
+static int64_t cost_cell_penalty(CostGrid grid, MtTileCoord cell) {
+  if (grid.options.danger_layer == NULL) {
+    return 0;
+  }
+  uint16_t value = 0U;
+  if (mt_data_layer_get(grid.options.danger_layer, cell, &value) !=
+      MT_SUCCESS) {
+    return 0;
+  }
+  const uint64_t penalty =
+      (uint64_t)value * (uint64_t)grid.options.danger_weight;
+  const uint64_t cap = (uint64_t)(INT64_MAX / 4);
+  return (int64_t)(penalty > cap ? cap : penalty);
+}
+
+MtResult mt_astar_tilemap_weighted(MtTilemap2 map, MtPathQuery query,
+                                   MtPathCostOptions options,
+                                   MtTileCoord *out_path, size_t max_steps,
+                                   size_t *out_len) {
+  if (mt_tilemap_validate(map) != MT_SUCCESS || out_len == NULL ||
+      (max_steps > 0U && out_path == NULL)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  if (options.danger_layer != NULL) {
+    if (mt_data_layer_validate(options.danger_layer) != MT_SUCCESS) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
+    if (options.danger_layer->spec.columns != map.columns ||
+        options.danger_layer->spec.rows != map.rows) {
+      return MT_ERROR_INVALID_ARGUMENT;
+    }
+  }
+  if (query.start.column < 0 || query.start.row < 0 || query.goal.column < 0 ||
+      query.goal.row < 0 || (uint32_t)query.start.column >= map.columns ||
+      (uint32_t)query.start.row >= map.rows ||
+      (uint32_t)query.goal.column >= map.columns ||
+      (uint32_t)query.goal.row >= map.rows) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  const CostGrid grid = {.map = map, .options = options};
+  const size_t total = (size_t)map.columns * (size_t)map.rows;
+  const size_t start_idx =
+      (size_t)(uint32_t)query.start.row * (size_t)map.columns +
+      (size_t)(uint32_t)query.start.column;
+  const size_t goal_idx =
+      (size_t)(uint32_t)query.goal.row * (size_t)map.columns +
+      (size_t)(uint32_t)query.goal.column;
+  if (cost_cell_blocked(grid, query.start) ||
+      cost_cell_blocked(grid, query.goal)) {
+    *out_len = 0U;
+    return MT_SUCCESS;
+  }
+
+  int64_t *g_score = calloc(total, sizeof(int64_t));
+  int64_t *f_score = calloc(total, sizeof(int64_t));
+  size_t *came_from = calloc(total, sizeof(size_t));
+  uint8_t *state = calloc(total, sizeof(uint8_t));
+  if (g_score == NULL || f_score == NULL || came_from == NULL ||
+      state == NULL) {
+    free(g_score);
+    free(f_score);
+    free(came_from);
+    free(state);
+    return MT_ERROR_OUT_OF_MEMORY;
+  }
+
+  for (size_t i = 0U; i < total; ++i)
+    came_from[i] = SIZE_MAX;
+  state[start_idx] = 1U;
+  g_score[start_idx] = 0;
+  f_score[start_idx] = (int64_t)manhattan(query.start, query.goal);
+
+  bool found = false;
+  for (;;) {
+    size_t best = SIZE_MAX;
+    int64_t best_f = INT64_MAX;
+    for (size_t i = 0U; i < total; ++i) {
+      if (state[i] == 1U && f_score[i] < best_f) {
+        best_f = f_score[i];
+        best = i;
+      }
+    }
+    if (best == SIZE_MAX)
+      break;
+    if (best == goal_idx) {
+      found = true;
+      break;
+    }
+    state[best] = 2U;
+    const int32_t bc = (int32_t)(best % (size_t)map.columns);
+    const int32_t br = (int32_t)(best / (size_t)map.columns);
+    static const int32_t dc[4] = {1, -1, 0, 0};
+    static const int32_t dr[4] = {0, 0, 1, -1};
+    for (int d = 0; d < 4; ++d) {
+      const int32_t nc = bc + dc[d];
+      const int32_t nr = br + dr[d];
+      if (nc < 0 || nr < 0 || (uint32_t)nc >= map.columns ||
+          (uint32_t)nr >= map.rows)
+        continue;
+      const size_t nidx =
+          (size_t)(uint32_t)nr * (size_t)map.columns + (size_t)(uint32_t)nc;
+      if (nidx >= total || state[nidx] == 2U)
+        continue;
+      const MtTileCoord neighbor = {.column = nc, .row = nr};
+      if (cost_cell_blocked(grid, neighbor))
+        continue;
+      if (g_score[best] >= INT64_MAX / 2)
+        continue;
+      const int64_t tentative =
+          g_score[best] + 1 + cost_cell_penalty(grid, neighbor);
+      if (state[nidx] == 0U || tentative < g_score[nidx]) {
+        came_from[nidx] = best;
+        g_score[nidx] = tentative;
+        f_score[nidx] = tentative + (int64_t)manhattan(neighbor, query.goal);
+        state[nidx] = 1U;
+      }
+    }
+  }
+
+  size_t path_len = 0U;
+  if (found) {
+    size_t cur = goal_idx;
+    while (cur != SIZE_MAX) {
+      ++path_len;
+      cur = came_from[cur];
+    }
+    if (path_len <= max_steps) {
+      cur = goal_idx;
+      for (size_t rev = path_len; rev > 0U; --rev) {
+        out_path[rev - 1U] = (MtTileCoord){
+            .column = (int32_t)(cur % (size_t)map.columns),
+            .row = (int32_t)(cur / (size_t)map.columns),
+        };
+        cur = came_from[cur];
+      }
+    }
+  }
+
+  free(g_score);
+  free(f_score);
+  free(came_from);
+  free(state);
+  *out_len = path_len;
+  return MT_SUCCESS;
+}
+
 MtBtStatus mt_bt_sequence(const MtBtStatus *children, size_t count) {
   if (children == NULL)
     return MT_BT_FAILURE;

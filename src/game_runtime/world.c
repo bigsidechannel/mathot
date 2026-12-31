@@ -513,6 +513,109 @@ static void render_gpu_lightmap_pass(Studio *s, MtEditorScene *scene, MtRect v,
   }
 }
 
+typedef struct {
+  MtRect view;
+  float zoom;
+  bool pixel_snap;
+  bool foreground;
+} ParallaxPass;
+
+/* Draws one parallax plane. Background layers use z_order <= 0, foreground
+ * layers use z_order > 0, and both keep the ascending z_order sequence. */
+static void render_parallax_pass(Studio *s, ParallaxPass pass) {
+  int count = s->camera2d.parallax_count;
+  if (count <= 0)
+    return;
+  if (count > STUDIO_PARALLAX_MAX)
+    count = STUDIO_PARALLAX_MAX;
+  int porder[STUDIO_PARALLAX_MAX] = {0};
+  for (int li = 0; li < count; ++li)
+    porder[li] = li;
+  for (int i = 0; i < count; ++i) {
+    for (int j = i + 1; j < count; ++j) {
+      if (s->camera2d.parallax[porder[j]].z_order <
+          s->camera2d.parallax[porder[i]].z_order) {
+        const int tmp = porder[i];
+        porder[i] = porder[j];
+        porder[j] = tmp;
+      }
+    }
+  }
+  const MtRect v = pass.view;
+  const float z = pass.zoom;
+  for (int oi = 0; oi < count; ++oi) {
+    const int li = porder[oi];
+    const StudioParallaxLayer *pl = &s->camera2d.parallax[li];
+    if (pass.foreground ? pl->z_order <= 0 : pl->z_order > 0)
+      continue;
+    const float opacity =
+        (pl->opacity > 0.0f && pl->opacity <= 1.0f) ? pl->opacity : 1.0f;
+    const MtVec2 po = studio_camera2d_parallax_offset(&s->camera2d, li);
+    Media *pm = pl->asset_path[0] ? studio_find(s, pl->asset_path) : NULL;
+    const float pw = fmaxf(1.0f, v.width);
+    const float ph = fmaxf(1.0f, v.height * 0.45f);
+    const float base_x = v.x - wrap_mod(po.x * z, pw);
+    const float base_y =
+        v.y + v.height - ph +
+        (pl->repeat_y ? wrap_mod(po.y * z * 0.5f, ph * 0.5f) : po.y * z * 0.5f);
+    int count_x = 1;
+    if (pl->repeat_x) {
+      count_x = (int)ceilf(v.width / pw) + 1;
+      if (count_x < 1)
+        count_x = 1;
+      if (count_x > 16)
+        count_x = 16;
+    }
+    int count_y = 1;
+    if (pl->repeat_y) {
+      count_y = (int)ceilf(v.height / ph) + 1;
+      if (count_y < 1)
+        count_y = 1;
+      if (count_y > 16)
+        count_y = 16;
+    }
+    const bool textured = pm && !pm->audio && !pm->broken && pm->texture.id;
+    for (int ty = 0; ty < count_y; ++ty) {
+      for (int tx = 0; tx < count_x; ++tx) {
+        const float raw_x = base_x + (float)tx * pw;
+        const float raw_y = base_y - (float)ty * ph;
+        const float px = pass.pixel_snap ? roundf(raw_x) : raw_x;
+        const float py = pass.pixel_snap ? roundf(raw_y) : raw_y;
+        if (!textured) {
+          if (tx != 0 || ty != 0)
+            continue;
+          const MtColor band = {0.07f + 0.02f * (float)(li % 3),
+                                0.10f + 0.02f * (float)(li % 3), 0.16f, 0.32f};
+          MtLine2 pline = studio_ui_rect_line(
+              studio_ui_area(v.x, py + (float)li * 14.0f, v.width,
+                             fmaxf(8.0f, ph * 0.35f)),
+              band);
+          studio_ui_submit_lines(s, &pline, 1);
+          continue;
+        }
+        const MtRect area = studio_ui_area(px, py, pw, ph);
+        if (opacity >= 0.999f) {
+          studio_ui_image(s, pm->texture, area, 0xFFFFFFU);
+          continue;
+        }
+        const MtSpriteRegion region = {
+            .texture = pm->texture,
+            .center = {area.x + area.width * 0.5f, area.y + area.height * 0.5f},
+            .size = {area.width, area.height},
+            .uv_min = {0.0f, 0.0f},
+            .uv_max = {1.0f, 1.0f},
+            .tint = {1.0f, 1.0f, 1.0f, opacity},
+            .screen_space = true,
+            .filter = pass.pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
+            .blend = MT_BLEND_ALPHA};
+        if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
+                                       &region, 1) != MT_SUCCESS)
+          s->ok = false;
+      }
+    }
+  }
+}
+
 void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                          bool draw_grid_and_sel) {
   /* Oyun sahnesi çizim renkleri editör temasından ayrı tutulur. */
@@ -560,54 +663,13 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                     0xFFFFFFU);
   }
   /* Stage 12: Multi-layer z-sorted 2D parallax backdrop layers. */
-  if (s->camera2d.parallax_count > 0) {
-    int porder[STUDIO_PARALLAX_MAX];
-    for (int li = 0; li < s->camera2d.parallax_count; ++li)
-      porder[li] = li;
-    for (int i = 0; i < s->camera2d.parallax_count; ++i) {
-      for (int j = i + 1; j < s->camera2d.parallax_count; ++j) {
-        if (s->camera2d.parallax[porder[j]].z_order <
-            s->camera2d.parallax[porder[i]].z_order) {
-          const int tmp = porder[i];
-          porder[i] = porder[j];
-          porder[j] = tmp;
-        }
-      }
-    }
-    for (int oi = 0; oi < s->camera2d.parallax_count; ++oi) {
-      const int li = porder[oi];
-      const StudioParallaxLayer *pl = &s->camera2d.parallax[li];
-      const MtVec2 po = studio_camera2d_parallax_offset(&s->camera2d, li);
-      Media *pm = pl->asset_path[0] ? studio_find(s, pl->asset_path) : NULL;
-      const float pw = fmaxf(1.0f, v.width);
-      const float ph = v.height * 0.45f;
-      const float raw_off_x = wrap_mod(po.x * z, pw);
-      const float off_x = pixel_snap ? roundf(raw_off_x) : raw_off_x;
-      const float px = v.x - off_x;
-      const float raw_py = v.y + v.height - ph +
-                           (pl->repeat_y ? wrap_mod(po.y * z * 0.5f, ph * 0.5f)
-                                         : po.y * z * 0.5f);
-      const float py = pixel_snap ? roundf(raw_py) : raw_py;
-      if (pm && !pm->audio && !pm->broken && pm->texture.id) {
-        studio_ui_image(s, pm->texture, studio_ui_area(px, py, pw, ph),
-                        0xFFFFFFU);
-        if (pl->repeat_x && px + pw < v.x + v.width)
-          studio_ui_image(s, pm->texture, studio_ui_area(px + pw, py, pw, ph),
-                          0xFFFFFFU);
-      } else {
-        const MtColor band = {0.07f + 0.02f * (float)(li % 3),
-                              0.10f + 0.02f * (float)(li % 3), 0.16f, 0.32f};
-        MtLine2 pline = studio_ui_rect_line(
-            studio_ui_area(v.x, py + (float)li * 14.0f, v.width,
-                           fmaxf(8.0f, ph * 0.35f)),
-            band);
-        studio_ui_submit_lines(s, &pline, 1);
-      }
-    }
-  }
-  const bool cam2d_active = s->camera2d.follow_node_id != 0 ||
-                            s->camera2d.shake_trauma > 0.0001f ||
-                            s->camera2d.use_bounds;
+  render_parallax_pass(s, (ParallaxPass){.view = v,
+                                         .zoom = z,
+                                         .pixel_snap = pixel_snap,
+                                         .foreground = false});
+  const bool cam2d_active =
+      s->camera2d.follow_node_id != 0 || s->camera2d.shake_trauma > 0.0001f ||
+      s->camera2d.use_bounds || s->camera2d.zone_count > 0;
   const MtVec2 cam_pos =
       (pixel_snap && cam2d_active)
           ? (MtVec2){s->camera2d.pos.x + s->camera2d.shake_offset.x,
@@ -1015,6 +1077,12 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                                    pcount) != MT_SUCCESS)
       s->ok = false;
   }
+  /* Stage 12: Foreground parallax silhouettes sit in front of the scene and
+   * behind the Stage 19 debug overlays. */
+  render_parallax_pass(s, (ParallaxPass){.view = v,
+                                         .zoom = z,
+                                         .pixel_snap = pixel_snap,
+                                         .foreground = true});
   /* Stage 19: Live debugger X-ray overlays (nav grid & 2D camera bounds). */
   if (s->live_debugger.show_nav_grid) {
     MtLine2 nbatch[128];
@@ -1111,6 +1179,40 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                       .thickness = 2.0f,
                       .closed = true,
                       .screen_space = true});
+  }
+  if (s->live_debugger.show_camera_bounds && s->camera2d.zone_count > 0) {
+    for (int zi = 0; zi < s->camera2d.zone_count; ++zi) {
+      const StudioCameraZone *zn = &s->camera2d.zones[zi];
+      const bool active = s->camera2d.zone_rig_initialized &&
+                          s->camera2d.zone_rig.active_zone_id == zn->zone.id;
+      const MtVec2 tpts[4] = {
+          {ox + zn->zone.trigger.min.x * z, oy - zn->zone.trigger.max.y * z},
+          {ox + zn->zone.trigger.max.x * z, oy - zn->zone.trigger.max.y * z},
+          {ox + zn->zone.trigger.max.x * z, oy - zn->zone.trigger.min.y * z},
+          {ox + zn->zone.trigger.min.x * z, oy - zn->zone.trigger.min.y * z}};
+      (void)mt_renderer_polyline(
+          s->renderer, a->camera,
+          (MtPolyline2){.points = tpts,
+                        .count = 4,
+                        .color = (MtColor){0.28f, 0.92f, 0.86f, 0.55f},
+                        .thickness = 1.5f,
+                        .closed = true,
+                        .screen_space = true});
+      const MtVec2 zpts[4] = {
+          {ox + zn->zone.bounds.min.x * z, oy - zn->zone.bounds.max.y * z},
+          {ox + zn->zone.bounds.max.x * z, oy - zn->zone.bounds.max.y * z},
+          {ox + zn->zone.bounds.max.x * z, oy - zn->zone.bounds.min.y * z},
+          {ox + zn->zone.bounds.min.x * z, oy - zn->zone.bounds.min.y * z}};
+      (void)mt_renderer_polyline(
+          s->renderer, a->camera,
+          (MtPolyline2){.points = zpts,
+                        .count = 4,
+                        .color = active ? (MtColor){0.45f, 0.85f, 1.0f, 0.95f}
+                                        : (MtColor){0.30f, 0.55f, 0.95f, 0.55f},
+                        .thickness = active ? 2.5f : 1.5f,
+                        .closed = true,
+                        .screen_space = true});
+    }
   }
   if ((s->live_debugger.show_camera_bounds ||
        (!s->hide_bottom && !s->show_log && s->filter == 5 &&

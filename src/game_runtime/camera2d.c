@@ -50,37 +50,7 @@ void studio_camera2d_add_trauma(StudioCamera2D *c, float amount) {
   c->shake_trauma = clampf(c->shake_trauma + amount, 0.0f, 1.0f);
 }
 
-void studio_camera2d_step(StudioCamera2D *c, MtVec2 target_pos, bool has_target,
-                          float dt) {
-  if (!c || !isfinite(dt) || dt <= 0.0f)
-    return;
-  if (has_target) {
-    float desired_x = c->pos.x;
-    float desired_y = c->pos.y;
-    const float dx = target_pos.x - c->pos.x;
-    const float dy = target_pos.y - c->pos.y;
-    if (dx > c->deadzone.x)
-      desired_x = target_pos.x - c->deadzone.x;
-    else if (dx < -c->deadzone.x)
-      desired_x = target_pos.x + c->deadzone.x;
-    if (dy > c->deadzone.y)
-      desired_y = target_pos.y - c->deadzone.y;
-    else if (dy < -c->deadzone.y)
-      desired_y = target_pos.y + c->deadzone.y;
-
-    if (c->damping <= 0.0f) {
-      c->pos.x = desired_x;
-      c->pos.y = desired_y;
-    } else {
-      const float t = 1.0f - expf(-c->damping * dt);
-      c->pos.x += (desired_x - c->pos.x) * t;
-      c->pos.y += (desired_y - c->pos.y) * t;
-    }
-  }
-  if (c->use_bounds && c->max_x >= c->min_x && c->max_y >= c->min_y) {
-    c->pos.x = clampf(c->pos.x, c->min_x, c->max_x);
-    c->pos.y = clampf(c->pos.y, c->min_y, c->max_y);
-  }
+static void step_shake(StudioCamera2D *c, float dt) {
   if (c->shake_trauma > 0.0f) {
     const float shake = c->shake_trauma * c->shake_trauma;
     c->shake_offset.x =
@@ -91,6 +61,67 @@ void studio_camera2d_step(StudioCamera2D *c, MtVec2 target_pos, bool has_target,
   } else {
     c->shake_offset = (MtVec2){0.0f, 0.0f};
   }
+}
+
+static void step_zones(StudioCamera2D *c, MtVec2 target_pos, float dt,
+                       MtVec2 view_world) {
+  MtCameraZone2 raw[STUDIO_CAM_ZONE_MAX];
+  for (int i = 0; i < c->zone_count; ++i)
+    raw[i] = c->zones[i].zone;
+  if (!c->zone_rig_initialized) {
+    if (mt_camera_zone_rig_init(&c->zone_rig, c->pos,
+                                c->zoom > 0.0f ? c->zoom : 1.0f) != MT_SUCCESS)
+      return;
+    c->zone_rig_initialized = true;
+  }
+  const MtCameraZoneStep2 step = {.target_pos = target_pos,
+                                  .view_world = view_world,
+                                  .deadzone = c->deadzone,
+                                  .damping = c->damping,
+                                  .dt = dt};
+  if (mt_camera_zone_rig_step(&c->zone_rig, raw, (size_t)c->zone_count, step) !=
+      MT_SUCCESS)
+    return;
+  c->pos = c->zone_rig.pos;
+  c->zoom = c->zone_rig.zoom;
+}
+
+void studio_camera2d_step(StudioCamera2D *c, MtVec2 target_pos, bool has_target,
+                          float dt) {
+  if (!c || !isfinite(dt) || dt <= 0.0f)
+    return;
+  if (c->zone_count > 0 && has_target) {
+    step_zones(c, target_pos, dt, (MtVec2){16.0f, 9.0f});
+  } else {
+    if (has_target) {
+      float desired_x = c->pos.x;
+      float desired_y = c->pos.y;
+      const float dx = target_pos.x - c->pos.x;
+      const float dy = target_pos.y - c->pos.y;
+      if (dx > c->deadzone.x)
+        desired_x = target_pos.x - c->deadzone.x;
+      else if (dx < -c->deadzone.x)
+        desired_x = target_pos.x + c->deadzone.x;
+      if (dy > c->deadzone.y)
+        desired_y = target_pos.y - c->deadzone.y;
+      else if (dy < -c->deadzone.y)
+        desired_y = target_pos.y + c->deadzone.y;
+
+      if (c->damping <= 0.0f) {
+        c->pos.x = desired_x;
+        c->pos.y = desired_y;
+      } else {
+        const float t = 1.0f - expf(-c->damping * dt);
+        c->pos.x += (desired_x - c->pos.x) * t;
+        c->pos.y += (desired_y - c->pos.y) * t;
+      }
+    }
+    if (c->use_bounds && c->max_x >= c->min_x && c->max_y >= c->min_y) {
+      c->pos.x = clampf(c->pos.x, c->min_x, c->max_x);
+      c->pos.y = clampf(c->pos.y, c->min_y, c->max_y);
+    }
+  }
+  step_shake(c, dt);
 }
 
 int studio_camera2d_integer_scale(int view_w, int view_h, int base_w,
@@ -132,6 +163,35 @@ int studio_camera2d_add_parallax(StudioCamera2D *c, StudioParallaxLayer layer) {
   return c->parallax_count++;
 }
 
+static bool cam_name_ok(const char *name) {
+  for (const char *p = name; *p; ++p) {
+    const unsigned char ch = (unsigned char)*p;
+    if (ch < 0x20U || ch == 0x7fU || ch == '|')
+      return false;
+  }
+  return true;
+}
+
+int studio_camera2d_add_zone(StudioCamera2D *c, StudioCameraZone zone) {
+  if (!c || c->zone_count >= STUDIO_CAM_ZONE_MAX ||
+      mt_camera_zone_validate(zone.zone) != MT_SUCCESS)
+    return -1;
+  for (int i = 0; i < c->zone_count; ++i)
+    if (c->zones[i].zone.id == zone.zone.id)
+      return -1;
+  if (!zone.name[0] || !cam_name_ok(zone.name))
+    SDL_snprintf(zone.name, sizeof zone.name, "Zone_%d", c->zone_count);
+  c->zones[c->zone_count] = zone;
+  return c->zone_count++;
+}
+
+void studio_camera2d_clear_zones(StudioCamera2D *c) {
+  if (!c)
+    return;
+  c->zone_count = 0;
+  c->zone_rig_initialized = false;
+}
+
 uint64_t studio_camera2d_hash(const StudioCamera2D *c, uint64_t seed) {
   if (!c)
     return seed;
@@ -151,6 +211,9 @@ uint64_t studio_camera2d_hash(const StudioCamera2D *c, uint64_t seed) {
   h = cam_fnv(h, &c->parallax_count, sizeof c->parallax_count);
   for (int i = 0; i < c->parallax_count; ++i)
     h = cam_fnv(h, &c->parallax[i], sizeof c->parallax[i]);
+  h = cam_fnv(h, &c->zone_count, sizeof c->zone_count);
+  for (int i = 0; i < c->zone_count; ++i)
+    h = cam_fnv(h, &c->zones[i], sizeof c->zones[i]);
   return h;
 }
 
@@ -168,9 +231,27 @@ bool studio_camera2d_write_fp(const StudioCamera2D *c, FILE *fp) {
               c->pixel_perfect ? 1 : 0, c->base_width, c->base_height) >= 0;
   for (int i = 0; ok && i < c->parallax_count; ++i) {
     const StudioParallaxLayer *l = &c->parallax[i];
-    ok = fprintf(fp, "parallax=%s|%s|%.3f|%.3f|%d|%d|%d\n", l->name,
-                 l->asset_path, (double)l->scroll_x, (double)l->scroll_y,
-                 l->repeat_x ? 1 : 0, l->repeat_y ? 1 : 0, l->z_order) >= 0;
+    if (l->opacity > 0.0f && l->opacity < 0.999f)
+      ok = fprintf(fp, "parallax=%s|%s|%.3f|%.3f|%d|%d|%d|%.3f\n", l->name,
+                   l->asset_path, (double)l->scroll_x, (double)l->scroll_y,
+                   l->repeat_x ? 1 : 0, l->repeat_y ? 1 : 0, l->z_order,
+                   (double)l->opacity) >= 0;
+    else
+      ok = fprintf(fp, "parallax=%s|%s|%.3f|%.3f|%d|%d|%d\n", l->name,
+                   l->asset_path, (double)l->scroll_x, (double)l->scroll_y,
+                   l->repeat_x ? 1 : 0, l->repeat_y ? 1 : 0, l->z_order) >= 0;
+  }
+  for (int i = 0; ok && i < c->zone_count; ++i) {
+    const StudioCameraZone *zn = &c->zones[i];
+    ok = fprintf(fp,
+                 "zone=%s|%u|%.3f|%.3f|%.3f|%.3f|%.3f|%.3f|%.3f|%.3f|%.3f|"
+                 "%.3f|%d\n",
+                 zn->name, zn->zone.id, (double)zn->zone.trigger.min.x,
+                 (double)zn->zone.trigger.min.y, (double)zn->zone.trigger.max.x,
+                 (double)zn->zone.trigger.max.y, (double)zn->zone.bounds.min.x,
+                 (double)zn->zone.bounds.min.y, (double)zn->zone.bounds.max.x,
+                 (double)zn->zone.bounds.max.y, (double)zn->zone.transition_sec,
+                 (double)zn->zone.target_zoom, zn->zone.priority) >= 0;
   }
   return ok;
 }
@@ -219,6 +300,46 @@ static bool cam_split(const char **p, char *out, size_t cap, bool last) {
   return true;
 }
 
+static bool cam_split_opt(const char **p, char *out, size_t cap, bool *more) {
+  const char *s = *p;
+  const char *end = strpbrk(s, "|\r\n");
+  if (!end)
+    end = s + strlen(s);
+  const size_t n = (size_t)(end - s);
+  if (n >= cap)
+    return false;
+  memcpy(out, s, n);
+  out[n] = '\0';
+  *more = *end == '|';
+  *p = *more ? end + 1 : end;
+  return true;
+}
+
+static bool cam_float_field(const char **p, float *out, bool last) {
+  char tok[64];
+  if (!cam_split(p, tok, sizeof tok, last))
+    return false;
+  float value = 0.0f;
+  int used = 0;
+  if (sscanf(tok, "%f%n", &value, &used) != 1 || used <= 0 ||
+      tok[used] != '\0' || !isfinite(value))
+    return false;
+  *out = value;
+  return true;
+}
+
+static bool cam_int_field(const char **p, int *out, bool last) {
+  char tok[64];
+  if (!cam_split(p, tok, sizeof tok, last))
+    return false;
+  int value = 0;
+  int used = 0;
+  if (sscanf(tok, "%d%n", &value, &used) != 1 || used <= 0 || tok[used] != '\0')
+    return false;
+  *out = value;
+  return true;
+}
+
 int studio_camera2d_load(StudioCamera2D *c, const char *scene_path) {
   if (!c || !scene_path || !scene_path[0])
     return -1;
@@ -260,6 +381,7 @@ int studio_camera2d_load(StudioCamera2D *c, const char *scene_path) {
     } else if (strncmp(line, "parallax=", 9) == 0) {
       const char *p = line + 9;
       char tok[64];
+      bool more = false;
       StudioParallaxLayer l = {0};
       int rx = 0, ry = 0;
       if (!cam_split(&p, l.name, sizeof l.name, false) ||
@@ -272,13 +394,40 @@ int studio_camera2d_load(StudioCamera2D *c, const char *scene_path) {
           sscanf(tok, "%d", &rx) != 1 ||
           !cam_split(&p, tok, sizeof tok, false) ||
           sscanf(tok, "%d", &ry) != 1 ||
-          !cam_split(&p, tok, sizeof tok, true) ||
+          !cam_split_opt(&p, tok, sizeof tok, &more) ||
           sscanf(tok, "%d", &l.z_order) != 1) {
         ok = false;
-      } else {
+      } else if (more) {
+        ok = cam_float_field(&p, &l.opacity, true) && l.opacity >= 0.0f &&
+             l.opacity <= 1.0f;
+      }
+      if (ok) {
         l.repeat_x = rx != 0;
         l.repeat_y = ry != 0;
         ok = studio_camera2d_add_parallax(&parsed, l) >= 0;
+      }
+    } else if (strncmp(line, "zone=", 5) == 0) {
+      const char *p = line + 5;
+      StudioCameraZone z = {0};
+      int id = 0, priority = 0;
+      if (!cam_split(&p, z.name, sizeof z.name, false) ||
+          !cam_name_ok(z.name) || !cam_int_field(&p, &id, false) || id <= 0 ||
+          !cam_float_field(&p, &z.zone.trigger.min.x, false) ||
+          !cam_float_field(&p, &z.zone.trigger.min.y, false) ||
+          !cam_float_field(&p, &z.zone.trigger.max.x, false) ||
+          !cam_float_field(&p, &z.zone.trigger.max.y, false) ||
+          !cam_float_field(&p, &z.zone.bounds.min.x, false) ||
+          !cam_float_field(&p, &z.zone.bounds.min.y, false) ||
+          !cam_float_field(&p, &z.zone.bounds.max.x, false) ||
+          !cam_float_field(&p, &z.zone.bounds.max.y, false) ||
+          !cam_float_field(&p, &z.zone.transition_sec, false) ||
+          !cam_float_field(&p, &z.zone.target_zoom, false) ||
+          !cam_int_field(&p, &priority, true)) {
+        ok = false;
+      } else {
+        z.zone.id = (uint32_t)id;
+        z.zone.priority = priority;
+        ok = studio_camera2d_add_zone(&parsed, z) >= 0;
       }
     } else {
       ok = false;
@@ -379,6 +528,33 @@ void studio_camera2d_step_clamped(StudioCamera2D *c, MtVec2 target_pos,
                                   MtVec2 view_world) {
   if (!c || !isfinite(dt) || dt <= 0.0f)
     return;
+  if (c->zone_count > 0 && has_target) {
+    step_zones(c, target_pos, dt, view_world);
+    step_shake(c, dt);
+    const bool zone_bounds = c->zone_rig.has_active_bounds;
+    if (!zone_bounds &&
+        (!c->use_bounds || c->max_x < c->min_x || c->max_y < c->min_y))
+      return;
+    const MtAabb2 bounds =
+        zone_bounds ? c->zone_rig.active_bounds
+                    : (MtAabb2){{c->min_x, c->min_y}, {c->max_x, c->max_y}};
+    const float hw = isfinite(view_world.x) && view_world.x > 0.0f
+                         ? view_world.x * 0.5f
+                         : 0.0f;
+    const float hh = isfinite(view_world.y) && view_world.y > 0.0f
+                         ? view_world.y * 0.5f
+                         : 0.0f;
+    float lo_x = 0.0f, hi_x = 0.0f, lo_y = 0.0f, hi_y = 0.0f;
+    effective_cam_bounds(bounds.min.x, bounds.max.x, hw, &lo_x, &hi_x);
+    effective_cam_bounds(bounds.min.y, bounds.max.y, hh, &lo_y, &hi_y);
+    c->pos.x = clampf(c->pos.x, lo_x, hi_x);
+    c->pos.y = clampf(c->pos.y, lo_y, hi_y);
+    const float rx = clampf(c->pos.x + c->shake_offset.x, lo_x, hi_x);
+    const float ry = clampf(c->pos.y + c->shake_offset.y, lo_y, hi_y);
+    c->shake_offset.x = rx - c->pos.x;
+    c->shake_offset.y = ry - c->pos.y;
+    return;
+  }
   studio_camera2d_step(c, target_pos, has_target, dt);
   if (!c->use_bounds || c->max_x < c->min_x || c->max_y < c->min_y)
     return;
