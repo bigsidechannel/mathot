@@ -55,19 +55,29 @@ Try these core shortcuts in the Viewport:
 - Press **`Ctrl+Z`** / **`Ctrl+Y`** to undo or redo any change.
 - Press **`Ctrl+S`** to save `scenes/main.mtscene`.
 
-## 4. Add Gameplay Rules (No Code Required)
+## 4. Move the player and collect the crystal
 
-Open the **Rules** tab in the bottom drawer to add game behavior visually:
+Look for `Player` on the left and the `Goal` crystal at the top right. This is the new scene in the standalone Player.
 
-![Mathot Studio Rules counter](editor-kural-sayaci.png)
+![Robot and crate on the ground below a crystal on a ledge](first-game-start.png)
 
-1. Click **Collide → Score** to award `+10` points when `Player` touches `Goal` or `Crate`.
-2. Click **Collide → Audio** to trigger a sound cue on contact.
-3. Click **Collide → Collect** to hide collected items automatically.
+### Use visual rules without code
 
-![Mathot Studio contact score rule](editor-temas-puani.png)
+1. Select `Player` in the **Outliner** and open **Rules** in the bottom drawer.
+2. Click **+ Move** once to enable movement on both axes with the arrow keys or WASD.
+3. Click **+ Score**. Check the rule lists `Player` and `Goal`. Studio picks the last object other than the source as the target. In this template that is `Goal`.
+4. Add **+ Collect** to hide the crystal on first contact. If you have imported a WAV file, add **+ Audio** to play it on contact.
+5. Save with **Ctrl+S**. Press **F5** to play. Move right and up to the crystal. The score should reach `10`. Press **F5** again to edit. Starting a new preview resets the crystal and player.
 
-Press **`F5`** at any time to enter **Play Mode** directly inside Studio, and press **`F5`** again to return to editing.
+### Jump with the starter C23 module
+
+Try this second path in a fresh project before adding rules. Combining both methods moves your player twice. You need `cc`, `clang` or `gcc` on your path.
+
+1. In **Systems → C23**, click **Build & Reload**. Studio compiles `src/game_module.c`.
+2. Press **F5**. Walk toward the crate with **D** or the right arrow. As you pass the crate, hold right and press **Space** to jump.
+3. Land on the ledge and touch the crystal. The score rises to `10` once. Use the [C23 SDK guide](C23_SDK_VSCODE.md) to customize movement.
+
+![Robot on the upper platform with ten points after collecting the crystal](first-game-finish.png)
 
 ## 5. Run Standalone & Package Your Game
 

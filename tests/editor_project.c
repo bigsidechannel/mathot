@@ -641,7 +641,23 @@ static void check_hub_templates_and_health(void) {
   rm_tree_shallow_hub(mock_data);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+  /* The Python integration test compares both generators in an isolated cwd. */
+  if (argc == 3 && strcmp(argv[1], "--emit-starters") == 0) {
+    for (size_t i = 0; i < mt_editor_hub_template_count(); ++i) {
+      const MtHubTemplateInfo *info = mt_editor_hub_template_at(i);
+      MtEditorProject out = {0};
+      CHECK(info);
+      CHECK(mt_editor_hub_create_from_template(
+                (MtHubCreateFromTemplateSpec){.directory = info->id,
+                                              .name = info->id,
+                                              .template_id = info->id,
+                                              .editor_data_dir = argv[2]},
+                &out) == MT_SUCCESS);
+    }
+    return 0;
+  }
+  CHECK(argc == 1);
   check_turkish_path_and_move();
   check_nonempty_and_errors();
   check_hub_templates_and_health();

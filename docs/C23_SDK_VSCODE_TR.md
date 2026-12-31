@@ -106,7 +106,10 @@ Linux’ta aşağıdaki komut projeyi 60 kare çalıştırır. Çıktıda `PLAYE
 
 ## 4. Studio’da yeniden yükleyin
 
-**Systems → C23** bölümünde **Init C23** ile Studio’nun `scripts/game_module.c` dosyasını oluşturabilirsiniz. **Build & Reload** bu dosyayı derleyip yükler. Projede iki kaynak varsa hangi dosyayı düzenlediğinize dikkat edin. Studio’nun derleyiciye erişmesi için `cc`, `clang` veya `gcc` komutlarından biri çalışmalıdır.
+1. **Systems → C23** içinde **Init C23** düğmesini kullanın. Durum satırı kaynak dosyanın yolunu gösterir. Yeni şablonlarda `src/game_module.c` ve `include/mathot_sdk2d.h` kullanılır. Önceden `scripts/game_module.c` varsa öncelik bu dosyadadır. Hiçbir kaynak yoksa Studio bu son yolu oluşturur.
+2. **Build & Reload** seçeneğini çalıştırın. Studio `cc`, `clang` veya `gcc` ile derler. Kitaplığı `scripts/` altına yerleştirir. **F5** ile oynarken **Boşluk** tuşuna iki ayrı kez basın. Sayaç `2` olmalıdır.
+3. **Watch** seçeneğini açın. Kodda `score_add(sdk, 1)` yerine `score_add(sdk, 5)` yazıp kaydedin. Yeni modül yüklenince bir kez daha **Boşluk** tuşuna basın. Sayaç `7` olur.
+4. Derleme, başlangıç veya durum aktarımı başarısız olursa geçerli modül çalışmaya devam eder. Durum biçimini bilerek değiştirdiyseniz **Unload** ile önceki modülü kapatıp yeniden derleyin.
 
 **Unload** modülü kapatır. Yükleme hatasında `scripts/` altındaki kitaplığın adını, `mathot_hot_module_api` girişini, SDK sürümünü ve derleyici çıktısını kontrol edin. Yalnızca güvendiğiniz projelerin yerel modüllerini çalıştırın.
 

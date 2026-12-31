@@ -1300,11 +1300,10 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     if (s->script_vm.loaded && studio_vm_poll_reload(&s->script_vm))
       studio_status(s, "VM script hot-reloaded live.");
     if (s->has_project && s->project_dir[0] && s->hot_module.loaded) {
-      char c23_src[1150];
-      if (SDL_snprintf(c23_src, sizeof c23_src, "%s/scripts/game_module.c",
-                       s->project_dir) < (int)sizeof c23_src) {
+      StudioC23Paths paths;
+      if (studio_c23_project_paths(s->project_dir, &paths)) {
         bool src_changed = false;
-        if (mt_hotreload_check(c23_src, &s->c23_src_stamp, &src_changed) ==
+        if (mt_hotreload_check(paths.script, &s->c23_src_stamp, &src_changed) ==
                 MT_SUCCESS &&
             src_changed) {
           (void)studio_c23_build_and_reload_project(s);
@@ -1315,11 +1314,10 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
   if (s->hot_module.loaded) {
     studio_sdk2d_bind_host(s);
     if (poll_due && studio_hot_module_needs_reload(&s->hot_module)) {
-      char path_copy[512];
-      SDL_strlcpy(path_copy, s->hot_module.module_path, sizeof path_copy);
-      (void)studio_hot_module_load_so(&s->hot_module, path_copy,
-                                      &s->sdk2d_host);
-      studio_status(s, "C23 module hot-reloaded live.");
+      const bool ok = studio_hot_module_load_so(
+          &s->hot_module, s->hot_module.module_path, &s->sdk2d_host);
+      studio_status(s, ok ? "C23 module hot-reloaded live."
+                          : "C23 reload failed. Previous module kept.");
     }
     if (s->hot_module.api.on_step)
       s->hot_module.api.on_step(&s->sdk2d_host, dt);

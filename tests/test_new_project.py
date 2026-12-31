@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import new_project  # noqa: E402
+from starter_support import build_module, checked  # noqa: E402
+
+HUB = None
+if "--hub" in sys.argv:
+    index = sys.argv.index("--hub")
+    HUB = Path(sys.argv[index + 1]).resolve()
+    del sys.argv[index:index + 2]
 
 EXPECTED_TEMPLATES = {
     "blank",
@@ -36,24 +41,38 @@ EXPECTED_TEMPLATES = {
 
 
 class NewProjectTests(unittest.TestCase):
-    def test_template_ids_match_c_hub_core(self) -> None:
-        self.assertEqual(set(new_project.TEMPLATES.keys()), EXPECTED_TEMPLATES)
-        hub_src = (ROOT / "src" / "editor" / "hub.c").read_text(encoding="utf-8")
-        hub_ids = set(re.findall(r'\.id\s*=\s*"([a-z_]+)"', hub_src))
-        self.assertEqual(hub_ids, EXPECTED_TEMPLATES)
+    def test_catalog_in_view(self) -> None:
+        self.assertEqual(set(new_project.TEMPLATES), EXPECTED_TEMPLATES)
+        for key, spec in new_project.TEMPLATES.items():
+            with self.subTest(template=key):
+                nodes = spec["nodes"]
+                self.assertLessEqual(len(nodes), 8)
+                self.assertEqual(sum(n[8] == "Player" and n[7] for n in nodes), 1)
+                for _, _, x, y, _, w, h, visible, name, asset in nodes:
+                    self.assertGreater(min(w, h), 0)
+                    if not visible:
+                        self.assertEqual(asset, "assets/valley.png")
+                        continue
+                    self.assertLessEqual(abs(x) + w / 2, 8, name)
+                    self.assertLessEqual(abs(y) + h / 2, 4.5, name)
+
+    @unittest.skipUnless(HUB, "CTest supplies the Project Hub executable")
+    def test_hub_and_cli_emit_identical_projects(self):
+        with tempfile.TemporaryDirectory(prefix="mathot hub ") as tmp:
+            folder = Path(tmp)
+            checked([str(HUB), "--emit-starters", str(new_project.ASSETS_DIR)], folder)
+            self.assertEqual({f.name for f in folder.iterdir()}, EXPECTED_TEMPLATES)
+            for key in sorted(EXPECTED_TEMPLATES):
+                cli = new_project.create_project(key, folder / "cli" / key)
+                hub = folder / key
+                for relative in ("project.mtproj", "scenes/main.mtscene", "src/game_module.c",
+                                 "include/mathot_sdk2d.h"):
+                    with self.subTest(template=key, path=relative):
+                        self.assertEqual((cli / relative).read_bytes(), (hub / relative).read_bytes())
+                self.assertEqual(sorted(p.name for p in (cli / "assets").iterdir()),
+                                 sorted(p.name for p in (hub / "assets").iterdir()))
 
     def test_all_templates_generate_valid_projects_and_compile_c23(self) -> None:
-        cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
-        std_flag = "-std=c23"
-        if cc:
-            probe = subprocess.run(
-                [cc, "-std=c23", "-x", "c", "-c", "-", "-o", "/dev/null"],
-                input="",
-                capture_output=True,
-                text=True,
-            )
-            if probe.returncode != 0:
-                std_flag = "-std=c2x"
         canonical_sdk = (ROOT / "assets" / "editor" / "mathot_sdk2d.h").read_bytes()
         with tempfile.TemporaryDirectory(prefix="mathot_tpl_") as tmp:
             for tpl in sorted(EXPECTED_TEMPLATES):
@@ -81,29 +100,15 @@ class NewProjectTests(unittest.TestCase):
                 for asset in new_project.TEMPLATES[tpl]["assets"]:  # type: ignore[union-attr]
                     self.assertTrue((created / "assets" / str(asset)).is_file())
 
-                if cc:
-                    so_path = created / "build" / "game_module.so"
-                    res = subprocess.run(
-                        [
-                            cc,
-                            std_flag,
-                            "-Wall",
-                            "-Wextra",
-                            "-Wpedantic",
-                            "-Werror",
-                            "-shared",
-                            "-fPIC",
-                            "-I",
-                            str(created / "include"),
-                            str(created / "src" / "game_module.c"),
-                            "-o",
-                            str(so_path),
-                        ],
-                        capture_output=True,
-                        text=True,
-                    )
-                    self.assertEqual(res.returncode, 0, msg=f"{tpl} C23 build failed:\n{res.stderr}")
-                    self.assertTrue(so_path.is_file())
+                for rel in ("project.mtproj", "scenes/main.mtscene"):
+                    self.assertNotIn(b"\r", (created / rel).read_bytes())
+                task = json.loads((created / ".vscode/tasks.json").read_text(encoding="utf-8"))["tasks"][0]
+                self.assertIn("scripts/game_module.so", task["command"])
+                self.assertIn("scripts/game_module.so", task["osx"]["command"])
+                self.assertIn("scripts\\game_module.dll", task["windows"]["command"])
+                spec = new_project.TEMPLATES[tpl]
+                mode = "platform" if spec["side_scroll"] else "arena" if spec["speed"] else "stationary"
+                self.assertTrue(build_module(created, mode).is_file())
 
     def test_cli_list_filters_and_json(self) -> None:
         script = str(ROOT / "tools" / "new_project.py")
@@ -143,7 +148,7 @@ class NewProjectTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 new_project.create_project("nonexistent_genre", Path(tmp) / "bad1", "X")
 
-            for bad_name in ("", "   ", "Line1\nLine2", "A" * 61):
+            for bad_name in ("", "   ", "Line1\nLine2", "A" * 61, "🎮" * 32):
                 with self.assertRaises(ValueError):
                     new_project.create_project("blank", Path(tmp) / "bad2", bad_name)
 

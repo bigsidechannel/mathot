@@ -39,6 +39,8 @@ add_library(mathot_editor_core STATIC
   src/editor/script_editor.c src/editor/palette.c
   src/editor/map_io.c src/editor/map_parse.c src/editor/map_scene.c src/editor/map_codec.c
   src/editor/map_ldtk.c src/editor/map_tiled.c)
+include(cmake/Starters.cmake)
+mathot_embed_starters(mathot_editor_core)
 target_compile_features(mathot_editor_core PRIVATE c_std_23)
 target_include_directories(mathot_editor_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/include")
@@ -456,9 +458,13 @@ if(MATHOT_FILES)
       add_test(NAME tools.docs_site COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_docs_site.py")
       set_tests_properties(tools.docs_site PROPERTIES TIMEOUT 45)
+      add_test(NAME tools.docs_examples COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_docs_examples.py")
+      set_tests_properties(tools.docs_examples PROPERTIES TIMEOUT 60)
       add_test(NAME tools.new_project COMMAND Python3::Interpreter
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_new_project.py")
-      set_tests_properties(tools.new_project PROPERTIES TIMEOUT 45)
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_new_project.py"
+        --hub "$<TARGET_FILE:mathot_editor_project_test>")
+      set_tests_properties(tools.new_project PROPERTIES TIMEOUT 90)
       add_test(NAME tools.scene_apply COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_scene_apply.py")
       set_tests_properties(tools.scene_apply PROPERTIES TIMEOUT 45)
@@ -538,6 +544,13 @@ if(MATHOT_FILES)
           "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")
         set_tests_properties(editor.asset_adv PROPERTIES LABELS studio TIMEOUT 180
           FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+          add_test(NAME editor.docs_player COMMAND Python3::Interpreter
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_docs_examples.py"
+            --player "$<TARGET_FILE:mathot_player>")
+          set_tests_properties(editor.docs_player PROPERTIES LABELS studio TIMEOUT 240
+            FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
+        endif()
         add_test(NAME editor.logic_adv COMMAND Python3::Interpreter
           "${CMAKE_CURRENT_SOURCE_DIR}/scripts/studyo-oyun-mantigi.py"
           "$<TARGET_FILE:mathot_editor_app>" "$<TARGET_FILE:mathot_player>")

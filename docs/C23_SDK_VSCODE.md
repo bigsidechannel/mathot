@@ -106,7 +106,10 @@ On Linux this command runs 60 frames. Look for `PLAYER_PROJECT_OK`. Omit `--smok
 
 ## 4. Reload inside Studio
 
-In **Systems → C23**, **Init C23** creates Studio’s `scripts/game_module.c`. **Build & Reload** compiles and loads that file. If a project contains two sources, check which file you are editing. Studio needs `cc`, `clang` or `gcc` on its path.
+1. Choose **Init C23** under **Systems → C23**. The status shows the source path. New starters use `src/game_module.c` and `include/mathot_sdk2d.h`. An existing `scripts/game_module.c` takes precedence. Studio creates that file only when neither source exists.
+2. Click **Build & Reload**. Studio runs `cc`, `clang` or `gcc` and publishes the library under `scripts/`. Start Play with **F5**. Press and release **Space** twice. The score should be `2`.
+3. Turn on **Watch**. Change `score_add(sdk, 1)` to `score_add(sdk, 5)` and save. After the module reloads, press **Space** once more. The score should reach `7`.
+4. If compilation, initialization or state transfer fails, the current module keeps running. After an intentional state format change use **Unload** before building again.
 
 Use **Unload** to disconnect the module. If loading fails, check the library name in `scripts/`, its `mathot_hot_module_api` export, the ABI version and the compiler output. Only run native modules from projects you trust.
 

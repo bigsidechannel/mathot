@@ -23,7 +23,7 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "tools" / "docs_site"
 REPO = "https://github.com/melihbaha/mathot"
-IMAGES = ("editor.png", "editor-compact.png", "editor-kural-sayaci.png",
+IMAGES = ("first-game-start.png", "first-game-finish.png", "editor.png", "editor-compact.png", "editor-kural-sayaci.png",
           "editor-temas-puani.png", "scenes.png", "sprites.png", "console.png")
 LANGUAGES = ("en", "tr")
 SOURCES = {page.source: (lang, key) for lang in LANGUAGES for key, page in PAGES[lang].items()}

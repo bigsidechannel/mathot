@@ -10,7 +10,7 @@ Başlangıç rehberinde `my-first-game` klasörünü oluşturduysanız ikinci ad
 python3 tools/mathot_cli.py new platformer my-first-game --name "My First Game"
 ```
 
-Bu komut eksiksiz bir proje klasörü oluşturur:
+Proje klasöründe şu dosyaları göreceksiniz.
 
 ```text
 my-first-game/
@@ -24,7 +24,7 @@ my-first-game/
 
 ## 2. Projeyi Mathot Studio'da Açın
 
-Görsel editörü proje dosyanızla başlatın:
+Görsel düzenleyiciyi proje dosyanızla başlatın.
 
 ```bash
 # Linux / macOS
@@ -36,7 +36,7 @@ mathot-editor.exe my-first-game\project.mtproj
 
 ![Mathot Studio Obsidian Dark çalışma alanı](editor.png)
 
-Studio dört alandan oluşur:
+Studio’nun dört ana alanı vardır.
 
 | Alan | Ne yapar |
 |---|---|
@@ -47,7 +47,7 @@ Studio dört alandan oluşur:
 
 ## 3. Sahneyi Düzenleyin
 
-Viewport'ta şu temel kısayolları deneyin:
+Sahneyi düzenlerken şu kısayolları deneyin.
 
 - **Outliner**'dan bir düğüm seçin veya **Viewport**'ta doğrudan tıklayın.
 - Dönüşüm tutamaçlarını değiştirmek için **`W`** (Taşı), **`E`** (Döndür) veya **`R`** (Ölçekle) tuşlarına basın.
@@ -56,23 +56,33 @@ Viewport'ta şu temel kısayolları deneyin:
 - `scenes/main.mtscene` dosyasını kaydetmek için **`Ctrl+S`** tuşuna basın.
 - Komut paleti için **`Ctrl+K`**, Project Hub için **`Ctrl+Shift+H`** tuşlarını kullanın.
 
-## 4. Oyun Kuralları Ekleyin (Kod Gerekmez)
+## 4. Karakteri hareket ettirin ve puan toplayın
 
-Oyun davranışını görsel olarak eklemek için alt çekmecedeki **Rules** sekmesini açın:
+`Player` sol tarafta, `Goal` kristali sağ üstte olmalı. Aşağıdaki görüntü yeni platform sahnesinin Player’da açıldığı ilk anı gösterir.
 
-![Mathot Studio Rules sayacı](editor-kural-sayaci.png)
+![Zeminde robot ve sandık, üst platformda toplanacak kristal](first-game-start.png)
 
-1. `Player`, `Goal` veya `Crate` nesnesine değdiğinde `+10` puan vermek için **Collide → Score** düğmesine tıklayın.
-2. Temas anında ses çalmak için **Collide → Audio** düğmesine tıklayın.
-3. Toplanan nesneleri otomatik gizlemek için **Collide → Collect** düğmesine tıklayın.
+### Görsel kurallarla, kod yazmadan
 
-![Mathot Studio temas puanı kuralı](editor-temas-puani.png)
+1. **Outliner** içinde `Player` nesnesini seçin. Alttaki **Rules** sekmesini açın.
+2. **+ Move** düğmesine bir kez tıklayın. Artık yön tuşları veya WASD ile iki eksende hareket edebilirsiniz.
+3. **+ Score** düğmesine tıklayın. Kural satırında `Player` ve `Goal` adlarını kontrol edin. Studio, kaynak dışındaki son nesneyi hedef seçer. Başlangıç sahnesinde bu nesne `Goal` olur.
+4. **+ Collect** ekleyin. Kristal ilk temasta kaybolur. Bir WAV dosyası eklediyseniz aynı temasta ses çalmak için **+ Audio** da ekleyebilirsiniz.
+5. **Ctrl+S** ile kaydedin ve **F5** ile oynayın. Sağ ve yukarı tuşlarıyla kristale yaklaşın. Sayaç `10` olduğunda **F5** ile düzenlemeye dönün. Tekrar oynattığınızda kristal ve ilk konum geri gelir.
 
-Studio’da **`F5`** ile oyunu başlatın. Düzenlemeye dönmek için tekrar **`F5`** tuşuna basın. Değişiklikleri **`Ctrl+S`** ile kaydedin.
+### Hazır C23 modülüyle zıplayarak
+
+Bu ikinci yolu kuralları eklemeden yeni bir projede deneyin. İki hareket yöntemini birlikte kullanırsanız ikisi de karakteri hareket ettirir. Bilgisayarda `cc`, `clang` veya `gcc` kurulu olmalıdır.
+
+1. **Systems → C23** içinde **Build & Reload** düğmesine tıklayın. Studio `src/game_module.c` modülünü derler.
+2. **F5** ile oynayın. **D** veya sağ okla sandığa doğru ilerleyin. Sandığın yanından geçerken sağ tuşu basılı tutup **Boşluk** ile zıplayın.
+3. Üst platformda kristale değdiğinizde sayaç bir kez `10` olur. Hareketi değiştirmek için [C23 SDK rehberini](C23_SDK_VSCODE_TR.md) kullanın.
+
+![Zıplama sonrasında üst platformdaki robot ve 10 puan](first-game-finish.png)
 
 ## 5. Bağımsız Çalıştırın ve Oyununuzu Paketleyin
 
-Sahneniz istediğiniz gibi çalışınca hafif bağımsız Player ile çalıştırın:
+Studio’da kaydettikten sonra depo kökünden bağımsız Player’ı açın.
 
 ```bash
 ./build-gpu/mathot-player --project my-first-game

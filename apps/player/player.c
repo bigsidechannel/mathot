@@ -431,17 +431,17 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
     s.app.camera = (MtCamera2){.zoom = s.home_zoom};
     ok = studio_runtime_start_play(&s);
     if (ok) {
-      char mod_path[1150];
-#ifdef _WIN32
-      const char *mod_name = "game_module.dll";
-#else
-      const char *mod_name = "game_module.so";
-#endif
-      if (SDL_snprintf(mod_path, sizeof mod_path, "%s/scripts/%s", project_dir,
-                       mod_name) < (int)sizeof mod_path &&
-          is_regular_file(mod_path)) {
+      StudioC23Paths paths;
+      ok = studio_c23_project_paths(project_dir, &paths);
+      if (ok && is_regular_file(paths.library)) {
         studio_sdk2d_bind_host(&s);
-        ok = studio_hot_module_load_so(&s.hot_module, mod_path, &s.sdk2d_host);
+        ok = studio_hot_module_load_so(&s.hot_module, paths.library,
+                                       &s.sdk2d_host);
+        if (!ok)
+          fprintf(stderr,
+                  "Cannot load C23 module %s. Check mathot_hot_module_api, ABI "
+                  "and initialization.\n",
+                  paths.library);
       }
     }
     if (ok && run_opts && run_opts->has_load_save)

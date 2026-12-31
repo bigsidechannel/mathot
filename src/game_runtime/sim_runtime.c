@@ -763,18 +763,20 @@ bool studio_c23_init_project_script(Studio *s) {
   }
   char hdr_src[1150] = {0};
   const char *base = SDL_GetBasePath();
-  if (base) {
-    SDL_snprintf(hdr_src, sizeof hdr_src, "%seditor-data/mathot_sdk2d.h", base);
-    if (!SDL_GetPathInfo(hdr_src, NULL))
-      SDL_snprintf(hdr_src, sizeof hdr_src, "assets/editor/mathot_sdk2d.h");
-  }
+  if (!base ||
+      SDL_snprintf(hdr_src, sizeof hdr_src, "%seditor-data/mathot_sdk2d.h",
+                   base) >= (int)sizeof hdr_src ||
+      !SDL_GetPathInfo(hdr_src, NULL))
+    SDL_strlcpy(hdr_src, "assets/editor/mathot_sdk2d.h", sizeof hdr_src);
   char script_path[1150];
   if (!studio_c23_init_script(s->project_dir, hdr_src, script_path,
                               sizeof script_path)) {
     studio_status(s, "Failed to initialize C23 game_module.c template.");
     return false;
   }
-  studio_status(s, "Initialized scripts/game_module.c (C23 SDK).");
+  char msg[1210];
+  SDL_snprintf(msg, sizeof msg, "C23 SDK ready: %s", script_path);
+  studio_status(s, msg);
   return true;
 }
 
@@ -784,31 +786,22 @@ bool studio_c23_build_and_reload_project(Studio *s) {
       studio_status(s, "Open or create a project before building C23 module.");
     return false;
   }
-  char scripts_dir[1100], script_path[1150], out_so[1150], err_buf[256];
-#ifdef _WIN32
-  const char *so_name = "game_module.dll";
-#else
-  const char *so_name = "game_module.so";
-#endif
-  if (SDL_snprintf(scripts_dir, sizeof scripts_dir, "%s/scripts",
-                   s->project_dir) >= (int)sizeof scripts_dir ||
-      SDL_snprintf(script_path, sizeof script_path, "%s/game_module.c",
-                   scripts_dir) >= (int)sizeof script_path ||
-      SDL_snprintf(out_so, sizeof out_so, "%s/%s", scripts_dir, so_name) >=
-          (int)sizeof out_so)
+  StudioC23Paths paths;
+  if (!studio_c23_project_paths(s->project_dir, &paths) ||
+      !studio_c23_init_project_script(s))
     return false;
-  if (!SDL_GetPathInfo(script_path, NULL) && !studio_c23_init_project_script(s))
-    return false;
-  if (!studio_c23_compile_so(script_path, scripts_dir, out_so, err_buf,
-                             sizeof err_buf)) {
-    studio_status(s, err_buf[0] ? err_buf : "C23 compile failed.");
-    return false;
-  }
   studio_sdk2d_bind_host(s);
-  if (!studio_hot_module_load_so(&s->hot_module, out_so, &s->sdk2d_host)) {
-    studio_status(s, "C23 module compiled but failed to hot-load.");
+  char err_buf[256];
+  if (!studio_c23_build_module(&s->hot_module, &paths, &s->sdk2d_host, err_buf,
+                               sizeof err_buf)) {
+    studio_status(
+        s, err_buf[0]
+               ? err_buf
+               : "C23 load failed. Check the entry point, ABI and state.");
     return false;
   }
+  bool unused = false;
+  (void)mt_hotreload_check(paths.script, &s->c23_src_stamp, &unused);
   char msg[128];
   SDL_snprintf(msg, sizeof msg, "C23 module loaded (gen=%u).",
                (unsigned)s->hot_module.reload_generation);

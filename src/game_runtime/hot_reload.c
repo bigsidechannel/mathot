@@ -22,96 +22,106 @@ void studio_hot_module_unload(StudioHotModule *hm) {
     (void)SDL_RemovePath(hm->active_copy_path);
     hm->active_copy_path[0] = '\0';
   }
+  hm->module_path[0] = '\0';
+  hm->last_mtime_ns = 0;
   memset(&hm->api, 0, sizeof hm->api);
   hm->loaded = false;
 }
 
 bool studio_hot_module_bind_api(StudioHotModule *hm,
                                 const StudioHotModuleApi *api, void *user_ctx) {
-  if (!hm || !api || api->abi_version != STUDIO_HOT_ABI_V1)
+  if (!hm || !api || api->abi_version != STUDIO_HOT_ABI_V1 ||
+      (api->on_init && !api->on_init(user_ctx)))
     return false;
   hm->api = *api;
   hm->loaded = true;
   hm->reload_generation++;
-  if (hm->api.on_init && !hm->api.on_init(user_ctx)) {
-    hm->loaded = false;
-    return false;
-  }
   return true;
+}
+
+/* Do not publish a callback pointer until the candidate has accepted the state.
+   The previous module must remain mapped while its callbacks are reachable. */
+static bool prepare_swap(const StudioHotModule *hm,
+                         const StudioHotModuleApi *next, void *ctx) {
+  if (!hm || !next || next->abi_version != STUDIO_HOT_ABI_V1)
+    return false;
+  if (hm->loaded && hm->api.on_save_state) {
+    unsigned char state[4096];
+    const size_t size = hm->api.on_save_state(ctx, state, sizeof state);
+    if (size > sizeof state)
+      return false;
+    if (size > 0)
+      return next->on_restore_state && next->on_restore_state(ctx, state, size);
+  }
+  return !next->on_init || next->on_init(ctx);
 }
 
 bool studio_hot_module_hot_swap(StudioHotModule *hm,
                                 const StudioHotModuleApi *next_api,
                                 void *user_ctx) {
-  if (!hm || !next_api || next_api->abi_version != STUDIO_HOT_ABI_V1)
+  if (!prepare_swap(hm, next_api, user_ctx))
     return false;
-  unsigned char state_buf[4096];
-  size_t saved = 0;
-  if (hm->loaded && hm->api.on_save_state)
-    saved = hm->api.on_save_state(user_ctx, state_buf, sizeof state_buf);
   hm->api = *next_api;
   hm->loaded = true;
   hm->reload_generation++;
-  if (saved > 0 && hm->api.on_restore_state) {
-    if (!hm->api.on_restore_state(user_ctx, state_buf, saved))
-      return false;
-  } else if (hm->api.on_init && !hm->api.on_init(user_ctx)) {
+  return true;
+}
+
+#ifdef _WIN32
+#define MODULE_EXT ".dll"
+#else
+#define MODULE_EXT ".so"
+#endif
+
+typedef struct {
+  const char *input;
+  const char *output;
+  bool publish;
+} ModuleSource;
+
+static bool load_library(StudioHotModule *hm, ModuleSource source, void *ctx) {
+  SDL_PathInfo info;
+  if (!hm || !source.input || !source.input[0] ||
+      SDL_strlen(source.output) >= sizeof hm->module_path ||
+      !SDL_GetPathInfo(source.input, &info) || info.type != SDL_PATHTYPE_FILE)
+    return false;
+  StudioHotModule candidate = {.last_mtime_ns = info.modify_time,
+                               .reload_generation = hm->reload_generation + 1U};
+  SDL_strlcpy(candidate.module_path, source.output,
+              sizeof candidate.module_path);
+  /* Studio and Player can load the same file concurrently. Never overwrite
+     another instance's in-use copy, even at the same reload generation. */
+  const int n = SDL_snprintf(candidate.active_copy_path,
+                             sizeof candidate.active_copy_path,
+                             "%s.hot.%llu.%u" MODULE_EXT, source.output,
+                             (unsigned long long)SDL_GetPerformanceCounter(),
+                             (unsigned)candidate.reload_generation);
+  if (n <= 0 || (size_t)n >= sizeof candidate.active_copy_path ||
+      SDL_GetPathInfo(candidate.active_copy_path, NULL) ||
+      !SDL_CopyFile(source.input, candidate.active_copy_path))
+    return false;
+  SDL_SharedObject *obj = SDL_LoadObject(candidate.active_copy_path);
+  candidate.dl_handle = obj;
+  MathotHotEntryFn entry =
+      obj ? (MathotHotEntryFn)SDL_LoadFunction(obj, "mathot_hot_module_api")
+          : NULL;
+  const StudioHotModuleApi *api = entry ? entry() : NULL;
+  if (!prepare_swap(hm, api, ctx) ||
+      (source.publish && !SDL_RenamePath(source.input, source.output))) {
+    studio_hot_module_unload(&candidate);
     return false;
   }
+  candidate.api = *api;
+  candidate.loaded = true;
+  studio_hot_module_unload(hm);
+  *hm = candidate;
   return true;
 }
 
 bool studio_hot_module_load_so(StudioHotModule *hm, const char *so_path,
                                void *user_ctx) {
-  if (!hm || !so_path || !so_path[0])
-    return false;
-  SDL_PathInfo info;
-  if (!SDL_GetPathInfo(so_path, &info))
-    return false;
-#ifdef _WIN32
-  const char *ext = ".dll";
-#else
-  const char *ext = ".so";
-#endif
-  /* Benzersiz gecici kopya dlopen / LoadLibrary onbellegini asar. */
-  char copy_path[560];
-  const uint32_t next_gen = hm->reload_generation + 1U;
-  if (SDL_snprintf(copy_path, sizeof copy_path, "%s.hot.%u%s", so_path,
-                   (unsigned)next_gen, ext) >= (int)sizeof copy_path)
-    return false;
-  if (!SDL_CopyFile(so_path, copy_path))
-    return false;
-  SDL_SharedObject *obj = SDL_LoadObject(copy_path);
-  if (!obj) {
-    (void)SDL_RemovePath(copy_path);
-    return false;
-  }
-  MathotHotEntryFn entry =
-      (MathotHotEntryFn)SDL_LoadFunction(obj, "mathot_hot_module_api");
-  const StudioHotModuleApi *api = entry ? entry() : NULL;
-  if (!api || api->abi_version != STUDIO_HOT_ABI_V1) {
-    SDL_UnloadObject(obj);
-    (void)SDL_RemovePath(copy_path);
-    return false;
-  }
-  unsigned char state_buf[4096];
-  size_t saved = 0;
-  if (hm->loaded && hm->api.on_save_state)
-    saved = hm->api.on_save_state(user_ctx, state_buf, sizeof state_buf);
-  if (hm->dl_handle)
-    SDL_UnloadObject((SDL_SharedObject *)hm->dl_handle);
-  if (hm->active_copy_path[0])
-    (void)SDL_RemovePath(hm->active_copy_path);
-  hm->dl_handle = obj;
-  hm->api = *api;
-  hm->last_mtime_ns = info.modify_time;
-  SDL_strlcpy(hm->module_path, so_path, sizeof hm->module_path);
-  SDL_strlcpy(hm->active_copy_path, copy_path, sizeof hm->active_copy_path);
-  hm->loaded = true;
-  hm->reload_generation = next_gen;
-  if (saved > 0 && hm->api.on_restore_state)
-    return hm->api.on_restore_state(user_ctx, state_buf, saved);
-  return hm->api.on_init ? hm->api.on_init(user_ctx) : true;
+  return load_library(hm, (ModuleSource){.input = so_path, .output = so_path},
+                      user_ctx);
 }
 
 bool studio_hot_module_needs_reload(const StudioHotModule *hm) {
@@ -184,32 +194,58 @@ static const char *kDefaultC23ModuleTemplate =
     "#endif\n"
     "const MtHotModuleApi *mathot_hot_module_api(void) { return &kApi; }\n";
 
+static bool make_path(char *dst, size_t cap, const char *dir,
+                      const char *file) {
+  const int n = SDL_snprintf(dst, cap, "%s/%s", dir, file);
+  return n > 0 && (size_t)n < cap;
+}
+
+bool studio_c23_project_paths(const char *directory, StudioC23Paths *paths) {
+  if (!directory || !directory[0] || !paths)
+    return false;
+  StudioC23Paths p = {0};
+  if (!make_path(p.output_dir, sizeof p.output_dir, directory, "scripts") ||
+      !make_path(p.library, sizeof p.library, p.output_dir,
+                 "game_module" MODULE_EXT) ||
+      !make_path(p.script, sizeof p.script, p.output_dir, "game_module.c"))
+    return false;
+  /* An existing Studio script always wins over a starter. Never create a
+     second script that silently shadows the one open in the user's IDE. */
+  if (!SDL_GetPathInfo(p.script, NULL)) {
+    char starter[sizeof p.script];
+    if (!make_path(starter, sizeof starter, directory, "src/game_module.c"))
+      return false;
+    if (SDL_GetPathInfo(starter, NULL)) {
+      SDL_strlcpy(p.script, starter, sizeof p.script);
+      p.starter = true;
+    }
+  }
+  if (!make_path(p.include_dir, sizeof p.include_dir, directory,
+                 p.starter ? "include" : "scripts"))
+    return false;
+  *paths = p;
+  return true;
+}
+
 bool studio_c23_init_script(const char *project_dir, const char *sdk_header_src,
                             char *out_script_path, size_t out_cap) {
-  if (!project_dir || !project_dir[0])
+  StudioC23Paths paths;
+  char header[1150];
+  if (!studio_c23_project_paths(project_dir, &paths) ||
+      (out_script_path && out_cap <= SDL_strlen(paths.script)) ||
+      !make_path(header, sizeof header, paths.include_dir, "mathot_sdk2d.h") ||
+      !SDL_CreateDirectory(paths.output_dir) ||
+      !SDL_CreateDirectory(paths.include_dir))
     return false;
-  char scripts_dir[1100], hdr_dst[1150], src_dst[1150];
-  if (SDL_snprintf(scripts_dir, sizeof scripts_dir, "%s/scripts",
-                   project_dir) >= (int)sizeof scripts_dir ||
-      SDL_snprintf(hdr_dst, sizeof hdr_dst, "%s/mathot_sdk2d.h", scripts_dir) >=
-          (int)sizeof hdr_dst ||
-      SDL_snprintf(src_dst, sizeof src_dst, "%s/game_module.c", scripts_dir) >=
-          (int)sizeof src_dst)
+  if (!SDL_GetPathInfo(header, NULL) && sdk_header_src && sdk_header_src[0] &&
+      !SDL_CopyFile(sdk_header_src, header))
     return false;
-  if (!SDL_CreateDirectory(scripts_dir))
+  if (!SDL_GetPathInfo(paths.script, NULL) &&
+      !SDL_SaveFile(paths.script, kDefaultC23ModuleTemplate,
+                    SDL_strlen(kDefaultC23ModuleTemplate)))
     return false;
-  if (sdk_header_src && sdk_header_src[0]) {
-    if (!SDL_GetPathInfo(sdk_header_src, NULL) ||
-        !SDL_CopyFile(sdk_header_src, hdr_dst))
-      return false;
-  }
-  if (!SDL_GetPathInfo(src_dst, NULL)) {
-    if (!SDL_SaveFile(src_dst, kDefaultC23ModuleTemplate,
-                      SDL_strlen(kDefaultC23ModuleTemplate)))
-      return false;
-  }
-  if (out_script_path && out_cap > 0)
-    SDL_strlcpy(out_script_path, src_dst, out_cap);
+  if (out_script_path)
+    SDL_strlcpy(out_script_path, paths.script, out_cap);
   return true;
 }
 
@@ -222,14 +258,19 @@ bool studio_c23_compile_so(const char *script_path, const char *include_dir,
     return false;
   static const char *const kCompilers[] = {"cc", "clang", "gcc"};
   char inc_arg[1160];
-  if (include_dir && include_dir[0])
-    SDL_snprintf(inc_arg, sizeof inc_arg, "-I%s", include_dir);
-  else
-    SDL_strlcpy(inc_arg, "-I.", sizeof inc_arg);
+  const int n_inc =
+      SDL_snprintf(inc_arg, sizeof inc_arg, "-I%s",
+                   include_dir && include_dir[0] ? include_dir : ".");
+  if (n_inc <= 0 || (size_t)n_inc >= sizeof inc_arg)
+    return false;
   for (size_t i = 0; i < SDL_arraysize(kCompilers); ++i) {
 #ifdef _WIN32
     const char *args[] = {kCompilers[i], "-std=c2x",  "-O2",
                           "-shared",     inc_arg,     script_path,
+                          "-o",          out_so_path, NULL};
+#elif defined(__APPLE__)
+    const char *args[] = {kCompilers[i], "-std=c2x",  "-O2",
+                          "-dynamiclib", inc_arg,     script_path,
                           "-o",          out_so_path, NULL};
 #else
     const char *args[] = {kCompilers[i], "-std=c2x", "-O2",       "-shared",
@@ -271,4 +312,29 @@ bool studio_c23_compile_so(const char *script_path, const char *include_dir,
   if (err_buf && err_cap > 0)
     SDL_strlcpy(err_buf, "No C compiler found (cc/clang/gcc).", err_cap);
   return false;
+}
+
+bool studio_c23_build_module(StudioHotModule *hm, const StudioC23Paths *paths,
+                             void *ctx, char *err_buf, size_t err_cap) {
+  if (err_buf && err_cap)
+    err_buf[0] = '\0';
+  if (!hm || !paths || !SDL_CreateDirectory(paths->output_dir))
+    return false;
+  char stage[1200];
+  const int n = SDL_snprintf(stage, sizeof stage,
+                             "%s.hot.build.%llu" MODULE_EXT, paths->library,
+                             (unsigned long long)SDL_GetPerformanceCounter());
+  if (n <= 0 || (size_t)n >= sizeof stage || SDL_GetPathInfo(stage, NULL))
+    return false;
+  if (!studio_c23_compile_so(paths->script, paths->include_dir, stage, err_buf,
+                             err_cap) ||
+      !load_library(hm,
+                    (ModuleSource){.input = stage,
+                                   .output = paths->library,
+                                   .publish = true},
+                    ctx)) {
+    (void)SDL_RemovePath(stage);
+    return false;
+  }
+  return true;
 }

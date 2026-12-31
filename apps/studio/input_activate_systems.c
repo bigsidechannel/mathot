@@ -1598,11 +1598,10 @@ bool editor_activate_systems(Studio *s, Hit h) {
   case SYS_HOT_WATCH:
     s->hot_watch_enabled = !s->hot_watch_enabled;
     if (s->hot_watch_enabled && s->has_project && s->project_dir[0]) {
-      char c23_src[1150];
-      if (SDL_snprintf(c23_src, sizeof c23_src, "%s/scripts/game_module.c",
-                       s->project_dir) < (int)sizeof c23_src) {
+      StudioC23Paths paths;
+      if (studio_c23_project_paths(s->project_dir, &paths)) {
         bool dummy = false;
-        (void)mt_hotreload_check(c23_src, &s->c23_src_stamp, &dummy);
+        (void)mt_hotreload_check(paths.script, &s->c23_src_stamp, &dummy);
       }
     }
     studio_status(s, s->hot_watch_enabled ? "Live hot-reload watch enabled."

@@ -160,7 +160,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 ## Dalga 11 · İki dilli öğrenme ve çalıştırılabilir örnekler
 
 - [x] D11.1 Türkçe ve İngilizce belge sitesi · Konu eşleştirme, Türkçe tam metin arama, çevrimdışı bağlantılar, menü ve kopyalama desteği. İki dilde Studio, C23 SDK ve oyun paketleme rehberleri. Colab Doxygen ve site üretimi, `tests/test_docs_site.py` 6/6, içerik özetiyle önbellek yenileme, masaüstü ve dar ekran denetimi.
-- [ ] D11.2 `GH-18.01` + `GH-18.08` · Üretilen sahnelerin görünürlüğü, C23 modüllerinin yüklenmesi ve belge örneklerinin gerçek çalışma zamanıyla sınanması.
+- [x] D11.2 `GH-18.01` + `GH-18.08` · Tek kaynaklı şablon kataloğu (`cmake/Starters.cmake`, `tools/starters/`), `src/game_module.c` / `scripts/game_module.so|dll` güvenli C23 derleme ve sıcak yükleme, 15 başlangıç şablonunun CLI/Hub bayt eşliği, `tests/starter_host.c` ABI denetimi ve EN/TR rehber örneklerinin çalıştırılabilir doğrulaması (`tests/test_docs_examples.py`, `editor.docs_player`). Colab: `FORMAT_18_OK`, `clang-tidy-18` (0 uyarı), `editor.editor_project`, `editor.studio_scale`, `editor.invalid_test_args`, `editor.asset_adv`, `editor.logic_adv`, `editor.docs_player` (`DOCS_PLAYER_OK ledge=1 pickup=10 moved=1 visual_rules=10 sdk_score=2`), `tools.docs_site`, `tools.docs_examples`, `tools.new_project`, `studio hub` ve `studio script-palette` geçti; `PLAYER_EDITOR_SYMS=0`.
 - [ ] D11.3 `GH-18.02` · Türkçe ve İngilizce tarayıcı içi Mathot Script 2.0 oyun alanı.
 
 ## BLOCKED_HUMAN

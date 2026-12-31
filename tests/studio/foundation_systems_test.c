@@ -182,11 +182,20 @@ static bool check_c23_sdk_live_compile_reload(void) {
   puts("STUDIO_C23_SDK_OK skipped=windows");
   return true;
 #else
-  const char *proj = "/tmp/mathot_c23_hot_proj";
-  const char *scripts = "/tmp/mathot_c23_hot_proj/scripts";
-  const char *so_path = "/tmp/mathot_c23_hot_proj/scripts/game_module.so";
-  (void)SDL_CreateDirectory(proj);
-  char script_path[512], err[256];
+  char proj[110], scripts[140], so_path[170], header[170], src_dir[140],
+      include_dir[140], starter[170], sdk[170], script_path[512] = {0},
+                                                err[256];
+  SDL_snprintf(proj, sizeof proj, "/tmp/mathot c23 %llu",
+               (unsigned long long)SDL_GetPerformanceCounter());
+  if (SDL_GetPathInfo(proj, NULL) || !SDL_CreateDirectory(proj))
+    return false;
+  SDL_snprintf(scripts, sizeof scripts, "%s/scripts", proj);
+  SDL_snprintf(so_path, sizeof so_path, "%s/game_module.so", scripts);
+  SDL_snprintf(header, sizeof header, "%s/mathot_sdk2d.h", scripts);
+  SDL_snprintf(src_dir, sizeof src_dir, "%s/src", proj);
+  SDL_snprintf(include_dir, sizeof include_dir, "%s/include", proj);
+  SDL_snprintf(starter, sizeof starter, "%s/game_module.c", src_dir);
+  SDL_snprintf(sdk, sizeof sdk, "%s/mathot_sdk2d.h", include_dir);
   bool ok = false;
   const char *base = SDL_GetBasePath();
   if (base) {
@@ -250,6 +259,8 @@ static bool check_c23_sdk_live_compile_reload(void) {
   Studio *s = calloc(1, sizeof *s);
   if (!s)
     return false;
+  s->has_project = true;
+  SDL_strlcpy(s->project_dir, proj, sizeof s->project_dir);
   ok = ok && studio_edit_init(s) &&
        SDL_SaveFile(script_path, v1_src, strlen(v1_src));
   if (ok) {
@@ -262,17 +273,52 @@ static bool check_c23_sdk_live_compile_reload(void) {
       if (ok && s->hot_module.api.on_step)
         s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
       ok = ok && s->app.preview_score == 2;
-      /* Ayni .so yoluna v2 derle -> dlopen cache asilmali ve g_acc=12 korunmali
-       */
-      ok = ok && SDL_SaveFile(script_path, v2_src, strlen(v2_src)) &&
-           studio_c23_compile_so(script_path, scripts, so_path, err,
-                                 sizeof err) &&
-           studio_hot_module_load_so(&s->hot_module, so_path, &s->sdk2d_host);
+      /* Switch to the starter layout. Init must not shadow its source. */
+      StudioC23Paths paths;
+      ok = ok && SDL_CreateDirectory(src_dir) &&
+           SDL_CreateDirectory(include_dir) && SDL_CopyFile(header, sdk) &&
+           SDL_SaveFile(starter, v2_src, strlen(v2_src)) &&
+           studio_c23_project_paths(proj, &paths) && !paths.starter &&
+           SDL_RemovePath(script_path) && studio_c23_init_project_script(s) &&
+           !SDL_GetPathInfo(script_path, NULL) &&
+           studio_c23_project_paths(proj, &paths) && paths.starter &&
+           SDL_strcmp(paths.script, starter) == 0 &&
+           SDL_strcmp(paths.include_dir, include_dir) == 0 &&
+           studio_c23_build_and_reload_project(s);
       if (ok && s->hot_module.api.on_step)
         s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
       /* g_acc (12) + 50 = 62, total score = 2 + 62 = 64 */
       ok = ok && s->hot_module.reload_generation == 2U &&
-           s->app.preview_score == 64;
+           s->app.preview_score == 64 &&
+           !studio_hot_module_needs_reload(&s->hot_module);
+      const char *reject_src =
+          "#include \"mathot_sdk2d.h\"\n"
+          "static bool reject(void *c, const void *b, size_t n) {\n"
+          "  (void)c; (void)b; (void)n; return false;\n"
+          "}\n"
+          "const MtHotModuleApi *mathot_hot_module_api(void) {\n"
+          "  static const MtHotModuleApi a = {.abi_version = MT_SDK2D_ABI_V1,\n"
+          "      .on_restore_state = reject}; return &a;\n"
+          "}\n";
+      size_t before_size = 0, after_size = 0;
+      void *before = SDL_LoadFile(so_path, &before_size);
+      void *handle = s->hot_module.dl_handle;
+      ok = ok && before && before_size &&
+           SDL_SaveFile(starter, reject_src, strlen(reject_src)) &&
+           !studio_c23_build_and_reload_project(s) &&
+           SDL_SaveFile(starter, "#error broken\n", 14) &&
+           !studio_c23_build_and_reload_project(s) && s->hot_module.loaded &&
+           s->hot_module.dl_handle == handle &&
+           s->hot_module.reload_generation == 2 && s->hot_module.api.on_step &&
+           !studio_hot_module_needs_reload(&s->hot_module);
+      void *after = SDL_LoadFile(so_path, &after_size);
+      ok = ok && after && before_size == after_size &&
+           memcmp(before, after, after_size) == 0;
+      SDL_free(before);
+      SDL_free(after);
+      if (ok)
+        s->hot_module.api.on_step(&s->sdk2d_host, 0.016f);
+      ok = ok && s->app.preview_score == 176;
     }
   }
   studio_hot_module_unload(&s->hot_module);
@@ -281,12 +327,16 @@ static bool check_c23_sdk_live_compile_reload(void) {
   free(s);
   (void)SDL_RemovePath(so_path);
   (void)SDL_RemovePath(script_path);
-  (void)SDL_RemovePath("/tmp/mathot_c23_hot_proj/scripts/mathot_sdk2d.h");
+  (void)SDL_RemovePath(header);
+  (void)SDL_RemovePath(starter);
+  (void)SDL_RemovePath(sdk);
+  (void)SDL_RemovePath(src_dir);
+  (void)SDL_RemovePath(include_dir);
   (void)SDL_RemovePath(scripts);
   (void)SDL_RemovePath(proj);
   if (ok)
     puts("STUDIO_C23_SDK_OK compile_v1=1 hot_reload_same_path=1 "
-         "state_preserved=64");
+         "state_preserved=64 rollback=176 src_layout=1");
   return ok;
 #endif
 }

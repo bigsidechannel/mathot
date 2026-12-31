@@ -49,10 +49,12 @@ kaldı.
 
 [Belge sitesi](https://melihbaha.github.io/mathot/tr/) aynı konu için Türkçe ve İngilizce arasında geçiş yapar. [Başlangıç](BASLANGIC.md), [Studio](STUDYO.md) ve [C23 SDK](C23_SDK_VSCODE_TR.md) rehberlerine doğrudan erişilebilir. İki dilin menüleri ve arama dizinleri ayrıdır.
 
+D11.2 (`GH-18.01`, `GH-18.08`) ile CLI ve Project Hub aynı tek kaynak şablon kataloğunu kullanır (`tools/starters/`, `cmake/Starters.cmake`), 15 şablonun ürettiği projeler bayt bayt eşleşir ve EN/TR rehberlerdeki tüm komut/kod örnekleri gerçek çalışma zamanında (`tests/test_docs_examples.py`, `editor.docs_player`) sınanır.
+
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. [Dalga 11](DALGA_KUYRUGU.md) içinde şablon, oyun modülü ve örnek denetimleri sırada.
+ayrı izleniyor. [Dalga 11](DALGA_KUYRUGU.md) içinde sırada `D11.3` (`GH-18.02`): Türkçe ve İngilizce tarayıcı içi WebAssembly Mathot Script 2.0 oyun alanı.
 [Windows sanal makinesinde](WINDOWS_RC_TEST.md) `408a808` için Studio ve Player doğrulandı.
 [Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Önceki `083c850` fiziksel Windows GPU
 [15/15 geçti](WINDOWS_RC_TEST.md). `408a808` için sanal makinede 14/15 geçti.

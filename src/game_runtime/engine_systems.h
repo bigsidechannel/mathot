@@ -1,6 +1,7 @@
 #ifndef MATHOT_STUDIO_ENGINE_SYSTEMS_H
 #define MATHOT_STUDIO_ENGINE_SYSTEMS_H
 
+#include "mathot_sdk2d.h"
 #include <mathot/editor.h>
 #include <mathot/mathot.h>
 #include <stdbool.h>
@@ -730,19 +731,13 @@ void studio_skeleton2d_solve_fk(StudioSkeleton2D *sk, MtVec2 root_pos,
  * Stage 17: C23 Hot-Reload Module Loader & SDK Bridge
  * ========================================================================= */
 
-enum { STUDIO_HOT_ABI_V1 = 1 };
+enum { STUDIO_HOT_ABI_V1 = MT_SDK2D_ABI_V1 };
+
+typedef MtHotModuleApi StudioHotModuleApi;
 
 typedef struct {
-  int abi_version;
-  bool (*on_init)(void *user_ctx);
-  void (*on_step)(void *user_ctx, float dt);
-  size_t (*on_save_state)(void *user_ctx, void *buf, size_t cap);
-  bool (*on_restore_state)(void *user_ctx, const void *buf, size_t len);
-} StudioHotModuleApi;
-
-typedef struct {
-  char module_path[512];
-  char active_copy_path[560];
+  char module_path[1150];
+  char active_copy_path[1200];
   void *dl_handle;
   StudioHotModuleApi api;
   int64_t last_mtime_ns;
@@ -762,6 +757,17 @@ bool studio_hot_module_load_so(StudioHotModule *hm, const char *so_path,
 bool studio_hot_module_needs_reload(const StudioHotModule *hm);
 
 /* C23 oyun modülü tek-tık şablon oluşturma ve canlı derleme */
+typedef struct {
+  char script[1150];
+  char include_dir[1100];
+  char output_dir[1100];
+  char library[1150];
+  bool starter;
+} StudioC23Paths;
+
+bool studio_c23_project_paths(const char *directory, StudioC23Paths *paths);
+bool studio_c23_build_module(StudioHotModule *hm, const StudioC23Paths *paths,
+                             void *ctx, char *err_buf, size_t err_cap);
 bool studio_c23_init_script(const char *project_dir, const char *sdk_header_src,
                             char *out_script_path, size_t out_cap);
 bool studio_c23_compile_so(const char *script_path, const char *include_dir,

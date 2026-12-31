@@ -1,0 +1,150 @@
+
+#include "mathot_sdk2d.h"
+#include <math.h>
+#include <string.h>
+
+/* Positions are in world units and belong to the scene. Keep just the
+   state needed to resume a jump after reloading this library. */
+typedef struct {
+  float floor_y;
+  float velocity_y;
+  uint32_t grounded;
+  uint32_t collected;
+} GameState;
+
+static GameState game;
+
+static uint64_t player(const MtSdk2D *sdk) {
+  if (!sdk || sdk->abi_version != MT_SDK2D_ABI_V1 || !sdk->node_find ||
+      !sdk->node_get_pos || !sdk->node_set_pos)
+    return 0;
+  return sdk->node_find(sdk, "Player");
+}
+
+static bool init(void *ctx) {
+  MtSdk2D *sdk = ctx;
+  const uint64_t id = player(sdk);
+  if (!id)
+    return false;
+  game = (GameState){.floor_y = sdk->node_get_pos(sdk, id).y, .grounded = 1};
+  if (sdk->log_info)
+    sdk->log_info(sdk, "Mathot starter module initialized.");
+  return true;
+}
+
+static float clamp(float value, float lo, float hi) {
+  return value < lo ? lo : (value > hi ? hi : value);
+}
+
+#if PLATFORM_GAME
+static float floor_at(const MtSdk2D *sdk, uint64_t id, MtSdkVec2 pos) {
+  static const char *const platforms[] = {"Ledge", "WestLedge", "UpperLedge",
+                                          "Ramp"};
+  float floor = game.floor_y;
+  if (!sdk->node_get_scale)
+    return floor;
+  const MtSdkVec2 size = sdk->node_get_scale(sdk, id);
+  for (size_t i = 0; i < sizeof platforms / sizeof *platforms; ++i) {
+    const uint64_t other = sdk->node_find(sdk, platforms[i]);
+    if (!other)
+      continue;
+    const MtSdkVec2 p = sdk->node_get_pos(sdk, other);
+    const MtSdkVec2 extent = sdk->node_get_scale(sdk, other);
+    const float top = p.y + extent.y * 0.33f + size.y * 0.46f;
+    if (pos.x >= p.x - extent.x * 0.5f && pos.x <= p.x + extent.x * 0.5f &&
+        pos.y >= top - 0.001f && top > floor)
+      floor = top;
+  }
+  return floor;
+}
+#endif
+
+static void collect(MtSdk2D *sdk, MtSdkVec2 pos) {
+  if (!PICKUP_NAME[0] || game.collected || !sdk->node_set_visible ||
+      !sdk->score_add)
+    return;
+  const uint64_t target = sdk->node_find(sdk, PICKUP_NAME);
+  if (!target)
+    return;
+  const MtSdkVec2 p = sdk->node_get_pos(sdk, target);
+  if (fabsf(pos.x - p.x) <= 0.82f && fabsf(pos.y - p.y) <= 0.85f &&
+      sdk->node_set_visible(sdk, target, false)) {
+    game.collected = 1;
+    sdk->score_add(sdk, 10);
+  }
+}
+
+static void step(void *ctx, float dt) {
+  MtSdk2D *sdk = ctx;
+  const uint64_t id = player(sdk);
+  if (!id || !(dt > 0.0f) || !isfinite(dt))
+    return;
+  if (MOVE_SPEED == 0.0f) {
+    if (sdk->input_pressed && sdk->input_pressed(sdk, "Interact") &&
+        sdk->score_add)
+      sdk->score_add(sdk, 1);
+    return;
+  }
+  if (!sdk->input_axis2d)
+    return;
+  const MtSdkVec2 axis =
+      sdk->input_axis2d(sdk, "MoveLeft", "MoveRight", "MoveDown", "MoveUp");
+  MtSdkVec2 pos = sdk->node_get_pos(sdk, id);
+  pos.x = clamp(pos.x + axis.x * MOVE_SPEED * dt, -6.0f, 6.0f);
+#if PLATFORM_GAME
+  if (game.grounded && sdk->input_pressed && sdk->input_pressed(sdk, "Jump")) {
+    game.velocity_y = 12.0f;
+    if (sdk->audio_cue)
+      sdk->audio_cue(sdk, "Jump", pos, false);
+  }
+  const float floor = floor_at(sdk, id, pos);
+  game.velocity_y -= 21.0f * dt;
+  pos.y += game.velocity_y * dt;
+  if (pos.y > 3.45f) {
+    pos.y = 3.45f;
+    game.velocity_y = 0.0f;
+  }
+  game.grounded = pos.y <= floor;
+  if (game.grounded) {
+    pos.y = floor;
+    game.velocity_y = 0.0f;
+  }
+#else
+  pos.y = clamp(pos.y + axis.y * MOVE_SPEED * dt, -3.35f, 3.35f);
+#endif
+  if (sdk->node_set_pos(sdk, id, pos))
+    collect(sdk, pos);
+}
+
+static size_t save(void *ctx, void *data, size_t capacity) {
+  if (!ctx || !data || capacity < sizeof game)
+    return 0;
+  memcpy(data, &game, sizeof game);
+  return sizeof game;
+}
+
+static bool restore(void *ctx, const void *data, size_t size) {
+  if (!player(ctx) || !data || size != sizeof game)
+    return false;
+  GameState saved;
+  memcpy(&saved, data, sizeof saved);
+  if (!isfinite(saved.floor_y) || !isfinite(saved.velocity_y) ||
+      saved.grounded > 1 || saved.collected > 1)
+    return false;
+  game = saved;
+  return true;
+}
+
+#ifdef _WIN32
+__declspec(dllexport)
+#endif
+const MtHotModuleApi *mathot_hot_module_api(void) {
+  static const MtHotModuleApi api = {
+      .abi_version = MT_SDK2D_ABI_V1,
+      .on_init = init,
+      .on_step = step,
+      .on_save_state = save,
+      .on_restore_state = restore,
+  };
+  return &api;
+}

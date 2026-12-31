@@ -1495,6 +1495,24 @@ static bool check_nav_anim_skeleton(void) {
   return ok;
 }
 
+static bool hot_reject_init(void *ctx) {
+  (void)ctx;
+  return false;
+}
+
+static bool hot_reject_restore(void *ctx, const void *data, size_t size) {
+  (void)ctx;
+  (void)data;
+  (void)size;
+  return false;
+}
+
+static size_t hot_oversized_save(void *ctx, void *data, size_t capacity) {
+  (void)ctx;
+  (void)data;
+  return capacity + 1;
+}
+
 static bool check_hot_reload(void) {
   StudioHotModule hm;
   studio_hot_module_init(&hm);
@@ -1511,7 +1529,24 @@ static bool check_hot_reload(void) {
                                  .on_restore_state = hot_v2_restore};
   const StudioHotModuleApi bad_abi = {.abi_version = 999};
 
-  bool ok = studio_hot_module_bind_api(&hm, &v1, &st) && st.score == 10;
+  StudioHotModuleApi rejected = {.abi_version = STUDIO_HOT_ABI_V1,
+                                 .on_init = hot_reject_init,
+                                 .on_restore_state = hot_reject_restore};
+  bool ok = !studio_hot_module_bind_api(&hm, &rejected, &st) && !hm.loaded &&
+            hm.reload_generation == 0U &&
+            studio_hot_module_bind_api(&hm, &v1, &st) && st.score == 10;
+  if (!ok)
+    return false;
+  hm.api.on_save_state = hot_oversized_save;
+  ok = !studio_hot_module_hot_swap(&hm, &v2, &st);
+  hm.api.on_save_state = hot_save;
+  ok = ok && !studio_hot_module_hot_swap(&hm, &rejected, &st);
+  rejected.on_restore_state = NULL;
+  ok = ok && !studio_hot_module_hot_swap(&hm, &rejected, &st) &&
+       !studio_hot_module_bind_api(&hm, &rejected, &st) &&
+       hm.reload_generation == 1U && hm.loaded && hm.api.on_step == hot_v1_step;
+  if (!ok)
+    return false;
   hm.api.on_step(&st, 0.016f); /* score -> 11 */
   ok = ok && st.score == 11 &&
        !studio_hot_module_hot_swap(&hm, &bad_abi, &st) &&
@@ -1521,7 +1556,8 @@ static bool check_hot_reload(void) {
   ok = ok && st.score == 16;
   studio_hot_module_unload(&hm);
   if (ok)
-    puts("STUDIO_HOT_RELOAD_OK gen=2 state_preserved=1 bad_abi_rejected=1");
+    puts("STUDIO_HOT_RELOAD_OK gen=2 state_preserved=1 bad_abi_rejected=1 "
+         "rollback=1 overflow_rejected=1");
   return ok;
 }
 
