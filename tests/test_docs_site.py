@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from html.parser import HTMLParser
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -84,7 +85,7 @@ class SiteTests(unittest.TestCase):
         for name in ("baslangic", "ilk-2d-oyun"):
             legacy = self.docs[self.out / f"{name}.html"]
             self.assertEqual(legacy.get("html")[0]["lang"], "tr")
-            self.assertEqual(legacy.get("script")[0]["src"], "tr/search-index.js")
+            self.assertEqual(urlsplit(legacy.get("script")[0]["src"]).path, "tr/search-index.js")
         for lang in site.LANGUAGES:
             folder = (self.out / site.route(lang)).parent
             raw = (folder / "search-index.js").read_text(encoding="utf-8")
@@ -95,6 +96,16 @@ class SiteTests(unittest.TestCase):
                 self.assertIn("Kopya", (self.out / "tr/baslangic.html").read_text(encoding="utf-8"))
                 self.assertIn("GH-20.08", next(x["text"] for x in index if x["url"] == "gelecek.html"))
                 self.assertNotIn("No matching pages", raw)
+
+    def test_cached_resources_follow_their_content(self):
+        for path, doc in self.docs.items():
+            sources = [a["src"] for a in doc.get("script") if "src" in a]
+            sources += [a["href"] for a in doc.get("link") if a.get("rel") == "stylesheet"]
+            self.assertGreaterEqual(len(sources), 3)
+            for source in sources:
+                parts = urlsplit(source)
+                digest = hashlib.sha256((path.parent / parts.path).read_bytes()).hexdigest()[:12]
+                self.assertEqual(parts.query, "v=" + digest, (path, source))
 
     def test_source_relative_links_and_escaping(self):
         raw = "# Başlık\n\nİlk satır\nve devamı\n\n[link](../apps/studio/README.md#import-an-ldtk-or-tiled-map)"
@@ -121,6 +132,8 @@ class SiteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             site.build_site(out, self.base / "missing")
         self.assertEqual(first, (out / "tr/index.html").read_bytes())
+        with self.assertRaises(ValueError):
+            site.build_site(self.base / "generated/subdir", self.base / "generated")
         other = self.base / "unrelated"
         other.mkdir()
         (other / "keep").write_text("untouched", encoding="utf-8")

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 from pathlib import Path
@@ -196,7 +197,7 @@ def _home(lang: str, version: str) -> str:
 
 
 def _page_shell(lang: str, key: str, current: str, content: str, version: str,
-                has_api: bool, toc: list, extra_scripts: str = "") -> str:
+                has_api: bool, toc: list, resources: dict[str, str], extra_scripts: str = "") -> str:
     pages, t = PAGES[lang], TEXT[lang]
     other = "tr" if lang == "en" else "en"
     home = key == "home"
@@ -205,6 +206,9 @@ def _page_shell(lang: str, key: str, current: str, content: str, version: str,
 
     def url(path: str) -> str:
         return relative(current, path)
+
+    def asset(path: str) -> str:
+        return url(path) + "?v=" + resources[path]
 
     def link(topic: str) -> str:
         label = t["home"] if topic == "home" else pages[topic].title
@@ -250,7 +254,7 @@ def _page_shell(lang: str, key: str, current: str, content: str, version: str,
 <meta name="description" content="{ESC(desc)}">
 <title>{ESC(title)} · Mathot {ESC(version)}</title>
 {variants}
-<link rel="stylesheet" href="{url('style.css')}">
+<link rel="stylesheet" href="{asset('style.css')}">
 </head>
 <body id="top" data-copy="{t['copy']}" data-copied="{t['copied']}" data-fallback="{t['fallback']}">
 <a class="skip" href="#content">{t['skip']}</a>
@@ -280,8 +284,8 @@ def _page_shell(lang: str, key: str, current: str, content: str, version: str,
   {content}
   {bottom}</main>
 </div>
-<script defer src="{url(('tr/' if lang == 'tr' else '') + 'search-index.js')}"></script>
-<script defer src="{url('search.js')}"></script>{extra_scripts}
+<script defer src="{asset(('tr/' if lang == 'tr' else '') + 'search-index.js')}"></script>
+<script defer src="{asset('search.js')}"></script>{extra_scripts}
 </body>
 </html>
 """
@@ -305,8 +309,13 @@ def _generate(out: Path, api_dir: Path | None) -> None:
             raise ValueError(f"Missing Doxygen index: {api_dir}")
         shutil.copytree(api_dir, out / "api")
     (out / ".nojekyll").touch()
+    # The old English search and the bilingual search use different formats.
+    # Version the static resources independently of the engine release number.
+    resources = {name: hashlib.sha256((out / name).read_bytes()).hexdigest()[:12]
+                 for name in ("style.css", "search.js")}
     for lang in LANGUAGES:
         index = []
+        articles = []
         folder = out / posixpath.dirname(route(lang))
         for key, p in PAGES[lang].items():
             raw = (ROOT / p.source).read_text(encoding="utf-8")
@@ -317,20 +326,23 @@ def _generate(out: Path, api_dir: Path | None) -> None:
                 # Keep pre-localization bookmarks useful even without JavaScript.
                 filenames.append(p.slug + ".html")
             for filename in filenames:
-                path = out / filename
-                if path.exists():
-                    raise ValueError(f"Duplicate page: {filename}")
                 toc: list[tuple[str, str]] = []
                 body = render_markdown(raw, p.source, filename, toc)
-                page = _page_shell(lang, key, filename, body, version, api_dir is not None, toc)
-                path.write_text(page, encoding="utf-8")
+                articles.append((key, filename, body, toc))
             plain = html.unescape(re.sub(r"<[^>]+>", " ", body))
             index.append({"title": p.title, "url": p.slug + ".html", "summary": p.summary,
                           "text": " ".join(plain.split())})
         (folder / "search-index.js").write_text(
             "window.MATHOT_SEARCH_INDEX = " + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
-        page = _page_shell(lang, "home", route(lang), _home(lang, version), version, api_dir is not None, [])
-        (folder / "index.html").write_text(page, encoding="utf-8")
+        idx = folder / "search-index.js"
+        resources[idx.relative_to(out).as_posix()] = hashlib.sha256(idx.read_bytes()).hexdigest()[:12]
+        articles.append(("home", route(lang), _home(lang, version), []))
+        for key, filename, body, toc in articles:
+            path = out / filename
+            if path.exists():
+                raise ValueError(f"Duplicate page: {filename}")
+            page = _page_shell(lang, key, filename, body, version, api_dir is not None, toc, resources)
+            path.write_text(page, encoding="utf-8")
 
 
 def build_site(out_dir: Path, api_dir: Path | None = None) -> Path:
@@ -341,7 +353,7 @@ def build_site(out_dir: Path, api_dir: Path | None = None) -> Path:
     if out.exists() and (not out.is_dir() or (any(out.iterdir()) and
             not all((out / f).is_file() for f in (".nojekyll", "search-index.js", "index.html")))):
         raise ValueError(f"Use an empty directory or an existing Mathot site: {out}")
-    if api_dir and api_dir.resolve().is_relative_to(out):
+    if api_dir and (api_dir.resolve().is_relative_to(out) or out.is_relative_to(api_dir.resolve())):
         raise ValueError("The API directory must be outside the site output.")
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".mathot-site-") as tmp:

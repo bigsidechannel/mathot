@@ -159,7 +159,7 @@ gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 ## Dalga 11 · İki dilli öğrenme ve çalıştırılabilir örnekler
 
-- [x] D11.1 Türkçe ve İngilizce belge sitesi · Konu eşleştirme, Türkçe tam metin arama, çevrimdışı bağlantılar, menü ve kopyalama desteği. İki dilde Studio, C23 SDK ve oyun paketleme rehberleri. Colab Doxygen ve site üretimi, `tests/test_docs_site.py` 5/5, masaüstü ve dar ekran denetimi.
+- [x] D11.1 Türkçe ve İngilizce belge sitesi · Konu eşleştirme, Türkçe tam metin arama, çevrimdışı bağlantılar, menü ve kopyalama desteği. İki dilde Studio, C23 SDK ve oyun paketleme rehberleri. Colab Doxygen ve site üretimi, `tests/test_docs_site.py` 6/6, içerik özetiyle önbellek yenileme, masaüstü ve dar ekran denetimi.
 - [ ] D11.2 `GH-18.01` + `GH-18.08` · Üretilen sahnelerin görünürlüğü, C23 modüllerinin yüklenmesi ve belge örneklerinin gerçek çalışma zamanıyla sınanması.
 - [ ] D11.3 `GH-18.02` · Türkçe ve İngilizce tarayıcı içi Mathot Script 2.0 oyun alanı.
 

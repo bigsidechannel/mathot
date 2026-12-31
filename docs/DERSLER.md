@@ -31,3 +31,6 @@
    Çevirileri sabit konu anahtarıyla eşleştir. Dil geçişini her iki yönde ve eski
    doğrudan bağlantıları çevrimdışı denetle. `tests/test_docs_site.py` bu
    sözleşmeyi ve sayfa içi hedefleri kapsar.
+   İlk dağıtımda önceki sürümün `search.js` dosyası yeni dizini okuyamadı.
+   Betikleri, dizinleri ve stil dosyalarını motor sürümünden bağımsız olarak
+   içerik özetiyle çağır. Önceki siteyi açmış bir tarayıcıda da arama yap.
