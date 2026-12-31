@@ -16,3 +16,13 @@
    yalnızca 2D oyun üretimini hedefler.
 5. **Colab doğrulaması:** Derleme ve testler yalnızca Google Colab ve GitHub
    Actions üzerinde doğrulanır; yerelde uygulama açılmaz.
+6. **Biçim denetimi** · D10.2 ve D10.3 başlıklarında uzun Doxygen
+   yorumları ile çok satırlı bayrak maskeleri Clang 18 ve 23'te farklı
+   hizalandı. Değişen dosyaların denetimi eski bir başlıktaki hatayı
+   atlayabilir. Göndermeden önce Colab'da CI ile aynı sürümü ve aşağıdaki
+   kapsamı kullan. Yeni dosyaların da listede olduğundan emin ol.
+
+   ```bash
+   git ls-files -z --cached --others --exclude-standard -- '*.c' '*.h' |
+     xargs -0 -r clang-format-18 --dry-run --Werror
+   ```

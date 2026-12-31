@@ -121,15 +121,15 @@ typedef struct {
   size_t count;                                /**< Etkin kayıt sayısı. */
 } MtHubRecentList;
 
-/** @brief Yerleşik başlangıç türü şablonu üstverisi. */
+/** @brief Metadata for a built-in project template. */
 typedef struct {
-  const char *id;       /**< Kararlı şablon kimliği (örn. "metroidvania"). */
-  const char *title;    /**< İngilizce kullanıcı arayüzü başlığı. */
-  const char *category; /**< Kategori (Core, Action, Strategy, vb.). */
-  const char *summary;  /**< Kısa İngilizce açıklama. */
-  uint32_t features;    /**< MT_TPL_FEAT_* yetenek bayrakları. */
-  uint32_t accent_rgb;  /**< Obsidian Dark kart vurgu rengi. */
-  size_t node_count;    /**< Ana sahnedeki başlangıç düğüm sayısı. */
+  const char *id;       /**< Stable template ID (e.g. "metroidvania"). */
+  const char *title;    /**< English title shown in Studio. */
+  const char *category; /**< Category (Core, Action, Strategy, etc.). */
+  const char *summary;  /**< Short English description. */
+  uint32_t features;    /**< MT_TPL_FEAT_* capability flags. */
+  uint32_t accent_rgb;  /**< Obsidian Dark card accent color. */
+  size_t node_count;    /**< Initial node count in the main scene. */
 } MtHubTemplateInfo;
 
 /** @brief Tür şablonundan yeni proje oluşturma girdisi. */

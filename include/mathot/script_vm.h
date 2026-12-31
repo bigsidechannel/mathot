@@ -163,8 +163,9 @@ enum : uint32_t {
   MT_VM2_CAP_FILESYSTEM = 1U << 4U,  /**< Host filesystem access (denied). */
   MT_VM2_CAP_NETWORK = 1U << 5U,     /**< Host network access (denied). */
   MT_VM2_CAP_PROCESS = 1U << 6U,     /**< Process/OS spawn access (denied). */
-  MT_VM2_CAP_SAFE_GAMEPLAY = MT_VM2_CAP_WORLD_READ | MT_VM2_CAP_WORLD_WRITE |
-      MT_VM2_CAP_AUDIO | MT_VM2_CAP_UI /**< Default safe gameplay mask. */
+  /** Default safe gameplay mask. */
+  MT_VM2_CAP_SAFE_GAMEPLAY = (MT_VM2_CAP_WORLD_READ | MT_VM2_CAP_WORLD_WRITE |
+                              MT_VM2_CAP_AUDIO | MT_VM2_CAP_UI)
 };
 
 /** @brief Static type tags used by Mathot Script 2.0 and host signatures. */
