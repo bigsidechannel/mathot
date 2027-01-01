@@ -796,25 +796,25 @@
           "name": "mt_result_name",
           "returns": "const char",
           "params": "MtResult result",
-          "brief": "İşlem sonuçları ve eşzamanlı günlük bildirimi."
+          "brief": "Operation results and synchronous log reporting."
         },
         {
           "name": "mt_logger_default",
           "returns": "MtLogger",
           "params": "void",
-          "brief": "Varsayılan stderr alıcısı ve derleme profiline uygun eşik döndürür."
+          "brief": "Returns the default stderr sink with a threshold that matches the build profile."
         },
         {
           "name": "mt_log_emit",
           "returns": "MtResult",
           "params": "const MtLogger *logger, MtLogEvent event",
-          "brief": "Eşiği geçen bir olayı alıcıya iletir, sonucu değiştirmeden döndürür."
+          "brief": "Forwards an event above the threshold to the sink and returns its result unchanged."
         },
         {
           "name": "mt_report_failure",
           "returns": "MtResult",
           "params": "const MtLogger *logger, MtResult result, const char *module, const char *operation, const char *message, const char *file, int line",
-          "brief": "Bir hata sonucunu kaynağında bildirir. Başarı sessizce geçer."
+          "brief": "Reports a failure result at its source. Success passes silently."
         }
       ]
     },

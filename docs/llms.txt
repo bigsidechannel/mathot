@@ -179,10 +179,10 @@ Types: MtJobQueue
 
 ### mathot/log.h
 Types: MtLogEvent, MtLogLevel, MtLogger, MtResult
-- `const char mt_result_name(MtResult result)` - İşlem sonuçları ve eşzamanlı günlük bildirimi.
-- `MtLogger mt_logger_default(void)` - Varsayılan stderr alıcısı ve derleme profiline uygun eşik döndürür.
-- `MtResult mt_log_emit(const MtLogger *logger, MtLogEvent event)` - Eşiği geçen bir olayı alıcıya iletir, sonucu değiştirmeden döndürür.
-- `MtResult mt_report_failure(const MtLogger *logger, MtResult result, const char *module, const char *operation, const char *message, const char *file, int line)` - Bir hata sonucunu kaynağında bildirir. Başarı sessizce geçer.
+- `const char mt_result_name(MtResult result)` - Operation results and synchronous log reporting.
+- `MtLogger mt_logger_default(void)` - Returns the default stderr sink with a threshold that matches the build profile.
+- `MtResult mt_log_emit(const MtLogger *logger, MtLogEvent event)` - Forwards an event above the threshold to the sink and returns its result unchanged.
+- `MtResult mt_report_failure(const MtLogger *logger, MtResult result, const char *module, const char *operation, const char *message, const char *file, int line)` - Reports a failure result at its source. Success passes silently.
 
 ### mathot/math2.h
 Types: MtCamera2, MtRect, MtTransform2, MtVec2
