@@ -50,11 +50,11 @@ typedef struct {
 
 /** @brief Tagged, canonicalized variable value (zero heap allocation). */
 typedef struct {
-  MtVarType type;                    /**< Active value type tag. */
-  bool as_bool;                      /**< Payload for MT_VAR_BOOL. */
   int64_t as_int64;                  /**< Payload for MT_VAR_INT64. */
+  MtVarType type;                    /**< Active value type tag. */
   float as_float;                    /**< Payload for MT_VAR_FLOAT. */
   char as_string[MT_VAR_STRING_MAX]; /**< Payload for MT_VAR_STRING. */
+  bool as_bool;                      /**< Payload for MT_VAR_BOOL. */
 } MtVarValue;
 
 /** @brief Pair of values compared by mt_var_value_equal. */
@@ -65,25 +65,25 @@ typedef struct {
 
 /** @brief Declaration passed to mt_var_define. */
 typedef struct {
-  MtVarScope scope;         /**< Variable scope. */
   uint64_t owner_node_id;   /**< 0 for PROJECT/SCENE, non-zero for NODE. */
   const char *name;         /**< Validated identifier unique in scope key. */
-  MtVarType type;           /**< Fixed value type (must match initial_value). */
   MtVarValue initial_value; /**< Declared initial value. */
+  MtVarScope scope;         /**< Variable scope. */
+  MtVarType type;           /**< Fixed value type (must match initial_value). */
   bool persistent;          /**< Whether the variable persists across saves. */
 } MtVarSpec;
 
 /** @brief One variable record owned inside MtVarStore. */
 typedef struct {
   uint64_t id;                /**< Stable monotonic identifier (>= 1). */
-  MtVarScope scope;           /**< Variable scope. */
   uint64_t owner_node_id;     /**< 0 for PROJECT/SCENE, non-zero for NODE. */
-  char name[MT_VAR_NAME_MAX]; /**< NUL-terminated validated identifier. */
-  MtVarType type;             /**< Fixed value type. */
+  uint64_t change_counter;    /**< Increments only on actual value change. */
   MtVarValue initial_value;   /**< Declared initial value. */
   MtVarValue current_value;   /**< Live runtime value. */
+  MtVarScope scope;           /**< Variable scope. */
+  MtVarType type;             /**< Fixed value type. */
+  char name[MT_VAR_NAME_MAX]; /**< NUL-terminated validated identifier. */
   bool persistent;            /**< Persistence flag. */
-  uint64_t change_counter;    /**< Increments only on actual value change. */
 } MtVarEntry;
 
 /** @brief Fixed-capacity, allocation-free variable store. */

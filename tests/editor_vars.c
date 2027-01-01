@@ -435,20 +435,48 @@ static void test_reset_scope_and_reset_one(void) {
   uint64_t n1_temp = 0U;
   uint64_t n2_temp = 0U;
 
-  const MtVarSpec specs[7] = {{MT_VAR_SCOPE_PROJECT, 0U, "p_keep", MT_VAR_INT64,
-                               mt_var_value_int64(1), true},
-                              {MT_VAR_SCOPE_PROJECT, 0U, "p_temp", MT_VAR_INT64,
-                               mt_var_value_int64(2), false},
-                              {MT_VAR_SCOPE_SCENE, 0U, "sc_keep", MT_VAR_FLOAT,
-                               mt_var_value_float(3.0f), true},
-                              {MT_VAR_SCOPE_SCENE, 0U, "sc_temp", MT_VAR_BOOL,
-                               mt_var_value_bool(false), false},
-                              {MT_VAR_SCOPE_NODE, 1U, "n1_keep", MT_VAR_STRING,
-                               make_string_or_die("idle"), true},
-                              {MT_VAR_SCOPE_NODE, 1U, "n1_temp", MT_VAR_INT64,
-                               mt_var_value_int64(10), false},
-                              {MT_VAR_SCOPE_NODE, 2U, "n2_temp", MT_VAR_INT64,
-                               mt_var_value_int64(20), false}};
+  const MtVarSpec specs[7] = {{.scope = MT_VAR_SCOPE_PROJECT,
+                               .owner_node_id = 0U,
+                               .name = "p_keep",
+                               .type = MT_VAR_INT64,
+                               .initial_value = mt_var_value_int64(1),
+                               .persistent = true},
+                              {.scope = MT_VAR_SCOPE_PROJECT,
+                               .owner_node_id = 0U,
+                               .name = "p_temp",
+                               .type = MT_VAR_INT64,
+                               .initial_value = mt_var_value_int64(2),
+                               .persistent = false},
+                              {.scope = MT_VAR_SCOPE_SCENE,
+                               .owner_node_id = 0U,
+                               .name = "sc_keep",
+                               .type = MT_VAR_FLOAT,
+                               .initial_value = mt_var_value_float(3.0f),
+                               .persistent = true},
+                              {.scope = MT_VAR_SCOPE_SCENE,
+                               .owner_node_id = 0U,
+                               .name = "sc_temp",
+                               .type = MT_VAR_BOOL,
+                               .initial_value = mt_var_value_bool(false),
+                               .persistent = false},
+                              {.scope = MT_VAR_SCOPE_NODE,
+                               .owner_node_id = 1U,
+                               .name = "n1_keep",
+                               .type = MT_VAR_STRING,
+                               .initial_value = make_string_or_die("idle"),
+                               .persistent = true},
+                              {.scope = MT_VAR_SCOPE_NODE,
+                               .owner_node_id = 1U,
+                               .name = "n1_temp",
+                               .type = MT_VAR_INT64,
+                               .initial_value = mt_var_value_int64(10),
+                               .persistent = false},
+                              {.scope = MT_VAR_SCOPE_NODE,
+                               .owner_node_id = 2U,
+                               .name = "n2_temp",
+                               .type = MT_VAR_INT64,
+                               .initial_value = mt_var_value_int64(20),
+                               .persistent = false}};
   uint64_t *id_ptrs[7] = {&p_keep,  &p_temp,  &sc_keep, &sc_temp,
                           &n1_keep, &n1_temp, &n2_temp};
   for (size_t i = 0U; i < 7U; ++i)
@@ -524,17 +552,36 @@ static void test_atomic_error_invariance(void) {
   uint64_t id_str = 0U;
   uint64_t id_node = 0U;
 
-  const MtVarSpec s_b = {MT_VAR_SCOPE_PROJECT,    0U,  "flag", MT_VAR_BOOL,
-                         mt_var_value_bool(true), true};
-  const MtVarSpec s_i = {MT_VAR_SCOPE_PROJECT,  0U,  "coins", MT_VAR_INT64,
-                         mt_var_value_int64(7), true};
-  const MtVarSpec s_f = {MT_VAR_SCOPE_SCENE,       0U,   "speed", MT_VAR_FLOAT,
-                         mt_var_value_float(4.5f), false};
-  const MtVarSpec s_s = {
-      MT_VAR_SCOPE_SCENE,          0U,   "label", MT_VAR_STRING,
-      make_string_or_die("ready"), false};
-  const MtVarSpec s_n = {MT_VAR_SCOPE_NODE,      77U,  "hp", MT_VAR_INT64,
-                         mt_var_value_int64(50), false};
+  const MtVarSpec s_b = {.scope = MT_VAR_SCOPE_PROJECT,
+                         .owner_node_id = 0U,
+                         .name = "flag",
+                         .type = MT_VAR_BOOL,
+                         .initial_value = mt_var_value_bool(true),
+                         .persistent = true};
+  const MtVarSpec s_i = {.scope = MT_VAR_SCOPE_PROJECT,
+                         .owner_node_id = 0U,
+                         .name = "coins",
+                         .type = MT_VAR_INT64,
+                         .initial_value = mt_var_value_int64(7),
+                         .persistent = true};
+  const MtVarSpec s_f = {.scope = MT_VAR_SCOPE_SCENE,
+                         .owner_node_id = 0U,
+                         .name = "speed",
+                         .type = MT_VAR_FLOAT,
+                         .initial_value = mt_var_value_float(4.5f),
+                         .persistent = false};
+  const MtVarSpec s_s = {.scope = MT_VAR_SCOPE_SCENE,
+                         .owner_node_id = 0U,
+                         .name = "label",
+                         .type = MT_VAR_STRING,
+                         .initial_value = make_string_or_die("ready"),
+                         .persistent = false};
+  const MtVarSpec s_n = {.scope = MT_VAR_SCOPE_NODE,
+                         .owner_node_id = 77U,
+                         .name = "hp",
+                         .type = MT_VAR_INT64,
+                         .initial_value = mt_var_value_int64(50),
+                         .persistent = false};
 
   CHECK(mt_var_define(&store, &s_b, &id_bool) == MT_SUCCESS);
   CHECK(mt_var_define(&store, &s_i, &id_i64) == MT_SUCCESS);
@@ -728,10 +775,18 @@ static void test_deterministic_fnv_digest(void) {
   mt_var_store_init(&s1);
   mt_var_store_init(&s2);
 
-  const MtVarSpec a = {MT_VAR_SCOPE_PROJECT,  0U,  "score", MT_VAR_INT64,
-                       mt_var_value_int64(0), true};
-  const MtVarSpec b = {MT_VAR_SCOPE_NODE,         5U,   "speed", MT_VAR_FLOAT,
-                       mt_var_value_float(2.25f), false};
+  const MtVarSpec a = {.scope = MT_VAR_SCOPE_PROJECT,
+                       .owner_node_id = 0U,
+                       .name = "score",
+                       .type = MT_VAR_INT64,
+                       .initial_value = mt_var_value_int64(0),
+                       .persistent = true};
+  const MtVarSpec b = {.scope = MT_VAR_SCOPE_NODE,
+                       .owner_node_id = 5U,
+                       .name = "speed",
+                       .type = MT_VAR_FLOAT,
+                       .initial_value = mt_var_value_float(2.25f),
+                       .persistent = false};
   uint64_t a1 = 0U;
   uint64_t a2 = 0U;
   uint64_t b1 = 0U;
