@@ -1765,6 +1765,16 @@ static bool d156_file_starts_with(D156PrefixCheck chk) {
   return got == need && memcmp(buf, chk.prefix, need) == 0;
 }
 
+static MtEditorNode *d156_find_node(MtEditorScene *sc, uint64_t id) {
+  if (!sc || id == 0U)
+    return NULL;
+  for (size_t i = 0U; i < sc->count; ++i) {
+    if (sc->nodes[i].id == id)
+      return &sc->nodes[i];
+  }
+  return NULL;
+}
+
 static bool d156_run_sample_script(Studio *s, D156RunResult *out) {
   if (!s || !out || !studio_runtime_start_play(s))
     return false;
@@ -1774,10 +1784,8 @@ static bool d156_run_sample_script(Studio *s, D156RunResult *out) {
     if (!studio_project_step(s, STUDIO_TICK_NS, 1, 0))
       return false;
   }
-  const MtEditorNode *pl_mid =
-      studio_sim_find_node_by_id(&s->app.preview.runtime, 7U);
-  const MtEditorNode *gl_mid =
-      studio_sim_find_node_by_id(&s->app.preview.runtime, 6U);
+  const MtEditorNode *pl_mid = d156_find_node(&s->app.preview.runtime, 7U);
+  const MtEditorNode *gl_mid = d156_find_node(&s->app.preview.runtime, 6U);
   if (!pl_mid || !gl_mid)
     return false;
   out->mid_goal_y = gl_mid->transform.translation.y;
@@ -1788,10 +1796,8 @@ static bool d156_run_sample_script(Studio *s, D156RunResult *out) {
     if (!studio_project_step(s, STUDIO_TICK_NS, dx, dy))
       return false;
   }
-  const MtEditorNode *pl_end =
-      studio_sim_find_node_by_id(&s->app.preview.runtime, 7U);
-  const MtEditorNode *gl_end =
-      studio_sim_find_node_by_id(&s->app.preview.runtime, 6U);
+  const MtEditorNode *pl_end = d156_find_node(&s->app.preview.runtime, 7U);
+  const MtEditorNode *gl_end = d156_find_node(&s->app.preview.runtime, 6U);
   if (!pl_end || !gl_end || s->game_ui.count < 1)
     return false;
   out->hash =
@@ -1869,10 +1875,8 @@ static bool check_sample_data_driven_d156(void) {
     for (int k = 0; ok && k < 60; ++k)
       ok = studio_project_step(s, STUDIO_TICK_NS, 1, 1);
     if (ok) {
-      const MtEditorNode *rp =
-          studio_sim_find_node_by_id(&s->app.preview.runtime, 1U);
-      const MtEditorNode *rg =
-          studio_sim_find_node_by_id(&s->app.preview.runtime, 2U);
+      const MtEditorNode *rp = d156_find_node(&s->app.preview.runtime, 1U);
+      const MtEditorNode *rg = d156_find_node(&s->app.preview.runtime, 2U);
       ok = rp != NULL && rg != NULL &&
            fabsf(rp->transform.translation.x - (-1.0f)) < 1e-6f &&
            fabsf(rp->transform.translation.y - 0.25f) < 1e-6f &&
@@ -1912,8 +1916,8 @@ static bool check_sample_data_driven_d156(void) {
   static const char *const kSideSuffixes[] = {
       "", ".tiles", ".rules", ".anim", ".fx", ".timeline", ".ui"};
   if (ok) {
-    MtEditorNode *goal_n = studio_sim_find_node_by_id(&s->app.scene, 6U);
-    MtEditorNode *player_n = studio_sim_find_node_by_id(&s->app.scene, 7U);
+    MtEditorNode *goal_n = d156_find_node(&s->app.scene, 6U);
+    MtEditorNode *player_n = d156_find_node(&s->app.scene, 7U);
     ok = goal_n != NULL && player_n != NULL;
     if (ok) {
       SDL_strlcpy(goal_n->asset, "sprites/orb_renamed.png",

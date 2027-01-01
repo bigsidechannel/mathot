@@ -103,7 +103,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
       return false;
     s->studio_rule_count = 0;
     s->edit->rule_hist_count = 0;
-    workspace_mark_clean(s);
+    s->edit->saved_hash = studio_edit_hash(s);
     studio_import(s, wav_path);
     studio_import(s, "tone2.wav");
     return studio_find(s, "assets/tone.wav") != NULL &&
