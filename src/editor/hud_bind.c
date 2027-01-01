@@ -582,12 +582,23 @@ static void hud_append_str(char *dst, size_t cap, size_t *pos, const char *src,
   }
 }
 
-static void hud_render_template(const char *fmt, const char *val_str,
-                                const MtHudEvalHooks *hooks, char *out,
-                                size_t cap) {
+typedef struct {
+  const char *fmt;
+  const char *val_str;
+} HudTemplateIn;
+
+typedef struct {
+  MtVarType expected;
+  MtVarType actual;
+} HudTypePair;
+
+static void hud_render_template(HudTemplateIn in, const MtHudEvalHooks *hooks,
+                                char *out, size_t cap) {
   hud_zero_bytes(out, cap);
   if (!out || cap == 0U)
     return;
+  const char *fmt = in.fmt;
+  const char *val_str = in.val_str ? in.val_str : "";
   if (!fmt || fmt[0] == '\0') {
     hud_copy_cstr(out, cap, val_str);
     return;
@@ -692,8 +703,7 @@ static bool hud_eval_compare_value(const MtHudBinding *b,
 }
 
 static void hud_fill_diag(MtHudDiag *out_diag, const MtHudBinding *binding,
-                          MtHudDiagKind dkind, MtVarType exp_type,
-                          MtVarType act_type) {
+                          MtHudDiagKind dkind, HudTypePair types) {
   if (!out_diag)
     return;
   hud_zero_bytes(out_diag, sizeof(*out_diag));
@@ -701,8 +711,8 @@ static void hud_fill_diag(MtHudDiag *out_diag, const MtHudBinding *binding,
   out_diag->var_id = binding ? binding->var_id : 0U;
   out_diag->kind = binding ? binding->kind : MT_HUD_BIND_TEXT;
   out_diag->diag_kind = dkind;
-  out_diag->expected_type = exp_type;
-  out_diag->actual_type = act_type;
+  out_diag->expected_type = types.expected;
+  out_diag->actual_type = types.actual;
   switch (dkind) {
   case MT_HUD_DIAG_MISSING_VAR:
     if (binding && binding->var_id != 0U) {
@@ -722,7 +732,8 @@ static void hud_fill_diag(MtHudDiag *out_diag, const MtHudBinding *binding,
                    "Widget #%u: %s binding expected %s, got %s",
                    binding ? binding->widget_id : 0U,
                    binding ? mt_hud_bind_kind_name(binding->kind) : "?",
-                   hud_var_type_name(exp_type), hud_var_type_name(act_type));
+                   hud_var_type_name(types.expected),
+                   hud_var_type_name(types.actual));
     break;
   case MT_HUD_DIAG_INVALID_RANGE:
     (void)snprintf(out_diag->detail, sizeof(out_diag->detail),
@@ -754,8 +765,8 @@ MtResult mt_hud_eval_binding(const MtHudBinding *binding,
   if (out_diag)
     hud_zero_bytes(out_diag, sizeof(*out_diag));
   if (!binding) {
-    hud_fill_diag(out_diag, nullptr, MT_HUD_DIAG_INVALID_BINDING, MT_VAR_BOOL,
-                  MT_VAR_BOOL);
+    hud_fill_diag(out_diag, nullptr, MT_HUD_DIAG_INVALID_BINDING,
+                  (HudTypePair){MT_VAR_BOOL, MT_VAR_BOOL});
     return MT_ERROR_INVALID_ARGUMENT;
   }
   out->widget_id = binding->widget_id;
@@ -765,14 +776,15 @@ MtResult mt_hud_eval_binding(const MtHudBinding *binding,
                               !mt_hud_bar_range_valid(binding->bar_range))
                                  ? MT_HUD_DIAG_INVALID_RANGE
                                  : MT_HUD_DIAG_INVALID_BINDING;
-    hud_fill_diag(out_diag, binding, dk, MT_VAR_FLOAT, MT_VAR_FLOAT);
+    hud_fill_diag(out_diag, binding, dk,
+                  (HudTypePair){MT_VAR_FLOAT, MT_VAR_FLOAT});
     return MT_ERROR_INVALID_ARGUMENT;
   }
   const MtVarEntry *entry = hud_lookup_var(
       vars, binding->var_id, binding->var_name, binding->owner_node_id);
   if (!entry) {
-    hud_fill_diag(out_diag, binding, MT_HUD_DIAG_MISSING_VAR, MT_VAR_INT64,
-                  MT_VAR_INT64);
+    hud_fill_diag(out_diag, binding, MT_HUD_DIAG_MISSING_VAR,
+                  (HudTypePair){MT_VAR_INT64, MT_VAR_INT64});
     return MT_ERROR_INVALID_ARGUMENT;
   }
   out->resolved_var_id = entry->id;
@@ -781,16 +793,17 @@ MtResult mt_hud_eval_binding(const MtHudBinding *binding,
   if (binding->kind == MT_HUD_BIND_TEXT) {
     char val_buf[MT_VAR_STRING_MAX];
     hud_format_var_value(&entry->current_value, val_buf, sizeof(val_buf));
-    hud_render_template(binding->format, val_buf, hooks, out->text,
-                        sizeof(out->text));
+    hud_render_template(
+        (HudTemplateIn){.fmt = binding->format, .val_str = val_buf}, hooks,
+        out->text, sizeof(out->text));
     out->ok = true;
     return MT_SUCCESS;
   }
 
   if (binding->kind == MT_HUD_BIND_BAR) {
     if (entry->type != MT_VAR_INT64 && entry->type != MT_VAR_FLOAT) {
-      hud_fill_diag(out_diag, binding, MT_HUD_DIAG_TYPE_MISMATCH, MT_VAR_FLOAT,
-                    entry->type);
+      hud_fill_diag(out_diag, binding, MT_HUD_DIAG_TYPE_MISMATCH,
+                    (HudTypePair){MT_VAR_FLOAT, entry->type});
       return MT_ERROR_INVALID_ARGUMENT;
     }
     const double raw = (entry->type == MT_VAR_INT64)
@@ -800,8 +813,8 @@ MtResult mt_hud_eval_binding(const MtHudBinding *binding,
     const double hi = (double)binding->bar_range.max_value;
     const double span = hi - lo;
     if (!isfinite(raw) || !isfinite(span) || span <= 0.0) {
-      hud_fill_diag(out_diag, binding, MT_HUD_DIAG_INVALID_RANGE, MT_VAR_FLOAT,
-                    entry->type);
+      hud_fill_diag(out_diag, binding, MT_HUD_DIAG_INVALID_RANGE,
+                    (HudTypePair){MT_VAR_FLOAT, entry->type});
       return MT_ERROR_INVALID_ARGUMENT;
     }
     double clamped = raw;
@@ -825,8 +838,8 @@ MtResult mt_hud_eval_binding(const MtHudBinding *binding,
   /* MT_HUD_BIND_VISIBLE */
   if (binding->vis_mode == MT_HUD_VIS_BOOL) {
     if (entry->type != MT_VAR_BOOL) {
-      hud_fill_diag(out_diag, binding, MT_HUD_DIAG_TYPE_MISMATCH, MT_VAR_BOOL,
-                    entry->type);
+      hud_fill_diag(out_diag, binding, MT_HUD_DIAG_TYPE_MISMATCH,
+                    (HudTypePair){MT_VAR_BOOL, entry->type});
       return MT_ERROR_INVALID_ARGUMENT;
     }
     out->visible = binding->invert_bool ? !entry->current_value.as_bool
@@ -836,7 +849,7 @@ MtResult mt_hud_eval_binding(const MtHudBinding *binding,
   }
   if (entry->type != binding->cmp_type) {
     hud_fill_diag(out_diag, binding, MT_HUD_DIAG_TYPE_MISMATCH,
-                  binding->cmp_type, entry->type);
+                  (HudTypePair){binding->cmp_type, entry->type});
     return MT_ERROR_INVALID_ARGUMENT;
   }
   out->visible = hud_eval_compare_value(binding, &entry->current_value);
