@@ -6,7 +6,7 @@ metnini doğrudan oku. Kişisel kopyayla çakışırsa bu depodaki yolu kullan.
 Her komutu depo kökünden çalıştır. Bir becerinin bulunması görev izni vermez.
 
 - [mathot-architecture](../.agents/skills/mathot-architecture/SKILL.md) · Mathot modüllerini ayırırken, CMake hedefi veya bağımlılık eklerken kullan.
-- [mathot-c23](../.agents/skills/mathot-c23/SKILL.md) · Mathot 1.x genel C23 API, başlık veya tüketici uyumluluğunu değiştirirken kullan.
+- [mathot-c23](../.agents/skills/mathot-c23/SKILL.md) · Mathot 2.x genel C23 API, başlık, ABI veya tüketici uyumluluğunu değiştirirken kullan.
 - [mathot-vulkan](../.agents/skills/mathot-vulkan/SKILL.md) · Mathot Vulkan aygıtı, swapchain, sunum veya doku ömrünü değiştirirken kullan.
 - [mathot-editor](../.agents/skills/mathot-editor/SKILL.md) · Mathot sahne ağacı, seçim, kayıt veya undo/redo davranışı değiştiğinde kullan.
 - [mathot-ui-design](../.agents/skills/mathot-ui-design/SKILL.md) · Mathot Obsidian Dark panel, ikon, tipografi ve etkileşim tasarımı için kullan.
