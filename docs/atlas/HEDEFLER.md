@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 23/180 (%12,8) · 157 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 24/180 (%13,3) · 156 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -77,7 +77,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-05.08 | Çapraz Platform SIMD Soyutlaması (MtSimd4f) | — | Planlandı |
 | GH-05.09 | Hiyerarşik Bellek Bütçesi Kotaları ve Parçalanma Denetçisi | — | Planlandı |
 
-## 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi (9/11)
+## 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi (10/11)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -90,7 +90,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-06.07 | mathot_sdk2d.h ABI v2 ve Şema Göçlü C23 Hot-Reload | D14.1 | Teslim var |
 | GH-06.08 | Kodsuz Rules (mathot-rules-v2) ↔ Betik Köprüsü | D12.2, D15.4 | Teslim var |
 | GH-06.09 | Güvenli Kum Havuzu (Deterministic Sandbox) Kotaları | D10.2 | Teslim var |
-| GH-06.10 | Oyundan bağımsız değişken, olay ve kural modeli | D15.1, D15.2, D15.3, D15.4, D15.5, D15.6, D15.7, D15.8, D17.7 | Planlandı |
+| GH-06.10 | Oyundan bağımsız değişken, olay ve kural modeli | D15.1, D15.2, D15.3, D15.4, D15.5, D15.6, D15.7, D15.8, D17.7 | Teslim var |
 | GH-06.11 | Public C23 SDK pencere, girdi ve eylem ergonomisi | D19.1, D19.2, D19.3, D19.4, D19.7 | Planlandı |
 
 ## 07 · Mathot Studio 3.0 — Profesyonel Üretim Ortamı ve Kullanıcı Deneyimi (2/11)

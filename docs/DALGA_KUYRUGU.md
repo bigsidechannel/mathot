@@ -189,7 +189,7 @@ Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı d
 
 ## Dalga 15 · Faz 1 · Oyun mantığından bağımsız motor · P0
 
-- [ ] D15.1 `GH-06.10` · Çekirdeği boş başlat. Düğüm, kural ve HUD sayısı sıfır olsun. Örnek sahne yalnız açık seçimle yüklensin.
+- [x] D15.1 `GH-06.10` · Çekirdeği boş başlat (`mt_editor_app_init_empty`, `studio_load_ui`, `editor_empty_scene`). Argümansız/Hub başlangıcında düğüm, kural, HUD ve demo doku sayısı sıfırdır; Hub'da `Esc` proje yokken gizli dünya açmaz, örnek sahne yalnız açık `Load Sample Scene` seçimiyle (`editor_load_sample_scene` + `studio_load_sample_assets`) yüklenir (`c6142cd`). Colab: CPU `debug`/`asan`/`ubsan` 91/91, `release` 90/90, `FORMAT_18_OK`, `TIDY_18_APP_OK`, `PLAYER_EDITOR_SYMS=0`; SDL 3.4.22 + Vulkan/Xvfb/llvmpipe Debug `D151_GPU_DEBUG_OK` (`STUDIO_EMPTY_BOOT_D151_OK`, `HUB_TEST_OK ... empty_start=1 esc_blocked=1 sample_explicit=1 clipped=0`, `script-palette`, `--test-history`, `--test-shell`, 6/6 CTest) ve ASan/LSan `--test-foundation` 0 sızıntı + `--test-hub` 11/11 adım geçti (fiziksel GPU değil, yazılım llvmpipe).
 - [ ] D15.2 `GH-06.10` · Kimliği sabit, tür ve kapsam denetimli değişken deposu kur. Yeniden adlandırma bağları korusun. Tür ve kapasite hatalarında durum değişmesin.
 - [ ] D15.3 `GH-06.10` · Girdi, temas, zamanlayıcı, betik ve C23 olaylarını sıralı kuyruğa bağla. Döngü ve taşma tanı üretip aynı adımda dursun.
 - [ ] D15.4 `GH-06.10` `GH-06.08` · Inspector ve Drawer için tek olay, koşul ve eylem biçimi kullan. C ve Python kural dönüşümleri aynı sonucu versin.
