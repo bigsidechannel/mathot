@@ -2,6 +2,10 @@
 
 2.0 kapsamındaki geliştirme ve otomatik kontroller tamamlandığında aday commit sabitlenir. Sanal makine sonuçları, eski fiziksel donanım ölçümleri ve ilk kullanıcı gözlemleri ayrı kaydedilir. Hatalar giderildikten sonra etkilenen kontroller yeni adayda tekrarlanır. Sürüm yayını ayrı bir karardır.
 
+## 1 Ocak 2027 · D14.1 Windows DLL testi
+
+`fa4086f` için LLVM MinGW x64 ve SDL 3.4.22 ile [yükleyici testi](../tests/studio/reload_library.c) ve dört [DLL](../tests/studio/reload_fixture.c) derlendi. Windows 10 IoT Enterprise LTSC 2021 sanal makinesinde eski v1 tablosu, geçersiz v2 adayından sonra çalışmaya devam etme, alan sırası değişimi ve varsayılan değerler geçti (`MATHOT_DLL_TEST_EXIT=0`). Bu hedefli deney GPU, ses ve fiziksel kumanda ölçmez.
+
 ## 31 Aralık 2026 · Windows sanal makinesi
 
 Güncel Windows denemeleri sanal makinede yapılır. Sanal aygıt ve gerçek donanım sonuçları farklı ölçümlerdir. Donanım gözlemleri geliştirme için bekleme koşulu değildir.

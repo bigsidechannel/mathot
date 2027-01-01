@@ -60,10 +60,11 @@ typedef struct {
 
 /** @brief Oyun durumu yapısındaki bir alanı şema tablosuna aktarır. */
 #define MT_EXPORT_FIELD(S, field)                                              \
-  {.name = #field,                                                             \
-   .type = MT_SDK_FIELD_TYPE_OF(((S *)0)->field),                              \
-   .offset = (uint32_t)offsetof(S, field),                                     \
-   .size = (uint32_t)sizeof(((S *)0)->field)}
+  {                                                                            \
+    .name = #field, .type = MT_SDK_FIELD_TYPE_OF(((S *)0)->field),             \
+    .offset = (uint32_t)offsetof(S, field),                                    \
+    .size = (uint32_t)sizeof(((S *)0)->field)                                  \
+  }
 
 /** @brief SDK ile oyun modülü arasında taşınan 2D vektör. */
 typedef struct {

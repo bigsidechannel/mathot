@@ -101,7 +101,7 @@ class Examples(unittest.TestCase):
     def test_each_sdk_listing(self):
         for lang, pages in docs_catalog.PAGES.items():
             listings = [(key, src) for key in pages for src in examples(lang, key, r"(?:c|c23)")]
-            self.assertEqual([key for key, _ in listings], ["sdk"], "Register a host test for new examples")
+            self.assertEqual([key for key, _ in listings], ["sdk", "sdk"], "Register a host test for new examples")
             with self.subTest(lang=lang), tempfile.TemporaryDirectory(prefix="docs sdk ") as tmp:
                 root = Path(tmp)
                 self.assertEqual(commands(lang, "sdk"), [SDK])
@@ -111,6 +111,14 @@ class Examples(unittest.TestCase):
                 self.assertTrue(build_module(game, "guide").is_file())
                 if sys.platform.startswith("linux"):
                     checked([compiler(), *LINUX_CC[1:]], game)
+                # Apply the migration steps from section 6 to the complete v1 example.
+                source = listings[0][1].replace("static unsigned jumps;", "@STATE@")
+                source = re.sub(r"\bjumps\b", "state.jumps", source)
+                source = source.replace("@STATE@", listings[1][1]).replace(
+                    ".abi_version = MT_SDK2D_ABI_V1,",
+                    ".abi_version = MT_SDK2D_ABI_V2, .state_schema = schema,")
+                (game / "src/game_module.c").write_bytes(source.encode("utf-8"))
+                self.assertTrue(build_module(game, "guide-v2").is_file())
 
     def test_create_and_package(self):
         with tempfile.TemporaryDirectory(prefix="docs game ") as tmp:
@@ -185,7 +193,7 @@ def play(player: Path) -> None:
 
         checked([*CLI, *SDK], work)
         sdk = work / "my-game"
-        listing, = examples("tr", "sdk", "c")
+        listing, _ = examples("tr", "sdk", "c")
         (sdk / "src/game_module.c").write_bytes(listing.encode("utf-8"))
         checked([compiler(), *LINUX_CC[1:]], sdk)
         scored = simulate([str(player), "--project", str(sdk)], 60,

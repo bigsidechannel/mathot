@@ -50,7 +50,8 @@ static void add(MtSdk2D *sdk, int64_t delta) {
 
 int main(int argc, char **argv) {
   CHECK(argc == 2);
-  const bool guide = strcmp(argv[1], "guide") == 0;
+  const bool v2 = strcmp(argv[1], "guide-v2") == 0;
+  const bool guide = v2 || strcmp(argv[1], "guide") == 0;
   const bool stationary = strcmp(argv[1], "stationary") == 0;
   const bool platform = strcmp(argv[1], "platform") == 0;
   Host host = {.pos = {0.0f, -1.25f}, .pressed = true};
@@ -62,7 +63,7 @@ int main(int argc, char **argv) {
                  .input_pressed = pressed,
                  .score_add = add};
   const MtHotModuleApi *api = mathot_hot_module_api();
-  CHECK(api && api->abi_version == MT_SDK2D_ABI_V1);
+  CHECK(api && api->abi_version == (v2 ? MT_SDK2D_ABI_V2 : MT_SDK2D_ABI_V1));
   CHECK(api->on_init && api->on_step && api->on_save_state &&
         api->on_restore_state);
   CHECK(!api->on_init(NULL) && !api->on_init(&sdk));
@@ -73,6 +74,16 @@ int main(int argc, char **argv) {
   CHECK(api->on_init(&sdk));
   api->on_step(NULL, 1.0f / 60.0f);
   api->on_step(&sdk, 1.0f / 60.0f);
+  if (v2) {
+    CHECK(api->state_schema);
+    const MtSdkStateSchema *layout = api->state_schema(&sdk);
+    CHECK(layout && layout->field_count == 3 && layout->state);
+    CHECK(layout->fields[0].type == MT_SDK_FIELD_U32 &&
+          strcmp(layout->fields[0].name, "jumps") == 0);
+    CHECK(layout->fields[1].type == MT_SDK_FIELD_F32 &&
+          layout->fields[2].type == MT_SDK_FIELD_BOOL);
+    CHECK(*(const unsigned *)layout->state == 1U);
+  }
   host.pressed = false;
   if (stationary || guide) {
     CHECK(host.score == 1 && host.pos.x == 0.0f && host.pos.y == -1.25f);
