@@ -1,7 +1,9 @@
 #include "library_internal.h"
+#include <mathot/mathot.h>
 
 static void scan_assets_dir(Studio *s, const char *root, const char *sub,
                             int depth);
+static int studio_asset_sync_registry_impl(Studio *s, bool explicit_sync);
 
 static size_t read_chunk(SDL_IOStream *io, Uint8 *buf, size_t cap,
                          bool *io_err) {
@@ -558,7 +560,7 @@ void studio_reload_assets(Studio *s) {
   }
   studio_atlases_reload(s);
   studio_refresh_folders(s);
-  (void)studio_asset_sync_registry(s);
+  (void)studio_asset_sync_registry_impl(s, false);
 }
 
 int studio_relink_asset_path(Studio *s, const char *old_path,
@@ -829,20 +831,24 @@ StudioAssetDepSummary studio_asset_collect_deps(const Studio *s) {
   return sum;
 }
 
-int studio_asset_sync_registry(Studio *s) {
+static int studio_asset_sync_registry_impl(Studio *s, bool explicit_sync) {
   if (!s || !s->has_project || !s->project_dir[0])
     return 0;
   char meta_path[1100];
   if (SDL_snprintf(meta_path, sizeof(meta_path), "%s/project.meta",
                    s->project_dir) >= (int)sizeof(meta_path))
     return 0;
+  const bool meta_exists = SDL_GetPathInfo(meta_path, NULL);
   const int load_rc = studio_asset_reg_load(&s->asset_registry, meta_path);
-  if (load_rc < 0) {
-    if (s->asset_registry.count > 0)
-      return 0;
+  if (load_rc < 0 || (load_rc == 0 && meta_exists)) {
+    /* Bozuk veya okunamayan üstveriyi ezme; önceki projenin kayıtlarını da
+       yeni projeye taşıma. */
     studio_asset_reg_free(&s->asset_registry);
     studio_asset_reg_init(&s->asset_registry);
+    return 0;
   }
+  /* Workspace switches clear the previous registry. Keep in-memory IDs
+   * across rescans even when this project has no metadata on disk. */
   studio_asset_reg_mark_all_missing(&s->asset_registry);
 
   const int proj_n =
@@ -945,9 +951,18 @@ int studio_asset_sync_registry(Studio *s) {
   }
 
   SDL_free(items);
-  if (changed || !SDL_GetPathInfo(meta_path, NULL))
+  /* A Player scan or an older project opened in Studio must not migrate
+   * files. Explicit imports still persist IDs after an in-memory scan. */
+  const bool current_editor =
+      s->edit && SDL_strcmp(s->project.engine_version, mt_version()) == 0;
+  if ((explicit_sync || current_editor) &&
+      (changed || (!meta_exists && s->asset_registry.count > 0)))
     (void)studio_asset_reg_save(&s->asset_registry, meta_path);
   return relinked;
+}
+
+int studio_asset_sync_registry(Studio *s) {
+  return studio_asset_sync_registry_impl(s, true);
 }
 
 bool studio_load(Studio *s) {

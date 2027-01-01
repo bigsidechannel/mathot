@@ -2,6 +2,7 @@
 
 ## Yayımlanmamış
 
+- D13.2 eski projeyi açarken ve Player varlık taraması sırasında gereksiz `project.meta` yazımını önler. Proje değiştirirken önceki varlık dizini ve önizlemeleri temizlenir. Dosya biçimi ve SDK değişmediği için `VERSION` 2.0.0 kalır.
 - D13.1 ile Studio ve Player için isteğe bağlı `MATHOT_GAME_SCRIPTS` eklendi. Dizin derlemesi kaynakları ikiliye gömer. Düzenlenen betikler yeniden derleme beklemeden yorumlanır. Genel SDK ve proje biçimi korunur, `VERSION` 2.0.0 kalır.
 - D12.3 (`GH-06.06`) ile [mtscript](src/script/README.md) ve `mathot_aot` eklendi. Seçilen Script 2.0 betikleri derleme sırasında C23'e çevrilir ve hedefe bağlanır. Genel SDK ve kayıt biçimi değişmediği için `VERSION` 2.0.0 kalır.
 - D12.2 (`GH-06.05`, `GH-06.08`) ile VM 2.0 isimli işlev çağrısı (`mt_script2_find_func`, `mt_vm2_call`, `MtVm2CallSpec`, `MtVm2FuncInfo` `param_types`/`return_type`), yığın tahsissiz [`src/editor/include/mathot/editor_rules.h`](src/editor/include/mathot/editor_rules.h) (`mathot-rules-v1`/`v2`, `MT_RULE_ACT_CALL_SCRIPT`, `mt_rules_export_script2`, 16 standart `mt_rules_bridge_host_specs` bağlaması), Studio **+ Script** / **-> Script** (`scripts/rules_generated.mt2`) köprüsü, `oyun-paketle.py`/`varlik-denetle.py` `mathot-rules-v2` desteği ve sıfır bağımlılıklı `mathot_cli.py lsp` (LSP 3.17) ile `mathot_cli.py rules to-script` eklendi. 2 yeni geriye uyumlu C23 işlevi mevcut çağrıları değiştirmez (`387` genel işlev); `VERSION` `2.0.0` kalır.

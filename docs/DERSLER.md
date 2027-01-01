@@ -34,3 +34,11 @@
    İlk dağıtımda önceki sürümün `search.js` dosyası yeni dizini okuyamadı.
    Betikleri, dizinleri ve stil dosyalarını motor sürümünden bağımsız olarak
    içerik özetiyle çağır. Önceki siteyi açmış bir tarayıcıda da arama yap.
+8. **Proje açılışında varlık kaydı** · D5.1 taraması, kayıt yoksa boş bir
+   `project.meta` bile yazıyordu. Bellekteki kayıtlar ve bozuk görselin son
+   geçerli önizlemesi proje değiştirirken taşınabiliyordu. Başarılı dizin
+   geçişinde önceki varlıkları bırak. Başarısız açılışta mevcut projeyi koru.
+   Eski sürüm projesini açarken ve Player taramasında üstveriyi yazma.
+   [Kalıcılık testi](../scripts/studyo-kalici.py) ve
+   [varlık testi](../scripts/studyo-varlik-ileri.py) ile dosyaları karşılaştır.
+   Salt okunur dizin deneyini ayrıcalıksız kullanıcıyla çalıştır.

@@ -401,6 +401,21 @@ bool workspace_load_settings(Studio *s, const char *path,
   return true;
 }
 
+/* Leave an unsuccessful open untouched. Only a committed project switch
+ * discards the previous registry and stale texture fallback. */
+static void workspace_switch_assets(Studio *s, const char *dir) {
+  if (s->has_project && SDL_strcmp(s->project_dir, dir) == 0)
+    return;
+  studio_audio_stop_all(s);
+  for (int i = s->builtin_count; i < s->count; ++i) {
+    if (s->media[i].texture.id && s->renderer)
+      (void)mt_texture_release(s->renderer, s->media[i].texture);
+  }
+  s->count = s->builtin_count;
+  studio_asset_reg_free(&s->asset_registry);
+  studio_asset_reg_init(&s->asset_registry);
+}
+
 bool studio_new_project(Studio *s, const char *dir, const char *name) {
   if (!s || !dir || !dir[0] || s->app.playing)
     return false;
@@ -454,6 +469,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->inspector_scroll = 0.0f;
   s->editing = false;
   s->picking_parent = false;
+  workspace_switch_assets(s, dir);
   s->has_project = true;
   s->opened = true;
   s->hub_open = false;
@@ -1047,6 +1063,7 @@ bool studio_open_project(Studio *s, const char *path) {
   s->inspector_scroll = 0.0f;
   s->editing = false;
   s->picking_parent = false;
+  workspace_switch_assets(s, dir);
   s->has_project = true;
   s->opened = true;
   s->hub_open = false;

@@ -144,3 +144,26 @@ SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy xvfb-run -a python3 tests/aot_player
 
 Test geçici projeyi Linux paketi olarak açar. Derlenmiş, düzenlenmiş, geçersiz ve geri yüklenmiş kaynak
 için puanı ve derlenmiş çağrı günlüğünü birlikte denetler.
+
+## D13.2 · Eski projeyi koruma
+
+Colab'da `root` kullanıcısı 0555 izinli dizine yazabilir. Grafik araçlarını
+kurduktan sonra testleri ayrıcalıksız bir hesapta çalıştır. Aşağıdaki örnek
+`/content/build-game` altında derlenmiş uygulamaları kullanır. SDL özel bir
+dizindeyse `env` satırına o dizinin `LD_LIBRARY_PATH` değerini ekle.
+
+```sh
+guest=$(mktemp -d)
+chown nobody "$guest"
+runuser -u nobody -- env HOME="$guest" XDG_RUNTIME_DIR="$guest" \
+  SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy LP_NUM_THREADS=2 \
+  xvfb-run -a -s "-screen 0 1440x900x24" bash -ec '
+    cd "$HOME"
+    B=/content/build-game
+    python3 /content/scripts/studyo-kalici.py "$B/mathot-editor"
+    python3 /content/scripts/studyo-varlik-ileri.py "$B/mathot-editor" "$B/mathot-player"
+  '
+```
+
+Değişen kaynak arşivini açarken `tar xmzf` ile yerel zaman damgalarının
+korunmasını önle. Derleme günlüğünde değişen kaynakların derlendiğini doğrula.

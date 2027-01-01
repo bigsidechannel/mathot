@@ -33,3 +33,11 @@ their compiled functions. The shared runtime checks the actual file bytes on
 each rule call. An edited file goes through the normal compiler and VM until
 a matching build is available. Keep the scripts in the game package.
 See the [build example](../script/README.md) and [Player test](../../tests/aot_player.py).
+
+### Asset registry ownership
+
+Player scans and Studio scans of older projects update the in-memory registry
+without writing `project.meta`. Studio can persist an index for current projects
+and explicit asset operations. A successful change of project directory discards
+the previous registry and texture previews. A failed open keeps the active
+project intact. See the [persistence regression](../../scripts/studyo-kalici.py).

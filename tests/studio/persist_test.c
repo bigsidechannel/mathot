@@ -19,8 +19,23 @@ bool studio_check_persist(Studio *s, int step, char **args, bool reload) {
       if (!studio_open_project(s, args[1]) || a->scene.count != 1 ||
           SDL_strcmp(a->scene.nodes[0].name, "EskiNesne") != 0)
         return false;
+      const Media *legacy = studio_find(s, "assets/legacy.wav");
+      char legacy_path[1280];
+      SDL_snprintf(legacy_path, sizeof legacy_path, "%s/assets/legacy.wav",
+                   args[1]);
+      if (SDL_GetPathInfo(legacy_path, NULL) &&
+          (!legacy || legacy->broken ||
+           studio_asset_reg_find_path(&s->asset_registry, "assets/legacy.wav") <
+               0))
+        return false;
+      const int before = s->asset_registry.count;
+      if (studio_open_project(s, args[2]) ||
+          s->asset_registry.count != before ||
+          SDL_strcmp(s->project.name, "EskiProje") != 0)
+        return false;
       /* Yeni tam proje oluştur: nesneler + karo + çarpışma + kurallar. */
-      if (!studio_new_project(s, args[0], "Tam Proje"))
+      if (!studio_new_project(s, args[0], "Tam Proje") ||
+          s->asset_registry.count != 0 || studio_find(s, "assets/legacy.wav"))
         return false;
       MtEditorNode n1 = {
           .id = 1,

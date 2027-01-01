@@ -145,6 +145,9 @@ def main() -> None:
 
         # Paketle ve editör/proje/pak üçlü eşliğini + yeşil kurtarma karesini doğrula.
         run_cmd([str(editor), "--pack-pak", str(proj), str(pak_file)], "pack-pak")
+        # Player should see a newly added file without updating Studio's registry.
+        meta_before = (proj / "project.meta").read_bytes()
+        write_sine_wav(proj / "assets" / "player_only.wav")
         ed_state = Path(f"{out_prefix}_ed.state").read_text(encoding="utf-8")
         states: dict[str, str] = {}
         rows_map: dict[str, list[bytes]] = {}
@@ -169,6 +172,8 @@ def main() -> None:
                 raise RuntimeError(f"player {tag} boyut hatası: {wp}x{hp}")
             rows_map[tag] = list(rows_gen)
 
+        if (proj / "project.meta").read_bytes() != meta_before:
+            raise RuntimeError("Player varlık taraması project.meta dosyasını değiştirdi")
         if ed_state != states["project"] or ed_state != states["pak"]:
             raise RuntimeError(
                 "Durum eşliği uyuşmuyor!\n"

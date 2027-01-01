@@ -229,6 +229,8 @@ def main() -> int:
     if flag == "--test-persist-save":
         full_proj = Path(sys.argv[3])
         legacy_proj = Path(sys.argv[4])
+        if mode == "persist_mutate_legacy_meta":
+            (legacy_proj / "project.meta").write_bytes(b"mathot-assets-v1\n")
         if not (legacy_proj / "project.mtproj").is_file():
             return 2
         scenes = full_proj / "scenes"
@@ -362,6 +364,7 @@ def test_kalici(repo: Path, editor: Path, work: Path) -> None:
         "persist_tmp_leftover",
         "persist_bad_score",
         "persist_x_mismatch",
+        "persist_mutate_legacy_meta",
         "persist_mutate_bad_ver",
         "persist_mutate_full",
         "persist_chmod_fail",

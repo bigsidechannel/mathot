@@ -16,6 +16,7 @@ import stat
 import struct
 import subprocess
 import tempfile
+import wave
 
 HEX16_BYTES = frozenset(b"0123456789abcdefABCDEF")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -472,6 +473,10 @@ def make_legacy_project(root: Path) -> Path:
     d = root / "EskiProje"
     (d / "assets").mkdir(parents=True)
     (d / "scenes").mkdir(parents=True)
+    # Gerçek bir varlığı taramak da eski projenin diskteki içeriğini değiştirmemeli.
+    with wave.open(str(d / "assets" / "legacy.wav"), "wb") as sound:
+        sound.setparams((1, 2, 8000, 0, "NONE", ""))
+        sound.writeframes(bytes(160))
     pbody = b"name=EskiProje\nengine=1.36.0\nmain_scene=scenes/main.mtscene\n"
     (d / "project.mtproj").write_bytes(
         b"mathot-project-v1\nchecksum=" + fnv1a_64(pbody).encode("ascii") + b"\n" + pbody
