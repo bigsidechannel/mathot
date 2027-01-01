@@ -1,3 +1,4 @@
+#include "editor_internal.h"
 #include "studio.h"
 #include <math.h>
 #include <stdio.h>
