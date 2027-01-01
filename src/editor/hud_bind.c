@@ -44,7 +44,7 @@ static void hud_zero_bytes(void *dst, size_t len) {
     p[i] = 0U;
 }
 
-static void hud_copy_bytes(void *dst, const void *src, size_t len) {
+static void hud_copy_bytes(void *dst, size_t len, const void *src) {
   unsigned char *d = (unsigned char *)dst;
   const unsigned char *s = (const unsigned char *)src;
   for (size_t i = 0U; i < len; ++i)
@@ -321,7 +321,7 @@ static void hud_fnv_u64(uint64_t *h, uint64_t v) {
 static void hud_fnv_f32(uint64_t *h, float v) {
   const float norm = (v == 0.0f) ? 0.0f : v;
   uint32_t bits = 0U;
-  hud_copy_bytes(&bits, &norm, sizeof(bits));
+  hud_copy_bytes(&bits, sizeof(bits), &norm);
   hud_fnv_u32(h, bits);
 }
 
@@ -735,7 +735,7 @@ static void hud_render_template(HudTemplateIn in, const MtHudEvalHooks *hooks,
     if (klen > 1U && klen < sizeof(resolved_fmt)) {
       char key_tok[MT_HUD_TEXT_MAX];
       hud_zero_bytes(key_tok, sizeof(key_tok));
-      hud_copy_bytes(key_tok, fmt, klen);
+      hud_copy_bytes(key_tok, klen, fmt);
       key_tok[klen] = '\0';
       const char *loc = hooks->resolve_text(hooks->user_data, key_tok);
       HudBuf rb;
@@ -1045,7 +1045,7 @@ MtResult mt_hud_format_binding(const MtHudBinding *binding, MtHudTextOut out) {
     *out.out_len = tb.len;
   if (out.cap <= tb.len)
     return MT_ERROR_OUT_OF_MEMORY;
-  hud_copy_bytes(out.buf, tmp, tb.len + 1U);
+  hud_copy_bytes(out.buf, tb.len + 1U, tmp);
   return MT_SUCCESS;
 }
 
@@ -1071,7 +1071,7 @@ static bool hud_next_tok(HudCursor *cur, char *dst, size_t cap, bool last) {
     cur->ok = false;
     return false;
   }
-  hud_copy_bytes(dst, s, n);
+  hud_copy_bytes(dst, n, s);
   dst[n] = '\0';
   cur->cursor = last ? end : end + 1U;
   return true;
