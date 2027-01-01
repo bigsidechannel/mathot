@@ -143,6 +143,10 @@ void studio_hub_init(Studio *s) {
   }
 }
 
+bool studio_hub_can_close(const Studio *s) {
+  return s && (s->has_project || s->sample_scene_loaded);
+}
+
 void studio_hub_open(Studio *s) {
   if (!s || !s->edit || s->app.playing)
     return;
@@ -155,12 +159,20 @@ void studio_hub_open(Studio *s) {
       s->edit->hub_recent = loaded;
     }
   }
-  studio_status(s, "Project Hub open. Press Esc to return to workspace.");
+  studio_status(
+      s, studio_hub_can_close(s)
+             ? "Project Hub open. Press Esc to return to workspace."
+             : "Project Hub open. Create or open a project, or load Sample "
+               "Scene.");
 }
 
 void studio_hub_close(Studio *s) {
   if (!s)
     return;
+  if (!studio_hub_can_close(s)) {
+    studio_status(s, "Select a project, template, or Load Sample Scene.");
+    return;
+  }
   s->hub_open = false;
   studio_status(s, "Returned to workspace.");
 }
@@ -444,10 +456,15 @@ void studio_hub_draw(Studio *s) {
   studio_ui_label(s, hdr.x + 200.0f, hdr.y + 28.0f, 0, th->text_secondary, ver,
                   44.0f);
 
-  const float close_w = 128.0f;
+  const float close_w = 148.0f;
   const float close_x = hdr.x + hdr.width - close_w - 16.0f;
-  studio_ui_button(s, studio_ui_area(close_x, hdr.y + 14.0f, close_w, 28.0f),
-                   HUB_CLOSE, 0, -1, "Sample Scene", false);
+  if (studio_hub_can_close(s)) {
+    studio_ui_button(s, studio_ui_area(close_x, hdr.y + 14.0f, close_w, 28.0f),
+                     HUB_CLOSE, 0, -1, "Back to Editor", false);
+  } else {
+    studio_ui_button(s, studio_ui_area(close_x, hdr.y + 14.0f, close_w, 28.0f),
+                     HUB_LOAD_SAMPLE, 0, -1, "Load Sample Scene", false);
+  }
 
   const float show_w = 92.0f;
   const float rec_w = 78.0f;
@@ -546,6 +563,13 @@ bool studio_hub_activate(Studio *s, Hit h) {
     return true;
   case HUB_CLOSE:
     studio_hub_close(s);
+    return true;
+  case HUB_LOAD_SAMPLE:
+    if (editor_load_sample_scene(s)) {
+      s->hub_open = false;
+    } else {
+      studio_status(s, "Failed to load sample scene.");
+    }
     return true;
   case HUB_TAB:
     if (h.index >= 0 && h.index <= 2)
@@ -715,16 +739,46 @@ bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact) {
   char healthy_dir[1024] = {0};
   char old_dir[1024] = {0};
   char new_mv_dir[1024] = {0};
+  char missing_dir[1024] = {0};
   char recent_file[1024] = {0};
   SDL_snprintf(healthy_dir, sizeof(healthy_dir), "%s/healthy_plat", tmp_dir);
   SDL_snprintf(old_dir, sizeof(old_dir), "%s/outdated_proj", tmp_dir);
   SDL_snprintf(new_mv_dir, sizeof(new_mv_dir), "%s/new_mv", tmp_dir);
+  SDL_snprintf(missing_dir, sizeof(missing_dir), "%s/missing_project", tmp_dir);
   SDL_snprintf(recent_file, sizeof(recent_file), "%s/hub_recent.txt", tmp_dir);
 
   switch (step) {
   case 0: {
+    /* D15.1: Clean empty startup (0 nodes, 0 rules, 0 HUD, no demo textures).
+     */
     if (!s->hub_open || !s->edit->hub_drawn || s->ui_clipped_count != 0 ||
-        mt_editor_hub_template_count() != 15U)
+        mt_editor_hub_template_count() != 15U || s->app.scene.count != 0U ||
+        s->app.selected != SIZE_MAX || s->app.rule_count != 0U ||
+        s->studio_rule_count != 0 || s->game_ui.count != 0 ||
+        s->valley.id != 0U || s->builtin_count != 0 || s->count != 0 ||
+        s->sky || s->has_project || s->sample_scene_loaded)
+      return false;
+    /* Missing project open must fail without modifying state or disk. */
+    if (studio_open_project(s, missing_dir) || !s->hub_open || s->has_project ||
+        s->app.scene.count != 0U || SDL_GetPathInfo(missing_dir, NULL))
+      return false;
+    /* Esc with no active project/sample must keep Hub open and scene empty. */
+    SDL_Event esc = {
+        .key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_ESCAPE, .down = 1}};
+    return SDL_PushEvent(&esc);
+  }
+  case 1:
+    if (!s->hub_open || !s->edit->hub_drawn || s->ui_clipped_count != 0 ||
+        s->app.scene.count != 0U || s->app.rule_count != 0U ||
+        s->studio_rule_count != 0 || s->game_ui.count != 0 ||
+        s->valley.id != 0U || s->builtin_count != 0 || s->sample_scene_loaded)
+      return false;
+    /* Sample scene loads ONLY via explicit Load Sample Scene selection. */
+    return studio_test_click(s, HUB_LOAD_SAMPLE, 0);
+  case 2: {
+    if (s->hub_open || s->has_project || !s->sample_scene_loaded || !s->sky ||
+        s->app.scene.count != 7U || s->valley.id == 0U ||
+        s->builtin_count != 6 || s->ui_clipped_count != 0)
       return false;
     char data_dir[1024] = {0};
     hub_editor_data_path(data_dir, sizeof(data_dir));
@@ -777,26 +831,31 @@ bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact) {
         (e_bad->health_flags & MT_HUB_WARN_VERSION_MISMATCH) == 0U)
       return false;
     s->edit->hub_warning_badge_drawn = false;
-    return true;
+    SDL_Event ev = {.key = {.type = SDL_EVENT_KEY_DOWN,
+                            .key = SDLK_H,
+                            .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT,
+                            .down = 1}};
+    return SDL_PushEvent(&ev);
   }
-  case 1:
-    if (!s->edit->hub_warning_badge_drawn || !s->non_color_error_drawn ||
+  case 3:
+    if (!s->hub_open || !s->edit->hub_drawn ||
+        !s->edit->hub_warning_badge_drawn || !s->non_color_error_drawn ||
         s->ui_clipped_count != 0)
       return false;
     return studio_test_click(s, HUB_CAT_FILTER, 2);
-  case 2:
+  case 4:
     if (s->edit->hub_cat_filter != 2 || s->ui_clipped_count != 0)
       return false;
     return studio_test_click(s, HUB_SELECT_TEMPLATE, 3);
-  case 3:
+  case 5:
     if (s->edit->hub_selected_template != 3 || s->ui_clipped_count != 0)
       return false;
     SDL_strlcpy(s->edit->hub_target_dir, new_mv_dir,
                 sizeof(s->edit->hub_target_dir));
     return studio_test_click(s, HUB_CREATE_TEMPLATE, 3);
-  case 4: {
-    if (!s->has_project || s->hub_open || s->app.scene.count != 7U ||
-        s->edit->hub_recent.count != 3U)
+  case 6: {
+    if (!s->has_project || s->hub_open || s->sample_scene_loaded ||
+        s->app.scene.count != 7U || s->edit->hub_recent.count != 3U)
       return false;
     SDL_Event ev = {.key = {.type = SDL_EVENT_KEY_DOWN,
                             .key = SDLK_H,
@@ -804,23 +863,28 @@ bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact) {
                             .down = 1}};
     return SDL_PushEvent(&ev);
   }
-  case 5:
+  case 7:
     if (!s->hub_open || !s->edit->hub_drawn || s->ui_clipped_count != 0)
       return false;
     return studio_test_click(s, HUB_TAB, 1);
-  case 6:
+  case 8:
     if (s->edit->hub_tab != 1 || s->ui_clipped_count != 0)
       return false;
     return studio_test_click(s, HUB_TAB, 2);
-  case 7:
+  case 9: {
     if (s->edit->hub_tab != 2 || s->ui_clipped_count != 0)
       return false;
-    return studio_test_click(s, HUB_CLOSE, 0);
-  case 8:
-    if (s->hub_open || s->ui_clipped_count != 0)
+    /* With an active project, Esc returns cleanly to the workspace. */
+    SDL_Event esc = {
+        .key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_ESCAPE, .down = 1}};
+    return SDL_PushEvent(&esc);
+  }
+  case 10:
+    if (s->hub_open || !s->has_project || s->ui_clipped_count != 0)
       return false;
     printf("HUB_TEST_OK compact=%d templates=15 recent=%zu warnings=1 "
-           "created=metroidvania clipped=0\n",
+           "created=metroidvania empty_start=1 esc_blocked=1 "
+           "sample_explicit=1 clipped=0\n",
            compact ? 1 : 0, s->edit->hub_recent.count);
     fflush(stdout);
     return true;

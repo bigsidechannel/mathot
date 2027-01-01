@@ -113,6 +113,17 @@ MtResult mt_editor_app_layout(uint32_t width, uint32_t height,
 MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height);
 
 /**
+ * @brief Starts an editor session with an empty scene: zero nodes, selection
+ * cleared, first node id 1 and a history that holds the empty scene.
+ * @param app Session to initialise.
+ * @param width Initial window width (px).
+ * @param height Initial window height (px).
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT for invalid sizes.
+ */
+MtResult mt_editor_app_init_empty(MtEditorApp *app, uint32_t width,
+                                  uint32_t height);
+
+/**
  * @brief Editör oturumunun ayırdığı sahne, önizleme ve geçmiş belleğini
  * serbest bırakır. NULL etkisizdir.
  * @param app Kapatılacak oturum.

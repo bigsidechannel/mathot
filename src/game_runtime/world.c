@@ -646,7 +646,8 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   const bool cpu_grade_active = !gpu_lightmap_active &&
                                 !s->lighting.gpu_post_fx &&
                                 s->lighting.shader_preset != STUDIO_SHADER_NONE;
-  if (draw_grid_and_sel && !a->playing && !s->sky)
+  const bool draw_sky = s->sky && s->valley.id != 0U;
+  if (draw_grid_and_sel && !a->playing && !draw_sky)
     studio_ui_box(s, v, th->background);
   float cx = v.x + v.width / 2, cy = v.y + v.height / 2, z = a->camera.zoom;
   const bool pixel_snap = s->camera2d.pixel_perfect && a->playing;
@@ -656,7 +657,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
         s->camera2d.base_height);
     z = fmaxf(8.0f, (float)iscale * 12.0f);
   }
-  if (s->sky) {
+  if (draw_sky) {
     float w = fmaxf(v.width, v.height * 4 / 3);
     studio_ui_image(s, s->valley,
                     studio_ui_area(cx - w / 2, cy - w * .375f, w, w * .75f),

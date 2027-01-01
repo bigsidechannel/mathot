@@ -117,59 +117,40 @@ void workspace_mark_clean(Studio *s) {
   s->edit->saved_hash = studio_edit_hash(s);
 }
 
-bool editor_initial_scene(Studio *s) {
-  // Örnek içerik yalnız masaüstü uygulamasına aittir.
-  studio_gizmo_cancel(s, false);
+static void update_title(Studio *s);
+
+static void reset_scene_runtime_state(Studio *s) {
   MtEditorApp *a = &s->app;
-  mt_editor_scene_free(&a->scene);
-  mt_editor_scene_init(&a->scene);
-  mt_editor_history_destroy(a->history);
-  a->history = NULL;
-  if (mt_editor_history_create(64, &a->history) != MT_SUCCESS)
-    return false;
-  static const struct {
-    const char *name;
-    int asset;
-    float x, y, w, h;
-  } nodes[] = {{"Pines", 1, -5.6f, .43f, 2.8f, 4.2f},
-               {"Far Pine", 1, 5.55f, 1.58f, 1.7f, 2.7f},
-               {"Main Island", 2, -3.75f, -2.58f, 7.7f, 2.9f},
-               {"Overpass", 4, 4.65f, -.62f, 4.9f, 2.45f},
-               {"Crate", 5, -4.48f, -.95f, 1.12f, 1.12f},
-               {"Crystal", 3, 3.95f, 1.31f, 1.48f, 1.86f},
-               {"Explorer", 0, -1.97f, -.61f, 1.56f, 1.64f}};
-  for (size_t i = 0; i < SDL_arraysize(nodes); ++i) {
-    MtEditorNode n = {.id = i + 1,
-                      .visible = true,
-                      .transform = {.scale = {nodes[i].w, nodes[i].h},
-                                    .translation = {nodes[i].x, nodes[i].y}}};
-    SDL_strlcpy(n.name, nodes[i].name, sizeof(n.name));
-    SDL_strlcpy(n.asset, s->media[nodes[i].asset].path, sizeof(n.asset));
-    if (mt_editor_scene_add(&a->scene, n) != MT_SUCCESS)
-      return false;
-  }
-  a->next_id = a->scene.count + 1;
-  a->selected = a->scene.count - 1;
+  a->rule_count = 0U;
+  a->preview_score = 0;
+  a->dragging = false;
+  a->grid_snap = false;
+  s->tiles = (TileSnap){0};
+  s->edit->tile_hist_count = 0;
+  s->edit->tile_hist_cursor = 0;
+  studio_tiles_sync(s);
+  s->studio_rule_count = 0;
+  s->edit->rule_hist_count = 0;
+  s->layer_count = 0;
+  s->locked_count = 0;
+  s->prefab_ref_count = 0;
+  s->node_meta_count = 0;
+  s->tree_collapsed_count = 0;
+  s->row = 0;
+  s->inspector_scroll = 0.0f;
+  s->editing = false;
+  s->picking_parent = false;
+  s->asset_folder[0] = '\0';
+  s->edit->folder_scroll = 0;
+  s->anim_scroll = 0;
+  s->edit->has_recovery = false;
+  s->edit->last_prefab_path[0] = '\0';
   studio_sel_clear(s);
   s->box_selecting = false;
   s->box_additive = false;
-  a->grid_snap = false;
-  studio_anim_bank_clear(&s->anim_bank);
-  studio_physics_bank_clear(&s->physics_bank);
-  studio_timeline_bank_clear(&s->timeline_bank);
-  SDL_memset(&s->anim_events, 0, sizeof(s->anim_events));
-  studio_lighting_clear(&s->lighting);
-  studio_input_map_defaults(&s->input_map);
-  studio_game_ui_clear(&s->game_ui);
-  studio_audio_stop_all(s);
-  studio_audio_mixer_clear(&s->audio_mixer);
-  studio_camera2d_init(&s->camera2d);
-  studio_particles_clear(&s->particle_bank);
-  studio_fsm_clear(&s->fsm_bank);
-  studio_ai_bank_clear(&s->ai_bank);
+  workspace_apply_settings(s, &(MtEditorTimeline){0}, NULL,
+                           studio_default_effects);
   studio_timers_init(&s->timer_bank);
-  studio_anim_runtime_stop(s);
-  studio_timeline_runtime_stop(s);
   s->tl_playing = false;
   s->tl_playhead_ms = 0;
   s->tl_selected_key = -1;
@@ -180,9 +161,97 @@ bool editor_initial_scene(Studio *s) {
   s->active_layer_filter = -1;
   s->anim_preview_node_id = 0;
   s->selected_asset = -1;
+}
+
+bool editor_empty_scene(Studio *s) {
+  if (!s || !s->edit)
+    return false;
+  studio_gizmo_cancel(s, false);
+  MtEditorApp *a = &s->app;
+  mt_editor_scene_free(&a->scene);
+  mt_editor_scene_init(&a->scene);
+  mt_editor_history_destroy(a->history);
+  a->history = NULL;
+  if (mt_editor_history_create(64, &a->history) != MT_SUCCESS)
+    return false;
+  a->next_id = 1U;
+  a->selected = SIZE_MAX;
+  s->has_project = false;
+  s->opened = false;
+  s->sample_scene_loaded = false;
+  s->sky = false;
+  s->project = (MtEditorProject){0};
+  s->project_dir[0] = '\0';
+  s->scene_path[0] = '\0';
+  reset_scene_runtime_state(s);
   editor_frame_scene(s);
   workspace_mark_clean(s);
   studio_sys_hist_reset(s);
+  update_title(s);
+  studio_status(s, "Empty scene. Create or open a project in Project Hub.");
+  return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
+}
+
+bool editor_load_sample_scene(Studio *s) {
+  if (!s || !s->edit || s->app.playing)
+    return false;
+  if (s->has_project) {
+    studio_audio_stop_all(s);
+    for (int i = s->builtin_count; i < s->count; ++i) {
+      if (s->media[i].texture.id && s->renderer)
+        (void)mt_texture_release(s->renderer, s->media[i].texture);
+    }
+    s->count = s->builtin_count;
+    studio_asset_reg_free(&s->asset_registry);
+    studio_asset_reg_init(&s->asset_registry);
+  }
+  if (s->renderer && !studio_load_sample_assets(s))
+    return false;
+  studio_gizmo_cancel(s, false);
+  MtEditorApp *a = &s->app;
+  mt_editor_scene_free(&a->scene);
+  mt_editor_scene_init(&a->scene);
+  mt_editor_history_destroy(a->history);
+  a->history = NULL;
+  if (mt_editor_history_create(64, &a->history) != MT_SUCCESS)
+    return false;
+  static const struct {
+    const char *name;
+    const char *asset;
+    float x, y, w, h;
+  } nodes[] = {
+      {"Pines", "sprites/pine.png", -5.6f, .43f, 2.8f, 4.2f},
+      {"Far Pine", "sprites/pine.png", 5.55f, 1.58f, 1.7f, 2.7f},
+      {"Main Island", "sprites/ground.png", -3.75f, -2.58f, 7.7f, 2.9f},
+      {"Overpass", "sprites/ledge.png", 4.65f, -.62f, 4.9f, 2.45f},
+      {"Crate", "sprites/box.png", -4.48f, -.95f, 1.12f, 1.12f},
+      {"Crystal", "sprites/goal.png", 3.95f, 1.31f, 1.48f, 1.86f},
+      {"Explorer", "sprites/player.png", -1.97f, -.61f, 1.56f, 1.64f}};
+  for (size_t i = 0; i < SDL_arraysize(nodes); ++i) {
+    MtEditorNode n = {.id = i + 1,
+                      .visible = true,
+                      .transform = {.scale = {nodes[i].w, nodes[i].h},
+                                    .translation = {nodes[i].x, nodes[i].y}}};
+    SDL_strlcpy(n.name, nodes[i].name, sizeof(n.name));
+    SDL_strlcpy(n.asset, nodes[i].asset, sizeof(n.asset));
+    if (mt_editor_scene_add(&a->scene, n) != MT_SUCCESS)
+      return false;
+  }
+  a->next_id = a->scene.count + 1;
+  a->selected = a->scene.count - 1;
+  s->has_project = false;
+  s->opened = false;
+  s->sample_scene_loaded = true;
+  s->sky = true;
+  s->project = (MtEditorProject){0};
+  s->project_dir[0] = '\0';
+  s->scene_path[0] = '\0';
+  reset_scene_runtime_state(s);
+  studio_refresh_folders(s);
+  editor_frame_scene(s);
+  workspace_mark_clean(s);
+  studio_sys_hist_reset(s);
+  update_title(s);
   studio_status(
       s, "Sample scene  ·  Drag objects or drop sprites from Content Drawer.");
   return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
@@ -472,6 +541,7 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   workspace_switch_assets(s, dir);
   s->has_project = true;
   s->opened = true;
+  s->sample_scene_loaded = false;
   s->hub_open = false;
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
@@ -1066,6 +1136,7 @@ bool studio_open_project(Studio *s, const char *path) {
   workspace_switch_assets(s, dir);
   s->has_project = true;
   s->opened = true;
+  s->sample_scene_loaded = false;
   s->hub_open = false;
   s->project = proj;
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));

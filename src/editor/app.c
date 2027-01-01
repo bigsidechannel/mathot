@@ -76,7 +76,8 @@ MtResult mt_editor_app_layout(uint32_t width, uint32_t height,
   return MT_SUCCESS;
 }
 
-MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height) {
+static MtResult app_init_common(MtEditorApp *app, uint32_t width,
+                                uint32_t height, bool seed_nodes) {
   if (!app || width < 320U || height < 240U) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
@@ -89,7 +90,7 @@ MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height) {
       .grid_snap = true,
       .dragging = false,
       .grid_size = 0.5F,
-      .next_id = 4U,
+      .next_id = seed_nodes ? 4U : 1U,
       .tool = MT_ETOOL_SELECT,
   };
   set_msg(app->save_path, sizeof(app->save_path), "editor_scene.mtscene");
@@ -98,6 +99,17 @@ MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height) {
   const MtResult hr = mt_editor_history_create(32U, &app->history);
   if (hr != MT_SUCCESS) {
     return hr;
+  }
+
+  if (!seed_nodes) {
+    /* Empty session: zero nodes, history holds the empty scene. */
+    if (mt_editor_history_push(app->history, &app->scene, 0U) != MT_SUCCESS) {
+      mt_editor_app_shutdown(app);
+      return MT_ERROR_OUT_OF_MEMORY;
+    }
+    set_msg(app->status, sizeof(app->status),
+            "Empty scene. Create or open a project to start.");
+    return MT_SUCCESS;
   }
 
   const MtEditorNode ground = {
@@ -141,6 +153,15 @@ MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height) {
   set_msg(app->status, sizeof(app->status),
           "Editör hazır: Sol tık seç, 1/2/3 araç, Boşluk oynat, E dışa aktar.");
   return MT_SUCCESS;
+}
+
+MtResult mt_editor_app_init(MtEditorApp *app, uint32_t width, uint32_t height) {
+  return app_init_common(app, width, height, true);
+}
+
+MtResult mt_editor_app_init_empty(MtEditorApp *app, uint32_t width,
+                                  uint32_t height) {
+  return app_init_common(app, width, height, false);
 }
 
 void mt_editor_app_shutdown(MtEditorApp *app) {

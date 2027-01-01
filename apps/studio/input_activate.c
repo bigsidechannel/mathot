@@ -33,22 +33,22 @@ void editor_activate(Studio *s, Hit h) {
       h.action != RULE_BREAKPOINT && h.action != LOG_JUMP &&
       h.action != SYS_REPLAY_REC && h.action != SYS_REPLAY_PLAY &&
       h.action != SYS_REPLAY_EXPORT && h.action != HUB_OPEN &&
-      h.action != HUB_CLOSE && h.action != HUB_TAB &&
-      h.action != HUB_CAT_FILTER && h.action != HUB_SELECT_TEMPLATE &&
-      h.action != HUB_CREATE_TEMPLATE && h.action != HUB_OPEN_RECENT &&
-      h.action != HUB_REMOVE_RECENT && h.action != HUB_COPY_SHOWCASE &&
-      h.action != HUB_PAGE && h.action != SCRIPT_OPEN &&
-      h.action != SCRIPT_CLOSE && h.action != SCRIPT_SAVE &&
-      h.action != SCRIPT_RUN && h.action != SCRIPT_DEBUG &&
-      h.action != SCRIPT_DEBUG_STOP && h.action != SCRIPT_STEP_OVER &&
-      h.action != SCRIPT_STEP_INTO && h.action != SCRIPT_STEP_OUT &&
-      h.action != SCRIPT_BP_TOGGLE && h.action != SCRIPT_UNDO &&
-      h.action != SCRIPT_REDO && h.action != SCRIPT_FIND_TOGGLE &&
-      h.action != SCRIPT_FIND_NEXT && h.action != SCRIPT_REPLACE_ONE &&
-      h.action != SCRIPT_REPLACE_ALL && h.action != SCRIPT_LINE_CLICK &&
-      h.action != SCRIPT_STACK_SELECT && h.action != PALETTE_OPEN &&
-      h.action != PALETTE_CLOSE && h.action != PALETTE_SELECT &&
-      h.action != HOT_FIELD)
+      h.action != HUB_CLOSE && h.action != HUB_LOAD_SAMPLE &&
+      h.action != HUB_TAB && h.action != HUB_CAT_FILTER &&
+      h.action != HUB_SELECT_TEMPLATE && h.action != HUB_CREATE_TEMPLATE &&
+      h.action != HUB_OPEN_RECENT && h.action != HUB_REMOVE_RECENT &&
+      h.action != HUB_COPY_SHOWCASE && h.action != HUB_PAGE &&
+      h.action != SCRIPT_OPEN && h.action != SCRIPT_CLOSE &&
+      h.action != SCRIPT_SAVE && h.action != SCRIPT_RUN &&
+      h.action != SCRIPT_DEBUG && h.action != SCRIPT_DEBUG_STOP &&
+      h.action != SCRIPT_STEP_OVER && h.action != SCRIPT_STEP_INTO &&
+      h.action != SCRIPT_STEP_OUT && h.action != SCRIPT_BP_TOGGLE &&
+      h.action != SCRIPT_UNDO && h.action != SCRIPT_REDO &&
+      h.action != SCRIPT_FIND_TOGGLE && h.action != SCRIPT_FIND_NEXT &&
+      h.action != SCRIPT_REPLACE_ONE && h.action != SCRIPT_REPLACE_ALL &&
+      h.action != SCRIPT_LINE_CLICK && h.action != SCRIPT_STACK_SELECT &&
+      h.action != PALETTE_OPEN && h.action != PALETTE_CLOSE &&
+      h.action != PALETTE_SELECT && h.action != HOT_FIELD)
     return;
   switch (h.action) {
   case COMMAND:

@@ -19,6 +19,7 @@ typedef struct Studio {
   MtVec2 mouse, grab;
   bool pan, grid, sky, ok, editing, opened, picking_parent, dragged_field;
   bool has_project, quit_now;
+  bool sample_scene_loaded;
   bool hub_open;
   bool script_open;
   bool palette_open;

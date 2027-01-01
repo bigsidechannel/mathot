@@ -4,7 +4,38 @@
 #include <mathot/mathot.h>
 #include <stdio.h>
 
+static void check_empty_init(void) {
+  MtEditorApp empty = {0};
+  CHECK(mt_editor_app_init_empty(nullptr, 1280U, 760U) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_editor_app_init_empty(&empty, 319U, 760U) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_editor_app_init_empty(&empty, 1280U, 239U) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_editor_app_init_empty(&empty, 1280U, 760U) == MT_SUCCESS);
+  CHECK(empty.scene.count == 0U);
+  CHECK(empty.selected == SIZE_MAX);
+  CHECK(empty.next_id == 1U);
+  CHECK(empty.rule_count == 0U);
+  CHECK(empty.preview_score == 0);
+  CHECK(!empty.playing);
+  CHECK(mt_editor_app_command(&empty, MT_ECMD_UNDO) == MT_SUCCESS);
+  CHECK(empty.scene.count == 0U);
+  CHECK(mt_editor_app_command(&empty, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS);
+  CHECK(empty.playing && empty.preview.runtime.count == 0U);
+  CHECK(mt_editor_app_tick(&empty, 0.25F) == MT_SUCCESS);
+  CHECK(empty.preview_score == 0);
+  CHECK(mt_editor_app_command(&empty, MT_ECMD_TOGGLE_PLAY) == MT_SUCCESS);
+  CHECK(!empty.playing && empty.scene.count == 0U);
+  CHECK(mt_editor_app_command(&empty, MT_ECMD_ADD_NODE) == MT_SUCCESS);
+  CHECK(empty.scene.count == 1U && empty.scene.nodes[0].id == 1U);
+  CHECK(mt_editor_app_command(&empty, MT_ECMD_UNDO) == MT_SUCCESS);
+  CHECK(empty.scene.count == 0U);
+  mt_editor_app_shutdown(&empty);
+}
+
 int main(void) {
+  check_empty_init();
   MtEditorApp app = {0};
   if (mt_editor_app_init(&app, 1280U, 760U) != MT_SUCCESS) {
     fputs("editor_app: init basarisiz\n", stderr);

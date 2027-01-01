@@ -19,7 +19,8 @@ MtEditorNode *editor_selection(Studio *s);
 void editor_frame_scene(Studio *s);
 void editor_frame_selection(Studio *s);
 void editor_mark_prefab_override(Studio *s, uint64_t node_id, unsigned mask);
-bool editor_initial_scene(Studio *s);
+bool editor_empty_scene(Studio *s);
+bool editor_load_sample_scene(Studio *s);
 void editor_record(Studio *s);
 bool editor_ends_with_mtproj(const char *path);
 bool editor_create_project_scene(Studio *s);
@@ -111,8 +112,10 @@ bool editor_event(Studio *s, SDL_Event ev);
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);
 
 /* hub_ui.c */
+enum { STUDIO_HUB_TEST_STEPS = 11 };
 void studio_hub_init(Studio *s);
 void studio_hub_open(Studio *s);
+bool studio_hub_can_close(const Studio *s);
 void studio_hub_close(Studio *s);
 void studio_hub_record_recent(Studio *s);
 void studio_hub_draw(Studio *s);

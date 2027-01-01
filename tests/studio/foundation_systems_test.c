@@ -1399,6 +1399,79 @@ static bool check_audio_mixer_studio_d32(void) {
   return ok;
 }
 
+static bool check_empty_boot_and_hub_d151(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  s->drag_asset = -1;
+  s->selected_asset = -1;
+  s->selected_atlas = -1;
+  s->field = -1;
+  s->edit_field = -1;
+  s->hub_open = true;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init_empty(&s->app, 960, 660) == MT_SUCCESS &&
+            mt_editor_app_layout(960, 660, &s->layout) == MT_SUCCESS &&
+            editor_empty_scene(s);
+  if (ok) {
+    SDL_strlcpy(s->edit->hub_recent_path, "/tmp/mathot_d151_recent_none.txt",
+                sizeof(s->edit->hub_recent_path));
+    studio_hub_init(s);
+    ok = s->app.scene.count == 0U && s->app.selected == SIZE_MAX &&
+         s->app.rule_count == 0U && s->studio_rule_count == 0 &&
+         s->game_ui.count == 0 && s->valley.id == 0U && s->builtin_count == 0 &&
+         s->count == 0 && !s->sky && !s->has_project &&
+         !s->sample_scene_loaded && !studio_hub_can_close(s);
+  }
+  if (ok) {
+    /* Esc, Ctrl+Shift+H, and HUB_CLOSE must not reveal a hidden sample world.
+     */
+    ok = studio_hub_key(s, SDLK_ESCAPE, 0) && s->hub_open &&
+         s->app.scene.count == 0U && !s->sample_scene_loaded;
+    ok = ok && studio_hub_key(s, SDLK_H, SDL_KMOD_CTRL | SDL_KMOD_SHIFT) &&
+         s->hub_open && s->app.scene.count == 0U;
+    ok = ok && studio_hub_activate(s, (Hit){.action = HUB_CLOSE}) &&
+         s->hub_open && s->app.scene.count == 0U;
+  }
+  if (ok) {
+    /* Missing project open must fail safely without creating files. */
+    const char *missing = "/tmp/mathot_d151_nonexistent_project";
+    (void)SDL_RemovePath(missing);
+    ok = !studio_open_project(s, missing) && s->hub_open && !s->has_project &&
+         s->app.scene.count == 0U && !SDL_GetPathInfo(missing, NULL);
+  }
+  if (ok) {
+    /* Explicit Sample Scene selection loads 7 sample nodes and closes Hub. */
+    ok = studio_hub_activate(s, (Hit){.action = HUB_LOAD_SAMPLE}) &&
+         !s->hub_open && !s->has_project && s->sample_scene_loaded && s->sky &&
+         s->app.scene.count == 7U && s->studio_rule_count == 0 &&
+         s->game_ui.count == 0 && studio_hub_can_close(s);
+  }
+  if (ok) {
+    /* Reopening Hub and pressing Esc returns to the active sample workspace. */
+    studio_hub_open(s);
+    ok = s->hub_open && studio_hub_key(s, SDLK_ESCAPE, 0) && !s->hub_open &&
+         s->app.scene.count == 7U;
+  }
+  if (ok) {
+    /* Resetting back to empty scene clears nodes and sample flag. */
+    ok = editor_empty_scene(s) && s->app.scene.count == 0U &&
+         !s->sample_scene_loaded && !s->sky && !studio_hub_can_close(s);
+  }
+  if (ok)
+    puts("STUDIO_EMPTY_BOOT_D151_OK empty=1 esc_blocked=1 sample_explicit=1 "
+         "missing_safe=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -1406,5 +1479,5 @@ bool studio_foundation_test_systems(void) {
          check_atlas_slicer_76() && check_particles_camera_d14() &&
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
-         check_audio_mixer_studio_d32();
+         check_audio_mixer_studio_d32() && check_empty_boot_and_hub_d151();
 }

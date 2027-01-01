@@ -17,6 +17,8 @@ bool studio_sys_hist_matches_redo(const Studio *s, uint64_t after_scene_h);
 bool studio_reserve_layers(Studio *s, size_t count);
 bool studio_reserve_meta(Studio *s, size_t count);
 bool studio_reserve_prefabs(Studio *s, size_t count);
+bool studio_load_ui(Studio *s);
+bool studio_load_sample_assets(Studio *s);
 bool studio_load(Studio *s);
 /* These functions transfer ownership of a map, including its textures. */
 bool studio_map_build(Studio *s, MtMap2D *map, StudioMap **out);

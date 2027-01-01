@@ -965,28 +965,11 @@ int studio_asset_sync_registry(Studio *s) {
   return studio_asset_sync_registry_impl(s, true);
 }
 
-bool studio_load(Studio *s) {
+bool studio_load_ui(Studio *s) {
+  if (!s || !s->renderer)
+    return false;
   if (!studio_lib_sheet(s, false) || !studio_lib_sheet(s, true))
     return false;
-  SDL_Surface *sky = studio_lib_builtin("valley");
-  bool ok = studio_lib_upload(s, sky, &s->valley);
-  SDL_DestroySurface(sky);
-  if (!ok)
-    return false;
-  const char *files[] = {"player", "pine", "ground", "goal", "ledge", "box"};
-  const char *names[] = {"Robot", "Pine", "Island", "Crystal", "Rock", "Crate"};
-  for (int i = 0; i < 6; ++i) {
-    Media *m = &s->media[s->count++];
-    SDL_snprintf(m->path, sizeof(m->path), "sprites/%s.png", files[i]);
-    SDL_strlcpy(m->name, names[i], sizeof(m->name));
-    SDL_Surface *image = studio_lib_builtin(files[i]);
-    ok = studio_lib_upload(s, image, &m->texture);
-    if (ok)
-      m->aspect = (float)image->w / (float)image->h;
-    SDL_DestroySurface(image);
-    if (!ok)
-      return false;
-  }
   {
     enum { RAD_SIZE = 64 };
     uint8_t rad_px[RAD_SIZE * RAD_SIZE * 4];
@@ -1008,9 +991,64 @@ bool studio_load(Studio *s) {
                           &s->light_radial_tex) != MT_SUCCESS)
       return false;
   }
-  s->builtin_count = s->count;
-  studio_reload_assets(s);
+  s->builtin_count = 0;
   studio_gamepad_start(s);
+  return true;
+}
+
+bool studio_load_sample_assets(Studio *s) {
+  if (!s || !s->renderer)
+    return false;
+  if (!s->valley.id) {
+    SDL_Surface *sky = studio_lib_builtin("valley");
+    const bool ok = studio_lib_upload(s, sky, &s->valley);
+    SDL_DestroySurface(sky);
+    if (!ok)
+      return false;
+  }
+  if (s->builtin_count > 0)
+    return true;
+  static const char *const kFiles[6] = {"player", "pine",  "ground",
+                                        "goal",   "ledge", "box"};
+  static const char *const kNames[6] = {"Robot",   "Pine", "Island",
+                                        "Crystal", "Rock", "Crate"};
+  enum { SAMPLE_SPRITE_COUNT = 6 };
+  if (s->count < 0 || s->count + SAMPLE_SPRITE_COUNT > LIB_MAX)
+    return false;
+  Media loaded[SAMPLE_SPRITE_COUNT] = {0};
+  for (int i = 0; i < SAMPLE_SPRITE_COUNT; ++i) {
+    Media *m = &loaded[i];
+    SDL_snprintf(m->path, sizeof(m->path), "sprites/%s.png", kFiles[i]);
+    SDL_strlcpy(m->name, kNames[i], sizeof(m->name));
+    SDL_Surface *image = studio_lib_builtin(kFiles[i]);
+    const bool ok = studio_lib_upload(s, image, &m->texture);
+    if (ok)
+      m->aspect = (float)image->w / (float)image->h;
+    SDL_DestroySurface(image);
+    if (!ok) {
+      for (int k = 0; k < i; ++k) {
+        if (loaded[k].texture.id)
+          (void)mt_texture_release(s->renderer, loaded[k].texture);
+      }
+      return false;
+    }
+  }
+  if (s->count > 0) {
+    SDL_memmove(&s->media[SAMPLE_SPRITE_COUNT], &s->media[0],
+                (size_t)s->count * sizeof(Media));
+  }
+  SDL_memcpy(&s->media[0], loaded, sizeof(loaded));
+  s->builtin_count = SAMPLE_SPRITE_COUNT;
+  s->count += SAMPLE_SPRITE_COUNT;
+  return true;
+}
+
+bool studio_load(Studio *s) {
+  if (!studio_load_ui(s))
+    return false;
+  if (!studio_load_sample_assets(s))
+    return false;
+  studio_reload_assets(s);
   return true;
 }
 

@@ -777,6 +777,8 @@ typedef enum {
   HUB_OPEN,
   /** @brief Project Hub penceresini kapatıp çalışma alanına dön. */
   HUB_CLOSE,
+  /** @brief Örnek sahneyi açık kullanıcı seçimiyle yükle. */
+  HUB_LOAD_SAMPLE,
   /** @brief Project Hub sekme seçimi (Templates / Recent / Showcases). */
   HUB_TAB,
   /** @brief Project Hub şablon kategori süzgeci. */

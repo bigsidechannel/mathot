@@ -174,9 +174,10 @@ static void top(Studio *s) {
     if (dot)
       *dot = '\0';
   }
-  const char *base_title = s->app.playing   ? "Preview"
-                           : s->has_project ? s->project.name
-                                            : "Sample Scene";
+  const char *base_title = s->app.playing           ? "Preview"
+                           : s->has_project         ? s->project.name
+                           : s->sample_scene_loaded ? "Sample Scene"
+                                                    : "Empty Scene";
   const bool dirty = !s->app.playing && studio_dirty(s);
   if (s->has_project && !s->app.playing && scene_short[0]) {
     SDL_snprintf(title_buf, sizeof(title_buf), "%s / %s%s", base_title,
@@ -641,7 +642,9 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case HUB_OPEN:
     return "Open Project Hub  ·  Ctrl+Shift+H";
   case HUB_CLOSE:
-    return "Close Project Hub  ·  Esc";
+    return "Return to active workspace  ·  Esc";
+  case HUB_LOAD_SAMPLE:
+    return "Load the built-in 7-object sample scene";
   case HUB_CREATE_TEMPLATE:
     return "Create a new project from the selected template";
   case HUB_COPY_SHOWCASE:

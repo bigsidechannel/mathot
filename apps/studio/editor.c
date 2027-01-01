@@ -485,6 +485,7 @@ int main(int argc, char **argv) {
   const bool interactive = argc == 1 || hub_cli || script_cli ||
                            open_proj_cli || new_proj_cli ||
                            (argc == 2 && strcmp(argv[1], "--compact") == 0);
+  const bool legacy_sample_boot = (test_mode && !hub_test) || parity;
   Studio s = {.drag_asset = -1,
               .hide_bottom = interactive || shell_test,
               .hub_open = argc == 1 || hub_cli || hub_test ||
@@ -494,12 +495,12 @@ int main(int argc, char **argv) {
               .selected_atlas = -1,
               .field = -1,
               .edit_field = -1,
-              .sky = true,
+              .sky = legacy_sample_boot,
               .show_camera_bounds = true,
               .gizmo_mode = STUDIO_GIZMO_MOVE,
               .fx = studio_default_effects,
               .expected_density = scale};
-  bool ok = mt_editor_app_init(&s.app, width, height) == MT_SUCCESS &&
+  bool ok = mt_editor_app_init_empty(&s.app, width, height) == MT_SUCCESS &&
             mt_particles2_create((MtParticleConfig){.capacity = 64, .seed = 42},
                                  &s.particles) == MT_SUCCESS &&
             mt_window_create_internal(
@@ -519,7 +520,13 @@ int main(int argc, char **argv) {
     if (ok) {
       editor_init_cursors(&s);
       studio_apply_layout(&s);
-      ok = studio_edit_init(&s) && studio_load(&s) && editor_initial_scene(&s);
+      if (legacy_sample_boot) {
+        ok = studio_edit_init(&s) && studio_load(&s) &&
+             editor_load_sample_scene(&s);
+      } else {
+        ok = studio_edit_init(&s) && studio_load_ui(&s) &&
+             editor_empty_scene(&s);
+      }
       if (ok) {
         studio_hub_init(&s);
         studio_script_init(&s);
@@ -896,7 +903,7 @@ int main(int argc, char **argv) {
       ok = studio_check_hub(&s, frames, argv[2], hub_compact);
       if (!ok)
         SDL_SetError("Project Hub adımı %d başarısız", frames);
-      if (++frames == 9)
+      if (++frames == STUDIO_HUB_TEST_STEPS)
         break;
     }
     if (script_palette_test && ok) {
@@ -1234,7 +1241,8 @@ int main(int argc, char **argv) {
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
       (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
       (shelf_test && frames < 5) ||
-      (keyboard_test && frames < keyboard_limit) || (hub_test && frames < 9) ||
+      (keyboard_test && frames < keyboard_limit) ||
+      (hub_test && frames < STUDIO_HUB_TEST_STEPS) ||
       (script_palette_test && frames < 9) ||
       (diag_kb_test && frames < diag_kb_limit) ||
       (cp_test && frames < cp_limit) ||
