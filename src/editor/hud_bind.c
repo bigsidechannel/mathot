@@ -607,25 +607,29 @@ static void hud_render_template(HudTemplateIn in, const MtHudEvalHooks *hooks,
   char resolved_fmt[MT_HUD_TEXT_MAX];
   hud_zero_bytes(resolved_fmt, sizeof(resolved_fmt));
   if (hooks && hooks->resolve_text && fmt[0] == '@') {
-    const char *sp = strchr(fmt, ' ');
-    if (!sp) {
-      const char *loc = hooks->resolve_text(hooks->user_data, fmt);
-      hud_copy_cstr(resolved_fmt, sizeof(resolved_fmt), loc ? loc : fmt);
-    } else {
-      char key_tok[MT_HUD_TEXT_MAX];
-      const size_t klen = (size_t)(sp - fmt);
-      hud_zero_bytes(key_tok, sizeof(key_tok));
-      if (klen < sizeof(key_tok)) {
-        memcpy(key_tok, fmt, klen);
-        key_tok[klen] = '\0';
-        const char *loc = hooks->resolve_text(hooks->user_data, key_tok);
-        (void)snprintf(resolved_fmt, sizeof(resolved_fmt), "%s%s",
-                       loc ? loc : key_tok, sp);
-      } else {
-        hud_copy_cstr(resolved_fmt, sizeof(resolved_fmt), fmt);
-      }
+    size_t klen = 1U;
+    while (fmt[klen] != '\0') {
+      const unsigned char c = (unsigned char)fmt[klen];
+      const bool key_ch =
+          (c >= (unsigned char)'A' && c <= (unsigned char)'Z') ||
+          (c >= (unsigned char)'a' && c <= (unsigned char)'z') ||
+          (c >= (unsigned char)'0' && c <= (unsigned char)'9') ||
+          c == (unsigned char)'_' || c == (unsigned char)'.' ||
+          c == (unsigned char)'-';
+      if (!key_ch)
+        break;
+      ++klen;
     }
-    fmt = resolved_fmt;
+    if (klen > 1U && klen < sizeof(resolved_fmt)) {
+      char key_tok[MT_HUD_TEXT_MAX];
+      hud_zero_bytes(key_tok, sizeof(key_tok));
+      memcpy(key_tok, fmt, klen);
+      key_tok[klen] = '\0';
+      const char *loc = hooks->resolve_text(hooks->user_data, key_tok);
+      (void)snprintf(resolved_fmt, sizeof(resolved_fmt), "%s%s",
+                     loc ? loc : key_tok, fmt + klen);
+      fmt = resolved_fmt;
+    }
   }
 
   const char *placeholder = strstr(fmt, "{value}");
