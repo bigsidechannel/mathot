@@ -11,5 +11,6 @@
 #include <mathot/editor_scene.h>
 #include <mathot/editor_script.h>
 #include <mathot/editor_tools.h>
+#include <mathot/editor_vars.h>
 
 #endif

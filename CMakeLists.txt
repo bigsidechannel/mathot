@@ -38,7 +38,8 @@ add_library(mathot_editor_core STATIC
   src/editor/runtime.c src/editor/logic.c src/editor/app.c
   src/editor/script_editor.c src/editor/palette.c
   src/editor/map_io.c src/editor/map_parse.c src/editor/map_scene.c src/editor/map_codec.c
-  src/editor/map_ldtk.c src/editor/map_tiled.c src/editor/rules_bridge.c)
+  src/editor/map_ldtk.c src/editor/map_tiled.c src/editor/rules_bridge.c
+  src/editor/vars.c)
 include(cmake/Starters.cmake)
 mathot_embed_starters(mathot_editor_core)
 target_compile_features(mathot_editor_core PRIVATE c_std_23)
@@ -118,6 +119,7 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_editor_test(editor_palette)
     mathot_editor_test(editor_map)
     mathot_editor_test(editor_rules)
+    mathot_editor_test(editor_vars)
     mathot_test(ui menu)
     mathot_test(ui ui_layout)
     mathot_test(ui ui_focus)

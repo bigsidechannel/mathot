@@ -166,3 +166,25 @@ Mathot Script 2.0 arasında ortak köprü sağlar:
   (`MT_RULES_BRIDGE_HOST_COUNT`) döndürür. [Çekirdek testi](../../tests/editor_rules.c)
   ayrıştırma, biçimlendirme, güvenlik reddi ve dışa aktarmayı grafik olmadan
   sınar.
+
+## Değişken deposu · D15.2
+
+[`editor_vars.h`](include/mathot/editor_vars.h) ve [`vars.c`](vars.c), yığın
+tahsisi, SDL3 veya Vulkan bağımlılığı olmadan kimliği sabit, tür ve kapsam
+denetimli değişken deposu (`MtVarStore`, `MT_VAR_STORE_MAX = 64`) sağlar:
+
+- Sabit kimlikler: `mt_var_define` her değişkene monoton artan `uint64_t id`
+  atar; `mt_var_rename` kimliği ve ID tabanlı bağları korur, `mt_var_remove`
+  silinen kimliği yeniden kullanmaz.
+- Türler ve kapsamlar: `BOOL`, `INT64`, sonlu `FLOAT` (`NaN`/`Inf` reddi) ve
+  sabit tamponlu `STRING` (`MT_VAR_STRING_MAX = 128`); `PROJECT` ve `SCENE`
+  için `owner_node_id == 0`, `NODE` için `owner_node_id != 0` zorunludur.
+  Adlar `(scope, owner_node_id)` içinde benzersiz ASCII tanımlayıcılardır.
+- Değişim ve sıfırlama: `change_counter` yalnız gerçek değer değişiminde
+  artar; `mt_var_reset_scope` kalıcı (`persistent`) değişkenleri koruyan veya
+  tümünü sıfırlayan iki kip sunar; `mt_var_store_hash` deterministik 64-bit
+  FNV-1a durum özeti üretir.
+- Atomik hata koruması: tür uyuşmazlığı, kapasite aşımı, geçersiz/yinelenen ad,
+  eksik kimlik, `NaN`/`Inf` veya kapsam/sahip uyumsuzluğunda depo bayt
+  düzeyinde değişmez. [Çekirdek testi](../../tests/editor_vars.c) başarı ve
+  tüm hata yollarını grafik olmadan doğrular.
