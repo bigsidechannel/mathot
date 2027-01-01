@@ -1,4 +1,5 @@
 #include <mathot/editor_rules.h>
+#include <mathot/editor_script.h>
 #include <mathot/log.h>
 #include <mathot/script_vm.h>
 
@@ -449,8 +450,9 @@ static void emit_op(FILE *out, uint32_t word) {
   }
 }
 int main(int argc, char **argv) {
-  if (argc < 3 || argc > 4) {
-    fprintf(stderr, "usage: %s <source.mt2> <symbol> [--rules]\n",
+  if (argc < 3 || argc > 5) {
+    fprintf(stderr,
+            "usage: %s <source.mt2> <symbol> [--rules] [--embed-source]\n",
             argc > 0 && argv[0] ? argv[0] : "mtscript");
     return 2;
   }
@@ -464,18 +466,24 @@ int main(int argc, char **argv) {
     return 2;
   }
   bool use_rules = false;
-  if (argc == 4) {
-    if (strcmp(argv[3], "--rules") != 0) {
-      fprintf(stderr, "error: unknown option '%s' (expected --rules)\n",
-              argv[3]);
+  bool embed = false;
+  for (int i = 3; i < argc; ++i) {
+    if (!use_rules && strcmp(argv[i], "--rules") == 0)
+      use_rules = true;
+    else if (!embed && strcmp(argv[i], "--embed-source") == 0)
+      embed = true;
+    else {
+      fprintf(stderr, "error: unknown or repeated option '%s'\n", argv[i]);
       return 2;
     }
-    use_rules = true;
   }
-
   if (read_source(argv[1]) != 0)
     return 1;
 
+  if (embed && strlen(g_source) > MT_SCRIPT_DOC_MAX_BYTES) {
+    fputs("error: embedded source exceeds the runtime script limit\n", stderr);
+    return 1;
+  }
   MtVm2HostBinding hosts[MT_RULES_BRIDGE_HOST_COUNT];
   const MtVm2HostBinding *hosts_ptr = NULL;
   size_t host_count = 0U;
@@ -549,8 +557,17 @@ int main(int argc, char **argv) {
        "  vm->result = 0;\n"
        "  vm->status = MT_VM2_STATUS_FINISHED;\n"
        "  return MT_SUCCESS;\n}");
-  printf("const MtScriptAot mt_aot_script_%s = {&aot_program, execute};\n",
-         name);
+  if (embed) {
+    puts("static const unsigned char source_bytes[] = {");
+    for (size_t i = 0; g_source[i]; ++i) {
+      printf("%u,", (unsigned)(unsigned char)g_source[i]);
+      if (i % 20U == 19U)
+        putchar('\n');
+    }
+    puts("\n};");
+  }
+  printf("const MtScriptAot mt_aot_script_%s = {&aot_program, execute, %s};\n",
+         name, embed ? "source_bytes, sizeof source_bytes" : "NULL, 0U");
   if (ferror(stdout) || fflush(stdout) != 0) {
     fprintf(stderr, "error: failed to write output\n");
     return 1;

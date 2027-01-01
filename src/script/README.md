@@ -53,5 +53,30 @@ MtResult start_script(MtVm2State *vm) {
 görüntü aktarımını ve hata durumlarını gösterir. Üretilen C kodu doğrulanmış
 komutları sabit işlenenlerle doğrudan çağırır. Giriş ve işlev dönüşlerinde
 program sayacı kullanılır. Baytkod, hata ayıklama ve kayıt uyumu için korunur.
-Bu yol aynı sürümün özel başlıklarına bağlıdır. Studio ve Player'ın dışarıdan
-yüklediği betikler otomatik olarak dönüştürülmez.
+Bu yol aynı sürümün özel başlıklarına bağlıdır.
+
+## Studio ve Player için oyun dizini (D13.1)
+
+`MATHOT_GAME_SCRIPTS` seçeneğine yalnızca oyuna dağıtılacak Script 2.0
+kaynaklarının bulunduğu dizini ver. CMake, alt dizinlerdeki `.mt2` ve
+`.mtscript` dosyalarını kural imzalarıyla derler. Her iki uygulama da aynı
+tabloyu kullanır. Özel CMake hedefinde `mathot_aot_directory(my_game dizin)`
+aynı tabloyu üretir. Hedef başına bir dizin kullanılabilir.
+
+```sh
+cmake --preset release -B build-game -DMATHOT_GRAPHICS=ON \
+  -DMATHOT_GAME_SCRIPTS="$PWD/tests/aot/game"
+cmake --build build-game -j1 --target mathot_player mathot_editor_app
+```
+
+Kural çağrısında dosyanın tamamı gömülü kaynakla birebir eşleşirse doğrudan
+derlenmiş işlev çalışır. Dosya değişirse yorumlayıcı yeni içeriği doğrular.
+Hatalı kaynak eski koda geri dönmez. Eksik dosya hatadır. Kaynak dosyalarını
+oyun paketinde tut. Satır sonu değişiklikleri de eşleşmeyi bozar.
+`MATHOT_AOT_TRACE=1` ile SDL günlüğünde `script_aot` satırlarını izle.
+
+Bu seçenek **kaynak metnini iki çalıştırılabilir dosyaya da gömer**.
+Paylaşılmayacak betikleri bu dizine koyma. Boş dizin, geçersiz kaynak ve
+sembolik bağlantılı betik kabul edilmez. Kural çalışma zamanı dosya başına
+256 KiB sınırını korur. Seçeneğin varsayılanı boştur. Önceki yapılandırmayı
+kapatmak için aynı dizini `-DMATHOT_GAME_SCRIPTS=` ile yeniden yapılandır.

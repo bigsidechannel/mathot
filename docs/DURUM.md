@@ -61,10 +61,14 @@ D12.2 (`GH-06.05`, `GH-06.08`) ile VM 2.0 isimli işlev çağrısı (`mt_script2
 
 D12.3 (`GH-06.06`) ile [Script 2.0 AOT](../src/script/README.md) derleyicisi ve `mathot_aot` CMake işlevi eklendi. İsimli çağrılar, korutinler, anlık görüntü aktarımı, aritmetik hataları ve kotalar yorumlayıcıyla karşılaştırıldı. Genel SDK değişmedi.
 
+## Dalga 13 · Oyun betikleri
+
+D13.1 ile [Studio ve Player](../src/script/README.md) aynı betik dizinini derleme sırasında işleyebilir. `MATHOT_GAME_SCRIPTS` varsayılan olarak kapalıdır. Açıldığında kaynak metni de ikiliye girer. Değişen betikler yorumlayıcıya yönlendirilir. Linux paketinde geçersiz betiğin eski kodu çalıştırmadığı doğrulandı.
+
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. [Dalga 12](DALGA_KUYRUGU.md) tamamlandı. Yeni paket için
+ayrı izleniyor. [D13.1](DALGA_KUYRUGU.md) tamamlandı. Yeni paket için
 [hedef kataloğundaki](GELECEK_HEDEFLERI.md) açık işlerin önkoşullarını ve mevcut kanıtlarını karşılaştır.
 [Windows sanal makinesinde](WINDOWS_RC_TEST.md) `408a808` için Studio ve Player doğrulandı.
 [Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Önceki `083c850` fiziksel Windows GPU

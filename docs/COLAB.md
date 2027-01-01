@@ -129,3 +129,18 @@ ctest --test-dir build-debug -j1 -R '^(script_net[.]|script[.])' --output-on-fai
 `build-debug/mathot_script_aot_test_*.c` dosyaları incelenebilir.
 Bu koşu yerel Linux hedefini doğrular. Çapraz derleme için
 [ana makine derleyicisi](../src/script/README.md) ayrıca gerekir.
+
+## D13.1 · Player betik değişikliği
+
+SDL, Vulkan ve Xvfb kurulumu sonrasında depo kökünde çalıştır:
+
+```sh
+cmake --preset debug -B build-game -DMATHOT_GRAPHICS=ON \
+  -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON -DMATHOT_GAME_SCRIPTS="$PWD/tests/aot/game"
+cmake --build build-game -j1 --target mathot_player mathot_editor_app mathot_script_aot_test
+ctest --test-dir build-game -R '^script[.]' --output-on-failure
+SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy xvfb-run -a python3 tests/aot_player.py build-game/mathot-player
+```
+
+Test geçici projeyi Linux paketi olarak açar. Derlenmiş, düzenlenmiş, geçersiz ve geri yüklenmiş kaynak
+için puanı ve derlenmiş çağrı günlüğünü birlikte denetler.

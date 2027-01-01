@@ -1,0 +1,1 @@
+fn double_it(n: int) -> int { return n * 2; }

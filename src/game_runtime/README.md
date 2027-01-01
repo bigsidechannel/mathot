@@ -24,3 +24,12 @@ contacts, the SDK's point queries and Studio's overlay. Grid navigation
 samples those boxes at native cell centers. Geometry outside that grid still
 participates in collision checks. The dependency watcher, palette actions and
 file dialog live in [Studio](../../apps/studio/README.md).
+
+### Precompiled rule calls
+
+Set `MATHOT_GAME_SCRIPTS` to a directory of distributable Script 2.0 files when
+configuring a graphics build. Both Studio and Player embed those sources and
+their compiled functions. The shared runtime checks the actual file bytes on
+each rule call. An edited file goes through the normal compiler and VM until
+a matching build is available. Keep the scripts in the game package.
+See the [build example](../script/README.md) and [Player test](../../tests/aot_player.py).

@@ -1,4 +1,7 @@
 #include "sim_internal.h"
+#ifdef MT_GAME_AOT
+#include "script2_aot.h"
+#endif
 #include "staging.h"
 #include "studio.h"
 #include <errno.h>
@@ -1325,9 +1328,14 @@ static void studio_exec_rule_script(Studio *s, const StudioRule *r,
     return;
   }
   src[got] = '\0';
-  MtVm2Program *prog = (MtVm2Program *)calloc(1U, sizeof *prog);
+  bool compile_source = true;
+#ifdef MT_GAME_AOT
+  const MtScriptAot *native = mt_game_aot_find(src, got);
+  compile_source = native == NULL;
+#endif
+  MtVm2Program *prog = compile_source ? calloc(1U, sizeof *prog) : NULL;
   MtVm2State *vm = (MtVm2State *)calloc(1U, sizeof *vm);
-  if (!prog || !vm) {
+  if ((compile_source && !prog) || !vm) {
     free(prog);
     free(vm);
     free(src);
@@ -1337,8 +1345,9 @@ static void studio_exec_rule_script(Studio *s, const StudioRule *r,
   MtVm2HostBinding hosts[MT_RULES_BRIDGE_HOST_COUNT];
   (void)rule_script_hosts(hosts, MT_RULES_BRIDGE_HOST_COUNT);
   MtScript2Error err = {0};
-  if (mt_script2_compile(src, hosts, MT_RULES_BRIDGE_HOST_COUNT, prog, &err) !=
-      MT_SUCCESS) {
+  if (compile_source &&
+      mt_script2_compile(src, hosts, MT_RULES_BRIDGE_HOST_COUNT, prog, &err) !=
+          MT_SUCCESS) {
     free(prog);
     free(vm);
     free(src);
@@ -1387,12 +1396,21 @@ static void studio_exec_rule_script(Studio *s, const StudioRule *r,
   const MtVm2Context ctx = {.hosts = hosts,
                             .host_count = MT_RULES_BRIDGE_HOST_COUNT,
                             .user_data = &rc};
-  const MtResult res =
-      mt_vm2_call(vm, prog, &ctx, mt_vm2_sandbox_default(),
-                  (MtVm2CallSpec){.name = call.func_name,
-                                  .args = arg_vals,
-                                  .arg_types = arg_types,
-                                  .arg_count = call.arg_count});
+  const MtVm2CallSpec spec = {.name = call.func_name,
+                              .args = arg_vals,
+                              .arg_types = arg_types,
+                              .arg_count = call.arg_count};
+  MtResult res;
+#ifdef MT_GAME_AOT
+  if (native) {
+    res = mt_aot_call(native, vm, &ctx, mt_vm2_sandbox_default(), spec);
+    if (SDL_getenv("MATHOT_AOT_TRACE"))
+      SDL_Log("script_aot %s", call.script_path);
+  } else
+#endif
+  {
+    res = mt_vm2_call(vm, prog, &ctx, mt_vm2_sandbox_default(), spec);
+  }
   if (res == MT_SUCCESS && vm->status != MT_VM2_STATUS_FAULTED) {
     ++s->rule_script_calls;
     s->rule_script_last_result = vm->result;

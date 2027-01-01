@@ -29,7 +29,25 @@ static MtResult score(void *user, const int64_t *args, size_t n, int64_t *out) {
   return MT_SUCCESS;
 }
 
+static int check_directory(const char *path) {
+  char data[256];
+  FILE *fp = fopen(path, "rb");
+  CHECK(fp);
+  size_t n = fread(data, 1, sizeof(data), fp);
+  CHECK(n > 0 && n < sizeof(data) && !ferror(fp));
+  CHECK(fclose(fp) == 0);
+  CHECK(mt_game_aot_find(data, n));
+  CHECK(!mt_game_aot_find(data, n - 1));
+  data[0] = '!';
+  CHECK(!mt_game_aot_find(data, n));
+  return 0;
+}
+
 int main(void) {
+  CHECK(check_directory("game/award.mt2") == 0);
+  CHECK(check_directory("game/sub/double.mtscript") == 0);
+  CHECK(!mt_game_aot_find(NULL, 0));
+  CHECK(!mt_aot_script_parity.source);
   const MtScriptAot *a = &mt_aot_script_parity;
   static MtVm2Program source;
   static char text[4096];

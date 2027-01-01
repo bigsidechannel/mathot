@@ -1,0 +1,1 @@
+fn award(n: int) -> int { return rule_add_score(n); }

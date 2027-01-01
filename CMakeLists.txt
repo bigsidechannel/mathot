@@ -135,6 +135,7 @@ if(PROJECT_IS_TOP_LEVEL)
       set_tests_properties(script.script_aot PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests/aot")
       mathot_aot(mathot_script_aot_test parity tests/aot/parity.mt2)
       mathot_aot(mathot_script_aot_test host tests/aot/host.mtscript RULES)
+      mathot_aot_directory(mathot_script_aot_test tests/aot/game)
       add_test(NAME script.aot_compiler COMMAND "${CMAKE_COMMAND}"
         "-DTOOL=$<TARGET_FILE:mtscript>" -P compiler.cmake
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests/aot")
@@ -205,6 +206,7 @@ if(MATHOT_CHECK_SDL)
   endif()
 endif()
 
+set(MATHOT_GAME_SCRIPTS "" CACHE PATH "Script 2.0 directory to embed in Studio and Player")
 option(MATHOT_GRAPHICS "Build the SDL3 and Vulkan renderer" OFF)
 option(MATHOT_GPU_TESTS "Run tests that require a desktop and Vulkan" OFF)
 if(MATHOT_GRAPHICS)
@@ -249,6 +251,10 @@ if(MATHOT_GRAPHICS)
       "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
     target_link_libraries(mathot_studio_runtime PRIVATE mathot_editor_core mathot::mathot SDL3::SDL3)
+    if(MATHOT_GAME_SCRIPTS)
+      mathot_aot_directory(mathot_studio_runtime "${MATHOT_GAME_SCRIPTS}")
+      target_compile_definitions(mathot_studio_runtime PRIVATE MT_GAME_AOT=1)
+    endif()
     add_executable(mathot_editor_app apps/studio/editor.c
       apps/studio/edit_storage.c tests/studio/foundation_test.c
       tests/studio/foundation_systems_test.c tests/studio/foundation_pipeline_test.c
