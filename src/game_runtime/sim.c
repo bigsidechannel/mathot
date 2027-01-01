@@ -933,12 +933,14 @@ static void sim_mirror_var_to_store(Studio *s, const char *name,
                     &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
                                  .type = MT_VAR_INT64,
                                  .name = name,
-                                 .initial_value = mt_var_value_int64(value)},
-                    &new_id) == MT_SUCCESS &&
-      SDL_strcmp(name, "score") == 0 && s->score_var_id == 0U) {
-    s->score_var_id = new_id;
-    s->app.preview_score = value;
-    s->last_synced_score = value;
+                                 .initial_value = mt_var_value_int64(0)},
+                    &new_id) == MT_SUCCESS) {
+    (void)mt_var_set(&s->var_store, new_id, mt_var_value_int64(value));
+    if (SDL_strcmp(name, "score") == 0 && s->score_var_id == 0U) {
+      s->score_var_id = new_id;
+      s->app.preview_score = value;
+      s->last_synced_score = value;
+    }
   }
 }
 
@@ -1070,6 +1072,12 @@ static bool rule_exec_scene_target(Studio *s, int rule_idx, const char *target,
     for (int k = 0; k < s->studio_rule_count; ++k)
       s->studio_rules[k].consumed = false;
     s->rule_vars.count = 0;
+    for (size_t vi = 0U; vi < s->var_store.count; ++vi) {
+      const MtVarEntry *ve = mt_var_at(&s->var_store, vi);
+      if (ve && ve->scope == MT_VAR_SCOPE_SCENE && !ve->persistent &&
+          ve->id != s->score_var_id)
+        (void)mt_var_set(&s->var_store, ve->id, ve->initial_value);
+    }
     s->rule_break_hit = 0;
     if (collect_count)
       *collect_count = 0;
