@@ -18,6 +18,8 @@ Her komutu depo kökünden çalıştır. Bir becerinin bulunması görev izni ve
 - [mathot-conduct](../.agents/skills/mathot-conduct/SKILL.md) · Kullanıcının açıkça istediği çok ajanlı Mathot görevini koordine ederken kullan.
 - [mathot-implement](../.agents/skills/mathot-implement/SKILL.md) · Sınırları belirli bir Mathot uygulama görevini üstlenen geliştirici veya işçi için kullan.
 - [mathot-verify](../.agents/skills/mathot-verify/SKILL.md) · Mathot tesliminde uygulamayı kabul koşullarıyla karşılaştırıp kanıt toplarken kullan.
+- [mathot-colab](../.agents/skills/mathot-colab/SKILL.md) · Ağır C23 derleme, ASan/UBSan/GCC Release, clang-tidy/format veya Vulkan/Xvfb/llvmpipe testlerini Google Colab üzerinde çalıştırırken kullan.
+- [mathot-release](../.agents/skills/mathot-release/SKILL.md) · Mathot sürüm paketleme, lisans/bildirim denetimi ve dağıtım kontrolü sırasında kullan.
 
 ## Motor modülleri
 
