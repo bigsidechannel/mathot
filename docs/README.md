@@ -10,6 +10,8 @@
 
 | Soru | Belge |
 |---|---|
+| Studio ve motor için hangi kararlar alındı? | [2.1 tasarımı](kararlar/006-profesyonel-studio.md) · [Faz takibi](atlas/studio.svg) |
+| Linux deneme derlemesini nasıl açarım? | [Studio geliştirme başlatıcısı](GETTING_STARTED.md#linux-development-launcher) |
 | Yeni dönem (2.1 → 3.0+) mühendislik hedefleri nelerdir? | [Gelecek hedefleri ve mimari vizyon](GELECEK_HEDEFLERI.md) |
 | Hangi hedefler için paket teslim edildi? | [Hedefler ve paketler](atlas/HEDEFLER.md) |
 | İlk kullanıcı testi nasıl yapılır? | [Oturum adımları](KABUL_KRITERLERI.md#ilk-kullanıcı-oturumu) |

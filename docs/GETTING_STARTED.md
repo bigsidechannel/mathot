@@ -50,6 +50,26 @@ cmake --build build-gpu -j1
 ./build-gpu/mathot-player --project my-first-game
 ```
 
+### Linux development launcher
+
+In a local Git checkout with the Studio prerequisites, Bash and `flock`, run
+`./scripts/studio-dev.sh` to build and open Studio. This also works on Fedora
+Workstation. The Hub creates new template projects under
+`~/Projects/MathotGames/`. Keep your own projects outside the build directory.
+
+- Run `./scripts/studio-dev.sh --update` after each feature commit to refresh
+  Studio, Player and editor data together. A normal launch checks local HEAD
+  and attempts the same update on demand. The launcher never pulls from GitHub.
+- Run `./scripts/studio-dev.sh --status` to compare the checkout and active
+  build. The stable executable is `build-studio-dev/current/mathot-editor`.
+  Use the launcher for automatic updates. Restart Studio to pick up a new build.
+- Run `./scripts/studio-dev.sh --project /absolute/path/to/game` to open an
+  existing project. The launcher forwards Studio arguments.
+- Pending tracked edits block a refresh. If the build or foundation check fails,
+  the launcher reports the error and opens the previous build when available.
+  Automatic updates log to `build-studio-dev/update.log`. Each successful build
+  keeps its own `run.*` directory for sessions already using it.
+
 ## 5. Unified CLI (`tools/mathot_cli.py`)
 
 Run these examples separately from the repository root. The keyboard suite needs a graphical session. Web packaging needs a WebAssembly build of [Star Courier](../showcase/star_courier/README.md).

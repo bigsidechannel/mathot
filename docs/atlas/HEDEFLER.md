@@ -1,12 +1,12 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 23/172 (%13,4) · 149 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 23/178 (%12,9) · 155 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
 Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış paket yeterlidir. Tam kabul ayrıca değerlendirilir.
 
-## 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma (0/9)
+## 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma (0/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -18,7 +18,8 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-01.06 | 2D Kırılma, Su Yansıması ve Bozulma Katmanı (Refraction & Distortion) | — | Planlandı |
 | GH-01.07 | Canlı SPIR-V Özel Kullanıcı Materyalleri (MtMaterial2D) | — | Planlandı |
 | GH-01.08 | Dinamik GPU Mega-Atlas ve Sıkıştırılmış Doku Akışı | — | Planlandı |
-| GH-01.09 | Alt-Piksel Titremesiz (Jitter-Free) Çoklu Çözünürlük ve VRR Sunumu | — | Planlandı |
+| GH-01.09 | Alt-Piksel Titremesiz (Jitter-Free) Çoklu Çözünürlük ve VRR Sunumu | D16.6 | Planlandı |
+| GH-01.10 | Doku bazında ölçekleme ve mip zinciri | D16.1, D16.2, D16.3, D16.4, D16.5, D16.6, D16.7 | Planlandı |
 
 ## 02 · İleri 2D İskelet, Deformasyon ve Prosedürel Animasyon (0/9)
 
@@ -76,7 +77,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-05.08 | Çapraz Platform SIMD Soyutlaması (MtSimd4f) | — | Planlandı |
 | GH-05.09 | Hiyerarşik Bellek Bütçesi Kotaları ve Parçalanma Denetçisi | — | Planlandı |
 
-## 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi (9/9)
+## 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi (9/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -87,14 +88,15 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-06.05 | Language Server Protocol (mathot_cli.py lsp) Sunucusu | D12.2 | Teslim var |
 | GH-06.06 | mtscript -> C23 AOT (Ahead-of-Time) Derleyici | D12.3, D13.1 | Teslim var |
 | GH-06.07 | mathot_sdk2d.h ABI v2 ve Şema Göçlü C23 Hot-Reload | D14.1 | Teslim var |
-| GH-06.08 | Kodsuz Rules (mathot-rules-v2) ↔ Betik Köprüsü | D12.2 | Teslim var |
+| GH-06.08 | Kodsuz Rules (mathot-rules-v2) ↔ Betik Köprüsü | D12.2, D15.4 | Teslim var |
 | GH-06.09 | Güvenli Kum Havuzu (Deterministic Sandbox) Kotaları | D10.2 | Teslim var |
+| GH-06.10 | Oyundan bağımsız değişken, olay ve kural modeli | D15.1, D15.2, D15.3, D15.4, D15.5, D15.6, D15.7, D15.8, D17.7 | Planlandı |
 
-## 07 · Mathot Studio 3.0 — Profesyonel Üretim Ortamı ve Kullanıcı Deneyimi (2/9)
+## 07 · Mathot Studio 3.0 — Profesyonel Üretim Ortamı ve Kullanıcı Deneyimi (2/11)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
-| GH-07.01 | Project Hub (Karşılama ve Şablon Merkezi) | D10.3 | Teslim var |
+| GH-07.01 | Project Hub (Karşılama ve Şablon Merkezi) | D10.3, D17.1 | Teslim var |
 | GH-07.02 | Yerleştirilebilir (Docking) Çalışma Alanları ve Çoklu Monitör | — | Planlandı |
 | GH-07.03 | Ctrl+K Evrensel Komut Paleti ve Bulanık Arama (Fuzzy Finder) | D10.4 | Teslim var |
 | GH-07.04 | Yerleşik Sprite, 9-Slice, Pivot ve Hitbox Atölyesi | — | Planlandı |
@@ -103,6 +105,8 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-07.07 | C23 Studio Eklenti (Plugin) Mimarisi (MtStudioPluginApi) | — | Planlandı |
 | GH-07.08 | Git Dostu Sahne Birleştirme (scene-diff / scene-merge) ve WAL Çökme Kurtarma | — | Planlandı |
 | GH-07.09 | Etkileşimli Editör İçi Öğretici Turlar (Interactive Tours) | — | Planlandı |
+| GH-07.10 | Sahne yüklemeden çalışan Hub ve boş şablon | D17.1, D17.2 | Planlandı |
+| GH-07.11 | Studio panel düzeni ve kural düzenleme | D17.3, D17.4, D17.5, D17.6, D17.7, D17.8, D17.9, D17.10 | Planlandı |
 
 ## 08 · Etkileşimli Ses Motoru, Müzik Durum Sistemi ve Saf C23 DSP (0/9)
 
@@ -151,14 +155,14 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
 | GH-11.01 | Esnek Kutu Düzenleyici Oyun UI Çerçevesi (MtGameUi 2.0) | — | Planlandı |
-| GH-11.02 | Zengin Hazır Oyun Bileşenleri ve Veri Bağlama | — | Planlandı |
+| GH-11.02 | Zengin Hazır Oyun Bileşenleri ve Veri Bağlama | D15.5 | Planlandı |
 | GH-11.03 | Çok Kanallı MSDF + Dinamik Unicode Glif Atlası | — | Planlandı |
 | GH-11.04 | Küresel Tipografi, BiDi (Sağdan Sola) ve Zengin Metin Etiketleri | — | Planlandı |
 | GH-11.05 | Dinamik Girdi İkonu Değiştirme (Auto Input Prompts) | — | Planlandı |
 | GH-11.06 | UI Geçiş Animasyonları ve Ses Bağlantıları | — | Planlandı |
 | GH-11.07 | Evrensel Oyun Erişilebilirliği (a11y 2.0) | — | Planlandı |
 | GH-11.08 | Üretim Sınıfı Yerelleştirme (i18n 2.0) | — | Planlandı |
-| GH-11.09 | Studio Görsel UI Tasarımcısı ve Çözünürlük Simülatörü | — | Planlandı |
+| GH-11.09 | Studio Görsel UI Tasarımcısı ve Çözünürlük Simülatörü | D17.8 | Planlandı |
 
 ## 12 · GPU Parçacık Sistemleri, 2D Görsel Efektler (VFX) ve Akışkan Şeritler (0/8)
 
@@ -173,7 +177,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-12.07 | Studio Gerçek Zamanlı VFX Düzenleyici | — | Planlandı |
 | GH-12.08 | soft2d ve Düşük Güçlü Cihaz Otomatik VFX Ölçekleme | — | Planlandı |
 
-## 13 · Evrensel Çoklu Platform Yayınlama — Web, Mobil, El Konsolları ve Mağaza Entegrasyonları (0/9)
+## 13 · Evrensel Çoklu Platform Yayınlama — Web, Mobil, El Konsolları ve Mağaza Entegrasyonları (0/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -186,13 +190,14 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-13.07 | Linux Taşınabilir Dağıtım ve Steam Deck "Verified" Standardı | — | Planlandı |
 | GH-13.08 | İsteğe Bağlı Saf C Mağaza Köprüsü (MtStoreApi — Steamworks / GOG / Epic) | — | Planlandı |
 | GH-13.09 | Konsol Donanım Soyutlama Katmanı (MtPlatformHal) | — | Planlandı |
+| GH-13.10 | Her masaüstü sistemi için tek motor dağıtımı | D18.1, D18.2, D18.3, D18.4, D18.5, D18.6, D18.10 | Planlandı |
 
 ## 14 · Varlık Boru Hattı (Asset Pipeline 2.0), Sıkıştırılmış `.pak v2` ve Modlama Desteği (0/8)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
 | GH-14.01 | İçerik Adresli Artımlı Varlık Pişirici (MtAssetCooker) | — | Planlandı |
-| GH-14.02 | Otomatik Atlas Paketleme, Şeffaf Kenar Kırpma ve Piksel Kanaması (Pixel Extrusion) | — | Planlandı |
+| GH-14.02 | Otomatik Atlas Paketleme, Şeffaf Kenar Kırpma ve Piksel Kanaması (Pixel Extrusion) | D16.4 | Planlandı |
 | GH-14.03 | .pak v2 Blok Sıkıştırmalı ve Bellek Eşlemeli Arşiv Biçimi | — | Planlandı |
 | GH-14.04 | Katmanlı Sanal Dosya Sistemi (VFS — Yama, DLC ve Mod Önceliği) | — | Planlandı |
 | GH-14.05 | Ed25519 Paket Bütünlük İmzası ve Bozulma Koruması | — | Planlandı |
@@ -219,7 +224,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 |---|---|---|---|
 | GH-16.01 | Sürekli Ayrıştırıcı ve Baytkod Fuzzing Korpusu (LibFuzzer) | — | Planlandı |
 | GH-16.02 | Otonom Oyun Oynayan Test Botları (Headless Gameplay Bots) | — | Planlandı |
-| GH-16.03 | Çapraz Çizici Algısal Altın Görüntü Eşliği (soft2d ↔ Lavapipe ↔ Fiziksel GPU) | — | Planlandı |
+| GH-16.03 | Çapraz Çizici Algısal Altın Görüntü Eşliği (soft2d ↔ Lavapipe ↔ Fiziksel GPU) | D16.7 | Planlandı |
 | GH-16.04 | Otomatik Performans Gerileme Bekçisi (CI Benchmark Gate) | — | Planlandı |
 | GH-16.05 | ThreadSanitizer (TSan) ve MemorySanitizer (MSan) CI Matrisi | — | Planlandı |
 | GH-16.06 | Özellik Tabanlı (Property-Based) ve Durum Makinesi Rastgele Testleri | — | Planlandı |
@@ -243,16 +248,16 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
-| GH-18.01 | 12 Üretim Kalitesinde Tür Başlangıç Şablonu (mathot_cli.py new) | D10.3, D11.2 | Teslim var |
+| GH-18.01 | 12 Üretim Kalitesinde Tür Başlangıç Şablonu (mathot_cli.py new) | D10.3, D11.2, D17.2 | Teslim var |
 | GH-18.02 | Tarayıcı İçi Canlı Kod + WebAssembly Oyun Alanı (Mathot Playground) | D11.3 | Teslim var |
-| GH-18.03 | "Sıfırdan Yayına Mathot 2D Kitabı" (İngilizce & Türkçe Tam Sürüm) | — | Planlandı |
+| GH-18.03 | "Sıfırdan Yayına Mathot 2D Kitabı" (İngilizce Tam Sürüm) | — | Planlandı |
 | GH-18.04 | Mathot 2D Tarif Defteri (*50+ Problem-Çözüm Tarifi*) | — | Planlandı |
 | GH-18.05 | Vitrin Oyunları Mimari Otopsi Rehberleri | — | Planlandı |
 | GH-18.06 | CC0 Başlangıç Varlık Paketi (Starter Asset Pack) | — | Planlandı |
 | GH-18.07 | 1.x / Diğer 2D Motorlardan Göç Kılavuzları | — | Planlandı |
-| GH-18.08 | Her Belge Kod Örneğinin CI'da Otomatik Derlenmesi (Doctest Disiplini) | D11.2 | Teslim var |
+| GH-18.08 | Her Belge Kod Örneğinin CI'da Otomatik Derlenmesi (Doctest Disiplini) | D11.2, D18.8 | Teslim var |
 
-## 19 · Ekosistem, Paket Yöneticisi, Açık Standart Köprüleri ve Topluluk Altyapısı (0/7)
+## 19 · Ekosistem, Paket Yöneticisi, Açık Standart Köprüleri ve Topluluk Altyapısı (0/8)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -262,7 +267,8 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-19.04 | Tiled, LDtk, TexturePacker ve Audacity/Reaper İşaretçi Köprüleri | — | Planlandı |
 | GH-19.05 | Harici Dil Bağlamaları İçin Kararlı Saf C ABI (libmathot_capi) | — | Planlandı |
 | GH-19.06 | Game Jam Hızlı Başlatma ve Tek Tıkla Teslim Modu (mathot_cli.py jam) | — | Planlandı |
-| GH-19.07 | Canlı Dokümantasyon ve Örnek Vitrin Barındırma Otomasyonu | — | Planlandı |
+| GH-19.07 | Canlı Dokümantasyon ve Örnek Vitrin Barındırma Otomasyonu | D18.8 | Planlandı |
+| GH-19.08 | İngilizce ürün yüzeyi ve tek belge sitesi | D18.7, D18.8, D18.9, D18.10 | Planlandı |
 
 ## 20 · Mathot 3.0 Ufku — 2.5D Hibrit Derinlik (HD-2D), Yüksek Frekanslı Sunum ve Ticari Ölçek (0/9)
 
@@ -274,6 +280,6 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-20.04 | Ultra Düşük Gecikmeli Girdi-Foton (Input-to-Photon) Boru Hattı | — | Planlandı |
 | GH-20.05 | Büyük Ticari Projeler İçin Çoklu Ekip ve Büyük Depo Ölçeklenebilirliği | — | Planlandı |
 | GH-20.06 | Bulut Kayıt Çakışma Çözücüsü ve Kriptografik İlerleme Koruması | — | Planlandı |
-| GH-20.07 | Uzun Ömürlü Geriye Uyumluluk ve Otomatik Proje Göç Aracı (mathot_cli.py migrate) | — | Planlandı |
+| GH-20.07 | Uzun Ömürlü Geriye Uyumluluk ve Otomatik Proje Göç Aracı (mathot_cli.py migrate) | D15.7 | Planlandı |
 | GH-20.08 | Tam Kapsamlı Bayrak Gemisi Oyun (*Mathot Flagship Vertical Slice*) | — | Planlandı |
 | GH-20.09 | Sıfır Regresyonlu 3.0 Ticari Üretim Sertifikası | — | Planlandı |

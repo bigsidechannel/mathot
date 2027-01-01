@@ -2,7 +2,7 @@
 
 Bu belge [vizyon](ROADMAP.md), [2D motor yol haritası](ROADMAP.md),
 [ana plan](ROADMAP.md) ve [güncel devir](DURUM.md) temel alınarak
-otonom geliştirme paketlerini (`Dalga 1–14`) ve insan/dış donanım
+otonom geliştirme paketlerini (`Dalga 1–18`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 Her yeni hedef ve paket durumunda [README göstergelerini](atlas/README.md) aynı teslimde yenile. [Paket kapsamı](atlas/HEDEFLER.md) benzersiz GH kimlikleri üzerinden hesaplanır.
@@ -180,6 +180,59 @@ Her yeni hedef ve paket durumunda [README göstergelerini](atlas/README.md) ayn�
 ## Dalga 14 · C23 oyun modülleri
 
 - [x] D14.1 `GH-06.07` · [C23 SDK](C23_SDK_VSCODE_TR.md) ABI v2, isim ve tipe göre durum göçü ve Studio alan düzenleme. [Colab](COLAB.md) Debug 4/4 geçti. [Dinamik yükleme testi](../tests/studio/reload_library.c) Release, ASan ve UBSan profillerinde v1 tablo uyumunu, v2 alan sırası değişimini, yeni varsayılanları ve geçersiz adaydan sonra eski modülün çalışmasını doğruladı.
+
+## Mathot 2.1 · Studio ve motor geliştirme programı
+
+[Altı mimari karar ve kabul ölçütleri](kararlar/006-profesyonel-studio.md) · [Fazların durumu](atlas/studio.svg)
+
+Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı dalgayı, ikinci sayı faz içindeki işi gösterir. D15 ile D16 ayrı yürütülebilir. D17 ikisinin arabirimlerini, D18 son Studio ürününü kullanır. Önce D15.1 üzerinde çalış. Kabul kanıtını ilgili satıra ekleyip işareti güncelle. Bir hedefin önceki teslimleri yeni satırları kapatmaz.
+
+## Dalga 15 · Faz 1 · Oyun mantığından bağımsız motor · P0
+
+- [ ] D15.1 `GH-06.10` · Çekirdeği boş başlat. Düğüm, kural ve HUD sayısı sıfır olsun. Örnek sahne yalnız açık seçimle yüklensin.
+- [ ] D15.2 `GH-06.10` · Kimliği sabit, tür ve kapsam denetimli değişken deposu kur. Yeniden adlandırma bağları korusun. Tür ve kapasite hatalarında durum değişmesin.
+- [ ] D15.3 `GH-06.10` · Girdi, temas, zamanlayıcı, betik ve C23 olaylarını sıralı kuyruğa bağla. Döngü ve taşma tanı üretip aynı adımda dursun.
+- [ ] D15.4 `GH-06.10` `GH-06.08` · Inspector ve Drawer için tek olay, koşul ve eylem biçimi kullan. C ve Python kural dönüşümleri aynı sonucu versin.
+- [ ] D15.5 `GH-06.10` `GH-11.02` · Metin, çubuk ve görünürlüğü değişkenlere bağla. Betik veya modül değişikliği aynı karede görünsün.
+- [ ] D15.6 `GH-06.10` · Puan, otomatik hareket ve hedef animasyonunu örnek proje verisine taşı. Dosya adını değiştirmek oyun davranışını değiştirmesin.
+- [ ] D15.7 `GH-06.10` `GH-20.07` · Eski Rules, UI, kayıt ve ABI v1/v2 için uyarlayıcı ekle. Açılış dosya yazmasın, başarısız göç geri alınsın.
+- [ ] D15.8 `GH-06.10` · Tüm kalıcı değişkenleri kaydet ve geri yükle. Aynı girdide önizleme, tekrar ve paketli Player durum özetleri eşleşsin.
+
+## Dalga 16 · Faz 2 · Çizim ve varlık kalitesi · P1
+
+- [ ] D16.1 `GH-01.10` · İçe aktarmada profil, renk uzayı, alfa ve mip tercihini sakla. Eksik üstveride eski proje görünümünü koru.
+- [ ] D16.2 `GH-01.10` · Vulkan mip zinciri, geçişler ve görünüm aralığını uygula. Tek boyutlu ve tek sayılı dokular ile desteklenmeyen biçimi sına.
+- [ ] D16.3 `GH-01.10` · Trilinear örnekleme ve LOD sınırlarını gerçek seviye sayısına bağla. Tek seviyeli doku güvenli kalsın.
+- [ ] D16.4 `GH-01.10` `GH-14.02` · Atlas kenarlarını genişlet ve alfa duyarlı filtrele. Küçültmede komşu kare rengi ve koyu hale oluşmasın.
+- [ ] D16.5 `GH-01.10` · Pixel Art ve Smooth 2D profilleri aynı sahnede, sprite ve dış harita karolarında çalışsın.
+- [ ] D16.6 `GH-01.10` `GH-01.09` · Kesirli zoom ve kamera kaydırmasında piksel hizasını profile göre uygula. Oyun ve düzenleme ölçeklerini ayırt et.
+- [ ] D16.7 `GH-01.10` `GH-16.03` · Referans görüntüleri, VRAM ve kare süresi farklarını kaydet. Yazılım ve fiziksel GPU sonuçlarını ayır.
+
+## Dalga 17 · Faz 3 · Profesyonel Studio · P1
+
+- [ ] D17.1 `GH-07.10` `GH-07.01` · Project Hub bağımsız açılış durumu olsun. Esc, bulunamayan proje ve doğrudan proje açılışını sına.
+- [ ] D17.2 `GH-07.10` `GH-18.01` · Empty 2D ve Minimal Technical Showcase ekle. CLI ve Hub çıktıları eşleşsin. Sıfır düğümü ve 16 üzeri katalogları sına.
+- [ ] D17.3 `GH-07.11` · Tema, ölçek ve ortak denetim ölçülerini tek kaynaktan üret. Çizim ve tıklama alanları örtüşsün.
+- [ ] D17.4 `GH-07.11` · Araç çubuğunu eylem gruplarına ayır. Outliner araması, seçim ve uzun adlar dar görünümde de erişilebilir olsun.
+- [ ] D17.5 `GH-07.11` · Inspector yalnız seçili nesnenin bileşenlerini ve kurallarını göstersin. Seçim yokken proje kapsamını açıkça belirt.
+- [ ] D17.6 `GH-07.11` · Assets, Rules, Animation, Systems ve Console sekmelerini ayır. Klasör ağacını arama, tür filtresi ve dosya alanından ayır.
+- [ ] D17.7 `GH-07.11` `GH-06.10` · Tek Add Rule akışında olay, koşul ve eylem düzenle. Geçersiz hedefi işaretle, geri almayı sına.
+- [ ] D17.8 `GH-07.11` `GH-11.09` · Değişken ve HUD bağlama panellerini ekle. Tür seçimi, önizleme ve kopuk bağ tanısını doğrula.
+- [ ] D17.9 `GH-07.11` · DPI matrisi, odak sırası, klavye ve dar görünümü sına. İşlemler yalnız renge veya fareye bağlı kalmasın.
+- [ ] D17.10 `GH-07.11` · Gerçek Hub, boş sahne ve bağlama akışından güncel ürün görselleri üret. Sürüm, ölçek ve örnek proje kaynağını kaydet.
+
+## Dalga 18 · Faz 4 · Dağıtım ve ürün dili · P0
+
+- [ ] D18.1 `GH-13.10` · Yörünge Lab bağımlılığını uyumlu Mathot 2.x sürümüne geçir. Var olan oyunun bağımsız derlemesini ve açılışını koru.
+- [ ] D18.2 `GH-13.10` · Üç vitrin oyununu varlık, lisans ve testleriyle Yörünge Lab'a taşı. Bağımsız CI geçince motor bağımlılıklarını kaldır ve README bağlantılarını doğrula.
+- [ ] D18.3 `GH-13.10` · Tek Windows x64 ZIP hazırla. Temiz VM'de Studio, Player ve SDK tüketicisini doğrula. GPU test kiti CI'da kalsın.
+- [ ] D18.4 `GH-13.10` · Tek Linux x64 tar.gz hazırla. Kaynak ağacından ayrı dizinde Studio, Player ve SDK ile oyun üret.
+- [ ] D18.5 `GH-13.10` · Tek macOS arm64 DMG içinde grafik destekli Studio, Player ve SDK'yı gerçek macOS çalıştırıcısında sına.
+- [ ] D18.6 `GH-13.10` · Merkezi sürüm akışında yalnız üç motor arşivi ve SHA256SUMS kabul et. Eksik, fazla ve yanlış sürümlü dosyaları reddet.
+- [ ] D18.7 `GH-19.08` · UI, CLI, API, hata metinleri, katkı rehberi, değişiklik günlüğü ve sürüm notlarını İngilizce yap. CI dil denetimi ekle.
+- [ ] D18.8 `GH-19.08` `GH-18.08` `GH-19.07` · Pages içinde İngilizce rehber, Playground ve Doxygen'ı birleştir. Eski bağlantıları yönlendir ve belge örneklerini çalıştır.
+- [ ] D18.9 `GH-19.08` · README ilk ekranına indirme, ürün görüntüsü ve belge bağlantısı koy. İngilizce atlas, örnek oyunlar ve güncel başlangıç komutlarını doğrula.
+- [ ] D18.10 `GH-13.10` `GH-19.08` · Üç temiz sistemde aynı adayın açılış, proje oluşturma, saklama, dışa aktarma ve yeniden çalıştırma kanıtlarını topla. Yayın ayrı kullanıcı onayı gerektirir.
 
 ## BLOCKED_HUMAN
 

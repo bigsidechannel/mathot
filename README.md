@@ -6,6 +6,12 @@
 
 [English documentation](https://melihbaha.github.io/mathot/) · [Türkçe belgeler](https://melihbaha.github.io/mathot/tr/) · [Script Playground](docs/PLAYGROUND.md) · [Oyun alanı](docs/OYUN_ALANI.md) · [Başlangıç](docs/BASLANGIC.md) · [İlk 2D oyununuz](docs/ILK_2D_OYUN.md)
 
+## Studio and engine quality · 2.1 plan
+
+[![Verified packages in the four development phases](docs/atlas/studio.svg)](docs/ROADMAP.md#current-focus)
+
+[Linux development launcher](docs/GETTING_STARTED.md#linux-development-launcher) · [Roadmap](docs/ROADMAP.md) · [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab)
+
 ## Roadmap progress · 2.1 → 3.0+
 
 [![Future goals covered by at least one delivered package, by engineering domain](docs/atlas/future.svg)](docs/atlas/HEDEFLER.md)

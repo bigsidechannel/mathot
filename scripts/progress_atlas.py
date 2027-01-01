@@ -248,6 +248,41 @@ def coverage(groups, end):
     return "\n".join(svg + ["</g></svg>", ""]), "\n".join(report)
 
 
+def studio_progress(packs):
+    """Count verified deliveries per phase, independent of earlier GH coverage."""
+    phases = [
+        ("D15", "Engine neutrality"),
+        ("D16", "Rendering and assets"),
+        ("D17", "Studio workspace"),
+        ("D18", "Distribution and docs"),
+    ]
+    rows = []
+    for wave, label in phases:
+        states = [p["state"] for key, p in packs.items() if key.startswith(wave + ".")]
+        if not states:
+            raise ValueError(f"Studio programında eksik dalga {wave}")
+        rows.append((label, states.count("done"), len(states)))
+    total = sum(n for _, _, n in rows)
+    done = sum(d for _, d, _ in rows)
+    svg = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 260" width="1080" height="260" role="img">',
+        f'<title>Mathot 2.1 · {done}/{total} packages verified</title>',
+        '<rect width="1080" height="260" rx="14" fill="#0d1117"/>',
+        '<g font-family="DejaVu Sans,sans-serif" font-size="20" fill="#eef5ff">',
+        '<text x="32" y="46" font-size="25" font-weight="bold">Mathot 2.1   /   Implementation plan</text>',
+        f'<text x="1048" y="46" text-anchor="end" fill="#42d392">{done}/{total} verified</text>',
+    ]
+    for index, (label, count, size) in enumerate(rows, 1):
+        y = 46 + 45 * index
+        svg.append(f'<text x="32" y="{y}" fill="#a8b8ce">0{index}</text>')
+        svg.append(f'<text x="85" y="{y}">{escape(label)}</text>')
+        for k in range(size):
+            color = "#42d392" if k < count else "#34445b"
+            svg.append(f'<rect x="{358+580*k/size:.1f}" y="{y-15}" width="{580/size-5:.1f}" height="16" rx="3" fill="{color}"/>')
+        svg.append(f'<text x="1048" y="{y}" text-anchor="end">{count}/{size}</text>')
+    return "\n".join(svg + ["</g></svg>", ""])
+
+
 def build():
     packs = packages((ROOT / "docs/DALGA_KUYRUGU.md").read_text(encoding="utf8"))
     with (BASE / "kriterler.tsv").open(encoding="utf8") as f:
@@ -258,7 +293,7 @@ def build():
     end = date.fromisoformat((BASE / "tarih.txt").read_text().strip())
     future = future_catalog((ROOT / "docs/GELECEK_HEDEFLERI.md").read_text(encoding="utf8"), packs)
     readme = (ROOT / "README.md").read_text(encoding="utf8")
-    for link in ("docs/atlas/future.svg", "docs/atlas/progress.svg", "docs/atlas/HEDEFLER.md"):
+    for link in ("docs/atlas/studio.svg", "docs/atlas/future.svg", "docs/atlas/progress.svg", "docs/atlas/HEDEFLER.md"):
         if f"]({link})" not in readme:
             raise ValueError(f"README bağlantısı eksik {link}")
     chart, report = coverage(future, end)
@@ -266,7 +301,7 @@ def build():
                 end=end.isoformat(), stats=stats(groups, end))
     template = (BASE / "panel.html.in").read_text(encoding="utf8")
     encoded = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
-    return {"future.svg": chart, "HEDEFLER.md": report,
+    return {"studio.svg": studio_progress(packs), "future.svg": chart, "HEDEFLER.md": report,
             "progress.svg": svg(groups, data["packs"], end), "index.html": template.replace("@DATA@", encoded)}
 
 

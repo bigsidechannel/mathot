@@ -6,6 +6,11 @@ Mevcut mimari temel için [Mimari](MIMARI.md), kısa sürüm özeti için [Ana Y
 
 ---
 
+[2.1 mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D18 paketleri](DALGA_KUYRUGU.md) önceliklidir.
+İlk Hub, tür şablonları ve belge örnekleri (`GH-07.01`, `GH-18.01`, `GH-18.08`) önceki kanıtlarını korur.
+Bağımsız açılış, panel düzeni, oyun mantığı, örnekleme, motor dağıtımı ve ürün dili için ayrı kabul tanımları açıldı.
+[Faz grafiği](atlas/studio.svg) yalnız bu programa ait paketleri sayar.
+
 ## 1. Değişmez Mimari DNA ve Mühendislik İlkeleri
 
 Yeni dönemdeki hiçbir özellik aşağıdaki yedi çekirdek ilkeyi zayıflatamaz:
@@ -34,7 +39,7 @@ flowchart LR
 
 | Sürüm Ufku | Ana Tema | Kapsanan Stratejik Alanlar | Birincil Çıktı |
 |---|---|---|---|
-| **2.1.x** | Geliştirici hızı, öğrenilebilirlik ve dünya inşası | Alan 04, 06, 07, 18, 19 | Project Hub, yerleşik betik sekmesi, Blob Auto-Tiling, 12 tür şablonu, Aseprite/LDtk/Tiled doğrudan köprüleri |
+| **2.1.x** | Studio ve motorun profesyonelleştirilmesi | Alan 01, 04, 06, 07, 13, 18, 19 | Genel oyun mantığı, doku kalitesi, tek dağıtım, İngilizce belgeler, bağımsız Project Hub, yerleşik betik sekmesi, Blob Auto-Tiling, 12 tür şablonu, Aseprite/LDtk/Tiled doğrudan köprüleri |
 | **2.2.x** | Görsel sıçrama, 2D ışık/gölge ve karakter hareketi | Alan 01, 02, 12 | 2D Render Graph, SDF yumuşak gölgeler, PBR-2D normal map, HDR post-process, 2D iskelet/IK/mesh deformasyon, GPU parçacıklar |
 | **2.3.x** | Derin mekanikler, etkileşimli ses ve tipografi | Alan 03, 08, 10, 11 | Tam fizik eklem çözücü, yıkılabilir 2D arazi, akışkanlar, uyarlanabilir müzik/DSP, MSDF zengin metin, erişilebilirlik ve diyalog motoru |
 | **2.4.x** | Ölçeklenebilir veri yönelimli çekirdek | Alan 05, 14, 15, 16 | SoA arketip ECS, iş çalan fiber görev grafiği, sonsuz dünya yığın akışı, `.pak v2` artımlı varlık pişirici, yerleşik kare/GPU profilleyici |
@@ -64,6 +69,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 - **`GH-01.07` · Canlı SPIR-V Özel Kullanıcı Materyalleri (`MtMaterial2D`):** Kullanıcının yazdığı `.frag` / `.vert` gölgelendiricilerini arka planda derleyip SPIR-V yansımasıyla (`uniform` / `push_constant` alanlarını otomatik çıkararak) Studio Inspector'da anında sürgü ve renk seçiciye dönüştürme; derleme hatasında önceki çalışan pipeline'ı koruma.
 - **`GH-01.08` · Dinamik GPU Mega-Atlas ve Sıkıştırılmış Doku Akışı:** Çalışma zamanında skyline/shelf algoritmasıyla kendini birleştiren (defragmenting) LRU doku sayfaları; masaüstünde `BC7`, mobil ve web hedeflerinde `ASTC` / `ETC2` donanım sıkıştırmalı doku yükleme.
 - **`GH-01.09` · Alt-Piksel Titremesiz (Jitter-Free) Çoklu Çözünürlük ve VRR Sunumu:** Tamsayı ölçekli piksel sanatı kipi ile pürüzsüz alt-piksel HD vektör kamera kipini aynı sahnede karıştırabilme; `60/120/144/240 Hz` değişken yenileme hızı (FreeSync/G-Sync) düşük gecikmeli swapchain zamanlaması.
+- **`GH-01.10` · Doku bazında ölçekleme ve mip zinciri:** Smooth 2D ve Pixel Art aynı sahnede çalışır. %58 dahil kesirli yakınlaştırmada karolar ve sprite atlasları sızıntı, titreme ve bellek maliyeti açısından karşılaştırılır.
 
 ---
 
@@ -144,6 +150,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 - **`GH-06.07` · `mathot_sdk2d.h` ABI v2 ve Şema Göçlü C23 Hot-Reload:** C23 `MT_EXPORT_FIELD` yansıma makrolarıyla oyun `struct` alanlarını Studio Inspector'da otomatik düzenlenebilir kılma; geliştirici `GameState` yapısına yeni alan eklediğinde bile mevcut çalışma zamanı durumunu isim/tip eşleşmesiyle çökmeden yeni DLL/SO'ya aktarma.
 - **`GH-06.08` · Kodsuz Rules (`mathot-rules-v2`) ↔ Betik Köprüsü:** Mevcut görsel Olay-Eylem kurallarından özel betik fonksiyonlarını parametrelerle çağırabilme ve karmaşıklaşan bir görsel kural listesini tek tıkla okunabilir Mathot Script koduna dönüştürebilme.
 - **`GH-06.09` · Güvenli Kum Havuzu (Deterministic Sandbox) Kotaları:** Betik başına maksimum CPU talimat bütçesi, maksimum yığın/çağrı derinliği ve dosya/ağ erişim yasağı ile hem sonsuz döngülerin editörü dondurmasını önleme hem de güvenli oyuncu modlamasını mümkün kılma.
+- **`GH-06.10` · Oyundan bağımsız değişken, olay ve kural modeli:** Başlangıçta puan ve oyun davranışı yoktur. Kurallar, Script, C23, HUD, kayıt ve tekrar aynı tür denetimli veriyi kullanır. Eski projeler açılırken değişmez.
 
 ---
 
@@ -151,7 +158,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 **Mimari sıçrama:** Obsidian Dark tasarım sistemini (`docs/UI_TASARIM_SISTEMI.md`) tam teşekküllü, klavye öncelikli, çok monitörlü, eklenti destekli ve ekip çalışmasına uygun bir 2D oyun üretim stüdyosuna evriltmek.
 
-- **`GH-07.01` · Project Hub (Karşılama ve Şablon Merkezi):** `mathot-editor` argümansız açıldığında son projeleri küçük sahne önizlemeleriyle listeleyen, tek tıkla tür şablonlarından yeni proje oluşturan, vitrin oyunlarını kopyalayan ve eksik SDK/sürüm uyarılarını gösteren başlangıç ekranı.
+- **`GH-07.01` · Project Hub (Karşılama ve Şablon Merkezi):** `mathot-editor` argümansız açıldığında son projeleri küçük sahne önizlemeleriyle listeleyen, tek tıkla tür şablonlarından yeni proje oluşturan, harici vitrin oyunlarına yönlendiren ve eksik SDK/sürüm uyarılarını gösteren başlangıç ekranı.
 - **`GH-07.02` · Yerleştirilebilir (Docking) Çalışma Alanları ve Çoklu Monitör:** Panelleri sürükleyip bölme/sekmeleştirme, ikinci monitöre ayrı işletim sistemi penceresi olarak ayırma ve tek tuşla *Scene*, *Tilemap*, *Animation*, *Scripting*, *Audio*, *Profile* çalışma alanı düzenleri arasında geçiş.
 - **`GH-07.03` · `Ctrl+K` Evrensel Komut Paleti ve Bulanık Arama (Fuzzy Finder):** Sahne düğümleri, varlık dosyaları, editör komutları, ayarlar ve kılavuz başlıkları arasında milisaniyede bulanık arama yapıp klavyeden el kaldırmadan her eylemi çalıştırma.
 - **`GH-07.04` · Yerleşik Sprite, 9-Slice, Pivot ve Hitbox Atölyesi:** Harici araca çıkmadan sprite pivot noktasını, UI 9-slice kenar boşluklarını, animasyon kare dilimlerini ve kareye özel saldırı/hasar kutularını (`hitbox` / `hurtbox`) doğrudan görsel tuval üzerinde çizme.
@@ -160,6 +167,8 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 - **`GH-07.07` · C23 Studio Eklenti (Plugin) Mimarisi (`MtStudioPluginApi`):** Ekiplerin oyuna özel diyalog tablosu, düşman dalga düzenleyicisi veya özel gizmo panellerini saf C23 paylaşımlı modülü olarak Studio'ya güvenli ABI üzerinden bağlayabilmesi.
 - **`GH-07.08` · Git Dostu Sahne Birleştirme (`scene-diff` / `scene-merge`) ve WAL Çökme Kurtarma:** İki geliştiricinin aynı sahnede farklı düğümleri düzenlediğinde çakışmasız otomatik üç yönlü birleştirme yapan CLI aracı ve elektrik kesintisinde bile son işlemi koruyan yazma öncesi günlük (Write-Ahead Log).
 - **`GH-07.09` · Etkileşimli Editör İçi Öğretici Turlar (Interactive Tours):** İlk kez açan kullanıcıya ilgili düğmeyi vurgulayarak 5 dakikada sahne kurma, kural ekleme, `F5` ile oynama ve paketlemeyi öğreten yerleşik rehber kipi.
+- **`GH-07.10` · Sahne yüklemeden çalışan Hub ve boş şablon:** Project Hub gizli bir oyun başlatmaz. Empty 2D sıfır nesneyle, Minimal Technical Showcase yalnız seçimle açılır. Hub ve CLI aynı katalogdan üretir.
+- **`GH-07.11` · Studio panel düzeni ve kural düzenleme:** Ortak ölçüler, bileşen Inspector, ayrı Rules sekmesi ve değişken bağlama akışı %100–200 ölçeklerde klavye ve fareyle kullanılabilir.
 
 ---
 
@@ -255,6 +264,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 - **`GH-13.07` · Linux Taşınabilir Dağıtım ve Steam Deck "Verified" Standardı:** Eski glibc uyumlu bağımsız `AppImage` + `Flatpak` manifest üretici, `1280x800` okunabilir UI doğrulaması, sanal ekran klavyesi çağrısı, uyku/uyanma (suspend/resume) ses-GPU dayanıklılığı ve pil tasarrufu kare sınırlayıcısı.
 - **`GH-13.08` · İsteğe Bağlı Saf C Mağaza Köprüsü (`MtStoreApi` — Steamworks / GOG / Epic):** Çekirdeği tescilli SDK'lara bağımlı kılmadan dinamik yüklenen (`dlopen`/`LoadLibrary`) temiz C eklentisiyle Başarımlar (Achievements), Bulut Kayıt (Cloud Save), Liderlik Tabloları, Zengin Durum (Rich Presence) ve Steam Input desteği.
 - **`GH-13.09` · Konsol Donanım Soyutlama Katmanı (`MtPlatformHal`):** Kapalı konsol SDK'larının (Nintendo Switch, PlayStation, Xbox) NDA kapsamındaki dosya, bellek, iş parçacığı, kontrolcü ve grafik bağlamlarını ana açık kaynak ağacını kirletmeden ayrı özel arka uç olarak takabilmeye hazır temiz HAL sınırı.
+- **`GH-13.10` · Her masaüstü sistemi için tek motor dağıtımı:** Windows x64, Linux x64 ve macOS arm64 için Studio, Player ve SDK içeren birer arşiv doğrulanır. Örnekler Yörünge Lab üzerinden sağlanır.
 
 ---
 
@@ -324,7 +334,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 - **`GH-18.01` · 12 Üretim Kalitesinde Tür Başlangıç Şablonu (`mathot_cli.py new`):** Mevcut `blank`, `platformer`, `topdown` şablonlarını **12 tam türe** çıkarma: *Metroidvania*, *Roguelike Dungeon*, *2D Rollback Fighter*, *Bullet-Hell Arena*, *Tower Defense*, *Physics Puzzle*, *Cozy Top-Down RPG*, *Rhythm Action*, *Visual Novel / Narrative*, *Twin-Stick Co-op*, *Deckbuilder* ve *Endless Runner*.
 - **`GH-18.02` · Tarayıcı İçi Canlı Kod + WebAssembly Oyun Alanı (Mathot Playground):** Dokümantasyon sitesinin içinde sunucu gerektirmeden çalışan, kullanıcının örnek Mathot Script / sahne parametrelerini tarayıcıda değiştirip sağ taraftaki WebAssembly tuvalinde anında sonucu gördüğü etkileşimli öğrenme alanı.
-- **`GH-18.03` · "Sıfırdan Yayına Mathot 2D Kitabı" (İngilizce & Türkçe Tam Sürüm):** Hiç bilmeyen birini boş klasörden başlatıp görsel tasarım, animasyon, ses, C23/Script kodlama, performans optimizasyonu ve Itch.io/Steam yayınına kadar götüren 15 bölümlük yapılandırılmış açık kaynak kitap.
+- **`GH-18.03` · "Sıfırdan Yayına Mathot 2D Kitabı" (İngilizce Tam Sürüm):** Hiç bilmeyen birini boş klasörden başlatıp görsel tasarım, animasyon, ses, C23/Script kodlama, performans optimizasyonu ve Itch.io/Steam yayınına kadar götüren 15 bölümlük yapılandırılmış açık kaynak kitap.
 - **`GH-18.04` · Mathot 2D Tarif Defteri (*50+ Problem-Çözüm Tarifi*):** *"Coyote time nasıl eklenir?"*, *"Ekran sarsıntısı ve hit-stop nasıl yapılır?"*, *"2D meşale gölgesi nasıl kurulur?"*, *"Envanter kaydı sürüm göçü nasıl yazılır?"* gibi tek sayfalık kopyala-çalıştır mikro örnekler.
 - **`GH-18.05` · Vitrin Oyunları Mimari Otopsi Rehberleri:** `star_courier`, `sky_jumper`, `nova_swarm` ve yeni eklenecek tam kapsamlı çok sahneli bayrak gemisi oyununun (*Flagship Vertical Slice*) kare bütçesi, veri düzeni ve tasarım kararlarını satır satır açıklayan vaka analizleri.
 - **`GH-18.06` · CC0 Başlangıç Varlık Paketi (Starter Asset Pack):** Şablon projelerde ve eğitimlerde telif kaygısı olmadan ticari oyunlarda bile kullanılabilecek temiz piksel sanatı karoları, karakter animasyon sayfaları, UI 9-slice temaları, MSDF yazı tipleri ve QOA/WAV ses efektleri.
@@ -344,6 +354,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 - **`GH-19.05` · Harici Dil Bağlamaları İçin Kararlı Saf C ABI (`libmathot_capi`):** Çekirdek %100 saf C23 kalırken, topluluğun Zig, Rust, Odin, Lua veya Python üzerinden Mathot çekirdeğini gömülü kütüphane olarak bağlayabilmesini sağlayan otomatik üretilmiş düz C ABI tanımlayıcısı (`mathot_api.json`).
 - **`GH-19.06` · Game Jam Hızlı Başlatma ve Tek Tıkla Teslim Modu (`mathot_cli.py jam`):** 48 saatlik oyun maratonları için başlangıç menüsü, ses/erişilebilirlik ayarları, duraklatma ekranı, tam ekran geçişi, geçiş efektleri ve Itch.io sayfa kapak/ZIP şablonu hazır gelen özel yarışma profili.
 - **`GH-19.07` · Canlı Dokümantasyon ve Örnek Vitrin Barındırma Otomasyonu:** Her kararlı sürüm etiketinde (`v2.x.y`) sürüm ayrımlı API referansını, etkileşimli İlerleme Haritasını (`docs/atlas/`) ve tarayıcıda oynanabilir vitrin oyunlarını otomatik olarak statik web portalına yayımlama.
+- **`GH-19.08` · İngilizce ürün yüzeyi ve tek belge sitesi:** UI, CLI, README, API, katkı belgeleri ve sürüm notları İngilizcedir. Pages rehberleri ve Doxygen çıktısını birleştirir. Türkçe yalnız iç takipte kullanılır.
 
 ---
 

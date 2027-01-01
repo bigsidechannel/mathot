@@ -2,6 +2,16 @@
 
 [README](../../README.md) · [Hedef ve paket listesi](HEDEFLER.md) · [Etkileşimli panel](index.html) · [Dalga kuyruğu](../DALGA_KUYRUGU.md)
 
+## 2.1 Studio ve motor programı
+
+![Faz bazında doğrulanmış paketler](studio.svg)
+
+`studio.svg`, [D15–D18](../DALGA_KUYRUGU.md) içindeki her iş paketini
+yalnız kendi fazında bir kez sayar. Yalnız `[x]` teslimdir. Eski Hub, tür
+şablonu ve belge örneklerinin teslim edilmiş olması yeni paketi kapatmaz.
+[Karar kaydı](../kararlar/006-profesyonel-studio.md) tasarımı, kuyruk güncel
+durumu tutar. Yeni faz eklerken üretici ve regresyon testini birlikte güncelle.
+
 ## 2.1 → 3.0+ paket kapsamı
 
 ![Alanlara göre teslim edilen işler](future.svg)
@@ -31,7 +41,7 @@ koşulları ve ilgili performans bütçelerini ayrıca doğrulamak gerekir.
 2. Paket seçildiğinde GH kimliklerini kuyrukta paket adında açıkça belirt.
    Başarı ve hata yolu kanıtlarını yazdıktan sonra `[x]` kullan. 2.0 kabul
    ölçütleri için aşağıdaki ayrı kaydı koru. [Tarihi](tarih.txt) güncelle.
-3. `python3 scripts/progress_atlas.py` çalıştır. README'deki `future.svg` ve
+3. `python3 scripts/progress_atlas.py` çalıştır. README'deki `studio.svg`, `future.svg` ve
    `progress.svg`, `HEDEFLER.md` ve `index.html` birlikte üretilir.
    Özetlere elle toplam yazma. Paneli `panel.html.in` üzerinden düzenle.
 4. `python3 scripts/progress_atlas.py --check` ve `python3 tests/progress_atlas.py`

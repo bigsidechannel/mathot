@@ -185,3 +185,23 @@ Release, ASan ve UBSan için aynı özelliklerle ilgili önayarı yapılandırı
 `mathot_reload_test` hedefini derleyip `editor.reload_library` testini çalıştırın.
 Eski v1 tablosu, iki farklı v2 yerleşimi ve yinelenen alanlı geçersiz modül
 ayrı kütüphanelerdir. Linux sonucu Windows DLL yükleme kanıtı sayılmaz.
+
+## Linux geliştirme başlatıcısı
+
+`bash tests/studio_dev.sh` geçici bir ev dizininde yeni commit, başarısız
+doğrulama, önceki sürümün açılması ve proje yolunu sınar. Derleyici ve Git
+bu testte taklit edilir. Gerçek deneme için SDL ve Vulkan ortamında temiz
+bir Git kopyasında `scripts/studio-dev.sh --update` çalıştır. Colab kaynak
+arşivinde Git bilgisi olmadığı için bu adımda ayrı sınama kopyası kullan.
+
+```bash
+scripts/studio-dev.sh --status
+for mode in normal compact; do
+  SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy xvfb-run -a \
+    -s "-screen 0 1440x900x24" scripts/studio-dev.sh --test-hub "$(mktemp -d)" "$mode"
+done
+```
+
+Colab'daki geçici kopya kullanıcı kurulumu değildir. Fedora'daki
+[yerel başlatıcı](GETTING_STARTED.md#linux-development-launcher) aynı
+teslimden ayrıca derlenir. Kaynak ve etkin derleme kimliklerini karşılaştır.

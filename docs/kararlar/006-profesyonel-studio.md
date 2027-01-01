@@ -1,0 +1,142 @@
+# 006 · Mathot 2.1 Studio & Engine Professionalization
+
+1 Ocak 2027 · İncelenen taban `cbf311c` · Uygulama hedefleri
+
+[Dalga kuyruğu](../DALGA_KUYRUGU.md) her paketin durumunu ve kanıtını tutar.
+[Faz çubukları](../atlas/studio.svg) bu kayıtlardan üretilir. İlk iş D15.1'dir.
+D15 çalışma zamanı ve HUD mantığının, D16 doku ve kamera yolunun sahibidir.
+İkisi bağımsız ilerleyebilir. Ortak `world.c` içinde HUD önce ayrılır, örnekleme
+kararı ayrı değişiklikte yapılır. D17 iki arabirimi Studio'ya bağlar. D18 son
+ürünü dağıtıma hazırlar. Açık dünya ve ileri efektler katalogda kalır.
+
+## 1 · Bağımsız Project Hub ve şablonlar · GH-07.10
+
+**Mevcut durum.** `apps/studio/editor.c` argümansız açılışta Hub'ı gösterir.
+Ancak `src/editor/app.c` önce örnek düğümleri kurar. `src/game_runtime/library_assets.c`
+vadiyi ve hazır görselleri yükler. `apps/studio/workspace.c` yedi nesneli
+sahneyi hazırlar. `hub_ui.c` içindeki Esc veya Sample Scene düğmesi bu sahneyi
+açar. `tools/starters/catalog.json` içindeki blank hareketli oyuncu içerir.
+Şablon sayısı etikette 15, `MT_HUB_TEMPLATE_MAX` sınırı 16'dır.
+
+**Karar.** Başlangıç → Hub → proje seçimi veya oluşturma → çalışma alanı.
+Proje açılıncaya kadar yalnız Hub arayüzü ve son proje bilgileri yüklenir.
+Başarısız açılış ve iptal Hub'a döner. Proje kapatırken kaydetme koruması çalışır.
+`--project`, `.mtproj`, `--new-project` ve test girişleri doğrudan çalışır.
+Empty 2D için `cmake/Starters.cmake` sıfır düğümü destekler, `src/editor/hub.c`
+SDK ve modülü yalnız isteyen şablona kopyalar. Minimal Technical Showcase
+isteğe bağlı teknik örnektir. Tür şablonları ve eski kimlikler korunur.
+
+**Kabul.** Hub'da Esc gizli bir dünya açmaz. Boş sahnede nesne, puan, HUD,
+oyun betiği veya demo dokusu yoktur. CLI ve Hub aynı katalogdan aynı projeyi
+üretir. Boş, 15 ve 16'dan büyük kataloglar kesilmeden veya açık tanıyla işlenir.
+Kayıp proje yolu ve eksik SDK kullanıcı verisine dokunmaz.
+
+## 2 · Studio arayüzü · GH-07.11
+
+**Mevcut durum.** `apps/studio/layout.c` Drawer sol alanını 176/196 px'e ayırır.
+`drawer.c` 18 px yüksekliğinde altı filtreyi iki sütuna, kural eylemlerini
+22 px'lik şeride sıkıştırır. `inspector_panel.c` 56/62 px etiket sütunları
+ve seçili nesneden bağımsız kural toplamı gösterir.
+
+**Karar.** `apps/studio/theme.h`, `widgets.c`, `layout.c` ve
+`src/game_runtime/theme.c` ortak ölçü ve renk tanımlarını kullanır.
+%100 ölçekte 4/8/12/16 px aralık, 28 px kontrol (dar kipte 24), 32 px bölüm
+başlığı, 44 px araç çubuğu ve 24 px durum satırı hedeflenir. Başlangıçta
+Outliner 240 px, Inspector 320 px genişlikte, alt panel 240 px yüksekliktedir.
+Dar ekranda paneller daralır, katlanır veya kayar. Etiketler ölçülür.
+Inspector seçime göre bileşen gösterir. Assets içinde klasör ağacı ayrı,
+arama ve tür filtresi üsttedir. Rules, Animation, Systems ve Console bağımsız
+sekmelerdir. Tek Add Rule işlemi olay, koşul ve eylem formu açar.
+
+**Kabul.** 960×660, 1360×824, 1920×1080 ve 2560×1440 boyutlarında
+%100/125/150/200 ölçeklerde kırpılma, örtüşme ve yanlış tıklama yoktur.
+Klavye odağı görünür. Boş proje → varlık → kural → HUD → Play → yeniden açma
+akışı fare ve klavyeyle sınanır. Gerçek ekran görüntüleri kaydedilir.
+
+## 3 · Değişken, olay ve HUD bağlama · GH-06.10
+
+**Mevcut durum.** `src/editor/app.c` içinde Inspector'ın `MT_ECMD_ADD_RULE`
+komutu 250 ms'de +10 veren bir zamanlayıcı ekler. Drawer'ın `+ Score`
+eylemi `apps/studio/input_activate_systems.c` yoluyla temas kuralı oluşturur.
+`src/game_runtime/sim.c` puana 10 ekler ve bazı davranışları
+`sprites/player.png` ve `sprites/goal.png` adlarından çıkarır. `world.c`
+Score metnini doğrudan çizer. `sim_physics.c` yalnız `bind:score` tanır.
+`sim_runtime.c` puanı özel alanda, 16 değişkenden ilk sekizini `rv_` ile kaydeder.
+
+**Karar.** Değişken kimliği addan bağımsızdır. Tür, proje/sahne/nesne kapsamı,
+ilk değer, kalıcılık ve değişiklik sayacı açıkça kaydedilir. Girdi, temas,
+zamanlayıcı, Script ve C23 olayları sabit adımda sıralanır. Mevcut olay kuyruğu
+kotalı işlenir. Tek kural modeli koşulu değerlendirir ve eylemi uygular.
+Değişen değerler olay üretir. Tüm yazımlardan sonra metin, görünürlük ve
+çubuk güncellenir. Puan isteyen oyun bunu normal bir değişkenle tanımlar.
+
+**Kabul.** Yeni Rules v3 ve UI v2 biçimleri eski Rules v1/v2 ile UI v1
+verilerini bellekte dönüştürür. Kullanıcı kaydetmeden dosya yazılmaz.
+SDK ABI v1/v2, `src/editor/rules_bridge.c`, `tools/rules_bridge.py`, LSP,
+paketleyici ve denetleyici aynı modeli görür. 16 kalıcı değer, eksik kimlik,
+tür uyuşmazlığı, kota aşımı ve geri alma sınanır. `live_debug.c` tekrar özeti,
+Studio ve paketli Player aynı girdide eşleşir.
+
+## 4 · Varlık bazlı görüntüleme · GH-01.10
+
+**Mevcut durum.** `world.c` normal sprite çiziminde lineer, piksel hizalı
+oynatmada en yakın örneklemeyi seçer. `map_runtime.c` en yakın örneği sabitler.
+`src/renderer/vulkan/texture.c` tek seviye oluşturur. `sprites.c` iki
+örnekleyiciye sahip olsa da küçük ölçekler için mip zinciri yoktur.
+`apps/studio/view.c` yakınlaştırmayı başlangıç kamerasına göre verir.
+%58 bir doku oranı değildir. Kaynak görselin çizilmiş kenarları ve
+küçültme sırasında oluşan titreşim ayrı ölçülmelidir.
+
+**Karar.** Smooth 2D için renk uzayına ve alfaya duyarlı tam mip zinciri,
+doğru görüntü geçişleri, trilinear filtre ve son geçerli seviyeye kadar LOD.
+Atlas kenarlarını komşu renk almayacak şekilde genişlet. Pixel Art için en
+yakın örnekleme ve istenirse tam sayı hizalama kullan. Karolar da profil
+seçer. MSAA geometri kenarlarını etkiler, sprite içi doku küçültmesini çözmez.
+
+**Kabul.** Aynı sahnede iki profili %25/50/58/75/100/150/200 yakınlaştırmada
+ve hareketli kamerada karşılaştır. Saydam kenar, atlas sızıntısı, tek piksellik
+boyut ve desteklenmeyen biçimi sınayıp performans ve bellek farkını kaydet.
+Yazılım çizicisi, Vulkan yazılım aygıtı ve fiziksel GPU kanıtlarını ayır.
+
+## 5 · Platform başına tek motor paketi · GH-13.10
+
+**Mevcut durum.** v2.0.0'da dört Windows arşivi, API ZIP ve bir örnek oyun
+bulunur. `.github/workflows/check.yml` SDK ve API çıktıları üretir.
+`windows-gpu.yml` uygulama ve test paketleri, `macos.yml` grafiksiz SDK,
+`wasm.yml` Star Courier üretir. Merkezi sürüm listesi yoktur.
+
+**Karar.** Önce [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab)
+bağımlılığını 2.x ile doğrula. Star Courier, Sky Jumper ve Nova Swarm
+kaynaklarını, lisanslarını, oyun testlerini ve Itch.io akışını oraya taşı.
+Motorun WASM derleme kontrolünü koru. Hub ve README örneklere bağlantı verir.
+`scripts/paketle-uygulamalar.sh` ve `scripts/paketle-windows-editor.py`
+çıktılarını ortak dosya listesine bağla. SDK, Studio, Player, veri, bildirim
+ve gerekli çalışma zamanı bağımlılıklarını birlikte hazırla. Test kitleri
+yalnız CI'da kalır. Doxygen HTML, Pages'e gider.
+
+**Kabul.** Windows x64 ZIP, Linux x64 tar.gz ve macOS arm64 DMG ile
+`SHA256SUMS` tek izin listesidir. GitHub'ın otomatik kaynak arşivleri ayrı
+sayılır. Her pakette temiz sistemde yeni proje, SDK tüketimi, kayıt ve oyun
+dışa aktarma çalışır. Eski sürüme dokunulmaz. Yayın için ayrıca onay alınır.
+
+## 6 · Ürün dili, README ve belgeler · GH-19.08
+
+**Mevcut durum.** README karışık dillidir. Doxygen ve sürüm geçmişinde Türkçe
+metin, Pages ve rehber testlerinde iki dilli yapıya bağımlılık bulunur.
+
+**Karar.** UI, CLI, SDK açıklamaları, ana rehberler, katkı belgeleri, issue
+şablonları, değişiklik günlüğü ve sürüm notları İngilizce olur. Türkçe yalnız
+iç mühendislik, yapay zekâ ve devir kayıtlarında kullanılır. Oyunların
+yerelleştirme desteği korunur. `Doxyfile`, `tools/docs_catalog.py`,
+`tools/build_docs_site.py` ve `.github/workflows/docs-pages.yml` tek Pages
+sitesinde rehberleri, Playground'u ve API'yi birleştirir.
+
+**README sırası.** Ürün tanımı ve indirme → güncel Studio ekranı → belgeler
+ve ilk oyun → yetenekler → Yörünge Lab örnekleri → platformlar ve derleme →
+SDK/API → İngilizce yol haritası ve otomatik göstergeler → katkı ve lisans.
+Lisans kararı proje sahibine aittir.
+
+**Kabul.** İlk ekrandan indirme ve rehber erişilebilir. Dahili takip
+kullanıcı navigasyonuna karışmaz. Eski bağlantılar yönlendirilir.
+`tests/test_docs_site.py`, `tests/test_docs_examples.py` ve atlas denetimleri
+dil, bağlantı, kod örneği ve ilerleme tutarlılığını doğrular.

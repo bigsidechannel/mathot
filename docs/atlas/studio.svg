@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 260" width="1080" height="260" role="img">
+<title>Mathot 2.1 · 0/35 packages verified</title>
+<rect width="1080" height="260" rx="14" fill="#0d1117"/>
+<g font-family="DejaVu Sans,sans-serif" font-size="20" fill="#eef5ff">
+<text x="32" y="46" font-size="25" font-weight="bold">Mathot 2.1   /   Implementation plan</text>
+<text x="1048" y="46" text-anchor="end" fill="#42d392">0/35 verified</text>
+<text x="32" y="91" fill="#a8b8ce">01</text>
+<text x="85" y="91">Engine neutrality</text>
+<rect x="358.0" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<rect x="430.5" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<rect x="503.0" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<rect x="575.5" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<rect x="648.0" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<rect x="720.5" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<rect x="793.0" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<rect x="865.5" y="76" width="67.5" height="16" rx="3" fill="#34445b"/>
+<text x="1048" y="91" text-anchor="end">0/8</text>
+<text x="32" y="136" fill="#a8b8ce">02</text>
+<text x="85" y="136">Rendering and assets</text>
+<rect x="358.0" y="121" width="77.9" height="16" rx="3" fill="#34445b"/>
+<rect x="440.9" y="121" width="77.9" height="16" rx="3" fill="#34445b"/>
+<rect x="523.7" y="121" width="77.9" height="16" rx="3" fill="#34445b"/>
+<rect x="606.6" y="121" width="77.9" height="16" rx="3" fill="#34445b"/>
+<rect x="689.4" y="121" width="77.9" height="16" rx="3" fill="#34445b"/>
+<rect x="772.3" y="121" width="77.9" height="16" rx="3" fill="#34445b"/>
+<rect x="855.1" y="121" width="77.9" height="16" rx="3" fill="#34445b"/>
+<text x="1048" y="136" text-anchor="end">0/7</text>
+<text x="32" y="181" fill="#a8b8ce">03</text>
+<text x="85" y="181">Studio workspace</text>
+<rect x="358.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="416.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="474.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="532.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="590.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="648.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="706.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="764.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="822.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="880.0" y="166" width="53.0" height="16" rx="3" fill="#34445b"/>
+<text x="1048" y="181" text-anchor="end">0/10</text>
+<text x="32" y="226" fill="#a8b8ce">04</text>
+<text x="85" y="226">Distribution and docs</text>
+<rect x="358.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="416.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="474.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="532.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="590.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="648.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="706.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="764.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="822.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<rect x="880.0" y="211" width="53.0" height="16" rx="3" fill="#34445b"/>
+<text x="1048" y="226" text-anchor="end">0/10</text>
+</g></svg>

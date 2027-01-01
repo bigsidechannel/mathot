@@ -21,6 +21,7 @@ jobs:
       - run: python3 tools/mathot_cli.py llms --check
       - run: python3 tests/test_scene_apply.py
       - run: python3 tests/studio_display.py
+      - run: bash tests/studio_dev.sh
       - run: sudo apt-get update && sudo apt-get install -y clang-format-18 doxygen
       - run: python3 tools/mathot_cli.py check api
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

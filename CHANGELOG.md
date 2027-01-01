@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- Added a [Linux development launcher](docs/GETTING_STARTED.md#linux-development-launcher) that updates Studio and Player together. The [2.1 progress chart](docs/atlas/studio.svg) tracks the four planned phases. The engine version remains 2.0.0.
+
 - D14.1 (`GH-06.07`) C23 modüllerine isteğe bağlı ABI v2 şeması, ad ve türle durum göçü ve Inspector düzenlemesi ekler. Eski ABI v1 modülleri korunur. Bu özellik yayımlanmadığından `VERSION` 2.0.0 kalır.
 
 - README ve [atlas](docs/atlas/README.md) gelecek hedeflerinin paket kapsamını 2.0 kabul ölçütlerinden ayrı gösterir. CI eski çıktıları reddeder. İlk kullanıcı testi belgelendi. Motor ve SDK değişmedi.

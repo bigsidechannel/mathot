@@ -72,8 +72,12 @@ D14.1 ile [C23 SDK](C23_SDK_VSCODE_TR.md) ABI v2 alanları Studio’da düzenlen
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. [D14.1](DALGA_KUYRUGU.md) tamamlandı. Yeni paket için
-[hedef kataloğundaki](GELECEK_HEDEFLERI.md) açık işlerin önkoşullarını ve mevcut kanıtlarını karşılaştır.
+ayrı izleniyor. D14.1 tamamlandı. **Sırada D15.1 var.** Boş motor başlangıcını örnek sahneden ayır.
+Önce [altı kararı](kararlar/006-profesyonel-studio.md) ve [D15–D18 kuyruğunu](DALGA_KUYRUGU.md) oku.
+D15 oyun mantığı, D16 çizim, D17 Studio, D18 dağıtım ve İngilizce ürün dili işlerini kapsar.
+[Faz ilerlemesi](atlas/studio.svg) yalnız doğrulanan paketlerle artar.
+Yerel Linux deneme kurulumu kullanılıyorsa teslimde [Studio ve Player'ı yenile](GETTING_STARTED.md#linux-development-launcher).
+Bu plan ve başlatıcı genel API'yi değiştirmediği için VERSION 2.0.0 kalır.
 [Windows sanal makinesinde](WINDOWS_RC_TEST.md) `408a808` için Studio ve Player doğrulandı.
 [2.0 kabul haritası](atlas/progress.svg) ile [2.1 → 3.0+ paket kapsamı](atlas/HEDEFLER.md) ayrı izlenir. [İlk kullanıcı oturumu](KABUL_KRITERLERI.md#ilk-kullanıcı-oturumu) için katılımcı kanıtı bekleniyor. Önceki `083c850` fiziksel Windows GPU
 [15/15 geçti](WINDOWS_RC_TEST.md). `408a808` için sanal makinede 14/15 geçti.
