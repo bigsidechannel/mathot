@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 24/180 (%13,3) · 156 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 25/180 (%13,9) · 155 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -151,12 +151,12 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-10.08 | Düşman Dalga, Spawn ve Tempo Yönetmeni (MtEncounterDirector) | — | Planlandı |
 | GH-10.09 | Geri Sarılabilir ve Kaydedilebilir AI Durumu | — | Planlandı |
 
-## 11 · Oyun İçi UI Çerçevesi, Vektör/MSDF Tipografi, Erişilebilirlik ve Uluslararasılaştırma (0/10)
+## 11 · Oyun İçi UI Çerçevesi, Vektör/MSDF Tipografi, Erişilebilirlik ve Uluslararasılaştırma (1/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
 | GH-11.01 | Esnek Kutu Düzenleyici Oyun UI Çerçevesi (MtGameUi 2.0) | — | Planlandı |
-| GH-11.02 | Zengin Hazır Oyun Bileşenleri ve Veri Bağlama | D15.5 | Planlandı |
+| GH-11.02 | Zengin Hazır Oyun Bileşenleri ve Veri Bağlama | D15.5 | Teslim var |
 | GH-11.03 | Çok Kanallı MSDF + Dinamik Unicode Glif Atlası | — | Planlandı |
 | GH-11.04 | Küresel Tipografi, BiDi (Sağdan Sola) ve Zengin Metin Etiketleri | — | Planlandı |
 | GH-11.05 | Dinamik Girdi İkonu Değiştirme (Auto Input Prompts) | — | Planlandı |
