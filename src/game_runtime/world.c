@@ -623,7 +623,7 @@ static bool scene_needs_legacy_score_hud(const Studio *s) {
       s->fx.hud_v != MT_ALIGN_START)
     return true;
   for (size_t i = 0U; i < s->app.rule_count; ++i) {
-    if (s->app.rules[i].action == MT_BEHAVIOR_ADD_SCORE)
+    if (s->app.rules[i].effect == MT_EFFECT_ADD_SCORE)
       return true;
   }
   for (int i = 0; i < s->studio_rule_count; ++i) {
