@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1050" width="1080" height="1050" role="img">
-<title>Mathot 2.1 → 3.0+ · 22/172 hedefe tamamlanmış paket bağlı</title>
+<title>Mathot 2.1 → 3.0+ · 23/172 hedefe tamamlanmış paket bağlı</title>
 <rect width="1080" height="1050" fill="#0d1117" rx="14"/>
 <g font-family="DejaVu Sans,sans-serif" fill="#eef5ff">
 <text x="30" y="47" font-size="30" font-weight="bold">2.1 → 3.0+   /   Paket kapsamı</text>
-<text x="1050" y="47" text-anchor="end" fill="#42d392" font-size="32">22/172   ·   %12,8</text>
-<text x="30" y="80" font-size="18">01.01.2027   ·   20 alan   ·   150 hedefte tamamlanmış paket kaydı yok</text>
+<text x="1050" y="47" text-anchor="end" fill="#42d392" font-size="32">23/172   ·   %13,4</text>
+<text x="30" y="80" font-size="18">01.01.2027   ·   20 alan   ·   149 hedefte tamamlanmış paket kaydı yok</text>
 <text x="30" y="109" font-size="16" fill="#b1bfd0">Her hedef bir kez sayılır. Yeşil bölüm en az bir paket teslimini gösterir. Tam kabul ayrıca değerlendirilir.</text>
 <text x="30" y="152" font-size="18">01   Vulkan ve ışıklandırma</text>
 <rect x="485" y="138" width="420" height="14" rx="4" fill="#34445b"/>
@@ -28,8 +28,8 @@
 <text x="1050" y="328" text-anchor="end" font-size="17">0/9   %0</text>
 <text x="30" y="372" font-size="18">06   Script 2.0 ve C23 araçları</text>
 <rect x="485" y="358" width="420" height="14" rx="4" fill="#34445b"/>
-<rect x="485" y="358" width="373.33" height="14" rx="4" fill="#42d392"/>
-<text x="1050" y="372" text-anchor="end" font-size="17">8/9   %89</text>
+<rect x="485" y="358" width="420.00" height="14" rx="4" fill="#42d392"/>
+<text x="1050" y="372" text-anchor="end" font-size="17">9/9   %100</text>
 <text x="30" y="416" font-size="18">07   Studio ve kullanıcı deneyimi</text>
 <rect x="485" y="402" width="420" height="14" rx="4" fill="#34445b"/>
 <rect x="485" y="402" width="93.33" height="14" rx="4" fill="#42d392"/>

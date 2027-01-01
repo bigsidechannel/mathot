@@ -1,6 +1,7 @@
 #include "engine_systems.h"
 
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -8,7 +9,7 @@ typedef const StudioHotModuleApi *(*MathotHotEntryFn)(void);
 
 void studio_hot_module_init(StudioHotModule *hm) {
   if (hm)
-    memset(hm, 0, sizeof *hm);
+    *hm = (StudioHotModule){0};
 }
 
 void studio_hot_module_unload(StudioHotModule *hm) {
@@ -24,16 +25,135 @@ void studio_hot_module_unload(StudioHotModule *hm) {
   }
   hm->module_path[0] = '\0';
   hm->last_mtime_ns = 0;
-  memset(&hm->api, 0, sizeof hm->api);
+  hm->api = (StudioHotModuleApi){0};
   hm->loaded = false;
+}
+
+enum { HOT_SCHEMA_MAX_FIELDS = 256, HOT_SCHEMA_NAME_MAX = 63 };
+
+static bool hot_api_valid(const StudioHotModuleApi *api) {
+  return api && (api->abi_version == STUDIO_HOT_ABI_V1 ||
+                 api->abi_version == STUDIO_HOT_ABI_V2);
+}
+
+/* Copy only the fields that exist for the module's declared ABI. A v1 module
+   returns a shorter table, so reading state_schema from it is out of bounds. */
+static void hot_api_copy(StudioHotModuleApi *dst,
+                         const StudioHotModuleApi *src) {
+  if (dst == src)
+    return;
+  *dst = (StudioHotModuleApi){0};
+  dst->abi_version = src->abi_version;
+  dst->on_init = src->on_init;
+  dst->on_step = src->on_step;
+  dst->on_save_state = src->on_save_state;
+  dst->on_restore_state = src->on_restore_state;
+  if (src->abi_version >= STUDIO_HOT_ABI_V2)
+    dst->state_schema = src->state_schema;
+}
+
+static size_t hot_field_type_size(uint32_t type) {
+  switch (type) {
+  case MT_SDK_FIELD_I32:
+  case MT_SDK_FIELD_U32:
+  case MT_SDK_FIELD_F32:
+    return 4U;
+  case MT_SDK_FIELD_BOOL:
+    return sizeof(bool);
+  default:
+    return 0U;
+  }
+}
+
+static bool hot_schema_validate(const MtSdkStateSchema *schema) {
+  if (!schema || schema->field_count > HOT_SCHEMA_MAX_FIELDS)
+    return false;
+  if (schema->field_count == 0U)
+    return true;
+  if (!schema->fields || !schema->state || schema->state_size == 0U)
+    return false;
+  for (size_t i = 0; i < schema->field_count; ++i) {
+    const MtSdkFieldDesc *f = &schema->fields[i];
+    if (!f->name || !f->name[0])
+      return false;
+    size_t name_len = 0;
+    while (f->name[name_len]) {
+      if (name_len >= HOT_SCHEMA_NAME_MAX)
+        return false;
+      ++name_len;
+    }
+    const size_t expected = hot_field_type_size(f->type);
+    if (expected == 0U || f->size != expected)
+      return false;
+    if (f->offset > schema->state_size ||
+        f->size > schema->state_size - f->offset)
+      return false;
+    for (size_t j = 0; j < i; ++j) {
+      const MtSdkFieldDesc *g = &schema->fields[j];
+      if (SDL_strcmp(f->name, g->name) == 0)
+        return false;
+      const size_t f0 = f->offset;
+      const size_t f1 = f0 + f->size;
+      const size_t g0 = g->offset;
+      const size_t g1 = g0 + g->size;
+      if (!(f1 <= g0 || g1 <= f0))
+        return false;
+    }
+  }
+  return true;
+}
+
+static const MtSdkStateSchema *hot_api_schema(const StudioHotModuleApi *api,
+                                              void *ctx) {
+  if (!api || api->abi_version < STUDIO_HOT_ABI_V2 || !api->state_schema)
+    return NULL;
+  return api->state_schema(ctx);
+}
+
+static bool hot_validate_api_schema(const StudioHotModuleApi *api, void *ctx) {
+  if (!hot_api_valid(api))
+    return false;
+  if (api->abi_version >= STUDIO_HOT_ABI_V2 && api->state_schema) {
+    const MtSdkStateSchema *schema = api->state_schema(ctx);
+    if (!hot_schema_validate(schema))
+      return false;
+  }
+  return true;
+}
+
+static const MtSdkFieldDesc *hot_schema_find(const MtSdkStateSchema *schema,
+                                             const char *name) {
+  for (size_t i = 0; i < schema->field_count; ++i)
+    if (SDL_strcmp(schema->fields[i].name, name) == 0)
+      return &schema->fields[i];
+  return NULL;
+}
+
+static bool hot_schema_migrate(const MtSdkStateSchema *old_schema,
+                               const MtSdkStateSchema *new_schema) {
+  if (!hot_schema_validate(old_schema) || !hot_schema_validate(new_schema))
+    return false;
+  if (old_schema->field_count == 0U || new_schema->field_count == 0U)
+    return true;
+  const unsigned char *old_state = (const unsigned char *)old_schema->state;
+  unsigned char *new_state = (unsigned char *)new_schema->state;
+  for (size_t i = 0; i < old_schema->field_count; ++i) {
+    const MtSdkFieldDesc *old_f = &old_schema->fields[i];
+    const MtSdkFieldDesc *new_f = hot_schema_find(new_schema, old_f->name);
+    if (!new_f || new_f->type != old_f->type || new_f->size != old_f->size)
+      continue;
+    SDL_memmove(new_state + new_f->offset, old_state + old_f->offset,
+                old_f->size);
+  }
+  return true;
 }
 
 bool studio_hot_module_bind_api(StudioHotModule *hm,
                                 const StudioHotModuleApi *api, void *user_ctx) {
-  if (!hm || !api || api->abi_version != STUDIO_HOT_ABI_V1 ||
+  if (!hm || !hot_validate_api_schema(api, user_ctx) ||
       (api->on_init && !api->on_init(user_ctx)))
     return false;
-  hm->api = *api;
+  hot_api_copy(&hm->api, api);
   hm->loaded = true;
   hm->reload_generation++;
   return true;
@@ -43,8 +163,20 @@ bool studio_hot_module_bind_api(StudioHotModule *hm,
    The previous module must remain mapped while its callbacks are reachable. */
 static bool prepare_swap(const StudioHotModule *hm,
                          const StudioHotModuleApi *next, void *ctx) {
-  if (!hm || !next || next->abi_version != STUDIO_HOT_ABI_V1)
+  if (!hm || !hot_api_valid(next))
     return false;
+  const MtSdkStateSchema *old_schema =
+      hm->loaded ? hot_api_schema(&hm->api, ctx) : NULL;
+  const MtSdkStateSchema *new_schema = hot_api_schema(next, ctx);
+  if (old_schema && !hot_schema_validate(old_schema))
+    return false;
+  if (new_schema && !hot_schema_validate(new_schema))
+    return false;
+  if (old_schema && new_schema) {
+    if (next->on_init && !next->on_init(ctx))
+      return false;
+    return hot_schema_migrate(old_schema, new_schema);
+  }
   if (hm->loaded && hm->api.on_save_state) {
     unsigned char state[4096];
     const size_t size = hm->api.on_save_state(ctx, state, sizeof state);
@@ -59,12 +191,83 @@ static bool prepare_swap(const StudioHotModule *hm,
 bool studio_hot_module_hot_swap(StudioHotModule *hm,
                                 const StudioHotModuleApi *next_api,
                                 void *user_ctx) {
-  if (!prepare_swap(hm, next_api, user_ctx))
+  if (!hot_validate_api_schema(next_api, user_ctx) ||
+      !prepare_swap(hm, next_api, user_ctx))
     return false;
-  hm->api = *next_api;
+  hot_api_copy(&hm->api, next_api);
   hm->loaded = true;
   hm->reload_generation++;
   return true;
+}
+
+const MtSdkStateSchema *studio_hot_module_schema(const StudioHotModule *hm,
+                                                 void *user_ctx) {
+  if (!hm || !hm->loaded)
+    return NULL;
+  const MtSdkStateSchema *schema = hot_api_schema(&hm->api, user_ctx);
+  return schema && hot_schema_validate(schema) ? schema : NULL;
+}
+
+bool studio_hot_module_field_get(const StudioHotModule *hm, void *user_ctx,
+                                 size_t index, MtSdkFieldValue *out) {
+  return studio_hot_schema_read(studio_hot_module_schema(hm, user_ctx), index,
+                                out);
+}
+
+bool studio_hot_schema_read(const MtSdkStateSchema *schema, size_t index,
+                            MtSdkFieldValue *out) {
+  if (!out || !schema || index >= schema->field_count)
+    return false;
+  const MtSdkFieldDesc *f = &schema->fields[index];
+  const unsigned char *base = (const unsigned char *)schema->state;
+  out->type = f->type;
+  switch (f->type) {
+  case MT_SDK_FIELD_I32:
+    SDL_memcpy(&out->as.i32, base + f->offset, sizeof out->as.i32);
+    return true;
+  case MT_SDK_FIELD_U32:
+    SDL_memcpy(&out->as.u32, base + f->offset, sizeof out->as.u32);
+    return true;
+  case MT_SDK_FIELD_F32:
+    SDL_memcpy(&out->as.f32, base + f->offset, sizeof out->as.f32);
+    return true;
+  case MT_SDK_FIELD_BOOL:
+    SDL_memcpy(&out->as.b, base + f->offset, sizeof out->as.b);
+    return true;
+  default:
+    return false;
+  }
+}
+
+bool studio_hot_module_field_set(StudioHotModule *hm, void *user_ctx,
+                                 size_t index, const MtSdkFieldValue *value) {
+  if (!value)
+    return false;
+  const MtSdkStateSchema *schema = studio_hot_module_schema(hm, user_ctx);
+  if (!schema || index >= schema->field_count)
+    return false;
+  const MtSdkFieldDesc *f = &schema->fields[index];
+  if (value->type != f->type)
+    return false;
+  unsigned char *base = (unsigned char *)schema->state;
+  switch (f->type) {
+  case MT_SDK_FIELD_I32:
+    SDL_memcpy(base + f->offset, &value->as.i32, sizeof value->as.i32);
+    return true;
+  case MT_SDK_FIELD_U32:
+    SDL_memcpy(base + f->offset, &value->as.u32, sizeof value->as.u32);
+    return true;
+  case MT_SDK_FIELD_F32:
+    if (!isfinite(value->as.f32))
+      return false;
+    SDL_memcpy(base + f->offset, &value->as.f32, sizeof value->as.f32);
+    return true;
+  case MT_SDK_FIELD_BOOL:
+    SDL_memcpy(base + f->offset, &value->as.b, sizeof value->as.b);
+    return true;
+  default:
+    return false;
+  }
 }
 
 #ifdef _WIN32
@@ -106,12 +309,12 @@ static bool load_library(StudioHotModule *hm, ModuleSource source, void *ctx) {
       obj ? (MathotHotEntryFn)SDL_LoadFunction(obj, "mathot_hot_module_api")
           : NULL;
   const StudioHotModuleApi *api = entry ? entry() : NULL;
-  if (!prepare_swap(hm, api, ctx) ||
+  if (!hot_validate_api_schema(api, ctx) || !prepare_swap(hm, api, ctx) ||
       (source.publish && !SDL_RenamePath(source.input, source.output))) {
     studio_hot_module_unload(&candidate);
     return false;
   }
-  candidate.api = *api;
+  hot_api_copy(&candidate.api, api);
   candidate.loaded = true;
   studio_hot_module_unload(hm);
   *hm = candidate;
@@ -144,6 +347,24 @@ static const char *kDefaultC23ModuleTemplate =
     "\n"
     "static GameState g_state;\n"
     "\n"
+    "#ifdef MT_EXPORT_FIELD\n"
+    "static const MtSdkFieldDesc kFields[] = {\n"
+    "    MT_EXPORT_FIELD(GameState, ticks),\n"
+    "    MT_EXPORT_FIELD(GameState, phase),\n"
+    "};\n"
+    "\n"
+    "static const MtSdkStateSchema kSchema = {\n"
+    "    .fields = kFields,\n"
+    "    .field_count = sizeof(kFields) / sizeof(kFields[0]),\n"
+    "    .state = &g_state,\n"
+    "    .state_size = sizeof(g_state)};\n"
+    "\n"
+    "static const MtSdkStateSchema *game_schema(void *ctx) {\n"
+    "  (void)ctx;\n"
+    "  return &kSchema;\n"
+    "}\n"
+    "#endif\n"
+    "\n"
     "static bool game_init(void *ctx) {\n"
     "  MtSdk2D *sdk = (MtSdk2D *)ctx;\n"
     "  g_state = (GameState){0};\n"
@@ -156,7 +377,7 @@ static const char *kDefaultC23ModuleTemplate =
     "  MtSdk2D *sdk = (MtSdk2D *)ctx;\n"
     "  if (!sdk || sdk->abi_version != MT_SDK2D_ABI_V1)\n"
     "    return;\n"
-    "  g_state.ticks++;\n"
+    "  if (g_state.ticks < INT32_MAX) g_state.ticks++;\n"
     "  g_state.phase += dt;\n"
     "  if (sdk->input_pressed && sdk->input_pressed(sdk, \"Jump\")) {\n"
     "    if (sdk->camera_shake)\n"
@@ -183,7 +404,12 @@ static const char *kDefaultC23ModuleTemplate =
     "}\n"
     "\n"
     "static const MtHotModuleApi kApi = {\n"
+    "#ifdef MT_EXPORT_FIELD\n"
+    "    .abi_version = MT_SDK2D_ABI_V2,\n"
+    "    .state_schema = game_schema,\n"
+    "#else\n"
     "    .abi_version = MT_SDK2D_ABI_V1,\n"
+    "#endif\n"
     "    .on_init = game_init,\n"
     "    .on_step = game_step,\n"
     "    .on_save_state = game_save,\n"

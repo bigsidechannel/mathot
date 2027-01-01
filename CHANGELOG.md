@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- D14.1 (`GH-06.07`) C23 modüllerine isteğe bağlı ABI v2 şeması, ad ve türle durum göçü ve Inspector düzenlemesi ekler. Eski ABI v1 modülleri korunur. Bu özellik yayımlanmadığından `VERSION` 2.0.0 kalır.
+
 - README ve [atlas](docs/atlas/README.md) gelecek hedeflerinin paket kapsamını 2.0 kabul ölçütlerinden ayrı gösterir. CI eski çıktıları reddeder. İlk kullanıcı testi belgelendi. Motor ve SDK değişmedi.
 - D13.2 eski projeyi açarken ve Player varlık taraması sırasında gereksiz `project.meta` yazımını önler. Proje değiştirirken önceki varlık dizini ve önizlemeleri temizlenir. Dosya biçimi ve SDK değişmediği için `VERSION` 2.0.0 kalır.
 - D13.1 ile Studio ve Player için isteğe bağlı `MATHOT_GAME_SCRIPTS` eklendi. Dizin derlemesi kaynakları ikiliye gömer. Düzenlenen betikler yeniden derleme beklemeden yorumlanır. Genel SDK ve proje biçimi korunur, `VERSION` 2.0.0 kalır.

@@ -10,7 +10,60 @@ extern "C" {
 #endif
 
 /** @brief Mathot C23 sıcak yeniden yükleme (hot-reload) ABI sürümü. */
-enum { MT_SDK2D_ABI_V1 = 1 };
+enum { MT_SDK2D_ABI_V1 = 1, MT_SDK2D_ABI_V2 = 2 };
+
+/** @brief Yansıtılan oyun durumu alanının değer türü. */
+typedef enum {
+  MT_SDK_FIELD_NONE = 0,
+  MT_SDK_FIELD_I32 = 1,
+  MT_SDK_FIELD_U32 = 2,
+  MT_SDK_FIELD_F32 = 3,
+  MT_SDK_FIELD_BOOL = 4
+} MtSdkFieldType;
+
+/** @brief Oyun durumu yapısındaki tek bir yansıtılan alan. */
+typedef struct {
+  const char *name;
+  uint32_t type;
+  uint32_t offset;
+  uint32_t size;
+} MtSdkFieldDesc;
+
+/** @brief Oyun modülünün yansıtılan durum şeması. */
+typedef struct {
+  const MtSdkFieldDesc *fields;
+  size_t field_count;
+  void *state;
+  size_t state_size;
+} MtSdkStateSchema;
+
+/** @brief Yansıtılan alan okuma/yazma değeri. */
+typedef struct {
+  uint32_t type;
+  union {
+    int32_t i32;
+    uint32_t u32;
+    float f32;
+    bool b;
+  } as;
+} MtSdkFieldValue;
+
+#define MT_SDK_FIELD_TYPE_OF(expr)                                             \
+  _Generic((expr),                                                             \
+      bool: MT_SDK_FIELD_BOOL,                                                 \
+      int: MT_SDK_FIELD_I32,                                                   \
+      long: MT_SDK_FIELD_I32,                                                  \
+      unsigned int: MT_SDK_FIELD_U32,                                          \
+      unsigned long: MT_SDK_FIELD_U32,                                         \
+      float: MT_SDK_FIELD_F32,                                                 \
+      default: MT_SDK_FIELD_NONE)
+
+/** @brief Oyun durumu yapısındaki bir alanı şema tablosuna aktarır. */
+#define MT_EXPORT_FIELD(S, field)                                              \
+  {.name = #field,                                                             \
+   .type = MT_SDK_FIELD_TYPE_OF(((S *)0)->field),                              \
+   .offset = (uint32_t)offsetof(S, field),                                     \
+   .size = (uint32_t)sizeof(((S *)0)->field)}
 
 /** @brief SDK ile oyun modülü arasında taşınan 2D vektör. */
 typedef struct {
@@ -67,15 +120,20 @@ struct MtSdk2D {
   int64_t (*score_get)(const MtSdk2D *sdk);
   bool (*switch_scene)(MtSdk2D *sdk, const char *scene_name);
   void (*log_info)(MtSdk2D *sdk, const char *message);
+
+  /* ABI v2: ana makinenin desteklediği SDK seviyesi. */
+  uint32_t host_abi_version;
 };
 
-/** @brief Her dinamik C23 oyun modülünün dışa açması gereken ABI v1 tablosu. */
+/** @brief Her dinamik C23 oyun modülünün dışa açması gereken ABI tablosu. */
 typedef struct {
   int abi_version;
   bool (*on_init)(void *user_ctx);
   void (*on_step)(void *user_ctx, float dt);
   size_t (*on_save_state)(void *user_ctx, void *buf, size_t cap);
   bool (*on_restore_state)(void *user_ctx, const void *buf, size_t len);
+  /* ABI v2: isteğe bağlı yansıtılan durum şeması. */
+  const MtSdkStateSchema *(*state_schema)(void *user_ctx);
 } MtHotModuleApi;
 
 #ifdef __cplusplus

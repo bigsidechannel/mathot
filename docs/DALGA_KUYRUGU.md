@@ -2,7 +2,7 @@
 
 Bu belge [vizyon](ROADMAP.md), [2D motor yol haritası](ROADMAP.md),
 [ana plan](ROADMAP.md) ve [güncel devir](DURUM.md) temel alınarak
-otonom geliştirme paketlerini (`Dalga 1–13`) ve insan/dış donanım
+otonom geliştirme paketlerini (`Dalga 1–14`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 Her yeni hedef ve paket durumunda [README göstergelerini](atlas/README.md) aynı teslimde yenile. [Paket kapsamı](atlas/HEDEFLER.md) benzersiz GH kimlikleri üzerinden hesaplanır.
@@ -176,6 +176,10 @@ Her yeni hedef ve paket durumunda [README göstergelerini](atlas/README.md) ayn�
 - [x] D13.1 `GH-06.06` · [Dizin derlemesi](../cmake/ScriptAot.cmake) ve [ortak çalışma zamanı](../src/game_runtime/sim.c) ile dosya içeriğine göre AOT seçimi. Colab SDL 3.4.22, Vulkan ve Xvfb ortamında [Player deneyi](../tests/aot_player.py) Linux paketinde sırasıyla 15, 21, 0 ve 15 puan verdi. Geçersiz kaynak üç çağrıda da reddedildi. İki uygulamada da tablo bağlı, beş CTest geçti.
 
 - [x] D13.2 · [Proje geçişi](../apps/studio/workspace.c) ve [varlık taraması](../src/game_runtime/library_assets.c) eski projeyi ve Player kaynaklarını korur. Colab'da SDL 3.4.22 ve Vulkan llvmpipe ile ayrıcalıksız kullanıcı altında [kalıcılık](../scripts/studyo-kalici.py) ve [varlık eşliği](../scripts/studyo-varlik-ileri.py) geçti. D12.2'deki `EskiProje/project.meta` farkı kapandı.
+
+## Dalga 14 · C23 oyun modülleri
+
+- [x] D14.1 `GH-06.07` · [C23 SDK](C23_SDK_VSCODE_TR.md) ABI v2, isim ve tipe göre durum göçü ve Studio alan düzenleme. [Colab](COLAB.md) Debug 4/4 geçti. [Dinamik yükleme testi](../tests/studio/reload_library.c) Release, ASan ve UBSan profillerinde v1 tablo uyumunu, v2 alan sırası değişimini, yeni varsayılanları ve geçersiz adaydan sonra eski modülün çalışmasını doğruladı.
 
 ## BLOCKED_HUMAN
 

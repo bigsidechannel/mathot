@@ -211,7 +211,8 @@ typedef struct Studio {
   int tree_collapsed_count;
   struct TreeWorkspace *tree_workspace;
   size_t tree_capacity;
-  bool inspector_collapsed[5];
+  uint32_t hot_edit_generation;
+  bool inspector_collapsed[6];
   float inspector_scroll;
   float inspector_max_scroll;
   StudioPrefabRef *prefab_refs;

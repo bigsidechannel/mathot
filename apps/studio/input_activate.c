@@ -47,7 +47,8 @@ void editor_activate(Studio *s, Hit h) {
       h.action != SCRIPT_FIND_NEXT && h.action != SCRIPT_REPLACE_ONE &&
       h.action != SCRIPT_REPLACE_ALL && h.action != SCRIPT_LINE_CLICK &&
       h.action != SCRIPT_STACK_SELECT && h.action != PALETTE_OPEN &&
-      h.action != PALETTE_CLOSE && h.action != PALETTE_SELECT)
+      h.action != PALETTE_CLOSE && h.action != PALETTE_SELECT &&
+      h.action != HOT_FIELD)
     return;
   switch (h.action) {
   case COMMAND:
@@ -180,6 +181,32 @@ void editor_activate(Studio *s, Hit h) {
       studio_status(s, "Release to type or drag horizontally to scrub.");
     }
     break;
+  case HOT_FIELD: {
+    const MtSdkStateSchema *schema =
+        studio_hot_module_schema(&s->hot_module, &s->sdk2d_host);
+    if (!schema || i < 0 || (size_t)i >= schema->field_count)
+      break;
+    const MtSdkFieldDesc *f = &schema->fields[i];
+    if (f->type == MT_SDK_FIELD_BOOL) {
+      MtSdkFieldValue value = {0};
+      if (studio_hot_module_field_get(&s->hot_module, &s->sdk2d_host, (size_t)i,
+                                      &value)) {
+        value.as.b = !value.as.b;
+        if (studio_hot_module_field_set(&s->hot_module, &s->sdk2d_host,
+                                        (size_t)i, &value)) {
+          char msg[128];
+          SDL_snprintf(msg, sizeof msg, "Game field %s = %s.", f->name,
+                       value.as.b ? "true" : "false");
+          studio_status(s, msg);
+        } else {
+          studio_status(s, "Game field update rejected. Previous value kept.");
+        }
+      }
+    } else {
+      (void)editor_hot_field_begin(s, (size_t)i);
+    }
+    break;
+  }
   case PROJECT_NEW:
     editor_request_guard(s, PENDING_NEW_PROJECT, NULL, NULL);
     break;

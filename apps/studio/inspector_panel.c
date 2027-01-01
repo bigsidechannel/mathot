@@ -6,9 +6,21 @@ static bool insp_fits(float y, float h, float top, float bottom) {
   return y >= top - 0.5f && y + h <= bottom + 0.5f;
 }
 
+static const MtSdkStateSchema *inspector_hot_schema(const Studio *s) {
+  return studio_hot_module_schema(&s->hot_module, (void *)&s->sdk2d_host);
+}
+
 static float inspector_card_height(const Studio *s, int card,
                                    bool is_prefab_inst) {
   const float hdr = 24.0f;
+  if (card == 5) {
+    const MtSdkStateSchema *schema = inspector_hot_schema(s);
+    if (!schema || schema->field_count == 0)
+      return 0.0f;
+    if (s->inspector_collapsed[5])
+      return hdr;
+    return hdr + 6.0f + (float)schema->field_count * 29.0f + 6.0f;
+  }
   if (s->inspector_collapsed[card])
     return hdr;
   switch (card) {
@@ -64,8 +76,11 @@ static float inspector_total_height(const Studio *s, bool is_prefab_inst,
   float h = 6.0f + 26.0f + 5.0f + 24.0f + 5.0f + 24.0f + 6.0f;
   if (show_align)
     h += 56.0f + 6.0f;
-  for (int c = 0; c < 5; ++c)
-    h += inspector_card_height(s, c, is_prefab_inst) + 6.0f;
+  for (int c = 0; c < 6; ++c) {
+    const float ch = inspector_card_height(s, c, is_prefab_inst);
+    if (ch > 0.0f)
+      h += ch + 6.0f;
+  }
   return h + 4.0f;
 }
 
@@ -159,6 +174,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   const bool show_align = !s->app.playing && align_count >= 2;
   const float total_h = inspector_total_height(s, is_prefab_inst, show_align);
   s->inspector_max_scroll = fmaxf(0.0f, total_h - body_h);
+  if (s->editing && s->edit_field >= STUDIO_HOT_FIELD_BASE) {
+    const float row = total_h - inspector_card_height(s, 5, is_prefab_inst) -
+                      10.0f + 30.0f +
+                      (float)(s->edit_field - STUDIO_HOT_FIELD_BASE) * 29.0f;
+    if (row < s->inspector_scroll)
+      s->inspector_scroll = row;
+    else if (row + 24.0f > s->inspector_scroll + body_h)
+      s->inspector_scroll = row + 24.0f - body_h;
+  }
   s->inspector_scroll =
       SDL_clamp(s->inspector_scroll, 0.0f, s->inspector_max_scroll);
   const bool scrollable = s->inspector_max_scroll > 0.5f;
@@ -885,6 +909,94 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                                              py, b_fp, 24.0f),
                               PHYSICS_FRIC_INC, 0, -1, "Fr+", false,
                               s->app.playing, BTN_DEFAULT);
+        }
+      }
+    }
+  }
+
+  /* Kart 5: C23 Game State (yansıtılan alanlar) */
+  {
+    const MtSdkStateSchema *schema = inspector_hot_schema(s);
+    if (schema && schema->field_count > 0) {
+      const bool open = !s->inspector_collapsed[5];
+      const float ch = inspector_card_height(s, 5, is_prefab_inst);
+      const MtRect cr = studio_ui_area(x, cur_y, w, ch);
+      if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+        studio_ui_box(
+            s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
+            th->separator);
+      char badge[24];
+      SDL_snprintf(badge, sizeof(badge), "%zu", schema->field_count);
+      if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
+        inspector_card_header(s, cr, 5, 19, "Game State", badge, th->focus,
+                              open);
+      if (open) {
+        const float ix = x + 8.0f;
+        const float iw = w - 16.0f;
+        const float val_x = ix + lbl_w + 6.0f;
+        const float val_w = fmaxf(80.0f, iw - lbl_w - 6.0f);
+        for (size_t fi = 0; fi < schema->field_count; ++fi) {
+          const float fy = cur_y + 30.0f + (float)fi * 29.0f;
+          if (!insp_fits(fy, 24.0f, content_top, content_bottom))
+            continue;
+          const MtSdkFieldDesc *f = &schema->fields[fi];
+          studio_ui_label_ui(s, ix, fy + 12.0f, 0, th->text_secondary, f->name,
+                             lbl_w);
+          const MtRect b = studio_ui_area(val_x, fy, val_w, 24.0f);
+          const bool hover = studio_ui_hot(s, b, HOT_FIELD, (int)fi);
+          const bool active_edit =
+              s->editing && s->edit_field == STUDIO_HOT_FIELD_BASE + (int)fi;
+          const uint32_t accent = f->type == MT_SDK_FIELD_F32
+                                      ? th->axis_rotation
+                                  : f->type == MT_SDK_FIELD_BOOL ? th->play
+                                  : f->type == MT_SDK_FIELD_U32  ? th->axis_y
+                                                                 : th->axis_x;
+          if (active_edit) {
+            studio_ui_focus_framed(s, b, th->radius_control, th->background);
+            s->focus_rect = b;
+            s->focus_visible = true;
+          } else {
+            studio_ui_rounded_framed(s, b, th->radius_control,
+                                     hover ? th->hover : th->background,
+                                     th->border);
+          }
+          studio_ui_left_accent_bar(s, b, accent);
+          const char *tag = f->type == MT_SDK_FIELD_I32    ? "i32"
+                            : f->type == MT_SDK_FIELD_U32  ? "u32"
+                            : f->type == MT_SDK_FIELD_F32  ? "f32"
+                            : f->type == MT_SDK_FIELD_BOOL ? "bool"
+                                                           : "?";
+          studio_ui_label_ui(s, b.x + 7.0f, fy + 12.0f, 1, accent, tag, 30.0f);
+          char value[64];
+          if (active_edit) {
+            SDL_strlcpy(value, s->input, sizeof(value));
+          } else {
+            MtSdkFieldValue fv = {0};
+            if (studio_hot_schema_read(schema, fi, &fv)) {
+              switch (fv.type) {
+              case MT_SDK_FIELD_I32:
+                SDL_snprintf(value, sizeof(value), "%d", (int)fv.as.i32);
+                break;
+              case MT_SDK_FIELD_U32:
+                SDL_snprintf(value, sizeof(value), "%u", (unsigned)fv.as.u32);
+                break;
+              case MT_SDK_FIELD_F32:
+                SDL_snprintf(value, sizeof(value), "%.7g", (double)fv.as.f32);
+                break;
+              case MT_SDK_FIELD_BOOL:
+                SDL_strlcpy(value, fv.as.b ? "true" : "false", sizeof(value));
+                break;
+              default:
+                SDL_strlcpy(value, "?", sizeof(value));
+                break;
+              }
+            } else {
+              SDL_strlcpy(value, "?", sizeof(value));
+            }
+          }
+          studio_ui_label_numeric(s, b.x + b.width - 6.0f, fy + 12.0f, 0,
+                                  th->text_primary, value,
+                                  fmaxf(20.0f, b.width - 38.0f));
         }
       }
     }

@@ -53,6 +53,8 @@ void editor_command(Studio *s, MtEditorCmd cmd);
 MtVec2 editor_world(Studio *s);
 float *editor_property(MtEditorNode *n, int i);
 void editor_finish_edit(Studio *s, bool commit);
+bool editor_hot_field_commit_text(Studio *s, size_t index);
+bool editor_hot_field_begin(Studio *s, size_t index);
 void editor_add_contact_rule(Studio *s, StudioEffect effect);
 void editor_rule_hist_push(Studio *s);
 void editor_rule_undo(Studio *s);

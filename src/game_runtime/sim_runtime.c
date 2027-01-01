@@ -522,7 +522,8 @@ void studio_sdk2d_bind_host(Studio *s) {
                             .score_add = sdk_score_add,
                             .score_get = sdk_score_get,
                             .switch_scene = sdk_switch_scene,
-                            .log_info = sdk_log_info};
+                            .log_info = sdk_log_info,
+                            .host_abi_version = MT_SDK2D_ABI_V2};
 }
 
 static bool quick_save_path(const Studio *s, char *out, size_t cap) {

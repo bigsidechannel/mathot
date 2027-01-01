@@ -125,3 +125,32 @@ Linux’ta aşağıdaki komut projeyi 60 kare çalıştırır. Çıktıda `PLAYE
 | Arayüz ve puan | `ui_set_text`, `ui_set_value`, `score_add`, `score_get`, `switch_scene`, `log_info` |
 
 Yerleşik eylem adları büyük ve küçük harflere duyarlıdır. Yatay hareket için `MoveLeft` ve `MoveRight`, dikey hareket için `MoveDown` ve `MoveUp` kullanın.
+
+## 6. C23 yenilenirken oyun durumunu koruma
+
+Projenizde güncel [SDK başlığını](../assets/editor/mathot_sdk2d.h) kullanın. Init C23 mevcut dosyaları korur. Özelleştirdiğiniz başlığı güncellemeden önce yedekleyin. Yukarıdaki örnekte jumps bildirimini bu blokla değiştirin ve geri çağrılarda `jumps` yerine `state.jumps` kullanın.
+
+```c
+typedef struct { unsigned jumps; float speed; bool enabled; } GameState;
+static GameState state;
+static const MtSdkFieldDesc fields[] = {
+    MT_EXPORT_FIELD(GameState, jumps),
+    MT_EXPORT_FIELD(GameState, speed),
+    MT_EXPORT_FIELD(GameState, enabled),
+};
+static const MtSdkStateSchema *schema(void *ctx) {
+  (void)ctx;
+  static const MtSdkStateSchema layout = {
+      .fields = fields, .field_count = sizeof fields / sizeof fields[0],
+      .state = &state, .state_size = sizeof state};
+  return &layout;
+}
+```
+
+Modül tablosunda `.abi_version = MT_SDK2D_ABI_V2` ve `.state_schema = schema` kullanın. Eski modüller için `sdk->abi_version` v1 kalır. V2 modülü `sdk->host_abi_version` değerini okuyabilir. Şema ve yazılabilir durum modül ömrü boyunca geçerli olmalı. Başlatmadan önce de aynı şemayı döndürün.
+
+Bir nesne seçip **Inspector → Game State** kartına kaydırın. Sayıya tıklayın, Enter ile uygulayın veya Esc ile vazgeçin. Tab alan değiştirir. Mantıksal değer tıklamayla değişir. Düzenleme yalnızca çalışan oyunun belleğini etkiler. Yenileme sırasında eski modüle ait bekleyen giriş uygulanmaz.
+
+İki modül de şema sunuyorsa önce adayın `on_init` işlevi çalışır. Ad ve tür eşleşirse alanın sırası değişse de değeri korunur. Yeni, yeniden adlandırılmış veya türü değişmiş alanlarda başlangıç değeri kalır. Bildirilmemiş alanlar aktarılmaz. Şema eşleşmesi yapılamadığında varsa eski kaydetme ve geri yükleme yolu kullanılır. Aday reddedildiğinde dış etkiler geri alınamayacağı için başlatma sırasında harici değişiklik yapmayın.
+
+En fazla 256 benzersiz, çakışmayan alan tanımlayın. Adlar büyük küçük harfe duyarlıdır ve en fazla 63 bayttır. 32 bit işaretli veya işaretsiz tamsayı, 32 bit float ve bool desteklenir. İşaretçi eklemeyin. Geçersiz şema etkinleştirilmeden reddedilir. [Yüklenebilir test modüllerini](../tests/studio/reload_fixture.c) inceleyebilirsiniz.

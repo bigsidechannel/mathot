@@ -1631,6 +1631,266 @@ static bool check_hot_reload(void) {
   return ok;
 }
 
+typedef struct {
+  int ticks;
+  float phase;
+  bool active;
+} HotMacroState;
+
+static const MtSdkFieldDesc kHotMacroFields[] = {
+    MT_EXPORT_FIELD(HotMacroState, ticks),
+    MT_EXPORT_FIELD(HotMacroState, phase),
+    MT_EXPORT_FIELD(HotMacroState, active),
+};
+
+typedef struct {
+  int ticks;
+  float phase;
+  int old_only;
+  bool active;
+  int changed;
+} HotSchemaOldState;
+
+typedef struct {
+  int ticks;
+  float phase;
+  int extra;
+  bool active;
+  float changed;
+  unsigned int count;
+} HotSchemaNewState;
+
+static const MtSdkFieldDesc kHotOldFields[] = {
+    MT_EXPORT_FIELD(HotSchemaOldState, ticks),
+    MT_EXPORT_FIELD(HotSchemaOldState, phase),
+    MT_EXPORT_FIELD(HotSchemaOldState, old_only),
+    MT_EXPORT_FIELD(HotSchemaOldState, active),
+    MT_EXPORT_FIELD(HotSchemaOldState, changed),
+};
+
+static const MtSdkFieldDesc kHotNewFields[] = {
+    MT_EXPORT_FIELD(HotSchemaNewState, ticks),
+    MT_EXPORT_FIELD(HotSchemaNewState, phase),
+    MT_EXPORT_FIELD(HotSchemaNewState, extra),
+    MT_EXPORT_FIELD(HotSchemaNewState, active),
+    MT_EXPORT_FIELD(HotSchemaNewState, changed),
+    MT_EXPORT_FIELD(HotSchemaNewState, count),
+};
+
+typedef struct {
+  HotSchemaOldState old_state;
+  HotSchemaNewState new_state;
+  MtSdkStateSchema old_schema;
+  MtSdkStateSchema new_schema;
+  const MtSdkStateSchema *override_schema;
+  bool reject_init;
+} HotSchemaCtx;
+
+static bool hot_schema_old_init(void *ctx) {
+  HotSchemaCtx *c = (HotSchemaCtx *)ctx;
+  c->old_state = (HotSchemaOldState){
+      .ticks = 7, .phase = 1.5f, .old_only = 99, .active = true, .changed = 42};
+  return true;
+}
+
+static bool hot_schema_new_init(void *ctx) {
+  HotSchemaCtx *c = (HotSchemaCtx *)ctx;
+  if (c->reject_init)
+    return false;
+  c->new_state = (HotSchemaNewState){.ticks = 0,
+                                     .phase = 0.0f,
+                                     .extra = 123,
+                                     .active = false,
+                                     .changed = 2.5f,
+                                     .count = 5U};
+  return true;
+}
+
+static const MtSdkStateSchema *hot_schema_old_get(void *ctx) {
+  return &((HotSchemaCtx *)ctx)->old_schema;
+}
+
+static const MtSdkStateSchema *hot_schema_new_get(void *ctx) {
+  HotSchemaCtx *c = (HotSchemaCtx *)ctx;
+  return c->override_schema ? c->override_schema : &c->new_schema;
+}
+
+static const MtSdkStateSchema *hot_inspector_schema(void *ctx) {
+  return ((MtSdk2D *)ctx)->host_priv;
+}
+
+static bool check_hot_inspector(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  HotSchemaNewState state = {.phase = 1.5f};
+  MtSdkStateSchema layout = {.fields = kHotNewFields,
+                             .field_count = SDL_arraysize(kHotNewFields),
+                             .state = &state,
+                             .state_size = sizeof state};
+  s->sdk2d_host.host_priv = &layout;
+  const StudioHotModuleApi api = {.abi_version = STUDIO_HOT_ABI_V2,
+                                  .state_schema = hot_inspector_schema};
+  bool ok = studio_hot_module_bind_api(&s->hot_module, &api, &s->sdk2d_host);
+  s->hot_edit_generation = s->hot_module.reload_generation;
+  SDL_strlcpy(s->input, "2147483647", sizeof s->input);
+  ok = ok && editor_hot_field_commit_text(s, 0) && state.ticks == INT32_MAX;
+  SDL_strlcpy(s->input, "2147483648", sizeof s->input);
+  ok = ok && !editor_hot_field_commit_text(s, 0) && state.ticks == INT32_MAX;
+  SDL_strlcpy(s->input, "-1", sizeof s->input);
+  ok = ok && !editor_hot_field_commit_text(s, 5) && state.count == 0;
+  SDL_strlcpy(s->input, "NaN", sizeof s->input);
+  ok = ok && !editor_hot_field_commit_text(s, 1) && state.phase == 1.5f;
+  SDL_strlcpy(s->input, "true extra", sizeof s->input);
+  ok = ok && !editor_hot_field_commit_text(s, 3) && !state.active;
+  SDL_strlcpy(s->input, "true", sizeof s->input);
+  ok = ok && editor_hot_field_commit_text(s, 3) && state.active;
+  SDL_strlcpy(s->input, "2.25", sizeof s->input);
+  ok = ok && studio_hot_module_hot_swap(&s->hot_module, &api, &s->sdk2d_host) &&
+       !editor_hot_field_commit_text(s, 1) && state.phase == 1.5f;
+  studio_hot_module_unload(&s->hot_module);
+  free(s);
+  return ok;
+}
+
+static bool check_hot_schema_migration(void) {
+  HotSchemaCtx ctx = {0};
+  ctx.old_schema =
+      (MtSdkStateSchema){.fields = kHotOldFields,
+                         .field_count = SDL_arraysize(kHotOldFields),
+                         .state = &ctx.old_state,
+                         .state_size = sizeof ctx.old_state};
+  ctx.new_schema =
+      (MtSdkStateSchema){.fields = kHotNewFields,
+                         .field_count = SDL_arraysize(kHotNewFields),
+                         .state = &ctx.new_state,
+                         .state_size = sizeof ctx.new_state};
+  const StudioHotModuleApi old_api = {.abi_version = STUDIO_HOT_ABI_V2,
+                                      .on_init = hot_schema_old_init,
+                                      .state_schema = hot_schema_old_get};
+  const StudioHotModuleApi new_api = {.abi_version = STUDIO_HOT_ABI_V2,
+                                      .on_init = hot_schema_new_init,
+                                      .state_schema = hot_schema_new_get};
+  StudioHotModule hm;
+  studio_hot_module_init(&hm);
+  bool ok = kHotMacroFields[0].type == MT_SDK_FIELD_I32 &&
+            kHotMacroFields[1].type == MT_SDK_FIELD_F32 &&
+            kHotMacroFields[2].type == MT_SDK_FIELD_BOOL &&
+            kHotMacroFields[0].offset == offsetof(HotMacroState, ticks) &&
+            kHotMacroFields[0].size == sizeof(int) &&
+            studio_hot_module_bind_api(&hm, &old_api, &ctx) && hm.loaded &&
+            ctx.old_state.ticks == 7 && ctx.old_state.phase == 1.5f;
+  if (!ok)
+    return false;
+  const MtSdkStateSchema *schema = studio_hot_module_schema(&hm, &ctx);
+  ok = schema && schema->field_count == SDL_arraysize(kHotOldFields);
+  if (!ok)
+    return false;
+  MtSdkFieldValue value = {0};
+  ok = studio_hot_module_field_get(&hm, &ctx, 0, &value) &&
+       value.type == MT_SDK_FIELD_I32 && value.as.i32 == 7 &&
+       studio_hot_module_field_set(&hm, &ctx, 0, &value) &&
+       ctx.old_state.ticks == 7;
+  if (!ok)
+    return false;
+  value.type = MT_SDK_FIELD_F32;
+  value.as.f32 = 3.25f;
+  ok = studio_hot_module_field_set(&hm, &ctx, 1, &value) &&
+       ctx.old_state.phase == 3.25f &&
+       studio_hot_module_field_get(&hm, &ctx, 1, &value) &&
+       value.as.f32 == 3.25f;
+  if (!ok)
+    return false;
+  value.as.f32 = NAN;
+  ok = !studio_hot_module_field_set(&hm, &ctx, 1, &value) &&
+       ctx.old_state.phase == 3.25f;
+  if (!ok)
+    return false;
+  value.type = MT_SDK_FIELD_I32;
+  value.as.i32 = 1;
+  ok = !studio_hot_module_field_set(&hm, &ctx, 1, &value) &&
+       !studio_hot_module_field_get(&hm, &ctx, 99, &value);
+  if (!ok)
+    return false;
+  ok = studio_hot_module_hot_swap(&hm, &new_api, &ctx) &&
+       hm.reload_generation == 2U && hm.api.state_schema == hot_schema_new_get;
+  if (!ok)
+    return false;
+  ok = ctx.new_state.ticks == 7 && ctx.new_state.phase == 3.25f &&
+       ctx.new_state.extra == 123 && ctx.new_state.active &&
+       ctx.new_state.changed == 2.5f && ctx.new_state.count == 5U;
+  if (!ok)
+    return false;
+  StudioHotModule rollback;
+  studio_hot_module_init(&rollback);
+  ok = studio_hot_module_bind_api(&rollback, &old_api, &ctx) &&
+       rollback.reload_generation == 1U && ctx.old_state.ticks == 7;
+  if (!ok)
+    return false;
+  ctx.old_state.phase = 3.25f;
+  ctx.reject_init = true;
+  ok = !studio_hot_module_hot_swap(&rollback, &new_api, &ctx) &&
+       rollback.loaded && rollback.reload_generation == 1U &&
+       rollback.api.state_schema == hot_schema_old_get &&
+       ctx.old_state.ticks == 7 && ctx.old_state.phase == 3.25f;
+  ctx.reject_init = false;
+  if (!ok)
+    return false;
+  MtSdkFieldDesc dup[2] = {MT_EXPORT_FIELD(HotSchemaNewState, ticks),
+                           MT_EXPORT_FIELD(HotSchemaNewState, ticks)};
+  MtSdkStateSchema bad = {.fields = dup,
+                          .field_count = 2,
+                          .state = &ctx.new_state,
+                          .state_size = sizeof ctx.new_state};
+  ctx.override_schema = &bad;
+  StudioHotModule rejected;
+  studio_hot_module_init(&rejected);
+  ok = !studio_hot_module_bind_api(&rejected, &new_api, &ctx) &&
+       !rejected.loaded &&
+       !studio_hot_module_hot_swap(&rollback, &new_api, &ctx) &&
+       rollback.loaded && rollback.reload_generation == 1U &&
+       rollback.api.state_schema == hot_schema_old_get;
+  if (!ok)
+    return false;
+  MtSdkFieldDesc bad_type[1] = {MT_EXPORT_FIELD(HotSchemaNewState, ticks)};
+  bad_type[0].type = 99;
+  bad = (MtSdkStateSchema){.fields = bad_type,
+                           .field_count = 1,
+                           .state = &ctx.new_state,
+                           .state_size = sizeof ctx.new_state};
+  ok = !studio_hot_module_bind_api(&rejected, &new_api, &ctx);
+  if (!ok)
+    return false;
+  bad_type[0] = (MtSdkFieldDesc)MT_EXPORT_FIELD(HotSchemaNewState, ticks);
+  bad_type[0].size = 2;
+  ok = !studio_hot_module_bind_api(&rejected, &new_api, &ctx);
+  if (!ok)
+    return false;
+  bad_type[0] = (MtSdkFieldDesc)MT_EXPORT_FIELD(HotSchemaNewState, ticks);
+  bad_type[0].offset = (uint32_t)(sizeof ctx.new_state - 1);
+  ok = !studio_hot_module_bind_api(&rejected, &new_api, &ctx);
+  if (!ok)
+    return false;
+  MtSdkFieldDesc overlap[2] = {MT_EXPORT_FIELD(HotSchemaNewState, ticks),
+                               MT_EXPORT_FIELD(HotSchemaNewState, phase)};
+  overlap[1].offset = overlap[0].offset;
+  bad = (MtSdkStateSchema){.fields = overlap,
+                           .field_count = 2,
+                           .state = &ctx.new_state,
+                           .state_size = sizeof ctx.new_state};
+  ok = !studio_hot_module_bind_api(&rejected, &new_api, &ctx);
+  ctx.override_schema = NULL;
+  if (!ok)
+    return false;
+  studio_hot_module_unload(&hm);
+  studio_hot_module_unload(&rollback);
+  studio_hot_module_unload(&rejected);
+  if (ok)
+    puts("STUDIO_HOT_SCHEMA_OK migrate=1 defaults=1 rollback=1 invalid=1 "
+         "fields=1");
+  return ok;
+}
+
 static bool check_asset_pipeline(void) {
   StudioAssetRegistry reg;
   studio_asset_reg_init(&reg);
@@ -1834,7 +2094,8 @@ bool studio_foundation_test(void) {
          check_game_ui() && check_audio_mixer() && check_camera2d() &&
          check_tile_phys_adv() && check_particles_and_materials() &&
          check_fsm_timers_save() && check_nav_anim_skeleton() &&
-         check_hot_reload() && check_asset_pipeline() &&
+         check_hot_reload() && check_hot_inspector() &&
+         check_hot_schema_migration() && check_asset_pipeline() &&
          check_live_debugger() && check_export_pak() &&
          studio_foundation_test_systems() && studio_foundation_test_pipeline();
   }

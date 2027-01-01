@@ -54,7 +54,7 @@ Bir görsel yüklenmiyorsa `Shift+F7` ile **Diagnostics** panelini açın. Sorun
 
 Kurallar sekmesinde **+ Script** düğmesi `mathot-rules-v2` tabanlı betik çağrısı kuralı ekler, **-> Script** ise mevcut kuralları tek tıkla `scripts/rules_generated.mt2` dosyası olarak Script Editor içinde açar. Harici düzenleyicide (VS Code, Neovim, Zed, Helix) çalışma alanı tanılaması için `python3 tools/mathot_cli.py lsp`, görsel kuralları Script 2.0’a aktarmak için `python3 tools/mathot_cli.py rules to-script` komutunu kullanabilirsiniz.
 
-C ile çalışıyorsanız [C23 SDK ve VS Code rehberindeki](C23_SDK_VSCODE_TR.md) modül akışını izleyin.
+C ile çalışıyorsanız [C23 SDK ve VS Code rehberindeki](C23_SDK_VSCODE_TR.md) modül akışını izleyin. ABI v2 modülü yüklüyken bir nesne seçin. Inspector içindeki **Game State** kartında dışa açılan alanları düzenleyebilirsiniz. Bu değerler proje dosyasına yazılmaz.
 
 ## LDtk veya Tiled haritası ekleme
 

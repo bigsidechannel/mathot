@@ -125,3 +125,32 @@ Use **Unload** to disconnect the module. If loading fails, check the library nam
 | UI and score | `ui_set_text`, `ui_set_value`, `score_add`, `score_get`, `switch_scene`, `log_info` |
 
 Default action names are case sensitive. Use `MoveLeft` and `MoveRight` on the horizontal axis and `MoveDown` and `MoveUp` on the vertical axis.
+
+## 6. Keep game state across C23 reloads
+
+Use the current [SDK header](../assets/editor/mathot_sdk2d.h) in your project. Init C23 preserves existing files. Back up custom headers before updating them. In the example above, replace the jumps declaration with this block, then change uses of `jumps` in callbacks to `state.jumps`.
+
+```c
+typedef struct { unsigned jumps; float speed; bool enabled; } GameState;
+static GameState state;
+static const MtSdkFieldDesc fields[] = {
+    MT_EXPORT_FIELD(GameState, jumps),
+    MT_EXPORT_FIELD(GameState, speed),
+    MT_EXPORT_FIELD(GameState, enabled),
+};
+static const MtSdkStateSchema *schema(void *ctx) {
+  (void)ctx;
+  static const MtSdkStateSchema layout = {
+      .fields = fields, .field_count = sizeof fields / sizeof fields[0],
+      .state = &state, .state_size = sizeof state};
+  return &layout;
+}
+```
+
+Set `.abi_version = MT_SDK2D_ABI_V2` and `.state_schema = schema` in the module table. The host keeps `sdk->abi_version` at v1 for old modules. A v2 module can read `sdk->host_abi_version`. Keep schema data and writable state alive for the module lifetime. Return the same schema even before initialization.
+
+Select an object and scroll to **Inspector → Game State**. Click a number, use Enter to apply or Esc to cancel. Tab moves between fields. Click a boolean to toggle it. Changes affect live memory only. A reload cancels pending writes to the previous generation.
+
+When both modules provide schemas, the candidate runs `on_init` first. Matching names and types retain their values even if reordered. New, renamed and retyped fields keep their defaults. Unlisted fields are skipped. Otherwise the host uses legacy save and restore callbacks when available. Keep initialization free of external side effects because rejecting a candidate cannot undo those effects.
+
+Export up to 256 distinct, non-overlapping fields. Names are case sensitive and limited to 63 bytes. Use 32-bit signed or unsigned integers, 32-bit float or bool. Never export pointers. Invalid layouts are rejected before publication. See the [loadable test modules](../tests/studio/reload_fixture.c).

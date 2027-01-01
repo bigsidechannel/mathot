@@ -778,6 +778,8 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Pause Play mode when this rule fires (Trace must be ON)";
   case PROPERTY:
     return "Edit value  ·  F3 then Tab  ·  Drag to scrub";
+  case HOT_FIELD:
+    return "Edit reflected C23 game state field";
   case PHYSICS_SHAPE:
     return "Set collider shape (None, Box, or Circle)";
   case PHYSICS_BODY:

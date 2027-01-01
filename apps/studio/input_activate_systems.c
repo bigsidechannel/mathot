@@ -380,10 +380,10 @@ bool editor_activate_systems(Studio *s, Hit h) {
     }
     break;
   case INSPECTOR_CARD:
-    if (i >= 0 && i < 5) {
+    if (i >= 0 && i < 6) {
       s->inspector_collapsed[i] = !s->inspector_collapsed[i];
-      static const char *const kCards[5] = {"Transform", "Sprite", "Animation",
-                                            "Rules", "Physics"};
+      static const char *const kCards[6] = {
+          "Transform", "Sprite", "Animation", "Rules", "Physics", "Game State"};
       char msg[64];
       SDL_snprintf(msg, sizeof(msg), "%s card %s.", kCards[i],
                    s->inspector_collapsed[i] ? "collapsed" : "expanded");

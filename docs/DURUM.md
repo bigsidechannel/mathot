@@ -67,10 +67,12 @@ D13.1 ile [Studio ve Player](../src/script/README.md) aynı betik dizinini derle
 
 D13.2 ile eski proje açılışında otomatik `project.meta` yazımı ve projeler arası varlık kaydı aktarımı giderildi. [Colab deneyi](COLAB.md) kayıt ve yeniden açmada aynı sonucu verdi (`x=0.4000`, puan 10). Salt okunur kayıt hatasında mevcut proje korundu.
 
+D14.1 ile [C23 SDK](C23_SDK_VSCODE_TR.md) ABI v2 alanları Studio’da düzenlenebilir. Studio ve Player ortak yükleyicide eşleşen alanları aktarır. Geçersiz şema eski modülü devreden çıkarmaz.
+
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. [D13.2](DALGA_KUYRUGU.md) tamamlandı. Yeni paket için
+ayrı izleniyor. [D14.1](DALGA_KUYRUGU.md) tamamlandı. Yeni paket için
 [hedef kataloğundaki](GELECEK_HEDEFLERI.md) açık işlerin önkoşullarını ve mevcut kanıtlarını karşılaştır.
 [Windows sanal makinesinde](WINDOWS_RC_TEST.md) `408a808` için Studio ve Player doğrulandı.
 [2.0 kabul haritası](atlas/progress.svg) ile [2.1 → 3.0+ paket kapsamı](atlas/HEDEFLER.md) ayrı izlenir. [İlk kullanıcı oturumu](KABUL_KRITERLERI.md#ilk-kullanıcı-oturumu) için katılımcı kanıtı bekleniyor. Önceki `083c850` fiziksel Windows GPU

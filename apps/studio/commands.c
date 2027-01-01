@@ -1,5 +1,6 @@
 #include "editor_internal.h"
 #include "outliner.h"
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -625,9 +626,187 @@ static bool parse_number(const char *text, float *out) {
   return true;
 }
 
+static bool parse_hot_i32(const char *text, int32_t *out) {
+  while (*text == ' ' || *text == '\t')
+    ++text;
+  if (!*text)
+    return false;
+  errno = 0;
+  char *end = NULL;
+  const long long value = strtoll(text, &end, 10);
+  if (end == text || errno == ERANGE)
+    return false;
+  while (*end == ' ' || *end == '\t')
+    ++end;
+  if (*end != '\0' || value < INT32_MIN || value > INT32_MAX)
+    return false;
+  *out = (int32_t)value;
+  return true;
+}
+
+static bool parse_hot_u32(const char *text, uint32_t *out) {
+  while (*text == ' ' || *text == '\t')
+    ++text;
+  if (!*text || *text == '-')
+    return false;
+  errno = 0;
+  char *end = NULL;
+  const unsigned long long value = strtoull(text, &end, 10);
+  if (end == text || errno == ERANGE)
+    return false;
+  while (*end == ' ' || *end == '\t')
+    ++end;
+  if (*end != '\0' || value > UINT32_MAX)
+    return false;
+  *out = (uint32_t)value;
+  return true;
+}
+
+static bool parse_hot_f32(const char *text, float *out) {
+  while (*text == ' ' || *text == '\t')
+    ++text;
+  if (!*text)
+    return false;
+  errno = 0;
+  char *end = NULL;
+  const float value = strtof(text, &end);
+  if (end == text || errno == ERANGE || !isfinite(value))
+    return false;
+  while (*end == ' ' || *end == '\t')
+    ++end;
+  if (*end != '\0')
+    return false;
+  *out = value;
+  return true;
+}
+
+static bool hot_text_word(const char *text, const char *word) {
+  while (*text == ' ' || *text == '\t')
+    ++text;
+  size_t len = 0;
+  while (text[len] && text[len] != ' ' && text[len] != '\t')
+    ++len;
+  const char *tail = text + len;
+  while (*tail == ' ' || *tail == '\t')
+    ++tail;
+  if (*tail)
+    return false;
+  const size_t wlen = SDL_strlen(word);
+  return len == wlen && SDL_strncasecmp(text, word, len) == 0;
+}
+
+static bool parse_hot_bool(const char *text, bool *out) {
+  if (hot_text_word(text, "true") || hot_text_word(text, "1") ||
+      hot_text_word(text, "on") || hot_text_word(text, "yes")) {
+    *out = true;
+    return true;
+  }
+  if (hot_text_word(text, "false") || hot_text_word(text, "0") ||
+      hot_text_word(text, "off") || hot_text_word(text, "no")) {
+    *out = false;
+    return true;
+  }
+  return false;
+}
+
+bool editor_hot_field_begin(Studio *s, size_t index) {
+  const MtSdkStateSchema *schema =
+      studio_hot_module_schema(&s->hot_module, &s->sdk2d_host);
+  if (!schema || index >= schema->field_count) {
+    studio_status(s, "Game field unavailable.");
+    return false;
+  }
+  MtSdkFieldValue value = {0};
+  if (!studio_hot_module_field_get(&s->hot_module, &s->sdk2d_host, index,
+                                   &value)) {
+    studio_status(s, "Game field unavailable.");
+    return false;
+  }
+  switch (value.type) {
+  case MT_SDK_FIELD_I32:
+    SDL_snprintf(s->input, sizeof s->input, "%d", (int)value.as.i32);
+    break;
+  case MT_SDK_FIELD_U32:
+    SDL_snprintf(s->input, sizeof s->input, "%u", (unsigned)value.as.u32);
+    break;
+  case MT_SDK_FIELD_F32:
+    SDL_snprintf(s->input, sizeof s->input, "%.9g", (double)value.as.f32);
+    break;
+  case MT_SDK_FIELD_BOOL:
+    SDL_strlcpy(s->input, value.as.b ? "true" : "false", sizeof s->input);
+    break;
+  default:
+    studio_status(s, "Game field type is not editable.");
+    return false;
+  }
+  s->picking_parent = false;
+  s->hot_edit_generation = s->hot_module.reload_generation;
+  s->edit_field = STUDIO_HOT_FIELD_BASE + (int)index;
+  s->editing = SDL_StartTextInput(s->window);
+  if (!s->editing) {
+    s->edit_field = -1;
+    studio_status(s, "Could not start keyboard editing.");
+    return false;
+  }
+  studio_status(s, "Edit game field. Press Enter to confirm or Esc to cancel.");
+  return true;
+}
+
+bool editor_hot_field_commit_text(Studio *s, size_t index) {
+  if (s->hot_edit_generation != s->hot_module.reload_generation) {
+    studio_status(s, "Module reloaded. Select the field again.");
+    return false;
+  }
+  const MtSdkStateSchema *schema =
+      studio_hot_module_schema(&s->hot_module, &s->sdk2d_host);
+  if (!schema || index >= schema->field_count) {
+    studio_status(s, "Game field unavailable. Previous value kept.");
+    return false;
+  }
+  const MtSdkFieldDesc *f = &schema->fields[index];
+  MtSdkFieldValue value = {.type = f->type};
+  bool valid = false;
+  switch (f->type) {
+  case MT_SDK_FIELD_I32:
+    valid = parse_hot_i32(s->input, &value.as.i32);
+    break;
+  case MT_SDK_FIELD_U32:
+    valid = parse_hot_u32(s->input, &value.as.u32);
+    break;
+  case MT_SDK_FIELD_F32:
+    valid = parse_hot_f32(s->input, &value.as.f32);
+    break;
+  case MT_SDK_FIELD_BOOL:
+    valid = parse_hot_bool(s->input, &value.as.b);
+    break;
+  default:
+    break;
+  }
+  if (!valid) {
+    studio_status(s, "Invalid game field value. Previous value kept.");
+    return false;
+  }
+  if (!studio_hot_module_field_set(&s->hot_module, &s->sdk2d_host, index,
+                                   &value)) {
+    studio_status(s, "Game field update rejected. Previous value kept.");
+    return false;
+  }
+  studio_status(s, "Game field updated.");
+  return true;
+}
+
 void editor_finish_edit(Studio *s, bool commit) {
   if (!s->editing)
     return;
+  if (s->edit_field >= STUDIO_HOT_FIELD_BASE) {
+    if (commit)
+      (void)editor_hot_field_commit_text(
+          s, (size_t)(s->edit_field - STUDIO_HOT_FIELD_BASE));
+    SDL_StopTextInput(s->window);
+    s->editing = false;
+    s->edit_field = -1;
+    return;
+  }
   bool updated = false;
   MtEditorNode *n = editor_selection(s);
   if (commit && n && editor_node_locked(s, n->id)) {

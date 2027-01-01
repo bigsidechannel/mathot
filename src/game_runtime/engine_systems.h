@@ -753,7 +753,10 @@ void studio_skeleton2d_solve_fk(StudioSkeleton2D *sk, MtVec2 root_pos,
  * Stage 17: C23 Hot-Reload Module Loader & SDK Bridge
  * ========================================================================= */
 
-enum { STUDIO_HOT_ABI_V1 = MT_SDK2D_ABI_V1 };
+enum {
+  STUDIO_HOT_ABI_V1 = MT_SDK2D_ABI_V1,
+  STUDIO_HOT_ABI_V2 = MT_SDK2D_ABI_V2
+};
 
 typedef MtHotModuleApi StudioHotModuleApi;
 
@@ -777,6 +780,16 @@ bool studio_hot_module_hot_swap(StudioHotModule *hm,
 bool studio_hot_module_load_so(StudioHotModule *hm, const char *so_path,
                                void *user_ctx);
 bool studio_hot_module_needs_reload(const StudioHotModule *hm);
+const MtSdkStateSchema *studio_hot_module_schema(const StudioHotModule *hm,
+                                                 void *user_ctx);
+/* Use only with the validated schema from studio_hot_module_schema, before
+ * reload. */
+bool studio_hot_schema_read(const MtSdkStateSchema *schema, size_t index,
+                            MtSdkFieldValue *out);
+bool studio_hot_module_field_get(const StudioHotModule *hm, void *user_ctx,
+                                 size_t index, MtSdkFieldValue *out);
+bool studio_hot_module_field_set(StudioHotModule *hm, void *user_ctx,
+                                 size_t index, const MtSdkFieldValue *value);
 
 /* C23 oyun modülü tek-tık şablon oluşturma ve canlı derleme */
 typedef struct {

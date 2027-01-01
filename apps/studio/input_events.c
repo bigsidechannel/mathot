@@ -642,6 +642,15 @@ static bool diagnostics_have_focus(const Studio *s) {
 }
 
 static void begin_keyboard_edit(Studio *s, int field) {
+  if (field >= STUDIO_HOT_FIELD_BASE) {
+    if (s->hide_right) {
+      s->hide_right = false;
+      studio_apply_layout(s);
+    }
+    s->inspector_collapsed[5] = false;
+    (void)editor_hot_field_begin(s, (size_t)(field - STUDIO_HOT_FIELD_BASE));
+    return;
+  }
   if (!editor_can_edit_selection(s))
     return;
   if (s->hide_right) {
@@ -728,10 +737,24 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       const int cur_f = s->edit_field;
       const bool has_input = s->input[0] != '\0';
       editor_finish_edit(s, has_input);
-      const int next_f = (mods & SDL_KMOD_SHIFT)
-                             ? (cur_f <= -1 ? 4 : cur_f - 1)
-                             : (cur_f >= 4 ? -1 : cur_f + 1);
-      begin_keyboard_edit(s, next_f);
+      if (cur_f >= STUDIO_HOT_FIELD_BASE) {
+        const MtSdkStateSchema *schema =
+            studio_hot_module_schema(&s->hot_module, &s->sdk2d_host);
+        const int count = schema ? (int)schema->field_count : 0;
+        if (count > 0) {
+          int next = cur_f - STUDIO_HOT_FIELD_BASE +
+                     ((mods & SDL_KMOD_SHIFT) ? -1 : 1);
+          next %= count;
+          if (next < 0)
+            next += count;
+          begin_keyboard_edit(s, STUDIO_HOT_FIELD_BASE + next);
+        }
+      } else {
+        const int next_f = (mods & SDL_KMOD_SHIFT)
+                               ? (cur_f <= -1 ? 4 : cur_f - 1)
+                               : (cur_f >= 4 ? -1 : cur_f + 1);
+        begin_keyboard_edit(s, next_f);
+      }
     } else if (code == SDLK_DELETE) {
       s->input[0] = 0;
     } else if (code == SDLK_BACKSPACE) {

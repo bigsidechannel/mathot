@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 22/172 (%12,8) · 150 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 23/172 (%13,4) · 149 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -76,7 +76,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-05.08 | Çapraz Platform SIMD Soyutlaması (MtSimd4f) | — | Planlandı |
 | GH-05.09 | Hiyerarşik Bellek Bütçesi Kotaları ve Parçalanma Denetçisi | — | Planlandı |
 
-## 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi (8/9)
+## 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi (9/9)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -86,7 +86,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-06.04 | Tıklanabilir Tanılama ve Canlı Betik Hata Ayıklayıcı (Debugger) | D10.4 | Teslim var |
 | GH-06.05 | Language Server Protocol (mathot_cli.py lsp) Sunucusu | D12.2 | Teslim var |
 | GH-06.06 | mtscript -> C23 AOT (Ahead-of-Time) Derleyici | D12.3, D13.1 | Teslim var |
-| GH-06.07 | mathot_sdk2d.h ABI v2 ve Şema Göçlü C23 Hot-Reload | — | Planlandı |
+| GH-06.07 | mathot_sdk2d.h ABI v2 ve Şema Göçlü C23 Hot-Reload | D14.1 | Teslim var |
 | GH-06.08 | Kodsuz Rules (mathot-rules-v2) ↔ Betik Köprüsü | D12.2 | Teslim var |
 | GH-06.09 | Güvenli Kum Havuzu (Deterministic Sandbox) Kotaları | D10.2 | Teslim var |
 

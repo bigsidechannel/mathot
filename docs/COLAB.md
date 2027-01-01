@@ -167,3 +167,21 @@ runuser -u nobody -- env HOME="$guest" XDG_RUNTIME_DIR="$guest" \
 
 Değişen kaynak arşivini açarken `tar xmzf` ile yerel zaman damgalarının
 korunmasını önle. Derleme günlüğünde değişen kaynakların derlendiğini doğrula.
+
+## D14.1 · C23 modül göçü
+
+Yukarıdaki SDL ve Vulkan ortamında grafik, ses ve dosya özellikleri açık
+Debug derlemesinde çalıştırın. Dinamik kütüphaneleri yükleme testi ekran
+gerektirmez. Studio deneyi Xvfb ve yerel C derleyicisi kullanır.
+
+```bash
+cmake --build build-game -j1 --target mathot_reload_test mathot_editor_app mathot_player
+SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy xvfb-run -a ctest --test-dir build-game \
+  -R 'editor.reload_library|editor.studio_scale|editor.invalid_test_args|player.invalid_args' \
+  --output-on-failure --no-tests=error
+```
+
+Release, ASan ve UBSan için aynı özelliklerle ilgili önayarı yapılandırın.
+`mathot_reload_test` hedefini derleyip `editor.reload_library` testini çalıştırın.
+Eski v1 tablosu, iki farklı v2 yerleşimi ve yinelenen alanlı geçersiz modül
+ayrı kütüphanelerdir. Linux sonucu Windows DLL yükleme kanıtı sayılmaz.
