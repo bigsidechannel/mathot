@@ -25,7 +25,7 @@ Use the same `my-first-game` folder in [Your first 2D game](FIRST_2D_GAME.md).
 ## 2. Prerequisites
 
 - **Core CPU build:** C23 compiler (GCC 13+, Clang 18+, or Windows Clang), CMake 3.25+, Ninja, Python 3.9+.
-- **Studio & Vulkan build:** SDL 3.4.22 and Vulkan 1.3 SDK (`glslc`).
+- **Studio & Vulkan build:** SDL 3.4.0 or newer (CI uses 3.4.22) and Vulkan 1.3 SDK with `glslc`. On macOS the Vulkan SDK supplies MoltenVK and `glslc`; graphical macOS builds are not yet verified in CI.
 - **WebAssembly (Itch.io) build:** Emscripten SDK (`emcmake`, `emcc`).
 
 ## 3. Build Core Library & Run CPU Tests

@@ -1,10 +1,16 @@
-# mathot dış bağımlılıkları
+# Third-party notices
+
+This file covers only the external components Mathot uses or redistributes
+and their licenses. The Mathot engine itself is licensed under the MIT
+License in [`LICENSE`](../LICENSE) and is not described here.
 
 ## SDL 3.4.22
 
 [#4](https://github.com/melihbaha/mathot/issues/4) için
 [resmî sürümün](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22)
 kaynak arşivini seçtik. Linux'ta kurulu geliştirme paketi de aynı sürümde.
+CMake en az 3.4.0 ister (`find_package(SDL3 3.4.0 CONFIG REQUIRED)`). CI ve sürüm
+paketleri 3.4.22 ile doğrulanır. Başka 3.4.x sürümleri CI'da sınanmaz.
 Platform modülü SDL3'ü pencere ve olay yönetimi için özel
 bağımlılık olarak kullanıyor. Çekirdek SDL3 gerektirmiyor. CMake yalnızca
 [platform örnekleri](../src/platform/README.md) veya grafik modülü açıldığında kurulu paketi arar.

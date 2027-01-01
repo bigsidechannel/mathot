@@ -21,7 +21,7 @@ static bool rect_contains(MtRect r, MtVec2 p) {
 static void format_node_name(MtEditorNode *node, uint64_t id) {
   char *dst = node->name;
   const size_t cap = sizeof(node->name);
-  const char *prefix = "Nesne_";
+  const char *prefix = "Object_";
   size_t pos = 0;
   while (prefix[pos] != '\0' && pos + 1U < cap) {
     dst[pos] = prefix[pos];

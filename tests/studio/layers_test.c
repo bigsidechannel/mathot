@@ -103,7 +103,7 @@ bool studio_check_layers(Studio *s, int step, const char *proj_dir,
           .visible = true,
           .transform = {.translation = pos, .scale = {1.0f, 1.0f}},
       };
-      SDL_snprintf(n.name, sizeof(n.name), "Nesne_%d", i + 1);
+      SDL_snprintf(n.name, sizeof(n.name), "Object_%d", i + 1);
       SDL_strlcpy(n.asset, "sprites/box.png", sizeof(n.asset));
       if (mt_editor_scene_add(&s->app.scene, n) != MT_SUCCESS)
         return false;

@@ -60,7 +60,7 @@ bool studio_check_perf(Studio *s, int step, const char *proj_dir, int count) {
           .visible = true,
           .transform = {.translation = {x, y}, .scale = {0.75f, 0.75f}},
       };
-      SDL_snprintf(n.name, sizeof(n.name), "Nesne_%d", i + 1);
+      SDL_snprintf(n.name, sizeof(n.name), "Object_%d", i + 1);
       SDL_strlcpy(n.asset, assets[i % 3], sizeof(n.asset));
       if (mt_editor_scene_add(&s->app.scene, n) != MT_SUCCESS)
         return false;

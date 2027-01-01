@@ -176,7 +176,7 @@ endif()
 
 option(MATHOT_CHECK_SDL "Build standalone SDL3 checks" OFF)
 if(MATHOT_CHECK_SDL)
-  find_package(SDL3 3.4.22 EXACT CONFIG REQUIRED)
+  find_package(SDL3 3.4.0 CONFIG REQUIRED)
   foreach(check IN ITEMS sdl_version sdl_window)
     add_executable(mathot_${check} src/platform/${check}.c)
     target_compile_features(mathot_${check} PRIVATE c_std_23)
@@ -210,7 +210,11 @@ set(MATHOT_GAME_SCRIPTS "" CACHE PATH "Script 2.0 directory to embed in Studio a
 option(MATHOT_GRAPHICS "Build the SDL3 and Vulkan renderer" OFF)
 option(MATHOT_GPU_TESTS "Run tests that require a desktop and Vulkan" OFF)
 if(MATHOT_GRAPHICS)
-  find_package(SDL3 3.4.22 EXACT CONFIG REQUIRED)
+  # SDL 3.4.0 is the minimum API level. CI and release packages are verified
+  # with 3.4.22. The graphics backend needs Vulkan 1.3 and glslc; on macOS both
+  # come from the LunarG Vulkan SDK (MoltenVK). macOS CI does not build this
+  # path yet.
+  find_package(SDL3 3.4.0 CONFIG REQUIRED)
   find_package(Vulkan 1.3 REQUIRED COMPONENTS glslc)
   mathot_module(platform src/platform/window.c)
   target_link_libraries(mathot_platform PRIVATE SDL3::SDL3)

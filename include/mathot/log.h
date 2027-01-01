@@ -2,10 +2,10 @@
 #define MATHOT_LOG_H
 
 /** @file log.h
- * @brief İşlem sonuçları ve eşzamanlı günlük bildirimi.
+ * @brief Operation results and synchronous log reporting.
  */
 
-/** @brief İşlemin sonucu. Başarı sıfırdır. */
+/** @brief Result of an operation. Success is zero. */
 typedef enum {
   MT_SUCCESS = 0,
   MT_ERROR_INVALID_ARGUMENT,
@@ -15,7 +15,8 @@ typedef enum {
   MT_ERROR_UNSUPPORTED
 } MtResult;
 
-/** @brief Artan önem sırası. FATAL kendiliğinden programı kapatmaz. */
+/** @brief Severity in increasing order. FATAL does not stop the program by
+ * itself. */
 typedef enum {
   MT_LOG_TRACE,
   MT_LOG_DEBUG,
@@ -25,55 +26,62 @@ typedef enum {
   MT_LOG_FATAL
 } MtLogLevel;
 
-/** @brief Metinler yalnızca alıcı çağrısı boyunca ödünç verilir. */
+/** @brief Strings are borrowed only for the duration of the sink call. */
 typedef struct {
-  MtLogLevel level;      /**< Önem düzeyi. */
-  MtResult result;       /**< İşlem sonucu. */
-  const char *module;    /**< Kaynak modül. */
-  const char *operation; /**< İşlem adı. */
-  const char *message;   /**< Tanı metni. */
-  const char *file;      /**< Kaynak dosya. */
-  int line;              /**< Kaynak satırı. */
+  MtLogLevel level;      /**< Severity level. */
+  MtResult result;       /**< Operation result. */
+  const char *module;    /**< Source module. */
+  const char *operation; /**< Operation name. */
+  const char *message;   /**< Diagnostic message. */
+  const char *file;      /**< Source file. */
+  int line;              /**< Source line. */
 } MtLogEvent;
 
-/** @brief Olayı çağıranın iş parçacığında tüketir. */
+/** @brief Consumes the event on the calling thread. */
 typedef void (*MtLogSink)(const MtLogEvent *event, void *user);
 
-/** @brief Alıcı ve kullanıcı verisinin ömrünü çağıran yönetir. */
+/** @brief The caller owns the lifetime of the sink and its user data. */
 typedef struct {
-  MtLogLevel minimum; /**< En düşük önem düzeyi. */
-  MtLogSink sink;     /**< Eşzamanlı alıcı. */
-  void *user;         /**< Alıcının ödünç bağlamı. */
+  MtLogLevel minimum; /**< Minimum severity that is reported. */
+  MtLogSink sink;     /**< Synchronous sink. */
+  void *user;         /**< Borrowed context passed to the sink. */
 } MtLogger;
 
-/** @brief Salt okunur, statik kod adını veya MT_ERROR_UNKNOWN döndürür. */
+/**
+ * @brief Returns the read-only, static name of a result code.
+ * @return The enumerator name, for example "MT_ERROR_IO". Values outside
+ * #MtResult return the text "MT_ERROR_UNKNOWN". That text is not an
+ * enumerator; no MtResult value has that name.
+ */
 const char *mt_result_name(MtResult result);
 
-/** @brief Varsayılan stderr alıcısı ve derleme profiline uygun eşik döndürür.
- */
+/** @brief Returns the default stderr sink with a threshold that matches the
+ * build profile. */
 MtLogger mt_logger_default(void);
 
 /**
- * @brief Eşiği geçen bir olayı alıcıya iletir, sonucu değiştirmeden döndürür.
- * @param logger NULL ise varsayılan günlük kullanılır.
- * @param event Çağrı boyunca geçerli metinler içeren olay.
- * @return Olayın sonucu. NULL alıcı yalnızca çıktıyı kapatır.
+ * @brief Forwards an event above the threshold to the sink and returns its
+ * result unchanged.
+ * @param logger The default logger is used when NULL.
+ * @param event Event whose strings stay valid for the duration of the call.
+ * @return The event's result. A NULL sink only silences the output.
  */
 MtResult mt_log_emit(const MtLogger *logger, MtLogEvent event);
 
-/** @brief Bir hata sonucunu kaynağında bildirir. Başarı sessizce geçer. */
+/** @brief Reports a failure result at its source. Success passes silently. */
 MtResult mt_report_failure(const MtLogger *logger, MtResult result,
                            const char *module, const char *operation,
                            const char *message, const char *file, int line);
 
-/** @brief Kaynak konumuyla düz metin kaydeder. NULL günlük varsayılanı seçer.
- */
+/** @brief Logs plain text with its source location. A NULL logger selects the
+ * default. */
 #define MT_LOG(logger, level, module, operation, message)                      \
   mt_log_emit((logger),                                                        \
               (MtLogEvent){(level), MT_SUCCESS, (module), (operation),         \
                            (message), __FILE__, __LINE__})
 
-/** @brief Hatayı oluştuğu satırda bir kez kaydeder ve kodunu döndürür. */
+/** @brief Logs a failure once at the line where it happened and returns its
+ * code. */
 #define MT_FAIL(logger, result, module, operation, message)                    \
   mt_report_failure((logger), (result), (module), (operation), (message),      \
                     __FILE__, __LINE__)

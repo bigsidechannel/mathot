@@ -23,7 +23,7 @@ Bu adım `my-first-game` klasörünü oluşturur. [İlk 2D oyununuz](ILK_2D_OYUN
 ## 2. Gereksinimler
 
 - **Çekirdek CPU derlemesi:** C23 derleyici (GCC 13+, Clang 18+ veya Windows Clang), CMake 3.25+, Ninja, Python 3.9+.
-- **Studio ve Vulkan derlemesi:** SDL 3.4.22 ve Vulkan 1.3 SDK (`glslc`).
+- **Studio ve Vulkan derlemesi:** SDL 3.4.0 veya daha yenisi (CI 3.4.22 kullanır) ve `glslc` içeren Vulkan 1.3 SDK. macOS'ta MoltenVK ve `glslc` Vulkan SDK ile gelir. Grafikli macOS derlemesi CI'da henüz doğrulanmadı.
 - **WebAssembly (Itch.io) derlemesi:** Emscripten SDK (`emcmake`, `emcc`).
 
 ## 3. Çekirdek Kitaplığı Derleyin ve CPU Testlerini Çalıştırın
@@ -36,7 +36,7 @@ ctest --test-dir build-debug -j1 --output-on-failure
 
 ## 4. Studio ve Player’ı derleyin
 
-Aşağıdaki Linux komutları için SDL 3.4.22 ve Vulkan 1.3 geliştirme dosyaları ile `glslc` gerekir. Yalnızca motorun çekirdeğini kullanıyorsanız bu adımı atlayın.
+Aşağıdaki Linux komutları için SDL 3.4.0+ (doğrulanan sürüm 3.4.22) ve Vulkan 1.3 geliştirme dosyaları ile `glslc` gerekir. Yalnızca motorun çekirdeğini kullanıyorsanız bu adımı atlayın.
 
 ```bash
 cmake -S . -B build-gpu -G Ninja -DCMAKE_BUILD_TYPE=Debug \

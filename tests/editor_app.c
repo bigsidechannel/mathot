@@ -22,7 +22,7 @@ int main(void) {
     return 3;
   }
 
-  /* Arac cubugundaki + Nesne dugmesine tikla */
+  /* Arac cubugundaki + Object dugmesine tikla */
   const MtVec2 add_btn = {lay.buttons[0].x + 10.0F, lay.buttons[0].y + 10.0F};
   if (mt_editor_app_click(&app, add_btn) != MT_SUCCESS ||
       app.scene.count != 4U) {
