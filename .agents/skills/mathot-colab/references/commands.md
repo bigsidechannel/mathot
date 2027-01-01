@@ -13,7 +13,7 @@ bash scripts/colab.sh release
 ## Grafik / Vulkan (Xvfb + Openbox + llvmpipe)
 ```bash
 export SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy LP_NUM_THREADS=2
-cmake --build build-night-normal -j1
+cmake --build build-night-normal -j2
 xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
   openbox >/tmp/mathot-wm.log 2>&1 &
   wm=$!
