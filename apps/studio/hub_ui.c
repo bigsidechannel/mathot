@@ -777,8 +777,10 @@ bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact) {
     return studio_test_click(s, HUB_LOAD_SAMPLE, 0);
   case 2: {
     if (s->hub_open || s->has_project || !s->sample_scene_loaded || !s->sky ||
-        s->app.scene.count != 7U || s->valley.id == 0U ||
-        s->builtin_count != 6 || s->ui_clipped_count != 0)
+        s->app.scene.count != 7U || s->var_store.count != 1U ||
+        s->studio_rule_count != 3 || s->timeline_bank.count != 1 ||
+        s->game_ui.count != 1 || s->game_ui.bindings.count != 1U ||
+        s->valley.id == 0U || s->builtin_count != 6 || s->ui_clipped_count != 0)
       return false;
     char data_dir[1024] = {0};
     hub_editor_data_path(data_dir, sizeof(data_dir));

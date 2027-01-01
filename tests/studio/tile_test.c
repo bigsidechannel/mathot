@@ -43,7 +43,7 @@ bool studio_check_tiles(Studio *s, int step, bool reload) {
       mt_editor_preview_pause(&a->preview);
       const float start_x = a->preview.runtime.nodes[6].transform.translation.x;
       for (int k = 0; k < 60; ++k)
-        if (!studio_sim_step(a, UINT64_C(16666667), 1, 0))
+        if (!studio_project_step(s, UINT64_C(16666667), 1, 0))
           return false;
       const MtEditorNode *pl = &a->preview.runtime.nodes[6];
       const float half_x = fabsf(pl->transform.scale.x) * 0.45f;

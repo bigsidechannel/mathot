@@ -50,28 +50,12 @@ bool studio_collides_solid(const MtEditorApp *a, MtVec2 center, MtVec2 scale) {
 }
 
 bool studio_sim_step(MtEditorApp *a, uint64_t step_ns, int dx, int dy) {
-  if (!a->playing)
+  (void)dx;
+  (void)dy;
+  if (!a || !a->playing)
     return true;
   if (mt_editor_preview_step(&a->preview, step_ns, (MtVec2){0}) != MT_SUCCESS)
     return false;
-  const float dt = (float)((double)step_ns * 1e-9);
-  for (size_t i = 0; i < a->preview.runtime.count; ++i) {
-    MtEditorNode *n = &a->preview.runtime.nodes[i];
-    if (SDL_strcmp(n->asset, "sprites/player.png") == 0) {
-      MtVec2 cur = n->transform.translation;
-      MtVec2 next_x = {cur.x + 3.0f * dt * (float)dx, cur.y};
-      if (!studio_collides_solid(a, next_x, n->transform.scale))
-        cur.x = next_x.x;
-      MtVec2 next_y = {cur.x, cur.y + 3.0f * dt * (float)dy};
-      if (!studio_collides_solid(a, next_y, n->transform.scale))
-        cur.y = next_y.y;
-      n->transform.translation = cur;
-    } else if (SDL_strcmp(n->asset, "sprites/goal.png") == 0) {
-      n->transform.translation.y =
-          a->scene.nodes[i].transform.translation.y +
-          .14f * sinf((float)a->preview.elapsed_ns * 3e-9f);
-    }
-  }
   if (!a->rule_count)
     return true;
   MtRuleContext ctx = {
@@ -892,6 +876,25 @@ int64_t studio_var_get(const Studio *s, const char *name) {
     if (SDL_strcmp(s->rule_vars.items[i].name, name) == 0)
       return s->rule_vars.items[i].value;
   }
+  if (s->var_store.count > 0U && mt_var_name_valid(name)) {
+    const MtVarEntry *e = mt_var_find(
+        &s->var_store,
+        (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U},
+        name);
+    if (!e)
+      e = mt_var_find(
+          &s->var_store,
+          (MtVarScopeKey){.scope = MT_VAR_SCOPE_PROJECT, .owner_node_id = 0U},
+          name);
+    if (e) {
+      if (e->type == MT_VAR_INT64)
+        return e->current_value.as_int64;
+      if (e->type == MT_VAR_BOOL)
+        return e->current_value.as_bool ? 1 : 0;
+      if (e->type == MT_VAR_FLOAT)
+        return (int64_t)llroundf(e->current_value.as_float);
+    }
+  }
   return 0;
 }
 
@@ -916,7 +919,10 @@ static void sim_mirror_var_to_store(Studio *s, const char *name,
       (void)mt_var_set(&s->var_store, e->id, mt_var_value_bool(value != 0));
     else if (e->type == MT_VAR_FLOAT)
       (void)mt_var_set(&s->var_store, e->id, mt_var_value_float((float)value));
-    if (e->id == s->score_var_id && e->type == MT_VAR_INT64) {
+    if (e->type == MT_VAR_INT64 &&
+        (e->id == s->score_var_id || SDL_strcmp(name, "score") == 0)) {
+      if (s->score_var_id == 0U)
+        s->score_var_id = e->id;
       s->app.preview_score = value;
       s->last_synced_score = value;
     }
@@ -1534,6 +1540,28 @@ static void studio_exec_rule_script(Studio *s, const StudioRule *r,
   free(prog);
 }
 
+static int64_t rule_score_delta(const StudioRule *r) {
+  if (!r || !r->payload[0])
+    return 10;
+  char *endp = NULL;
+  const long long v = strtoll(r->payload, &endp, 10);
+  if (endp == r->payload || *endp != '\0')
+    return 10;
+  return (int64_t)v;
+}
+
+static void rule_apply_add_score(Studio *s, const StudioRule *r, int rule_idx) {
+  const int64_t prev = s->app.preview_score;
+  s->app.preview_score += rule_score_delta(r);
+  studio_vars_sync_score(s);
+  if (s->rule_trace_enabled) {
+    char msg[64];
+    SDL_snprintf(msg, sizeof(msg), "#%d score:%lld->%lld", rule_idx + 1,
+                 (long long)prev, (long long)s->app.preview_score);
+    push_rule_trace(s, rule_idx + 1, msg);
+  }
+}
+
 static bool rule_condition_holds(const Studio *s, const MtRuleCondition *cond) {
   if (!cond || cond->kind == MT_RULE_COND_NONE)
     return true;
@@ -1541,7 +1569,20 @@ static bool rule_condition_holds(const Studio *s, const MtRuleCondition *cond) {
     return false;
   if (cond->kind != MT_RULE_COND_VAR)
     return false;
-  const int64_t lhs = studio_var_get(s, cond->var_name);
+  int64_t lhs = 0;
+  const MtVarEntry *by_id =
+      cond->var_id != 0U ? mt_var_get(&s->var_store, cond->var_id) : NULL;
+  if (by_id) {
+    if (by_id->type == MT_VAR_INT64)
+      lhs = by_id->current_value.as_int64;
+    else if (by_id->type == MT_VAR_BOOL)
+      lhs = by_id->current_value.as_bool ? 1 : 0;
+    else if (by_id->type == MT_VAR_FLOAT)
+      lhs = (int64_t)llround((double)by_id->current_value.as_float *
+                             (double)MT_VM2_FIXED_SCALE);
+  } else {
+    lhs = studio_var_get(s, cond->var_name);
+  }
   if (cond->value_type == MT_VAR_BOOL) {
     const int64_t bval = lhs != 0 ? 1 : 0;
     return cond->op == MT_RULE_CMP_EQ ? (bval == cond->int_value)
@@ -1683,14 +1724,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           if (switched)
             return;
         } else if (r->effect == SR_ACT_ADD_SCORE) {
-          const int64_t prev = s->app.preview_score;
-          s->app.preview_score += 10;
-          if (s->rule_trace_enabled) {
-            char msg[64];
-            SDL_snprintf(msg, sizeof(msg), "#%d score:%lld->%lld", i + 1,
-                         (long long)prev, (long long)s->app.preview_score);
-            push_rule_trace(s, i + 1, msg);
-          }
+          rule_apply_add_score(s, r, i);
         } else if (r->effect == SR_ACT_COLLECT &&
                    collect_count < STUDIO_RULES_MAX) {
           collect[collect_count++] = i;
@@ -1775,14 +1809,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           }
         } else if (r->effect == SR_ACT_ADD_SCORE) {
           fired_timer = true;
-          const int64_t prev = s->app.preview_score;
-          s->app.preview_score += 10;
-          if (s->rule_trace_enabled) {
-            char msg[64];
-            SDL_snprintf(msg, sizeof(msg), "#%d score:%lld->%lld", i + 1,
-                         (long long)prev, (long long)s->app.preview_score);
-            push_rule_trace(s, i + 1, msg);
-          }
+          rule_apply_add_score(s, r, i);
         } else if (r->effect == SR_ACT_SET_VAR) {
           fired_timer = true;
           char vmsg[48] = "";
@@ -1841,7 +1868,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
         r->contact_latch = true;
         --budget;
         if (r->effect == SR_ACT_ADD_SCORE) {
-          s->app.preview_score += 10;
+          rule_apply_add_score(s, r, i);
         } else if (r->effect == SR_ACT_SWITCH_SCENE) {
           if (rule_exec_scene_target(s, i, r->payload, &collect_count))
             return;

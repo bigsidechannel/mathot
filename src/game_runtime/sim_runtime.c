@@ -11,7 +11,7 @@ static bool studio_needs_score_var(const Studio *s) {
   }
   for (size_t i = 0U; i < s->game_ui.bindings.count; ++i) {
     const MtHudBinding *b = &s->game_ui.bindings.items[i];
-    if (b->var_id == 0U && SDL_strcmp(b->var_name, "score") == 0)
+    if (SDL_strcmp(b->var_name, "score") == 0)
       return true;
   }
   if (s->app.scene.count == 0U && s->app.preview.runtime.count == 0U)
@@ -23,7 +23,12 @@ static bool studio_needs_score_var(const Studio *s) {
       return true;
   }
   for (int i = 0; i < s->studio_rule_count; ++i) {
-    if (s->studio_rules[i].effect == SR_ACT_ADD_SCORE)
+    const StudioRule *r = &s->studio_rules[i];
+    if (r->effect == SR_ACT_ADD_SCORE)
+      return true;
+    if (r->effect == SR_ACT_SET_VAR &&
+        SDL_strncmp(r->payload, "score", 5) == 0 &&
+        (r->payload[5] == '=' || r->payload[5] == '+' || r->payload[5] == '-'))
       return true;
   }
   return false;

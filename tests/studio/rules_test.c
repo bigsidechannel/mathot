@@ -99,8 +99,11 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
     void *wav = SDL_LoadFile(wav_path, &len);
     const bool copied = wav != NULL && SDL_SaveFile("tone2.wav", wav, len);
     SDL_free(wav);
-    if (!copied)
+    if (!copied || s->studio_rule_count != 3)
       return false;
+    s->studio_rule_count = 0;
+    s->edit->rule_hist_count = 0;
+    workspace_mark_clean(s);
     studio_import(s, wav_path);
     studio_import(s, "tone2.wav");
     return studio_find(s, "assets/tone.wav") != NULL &&

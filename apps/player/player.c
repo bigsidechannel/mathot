@@ -1051,26 +1051,40 @@ int main(int argc, char **argv) {
   s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
   s.home_zoom = fminf((float)width / 16.0f, (float)height / 9.0f);
   s.app.camera = (MtCamera2){.zoom = s.home_zoom};
-  const uint64_t target =
-      s.app.selected < s.app.scene.count
-          ? s.app.scene.nodes[s.app.selected].id
-          : (s.app.scene.count > 0 ? s.app.scene.nodes[0].id : 1);
-  MtRuleEntry parity_entry = {0};
-  if (mt_rules_build_preset(
-          MT_RULE_PRESET_TIMER_SCORE,
-          (MtRulePresetSpec){.source_id = target, .interval_ms = 250U},
-          &parity_entry) == MT_SUCCESS &&
-      mt_rules_to_behavior(&parity_entry, &s.app.rules[0]) == MT_SUCCESS) {
-    s.app.rule_entries[0] = parity_entry;
-    s.app.rule_count = 1;
+  const int rules_status = studio_rules_load(s.studio_rules, STUDIO_RULES_MAX,
+                                             argv[1], &s.studio_rule_count);
+  bool ok = rules_status >= 0 &&
+            studio_anim_bank_load(&s.timeline, &s.anim_bank, argv[1]) >= 0 &&
+            studio_physics_bank_load(&s.physics_bank, argv[1]) >= 0 &&
+            studio_timeline_load_full(&s.timeline_bank, &s.anim_events,
+                                      argv[1]) >= 0 &&
+            studio_game_ui_load(&s.game_ui, argv[1]) >= 0 &&
+            studio_fx_load(&s.fx, argv[1]) >= 0 &&
+            studio_tiles_load(&s.tiles, argv[1]) >= 0;
+  if (ok)
+    studio_tiles_sync(&s);
+  if (ok && rules_status == 0) {
+    const uint64_t target =
+        s.app.selected < s.app.scene.count
+            ? s.app.scene.nodes[s.app.selected].id
+            : (s.app.scene.count > 0 ? s.app.scene.nodes[0].id : 1);
+    MtRuleEntry parity_entry = {0};
+    if (mt_rules_build_preset(
+            MT_RULE_PRESET_TIMER_SCORE,
+            (MtRulePresetSpec){.source_id = target, .interval_ms = 250U},
+            &parity_entry) == MT_SUCCESS &&
+        mt_rules_to_behavior(&parity_entry, &s.app.rules[0]) == MT_SUCCESS) {
+      s.app.rule_entries[0] = parity_entry;
+      s.app.rule_count = 1;
+    }
   }
-  bool ok = studio_runtime_start_play(&s) &&
-            mt_editor_preview_pause(&s.app.preview) == MT_SUCCESS;
+  ok = ok && studio_runtime_start_play(&s) &&
+       mt_editor_preview_pause(&s.app.preview) == MT_SUCCESS;
   if (ok) {
     unsigned long long step_ns = 0;
     int dx = 0, dy = 0;
     while (ok && fscanf(in_fp, "%llu %d %d", &step_ns, &dx, &dy) == 3)
-      ok = studio_sim_step(&s.app, (uint64_t)step_ns, dx, dy);
+      ok = studio_project_step(&s, (uint64_t)step_ns, dx, dy);
   }
   fclose(in_fp);
   if (ok) {

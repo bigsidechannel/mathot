@@ -195,6 +195,105 @@ bool editor_empty_scene(Studio *s) {
   return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
 }
 
+static bool setup_sample_scene_data(Studio *s) {
+  if (!s)
+    return false;
+  enum { SAMPLE_GOAL_ID = 6U, SAMPLE_PLAYER_ID = 7U };
+  /* 1. Scene-scoped score variable in MtVarStore. */
+  uint64_t score_id = 0U;
+  if (mt_var_define(&s->var_store,
+                    &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                 .type = MT_VAR_INT64,
+                                 .name = "score",
+                                 .initial_value = mt_var_value_int64(0)},
+                    &score_id) != MT_SUCCESS)
+    return false;
+  s->score_var_id = score_id;
+  s->last_synced_score = 0;
+
+  /* 2. Data-driven mathot-rules-v3 rules bound by node/variable IDs. */
+  MtRuleEntry move_entry = {0};
+  MtRuleEntry score_entry = {0};
+  MtRuleEntry collect_entry = {0};
+  if (mt_rules_build_preset(
+          MT_RULE_PRESET_INPUT_MOVE,
+          (MtRulePresetSpec){.source_id = SAMPLE_PLAYER_ID, .speed = 3.0f},
+          &move_entry) != MT_SUCCESS ||
+      mt_rules_build_preset(MT_RULE_PRESET_COLLIDE_SET_VAR,
+                            (MtRulePresetSpec){.source_id = SAMPLE_PLAYER_ID,
+                                               .target_id = SAMPLE_GOAL_ID,
+                                               .payload = "score+=10"},
+                            &score_entry) != MT_SUCCESS ||
+      mt_rules_build_preset(MT_RULE_PRESET_COLLIDE_COLLECT,
+                            (MtRulePresetSpec){.source_id = SAMPLE_PLAYER_ID,
+                                               .target_id = SAMPLE_GOAL_ID},
+                            &collect_entry) != MT_SUCCESS)
+    return false;
+  score_entry.condition = (MtRuleCondition){
+      .var_id = score_id,
+      .int_value = 0,
+      .kind = MT_RULE_COND_VAR,
+      .op = MT_RULE_CMP_GE,
+      .value_type = MT_VAR_INT64,
+      .var_name = "score",
+  };
+  if (mt_rules_validate_entry(&score_entry) != MT_SUCCESS)
+    return false;
+  studio_rule_from_entry(&move_entry, &s->studio_rules[0]);
+  studio_rule_from_entry(&score_entry, &s->studio_rules[1]);
+  studio_rule_from_entry(&collect_entry, &s->studio_rules[2]);
+  s->studio_rule_count = 3;
+
+  /* 3. Data-driven Crystal bobbing animation in StudioTimelineBank. */
+  StudioNodeTimeline *goal_tl =
+      studio_timeline_bank_get_or_add(&s->timeline_bank, SAMPLE_GOAL_ID);
+  if (!goal_tl)
+    return false;
+  goal_tl->duration_ms = 2000U;
+  goal_tl->loop = true;
+  const float base_y = 1.31f;
+  const float amp = 0.14f;
+  StudioKeyTrack *py = &goal_tl->tracks[STUDIO_PROP_POS_Y];
+  if (studio_timeline_track_set_key(py, 0U, base_y, STUDIO_EASE_EASE_IN_OUT) <
+          0 ||
+      studio_timeline_track_set_key(py, 500U, base_y + amp,
+                                    STUDIO_EASE_EASE_IN_OUT) < 0 ||
+      studio_timeline_track_set_key(py, 1000U, base_y,
+                                    STUDIO_EASE_EASE_IN_OUT) < 0 ||
+      studio_timeline_track_set_key(py, 1500U, base_y - amp,
+                                    STUDIO_EASE_EASE_IN_OUT) < 0 ||
+      studio_timeline_track_set_key(py, 2000U, base_y,
+                                    STUDIO_EASE_EASE_IN_OUT) < 0)
+    return false;
+
+  /* 4. Data-driven UI v2 HUD widget + MtHudBindBank binding. */
+  const uint32_t hud_id = studio_game_ui_add(
+      &s->game_ui, (StudioUiWidget){.kind = STUDIO_UI_LABEL,
+                                    .anchor = STUDIO_ANCHOR_TOP_LEFT,
+                                    .x = 12.0f,
+                                    .y = 12.0f,
+                                    .w = 112.0f,
+                                    .h = 28.0f,
+                                    .bg_hex = 0x11151BU,
+                                    .fg_hex = 0xFFC56FU,
+                                    .visible = true,
+                                    .focusable = false,
+                                    .name = "ScoreHud",
+                                    .text = "Score 0"});
+  if (hud_id == 0U)
+    return false;
+  const MtHudBinding score_bind = {.widget_id = hud_id,
+                                   .kind = MT_HUD_BIND_TEXT,
+                                   .var_id = score_id,
+                                   .var_name = "score",
+                                   .format = "Score {value}"};
+  if (mt_hud_bank_set(&s->game_ui.bindings, &score_bind) != MT_SUCCESS)
+    return false;
+  s->game_ui.format_version = 2U;
+  studio_sync_hud_bindings(s);
+  return true;
+}
+
 bool editor_load_sample_scene(Studio *s) {
   if (!s || !s->edit || s->app.playing)
     return false;
@@ -250,6 +349,8 @@ bool editor_load_sample_scene(Studio *s) {
   s->project_dir[0] = '\0';
   s->scene_path[0] = '\0';
   reset_scene_runtime_state(s);
+  if (!setup_sample_scene_data(s))
+    return false;
   studio_refresh_folders(s);
   editor_frame_scene(s);
   workspace_mark_clean(s);

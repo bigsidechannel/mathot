@@ -71,9 +71,25 @@ bool editor_activate_systems(Studio *s, Hit h) {
     break;
   case FX_HUD_H:
     s->fx.hud_h = (MtAlign)((s->fx.hud_h + 1) % 3);
+    if (s->game_ui.count > 0 &&
+        SDL_strcmp(s->game_ui.items[0].name, "ScoreHud") == 0) {
+      s->game_ui.items[0].anchor =
+          (StudioUiAnchor)((int)s->fx.hud_v * 3 + (int)s->fx.hud_h);
+      s->game_ui.items[0].x = s->fx.hud_h == MT_ALIGN_START ? 12.0f
+                              : s->fx.hud_h == MT_ALIGN_END ? -12.0f
+                                                            : 0.0f;
+    }
     break;
   case FX_HUD_V:
     s->fx.hud_v = (MtAlign)((s->fx.hud_v + 1) % 3);
+    if (s->game_ui.count > 0 &&
+        SDL_strcmp(s->game_ui.items[0].name, "ScoreHud") == 0) {
+      s->game_ui.items[0].anchor =
+          (StudioUiAnchor)((int)s->fx.hud_v * 3 + (int)s->fx.hud_h);
+      s->game_ui.items[0].y = s->fx.hud_v == MT_ALIGN_START ? 12.0f
+                              : s->fx.hud_v == MT_ALIGN_END ? -12.0f
+                                                            : 0.0f;
+    }
     break;
   case FX_BURST:
     if (s->particles) {
@@ -91,6 +107,12 @@ bool editor_activate_systems(Studio *s, Hit h) {
     break;
   case FX_RESET:
     s->fx = studio_default_effects;
+    if (s->game_ui.count > 0 &&
+        SDL_strcmp(s->game_ui.items[0].name, "ScoreHud") == 0) {
+      s->game_ui.items[0].anchor = STUDIO_ANCHOR_TOP_LEFT;
+      s->game_ui.items[0].x = 12.0f;
+      s->game_ui.items[0].y = 12.0f;
+    }
     studio_status(s, "Effects reset to defaults.");
     break;
   case RULE_DECREASE:

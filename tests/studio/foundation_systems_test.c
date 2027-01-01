@@ -1441,11 +1441,14 @@ static bool check_empty_boot_and_hub_d151(void) {
          s->app.scene.count == 0U && !SDL_GetPathInfo(missing, NULL);
   }
   if (ok) {
-    /* Explicit Sample Scene selection loads 7 sample nodes and closes Hub. */
+    /* Explicit Sample Scene selection loads 7 sample nodes + data-driven
+     * score var, rules, goal timeline, and HUD binding, and closes Hub. */
     ok = studio_hub_activate(s, (Hit){.action = HUB_LOAD_SAMPLE}) &&
          !s->hub_open && !s->has_project && s->sample_scene_loaded && s->sky &&
-         s->app.scene.count == 7U && s->studio_rule_count == 0 &&
-         s->game_ui.count == 0 && studio_hub_can_close(s);
+         s->app.scene.count == 7U && s->var_store.count == 1U &&
+         s->studio_rule_count == 3 && s->timeline_bank.count == 1 &&
+         s->game_ui.count == 1 && s->game_ui.bindings.count == 1U &&
+         studio_hub_can_close(s);
   }
   if (ok) {
     /* Reopening Hub and pressing Esc returns to the active sample workspace. */
@@ -1454,8 +1457,12 @@ static bool check_empty_boot_and_hub_d151(void) {
          s->app.scene.count == 7U;
   }
   if (ok) {
-    /* Resetting back to empty scene clears nodes and sample flag. */
+    /* Resetting back to empty scene clears nodes, vars, rules, timelines, HUD.
+     */
     ok = editor_empty_scene(s) && s->app.scene.count == 0U &&
+         s->var_store.count == 0U && s->score_var_id == 0U &&
+         s->studio_rule_count == 0 && s->timeline_bank.count == 0 &&
+         s->game_ui.count == 0 && s->game_ui.bindings.count == 0U &&
          !s->sample_scene_loaded && !s->sky && !studio_hub_can_close(s);
   }
   if (ok)
@@ -1732,6 +1739,261 @@ static bool check_hud_bindings_same_frame_d155(void) {
   return ok;
 }
 
+typedef struct {
+  const char *path;
+  const char *prefix;
+} D156PrefixCheck;
+
+typedef struct {
+  float mid_goal_y;
+  uint64_t hash;
+  MtVec2 player_pos;
+  MtVec2 goal_pos;
+  bool goal_vis;
+  int64_t score;
+  char hud[96];
+} D156RunResult;
+
+static bool d156_file_starts_with(D156PrefixCheck chk) {
+  FILE *fp = fopen(chk.path, "rb");
+  if (!fp)
+    return false;
+  char buf[64] = {0};
+  const size_t need = strlen(chk.prefix);
+  const size_t got = fread(buf, 1, need < sizeof(buf) ? need : sizeof(buf), fp);
+  fclose(fp);
+  return got == need && memcmp(buf, chk.prefix, need) == 0;
+}
+
+static bool d156_run_sample_script(Studio *s, D156RunResult *out) {
+  if (!s || !out || !studio_runtime_start_play(s))
+    return false;
+  *out = (D156RunResult){0};
+  /* Phase 1: 30 ticks right -> Explorer moves, Crystal bobs, no collect yet. */
+  for (int k = 0; k < 30; ++k) {
+    if (!studio_project_step(s, STUDIO_TICK_NS, 1, 0))
+      return false;
+  }
+  const MtEditorNode *pl_mid =
+      studio_sim_find_node_by_id(&s->app.preview.runtime, 7U);
+  const MtEditorNode *gl_mid =
+      studio_sim_find_node_by_id(&s->app.preview.runtime, 6U);
+  if (!pl_mid || !gl_mid)
+    return false;
+  out->mid_goal_y = gl_mid->transform.translation.y;
+  /* Phase 2: move right + up until Explorer reaches Crystal and collects it. */
+  for (int k = 0; k < 160; ++k) {
+    const int dx = k < 110 ? 1 : 0;
+    const int dy = k < 70 ? 1 : 0;
+    if (!studio_project_step(s, STUDIO_TICK_NS, dx, dy))
+      return false;
+  }
+  const MtEditorNode *pl_end =
+      studio_sim_find_node_by_id(&s->app.preview.runtime, 7U);
+  const MtEditorNode *gl_end =
+      studio_sim_find_node_by_id(&s->app.preview.runtime, 6U);
+  if (!pl_end || !gl_end || s->game_ui.count < 1)
+    return false;
+  out->hash =
+      studio_replay_runtime_hash(&s->app.preview.runtime, s->app.preview_score);
+  out->player_pos = pl_end->transform.translation;
+  out->goal_pos = gl_end->transform.translation;
+  out->goal_vis = gl_end->visible;
+  out->score = s->app.preview_score;
+  SDL_strlcpy(out->hud, s->game_ui.items[0].text, sizeof out->hud);
+  mt_editor_preview_stop(&s->app.preview);
+  s->app.playing = false;
+  return true;
+}
+
+static bool check_sample_data_driven_d156(void) {
+  Studio *s = calloc(1, sizeof *s);
+  Studio *re = calloc(1, sizeof *re);
+  if (!s || !re) {
+    free(s);
+    free(re);
+    return false;
+  }
+  s->drag_asset = -1;
+  s->selected_asset = -1;
+  s->selected_atlas = -1;
+  s->field = -1;
+  s->edit_field = -1;
+  re->drag_asset = -1;
+  re->selected_asset = -1;
+  re->selected_atlas = -1;
+  re->field = -1;
+  re->edit_field = -1;
+
+  bool ok = studio_edit_init(s) && studio_edit_init(re) &&
+            mt_editor_app_init_empty(&s->app, 960, 660) == MT_SUCCESS &&
+            mt_editor_app_init_empty(&re->app, 960, 660) == MT_SUCCESS &&
+            mt_editor_app_layout(960, 660, &s->layout) == MT_SUCCESS &&
+            mt_editor_app_layout(960, 660, &re->layout) == MT_SUCCESS &&
+            editor_empty_scene(s) && editor_empty_scene(re);
+
+  /* 1. Empty scene guarantee: 0 nodes, 0 vars, 0 rules, 0 timelines, 0 HUD
+   * even after stepping Play with non-zero input. */
+  if (ok) {
+    ok = studio_runtime_start_play(s);
+    for (int k = 0; ok && k < 30; ++k)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 1);
+    ok = ok && s->app.scene.count == 0U && s->app.preview.runtime.count == 0U &&
+         s->var_store.count == 0U && s->score_var_id == 0U &&
+         s->app.rule_count == 0U && s->studio_rule_count == 0 &&
+         s->timeline_bank.count == 0 && s->game_ui.count == 0 &&
+         s->game_ui.bindings.count == 0U && s->app.preview_score == 0;
+    mt_editor_preview_stop(&s->app.preview);
+    s->app.playing = false;
+  }
+
+  /* 2. Negative path: nodes with literal sprites/player.png and
+   * sprites/goal.png filenames but NO rules, NO timeline, NO HUD must produce
+   * zero automatic movement, zero goal bobbing, zero collection, zero score. */
+  if (ok) {
+    const MtEditorNode pnode = {
+        .id = 1U,
+        .name = "PlainPlayer",
+        .asset = "sprites/player.png",
+        .transform = {.scale = {1.5f, 1.5f}, .translation = {-1.0f, 0.25f}},
+        .visible = true};
+    const MtEditorNode gnode = {
+        .id = 2U,
+        .name = "PlainGoal",
+        .asset = "sprites/goal.png",
+        .transform = {.scale = {1.5f, 1.5f}, .translation = {-0.75f, 0.25f}},
+        .visible = true};
+    ok = mt_editor_scene_add(&s->app.scene, pnode) == MT_SUCCESS &&
+         mt_editor_scene_add(&s->app.scene, gnode) == MT_SUCCESS &&
+         studio_runtime_start_play(s);
+    for (int k = 0; ok && k < 60; ++k)
+      ok = studio_project_step(s, STUDIO_TICK_NS, 1, 1);
+    if (ok) {
+      const MtEditorNode *rp =
+          studio_sim_find_node_by_id(&s->app.preview.runtime, 1U);
+      const MtEditorNode *rg =
+          studio_sim_find_node_by_id(&s->app.preview.runtime, 2U);
+      ok = rp != NULL && rg != NULL &&
+           fabsf(rp->transform.translation.x - (-1.0f)) < 1e-6f &&
+           fabsf(rp->transform.translation.y - 0.25f) < 1e-6f &&
+           fabsf(rg->transform.translation.x - (-0.75f)) < 1e-6f &&
+           fabsf(rg->transform.translation.y - 0.25f) < 1e-6f && rg->visible &&
+           s->app.preview_score == 0 && s->var_store.count == 0U &&
+           s->game_ui.count == 0 && s->last_hud_rect.width == 0.0f;
+    }
+    mt_editor_preview_stop(&s->app.preview);
+    s->app.playing = false;
+  }
+
+  /* 3. Positive path: Sample scene runs purely from its own data (MtVarStore,
+   * mathot-rules-v3, StudioTimelineBank, MtHudBindBank). */
+  D156RunResult orig = {0};
+  if (ok) {
+    ok = editor_load_sample_scene(s) && s->app.scene.count == 7U &&
+         s->var_store.count == 1U && s->score_var_id != 0U &&
+         s->studio_rule_count == 3 && s->timeline_bank.count == 1 &&
+         s->game_ui.count == 1 && s->game_ui.bindings.count == 1U &&
+         strcmp(s->game_ui.items[0].text, "Score 0") == 0 && !studio_dirty(s);
+  }
+  if (ok) {
+    ok = d156_run_sample_script(s, &orig) && orig.player_pos.x > 3.0f &&
+         orig.player_pos.y > 0.5f && fabsf(orig.mid_goal_y - 1.31f) > 0.05f &&
+         !orig.goal_vis && orig.score == 10 &&
+         strcmp(orig.hud, "Score 10") == 0;
+    const MtVarEntry *sv = mt_var_get(&s->var_store, s->score_var_id);
+    ok = ok && sv != NULL && sv->type == MT_VAR_INT64 &&
+         sv->current_value.as_int64 == 10;
+  }
+
+  /* 4. Rename sprites/player.png -> sprites/hero_renamed.png and
+   * sprites/goal.png -> sprites/orb_renamed.png, save bundle to disk, reload
+   * into a fresh Studio/Player-equivalent instance, and verify exact parity. */
+  const char *sc = "/tmp/mathot_d156_renamed.mtscene";
+  static const char *const kSideSuffixes[] = {
+      "", ".tiles", ".rules", ".anim", ".fx", ".timeline", ".ui"};
+  if (ok) {
+    MtEditorNode *goal_n = studio_sim_find_node_by_id(&s->app.scene, 6U);
+    MtEditorNode *player_n = studio_sim_find_node_by_id(&s->app.scene, 7U);
+    ok = goal_n != NULL && player_n != NULL;
+    if (ok) {
+      SDL_strlcpy(goal_n->asset, "sprites/orb_renamed.png",
+                  sizeof goal_n->asset);
+      SDL_strlcpy(player_n->asset, "sprites/hero_renamed.png",
+                  sizeof player_n->asset);
+      ok = studio_save_bundle(s, sc) == STUDIO_SAVE_OK;
+    }
+  }
+  if (ok) {
+    char rules_p[128];
+    char ui_p[128];
+    SDL_snprintf(rules_p, sizeof rules_p, "%s.rules", sc);
+    SDL_snprintf(ui_p, sizeof ui_p, "%s.ui", sc);
+    ok = d156_file_starts_with((D156PrefixCheck){
+             .path = rules_p, .prefix = "mathot-rules-v3\n"}) &&
+         d156_file_starts_with(
+             (D156PrefixCheck){.path = ui_p, .prefix = "mathot-ui-v2\n"});
+  }
+  if (ok) {
+    MtEditorScene loaded = {0};
+    mt_editor_scene_init(&loaded);
+    ok = mt_editor_scene_load(sc, &loaded) == MT_SUCCESS;
+    if (ok) {
+      mt_editor_scene_free(&re->app.scene);
+      re->app.scene = loaded;
+      ok = studio_rules_load(re->studio_rules, STUDIO_RULES_MAX, sc,
+                             &re->studio_rule_count) == 1 &&
+           studio_timeline_load_full(&re->timeline_bank, &re->anim_events,
+                                     sc) == 1 &&
+           studio_game_ui_load(&re->game_ui, sc) == 1 &&
+           studio_fx_load(&re->fx, sc) == 1 &&
+           studio_tiles_load(&re->tiles, sc) == 1;
+      if (ok)
+        studio_tiles_sync(re);
+    } else {
+      mt_editor_scene_free(&loaded);
+    }
+  }
+  if (ok) {
+    D156RunResult ren = {0};
+    ok = d156_run_sample_script(re, &ren) &&
+         fabsf(ren.mid_goal_y - orig.mid_goal_y) < 1e-6f &&
+         ren.hash == orig.hash &&
+         fabsf(ren.player_pos.x - orig.player_pos.x) < 1e-6f &&
+         fabsf(ren.player_pos.y - orig.player_pos.y) < 1e-6f &&
+         fabsf(ren.goal_pos.x - orig.goal_pos.x) < 1e-6f &&
+         fabsf(ren.goal_pos.y - orig.goal_pos.y) < 1e-6f &&
+         ren.goal_vis == orig.goal_vis && ren.score == orig.score &&
+         strcmp(ren.hud, orig.hud) == 0;
+  }
+  for (size_t i = 0; i < SDL_arraysize(kSideSuffixes); ++i) {
+    char p[128];
+    SDL_snprintf(p, sizeof p, "%s%s", sc, kSideSuffixes[i]);
+    (void)SDL_RemovePath(p);
+  }
+  if (ok)
+    puts("STUDIO_SAMPLE_DATA_D156_OK empty=1 negative_no_magic=1 sample_flow=1 "
+         "rename_parity=1 v3_rules=1 v2_ui=1");
+
+  mt_editor_app_shutdown(&re->app);
+  studio_edit_free(re);
+  studio_runtime_shutdown(re);
+  SDL_free(re->tree_workspace);
+  SDL_free(re->multi_sel);
+  SDL_free(re->tree_collapsed);
+  SDL_free(re->locked_ids);
+  free(re);
+
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -1740,5 +2002,6 @@ bool studio_foundation_test_systems(void) {
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
          check_audio_mixer_studio_d32() && check_empty_boot_and_hub_d151() &&
-         check_hud_bindings_same_frame_d155();
+         check_hud_bindings_same_frame_d155() &&
+         check_sample_data_driven_d156();
 }

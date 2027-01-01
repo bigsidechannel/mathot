@@ -81,9 +81,9 @@ bool editor_check_media(Studio *s, char **files) {
 
 bool editor_run_parity_input(Studio *s, const char *scene_out,
                              const char *input_path, const char *state_path) {
-  if (mt_editor_scene_save(&s->app.scene, scene_out) != MT_SUCCESS)
-    return false;
   editor_command(s, MT_ECMD_ADD_RULE);
+  if (studio_save_bundle(s, scene_out) != STUDIO_SAVE_OK)
+    return false;
   editor_command(s, MT_ECMD_TOGGLE_PLAY);
   if (!s->app.playing)
     return false;
@@ -94,11 +94,10 @@ bool editor_run_parity_input(Studio *s, const char *scene_out,
   unsigned long long step_ns = 0;
   int dx = 0, dy = 0;
   while (fscanf(fp, "%llu %d %d", &step_ns, &dx, &dy) == 3) {
-    if (!studio_sim_step(&s->app, (uint64_t)step_ns, dx, dy)) {
+    if (!studio_project_step(s, (uint64_t)step_ns, dx, dy)) {
       fclose(fp);
       return false;
     }
-    studio_step_rules(s, (uint64_t)step_ns, dx, dy);
   }
   fclose(fp);
   FILE *out = fopen(state_path, "w");

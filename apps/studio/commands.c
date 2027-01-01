@@ -558,6 +558,20 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing) {
     s->tl_playing = false;
+    s->last_synced_score = 0;
+    if (s->var_store.next_id == 0U)
+      mt_var_store_init(&s->var_store);
+    (void)mt_var_reset_scope(
+        &s->var_store,
+        (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U},
+        MT_VAR_RESET_NON_PERSISTENT, NULL);
+    if (s->score_var_id != 0U) {
+      const MtVarEntry *sc = mt_var_get(&s->var_store, s->score_var_id);
+      if (sc && sc->type == MT_VAR_INT64) {
+        s->app.preview_score = sc->current_value.as_int64;
+        s->last_synced_score = sc->current_value.as_int64;
+      }
+    }
     studio_anim_runtime_start(s);
     studio_timeline_runtime_start(s);
     s->rule_vars.count = 0;
@@ -567,6 +581,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     if (s->camera2d.follow_node_id == 0)
       s->camera2d.pos = s->app.camera.position;
     studio_debug_set_paused(&s->live_debugger, false);
+    studio_sync_hud_bindings(s);
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY && s->app.playing && s->edit->diag_count > 0) {
     s->filter = 3;
