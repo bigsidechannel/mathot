@@ -139,6 +139,7 @@ typedef struct {
   float w;
   float h;
   float value;
+  float min_value;
   float max_value;
   uint32_t bg_hex;
   uint32_t fg_hex;
@@ -160,6 +161,10 @@ typedef struct {
   float text_scale;
   /** @brief Oyun ici UI yerellestirme tablosu (MtI18n). */
   MtI18n i18n;
+  /** @brief Allocation-free data-driven HUD variable bindings (UI v2). */
+  MtHudBindBank bindings;
+  /** @brief Source format version loaded from disk (1 or 2). */
+  uint32_t format_version;
 } StudioGameUiBank;
 
 void studio_game_ui_init(StudioGameUiBank *b);
@@ -190,6 +195,10 @@ bool studio_game_ui_set_locale(StudioGameUiBank *b, const char *locale);
 /** @brief Oyun UI yerellestirme tablosuna ceviri ekler veya gunceller. */
 bool studio_game_ui_set_loc(StudioGameUiBank *b, const char *locale,
                             const char *key, const char *value);
+/** @brief Evaluates all UI v2 (and in-memory v1 bind:) HUD bindings against
+ * vars and updates widget text, bar range/value, and visibility in place. */
+size_t studio_game_ui_eval_bindings(StudioGameUiBank *b,
+                                    const MtVarStore *vars);
 uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed);
 bool studio_game_ui_write_fp(const StudioGameUiBank *b, FILE *fp);
 bool studio_game_ui_save(const StudioGameUiBank *b, const char *scene_path);

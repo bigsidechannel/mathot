@@ -60,11 +60,10 @@ typedef struct {
 
 /** @brief Oyun durumu yapısındaki bir alanı şema tablosuna aktarır. */
 #define MT_EXPORT_FIELD(S, field)                                              \
-  {                                                                            \
-    .name = #field, .type = MT_SDK_FIELD_TYPE_OF(((S *)0)->field),             \
-    .offset = (uint32_t)offsetof(S, field),                                    \
-    .size = (uint32_t)sizeof(((S *)0)->field)                                  \
-  }
+  {.name = #field,                                                             \
+   .type = MT_SDK_FIELD_TYPE_OF(((S *)0)->field),                              \
+   .offset = (uint32_t)offsetof(S, field),                                     \
+   .size = (uint32_t)sizeof(((S *)0)->field)}
 
 /** @brief SDK ile oyun modülü arasında taşınan 2D vektör. */
 typedef struct {
@@ -122,8 +121,18 @@ struct MtSdk2D {
   bool (*switch_scene)(MtSdk2D *sdk, const char *scene_name);
   void (*log_info)(MtSdk2D *sdk, const char *message);
 
-  /* ABI v2: ana makinenin desteklediği SDK seviyesi. */
+  /* ABI v2: host-supported SDK level. */
   uint32_t host_abi_version;
+
+  /* Typed variable store helpers (appended after host_abi_version). */
+  uint64_t (*var_find)(const MtSdk2D *sdk, const char *name);
+  bool (*var_set_bool)(MtSdk2D *sdk, uint64_t var_id, bool value);
+  bool (*var_set_i64)(MtSdk2D *sdk, uint64_t var_id, int64_t value);
+  bool (*var_set_f32)(MtSdk2D *sdk, uint64_t var_id, float value);
+  bool (*var_set_str)(MtSdk2D *sdk, uint64_t var_id, const char *value);
+  bool (*var_get_bool)(const MtSdk2D *sdk, uint64_t var_id, bool *out);
+  bool (*var_get_i64)(const MtSdk2D *sdk, uint64_t var_id, int64_t *out);
+  bool (*var_get_f32)(const MtSdk2D *sdk, uint64_t var_id, float *out);
 };
 
 /** @brief Her dinamik C23 oyun modülünün dışa açması gereken ABI tablosu. */

@@ -123,6 +123,9 @@ static void reset_scene_runtime_state(Studio *s) {
   MtEditorApp *a = &s->app;
   a->rule_count = 0U;
   a->preview_score = 0;
+  mt_var_store_init(&s->var_store);
+  s->score_var_id = 0U;
+  s->last_synced_score = 0;
   a->dragging = false;
   a->grid_snap = false;
   s->tiles = (TileSnap){0};

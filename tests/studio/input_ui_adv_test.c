@@ -235,7 +235,7 @@ static bool iu_check_bad_files(const char *proj_dir) {
       "mathot-input-v1\ncount=2\naction=Jump 44 0 1 -1 0.200\n",
   };
   static const char *const kBadUis[2] = {
-      "mathot-ui-v2\ncount=0\n",
+      "mathot-ui-v3\ncount=0\n",
       "mathot-ui-v1\ncount=1\nlocale=tr\ntext_scale=1.00\n"
       "widget=1|0|2|0|0|0|100|30|0|100|1E2633|E8EEF8|1|2|B|a|t\n",
   };

@@ -1,5 +1,91 @@
 #include "sim_internal.h"
 
+static bool studio_needs_score_var(const Studio *s) {
+  if (!s)
+    return false;
+  if (s->app.preview_score != 0 || s->score_var_id != 0U)
+    return true;
+  for (int i = 0; i < s->game_ui.count; ++i) {
+    if (SDL_strcmp(s->game_ui.items[i].action, "bind:score") == 0)
+      return true;
+  }
+  for (size_t i = 0U; i < s->game_ui.bindings.count; ++i) {
+    const MtHudBinding *b = &s->game_ui.bindings.items[i];
+    if (b->var_id == 0U && SDL_strcmp(b->var_name, "score") == 0)
+      return true;
+  }
+  if (s->app.scene.count == 0U && s->app.preview.runtime.count == 0U)
+    return false;
+  if (s->fx.hud_h != MT_ALIGN_START || s->fx.hud_v != MT_ALIGN_START)
+    return true;
+  for (size_t i = 0U; i < s->app.rule_count; ++i) {
+    if (s->app.rules[i].action == MT_BEHAVIOR_ADD_SCORE)
+      return true;
+  }
+  for (int i = 0; i < s->studio_rule_count; ++i) {
+    if (s->studio_rules[i].effect == SR_ACT_ADD_SCORE)
+      return true;
+  }
+  return false;
+}
+
+void studio_vars_sync_score(Studio *s) {
+  if (!s)
+    return;
+  if (s->var_store.next_id == 0U)
+    mt_var_store_init(&s->var_store);
+  const MtVarEntry *entry =
+      s->score_var_id != 0U ? mt_var_get(&s->var_store, s->score_var_id) : NULL;
+  if (!entry) {
+    entry = mt_var_find(
+        &s->var_store,
+        (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U},
+        "score");
+    if (!entry)
+      entry = mt_var_find(
+          &s->var_store,
+          (MtVarScopeKey){.scope = MT_VAR_SCOPE_PROJECT, .owner_node_id = 0U},
+          "score");
+    if (entry)
+      s->score_var_id = entry->id;
+  }
+  if (!entry) {
+    if (!studio_needs_score_var(s))
+      return;
+    uint64_t new_id = 0U;
+    if (mt_var_define(&s->var_store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                   .type = MT_VAR_INT64,
+                                   .name = "score",
+                                   .initial_value = mt_var_value_int64(
+                                       s->app.preview_score)},
+                      &new_id) != MT_SUCCESS)
+      return;
+    s->score_var_id = new_id;
+    s->last_synced_score = s->app.preview_score;
+    return;
+  }
+  if (entry->type != MT_VAR_INT64)
+    return;
+  if (s->app.preview_score != s->last_synced_score) {
+    (void)mt_var_set(&s->var_store, entry->id,
+                     mt_var_value_int64(s->app.preview_score));
+    s->last_synced_score = s->app.preview_score;
+  } else if (entry->current_value.as_int64 != s->last_synced_score) {
+    s->app.preview_score = entry->current_value.as_int64;
+    s->last_synced_score = entry->current_value.as_int64;
+  }
+}
+
+void studio_sync_hud_bindings(Studio *s) {
+  if (!s)
+    return;
+  studio_vars_sync_score(s);
+  if (s->game_ui.count <= 0)
+    return;
+  (void)studio_game_ui_eval_bindings(&s->game_ui, &s->var_store);
+}
+
 bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   if (!studio_sim_step(&s->app, step_ns, dx, dy))
     return false;
@@ -8,6 +94,9 @@ bool studio_project_step(Studio *s, uint64_t step_ns, int dx, int dy) {
   studio_physics_runtime_step(s, step_ns);
   studio_step_rules(s, step_ns, dx, dy);
   studio_step_engine_systems(s, step_ns);
+  /* Evaluate HUD bindings AFTER rules, Script 2.0, C23 module, and VM writes
+   * so every mutation is visible on the very same frame (0-frame lag). */
+  studio_sync_hud_bindings(s);
   return true;
 }
 
@@ -152,6 +241,20 @@ bool studio_runtime_start_play(Studio *s) {
     s->app.playing = true;
     s->app.dragging = false;
     s->app.preview_score = 0;
+    s->last_synced_score = 0;
+    if (s->var_store.next_id == 0U)
+      mt_var_store_init(&s->var_store);
+    (void)mt_var_reset_scope(
+        &s->var_store,
+        (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U},
+        MT_VAR_RESET_NON_PERSISTENT, NULL);
+    if (s->score_var_id != 0U) {
+      const MtVarEntry *sc = mt_var_get(&s->var_store, s->score_var_id);
+      if (sc && sc->type == MT_VAR_INT64) {
+        s->app.preview_score = sc->current_value.as_int64;
+        s->last_synced_score = sc->current_value.as_int64;
+      }
+    }
     s->rule_vars.count = 0;
     s->rule_break_hit = 0;
     s->rule_script_calls = 0U;
@@ -203,6 +306,7 @@ bool studio_runtime_start_play(Studio *s) {
   if (s->camera2d.follow_node_id == 0)
     s->camera2d.pos = s->app.camera.position;
   studio_debug_set_paused(&s->live_debugger, false);
+  studio_sync_hud_bindings(s);
   return true;
 }
 
@@ -468,13 +572,92 @@ static bool sdk_ui_set_value(MtSdk2D *sdk, const char *widget_name, float val) {
 
 static void sdk_score_add(MtSdk2D *sdk, int64_t delta) {
   Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
-  if (s)
+  if (s) {
     s->app.preview_score += delta;
+    studio_vars_sync_score(s);
+  }
 }
 
 static int64_t sdk_score_get(const MtSdk2D *sdk) {
   const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
   return s ? s->app.preview_score : 0;
+}
+
+static uint64_t sdk_var_find(const MtSdk2D *sdk, const char *name) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  if (!s || !name || !name[0])
+    return 0ULL;
+  const MtVarEntry *e = mt_var_find(
+      &s->var_store,
+      (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U}, name);
+  if (!e)
+    e = mt_var_find(
+        &s->var_store,
+        (MtVarScopeKey){.scope = MT_VAR_SCOPE_PROJECT, .owner_node_id = 0U},
+        name);
+  return e ? e->id : 0ULL;
+}
+
+static bool sdk_var_set_bool(MtSdk2D *sdk, uint64_t var_id, bool value) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  return s && mt_var_set(&s->var_store, var_id, mt_var_value_bool(value)) ==
+                  MT_SUCCESS;
+}
+
+static bool sdk_var_set_i64(MtSdk2D *sdk, uint64_t var_id, int64_t value) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  if (!s || mt_var_set(&s->var_store, var_id, mt_var_value_int64(value)) !=
+                MT_SUCCESS)
+    return false;
+  if (var_id == s->score_var_id) {
+    s->app.preview_score = value;
+    s->last_synced_score = value;
+  }
+  return true;
+}
+
+static bool sdk_var_set_f32(MtSdk2D *sdk, uint64_t var_id, float value) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  return s && mt_var_set(&s->var_store, var_id, mt_var_value_float(value)) ==
+                  MT_SUCCESS;
+}
+
+static bool sdk_var_set_str(MtSdk2D *sdk, uint64_t var_id, const char *value) {
+  Studio *s = sdk ? (Studio *)sdk->host_priv : NULL;
+  MtVarValue v;
+  if (!s || mt_var_value_string(value, &v) != MT_SUCCESS)
+    return false;
+  return mt_var_set(&s->var_store, var_id, v) == MT_SUCCESS;
+}
+
+static bool sdk_var_get_bool(const MtSdk2D *sdk, uint64_t var_id, bool *out) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  MtVarValue v;
+  if (!s || !out || mt_var_get_value(&s->var_store, var_id, &v) != MT_SUCCESS ||
+      v.type != MT_VAR_BOOL)
+    return false;
+  *out = v.as_bool;
+  return true;
+}
+
+static bool sdk_var_get_i64(const MtSdk2D *sdk, uint64_t var_id, int64_t *out) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  MtVarValue v;
+  if (!s || !out || mt_var_get_value(&s->var_store, var_id, &v) != MT_SUCCESS ||
+      v.type != MT_VAR_INT64)
+    return false;
+  *out = v.as_int64;
+  return true;
+}
+
+static bool sdk_var_get_f32(const MtSdk2D *sdk, uint64_t var_id, float *out) {
+  const Studio *s = sdk ? (const Studio *)sdk->host_priv : NULL;
+  MtVarValue v;
+  if (!s || !out || mt_var_get_value(&s->var_store, var_id, &v) != MT_SUCCESS ||
+      v.type != MT_VAR_FLOAT)
+    return false;
+  *out = v.as_float;
+  return true;
 }
 
 static bool sdk_switch_scene(MtSdk2D *sdk, const char *scene_name) {
@@ -523,7 +706,15 @@ void studio_sdk2d_bind_host(Studio *s) {
                             .score_get = sdk_score_get,
                             .switch_scene = sdk_switch_scene,
                             .log_info = sdk_log_info,
-                            .host_abi_version = MT_SDK2D_ABI_V2};
+                            .host_abi_version = MT_SDK2D_ABI_V2,
+                            .var_find = sdk_var_find,
+                            .var_set_bool = sdk_var_set_bool,
+                            .var_set_i64 = sdk_var_set_i64,
+                            .var_set_f32 = sdk_var_set_f32,
+                            .var_set_str = sdk_var_set_str,
+                            .var_get_bool = sdk_var_get_bool,
+                            .var_get_i64 = sdk_var_get_i64,
+                            .var_get_f32 = sdk_var_get_f32};
 }
 
 static bool quick_save_path(const Studio *s, char *out, size_t cap) {

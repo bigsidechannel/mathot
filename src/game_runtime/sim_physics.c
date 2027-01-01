@@ -1127,18 +1127,6 @@ void studio_step_engine_systems(Studio *s, uint64_t step_ns) {
     }
   }
 
-  /* Stage 10: Bind score widgets dynamically during Play. */
-  for (int i = 0; i < s->game_ui.count; ++i) {
-    StudioUiWidget *w = &s->game_ui.items[i];
-    if (SDL_strcmp(w->action, "bind:score") == 0) {
-      w->value = SDL_clamp((float)s->app.preview_score, 0.0f,
-                           w->max_value > 0.0f ? w->max_value : 100.0f);
-      SDL_snprintf(w->text, sizeof w->text, "%s %lld",
-                   studio_game_ui_resolve_text(&s->game_ui, "@menu.score"),
-                   (long long)s->app.preview_score);
-    }
-  }
-
   /* Stage 16: A* navigation agent step. */
   if (s->nav_active && s->nav_agent_id && s->nav_target_id) {
     MtEditorNode *agent =

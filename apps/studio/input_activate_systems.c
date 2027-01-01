@@ -1131,7 +1131,16 @@ bool editor_activate_systems(Studio *s, Hit h) {
         SDL_strlcpy(lbl.name, "score_lbl", sizeof(lbl.name));
         SDL_strlcpy(lbl.text, "@menu.score", sizeof(lbl.text));
         SDL_strlcpy(lbl.action, "bind:score", sizeof(lbl.action));
-        (void)studio_game_ui_add(&s->game_ui, lbl);
+        const uint32_t lbl_id = studio_game_ui_add(&s->game_ui, lbl);
+        if (lbl_id != 0U) {
+          (void)mt_hud_bank_upgrade_legacy(
+              &s->game_ui.bindings,
+              (MtHudLegacySpec){.widget_id = lbl_id,
+                                .widget_kind = MT_HUD_LEGACY_LABEL,
+                                .action = "bind:score",
+                                .fallback_label = "@menu.score"},
+              &s->var_store);
+        }
         editor_record(s);
         studio_status(s, "Added score-bound HUD label.");
       }
@@ -1329,10 +1338,23 @@ bool editor_activate_systems(Studio *s, Hit h) {
     if (!a->playing && s->game_ui.count > 0) {
       const int wi = SDL_clamp(s->selected_ui_widget, 0, s->game_ui.count - 1);
       StudioUiWidget *w = &s->game_ui.items[wi];
-      if (SDL_strcmp(w->action, "bind:score") == 0)
+      if (SDL_strcmp(w->action, "bind:score") == 0) {
         w->action[0] = '\0';
-      else
+        (void)mt_hud_bank_remove_widget(&s->game_ui.bindings, w->id);
+      } else {
         SDL_strlcpy(w->action, "bind:score", sizeof w->action);
+        (void)mt_hud_bank_upgrade_legacy(
+            &s->game_ui.bindings,
+            (MtHudLegacySpec){.widget_id = w->id,
+                              .widget_kind = w->kind == STUDIO_UI_PROGRESS
+                                                 ? MT_HUD_LEGACY_BAR
+                                                 : MT_HUD_LEGACY_LABEL,
+                              .action = "bind:score",
+                              .fallback_label = w->text,
+                              .bar_range = {.min_value = w->min_value,
+                                            .max_value = w->max_value}},
+            &s->var_store);
+      }
       editor_record(s);
       studio_status(s, w->action[0] ? "HUD widget bound to score."
                                     : "HUD score binding cleared.");

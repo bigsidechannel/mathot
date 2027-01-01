@@ -938,6 +938,8 @@ struct StudioEditData {
   StudioLightingState play_backup_lighting;
   StudioAiBank play_backup_ai_bank;
   StudioSysSnap play_backup_sys;
+  MtVarStore play_backup_var_store;
+  uint64_t play_backup_score_var_id;
   bool play_backup_valid;
   PendingAction pending;
   char pending_path[1024];

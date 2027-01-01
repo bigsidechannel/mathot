@@ -187,6 +187,13 @@ typedef struct Studio {
   uint64_t rule_trace_step;
   /** @brief Çalışma anı kural değişkenleri. */
   StudioVarBank rule_vars;
+  /** @brief Allocation-free typed variable store (D15.2 / D15.5). */
+  MtVarStore var_store;
+  /** @brief Stable MtVarStore ID mirroring scene score (0 if unallocated). */
+  uint64_t score_var_id;
+  /** @brief Last score value synchronized between preview_score and var_store.
+   */
+  int64_t last_synced_score;
   /** @brief Breakpoint ile duraklatan 1 tabanlı kural sırası (0=yok). */
   int rule_break_hit;
   /** @brief Number of successful rule-triggered Script 2.0 calls. */

@@ -998,7 +998,8 @@ static bool check_game_ui(void) {
        strcmp(studio_game_ui_activate_focused(&ui), "QuitGame") == 0 &&
        studio_game_ui_focus_step(&ui, +1) == b1;
 
-  /* 4. Atomic .ui save/reload + UTF-8 preservation + v2 rejection */
+  /* 4. Atomic .ui save/reload + UTF-8 preservation + v2 bindings + v3 rejection
+   */
   const char *tmp_scene = "/tmp/mathot_ui_test.mtscene";
   char f_ok[256], f_bad[256];
   SDL_snprintf(f_ok, sizeof f_ok, "%s.ui", tmp_scene);
@@ -1009,9 +1010,21 @@ static bool check_game_ui(void) {
        studio_game_ui_load(&reloaded, tmp_scene) == 1 && reloaded.count == 4 &&
        strcmp(reloaded.items[studio_game_ui_find(&reloaded, b1)].text,
               "Oyuna Başla") == 0;
+  /* UI v2 binding save/reload roundtrip. */
+  MtHudBinding hp_bar_bind = {
+      .widget_id = hp,
+      .kind = MT_HUD_BIND_BAR,
+      .var_id = 42U,
+      .var_name = "hp",
+      .bar_range = {.min_value = 0.0f, .max_value = 100.0f}};
+  ok = ok && mt_hud_bank_set(&ui.bindings, &hp_bar_bind) == MT_SUCCESS &&
+       studio_game_ui_save(&ui, tmp_scene) &&
+       studio_game_ui_load(&reloaded, tmp_scene) == 1 &&
+       reloaded.format_version == 2U && reloaded.bindings.count == 1U &&
+       mt_hud_bank_find(&reloaded.bindings, hp, MT_HUD_BIND_BAR) != NULL;
   FILE *bf = fopen(f_bad, "wb");
   if (bf) {
-    fputs("mathot-ui-v2\ncount=0\n", bf);
+    fputs("mathot-ui-v3\ncount=0\n", bf);
     fclose(bf);
   }
   StudioGameUiBank bad;

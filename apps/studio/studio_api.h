@@ -45,6 +45,10 @@ void studio_fill_folders(Studio *s, StudioFolder *out, int max_out,
                          int *out_count);
 bool studio_runtime_start_play(Studio *s);
 void studio_runtime_shutdown(Studio *s);
+/** @brief Synchronizes legacy preview_score with s->var_store ("score"). */
+void studio_vars_sync_score(Studio *s);
+/** @brief Evaluates all UI v2 HUD bindings in the same fixed step/frame. */
+void studio_sync_hud_bindings(Studio *s);
 /**
  * @brief Bir varlık göreli yolunun verilen klasör (veya alt klasörleri)
  *        içinde olup olmadığını sınar.

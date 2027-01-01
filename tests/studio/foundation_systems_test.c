@@ -1472,6 +1472,266 @@ static bool check_empty_boot_and_hub_d151(void) {
   return ok;
 }
 
+static void d155_c23_on_step(void *ctx, float dt) {
+  MtSdk2D *sdk = (MtSdk2D *)ctx;
+  (void)dt;
+  if (!sdk || !sdk->var_find || !sdk->var_set_f32 || !sdk->var_set_bool)
+    return;
+  const uint64_t hp_id = sdk->var_find(sdk, "vitality");
+  const uint64_t warn_id = sdk->var_find(sdk, "low_hp_flag");
+  if (hp_id != 0U)
+    (void)sdk->var_set_f32(sdk, hp_id, 20.0f);
+  if (warn_id != 0U)
+    (void)sdk->var_set_bool(sdk, warn_id, true);
+  if (sdk->score_add)
+    sdk->score_add(sdk, 5);
+}
+
+static bool check_hud_bindings_same_frame_d155(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  s->drag_asset = -1;
+  s->selected_asset = -1;
+  s->selected_atlas = -1;
+  s->field = -1;
+  s->edit_field = -1;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init_empty(&s->app, 960, 660) == MT_SUCCESS &&
+            mt_editor_app_layout(960, 660, &s->layout) == MT_SUCCESS &&
+            editor_empty_scene(s);
+
+  /* 1. Empty scene in Play: 0 HUD widgets, 0 auto score var, 0 HUD rect. */
+  if (ok) {
+    ok = studio_runtime_start_play(s) && s->game_ui.count == 0 &&
+         s->var_store.count == 0U && s->score_var_id == 0U &&
+         s->last_hud_rect.width == 0.0f;
+    mt_editor_preview_stop(&s->app.preview);
+    s->app.playing = false;
+  }
+
+  /* 2. Define typed variables + UI v2 text/bar/visible bindings + rename. */
+  uint64_t score_id = 0U;
+  uint64_t hp_id = 0U;
+  uint64_t warn_id = 0U;
+  uint32_t lbl_id = 0U;
+  uint32_t bar_id = 0U;
+  uint32_t warn_w_id = 0U;
+  uint32_t cmp_w_id = 0U;
+  if (ok) {
+    ok = mt_var_define(&s->var_store,
+                       &(MtVarSpec){.name = "score",
+                                    .scope = MT_VAR_SCOPE_SCENE,
+                                    .type = MT_VAR_INT64,
+                                    .initial_value = mt_var_value_int64(10)},
+                       &score_id) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.name = "hp",
+                                    .scope = MT_VAR_SCOPE_SCENE,
+                                    .type = MT_VAR_FLOAT,
+                                    .initial_value = mt_var_value_float(80.0f)},
+                       &hp_id) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.name = "low_hp_flag",
+                                    .scope = MT_VAR_SCOPE_SCENE,
+                                    .type = MT_VAR_BOOL,
+                                    .initial_value = mt_var_value_bool(false)},
+                       &warn_id) == MT_SUCCESS;
+    s->score_var_id = score_id;
+  }
+  if (ok) {
+    lbl_id = studio_game_ui_add(&s->game_ui,
+                                (StudioUiWidget){.kind = STUDIO_UI_LABEL,
+                                                 .w = 140.0f,
+                                                 .h = 24.0f,
+                                                 .visible = true,
+                                                 .name = "ScoreLbl",
+                                                 .text = "init"});
+    bar_id = studio_game_ui_add(&s->game_ui,
+                                (StudioUiWidget){.kind = STUDIO_UI_PROGRESS,
+                                                 .w = 160.0f,
+                                                 .h = 20.0f,
+                                                 .min_value = 0.0f,
+                                                 .max_value = 100.0f,
+                                                 .visible = true,
+                                                 .name = "HpBar"});
+    warn_w_id = studio_game_ui_add(&s->game_ui,
+                                   (StudioUiWidget){.kind = STUDIO_UI_LABEL,
+                                                    .w = 100.0f,
+                                                    .h = 20.0f,
+                                                    .visible = false,
+                                                    .name = "WarnLbl",
+                                                    .text = "LOW HP"});
+    cmp_w_id = studio_game_ui_add(&s->game_ui,
+                                  (StudioUiWidget){.kind = STUDIO_UI_LABEL,
+                                                   .w = 100.0f,
+                                                   .h = 20.0f,
+                                                   .visible = false,
+                                                   .name = "GoalLbl",
+                                                   .text = "BONUS"});
+    ok = lbl_id != 0U && bar_id != 0U && warn_w_id != 0U && cmp_w_id != 0U;
+  }
+  if (ok) {
+    const MtHudBinding b_txt = {.widget_id = lbl_id,
+                                .kind = MT_HUD_BIND_TEXT,
+                                .var_id = score_id,
+                                .format = "@menu.score {value}"};
+    const MtHudBinding b_bar = {
+        .widget_id = bar_id,
+        .kind = MT_HUD_BIND_BAR,
+        .var_id = hp_id,
+        .bar_range = {.min_value = 0.0f, .max_value = 100.0f}};
+    const MtHudBinding b_vis = {.widget_id = warn_w_id,
+                                .kind = MT_HUD_BIND_VISIBLE,
+                                .var_id = warn_id,
+                                .vis_mode = MT_HUD_VIS_BOOL};
+    const MtHudBinding b_cmp = {.widget_id = cmp_w_id,
+                                .kind = MT_HUD_BIND_VISIBLE,
+                                .var_id = score_id,
+                                .vis_mode = MT_HUD_VIS_COMPARE,
+                                .cmp_type = MT_VAR_INT64,
+                                .cmp_op = MT_RULE_CMP_GE,
+                                .cmp_int = 25};
+    ok = mt_hud_bank_set(&s->game_ui.bindings, &b_txt) == MT_SUCCESS &&
+         mt_hud_bank_set(&s->game_ui.bindings, &b_bar) == MT_SUCCESS &&
+         mt_hud_bank_set(&s->game_ui.bindings, &b_vis) == MT_SUCCESS &&
+         mt_hud_bank_set(&s->game_ui.bindings, &b_cmp) == MT_SUCCESS;
+  }
+  /* Rename "hp" -> "vitality" before Play: ID-based bar binding must hold. */
+  if (ok)
+    ok = mt_var_rename(&s->var_store, hp_id, "vitality") == MT_SUCCESS;
+
+  /* 3. Script 2.0 rule updates score + var in ONE single fixed step (0 lag). */
+  const char *proj_dir = "/tmp/mathot_d155_hud_proj";
+  char scripts_dir[256];
+  char script_file[300];
+  SDL_snprintf(scripts_dir, sizeof scripts_dir, "%s/scripts", proj_dir);
+  SDL_snprintf(script_file, sizeof script_file, "%s/hud_step.mt2", scripts_dir);
+  if (ok) {
+    (void)SDL_CreateDirectory(proj_dir);
+    (void)SDL_CreateDirectory(scripts_dir);
+    FILE *sf = fopen(script_file, "wb");
+    if (sf) {
+      fputs("fn bump() -> int {\n"
+            "  let s = rule_add_score(15);\n"
+            "  let h = rule_var_set(1, 55);\n"
+            "  return s + h;\n"
+            "}\n",
+            sf);
+      fclose(sf);
+    } else {
+      ok = false;
+    }
+  }
+  if (ok) {
+    s->has_project = true;
+    SDL_strlcpy(s->project_dir, proj_dir, sizeof s->project_dir);
+    s->studio_rule_count = 1;
+    s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_TIMER,
+                                      .effect = SR_ACT_CALL_SCRIPT,
+                                      .interval_ms = 16U};
+    SDL_strlcpy(s->studio_rules[0].payload, "scripts/hud_step.mt2#bump()",
+                sizeof s->studio_rules[0].payload);
+    ok = studio_runtime_start_play(s);
+    const int il = studio_game_ui_find(&s->game_ui, lbl_id);
+    const int ib = studio_game_ui_find(&s->game_ui, bar_id);
+    const int iw = studio_game_ui_find(&s->game_ui, warn_w_id);
+    const int ic = studio_game_ui_find(&s->game_ui, cmp_w_id);
+    ok = ok && il >= 0 && ib >= 0 && iw >= 0 && ic >= 0 &&
+         strcmp(s->game_ui.items[il].text, "Score 10") == 0 &&
+         fabsf(s->game_ui.items[ib].value - 80.0f) < 1e-4f &&
+         !s->game_ui.items[iw].visible && !s->game_ui.items[ic].visible;
+    /* Single fixed step: Script 2.0 adds +15 (10 -> 25), sets vitality=55,
+     * visible >= 25 flips in the EXACT SAME STEP. */
+    ok = ok && studio_project_step(s, STUDIO_TICK_NS, 0, 0) &&
+         s->rule_script_calls == 1U && s->app.preview_score == 25 &&
+         strcmp(s->game_ui.items[il].text, "Score 25") == 0 &&
+         fabsf(s->game_ui.items[ib].value - 55.0f) < 1e-4f &&
+         s->game_ui.items[ic].visible;
+
+    /* 4. C23 module on_step mutates vitality=20, low_hp_flag=true, score+=5
+     * -> reflected in the EXACT SAME studio_project_step (0 lag). */
+    s->studio_rule_count = 0;
+    const StudioHotModuleApi c23_api = {.abi_version = STUDIO_HOT_ABI_V2,
+                                        .on_step = d155_c23_on_step};
+    studio_sdk2d_bind_host(s);
+    ok = ok &&
+         studio_hot_module_bind_api(&s->hot_module, &c23_api, &s->sdk2d_host) &&
+         studio_project_step(s, STUDIO_TICK_NS, 0, 0) &&
+         s->app.preview_score == 30 &&
+         strcmp(s->game_ui.items[il].text, "Score 30") == 0 &&
+         fabsf(s->game_ui.items[ib].value - 20.0f) < 1e-4f &&
+         s->game_ui.items[iw].visible;
+    studio_hot_module_unload(&s->hot_module);
+    mt_editor_preview_stop(&s->app.preview);
+    s->app.playing = false;
+  }
+
+  /* 5. UI v1 bind:score loaded in memory without rewriting file on disk +
+   * broken variable ID emits safe diagnostic without crashing. */
+  if (ok) {
+    char v1_scene[280];
+    char v1_ui[300];
+    SDL_snprintf(v1_scene, sizeof v1_scene, "%s/legacy.mtscene", proj_dir);
+    SDL_snprintf(v1_ui, sizeof v1_ui, "%s.ui", v1_scene);
+    const char *v1_text =
+        "mathot-ui-v1\ncount=1\nlocale=en\ntext_scale=1.00\n"
+        "widget=1|0|1|0|12.00|12.00|140.00|24.00|0.00|100.00|141A26|E6EDF7|1|0|"
+        "LegacyScore|bind:score|@menu.score\n";
+    FILE *uf = fopen(v1_ui, "wb");
+    if (uf) {
+      fputs(v1_text, uf);
+      fclose(uf);
+    } else {
+      ok = false;
+    }
+    StudioGameUiBank legacy_ui;
+    studio_game_ui_init(&legacy_ui);
+    ok = ok && studio_game_ui_load(&legacy_ui, v1_scene) == 1 &&
+         legacy_ui.format_version == 1U && legacy_ui.bindings.count == 1U;
+    /* File on disk must remain byte-for-byte v1 untouched. */
+    if (ok) {
+      FILE *rf = fopen(v1_ui, "rb");
+      char verify_buf[512] = {0};
+      const size_t got =
+          rf ? fread(verify_buf, 1, sizeof(verify_buf) - 1, rf) : 0U;
+      if (rf)
+        fclose(rf);
+      ok = got == strlen(v1_text) && memcmp(verify_buf, v1_text, got) == 0;
+    }
+    if (ok) {
+      /* Add a broken ID binding and confirm safe eval + diagnostic. */
+      const MtHudBinding broken = {.widget_id = 1U,
+                                   .kind = MT_HUD_BIND_VISIBLE,
+                                   .var_id = 77777U,
+                                   .vis_mode = MT_HUD_VIS_BOOL};
+      ok = mt_hud_bank_set(&legacy_ui.bindings, &broken) == MT_SUCCESS &&
+           studio_game_ui_eval_bindings(&legacy_ui, &s->var_store) == 1U &&
+           strcmp(legacy_ui.items[0].text, "Score 30") == 0 &&
+           legacy_ui.bindings.diag_count == 1U &&
+           legacy_ui.bindings.diags[0].diag_kind == MT_HUD_DIAG_MISSING_VAR;
+    }
+    studio_game_ui_free(&legacy_ui);
+    (void)SDL_RemovePath(v1_ui);
+  }
+
+  (void)SDL_RemovePath(script_file);
+  (void)SDL_RemovePath(scripts_dir);
+  (void)SDL_RemovePath(proj_dir);
+  if (ok)
+    puts("STUDIO_HUD_BIND_D155_OK empty_hud=0 rename=1 script2_same_frame=1 "
+         "c23_same_frame=1 v1_mem_only=1 broken_diag=1");
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  SDL_free(s->tree_workspace);
+  SDL_free(s->multi_sel);
+  SDL_free(s->tree_collapsed);
+  SDL_free(s->locked_ids);
+  free(s);
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -1479,5 +1739,6 @@ bool studio_foundation_test_systems(void) {
          check_atlas_slicer_76() && check_particles_camera_d14() &&
          check_tilemap_studio_d21() && check_physics_ccd_controllers_d22() &&
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
-         check_audio_mixer_studio_d32() && check_empty_boot_and_hub_d151();
+         check_audio_mixer_studio_d32() && check_empty_boot_and_hub_d151() &&
+         check_hud_bindings_same_frame_d155();
 }

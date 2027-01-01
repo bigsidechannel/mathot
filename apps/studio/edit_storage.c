@@ -224,6 +224,8 @@ static void sys_snap_restore(Studio *s, const StudioSysSnap *snap,
 void studio_backup_play_state(Studio *s) {
   if (!s || !s->edit)
     return;
+  s->edit->play_backup_var_store = s->var_store;
+  s->edit->play_backup_score_var_id = s->score_var_id;
   s->edit->play_backup_valid = sys_snap_capture(s, &s->edit->play_backup_sys);
 }
 
@@ -231,6 +233,9 @@ void studio_restore_play_state(Studio *s) {
   if (!s || !s->edit || !s->edit->play_backup_valid)
     return;
   sys_snap_restore(s, &s->edit->play_backup_sys, true);
+  s->var_store = s->edit->play_backup_var_store;
+  s->score_var_id = s->edit->play_backup_score_var_id;
+  s->last_synced_score = 0;
   s->edit->play_backup_valid = false;
 }
 
@@ -347,6 +352,9 @@ bool studio_edit_init(Studio *s) {
   s->edit->play_backup_lighting = studio_lighting_defaults();
   studio_input_map_defaults(&s->input_map);
   studio_game_ui_init(&s->game_ui);
+  mt_var_store_init(&s->var_store);
+  s->score_var_id = 0U;
+  s->last_synced_score = 0;
   studio_audio_mixer_init(&s->audio_mixer);
   studio_camera2d_init(&s->camera2d);
   studio_particles_init(&s->particle_bank, 256);

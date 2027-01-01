@@ -74,6 +74,8 @@ void studio_game_ui_init(StudioGameUiBank *b) {
   memset(b, 0, sizeof *b);
   b->next_id = 1U;
   b->text_scale = 1.0f;
+  b->format_version = 1U;
+  mt_hud_bank_init(&b->bindings);
   seed_default_i18n(b);
 }
 
@@ -84,6 +86,8 @@ void studio_game_ui_clear(StudioGameUiBank *b) {
   b->next_id = 1U;
   b->focused_id = 0U;
   b->text_scale = 1.0f;
+  b->format_version = 1U;
+  mt_hud_bank_clear(&b->bindings);
   seed_default_i18n(b);
 }
 
@@ -108,6 +112,8 @@ bool studio_game_ui_copy(StudioGameUiBank *dst, const StudioGameUiBank *src) {
   dst->focused_id = src->focused_id;
   dst->text_scale = src->text_scale > 0.1f ? src->text_scale : 1.0f;
   dst->i18n = src->i18n;
+  dst->bindings = src->bindings;
+  dst->format_version = src->format_version >= 2U ? 2U : 1U;
   return true;
 }
 
@@ -146,10 +152,12 @@ uint32_t studio_game_ui_add(StudioGameUiBank *b, StudioUiWidget w) {
     w.w = 120.0f;
   if (!isfinite(w.h) || w.h < 1.0f)
     w.h = 32.0f;
-  if (!isfinite(w.max_value) || w.max_value <= 0.0f)
-    w.max_value = 100.0f;
+  if (!isfinite(w.min_value))
+    w.min_value = 0.0f;
+  if (!isfinite(w.max_value) || w.max_value <= w.min_value)
+    w.max_value = w.min_value + 100.0f;
   if (!isfinite(w.value))
-    w.value = 0.0f;
+    w.value = w.min_value;
   if (!w.name[0])
     SDL_snprintf(w.name, sizeof w.name, "Widget_%u", w.id);
   b->items[b->count++] = w;
@@ -160,6 +168,7 @@ bool studio_game_ui_remove(StudioGameUiBank *b, uint32_t id) {
   const int idx = studio_game_ui_find(b, id);
   if (idx < 0)
     return false;
+  (void)mt_hud_bank_remove_widget(&b->bindings, id);
   if (idx + 1 < b->count) {
     memmove(&b->items[idx], &b->items[idx + 1],
             (size_t)(b->count - idx - 1) * sizeof(StudioUiWidget));
@@ -418,6 +427,62 @@ const char *studio_ui_anchor_name(StudioUiAnchor anchor) {
   return kNames[anchor];
 }
 
+static const char *game_ui_resolve_hook(void *ud, const char *raw) {
+  return studio_game_ui_resolve_text((const StudioGameUiBank *)ud, raw);
+}
+
+static void game_ui_apply_eval(const MtHudEvalOut *eval, void *ud) {
+  StudioGameUiBank *b = (StudioGameUiBank *)ud;
+  if (!b || !eval || !eval->ok)
+    return;
+  const int idx = studio_game_ui_find(b, eval->widget_id);
+  if (idx < 0)
+    return;
+  StudioUiWidget *w = &b->items[idx];
+  if (eval->kind == MT_HUD_BIND_TEXT) {
+    SDL_strlcpy(w->text, eval->text, sizeof w->text);
+  } else if (eval->kind == MT_HUD_BIND_BAR) {
+    w->min_value = eval->bar_min;
+    w->max_value = eval->bar_max;
+    w->value = eval->bar_value;
+  } else if (eval->kind == MT_HUD_BIND_VISIBLE) {
+    w->visible = eval->visible;
+  }
+}
+
+size_t studio_game_ui_eval_bindings(StudioGameUiBank *b,
+                                    const MtVarStore *vars) {
+  if (!b)
+    return 0U;
+  /* Upgrade any legacy bind:<var> actions in memory without touching disk. */
+  for (int i = 0; i < b->count; ++i) {
+    const StudioUiWidget *w = &b->items[i];
+    if (SDL_strncmp(w->action, "bind:", 5) != 0)
+      continue;
+    const bool has_text =
+        mt_hud_bank_find(&b->bindings, w->id, MT_HUD_BIND_TEXT) != NULL;
+    const bool has_bar =
+        w->kind != STUDIO_UI_PROGRESS ||
+        mt_hud_bank_find(&b->bindings, w->id, MT_HUD_BIND_BAR) != NULL;
+    if (!has_text || !has_bar) {
+      const MtHudLegacySpec spec = {
+          .widget_id = w->id,
+          .widget_kind = w->kind == STUDIO_UI_PROGRESS ? MT_HUD_LEGACY_BAR
+                                                       : MT_HUD_LEGACY_LABEL,
+          .action = w->action,
+          .fallback_label = w->text,
+          .bar_range = {.min_value = w->min_value, .max_value = w->max_value}};
+      (void)mt_hud_bank_upgrade_legacy(&b->bindings, spec, vars);
+    }
+  }
+  if (vars)
+    (void)mt_hud_bank_resolve_ids(&b->bindings, vars);
+  const MtHudEvalHooks hooks = {.resolve_text = game_ui_resolve_hook,
+                                .user_data = b};
+  return mt_hud_bank_eval_all(&b->bindings, vars, &hooks, game_ui_apply_eval,
+                              b);
+}
+
 uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed) {
   if (!b)
     return seed;
@@ -442,6 +507,7 @@ uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed) {
     h = ui_fnv(h, &w->w, sizeof(w->w));
     h = ui_fnv(h, &w->h, sizeof(w->h));
     h = ui_fnv(h, &w->value, sizeof(w->value));
+    h = ui_fnv(h, &w->min_value, sizeof(w->min_value));
     h = ui_fnv(h, &w->max_value, sizeof(w->max_value));
     h = ui_fnv(h, &w->bg_hex, sizeof(w->bg_hex));
     h = ui_fnv(h, &w->fg_hex, sizeof(w->fg_hex));
@@ -451,6 +517,7 @@ uint64_t studio_game_ui_hash(const StudioGameUiBank *b, uint64_t seed) {
     h = ui_fnv(h, w->text, strlen(w->text));
     h = ui_fnv(h, w->action, strlen(w->action));
   }
+  h = mt_hud_bank_hash(&b->bindings, h);
   return h;
 }
 
@@ -460,8 +527,10 @@ bool studio_game_ui_write_fp(const StudioGameUiBank *b, FILE *fp) {
   const char *loc = b->i18n.active_locale[0] ? b->i18n.active_locale : "en";
   const float ts =
       SDL_clamp(b->text_scale > 0.1f ? b->text_scale : 1.0f, 0.75f, 2.0f);
-  bool ok = fprintf(fp, "mathot-ui-v1\ncount=%d\nlocale=%s\ntext_scale=%.2f\n",
-                    b->count, loc, (double)ts) >= 0;
+  const bool use_v2 = b->bindings.count > 0U || b->format_version >= 2U;
+  bool ok = fprintf(fp, "%s\ncount=%d\nlocale=%s\ntext_scale=%.2f\n",
+                    use_v2 ? "mathot-ui-v2" : "mathot-ui-v1", b->count, loc,
+                    (double)ts) >= 0;
   for (size_t e = 0; ok && e < b->i18n.count && e < MT_I18N_MAX_ENTRIES; ++e) {
     const MtI18nEntry *en = &b->i18n.entries[e];
     ok = fprintf(fp, "loc=%s|%s|%s\n", en->locale, en->key, en->value) >= 0;
@@ -476,6 +545,16 @@ bool studio_game_ui_write_fp(const StudioGameUiBank *b, FILE *fp) {
                  (double)w->value, (double)w->max_value, w->bg_hex & 0xFFFFFFU,
                  w->fg_hex & 0xFFFFFFU, w->visible ? 1 : 0,
                  w->focusable ? 1 : 0, w->name, w->action, w->text) >= 0;
+  }
+  for (size_t bi = 0U; ok && use_v2 && bi < b->bindings.count; ++bi) {
+    char bbuf[384];
+    if (mt_hud_format_binding(
+            &b->bindings.items[bi],
+            (MtHudTextOut){.buf = bbuf, .cap = sizeof(bbuf)}) != MT_SUCCESS) {
+      ok = false;
+      break;
+    }
+    ok = fprintf(fp, "%s\n", bbuf) >= 0;
   }
   return ok;
 }
@@ -566,13 +645,22 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
   if (!fp)
     return 0;
   char line[512];
-  if (!fgets(line, sizeof line, fp) || (!strchr(line, '\n') && !feof(fp)) ||
-      strncmp(line, "mathot-ui-v1", 12) != 0 || !ui_only_ws(line + 12)) {
+  if (!fgets(line, sizeof line, fp) || (!strchr(line, '\n') && !feof(fp))) {
+    fclose(fp);
+    return -1;
+  }
+  uint32_t file_ver = 0U;
+  if (strncmp(line, "mathot-ui-v1", 12) == 0 && ui_only_ws(line + 12)) {
+    file_ver = 1U;
+  } else if (strncmp(line, "mathot-ui-v2", 12) == 0 && ui_only_ws(line + 12)) {
+    file_ver = 2U;
+  } else {
     fclose(fp);
     return -1;
   }
   StudioGameUiBank parsed;
   studio_game_ui_init(&parsed);
+  parsed.format_version = file_ver;
   bool ok = true;
   bool has_count = false;
   int declared_count = 0;
@@ -671,6 +759,11 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
       w.focusable = foc != 0;
       if (studio_game_ui_add(&parsed, w) == 0U)
         ok = false;
+    } else if (file_ver >= 2U && strncmp(line, "bind=", 5) == 0) {
+      MtHudBinding bind = {0};
+      if (mt_hud_parse_binding(line, &bind) != MT_SUCCESS ||
+          mt_hud_bank_set(&parsed.bindings, &bind) != MT_SUCCESS)
+        ok = false;
     } else {
       ok = false;
     }
@@ -678,6 +771,38 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
   if (ferror(fp))
     ok = false;
   fclose(fp);
+  if (ok && file_ver >= 2U) {
+    for (size_t bi = 0U; bi < parsed.bindings.count; ++bi) {
+      if (studio_game_ui_find(&parsed, parsed.bindings.items[bi].widget_id) < 0)
+        ok = false;
+    }
+  }
+  if (ok) {
+    /* In-memory UI v1 bind:score / bind:<var> upgrade without writing disk. */
+    for (int i = 0; ok && i < parsed.count; ++i) {
+      const StudioUiWidget *w = &parsed.items[i];
+      if (SDL_strncmp(w->action, "bind:", 5) != 0)
+        continue;
+      const bool has_text =
+          mt_hud_bank_find(&parsed.bindings, w->id, MT_HUD_BIND_TEXT) != NULL;
+      const bool has_bar =
+          w->kind != STUDIO_UI_PROGRESS ||
+          mt_hud_bank_find(&parsed.bindings, w->id, MT_HUD_BIND_BAR) != NULL;
+      if (!has_text || !has_bar) {
+        const MtHudLegacySpec spec = {
+            .widget_id = w->id,
+            .widget_kind = w->kind == STUDIO_UI_PROGRESS ? MT_HUD_LEGACY_BAR
+                                                         : MT_HUD_LEGACY_LABEL,
+            .action = w->action,
+            .fallback_label = w->text,
+            .bar_range = {.min_value = w->min_value,
+                          .max_value = w->max_value}};
+        if (mt_hud_bank_upgrade_legacy(&parsed.bindings, spec, NULL) !=
+            MT_SUCCESS)
+          ok = false;
+      }
+    }
+  }
   if (!ok || (has_count && parsed.count != declared_count)) {
     studio_game_ui_free(&parsed);
     return -1;

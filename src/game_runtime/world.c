@@ -2,12 +2,6 @@
 #include <math.h>
 #include <string.h>
 
-static void game_hud(Studio *s, MtRect r, const char *text) {
-  enum { GAME_HUD_BG = 0x11151B, GAME_HUD_TEXT = 0xFFC56F };
-  studio_ui_rounded_box_alpha(s, r, 6.0f, GAME_HUD_BG, 1.0f);
-  studio_ui_label(s, r.x + 12, r.y + 14, 1, GAME_HUD_TEXT, text, 96);
-}
-
 static MtColor lerp_hex_alpha(uint32_t c0, uint32_t c1, float t, float alpha) {
   const float r0 = (float)((c0 >> 16) & 0xFFU) / 255.0f;
   const float g0 = (float)((c0 >> 8) & 0xFFU) / 255.0f;
@@ -290,9 +284,13 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
       draw_game_ui_frame(s, r, 6.0f, w->bg_hex, border_hex, 0.88f * alpha_mul);
     } else if (w->kind == STUDIO_UI_PROGRESS) {
       draw_game_ui_frame(s, r, 5.0f, w->bg_hex, border_hex, 0.92f * alpha_mul);
-      const float frac = w->max_value > 0.0001f
-                             ? SDL_clamp(w->value / w->max_value, 0.0f, 1.0f)
-                             : 0.0f;
+      const double span = (double)w->max_value - (double)w->min_value;
+      const float frac =
+          (isfinite(w->value) && isfinite(w->min_value) &&
+           isfinite(w->max_value) && span > 1e-6)
+              ? (float)SDL_clamp(
+                    ((double)w->value - (double)w->min_value) / span, 0.0, 1.0)
+              : 0.0f;
       if (frac > 0.0f) {
         const float fw = fmaxf(2.0f, (r.width - 4.0f) * frac);
         studio_ui_rounded_box_alpha(
@@ -614,6 +612,53 @@ static void render_parallax_pass(Studio *s, ParallaxPass pass) {
       }
     }
   }
+}
+
+static bool scene_needs_legacy_score_hud(const Studio *s) {
+  if (!s)
+    return false;
+  if (s->app.scene.count == 0U && s->app.preview.runtime.count == 0U)
+    return false;
+  if (s->app.preview_score != 0 || s->fx.hud_h != MT_ALIGN_START ||
+      s->fx.hud_v != MT_ALIGN_START)
+    return true;
+  for (size_t i = 0U; i < s->app.rule_count; ++i) {
+    if (s->app.rules[i].action == MT_BEHAVIOR_ADD_SCORE)
+      return true;
+  }
+  for (int i = 0; i < s->studio_rule_count; ++i) {
+    if (s->studio_rules[i].effect == SR_ACT_ADD_SCORE)
+      return true;
+  }
+  return false;
+}
+
+static void draw_legacy_bound_score_hud(Studio *s, MtRect v) {
+  enum { LEGACY_HUD_BG = 0x11151B, LEGACY_HUD_TEXT = 0xFFC56F };
+  if (!scene_needs_legacy_score_hud(s)) {
+    s->last_hud_rect = (MtRect){0};
+    return;
+  }
+  MtHudBinding score_bind = {0};
+  score_bind.widget_id = 1U;
+  score_bind.kind = MT_HUD_BIND_TEXT;
+  score_bind.var_id = s->score_var_id;
+  SDL_strlcpy(score_bind.var_name, "score", sizeof score_bind.var_name);
+  SDL_strlcpy(score_bind.format, "Score {value}", sizeof score_bind.format);
+  MtHudEvalOut eval = {0};
+  if (mt_hud_eval_binding(&score_bind, &s->var_store, NULL, &eval, NULL) !=
+          MT_SUCCESS ||
+      !eval.ok) {
+    s->last_hud_rect = (MtRect){0};
+    return;
+  }
+  MtRect hr = studio_ui_area(v.x + 12.0f, v.y + 12.0f, 112.0f, 28.0f);
+  (void)mt_ui_anchor_rect(v, (MtVec2){112.0f, 28.0f}, s->fx.hud_h, s->fx.hud_v,
+                          (MtVec2){12.0f, 12.0f}, &hr);
+  s->last_hud_rect = hr;
+  studio_ui_rounded_box_alpha(s, hr, 6.0f, LEGACY_HUD_BG, 1.0f);
+  studio_ui_label(s, hr.x + 12.0f, hr.y + 14.0f, 1, LEGACY_HUD_TEXT, eval.text,
+                  96.0f);
 }
 
 void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
@@ -1450,14 +1495,21 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   if (draw_grid_and_sel && !a->playing)
     studio_map_guides(s, v, (MtVec2){ox, oy}, z);
   if (a->playing) {
-    char hud[64];
-    SDL_snprintf(hud, sizeof(hud), "Score %lld", (long long)a->preview_score);
-    MtRect hr = studio_ui_area(v.x + 12, v.y + 12, 112, 28);
-    (void)mt_ui_anchor_rect(v, (MtVec2){112, 28}, s->fx.hud_h, s->fx.hud_v,
-                            (MtVec2){12, 12}, &hr);
-    s->last_hud_rect = hr;
-    game_hud(s, hr, hud);
-    draw_game_ui_widgets(s, v, false);
+    studio_sync_hud_bindings(s);
+    if (s->game_ui.count > 0) {
+      draw_game_ui_widgets(s, v, false);
+      s->last_hud_rect = (MtRect){0};
+      for (int wi = 0; wi < s->game_ui.count; ++wi) {
+        if (s->game_ui.items[wi].visible) {
+          const MtRect cw = s->game_ui.items[wi].computed;
+          s->last_hud_rect =
+              studio_ui_area(v.x + cw.x, v.y + cw.y, cw.width, cw.height);
+          break;
+        }
+      }
+    } else {
+      draw_legacy_bound_score_hud(s, v);
+    }
   } else if (s->hud_edit_preview ||
              (!s->hide_bottom && !s->show_log && s->filter == 5 &&
               s->fx_subtab == 3 && s->sys_page == 1)) {

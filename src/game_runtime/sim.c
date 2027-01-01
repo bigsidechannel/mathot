@@ -895,12 +895,54 @@ int64_t studio_var_get(const Studio *s, const char *name) {
   return 0;
 }
 
+static void sim_mirror_var_to_store(Studio *s, const char *name,
+                                    int64_t value) {
+  if (!s || !name || !mt_var_name_valid(name))
+    return;
+  if (s->var_store.next_id == 0U)
+    mt_var_store_init(&s->var_store);
+  const MtVarEntry *e = mt_var_find(
+      &s->var_store,
+      (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U}, name);
+  if (!e)
+    e = mt_var_find(
+        &s->var_store,
+        (MtVarScopeKey){.scope = MT_VAR_SCOPE_PROJECT, .owner_node_id = 0U},
+        name);
+  if (e) {
+    if (e->type == MT_VAR_INT64)
+      (void)mt_var_set(&s->var_store, e->id, mt_var_value_int64(value));
+    else if (e->type == MT_VAR_BOOL)
+      (void)mt_var_set(&s->var_store, e->id, mt_var_value_bool(value != 0));
+    else if (e->type == MT_VAR_FLOAT)
+      (void)mt_var_set(&s->var_store, e->id, mt_var_value_float((float)value));
+    if (e->id == s->score_var_id && e->type == MT_VAR_INT64) {
+      s->app.preview_score = value;
+      s->last_synced_score = value;
+    }
+    return;
+  }
+  uint64_t new_id = 0U;
+  if (mt_var_define(&s->var_store,
+                    &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                 .type = MT_VAR_INT64,
+                                 .name = name,
+                                 .initial_value = mt_var_value_int64(value)},
+                    &new_id) == MT_SUCCESS &&
+      SDL_strcmp(name, "score") == 0 && s->score_var_id == 0U) {
+    s->score_var_id = new_id;
+    s->app.preview_score = value;
+    s->last_synced_score = value;
+  }
+}
+
 bool studio_var_set(Studio *s, const char *name, int64_t value) {
   if (!s || !name || !name[0])
     return false;
   for (int i = 0; i < s->rule_vars.count; ++i) {
     if (SDL_strcmp(s->rule_vars.items[i].name, name) == 0) {
       s->rule_vars.items[i].value = value;
+      sim_mirror_var_to_store(s, name, value);
       return true;
     }
   }
@@ -909,6 +951,7 @@ bool studio_var_set(Studio *s, const char *name, int64_t value) {
   StudioVar *v = &s->rule_vars.items[s->rule_vars.count++];
   SDL_strlcpy(v->name, name, sizeof v->name);
   v->value = value;
+  sim_mirror_var_to_store(s, name, value);
   return true;
 }
 
@@ -1067,6 +1110,7 @@ static MtResult rule_host_add_score(void *ud, const int64_t *args, size_t argc,
   if (!c || !c->s || !args || argc != 1U || !out_ret)
     return MT_ERROR_INVALID_ARGUMENT;
   c->s->app.preview_score += args[0];
+  studio_vars_sync_score(c->s);
   *out_ret = c->s->app.preview_score;
   return MT_SUCCESS;
 }
@@ -1183,9 +1227,25 @@ static MtResult rule_host_var_get(void *ud, const int64_t *args, size_t argc,
   if (!c || !c->s || !args || argc != 1U || !out_ret)
     return MT_ERROR_INVALID_ARGUMENT;
   const int idx = (int)args[0];
-  *out_ret = (idx >= 0 && idx < c->s->rule_vars.count)
-                 ? c->s->rule_vars.items[idx].value
-                 : 0;
+  if (idx >= 0 && idx < c->s->rule_vars.count) {
+    *out_ret = c->s->rule_vars.items[idx].value;
+    return MT_SUCCESS;
+  }
+  if (idx >= 0 && (size_t)idx < c->s->var_store.count) {
+    const MtVarEntry *e = mt_var_at(&c->s->var_store, (size_t)idx);
+    if (e) {
+      if (e->type == MT_VAR_INT64)
+        *out_ret = e->current_value.as_int64;
+      else if (e->type == MT_VAR_BOOL)
+        *out_ret = e->current_value.as_bool ? 1 : 0;
+      else if (e->type == MT_VAR_FLOAT)
+        *out_ret = (int64_t)llroundf(e->current_value.as_float);
+      else
+        *out_ret = 0;
+      return MT_SUCCESS;
+    }
+  }
+  *out_ret = 0;
   return MT_SUCCESS;
 }
 
@@ -1199,15 +1259,39 @@ static MtResult rule_host_var_set(void *ud, const int64_t *args, size_t argc,
     *out_ret = 0;
     return MT_SUCCESS;
   }
-  if (idx >= c->s->rule_vars.count) {
-    for (int k = c->s->rule_vars.count; k <= idx; ++k) {
-      SDL_snprintf(c->s->rule_vars.items[k].name,
-                   sizeof c->s->rule_vars.items[k].name, "v%d", k);
-      c->s->rule_vars.items[k].value = 0;
-    }
-    c->s->rule_vars.count = idx + 1;
+  if (idx < c->s->rule_vars.count) {
+    c->s->rule_vars.items[idx].value = args[1];
+    sim_mirror_var_to_store(c->s, c->s->rule_vars.items[idx].name, args[1]);
+    *out_ret = args[1];
+    return MT_SUCCESS;
   }
+  if ((size_t)idx < c->s->var_store.count) {
+    const MtVarEntry *e = mt_var_at(&c->s->var_store, (size_t)idx);
+    if (e) {
+      if (e->type == MT_VAR_INT64)
+        (void)mt_var_set(&c->s->var_store, e->id, mt_var_value_int64(args[1]));
+      else if (e->type == MT_VAR_BOOL)
+        (void)mt_var_set(&c->s->var_store, e->id,
+                         mt_var_value_bool(args[1] != 0));
+      else if (e->type == MT_VAR_FLOAT)
+        (void)mt_var_set(&c->s->var_store, e->id,
+                         mt_var_value_float((float)args[1]));
+      if (e->id == c->s->score_var_id && e->type == MT_VAR_INT64) {
+        c->s->app.preview_score = args[1];
+        c->s->last_synced_score = args[1];
+      }
+      *out_ret = args[1];
+      return MT_SUCCESS;
+    }
+  }
+  for (int k = c->s->rule_vars.count; k <= idx; ++k) {
+    SDL_snprintf(c->s->rule_vars.items[k].name,
+                 sizeof c->s->rule_vars.items[k].name, "v%d", k);
+    c->s->rule_vars.items[k].value = 0;
+  }
+  c->s->rule_vars.count = idx + 1;
   c->s->rule_vars.items[idx].value = args[1];
+  sim_mirror_var_to_store(c->s, c->s->rule_vars.items[idx].name, args[1]);
   *out_ret = args[1];
   return MT_SUCCESS;
 }

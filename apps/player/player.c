@@ -253,6 +253,9 @@ static void player_init(Studio *s, uint32_t width, uint32_t height) {
   s->selected_light = -1;
   studio_input_map_defaults(&s->input_map);
   studio_game_ui_init(&s->game_ui);
+  mt_var_store_init(&s->var_store);
+  s->score_var_id = 0U;
+  s->last_synced_score = 0;
   studio_audio_mixer_init(&s->audio_mixer);
   studio_camera2d_init(&s->camera2d);
   studio_particles_init(&s->particle_bank, 256);
