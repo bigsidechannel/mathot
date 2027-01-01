@@ -45,15 +45,15 @@ def main():
     queue = (REPO / "docs" / "DALGA_KUYRUGU.md").read_text(encoding="utf8")
     packs = atlas.packages(queue)
     ET.parse(base / "studio.svg")
-    phase_ids = {f"D{wave}.{i}" for wave, size in ((15, 8), (16, 7), (17, 10), (18, 10))
+    phase_ids = {f"D{wave}.{i}" for wave, size in ((15, 8), (16, 7), (19, 7), (17, 11), (18, 16))
                  for i in range(1, size + 1)}
-    assert phase_ids == {key for key in packs if key.startswith(("D15.", "D16.", "D17.", "D18."))}
+    assert phase_ids == {key for key in packs if key.startswith(("D15.", "D16.", "D17.", "D18.", "D19."))}
     assert all("GH-" in packs[key]["name"] for key in phase_ids)
     fixture = atlas.packages("- [x] D7.1 GH-07.01\n- [ ] D15.1 GH-07.01\n"
-                             "- [~] D16.1 Chart\n- [?] D17.1 Hub\n- [!] D18.1 Release")
-    assert "0/4 packages verified" in atlas.studio_progress(fixture)
+                             "- [~] D16.1 Chart\n- [ ] D19.1 SDK\n- [?] D17.1 Hub\n- [!] D18.1 Release")
+    assert "0/5 packages verified" in atlas.studio_progress(fixture)
     fixture["D15.1"]["state"] = "done"
-    assert "1/4 packages verified" in atlas.studio_progress(fixture)
+    assert "1/5 packages verified" in atlas.studio_progress(fixture)
     del fixture["D18.1"]
     expect_error(atlas.studio_progress, fixture)
     spec = (REPO / "docs/GELECEK_HEDEFLERI.md").read_text(encoding="utf8")

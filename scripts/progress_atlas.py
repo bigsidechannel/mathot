@@ -253,6 +253,7 @@ def studio_progress(packs):
     phases = [
         ("D15", "Engine neutrality"),
         ("D16", "Rendering and assets"),
+        ("D19", "Public SDK and fonts"),
         ("D17", "Studio workspace"),
         ("D18", "Distribution and docs"),
     ]
@@ -265,9 +266,9 @@ def studio_progress(packs):
     total = sum(n for _, _, n in rows)
     done = sum(d for _, d, _ in rows)
     svg = [
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 260" width="1080" height="260" role="img">',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 305" width="1080" height="305" role="img">',
         f'<title>Mathot 2.1 · {done}/{total} packages verified</title>',
-        '<rect width="1080" height="260" rx="14" fill="#0d1117"/>',
+        '<rect width="1080" height="305" rx="14" fill="#0d1117"/>',
         '<g font-family="DejaVu Sans,sans-serif" font-size="20" fill="#eef5ff">',
         '<text x="32" y="46" font-size="25" font-weight="bold">Mathot 2.1   /   Implementation plan</text>',
         f'<text x="1048" y="46" text-anchor="end" fill="#42d392">{done}/{total} verified</text>',

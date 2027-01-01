@@ -6,7 +6,7 @@ Mevcut mimari temel için [Mimari](MIMARI.md), kısa sürüm özeti için [Ana Y
 
 ---
 
-[2.1 mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D18 paketleri](DALGA_KUYRUGU.md) önceliklidir.
+[2.1 mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D19 paketleri](DALGA_KUYRUGU.md) önceliklidir.
 İlk Hub, tür şablonları ve belge örnekleri (`GH-07.01`, `GH-18.01`, `GH-18.08`) önceki kanıtlarını korur.
 Bağımsız açılış, panel düzeni, oyun mantığı, örnekleme, motor dağıtımı ve ürün dili için ayrı kabul tanımları açıldı.
 [Faz grafiği](atlas/studio.svg) yalnız bu programa ait paketleri sayar.
@@ -151,6 +151,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 - **`GH-06.08` · Kodsuz Rules (`mathot-rules-v2`) ↔ Betik Köprüsü:** Mevcut görsel Olay-Eylem kurallarından özel betik fonksiyonlarını parametrelerle çağırabilme ve karmaşıklaşan bir görsel kural listesini tek tıkla okunabilir Mathot Script koduna dönüştürebilme.
 - **`GH-06.09` · Güvenli Kum Havuzu (Deterministic Sandbox) Kotaları:** Betik başına maksimum CPU talimat bütçesi, maksimum yığın/çağrı derinliği ve dosya/ağ erişim yasağı ile hem sonsuz döngülerin editörü dondurmasını önleme hem de güvenli oyuncu modlamasını mümkün kılma.
 - **`GH-06.10` · Oyundan bağımsız değişken, olay ve kural modeli:** Başlangıçta puan ve oyun davranışı yoktur. Kurallar, Script, C23, HUD, kayıt ve tekrar aynı tür denetimli veriyi kullanır. Eski projeler açılırken değişmez.
+- **`GH-06.11` · Public C23 SDK pencere, girdi ve eylem ergonomisi:** `window.h` fare, metin ve gamepad olaylarını `MtEvent` içinde verir. `MtWindowConfig` tam ekran, dikey eşzamanlama, HiDPI, en küçük boyut ve simgeyi destekler. `input.h` okunabilir `MtKey` sıralamasıyla eylem bağlar. Eski tüketiciler değişmeden derlenir.
 
 ---
 
@@ -233,6 +234,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 - **`GH-11.07` · Evrensel Oyun Erişilebilirliği (a11y 2.0):** Kesintisiz 2D yönlü kumanda/klavye odak gezintisi, işletim sistemi ekran okuyucu (TTS) metin köprüsü, yüksek kontrast kipi, Daltonizm renk körlüğü düzeltme profilleri, ekran sarsıntısı/flaş sınırlayıcı, tek elle kontrol yeniden atama ve oyun hızı yardımcısı (%50–%100).
 - **`GH-11.08` · Üretim Sınıfı Yerelleştirme (`i18n` 2.0):** CLDR dil bazlı çoğul kuralları (Türkçe, İngilizce, Rusça, Arapça, Lehçe vb.), adlandırılmış değişken yer tutucuları (`"{count} altın kazandın"`), yazı tipi geri dönüş zinciri, eksik/taşan çeviri tarayıcısı ve PO/XLIFF/CSV dışa-içe aktarma.
 - **`GH-11.09` · Studio Görsel UI Tasarımcısı ve Çözünürlük Simülatörü:** HUD ve menü ekranlarını Studio içinde sürükle-bırak çapa (anchor) tutamaçlarıyla tasarlayıp tek tıkla `1080p`, `4K`, `Steam Deck 1280x800`, `Telefon Yatay/Dikey` ve `%150 Büyük Yazı` önizlemesinde doğrulama.
+- **`GH-11.10` · Özel font yükleme ve çizim API'si:** Oyun TTF veya bitmap fontu dosyadan ya da bellekten yükler, ölçer ve çizer. Gömülü font yedek kalır. Eksik glif, bozuk dosya ve bellek yetersizliği durumu değiştirmez.
 
 ---
 

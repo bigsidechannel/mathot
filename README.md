@@ -8,7 +8,7 @@
 
 ## Studio and engine quality · 2.1 plan
 
-[![Verified packages in the four development phases](docs/atlas/studio.svg)](docs/ROADMAP.md#current-focus)
+[![Verified packages in the five development phases](docs/atlas/studio.svg)](docs/ROADMAP.md#current-focus)
 
 [Linux development launcher](docs/GETTING_STARTED.md#linux-development-launcher) · [Roadmap](docs/ROADMAP.md) · [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab)
 
@@ -67,8 +67,12 @@ python3 tools/mathot_cli.py check quality
 python3 tools/mathot_cli.py studio --list
 ```
 
+Studio and Player need SDL 3.4.0 or newer (CI and release builds use 3.4.22) and the Vulkan 1.3 SDK with `glslc`. On macOS there is no native Vulkan driver: install the LunarG Vulkan SDK, which provides MoltenVK and `glslc`. macOS CI currently builds and tests only the core library and SDK (`MATHOT_GRAPHICS=OFF`); the graphical Studio on macOS is not yet verified.
+
 For SDL3 + Vulkan studio builds, WebAssembly (Itch.io) export, and Google Colab verification, see [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md).
 
 ## License
 
-See [`third_party/README.md`](third_party/README.md) and `LICENSES/` in release packages for third-party notices.
+The Mathot engine, Studio and Player are released under the [MIT License](LICENSE). Copyright (c) 2026 Melih Baha Uygun.
+
+Third-party components keep their own licenses. Their notices are listed in [`third_party/README.md`](third_party/README.md) and in `LICENSES/` inside release packages. The MIT license above does not replace them.

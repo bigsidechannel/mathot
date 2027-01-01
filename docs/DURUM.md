@@ -73,8 +73,10 @@ D14.1 ile [C23 SDK](C23_SDK_VSCODE_TR.md) ABI v2 alanları Studio’da düzenlen
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
 ayrı izleniyor. D14.1 tamamlandı. **Sırada D15.1 var.** Boş motor başlangıcını örnek sahneden ayır.
-Önce [altı kararı](kararlar/006-profesyonel-studio.md) ve [D15–D18 kuyruğunu](DALGA_KUYRUGU.md) oku.
-D15 oyun mantığı, D16 çizim, D17 Studio, D18 dağıtım ve İngilizce ürün dili işlerini kapsar.
+Önce [mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D19 kuyruğunu](DALGA_KUYRUGU.md) oku.
+D15 oyun mantığı, D16 çizim, D19 (Faz 2.5) public C23 SDK ve font, D17 Studio, D18 dağıtım ve İngilizce ürün dili işlerini kapsar.
+Dış denetim bulguları bu kuyruğa işlendi, [bölüm 8](kararlar/006-profesyonel-studio.md#8--dış-kullanıcı-denetimi-bulguları) hangi bulgunun hangi pakette olduğunu gösterir.
+MIT `LICENSE` ve SDL3 en düşük sürüm (3.4.0) hijyen yamasıyla teslim edildi.
 [Faz ilerlemesi](atlas/studio.svg) yalnız doğrulanan paketlerle artar.
 Yerel Linux deneme kurulumu kullanılıyorsa teslimde [Studio ve Player'ı yenile](GETTING_STARTED.md#linux-development-launcher).
 Bu plan ve başlatıcı genel API'yi değiştirmediği için VERSION 2.0.0 kalır.

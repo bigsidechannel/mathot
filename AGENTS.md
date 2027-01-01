@@ -38,7 +38,7 @@ sürümünü, lisansını, hedef konumunu ve doğrulama yolunu kullanıcıya bil
 Değişiklikten önce git fetch origin ile karşılaştır. Çalışmayı koru.
 Tasarım kararlarını ve devri güncelle. Her adımı doğrula.
 
-- 2.1 geliştirmesinde [mimari kararlar](docs/kararlar/006-profesyonel-studio.md) ve [D15–D18 sırası](docs/DALGA_KUYRUGU.md) esas alınır. Yeni kullanıcı ve topluluk metinlerini, sürüm notlarını ve UI metinlerini İngilizce yaz. Türkçeyi iç takipte kullan.
+- 2.1 geliştirmesinde [mimari kararlar](docs/kararlar/006-profesyonel-studio.md) ve [D15–D19 sırası](docs/DALGA_KUYRUGU.md) esas alınır. Yeni kullanıcı ve topluluk metinlerini, sürüm notlarını ve UI metinlerini İngilizce yaz. Türkçeyi iç takipte kullan.
 - Linux deneme kurulumu etkinse her özellik tesliminde temiz commit'ten sonra `scripts/studio-dev.sh --update` çalıştır. `--status` ile Studio sürümünü yerel commit ile karşılaştır. Ayrıntılar [başlatıcı rehberinde](docs/GETTING_STARTED.md#linux-development-launcher).
 - Her hedef ekleme, kapsam veya durum değişikliğinde [atlas kurallarını](docs/atlas/README.md) uygula. README çubuklarını, hedef listesini ve paneli aynı commit içinde yeniden üret ve doğrula.
 - Mathot'ta yapılan her değişikliği hemen GitHub ile eşitle. Kod, belge ve

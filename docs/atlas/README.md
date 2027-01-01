@@ -6,7 +6,7 @@
 
 ![Faz bazında doğrulanmış paketler](studio.svg)
 
-`studio.svg`, [D15–D18](../DALGA_KUYRUGU.md) içindeki her iş paketini
+`studio.svg`, [D15–D19](../DALGA_KUYRUGU.md) içindeki her iş paketini
 yalnız kendi fazında bir kez sayar. Yalnız `[x]` teslimdir. Eski Hub, tür
 şablonu ve belge örneklerinin teslim edilmiş olması yeni paketi kapatmaz.
 [Karar kaydı](../kararlar/006-profesyonel-studio.md) tasarımı, kuyruk güncel

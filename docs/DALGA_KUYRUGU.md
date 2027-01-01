@@ -2,7 +2,7 @@
 
 Bu belge [vizyon](ROADMAP.md), [2D motor yol haritası](ROADMAP.md),
 [ana plan](ROADMAP.md) ve [güncel devir](DURUM.md) temel alınarak
-otonom geliştirme paketlerini (`Dalga 1–18`) ve insan/dış donanım
+otonom geliştirme paketlerini (`Dalga 1–19`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
 Her yeni hedef ve paket durumunda [README göstergelerini](atlas/README.md) aynı teslimde yenile. [Paket kapsamı](atlas/HEDEFLER.md) benzersiz GH kimlikleri üzerinden hesaplanır.
@@ -183,9 +183,9 @@ Her yeni hedef ve paket durumunda [README göstergelerini](atlas/README.md) ayn�
 
 ## Mathot 2.1 · Studio ve motor geliştirme programı
 
-[Altı mimari karar ve kabul ölçütleri](kararlar/006-profesyonel-studio.md) · [Fazların durumu](atlas/studio.svg)
+[Mimari kararlar ve kabul ölçütleri](kararlar/006-profesyonel-studio.md) · [Fazların durumu](atlas/studio.svg)
 
-Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı dalgayı, ikinci sayı faz içindeki işi gösterir. D15 ile D16 ayrı yürütülebilir. D17 ikisinin arabirimlerini, D18 son Studio ürününü kullanır. Önce D15.1 üzerinde çalış. Kabul kanıtını ilgili satıra ekleyip işareti güncelle. Bir hedefin önceki teslimleri yeni satırları kapatmaz.
+Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı dalgayı, ikinci sayı faz içindeki işi gösterir. D15 ile D16 ayrı yürütülebilir. Faz 2.5 (D19) ikisinden bağımsızdır. D17 ilk üçünün arabirimlerini, D18 son Studio ürününü kullanır. Dış kullanıcı denetiminin bulguları D17.11, D18.11–D18.16 ve D19 olarak işlendi. Mevcut paketler silinmedi. Önce D15.1 üzerinde çalış. Kabul kanıtını ilgili satıra ekleyip işareti güncelle. Bir hedefin önceki teslimleri yeni satırları kapatmaz.
 
 ## Dalga 15 · Faz 1 · Oyun mantığından bağımsız motor · P0
 
@@ -208,6 +208,18 @@ Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı d
 - [ ] D16.6 `GH-01.10` `GH-01.09` · Kesirli zoom ve kamera kaydırmasında piksel hizasını profile göre uygula. Oyun ve düzenleme ölçeklerini ayırt et.
 - [ ] D16.7 `GH-01.10` `GH-16.03` · Referans görüntüleri, VRAM ve kare süresi farklarını kaydet. Yazılım ve fiziksel GPU sonuçlarını ayır.
 
+## Dalga 19 · Faz 2.5 · Public C23 SDK ergonomisi ve font desteği · P1
+
+D19 numarası, D15–D18 sıralaması bozulmasın diye sonradan verildi. Faz olarak D16 ile D17 arasındadır ve D15/D16'dan bağımsız yürütülür. [Karar 006 · bölüm 7](kararlar/006-profesyonel-studio.md#7--faz-25--public-c23-sdk-ergonomisi-ve-font-desteği--gh-0611-gh-1110) tasarımı ve kabulü tutar. Her paket `examples/consumer` ve ABI uyumluluk testini kırmadan teslim edilir.
+
+- [ ] D19.1 `GH-06.11` · `window.h` içindeki `MtEvent` yapısına fare hareketi, düğme, tekerlek, metin girişi ve gamepad bağlanma/çıkma/düğme/eksen olaylarını ekle. Var olan olay değerleri ve sırası değişmesin. Kuyruk taşması ve bilinmeyen SDL olayı güvenle geçsin.
+- [ ] D19.2 `GH-06.11` · `MtWindowConfig` yapısını tam ekran, dikey eşzamanlama, HiDPI, en küçük boyut ve pencere simgesiyle genişlet. Sıfırdan başlatılan eski yapı aynı davranışı versin. Geçersiz boyut, bozuk simge ve desteklenmeyen kip açık hata dönsün.
+- [ ] D19.3 `GH-06.11` · `input.h` içinde ham `uint32_t` tarama kodları yerine okunabilir `MtKey` sıralaması ekle. Tüm tuşlar SDL tarama koduyla gidiş-dönüş eşleşsin, bilinmeyen değer `MT_KEY_UNKNOWN` olsun. Ham kod yolu uyumluluk için kalsın ve belgede eski diye işaretlensin.
+- [ ] D19.4 `GH-06.11` · Eylem bağlamayı ergonomik yap: bir eyleme tuş, fare düğmesi, gamepad düğmesi ve eksen bağlanabilsin. Çakışma, boş bağ ve yeniden bağlama hataları sınansın. `examples/actions.c` yeni yolu göstersin.
+- [ ] D19.5 `GH-11.10` · Özel font yükleme ve çizim API'sini tasarla (`ui.h`, `renderer.h`). TTF ve bitmap font seçeneklerini, bağımlılığın lisansını, glif önbelleğini, UTF-8 ve gömülü font yedeğini karşılaştır. Kararı [bölüm 7](kararlar/006-profesyonel-studio.md#7--faz-25--public-c23-sdk-ergonomisi-ve-font-desteği--gh-0611-gh-1110) ve `third_party/README.md` içinde kaydet. Kod yazmadan önce API taslağı kullanıcıya gösterilir.
+- [ ] D19.6 `GH-11.10` · Seçilen font API'sini uygula. Dosyadan ve bellekten yükleme, ölçüm, çizim ve serbest bırakma çalışsın. Eksik dosya, bozuk TTF, eksik glif, aşırı boyut ve bellek yetersizliğinde durum değişmesin. Gömülü font yedek olarak kalsın. Grafiksiz derleme API'yi temiz hatayla reddetsin.
+- [ ] D19.7 `GH-06.11` `GH-11.10` · `examples/consumer` ve ABI uyumluluk testlerini yeni pencere, girdi ve font API'leriyle genişlet. Genel başlıkları, `docs/API.md` ve `docs/sdk-manifest.json` dosyalarını güncelle. Eski tüketici derlemesi değişmeden derlensin.
+
 ## Dalga 17 · Faz 3 · Profesyonel Studio · P1
 
 - [ ] D17.1 `GH-07.10` `GH-07.01` · Project Hub bağımsız açılış durumu olsun. Esc, bulunamayan proje ve doğrudan proje açılışını sına.
@@ -220,6 +232,7 @@ Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı d
 - [ ] D17.8 `GH-07.11` `GH-11.09` · Değişken ve HUD bağlama panellerini ekle. Tür seçimi, önizleme ve kopuk bağ tanısını doğrula.
 - [ ] D17.9 `GH-07.11` · DPI matrisi, odak sırası, klavye ve dar görünümü sına. İşlemler yalnız renge veya fareye bağlı kalmasın.
 - [ ] D17.10 `GH-07.11` · Gerçek Hub, boş sahne ve bağlama akışından güncel ürün görselleri üret. Sürüm, ölçek ve örnek proje kaynağını kaydet.
+- [ ] D17.11 `GH-07.11` · Inspector ve araç çubuğundaki belirsiz etiketleri netleştir. `Prefab`, `+ Prefab` ve `Sync` ayrı işlev adı, ipucu ve devre dışı durumu taşısın. `Z 1/1` ne sayıldığını açık yazsın. Araç çubuğunda tek yakınlaştırma göstergesi olsun, `1x` ile `100%` aynı anda görünmesin. Etiketler 960×660 ve %200 ölçekte kırpılmasın. Gerçek ekran görüntüsüyle doğrula.
 
 ## Dalga 18 · Faz 4 · Dağıtım ve ürün dili · P0
 
@@ -233,6 +246,12 @@ Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı d
 - [ ] D18.8 `GH-19.08` `GH-18.08` `GH-19.07` · Pages içinde İngilizce rehber, Playground ve Doxygen'ı birleştir. Eski bağlantıları yönlendir ve belge örneklerini çalıştır.
 - [ ] D18.9 `GH-19.08` · README ilk ekranına indirme, ürün görüntüsü ve belge bağlantısı koy. İngilizce atlas, örnek oyunlar ve güncel başlangıç komutlarını doğrula.
 - [ ] D18.10 `GH-13.10` `GH-19.08` · Üç temiz sistemde aynı adayın açılış, proje oluşturma, saklama, dışa aktarma ve yeniden çalıştırma kanıtlarını topla. Yayın ayrı kullanıcı onayı gerektirir.
+- [ ] D18.11 `GH-19.08` · README'den iç ilerleme grafiklerini ve geliştirme paketi sayaçlarını (`docs/atlas/*.svg`) `docs/` altına taşı. Public `README.md` gerçek Studio ve sahne görüntüleriyle açılsın. `scripts/progress_atlas.py` README bağlantı zorunluluğunu ve atlas kurallarını aynı teslimde güncelle.
+- [ ] D18.12 `GH-19.08` · Test fikstürü görünümlerini dış vitrinden temizle: `ZOrderAlign161`, düz renk kareler ve eksik doku yer tutucuları README, belge görselleri ve Hub önizlemelerinde yer almasın. Görseller gerçek örnek projeden üretilsin, kaynağı kaydedilsin.
+- [ ] D18.13 `GH-13.10` `GH-19.08` · `CMakePresets.json` içine tek komutla ekrana görüntü çıkaran `studio` ön ayarı ekle (`desktop` takma adı isteğe bağlı). README Quick Start yalnız başsız `ctest` değil, Studio'yu açan bu akışı göstersin. Ön ayar eksik SDL3 veya `glslc` durumunda anlaşılır hata versin.
+- [ ] D18.14 `GH-19.08` `GH-18.08` · README örnek listesini `examples/` dizinindeki tüm örneklerle eşitle. `world2d` ve `runtime2d` üst seviye akışını gösteren temiz bir örnek ekle. Bir test liste ile dizinin ayrışmasını reddetsin.
+- [ ] D18.15 `GH-19.08` · `apps/studio/README.md` dosyasını gerçek son kullanıcı rehberine çevir. `build-night-normal` gibi kişisel derleme yollarını ve iç `.c` dosya envanterini kaldır. Belge örnek testi kalan komutları çalıştırsın.
+- [ ] D18.16 `GH-19.08` · `include/mathot/*.h` içindeki tüm public API yorumlarını İngilizceye çevir. Bir denetim Türkçe yorumu reddetsin. C23 SDK'yı ana betik yolu olarak belgele. Eski `script_vm.h` bayt kodu VM'in kapsamını ve sınırlarını açıkça yaz.
 
 ## BLOCKED_HUMAN
 

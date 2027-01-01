@@ -50,6 +50,9 @@ sekmelerdir. Tek Add Rule işlemi olay, koşul ve eylem formu açar.
 
 **Kabul.** 960×660, 1360×824, 1920×1080 ve 2560×1440 boyutlarında
 %100/125/150/200 ölçeklerde kırpılma, örtüşme ve yanlış tıklama yoktur.
+Inspector'da `Prefab`, `+ Prefab` ve `Sync` ayrı işlev adı ve ipucu taşır. `Z 1/1`
+ne sayıldığını söyler. Araç çubuğunda tek yakınlaştırma göstergesi bulunur, `1x` ile
+`100%` birlikte görünmez (D17.11).
 Klavye odağı görünür. Boş proje → varlık → kural → HUD → Play → yeniden açma
 akışı fare ve klavyeyle sınanır. Gerçek ekran görüntüleri kaydedilir.
 
@@ -134,9 +137,76 @@ sitesinde rehberleri, Playground'u ve API'yi birleştirir.
 **README sırası.** Ürün tanımı ve indirme → güncel Studio ekranı → belgeler
 ve ilk oyun → yetenekler → Yörünge Lab örnekleri → platformlar ve derleme →
 SDK/API → İngilizce yol haritası ve otomatik göstergeler → katkı ve lisans.
-Lisans kararı proje sahibine aittir.
+Lisans MIT'tir ve kökteki `LICENSE` dosyasındadır. README lisans bölümü bunu, `third_party/README.md` yalnız üçüncü taraf bildirimlerini gösterir.
 
 **Kabul.** İlk ekrandan indirme ve rehber erişilebilir. Dahili takip
 kullanıcı navigasyonuna karışmaz. Eski bağlantılar yönlendirilir.
+Public README iç ilerleme çubuklarını içermez, bunlar `docs/` altındadır. İlk
+ekran gerçek Studio ve sahne görüntüleriyle açılır. Test fikstürü görselleri
+yoktur. README Quick Start tek komutla Studio'yu açan `studio` ön ayarını
+gösterir. Örnek listesi `examples/` ile eşleşir ve `world2d`/`runtime2d` akışını
+gösteren bir örnek içerir. `apps/studio/README.md` kişisel derleme yolu ve iç
+`.c` envanteri taşımaz. `include/mathot/*.h` yorumları tümüyle İngilizcedir.
+C23 SDK ana betik yoludur. `script_vm.h` bayt kodu VM'in kapsamı ve sınırları
+yazılıdır (D18.11–D18.16).
 `tests/test_docs_site.py`, `tests/test_docs_examples.py` ve atlas denetimleri
 dil, bağlantı, kod örneği ve ilerleme tutarlılığını doğrular.
+
+## 7 · Faz 2.5 · Public C23 SDK ergonomisi ve font desteği · GH-06.11, GH-11.10
+
+**Kaynak.** Dış kullanıcı denetimi (1 Ocak 2027). Paketler D19.1–D19.7'dir.
+
+**Mevcut durum.** `include/mathot/window.h` yalnız kapatma, yeniden boyutlandırma,
+küçültme, geri yükleme ve tuş basma/bırakma olaylarını `MtEvent` içinde verir.
+Fare, metin girişi ve gamepad olayları pencere katmanından geçmez. `MtWindowConfig`
+tam ekran, dikey eşzamanlama, HiDPI, en küçük boyut ve simge seçeneği içermez.
+`include/mathot/input.h` tuşları ham `uint32_t` tarama kodlarıyla bağlar.
+Gamepad bağlama işlevleri var, ancak pencere olaylarından beslenmez. `ui.h` ve
+`renderer.h` içinde özel font yükleme veya çizme API'si yoktur. Yazı sabit gömülü
+fonta bağlıdır.
+
+**Karar.**
+
+- `MtEvent` fare hareketi, düğme, tekerlek, metin girişi ve gamepad olaylarını
+  taşır. Var olan olay türlerinin sayısal değerleri ve sırası değişmez. Yeni türler
+  sona eklenir. Yapı büyürse ABI uyumluluk testi ve `docs/sdk-manifest.json` aynı
+  teslimde güncellenir.
+- `MtWindowConfig` yeni seçenekleri alır. Sıfırdan başlatılan eski yapı eski
+  davranışı verir. Desteklenmeyen seçenek sessizce yok sayılmaz, açık hata döner.
+- `MtKey` SDL tarama koduyla gidiş-dönüş eşleşen okunabilir bir sıralamadır.
+  Ham `uint32_t` yolu uyumluluk için kalır ve eski olarak belgelenir. Eylem bağlama
+  tuş, fare düğmesi, gamepad düğmesi ve eksenini tek eylem adına bağlar.
+- Özel font için önce API taslağı ve bağımlılık kararı yazılır (D19.5). Aday
+  yollar TTF rasterleştirme ve hazır bitmap font atlasıdır. Bağımlılık seçilirse
+  lisansı, sürümü ve doğrulama yolu `third_party/README.md` içine yazılır. Gömülü
+  font yedek olarak kalır. Grafiksiz derleme font API'sini açık hatayla reddeder.
+  Taslak onaylanmadan D19.6 başlamaz.
+
+**Kabul.** Her yeni olay türü ve seçenek için başarı yolu ile geçersiz girdi,
+kuyruk taşması, bilinmeyen SDL olayı ve bellek yetersizliği yolu sınanır.
+`examples/consumer` ve ABI uyumluluk testi eski tüketiciyi değişmeden derler.
+Font için eksik dosya, bozuk TTF, eksik glif, aşırı boyut ve bellek yetersizliği
+durumu değiştirmez. Genel başlıkların yorumları İngilizcedir (bölüm 6). Ağır
+doğrulama yalnız Google Colab'da çalışır.
+
+## 8 · Dış kullanıcı denetimi bulguları
+
+Bu bölüm denetimin maddelerini sahiplerine bağlar. Mevcut paketler silinmedi.
+
+| Bulgu | Paket |
+|---|---|
+| Inspector'da `Prefab`, `+ Prefab`, `Sync`, `Z 1/1`, `1x` ve `100%` karışıklığı | D17.11 |
+| README'de iç ilerleme grafikleri | D18.11 |
+| Test fikstürü görselleri (`ZOrderAlign161`, düz kareler, eksik doku yer tutucuları) | D18.12 |
+| Tek komutla görsel Studio ön ayarı ve Quick Start | D18.13 |
+| README örnek listesi ve `world2d`/`runtime2d` örneği | D18.14 |
+| `apps/studio/README.md` kişisel yollar ve iç dosya envanteri | D18.15 |
+| Türkçe public API yorumları, `script_vm.h` kapsamı | D18.16 |
+| Fare, metin, gamepad olayları, pencere seçenekleri, `MtKey`, özel font | D19.1–D19.7 |
+| `LICENSE` eksikliği, SDL3 `EXACT` kilidi, `Nesne_` öneki, `MT_ERROR_UNKNOWN` yorumu | Hijyen yaması, teslim edildi |
+
+Hijyen yaması MIT `LICENSE` dosyasını ekledi. SDL3 için en düşük sürüm 3.4.0'dır.
+CI ve paketler 3.4.22 ile doğrulanır. Grafikli macOS derlemesi Vulkan SDK'dan
+MoltenVK ve `glslc` ister. macOS CI şu an yalnız grafiksiz çekirdeği ve SDK'yı
+sınar. D18.5 bunu kapatır. Her sürüm arşivi motorun `LICENSE` dosyasını da taşımalı;
+`scripts/lisans-kontrol.py` izin listesi D18.3–D18.5 içinde buna göre güncellenir.
