@@ -146,26 +146,32 @@ dikdörtgen olmayan katı şekil, ayrı görüntülerden oluşan karo seti,
 [Çekirdek testi](../../tests/editor_map.c) kaynakları ve hatalı girişleri
 grafik aygıtı olmadan denetler.
 
-## Kural ↔ Script 2.0 köprüsü · D12.2
+## Kural ↔ Script 2.0 köprüsü ve Rules v3 · D12.2 / D15.4
 
 [`editor_rules.h`](include/mathot/editor_rules.h) ve
 [`rules_bridge.c`](rules_bridge.c) yığın tahsisi, SDL3 veya Vulkan
-bağımlılığı olmadan görsel kurallar (`mathot-rules-v1`/`mathot-rules-v2`) ile
-Mathot Script 2.0 arasında ortak köprü sağlar:
+bağımlılığı olmadan tek olay-koşul-eylem görsel kural modelini
+(`mathot-rules-v1`/`v2`/`v3`) ve Mathot Script 2.0 köprüsünü sağlar:
 
+- `MtRuleCondition` (`always` veya `var:<ad>[#<id>]:<tür><işleç><değer>`),
+  `MT_RULE_TRIG_VAR_CHANGED`, `mt_rules_eval_condition` (`MtVarStore` ile sabit
+  kimlik/kapsam çözümlemesi) ve `mt_rules_match_event` (`MtEventQueue` olay
+  eşlemesi) tüm kural türlerini tek modelde birleştirir.
+- `mt_rules_build_preset` Inspector (`MT_ECMD_ADD_RULE`), Drawer, `editor_app`
+  ve `player` için ortak doğrulamalı kural üretimini sağlar; `mt_rules_upgrade_v3`
+  eski `v1`/`v2` kurallarını diske yazmadan bellekte `v3` biçimine yükseltir.
 - `MT_RULE_ACT_CALL_SCRIPT` (`effect=8`) `<script_path>#<func>(<args>)`
   çağrısını doğrular (`mt_rules_validate_script_path`,
   `mt_rules_parse_script_call`); göreli `.mt2`/`.mtscript` yollarında mutlak
   yol, `..`, sürücü eki, ters eğik çizgi ve kontrol karakterleri reddedilir.
-- `mt_rules_parse_text` her iki sürümü de doğrular; `mt_rules_format_text`
-  varsayılan olarak `mathot-rules-v1` üretir, `effect=8` varsa veya `force_v2`
-  seçiliyse otomatik olarak `mathot-rules-v2` yazar.
+- `mt_rules_parse_text` `v1`/`v2`/`v3` belgelerinin tümünü doğrular;
+  `mt_rules_format_text` kullanılan özelliklere göre sürümü otomatik seçer.
 - `mt_rules_export_script2` görsel kuralları `rules_step` işlevli Script 2.0
-  kaynağına dönüştürür.
+  kaynağına dönüştürür ve `tools/rules_bridge.py` ile bayt düzeyinde eşleşir.
 - `mt_rules_bridge_host_specs` 16 standart konak işlev bağlamasını
   (`MT_RULES_BRIDGE_HOST_COUNT`) döndürür. [Çekirdek testi](../../tests/editor_rules.c)
-  ayrıştırma, biçimlendirme, güvenlik reddi ve dışa aktarmayı grafik olmadan
-  sınar.
+  ayrıştırma, biçimlendirme, koşul/olay değerlendirme, güvenlik reddi ve dışa
+  aktarmayı grafik olmadan sınar.
 
 ## Değişken deposu · D15.2
 

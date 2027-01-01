@@ -77,10 +77,12 @@ D15.2 (`GH-06.10`, `e5ffdb8`/`e40065b`) ile `mathot_editor_core` altında yığ�
 
 D15.3 (`GH-06.10`, `2e6f330`) ile `mathot_editor_core` altında yığın tahsissiz, SDL3/Vulkan bağımsız, sabit adımlı deterministik sıralı olay kuyruğu (`src/editor/include/mathot/editor_events.h`, `src/editor/events.c`, `MtEventQueue`, 64 yuva, `INPUT`/`CONTACT`/`TIMER`/`SCRIPT`/`C23`/`VAR_CHANGED`, öncelik/kaynak/monoton `seq` sıralaması, `MtVarStore` geri almalı `mt_event_queue_var_set`, iki yönlü `MtEventBus` köprüsü, `OVERFLOW`/`LOOP`/`QUOTA`/`CHAIN_DEPTH` tanı ve aynı adımda güvenli durma, `mt_event_queue_recover_step`, FNV-1a durum/iz özeti) ve çift yollu `tests/editor_events.c` (`editor.editor_events`) eklendi. Genel C23 SDK değişmediğinden `VERSION` `2.0.0` kalır.
 
+D15.4 (`GH-06.10`, `GH-06.08`, `4a65fc7`/`f73ae50`/`eb564d4`) ile `mathot_editor_core` altında yığın tahsissiz, SDL3/Vulkan bağımsız tek olay-koşul-eylem kural modeli (`mathot-rules-v3`, `MtRuleCondition`, `MT_RULE_TRIG_VAR_CHANGED`, bellek içi `v1`/`v2` → `v3` dönüşümü, `MtVarStore` koşul değerlendirmesi ve `MtEventQueue` olay eşlemesi) kuruldu; Inspector (`MT_ECMD_ADD_RULE`), Drawer, `editor_app` ve `player` aynı ortak `MtRuleEntry` yoluna birleştirildi; `tools/rules_bridge.py`, `tools/mathot_lsp.py`, `scripts/oyun-paketle.py` ve `scripts/varlik-denetle.py` C uygulamasıyla bayt düzeyinde eşitlendi. Colab CPU (`Debug`/`ASan`/`UBSan` 93/93, GCC `Release` 92/92, `clang-format-18`, `clang-tidy-18` 0 uyarı, `nm -u` 0 heap) ve SDL 3.4.22 + Vulkan/Xvfb/llvmpipe (`PLAYER_EDITOR_SYMS=0`, `--test-foundation`, `--test-theme`, `studyo-kurallar.py`, `studyo-eslik.py`) testleri geçti. Genel C23 SDK değişmediğinden `VERSION` `2.0.0` kalır.
+
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. D15.1, D15.2 ve D15.3 tamamlandı. **Sırada D15.4 var.** Inspector ve Drawer için tek olay, koşul ve eylem biçimi kur; C ve Python kural dönüşümleri aynı sonucu versin.
+ayrı izleniyor. D15.1, D15.2, D15.3 ve D15.4 tamamlandı. **Sırada D15.5 var.** Metin, çubuk ve görünürlüğü değişkenlere bağla; betik veya modül değişikliği aynı karede görünsün.
 Önce [mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D19 kuyruğunu](DALGA_KUYRUGU.md) oku.
 D15 oyun mantığı, D16 çizim, D19 (Faz 2.5) public C23 SDK ve font, D17 Studio, D18 dağıtım ve İngilizce ürün dili işlerini kapsar.
 Dış denetim bulguları bu kuyruğa işlendi, [bölüm 8](kararlar/006-profesyonel-studio.md#8--dış-kullanıcı-denetimi-bulguları) hangi bulgunun hangi pakette olduğunu gösterir.

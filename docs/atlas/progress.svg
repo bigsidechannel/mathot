@@ -677,7 +677,7 @@
 <text x="560" y="870" font-size="13" font-weight="400" fill="#b1bfd0" text-anchor="start">20.12</text>
 <text x="1034" y="870" font-size="13" font-weight="400" fill="#b1bfd0" text-anchor="end">30.12</text>
 <text x="30" y="910" font-size="17" font-weight="700" fill="#eef5ff" text-anchor="start">Geliştirme paketleri</text>
-<text x="1050" y="910" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="end">111/157   ·   Hedef oranına dahil edilmez</text>
+<text x="1050" y="910" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="end">112/157   ·   Hedef oranına dahil edilmez</text>
 <rect x="30.0" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <rect x="36.496815286624205" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <rect x="42.99363057324841" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
@@ -789,7 +789,7 @@
 <rect x="731.656050955414" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <rect x="738.1528662420383" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <rect x="744.6496815286624" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
-<rect x="751.1464968152867" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
+<rect x="751.1464968152867" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <rect x="757.6433121019109" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
 <rect x="764.1401273885351" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
 <rect x="770.6369426751593" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
