@@ -32,14 +32,19 @@ footer{border-top:1px solid var(--line);padding-top:20px;margin-top:22px;font-si
 </style>
 <main>
 <header><div class="brand"><span class="logo"></span>MATHOT / VULKAN 1.3 + C23</div><time id="stamp"></time></header>
-<h1>2D motor hedefleri</h1>
-<p>13 ürün alanında kayıtlı kabul ölçütleri. Her kare bir ölçütü gösterir.</p>
-<section class="top">
+<h1 id="title">Gelecek hedefleri</h1>
+<p id="subtitle">Tamamlanan dalga paketleriyle kapsanan gelecek hedefleri. Her kare bir hedefi gösterir. Tam kabul ayrıca değerlendirilir.</p>
+<section class="top" id="futureStats">
+<article><small>Tamamlanan paketlerle kapsanan benzersiz hedefler</small><b class="big" id="fratio"></b><span id="ftotals"></span><div class="bar"><div id="ffill"></div></div></article>
+<article><small>Tamamlanan dalga paketleri</small><b class="big" id="fpacks"></b><span id="fpacksNote"></span></article>
+<article><small>Henüz kapsanmayan hedefler</small><b class="big" id="fopen"></b><span id="fnote">Tamamlanmış bir dalga paketiyle kapsanmadı.</span></article>
+</section>
+<section class="top" id="legacyStats" hidden>
 <article><small>Tamamlandı olarak kaydedilenler</small><b class="big" id="ratio"></b><span id="totals"></span><div class="bar"><div id="fill"></div></div></article>
 <article><small>Son 7 gün</small><b class="big" id="gain"></b><span id="period"></span></article>
 <article><div class="row"><small>Birikimli kapanışlar</small><small id="range"></small></div><div id="history"></div></article>
 </section>
-<nav><button id="product" aria-pressed="true">Ürün haritası</button><button id="work" aria-pressed="false">Geliştirme paketleri</button><button id="recent" aria-pressed="false">Son 7 gün</button></nav>
+<nav><button id="future" aria-pressed="true">Gelecek hedefleri</button><button id="product" aria-pressed="false">Ürün haritası (2.0)</button><button id="work" aria-pressed="false">Geliştirme paketleri</button><button id="recent" aria-pressed="false">Son 7 gün (2.0)</button></nav>
 <div class="actions"><input id="query" type="search" placeholder="Ölçüt, alan veya kayıt ara" aria-label="Ara"><select id="state" aria-label="Durum"><option value="">Tüm durumlar</option></select><select id="area" aria-label="Alan"></select><button id="clear">Temizle</button></div>
 <div id="legend"></div>
 <div class="row"><b id="matches" aria-live="polite"></b><small>İncelemek için kareye dokun veya klavyeyle seç.</small></div>
@@ -47,7 +52,8 @@ footer{border-top:1px solid var(--line);padding-top:20px;margin-top:22px;font-si
 <section class="grid" id="map"></section>
 <details><summary>Eşleşenleri listele</summary><div id="list"></div></details>
 <footer><p>Oran, kayıtlı ölçütlerin ne kadarının tamamlandı olarak kaydedildiğini gösterir. Motorun genel tamamlanma oranı değildir. Paketler ayrıca sayılır. Eksik kanıt, özelliğin bulunmadığı anlamına gelmez.</p>
-<p>Kapanışlar, bu katalogdaki GitHub işlerinin kapanış ve paketlerin kayıt tarihlerine dayanır. Üstteki sayılar rapor gününe göre sabittir. Yerel paketler GitHub’da henüz görünmeyebilir.</p></footer>
+<p>Kapanışlar, bu katalogdaki GitHub işlerinin kapanış ve paketlerin kayıt tarihlerine dayanır. Üstteki sayılar rapor gününe göre sabittir. Yerel paketler GitHub'da henüz görünmeyebilir.</p>
+<p id="futureFooter">“Dalga tamamlandı” en az bir paket teslimini gösterir. Haftalık kapanış verileri 2.0 kataloğuna aittir.</p></footer>
 </main><div id="tip" hidden></div>
 <script>
 const data=@DATA@;
@@ -65,14 +71,26 @@ for(const [day,n] of events){
  if(events.length<12||sum===done)bar.append(el('span',sum));$('history').append(bar)
 }
 $('range').textContent=events.length?fmt(events[0][0]).slice(0,5)+' – '+fmt(events.at(-1)[0]).slice(0,5):'';
+const futureGroups=data.future||[],goals=new Map();
+for(const g of futureGroups)for(const t of g.items)if(!goals.has(t.id))goals.set(t.id,t);
+const covered=[...goals.values()].filter(t=>t.state==='done').length,goalTotal=goals.size,linked=new Set([...goals.values()].flatMap(t=>t.waves)),packDone=data.packs.filter(p=>linked.has(p.id)&&p.state==='done').length;
+$('fratio').textContent='%'+(100*covered/goalTotal).toFixed(1).replace('.',',');
+$('ffill').style.width=(goalTotal?100*covered/goalTotal:0)+'%';
+$('ftotals').textContent=covered+' / '+goalTotal+' benzersiz hedef · tam kabul değildir';
+$('fpacks').textContent=packDone+' / '+linked.size;
+$('fpacksNote').textContent='gelecek hedeflerine bağlı paket';
+$('fopen').textContent=goalTotal-covered;
 const symbols={done:'✓',ready:'◷',active:'↗',planned:'○',human:'◆',blocked:'!',unknown:'?'};
-for(const [id,[label,color]] of Object.entries(data.states)){
- $('state').add(new Option(label,id));const key=el('span'),swatch=el('i');swatch.style.background=color;key.append(swatch,label);$('legend').append(key)
+let mode='future',groups=futureGroups;
+const lower=s=>s.toLocaleLowerCase('tr-TR'),stateLabel=s=>mode==='future'&&s==='done'?'Dalga tamamlandı':data.states[s][0];
+function legend(){
+ $('legend').replaceChildren();$('state').replaceChildren(new Option('Tüm durumlar',''));
+ for(const [id,[,color]] of Object.entries(data.states)){
+  const key=el('span'),swatch=el('i');swatch.style.background=color;key.append(swatch,stateLabel(id));$('legend').append(key);$('state').add(new Option(stateLabel(id),id))
+ }
 }
-let mode='product',groups=data.groups;
-const lower=s=>s.toLocaleLowerCase('tr-TR');
 function select(t,area,btn){
- const detail=$('detail'),[label,color]=data.states[t.state];
+ const detail=$('detail'),label=stateLabel(t.state),color=data.states[t.state][1];
  document.querySelectorAll('[aria-current]').forEach(n=>n.removeAttribute('aria-current'));btn.setAttribute('aria-current','true');
  detail.style.borderColor=color;const a=el('a',t.ref+' ↗');a.href=t.url;a.target='_blank';a.rel='noopener noreferrer';
  detail.replaceChildren(el('small',area+'  /  '+t.id+'  •  '+label+(t.date&&t.date!=='-'?'  •  '+fmt(t.date):'')),el('h2',t.name));
@@ -86,9 +104,9 @@ function render(){
   const items=g.items.filter(t=>(mode!=='recent'||t.date>=start)&&(!state||state===t.state)&&lower([t.name,t.id,t.ref,g.area].join(' ')).includes(q));
   if(!items.length)continue;
   const box=el('article'),head=el('div',null,'row'),tiles=el('div',null,'tiles');
-  head.append(el('h3',g.area),el('small',items.filter(t=>t.state==='done').length+' / '+items.length+' doğrulandı'));
+  head.append(el('h3',g.area),el('small',items.filter(t=>t.state==='done').length+' / '+items.length+(mode==='future'?' kapsandı':' doğrulandı')));
   for(const t of items){
-   const [label,color]=data.states[t.state],title=t.id+' · '+t.name+' · '+label,btn=el('button',symbols[t.state],'tile');
+   const label=stateLabel(t.state),color=data.states[t.state][1],title=t.id+' · '+t.name+' · '+label,btn=el('button',symbols[t.state],'tile');
    btn.style.background=color;if(['unknown','planned'].includes(t.state))btn.style.color='white';
    btn.setAttribute('aria-label',title);
    btn.onclick=()=>select(t,g.area,btn);
@@ -99,21 +117,25 @@ function render(){
   }
   box.append(head,tiles);map.append(box)
  }
- $('detail').hidden=!count;$('matches').textContent=count?count+(mode==='work'?' paket':' ölçüt')+' gösteriliyor':'Eşleşme yok. Filtreleri temizleyin.';
+ $('detail').hidden=!count;$('matches').textContent=count?count+(mode==='work'?' paket':mode==='future'?' hedef':' ölçüt')+' gösteriliyor':'Eşleşme yok. Filtreleri temizleyin.';
  if(first)first.click()
 }
 function change(next){
- mode=next;for(const id of ['product','work','recent'])$(id).setAttribute('aria-pressed',String(mode===id));
- groups=data.groups;
+ mode=next;for(const id of ['future','product','work','recent'])$(id).setAttribute('aria-pressed',String(mode===id));
+ groups=mode==='future'?futureGroups:data.groups;
  if(mode==='work'){
   const waves=new Map();
   for(const p of data.packs){const k=p.id.split('.')[0];if(!waves.has(k))waves.set(k,[]);waves.get(k).push(p)}
   groups=Array.from(waves,([k,items])=>({area:'Dalga '+k.slice(1),items}))
  }
- $('area').replaceChildren(new Option(mode==='work'?'Tüm dalgalar':'Tüm alanlar',''));for(const g of groups)$('area').add(new Option(g.area,g.area));
- $('query').value='';$('state').value='';render()
+ $('futureStats').hidden=mode!=='future';$('legacyStats').hidden=mode==='future';$('futureFooter').hidden=mode!=='future';
+ $('title').textContent=mode==='future'?'Gelecek hedefleri':'2D motor hedefleri';
+ $('subtitle').textContent=mode==='future'?'Tamamlanan dalga paketleriyle kapsanan gelecek hedefleri. Her kare bir hedefi gösterir. Tam kabul ayrıca değerlendirilir.':'13 ürün alanında kayıtlı kabul ölçütleri. Her kare bir ölçütü gösterir.';
+ $('query').placeholder=mode==='future'?'Hedef, alan veya kayıt ara':'Ölçüt, alan veya kayıt ara';
+ $('area').replaceChildren(new Option(mode==='work'?'Tüm dalgalar':mode==='future'?'Tüm hedef alanları':'Tüm alanlar',''));for(const g of groups)$('area').add(new Option(g.area,g.area));
+ legend();$('query').value='';$('state').value='';render()
 }
-for(const id of ['product','work','recent'])$(id).onclick=()=>change(id);
+for(const id of ['future','product','work','recent'])$(id).onclick=()=>change(id);
 $('clear').onclick=()=>change(mode);$('query').oninput=render;$('state').onchange=render;$('area').onchange=render;change(mode)
 </script>
 </html>

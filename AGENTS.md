@@ -38,6 +38,7 @@ sürümünü, lisansını, hedef konumunu ve doğrulama yolunu kullanıcıya bil
 Değişiklikten önce git fetch origin ile karşılaştır. Çalışmayı koru.
 Tasarım kararlarını ve devri güncelle. Her adımı doğrula.
 
+- Her hedef ekleme, kapsam veya durum değişikliğinde [atlas kurallarını](docs/atlas/README.md) uygula. README çubuklarını, hedef listesini ve paneli aynı commit içinde yeniden üret ve doğrula.
 - Mathot'ta yapılan her değişikliği hemen GitHub ile eşitle. Kod, belge ve
   [ilerleme haritası](docs/atlas/README.md) dahil her tamamlanan değişikliği
   commit et ve bekletmeden push et. Yeniden izin sorma, oturum sonunu bekleme.

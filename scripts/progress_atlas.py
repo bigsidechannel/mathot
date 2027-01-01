@@ -69,7 +69,7 @@ def catalog(rows, packs):
             url = REPO + "/issues/" + ref[1:]
             note = "GitHub iş kapanışı" if state == "done" else "İş kaydı"
         elif ref == "plan" and state != "done":
-            url = REPO + "/blob/main/docs/2D_MOTOR_ROADMAP.md"
+            url = REPO + "/blob/main/docs/ROADMAP.md"
             note = "Yol haritası · doğrulama kaydı eklenmedi"
         else:
             raise ValueError(f"{ident} kaynak eksik: {ref}")
@@ -116,7 +116,7 @@ def svg(groups, packs, end):
 
     mint, muted = STATES["done"][1], "#b1bfd0"
     txt(30, 36, "MATHOT    /    VULKAN  1.3    +    C23", 16, mint, 700)
-    txt(30, 82, "2D motor hedefleri", 36, weight=700)
+    txt(30, 82, "2.0 kabul ölçütleri", 36, weight=700)
     txt(30, 112, f"{end:%d.%m.%Y}    ·    13 alan    ·    Son 7 günde +{week} ölçüt", 17, muted)
     txt(1050, 73, f"%{100*done/total:.1f}".replace(".", ","), 52, mint, 700, "end")
     txt(1050, 109, f"{done}/{total} tamamlandı    ·    {total-done} açık", 19, muted, 400, "end")
@@ -172,6 +172,82 @@ def svg(groups, packs, end):
     return "\n".join(parts+["</g></svg>",""])
 
 
+def future_catalog(text, packs):
+    """Read GH definitions once. Multiple deliveries may cover the same goal."""
+    areas, goals = {}, {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("### Alan "):
+            num, title = line[9:].split(" · ", 1)
+            if not re.fullmatch(r"[0-9]{2}", num) or num in areas or not title.strip():
+                raise ValueError(line)
+            current = num
+            title, short = title.rsplit(" <!-- ", 1)
+            if not short.endswith(" -->") or not short[:-4].strip() or len(short[:-4]) > 34:
+                raise ValueError(line)
+            areas[num] = dict(short=f"{num}   {short[:-4]}", area=f"{num} · {title}", items=[])
+        elif line.lstrip().startswith("-") and re.search(r"GH-\d", line):
+            match = re.fullmatch(r"- \*\*`(GH-([0-9]{2})\.[0-9]{2})` · (.+?):\*\* (.+)", line)
+            if not match:
+                raise ValueError(line)
+            ident, num, title, detail = match.groups()
+            if num != current or ident in goals or not detail.strip():
+                raise ValueError(ident)
+            item = dict(id=ident, name=title.replace("`", ""), state="planned", date="-",
+                        ref="Hedef kataloğu", url=f"{REPO}/blob/main/docs/GELECEK_HEDEFLERI.md",
+                        note=detail, waves=[])
+            goals[ident] = item
+            areas[num]["items"].append(item)
+    if not goals or any(not group["items"] for group in areas.values()):
+        raise ValueError("Boş hedef kataloğu veya alan")
+    priority = ["planned", "blocked", "active", "ready", "done"]
+    for pack in packs.values():
+        for ident in set(re.findall(r"\bGH-\d+(?:\.\d+)*", pack["name"])):
+            if ident not in goals:
+                raise ValueError(f'{pack["id"]} · bilinmeyen hedef {ident}')
+            item = goals[ident]
+            item["waves"].append(pack["id"])
+            item["state"] = max(item["state"], pack["state"], key=priority.index)
+            item.update(ref=", ".join(item["waves"]), url=pack["url"])
+    return list(areas.values())
+
+
+def coverage(groups, end):
+    items = [item for group in groups for item in group["items"]]
+    total = len(items)
+    done = sum(item["state"] == "done" for item in items)
+    ratio = f"%{100*done/total:.1f}".replace(".", ",")
+    height = 170 + 44 * len(groups)
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 {height}" width="1080" height="{height}" role="img">',
+           f'<title>Mathot 2.1 → 3.0+ · {done}/{total} hedefe tamamlanmış paket bağlı</title>',
+           f'<rect width="1080" height="{height}" fill="#0d1117" rx="14"/>',
+           '<g font-family="DejaVu Sans,sans-serif" fill="#eef5ff">',
+           '<text x="30" y="47" font-size="30" font-weight="bold">2.1 → 3.0+   /   Paket kapsamı</text>',
+           f'<text x="1050" y="47" text-anchor="end" fill="#42d392" font-size="32">{done}/{total}   ·   {ratio}</text>',
+           f'<text x="30" y="80" font-size="18">{end:%d.%m.%Y}   ·   {len(groups)} alan   ·   {total-done} hedefte tamamlanmış paket kaydı yok</text>',
+           '<text x="30" y="109" font-size="16" fill="#b1bfd0">Her hedef bir kez sayılır. Yeşil bölüm en az bir paket teslimini gösterir. Tam kabul ayrıca değerlendirilir.</text>']
+    report = ["# Mathot 2.1 → 3.0+ hedef kapsamı", "",
+              f"{end:%d.%m.%Y} · {len(groups)} alan · {done}/{total} ({ratio}) · {total-done} hedefte tamamlanmış paket kaydı yok.", "",
+              "[Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)", "",
+              "Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış paket yeterlidir. Tam kabul ayrıca değerlendirilir.", ""]
+    for i, group in enumerate(groups):
+        area, rows = group["area"], group["items"]
+        n = sum(row["state"] == "done" for row in rows)
+        y = 152 + i*44
+        svg.extend([f'<text x="30" y="{y}" font-size="18">{escape(group["short"])}</text>',
+                    f'<rect x="485" y="{y-14}" width="420" height="14" rx="4" fill="#34445b"/>',
+                    f'<rect x="485" y="{y-14}" width="{420*n/len(rows):.2f}" height="14" rx="4" fill="#42d392"/>',
+                    f'<text x="1050" y="{y}" text-anchor="end" font-size="17">{n}/{len(rows)}   %{100*n/len(rows):.0f}</text>'])
+        report.extend([f"## {area} ({n}/{len(rows)})", "", "| Kimlik | Hedef | Paket | Durum |", "|---|---|---|---|"])
+        for row in rows:
+            status = "Teslim var" if row["state"] == "done" else STATES[row["state"]][0]
+            name = row["name"].replace("|", r"\|")
+            refs = ", ".join(row["waves"]) or "—"
+            report.append(f'| {row["id"]} | {name} | {refs} | {status} |')
+        report.append("")
+    return "\n".join(svg + ["</g></svg>", ""]), "\n".join(report)
+
+
 def build():
     packs = packages((ROOT / "docs/DALGA_KUYRUGU.md").read_text(encoding="utf8"))
     with (BASE / "kriterler.tsv").open(encoding="utf8") as f:
@@ -180,11 +256,18 @@ def build():
             raise ValueError("Kriter başlıkları")
         groups = catalog(reader, packs)
     end = date.fromisoformat((BASE / "tarih.txt").read_text().strip())
-    data = dict(groups=groups, packs=list(packs.values()), states=STATES,
+    future = future_catalog((ROOT / "docs/GELECEK_HEDEFLERI.md").read_text(encoding="utf8"), packs)
+    readme = (ROOT / "README.md").read_text(encoding="utf8")
+    for link in ("docs/atlas/future.svg", "docs/atlas/progress.svg", "docs/atlas/HEDEFLER.md"):
+        if f"]({link})" not in readme:
+            raise ValueError(f"README bağlantısı eksik {link}")
+    chart, report = coverage(future, end)
+    data = dict(groups=groups, future=future, packs=list(packs.values()), states=STATES,
                 end=end.isoformat(), stats=stats(groups, end))
     template = (BASE / "panel.html.in").read_text(encoding="utf8")
     encoded = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
-    return {"progress.svg": svg(groups, data["packs"], end), "index.html": template.replace("@DATA@", encoded)}
+    return {"future.svg": chart, "HEDEFLER.md": report,
+            "progress.svg": svg(groups, data["packs"], end), "index.html": template.replace("@DATA@", encoded)}
 
 
 def main():

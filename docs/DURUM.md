@@ -73,7 +73,7 @@ D13.2 ile eski proje açılışında otomatik `project.meta` yazımı ve projele
 ayrı izleniyor. [D13.2](DALGA_KUYRUGU.md) tamamlandı. Yeni paket için
 [hedef kataloğundaki](GELECEK_HEDEFLERI.md) açık işlerin önkoşullarını ve mevcut kanıtlarını karşılaştır.
 [Windows sanal makinesinde](WINDOWS_RC_TEST.md) `408a808` için Studio ve Player doğrulandı.
-[Hedef haritası](atlas/README.md) **111/117 (%94,9)**. Önceki `083c850` fiziksel Windows GPU
+[2.0 kabul haritası](atlas/progress.svg) ile [2.1 → 3.0+ paket kapsamı](atlas/HEDEFLER.md) ayrı izlenir. [İlk kullanıcı oturumu](KABUL_KRITERLERI.md#ilk-kullanıcı-oturumu) için katılımcı kanıtı bekleniyor. Önceki `083c850` fiziksel Windows GPU
 [15/15 geçti](WINDOWS_RC_TEST.md). `408a808` için sanal makinede 14/15 geçti.
 Donanım şartı olan test yazılım aygıtını reddetti.
 

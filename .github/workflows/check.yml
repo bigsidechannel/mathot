@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - run: python3 scripts/progress_atlas.py --check
       - run: python3 tools/mathot_cli.py check quality
       - run: python3 tools/mathot_cli.py check licenses --repo
       - run: python3 tests/kalite_kontrol.py

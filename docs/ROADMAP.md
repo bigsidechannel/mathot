@@ -25,4 +25,4 @@ Mathot is a pure **C23 2D game engine** with an integrated visual Studio (`apps/
 - **2.5.x (Universal Publishing & Modding):** One-click Studio export templates for WebGPU/WASM, Android, iOS, macOS Universal, Linux Flatpak/AppImage, Steam Deck / C-ABI store bridges, and sandboxed player modding.
 - **3.0.x+ (Rollback Multiplayer, Time-Travel, Agent-Native & HD-2D):** GGPO-style deterministic rollback netcode + headless dedicated server, frame-by-frame time-travel debugger, built-in MCP automation server, and optional 2.5D depth/perspective (*HD-2D*) layer.
 
-For the complete specification covering **20 strategic engineering domains and 180 numbered goals (`GH-01.01` – `GH-20.09`)**, see [`docs/GELECEK_HEDEFLERI.md`](GELECEK_HEDEFLERI.md).
+The [live goal inventory](atlas/HEDEFLER.md) tracks each unique goal with a delivered package. Regenerate the [README charts](atlas/README.md) whenever goals or delivery states change. For acceptance requirements, see [`docs/GELECEK_HEDEFLERI.md`](GELECEK_HEDEFLERI.md).

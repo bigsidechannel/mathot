@@ -2,6 +2,7 @@
 
 ## Yayımlanmamış
 
+- README ve [atlas](docs/atlas/README.md) gelecek hedeflerinin paket kapsamını 2.0 kabul ölçütlerinden ayrı gösterir. CI eski çıktıları reddeder. İlk kullanıcı testi belgelendi. Motor ve SDK değişmedi.
 - D13.2 eski projeyi açarken ve Player varlık taraması sırasında gereksiz `project.meta` yazımını önler. Proje değiştirirken önceki varlık dizini ve önizlemeleri temizlenir. Dosya biçimi ve SDK değişmediği için `VERSION` 2.0.0 kalır.
 - D13.1 ile Studio ve Player için isteğe bağlı `MATHOT_GAME_SCRIPTS` eklendi. Dizin derlemesi kaynakları ikiliye gömer. Düzenlenen betikler yeniden derleme beklemeden yorumlanır. Genel SDK ve proje biçimi korunur, `VERSION` 2.0.0 kalır.
 - D12.3 (`GH-06.06`) ile [mtscript](src/script/README.md) ve `mathot_aot` eklendi. Seçilen Script 2.0 betikleri derleme sırasında C23'e çevrilir ve hedefe bağlanır. Genel SDK ve kayıt biçimi değişmediği için `VERSION` 2.0.0 kalır.

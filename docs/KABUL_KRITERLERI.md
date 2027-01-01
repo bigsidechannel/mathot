@@ -6,6 +6,7 @@ kanıtlanan sürümü kaydet. Atlanan testi gerekçesiyle belirt.
 
 ## Her görevde
 
+- [ ] Hedef veya paket değiştiyse [README çubuklarını ve paneli](atlas/README.md) yeniden üret ve doğrula.
 - [ ] İzinli dosyaları ve önceden var olan değişiklikleri ayır.
 - [ ] 1.x ISO C23 uyumunu, veri biçimlerini ve kullanıcının çalışmalarını koru.
 - [ ] Davranış değiştiyse normal akışı ve hata yolunu sına. Hata düzeltmesinde
@@ -98,3 +99,24 @@ Aynı Linux GPU ortamında `python3 scripts/kalite-kontrol.py --gorsel build-gpu
 iki PNG dosyasının baytlarını [referanslarla](UI_REFERANSLARI.md) karşılaştırır.
 Sürücü veya kodlayıcı farkı da sonucu değiştirebilir. Farkta ekranları
 aynı ortamda yeniden üretip incele. Referanslar otomatik yenilenmez.
+
+## İlk kullanıcı oturumu
+
+[#96](https://github.com/melihbaha/mathot/issues/96) kapsamında Studio'yu ilk
+kez kullanan bir kişiyle aşağıdaki akışı gözle. Amaç, hangi adımı kendi
+başına bulabildiğini ve yardımın ilk nerede gerektiğini anlamaktır.
+Katılımcıya görevi ver, menü sırasını baştan gösterme.
+
+1. **12.09** · Kendi görselini ve sesini içe aktararak iki sahne oluştur.
+   Bir olayla sahne değiştir, kaydet, yeniden aç ve önizle.
+2. **12.10** · Gözlemci ilk duraksamada beklenen işlemi, ekranda görüleni,
+   denenen yolu ve verilen yardımı kaydeder. Sorun yoksa bunu açıkça yazar.
+3. **13.10** · Oyunu paketle. Paketi başka bir bilgisayara taşı ve Studio
+   olmadan aç. İki sahne arasındaki geçişi önizlemeyle karşılaştır.
+
+Her satır için anonim oturum kodu, tarih, commit, işletim sistemi, adım,
+beklenen ve gözlenen sonuç, yardım, geçti/kaldı/denenmedi ve kanıt bağlantısı
+kaydet. İzin olmadan kişisel dosyaları veya ekran kaydını paylaşma.
+Hata bulunursa aynı akışı yamalı sürümde tekrarla. Bu üç gözlem tek başına
+#96'nın diğer işlerini kapatmaz. Otomatik testler, sanal makine sonuçları
+ve fiziksel ses/kumanda denemeleri ayrı kaydedilir.

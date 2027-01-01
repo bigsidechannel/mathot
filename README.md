@@ -6,11 +6,20 @@
 
 [English documentation](https://melihbaha.github.io/mathot/) · [Türkçe belgeler](https://melihbaha.github.io/mathot/tr/) · [Script Playground](docs/PLAYGROUND.md) · [Oyun alanı](docs/OYUN_ALANI.md) · [Başlangıç](docs/BASLANGIC.md) · [İlk 2D oyununuz](docs/ILK_2D_OYUN.md)
 
-## 2D Engine Progress Atlas
+## Roadmap progress · 2.1 → 3.0+
 
-[![Mathot Progress Atlas — 2D Engine Goals with C23 and Vulkan](docs/atlas/progress.svg)](docs/atlas/kriterler.tsv)
+[![Future goals covered by at least one delivered package, by engineering domain](docs/atlas/future.svg)](docs/atlas/HEDEFLER.md)
 
-Each tile maps to an acceptance criterion in [`docs/atlas/kriterler.tsv`](docs/atlas/kriterler.tsv) ([interactive map](docs/atlas/index.html) · [atlas guide](docs/atlas/README.md) · [wave queue](docs/DALGA_KUYRUGU.md)).
+Each [roadmap goal](docs/GELECEK_HEDEFLERI.md) counts once, even across multiple [deliveries](docs/DALGA_KUYRUGU.md). Coverage measures delivery activity. Full acceptance requires separate evidence for every requirement.
+
+[Goal-by-goal evidence](docs/atlas/HEDEFLER.md) · [Interactive atlas](docs/atlas/index.html) · [Update guide](docs/atlas/README.md)
+
+<details>
+<summary>2.0 acceptance criteria and development packages</summary>
+
+[![Mathot 2.0 acceptance criteria](docs/atlas/progress.svg)](docs/atlas/kriterler.tsv)
+
+</details>
 
 ## Build a 2D world
 

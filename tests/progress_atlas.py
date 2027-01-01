@@ -44,6 +44,25 @@ def main():
 
     queue = (REPO / "docs" / "DALGA_KUYRUGU.md").read_text(encoding="utf8")
     packs = atlas.packages(queue)
+    spec = (REPO / "docs/GELECEK_HEDEFLERI.md").read_text(encoding="utf8")
+    future = atlas.future_catalog(spec, packs)
+    ids = [t["id"] for g in future for t in g["items"]]
+    assert len(ids) == len(set(ids)) == spec.count("- **`GH-")
+    assert all(ident in html for ident in ids)
+    ET.parse(base / "future.svg")
+    sample = "### Alan 01 · Alan <!-- Alan -->\n- **`GH-01.01` · A:** Koşul"
+    pair = atlas.packages("- [x] D1.1 GH-01.01\n- [x] D1.2 GH-01.01")
+    two = sample + "\n- **`GH-01.02` · B:** Koşul"
+    groups = atlas.future_catalog(two, pair)
+    svg, report = atlas.coverage(groups, atlas.date(2027, 1, 1))
+    assert "1/2" in svg and "D1.1, D1.2" in report and report.count("Teslim var") == 1
+    pair["D1.1"]["state"] = pair["D1.2"]["state"] = "active"
+    assert atlas.future_catalog(sample, pair)[0]["items"][0]["state"] == "active"
+    expect_error(atlas.future_catalog, two.replace("01.02", "01.01"), pair)
+    expect_error(atlas.future_catalog, two.replace("01.02", "02.02"), pair)
+    expect_error(atlas.future_catalog, two.replace("01.01", "01.05"), pair)
+    expect_error(atlas.future_catalog, two.replace("**`GH-", "GH-"), pair)
+
     with (base / "kriterler.tsv").open(encoding="utf8") as f:
         rows = list(csv.reader(f, delimiter="\t"))[1:]
     groups = atlas.catalog(rows, packs)
@@ -89,7 +108,19 @@ def main():
         shutil.copy2(SCRIPT, root / "scripts")
         shutil.copytree(base, root / "docs" / "atlas")
         shutil.copy2(REPO / "docs" / "DALGA_KUYRUGU.md", root / "docs")
+        shutil.copy2(REPO / "README.md", root)
+        goals = root / "docs/GELECEK_HEDEFLERI.md"
+        goals.write_text(spec, encoding="utf8")
         copy = root / "scripts" / "progress_atlas.py"
+        goals.write_text(spec + "\n### Alan 99 · Yeni <!-- Yeni -->\n- **`GH-99.01` · A:** Yeni", encoding="utf8")
+        result = run(copy, "--check")
+        assert result.returncode != 0 and "future.svg" in result.stderr
+        goals.write_text(spec, encoding="utf8")
+        readme = root / "README.md"
+        readme.write_text("", encoding="utf8")
+        result = run(copy, "--check")
+        assert result.returncode != 0 and "README" in result.stderr
+        shutil.copy2(REPO / "README.md", root)
         svg = root / "docs" / "atlas" / "progress.svg"
         svg.write_text("eski", encoding="utf8")
         result = run(copy, "--check")

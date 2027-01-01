@@ -43,13 +43,15 @@ flowchart LR
 
 ---
 
-## 3. Yirmi Stratejik Mühendislik Alanı ve 180 İleri Seviye Hedef
+## 3. Stratejik Mühendislik Alanları ve İleri Seviye Hedefler
+
+[Güncel sayı ve her hedefin paketleri](atlas/HEDEFLER.md) · [Alan çubukları](atlas/future.svg)
 
 Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uygulanabilir bir mimari paket olarak tasarlanmıştır.
 
 ---
 
-### Alan 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma
+### Alan 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma <!-- Vulkan ve ışıklandırma -->
 
 **Mimari sıçrama:** Mevcut tek geçişli sprite ve push-constant ışık çizicisini (`src/renderer/vulkan/`), bildirimli bir **2D Render Graph** üzerine oturan, bindless dokulu, yumuşak gölgeli ve tam HDR son işlemeli (post-processing) modern bir GPU boru hattına yükseltmek.
 
@@ -65,7 +67,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 02 · İleri 2D İskelet, Deformasyon ve Prosedürel Animasyon
+### Alan 02 · İleri 2D İskelet, Deformasyon ve Prosedürel Animasyon <!-- İskelet ve animasyon -->
 
 **Mimari sıçrama:** Kare tabanlı (`src/animation/`) sprite geçişlerinin yanına kemik hiyerarşisi, ağırlıklı 2D ağ bükme, ters kinematik ve fizik destekli ikincil hareket eklemek.
 
@@ -81,7 +83,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 03 · Yüksek Hassasiyetli 2D Fizik, Eklemler, Akışkan ve Yıkılabilir Dünya
+### Alan 03 · Yüksek Hassasiyetli 2D Fizik, Eklemler, Akışkan ve Yıkılabilir Dünya <!-- Fizik ve yıkılabilir dünya -->
 
 **Mimari sıçrama:** `src/physics/physics2.c` içindeki temel katı cisim, CCD ve yay çözücüsünü tam kısıtlı mekanik sistemleri, özel platformer karakter fiziğini, yıkılabilir araziyi ve çapraz platform bit-determinizmini kapsayacak şekilde genişletmek.
 
@@ -97,7 +99,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 04 · Büyük Ölçekli Dünya, Otomatik Döşeme (Auto-Tiling) ve Prosedürel Üretim
+### Alan 04 · Büyük Ölçekli Dünya, Otomatik Döşeme (Auto-Tiling) ve Prosedürel Üretim <!-- Harita ve dünya üretimi -->
 
 **Mimari sıçrama:** `src/tilemap/` modülünü elle tek tek karo boyanan basit bir ızgaradan, kural tabanlı otomatik arazi sentezleyen ve kesintisiz açık dünyaları arka planda akıtan bir dünya motoruna dönüştürmek.
 
@@ -113,7 +115,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 05 · Veri Yönelimli ECS Çekirdeği, Bellek Mimarisi ve Çok İş Parçacıklı İş Çizelgeleyici
+### Alan 05 · Veri Yönelimli ECS Çekirdeği, Bellek Mimarisi ve Çok İş Parçacıklı İş Çizelgeleyici <!-- ECS, bellek ve iş çizelgeleme -->
 
 **Mimari sıçrama:** Kurşun cehennemi (bullet-hell), koloni simülasyonu ve sürü oyunlarında yüz binlerce aktif nesneyi önbellek ıskalaması (cache miss) olmadan tüm CPU çekirdeklerinde paralel koşturmak.
 
@@ -129,7 +131,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi
+### Alan 06 · Mathot Script 2.0, Yerleşik Kod/Betik Düzenleyici ve C23 Hot-Reload Ekosistemi <!-- Script 2.0 ve C23 araçları -->
 
 **Mimari sıçrama:** Hem harici IDE'de saf C23 yazan sistem programcılarına hem de Studio içinden çıkmadan hızlı oyun mantığı/ara sahne kodlamak isteyen tasarımcılara birinci sınıf, hatasız ve yüksek hızlı bir programlama deneyimi sunmak.
 
@@ -145,7 +147,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 07 · Mathot Studio 3.0 — Profesyonel Üretim Ortamı ve Kullanıcı Deneyimi
+### Alan 07 · Mathot Studio 3.0 — Profesyonel Üretim Ortamı ve Kullanıcı Deneyimi <!-- Studio ve kullanıcı deneyimi -->
 
 **Mimari sıçrama:** Obsidian Dark tasarım sistemini (`docs/UI_TASARIM_SISTEMI.md`) tam teşekküllü, klavye öncelikli, çok monitörlü, eklenti destekli ve ekip çalışmasına uygun bir 2D oyun üretim stüdyosuna evriltmek.
 
@@ -161,7 +163,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 08 · Etkileşimli Ses Motoru, Müzik Durum Sistemi ve Saf C23 DSP
+### Alan 08 · Etkileşimli Ses Motoru, Müzik Durum Sistemi ve Saf C23 DSP <!-- Ses ve müzik -->
 
 **Mimari sıçrama:** Harici ticari ses ara katmanlarına (middleware) bağımlılık duymadan, doğrudan saf C23 `audio` + `audio_dsp` içinde profesyonel olay tabanlı ses ve uyarlanabilir müzik motoru sunmak.
 
@@ -177,7 +179,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 09 · Deterministik Rollback Netcode ve Çok Oyunculu (Multiplayer) Altyapı
+### Alan 09 · Deterministik Rollback Netcode ve Çok Oyunculu (Multiplayer) Altyapı <!-- Çok oyunculu oyun ve ağ -->
 
 **Mimari sıçrama:** Mevcut deterministik `net_replay` temelini, dövüş, aksiyon platformer, twin-stick arena ve co-op oyunlar için sıfır gecikme hissi veren üretime hazır bir çok oyunculu ağ katmanına dönüştürmek.
 
@@ -193,7 +195,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 10 · Oyun Yapay Zekâsı, Kalabalık Yönlendirme, Anlatı ve Diyalog Sistemleri
+### Alan 10 · Oyun Yapay Zekâsı, Kalabalık Yönlendirme, Anlatı ve Diyalog Sistemleri <!-- Yapay zekâ ve anlatı -->
 
 **Mimari sıçrama:** Mevcut A* (`ai_physics2`), davranış ağacı (`behavior`) ve `steering` modüllerini karmaşık platformer hareketlerini, binlerce birimli sürüleri ve zengin dallanan hikâyeleri çözebilen bütünleşik bir oyun zekâsı katmanına taşımak.
 
@@ -209,7 +211,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 11 · Oyun İçi UI Çerçevesi, Vektör/MSDF Tipografi, Erişilebilirlik ve Uluslararasılaştırma
+### Alan 11 · Oyun İçi UI Çerçevesi, Vektör/MSDF Tipografi, Erişilebilirlik ve Uluslararasılaştırma <!-- Arayüz ve erişilebilirlik -->
 
 **Mimari sıçrama:** Oyun geliştiricilerin karmaşık HUD, envanter, yetenek ağacı, ayarlar menüsü ve çok dilli zengin diyalog pencerelerini her ekran oranında keskin ve erişilebilir biçimde kurabilmesini sağlamak.
 
@@ -225,7 +227,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 12 · GPU Parçacık Sistemleri, 2D Görsel Efektler (VFX) ve Akışkan Şeritler
+### Alan 12 · GPU Parçacık Sistemleri, 2D Görsel Efektler (VFX) ve Akışkan Şeritler <!-- GPU parçacıkları ve efektler -->
 
 **Mimari sıçrama:** CPU üzerindeki `particles2` modülünü deterministik oynanış parçacıkları için korurken, yoğun görsel şölenler için Vulkan Compute tabanlı yüksek kapasiteli bir 2D VFX atölyesi eklemek.
 
@@ -240,7 +242,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 13 · Evrensel Çoklu Platform Yayınlama — Web, Mobil, El Konsolları ve Mağaza Entegrasyonları
+### Alan 13 · Evrensel Çoklu Platform Yayınlama — Web, Mobil, El Konsolları ve Mağaza Entegrasyonları <!-- Platformlara dağıtım -->
 
 **Mimari sıçrama:** Kullanıcının kendi bilgisayarında çapraz derleyici kurmakla uğraşmadan tek tıkla tüm masaüstü, web, mobil ve el konsolu ekosistemlerine mağazaya yüklenmeye hazır paket üretebilmesi.
 
@@ -256,7 +258,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 14 · Varlık Boru Hattı (Asset Pipeline 2.0), Sıkıştırılmış `.pak v2` ve Modlama Desteği
+### Alan 14 · Varlık Boru Hattı (Asset Pipeline 2.0), Sıkıştırılmış `.pak v2` ve Modlama Desteği <!-- Varlıklar ve modlama -->
 
 **Mimari sıçrama:** On binlerce görsel, ses ve harita içeren büyük ticari 2D projelerde bile saniyeler süren artımlı paketleme, anında diskten akış ve güvenli oyuncu modlama ekosistemi kurmak.
 
@@ -271,7 +273,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 15 · Gözlemlenebilirlik, Canlı Telemetri, Zaman Yolculuklu Hata Ayıklama ve Profilleme
+### Alan 15 · Gözlemlenebilirlik, Canlı Telemetri, Zaman Yolculuklu Hata Ayıklama ve Profilleme <!-- Hata ayıklama ve profilleme -->
 
 **Mimari sıçrama:** Geliştiricinin "oyun neden tek bir karede takıldı?" veya "bu fizik hatası 10 saniye önce nasıl oluştu?" sorularını harici araç kurmadan doğrudan Studio içinde saniyeler içinde yanıtlaması.
 
@@ -286,7 +288,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 16 · Otomatik Kalite Güvencesi, Fuzzing, Biçimsel Sağlamlık ve Performans Kapıları
+### Alan 16 · Otomatik Kalite Güvencesi, Fuzzing, Biçimsel Sağlamlık ve Performans Kapıları <!-- Kalite ve performans -->
 
 **Mimari sıçrama:** Mathot 2.0'daki güçlü test kültürünü (CTest + ASan/LSan/UBSan + Studio UI testleri), bozuk/kötücül girdi dosyalarına ve uzun süreli çalışma hatalarına karşı matematiksel düzeyde sarsılmaz bir güvenlik ağına yükseltmek.
 
@@ -301,7 +303,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 17 · Yapay Zekâ Destekli Yerel Üretim Araçları ve Ajan Dostu (Agent-Native) Motor Mimarisi
+### Alan 17 · Yapay Zekâ Destekli Yerel Üretim Araçları ve Ajan Dostu (Agent-Native) Motor Mimarisi <!-- Ajanlar ve otomasyon -->
 
 **Mimari sıçrama:** Mathot'u hem insan geliştiriciler hem de otonom yapay zekâ kodlama ajanları (OpenBot, Claude Code, Codex, Cursor vb.) tarafından sıfır sürtünmeyle sürülebilen dünyanın ilk **birinci sınıf Agent-Native C23 2D oyun motoru** yapmak.
 
@@ -316,7 +318,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 18 · Tür Şablonları, Örnek Oyun Kütüphanesi ve Etkileşimli Öğrenme Ekosistemi
+### Alan 18 · Tür Şablonları, Örnek Oyun Kütüphanesi ve Etkileşimli Öğrenme Ekosistemi <!-- Şablonlar ve öğrenme -->
 
 **Mimari sıçrama:** Hiç oyun motoru kullanmamış bir öğrencinin de deneyimli bir C programcısının da dakikalar içinde kendi türüne uygun çalışan bir temel üzerinden üretime başlayabilmesi.
 
@@ -331,7 +333,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 19 · Ekosistem, Paket Yöneticisi, Açık Standart Köprüleri ve Topluluk Altyapısı
+### Alan 19 · Ekosistem, Paket Yöneticisi, Açık Standart Köprüleri ve Topluluk Altyapısı <!-- Ekosistem ve paket yönetimi -->
 
 **Mimari sıçrama:** Mathot'u kapalı bir ada olmaktan çıkarıp sanatçıların ve programcıların halihazırda sevdiği açık araçlarla gerçek zamanlı konuşan ve tek komutla kurulan bir ekosisteme dönüştürmek.
 
@@ -345,7 +347,7 @@ Aşağıdaki her hedef benzersiz bir kimlik (`GH-AA.HH`) taşır ve doğrudan uy
 
 ---
 
-### Alan 20 · Mathot 3.0 Ufku — 2.5D Hibrit Derinlik (HD-2D), Yüksek Frekanslı Sunum ve Ticari Ölçek
+### Alan 20 · Mathot 3.0 Ufku — 2.5D Hibrit Derinlik (HD-2D), Yüksek Frekanslı Sunum ve Ticari Ölçek <!-- 2.5D ve ticari ölçek -->
 
 **Mimari sıçrama:** Saf 2D motor kimliğini ve sadeliğini asla 3B motor karmaşasına kurban etmeden, modern ticari 2D başyapıtlarda (*HD-2D*, izometrik derinlikli aksiyon, dev simülasyonlar) aranan derinlik ve donanım sınırlarını açmak.
 
@@ -382,7 +384,7 @@ Her ileri seviye hedef, öznel beğeniyle değil aşağıdaki sert mühendislik 
 
 ## 5. Uygulama Yönetişimi ve Dalga Kabul Protokolü
 
-Bu belgedeki 180 hedef rastgele sırayla veya doğrulanmamış büyük yığınlar hâlinde değil, Mathot'un kanıtlanmış **Dalga (Wave) Disiplini** ile hayata geçirilir:
+Her hedef [atlas güncelleme kurallarına](atlas/README.md) göre tanımlandığı anda README çubuklarına eklenir. Uygulama dalgalar hâlinde ilerler.
 
 1. **Atomik Dalga Paketleri:** Her geliştirme dalgası bu belgedeki hedeflerden birbiriyle uyumlu `1–3` hedef kimliğini (`ör. GH-07.01 + GH-06.03`) seçer ve [Dalga Kuyruğuna](DALGA_KUYRUGU.md) işler.
 2. **Tasarım ve ABI Kontrolü:** Genel bir başlık (`include/mathot/`) veya [`mathot_sdk2d.h`](../assets/editor/mathot_sdk2d.h) değişecekse geriye uyumluluk ve `examples/consumer` tüketici testi ilk adımda planlanır.

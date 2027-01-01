@@ -5,6 +5,8 @@ Bu belge [vizyon](ROADMAP.md), [2D motor yol haritası](ROADMAP.md),
 otonom geliştirme paketlerini (`Dalga 1–13`) ve insan/dış donanım
 gerektiren maddeleri (`BLOCKED_HUMAN`) izler.
 
+Her yeni hedef ve paket durumunda [README göstergelerini](atlas/README.md) aynı teslimde yenile. [Paket kapsamı](atlas/HEDEFLER.md) benzersiz GH kimlikleri üzerinden hesaplanır.
+
 ## Durum İşaretleri
 
 - `[ ]` Planlandı

@@ -10,7 +10,9 @@
 
 | Soru | Belge |
 |---|---|
-| Yeni dönem (2.1 → 3.0+) uzun vadeli 180 ileri seviye mühendislik hedefi nedir? | [Gelecek hedefleri ve mimari vizyon](GELECEK_HEDEFLERI.md) |
+| Yeni dönem (2.1 → 3.0+) mühendislik hedefleri nelerdir? | [Gelecek hedefleri ve mimari vizyon](GELECEK_HEDEFLERI.md) |
+| Hangi hedefler için paket teslim edildi? | [Hedefler ve paketler](atlas/HEDEFLER.md) |
+| İlk kullanıcı testi nasıl yapılır? | [Oturum adımları](KABUL_KRITERLERI.md#ilk-kullanıcı-oturumu) |
 | 2D hedeflerini nasıl takip ederim? | [İlerleme haritası](atlas/README.md) |
 | Değişiklikler ne zaman GitHub’a gider? | [Eşitleme kararı](kararlar/003-esitleme-atlas.md) |
 | Colab ile işlemci testlerini nasıl çalıştırırım? | [Colab ve ajan akışı](COLAB.md) |
