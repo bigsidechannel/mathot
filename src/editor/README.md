@@ -188,3 +188,27 @@ denetimli değişken deposu (`MtVarStore`, `MT_VAR_STORE_MAX = 64`) sağlar:
   eksik kimlik, `NaN`/`Inf` veya kapsam/sahip uyumsuzluğunda depo bayt
   düzeyinde değişmez. [Çekirdek testi](../../tests/editor_vars.c) başarı ve
   tüm hata yollarını grafik olmadan doğrular.
+
+## Sıralı olay kuyruğu · D15.3
+
+[`editor_events.h`](include/mathot/editor_events.h) ve [`events.c`](events.c),
+yığın tahsisi, SDL3 veya Vulkan bağımlılığı olmadan sabit adımlı deterministik
+olay kuyruğu (`MtEventQueue`, `MT_EVENT_QUEUE_MAX_CAPACITY = 64`) sağlar:
+
+- Altı olay kaynağı ve deterministik sıralama: `INPUT`, `CONTACT`, `TIMER`,
+  `SCRIPT`, `C23` ve `VAR_CHANGED` olayları her sabit adımda (`step_index`)
+  öncelik (yüksekten düşüğe), kaynak sırası ve monoton sıra numarası (`seq`)
+  ile kotalı işlenir; `step_trace_hash`, `trace_hash` ve `mt_event_queue_hash`
+  deterministik 64-bit FNV-1a özeti üretir.
+- `MtVarStore` ve `MtEventBus` entegrasyonu: `mt_event_queue_var_set` gerçek
+  değişimde otomatik `VAR_CHANGED` olayı üretir (taşma veya döngüde depo
+  yazımını geri alır); `mt_event_queue_bridge_*`, `mt_event_queue_ingest_bus`
+  ve `mt_event_queue_publish_bus` mevcut `include/mathot/events.h` API'sini
+  değiştirmeden iki yönlü köprü sunar.
+- Taşma, döngü, zincir derinliği ve kota koruması: kapasite aşımında
+  `MT_EVENT_DIAG_OVERFLOW`, doğrudan (`A -> A`) veya dolaylı (`A -> B -> A`)
+  yeniden tetiklemelerde `MT_EVENT_DIAG_LOOP`, derinlik aşımında
+  `MT_EVENT_DIAG_CHAIN_DEPTH` ve adım kotasında `MT_EVENT_DIAG_QUOTA` tanısı
+  üretilip aynı adımda durulur; `mt_event_queue_recover_step` sonraki adıma
+  temiz geçiş sağlar. [Çekirdek testi](../../tests/editor_events.c) başarı ve
+  tüm sınır/hata yollarını grafik olmadan doğrular.
