@@ -28,8 +28,11 @@ static void diagnose_rules(Studio *s) {
   for (int i = 0; i < s->studio_rule_count; ++i) {
     const StudioRule *r = &s->studio_rules[i];
     char msg[128];
-    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
-        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_CALL_SCRIPT) {
+    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_VAR_CHANGED ||
+        r->effect < SR_ACT_MOVE || r->effect > SR_ACT_CALL_SCRIPT ||
+        !mt_rules_condition_valid(&r->condition) ||
+        (r->trigger == SR_TRIG_VAR_CHANGED &&
+         r->condition.kind != MT_RULE_COND_VAR)) {
       SDL_snprintf(msg, sizeof(msg), "Rule #%d · Invalid rule type", i + 1);
       editor_cmd_push_diag(s, r->source_id, msg);
       continue;
@@ -422,8 +425,25 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     studio_status(s, "Cannot add objects while playing.");
     return;
   }
-  if (cmd == MT_ECMD_ADD_RULE && s->app.playing) {
-    studio_status(s, "Cannot add rules while playing.");
+  if (cmd == MT_ECMD_ADD_RULE) {
+    if (s->app.playing) {
+      studio_status(s, "Cannot add rules while playing.");
+      return;
+    }
+    const uint64_t source_id =
+        editor_selection(s)
+            ? editor_selection(s)->id
+            : (s->app.scene.count > 0U ? s->app.scene.nodes[0].id : 1U);
+    MtRuleEntry entry = {0};
+    if (mt_rules_build_preset(
+            MT_RULE_PRESET_TIMER_SCORE,
+            (MtRulePresetSpec){.source_id = source_id, .interval_ms = 250U},
+            &entry) != MT_SUCCESS ||
+        !studio_add_unified_rule(s, &entry)) {
+      studio_status(s, "Project rule limit reached.");
+      return;
+    }
+    studio_status(s, "Score rule added.");
     return;
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY) {
@@ -851,6 +871,18 @@ void editor_finish_edit(Studio *s, bool commit) {
   s->edit_field = -1;
 }
 
+bool studio_add_unified_rule(Studio *s, const MtRuleEntry *entry) {
+  if (!s || !entry || s->studio_rule_count >= STUDIO_RULES_MAX)
+    return false;
+  if (mt_rules_validate_entry(entry) != MT_SUCCESS)
+    return false;
+  StudioRule rule = {0};
+  studio_rule_from_entry(entry, &rule);
+  s->studio_rules[s->studio_rule_count++] = rule;
+  s->offset = s->studio_rule_count;
+  return true;
+}
+
 void editor_add_contact_rule(Studio *s, StudioEffect effect) {
   const MtEditorNode *source = editor_selection(s);
   if (!source) {
@@ -872,33 +904,46 @@ void editor_add_contact_rule(Studio *s, StudioEffect effect) {
     studio_status(s, "Add a second object to the scene as collide target.");
     return;
   }
-  StudioRule rule = {.trigger = SR_TRIG_COLLIDE,
-                     .effect = effect,
-                     .source_id = source->id,
-                     .target_id = target->id};
+  const char *audio_payload = NULL;
+  MtRulePreset preset = MT_RULE_PRESET_COLLIDE_SCORE;
   if (effect == SR_ACT_PLAY_AUDIO) {
     for (int m = 0; m < s->count; ++m) {
       if (s->media[m].audio && !s->media[m].broken) {
-        SDL_strlcpy(rule.payload, s->media[m].path, sizeof(rule.payload));
+        audio_payload = s->media[m].path;
         break;
       }
     }
-    if (!rule.payload[0]) {
+    if (!audio_payload || !audio_payload[0]) {
       studio_status(s, "Add a WAV asset before creating a hit audio rule.");
       return;
     }
+    preset = MT_RULE_PRESET_COLLIDE_AUDIO;
+  } else if (effect == SR_ACT_ADD_SCORE) {
+    preset = MT_RULE_PRESET_COLLIDE_SCORE;
+  } else if (effect == SR_ACT_COLLECT) {
+    preset = MT_RULE_PRESET_COLLIDE_COLLECT;
   } else if (effect == SR_ACT_SET_VAR) {
-    SDL_strlcpy(rule.payload, "keys+=1", sizeof(rule.payload));
+    preset = MT_RULE_PRESET_COLLIDE_SET_VAR;
   } else if (effect == SR_ACT_IF_VAR_SCENE) {
-    SDL_strlcpy(rule.payload, "keys>=1:restart", sizeof(rule.payload));
+    preset = MT_RULE_PRESET_COLLIDE_IF_SCENE;
   } else if (effect == SR_ACT_FSM_TRIGGER) {
-    SDL_strlcpy(rule.payload, "Move", sizeof(rule.payload));
+    preset = MT_RULE_PRESET_COLLIDE_FSM;
   } else if (effect == SR_ACT_CALL_SCRIPT) {
-    SDL_strlcpy(rule.payload, "scripts/main.mt2#on_rule(10)",
-                sizeof(rule.payload));
+    preset = MT_RULE_PRESET_COLLIDE_SCRIPT;
+  } else {
+    studio_status(s, "Unsupported rule effect.");
+    return;
   }
-  s->studio_rules[s->studio_rule_count++] = rule;
-  s->offset = s->studio_rule_count;
+  MtRuleEntry entry = {0};
+  if (mt_rules_build_preset(preset,
+                            (MtRulePresetSpec){.source_id = source->id,
+                                               .target_id = target->id,
+                                               .payload = audio_payload},
+                            &entry) != MT_SUCCESS ||
+      !studio_add_unified_rule(s, &entry)) {
+    studio_status(s, "Invalid rule configuration rejected.");
+    return;
+  }
   char msg[160];
   SDL_snprintf(msg, sizeof(msg), "%s · on collide with %s: %s", source->name,
                target->name,

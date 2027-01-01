@@ -649,9 +649,193 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(parsed_version, 2)
         self.assertEqual(parsed[0].payload, rules[0].payload)
         with self.assertRaises(ValueError):
+            rb.parse_rules_bytes(data.replace(b"mathot-rules-v2", b"mathot-rules-v4"))
+        with self.assertRaises(ValueError):
             rb.parse_rules_bytes(data.replace(b"mathot-rules-v2", b"mathot-rules-v3"))
         with self.assertRaises(ValueError):
             rb.parse_rules_bytes(data.replace(b"on_hit", b"on_hix"))
+
+    def test_rules_v3_conditions_upgrade_and_lsp(self) -> None:
+        for text in (
+            "always",
+            "var:alive:bool==true",
+            "var:alive#5:bool!=false",
+            "var:keys:int>=1",
+            "var:score#12:int<-42",
+            "var:hp:float<=25.5",
+            "var:vel#3:float>-1.25",
+            "var:zero:float==0.0",
+            "var:phase:str==boss_1",
+            "var:tag#9:str!=",
+        ):
+            cond = rb.parse_condition(text)
+            self.assertEqual(rb.format_condition(cond), text)
+        for bad in (
+            "", "never", "var::int==1", "var:1bad:int==1", "var:keys#0:int==1",
+            "var:alive:bool<true", "var:alive:bool==1", "var:tag:str>=abc",
+            "var:tag:str==a|b", "var:hp:float==nan", "var:keys:int==9223372036854775808",
+        ):
+            with self.assertRaises(ValueError, msg=bad):
+                rb.parse_condition(bad)
+
+        v3_rules = [
+            rb.RuleEntry(0, 0, 1, 0, 4.5, 0, "",
+                         rb.parse_condition("var:can_move:bool==true")),
+            rb.RuleEntry(1, 2, 1, 2, 0.0, 0, "restart",
+                         rb.parse_condition("var:keys:int>=1")),
+            rb.RuleEntry(3, 3, 1, 0, 0.0, 0, "",
+                         rb.parse_condition("var:hp#2:float<=0.5")),
+            rb.RuleEntry(1, 8, 1, 2, 0.0, 0,
+                         "scripts/main.mt2#on_hit(10, true, $score)",
+                         rb.parse_condition("var:phase:str==ready")),
+        ]
+        ver, raw = rb.format_rules_bytes(v3_rules)
+        self.assertEqual(ver, 3)
+        self.assertTrue(raw.startswith(b"mathot-rules-v3\nchecksum="))
+        pver, parsed = rb.parse_rules_bytes(raw)
+        self.assertEqual(pver, 3)
+        self.assertEqual(len(parsed), 4)
+        self.assertEqual(rb.format_condition(parsed[2].condition),
+                         "var:hp#2:float<=0.5")
+
+        legacy = [
+            rb.RuleEntry(1, 6, 1, 2, 0.0, 0, "keys>=2:scenes/next.mtscene"),
+            rb.RuleEntry(2, 3, 1, 0, 0.0, 250, ""),
+        ]
+        upgraded = rb.upgrade_rules_v3(legacy)
+        self.assertEqual(upgraded[0].effect, rb.ACT_SWITCH_SCENE)
+        self.assertEqual(rb.format_condition(upgraded[0].condition),
+                         "var:keys:int>=2")
+        self.assertEqual(upgraded[0].payload, "scenes/next.mtscene")
+
+        # LSP analysis + hover + definition on v3 .rules file.
+        with tempfile.TemporaryDirectory(prefix="mathot_v3_lsp_") as td:
+            root = Path(td)
+            proj = build_project(root)
+            v3_path = proj / "scenes" / "main.mtscene.rules"
+            v3_path.write_bytes(raw)
+            code, report = check_json(v3_path, proj)
+            self.assertEqual(code, 0, report)
+            res = run_cli("rules", "to-script", str(v3_path),
+                          "--scene", str(proj / "scenes" / "main.mtscene"))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("(mathot-rules-v3)", res.stdout)
+            self.assertIn("rule_var_get(RuleVar.VAR_CAN_MOVE) == 1", res.stdout)
+            self.assertIn("rule_var_get(RuleVar.VAR_HP) <= 500000", res.stdout)
+            out_mt2 = root / "v3_exported.mt2"
+            out_mt2.write_text(res.stdout, encoding="utf-8")
+            chk = run_lsp("--check", str(out_mt2), "--root", str(proj))
+            self.assertEqual(chk.returncode, 0, chk.stdout)
+
+    def test_c_python_byte_parity(self) -> None:
+        c_bin = os.environ.get("MATHOT_EDITOR_RULES_BIN", "")
+        if not c_bin or not Path(c_bin).is_file():
+            self.skipTest("MATHOT_EDITOR_RULES_BIN not set")
+
+        with tempfile.TemporaryDirectory(prefix="mathot_rules_parity_") as td:
+            root = Path(td)
+            proj = build_project(root)
+            scene_path = proj / "scenes" / "main.mtscene"
+            scene_nodes = rb.parse_scene_node_names(scene_path.read_bytes())
+
+            cases = [
+                ("v1", [
+                    rb.RuleEntry(0, 0, 1, 0, 3.0, 0, ""),
+                    rb.RuleEntry(1, 1, 1, 2, 0.0, 0, "assets/hit.wav"),
+                    rb.RuleEntry(1, 5, 1, 2, 0.0, 0, "keys+=1"),
+                    rb.RuleEntry(1, 6, 1, 2, 0.0, 0, "keys>=1:restart"),
+                    rb.RuleEntry(2, 3, 1, 0, 0.0, 250, ""),
+                ], False, False),
+                ("v2", [
+                    rb.RuleEntry(0, 0, 1, 0, 3.0, 0, ""),
+                    rb.RuleEntry(1, 8, 1, 2, 0.0, 0,
+                                 "scripts/main.mt2#on_hit(10, true, $score)"),
+                    rb.RuleEntry(1, 7, 1, 2, 0.0, 0, "GotKey"),
+                ], True, False),
+                ("v3", [
+                    rb.RuleEntry(0, 0, 1, 0, 4.5, 0, "",
+                                 rb.parse_condition("var:can_move:bool==true")),
+                    rb.RuleEntry(1, 2, 1, 2, 0.0, 0, "restart",
+                                 rb.parse_condition("var:keys#4:int>=-2")),
+                    rb.RuleEntry(2, 3, 1, 0, 0.0, 250, "",
+                                 rb.parse_condition("var:alive:bool!=false")),
+                    rb.RuleEntry(3, 3, 1, 0, 0.0, 0, "",
+                                 rb.parse_condition("var:hp#2:float<=-1.25")),
+                    rb.RuleEntry(1, 8, 1, 2, 0.0, 0,
+                                 "scripts/main.mt2#on_hit(10, true, $var:keys)",
+                                 rb.parse_condition("var:phase:str==boss_1")),
+                    rb.RuleEntry(1, 5, 1, 2, 0.0, 0, "keys-=1",
+                                 rb.parse_condition("always")),
+                ], False, True),
+            ]
+            for label, entries, fv2, fv3 in cases:
+                _ver, py_doc = rb.format_rules_bytes(entries, force_v2=fv2,
+                                                     force_v3=fv3)
+                doc_path = root / f"{label}.rules"
+                doc_path.write_bytes(py_doc)
+
+                c_rt = subprocess.run(
+                    [c_bin, "--parity-roundtrip", str(doc_path)],
+                    capture_output=True, check=False, timeout=20)
+                self.assertEqual(c_rt.returncode, 0, f"{label} C roundtrip failed")
+                self.assertEqual(c_rt.stdout, py_doc,
+                                 f"{label} C vs Python document bytes diverged")
+
+                # Upgrade to v3 byte-for-byte parity.
+                _v3, py_v3 = rb.format_rules_bytes(rb.upgrade_rules_v3(entries),
+                                                   force_v3=True)
+                c_up = subprocess.run(
+                    [c_bin, "--parity-roundtrip", str(doc_path), "v3"],
+                    capture_output=True, check=False, timeout=20)
+                self.assertEqual(c_up.returncode, 0, f"{label} C v3 upgrade failed")
+                self.assertEqual(c_up.stdout, py_v3,
+                                 f"{label} C vs Python v3 upgrade bytes diverged")
+
+                # Script 2.0 export byte-for-byte parity (with and without scene).
+                py_script = rb.export_rules_to_script2(entries).encode("utf-8")
+                c_sc = subprocess.run(
+                    [c_bin, "--parity-to-script", str(doc_path)],
+                    capture_output=True, check=False, timeout=20)
+                self.assertEqual(c_sc.returncode, 0, f"{label} C to-script failed")
+                self.assertEqual(c_sc.stdout, py_script,
+                                 f"{label} C vs Python Script 2.0 bytes diverged")
+
+                py_script_s = rb.export_rules_to_script2(
+                    entries, scene_nodes).encode("utf-8")
+                c_scs = subprocess.run(
+                    [c_bin, "--parity-to-script", str(doc_path), str(scene_path)],
+                    capture_output=True, check=False, timeout=20)
+                self.assertEqual(c_scs.returncode, 0,
+                                 f"{label} C to-script --scene failed")
+                self.assertEqual(c_scs.stdout, py_script_s,
+                                 f"{label} C vs Python Script 2.0+scene diverged")
+
+            # Negative parity corpus: both C and Python must reject every case.
+            def mk_doc(tag: str, body: str) -> bytes:
+                b = body.encode("utf-8")
+                return f"{tag}\nchecksum={rb.fnv1a_64(b)}\n".encode("ascii") + b
+
+            bad_docs = [
+                ("bad_sum", b"mathot-rules-v3\nchecksum=0000000000000000\nrule|0|0|1|0|3.0000|0|always|\n"),
+                ("v4", mk_doc("mathot-rules-v4", "rule|0|0|1|0|3.0000|0|always|\n")),
+                ("v3_8cols", mk_doc("mathot-rules-v3", "rule|0|0|1|0|3.0000|0|\n")),
+                ("var_chg_always", mk_doc("mathot-rules-v3", "rule|3|3|1|0|0.0000|0|always|\n")),
+                ("double_cond", mk_doc("mathot-rules-v3", "rule|1|6|1|2|0.0000|0|var:keys:int>=1|keys>=1:restart\n")),
+                ("bool_lt", mk_doc("mathot-rules-v3", "rule|1|3|1|2|0.0000|0|var:a:bool<true|\n")),
+                ("bad_set_var", mk_doc("mathot-rules-v3", "rule|1|5|1|2|0.0000|0|always|nope\n")),
+                ("trav_audio", mk_doc("mathot-rules-v3", "rule|1|1|1|2|0.0000|0|always|../evil.wav\n")),
+                ("overflow_65", mk_doc("mathot-rules-v3", "rule|2|3|1|0|0.0000|250|always|\n" * 65)),
+            ]
+            for name, raw_bad in bad_docs:
+                bad_path = root / f"bad_{name}.rules"
+                bad_path.write_bytes(raw_bad)
+                with self.assertRaises(ValueError, msg=f"Python accepted {name}"):
+                    rb.parse_rules_bytes(raw_bad)
+                c_res = subprocess.run(
+                    [c_bin, "--parity-roundtrip", str(bad_path)],
+                    capture_output=True, check=False, timeout=20)
+                self.assertNotEqual(c_res.returncode, 0,
+                                    f"C accepted invalid case {name}")
 
 
 if __name__ == "__main__":

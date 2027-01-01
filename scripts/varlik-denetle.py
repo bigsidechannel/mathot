@@ -57,15 +57,15 @@ def parse_checksummed_lines(path: Path, tag: str) -> list[str]:
 
 
 def parse_rules_lines(path: Path) -> tuple[str, list[str]]:
-    """mathot-rules-v1 ve mathot-rules-v2 belgelerini aynı denetimlerle okur."""
+    """mathot-rules-v1, v2 ve v3 belgelerini aynı denetimlerle okur."""
     if not path.is_file():
         raise SystemExit(f"Hata: Dosya bulunamadı veya düzenli dosya değil: {path}")
     raw = path.read_bytes()
-    for tag in ("mathot-rules-v1", "mathot-rules-v2"):
+    for tag in ("mathot-rules-v1", "mathot-rules-v2", "mathot-rules-v3"):
         if raw.startswith(f"{tag}\nchecksum=".encode("utf-8")):
             return tag, parse_checksummed_lines(path, tag)
     raise SystemExit(
-        f"Hata: Geçersiz kural başlığı (mathot-rules-v1/v2 bekleniyordu): {path}"
+        f"Hata: Geçersiz kural başlığı (mathot-rules-v1/v2/v3 bekleniyordu): {path}"
     )
 
 
@@ -183,6 +183,124 @@ def _rule_arg_ok(token: str) -> bool:
     return True
 
 
+def _rule_var_name_ok(name: str) -> bool:
+    if not name or len(name) >= 64:
+        return False
+    if not (name[0].isascii() and (name[0].isalpha() or name[0] == "_")):
+        return False
+    return all(c.isascii() and (c.isalnum() or c == "_") for c in name[1:])
+
+
+def _rule_float_ok(text: str) -> bool:
+    if not text:
+        return False
+    body = text[1:] if text[0] in "+-" else text
+    if not body:
+        return False
+    parts = body.split(".")
+    if len(parts) > 2:
+        return False
+    if not parts[0].isascii() or not parts[0].isdigit():
+        return False
+    if len(parts) == 2 and (not parts[1].isascii() or not parts[1].isdigit()):
+        return False
+    try:
+        v = float(text)
+    except ValueError:
+        return False
+    return v == v and v not in (float("inf"), float("-inf"))
+
+
+def _validate_rule_condition(cond: str) -> bool:
+    """mathot-rules-v3 koşul alanını doğrular; değişken koşulu ise True döner."""
+    def bad(reason: str) -> SystemExit:
+        return SystemExit(f"Hata: Geçersiz kural koşulu ({reason}): {cond}")
+
+    if not cond or len(cond.encode("utf-8")) >= 192:
+        raise bad("boş veya çok uzun")
+    if cond == "always":
+        return False
+    if not cond.startswith("var:"):
+        raise bad("'always' veya 'var:' bekleniyordu")
+    sep = cond.find(":", 4)
+    if sep <= 4 or sep + 1 >= len(cond):
+        raise bad("değişken/tür ayracı eksik")
+    left = cond[4:sep]
+    if "#" in left:
+        name, id_s = left.split("#", 1)
+        if not id_s.isascii() or not id_s.isdigit() or int(id_s) <= 0:
+            raise bad("geçersiz değişken kimliği")
+    else:
+        name = left
+    if not _rule_var_name_ok(name):
+        raise bad(f"geçersiz değişken adı: {name}")
+    rhs = cond[sep + 1:]
+    for vtype in ("bool", "int", "float", "str"):
+        if rhs.startswith(vtype):
+            rhs = rhs[len(vtype):]
+            break
+    else:
+        raise bad("geçersiz değişken türü")
+    for op in ("==", "!=", "<=", ">=", "<", ">"):
+        if rhs.startswith(op):
+            lit = rhs[len(op):]
+            break
+    else:
+        raise bad("geçersiz karşılaştırma işleci")
+    if vtype == "bool":
+        if op not in ("==", "!=") or lit not in ("true", "false"):
+            raise bad("geçersiz bool koşulu")
+    elif vtype == "int":
+        try:
+            _rule_parse_i64(lit)
+        except ValueError as exc:
+            raise bad("geçersiz tamsayı değeri") from exc
+    elif vtype == "float":
+        if not _rule_float_ok(lit):
+            raise bad("geçersiz ondalık değer")
+    else:
+        if op not in ("==", "!=") or len(lit.encode("utf-8")) >= 64:
+            raise bad("geçersiz metin koşulu")
+        if any(ord(c) < 32 or ord(c) == 127 or c == "|" for c in lit):
+            raise bad("metin koşulunda geçersiz karakter")
+    return True
+
+
+def _validate_rule_var_assign(payload: str) -> None:
+    eq = payload.find("=")
+    if eq <= 0:
+        raise SystemExit(f"Hata: Geçersiz SET_VAR yükü: {payload}")
+    nlen = eq - 1 if payload[eq - 1] in "+-" else eq
+    if not _rule_ident_ok(payload[:nlen]):
+        raise SystemExit(f"Hata: Geçersiz SET_VAR değişkeni: {payload}")
+    try:
+        _rule_parse_i64(payload[eq + 1:])
+    except ValueError as exc:
+        raise SystemExit(f"Hata: Geçersiz SET_VAR değeri: {payload}") from exc
+
+
+def _validate_rule_var_scene(payload: str) -> None:
+    colon = payload.find(":")
+    if colon <= 0 or colon + 1 >= len(payload):
+        raise SystemExit(f"Hata: Geçersiz IF_VAR_SCENE yükü: {payload}")
+    op_pos, op_len = -1, 0
+    for i in range(colon):
+        if i + 1 < colon and payload[i:i + 2] in (">=", "<=", "=="):
+            op_pos, op_len = i, 2
+            break
+        if payload[i] in (">", "<"):
+            op_pos, op_len = i, 1
+            break
+    if op_pos <= 0 or not _rule_ident_ok(payload[:op_pos]):
+        raise SystemExit(f"Hata: Geçersiz IF_VAR_SCENE koşulu: {payload}")
+    try:
+        _rule_parse_i64(payload[op_pos + op_len:colon])
+    except ValueError as exc:
+        raise SystemExit(f"Hata: Geçersiz IF_VAR_SCENE değeri: {payload}") from exc
+    if not is_safe_rel_path(payload[colon + 1:]):
+        raise SystemExit(f"Hata: Güvensiz IF_VAR_SCENE sahnesi: {payload}")
+
+
 def _validate_rule_script_call(payload: str) -> str:
     """<yol>#<işlev>(<argümanlar>) çağrısını doğrular ve göreli yolu döndürür."""
     def bad(reason: str) -> SystemExit:
@@ -265,19 +383,41 @@ def collect_refs(proj_dir: Path) -> dict[str, set[str]]:
             if not rules.is_file():
                 raise SystemExit(f"Hata: Kural yolu düzenli dosya değil: {rules}")
             tag, rule_lines = parse_rules_lines(rules)
+            is_v3 = tag == "mathot-rules-v3"
             for line in rule_lines:
-                parts = line.split("|", 7)
-                if len(parts) < 7 or parts[0] != "rule":
-                    raise SystemExit(f"Hata: Bozuk kural satırı: {rules}")
-                payload = parts[7].strip() if len(parts) == 8 else ""
-                if parts[2].strip() == "8":
-                    if tag != "mathot-rules-v2" or len(parts) != 8:
+                parts = line.split("|")
+                if is_v3:
+                    if len(parts) != 9 or parts[0] != "rule":
+                        raise SystemExit(f"Hata: Bozuk v3 kural satırı: {rules}")
+                else:
+                    if len(parts) not in (7, 8) or parts[0] != "rule":
+                        raise SystemExit(f"Hata: Bozuk kural satırı: {rules}")
+                trig_s = parts[1].strip()
+                eff_s = parts[2].strip()
+                if trig_s not in (("0", "1", "2", "3") if is_v3 else ("0", "1", "2")):
+                    raise SystemExit(f"Hata: Geçersiz kural tetikleyicisi ({trig_s}): {rules}")
+                has_cond = False
+                if is_v3:
+                    has_cond = _validate_rule_condition(parts[7])
+                    if trig_s == "3" and not has_cond:
+                        raise SystemExit(f"Hata: VAR_CHANGED tetikleyicisi değişken koşulu gerektirir: {rules}")
+                    if eff_s == "6" and has_cond:
+                        raise SystemExit(f"Hata: IF_VAR_SCENE ek v3 koşuluyla birleştirilemez: {rules}")
+                    payload = parts[8].strip()
+                else:
+                    payload = parts[7].strip() if len(parts) == 8 else ""
+                if eff_s == "8":
+                    if tag not in ("mathot-rules-v2", "mathot-rules-v3") or (not is_v3 and len(parts) != 8):
                         raise SystemExit(
-                            "Hata: effect 8 yalnızca mathot-rules-v2 içinde ve "
-                            f"8 alanla kullanılabilir: {rules}"
+                            "Hata: effect 8 yalnızca mathot-rules-v2/v3 içinde "
+                            f"kullanılabilir: {rules}"
                         )
                     _validate_rule_script_call(payload)
                     continue
+                if is_v3 and eff_s == "5":
+                    _validate_rule_var_assign(payload)
+                elif is_v3 and eff_s == "6":
+                    _validate_rule_var_scene(payload)
                 if payload.startswith("assets/"):
                     if not is_safe_rel_path(payload, "assets/"):
                         raise SystemExit(f"Hata: Geçersiz kural varlık yolu ({payload}): {rules}")
@@ -377,11 +517,15 @@ def rewrite_rules(path: Path, mapping: dict[str, str]) -> bool:
     if not path.exists():
         return False
     tag, lines = parse_rules_lines(path)
+    is_v3 = tag == "mathot-rules-v3"
     body_lines = []
     changed = False
     for line in lines:
-        parts = line.split("|", 7)
-        if len(parts) == 8 and parts[7] in mapping:
+        parts = line.split("|")
+        if is_v3 and len(parts) == 9 and parts[8] in mapping:
+            parts[8] = mapping[parts[8]]
+            changed = True
+        elif not is_v3 and len(parts) == 8 and parts[7] in mapping:
             parts[7] = mapping[parts[7]]
             changed = True
         body_lines.append("|".join(parts))

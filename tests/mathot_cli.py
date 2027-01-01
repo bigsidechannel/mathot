@@ -49,7 +49,7 @@ def main() -> int:
 
     rules_help = run_cli("rules", "--help")
     assert rules_help.returncode == 0, rules_help.stderr
-    assert "to-script" in rules_help.stdout
+    assert "to-script" in rules_help.stdout and "v3" in rules_help.stdout
 
     docs_ok = run_cli("check", "docs")
     assert docs_ok.returncode == 0, docs_ok.stdout + docs_ok.stderr

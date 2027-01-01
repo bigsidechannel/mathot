@@ -132,13 +132,16 @@ bool editor_activate_systems(Studio *s, Hit h) {
     else if (s->studio_rule_count >= STUDIO_RULES_MAX)
       studio_status(s, "Project rule limit reached.");
     else {
-      s->studio_rules[s->studio_rule_count++] =
-          (StudioRule){.trigger = SR_TRIG_INPUT,
-                       .effect = SR_ACT_MOVE,
-                       .source_id = editor_selection(s)->id,
-                       .speed = 3.0f};
-      s->offset = s->studio_rule_count;
-      studio_status(s, "Input move rule added.");
+      MtRuleEntry entry = {0};
+      if (mt_rules_build_preset(
+              MT_RULE_PRESET_INPUT_MOVE,
+              (MtRulePresetSpec){.source_id = editor_selection(s)->id,
+                                 .speed = 3.0f},
+              &entry) == MT_SUCCESS &&
+          studio_add_unified_rule(s, &entry))
+        studio_status(s, "Input move rule added.");
+      else
+        studio_status(s, "Invalid move rule rejected.");
     }
     break;
   case RULE_ADD_COLLIDE_AUDIO:
@@ -164,16 +167,8 @@ bool editor_activate_systems(Studio *s, Hit h) {
     break;
   case RULE_TO_SCRIPT: {
     MtRuleEntry entries[STUDIO_RULES_MAX];
-    for (int k = 0; k < s->studio_rule_count; ++k) {
-      const StudioRule *r = &s->studio_rules[k];
-      entries[k].trigger = r->trigger;
-      entries[k].effect = r->effect;
-      entries[k].source_id = r->source_id;
-      entries[k].target_id = r->target_id;
-      entries[k].speed = r->speed;
-      entries[k].interval_ms = r->interval_ms;
-      SDL_strlcpy(entries[k].payload, r->payload, sizeof entries[k].payload);
-    }
+    for (int k = 0; k < s->studio_rule_count; ++k)
+      studio_rule_to_entry(&s->studio_rules[k], &entries[k]);
     char *code = (char *)calloc(32768U, 1U);
     if (!code) {
       studio_status(s, "[!] Failed to convert visual rules to Script 2.0.");
@@ -229,15 +224,19 @@ bool editor_activate_systems(Studio *s, Hit h) {
     if (s->studio_rule_count >= STUDIO_RULES_MAX)
       studio_status(s, "Project rule limit reached.");
     else {
-      StudioRule r = {.trigger = SR_TRIG_TIMER,
-                      .effect = SR_ACT_SWITCH_SCENE,
-                      .source_id =
-                          editor_selection(s) ? editor_selection(s)->id : 0,
-                      .interval_ms = 200};
-      SDL_strlcpy(r.payload, "restart", sizeof(r.payload));
-      s->studio_rules[s->studio_rule_count++] = r;
-      s->offset = s->studio_rule_count;
-      studio_status(s, "Timer scene switch rule added.");
+      MtRuleEntry entry = {0};
+      if (mt_rules_build_preset(
+              MT_RULE_PRESET_TIMER_SCENE,
+              (MtRulePresetSpec){.source_id = editor_selection(s)
+                                                  ? editor_selection(s)->id
+                                                  : 0U,
+                                 .interval_ms = 200U,
+                                 .payload = "restart"},
+              &entry) == MT_SUCCESS &&
+          studio_add_unified_rule(s, &entry))
+        studio_status(s, "Timer scene switch rule added.");
+      else
+        studio_status(s, "Invalid timer rule rejected.");
     }
     break;
   case RULE_CLEAR:

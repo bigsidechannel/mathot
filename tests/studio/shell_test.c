@@ -98,6 +98,7 @@ bool editor_run_parity_input(Studio *s, const char *scene_out,
       fclose(fp);
       return false;
     }
+    studio_step_rules(s, (uint64_t)step_ns, dx, dy);
   }
   fclose(fp);
   FILE *out = fopen(state_path, "w");

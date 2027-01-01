@@ -1052,14 +1052,15 @@ int main(int argc, char **argv) {
       s.app.selected < s.app.scene.count
           ? s.app.scene.nodes[s.app.selected].id
           : (s.app.scene.count > 0 ? s.app.scene.nodes[0].id : 1);
-  s.app.rules[0] = (MtBehaviorRule){
-      .trigger = MT_TRIGGER_TIMER,
-      .interval_ns = UINT64_C(250000000),
-      .effect = MT_EFFECT_ADD_SCORE,
-      .target_node = target,
-      .score_delta = 10,
-  };
-  s.app.rule_count = 1;
+  MtRuleEntry parity_entry = {0};
+  if (mt_rules_build_preset(
+          MT_RULE_PRESET_TIMER_SCORE,
+          (MtRulePresetSpec){.source_id = target, .interval_ms = 250U},
+          &parity_entry) == MT_SUCCESS &&
+      mt_rules_to_behavior(&parity_entry, &s.app.rules[0]) == MT_SUCCESS) {
+    s.app.rule_entries[0] = parity_entry;
+    s.app.rule_count = 1;
+  }
   bool ok = studio_runtime_start_play(&s) &&
             mt_editor_preview_pause(&s.app.preview) == MT_SUCCESS;
   if (ok) {

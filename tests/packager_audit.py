@@ -514,13 +514,112 @@ def check_rules_v2(root: Path) -> None:
             raise AssertionError(f"Bozuk v2 kuralı paketlemede dosya değiştirdi: {label}")
 
 
+def rule_line_v3(trigger: int, effect: int, cond: str, payload: str) -> str:
+    return f"rule|{trigger}|{effect}|1|2|0.0000|0|{cond}|{payload}\n"
+
+
+def check_rules_v3(root: Path) -> None:
+    proj = root / "rules_v3_proj"
+    build_v2_project(proj)
+    write_checksummed(
+        proj / "scenes" / "main.mtscene.rules",
+        "mathot-rules-v3",
+        rule_line_v3(1, 1, "var:alive:bool==true", "assets/hit.wav")
+        + rule_line_v3(3, 3, "var:keys#2:int>=1", "")
+        + rule_line_v3(1, 8, "var:phase:str==ready",
+                       "scripts/main.mt2#on_hit(10, true, $score)"),
+    )
+
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--repair",
+         "--remap", "assets/hit.wav=assets/hit2.wav"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    rules_bytes = (proj / "scenes" / "main.mtscene.rules").read_bytes()
+    if not rules_bytes.startswith(b"mathot-rules-v3\nchecksum="):
+        raise AssertionError("--repair mathot-rules-v3 başlığını korumadı")
+    if b"|var:alive:bool==true|assets/hit2.wav\n" not in rules_bytes:
+        raise AssertionError("--repair v3 koşul ve varlık yolunu korumadı")
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+
+    tools_dir = root / "v3_tools"
+    tools_dir.mkdir()
+    lin_player = tools_dir / "mathot-player"
+    lin_player.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+    lin_player.chmod(0o755)
+    win_player = tools_dir / "mathot-player.exe"
+    win_player.write_bytes(b"MZ-stub")
+    sdl_dll = tools_dir / "SDL3.dll"
+    sdl_dll.write_bytes(b"SDL3-stub")
+    editor_data = tools_dir / "editor-data"
+    editor_data.mkdir()
+    (editor_data / "font.ttf").write_bytes(b"font-stub")
+    dist = root / "v3_dist"
+    name = "kural-v3"
+
+    for target, extra in (
+        ("linux", ["--player", str(lin_player)]),
+        ("windows", ["--player", str(win_player), "--sdl-dll", str(sdl_dll)]),
+    ):
+        res = subprocess.run(
+            [sys.executable, str(PACKAGER), "--target", target, "--project", str(proj),
+             *extra, "--editor-data", str(editor_data), "--out", str(dist), "--name", name],
+            capture_output=True, text=True, timeout=20,
+        )
+        if res.returncode != 0 or "PAKET_OK" not in res.stdout:
+            raise AssertionError(
+                f"mathot-rules-v3 {target} paketi başarısız:\n{res.stdout}{res.stderr}"
+            )
+
+    def make_bad(label: str, body: str) -> Path:
+        copy = root / f"v3_bad_{label}"
+        shutil.copytree(proj, copy)
+        write_checksummed(copy / "scenes" / "main.mtscene.rules",
+                          "mathot-rules-v3", body)
+        return copy
+
+    bad_cases = [
+        ("v3_8cols", "rule|1|3|1|2|0.0000|0|\n", True),
+        ("bad_cond", rule_line_v3(1, 3, "var:alive:bool<true", ""), True),
+        ("var_changed_always", rule_line_v3(3, 3, "always", ""), True),
+        ("double_cond", rule_line_v3(1, 6, "var:keys:int>=1", "keys>=1:restart"), True),
+        ("bad_set_var", rule_line_v3(1, 5, "always", "bad_expr"), True),
+        ("missing_script", rule_line_v3(1, 8, "always", "scripts/ghost.mt2#on_hit(1, true, 2)"), False),
+        ("trav_asset", rule_line_v3(1, 1, "always", "../evil.wav"), True),
+    ]
+    for label, body, audit_rejects in bad_cases:
+        copy = make_bad(label, body)
+        before = snapshot(copy)
+        if audit_rejects:
+            run_expect_fail([sys.executable, str(AUDITOR), str(copy), "--repair"],
+                            f"audit v3 {label}")
+            if snapshot(copy) != before:
+                raise AssertionError(f"Bozuk v3 kuralı denetimde dosya değiştirdi: {label}")
+        run_expect_fail(
+            [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(copy),
+             "--player", str(lin_player), "--editor-data", str(editor_data),
+             "--out", str(dist), "--name", name],
+            f"package v3 {label}",
+        )
+        if snapshot(copy) != before:
+            raise AssertionError(f"Bozuk v3 kuralı paketlemede dosya değiştirdi: {label}")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="mathot_pkg_audit_") as tmp:
         root = Path(tmp)
         valid_proj = check_auditor(root)
         check_packager(root, valid_proj)
         check_rules_v2(root)
-    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1 rules_v2=1")
+        check_rules_v3(root)
+    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1 rules_v2=1 rules_v3=1")
 
 
 if __name__ == "__main__":

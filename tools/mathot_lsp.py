@@ -1636,7 +1636,10 @@ def analyze_rules(text: str, path: Path, index: "WorkspaceIndex") -> RulesAnalys
         line_index = 2 + i
         line = lines[line_index] if line_index < len(lines) else ""
         spans = _field_spans(line)
-        payload_span = spans[7] if len(spans) == 8 else (len(line), len(line))
+        payload_span = (
+            spans[8] if version >= 3 and len(spans) == 9
+            else (spans[7] if len(spans) == 8 else (len(line), len(line)))
+        )
         if version == 1 and rule.effect == rb.ACT_CALL_SCRIPT:
             result.diagnostics.append(Diagnostic(
                 line_index, 0, line_index, max(1, len(line)), SEVERITY_ERROR,
@@ -1966,6 +1969,8 @@ def _enclosing_string(text: str, line: int, col: int) -> tuple[str, int] | None:
 
 def _rules_payload_span(line: str) -> tuple[int, int]:
     spans = _field_spans(line)
+    if len(spans) == 9:
+        return spans[8]
     if len(spans) >= 8:
         return spans[7]
     return (len(line), len(line))
@@ -2470,7 +2475,7 @@ class Server:
                                                encoding="utf-8").split("\n"))]
                 return None
         spans = _field_spans(line_text)
-        if len(spans) == 8:
+        if len(spans) in (8, 9):
             for k in (3, 4):
                 a, b = spans[k]
                 if a <= col <= b:
@@ -2645,9 +2650,30 @@ class Server:
         lines = doc.lines
         line_text = lines[line] if line < len(lines) else ""
         spans = _field_spans(line_text)
-        if len(spans) != 8:
+        if len(spans) not in (8, 9):
             return None
-        payload_start, payload_end = spans[7]
+        if len(spans) == 9:
+            cond_start, cond_end = spans[7]
+            if cond_start <= col <= cond_end:
+                cond_text = line_text[cond_start:cond_end]
+                try:
+                    cond = rb.parse_condition(cond_text)
+                except ValueError as exc:
+                    return {"contents": {"kind": "markdown", "value": (
+                        f"**condition** `{cond_text}`\n\n_invalid: {exc}_")},
+                        "range": self._hover_range(doc, line, cond_start,
+                                                   cond_end)}
+                if cond.kind == rb.COND_NONE:
+                    body = "Always matches (unconditional rule)."
+                else:
+                    body = (f"Variable `{cond.var_name}` "
+                            f"(`{rb.VAR_TYPE_TAG[cond.value_type]}`) "
+                            f"`{rb.CMP_OP_TEXT[cond.op]}`")
+                return {"contents": {"kind": "markdown", "value": (
+                    f"**condition** `{cond_text}`\n\n{body}")},
+                    "range": self._hover_range(doc, line, cond_start,
+                                               cond_end)}
+        payload_start, payload_end = spans[8] if len(spans) == 9 else spans[7]
         if payload_start <= col <= payload_end:
             payload = line_text[payload_start:payload_end]
             try:

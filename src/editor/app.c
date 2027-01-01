@@ -215,7 +215,28 @@ MtResult mt_editor_app_add_rule(MtEditorApp *app, MtBehaviorRule rule) {
   if (!app || app->rule_count >= MT_EDITOR_MAX_RULES) {
     return MT_ERROR_INVALID_ARGUMENT;
   }
+  MtRuleEntry entry = {0};
+  if (mt_rules_from_behavior(&rule, &entry) != MT_SUCCESS) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  app->rule_entries[app->rule_count] = entry;
   app->rules[app->rule_count++] = rule;
+  set_msg(app->status, sizeof(app->status), "Kodsuz davranış kuralı eklendi.");
+  return MT_SUCCESS;
+}
+
+MtResult mt_editor_app_add_rule_entry(MtEditorApp *app,
+                                      const MtRuleEntry *rule) {
+  if (!app || !rule || app->rule_count >= MT_EDITOR_MAX_RULES) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  MtBehaviorRule beh = {0};
+  if (mt_rules_validate_entry(rule) != MT_SUCCESS ||
+      mt_rules_to_behavior(rule, &beh) != MT_SUCCESS) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+  app->rule_entries[app->rule_count] = *rule;
+  app->rules[app->rule_count++] = beh;
   set_msg(app->status, sizeof(app->status), "Kodsuz davranış kuralı eklendi.");
   return MT_SUCCESS;
 }
@@ -333,14 +354,14 @@ MtResult mt_editor_app_command(MtEditorApp *app, MtEditorCmd cmd) {
         app->selected < app->scene.count
             ? app->scene.nodes[app->selected].id
             : (app->scene.count > 0U ? app->scene.nodes[0].id : 1U);
-    const MtBehaviorRule rule = {
-        .trigger = MT_TRIGGER_TIMER,
-        .interval_ns = UINT64_C(250000000),
-        .effect = MT_EFFECT_ADD_SCORE,
-        .target_node = target,
-        .score_delta = 10,
-    };
-    return mt_editor_app_add_rule(app, rule);
+    MtRuleEntry entry = {0};
+    const MtResult br = mt_rules_build_preset(
+        MT_RULE_PRESET_TIMER_SCORE,
+        (MtRulePresetSpec){.source_id = target, .interval_ms = 250U}, &entry);
+    if (br != MT_SUCCESS) {
+      return br;
+    }
+    return mt_editor_app_add_rule_entry(app, &entry);
   }
 
   if (cmd == MT_ECMD_ADD_NODE) {

@@ -201,6 +201,38 @@ uint64_t studio_rules_checksum(const char *data, size_t len) {
   return h;
 }
 
+void studio_rule_to_entry(const StudioRule *rule, MtRuleEntry *out) {
+  if (!out)
+    return;
+  *out = (MtRuleEntry){0};
+  if (!rule)
+    return;
+  out->trigger = rule->trigger;
+  out->effect = rule->effect;
+  out->source_id = rule->source_id;
+  out->target_id = rule->target_id;
+  out->speed = rule->speed;
+  out->interval_ms = rule->interval_ms;
+  out->condition = rule->condition;
+  SDL_strlcpy(out->payload, rule->payload, sizeof out->payload);
+}
+
+void studio_rule_from_entry(const MtRuleEntry *entry, StudioRule *out) {
+  if (!out)
+    return;
+  *out = (StudioRule){0};
+  if (!entry)
+    return;
+  out->trigger = entry->trigger;
+  out->effect = entry->effect;
+  out->source_id = entry->source_id;
+  out->target_id = entry->target_id;
+  out->speed = entry->speed;
+  out->interval_ms = entry->interval_ms;
+  out->condition = entry->condition;
+  SDL_strlcpy(out->payload, entry->payload, sizeof out->payload);
+}
+
 int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
                       int *out_count) {
   if (!rules || cap <= 0 || !scene_path || !scene_path[0] || !out_count)
@@ -212,7 +244,7 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
   FILE *fp = fopen(path, "rb");
   if (!fp)
     return errno == ENOENT ? 0 : -1;
-  char buf[16385];
+  char buf[32769];
   const size_t got = fread(buf, 1, sizeof(buf) - 1, fp);
   const bool complete = feof(fp) && !ferror(fp);
   if (fclose(fp) != 0 || !complete || got == 0U || memchr(buf, 0, got))
@@ -227,21 +259,12 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
                                            .out_version = &version}) !=
       MT_SUCCESS)
     return -1;
-  if (version != 1U && version != 2U)
+  if (version != 1U && version != 2U && version != 3U)
     return -1;
   if (count > (size_t)cap)
     return -1;
-  for (size_t i = 0U; i < count; ++i) {
-    StudioRule r = {0};
-    r.trigger = parsed[i].trigger;
-    r.effect = parsed[i].effect;
-    r.source_id = parsed[i].source_id;
-    r.target_id = parsed[i].target_id;
-    r.speed = parsed[i].speed;
-    r.interval_ms = parsed[i].interval_ms;
-    SDL_strlcpy(r.payload, parsed[i].payload, sizeof r.payload);
-    rules[i] = r;
-  }
+  for (size_t i = 0U; i < count; ++i)
+    studio_rule_from_entry(&parsed[i], &rules[i]);
   *out_count = (int)count;
   return 1;
 }
@@ -1427,6 +1450,59 @@ static void studio_exec_rule_script(Studio *s, const StudioRule *r,
   free(prog);
 }
 
+static bool rule_condition_holds(const Studio *s, const MtRuleCondition *cond) {
+  if (!cond || cond->kind == MT_RULE_COND_NONE)
+    return true;
+  if (!s || !mt_rules_condition_valid(cond))
+    return false;
+  if (cond->kind != MT_RULE_COND_VAR)
+    return false;
+  const int64_t lhs = studio_var_get(s, cond->var_name);
+  if (cond->value_type == MT_VAR_BOOL) {
+    const int64_t bval = lhs != 0 ? 1 : 0;
+    return cond->op == MT_RULE_CMP_EQ ? (bval == cond->int_value)
+                                      : (bval != cond->int_value);
+  }
+  if (cond->value_type == MT_VAR_INT64) {
+    const int64_t rhs = cond->int_value;
+    switch (cond->op) {
+    case MT_RULE_CMP_EQ:
+      return lhs == rhs;
+    case MT_RULE_CMP_NE:
+      return lhs != rhs;
+    case MT_RULE_CMP_LT:
+      return lhs < rhs;
+    case MT_RULE_CMP_LE:
+      return lhs <= rhs;
+    case MT_RULE_CMP_GT:
+      return lhs > rhs;
+    case MT_RULE_CMP_GE:
+      return lhs >= rhs;
+    }
+    return false;
+  }
+  if (cond->value_type == MT_VAR_FLOAT) {
+    const double lhs_f = (double)lhs / (double)MT_VM2_FIXED_SCALE;
+    const double rhs_f = (double)cond->float_value;
+    switch (cond->op) {
+    case MT_RULE_CMP_EQ:
+      return lhs_f == rhs_f;
+    case MT_RULE_CMP_NE:
+      return lhs_f != rhs_f;
+    case MT_RULE_CMP_LT:
+      return lhs_f < rhs_f;
+    case MT_RULE_CMP_LE:
+      return lhs_f <= rhs_f;
+    case MT_RULE_CMP_GT:
+      return lhs_f > rhs_f;
+    case MT_RULE_CMP_GE:
+      return lhs_f >= rhs_f;
+    }
+    return false;
+  }
+  return false;
+}
+
 void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   if (!s || !s->app.playing || s->studio_rule_count <= 0)
     return;
@@ -1439,13 +1515,14 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
   int collect_count = 0;
   for (int i = 0; i < s->studio_rule_count && budget > 0; ++i) {
     StudioRule *r = &s->studio_rules[i];
-    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_TIMER ||
+    if (r->trigger < SR_TRIG_INPUT || r->trigger > SR_TRIG_VAR_CHANGED ||
         r->effect < SR_ACT_MOVE || r->effect > SR_ACT_CALL_SCRIPT)
       continue;
     if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE) {
       MtEditorNode *src =
           studio_sim_find_node_by_id(&s->app.preview.runtime, r->source_id);
       if (src && (dx != 0 || dy != 0) &&
+          rule_condition_holds(s, &r->condition) &&
           !studio_sim_rule_target_removed(s, src->id)) {
         const float spd = r->speed > 0.0f ? r->speed : 3.0f;
         const MtVec2 before = src->transform.translation;
@@ -1471,7 +1548,7 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
         --budget;
       }
     } else if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_CALL_SCRIPT) {
-      if (dx != 0 || dy != 0) {
+      if ((dx != 0 || dy != 0) && rule_condition_holds(s, &r->condition)) {
         --budget;
         studio_exec_rule_script(s, r, i, dx, dy);
         if (s->rule_trace_enabled && r->breakpoint) {
@@ -1494,6 +1571,8 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
       const bool touching = studio_physics_nodes_overlap(s, src, dst);
       if (touching && !r->contact_latch) {
         r->contact_latch = true;
+        if (!rule_condition_holds(s, &r->condition))
+          continue;
         --budget;
         (void)studio_fsm_trigger(&s->fsm_bank, (uint32_t)src->id, "collide");
         if (r->effect == SR_ACT_PLAY_AUDIO) {
@@ -1507,6 +1586,18 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
               push_rule_trace(s, i + 1, msg);
             }
           }
+        } else if (r->effect == SR_ACT_SWITCH_SCENE) {
+          const bool switched =
+              rule_exec_scene_target(s, i, r->payload, &collect_count);
+          if (s->rule_trace_enabled && r->breakpoint) {
+            s->rule_break_hit = i + 1;
+            s->live_debugger.paused = true;
+            char bmsg[32];
+            SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
+            push_rule_trace(s, i + 1, bmsg);
+          }
+          if (switched)
+            return;
         } else if (r->effect == SR_ACT_ADD_SCORE) {
           const int64_t prev = s->app.preview_score;
           s->app.preview_score += 10;
@@ -1582,6 +1673,8 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
       const uint64_t period = (uint64_t)r->interval_ms * UINT64_C(1000000);
       while (r->elapsed_ns >= period && budget > 0) {
         r->elapsed_ns -= period;
+        if (!rule_condition_holds(s, &r->condition))
+          continue;
         --budget;
         bool fired_timer = false;
         if (r->effect == SR_ACT_SWITCH_SCENE) {
@@ -1656,6 +1749,25 @@ void studio_step_rules(Studio *s, uint64_t step_ns, int dx, int dy) {
           SDL_snprintf(bmsg, sizeof bmsg, "#%d BREAK", i + 1);
           push_rule_trace(s, i + 1, bmsg);
         }
+      }
+    } else if (r->trigger == SR_TRIG_VAR_CHANGED) {
+      const bool holds = r->condition.kind == MT_RULE_COND_VAR &&
+                         rule_condition_holds(s, &r->condition);
+      if (holds && !r->contact_latch) {
+        r->contact_latch = true;
+        --budget;
+        if (r->effect == SR_ACT_ADD_SCORE) {
+          s->app.preview_score += 10;
+        } else if (r->effect == SR_ACT_SWITCH_SCENE) {
+          if (rule_exec_scene_target(s, i, r->payload, &collect_count))
+            return;
+        } else if (r->effect == SR_ACT_SET_VAR) {
+          (void)rule_apply_var_expr(s, r->payload, NULL, 0);
+        } else if (r->effect == SR_ACT_CALL_SCRIPT) {
+          studio_exec_rule_script(s, r, i, dx, dy);
+        }
+      } else if (!holds) {
+        r->contact_latch = false;
       }
     }
   }

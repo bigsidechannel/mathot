@@ -363,6 +363,39 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
         !studio_test_hit(s, RULE_NEXT_TARGET, 0, NULL) ||
         !studio_test_hit(s, RULE_DELETE, 0, NULL))
       return false;
+    /* Verify Inspector MT_ECMD_ADD_RULE and Drawer +If share the unified v3
+     * MtRuleEntry store and round-trip cleanly without touching app.rules. */
+    editor_command(s, MT_ECMD_ADD_RULE);
+    if (s->app.rule_count != 0U || s->studio_rule_count != 2 ||
+        s->studio_rules[1].trigger != SR_TRIG_TIMER ||
+        s->studio_rules[1].effect != SR_ACT_ADD_SCORE ||
+        s->studio_rules[1].interval_ms != 250U)
+      return false;
+    editor_add_contact_rule(s, SR_ACT_IF_VAR_SCENE);
+    if (s->studio_rule_count != 3 ||
+        s->studio_rules[2].trigger != SR_TRIG_COLLIDE ||
+        s->studio_rules[2].effect != SR_ACT_SWITCH_SCENE ||
+        s->studio_rules[2].condition.kind != MT_RULE_COND_VAR ||
+        s->studio_rules[2].condition.op != MT_RULE_CMP_GE ||
+        s->studio_rules[2].condition.int_value != 1 ||
+        SDL_strcmp(s->studio_rules[2].condition.var_name, "keys") != 0 ||
+        SDL_strcmp(s->studio_rules[2].payload, "restart") != 0)
+      return false;
+    {
+      const char *v3_sc = "mathot_d154_rules_v3_tmp.mtscene";
+      const char *v3_rf = "mathot_d154_rules_v3_tmp.mtscene.rules";
+      StudioRule reloaded[STUDIO_RULES_MAX] = {0};
+      int rcnt = 0;
+      const bool saved =
+          studio_rules_save(s->studio_rules, s->studio_rule_count, v3_sc) &&
+          studio_rules_load(reloaded, STUDIO_RULES_MAX, v3_sc, &rcnt) == 1 &&
+          rcnt == 3 && reloaded[2].condition.kind == MT_RULE_COND_VAR &&
+          reloaded[2].condition.int_value == 1 &&
+          SDL_strcmp(reloaded[2].condition.var_name, "keys") == 0;
+      remove(v3_rf);
+      if (!saved)
+        return false;
+    }
     return studio_test_click(s, RULE_CLEAR, 0);
   case 27:
     if (s->studio_rule_count != 0 || !rules_tab_ui_ok(s))

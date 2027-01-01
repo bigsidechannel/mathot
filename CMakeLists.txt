@@ -512,7 +512,9 @@ if(MATHOT_FILES)
       set_tests_properties(tools.scene_apply PROPERTIES TIMEOUT 45)
       add_test(NAME tools.lsp_rules COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_lsp.py")
-      set_tests_properties(tools.lsp_rules PROPERTIES TIMEOUT 45)
+      set_tests_properties(tools.lsp_rules PROPERTIES
+        TIMEOUT 45
+        ENVIRONMENT "MATHOT_EDITOR_RULES_BIN=$<TARGET_FILE:mathot_editor_rules_test>")
       add_test(NAME tools.wasm_package COMMAND Python3::Interpreter
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm_package.py")
       set_tests_properties(tools.wasm_package PROPERTIES TIMEOUT 20)

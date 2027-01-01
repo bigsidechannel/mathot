@@ -3,6 +3,7 @@
 
 #include <mathot/editor_logic.h>
 #include <mathot/editor_map.h>
+#include <mathot/editor_rules.h>
 #include <mathot/editor_runtime.h>
 #include <mathot/editor_scene.h>
 #include <mathot/editor_tools.h>
@@ -86,6 +87,8 @@ typedef struct {
   uint8_t tiles[MT_EDITOR_TILE_CELLS];
   /** Kodsuz davranış kural dizisi. */
   MtBehaviorRule rules[MT_EDITOR_MAX_RULES];
+  /** Unified v3 rule entries synchronized with rules[0..rule_count-1]. */
+  MtRuleEntry rule_entries[MT_EDITOR_MAX_RULES];
   size_t rule_count;     /**< Etkin kural sayısı. */
   int64_t preview_score; /**< Önizleme puanı. */
   char export_path[128]; /**< Manifest yolu. */
@@ -162,6 +165,15 @@ MtResult mt_editor_app_paint_at(MtEditorApp *app, MtVec2 world_pos);
  * @return MT_SUCCESS veya sınır aşımında MT_ERROR_INVALID_ARGUMENT.
  */
 MtResult mt_editor_app_add_rule(MtEditorApp *app, MtBehaviorRule rule);
+
+/**
+ * @brief Validates and appends a unified MtRuleEntry to the editor session.
+ * @param app Active editor session.
+ * @param rule Validated unified rule entry.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT (app untouched on error).
+ */
+[[nodiscard]] MtResult mt_editor_app_add_rule_entry(MtEditorApp *app,
+                                                    const MtRuleEntry *rule);
 
 /**
  * @brief Seçili düğümün konum ve ölçeğini ince olarak değiştirir.

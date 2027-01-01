@@ -434,7 +434,8 @@ typedef struct {
 typedef enum {
   SR_TRIG_INPUT = 0,
   SR_TRIG_COLLIDE = 1,
-  SR_TRIG_TIMER = 2
+  SR_TRIG_TIMER = 2,
+  SR_TRIG_VAR_CHANGED = 3
 } StudioTrigger;
 
 typedef enum {
@@ -486,6 +487,8 @@ typedef struct {
   bool consumed;
   /** @brief Yalnız hata ayıklama: kural tetiklenince oynatmayı duraklat. */
   bool breakpoint;
+  /** @brief Unified v3 condition evaluated before applying the effect. */
+  MtRuleCondition condition;
   char payload[MT_SCENE_ASSET_PATH_MAX];
 } StudioRule;
 typedef struct {

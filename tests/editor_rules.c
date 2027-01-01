@@ -570,6 +570,15 @@ static void check_rules_text_roundtrip(void) {
                                              .out_count = &count,
                                              .out_version = &pver}) ==
         MT_ERROR_INVALID_ARGUMENT);
+  build_rules_doc((TestBuf){bad, sizeof bad}, "mathot-rules-v4", body_sum,
+                  body);
+  CHECK(mt_rules_parse_text(bad, strlen(bad),
+                            (MtRuleParseOut){.rules = parsed,
+                                             .cap = MT_RULES_MAX,
+                                             .out_count = &count,
+                                             .out_version = &pver}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* v3 header with 8-field v2 body must be rejected. */
   build_rules_doc((TestBuf){bad, sizeof bad}, "mathot-rules-v3", body_sum,
                   body);
   CHECK(mt_rules_parse_text(bad, strlen(bad),
@@ -830,12 +839,459 @@ static void check_host_specs(void) {
         (size_t)MT_RULES_BRIDGE_HOST_COUNT);
 }
 
-int main(void) {
+static void check_conditions_and_v3(void) {
+  static const char *const kValidConds[] = {
+      "always",
+      "var:alive:bool==true",
+      "var:alive#5:bool!=false",
+      "var:keys:int>=1",
+      "var:score#12:int<-42",
+      "var:hp:float<=25.5",
+      "var:vel#3:float>-1.25",
+      "var:zero:float==0.0",
+      "var:phase:str==boss_1",
+      "var:tag#9:str!=",
+  };
+  for (size_t i = 0U; i < sizeof kValidConds / sizeof kValidConds[0]; ++i) {
+    MtRuleCondition cond = {0};
+    CHECK(mt_rules_parse_condition(kValidConds[i], &cond) == MT_SUCCESS);
+    CHECK(mt_rules_condition_valid(&cond));
+    char buf[MT_RULES_COND_TEXT_MAX];
+    size_t len = 0U;
+    CHECK(mt_rules_format_condition(&cond, (MtRuleTextOut){.buf = buf,
+                                                           .cap = sizeof buf,
+                                                           .out_len = &len}) ==
+          MT_SUCCESS);
+    CHECK(strcmp(buf, kValidConds[i]) == 0);
+  }
+
+  /* Negative condition cases must leave caller struct byte-for-byte untouched.
+   */
+  MtRuleCondition sentinel = {0};
+  CHECK(mt_rules_parse_condition("var:keep#7:int==3", &sentinel) == MT_SUCCESS);
+  const MtRuleCondition snap = sentinel;
+  static const char *const kBadConds[] = {
+      "",
+      "never",
+      "var::int==1",
+      "var:1bad:int==1",
+      "var:keys#0:int==1",
+      "var:keys#abc:int==1",
+      "var:keys:nope==1",
+      "var:alive:bool<true",
+      "var:alive:bool==1",
+      "var:keys:int==9223372036854775808",
+      "var:hp:float==nan",
+      "var:hp:float==1.2.3",
+      "var:tag:str>=abc",
+      "var:tag:str==a|b",
+      "var:tag:str==a\nb",
+      "var:keys:int~1",
+  };
+  for (size_t i = 0U; i < sizeof kBadConds / sizeof kBadConds[0]; ++i) {
+    CHECK(mt_rules_parse_condition(kBadConds[i], &sentinel) ==
+          MT_ERROR_INVALID_ARGUMENT);
+    CHECK(bytes_equal(&sentinel, &snap, sizeof sentinel));
+  }
+  CHECK(mt_rules_parse_condition(NULL, &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_rules_parse_condition("always", NULL) == MT_ERROR_INVALID_ARGUMENT);
+
+  MtRuleCondition bad_float = {
+      .kind = MT_RULE_COND_VAR,
+      .op = MT_RULE_CMP_EQ,
+      .value_type = MT_VAR_FLOAT,
+      .float_value = NAN,
+      .var_name = "hp",
+  };
+  CHECK(!mt_rules_condition_valid(&bad_float));
+  char tiny[4];
+  size_t len = 0U;
+  CHECK(
+      mt_rules_format_condition(
+          &sentinel,
+          (MtRuleTextOut){.buf = tiny, .cap = sizeof tiny, .out_len = &len}) ==
+      MT_ERROR_OUT_OF_MEMORY);
+  CHECK(tiny[0] == '\0' && len == 0U);
+
+  /* Unified v3 round-trip, auto-versioning, and in-memory v1/v2 -> v3 upgrade.
+   */
+  MtRuleEntry v3[4] = {0};
+  CHECK(
+      mt_rules_build_preset(MT_RULE_PRESET_INPUT_MOVE,
+                            (MtRulePresetSpec){.source_id = 1U, .speed = 4.5f},
+                            &v3[0]) == MT_SUCCESS);
+  CHECK(mt_rules_parse_condition("var:can_move:bool==true", &v3[0].condition) ==
+        MT_SUCCESS);
+  CHECK(mt_rules_build_preset(
+            MT_RULE_PRESET_COLLIDE_IF_SCENE,
+            (MtRulePresetSpec){.source_id = 1U, .target_id = 2U},
+            &v3[1]) == MT_SUCCESS);
+  v3[2] = (MtRuleEntry){.trigger = MT_RULE_TRIG_VAR_CHANGED,
+                        .effect = MT_RULE_ACT_ADD_SCORE,
+                        .source_id = 1U};
+  CHECK(mt_rules_parse_condition("var:hp#2:float<=0.5", &v3[2].condition) ==
+        MT_SUCCESS);
+  CHECK(mt_rules_build_preset(
+            MT_RULE_PRESET_COLLIDE_SCRIPT,
+            (MtRulePresetSpec){.source_id = 1U,
+                               .target_id = 2U,
+                               .payload = "scripts/main.mt2#on_hit(10)"},
+            &v3[3]) == MT_SUCCESS);
+  CHECK(mt_rules_parse_condition("var:phase:str==ready", &v3[3].condition) ==
+        MT_SUCCESS);
+
+  char doc[16384];
+  size_t doc_len = 0U;
+  uint32_t ver = 0U;
+  CHECK(mt_rules_format_text(v3, 4U, (MtRuleFormatOpts){.out_version = &ver},
+                             (MtRuleTextOut){.buf = doc,
+                                             .cap = sizeof doc,
+                                             .out_len = &doc_len}) ==
+        MT_SUCCESS);
+  CHECK(ver == 3U && strncmp(doc, "mathot-rules-v3\nchecksum=", 25) == 0);
+
+  MtRuleEntry parsed[MT_RULES_MAX];
+  size_t count = 0U;
+  uint32_t pver = 0U;
+  CHECK(mt_rules_parse_text(doc, doc_len,
+                            (MtRuleParseOut){.rules = parsed,
+                                             .cap = MT_RULES_MAX,
+                                             .out_count = &count,
+                                             .out_version = &pver}) ==
+        MT_SUCCESS);
+  CHECK(pver == 3U && count == 4U);
+  CHECK(parsed[0].condition.kind == MT_RULE_COND_VAR &&
+        parsed[0].condition.value_type == MT_VAR_BOOL &&
+        parsed[0].condition.int_value == 1);
+  CHECK(parsed[1].effect == MT_RULE_ACT_SWITCH_SCENE &&
+        parsed[1].condition.op == MT_RULE_CMP_GE &&
+        parsed[1].condition.int_value == 1 &&
+        strcmp(parsed[1].payload, "restart") == 0);
+  CHECK(parsed[2].trigger == MT_RULE_TRIG_VAR_CHANGED &&
+        parsed[2].condition.var_id == 2U &&
+        fabsf(parsed[2].condition.float_value - 0.5f) < 1e-6f);
+  CHECK(parsed[3].effect == MT_RULE_ACT_CALL_SCRIPT &&
+        strcmp(parsed[3].condition.string_value, "ready") == 0);
+
+  /* In-memory upgrade of legacy v1/v2 IF_VAR_SCENE into v3 COND_VAR + SCENE. */
+  MtRuleEntry legacy[2] = {0};
+  legacy[0] = (MtRuleEntry){.trigger = MT_RULE_TRIG_COLLIDE,
+                            .effect = MT_RULE_ACT_IF_VAR_SCENE,
+                            .source_id = 1U,
+                            .target_id = 2U};
+  copy_str((TestBuf){legacy[0].payload, sizeof legacy[0].payload},
+           "keys>=2:scenes/next.mtscene");
+  legacy[1] = (MtRuleEntry){.trigger = MT_RULE_TRIG_TIMER,
+                            .effect = MT_RULE_ACT_ADD_SCORE,
+                            .source_id = 1U,
+                            .interval_ms = 250U};
+  MtRuleEntry upgraded[4] = {0};
+  size_t up_count = 0U;
+  uint32_t up_ver = 0U;
+  CHECK(mt_rules_upgrade_v3(legacy, 2U,
+                            (MtRuleParseOut){.rules = upgraded,
+                                             .cap = 4U,
+                                             .out_count = &up_count,
+                                             .out_version = &up_ver}) ==
+        MT_SUCCESS);
+  CHECK(up_ver == 3U && up_count == 2U);
+  CHECK(upgraded[0].effect == MT_RULE_ACT_SWITCH_SCENE &&
+        upgraded[0].condition.kind == MT_RULE_COND_VAR &&
+        upgraded[0].condition.op == MT_RULE_CMP_GE &&
+        upgraded[0].condition.int_value == 2 &&
+        strcmp(upgraded[0].condition.var_name, "keys") == 0 &&
+        strcmp(upgraded[0].payload, "scenes/next.mtscene") == 0);
+  CHECK(upgraded[1].condition.kind == MT_RULE_COND_NONE &&
+        upgraded[1].interval_ms == 250U);
+
+  /* Negative v3 parse/format/capacity checks. */
+  char bad[512];
+  static const char *const kBadV3Bodies[] = {
+      "rule|3|3|1|0|0.0000|0|always|\n",
+      "rule|1|6|1|2|0.0000|0|var:keys:int>=1|keys>=1:restart\n",
+      "rule|1|5|1|2|0.0000|0|always|bad_var_expr\n",
+      "rule|1|1|1|2|0.0000|0|always|../evil.wav\n",
+      "rule|1|2|1|2|0.0000|0|always|/abs/scene.mtscene\n",
+      "rule|1|3|1|2|0.0000|0|var:alive:bool<true|\n",
+      "rule|4|3|1|2|0.0000|0|always|\n",
+  };
+  for (size_t i = 0U; i < sizeof kBadV3Bodies / sizeof kBadV3Bodies[0]; ++i) {
+    const char *b = kBadV3Bodies[i];
+    build_rules_doc((TestBuf){bad, sizeof bad}, "mathot-rules-v3",
+                    mt_rules_checksum(b, strlen(b)), b);
+    CHECK(mt_rules_parse_text(bad, strlen(bad),
+                              (MtRuleParseOut){.rules = parsed,
+                                               .cap = MT_RULES_MAX,
+                                               .out_count = &count,
+                                               .out_version = &pver}) ==
+          MT_ERROR_INVALID_ARGUMENT);
+  }
+  /* Capacity overflow rejected without mutating destination. */
+  MtRuleEntry small_cap[2];
+  fill_bytes(small_cap, (TestFill){.val = 0x3CU, .len = sizeof small_cap});
+  const MtRuleEntry cap_snap = small_cap[0];
+  CHECK(mt_rules_parse_text(doc, doc_len,
+                            (MtRuleParseOut){.rules = small_cap,
+                                             .cap = 2U,
+                                             .out_count = &count,
+                                             .out_version = &pver}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(bytes_equal(&small_cap[0], &cap_snap, sizeof cap_snap));
+
+  /* Export v3 rules to Script 2.0, compile and run on MtVm2. */
+  char code[32768];
+  size_t code_len = 0U;
+  CHECK(mt_rules_export_script2(v3, 4U, NULL,
+                                (MtRuleTextOut){.buf = code,
+                                                .cap = sizeof code,
+                                                .out_len = &code_len}) ==
+        MT_SUCCESS);
+  CHECK(
+      strstr(code, "// Generated from Mathot visual rules (mathot-rules-v3)") !=
+      NULL);
+  MockRt rt = {0};
+  rt.collide[1] = true;
+  rt.collide[3] = true;
+  rt.vars[0] = 1;      /* can_move == true */
+  rt.vars[1] = 0;      /* keys < 1 (rule 2 does not switch scene yet) */
+  rt.vars[2] = 250000; /* hp = 0.25 <= 0.5 -> triggers rule 3 (+10 score) */
+  rt.vars[3] = 0;      /* phase != ready */
+  int64_t fired = 0;
+  CHECK(run_rules(code, &rt, (StepIn){.dx = 1, .dy = 0, .dt_ms = 16}, &fired) ==
+        MT_SUCCESS);
+  CHECK(fired == 2 && rt.move_calls == 1 && rt.score == 10 &&
+        rt.scene_switches == 0 && rt.script_calls == 0);
+}
+
+static void check_vars_events_and_presets(void) {
+  /* Preset builder + MtBehaviorRule round-trip. */
+  MtRuleEntry timer_score = {0};
+  CHECK(mt_rules_build_preset(
+            MT_RULE_PRESET_TIMER_SCORE,
+            (MtRulePresetSpec){.source_id = 7U, .interval_ms = 250U},
+            &timer_score) == MT_SUCCESS);
+  MtBehaviorRule beh = {0};
+  CHECK(mt_rules_to_behavior(&timer_score, &beh) == MT_SUCCESS);
+  CHECK(beh.trigger == MT_TRIGGER_TIMER &&
+        beh.interval_ns == UINT64_C(250000000) &&
+        beh.effect == MT_EFFECT_ADD_SCORE && beh.target_node == 7U &&
+        beh.score_delta == 10);
+  MtRuleEntry round = {0};
+  CHECK(mt_rules_from_behavior(&beh, &round) == MT_SUCCESS);
+  CHECK(round.trigger == MT_RULE_TRIG_TIMER &&
+        round.effect == MT_RULE_ACT_ADD_SCORE && round.interval_ms == 250U &&
+        round.source_id == 7U);
+
+  /* Conditioned rule cannot be losslessly lowered to legacy MtBehaviorRule. */
+  MtRuleEntry cond_rule = {0};
+  CHECK(mt_rules_build_preset(
+            MT_RULE_PRESET_COLLIDE_IF_SCENE,
+            (MtRulePresetSpec){.source_id = 1U, .target_id = 2U},
+            &cond_rule) == MT_SUCCESS);
+  const MtBehaviorRule beh_snap = beh;
+  CHECK(mt_rules_to_behavior(&cond_rule, &beh) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(bytes_equal(&beh, &beh_snap, sizeof beh));
+
+  /* Negative preset call leaves out untouched. */
+  const MtRuleEntry rule_snap = cond_rule;
+  CHECK(mt_rules_build_preset(MT_RULE_PRESET_COLLIDE_AUDIO,
+                              (MtRulePresetSpec){.source_id = 1U,
+                                                 .target_id = 2U,
+                                                 .payload = "../bad.wav"},
+                              &cond_rule) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(bytes_equal(&cond_rule, &rule_snap, sizeof cond_rule));
+
+  /* MtVarStore integration: stable var_id survives rename, scope fallback
+   * works. */
+  MtVarStore store;
+  mt_var_store_init(&store);
+  uint64_t keys_id = 0U;
+  uint64_t hp_id = 0U;
+  uint64_t phase_id = 0U;
+  uint64_t alive_id = 0U;
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_PROJECT,
+                                   .type = MT_VAR_INT64,
+                                   .name = "keys",
+                                   .initial_value = mt_var_value_int64(3)},
+                      &keys_id) == MT_SUCCESS);
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_NODE,
+                                   .owner_node_id = 4U,
+                                   .type = MT_VAR_FLOAT,
+                                   .name = "hp",
+                                   .initial_value = mt_var_value_float(12.5f)},
+                      &hp_id) == MT_SUCCESS);
+  MtVarValue str_val = {0};
+  CHECK(mt_var_value_string("boss", &str_val) == MT_SUCCESS);
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                   .type = MT_VAR_STRING,
+                                   .name = "phase",
+                                   .initial_value = str_val},
+                      &phase_id) == MT_SUCCESS);
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                   .type = MT_VAR_BOOL,
+                                   .name = "alive",
+                                   .initial_value = mt_var_value_bool(true)},
+                      &alive_id) == MT_SUCCESS);
+  CHECK(mt_var_rename(&store, keys_id, "gold_keys") == MT_SUCCESS);
+
+  MtRuleCondition c_id = {0};
+  CHECK(mt_rules_parse_condition("var:keys#1:int>=3", &c_id) == MT_SUCCESS);
+  c_id.var_id = keys_id;
+  bool matched = false;
+  CHECK(mt_rules_eval_condition(&c_id, &store, 0U, &matched) == MT_SUCCESS &&
+        matched);
+
+  MtRuleCondition c_hp = {0};
+  CHECK(mt_rules_parse_condition("var:hp:float<15.0", &c_hp) == MT_SUCCESS);
+  CHECK(mt_rules_eval_condition(&c_hp, &store, 4U, &matched) == MT_SUCCESS &&
+        matched);
+  /* Missing in wrong node scope -> error, matched untouched. */
+  matched = true;
+  CHECK(mt_rules_eval_condition(&c_hp, &store, 99U, &matched) ==
+            MT_ERROR_INVALID_ARGUMENT &&
+        matched);
+
+  /* Type mismatch rejected without mutating matched. */
+  MtRuleCondition c_badtype = {0};
+  CHECK(mt_rules_parse_condition("var:alive:int==1", &c_badtype) == MT_SUCCESS);
+  matched = false;
+  CHECK(mt_rules_eval_condition(&c_badtype, &store, 0U, &matched) ==
+            MT_ERROR_INVALID_ARGUMENT &&
+        !matched);
+
+  MtRuleCondition c_str = {0};
+  CHECK(mt_rules_parse_condition("var:phase:str==boss", &c_str) == MT_SUCCESS);
+  CHECK(mt_rules_eval_condition(&c_str, &store, 0U, &matched) == MT_SUCCESS &&
+        matched);
+
+  /* MtEventQueue integration: event source mapping and record matching. */
+  MtEventSource ev_src = MT_EVENT_SRC_INPUT;
+  CHECK(mt_rules_trigger_event_source(MT_RULE_TRIG_INPUT, &ev_src) &&
+        ev_src == MT_EVENT_SRC_INPUT);
+  CHECK(mt_rules_trigger_event_source(MT_RULE_TRIG_COLLIDE, &ev_src) &&
+        ev_src == MT_EVENT_SRC_CONTACT);
+  CHECK(mt_rules_trigger_event_source(MT_RULE_TRIG_TIMER, &ev_src) &&
+        ev_src == MT_EVENT_SRC_TIMER);
+  CHECK(mt_rules_trigger_event_source(MT_RULE_TRIG_VAR_CHANGED, &ev_src) &&
+        ev_src == MT_EVENT_SRC_VAR_CHANGED);
+  CHECK(!mt_rules_trigger_event_source(99, &ev_src));
+
+  MtEventQueue q;
+  CHECK(mt_event_queue_init(&q, mt_event_queue_config_default()) == MT_SUCCESS);
+  bool changed = false;
+  CHECK(
+      mt_event_queue_var_set(
+          &q, &store,
+          &(MtEventVarWrite){.var_id = keys_id, .value = mt_var_value_int64(5)},
+          &changed) == MT_SUCCESS &&
+      changed);
+  const MtEventRecord *ev = mt_event_queue_pending_at(&q, 0U);
+  CHECK(ev != NULL);
+  MtRuleEntry var_rule = {.trigger = MT_RULE_TRIG_VAR_CHANGED,
+                          .effect = MT_RULE_ACT_ADD_SCORE,
+                          .condition = c_id};
+  CHECK(mt_rules_match_event(&var_rule, ev, &matched) == MT_SUCCESS && matched);
+  CHECK(mt_rules_match_event(&timer_score, ev, &matched) == MT_SUCCESS &&
+        !matched);
+  CHECK(mt_rules_match_event(&cond_rule,
+                             &(MtEventRecord){.source = MT_EVENT_SRC_CONTACT,
+                                              .event_type = 1U,
+                                              .sender_id = 1U,
+                                              .target_id = 2U},
+                             &matched) == MT_SUCCESS &&
+        matched);
+}
+
+static int run_parity_cli(int argc, char **argv) {
+  const char *mode = argv[1];
+  const char *rules_path = argv[2];
+  FILE *fp = fopen(rules_path, "rb");
+  if (!fp)
+    return 1;
+  char raw[32769];
+  const size_t n = fread(raw, 1U, sizeof raw - 1U, fp);
+  const bool ok_read = feof(fp) && !ferror(fp);
+  if (fclose(fp) != 0 || !ok_read)
+    return 1;
+  raw[n] = '\0';
+
+  MtRuleEntry rules[MT_RULES_MAX];
+  size_t count = 0U;
+  uint32_t ver = 0U;
+  if (mt_rules_parse_text(raw, n,
+                          (MtRuleParseOut){.rules = rules,
+                                           .cap = MT_RULES_MAX,
+                                           .out_count = &count,
+                                           .out_version = &ver}) != MT_SUCCESS)
+    return 1;
+
+  if (strcmp(mode, "--parity-roundtrip") == 0) {
+    const bool upgrade = argc >= 4 && strcmp(argv[3], "v3") == 0;
+    MtRuleEntry out_rules[MT_RULES_MAX];
+    const MtRuleEntry *src_rules = rules;
+    size_t src_count = count;
+    if (upgrade) {
+      if (mt_rules_upgrade_v3(rules, count,
+                              (MtRuleParseOut){.rules = out_rules,
+                                               .cap = MT_RULES_MAX,
+                                               .out_count = &src_count}) !=
+          MT_SUCCESS)
+        return 1;
+      src_rules = out_rules;
+    }
+    char out[32768];
+    size_t out_len = 0U;
+    if (mt_rules_format_text(
+            src_rules, src_count,
+            (MtRuleFormatOpts){.force_v2 = (!upgrade && ver == 2U),
+                               .force_v3 = (upgrade || ver == 3U)},
+            (MtRuleTextOut){.buf = out,
+                            .cap = sizeof out,
+                            .out_len = &out_len}) != MT_SUCCESS)
+      return 1;
+    return fwrite(out, 1U, out_len, stdout) == out_len ? 0 : 1;
+  }
+
+  if (strcmp(mode, "--parity-to-script") == 0) {
+    MtEditorScene scene = {0};
+    mt_editor_scene_init(&scene);
+    const MtEditorScene *scene_ptr = NULL;
+    if (argc >= 4 && argv[3][0] != '\0') {
+      if (mt_editor_scene_load(argv[3], &scene) != MT_SUCCESS) {
+        mt_editor_scene_free(&scene);
+        return 1;
+      }
+      scene_ptr = &scene;
+    }
+    char code[32768];
+    size_t code_len = 0U;
+    const MtResult res = mt_rules_export_script2(
+        rules, count, scene_ptr,
+        (MtRuleTextOut){.buf = code, .cap = sizeof code, .out_len = &code_len});
+    mt_editor_scene_free(&scene);
+    if (res != MT_SUCCESS)
+      return 1;
+    return fwrite(code, 1U, code_len, stdout) == code_len ? 0 : 1;
+  }
+  return 2;
+}
+
+int main(int argc, char **argv) {
+  if (argc >= 3 && (strcmp(argv[1], "--parity-roundtrip") == 0 ||
+                    strcmp(argv[1], "--parity-to-script") == 0))
+    return run_parity_cli(argc, argv);
   check_script_paths();
   check_script_call_roundtrip();
   check_rules_text_roundtrip();
+  check_conditions_and_v3();
+  check_vars_events_and_presets();
   check_host_specs();
   check_export_and_execute();
-  puts("EDITOR_RULES_OK paths=1 calls=1 text=1 hosts=16 export=1");
+  puts("EDITOR_RULES_OK paths=1 calls=1 text=1 v3=1 vars_events=1 hosts=16 "
+       "export=1");
   return 0;
 }

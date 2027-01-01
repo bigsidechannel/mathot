@@ -126,6 +126,21 @@ uint64_t studio_edit_hash(const Studio *s) {
     h = hash_bytes(h, &r->target_id, sizeof(r->target_id));
     h = hash_bytes(h, &r->speed, sizeof(r->speed));
     h = hash_bytes(h, &r->interval_ms, sizeof(r->interval_ms));
+    h = hash_bytes(h, &r->condition.kind, sizeof(r->condition.kind));
+    if (r->condition.kind != MT_RULE_COND_NONE) {
+      h = hash_bytes(h, &r->condition.op, sizeof(r->condition.op));
+      h = hash_bytes(h, &r->condition.value_type,
+                     sizeof(r->condition.value_type));
+      h = hash_bytes(h, &r->condition.var_id, sizeof(r->condition.var_id));
+      h = hash_bytes(h, &r->condition.int_value,
+                     sizeof(r->condition.int_value));
+      h = hash_bytes(h, &r->condition.float_value,
+                     sizeof(r->condition.float_value));
+      h = hash_bytes(h, r->condition.var_name,
+                     SDL_strlen(r->condition.var_name) + 1);
+      h = hash_bytes(h, r->condition.string_value,
+                     SDL_strlen(r->condition.string_value) + 1);
+    }
     h = hash_bytes(h, r->payload, SDL_strlen(r->payload) + 1);
   }
   /* Prefab bağlantıları ve yerel farklılık maskeleri (.prefabs). */
@@ -352,18 +367,9 @@ static bool write_rules_fp(const StudioRule *rules, int count, FILE *fp) {
   if (!rules || count < 0 || count > STUDIO_RULES_MAX)
     return false;
   MtRuleEntry entries[STUDIO_RULES_MAX];
-  for (int i = 0; i < count; ++i) {
-    const StudioRule *r = &rules[i];
-    MtRuleEntry *e = &entries[i];
-    e->trigger = r->trigger;
-    e->effect = r->effect;
-    e->source_id = r->source_id;
-    e->target_id = r->target_id;
-    e->speed = r->speed;
-    e->interval_ms = r->interval_ms;
-    SDL_strlcpy(e->payload, r->payload, sizeof e->payload);
-  }
-  char buf[16384];
+  for (int i = 0; i < count; ++i)
+    studio_rule_to_entry(&rules[i], &entries[i]);
+  char buf[32768];
   size_t len = 0;
   if (mt_rules_format_text(
           entries, (size_t)count,

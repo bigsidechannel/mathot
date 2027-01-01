@@ -159,6 +159,17 @@ int main(void) {
     return 14;
   }
   if (mt_editor_app_command(&app, MT_ECMD_ADD_RULE) != MT_SUCCESS ||
+      app.rule_count != 1U ||
+      app.rule_entries[0].trigger != MT_RULE_TRIG_TIMER ||
+      app.rule_entries[0].effect != MT_RULE_ACT_ADD_SCORE ||
+      app.rule_entries[0].interval_ms != 250U ||
+      app.rule_entries[0].condition.kind != MT_RULE_COND_NONE) {
+    mt_editor_app_shutdown(&app);
+    return 15;
+  }
+  const MtRuleEntry bad_entry = {.trigger = 99, .effect = 88};
+  if (mt_editor_app_add_rule_entry(&app, &bad_entry) !=
+          MT_ERROR_INVALID_ARGUMENT ||
       app.rule_count != 1U) {
     mt_editor_app_shutdown(&app);
     return 15;

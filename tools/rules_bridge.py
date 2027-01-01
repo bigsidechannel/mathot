@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared Mathot rules bridge: mathot-rules-v1/v2 <-> Mathot Script 2.0.
+"""Shared Mathot rules bridge: mathot-rules-v1/v2/v3 <-> Mathot Script 2.0.
 
 Usage:
   python3 tools/rules_bridge.py to-script <rules_file> [--scene <scene.mtscene>] [--out <out.mt2>]
@@ -23,11 +23,14 @@ RULES_MAX = 64
 RULE_SCRIPT_ARGS_MAX = 8
 RULES_PAYLOAD_MAX = 256
 RULES_SCRIPT_PATH_MAX = 128
+RULES_COND_STR_MAX = 64
+RULES_COND_TEXT_MAX = 192
+VAR_NAME_MAX = 64
 FIXED_SCALE = 1_000_000
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
 
-RULE_LINE_MAX = 512
+RULE_LINE_MAX = 768
 RULES_HEADER_LEN = 42
 RULES_MAGIC = b"mathot-rules-v"
 RULES_CHECKSUM_PREFIX = b"checksum="
@@ -48,6 +51,7 @@ CAP_AUDIO = "audio"
 TRIG_INPUT = 0
 TRIG_COLLIDE = 1
 TRIG_TIMER = 2
+TRIG_VAR_CHANGED = 3
 
 ACT_MOVE = 0
 ACT_PLAY_AUDIO = 1
@@ -58,6 +62,37 @@ ACT_SET_VAR = 5
 ACT_IF_VAR_SCENE = 6
 ACT_FSM_TRIGGER = 7
 ACT_CALL_SCRIPT = 8
+
+COND_NONE = 0
+COND_VAR = 1
+
+CMP_EQ = 0
+CMP_NE = 1
+CMP_LT = 2
+CMP_LE = 3
+CMP_GT = 4
+CMP_GE = 5
+
+VAR_BOOL = 0
+VAR_INT64 = 1
+VAR_FLOAT = 2
+VAR_STRING = 3
+
+CMP_OP_TEXT = {
+    CMP_EQ: "==",
+    CMP_NE: "!=",
+    CMP_LT: "<",
+    CMP_LE: "<=",
+    CMP_GT: ">",
+    CMP_GE: ">=",
+}
+
+VAR_TYPE_TAG = {
+    VAR_BOOL: "bool",
+    VAR_INT64: "int",
+    VAR_FLOAT: "float",
+    VAR_STRING: "str",
+}
 
 ARG_INT = 0
 ARG_BOOL = 1
@@ -127,6 +162,14 @@ def fnv1a_64(data: bytes) -> str:
     return f"{h:016x}"
 
 
+def fnv1a_32(data: bytes) -> int:
+    h = 2166136261
+    for b in data:
+        h ^= b
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h
+
+
 def _as_bytes(text: str) -> bytes | None:
     try:
         return text.encode("utf-8")
@@ -134,27 +177,30 @@ def _as_bytes(text: str) -> bytes | None:
         return None
 
 
-def validate_script_path(path: str) -> bool:
-    """Mirror mt_rules_validate_script_path exactly."""
-    if not path:
+def safe_rel_path(path: str, max_bytes: int = RULES_PAYLOAD_MAX) -> bool:
+    if not path or max_bytes <= 0:
         return False
     data = _as_bytes(path)
-    if data is None or not data:
-        return False
-    if len(data) + 1 >= RULES_SCRIPT_PATH_MAX:
+    if data is None or not data or len(data) + 1 >= max_bytes:
         return False
     if data[0:1] in (b"/", b"\\"):
         return False
     for c in data:
         if c < 32 or c == 127 or c in (0x7C, 0x5C, 0x3A):
             return False
-    segments = data.split(b"/")
-    for seg in segments:
-        if not seg:
+    for seg in data.split(b"/"):
+        if not seg or seg == b"..":
             return False
-        if seg == b"..":
-            return False
-    last = segments[-1]
+    return True
+
+
+def validate_script_path(path: str) -> bool:
+    """Mirror mt_rules_validate_script_path exactly."""
+    if not safe_rel_path(path, RULES_SCRIPT_PATH_MAX):
+        return False
+    data = _as_bytes(path)
+    assert data is not None
+    last = data.split(b"/")[-1]
     if last.endswith(b".mt2"):
         ext = 4
     elif last.endswith(b".mtscript"):
@@ -166,6 +212,19 @@ def validate_script_path(path: str) -> bool:
 
 def ident_ok(name: str) -> bool:
     if not name or len(name) > 31:
+        return False
+    c0 = name[0]
+    if not (c0.isascii() and (c0.isalpha() or c0 == "_")):
+        return False
+    for c in name[1:]:
+        if not (c.isascii() and (c.isalnum() or c == "_")):
+            return False
+    return True
+
+
+def var_name_ok(name: str) -> bool:
+    """Mirror mt_var_name_valid exactly."""
+    if not name or len(name) >= VAR_NAME_MAX:
         return False
     c0 = name[0]
     if not (c0.isascii() and (c0.isalpha() or c0 == "_")):
@@ -302,7 +361,45 @@ def _parse_float32(text: str) -> float:
     result = struct.unpack(">f", packed)[0]
     if result != result or result in (float("inf"), float("-inf")):
         raise ValueError("float literal overflow")
-    return result
+    return 0.0 if result == 0.0 else result
+
+
+def _to_float32(value: float) -> float:
+    if value != value or value in (float("inf"), float("-inf")):
+        raise ValueError("non-finite float")
+    try:
+        packed = struct.pack(">f", float(value))
+    except (OverflowError, struct.error) as exc:
+        raise ValueError("float overflow") from exc
+    res = struct.unpack(">f", packed)[0]
+    if res != res or res in (float("inf"), float("-inf")):
+        raise ValueError("non-finite float")
+    return 0.0 if res == 0.0 else res
+
+
+def _float_to_micro(value: float) -> int:
+    f32 = _to_float32(value)
+    limit = 9.0e18 / FIXED_SCALE
+    d = float(f32)
+    if d > limit:
+        d = limit
+    if d < -limit:
+        d = -limit
+    sd = d * FIXED_SCALE
+    sd = sd + 0.5 if sd >= 0.0 else sd - 0.5
+    return int(sd)
+
+
+@dataclass
+class RuleCondition:
+    kind: int = COND_NONE
+    op: int = CMP_EQ
+    value_type: int = VAR_INT64
+    var_id: int = 0
+    int_value: int = 0
+    float_value: float = 0.0
+    var_name: str = ""
+    string_value: str = ""
 
 
 @dataclass
@@ -328,6 +425,151 @@ class RuleEntry:
     speed: float
     interval_ms: int
     payload: str = ""
+    condition: RuleCondition = field(default_factory=RuleCondition)
+
+
+def condition_valid(cond: RuleCondition) -> bool:
+    """Mirror mt_rules_condition_valid exactly."""
+    if cond.kind == COND_NONE:
+        return True
+    if cond.kind != COND_VAR:
+        return False
+    if not var_name_ok(cond.var_name):
+        return False
+    if cond.var_id < 0 or cond.var_id > 0xFFFFFFFFFFFFFFFF:
+        return False
+    if cond.op not in CMP_OP_TEXT or cond.value_type not in VAR_TYPE_TAG:
+        return False
+    if cond.value_type == VAR_BOOL:
+        if cond.op not in (CMP_EQ, CMP_NE):
+            return False
+        return cond.int_value in (0, 1)
+    if cond.value_type == VAR_INT64:
+        return INT64_MIN <= cond.int_value <= INT64_MAX
+    if cond.value_type == VAR_FLOAT:
+        try:
+            _to_float32(cond.float_value)
+        except ValueError:
+            return False
+        return True
+    if cond.value_type == VAR_STRING:
+        if cond.op not in (CMP_EQ, CMP_NE):
+            return False
+        raw = _as_bytes(cond.string_value)
+        if raw is None or len(raw) >= RULES_COND_STR_MAX:
+            return False
+        for b in raw:
+            if b < 32 or b == 127 or b == 0x7C:
+                return False
+        return True
+    return False
+
+
+def parse_condition(text: str) -> RuleCondition:
+    """Mirror mt_rules_parse_condition exactly; raise ValueError on error."""
+    raw = _as_bytes(text)
+    if raw is None or not raw or len(raw) >= RULES_COND_TEXT_MAX:
+        raise ValueError("invalid condition length")
+    if text == "always":
+        return RuleCondition()
+    if not text.startswith("var:"):
+        raise ValueError("condition must be 'always' or start with 'var:'")
+    sep = text.find(":", 4)
+    if sep <= 4 or sep + 1 >= len(text):
+        raise ValueError("condition missing ':type<op><literal>'")
+    left = text[4:sep]
+    hash_at = left.find("#")
+    var_id = 0
+    if hash_at >= 0:
+        var_name = left[:hash_at]
+        id_str = left[hash_at + 1:]
+        var_id = _parse_u64(id_str)
+        if var_id == 0:
+            raise ValueError("condition variable id must be >= 1")
+    else:
+        var_name = left
+    if not var_name_ok(var_name):
+        raise ValueError(f"invalid condition variable name: {var_name}")
+    rhs = text[sep + 1:]
+    if rhs.startswith("bool"):
+        vtype = VAR_BOOL
+        rhs = rhs[4:]
+    elif rhs.startswith("int"):
+        vtype = VAR_INT64
+        rhs = rhs[3:]
+    elif rhs.startswith("float"):
+        vtype = VAR_FLOAT
+        rhs = rhs[5:]
+    elif rhs.startswith("str"):
+        vtype = VAR_STRING
+        rhs = rhs[3:]
+    else:
+        raise ValueError("unknown condition variable type")
+    if rhs.startswith("=="):
+        op, lit = CMP_EQ, rhs[2:]
+    elif rhs.startswith("!="):
+        op, lit = CMP_NE, rhs[2:]
+    elif rhs.startswith("<="):
+        op, lit = CMP_LE, rhs[2:]
+    elif rhs.startswith(">="):
+        op, lit = CMP_GE, rhs[2:]
+    elif rhs.startswith("<"):
+        op, lit = CMP_LT, rhs[1:]
+    elif rhs.startswith(">"):
+        op, lit = CMP_GT, rhs[1:]
+    else:
+        raise ValueError("unknown condition comparison operator")
+    cond = RuleCondition(kind=COND_VAR, op=op, value_type=vtype,
+                         var_id=var_id, var_name=var_name)
+    if vtype == VAR_BOOL:
+        if op not in (CMP_EQ, CMP_NE):
+            raise ValueError("bool condition supports only == and !=")
+        if lit == "true":
+            cond.int_value = 1
+        elif lit == "false":
+            cond.int_value = 0
+        else:
+            raise ValueError("bool condition literal must be true or false")
+    elif vtype == VAR_INT64:
+        cond.int_value = _parse_i64(lit)
+    elif vtype == VAR_FLOAT:
+        cond.float_value = _parse_float32(lit)
+    else:
+        if op not in (CMP_EQ, CMP_NE):
+            raise ValueError("str condition supports only == and !=")
+        lit_bytes = _as_bytes(lit)
+        if lit_bytes is None or len(lit_bytes) >= RULES_COND_STR_MAX:
+            raise ValueError("str condition literal too long")
+        for b in lit_bytes:
+            if b < 32 or b == 127 or b == 0x7C:
+                raise ValueError("str condition literal contains invalid char")
+        cond.string_value = lit
+    if not condition_valid(cond):
+        raise ValueError("invalid condition")
+    return cond
+
+
+def format_condition(cond: RuleCondition) -> str:
+    """Mirror mt_rules_format_condition exactly."""
+    if not condition_valid(cond):
+        raise ValueError("invalid condition")
+    if cond.kind == COND_NONE:
+        return "always"
+    tag = VAR_TYPE_TAG[cond.value_type]
+    op = CMP_OP_TEXT[cond.op]
+    id_part = f"#{cond.var_id}" if cond.var_id != 0 else ""
+    if cond.value_type == VAR_BOOL:
+        lit = "true" if cond.int_value != 0 else "false"
+    elif cond.value_type == VAR_INT64:
+        lit = str(cond.int_value)
+    elif cond.value_type == VAR_FLOAT:
+        lit = _fixed_trim(_to_float32(cond.float_value))
+    else:
+        lit = cond.string_value
+    rendered = f"var:{cond.var_name}{id_part}:{tag}{op}{lit}"
+    if len(rendered.encode("utf-8")) >= RULES_COND_TEXT_MAX:
+        raise ValueError("formatted condition exceeds limit")
+    return rendered
 
 
 def _parse_arg(token: str) -> ScriptArg:
@@ -361,7 +603,7 @@ def parse_script_call(payload: str) -> ScriptCall:
     """Mirror mt_rules_parse_script_call exactly; raise ValueError on violation."""
     if not payload:
         raise ValueError("empty script call payload")
-    if len(payload) > RULE_LINE_MAX:
+    if len(payload) > 512:
         raise ValueError("script call payload exceeds 512 bytes")
     for c in payload:
         o = ord(c)
@@ -443,12 +685,176 @@ def format_script_call(call: ScriptCall) -> str:
     return f"{call.script_path}#{call.func_name}({rendered})"
 
 
+@dataclass
+class _VarAssign:
+    name: str
+    op: int
+    rhs: int
+
+
+@dataclass
+class _VarScene:
+    name: str
+    op: str
+    cmp_op: int
+    rhs: int
+    scene: str
+
+
+def _parse_var_assign(payload: str) -> _VarAssign | None:
+    eq = payload.find("=")
+    if eq < 0:
+        return None
+    op = 0
+    nlen = eq
+    if eq > 0 and payload[eq - 1] == "+":
+        op = 1
+        nlen = eq - 1
+    elif eq > 0 and payload[eq - 1] == "-":
+        op = 2
+        nlen = eq - 1
+    if nlen == 0 or nlen >= 32:
+        return None
+    name = payload[:nlen]
+    if not ident_ok(name):
+        return None
+    try:
+        rhs = _parse_i64(payload[eq + 1:])
+    except ValueError:
+        return None
+    return _VarAssign(name, op, rhs)
+
+
+def _parse_var_scene(payload: str) -> _VarScene | None:
+    colon = payload.find(":")
+    if colon < 0 or colon + 1 >= len(payload):
+        return None
+    op_pos = 0
+    op_len = 0
+    cmp_op = CMP_EQ
+    for i in range(colon):
+        if i + 1 < colon and payload[i:i + 2] == ">=":
+            op_pos, op_len, cmp_op = i, 2, CMP_GE
+            break
+        if i + 1 < colon and payload[i:i + 2] == "<=":
+            op_pos, op_len, cmp_op = i, 2, CMP_LE
+            break
+        if i + 1 < colon and payload[i:i + 2] == "==":
+            op_pos, op_len, cmp_op = i, 2, CMP_EQ
+            break
+        if payload[i] == ">":
+            op_pos, op_len, cmp_op = i, 1, CMP_GT
+            break
+        if payload[i] == "<":
+            op_pos, op_len, cmp_op = i, 1, CMP_LT
+            break
+    if op_len == 0 or op_pos == 0 or op_pos >= 32:
+        return None
+    name = payload[:op_pos]
+    if not ident_ok(name):
+        return None
+    op = payload[op_pos:op_pos + op_len]
+    try:
+        rhs = _parse_i64(payload[op_pos + op_len:colon])
+    except ValueError:
+        return None
+    scene = payload[colon + 1:]
+    if not safe_rel_path(scene, RULES_SCRIPT_PATH_MAX):
+        return None
+    return _VarScene(name, op, cmp_op, rhs, scene)
+
+
+def validate_rule_entry(rule: RuleEntry, version: int = 3) -> None:
+    """Mirror rb_rule_valid_for_version / mt_rules_validate_entry exactly."""
+    trig_max = TRIG_VAR_CHANGED if version >= 3 else TRIG_TIMER
+    eff_max = ACT_CALL_SCRIPT if version >= 2 else ACT_FSM_TRIGGER
+    if rule.trigger < TRIG_INPUT or rule.trigger > trig_max:
+        raise ValueError("rule trigger out of range")
+    if rule.effect < ACT_MOVE or rule.effect > eff_max:
+        raise ValueError("rule effect out of range")
+    _to_float32(rule.speed)
+    if not condition_valid(rule.condition):
+        raise ValueError("invalid rule condition")
+    if version < 3 and rule.condition.kind != COND_NONE:
+        raise ValueError("rule condition requires mathot-rules-v3")
+    if rule.trigger == TRIG_VAR_CHANGED and rule.condition.kind != COND_VAR:
+        raise ValueError("VAR_CHANGED trigger requires a variable condition")
+    if rule.effect == ACT_IF_VAR_SCENE and rule.condition.kind != COND_NONE:
+        raise ValueError("IF_VAR_SCENE cannot combine with a v3 condition")
+    payload_bytes = _as_bytes(rule.payload)
+    if payload_bytes is None or len(payload_bytes) >= RULES_PAYLOAD_MAX:
+        raise ValueError("rule payload invalid or exceeds 255 bytes")
+    for b in payload_bytes:
+        if b < 32 or b == 127 or b == 0x7C:
+            raise ValueError("rule payload contains control char or '|'")
+    if rule.effect == ACT_CALL_SCRIPT:
+        parse_script_call(rule.payload)
+    elif rule.effect in (ACT_PLAY_AUDIO, ACT_SWITCH_SCENE) and rule.payload:
+        if not safe_rel_path(rule.payload, RULES_PAYLOAD_MAX):
+            raise ValueError(f"unsafe rule path payload: {rule.payload}")
+    elif version >= 3 and rule.effect == ACT_SET_VAR:
+        if _parse_var_assign(rule.payload) is None:
+            raise ValueError(f"invalid SET_VAR payload: {rule.payload}")
+    elif version >= 3 and rule.effect == ACT_IF_VAR_SCENE:
+        if _parse_var_scene(rule.payload) is None:
+            raise ValueError(f"invalid IF_VAR_SCENE payload: {rule.payload}")
+
+
+def upgrade_rules_v3(rules: list[RuleEntry]) -> list[RuleEntry]:
+    """Mirror mt_rules_upgrade_v3 exactly (in-memory conversion)."""
+    if len(rules) > RULES_MAX:
+        raise ValueError("rules document exceeds 64 entries")
+    upgraded: list[RuleEntry] = []
+    for r in rules:
+        validate_rule_entry(r, 3)
+        cond = RuleCondition(
+            kind=r.condition.kind,
+            op=r.condition.op,
+            value_type=r.condition.value_type,
+            var_id=r.condition.var_id,
+            int_value=r.condition.int_value,
+            float_value=r.condition.float_value,
+            var_name=r.condition.var_name,
+            string_value=r.condition.string_value,
+        )
+        entry = RuleEntry(
+            trigger=r.trigger,
+            effect=r.effect,
+            source_id=r.source_id,
+            target_id=r.target_id,
+            speed=r.speed,
+            interval_ms=r.interval_ms,
+            payload=r.payload,
+            condition=cond,
+        )
+        if entry.effect == ACT_IF_VAR_SCENE:
+            vs = _parse_var_scene(entry.payload)
+            if vs is None:
+                raise ValueError(f"invalid IF_VAR_SCENE payload: {entry.payload}")
+            entry.effect = ACT_SWITCH_SCENE
+            entry.condition = RuleCondition(
+                kind=COND_VAR,
+                op=vs.cmp_op,
+                value_type=VAR_INT64,
+                int_value=vs.rhs,
+                var_name=vs.name,
+            )
+            entry.payload = vs.scene
+        validate_rule_entry(entry, 3)
+        upgraded.append(entry)
+    return upgraded
+
+
 def _parse_rule_line(line: bytes, version: int) -> RuleEntry:
     if not line or len(line) >= RULE_LINE_MAX:
         raise ValueError("invalid rule line length")
     fields = line.split(b"|")
-    if len(fields) not in (7, 8):
-        raise ValueError("rule line requires 7 or 8 pipe fields")
+    if version >= 3:
+        if len(fields) != 9:
+            raise ValueError("v3 rule line requires 9 pipe fields")
+    else:
+        if len(fields) not in (7, 8):
+            raise ValueError("rule line requires 7 or 8 pipe fields")
     if fields[0] != b"rule":
         raise ValueError("rule line must start with 'rule|'")
     try:
@@ -456,7 +862,8 @@ def _parse_rule_line(line: bytes, version: int) -> RuleEntry:
         effect = _parse_i64(fields[2].decode("ascii"))
     except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("invalid rule trigger or effect") from exc
-    if trigger < 0 or trigger > 2:
+    trig_max = 3 if version >= 3 else 2
+    if trigger < 0 or trigger > trig_max:
         raise ValueError("rule trigger out of range")
     effect_max = 8 if version >= 2 else 7
     if effect < 0 or effect > effect_max:
@@ -468,7 +875,18 @@ def _parse_rule_line(line: bytes, version: int) -> RuleEntry:
         interval = _parse_u32(fields[6].decode("ascii"))
     except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("invalid rule numeric field") from exc
-    payload_bytes = fields[7] if len(fields) == 8 else b""
+
+    cond = RuleCondition()
+    if version >= 3:
+        try:
+            cond_text = fields[7].decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("rule condition is not valid UTF-8") from exc
+        cond = parse_condition(cond_text)
+        payload_bytes = fields[8]
+    else:
+        payload_bytes = fields[7] if len(fields) == 8 else b""
+
     if len(payload_bytes) >= RULES_PAYLOAD_MAX:
         raise ValueError("rule payload exceeds 255 bytes")
     try:
@@ -476,9 +894,8 @@ def _parse_rule_line(line: bytes, version: int) -> RuleEntry:
     except UnicodeDecodeError as exc:
         raise ValueError("rule payload is not valid UTF-8") from exc
     entry = RuleEntry(int(trigger), int(effect), source, target, speed,
-                      int(interval), payload)
-    if entry.effect == ACT_CALL_SCRIPT:
-        parse_script_call(entry.payload)
+                      int(interval), payload, cond)
+    validate_rule_entry(entry, version)
     return entry
 
 
@@ -497,6 +914,8 @@ def parse_rules_bytes(raw: bytes) -> tuple[int, list[RuleEntry]]:
         version = 1
     elif version_byte == b"2":
         version = 2
+    elif version_byte == b"3":
+        version = 3
     else:
         raise ValueError("unsupported rules version")
     if raw[len(RULES_MAGIC) + 1:len(RULES_MAGIC) + 2] != b"\n":
@@ -532,29 +951,47 @@ def parse_rules_bytes(raw: bytes) -> tuple[int, list[RuleEntry]]:
     return version, rules
 
 
-def format_rules_bytes(rules: list[RuleEntry], force_v2: bool = False) -> tuple[int, bytes]:
+def _rules_need_v3(rules: list[RuleEntry]) -> bool:
+    return any(
+        r.condition.kind != COND_NONE or r.trigger >= TRIG_VAR_CHANGED
+        for r in rules
+    )
+
+
+def format_rules_bytes(rules: list[RuleEntry], force_v2: bool = False,
+                       force_v3: bool = False) -> tuple[int, bytes]:
     """Mirror mt_rules_format_text; return (version, document bytes)."""
     if len(rules) > RULES_MAX:
         raise ValueError("rules document exceeds 64 entries")
     version = 1
     for rule in rules:
-        if rule.effect == ACT_CALL_SCRIPT:
+        if rule.effect == ACT_CALL_SCRIPT and version < 2:
             version = 2
-    if force_v2:
+    if force_v2 and version < 2:
         version = 2
+    if force_v3 or _rules_need_v3(rules):
+        version = 3
+    for rule in rules:
+        validate_rule_entry(rule, version)
     lines = []
     for rule in rules:
-        payload = rule.payload
-        if "\n" in payload or "\r" in payload or "\x00" in payload:
-            raise ValueError("rule payload contains a line break or NUL byte")
-        if len(payload.encode("utf-8")) >= RULES_PAYLOAD_MAX:
-            raise ValueError("rule payload exceeds 255 bytes")
-        lines.append(
-            f"rule|{rule.trigger}|{rule.effect}|{rule.source_id}|{rule.target_id}"
-            f"|{_format_fixed(rule.speed, 4)}|{rule.interval_ms}|{payload}\n"
-        )
+        speed = _format_fixed(_to_float32(rule.speed), 4)
+        if version >= 3:
+            cond_text = format_condition(rule.condition)
+            lines.append(
+                f"rule|{rule.trigger}|{rule.effect}|{rule.source_id}|"
+                f"{rule.target_id}|{speed}|{rule.interval_ms}|{cond_text}|"
+                f"{rule.payload}\n"
+            )
+        else:
+            lines.append(
+                f"rule|{rule.trigger}|{rule.effect}|{rule.source_id}|"
+                f"{rule.target_id}|{speed}|{rule.interval_ms}|{rule.payload}\n"
+            )
     body = "".join(lines).encode("utf-8")
-    tag = b"mathot-rules-v2\n" if version >= 2 else b"mathot-rules-v1\n"
+    tag = (b"mathot-rules-v3\n" if version >= 3
+           else b"mathot-rules-v2\n" if version >= 2
+           else b"mathot-rules-v1\n")
     return version, tag + b"checksum=" + fnv1a_64(body).encode("ascii") + b"\n" + body
 
 
@@ -648,153 +1085,130 @@ def _fixed_trim(value: float) -> str:
     return text[:n]
 
 
-@dataclass
-class _VarAssign:
-    name: str
-    op: int
-    rhs: int
+def _emit_i64_rhs(v: int) -> str:
+    return f"({v})" if v < 0 else str(v)
 
 
-@dataclass
-class _VarScene:
-    name: str
-    op: str
-    rhs: int
-    scene: str
-
-
-def _parse_var_assign(payload: str) -> _VarAssign | None:
-    eq = payload.find("=")
-    if eq < 0:
-        return None
-    op = 0
-    nlen = eq
-    if eq > 0 and payload[eq - 1] == "+":
-        op = 1
-        nlen = eq - 1
-    elif eq > 0 and payload[eq - 1] == "-":
-        op = 2
-        nlen = eq - 1
-    if nlen == 0 or nlen >= 32:
-        return None
-    name = payload[:nlen]
-    if not ident_ok(name):
-        return None
-    try:
-        rhs = _parse_i64(payload[eq + 1:])
-    except ValueError:
-        return None
-    return _VarAssign(name, op, rhs)
-
-
-def _parse_var_scene(payload: str) -> _VarScene | None:
-    colon = payload.find(":")
-    if colon < 0 or colon + 1 >= len(payload):
-        return None
-    op_pos = 0
-    op_len = 0
-    for i in range(colon):
-        if i + 1 < colon and payload[i:i + 2] in (">=", "<=", "=="):
-            op_pos = i
-            op_len = 2
-            break
-        if payload[i] in (">", "<"):
-            op_pos = i
-            op_len = 1
-            break
-    if op_len == 0 or op_pos == 0 or op_pos >= 32:
-        return None
-    name = payload[:op_pos]
-    if not ident_ok(name):
-        return None
-    op = payload[op_pos:op_pos + op_len]
-    try:
-        rhs = _parse_i64(payload[op_pos + op_len:colon])
-    except ValueError:
-        return None
-    return _VarScene(name, op, rhs, payload[colon + 1:])
+def _emit_cond_expr(cond: RuleCondition, vars_tab: _SymTab, var_idx: int) -> str:
+    ref = _emit_sym_ref(vars_tab, var_idx, "RuleVar")
+    op = CMP_OP_TEXT[cond.op]
+    if cond.value_type == VAR_BOOL:
+        rhs = "1" if cond.int_value != 0 else "0"
+    elif cond.value_type == VAR_INT64:
+        rhs = _emit_i64_rhs(cond.int_value)
+    elif cond.value_type == VAR_FLOAT:
+        rhs = _emit_i64_rhs(_float_to_micro(cond.float_value))
+    else:
+        rhs = str(fnv1a_32(cond.string_value.encode("utf-8")))
+    return f"rule_var_get({ref}) {op} {rhs}"
 
 
 def _emit_action(rule: RuleEntry, idx: int, vars_tab: _SymTab, audios: _SymTab,
-                 scenes: _SymTab, fsms: _SymTab, syms: dict) -> str:
+                 scenes: _SymTab, fsms: _SymTab, syms: dict, pad: str) -> str:
     effect = rule.effect
+    if effect == ACT_MOVE:
+        speed = rule.speed if rule.speed > 0.0 else 3.0
+        return (
+            f"{pad}rule_move({rule.source_id}, {_fixed_trim(speed)}, dx, dy);\n"
+            f"{pad}fired = fired + 1;\n"
+        )
     if effect == ACT_PLAY_AUDIO:
         ref = _emit_sym_ref(audios, syms["audio"][idx], "RuleAudio")
-        return f"    rule_play_audio({ref});\n    fired = fired + 1;\n"
+        return f"{pad}rule_play_audio({ref});\n{pad}fired = fired + 1;\n"
     if effect == ACT_SWITCH_SCENE:
         ref = _emit_sym_ref(scenes, syms["scene"][idx], "RuleScene")
-        return f"    rule_switch_scene({ref});\n    return fired + 1;\n"
+        return f"{pad}rule_switch_scene({ref});\n{pad}return fired + 1;\n"
     if effect == ACT_ADD_SCORE:
-        return "    rule_add_score(10);\n    fired = fired + 1;\n"
+        return f"{pad}rule_add_score(10);\n{pad}fired = fired + 1;\n"
     if effect == ACT_COLLECT:
-        return f"    rule_collect({rule.target_id});\n    fired = fired + 1;\n"
+        return f"{pad}rule_collect({rule.target_id});\n{pad}fired = fired + 1;\n"
     if effect == ACT_SET_VAR:
         va = _parse_var_assign(rule.payload)
         if va is None:
-            return "    // invalid SET_VAR payload\n"
+            return f"{pad}// invalid SET_VAR payload\n"
         ref = _emit_sym_ref(vars_tab, syms["var"][idx], "RuleVar")
         if va.op == 0:
             value = str(va.rhs)
         else:
             sign = " + " if va.op == 1 else " - "
-            rhs = f"({va.rhs})" if va.rhs < 0 else str(va.rhs)
-            value = f"rule_var_get({ref}){sign}{rhs}"
-        return f"    rule_var_set({ref}, {value});\n    fired = fired + 1;\n"
+            value = f"rule_var_get({ref}){sign}{_emit_i64_rhs(va.rhs)}"
+        return f"{pad}rule_var_set({ref}, {value});\n{pad}fired = fired + 1;\n"
     if effect == ACT_IF_VAR_SCENE:
         vs = _parse_var_scene(rule.payload)
         if vs is None:
-            return "    // invalid IF_VAR_SCENE payload\n"
+            return f"{pad}// invalid IF_VAR_SCENE payload\n"
         var_ref = _emit_sym_ref(vars_tab, syms["var"][idx], "RuleVar")
         scene_ref = _emit_sym_ref(scenes, syms["scene"][idx], "RuleScene")
-        rhs = f"({vs.rhs})" if vs.rhs < 0 else str(vs.rhs)
+        rhs = _emit_i64_rhs(vs.rhs)
         return (
-            f"    if (rule_var_get({var_ref}) {vs.op} {rhs}) {{\n"
-            f"      rule_switch_scene({scene_ref});\n"
-            f"      return fired + 1;\n"
-            f"    }}\n"
+            f"{pad}if (rule_var_get({var_ref}) {vs.op} {rhs}) {{\n"
+            f"{pad}  rule_switch_scene({scene_ref});\n"
+            f"{pad}  return fired + 1;\n"
+            f"{pad}}}\n"
         )
     if effect == ACT_FSM_TRIGGER:
         ref = _emit_sym_ref(fsms, syms["fsm"][idx], "RuleFsm")
         return (
-            f"    rule_fsm_trigger({rule.source_id}, {ref});\n"
-            f"    fired = fired + 1;\n"
+            f"{pad}rule_fsm_trigger({rule.source_id}, {ref});\n"
+            f"{pad}fired = fired + 1;\n"
         )
     if effect == ACT_CALL_SCRIPT:
-        return f"    rule_call_script({idx});\n    fired = fired + 1;\n"
+        return f"{pad}rule_call_script({idx});\n{pad}fired = fired + 1;\n"
     return ""
+
+
+def _emit_guarded_action(rule: RuleEntry, idx: int, vars_tab: _SymTab,
+                         audios: _SymTab, scenes: _SymTab, fsms: _SymTab,
+                         syms: dict) -> str:
+    if rule.condition.kind == COND_VAR:
+        expr = _emit_cond_expr(rule.condition, vars_tab, syms["cond_var"][idx])
+        body = _emit_action(rule, idx, vars_tab, audios, scenes, fsms, syms,
+                            "      ")
+        return f"    if ({expr}) {{\n{body}    }}\n"
+    return _emit_action(rule, idx, vars_tab, audios, scenes, fsms, syms, "    ")
 
 
 def _emit_rule(rule: RuleEntry, idx: int, vars_tab: _SymTab, audios: _SymTab,
                scenes: _SymTab, fsms: _SymTab, syms: dict) -> str:
     if rule.trigger == TRIG_INPUT:
-        if rule.effect == ACT_MOVE:
-            speed = rule.speed if rule.speed > 0.0 else 3.0
-            return (
-                f"  if (dx != 0 || dy != 0) {{ rule_move({rule.source_id}, "
-                f"{_fixed_trim(speed)}, dx, dy); fired = fired + 1; }}\n"
-            )
-        if rule.effect == ACT_CALL_SCRIPT:
-            return (
-                f"  // {rule.payload}\n"
-                f"  if (dx != 0 || dy != 0) {{ rule_call_script({idx}); "
-                f"fired = fired + 1; }}\n"
-            )
-        return "  // input trigger has no effect for this action\n"
+        if rule.condition.kind == COND_NONE:
+            if rule.effect == ACT_MOVE:
+                speed = rule.speed if rule.speed > 0.0 else 3.0
+                return (
+                    f"  if (dx != 0 || dy != 0) {{ rule_move({rule.source_id}, "
+                    f"{_fixed_trim(speed)}, dx, dy); fired = fired + 1; }}\n"
+                )
+            if rule.effect == ACT_CALL_SCRIPT:
+                return (
+                    f"  // {rule.payload}\n"
+                    f"  if (dx != 0 || dy != 0) {{ rule_call_script({idx}); "
+                    f"fired = fired + 1; }}\n"
+                )
+            return "  // input trigger has no effect for this action\n"
+        prefix = f"  // {rule.payload}\n" if rule.effect == ACT_CALL_SCRIPT else ""
+        inner = _emit_guarded_action(rule, idx, vars_tab, audios, scenes, fsms,
+                                     syms)
+        return f"{prefix}  if (dx != 0 || dy != 0) {{\n{inner}  }}\n"
     if rule.trigger == TRIG_COLLIDE:
         head = (
             f"  if (rule_collide_enter({idx}, {rule.source_id}, "
             f"{rule.target_id})) {{\n"
         )
-        return head + _emit_action(rule, idx, vars_tab, audios, scenes, fsms,
-                                   syms) + "  }\n"
+        return head + _emit_guarded_action(rule, idx, vars_tab, audios, scenes,
+                                           fsms, syms) + "  }\n"
     if rule.trigger == TRIG_TIMER:
         if rule.interval_ms == 0:
             return "  // skipped (interval_ms == 0)\n"
         head = (
             f"  if (rule_timer_tick({idx}, {rule.interval_ms}, dt_ms)) {{\n"
         )
-        return head + _emit_action(rule, idx, vars_tab, audios, scenes, fsms,
-                                   syms) + "  }\n"
+        return head + _emit_guarded_action(rule, idx, vars_tab, audios, scenes,
+                                           fsms, syms) + "  }\n"
+    if rule.trigger == TRIG_VAR_CHANGED:
+        expr = _emit_cond_expr(rule.condition, vars_tab, syms["cond_var"][idx])
+        body = _emit_action(rule, idx, vars_tab, audios, scenes, fsms, syms,
+                            "    ")
+        return f"  if ({expr}) {{\n{body}  }}\n"
     return ""
 
 
@@ -803,31 +1217,25 @@ def export_rules_to_script2(rules: list[RuleEntry],
     """Mirror mt_rules_export_script2 exactly."""
     if len(rules) > RULES_MAX:
         raise ValueError("rules document exceeds 64 entries")
+    has_v3 = _rules_need_v3(rules)
+    valid_ver = 3 if has_v3 else 2
     for rule in rules:
-        if rule.trigger < 0 or rule.trigger > 2:
-            raise ValueError("rule trigger out of range")
-        if rule.effect < 0 or rule.effect > ACT_CALL_SCRIPT:
-            raise ValueError("rule effect out of range")
-        if rule.speed != rule.speed or rule.speed in (float("inf"), float("-inf")):
-            raise ValueError("rule speed is not finite")
-        if "\n" in rule.payload or "\r" in rule.payload:
-            raise ValueError("rule payload contains a line break")
-        if len(rule.payload.encode("utf-8")) >= RULES_PAYLOAD_MAX:
-            raise ValueError("rule payload exceeds 255 bytes")
-        if rule.effect == ACT_CALL_SCRIPT:
-            parse_script_call(rule.payload)
+        validate_rule_entry(rule, valid_ver)
 
     vars_tab = _SymTab("VAR_")
     audios = _SymTab("AUDIO_")
     scenes = _SymTab("SCENE_")
     fsms = _SymTab("FSM_")
     syms = {
+        "cond_var": [SYM_MAX] * len(rules),
         "var": [SYM_MAX] * len(rules),
         "scene": [SYM_MAX] * len(rules),
         "audio": [SYM_MAX] * len(rules),
         "fsm": [SYM_MAX] * len(rules),
     }
     for i, rule in enumerate(rules):
+        if rule.condition.kind == COND_VAR:
+            syms["cond_var"][i] = vars_tab.intern(rule.condition.var_name)
         if rule.effect == ACT_PLAY_AUDIO:
             syms["audio"][i] = audios.intern(rule.payload)
         elif rule.effect == ACT_SWITCH_SCENE:
@@ -845,12 +1253,16 @@ def export_rules_to_script2(rules: list[RuleEntry],
             syms["fsm"][i] = fsms.intern(rule.payload)
         elif rule.effect == ACT_CALL_SCRIPT:
             call = parse_script_call(rule.payload)
-            for k, arg in enumerate(call.args):
+            for arg in call.args:
                 if arg.kind == ARG_VAR:
                     syms["var"][i] = vars_tab.intern(arg.var_name)
 
     out: list[str] = []
-    out.append("// Generated from Mathot visual rules (mathot-rules-v2)\n")
+    out.append(
+        "// Generated from Mathot visual rules (mathot-rules-v3)\n"
+        if has_v3
+        else "// Generated from Mathot visual rules (mathot-rules-v2)\n"
+    )
     out.append(_emit_enum(vars_tab, "RuleVar"))
     out.append(_emit_enum(audios, "RuleAudio"))
     out.append(_emit_enum(scenes, "RuleScene"))
@@ -952,7 +1364,7 @@ def write_atomic(path: str | Path, data: bytes) -> None:
         raise
 
 
-USAGE = """Mathot rules bridge (mathot-rules-v1/v2 <-> Mathot Script 2.0)
+USAGE = """Mathot rules bridge (mathot-rules-v1/v2/v3 <-> Mathot Script 2.0)
 
 Usage:
   python3 tools/rules_bridge.py to-script <rules_file> [--scene <scene.mtscene>] [--out <out.mt2>]
@@ -1008,7 +1420,7 @@ def _cmd_to_script(args: list[str]) -> int:
         sys.stderr.write(f"Hata: rules file not found: {source}\n")
         return 1
     try:
-        version, rules = parse_rules_bytes(source.read_bytes())
+        _version, rules = parse_rules_bytes(source.read_bytes())
     except (OSError, ValueError) as exc:
         sys.stderr.write(f"Hata: invalid rules document ({source}): {exc}\n")
         return 1

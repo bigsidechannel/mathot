@@ -89,14 +89,14 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
     studio_ui_button(s, studio_ui_area(rx + rw - 36.0f, head_y, 26.0f, 22.0f),
                      BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false);
   }
-  static const char *const kTrigs[3] = {"Input", "Collide", "Timer"};
+  static const char *const kTrigs[4] = {"Input", "Collide", "Timer", "Var"};
   static const char *const kActs[9] = {"Move",      "Audio",   "Scene",
                                        "+10 Score", "Collect", "Set Var",
                                        "If Scene",  "FSM",     "Script"};
   for (int j = 0; j < visible && j + s->offset < count; ++j) {
     const int i = j + s->offset;
     const StudioRule *r = &s->studio_rules[i];
-    const char *trigger = r->trigger >= 0 && r->trigger <= SR_TRIG_TIMER
+    const char *trigger = r->trigger >= 0 && r->trigger <= SR_TRIG_VAR_CHANGED
                               ? kTrigs[r->trigger]
                               : "Invalid";
     const char *action = r->effect >= 0 && r->effect <= SR_ACT_CALL_SCRIPT
@@ -115,27 +115,53 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
         r->effect == SR_ACT_PLAY_AUDIO ? studio_find(s, r->payload) : NULL;
     const bool bad_wav =
         r->effect == SR_ACT_PLAY_AUDIO && (!wav || !wav->audio || wav->broken);
-    const bool row_err = bad_src || bad_dst || bad_wav || r->trigger < 0 ||
-                         r->trigger > SR_TRIG_TIMER || r->effect < 0 ||
-                         r->effect > SR_ACT_CALL_SCRIPT;
+    const bool bad_cond = !mt_rules_condition_valid(&r->condition) ||
+                          (r->trigger == SR_TRIG_VAR_CHANGED &&
+                           r->condition.kind != MT_RULE_COND_VAR);
+    const bool row_err = bad_src || bad_dst || bad_wav || bad_cond ||
+                         r->trigger < 0 || r->trigger > SR_TRIG_VAR_CHANGED ||
+                         r->effect < 0 || r->effect > SR_ACT_CALL_SCRIPT;
     if (row_err)
       s->non_color_error_drawn = true;
     const char *name = rule_node_name(s, r->source_id);
-    const char *prefix = bad_dst   ? "[!] Missing target: "
-                         : bad_src ? "[!] Missing source: "
-                         : bad_wav ? "[!] Missing audio: "
-                         : row_err ? "[!] "
-                                   : "";
-    if (r->trigger == SR_TRIG_COLLIDE)
-      SDL_snprintf(detail, sizeof(detail), "%s%s + %s   %s", prefix, name,
-                   rule_node_name(s, r->target_id), r->payload);
-    else if (r->trigger == SR_TRIG_TIMER) {
-      SDL_snprintf(detail, sizeof(detail), "%s%s", prefix,
-                   SDL_strcmp(r->payload, "restart") == 0 ? "Restart"
-                                                          : r->payload);
+    const char *prefix = bad_dst    ? "[!] Missing target: "
+                         : bad_src  ? "[!] Missing source: "
+                         : bad_wav  ? "[!] Missing audio: "
+                         : bad_cond ? "[!] Invalid condition: "
+                         : row_err  ? "[!] "
+                                    : "";
+    char cond_s[MT_RULES_COND_TEXT_MAX] = "";
+    if (r->condition.kind == MT_RULE_COND_VAR)
+      (void)mt_rules_format_condition(&r->condition,
+                                      (MtRuleTextOut){.buf = cond_s,
+                                                      .cap = sizeof cond_s,
+                                                      .out_len = NULL});
+    if (r->trigger == SR_TRIG_COLLIDE) {
+      if (cond_s[0] != '\0')
+        SDL_snprintf(detail, sizeof(detail), "%s%s + %s [%s] %s", prefix, name,
+                     rule_node_name(s, r->target_id), cond_s, r->payload);
+      else
+        SDL_snprintf(detail, sizeof(detail), "%s%s + %s   %s", prefix, name,
+                     rule_node_name(s, r->target_id), r->payload);
+    } else if (r->trigger == SR_TRIG_TIMER) {
+      const char *tlabel = r->payload[0] == '\0' ? name
+                           : SDL_strcmp(r->payload, "restart") == 0
+                               ? "Restart"
+                               : r->payload;
+      if (cond_s[0] != '\0')
+        SDL_snprintf(detail, sizeof(detail), "%s%s [%s]", prefix, tlabel,
+                     cond_s);
+      else
+        SDL_snprintf(detail, sizeof(detail), "%s%s", prefix, tlabel);
       SDL_snprintf(value, sizeof(value), "%u ms", r->interval_ms);
+    } else if (r->trigger == SR_TRIG_VAR_CHANGED) {
+      SDL_snprintf(detail, sizeof(detail), "%s%s %s", prefix, cond_s,
+                   r->payload);
     } else {
-      SDL_snprintf(detail, sizeof(detail), "%s%s", prefix, name);
+      if (cond_s[0] != '\0')
+        SDL_snprintf(detail, sizeof(detail), "%s%s [%s]", prefix, name, cond_s);
+      else
+        SDL_snprintf(detail, sizeof(detail), "%s%s", prefix, name);
       if (r->trigger == SR_TRIG_INPUT && r->effect == SR_ACT_MOVE)
         SDL_snprintf(value, sizeof(value), "%.1f u/s", (double)r->speed);
     }

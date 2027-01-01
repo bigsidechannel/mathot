@@ -609,6 +609,12 @@ bool studio_rules_save(const StudioRule *rules, int count,
                        const char *scene_path);
 int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
                       int *out_count);
+/** @brief Converts a StudioRule into the canonical MtRuleEntry model. */
+void studio_rule_to_entry(const StudioRule *rule, MtRuleEntry *out);
+/** @brief Converts a canonical MtRuleEntry into a StudioRule. */
+void studio_rule_from_entry(const MtRuleEntry *entry, StudioRule *out);
+/** @brief Validates and appends a unified MtRuleEntry to Studio rules. */
+bool studio_add_unified_rule(Studio *s, const MtRuleEntry *entry);
 bool studio_resolve_scene_path(const Studio *s, const char *payload, char *out,
                                size_t cap);
 bool studio_check_tiles(Studio *s, int step, bool reload);
