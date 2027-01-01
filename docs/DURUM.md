@@ -75,10 +75,12 @@ D15.1 (`GH-06.10`, `c6142cd`) ile çekirdek ve Studio başlangıcı boş sahneye
 
 D15.2 (`GH-06.10`, `e5ffdb8`/`e40065b`) ile `mathot_editor_core` altında yığın tahsissiz, SDL3/Vulkan bağımsız, kimliği sabit, tür ve kapsam denetimli değişken deposu (`src/editor/include/mathot/editor_vars.h`, `src/editor/vars.c`, `MtVarStore`, 64 yuva, `BOOL`/`INT64`/`FLOAT`/`STRING`, `PROJECT`/`SCENE`/`NODE`, `mt_var_reset_scope`, `change_counter`, FNV-1a durum özeti) ve çift yollu `tests/editor_vars.c` (`editor.editor_vars`) eklendi. Yeniden adlandırma kimliği ve ID bağlarını korur; tüm tür, `NaN`/`Inf`, ad, kapsam/sahip, eksik kimlik ve kapasite hatalarında depo bayt düzeyinde değişmeden kalır. Genel C23 SDK değişmediğinden `VERSION` `2.0.0` kalır.
 
+D15.3 (`GH-06.10`, `2e6f330`) ile `mathot_editor_core` altında yığın tahsissiz, SDL3/Vulkan bağımsız, sabit adımlı deterministik sıralı olay kuyruğu (`src/editor/include/mathot/editor_events.h`, `src/editor/events.c`, `MtEventQueue`, 64 yuva, `INPUT`/`CONTACT`/`TIMER`/`SCRIPT`/`C23`/`VAR_CHANGED`, öncelik/kaynak/monoton `seq` sıralaması, `MtVarStore` geri almalı `mt_event_queue_var_set`, iki yönlü `MtEventBus` köprüsü, `OVERFLOW`/`LOOP`/`QUOTA`/`CHAIN_DEPTH` tanı ve aynı adımda güvenli durma, `mt_event_queue_recover_step`, FNV-1a durum/iz özeti) ve çift yollu `tests/editor_events.c` (`editor.editor_events`) eklendi. Genel C23 SDK değişmediğinden `VERSION` `2.0.0` kalır.
+
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. D15.1 ve D15.2 tamamlandı. **Sırada D15.3 var.** Girdi, temas, zamanlayıcı, betik ve C23 olaylarını sıralı kuyruğa bağla.
+ayrı izleniyor. D15.1, D15.2 ve D15.3 tamamlandı. **Sırada D15.4 var.** Inspector ve Drawer için tek olay, koşul ve eylem biçimi kur; C ve Python kural dönüşümleri aynı sonucu versin.
 Önce [mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D19 kuyruğunu](DALGA_KUYRUGU.md) oku.
 D15 oyun mantığı, D16 çizim, D19 (Faz 2.5) public C23 SDK ve font, D17 Studio, D18 dağıtım ve İngilizce ürün dili işlerini kapsar.
 Dış denetim bulguları bu kuyruğa işlendi, [bölüm 8](kararlar/006-profesyonel-studio.md#8--dış-kullanıcı-denetimi-bulguları) hangi bulgunun hangi pakette olduğunu gösterir.
