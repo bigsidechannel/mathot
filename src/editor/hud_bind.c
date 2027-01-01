@@ -3,7 +3,6 @@
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,10 +21,34 @@ typedef struct {
   bool ok;
 } HudCursor;
 
+typedef struct {
+  const char *fmt;
+  const char *val_str;
+} HudTemplateIn;
+
+typedef struct {
+  MtVarType expected;
+  MtVarType actual;
+} HudTypePair;
+
+typedef struct {
+  char *buf;
+  size_t cap;
+  size_t len;
+  bool overflow;
+} HudBuf;
+
 static void hud_zero_bytes(void *dst, size_t len) {
   unsigned char *p = (unsigned char *)dst;
   for (size_t i = 0U; i < len; ++i)
     p[i] = 0U;
+}
+
+static void hud_copy_bytes(void *dst, const void *src, size_t len) {
+  unsigned char *d = (unsigned char *)dst;
+  const unsigned char *s = (const unsigned char *)src;
+  for (size_t i = 0U; i < len; ++i)
+    d[i] = s[i];
 }
 
 static size_t hud_bounded_len(const char *str, size_t limit) {
@@ -53,6 +76,109 @@ static void hud_copy_cstr(char *dst, size_t cap, const char *src) {
     ++i;
   }
   dst[i] = '\0';
+}
+
+static void hud_buf_init(HudBuf *b, char *dst, size_t cap) {
+  b->buf = dst;
+  b->cap = cap;
+  b->len = 0U;
+  b->overflow = false;
+  if (dst && cap > 0U)
+    dst[0] = '\0';
+}
+
+static void hud_buf_char(HudBuf *b, char ch) {
+  if (!b)
+    return;
+  if (!b->buf || b->len + 1U >= b->cap) {
+    b->overflow = true;
+    return;
+  }
+  b->buf[b->len++] = ch;
+  b->buf[b->len] = '\0';
+}
+
+static void hud_buf_nstr(HudBuf *b, const char *src, size_t count) {
+  if (!b || !src)
+    return;
+  for (size_t i = 0U; i < count; ++i)
+    hud_buf_char(b, src[i]);
+}
+
+static void hud_buf_cstr(HudBuf *b, const char *src) {
+  if (!b || !src)
+    return;
+  for (size_t i = 0U; src[i] != '\0'; ++i)
+    hud_buf_char(b, src[i]);
+}
+
+static void hud_buf_u64(HudBuf *b, uint64_t val) {
+  char digits[24];
+  size_t n = 0U;
+  if (val == 0U) {
+    digits[n++] = '0';
+  } else {
+    while (val > 0U && n < sizeof(digits)) {
+      digits[n++] = (char)('0' + (val % 10U));
+      val /= 10U;
+    }
+  }
+  while (n > 0U)
+    hud_buf_char(b, digits[--n]);
+}
+
+static void hud_buf_i64(HudBuf *b, int64_t val) {
+  uint64_t mag = 0U;
+  if (val < 0) {
+    hud_buf_char(b, '-');
+    mag = (uint64_t)(-(val + 1)) + 1U;
+  } else {
+    mag = (uint64_t)val;
+  }
+  hud_buf_u64(b, mag);
+}
+
+static void hud_buf_f32_fixed2(HudBuf *b, float raw) {
+  double v = (isfinite(raw) && raw != 0.0f) ? (double)raw : 0.0;
+  if (v < 0.0) {
+    hud_buf_char(b, '-');
+    v = -v;
+  }
+  double scaled = floor(v * 100.0 + 0.5);
+  if (!isfinite(scaled) || scaled > 9.0e15)
+    scaled = 9.0e15;
+  const uint64_t total = (uint64_t)scaled;
+  hud_buf_u64(b, total / 100U);
+  hud_buf_char(b, '.');
+  const uint64_t frac = total % 100U;
+  hud_buf_char(b, (char)('0' + (frac / 10U)));
+  hud_buf_char(b, (char)('0' + (frac % 10U)));
+}
+
+static void hud_buf_f32_compact(HudBuf *b, float raw) {
+  double v = (isfinite(raw) && raw != 0.0f) ? (double)raw : 0.0;
+  if (v < 0.0) {
+    hud_buf_char(b, '-');
+    v = -v;
+  }
+  double scaled = floor(v * 1000000.0 + 0.5);
+  if (!isfinite(scaled) || scaled > 9.0e15)
+    scaled = 9.0e15;
+  const uint64_t total = (uint64_t)scaled;
+  hud_buf_u64(b, total / 1000000U);
+  uint64_t frac = total % 1000000U;
+  if (frac == 0U)
+    return;
+  char fbuf[6];
+  for (int i = 5; i >= 0; --i) {
+    fbuf[i] = (char)('0' + (frac % 10U));
+    frac /= 10U;
+  }
+  size_t flen = 6U;
+  while (flen > 0U && fbuf[flen - 1U] == '0')
+    --flen;
+  hud_buf_char(b, '.');
+  hud_buf_nstr(b, fbuf, flen);
 }
 
 static bool hud_text_safe(const char *str, size_t max_bytes) {
@@ -170,40 +296,40 @@ static bool hud_parse_cmp_op(const char *tok, MtRuleCompareOp *out) {
   return false;
 }
 
-static uint64_t hud_fnv_bytes(uint64_t h, const void *data, size_t len) {
+static void hud_fnv_bytes(uint64_t *h, const void *data, size_t len) {
   const unsigned char *p = (const unsigned char *)data;
   for (size_t i = 0U; i < len; ++i) {
-    h ^= (uint64_t)p[i];
-    h *= HUD_FNV_PRIME;
+    *h ^= (uint64_t)p[i];
+    *h *= HUD_FNV_PRIME;
   }
-  return h;
 }
 
-static uint64_t hud_fnv_u32(uint64_t h, uint32_t v) {
+static void hud_fnv_u32(uint64_t *h, uint32_t v) {
   const unsigned char b[4] = {
       (unsigned char)(v & 0xFFU), (unsigned char)((v >> 8U) & 0xFFU),
       (unsigned char)((v >> 16U) & 0xFFU), (unsigned char)((v >> 24U) & 0xFFU)};
-  return hud_fnv_bytes(h, b, sizeof(b));
+  hud_fnv_bytes(h, b, sizeof(b));
 }
 
-static uint64_t hud_fnv_u64(uint64_t h, uint64_t v) {
+static void hud_fnv_u64(uint64_t *h, uint64_t v) {
   unsigned char b[8];
   for (size_t i = 0U; i < 8U; ++i)
     b[i] = (unsigned char)((v >> (i * 8U)) & 0xFFU);
-  return hud_fnv_bytes(h, b, sizeof(b));
+  hud_fnv_bytes(h, b, sizeof(b));
 }
 
-static uint64_t hud_fnv_f32(uint64_t h, float v) {
+static void hud_fnv_f32(uint64_t *h, float v) {
   const float norm = (v == 0.0f) ? 0.0f : v;
   uint32_t bits = 0U;
-  memcpy(&bits, &norm, sizeof(bits));
-  return hud_fnv_u32(h, bits);
+  hud_copy_bytes(&bits, &norm, sizeof(bits));
+  hud_fnv_u32(h, bits);
 }
 
-static uint64_t hud_fnv_cstr(uint64_t h, const char *s) {
+static void hud_fnv_cstr(uint64_t *h, const char *s) {
   const size_t n = s ? strlen(s) : 0U;
-  h = hud_fnv_u64(h, (uint64_t)n);
-  return n > 0U ? hud_fnv_bytes(h, s, n) : h;
+  hud_fnv_u64(h, (uint64_t)n);
+  if (n > 0U)
+    hud_fnv_bytes(h, s, n);
 }
 
 static void hud_push_diag(MtHudBindBank *bank, const MtHudDiag *diag) {
@@ -402,8 +528,13 @@ MtResult mt_hud_bank_set(MtHudBindBank *bank, const MtHudBinding *binding) {
                    !mt_hud_bar_range_valid(binding->bar_range))
                       ? MT_HUD_DIAG_INVALID_RANGE
                       : MT_HUD_DIAG_INVALID_BINDING;
-    (void)snprintf(d.detail, sizeof(d.detail), "Widget #%u: invalid %s binding",
-                   binding->widget_id, mt_hud_bind_kind_name(binding->kind));
+    HudBuf db;
+    hud_buf_init(&db, d.detail, sizeof(d.detail));
+    hud_buf_cstr(&db, "Widget #");
+    hud_buf_u64(&db, binding->widget_id);
+    hud_buf_cstr(&db, ": invalid ");
+    hud_buf_cstr(&db, mt_hud_bind_kind_name(binding->kind));
+    hud_buf_cstr(&db, " binding");
     hud_push_diag(bank, &d);
     return MT_ERROR_INVALID_ARGUMENT;
   }
@@ -422,9 +553,13 @@ MtResult mt_hud_bank_set(MtHudBindBank *bank, const MtHudBinding *binding) {
     d.var_id = clean.var_id;
     d.kind = clean.kind;
     d.diag_kind = MT_HUD_DIAG_OVERFLOW;
-    (void)snprintf(d.detail, sizeof(d.detail),
-                   "Widget #%u: HUD binding capacity (%u) exceeded",
-                   clean.widget_id, (unsigned)MT_HUD_BIND_MAX);
+    HudBuf db;
+    hud_buf_init(&db, d.detail, sizeof(d.detail));
+    hud_buf_cstr(&db, "Widget #");
+    hud_buf_u64(&db, clean.widget_id);
+    hud_buf_cstr(&db, ": HUD binding capacity (");
+    hud_buf_u64(&db, MT_HUD_BIND_MAX);
+    hud_buf_cstr(&db, ") exceeded");
     hud_push_diag(bank, &d);
     return MT_ERROR_OUT_OF_MEMORY;
   }
@@ -503,8 +638,10 @@ MtResult mt_hud_bank_upgrade_legacy(MtHudBindBank *bank, MtHudLegacySpec spec,
   } else if (spec.fallback_label && spec.fallback_label[0] != '\0' &&
              hud_text_safe(spec.fallback_label,
                            (size_t)MT_HUD_TEXT_MAX - 10U)) {
-    (void)snprintf(text_bind.format, sizeof(text_bind.format), "%s {value}",
-                   spec.fallback_label);
+    HudBuf fb;
+    hud_buf_init(&fb, text_bind.format, sizeof(text_bind.format));
+    hud_buf_cstr(&fb, spec.fallback_label);
+    hud_buf_cstr(&fb, " {value}");
   } else {
     hud_copy_cstr(text_bind.format, sizeof(text_bind.format), "{value}");
   }
@@ -549,48 +686,23 @@ static void hud_format_var_value(const MtVarValue *val, char *buf, size_t cap) {
   hud_zero_bytes(buf, cap);
   if (!val || cap == 0U)
     return;
+  HudBuf b;
+  hud_buf_init(&b, buf, cap);
   switch (val->type) {
   case MT_VAR_BOOL:
-    hud_copy_cstr(buf, cap, val->as_bool ? "true" : "false");
+    hud_buf_cstr(&b, val->as_bool ? "true" : "false");
     break;
   case MT_VAR_INT64:
-    (void)snprintf(buf, cap, "%lld", (long long)val->as_int64);
+    hud_buf_i64(&b, val->as_int64);
     break;
-  case MT_VAR_FLOAT: {
-    const float fv = (isfinite(val->as_float) && val->as_float != 0.0f)
-                         ? val->as_float
-                         : 0.0f;
-    (void)snprintf(buf, cap, "%.2f", (double)fv);
+  case MT_VAR_FLOAT:
+    hud_buf_f32_fixed2(&b, val->as_float);
     break;
-  }
   case MT_VAR_STRING:
-    hud_copy_cstr(buf, cap, val->as_string);
+    hud_buf_cstr(&b, val->as_string);
     break;
   }
 }
-
-static void hud_append_str(char *dst, size_t cap, size_t *pos, const char *src,
-                           size_t len) {
-  if (!dst || !pos || !src || *pos + 1U >= cap)
-    return;
-  const size_t avail = cap - 1U - *pos;
-  const size_t take = len < avail ? len : avail;
-  if (take > 0U) {
-    memcpy(dst + *pos, src, take);
-    *pos += take;
-    dst[*pos] = '\0';
-  }
-}
-
-typedef struct {
-  const char *fmt;
-  const char *val_str;
-} HudTemplateIn;
-
-typedef struct {
-  MtVarType expected;
-  MtVarType actual;
-} HudTypePair;
 
 static void hud_render_template(HudTemplateIn in, const MtHudEvalHooks *hooks,
                                 char *out, size_t cap) {
@@ -623,33 +735,35 @@ static void hud_render_template(HudTemplateIn in, const MtHudEvalHooks *hooks,
     if (klen > 1U && klen < sizeof(resolved_fmt)) {
       char key_tok[MT_HUD_TEXT_MAX];
       hud_zero_bytes(key_tok, sizeof(key_tok));
-      memcpy(key_tok, fmt, klen);
+      hud_copy_bytes(key_tok, fmt, klen);
       key_tok[klen] = '\0';
       const char *loc = hooks->resolve_text(hooks->user_data, key_tok);
-      (void)snprintf(resolved_fmt, sizeof(resolved_fmt), "%s%s",
-                     loc ? loc : key_tok, fmt + klen);
+      HudBuf rb;
+      hud_buf_init(&rb, resolved_fmt, sizeof(resolved_fmt));
+      hud_buf_cstr(&rb, loc ? loc : key_tok);
+      hud_buf_cstr(&rb, fmt + klen);
       fmt = resolved_fmt;
     }
   }
 
+  HudBuf ob;
+  hud_buf_init(&ob, out, cap);
   const char *placeholder = strstr(fmt, "{value}");
   const size_t vlen = strlen(val_str);
   if (!placeholder) {
-    size_t pos = 0U;
-    hud_append_str(out, cap, &pos, fmt, strlen(fmt));
-    hud_append_str(out, cap, &pos, " ", 1U);
-    hud_append_str(out, cap, &pos, val_str, vlen);
+    hud_buf_cstr(&ob, fmt);
+    hud_buf_char(&ob, ' ');
+    hud_buf_nstr(&ob, val_str, vlen);
     return;
   }
-  size_t pos = 0U;
   const char *cur = fmt;
   while (placeholder) {
-    hud_append_str(out, cap, &pos, cur, (size_t)(placeholder - cur));
-    hud_append_str(out, cap, &pos, val_str, vlen);
+    hud_buf_nstr(&ob, cur, (size_t)(placeholder - cur));
+    hud_buf_nstr(&ob, val_str, vlen);
     cur = placeholder + 7U;
     placeholder = strstr(cur, "{value}");
   }
-  hud_append_str(out, cap, &pos, cur, strlen(cur));
+  hud_buf_cstr(&ob, cur);
 }
 
 static bool hud_eval_compare_value(const MtHudBinding *b,
@@ -717,44 +831,42 @@ static void hud_fill_diag(MtHudDiag *out_diag, const MtHudBinding *binding,
   out_diag->diag_kind = dkind;
   out_diag->expected_type = types.expected;
   out_diag->actual_type = types.actual;
+  HudBuf db;
+  hud_buf_init(&db, out_diag->detail, sizeof(out_diag->detail));
+  hud_buf_cstr(&db, "Widget #");
+  hud_buf_u64(&db, out_diag->widget_id);
   switch (dkind) {
   case MT_HUD_DIAG_MISSING_VAR:
     if (binding && binding->var_id != 0U) {
-      (void)snprintf(out_diag->detail, sizeof(out_diag->detail),
-                     "Widget #%u: missing variable #%llu", binding->widget_id,
-                     (unsigned long long)binding->var_id);
+      hud_buf_cstr(&db, ": missing variable #");
+      hud_buf_u64(&db, binding->var_id);
     } else {
-      (void)snprintf(
-          out_diag->detail, sizeof(out_diag->detail),
-          "Widget #%u: missing variable '%s'",
-          binding ? binding->widget_id : 0U,
-          (binding && binding->var_name[0] != '\0') ? binding->var_name : "?");
+      hud_buf_cstr(&db, ": missing variable '");
+      hud_buf_cstr(&db, (binding && binding->var_name[0] != '\0')
+                            ? binding->var_name
+                            : "?");
+      hud_buf_char(&db, '\'');
     }
     break;
   case MT_HUD_DIAG_TYPE_MISMATCH:
-    (void)snprintf(out_diag->detail, sizeof(out_diag->detail),
-                   "Widget #%u: %s binding expected %s, got %s",
-                   binding ? binding->widget_id : 0U,
-                   binding ? mt_hud_bind_kind_name(binding->kind) : "?",
-                   hud_var_type_name(types.expected),
-                   hud_var_type_name(types.actual));
+    hud_buf_cstr(&db, ": ");
+    hud_buf_cstr(&db, binding ? mt_hud_bind_kind_name(binding->kind) : "?");
+    hud_buf_cstr(&db, " binding expected ");
+    hud_buf_cstr(&db, hud_var_type_name(types.expected));
+    hud_buf_cstr(&db, ", got ");
+    hud_buf_cstr(&db, hud_var_type_name(types.actual));
     break;
   case MT_HUD_DIAG_INVALID_RANGE:
-    (void)snprintf(out_diag->detail, sizeof(out_diag->detail),
-                   "Widget #%u: invalid bar range",
-                   binding ? binding->widget_id : 0U);
+    hud_buf_cstr(&db, ": invalid bar range");
     break;
   case MT_HUD_DIAG_INVALID_BINDING:
-    (void)snprintf(out_diag->detail, sizeof(out_diag->detail),
-                   "Widget #%u: invalid HUD binding",
-                   binding ? binding->widget_id : 0U);
+    hud_buf_cstr(&db, ": invalid HUD binding");
     break;
   case MT_HUD_DIAG_OVERFLOW:
-    (void)snprintf(out_diag->detail, sizeof(out_diag->detail),
-                   "Widget #%u: HUD binding overflow",
-                   binding ? binding->widget_id : 0U);
+    hud_buf_cstr(&db, ": HUD binding overflow");
     break;
   case MT_HUD_DIAG_NONE:
+    out_diag->detail[0] = '\0';
     break;
   }
 }
@@ -890,49 +1002,50 @@ MtResult mt_hud_format_binding(const MtHudBinding *binding, MtHudTextOut out) {
   if (!out.buf && out.cap > 0U)
     return MT_ERROR_INVALID_ARGUMENT;
   char tmp[384];
-  hud_zero_bytes(tmp, sizeof(tmp));
-  int n = -1;
+  HudBuf tb;
+  hud_buf_init(&tb, tmp, sizeof(tmp));
+  hud_buf_cstr(&tb, "bind=");
+  hud_buf_u64(&tb, binding->widget_id);
+  hud_buf_char(&tb, '|');
+  hud_buf_cstr(&tb, mt_hud_bind_kind_name(binding->kind));
+  hud_buf_char(&tb, '|');
+  hud_buf_u64(&tb, binding->var_id);
+  hud_buf_char(&tb, '|');
+  hud_buf_cstr(&tb, binding->var_name);
+  hud_buf_char(&tb, '|');
+  hud_buf_u64(&tb, binding->owner_node_id);
+  hud_buf_char(&tb, '|');
   if (binding->kind == MT_HUD_BIND_TEXT) {
-    n = snprintf(tmp, sizeof(tmp), "bind=%u|text|%llu|%s|%llu|%s",
-                 binding->widget_id, (unsigned long long)binding->var_id,
-                 binding->var_name, (unsigned long long)binding->owner_node_id,
-                 binding->format);
+    hud_buf_cstr(&tb, binding->format);
   } else if (binding->kind == MT_HUD_BIND_BAR) {
-    n = snprintf(tmp, sizeof(tmp), "bind=%u|bar|%llu|%s|%llu|%.6g|%.6g",
-                 binding->widget_id, (unsigned long long)binding->var_id,
-                 binding->var_name, (unsigned long long)binding->owner_node_id,
-                 (double)binding->bar_range.min_value,
-                 (double)binding->bar_range.max_value);
+    hud_buf_f32_compact(&tb, binding->bar_range.min_value);
+    hud_buf_char(&tb, '|');
+    hud_buf_f32_compact(&tb, binding->bar_range.max_value);
   } else if (binding->vis_mode == MT_HUD_VIS_BOOL) {
-    n = snprintf(tmp, sizeof(tmp), "bind=%u|visible|%llu|%s|%llu|bool|%d",
-                 binding->widget_id, (unsigned long long)binding->var_id,
-                 binding->var_name, (unsigned long long)binding->owner_node_id,
-                 binding->invert_bool ? 1 : 0);
+    hud_buf_cstr(&tb, "bool|");
+    hud_buf_char(&tb, binding->invert_bool ? '1' : '0');
   } else {
-    char lit[MT_HUD_STRING_ARG_MAX + 16U];
-    hud_zero_bytes(lit, sizeof(lit));
+    hud_buf_cstr(&tb, "cmp|");
+    hud_buf_cstr(&tb, hud_var_type_name(binding->cmp_type));
+    hud_buf_char(&tb, '|');
+    hud_buf_cstr(&tb, hud_cmp_op_text(binding->cmp_op));
+    hud_buf_char(&tb, '|');
     if (binding->cmp_type == MT_VAR_BOOL)
-      (void)snprintf(lit, sizeof(lit), "%s",
-                     binding->cmp_int != 0 ? "true" : "false");
+      hud_buf_cstr(&tb, binding->cmp_int != 0 ? "true" : "false");
     else if (binding->cmp_type == MT_VAR_INT64)
-      (void)snprintf(lit, sizeof(lit), "%lld", (long long)binding->cmp_int);
+      hud_buf_i64(&tb, binding->cmp_int);
     else if (binding->cmp_type == MT_VAR_FLOAT)
-      (void)snprintf(lit, sizeof(lit), "%.6g", (double)binding->cmp_float);
+      hud_buf_f32_compact(&tb, binding->cmp_float);
     else
-      hud_copy_cstr(lit, sizeof(lit), binding->cmp_string);
-    n = snprintf(tmp, sizeof(tmp), "bind=%u|visible|%llu|%s|%llu|cmp|%s|%s|%s",
-                 binding->widget_id, (unsigned long long)binding->var_id,
-                 binding->var_name, (unsigned long long)binding->owner_node_id,
-                 hud_var_type_name(binding->cmp_type),
-                 hud_cmp_op_text(binding->cmp_op), lit);
+      hud_buf_cstr(&tb, binding->cmp_string);
   }
-  if (n < 0 || (size_t)n >= sizeof(tmp))
+  if (tb.overflow)
     return MT_ERROR_OUT_OF_MEMORY;
   if (out.out_len)
-    *out.out_len = (size_t)n;
-  if (out.cap <= (size_t)n)
+    *out.out_len = tb.len;
+  if (out.cap <= tb.len)
     return MT_ERROR_OUT_OF_MEMORY;
-  memcpy(out.buf, tmp, (size_t)n + 1U);
+  hud_copy_bytes(out.buf, tmp, tb.len + 1U);
   return MT_SUCCESS;
 }
 
@@ -948,7 +1061,8 @@ static bool hud_next_tok(HudCursor *cur, char *dst, size_t cap, bool last) {
     }
     end = s + strlen(s);
   }
-  if (last && strchr(s, '|') && strchr(s, '|') < end) {
+  const char *pipe = strchr(s, '|');
+  if (last && pipe && pipe < end) {
     cur->ok = false;
     return false;
   }
@@ -957,7 +1071,7 @@ static bool hud_next_tok(HudCursor *cur, char *dst, size_t cap, bool last) {
     cur->ok = false;
     return false;
   }
-  memcpy(dst, s, n);
+  hud_copy_bytes(dst, s, n);
   dst[n] = '\0';
   cur->cursor = last ? end : end + 1U;
   return true;
@@ -1103,32 +1217,33 @@ MtResult mt_hud_parse_binding(const char *line, MtHudBinding *out) {
 uint64_t mt_hud_bank_hash(const MtHudBindBank *bank, uint64_t seed) {
   if (!hud_bank_valid(bank))
     return seed;
-  uint64_t h = hud_fnv_u64(seed, (uint64_t)bank->count);
+  uint64_t h = seed;
+  hud_fnv_u64(&h, (uint64_t)bank->count);
   for (size_t i = 0U; i < bank->count; ++i) {
     const MtHudBinding *b = &bank->items[i];
-    h = hud_fnv_u32(h, b->widget_id);
-    h = hud_fnv_u32(h, (uint32_t)b->kind);
-    h = hud_fnv_u64(h, b->var_id);
-    h = hud_fnv_u64(h, b->owner_node_id);
-    h = hud_fnv_cstr(h, b->var_name);
+    hud_fnv_u32(&h, b->widget_id);
+    hud_fnv_u32(&h, (uint32_t)b->kind);
+    hud_fnv_u64(&h, b->var_id);
+    hud_fnv_u64(&h, b->owner_node_id);
+    hud_fnv_cstr(&h, b->var_name);
     if (b->kind == MT_HUD_BIND_TEXT) {
-      h = hud_fnv_cstr(h, b->format);
+      hud_fnv_cstr(&h, b->format);
     } else if (b->kind == MT_HUD_BIND_BAR) {
-      h = hud_fnv_f32(h, b->bar_range.min_value);
-      h = hud_fnv_f32(h, b->bar_range.max_value);
+      hud_fnv_f32(&h, b->bar_range.min_value);
+      hud_fnv_f32(&h, b->bar_range.max_value);
     } else {
-      h = hud_fnv_u32(h, (uint32_t)b->vis_mode);
+      hud_fnv_u32(&h, (uint32_t)b->vis_mode);
       if (b->vis_mode == MT_HUD_VIS_BOOL) {
-        h = hud_fnv_u32(h, b->invert_bool ? 1U : 0U);
+        hud_fnv_u32(&h, b->invert_bool ? 1U : 0U);
       } else {
-        h = hud_fnv_u32(h, (uint32_t)b->cmp_type);
-        h = hud_fnv_u32(h, (uint32_t)b->cmp_op);
+        hud_fnv_u32(&h, (uint32_t)b->cmp_type);
+        hud_fnv_u32(&h, (uint32_t)b->cmp_op);
         if (b->cmp_type == MT_VAR_FLOAT)
-          h = hud_fnv_f32(h, b->cmp_float);
+          hud_fnv_f32(&h, b->cmp_float);
         else if (b->cmp_type == MT_VAR_STRING)
-          h = hud_fnv_cstr(h, b->cmp_string);
+          hud_fnv_cstr(&h, b->cmp_string);
         else
-          h = hud_fnv_u64(h, (uint64_t)b->cmp_int);
+          hud_fnv_u64(&h, (uint64_t)b->cmp_int);
       }
     }
   }
