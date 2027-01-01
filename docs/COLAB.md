@@ -115,3 +115,17 @@ Yerel değişiklikleri sınamaz. Bu sonucu Colab başarısı olarak bildirme.
 ```bash
 python3 scripts/colab_cpu.py "$(git rev-parse HEAD)" asan
 ```
+
+## D12.3 · Script 2.0 AOT
+
+CPU profillerinde CMake önce yerel `mtscript` aracını, ardından iki üretilmiş
+C23 kaynağını derler. Yapılandırılmış bir Colab dizininde tek başına sınamak için:
+
+```sh
+cmake --build build-debug -j1 --target mathot_script_aot_test mathot_script_net_test
+ctest --test-dir build-debug -j1 -R '^(script_net[.]|script[.])' --output-on-failure --no-tests=error
+```
+
+`build-debug/mathot_script_aot_test_*.c` dosyaları incelenebilir.
+Bu koşu yerel Linux hedefini doğrular. Çapraz derleme için
+[ana makine derleyicisi](../src/script/README.md) ayrıca gerekir.

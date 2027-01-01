@@ -1,0 +1,16 @@
+fn fact(n: int) -> int {
+  if (n <= 1) { return 1; }
+  return n * fact(n - 1);
+}
+fn divide(n: int) -> int { return 12 / n; }
+let log = array<int, 3>(0);
+let i = 0;
+while (i < len(log)) {
+  log[i] = fact(i + 2);
+  i = i + 1;
+}
+yield log[2];
+wait_frames(2);
+wait_seconds(0.25);
+let extra = await_event("bonus");
+return log[0] + log[1] + log[2] + int(1.5 * 4.0) + extra;

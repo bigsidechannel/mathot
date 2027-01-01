@@ -1,0 +1,31 @@
+# A cross build must run the native compiler, never a target executable.
+set(MATHOT_MTSCRIPT_HOST "" CACHE FILEPATH "Native mtscript executable for cross builds")
+if(NOT CMAKE_CROSSCOMPILING)
+  add_executable(mtscript EXCLUDE_FROM_ALL tools/mtscript.c)
+  target_link_libraries(mtscript PRIVATE mathot_editor_core)
+endif()
+
+function(mathot_aot target symbol source)
+  cmake_parse_arguments(AOT "RULES" "" "" ${ARGN})
+  if(AOT_UNPARSED_ARGUMENTS OR NOT symbol MATCHES "^[A-Za-z][A-Za-z0-9_]*$")
+    message(FATAL_ERROR "Expected mathot_aot(target symbol source [RULES])")
+  endif()
+  if(CMAKE_CROSSCOMPILING)
+    if(NOT EXISTS "${MATHOT_MTSCRIPT_HOST}")
+      message(FATAL_ERROR "Set MATHOT_MTSCRIPT_HOST to a native mtscript executable")
+    endif()
+    set(compiler "${MATHOT_MTSCRIPT_HOST}")
+  else()
+    set(compiler "$<TARGET_FILE:mtscript>")
+  endif()
+  get_filename_component(input "${source}" ABSOLUTE)
+  set(output "${CMAKE_CURRENT_BINARY_DIR}/${target}_${symbol}.c")
+  set(driver "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/GenerateScript.cmake")
+  add_custom_command(OUTPUT "${output}"
+    COMMAND "${CMAKE_COMMAND}" "-DTOOL=${compiler}" "-DINPUT=${input}"
+            "-DSYMBOL=${symbol}" "-DOUTPUT=${output}" "-DRULES=${AOT_RULES}" -P "${driver}"
+    DEPENDS "${compiler}" "${input}" "${driver}" VERBATIM)
+  target_sources(${target} PRIVATE "${output}")
+  target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/script")
+  target_link_libraries(${target} PRIVATE mathot::mathot)
+endfunction()
