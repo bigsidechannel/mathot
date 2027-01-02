@@ -2249,18 +2249,6 @@ static bool check_legacy_migration_zero_write_rollback_d157(void) {
     ok = false;
   ok = ok && studio_edit_init(s) &&
        mt_editor_app_init_empty(&s->app, 960, 600) == MT_SUCCESS;
-  if (ok) {
-    studio_input_map_defaults(&s->input_map);
-    studio_game_ui_init(&s->game_ui);
-    studio_audio_mixer_init(&s->audio_mixer);
-    studio_camera2d_init(&s->camera2d);
-    studio_particles_init(&s->particle_bank, 64);
-    studio_fsm_init(&s->fsm_bank);
-    studio_ai_bank_init(&s->ai_bank);
-    studio_timers_init(&s->timer_bank);
-    studio_asset_reg_init(&s->asset_registry);
-    studio_hot_module_init(&s->hot_module);
-  }
 
   /* 1. Open read-only legacy project -> in-memory Rules v1->v3 & UI v1->v2,
    *    zero writes anywhere inside project directory. */
@@ -2543,19 +2531,6 @@ static bool check_persistent_vars_save_parity_d158(void) {
   Studio *s = calloc(1, sizeof *s);
   bool ok = s != NULL && studio_edit_init(s) &&
             mt_editor_app_init_empty(&s->app, 960, 600) == MT_SUCCESS;
-  if (ok) {
-    studio_input_map_defaults(&s->input_map);
-    studio_game_ui_init(&s->game_ui);
-    studio_audio_mixer_init(&s->audio_mixer);
-    studio_camera2d_init(&s->camera2d);
-    studio_particles_init(&s->particle_bank, 64);
-    studio_fsm_init(&s->fsm_bank);
-    studio_ai_bank_init(&s->ai_bank);
-    studio_timers_init(&s->timer_bank);
-    studio_asset_reg_init(&s->asset_registry);
-    studio_hot_module_init(&s->hot_module);
-    studio_replay_init(&s->replay);
-  }
   ok = ok && studio_new_project(s, proj, "PersistD158");
 
   /* Add two nodes + FSM + 18 persistent vars (all 4 types, all 3 scopes) + 4
@@ -2659,23 +2634,10 @@ static bool check_persistent_vars_save_parity_d158(void) {
 
   Studio *s2 = calloc(1, sizeof *s2);
   ok = ok && s2 != NULL && studio_edit_init(s2) &&
-       mt_editor_app_init_empty(&s2->app, 960, 600) == MT_SUCCESS;
-  if (ok) {
-    studio_input_map_defaults(&s2->input_map);
-    studio_game_ui_init(&s2->game_ui);
-    studio_audio_mixer_init(&s2->audio_mixer);
-    studio_camera2d_init(&s2->camera2d);
-    studio_particles_init(&s2->particle_bank, 64);
-    studio_fsm_init(&s2->fsm_bank);
-    studio_ai_bank_init(&s2->ai_bank);
-    studio_timers_init(&s2->timer_bank);
-    studio_asset_reg_init(&s2->asset_registry);
-    studio_hot_module_init(&s2->hot_module);
-    studio_replay_init(&s2->replay);
-    ok = studio_open_project(s2, proj) && s2->var_store.count == 22U &&
-         mt_var_count_persistent(&s2->var_store) == 18U &&
-         mt_var_store_hash(&s2->var_store) == defs_hash;
-  }
+       mt_editor_app_init_empty(&s2->app, 960, 600) == MT_SUCCESS &&
+       studio_open_project(s2, proj) && s2->var_store.count == 22U &&
+       mt_var_count_persistent(&s2->var_store) == 18U &&
+       mt_var_store_hash(&s2->var_store) == defs_hash;
 
   /* Mutate all 18 persistent + 4 non-persistent vars in Play and quick-save. */
   uint64_t saved_phash = 0ULL;
