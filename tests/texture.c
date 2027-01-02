@@ -3,11 +3,13 @@
 #include <string.h>
 
 void test_texture_reuse(MtRenderer *renderer, bool measure);
-void test_texture_mipmaps(MtRenderer *renderer);
+void test_texture_mipmaps(MtRenderer *renderer, const char *d167_report_dir);
 
 int main(int argc, char **argv) {
   const bool measure = argc == 2 && strcmp(argv[1], "--measure") == 0;
-  CHECK(argc == 1 || measure);
+  const char *d167_report_dir =
+      (argc == 3 && strcmp(argv[1], "--d167-report") == 0) ? argv[2] : NULL;
+  CHECK(argc == 1 || measure || d167_report_dir != NULL);
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
   CHECK(
@@ -15,6 +17,12 @@ int main(int argc, char **argv) {
                                         measure ? 760 : 200},
                        &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
+  if (d167_report_dir) {
+    test_texture_mipmaps(r, d167_report_dir);
+    mt_renderer_destroy(r);
+    mt_window_destroy(w);
+    return 0;
+  }
   uint8_t pixels[] = {255, 0, 0, 255};
   MtImage source = {1, 1, pixels};
   MtTexture texture = {0};
@@ -56,7 +64,7 @@ int main(int argc, char **argv) {
   CHECK(mt_renderer_stats(r).textures_destroyed == 3);
   test_texture_reuse(r, measure);
   if (!measure)
-    test_texture_mipmaps(r);
+    test_texture_mipmaps(r, nullptr);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
   return 0;

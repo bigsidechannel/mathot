@@ -229,8 +229,12 @@ static const ImageUse source_use = {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
 static const ImageUse target_use = {VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                     VK_PIPELINE_STAGE_2_TRANSFER_BIT,
                                     VK_ACCESS_2_TRANSFER_WRITE_BIT};
+/* Synchronization2 layout transition to PRESENT_SRC_KHR must target a real
+ * destination execution stage (ALL_COMMANDS, access 0) so the layout
+ * transition write chains into vkQueueSubmit's semaphore signal before
+ * vkQueuePresentKHR (avoids SYNC-HAZARD-PRESENT-AFTER-WRITE). */
 static const ImageUse display = {VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-                                 VK_PIPELINE_STAGE_2_NONE, 0};
+                                 VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0};
 
 static void transition(MtRenderer *r, VkImage image, ImageUse from,
                        ImageUse to) {

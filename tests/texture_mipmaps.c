@@ -6,6 +6,10 @@
 #include "../src/renderer/atlas_pad.h"
 #include "../src/renderer/vulkan/internal.h"
 #include "check.h"
+#include <SDL3/SDL_timer.h>
+#include <inttypes.h>
+#include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 static uint8_t *alloc_solid(uint32_t w, uint32_t h, const uint8_t rgba[4]) {
@@ -901,7 +905,322 @@ static void check_atlas_pad_and_no_dark_halo_gpu(MtRenderer *r) {
   free(raw_atlas);
 }
 
-void test_texture_mipmaps(MtRenderer *r) {
+static int cmp_u64(const void *a, const void *b) {
+  const uint64_t va = *(const uint64_t *)a;
+  const uint64_t vb = *(const uint64_t *)b;
+  return va < vb ? -1 : (va > vb ? 1 : 0);
+}
+
+static uint64_t fnv1a_rgba(const uint8_t *data, size_t bytes) {
+  uint64_t h = 14695981039346656037ULL;
+  for (size_t i = 0U; i < bytes; ++i) {
+    h ^= (uint64_t)data[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+static void write_ppm_if_dir(const char *dir, const char *name,
+                             const MtImage *img) {
+  if (!dir || !name || !img || !img->rgba || img->width == 0U ||
+      img->height == 0U)
+    return;
+  char path[512];
+  const int n = snprintf(path, sizeof(path), "%s/%s", dir, name);
+  CHECK(n > 0 && (size_t)n < sizeof(path));
+  FILE *fp = fopen(path, "wb");
+  CHECK(fp != nullptr);
+  CHECK(fprintf(fp, "P6\n%u %u\n255\n", img->width, img->height) > 0);
+  const size_t pixels = (size_t)img->width * (size_t)img->height;
+  uint8_t *rgb = malloc(pixels * 3U);
+  CHECK(rgb != nullptr);
+  for (size_t i = 0U; i < pixels; ++i) {
+    rgb[i * 3U + 0U] = img->rgba[i * 4U + 0U];
+    rgb[i * 3U + 1U] = img->rgba[i * 4U + 1U];
+    rgb[i * 3U + 2U] = img->rgba[i * 4U + 2U];
+  }
+  CHECK(fwrite(rgb, 1U, pixels * 3U, fp) == pixels * 3U);
+  free(rgb);
+  CHECK(fclose(fp) == 0);
+}
+
+static void measure_frame_us(MtRenderer *r, const MtSpriteRegion *batch,
+                             size_t batch_count, size_t warmup, size_t runs,
+                             double *out_p50_us, double *out_p95_us) {
+  uint64_t samples[64];
+  CHECK(runs > 0U && runs <= 64U);
+  const MtCamera2 cam = {.zoom = 1.0f};
+  const MtColor bg = {0.06f, 0.08f, 0.11f, 1.0f};
+  for (size_t i = 0U; i < warmup; ++i) {
+    CHECK(mt_renderer_sprite_regions(r, cam, batch, batch_count) == MT_SUCCESS);
+    CHECK(mt_renderer_present(r, bg) == MT_SUCCESS);
+    CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+  }
+  for (size_t i = 0U; i < runs; ++i) {
+    const uint64_t t0 = SDL_GetTicksNS();
+    CHECK(mt_renderer_sprite_regions(r, cam, batch, batch_count) == MT_SUCCESS);
+    CHECK(mt_renderer_present(r, bg) == MT_SUCCESS);
+    CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+    const uint64_t t1 = SDL_GetTicksNS();
+    samples[i] = t1 >= t0 ? (t1 - t0) : 0U;
+  }
+  qsort(samples, runs, sizeof(samples[0]), cmp_u64);
+  const size_t i50 = (runs * 50U + 99U) / 100U - 1U;
+  const size_t i95 = (runs * 95U + 99U) / 100U - 1U;
+  *out_p50_us = (double)samples[i50] / 1000.0;
+  *out_p95_us = (double)samples[i95] / 1000.0;
+}
+
+static void check_d167_vram_perf_and_refs(MtRenderer *r,
+                                          const char *report_dir) {
+  VkPhysicalDeviceProperties props = {0};
+  vkGetPhysicalDeviceProperties(r->physical, &props);
+  const char *device_kind = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU
+                                ? "software_vulkan_cpu"
+                                : "physical_gpu";
+
+  /* 1. Build 256x256 high-frequency checkerboard + detail texture for VRAM and
+   *    frame-time comparison: Single-level (Legacy/Pixel Art) vs Smooth 2D
+   *    full mip chain (9 levels). */
+  constexpr uint32_t kDim = 256U;
+  uint8_t *tex256 = malloc((size_t)kDim * kDim * 4U);
+  CHECK(tex256 != nullptr);
+  for (uint32_t y = 0U; y < kDim; ++y) {
+    for (uint32_t x = 0U; x < kDim; ++x) {
+      const bool alt = ((x >> 1U) + (y >> 1U)) & 1U;
+      const uint8_t v = alt ? 235U : 20U;
+      uint8_t *p = tex256 + ((size_t)y * kDim + x) * 4U;
+      p[0] = v;
+      p[1] = alt ? 210U : 40U;
+      p[2] = alt ? 185U : 70U;
+      p[3] = 255U;
+    }
+  }
+
+  const MtTextureCreateOptions single_opts = {
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+      .mip_mode = MT_TEX_MIPS_OFF,
+  };
+  const MtTextureCreateOptions smooth_opts = {
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+      .mip_mode = MT_TEX_MIPS_ON,
+  };
+
+  MtTexture single_tex = {0}, smooth_tex = {0};
+  CHECK(mt_texture_create_ex(r, (MtImage){kDim, kDim, tex256}, single_opts,
+                             &single_tex) == MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){kDim, kDim, tex256}, smooth_opts,
+                             &smooth_tex) == MT_SUCCESS);
+
+  MtTextureMipInfo single_info = {0}, smooth_info = {0};
+  CHECK(mt_texture_get_mip_info(r, single_tex, &single_info));
+  CHECK(mt_texture_get_mip_info(r, smooth_tex, &smooth_info));
+  CHECK(single_info.mip_levels == 1U && smooth_info.mip_levels == 9U);
+  CHECK(single_info.vram_bytes > 0U &&
+        smooth_info.vram_bytes >= single_info.vram_bytes);
+
+  size_t single_chain_bytes = 0U, smooth_chain_bytes = 0U;
+  CHECK(mt_mipmap_chain_bytes((MtMipExtent){kDim, kDim}, 1U,
+                              &single_chain_bytes));
+  CHECK(mt_mipmap_chain_bytes((MtMipExtent){kDim, kDim}, smooth_info.mip_levels,
+                              &smooth_chain_bytes));
+  CHECK(single_chain_bytes == 262144U && smooth_chain_bytes == 349524U);
+
+  /* 2. Build 4x4 (64x64 cell) atlas: raw (Pixel Art) vs mip-aligned pad=4
+   *    (Smooth 2D) to quantify exact padded atlas VRAM delta. */
+  MtAtlasCellRect atlas_cells[16];
+  for (uint32_t row = 0U; row < 4U; ++row) {
+    for (uint32_t col = 0U; col < 4U; ++col) {
+      atlas_cells[row * 4U + col] =
+          (MtAtlasCellRect){.x = col * 64U, .y = row * 64U, .w = 64U, .h = 64U};
+    }
+  }
+  const MtAtlasPadSpec pad_spec = {
+      .pad_px = MT_ATLAS_DEFAULT_PAD_PX,
+      .align_px = 8U,
+      .max_sheet_dim = MT_ATLAS_DEFAULT_MAX_DIM,
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+  };
+  MtAtlasPadLayout pad_layout = {0};
+  MtAtlasPlacedCell pad_cells[16];
+  CHECK(mt_atlas_pad_plan(atlas_cells, 16U, (MtMipExtent){kDim, kDim}, pad_spec,
+                          pad_cells, &pad_layout));
+  uint8_t *pad_rgba = calloc(pad_layout.sheet_bytes, 1U);
+  CHECK(pad_rgba != nullptr);
+  const MtAtlasPadBuildSpec build_spec = {
+      .src_rgba = tex256,
+      .src_extent = {kDim, kDim},
+      .cells = atlas_cells,
+      .placed = pad_cells,
+      .cell_count = 16U,
+      .spec = pad_spec,
+      .layout = pad_layout,
+  };
+  CHECK(
+      mt_atlas_pad_build_rgba8(&build_spec, pad_rgba, pad_layout.sheet_bytes));
+  MtTexture pad_atlas_tex = {0};
+  CHECK(mt_texture_create_ex(
+            r, (MtImage){pad_layout.sheet_w, pad_layout.sheet_h, pad_rgba},
+            smooth_opts, &pad_atlas_tex) == MT_SUCCESS);
+  MtTextureMipInfo pad_atlas_info = {0};
+  CHECK(mt_texture_get_mip_info(r, pad_atlas_tex, &pad_atlas_info));
+  CHECK(pad_atlas_info.vram_bytes >= smooth_info.vram_bytes);
+
+  size_t pad_atlas_chain_bytes = 0U;
+  CHECK(mt_mipmap_chain_bytes(
+      (MtMipExtent){pad_layout.sheet_w, pad_layout.sheet_h},
+      pad_atlas_info.mip_levels, &pad_atlas_chain_bytes));
+
+  /* 3. Frame-time comparison (p50/p95 in us) across 32 sprites at 58% scale. */
+  MtSpriteRegion single_batch[32];
+  MtSpriteRegion smooth_batch[32];
+  MtSpriteRegion mixed_batch[32];
+  for (size_t i = 0U; i < 32U; ++i) {
+    const float cx = 24.0f + (float)(i % 8U) * 38.0f;
+    const float cy = 24.0f + (float)(i / 8U) * 44.0f;
+    const MtSpriteRegion base = {
+        .texture = single_tex,
+        .center = {cx, cy},
+        .size = {37.12f, 37.12f}, /* 58% of 64px tile */
+        .uv_min = {0.0f, 0.0f},
+        .uv_max = {1.0f, 1.0f},
+        .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+        .screen_space = true,
+        .filter = MT_FILTER_LINEAR,
+        .blend = MT_BLEND_ALPHA,
+    };
+    single_batch[i] = base;
+    smooth_batch[i] = base;
+    smooth_batch[i].texture = smooth_tex;
+    mixed_batch[i] = base;
+    if ((i & 1U) == 0U) {
+      mixed_batch[i].texture = smooth_tex;
+      mixed_batch[i].filter = MT_FILTER_LINEAR;
+    } else {
+      mixed_batch[i].texture = single_tex;
+      mixed_batch[i].filter = MT_FILTER_NEAREST;
+    }
+  }
+
+  const size_t warmup = report_dir ? 12U : 4U;
+  const size_t runs = report_dir ? 48U : 16U;
+  double single_p50 = 0.0, single_p95 = 0.0;
+  double smooth_p50 = 0.0, smooth_p95 = 0.0;
+  double mixed_p50 = 0.0, mixed_p95 = 0.0;
+  measure_frame_us(r, single_batch, 32U, warmup, runs, &single_p50,
+                   &single_p95);
+  measure_frame_us(r, smooth_batch, 32U, warmup, runs, &smooth_p50,
+                   &smooth_p95);
+  measure_frame_us(r, mixed_batch, 32U, warmup, runs, &mixed_p50, &mixed_p95);
+
+  /* 4. Reference captures at 58% compare + 7 required zooms. */
+  const MtSpriteRegion compare58[3] = {
+      {.texture = single_tex,
+       .center = {60.0f, 100.0f},
+       .size = {74.24f, 74.24f},
+       .uv_min = {0.0f, 0.0f},
+       .uv_max = {1.0f, 1.0f},
+       .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+       .screen_space = true,
+       .filter = MT_FILTER_LINEAR,
+       .blend = MT_BLEND_ALPHA},
+      {.texture = smooth_tex,
+       .center = {160.0f, 100.0f},
+       .size = {74.24f, 74.24f},
+       .uv_min = {0.0f, 0.0f},
+       .uv_max = {1.0f, 1.0f},
+       .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+       .screen_space = true,
+       .filter = MT_FILTER_LINEAR,
+       .blend = MT_BLEND_ALPHA},
+      {.texture = single_tex,
+       .center = {260.0f, 100.0f},
+       .size = {74.0f, 74.0f},
+       .uv_min = {0.0f, 0.0f},
+       .uv_max = {1.0f, 1.0f},
+       .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+       .screen_space = true,
+       .filter = MT_FILTER_NEAREST,
+       .blend = MT_BLEND_ALPHA},
+  };
+  CHECK(mt_renderer_sprite_regions(r, (MtCamera2){.zoom = 1.0f}, compare58,
+                                   3U) == MT_SUCCESS);
+  MtImage cap58 = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0.08f, 0.09f, 0.12f, 1.0f}, &cap58) ==
+        MT_SUCCESS);
+  CHECK(cap58.rgba != nullptr && cap58.width >= 300U && cap58.height >= 180U);
+  const uint64_t hash58 =
+      fnv1a_rgba(cap58.rgba, (size_t)cap58.width * cap58.height * 4U);
+  write_ppm_if_dir(report_dir, "d167_compare_58pct.ppm", &cap58);
+  mt_image_free(&cap58);
+
+  static const float kZooms[7] = {0.25f, 0.50f, 0.58f, 0.75f,
+                                  1.00f, 1.50f, 2.00f};
+  uint64_t zoom_hash_xor = 0U;
+  for (size_t zi = 0U; zi < 7U; ++zi) {
+    const float sz = 48.0f * kZooms[zi];
+    const MtSpriteRegion pair[2] = {
+        {.texture = smooth_tex,
+         .center = {96.0f, 100.0f},
+         .size = {sz, sz},
+         .uv_min = {0.0f, 0.0f},
+         .uv_max = {1.0f, 1.0f},
+         .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+         .screen_space = true,
+         .filter = MT_FILTER_LINEAR,
+         .blend = MT_BLEND_ALPHA},
+        {.texture = single_tex,
+         .center = {224.0f, 100.0f},
+         .size = {roundf(sz), roundf(sz)},
+         .uv_min = {0.0f, 0.0f},
+         .uv_max = {1.0f, 1.0f},
+         .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+         .screen_space = true,
+         .filter = MT_FILTER_NEAREST,
+         .blend = MT_BLEND_ALPHA},
+    };
+    CHECK(mt_renderer_sprite_regions(r, (MtCamera2){.zoom = 1.0f}, pair, 2U) ==
+          MT_SUCCESS);
+    MtImage cap_z = {0};
+    CHECK(mt_renderer_capture(r, (MtColor){0.08f, 0.09f, 0.12f, 1.0f},
+                              &cap_z) == MT_SUCCESS);
+    CHECK(cap_z.rgba != nullptr);
+    zoom_hash_xor ^=
+        fnv1a_rgba(cap_z.rgba, (size_t)cap_z.width * cap_z.height * 4U);
+    if (report_dir && (zi == 0U || zi == 2U || zi == 4U || zi == 6U)) {
+      char fname[64];
+      snprintf(fname, sizeof(fname), "d167_mixed_zoom_%dpct.ppm",
+               (int)roundf(kZooms[zi] * 100.0f));
+      write_ppm_if_dir(report_dir, fname, &cap_z);
+    }
+    mt_image_free(&cap_z);
+  }
+  CHECK(zoom_hash_xor != 0U);
+
+  printf("VULKAN_D167_METRICS_OK kind=%s device=\"%s\" "
+         "single_chain=%zu smooth_chain=%zu pad_atlas_chain=%zu "
+         "single_vram=%" PRIu64 " smooth_vram=%" PRIu64
+         " pad_atlas_vram=%" PRIu64
+         " pad_sheet=%ux%u single_p50_us=%.1f single_p95_us=%.1f "
+         "smooth_p50_us=%.1f smooth_p95_us=%.1f mixed_p50_us=%.1f "
+         "mixed_p95_us=%.1f hash58=%016" PRIx64 " zooms=7\n",
+         device_kind, props.deviceName, single_chain_bytes, smooth_chain_bytes,
+         pad_atlas_chain_bytes, single_info.vram_bytes, smooth_info.vram_bytes,
+         pad_atlas_info.vram_bytes, pad_layout.sheet_w, pad_layout.sheet_h,
+         single_p50, single_p95, smooth_p50, smooth_p95, mixed_p50, mixed_p95,
+         hash58);
+
+  CHECK(mt_texture_release(r, pad_atlas_tex) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, smooth_tex) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, single_tex) == MT_SUCCESS);
+  free(pad_rgba);
+  free(tex256);
+}
+
+void test_texture_mipmaps(MtRenderer *r, const char *d167_report_dir) {
   const uint64_t destroyed_before = mt_renderer_stats(r).textures_destroyed;
   const uint32_t live_before = r->tex_live;
   check_mip_off_and_1d_npot(r);
@@ -911,9 +1230,10 @@ void test_texture_mipmaps(MtRenderer *r) {
   check_color_coded_trilinear_and_lod(r);
   check_real_checkerboard_minification(r);
   check_atlas_pad_and_no_dark_halo_gpu(r);
+  check_d167_vram_perf_and_refs(r, d167_report_dir);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(r->tex_live == live_before);
-  CHECK(mt_renderer_stats(r).textures_destroyed == destroyed_before + 29U);
+  CHECK(mt_renderer_stats(r).textures_destroyed == destroyed_before + 32U);
   puts("VULKAN_MIPMAP_D162_OK off=1 shapes_1d_npot=6 srgb_linear=1 "
        "straight_premul=1 cpu_fallback=1 unsupported_rejected=1 reupload=1");
   puts("VULKAN_TRILINEAR_D163_OK sampler_cache=1 lod_levels=7 trilinear=2 "

@@ -75,6 +75,7 @@ typedef struct {
   uint32_t height;                      /**< Base mip 0 height in pixels. */
   uint32_t mip_levels;                  /**< Allocated VkImage mipLevels. */
   uint32_t view_level_count;            /**< VkImageView levelCount. */
+  uint64_t vram_bytes;                  /**< Allocated VkDeviceMemory bytes. */
   MtTextureColorSpace color_space;      /**< Active color space. */
   MtTextureAlphaMode alpha_mode;        /**< Active alpha mode. */
   MtTextureMipMode mip_mode;            /**< Requested mip mode. */
