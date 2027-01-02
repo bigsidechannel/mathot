@@ -1508,6 +1508,7 @@ static bool check_empty_boot_and_hub_d151(void) {
     /* D17.1: Missing recent project click in standalone Hub keeps Hub open with
      * error status, and Close Project returns cleanly to standalone Hub. */
     const char *missing = "/tmp/mathot_d151_nonexistent_project";
+    studio_hub_open(s);
     s->edit->hub_recent = (MtHubRecentList){0};
     ok = mt_editor_hub_recent_record(&s->edit->hub_recent, missing, 10ULL) ==
              MT_SUCCESS &&
