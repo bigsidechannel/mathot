@@ -13,7 +13,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
 EXPECTED_GPU_TESTS = frozenset({
-    "renderer.device", "renderer.texture", "renderer.shader", "renderer.sprites",
+    "renderer.device", "renderer.window_config", "renderer.texture", "renderer.shader", "renderer.sprites",
     "renderer.render_target", "renderer.lines", "renderer.curves", "ui.ui_text",
     "renderer.resize", "renderer.present", "example.sprites", "scene.pixels",
     "resources.pixels", "example.media", "example.scenes",

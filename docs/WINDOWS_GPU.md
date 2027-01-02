@@ -27,7 +27,7 @@ Bu işlem Windows donanım sınamasını karşılamaz.
 3. `gpu-test.cmd` dosyasını çalıştır. Açılıp kapanan pencereler ve
    küçültme denemesi beklenir. Her testin 30 saniye süresi vardır.
 4. `gpu-result.txt` içinde Windows sürümü, kaynak commit'i, derleyici,
-   Vulkan aygıtı, sürücü ve 15 sonuç yer almalı. Başarıda 15/15 ve
+   Vulkan aygıtı, sürücü ve 16 sonuç yer almalı. Başarıda 16/16 ve
    `CTest exit code 0` beklenir. Sonucu hangi sistemde çalıştırdığınla
    birlikte [#27](https://github.com/melihbaha/mathot/issues/27)
    kaydına ekle veya proje sorumlusuna ilet.
@@ -51,4 +51,4 @@ farklı komutla çalışır. Test paketi Vulkan sürücüsü içermez.
 Aygıt türü tek başına işletim sistemini kanıtlamaz. Wine üzerinde SDL
 Windows bildirebilir. Wine, llvmpipe veya sanal GPU sonuçlarını ayrı
 kaydet. Fiziksel Windows koşulu için doğrudan Windows sürücüsünü kullanan
-donanımın ve 15 testin birlikte doğrulanması gerekir.
+donanımın ve 16 testin birlikte doğrulanması gerekir.

@@ -17,7 +17,7 @@ DISK_SCRIPT = REPO / "scripts" / "windows-test-diski.sh"
 API_TOOL = REPO / "scripts" / "api-belgesi.py"
 
 EXPECTED_TESTS = sorted([
-    "renderer.device", "renderer.texture", "renderer.shader", "renderer.sprites",
+    "renderer.device", "renderer.window_config", "renderer.texture", "renderer.shader", "renderer.sprites",
     "renderer.render_target", "renderer.lines", "renderer.curves", "ui.ui_text",
     "renderer.resize", "renderer.present", "example.sprites", "scene.pixels",
     "resources.pixels", "example.media", "example.scenes",
@@ -142,7 +142,7 @@ def test_gpu_packager(tmp: Path) -> None:
             exe_path.write_bytes(make_pe_bytes(exe_name.encode("utf-8")))
         if name == "example.media":
             cmd = ["python3", "tests/package.py", "pkg.exe", str(exe_path)]
-        elif name == "renderer.device":
+        elif name in ("renderer.device", "renderer.window_config"):
             cmd = [str(exe_path)]
         else:
             cmd = [str(exe_path), str(fixtures_resolved), "--gpu"]
@@ -177,7 +177,7 @@ print(json.dumps({"tests": tests}))
         [sys.executable, str(GPU_PACK), "--check-list", str(cross)],
         env=base_env, capture_output=True, text=True, check=True, timeout=20,
     )
-    if "GPU test listesi doğrulandı (15 test)." not in ok_list.stdout:
+    if f"GPU test listesi doğrulandı ({len(EXPECTED_TESTS)} test)." not in ok_list.stdout:
         raise AssertionError(f"Beklenmeyen --check-list çıktısı: {ok_list.stdout}")
 
     # --check-list hataları
@@ -189,7 +189,7 @@ print(json.dumps({"tests": tests}))
     run_expect_fail([sys.executable, str(GPU_PACK), "--check-list", ""], "empty check-list", env=base_env)
     run_expect_fail([sys.executable, str(GPU_PACK), "--check-list", str(cross), "extra"], "extra check-list arg", env=base_env)
 
-    missing_one = manifest_tests[:-1]
+    missing_one = [t for t in manifest_tests if t["name"] != "renderer.window_config"]
     extra_one = manifest_tests + [{**manifest_tests[0], "name": "extra.gpu"}]
     dup_one = manifest_tests + [manifest_tests[0]]
     bad_re = [dict(t) for t in manifest_tests]

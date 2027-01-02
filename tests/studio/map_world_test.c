@@ -83,11 +83,19 @@ static bool path_is_valid_4n(const uint8_t *blocked, const StudioGridCell *path,
   return true;
 }
 
+/* A sprite does not move on its own. Both projects exercise right input. */
+static void mw_bind_hero_input(Studio *s) {
+  s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                    .effect = SR_ACT_MOVE,
+                                    .source_id = 10,
+                                    .speed = 4.5f};
+  s->studio_rule_count = 1;
+}
+
 static bool mw_build(Studio *s, const char *proj_dir) {
   if (!studio_new_project(s, proj_dir, "HaritaDunya"))
     return false;
   s->app.scene.count = 0;
-  s->studio_rule_count = 0;
   s->tiles = (TileSnap){0};
   if (!mw_add_node(s, 10, "Hero", "sprites/player.png", (MtVec2){-1.5f, -0.5f},
                    (MtVec2){1.0f, 1.0f}) ||
@@ -97,6 +105,8 @@ static bool mw_build(Studio *s, const char *proj_dir) {
                    (MtVec2){1.0f, 1.0f})) {
     return false;
   }
+
+  mw_bind_hero_input(s);
 
   /* Katman 0 (bg): Stone(1), Grass(2), Sand(4) ve Water(5) */
   s->tiles.bg[2 * MT_EDITOR_TILE_COLS + 4] = 1;
@@ -194,7 +204,7 @@ static bool mw_verify_reopen(Studio *s, const char *proj_dir,
     }
   }
   const float hero_x = s->app.preview.runtime.nodes[0].transform.translation.x;
-  if (!(hero_x > -1.0f && hero_x < 0.65f)) {
+  if (!(hero_x > 0.4f && hero_x < 0.6f)) {
     fprintf(stderr, "map_world hero_x unexpected: %.4f\n", (double)hero_x);
     return false;
   }
@@ -464,10 +474,10 @@ static bool mw_verify_reopen(Studio *s, const char *proj_dir,
     return false;
   s->app.scene.count = 0;
   s->tiles = (TileSnap){0};
-  s->studio_rule_count = 0;
   if (!mw_add_node(s, 10, "Hero", "sprites/player.png", (MtVec2){0.0f, 0.0f},
                    (MtVec2){1.0f, 1.0f}))
     return false;
+  mw_bind_hero_input(s);
   studio_camera2d_init(&s->camera2d);
   s->camera2d.follow_node_id = 10;
   s->camera2d.damping = 8.0f;
@@ -494,7 +504,7 @@ static bool mw_verify_reopen(Studio *s, const char *proj_dir,
   (void)mt_editor_preview_stop(&s->app.preview);
   s->app.playing = false;
   if (prep.max_overshoot_x > 1e-4f || prep.reversals != 0 ||
-      p_cam[59].x > 2.0001f) {
+      !(p_cam[59].x > 0.0f && p_cam[59].x <= 2.0001f)) {
     fprintf(stderr, "map_world cam project play fail: end_x=%.4f rev=%d\n",
             (double)p_cam[59].x, prep.reversals);
     return false;
