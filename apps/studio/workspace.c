@@ -659,12 +659,6 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->editing = false;
   s->picking_parent = false;
   workspace_switch_assets(s, dir);
-  if (meta_load_rc == 1) {
-    studio_asset_reg_free(&s->asset_registry);
-    s->asset_registry = next_meta_reg;
-  } else {
-    studio_asset_reg_free(&next_meta_reg);
-  }
   s->has_project = true;
   s->opened = true;
   s->sample_scene_loaded = false;
