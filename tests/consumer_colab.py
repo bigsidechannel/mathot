@@ -193,8 +193,13 @@ if "--build" in args:
     bdir = Path(args[args.index("--build") + 1])
     bdir.mkdir(parents=True, exist_ok=True)
     if bdir.name == "result-build":
-        for name in ("reference", "current", "legacy_log"):
+        for name in ("reference", "current", "legacy_log", "abi_compat"):
             exe = bdir / name
+            if name == "abi_compat":
+                marker = "ABI_FAIL" if os.environ.get("FAKE_MIG_MODE") == "bad_abi" else "ABI_COMPAT_PHASE25_OK graphics=0"
+                exe.write_text(f"#!/bin/sh\necho '{marker}'\n", encoding="utf-8")
+                exe.chmod(0o755)
+                continue
             codes = [f"case-{i} {i}" for i in range(19)]
             if name == "current" and os.environ.get("FAKE_MIG_MODE") == "wrong_code":
                 codes[3] = "case-3 9"
@@ -221,7 +226,11 @@ req = m.group(1) if m else None
 if req is None:
     m = re.search(r"find_package\(mathot\s+([0-9.]+)", text)
     req = m.group(1) if m else ""
-if req == "99.0.0" or (req.startswith("0.") or (req.startswith("1.") and req != os.environ["FAKE_VER"] and req != "1.0")):
+major = os.environ["FAKE_VER"].split(".", 1)[0]
+allowed = {os.environ["FAKE_VER"], f"{major}.0"}
+if sdir.name == "result-source":
+    allowed.add("2.0")
+if req == "99.0.0" or req not in allowed:
     if os.environ.get("FAKE_CMAKE_MODE") == "accept_bad_ver":
         sys.exit(0)
     sys.stderr.write(f"mathotConfig.cmake rejected {req}\n")
@@ -260,7 +269,8 @@ esac
 
     real_git = shutil.which("git")
     assert real_git is not None
-    mig_map = ",".join(f"{k}={v}" for k, v in mod.PREVIOUS_RELEASES.items())
+    all_mig = {**mod.PREVIOUS_RELEASES, **mod.UNCHANGED_2X_CONSUMERS}
+    mig_map = ",".join(f"{k}={v}" for k, v in all_mig.items())
     base_env = {
         **os.environ,
         "PATH": f"{stub_bin}{os.pathsep}{os.environ['PATH']}",
@@ -357,6 +367,7 @@ esac
 
     for mode, reason in (("wrong_code", "Sonuç kodu değişti"),
                          ("empty_trace", "Eksik sonuç izi"),
+                         ("bad_abi", "ABI uyumluluk doğrulaması geçmedi"),
                          ("no_history", "Tam Git geçmişi gerekli")):
         run_expect_fail(
             [sys.executable, str(CONSUMER_TOOL), str(syn_build), "--cc", "fake-cc",
@@ -429,10 +440,33 @@ esac
     )
     if "Result compatibility 1.0.0 OK (19 cases, legacy_log)" not in ok.stdout:
         raise AssertionError("Eski C23 hata kodu karşılaştırması çalışmadı.")
-    if "99.0.0 reddedildi" not in ok.stdout or ok.stdout.count(f"-> {version} OK") != len(mod.PREVIOUS_RELEASES):
+    if "ABI compatibility Phase 2.5 OK (abi_compat)" not in ok.stdout:
+        raise AssertionError("Faz 2.5 ABI uyumluluk doğrulaması çalışmadı.")
+    expected_mig_count = len(mod.PREVIOUS_RELEASES) + len(mod.UNCHANGED_2X_CONSUMERS)
+    if "99.0.0 reddedildi" not in ok.stdout or ok.stdout.count(f"-> {version} OK") != expected_mig_count:
         raise AssertionError(f"Beklenmeyen tüketici çıktısı:\n{ok.stdout}")
     if sentinel_archive.read_bytes() == b"PREV_ARCHIVE_SENTINEL":
         raise AssertionError("Başarılı çalıştırma arşivi atomik olarak güncellemedi.")
+
+    # Aynı 2.0.0 sürümünde eski 2.0.0 tüketicisi tek bayt değişmeden derlenmeli
+    syn_root_20 = tmp / "syn_root_20"
+    shutil.copytree(syn_root, syn_root_20)
+    (syn_root_20 / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+    subprocess.run(["git", "add", "VERSION"], cwd=syn_root_20, check=True, env=git_env)
+    subprocess.run(["git", "commit", "-q", "-m", "v2"], cwd=syn_root_20, check=True, env=git_env)
+    syn_build_20 = tmp / "syn_build_20"
+    shutil.copytree(syn_build, syn_build_20)
+    ok20 = subprocess.run(
+        [
+            sys.executable, str(CONSUMER_TOOL), str(syn_build_20),
+            "--cc", "fake-cc", "--migration", "--require-clean", "--root", str(syn_root_20),
+        ],
+        env={**base_env, "FAKE_VER": "2.0.0", "FAKE_LEAK_ROOT": syn_root_20.resolve().as_posix(),
+             "FAKE_LEAK_BUILD": syn_build_20.resolve().as_posix()},
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+    if "Unchanged 2.0.0 consumer OK" not in ok20.stdout:
+        raise AssertionError(f"Değişmeden 2.0.0 tüketici doğrulaması geçmedi:\n{ok20.stdout}")
 
 
 def test_colab_cpu(tmp: Path) -> None:

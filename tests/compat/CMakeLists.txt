@@ -20,3 +20,8 @@ target_link_libraries(current PRIVATE mathot::mathot)
 # Eski sürümün özgün günlük tüketicisini değiştirmeden de çalıştır.
 add_executable(legacy_log old/tests/log.c)
 target_link_libraries(legacy_log PRIVATE mathot::mathot)
+
+# Faz 2.5 ABI ve geriye uyumluluk sözleşmesini kurulu paketle sına.
+add_executable(abi_compat abi_compat.c)
+target_compile_features(abi_compat PRIVATE c_std_23)
+target_link_libraries(abi_compat PRIVATE mathot::mathot)

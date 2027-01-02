@@ -6,166 +6,171 @@
 #include <stdint.h>
 
 /** @file ui.h
- * @brief Sabit adımlı menü, hizalı panel ve Türkçe UTF-8 yazı arayüzü.
+ * @brief Fixed-step menu, anchored panels, UTF-8 text layout, and custom fonts.
  */
 
-/** @brief Uygulamanın tuttuğu menü. Adımlar arasında seçimi korur. */
+/** @brief Application-owned menu preserving selection across fixed steps. */
 typedef struct {
-  unsigned count;    /**< Pozitif seçenek sayısı. */
-  unsigned selected; /**< [0, count) aralığında seçili dizin. */
-  unsigned previous; /**< Önceki seçenek eylemi. */
-  unsigned next;     /**< Sonraki seçenek eylemi. */
-  unsigned confirm;  /**< Onay eylemi. */
+  unsigned count;    /**< Positive number of menu items. */
+  unsigned selected; /**< Selected item index in [0, count). */
+  unsigned previous; /**< Action index moving to the previous item. */
+  unsigned next;     /**< Action index moving to the next item. */
+  unsigned confirm;  /**< Action index confirming the selection. */
 } MtMenu;
 
-/** @brief Adım başına bir kez çağır. Basışlarla seçimi döngüsel ilerletir.
- * @param menu Geçerli, uygulamaya ait durum ve eylem eşlemesi.
- * @param step Çağrıda ödünç alınan sabit adım.
- * @param confirmed Başarıda yeni seçim onaylandıysa true, aksi halde false.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
- * Hata seçimi ve çıktıyı korur.
+/** @brief Advances menu selection cyclically from a fixed input step.
+ * @param menu Valid application-owned menu state and action mapping.
+ * @param step Borrowed fixed-step input snapshot.
+ * @param confirmed Set to true on success if confirm triggered, else false.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
+ * Preserves selection and outputs on error.
  */
 MtResult mt_ui_menu_step(MtMenu *menu, const MtStep *step, bool *confirmed);
 
-/** @brief Yatay veya dikey hizalama seçimi. */
+/** @brief Horizontal or vertical alignment mode. */
 typedef enum {
-  MT_ALIGN_START = 0,  /**< Sol veya üst kenar. */
-  MT_ALIGN_CENTER = 1, /**< Orta eksen. */
-  MT_ALIGN_END = 2,    /**< Sağ veya alt kenar. */
+  MT_ALIGN_START = 0,  /**< Left or top edge. */
+  MT_ALIGN_CENTER = 1, /**< Center axis. */
+  MT_ALIGN_END = 2,    /**< Right or bottom edge. */
 } MtAlign;
 
-/** @brief Kapsayıcı alan içinde hizalanmış dikdörtgen hesaplar.
- * @param viewport Sonlu konum ve pozitif boyutlu kapsayıcı alan.
- * @param size Yerleştirilecek pozitif boyut (piksel).
- * @param horizontal Yatay hizalama.
- * @param vertical Dikey hizalama.
- * @param margin Kenar boşluğu (sonlu piksel).
- * @param out Başarıda konumlandırılmış dikdörtgen.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
- * Hata çıktıyı korur.
+/** @brief Computes an aligned rectangle inside a container viewport.
+ * @param viewport Container bounds with finite position and positive size.
+ * @param size Positive pixel size to place.
+ * @param horizontal Horizontal alignment.
+ * @param vertical Vertical alignment.
+ * @param margin Finite pixel margin from anchored edges.
+ * @param out Receives the positioned rectangle on success.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
+ * Preserves @p out on error.
  */
 MtResult mt_ui_anchor_rect(MtRect viewport, MtVec2 size, MtAlign horizontal,
                            MtAlign vertical, MtVec2 margin, MtRect *out);
 
-/** @brief Geçerli UTF-8 metnin piksel genişlik ve yüksekliğini ölçer.
- * ASCII, Türkçe harfler (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), derece (°) ve
- * çok satırlı '\\n' desteklenir. Boş metin {0, 0} verir.
- * @param utf8 Sıfır sonlandırmalı, geçerli UTF-8 metin.
- * @param scale Pozitif piksel ölçeği.
- * @param out Başarıda piksel genişliği (x) ve yüksekliği (y).
- * @return MT_SUCCESS veya geçersiz girdi / bozuk UTF-8'de
- * MT_ERROR_INVALID_ARGUMENT. Hata çıktıyı korur.
+/** @brief Measures pixel width and height of valid UTF-8 text using the
+ * embedded 5x11 font.
+ *
+ * Supports ASCII, Turkish letters (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), degree
+ * (°), and multi-line @c '\\n'. Empty text produces {0, 0}.
+ * @param utf8 NUL-terminated valid UTF-8 string.
+ * @param scale Positive finite pixel scale.
+ * @param out Receives pixel width (x) and height (y) on success.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or
+ * malformed UTF-8. Preserves @p out on error.
  */
 MtResult mt_ui_text_measure(const char *utf8, float scale, MtVec2 *out);
 
-/** @brief Etkin odak bulunmadığını gösteren dizin değeri. */
+/** @brief Sentinel index indicating no widget is currently focused. */
 #define MT_UI_NO_FOCUS SIZE_MAX
 
-/** @brief Etkileşimli arayüz denetiminin kimliği, alanı ve etkinliği. */
+/** @brief Interactive UI widget descriptor (ID, hit bounds, enabled state). */
 typedef struct {
-  uint32_t id;   /**< Uygulamanın denetim kimliği. */
-  MtRect bounds; /**< Ekran pikseli etkileşim alanı. */
-  bool enabled;  /**< Devre dışıysa odaklanmaz ve etkinleşmez. */
+  uint32_t id;   /**< Application-defined widget identifier. */
+  MtRect bounds; /**< Screen-pixel hit rectangle. */
+  bool enabled;  /**< Disabled widgets cannot be focused or activated. */
 } MtUiWidget;
 
-/** @brief Klavye/eylem tabanlı arayüz odak durumu ve eylem eşlemesi. */
+/** @brief Keyboard/action-driven UI focus state and action mapping. */
 typedef struct {
-  size_t focused;    /**< Odak dizini veya MT_UI_NO_FOCUS. */
-  unsigned previous; /**< Önceki odak eylemi. */
-  unsigned next;     /**< Sonraki odak eylemi. */
-  unsigned confirm;  /**< Etkinleştirme eylemi. */
+  size_t focused;    /**< Focused widget index or MT_UI_NO_FOCUS. */
+  unsigned previous; /**< Action index moving focus backward. */
+  unsigned next;     /**< Action index moving focus forward. */
+  unsigned confirm;  /**< Action index activating the focused widget. */
 } MtUiFocus;
 
-/** @brief Arayüz odak veya işaretçi adımının etkileşim sonucu. */
+/** @brief Interaction result of a focus or pointer UI step. */
 typedef struct {
-  bool activated;         /**< Etkin bir denetim tetiklendi mi? */
-  size_t activated_index; /**< Tetiklenen dizin veya MT_UI_NO_FOCUS. */
-  uint32_t activated_id;  /**< Tetiklenen kimlik (yoksa 0). */
-  size_t focused_index;   /**< Adım sonundaki odak dizini. */
+  bool activated;         /**< True if an enabled widget was activated. */
+  size_t activated_index; /**< Activated index or MT_UI_NO_FOCUS. */
+  uint32_t activated_id;  /**< Activated widget ID (0 when none). */
+  size_t focused_index;   /**< Focused widget index at end of step. */
 } MtUiEvent;
 
 /**
- * @brief Etkin denetimler arasında odak geçişi ve onay değerlendirmesi yapar.
- * Devre dışı denetimler otomatik atlanır; hiç etkin denetim yoksa odak
- * MT_UI_NO_FOCUS olur.
- * @param focus Geçerli eylem eşlemeli odak durumu. Hatada değişmez.
- * @param widgets Denetim dizisi. count == 0 ise NULL olabilir.
- * @param count Denetim sayısı.
- * @param step Sabit zaman adımı.
- * @param out Başarıda etkileşim sonucunu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Evaluates keyboard/action focus navigation and confirmation across
+ * enabled widgets. Disabled widgets are skipped automatically; if none are
+ * enabled, focus becomes MT_UI_NO_FOCUS.
+ * @param focus Valid focus state with action indices. Unchanged on error.
+ * @param widgets Widget array. May be NULL when @p count is 0.
+ * @param count Number of widgets.
+ * @param step Fixed-timestep input snapshot.
+ * @param out Receives the interaction event on success. Unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_ui_focus_step(MtUiFocus *focus, const MtUiWidget *widgets,
                           size_t count, const MtStep *step, MtUiEvent *out);
 
 /**
- * @brief Ekran işaretçisi ile etkin denetim seçimi ve tıklama değerlendirir.
- * Devre dışı denetimler isabet üretmez.
- * @param widgets Denetim dizisi. count == 0 ise NULL olabilir.
- * @param count Denetim sayısı.
- * @param pointer Sol üstten piksel konumu (sonlu).
- * @param pressed Tıklama etkinse odak güncellenir ve denetim etkinleşir.
- * @param focus İsteğe bağlı odak durumu. NULL olabilir.
- * @param out Başarıda etkileşim sonucunu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Evaluates pointer hit-testing and click activation over enabled
+ * widgets. Disabled widgets never match.
+ * @param widgets Widget array. May be NULL when @p count is 0.
+ * @param count Number of widgets.
+ * @param pointer Finite screen-pixel pointer position from top-left.
+ * @param pressed When true on a hit, updates focus and activates the widget.
+ * @param focus Optional focus state to update (may be NULL).
+ * @param out Receives the interaction event on success. Unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_ui_pointer_hit(const MtUiWidget *widgets, size_t count,
                            MtVec2 pointer, bool pressed, MtUiFocus *focus,
                            MtUiEvent *out);
 
 /**
- * @brief İşaretçi konumuyla etkin denetim üzerine gelme (hover) olayını
- * değerlendirir. Denetim dışına çıkıldığında veya devre dışı denetimde mevcut
- * klavye odağını korur.
- * @param widgets Denetim dizisi. count == 0 ise NULL olabilir.
- * @param count Denetim sayısı.
- * @param pointer Sol üstten piksel konumu (sonlu).
- * @param focus İsteğe bağlı odak durumu. Yalnız etkin denetim üzerinde
- * güncellenir; boş alanda değişmez. NULL olabilir.
- * @param out Başarıda hover sonucunu (activated her zaman false) alan bellek.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
- * Hata odak ve çıktıyı korur.
+ * @brief Evaluates pointer hover over enabled widgets without activating them.
+ * Preserves existing keyboard focus when the pointer leaves widgets or hovers
+ * a disabled widget.
+ * @param widgets Widget array. May be NULL when @p count is 0.
+ * @param count Number of widgets.
+ * @param pointer Finite screen-pixel pointer position from top-left.
+ * @param focus Optional focus state updated only over an enabled widget (may
+ * be NULL).
+ * @param out Receives hover result (activated is always false).
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
+ * Preserves focus and outputs on error.
  */
 MtResult mt_ui_pointer_hover(const MtUiWidget *widgets, size_t count,
                              MtVec2 pointer, MtUiFocus *focus, MtUiEvent *out);
 
-/** @brief UTF-8 metin sarma ve kırpma parametreleri. */
+/** @brief Parameters for UTF-8 text wrapping and truncation. */
 typedef struct {
-  float scale;      /**< Pozitif piksel ölçeği. */
-  float max_width;  /**< Pozitif en büyük satır genişliği (piksel). */
-  size_t max_lines; /**< İzin verilen en fazla satır (0 ise sınırsız). */
+  float scale;      /**< Positive finite pixel scale. */
+  float max_width;  /**< Positive maximum line width in pixels. */
+  size_t max_lines; /**< Maximum allowed lines (0 = unlimited). */
 } MtUiTextWrapSpec;
 
-/** @brief UTF-8 metin sarma çıktısının yerleşim ve taşma özeti. */
+/** @brief Layout and truncation summary produced by mt_ui_text_wrap(). */
 typedef struct {
-  size_t line_count; /**< Üretilen satır sayısı (boş metinde 0). */
-  size_t bytes_needed; /**< Sıfır sonlandırıcı hariç gereken bayt sayısı. */
-  MtVec2 bounds;       /**< Sarılmış metnin ölçülen piksel boyutu. */
-  bool truncated;      /**< max_lines nedeniyle kısaltma yapıldı mı? */
+  size_t line_count;   /**< Generated line count (0 for empty text). */
+  size_t bytes_needed; /**< Required UTF-8 bytes excluding NUL terminator. */
+  MtVec2 bounds;       /**< Measured pixel bounds of the wrapped text. */
+  bool truncated;      /**< True if truncated due to @c max_lines. */
 } MtUiTextLayout;
 
 /**
- * @brief Geçerli UTF-8 metni kod noktası ve kelime sınırlarında sarar;
- * gerekirse max_lines sınırında "..." (dar kutuda ".") ile kısaltır.
- * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
- * @param spec Ölçek, maksimum genişlik ve satır sınırı.
- * @param out Sonuç tamponu (yalnız boyut sorgusu için NULL ve capacity == 0).
- * @param capacity out tamponunun bayt kapasitesi (sonlandırıcı dahil).
- * @param layout İsteğe bağlı yerleşim özeti çıktısı (NULL olabilir).
- * @return MT_SUCCESS, geçersiz girdide/bozuk UTF-8'de MT_ERROR_INVALID_ARGUMENT
- * veya yetersiz tampondan MT_ERROR_OUT_OF_MEMORY. Hata out ve layout'u korur.
+ * @brief Wraps valid UTF-8 text at word and codepoint boundaries, truncating
+ * with "..." (or "." in very narrow boxes) when exceeding @c max_lines.
+ * @param utf8 NUL-terminated valid UTF-8 text.
+ * @param spec Scale, maximum width, and line limit.
+ * @param out Output buffer (pass NULL with capacity == 0 to query size only).
+ * @param capacity Byte capacity of @p out including NUL terminator.
+ * @param layout Optional layout summary output (may be NULL).
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on invalid input/UTF-8, or
+ * MT_ERROR_OUT_OF_MEMORY if @p capacity is insufficient. Preserves @p out and
+ * @p layout on error.
  */
 MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
                          size_t capacity, MtUiTextLayout *layout);
 
 /**
- * @brief UTF-8 etiket metni, ölçek ve iç boşluktan etkileşim alanı hesaplar.
- * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
- * @param scale Pozitif arayüz ölçeği.
- * @param padding Ölçek 1.0 için yatay ve dikey iç boşluk (negatif olamaz).
- * @param origin Dikdörtgenin sol üst ekran konumu (sonlu).
- * @param out Başarıda hesaplanan etkileşim alanı. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes a widget hit rectangle from a UTF-8 label, scale, and
+ * padding.
+ * @param utf8 NUL-terminated valid UTF-8 label.
+ * @param scale Positive finite UI scale.
+ * @param padding Non-negative horizontal and vertical padding at scale 1.0.
+ * @param origin Finite top-left screen-pixel origin.
+ * @param out Receives the computed hit rectangle on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_ui_control_rect(const char *utf8, float scale, MtVec2 padding,
                             MtVec2 origin, MtRect *out);
@@ -295,46 +300,50 @@ bool mt_font_has_glyph(const MtFont *font, uint32_t codepoint);
 #ifdef MATHOT_HAS_GRAPHICS
 #include <mathot/renderer.h>
 
-/** @brief Ekrana sabit bir dikdörtgeni çizim sırasına ekler.
- * @param renderer Açık çizici.
- * @param texture Yaşayan doku. Kuyruk iş bitene kadar kendi başvurusunu tutar.
- * @param bounds Sonlu piksel koordinatları ve boyutları.
- * @param tint Her kanalı [0,1] aralığında doğrusal renk çarpanı.
- * @return MT_SUCCESS veya girdi ya da tahsis hatası. Hata kuyruğu korur.
+/** @brief Queues a textured screen-space rectangle.
+ * @param renderer Open renderer.
+ * @param texture Live texture handle (retained until frame submission).
+ * @param bounds Finite screen-pixel rectangle.
+ * @param tint Linear RGBA tint with each channel in [0, 1].
+ * @return MT_SUCCESS or an input/allocation error. Preserves the queue on
+ * error.
  */
 MtResult mt_ui_panel(MtRenderer *renderer, MtTexture texture, MtRect bounds,
                      MtColor tint);
 
-/** @brief Doku gerektirmeden ekrana sabit renkli dikdörtgen çizer.
- * @param renderer Açık çizici.
- * @param bounds Sonlu piksel koordinatları ve pozitif boyutlar.
- * @param color Doğrusal RGBA renk.
- * @return MT_SUCCESS veya girdi ya da tahsis hatası. Hata kuyruğu korur.
+/** @brief Queues a solid-color screen-space rectangle without a texture.
+ * @param renderer Open renderer.
+ * @param bounds Finite screen-pixel rectangle with positive size.
+ * @param color Linear RGBA color with each channel in [0, 1].
+ * @return MT_SUCCESS or an input/allocation error. Preserves the queue on
+ * error.
  */
 MtResult mt_ui_rect(MtRenderer *renderer, MtRect bounds, MtColor color);
 
-/** @brief Geçerli UTF-8 Türkçe metni ekran piksellerinde çizim sırasına ekler.
- * @param renderer Açık çizici.
- * @param position Sol üst başlangıç konumu (ekran pikseli).
- * @param scale Pozitif piksel ölçeği.
- * @param utf8 Sıfır sonlandırmalı, geçerli UTF-8 metin.
- * @param color Doğrusal RGBA renk.
- * @return MT_SUCCESS veya geçersiz girdi, bozuk UTF-8 ya da tahsis hatası.
- * Hata önceki kuyruğu korur.
+/** @brief Queues valid UTF-8 text in screen pixels using the embedded 5x11
+ * font.
+ * @param renderer Open renderer.
+ * @param position Top-left origin in screen pixels.
+ * @param scale Positive finite pixel scale.
+ * @param utf8 NUL-terminated valid UTF-8 text.
+ * @param color Linear RGBA color with each channel in [0, 1].
+ * @return MT_SUCCESS or an invalid-argument, malformed UTF-8, or allocation
+ * error. Preserves the existing draw queue on error.
  */
 MtResult mt_ui_text(MtRenderer *renderer, MtVec2 position, float scale,
                     const char *utf8, MtColor color);
 
 /**
- * @brief Geçerli UTF-8 Türkçe metni verilen sınır kutusu içinde sararak çizer.
- * Sığmayan satırlar "..." (çok dar kutuda ".") ile kırpılır.
- * @param renderer Açık çizici.
- * @param bounds Sol üstten ekran piksellerinde hedef kutu (pozitif boyut).
- * @param scale Pozitif piksel ölçeği.
- * @param utf8 Sıfır sonlandırmalı geçerli UTF-8 metin.
- * @param color Doğrusal RGBA renk.
- * @return MT_SUCCESS veya geçersiz girdi, bozuk UTF-8 ya da tahsis hatası.
- * Hata önceki çizim kuyruğunu korur.
+ * @brief Wraps and queues valid UTF-8 text inside @p bounds using the embedded
+ * 5x11 font. Overflowing lines are truncated with "..." (or "." in very narrow
+ * boxes).
+ * @param renderer Open renderer.
+ * @param bounds Target screen-pixel box with positive size.
+ * @param scale Positive finite pixel scale.
+ * @param utf8 NUL-terminated valid UTF-8 text.
+ * @param color Linear RGBA color with each channel in [0, 1].
+ * @return MT_SUCCESS or an invalid-argument, malformed UTF-8, or allocation
+ * error. Preserves the existing draw queue on error.
  */
 MtResult mt_ui_text_wrapped(MtRenderer *renderer, MtRect bounds, float scale,
                             const char *utf8, MtColor color);

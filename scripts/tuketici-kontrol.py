@@ -77,6 +77,10 @@ PREVIOUS_RELEASES = {
     "0.8.0": "97bf44cc1d344e8ada12ee5888372a78318181a6",
     "0.9.0": "e47206630b57ef6fea28fb8f4645cd032dcdffb7",
 }
+# Faz 2.5 öncesi 2.x tüketicileri (kaynak değiştirilmeden derlenir).
+UNCHANGED_2X_CONSUMERS = {
+    "2.0.0": "67f6ef666f6683d87fc2bb742b35af04467df80f",
+}
 
 
 class _ErrorParser(argparse.ArgumentParser):
@@ -307,7 +311,7 @@ def _compare_result_codes(root: Path, work: Path,
     probe = root / "tests" / "compat"
     if probe.is_symlink() or not probe.is_dir():
         raise ValueError("Sonuç karşılaştırma dizini bulunamadı veya bağlantı.")
-    for name in ("results.c", "CMakeLists.txt"):
+    for name in ("results.c", "abi_compat.c", "CMakeLists.txt"):
         _validate_regular_nonempty_file(probe / name, name)
         shutil.copyfile(probe / name, source / name)
     old = PREVIOUS_RELEASES["1.0.0"]
@@ -329,6 +333,9 @@ def _compare_result_codes(root: Path, work: Path,
         return _run_checked([str(exe)], cwd=work, label=name).stdout.splitlines()
 
     execute("legacy_log")
+    abi_lines = execute("abi_compat")
+    if not any(line.startswith("ABI_COMPAT_PHASE25_OK") for line in abi_lines):
+        raise ValueError(f"ABI uyumluluk doğrulaması geçmedi: {abi_lines!r}")
     baseline = execute("reference")
     current = execute("current")
     if len(baseline) != 19 or len(current) != len(baseline):
@@ -337,6 +344,7 @@ def _compare_result_codes(root: Path, work: Path,
         if before != after:
             raise ValueError(f"Sonuç kodu değişti: {before!r} / {after!r}")
     print(f"Result compatibility 1.0.0 OK ({len(baseline)} cases, legacy_log)")
+    print("ABI compatibility Phase 2.5 OK (abi_compat)")
 
 
 def verify_consumer_package(
@@ -567,6 +575,40 @@ def verify_consumer_package(
                 )
                 verify(client, work / f"bin-{old}")
                 print(f"Migration {old} -> {version} OK", expected)
+
+            for old, commit in UNCHANGED_2X_CONSUMERS.items():
+                client = work / f"consumer-unchanged-{old}"
+                client.mkdir()
+                for name in ("main.c", "CMakeLists.txt"):
+                    proc = subprocess.run(
+                        ["git", "show", f"{commit}:examples/consumer/{name}"],
+                        cwd=root_resolved,
+                        capture_output=True,
+                        check=False,
+                    )
+                    if proc.returncode != 0 or not proc.stdout:
+                        raise ValueError(
+                            f"2.x tüketici dosyası alınamadı ({old}/{name}): "
+                            f"{proc.stderr.decode('utf-8', 'replace').strip()}"
+                        )
+                    (client / name).write_bytes(proc.stdout)
+                config_file = client / "CMakeLists.txt"
+                original = config_file.read_text(encoding="utf-8")
+                pin = f"set(required_version {old})"
+                if original.count(pin) != 1:
+                    raise ValueError(f"Beklenmeyen 2.x sürüm sabitlemesi {old}")
+                if old == version:
+                    # Aynı sürümde hem CMakeLists.txt hem main.c tek bayt değişmeden derlenir.
+                    verify(client, work / f"bin-unchanged-{old}")
+                    print(f"Unchanged {old} consumer OK", expected)
+                else:
+                    reject(client, old)
+                    config_file.write_text(
+                        original.replace(pin, f"set(required_version {version})", 1),
+                        encoding="utf-8",
+                    )
+                    verify(client, work / f"bin-unchanged-{old}")
+                    print(f"Migration {old} -> {version} OK (unchanged C)", expected)
 
         _write_archive_atomic(archive, dest_archive)
         print(platform.system(), config_text, expected, "99.0.0 reddedildi", archive.name)

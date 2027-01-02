@@ -2726,49 +2726,49 @@
           "name": "mt_ui_menu_step",
           "returns": "MtResult",
           "params": "MtMenu *menu, const MtStep *step, bool *confirmed",
-          "brief": "Sabit adımlı menü, hizalı panel ve Türkçe UTF-8 yazı arayüzü."
+          "brief": "Fixed-step menu, anchored panels, UTF-8 text layout, and custom fonts."
         },
         {
           "name": "mt_ui_anchor_rect",
           "returns": "MtResult",
           "params": "MtRect viewport, MtVec2 size, MtAlign horizontal, MtAlign vertical, MtVec2 margin, MtRect *out",
-          "brief": "Yatay veya dikey hizalama seçimi."
+          "brief": "Horizontal or vertical alignment mode."
         },
         {
           "name": "mt_ui_text_measure",
           "returns": "MtResult",
           "params": "const char *utf8, float scale, MtVec2 *out",
-          "brief": "Geçerli UTF-8 metnin piksel genişlik ve yüksekliğini ölçer. ASCII, Türkçe harfler (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), derece (°) ve çok satırlı '\\\\n' desteklenir. Boş metin {0, 0} verir."
+          "brief": "Measures pixel width and height of valid UTF-8 text using the embedded 5x11 font. Supports ASCII, Turkish letters (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), degree (°), and multi-line @c '\\\\n'. Empty text produces {0, 0}."
         },
         {
           "name": "mt_ui_focus_step",
           "returns": "MtResult",
           "params": "MtUiFocus *focus, const MtUiWidget *widgets, size_t count, const MtStep *step, MtUiEvent *out",
-          "brief": "Etkin odak bulunmadığını gösteren dizin değeri."
+          "brief": "Sentinel index indicating no widget is currently focused."
         },
         {
           "name": "mt_ui_pointer_hit",
           "returns": "MtResult",
           "params": "const MtUiWidget *widgets, size_t count, MtVec2 pointer, bool pressed, MtUiFocus *focus, MtUiEvent *out",
-          "brief": "Ekran işaretçisi ile etkin denetim seçimi ve tıklama değerlendirir. Devre dışı denetimler isabet üretmez."
+          "brief": "Evaluates pointer hit-testing and click activation over enabled widgets. Disabled widgets never match."
         },
         {
           "name": "mt_ui_pointer_hover",
           "returns": "MtResult",
           "params": "const MtUiWidget *widgets, size_t count, MtVec2 pointer, MtUiFocus *focus, MtUiEvent *out",
-          "brief": "İşaretçi konumuyla etkin denetim üzerine gelme (hover) olayını değerlendirir. Denetim dışına çıkıldığında veya devre dışı denetimde mevcut klavye odağını korur."
+          "brief": "Evaluates pointer hover over enabled widgets without activating them. Preserves existing keyboard focus when the pointer leaves widgets or hovers a disabled widget."
         },
         {
           "name": "mt_ui_text_wrap",
           "returns": "MtResult",
           "params": "const char *utf8, MtUiTextWrapSpec spec, char *out, size_t capacity, MtUiTextLayout *layout",
-          "brief": "UTF-8 metin sarma ve kırpma parametreleri."
+          "brief": "Parameters for UTF-8 text wrapping and truncation."
         },
         {
           "name": "mt_ui_control_rect",
           "returns": "MtResult",
           "params": "const char *utf8, float scale, MtVec2 padding, MtVec2 origin, MtRect *out",
-          "brief": "UTF-8 etiket metni, ölçek ve iç boşluktan etkileşim alanı hesaplar."
+          "brief": "Computes a widget hit rectangle from a UTF-8 label, scale, and padding."
         },
         {
           "name": "mt_font_load_file",
@@ -2810,25 +2810,25 @@
           "name": "mt_ui_panel",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtTexture texture, MtRect bounds, MtColor tint",
-          "brief": "Ekrana sabit bir dikdörtgeni çizim sırasına ekler."
+          "brief": "Queues a textured screen-space rectangle."
         },
         {
           "name": "mt_ui_rect",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtRect bounds, MtColor color",
-          "brief": "Doku gerektirmeden ekrana sabit renkli dikdörtgen çizer."
+          "brief": "Queues a solid-color screen-space rectangle without a texture."
         },
         {
           "name": "mt_ui_text",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtVec2 position, float scale, const char *utf8, MtColor color",
-          "brief": "Geçerli UTF-8 Türkçe metni ekran piksellerinde çizim sırasına ekler."
+          "brief": "Queues valid UTF-8 text in screen pixels using the embedded 5x11 font."
         },
         {
           "name": "mt_ui_text_wrapped",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtRect bounds, float scale, const char *utf8, MtColor color",
-          "brief": "Geçerli UTF-8 Türkçe metni verilen sınır kutusu içinde sararak çizer. Sığmayan satırlar \"...\" (çok dar kutuda \".\") ile kırpılır."
+          "brief": "Wraps and queues valid UTF-8 text inside @p bounds using the embedded 5x11 font. Overflowing lines are truncated with \"...\" (or \".\" in very narrow boxes)."
         },
         {
           "name": "mt_ui_draw_text",

@@ -4,7 +4,164 @@
 
 static void mark_ready(void *context) { *(bool *)context = true; }
 
+static bool verify_phase25_input(void) {
+  if (!mt_key_valid(MT_KEY_SPACE) || mt_key_valid(MT_KEY_UNKNOWN))
+    return false;
+  const uint32_t space_sc = mt_key_to_scancode(MT_KEY_SPACE);
+  if (space_sc == 0U || mt_key_from_scancode(space_sc) != MT_KEY_SPACE ||
+      mt_key_from_scancode(99999U) != MT_KEY_UNKNOWN ||
+      strcmp(mt_key_name(MT_KEY_SPACE), "Space") != 0)
+    return false;
+
+  MtInput *input = NULL;
+  if (mt_input_create(10, &input) != MT_SUCCESS)
+    return false;
+  bool ok =
+      mt_input_bind_action(input, 0, mt_binding_key(MT_KEY_SPACE)) ==
+          MT_SUCCESS &&
+      mt_input_bind_action(input, 0, mt_binding_mouse(MT_MOUSE_BUTTON_LEFT)) ==
+          MT_SUCCESS &&
+      mt_input_bind_action(input, 0, mt_binding_gamepad_button(MT_PAD_SOUTH)) ==
+          MT_SUCCESS &&
+      mt_input_bind_action(
+          input, 0,
+          mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_RIGHT_TRIGGER,
+                                  MT_AXIS_POSITIVE, 0.5f)) == MT_SUCCESS &&
+      mt_input_list_bindings(input, NULL, 0) == 4U &&
+      mt_input_gamepad_connect(input, 1U) == MT_SUCCESS &&
+      mt_input_push_key(input, 2, MT_KEY_SPACE, true) == MT_SUCCESS &&
+      mt_input_push_mouse(input,
+                          (MtMouseButtonEvent){.time_ns = 4,
+                                               .button = MT_MOUSE_BUTTON_LEFT,
+                                               .down = true}) == MT_SUCCESS &&
+      mt_input_push_gamepad(input, (MtGamepadEvent){.time_ns = 6,
+                                                    .device_id = 1U,
+                                                    .button = MT_PAD_SOUTH,
+                                                    .down = true}) ==
+          MT_SUCCESS &&
+      mt_input_push_gamepad_axis(
+          input, (MtGamepadAxisEvent){.time_ns = 8,
+                                      .device_id = 1U,
+                                      .axis = MT_GAMEPAD_AXIS_RIGHT_TRIGGER,
+                                      .value = 0.8f}) == MT_SUCCESS;
+  MtStep step;
+  ok = ok && mt_input_step(input, 10, &step) && step.actions[0].held &&
+       step.actions[0].presses == 4U;
+  ok = ok &&
+       mt_input_rebind_action(
+           input, (MtActionRebind){.old_binding = mt_binding_key(MT_KEY_SPACE),
+                                   .new_binding = mt_binding_key(MT_KEY_RETURN),
+                                   .action = 0}) == MT_SUCCESS &&
+       mt_input_unbind_action(input, mt_binding_mouse(MT_MOUSE_BUTTON_LEFT)) ==
+           MT_SUCCESS &&
+       mt_input_gamepad_disconnect(
+           input, (MtGamepadDisconnect){.device_id = 1U, .time_ns = 15}) ==
+           MT_SUCCESS &&
+       mt_input_step(input, 20, &step) && !step.actions[0].held;
+  mt_input_destroy(input);
+  return ok;
+}
+
+static bool verify_phase25_font_and_window(void) {
+#ifdef MATHOT_HAS_GRAPHICS
+  static_assert(MT_EVENT_CLOSE == 0 && MT_EVENT_RESIZE == 1 &&
+                    MT_EVENT_MINIMIZE == 2 && MT_EVENT_RESTORE == 3 &&
+                    MT_EVENT_KEY_DOWN == 4 && MT_EVENT_KEY_UP == 5,
+                "MtEventType legacy values must remain frozen");
+  MtFontMetrics metrics = {0};
+  MtVec2 font_size = {0};
+  MtVec2 ui_size = {0};
+  MtFont *bad_font = NULL;
+  if (mt_font_metrics(NULL, &metrics) != MT_SUCCESS ||
+      metrics.line_height <= 0.0f ||
+      mt_font_measure(NULL, 1.0f, "Mathot", &font_size) != MT_SUCCESS ||
+      mt_ui_text_measure("Mathot", 1.0f, &ui_size) != MT_SUCCESS ||
+      font_size.x != ui_size.x || font_size.y != ui_size.y ||
+      !mt_font_has_glyph(NULL, 'M') ||
+      mt_font_load_memory("bad", 3, (MtFontConfig){.pixel_height = 16.0f},
+                          &bad_font) != MT_ERROR_INVALID_ARGUMENT ||
+      bad_font != NULL ||
+      mt_ui_draw_text(NULL, NULL, (MtVec2){0, 0}, 1.0f, "Hi",
+                      (MtColor){1, 1, 1, 1}) != MT_ERROR_INVALID_ARGUMENT ||
+      mt_ui_draw_text_wrapped(NULL, NULL, (MtRect){0, 0, 64, 24}, 1.0f, "Hi",
+                              (MtColor){1, 1, 1, 1}) !=
+          MT_ERROR_INVALID_ARGUMENT)
+    return false;
+  mt_font_destroy(NULL);
+
+  const MtWindowConfig legacy_cfg = {
+      .title = "Mathot", .width = 640, .height = 360};
+  if (legacy_cfg.fullscreen || legacy_cfg.vsync != MT_VSYNC_DEFAULT ||
+      legacy_cfg.high_dpi || legacy_cfg.min_width != 0 ||
+      legacy_cfg.min_height != 0 || legacy_cfg.icon.rgba != NULL)
+    return false;
+  MtWindow *win = NULL;
+  const MtWindowConfig invalid_cfg = {.title = "Mathot",
+                                      .width = 0,
+                                      .height = 360,
+                                      .fullscreen = true,
+                                      .vsync = MT_VSYNC_MAILBOX,
+                                      .high_dpi = true,
+                                      .min_width = 320,
+                                      .min_height = 240};
+  if (mt_window_create(invalid_cfg, &win) != MT_ERROR_INVALID_ARGUMENT ||
+      win != NULL || mt_window_fullscreen(NULL) || mt_window_high_dpi(NULL) ||
+      mt_window_vsync(NULL) != MT_VSYNC_DEFAULT ||
+      mt_window_text_input_active(NULL))
+    return false;
+
+  MtInput *win_input = NULL;
+  if (mt_input_create(10, &win_input) != MT_SUCCESS)
+    return false;
+  bool ok =
+      mt_input_bind_mouse(win_input, MT_MOUSE_BUTTON_RIGHT, 1) == MT_SUCCESS &&
+      mt_input_bind_gamepad_axis(win_input, MT_GAMEPAD_AXIS_LEFT_X,
+                                 MT_AXIS_POSITIVE, 0.4f, 2) == MT_SUCCESS &&
+      mt_input_push_window_event(
+          win_input, 100,
+          (MtEvent){.type = MT_EVENT_MOUSE_BUTTON_DOWN,
+                    .time_ns = 102,
+                    .mouse_button = MT_MOUSE_BUTTON_RIGHT}) == MT_SUCCESS &&
+      mt_input_push_window_event(win_input, 100,
+                                 (MtEvent){.type = MT_EVENT_GAMEPAD_CONNECTED,
+                                           .time_ns = 104,
+                                           .gamepad_id = 3U}) == MT_SUCCESS &&
+      mt_input_push_window_event(
+          win_input, 100,
+          (MtEvent){.type = MT_EVENT_GAMEPAD_AXIS,
+                    .time_ns = 106,
+                    .gamepad_id = 3U,
+                    .gamepad_axis = MT_GAMEPAD_AXIS_LEFT_X,
+                    .axis_value = 0.9f}) == MT_SUCCESS &&
+      mt_input_push_window_event(win_input, 100,
+                                 (MtEvent){.type = MT_EVENT_TEXT_INPUT,
+                                           .time_ns = 108,
+                                           .text = "A"}) == MT_SUCCESS;
+  MtStep step;
+  ok = ok && mt_input_step(win_input, 10, &step) && step.actions[1].held &&
+       step.actions[2].held;
+  mt_input_destroy(win_input);
+  return ok;
+#else
+  MtFont *no_font = NULL;
+  MtFontMetrics metrics = {.pixel_height = 7.0f};
+  MtVec2 size = {3.0f, 4.0f};
+  if (mt_font_load_memory("x", 1, (MtFontConfig){.pixel_height = 16.0f},
+                          &no_font) != MT_ERROR_UNSUPPORTED ||
+      no_font != NULL ||
+      mt_font_metrics(NULL, &metrics) != MT_ERROR_UNSUPPORTED ||
+      metrics.pixel_height != 7.0f ||
+      mt_font_measure(NULL, 1.0f, "Hi", &size) != MT_ERROR_UNSUPPORTED ||
+      size.x != 3.0f || size.y != 4.0f || mt_font_has_glyph(NULL, 'A'))
+    return false;
+  mt_font_destroy(NULL);
+  return true;
+#endif
+}
+
 int main(int argc, char **argv) {
+  (void)argc;
+  (void)argv;
   if (strcmp(mt_version(), EXPECTED_VERSION) != 0)
     return 1;
   MtJobQueue *queue = NULL;
@@ -75,6 +232,8 @@ int main(int argc, char **argv) {
   if (mt_ui_control_rect("Başlat", 1.5f, (MtVec2){4, 2}, (MtVec2){0, 0},
                          &ctrl) != MT_SUCCESS ||
       ctrl.width <= 0 || ctrl.height <= 0)
+    return 1;
+  if (!verify_phase25_input() || !verify_phase25_font_and_window())
     return 1;
   MtSave *save = NULL;
   int64_t val = 0;
