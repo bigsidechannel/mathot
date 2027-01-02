@@ -618,6 +618,9 @@ MtResult mt_hud_bank_upgrade_legacy(MtHudBindBank *bank, MtHudLegacySpec spec,
                                     const MtVarStore *vars) {
   if (!hud_bank_valid(bank) || spec.widget_id == 0U)
     return MT_ERROR_INVALID_ARGUMENT;
+  if (spec.widget_kind != MT_HUD_LEGACY_LABEL &&
+      spec.widget_kind != MT_HUD_LEGACY_BAR)
+    return MT_ERROR_INVALID_ARGUMENT;
   if (!spec.action || strncmp(spec.action, "bind:", 5U) != 0)
     return MT_SUCCESS;
   const char *var_name = spec.action + 5U;
@@ -645,18 +648,55 @@ MtResult mt_hud_bank_upgrade_legacy(MtHudBindBank *bank, MtHudLegacySpec spec,
   } else {
     hud_copy_cstr(text_bind.format, sizeof(text_bind.format), "{value}");
   }
+  if (!mt_hud_binding_valid(&text_bind))
+    return MT_ERROR_INVALID_ARGUMENT;
 
-  if (spec.widget_kind == MT_HUD_LEGACY_BAR) {
+  const bool is_bar = spec.widget_kind == MT_HUD_LEGACY_BAR;
+  MtHudBinding bar_bind;
+  hud_zero_bytes(&bar_bind, sizeof(bar_bind));
+  if (is_bar) {
     MtHudBarRange range = spec.bar_range;
     if (!mt_hud_bar_range_valid(range))
       range = (MtHudBarRange){.min_value = 0.0f, .max_value = 100.0f};
-    MtHudBinding bar_bind;
-    hud_zero_bytes(&bar_bind, sizeof(bar_bind));
     bar_bind.widget_id = spec.widget_id;
     bar_bind.kind = MT_HUD_BIND_BAR;
     bar_bind.var_id = pinned_id;
     bar_bind.bar_range = range;
     hud_copy_cstr(bar_bind.var_name, sizeof(bar_bind.var_name), var_name);
+    if (!mt_hud_binding_valid(&bar_bind))
+      return MT_ERROR_INVALID_ARGUMENT;
+  }
+
+  /* Atomic capacity check before any mutation so a bar upgrade cannot leave
+   * only half of the migrated bindings in the bank. */
+  const size_t need_text =
+      mt_hud_bank_find(bank, text_bind.widget_id, MT_HUD_BIND_TEXT) == nullptr
+          ? 1U
+          : 0U;
+  const size_t need_bar =
+      (is_bar &&
+       mt_hud_bank_find(bank, bar_bind.widget_id, MT_HUD_BIND_BAR) == nullptr)
+          ? 1U
+          : 0U;
+  if (bank->count + need_text + need_bar > (size_t)MT_HUD_BIND_MAX) {
+    MtHudDiag d;
+    hud_zero_bytes(&d, sizeof(d));
+    d.widget_id = spec.widget_id;
+    d.var_id = pinned_id;
+    d.kind = is_bar ? MT_HUD_BIND_BAR : MT_HUD_BIND_TEXT;
+    d.diag_kind = MT_HUD_DIAG_OVERFLOW;
+    HudBuf db;
+    hud_buf_init(&db, d.detail, sizeof(d.detail));
+    hud_buf_cstr(&db, "Widget #");
+    hud_buf_u64(&db, spec.widget_id);
+    hud_buf_cstr(&db, ": HUD binding capacity (");
+    hud_buf_u64(&db, MT_HUD_BIND_MAX);
+    hud_buf_cstr(&db, ") exceeded");
+    hud_push_diag(bank, &d);
+    return MT_ERROR_OUT_OF_MEMORY;
+  }
+
+  if (is_bar) {
     const MtResult bar_rc = mt_hud_bank_set(bank, &bar_bind);
     if (bar_rc != MT_SUCCESS)
       return bar_rc;

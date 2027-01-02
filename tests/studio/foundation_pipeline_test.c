@@ -849,7 +849,12 @@ static bool check_rules_vars_fsm_breakpoints_d41(void) {
        lc == 4 && loaded[1].effect == SR_ACT_SET_VAR &&
        SDL_strcmp(loaded[1].payload, "keys+=1") == 0 &&
        loaded[2].effect == SR_ACT_FSM_TRIGGER &&
-       loaded[3].effect == SR_ACT_IF_VAR_SCENE;
+       loaded[3].effect == SR_ACT_SWITCH_SCENE &&
+       loaded[3].condition.kind == MT_RULE_COND_VAR &&
+       loaded[3].condition.op == MT_RULE_CMP_GE &&
+       loaded[3].condition.int_value == 1 &&
+       SDL_strcmp(loaded[3].condition.var_name, "keys") == 0 &&
+       SDL_strcmp(loaded[3].payload, "restart") == 0;
   remove(tmp_rf);
 
   if (ok) {

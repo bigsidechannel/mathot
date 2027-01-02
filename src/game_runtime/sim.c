@@ -245,10 +245,26 @@ int studio_rules_load(StudioRule *rules, int cap, const char *scene_path,
     return -1;
   if (version != 1U && version != 2U && version != 3U)
     return -1;
+  MtRuleEntry canonical[STUDIO_RULES_MAX];
+  const MtRuleEntry *src = parsed;
+  if (version < 3U) {
+    size_t up_count = 0U;
+    uint32_t up_ver = 0U;
+    if (mt_rules_upgrade_v3(parsed, count,
+                            (MtRuleParseOut){.rules = canonical,
+                                             .cap = (size_t)STUDIO_RULES_MAX,
+                                             .out_count = &up_count,
+                                             .out_version = &up_ver}) !=
+            MT_SUCCESS ||
+        up_ver != 3U)
+      return -1;
+    src = canonical;
+    count = up_count;
+  }
   if (count > (size_t)cap)
     return -1;
   for (size_t i = 0U; i < count; ++i)
-    studio_rule_from_entry(&parsed[i], &rules[i]);
+    studio_rule_from_entry(&src[i], &rules[i]);
   *out_count = (int)count;
   return 1;
 }
@@ -800,6 +816,20 @@ bool studio_sim_switch_runtime_scene(Studio *s, const char *payload) {
     mt_editor_scene_free(&next);
     return false;
   }
+  StudioGameUiBank next_ui;
+  studio_game_ui_init(&next_ui);
+  TileSnap next_tiles = {0};
+  StudioRule next_rules[STUDIO_RULES_MAX] = {0};
+  int next_rule_count = 0;
+  if (studio_game_ui_load(&next_ui, target) < 0 ||
+      studio_tiles_load(&next_tiles, target) < 0 ||
+      studio_rules_load(next_rules, STUDIO_RULES_MAX, target,
+                        &next_rule_count) < 0) {
+    studio_game_ui_free(&next_ui);
+    studio_map_free(world);
+    mt_editor_scene_free(&next);
+    return false;
+  }
   if (!s->runtime_scene_switched && s->before_scene_switch)
     s->before_scene_switch(s);
   studio_map_swap(s, &world);
@@ -830,9 +860,7 @@ bool studio_sim_switch_runtime_scene(Studio *s, const char *payload) {
   studio_input_map_defaults(&s->input_map);
   if (studio_input_map_load(&s->input_map, target) < 0)
     studio_input_map_defaults(&s->input_map);
-  studio_game_ui_clear(&s->game_ui);
-  if (studio_game_ui_load(&s->game_ui, target) < 0)
-    studio_game_ui_clear(&s->game_ui);
+  studio_game_ui_move(&s->game_ui, &next_ui);
   studio_audio_stop_all(s);
   studio_audio_mixer_clear(&s->audio_mixer);
   if (studio_audio_mixer_load(&s->audio_mixer, target) < 0)
@@ -853,17 +881,16 @@ bool studio_sim_switch_runtime_scene(Studio *s, const char *payload) {
   studio_physics_runtime_start(s);
   studio_timeline_runtime_start(s);
   (void)studio_fx_load(&s->fx, target);
-  if (studio_tiles_load(&s->tiles, target) == -1)
-    SDL_memset(&s->tiles, 0, sizeof(s->tiles));
+  s->tiles = next_tiles;
   studio_tiles_sync(s);
-  if (studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, target,
-                        &s->studio_rule_count) == -1)
-    s->studio_rule_count = 0;
+  s->studio_rule_count = next_rule_count;
   for (int k = 0; k < s->studio_rule_count; ++k) {
+    s->studio_rules[k] = next_rules[k];
     s->studio_rules[k].elapsed_ns = 0;
     s->studio_rules[k].contact_latch = false;
     s->studio_rules[k].consumed = false;
   }
+  studio_sync_hud_bindings(s);
   ++s->rule_scene_switches;
   SDL_strlcpy(s->switched_scene, label, sizeof(s->switched_scene));
   return true;

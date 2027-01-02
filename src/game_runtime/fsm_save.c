@@ -1,8 +1,10 @@
 #include "engine_systems.h"
 
 #include <SDL3/SDL.h>
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint64_t fsm_fnv(uint64_t h, const void *data, size_t n) {
@@ -361,13 +363,38 @@ static bool save_parse_version_line(const char *line, size_t len,
   return true;
 }
 
+static bool save_parse_i64_strict(const char *s, int64_t *out) {
+  if (!s || !s[0] || !out)
+    return false;
+  const char *p = s;
+  if (*p == '-') {
+    ++p;
+    if (*p < '0' || *p > '9')
+      return false;
+  } else if (*p < '0' || *p > '9') {
+    return false;
+  }
+  errno = 0;
+  char *end = NULL;
+  const long long v = strtoll(s, &end, 10);
+  if (errno != 0 || !end || *end != '\0')
+    return false;
+  *out = (int64_t)v;
+  return true;
+}
+
 static bool save_migrate_v1_to_v2(StudioSaveSlot *slot) {
   const char *points = studio_save_slot_get(slot, "points");
-  if (points && !studio_save_slot_get(slot, "score")) {
-    char copy[64];
-    SDL_strlcpy(copy, points, sizeof copy);
-    if (!studio_save_slot_set(slot, "score", copy))
+  if (points) {
+    int64_t parsed_points = 0;
+    if (!save_parse_i64_strict(points, &parsed_points))
       return false;
+    if (!studio_save_slot_get(slot, "score")) {
+      char copy[64];
+      SDL_strlcpy(copy, points, sizeof copy);
+      if (!studio_save_slot_set(slot, "score", copy))
+        return false;
+    }
     (void)studio_save_slot_remove(slot, "points");
   }
   const char *collected = studio_save_slot_get(slot, "collected");

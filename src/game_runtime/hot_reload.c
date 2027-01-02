@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef const StudioHotModuleApi *(*MathotHotEntryFn)(void);
@@ -129,13 +130,15 @@ static const MtSdkFieldDesc *hot_schema_find(const MtSdkStateSchema *schema,
   return NULL;
 }
 
-static bool hot_schema_migrate(const MtSdkStateSchema *old_schema,
-                               const MtSdkStateSchema *new_schema) {
+static bool hot_schema_migrate_from_buf(const MtSdkStateSchema *old_schema,
+                                        const unsigned char *old_state,
+                                        const MtSdkStateSchema *new_schema) {
   if (!hot_schema_validate(old_schema) || !hot_schema_validate(new_schema))
     return false;
   if (old_schema->field_count == 0U || new_schema->field_count == 0U)
     return true;
-  const unsigned char *old_state = (const unsigned char *)old_schema->state;
+  if (!old_state)
+    return false;
   unsigned char *new_state = (unsigned char *)new_schema->state;
   for (size_t i = 0; i < old_schema->field_count; ++i) {
     const MtSdkFieldDesc *old_f = &old_schema->fields[i];
@@ -173,9 +176,34 @@ static bool prepare_swap(const StudioHotModule *hm,
   if (new_schema && !hot_schema_validate(new_schema))
     return false;
   if (old_schema && new_schema) {
-    if (next->on_init && !next->on_init(ctx))
+    unsigned char stack_snap[4096];
+    unsigned char *old_snap = NULL;
+    bool snap_heap = false;
+    if (old_schema->state_size > 0U) {
+      if (old_schema->state_size <= sizeof stack_snap) {
+        old_snap = stack_snap;
+      } else {
+        old_snap = (unsigned char *)SDL_malloc(old_schema->state_size);
+        if (!old_snap)
+          return false;
+        snap_heap = true;
+      }
+      SDL_memcpy(old_snap, old_schema->state, old_schema->state_size);
+    }
+    if (next->on_init && !next->on_init(ctx)) {
+      if (old_snap && old_schema->state)
+        SDL_memcpy(old_schema->state, old_snap, old_schema->state_size);
+      if (snap_heap)
+        SDL_free(old_snap);
       return false;
-    return hot_schema_migrate(old_schema, new_schema);
+    }
+    const bool migrated =
+        hot_schema_migrate_from_buf(old_schema, old_snap, new_schema);
+    if (!migrated && old_snap && old_schema->state)
+      SDL_memcpy(old_schema->state, old_snap, old_schema->state_size);
+    if (snap_heap)
+      SDL_free(old_snap);
+    return migrated;
   }
   if (hm->loaded && hm->api.on_save_state) {
     unsigned char state[4096];
@@ -282,6 +310,18 @@ typedef struct {
   bool publish;
 } ModuleSource;
 
+static const char *hot_temp_dir(void) {
+#ifdef _WIN32
+  const char *tmp = getenv("TEMP");
+  if (!tmp || !tmp[0])
+    tmp = getenv("TMP");
+  return (tmp && tmp[0]) ? tmp : ".";
+#else
+  const char *tmp = getenv("TMPDIR");
+  return (tmp && tmp[0]) ? tmp : "/tmp";
+#endif
+}
+
 static bool load_library(StudioHotModule *hm, ModuleSource source, void *ctx) {
   SDL_PathInfo info;
   if (!hm || !source.input || !source.input[0] ||
@@ -292,13 +332,19 @@ static bool load_library(StudioHotModule *hm, ModuleSource source, void *ctx) {
                                .reload_generation = hm->reload_generation + 1U};
   SDL_strlcpy(candidate.module_path, source.output,
               sizeof candidate.module_path);
-  /* Studio and Player can load the same file concurrently. Never overwrite
-     another instance's in-use copy, even at the same reload generation. */
-  const int n = SDL_snprintf(candidate.active_copy_path,
-                             sizeof candidate.active_copy_path,
-                             "%s.hot.%llu.%u" MODULE_EXT, source.output,
-                             (unsigned long long)SDL_GetPerformanceCounter(),
-                             (unsigned)candidate.reload_generation);
+  /* Stage the runtime shadow copy in the OS temp directory so opening or
+     running a project (including read-only project folders) writes zero files
+     into the project tree and concurrent Studio/Player instances never clash.
+   */
+  const char *tmp_root = hot_temp_dir();
+  const size_t tlen = SDL_strlen(tmp_root);
+  const bool has_sep =
+      tlen > 0U && (tmp_root[tlen - 1U] == '/' || tmp_root[tlen - 1U] == '\\');
+  const int n = SDL_snprintf(
+      candidate.active_copy_path, sizeof candidate.active_copy_path,
+      "%s%smathot_hot_%llu_%u" MODULE_EXT, tmp_root, has_sep ? "" : "/",
+      (unsigned long long)SDL_GetPerformanceCounter(),
+      (unsigned)candidate.reload_generation);
   if (n <= 0 || (size_t)n >= sizeof candidate.active_copy_path ||
       SDL_GetPathInfo(candidate.active_copy_path, NULL) ||
       !SDL_CopyFile(source.input, candidate.active_copy_path))

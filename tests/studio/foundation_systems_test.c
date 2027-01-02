@@ -1,8 +1,12 @@
 #include "editor_internal.h"
 #include "outliner.h"
-#include <stdio.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 #define CHECK_SCALE(expr)                                                      \
   do {                                                                         \
@@ -1998,6 +2002,507 @@ static bool check_sample_data_driven_d156(void) {
   return ok;
 }
 
+typedef struct {
+  int count;
+} D157DirCount;
+
+static SDL_EnumerationResult SDLCALL d157_count_cb(void *ud,
+                                                   const char *dirname,
+                                                   const char *fname) {
+  (void)dirname;
+  (void)fname;
+  D157DirCount *c = (D157DirCount *)ud;
+  c->count++;
+  return SDL_ENUM_CONTINUE;
+}
+
+static int d157_dir_entry_count(const char *dir) {
+  D157DirCount c = {0};
+  if (!SDL_EnumerateDirectory(dir, d157_count_cb, &c))
+    return -1;
+  return c.count;
+}
+
+static bool d157_write_file(const char *path, const void *data, size_t len) {
+  FILE *fp = fopen(path, "wb");
+  if (!fp)
+    return false;
+  const bool ok =
+      (len == 0U || fwrite(data, 1U, len, fp) == len) && fflush(fp) == 0;
+  return fclose(fp) == 0 && ok;
+}
+
+static bool d157_file_equals(const char *path, const void *data, size_t len) {
+  size_t got = 0U;
+  void *raw = SDL_LoadFile(path, &got);
+  const bool eq = raw != NULL && got == len &&
+                  (len == 0U || SDL_memcmp(raw, data, len) == 0);
+  SDL_free(raw);
+  return eq;
+}
+
+static bool d157_write_checked(const char *path, const char *tag,
+                               const char *body, char *out_buf, size_t cap,
+                               size_t *out_len) {
+  const uint64_t sum = mt_rules_checksum(body, SDL_strlen(body));
+  const int n = SDL_snprintf(out_buf, cap, "%s\nchecksum=%016llx\n%s", tag,
+                             (unsigned long long)sum, body);
+  if (n <= 0 || (size_t)n >= cap)
+    return false;
+  if (out_len)
+    *out_len = (size_t)n;
+  return d157_write_file(path, out_buf, (size_t)n);
+}
+
+static void d157_set_mode(const char *path, unsigned mode) {
+#ifndef _WIN32
+  (void)chmod(path, (mode_t)mode);
+#else
+  (void)path;
+  (void)mode;
+#endif
+}
+
+typedef struct {
+  int value;
+  int restored_from_v1;
+  bool fail_restore;
+  bool mutate_then_fail_init;
+  MtSdkStateSchema schema;
+} D157AbiCtx;
+
+static const MtSdkFieldDesc kD157AbiFields[] = {
+    MT_EXPORT_FIELD(D157AbiCtx, value),
+};
+
+static bool d157_abi_v1_init(void *ctx) {
+  D157AbiCtx *c = (D157AbiCtx *)ctx;
+  c->value = 17;
+  return true;
+}
+
+static void d157_abi_v1_step(void *ctx, float dt) {
+  (void)dt;
+  ((D157AbiCtx *)ctx)->value += 1;
+}
+
+static size_t d157_abi_v1_save(void *ctx, void *buf, size_t cap) {
+  D157AbiCtx *c = (D157AbiCtx *)ctx;
+  if (!buf || cap < sizeof c->value)
+    return 0U;
+  SDL_memcpy(buf, &c->value, sizeof c->value);
+  return sizeof c->value;
+}
+
+static bool d157_abi_v2_init(void *ctx) {
+  D157AbiCtx *c = (D157AbiCtx *)ctx;
+  if (c->mutate_then_fail_init) {
+    c->value = -999;
+    return false;
+  }
+  c->value = 0;
+  return true;
+}
+
+static bool d157_abi_v2_restore(void *ctx, const void *buf, size_t len) {
+  D157AbiCtx *c = (D157AbiCtx *)ctx;
+  if (c->fail_restore || !buf || len != sizeof c->value)
+    return false;
+  int v = 0;
+  SDL_memcpy(&v, buf, sizeof v);
+  c->value = v;
+  c->restored_from_v1 = v;
+  return true;
+}
+
+static const MtSdkStateSchema *d157_abi_v2_schema(void *ctx) {
+  return &((D157AbiCtx *)ctx)->schema;
+}
+
+static bool check_legacy_migration_zero_write_rollback_d157(void) {
+  const char *proj = "/tmp/mathot_d157_ro_proj";
+  const char *bad_proj = "/tmp/mathot_d157_bad_proj";
+  char p_scenes[160], p_saves[160], p_scripts[160], p_mtproj[192], p_scene[192],
+      p_rules[192], p_ui[192], p_save[192], p_meta[192], p_mod_c[192],
+      p_mod_so[192];
+  char b_scenes[160], b_mtproj[192], b_scene[192], b_rules[192], b_ui[192];
+  SDL_snprintf(p_scenes, sizeof p_scenes, "%s/scenes", proj);
+  SDL_snprintf(p_saves, sizeof p_saves, "%s/saves", proj);
+  SDL_snprintf(p_scripts, sizeof p_scripts, "%s/scripts", proj);
+  SDL_snprintf(p_mtproj, sizeof p_mtproj, "%s/project.mtproj", proj);
+  SDL_snprintf(p_scene, sizeof p_scene, "%s/scenes/main.mtscene", proj);
+  SDL_snprintf(p_rules, sizeof p_rules, "%s/scenes/main.mtscene.rules", proj);
+  SDL_snprintf(p_ui, sizeof p_ui, "%s/scenes/main.mtscene.ui", proj);
+  SDL_snprintf(p_save, sizeof p_save, "%s/saves/legacy.mtsave", proj);
+  SDL_snprintf(p_meta, sizeof p_meta, "%s/project.meta", proj);
+  SDL_snprintf(p_mod_c, sizeof p_mod_c, "%s/scripts/game_module.c", proj);
+#ifdef _WIN32
+  SDL_snprintf(p_mod_so, sizeof p_mod_so, "%s/scripts/game_module.dll", proj);
+#else
+  SDL_snprintf(p_mod_so, sizeof p_mod_so, "%s/scripts/game_module.so", proj);
+#endif
+  SDL_snprintf(b_scenes, sizeof b_scenes, "%s/scenes", bad_proj);
+  SDL_snprintf(b_mtproj, sizeof b_mtproj, "%s/project.mtproj", bad_proj);
+  SDL_snprintf(b_scene, sizeof b_scene, "%s/scenes/main.mtscene", bad_proj);
+  SDL_snprintf(b_rules, sizeof b_rules, "%s/scenes/main.mtscene.rules",
+               bad_proj);
+  SDL_snprintf(b_ui, sizeof b_ui, "%s/scenes/main.mtscene.ui", bad_proj);
+
+  /* Clean any leftovers from interrupted runs. */
+  d157_set_mode(proj, 0755U);
+  d157_set_mode(p_scenes, 0755U);
+  d157_set_mode(p_saves, 0755U);
+  d157_set_mode(p_scripts, 0755U);
+  (void)SDL_RemovePath(p_mtproj);
+  (void)SDL_RemovePath(p_scene);
+  (void)SDL_RemovePath(p_rules);
+  (void)SDL_RemovePath(p_ui);
+  (void)SDL_RemovePath(p_save);
+  (void)SDL_RemovePath(p_meta);
+  (void)SDL_RemovePath(p_mod_c);
+  (void)SDL_RemovePath(p_mod_so);
+  (void)SDL_RemovePath(b_mtproj);
+  (void)SDL_RemovePath(b_scene);
+  (void)SDL_RemovePath(b_rules);
+  (void)SDL_RemovePath(b_ui);
+
+  bool ok = SDL_CreateDirectory(proj) && SDL_CreateDirectory(p_scenes) &&
+            SDL_CreateDirectory(p_saves) && SDL_CreateDirectory(p_scripts) &&
+            SDL_CreateDirectory(bad_proj) && SDL_CreateDirectory(b_scenes);
+
+  char mtproj_raw[512], scene_raw[512], rules_raw[512];
+  size_t mtproj_len = 0U, scene_len = 0U, rules_len = 0U;
+  static const char *const kMtprojBody =
+      "name=LegacyD157\nengine=1.43.0\nmain_scene=scenes/main.mtscene\n";
+  static const char *const kSceneBody =
+      "1|0|00000000|00000000|00000000|3f800000|3f800000|1|Hero|sprites/"
+      "player.png\n"
+      "2|0|40000000|00000000|00000000|3f800000|3f800000|1|Gem|sprites/"
+      "goal.png\n";
+  static const char *const kRulesV1Body =
+      "rule|0|0|1|0|3.0000|0|\n"
+      "rule|1|5|1|2|0.0000|0|keys+=1\n"
+      "rule|1|6|1|2|0.0000|0|keys>=1:restart\n";
+  static const char *const kUiV1Text =
+      "mathot-ui-v1\ncount=2\nlocale=en\ntext_scale=1.00\n"
+      "widget=1|0|1|0|10.00|10.00|120.00|24.00|0.00|100.00|"
+      "141A26|E6EDF7|1|0|ScoreLbl|bind:score|Score 0\n"
+      "widget=2|0|3|0|10.00|40.00|120.00|16.00|0.00|100.00|"
+      "141A26|E6EDF7|1|0|ScoreBar|bind:score|Score\n";
+  static const char *const kSaveV1Text =
+      "mathot-save-v1\nscene=scenes/main.mtscene\npos=1.250000 0.500000\n"
+      "var=points=25\nvar=collected=2\nvar=rv_keys=3\n";
+  static const char *const kAbiV1Src =
+      "#include <stdbool.h>\n"
+      "#include <stddef.h>\n"
+      "typedef struct { int abi_version; bool (*on_init)(void *); "
+      "void (*on_step)(void *, float); "
+      "size_t (*on_save_state)(void *, void *, size_t); "
+      "bool (*on_restore_state)(void *, const void *, size_t); } ApiV1;\n"
+      "static int g_v1_ticks = 0;\n"
+      "static bool v1_init(void *c) { (void)c; g_v1_ticks = 5; return true; }\n"
+      "static void v1_step(void *c, float dt) { (void)dt; if (c) *(int *)c = "
+      "++g_v1_ticks; }\n"
+      "static const ApiV1 kApi = { 1, v1_init, v1_step, NULL, NULL };\n"
+      "#ifdef _WIN32\n__declspec(dllexport)\n#endif\n"
+      "const ApiV1 *mathot_hot_module_api(void) { return &kApi; }\n";
+
+  ok = ok &&
+       d157_write_checked(p_mtproj, "mathot-project-v1", kMtprojBody,
+                          mtproj_raw, sizeof mtproj_raw, &mtproj_len) &&
+       d157_write_checked(p_scene, "mathot-scene-v1", kSceneBody, scene_raw,
+                          sizeof scene_raw, &scene_len) &&
+       d157_write_checked(p_rules, "mathot-rules-v1", kRulesV1Body, rules_raw,
+                          sizeof rules_raw, &rules_len) &&
+       d157_write_file(p_ui, kUiV1Text, SDL_strlen(kUiV1Text)) &&
+       d157_write_file(p_save, kSaveV1Text, SDL_strlen(kSaveV1Text)) &&
+       d157_write_file(p_mod_c, kAbiV1Src, SDL_strlen(kAbiV1Src));
+
+  char compile_err[128] = {0};
+  const bool have_so =
+      ok && studio_c23_compile_so(p_mod_c, p_scripts, p_mod_so, compile_err,
+                                  sizeof compile_err);
+  const int root_entries_before = d157_dir_entry_count(proj);
+  const int scenes_entries_before = d157_dir_entry_count(p_scenes);
+  const int saves_entries_before = d157_dir_entry_count(p_saves);
+  const int scripts_entries_before = d157_dir_entry_count(p_scripts);
+
+  /* Make the entire legacy project strictly read-only before opening. */
+  d157_set_mode(p_mtproj, 0444U);
+  d157_set_mode(p_scene, 0444U);
+  d157_set_mode(p_rules, 0444U);
+  d157_set_mode(p_ui, 0444U);
+  d157_set_mode(p_save, 0444U);
+  d157_set_mode(p_mod_c, 0444U);
+  if (have_so)
+    d157_set_mode(p_mod_so, 0555U);
+  d157_set_mode(p_scenes, 0555U);
+  d157_set_mode(p_saves, 0555U);
+  d157_set_mode(p_scripts, 0555U);
+  d157_set_mode(proj, 0555U);
+
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    ok = false;
+  ok = ok && studio_edit_init(s) &&
+       mt_editor_app_init_empty(&s->app, 960, 600) == MT_SUCCESS;
+  if (ok) {
+    studio_input_map_defaults(&s->input_map);
+    studio_game_ui_init(&s->game_ui);
+    studio_audio_mixer_init(&s->audio_mixer);
+    studio_camera2d_init(&s->camera2d);
+    studio_particles_init(&s->particle_bank, 64);
+    studio_fsm_init(&s->fsm_bank);
+    studio_ai_bank_init(&s->ai_bank);
+    studio_timers_init(&s->timer_bank);
+    studio_asset_reg_init(&s->asset_registry);
+    studio_hot_module_init(&s->hot_module);
+  }
+
+  /* 1. Open read-only legacy project -> in-memory Rules v1->v3 & UI v1->v2,
+   *    zero writes anywhere inside project directory. */
+  ok = ok && studio_open_project(s, proj) && s->has_project &&
+       SDL_strcmp(s->project.name, "LegacyD157") == 0 && !studio_dirty(s) &&
+       s->studio_rule_count == 3 &&
+       s->studio_rules[2].effect == SR_ACT_SWITCH_SCENE &&
+       s->studio_rules[2].condition.kind == MT_RULE_COND_VAR &&
+       s->studio_rules[2].condition.op == MT_RULE_CMP_GE &&
+       s->studio_rules[2].condition.int_value == 1 &&
+       SDL_strcmp(s->studio_rules[2].condition.var_name, "keys") == 0 &&
+       SDL_strcmp(s->studio_rules[2].payload, "restart") == 0 &&
+       s->game_ui.count == 2 && s->game_ui.bindings.count == 3U &&
+       !SDL_GetPathInfo(p_meta, NULL);
+
+  /* Quick-load on missing saves/quick.mtsave must also perform zero writes. */
+  ok = ok && !studio_quick_load_game(s);
+
+  /* 2. Load read-only ABI v1 .so without creating any file in scripts/. */
+  if (ok && have_so) {
+    int out_ticks = 0;
+    ok = studio_hot_module_load_so(&s->hot_module, p_mod_so, &out_ticks) &&
+         s->hot_module.loaded &&
+         s->hot_module.api.abi_version == STUDIO_HOT_ABI_V1;
+    if (ok && s->hot_module.api.on_step) {
+      s->hot_module.api.on_step(&out_ticks, 0.016f);
+      ok = out_ticks == 6;
+    }
+    studio_hot_module_unload(&s->hot_module);
+  }
+
+  /* 3. Read & apply legacy save v1 -> v2 in memory without modifying disk. */
+  StudioSaveSlot migrated = {0};
+  studio_save_slot_init(&migrated);
+  ok = ok &&
+       studio_save_slot_read_migrated(&migrated, p_save,
+                                      STUDIO_SAVE_VERSION_V2) == 1 &&
+       migrated.source_version == STUDIO_SAVE_VERSION_V1 &&
+       migrated.version == STUDIO_SAVE_VERSION_V2 &&
+       studio_runtime_start_play(s) && studio_save_slot_apply(s, &migrated) &&
+       s->app.preview_score == 25 && !s->app.preview.runtime.nodes[1].visible &&
+       studio_var_get(s, "keys") == 3 &&
+       SDL_strcmp(s->game_ui.items[0].text, "Score 25") == 0;
+
+  /* Verify ZERO files created or modified anywhere in the read-only project. */
+  ok = ok && d157_dir_entry_count(proj) == root_entries_before &&
+       d157_dir_entry_count(p_scenes) == scenes_entries_before &&
+       d157_dir_entry_count(p_saves) == saves_entries_before &&
+       d157_dir_entry_count(p_scripts) == scripts_entries_before &&
+       d157_file_equals(p_mtproj, mtproj_raw, mtproj_len) &&
+       d157_file_equals(p_scene, scene_raw, scene_len) &&
+       d157_file_equals(p_rules, rules_raw, rules_len) &&
+       d157_file_equals(p_ui, kUiV1Text, SDL_strlen(kUiV1Text)) &&
+       d157_file_equals(p_save, kSaveV1Text, SDL_strlen(kSaveV1Text));
+
+  /* 4. Atomic rollback on corrupt save apply (valid player_pos + valid n_1
+   *    followed by corrupt n_2 / vis_2 / score -> zero partial mutation). */
+  if (ok) {
+    const MtVec2 pos0_before =
+        s->app.preview.runtime.nodes[0].transform.translation;
+    const MtVec2 pos1_before =
+        s->app.preview.runtime.nodes[1].transform.translation;
+    const bool vis1_before = s->app.preview.runtime.nodes[1].visible;
+    StudioSaveSlot partial_bad = {0};
+    studio_save_slot_init(&partial_bad);
+    partial_bad.player_pos = (MtVec2){9.0f, 9.0f};
+    (void)studio_save_slot_set(&partial_bad, "n_1", "8.0 8.0 1");
+    (void)studio_save_slot_set(&partial_bad, "score", "999");
+    (void)studio_save_slot_set(&partial_bad, "n_2", "nan 0.0 1");
+    ok = !studio_save_slot_apply(s, &partial_bad) &&
+         s->app.preview_score == 25 &&
+         fabsf(s->app.preview.runtime.nodes[0].transform.translation.x -
+               pos0_before.x) < 1e-6f &&
+         fabsf(s->app.preview.runtime.nodes[1].transform.translation.x -
+               pos1_before.x) < 1e-6f &&
+         s->app.preview.runtime.nodes[1].visible == vis1_before &&
+         SDL_strcmp(s->game_ui.items[0].text, "Score 25") == 0;
+
+    StudioSaveSlot bad_vis = {0};
+    studio_save_slot_init(&bad_vis);
+    bad_vis.player_pos = (MtVec2){7.0f, 7.0f};
+    (void)studio_save_slot_set(&bad_vis, "vis_2", "maybe");
+    ok = ok && !studio_save_slot_apply(s, &bad_vis) &&
+         s->app.preview_score == 25 &&
+         fabsf(s->app.preview.runtime.nodes[1].transform.translation.x -
+               pos1_before.x) < 1e-6f;
+  }
+  if (s && s->app.playing) {
+    mt_editor_preview_stop(&s->app.preview);
+    s->app.playing = false;
+  }
+
+  /* Corrupt v1 save file rejected without mutating destination slot. */
+  if (ok) {
+    const char *bad_sv = "/tmp/mathot_d157_bad.mtsave";
+    static const char *const kBadSv =
+        "mathot-save-v1\nscene=main\npos=0 0\nvar=points=not_a_number\n";
+    StudioSaveSlot keep_slot = migrated;
+    ok = d157_write_file(bad_sv, kBadSv, SDL_strlen(kBadSv)) &&
+         studio_save_slot_read_migrated(&keep_slot, bad_sv,
+                                        STUDIO_SAVE_VERSION_V2) == -1 &&
+         keep_slot.version == STUDIO_SAVE_VERSION_V2 &&
+         SDL_strcmp(studio_save_slot_get(&keep_slot, "score"), "25") == 0;
+    (void)SDL_RemovePath(bad_sv);
+  }
+
+  /* 5. Atomic rollback when opening projects with corrupt Rules v1/v2 or UI
+   * v1/v2. */
+  if (ok) {
+    const uint64_t hash_before = studio_edit_hash(s);
+    char tmp_buf[512];
+    size_t tmp_len = 0U;
+    ok = d157_write_checked(
+             b_mtproj, "mathot-project-v1",
+             "name=BadProj\nengine=1.43.0\nmain_scene=scenes/main.mtscene\n",
+             tmp_buf, sizeof tmp_buf, &tmp_len) &&
+         d157_write_checked(b_scene, "mathot-scene-v1", kSceneBody, tmp_buf,
+                            sizeof tmp_buf, &tmp_len);
+
+    /* Corrupt v1 IF_VAR_SCENE traversal -> open rejected, LegacyD157 intact. */
+    ok = ok &&
+         d157_write_checked(b_rules, "mathot-rules-v1",
+                            "rule|1|6|1|2|0.0000|0|keys>=1:../evil.mtscene\n",
+                            tmp_buf, sizeof tmp_buf, &tmp_len) &&
+         !studio_open_project(s, bad_proj) &&
+         SDL_strcmp(s->project.name, "LegacyD157") == 0 &&
+         s->studio_rule_count == 3 && s->game_ui.count == 2 &&
+         studio_edit_hash(s) == hash_before;
+
+    /* Valid rules + corrupt v1 .ui (bind:123bad and embedded NUL) -> open
+     * rejected. */
+    static const char *const kBadUiBind =
+        "mathot-ui-v1\ncount=1\n"
+        "widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A|bind:123bad|B\n";
+    ok = ok &&
+         d157_write_checked(b_rules, "mathot-rules-v1", kRulesV1Body, tmp_buf,
+                            sizeof tmp_buf, &tmp_len) &&
+         d157_write_file(b_ui, kBadUiBind, SDL_strlen(kBadUiBind)) &&
+         !studio_open_project(s, bad_proj) &&
+         SDL_strcmp(s->project.name, "LegacyD157") == 0 &&
+         s->studio_rule_count == 3 && s->game_ui.count == 2 &&
+         studio_edit_hash(s) == hash_before;
+
+    static const char kNulUi[] = "mathot-ui-v1\ncount=0\0\n";
+    ok = ok && d157_write_file(b_ui, kNulUi, sizeof kNulUi - 1U) &&
+         !studio_open_project(s, bad_proj) &&
+         SDL_strcmp(s->project.name, "LegacyD157") == 0 &&
+         studio_edit_hash(s) == hash_before;
+  }
+
+  /* 6. C23 ABI v1 <-> v2 migration & atomic rollback (restore failure, aliased
+   *    v2 on_init failure, unsupported ABI v3). */
+  if (ok) {
+    D157AbiCtx ctx = {0};
+    ctx.schema = (MtSdkStateSchema){.fields = kD157AbiFields,
+                                    .field_count = 1U,
+                                    .state = &ctx,
+                                    .state_size = sizeof ctx};
+    const StudioHotModuleApi api_v1 = {.abi_version = STUDIO_HOT_ABI_V1,
+                                       .on_init = d157_abi_v1_init,
+                                       .on_step = d157_abi_v1_step,
+                                       .on_save_state = d157_abi_v1_save};
+    const StudioHotModuleApi api_v2 = {.abi_version = STUDIO_HOT_ABI_V2,
+                                       .on_init = d157_abi_v2_init,
+                                       .on_step = d157_abi_v1_step,
+                                       .on_restore_state = d157_abi_v2_restore,
+                                       .state_schema = d157_abi_v2_schema};
+    const StudioHotModuleApi api_v3 = {.abi_version = 3};
+    StudioHotModule hm;
+    studio_hot_module_init(&hm);
+    ok = studio_hot_module_bind_api(&hm, &api_v1, &ctx) && ctx.value == 17;
+    if (ok)
+      hm.api.on_step(&ctx, 0.016f); /* 18 */
+    /* Failed v1 -> v2 restore rolls back atomically to v1. */
+    ctx.fail_restore = true;
+    ok = ok && ctx.value == 18 &&
+         !studio_hot_module_hot_swap(&hm, &api_v2, &ctx) &&
+         hm.api.abi_version == STUDIO_HOT_ABI_V1 && hm.reload_generation == 1U;
+    /* Successful v1 -> v2 migration preserves state 18. */
+    ctx.fail_restore = false;
+    ok = ok && studio_hot_module_hot_swap(&hm, &api_v2, &ctx) &&
+         hm.api.abi_version == STUDIO_HOT_ABI_V2 &&
+         hm.reload_generation == 2U && ctx.value == 18 &&
+         ctx.restored_from_v1 == 18;
+    /* Aliased v2 -> v2 where on_init mutates state then fails restores old
+     * state. */
+    ctx.mutate_then_fail_init = true;
+    ok = ok && !studio_hot_module_hot_swap(&hm, &api_v2, &ctx) &&
+         ctx.value == 18 && hm.reload_generation == 2U;
+    ctx.mutate_then_fail_init = false;
+    /* Unsupported ABI v3 rejected while keeping v2 active. */
+    ok = ok && !studio_hot_module_hot_swap(&hm, &api_v3, &ctx) &&
+         hm.api.abi_version == STUDIO_HOT_ABI_V2 &&
+         hm.reload_generation == 2U && ctx.value == 18;
+    studio_hot_module_unload(&hm);
+  }
+
+  if (s) {
+    mt_editor_app_shutdown(&s->app);
+    studio_edit_free(s);
+    studio_runtime_shutdown(s);
+    SDL_free(s->tree_workspace);
+    SDL_free(s->multi_sel);
+    SDL_free(s->tree_collapsed);
+    SDL_free(s->locked_ids);
+    free(s);
+  }
+
+  /* Restore permissions and clean up temp projects. */
+  d157_set_mode(proj, 0755U);
+  d157_set_mode(p_scenes, 0755U);
+  d157_set_mode(p_saves, 0755U);
+  d157_set_mode(p_scripts, 0755U);
+  d157_set_mode(p_mtproj, 0644U);
+  d157_set_mode(p_scene, 0644U);
+  d157_set_mode(p_rules, 0644U);
+  d157_set_mode(p_ui, 0644U);
+  d157_set_mode(p_save, 0644U);
+  d157_set_mode(p_mod_c, 0644U);
+  d157_set_mode(p_mod_so, 0755U);
+  (void)SDL_RemovePath(p_mtproj);
+  (void)SDL_RemovePath(p_scene);
+  (void)SDL_RemovePath(p_rules);
+  (void)SDL_RemovePath(p_ui);
+  (void)SDL_RemovePath(p_save);
+  (void)SDL_RemovePath(p_meta);
+  (void)SDL_RemovePath(p_mod_c);
+  (void)SDL_RemovePath(p_mod_so);
+  (void)SDL_RemovePath(p_scenes);
+  (void)SDL_RemovePath(p_saves);
+  (void)SDL_RemovePath(p_scripts);
+  (void)SDL_RemovePath(proj);
+  (void)SDL_RemovePath(b_mtproj);
+  (void)SDL_RemovePath(b_scene);
+  (void)SDL_RemovePath(b_rules);
+  (void)SDL_RemovePath(b_ui);
+  (void)SDL_RemovePath(b_scenes);
+  (void)SDL_RemovePath(bad_proj);
+
+  if (ok)
+    puts("STUDIO_LEGACY_MIGRATION_D157_OK ro_open=1 zero_writes=1 "
+         "rules_v1v2=1 ui_v1=1 save_v1v2=1 abi_v1v2=1 rollback=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -2007,5 +2512,6 @@ bool studio_foundation_test_systems(void) {
          check_physics_debug_draw_d23() && check_timeline_events_parity_d31() &&
          check_audio_mixer_studio_d32() && check_empty_boot_and_hub_d151() &&
          check_hud_bindings_same_frame_d155() &&
-         check_sample_data_driven_d156();
+         check_sample_data_driven_d156() &&
+         check_legacy_migration_zero_write_rollback_d157();
 }

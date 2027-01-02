@@ -722,16 +722,39 @@ void studio_sdk2d_bind_host(Studio *s) {
                             .var_get_f32 = sdk_var_get_f32};
 }
 
-static bool quick_save_path(const Studio *s, char *out, size_t cap) {
+static bool quick_save_path(const Studio *s, bool create_dir, char *out,
+                            size_t cap) {
   if (s && s->has_project && s->project_dir[0]) {
-    char saves_dir[1100];
-    if (SDL_snprintf(saves_dir, sizeof saves_dir, "%s/saves", s->project_dir) <
-        (int)sizeof saves_dir)
-      (void)SDL_CreateDirectory(saves_dir);
+    if (create_dir) {
+      char saves_dir[1100];
+      if (SDL_snprintf(saves_dir, sizeof saves_dir, "%s/saves",
+                       s->project_dir) < (int)sizeof saves_dir)
+        (void)SDL_CreateDirectory(saves_dir);
+    }
     return SDL_snprintf(out, cap, "%s/saves/quick.mtsave", s->project_dir) <
            (int)cap;
   }
   return SDL_snprintf(out, cap, "/tmp/mathot_quicksave.mtsave") < (int)cap;
+}
+
+static bool save_slot_parse_i64(const char *s, int64_t *out) {
+  if (!s || !s[0] || !out)
+    return false;
+  const char *p = s;
+  if (*p == '-') {
+    ++p;
+    if (*p < '0' || *p > '9')
+      return false;
+  } else if (*p < '0' || *p > '9') {
+    return false;
+  }
+  errno = 0;
+  char *end = NULL;
+  const long long v = strtoll(s, &end, 10);
+  if (errno != 0 || !end || *end != '\0')
+    return false;
+  *out = (int64_t)v;
+  return true;
 }
 
 bool studio_save_slot_capture(const Studio *s, StudioSaveSlot *out) {
@@ -775,11 +798,16 @@ bool studio_save_slot_capture(const Studio *s, StudioSaveSlot *out) {
 }
 
 bool studio_save_slot_apply(Studio *s, const StudioSaveSlot *slot) {
-  if (!s || !slot)
+  if (!s || !slot || !isfinite(slot->player_pos.x) ||
+      !isfinite(slot->player_pos.y) || slot->var_count < 0 ||
+      slot->var_count > 32)
     return false;
-  MtEditorScene *sc = s->app.playing ? &s->app.preview.runtime : &s->app.scene;
-  if (sc->count > 0)
-    sc->nodes[sc->count - 1].transform.translation = slot->player_pos;
+
+  /* Pass 1: validate every slot field strictly before mutating any state so a
+   * corrupt or half-migrated save leaves the live world untouched. */
+  bool has_score = false;
+  int64_t parsed_score = 0;
+  bool has_rv = false;
   for (int vi = 0; vi < slot->var_count; ++vi) {
     const char *k = slot->vars[vi].key;
     const char *v = slot->vars[vi].value;
@@ -797,20 +825,48 @@ bool studio_save_slot_apply(Studio *s, const StudioSaveSlot *slot) {
           (vis != 0 && vis != 1)) {
         return false;
       }
+    } else if (SDL_strncmp(k, "vis_", 4) == 0) {
+      char *endp = NULL;
+      const unsigned long long id = SDL_strtoull(k + 4, &endp, 10);
+      if (endp == k + 4 || *endp != '\0' || id == 0ULL)
+        return false;
+      if (SDL_strcmp(v, "0") != 0 && SDL_strcmp(v, "1") != 0)
+        return false;
+    } else if (SDL_strcmp(k, "score") == 0) {
+      if (!save_slot_parse_i64(v, &parsed_score))
+        return false;
+      has_score = true;
+    } else if (SDL_strncmp(k, "rv_", 3) == 0) {
+      int64_t rv_val = 0;
+      if (k[3] == '\0' || !save_slot_parse_i64(v, &rv_val))
+        return false;
+      has_rv = true;
+    }
+  }
+
+  /* Pass 2: commit all validated changes atomically. */
+  MtEditorScene *sc = s->app.playing ? &s->app.preview.runtime : &s->app.scene;
+  if (sc->count > 0)
+    sc->nodes[sc->count - 1].transform.translation = slot->player_pos;
+  for (int vi = 0; vi < slot->var_count; ++vi) {
+    const char *k = slot->vars[vi].key;
+    const char *v = slot->vars[vi].value;
+    if (SDL_strncmp(k, "n_", 2) == 0) {
+      const unsigned long long id = SDL_strtoull(k + 2, NULL, 10);
+      float nx = 0.0f;
+      float ny = 0.0f;
+      int vis = 1;
+      (void)sscanf(v, "%f %f %d", &nx, &ny, &vis);
       MtEditorNode *n = studio_sim_find_node_by_id(sc, (uint64_t)id);
       if (n) {
         n->transform.translation = (MtVec2){nx, ny};
         n->visible = vis != 0;
       }
     } else if (SDL_strncmp(k, "vis_", 4) == 0) {
-      char *endp = NULL;
-      const unsigned long long id = SDL_strtoull(k + 4, &endp, 10);
-      if (endp == k + 4 || *endp != '\0' || id == 0ULL)
-        return false;
-      const int vis = (int)SDL_strtol(v, NULL, 10);
+      const unsigned long long id = SDL_strtoull(k + 4, NULL, 10);
       MtEditorNode *n = studio_sim_find_node_by_id(sc, (uint64_t)id);
       if (n)
-        n->visible = vis != 0;
+        n->visible = v[0] != '0';
     }
   }
   for (int ri = 0; ri < s->studio_rule_count; ++ri) {
@@ -827,9 +883,8 @@ bool studio_save_slot_apply(Studio *s, const StudioSaveSlot *slot) {
     s->physics_runtime[pi].velocity = (MtVec2){0.0f, 0.0f};
     s->physics_runtime[pi].hit_last_step = false;
   }
-  const char *score_str = studio_save_slot_get(slot, "score");
-  if (score_str)
-    s->app.preview_score = SDL_strtoll(score_str, NULL, 10);
+  if (has_score)
+    s->app.preview_score = parsed_score;
   for (int i = 0; i < s->fsm_bank.count; ++i) {
     char key[32];
     SDL_snprintf(key, sizeof key, "fsm_%u", s->fsm_bank.items[i].node_id);
@@ -838,24 +893,18 @@ bool studio_save_slot_apply(Studio *s, const StudioSaveSlot *slot) {
       SDL_strlcpy(s->fsm_bank.items[i].current_state, st,
                   sizeof s->fsm_bank.items[i].current_state);
   }
-  bool has_rv = false;
-  for (int vi = 0; vi < slot->var_count; ++vi) {
-    if (SDL_strncmp(slot->vars[vi].key, "rv_", 3) == 0 &&
-        slot->vars[vi].key[3] != '\0') {
-      has_rv = true;
-      break;
-    }
-  }
   if (has_rv) {
     s->rule_vars.count = 0;
     for (int vi = 0; vi < slot->var_count; ++vi) {
       if (SDL_strncmp(slot->vars[vi].key, "rv_", 3) == 0 &&
           slot->vars[vi].key[3] != '\0') {
-        (void)studio_var_set(s, slot->vars[vi].key + 3,
-                             SDL_strtoll(slot->vars[vi].value, NULL, 10));
+        int64_t rv_val = 0;
+        (void)save_slot_parse_i64(slot->vars[vi].value, &rv_val);
+        (void)studio_var_set(s, slot->vars[vi].key + 3, rv_val);
       }
     }
   }
+  studio_sync_hud_bindings(s);
   return true;
 }
 
@@ -866,7 +915,7 @@ bool studio_quick_save_game(Studio *s) {
   if (!studio_save_slot_capture(s, &slot))
     return false;
   char path[1150];
-  if (!quick_save_path(s, path, sizeof path))
+  if (!quick_save_path(s, true, path, sizeof path))
     return false;
   if (!studio_save_slot_write_versioned(&slot, STUDIO_SAVE_VERSION_V2, path)) {
     studio_status(s, "Quick save failed.");
@@ -882,7 +931,7 @@ bool studio_quick_load_game(Studio *s) {
   if (!s)
     return false;
   char path[1150];
-  if (!quick_save_path(s, path, sizeof path))
+  if (!quick_save_path(s, false, path, sizeof path))
     return false;
   StudioSaveSlot slot;
   studio_save_slot_init(&slot);

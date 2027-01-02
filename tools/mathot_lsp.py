@@ -39,6 +39,7 @@ SCRIPT_SUFFIXES = (".mt2", ".mtscript")
 SCENE_SUFFIX = ".mtscene"
 INPUT_SUFFIX = ".input"
 RULES_SUFFIX = ".rules"
+UI_SUFFIX = ".ui"
 
 SKIP_DIR_NAMES = {".git", "dist", "__pycache__", ".hg", ".svn", "node_modules"}
 
@@ -1616,11 +1617,56 @@ def gamepad_axis_name(code: int) -> str:
     return GAMEPAD_AXIS_NAMES.get(code, f"Axis{code}")
 
 
+@dataclass
+class UiAnalysis:
+    version: int = 0
+    widget_count: int = 0
+    binding_count: int = 0
+    diagnostics: list[Diagnostic] = field(default_factory=list)
+
+
+def analyze_ui(text: str, path: Path, index: "WorkspaceIndex") -> UiAnalysis:
+    result = UiAnalysis()
+    try:
+        version, widgets, bindings = rb.parse_ui_bytes(text.encode("utf-8"))
+    except ValueError as exc:
+        result.diagnostics.append(Diagnostic(0, 0, 0, 1, SEVERITY_ERROR,
+                                             f"invalid UI document: {exc}",
+                                             "ui"))
+        return result
+    result.version = version
+    result.widget_count = len(widgets)
+    result.binding_count = len(bindings)
+    project_root = index.project_root_for(path)
+    lines = text.split("\n")
+    for w in widgets:
+        if w.kind != rb.UI_KIND_IMAGE or not w.text.startswith("assets/"):
+            continue
+        line_idx = 0
+        prefix = f"widget={w.widget_id}|"
+        for idx, line in enumerate(lines):
+            if line.startswith(prefix):
+                line_idx = idx
+                break
+        if not _safe_rel_path(w.text):
+            result.diagnostics.append(Diagnostic(
+                line_idx, 0, line_idx, max(1, len(lines[line_idx])),
+                SEVERITY_ERROR, f"unsafe UI image asset path: {w.text}", "ui"))
+        elif project_root is not None and not (project_root / w.text).is_file():
+            result.diagnostics.append(Diagnostic(
+                line_idx, 0, line_idx, max(1, len(lines[line_idx])),
+                SEVERITY_WARNING,
+                f"asset file not found in workspace: {w.text}", "ui"))
+    return result
+
+
 def analyze_rules(text: str, path: Path, index: "WorkspaceIndex") -> RulesAnalysis:
     result = RulesAnalysis()
     raw = text.encode("utf-8")
     try:
         version, rules = rb.parse_rules_bytes(raw)
+        if version < 3:
+            rb.upgrade_rules_v3(rules)
     except ValueError as exc:
         result.diagnostics.append(Diagnostic(0, 0, 0, 1, SEVERITY_ERROR,
                                              f"invalid rules document: {exc}",
@@ -1746,6 +1792,8 @@ class Document:
             value = analyze_input(self.text)
         elif suffix == RULES_SUFFIX:
             value = analyze_rules(self.text, self.path, index)
+        elif suffix == UI_SUFFIX:
+            value = analyze_ui(self.text, self.path, index)
         else:
             value = None
         self._cache = value
@@ -1785,7 +1833,8 @@ class WorkspaceIndex:
                 if full.is_symlink() or not full.is_file():
                     continue
                 if full.suffix.lower() not in (
-                        *SCRIPT_SUFFIXES, SCENE_SUFFIX, INPUT_SUFFIX, RULES_SUFFIX):
+                        *SCRIPT_SUFFIXES, SCENE_SUFFIX, INPUT_SUFFIX,
+                        RULES_SUFFIX, UI_SUFFIX):
                     continue
                 self.ensure(full)
         self.bump()
@@ -2993,7 +3042,8 @@ def collect_paths(target: Path) -> list[Path]:
             if full.is_symlink() or not full.is_file():
                 continue
             if full.suffix.lower() in (
-                    *SCRIPT_SUFFIXES, SCENE_SUFFIX, INPUT_SUFFIX, RULES_SUFFIX):
+                    *SCRIPT_SUFFIXES, SCENE_SUFFIX, INPUT_SUFFIX,
+                    RULES_SUFFIX, UI_SUFFIX):
                 out.append(full)
     return out
 

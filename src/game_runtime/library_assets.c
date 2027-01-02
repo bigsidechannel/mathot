@@ -951,11 +951,10 @@ static int studio_asset_sync_registry_impl(Studio *s, bool explicit_sync) {
   }
 
   SDL_free(items);
-  /* A Player scan or an older project opened in Studio must not migrate
-   * files. Explicit imports still persist IDs after an in-memory scan. */
-  const bool current_editor =
-      s->edit && SDL_strcmp(s->project.engine_version, mt_version()) == 0;
-  if ((explicit_sync || current_editor) &&
+  /* Opening or scanning a project in Studio or Player must never write
+   * project.meta to disk. Explicit asset actions (import/rename/delete) and
+   * explicit project saves persist the registry. */
+  if (explicit_sync &&
       (changed || (!meta_exists && s->asset_registry.count > 0)))
     (void)studio_asset_reg_save(&s->asset_registry, meta_path);
   return relinked;

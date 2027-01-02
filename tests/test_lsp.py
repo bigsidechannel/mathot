@@ -823,6 +823,9 @@ class BridgeTests(unittest.TestCase):
                 ("double_cond", mk_doc("mathot-rules-v3", "rule|1|6|1|2|0.0000|0|var:keys:int>=1|keys>=1:restart\n")),
                 ("bool_lt", mk_doc("mathot-rules-v3", "rule|1|3|1|2|0.0000|0|var:a:bool<true|\n")),
                 ("bad_set_var", mk_doc("mathot-rules-v3", "rule|1|5|1|2|0.0000|0|always|nope\n")),
+                ("bad_set_var_v1", mk_doc("mathot-rules-v1", "rule|1|5|1|2|0.0000|0|nope\n")),
+                ("bad_if_scene_v1", mk_doc("mathot-rules-v1", "rule|1|6|1|2|0.0000|0|keys>=1:../evil.mtscene\n")),
+                ("bad_if_scene_v2", mk_doc("mathot-rules-v2", "rule|1|6|1|2|0.0000|0|not_a_cond\n")),
                 ("trav_audio", mk_doc("mathot-rules-v3", "rule|1|1|1|2|0.0000|0|always|../evil.wav\n")),
                 ("overflow_65", mk_doc("mathot-rules-v3", "rule|2|3|1|0|0.0000|250|always|\n" * 65)),
             ]
@@ -836,6 +839,82 @@ class BridgeTests(unittest.TestCase):
                     capture_output=True, check=False, timeout=20)
                 self.assertNotEqual(c_res.returncode, 0,
                                     f"C accepted invalid case {name}")
+
+    def test_ui_v1_v2_migration_and_lsp_diagnostics(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="mathot_ui_lsp_") as tmp:
+            root = Path(tmp)
+            proj = build_project(root)
+            ui_v1 = (
+                "mathot-ui-v1\ncount=2\nlocale=en\ntext_scale=1.00\n"
+                "widget=1|0|1|0|10.00|10.00|120.00|24.00|0.00|100.00|"
+                "141A26|E6EDF7|1|0|ScoreLbl|bind:score|Score 0\n"
+                "widget=2|0|3|0|10.00|40.00|120.00|16.00|0.00|100.00|"
+                "141A26|E6EDF7|1|0|HpBar|bind:hp|HP\n"
+            ).encode("utf-8")
+            ver1, w1, b1 = rb.parse_ui_bytes(ui_v1)
+            self.assertEqual((ver1, len(w1), len(b1)), (1, 2, 3))
+
+            ui_v2 = (
+                "mathot-ui-v2\ncount=1\nlocale=en\ntext_scale=1.00\n"
+                "widget=1|0|1|0|10.00|10.00|120.00|24.00|0.00|100.00|"
+                "141A26|E6EDF7|1|0|ScoreLbl||Score 0\n"
+                "bind=1|text|1|score|0|Score {value}\n"
+            ).encode("utf-8")
+            ver2, w2, b2 = rb.parse_ui_bytes(ui_v2)
+            self.assertEqual((ver2, len(w2), len(b2)), (2, 1, 1))
+
+            bad_uis = [
+                ("v3_header", b"mathot-ui-v3\ncount=0\n"),
+                ("v1_bind_line",
+                 b"mathot-ui-v1\ncount=1\n"
+                 b"widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A||B\n"
+                 b"bind=1|text|1|score|0|Score {value}\n"),
+                ("bad_legacy_bind",
+                 b"mathot-ui-v1\ncount=1\n"
+                 b"widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A|bind:123bad|B\n"),
+                ("dup_widget_id",
+                 b"mathot-ui-v1\ncount=2\n"
+                 b"widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A||B\n"
+                 b"widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|C||D\n"),
+                ("orphan_bind",
+                 b"mathot-ui-v2\ncount=1\n"
+                 b"widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A||B\n"
+                 b"bind=99|text|1|score|0|Score {value}\n"),
+                ("nul_byte", b"mathot-ui-v1\ncount=0\x00\n"),
+            ]
+            for label, payload in bad_uis:
+                with self.assertRaises(ValueError, msg=f"parse_ui_bytes accepted {label}"):
+                    rb.parse_ui_bytes(payload)
+
+            # LSP check on valid v1 .ui passes with 0 errors and does not touch disk.
+            ui_path = proj / "scenes" / "main.mtscene.ui"
+            ui_path.write_bytes(ui_v1)
+            res_ok = subprocess.run(
+                [sys.executable, str(LSP), "--check", str(ui_path), "--root", str(proj)],
+                capture_output=True, text=True, check=False, timeout=20)
+            self.assertEqual(res_ok.returncode, 0, res_ok.stdout + res_ok.stderr)
+            self.assertEqual(ui_path.read_bytes(), ui_v1)
+
+            # LSP check rejects bad legacy bind: and bad v1 rules without writing files.
+            ui_path.write_bytes(bad_uis[2][1])
+            res_bad_ui = subprocess.run(
+                [sys.executable, str(LSP), "--check", str(ui_path), "--root", str(proj)],
+                capture_output=True, text=True, check=False, timeout=20)
+            self.assertNotEqual(res_bad_ui.returncode, 0)
+            self.assertEqual(ui_path.read_bytes(), bad_uis[2][1])
+
+            rules_path = proj / "scenes" / "main.mtscene.rules"
+            bad_v1_rule = b"rule|1|6|1|2|0.0000|0|keys>=1:../evil.mtscene\n"
+            bad_v1_doc = (
+                f"mathot-rules-v1\nchecksum={rb.fnv1a_64(bad_v1_rule)}\n".encode("ascii")
+                + bad_v1_rule
+            )
+            rules_path.write_bytes(bad_v1_doc)
+            res_bad_rule = subprocess.run(
+                [sys.executable, str(LSP), "--check", str(rules_path), "--root", str(proj)],
+                capture_output=True, text=True, check=False, timeout=20)
+            self.assertNotEqual(res_bad_rule.returncode, 0)
+            self.assertEqual(rules_path.read_bytes(), bad_v1_doc)
 
 
 if __name__ == "__main__":

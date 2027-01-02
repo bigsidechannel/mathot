@@ -641,21 +641,38 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
   char src[1100];
   if (SDL_snprintf(src, sizeof src, "%s.ui", scene_path) >= (int)sizeof src)
     return -1;
-  FILE *fp = fopen(src, "rb");
-  if (!fp)
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(src, &info))
     return 0;
-  char line[512];
-  if (!fgets(line, sizeof line, fp) || (!strchr(line, '\n') && !feof(fp))) {
-    fclose(fp);
+  if (info.type != SDL_PATHTYPE_FILE || info.size == 0 ||
+      info.size > 1024 * 1024)
+    return -1;
+  size_t raw_len = 0U;
+  char *raw = SDL_LoadFile(src, &raw_len);
+  if (!raw || raw_len == 0U || memchr(raw, '\0', raw_len) != NULL) {
+    SDL_free(raw);
     return -1;
   }
+  size_t pos = 0U;
+  size_t line_len = 0U;
+  while (pos + line_len < raw_len && raw[pos + line_len] != '\n')
+    ++line_len;
+  if (line_len >= 511U) {
+    SDL_free(raw);
+    return -1;
+  }
+  char line[512];
+  memcpy(line, raw + pos, line_len);
+  line[line_len] = '\0';
+  pos += line_len + (pos + line_len < raw_len ? 1U : 0U);
+
   uint32_t file_ver = 0U;
   if (strncmp(line, "mathot-ui-v1", 12) == 0 && ui_only_ws(line + 12)) {
     file_ver = 1U;
   } else if (strncmp(line, "mathot-ui-v2", 12) == 0 && ui_only_ws(line + 12)) {
     file_ver = 2U;
   } else {
-    fclose(fp);
+    SDL_free(raw);
     return -1;
   }
   StudioGameUiBank parsed;
@@ -664,12 +681,18 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
   bool ok = true;
   bool has_count = false;
   int declared_count = 0;
-  while (ok && fgets(line, sizeof line, fp)) {
-    if (!strchr(line, '\n') && !feof(fp)) {
+  while (ok && pos < raw_len) {
+    line_len = 0U;
+    while (pos + line_len < raw_len && raw[pos + line_len] != '\n')
+      ++line_len;
+    if (line_len >= 511U) {
       ok = false;
       break;
     }
-    if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
+    memcpy(line, raw + pos, line_len);
+    line[line_len] = '\0';
+    pos += line_len + (pos + line_len < raw_len ? 1U : 0U);
+    if (line[0] == '\0' || line[0] == '\n' || line[0] == '\r' || line[0] == '#')
       continue;
     if (strncmp(line, "count=", 6) == 0) {
       int cnt = -1;
@@ -716,7 +739,8 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
       int kind = 0, anchor = 0, vis = 1, foc = 0;
       unsigned bg = 0, fg = 0;
       if (!split_field(&p, tok, sizeof tok, false) ||
-          !ui_parse_u32(tok, &w.id) ||
+          !ui_parse_u32(tok, &w.id) || w.id == 0U ||
+          studio_game_ui_find(&parsed, w.id) >= 0 ||
           !split_field(&p, tok, sizeof tok, false) ||
           !ui_parse_u32(tok, &w.parent_id) ||
           !split_field(&p, tok, sizeof tok, false) ||
@@ -768,9 +792,7 @@ int studio_game_ui_load(StudioGameUiBank *b, const char *scene_path) {
       ok = false;
     }
   }
-  if (ferror(fp))
-    ok = false;
-  fclose(fp);
+  SDL_free(raw);
   if (ok && file_ver >= 2U) {
     for (size_t bi = 0U; bi < parsed.bindings.count; ++bi) {
       if (studio_game_ui_find(&parsed, parsed.bindings.items[bi].widget_id) < 0)

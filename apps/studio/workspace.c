@@ -629,6 +629,11 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
   s->studio_rule_count = 0;
+  mt_var_store_init(&s->var_store);
+  s->score_var_id = 0U;
+  s->last_synced_score = 0;
+  a->preview_score = 0;
+  a->rule_count = 0U;
   workspace_apply_settings(s, &(MtEditorTimeline){0}, NULL,
                            studio_default_effects);
   a->next_id = 1;
@@ -847,8 +852,14 @@ static bool load_project_scene(Studio *s, const char *scene_full,
   s->edit->rule_hist_count = 0;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
+  mt_var_store_init(&s->var_store);
+  s->score_var_id = 0U;
+  s->last_synced_score = 0;
+  a->preview_score = 0;
+  a->rule_count = 0U;
   workspace_apply_settings(s, &timeline, bank, fx);
   workspace_free_bank_ptr(bank);
+  studio_sync_hud_bindings(s);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)
@@ -1221,8 +1232,14 @@ bool studio_open_project(Studio *s, const char *path) {
   s->studio_rule_count = next_rule_count;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
+  mt_var_store_init(&s->var_store);
+  s->score_var_id = 0U;
+  s->last_synced_score = 0;
+  a->preview_score = 0;
+  a->rule_count = 0U;
   workspace_apply_settings(s, &timeline, bank, fx);
   workspace_free_bank_ptr(bank);
+  studio_sync_hud_bindings(s);
   uint64_t max_id = 0;
   for (size_t i = 0; i < a->scene.count; ++i)
     if (a->scene.nodes[i].id > max_id)

@@ -1156,11 +1156,11 @@ static bool rb_rule_valid_for_version(const MtRuleEntry *r, uint32_t version) {
              r->payload[0] != '\0') {
     if (!rb_safe_rel_path(r->payload, (size_t)MT_RULES_PAYLOAD_MAX))
       return false;
-  } else if (version >= 3U && r->effect == MT_RULE_ACT_SET_VAR) {
+  } else if (r->effect == MT_RULE_ACT_SET_VAR) {
     RbVarAssign va = {0};
     if (!rb_parse_var_assign(r->payload, &va))
       return false;
-  } else if (version >= 3U && r->effect == MT_RULE_ACT_IF_VAR_SCENE) {
+  } else if (r->effect == MT_RULE_ACT_IF_VAR_SCENE) {
     RbVarScene vs = {0};
     if (!rb_parse_var_scene(r->payload, &vs))
       return false;
@@ -1175,10 +1175,6 @@ MtResult mt_rules_validate_entry(const MtRuleEntry *rule) {
 
 MtResult mt_rules_upgrade_v3(const MtRuleEntry *rules, size_t count,
                              MtRuleParseOut out) {
-  if (out.out_count)
-    *out.out_count = 0U;
-  if (out.out_version)
-    *out.out_version = 0U;
   if (count > (size_t)MT_RULES_MAX || count > out.cap)
     return MT_ERROR_INVALID_ARGUMENT;
   if (count > 0U && (!rules || !out.rules))
@@ -1649,10 +1645,6 @@ static bool rb_parse_rule_line(RbSlice line, uint32_t version,
 }
 
 MtResult mt_rules_parse_text(const char *text, size_t len, MtRuleParseOut out) {
-  if (out.out_count)
-    *out.out_count = 0U;
-  if (out.out_version)
-    *out.out_version = 0U;
   if (!text || len == 0U || (!out.rules && out.cap > 0U))
     return MT_ERROR_INVALID_ARGUMENT;
   for (size_t i = 0U; i < len; ++i) {

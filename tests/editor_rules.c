@@ -1026,17 +1026,56 @@ static void check_conditions_and_v3(void) {
                                                .out_version = &pver}) ==
           MT_ERROR_INVALID_ARGUMENT);
   }
-  /* Capacity overflow rejected without mutating destination. */
+  /* Capacity overflow rejected without mutating destination, count, or version.
+   */
   MtRuleEntry small_cap[2];
   fill_bytes(small_cap, (TestFill){.val = 0x3CU, .len = sizeof small_cap});
   const MtRuleEntry cap_snap = small_cap[0];
+  size_t keep_count = 7U;
+  uint32_t keep_ver = 2U;
   CHECK(mt_rules_parse_text(doc, doc_len,
                             (MtRuleParseOut){.rules = small_cap,
                                              .cap = 2U,
-                                             .out_count = &count,
-                                             .out_version = &pver}) ==
+                                             .out_count = &keep_count,
+                                             .out_version = &keep_ver}) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(bytes_equal(&small_cap[0], &cap_snap, sizeof cap_snap));
+  CHECK(keep_count == 7U && keep_ver == 2U);
+
+  /* Corrupt v1/v2 SET_VAR / IF_VAR_SCENE rejected atomically without mutating
+   * output entries, count, or version. */
+  static const char *const kBadLegacyDocs[3][2] = {
+      {"mathot-rules-v1", "rule|1|5|1|2|0.0000|0|bad_assign\n"},
+      {"mathot-rules-v1", "rule|1|6|1|2|0.0000|0|keys>=1:../evil.mtscene\n"},
+      {"mathot-rules-v2", "rule|1|6|1|2|0.0000|0|not_a_condition\n"},
+  };
+  for (size_t i = 0U; i < 3U; ++i) {
+    build_rules_doc(
+        (TestBuf){bad, sizeof bad}, kBadLegacyDocs[i][0],
+        mt_rules_checksum(kBadLegacyDocs[i][1], strlen(kBadLegacyDocs[i][1])),
+        kBadLegacyDocs[i][1]);
+    CHECK(mt_rules_parse_text(bad, strlen(bad),
+                              (MtRuleParseOut){.rules = small_cap,
+                                               .cap = 2U,
+                                               .out_count = &keep_count,
+                                               .out_version = &keep_ver}) ==
+          MT_ERROR_INVALID_ARGUMENT);
+    CHECK(bytes_equal(&small_cap[0], &cap_snap, sizeof cap_snap));
+    CHECK(keep_count == 7U && keep_ver == 2U);
+  }
+  /* Failed mt_rules_upgrade_v3 leaves destination, count, and version intact.
+   */
+  MtRuleEntry bad_upgrade[2] = {legacy[0], legacy[1]};
+  copy_str((TestBuf){bad_upgrade[0].payload, sizeof bad_upgrade[0].payload},
+           "keys>=1:../escape.mtscene");
+  CHECK(mt_rules_upgrade_v3(bad_upgrade, 2U,
+                            (MtRuleParseOut){.rules = small_cap,
+                                             .cap = 2U,
+                                             .out_count = &keep_count,
+                                             .out_version = &keep_ver}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(bytes_equal(&small_cap[0], &cap_snap, sizeof cap_snap));
+  CHECK(keep_count == 7U && keep_ver == 2U);
 
   /* Export v3 rules to Script 2.0, compile and run on MtVm2. */
   char code[32768];

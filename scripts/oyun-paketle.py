@@ -362,6 +362,188 @@ def _validate_rule_script_call(payload: str) -> str:
     return script_path
 
 
+def _validate_ui_binding_line(line: str, path: Path) -> int:
+    """mathot-ui-v2 bind= satırını mt_hud_parse_binding ile birebir doğrular."""
+    def bad(reason: str) -> SystemExit:
+        return SystemExit(f"Hata: Geçersiz UI bağlama satırı ({reason}): {path}")
+
+    parts = line[5:].split("|")
+    if len(parts) < 6:
+        raise bad("eksik alan")
+    try:
+        wid = int(parts[0])
+        var_id = int(parts[2])
+        owner_id = int(parts[4])
+    except ValueError as exc:
+        raise bad("geçersiz kimlik") from exc
+    if (not parts[0].isascii() or not parts[0].isdigit() or wid <= 0 or
+            wid > 0xFFFFFFFF or not parts[2].isascii() or not parts[2].isdigit() or
+            var_id < 0 or not parts[4].isascii() or not parts[4].isdigit() or
+            owner_id < 0):
+        raise bad("kimlik aralık dışı")
+    kind = parts[1]
+    if kind not in ("text", "bar", "visible"):
+        raise bad(f"geçersiz tür: {kind}")
+    vname = parts[3]
+    if var_id == 0:
+        if not _rule_var_name_ok(vname):
+            raise bad(f"geçersiz değişken adı: {vname}")
+    elif vname and not _rule_var_name_ok(vname):
+        raise bad(f"geçersiz değişken adı: {vname}")
+    if kind == "text":
+        if (len(parts) != 6 or len(parts[5].encode("utf-8")) >= 128 or
+                any(ord(c) < 32 or ord(c) == 127 or c == "|" for c in parts[5])):
+            raise bad("geçersiz metin biçimi")
+        return wid
+    if kind == "bar":
+        if len(parts) != 7 or not _rule_float_ok(parts[5]) or not _rule_float_ok(parts[6]):
+            raise bad("geçersiz çubuk aralığı")
+        if float(parts[6]) - float(parts[5]) <= 0.0:
+            raise bad("çubuk üst sınırı alt sınırdan büyük olmalı")
+        return wid
+    mode = parts[5]
+    if mode == "bool":
+        if len(parts) != 7 or parts[6] not in ("0", "1"):
+            raise bad("geçersiz bool görünürlük")
+        return wid
+    if mode == "cmp":
+        if len(parts) != 9:
+            raise bad("eksik karşılaştırma alanı")
+        vtype, op, lit = parts[6], parts[7], parts[8]
+        if vtype not in ("bool", "int64", "float", "string"):
+            raise bad("geçersiz karşılaştırma türü")
+        if op not in ("==", "!=", "<", "<=", ">", ">="):
+            raise bad("geçersiz karşılaştırma işleci")
+        if vtype == "bool":
+            if op not in ("==", "!=") or lit not in ("true", "false"):
+                raise bad("geçersiz bool sabiti")
+        elif vtype == "int64":
+            try:
+                _rule_parse_i64(lit)
+            except ValueError as exc:
+                raise bad("geçersiz int64 sabiti") from exc
+        elif vtype == "float":
+            if not _rule_float_ok(lit):
+                raise bad("geçersiz float sabiti")
+        else:
+            if (op not in ("==", "!=") or len(lit.encode("utf-8")) >= 64 or
+                    any(ord(c) < 32 or ord(c) == 127 or c == "|" for c in lit)):
+                raise bad("geçersiz metin sabiti")
+        return wid
+    raise bad(f"geçersiz görünürlük kipi: {mode}")
+
+
+def _validate_ui_file(path: Path) -> list[str]:
+    """mathot-ui-v1/v2 dosyasını doğrular; varsa assets/... yollarını döndürür."""
+    if not path.is_file():
+        raise SystemExit(f"Hata: UI yolu düzenli dosya değil: {path}")
+    raw = path.read_bytes()
+    if not raw or len(raw) > 1024 * 1024 or b"\x00" in raw:
+        raise SystemExit(f"Hata: Bozuk veya boş UI dosyası: {path}")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SystemExit(f"Hata: Geçersiz UTF-8 UI dosyası: {path}") from exc
+    lines = text.splitlines()
+    if not lines or len(lines[0].encode("utf-8")) >= 511:
+        raise SystemExit(f"Hata: Bozuk UI başlığı: {path}")
+    hdr = lines[0].strip(" \t\r")
+    if hdr == "mathot-ui-v1":
+        file_ver = 1
+    elif hdr == "mathot-ui-v2":
+        file_ver = 2
+    else:
+        raise SystemExit(f"Hata: Desteklenmeyen UI sürümü ({hdr}): {path}")
+    widget_ids: set[int] = set()
+    widgets: list[tuple[int, int, str, str]] = []
+    bind_keys: set[tuple[int, str]] = set()
+    has_count = False
+    declared_count = 0
+    for line in lines[1:]:
+        if len(line.encode("utf-8")) >= 511:
+            raise SystemExit(f"Hata: UI satırı çok uzun: {path}")
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("count="):
+            try:
+                cnt = _rule_parse_i64(line[6:].strip(" \t"))
+            except ValueError as exc:
+                raise SystemExit(f"Hata: Bozuk UI count= satırı: {path}") from exc
+            if has_count or cnt < 0 or cnt > 4096:
+                raise SystemExit(f"Hata: Geçersiz UI count= değeri: {path}")
+            has_count = True
+            declared_count = cnt
+        elif line.startswith("locale="):
+            loc = line[7:]
+            if not loc or "|" in loc or len(loc.encode("utf-8")) >= 16:
+                raise SystemExit(f"Hata: Geçersiz UI locale= değeri: {path}")
+        elif line.startswith("text_scale="):
+            ts_s = line[11:].strip(" \t")
+            if not _rule_float_ok(ts_s) or not (0.75 <= float(ts_s) <= 2.0):
+                raise SystemExit(f"Hata: Geçersiz UI text_scale= değeri: {path}")
+        elif line.startswith("loc="):
+            parts = line[4:].split("|")
+            if len(parts) != 3 or not parts[0] or not parts[1]:
+                raise SystemExit(f"Hata: Geçersiz UI loc= satırı: {path}")
+        elif line.startswith("widget="):
+            parts = line[7:].split("|")
+            if len(parts) != 17:
+                raise SystemExit(f"Hata: Bozuk UI widget satırı: {path}")
+            try:
+                wid = int(parts[0].strip(" \t"))
+                pid = int(parts[1].strip(" \t"))
+                kind = _rule_parse_i64(parts[2].strip(" \t"))
+                anchor = _rule_parse_i64(parts[3].strip(" \t"))
+                bg = int(parts[10].strip(" \t"), 16)
+                fg = int(parts[11].strip(" \t"), 16)
+                vis = _rule_parse_i64(parts[12].strip(" \t"))
+                foc = _rule_parse_i64(parts[13].strip(" \t"))
+            except ValueError as exc:
+                raise SystemExit(f"Hata: Bozuk UI widget alanı: {path}") from exc
+            if (wid <= 0 or wid > 0xFFFFFFFF or wid in widget_ids or pid < 0 or
+                    not (0 <= kind < 5) or not (0 <= anchor < 5) or
+                    not all(_rule_float_ok(parts[k].strip(" \t")) for k in range(4, 10)) or
+                    float(parts[6]) <= 0.0 or float(parts[7]) <= 0.0 or
+                    float(parts[9]) <= 0.0 or not (0 <= bg <= 0xFFFFFF) or
+                    not (0 <= fg <= 0xFFFFFF) or vis not in (0, 1) or foc not in (0, 1)):
+                raise SystemExit(f"Hata: Geçersiz UI widget değeri: {path}")
+            widget_ids.add(wid)
+            widgets.append((wid, kind, parts[15], parts[16]))
+        elif file_ver >= 2 and line.startswith("bind="):
+            wid = _validate_ui_binding_line(line, path)
+            bkind = line[5:].split("|")[1]
+            if (wid, bkind) not in bind_keys and len(bind_keys) >= 64:
+                raise SystemExit(f"Hata: UI bağlama kapasitesi aşıldı: {path}")
+            bind_keys.add((wid, bkind))
+        else:
+            raise SystemExit(f"Hata: Beklenmeyen UI satırı: {path}")
+    if has_count and len(widgets) != declared_count:
+        raise SystemExit(f"Hata: UI count= değeri widget sayısıyla uyuşmuyor: {path}")
+    if file_ver >= 2:
+        for wid, _ in bind_keys:
+            if wid not in widget_ids:
+                raise SystemExit(f"Hata: UI bağlaması olmayan widget'a işaret ediyor ({wid}): {path}")
+    asset_refs: list[str] = []
+    for wid, kind, action, wtext in widgets:
+        if action.startswith("bind:"):
+            vname = action[5:]
+            if not _rule_var_name_ok(vname):
+                raise SystemExit(f"Hata: Geçersiz eski UI bind: değişkeni ({action}): {path}")
+            need = (0 if (wid, "text") in bind_keys else 1) + (
+                0 if (kind != 3 or (wid, "bar") in bind_keys) else 1
+            )
+            if len(bind_keys) + need > 64:
+                raise SystemExit(f"Hata: UI v1 göçünde bağlama kapasitesi aşıldı: {path}")
+            bind_keys.add((wid, "text"))
+            if kind == 3:
+                bind_keys.add((wid, "bar"))
+        if kind == 4 and wtext.startswith("assets/"):
+            if not is_safe_rel_path(wtext, "assets/"):
+                raise SystemExit(f"Hata: Geçersiz UI varlık yolu ({wtext}): {path}")
+            asset_refs.append(wtext)
+    return asset_refs
+
+
 def validate_project_for_package(proj_dir: Path) -> None:
     proj_file = proj_dir / "project.mtproj"
     if not proj_dir.is_dir() or not proj_file.is_file():
@@ -449,9 +631,9 @@ def validate_project_for_package(proj_dir: Path) -> None:
                             f"değil ({script_path}): {rules}"
                         )
                     continue
-                if is_v3 and eff_s == "5":
+                if eff_s == "5":
                     _validate_rule_var_assign(payload)
-                elif is_v3 and eff_s == "6":
+                elif eff_s == "6":
                     _validate_rule_var_scene(payload)
                 if payload.startswith("assets/"):
                     if not is_safe_rel_path(payload, "assets/"):
@@ -462,6 +644,13 @@ def validate_project_for_package(proj_dir: Path) -> None:
                         )
                 elif payload.startswith(("../", "/")) or "/../" in payload:
                     raise SystemExit(f"Hata: Güvensiz kural yolu ({payload}): {rules}")
+        ui_side = Path(str(sc) + ".ui")
+        if ui_side.exists():
+            for ui_asset in _validate_ui_file(ui_side):
+                if ui_asset not in disk_assets:
+                    raise SystemExit(
+                        f"Hata: Pakette eksik veya harf uyumsuz UI varlığı: {ui_asset} ({rel_sc})"
+                    )
 
 
 def build_package(args: argparse.Namespace) -> Path:

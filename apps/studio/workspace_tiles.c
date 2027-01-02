@@ -360,8 +360,15 @@ bool editor_save_current(Studio *s) {
   }
   s->opened = true;
   workspace_mark_clean(s);
-  if (s->has_project)
+  if (s->has_project) {
     studio_autosave_discard(s);
+    if (s->project_dir[0] && s->asset_registry.count > 0) {
+      char meta_path[1100];
+      if (SDL_snprintf(meta_path, sizeof meta_path, "%s/project.meta",
+                       s->project_dir) < (int)sizeof meta_path)
+        (void)studio_asset_reg_save(&s->asset_registry, meta_path);
+    }
+  }
   studio_status(s, s->has_project ? "Project scene saved." : "Scene saved.");
   return true;
 }
@@ -386,6 +393,14 @@ bool editor_load_current(Studio *s) {
     studio_status(s, "Failed to read tile file. Existing work kept.");
     return false;
   }
+  StudioRule next_rules[STUDIO_RULES_MAX] = {0};
+  int next_rule_count = 0;
+  if (studio_rules_load(next_rules, STUDIO_RULES_MAX, s->app.save_path,
+                        &next_rule_count) < 0) {
+    workspace_free_bank_ptr(bank);
+    studio_status(s, "Unsupported or corrupt rules file. Existing work kept.");
+    return false;
+  }
   if (mt_editor_app_command(&s->app, MT_ECMD_LOAD_SCENE) != MT_SUCCESS) {
     workspace_free_bank_ptr(bank);
     studio_status(s, "Operation failed. Check scene file and permissions.");
@@ -404,8 +419,9 @@ bool editor_load_current(Studio *s) {
   s->edit->tile_hist_count = 0;
   s->edit->tile_hist_cursor = 0;
   studio_tiles_sync(s);
-  (void)studio_rules_load(s->studio_rules, STUDIO_RULES_MAX, s->app.save_path,
-                          &s->studio_rule_count);
+  s->studio_rule_count = next_rule_count;
+  for (int i = 0; i < next_rule_count; ++i)
+    s->studio_rules[i] = next_rules[i];
   workspace_mark_clean(s);
   studio_sys_hist_reset(s);
   for (size_t i = 0; i < s->app.scene.count; ++i)

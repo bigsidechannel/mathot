@@ -12,6 +12,7 @@ and in the generated Script 2.0 source. Standard library only (Python 3.9+).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 import os
 from pathlib import Path
 import struct
@@ -792,10 +793,10 @@ def validate_rule_entry(rule: RuleEntry, version: int = 3) -> None:
     elif rule.effect in (ACT_PLAY_AUDIO, ACT_SWITCH_SCENE) and rule.payload:
         if not safe_rel_path(rule.payload, RULES_PAYLOAD_MAX):
             raise ValueError(f"unsafe rule path payload: {rule.payload}")
-    elif version >= 3 and rule.effect == ACT_SET_VAR:
+    elif rule.effect == ACT_SET_VAR:
         if _parse_var_assign(rule.payload) is None:
             raise ValueError(f"invalid SET_VAR payload: {rule.payload}")
-    elif version >= 3 and rule.effect == ACT_IF_VAR_SCENE:
+    elif rule.effect == ACT_IF_VAR_SCENE:
         if _parse_var_scene(rule.payload) is None:
             raise ValueError(f"invalid IF_VAR_SCENE payload: {rule.payload}")
 
@@ -1362,6 +1363,256 @@ def write_atomic(path: str | Path, data: bytes) -> None:
         except OSError:
             pass
         raise
+
+
+UI_KIND_COUNT = 5
+UI_ANCHOR_COUNT = 5
+UI_KIND_PROGRESS = 3
+UI_KIND_IMAGE = 4
+HUD_BIND_MAX = 64
+HUD_TEXT_MAX = 128
+HUD_STR_ARG_MAX = 64
+
+
+@dataclass
+class UiWidget:
+    widget_id: int
+    parent_id: int
+    kind: int
+    anchor: int
+    x: float
+    y: float
+    w: float
+    h: float
+    value: float
+    max_value: float
+    bg_hex: int
+    fg_hex: int
+    visible: bool
+    focusable: bool
+    name: str
+    action: str
+    text: str
+
+
+@dataclass
+class HudBinding:
+    widget_id: int
+    kind: str
+    var_id: int
+    var_name: str
+    owner_node_id: int
+    detail: str
+
+
+def _hud_text_safe(text: str, max_bytes: int) -> bool:
+    data = _as_bytes(text)
+    if data is None or len(data) >= max_bytes:
+        return False
+    return all(32 <= b < 127 and b != 0x7C for b in data)
+
+
+def parse_hud_binding_line(line: str) -> HudBinding:
+    """Mirror mt_hud_parse_binding (src/editor/hud_bind.c)."""
+    if not line.startswith("bind="):
+        raise ValueError("binding line must start with 'bind='")
+    parts = line[5:].split("|")
+    if len(parts) < 6:
+        raise ValueError("truncated HUD binding line")
+    wid = _parse_u32(parts[0])
+    if wid == 0:
+        raise ValueError("HUD binding widget_id must be > 0")
+    kind = parts[1]
+    if kind not in ("text", "bar", "visible"):
+        raise ValueError(f"invalid HUD binding kind: {kind}")
+    var_id = _parse_u64(parts[2])
+    var_name = parts[3]
+    if var_id == 0:
+        if not var_name_ok(var_name):
+            raise ValueError(f"invalid HUD binding variable name: {var_name}")
+    elif var_name and not var_name_ok(var_name):
+        raise ValueError(f"invalid HUD binding variable name: {var_name}")
+    owner_id = _parse_u64(parts[4])
+    if kind == "text":
+        if len(parts) != 6 or not _hud_text_safe(parts[5], HUD_TEXT_MAX):
+            raise ValueError("invalid HUD text binding")
+        return HudBinding(wid, kind, var_id, var_name, owner_id, parts[5])
+    if kind == "bar":
+        if len(parts) != 7:
+            raise ValueError("invalid HUD bar binding field count")
+        lo = _parse_float32(parts[5])
+        hi = _parse_float32(parts[6])
+        if not (math.isfinite(lo) and math.isfinite(hi) and hi - lo > 0.0):
+            raise ValueError("invalid HUD bar range")
+        return HudBinding(wid, kind, var_id, var_name, owner_id,
+                          f"{parts[5]}|{parts[6]}")
+    mode = parts[5]
+    if mode == "bool":
+        if len(parts) != 7 or parts[6] not in ("0", "1"):
+            raise ValueError("invalid HUD bool visibility binding")
+        return HudBinding(wid, kind, var_id, var_name, owner_id,
+                          f"bool|{parts[6]}")
+    if mode == "cmp":
+        if len(parts) != 9:
+            raise ValueError("invalid HUD compare visibility binding")
+        vtype, op, lit = parts[6], parts[7], parts[8]
+        if vtype not in ("bool", "int64", "float", "string"):
+            raise ValueError("invalid HUD compare variable type")
+        if op not in ("==", "!=", "<", "<=", ">", ">="):
+            raise ValueError("invalid HUD compare operator")
+        if vtype == "bool":
+            if op not in ("==", "!=") or lit not in ("true", "false"):
+                raise ValueError("invalid HUD bool compare literal")
+        elif vtype == "int64":
+            _parse_i64(lit)
+        elif vtype == "float":
+            _parse_float32(lit)
+        else:
+            if op not in ("==", "!=") or not _hud_text_safe(lit, HUD_STR_ARG_MAX):
+                raise ValueError("invalid HUD string compare literal")
+        return HudBinding(wid, kind, var_id, var_name, owner_id,
+                          f"cmp|{vtype}|{op}|{lit}")
+    raise ValueError(f"invalid HUD visibility mode: {mode}")
+
+
+def parse_ui_bytes(raw: bytes) -> tuple[int, list[UiWidget], list[HudBinding]]:
+    """Mirror studio_game_ui_load + in-memory v1->v2 binding upgrade."""
+    if not raw or len(raw) > 1024 * 1024:
+        raise ValueError("empty or oversized UI document")
+    if b"\x00" in raw:
+        raise ValueError("UI document contains a NUL byte")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("UI document is not valid UTF-8") from exc
+    raw_lines = text.split("\n")
+    if raw_lines and raw_lines[-1] == "":
+        raw_lines = raw_lines[:-1]
+    if not raw_lines:
+        raise ValueError("empty UI document")
+    if len(raw_lines[0].encode("utf-8")) >= 511:
+        raise ValueError("UI header line exceeds 510 bytes")
+    hdr = raw_lines[0].strip(" \t\r")
+    if hdr == "mathot-ui-v1":
+        file_ver = 1
+    elif hdr == "mathot-ui-v2":
+        file_ver = 2
+    else:
+        raise ValueError(f"unsupported UI header: {hdr}")
+
+    widgets: list[UiWidget] = []
+    widget_ids: set[int] = set()
+    bindings: dict[tuple[int, str], HudBinding] = {}
+    has_count = False
+    declared_count = 0
+
+    for line in raw_lines[1:]:
+        if len(line.encode("utf-8")) >= 511:
+            raise ValueError("UI line exceeds 510 bytes")
+        clean = line.rstrip("\r")
+        if not clean or clean.startswith("#"):
+            continue
+        if clean.startswith("count="):
+            if has_count:
+                raise ValueError("duplicate count= line in UI document")
+            cnt = _parse_i64(clean[6:].strip(" \t"))
+            if cnt < 0 or cnt > 4096:
+                raise ValueError("UI count out of range")
+            has_count = True
+            declared_count = cnt
+            continue
+        if clean.startswith("locale="):
+            loc = clean[7:]
+            if not loc or "|" in loc or len(loc.encode("utf-8")) >= 16:
+                raise ValueError("invalid UI locale")
+            continue
+        if clean.startswith("text_scale="):
+            ts = _parse_float32(clean[11:].strip(" \t"))
+            if ts < 0.75 or ts > 2.0:
+                raise ValueError("UI text_scale out of range")
+            continue
+        if clean.startswith("loc="):
+            parts = clean[4:].split("|")
+            if len(parts) != 3 or not parts[0] or not parts[1]:
+                raise ValueError("invalid UI loc= entry")
+            continue
+        if clean.startswith("widget="):
+            parts = clean[7:].split("|")
+            if len(parts) != 17:
+                raise ValueError("UI widget line requires 17 fields")
+            wid = _parse_u32(parts[0].strip(" \t"))
+            if wid == 0 or wid in widget_ids:
+                raise ValueError(f"invalid or duplicate UI widget id: {wid}")
+            parent_id = _parse_u32(parts[1].strip(" \t"))
+            kind = _parse_i64(parts[2].strip(" \t"))
+            anchor = _parse_i64(parts[3].strip(" \t"))
+            wx = _parse_float32(parts[4].strip(" \t"))
+            wy = _parse_float32(parts[5].strip(" \t"))
+            ww = _parse_float32(parts[6].strip(" \t"))
+            wh = _parse_float32(parts[7].strip(" \t"))
+            val = _parse_float32(parts[8].strip(" \t"))
+            max_v = _parse_float32(parts[9].strip(" \t"))
+            bg_s, fg_s = parts[10].strip(" \t"), parts[11].strip(" \t")
+            if not bg_s or not fg_s:
+                raise ValueError("invalid UI color hex")
+            bg = int(bg_s, 16)
+            fg = int(fg_s, 16)
+            vis = _parse_i64(parts[12].strip(" \t"))
+            foc = _parse_i64(parts[13].strip(" \t"))
+            if (kind < 0 or kind >= UI_KIND_COUNT or
+                    anchor < 0 or anchor >= UI_ANCHOR_COUNT or
+                    ww <= 0.0 or wh <= 0.0 or max_v <= 0.0 or
+                    bg < 0 or bg > 0xFFFFFF or fg < 0 or fg > 0xFFFFFF or
+                    vis not in (0, 1) or foc not in (0, 1)):
+                raise ValueError("UI widget field out of range")
+            widget_ids.add(wid)
+            widgets.append(UiWidget(
+                wid, parent_id, int(kind), int(anchor), wx, wy, ww, wh,
+                val, max_v, bg, fg, vis != 0, foc != 0,
+                parts[14], parts[15], parts[16],
+            ))
+            continue
+        if file_ver >= 2 and clean.startswith("bind="):
+            bind = parse_hud_binding_line(clean)
+            key = (bind.widget_id, bind.kind)
+            if key not in bindings and len(bindings) >= HUD_BIND_MAX:
+                raise ValueError("HUD binding capacity exceeded")
+            bindings[key] = bind
+            continue
+        raise ValueError(f"unexpected line in UI document: {clean}")
+
+    if has_count and len(widgets) != declared_count:
+        raise ValueError("UI widget count does not match count=")
+    if file_ver >= 2:
+        for bind in bindings.values():
+            if bind.widget_id not in widget_ids:
+                raise ValueError(
+                    f"HUD binding references missing widget {bind.widget_id}")
+
+    # Mirror in-memory UI v1 bind:<var> upgrade without writing disk.
+    for w in widgets:
+        if not w.action.startswith("bind:"):
+            continue
+        vname = w.action[5:]
+        if not var_name_ok(vname):
+            raise ValueError(f"invalid legacy HUD bind variable: {w.action}")
+        need_keys: list[tuple[int, str]] = []
+        if (w.widget_id, "text") not in bindings:
+            need_keys.append((w.widget_id, "text"))
+        if w.kind == UI_KIND_PROGRESS and (w.widget_id, "bar") not in bindings:
+            need_keys.append((w.widget_id, "bar"))
+        if len(bindings) + len(need_keys) > HUD_BIND_MAX:
+            raise ValueError("HUD binding capacity exceeded during v1 upgrade")
+        if w.kind == UI_KIND_PROGRESS and (w.widget_id, "bar") not in bindings:
+            bindings[(w.widget_id, "bar")] = HudBinding(
+                w.widget_id, "bar", 0, vname, 0, f"0|{w.max_value}")
+        if (w.widget_id, "text") not in bindings:
+            fmt = ("@menu.score {value}" if vname == "score"
+                   else (f"{w.text} {{value}}" if w.text else "{value}"))
+            bindings[(w.widget_id, "text")] = HudBinding(
+                w.widget_id, "text", 0, vname, 0, fmt)
+
+    return file_ver, widgets, list(bindings.values())
 
 
 USAGE = """Mathot rules bridge (mathot-rules-v1/v2/v3 <-> Mathot Script 2.0)

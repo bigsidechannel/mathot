@@ -447,6 +447,37 @@ static int test_negative_paths_and_capacity(void) {
   CHECK(mt_hud_bank_remove_widget(&full, 1U) == 1U);
   CHECK(full.count == (size_t)MT_HUD_BIND_MAX - 1U);
 
+  /* Atomic rollback on legacy bar upgrade when only 1 slot remains (bar needs
+   * 2 slots: bar + text). Bank items and count must stay completely unchanged.
+   */
+  const uint64_t hash_63 = mt_hud_bank_hash(&full, 14695981039346656037ULL);
+  CHECK(mt_hud_bank_upgrade_legacy(
+            &full,
+            (MtHudLegacySpec){
+                .widget_id = 900U,
+                .widget_kind = MT_HUD_LEGACY_BAR,
+                .action = "bind:score",
+                .bar_range = {.min_value = 0.0f, .max_value = 100.0f}},
+            &store) == MT_ERROR_OUT_OF_MEMORY);
+  CHECK(full.count == (size_t)MT_HUD_BIND_MAX - 1U);
+  CHECK(mt_hud_bank_find(&full, 900U, MT_HUD_BIND_BAR) == nullptr);
+  CHECK(mt_hud_bank_find(&full, 900U, MT_HUD_BIND_TEXT) == nullptr);
+  CHECK(mt_hud_bank_hash(&full, 14695981039346656037ULL) == hash_63);
+  /* Invalid legacy bind var name & invalid legacy kind leave bank untouched. */
+  CHECK(mt_hud_bank_upgrade_legacy(
+            &full,
+            (MtHudLegacySpec){.widget_id = 901U,
+                              .widget_kind = MT_HUD_LEGACY_LABEL,
+                              .action = "bind:123bad"},
+            &store) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_hud_bank_upgrade_legacy(
+            &full,
+            (MtHudLegacySpec){.widget_id = 902U,
+                              .widget_kind = (MtHudLegacyWidgetKind)99,
+                              .action = "bind:score"},
+            &store) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_hud_bank_hash(&full, 14695981039346656037ULL) == hash_63);
+
   /* 5. Malformed bind= lines rejected without mutating output struct. */
   static const char *const kBadLines[] = {
       "widget=1|text|1|a|0|x",

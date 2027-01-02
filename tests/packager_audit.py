@@ -612,6 +612,122 @@ def check_rules_v3(root: Path) -> None:
             raise AssertionError(f"Bozuk v3 kuralı paketlemede dosya değiştirdi: {label}")
 
 
+def check_legacy_ui_and_rules_d157(root: Path) -> None:
+    proj = root / "legacy_d157_proj"
+    (proj / "assets").mkdir(parents=True)
+    (proj / "scenes").mkdir(parents=True)
+    (proj / "assets" / "hero.png").write_bytes(b"hero-png")
+    (proj / "assets" / "icon.png").write_bytes(b"icon-png")
+    write_checksummed(
+        proj / "project.mtproj",
+        "mathot-project-v1",
+        "name=LegacyD157\nengine=1.43.0\nmain_scene=scenes/main.mtscene\n",
+    )
+    write_checksummed(
+        proj / "scenes" / "main.mtscene",
+        "mathot-scene-v1",
+        node_line(1, "Hero", "assets/hero.png"),
+    )
+    # Valid legacy v1 rules (SET_VAR + IF_VAR_SCENE) and v1 .ui (bind:score + image).
+    write_checksummed(
+        proj / "scenes" / "main.mtscene.rules",
+        "mathot-rules-v1",
+        "rule|1|5|1|2|0.0000|0|keys+=1\n"
+        "rule|1|6|1|2|0.0000|0|keys>=1:restart\n",
+    )
+    (proj / "scenes" / "main.mtscene.ui").write_text(
+        "mathot-ui-v1\ncount=2\nlocale=en\ntext_scale=1.00\n"
+        "widget=1|0|1|0|10.00|10.00|120.00|24.00|0.00|100.00|"
+        "141A26|E6EDF7|1|0|ScoreLbl|bind:score|Score 0\n"
+        "widget=2|0|4|0|10.00|40.00|24.00|24.00|0.00|100.00|"
+        "141A26|E6EDF7|1|0|Icon||assets/icon.png\n",
+        encoding="utf-8",
+    )
+
+    before_valid = snapshot(proj)
+    res_aud = subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check", "--json"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    rep = json.loads(res_aud.stdout)
+    if rep["missing"] or "assets/icon.png" not in rep["used"]:
+        raise AssertionError(f"Eski v1 UI varlığı denetimde görülmedi: {rep}")
+    if snapshot(proj) != before_valid:
+        raise AssertionError("Geçerli eski proje denetiminde dosya değişti")
+
+    tools_dir = root / "d157_tools"
+    tools_dir.mkdir()
+    lin_player = tools_dir / "mathot-player"
+    lin_player.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+    lin_player.chmod(0o755)
+    editor_data = tools_dir / "editor-data"
+    editor_data.mkdir()
+    (editor_data / "font.ttf").write_bytes(b"font-stub")
+    dist = root / "d157_dist"
+    res_pkg = subprocess.run(
+        [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(proj),
+         "--player", str(lin_player), "--editor-data", str(editor_data),
+         "--out", str(dist), "--name", "legacy-d157"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    if "PAKET_OK" not in res_pkg.stdout or snapshot(proj) != before_valid:
+        raise AssertionError("Eski v1 proje paketlemesinde hata veya dosya değişimi")
+
+    bad_mutators = [
+        ("v1_bad_set_var", lambda d: write_checksummed(
+            d / "scenes" / "main.mtscene.rules", "mathot-rules-v1",
+            "rule|1|5|1|2|0.0000|0|bad_expr\n",
+        )),
+        ("v1_bad_if_scene", lambda d: write_checksummed(
+            d / "scenes" / "main.mtscene.rules", "mathot-rules-v1",
+            "rule|1|6|1|2|0.0000|0|keys>=1:../evil.mtscene\n",
+        )),
+        ("ui_v1_with_bind", lambda d: (d / "scenes" / "main.mtscene.ui").write_text(
+            "mathot-ui-v1\ncount=1\n"
+            "widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A||B\n"
+            "bind=1|text|1|score|0|Score {value}\n",
+            encoding="utf-8",
+        )),
+        ("ui_v1_bad_legacy_bind", lambda d: (d / "scenes" / "main.mtscene.ui").write_text(
+            "mathot-ui-v1\ncount=1\n"
+            "widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A|bind:123bad|B\n",
+            encoding="utf-8",
+        )),
+        ("ui_v2_orphan_bind", lambda d: (d / "scenes" / "main.mtscene.ui").write_text(
+            "mathot-ui-v2\ncount=1\n"
+            "widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A||B\n"
+            "bind=99|text|1|score|0|Score {value}\n",
+            encoding="utf-8",
+        )),
+        ("ui_dup_id", lambda d: (d / "scenes" / "main.mtscene.ui").write_text(
+            "mathot-ui-v1\ncount=2\n"
+            "widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|A||B\n"
+            "widget=1|0|1|0|0|0|10|10|0|100|000000|FFFFFF|1|0|C||D\n",
+            encoding="utf-8",
+        )),
+        ("ui_v9_hdr", lambda d: (d / "scenes" / "main.mtscene.ui").write_text(
+            "mathot-ui-v9\ncount=0\n", encoding="utf-8",
+        )),
+    ]
+    for label, mutate in bad_mutators:
+        copy = root / f"d157_bad_{label}"
+        shutil.copytree(proj, copy)
+        mutate(copy)
+        before = snapshot(copy)
+        run_expect_fail([sys.executable, str(AUDITOR), str(copy), "--repair"],
+                        f"audit d157 {label}")
+        if snapshot(copy) != before:
+            raise AssertionError(f"Bozuk D15.7 girdisi denetimde dosya değiştirdi: {label}")
+        run_expect_fail(
+            [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(copy),
+             "--player", str(lin_player), "--editor-data", str(editor_data),
+             "--out", str(dist), "--name", "legacy-d157"],
+            f"package d157 {label}",
+        )
+        if snapshot(copy) != before:
+            raise AssertionError(f"Bozuk D15.7 girdisi paketlemede dosya değiştirdi: {label}")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="mathot_pkg_audit_") as tmp:
         root = Path(tmp)
@@ -619,7 +735,8 @@ def main() -> None:
         check_packager(root, valid_proj)
         check_rules_v2(root)
         check_rules_v3(root)
-    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1 rules_v2=1 rules_v3=1")
+        check_legacy_ui_and_rules_d157(root)
+    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1 rules_v2=1 rules_v3=1 legacy_d157=1")
 
 
 if __name__ == "__main__":
