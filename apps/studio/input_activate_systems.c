@@ -1748,15 +1748,12 @@ bool editor_activate_systems(Studio *s, Hit h) {
                                     0.0f, s->inspector_max_scroll);
     break;
   case INSPECTOR_ANIM_EDIT:
-    s->filter = 4;
-    s->offset = 0;
-    s->anim_scroll = 0;
-    if (s->hide_bottom || s->show_log) {
-      s->hide_bottom = false;
-      s->show_log = false;
-      studio_apply_layout(s);
-    }
-    studio_status(s, "Opened Animations in Content Drawer.");
+    if (studio_drawer_tab_select(s, STUDIO_BOTTOM_TAB_ANIMATION))
+      studio_status(s, "Opened Animation tab.");
+    break;
+  case INSPECTOR_OPEN_RULES:
+    if (studio_drawer_tab_select(s, STUDIO_BOTTOM_TAB_RULES))
+      studio_status(s, "Opened Rules tab.");
     break;
   case BOTTOM_TAB: {
     if (!studio_drawer_tab_activate(s, i))

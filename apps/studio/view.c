@@ -730,7 +730,9 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case INSPECTOR_SCROLL:
     return "Scroll Inspector";
   case INSPECTOR_ANIM_EDIT:
-    return "Open Animations in Content Drawer";
+    return "Open Animation tab  ·  Alt+3";
+  case INSPECTOR_OPEN_RULES:
+    return "Open Rules tab  ·  Alt+2";
   case BOTTOM_TAB:
     if (!s->hide_bottom &&
         (StudioBottomTab)h.index == studio_bottom_active_tab(s))
