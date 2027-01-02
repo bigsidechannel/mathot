@@ -1,12 +1,12 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 26/180 (%14,4) · 154 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 27/180 (%15,0) · 153 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
 Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış paket yeterlidir. Tam kabul ayrıca değerlendirilir.
 
-## 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma (0/10)
+## 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma (1/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-01.07 | Canlı SPIR-V Özel Kullanıcı Materyalleri (MtMaterial2D) | — | Planlandı |
 | GH-01.08 | Dinamik GPU Mega-Atlas ve Sıkıştırılmış Doku Akışı | — | Planlandı |
 | GH-01.09 | Alt-Piksel Titremesiz (Jitter-Free) Çoklu Çözünürlük ve VRR Sunumu | D16.6 | Planlandı |
-| GH-01.10 | Doku bazında ölçekleme ve mip zinciri | D16.1, D16.2, D16.3, D16.4, D16.5, D16.6, D16.7 | Planlandı |
+| GH-01.10 | Doku bazında ölçekleme ve mip zinciri | D16.1, D16.2, D16.3, D16.4, D16.5, D16.6, D16.7 | Teslim var |
 
 ## 02 · İleri 2D İskelet, Deformasyon ve Prosedürel Animasyon (0/9)
 
