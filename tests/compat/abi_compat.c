@@ -69,7 +69,7 @@ static int test_legacy_input_and_ui(void) {
     return 4;
   }
   if (mt_input_rebind(
-          input, (MtKeyRebind){.old_key = 4U, .new_key = 7U, .action = 1U}) !=
+          input, (MtKeyRebind){.old_key = 4U, .new_key = 7U, .action = 0U}) !=
           MT_SUCCESS ||
       mt_input_unbind(input, 7U) != MT_SUCCESS ||
       mt_input_get_bindings(input, nullptr, 0) != 0U) {
