@@ -166,11 +166,7 @@ static void format_set_var_payload(const MtVarEntry *ve, char *out,
     SDL_strlcpy(out, "score+=10", cap);
     return;
   }
-  if (ve->type == MT_VAR_BOOL)
-    SDL_snprintf(out, cap, "%s=1", ve->name);
-  else if (ve->type == MT_VAR_FLOAT)
-    SDL_snprintf(out, cap, "%s+=1", ve->name);
-  else if (ve->type == MT_VAR_STRING)
+  if (ve->type == MT_VAR_BOOL || ve->type == MT_VAR_STRING)
     SDL_snprintf(out, cap, "%s=1", ve->name);
   else
     SDL_snprintf(out, cap, "%s+=1", ve->name);
