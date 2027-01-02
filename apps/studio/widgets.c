@@ -267,8 +267,24 @@ bool studio_ui_hot(Studio *s, MtRect r, Action a, int i) {
   if (snapped.width <= 0.0f || snapped.height <= 0.0f)
     return false;
   if (s->hit_count < HIT_MAX)
-    s->edit->hits[s->hit_count++] =
-        (Hit){.area = snapped, .draw_area = snapped, .action = a, .index = i};
+    s->edit->hits[s->hit_count++] = (Hit){.area = snapped,
+                                          .draw_area = snapped,
+                                          .action = a,
+                                          .index = i,
+                                          .disabled = false};
+  return studio_inside(snapped, s->mouse);
+}
+
+bool studio_ui_hot_disabled(Studio *s, MtRect r, Action a, int i) {
+  const MtRect snapped = studio_metric_snap_rect(r);
+  if (snapped.width <= 0.0f || snapped.height <= 0.0f)
+    return false;
+  if (s->hit_count < HIT_MAX)
+    s->edit->hits[s->hit_count++] = (Hit){.area = snapped,
+                                          .draw_area = snapped,
+                                          .action = a,
+                                          .index = i,
+                                          .disabled = true};
   return studio_inside(snapped, s->mouse);
 }
 
@@ -308,8 +324,9 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
   r = studio_metric_snap_rect(r);
   if (r.width <= 0.0f || r.height <= 0.0f)
     return;
-  const float isz =
+  const float raw_isz =
       r.height >= (m->control_compact_h + 2.0f) ? m->icon_md : m->icon_sm;
+  const float isz = fminf(fmaxf(8.0f, r.height - 4.0f), raw_isz);
   const float mid = r.y + r.height * 0.5f;
   uint32_t bg = th->surface;
   uint32_t edge = th->border;
@@ -321,10 +338,15 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
   int hit_idx = -1;
 
   if (disabled) {
+    const int before = s->hit_count;
+    (void)studio_ui_hot_disabled(s, r, a, i);
+    if (s->hit_count > before)
+      hit_idx = before;
     bg = th->disabled;
     edge = th->border_disabled;
     fg = th->text_muted;
     draw_bg = (variant != BTN_GHOST && variant != BTN_TAB);
+    draw_edge = draw_bg;
   } else {
     const int before = s->hit_count;
     const bool hover = studio_ui_hot(s, r, a, i);

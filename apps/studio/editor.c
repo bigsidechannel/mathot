@@ -356,10 +356,14 @@ int main(int argc, char **argv) {
       argc == 2 && strcmp(argv[1], "--test-shell-compact") == 0;
   const bool shell_test =
       shell_compact || (argc == 2 && strcmp(argv[1], "--test-shell") == 0);
-  const bool theme_compact =
-      argc == 2 && strcmp(argv[1], "--test-theme-compact") == 0;
+  const bool theme_shots =
+      argc == 4 && strcmp(argv[2], "--shots-dir") == 0 && argv[3][0];
+  const bool theme_compact = (argc == 2 || theme_shots) &&
+                             strcmp(argv[1], "--test-theme-compact") == 0;
   const bool theme_test =
-      theme_compact || (argc == 2 && strcmp(argv[1], "--test-theme") == 0);
+      theme_compact ||
+      ((argc == 2 || theme_shots) && strcmp(argv[1], "--test-theme") == 0);
+  const char *theme_shots_dir = (theme_test && theme_shots) ? argv[3] : NULL;
   const bool drawer_compact =
       (argc == 5 || argc == 8) && strcmp(argv[1], "--test-drawer-compact") == 0;
   const bool drawer_test =
@@ -1154,7 +1158,7 @@ int main(int argc, char **argv) {
         break;
     }
     if (theme_test && ok) {
-      ok = studio_check_theme(&s, frames, theme_compact);
+      ok = studio_check_theme(&s, frames, theme_compact, theme_shots_dir);
       if (!ok)
         SDL_SetError("Tema adımı %d başarısız (%s)", frames,
                      theme_compact ? "kompakt" : "normal");
@@ -1286,7 +1290,7 @@ int main(int argc, char **argv) {
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (overlap_pick_test && frames < 10) || (grid_step_test && frames < 9) ||
-      (shell_test && frames < 24) || (theme_test && frames < 23) ||
+      (shell_test && frames < 25) || (theme_test && frames < 23) ||
       (drawer_test && frames < 15) || (panels160_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
       (gizmo_test && frames < (gizmo_reopen ? 1 : 39)) ||

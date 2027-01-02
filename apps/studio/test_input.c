@@ -31,7 +31,22 @@ bool studio_test_hit(const Studio *s, Action action, int index, MtVec2 *out) {
   const float density = SDL_GetWindowPixelDensity(s->window);
   for (int i = 0; i < s->hit_count; i++) {
     Hit h = s->edit->hits[i];
-    if (h.action == action && h.index == index) {
+    if (!h.disabled && h.action == action && h.index == index) {
+      if (out)
+        *out = (MtVec2){(h.area.x + h.area.width / 2) / density,
+                        (h.area.y + h.area.height / 2) / density};
+      return true;
+    }
+  }
+  return false;
+}
+
+bool studio_test_hit_disabled(const Studio *s, Action action, int index,
+                              MtVec2 *out) {
+  const float density = SDL_GetWindowPixelDensity(s->window);
+  for (int i = 0; i < s->hit_count; i++) {
+    Hit h = s->edit->hits[i];
+    if (h.disabled && h.action == action && h.index == index) {
       if (out)
         *out = (MtVec2){(h.area.x + h.area.width / 2) / density,
                         (h.area.y + h.area.height / 2) / density};

@@ -971,6 +971,7 @@ typedef struct {
   MtRect draw_area; /**< Canonical drawn rectangle matching area. */
   Action action;
   int index;
+  bool disabled; /**< Non-interactive control kept for hover tooltips. */
 } Hit;
 enum { STUDIO_SYS_HIST_MAX = 32 };
 
@@ -1128,6 +1129,10 @@ struct StudioEditData {
   bool hud_panel_drawn;
   int hud_broken_diag_count;
   char hud_live_preview_text[128];
+  /** Last resolved Transform card draw-order badge text (D17.11). */
+  char inspector_zorder_badge[48];
+  /** Last resolved hover tooltip shown in the status bar (D17.11). */
+  char last_hover_tooltip[160];
 };
 #endif
 

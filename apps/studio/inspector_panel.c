@@ -35,6 +35,89 @@ static int inspector_visible_rule_rows(const StudioInspectorScopeSummary *sc) {
   return SDL_min(sc->rules.count, (int)STUDIO_INSPECTOR_RULE_ROWS_MAX);
 }
 
+static int inspector_prefab_rows(const Studio *s, float iw) {
+  const float w_save = studio_ui_text_width(s, 1, "Save Prefab") + 10.0f;
+  const float w_place = studio_ui_text_width(s, 1, "Place Prefab") + 10.0f;
+  const float w_sync = studio_ui_text_width(s, 1, "Sync Prefabs") + 10.0f;
+  if (w_save + w_place + w_sync + 8.0f <= iw)
+    return 1;
+  if (w_save + w_place + 4.0f <= iw && w_sync <= iw)
+    return 2;
+  return 3;
+}
+
+static void inspector_draw_prefab_actions(Studio *s, float ix, float ry,
+                                          float iw, float content_top,
+                                          float content_bottom, bool can_save,
+                                          bool can_place, bool can_sync) {
+  const int rows = inspector_prefab_rows(s, iw);
+  if (rows == 1) {
+    if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
+      const float w_save = studio_ui_text_width(s, 1, "Save Prefab") + 10.0f;
+      const float w_place = studio_ui_text_width(s, 1, "Place Prefab") + 10.0f;
+      const float w_sync = studio_ui_text_width(s, 1, "Sync Prefabs") + 10.0f;
+      const float avail = iw - 8.0f;
+      const float sum = fmaxf(1.0f, w_save + w_place + w_sync);
+      const float p1 = floorf(avail * (w_save / sum));
+      const float p2 = floorf(avail * (w_place / sum));
+      const float p3 = avail - p1 - p2;
+      studio_ui_ui_button(s, studio_ui_area(ix, ry, p1, 24.0f), PREFAB_SAVE, 0,
+                          -1, "Save Prefab", false, !can_save, BTN_DEFAULT);
+      studio_ui_ui_button(s, studio_ui_area(ix + p1 + 4.0f, ry, p2, 24.0f),
+                          PREFAB_PLACE, 0, -1, "Place Prefab", false,
+                          !can_place, BTN_DEFAULT);
+      studio_ui_ui_button(s, studio_ui_area(ix + p1 + p2 + 8.0f, ry, p3, 24.0f),
+                          PREFAB_SYNC, 0, -1, "Sync Prefabs", false, !can_sync,
+                          BTN_DEFAULT);
+    }
+    return;
+  }
+  if (rows == 2) {
+    if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
+      const float w_save = studio_ui_text_width(s, 1, "Save Prefab") + 10.0f;
+      const float w_place = studio_ui_text_width(s, 1, "Place Prefab") + 10.0f;
+      const float avail = iw - 4.0f;
+      const float p1 = floorf(avail * (w_save / fmaxf(1.0f, w_save + w_place)));
+      const float p2 = avail - p1;
+      studio_ui_ui_button(s, studio_ui_area(ix, ry, p1, 24.0f), PREFAB_SAVE, 0,
+                          -1, "Save Prefab", false, !can_save, BTN_DEFAULT);
+      studio_ui_ui_button(s, studio_ui_area(ix + p1 + 4.0f, ry, p2, 24.0f),
+                          PREFAB_PLACE, 0, -1, "Place Prefab", false,
+                          !can_place, BTN_DEFAULT);
+    }
+    if (insp_fits(ry + 29.0f, 24.0f, content_top, content_bottom))
+      studio_ui_ui_button(s, studio_ui_area(ix, ry + 29.0f, iw, 24.0f),
+                          PREFAB_SYNC, 0, -1, "Sync Prefabs", false, !can_sync,
+                          BTN_DEFAULT);
+    return;
+  }
+  if (insp_fits(ry, 24.0f, content_top, content_bottom))
+    studio_ui_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), PREFAB_SAVE, 0,
+                        -1, "Save Prefab", false, !can_save, BTN_DEFAULT);
+  if (insp_fits(ry + 29.0f, 24.0f, content_top, content_bottom))
+    studio_ui_ui_button(s, studio_ui_area(ix, ry + 29.0f, iw, 24.0f),
+                        PREFAB_PLACE, 0, -1, "Place Prefab", false, !can_place,
+                        BTN_DEFAULT);
+  if (insp_fits(ry + 58.0f, 24.0f, content_top, content_bottom))
+    studio_ui_ui_button(s, studio_ui_area(ix, ry + 58.0f, iw, 24.0f),
+                        PREFAB_SYNC, 0, -1, "Sync Prefabs", false, !can_sync,
+                        BTN_DEFAULT);
+}
+
+static void inspector_format_draw_order_badge(const Studio *s, size_t pos,
+                                              size_t total, float badge_avail,
+                                              char *out, size_t cap) {
+  if (!out || cap == 0U)
+    return;
+  SDL_snprintf(out, cap, "Draw Order %zu of %zu", pos, total);
+  if (studio_ui_text_width(s, 0, out) <= badge_avail)
+    return;
+  SDL_snprintf(out, cap, "Draw Order %zu/%zu", pos, total);
+  if (studio_ui_text_width(s, 0, out) <= badge_avail)
+    return;
+  SDL_snprintf(out, cap, "Order %zu/%zu", pos, total);
+}
+
 static float inspector_card_height(const Studio *s, int card,
                                    bool is_prefab_inst,
                                    const StudioInspectorScopeSummary *scope) {
@@ -70,9 +153,14 @@ static float inspector_card_height(const Studio *s, int card,
       h += shown_rows > 0 ? ((float)shown_rows * 20.0f) : 20.0f;
       if (has_overflow)
         h += 18.0f;
-      h += 6.0f + 24.0f; /* Add Score Rule */
+      h += 6.0f + 24.0f; /* Add Rule */
       if (s->has_project) {
-        h += 5.0f + 24.0f;
+        const float panel_w = s->layout.inspector.width > 0.0f
+                                  ? s->layout.inspector.width
+                                  : 204.0f;
+        const float est_iw = fmaxf(120.0f, panel_w - 42.0f);
+        const int pf_rows = inspector_prefab_rows(s, est_iw);
+        h += (float)pf_rows * 29.0f;
         if (is_prefab_inst)
           h += 5.0f + 24.0f;
       }
@@ -137,6 +225,7 @@ typedef struct {
 
 static void inspector_card_header(Studio *s, InspectorCardHeaderSpec spec) {
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *sm = studio_metrics_current(s);
   const MtRect cr = spec.cr;
   const MtRect hdr = studio_ui_area(cr.x, cr.y, cr.width, 24.0f);
   const bool hov = studio_ui_hot(s, hdr, INSPECTOR_CARD, spec.card);
@@ -144,11 +233,15 @@ static void inspector_card_header(Studio *s, InspectorCardHeaderSpec spec) {
     studio_ui_rounded_box_alpha(s, hdr, th->radius_control, th->hover, 1.0f);
   studio_ui_chevron_icon(s, hdr.x + 5.0f, hdr.y + 8.0f, spec.expanded,
                          hov ? th->text_primary : th->text_secondary);
-  studio_ui_icon_sm(s, spec.glyph, hdr.x + 16.0f, hdr.y + 5.0f,
-                    hov ? th->text_primary : th->text_secondary);
-  const float title_x = hdr.x + 34.0f;
+  const float icon_s = fminf(sm->icon_sm, 16.0f);
+  studio_ui_image(s, s->icons[spec.glyph],
+                  studio_ui_area(roundf(hdr.x + 16.0f),
+                                 roundf(hdr.y + (hdr.height - icon_s) * 0.5f),
+                                 icon_s, icon_s),
+                  hov ? th->text_primary : th->text_secondary);
+  const float title_x = hdr.x + 16.0f + icon_s + 4.0f;
   const float right_pad = 6.0f;
-  const float avail = fmaxf(0.0f, hdr.width - 34.0f - right_pad);
+  const float avail = fmaxf(0.0f, hdr.width - (title_x - hdr.x) - right_pad);
   const bool has_badge = spec.badge && spec.badge[0];
   const float title_need = studio_ui_text_width(s, 1, spec.title);
   const float title_limit = has_badge ? fminf(title_need, avail) : avail;
@@ -282,19 +375,20 @@ static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
   const float pad_x = 10.0f;
   const float x = r.x + pad_x;
 
-  const bool show_prefab_place =
-      !s->app.playing && s->has_project && s->edit->last_prefab_path[0] != '\0';
-  const bool show_prefab_sync =
-      !s->app.playing && s->has_project && s->prefab_ref_count > 0;
+  const bool show_prefab_actions = !s->app.playing && s->has_project;
+  const bool can_place_prefab =
+      show_prefab_actions && s->edit->last_prefab_path[0] != '\0';
+  const bool can_sync_prefab = show_prefab_actions && s->prefab_ref_count > 0;
+  const float est_iw = fmaxf(120.0f, r.width - pad_x * 2.0f - 22.0f);
+  const int pf_rows =
+      show_prefab_actions ? inspector_prefab_rows(s, est_iw) : 0;
   const float hot_h = inspector_card_height(s, 5, false, sc);
 
   const float overview_h = 24.0f + 6.0f + 5.0f * 20.0f + 6.0f;
   float rules_h =
       24.0f + 6.0f + 2.0f * 20.0f + 4.0f + 24.0f + 5.0f + 24.0f + 6.0f;
-  if (show_prefab_place)
-    rules_h += 5.0f + 24.0f;
-  if (show_prefab_sync)
-    rules_h += 5.0f + 24.0f;
+  if (pf_rows > 0)
+    rules_h += (float)pf_rows * 29.0f;
 
   float total_h = 6.0f + 24.0f + 6.0f + overview_h + 6.0f + rules_h + 6.0f;
   if (hot_h > 0.0f)
@@ -465,17 +559,10 @@ static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
               s->fx_subtab == 3,
           false, BTN_DEFAULT);
     }
-    if (show_prefab_place) {
+    if (show_prefab_actions) {
       ry += 29.0f;
-      if (insp_fits(ry, 24.0f, content_top, content_bottom))
-        studio_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), PREFAB_PLACE, 0,
-                         -1, "+ Prefab", false);
-    }
-    if (show_prefab_sync) {
-      ry += 29.0f;
-      if (insp_fits(ry, 24.0f, content_top, content_bottom))
-        studio_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), PREFAB_SYNC, 0,
-                         -1, "Sync", false);
+      inspector_draw_prefab_actions(s, ix, ry, iw, content_top, content_bottom,
+                                    false, can_place_prefab, can_sync_prefab);
     }
     cur_y += rules_h + 6.0f;
   }
@@ -541,6 +628,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   s->edit->inspector_rendered_rule_rows = 0;
   s->edit->inspector_project_scope_drawn = false;
   s->edit->inspector_object_cards_drawn = false;
+  s->edit->inspector_zorder_badge[0] = '\0';
 
   const float pad_x = 10.0f;
   const float x = r.x + pad_x;
@@ -657,10 +745,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   }
   cur_y += 29.0f;
 
-  /* Z-Order (çizim sırası) satırı */
+  /* Draw Order (Z-Order) controls row */
   if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+    const char *order_lbl =
+        w >= 256.0f && studio_ui_text_width(s, 0, "Draw Order") <= 72.0f
+            ? "Draw Order"
+            : "Order";
     const bool compact_z = w < 210.0f;
-    const float z_lbl_w = compact_z ? 39.0f : lbl_w;
+    const float z_lbl_w =
+        order_lbl[0] == 'D' ? 72.0f : (compact_z ? 39.0f : lbl_w);
     const float z_gap = compact_z ? 2.0f : 4.0f;
     const float z_x = x + z_lbl_w + (compact_z ? 2.0f : 4.0f);
     const float z_bw = fmaxf(120.0f, x + w - z_x);
@@ -673,7 +766,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     const bool can_bwd = studio_can_reorder_selected(s, STUDIO_ZORDER_BACKWARD);
     const bool can_fwd = studio_can_reorder_selected(s, STUDIO_ZORDER_FORWARD);
     const bool can_front = studio_can_reorder_selected(s, STUDIO_ZORDER_FRONT);
-    studio_ui_label_ui(s, x, cur_y + 12.0f, 0, th->text_secondary, "Order",
+    studio_ui_label_ui(s, x, cur_y + 12.0f, 0, th->text_secondary, order_lbl,
                        z_lbl_w);
     float bx = z_x;
     studio_ui_ui_button(s, studio_ui_area(bx, cur_y, w0, 24.0f), ZORDER_NODE,
@@ -752,9 +845,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     const bool open = !s->inspector_collapsed[0];
     const float ch = inspector_card_height(s, 0, is_prefab_inst, &scope);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
-    char z_badge[24];
-    SDL_snprintf(z_badge, sizeof(z_badge), "Z %zu/%zu", s->app.selected + 1,
-                 scene->count);
+    const float icon_s = fminf(sm->icon_sm, 16.0f);
+    const float title_need = studio_ui_text_width(s, 1, "Transform");
+    const float badge_avail = fmaxf(0.0f, cr.width - (16.0f + icon_s + 4.0f) -
+                                              6.0f - title_need - 4.0f);
+    char z_badge[48];
+    inspector_format_draw_order_badge(s, s->app.selected + 1, scene->count,
+                                      badge_avail, z_badge, sizeof(z_badge));
+    SDL_strlcpy(s->edit->inspector_zorder_badge, z_badge,
+                sizeof(s->edit->inspector_zorder_badge));
     if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
@@ -1077,19 +1176,16 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                            MT_ECMD_ADD_RULE, 0, "Add Rule", false);
         ry += 29.0f;
         if (s->has_project) {
-          if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
-            const float p1 = floorf((iw - 8.0f) * 0.33f);
-            const float p2 = floorf((iw - 8.0f) * 0.41f);
-            const float p3 = iw - 8.0f - p1 - p2;
-            studio_ui_button(s, studio_ui_area(ix, ry, p1, 24.0f), PREFAB_SAVE,
-                             0, -1, "Prefab", false);
-            studio_ui_button(s, studio_ui_area(ix + p1 + 4.0f, ry, p2, 24.0f),
-                             PREFAB_PLACE, 0, -1, "+ Prefab", false);
-            studio_ui_button(s,
-                             studio_ui_area(ix + p1 + p2 + 8.0f, ry, p3, 24.0f),
-                             PREFAB_SYNC, 0, -1, "Sync", false);
-          }
-          ry += 29.0f;
+          const bool can_save =
+              !s->app.playing && s->app.selected < scene->count;
+          const bool can_place =
+              !s->app.playing && s->edit->last_prefab_path[0] != '\0';
+          const bool can_sync = !s->app.playing && s->prefab_ref_count > 0;
+          const int pf_rows = inspector_prefab_rows(s, iw);
+          inspector_draw_prefab_actions(s, ix, ry, iw, content_top,
+                                        content_bottom, can_save, can_place,
+                                        can_sync);
+          ry += (float)pf_rows * 29.0f;
           if (is_prefab_inst &&
               insp_fits(ry, 24.0f, content_top, content_bottom)) {
             const float b1 = floorf((iw - 8.0f) * 0.34f);

@@ -286,10 +286,10 @@ bool studio_check_panels_160(Studio *s, int step, bool compact, char **args) {
         s->layout.viewport.width < (float)STUDIO_VIEWPORT_MIN_W ||
         s->app.selected != 0 || !s->editing || s->edit_field != 1)
       return false;
-    /* Daraltılmış tuvalde yedi araç için çakışma kontrolü. */
-    static const Action kCaps[5] = {GIZMO_MODE, SHELL_SPEED, CENTER,
-                                    SHELL_GIZMO, GRID};
-    if (!no_overlap_actions_160(s, kCaps, 5, 7))
+    /* Daraltılmış tuvalde altı kapsül aracı için çakışma kontrolü (D17.11: tek
+     * yakınlaştırma göstergesi). */
+    static const Action kCaps[4] = {GIZMO_MODE, CENTER, SHELL_GIZMO, GRID};
+    if (!no_overlap_actions_160(s, kCaps, 4, 6))
       return false;
     /* Sağ ayırıcıyı maksimumun üstüne sürükle. */
     studio_layout_drag_bounds(s, 2, NULL, &max_rw);

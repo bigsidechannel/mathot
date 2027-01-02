@@ -130,6 +130,14 @@ void studio_sdk2d_bind_host(Studio *s);
 bool studio_c23_init_project_script(Studio *s);
 bool studio_c23_build_and_reload_project(Studio *s);
 bool studio_draw(Studio *s);
+/**
+ * @brief Returns the human-readable status tooltip for a hit control,
+ *        including explicit disabled reasons when `h.disabled` is true.
+ * @param s Active Studio context.
+ * @param h Hit record under the pointer.
+ * @return Static null-terminated tooltip string.
+ */
+const char *studio_tooltip_for_hit(const Studio *s, Hit h);
 bool studio_inside(MtRect r, MtVec2 p);
 void studio_status(Studio *s, const char *text);
 /** @brief Durum mesajını isteğe bağlı sahne nesnesi kimliğiyle konsola yazar.
@@ -655,6 +663,16 @@ bool studio_test_capture_png(Studio *s, const char *path);
 bool studio_test_drag(MtVec2 start, MtVec2 end, Uint8 key);
 bool studio_test_click_at(MtVec2 point);
 bool studio_test_hit(const Studio *s, Action action, int index, MtVec2 *out);
+/**
+ * @brief Finds a disabled hit record matching action and index.
+ * @param s Active Studio context.
+ * @param action Target action enum.
+ * @param index Target action index.
+ * @param out Optional output center in window logical coordinates.
+ * @return True if a matching disabled control was drawn in the last frame.
+ */
+bool studio_test_hit_disabled(const Studio *s, Action action, int index,
+                              MtVec2 *out);
 bool studio_test_click(const Studio *s, Action action, int index);
 bool studio_test_edit(const Studio *s, Action action, int index,
                       const char *text);
@@ -900,15 +918,16 @@ bool studio_check_grid_step(Studio *s, int step);
  */
 bool studio_check_shell(Studio *s, int step, bool compact);
 /**
- * @brief Merkezi Obsidian Dark tema tokenlarını, 5 üst menüyü, 2 alt sekmeyi,
- * 6 Content Drawer kategorisini, klasör ağacını, Console/Diagnostics görünümünü
- * ve taşmasız metin çizimini sınar.
- * @param s Aktif stüdyo durumu.
- * @param step Mevcut test karesi adımı.
- * @param compact Kompakt pencere modunun etkin olup olmadığı.
- * @return Adım başarılıysa true, aksi halde false.
+ * @brief Verifies Obsidian Dark theme tokens, unified metrics, action groups,
+ *        scoped Inspector, 5-tab Drawer, Vars/HUD panels, and D17.11 labels.
+ * @param s Active Studio context.
+ * @param step Current test frame step.
+ * @param compact True for 960x660 compact window mode.
+ * @param shots_dir Optional directory for real PNG screenshot verification.
+ * @return True if the step succeeded.
  */
-bool studio_check_theme(Studio *s, int step, bool compact);
+bool studio_check_theme(Studio *s, int step, bool compact,
+                        const char *shots_dir);
 /**
  * @brief Content Drawer kategori/klasör ağacı, arama, çok satırlı kart
  * sürükle-bırak, Animations/Atlas ve Console sekmesi ile ekran görüntüsü

@@ -80,6 +80,11 @@ void editor_press(Studio *s) {
     for (int i = s->hit_count - 1; i >= 0; --i) {
       if (studio_inside(s->edit->hits[i].area, s->mouse)) {
         const Hit h = s->edit->hits[i];
+        if (h.disabled) {
+          studio_status(s, studio_tooltip_for_hit(s, h));
+          editor_update_cursor(s);
+          return;
+        }
         if (h.action != SHELL_MENU)
           s->shell_menu = 0;
         editor_activate(s, h);
@@ -142,7 +147,12 @@ void editor_press(Studio *s) {
   }
   for (int i = s->hit_count - 1; i >= 0; --i)
     if (studio_inside(s->edit->hits[i].area, s->mouse)) {
-      editor_activate(s, s->edit->hits[i]);
+      const Hit h = s->edit->hits[i];
+      if (h.disabled) {
+        studio_status(s, studio_tooltip_for_hit(s, h));
+        return;
+      }
+      editor_activate(s, h);
       return;
     }
   if (s->edit->pending != PENDING_NONE)

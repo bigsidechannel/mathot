@@ -121,13 +121,16 @@ bool editor_run_parity_input(Studio *s, const char *scene_out,
 
 static bool shell_capsule_single_row(const Studio *s) {
   const MtRect v = s->layout.viewport;
-  MtRect rs[4] = {0};
-  const Action acts[4] = {SHELL_SPEED, CENTER, SHELL_GIZMO, GRID};
-  const int idxs[4] = {0, 1, 0, 1};
-  for (int k = 0; k < 4; ++k) {
+  /* D17.11: Viewport capsule shows a single zoom readout (no 1x/100% clash). */
+  if (studio_test_hit(s, SHELL_SPEED, 0, NULL))
+    return false;
+  MtRect rs[3] = {0};
+  const Action acts[3] = {CENTER, SHELL_GIZMO, GRID};
+  const int idxs[3] = {1, 0, 1};
+  for (int k = 0; k < 3; ++k) {
     bool found = false;
     for (int i = 0; i < s->hit_count; ++i) {
-      if (s->edit->hits[i].action == acts[k] &&
+      if (!s->edit->hits[i].disabled && s->edit->hits[i].action == acts[k] &&
           s->edit->hits[i].index == idxs[k]) {
         rs[k] = s->edit->hits[i].area;
         found = true;
@@ -278,24 +281,28 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
   case 18:
     if (s->show_log || s->hide_bottom)
       return false;
-    return studio_test_click(s, SHELL_SPEED, 0);
+    return studio_test_click(s, SHELL_MENU, 3);
   case 19:
+    if (s->shell_menu != 3)
+      return false;
+    return studio_test_click(s, SHELL_SPEED, 0);
+  case 20:
     if (s->pan_speed != 1)
       return false;
     return studio_test_click(s, SHELL_GIZMO, 0);
-  case 20:
+  case 21:
     if (!s->hide_gizmo)
       return false;
     return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 21:
+  case 22:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PLAYING)
       return false;
     return studio_test_click(s, PREVIEW_PAUSE, 0);
-  case 22:
+  case 23:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED)
       return false;
     return studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 23:
+  case 24:
     if (s->app.playing)
       return false;
     printf("SHELL_TEST_OK compact=%d nodes=%zu log_count=%d speed=%d "

@@ -100,16 +100,22 @@ static bool check_no_overlap_for(const Studio *s, const Action *acts,
   return n >= expected_min;
 }
 
-static bool find_hit_rect(const Studio *s, Action action, int index,
-                          MtRect *out) {
+static bool find_hit_rect_ex(const Studio *s, Action action, int index,
+                             bool want_disabled, MtRect *out) {
   for (int i = 0; i < s->hit_count; ++i) {
-    if (s->edit->hits[i].action == action && s->edit->hits[i].index == index) {
+    if (s->edit->hits[i].disabled == want_disabled &&
+        s->edit->hits[i].action == action && s->edit->hits[i].index == index) {
       if (out)
         *out = s->edit->hits[i].area;
       return true;
     }
   }
   return false;
+}
+
+static bool find_hit_rect(const Studio *s, Action action, int index,
+                          MtRect *out) {
+  return find_hit_rect_ex(s, action, index, false, out);
 }
 
 /**
@@ -563,7 +569,178 @@ static bool check_drawer_tabs_and_assets_ui_d176(const Studio *s) {
          (parts[2].y + parts[2].height <= parts[3].y + 0.5f);
 }
 
-bool studio_check_theme(Studio *s, int step, bool compact) {
+static bool check_labels_and_zoom_d1711(Studio *s, bool compact,
+                                        const char *shots_dir) {
+  const MtColor clear_bg =
+      studio_theme_color(studio_theme_current()->background, 1.0f);
+  const bool saved_has_proj = s->has_project;
+  const size_t saved_sel = s->app.selected;
+  const float saved_scroll = s->inspector_scroll;
+  const MtVec2 saved_mouse = s->mouse;
+  const float saved_scale = s->ui_scale > 0.0f ? s->ui_scale : 1.0f;
+  const int saved_ref_count = s->prefab_ref_count;
+  StudioPrefabRef saved_ref0 = {0};
+  const bool had_refs_buf =
+      s->prefab_refs != NULL && s->prefab_refs_capacity > 0;
+  if (had_refs_buf)
+    saved_ref0 = s->prefab_refs[0];
+  char saved_last_pf[MT_SCENE_ASSET_PATH_MAX];
+  SDL_strlcpy(saved_last_pf, s->edit->last_prefab_path, sizeof(saved_last_pf));
+  bool saved_col[6];
+  for (int i = 0; i < 6; ++i)
+    saved_col[i] = s->inspector_collapsed[i];
+
+  bool ok = true;
+  /* 1) Single zoom readout in toolbar/viewport capsule (no 1x/100% clash). */
+  if (studio_test_hit(s, SHELL_SPEED, 0, NULL) ||
+      studio_test_hit_disabled(s, SHELL_SPEED, 0, NULL) ||
+      !studio_test_hit(s, CENTER, 1, NULL))
+    ok = false;
+
+  /* 2) Explicit Draw Order badge instead of cryptic "Z 1/1". */
+  if (ok) {
+    s->inspector_collapsed[0] = false;
+    s->inspector_scroll = 0.0f;
+    ok = studio_draw(s) &&
+         mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+         hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+         SDL_strncmp(s->edit->inspector_zorder_badge, "Z ", 2) != 0 &&
+         SDL_strstr(s->edit->inspector_zorder_badge, "Order") != NULL;
+  }
+
+  /* 3) Clear Prefab labels + meaningful disabled states and hover tooltips. */
+  if (ok) {
+    s->has_project = true;
+    s->inspector_collapsed[1] = true;
+    s->inspector_collapsed[2] = true;
+    s->inspector_collapsed[3] = false;
+    s->inspector_scroll = 0.0f;
+    s->edit->last_prefab_path[0] = '\0';
+    s->prefab_ref_count = 0;
+    ok = studio_draw(s) &&
+         mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+         hits_in_bounds(s) && s->ui_clipped_count == 0;
+
+    MtRect save_r = {0}, place_r = {0}, sync_r = {0};
+    ok = ok && find_hit_rect_ex(s, PREFAB_SAVE, 0, false, &save_r) &&
+         find_hit_rect_ex(s, PREFAB_PLACE, 0, true, &place_r) &&
+         find_hit_rect_ex(s, PREFAB_SYNC, 0, true, &sync_r) &&
+         !studio_test_hit(s, PREFAB_PLACE, 0, NULL) &&
+         !studio_test_hit(s, PREFAB_SYNC, 0, NULL) &&
+         !rects_overlap(save_r, place_r) && !rects_overlap(place_r, sync_r) &&
+         !rects_overlap(save_r, sync_r);
+
+    /* Hover disabled Place Prefab & Sync Prefabs -> explicit reason tooltip. */
+    if (ok) {
+      s->mouse = (MtVec2){place_r.x + place_r.width * 0.5f,
+                          place_r.y + place_r.height * 0.5f};
+      ok = studio_draw(s) && SDL_strstr(s->edit->last_hover_tooltip,
+                                        "save a Prefab first") != NULL;
+    }
+    if (ok) {
+      s->mouse = (MtVec2){sync_r.x + sync_r.width * 0.5f,
+                          sync_r.y + sync_r.height * 0.5f};
+      ok = studio_draw(s) &&
+           SDL_strstr(s->edit->last_hover_tooltip, "no linked Prefab") != NULL;
+    }
+
+    /* Capture real 100% screenshot with clear Draw Order & Prefab labels. */
+    if (ok && shots_dir && shots_dir[0]) {
+      s->mouse = (MtVec2){0.0f, 0.0f};
+      char p100[1024];
+      if (SDL_snprintf(p100, sizeof(p100), "%s/d1711-%s-100.png", shots_dir,
+                       compact ? "compact" : "normal") < (int)sizeof(p100))
+        ok = capture_studio_png(s, p100);
+      else
+        ok = false;
+    }
+
+    /* Enable Place Prefab and Sync Prefabs -> verify enabled transition. */
+    if (ok) {
+      SDL_strlcpy(s->edit->last_prefab_path, "prefabs/hero.mtprefab",
+                  sizeof(s->edit->last_prefab_path));
+      if (!s->prefab_refs) {
+        s->prefab_refs = SDL_calloc(4U, sizeof(*s->prefab_refs));
+        s->prefab_refs_capacity = s->prefab_refs ? 4 : 0;
+      }
+      if (s->prefab_refs && s->prefab_refs_capacity > 0) {
+        s->prefab_refs[0] = (StudioPrefabRef){
+            .node_id = s->app.scene.nodes[0].id, .override_mask = 0U};
+        s->prefab_ref_count = 1;
+      }
+      ok = studio_draw(s) &&
+           mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+           hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+           studio_test_hit(s, PREFAB_SAVE, 0, NULL) &&
+           studio_test_hit(s, PREFAB_PLACE, 0, NULL) &&
+           studio_test_hit(s, PREFAB_SYNC, 0, NULL);
+    }
+
+    /* No selection (Project / Scene Scope): Save Prefab is disabled with clear
+     * tooltip while Place/Sync remain enabled. */
+    if (ok) {
+      s->app.selected = SIZE_MAX;
+      s->inspector_scroll = s->inspector_max_scroll;
+      ok = studio_draw(s) && hits_in_bounds(s) && s->ui_clipped_count == 0;
+      s->inspector_scroll = s->inspector_max_scroll;
+      ok = ok && studio_draw(s) &&
+           mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+           hits_in_bounds(s) && s->ui_clipped_count == 0;
+      MtRect dis_save = {0};
+      ok = ok && find_hit_rect_ex(s, PREFAB_SAVE, 0, true, &dis_save) &&
+           !studio_test_hit(s, PREFAB_SAVE, 0, NULL);
+      if (ok) {
+        s->mouse = (MtVec2){dis_save.x + dis_save.width * 0.5f,
+                            dis_save.y + dis_save.height * 0.5f};
+        ok = studio_draw(s) && SDL_strstr(s->edit->last_hover_tooltip,
+                                          "select an object") != NULL;
+      }
+      s->app.selected = saved_sel;
+      s->inspector_scroll = 0.0f;
+    }
+
+    /* 4) Real 200% scale (ui_scale = 2.0) draw + zero clipping + screenshot. */
+    if (ok) {
+      s->mouse = (MtVec2){0.0f, 0.0f};
+      studio_set_ui_scale(s, 2.0f);
+      ok = s->metrics.ui_scale == 2.0f && studio_draw(s) &&
+           mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+           hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+           SDL_strncmp(s->edit->inspector_zorder_badge, "Z ", 2) != 0 &&
+           SDL_strstr(s->edit->inspector_zorder_badge, "Order") != NULL;
+      if (ok && shots_dir && shots_dir[0]) {
+        char p200[1024];
+        if (SDL_snprintf(p200, sizeof(p200), "%s/d1711-%s-200.png", shots_dir,
+                         compact ? "compact" : "normal") < (int)sizeof(p200))
+          ok = capture_studio_png(s, p200);
+        else
+          ok = false;
+      }
+      studio_set_ui_scale(s, saved_scale);
+    }
+  }
+
+  /* Restore all temporary state cleanly. */
+  s->has_project = saved_has_proj;
+  s->app.selected = saved_sel;
+  s->inspector_scroll = saved_scroll;
+  s->mouse = saved_mouse;
+  s->prefab_ref_count = saved_ref_count;
+  if (had_refs_buf && s->prefab_refs)
+    s->prefab_refs[0] = saved_ref0;
+  SDL_strlcpy(s->edit->last_prefab_path, saved_last_pf,
+              sizeof(s->edit->last_prefab_path));
+  for (int i = 0; i < 6; ++i)
+    s->inspector_collapsed[i] = saved_col[i];
+  studio_set_ui_scale(s, saved_scale);
+  if (!studio_draw(s) ||
+      mt_renderer_present(s->renderer, clear_bg) != MT_SUCCESS)
+    return false;
+  return ok;
+}
+
+bool studio_check_theme(Studio *s, int step, bool compact,
+                        const char *shots_dir) {
   const StudioTheme *th = studio_theme_current();
   if (!studio_theme_validate(th))
     return false;
@@ -602,12 +779,13 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
         studio_test_hit(s, COMMAND, MT_ECMD_EXPORT_MANIFEST, NULL) ||
         studio_test_hit(s, SHELL_PANEL, 11, NULL) ||
         studio_test_hit(s, SHELL_LOG, 0, NULL) ||
-        !studio_test_hit(s, SHELL_SPEED, 0, NULL) ||
+        studio_test_hit(s, SHELL_SPEED, 0, NULL) ||
         !studio_test_hit(s, CENTER, 1, NULL) ||
         !studio_test_hit(s, SHELL_GIZMO, 0, NULL) ||
         !studio_test_hit(s, GRID, 1, NULL) || !check_toolbar_groups_d174(s) ||
         !check_outliner_long_names_and_search_d174(s) ||
-        !check_inspector_scope_ui_d175(s))
+        !check_inspector_scope_ui_d175(s) ||
+        !check_labels_and_zoom_d1711(s, compact, shots_dir))
       return false;
     return studio_test_click(s, SHELL_MENU, 1);
   }
@@ -618,7 +796,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
   case 2:
     return s->shell_menu == 2 && studio_test_click(s, SHELL_MENU, 3);
   case 3:
-    return s->shell_menu == 3 && studio_test_click(s, SHELL_MENU, 4);
+    return s->shell_menu == 3 && studio_test_hit(s, SHELL_SPEED, 0, NULL) &&
+           studio_test_click(s, SHELL_MENU, 4);
   case 4:
     return s->shell_menu == 4 &&
            studio_test_hit(s, COMMAND, MT_ECMD_EXPORT_MANIFEST, NULL) &&
@@ -761,7 +940,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
     printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=5 cats=3 "
            "clipped=%d tokens_ok=1 metrics_d173=1 draw_hit_parity=1 "
            "toolbar_groups_d174=1 outliner_narrow_d174=1 "
-           "inspector_scope_d175=1 drawer_tabs_d176=1 vars_hud_d178=1\n",
+           "inspector_scope_d175=1 drawer_tabs_d176=1 vars_hud_d178=1 "
+           "labels_d1711=1\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
     fflush(stdout);
     return true;

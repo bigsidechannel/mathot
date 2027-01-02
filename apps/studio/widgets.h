@@ -38,6 +38,7 @@ void studio_ui_label_numeric(Studio *s, float right_x, float y, int font,
 void studio_ui_stroke(Studio *s, MtVec2 from, MtVec2 to, float thickness,
                       uint32_t rgb);
 bool studio_ui_hot(Studio *s, MtRect r, Action a, int i);
+bool studio_ui_hot_disabled(Studio *s, MtRect r, Action a, int i);
 void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
                          const char *name, bool active, bool disabled,
                          ButtonVariant variant);

@@ -97,38 +97,39 @@ static void viewport(Studio *s, MtEditorScene *scene) {
     s->rule_trace_drawn = true;
   }
   if (!a->playing && v.width >= STUDIO_VIEWPORT_MIN_W && v.height >= 40) {
-    /* En dar tuvalde de tek satır. Kamera çizgisi araçların altından görünmez.
-     */
+    /* Single-row viewport capsule with a single zoom readout (no 1x/100%
+     * ambiguity; camera pan speed lives under the View menu). */
     const bool select = a->tool == MT_ETOOL_SELECT;
-    const float width = select ? 280 : 180;
-    const float x = floorf(v.x + (v.width - width) / 2);
-    const float y = v.y + 8;
-    studio_ui_rounded_framed_alpha(s, studio_ui_area(x, y, width, 32),
+    const float width = select ? 232.0f : 132.0f;
+    const float x = floorf(v.x + (v.width - width) / 2.0f);
+    const float y = v.y + 8.0f;
+    studio_ui_rounded_framed_alpha(s, studio_ui_area(x, y, width, 32.0f),
                                    th->radius_card, th->panel, th->border,
                                    th->overlay_alpha);
     if (select) {
       for (int mode = 0; mode < 3; ++mode)
-        studio_ui_ghost_button(
-            s, studio_ui_area(x + 4 + 30 * (float)mode, y + 3, 28, 26),
-            GIZMO_MODE, mode, -1, NULL, (int)s->gizmo_mode == mode);
-      studio_ui_box(s, studio_ui_area(x + 97, y + 7, 1, 18), th->border);
+        studio_ui_ghost_button(s,
+                               studio_ui_area(x + 4.0f + 30.0f * (float)mode,
+                                              y + 3.0f, 28.0f, 26.0f),
+                               GIZMO_MODE, mode, -1, NULL,
+                               (int)s->gizmo_mode == mode);
+      studio_ui_box(s, studio_ui_area(x + 97.0f, y + 7.0f, 1.0f, 18.0f),
+                    th->border);
     }
-    const float ox = x + (select ? 104 : 4);
-    const char *speed = s->pan_speed == 1   ? "2x"
-                        : s->pan_speed == 2 ? "0.5x"
-                                            : "1x";
-    studio_ui_ghost_button(s, studio_ui_area(ox, y + 3, 44, 26), SHELL_SPEED, 0,
-                           -1, speed, s->pan_speed != 0);
+    const float ox = x + (select ? 104.0f : 4.0f);
     char zoom[32];
     SDL_snprintf(zoom, sizeof(zoom), "%d%%",
                  (int)roundf(s->app.camera.zoom / s->home_zoom * 100.0f));
-    studio_ui_ghost_button(s, studio_ui_area(ox + 46, y + 3, 58, 26), CENTER, 1,
-                           -1, zoom, false);
-    studio_ui_box(s, studio_ui_area(ox + 107, y + 7, 1, 18), th->border);
-    studio_ui_ghost_button(s, studio_ui_area(ox + 112, y + 3, 28, 26),
+    studio_ui_ghost_button(s, studio_ui_area(ox, y + 3.0f, 58.0f, 26.0f),
+                           CENTER, 1, -1, zoom, false);
+    studio_ui_box(s, studio_ui_area(ox + 61.0f, y + 7.0f, 1.0f, 18.0f),
+                  th->border);
+    studio_ui_ghost_button(s,
+                           studio_ui_area(ox + 66.0f, y + 3.0f, 28.0f, 26.0f),
                            SHELL_GIZMO, 0, 12, NULL, !s->hide_gizmo);
-    studio_ui_ghost_button(s, studio_ui_area(ox + 144, y + 3, 28, 26), GRID, 1,
-                           3, NULL, s->grid);
+    studio_ui_ghost_button(s,
+                           studio_ui_area(ox + 98.0f, y + 3.0f, 28.0f, 26.0f),
+                           GRID, 1, 3, NULL, s->grid);
   }
 }
 
@@ -152,9 +153,14 @@ static void top(Studio *s) {
   const float mid_y = floorf(tb_h * 0.5f);
   const float btn_h = fminf(tb_h - 12.0f, m->control_h);
   const float btn_y = floorf((tb_h - btn_h) * 0.5f);
-  const float icon_btn_w = fmaxf(28.0f, btn_h);
+  const bool tight_scaled = tw < 1060.0f && m->ui_scale > 1.25f;
+  const float max_icon_btn =
+      tight_scaled ? 28.0f : (tw < 1420.0f ? 34.0f : 44.0f);
+  const float icon_btn_w = fminf(max_icon_btn, fmaxf(28.0f, btn_h));
   const float gap = 2.0f;
-  const float grp_pad = 6.0f;
+  const float grp_pad = tight_scaled ? 3.0f : 6.0f;
+  const float item_gap = tight_scaled ? 3.0f : fminf(m->space_xs, 8.0f);
+  const float right_margin = tight_scaled ? 6.0f : fminf(m->space_sm, 12.0f);
 
   studio_ui_box(s, l.toolbar, th->panel);
   studio_ui_box(s, studio_ui_area(0.0f, tb_h - 1.0f, tw, 1.0f), th->separator);
@@ -210,10 +216,11 @@ static void top(Studio *s) {
   cur_x += icon_btn_w + gap;
   studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, icon_btn_w, btn_h),
                          COMMAND, MT_ECMD_REDO, 2, NULL, false);
-  cur_x += icon_btn_w + m->space_xs;
-  const float obj_w =
-      fmaxf(72.0f, floorf(m->icon_sm + 6.0f +
-                          studio_ui_text_width(s, 1, "Object") + 14.0f));
+  cur_x += icon_btn_w + item_gap;
+  const float obj_icon_w = fminf(fmaxf(8.0f, btn_h - 4.0f), m->icon_md);
+  const float obj_w = fmaxf(72.0f, floorf(obj_icon_w + 6.0f +
+                                          studio_ui_text_width(s, 1, "Object") +
+                                          (tight_scaled ? 10.0f : 14.0f)));
   studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, obj_w, btn_h), COMMAND,
                          MT_ECMD_ADD_NODE, 0, "Object", false);
   cur_x += obj_w + grp_pad;
@@ -238,11 +245,11 @@ static void top(Studio *s) {
   /* Group 4: Transport (Play, Pause, Stop, [Step]). */
   const bool playing = s->app.playing;
   const bool paused = playing && s->app.preview.mode == MT_PREVIEW_PAUSED;
-  const float play_w = 34.0f;
-  const float pause_w = 32.0f;
-  const float stop_w = 34.0f;
+  const float play_w = tight_scaled ? 30.0f : 34.0f;
+  const float pause_w = tight_scaled ? 28.0f : 32.0f;
+  const float stop_w = tight_scaled ? 30.0f : 34.0f;
   const float step_w = 50.0f;
-  const float t_gap = 4.0f;
+  const float t_gap = tight_scaled ? 3.0f : 4.0f;
   const float core_w = play_w + t_gap + pause_w + t_gap + stop_w;
   const float transport_inner_w = playing ? (core_w + t_gap + step_w) : core_w;
   const float pill_pad = 3.0f;
@@ -251,10 +258,10 @@ static void top(Studio *s) {
   /* Group 5 (right-aligned): View / Grid toggles (Grid, Snap, Backdrop). */
   const float snap_w =
       fmaxf(48.0f, floorf(studio_ui_text_width(s, 1, "Snap") + 14.0f));
-  const float right_edge = tw - m->space_sm;
+  const float right_edge = tw - right_margin;
   const float backdrop_x = right_edge - icon_btn_w;
-  const float snap_x = backdrop_x - m->space_xs - snap_w;
-  const float grid_x = snap_x - m->space_xs - icon_btn_w;
+  const float snap_x = backdrop_x - item_gap - snap_w;
+  const float grid_x = snap_x - item_gap - icon_btn_w;
   const float view_div_x = grid_x - grp_pad - 1.0f;
 
   const float tx_min = cur_x + grp_pad + 1.0f;
@@ -490,6 +497,11 @@ static void shell_dropdown(Studio *s) {
     items[count++] = (MenuItem){"Camera Bounds",       "",   CAMERA_BOUNDS, 0,
                                 s->show_camera_bounds, false};
     items[count++] = (MenuItem){"Backdrop", "", BACKDROP, 0, s->sky, false};
+    const char *pan_label = s->pan_speed == 1   ? "Pan Speed: 2x"
+                            : s->pan_speed == 2 ? "Pan Speed: 0.5x"
+                                                : "Pan Speed: 1x";
+    items[count++] =
+        (MenuItem){pan_label, "", SHELL_SPEED, 0, s->pan_speed != 0, false};
     items[count++] = (MenuItem){"Frame Scene", "F", CENTER, 0, false, false};
   } else if (s->shell_menu == 4) {
     items[count++] = (MenuItem){
@@ -652,7 +664,7 @@ static void prompt_dialog(Studio *s) {
                    PROMPT_CANCEL, 0, -1, "Cancel", false);
 }
 
-static const char *tooltip_for_hit(const Studio *s, Hit h) {
+const char *studio_tooltip_for_hit(const Studio *s, Hit h) {
   switch (h.action) {
   case SHELL_MENU:
     return "Open or close menu";
@@ -703,15 +715,19 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case ZORDER_OUTLINER:
     switch (h.index) {
     case STUDIO_ZORDER_BACK:
-      return "Send to back (drawn first)";
+      return h.disabled ? "Draw Order: already at back (drawn first)"
+                        : "Draw Order: send to back (drawn first)";
     case STUDIO_ZORDER_BACKWARD:
-      return "Move backward one step  ·  Alt+Up";
+      return h.disabled ? "Draw Order: cannot move further back"
+                        : "Draw Order: move backward one step  ·  Alt+Up";
     case STUDIO_ZORDER_FORWARD:
-      return "Move forward one step  ·  Alt+Down";
+      return h.disabled ? "Draw Order: cannot move further forward"
+                        : "Draw Order: move forward one step  ·  Alt+Down";
     case STUDIO_ZORDER_FRONT:
-      return "Bring to front (drawn last)";
+      return h.disabled ? "Draw Order: already at front (drawn last)"
+                        : "Draw Order: bring to front (drawn last)";
     default:
-      return "Change draw order";
+      return "Change scene draw order";
     }
   case SHELL_HELP:
     return "View editor help";
@@ -853,19 +869,27 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case TILE_ATLAS_TOGGLE:
     return "Toggle atlas frame textures for tile layers";
   case PREFAB_SAVE:
-    return "Save selected object as Prefab  ·  Ctrl+P";
+    return h.disabled ? "Save Prefab (disabled: select an object in a saved "
+                        "project)  ·  Ctrl+P"
+                      : "Save selected object as a reusable Prefab  ·  Ctrl+P";
   case PREFAB_PLACE:
-    return "Place Prefab instance  ·  Ctrl+Shift+P";
+    return h.disabled
+               ? "Place Prefab (disabled: save a Prefab first)  ·  Ctrl+Shift+P"
+               : "Place an instance of the last saved Prefab  ·  Ctrl+Shift+P";
   case PREFAB_SYNC:
-    return "Sync Prefab changes to scene  ·  Ctrl+Shift+U";
+    return h.disabled ? "Sync Prefabs (disabled: no linked Prefab instances in "
+                        "scene)  ·  Ctrl+Shift+U"
+                      : "Sync source Prefab changes to linked instances  ·  "
+                        "Ctrl+Shift+U";
   case PREFAB_APPLY:
     return "Apply instance changes back to source Prefab";
   case PREFAB_RESET:
-    return "Reset object to source Prefab  ·  Ctrl+Shift+R";
+    return "Reset instance to source Prefab values  ·  Ctrl+Shift+R";
   case PREFAB_DETACH:
-    return "Detach object from Prefab";
+    return "Detach instance from source Prefab";
   case PREVIEW_PAUSE:
-    return "Pause or resume preview  ·  P";
+    return h.disabled ? "Pause preview (disabled: start Play mode first)  ·  P"
+                      : "Pause or resume preview  ·  P";
   case PREVIEW_STEP:
     return "Advance one fixed step  ·  .";
   case DIAG_JUMP:
@@ -981,7 +1005,7 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case GRID:
     return "Toggle Grid  ·  [ / ] step size";
   case CENTER:
-    return h.index == 1 ? "Zoom readout · Click to frame scene  ·  F"
+    return h.index == 1 ? "Viewport zoom · Click to frame scene  ·  F"
                         : "Frame scene  ·  F  ·  Shift+F selection";
   case BACKDROP:
     return "Show or hide backdrop";
@@ -1043,6 +1067,7 @@ bool studio_draw(Studio *s) {
   s->edit->palette_drawn = false;
   s->edit->outliner_hover_tooltip[0] = '\0';
   s->edit->outliner_hover_rect = (MtRect){0};
+  s->edit->last_hover_tooltip[0] = '\0';
   s->edit->assets_layout_drawn = false;
   s->ui_clipped_count = 0;
   s->ok = true;
@@ -1101,11 +1126,14 @@ bool studio_draw(Studio *s) {
     for (int i = s->hit_count - 1; i >= 0; --i) {
       const Hit h = s->edit->hits[i];
       if (studio_inside(h.area, s->mouse)) {
-        hover_hint = tooltip_for_hit(s, h);
+        hover_hint = studio_tooltip_for_hit(s, h);
         break;
       }
     }
   }
+  if (hover_hint)
+    SDL_strlcpy(s->edit->last_hover_tooltip, hover_hint,
+                sizeof(s->edit->last_hover_tooltip));
 
   char right_summary[128];
   const MtViewScaleResult vs = mt_view_resolve_scale((MtViewScaleQuery){
