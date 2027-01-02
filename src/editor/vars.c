@@ -461,6 +461,28 @@ MtResult mt_var_reset_scope(MtVarStore *store, MtVarScopeKey scope_key,
   return MT_SUCCESS;
 }
 
+MtResult mt_var_reset_all(MtVarStore *store, MtVarResetMode mode,
+                          size_t *out_changed) {
+  if (!var_store_valid(store) || !var_reset_mode_valid(mode))
+    return MT_ERROR_INVALID_ARGUMENT;
+  size_t changed = 0U;
+  for (size_t i = 0U; i < store->count; ++i) {
+    MtVarEntry *entry = &store->entries[i];
+    if (mode == MT_VAR_RESET_NON_PERSISTENT && entry->persistent)
+      continue;
+    if (!mt_var_value_equal((MtVarValuePair){.lhs = &entry->current_value,
+                                             .rhs = &entry->initial_value})) {
+      entry->current_value = entry->initial_value;
+      ++entry->change_counter;
+      ++store->change_counter;
+      ++changed;
+    }
+  }
+  if (out_changed)
+    *out_changed = changed;
+  return MT_SUCCESS;
+}
+
 const MtVarEntry *mt_var_get(const MtVarStore *store, uint64_t id) {
   size_t index = 0U;
   if (!var_find_index_by_id(store, id, &index))

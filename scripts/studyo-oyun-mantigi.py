@@ -95,12 +95,12 @@ def main() -> None:
             [str(editor), "--test-logic-adv-reopen", str(proj), str(prefix)],
             "logic_adv reopen",
         )
-        for marker in ("LOGIC_ADV_SAVE_VER_OK ", "LOGIC_ADV_REPLAY_OK "):
+        for marker in ("LOGIC_ADV_SAVE_VER_OK ", "LOGIC_ADV_REPLAY_OK ", "LOGIC_ADV_PVARS_D158_OK "):
             if marker not in reopen_out:
                 raise RuntimeError(f"Beklenen {marker} yok:\n{reopen_out}")
 
         for line in build_out.splitlines() + reopen_out.splitlines():
-            if line.startswith(("LOGIC_ADV_BUILD_OK", "LOGIC_ADV_SAVE_VER_OK", "LOGIC_ADV_REPLAY_OK")):
+            if line.startswith(("LOGIC_ADV_BUILD_OK", "LOGIC_ADV_SAVE_VER_OK", "LOGIC_ADV_REPLAY_OK", "LOGIC_ADV_PVARS_D158_OK")):
                 print(line)
 
         save_v1 = Path(f"{prefix}_save_v1.mtsave")
@@ -207,7 +207,88 @@ def main() -> None:
             "player bad_replay",
         )
 
-    print("logic_adv_ok save_ver_parity=1 c23_replay_parity=1 pak_parity=1 bad_rejected=1")
+        # D15.8: 18 kalıcı değişken (4 tür, 3 kapsam), Studio Play == live_debug tekrar ==
+        # mathot-player --project == mathot-player --pak tam durum özeti ve piksel eşliği.
+        pv_proj = Path(f"{prefix}_pvars_proj")
+        pv_pak = root / "pvars.pak"
+        pv_rply = Path(f"{prefix}_pvars.mtrply")
+        pv_cont = Path(f"{prefix}_pvars_cont.mtrply")
+        pv_mid = Path(f"{prefix}_pvars_mid.mtsave")
+        pv_ed_live = Path(f"{prefix}_pvars_ed_live.state").read_text(encoding="utf-8")
+        pv_ed_rep = Path(f"{prefix}_pvars_ed_replay.state").read_text(encoding="utf-8")
+        pv_ed_cont = Path(f"{prefix}_pvars_ed_cont.state").read_text(encoding="utf-8")
+        if pv_ed_live != pv_ed_rep:
+            raise RuntimeError(f"D15.8 editör canlı/tekrar durumu uyuşmuyor!\n{pv_ed_live}\n---\n{pv_ed_rep}")
+        if "pvars count=18 " not in pv_ed_live or "state_hash " not in pv_ed_live:
+            raise RuntimeError(f"D15.8 beklenen pvars/state_hash alanı yok:\n{pv_ed_live}")
+
+        run_cmd([str(editor), "--pack-pak", str(pv_proj), str(pv_pak)], "pack-pak pvars")
+
+        pv_states: dict[str, str] = {"ed_live": pv_ed_live, "ed_rep": pv_ed_rep}
+        pv_shots: dict[str, list[bytes]] = {}
+        pv_cont_states: dict[str, str] = {"ed_cont": pv_ed_cont}
+        pv_cont_shots: dict[str, list[bytes]] = {}
+        for mode_tag, flag, target in (("proj", "--project", pv_proj), ("pak", "--pak", pv_pak)):
+            st_p = root / f"pv_{mode_tag}_rep.state"
+            sh_p = root / f"pv_{mode_tag}_rep.png"
+            out = run_cmd(
+                [
+                    str(player), flag, str(target),
+                    "--smoke-frames", "36",
+                    "--width", "640", "--height", "480",
+                    "--replay", str(pv_rply),
+                    "--state-out", str(st_p),
+                    "--shot", str(sh_p),
+                ],
+                f"player pvars {mode_tag} replay",
+            )
+            if "PLAYER_PROJECT_OK" not in out:
+                raise RuntimeError(f"player pvars {mode_tag} replay çıktı hatası:\n{out}")
+            pv_states[f"pl_{mode_tag}"] = st_p.read_text(encoding="utf-8")
+            pv_shots[f"pl_{mode_tag}"] = read_rgb_shot(sh_p)
+
+            st_c = root / f"pv_{mode_tag}_cont.state"
+            sh_c = root / f"pv_{mode_tag}_cont.png"
+            out_c = run_cmd(
+                [
+                    str(player), flag, str(target),
+                    "--smoke-frames", "18",
+                    "--width", "640", "--height", "480",
+                    "--load-save", str(pv_mid),
+                    "--replay", str(pv_cont),
+                    "--state-out", str(st_c),
+                    "--shot", str(sh_c),
+                ],
+                f"player pvars {mode_tag} cont",
+            )
+            if "PLAYER_PROJECT_OK" not in out_c:
+                raise RuntimeError(f"player pvars {mode_tag} cont çıktı hatası:\n{out_c}")
+            pv_cont_states[f"pl_{mode_tag}_cont"] = st_c.read_text(encoding="utf-8")
+            pv_cont_shots[f"pl_{mode_tag}_cont"] = read_rgb_shot(sh_c)
+
+        for name, txt in pv_states.items():
+            if txt != pv_ed_live:
+                raise RuntimeError(f"D15.8 tam durum özeti eşliği bozuk ({name}):\n{txt}\n--- ref ---\n{pv_ed_live}")
+        if pv_shots["pl_proj"] != pv_shots["pl_pak"]:
+            raise RuntimeError("D15.8 project/pak RGB8 piksel eşliği uyuşmuyor")
+
+        for name, txt in pv_cont_states.items():
+            if txt != pv_ed_cont:
+                raise RuntimeError(f"D15.8 kayıt devam durum eşliği bozuk ({name}):\n{txt}\n--- ref ---\n{pv_ed_cont}")
+        if pv_cont_shots["pl_proj_cont"] != pv_cont_shots["pl_pak_cont"]:
+            raise RuntimeError("D15.8 kayıt devam project/pak RGB8 piksel eşliği uyuşmuyor")
+
+        for bad_tag in ("miss", "type", "cap", "trunc"):
+            run_expect_fail(
+                [
+                    str(player), "--project", str(pv_proj),
+                    "--smoke-frames", "5",
+                    "--load-save", f"{prefix}_pvars_bad_{bad_tag}.mtsave",
+                ],
+                f"player pvars bad_{bad_tag}",
+            )
+
+    print("logic_adv_ok save_ver_parity=1 c23_replay_parity=1 pvars_d158_parity=1 pak_parity=1 bad_rejected=1")
 
 
 if __name__ == "__main__":

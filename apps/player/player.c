@@ -403,6 +403,7 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
       studio_particles_load(&s.particle_bank, scene_file) < 0 ||
       studio_fsm_load(&s.fsm_bank, scene_file) < 0 ||
       studio_ai_bank_load(&s.ai_bank, scene_file) < 0 ||
+      studio_vars_load(&s.var_store, scene_file) < 0 ||
       studio_fx_load(&s.fx, scene_file) < 0 ||
       studio_tiles_load(&s.tiles, scene_file) == -1 ||
       studio_rules_load(s.studio_rules, STUDIO_RULES_MAX, scene_file,
@@ -1059,6 +1060,7 @@ int main(int argc, char **argv) {
             studio_timeline_load_full(&s.timeline_bank, &s.anim_events,
                                       argv[1]) >= 0 &&
             studio_game_ui_load(&s.game_ui, argv[1]) >= 0 &&
+            studio_vars_load(&s.var_store, argv[1]) >= 0 &&
             studio_fx_load(&s.fx, argv[1]) >= 0 &&
             studio_tiles_load(&s.tiles, argv[1]) >= 0;
   if (ok)

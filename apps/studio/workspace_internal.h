@@ -22,6 +22,7 @@ typedef struct {
   StudioParticleBank particle_bank;
   StudioFsmBank fsm_bank;
   StudioAiBank ai_bank;
+  MtVarStore var_store;
 } SceneBanks;
 
 void workspace_mark_clean(Studio *s);

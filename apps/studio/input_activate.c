@@ -309,10 +309,7 @@ void editor_activate(Studio *s, Hit h) {
     break;
   case SYS_REPLAY_REC:
     if (s->replay.recording) {
-      s->replay.last_state_hash =
-          a->playing ? studio_replay_runtime_hash(&a->preview.runtime,
-                                                  a->preview_score)
-                     : studio_replay_runtime_hash(&a->scene, 0);
+      s->replay.last_state_hash = studio_runtime_state_hash(s);
       studio_replay_stop(&s->replay);
       char msg[96];
       SDL_snprintf(msg, sizeof msg,

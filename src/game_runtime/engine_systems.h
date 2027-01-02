@@ -635,19 +635,30 @@ typedef struct {
   int count;
 } StudioTimerBank;
 
+/** @brief Studio save slot key-value storage limits. */
+enum {
+  STUDIO_SAVE_VAR_MAX = 128,
+  STUDIO_SAVE_KEY_MAX = 48,
+  STUDIO_SAVE_VAL_MAX = 96
+};
+
 typedef struct {
-  char key[32];
-  char value[64];
+  char key[STUDIO_SAVE_KEY_MAX];
+  char value[STUDIO_SAVE_VAL_MAX];
 } StudioSaveVar;
 
 /** @brief Desteklenen stüdyo kayıt yuvası biçim sürümleri. */
 enum { STUDIO_SAVE_VERSION_V1 = 1U, STUDIO_SAVE_VERSION_V2 = 2U };
 
 typedef struct {
-  char scene_name[64];
+  char scene_name[128];
   MtVec2 player_pos;
-  StudioSaveVar vars[32];
+  StudioSaveVar vars[STUDIO_SAVE_VAR_MAX];
   int var_count;
+  /** @brief Captured persistent MtVarStore entries (up to MT_VAR_STORE_MAX). */
+  MtVarPersistSnapshot persistent_vars;
+  /** @brief True when save explicitly carries a pvars snapshot section. */
+  bool has_persistent_vars;
   /** @brief Bellekteki kayıt yuvasının biçim sürümü (1 veya 2). */
   uint32_t version;
   /** @brief Diskten okunan özgün biçim sürümü (göç denetimi için). */
@@ -693,6 +704,14 @@ int studio_save_slot_read(StudioSaveSlot *slot, const char *file_path);
  * hata). */
 int studio_save_slot_read_migrated(StudioSaveSlot *slot, const char *file_path,
                                    uint32_t max_version);
+
+/** @brief Writes authored MtVarStore definitions (.vars, mathot-vars-v1) to fp.
+ */
+bool studio_vars_write_fp(const MtVarStore *store, FILE *fp);
+/** @brief Atomically writes `<scene_path>.vars` (mathot-vars-v1). */
+bool studio_vars_save(const MtVarStore *store, const char *scene_path);
+/** @brief Loads `<scene_path>.vars` atomically (0 missing, 1 ok, -1 error). */
+int studio_vars_load(MtVarStore *store, const char *scene_path);
 
 /* =========================================================================
  * Stage 16: 2D A* Pathfinding, Animation Event Markers & 2D Skeleton FK
@@ -1025,6 +1044,18 @@ bool studio_replay_load_file(StudioReplaySession *rs, const char *path);
 /** @brief Çalışma anı sahnesi ve puan için deterministik FNV-1a özeti üretir.
  */
 uint64_t studio_replay_runtime_hash(const MtEditorScene *sc, int64_t score);
+
+/** @brief Inputs to the unified deterministic runtime state digest. */
+typedef struct {
+  const MtEditorScene *scene; /**< Active scene or preview runtime nodes. */
+  const MtVarStore *vars;     /**< Active variable store (persistent vars). */
+  const StudioFsmBank *fsm;   /**< Active FSM states (optional). */
+  int64_t score;              /**< Active score value. */
+} StudioRuntimeDigestInput;
+
+/** @brief Computes the unified deterministic 64-bit FNV-1a state digest across
+ * scene nodes, all persistent MtVarStore variables, FSM states, and score. */
+uint64_t studio_replay_state_hash(const StudioRuntimeDigestInput *in);
 /** @brief Tekrar oynatma kaydından mathot-replay-test-v1 regresyon dosyası
  * üretir. */
 bool studio_replay_export_regression(const StudioReplaySession *rs,

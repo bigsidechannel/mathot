@@ -216,6 +216,8 @@ uint64_t studio_physics_bank_hash(const StudioPhysicsBank *bank, uint64_t h);
 /** @brief Çalışma anı düğüm ve fizik durumunu editör/oyuncu eşliği için
  * diske yazar (s->edit erişmez). */
 bool studio_write_runtime_state(const Studio *s, int frames, const char *path);
+/** @brief Computes the unified deterministic FNV-1a state digest for s. */
+uint64_t studio_runtime_state_hash(const Studio *s);
 /** @brief Fizik bankasındaki kayıtları bellek ayrımını koruyarak temizler. */
 void studio_physics_bank_clear(StudioPhysicsBank *bank);
 /** @brief Fizik bankasının dinamik belleğini serbest bırakır. */

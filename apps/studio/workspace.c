@@ -474,6 +474,9 @@ void workspace_apply_settings(Studio *s, const MtEditorTimeline *timeline,
     SDL_memset(&banks->fsm_bank, 0, sizeof(banks->fsm_bank));
     s->ai_bank = banks->ai_bank;
     studio_ai_bank_clear(&banks->ai_bank);
+    s->var_store = banks->var_store;
+    s->score_var_id = 0U;
+    s->last_synced_score = 0;
   } else {
     studio_anim_bank_clear(&s->anim_bank);
     studio_physics_bank_clear(&s->physics_bank);
@@ -488,6 +491,9 @@ void workspace_apply_settings(Studio *s, const MtEditorTimeline *timeline,
     studio_particles_clear(&s->particle_bank);
     studio_fsm_clear(&s->fsm_bank);
     studio_ai_bank_clear(&s->ai_bank);
+    mt_var_store_init(&s->var_store);
+    s->score_var_id = 0U;
+    s->last_synced_score = 0;
   }
   studio_anim_runtime_stop(s);
   studio_timeline_runtime_stop(s);
@@ -518,6 +524,7 @@ bool workspace_load_settings(Studio *s, const char *path,
   studio_particles_init(&banks->particle_bank, 256);
   studio_fsm_init(&banks->fsm_bank);
   studio_ai_bank_init(&banks->ai_bank);
+  mt_var_store_init(&banks->var_store);
   *fx = studio_default_effects;
   if (studio_anim_bank_load(timeline, &banks->anim, path) < 0) {
     studio_status(s, "Failed to read animation file. Existing work kept.");
@@ -561,6 +568,10 @@ bool workspace_load_settings(Studio *s, const char *path,
   }
   if (studio_ai_bank_load(&banks->ai_bank, path) < 0) {
     studio_status(s, "Failed to read AI file. Existing work kept.");
+    return false;
+  }
+  if (studio_vars_load(&banks->var_store, path) < 0) {
+    studio_status(s, "Failed to read variables file. Existing work kept.");
     return false;
   }
   if (!studio_map_load(s, path, &banks->world)) {

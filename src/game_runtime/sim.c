@@ -821,7 +821,10 @@ bool studio_sim_switch_runtime_scene(Studio *s, const char *payload) {
   TileSnap next_tiles = {0};
   StudioRule next_rules[STUDIO_RULES_MAX] = {0};
   int next_rule_count = 0;
-  if (studio_game_ui_load(&next_ui, target) < 0 ||
+  MtVarStore next_vars;
+  mt_var_store_init(&next_vars);
+  const int vars_rc = studio_vars_load(&next_vars, target);
+  if (vars_rc < 0 || studio_game_ui_load(&next_ui, target) < 0 ||
       studio_tiles_load(&next_tiles, target) < 0 ||
       studio_rules_load(next_rules, STUDIO_RULES_MAX, target,
                         &next_rule_count) < 0) {
@@ -889,6 +892,22 @@ bool studio_sim_switch_runtime_scene(Studio *s, const char *payload) {
     s->studio_rules[k].elapsed_ns = 0;
     s->studio_rules[k].contact_latch = false;
     s->studio_rules[k].consumed = false;
+  }
+  if (vars_rc == 1) {
+    /* Carry over live values of matching PROJECT-scoped persistent variables
+     * across runtime scene transitions while resetting scene/node vars. */
+    for (size_t i = 0U; i < s->var_store.count; ++i) {
+      const MtVarEntry *old_e = mt_var_at(&s->var_store, i);
+      if (!old_e || !old_e->persistent || old_e->scope != MT_VAR_SCOPE_PROJECT)
+        continue;
+      const MtVarEntry *new_e = mt_var_get(&next_vars, old_e->id);
+      if (new_e && new_e->persistent && new_e->scope == MT_VAR_SCOPE_PROJECT &&
+          new_e->type == old_e->type) {
+        (void)mt_var_set(&next_vars, new_e->id, old_e->current_value);
+      }
+    }
+    s->var_store = next_vars;
+    s->score_var_id = 0U;
   }
   studio_sync_hud_bindings(s);
   ++s->rule_scene_switches;

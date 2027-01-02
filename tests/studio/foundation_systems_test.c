@@ -2506,6 +2506,383 @@ static bool check_legacy_migration_zero_write_rollback_d157(void) {
   return ok;
 }
 
+static bool check_persistent_vars_save_parity_d158(void) {
+  const char *proj = "/tmp/mathot_d158_pvars_proj";
+  char p_scenes[160], p_saves[160], p_assets[160], p_mtproj[192], p_scene[192],
+      p_vars[192], p_rules[192], p_tiles[192], p_anim[192], p_fx[192],
+      p_fsm[192], p_sel[192], p_qsave[192], p_bad_trunc[192], p_bad_cap[192],
+      p_v1[192];
+  SDL_snprintf(p_scenes, sizeof p_scenes, "%s/scenes", proj);
+  SDL_snprintf(p_saves, sizeof p_saves, "%s/saves", proj);
+  SDL_snprintf(p_assets, sizeof p_assets, "%s/assets", proj);
+  SDL_snprintf(p_mtproj, sizeof p_mtproj, "%s/project.mtproj", proj);
+  SDL_snprintf(p_scene, sizeof p_scene, "%s/scenes/main.mtscene", proj);
+  SDL_snprintf(p_vars, sizeof p_vars, "%s/scenes/main.mtscene.vars", proj);
+  SDL_snprintf(p_rules, sizeof p_rules, "%s/scenes/main.mtscene.rules", proj);
+  SDL_snprintf(p_tiles, sizeof p_tiles, "%s/scenes/main.mtscene.tiles", proj);
+  SDL_snprintf(p_anim, sizeof p_anim, "%s/scenes/main.mtscene.anim", proj);
+  SDL_snprintf(p_fx, sizeof p_fx, "%s/scenes/main.mtscene.fx", proj);
+  SDL_snprintf(p_fsm, sizeof p_fsm, "%s/scenes/main.mtscene.fsm", proj);
+  SDL_snprintf(p_sel, sizeof p_sel, "%s/scenes/main.mtscene.selection", proj);
+  SDL_snprintf(p_qsave, sizeof p_qsave, "%s/saves/quick.mtsave", proj);
+  SDL_snprintf(p_bad_trunc, sizeof p_bad_trunc, "%s/saves/bad_trunc.mtsave",
+               proj);
+  SDL_snprintf(p_bad_cap, sizeof p_bad_cap, "%s/saves/bad_cap.mtsave", proj);
+  SDL_snprintf(p_v1, sizeof p_v1, "%s/saves/legacy_v1.mtsave", proj);
+
+  const char *const kClean[] = {p_qsave, p_bad_trunc, p_bad_cap, p_v1, p_vars,
+                                p_rules, p_tiles,     p_anim,    p_fx, p_fsm,
+                                p_sel,   p_scene,     p_mtproj};
+  for (size_t i = 0U; i < SDL_arraysize(kClean); ++i)
+    (void)SDL_RemovePath(kClean[i]);
+  (void)SDL_RemovePath(p_scenes);
+  (void)SDL_RemovePath(p_saves);
+  (void)SDL_RemovePath(p_assets);
+  (void)SDL_RemovePath(proj);
+
+  Studio *s = calloc(1, sizeof *s);
+  bool ok = s != NULL && studio_edit_init(s) &&
+            mt_editor_app_init_empty(&s->app, 960, 600) == MT_SUCCESS;
+  if (ok) {
+    studio_input_map_defaults(&s->input_map);
+    studio_game_ui_init(&s->game_ui);
+    studio_audio_mixer_init(&s->audio_mixer);
+    studio_camera2d_init(&s->camera2d);
+    studio_particles_init(&s->particle_bank, 64);
+    studio_fsm_init(&s->fsm_bank);
+    studio_ai_bank_init(&s->ai_bank);
+    studio_timers_init(&s->timer_bank);
+    studio_asset_reg_init(&s->asset_registry);
+    studio_hot_module_init(&s->hot_module);
+    studio_replay_init(&s->replay);
+  }
+  ok = ok && studio_new_project(s, proj, "PersistD158");
+
+  /* Add two nodes + FSM + 18 persistent vars (all 4 types, all 3 scopes) + 4
+   * non-persistent vars (all 4 types). */
+  if (ok) {
+    MtEditorNode hero = {
+        .id = 10U,
+        .visible = true,
+        .name = "Hero",
+        .transform = {.translation = {0.0f, 0.0f}, .scale = {1.0f, 1.0f}}};
+    MtEditorNode gate = {
+        .id = 20U,
+        .visible = true,
+        .name = "Gate",
+        .transform = {.translation = {3.0f, 0.0f}, .scale = {1.0f, 1.0f}}};
+    ok = mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS &&
+         mt_editor_scene_add(&s->app.scene, gate) == MT_SUCCESS &&
+         studio_fsm_get_or_add(&s->fsm_bank, 10U, "Idle") >= 0 &&
+         studio_fsm_add_transition(&s->fsm_bank, 10U, "Idle", "go", "Active");
+    s->studio_rule_count = 1;
+    s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                      .effect = SR_ACT_MOVE,
+                                      .source_id = 10U,
+                                      .speed = 3.0f};
+  }
+
+  uint64_t pids[18] = {0};
+  uint64_t npids[4] = {0};
+  for (size_t i = 0U; ok && i < 18U; ++i) {
+    char vname[32];
+    if (i == 1U)
+      SDL_strlcpy(vname, "score", sizeof vname);
+    else
+      SDL_snprintf(vname, sizeof vname, "p_%02zu", i);
+    MtVarSpec sp = {.name = vname, .persistent = true};
+    if ((i % 3U) == 0U) {
+      sp.scope = MT_VAR_SCOPE_PROJECT;
+      sp.owner_node_id = 0U;
+    } else if ((i % 3U) == 1U) {
+      sp.scope = MT_VAR_SCOPE_SCENE;
+      sp.owner_node_id = 0U;
+    } else {
+      sp.scope = MT_VAR_SCOPE_NODE;
+      sp.owner_node_id = (i & 1U) == 0U ? 10U : 20U;
+    }
+    if ((i % 4U) == 0U) {
+      sp.type = MT_VAR_BOOL;
+      sp.initial_value = mt_var_value_bool(false);
+    } else if ((i % 4U) == 1U) {
+      sp.type = MT_VAR_INT64;
+      sp.initial_value = mt_var_value_int64((int64_t)i);
+    } else if ((i % 4U) == 2U) {
+      sp.type = MT_VAR_FLOAT;
+      sp.initial_value = mt_var_value_float(0.5f);
+    } else {
+      MtVarValue sv;
+      ok = mt_var_value_string("init", &sv) == MT_SUCCESS;
+      sp.type = MT_VAR_STRING;
+      sp.initial_value = sv;
+    }
+    ok = ok && mt_var_define(&s->var_store, &sp, &pids[i]) == MT_SUCCESS;
+  }
+  if (ok) {
+    MtVarValue s_init;
+    ok = mt_var_value_string("temp_init", &s_init) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.scope = MT_VAR_SCOPE_PROJECT,
+                                    .name = "np_bool",
+                                    .type = MT_VAR_BOOL,
+                                    .initial_value = mt_var_value_bool(false),
+                                    .persistent = false},
+                       &npids[0]) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                    .name = "np_i64",
+                                    .type = MT_VAR_INT64,
+                                    .initial_value = mt_var_value_int64(7),
+                                    .persistent = false},
+                       &npids[1]) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.scope = MT_VAR_SCOPE_NODE,
+                                    .owner_node_id = 10U,
+                                    .name = "np_f32",
+                                    .type = MT_VAR_FLOAT,
+                                    .initial_value = mt_var_value_float(2.0f),
+                                    .persistent = false},
+                       &npids[2]) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                    .name = "np_str",
+                                    .type = MT_VAR_STRING,
+                                    .initial_value = s_init,
+                                    .persistent = false},
+                       &npids[3]) == MT_SUCCESS;
+  }
+
+  /* Save bundle (.vars included) and reopen in a clean Studio instance. */
+  ok = ok && studio_save_bundle(s, s->scene_path) == STUDIO_SAVE_OK &&
+       SDL_GetPathInfo(p_vars, NULL);
+  const uint64_t defs_hash = ok ? mt_var_store_hash(&s->var_store) : 0ULL;
+
+  Studio *s2 = calloc(1, sizeof *s2);
+  ok = ok && s2 != NULL && studio_edit_init(s2) &&
+       mt_editor_app_init_empty(&s2->app, 960, 600) == MT_SUCCESS;
+  if (ok) {
+    studio_input_map_defaults(&s2->input_map);
+    studio_game_ui_init(&s2->game_ui);
+    studio_audio_mixer_init(&s2->audio_mixer);
+    studio_camera2d_init(&s2->camera2d);
+    studio_particles_init(&s2->particle_bank, 64);
+    studio_fsm_init(&s2->fsm_bank);
+    studio_ai_bank_init(&s2->ai_bank);
+    studio_timers_init(&s2->timer_bank);
+    studio_asset_reg_init(&s2->asset_registry);
+    studio_hot_module_init(&s2->hot_module);
+    studio_replay_init(&s2->replay);
+    ok = studio_open_project(s2, proj) && s2->var_store.count == 22U &&
+         mt_var_count_persistent(&s2->var_store) == 18U &&
+         mt_var_store_hash(&s2->var_store) == defs_hash;
+  }
+
+  /* Mutate all 18 persistent + 4 non-persistent vars in Play and quick-save. */
+  uint64_t saved_phash = 0ULL;
+  uint64_t saved_rhash = 0ULL;
+  size_t qsave_len = 0U;
+  void *qsave_bytes = NULL;
+  if (ok) {
+    ok = studio_runtime_start_play(s2) &&
+         studio_project_advance(s2, STUDIO_TICK_NS * 6ULL, 1, 0) &&
+         studio_fsm_trigger(&s2->fsm_bank, 10U, "go");
+    for (size_t i = 0U; ok && i < 18U; ++i) {
+      if ((i % 4U) == 0U)
+        ok = mt_var_set(&s2->var_store, pids[i],
+                        mt_var_value_bool((i & 4U) == 0U)) == MT_SUCCESS;
+      else if ((i % 4U) == 1U)
+        ok = mt_var_set(&s2->var_store, pids[i],
+                        mt_var_value_int64((int64_t)(1000 + i * 37U))) ==
+             MT_SUCCESS;
+      else if ((i % 4U) == 2U)
+        ok = mt_var_set(&s2->var_store, pids[i],
+                        mt_var_value_float((float)i * 1.25f - 4.5f)) ==
+             MT_SUCCESS;
+      else {
+        char buf[64];
+        SDL_snprintf(buf, sizeof buf, "B\xc3\xb6l\xc3\xbcm|%zu=ok", i);
+        MtVarValue sv;
+        ok = mt_var_value_string(buf, &sv) == MT_SUCCESS &&
+             mt_var_set(&s2->var_store, pids[i], sv) == MT_SUCCESS;
+      }
+    }
+    MtVarValue dirty_s;
+    ok = ok && mt_var_value_string("dirty_np", &dirty_s) == MT_SUCCESS &&
+         mt_var_set(&s2->var_store, npids[0], mt_var_value_bool(true)) ==
+             MT_SUCCESS &&
+         mt_var_set(&s2->var_store, npids[1], mt_var_value_int64(999)) ==
+             MT_SUCCESS &&
+         mt_var_set(&s2->var_store, npids[2], mt_var_value_float(88.5f)) ==
+             MT_SUCCESS &&
+         mt_var_set(&s2->var_store, npids[3], dirty_s) == MT_SUCCESS;
+    studio_vars_sync_score(s2);
+    ok = ok && studio_quick_save_game(s2);
+    saved_phash = mt_var_store_persistent_hash(&s2->var_store);
+    saved_rhash = studio_runtime_state_hash(s2);
+    qsave_bytes = SDL_LoadFile(p_qsave, &qsave_len);
+    ok = ok && qsave_bytes != NULL && qsave_len > 64U;
+  }
+
+  /* Dirty every var, rename persistent var #0, then quick-load:
+   * all 18 persistent vars restore, all 4 non-persistent vars reset! */
+  if (ok) {
+    ok = mt_var_rename(&s2->var_store, pids[0], "renamed_p00") == MT_SUCCESS &&
+         mt_var_set(&s2->var_store, pids[0], mt_var_value_bool(false)) ==
+             MT_SUCCESS &&
+         mt_var_set(&s2->var_store, pids[1], mt_var_value_int64(-1)) ==
+             MT_SUCCESS &&
+         mt_var_set(&s2->var_store, pids[17], mt_var_value_int64(-2)) ==
+             MT_SUCCESS &&
+         studio_quick_load_game(s2) &&
+         mt_var_store_persistent_hash(&s2->var_store) == saved_phash &&
+         studio_runtime_state_hash(s2) == saved_rhash &&
+         s2->app.preview_score == 1037 &&
+         mt_var_get(&s2->var_store, npids[0])->current_value.as_bool == false &&
+         mt_var_get(&s2->var_store, npids[1])->current_value.as_int64 == 7 &&
+         fabsf(mt_var_get(&s2->var_store, npids[2])->current_value.as_float -
+               2.0f) < 1e-6f &&
+         SDL_strcmp(
+             mt_var_get(&s2->var_store, npids[3])->current_value.as_string,
+             "temp_init") == 0;
+  }
+
+  /* Negative & atomic rollback: missing ID, type mismatch, scope mismatch,
+   * non-persistent target, capacity overflow, and truncated file leave live
+   * state and existing quick.mtsave untouched. */
+  if (ok) {
+    const uint64_t live_hash_before = studio_runtime_state_hash(s2);
+    const MtVarStore store_before = s2->var_store;
+
+    StudioSaveSlot bad_slot = s2->quick_save;
+    bad_slot.persistent_vars.items[0].value = mt_var_value_bool(false);
+    bad_slot.persistent_vars.items[bad_slot.persistent_vars.count] =
+        bad_slot.persistent_vars.items[0];
+    bad_slot.persistent_vars.items[bad_slot.persistent_vars.count].id = 999U;
+    bad_slot.persistent_vars.count++;
+    ok = !studio_save_slot_apply(s2, &bad_slot) &&
+         studio_runtime_state_hash(s2) == live_hash_before &&
+         SDL_memcmp(&s2->var_store, &store_before, sizeof store_before) == 0;
+
+    bad_slot = s2->quick_save;
+    bad_slot.persistent_vars.items[1].type = MT_VAR_FLOAT;
+    bad_slot.persistent_vars.items[1].value = mt_var_value_float(1.0f);
+    ok = ok && !studio_save_slot_apply(s2, &bad_slot) &&
+         studio_runtime_state_hash(s2) == live_hash_before;
+
+    bad_slot = s2->quick_save;
+    bad_slot.persistent_vars.items[2].owner_node_id = 777U;
+    ok = ok && !studio_save_slot_apply(s2, &bad_slot) &&
+         studio_runtime_state_hash(s2) == live_hash_before;
+
+    /* Truncated file & capacity overflow file rejected by reader. */
+    ok = ok && d157_write_file(p_bad_trunc, qsave_bytes, qsave_len / 2U) &&
+         studio_save_slot_read_migrated(&bad_slot, p_bad_trunc,
+                                        STUDIO_SAVE_VERSION_V2) == -1;
+    static const char *const kCapBody = "scene=main\npos=0 0\npvars=65\n";
+    char cap_raw[256];
+    size_t cap_len = 0U;
+    ok = ok &&
+         d157_write_checked(p_bad_cap, "mathot-save-v2", kCapBody, cap_raw,
+                            sizeof cap_raw, &cap_len) &&
+         studio_save_slot_read_migrated(&bad_slot, p_bad_cap,
+                                        STUDIO_SAVE_VERSION_V2) == -1;
+    ok = ok && d157_file_equals(p_qsave, qsave_bytes, qsave_len);
+  }
+
+  /* Legacy v1 save compatibility preserved. */
+  if (ok) {
+    static const char *const kLegacyV1 =
+        "mathot-save-v1\nscene=scenes/main.mtscene\npos=1.500000 0.000000\n"
+        "var=points=40\nvar=collected=20\nvar=rv_keys=2\n";
+    StudioSaveSlot leg_slot;
+    studio_save_slot_init(&leg_slot);
+    ok = d157_write_file(p_v1, kLegacyV1, SDL_strlen(kLegacyV1)) &&
+         studio_save_slot_read_migrated(&leg_slot, p_v1,
+                                        STUDIO_SAVE_VERSION_V2) == 1 &&
+         leg_slot.source_version == STUDIO_SAVE_VERSION_V1 &&
+         leg_slot.version == STUDIO_SAVE_VERSION_V2 &&
+         !leg_slot.has_persistent_vars &&
+         SDL_strcmp(studio_save_slot_get(&leg_slot, "score"), "40") == 0 &&
+         SDL_strcmp(studio_save_slot_get(&leg_slot, "vis_20"), "0") == 0;
+  }
+
+  /* live_debug.c replay digest parity on identical input stream. */
+  if (ok) {
+    if (s2->app.playing) {
+      mt_editor_preview_stop(&s2->app.preview);
+      s2->app.playing = false;
+    }
+    ok = mt_var_reset_all(&s2->var_store, MT_VAR_RESET_ALL, NULL) ==
+             MT_SUCCESS &&
+         studio_runtime_start_play(s2);
+    studio_replay_start_record(&s2->replay, 158ULL);
+    for (int t = 0; ok && t < 16; ++t) {
+      const int dx = t < 10 ? 1 : -1;
+      ok = studio_replay_record_frame(&s2->replay, STUDIO_TICK_NS, dx, 0, 0U) &&
+           studio_project_advance(s2, STUDIO_TICK_NS, dx, 0) &&
+           mt_var_set(&s2->var_store, pids[1],
+                      mt_var_value_int64((int64_t)(t * 5))) == MT_SUCCESS;
+    }
+    studio_vars_sync_score(s2);
+    const uint64_t live_digest = studio_runtime_state_hash(s2);
+    studio_replay_stop(&s2->replay);
+
+    mt_editor_preview_stop(&s2->app.preview);
+    s2->app.playing = false;
+    ok = ok &&
+         mt_var_reset_all(&s2->var_store, MT_VAR_RESET_ALL, NULL) ==
+             MT_SUCCESS &&
+         studio_runtime_start_play(s2);
+    studio_replay_start_playback(&s2->replay);
+    for (int t = 0; ok && t < 16; ++t) {
+      int rdx = 0;
+      int rdy = 0;
+      uint32_t ract = 0U;
+      (void)studio_replay_step_frame(&s2->replay, STUDIO_TICK_NS, &rdx, &rdy,
+                                     &ract);
+      ok = studio_project_advance(s2, STUDIO_TICK_NS, rdx, rdy) &&
+           mt_var_set(&s2->var_store, pids[1],
+                      mt_var_value_int64((int64_t)(t * 5))) == MT_SUCCESS;
+    }
+    studio_vars_sync_score(s2);
+    const uint64_t replay_digest = studio_runtime_state_hash(s2);
+    ok = ok && live_digest == replay_digest;
+  }
+
+  SDL_free(qsave_bytes);
+  if (s2) {
+    mt_editor_app_shutdown(&s2->app);
+    studio_edit_free(s2);
+    studio_runtime_shutdown(s2);
+    SDL_free(s2->tree_workspace);
+    SDL_free(s2->multi_sel);
+    SDL_free(s2->tree_collapsed);
+    SDL_free(s2->locked_ids);
+    free(s2);
+  }
+  if (s) {
+    mt_editor_app_shutdown(&s->app);
+    studio_edit_free(s);
+    studio_runtime_shutdown(s);
+    SDL_free(s->tree_workspace);
+    SDL_free(s->multi_sel);
+    SDL_free(s->tree_collapsed);
+    SDL_free(s->locked_ids);
+    free(s);
+  }
+  for (size_t i = 0U; i < SDL_arraysize(kClean); ++i)
+    (void)SDL_RemovePath(kClean[i]);
+  (void)SDL_RemovePath(p_scenes);
+  (void)SDL_RemovePath(p_saves);
+  (void)SDL_RemovePath(p_assets);
+  (void)SDL_RemovePath(proj);
+
+  if (ok)
+    puts("STUDIO_PERSIST_VARS_D158_OK pvars=18 types=4 scopes=3 "
+         "nonpers_reset=1 rename=1 rollback=1 legacy_v1v2=1 replay_hash=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -2516,5 +2893,6 @@ bool studio_foundation_test_systems(void) {
          check_audio_mixer_studio_d32() && check_empty_boot_and_hub_d151() &&
          check_hud_bindings_same_frame_d155() &&
          check_sample_data_driven_d156() &&
-         check_legacy_migration_zero_write_rollback_d157();
+         check_legacy_migration_zero_write_rollback_d157() &&
+         check_persistent_vars_save_parity_d158();
 }

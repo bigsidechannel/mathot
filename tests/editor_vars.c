@@ -810,6 +810,436 @@ static void test_deterministic_fnv_digest(void) {
   CHECK(mt_var_store_hash(&s1) == mt_var_store_hash(&s2));
 }
 
+static size_t cstr_len(const char *s) {
+  size_t n = 0U;
+  while (s && s[n] != '\0')
+    ++n;
+  return n;
+}
+
+static void test_persistent_snapshot_codec_and_roundtrip(void) {
+  MtVarStore store;
+  mt_var_store_init(&store);
+
+  /* Define 20 persistent vars (all 4 types, all 3 scopes) + 8 non-persistent.
+   */
+  uint64_t pids[20];
+  uint64_t npids[8];
+  char name[MT_VAR_NAME_MAX];
+
+  char max_str[MT_VAR_STRING_MAX];
+  for (size_t i = 0U; i < (size_t)MT_VAR_STRING_MAX - 1U; ++i)
+    max_str[i] = (char)('a' + (int)(i % 26U));
+  max_str[MT_VAR_STRING_MAX - 1U] = '\0';
+
+  for (size_t i = 0U; i < 20U; ++i) {
+    make_indexed_name(name, sizeof(name), "pvar_", i);
+    MtVarSpec spec = {.name = name, .persistent = true};
+    if ((i % 3U) == 0U) {
+      spec.scope = MT_VAR_SCOPE_PROJECT;
+      spec.owner_node_id = 0U;
+    } else if ((i % 3U) == 1U) {
+      spec.scope = MT_VAR_SCOPE_SCENE;
+      spec.owner_node_id = 0U;
+    } else {
+      spec.scope = MT_VAR_SCOPE_NODE;
+      spec.owner_node_id = 10U + (uint64_t)i;
+    }
+    if ((i % 4U) == 0U) {
+      spec.type = MT_VAR_BOOL;
+      spec.initial_value = mt_var_value_bool(false);
+    } else if ((i % 4U) == 1U) {
+      spec.type = MT_VAR_INT64;
+      spec.initial_value = mt_var_value_int64((int64_t)i);
+    } else if ((i % 4U) == 2U) {
+      spec.type = MT_VAR_FLOAT;
+      spec.initial_value = mt_var_value_float(-0.0f);
+    } else {
+      spec.type = MT_VAR_STRING;
+      spec.initial_value = make_string_or_die("init");
+    }
+    CHECK(mt_var_define(&store, &spec, &pids[i]) == MT_SUCCESS);
+  }
+
+  for (size_t i = 0U; i < 8U; ++i) {
+    make_indexed_name(name, sizeof(name), "temp_", i);
+    MtVarSpec spec = {.name = name, .persistent = false};
+    if ((i % 3U) == 0U) {
+      spec.scope = MT_VAR_SCOPE_PROJECT;
+      spec.owner_node_id = 0U;
+    } else if ((i % 3U) == 1U) {
+      spec.scope = MT_VAR_SCOPE_SCENE;
+      spec.owner_node_id = 0U;
+    } else {
+      spec.scope = MT_VAR_SCOPE_NODE;
+      spec.owner_node_id = 500U + (uint64_t)i;
+    }
+    if ((i % 4U) == 0U) {
+      spec.type = MT_VAR_BOOL;
+      spec.initial_value = mt_var_value_bool(false);
+    } else if ((i % 4U) == 1U) {
+      spec.type = MT_VAR_INT64;
+      spec.initial_value = mt_var_value_int64(77);
+    } else if ((i % 4U) == 2U) {
+      spec.type = MT_VAR_FLOAT;
+      spec.initial_value = mt_var_value_float(1.25f);
+    } else {
+      spec.type = MT_VAR_STRING;
+      spec.initial_value = make_string_or_die("clean");
+    }
+    CHECK(mt_var_define(&store, &spec, &npids[i]) == MT_SUCCESS);
+  }
+
+  /* Mutate all 20 persistent vars across edge values and all 8 non-persistent.
+   */
+  const char *const kStrVals[5] = {"", "B\xc3\xb6l\xc3\xbcm 2",
+                                   "pipe|eq=nl\nret\r", "plain text", max_str};
+  const float kFloatVals[5] = {0.0f, -0.0f, 3.1415925f, FLT_MIN, -FLT_MAX};
+  const int64_t kIntVals[5] = {INT64_MIN, -42, 0, 1337, INT64_MAX};
+  for (size_t i = 0U; i < 20U; ++i) {
+    const size_t k = i / 4U;
+    if ((i % 4U) == 0U)
+      CHECK(mt_var_set(&store, pids[i], mt_var_value_bool((k & 1U) == 0U)) ==
+            MT_SUCCESS);
+    else if ((i % 4U) == 1U)
+      CHECK(mt_var_set(&store, pids[i], mt_var_value_int64(kIntVals[k])) ==
+            MT_SUCCESS);
+    else if ((i % 4U) == 2U)
+      CHECK(mt_var_set(&store, pids[i], mt_var_value_float(kFloatVals[k])) ==
+            MT_SUCCESS);
+    else
+      CHECK(mt_var_set(&store, pids[i], make_string_or_die(kStrVals[k])) ==
+            MT_SUCCESS);
+  }
+  for (size_t i = 0U; i < 8U; ++i) {
+    if ((i % 4U) == 0U)
+      CHECK(mt_var_set(&store, npids[i], mt_var_value_bool(true)) ==
+            MT_SUCCESS);
+    else if ((i % 4U) == 1U)
+      CHECK(mt_var_set(&store, npids[i], mt_var_value_int64(-999)) ==
+            MT_SUCCESS);
+    else if ((i % 4U) == 2U)
+      CHECK(mt_var_set(&store, npids[i], mt_var_value_float(99.5f)) ==
+            MT_SUCCESS);
+    else
+      CHECK(mt_var_set(&store, npids[i], make_string_or_die("dirty")) ==
+            MT_SUCCESS);
+  }
+
+  /* Capture snapshot: exactly 20 persistent vars, 0 non-persistent. */
+  MtVarPersistSnapshot snap;
+  mt_var_persist_init(&snap);
+  CHECK(mt_var_persist_capture(&store, &snap) == MT_SUCCESS);
+  CHECK(snap.count == 20U);
+  const uint64_t expected_phash = mt_var_persist_hash(&snap);
+  CHECK(expected_phash == mt_var_store_persistent_hash(&store));
+
+  /* Serialize & parse checksummed text snapshot. */
+  static char text_buf[32768];
+  size_t text_len = 0U;
+  CHECK(mt_var_persist_format_text(&snap, text_buf, sizeof(text_buf),
+                                   &text_len) == MT_SUCCESS);
+  CHECK(text_len > 0U && text_len < sizeof(text_buf));
+
+  MtVarPersistSnapshot parsed;
+  mt_var_persist_init(&parsed);
+  MtVarPersistStatus st = MT_VAR_PERSIST_ERR_SYNTAX;
+  CHECK(mt_var_persist_parse_text(text_buf, text_len, &parsed, &st) ==
+        MT_SUCCESS);
+  CHECK(st == MT_VAR_PERSIST_OK);
+  CHECK(parsed.count == 20U);
+  CHECK(mt_var_persist_hash(&parsed) == expected_phash);
+
+  /* Rename 4 persistent variables, overwrite every var with bogus values, then
+   * restore: persistent vars recover by stable ID, non-persistent reset. */
+  CHECK(mt_var_rename(&store, pids[0], "renamed_bool") == MT_SUCCESS);
+  CHECK(mt_var_rename(&store, pids[1], "renamed_int") == MT_SUCCESS);
+  CHECK(mt_var_rename(&store, pids[2], "renamed_float") == MT_SUCCESS);
+  CHECK(mt_var_rename(&store, pids[3], "renamed_str") == MT_SUCCESS);
+  for (size_t i = 0U; i < 20U; ++i) {
+    if ((i % 4U) == 0U)
+      CHECK(mt_var_set(&store, pids[i], mt_var_value_bool(false)) ==
+            MT_SUCCESS);
+    else if ((i % 4U) == 1U)
+      CHECK(mt_var_set(&store, pids[i], mt_var_value_int64(12345)) ==
+            MT_SUCCESS);
+    else if ((i % 4U) == 2U)
+      CHECK(mt_var_set(&store, pids[i], mt_var_value_float(7.75f)) ==
+            MT_SUCCESS);
+    else
+      CHECK(mt_var_set(&store, pids[i], make_string_or_die("wrong")) ==
+            MT_SUCCESS);
+  }
+  CHECK(mt_var_persist_apply(&store, &parsed, &st) == MT_SUCCESS);
+  CHECK(st == MT_VAR_PERSIST_OK);
+  CHECK(mt_var_store_persistent_hash(&store) == expected_phash);
+
+  for (size_t i = 0U; i < 20U; ++i) {
+    const size_t k = i / 4U;
+    const MtVarEntry *e = mt_var_get(&store, pids[i]);
+    CHECK(e != nullptr);
+    if ((i % 4U) == 0U)
+      CHECK(e->current_value.as_bool == ((k & 1U) == 0U));
+    else if ((i % 4U) == 1U)
+      CHECK(e->current_value.as_int64 == kIntVals[k]);
+    else if ((i % 4U) == 2U)
+      CHECK(e->current_value.as_float ==
+            (kFloatVals[k] == 0.0f ? 0.0f : kFloatVals[k]));
+    else
+      CHECK(cstr_eq((StrSpanPair){e->current_value.as_string, kStrVals[k],
+                                  MT_VAR_STRING_MAX}));
+  }
+  for (size_t i = 0U; i < 8U; ++i) {
+    const MtVarEntry *e = mt_var_get(&store, npids[i]);
+    CHECK(e != nullptr);
+    CHECK(mt_var_value_equal(
+        (MtVarValuePair){.lhs = &e->current_value, .rhs = &e->initial_value}));
+  }
+
+  /* mt_var_reset_all across all scopes. */
+  CHECK(mt_var_set(&store, npids[0], mt_var_value_bool(true)) == MT_SUCCESS);
+  CHECK(mt_var_set(&store, npids[1], mt_var_value_int64(999)) == MT_SUCCESS);
+  CHECK(mt_var_set(&store, npids[2], mt_var_value_float(4.5f)) == MT_SUCCESS);
+  size_t reset_n = 0U;
+  CHECK(mt_var_reset_all(&store, MT_VAR_RESET_NON_PERSISTENT, &reset_n) ==
+        MT_SUCCESS);
+  CHECK(reset_n == 3U);
+  CHECK(mt_var_store_persistent_hash(&store) == expected_phash);
+
+  /* Scene .vars definition codec roundtrip preserving ID gap and next_id. */
+  CHECK(mt_var_remove(&store, npids[7]) == MT_SUCCESS);
+  size_t defs_len = 0U;
+  CHECK(mt_var_store_format_text(&store, text_buf, sizeof(text_buf),
+                                 &defs_len) == MT_SUCCESS);
+  MtVarStore reloaded;
+  mt_var_store_init(&reloaded);
+  CHECK(mt_var_store_parse_text(text_buf, defs_len, &reloaded, &st) ==
+        MT_SUCCESS);
+  CHECK(st == MT_VAR_PERSIST_OK);
+  CHECK(reloaded.count == store.count && reloaded.next_id == store.next_id);
+  CHECK(mt_var_get(&reloaded, pids[3]) != nullptr);
+  CHECK(cstr_eq((StrSpanPair){mt_var_get(&reloaded, pids[3])->name,
+                              "renamed_str", MT_VAR_NAME_MAX}));
+  CHECK(mt_var_persist_apply(&reloaded, &parsed, &st) == MT_SUCCESS);
+  CHECK(mt_var_store_persistent_hash(&reloaded) == expected_phash);
+
+  /* Full 64-variable persistent capacity roundtrip (all 4 types). */
+  MtVarStore full;
+  mt_var_store_init(&full);
+  for (size_t i = 0U; i < (size_t)MT_VAR_STORE_MAX; ++i) {
+    make_indexed_name(name, sizeof(name), "full_", i);
+    MtVarSpec sp = {.scope = MT_VAR_SCOPE_PROJECT,
+                    .owner_node_id = 0U,
+                    .name = name,
+                    .persistent = true};
+    if ((i % 4U) == 0U) {
+      sp.type = MT_VAR_BOOL;
+      sp.initial_value = mt_var_value_bool((i & 4U) != 0U);
+    } else if ((i % 4U) == 1U) {
+      sp.type = MT_VAR_INT64;
+      sp.initial_value = mt_var_value_int64((int64_t)(i * 100U));
+    } else if ((i % 4U) == 2U) {
+      sp.type = MT_VAR_FLOAT;
+      sp.initial_value = mt_var_value_float((float)i * 0.5f);
+    } else {
+      sp.type = MT_VAR_STRING;
+      sp.initial_value = make_string_or_die(name);
+    }
+    uint64_t fid = 0U;
+    CHECK(mt_var_define(&full, &sp, &fid) == MT_SUCCESS);
+    if ((i % 4U) == 1U)
+      CHECK(mt_var_set(&full, fid, mt_var_value_int64((int64_t)i + 5000)) ==
+            MT_SUCCESS);
+  }
+  MtVarPersistSnapshot full_snap;
+  mt_var_persist_init(&full_snap);
+  CHECK(mt_var_persist_capture(&full, &full_snap) == MT_SUCCESS);
+  CHECK(full_snap.count == (size_t)MT_VAR_STORE_MAX);
+  CHECK(mt_var_persist_format_text(&full_snap, text_buf, sizeof(text_buf),
+                                   &text_len) == MT_SUCCESS);
+  MtVarPersistSnapshot full_re;
+  mt_var_persist_init(&full_re);
+  CHECK(mt_var_persist_parse_text(text_buf, text_len, &full_re, &st) ==
+        MT_SUCCESS);
+  CHECK(full_re.count == (size_t)MT_VAR_STORE_MAX);
+  CHECK(mt_var_persist_hash(&full_re) == mt_var_persist_hash(&full_snap));
+}
+
+static void test_persistent_negative_and_atomic_rollback(void) {
+  MtVarStore store;
+  mt_var_store_init(&store);
+
+  uint64_t id_i = 0U;
+  uint64_t id_f = 0U;
+  uint64_t id_n = 0U;
+  uint64_t id_np = 0U;
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_PROJECT,
+                                   .name = "gold",
+                                   .type = MT_VAR_INT64,
+                                   .initial_value = mt_var_value_int64(10),
+                                   .persistent = true},
+                      &id_i) == MT_SUCCESS);
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                   .name = "ratio",
+                                   .type = MT_VAR_FLOAT,
+                                   .initial_value = mt_var_value_float(1.5f),
+                                   .persistent = true},
+                      &id_f) == MT_SUCCESS);
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_NODE,
+                                   .owner_node_id = 42U,
+                                   .name = "hp",
+                                   .type = MT_VAR_INT64,
+                                   .initial_value = mt_var_value_int64(100),
+                                   .persistent = true},
+                      &id_n) == MT_SUCCESS);
+  CHECK(mt_var_define(&store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                   .name = "ephemeral",
+                                   .type = MT_VAR_INT64,
+                                   .initial_value = mt_var_value_int64(0),
+                                   .persistent = false},
+                      &id_np) == MT_SUCCESS);
+  CHECK(mt_var_set(&store, id_i, mt_var_value_int64(55)) == MT_SUCCESS);
+  CHECK(mt_var_set(&store, id_np, mt_var_value_int64(88)) == MT_SUCCESS);
+
+  MtVarPersistSnapshot good;
+  mt_var_persist_init(&good);
+  CHECK(mt_var_persist_capture(&store, &good) == MT_SUCCESS);
+
+  const MtVarStore snap = store;
+  const StoreExpect expect = {.snapshot = &snap,
+                              .expected_hash = mt_var_store_hash(&store),
+                              .expected_changes = store.change_counter};
+  MtVarPersistStatus st = MT_VAR_PERSIST_OK;
+
+  /* 1. Missing ID after valid record -> zero mutation. */
+  MtVarPersistSnapshot bad = good;
+  bad.items[0].value = mt_var_value_int64(999);
+  bad.items[bad.count] = bad.items[0];
+  bad.items[bad.count].id = 9999U;
+  bad.count++;
+  CHECK(mt_var_persist_apply(&store, &bad, &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_VAR_PERSIST_ERR_MISSING_ID);
+  assert_store_unchanged(&store, expect);
+
+  /* 2. Type mismatch -> zero mutation. */
+  bad = good;
+  bad.items[0].value = mt_var_value_int64(777);
+  bad.items[1].type = MT_VAR_INT64;
+  bad.items[1].value = mt_var_value_int64(3);
+  CHECK(mt_var_persist_apply(&store, &bad, &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_VAR_PERSIST_ERR_TYPE_MISMATCH);
+  assert_store_unchanged(&store, expect);
+
+  /* 3. Scope / owner_node_id mismatch -> zero mutation. */
+  bad = good;
+  bad.items[2].owner_node_id = 43U;
+  CHECK(mt_var_persist_apply(&store, &bad, &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_VAR_PERSIST_ERR_SCOPE_MISMATCH);
+  assert_store_unchanged(&store, expect);
+
+  /* 4. Targeting non-persistent variable -> zero mutation. */
+  bad = good;
+  bad.items[bad.count] = (MtVarPersistRecord){.id = id_np,
+                                              .owner_node_id = 0U,
+                                              .scope = MT_VAR_SCOPE_SCENE,
+                                              .type = MT_VAR_INT64,
+                                              .name = "ephemeral",
+                                              .value = mt_var_value_int64(12)};
+  bad.count++;
+  CHECK(mt_var_persist_apply(&store, &bad, &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_VAR_PERSIST_ERR_NOT_PERSISTENT);
+  assert_store_unchanged(&store, expect);
+
+  /* 5. Duplicate ID in snapshot -> zero mutation. */
+  bad = good;
+  bad.items[bad.count++] = good.items[0];
+  CHECK(mt_var_persist_apply(&store, &bad, &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_VAR_PERSIST_ERR_DUPLICATE_ID);
+  assert_store_unchanged(&store, expect);
+
+  /* 6. Capacity overflow in snapshot -> zero mutation. */
+  bad = good;
+  bad.count = (size_t)MT_VAR_PERSIST_MAX + 1U;
+  CHECK(mt_var_persist_apply(&store, &bad, &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_VAR_PERSIST_ERR_CAPACITY);
+  assert_store_unchanged(&store, expect);
+
+  /* 7. Corrupt / truncated / bad-version / NUL / NaN / bad-hex text rejected
+   *    without mutating output snapshot or store. */
+  static char valid_text[4096];
+  size_t valid_len = 0U;
+  CHECK(mt_var_persist_format_text(&good, valid_text, sizeof(valid_text),
+                                   &valid_len) == MT_SUCCESS);
+
+  MtVarPersistSnapshot keep = good;
+  const uint64_t keep_hash = mt_var_persist_hash(&keep);
+
+  /* Corrupt checksum */
+  valid_text[30] = valid_text[30] == 'a' ? 'b' : 'a';
+  CHECK(mt_var_persist_parse_text(valid_text, valid_len, &keep, &st) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(st == MT_VAR_PERSIST_ERR_CHECKSUM);
+  CHECK(mt_var_persist_hash(&keep) == keep_hash);
+
+  /* Truncated text */
+  CHECK(mt_var_persist_format_text(&good, valid_text, sizeof(valid_text),
+                                   &valid_len) == MT_SUCCESS);
+  CHECK(mt_var_persist_parse_text(valid_text, valid_len - 5U, &keep, &st) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_var_persist_hash(&keep) == keep_hash);
+
+  /* Embedded NUL */
+  static const char kNulText[] =
+      "mathot-vars-save-v1\nchecksum=0000000000000000\ncount=0\0\n";
+  CHECK(mt_var_persist_parse_text(kNulText, sizeof(kNulText) - 1U, &keep,
+                                  &st) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_var_persist_hash(&keep) == keep_hash);
+
+  /* Unsupported version & leading zero */
+  static const char kV2[] =
+      "mathot-vars-save-v2\nchecksum=0000000000000000\ncount=0\n";
+  CHECK(mt_var_persist_parse_text(kV2, cstr_len(kV2), &keep, &st) ==
+        MT_ERROR_UNSUPPORTED);
+  CHECK(st == MT_VAR_PERSIST_ERR_VERSION);
+
+  static const char kV01[] =
+      "mathot-vars-save-v01\nchecksum=0000000000000000\ncount=0\n";
+  CHECK(mt_var_persist_parse_text(kV01, cstr_len(kV01), &keep, &st) ==
+        MT_ERROR_INVALID_ARGUMENT);
+
+  /* Record parse negatives: NaN float hex, Inf float hex, odd/NUL string hex */
+  MtVarPersistRecord rec_keep = good.items[0];
+  static const char *const kBadRecs[] = {
+      "1|0|0|2|ratio|7fc00000", /* NaN */
+      "1|0|0|2|ratio|7f800000", /* +Inf */
+      "1|0|0|3|lbl|414",        /* odd hex */
+      "1|0|0|3|lbl|410042",     /* embedded NUL */
+      "1|0|0|0|flag|2",         /* invalid bool */
+      "0|0|0|1|bad|5",          /* id == 0 */
+      "1|2|0|1|node_no_own|5",  /* NODE owner == 0 */
+  };
+  for (size_t i = 0U; i < sizeof(kBadRecs) / sizeof(kBadRecs[0]); ++i) {
+    CHECK(mt_var_persist_parse_record(kBadRecs[i], cstr_len(kBadRecs[i]),
+                                      &rec_keep,
+                                      &st) == MT_ERROR_INVALID_ARGUMENT);
+    CHECK(rec_keep.id == good.items[0].id);
+  }
+
+  /* Buffer too small */
+  char tiny[16];
+  CHECK(mt_var_persist_format_text(&good, tiny, sizeof(tiny), nullptr) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_var_store_format_text(&store, tiny, sizeof(tiny), nullptr) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_var_store_parse_text(kV2, cstr_len(kV2), &store, &st) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  assert_store_unchanged(&store, expect);
+}
+
 int main(void) {
   test_empty_and_validation();
   test_scopes_types_and_change_counter();
@@ -818,6 +1248,8 @@ int main(void) {
   test_reset_scope_and_reset_one();
   test_atomic_error_invariance();
   test_deterministic_fnv_digest();
+  test_persistent_snapshot_codec_and_roundtrip();
+  test_persistent_negative_and_atomic_rollback();
   printf("EDITOR_VARS_OK slots=%u\n", (unsigned)MT_VAR_STORE_MAX);
   return 0;
 }

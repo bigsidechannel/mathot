@@ -379,8 +379,7 @@ static bool la_build(Studio *s, char **args) {
       return false;
     }
   }
-  const uint64_t rec_hash =
-      studio_replay_runtime_hash(&s->app.preview.runtime, s->app.preview_score);
+  const uint64_t rec_hash = studio_runtime_state_hash(s);
   const uint64_t rlog_hash = mt_replay_hash(&s->replay.log);
   const int64_t rec_score = s->app.preview_score;
   const int64_t rec_keys = studio_var_get(s, "keys");
@@ -408,7 +407,278 @@ static bool la_build(Studio *s, char **args) {
          (unsigned long long)rlog_hash, (unsigned long long)rec_hash,
          s->replay.log.count);
   fflush(stdout);
-  return true;
+
+  /* D15.8: Build second project with 18 persistent vars (4 types, 3 scopes)
+   * + 4 non-persistent vars + C23 module + mid-run save + 4 negative saves. */
+  char pv_proj[1152], pv_rply[1152], pv_cont[1152], pv_mid[1152],
+      pv_live_st[1152], pv_bad_miss[1152], pv_bad_type[1152], pv_bad_cap[1152],
+      pv_bad_trunc[1152];
+  if (SDL_snprintf(pv_proj, sizeof pv_proj, "%s_pvars_proj", out_prefix) >=
+          (int)sizeof pv_proj ||
+      SDL_snprintf(pv_rply, sizeof pv_rply, "%s_pvars.mtrply", out_prefix) >=
+          (int)sizeof pv_rply ||
+      SDL_snprintf(pv_cont, sizeof pv_cont, "%s_pvars_cont.mtrply",
+                   out_prefix) >= (int)sizeof pv_cont ||
+      SDL_snprintf(pv_mid, sizeof pv_mid, "%s_pvars_mid.mtsave", out_prefix) >=
+          (int)sizeof pv_mid ||
+      SDL_snprintf(pv_live_st, sizeof pv_live_st, "%s_pvars_ed_live.state",
+                   out_prefix) >= (int)sizeof pv_live_st ||
+      SDL_snprintf(pv_bad_miss, sizeof pv_bad_miss, "%s_pvars_bad_miss.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_miss ||
+      SDL_snprintf(pv_bad_type, sizeof pv_bad_type, "%s_pvars_bad_type.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_type ||
+      SDL_snprintf(pv_bad_cap, sizeof pv_bad_cap, "%s_pvars_bad_cap.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_cap ||
+      SDL_snprintf(pv_bad_trunc, sizeof pv_bad_trunc,
+                   "%s_pvars_bad_trunc.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_trunc) {
+    return false;
+  }
+
+  if (!studio_new_project(s, pv_proj, "PersistVarsD158"))
+    return false;
+  s->app.scene.count = 0;
+  s->studio_rule_count = 0;
+  s->tiles = (TileSnap){0};
+  studio_fsm_clear(&s->fsm_bank);
+  studio_input_map_defaults(&s->input_map);
+  studio_game_ui_clear(&s->game_ui);
+  studio_audio_mixer_clear(&s->audio_mixer);
+  studio_camera2d_init(&s->camera2d);
+  mt_var_store_init(&s->var_store);
+  studio_import(s, red_png);
+  studio_import(s, green_png);
+  if (!la_add_node(s, 10U, "Hero", "assets/hero.png", (MtVec2){-2.0f, 0.0f}) ||
+      !la_add_node(s, 20U, "Beacon", "assets/coin.png", (MtVec2){2.0f, 0.0f}) ||
+      studio_fsm_get_or_add(&s->fsm_bank, 10U, "Idle") < 0 ||
+      !studio_fsm_add_transition(&s->fsm_bank, 10U, "Idle", "boost",
+                                 "Charged")) {
+    return false;
+  }
+  s->studio_rule_count = 1;
+  s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                    .effect = SR_ACT_MOVE,
+                                    .source_id = 10U,
+                                    .speed = 3.0f};
+
+  for (size_t i = 0U; i < 18U; ++i) {
+    char vname[32];
+    if (i == 1U)
+      SDL_strlcpy(vname, "score", sizeof vname);
+    else
+      SDL_snprintf(vname, sizeof vname, "pv_%02zu", i);
+    MtVarSpec sp = {.name = vname, .persistent = true};
+    if ((i % 3U) == 0U) {
+      sp.scope = MT_VAR_SCOPE_PROJECT;
+      sp.owner_node_id = 0U;
+    } else if ((i % 3U) == 1U) {
+      sp.scope = MT_VAR_SCOPE_SCENE;
+      sp.owner_node_id = 0U;
+    } else {
+      sp.scope = MT_VAR_SCOPE_NODE;
+      sp.owner_node_id = (i & 1U) == 0U ? 10U : 20U;
+    }
+    if ((i % 4U) == 0U) {
+      sp.type = MT_VAR_BOOL;
+      sp.initial_value = mt_var_value_bool(false);
+    } else if ((i % 4U) == 1U) {
+      sp.type = MT_VAR_INT64;
+      sp.initial_value = mt_var_value_int64((int64_t)i);
+    } else if ((i % 4U) == 2U) {
+      sp.type = MT_VAR_FLOAT;
+      sp.initial_value = mt_var_value_float(0.25f);
+    } else {
+      MtVarValue sv;
+      if (mt_var_value_string("start", &sv) != MT_SUCCESS)
+        return false;
+      sp.type = MT_VAR_STRING;
+      sp.initial_value = sv;
+    }
+    if (mt_var_define(&s->var_store, &sp, NULL) != MT_SUCCESS)
+      return false;
+  }
+  {
+    MtVarValue np_sv;
+    if (mt_var_value_string("ephemeral", &np_sv) != MT_SUCCESS ||
+        mt_var_define(&s->var_store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_PROJECT,
+                                   .name = "np_flag",
+                                   .type = MT_VAR_BOOL,
+                                   .initial_value = mt_var_value_bool(false),
+                                   .persistent = false},
+                      NULL) != MT_SUCCESS ||
+        mt_var_define(&s->var_store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                   .name = "np_cnt",
+                                   .type = MT_VAR_INT64,
+                                   .initial_value = mt_var_value_int64(3),
+                                   .persistent = false},
+                      NULL) != MT_SUCCESS ||
+        mt_var_define(&s->var_store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_NODE,
+                                   .owner_node_id = 10U,
+                                   .name = "np_rate",
+                                   .type = MT_VAR_FLOAT,
+                                   .initial_value = mt_var_value_float(1.5f),
+                                   .persistent = false},
+                      NULL) != MT_SUCCESS ||
+        mt_var_define(&s->var_store,
+                      &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                   .name = "np_tag",
+                                   .type = MT_VAR_STRING,
+                                   .initial_value = np_sv,
+                                   .persistent = false},
+                      NULL) != MT_SUCCESS)
+      return false;
+  }
+
+  static const char *const kPvModSrc =
+      "#include \"mathot_sdk2d.h\"\n"
+      "#include <stdio.h>\n"
+      "static int g_step_cnt;\n"
+      "static bool pv_init(void *ctx) { (void)ctx; g_step_cnt = 0; return "
+      "true; }\n"
+      "static void pv_step(void *ctx, float dt) {\n"
+      "  (void)dt;\n"
+      "  MtSdk2D *sdk = (MtSdk2D *)ctx;\n"
+      "  if (!sdk || !sdk->var_find) return;\n"
+      "  g_step_cnt++;\n"
+      "  const bool jmp = sdk->input_pressed && sdk->input_pressed(sdk, "
+      "\"Jump\");\n"
+      "  const bool act = sdk->input_held && sdk->input_held(sdk, "
+      "\"Interact\");\n"
+      "  if (jmp && sdk->fsm_trigger) (void)sdk->fsm_trigger(sdk, 10U, "
+      "\"boost\");\n"
+      "  for (int i = 0; i < 18; ++i) {\n"
+      "    char nm[32];\n"
+      "    if (i == 1) snprintf(nm, sizeof nm, \"score\");\n"
+      "    else snprintf(nm, sizeof nm, \"pv_%02d\", i);\n"
+      "    const uint64_t id = sdk->var_find(sdk, nm);\n"
+      "    if (id == 0ULL) continue;\n"
+      "    if ((i % 4) == 0) {\n"
+      "      if (jmp || act) (void)sdk->var_set_bool(sdk, id, ((i + "
+      "g_step_cnt) & 1) != 0);\n"
+      "    } else if ((i % 4) == 1) {\n"
+      "      int64_t cur = 0;\n"
+      "      if (sdk->var_get_i64 && sdk->var_get_i64(sdk, id, &cur)) {\n"
+      "        const int64_t delta = (act ? 3 : 1) + (jmp ? 5 : 0);\n"
+      "        (void)sdk->var_set_i64(sdk, id, cur + delta);\n"
+      "      }\n"
+      "    } else if ((i % 4) == 2) {\n"
+      "      float cur = 0.0f;\n"
+      "      if (sdk->var_get_f32 && sdk->var_get_f32(sdk, id, &cur))\n"
+      "        (void)sdk->var_set_f32(sdk, id, cur + (act ? 0.5f : 0.125f));\n"
+      "    } else {\n"
+      "      char sv[64];\n"
+      "      snprintf(sv, sizeof sv, \"st_%d_%d|%s\", i, g_step_cnt, act ? "
+      "\"A\" : \"B\");\n"
+      "      (void)sdk->var_set_str(sdk, id, sv);\n"
+      "    }\n"
+      "  }\n"
+      "  (void)sdk->var_set_bool(sdk, sdk->var_find(sdk, \"np_flag\"), "
+      "true);\n"
+      "  (void)sdk->var_set_i64(sdk, sdk->var_find(sdk, \"np_cnt\"), 777);\n"
+      "  (void)sdk->var_set_f32(sdk, sdk->var_find(sdk, \"np_rate\"), 9.25f);\n"
+      "  (void)sdk->var_set_str(sdk, sdk->var_find(sdk, \"np_tag\"), "
+      "\"dirty\");\n"
+      "}\n"
+      "static const MtHotModuleApi kApi = {\n"
+      "    MT_SDK2D_ABI_V2, pv_init, pv_step, NULL, NULL, NULL};\n"
+      "#ifdef _WIN32\n__declspec(dllexport)\n#endif\n"
+      "const MtHotModuleApi *mathot_hot_module_api(void) { return &kApi; }\n";
+
+  if (!studio_c23_init_project_script(s) ||
+      SDL_snprintf(script_path, sizeof script_path, "%s/scripts/game_module.c",
+                   pv_proj) >= (int)sizeof script_path ||
+      !la_write_text(script_path, kPvModSrc) ||
+      !studio_c23_build_and_reload_project(s) || !editor_save_current(s) ||
+      studio_dirty(s)) {
+    fprintf(stderr, "logic_adv build: pvars project save/build failed\n");
+    return false;
+  }
+
+  s->layout.viewport = (MtRect){0.0f, 0.0f, 640.0f, 480.0f};
+  s->home_zoom = 40.0f;
+  s->app.camera = (MtCamera2){.zoom = 40.0f};
+  if (!studio_runtime_start_play(s)) {
+    s->layout.viewport = saved_vp;
+    return false;
+  }
+  studio_replay_start_record(&s->replay, 20270102ULL);
+  StudioSaveSlot mid_slot = {0};
+  studio_save_slot_init(&mid_slot);
+  bool pv_ok = true;
+  for (int t = 0; pv_ok && t < 36; ++t) {
+    const int dx = t < 24 ? 1 : -1;
+    uint32_t act = 0U;
+    if (t == 8 || t == 22)
+      act |= STUDIO_REPLAY_ACT_JUMP;
+    if (t >= 10 && t <= 16)
+      act |= STUDIO_REPLAY_ACT_INTERACT;
+    studio_input_map_begin_frame(&s->input_map);
+    studio_replay_apply_to_input(&s->input_map, dx, 0, act);
+    pv_ok =
+        studio_replay_record_frame(&s->replay, STUDIO_TICK_NS, dx, 0, act) &&
+        studio_project_advance(s, STUDIO_TICK_NS, dx, 0);
+    if (pv_ok && t == 17) {
+      studio_vars_sync_score(s);
+      pv_ok = studio_save_slot_capture(s, &mid_slot) &&
+              mid_slot.has_persistent_vars &&
+              mid_slot.persistent_vars.count == 18U &&
+              studio_save_slot_write_versioned(&mid_slot,
+                                               STUDIO_SAVE_VERSION_V2, pv_mid);
+    }
+  }
+  studio_replay_stop(&s->replay);
+  pv_ok = pv_ok && studio_replay_save_file(&s->replay, pv_rply) &&
+          studio_write_runtime_state(s, 36, pv_live_st);
+  la_stop_play(s);
+  studio_hot_module_unload(&s->hot_module);
+  s->layout.viewport = saved_vp;
+
+  /* Continuation replay (18 frames). */
+  studio_replay_start_record(&s->replay, 20270103ULL);
+  for (int t = 0; pv_ok && t < 18; ++t) {
+    const int dx = t < 6 ? 1 : -1;
+    const uint32_t act = (t == 4) ? STUDIO_REPLAY_ACT_JUMP : 0U;
+    pv_ok = studio_replay_record_frame(&s->replay, STUDIO_TICK_NS, dx, 0, act);
+  }
+  studio_replay_stop(&s->replay);
+  pv_ok = pv_ok && studio_replay_save_file(&s->replay, pv_cont);
+
+  /* Write 4 negative saves: missing ID, type mismatch, cap overflow, truncated.
+   */
+  if (pv_ok) {
+    StudioSaveSlot bad_m = mid_slot;
+    bad_m.persistent_vars.items[bad_m.persistent_vars.count] =
+        bad_m.persistent_vars.items[0];
+    bad_m.persistent_vars.items[bad_m.persistent_vars.count].id = 999U;
+    bad_m.persistent_vars.count++;
+    StudioSaveSlot bad_t = mid_slot;
+    bad_t.persistent_vars.items[1].type = MT_VAR_FLOAT;
+    bad_t.persistent_vars.items[1].value = mt_var_value_float(4.5f);
+    size_t mid_len = 0U;
+    void *mid_raw = SDL_LoadFile(pv_mid, &mid_len);
+    static const char *const kCapBody = "scene=main\npos=0 0\npvars=65\n";
+    uint64_t cap_sum = 14695981039346656037ULL;
+    for (size_t bi = 0U; kCapBody[bi] != '\0'; ++bi) {
+      cap_sum ^= (uint64_t)(unsigned char)kCapBody[bi];
+      cap_sum *= 1099511628211ULL;
+    }
+    char cap_doc[256];
+    SDL_snprintf(cap_doc, sizeof cap_doc,
+                 "mathot-save-v2\nchecksum=%016llx\n%s",
+                 (unsigned long long)cap_sum, kCapBody);
+    pv_ok = mid_raw != NULL && mid_len > 64U &&
+            studio_save_slot_write_versioned(&bad_m, STUDIO_SAVE_VERSION_V2,
+                                             pv_bad_miss) &&
+            studio_save_slot_write_versioned(&bad_t, STUDIO_SAVE_VERSION_V2,
+                                             pv_bad_type) &&
+            la_write_text(pv_bad_cap, cap_doc) &&
+            SDL_SaveFile(pv_bad_trunc, mid_raw, mid_len / 2U);
+    SDL_free(mid_raw);
+  }
+  return pv_ok;
 }
 
 static bool la_reopen(Studio *s, char **args) {
@@ -505,8 +775,7 @@ static bool la_reopen(Studio *s, char **args) {
     studio_hot_module_unload(&s->hot_module);
     return false;
   }
-  const uint64_t hash_v1 =
-      studio_replay_runtime_hash(&s->app.preview.runtime, s->app.preview_score);
+  const uint64_t hash_v1 = studio_runtime_state_hash(s);
   const int64_t score_v1 = s->app.preview_score;
   la_stop_play(s);
 
@@ -528,8 +797,7 @@ static bool la_reopen(Studio *s, char **args) {
     studio_hot_module_unload(&s->hot_module);
     return false;
   }
-  const uint64_t hash_v2 =
-      studio_replay_runtime_hash(&s->app.preview.runtime, s->app.preview_score);
+  const uint64_t hash_v2 = studio_runtime_state_hash(s);
   const int64_t score_v2 = s->app.preview_score;
   const uint64_t px_diff = la_images_diff(&img_v1, &img_v2);
   mt_image_free(&img_v1);
@@ -558,8 +826,7 @@ static bool la_reopen(Studio *s, char **args) {
     studio_hot_module_unload(&s->hot_module);
     return false;
   }
-  const uint64_t rep_hash =
-      studio_replay_runtime_hash(&s->app.preview.runtime, s->app.preview_score);
+  const uint64_t rep_hash = studio_runtime_state_hash(s);
   const int64_t rep_score = s->app.preview_score;
   const int64_t rep_keys = studio_var_get(s, "keys");
   const char *rep_fsm = studio_fsm_state(&s->fsm_bank, 10U);
@@ -577,6 +844,116 @@ static bool la_reopen(Studio *s, char **args) {
   printf("LOGIC_ADV_REPLAY_OK score=%lld keys=%lld fsm=%s hash=%016llx\n",
          (long long)rep_score, (long long)rep_keys, rep_fsm,
          (unsigned long long)rep_hash);
+  fflush(stdout);
+
+  /* D15.8: Reopen pvars_proj, verify .vars load, live_debug replay parity,
+   * mid-save continuation with non-persistent reset, and 4 negative saves. */
+  char pv_proj[1152], pv_rply[1152], pv_cont[1152], pv_mid[1152],
+      pv_rep_st[1152], pv_cont_st[1152], pv_bad_miss[1152], pv_bad_type[1152],
+      pv_bad_cap[1152], pv_bad_trunc[1152];
+  if (SDL_snprintf(pv_proj, sizeof pv_proj, "%s_pvars_proj", out_prefix) >=
+          (int)sizeof pv_proj ||
+      SDL_snprintf(pv_rply, sizeof pv_rply, "%s_pvars.mtrply", out_prefix) >=
+          (int)sizeof pv_rply ||
+      SDL_snprintf(pv_cont, sizeof pv_cont, "%s_pvars_cont.mtrply",
+                   out_prefix) >= (int)sizeof pv_cont ||
+      SDL_snprintf(pv_mid, sizeof pv_mid, "%s_pvars_mid.mtsave", out_prefix) >=
+          (int)sizeof pv_mid ||
+      SDL_snprintf(pv_rep_st, sizeof pv_rep_st, "%s_pvars_ed_replay.state",
+                   out_prefix) >= (int)sizeof pv_rep_st ||
+      SDL_snprintf(pv_cont_st, sizeof pv_cont_st, "%s_pvars_ed_cont.state",
+                   out_prefix) >= (int)sizeof pv_cont_st ||
+      SDL_snprintf(pv_bad_miss, sizeof pv_bad_miss, "%s_pvars_bad_miss.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_miss ||
+      SDL_snprintf(pv_bad_type, sizeof pv_bad_type, "%s_pvars_bad_type.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_type ||
+      SDL_snprintf(pv_bad_cap, sizeof pv_bad_cap, "%s_pvars_bad_cap.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_cap ||
+      SDL_snprintf(pv_bad_trunc, sizeof pv_bad_trunc,
+                   "%s_pvars_bad_trunc.mtsave",
+                   out_prefix) >= (int)sizeof pv_bad_trunc) {
+    return false;
+  }
+  if (!studio_open_project(s, pv_proj) || s->var_store.count != 22U ||
+      mt_var_count_persistent(&s->var_store) != 18U ||
+      !la_load_project_module(s)) {
+    fprintf(stderr, "logic_adv reopen: pvars project open/module failed\n");
+    return false;
+  }
+  s->layout.viewport = (MtRect){0.0f, 0.0f, 640.0f, 480.0f};
+  s->home_zoom = 40.0f;
+  s->app.camera = (MtCamera2){.zoom = 40.0f};
+
+  /* 1. Full 36-frame replay via live_debug.c MtReplayLog. */
+  if (!studio_runtime_start_play(s) || !la_run_replay(s, pv_rply, 36) ||
+      !studio_write_runtime_state(s, 36, pv_rep_st)) {
+    la_stop_play(s);
+    s->layout.viewport = saved_vp;
+    studio_hot_module_unload(&s->hot_module);
+    return false;
+  }
+  const uint64_t pv_rep_hash = studio_runtime_state_hash(s);
+  la_stop_play(s);
+
+  /* 2. Mid-run save apply (after dirtying non-persistent vars) + 18-frame
+   *    continuation replay + 4 negative save rejections. */
+  StudioSaveSlot mid_sl = {0};
+  studio_save_slot_init(&mid_sl);
+  if (studio_save_slot_read_migrated(&mid_sl, pv_mid, STUDIO_SAVE_VERSION_V2) !=
+          1 ||
+      !mid_sl.has_persistent_vars || mid_sl.persistent_vars.count != 18U ||
+      mt_var_reset_all(&s->var_store, MT_VAR_RESET_ALL, NULL) != MT_SUCCESS ||
+      !studio_runtime_start_play(s)) {
+    la_stop_play(s);
+    s->layout.viewport = saved_vp;
+    studio_hot_module_unload(&s->hot_module);
+    return false;
+  }
+  /* Dirty non-persistent vars before apply and assert clean reset on apply. */
+  const MtVarEntry *np_cnt = mt_var_find(
+      &s->var_store,
+      (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U},
+      "np_cnt");
+  if (!np_cnt ||
+      mt_var_set(&s->var_store, np_cnt->id, mt_var_value_int64(999)) !=
+          MT_SUCCESS ||
+      !studio_save_slot_apply(s, &mid_sl) ||
+      mt_var_get(&s->var_store, np_cnt->id)->current_value.as_int64 != 3) {
+    la_stop_play(s);
+    s->layout.viewport = saved_vp;
+    studio_hot_module_unload(&s->hot_module);
+    return false;
+  }
+  const uint64_t mid_hash_guard = studio_runtime_state_hash(s);
+  StudioSaveSlot neg_sl = {0};
+  studio_save_slot_init(&neg_sl);
+  const bool neg_ok =
+      studio_save_slot_read_migrated(&neg_sl, pv_bad_miss,
+                                     STUDIO_SAVE_VERSION_V2) == 1 &&
+      !studio_save_slot_apply(s, &neg_sl) &&
+      studio_runtime_state_hash(s) == mid_hash_guard &&
+      studio_save_slot_read_migrated(&neg_sl, pv_bad_type,
+                                     STUDIO_SAVE_VERSION_V2) == 1 &&
+      !studio_save_slot_apply(s, &neg_sl) &&
+      studio_runtime_state_hash(s) == mid_hash_guard &&
+      studio_save_slot_read_migrated(&neg_sl, pv_bad_cap,
+                                     STUDIO_SAVE_VERSION_V2) == -1 &&
+      studio_save_slot_read_migrated(&neg_sl, pv_bad_trunc,
+                                     STUDIO_SAVE_VERSION_V2) == -1;
+  if (!neg_ok || !la_run_replay(s, pv_cont, 18) ||
+      !studio_write_runtime_state(s, 18, pv_cont_st)) {
+    la_stop_play(s);
+    s->layout.viewport = saved_vp;
+    studio_hot_module_unload(&s->hot_module);
+    return false;
+  }
+  const uint64_t pv_cont_hash = studio_runtime_state_hash(s);
+  la_stop_play(s);
+  s->layout.viewport = saved_vp;
+  studio_hot_module_unload(&s->hot_module);
+  printf("LOGIC_ADV_PVARS_D158_OK pvars=18 hash=%016llx cont_hash=%016llx "
+         "bad_rejected=4\n",
+         (unsigned long long)pv_rep_hash, (unsigned long long)pv_cont_hash);
   fflush(stdout);
   return true;
 }

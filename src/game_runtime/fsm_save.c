@@ -429,6 +429,8 @@ void studio_save_slot_init(StudioSaveSlot *slot) {
   if (!slot)
     return;
   memset(slot, 0, sizeof *slot);
+  mt_var_persist_init(&slot->persistent_vars);
+  slot->has_persistent_vars = false;
   slot->version = STUDIO_SAVE_VERSION_V1;
   slot->source_version = 0U;
 }
@@ -436,7 +438,8 @@ void studio_save_slot_init(StudioSaveSlot *slot) {
 bool studio_save_slot_set(StudioSaveSlot *slot, const char *key,
                           const char *value) {
   if (!slot || !key || !key[0] || !value || save_has_ctl(key) ||
-      save_has_ctl(value))
+      save_has_ctl(value) || strlen(key) >= STUDIO_SAVE_KEY_MAX ||
+      strlen(value) >= STUDIO_SAVE_VAL_MAX)
     return false;
   for (int i = 0; i < slot->var_count; ++i) {
     if (strcmp(slot->vars[i].key, key) == 0) {
@@ -444,7 +447,7 @@ bool studio_save_slot_set(StudioSaveSlot *slot, const char *key,
       return true;
     }
   }
-  if (slot->var_count >= 32)
+  if (slot->var_count >= STUDIO_SAVE_VAR_MAX)
     return false;
   SDL_strlcpy(slot->vars[slot->var_count].key, key,
               sizeof slot->vars[slot->var_count].key);
@@ -483,12 +486,16 @@ bool studio_save_slot_write_versioned(const StudioSaveSlot *slot,
   if (!slot || !file_path || !file_path[0] ||
       (version != STUDIO_SAVE_VERSION_V1 &&
        version != STUDIO_SAVE_VERSION_V2) ||
+      slot->var_count < 0 || slot->var_count > STUDIO_SAVE_VAR_MAX ||
+      slot->persistent_vars.count > (size_t)MT_VAR_PERSIST_MAX ||
       !isfinite(slot->player_pos.x) || !isfinite(slot->player_pos.y) ||
       save_has_ctl(slot->scene_name))
     return false;
+  if (version == STUDIO_SAVE_VERSION_V1 && slot->persistent_vars.count > 0U)
+    return false;
   char *body = NULL;
   size_t blen = 0U, bcap = 0U;
-  char line[256];
+  char line[512];
   int n = SDL_snprintf(line, sizeof line, "scene=%s\npos=%.6f %.6f\n",
                        slot->scene_name[0] ? slot->scene_name : "default",
                        (double)slot->player_pos.x, (double)slot->player_pos.y);
@@ -503,6 +510,26 @@ bool studio_save_slot_write_versioned(const StudioSaveSlot *slot,
                      slot->vars[i].value);
     ok = n > 0 && (size_t)n < sizeof line &&
          save_buf_append(&body, &blen, &bcap, line, (size_t)n);
+  }
+  if (ok && version >= STUDIO_SAVE_VERSION_V2 &&
+      (slot->has_persistent_vars || slot->persistent_vars.count > 0U)) {
+    n = SDL_snprintf(line, sizeof line, "pvars=%zu\n",
+                     slot->persistent_vars.count);
+    ok = n > 0 && (size_t)n < sizeof line &&
+         save_buf_append(&body, &blen, &bcap, line, (size_t)n);
+    for (size_t pi = 0U; ok && pi < slot->persistent_vars.count; ++pi) {
+      char rec_buf[448];
+      size_t rec_len = 0U;
+      if (mt_var_persist_format_record(&slot->persistent_vars.items[pi],
+                                       rec_buf, sizeof rec_buf,
+                                       &rec_len) != MT_SUCCESS) {
+        ok = false;
+        break;
+      }
+      n = SDL_snprintf(line, sizeof line, "pvar=%s\n", rec_buf);
+      ok = n > 0 && (size_t)n < sizeof line &&
+           save_buf_append(&body, &blen, &bcap, line, (size_t)n);
+    }
   }
   if (!ok) {
     SDL_free(body);
@@ -611,6 +638,8 @@ int studio_save_slot_read_migrated(StudioSaveSlot *slot, const char *file_path,
   StudioSaveSlot parsed;
   studio_save_slot_init(&parsed);
   bool ok = true;
+  bool saw_pvars = false;
+  size_t expected_pvars = 0U;
   size_t pos = 0U;
   while (ok && pos < body_len) {
     size_t line_len = 0U;
@@ -623,11 +652,11 @@ int studio_save_slot_read_migrated(StudioSaveSlot *slot, const char *file_path,
       pos += line_len + (pos + line_len < body_len ? 1U : 0U);
       continue;
     }
-    if (trimmed >= 256U) {
+    if (trimmed >= 512U) {
       ok = false;
       break;
     }
-    char line[256];
+    char line[512];
     memcpy(line, body + pos, trimmed);
     line[trimmed] = '\0';
     if (strncmp(line, "scene=", 6) == 0) {
@@ -651,12 +680,44 @@ int studio_save_slot_read_migrated(StudioSaveSlot *slot, const char *file_path,
         else
           ok = studio_save_slot_set(&parsed, line + 4, eq + 1);
       }
+    } else if (strncmp(line, "pvars=", 6) == 0) {
+      int64_t cnt = -1;
+      if (file_ver < STUDIO_SAVE_VERSION_V2 || saw_pvars ||
+          !save_parse_i64_strict(line + 6, &cnt) || cnt < 0 ||
+          cnt > (int64_t)MT_VAR_PERSIST_MAX) {
+        ok = false;
+      } else {
+        saw_pvars = true;
+        expected_pvars = (size_t)cnt;
+        parsed.has_persistent_vars = true;
+      }
+    } else if (strncmp(line, "pvar=", 5) == 0) {
+      MtVarPersistRecord rec;
+      if (file_ver < STUDIO_SAVE_VERSION_V2 ||
+          parsed.persistent_vars.count >= (size_t)MT_VAR_PERSIST_MAX ||
+          mt_var_persist_parse_record(line + 5, trimmed - 5U, &rec, NULL) !=
+              MT_SUCCESS) {
+        ok = false;
+      } else {
+        for (size_t pi = 0U; pi < parsed.persistent_vars.count; ++pi) {
+          if (parsed.persistent_vars.items[pi].id == rec.id) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          parsed.persistent_vars.items[parsed.persistent_vars.count++] = rec;
+          parsed.has_persistent_vars = true;
+        }
+      }
     } else {
       ok = false;
     }
     pos += line_len + (pos + line_len < body_len ? 1U : 0U);
   }
   SDL_free(raw);
+  if (ok && saw_pvars && parsed.persistent_vars.count != expected_pvars)
+    ok = false;
   if (!ok)
     return -1;
   parsed.source_version = file_ver;

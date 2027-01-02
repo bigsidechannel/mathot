@@ -479,8 +479,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
       editor_diagnose_scene(s);
     } else {
       if (s->replay.recording || s->replay.playing_back) {
-        s->replay.last_state_hash = studio_replay_runtime_hash(
-            &s->app.preview.runtime, s->app.preview_score);
+        s->replay.last_state_hash = studio_runtime_state_hash(s);
         studio_replay_stop(&s->replay);
       }
       for (int k = 0; k < s->studio_rule_count; ++k)
@@ -561,10 +560,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     s->last_synced_score = 0;
     if (s->var_store.next_id == 0U)
       mt_var_store_init(&s->var_store);
-    (void)mt_var_reset_scope(
-        &s->var_store,
-        (MtVarScopeKey){.scope = MT_VAR_SCOPE_SCENE, .owner_node_id = 0U},
-        MT_VAR_RESET_NON_PERSISTENT, NULL);
+    (void)mt_var_reset_all(&s->var_store, MT_VAR_RESET_NON_PERSISTENT, NULL);
     if (s->score_var_id != 0U) {
       const MtVarEntry *sc = mt_var_get(&s->var_store, s->score_var_id);
       if (sc && sc->type == MT_VAR_INT64) {

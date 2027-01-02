@@ -157,6 +157,20 @@ uint64_t studio_edit_hash(const Studio *s) {
     h = hash_bytes(h, &s->locked_ids[i], sizeof(s->locked_ids[i]));
   /* Fizik ve collider tanımları (.physics). */
   h = studio_physics_bank_hash(&s->physics_bank, h);
+  /* Authored variable definitions (.vars; excludes transient live values). */
+  h = hash_bytes(h, &s->var_store.count, sizeof(s->var_store.count));
+  for (size_t i = 0U; i < s->var_store.count; ++i) {
+    const MtVarEntry *ve = mt_var_at(&s->var_store, i);
+    if (!ve)
+      continue;
+    h = hash_bytes(h, &ve->id, sizeof(ve->id));
+    h = hash_bytes(h, &ve->scope, sizeof(ve->scope));
+    h = hash_bytes(h, &ve->owner_node_id, sizeof(ve->owner_node_id));
+    h = hash_bytes(h, &ve->type, sizeof(ve->type));
+    h = hash_bytes(h, &ve->persistent, sizeof(ve->persistent));
+    h = hash_bytes(h, ve->name, SDL_strlen(ve->name) + 1U);
+    h = hash_bytes(h, &ve->initial_value, sizeof(ve->initial_value));
+  }
   return h;
 }
 
@@ -819,6 +833,13 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       SDL_strlcpy(dst[file_count], ext_path, sizeof dst[file_count]);
       kind[file_count++] = 18;
     }
+    if (SDL_snprintf(ext_path, sizeof ext_path, "%s.vars", scene_path) >=
+        (int)sizeof ext_path)
+      return STUDIO_SAVE_FAILED;
+    if (s->var_store.count > 0U || SDL_GetPathInfo(ext_path, NULL)) {
+      SDL_strlcpy(dst[file_count], ext_path, sizeof dst[file_count]);
+      kind[file_count++] = 19;
+    }
   }
 
   if (s->has_project) {
@@ -879,6 +900,8 @@ StudioSaveStatus studio_save_bundle(const Studio *s, const char *scene_path) {
       written = studio_ai_bank_write_fp(&s->ai_bank, fp);
     else if (kind[i] == 18)
       written = mt_map_write(s->app.world_map, fp);
+    else if (kind[i] == 19)
+      written = studio_vars_write_fp(&s->var_store, fp);
     const bool valid = written && !ferror(fp);
     const bool closed = fclose(fp) == 0;
     if (!valid || !closed)
@@ -964,7 +987,7 @@ StudioSaveStatus studio_delete_bundle(Studio *s, const char *scene_path,
       ".lighting",  ".input", ".ui",    ".audio",    ".camera",
       ".particles", ".fsm",   ".nav",   ".meta",     ".layers",
       ".prefabs",   ".anim",  ".fx",    ".autosave", ".selection",
-      ".ai",        ".mtmap"};
+      ".ai",        ".mtmap", ".vars"};
   struct {
     char path[1100], backup[1128];
   } files[SDL_arraysize(suffixes)];
