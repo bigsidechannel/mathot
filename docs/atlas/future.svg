@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1050" width="1080" height="1050" role="img">
-<title>Mathot 2.1 → 3.0+ · 31/180 hedefe tamamlanmış paket bağlı</title>
+<title>Mathot 2.1 → 3.0+ · 32/180 hedefe tamamlanmış paket bağlı</title>
 <rect width="1080" height="1050" fill="#0d1117" rx="14"/>
 <g font-family="DejaVu Sans,sans-serif" fill="#eef5ff">
 <text x="30" y="47" font-size="30" font-weight="bold">2.1 → 3.0+   /   Paket kapsamı</text>
-<text x="1050" y="47" text-anchor="end" fill="#42d392" font-size="32">31/180   ·   %17,2</text>
-<text x="30" y="80" font-size="18">01.01.2027   ·   20 alan   ·   149 hedefte tamamlanmış paket kaydı yok</text>
+<text x="1050" y="47" text-anchor="end" fill="#42d392" font-size="32">32/180   ·   %17,8</text>
+<text x="30" y="80" font-size="18">01.01.2027   ·   20 alan   ·   148 hedefte tamamlanmış paket kaydı yok</text>
 <text x="30" y="109" font-size="16" fill="#b1bfd0">Her hedef bir kez sayılır. Yeşil bölüm en az bir paket teslimini gösterir. Tam kabul ayrıca değerlendirilir.</text>
 <text x="30" y="152" font-size="18">01   Vulkan ve ışıklandırma</text>
 <rect x="485" y="138" width="420" height="14" rx="4" fill="#34445b"/>
@@ -48,8 +48,8 @@
 <text x="1050" y="548" text-anchor="end" font-size="17">0/9   %0</text>
 <text x="30" y="592" font-size="18">11   Arayüz ve erişilebilirlik</text>
 <rect x="485" y="578" width="420" height="14" rx="4" fill="#34445b"/>
-<rect x="485" y="578" width="42.00" height="14" rx="4" fill="#42d392"/>
-<text x="1050" y="592" text-anchor="end" font-size="17">1/10   %10</text>
+<rect x="485" y="578" width="84.00" height="14" rx="4" fill="#42d392"/>
+<text x="1050" y="592" text-anchor="end" font-size="17">2/10   %20</text>
 <text x="30" y="636" font-size="18">12   GPU parçacıkları ve efektler</text>
 <rect x="485" y="622" width="420" height="14" rx="4" fill="#34445b"/>
 <rect x="485" y="622" width="0.00" height="14" rx="4" fill="#42d392"/>

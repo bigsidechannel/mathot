@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 31/180 (%17,2) · 149 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 32/180 (%17,8) · 148 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -151,7 +151,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-10.08 | Düşman Dalga, Spawn ve Tempo Yönetmeni (MtEncounterDirector) | — | Planlandı |
 | GH-10.09 | Geri Sarılabilir ve Kaydedilebilir AI Durumu | — | Planlandı |
 
-## 11 · Oyun İçi UI Çerçevesi, Vektör/MSDF Tipografi, Erişilebilirlik ve Uluslararasılaştırma (1/10)
+## 11 · Oyun İçi UI Çerçevesi, Vektör/MSDF Tipografi, Erişilebilirlik ve Uluslararasılaştırma (2/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -164,7 +164,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-11.07 | Evrensel Oyun Erişilebilirliği (a11y 2.0) | — | Planlandı |
 | GH-11.08 | Üretim Sınıfı Yerelleştirme (i18n 2.0) | — | Planlandı |
 | GH-11.09 | Studio Görsel UI Tasarımcısı ve Çözünürlük Simülatörü | D17.8 | Planlandı |
-| GH-11.10 | Özel font yükleme ve çizim API'si | D19.5, D19.6, D19.7 | Planlandı |
+| GH-11.10 | Özel font yükleme ve çizim API'si | D19.5, D19.6, D19.7 | Teslim var |
 
 ## 12 · GPU Parçacık Sistemleri, 2D Görsel Efektler (VFX) ve Akışkan Şeritler (0/8)
 
