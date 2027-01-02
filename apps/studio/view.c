@@ -997,9 +997,10 @@ const char *studio_tooltip_for_hit(const Studio *s, Hit h) {
   case SYS_INPUT_ADD:
     return "Add a new custom input action (Dash / ActN)";
   case ASSET:
-    return s->media[h.index].broken  ? "Broken asset file"
-           : s->media[h.index].audio ? "Click to preview audio"
-                                     : "Drag to viewport or Inspector";
+    return s->media[h.index].broken ? "Broken asset file"
+           : s->media[h.index].audio
+               ? "Preview audio  ·  Enter"
+               : "Enter: place at center  ·  Drag to viewport or Inspector";
   case TOOL:
     return h.index == 0   ? "Select and move  ·  1"
            : h.index == 1 ? "Paint tiles  ·  2"
@@ -1032,6 +1033,8 @@ const char *studio_tooltip_for_hit(const Studio *s, Hit h) {
   case REBIND_ASSET:
     return "Rebind missing sprite  ·  Shift+F3";
   case COMMAND:
+    if (h.disabled && h.index == MT_ECMD_TOGGLE_PLAY)
+      return "Stop preview (disabled: start Play mode first)";
     if (h.index == MT_ECMD_SAVE_SCENE)
       return "Save scene  ·  S";
     if (h.index == MT_ECMD_LOAD_SCENE)
@@ -1058,6 +1061,14 @@ const char *studio_tooltip_for_hit(const Studio *s, Hit h) {
   return "Right-drag: Pan  ·  Wheel: Zoom";
 }
 
+static void draw_control_focus(Studio *s) {
+  const Hit *focused = editor_focused_hit(s);
+  if (focused)
+    studio_ui_focus_ring(s, focused->area);
+  else
+    s->edit->focus_slot = 0;
+}
+
 bool studio_draw(Studio *s) {
   const StudioTheme *th = studio_theme_current();
   s->hit_count = 0;
@@ -1080,6 +1091,7 @@ bool studio_draw(Studio *s) {
   if (s->hub_open) {
     studio_hub_draw(s);
     prompt_dialog(s);
+    draw_control_focus(s);
     return s->ok;
   }
   s->edit->workspace_drawn = true;
@@ -1137,6 +1149,9 @@ bool studio_draw(Studio *s) {
       }
     }
   }
+  const Hit *focused = editor_focused_hit(s);
+  if (focused && !s->shell_menu && s->edit->pending == PENDING_NONE)
+    hover_hint = studio_tooltip_for_hit(s, *focused);
   if (hover_hint)
     SDL_strlcpy(s->edit->last_hover_tooltip, hover_hint,
                 sizeof(s->edit->last_hover_tooltip));
@@ -1337,5 +1352,6 @@ bool studio_draw(Studio *s) {
     studio_palette_draw(s);
   shell_dropdown(s);
   prompt_dialog(s);
+  draw_control_focus(s);
   return s->ok;
 }

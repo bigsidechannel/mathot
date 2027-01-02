@@ -69,6 +69,7 @@ static void viewport_pick(Studio *s, MtVec2 pointer) {
 }
 
 void editor_press(Studio *s) {
+  s->edit->focus_slot = 0;
   s->edit->diag_focus = false;
   if (s->shell_menu != 0) {
     editor_finish_edit(s, true);
@@ -676,8 +677,98 @@ static void begin_keyboard_edit(Studio *s, int field) {
     studio_status(s, "Could not start keyboard editing.");
 }
 
+const Hit *editor_focused_hit(const Studio *s) {
+  const StudioEditData *ed = s->edit;
+  if (ed->focus_slot <= 0 || ed->focus_slot > s->hit_count)
+    return nullptr;
+  const Hit *h = &ed->hits[ed->focus_slot - 1];
+  if (ed->pending != PENDING_NONE && h->action != PROMPT_SAVE &&
+      h->action != PROMPT_DISCARD && h->action != PROMPT_CANCEL)
+    return nullptr;
+  if (h->action != ed->focus_action || h->index != ed->focus_index)
+    return nullptr;
+  return h;
+}
+
+/* Traverse the current visible controls. A modal replaces the hit list.
+ * Disabled buttons stay readable, but never dispatch their action. */
+static bool control_key(Studio *s, SDL_Keycode code, SDL_Keymod mods) {
+  StudioEditData *ed = s->edit;
+  const Hit *current = editor_focused_hit(s);
+  if (code == SDLK_TAB) {
+    const int dir = (mods & SDL_KMOD_SHIFT) ? -1 : 1;
+    int pos = current ? ed->focus_slot - 1 : (dir > 0 ? -1 : 0);
+    if (!current && !s->hub_open && !s->shell_menu &&
+        ed->pending == PENDING_NONE) {
+      for (int i = 0; i < s->hit_count; ++i)
+        if (ed->hits[i].action == SHELL_MENU) {
+          pos = i - (dir > 0 ? 1 : 0);
+          break;
+        }
+    }
+    for (int n = 0; n < s->hit_count; ++n) {
+      pos = (pos + dir + s->hit_count) % s->hit_count;
+      const Hit *h = &ed->hits[pos];
+      if (h->action == TL_RULER)
+        continue;
+      ed->focus_slot = pos + 1;
+      ed->focus_action = h->action;
+      ed->focus_index = h->index;
+      return true;
+    }
+    return true;
+  }
+  if (code == SDLK_ESCAPE) {
+    ed->focus_slot = 0;
+    return !s->shell_menu && ed->pending == PENDING_NONE && !s->hub_open;
+  }
+  if (!current || (code != SDLK_RETURN && code != SDLK_KP_ENTER)) {
+    ed->focus_slot = 0;
+    return false;
+  }
+  const Hit h = *current;
+  if (h.disabled) {
+    studio_status(s, studio_tooltip_for_hit(s, h));
+    return true;
+  }
+  ed->focus_slot = 0;
+  if (h.action != SHELL_MENU)
+    s->shell_menu = 0;
+  if (h.action == PROPERTY) {
+    begin_keyboard_edit(s, h.index);
+  } else {
+    editor_activate(s, h);
+    if (h.action == ASSET && s->drag_asset >= 0) {
+      const MtVec2 saved = s->mouse;
+      const MtRect v = s->layout.viewport;
+      s->mouse = (MtVec2){v.x + v.width * 0.5f, v.y + v.height * 0.5f};
+      editor_release(s);
+      s->mouse = saved;
+    } else if (h.action == PHYSICS_PROP && s->field >= 0) {
+      editor_release(s);
+    }
+  }
+  return true;
+}
+
 bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   const SDL_Keymod mods = mod | SDL_GetModState();
+  if (code == SDLK_LSHIFT || code == SDLK_RSHIFT || code == SDLK_LCTRL ||
+      code == SDLK_RCTRL)
+    return true;
+  const bool modal =
+      s->edit->pending != PENDING_NONE || s->hub_open || s->shell_menu;
+  const bool tab_controls =
+      code == SDLK_TAB && (modal || (mods & SDL_KMOD_CTRL) ||
+                           (!s->app.playing && !s->app.scene.count));
+  if ((s->edit->focus_slot || tab_controls) &&
+      (modal || (!s->editing && !s->searching_tree && !s->searching_assets &&
+                 !s->script_open && !s->palette_open &&
+                 !diagnostics_have_focus(s) && !s->gizmo.active &&
+                 !s->box_selecting && !s->app.dragging && s->drag_asset < 0 &&
+                 s->field < 0 && !s->drag_split && !s->mouse_down)) &&
+      control_key(s, code, mods))
+    return !s->quit_now;
   if (s->edit->pending != PENDING_NONE) {
     if (code == SDLK_ESCAPE) {
       s->edit->pending = PENDING_NONE;
@@ -1330,6 +1421,7 @@ bool editor_event(Studio *s, SDL_Event ev) {
     }
     break;
   case SDL_EVENT_WINDOW_FOCUS_LOST:
+    s->edit->focus_slot = 0;
     s->pan = false;
     s->box_selecting = false;
     s->box_additive = false;

@@ -44,6 +44,15 @@ void studio_ui_rounded_framed(Studio *s, MtRect r, float radius, uint32_t bg,
   studio_ui_rounded_framed_alpha(s, r, radius, bg, edge, 1.0f);
 }
 
+void studio_ui_focus_ring(Studio *s, MtRect r) {
+  const StudioTheme *th = studio_theme_current();
+  border(s, r, th->text_primary);
+  border(s, inset_rect(r, studio_metrics_current(s)->border_width),
+         th->background);
+  s->focus_rect = r;
+  s->focus_visible = true;
+}
+
 void studio_ui_focus_framed(Studio *s, MtRect r, float radius, uint32_t bg) {
   const StudioTheme *th = studio_theme_current();
   const StudioMetrics *m = studio_metrics_current(s);
@@ -395,6 +404,7 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
       break;
     case BTN_GHOST:
       if (active) {
+        bottom_bar = true;
         bg = pressed ? th->focus_active
              : hover ? th->focus_hover
                      : th->focus_tint;
@@ -428,6 +438,11 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
       studio_ui_rounded_framed(s, r, m->radius_control, bg, edge);
     else
       studio_ui_rounded_box_alpha(s, r, m->radius_control, bg, 1.0f);
+  }
+  if (disabled) {
+    /* A diagonal notch remains recognisable without color. */
+    studio_ui_stroke(s, (MtVec2){r.x + 2, r.y + 7}, (MtVec2){r.x + 7, r.y + 2},
+                     2, th->text_secondary);
   }
   if (accent_bar && !disabled)
     studio_ui_left_accent_bar(s, r, th->focus);

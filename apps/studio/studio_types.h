@@ -1014,6 +1014,10 @@ struct StudioEditData {
   StudioSysSnap *sys_hist;
   int sys_hist_count, sys_hist_cursor;
   Hit hits[HIT_MAX];
+  /* A one-based slot plus identity guards against stale hits after redraw. */
+  int focus_slot;
+  Action focus_action;
+  int focus_index;
   DiagEntry diags[DIAG_MAX];
   char (*scenes)[MT_SCENE_ASSET_PATH_MAX];
   size_t scene_capacity;

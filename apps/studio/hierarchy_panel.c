@@ -196,8 +196,8 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
       studio_ui_rounded_box_alpha(s, g.row, m->radius_control, th->hover, 1.0f);
     }
     if (primary) {
-      s->focus_rect = g.row;
-      s->focus_visible = true;
+      if (!s->edit->focus_slot && !s->searching_tree && !s->editing)
+        studio_ui_focus_ring(s, g.row);
     }
     if (!has_filter && depth > 0 && g.indent_step >= 3.0f) {
       const uint32_t branch = selected ? th->focus : th->separator;

@@ -90,9 +90,12 @@ static bool focus_matches(const Studio *s, uint64_t id) {
     return false;
   for (int i = 0; i < s->hit_count; ++i) {
     const Hit h = s->edit->hits[i];
-    if (h.action == SELECT && (size_t)h.index == s->app.selected &&
-        h.area.x == r.x && h.area.y == r.y && h.area.width == r.width &&
-        h.area.height == r.height)
+    const bool target =
+        s->searching_tree
+            ? h.action == TREE_SEARCH
+            : h.action == SELECT && (size_t)h.index == s->app.selected;
+    if (target && h.area.x == r.x && h.area.y == r.y &&
+        h.area.width == r.width && h.area.height == r.height)
       return true;
   }
   return false;

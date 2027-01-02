@@ -152,6 +152,15 @@ def _run_keyboard_suite(args: list[str]) -> int:
     traces = []
     with tempfile.TemporaryDirectory(prefix="mathot_kb_") as tmp:
         for mode, size in (("normal", "1360x824"), ("compact", "960x660")):
+            controls = subprocess.run(
+                [str(editor), "--test-controls", str(Path(tmp) / f"controls-{mode}"), mode],
+                capture_output=True, text=True, timeout=40, env=env,
+            )
+            output = controls.stdout + controls.stderr
+            if (controls.returncode or f"controls_ok {size} " not in controls.stdout
+                    or re.search(r"VUID-|Validation Error|SYNC-HAZARD", output)):
+                raise RuntimeError(f"--test-controls {mode} failed\n{output}")
+            print(controls.stdout.strip())
             project = Path(tmp) / mode
             trace = _check(project, mode, size, False)
             reopened = _check(project, mode, size, True)

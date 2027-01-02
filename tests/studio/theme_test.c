@@ -1,6 +1,6 @@
 #include "drawer_layout.h"
 #include "inspector_scope.h"
-#include "studio.h"
+#include "editor_internal.h"
 #include <math.h>
 #include <stdio.h>
 
@@ -275,6 +275,113 @@ static bool check_toolbar_groups_d174(const Studio *s) {
          (sel_r.x - (add_r.x + add_r.width) >= 10.0f) &&
          (play_r.x - (col_r.x + col_r.width) >= 10.0f) &&
          (grid_r.x - (play_r.x + play_r.width) >= 10.0f);
+}
+
+/* Use the same event dispatcher and rendered hit list as interactive Studio. */
+static bool tab_to(Studio *s, Action action, int index) {
+  for (int i = 0; i < s->hit_count; ++i) {
+    if (!editor_key(s, SDLK_TAB, i ? 0 : SDL_KMOD_CTRL))
+      return false;
+    const Hit *h = editor_focused_hit(s);
+    if (h && h->action == action && h->index == index)
+      return true;
+  }
+  return false;
+}
+
+static bool dpi_frame(Studio *s) {
+  const MtColor bg = studio_theme_color(studio_theme_current()->background, 1);
+  if (!studio_draw(s) || mt_renderer_present(s->renderer, bg) != MT_SUCCESS ||
+      !hits_in_bounds(s) || s->ui_clipped_count || s->layout_overflow) {
+    fprintf(stderr, "DPI bounds=%d clipped=%d overflow=%d\n", hits_in_bounds(s),
+            s->ui_clipped_count, s->layout_overflow);
+    return false;
+  }
+  for (int i = 0; i < s->hit_count; ++i) {
+    const Hit *a = &s->edit->hits[i];
+    if (a->area.y >= s->layout.toolbar.height && a->action != BOTTOM_TAB)
+      continue;
+    for (int j = i + 1; j < s->hit_count; ++j)
+      if (rects_overlap(a->area, s->edit->hits[j].area)) {
+        fprintf(stderr, "DPI overlap %d and %d\n", a->action,
+                s->edit->hits[j].action);
+        return false;
+      }
+  }
+  const Hit *h = editor_focused_hit(s);
+  return h && s->focus_visible &&
+         studio_metric_rects_equal(h->area, s->focus_rect);
+}
+
+bool studio_check_dpi(Studio *s, int step) {
+  static const int percent[] = {100, 125, 150, 200};
+  if (step < 0 || (size_t)step >= SDL_arraysize(percent))
+    return false;
+  const float scale = (float)percent[step] / 100.0f;
+  studio_set_ui_scale(s, scale);
+  if (s->metrics.ui_scale != scale || !studio_draw(s) ||
+      !editor_key(s, SDLK_TAB, SDL_KMOD_CTRL) || !dpi_frame(s))
+    return false;
+  const int first = s->edit->focus_slot;
+  if (s->edit->focus_action != SHELL_MENU || s->edit->focus_index != 1 ||
+      !editor_key(s, SDLK_TAB, SDL_KMOD_SHIFT) ||
+      s->edit->focus_slot == first || !editor_key(s, SDLK_TAB, 0) ||
+      s->edit->focus_slot != first || !tab_to(s, PREVIEW_PAUSE, 0) ||
+      !dpi_frame(s) || !editor_focused_hit(s)->disabled ||
+      !SDL_strstr(s->edit->last_hover_tooltip, "disabled") ||
+      !editor_key(s, SDLK_RETURN, 0) || s->app.playing ||
+      !editor_key(s, SDLK_ESCAPE, 0) || s->edit->focus_slot)
+    return false;
+
+  const bool grid = s->grid;
+  if (!tab_to(s, GRID, 0) || !dpi_frame(s) || !editor_key(s, SDLK_RETURN, 0) ||
+      s->grid == grid || !tab_to(s, GRID, 0) ||
+      !editor_key(s, SDLK_RETURN, 0) || s->grid != grid)
+    return false;
+  printf(
+      "dpi_ok size=%ux%u scale=%d clipped=0 tab_reverse=1 disabled=1 grid=1\n",
+      s->app.width, s->app.height, percent[step]);
+  return true;
+}
+
+static bool keyboard_activate(Studio *s, Action action, int index) {
+  if (!studio_draw(s) || !tab_to(s, action, index) || !dpi_frame(s) ||
+      editor_focused_hit(s)->disabled || !editor_key(s, SDLK_RETURN, 0)) {
+    fprintf(stderr, "Keyboard action %d/%d failed: %s\n", action, index,
+            s->app.status);
+    return false;
+  }
+  return true;
+}
+
+bool studio_check_controls(Studio *s, const char *project) {
+  if (!studio_new_project(s, project, "Keyboard") || s->app.scene.count ||
+      !keyboard_activate(s, ASSET, 0) || s->app.scene.count != 1 ||
+      s->app.selected != 0 || s->drag_asset >= 0 ||
+      !keyboard_activate(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES) ||
+      !keyboard_activate(s, RULE_ADD_MOVE, 0) || s->studio_rule_count != 1 ||
+      !keyboard_activate(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS) ||
+      !keyboard_activate(s, FX_VIEW_MODE, 3) ||
+      !keyboard_activate(s, SYS_PAGE, 1))
+    return false;
+  const int widgets = s->game_ui.count;
+  if (!keyboard_activate(s, SYS_UI_ADD, 0) || s->game_ui.count != widgets + 1 ||
+      !editor_key(s, SDLK_SPACE, 0) || !s->app.playing ||
+      !keyboard_activate(s, PREVIEW_PAUSE, 0) ||
+      s->app.preview.mode != MT_PREVIEW_PAUSED ||
+      !editor_key(s, SDLK_SPACE, 0) || s->app.playing ||
+      !editor_key(s, SDLK_S, SDL_KMOD_CTRL) || studio_dirty(s) ||
+      !editor_key(s, SDLK_N, 0) || s->app.scene.count != 2 ||
+      !editor_key(s, SDLK_L, 0) || s->edit->pending != PENDING_LOAD ||
+      !keyboard_activate(s, PROMPT_CANCEL, 0) || s->app.scene.count != 2 ||
+      !studio_dirty(s) || !editor_key(s, SDLK_L, 0) ||
+      !keyboard_activate(s, PROMPT_DISCARD, 0) || s->app.scene.count != 1 ||
+      s->edit->pending != PENDING_NONE || studio_dirty(s) ||
+      s->studio_rule_count != 1 || s->game_ui.count != widgets + 1)
+    return false;
+  printf("controls_ok %ux%u asset=1 rule=1 hud=1 play=1 cancel=1 reload=1\n",
+         s->app.width, s->app.height);
+  return true;
 }
 
 static bool check_outliner_long_names_and_search_d174(Studio *s) {
@@ -708,6 +815,9 @@ static bool check_labels_and_zoom_d1711(Studio *s, bool compact,
            hits_in_bounds(s) && s->ui_clipped_count == 0 &&
            SDL_strncmp(s->edit->inspector_zorder_badge, "Z ", 2) != 0 &&
            SDL_strstr(s->edit->inspector_zorder_badge, "Order") != NULL;
+      ok = ok && studio_test_hit(s, PREFAB_SAVE, 0, nullptr) &&
+           studio_test_hit(s, PREFAB_PLACE, 0, nullptr) &&
+           studio_test_hit(s, PREFAB_SYNC, 0, nullptr);
       if (ok && shots_dir && shots_dir[0]) {
         char p200[1024];
         if (SDL_snprintf(p200, sizeof(p200), "%s/d1711-%s-200.png", shots_dir,

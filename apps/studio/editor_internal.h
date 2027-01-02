@@ -108,6 +108,7 @@ void editor_activate(Studio *s, Hit h);
 void editor_press(Studio *s);
 void editor_move(Studio *s, MtVec2 delta);
 void editor_release(Studio *s);
+const Hit *editor_focused_hit(const Studio *s);
 bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
 bool editor_event(Studio *s, SDL_Event ev);
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);

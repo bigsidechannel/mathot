@@ -6,7 +6,7 @@
 #include <string.h>
 
 int main(int argc, char **argv) {
-  enum { SHELL_FRAMES = 25 };
+  enum { SHELL_FRAMES = 25, DPI_FRAMES = 4 };
   if (argc == 2 && strcmp(argv[1], "--test-foundation") == 0)
     return studio_foundation_test() ? EXIT_SUCCESS : EXIT_FAILURE;
   if (argc == 2 && strcmp(argv[1], "--test-lighting-gpu") == 0) {
@@ -241,9 +241,13 @@ int main(int argc, char **argv) {
       (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact"));
   const bool keyboard_reopen =
       keyboard_args && !strcmp(argv[1], "--test-keyboard-reopen");
+  const bool controls_test =
+      keyboard_args && !strcmp(argv[1], "--test-controls");
   const bool keyboard_test =
-      keyboard_reopen || (keyboard_args && !strcmp(argv[1], "--test-keyboard"));
-  const int keyboard_limit = keyboard_reopen ? 1 : studio_keyboard_frames();
+      controls_test || keyboard_reopen ||
+      (keyboard_args && !strcmp(argv[1], "--test-keyboard"));
+  const int keyboard_limit =
+      keyboard_reopen || controls_test ? 1 : studio_keyboard_frames();
   const bool diag_kb_reopen =
       keyboard_args && !strcmp(argv[1], "--test-diag-kb-reopen");
   const bool diag_kb_test =
@@ -261,6 +265,21 @@ int main(int argc, char **argv) {
   const bool cp_test = cp_build || cp_reopen || cp_play;
   const int cp_mode = cp_build ? 0 : cp_reopen ? 1 : 2;
   const int cp_limit = studio_collider_prefab_frames(cp_mode);
+  static const struct {
+    const char *name;
+    uint32_t w, h;
+  } sizes[] = {{"960x660", 960, 660},
+               {"1360x824", 1360, 824},
+               {"1920x1080", 1920, 1080},
+               {"2560x1440", 2560, 1440}};
+  size_t dpi = 0;
+  if (argc == 3 && !strcmp(argv[1], "--test-dpi")) {
+    while (dpi < SDL_arraysize(sizes) && strcmp(argv[2], sizes[dpi].name))
+      ++dpi;
+  } else {
+    dpi = SDL_arraysize(sizes);
+  }
+  const bool dpi_test = dpi < SDL_arraysize(sizes);
   const bool a11y_test = argc == 4 && strcmp(argv[1], "--test-a11y") == 0;
   const bool shelf_compact =
       argc == 6 && strcmp(argv[1], "--test-shelf-compact") == 0;
@@ -459,15 +478,16 @@ int main(int argc, char **argv) {
       placement || inspect || history || proj_flow || proj_reopen || guard ||
       preview_test || diag_test || anim_test || sprite_anim_test ||
       tiles_test || fx_test || rules_test || persist_test || nocode_test ||
-      recovery_mode || perf_test || layout_mode || a11y_test || shelf_test ||
-      keyboard_test || diag_kb_test || cp_test || multi_test || prefab_test ||
-      layers_test || camera_test || rule_dbg_test || audio_grp_test ||
-      i18n_ui_test || map_perf_test || export_game_test || tree_search_test ||
-      multi_scene_test || asset_search_test || duplicate_test || reorder_test ||
-      quick_keys_test || rebind_test || multi_ops_test || marquee_align_test ||
-      lock_node_test || perf_hud_test || rule_trace_ui_test || prefab_ui_test ||
-      overlap_pick_test || grid_step_test || shell_test || theme_test ||
-      drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
+      recovery_mode || perf_test || layout_mode || dpi_test || a11y_test ||
+      shelf_test || keyboard_test || diag_kb_test || cp_test || multi_test ||
+      prefab_test || layers_test || camera_test || rule_dbg_test ||
+      audio_grp_test || i18n_ui_test || map_perf_test || export_game_test ||
+      tree_search_test || multi_scene_test || asset_search_test ||
+      duplicate_test || reorder_test || quick_keys_test || rebind_test ||
+      multi_ops_test || marquee_align_test || lock_node_test || perf_hud_test ||
+      rule_trace_ui_test || prefab_ui_test || overlap_pick_test ||
+      grid_step_test || shell_test || theme_test || drawer_test ||
+      panels160_test || ergonomy_test || gizmo_test || za_test ||
       delivery_test || frame_perf_test || render2d_test || map_world_test ||
       anim_adv_test || audio_adv_test || input_ui_test || asset_adv_test ||
       logic_adv_test || hub_test || hub_open_test || script_palette_test ||
@@ -488,7 +508,8 @@ int main(int argc, char **argv) {
       ergonomy_compact || gizmo_compact || za_compact ||
       delivery_build_compact || frame_perf_compact || cli.compact ||
       layout_mode == 2 || layout_mode == 3;
-  const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
+  const uint32_t width = dpi_test ? sizes[dpi].w : compact ? 960 : 1360;
+  const uint32_t height = dpi_test ? sizes[dpi].h : compact ? 660 : 824;
   MtWindow *window = NULL;
   const bool interactive = cli.interactive;
   const bool legacy_sample_boot =
@@ -913,7 +934,9 @@ int main(int argc, char **argv) {
         break;
     }
     if (keyboard_test && ok) {
-      ok = studio_check_keyboard(&s, frames, argv[2], keyboard_reopen);
+      ok = controls_test
+               ? studio_check_controls(&s, argv[2])
+               : studio_check_keyboard(&s, frames, argv[2], keyboard_reopen);
       if (!ok)
         SDL_SetError("Klavye adımı %d başarısız", frames);
       if (++frames == keyboard_limit)
@@ -955,6 +978,15 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Çarpışma/prefab adımı %d başarısız", frames);
       if (++frames == cp_limit)
+        break;
+    }
+    if (dpi_test && ok) {
+      ok = s.app.width == width && s.app.height == height &&
+           studio_check_dpi(&s, frames);
+      if (!ok)
+        SDL_SetError("DPI check failed at %ux%u step %d", width, height,
+                     frames);
+      if (++frames == DPI_FRAMES)
         break;
     }
     if (a11y_test && ok) {
@@ -1266,8 +1298,8 @@ int main(int argc, char **argv) {
       (persist_test && frames < (persist_reload ? 4 : 5)) ||
       (nocode_test && frames < nocode_steps) ||
       (recovery_mode > 0 && frames < 3) || (perf_test && frames < 4) ||
-      (layout_mode > 0 && frames < 4) || (a11y_test && frames < 9) ||
-      (shelf_test && frames < 5) ||
+      (layout_mode > 0 && frames < 4) || (dpi_test && frames < DPI_FRAMES) ||
+      (a11y_test && frames < 9) || (shelf_test && frames < 5) ||
       (keyboard_test && frames < keyboard_limit) ||
       (hub_test && frames < STUDIO_HUB_TEST_STEPS) ||
       (hub_open_test && frames < 1) || (script_palette_test && frames < 9) ||

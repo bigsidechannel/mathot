@@ -17,6 +17,7 @@ void studio_ui_rounded_framed_alpha(Studio *s, MtRect r, float radius,
                                     uint32_t bg, uint32_t edge, float bg_alpha);
 void studio_ui_rounded_framed(Studio *s, MtRect r, float radius, uint32_t bg,
                               uint32_t edge);
+void studio_ui_focus_ring(Studio *s, MtRect r);
 void studio_ui_focus_framed(Studio *s, MtRect r, float radius, uint32_t bg);
 void studio_ui_left_accent_bar(Studio *s, MtRect r, uint32_t rgb);
 void studio_ui_icon_md(Studio *s, int i, float x, float y, uint32_t tint);
