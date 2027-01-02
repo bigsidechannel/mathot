@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 25/180 (%13,9) · 155 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 26/180 (%14,4) · 154 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -272,7 +272,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-19.07 | Canlı Dokümantasyon ve Örnek Vitrin Barındırma Otomasyonu | D18.8 | Planlandı |
 | GH-19.08 | İngilizce ürün yüzeyi ve tek belge sitesi | D18.7, D18.8, D18.9, D18.10, D18.11, D18.12, D18.13, D18.14, D18.15, D18.16 | Planlandı |
 
-## 20 · Mathot 3.0 Ufku — 2.5D Hibrit Derinlik (HD-2D), Yüksek Frekanslı Sunum ve Ticari Ölçek (0/9)
+## 20 · Mathot 3.0 Ufku — 2.5D Hibrit Derinlik (HD-2D), Yüksek Frekanslı Sunum ve Ticari Ölçek (1/9)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -282,6 +282,6 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-20.04 | Ultra Düşük Gecikmeli Girdi-Foton (Input-to-Photon) Boru Hattı | — | Planlandı |
 | GH-20.05 | Büyük Ticari Projeler İçin Çoklu Ekip ve Büyük Depo Ölçeklenebilirliği | — | Planlandı |
 | GH-20.06 | Bulut Kayıt Çakışma Çözücüsü ve Kriptografik İlerleme Koruması | — | Planlandı |
-| GH-20.07 | Uzun Ömürlü Geriye Uyumluluk ve Otomatik Proje Göç Aracı (mathot_cli.py migrate) | D15.7 | Planlandı |
+| GH-20.07 | Uzun Ömürlü Geriye Uyumluluk ve Otomatik Proje Göç Aracı (mathot_cli.py migrate) | D15.7 | Teslim var |
 | GH-20.08 | Tam Kapsamlı Bayrak Gemisi Oyun (*Mathot Flagship Vertical Slice*) | — | Planlandı |
 | GH-20.09 | Sıfır Regresyonlu 3.0 Ticari Üretim Sertifikası | — | Planlandı |
