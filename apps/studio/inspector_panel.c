@@ -53,10 +53,17 @@ static int inspector_prefab_rows(const Studio *s, float iw) {
   return 3;
 }
 
-static void inspector_draw_prefab_actions(Studio *s, float ix, float ry,
-                                          float iw, float content_top,
-                                          float content_bottom, bool can_save,
-                                          bool can_place, bool can_sync) {
+typedef struct {
+  float x, y, width;
+  float top, bottom;
+  bool save, place, sync;
+} PrefabControls;
+
+static void inspector_draw_prefab_actions(Studio *s, PrefabControls controls) {
+  const float ix = controls.x, ry = controls.y, iw = controls.width;
+  const float content_top = controls.top, content_bottom = controls.bottom;
+  const bool can_save = controls.save, can_place = controls.place,
+             can_sync = controls.sync;
   const int rows = inspector_prefab_rows(s, iw);
   if (rows == 1) {
     if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
@@ -111,9 +118,11 @@ static void inspector_draw_prefab_actions(Studio *s, float ix, float ry,
                         BTN_DEFAULT);
 }
 
-static void inspector_format_draw_order_badge(const Studio *s, size_t pos,
-                                              size_t total, float badge_avail,
-                                              char *out, size_t cap) {
+static void inspector_format_draw_order_badge(const Studio *s,
+                                              const MtEditorScene *scene,
+                                              float badge_avail, char *out,
+                                              size_t cap) {
+  const size_t pos = s->app.selected + 1, total = scene->count;
   if (!out || cap == 0U)
     return;
   SDL_snprintf(out, cap, "Draw Order %zu of %zu", pos, total);
@@ -568,8 +577,15 @@ static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
     }
     if (show_prefab_actions) {
       ry += 29.0f;
-      inspector_draw_prefab_actions(s, ix, ry, iw, content_top, content_bottom,
-                                    false, can_place_prefab, can_sync_prefab);
+      inspector_draw_prefab_actions(s,
+                                    (PrefabControls){.x = ix,
+                                                     .y = ry,
+                                                     .width = iw,
+                                                     .top = content_top,
+                                                     .bottom = content_bottom,
+                                                     .save = false,
+                                                     .place = can_place_prefab,
+                                                     .sync = can_sync_prefab});
     }
     cur_y += rules_h + 6.0f;
   }
@@ -857,8 +873,8 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     const float badge_avail = fmaxf(0.0f, cr.width - (16.0f + icon_s + 4.0f) -
                                               6.0f - title_need - 4.0f);
     char z_badge[48];
-    inspector_format_draw_order_badge(s, s->app.selected + 1, scene->count,
-                                      badge_avail, z_badge, sizeof(z_badge));
+    inspector_format_draw_order_badge(s, scene, badge_avail, z_badge,
+                                      sizeof(z_badge));
     SDL_strlcpy(s->edit->inspector_zorder_badge, z_badge,
                 sizeof(s->edit->inspector_zorder_badge));
     if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
@@ -1189,9 +1205,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
               !s->app.playing && s->edit->last_prefab_path[0] != '\0';
           const bool can_sync = !s->app.playing && s->prefab_ref_count > 0;
           const int pf_rows = inspector_prefab_rows(s, iw);
-          inspector_draw_prefab_actions(s, ix, ry, iw, content_top,
-                                        content_bottom, can_save, can_place,
-                                        can_sync);
+          inspector_draw_prefab_actions(
+              s, (PrefabControls){.x = ix,
+                                  .y = ry,
+                                  .width = iw,
+                                  .top = content_top,
+                                  .bottom = content_bottom,
+                                  .save = can_save,
+                                  .place = can_place,
+                                  .sync = can_sync});
           ry += (float)pf_rows * 29.0f;
           if (is_prefab_inst &&
               insp_fits(ry, 24.0f, content_top, content_bottom)) {
