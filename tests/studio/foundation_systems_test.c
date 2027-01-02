@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "editor_internal.h"
+#include "inspector_scope.h"
 #include "outliner.h"
 #include "widgets.h"
 #include <math.h>
@@ -3379,6 +3380,154 @@ static bool check_outliner_row_layout_d174(void) {
   return ok;
 }
 
+static bool check_inspector_scope_d175(void) {
+  /* Negative / NULL boundary checks leave output untouched. */
+  StudioInspectorScopeSummary sentinel = {.mode = STUDIO_INSPECTOR_SCOPE_MULTI,
+                                          .selected_count = 77};
+  StudioInspectorScopeSummary copy = sentinel;
+  bool ok = !studio_inspector_resolve_scope(nullptr, nullptr, &copy) &&
+            copy.selected_count == 77 &&
+            !studio_inspector_rule_matches_node(nullptr, 1U) &&
+            !studio_inspector_rule_is_scene_wide(nullptr);
+
+  Studio *s = calloc(1, sizeof *s);
+  ok = ok && s != nullptr && studio_edit_init(s) &&
+       mt_editor_app_init_empty(&s->app, 960U, 660U) == MT_SUCCESS;
+  if (ok) {
+    s->drag_asset = -1;
+    s->selected_asset = -1;
+    s->selected_atlas = -1;
+    s->field = -1;
+    s->edit_field = -1;
+    s->active_layer_filter = -1;
+    studio_apply_layout(s);
+
+    /* 1. Empty scene (0 objects, selected == SIZE_MAX) -> Project/Scene scope.
+     */
+    StudioInspectorScopeSummary sc = {0};
+    ok = studio_inspector_resolve_scope(s, &s->app.scene, &sc) &&
+         sc.mode == STUDIO_INSPECTOR_SCOPE_PROJECT_SCENE &&
+         sc.selected_count == 0 && sc.primary_node_id == 0U &&
+         sc.scene_node_count == 0U && sc.rules.bound_rule_count == 0 &&
+         sc.rules.total_project_rules == 0;
+
+    /* 2. Add 3 objects (A=10, B=20, C=30) and 4 rules:
+     *    - r0: Input Move on A (source=10)
+     *    - r1: Collide A -> B (source=10, target=20)
+     *    - r2: Timer scene-wide (source=0)
+     *    - r3: Timer on A (source=10)
+     */
+    MtEditorNode a = {
+        .id = 10U, .visible = true, .transform = {.scale = {1, 1}}};
+    MtEditorNode b = {
+        .id = 20U, .visible = true, .transform = {.scale = {1, 1}}};
+    MtEditorNode c = {
+        .id = 30U, .visible = true, .transform = {.scale = {1, 1}}};
+    SDL_strlcpy(a.name, "PlayerA", sizeof(a.name));
+    SDL_strlcpy(b.name, "GoalB", sizeof(b.name));
+    SDL_strlcpy(c.name, "PropC", sizeof(c.name));
+    ok = ok && mt_editor_scene_add(&s->app.scene, a) == MT_SUCCESS &&
+         mt_editor_scene_add(&s->app.scene, b) == MT_SUCCESS &&
+         mt_editor_scene_add(&s->app.scene, c) == MT_SUCCESS;
+    s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                      .effect = SR_ACT_MOVE,
+                                      .source_id = 10U,
+                                      .speed = 3.0f};
+    s->studio_rules[1] = (StudioRule){.trigger = SR_TRIG_COLLIDE,
+                                      .effect = SR_ACT_ADD_SCORE,
+                                      .source_id = 10U,
+                                      .target_id = 20U};
+    s->studio_rules[2] = (StudioRule){.trigger = SR_TRIG_TIMER,
+                                      .effect = SR_ACT_SWITCH_SCENE,
+                                      .source_id = 0U,
+                                      .interval_ms = 500U,
+                                      .payload = "restart"};
+    s->studio_rules[3] = (StudioRule){.trigger = SR_TRIG_TIMER,
+                                      .effect = SR_ACT_ADD_SCORE,
+                                      .source_id = 10U,
+                                      .interval_ms = 250U};
+    s->studio_rule_count = 4;
+
+    /* No selection on populated scene -> Project / Scene scope with 1
+     * scene-wide rule out of 4 total project rules. */
+    s->app.selected = SIZE_MAX;
+    ok = ok && studio_inspector_resolve_scope(s, &s->app.scene, &sc) &&
+         sc.mode == STUDIO_INSPECTOR_SCOPE_PROJECT_SCENE &&
+         sc.selected_count == 0 && sc.scene_node_count == 3U &&
+         sc.rules.total_project_rules == 4 && sc.rules.scene_wide_count == 1 &&
+         sc.rules.bound_rule_count == 1 && sc.rules.count == 1 &&
+         sc.rules.indices[0] == 2;
+
+    /* Select A (id=10): sees ONLY r0, r1, r3 (3 rules); scene-wide r2 excluded.
+     */
+    s->app.selected = 0U;
+    ok = ok && studio_inspector_resolve_scope(s, &s->app.scene, &sc) &&
+         sc.mode == STUDIO_INSPECTOR_SCOPE_SINGLE && sc.selected_count == 1 &&
+         sc.primary_node_id == 10U && sc.rules.bound_rule_count == 3 &&
+         sc.rules.count == 3 && sc.rules.indices[0] == 0 &&
+         sc.rules.indices[1] == 1 && sc.rules.indices[2] == 3;
+
+    /* Select B (id=20): sees ONLY collide r1 (1 rule); A's rules & scene-wide
+     * r2 excluded. */
+    s->app.selected = 1U;
+    ok = ok && studio_inspector_resolve_scope(s, &s->app.scene, &sc) &&
+         sc.mode == STUDIO_INSPECTOR_SCOPE_SINGLE && sc.selected_count == 1 &&
+         sc.primary_node_id == 20U && sc.rules.bound_rule_count == 1 &&
+         sc.rules.count == 1 && sc.rules.indices[0] == 1;
+
+    /* Select C (id=30): sees 0 rules (no other object's or scene-wide rules).
+     */
+    s->app.selected = 2U;
+    ok = ok && studio_inspector_resolve_scope(s, &s->app.scene, &sc) &&
+         sc.mode == STUDIO_INSPECTOR_SCOPE_SINGLE && sc.selected_count == 1 &&
+         sc.primary_node_id == 30U && sc.rules.bound_rule_count == 0 &&
+         sc.rules.count == 0;
+
+    /* Negative: node_id == 0 never matches object rules. */
+    ok = ok && !studio_inspector_rule_matches_node(&s->studio_rules[2], 0U);
+
+    /* Multi-selection with a stale/non-existent ID (999) ignores stale IDs and
+     * reports exact valid count (2: A + B). */
+    s->app.selected = 0U;
+    studio_sel_clear(s);
+    studio_sel_toggle(s, 10U);
+    studio_sel_toggle(s, 20U);
+    studio_sel_toggle(s, 999U);
+    ok = ok && studio_inspector_resolve_scope(s, &s->app.scene, &sc) &&
+         sc.mode == STUDIO_INSPECTOR_SCOPE_MULTI && sc.selected_count == 2 &&
+         sc.primary_node_id == 10U && sc.rules.bound_rule_count == 3;
+
+    /* Summary formatter handles valid and broken rules cleanly. */
+    char sum[96] = {0};
+    studio_inspector_format_rule_summary(&s->studio_rules[1], &s->app.scene,
+                                         10U, sum, sizeof(sum));
+    ok = ok && SDL_strstr(sum, "GoalB") != nullptr &&
+         SDL_strstr(sum, "[!]") == nullptr;
+    StudioRule broken = {.trigger = SR_TRIG_COLLIDE,
+                         .effect = SR_ACT_ADD_SCORE,
+                         .source_id = 10U,
+                         .target_id = 9999U};
+    studio_inspector_format_rule_summary(&broken, &s->app.scene, 10U, sum,
+                                         sizeof(sum));
+    ok = ok && SDL_strncmp(sum, "[!]", 3) == 0;
+  }
+
+  if (s) {
+    mt_editor_app_shutdown(&s->app);
+    studio_edit_free(s);
+    studio_runtime_shutdown(s);
+    SDL_free(s->tree_workspace);
+    SDL_free(s->multi_sel);
+    SDL_free(s->tree_collapsed);
+    SDL_free(s->locked_ids);
+    free(s);
+  }
+  if (ok)
+    puts("STUDIO_INSPECTOR_SCOPE_D175_OK empty=1 project_scope=1 "
+         "rule_filter=1 multi=1 negative=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -3392,5 +3541,5 @@ bool studio_foundation_test_systems(void) {
          check_legacy_migration_zero_write_rollback_d157() &&
          check_persistent_vars_save_parity_d158() &&
          check_asset_import_meta_d161() && check_theme_metrics_layout_d173() &&
-         check_outliner_row_layout_d174();
+         check_outliner_row_layout_d174() && check_inspector_scope_d175();
 }

@@ -1009,6 +1009,20 @@ struct StudioEditData {
   /** Screen rect of the hovered truncated Outliner row (width > 0 if active).
    */
   MtRect outliner_hover_rect;
+  /** Last resolved Inspector scope mode (0=Project/Scene, 1=Single, 2=Multi).
+   */
+  int inspector_scope_mode;
+  /** Valid selected object count observed by Inspector during last draw. */
+  int inspector_selected_count;
+  /** Rules bound to the active Inspector scope during last draw. */
+  int inspector_bound_rule_count;
+  /** Inline bound rule rows rendered in Inspector during last draw. */
+  int inspector_rendered_rule_rows;
+  /** True when Inspector rendered Project / Scene scope (no object selected).
+   */
+  bool inspector_project_scope_drawn;
+  /** True when Inspector rendered object component cards. */
+  bool inspector_object_cards_drawn;
 };
 #endif
 

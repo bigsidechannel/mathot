@@ -292,7 +292,8 @@ if(MATHOT_GRAPHICS)
       apps/studio/input_events.c apps/studio/input_activate.c apps/studio/input_activate_anim.c
       apps/studio/input_activate_systems.c tests/studio/shell_test.c
       apps/studio/panels.c apps/studio/hierarchy_panel.c
-      apps/studio/inspector_panel.c apps/studio/drawer.c apps/studio/drawer_tabs.c
+      apps/studio/inspector_panel.c apps/studio/inspector_scope.c
+      apps/studio/drawer.c apps/studio/drawer_tabs.c
       apps/studio/drawer_tabs_fx.c
       apps/studio/widgets.c apps/studio/selection.c apps/studio/hub_ui.c
       apps/studio/script_ui.c apps/studio/palette_ui.c apps/studio/map_import.c

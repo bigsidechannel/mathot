@@ -1,3 +1,4 @@
+#include "inspector_scope.h"
 #include "panels.h"
 #include "widgets.h"
 #include <math.h>
@@ -10,8 +11,32 @@ static const MtSdkStateSchema *inspector_hot_schema(const Studio *s) {
   return studio_hot_module_schema(&s->hot_module, (void *)&s->sdk2d_host);
 }
 
+static const char *inspector_scene_short_name(const Studio *s,
+                                              const MtEditorScene *scene) {
+  if (!scene || scene->count == 0U)
+    return "Empty Scene";
+  if (s && s->scene_path[0] != '\0') {
+    const char *slash = SDL_strrchr(s->scene_path, '/');
+    const char *bslash = SDL_strrchr(s->scene_path, '\\');
+    const char *base = slash;
+    if (bslash && (!base || bslash > base))
+      base = bslash;
+    base = base ? base + 1 : s->scene_path;
+    if (base[0] != '\0')
+      return base;
+  }
+  return "Untitled Scene";
+}
+
+static int inspector_visible_rule_rows(const StudioInspectorScopeSummary *sc) {
+  if (!sc)
+    return 0;
+  return SDL_min(sc->rules.count, (int)STUDIO_INSPECTOR_RULE_ROWS_MAX);
+}
+
 static float inspector_card_height(const Studio *s, int card,
-                                   bool is_prefab_inst) {
+                                   bool is_prefab_inst,
+                                   const StudioInspectorScopeSummary *scope) {
   const float hdr = 24.0f;
   if (card == 5) {
     const MtSdkStateSchema *schema = inspector_hot_schema(s);
@@ -31,14 +56,26 @@ static float inspector_card_height(const Studio *s, int card,
   case 2: /* Animation */
     return hdr + 6.0f + 18.0f + 5.0f + 24.0f + 6.0f;
   case 3: { /* Rules (+ Prefab) */
-    float h = hdr + 6.0f + 18.0f + 6.0f;
-    if (!s->app.playing) {
-      h += 20.0f + 4.0f + 24.0f;
+    const int shown_rows = inspector_visible_rule_rows(scope);
+    const bool has_overflow = scope && scope->rules.count > shown_rows;
+    float h = hdr + 6.0f;
+    if (s->app.playing) {
+      h += 18.0f; /* Score */
+      h += shown_rows > 0 ? (4.0f + (float)shown_rows * 18.0f) : 20.0f;
+      if (has_overflow)
+        h += 16.0f;
+      h += 6.0f;
+    } else {
+      h += shown_rows > 0 ? ((float)shown_rows * 20.0f) : 20.0f;
+      if (has_overflow)
+        h += 18.0f;
+      h += 6.0f + 24.0f; /* Add Score Rule */
       if (s->has_project) {
         h += 5.0f + 24.0f;
         if (is_prefab_inst)
           h += 5.0f + 24.0f;
       }
+      h += 6.0f;
     }
     return h;
   }
@@ -72,12 +109,15 @@ static float inspector_card_height(const Studio *s, int card,
 }
 
 static float inspector_total_height(const Studio *s, bool is_prefab_inst,
-                                    bool show_align) {
+                                    bool show_multi_banner, bool show_align,
+                                    const StudioInspectorScopeSummary *scope) {
   float h = 6.0f + 26.0f + 5.0f + 24.0f + 5.0f + 24.0f + 6.0f;
+  if (show_multi_banner)
+    h += 24.0f + 6.0f;
   if (show_align)
     h += 56.0f + 6.0f;
   for (int c = 0; c < 6; ++c) {
-    const float ch = inspector_card_height(s, c, is_prefab_inst);
+    const float ch = inspector_card_height(s, c, is_prefab_inst, scope);
     if (ch > 0.0f)
       h += ch + 6.0f;
   }
@@ -111,6 +151,331 @@ static void inspector_card_header(Studio *s, MtRect cr, int card, int glyph,
   }
 }
 
+static void inspector_draw_hot_state_card(Studio *s, float x, float w,
+                                          float lbl_w, float cur_y,
+                                          float content_top,
+                                          float content_bottom,
+                                          const StudioInspectorScopeSummary *sc,
+                                          bool is_prefab_inst) {
+  const StudioTheme *th = studio_theme_current();
+  const MtSdkStateSchema *schema = inspector_hot_schema(s);
+  if (!schema || schema->field_count == 0)
+    return;
+  const bool open = !s->inspector_collapsed[5];
+  const float ch = inspector_card_height(s, 5, is_prefab_inst, sc);
+  const MtRect cr = studio_ui_area(x, cur_y, w, ch);
+  if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+    studio_ui_box(s,
+                  studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
+                  th->separator);
+  char badge[24];
+  SDL_snprintf(badge, sizeof(badge), "%zu", schema->field_count);
+  if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
+    inspector_card_header(s, cr, 5, 19, "Game State", badge, th->focus, open);
+  if (!open)
+    return;
+  const float ix = x + 8.0f;
+  const float iw = w - 16.0f;
+  const float val_x = ix + lbl_w + 6.0f;
+  const float val_w = fmaxf(80.0f, iw - lbl_w - 6.0f);
+  for (size_t fi = 0; fi < schema->field_count; ++fi) {
+    const float fy = cur_y + 30.0f + (float)fi * 29.0f;
+    if (!insp_fits(fy, 24.0f, content_top, content_bottom))
+      continue;
+    const MtSdkFieldDesc *f = &schema->fields[fi];
+    studio_ui_label_ui(s, ix, fy + 12.0f, 0, th->text_secondary, f->name,
+                       lbl_w);
+    const MtRect b = studio_ui_area(val_x, fy, val_w, 24.0f);
+    const bool hover = studio_ui_hot(s, b, HOT_FIELD, (int)fi);
+    const bool active_edit =
+        s->editing && s->edit_field == STUDIO_HOT_FIELD_BASE + (int)fi;
+    const uint32_t accent = f->type == MT_SDK_FIELD_F32    ? th->axis_rotation
+                            : f->type == MT_SDK_FIELD_BOOL ? th->play
+                            : f->type == MT_SDK_FIELD_U32  ? th->axis_y
+                                                           : th->axis_x;
+    if (active_edit) {
+      studio_ui_focus_framed(s, b, th->radius_control, th->background);
+      s->focus_rect = b;
+      s->focus_visible = true;
+    } else {
+      studio_ui_rounded_framed(s, b, th->radius_control,
+                               hover ? th->hover : th->background, th->border);
+    }
+    studio_ui_left_accent_bar(s, b, accent);
+    const char *tag = f->type == MT_SDK_FIELD_I32    ? "i32"
+                      : f->type == MT_SDK_FIELD_U32  ? "u32"
+                      : f->type == MT_SDK_FIELD_F32  ? "f32"
+                      : f->type == MT_SDK_FIELD_BOOL ? "bool"
+                                                     : "?";
+    studio_ui_label_ui(s, b.x + 7.0f, fy + 12.0f, 1, accent, tag, 30.0f);
+    char value[64];
+    if (active_edit) {
+      SDL_strlcpy(value, s->input, sizeof(value));
+    } else {
+      MtSdkFieldValue fv = {0};
+      if (studio_hot_schema_read(schema, fi, &fv)) {
+        switch (fv.type) {
+        case MT_SDK_FIELD_I32:
+          SDL_snprintf(value, sizeof(value), "%d", (int)fv.as.i32);
+          break;
+        case MT_SDK_FIELD_U32:
+          SDL_snprintf(value, sizeof(value), "%u", (unsigned)fv.as.u32);
+          break;
+        case MT_SDK_FIELD_F32:
+          SDL_snprintf(value, sizeof(value), "%.7g", (double)fv.as.f32);
+          break;
+        case MT_SDK_FIELD_BOOL:
+          SDL_strlcpy(value, fv.as.b ? "true" : "false", sizeof(value));
+          break;
+        default:
+          SDL_strlcpy(value, "?", sizeof(value));
+          break;
+        }
+      } else {
+        SDL_strlcpy(value, "?", sizeof(value));
+      }
+    }
+    studio_ui_label_numeric(s, b.x + b.width - 6.0f, fy + 12.0f, 0,
+                            th->text_primary, value,
+                            fmaxf(20.0f, b.width - 38.0f));
+  }
+}
+
+static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
+                                         const StudioInspectorScopeSummary *sc,
+                                         MtRect r, float content_top,
+                                         float content_bottom) {
+  const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *sm = studio_metrics_current(s);
+  const float hdr_h = sm->section_header_h;
+  const float hdr_mid = r.y + floorf(hdr_h * 0.5f);
+  const float hdr_icon_y = r.y + floorf((hdr_h - sm->icon_md) * 0.5f);
+  const float body_h = fmaxf(1.0f, content_bottom - content_top);
+  const float pad_x = 10.0f;
+  const float x = r.x + pad_x;
+
+  const bool show_prefab_place =
+      !s->app.playing && s->has_project && s->edit->last_prefab_path[0] != '\0';
+  const bool show_prefab_sync =
+      !s->app.playing && s->has_project && s->prefab_ref_count > 0;
+  const float hot_h = inspector_card_height(s, 5, false, sc);
+
+  const float overview_h = 24.0f + 6.0f + 5.0f * 20.0f + 6.0f;
+  float rules_h =
+      24.0f + 6.0f + 2.0f * 20.0f + 4.0f + 24.0f + 5.0f + 24.0f + 6.0f;
+  if (show_prefab_place)
+    rules_h += 5.0f + 24.0f;
+  if (show_prefab_sync)
+    rules_h += 5.0f + 24.0f;
+
+  float total_h = 6.0f + 24.0f + 6.0f + overview_h + 6.0f + rules_h + 6.0f;
+  if (hot_h > 0.0f)
+    total_h += hot_h + 6.0f;
+  total_h += 4.0f;
+
+  s->inspector_max_scroll = fmaxf(0.0f, total_h - body_h);
+  s->inspector_scroll =
+      SDL_clamp(s->inspector_scroll, 0.0f, s->inspector_max_scroll);
+  const bool scrollable = s->inspector_max_scroll > 0.5f;
+
+  studio_ui_icon_md(s, 15, x, hdr_icon_y, th->text_secondary);
+  const float title_x = x + sm->icon_md + 6.0f;
+  const float right_edge = r.x + r.width - (scrollable ? 54.0f : 10.0f);
+  const float title_w = studio_ui_text_width(s, 1, "Inspector");
+  studio_ui_label_ui(s, title_x, hdr_mid, 1, th->text_primary, "Inspector",
+                     fmaxf(44.0f, right_edge - title_x));
+  const float badge_avail = right_edge - (title_x + title_w + 8.0f);
+  const char *hdr_scope =
+      badge_avail >= studio_ui_text_width(s, 0, "Project / Scene")
+          ? "Project / Scene"
+          : (badge_avail >= studio_ui_text_width(s, 0, "Scene") ? "Scene"
+                                                                : NULL);
+  if (hdr_scope)
+    studio_ui_label_right_ui(s, right_edge, hdr_mid, 0, th->focus, hdr_scope,
+                             badge_avail);
+  if (scrollable) {
+    const float sc_y = r.y + floorf((hdr_h - 20.0f) * 0.5f);
+    studio_ui_ui_button(
+        s, studio_ui_area(r.x + r.width - 50.0f, sc_y, 20.0f, 20.0f),
+        INSPECTOR_SCROLL, -1, ARROW_UP, NULL, false,
+        s->inspector_scroll <= 0.5f, BTN_DEFAULT);
+    studio_ui_ui_button(
+        s, studio_ui_area(r.x + r.width - 26.0f, sc_y, 20.0f, 20.0f),
+        INSPECTOR_SCROLL, 1, ARROW_DOWN, NULL, false,
+        s->inspector_scroll >= s->inspector_max_scroll - 0.5f, BTN_DEFAULT);
+  }
+
+  const float w = r.width - pad_x * 2.0f - (scrollable ? 6.0f : 0.0f);
+  const float lbl_w = w >= 220.0f ? 62.0f : 54.0f;
+  float cur_y = content_top + 6.0f - s->inspector_scroll;
+
+  /* Explicit Project / Scene Scope banner */
+  if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+    const MtRect br = studio_ui_area(x, cur_y, w, 24.0f);
+    studio_ui_rounded_framed(s, br, th->radius_control, th->focus_tint,
+                             th->focus);
+    studio_ui_left_accent_bar(s, br, th->focus);
+    const char *banner =
+        w >= studio_ui_text_width(s, 1, "Project / Scene Scope") + 16.0f
+            ? "Project / Scene Scope"
+            : "Project / Scene";
+    studio_ui_label_ui(s, br.x + 8.0f, br.y + 12.0f, 1, th->text_primary,
+                       banner, fmaxf(24.0f, br.width - 14.0f));
+  }
+  cur_y += 30.0f;
+
+  /* Card A: Project & Scene overview */
+  {
+    const MtRect cr = studio_ui_area(x, cur_y, w, overview_h);
+    if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+      studio_ui_box(
+          s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
+          th->separator);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+      studio_ui_icon_sm(s, 6, cr.x + 6.0f, cur_y + 5.0f, th->text_secondary);
+      studio_ui_label_ui(s, cr.x + 24.0f, cur_y + 12.0f, 1, th->text_primary,
+                         "Scene", fmaxf(40.0f, cr.width - 80.0f));
+      studio_ui_label_right_ui(
+          s, cr.x + cr.width - 6.0f, cur_y + 12.0f, 0,
+          sc->scene_node_count == 0U ? th->text_muted : th->text_secondary,
+          sc->scene_node_count == 0U ? "Empty" : "Active", 52.0f);
+    }
+    const float ix = x + 8.0f;
+    const float iw = w - 16.0f;
+    const float val_lim = fmaxf(32.0f, iw - lbl_w - 6.0f);
+    const char *proj_name = (s->has_project && s->project.name[0] != '\0')
+                                ? s->project.name
+                                : "Workspace";
+    const char *scene_name = inspector_scene_short_name(s, scene);
+    char obj_s[32], asset_s[24], var_s[24];
+    if (sc->scene_node_count == 0U)
+      SDL_strlcpy(obj_s, "0 (Empty)", sizeof(obj_s));
+    else
+      SDL_snprintf(obj_s, sizeof(obj_s), "%zu", sc->scene_node_count);
+    SDL_snprintf(asset_s, sizeof(asset_s), "%d", sc->asset_count);
+    SDL_snprintf(var_s, sizeof(var_s), "%zu", sc->var_count);
+
+    static const char *const kRowNames[5] = {"Project", "Scene", "Objects",
+                                             "Assets", "Vars"};
+    const char *row_vals[5] = {proj_name, scene_name, obj_s, asset_s, var_s};
+    for (int row = 0; row < 5; ++row) {
+      const float ry = cur_y + 30.0f + (float)row * 20.0f;
+      if (!insp_fits(ry, 18.0f, content_top, content_bottom))
+        continue;
+      studio_ui_label_ui(s, ix, ry + 9.0f, 0, th->text_secondary,
+                         kRowNames[row], lbl_w);
+      if (row >= 2 && sc->scene_node_count > 0U)
+        studio_ui_label_numeric(s, ix + iw, ry + 9.0f, 0, th->text_primary,
+                                row_vals[row], val_lim);
+      else
+        studio_ui_label_right(s, ix + iw, ry + 9.0f, 0,
+                              (row == 2 && sc->scene_node_count == 0U)
+                                  ? th->text_muted
+                                  : th->text_primary,
+                              row_vals[row], val_lim);
+    }
+    cur_y += overview_h + 6.0f;
+  }
+
+  /* Card B: Scene Rules & Safe Scope Actions */
+  {
+    const MtRect cr = studio_ui_area(x, cur_y, w, rules_h);
+    if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
+      studio_ui_box(
+          s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
+          th->separator);
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+      char rbadge[24];
+      SDL_snprintf(rbadge, sizeof(rbadge), "%d", sc->rules.total_project_rules);
+      studio_ui_icon_sm(s, 19, cr.x + 6.0f, cur_y + 5.0f, th->text_secondary);
+      studio_ui_label_ui(s, cr.x + 24.0f, cur_y + 12.0f, 1, th->text_primary,
+                         "Scene Rules", fmaxf(56.0f, cr.width - 54.0f));
+      studio_ui_label_right_ui(
+          s, cr.x + cr.width - 6.0f, cur_y + 12.0f, 0,
+          sc->rules.total_project_rules > 0 ? th->focus : th->text_muted,
+          rbadge, 36.0f);
+    }
+    const float ix = x + 8.0f;
+    const float iw = w - 16.0f;
+    const float val_lim = fmaxf(32.0f, iw - lbl_w - 6.0f);
+    float ry = cur_y + 30.0f;
+    if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
+      char tot_s[24];
+      SDL_snprintf(tot_s, sizeof(tot_s), "%d", sc->rules.total_project_rules);
+      studio_ui_label_ui(s, ix, ry + 9.0f, 0, th->text_secondary, "Project",
+                         lbl_w);
+      studio_ui_label_numeric(s, ix + iw, ry + 9.0f, 0, th->text_primary, tot_s,
+                              val_lim);
+    }
+    ry += 20.0f;
+    if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
+      char sw_s[24];
+      SDL_snprintf(sw_s, sizeof(sw_s), "%d", sc->rules.scene_wide_count);
+      studio_ui_label_ui(s, ix, ry + 9.0f, 0, th->text_secondary, "Scene",
+                         lbl_w);
+      studio_ui_label_numeric(s, ix + iw, ry + 9.0f, 0, th->text_primary, sw_s,
+                              val_lim);
+    }
+    ry += 24.0f;
+    if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
+      studio_ui_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), COMMAND,
+                          MT_ECMD_ADD_NODE, 0, "Add Object", false,
+                          s->app.playing, BTN_DEFAULT);
+    }
+    ry += 29.0f;
+    if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
+      const float half_w = floorf((iw - 4.0f) * 0.5f);
+      const float right_w = iw - 4.0f - half_w;
+      studio_ui_ui_button(s, studio_ui_area(ix, ry, half_w, 24.0f), FILTER, 6,
+                          -1, "Rules",
+                          !s->hide_bottom && !s->show_log && s->filter == 6,
+                          false, BTN_DEFAULT);
+      studio_ui_ui_button(
+          s, studio_ui_area(ix + half_w + 4.0f, ry, right_w, 24.0f),
+          SYS_OPEN_PANEL, 0, -1, "Systems",
+          !s->hide_bottom && !s->show_log && s->filter == 5 &&
+              s->fx_subtab == 3,
+          false, BTN_DEFAULT);
+    }
+    if (show_prefab_place) {
+      ry += 29.0f;
+      if (insp_fits(ry, 24.0f, content_top, content_bottom))
+        studio_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), PREFAB_PLACE, 0,
+                         -1, "+ Prefab", false);
+    }
+    if (show_prefab_sync) {
+      ry += 29.0f;
+      if (insp_fits(ry, 24.0f, content_top, content_bottom))
+        studio_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), PREFAB_SYNC, 0,
+                         -1, "Sync", false);
+    }
+    cur_y += rules_h + 6.0f;
+  }
+
+  /* Optional C23 Game State card (project-scoped runtime state). */
+  if (hot_h > 0.0f) {
+    inspector_draw_hot_state_card(s, x, w, lbl_w, cur_y, content_top,
+                                  content_bottom, sc, false);
+    cur_y += hot_h + 6.0f;
+  }
+
+  if (scrollable) {
+    const float track_h = fmaxf(20.0f, body_h - 8.0f);
+    const float thumb_h = fmaxf(22.0f, track_h * (body_h / total_h));
+    const float ratio = s->inspector_max_scroll > 0.0f
+                            ? (s->inspector_scroll / s->inspector_max_scroll)
+                            : 0.0f;
+    const float thumb_y = content_top + 4.0f + (track_h - thumb_h) * ratio;
+    studio_ui_box(
+        s,
+        studio_ui_area(r.x + r.width - 5.0f, content_top + 4.0f, 3.0f, track_h),
+        th->background);
+    studio_ui_box(s,
+                  studio_ui_area(r.x + r.width - 5.0f, thumb_y, 3.0f, thumb_h),
+                  th->border);
+  }
+}
+
 void panel_inspector(Studio *s, MtEditorScene *scene) {
   const StudioTheme *th = studio_theme_current();
   const StudioMetrics *sm = studio_metrics_current(s);
@@ -134,34 +499,27 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                                1.0f, r.height),
                 th->separator);
 
+  StudioInspectorScopeSummary scope = {0};
+  (void)studio_inspector_resolve_scope(s, scene, &scope);
+  s->edit->inspector_scope_mode = (int)scope.mode;
+  s->edit->inspector_selected_count = scope.selected_count;
+  s->edit->inspector_bound_rule_count = scope.rules.bound_rule_count;
+  s->edit->inspector_rendered_rule_rows = 0;
+  s->edit->inspector_project_scope_drawn = false;
+  s->edit->inspector_object_cards_drawn = false;
+
   const float pad_x = 10.0f;
   const float x = r.x + pad_x;
 
-  if (s->app.selected >= scene->count) {
-    s->inspector_scroll = 0.0f;
-    s->inspector_max_scroll = 0.0f;
-    studio_ui_icon_md(s, 15, x, hdr_icon_y, th->text_secondary);
-    studio_ui_label_ui(s, x + sm->icon_md + 6.0f, hdr_mid, 1, th->text_primary,
-                       "Inspector", fmaxf(44.0f, r.width - 42.0f));
-    const float w = r.width - pad_x * 2.0f;
-    studio_ui_label(s, x, content_top + 28.0f, 0, th->text_muted,
-                    "Select an object", w);
-    if (!s->app.playing && s->has_project) {
-      float py = content_top + 56.0f;
-      if (s->edit->last_prefab_path[0] &&
-          insp_fits(py, 26.0f, content_top, content_bottom)) {
-        studio_ui_button(s, studio_ui_area(x, py, w, 26.0f), PREFAB_PLACE, 0,
-                         -1, "+ Prefab", false);
-        py += 32.0f;
-      }
-      if (s->prefab_ref_count > 0 &&
-          insp_fits(py, 26.0f, content_top, content_bottom))
-        studio_ui_button(s, studio_ui_area(x, py, w, 26.0f), PREFAB_SYNC, 0, -1,
-                         "Sync", false);
-    }
+  if (scope.mode == STUDIO_INSPECTOR_SCOPE_PROJECT_SCENE ||
+      s->app.selected >= scene->count) {
+    s->edit->inspector_project_scope_drawn = true;
+    inspector_draw_project_scope(s, scene, &scope, r, content_top,
+                                 content_bottom);
     return;
   }
 
+  s->edit->inspector_object_cards_drawn = true;
   const MtEditorNode *n = &scene->nodes[s->app.selected];
   const MtTransform2 t = n->transform;
   Media *m = studio_find(s, n->asset);
@@ -173,14 +531,16 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     }
   }
 
+  const bool show_multi_banner = scope.mode == STUDIO_INSPECTOR_SCOPE_MULTI;
   const int align_count = studio_selected_movable_count(s);
   const bool show_align = !s->app.playing && align_count >= 2;
-  const float total_h = inspector_total_height(s, is_prefab_inst, show_align);
+  const float total_h = inspector_total_height(
+      s, is_prefab_inst, show_multi_banner, show_align, &scope);
   s->inspector_max_scroll = fmaxf(0.0f, total_h - body_h);
   if (s->editing && s->edit_field >= STUDIO_HOT_FIELD_BASE) {
-    const float row = total_h - inspector_card_height(s, 5, is_prefab_inst) -
-                      10.0f + 30.0f +
-                      (float)(s->edit_field - STUDIO_HOT_FIELD_BASE) * 29.0f;
+    const float row =
+        total_h - inspector_card_height(s, 5, is_prefab_inst, &scope) - 10.0f +
+        30.0f + (float)(s->edit_field - STUDIO_HOT_FIELD_BASE) * 29.0f;
     if (row < s->inspector_scroll)
       s->inspector_scroll = row;
     else if (row + 24.0f > s->inspector_scroll + body_h)
@@ -300,6 +660,24 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   }
   cur_y += 30.0f;
 
+  /* Multi-selection scope banner (always visible when >= 2 objects selected) */
+  if (show_multi_banner) {
+    if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
+      const MtRect mr = studio_ui_area(x, cur_y, w, 24.0f);
+      studio_ui_rounded_framed(s, mr, th->radius_control, th->focus_tint,
+                               th->focus);
+      studio_ui_left_accent_bar(s, mr, th->focus);
+      char mtxt[64];
+      SDL_snprintf(mtxt, sizeof(mtxt), "%d selected · Primary",
+                   scope.selected_count);
+      if (studio_ui_text_width(s, 1, mtxt) > fmaxf(24.0f, mr.width - 14.0f))
+        SDL_snprintf(mtxt, sizeof(mtxt), "%d selected", scope.selected_count);
+      studio_ui_label_ui(s, mr.x + 8.0f, mr.y + 12.0f, 1, th->text_primary,
+                         mtxt, fmaxf(24.0f, mr.width - 14.0f));
+    }
+    cur_y += 30.0f;
+  }
+
   /* Çoklu seçimde görünür 6 hizalama eylemi (Left/Center/Right,
    * Top/Middle/Bottom) */
   if (show_align) {
@@ -338,7 +716,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   /* Kart 0: Transform */
   {
     const bool open = !s->inspector_collapsed[0];
-    const float ch = inspector_card_height(s, 0, is_prefab_inst);
+    const float ch = inspector_card_height(s, 0, is_prefab_inst, &scope);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
     char z_badge[24];
     SDL_snprintf(z_badge, sizeof(z_badge), "Z %zu/%zu", s->app.selected + 1,
@@ -410,7 +788,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     const bool missing_asset = !m || m->broken;
     if (missing_asset)
       s->non_color_error_drawn = true;
-    const float ch = inspector_card_height(s, 1, is_prefab_inst);
+    const float ch = inspector_card_height(s, 1, is_prefab_inst, &scope);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
     if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
@@ -469,7 +847,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
                    fcount == 1 ? "frame" : "frames");
     else
       SDL_strlcpy(badge, "None", sizeof(badge));
-    const float ch = inspector_card_height(s, 2, is_prefab_inst);
+    const float ch = inspector_card_height(s, 2, is_prefab_inst, &scope);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
     if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
@@ -523,13 +901,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     cur_y += ch + 6.0f;
   }
 
-  /* Kart 3: Rules (+ Prefab araçları) */
+  /* Kart 3: Rules (scoped exclusively to the selected object) */
   {
     const bool open = !s->inspector_collapsed[3];
-    const size_t total = (size_t)s->studio_rule_count + s->app.rule_count;
+    const int bound_total = scope.rules.bound_rule_count;
+    const int shown_rows = inspector_visible_rule_rows(&scope);
+    const bool has_overflow = scope.rules.count > shown_rows;
     char badge[24];
-    SDL_snprintf(badge, sizeof(badge), "%zu", total);
-    const float ch = inspector_card_height(s, 3, is_prefab_inst);
+    SDL_snprintf(badge, sizeof(badge), "%d", bound_total);
+    const float ch = inspector_card_height(s, 3, is_prefab_inst, &scope);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
     if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
@@ -537,7 +917,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           th->separator);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
       inspector_card_header(s, cr, 3, 19, "Rules", badge,
-                            total > 0 ? th->focus : th->text_muted, open);
+                            bound_total > 0 ? th->focus : th->text_muted, open);
     if (open) {
       const float ix = x + 8.0f;
       const float iw = w - 16.0f;
@@ -552,25 +932,77 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           studio_ui_label_numeric(s, ix + iw, ry + 9.0f, 1, th->pause, score_s,
                                   fmaxf(40.0f, iw - lbl_w - 4.0f));
         }
-      } else {
-        if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
-          char proj_s[24];
-          SDL_snprintf(proj_s, sizeof(proj_s), "%d", s->studio_rule_count);
-          studio_ui_label_ui(s, ix, ry + 9.0f, 0, th->text_secondary, "Project",
-                             lbl_w);
-          studio_ui_label_numeric(s, ix + iw, ry + 9.0f, 0, th->text_primary,
-                                  proj_s, fmaxf(40.0f, iw - lbl_w - 4.0f));
-        }
-        ry += 20.0f;
-        if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
-          char built_s[24];
-          SDL_snprintf(built_s, sizeof(built_s), "%zu", s->app.rule_count);
-          studio_ui_label_ui(s, ix, ry + 9.0f, 0, th->text_secondary,
-                             "Built-in", lbl_w);
-          studio_ui_label_numeric(s, ix + iw, ry + 9.0f, 0, th->text_primary,
-                                  built_s, fmaxf(40.0f, iw - lbl_w - 4.0f));
-        }
         ry += 22.0f;
+        if (shown_rows == 0) {
+          if (insp_fits(ry, 18.0f, content_top, content_bottom))
+            studio_ui_label(s, ix, ry + 9.0f, 0, th->text_muted,
+                            "No rules on this object", iw);
+        } else {
+          for (int k = 0; k < shown_rows; ++k) {
+            const StudioRule *rule = &s->studio_rules[scope.rules.indices[k]];
+            char rsum[96];
+            studio_inspector_format_rule_summary(rule, scene, n->id, rsum,
+                                                 sizeof(rsum));
+            const bool rerr = SDL_strncmp(rsum, "[!]", 3) == 0;
+            if (rerr)
+              s->non_color_error_drawn = true;
+            if (insp_fits(ry, 16.0f, content_top, content_bottom))
+              studio_ui_label(s, ix, ry + 8.0f, 0,
+                              rerr ? th->stop : th->text_primary, rsum, iw);
+            ++s->edit->inspector_rendered_rule_rows;
+            ry += 18.0f;
+          }
+          if (has_overflow &&
+              insp_fits(ry, 16.0f, content_top, content_bottom)) {
+            char more_s[32];
+            SDL_snprintf(more_s, sizeof(more_s), "+%d more in Rules",
+                         scope.rules.count - shown_rows);
+            studio_ui_label(s, ix, ry + 8.0f, 0, th->text_secondary, more_s,
+                            iw);
+          }
+        }
+      } else {
+        if (shown_rows == 0) {
+          if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
+            const char *empty_lbl = bound_total > 0 ? "Built-in rules bound"
+                                                    : "No rules on this object";
+            studio_ui_label(s, ix, ry + 9.0f, 0, th->text_muted, empty_lbl, iw);
+          }
+          ry += 20.0f;
+        } else {
+          for (int k = 0; k < shown_rows; ++k) {
+            const StudioRule *rule = &s->studio_rules[scope.rules.indices[k]];
+            char rsum[96];
+            studio_inspector_format_rule_summary(rule, scene, n->id, rsum,
+                                                 sizeof(rsum));
+            const bool rerr = SDL_strncmp(rsum, "[!]", 3) == 0;
+            if (rerr)
+              s->non_color_error_drawn = true;
+            if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
+              const MtRect rr = studio_ui_area(ix, ry, iw, 18.0f);
+              studio_ui_rounded_framed(s, rr, th->radius_control,
+                                       rerr ? th->stop_tint : th->background,
+                                       rerr ? th->stop : th->border);
+              studio_ui_left_accent_bar(s, rr, rerr ? th->stop : th->focus);
+              studio_ui_label(s, rr.x + 7.0f, rr.y + 9.0f, 0,
+                              rerr ? th->stop : th->text_primary, rsum,
+                              fmaxf(20.0f, rr.width - 12.0f));
+            }
+            ++s->edit->inspector_rendered_rule_rows;
+            ry += 20.0f;
+          }
+          if (has_overflow) {
+            if (insp_fits(ry, 16.0f, content_top, content_bottom)) {
+              char more_s[32];
+              SDL_snprintf(more_s, sizeof(more_s), "+%d more in Rules",
+                           scope.rules.count - shown_rows);
+              studio_ui_label(s, ix, ry + 8.0f, 0, th->text_secondary, more_s,
+                              iw);
+            }
+            ry += 18.0f;
+          }
+        }
+        ry += 6.0f;
         if (insp_fits(ry, 24.0f, content_top, content_bottom))
           studio_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), COMMAND,
                            MT_ECMD_ADD_RULE, 0, "Add Score Rule", false);
@@ -622,7 +1054,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     const uint32_t pbadge_col = !has_col          ? th->text_muted
                                 : col->is_trigger ? th->pause
                                                   : th->play;
-    const float ch = inspector_card_height(s, 4, is_prefab_inst);
+    const float ch = inspector_card_height(s, 4, is_prefab_inst, &scope);
     const MtRect cr = studio_ui_area(x, cur_y, w, ch);
     if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
       studio_ui_box(
@@ -916,95 +1348,12 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
         }
       }
     }
+    cur_y += ch + 6.0f;
   }
 
   /* Kart 5: C23 Game State (yansıtılan alanlar) */
-  {
-    const MtSdkStateSchema *schema = inspector_hot_schema(s);
-    if (schema && schema->field_count > 0) {
-      const bool open = !s->inspector_collapsed[5];
-      const float ch = inspector_card_height(s, 5, is_prefab_inst);
-      const MtRect cr = studio_ui_area(x, cur_y, w, ch);
-      if (insp_fits(cr.y + cr.height - 1.0f, 1.0f, content_top, content_bottom))
-        studio_ui_box(
-            s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
-            th->separator);
-      char badge[24];
-      SDL_snprintf(badge, sizeof(badge), "%zu", schema->field_count);
-      if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
-        inspector_card_header(s, cr, 5, 19, "Game State", badge, th->focus,
-                              open);
-      if (open) {
-        const float ix = x + 8.0f;
-        const float iw = w - 16.0f;
-        const float val_x = ix + lbl_w + 6.0f;
-        const float val_w = fmaxf(80.0f, iw - lbl_w - 6.0f);
-        for (size_t fi = 0; fi < schema->field_count; ++fi) {
-          const float fy = cur_y + 30.0f + (float)fi * 29.0f;
-          if (!insp_fits(fy, 24.0f, content_top, content_bottom))
-            continue;
-          const MtSdkFieldDesc *f = &schema->fields[fi];
-          studio_ui_label_ui(s, ix, fy + 12.0f, 0, th->text_secondary, f->name,
-                             lbl_w);
-          const MtRect b = studio_ui_area(val_x, fy, val_w, 24.0f);
-          const bool hover = studio_ui_hot(s, b, HOT_FIELD, (int)fi);
-          const bool active_edit =
-              s->editing && s->edit_field == STUDIO_HOT_FIELD_BASE + (int)fi;
-          const uint32_t accent = f->type == MT_SDK_FIELD_F32
-                                      ? th->axis_rotation
-                                  : f->type == MT_SDK_FIELD_BOOL ? th->play
-                                  : f->type == MT_SDK_FIELD_U32  ? th->axis_y
-                                                                 : th->axis_x;
-          if (active_edit) {
-            studio_ui_focus_framed(s, b, th->radius_control, th->background);
-            s->focus_rect = b;
-            s->focus_visible = true;
-          } else {
-            studio_ui_rounded_framed(s, b, th->radius_control,
-                                     hover ? th->hover : th->background,
-                                     th->border);
-          }
-          studio_ui_left_accent_bar(s, b, accent);
-          const char *tag = f->type == MT_SDK_FIELD_I32    ? "i32"
-                            : f->type == MT_SDK_FIELD_U32  ? "u32"
-                            : f->type == MT_SDK_FIELD_F32  ? "f32"
-                            : f->type == MT_SDK_FIELD_BOOL ? "bool"
-                                                           : "?";
-          studio_ui_label_ui(s, b.x + 7.0f, fy + 12.0f, 1, accent, tag, 30.0f);
-          char value[64];
-          if (active_edit) {
-            SDL_strlcpy(value, s->input, sizeof(value));
-          } else {
-            MtSdkFieldValue fv = {0};
-            if (studio_hot_schema_read(schema, fi, &fv)) {
-              switch (fv.type) {
-              case MT_SDK_FIELD_I32:
-                SDL_snprintf(value, sizeof(value), "%d", (int)fv.as.i32);
-                break;
-              case MT_SDK_FIELD_U32:
-                SDL_snprintf(value, sizeof(value), "%u", (unsigned)fv.as.u32);
-                break;
-              case MT_SDK_FIELD_F32:
-                SDL_snprintf(value, sizeof(value), "%.7g", (double)fv.as.f32);
-                break;
-              case MT_SDK_FIELD_BOOL:
-                SDL_strlcpy(value, fv.as.b ? "true" : "false", sizeof(value));
-                break;
-              default:
-                SDL_strlcpy(value, "?", sizeof(value));
-                break;
-              }
-            } else {
-              SDL_strlcpy(value, "?", sizeof(value));
-            }
-          }
-          studio_ui_label_numeric(s, b.x + b.width - 6.0f, fy + 12.0f, 0,
-                                  th->text_primary, value,
-                                  fmaxf(20.0f, b.width - 38.0f));
-        }
-      }
-    }
-  }
+  inspector_draw_hot_state_card(s, x, w, lbl_w, cur_y, content_top,
+                                content_bottom, &scope, is_prefab_inst);
 
   if (scrollable) {
     const float track_h = fmaxf(20.0f, body_h - 8.0f);

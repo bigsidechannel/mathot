@@ -1,3 +1,4 @@
+#include "inspector_scope.h"
 #include "studio.h"
 #include <math.h>
 #include <stdio.h>
@@ -378,6 +379,152 @@ static bool check_outliner_long_names_and_search_d174(Studio *s) {
   return ok;
 }
 
+static bool check_inspector_scope_ui_d175(Studio *s) {
+  const MtColor clear_bg =
+      studio_theme_color(studio_theme_current()->background, 1.0f);
+  const size_t saved_sel = s->app.selected;
+  const bool saved_custom = s->layout_custom;
+  const float saved_lw = s->panel_left_w;
+  const float saved_rw = s->panel_right_w;
+  const float saved_bh = s->panel_bottom_h;
+  const float saved_scroll = s->inspector_scroll;
+  const bool saved_rule_col = s->inspector_collapsed[3];
+  const int saved_rule_count = s->studio_rule_count;
+  StudioRule saved_rules[STUDIO_RULES_MAX] = {0};
+  if (saved_rule_count > 0)
+    SDL_memcpy(saved_rules, s->studio_rules,
+               (size_t)saved_rule_count * sizeof(saved_rules[0]));
+  const size_t saved_node_count = s->app.scene.count;
+
+  bool ok = saved_node_count >= 2U;
+  if (ok) {
+    s->inspector_collapsed[3] = false;
+    s->inspector_scroll = 0.0f;
+    studio_sel_clear(s);
+
+    /* 1) No selection on populated scene -> Project / Scene Scope (no object
+     *    controls, safe scope actions present, clipped=0). */
+    s->app.selected = SIZE_MAX;
+    ok =
+        studio_draw(s) &&
+        mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+        hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+        s->edit->inspector_project_scope_drawn &&
+        !s->edit->inspector_object_cards_drawn &&
+        s->edit->inspector_scope_mode == STUDIO_INSPECTOR_SCOPE_PROJECT_SCENE &&
+        s->edit->inspector_selected_count == 0 &&
+        !studio_test_hit(s, RENAME, 0, NULL) &&
+        !studio_test_hit(s, PROPERTY, 0, NULL) &&
+        !studio_test_hit(s, PHYSICS_SHAPE, STUDIO_COLLIDER_BOX, NULL) &&
+        !studio_test_hit(s, COMMAND, MT_ECMD_ADD_RULE, NULL) &&
+        studio_test_hit(s, COMMAND, MT_ECMD_ADD_NODE, NULL) &&
+        studio_test_hit(s, SYS_OPEN_PANEL, 0, NULL);
+  }
+
+  /* 2) Empty scene (0 objects, no selection) -> clean Project / Scene Scope. */
+  if (ok) {
+    s->app.scene.count = 0U;
+    s->app.selected = SIZE_MAX;
+    ok =
+        studio_draw(s) &&
+        mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+        hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+        s->edit->inspector_project_scope_drawn &&
+        s->edit->inspector_scope_mode == STUDIO_INSPECTOR_SCOPE_PROJECT_SCENE &&
+        s->edit->inspector_selected_count == 0;
+    s->app.scene.count = saved_node_count;
+  }
+
+  /* 3) Per-object rule filtering: Node 0 gets 2 rules, Node 1 gets 0 rules,
+   *    plus 1 scene-wide rule (source_id=0). Selecting Node 1 must show 0! */
+  if (ok) {
+    const uint64_t id0 = s->app.scene.nodes[0].id;
+    s->studio_rule_count = 3;
+    s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                      .effect = SR_ACT_MOVE,
+                                      .source_id = id0,
+                                      .speed = 3.0f};
+    s->studio_rules[1] = (StudioRule){.trigger = SR_TRIG_TIMER,
+                                      .effect = SR_ACT_ADD_SCORE,
+                                      .source_id = id0,
+                                      .interval_ms = 250U};
+    s->studio_rules[2] = (StudioRule){.trigger = SR_TRIG_TIMER,
+                                      .effect = SR_ACT_SWITCH_SCENE,
+                                      .source_id = 0U,
+                                      .interval_ms = 500U,
+                                      .payload = "restart"};
+    s->app.selected = 0U;
+    ok = studio_draw(s) &&
+         mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+         hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+         s->edit->inspector_object_cards_drawn &&
+         !s->edit->inspector_project_scope_drawn &&
+         s->edit->inspector_scope_mode == STUDIO_INSPECTOR_SCOPE_SINGLE &&
+         s->edit->inspector_bound_rule_count == 2 &&
+         s->edit->inspector_rendered_rule_rows == 2;
+    if (ok) {
+      s->app.selected = 1U;
+      ok = studio_draw(s) &&
+           mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+           hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+           s->edit->inspector_scope_mode == STUDIO_INSPECTOR_SCOPE_SINGLE &&
+           s->edit->inspector_bound_rule_count == 0 &&
+           s->edit->inspector_rendered_rule_rows == 0;
+    }
+  }
+
+  /* 4) Multi-selection (Node 0 + Node 1) + narrow min-width Inspector (204px).
+   */
+  if (ok) {
+    s->layout_custom = true;
+    s->panel_left_w = s->layout.hierarchy.width;
+    s->panel_right_w = (float)STUDIO_RIGHT_MIN_W;
+    s->panel_bottom_h = s->metrics.bottom_default_h;
+    studio_apply_layout(s);
+
+    s->app.selected = 0U;
+    studio_sel_clear(s);
+    studio_sel_toggle(s, s->app.scene.nodes[0].id);
+    studio_sel_toggle(s, s->app.scene.nodes[1].id);
+    ok = studio_draw(s) &&
+         mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+         hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+         s->edit->inspector_scope_mode == STUDIO_INSPECTOR_SCOPE_MULTI &&
+         s->edit->inspector_selected_count == 2 &&
+         studio_test_hit(s, ALIGN_NODES, 0, NULL);
+
+    /* Also test min-width 204px in Project / Scene Scope (no selection). */
+    if (ok) {
+      studio_sel_clear(s);
+      s->app.selected = SIZE_MAX;
+      ok = studio_draw(s) &&
+           mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+           hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+           s->edit->inspector_project_scope_drawn;
+    }
+  }
+
+  /* Restore all state cleanly. */
+  studio_sel_clear(s);
+  s->app.scene.count = saved_node_count;
+  s->app.selected = saved_sel;
+  s->studio_rule_count = saved_rule_count;
+  if (saved_rule_count > 0)
+    SDL_memcpy(s->studio_rules, saved_rules,
+               (size_t)saved_rule_count * sizeof(saved_rules[0]));
+  s->inspector_collapsed[3] = saved_rule_col;
+  s->inspector_scroll = saved_scroll;
+  s->layout_custom = saved_custom;
+  s->panel_left_w = saved_lw;
+  s->panel_right_w = saved_rw;
+  s->panel_bottom_h = saved_bh;
+  studio_apply_layout(s);
+  if (!studio_draw(s) ||
+      mt_renderer_present(s->renderer, clear_bg) != MT_SUCCESS)
+    return false;
+  return ok;
+}
+
 bool studio_check_theme(Studio *s, int step, bool compact) {
   const StudioTheme *th = studio_theme_current();
   if (!studio_theme_validate(th))
@@ -419,7 +566,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
         !studio_test_hit(s, CENTER, 1, NULL) ||
         !studio_test_hit(s, SHELL_GIZMO, 0, NULL) ||
         !studio_test_hit(s, GRID, 1, NULL) || !check_toolbar_groups_d174(s) ||
-        !check_outliner_long_names_and_search_d174(s))
+        !check_outliner_long_names_and_search_d174(s) ||
+        !check_inspector_scope_ui_d175(s))
       return false;
     return studio_test_click(s, SHELL_MENU, 1);
   }
@@ -501,7 +649,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
       return false;
     printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=2 cats=6 "
            "clipped=%d tokens_ok=1 metrics_d173=1 draw_hit_parity=1 "
-           "toolbar_groups_d174=1 outliner_narrow_d174=1\n",
+           "toolbar_groups_d174=1 outliner_narrow_d174=1 "
+           "inspector_scope_d175=1\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
     fflush(stdout);
     return true;
