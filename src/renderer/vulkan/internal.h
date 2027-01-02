@@ -235,6 +235,10 @@ typedef struct {
   bool rendering, sync, present;
 } MtCapabilities;
 const char *mt_vk_missing(MtCapabilities caps);
+MtResult mt_vk_select_present_mode_from_list(MtVsyncMode mode,
+                                             const VkPresentModeKHR *modes,
+                                             uint32_t count,
+                                             VkPresentModeKHR *out);
 MtResult mt_vk_select_present_mode(MtRenderer *r, VkPresentModeKHR *out);
 void mt_vk_drop_swapchain(MtRenderer *r);
 

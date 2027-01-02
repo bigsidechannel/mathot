@@ -19,6 +19,7 @@ function(mathot_configure_gpu_lsan)
     mathot_editor_app
     mathot_player
     mathot_device_test
+    mathot_window_config_test
     mathot_texture_test
     mathot_shader_test
     mathot_sprites_test
@@ -40,6 +41,7 @@ function(mathot_configure_gpu_lsan)
   endforeach()
   set(gpu_tests
     renderer.device
+    renderer.window_config
     renderer.texture
     renderer.shader
     renderer.sprites

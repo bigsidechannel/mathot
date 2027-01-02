@@ -163,6 +163,30 @@ int main(void) {
     w = nullptr;
   }
 
+  /* 4b. Deterministic unsupported VSync rejection on a FIFO-only surface. */
+  const VkPresentModeKHR fifo_only[] = {VK_PRESENT_MODE_FIFO_KHR};
+  VkPresentModeKHR chosen = VK_PRESENT_MODE_MAX_ENUM_KHR;
+  CHECK(mt_vk_select_present_mode_from_list(MT_VSYNC_DEFAULT, fifo_only, 1,
+                                            &chosen) == MT_SUCCESS &&
+        chosen == VK_PRESENT_MODE_FIFO_KHR);
+  CHECK(mt_vk_select_present_mode_from_list(MT_VSYNC_ON, fifo_only, 1,
+                                            &chosen) == MT_SUCCESS &&
+        chosen == VK_PRESENT_MODE_FIFO_KHR);
+  chosen = VK_PRESENT_MODE_MAX_ENUM_KHR;
+  CHECK(mt_vk_select_present_mode_from_list(MT_VSYNC_OFF, fifo_only, 1,
+                                            &chosen) == MT_ERROR_UNSUPPORTED &&
+        chosen == VK_PRESENT_MODE_MAX_ENUM_KHR);
+  CHECK(mt_vk_select_present_mode_from_list(MT_VSYNC_MAILBOX, fifo_only, 1,
+                                            &chosen) == MT_ERROR_UNSUPPORTED &&
+        chosen == VK_PRESENT_MODE_MAX_ENUM_KHR);
+  CHECK(mt_vk_select_present_mode_from_list(MT_VSYNC_ADAPTIVE, fifo_only, 1,
+                                            &chosen) == MT_ERROR_UNSUPPORTED &&
+        chosen == VK_PRESENT_MODE_MAX_ENUM_KHR);
+  // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+  CHECK(mt_vk_select_present_mode_from_list((MtVsyncMode)77, fifo_only, 1,
+                                            &chosen) ==
+        MT_ERROR_INVALID_ARGUMENT);
+
   /* 5. Negative config paths on live display must fail cleanly without leak. */
   CHECK(mt_window_create(
             (MtWindowConfig){
