@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 35/180 (%19,4) · 145 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 36/180 (%20,0) · 144 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -179,7 +179,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-12.07 | Studio Gerçek Zamanlı VFX Düzenleyici | — | Planlandı |
 | GH-12.08 | soft2d ve Düşük Güçlü Cihaz Otomatik VFX Ölçekleme | — | Planlandı |
 
-## 13 · Evrensel Çoklu Platform Yayınlama — Web, Mobil, El Konsolları ve Mağaza Entegrasyonları (0/10)
+## 13 · Evrensel Çoklu Platform Yayınlama — Web, Mobil, El Konsolları ve Mağaza Entegrasyonları (1/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -192,7 +192,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-13.07 | Linux Taşınabilir Dağıtım ve Steam Deck "Verified" Standardı | — | Planlandı |
 | GH-13.08 | İsteğe Bağlı Saf C Mağaza Köprüsü (MtStoreApi — Steamworks / GOG / Epic) | — | Planlandı |
 | GH-13.09 | Konsol Donanım Soyutlama Katmanı (MtPlatformHal) | — | Planlandı |
-| GH-13.10 | Her masaüstü sistemi için tek motor dağıtımı | D18.1, D18.2, D18.3, D18.4, D18.5, D18.6, D18.10, D18.13 | Planlandı |
+| GH-13.10 | Her masaüstü sistemi için tek motor dağıtımı | D18.1, D18.2, D18.3, D18.4, D18.5, D18.6, D18.10, D18.13 | Teslim var |
 
 ## 14 · Varlık Boru Hattı (Asset Pipeline 2.0), Sıkıştırılmış `.pak v2` ve Modlama Desteği (1/8)
 

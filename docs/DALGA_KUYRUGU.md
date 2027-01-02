@@ -236,7 +236,7 @@ D19 numarası, D15–D18 sıralaması bozulmasın diye sonradan verildi. Faz ola
 
 ## Dalga 18 · Faz 4 · Dağıtım ve ürün dili · P0
 
-- [ ] D18.1 `GH-13.10` · Yörünge Lab bağımlılığını uyumlu Mathot 2.x sürümüne geçir. Var olan oyunun bağımsız derlemesini ve açılışını koru.
+- [x] D18.1 `GH-13.10` · Yörünge Lab bağımlılığı uyumlu Mathot 2.0.0'a alındı (Lab `855aa86`, alt modül `47a7cb6`). Sürüm kilidi ve `engine.version` sınaması `mathot 2.0.0`. `graphics2_adv.h` çağrısı `graphics2.h` oldu; `MtWindowConfig` alanları adlandırıldı. Yerel Debug (`YORUNGE_MATHOT=ON`, `YORUNGE_AUDIO_TESTS=ON`): derleme uyarısız, CTest 5/5 (`game`, `engine.audio`, `engine.controls`, `engine.storage`, `engine.version`), `--engine-version` `mathot 2.0.0`, `--smoke` llvmpipe (LLVM 23.1.8, Vulkan 1.4.363) açıldı. Public SDK ve `VERSION` `2.0.0` kalır. Tam 6 profil ve fiziksel GPU bu pakette yok.
 - [ ] D18.2 `GH-13.10` · Üç vitrin oyununu varlık, lisans ve testleriyle Yörünge Lab'a taşı. Bağımsız CI geçince motor bağımlılıklarını kaldır ve README bağlantılarını doğrula.
 - [ ] D18.3 `GH-13.10` · Tek Windows x64 ZIP hazırla. Temiz VM'de Studio, Player ve SDK tüketicisini doğrula. GPU test kiti CI'da kalsın.
 - [ ] D18.4 `GH-13.10` · Tek Linux x64 tar.gz hazırla. Kaynak ağacından ayrı dizinde Studio, Player ve SDK ile oyun üret.

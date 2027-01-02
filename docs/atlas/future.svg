@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1050" width="1080" height="1050" role="img">
-<title>Mathot 2.1 → 3.0+ · 35/180 hedefe tamamlanmış paket bağlı</title>
+<title>Mathot 2.1 → 3.0+ · 36/180 hedefe tamamlanmış paket bağlı</title>
 <rect width="1080" height="1050" fill="#0d1117" rx="14"/>
 <g font-family="DejaVu Sans,sans-serif" fill="#eef5ff">
 <text x="30" y="47" font-size="30" font-weight="bold">2.1 → 3.0+   /   Paket kapsamı</text>
-<text x="1050" y="47" text-anchor="end" fill="#42d392" font-size="32">35/180   ·   %19,4</text>
-<text x="30" y="80" font-size="18">01.01.2027   ·   20 alan   ·   145 hedefte tamamlanmış paket kaydı yok</text>
+<text x="1050" y="47" text-anchor="end" fill="#42d392" font-size="32">36/180   ·   %20,0</text>
+<text x="30" y="80" font-size="18">01.01.2027   ·   20 alan   ·   144 hedefte tamamlanmış paket kaydı yok</text>
 <text x="30" y="109" font-size="16" fill="#b1bfd0">Her hedef bir kez sayılır. Yeşil bölüm en az bir paket teslimini gösterir. Tam kabul ayrıca değerlendirilir.</text>
 <text x="30" y="152" font-size="18">01   Vulkan ve ışıklandırma</text>
 <rect x="485" y="138" width="420" height="14" rx="4" fill="#34445b"/>
@@ -56,8 +56,8 @@
 <text x="1050" y="636" text-anchor="end" font-size="17">0/8   %0</text>
 <text x="30" y="680" font-size="18">13   Platformlara dağıtım</text>
 <rect x="485" y="666" width="420" height="14" rx="4" fill="#34445b"/>
-<rect x="485" y="666" width="0.00" height="14" rx="4" fill="#42d392"/>
-<text x="1050" y="680" text-anchor="end" font-size="17">0/10   %0</text>
+<rect x="485" y="666" width="42.00" height="14" rx="4" fill="#42d392"/>
+<text x="1050" y="680" text-anchor="end" font-size="17">1/10   %10</text>
 <text x="30" y="724" font-size="18">14   Varlıklar ve modlama</text>
 <rect x="485" y="710" width="420" height="14" rx="4" fill="#34445b"/>
 <rect x="485" y="710" width="52.50" height="14" rx="4" fill="#42d392"/>
