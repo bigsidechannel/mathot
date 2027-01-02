@@ -134,6 +134,8 @@ static void reset_scene_runtime_state(Studio *s) {
   studio_tiles_sync(s);
   s->studio_rule_count = 0;
   s->edit->rule_hist_count = 0;
+  s->edit->selected_rule = -1;
+  s->edit->rule_editor_open = false;
   s->layer_count = 0;
   s->locked_count = 0;
   s->prefab_ref_count = 0;
@@ -698,6 +700,8 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   s->edit->rule_hist_count = 0;
+  s->edit->selected_rule = -1;
+  s->edit->rule_editor_open = false;
   s->layer_count = 0;
   s->locked_count = 0;
   s->tree_collapsed_count = 0;
@@ -892,6 +896,8 @@ static bool load_project_scene(Studio *s, const char *scene_full,
   studio_tiles_sync(s);
   s->studio_rule_count = next_rule_count;
   s->edit->rule_hist_count = 0;
+  s->edit->selected_rule = -1;
+  s->edit->rule_editor_open = false;
   for (int i = 0; i < next_rule_count; ++i)
     s->studio_rules[i] = next_rules[i];
   mt_var_store_init(&s->var_store);
@@ -1327,6 +1333,8 @@ bool studio_open_project(Studio *s, const char *path) {
   SDL_strlcpy(s->project_dir, dir, sizeof(s->project_dir));
   SDL_strlcpy(s->scene_path, scene_full, sizeof(s->scene_path));
   s->edit->rule_hist_count = 0;
+  s->edit->selected_rule = -1;
+  s->edit->rule_editor_open = false;
   s->tree_collapsed_count = 0;
   s->inspector_scroll = 0.0f;
   s->asset_folder[0] = '\0';

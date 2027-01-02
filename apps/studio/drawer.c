@@ -1,5 +1,6 @@
 #include "drawer_layout.h"
 #include "panels.h"
+#include "rule_authoring.h"
 #include "widgets.h"
 #include <math.h>
 
@@ -34,6 +35,10 @@ static MtRect flow_next(FlowRow *f, float bw) {
 static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
                          bool header_has_utils, bool script_in_header) {
   const StudioTheme *th = studio_theme_current();
+  if (s->edit) {
+    s->edit->rule_editor_drawn = false;
+    s->edit->rule_invalid_count = 0;
+  }
   FlowRow flow = {.left = rx + 6.0f,
                   .right = rx + rw - 6.0f,
                   .x = rx + 6.0f,
@@ -41,6 +46,8 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
                   .row_h = 22.0f,
                   .gap_x = 3.0f,
                   .gap_y = 4.0f};
+  studio_ui_ui_button(s, flow_next(&flow, 72.0f), RULE_ADD_UNIFIED, 0, -1,
+                      "+ Add Rule", false, s->app.playing, BTN_PLAY);
   studio_ui_button(s, flow_next(&flow, 56.0f), RULE_ADD_MOVE, 0, -1, "+ Move",
                    false);
   studio_ui_button(s, flow_next(&flow, 60.0f), RULE_ADD_COLLIDE_AUDIO, 0, -1,
@@ -72,7 +79,11 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
                      "-> Script", false);
   }
 
-  const float list_top = flow.y + flow.row_h + 6.0f;
+  float list_top = flow.y + flow.row_h + 6.0f;
+  if (s->edit && s->edit->rule_editor_open && !s->app.playing &&
+      s->studio_rule_count > 0) {
+    studio_rule_draw_editor_bar(s, rx, list_top, rw, &list_top);
+  }
   const float list_h = fmaxf(22.0f, ry + rh - list_top - 4.0f);
   const int visible = SDL_max(1, (int)(list_h / 22.0f));
   const int count = s->studio_rule_count;
@@ -107,30 +118,18 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
     SDL_snprintf(num, sizeof(num), "%d", i + 1);
     const MtEditorScene *sc =
         s->app.playing ? &s->app.preview.runtime : &s->app.scene;
-    const bool bad_src =
-        (r->trigger == SR_TRIG_INPUT || r->trigger == SR_TRIG_COLLIDE) &&
-        panel_find_node_index(sc, r->source_id) < 0;
-    const bool bad_dst = r->trigger == SR_TRIG_COLLIDE &&
-                         panel_find_node_index(sc, r->target_id) < 0;
-    Media *wav =
-        r->effect == SR_ACT_PLAY_AUDIO ? studio_find(s, r->payload) : NULL;
-    const bool bad_wav =
-        r->effect == SR_ACT_PLAY_AUDIO && (!wav || !wav->audio || wav->broken);
-    const bool bad_cond = !mt_rules_condition_valid(&r->condition) ||
-                          (r->trigger == SR_TRIG_VAR_CHANGED &&
-                           r->condition.kind != MT_RULE_COND_VAR);
-    const bool row_err = bad_src || bad_dst || bad_wav || bad_cond ||
-                         r->trigger < 0 || r->trigger > SR_TRIG_VAR_CHANGED ||
-                         r->effect < 0 || r->effect > SR_ACT_CALL_SCRIPT;
-    if (row_err)
+    StudioRuleDiag rdiag = {0};
+    const bool row_err = !studio_rule_validate(s, sc, r, &rdiag);
+    if (row_err) {
       s->non_color_error_drawn = true;
+      if (s->edit)
+        ++s->edit->rule_invalid_count;
+    }
     const char *name = rule_node_name(s, r->source_id);
-    const char *prefix = bad_dst    ? "[!] Missing target: "
-                         : bad_src  ? "[!] Missing source: "
-                         : bad_wav  ? "[!] Missing audio: "
-                         : bad_cond ? "[!] Invalid condition: "
-                         : row_err  ? "[!] "
-                                    : "";
+    char prefix_buf[144] = "";
+    if (row_err)
+      SDL_snprintf(prefix_buf, sizeof(prefix_buf), "%s · ", rdiag.summary);
+    const char *prefix = prefix_buf;
     char cond_s[MT_RULES_COND_TEXT_MAX] = "";
     if (r->condition.kind == MT_RULE_COND_VAR)
       (void)mt_rules_format_condition(&r->condition,
@@ -180,9 +179,15 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
     const bool has_audio =
         r->trigger == SR_TRIG_COLLIDE && r->effect == SR_ACT_PLAY_AUDIO;
     const MtRect row_r = studio_ui_area(rx + 8.0f, row_y, rw - 16.0f, 20.0f);
+    const bool row_sel =
+        s->edit && s->edit->rule_editor_open && s->edit->selected_rule == i;
     studio_ui_rounded_framed(s, row_r, th->radius_control,
-                             row_err ? th->stop_tint : th->surface,
-                             row_err ? th->stop : th->border);
+                             row_err   ? th->stop_tint
+                             : row_sel ? th->focus_tint
+                                       : th->surface,
+                             row_err   ? th->stop
+                             : row_sel ? th->focus
+                                       : th->border);
     studio_ui_left_accent_bar(s, row_r, row_err ? th->stop : th->focus);
 
     float right_edge = row_r.x + row_r.width - 4.0f;
@@ -254,6 +259,12 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
       studio_ui_button(s, studio_ui_area(right_edge, row_y, 56.0f, 20.0f),
                        RULE_NEXT_SOURCE, i, -1, "Source", false);
       right_edge -= 4.0f;
+    }
+
+    if (editable && right_edge - row_r.x >= 32.0f) {
+      const MtRect sel_r = studio_ui_area(
+          row_r.x, row_r.y, right_edge - row_r.x - 2.0f, row_r.height);
+      (void)studio_ui_hot(s, sel_r, RULE_SELECT, i);
     }
 
     const float col_gap = th->space_xs;

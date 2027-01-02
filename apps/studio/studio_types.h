@@ -599,6 +599,28 @@ typedef enum {
   RULE_TO_SCRIPT,
   RULE_BREAKPOINT,
   RULE_CLEAR,
+  /** @brief Single unified Add Rule flow shared with Inspector. */
+  RULE_ADD_UNIFIED,
+  /** @brief Select a rule row and open inline Event/Condition/Action editor. */
+  RULE_SELECT,
+  /** @brief Close the inline rule editor strip. */
+  RULE_EDITOR_CLOSE,
+  /** @brief Cycle the selected rule event trigger. */
+  RULE_EDIT_TRIGGER,
+  /** @brief Toggle the selected rule condition mode (Always / Var). */
+  RULE_EDIT_COND_MODE,
+  /** @brief Cycle the condition variable from MtVarStore. */
+  RULE_EDIT_COND_VAR,
+  /** @brief Cycle the condition comparison operator. */
+  RULE_EDIT_COND_OP,
+  /** @brief Step or toggle the condition operand value. */
+  RULE_EDIT_COND_VAL,
+  /** @brief Cycle the selected rule action/effect. */
+  RULE_EDIT_EFFECT,
+  /** @brief Cycle the selected rule effect payload/parameter. */
+  RULE_EDIT_PAYLOAD,
+  /** @brief One-click repair for an invalid/missing rule target. */
+  RULE_FIX_TARGET,
   EXPORT_GAME,
   TREE_SEARCH,
   TREE_SEARCH_CLEAR,
@@ -930,6 +952,8 @@ typedef struct {
   StudioTimelineBank timeline_bank;
   StudioAnimEventTrack anim_events;
   RuleSnap rules;
+  MtVarStore var_store;
+  uint64_t score_var_id;
   MtCamera2 edit_camera;
 } StudioSysSnap;
 
@@ -1043,6 +1067,15 @@ struct StudioEditData {
   MtRect assets_search_rect;
   MtRect assets_file_area_rect;
   bool assets_layout_drawn;
+  /** Selected rule index for inline Event/Condition/Action authoring (-1=none).
+   */
+  int selected_rule;
+  /** True when the inline unified Rule Editor bar is open in the Rules tab. */
+  bool rule_editor_open;
+  /** True if the inline Rule Editor bar drew during the last frame. */
+  bool rule_editor_drawn;
+  /** Number of invalid/broken rules flagged during the last Rules draw. */
+  int rule_invalid_count;
 };
 #endif
 

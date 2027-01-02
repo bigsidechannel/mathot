@@ -129,7 +129,7 @@ int main(int argc, char **argv) {
   const bool rules_test =
       rules_compact ||
       ((argc == 3 || argc == 4) && strcmp(argv[1], "--test-rules") == 0);
-  const int rules_limit = 28;
+  const int rules_limit = 34;
   const bool persist_save =
       argc == 5 && strcmp(argv[1], "--test-persist-save") == 0;
   const bool persist_reload =

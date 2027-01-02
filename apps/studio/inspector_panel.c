@@ -1,5 +1,6 @@
 #include "inspector_scope.h"
 #include "panels.h"
+#include "rule_authoring.h"
 #include "widgets.h"
 #include <math.h>
 
@@ -1030,17 +1031,26 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           ry += 20.0f;
         } else {
           for (int k = 0; k < shown_rows; ++k) {
-            const StudioRule *rule = &s->studio_rules[scope.rules.indices[k]];
+            const int ridx = scope.rules.indices[k];
+            const StudioRule *rule = &s->studio_rules[ridx];
             char rsum[96];
             studio_inspector_format_rule_summary(rule, scene, n->id, rsum,
                                                  sizeof(rsum));
-            const bool rerr = SDL_strncmp(rsum, "[!]", 3) == 0;
-            if (rerr)
+            StudioRuleDiag rdiag = {0};
+            const bool rerr = !studio_rule_validate(s, scene, rule, &rdiag) ||
+                              SDL_strncmp(rsum, "[!]", 3) == 0;
+            if (rerr) {
               s->non_color_error_drawn = true;
+              if (SDL_strncmp(rsum, "[!]", 3) != 0)
+                SDL_strlcpy(rsum, rdiag.summary, sizeof(rsum));
+            }
             if (insp_fits(ry, 18.0f, content_top, content_bottom)) {
               const MtRect rr = studio_ui_area(ix, ry, iw, 18.0f);
+              const bool rhov = studio_ui_hot(s, rr, RULE_SELECT, ridx);
               studio_ui_rounded_framed(s, rr, th->radius_control,
-                                       rerr ? th->stop_tint : th->background,
+                                       rerr   ? th->stop_tint
+                                       : rhov ? th->hover
+                                              : th->background,
                                        rerr ? th->stop : th->border);
               studio_ui_left_accent_bar(s, rr, rerr ? th->stop : th->focus);
               studio_ui_label(s, rr.x + 7.0f, rr.y + 9.0f, 0,
@@ -1064,7 +1074,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
         ry += 6.0f;
         if (insp_fits(ry, 24.0f, content_top, content_bottom))
           studio_ui_button(s, studio_ui_area(ix, ry, iw, 24.0f), COMMAND,
-                           MT_ECMD_ADD_RULE, 0, "Add Score Rule", false);
+                           MT_ECMD_ADD_RULE, 0, "Add Rule", false);
         ry += 29.0f;
         if (s->has_project) {
           if (insp_fits(ry, 24.0f, content_top, content_bottom)) {

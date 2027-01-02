@@ -1,4 +1,5 @@
 #include "editor_internal.h"
+#include "rule_authoring.h"
 #include "studio.h"
 #include <math.h>
 #include <stdio.h>
@@ -29,6 +30,17 @@ static bool is_rule_hit_action(Action a) {
   case RULE_MOVE_DOWN:
   case RULE_ADD_SCRIPT:
   case RULE_TO_SCRIPT:
+  case RULE_ADD_UNIFIED:
+  case RULE_SELECT:
+  case RULE_EDITOR_CLOSE:
+  case RULE_EDIT_TRIGGER:
+  case RULE_EDIT_COND_MODE:
+  case RULE_EDIT_COND_VAR:
+  case RULE_EDIT_COND_OP:
+  case RULE_EDIT_COND_VAL:
+  case RULE_EDIT_EFFECT:
+  case RULE_EDIT_PAYLOAD:
+  case RULE_FIX_TARGET:
     return true;
   default:
     return false;
@@ -374,7 +386,8 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
     if (s->app.rule_count != 0U || s->studio_rule_count != 2 ||
         s->studio_rules[1].trigger != SR_TRIG_TIMER ||
         s->studio_rules[1].effect != SR_ACT_ADD_SCORE ||
-        s->studio_rules[1].interval_ms != 250U)
+        s->studio_rules[1].interval_ms != 250U || !s->edit->rule_editor_open ||
+        s->edit->selected_rule != 1)
       return false;
     editor_add_contact_rule(s, SR_ACT_IF_VAR_SCENE);
     if (s->studio_rule_count != 3 ||
@@ -403,6 +416,84 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
     }
     return studio_test_click(s, RULE_CLEAR, 0);
   case 27:
+    if (s->studio_rule_count != 0 || !rules_tab_ui_ok(s) ||
+        s->edit->rule_editor_open)
+      return false;
+    /* D17.7: Single Add Rule flow opens unified Event/Condition/Action bar. */
+    return studio_test_click(s, RULE_ADD_UNIFIED, 0);
+  case 28:
+    if (!rules_tab_ui_ok(s) || s->studio_rule_count != 1 ||
+        !s->edit->rule_editor_drawn || s->edit->selected_rule != 0 ||
+        !studio_test_hit(s, RULE_EDIT_TRIGGER, 0, NULL) ||
+        !studio_test_hit(s, RULE_EDIT_COND_MODE, 0, NULL) ||
+        !studio_test_hit(s, RULE_EDIT_EFFECT, 0, NULL) ||
+        !studio_test_hit(s, RULE_EDITOR_CLOSE, 0, NULL))
+      return false;
+    /* Timer -> Var Changed (automatically enables variable condition). */
+    return studio_test_click(s, RULE_EDIT_TRIGGER, 0);
+  case 29:
+    if (!rules_tab_ui_ok(s) ||
+        s->studio_rules[0].trigger != SR_TRIG_VAR_CHANGED ||
+        s->studio_rules[0].condition.kind != MT_RULE_COND_VAR ||
+        !studio_test_hit(s, RULE_EDIT_COND_VAR, 0, NULL) ||
+        !studio_test_hit(s, RULE_EDIT_COND_OP, 0, NULL) ||
+        !studio_test_hit(s, RULE_EDIT_COND_VAL, 0, NULL))
+      return false;
+    /* Edit condition op/value and effect via inline editor buttons. */
+    return studio_test_click(s, RULE_EDIT_COND_OP, 0) &&
+           studio_test_click(s, RULE_EDIT_COND_VAL, 0) &&
+           studio_test_click(s, RULE_EDIT_EFFECT, 0);
+  case 30: {
+    if (!rules_tab_ui_ok(s) || s->studio_rules[0].effect == SR_ACT_ADD_SCORE)
+      return false;
+    /* Inject a deleted variable target and verify non-color visual+text error
+     * marking on the next frame without corrupting serialization. */
+    editor_rule_hist_push(s);
+    s->studio_rules[0].condition.var_id = 9999U;
+    SDL_strlcpy(s->studio_rules[0].condition.var_name, "ghost_var",
+                sizeof(s->studio_rules[0].condition.var_name));
+    editor_record(s);
+    const char *bad_sc = "mathot_d177_bad_target_tmp.mtscene";
+    const char *bad_rf = "mathot_d177_bad_target_tmp.mtscene.rules";
+    StudioRule saved[STUDIO_RULES_MAX] = {0};
+    int rcnt = 0;
+    const bool save_ok =
+        studio_rules_save(s->studio_rules, s->studio_rule_count, bad_sc) &&
+        studio_rules_load(saved, STUDIO_RULES_MAX, bad_sc, &rcnt) == 1 &&
+        rcnt == 1 && saved[0].condition.var_id == 9999U;
+    remove(bad_rf);
+    return save_ok;
+  }
+  case 31:
+    if (!rules_tab_ui_ok(s) || !s->non_color_error_drawn ||
+        s->edit->rule_invalid_count < 1 ||
+        !studio_test_hit(s, RULE_FIX_TARGET, 0, NULL))
+      return false;
+    return studio_test_click(s, RULE_FIX_TARGET, 0);
+  case 32: {
+    if (!rules_tab_ui_ok(s) || s->edit->rule_invalid_count != 0 ||
+        s->studio_rules[0].condition.var_id == 9999U)
+      return false;
+    /* Single-step Ctrl+Z undoes Fix, Ctrl+Y redoes Fix, then Delete -> Ctrl+Z
+     * -> Ctrl+Y round-trips cleanly. */
+    const uint64_t fixed_var_id = s->studio_rules[0].condition.var_id;
+    if (!editor_key(s, SDLK_Z, SDL_KMOD_CTRL) ||
+        s->studio_rules[0].condition.var_id != 9999U)
+      return false;
+    if (!editor_key(s, SDLK_Y, SDL_KMOD_CTRL) ||
+        s->studio_rules[0].condition.var_id != fixed_var_id)
+      return false;
+    editor_delete_rule(s, 0);
+    if (s->studio_rule_count != 0)
+      return false;
+    if (!editor_key(s, SDLK_Z, SDL_KMOD_CTRL) || s->studio_rule_count != 1 ||
+        s->studio_rules[0].condition.var_id != fixed_var_id)
+      return false;
+    if (!editor_key(s, SDLK_Y, SDL_KMOD_CTRL) || s->studio_rule_count != 0)
+      return false;
+    return true;
+  }
+  case 33:
     if (s->studio_rule_count != 0 || !rules_tab_ui_ok(s))
       return false;
     puts("rules_ok speed=6 timer_ms=600 target=5 audio=tone2.wav del=1 "
@@ -410,6 +501,10 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
     printf("rules_ui_ok compact=%d size=%ux%u all_types=4 score_row=1 "
            "overlap=0 clipped=%d\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
+    printf("rules_authoring_d177_ok compact=%d unified_editor=1 "
+           "invalid_diag=1 save_preserved=1 fix_target=1 undo_redo=1 "
+           "clipped=%d\n",
+           compact ? 1 : 0, s->ui_clipped_count);
     fflush(stdout);
     return true;
   default:

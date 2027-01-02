@@ -5,6 +5,7 @@
 #include "editor_internal.h"
 #include "inspector_scope.h"
 #include "outliner.h"
+#include "rule_authoring.h"
 #include "widgets.h"
 #include <math.h>
 #include <stdio.h>
@@ -3695,6 +3696,154 @@ static bool check_drawer_tabs_and_assets_layout_d176(void) {
   return ok;
 }
 
+static bool check_rule_authoring_d177(void) {
+  Studio *s = calloc(1, sizeof *s);
+  bool ok = s != nullptr && studio_edit_init(s) &&
+            mt_editor_app_init_empty(&s->app, 1360U, 824U) == MT_SUCCESS;
+  if (ok) {
+    s->drag_asset = -1;
+    s->selected_asset = -1;
+    s->selected_atlas = -1;
+    s->field = -1;
+    s->edit_field = -1;
+    s->active_layer_filter = -1;
+    studio_apply_layout(s);
+
+    /* Add two scene nodes and two typed variables (INT64 + BOOL). */
+    const uint64_t id1 = 1U, id2 = 2U;
+    MtEditorNode n1 = {
+        .id = id1, .name = "Hero", .transform = {.scale = {1.0f, 1.0f}}};
+    MtEditorNode n2 = {
+        .id = id2, .name = "Coin", .transform = {.scale = {1.0f, 1.0f}}};
+    uint64_t v_score = 0U, v_flag = 0U;
+    ok = mt_editor_scene_add(&s->app.scene, n1) == MT_SUCCESS &&
+         mt_editor_scene_add(&s->app.scene, n2) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.scope = MT_VAR_SCOPE_SCENE,
+                                    .type = MT_VAR_INT64,
+                                    .name = "score",
+                                    .initial_value = mt_var_value_int64(10)},
+                       &v_score) == MT_SUCCESS &&
+         mt_var_define(&s->var_store,
+                       &(MtVarSpec){.scope = MT_VAR_SCOPE_PROJECT,
+                                    .type = MT_VAR_BOOL,
+                                    .name = "has_key",
+                                    .initial_value = mt_var_value_bool(false),
+                                    .persistent = true},
+                       &v_flag) == MT_SUCCESS;
+    s->app.selected = 0U;
+    studio_sys_hist_reset(s);
+    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0);
+
+    /* 1) Single unified Add Rule flow (shared by Inspector & Rules tab). */
+    ok = ok && studio_rule_authoring_add(s, true) &&
+         s->studio_rule_count == 1 && s->edit->selected_rule == 0 &&
+         s->edit->rule_editor_open &&
+         studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_RULES;
+
+    /* 2) Direct Event / Condition / Action editing + single-step Ctrl+Z/Y. */
+    ok = ok && studio_rule_cycle_trigger(s, 0) &&
+         s->studio_rules[0].trigger == SR_TRIG_VAR_CHANGED &&
+         s->studio_rules[0].condition.kind == MT_RULE_COND_VAR &&
+         s->studio_rules[0].condition.var_id == v_score &&
+         studio_rule_cycle_cond_var(s, 0) &&
+         s->studio_rules[0].condition.var_id == v_flag &&
+         s->studio_rules[0].condition.value_type == MT_VAR_BOOL &&
+         studio_rule_cycle_cond_op(s, 0) &&
+         s->studio_rules[0].condition.op == MT_RULE_CMP_NE &&
+         studio_rule_step_cond_value(s, 0) &&
+         s->studio_rules[0].condition.int_value == 0 &&
+         studio_rule_cycle_effect(s, 0) &&
+         s->studio_rules[0].effect == SR_ACT_SET_VAR;
+
+    /* Undo effect change -> back to ADD_SCORE, then Redo -> SET_VAR. */
+    ok = ok && editor_key(s, SDLK_Z, SDL_KMOD_CTRL) &&
+         s->studio_rules[0].effect == SR_ACT_ADD_SCORE &&
+         editor_key(s, SDLK_Y, SDL_KMOD_CTRL) &&
+         s->studio_rules[0].effect == SR_ACT_SET_VAR;
+
+    /* 3) Negative / invalid target detection (non-color textual diagnostics).
+     */
+    StudioRuleDiag d = {0};
+    ok = ok &&
+         studio_rule_validate(s, &s->app.scene, &s->studio_rules[0], &d) &&
+         d.ok && d.kind == STUDIO_RULE_DIAG_OK;
+
+    /* 3a) Deleted variable ID -> MISSING_VAR + repairable. */
+    StudioRule broken = s->studio_rules[0];
+    broken.condition.var_id = 9999U;
+    ok = ok && !studio_rule_validate(s, &s->app.scene, &broken, &d) && !d.ok &&
+         d.kind == STUDIO_RULE_DIAG_MISSING_VAR && d.repairable &&
+         SDL_strncmp(d.summary, "[!] ", 4) == 0;
+
+    /* 3b) Variable type mismatch -> VAR_TYPE_MISMATCH + repairable. */
+    broken = s->studio_rules[0];
+    broken.condition.var_id = v_flag;
+    broken.condition.value_type = MT_VAR_INT64;
+    ok = ok && !studio_rule_validate(s, &s->app.scene, &broken, &d) && !d.ok &&
+         d.kind == STUDIO_RULE_DIAG_VAR_TYPE_MISMATCH && d.repairable &&
+         SDL_strncmp(d.summary, "[!] ", 4) == 0;
+
+    /* 3c) Missing collide target node -> MISSING_TARGET + repairable. */
+    StudioRule col_bad = {.trigger = SR_TRIG_COLLIDE,
+                          .effect = SR_ACT_ADD_SCORE,
+                          .source_id = id1,
+                          .target_id = 8888U};
+    ok = ok && !studio_rule_validate(s, &s->app.scene, &col_bad, &d) && !d.ok &&
+         d.kind == STUDIO_RULE_DIAG_MISSING_TARGET && d.repairable &&
+         SDL_strstr(d.summary, "[!] Missing target") != NULL;
+
+    /* 3d) Missing source node -> MISSING_SOURCE + repairable. */
+    StudioRule src_bad = {.trigger = SR_TRIG_INPUT,
+                          .effect = SR_ACT_MOVE,
+                          .source_id = 7777U,
+                          .speed = 3.0f};
+    ok = ok && !studio_rule_validate(s, &s->app.scene, &src_bad, &d) && !d.ok &&
+         d.kind == STUDIO_RULE_DIAG_MISSING_SOURCE && d.repairable &&
+         SDL_strstr(d.summary, "[!] Missing source") != NULL;
+
+    /* 3e) Repair broken collide target in-place, then Ctrl+Z / Ctrl+Y. */
+    s->studio_rules[0] = col_bad;
+    editor_record(s);
+    ok = ok && studio_rule_fix_target(s, 0) &&
+         s->studio_rules[0].target_id == id2 &&
+         studio_rule_validate(s, &s->app.scene, &s->studio_rules[0], &d) &&
+         d.ok && editor_key(s, SDLK_Z, SDL_KMOD_CTRL) &&
+         s->studio_rules[0].target_id == 8888U &&
+         editor_key(s, SDLK_Y, SDL_KMOD_CTRL) &&
+         s->studio_rules[0].target_id == id2;
+
+    /* 4) Reject out-of-bounds rule indices safely without mutating state. */
+    ok = ok && !studio_rule_cycle_trigger(s, -1) &&
+         !studio_rule_cycle_trigger(s, 99) &&
+         !studio_rule_toggle_cond_mode(s, -1) &&
+         !studio_rule_cycle_effect(s, 99) && !studio_rule_fix_target(s, -1) &&
+         !studio_rule_authoring_select(s, 99, false);
+
+    /* 5) Delete rule + single-step Ctrl+Z restores it + Ctrl+Y deletes again.
+     */
+    editor_delete_rule(s, 0);
+    ok = ok && s->studio_rule_count == 0 &&
+         editor_key(s, SDLK_Z, SDL_KMOD_CTRL) && s->studio_rule_count == 1 &&
+         s->studio_rules[0].target_id == id2 &&
+         editor_key(s, SDLK_Y, SDL_KMOD_CTRL) && s->studio_rule_count == 0;
+  }
+  if (s) {
+    mt_editor_app_shutdown(&s->app);
+    studio_edit_free(s);
+    studio_runtime_shutdown(s);
+    SDL_free(s->tree_workspace);
+    SDL_free(s->multi_sel);
+    SDL_free(s->tree_collapsed);
+    SDL_free(s->locked_ids);
+    free(s);
+  }
+  if (ok)
+    puts("STUDIO_RULE_AUTHORING_D177_OK unified_add=1 edit_eca=1 "
+         "invalid_diag=4 fix=1 undo_redo=1 negative=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -3709,5 +3858,6 @@ bool studio_foundation_test_systems(void) {
          check_persistent_vars_save_parity_d158() &&
          check_asset_import_meta_d161() && check_theme_metrics_layout_d173() &&
          check_outliner_row_layout_d174() && check_inspector_scope_d175() &&
-         check_drawer_tabs_and_assets_layout_d176();
+         check_drawer_tabs_and_assets_layout_d176() &&
+         check_rule_authoring_d177();
 }

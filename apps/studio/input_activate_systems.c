@@ -1,5 +1,6 @@
 #include "drawer_layout.h"
 #include "editor_internal.h"
+#include "rule_authoring.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -263,10 +264,50 @@ bool editor_activate_systems(Studio *s, Hit h) {
     }
     break;
   case RULE_CLEAR:
-    if (s->studio_rule_count > 0)
+    if (s->studio_rule_count > 0) {
       editor_rule_hist_push(s);
-    s->studio_rule_count = 0;
+      s->studio_rule_count = 0;
+      if (s->edit) {
+        s->edit->selected_rule = -1;
+        s->edit->rule_editor_open = false;
+      }
+      editor_record(s);
+    }
     studio_status(s, "Rules cleared.");
+    break;
+  case RULE_ADD_UNIFIED:
+    (void)studio_rule_authoring_add(s, true);
+    break;
+  case RULE_SELECT:
+    (void)studio_rule_authoring_select(s, i, true);
+    break;
+  case RULE_EDITOR_CLOSE:
+    if (s->edit)
+      s->edit->rule_editor_open = false;
+    break;
+  case RULE_EDIT_TRIGGER:
+    (void)studio_rule_cycle_trigger(s, i);
+    break;
+  case RULE_EDIT_COND_MODE:
+    (void)studio_rule_toggle_cond_mode(s, i);
+    break;
+  case RULE_EDIT_COND_VAR:
+    (void)studio_rule_cycle_cond_var(s, i);
+    break;
+  case RULE_EDIT_COND_OP:
+    (void)studio_rule_cycle_cond_op(s, i);
+    break;
+  case RULE_EDIT_COND_VAL:
+    (void)studio_rule_step_cond_value(s, i);
+    break;
+  case RULE_EDIT_EFFECT:
+    (void)studio_rule_cycle_effect(s, i);
+    break;
+  case RULE_EDIT_PAYLOAD:
+    (void)studio_rule_cycle_payload(s, i);
+    break;
+  case RULE_FIX_TARGET:
+    (void)studio_rule_fix_target(s, i);
     break;
   case EXPORT_GAME:
     (void)studio_export_game(s, s->edit->export_out_dir);

@@ -786,6 +786,9 @@ void editor_move_rule_up(Studio *s, int index) {
   const StudioRule tmp = s->studio_rules[index - 1];
   s->studio_rules[index - 1] = s->studio_rules[index];
   s->studio_rules[index] = tmp;
+  if (s->edit && s->edit->selected_rule == index)
+    s->edit->selected_rule = index - 1;
+  editor_record(s);
   studio_status(s, "Moved rule up.");
 }
 
@@ -796,6 +799,9 @@ void editor_move_rule_down(Studio *s, int index) {
   const StudioRule tmp = s->studio_rules[index + 1];
   s->studio_rules[index + 1] = s->studio_rules[index];
   s->studio_rules[index] = tmp;
+  if (s->edit && s->edit->selected_rule == index)
+    s->edit->selected_rule = index + 1;
+  editor_record(s);
   studio_status(s, "Moved rule down.");
 }
 

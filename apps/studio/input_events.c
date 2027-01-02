@@ -890,7 +890,10 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     editor_delete_selected_nodes(s);
     break;
   case SDLK_Z:
-    editor_command(s, MT_ECMD_UNDO);
+    if ((mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT))
+      editor_command(s, MT_ECMD_REDO);
+    else
+      editor_command(s, MT_ECMD_UNDO);
     break;
   case SDLK_Y:
     editor_command(s, MT_ECMD_REDO);

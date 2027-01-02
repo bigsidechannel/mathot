@@ -1,5 +1,6 @@
 #include "editor_internal.h"
 #include "outliner.h"
+#include "rule_authoring.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -61,6 +62,27 @@ static void diagnose_rules(Studio *s) {
       SDL_snprintf(msg, sizeof(msg),
                    "Rule #%d · Zero-duration infinite loop rejected", i + 1);
       editor_cmd_push_diag(s, r->source_id, msg);
+    }
+    if (r->condition.kind == MT_RULE_COND_VAR) {
+      StudioRuleDiag rdiag = {0};
+      if (!studio_rule_validate(s, &s->app.scene, r, &rdiag) &&
+          (rdiag.kind == STUDIO_RULE_DIAG_MISSING_VAR ||
+           rdiag.kind == STUDIO_RULE_DIAG_VAR_TYPE_MISMATCH)) {
+        SDL_snprintf(msg, sizeof(msg), "Rule #%d · %s", i + 1,
+                     rdiag.summary[0] == '[' ? rdiag.summary + 4
+                                             : rdiag.summary);
+        editor_cmd_push_diag(s, r->source_id, msg);
+      }
+    }
+    if (r->effect == SR_ACT_SWITCH_SCENE) {
+      StudioRuleDiag rdiag = {0};
+      if (!studio_rule_validate(s, &s->app.scene, r, &rdiag) &&
+          rdiag.kind == STUDIO_RULE_DIAG_MISSING_SCENE) {
+        SDL_snprintf(msg, sizeof(msg), "Rule #%d · %s", i + 1,
+                     rdiag.summary[0] == '[' ? rdiag.summary + 4
+                                             : rdiag.summary);
+        editor_cmd_push_diag(s, r->source_id, msg);
+      }
     }
     if (r->effect == SR_ACT_CALL_SCRIPT) {
       MtRuleScriptCall call = {0};
@@ -431,24 +453,7 @@ void editor_command(Studio *s, MtEditorCmd cmd) {
     return;
   }
   if (cmd == MT_ECMD_ADD_RULE) {
-    if (s->app.playing) {
-      studio_status(s, "Cannot add rules while playing.");
-      return;
-    }
-    const uint64_t source_id =
-        editor_selection(s)
-            ? editor_selection(s)->id
-            : (s->app.scene.count > 0U ? s->app.scene.nodes[0].id : 1U);
-    MtRuleEntry entry = {0};
-    if (mt_rules_build_preset(
-            MT_RULE_PRESET_TIMER_SCORE,
-            (MtRulePresetSpec){.source_id = source_id, .interval_ms = 250U},
-            &entry) != MT_SUCCESS ||
-        !studio_add_unified_rule(s, &entry)) {
-      studio_status(s, "Project rule limit reached.");
-      return;
-    }
-    studio_status(s, "Score rule added.");
+    (void)studio_rule_authoring_add(s, true);
     return;
   }
   if (cmd == MT_ECMD_TOGGLE_PLAY) {
@@ -892,10 +897,14 @@ bool studio_add_unified_rule(Studio *s, const MtRuleEntry *entry) {
     return false;
   if (mt_rules_validate_entry(entry) != MT_SUCCESS)
     return false;
+  if (s->edit)
+    editor_rule_hist_push(s);
   StudioRule rule = {0};
   studio_rule_from_entry(entry, &rule);
   s->studio_rules[s->studio_rule_count++] = rule;
   s->offset = s->studio_rule_count;
+  if (s->edit)
+    editor_record(s);
   return true;
 }
 
@@ -994,6 +1003,13 @@ void editor_rule_undo(Studio *s) {
   s->studio_rule_count = snap->count;
   for (int k = 0; k < snap->count; ++k)
     s->studio_rules[k] = snap->items[k];
+  if (s->studio_rule_count <= 0) {
+    s->edit->selected_rule = -1;
+    s->edit->rule_editor_open = false;
+  } else if (s->edit->selected_rule >= s->studio_rule_count) {
+    s->edit->selected_rule = s->studio_rule_count - 1;
+  }
+  studio_sys_hist_push(s);
   studio_status(s, "Undid rule change.");
 }
 
@@ -1009,6 +1025,7 @@ void editor_adjust_rule(Studio *s, int index, bool increase) {
     }
     editor_rule_hist_push(s);
     rule->speed = next;
+    editor_record(s);
     char msg[96];
     SDL_snprintf(msg, sizeof(msg), "Move speed: %.1f u/s", (double)next);
     studio_status(s, msg);
@@ -1021,6 +1038,7 @@ void editor_adjust_rule(Studio *s, int index, bool increase) {
     }
     editor_rule_hist_push(s);
     rule->interval_ms = increase ? ms + 100 : ms - 100;
+    editor_record(s);
     char msg[96];
     SDL_snprintf(msg, sizeof(msg), "Scene switch interval: %u ms",
                  rule->interval_ms);
@@ -1047,6 +1065,7 @@ void editor_cycle_rule_source(Studio *s, int index) {
         (rule->trigger != SR_TRIG_COLLIDE || n->id != rule->target_id)) {
       editor_rule_hist_push(s);
       rule->source_id = n->id;
+      editor_record(s);
       char msg[128];
       SDL_snprintf(msg, sizeof(msg), "Rule source: %s", n->name);
       studio_status(s, msg);
@@ -1074,6 +1093,7 @@ void editor_cycle_rule_target(Studio *s, int index) {
     if (n->id != rule->source_id && n->id != rule->target_id) {
       editor_rule_hist_push(s);
       rule->target_id = n->id;
+      editor_record(s);
       char msg[128];
       SDL_snprintf(msg, sizeof(msg), "Rule target: %s", n->name);
       studio_status(s, msg);
@@ -1100,6 +1120,7 @@ void editor_cycle_rule_audio(Studio *s, int index) {
         SDL_strcmp(s->media[cand].path, rule->payload) != 0) {
       editor_rule_hist_push(s);
       SDL_strlcpy(rule->payload, s->media[cand].path, sizeof(rule->payload));
+      editor_record(s);
       char msg[128];
       SDL_snprintf(msg, sizeof(msg), "Rule audio: %s", s->media[cand].name);
       studio_status(s, msg);
@@ -1134,6 +1155,7 @@ void editor_cycle_rule_scene(Studio *s, int index) {
     SDL_strlcpy(rule->payload, next, sizeof rule->payload);
   else
     SDL_snprintf(rule->payload, sizeof rule->payload, "scenes/%s", next);
+  editor_record(s);
   char msg[160];
   SDL_snprintf(msg, sizeof(msg), "Target scene: %s",
                SDL_strcmp(rule->payload, "restart") == 0 ? "Restart"
@@ -1148,6 +1170,15 @@ void editor_delete_rule(Studio *s, int index) {
   for (int j = index; j + 1 < s->studio_rule_count; ++j)
     s->studio_rules[j] = s->studio_rules[j + 1];
   --s->studio_rule_count;
+  if (s->edit) {
+    if (s->studio_rule_count <= 0) {
+      s->edit->selected_rule = -1;
+      s->edit->rule_editor_open = false;
+    } else if (s->edit->selected_rule >= s->studio_rule_count) {
+      s->edit->selected_rule = s->studio_rule_count - 1;
+    }
+  }
+  editor_record(s);
   studio_status(s, "Rule deleted.");
 }
 

@@ -144,6 +144,9 @@ uint64_t studio_systems_combined_hash(const Studio *s) {
   if (s->studio_rule_count > 0)
     h = es_fnv(h, s->studio_rules,
                (size_t)s->studio_rule_count * sizeof(StudioRule));
+  const uint64_t vh = mt_var_store_hash(&s->var_store);
+  h = es_fnv(h, &vh, sizeof(vh));
+  h = es_fnv(h, &s->score_var_id, sizeof(s->score_var_id));
   return h;
 }
 
@@ -175,6 +178,8 @@ static bool sys_snap_capture(const Studio *s, StudioSysSnap *snap) {
   if (s->studio_rule_count > 0)
     SDL_memcpy(snap->rules.items, s->studio_rules,
                (size_t)s->studio_rule_count * sizeof(StudioRule));
+  snap->var_store = s->var_store;
+  snap->score_var_id = s->score_var_id;
   bool ok = studio_lighting_copy(&snap->lighting, &s->lighting) &&
             studio_input_map_copy(&snap->input_map, &s->input_map) &&
             studio_game_ui_copy(&snap->game_ui, &s->game_ui) &&
@@ -206,6 +211,17 @@ static void sys_snap_restore(Studio *s, const StudioSysSnap *snap,
   if (s->studio_rule_count > 0)
     SDL_memcpy(s->studio_rules, snap->rules.items,
                (size_t)s->studio_rule_count * sizeof(StudioRule));
+  s->var_store = snap->var_store;
+  s->score_var_id = snap->score_var_id;
+  if (s->edit) {
+    if (s->studio_rule_count <= 0) {
+      s->edit->selected_rule = -1;
+      s->edit->rule_editor_open = false;
+    } else if (s->edit->selected_rule >= s->studio_rule_count) {
+      s->edit->selected_rule = s->studio_rule_count - 1;
+    }
+  }
+  studio_sync_hud_bindings(s);
   if (restore_camera)
     s->app.camera = snap->edit_camera;
   s->selected_light = s->lighting.count > 0 ? SDL_clamp(s->selected_light, 0,
@@ -342,6 +358,7 @@ bool studio_edit_init(Studio *s) {
     return false;
   s->lighting = studio_lighting_defaults();
   s->edit->diag_selected = -1;
+  s->edit->selected_rule = -1;
   s->selected_light = -1;
   s->atlas_slice_w = 32;
   s->atlas_slice_h = 32;
