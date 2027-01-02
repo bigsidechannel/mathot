@@ -22,39 +22,6 @@ enum : uint32_t {
   MT_VAR_STRING_MAX = 128U  /**< Maximum string value bytes including NUL. */
 };
 
-/** @brief Diagnostic status for persistent snapshot and .vars codec ops. */
-typedef enum : uint32_t {
-  MT_VAR_PERSIST_OK = 0U,                 /**< Operation succeeded. */
-  MT_VAR_PERSIST_ERR_SYNTAX = 1U,         /**< Malformed record or syntax. */
-  MT_VAR_PERSIST_ERR_VERSION = 2U,        /**< Unsupported format version. */
-  MT_VAR_PERSIST_ERR_CHECKSUM = 3U,       /**< FNV-1a checksum mismatch. */
-  MT_VAR_PERSIST_ERR_CAPACITY = 4U,       /**< Exceeded MT_VAR_STORE_MAX. */
-  MT_VAR_PERSIST_ERR_DUPLICATE_ID = 5U,   /**< Duplicate variable ID. */
-  MT_VAR_PERSIST_ERR_MISSING_ID = 6U,     /**< Target ID missing in store. */
-  MT_VAR_PERSIST_ERR_TYPE_MISMATCH = 7U,  /**< Record type differs from var. */
-  MT_VAR_PERSIST_ERR_SCOPE_MISMATCH = 8U, /**< Scope/owner differs from var. */
-  MT_VAR_PERSIST_ERR_NOT_PERSISTENT = 9U, /**< Target var is non-persistent. */
-  MT_VAR_PERSIST_ERR_INVALID_VALUE = 10U, /**< Invalid value payload. */
-  MT_VAR_PERSIST_ERR_BUFFER_TOO_SMALL = 11U /**< Output buffer too small. */
-} MtVarPersistStatus;
-
-/** @brief One captured persistent variable record (zero heap allocation). */
-typedef struct {
-  uint64_t id;                /**< Stable variable ID (>= 1). */
-  uint64_t owner_node_id;     /**< 0 for PROJECT/SCENE, non-zero for NODE. */
-  MtVarScope scope;           /**< Declared variable scope. */
-  MtVarType type;             /**< Declared variable value type. */
-  char name[MT_VAR_NAME_MAX]; /**< Name at capture time (diagnostic only). */
-  MtVarValue value;           /**< Canonical runtime value. */
-} MtVarPersistRecord;
-
-/** @brief Allocation-free snapshot of all persistent variables in a store. */
-typedef struct {
-  MtVarPersistRecord
-      items[MT_VAR_PERSIST_MAX]; /**< Captured records (by ID). */
-  size_t count;                  /**< Active record count. */
-} MtVarPersistSnapshot;
-
 /** @brief Supported variable value types. */
 typedef enum : uint32_t {
   MT_VAR_BOOL = 0U,  /**< Boolean value. */
@@ -127,6 +94,39 @@ typedef struct {
   uint64_t next_id;                     /**< Next monotonic ID (>= 1). */
   uint64_t change_counter;              /**< Total actual value changes. */
 } MtVarStore;
+
+/** @brief Diagnostic status for persistent snapshot and .vars codec ops. */
+typedef enum : uint32_t {
+  MT_VAR_PERSIST_OK = 0U,                 /**< Operation succeeded. */
+  MT_VAR_PERSIST_ERR_SYNTAX = 1U,         /**< Malformed record or syntax. */
+  MT_VAR_PERSIST_ERR_VERSION = 2U,        /**< Unsupported format version. */
+  MT_VAR_PERSIST_ERR_CHECKSUM = 3U,       /**< FNV-1a checksum mismatch. */
+  MT_VAR_PERSIST_ERR_CAPACITY = 4U,       /**< Exceeded MT_VAR_STORE_MAX. */
+  MT_VAR_PERSIST_ERR_DUPLICATE_ID = 5U,   /**< Duplicate variable ID. */
+  MT_VAR_PERSIST_ERR_MISSING_ID = 6U,     /**< Target ID missing in store. */
+  MT_VAR_PERSIST_ERR_TYPE_MISMATCH = 7U,  /**< Record type differs from var. */
+  MT_VAR_PERSIST_ERR_SCOPE_MISMATCH = 8U, /**< Scope/owner differs from var. */
+  MT_VAR_PERSIST_ERR_NOT_PERSISTENT = 9U, /**< Target var is non-persistent. */
+  MT_VAR_PERSIST_ERR_INVALID_VALUE = 10U, /**< Invalid value payload. */
+  MT_VAR_PERSIST_ERR_BUFFER_TOO_SMALL = 11U /**< Output buffer too small. */
+} MtVarPersistStatus;
+
+/** @brief One captured persistent variable record (zero heap allocation). */
+typedef struct {
+  uint64_t id;                /**< Stable variable ID (>= 1). */
+  uint64_t owner_node_id;     /**< 0 for PROJECT/SCENE, non-zero for NODE. */
+  MtVarScope scope;           /**< Declared variable scope. */
+  MtVarType type;             /**< Declared variable value type. */
+  char name[MT_VAR_NAME_MAX]; /**< Name at capture time (diagnostic only). */
+  MtVarValue value;           /**< Canonical runtime value. */
+} MtVarPersistRecord;
+
+/** @brief Allocation-free snapshot of all persistent variables in a store. */
+typedef struct {
+  MtVarPersistRecord
+      items[MT_VAR_PERSIST_MAX]; /**< Captured records (by ID). */
+  size_t count;                  /**< Active record count. */
+} MtVarPersistSnapshot;
 
 /**
  * @brief Initializes a variable store to the empty valid state (next_id = 1).
