@@ -1,6 +1,6 @@
 """Tek motor paketinin ortak dosya listesi.
 
-Windows ZIP ve Linux tar.gz aynı Studio, Player ve SDK sözleşmesini kullanır.
+Windows ZIP, Linux tar.gz ve macOS DMG aynı Studio, Player ve SDK sözleşmesini kullanır.
 GPU test kiti ve örnek oyun ikilileri bu arşivlere girmez.
 """
 
@@ -56,7 +56,13 @@ WINDOWS_PACKAGE_FILES = COMMON_PACKAGE_FILES + (
     "editor.bat",
     "LICENSES/licenses/SDL3.txt",
 )
+MACOS_PACKAGE_FILES = COMMON_PACKAGE_FILES + (
+    "mathot-editor",
+    "mathot-player",
+    "editor.command",
+)
 LINUX_EXECUTABLES = ("mathot-editor", "mathot-player", "editor.sh")
+MACOS_EXECUTABLES = ("mathot-editor", "mathot-player", "editor.command")
 FORBIDDEN_BASENAMES = frozenset(
     {
         "mathot-arcade",
@@ -153,10 +159,14 @@ def stage_sdk(prefix: Path | str, destination: Path | str) -> None:
 def assert_staged_package(stage: Path | str, platform: str) -> None:
     """Hazırlanmış paket kökünün ortak sözleşmeyi tuttuğunu denetle."""
     root = Path(stage)
-    if platform not in ("linux", "windows"):
+    if platform not in ("linux", "windows", "macos"):
         raise ValueError(f"Bilinmeyen paket platformu: {platform}")
     _reject_tree(root, "Paket")
-    required = LINUX_PACKAGE_FILES if platform == "linux" else WINDOWS_PACKAGE_FILES
+    required = {
+        "linux": LINUX_PACKAGE_FILES,
+        "windows": WINDOWS_PACKAGE_FILES,
+        "macos": MACOS_PACKAGE_FILES,
+    }[platform]
     missing = [rel for rel in required if not _nonempty_file(root / rel)]
     editor_data = root / "editor-data"
     if editor_data.is_symlink() or not editor_data.is_dir():
@@ -168,8 +178,9 @@ def assert_staged_package(stage: Path | str, platform: str) -> None:
         missing.append("sdk/lib/(tek mathot kitaplığı)")
     if missing:
         raise ValueError(f"Motor paketinde eksik öğeler: {', '.join(missing)}")
-    if platform == "linux":
-        for rel in LINUX_EXECUTABLES:
+    if platform in ("linux", "macos"):
+        executables = LINUX_EXECUTABLES if platform == "linux" else MACOS_EXECUTABLES
+        for rel in executables:
             mode = (root / rel).stat().st_mode
             if mode & 0o111 == 0:
                 raise ValueError(f"Çalıştırma izni eksik: {rel}")
@@ -200,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
 
     check = sub.add_parser("assert-staged")
     check.add_argument("stage")
-    check.add_argument("platform", choices=("linux", "windows"))
+    check.add_argument("platform", choices=("linux", "windows", "macos"))
 
     fixture = sub.add_parser("write-fixture")
     fixture.add_argument("prefix")

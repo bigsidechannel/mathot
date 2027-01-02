@@ -1,4 +1,4 @@
-name: macOS Build & Package
+name: macOS arm64 engine package
 
 on:
   push:
@@ -6,29 +6,142 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   macos-arm64:
     runs-on: macos-latest
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Ninja
-        run: brew install ninja
-      - name: Configure & Build Debug (Core + Files + Audio)
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Ninja and build SDL 3.4.22
         run: |
-          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-            -DMATHOT_GRAPHICS=OFF -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON -DBUILD_TESTING=ON
-          cmake --build build-debug -j1
-      - name: Run CTest (Debug)
-        run: ctest --test-dir build-debug -j1 --output-on-failure --no-tests=error
-      - name: Configure, Build & Package Release SDK
+          set -euo pipefail
+          brew install ninja
+          curl -fsSL -o "$RUNNER_TEMP/SDL3-3.4.22.tar.gz" \
+            https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+          echo '60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427  '"$RUNNER_TEMP/SDL3-3.4.22.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/SDL3-3.4.22.tar.gz" -C "$RUNNER_TEMP"
+          cmake -S "$RUNNER_TEMP/SDL3-3.4.22" -B "$RUNNER_TEMP/sdl3-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl3" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DSDL_SHARED=ON -DSDL_STATIC=OFF
+          cmake --build "$RUNNER_TEMP/sdl3-build" --parallel
+          cmake --install "$RUNNER_TEMP/sdl3-build"
+      - name: Install Vulkan SDK 1.4.370.0
         run: |
-          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DMATHOT_GRAPHICS=OFF -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON -DBUILD_TESTING=OFF
-          cmake --build build-release -j1
-          cpack --config build-release/CPackConfig.cmake -G TGZ -B build-release
-          python3 tools/mathot_cli.py check consumer build-release --cc clang
-      - uses: actions/upload-artifact@v4
+          set -euo pipefail
+          ver=1.4.370.0
+          curl -fsSL -o "$RUNNER_TEMP/vulkan-sdk.zip" \
+            "https://sdk.lunarg.com/sdk/download/${ver}/mac/vulkan-sdk.zip"
+          unzip -q "$RUNNER_TEMP/vulkan-sdk.zip" -d "$RUNNER_TEMP/vulkan-unpack"
+          app="$(find "$RUNNER_TEMP/vulkan-unpack" -maxdepth 3 -type d -name '*.app' | head -1)"
+          if [[ -z "$app" ]]; then
+            echo "Vulkan SDK uygulaması bulunamadı"
+            find "$RUNNER_TEMP/vulkan-unpack" -maxdepth 3 -print
+            exit 1
+          fi
+          bin="$(find "$app/Contents/MacOS" -type f -perm +111 | head -1)"
+          "$bin" --accept-licenses --default-answer --confirm-command install
+          sdk="$HOME/VulkanSDK/${ver}"
+          if [[ ! -x "$sdk/bin/glslc" ]]; then
+            echo "glslc yok: $sdk"
+            find "$HOME/VulkanSDK" -name glslc -maxdepth 5 || true
+            exit 1
+          fi
+          echo "VULKAN_SDK=$sdk" >> "$GITHUB_ENV"
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+      - name: Build graphics Studio and Player
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DSDL3_DIR="$RUNNER_TEMP/sdl3/lib/cmake/SDL3" \
+            -DMATHOT_GRAPHICS=ON -DMATHOT_FILES=ON -DMATHOT_AUDIO=ON \
+            -DMATHOT_GPU_TESTS=OFF -DMATHOT_BUILD_EXAMPLES=ON \
+            -DMATHOT_BUILD_SHOWCASE=OFF -DMATHOT_BUILD_PLAYGROUND=OFF \
+            -DBUILD_TESTING=OFF
+          cmake --build build-macos --target mathot_editor_app --target mathot_player --parallel
+          cmake --install build-macos --prefix build-macos/sdk
+          test -f build-macos/mathot-editor
+          test -f build-macos/mathot-player
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          for name in ("mathot-editor", "mathot-player"):
+              data = Path("build-macos", name).read_bytes()
+              magic, cpu, _sub, kind = struct.unpack_from("<IiiI", data[:16])
+              if magic != 0xFEEDFACF or cpu != 0x0100000C or kind != 2:
+                  raise SystemExit(f"{name} arm64 Mach-O değil: magic={magic:#x} cpu={cpu:#x}")
+          print("MACOS_ARM64_BINARIES_OK")
+          PY
+      - name: Package one arm64 DMG
+        run: |
+          set -euo pipefail
+          python3 scripts/paketle-macos.py \
+            --build-dir build-macos \
+            --sdk-prefix build-macos/sdk \
+            --out dist
+          python3 - <<'PY'
+          import plistlib
+          import subprocess
+          from pathlib import Path
+          dmg = next(Path("dist").glob("mathot-*-Apps-macOS-arm64.dmg"))
+          banned = {
+              "mathot-arcade", "gpu-test.cmd", "CTestTestfile.cmake",
+              "mathot-windows-gpu.zip", "mathot_device_test.exe",
+          }
+          proc = subprocess.run(
+              ["hdiutil", "attach", "-nobrowse", "-readonly", "-plist", str(dmg)],
+              check=True, capture_output=True)
+          points = []
+          try:
+              payload = plistlib.loads(proc.stdout)
+              for entity in payload.get("system-entities", []):
+                  point = entity.get("mount-point")
+                  if point:
+                      points.append(point)
+              names = [path.name for point in points for path in Path(point).rglob("*")]
+              leaked = sorted(set(names) & banned)
+              header = any(path.name == "mathot.h" and "sdk/include/mathot" in path.as_posix()
+                           for point in points for path in Path(point).rglob("mathot.h"))
+              if leaked or not header:
+                  raise SystemExit(f"DMG sınırı bozuk: leaked={leaked} header={header}")
+              print("MACOS_DMG_BOUNDARY_OK")
+          finally:
+              for point in points:
+                  subprocess.run(["hdiutil", "detach", point], check=False)
+          PY
+      - name: Build the packaged SDK consumer
+        run: |
+          set -euo pipefail
+          dmg="$(echo dist/mathot-*-Apps-macOS-arm64.dmg)"
+          eval "$(python3 - "$dmg" <<'PY'
+          import plistlib, subprocess, sys
+          proc = subprocess.run(["hdiutil","attach","-nobrowse","-readonly","-plist", sys.argv[1]], check=True, capture_output=True)
+          payload = plistlib.loads(proc.stdout)
+          for entity in payload.get("system-entities", []):
+              point = entity.get("mount-point")
+              if point:
+                  print(f"MOUNT={point!r}")
+                  break
+          PY
+          )"
+          cleanup() { hdiutil detach "$MOUNT" || true; }
+          trap cleanup EXIT
+          pkg="$(echo "$MOUNT"/mathot-*-Apps-macOS-arm64)"
+          cmake -S "$pkg/sdk/share/mathot/consumer" -B "$RUNNER_TEMP/macos-consumer" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_PREFIX_PATH="$pkg/sdk;$RUNNER_TEMP/sdl3" \
+            -DVulkan_GLSLC_EXECUTABLE="$VULKAN_SDK/bin/glslc"
+          cmake --build "$RUNNER_TEMP/macos-consumer" --parallel
+          "$RUNNER_TEMP/macos-consumer/consumer"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mathot-macOS-arm64
-          path: build-release/mathot-*.tar.gz
+          path: |
+            dist/mathot-*-Apps-macOS-arm64.dmg
+            dist/mathot-*-Apps-macOS-arm64.dmg.sha256
           if-no-files-found: error

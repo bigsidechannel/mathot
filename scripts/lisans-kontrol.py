@@ -20,7 +20,7 @@ from package_notices import CHUNK, MAX_NOTICE, RUNTIME, contains_tracy, notice_b
 
 ROOT = Path(__file__).resolve().parents[1]
 CANONICAL_LICENSES = (*RUNTIME, "SDL3.txt", "Tracy.txt")
-VALID_KINDS = ("auto", "sdk", "linux-apps", "windows-apps", "game", "windows-gpu")
+VALID_KINDS = ("auto", "sdk", "linux-apps", "windows-apps", "macos-apps", "game", "windows-gpu")
 WIN_DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", re.I)
 LIBRARIES = ("lib/libmathot.a", "lib/mathot.lib", "lib/libmathot.lib")
 APPLICATIONS = ("mathot-editor", "mathot-editor.exe", "mathot-player", "mathot-player.exe")
@@ -249,6 +249,8 @@ def _detect_kind(files: dict[str, Entry]) -> str:
         return "windows-gpu"
     if "mathot-editor.exe" in files:
         return "windows-apps"
+    if "editor.command" in files and "mathot-editor" in files:
+        return "macos-apps"
     if "mathot-editor" in files:
         return "linux-apps"
     if "mathot-player" in files or "mathot-player.exe" in files:
@@ -293,8 +295,13 @@ def _app_names(files: dict[str, Entry], kind: str, canonical: dict[str, bytes]) 
         _required(files, "mathot-editor.exe" if windows else "mathot-editor")
     _required(files, "mathot-player.exe" if windows else "mathot-player")
     names = list(RUNTIME)
+    sdl_dylib = any(
+        Path(name).name.startswith("libSDL3") and name.endswith(".dylib") for name in files
+    )
     if "SDL3.dll" in files or kind == "windows-apps":
         _required(files, "SDL3.dll")
+        names.append("SDL3.txt")
+    elif kind == "macos-apps" and sdl_dylib:
         names.append("SDL3.txt")
     if "editor-data/type.png" in files or "editor-data/OFL.txt" in files:
         if _required(files, "editor-data/OFL.txt").data != canonical["OFL.txt"]:

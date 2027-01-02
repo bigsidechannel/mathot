@@ -43,7 +43,15 @@ def stage_notices(root: Path, stage: Path) -> None:
         raise ValueError(f"Bildirim klasörü sembolik bağlantı olamaz: {licenses}")
     notice_bytes(source / "README.md")
     texts = {name: notice_bytes(licenses / name) for name in RUNTIME}
-    if (stage / "SDL3.dll").is_file():
+    sdl_dylib = False
+    bundled = stage / "lib"
+    if bundled.is_dir() and not bundled.is_symlink():
+        sdl_dylib = any(
+            path.is_file() and not path.is_symlink()
+            and path.name.startswith("libSDL3") and path.suffix == ".dylib"
+            for path in bundled.iterdir()
+        )
+    if (stage / "SDL3.dll").is_file() or sdl_dylib:
         texts["SDL3.txt"] = notice_bytes(licenses / "SDL3.txt")
 
     editor_data = stage / "editor-data"
