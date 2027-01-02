@@ -173,13 +173,13 @@ static uint32_t hash_codepoint(uint32_t cp) {
   return x;
 }
 
-static FontGlyph *glyph_table_find(FontGlyph *table, size_t cap, uint32_t cp) {
-  if (!table || cap == 0u)
+static FontGlyph *glyph_table_find(const MtFont *font, uint32_t cp) {
+  if (!font || !font->glyphs || font->glyph_cap == 0u)
     return NULL;
-  const size_t mask = cap - 1u;
+  const size_t mask = font->glyph_cap - 1u;
   size_t idx = (size_t)hash_codepoint(cp) & mask;
-  for (size_t probe = 0; probe < cap; ++probe) {
-    FontGlyph *slot = &table[idx];
+  for (size_t probe = 0; probe < font->glyph_cap; ++probe) {
+    FontGlyph *slot = &font->glyphs[idx];
     if (!slot->occupied)
       return NULL;
     if (slot->codepoint == cp)
@@ -410,7 +410,7 @@ static float glyph_advance_only(const MtFont *font, uint32_t cp, int *out_gid) {
 }
 
 static FontGlyph *font_cache_glyph(MtFont *font, uint32_t cp) {
-  FontGlyph *cached = glyph_table_find(font->glyphs, font->glyph_cap, cp);
+  FontGlyph *cached = glyph_table_find(font, cp);
   if (cached)
     return cached;
 
@@ -822,7 +822,7 @@ MtResult mt_ui_draw_text(MtRenderer *renderer, MtFont *font, MtVec2 position,
       prev_gid = -1;
       continue;
     }
-    const FontGlyph *g = glyph_table_find(font->glyphs, font->glyph_cap, cp);
+    const FontGlyph *g = glyph_table_find(font, cp);
     if (!g)
       continue;
     pen_x += pair_kerning(font, (GlyphPair){prev_gid, g->glyph_index}) * scale;
@@ -1010,7 +1010,6 @@ MtResult mt_ui_draw_text_wrapped(MtRenderer *renderer, MtFont *font,
         if (*rest != '\0') {
           ok = append_ellipsis_line(
               &buf, font, (EllipsisCtx){line_start, bounds.width, scale});
-          truncated = true;
         }
         break;
       }
@@ -1051,7 +1050,6 @@ MtResult mt_ui_draw_text_wrapped(MtRenderer *renderer, MtFont *font,
         if (line_count >= max_lines) {
           ok = append_ellipsis_line(
               &buf, font, (EllipsisCtx){line_start, bounds.width, scale});
-          truncated = true;
           break;
         }
         ok = font_wrap_append(&buf, "\n", 1u) &&
@@ -1068,7 +1066,6 @@ MtResult mt_ui_draw_text_wrapped(MtRenderer *renderer, MtFont *font,
       if (line_count >= max_lines) {
         ok = append_ellipsis_line(
             &buf, font, (EllipsisCtx){line_start, bounds.width, scale});
-        truncated = true;
         break;
       }
       ok = font_wrap_append(&buf, "\n", 1u);
