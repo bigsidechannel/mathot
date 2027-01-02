@@ -238,3 +238,37 @@ oranı ve süreç RSS/HWM değerleri ölçüldü (`missing=0`, `dup=0`,
 
 Tekrar komutu: `python3 scripts/studyo-harita-dunya.py build-gpu/mathot-editor build-gpu/mathot-player`.
 Kesik ve sağlama toplamı bozuk dosyalar sızıntısız reddedilir.
+
+## Faz 2 · Mipmap, kenar genişletmeli atlas VRAM ve kare süresi farkı (D16.7)
+
+2 Ocak 2027 tarihinde `96bdc16` üzerinde `mathot_texture_test --d167-report`
+([texture_mipmaps.c](../tests/texture_mipmaps.c)) ile `256×256` RGBA8 sRGB
+dokularında kuramsal mip zinciri baytları (`mt_mipmap_chain_bytes`), gerçek
+Vulkan `VkDeviceMemory` tahsisi (`MtTextureMipInfo.vram_bytes`) ve `%58`
+küçültmede 32 sprite'lık kare süresi (`12` ısınma + `48` ölçüm karesi,
+doğrulama katmanı kapalı) ölçüldü.
+
+### VRAM farkı (`256×256` RGBA8 sRGB, Mesa `llvmpipe` Vulkan `1.4.318`)
+
+| Profil / düzen | Mip seviyesi | Sayfa boyutu | Kuramsal RGBA8 (B) | Vulkan `VkDeviceMemory` (B) | Fark (`Single`'a göre) |
+|---|---:|---|---:|---:|---:|
+| `Pixel Art` / `Legacy` (`mips=OFF`) | 1 | `256×256` | 262.144 | 262.144 | Referans (`1,00×`) |
+| `Smooth 2D` (`mips=ON`) | 9 | `256×256` | 349.524 | 350.464 | **+%33,69** (`+88.320` B) |
+| `Smooth 2D` genişletmeli atlas (`4×4` `64×64`, `pad=4`, `align=8`, `mips=ON`) | 9 | `288×288` | 442.344 | 448.768 | **+%71,19** (`+186.624` B) |
+
+### Kare süresi farkı (`32` sprite @ `%58` küçültme, doğrulama katmanı kapalı)
+
+| Çizim katmanı / aygıt | Profil | Tek seviye (`p50 / p95`) | Trilinear mip (`p50 / p95`) | Karma sahne (`p50 / p95`) | Trilinear farkı (`p50`) |
+|---|---|---:|---:|---:|---:|
+| **Vulkan yazılım (`llvmpipe`, LLVM 20.1.2)** | Clang 18 Release | 1.087,5 / 1.449,2 µs | 1.588,0 / 1.719,8 µs | 1.408,9 / 1.592,7 µs | +%46,0% (yazılım örnekleme) |
+| **Vulkan yazılım (`llvmpipe`, LLVM 20.1.2)** | Clang 18 Debug | 1.214,8 / 1.408,0 µs | 1.739,9 / 1.928,1 µs | 1.394,1 / 1.603,5 µs | +%43,2% (yazılım örnekleme) |
+| **CPU yazılım çizicisi (`soft2d`)** | 4 CPU profili | `soft2d.soft2d` + `renderer.mipmap` `<= 0,01 s` | — (yalnız CPU mip/padding doğrulaması) | — | Ayrı CPU katmanı |
+| **Fiziksel GPU (NVIDIA / AMD / Intel)** | Release | *Bu oturumda ölçülmedi* | *Bu oturumda ölçülmedi* | *Bu oturumda ölçülmedi* | Fiziksel donanım koşusu gerekli |
+
+- **Sınır ve yorum:** `llvmpipe` CPU üzerinde trilinear örnekleme iki mip
+  seviyesini yazılımda harmanladığı için `%43–%46` CPU maliyeti görülür;
+  donanım doku birimleri olan fiziksel GPU'larda trilinear mip önbellek
+  yerelliğini artırdığından bu fark fiziksel GPU'yu temsil etmez. Fiziksel
+  GPU sonuçları ayrı ölçülmeden yazılım sonuçlarıyla birleştirilmez.
+- **Tekrar komutu (doğrulama katmanı kapalı):**
+  `SDL_VIDEO_DRIVER=x11 ./build-gpu-rel/mathot_texture_test --d167-report /tmp/d167-out`

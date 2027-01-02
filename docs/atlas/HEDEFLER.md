@@ -1,12 +1,12 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 28/180 (%15,6) · 152 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 30/180 (%16,7) · 150 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
 Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış paket yeterlidir. Tam kabul ayrıca değerlendirilir.
 
-## 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma (1/10)
+## 01 · Yeni Nesil Vulkan 2D Render Boru Hattı ve GPU Işıklandırma (2/10)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-01.06 | 2D Kırılma, Su Yansıması ve Bozulma Katmanı (Refraction & Distortion) | — | Planlandı |
 | GH-01.07 | Canlı SPIR-V Özel Kullanıcı Materyalleri (MtMaterial2D) | — | Planlandı |
 | GH-01.08 | Dinamik GPU Mega-Atlas ve Sıkıştırılmış Doku Akışı | — | Planlandı |
-| GH-01.09 | Alt-Piksel Titremesiz (Jitter-Free) Çoklu Çözünürlük ve VRR Sunumu | D16.6 | Planlandı |
+| GH-01.09 | Alt-Piksel Titremesiz (Jitter-Free) Çoklu Çözünürlük ve VRR Sunumu | D16.6 | Teslim var |
 | GH-01.10 | Doku bazında ölçekleme ve mip zinciri | D16.1, D16.2, D16.3, D16.4, D16.5, D16.6, D16.7 | Teslim var |
 
 ## 02 · İleri 2D İskelet, Deformasyon ve Prosedürel Animasyon (0/9)
@@ -220,13 +220,13 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-15.07 | Oyun İçi Geliştirici Konsolu 2.0 (~ Tuşu) | — | Planlandı |
 | GH-15.08 | Karşılaştırmalı Profil Farkı (mathot_cli.py profile-diff) | — | Planlandı |
 
-## 16 · Otomatik Kalite Güvencesi, Fuzzing, Biçimsel Sağlamlık ve Performans Kapıları (0/8)
+## 16 · Otomatik Kalite Güvencesi, Fuzzing, Biçimsel Sağlamlık ve Performans Kapıları (1/8)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
 | GH-16.01 | Sürekli Ayrıştırıcı ve Baytkod Fuzzing Korpusu (LibFuzzer) | — | Planlandı |
 | GH-16.02 | Otonom Oyun Oynayan Test Botları (Headless Gameplay Bots) | — | Planlandı |
-| GH-16.03 | Çapraz Çizici Algısal Altın Görüntü Eşliği (soft2d ↔ Lavapipe ↔ Fiziksel GPU) | D16.7 | Planlandı |
+| GH-16.03 | Çapraz Çizici Algısal Altın Görüntü Eşliği (soft2d ↔ Lavapipe ↔ Fiziksel GPU) | D16.7 | Teslim var |
 | GH-16.04 | Otomatik Performans Gerileme Bekçisi (CI Benchmark Gate) | — | Planlandı |
 | GH-16.05 | ThreadSanitizer (TSan) ve MemorySanitizer (MSan) CI Matrisi | — | Planlandı |
 | GH-16.06 | Özellik Tabanlı (Property-Based) ve Durum Makinesi Rastgele Testleri | — | Planlandı |

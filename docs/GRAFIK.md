@@ -282,3 +282,50 @@ Debug 12/12 GPU testi geçti. Wayland'da `renderer.present` hariç tutuldu.
 Grafik, dosya ve ses açık Release kurulumunda GPU testleri kapatıldığında
 18/18 test ve arşivden kurulan C23 tüketicisi 1/1 geçti. Bu derlemenin
 komutlarında `MT_MEASURE_UPLOAD` bulunmadığı doğrulandı.
+
+## D16.6–D16.7 · Faz 2 profil, piksel hizası, SyncVal ve referans görüntüleri
+
+2 Ocak 2027 tarihinde `96bdc16` üzerinde Google Colab High-RAM Linux
+(Clang 18.1.3, SDL 3.4.22, Khronos doğrulama katmanı `1.3.275.0-1`,
+`VK_LAYER_VALIDATE_SYNC=1`, Xvfb + Openbox, `LP_NUM_THREADS=2`) ortamında
+Faz 2 (Dalga 16) kapanış doğrulaması tamamlandı.
+
+### Swapchain ve okuma eşzamanlama düzeltmeleri (`0` sync hazard)
+
+- **`src/renderer/vulkan/present.c` (`SYNC-HAZARD-PRESENT-AFTER-WRITE`):**
+  `PRESENT_SRC_KHR` düzen geçişi `dstStageMask = VK_PIPELINE_STAGE_2_NONE`
+  yerine `VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT` (`dstAccessMask = 0`) ile
+  kayıtlanarak geçişin `vkQueueSubmit` sunum semaforu sinyaline (`b->ready`)
+  zincirlenmesi sağlandı.
+- **`src/renderer/vulkan/sprites.c` + `alloc.c`:** `r->instances` asgari 64
+  örnekli (`3.584` B) başlangıç kapasitesiyle ayrılır ve `mt_vk_destroy_buffer`
+  önce `vkDestroyBuffer`, ardından `vkFreeMemory` çağırır. Böylece 1–5 sprite
+  içeren küçük sahnelerde VVL 1.3.275 SyncVal'in 6 tepe noktalı `vkCmdDraw`
+  aralık taşmasından kaynaklanan `SYNC-HAZARD-WRITE-AFTER-READ` uyarısı da
+  ortadan kalktı.
+- **Sonuç:** `renderer.texture`, `renderer.sprites`, `renderer.render_target`,
+  `renderer.lines`, `renderer.curves`, `renderer.resize`, `renderer.present`,
+  `mathot_texture_test --d167-report`, `studyo-{cizim2d,harita-aktar,atlas-anim,varlik-ileri,eslik}.py`
+  ve `--test-foundation` koşularında `VK_LAYER_VALIDATE_SYNC=1` altında
+  **`0` sync hazard** elde edildi.
+
+### Referans görüntüleri ve katman ayrımı
+
+| Çizim katmanı | Aygıt / sürücü | Durum ve kanıt |
+|---|---|---|
+| CPU yazılım çizicisi (`soft2d`) | Başsız CPU (`mathot_soft2d_test`, `mathot_mipmap_test`) | 4 profil (`Debug`/`ASan`/`UBSan` 96/96, GCC `Release` 95/95) geçti; `nm -u` 0 heap, `clang-tidy-18` 0 uyarı. |
+| Vulkan yazılım aygıtı (`llvmpipe`) | Mesa `25.2.8` `llvmpipe` (LLVM 20.1.2, Vulkan `1.4.318`, Xvfb) | `9/9` GPU CTest, `studyo-cizim2d.py` (`RENDER2D_SCALE_SNAP_D166_OK`), `mathot_texture_test --d167-report` (`hash58=22f83f264d15d489`, 7 yakınlaştırma), `gpu-asan` 0 sızıntı geçti. |
+| Fiziksel GPU (NVIDIA / AMD / Intel) | — | **Bu Faz 2 Colab oturumunda ölçülmedi** (Colab yalnızca CPU/llvmpipe sunar). Fiziksel GPU üzerinde aynı metrikler `./build-gpu-rel/mathot_texture_test --d167-report <dizin>` ile ayrıca doğrulanmalıdır. |
+
+- [`d167-compare-58pct.png`](d167-compare-58pct.png) (`320×200`, `3.598` B,
+  SHA-256 `cf93ffb84aa656aca8e7cc9bd97ea164d680009aa9b917bb66711631ae057dec`,
+  `llvmpipe` yazılım Vulkan): `%58` küçültmede soldan sağa Eski tek seviyeli
+  doğrusal, `Smooth 2D` trilinear mip zinciri ve `Pixel Art` en-yakın
+  örnekleme karşılaştırması.
+- [`d167-mixed-zoom-58pct.png`](d167-mixed-zoom-58pct.png) (`320×200`, `634` B,
+  SHA-256 `4f6794aced405dac171af810db907ef2067266075446cd45b597306bc6cf4e7c`,
+  `llvmpipe` yazılım Vulkan): Aynı sahnede `%58` yakınlaştırmada `Smooth 2D`
+  (sol) ve `Pixel Art` (sağ) birlikteliği (`25/50/58/75/100/150/200%`
+  yakınlaştırma matrisi `mathot_texture_test --d167-report` ile doğrulandı).
+- Ayrıntılı VRAM ve `p50`/`p95` kare süresi farkları [PERFORMANS.md](PERFORMANS.md)
+  içindedir.

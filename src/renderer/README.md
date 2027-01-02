@@ -267,3 +267,31 @@ sınar (`ctest --test-dir build-gfx -R sprites -V`).
 - Doğrulama: başsız CPU `renderer.mipmap` (`tests/mipmap.c`) ve gerçek Vulkan
   GPU `renderer.texture` (`tests/texture_mipmaps.c`,
   `VULKAN_ATLAS_PAD_D164_OK`).
+
+## Profil Tabanlı Piksel Hizalama ve Oyun/Düzenleme Ölçeği (D16.6)
+
+- Dahili `src/renderer/pixel_snap.h` / `pixel_snap.c` modülü (yığın tahsissiz,
+  SDL3/Vulkan bağımsız) Studio Düzenleme (`MT_VIEW_SCALE_EDIT`) ve Oyun
+  (`MT_VIEW_SCALE_GAME`) ölçeklerini ayırır (`mt_view_resolve_scale`,
+  `mt_view_texture_scale_ratio`) ve `mt_pixel_align_origin`,
+  `mt_pixel_align_sprite`, `mt_pixel_align_tile_rect` ile
+  `mt_pixel_align_parallax_pos` üzerinden kesirli zoom ve kamera kaydırmasında
+  profil tabanlı hizalama sağlar.
+- `Pixel Art` varlıklar tam piksel ızgarasına hizalanır (0 genişlik titreşimi,
+  0 karo dikişi); `Smooth 2D` varlıklar oyun `pixel_perfect` bayrağı açık olsa
+  dahi sürekli alt-piksel hareketini korur; `Legacy` varlıklar mevcut
+  `pixel_perfect` davranışını izler.
+- Doğrulama: başsız CPU `renderer.mipmap` (`tests/mipmap.c`) ve Vulkan Studio
+  `studyo-cizim2d.py` (`RENDER2D_SCALE_SNAP_D166_OK`).
+
+## Swapchain SyncVal Düzeltmesi ve D16.7 VRAM / Kare Süresi Ölçümü (D16.7)
+
+- `src/renderer/vulkan/present.c` içindeki `PRESENT_SRC_KHR` düzen geçişi
+  `VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT` hedef aşamasıyla sunum semaforuna
+  zincirlenir (`VK_LAYER_VALIDATE_SYNC=1` altında `0`
+  `SYNC-HAZARD-PRESENT-AFTER-WRITE`).
+- `MtTextureMipInfo.vram_bytes` canlı `VkDeviceMemory` bayt boyutunu raporlar;
+  `mathot_texture_test --d167-report <dizin>` VRAM, `p50`/`p95` kare süresi
+  ve 7 yakınlaştırma referans yakalamalarını üretir. Sonuçlar
+  [GRAFIK.md](../../docs/GRAFIK.md) ve [PERFORMANS.md](../../docs/PERFORMANS.md)
+  içinde yazılım (`soft2d`/`llvmpipe`) ve fiziksel GPU ayrılarak kaydedilir.
