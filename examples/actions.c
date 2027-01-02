@@ -31,22 +31,18 @@ static bool push_gamepad_device(SDL_JoystickID id, bool added) {
   return SDL_PushEvent(&event);
 }
 
-static bool push_gamepad_button(SDL_JoystickID id, Uint8 button, bool down) {
+static bool push_gamepad_button(SDL_GamepadButtonEvent gbutton) {
   SDL_Event event = {0};
-  event.gbutton.type =
-      down ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
-  event.gbutton.which = id;
-  event.gbutton.button = button;
-  event.gbutton.down = down;
+  event.gbutton = gbutton;
+  event.gbutton.type = gbutton.down ? SDL_EVENT_GAMEPAD_BUTTON_DOWN
+                                    : SDL_EVENT_GAMEPAD_BUTTON_UP;
   return SDL_PushEvent(&event);
 }
 
-static bool push_gamepad_axis(SDL_JoystickID id, Uint8 axis, Sint16 value) {
+static bool push_gamepad_axis(SDL_GamepadAxisEvent gaxis) {
   SDL_Event event = {0};
+  event.gaxis = gaxis;
   event.gaxis.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
-  event.gaxis.which = id;
-  event.gaxis.axis = axis;
-  event.gaxis.value = value;
   return SDL_PushEvent(&event);
 }
 
@@ -108,7 +104,9 @@ static MtGamepadAxis to_gamepad_axis(Uint8 axis) {
   }
 }
 
-static float normalize_axis(Sint16 raw, MtGamepadAxis axis) {
+static float normalize_axis(const SDL_GamepadAxisEvent *ev,
+                            MtGamepadAxis axis) {
+  const Sint16 raw = ev->value;
   float v = raw < 0 ? (float)raw / 32768.0f : (float)raw / 32767.0f;
   if (axis == MT_GAMEPAD_AXIS_LEFT_TRIGGER ||
       axis == MT_GAMEPAD_AXIS_RIGHT_TRIGGER)
@@ -191,12 +189,12 @@ static bool dispatch_sdl_event(MtInput *input, uint64_t origin,
     if (event->gaxis.which == 0 || axis == MT_GAMEPAD_AXIS_UNKNOWN)
       return true;
     return mt_input_push_gamepad_axis(
-               input, (MtGamepadAxisEvent){
-                          .time_ns = time,
-                          .device_id = (uint32_t)event->gaxis.which,
-                          .axis = axis,
-                          .value = normalize_axis(event->gaxis.value,
-                                                  axis)}) == MT_SUCCESS;
+               input,
+               (MtGamepadAxisEvent){
+                   .time_ns = time,
+                   .device_id = (uint32_t)event->gaxis.which,
+                   .axis = axis,
+                   .value = normalize_axis(&event->gaxis, axis)}) == MT_SUCCESS;
   }
   default:
     return true;
@@ -212,10 +210,14 @@ static bool run(MtInput *input, bool test) {
         push_key(SDL_SCANCODE_SPACE, false) &&
         push_mouse(SDL_BUTTON_LEFT, true) &&
         push_mouse(SDL_BUTTON_LEFT, false) && push_gamepad_device(1, true) &&
-        push_gamepad_button(1, SDL_GAMEPAD_BUTTON_SOUTH, true) &&
-        push_gamepad_button(1, SDL_GAMEPAD_BUTTON_SOUTH, false) &&
-        push_gamepad_axis(1, SDL_GAMEPAD_AXIS_LEFTX, 24000) &&
-        push_gamepad_axis(1, SDL_GAMEPAD_AXIS_LEFTX, 0) &&
+        push_gamepad_button((SDL_GamepadButtonEvent){
+            .which = 1, .button = SDL_GAMEPAD_BUTTON_SOUTH, .down = true}) &&
+        push_gamepad_button((SDL_GamepadButtonEvent){
+            .which = 1, .button = SDL_GAMEPAD_BUTTON_SOUTH, .down = false}) &&
+        push_gamepad_axis((SDL_GamepadAxisEvent){
+            .which = 1, .axis = SDL_GAMEPAD_AXIS_LEFTX, .value = 24000}) &&
+        push_gamepad_axis((SDL_GamepadAxisEvent){
+            .which = 1, .axis = SDL_GAMEPAD_AXIS_LEFTX, .value = 0}) &&
         push_gamepad_device(1, false)))
     return false;
   const uint64_t test_end = SDL_GetTicksNS() - origin + INTERVAL_NS;
