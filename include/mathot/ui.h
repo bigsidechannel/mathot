@@ -138,7 +138,7 @@ typedef struct {
 
 /** @brief UTF-8 metin sarma çıktısının yerleşim ve taşma özeti. */
 typedef struct {
-  size_t line_count; /**< Üretilen satır sayısı (boş metinde 0). */
+  size_t line_count;   /**< Üretilen satır sayısı (boş metinde 0). */
   size_t bytes_needed; /**< Sıfır sonlandırıcı hariç gereken bayt sayısı. */
   MtVec2 bounds;       /**< Sarılmış metnin ölçülen piksel boyutu. */
   bool truncated;      /**< max_lines nedeniyle kısaltma yapıldı mı? */
@@ -169,6 +169,122 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
  */
 MtResult mt_ui_control_rect(const char *utf8, float scale, MtVec2 padding,
                             MtVec2 origin, MtRect *out);
+
+/**
+ * @brief Resource limits for custom TrueType font loading.
+ */
+enum {
+  /** Maximum custom font file or memory buffer size in bytes (32 MiB). */
+  MT_FONT_MAX_BYTES = 32 * 1024 * 1024,
+  /** Maximum requested font height in pixels. */
+  MT_FONT_MAX_PIXEL_HEIGHT = 256,
+};
+
+/** @brief Loaded custom font owning glyph metrics and raster cache. */
+typedef struct MtFont MtFont;
+
+/** @brief Vertical typography metrics for a font in screen pixels. */
+typedef struct {
+  float pixel_height; /**< Requested font height in pixels. */
+  float ascent;       /**< Distance above the baseline in pixels (>= 0). */
+  float descent;      /**< Distance below the baseline in pixels (<= 0). */
+  float line_gap;     /**< Recommended extra spacing between lines in pixels. */
+  float line_height;  /**< Baseline-to-baseline line step in pixels. */
+} MtFontMetrics;
+
+/**
+ * @brief Loads a TrueType (.ttf) font from a filesystem path.
+ *
+ * In headless builds (without @c MATHOT_HAS_GRAPHICS), returns
+ * @c MT_ERROR_UNSUPPORTED without modifying @p out.
+ *
+ * @param path Non-empty UTF-8 filesystem path to a TrueType font file.
+ * @param pixel_height Requested font height in pixels, in [1,
+ * MT_FONT_MAX_PIXEL_HEIGHT].
+ * @param out Receives the newly allocated font on success; release with
+ * mt_font_destroy(). Unchanged on error.
+ * @return MT_SUCCESS, MT_ERROR_UNSUPPORTED in headless builds, MT_ERROR_IO if
+ * the file cannot be read, MT_ERROR_INVALID_ARGUMENT for invalid parameters or
+ * corrupt/oversized font data, or MT_ERROR_OUT_OF_MEMORY on allocation failure.
+ */
+MtResult mt_font_load_file(const char *path, float pixel_height, MtFont **out);
+
+/**
+ * @brief Loads a TrueType (.ttf) font from an in-memory byte buffer.
+ *
+ * The input bytes are validated and copied; callers may free @p data after this
+ * function returns. In headless builds (without @c MATHOT_HAS_GRAPHICS),
+ * returns @c MT_ERROR_UNSUPPORTED without modifying @p out.
+ *
+ * @param data Pointer to TrueType font bytes.
+ * @param bytes Buffer size in bytes, in [1, MT_FONT_MAX_BYTES].
+ * @param pixel_height Requested font height in pixels, in [1,
+ * MT_FONT_MAX_PIXEL_HEIGHT].
+ * @param out Receives the newly allocated font on success; release with
+ * mt_font_destroy(). Unchanged on error.
+ * @return MT_SUCCESS, MT_ERROR_UNSUPPORTED in headless builds,
+ * MT_ERROR_INVALID_ARGUMENT for invalid parameters or corrupt/oversized font
+ * data, or MT_ERROR_OUT_OF_MEMORY on allocation failure.
+ */
+MtResult mt_font_load_memory(const void *data, size_t bytes, float pixel_height,
+                             MtFont **out);
+
+/**
+ * @brief Destroys a custom font and releases its CPU and GPU glyph caches.
+ *
+ * Safe to call with @c NULL, and safe whether called before or after
+ * mt_renderer_destroy().
+ *
+ * @param font Font handle to destroy, or @c NULL.
+ */
+void mt_font_destroy(MtFont *font);
+
+/**
+ * @brief Queries vertical typography metrics for a custom font or embedded
+ * fallback.
+ *
+ * In graphics builds, passing @c NULL for @p font returns metrics for the
+ * embedded 5x11 fallback font. In headless builds, returns
+ * @c MT_ERROR_UNSUPPORTED without modifying @p out.
+ *
+ * @param font Custom font handle, or @c NULL for the embedded fallback font.
+ * @param out Receives font metrics on success. Unchanged on error.
+ * @return MT_SUCCESS, MT_ERROR_UNSUPPORTED in headless builds, or
+ * MT_ERROR_INVALID_ARGUMENT if @p out is @c NULL.
+ */
+MtResult mt_font_metrics(const MtFont *font, MtFontMetrics *out);
+
+/**
+ * @brief Measures the screen-pixel bounding box of a UTF-8 string.
+ *
+ * Supports multi-line text separated by @c '\\n' and kerning. In graphics
+ * builds, passing @c NULL for @p font falls back to the embedded 5x11 font
+ * (matching mt_ui_text_measure()). In headless builds, returns
+ * @c MT_ERROR_UNSUPPORTED without modifying @p out.
+ *
+ * @param font Custom font handle, or @c NULL for the embedded fallback font.
+ * @param scale Positive finite scale multiplier (1.0 draws at native
+ * pixel_height).
+ * @param utf8 NUL-terminated valid UTF-8 string. Empty string yields {0, 0}.
+ * @param out Receives width (x) and height (y) in pixels. Unchanged on error.
+ * @return MT_SUCCESS, MT_ERROR_UNSUPPORTED in headless builds, or
+ * MT_ERROR_INVALID_ARGUMENT for invalid arguments or malformed UTF-8.
+ */
+MtResult mt_font_measure(const MtFont *font, float scale, const char *utf8,
+                         MtVec2 *out);
+
+/**
+ * @brief Checks whether a font provides a native glyph for a Unicode codepoint.
+ *
+ * In graphics builds, passing @c NULL queries the embedded fallback font. In
+ * headless builds, returns @c false.
+ *
+ * @param font Custom font handle, or @c NULL for the embedded fallback font.
+ * @param codepoint Unicode scalar value.
+ * @return @c true if natively mapped, @c false otherwise (missing glyphs use a
+ * visible fallback glyph when drawn).
+ */
+bool mt_font_has_glyph(const MtFont *font, uint32_t codepoint);
 
 #ifdef MATHOT_HAS_GRAPHICS
 #include <mathot/renderer.h>
@@ -216,5 +332,47 @@ MtResult mt_ui_text(MtRenderer *renderer, MtVec2 position, float scale,
  */
 MtResult mt_ui_text_wrapped(MtRenderer *renderer, MtRect bounds, float scale,
                             const char *utf8, MtColor color);
+
+/**
+ * @brief Queues UTF-8 text rendered with a custom font or embedded fallback.
+ *
+ * When @p font is @c NULL, delegates to the embedded 5x11 font via
+ * mt_ui_text(). Missing glyphs in a custom font render a visible fallback
+ * glyph. On any error, the renderer's existing draw queue is left unchanged.
+ *
+ * @param renderer Open renderer.
+ * @param font Custom font handle, or @c NULL for the embedded fallback font.
+ * @param position Top-left origin in screen pixels (finite).
+ * @param scale Positive finite scale multiplier (1.0 = native pixel_height).
+ * @param utf8 NUL-terminated valid UTF-8 text.
+ * @param color Linear RGBA color with components in [0, 1].
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT for invalid parameters or
+ * malformed UTF-8, or MT_ERROR_OUT_OF_MEMORY / driver error on cache/GPU
+ * failure.
+ */
+MtResult mt_ui_draw_text(MtRenderer *renderer, MtFont *font, MtVec2 position,
+                         float scale, const char *utf8, MtColor color);
+
+/**
+ * @brief Wraps and queues UTF-8 text within @p bounds using a custom font or
+ * embedded fallback.
+ *
+ * Lines exceeding @p bounds height are truncated with an ellipsis. When @p font
+ * is @c NULL, delegates to mt_ui_text_wrapped(). On any error, the renderer's
+ * existing draw queue is left unchanged.
+ *
+ * @param renderer Open renderer.
+ * @param font Custom font handle, or @c NULL for the embedded fallback font.
+ * @param bounds Target screen-pixel box with finite coordinates and positive
+ * size.
+ * @param scale Positive finite scale multiplier (1.0 = native pixel_height).
+ * @param utf8 NUL-terminated valid UTF-8 text.
+ * @param color Linear RGBA color with components in [0, 1].
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT for invalid parameters,
+ * malformed UTF-8, or bounds too small for a line, or MT_ERROR_OUT_OF_MEMORY.
+ */
+MtResult mt_ui_draw_text_wrapped(MtRenderer *renderer, MtFont *font,
+                                 MtRect bounds, float scale, const char *utf8,
+                                 MtColor color);
 #endif
 #endif

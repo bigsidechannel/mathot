@@ -209,11 +209,39 @@ MtResult mt_renderer_create(MtWindow *window, MtRenderer **out) {
   return MT_SUCCESS;
 }
 
+void mt_renderer_hook_attach(MtRenderer *renderer, MtRendererCleanup *node) {
+  if (!renderer || !node || !node->fn)
+    return;
+  node->prev = NULL;
+  node->next = renderer->cleanup_head;
+  if (renderer->cleanup_head)
+    renderer->cleanup_head->prev = node;
+  renderer->cleanup_head = node;
+}
+
+void mt_renderer_hook_detach(MtRenderer *renderer, MtRendererCleanup *node) {
+  if (!renderer || !node)
+    return;
+  if (node->prev)
+    node->prev->next = node->next;
+  else if (renderer->cleanup_head == node)
+    renderer->cleanup_head = node->next;
+  if (node->next)
+    node->next->prev = node->prev;
+  node->prev = NULL;
+  node->next = NULL;
+}
+
 void mt_renderer_destroy(MtRenderer *r) {
   if (!r)
     return;
   if (r->device) {
     vkDeviceWaitIdle(r->device);
+    while (r->cleanup_head) {
+      MtRendererCleanup *node = r->cleanup_head;
+      mt_renderer_hook_detach(r, node);
+      node->fn(r, node->ctx);
+    }
     mt_vk_drop_effect(r);
     mt_vk_drop_post(r);
     if (r->allocator_ready) {

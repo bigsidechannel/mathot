@@ -2,6 +2,7 @@
 #define MT_VULKAN_INTERNAL_H
 #include <mathot/renderer.h>
 #include "../mipmap.h"
+#include "../renderer_hooks.h"
 #include "../../platform/window.h"
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
@@ -118,6 +119,7 @@ struct MtRenderer {
   VkFormat post_scene_format;
   MtGpuTexture *active_target;
   MtColor active_target_clear;
+  MtRendererCleanup *cleanup_head;
   MtFrame target_frame;
   char *watch_path;
   void *watch_data;

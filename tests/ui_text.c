@@ -2,6 +2,8 @@
 #include "check.h"
 #include <stdbool.h>
 
+void mt_test_ui_font_gpu(MtRenderer *r);
+
 static const uint8_t *pixel_at(const MtImage *img, unsigned x, unsigned y) {
   CHECK(x < img->width && y < img->height);
   return img->rgba + ((size_t)y * img->width + x) * 4;
@@ -155,6 +157,9 @@ int main(void) {
   }
   CHECK(inside_lit > 40 && outside_lit == 0);
   mt_image_free(&wimg);
+
+  // 4. D19.6: Custom TTF font loading, glyph atlas, fallback & lifetime.
+  mt_test_ui_font_gpu(r);
 
   mt_renderer_destroy(r);
   mt_window_destroy(w);

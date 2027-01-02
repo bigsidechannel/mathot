@@ -2711,6 +2711,8 @@
       "header": "mathot/ui.h",
       "types": [
         "MtAlign",
+        "MtFont",
+        "MtFontMetrics",
         "MtMenu",
         "MtUiEvent",
         "MtUiFocus",
@@ -2768,6 +2770,42 @@
           "brief": "UTF-8 etiket metni, ölçek ve iç boşluktan etkileşim alanı hesaplar."
         },
         {
+          "name": "mt_font_load_file",
+          "returns": "MtResult",
+          "params": "const char *path, float pixel_height, MtFont **out",
+          "brief": "Resource limits for custom TrueType font loading."
+        },
+        {
+          "name": "mt_font_load_memory",
+          "returns": "MtResult",
+          "params": "const void *data, size_t bytes, float pixel_height, MtFont **out",
+          "brief": "Loads a TrueType (.ttf) font from an in-memory byte buffer. The input bytes are validated and copied; callers may free @p data after this function returns. In headless builds (without @c MATHOT_HAS_GRAPHICS), returns @c MT_ERROR_UNSUPPORTED without modifying @p out."
+        },
+        {
+          "name": "mt_font_destroy",
+          "returns": "void",
+          "params": "MtFont *font",
+          "brief": "Destroys a custom font and releases its CPU and GPU glyph caches. Safe to call with @c NULL, and safe whether called before or after mt_renderer_destroy()."
+        },
+        {
+          "name": "mt_font_metrics",
+          "returns": "MtResult",
+          "params": "const MtFont *font, MtFontMetrics *out",
+          "brief": "Queries vertical typography metrics for a custom font or embedded fallback. In graphics builds, passing @c NULL for @p font returns metrics for the embedded 5x11 fallback font. In headless builds, returns"
+        },
+        {
+          "name": "mt_font_measure",
+          "returns": "MtResult",
+          "params": "const MtFont *font, float scale, const char *utf8, MtVec2 *out",
+          "brief": "Measures the screen-pixel bounding box of a UTF-8 string. Supports multi-line text separated by @c '\\\\n' and kerning. In graphics builds, passing @c NULL for @p font falls back to the embedded 5x11 font (matching mt_ui_text_measure()). In headless builds, returns"
+        },
+        {
+          "name": "mt_font_has_glyph",
+          "returns": "bool",
+          "params": "const MtFont *font, uint32_t codepoint",
+          "brief": "Checks whether a font provides a native glyph for a Unicode codepoint. In graphics builds, passing @c NULL queries the embedded fallback font. In headless builds, returns @c false."
+        },
+        {
           "name": "mt_ui_panel",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtTexture texture, MtRect bounds, MtColor tint",
@@ -2790,6 +2828,18 @@
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtRect bounds, float scale, const char *utf8, MtColor color",
           "brief": "Geçerli UTF-8 Türkçe metni verilen sınır kutusu içinde sararak çizer. Sığmayan satırlar \"...\" (çok dar kutuda \".\") ile kırpılır."
+        },
+        {
+          "name": "mt_ui_draw_text",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtFont *font, MtVec2 position, float scale, const char *utf8, MtColor color",
+          "brief": "Queues UTF-8 text rendered with a custom font or embedded fallback. When @p font is @c NULL, delegates to the embedded 5x11 font via mt_ui_text(). Missing glyphs in a custom font render a visible fallback glyph. On any error, the renderer's existing draw queue is left unchanged."
+        },
+        {
+          "name": "mt_ui_draw_text_wrapped",
+          "returns": "MtResult",
+          "params": "MtRenderer *renderer, MtFont *font, MtRect bounds, float scale, const char *utf8, MtColor color",
+          "brief": "Wraps and queues UTF-8 text within @p bounds using a custom font or embedded fallback. Lines exceeding @p bounds height are truncated with an ellipsis. When @p font is @c NULL, delegates to mt_ui_text_wrapped(). On any error, the renderer's existing draw queue is left unchanged."
         }
       ]
     },

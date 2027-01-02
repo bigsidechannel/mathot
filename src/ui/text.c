@@ -1,3 +1,4 @@
+#include "ui_internal.h"
 #include <mathot/ui.h>
 #include <math.h>
 #include <stddef.h>
@@ -11,7 +12,7 @@ enum {
   LINE_STEP_Y = 13,
 };
 
-static bool decode_utf8(const char **cursor, uint32_t *out) {
+bool mt_ui_decode_utf8(const char **cursor, uint32_t *out) {
   const uint8_t *p = (const uint8_t *)*cursor;
   const uint8_t b0 = p[0];
   if (b0 < 0x80u) {
@@ -70,7 +71,7 @@ MtResult mt_ui_text_measure(const char *utf8, float scale, MtVec2 *out) {
   const char *cursor = utf8;
   while (*cursor) {
     uint32_t cp = 0;
-    if (!decode_utf8(&cursor, &cp))
+    if (!mt_ui_decode_utf8(&cursor, &cp))
       return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_measure",
                      "Invalid UTF-8 byte sequence");
     if (cp == '\n') {
@@ -152,7 +153,7 @@ static bool wrap_apply_ellipsis(WrapBuf *b, WrapLineCtx ctx, size_t *cur_cols,
   size_t kept = 0;
   while (p < end && kept < keep_cols) {
     uint32_t cp = 0;
-    if (!decode_utf8(&p, &cp))
+    if (!mt_ui_decode_utf8(&p, &cp))
       break;
     ++kept;
   }
@@ -188,7 +189,7 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
   const char *check = utf8;
   while (*check) {
     uint32_t cp = 0;
-    if (!decode_utf8(&check, &cp))
+    if (!mt_ui_decode_utf8(&check, &cp))
       return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text_wrap",
                      "Invalid UTF-8 byte sequence");
   }
@@ -258,7 +259,7 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
     size_t wcols = 0;
     while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') {
       uint32_t cp = 0;
-      decode_utf8(&p, &cp);
+      mt_ui_decode_utf8(&p, &cp);
       ++wcols;
     }
     const size_t wbytes = (size_t)(p - wstart);
@@ -330,7 +331,7 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
       }
       const char *cp_start = wp;
       uint32_t cp = 0;
-      decode_utf8(&wp, &cp);
+      mt_ui_decode_utf8(&wp, &cp);
       ok = wrap_buf_append(&buf, cp_start, (size_t)(wp - cp_start));
       ++cur_cols;
     }
@@ -379,6 +380,43 @@ MtResult mt_ui_text_wrap(const char *utf8, MtUiTextWrapSpec spec, char *out,
   }
   free(buf.data);
   return MT_SUCCESS;
+}
+
+bool mt_ui_embedded_has_glyph(uint32_t cp) {
+  if (cp == ' ' || cp == '\t' || cp == 'i' || cp == 0x0131u || cp == 0x0130u ||
+      cp == 0x00C7u || cp == 0x00E7u || cp == 0x015Eu || cp == 0x015Fu ||
+      cp == 0x011Eu || cp == 0x011Fu || cp == 0x00D6u || cp == 0x00F6u ||
+      cp == 0x00DCu || cp == 0x00FCu || cp == 0x00B0u)
+    return true;
+  if (cp >= 'a' && cp <= 'z')
+    cp -= 'a' - 'A';
+  if ((cp >= 'A' && cp <= 'Z') || (cp >= '0' && cp <= '9'))
+    return true;
+  switch (cp) {
+  case '.':
+  case ',':
+  case ':':
+  case ';':
+  case '!':
+  case '?':
+  case '-':
+  case '+':
+  case '=':
+  case '/':
+  case '%':
+  case '(':
+  case ')':
+  case '[':
+  case ']':
+  case '_':
+  case '>':
+  case '<':
+  case '\'':
+  case '"':
+    return true;
+  default:
+    return false;
+  }
 }
 
 #ifdef MATHOT_HAS_GRAPHICS
@@ -535,7 +573,7 @@ MtResult mt_ui_text(MtRenderer *renderer, MtVec2 position, float scale,
   const char *cursor = utf8;
   while (*cursor) {
     uint32_t cp = 0;
-    if (!decode_utf8(&cursor, &cp))
+    if (!mt_ui_decode_utf8(&cursor, &cp))
       return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "text",
                      "Invalid UTF-8 byte sequence");
     if (cp != '\n' && cp != '\r')
@@ -552,7 +590,7 @@ MtResult mt_ui_text(MtRenderer *renderer, MtVec2 position, float scale,
   cursor = utf8;
   while (*cursor) {
     uint32_t cp = 0;
-    decode_utf8(&cursor, &cp);
+    mt_ui_decode_utf8(&cursor, &cp);
     if (cp == '\n') {
       pen.x = position.x;
       pen.y += (float)LINE_STEP_Y * scale;
