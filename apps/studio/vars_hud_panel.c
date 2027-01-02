@@ -434,6 +434,8 @@ static bool hud_bind_cycle_var(Studio *s) {
     studio_status(s, "Failed to save HUD binding (capacity or invalid spec).");
     return false;
   }
+  if (kind == MT_HUD_BIND_TEXT && SDL_strncmp(w->action, "bind:", 5) == 0)
+    w->action[0] = '\0';
   s->game_ui.format_version = 2U;
   studio_sync_hud_bindings(s);
   editor_record(s);
