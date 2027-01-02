@@ -133,6 +133,13 @@ typedef struct {
   bool has_module;      /**< Whether the template includes C23 SDK & module. */
 } MtHubTemplateInfo;
 
+/** @brief Input parameters for computing a template catalog page window. */
+typedef struct {
+  size_t total_items;    /**< Total matching catalog items. */
+  size_t per_page;       /**< Items per page (>= 1). */
+  size_t requested_page; /**< Caller-requested 0-based page index. */
+} MtHubPaginateSpec;
+
 /** @brief Computed pagination slice for an arbitrary-size template catalog. */
 typedef struct {
   size_t total_items;    /**< Total matching catalog items. */
@@ -171,8 +178,7 @@ const MtHubTemplateInfo *mt_editor_hub_template_find(const char *template_id);
 
 /** @brief Her boyuttaki şablon kataloğu (0, 15, 17+) için sayfalama aralığını
  * hesaplar; kesme veya taşma yapmaz. */
-MtHubPageWindow mt_editor_hub_paginate(size_t total_items, size_t per_page,
-                                       size_t requested_page);
+MtHubPageWindow mt_editor_hub_paginate(MtHubPaginateSpec spec);
 
 /**
  * @brief Seçilen tür şablonundan sürümlü Mathot projesi, ana sahne ve C23

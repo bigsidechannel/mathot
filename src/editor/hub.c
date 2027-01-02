@@ -793,28 +793,28 @@ const MtHubTemplateInfo *mt_editor_hub_template_find(const char *template_id) {
   return NULL;
 }
 
-MtHubPageWindow mt_editor_hub_paginate(size_t total_items, size_t per_page,
-                                       size_t requested_page) {
-  const size_t step = per_page > 0U ? per_page : 1U;
-  if (total_items == 0U) {
+MtHubPageWindow mt_editor_hub_paginate(MtHubPaginateSpec spec) {
+  const size_t step = spec.per_page > 0U ? spec.per_page : 1U;
+  if (spec.total_items == 0U) {
     return (MtHubPageWindow){
         .total_items = 0U,
         .per_page = step,
-        .requested_page = requested_page,
+        .requested_page = spec.requested_page,
         .page_count = 1U,
         .current_page = 0U,
         .start_index = 0U,
         .item_count = 0U,
     };
   }
-  const size_t pages = ((total_items - 1U) / step) + 1U;
-  const size_t cur = requested_page < pages ? requested_page : (pages - 1U);
+  const size_t pages = ((spec.total_items - 1U) / step) + 1U;
+  const size_t cur =
+      spec.requested_page < pages ? spec.requested_page : (pages - 1U);
   const size_t start = cur * step;
-  const size_t remain = total_items - start;
+  const size_t remain = spec.total_items - start;
   return (MtHubPageWindow){
-      .total_items = total_items,
+      .total_items = spec.total_items,
       .per_page = step,
-      .requested_page = requested_page,
+      .requested_page = spec.requested_page,
       .page_count = pages,
       .current_page = cur,
       .start_index = start,

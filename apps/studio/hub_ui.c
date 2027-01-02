@@ -368,8 +368,11 @@ static void hub_draw_template_grid(Studio *s, MtRect pane) {
   const size_t fcount = hub_count_filtered(s->edit->hub_cat_filter);
   const size_t req_page =
       s->edit->hub_scroll > 0 ? (size_t)s->edit->hub_scroll : 0U;
-  const MtHubPageWindow page =
-      mt_editor_hub_paginate(fcount, HUB_TEMPLATES_PER_PAGE, req_page);
+  const MtHubPageWindow page = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = fcount,
+      .per_page = HUB_TEMPLATES_PER_PAGE,
+      .requested_page = req_page,
+  });
   s->edit->hub_scroll = (int)page.current_page;
 
   const MtHubTemplateInfo *cur_sel =
@@ -696,9 +699,12 @@ bool studio_hub_activate(Studio *s, Hit h) {
     return true;
   case HUB_PAGE: {
     const size_t fcount = hub_count_filtered(s->edit->hub_cat_filter);
-    const MtHubPageWindow cur = mt_editor_hub_paginate(
-        fcount, HUB_TEMPLATES_PER_PAGE,
-        s->edit->hub_scroll > 0 ? (size_t)s->edit->hub_scroll : 0U);
+    const MtHubPageWindow cur = mt_editor_hub_paginate((MtHubPaginateSpec){
+        .total_items = fcount,
+        .per_page = HUB_TEMPLATES_PER_PAGE,
+        .requested_page =
+            s->edit->hub_scroll > 0 ? (size_t)s->edit->hub_scroll : 0U,
+    });
     const int next = (int)cur.current_page + h.index;
     if (next >= 0 && (size_t)next < cur.page_count) {
       s->edit->hub_scroll = next;

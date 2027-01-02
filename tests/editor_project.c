@@ -450,24 +450,31 @@ static void check_hub_templates_and_health(void) {
   }
 
   /* Pagination coverage: empty (0), 15, 16, 17, and >16 (25, 100) catalogs. */
-  const MtHubPageWindow w0 = mt_editor_hub_paginate(0U, 6U, 0U);
+  const MtHubPageWindow w0 = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = 0U, .per_page = 6U, .requested_page = 0U});
   CHECK(w0.page_count == 1U && w0.current_page == 0U && w0.start_index == 0U &&
         w0.item_count == 0U);
-  const MtHubPageWindow w0_oob = mt_editor_hub_paginate(0U, 0U, 5U);
+  const MtHubPageWindow w0_oob = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = 0U, .per_page = 0U, .requested_page = 5U});
   CHECK(w0_oob.per_page == 1U && w0_oob.page_count == 1U &&
         w0_oob.item_count == 0U);
-  const MtHubPageWindow w15 = mt_editor_hub_paginate(15U, 6U, 2U);
+  const MtHubPageWindow w15 = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = 15U, .per_page = 6U, .requested_page = 2U});
   CHECK(w15.page_count == 3U && w15.current_page == 2U &&
         w15.start_index == 12U && w15.item_count == 3U);
-  const MtHubPageWindow w17_p2 = mt_editor_hub_paginate(17U, 6U, 2U);
+  const MtHubPageWindow w17_p2 = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = 17U, .per_page = 6U, .requested_page = 2U});
   CHECK(w17_p2.page_count == 3U && w17_p2.current_page == 2U &&
         w17_p2.start_index == 12U && w17_p2.item_count == 5U);
-  const MtHubPageWindow w17_clamp = mt_editor_hub_paginate(17U, 6U, 99U);
+  const MtHubPageWindow w17_clamp = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = 17U, .per_page = 6U, .requested_page = 99U});
   CHECK(w17_clamp.current_page == 2U && w17_clamp.item_count == 5U);
-  const MtHubPageWindow w25 = mt_editor_hub_paginate(25U, 6U, 4U);
+  const MtHubPageWindow w25 = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = 25U, .per_page = 6U, .requested_page = 4U});
   CHECK(w25.page_count == 5U && w25.current_page == 4U &&
         w25.start_index == 24U && w25.item_count == 1U);
-  const MtHubPageWindow w100 = mt_editor_hub_paginate(100U, 6U, 16U);
+  const MtHubPageWindow w100 = mt_editor_hub_paginate((MtHubPaginateSpec){
+      .total_items = 100U, .per_page = 6U, .requested_page = 16U});
   CHECK(w100.page_count == 17U && w100.current_page == 16U &&
         w100.start_index == 96U && w100.item_count == 4U);
 
