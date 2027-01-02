@@ -46,7 +46,9 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
                   .row_h = 22.0f,
                   .gap_x = 3.0f,
                   .gap_y = 4.0f};
-  studio_ui_ui_button(s, flow_next(&flow, 72.0f), RULE_ADD_UNIFIED, 0, -1,
+  const float add_rule_w =
+      fmaxf(78.0f, ceilf(studio_ui_text_width(s, 1, "+ Add Rule")) + 16.0f);
+  studio_ui_ui_button(s, flow_next(&flow, add_rule_w), RULE_ADD_UNIFIED, 0, -1,
                       "+ Add Rule", false, s->app.playing, BTN_PLAY);
   studio_ui_button(s, flow_next(&flow, 56.0f), RULE_ADD_MOVE, 0, -1, "+ Move",
                    false);
