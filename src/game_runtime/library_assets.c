@@ -839,13 +839,15 @@ static int studio_asset_sync_registry_impl(Studio *s, bool explicit_sync) {
                    s->project_dir) >= (int)sizeof(meta_path))
     return 0;
   const bool meta_exists = SDL_GetPathInfo(meta_path, NULL);
-  const int load_rc = studio_asset_reg_load(&s->asset_registry, meta_path);
-  if (load_rc < 0 || (load_rc == 0 && meta_exists)) {
-    /* Bozuk veya okunamayan üstveriyi ezme; önceki projenin kayıtlarını da
-       yeni projeye taşıma. */
-    studio_asset_reg_free(&s->asset_registry);
-    studio_asset_reg_init(&s->asset_registry);
-    return 0;
+  if (s->asset_registry.count == 0) {
+    const int load_rc = studio_asset_reg_load(&s->asset_registry, meta_path);
+    if (load_rc < 0 || (load_rc == 0 && meta_exists)) {
+      /* Bozuk veya okunamayan üstveriyi ezme; önceki projenin kayıtlarını da
+         yeni projeye taşıma. */
+      studio_asset_reg_free(&s->asset_registry);
+      studio_asset_reg_init(&s->asset_registry);
+      return 0;
+    }
   }
   /* Workspace switches clear the previous registry. Keep in-memory IDs
    * across rescans even when this project has no metadata on disk. */
