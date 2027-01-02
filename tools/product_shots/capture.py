@@ -69,9 +69,11 @@ def main() -> int:
         "schema": "mathot-product-shots-v1",
         "mathot_version": (ROOT / "VERSION").read_text().strip(),
         "source_commit": commit,
-        "flow": "Hub -> Empty 2D template -> Hub -> built-in sample -> Systems "
-                "Variables -> HUD Bindings",
-        "sample_project": "built-in sample scene (7 nodes, 1 HUD binding)",
+        "flow": "Hub -> Empty 2D template -> close project -> Hub -> "
+                "built-in sample -> Systems Variables -> HUD Bindings",
+        "empty_template": "empty_2d (catalog index 0, 0 nodes)",
+        "sample_project": "built-in sample scene loaded from the standalone "
+                          "Hub (7 nodes, 1 variable, 1 HUD binding)",
         "renderer": os.environ.get("MATHOT_SHOT_RENDERER", "unspecified"),
         "shots": [],
     }

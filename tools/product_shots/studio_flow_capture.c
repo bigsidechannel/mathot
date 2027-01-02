@@ -10,8 +10,12 @@
  *
  *   hub       Project Hub with no project and no hidden scene
  *   empty     Empty 2D project created from the Hub template (0 nodes)
- *   variables Sample project, Systems tab, Variables page with live values
- *   hud       Sample project, Systems tab, HUD Bindings page with preview
+ *   variables Sample scene, Systems tab, Variables page with live values
+ *   hud       Sample scene, Systems tab, HUD Bindings page with preview
+ *
+ * Load Sample Scene is drawn only while the Hub is standalone. After the
+ * empty project shot the clean project is closed through the same guard the
+ * File menu uses, then the sample is loaded from that Hub.
  *
  * A capture fails when text is clipped, a layout overflows or the UI scale is
  * not 1.0.
@@ -51,9 +55,18 @@ bool __wrap_studio_check_hub(Studio *s, int step, const char *dir,
   case 2:
     if (!s->hide_bottom || !shot(s, dir, "empty"))
       return false;
-    studio_hub_open(s);
-    return true;
+    /* A project is open, so the Hub shows Back to Editor instead of Load
+     * Sample Scene. Close the clean Empty 2D project first. */
+    if (studio_dirty(s)) {
+      printf("capture: empty project is dirty; refusing to close\n");
+      return false;
+    }
+    editor_request_guard(s, PENDING_CLOSE_PROJECT, NULL, NULL);
+    return !s->has_project && s->hub_open && !studio_hub_can_close(s);
   case 3:
+    if (!s->hub_open || !s->edit->hub_drawn || s->has_project ||
+        studio_hub_can_close(s))
+      return false;
     return studio_test_click(s, HUB_LOAD_SAMPLE, 0);
   case 4:
     return s->sample_scene_loaded && s->app.scene.count == 7 &&
@@ -74,8 +87,9 @@ bool __wrap_studio_check_hub(Studio *s, int step, const char *dir,
   case 12:
     return s->hud_edit_preview || studio_test_click(s, SYS_UI_PREVIEW, 0);
   case 13:
-    return s->edit->hud_panel_drawn && !s->edit->hud_broken_diag_count &&
-           s->game_ui.bindings.count == 1 && shot(s, dir, "hud");
+    return s->hud_edit_preview && s->edit->hud_panel_drawn &&
+           !s->edit->hud_broken_diag_count && s->game_ui.bindings.count == 1 &&
+           shot(s, dir, "hud");
   default:
     return true;
   }
