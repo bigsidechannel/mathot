@@ -114,7 +114,21 @@ static bool aa_build(Studio *s, char **args) {
   studio_camera2d_init(&s->camera2d);
 
   studio_import(s, red_png);
-  studio_import(s, green_png);
+  const MtAssetImportMeta extra_px_meta = {
+      .profile = MT_ASSET_PROFILE_PIXEL_ART,
+      .color_space = MT_ASSET_COLOR_LINEAR,
+      .alpha_mode = MT_ASSET_ALPHA_PREMULTIPLIED,
+      .mip_mode = MT_ASSET_MIPS_OFF,
+      .has_explicit = true,
+  };
+  MtAssetImportMeta invalid_meta = extra_px_meta;
+  invalid_meta.profile = (MtAssetProfile)99U;
+  if (studio_import_with_meta(s, green_png, invalid_meta) ||
+      studio_import_with_meta(s, wav_path, extra_px_meta) ||
+      !studio_import_with_meta(s, green_png, extra_px_meta)) {
+    fprintf(stderr, "asset_adv build: import_with_meta check failed\n");
+    return false;
+  }
   studio_import(s, wav_path);
 
   char ext_dir[1120], ext_png[1200], ext_atlas[1200];
@@ -222,9 +236,24 @@ static bool aa_build(Studio *s, char **args) {
 
   const Media *hero_after = studio_find(s, "assets/chars/hero_renamed.png");
   const StudioAssetDepSummary deps = studio_asset_collect_deps(s);
+  MtAssetImportMeta hero_after_meta = mt_asset_import_meta_legacy();
+  MtAssetImportMeta extra_after_meta = mt_asset_import_meta_legacy();
   if (aa_find_id(s, "assets/chars/hero_renamed.png") != hero_id ||
       aa_find_id(s, "assets/audio/sfx_renamed.wav") != sfx_id || !hero_after ||
       hero_after->texture.id != hero_tex_id ||
+      !studio_get_asset_import_meta(s, "assets/chars/hero_renamed.png",
+                                    &hero_after_meta) ||
+      hero_after_meta.profile != MT_ASSET_PROFILE_SMOOTH_2D ||
+      hero_after_meta.color_space != MT_ASSET_COLOR_SRGB ||
+      hero_after_meta.alpha_mode != MT_ASSET_ALPHA_STRAIGHT ||
+      hero_after_meta.mip_mode != MT_ASSET_MIPS_ON ||
+      !hero_after_meta.has_explicit ||
+      !studio_get_asset_import_meta(s, "assets/extra.png", &extra_after_meta) ||
+      extra_after_meta.profile != MT_ASSET_PROFILE_PIXEL_ART ||
+      extra_after_meta.color_space != MT_ASSET_COLOR_LINEAR ||
+      extra_after_meta.alpha_mode != MT_ASSET_ALPHA_PREMULTIPLIED ||
+      extra_after_meta.mip_mode != MT_ASSET_MIPS_OFF ||
+      !extra_after_meta.has_explicit ||
       SDL_strcmp(s->app.scene.nodes[0].asset,
                  "assets/chars/hero_renamed.png") != 0 ||
       SDL_strcmp(s->anim_bank.clips[0].sources[0].data.png.path,
@@ -254,7 +283,7 @@ static bool aa_build(Studio *s, char **args) {
 }
 
 static bool aa_check_bad_metas(const char *proj_dir) {
-  static const char *const kBad[4] = {
+  static const char *const kBad[10] = {
       "mathot-assets-v2\nnext=1001\n",
       "mathot-assets-v1\nnext=2000\n"
       "asset=1001|0|10|1|assets/a.png\n"
@@ -262,6 +291,24 @@ static bool aa_check_bad_metas(const char *proj_dir) {
       ("mathot-assets-v1\nnext=2000\n"
        "asset=1001|0|10|1|assets/../escape.png\n"),
       "mathot-assets-v1\nnext=0\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|bad_prof|srgb|straight|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|smooth_2d|bad_cs|straight|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|smooth_2d|srgb|bad_alpha|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|smooth_2d|srgb|straight|bad_mip\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=9999|smooth_2d|srgb|straight|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|1|10|1|assets/a.wav\n"
+      "import=1001|smooth_2d|srgb|straight|on\n",
   };
   char path[1120];
   if (SDL_snprintf(path, sizeof path, "%s/_bad_meta.meta", proj_dir) >=
@@ -290,11 +337,23 @@ static bool aa_reopen(Studio *s, char **args) {
   const char *out_prefix = args[3];
   (void)red_png;
 
-  /* 10.06B: Kapalıyken diskte taşınan dosya kimliği ve 3 referans korundu. */
+  /* 10.06B + D16.1: Kapalıyken diskte taşınan dosya kimliği, 3 referans ve
+   * içe aktarma üstverisi korundu. */
   const uint64_t hero_id = aa_find_id(s, "assets/chars/hero_disk_moved.png");
   const uint64_t sfx_id = aa_find_id(s, "assets/audio/sfx_renamed.wav");
   const StudioAssetDepSummary deps = studio_asset_collect_deps(s);
+  MtAssetImportMeta moved_meta = mt_asset_import_meta_legacy();
+  MtAssetImportMeta extra_meta = mt_asset_import_meta_legacy();
   if (hero_id == 0ULL || sfx_id == 0ULL ||
+      !studio_get_asset_import_meta(s, "assets/chars/hero_disk_moved.png",
+                                    &moved_meta) ||
+      moved_meta.profile != MT_ASSET_PROFILE_SMOOTH_2D ||
+      moved_meta.mip_mode != MT_ASSET_MIPS_ON || !moved_meta.has_explicit ||
+      !studio_get_asset_import_meta(s, "assets/extra.png", &extra_meta) ||
+      extra_meta.profile != MT_ASSET_PROFILE_PIXEL_ART ||
+      extra_meta.color_space != MT_ASSET_COLOR_LINEAR ||
+      extra_meta.alpha_mode != MT_ASSET_ALPHA_PREMULTIPLIED ||
+      extra_meta.mip_mode != MT_ASSET_MIPS_OFF || !extra_meta.has_explicit ||
       SDL_strcmp(s->app.scene.nodes[0].asset,
                  "assets/chars/hero_disk_moved.png") != 0 ||
       SDL_strcmp(s->anim_bank.clips[0].sources[0].data.png.path,
@@ -310,7 +369,7 @@ static bool aa_reopen(Studio *s, char **args) {
     return false;
   }
   printf("ASSET_ADV_RENAME_OK hero_id=%llu sfx_id=%llu refs=%d "
-         "bad_meta_rejected=4\n",
+         "bad_meta_rejected=10 import_meta=1\n",
          (unsigned long long)hero_id, (unsigned long long)sfx_id,
          deps.total_refs);
 
@@ -515,6 +574,30 @@ static bool aa_reopen(Studio *s, char **args) {
          "destroyed_delta=%llu\n",
          pruned, (long long)live_after - (long long)live_before,
          (unsigned long long)(destroyed_after - destroyed_before));
+
+  /* D16.1: Update hero import metadata explicitly (Pixel Art + Premultiplied)
+   * and verify invalid update rollback before saving for Player parity. */
+  const MtAssetImportMeta hero_final_meta = {
+      .profile = MT_ASSET_PROFILE_PIXEL_ART,
+      .color_space = MT_ASSET_COLOR_SRGB,
+      .alpha_mode = MT_ASSET_ALPHA_PREMULTIPLIED,
+      .mip_mode = MT_ASSET_MIPS_OFF,
+      .has_explicit = true,
+  };
+  MtAssetImportMeta hero_bad_meta = hero_final_meta;
+  hero_bad_meta.color_space = (MtAssetColorSpace)42U;
+  if (!studio_set_asset_import_meta(s, "assets/chars/hero_disk_moved.png",
+                                    hero_final_meta) ||
+      studio_set_asset_import_meta(s, "assets/chars/hero_disk_moved.png",
+                                   hero_bad_meta) ||
+      !studio_get_asset_import_meta(s, "assets/chars/hero_disk_moved.png",
+                                    &moved_meta) ||
+      !mt_asset_import_meta_equal(
+          (MtAssetImportMetaPair){&moved_meta, &hero_final_meta})) {
+    fprintf(stderr, "asset_adv reopen: D16.1 set_import_meta failed\n");
+    s->layout.viewport = saved_vp;
+    return false;
+  }
 
   if (!editor_save_current(s) || !studio_runtime_start_play(s)) {
     s->layout.viewport = saved_vp;

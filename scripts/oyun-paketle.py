@@ -544,11 +544,100 @@ def _validate_ui_file(path: Path) -> list[str]:
     return asset_refs
 
 
+_META_PROFILES = ("legacy", "smooth_2d", "pixel_art")
+_META_COLOR_SPACES = ("srgb", "linear")
+_META_ALPHA_MODES = ("straight", "premultiplied")
+_META_MIP_MODES = ("off", "on")
+_UINT64_MAX = (1 << 64) - 1
+
+
+def _validate_project_meta(proj_dir: Path) -> None:
+    meta_path = proj_dir / "project.meta"
+    if not meta_path.exists() and not meta_path.is_symlink():
+        return
+    if meta_path.is_symlink() or not meta_path.is_file():
+        raise SystemExit(f"Hata: project.meta düzenli dosya değil: {meta_path}")
+    raw = meta_path.read_bytes()
+    if not raw or len(raw) > 4 * 1024 * 1024 or b"\x00" in raw:
+        raise SystemExit(f"Hata: Bozuk veya boş project.meta: {meta_path}")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SystemExit(f"Hata: Geçersiz UTF-8 project.meta: {meta_path}") from exc
+    lines = text.splitlines()
+    if not lines or lines[0] != "mathot-assets-v1":
+        raise SystemExit(f"Hata: Desteklenmeyen project.meta başlığı: {meta_path}")
+    seen_ids: dict[int, int] = {}
+    seen_paths: set[str] = set()
+    seen_imports: set[int] = set()
+    for line in lines[1:]:
+        if len(line.encode("utf-8")) >= 512:
+            raise SystemExit(f"Hata: project.meta satırı çok uzun: {meta_path}")
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("next="):
+            val_s = line[5:].strip(" \t")
+            if not val_s.isascii() or not val_s.isdigit():
+                raise SystemExit(f"Hata: Geçersiz project.meta next= satırı: {meta_path}")
+            nxt = int(val_s)
+            if nxt <= 0 or nxt > _UINT64_MAX:
+                raise SystemExit(f"Hata: project.meta next= aralık dışı: {meta_path}")
+        elif line.startswith("asset="):
+            parts = line[6:].split("|")
+            if len(parts) != 5:
+                raise SystemExit(f"Hata: Bozuk project.meta asset= satırı: {meta_path}")
+            aid_s, kind_s, hash_s, mtime_s, rel = parts
+            if (not aid_s.isascii() or not aid_s.isdigit() or
+                    not kind_s.isascii() or not kind_s.isdigit() or
+                    not hash_s.isascii() or not hash_s.isdigit()):
+                raise SystemExit(f"Hata: Bozuk project.meta asset= alanı: {meta_path}")
+            try:
+                _rule_parse_i64(mtime_s)
+            except ValueError as exc:
+                raise SystemExit(f"Hata: Bozuk project.meta mtime alanı: {meta_path}") from exc
+            aid = int(aid_s)
+            kind = int(kind_s)
+            chash = int(hash_s)
+            if (aid <= 0 or aid > _UINT64_MAX or chash > _UINT64_MAX or
+                    not (0 <= kind <= 4) or len(rel.encode("utf-8")) >= 192 or
+                    "|" in rel or "\\" in rel or not is_safe_rel_path(rel) or
+                    aid in seen_ids or rel in seen_paths):
+                raise SystemExit(f"Hata: Geçersiz project.meta asset= kaydı: {meta_path}")
+            seen_ids[aid] = kind
+            seen_paths.add(rel)
+        elif line.startswith("import="):
+            if any(ord(c) < 32 or ord(c) == 127 for c in line):
+                raise SystemExit(f"Hata: project.meta import= kontrol karakteri içeriyor: {meta_path}")
+            parts = line[7:].split("|")
+            if len(parts) != 5:
+                raise SystemExit(f"Hata: Bozuk project.meta import= satırı: {meta_path}")
+            aid_s, prof, cspace, alpha, mips = parts
+            if (not aid_s or not aid_s.isascii() or not aid_s.isdigit() or
+                    (len(aid_s) > 1 and aid_s[0] == "0")):
+                raise SystemExit(f"Hata: Geçersiz project.meta import= kimliği: {meta_path}")
+            aid = int(aid_s)
+            if (aid <= 0 or aid > _UINT64_MAX or aid not in seen_ids or
+                    seen_ids[aid] != 0 or aid in seen_imports):
+                raise SystemExit(f"Hata: Geçersiz veya eşleşmeyen project.meta import= kimliği: {meta_path}")
+            if prof not in _META_PROFILES:
+                raise SystemExit(f"Hata: Bilinmeyen varlık içe aktarma profili ({prof}): {meta_path}")
+            if cspace not in _META_COLOR_SPACES:
+                raise SystemExit(f"Hata: Bilinmeyen varlık renk uzayı ({cspace}): {meta_path}")
+            if alpha not in _META_ALPHA_MODES:
+                raise SystemExit(f"Hata: Bilinmeyen varlık alfa kipi ({alpha}): {meta_path}")
+            if mips not in _META_MIP_MODES:
+                raise SystemExit(f"Hata: Bilinmeyen varlık mip tercihi ({mips}): {meta_path}")
+            seen_imports.add(aid)
+        else:
+            raise SystemExit(f"Hata: Beklenmeyen project.meta satırı: {meta_path}")
+
+
 def validate_project_for_package(proj_dir: Path) -> None:
     proj_file = proj_dir / "project.mtproj"
     if not proj_dir.is_dir() or not proj_file.is_file():
         raise SystemExit(f"Hata: {proj_dir} içinde project.mtproj bulunamadı.")
     check_tree(proj_dir, project=True)
+    _validate_project_meta(proj_dir)
     fields: dict[str, str] = {}
     for line in parse_checksummed_lines(proj_file, "mathot-project-v1"):
         if "=" not in line:

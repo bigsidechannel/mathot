@@ -4,6 +4,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -142,6 +143,11 @@ def main() -> None:
             raise RuntimeError(f"project.meta içinde sfx_renamed.wav yok:\n{meta_txt}")
         if "extra.png" in meta_txt or "sheet.png" in meta_txt:
             raise RuntimeError(f"project.meta silinen kaynakları hâlâ içeriyor:\n{meta_txt}")
+        expected_imp = f"import={r_hero_id}|pixel_art|srgb|premultiplied|off"
+        if expected_imp not in meta_txt:
+            raise RuntimeError(
+                f"project.meta içinde beklenen D16.1 import= satırı yok ({expected_imp}):\n{meta_txt}"
+            )
 
         # Paketle ve editör/proje/pak üçlü eşliğini + yeşil kurtarma karesini doğrula.
         run_cmd([str(editor), "--pack-pak", str(proj), str(pak_file)], "pack-pak")
@@ -149,6 +155,13 @@ def main() -> None:
         meta_before = (proj / "project.meta").read_bytes()
         write_sine_wav(proj / "assets" / "player_only.wav")
         ed_state = Path(f"{out_prefix}_ed.state").read_text(encoding="utf-8")
+        expected_ameta = (
+            "ameta assets/chars/hero_disk_moved.png pixel_art srgb premultiplied off"
+        )
+        if expected_ameta not in ed_state:
+            raise RuntimeError(
+                f"Editör durum dosyasında D16.1 ameta satırı yok:\n{ed_state}"
+            )
         states: dict[str, str] = {}
         rows_map: dict[str, list[bytes]] = {}
         for tag, flag, target in (("project", "--project", proj), ("pak", "--pak", pak_file)):
@@ -184,6 +197,48 @@ def main() -> None:
         if rows_map["project"] != rows_map["pak"]:
             raise RuntimeError("project/pak RGB8 piksel eşliği uyuşmuyor")
 
+        # D16.1: Bozuk project.meta Player tarafında sıkı reddedilmeli ve disk değişmemeli.
+        bad_proj = root / "bad_meta_proj"
+        shutil.copytree(proj, bad_proj)
+        bad_meta_bytes = (
+            b"mathot-assets-v1\nnext=2000\n"
+            b"asset=1001|0|111|1000|assets/chars/hero_disk_moved.png\n"
+            b"import=1001|invalid_profile|srgb|straight|on\n"
+        )
+        (bad_proj / "project.meta").write_bytes(bad_meta_bytes)
+        bad_res = subprocess.run(
+            [
+                str(player), "--project", str(bad_proj), "--smoke-frames", "2",
+                "--width", "640", "--height", "480",
+            ],
+            capture_output=True, text=True, timeout=30,
+            env={**os.environ, "SDL_AUDIO_DRIVER": "dummy"},
+        )
+        if bad_res.returncode == 0:
+            raise RuntimeError("mathot-player bozuk project.meta dosyasını reddetmedi")
+        if (bad_proj / "project.meta").read_bytes() != bad_meta_bytes:
+            raise RuntimeError("mathot-player reddettiği bozuk project.meta dosyasını değiştirdi")
+
+        # D16.1: Eksik project.meta (eski proje) Player'da sıfır yazımla çalışmalı.
+        leg_proj = root / "legacy_no_meta_proj"
+        shutil.copytree(proj, leg_proj)
+        (leg_proj / "project.meta").unlink()
+        leg_state = root / "pl_legacy.state"
+        leg_out = run_cmd(
+            [
+                str(player), "--project", str(leg_proj), "--smoke-frames", "4",
+                "--width", "640", "--height", "480",
+                "--state-out", str(leg_state),
+            ],
+            "player legacy no meta",
+        )
+        if "PLAYER_PROJECT_OK" not in leg_out:
+            raise RuntimeError(f"player legacy çıkış hatası:\n{leg_out}")
+        if (leg_proj / "project.meta").exists():
+            raise RuntimeError("Player eksik project.meta olan eski projede dosya oluşturdu")
+        if "asset_meta " in leg_state.read_text(encoding="utf-8"):
+            raise RuntimeError("Eski projede açık import üstverisi varmış gibi raporlandı")
+
         r_sum = 0.0
         g_sum = 0.0
         n_px = 0
@@ -201,7 +256,7 @@ def main() -> None:
                 f"Kurtarılan yeşil hero beklenmediği renkte: mean_r={mean_r:.1f} mean_g={mean_g:.1f}"
             )
 
-    print("asset_adv_ok rename_id=1 bad_reimport_preserve=1 delete_cache_clean=1 pak_parity=1")
+    print("asset_adv_ok rename_id=1 bad_reimport_preserve=1 delete_cache_clean=1 import_meta_d161=1 pak_parity=1")
 
 
 if __name__ == "__main__":

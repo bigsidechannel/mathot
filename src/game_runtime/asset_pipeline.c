@@ -72,6 +72,7 @@ uint64_t studio_asset_reg_register(StudioAssetRegistry *reg,
   SDL_strlcpy(r->rel_path, rel_path, sizeof r->rel_path);
   r->content_hash = content_hash;
   r->mtime_ns = mtime_ns;
+  r->import_meta = mt_asset_import_meta_legacy();
   return r->asset_id;
 }
 
@@ -170,6 +171,69 @@ int studio_asset_reg_prune_missing(StudioAssetRegistry *reg) {
   return removed;
 }
 
+bool studio_asset_reg_set_import_meta(StudioAssetRegistry *reg,
+                                      const char *rel_path,
+                                      MtAssetImportMeta meta) {
+  if (!reg || !rel_path || !rel_path[0] ||
+      mt_asset_import_meta_validate(&meta, nullptr) != MT_SUCCESS)
+    return false;
+  const int idx = studio_asset_reg_find_path(reg, rel_path);
+  if (idx < 0 || reg->items[idx].kind != STUDIO_ASSET_IMAGE)
+    return false;
+  meta.has_explicit = true;
+  reg->items[idx].import_meta = meta;
+  return true;
+}
+
+bool studio_asset_reg_get_import_meta(const StudioAssetRegistry *reg,
+                                      const char *rel_path,
+                                      MtAssetImportMeta *out_meta) {
+  if (!reg || !rel_path || !rel_path[0] || !out_meta)
+    return false;
+  const int idx = studio_asset_reg_find_path(reg, rel_path);
+  if (idx < 0 || reg->items[idx].kind != STUDIO_ASSET_IMAGE)
+    return false;
+  *out_meta = reg->items[idx].import_meta;
+  return true;
+}
+
+uint64_t studio_asset_reg_import_meta_hash(const StudioAssetRegistry *reg) {
+  uint64_t h = 14695981039346656037ULL;
+  if (!reg || reg->count <= 0)
+    return h;
+  int *order = SDL_malloc((size_t)reg->count * sizeof(int));
+  if (!order)
+    return h;
+  int n = 0;
+  for (int i = 0; i < reg->count; ++i) {
+    const StudioAssetRecord *r = &reg->items[i];
+    if (!r->missing && r->kind == STUDIO_ASSET_IMAGE &&
+        r->import_meta.has_explicit)
+      order[n++] = i;
+  }
+  for (int i = 0; i < n; ++i) {
+    for (int j = i + 1; j < n; ++j) {
+      if (strcmp(reg->items[order[i]].rel_path, reg->items[order[j]].rel_path) >
+          0) {
+        const int tmp = order[i];
+        order[i] = order[j];
+        order[j] = tmp;
+      }
+    }
+  }
+  for (int k = 0; k < n; ++k) {
+    const StudioAssetRecord *r = &reg->items[order[k]];
+    const size_t plen = strlen(r->rel_path);
+    for (size_t c = 0U; c <= plen; ++c) {
+      h ^= (uint64_t)(unsigned char)r->rel_path[c];
+      h *= 1099511628211ULL;
+    }
+    h = mt_asset_import_meta_hash(&r->import_meta, h);
+  }
+  SDL_free(order);
+  return h;
+}
+
 bool studio_asset_reg_save(const StudioAssetRegistry *reg,
                            const char *meta_path) {
   if (!reg || !meta_path || !meta_path[0])
@@ -188,6 +252,22 @@ bool studio_asset_reg_save(const StudioAssetRegistry *reg,
                  (unsigned long long)r->asset_id, (int)r->kind,
                  (unsigned long long)r->content_hash, (long long)r->mtime_ns,
                  r->rel_path) >= 0;
+  }
+  for (int i = 0; ok && i < reg->count; ++i) {
+    const StudioAssetRecord *r = &reg->items[i];
+    if (r->kind != STUDIO_ASSET_IMAGE || !r->import_meta.has_explicit)
+      continue;
+    char imp_line[MT_ASSET_META_LINE_MAX];
+    size_t imp_len = 0U;
+    if (mt_asset_import_format_line(r->asset_id, &r->import_meta,
+                                    (MtAssetTextOut){.buf = imp_line,
+                                                     .cap = sizeof imp_line,
+                                                     .out_len = &imp_len},
+                                    nullptr) != MT_SUCCESS) {
+      ok = false;
+      break;
+    }
+    ok = fprintf(fp, "%s\n", imp_line) >= 0;
   }
   if (ok && fflush(fp) != 0)
     ok = false;
@@ -227,32 +307,62 @@ static bool reg_path_valid(const char *path) {
   return true;
 }
 
+static bool reg_next_line(const char *raw, size_t size, size_t *cursor,
+                          char *out, size_t cap) {
+  if (*cursor >= size)
+    return false;
+  const size_t start = *cursor;
+  size_t end = start;
+  while (end < size && raw[end] != '\n')
+    ++end;
+  *cursor = end < size ? end + 1U : size;
+  size_t len = end - start;
+  if (len > 0U && raw[start + len - 1U] == '\r')
+    --len;
+  if (len >= cap) {
+    out[0] = '\0';
+    return false;
+  }
+  if (len > 0U)
+    memcpy(out, raw + start, len);
+  out[len] = '\0';
+  return true;
+}
+
 int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
   if (!reg || !meta_path || !meta_path[0])
     return -1;
-  FILE *fp = fopen(meta_path, "rb");
-  if (!fp)
+  SDL_PathInfo info;
+  if (!SDL_GetPathInfo(meta_path, &info))
     return 0;
+  if (info.type != SDL_PATHTYPE_FILE || info.size < 0 ||
+      info.size > 4LL * 1024LL * 1024LL)
+    return -1;
+  size_t fsz = 0U;
+  char *raw = (char *)SDL_LoadFile(meta_path, &fsz);
+  if (!raw)
+    return -1;
+  if (fsz == 0U || memchr(raw, '\0', fsz) != nullptr) {
+    SDL_free(raw);
+    return -1;
+  }
+  size_t cursor = 0U;
   char line[512];
-  if (!fgets(line, sizeof line, fp) || (!strchr(line, '\n') && !feof(fp)) ||
-      strncmp(line, "mathot-assets-v1", 16) != 0 ||
-      (line[16] != '\n' && line[16] != '\r' && line[16] != '\0')) {
-    fclose(fp);
+  if (!reg_next_line(raw, fsz, &cursor, line, sizeof line) ||
+      strcmp(line, "mathot-assets-v1") != 0) {
+    SDL_free(raw);
     return -1;
   }
   StudioAssetRegistry parsed;
   studio_asset_reg_init(&parsed);
   bool ok = true;
-  while (ok && fgets(line, sizeof line, fp)) {
-    if (!strchr(line, '\n') && !feof(fp)) {
+  while (ok && cursor < fsz) {
+    if (!reg_next_line(raw, fsz, &cursor, line, sizeof line)) {
       ok = false;
       break;
     }
-    if (line[0] == '\n' || line[0] == '\r' || line[0] == '#')
+    if (line[0] == '\0' || line[0] == '#')
       continue;
-    char *nl = strpbrk(line, "\r\n");
-    if (nl)
-      *nl = '\0';
     if (strncmp(line, "next=", 5) == 0) {
       unsigned long long nxt = 0;
       int nread = 0;
@@ -285,13 +395,26 @@ int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path) {
             parsed.next_id = (uint64_t)aid + 1ULL;
         }
       }
+    } else if (strncmp(line, "import=", 7) == 0) {
+      uint64_t imp_id = 0ULL;
+      MtAssetImportMeta imp_meta = mt_asset_import_meta_legacy();
+      if (mt_asset_import_parse_line(line, &imp_id, &imp_meta, nullptr) !=
+          MT_SUCCESS) {
+        ok = false;
+      } else {
+        const int idx = studio_asset_reg_find_id(&parsed, imp_id);
+        if (idx < 0 || parsed.items[idx].kind != STUDIO_ASSET_IMAGE ||
+            parsed.items[idx].import_meta.has_explicit) {
+          ok = false;
+        } else {
+          parsed.items[idx].import_meta = imp_meta;
+        }
+      }
     } else {
       ok = false;
     }
   }
-  if (ferror(fp))
-    ok = false;
-  fclose(fp);
+  SDL_free(raw);
   if (!ok) {
     studio_asset_reg_free(&parsed);
     return -1;

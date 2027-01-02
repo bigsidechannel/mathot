@@ -88,6 +88,16 @@ void studio_audio_stop_all(Studio *s);
 int studio_glyph(Uint32 ch);
 Media *studio_find(Studio *s, const char *path);
 void studio_import(Studio *s, const char *path);
+/** @brief Imports an image asset with explicit validated import metadata. */
+bool studio_import_with_meta(Studio *s, const char *path,
+                             MtAssetImportMeta meta);
+/** @brief Updates import metadata for an image asset atomically with rollback.
+ */
+bool studio_set_asset_import_meta(Studio *s, const char *rel_path,
+                                  MtAssetImportMeta meta);
+/** @brief Reads resolved import metadata for an image asset. */
+bool studio_get_asset_import_meta(const Studio *s, const char *rel_path,
+                                  MtAssetImportMeta *out_meta);
 bool studio_listen(Studio *s, const Media *m);
 bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
                              bool spatial);

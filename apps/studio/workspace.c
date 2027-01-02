@@ -659,6 +659,12 @@ bool studio_new_project(Studio *s, const char *dir, const char *name) {
   s->editing = false;
   s->picking_parent = false;
   workspace_switch_assets(s, dir);
+  if (meta_load_rc == 1) {
+    studio_asset_reg_free(&s->asset_registry);
+    s->asset_registry = next_meta_reg;
+  } else {
+    studio_asset_reg_free(&next_meta_reg);
+  }
   s->has_project = true;
   s->opened = true;
   s->sample_scene_loaded = false;
@@ -1222,7 +1228,23 @@ bool studio_open_project(Studio *s, const char *path) {
     studio_status(s, "Failed to initialize history. Existing work kept.");
     return false;
   }
+  StudioAssetRegistry next_meta_reg;
+  studio_asset_reg_init(&next_meta_reg);
+  char meta_path[1100];
+  int meta_load_rc = 0;
+  if (SDL_snprintf(meta_path, sizeof meta_path, "%s/project.meta", dir) >=
+          (int)sizeof meta_path ||
+      (meta_load_rc = studio_asset_reg_load(&next_meta_reg, meta_path)) < 0) {
+    studio_asset_reg_free(&next_meta_reg);
+    workspace_free_bank_ptr(bank);
+    mt_editor_history_destroy(hist);
+    mt_editor_scene_free(&loaded);
+    studio_status(
+        s, "Unsupported or corrupt project.meta file. Existing work kept.");
+    return false;
+  }
   if (!load_scene_links(s, scene_full, true)) {
+    studio_asset_reg_free(&next_meta_reg);
     workspace_free_bank_ptr(bank);
     mt_editor_history_destroy(hist);
     mt_editor_scene_free(&loaded);
@@ -1266,6 +1288,12 @@ bool studio_open_project(Studio *s, const char *path) {
   s->editing = false;
   s->picking_parent = false;
   workspace_switch_assets(s, dir);
+  if (meta_load_rc == 1) {
+    studio_asset_reg_free(&s->asset_registry);
+    s->asset_registry = next_meta_reg;
+  } else {
+    studio_asset_reg_free(&next_meta_reg);
+  }
   s->has_project = true;
   s->opened = true;
   s->sample_scene_loaded = false;

@@ -23,5 +23,7 @@ bool studio_lib_decode(Studio *s, Media *m, const char *path);
 bool studio_lib_full_path(const Studio *s, const char *rel, char *out,
                           size_t cap);
 void studio_lib_add_file(Studio *s, const char *file, const char *src);
+bool studio_lib_add_file_meta(Studio *s, const char *file, const char *src,
+                              const MtAssetImportMeta *explicit_meta);
 
 #endif

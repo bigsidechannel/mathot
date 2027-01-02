@@ -532,6 +532,7 @@ void studio_reload_assets(Studio *s) {
           SDL_strcmp(pr->path, cur->path) == 0) {
         cur->texture = pr->texture;
         cur->aspect = pr->aspect;
+        cur->import_meta = pr->import_meta;
         cur->broken = false;
         cur->stale_preview = true;
         pr->texture = (MtTexture){0};
@@ -769,6 +770,53 @@ int studio_asset_prune_missing_cache(Studio *s) {
   return pruned;
 }
 
+bool studio_set_asset_import_meta(Studio *s, const char *rel_path,
+                                  MtAssetImportMeta meta) {
+  if (!s || !s->has_project || !s->project_dir[0] || !rel_path ||
+      !rel_path[0] ||
+      mt_asset_import_meta_validate(&meta, nullptr) != MT_SUCCESS) {
+    return false;
+  }
+  Media *m = studio_find(s, rel_path);
+  if (!m || m->audio)
+    return false;
+  const int reg_idx = studio_asset_reg_find_path(&s->asset_registry, rel_path);
+  if (reg_idx < 0 ||
+      s->asset_registry.items[reg_idx].kind != STUDIO_ASSET_IMAGE)
+    return false;
+  char meta_path[1100];
+  if (SDL_snprintf(meta_path, sizeof meta_path, "%s/project.meta",
+                   s->project_dir) >= (int)sizeof meta_path)
+    return false;
+  const MtAssetImportMeta prev_reg =
+      s->asset_registry.items[reg_idx].import_meta;
+  const MtAssetImportMeta prev_media = m->import_meta;
+  meta.has_explicit = true;
+  s->asset_registry.items[reg_idx].import_meta = meta;
+  m->import_meta = meta;
+  if (!studio_asset_reg_save(&s->asset_registry, meta_path)) {
+    s->asset_registry.items[reg_idx].import_meta = prev_reg;
+    m->import_meta = prev_media;
+    return false;
+  }
+  return true;
+}
+
+bool studio_get_asset_import_meta(const Studio *s, const char *rel_path,
+                                  MtAssetImportMeta *out_meta) {
+  if (!s || !rel_path || !rel_path[0] || !out_meta)
+    return false;
+  if (studio_asset_reg_get_import_meta(&s->asset_registry, rel_path, out_meta))
+    return true;
+  for (int i = 0; i < s->count; ++i) {
+    if (!s->media[i].audio && SDL_strcmp(s->media[i].path, rel_path) == 0) {
+      *out_meta = s->media[i].import_meta;
+      return true;
+    }
+  }
+  return false;
+}
+
 StudioAssetDepSummary studio_asset_collect_deps(const Studio *s) {
   StudioAssetDepSummary sum = {0};
   if (!s)
@@ -925,6 +973,11 @@ static int studio_asset_sync_registry_impl(Studio *s, bool explicit_sync) {
                                                  items[k].mtime_ns)) {
         changed = true;
       }
+      if (items[k].kind == STUDIO_ASSET_IMAGE &&
+          !rec->import_meta.has_explicit && m->import_meta.has_explicit) {
+        rec->import_meta = m->import_meta;
+        changed = true;
+      }
     }
   }
 
@@ -948,7 +1001,27 @@ static int studio_asset_sync_registry_impl(Studio *s, bool explicit_sync) {
     } else if (studio_asset_reg_register(&s->asset_registry, m->path,
                                          items[k].kind, items[k].hash,
                                          items[k].mtime_ns) != 0ULL) {
+      if (items[k].kind == STUDIO_ASSET_IMAGE && m->import_meta.has_explicit) {
+        s->asset_registry.items[s->asset_registry.count - 1].import_meta =
+            m->import_meta;
+      }
       changed = true;
+    }
+  }
+
+  /* Mirror resolved import metadata onto Media entries in memory. */
+  for (int k = 0; k < proj_n; ++k) {
+    Media *m = &s->media[s->builtin_count + k];
+    if (m->audio) {
+      m->import_meta = mt_asset_import_meta_legacy();
+      continue;
+    }
+    MtAssetImportMeta resolved = mt_asset_import_meta_legacy();
+    if (studio_asset_reg_get_import_meta(&s->asset_registry, m->path,
+                                         &resolved)) {
+      m->import_meta = resolved;
+    } else if (!m->import_meta.has_explicit) {
+      m->import_meta = mt_asset_import_meta_legacy();
     }
   }
 

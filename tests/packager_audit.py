@@ -728,6 +728,131 @@ def check_legacy_ui_and_rules_d157(root: Path) -> None:
             raise AssertionError(f"Bozuk D15.7 girdisi paketlemede dosya değiştirdi: {label}")
 
 
+def check_asset_import_meta_d161(root: Path) -> None:
+    proj = root / "asset_meta_d161_proj"
+    (proj / "assets").mkdir(parents=True)
+    (proj / "scenes").mkdir(parents=True)
+    (proj / "assets" / "hero.png").write_bytes(b"hero-png-d161")
+    (proj / "assets" / "tile.png").write_bytes(b"tile-png-d161")
+    (proj / "assets" / "sfx.wav").write_bytes(b"sfx-wav-d161")
+    write_checksummed(
+        proj / "project.mtproj",
+        "mathot-project-v1",
+        f"name=AssetMetaD161\nengine={VERSION}\nmain_scene=scenes/main.mtscene\n",
+    )
+    write_checksummed(
+        proj / "scenes" / "main.mtscene",
+        "mathot-scene-v1",
+        node_line(1, "Hero", "assets/hero.png")
+        + node_line(2, "Tile", "assets/tile.png"),
+    )
+    (proj / "project.meta").write_text(
+        "mathot-assets-v1\n"
+        "next=1004\n"
+        "asset=1001|0|111|1000|assets/hero.png\n"
+        "asset=1002|0|222|1000|assets/tile.png\n"
+        "asset=1003|1|333|1000|assets/sfx.wav\n"
+        "import=1001|smooth_2d|srgb|straight|on\n"
+        "import=1002|pixel_art|linear|premultiplied|off\n",
+        encoding="utf-8",
+    )
+
+    tools_dir = root / "d161_tools"
+    tools_dir.mkdir()
+    lin_player = tools_dir / "mathot-player"
+    lin_player.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+    lin_player.chmod(0o755)
+    editor_data = tools_dir / "editor-data"
+    editor_data.mkdir()
+    (editor_data / "font.ttf").write_bytes(b"font-stub")
+    dist = root / "d161_dist"
+
+    before_valid = snapshot(proj)
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(proj), "--check"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    res_pkg = subprocess.run(
+        [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(proj),
+         "--player", str(lin_player), "--editor-data", str(editor_data),
+         "--out", str(dist), "--name", "asset-meta-d161"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    if "PAKET_OK" not in res_pkg.stdout or snapshot(proj) != before_valid:
+        raise AssertionError("D16.1 geçerli project.meta paketlemesi başarısız veya proje değişti")
+
+    # Legacy project.meta without import= lines must also pass untouched.
+    legacy_copy = root / "asset_meta_d161_legacy"
+    shutil.copytree(proj, legacy_copy)
+    (legacy_copy / "project.meta").write_text(
+        "mathot-assets-v1\n"
+        "next=1003\n"
+        "asset=1001|0|111|1000|assets/hero.png\n"
+        "asset=1002|0|222|1000|assets/tile.png\n",
+        encoding="utf-8",
+    )
+    before_legacy = snapshot(legacy_copy)
+    subprocess.run(
+        [sys.executable, str(AUDITOR), str(legacy_copy), "--check"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    subprocess.run(
+        [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(legacy_copy),
+         "--player", str(lin_player), "--editor-data", str(editor_data),
+         "--out", str(dist), "--name", "asset-meta-d161-legacy"],
+        capture_output=True, text=True, check=True, timeout=20,
+    )
+    if snapshot(legacy_copy) != before_legacy:
+        raise AssertionError("D16.1 eski project.meta doğrulamada değişti")
+
+    dist_before = snapshot(dist)
+    bad_metas = [
+        ("bad_header", b"mathot-assets-v2\nnext=1001\n"),
+        ("nul_byte", b"mathot-assets-v1\n\x00next=1001\n"),
+        ("bad_profile",
+         b"mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/hero.png\n"
+         b"import=1001|bogus|srgb|straight|on\n"),
+        ("bad_color",
+         b"mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/hero.png\n"
+         b"import=1001|smooth_2d|rec2020|straight|on\n"),
+        ("bad_alpha",
+         b"mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/hero.png\n"
+         b"import=1001|smooth_2d|srgb|opaque|on\n"),
+        ("bad_mips",
+         b"mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/hero.png\n"
+         b"import=1001|smooth_2d|srgb|straight|maybe\n"),
+        ("orphan_import",
+         b"mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/hero.png\n"
+         b"import=9999|smooth_2d|srgb|straight|on\n"),
+        ("dup_import",
+         b"mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/hero.png\n"
+         b"import=1001|smooth_2d|srgb|straight|on\n"
+         b"import=1001|pixel_art|srgb|straight|off\n"),
+        ("audio_import",
+         b"mathot-assets-v1\nnext=1004\nasset=1003|1|1|1|assets/sfx.wav\n"
+         b"import=1003|smooth_2d|srgb|straight|on\n"),
+    ]
+    for label, raw_meta in bad_metas:
+        copy = root / f"d161_bad_{label}"
+        shutil.copytree(proj, copy)
+        (copy / "project.meta").write_bytes(raw_meta)
+        before = snapshot(copy)
+        run_expect_fail(
+            [sys.executable, str(AUDITOR), str(copy), "--repair"],
+            f"audit d161 {label}",
+        )
+        if snapshot(copy) != before:
+            raise AssertionError(f"Bozuk D16.1 project.meta denetimde dosya değiştirdi: {label}")
+        run_expect_fail(
+            [sys.executable, str(PACKAGER), "--target", "linux", "--project", str(copy),
+             "--player", str(lin_player), "--editor-data", str(editor_data),
+             "--out", str(dist), "--name", "asset-meta-d161"],
+            f"package d161 {label}",
+        )
+        if snapshot(copy) != before or snapshot(dist) != dist_before:
+            raise AssertionError(f"Bozuk D16.1 project.meta paketlemede dosya değiştirdi: {label}")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="mathot_pkg_audit_") as tmp:
         root = Path(tmp)
@@ -736,7 +861,8 @@ def main() -> None:
         check_rules_v2(root)
         check_rules_v3(root)
         check_legacy_ui_and_rules_d157(root)
-    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1 rules_v2=1 rules_v3=1 legacy_d157=1")
+        check_asset_import_meta_d161(root)
+    print("PACKAGER_AUDIT_OK auditor=1 packager=1 preserved_outputs=1 rules_v2=1 rules_v3=1 legacy_d157=1 asset_meta_d161=1")
 
 
 if __name__ == "__main__":

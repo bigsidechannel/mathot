@@ -30,6 +30,9 @@ _HUD_H_RE = re.compile(r"^hud_h=([012])$")
 _HUD_V_RE = re.compile(r"^hud_v=([012])$")
 _META_NEXT_RE = re.compile(r"^next=\d+$")
 _META_ASSET_RE = re.compile(r"^asset=(\d+)\|(\d+)\|(\d+)\|(-?\d+)\|(.+)$")
+_META_IMPORT_RE = re.compile(
+    r"^import=([1-9]\d*)\|(legacy|smooth_2d|pixel_art)\|(srgb|linear)\|(straight|premultiplied)\|(off|on)$"
+)
 
 
 def _normalize_project_meta(raw: bytes, label: str) -> bytes:
@@ -45,13 +48,25 @@ def _normalize_project_meta(raw: bytes, label: str) -> bytes:
     if not _META_NEXT_RE.fullmatch(lines[1]):
         raise RuntimeError(f"Geçersiz project.meta next satırı: {label} ({lines[1]!r})")
     out = [lines[0], lines[1]]
+    asset_kinds: dict[str, int] = {}
+    seen_imports: set[str] = set()
     for line in lines[2:]:
         if not line:
             continue
         match = _META_ASSET_RE.fullmatch(line)
-        if not match:
-            raise RuntimeError(f"Geçersiz project.meta asset satırı: {label} ({line!r})")
-        out.append(f"asset={match.group(1)}|{match.group(2)}|{match.group(3)}|0|{match.group(5)}")
+        if match:
+            asset_kinds[match.group(1)] = int(match.group(2))
+            out.append(f"asset={match.group(1)}|{match.group(2)}|{match.group(3)}|0|{match.group(5)}")
+            continue
+        imp_match = _META_IMPORT_RE.fullmatch(line)
+        if imp_match:
+            aid = imp_match.group(1)
+            if asset_kinds.get(aid) != 0 or aid in seen_imports:
+                raise RuntimeError(f"Geçersiz project.meta import satırı: {label} ({line!r})")
+            seen_imports.add(aid)
+            out.append(line)
+            continue
+        raise RuntimeError(f"Geçersiz project.meta asset satırı: {label} ({line!r})")
     return ("\n".join(out) + "\n").encode("utf-8")
 
 

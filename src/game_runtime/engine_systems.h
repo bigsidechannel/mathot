@@ -857,6 +857,7 @@ typedef struct {
   int64_t mtime_ns;
   bool missing;
   bool dirty_reimport;
+  MtAssetImportMeta import_meta;
 } StudioAssetRecord;
 
 typedef struct {
@@ -921,6 +922,19 @@ int studio_asset_reg_prune_missing(StudioAssetRegistry *reg);
 bool studio_asset_reg_save(const StudioAssetRegistry *reg,
                            const char *meta_path);
 int studio_asset_reg_load(StudioAssetRegistry *reg, const char *meta_path);
+/** @brief Sets explicit import metadata for a registered image asset. */
+bool studio_asset_reg_set_import_meta(StudioAssetRegistry *reg,
+                                      const char *rel_path,
+                                      MtAssetImportMeta meta);
+/** @brief Reads import metadata for a registered image asset (false if absent).
+ */
+bool studio_asset_reg_get_import_meta(const StudioAssetRegistry *reg,
+                                      const char *rel_path,
+                                      MtAssetImportMeta *out_meta);
+/** @brief Computes deterministic FNV-1a digest of explicit image import
+ * metadata.
+ */
+uint64_t studio_asset_reg_import_meta_hash(const StudioAssetRegistry *reg);
 bool studio_atlas_pack_rects(StudioAtlasPackRect *rects, int count, int padding,
                              int *out_atlas_w, int *out_atlas_h);
 

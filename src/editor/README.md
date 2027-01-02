@@ -229,3 +229,21 @@ olay kuyruğu (`MtEventQueue`, `MT_EVENT_QUEUE_MAX_CAPACITY = 64`) sağlar:
   üretilip aynı adımda durulur; `mt_event_queue_recover_step` sonraki adıma
   temiz geçiş sağlar. [Çekirdek testi](../../tests/editor_events.c) başarı ve
   tüm sınır/hata yollarını grafik olmadan doğrular.
+
+## Varlık içe aktarma üstverisi · D16.1
+
+[`editor_assets.h`](include/mathot/editor_assets.h) ve
+[`assets_meta.c`](assets_meta.c), yığın tahsisi, SDL3 veya Vulkan bağımlılığı
+olmadan görsel/doku varlıkları için deterministik içe aktarma üstverisi
+(`MtAssetImportMeta`) ve `project.meta` `import=` satır kodlayıcısını sağlar:
+
+- Dört açık alan: profil (`legacy`, `smooth_2d`, `pixel_art`), renk uzayı
+  (`srgb`, `linear`), alfa kipi (`straight`, `premultiplied`) ve mip tercihi
+  (`off`, `on`). Yeni görsel içe aktarmada `smooth_2d` varsayılan olarak
+  `srgb`/`straight`/`on`, `pixel_art` ise `srgb`/`straight`/`off` üretir;
+  eksik üstverili eski projeler `legacy`/`srgb`/`straight`/`off`
+  (`has_explicit=false`) ile açılır ve diske yazım yapmaz.
+- Sıkı doğrulama ve atomik geri alma: bilinmeyen alan, `asset_id == 0`,
+  ön sıfır, kontrol karakteri veya taşma durumunda çıktı değişkenleri bayt
+  düzeyinde korunur. [Çekirdek testi](../../tests/editor_assets.c) tüm 24
+  geçerli birleşimi ve 15 reddetme yolunu grafik olmadan doğrular.

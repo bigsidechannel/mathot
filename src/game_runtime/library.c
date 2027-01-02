@@ -339,21 +339,34 @@ bool studio_lib_full_path(const Studio *s, const char *rel, char *out,
   return SDL_snprintf(out, cap, "%s", rel) < (int)cap;
 }
 
-void studio_lib_add_file(Studio *s, const char *file, const char *src) {
+bool studio_lib_add_file_meta(Studio *s, const char *file, const char *src,
+                              const MtAssetImportMeta *explicit_meta) {
   if (s->count >= LIB_MAX) {
     studio_status(s, "Asset library limit reached.");
-    return;
+    return false;
   }
-  Media m = {.audio = studio_lib_extension(file, ".wav")};
+  Media m = {.audio = studio_lib_extension(file, ".wav"),
+             .import_meta = mt_asset_import_meta_legacy()};
   if (!m.audio && !studio_lib_extension(file, ".png")) {
     studio_status(s, "Select a PNG or WAV file.");
-    return;
+    return false;
+  }
+  if (explicit_meta) {
+    if (m.audio ||
+        mt_asset_import_meta_validate(explicit_meta, nullptr) != MT_SUCCESS) {
+      studio_status(s, "Invalid asset import metadata.");
+      return false;
+    }
+    m.import_meta = *explicit_meta;
+    m.import_meta.has_explicit = true;
+  } else if (src && !m.audio) {
+    m.import_meta = mt_asset_import_meta_default_import();
   }
   if (SDL_snprintf(m.path, sizeof(m.path), "assets/%s", file) >=
           (int)sizeof(m.path) ||
       SDL_strpbrk(file, "|\r\n") != NULL) {
     studio_status(s, "Invalid file name.");
-    return;
+    return false;
   }
   const char *base = file;
   for (const char *p = file; *p; ++p)
@@ -365,20 +378,20 @@ void studio_lib_add_file(Studio *s, const char *file, const char *src) {
     *dot = '\0';
   if (studio_find(s, m.path)) {
     studio_status(s, "Asset name is already in use.");
-    return;
+    return false;
   }
   char dst[1280];
   char dir[1280];
   if (!studio_lib_full_path(s, m.path, dst, sizeof(dst)) ||
       !studio_lib_full_path(s, "assets", dir, sizeof(dir))) {
     studio_status(s, "Asset path is too long.");
-    return;
+    return false;
   }
   m.broken = !studio_lib_decode(s, &m, src ? src : dst);
   if (src) {
     if (m.broken) {
       studio_status(s, "Failed to decode file.");
-      return;
+      return false;
     }
     SDL_PathInfo info;
     if (!SDL_CreateDirectory(dir) || SDL_GetPathInfo(dst, &info) ||
@@ -386,7 +399,7 @@ void studio_lib_add_file(Studio *s, const char *file, const char *src) {
       if (m.texture.id)
         mt_texture_release(s->renderer, m.texture);
       studio_status(s, "Failed to copy file. Check name or folder.");
-      return;
+      return false;
     }
     s->filter = 0;
     s->offset =
@@ -400,6 +413,31 @@ void studio_lib_add_file(Studio *s, const char *file, const char *src) {
     studio_refresh_folders(s);
     (void)studio_asset_sync_registry(s);
   }
+  return !m.broken;
+}
+
+void studio_lib_add_file(Studio *s, const char *file, const char *src) {
+  (void)studio_lib_add_file_meta(s, file, src, nullptr);
+}
+
+bool studio_import_with_meta(Studio *s, const char *path,
+                             MtAssetImportMeta meta) {
+  if (!s || !path || !path[0] ||
+      mt_asset_import_meta_validate(&meta, nullptr) != MT_SUCCESS) {
+    if (s)
+      studio_status(s, "Invalid asset import metadata.");
+    return false;
+  }
+  if (!studio_lib_extension(path, ".png")) {
+    studio_status(s, "Image import metadata applies only to PNG assets.");
+    return false;
+  }
+  const char *file = path;
+  for (const char *p = path; *p; ++p)
+    if (*p == '/' || *p == '\\')
+      file = p + 1;
+  meta.has_explicit = true;
+  return studio_lib_add_file_meta(s, file, path, &meta);
 }
 
 void studio_import(Studio *s, const char *path) {

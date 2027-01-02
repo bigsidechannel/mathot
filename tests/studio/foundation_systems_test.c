@@ -2845,6 +2845,266 @@ static bool check_persistent_vars_save_parity_d158(void) {
   return ok;
 }
 
+static bool check_asset_import_meta_d161(void) {
+  const char *leg_dir = "/tmp/mathot_d161_legacy_proj";
+  const char *mod_dir = "/tmp/mathot_d161_modern_proj";
+  const char *bad_dir = "/tmp/mathot_d161_bad_proj";
+  char l_scenes[160], l_assets[160], l_mtproj[192], l_scene[192], l_png[192],
+      l_meta[192];
+  char m_scenes[160], m_assets[160], m_mtproj[192], m_scene[192], m_smooth[192],
+      m_pixel[192], m_wav[192], m_meta[192];
+  char b_scenes[160], b_assets[160], b_mtproj[192], b_scene[192], b_png[192],
+      b_meta[192];
+  SDL_snprintf(l_scenes, sizeof l_scenes, "%s/scenes", leg_dir);
+  SDL_snprintf(l_assets, sizeof l_assets, "%s/assets", leg_dir);
+  SDL_snprintf(l_mtproj, sizeof l_mtproj, "%s/project.mtproj", leg_dir);
+  SDL_snprintf(l_scene, sizeof l_scene, "%s/scenes/main.mtscene", leg_dir);
+  SDL_snprintf(l_png, sizeof l_png, "%s/assets/old.png", leg_dir);
+  SDL_snprintf(l_meta, sizeof l_meta, "%s/project.meta", leg_dir);
+
+  SDL_snprintf(m_scenes, sizeof m_scenes, "%s/scenes", mod_dir);
+  SDL_snprintf(m_assets, sizeof m_assets, "%s/assets", mod_dir);
+  SDL_snprintf(m_mtproj, sizeof m_mtproj, "%s/project.mtproj", mod_dir);
+  SDL_snprintf(m_scene, sizeof m_scene, "%s/scenes/main.mtscene", mod_dir);
+  SDL_snprintf(m_smooth, sizeof m_smooth, "%s/assets/smooth.png", mod_dir);
+  SDL_snprintf(m_pixel, sizeof m_pixel, "%s/assets/pixel.png", mod_dir);
+  SDL_snprintf(m_wav, sizeof m_wav, "%s/assets/tone.wav", mod_dir);
+  SDL_snprintf(m_meta, sizeof m_meta, "%s/project.meta", mod_dir);
+
+  SDL_snprintf(b_scenes, sizeof b_scenes, "%s/scenes", bad_dir);
+  SDL_snprintf(b_assets, sizeof b_assets, "%s/assets", bad_dir);
+  SDL_snprintf(b_mtproj, sizeof b_mtproj, "%s/project.mtproj", bad_dir);
+  SDL_snprintf(b_scene, sizeof b_scene, "%s/scenes/main.mtscene", bad_dir);
+  SDL_snprintf(b_png, sizeof b_png, "%s/assets/a.png", bad_dir);
+  SDL_snprintf(b_meta, sizeof b_meta, "%s/project.meta", bad_dir);
+
+  const char *kDirs[] = {leg_dir,  l_scenes, l_assets, mod_dir, m_scenes,
+                         m_assets, bad_dir,  b_scenes, b_assets};
+  for (size_t i = 0U; i < SDL_arraysize(kDirs); ++i)
+    d157_set_mode(kDirs[i], 0755U);
+  const char *kFiles[] = {l_mtproj, l_scene,  l_png,   l_meta, m_mtproj,
+                          m_scene,  m_smooth, m_pixel, m_wav,  m_meta,
+                          b_mtproj, b_scene,  b_png,   b_meta};
+  for (size_t i = 0U; i < SDL_arraysize(kFiles); ++i)
+    (void)SDL_RemovePath(kFiles[i]);
+
+  bool ok = SDL_CreateDirectory(leg_dir) && SDL_CreateDirectory(l_scenes) &&
+            SDL_CreateDirectory(l_assets) && SDL_CreateDirectory(mod_dir) &&
+            SDL_CreateDirectory(m_scenes) && SDL_CreateDirectory(m_assets) &&
+            SDL_CreateDirectory(bad_dir) && SDL_CreateDirectory(b_scenes) &&
+            SDL_CreateDirectory(b_assets);
+
+  char buf[512];
+  static const char *const kLegScene =
+      "1|0|00000000|00000000|00000000|3f800000|3f800000|1|Old|assets/old.png\n";
+  static const char *const kModScene =
+      "1|0|00000000|00000000|00000000|3f800000|3f800000|1|Sm|assets/"
+      "smooth.png\n"
+      "2|0|40000000|00000000|00000000|3f800000|3f800000|1|Px|assets/"
+      "pixel.png\n";
+  ok = ok &&
+       d157_write_checked(
+           l_mtproj, "mathot-project-v1",
+           "name=LegacyD161\nengine=1.43.0\nmain_scene=scenes/main.mtscene\n",
+           buf, sizeof buf, NULL) &&
+       d157_write_checked(l_scene, "mathot-scene-v1", kLegScene, buf,
+                          sizeof buf, NULL) &&
+       d157_write_file(l_png, "LEGACY_PNG", 10U) &&
+       d157_write_checked(
+           m_mtproj, "mathot-project-v1",
+           "name=ModernD161\nengine=2.0.0\nmain_scene=scenes/main.mtscene\n",
+           buf, sizeof buf, NULL) &&
+       d157_write_checked(m_scene, "mathot-scene-v1", kModScene, buf,
+                          sizeof buf, NULL) &&
+       d157_write_file(m_smooth, "SMOOTH_PNG", 10U) &&
+       d157_write_file(m_pixel, "PIXEL_PNG", 9U) &&
+       d157_write_file(m_wav, "TONE_WAV", 8U) &&
+       d157_write_checked(
+           b_mtproj, "mathot-project-v1",
+           "name=BadD161\nengine=2.0.0\nmain_scene=scenes/main.mtscene\n", buf,
+           sizeof buf, NULL) &&
+       d157_write_checked(b_scene, "mathot-scene-v1", kLegScene, buf,
+                          sizeof buf, NULL) &&
+       d157_write_file(b_png, "BAD_PNG", 7U);
+
+  static const char *const kModMeta =
+      "mathot-assets-v1\n"
+      "next=1004\n"
+      "asset=1001|0|111|1000|assets/smooth.png\n"
+      "asset=1002|0|222|1000|assets/pixel.png\n"
+      "asset=1003|1|333|1000|assets/tone.wav\n"
+      "import=1001|smooth_2d|srgb|straight|on\n"
+      "import=1002|pixel_art|linear|premultiplied|off\n";
+  ok = ok && d157_write_file(m_meta, kModMeta, SDL_strlen(kModMeta));
+
+  Studio *s = calloc(1, sizeof *s);
+  Studio *s2 = calloc(1, sizeof *s2);
+  if (!s || !s2)
+    ok = false;
+  if (ok) {
+    ok = studio_edit_init(s) &&
+         mt_editor_app_init_empty(&s->app, 960, 600) == MT_SUCCESS &&
+         studio_edit_init(s2) &&
+         mt_editor_app_init_empty(&s2->app, 960, 600) == MT_SUCCESS;
+  }
+
+  /* 1. Legacy project without project.meta opens read-only with zero writes. */
+  if (ok) {
+    d157_set_mode(l_assets, 0555U);
+    d157_set_mode(l_scenes, 0555U);
+    d157_set_mode(leg_dir, 0555U);
+    MtAssetImportMeta old_meta = mt_asset_import_meta_default_import();
+    ok = studio_open_project(s, leg_dir) && !SDL_GetPathInfo(l_meta, NULL) &&
+         studio_get_asset_import_meta(s, "assets/old.png", &old_meta) &&
+         old_meta.profile == MT_ASSET_PROFILE_LEGACY &&
+         old_meta.color_space == MT_ASSET_COLOR_SRGB &&
+         old_meta.alpha_mode == MT_ASSET_ALPHA_STRAIGHT &&
+         old_meta.mip_mode == MT_ASSET_MIPS_OFF && !old_meta.has_explicit;
+    d157_set_mode(leg_dir, 0755U);
+    d157_set_mode(l_scenes, 0755U);
+    d157_set_mode(l_assets, 0755U);
+  }
+
+  /* 2. Legacy v1 project.meta without import= lines preserves legacy defaults
+   *    and writes zero bytes on open. */
+  if (ok) {
+    static const char *const kLegMeta =
+        "mathot-assets-v1\nnext=1002\nasset=1001|0|111|1000|assets/old.png\n";
+    ok = d157_write_file(l_meta, kLegMeta, SDL_strlen(kLegMeta));
+    d157_set_mode(l_meta, 0444U);
+    d157_set_mode(leg_dir, 0555U);
+    MtAssetImportMeta old_meta = mt_asset_import_meta_default_import();
+    ok = ok && studio_open_project(s2, leg_dir) &&
+         d157_file_equals(l_meta, kLegMeta, SDL_strlen(kLegMeta)) &&
+         studio_get_asset_import_meta(s2, "assets/old.png", &old_meta) &&
+         old_meta.profile == MT_ASSET_PROFILE_LEGACY &&
+         old_meta.mip_mode == MT_ASSET_MIPS_OFF && !old_meta.has_explicit;
+    d157_set_mode(leg_dir, 0755U);
+    d157_set_mode(l_meta, 0644U);
+  }
+
+  /* 3. Modern project with explicit import= metadata loads cleanly without
+   *    disk mutation, updates atomically, and rejects invalid updates. */
+  if (ok) {
+    MtAssetImportMeta sm = mt_asset_import_meta_legacy();
+    MtAssetImportMeta px = mt_asset_import_meta_legacy();
+    ok = studio_open_project(s, mod_dir) &&
+         d157_file_equals(m_meta, kModMeta, SDL_strlen(kModMeta)) &&
+         studio_get_asset_import_meta(s, "assets/smooth.png", &sm) &&
+         sm.profile == MT_ASSET_PROFILE_SMOOTH_2D &&
+         sm.color_space == MT_ASSET_COLOR_SRGB &&
+         sm.alpha_mode == MT_ASSET_ALPHA_STRAIGHT &&
+         sm.mip_mode == MT_ASSET_MIPS_ON && sm.has_explicit &&
+         studio_get_asset_import_meta(s, "assets/pixel.png", &px) &&
+         px.profile == MT_ASSET_PROFILE_PIXEL_ART &&
+         px.color_space == MT_ASSET_COLOR_LINEAR &&
+         px.alpha_mode == MT_ASSET_ALPHA_PREMULTIPLIED &&
+         px.mip_mode == MT_ASSET_MIPS_OFF && px.has_explicit;
+
+    /* Invalid enum and non-image update rejected without mutating memory/disk.
+     */
+    MtAssetImportMeta bad_m = sm;
+    bad_m.mip_mode = (MtAssetMipMode)9U;
+    ok = ok && !studio_set_asset_import_meta(s, "assets/pixel.png", bad_m) &&
+         !studio_set_asset_import_meta(s, "assets/tone.wav", sm) &&
+         !studio_set_asset_import_meta(s, "assets/missing.png", sm) &&
+         d157_file_equals(m_meta, kModMeta, SDL_strlen(kModMeta));
+
+    /* Valid update persists atomically and reloads identically in s2. */
+    const MtAssetImportMeta updated_px = {
+        .profile = MT_ASSET_PROFILE_SMOOTH_2D,
+        .color_space = MT_ASSET_COLOR_LINEAR,
+        .alpha_mode = MT_ASSET_ALPHA_STRAIGHT,
+        .mip_mode = MT_ASSET_MIPS_ON,
+        .has_explicit = true,
+    };
+    MtAssetImportMeta re_px = mt_asset_import_meta_legacy();
+    ok = ok &&
+         studio_set_asset_import_meta(s, "assets/pixel.png", updated_px) &&
+         studio_open_project(s2, mod_dir) &&
+         studio_get_asset_import_meta(s2, "assets/pixel.png", &re_px) &&
+         mt_asset_import_meta_equal(
+             (MtAssetImportMetaPair){&re_px, &updated_px});
+  }
+
+  /* 4. Corrupt project.meta files rejected strictly by studio_open_project,
+   *    preserving previously open valid project in memory and disk file. */
+  if (ok) {
+    static const char *const kBadCases[7] = {
+        "mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/a.png\n"
+        "import=1001|bad_prof|srgb|straight|on\n",
+        "mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/a.png\n"
+        "import=1001|smooth_2d|bad_cs|straight|on\n",
+        "mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/a.png\n"
+        "import=1001|smooth_2d|srgb|bad_alpha|on\n",
+        "mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/a.png\n"
+        "import=1001|smooth_2d|srgb|straight|bad_mip\n",
+        "mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/a.png\n"
+        "import=9999|smooth_2d|srgb|straight|on\n",
+        "mathot-assets-v1\nnext=1002\nasset=1001|0|1|1|assets/a.png\n"
+        "import=1001|smooth_2d|srgb|straight|on\n"
+        "import=1001|pixel_art|srgb|straight|off\n",
+        "mathot-assets-v1\nnext=1002\nasset=1001|1|1|1|assets/a.wav\n"
+        "import=1001|smooth_2d|srgb|straight|on\n",
+    };
+    for (size_t i = 0U; ok && i < SDL_arraysize(kBadCases); ++i) {
+      const size_t blen = SDL_strlen(kBadCases[i]);
+      MtAssetImportMeta keep_sm = mt_asset_import_meta_legacy();
+      MtAssetImportMeta keep_px = mt_asset_import_meta_legacy();
+      ok = d157_write_file(b_meta, kBadCases[i], blen) &&
+           !studio_open_project(s, bad_dir) &&
+           SDL_strcmp(s->project.name, "ModernD161") == 0 &&
+           s->asset_registry.count == 3 &&
+           studio_get_asset_import_meta(s, "assets/smooth.png", &keep_sm) &&
+           keep_sm.profile == MT_ASSET_PROFILE_SMOOTH_2D &&
+           keep_sm.mip_mode == MT_ASSET_MIPS_ON &&
+           studio_get_asset_import_meta(s, "assets/pixel.png", &keep_px) &&
+           keep_px.profile == MT_ASSET_PROFILE_SMOOTH_2D &&
+           keep_px.color_space == MT_ASSET_COLOR_LINEAR &&
+           d157_file_equals(b_meta, kBadCases[i], blen);
+    }
+  }
+
+  if (s2) {
+    mt_editor_app_shutdown(&s2->app);
+    studio_edit_free(s2);
+    studio_runtime_shutdown(s2);
+    SDL_free(s2->tree_workspace);
+    SDL_free(s2->multi_sel);
+    SDL_free(s2->tree_collapsed);
+    SDL_free(s2->locked_ids);
+    free(s2);
+  }
+  if (s) {
+    mt_editor_app_shutdown(&s->app);
+    studio_edit_free(s);
+    studio_runtime_shutdown(s);
+    SDL_free(s->tree_workspace);
+    SDL_free(s->multi_sel);
+    SDL_free(s->tree_collapsed);
+    SDL_free(s->locked_ids);
+    free(s);
+  }
+  for (size_t i = 0U; i < SDL_arraysize(kDirs); ++i)
+    d157_set_mode(kDirs[i], 0755U);
+  for (size_t i = 0U; i < SDL_arraysize(kFiles); ++i)
+    (void)SDL_RemovePath(kFiles[i]);
+  (void)SDL_RemovePath(l_scenes);
+  (void)SDL_RemovePath(l_assets);
+  (void)SDL_RemovePath(leg_dir);
+  (void)SDL_RemovePath(m_scenes);
+  (void)SDL_RemovePath(m_assets);
+  (void)SDL_RemovePath(mod_dir);
+  (void)SDL_RemovePath(b_scenes);
+  (void)SDL_RemovePath(b_assets);
+  (void)SDL_RemovePath(bad_dir);
+
+  if (ok)
+    puts("STUDIO_ASSET_IMPORT_META_D161_OK legacy_ro=1 zero_writes=1 "
+         "profiles=3 rollback=1 bad_rejected=7");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -2856,5 +3116,6 @@ bool studio_foundation_test_systems(void) {
          check_hud_bindings_same_frame_d155() &&
          check_sample_data_driven_d156() &&
          check_legacy_migration_zero_write_rollback_d157() &&
-         check_persistent_vars_save_parity_d158();
+         check_persistent_vars_save_parity_d158() &&
+         check_asset_import_meta_d161();
 }

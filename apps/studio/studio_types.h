@@ -503,6 +503,7 @@ typedef struct {
   MtTexture texture;
   float aspect;
   bool audio, broken, stale_preview;
+  MtAssetImportMeta import_meta;
 } Media;
 
 typedef enum {

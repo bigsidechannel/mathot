@@ -2,6 +2,7 @@
 #define MATHOT_EDITOR_UMBRELLA_H
 
 #include <mathot/editor_app.h>
+#include <mathot/editor_assets.h>
 #include <mathot/editor_events.h>
 #include <mathot/editor_hud.h>
 #include <mathot/editor_logic.h>

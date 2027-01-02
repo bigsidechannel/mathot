@@ -383,9 +383,18 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
   mt_editor_scene_free(&s.app.scene);
   s.app.scene = loaded;
   s.app.selected = s.app.scene.count > 0 ? 0 : SIZE_MAX;
-  studio_reload_assets(&s);
+  {
+    char meta_path[1100];
+    if (SDL_snprintf(meta_path, sizeof meta_path, "%s/project.meta",
+                     project_dir) >= (int)sizeof meta_path ||
+        studio_asset_reg_load(&s.asset_registry, meta_path) < 0) {
+      ok = false;
+    }
+  }
+  if (ok)
+    studio_reload_assets(&s);
   StudioMap *world = NULL;
-  if (!studio_map_load(&s, scene_file, &world)) {
+  if (ok && !studio_map_load(&s, scene_file, &world)) {
     SDL_SetError("Invalid scene map");
     ok = false;
   }

@@ -1935,14 +1935,43 @@ static bool check_asset_pipeline(void) {
     }
   }
 
-  /* Atomic .meta save/reload + v2 rejection */
+  /* Atomic .meta save/reload with explicit import metadata + strict rejection
+   */
   const char *f_ok = "/tmp/mathot_assets_test.meta";
   const char *f_bad = "/tmp/mathot_assets_bad.meta";
+  const MtAssetImportMeta hero_meta = {
+      .profile = MT_ASSET_PROFILE_PIXEL_ART,
+      .color_space = MT_ASSET_COLOR_LINEAR,
+      .alpha_mode = MT_ASSET_ALPHA_PREMULTIPLIED,
+      .mip_mode = MT_ASSET_MIPS_OFF,
+      .has_explicit = true,
+  };
+  const uint64_t id_leg = studio_asset_reg_register(
+      &reg, "assets/legacy.png", STUDIO_ASSET_IMAGE, 0xCCDDULL, 4500LL);
+  ok =
+      ok && id_leg != 0ULL &&
+      studio_asset_reg_set_import_meta(&reg, "assets/hero_v2.png", hero_meta) &&
+      !studio_asset_reg_set_import_meta(&reg, "assets/jump.wav", hero_meta);
+  MtAssetImportMeta bad_enum = hero_meta;
+  bad_enum.profile = (MtAssetProfile)99U;
+  ok = ok &&
+       !studio_asset_reg_set_import_meta(&reg, "assets/hero_v2.png", bad_enum);
+
   StudioAssetRegistry re;
   studio_asset_reg_init(&re);
+  MtAssetImportMeta re_hero = mt_asset_import_meta_legacy();
+  MtAssetImportMeta re_leg = mt_asset_import_meta_default_import();
   ok = ok && studio_asset_reg_save(&reg, f_ok) &&
-       studio_asset_reg_load(&re, f_ok) == 1 && re.count == 2 &&
-       studio_asset_reg_find_id(&re, id1) >= 0;
+       studio_asset_reg_load(&re, f_ok) == 1 && re.count == 3 &&
+       studio_asset_reg_find_id(&re, id1) >= 0 &&
+       studio_asset_reg_get_import_meta(&re, "assets/hero_v2.png", &re_hero) &&
+       mt_asset_import_meta_equal(
+           (MtAssetImportMetaPair){&re_hero, &hero_meta}) &&
+       studio_asset_reg_get_import_meta(&re, "assets/legacy.png", &re_leg) &&
+       re_leg.profile == MT_ASSET_PROFILE_LEGACY && !re_leg.has_explicit &&
+       re_leg.mip_mode == MT_ASSET_MIPS_OFF &&
+       studio_asset_reg_import_meta_hash(&reg) ==
+           studio_asset_reg_import_meta_hash(&re);
   FILE *bf = fopen(f_bad, "wb");
   if (bf) {
     fputs("mathot-assets-v2\n", bf);
@@ -1956,8 +1985,9 @@ static bool check_asset_pipeline(void) {
        bad.count == 1 && bad.items[0].asset_id == keep_id;
 
   /* Sıkı .meta reddi: yinelenen kimlik, yinelenen yol, aid=0, geçersiz tür,
-   * çöp sonek ve çakışan relocate. */
-  static const char *const kBadMetas[5] = {
+   * çöp sonek, bozuk import= (profil/renk/alfa/mip/yetim/çift/ses) ve çakışan
+   * relocate. */
+  static const char *const kBadMetas[12] = {
       "mathot-assets-v1\nnext=2000\n"
       "asset=1001|0|10|1|assets/a.png\n"
       "asset=1001|0|20|2|assets/b.png\n",
@@ -1969,6 +1999,28 @@ static bool check_asset_pipeline(void) {
       "mathot-assets-v1\nnext=2000\n"
       "asset=1001|9|10|1|assets/a.png\n",
       "mathot-assets-v1\nnext=1000 trailing\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|bogus|srgb|straight|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|smooth_2d|p3|straight|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|smooth_2d|srgb|opaque|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|smooth_2d|srgb|straight|auto\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=9999|smooth_2d|srgb|straight|on\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|0|10|1|assets/a.png\n"
+      "import=1001|smooth_2d|srgb|straight|on\n"
+      "import=1001|pixel_art|srgb|straight|off\n",
+      "mathot-assets-v1\nnext=2000\n"
+      "asset=1001|1|10|1|assets/a.wav\n"
+      "import=1001|smooth_2d|srgb|straight|on\n",
   };
   for (size_t i = 0; i < SDL_arraysize(kBadMetas); ++i) {
     FILE *mf = fopen(f_bad, "wb");
@@ -1979,6 +2031,8 @@ static bool check_asset_pipeline(void) {
     ok = ok && studio_asset_reg_load(&bad, f_bad) == -1 && bad.count == 1;
   }
   ok = ok && !studio_asset_reg_relocate(&reg, id1, "assets/jump.wav");
+  ok = ok && studio_asset_reg_remove_path(&reg, "assets/legacy.png") &&
+       reg.count == 2;
   const uint64_t next_before = reg.next_id;
   reg.items[0].missing = true;
   ok = ok && studio_asset_reg_prune_missing(&reg) == 1 && reg.count == 1 &&
@@ -1996,7 +2050,7 @@ static bool check_asset_pipeline(void) {
   (void)SDL_RemovePath(f_bad);
   if (ok)
     puts("STUDIO_ASSET_PIPELINE_OK relocate=1 reimport=1 atlas_pack=1 "
-         "save_reload=1 bad_rejected=6 prune=1");
+         "save_reload=1 import_meta=1 bad_rejected=13 prune=1");
   return ok;
 }
 

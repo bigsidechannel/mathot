@@ -290,6 +290,41 @@ bool studio_write_runtime_state(const Studio *s, int frames, const char *path) {
       }
     }
   }
+  if (ok && s->asset_registry.count > 0) {
+    int order[LIB_MAX];
+    int mcount = 0;
+    for (int i = 0; i < s->asset_registry.count && mcount < LIB_MAX; ++i) {
+      const StudioAssetRecord *r = &s->asset_registry.items[i];
+      if (!r->missing && r->kind == STUDIO_ASSET_IMAGE &&
+          r->import_meta.has_explicit)
+        order[mcount++] = i;
+    }
+    if (mcount > 0) {
+      for (int i = 0; i < mcount; ++i) {
+        for (int j = i + 1; j < mcount; ++j) {
+          if (SDL_strcmp(s->asset_registry.items[order[i]].rel_path,
+                         s->asset_registry.items[order[j]].rel_path) > 0) {
+            const int tmp = order[i];
+            order[i] = order[j];
+            order[j] = tmp;
+          }
+        }
+      }
+      ok = fprintf(fp, "asset_meta count=%d hash=%016llx\n", mcount,
+                   (unsigned long long)studio_asset_reg_import_meta_hash(
+                       &s->asset_registry)) >= 0;
+      for (int k = 0; ok && k < mcount; ++k) {
+        const StudioAssetRecord *r = &s->asset_registry.items[order[k]];
+        const char *pn = mt_asset_profile_name(r->import_meta.profile);
+        const char *cn = mt_asset_color_space_name(r->import_meta.color_space);
+        const char *an = mt_asset_alpha_mode_name(r->import_meta.alpha_mode);
+        const char *mn = mt_asset_mip_mode_name(r->import_meta.mip_mode);
+        ok = pn && cn && an && mn &&
+             fprintf(fp, "ameta %s %s %s %s %s\n", r->rel_path, pn, cn, an,
+                     mn) >= 0;
+      }
+    }
+  }
   if (ok) {
     ok = fprintf(fp, "state_hash %016llx\n",
                  (unsigned long long)studio_runtime_state_hash(s)) >= 0;

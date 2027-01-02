@@ -34,10 +34,19 @@ each rule call. An edited file goes through the normal compiler and VM until
 a matching build is available. Keep the scripts in the game package.
 See the [build example](../script/README.md) and [Player test](../../tests/aot_player.py).
 
-### Asset registry ownership
+### Asset registry ownership & import metadata
 
 Player scans and Studio scans of older projects update the in-memory registry
 without writing `project.meta`. Studio can persist an index for current projects
-and explicit asset operations. A successful change of project directory discards
-the previous registry and texture previews. A failed open keeps the active
-project intact. See the [persistence regression](../../scripts/studyo-kalici.py).
+and explicit asset operations (`studio_import`, `studio_import_with_meta`,
+`studio_set_asset_import_meta`, rename, delete). Per-image import preferences
+(`profile`, `color_space`, `alpha_mode`, `mip_mode`) are serialized as strict
+`import=<asset_id>|<profile>|<color_space>|<alpha_mode>|<mips>` lines inside
+`mathot-assets-v1` `project.meta` and mirrored onto `Media.import_meta` across
+Studio and standalone `mathot-player` (`--project` and `--pak`). Missing
+metadata falls back to `legacy` (`srgb`, `straight`, `off`) with zero disk
+writes on open; corrupt `project.meta` files are rejected atomically without
+altering the active project or disk state. A successful change of project
+directory discards the previous registry and texture previews. A failed open
+keeps the active project intact. See the [persistence regression](../../scripts/studyo-kalici.py)
+and [asset pipeline regression](../../scripts/studyo-varlik-ileri.py).
