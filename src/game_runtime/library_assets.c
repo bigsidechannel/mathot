@@ -559,9 +559,9 @@ void studio_reload_assets(Studio *s) {
       }
     }
   }
+  (void)studio_asset_sync_registry_impl(s, false);
   studio_atlases_reload(s);
   studio_refresh_folders(s);
-  (void)studio_asset_sync_registry_impl(s, false);
 }
 
 int studio_relink_asset_path(Studio *s, const char *old_path,
@@ -816,6 +816,15 @@ bool studio_set_asset_import_meta(Studio *s, const char *rel_path,
     m->texture = rebuilt.texture;
     m->aspect = rebuilt.aspect;
   }
+  bool reload_atlases = false;
+  for (int i = 0; i < s->atlas_count && i < STUDIO_ATLAS_MAX; ++i) {
+    if (SDL_strcmp(s->atlases[i].image, rel_path) == 0) {
+      reload_atlases = true;
+      break;
+    }
+  }
+  if (reload_atlases)
+    studio_atlases_reload(s);
   return true;
 }
 

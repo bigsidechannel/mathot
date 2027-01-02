@@ -1,3 +1,5 @@
+#include "atlas_pad.h"
+#include "library_internal.h"
 #include "studio.h"
 #include <errno.h>
 #include <limits.h>
@@ -719,6 +721,10 @@ static void release_atlas_frames(MtRenderer *renderer, StudioAtlas *at) {
   at->sheet_texture = (MtTexture){0};
   at->sheet_w = 0;
   at->sheet_h = 0;
+  at->gpu_sheet_w = 0;
+  at->gpu_sheet_h = 0;
+  at->pad_px = 0;
+  at->import_meta = mt_asset_import_meta_legacy();
   if (at->frames) {
     for (int i = 0; i < at->frame_count; ++i)
       at->frames[i].texture = (MtTexture){0};
@@ -816,6 +822,17 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
 
   at->sheet_w = surf->w;
   at->sheet_h = surf->h;
+  at->gpu_sheet_w = surf->w;
+  at->gpu_sheet_h = surf->h;
+  at->pad_px = 0;
+  MtAssetImportMeta meta = mt_asset_import_meta_legacy();
+  if (studio_get_asset_import_meta(s, at->image, &meta))
+    at->import_meta = meta;
+  else
+    at->import_meta = mt_asset_import_meta_legacy();
+  const MtTextureCreateOptions tex_opts =
+      studio_lib_texture_options(&at->import_meta);
+
   if (parsed->frame_count > 0) {
     at->frames = (StudioAtlasFrame *)SDL_calloc((size_t)parsed->frame_count,
                                                 sizeof(StudioAtlasFrame));
@@ -827,39 +844,127 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
       SDL_free(parsed);
       return;
     }
-    bool upload_ok = true;
-    if (s->renderer) {
-      const size_t row_bytes = (size_t)surf->w * 4u;
-      if (surf->pitch == (int)row_bytes) {
-        upload_ok =
-            mt_texture_create(
-                s->renderer,
-                (MtImage){(unsigned)surf->w, (unsigned)surf->h, surf->pixels},
-                &at->sheet_texture) == MT_SUCCESS;
-      } else {
-        uint8_t *tight = (uint8_t *)SDL_malloc(row_bytes * (size_t)surf->h);
-        if (!tight) {
-          upload_ok = false;
-        } else {
-          for (int y = 0; y < surf->h; ++y)
-            SDL_memcpy(tight + (size_t)y * row_bytes,
-                       (const uint8_t *)surf->pixels +
-                           (size_t)y * (size_t)surf->pitch,
-                       row_bytes);
-          upload_ok = mt_texture_create(s->renderer,
-                                        (MtImage){(unsigned)surf->w,
-                                                  (unsigned)surf->h, tight},
-                                        &at->sheet_texture) == MT_SUCCESS;
-          SDL_free(tight);
+
+    const size_t row_bytes = (size_t)surf->w * 4U;
+    uint8_t *tight_src = NULL;
+    uint8_t *src_rgba = (uint8_t *)surf->pixels;
+    if (surf->pitch != (int)row_bytes) {
+      tight_src = (uint8_t *)SDL_malloc(row_bytes * (size_t)surf->h);
+      if (!tight_src) {
+        release_atlas_frames(s->renderer, at);
+        at->broken = true;
+        SDL_strlcpy(at->error, "Out of memory during atlas upload",
+                    sizeof(at->error));
+        SDL_DestroySurface(surf);
+        SDL_free(parsed);
+        return;
+      }
+      for (int y = 0; y < surf->h; ++y)
+        SDL_memcpy(tight_src + (size_t)y * row_bytes,
+                   (const uint8_t *)surf->pixels +
+                       (size_t)y * (size_t)surf->pitch,
+                   row_bytes);
+      src_rgba = tight_src;
+    }
+
+    /* Smooth 2D or mipped atlases extrude each frame border and run per-cell
+     * alpha-aware RGB bleeding so minification/trilinear sampling never bleeds
+     * neighbor frame colors or dark halos. */
+    const bool want_pad =
+        at->import_meta.profile == MT_ASSET_PROFILE_SMOOTH_2D ||
+        at->import_meta.mip_mode == MT_ASSET_MIPS_ON;
+    MtAtlasPlacedCell *placed = NULL;
+    MtAtlasPadLayout pad_layout = {0};
+    uint8_t *padded_rgba = NULL;
+    bool used_padding = false;
+    if (want_pad) {
+      MtAtlasCellRect *cells = (MtAtlasCellRect *)SDL_calloc(
+          (size_t)parsed->frame_count, sizeof(*cells));
+      placed = (MtAtlasPlacedCell *)SDL_calloc((size_t)parsed->frame_count,
+                                               sizeof(*placed));
+      if (cells && placed) {
+        for (int i = 0; i < parsed->frame_count; ++i) {
+          cells[i] = (MtAtlasCellRect){
+              .x = (uint32_t)parsed->frames[i].x,
+              .y = (uint32_t)parsed->frames[i].y,
+              .w = (uint32_t)parsed->frames[i].w,
+              .h = (uint32_t)parsed->frames[i].h,
+          };
+        }
+        static const uint32_t kPadTries[3] = {MT_ATLAS_DEFAULT_PAD_PX, 2U, 1U};
+        MtAtlasPadSpec pad_spec = {
+            .pad_px = MT_ATLAS_DEFAULT_PAD_PX,
+            .align_px = 0U,
+            .max_sheet_dim = MT_ATLAS_DEFAULT_MAX_DIM,
+            .color_space = tex_opts.color_space,
+            .alpha_mode = tex_opts.alpha_mode,
+        };
+        bool planned = false;
+        for (size_t t = 0U; t < 3U; ++t) {
+          pad_spec.pad_px = kPadTries[t];
+          if (mt_atlas_pad_plan(
+                  cells, (size_t)parsed->frame_count,
+                  (MtMipExtent){(uint32_t)surf->w, (uint32_t)surf->h}, pad_spec,
+                  placed, &pad_layout)) {
+            planned = true;
+            break;
+          }
+        }
+        if (planned) {
+          padded_rgba = (uint8_t *)SDL_malloc(pad_layout.sheet_bytes);
+          if (padded_rgba &&
+              mt_atlas_pad_build_rgba8(
+                  &(MtAtlasPadBuildSpec){
+                      .src_rgba = src_rgba,
+                      .src_extent = {(uint32_t)surf->w, (uint32_t)surf->h},
+                      .cells = cells,
+                      .placed = placed,
+                      .cell_count = (size_t)parsed->frame_count,
+                      .spec = pad_spec,
+                      .layout = pad_layout,
+                  },
+                  padded_rgba, pad_layout.sheet_bytes)) {
+            used_padding = true;
+          } else {
+            SDL_free(padded_rgba);
+            padded_rgba = NULL;
+          }
         }
       }
+      SDL_free(cells);
     }
+
+    bool upload_ok = true;
+    if (s->renderer) {
+      if (used_padding) {
+        upload_ok =
+            mt_texture_create_ex(
+                s->renderer,
+                (MtImage){pad_layout.sheet_w, pad_layout.sheet_h, padded_rgba},
+                tex_opts, &at->sheet_texture) == MT_SUCCESS;
+      } else {
+        upload_ok =
+            mt_texture_create_ex(
+                s->renderer,
+                (MtImage){(unsigned)surf->w, (unsigned)surf->h, src_rgba},
+                tex_opts, &at->sheet_texture) == MT_SUCCESS;
+      }
+    }
+    SDL_free(padded_rgba);
+    SDL_free(tight_src);
+
     if (!upload_ok) {
+      SDL_free(placed);
       release_atlas_frames(s->renderer, at);
       at->broken = true;
       SDL_strlcpy(at->error, "Failed to upload atlas sheet texture",
                   sizeof(at->error));
     } else {
+      if (used_padding) {
+        at->gpu_sheet_w = (int)pad_layout.sheet_w;
+        at->gpu_sheet_h = (int)pad_layout.sheet_h;
+        at->pad_px = (int)pad_layout.pad_px;
+      }
       const float inv_w = 1.0f / (float)surf->w;
       const float inv_h = 1.0f / (float)surf->h;
       for (int i = 0; i < parsed->frame_count; ++i) {
@@ -873,11 +978,17 @@ static void load_single_atlas(Studio *s, const char *sub_rel) {
         df->pivot_x = pf->pivot_x;
         df->pivot_y = pf->pivot_y;
         df->aspect = (float)pf->w / (float)pf->h;
-        df->uv_min = (MtVec2){(float)pf->x * inv_w, (float)pf->y * inv_h};
-        df->uv_max = (MtVec2){(float)(pf->x + pf->w) * inv_w,
-                              (float)(pf->y + pf->h) * inv_h};
+        if (used_padding) {
+          df->uv_min = (MtVec2){placed[i].u0, placed[i].v0};
+          df->uv_max = (MtVec2){placed[i].u1, placed[i].v1};
+        } else {
+          df->uv_min = (MtVec2){(float)pf->x * inv_w, (float)pf->y * inv_h};
+          df->uv_max = (MtVec2){(float)(pf->x + pf->w) * inv_w,
+                                (float)(pf->y + pf->h) * inv_h};
+        }
         df->texture = at->sheet_texture;
       }
+      SDL_free(placed);
       at->frame_count = parsed->frame_count;
     }
   }
@@ -983,6 +1094,10 @@ void studio_atlases_reload(Studio *s) {
         cur->sheet_texture = pr->sheet_texture;
         cur->sheet_w = pr->sheet_w;
         cur->sheet_h = pr->sheet_h;
+        cur->gpu_sheet_w = pr->gpu_sheet_w;
+        cur->gpu_sheet_h = pr->gpu_sheet_h;
+        cur->pad_px = pr->pad_px;
+        cur->import_meta = pr->import_meta;
         cur->frames = pr->frames;
         cur->frame_count = pr->frame_count;
         cur->cell_w = pr->cell_w;

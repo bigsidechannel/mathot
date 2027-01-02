@@ -363,6 +363,14 @@ typedef struct {
   int sheet_w;
   /** @brief Atlas kaynak PNG yüksekliği (piksel). */
   int sheet_h;
+  /** @brief Kenar genişletmeli GPU atlas genişliği (piksel). */
+  int gpu_sheet_w;
+  /** @brief Kenar genişletmeli GPU atlas yüksekliği (piksel). */
+  int gpu_sheet_h;
+  /** @brief Kare başına uygulanan kenar genişletme (piksel). */
+  int pad_px;
+  /** @brief Çözümlenmiş görsel içe aktarma üstverisi. */
+  MtAssetImportMeta import_meta;
   /** @brief Kare sayısı. */
   int frame_count;
   /** @brief Kare dizisi. */

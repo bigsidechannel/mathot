@@ -1,5 +1,6 @@
-#include "mipmap.h"
+#include "atlas_pad.h"
 #include "check.h"
+#include "mipmap.h"
 #include <string.h>
 
 static void test_level_counts_and_extents(void) {
@@ -407,14 +408,227 @@ static void test_sampler_spec_policy(void) {
         capped.max_lod == (float)(MT_MIP_MAX_LEVELS - 1U));
 }
 
+static void test_atlas_bleed_and_padding_d164(void) {
+  /* 1. Alpha-aware RGB dilation into alpha==0 neighbors (sRGB & Linear),
+   *    preserving alpha==0 and all opaque pixels byte-for-byte. */
+  uint8_t img[4 * 4 * 4];
+  memset(img, 0, sizeof img);
+  /* Center 2x2 is opaque bright yellow (255, 240, 0, 255); border is
+   * transparent black (0, 0, 0, 0). */
+  for (uint32_t y = 1U; y <= 2U; ++y) {
+    for (uint32_t x = 1U; x <= 2U; ++x) {
+      uint8_t *p = img + ((size_t)y * 4U + (size_t)x) * 4U;
+      p[0] = 255U;
+      p[1] = 240U;
+      p[2] = 0U;
+      p[3] = 255U;
+    }
+  }
+  CHECK(mt_atlas_bleed_alpha_rgba8(img, (MtMipExtent){4U, 4U},
+                                   MT_TEX_COLOR_SRGB));
+  for (uint32_t y = 0U; y < 4U; ++y) {
+    for (uint32_t x = 0U; x < 4U; ++x) {
+      const uint8_t *p = img + ((size_t)y * 4U + (size_t)x) * 4U;
+      const bool inside = x >= 1U && x <= 2U && y >= 1U && y <= 2U;
+      CHECK(p[0] == 255U && p[1] == 240U && p[2] == 0U);
+      CHECK(p[3] == (inside ? 255U : 0U));
+    }
+  }
+
+  /* 2. Sub-rect isolation: transparent pixel in cell 0 must NEVER pull RGB
+   *    from adjacent cell 1 (solid blue). */
+  uint8_t pair[4 * 2 * 4];
+  memset(pair, 0, sizeof pair);
+  /* x=0: opaque red, x=1: transparent black (both in cell 0: [0..1]);
+   * x=2..3: opaque blue (cell 1). */
+  for (uint32_t y = 0U; y < 2U; ++y) {
+    uint8_t *p0 = pair + ((size_t)y * 4U + 0U) * 4U;
+    p0[0] = 255U;
+    p0[3] = 255U;
+    for (uint32_t x = 2U; x < 4U; ++x) {
+      uint8_t *pb = pair + ((size_t)y * 4U + (size_t)x) * 4U;
+      pb[2] = 255U;
+      pb[3] = 255U;
+    }
+  }
+  CHECK(mt_atlas_bleed_alpha_subrect_rgba8(pair, (MtMipExtent){4U, 2U},
+                                           (MtAtlasCellRect){0U, 0U, 2U, 2U},
+                                           MT_TEX_COLOR_SRGB));
+  for (uint32_t y = 0U; y < 2U; ++y) {
+    const uint8_t *p1 = pair + ((size_t)y * 4U + 1U) * 4U;
+    CHECK(p1[0] == 255U && p1[1] == 0U && p1[2] == 0U && p1[3] == 0U);
+  }
+
+  /* 3. Tightly packed 2-frame atlas (32x32 red + 32x32 blue, plus odd 17x19
+   *    transparent-bordered yellow cell): pad_px=4 -> align_px=8, mip levels
+   *    down to 12.5% (level 3) must have ZERO neighbor color bleed and ZERO
+   *    dark halo! */
+  const MtMipExtent src_ext = {81U, 32U};
+  uint8_t *src = calloc((size_t)src_ext.width * src_ext.height * 4U, 1U);
+  CHECK(src != nullptr);
+  /* Cell 0 [0,0,32,32]: solid Red (255,0,0,255). */
+  for (uint32_t y = 0U; y < 32U; ++y) {
+    for (uint32_t x = 0U; x < 32U; ++x) {
+      uint8_t *p = src + ((size_t)y * src_ext.width + x) * 4U;
+      p[0] = 255U;
+      p[3] = 255U;
+    }
+  }
+  /* Cell 1 [32,0,32,32]: solid Blue (0,0,255,255). */
+  for (uint32_t y = 0U; y < 32U; ++y) {
+    for (uint32_t x = 32U; x < 64U; ++x) {
+      uint8_t *p = src + ((size_t)y * src_ext.width + x) * 4U;
+      p[2] = 255U;
+      p[3] = 255U;
+    }
+  }
+  /* Cell 2 [64,0,17,19]: centered yellow (255,255,0,255) with 2px transparent
+   * black border inside cell. */
+  for (uint32_t y = 2U; y < 17U; ++y) {
+    for (uint32_t x = 66U; x < 79U; ++x) {
+      uint8_t *p = src + ((size_t)y * src_ext.width + x) * 4U;
+      p[0] = 255U;
+      p[1] = 255U;
+      p[3] = 255U;
+    }
+  }
+
+  const MtAtlasCellRect cells[3] = {
+      {0U, 0U, 32U, 32U},
+      {32U, 0U, 32U, 32U},
+      {64U, 0U, 17U, 19U},
+  };
+  const MtAtlasPadSpec spec = {
+      .pad_px = MT_ATLAS_DEFAULT_PAD_PX,
+      .align_px = 0U,
+      .max_sheet_dim = MT_ATLAS_DEFAULT_MAX_DIM,
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+  };
+  MtAtlasPlacedCell placed[3] = {0};
+  MtAtlasPadLayout layout = {0};
+  CHECK(mt_atlas_pad_plan(cells, 3U, src_ext, spec, placed, &layout));
+  CHECK(layout.pad_px == 4U && layout.align_px == 8U);
+  CHECK((layout.sheet_w % 8U) == 0U && (layout.sheet_h % 8U) == 0U);
+  for (size_t i = 0U; i < 3U; ++i) {
+    CHECK((placed[i].slot_x % 8U) == 0U && (placed[i].slot_y % 8U) == 0U);
+    CHECK((placed[i].slot_w % 8U) == 0U && (placed[i].slot_h % 8U) == 0U);
+    CHECK(placed[i].inner_x == placed[i].slot_x + 4U);
+    CHECK(placed[i].inner_y == placed[i].slot_y + 4U);
+  }
+
+  uint8_t *padded = calloc(layout.sheet_bytes, 1U);
+  CHECK(padded != nullptr);
+  CHECK(mt_atlas_pad_build_rgba8(
+      &(MtAtlasPadBuildSpec){
+          .src_rgba = src,
+          .src_extent = src_ext,
+          .cells = cells,
+          .placed = placed,
+          .cell_count = 3U,
+          .spec = spec,
+          .layout = layout,
+      },
+      padded, layout.sheet_bytes));
+
+  /* Verify full mip chain on padded atlas: cell 0 mip 1/2/3 texels inside its
+   * slot have ZERO blue bleed, and cell 2 transparent-edge mip texels keep
+   * bright yellow RGB with zero dark halo. */
+  const MtMipExtent pad_ext = {layout.sheet_w, layout.sheet_h};
+  const uint32_t levels = mt_mipmap_calc_levels(pad_ext, MT_TEX_MIPS_ON);
+  CHECK(levels >= 4U);
+  size_t chain_bytes = 0U;
+  CHECK(mt_mipmap_chain_bytes(pad_ext, levels, &chain_bytes));
+  uint8_t *chain = calloc(chain_bytes, 1U);
+  CHECK(chain != nullptr);
+  CHECK(mt_mipmap_build_chain_rgba8(
+      &(MtMipChainSpec){
+          .base_rgba = padded,
+          .base_extent = pad_ext,
+          .mip_levels = levels,
+          .options =
+              {
+                  .color_space = MT_TEX_COLOR_SRGB,
+                  .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+                  .mip_mode = MT_TEX_MIPS_ON,
+              },
+      },
+      chain, chain_bytes));
+
+  size_t lv_off = 0U;
+  for (uint32_t lv = 0U; lv <= 3U; ++lv) {
+    const MtMipExtent le = mt_mipmap_level_extent(pad_ext, lv);
+    if (lv >= 1U) {
+      const uint32_t sx0 = placed[0].slot_x >> lv;
+      const uint32_t sy0 = placed[0].slot_y >> lv;
+      const uint32_t sw = placed[0].slot_w >> lv;
+      const uint32_t sh = placed[0].slot_h >> lv;
+      for (uint32_t y = sy0; y < sy0 + sh; ++y) {
+        for (uint32_t x = sx0; x < sx0 + sw; ++x) {
+          const uint8_t *p = chain + lv_off + ((size_t)y * le.width + x) * 4U;
+          CHECK(p[0] == 255U && p[1] == 0U && p[2] == 0U && p[3] == 255U);
+        }
+      }
+      const uint32_t cx0 = placed[2].slot_x >> lv;
+      const uint32_t cy0 = placed[2].slot_y >> lv;
+      const uint32_t cw = placed[2].slot_w >> lv;
+      const uint32_t ch = placed[2].slot_h >> lv;
+      for (uint32_t y = cy0; y < cy0 + ch; ++y) {
+        for (uint32_t x = cx0; x < cx0 + cw; ++x) {
+          const uint8_t *p = chain + lv_off + ((size_t)y * le.width + x) * 4U;
+          if (p[3] > 0U)
+            CHECK(p[0] >= 250U && p[1] >= 250U && p[2] <= 2U);
+        }
+      }
+    }
+    lv_off += (size_t)le.width * (size_t)le.height * 4U;
+  }
+
+  /* 4. Negative guards preserve output sentinels untouched. */
+  MtAtlasPlacedCell sentinel_placed = {.inner_x = 777U};
+  MtAtlasPadLayout sentinel_layout = {.sheet_w = 888U};
+  const MtAtlasCellRect bad_cell = {70U, 0U, 20U, 10U};
+  CHECK(!mt_atlas_pad_plan(&bad_cell, 1U, src_ext, spec, &sentinel_placed,
+                           &sentinel_layout));
+  CHECK(sentinel_placed.inner_x == 777U && sentinel_layout.sheet_w == 888U);
+  CHECK(!mt_atlas_pad_plan(cells, 0U, src_ext, spec, &sentinel_placed,
+                           &sentinel_layout));
+  MtAtlasPadSpec bad_spec = spec;
+  bad_spec.pad_px = MT_ATLAS_MAX_PAD_PX + 1U;
+  CHECK(!mt_atlas_pad_plan(cells, 1U, src_ext, bad_spec, &sentinel_placed,
+                           &sentinel_layout));
+  CHECK(sentinel_placed.inner_x == 777U && sentinel_layout.sheet_w == 888U);
+
+  uint8_t tiny[16];
+  memset(tiny, 0xA5, sizeof tiny);
+  CHECK(!mt_atlas_pad_build_rgba8(
+      &(MtAtlasPadBuildSpec){
+          .src_rgba = src,
+          .src_extent = src_ext,
+          .cells = cells,
+          .placed = placed,
+          .cell_count = 3U,
+          .spec = spec,
+          .layout = layout,
+      },
+      tiny, sizeof tiny));
+  for (size_t i = 0U; i < sizeof tiny; ++i)
+    CHECK(tiny[i] == 0xA5U);
+
+  free(chain);
+  free(padded);
+  free(src);
+}
+
 int main(void) {
   test_level_counts_and_extents();
   test_chain_bytes_and_policy();
   test_sampler_spec_policy();
   test_color_space_and_alpha_awareness();
   test_odd_npot_and_1d_chains();
+  test_atlas_bleed_and_padding_d164();
   test_negative_guards();
   puts("RENDERER_MIPMAP_CPU_OK shapes=1D+NPOT color=sRGB+Linear "
-       "alpha=Straight+Premul sampler_lod=1 negative=1");
+       "alpha=Straight+Premul sampler_lod=1 atlas_pad=1 negative=1");
   return 0;
 }

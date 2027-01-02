@@ -1,3 +1,4 @@
+#include "atlas_pad.h"
 #include "mipmap.h"
 #include <math.h>
 
@@ -293,6 +294,10 @@ bool mt_mipmap_build_chain_rgba8(const MtMipChainSpec *spec, uint8_t *dst_chain,
       (size_t)spec->base_extent.width * (size_t)spec->base_extent.height * 4U;
   for (size_t i = 0U; i < base_bytes; ++i)
     dst_chain[i] = spec->base_rgba[i];
+  if (spec->options.alpha_mode == MT_TEX_ALPHA_STRAIGHT &&
+      !mt_atlas_bleed_alpha_rgba8(dst_chain, spec->base_extent,
+                                  spec->options.color_space))
+    return false;
 
   size_t prev_offset = 0U;
   MtMipExtent prev_ext = spec->base_extent;
@@ -308,6 +313,10 @@ bool mt_mipmap_build_chain_rgba8(const MtMipChainSpec *spec, uint8_t *dst_chain,
         .alpha_mode = spec->options.alpha_mode,
     };
     if (!mt_mipmap_downsample_rgba8(&step, dst_chain + cur_offset))
+      return false;
+    if (spec->options.alpha_mode == MT_TEX_ALPHA_STRAIGHT &&
+        !mt_atlas_bleed_alpha_rgba8(dst_chain + cur_offset, cur_ext,
+                                    spec->options.color_space))
       return false;
     prev_offset = cur_offset;
     prev_ext = cur_ext;

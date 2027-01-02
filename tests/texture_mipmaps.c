@@ -3,6 +3,7 @@
  *        levelCount, 1D/NPOT, color-space/alpha awareness, unsupported format,
  *        trilinear sampling, and real maxLod binding tests.
  */
+#include "../src/renderer/atlas_pad.h"
 #include "../src/renderer/vulkan/internal.h"
 #include "check.h"
 #include <string.h>
@@ -672,6 +673,228 @@ static void check_real_checkerboard_minification(MtRenderer *r) {
   free(checker);
 }
 
+static void capture_region_image(MtRenderer *r, MtSpriteRegion reg,
+                                 MtColor clear, MtImage *out) {
+  CHECK(mt_renderer_sprite_regions(r, (MtCamera2){.zoom = 1.0f}, &reg, 1U) ==
+        MT_SUCCESS);
+  CHECK(mt_renderer_capture(r, clear, out) == MT_SUCCESS);
+  CHECK(out->rgba && out->width >= 320U && out->height >= 200U);
+}
+
+static void check_atlas_pad_and_no_dark_halo_gpu(MtRenderer *r) {
+  /* 1. Neighbor-bleed test on tightly packed 64x32 atlas (left 32x32 Red,
+   *    right 32x32 Blue, 0 spacing): padded/extruded atlas must show ZERO blue
+   *    bleed on the Red frame's right edge at 100%, 58%, 50%, and 25% scale. */
+  uint8_t *raw_atlas = calloc(64U * 32U * 4U, 1U);
+  CHECK(raw_atlas != nullptr);
+  for (uint32_t y = 0U; y < 32U; ++y) {
+    for (uint32_t x = 0U; x < 64U; ++x) {
+      uint8_t *p = raw_atlas + ((size_t)y * 64U + x) * 4U;
+      p[0] = x < 32U ? 255U : 0U;
+      p[2] = x >= 32U ? 255U : 0U;
+      p[3] = 255U;
+    }
+  }
+  const MtAtlasCellRect cells[2] = {{0U, 0U, 32U, 32U}, {32U, 0U, 32U, 32U}};
+  const MtAtlasPadSpec pad_spec = {
+      .pad_px = MT_ATLAS_DEFAULT_PAD_PX,
+      .align_px = 0U,
+      .max_sheet_dim = MT_ATLAS_DEFAULT_MAX_DIM,
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+  };
+  MtAtlasPlacedCell placed[2] = {0};
+  MtAtlasPadLayout pad_layout = {0};
+  CHECK(mt_atlas_pad_plan(cells, 2U, (MtMipExtent){64U, 32U}, pad_spec, placed,
+                          &pad_layout));
+  uint8_t *pad_atlas = calloc(pad_layout.sheet_bytes, 1U);
+  CHECK(pad_atlas != nullptr);
+  CHECK(mt_atlas_pad_build_rgba8(
+      &(MtAtlasPadBuildSpec){
+          .src_rgba = raw_atlas,
+          .src_extent = {64U, 32U},
+          .cells = cells,
+          .placed = placed,
+          .cell_count = 2U,
+          .spec = pad_spec,
+          .layout = pad_layout,
+      },
+      pad_atlas, pad_layout.sheet_bytes));
+
+  const MtTextureCreateOptions smooth_opts = {
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+      .mip_mode = MT_TEX_MIPS_ON,
+  };
+  MtTexture raw_tex = {0}, pad_tex = {0};
+  CHECK(mt_texture_create_ex(r, (MtImage){64U, 32U, raw_atlas}, smooth_opts,
+                             &raw_tex) == MT_SUCCESS);
+  CHECK(mt_texture_create_ex(
+            r, (MtImage){pad_layout.sheet_w, pad_layout.sheet_h, pad_atlas},
+            smooth_opts, &pad_tex) == MT_SUCCESS);
+
+  /* Render Red frame at 58% (18.56px), 50% (16px), and 25% (8px) with a small
+   * subpixel shift that pulls UV close to the right boundary. */
+  static const float kScales[3] = {18.56f, 16.0f, 8.0f};
+  for (size_t si = 0U; si < 3U; ++si) {
+    const float sz = kScales[si];
+    MtImage cap_pad = {0};
+    capture_region_image(r,
+                         (MtSpriteRegion){
+                             .texture = pad_tex,
+                             .center = {160.25f, 100.0f},
+                             .size = {sz, sz},
+                             .uv_min = {placed[0].u0, placed[0].v0},
+                             .uv_max = {placed[0].u1, placed[0].v1},
+                             .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+                             .screen_space = true,
+                             .filter = MT_FILTER_LINEAR,
+                             .blend = MT_BLEND_ALPHA,
+                         },
+                         (MtColor){0.0f, 0.0f, 0.0f, 1.0f}, &cap_pad);
+    uint8_t max_blue = 0U;
+    uint32_t red_hits = 0U;
+    for (uint32_t y = 85U; y <= 115U; ++y) {
+      for (uint32_t x = 145U; x <= 175U; ++x) {
+        const uint8_t *p = cap_pad.rgba + ((size_t)y * cap_pad.width + x) * 4U;
+        if (p[0] > 120U) {
+          ++red_hits;
+          if (p[2] > max_blue)
+            max_blue = p[2];
+        }
+      }
+    }
+    CHECK(red_hits >= 36U && max_blue <= 2U);
+    mt_image_free(&cap_pad);
+  }
+
+  /* Negative control: unpadded atlas at 25% (8x8) with slight subpixel shift
+   * bleeds Blue (>25) into the rightmost edge of the Red frame. */
+  MtImage cap_raw = {0};
+  capture_region_image(r,
+                       (MtSpriteRegion){
+                           .texture = raw_tex,
+                           .center = {160.25f, 100.0f},
+                           .size = {8.0f, 8.0f},
+                           .uv_min = {0.0f, 0.0f},
+                           .uv_max = {0.5f, 1.0f},
+                           .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+                           .screen_space = true,
+                           .filter = MT_FILTER_LINEAR,
+                           .blend = MT_BLEND_ALPHA,
+                       },
+                       (MtColor){0.0f, 0.0f, 0.0f, 1.0f}, &cap_raw);
+  uint8_t raw_max_blue = 0U;
+  for (uint32_t y = 92U; y <= 108U; ++y) {
+    for (uint32_t x = 152U; x <= 168U; ++x) {
+      const uint8_t *p = cap_raw.rgba + ((size_t)y * cap_raw.width + x) * 4U;
+      if (p[0] > 80U && p[2] > raw_max_blue)
+        raw_max_blue = p[2];
+    }
+  }
+  CHECK(raw_max_blue >= 25U);
+  mt_image_free(&cap_raw);
+
+  /* 2. Dark-halo GPU test: 32x32 straight-alpha yellow square (16x16) on
+   *    transparent black (0,0,0,0) border rendered over pure white (1,1,1,1).
+   *    Alpha-aware mips + level-0 RGB bleed keep R & G >= 242 across EVERY
+   *    edge pixel at 100% (subpixel-shifted), 58%, and 50% scales, while an
+   *    unbled single-level texture dips into a dark gray halo (R/G < 220). */
+  uint8_t *yellow_sprite = calloc(32U * 32U * 4U, 1U);
+  CHECK(yellow_sprite != nullptr);
+  for (uint32_t y = 8U; y < 24U; ++y) {
+    for (uint32_t x = 8U; x < 24U; ++x) {
+      uint8_t *p = yellow_sprite + ((size_t)y * 32U + x) * 4U;
+      p[0] = 255U;
+      p[1] = 255U;
+      p[2] = 0U;
+      p[3] = 255U;
+    }
+  }
+  MtTexture clean_tex = {0}, unbled_tex = {0};
+  CHECK(mt_texture_create_ex(r, (MtImage){32U, 32U, yellow_sprite}, smooth_opts,
+                             &clean_tex) == MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){32U, 32U, yellow_sprite},
+                             (MtTextureCreateOptions){
+                                 .color_space = MT_TEX_COLOR_SRGB,
+                                 .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+                                 .mip_mode = MT_TEX_MIPS_OFF,
+                             },
+                             &unbled_tex) == MT_SUCCESS);
+
+  static const float kHaloScales[3] = {32.0f, 18.56f, 16.0f};
+  for (size_t si = 0U; si < 3U; ++si) {
+    MtImage cap_clean = {0};
+    capture_region_image(r,
+                         (MtSpriteRegion){
+                             .texture = clean_tex,
+                             .center = {160.5f, 100.5f},
+                             .size = {kHaloScales[si], kHaloScales[si]},
+                             .uv_min = {0.0f, 0.0f},
+                             .uv_max = {1.0f, 1.0f},
+                             .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+                             .screen_space = true,
+                             .filter = MT_FILTER_LINEAR,
+                             .blend = MT_BLEND_ALPHA,
+                         },
+                         (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, &cap_clean);
+    uint8_t min_rg = 255U;
+    uint32_t yellow_hits = 0U;
+    for (uint32_t y = 80U; y <= 120U; ++y) {
+      for (uint32_t x = 140U; x <= 180U; ++x) {
+        const uint8_t *p =
+            cap_clean.rgba + ((size_t)y * cap_clean.width + x) * 4U;
+        if (p[2] < 240U)
+          ++yellow_hits;
+        if (p[0] < min_rg)
+          min_rg = p[0];
+        if (p[1] < min_rg)
+          min_rg = p[1];
+      }
+    }
+    CHECK(yellow_hits >= 48U && min_rg >= 242U);
+    mt_image_free(&cap_clean);
+  }
+
+  /* Negative control: unbled straight-alpha L0 texture at 100% subpixel shift
+   * dips significantly below 220 due to interpolating with (0,0,0,0). */
+  MtImage cap_unbled = {0};
+  capture_region_image(r,
+                       (MtSpriteRegion){
+                           .texture = unbled_tex,
+                           .center = {160.5f, 100.5f},
+                           .size = {32.0f, 32.0f},
+                           .uv_min = {0.0f, 0.0f},
+                           .uv_max = {1.0f, 1.0f},
+                           .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+                           .screen_space = true,
+                           .filter = MT_FILTER_LINEAR,
+                           .blend = MT_BLEND_ALPHA,
+                       },
+                       (MtColor){1.0f, 1.0f, 1.0f, 1.0f}, &cap_unbled);
+  uint8_t unbled_min_rg = 255U;
+  for (uint32_t y = 80U; y <= 120U; ++y) {
+    for (uint32_t x = 140U; x <= 180U; ++x) {
+      const uint8_t *p =
+          cap_unbled.rgba + ((size_t)y * cap_unbled.width + x) * 4U;
+      if (p[0] < unbled_min_rg)
+        unbled_min_rg = p[0];
+      if (p[1] < unbled_min_rg)
+        unbled_min_rg = p[1];
+    }
+  }
+  CHECK(unbled_min_rg <= 220U);
+  mt_image_free(&cap_unbled);
+
+  CHECK(mt_texture_release(r, raw_tex) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, pad_tex) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, clean_tex) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, unbled_tex) == MT_SUCCESS);
+  free(yellow_sprite);
+  free(pad_atlas);
+  free(raw_atlas);
+}
+
 void test_texture_mipmaps(MtRenderer *r) {
   const uint64_t destroyed_before = mt_renderer_stats(r).textures_destroyed;
   const uint32_t live_before = r->tex_live;
@@ -681,11 +904,14 @@ void test_texture_mipmaps(MtRenderer *r) {
   check_sampler_lod_binding(r);
   check_color_coded_trilinear_and_lod(r);
   check_real_checkerboard_minification(r);
+  check_atlas_pad_and_no_dark_halo_gpu(r);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(r->tex_live == live_before);
-  CHECK(mt_renderer_stats(r).textures_destroyed == destroyed_before + 25U);
+  CHECK(mt_renderer_stats(r).textures_destroyed == destroyed_before + 29U);
   puts("VULKAN_MIPMAP_D162_OK off=1 shapes_1d_npot=6 srgb_linear=1 "
        "straight_premul=1 cpu_fallback=1 unsupported_rejected=1 reupload=1");
   puts("VULKAN_TRILINEAR_D163_OK sampler_cache=1 lod_levels=7 trilinear=2 "
        "nearest_l0=1 single_l0=1 checker_shimmer_fix=1");
+  puts("VULKAN_ATLAS_PAD_D164_OK extrude_no_bleed=1 raw_bleed_control=1 "
+       "no_dark_halo=3 unbled_halo_control=1");
 }
