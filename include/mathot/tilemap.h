@@ -12,112 +12,119 @@
 #endif
 
 /** @file tilemap.h
- * @brief Dünya koordinatlı 2D karo haritası dönüşümleri ve görünürlük seçimi.
+ * @brief World-coordinate 2D tilemap transforms and visibility selection.
  */
 
-/** @brief Satır-öncelikli 2D karo haritası. Sıfır kimlikli karo boştur. */
+/** @brief Row-major 2D tilemap. A tile with ID zero is empty. */
 typedef struct {
-  const uint32_t *tiles; /**< columns * rows uzunluğunda karo dizisi. */
-  uint32_t columns;      /**< Pozitif sütun sayısı. */
-  uint32_t rows;         /**< Pozitif satır sayısı. */
-  MtVec2 origin;         /**< (0, 0) hücresinin alt-sol dünya konumu. */
-  MtVec2 tile_size;      /**< Pozitif karo genişlik ve yüksekliği. */
+  const uint32_t *tiles; /**< Tile array of length columns * rows. */
+  uint32_t columns;      /**< Positive column count. */
+  uint32_t rows;         /**< Positive row count. */
+  MtVec2 origin;         /**< Bottom-left world position of cell (0, 0). */
+  MtVec2 tile_size;      /**< Positive tile width and height. */
 } MtTilemap2;
 
-/** @brief İşaretli karo hücre koordinatı (sütun sağa, satır yukarı artar). */
+/** @brief Signed tile cell coordinate (column increases right, row up). */
 typedef struct {
-  int32_t column; /**< Yatay hücre dizini. */
-  int32_t row;    /**< Dikey hücre dizini. */
+  int32_t column; /**< Horizontal cell index. */
+  int32_t row;    /**< Vertical cell index. */
 } MtTileCoord;
 
-/** @brief Harita sınırlarına kırpılmış [min, max) görünür hücre aralığı. */
+/** @brief Visible cell range [min, max) clamped to map bounds. */
 typedef struct {
-  uint32_t min_column; /**< Kapsayıcı en küçük sütun. */
-  uint32_t min_row;    /**< Kapsayıcı en küçük satır. */
-  uint32_t max_column; /**< Hariç en büyük sütun. */
-  uint32_t max_row;    /**< Hariç en büyük satır. */
+  uint32_t min_column; /**< Inclusive smallest column. */
+  uint32_t min_row;    /**< Inclusive smallest row. */
+  uint32_t max_column; /**< Exclusive largest column. */
+  uint32_t max_row;    /**< Exclusive largest row. */
 } MtTileBounds;
 
 /**
- * @brief Harita boyutlarının, başlangıcının ve karo ölçüsünün geçerliliğini
- * denetler.
- * @param map Doğrulanacak karo haritası.
- * @return MT_SUCCESS veya geçersiz girdi ya da boyut taşmasında
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Validates the map dimensions, origin, and tile size.
+ * @param map Tilemap to validate.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or
+ * dimension overflow.
  */
 MtResult mt_tilemap_validate(MtTilemap2 map);
 
 /**
- * @brief Dünya koordinatını kapsayan işaretli hücre dizinine çevirir.
- * Alt ve sol sınırlar hücreye dahildir (floor tabanlı).
- * @param map Geçerli karo haritası.
- * @param world Sonlu dünya koordinatı.
- * @param out Başarıda hücre koordinatını alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da int32 taşmasında
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Converts a world coordinate to the signed cell index containing it.
+ * Bottom and left boundaries are included in the cell (floor-based).
+ * @param map Valid tilemap.
+ * @param world Finite world coordinate.
+ * @param out Memory receiving the cell coordinate on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or int32
+ * overflow.
  */
 MtResult mt_tilemap_world_to_cell(MtTilemap2 map, MtVec2 world,
                                   MtTileCoord *out);
 
 /**
- * @brief Hücre koordinatının dünya merkez noktasını hesaplar.
- * @param map Geçerli karo haritası.
- * @param cell İşaretli hücre koordinatı.
- * @param out_center Başarıda merkez noktasını alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da float taşmasında
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes the world center point of a cell coordinate.
+ * @param map Valid tilemap.
+ * @param cell Signed cell coordinate.
+ * @param out_center Memory receiving the center point on success. Unchanged
+ * on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or float
+ * overflow.
  */
 MtResult mt_tilemap_cell_to_world(MtTilemap2 map, MtTileCoord cell,
                                   MtVec2 *out_center);
 
 /**
- * @brief Hücrenin dünya koordinatlarındaki eksen hizalı sınır kutusunu verir.
- * @param map Geçerli karo haritası.
- * @param cell İşaretli hücre koordinatı.
- * @param out_bounds Başarıda sınır kutusunu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da float taşmasında
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Returns the axis-aligned bounding box of the cell in world
+ * coordinates.
+ * @param map Valid tilemap.
+ * @param cell Signed cell coordinate.
+ * @param out_bounds Memory receiving the bounding box on success. Unchanged
+ * on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or float
+ * overflow.
  */
 MtResult mt_tilemap_cell_bounds(MtTilemap2 map, MtTileCoord cell,
                                 MtAabb2 *out_bounds);
 
 /**
- * @brief Belirtilen hücredeki karo kimliğini okur. Harita dışı hücreler 0
- * (boş) döndürür.
- * @param map Geçerli karo haritası.
- * @param cell Okunacak hücre koordinatı.
- * @param out_tile Başarıda karo kimliğini alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz harita ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Reads the tile ID in the specified cell. Cells outside the map return
+ * 0 (empty).
+ * @param map Valid tilemap.
+ * @param cell Cell coordinate to read.
+ * @param out_tile Memory receiving the tile ID on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid map or NULL
+ * output.
  */
 MtResult mt_tilemap_get(MtTilemap2 map, MtTileCoord cell, uint32_t *out_tile);
 
 /**
- * @brief Verilen kamera ve yüzey boyutunda görünen harita hücre aralığını
- * hesaplar. Kamera tamamen harita dışındaysa boş aralık (min == max) döner.
- * @param map Geçerli karo haritası.
- * @param camera Sonlu kamera ve pozitif yakınlık.
- * @param width Pozitif yüzey genişliği (piksel).
- * @param height Pozitif yüzey yüksekliği (piksel).
- * @param out Başarıda görünür hücre aralığını alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da dönüşüm hatasında
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes the visible map cell range for the given camera and surface
+ * size. If the camera is completely outside the map, returns an empty range
+ * (min == max).
+ * @param map Valid tilemap.
+ * @param camera Finite camera and positive zoom.
+ * @param width Positive surface width (pixels).
+ * @param height Positive surface height (pixels).
+ * @param out Memory receiving the visible cell range on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or
+ * transform error.
  */
 MtResult mt_tilemap_visible_bounds(MtTilemap2 map, MtCamera2 camera,
                                    uint32_t width, uint32_t height,
                                    MtTileBounds *out);
 
 /**
- * @brief Kamerayı verilen yüzey boyutunda harita dünya sınırları içinde
- * tutacak şekilde kırpar. Görünüm haritadan büyükse ilgili eksende harita
- * merkezine sabitler.
- * @param map Geçerli karo haritası.
- * @param camera Sonlu kamera ve pozitif yakınlık.
- * @param width Pozitif yüzey genişliği (piksel).
- * @param height Pozitif yüzey yüksekliği (piksel).
- * @param out Başarıda kırpılmış kamerayı alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da dönüşüm hatasında
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Clamps the camera within the map world bounds for the given surface
+ * size. If the view is larger than the map, it is fixed to the map center on
+ * that axis.
+ * @param map Valid tilemap.
+ * @param camera Finite camera and positive zoom.
+ * @param width Positive surface width (pixels).
+ * @param height Positive surface height (pixels).
+ * @param out Memory receiving the clamped camera on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or
+ * transform error.
  */
 MtResult mt_tilemap_clamp_camera(MtTilemap2 map, MtCamera2 camera,
                                  uint32_t width, uint32_t height,
@@ -344,19 +351,20 @@ MtResult mt_tilemap_merge_colliders(MtTilemap2 map, MtTileMergeOptions options,
 
 #ifdef MATHOT_HAS_GRAPHICS
 /**
- * @brief Görünen boş olmayan karoları verilen paletle çizim kuyruğuna ekler.
- * Karo kimliği k >= 1 için palette[k - 1] dokusu kullanılır.
- * @param renderer Açık çizici.
- * @param camera Sonlu kamera ve pozitif yakınlık.
- * @param width Pozitif yüzey genişliği (piksel).
- * @param height Pozitif yüzey yüksekliği (piksel).
- * @param map Geçerli karo haritası.
- * @param palette Doku paleti. Görünür boş olmayan karo varsa yeterli boyutta
- * olmalı.
- * @param palette_count Paletteki doku sayısı.
- * @param tint Doğrusal RGBA çarpanı.
- * @return MT_SUCCESS veya geçersiz girdi, taşan karo kimliği ya da çizici
- * hatasında ilgili hata kodu.
+ * @brief Adds visible non-empty tiles to the draw queue using the given
+ * palette.
+ * For tile ID k >= 1, the palette[k - 1] texture is used.
+ * @param renderer Open renderer.
+ * @param camera Finite camera and positive zoom.
+ * @param width Positive surface width (pixels).
+ * @param height Positive surface height (pixels).
+ * @param map Valid tilemap.
+ * @param palette Texture palette. Must be large enough if there are visible
+ * non-empty tiles.
+ * @param palette_count Number of textures in the palette.
+ * @param tint Linear RGBA multiplier.
+ * @return MT_SUCCESS or the relevant error code on invalid input, overflowing
+ * tile ID, or renderer error.
  */
 MtResult mt_renderer_tilemap(MtRenderer *renderer, MtCamera2 camera,
                              uint32_t width, uint32_t height, MtTilemap2 map,

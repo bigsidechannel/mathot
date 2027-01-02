@@ -7,118 +7,120 @@
 #include <stdint.h>
 
 /** @file tween.h
- * @brief 12 standart yumuşatma (easing) eğrisi, deterministik tween motoru
- * ve yumuşak takipli / sarsıntılı 2D kamera kontrolörü (MtCameraRig2).
+ * @brief 12 standard easing curves, deterministic tween engine, and smooth
+ * follow / shake 2D camera controller (MtCameraRig2).
  */
 
-/** @brief Standart yumuşatma (easing) eğri türleri. */
+/** @brief Standard easing curve types. */
 typedef enum {
-  MT_EASE_LINEAR = 0,       /**< Doğrusal geçiş. */
-  MT_EASE_IN_QUAD = 1,      /**< İkinci derece hızlanma. */
-  MT_EASE_OUT_QUAD = 2,     /**< İkinci derece yavaşlama. */
-  MT_EASE_IN_OUT_QUAD = 3,  /**< İkinci derece yumuşak S eğrisi. */
-  MT_EASE_IN_CUBIC = 4,     /**< Üçüncü derece hızlanma. */
-  MT_EASE_OUT_CUBIC = 5,    /**< Üçüncü derece yavaşlama. */
-  MT_EASE_IN_OUT_CUBIC = 6, /**< Üçüncü derece yumuşak S eğrisi. */
-  MT_EASE_IN_SINE = 7,      /**< Sinüs hızlanma. */
-  MT_EASE_OUT_SINE = 8,     /**< Sinüs yavaşlama. */
-  MT_EASE_IN_OUT_SINE = 9,  /**< Sinüs S eğrisi. */
-  MT_EASE_OUT_BACK = 10,    /**< Hedefi hafifçe aşıp oturan eğri. */
-  MT_EASE_OUT_BOUNCE = 11   /**< Sekerek duran eğri. */
+  MT_EASE_LINEAR = 0,       /**< Linear transition. */
+  MT_EASE_IN_QUAD = 1,      /**< Quadratic acceleration. */
+  MT_EASE_OUT_QUAD = 2,     /**< Quadratic deceleration. */
+  MT_EASE_IN_OUT_QUAD = 3,  /**< Quadratic smooth S curve. */
+  MT_EASE_IN_CUBIC = 4,     /**< Cubic acceleration. */
+  MT_EASE_OUT_CUBIC = 5,    /**< Cubic deceleration. */
+  MT_EASE_IN_OUT_CUBIC = 6, /**< Cubic smooth S curve. */
+  MT_EASE_IN_SINE = 7,      /**< Sine acceleration. */
+  MT_EASE_OUT_SINE = 8,     /**< Sine deceleration. */
+  MT_EASE_IN_OUT_SINE = 9,  /**< Sine S curve. */
+  MT_EASE_OUT_BACK = 10,    /**< Slightly overshoots the target and settles. */
+  MT_EASE_OUT_BOUNCE = 11   /**< Bounces to a stop. */
 } MtEaseKind;
 
-/** @brief Yeni tween başlatma parametreleri. */
+/** @brief Parameters for starting a new tween. */
 typedef struct {
-  float from;      /**< Başlangıç değeri. */
-  float to;        /**< Bitiş değeri. */
-  float duration;  /**< Pozitif süre (saniye). */
-  MtEaseKind ease; /**< Yumuşatma eğrisi. */
-  bool loop;       /**< Süre bitince başa sar. */
-  bool ping_pong;  /**< Döngüde ileri-geri salın. */
+  float from;      /**< Start value. */
+  float to;        /**< End value. */
+  float duration;  /**< Positive duration (seconds). */
+  MtEaseKind ease; /**< Easing curve. */
+  bool loop;       /**< Wrap to the start when the duration ends. */
+  bool ping_pong;  /**< Oscillate back and forth in the loop. */
 } MtTweenSpec;
 
-/** @brief Çalışan deterministik değer animasyonu (tween). */
+/** @brief Running deterministic value animation (tween). */
 typedef struct {
-  float from;      /**< Başlangıç değeri. */
-  float to;        /**< Bitiş değeri. */
-  float duration;  /**< Pozitif süre (saniye). */
-  float elapsed;   /**< Geçen süre (saniye). */
-  MtEaseKind ease; /**< Yumuşatma eğrisi. */
-  bool loop;       /**< Döngü etkin mi? */
-  bool ping_pong;  /**< İleri-geri salınım etkin mi? */
-  bool reverse;    /**< Şu an geri yönde mi? */
-  bool finished;   /**< Tek seferlik animasyon bitti mi? */
+  float from;      /**< Start value. */
+  float to;        /**< End value. */
+  float duration;  /**< Positive duration (seconds). */
+  float elapsed;   /**< Elapsed time (seconds). */
+  MtEaseKind ease; /**< Easing curve. */
+  bool loop;       /**< Whether looping is enabled. */
+  bool ping_pong;  /**< Whether ping-pong oscillation is enabled. */
+  bool reverse;    /**< Whether currently moving in reverse. */
+  bool finished;   /**< Whether a one-shot animation has finished. */
 } MtTween;
 
-/** @brief 2D kamera yumuşak takip ve sarsıntı kontrolörü. */
+/** @brief 2D camera smooth follow and shake controller. */
 typedef struct {
-  MtCamera2 base;     /**< Sarsıntısız temel kamera. */
-  float trauma;       /**< Sarsıntı enerjisi [0..1]. */
-  float decay_rate;   /**< Travma sönüm hızı (1/s). */
-  float max_offset;   /**< En fazla sarsıntı sapması (dünya). */
-  float max_angle;    /**< En fazla sarsıntı açısı (radyan). */
-  uint64_t rng_state; /**< Deterministik sarsıntı üreteci. */
+  MtCamera2 base;     /**< Base camera without shake. */
+  float trauma;       /**< Shake energy [0..1]. */
+  float decay_rate;   /**< Trauma decay rate (1/s). */
+  float max_offset;   /**< Maximum shake offset (world). */
+  float max_angle;    /**< Maximum shake angle (radians). */
+  uint64_t rng_state; /**< Deterministic shake generator. */
 } MtCameraRig2;
 
-/** @brief 2D kamera takip adımı girdileri. */
+/** @brief 2D camera follow step inputs. */
 typedef struct {
-  MtVec2 target;   /**< İzlenecek hedef konumu (dünya). */
-  float stiffness; /**< Takip sertliği (>= 0, 1/s). */
-  float dt;        /**< Zaman adımı (saniye, >= 0). */
+  MtVec2 target;   /**< Target position to follow (world). */
+  float stiffness; /**< Follow stiffness (>= 0, 1/s). */
+  float dt;        /**< Time step (seconds, >= 0). */
 } MtCameraFollowSpec;
 
-/** @brief Yumuşatma eğrisi hesaplama girdisi. */
+/** @brief Easing curve evaluation input. */
 typedef struct {
-  MtEaseKind kind; /**< Eğri türü. */
-  float t;         /**< [0..1] aralığına kırpılan ilerleme oranı. */
+  MtEaseKind kind; /**< Curve type. */
+  float t;         /**< Progress ratio clamped to [0..1]. */
 } MtEaseInput;
 
 /**
- * @brief [0..1] aralığındaki t değeri için yumuşatma eğrisini hesaplar.
- * @param input Eğri türü ve ilerleme oranı.
- * @return Eğri çıktısı.
+ * @brief Evaluates the easing curve for t in [0..1].
+ * @param input Curve type and progress ratio.
+ * @return Curve output.
  */
 float mt_ease(MtEaseInput input);
 
 /**
- * @brief Verilen parametrelerle yeni tween başlatır.
- * @param spec Başlangıç, bitiş, süre ve eğri ayarları.
- * @param out Başlatılacak tween.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Starts a new tween with the given parameters.
+ * @param spec Start, end, duration, and curve settings.
+ * @param out Tween to initialize.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_tween_init(MtTweenSpec spec, MtTween *out);
 
 /**
- * @brief Tween animasyonunu dt saniye ilerletip güncel değeri üretir.
- * @param tween Etkin tween.
- * @param dt Negatif olmayan süre (saniye).
- * @param out_value Güncel hesaplanan değer.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Advances the tween animation by dt seconds and produces the current
+ * value.
+ * @param tween Active tween.
+ * @param dt Non-negative duration (seconds).
+ * @param out_value Current computed value.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_tween_step(MtTween *tween, float dt, float *out_value);
 
 /**
- * @brief 2D kamera takip ve sarsıntı kontrolörünü başlatır.
- * @param base Başlangıç temel kamerası.
- * @param out Başlatılacak kontrolör.
- * @return MT_SUCCESS veya geçersiz kamerada MT_ERROR_INVALID_ARGUMENT.
+ * @brief Initializes the 2D camera follow and shake controller.
+ * @param base Initial base camera.
+ * @param out Controller to initialize.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid camera.
  */
 MtResult mt_camera_rig2_init(MtCamera2 base, MtCameraRig2 *out);
 
 /**
- * @brief Kamera kontrolörüne [0..1] aralığında sarsıntı travması ekler.
- * @param rig Etkin kontrolör.
- * @param trauma Eklenecek pozitif travma değeri.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Adds shake trauma in [0..1] to the camera controller.
+ * @param rig Active controller.
+ * @param trauma Positive trauma value to add.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_camera_rig2_shake(MtCameraRig2 *rig, float trauma);
 
 /**
- * @brief Kamerayı hedefe yumuşak yaklaştırır ve sarsıntılı çıktıyı üretir.
- * @param rig Etkin kontrolör.
- * @param spec Hedef, sertlik ve zaman adımı.
- * @param out_camera Sarsıntı uygulanmış güncel kamera.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Smoothly approaches the camera toward the target and produces the
+ * shaken output.
+ * @param rig Active controller.
+ * @param spec Target, stiffness, and time step.
+ * @param out_camera Current camera with shake applied.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_camera_rig2_step(MtCameraRig2 *rig, MtCameraFollowSpec spec,
                              MtCamera2 *out_camera);

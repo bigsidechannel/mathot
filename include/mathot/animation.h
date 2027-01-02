@@ -7,154 +7,163 @@
 #include <stdint.h>
 
 /** @file animation.h
- * @brief Deterministik sprite animasyon zamanlaması ve durum geçişleri.
+ * @brief Deterministic sprite animation timing and state transitions.
  */
 
-/** @brief Animasyon klibinin son kareye ulaştığındaki davranışı. */
+/** @brief Behavior of an animation clip when it reaches its last frame. */
 typedef enum {
-  MT_ANIM_ONCE = 0, /**< Son karede durur ve tamamlandı olur. */
-  MT_ANIM_LOOP = 1, /**< Başa sararak oynatmayı sürdürür. */
+  MT_ANIM_ONCE = 0, /**< Stops on the last frame and becomes finished. */
+  MT_ANIM_LOOP = 1, /**< Wraps to the start and keeps playing. */
 } MtAnimMode;
 
-/** @brief Bir animasyon karesinin dizini ve pozitif gösterim süresi. */
+/** @brief Index and positive display duration of one animation frame. */
 typedef struct {
-  uint32_t frame_index; /**< Uygulamanın kare veya atlas dizini. */
-  uint64_t duration_ns; /**< Pozitif kare süresi (nanosaniye). */
+  uint32_t frame_index; /**< Application frame or atlas index. */
+  uint64_t duration_ns; /**< Positive frame duration (nanoseconds). */
 } MtAnimFrame;
 
-/** @brief Çağıranın sahip olduğu kare dizisi ve oynatma kipi. */
+/** @brief Caller-owned frame array and playback mode. */
 typedef struct {
-  const MtAnimFrame *frames; /**< En az bir geçerli kare dizisi. */
-  size_t frame_count;        /**< Pozitif kare sayısı. */
-  MtAnimMode mode;           /**< Tek seferlik veya döngüsel kip. */
+  const MtAnimFrame *frames; /**< Array of at least one valid frame. */
+  size_t frame_count;        /**< Positive frame count. */
+  MtAnimMode mode;           /**< One-shot or looping mode. */
 } MtAnimClip;
 
-/** @brief Bir animasyon oynatımının anlık zaman ve durum kopyası. */
+/** @brief Instantaneous time and state copy of an animation playback. */
 typedef struct {
-  size_t current;            /**< Etkin karenin klip içi dizini. */
-  uint64_t frame_elapsed_ns; /**< Etkin karede geçen süre (ns). */
-  uint64_t total_elapsed_ns; /**< Toplam oynatılan süre (ns). */
-  bool playing;              /**< Oynatım etkin mi? */
-  bool finished;             /**< Tek seferlik klip bitti mi? */
+  size_t current;            /**< Index of the active frame within the clip. */
+  uint64_t frame_elapsed_ns; /**< Time spent in the active frame (ns). */
+  uint64_t total_elapsed_ns; /**< Total elapsed playback time (ns). */
+  bool playing;              /**< Whether playback is active. */
+  bool finished;             /**< Whether a one-shot clip has finished. */
 } MtAnimState;
 
 /**
- * @brief Klibin kare dizisini, kipini ve süre toplamını doğrular.
- * @param clip Geçerli kare dizisi, pozitif süreler ve geçerli kip.
- * @param total_duration_ns İsteğe bağlı toplam süre çıktısı (ns). NULL
- * olabilir; hatada değiştirilmez.
- * @return MT_SUCCESS veya geçersiz klip, sıfır kare süresi ya da toplam süre
- * taşmasında MT_ERROR_INVALID_ARGUMENT.
+ * @brief Validates the clip's frame array, mode, and total duration.
+ * @param clip Valid frame array, positive durations, and valid mode.
+ * @param total_duration_ns Optional total duration output (ns). May be NULL;
+ * unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid clip, zero
+ * frame duration, or total duration overflow.
  */
 MtResult mt_anim_validate(MtAnimClip clip, uint64_t *total_duration_ns);
 
 /**
- * @brief Klibi doğrulayıp animasyon durumunu ilk karede başlatır.
- * @param clip Geçerli animasyon klibi.
- * @param out Başarıda ilk durumu alan çağıran belleği. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz klip ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Validates the clip and initializes the animation state at the first
+ * frame.
+ * @param clip Valid animation clip.
+ * @param out Caller memory receiving the initial state on success. Unchanged
+ * on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid clip or NULL
+ * output.
  */
 MtResult mt_anim_init(MtAnimClip clip, MtAnimState *out);
 
 /**
- * @brief Oynatmayı ilk kareye ve sıfır zamana döndürüp yeniden başlatır.
- * @param clip Geçerli animasyon klibi.
- * @param state Güncellenecek animasyon durumu. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz klip ya da NULL durumda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Rewinds playback to the first frame and zero time, then restarts.
+ * @param clip Valid animation clip.
+ * @param state Animation state to update. Unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid clip or NULL
+ * state.
  */
 MtResult mt_anim_restart(MtAnimClip clip, MtAnimState *state);
 
 /**
- * @brief Oynatmayı mevcut kare ve zamanda duraklatır.
- * @param state Güncellenecek animasyon durumu.
- * @return MT_SUCCESS veya NULL durumda MT_ERROR_INVALID_ARGUMENT.
+ * @brief Pauses playback at the current frame and time.
+ * @param state Animation state to update.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on NULL state.
  */
 MtResult mt_anim_pause(MtAnimState *state);
 
 /**
- * @brief Duraklatılmış ve tamamlanmamış oynatmayı kaldığı yerden sürdürür.
- * Tamamlanmış tek seferlik klip mt_anim_restart ile yeniden başlatılır.
- * @param state Güncellenecek animasyon durumu.
- * @return MT_SUCCESS veya NULL durumda MT_ERROR_INVALID_ARGUMENT.
+ * @brief Resumes a paused, unfinished playback from where it stopped.
+ * A finished one-shot clip is restarted with mt_anim_restart.
+ * @param state Animation state to update.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on NULL state.
  */
 MtResult mt_anim_resume(MtAnimState *state);
 
 /**
- * @brief Animasyon durumunu nanosaniye cinsinden verilen aralıkla ilerletir.
- * Aynı toplam süre farklı pozitif aralıklarla bölündüğünde aynı kare ve
- * kare içi zamana ulaşır. Duraklatılmış veya tamamlanmış durumda değişmez.
- * @param clip Geçerli animasyon klibi.
- * @param state Klibe uyumlu animasyon durumu. Hatada değişmez.
- * @param delta_ns İlerletilecek süre (nanosaniye). Sıfır etkisizdir.
- * @return MT_SUCCESS veya geçersiz klip, uyumsuz durum ya da toplam süre
- * taşmasında MT_ERROR_INVALID_ARGUMENT.
+ * @brief Advances the animation state by the given interval in nanoseconds.
+ * Splitting the same total duration into different positive intervals reaches
+ * the same frame and in-frame time. A paused or finished state is unchanged.
+ * @param clip Valid animation clip.
+ * @param state Animation state compatible with the clip. Unchanged on error.
+ * @param delta_ns Duration to advance (nanoseconds). Zero has no effect.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid clip,
+ * incompatible state, or total duration overflow.
  */
 MtResult mt_anim_step(MtAnimClip clip, MtAnimState *state, uint64_t delta_ns);
 
-/** @brief Tek bir geçişte tek seferlik izlenen en fazla olay kimliği. */
+/** @brief Maximum number of event IDs tracked once per transition. */
 enum { MT_ANIM_TRANSITION_MAX_FIRED = 32 };
 
-/** @brief Klip içi deterministik animasyon olay işaretçisi. */
+/** @brief Deterministic in-clip animation event marker. */
 typedef struct {
-  uint32_t event_id; /**< Uygulama tanımlı kararlı olay kimliği. */
-  uint64_t time_ns; /**< Klip içi tetik zamanı (nanosaniye, <= toplam süre). */
+  uint32_t event_id; /**< Application-defined stable event identifier. */
+  uint64_t time_ns; /**< In-clip trigger time (nanoseconds, <= total duration). */
 } MtAnimEvent;
 
-/** @brief İki animasyon klibi arasındaki geçiş ve tek-tetikleme durumu. */
+/** @brief Transition and one-shot trigger state between two animation clips. */
 typedef struct {
-  MtAnimState from_state; /**< Çıkan klibin anlık oynatım durumu. */
-  MtAnimState to_state;   /**< Giren klibin anlık oynatım durumu. */
-  uint64_t duration_ns;   /**< Geçiş (blend) toplam süresi (ns). */
-  uint64_t elapsed_ns;    /**< Geçişte geçen süre (ns). */
-  uint32_t fired_ids[MT_ANIM_TRANSITION_MAX_FIRED]; /**< Bu geçişte ateşlenen
-                                                       kimlikler. */
-  size_t fired_count; /**< Ateşlenen kimlik sayısı. */
-  bool active;        /**< Geçiş hâlâ harmanlama aşamasında mı? */
-  bool completed;     /**< Geçiş tamamlanıp giren klibe geçildi mi? */
+  MtAnimState from_state; /**< Instantaneous playback state of the outgoing
+                             clip. */
+  MtAnimState to_state;   /**< Instantaneous playback state of the incoming
+                             clip. */
+  uint64_t duration_ns;   /**< Total transition (blend) duration (ns). */
+  uint64_t elapsed_ns;    /**< Time elapsed in the transition (ns). */
+  uint32_t fired_ids[MT_ANIM_TRANSITION_MAX_FIRED]; /**< IDs fired in this
+                                                       transition. */
+  size_t fired_count; /**< Number of fired IDs. */
+  bool active;        /**< Whether the transition is still blending. */
+  bool completed;     /**< Whether the transition finished and switched to the
+                         incoming clip. */
 } MtAnimTransition;
 
-/** @brief mt_anim_transition_step girdi paketi. */
+/** @brief Input bundle for mt_anim_transition_step. */
 typedef struct {
-  MtAnimClip from_clip;           /**< Çıkan animasyon klibi. */
-  const MtAnimEvent *from_events; /**< Çıkan klip olayları (boş olabilir). */
-  size_t from_event_count;        /**< Çıkan klip olay sayısı. */
-  MtAnimClip to_clip;             /**< Giren animasyon klibi. */
-  const MtAnimEvent *to_events;   /**< Giren klip olayları (boş olabilir). */
-  size_t to_event_count;          /**< Giren klip olay sayısı. */
-  uint64_t delta_ns;              /**< İlerletilecek süre (nanosaniye). */
+  MtAnimClip from_clip;           /**< Outgoing animation clip. */
+  const MtAnimEvent *from_events; /**< Outgoing clip events (may be empty). */
+  size_t from_event_count;        /**< Outgoing clip event count. */
+  MtAnimClip to_clip;             /**< Incoming animation clip. */
+  const MtAnimEvent *to_events;   /**< Incoming clip events (may be empty). */
+  size_t to_event_count;          /**< Incoming clip event count. */
+  uint64_t delta_ns;              /**< Duration to advance (nanoseconds). */
 } MtAnimTransitionStep;
 
-/** @brief mt_anim_transition_step çıktı tamponu ve ağırlığı. */
+/** @brief Output buffer and weight for mt_anim_transition_step. */
 typedef struct {
-  uint32_t *event_ids; /**< Tetiklenen olay kimliklerini alan çağıran dizisi. */
-  size_t capacity;     /**< event_ids dizisinin eleman kapasitesi. */
-  size_t count;        /**< Bu adımda tetiklenen toplam olay sayısı. */
-  float weight;        /**< Giren klip harmanlama ağırlığı [0..1]. */
+  uint32_t *event_ids; /**< Caller array receiving triggered event IDs. */
+  size_t capacity;     /**< Element capacity of the event_ids array. */
+  size_t count;        /**< Total events triggered in this step. */
+  float weight;        /**< Incoming clip blend weight [0..1]. */
 } MtAnimTransitionOut;
 
 /**
- * @brief Etkin karenin uygulama dizinini döndürür.
- * @param clip Geçerli animasyon klibi.
- * @param state Klibe uyumlu animasyon durumu.
- * @param out_frame_index Başarıda kare dizinini alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da uyumsuz durumda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Returns the application index of the active frame.
+ * @param clip Valid animation clip.
+ * @param state Animation state compatible with the clip.
+ * @param out_frame_index Memory receiving the frame index on success.
+ * Unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or
+ * incompatible state.
  */
 MtResult mt_anim_current_frame(MtAnimClip clip, const MtAnimState *state,
                                uint32_t *out_frame_index);
 
 /**
- * @brief Çıkan klipten giren klibe deterministik bir geçiş başlatır.
- * Süre sıfırsa geçiş doğrudan tamamlanmış olarak giren klibe devredilir.
- * @param from_clip Çıkan geçerli animasyon klibi.
- * @param from_state Çıkan klibe uyumlu anlık durum.
- * @param to_clip Giren geçerli animasyon klibi.
- * @param duration_ns Harmanlama süresi (nanosaniye; 0 anlık geçiş).
- * @param out Başarıda geçiş durumunu alan çağıran belleği. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz klip, uyumsuz durum ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Starts a deterministic transition from the outgoing clip to the
+ * incoming clip.
+ * If the duration is zero, the transition is immediately completed and handed
+ * over to the incoming clip.
+ * @param from_clip Valid outgoing animation clip.
+ * @param from_state Instantaneous state compatible with the outgoing clip.
+ * @param to_clip Valid incoming animation clip.
+ * @param duration_ns Blend duration (nanoseconds; 0 = instant transition).
+ * @param out Caller memory receiving the transition state on success.
+ * Unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid clip,
+ * incompatible state, or NULL output.
  */
 MtResult mt_anim_transition_begin(MtAnimClip from_clip,
                                   const MtAnimState *from_state,
@@ -162,16 +171,17 @@ MtResult mt_anim_transition_begin(MtAnimClip from_clip,
                                   MtAnimTransition *out);
 
 /**
- * @brief Animasyon geçişini ilerletir ve olayları geçiş başına bir kez
- * döndürür.
- * Aynı olay kimliği çıkan ve giren klipte birlikte bulunsa bile aktif geçiş
- * boyunca yalnızca bir kez üretilir. Çıktı tamponu dolsa da count toplam
- * tetiklenen sayıyı bildirir; kapasite dışındaki kimlikler yazılmaz.
- * @param transition Güncellenecek geçiş durumu. Hatada değişmez.
- * @param step İki klip, olay dizileri ve ilerletme süresi.
- * @param out Tetiklenen olaylar ve [0..1] ağırlığı. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi, aralık dışı olay zamanı, izleme
- * sınırı aşımı ya da süre taşmasında MT_ERROR_INVALID_ARGUMENT.
+ * @brief Advances the animation transition and returns events once per
+ * transition.
+ * Even when the same event ID exists in both the outgoing and incoming clip,
+ * it is emitted only once during the active transition. Even if the output
+ * buffer fills up, count reports the total triggered count; IDs beyond the
+ * capacity are not written.
+ * @param transition Transition state to update. Unchanged on error.
+ * @param step Two clips, event arrays, and advance duration.
+ * @param out Triggered events and [0..1] weight. Unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input,
+ * out-of-range event time, tracking limit exceeded, or duration overflow.
  */
 MtResult mt_anim_transition_step(MtAnimTransition *transition,
                                  MtAnimTransitionStep step,

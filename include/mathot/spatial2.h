@@ -6,80 +6,80 @@
 #include <stdint.h>
 
 /** @file spatial2.h
- * @brief Sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası
- * (broad-phase komşuluk ve alan sorguları).
+ * @brief Fixed-capacity, allocation-free 2D spatial hash grid (broad-phase
+ * neighborhood and area queries).
  */
 
-/** @brief Uzamsal hash tablosundaki kova sayısı. */
+/** @brief Number of buckets in the spatial hash table. */
 #define MT_SPATIAL2_MAX_BUCKETS 256U
 
-/** @brief Izgarada tutulabilecek en fazla öğe sayısı. */
+/** @brief Maximum number of items that can be held in the grid. */
 #define MT_SPATIAL2_MAX_ITEMS 512U
 
-/** @brief Hücre-öğe bağlantıları için sabit düğüm havuzu boyutu. */
+/** @brief Fixed node pool size for cell-item links. */
 #define MT_SPATIAL2_MAX_LINKS 2048U
 
-/** @brief Uzamsal ızgaraya eklenen tanımlı AABB öğesi. */
+/** @brief Defined AABB item added to the spatial grid. */
 typedef struct {
-  uint32_t id;    /**< Çağıran tarafından verilen öğe kimliği. */
-  MtAabb2 bounds; /**< Öğenin dünya eksenli sınır kutusu. */
+  uint32_t id;    /**< Caller-provided item identifier. */
+  MtAabb2 bounds; /**< World axis-aligned bounding box of the item. */
 } MtSpatialItem2;
 
-/** @brief Hash kovası içindeki tekil hücre-öğe düğümü. */
+/** @brief Single cell-item node inside a hash bucket. */
 typedef struct {
-  uint32_t item_index; /**< items dizisindeki konum. */
-  int32_t next_link;   /**< Sonraki düğüm indisi veya -1. */
+  uint32_t item_index; /**< Position in the items array. */
+  int32_t next_link;   /**< Next node index or -1. */
 } MtSpatialLink2;
 
-/** @brief Bellek tahsissiz 2D uzamsal hash ızgarası. */
+/** @brief Allocation-free 2D spatial hash grid. */
 typedef struct {
-  float cell_size;     /**< Pozitif hücre boyutu (dünya birimi). */
-  uint32_t item_count; /**< Eklenmiş öğe sayısı. */
-  uint32_t link_count; /**< Kullanılan hücre bağlantı sayısı. */
-  /** Eklenmiş öğe deposu. */
+  float cell_size;     /**< Positive cell size (world units). */
+  uint32_t item_count; /**< Number of added items. */
+  uint32_t link_count; /**< Number of cell links used. */
+  /** Storage of added items. */
   MtSpatialItem2 items[MT_SPATIAL2_MAX_ITEMS];
-  /** Her hash kovasının baş düğüm indisi (-1 boş). */
+  /** Head node index of each hash bucket (-1 is empty). */
   int32_t bucket_head[MT_SPATIAL2_MAX_BUCKETS];
-  /** Hücre bağlantı düğümü havuzu. */
+  /** Cell link node pool. */
   MtSpatialLink2 links[MT_SPATIAL2_MAX_LINKS];
 } MtSpatialGrid2;
 
-/** @brief 2D alan sorgusu girdi ve çıktı tamponu. */
+/** @brief 2D area query input and output buffer. */
 typedef struct {
-  MtAabb2 region;    /**< Sorgulanacak dünya alanı (min <= max). */
-  uint32_t *out_ids; /**< Eşleşen öğe kimliklerinin yazılacağı dizi. */
-  size_t max_ids;    /**< out_ids dizisinin kapasitesi. */
+  MtAabb2 region;    /**< World area to query (min <= max). */
+  uint32_t *out_ids; /**< Array receiving matching item identifiers. */
+  size_t max_ids;    /**< Capacity of the out_ids array. */
 } MtSpatialQuery2;
 
 /**
- * @brief 2D uzamsal hash ızgarasını verilen hücre boyutuyla başlatır.
- * @param cell_size Pozitif sonlu hücre boyutu (dünya birimi).
- * @param out Başlatılacak ızgara.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Initializes the 2D spatial hash grid with the given cell size.
+ * @param cell_size Positive finite cell size (world units).
+ * @param out Grid to initialize.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_spatial2_init(float cell_size, MtSpatialGrid2 *out);
 
 /**
- * @brief Izgaradaki tüm öğe ve hücre bağlantılarını sıfırlar.
- * @param grid Sıfırlanacak ızgara. NULL ise etkisizdir.
+ * @brief Resets all items and cell links in the grid.
+ * @param grid Grid to reset. NULL is a no-op.
  */
 void mt_spatial2_clear(MtSpatialGrid2 *grid);
 
 /**
- * @brief Izgaraya yeni bir AABB öğesi ekler.
- * @param grid Etkin uzamsal ızgara.
- * @param item Eklenecek öğe kimliği ve sınır kutusu.
- * @return MT_SUCCESS, geçersiz girdide MT_ERROR_INVALID_ARGUMENT veya
- * kapasite dolduğunda MT_ERROR_OUT_OF_MEMORY.
+ * @brief Adds a new AABB item to the grid.
+ * @param grid Active spatial grid.
+ * @param item Item identifier and bounding box to add.
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on invalid input, or
+ * MT_ERROR_OUT_OF_MEMORY when capacity is full.
  */
 MtResult mt_spatial2_insert(MtSpatialGrid2 *grid, MtSpatialItem2 item);
 
 /**
- * @brief Verilen AABB alanıyla kesişen benzersiz öğe kimliklerini toplar.
- * @param grid Etkin uzamsal ızgara.
- * @param query Sorgu alanı ve çağıran çıktı dizisi.
- * @param out_count Bulunan benzersiz öğe sayısı (max_ids ile sınırlı).
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Collects unique item identifiers intersecting the given AABB area.
+ * @param grid Active spatial grid.
+ * @param query Query area and caller output array.
+ * @param out_count Number of unique items found (limited by max_ids).
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_spatial2_query(const MtSpatialGrid2 *grid, MtSpatialQuery2 query,
                            size_t *out_count);

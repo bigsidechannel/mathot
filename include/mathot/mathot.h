@@ -48,15 +48,15 @@
 #endif
 
 /** @file mathot.h
- * @brief mathot kütüphanesinin genel C23 arayüzü.
+ * @brief General C23 interface of the mathot library.
  */
 
 /**
- * @brief Bağlanan kütüphanenin tam sürümünü döndürür.
+ * @brief Returns the full version of the linked library.
  *
- * Başlatma gerektirmez ve bellek ayırmaz.
- * @return Program boyunca geçerli, salt okunur ve sıfır sonlandırmalı metin.
- * Çağıran bu metni serbest bırakmaz. İşlev hata döndürmez.
+ * Requires no initialization and allocates no memory.
+ * @return Read-only, NUL-terminated text valid for the program lifetime.
+ * The caller does not free this text. The function does not return an error.
  */
 const char *mt_version(void);
 

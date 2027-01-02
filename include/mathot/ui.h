@@ -50,7 +50,8 @@ MtResult mt_ui_anchor_rect(MtRect viewport, MtVec2 size, MtAlign horizontal,
 /** @brief Measures pixel width and height of valid UTF-8 text using the
  * embedded 5x11 font.
  *
- * Supports ASCII, Turkish letters (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), degree
+ * Supports ASCII, Turkish letters (C/G/S with cedilla or breve, O/U with
+ * diaeresis, and dotted/dotless I in upper and lower case), degree
  * (°), and multi-line @c '\\n'. Empty text produces {0, 0}.
  * @param utf8 NUL-terminated valid UTF-8 string.
  * @param scale Positive finite pixel scale.
