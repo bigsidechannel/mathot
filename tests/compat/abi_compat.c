@@ -159,16 +159,17 @@ static int test_phase25_input_ergonomics(void) {
   }
   MtStep step = {0};
   if (!mt_input_step(input, 10, &step) || !step.actions[2].held ||
-      step.actions[2].presses != 4U) {
+      step.actions[2].presses != 1U) {
     mt_input_destroy(input);
     return 16;
   }
-  if (mt_input_gamepad_disconnect(
-          input, (MtGamepadDisconnect){.device_id = 7U, .time_ns = 12}) !=
-          MT_SUCCESS ||
-      mt_input_unbind_action(input, k) != MT_SUCCESS ||
+  if (mt_input_unbind_action(input, k) != MT_SUCCESS ||
       mt_input_unbind_action(input, m) != MT_SUCCESS ||
-      !mt_input_step(input, 20, &step) || step.actions[2].held) {
+      !mt_input_step(input, 20, &step) || !step.actions[2].held ||
+      mt_input_gamepad_disconnect(
+          input, (MtGamepadDisconnect){.device_id = 7U, .time_ns = 22}) !=
+          MT_SUCCESS ||
+      !mt_input_step(input, 30, &step) || step.actions[2].held) {
     mt_input_destroy(input);
     return 17;
   }

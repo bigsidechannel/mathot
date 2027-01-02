@@ -46,7 +46,7 @@ static bool verify_phase25_input(void) {
                                       .value = 0.8f}) == MT_SUCCESS;
   MtStep step;
   ok = ok && mt_input_step(input, 10, &step) && step.actions[0].held &&
-       step.actions[0].presses == 4U;
+       step.actions[0].presses == 1U;
   ok = ok &&
        mt_input_rebind_action(
            input, (MtActionRebind){.old_binding = mt_binding_key(MT_KEY_SPACE),
@@ -54,10 +54,11 @@ static bool verify_phase25_input(void) {
                                    .action = 0}) == MT_SUCCESS &&
        mt_input_unbind_action(input, mt_binding_mouse(MT_MOUSE_BUTTON_LEFT)) ==
            MT_SUCCESS &&
+       mt_input_step(input, 20, &step) && step.actions[0].held &&
        mt_input_gamepad_disconnect(
-           input, (MtGamepadDisconnect){.device_id = 1U, .time_ns = 15}) ==
+           input, (MtGamepadDisconnect){.device_id = 1U, .time_ns = 25}) ==
            MT_SUCCESS &&
-       mt_input_step(input, 20, &step) && !step.actions[0].held;
+       mt_input_step(input, 30, &step) && !step.actions[0].held;
   mt_input_destroy(input);
   return ok;
 }
