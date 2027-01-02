@@ -768,8 +768,11 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
       return false;
     if (!capture_studio_png(s, args[3]))
       return false;
-    /* Klasör ağacını bir satır aşağı kaydır -> assets/chars görünür olmalı. */
-    return studio_test_click(s, FOLDER_SCROLL, 1);
+    /* If the folder tree overflows, scroll down one row; otherwise the
+     * dedicated Folder Tree pane already shows assets/chars directly. */
+    if (studio_test_hit(s, FOLDER_SCROLL, 1, NULL))
+      return studio_test_click(s, FOLDER_SCROLL, 1);
+    return studio_test_hit(s, FOLDER_SELECT, chars_idx, NULL);
   }
   case 2:
     return studio_test_click(s, FOLDER_SELECT, chars_idx);
