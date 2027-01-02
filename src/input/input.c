@@ -2,10 +2,10 @@
 #include <mathot/input.h>
 #include <stdlib.h>
 
-static constexpr uint32_t MT_GAMEPAD_KEY_BASE = 0x80000000U;
-static constexpr uint32_t MT_MOUSE_KEY_BASE = 0x90000000U;
-static constexpr uint32_t MT_AXIS_KEY_BASE = 0xA0000000U;
-static constexpr unsigned MT_AXIS_SLOTS = 12U;
+static const uint32_t MT_GAMEPAD_KEY_BASE = 0x80000000U;
+static const uint32_t MT_MOUSE_KEY_BASE = 0x90000000U;
+static const uint32_t MT_AXIS_KEY_BASE = 0xA0000000U;
+static const unsigned MT_AXIS_SLOTS = 12U;
 
 typedef struct {
   uint32_t key;

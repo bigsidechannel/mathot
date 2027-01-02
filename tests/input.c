@@ -289,7 +289,7 @@ static void check_mt_key_roundtrip_and_bounds(void) {
       MT_KEY_CALL,
       MT_KEY_END_CALL,
   };
-  constexpr size_t k_known = sizeof(known_keys) / sizeof(known_keys[0]);
+  const size_t k_known = sizeof(known_keys) / sizeof(known_keys[0]);
   bool seen[MT_KEY_COUNT] = {false};
 
   for (size_t i = 0; i < k_known; ++i) {
