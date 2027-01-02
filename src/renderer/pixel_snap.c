@@ -2,8 +2,8 @@
 
 #include <math.h>
 
-static constexpr float MT_PIXEL_MIN_ZOOM = 8.0f;
-static constexpr float MT_PIXEL_UNIT_PX = 12.0f;
+static const float MT_PIXEL_MIN_ZOOM = 8.0f;
+static const float MT_PIXEL_UNIT_PX = 12.0f;
 
 static float safe_finite(float v, float fallback) {
   return isfinite(v) ? v : fallback;

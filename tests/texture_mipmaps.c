@@ -982,7 +982,7 @@ static void check_d167_vram_perf_and_refs(MtRenderer *r,
   /* 1. Build 256x256 high-frequency checkerboard + detail texture for VRAM and
    *    frame-time comparison: Single-level (Legacy/Pixel Art) vs Smooth 2D
    *    full mip chain (9 levels). */
-  constexpr uint32_t kDim = 256U;
+  const uint32_t kDim = 256U;
   uint8_t *tex256 = malloc((size_t)kDim * kDim * 4U);
   CHECK(tex256 != nullptr);
   for (uint32_t y = 0U; y < kDim; ++y) {
