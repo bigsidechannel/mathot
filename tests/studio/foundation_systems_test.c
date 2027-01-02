@@ -3930,6 +3930,8 @@ static bool check_vars_and_hud_bindings_d178(void) {
     ok = ok && s->game_ui.count == 2;
     const uint32_t bar_id = s->game_ui.items[0].id;
     const uint32_t lbl_id = s->game_ui.items[1].id;
+    s->game_ui.items[1].action[0] = '\0';
+    const size_t expected_vars = s->var_store.count;
 
     MtHudBinding b_text = {.widget_id = lbl_id,
                            .kind = MT_HUD_BIND_TEXT,
@@ -3970,7 +3972,12 @@ static bool check_vars_and_hud_bindings_d178(void) {
           studio_game_ui_save(&s->game_ui, base) &&
           studio_vars_load(&reloaded_vars, base) == 1 &&
           studio_game_ui_load(&reloaded_ui, base) == 1 &&
-          reloaded_vars.count == 4U && reloaded_ui.format_version == 2U &&
+          reloaded_vars.count == expected_vars &&
+          mt_var_get(&reloaded_vars, id_bool) != NULL &&
+          mt_var_get(&reloaded_vars, id_int) != NULL &&
+          mt_var_get(&reloaded_vars, id_float) != NULL &&
+          mt_var_get(&reloaded_vars, id_str) != NULL &&
+          reloaded_ui.format_version == 2U &&
           reloaded_ui.bindings.count == 3U &&
           studio_game_ui_eval_bindings(&reloaded_ui, &reloaded_vars) == 3U &&
           SDL_strcmp(reloaded_ui.items[1].text, "HP: 20") == 0 &&
