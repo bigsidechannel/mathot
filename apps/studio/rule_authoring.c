@@ -869,13 +869,13 @@ void studio_rule_draw_editor_bar(Studio *s, float rx, float ry, float rw,
   SDL_snprintf(act_lbl, sizeof(act_lbl), "Act:%s", act_s);
 
   const float ev_w =
-      fmaxf(62.0f, ceilf(studio_ui_text_width(s, 1, ev_lbl)) + 14.0f);
+      fmaxf(64.0f, ceilf(studio_ui_text_width(s, 1, ev_lbl)) + 16.0f);
   const char *cond_mode_lbl =
       r->condition.kind == MT_RULE_COND_VAR ? "If:Var" : "If:Always";
   const float cm_w =
-      fmaxf(56.0f, ceilf(studio_ui_text_width(s, 1, cond_mode_lbl)) + 14.0f);
+      fmaxf(58.0f, ceilf(studio_ui_text_width(s, 1, cond_mode_lbl)) + 16.0f);
   const float act_w =
-      fmaxf(66.0f, ceilf(studio_ui_text_width(s, 1, act_lbl)) + 14.0f);
+      fmaxf(68.0f, ceilf(studio_ui_text_width(s, 1, act_lbl)) + 16.0f);
 
   char cv_lbl[36] = "", op_lbl[12] = "", val_lbl[28] = "";
   float cv_w = 0.0f, op_w = 0.0f, val_w = 0.0f;
@@ -884,9 +884,9 @@ void studio_rule_draw_editor_bar(Studio *s, float rx, float ry, float rw,
                  r->condition.var_name[0] ? r->condition.var_name : "(var)");
     SDL_snprintf(op_lbl, sizeof(op_lbl), "%s", cond_op_symbol(r->condition.op));
     format_cond_val(&r->condition, val_lbl, sizeof(val_lbl));
-    cv_w = fmaxf(52.0f, ceilf(studio_ui_text_width(s, 1, cv_lbl)) + 14.0f);
-    op_w = fmaxf(28.0f, ceilf(studio_ui_text_width(s, 1, op_lbl)) + 12.0f);
-    val_w = fmaxf(38.0f, ceilf(studio_ui_text_width(s, 1, val_lbl)) + 14.0f);
+    cv_w = fmaxf(54.0f, ceilf(studio_ui_text_width(s, 1, cv_lbl)) + 16.0f);
+    op_w = fmaxf(30.0f, ceilf(studio_ui_text_width(s, 1, op_lbl)) + 14.0f);
+    val_w = fmaxf(40.0f, ceilf(studio_ui_text_width(s, 1, val_lbl)) + 16.0f);
   }
 
   char param_lbl[36] = "";

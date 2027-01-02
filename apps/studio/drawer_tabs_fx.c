@@ -240,11 +240,11 @@ void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
   static const struct {
     const char *label;
     int page_id;
-    float width;
+    float min_width;
   } kSysTabs[8] = {
-      {"Input", 0, 44.0f}, {"Vars", 7, 42.0f},  {"HUD", 1, 42.0f},
-      {"Audio", 2, 46.0f}, {"Cam", 3, 40.0f},   {"AI/Feel", 4, 54.0f},
-      {"C23", 5, 38.0f},   {"Debug", 6, 48.0f},
+      {"Input", 0, 48.0f}, {"Vars", 7, 44.0f},  {"HUD", 1, 44.0f},
+      {"Audio", 2, 50.0f}, {"Cam", 3, 44.0f},   {"AI/Feel", 4, 58.0f},
+      {"C23", 5, 40.0f},   {"Debug", 6, 52.0f},
   };
   FlowRow tabs = {.left = rx + 8.0f,
                   .right = rx + rw - 8.0f,
@@ -254,9 +254,12 @@ void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                   .gap_x = 4.0f,
                   .gap_y = 2.0f};
   for (int t = 0; t < 8; ++t) {
-    studio_ui_ui_button(s, flow_next(&tabs, kSysTabs[t].width), SYS_PAGE,
-                        kSysTabs[t].page_id, -1, kSysTabs[t].label,
-                        page == kSysTabs[t].page_id, false, BTN_TAB);
+    const float tw =
+        fmaxf(kSysTabs[t].min_width,
+              ceilf(studio_ui_text_width(s, 1, kSysTabs[t].label)) + 16.0f);
+    studio_ui_ui_button(s, flow_next(&tabs, tw), SYS_PAGE, kSysTabs[t].page_id,
+                        -1, kSysTabs[t].label, page == kSysTabs[t].page_id,
+                        false, BTN_TAB);
   }
 
   const float sub_y = tabs.y + tabs.row_h + 2.0f;
