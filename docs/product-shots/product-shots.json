@@ -1,0 +1,107 @@
+{
+  "schema": "mathot-product-shots-v1",
+  "mathot_version": "2.0.0",
+  "source_commit": "02a01da3b48256e328986838e24d2d3d855106b1",
+  "flow": "Hub -> Empty 2D template -> close project -> Hub -> built-in sample -> Systems Variables -> HUD Bindings",
+  "empty_template": "empty_2d (catalog index 0, 0 nodes)",
+  "sample_project": "built-in sample scene loaded from the standalone Hub (7 nodes, 1 variable, 1 HUD binding)",
+  "renderer": "llvmpipe (Mesa lavapipe) under Xvfb+Openbox, VK_LAYER_KHRONOS_validation + VK_LAYER_VALIDATE_SYNC=1; physical GPU not used",
+  "shots": [
+    {
+      "name": "hub-1360x824.png",
+      "window": "1360x824",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 0,
+      "variables": 0,
+      "hud_bindings": 0,
+      "hud_preview": "",
+      "sha256": "226f6843fad61e80ca026f61aefd8f3c28814863657336d32f491b73643c7ab1"
+    },
+    {
+      "name": "empty-1360x824.png",
+      "window": "1360x824",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 0,
+      "variables": 0,
+      "hud_bindings": 0,
+      "hud_preview": "",
+      "sha256": "a4534d75fa356b01a62a9ae205cf3a0123ea85878b145c8759878a47bcb2aa82"
+    },
+    {
+      "name": "variables-1360x824.png",
+      "window": "1360x824",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 7,
+      "variables": 1,
+      "hud_bindings": 1,
+      "hud_preview": "",
+      "sha256": "8ce452819d121be72f95875d5fe9b5fba93c5a0e39a86c3e7b3b4ef70df6b5cc"
+    },
+    {
+      "name": "hud-1360x824.png",
+      "window": "1360x824",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 7,
+      "variables": 1,
+      "hud_bindings": 1,
+      "hud_preview": "Live (ScoreHud): Text:\"Score 30\"",
+      "sha256": "ce788d48f004e7b78dd2bd4d9839a0c7c6705cb6880d16f173d8c154437a90f0"
+    },
+    {
+      "name": "hub-960x660.png",
+      "window": "960x660",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 0,
+      "variables": 0,
+      "hud_bindings": 0,
+      "hud_preview": "",
+      "sha256": "fd8c5f05d859d79586b6953ed88256568fc218a9abdf9ba22ceaaedfb367192b"
+    },
+    {
+      "name": "empty-960x660.png",
+      "window": "960x660",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 0,
+      "variables": 0,
+      "hud_bindings": 0,
+      "hud_preview": "",
+      "sha256": "cdd14825ed49347c51db2ad2f2a4bed38a82572bce275f32f12855be2a88e5a1"
+    },
+    {
+      "name": "variables-960x660.png",
+      "window": "960x660",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 7,
+      "variables": 1,
+      "hud_bindings": 1,
+      "hud_preview": "",
+      "sha256": "2e9a7265d21ab50dd9a21d06453cc7d416d1a097eebc77f907227995de476eab"
+    },
+    {
+      "name": "hud-960x660.png",
+      "window": "960x660",
+      "ui_scale": 1.0,
+      "clipped": 0,
+      "overflow": 0,
+      "nodes": 7,
+      "variables": 1,
+      "hud_bindings": 1,
+      "hud_preview": "Live (ScoreHud): Text:\"Score 30\"",
+      "sha256": "a9ee8c14a7a6a450c98362bfe4da3683f2bdb2f1741ea1150ca1237a22ac2ac3"
+    }
+  ]
+}
