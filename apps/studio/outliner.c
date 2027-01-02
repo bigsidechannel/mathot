@@ -95,12 +95,12 @@ int studio_tree_rows(Studio *s, const MtEditorScene *scene) {
   return total;
 }
 
-bool studio_outliner_row_layout(MtRect row_rect, int depth, bool has_children,
-                                bool filtered, const StudioMetrics *m,
+bool studio_outliner_row_layout(StudioOutlinerRowSpec spec,
+                                const StudioMetrics *m,
                                 StudioOutlinerRowGeom *out) {
   if (!out)
     return false;
-  const MtRect item = studio_metric_snap_rect(row_rect);
+  const MtRect item = studio_metric_snap_rect(spec.row_rect);
   if (item.width < 96.0f || item.height < 18.0f)
     return false;
 
@@ -115,7 +115,7 @@ bool studio_outliner_row_layout(MtRect row_rect, int depth, bool has_children,
   const float vis_x = item.x + item.width - right_pad - vis_w;
   const float lock_x = vis_x - btn_gap - lock_w;
 
-  const bool show_chev = has_children && !filtered;
+  const bool show_chev = spec.has_children && !spec.filtered;
   const bool ultra_narrow = item.width < 156.0f;
   const float base_left = ultra_narrow ? 6.0f : 8.0f;
   const float chev_w = show_chev ? 14.0f : 0.0f;
@@ -126,7 +126,7 @@ bool studio_outliner_row_layout(MtRect row_rect, int depth, bool has_children,
   const float name_right_gap = 4.0f;
   const float min_name_w = 24.0f;
 
-  const int eff_depth = filtered ? 0 : SDL_clamp(depth, 0, 4);
+  const int eff_depth = spec.filtered ? 0 : SDL_clamp(spec.depth, 0, 4);
   const float fixed_left = base_left + chev_w + chev_gap + thumb_sz + thumb_gap;
   const float max_indent = fmaxf(0.0f, (lock_x - name_right_gap - min_name_w) -
                                            (item.x + fixed_left));

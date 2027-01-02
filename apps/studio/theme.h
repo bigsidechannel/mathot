@@ -264,17 +264,26 @@ bool studio_ui_scale_valid(float raw_scale);
 float studio_ui_scale_sanitize(float raw_scale);
 
 /**
+ * @brief Input query parameters for resolving StudioMetrics.
+ */
+typedef struct {
+  /** Desired UI scale factor (sanitized into [1.0, 2.0]). */
+  float ui_scale;
+  /** Surface width in pixels (must be >= 320). */
+  uint32_t width;
+  /** Surface height in pixels (must be >= 240). */
+  uint32_t height;
+} StudioMetricsQuery;
+
+/**
  * @brief Resolve all Studio chrome, spacing, control, and panel metrics from
  * the central theme, scale factor, and surface dimensions.
  * @param theme Validated StudioTheme pointer.
- * @param ui_scale Desired UI scale factor (sanitized into [1.0, 2.0]).
- * @param width Surface width in pixels (must be >= 320).
- * @param height Surface height in pixels (must be >= 240).
+ * @param query Scale and surface dimension query.
  * @param out Destination StudioMetrics struct (unchanged on failure).
  * @return True on success, false on invalid arguments or invalid theme.
  */
-bool studio_metrics_resolve(const StudioTheme *theme, float ui_scale,
-                            uint32_t width, uint32_t height,
+bool studio_metrics_resolve(const StudioTheme *theme, StudioMetricsQuery query,
                             StudioMetrics *out);
 
 /**
@@ -296,27 +305,25 @@ MtRect studio_metric_inset_rect(MtRect r, float inset);
 
 /**
  * @brief Build a pixel-snapped common control rectangle using StudioMetrics.
- * @param x Left coordinate in surface pixels.
- * @param y Top coordinate in surface pixels.
+ * @param origin Top-left coordinate in surface pixels.
  * @param width Control width in surface pixels.
  * @param m Resolved metrics (uses default 100% metrics if NULL).
  * @param force_compact When true, selects control_compact_h; otherwise
  * control_h.
  * @return Canonical pixel-snapped rectangle for both rendering and hit-testing.
  */
-MtRect studio_metric_control_rect(float x, float y, float width,
+MtRect studio_metric_control_rect(MtVec2 origin, float width,
                                   const StudioMetrics *m, bool force_compact);
 
 /**
  * @brief Build a pixel-snapped list/tree item row rectangle using
  * StudioMetrics.
- * @param x Left coordinate in surface pixels.
- * @param y Top coordinate in surface pixels.
+ * @param origin Top-left coordinate in surface pixels.
  * @param width Row width in surface pixels.
  * @param m Resolved metrics (uses default 100% metrics if NULL).
  * @return Canonical pixel-snapped row rectangle.
  */
-MtRect studio_metric_row_rect(float x, float y, float width,
+MtRect studio_metric_row_rect(MtVec2 origin, float width,
                               const StudioMetrics *m);
 
 /**

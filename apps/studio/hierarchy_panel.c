@@ -173,10 +173,14 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
     const MtEditorNode *n = &scene->nodes[i];
     const float y = list_top + (float)j * row_pitch;
     const MtRect item = studio_metric_row_rect(
-        x + pad_x, y, fmaxf(96.0f, r.width - pad_x - right_pad), m);
+        (MtVec2){x + pad_x, y}, fmaxf(96.0f, r.width - pad_x - right_pad), m);
     StudioOutlinerRowGeom g = {0};
-    if (!studio_outliner_row_layout(item, depth, tr.has_children, has_filter, m,
-                                    &g))
+    if (!studio_outliner_row_layout(
+            (StudioOutlinerRowSpec){.row_rect = item,
+                                    .depth = depth,
+                                    .has_children = tr.has_children,
+                                    .filtered = has_filter},
+            m, &g))
       continue;
 
     const bool hover = studio_ui_hot(s, g.row, SELECT, i);

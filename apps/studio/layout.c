@@ -17,8 +17,10 @@ const StudioMetrics *studio_metrics_current(const Studio *s) {
     return &s->metrics;
   static StudioMetrics fallback = {0};
   if (fallback.ui_scale < 1.0f)
-    (void)studio_metrics_resolve(studio_theme_current(), 1.0f, 1360U, 824U,
-                                 &fallback);
+    (void)studio_metrics_resolve(
+        studio_theme_current(),
+        (StudioMetricsQuery){.ui_scale = 1.0f, .width = 1360U, .height = 824U},
+        &fallback);
   return &fallback;
 }
 
@@ -81,8 +83,11 @@ void studio_apply_layout(Studio *s) {
   if (!s)
     return;
   const float req_scale = s->ui_scale > 0.0f ? s->ui_scale : 1.0f;
-  if (!studio_metrics_resolve(studio_theme_current(), req_scale, s->app.width,
-                              s->app.height, &s->metrics))
+  if (!studio_metrics_resolve(studio_theme_current(),
+                              (StudioMetricsQuery){.ui_scale = req_scale,
+                                                   .width = s->app.width,
+                                                   .height = s->app.height},
+                              &s->metrics))
     return;
   s->ui_scale = s->metrics.ui_scale;
   const StudioMetrics *m = &s->metrics;

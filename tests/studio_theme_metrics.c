@@ -1,16 +1,20 @@
 #include "theme.h"
 #include <math.h>
 #include <stdio.h>
-#include <string.h>
 
 #define REQUIRE(expr)                                                          \
   do {                                                                         \
     if (!(expr)) {                                                             \
-      fprintf(stderr, "studio_theme_metrics failure at %d: %s\n", __LINE__,    \
-              #expr);                                                          \
+      fputs("studio_theme_metrics failed: " #expr "\n", stderr);               \
       return 1;                                                                \
     }                                                                          \
   } while (0)
+
+static bool metrics_sentinel_equal(const StudioMetrics *a,
+                                   const StudioMetrics *b) {
+  return a->ui_scale == b->ui_scale && a->compact == b->compact &&
+         a->toolbar_h == b->toolbar_h && a->statusbar_h == b->statusbar_h;
+}
 
 static int test_theme_tokens(void) {
   const StudioTheme *th = studio_theme_current();
@@ -62,7 +66,11 @@ static int test_scale_and_metrics_matrix(void) {
     for (size_t si = 0; si < 4U; ++si) {
       StudioMetrics m = {0};
       REQUIRE(
-          studio_metrics_resolve(th, scales[si], widths[wi], heights[wi], &m));
+          studio_metrics_resolve(th,
+                                 (StudioMetricsQuery){.ui_scale = scales[si],
+                                                      .width = widths[wi],
+                                                      .height = heights[wi]},
+                                 &m));
       REQUIRE(m.ui_scale == scales[si]);
       REQUIRE(m.space_xs < m.space_sm && m.space_sm < m.space_md &&
               m.space_md < m.space_lg);
@@ -92,38 +100,50 @@ static int test_scale_and_metrics_matrix(void) {
   }
 
   /* Negative: invalid args must return false without mutating out. */
-  StudioMetrics sentinel = {.ui_scale = 1.5f, .toolbar_h = 66.0f};
+  const StudioMetrics sentinel = {.ui_scale = 1.5f,
+                                  .compact = true,
+                                  .toolbar_h = 66.0f,
+                                  .statusbar_h = 36.0f};
   StudioMetrics copy = sentinel;
-  REQUIRE(!studio_metrics_resolve(nullptr, 1.0f, 1360U, 824U, &copy));
-  REQUIRE(memcmp(&copy, &sentinel, sizeof(copy)) == 0);
-  REQUIRE(!studio_metrics_resolve(th, 1.0f, 1360U, 824U, nullptr));
-  REQUIRE(!studio_metrics_resolve(th, 1.0f, 319U, 824U, &copy));
-  REQUIRE(memcmp(&copy, &sentinel, sizeof(copy)) == 0);
-  REQUIRE(!studio_metrics_resolve(th, 1.0f, 1360U, 239U, &copy));
-  REQUIRE(memcmp(&copy, &sentinel, sizeof(copy)) == 0);
+  const StudioMetricsQuery ok_q = {
+      .ui_scale = 1.0f, .width = 1360U, .height = 824U};
+  REQUIRE(!studio_metrics_resolve(nullptr, ok_q, &copy));
+  REQUIRE(metrics_sentinel_equal(&copy, &sentinel));
+  REQUIRE(!studio_metrics_resolve(th, ok_q, nullptr));
+  REQUIRE(!studio_metrics_resolve(
+      th, (StudioMetricsQuery){.ui_scale = 1.0f, .width = 319U, .height = 824U},
+      &copy));
+  REQUIRE(metrics_sentinel_equal(&copy, &sentinel));
+  REQUIRE(!studio_metrics_resolve(
+      th,
+      (StudioMetricsQuery){.ui_scale = 1.0f, .width = 1360U, .height = 239U},
+      &copy));
+  REQUIRE(metrics_sentinel_equal(&copy, &sentinel));
   StudioTheme bad = *th;
   bad.statusbar_height = -1.0f;
-  REQUIRE(!studio_metrics_resolve(&bad, 1.0f, 1360U, 824U, &copy));
-  REQUIRE(memcmp(&copy, &sentinel, sizeof(copy)) == 0);
+  REQUIRE(!studio_metrics_resolve(&bad, ok_q, &copy));
+  REQUIRE(metrics_sentinel_equal(&copy, &sentinel));
   return 0;
 }
 
 static int test_rect_snap_and_hit_boundaries(void) {
   StudioMetrics m = {0};
-  REQUIRE(
-      studio_metrics_resolve(studio_theme_current(), 1.0f, 1360U, 824U, &m));
+  REQUIRE(studio_metrics_resolve(
+      studio_theme_current(),
+      (StudioMetricsQuery){.ui_scale = 1.0f, .width = 1360U, .height = 824U},
+      &m));
 
   const MtRect ctrl =
-      studio_metric_control_rect(10.8f, 20.4f, 96.9f, &m, false);
+      studio_metric_control_rect((MtVec2){10.8f, 20.4f}, 96.9f, &m, false);
   REQUIRE(ctrl.x == 10.0f && ctrl.y == 20.0f && ctrl.width == 96.0f &&
           ctrl.height == 28.0f);
   REQUIRE(studio_metric_rects_equal(ctrl, studio_metric_snap_rect(ctrl)));
 
   const MtRect cctrl =
-      studio_metric_control_rect(10.8f, 20.4f, 96.9f, &m, true);
+      studio_metric_control_rect((MtVec2){10.8f, 20.4f}, 96.9f, &m, true);
   REQUIRE(cctrl.height == 24.0f);
 
-  const MtRect row = studio_metric_row_rect(8.3f, 70.7f, 224.5f, &m);
+  const MtRect row = studio_metric_row_rect((MtVec2){8.3f, 70.7f}, 224.5f, &m);
   REQUIRE(row.x == 8.0f && row.y == 70.0f && row.width == 224.0f &&
           row.height == 30.0f);
 

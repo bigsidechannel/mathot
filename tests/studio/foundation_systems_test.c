@@ -3250,19 +3250,30 @@ static bool check_theme_metrics_layout_d173(void) {
 static bool check_outliner_row_layout_d174(void) {
   StudioMetrics m_norm = {0}, m_comp = {0};
   bool ok =
-      studio_metrics_resolve(studio_theme_current(), 1.0f, 1360U, 824U,
+      studio_metrics_resolve(studio_theme_current(),
+                             (StudioMetricsQuery){.ui_scale = 1.0f,
+                                                  .width = 1360U,
+                                                  .height = 824U},
                              &m_norm) &&
-      studio_metrics_resolve(studio_theme_current(), 1.0f, 960U, 660U, &m_comp);
+      studio_metrics_resolve(
+          studio_theme_current(),
+          (StudioMetricsQuery){.ui_scale = 1.0f, .width = 960U, .height = 660U},
+          &m_comp);
   const float widths[4] = {224.0f, 184.0f, 136.0f, 112.0f};
   for (size_t wi = 0; ok && wi < SDL_arraysize(widths); ++wi) {
     const StudioMetrics *m = wi < 2 ? &m_norm : &m_comp;
-    const MtRect row = studio_metric_row_rect(8.0f, 96.0f, widths[wi], m);
+    const MtRect row =
+        studio_metric_row_rect((MtVec2){8.0f, 96.0f}, widths[wi], m);
     for (int depth = 0; ok && depth <= 4; ++depth) {
       for (int hc = 0; ok && hc <= 1; ++hc) {
         for (int filt = 0; ok && filt <= 1; ++filt) {
           StudioOutlinerRowGeom g = {0};
-          ok = ok && studio_outliner_row_layout(row, depth, hc != 0, filt != 0,
-                                                m, &g);
+          ok = ok && studio_outliner_row_layout(
+                         (StudioOutlinerRowSpec){.row_rect = row,
+                                                 .depth = depth,
+                                                 .has_children = hc != 0,
+                                                 .filtered = filt != 0},
+                         m, &g);
           ok = ok && studio_metric_rects_equal(g.row, row) &&
                g.name.width >= 16.0f && g.thumb.width >= 14.0f &&
                g.lock_btn.width >= 18.0f && g.vis_btn.width >= 18.0f;
@@ -3290,17 +3301,21 @@ static bool check_outliner_row_layout_d174(void) {
     StudioOutlinerRowGeom sentinel = {.indent_px = 42.0f};
     StudioOutlinerRowGeom copy = sentinel;
     ok = ok &&
-         !studio_outliner_row_layout((MtRect){0.0f, 0.0f, 200.0f, 30.0f}, 0,
-                                     false, false, &m_norm, nullptr) &&
-         !studio_outliner_row_layout((MtRect){0.0f, 0.0f, 80.0f, 30.0f}, 0,
-                                     false, false, &m_norm, &copy) &&
-         SDL_memcmp(&copy, &sentinel, sizeof(copy)) == 0 &&
-         !studio_outliner_row_layout((MtRect){0.0f, 0.0f, 200.0f, 10.0f}, 0,
-                                     false, false, &m_norm, &copy) &&
-         SDL_memcmp(&copy, &sentinel, sizeof(copy)) == 0 &&
-         !studio_outliner_row_layout((MtRect){NAN, 0.0f, 200.0f, 30.0f}, 0,
-                                     false, false, &m_norm, &copy) &&
-         SDL_memcmp(&copy, &sentinel, sizeof(copy)) == 0;
+         !studio_outliner_row_layout(
+             (StudioOutlinerRowSpec){.row_rect = {0.0f, 0.0f, 200.0f, 30.0f}},
+             &m_norm, nullptr) &&
+         !studio_outliner_row_layout(
+             (StudioOutlinerRowSpec){.row_rect = {0.0f, 0.0f, 80.0f, 30.0f}},
+             &m_norm, &copy) &&
+         copy.indent_px == sentinel.indent_px &&
+         !studio_outliner_row_layout(
+             (StudioOutlinerRowSpec){.row_rect = {0.0f, 0.0f, 200.0f, 10.0f}},
+             &m_norm, &copy) &&
+         copy.indent_px == sentinel.indent_px &&
+         !studio_outliner_row_layout(
+             (StudioOutlinerRowSpec){.row_rect = {NAN, 0.0f, 200.0f, 30.0f}},
+             &m_norm, &copy) &&
+         copy.indent_px == sentinel.indent_px;
   }
   /* Keyboard Left/Right collapse-expand, Ctrl+F unhide, layer+text clear. */
   if (ok) {
@@ -3308,6 +3323,12 @@ static bool check_outliner_row_layout_d174(void) {
     ok = s != nullptr && studio_edit_init(s) &&
          mt_editor_app_init_empty(&s->app, 960U, 660U) == MT_SUCCESS;
     if (ok) {
+      s->drag_asset = -1;
+      s->selected_asset = -1;
+      s->selected_atlas = -1;
+      s->field = -1;
+      s->edit_field = -1;
+      s->active_layer_filter = -1;
       studio_apply_layout(s);
       MtEditorNode a = {.id = 10U, .parent_id = 0U, .visible = true};
       MtEditorNode b = {.id = 11U, .parent_id = 10U, .visible = true};

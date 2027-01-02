@@ -133,8 +133,9 @@ static void viewport(Studio *s, MtEditorScene *scene) {
 
 /** Draw the metrics-driven top toolbar split into clear visual action groups.
  */
-static void toolbar_divider(Studio *s, float x, float tb_h) {
+static void toolbar_divider(Studio *s, float x) {
   const StudioTheme *th = studio_theme_current();
+  const float tb_h = s->layout.toolbar.height;
   const float div_h = fmaxf(14.0f, tb_h - 20.0f);
   const float div_y = floorf((tb_h - div_h) * 0.5f);
   studio_ui_box(s, studio_ui_area(floorf(x), div_y, 1.0f, div_h),
@@ -194,14 +195,14 @@ static void top(Studio *s) {
 
   /* Group 1: File / Project action (Save). */
   cur_x += grp_pad - gap;
-  toolbar_divider(s, cur_x, tb_h);
+  toolbar_divider(s, cur_x);
   cur_x += grp_pad + 1.0f;
   studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, icon_btn_w, btn_h),
                          COMMAND, MT_ECMD_SAVE_SCENE, 5, NULL, false);
   cur_x += icon_btn_w + grp_pad;
 
   /* Group 2: Edit actions (Undo, Redo, Add Object). */
-  toolbar_divider(s, cur_x, tb_h);
+  toolbar_divider(s, cur_x);
   cur_x += grp_pad + 1.0f;
   studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, icon_btn_w, btn_h),
                          COMMAND, MT_ECMD_UNDO, 1, NULL, false);
@@ -217,7 +218,7 @@ static void top(Studio *s) {
   cur_x += obj_w + grp_pad;
 
   /* Group 3: Viewport Tools (Select, Tile Brush, Collision Brush). */
-  toolbar_divider(s, cur_x, tb_h);
+  toolbar_divider(s, cur_x);
   cur_x += grp_pad + 1.0f;
   const float tools_w = icon_btn_w * 3.0f + gap * 2.0f + 6.0f;
   const MtRect tools_pill = studio_metric_snap_rect(
@@ -259,7 +260,7 @@ static void top(Studio *s) {
   const float tx_max = fmaxf(tx_min, view_div_x - grp_pad - transport_w);
   const float tx =
       fminf(tx_max, fmaxf(tx_min, floorf((tw - transport_w) * 0.5f)));
-  toolbar_divider(s, tx - grp_pad - 1.0f, tb_h);
+  toolbar_divider(s, tx - grp_pad - 1.0f);
 
   const MtRect trans_pill = studio_metric_snap_rect(
       (MtRect){tx, btn_y - 2.0f, transport_w, btn_h + 4.0f});
@@ -300,10 +301,10 @@ static void top(Studio *s) {
         PREVIEW_STEP, 0, -1, "Step", false, false, BTN_DEFAULT);
   }
   const float trans_div_x = trans_pill.x + trans_pill.width + grp_pad;
-  toolbar_divider(s, trans_div_x, tb_h);
+  toolbar_divider(s, trans_div_x);
 
   /* Render View / Grid Group on the right. */
-  toolbar_divider(s, view_div_x, tb_h);
+  toolbar_divider(s, view_div_x);
   studio_ui_ghost_button(s, studio_ui_area(grid_x, btn_y, icon_btn_w, btn_h),
                          GRID, 0, 3, NULL, s->grid);
   studio_ui_ghost_button(s, studio_ui_area(snap_x, btn_y, snap_w, btn_h),

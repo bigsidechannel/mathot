@@ -87,16 +87,24 @@ static float srgb_to_linear(uint32_t channel_byte) {
   return v < 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
 }
 
-static float scale_px(float base, float scale, float min_px) {
-  const float scaled = roundf(base * scale);
-  return scaled < min_px ? min_px : scaled;
+typedef struct {
+  float base;
+  float scale;
+  float min_px;
+} ScalePxSpec;
+
+static float scale_px(ScalePxSpec spec) {
+  const float scaled = roundf(spec.base * spec.scale);
+  return scaled < spec.min_px ? spec.min_px : scaled;
 }
 
 const StudioTheme *studio_theme_current(void) {
   return &studio_theme_obsidian_dark;
 }
 
-MtColor studio_theme_color(uint32_t rgb, float alpha) {
+MtColor studio_theme_color(
+    uint32_t rgb,
+    float alpha) { /* NOLINT(bugprone-easily-swappable-parameters) */
   const float a = alpha < 0.0f ? 0.0f : (alpha > 1.0f ? 1.0f : alpha);
   return (MtColor){srgb_to_linear(rgb >> 16), srgb_to_linear(rgb >> 8),
                    srgb_to_linear(rgb), a};
@@ -147,16 +155,15 @@ float studio_ui_scale_sanitize(float raw_scale) {
   return raw_scale;
 }
 
-bool studio_metrics_resolve(const StudioTheme *theme, float ui_scale,
-                            uint32_t width, uint32_t height,
+bool studio_metrics_resolve(const StudioTheme *theme, StudioMetricsQuery query,
                             StudioMetrics *out) {
-  if (!theme || !out || !studio_theme_validate(theme) || width < 320U ||
-      height < 240U)
+  if (!theme || !out || !studio_theme_validate(theme) || query.width < 320U ||
+      query.height < 240U)
     return false;
 
-  const float scale = studio_ui_scale_sanitize(ui_scale);
-  const float w = (float)width;
-  const float h = (float)height;
+  const float scale = studio_ui_scale_sanitize(query.ui_scale);
+  const float w = (float)query.width;
+  const float h = (float)query.height;
   const float logical_w = w / scale;
   const float logical_h = h / scale;
   const bool compact = logical_w < 1100.0f || logical_h < 720.0f;
@@ -165,47 +172,62 @@ bool studio_metrics_resolve(const StudioTheme *theme, float ui_scale,
   m.ui_scale = scale;
   m.compact = compact;
 
-  m.space_xs = scale_px(theme->space_xs, scale, 2.0f);
-  m.space_sm = scale_px(theme->space_sm, scale, 4.0f);
-  m.space_md = scale_px(theme->space_md, scale, 6.0f);
-  m.space_lg = scale_px(theme->space_lg, scale, 8.0f);
+  m.space_xs = scale_px((ScalePxSpec){theme->space_xs, scale, 2.0f});
+  m.space_sm = scale_px((ScalePxSpec){theme->space_sm, scale, 4.0f});
+  m.space_md = scale_px((ScalePxSpec){theme->space_md, scale, 6.0f});
+  m.space_lg = scale_px((ScalePxSpec){theme->space_lg, scale, 8.0f});
 
-  m.radius_control = scale_px(theme->radius_control, scale, 2.0f);
-  m.radius_card = scale_px(theme->radius_card, scale, 3.0f);
-  m.border_width = scale_px(theme->border_width, scale, 1.0f);
-  m.accent_bar_width = scale_px(theme->accent_bar_width, scale, 1.0f);
-  m.focus_ring_width = scale_px(theme->focus_ring_width, scale, 1.0f);
+  m.radius_control =
+      scale_px((ScalePxSpec){theme->radius_control, scale, 2.0f});
+  m.radius_card = scale_px((ScalePxSpec){theme->radius_card, scale, 3.0f});
+  m.border_width = scale_px((ScalePxSpec){theme->border_width, scale, 1.0f});
+  m.accent_bar_width =
+      scale_px((ScalePxSpec){theme->accent_bar_width, scale, 1.0f});
+  m.focus_ring_width =
+      scale_px((ScalePxSpec){theme->focus_ring_width, scale, 1.0f});
 
-  m.icon_md = scale_px(theme->icon_md, scale, 12.0f);
-  m.icon_sm = scale_px(theme->icon_sm, scale, 10.0f);
+  m.icon_md = scale_px((ScalePxSpec){theme->icon_md, scale, 12.0f});
+  m.icon_sm = scale_px((ScalePxSpec){theme->icon_sm, scale, 10.0f});
 
-  m.font_body_h = scale_px(theme->font_height_body, scale, 10.0f);
-  m.font_label_h = scale_px(theme->font_height_label, scale, 12.0f);
-  m.font_title_h = scale_px(theme->font_height_title, scale, 14.0f);
+  m.font_body_h =
+      scale_px((ScalePxSpec){theme->font_height_body, scale, 10.0f});
+  m.font_label_h =
+      scale_px((ScalePxSpec){theme->font_height_label, scale, 12.0f});
+  m.font_title_h =
+      scale_px((ScalePxSpec){theme->font_height_title, scale, 14.0f});
 
-  m.toolbar_h = scale_px(theme->toolbar_height, scale, 36.0f);
-  m.statusbar_h = scale_px(theme->statusbar_height, scale, 20.0f);
-  m.section_header_h = scale_px(theme->section_header_height, scale, 26.0f);
-  m.tab_bar_h = scale_px(theme->tab_bar_height, scale, 24.0f);
-  m.control_std_h = scale_px(theme->control_height, scale, 22.0f);
-  m.control_compact_h = scale_px(theme->control_height_compact, scale, 20.0f);
+  m.toolbar_h = scale_px((ScalePxSpec){theme->toolbar_height, scale, 36.0f});
+  m.statusbar_h =
+      scale_px((ScalePxSpec){theme->statusbar_height, scale, 20.0f});
+  m.section_header_h =
+      scale_px((ScalePxSpec){theme->section_header_height, scale, 26.0f});
+  m.tab_bar_h = scale_px((ScalePxSpec){theme->tab_bar_height, scale, 24.0f});
+  m.control_std_h =
+      scale_px((ScalePxSpec){theme->control_height, scale, 22.0f});
+  m.control_compact_h =
+      scale_px((ScalePxSpec){theme->control_height_compact, scale, 20.0f});
   m.control_h = compact ? m.control_compact_h : m.control_std_h;
-  m.row_h = scale_px(theme->row_height, scale, 24.0f);
-  m.row_pitch = scale_px(theme->row_pitch, scale, m.row_h + 2.0f);
+  m.row_h = scale_px((ScalePxSpec){theme->row_height, scale, 24.0f});
+  m.row_pitch =
+      scale_px((ScalePxSpec){theme->row_pitch, scale, m.row_h + 2.0f});
 
   m.control_pad_x = m.space_sm;
   m.control_pad_y = m.space_xs;
   m.control_gap = m.space_xs;
 
   /* Keep panel minimums bounded so small windows preserve a usable viewport. */
-  const float raw_vp_min_w = scale_px(theme->viewport_min_w, scale, 240.0f);
-  const float raw_vp_min_h = scale_px(theme->viewport_min_h, scale, 140.0f);
+  const float raw_vp_min_w =
+      scale_px((ScalePxSpec){theme->viewport_min_w, scale, 240.0f});
+  const float raw_vp_min_h =
+      scale_px((ScalePxSpec){theme->viewport_min_h, scale, 140.0f});
   m.viewport_min_w = fminf(raw_vp_min_w, floorf(w * 0.40f));
   const float body_h = fmaxf(1.0f, h - m.toolbar_h - m.statusbar_h);
   m.viewport_min_h = fminf(raw_vp_min_h, floorf(body_h * 0.45f));
 
-  const float raw_out_min = scale_px(theme->outliner_min_w, scale, 120.0f);
-  const float raw_ins_min = scale_px(theme->inspector_min_w, scale, 160.0f);
+  const float raw_out_min =
+      scale_px((ScalePxSpec){theme->outliner_min_w, scale, 120.0f});
+  const float raw_ins_min =
+      scale_px((ScalePxSpec){theme->inspector_min_w, scale, 160.0f});
   const float avail_sides = fmaxf(0.0f, w - m.viewport_min_w);
   if (raw_out_min + raw_ins_min <= avail_sides) {
     m.outliner_min_w = raw_out_min;
@@ -216,19 +238,24 @@ bool studio_metrics_resolve(const StudioTheme *theme, float ui_scale,
     m.inspector_min_w = floorf(raw_ins_min * ratio);
   }
 
-  const float raw_bot_min = scale_px(theme->bottom_min_h, scale, 110.0f);
+  const float raw_bot_min =
+      scale_px((ScalePxSpec){theme->bottom_min_h, scale, 110.0f});
   const float avail_bot = fmaxf(m.tab_bar_h, body_h - m.viewport_min_h);
   m.bottom_min_h = fminf(raw_bot_min, avail_bot);
 
-  const float raw_bot_min_w = scale_px(theme->bottom_min_w, scale, 320.0f);
+  const float raw_bot_min_w =
+      scale_px((ScalePxSpec){theme->bottom_min_w, scale, 320.0f});
   m.bottom_min_w = fminf(raw_bot_min_w, fmaxf(0.0f, w - m.inspector_min_w));
 
   /* Default panel sizes honor Decision 006 targets (240 / 320 / 240 at 100%)
    * and adapt proportionally on narrow screens without clipping the viewport.
    */
-  const float target_out = scale_px(theme->outliner_default_w, scale, 152.0f);
-  const float target_ins = scale_px(theme->inspector_default_w, scale, 204.0f);
-  const float target_bot = scale_px(theme->bottom_default_h, scale, 154.0f);
+  const float target_out =
+      scale_px((ScalePxSpec){theme->outliner_default_w, scale, 152.0f});
+  const float target_ins =
+      scale_px((ScalePxSpec){theme->inspector_default_w, scale, 204.0f});
+  const float target_bot =
+      scale_px((ScalePxSpec){theme->bottom_default_h, scale, 154.0f});
 
   const float max_out_def = fmaxf(m.outliner_min_w, floorf(w * 0.21f));
   const float max_ins_def = fmaxf(m.inspector_min_w, floorf(w * 0.275f));
@@ -274,19 +301,19 @@ MtRect studio_metric_inset_rect(MtRect r, float inset) {
                   fmaxf(0.0f, s.height - 2.0f * d)};
 }
 
-MtRect studio_metric_control_rect(float x, float y, float width,
+MtRect studio_metric_control_rect(MtVec2 origin, float width,
                                   const StudioMetrics *m, bool force_compact) {
   const float h =
       m ? (force_compact ? m->control_compact_h : m->control_h)
         : (force_compact ? studio_theme_obsidian_dark.control_height_compact
                          : studio_theme_obsidian_dark.control_height);
-  return studio_metric_snap_rect((MtRect){x, y, width, h});
+  return studio_metric_snap_rect((MtRect){origin.x, origin.y, width, h});
 }
 
-MtRect studio_metric_row_rect(float x, float y, float width,
+MtRect studio_metric_row_rect(MtVec2 origin, float width,
                               const StudioMetrics *m) {
   const float h = m ? m->row_h : studio_theme_obsidian_dark.row_height;
-  return studio_metric_snap_rect((MtRect){x, y, width, h});
+  return studio_metric_snap_rect((MtRect){origin.x, origin.y, width, h});
 }
 
 bool studio_metric_rect_contains(MtRect r, MtVec2 p) {
