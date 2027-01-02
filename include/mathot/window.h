@@ -1,92 +1,189 @@
 #ifndef MATHOT_WINDOW_H
 #define MATHOT_WINDOW_H
+#include <mathot/input.h>
 #include <mathot/log.h>
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 /** @file window.h
- * @brief Grafik penceresi ve olayları. Tüm işlemler ana iş parçacığındadır.
+ * @brief Graphics window lifecycle and event polling. All calls run on the
+ * main thread.
  */
 
-/** @brief SDL video başvurusuna sahip pencere. */
+/** @brief Fixed capacity limits for window event payloads. */
+enum {
+  MT_EVENT_TEXT_MAX = 64 /**< Maximum UTF-8 buffer size including NUL byte. */
+};
+
+/** @brief Application window holding an SDL video reference. */
 typedef struct MtWindow MtWindow;
 
-/** @brief Pencere başlığı ve pencere birimiyle başlangıç boyutları. */
+/** @brief Initial window title and size in window units. */
 typedef struct {
-  const char *title; /**< Çağrıda ödünç UTF-8 başlık. */
-  int width;         /**< Pencere biriminde genişlik. */
-  int height;        /**< Pencere biriminde yükseklik. */
+  const char *title; /**< Borrowed UTF-8 window title for the call. */
+  int width;         /**< Initial width in window units (must be > 0). */
+  int height;        /**< Initial height in window units (must be > 0). */
 } MtWindowConfig;
 
-/** @brief Uygulamanın tek penceresinden alınabilen olaylar. */
+/** @brief Standard mouse button identifiers. */
+typedef enum {
+  MT_MOUSE_BUTTON_UNKNOWN = 0, /**< Unrecognized or unset mouse button. */
+  MT_MOUSE_BUTTON_LEFT = 1,    /**< Primary (left) mouse button. */
+  MT_MOUSE_BUTTON_MIDDLE = 2,  /**< Middle (wheel) mouse button. */
+  MT_MOUSE_BUTTON_RIGHT = 3,   /**< Secondary (right) mouse button. */
+  MT_MOUSE_BUTTON_X1 = 4,      /**< First extra side button. */
+  MT_MOUSE_BUTTON_X2 = 5       /**< Second extra side button. */
+} MtMouseButton;
+
+/** @brief Standard gamepad analog axis identifiers. */
+typedef enum {
+  MT_GAMEPAD_AXIS_UNKNOWN = 0,      /**< Unrecognized or unset axis. */
+  MT_GAMEPAD_AXIS_LEFT_X = 1,       /**< Left thumbstick horizontal axis. */
+  MT_GAMEPAD_AXIS_LEFT_Y = 2,       /**< Left thumbstick vertical axis. */
+  MT_GAMEPAD_AXIS_RIGHT_X = 3,      /**< Right thumbstick horizontal axis. */
+  MT_GAMEPAD_AXIS_RIGHT_Y = 4,      /**< Right thumbstick vertical axis. */
+  MT_GAMEPAD_AXIS_LEFT_TRIGGER = 5, /**< Left analog trigger axis. */
+  MT_GAMEPAD_AXIS_RIGHT_TRIGGER = 6 /**< Right analog trigger axis. */
+} MtGamepadAxis;
+
+/**
+ * @brief Events emitted by the application's single window and input devices.
+ *
+ * Existing enumerator values and order are frozen for ABI compatibility.
+ */
 typedef enum {
   MT_EVENT_CLOSE,
   MT_EVENT_RESIZE,
   MT_EVENT_MINIMIZE,
   MT_EVENT_RESTORE,
   MT_EVENT_KEY_DOWN,
-  MT_EVENT_KEY_UP
+  MT_EVENT_KEY_UP,
+  MT_EVENT_MOUSE_MOVE,
+  MT_EVENT_MOUSE_BUTTON_DOWN,
+  MT_EVENT_MOUSE_BUTTON_UP,
+  MT_EVENT_MOUSE_WHEEL,
+  MT_EVENT_TEXT_INPUT,
+  MT_EVENT_GAMEPAD_CONNECTED,
+  MT_EVENT_GAMEPAD_DISCONNECTED,
+  MT_EVENT_GAMEPAD_BUTTON_DOWN,
+  MT_EVENT_GAMEPAD_BUTTON_UP,
+  MT_EVENT_GAMEPAD_AXIS
 } MtEventType;
 
-/** @brief Zaman SDL başlangıcından itibaren ns, boyut piksel, tuş fiziksel
- * tarama kodudur. Olayla ilgisiz alanlar sıfırdır.
+/**
+ * @brief Window and input event payload.
+ *
+ * Timestamps use the monotonic SDL nanosecond clock, resize dimensions are in
+ * pixels, key codes are physical scancodes, and fields unrelated to @c type
+ * are zero-initialized.
  */
 typedef struct {
-  MtEventType type; /**< Olay türü. */
-  uint64_t time_ns; /**< SDL zaman tabanında nanosaniye. */
-  int width;        /**< Piksel genişliği. */
-  int height;       /**< Piksel yüksekliği. */
-  uint32_t key;     /**< Fiziksel tarama kodu. */
+  MtEventType type;           /**< Event kind. */
+  uint64_t time_ns;           /**< Monotonic SDL timestamp in nanoseconds. */
+  int width;                  /**< Pixel width for MT_EVENT_RESIZE. */
+  int height;                 /**< Pixel height for MT_EVENT_RESIZE. */
+  uint32_t key;               /**< Physical scancode for key events. */
+  float mouse_x;              /**< Window-relative pointer X coordinate. */
+  float mouse_y;              /**< Window-relative pointer Y coordinate. */
+  float mouse_dx;             /**< Relative pointer X delta on mouse move. */
+  float mouse_dy;             /**< Relative pointer Y delta on mouse move. */
+  float wheel_x;              /**< Horizontal scroll delta on mouse wheel. */
+  float wheel_y;              /**< Vertical scroll delta on mouse wheel. */
+  MtMouseButton mouse_button; /**< Mouse button for mouse button events. */
+  uint32_t mouse_buttons;     /**< Pressed mouse button mask (1u << (b - 1)). */
+  uint8_t clicks;             /**< Click count (1 single, 2 double, ...). */
+  uint32_t gamepad_id;        /**< Positive gamepad ID for gamepad events. */
+  MtGamepadButton gamepad_button; /**< Gamepad button for button events. */
+  MtGamepadAxis gamepad_axis;     /**< Gamepad axis for axis motion events. */
+  float axis_value; /**< Normalized axis value in [-1, 1] (triggers [0, 1]). */
+  char text[MT_EVENT_TEXT_MAX]; /**< NUL-terminated UTF-8 text input payload. */
 } MtEvent;
 
 /**
- * @brief Tek pencereli uygulama için yeniden boyutlandırılabilir pencere açar.
- * @param config Çağrı süresince geçerli UTF-8 başlık ve pozitif boyutlar.
- * @param out Başarıda sahipliği alır. mt_window_destroy ile bırakılır.
- * @return MT_SUCCESS veya geçersiz girdi, tahsis ya da video hatası.
- * Hatada çıktı değişmez, kısmi kaynaklar temizlenir.
+ * @brief Opens a resizable window for a single-window application.
+ * @param config Valid UTF-8 title and positive dimensions during the call.
+ * @param out Receives ownership on success. Release with mt_window_destroy.
+ * @return MT_SUCCESS or an invalid-argument, allocation, or video error.
+ * On failure, @p out is unchanged and partial resources are cleaned up.
  */
 MtResult mt_window_create(MtWindowConfig config, MtWindow **out);
 
-/** @brief Önce çiziciyi bırak. Pencereyi ve video başvurusunu bırakır.
- * NULL etkisizdir.
+/**
+ * @brief Releases the window and its video subsystem reference.
+ *
+ * Destroy any attached renderer first. NULL is a no-op.
+ * @param window Window to destroy, or NULL.
  */
 void mt_window_destroy(MtWindow *window);
 
-/** @brief Sıradaki olayı beklemeden kopyalar. Otomatik tuş tekrarlarını
- * süzer. Olay yoksa veya NULL girdide false döner, çıktı korunur.
+/**
+ * @brief Polls the next event without blocking, filtering key auto-repeats.
+ * @param window Open application window.
+ * @param out Receives a value copy of the event on success.
+ * @return True if an event was read; false when empty or on NULL arguments
+ * (leaving @p out unchanged).
  */
 bool mt_window_poll(MtWindow *window, MtEvent *out);
 
 /**
- * @brief Ana iş parçacığında aynı kuyruktan otomatik tekrarları da okur.
- * @param window Uygulamanın açık penceresi.
- * @param out Başarıda zaman damgalı olayın değer kopyasını alır.
- * @param repeated Başarıda yalnız yinelenen MT_EVENT_KEY_DOWN için true.
- * NULL verilirse mt_window_poll gibi otomatik tekrarlar süzülür.
- * @return Olay alındıysa true. Olay yoksa veya window ya da out NULL ise
- * false döner, iki çıktı da korunur. Aynı kuyruk için tek okuyucu kullan.
+ * @brief Polls the next event on the main thread, optionally reporting repeats.
+ * @param window Open application window.
+ * @param out Receives a value copy of the timestamped event on success.
+ * @param repeated On success, set to true only for repeated MT_EVENT_KEY_DOWN
+ * events. If NULL, key auto-repeats are filtered as in mt_window_poll.
+ * @return True if an event was read; false when empty or if @p window or
+ * @p out is NULL (preserving outputs). Use a single reader per queue.
  */
 bool mt_window_poll_with_repeat(MtWindow *window, MtEvent *out, bool *repeated);
 
-/** @brief Geçerli pencere için pozitif pencere birimleriyle boyut ister.
- * MT_SUCCESS isteğin kabulüdür. Sonuç eşzamansızdır. Geçersiz girdi veya
- * platform hatasında hata kodu döner.
+/**
+ * @brief Enables or disables Unicode text input events for the window.
+ * @param window Open application window.
+ * @param enabled True to start emitting MT_EVENT_TEXT_INPUT, false to stop.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT / MT_ERROR_INTERNAL on error.
+ */
+MtResult mt_window_set_text_input(MtWindow *window, bool enabled);
+
+/**
+ * @brief Reports whether Unicode text input is active for the window.
+ * @param window Application window (NULL returns false).
+ * @return True when text input is currently enabled.
+ */
+bool mt_window_text_input_active(const MtWindow *window);
+
+/**
+ * @brief Requests a positive size in window units for the window.
+ *
+ * MT_SUCCESS means the request was accepted; the resize completes
+ * asynchronously.
+ * @param window Open application window.
+ * @param width Positive width in window units.
+ * @param height Positive height in window units.
+ * @return MT_SUCCESS or an invalid-argument or platform error.
  */
 MtResult mt_window_resize(MtWindow *window, int width, int height);
 
-/** @brief true ile küçültme, false ile geri açma isteği yollar.
- * MT_SUCCESS kabul edilen istektir. Wayland oturumunda küçültülmüş pencereyi
- * programatik geri açma desteklenmediğinden MT_ERROR_UNSUPPORTED döner.
- * NULL veya platform hatasında hata döner.
+/**
+ * @brief Requests minimizing (true) or restoring (false) the window.
+ *
+ * On Wayland, programmatic restore from minimized is unsupported and returns
+ * MT_ERROR_UNSUPPORTED.
+ * @param window Open application window.
+ * @param minimized True to minimize, false to restore.
+ * @return MT_SUCCESS or an error code on invalid input or platform failure.
  */
 MtResult mt_window_minimize(MtWindow *window, bool minimized);
 
-/** @brief Etkin pencere küçültülmüşse true döner. NULL için false döner. */
+/**
+ * @brief Reports whether the window is currently minimized.
+ * @param window Application window (NULL returns false).
+ * @return True if minimized.
+ */
 bool mt_window_minimized(const MtWindow *window);
 
-/** @brief SDL zaman tabanında geçen nanosaniye. Pencere açıkken kullan. */
+/** @brief Elapsed monotonic time in nanoseconds on the SDL clock. */
 uint64_t mt_time_ns(void);
-/** @brief Çağıran iş parçacığını belirtilen milisaniye kadar bekletir. */
+
+/** @brief Suspends the calling thread for the given number of milliseconds. */
 void mt_delay_ms(uint32_t milliseconds);
 #endif

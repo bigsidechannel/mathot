@@ -1,9 +1,19 @@
 /** @file window_repeat.c
- * @brief Tek SDL kuyruğunda tuş tekrarı ve sabit adım davranışı.
+ * @brief Tek SDL kuyruğunda tuş tekrarı, genişletilmiş olaylar ve sınır
+ * davranışı.
  */
 #include "../src/platform/window.h"
 #include "check.h"
+#include <math.h>
 #include <mathot/input.h>
+#include <string.h>
+
+static_assert(MT_EVENT_CLOSE == 0, "MT_EVENT_CLOSE ABI value frozen");
+static_assert(MT_EVENT_RESIZE == 1, "MT_EVENT_RESIZE ABI value frozen");
+static_assert(MT_EVENT_MINIMIZE == 2, "MT_EVENT_MINIMIZE ABI value frozen");
+static_assert(MT_EVENT_RESTORE == 3, "MT_EVENT_RESTORE ABI value frozen");
+static_assert(MT_EVENT_KEY_DOWN == 4, "MT_EVENT_KEY_DOWN ABI value frozen");
+static_assert(MT_EVENT_KEY_UP == 5, "MT_EVENT_KEY_UP ABI value frozen");
 
 enum { MOVE, ACCEPT };
 static const uint64_t interval_ns = 10000000;
@@ -80,6 +90,10 @@ static void check_window_state_events(MtWindow *window) {
   CHECK(mt_window_minimize(window, true) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(!mt_window_minimized(NULL));
   CHECK(!mt_window_minimized(window));
+  CHECK(mt_window_set_text_input(NULL, true) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_set_text_input(window, true) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(!mt_window_text_input_active(NULL));
+  CHECK(!mt_window_text_input_active(window));
 
   // Yabancı pencerenin küçültme/geri açma olayları yok sayılmalı.
   push_window_event(window->id + 1, SDL_EVENT_WINDOW_MINIMIZED);
@@ -105,6 +119,372 @@ static void check_window_state_events(MtWindow *window) {
   CHECK(!mt_window_poll(window, &event));
 }
 
+static void check_mouse_events(MtWindow *window) {
+  // Foreign window and non-finite coordinates must be filtered out.
+  SDL_Event bad_move_win = {.motion = {.type = SDL_EVENT_MOUSE_MOTION,
+                                       .timestamp = 100,
+                                       .windowID = window->id + 1,
+                                       .x = 12.0f,
+                                       .y = 34.0f}};
+  SDL_Event bad_move_nan = {.motion = {.type = SDL_EVENT_MOUSE_MOTION,
+                                       .timestamp = 101,
+                                       .windowID = window->id,
+                                       .x = NAN,
+                                       .y = 5.0f}};
+  SDL_Event good_move = {.motion = {.type = SDL_EVENT_MOUSE_MOTION,
+                                    .timestamp = 102,
+                                    .windowID = window->id,
+                                    .state = SDL_BUTTON_LMASK |
+                                             SDL_BUTTON_RMASK |
+                                             SDL_BUTTON_X2MASK | (1U << 20),
+                                    .x = 120.5f,
+                                    .y = 64.25f,
+                                    .xrel = -3.5f,
+                                    .yrel = 7.0f}};
+  CHECK(SDL_PushEvent(&bad_move_win));
+  CHECK(SDL_PushEvent(&bad_move_nan));
+  CHECK(SDL_PushEvent(&good_move));
+
+  MtEvent event = {.key = 777};
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_MOUSE_MOVE);
+  CHECK(event.time_ns == 102);
+  CHECK(event.mouse_x == 120.5f && event.mouse_y == 64.25f);
+  CHECK(event.mouse_dx == -3.5f && event.mouse_dy == 7.0f);
+  const uint32_t expected_mask = (1U << (MT_MOUSE_BUTTON_LEFT - 1)) |
+                                 (1U << (MT_MOUSE_BUTTON_RIGHT - 1)) |
+                                 (1U << (MT_MOUSE_BUTTON_X2 - 1));
+  CHECK(event.mouse_buttons == expected_mask);
+  CHECK(event.key == 0 && event.mouse_button == MT_MOUSE_BUTTON_UNKNOWN &&
+        event.text[0] == '\0');
+  CHECK(!mt_window_poll(window, &event));
+
+  // Mouse button positive & negative paths.
+  SDL_Event bad_btn_win = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN,
+                                      .timestamp = 200,
+                                      .windowID = window->id + 1,
+                                      .button = SDL_BUTTON_LEFT,
+                                      .down = true,
+                                      .clicks = 1,
+                                      .x = 10.0f,
+                                      .y = 20.0f}};
+  SDL_Event bad_btn_id = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN,
+                                     .timestamp = 201,
+                                     .windowID = window->id,
+                                     .button = 99,
+                                     .down = true,
+                                     .clicks = 1,
+                                     .x = 10.0f,
+                                     .y = 20.0f}};
+  SDL_Event bad_btn_inf = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_UP,
+                                      .timestamp = 202,
+                                      .windowID = window->id,
+                                      .button = SDL_BUTTON_LEFT,
+                                      .down = false,
+                                      .clicks = 1,
+                                      .x = INFINITY,
+                                      .y = 20.0f}};
+  CHECK(SDL_PushEvent(&bad_btn_win));
+  CHECK(SDL_PushEvent(&bad_btn_id));
+  CHECK(SDL_PushEvent(&bad_btn_inf));
+
+  static const struct {
+    Uint8 sdl;
+    MtMouseButton mt;
+  } mouse_buttons[] = {
+      {SDL_BUTTON_LEFT, MT_MOUSE_BUTTON_LEFT},
+      {SDL_BUTTON_MIDDLE, MT_MOUSE_BUTTON_MIDDLE},
+      {SDL_BUTTON_RIGHT, MT_MOUSE_BUTTON_RIGHT},
+      {SDL_BUTTON_X1, MT_MOUSE_BUTTON_X1},
+      {SDL_BUTTON_X2, MT_MOUSE_BUTTON_X2},
+  };
+  for (size_t i = 0; i < sizeof(mouse_buttons) / sizeof(mouse_buttons[0]);
+       ++i) {
+    SDL_Event down = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN,
+                                 .timestamp = 210 + i * 2,
+                                 .windowID = window->id,
+                                 .button = mouse_buttons[i].sdl,
+                                 .down = true,
+                                 .clicks = 2,
+                                 .x = (float)(10 + i),
+                                 .y = (float)(20 + i)}};
+    SDL_Event up = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_UP,
+                               .timestamp = 211 + i * 2,
+                               .windowID = window->id,
+                               .button = mouse_buttons[i].sdl,
+                               .down = false,
+                               .clicks = 1,
+                               .x = (float)(10 + i),
+                               .y = (float)(20 + i)}};
+    CHECK(SDL_PushEvent(&down));
+    CHECK(SDL_PushEvent(&up));
+  }
+  for (size_t i = 0; i < sizeof(mouse_buttons) / sizeof(mouse_buttons[0]);
+       ++i) {
+    CHECK(mt_window_poll(window, &event));
+    CHECK(event.type == MT_EVENT_MOUSE_BUTTON_DOWN);
+    CHECK(event.mouse_button == mouse_buttons[i].mt);
+    CHECK(event.clicks == 2);
+    CHECK(event.mouse_x == (float)(10 + i) && event.mouse_y == (float)(20 + i));
+    CHECK(mt_window_poll(window, &event));
+    CHECK(event.type == MT_EVENT_MOUSE_BUTTON_UP);
+    CHECK(event.mouse_button == mouse_buttons[i].mt);
+    CHECK(event.clicks == 1);
+  }
+  CHECK(!mt_window_poll(window, &event));
+
+  // Mouse wheel normal, flipped, and invalid inputs.
+  SDL_Event bad_wheel = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL,
+                                   .timestamp = 300,
+                                   .windowID = window->id,
+                                   .x = NAN,
+                                   .y = 1.0f}};
+  SDL_Event wheel_norm = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL,
+                                    .timestamp = 301,
+                                    .windowID = window->id,
+                                    .x = 1.5f,
+                                    .y = -2.0f,
+                                    .direction = SDL_MOUSEWHEEL_NORMAL,
+                                    .mouse_x = 50.0f,
+                                    .mouse_y = 60.0f}};
+  SDL_Event wheel_flip = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL,
+                                    .timestamp = 302,
+                                    .windowID = window->id,
+                                    .x = 1.5f,
+                                    .y = -2.0f,
+                                    .direction = SDL_MOUSEWHEEL_FLIPPED,
+                                    .mouse_x = 70.0f,
+                                    .mouse_y = 80.0f}};
+  CHECK(SDL_PushEvent(&bad_wheel));
+  CHECK(SDL_PushEvent(&wheel_norm));
+  CHECK(SDL_PushEvent(&wheel_flip));
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_MOUSE_WHEEL && event.wheel_x == 1.5f &&
+        event.wheel_y == -2.0f && event.mouse_x == 50.0f &&
+        event.mouse_y == 60.0f);
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_MOUSE_WHEEL && event.wheel_x == -1.5f &&
+        event.wheel_y == 2.0f && event.mouse_x == 70.0f &&
+        event.mouse_y == 80.0f);
+  CHECK(!mt_window_poll(window, &event));
+}
+
+static void check_text_input_events(MtWindow *window) {
+  static const char utf8_sample[] = "Mathot \xC5\x9E"
+                                    "eker \xE2\x82\xAC";
+  char long_utf8[80];
+  memset(long_utf8, 'a', 62);
+  /* Place a 3-byte UTF-8 euro sign starting at offset 62 (bytes 62, 63, 64),
+   * crossing the 63-byte payload boundary of MT_EVENT_TEXT_MAX == 64. */
+  long_utf8[62] = '\xE2';
+  long_utf8[63] = '\x82';
+  long_utf8[64] = '\xAC';
+  long_utf8[65] = '\0';
+
+  SDL_Event bad_win = {.text = {.type = SDL_EVENT_TEXT_INPUT,
+                                .timestamp = 400,
+                                .windowID = window->id + 1,
+                                .text = utf8_sample}};
+  SDL_Event bad_null = {.text = {.type = SDL_EVENT_TEXT_INPUT,
+                                 .timestamp = 401,
+                                 .windowID = window->id,
+                                 .text = nullptr}};
+  SDL_Event bad_empty = {.text = {.type = SDL_EVENT_TEXT_INPUT,
+                                  .timestamp = 402,
+                                  .windowID = window->id,
+                                  .text = ""}};
+  SDL_Event good_utf8 = {.text = {.type = SDL_EVENT_TEXT_INPUT,
+                                  .timestamp = 403,
+                                  .windowID = window->id,
+                                  .text = utf8_sample}};
+  SDL_Event trunc_utf8 = {.text = {.type = SDL_EVENT_TEXT_INPUT,
+                                   .timestamp = 404,
+                                   .windowID = window->id,
+                                   .text = long_utf8}};
+  CHECK(SDL_PushEvent(&bad_win));
+  CHECK(SDL_PushEvent(&bad_null));
+  CHECK(SDL_PushEvent(&bad_empty));
+  CHECK(SDL_PushEvent(&good_utf8));
+  CHECK(SDL_PushEvent(&trunc_utf8));
+
+  MtEvent event;
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_TEXT_INPUT && event.time_ns == 403);
+  CHECK(strcmp(event.text, utf8_sample) == 0);
+  CHECK(event.key == 0 && event.gamepad_id == 0);
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_TEXT_INPUT && event.time_ns == 404);
+  CHECK(strlen(event.text) == 62);
+  for (size_t i = 0; i < 62; ++i)
+    CHECK(event.text[i] == 'a');
+  CHECK(event.text[62] == '\0');
+  CHECK(!mt_window_poll(window, &event));
+}
+
+static void check_gamepad_events(MtWindow *window) {
+  // Invalid device id 0, unknown button, and unknown axis must be ignored.
+  SDL_Event bad_add = {.gdevice = {.type = SDL_EVENT_GAMEPAD_ADDED,
+                                   .timestamp = 500,
+                                   .which = 0}};
+  SDL_Event bad_btn = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                                   .timestamp = 501,
+                                   .which = 11,
+                                   .button = SDL_GAMEPAD_BUTTON_MISC1,
+                                   .down = true}};
+  SDL_Event bad_axis = {.gaxis = {.type = SDL_EVENT_GAMEPAD_AXIS_MOTION,
+                                  .timestamp = 502,
+                                  .which = 11,
+                                  .axis = SDL_GAMEPAD_AXIS_COUNT,
+                                  .value = 1000}};
+  SDL_Event add_ev = {.gdevice = {.type = SDL_EVENT_GAMEPAD_ADDED,
+                                  .timestamp = 503,
+                                  .which = 11}};
+  SDL_Event btn_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                                    .timestamp = 504,
+                                    .which = 11,
+                                    .button = SDL_GAMEPAD_BUTTON_SOUTH,
+                                    .down = true}};
+  SDL_Event btn_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP,
+                                  .timestamp = 505,
+                                  .which = 11,
+                                  .button = SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+                                  .down = false}};
+  SDL_Event axis_min = {.gaxis = {.type = SDL_EVENT_GAMEPAD_AXIS_MOTION,
+                                  .timestamp = 506,
+                                  .which = 11,
+                                  .axis = SDL_GAMEPAD_AXIS_LEFTX,
+                                  .value = -32768}};
+  SDL_Event axis_trig = {.gaxis = {.type = SDL_EVENT_GAMEPAD_AXIS_MOTION,
+                                   .timestamp = 507,
+                                   .which = 11,
+                                   .axis = SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,
+                                   .value = 32767}};
+  SDL_Event axis_trig_neg = {.gaxis = {.type = SDL_EVENT_GAMEPAD_AXIS_MOTION,
+                                       .timestamp = 508,
+                                       .which = 11,
+                                       .axis = SDL_GAMEPAD_AXIS_LEFT_TRIGGER,
+                                       .value = -1000}};
+  SDL_Event rem_ev = {.gdevice = {.type = SDL_EVENT_GAMEPAD_REMOVED,
+                                  .timestamp = 509,
+                                  .which = 11}};
+  CHECK(SDL_PushEvent(&bad_add));
+  CHECK(SDL_PushEvent(&bad_btn));
+  CHECK(SDL_PushEvent(&bad_axis));
+  CHECK(SDL_PushEvent(&add_ev));
+  CHECK(SDL_PushEvent(&btn_down));
+  CHECK(SDL_PushEvent(&btn_up));
+  CHECK(SDL_PushEvent(&axis_min));
+  CHECK(SDL_PushEvent(&axis_trig));
+  CHECK(SDL_PushEvent(&axis_trig_neg));
+  CHECK(SDL_PushEvent(&rem_ev));
+
+  MtInput *input = nullptr;
+  CHECK(mt_input_create(interval_ns, &input) == MT_SUCCESS);
+  CHECK(mt_input_bind_gamepad(input, MT_PAD_SOUTH, ACCEPT) == MT_SUCCESS);
+
+  MtEvent event;
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_GAMEPAD_CONNECTED && event.gamepad_id == 11 &&
+        event.gamepad_button == (MtGamepadButton)0 &&
+        event.gamepad_axis == MT_GAMEPAD_AXIS_UNKNOWN);
+  CHECK(mt_input_gamepad_connect(input, event.gamepad_id) == MT_SUCCESS);
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_GAMEPAD_BUTTON_DOWN && event.gamepad_id == 11 &&
+        event.gamepad_button == MT_PAD_SOUTH);
+  CHECK(mt_input_push_gamepad(input,
+                              (MtGamepadEvent){.time_ns = event.time_ns,
+                                               .device_id = event.gamepad_id,
+                                               .button = event.gamepad_button,
+                                               .down = true}) == MT_SUCCESS);
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_GAMEPAD_BUTTON_UP && event.gamepad_id == 11 &&
+        event.gamepad_button == MT_PAD_DPAD_RIGHT);
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_GAMEPAD_AXIS && event.gamepad_id == 11 &&
+        event.gamepad_axis == MT_GAMEPAD_AXIS_LEFT_X &&
+        fabsf(event.axis_value + 1.0f) < 1e-6f);
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_GAMEPAD_AXIS && event.gamepad_id == 11 &&
+        event.gamepad_axis == MT_GAMEPAD_AXIS_RIGHT_TRIGGER &&
+        fabsf(event.axis_value - 1.0f) < 1e-6f);
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_GAMEPAD_AXIS && event.gamepad_id == 11 &&
+        event.gamepad_axis == MT_GAMEPAD_AXIS_LEFT_TRIGGER &&
+        event.axis_value == 0.0f);
+
+  CHECK(mt_window_poll(window, &event));
+  CHECK(event.type == MT_EVENT_GAMEPAD_DISCONNECTED && event.gamepad_id == 11);
+  CHECK(mt_input_gamepad_disconnect(
+            input, (MtGamepadDisconnect){.device_id = event.gamepad_id,
+                                         .time_ns = event.time_ns}) ==
+        MT_SUCCESS);
+  CHECK(!mt_window_poll(window, &event));
+  mt_input_destroy(input);
+}
+
+static void check_unknown_and_overflow(MtWindow *window) {
+  // Unknown / unsupported SDL event types must be skipped without mutating out.
+  const SDL_EventType unknown_types[] = {
+      SDL_EVENT_USER,         (SDL_EventType)(SDL_EVENT_USER + 77),
+      SDL_EVENT_FINGER_DOWN,  SDL_EVENT_DROP_FILE,
+      SDL_EVENT_WINDOW_SHOWN, (SDL_EventType)0x7FFFU};
+  for (size_t i = 0; i < sizeof(unknown_types) / sizeof(unknown_types[0]);
+       ++i) {
+    SDL_Event ev = {.common = {.type = unknown_types[i], .timestamp = 600 + i}};
+    (void)SDL_PushEvent(&ev);
+  }
+  MtEvent sentinel = {.type = MT_EVENT_KEY_UP, .key = 12345};
+  CHECK(!mt_window_poll(window, &sentinel));
+  CHECK(sentinel.type == MT_EVENT_KEY_UP && sentinel.key == 12345);
+
+  // Queue overflow: exceed SDL's 65535 queued event cap and ensure safe drain
+  // and full recovery with no crash, UB, or stuck queue.
+  unsigned pushed_valid = 0;
+  bool overflow_hit = false;
+  for (unsigned i = 0; i < 70000U; ++i) {
+    SDL_Event ev = {0};
+    if ((i & 3U) == 0U) {
+      ev.common.type = SDL_EVENT_USER;
+      ev.common.timestamp = 1000 + i;
+    } else {
+      ev.motion.type = SDL_EVENT_MOUSE_MOTION;
+      ev.motion.timestamp = 1000 + i;
+      ev.motion.windowID = window->id;
+      ev.motion.x = (float)(i & 255U);
+      ev.motion.y = 1.0f;
+    }
+    if (SDL_PushEvent(&ev)) {
+      if ((i & 3U) != 0U)
+        ++pushed_valid;
+    } else {
+      overflow_hit = true;
+    }
+  }
+  CHECK(overflow_hit);
+  CHECK(pushed_valid > 0);
+  unsigned drained = 0;
+  MtEvent ev = {0};
+  while (mt_window_poll(window, &ev)) {
+    CHECK(ev.type == MT_EVENT_MOUSE_MOVE);
+    ++drained;
+  }
+  CHECK(drained == pushed_valid);
+
+  // Queue must accept and deliver new events cleanly after overflow recovery.
+  SDL_Event quit = {.common = {.type = SDL_EVENT_QUIT, .timestamp = 999999}};
+  CHECK(SDL_PushEvent(&quit));
+  CHECK(mt_window_poll(window, &ev));
+  CHECK(ev.type == MT_EVENT_CLOSE && ev.time_ns == 999999);
+  CHECK(!mt_window_poll(window, &ev));
+}
+
 int main(void) {
   CHECK(SDL_Init(SDL_INIT_EVENTS));
   // Olay süzme yalnız pencere kimliğine bakar. Vulkan yüzeyi gerekmez.
@@ -128,6 +508,10 @@ int main(void) {
   CHECK(mt_window_poll_with_repeat(&window, &event, &repeat));
   CHECK(event.type == MT_EVENT_CLOSE && !repeat);
   check_window_state_events(&window);
+  check_mouse_events(&window);
+  check_text_input_events(&window);
+  check_gamepad_events(&window);
+  check_unknown_and_overflow(&window);
   SDL_Quit();
   return 0;
 }
