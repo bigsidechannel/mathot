@@ -129,47 +129,48 @@ static MtVarValue vc_canonicalize_value(const MtVarValue *src) {
   return out;
 }
 
-static uint64_t vc_fnv_bytes(uint64_t h, const unsigned char *data,
-                             size_t len) {
+static void vc_fnv_bytes(uint64_t *h, const unsigned char *data, size_t len) {
   for (size_t i = 0U; i < len; ++i) {
-    h ^= (uint64_t)data[i];
-    h *= (uint64_t)VC_FNV_PRIME;
+    *h ^= (uint64_t)data[i];
+    *h *= (uint64_t)VC_FNV_PRIME;
   }
-  return h;
 }
 
-static uint64_t vc_fnv_u32(uint64_t h, uint32_t v) {
+static void vc_fnv_u32(uint64_t *h, uint32_t v) {
   unsigned char b[4];
   for (unsigned i = 0U; i < 4U; ++i)
     b[i] = (unsigned char)((v >> (i * 8U)) & 0xFFU);
-  return vc_fnv_bytes(h, b, sizeof(b));
+  vc_fnv_bytes(h, b, sizeof(b));
 }
 
-static uint64_t vc_fnv_u64(uint64_t h, uint64_t v) {
+static void vc_fnv_u64(uint64_t *h, uint64_t v) {
   unsigned char b[8];
   for (unsigned i = 0U; i < 8U; ++i)
     b[i] = (unsigned char)((v >> (i * 8U)) & 0xFFULL);
-  return vc_fnv_bytes(h, b, sizeof(b));
+  vc_fnv_bytes(h, b, sizeof(b));
 }
 
-static uint64_t vc_fnv_value(uint64_t h, const MtVarValue *val) {
-  h = vc_fnv_u32(h, (uint32_t)val->type);
+static void vc_fnv_value(uint64_t *h, const MtVarValue *val) {
+  vc_fnv_u32(h, (uint32_t)val->type);
   switch (val->type) {
   case MT_VAR_BOOL: {
     const unsigned char b = val->as_bool ? 1U : 0U;
-    return vc_fnv_bytes(h, &b, 1U);
+    vc_fnv_bytes(h, &b, 1U);
+    break;
   }
   case MT_VAR_INT64:
-    return vc_fnv_u64(h, (uint64_t)val->as_int64);
+    vc_fnv_u64(h, (uint64_t)val->as_int64);
+    break;
   case MT_VAR_FLOAT:
-    return vc_fnv_u32(h, vc_float_to_bits(val->as_float));
+    vc_fnv_u32(h, vc_float_to_bits(val->as_float));
+    break;
   case MT_VAR_STRING: {
     const size_t n = vc_bounded_len(val->as_string, (size_t)MT_VAR_STRING_MAX);
-    h = vc_fnv_u32(h, (uint32_t)n);
-    return vc_fnv_bytes(h, (const unsigned char *)val->as_string, n);
+    vc_fnv_u32(h, (uint32_t)n);
+    vc_fnv_bytes(h, (const unsigned char *)val->as_string, n);
+    break;
   }
   }
-  return h;
 }
 
 static bool vc_buf_putc(VarOutBuf *out, char c) {
@@ -634,7 +635,7 @@ uint64_t mt_var_persist_hash(const MtVarPersistSnapshot *snap) {
   if (!snap)
     return h;
   static const unsigned char kTag[7] = {'M', 'T', 'V', 'P', 'S', 'T', '1'};
-  h = vc_fnv_bytes(h, kTag, sizeof(kTag));
+  vc_fnv_bytes(&h, kTag, sizeof(kTag));
   const size_t limit = snap->count <= (size_t)MT_VAR_PERSIST_MAX
                            ? snap->count
                            : (size_t)MT_VAR_PERSIST_MAX;
@@ -642,16 +643,16 @@ uint64_t mt_var_persist_hash(const MtVarPersistSnapshot *snap) {
   for (size_t i = 0U; i < limit; ++i)
     ordered[i] = snap->items[i];
   vc_sort_records_by_id(ordered, limit);
-  h = vc_fnv_u64(h, (uint64_t)limit);
+  vc_fnv_u64(&h, (uint64_t)limit);
   for (size_t i = 0U; i < limit; ++i) {
     const MtVarPersistRecord *r = &ordered[i];
     const MtVarValue canon =
         vc_value_valid(&r->value) ? vc_canonicalize_value(&r->value) : r->value;
-    h = vc_fnv_u64(h, r->id);
-    h = vc_fnv_u32(h, (uint32_t)r->scope);
-    h = vc_fnv_u64(h, r->owner_node_id);
-    h = vc_fnv_u32(h, (uint32_t)r->type);
-    h = vc_fnv_value(h, &canon);
+    vc_fnv_u64(&h, r->id);
+    vc_fnv_u32(&h, (uint32_t)r->scope);
+    vc_fnv_u64(&h, r->owner_node_id);
+    vc_fnv_u32(&h, (uint32_t)r->type);
+    vc_fnv_value(&h, &canon);
   }
   return h;
 }
@@ -800,9 +801,9 @@ MtResult mt_var_persist_format_text(const MtVarPersistSnapshot *snap, char *buf,
       return MT_ERROR_INVALID_ARGUMENT;
     }
   }
-  const uint64_t sum = vc_fnv_bytes((uint64_t)VC_FNV_OFFSET,
-                                    (const unsigned char *)(buf + header_len),
-                                    out.len - header_len);
+  uint64_t sum = (uint64_t)VC_FNV_OFFSET;
+  vc_fnv_bytes(&sum, (const unsigned char *)(buf + header_len),
+               out.len - header_len);
   VarOutBuf chk = {.data = buf + 29U, .cap = 17U, .len = 0U};
   (void)vc_buf_put_hex64(&chk, sum);
   buf[45U] = '\n';
@@ -854,8 +855,8 @@ MtResult mt_var_persist_parse_text(const char *text, size_t len,
     vc_set_status(out_status, MT_VAR_PERSIST_ERR_CHECKSUM);
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const uint64_t actual_sum = vc_fnv_bytes(
-      (uint64_t)VC_FNV_OFFSET, (const unsigned char *)src.data, src.len);
+  uint64_t actual_sum = (uint64_t)VC_FNV_OFFSET;
+  vc_fnv_bytes(&actual_sum, (const unsigned char *)src.data, src.len);
   if (actual_sum != expected_sum) {
     vc_set_status(out_status, MT_VAR_PERSIST_ERR_CHECKSUM);
     return MT_ERROR_INVALID_ARGUMENT;
@@ -962,9 +963,9 @@ MtResult mt_var_store_format_text(const MtVarStore *store, char *buf,
       return MT_ERROR_INVALID_ARGUMENT;
     }
   }
-  const uint64_t sum = vc_fnv_bytes((uint64_t)VC_FNV_OFFSET,
-                                    (const unsigned char *)(buf + header_len),
-                                    out.len - header_len);
+  uint64_t sum = (uint64_t)VC_FNV_OFFSET;
+  vc_fnv_bytes(&sum, (const unsigned char *)(buf + header_len),
+               out.len - header_len);
   VarOutBuf chk = {.data = buf + 24U, .cap = 17U, .len = 0U};
   (void)vc_buf_put_hex64(&chk, sum);
   buf[40U] = '\n';
@@ -1016,8 +1017,8 @@ MtResult mt_var_store_parse_text(const char *text, size_t len,
     vc_set_status(out_status, MT_VAR_PERSIST_ERR_CHECKSUM);
     return MT_ERROR_INVALID_ARGUMENT;
   }
-  const uint64_t actual_sum = vc_fnv_bytes(
-      (uint64_t)VC_FNV_OFFSET, (const unsigned char *)src.data, src.len);
+  uint64_t actual_sum = (uint64_t)VC_FNV_OFFSET;
+  vc_fnv_bytes(&actual_sum, (const unsigned char *)src.data, src.len);
   if (actual_sum != expected_sum) {
     vc_set_status(out_status, MT_VAR_PERSIST_ERR_CHECKSUM);
     return MT_ERROR_INVALID_ARGUMENT;

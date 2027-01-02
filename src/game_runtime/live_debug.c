@@ -299,18 +299,18 @@ bool studio_replay_load_file(StudioReplaySession *rs, const char *path) {
   return true;
 }
 
-static uint64_t replay_fnv_u32(uint64_t h, uint32_t v) {
+static void replay_fnv_u32(uint64_t *h, uint32_t v) {
   unsigned char b[4];
   for (unsigned i = 0U; i < 4U; ++i)
     b[i] = (unsigned char)((v >> (i * 8U)) & 0xFFU);
-  return replay_fnv(h, b, sizeof b);
+  *h = replay_fnv(*h, b, sizeof b);
 }
 
-static uint64_t replay_fnv_u64(uint64_t h, uint64_t v) {
+static void replay_fnv_u64(uint64_t *h, uint64_t v) {
   unsigned char b[8];
   for (unsigned i = 0U; i < 8U; ++i)
     b[i] = (unsigned char)((v >> (i * 8U)) & 0xFFULL);
-  return replay_fnv(h, b, sizeof b);
+  *h = replay_fnv(*h, b, sizeof b);
 }
 
 uint64_t studio_replay_runtime_hash(const MtEditorScene *sc, int64_t score) {
@@ -339,10 +339,10 @@ uint64_t studio_replay_state_hash(const StudioRuntimeDigestInput *in) {
   h = replay_fnv(h, kTag, sizeof kTag);
   if (!in)
     return h;
-  h = replay_fnv_u64(h, (uint64_t)in->score);
+  replay_fnv_u64(&h, (uint64_t)in->score);
   const MtEditorScene *sc = in->scene;
   const uint64_t ncnt = sc ? (uint64_t)sc->count : 0ULL;
-  h = replay_fnv_u64(h, ncnt);
+  replay_fnv_u64(&h, ncnt);
   if (sc) {
     for (size_t i = 0U; i < sc->count; ++i) {
       const MtEditorNode *n = &sc->nodes[i];
@@ -354,30 +354,30 @@ uint64_t studio_replay_state_hash(const StudioRuntimeDigestInput *in) {
       const int64_t sx = (int64_t)llroundf(n->transform.scale.x * 1000.0f);
       const int64_t sy = (int64_t)llroundf(n->transform.scale.y * 1000.0f);
       const int64_t rot = (int64_t)llroundf(n->transform.radians * 1000.0f);
-      h = replay_fnv_u64(h, n->id);
+      replay_fnv_u64(&h, n->id);
       h = replay_fnv(h, &vis, sizeof vis);
-      h = replay_fnv_u64(h, (uint64_t)qx);
-      h = replay_fnv_u64(h, (uint64_t)qy);
-      h = replay_fnv_u64(h, (uint64_t)sx);
-      h = replay_fnv_u64(h, (uint64_t)sy);
-      h = replay_fnv_u64(h, (uint64_t)rot);
+      replay_fnv_u64(&h, (uint64_t)qx);
+      replay_fnv_u64(&h, (uint64_t)qy);
+      replay_fnv_u64(&h, (uint64_t)sx);
+      replay_fnv_u64(&h, (uint64_t)sy);
+      replay_fnv_u64(&h, (uint64_t)rot);
     }
   }
   const uint64_t pcount =
       in->vars ? (uint64_t)mt_var_count_persistent(in->vars) : 0ULL;
   const uint64_t phash = in->vars ? mt_var_store_persistent_hash(in->vars)
                                   : 14695981039346656037ULL;
-  h = replay_fnv_u64(h, pcount);
-  h = replay_fnv_u64(h, phash);
+  replay_fnv_u64(&h, pcount);
+  replay_fnv_u64(&h, phash);
   const StudioFsmBank *fsm = in->fsm;
   const uint32_t fcnt = (fsm && fsm->count > 0) ? (uint32_t)fsm->count : 0U;
-  h = replay_fnv_u32(h, fcnt);
+  replay_fnv_u32(&h, fcnt);
   if (fsm) {
     for (int i = 0; i < fsm->count; ++i) {
       const StudioNodeFsm *f = &fsm->items[i];
       const size_t slen = strlen(f->current_state);
-      h = replay_fnv_u32(h, f->node_id);
-      h = replay_fnv_u32(h, (uint32_t)slen);
+      replay_fnv_u32(&h, f->node_id);
+      replay_fnv_u32(&h, (uint32_t)slen);
       h = replay_fnv(h, f->current_state, slen);
     }
   }
