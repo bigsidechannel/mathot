@@ -322,7 +322,9 @@ def test_linux_packager(tmp: Path) -> None:
             "editor.sh",
             "mathot-editor",
             "mathot-player",
-            "mathot-arcade",
+            "sdk/include/mathot/mathot.h",
+            "sdk/lib/libmathot.a",
+            "sdk/share/mathot/consumer/main.c",
             "editor-data/font.bin",
             "VERSION.txt",
             "README.txt",
@@ -338,16 +340,18 @@ def test_linux_packager(tmp: Path) -> None:
         for forbidden in ("LICENSES/licenses/Tracy.txt", "LICENSES/licenses/SDL3.txt"):
             if f"{pkg_name}/{forbidden}" in members:
                 raise AssertionError(f"Linux arşivinde olmaması gereken lisans: {forbidden}")
-        for app in ("editor.sh", "mathot-editor", "mathot-player", "mathot-arcade"):
+        for app in ("editor.sh", "mathot-editor", "mathot-player"):
             if not (members[f"{pkg_name}/{app}"].mode & stat.S_IXUSR):
                 raise AssertionError(f"Çalıştırma izni eksik: {app}")
+        if f"{pkg_name}/mathot-arcade" in members:
+            raise AssertionError("Linux motor paketinde mathot-arcade olmamalı.")
         if (REPO / "LICENSE").exists() and f"{pkg_name}/LICENSES/LICENSE" not in members:
             raise AssertionError("LICENSE Linux arşivinde eksik.")
 
     # Sembolik bağlantılı derleme girdileri (studyo-teslim.py uyumluluğu): gerçek dosya olarak paketlenmeli
     sym_build = tmp / "linux_sym_build"
     sym_build.mkdir()
-    for app in ("mathot-editor", "mathot-arcade"):
+    for app in ("mathot-editor",):
         (sym_build / app).symlink_to(real_build / app)
     write_exec(sym_build / "mathot-player", make_elf_bytes(b"player"))
     (sym_build / "editor-data").symlink_to(real_build / "editor-data")

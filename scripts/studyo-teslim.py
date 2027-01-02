@@ -35,7 +35,7 @@ RESERVED_WIN_NAMES = (
     | {f"COM{i}" for i in range(1, 10)}
     | {f"LPT{i}" for i in range(1, 10)}
 )
-LINUX_APPS = ("mathot-editor", "mathot-player", "mathot-arcade")
+LINUX_APPS = ("mathot-editor", "mathot-player")
 SDK_LIB_NAMES = ("lib/libmathot.a", "lib/mathot.lib", "lib/libmathot.lib")
 SHOT_NAMES = (
     "delivery-editor-1360x824.png",
@@ -1140,7 +1140,7 @@ def main(argv: list[str] | None = None) -> int:
 
         incomplete = root / "eksik"
         incomplete.mkdir()
-        for name in ("mathot-editor", "mathot-arcade", "editor-data"):
+        for name in ("mathot-editor", "editor-data"):
             (incomplete / name).symlink_to(build_dir / name)
         for case in ("eksik", "çalıştırılamaz"):
             if case == "çalıştırılamaz":
@@ -1179,9 +1179,17 @@ def main(argv: list[str] | None = None) -> int:
         for expected_line in ("app=mathot-editor", f"mathot={version}", "target=linux-x86_64"):
             if expected_line not in ver_lines:
                 raise RuntimeError(f"Linux VERSION.txt beklenen satırı içermiyor: {expected_line}")
-        for forbidden in ("include", "libmathot.a", "CTestTestfile.cmake"):
+        for forbidden in ("include", "libmathot.a", "CTestTestfile.cmake", "mathot-arcade", "gpu-test.cmd"):
             if os.path.lexists(app_dir / forbidden):
                 raise RuntimeError(f"SDK/test dosyası editör arşivine sızmış: {forbidden}")
+        _validate_regular_file(
+            app_dir / "sdk/include/mathot/mathot.h",
+            "sdk/include/mathot/mathot.h",
+            require_nonempty=True,
+        )
+        sdk_libs = [name for name in SDK_LIB_NAMES if (app_dir / "sdk" / name).is_file()]
+        if len(sdk_libs) != 1:
+            raise RuntimeError(f"Linux motor paketinde tek SDK kitaplığı yok: {sdk_libs}")
 
         for name in LINUX_APPS:
             binary = _validate_elf64_executable(app_dir / name, name)

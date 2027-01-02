@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [[ $# -gt 2 ]]; then
-  echo "Hata: Kullanım: $0 [derleme-dizini] [çıktı-dizini]" >&2
+if [[ $# -gt 3 ]]; then
+  echo "Hata: Kullanım: $0 [derleme-dizini] [çıktı-dizini] [sdk-ön-eki]" >&2
   exit 2
 fi
 
@@ -43,7 +43,7 @@ if [[ ! -d "$BUILD" ]]; then
   exit 1
 fi
 
-apps=(mathot-editor mathot-player mathot-arcade)
+apps=(mathot-editor mathot-player)
 for app in "${apps[@]}"; do
   if [[ ! -f "$BUILD/$app" || ! -x "$BUILD/$app" || ! -s "$BUILD/$app" ]]; then
     echo "Hata: $BUILD/$app eksik veya çalıştırılamıyor." >&2
@@ -70,6 +70,19 @@ fi
 if ! first_file="$(find -L "$BUILD/editor-data" -type f -print -quit 2>/dev/null)" || [[ -z "$first_file" ]]; then
   echo "Hata: $BUILD/editor-data boş." >&2
   exit 1
+fi
+
+if [[ $# -ge 3 ]]; then
+  SDK="$3"
+elif [[ -d "$BUILD/sdk" ]]; then
+  SDK="$BUILD/sdk"
+else
+  echo "Hata: SDK ön eki eksik. ${BUILD}/sdk yok." >&2
+  exit 1
+fi
+if [[ -z "${SDK//[[:space:]]/}" || "$SDK" == -* ]]; then
+  echo "Hata: Geçersiz SDK ön eki: $SDK" >&2
+  exit 2
 fi
 
 if [[ ( -e "$OUT_DIR" || -L "$OUT_DIR" ) && ! -d "$OUT_DIR" ]]; then
@@ -108,6 +121,7 @@ for app in "${apps[@]}"; do
   cp -L "$BUILD/$app" "$STAGE/$PKG/"
 done
 cp -RL "$BUILD/editor-data" "$STAGE/$PKG/"
+python3 "$ROOT/scripts/engine_package_list.py" stage-sdk "$SDK" "$STAGE/$PKG/sdk"
 python3 "$ROOT/scripts/package_notices.py" "$STAGE/$PKG"
 cat > "$STAGE/$PKG/VERSION.txt" <<EOF
 app=mathot-editor
@@ -137,14 +151,14 @@ exec ./mathot-editor "$@"
 SCRIPT
 chmod +x "$STAGE/$PKG/editor.sh"
 cat > "$STAGE/$PKG/README.txt" <<EOF
-mathot ${VER} Son Kullanici Uygulamalari (Linux x86_64)
-- ./editor.sh     : Görsel 2D editör (SDL3 3.4.22 + Vulkan 1.3)
-  Sahneye bir resim sürükleyin. S ile kaydedin, L ile açın.
-  editor-data klasörünü koruyun.
-  https://github.com/melihbaha/mathot/blob/v${VER}/apps/studio/README.md
-- ./mathot-player --project "/tam/yol/İlk Proje" ile proje klasörünü açın.
-- ./mathot-arcade  : Star Hopper 2D Ornek Oyun (SDL3 + Vulkan 1.3)
+Mathot ${VER} engine package (Linux x86_64)
+- ./editor.sh: Studio (SDL3 3.4.22 + Vulkan 1.3). Keep the editor-data folder beside it.
+- ./mathot-player --project <project>: play a saved project.
+- sdk/: C23 SDK. Point CMAKE_PREFIX_PATH at this sdk directory.
+The GPU test kit is not included.
+https://github.com/melihbaha/mathot/blob/v${VER}/apps/studio/README.md
 EOF
+python3 "$ROOT/scripts/engine_package_list.py" assert-staged "$STAGE/$PKG" linux
 
 TMP_TAR="$(mktemp "$OUT_ABS/.${ARCHIVE_NAME}.tmp.XXXXXX")"
 TMP_SHA="$(mktemp "$OUT_ABS/.${ARCHIVE_NAME}.sha256.tmp.XXXXXX")"

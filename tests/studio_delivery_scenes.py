@@ -769,9 +769,9 @@ def test_studyo_teslim(tmp: Path, wrapper: Path) -> None:
     populate_build_dir(non_elf_bdir, wrapper)
     (non_elf_bdir / "mathot-editor").write_text("#!/bin/sh\n", encoding="utf-8")
     (non_elf_bdir / "mathot-editor").chmod(0o755)
-    no_arcade_bdir = base / "no_arcade"
-    populate_build_dir(no_arcade_bdir, wrapper)
-    (no_arcade_bdir / "mathot-arcade").unlink()
+    no_sdk_bdir = base / "no_sdk"
+    populate_build_dir(no_sdk_bdir, wrapper)
+    shutil.rmtree(no_sdk_bdir / "sdk")
     empty_ed_bdir = base / "empty_ed"
     populate_build_dir(empty_ed_bdir, wrapper)
     (empty_ed_bdir / "editor-data/sample.dat").unlink()
@@ -812,7 +812,7 @@ def test_studyo_teslim(tmp: Path, wrapper: Path) -> None:
         ([sys.executable, str(TESLIM_PY), "/dev/null", "--repo-root", str(syn)], "/dev/null"),
         ([sys.executable, str(TESLIM_PY), str(sym_bdir), "--repo-root", str(syn)], "symlink build_dir"),
         ([sys.executable, str(TESLIM_PY), str(non_elf_bdir), "--repo-root", str(syn)], "non-ELF binary"),
-        ([sys.executable, str(TESLIM_PY), str(no_arcade_bdir), "--repo-root", str(syn)], "missing mathot-arcade"),
+        ([sys.executable, str(TESLIM_PY), str(no_sdk_bdir), "--repo-root", str(syn)], "missing sdk"),
         ([sys.executable, str(TESLIM_PY), str(empty_ed_bdir), "--repo-root", str(syn)], "empty editor-data"),
         ([sys.executable, str(TESLIM_PY), str(sym_ed_bdir), "--repo-root", str(syn)], "symlink in editor-data"),
         ([sys.executable, str(TESLIM_PY), str(bdir), "--repo-root", str(bad_png_repo)], "corrupt PNG fixture"),
