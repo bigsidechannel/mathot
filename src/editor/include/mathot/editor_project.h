@@ -17,7 +17,7 @@ enum {
   MT_PROJECT_VERSION_MAX = 32,
   MT_HUB_RECENT_MAX = 16,
   MT_HUB_PATH_MAX = 512,
-  MT_HUB_TEMPLATE_MAX = 16,
+  MT_HUB_TEMPLATE_MAX = 64,
   MT_HUB_PREVIEW_NODES_MAX = 16,
 };
 
@@ -130,7 +130,19 @@ typedef struct {
   uint32_t features;    /**< MT_TPL_FEAT_* capability flags. */
   uint32_t accent_rgb;  /**< Obsidian Dark card accent color. */
   size_t node_count;    /**< Initial node count in the main scene. */
+  bool has_module;      /**< Whether the template includes C23 SDK & module. */
 } MtHubTemplateInfo;
+
+/** @brief Computed pagination slice for an arbitrary-size template catalog. */
+typedef struct {
+  size_t total_items;    /**< Total matching catalog items. */
+  size_t per_page;       /**< Items per page (>= 1). */
+  size_t requested_page; /**< Caller-requested 0-based page index. */
+  size_t page_count;     /**< Total pages (>= 1). */
+  size_t current_page;   /**< Clamped 0-based page index. */
+  size_t start_index;    /**< First item index on current page. */
+  size_t item_count;     /**< Number of items on current page. */
+} MtHubPageWindow;
 
 /** @brief Tür şablonundan yeni proje oluşturma girdisi. */
 typedef struct {
@@ -148,7 +160,7 @@ typedef struct {
   const char *editor_data_dir; /**< İsteğe bağlı editor-data klasörü. */
 } MtHubCopyShowcaseSpec;
 
-/** @brief Yerleşik başlangıç şablonu sayısını döndürür (15). */
+/** @brief Yerleşik başlangıç şablonu sayısını döndürür. */
 size_t mt_editor_hub_template_count(void);
 
 /** @brief Dizine göre şablon üstverisini döndürür; sınır dışında NULL. */
@@ -156,6 +168,11 @@ const MtHubTemplateInfo *mt_editor_hub_template_at(size_t index);
 
 /** @brief Kimliğe göre şablon üstverisini arar; bulunamazsa NULL. */
 const MtHubTemplateInfo *mt_editor_hub_template_find(const char *template_id);
+
+/** @brief Her boyuttaki şablon kataloğu (0, 15, 17+) için sayfalama aralığını
+ * hesaplar; kesme veya taşma yapmaz. */
+MtHubPageWindow mt_editor_hub_paginate(size_t total_items, size_t per_page,
+                                       size_t requested_page);
 
 /**
  * @brief Seçilen tür şablonundan sürümlü Mathot projesi, ana sahne ve C23

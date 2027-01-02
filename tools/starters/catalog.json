@@ -1,5 +1,36 @@
 [
   {
+    "id": "empty_2d",
+    "pickup": "",
+    "title": "Empty 2D",
+    "category": "Core",
+    "description": "Start completely empty with zero nodes, rules, HUD, scripts, or demo assets.",
+    "features": [],
+    "accent": "64748B",
+    "include_module": false,
+    "speed": 0,
+    "side_scroll": false,
+    "nodes": []
+  },
+  {
+    "id": "minimal_showcase",
+    "pickup": "TargetMarker",
+    "title": "Minimal Technical Showcase",
+    "category": "Core",
+    "description": "Minimal technical scene with movement, pickup and C23 module hot-reload.",
+    "features": ["physics"],
+    "accent": "38BDF8",
+    "include_module": true,
+    "speed": 5,
+    "side_scroll": false,
+    "nodes": [
+      ["FloorAnchor", "ground.png", 0, -2.8, 10.0, 1.4, 0, true],
+      ["ObstacleBlock", "box.png", 0, 0, 1.2, 1.2, 0, true],
+      ["Player", "player.png", -3.2, 0, 1.4, 1.47, 0, true],
+      ["TargetMarker", "goal.png", 3.2, 0, 1.08, 1.32, 0, true]
+    ]
+  },
+  {
     "id": "blank",
     "pickup": "",
     "title": "Blank 2D",

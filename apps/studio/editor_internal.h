@@ -113,7 +113,7 @@ bool editor_event(Studio *s, SDL_Event ev);
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);
 
 /* hub_ui.c */
-enum { STUDIO_HUB_TEST_STEPS = 18 };
+enum { STUDIO_HUB_TEST_STEPS = 24 };
 typedef struct {
   bool hub_open;
   bool compact;

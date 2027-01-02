@@ -421,25 +421,55 @@ static void write_outdated_mtproj(const char *dir) {
 }
 
 static void check_hub_templates_and_health(void) {
-  CHECK(mt_editor_hub_template_count() == 15U);
+  const size_t tpl_count = mt_editor_hub_template_count();
+  CHECK(tpl_count == 17U);
+  CHECK(tpl_count > 16U);
   CHECK(mt_editor_hub_template_at(99U) == NULL);
   CHECK(mt_editor_hub_template_find(NULL) == NULL);
   CHECK(mt_editor_hub_template_find("") == NULL);
   CHECK(mt_editor_hub_template_find("nonexistent") == NULL);
 
-  for (size_t i = 0; i < 15U; ++i) {
+  for (size_t i = 0; i < tpl_count; ++i) {
     const MtHubTemplateInfo *info = mt_editor_hub_template_at(i);
     CHECK(info != NULL && info->id != NULL && info->id[0] != '\0');
     CHECK(info->title != NULL && info->title[0] != '\0');
     CHECK(info->category != NULL && info->category[0] != '\0');
     CHECK(info->summary != NULL && info->summary[0] != '\0');
-    CHECK(info->node_count >= 1U);
+    if (strcmp(info->id, "empty_2d") == 0) {
+      CHECK(info->node_count == 0U);
+      CHECK(!info->has_module);
+    } else {
+      CHECK(info->node_count >= 1U);
+      CHECK(info->has_module);
+    }
     CHECK(mt_editor_hub_template_find(info->id) == info);
-    for (size_t j = i + 1U; j < 15U; ++j) {
+    for (size_t j = i + 1U; j < tpl_count; ++j) {
       const MtHubTemplateInfo *other = mt_editor_hub_template_at(j);
       CHECK(other != NULL && strcmp(info->id, other->id) != 0);
     }
   }
+
+  /* Pagination coverage: empty (0), 15, 16, 17, and >16 (25, 100) catalogs. */
+  const MtHubPageWindow w0 = mt_editor_hub_paginate(0U, 6U, 0U);
+  CHECK(w0.page_count == 1U && w0.current_page == 0U && w0.start_index == 0U &&
+        w0.item_count == 0U);
+  const MtHubPageWindow w0_oob = mt_editor_hub_paginate(0U, 0U, 5U);
+  CHECK(w0_oob.per_page == 1U && w0_oob.page_count == 1U &&
+        w0_oob.item_count == 0U);
+  const MtHubPageWindow w15 = mt_editor_hub_paginate(15U, 6U, 2U);
+  CHECK(w15.page_count == 3U && w15.current_page == 2U &&
+        w15.start_index == 12U && w15.item_count == 3U);
+  const MtHubPageWindow w17_p2 = mt_editor_hub_paginate(17U, 6U, 2U);
+  CHECK(w17_p2.page_count == 3U && w17_p2.current_page == 2U &&
+        w17_p2.start_index == 12U && w17_p2.item_count == 5U);
+  const MtHubPageWindow w17_clamp = mt_editor_hub_paginate(17U, 6U, 99U);
+  CHECK(w17_clamp.current_page == 2U && w17_clamp.item_count == 5U);
+  const MtHubPageWindow w25 = mt_editor_hub_paginate(25U, 6U, 4U);
+  CHECK(w25.page_count == 5U && w25.current_page == 4U &&
+        w25.start_index == 24U && w25.item_count == 1U);
+  const MtHubPageWindow w100 = mt_editor_hub_paginate(100U, 6U, 16U);
+  CHECK(w100.page_count == 17U && w100.current_page == 16U &&
+        w100.start_index == 96U && w100.item_count == 4U);
 
   /* Mock editor-data directory so test is CWD-independent. */
   const char *mock_data = "hub_mock_data";
@@ -458,10 +488,13 @@ static void check_hub_templates_and_health(void) {
     CHECK(write_text_path((TestWriteSpec){.path = mp, .text = "stub"}));
   }
 
-  /* Create and verify representative templates across all categories. */
+  /* Create and verify representative templates across all categories, including
+     Empty 2D (0 nodes, no module/SDK/demo assets) and Minimal Technical
+     Showcase. */
   static const char *const kSampleTpls[] = {
-      "blank",  "metroidvania", "roguelike",   "fighter",
-      "rhythm", "visual_novel", "deckbuilder", "endless_runner",
+      "empty_2d",    "minimal_showcase", "blank",  "metroidvania",
+      "roguelike",   "fighter",          "rhythm", "visual_novel",
+      "deckbuilder", "endless_runner",
   };
   for (size_t i = 0; i < sizeof(kSampleTpls) / sizeof(kSampleTpls[0]); ++i) {
     char dir[128] = {0};
@@ -482,9 +515,54 @@ static void check_hub_templates_and_health(void) {
     MtHubRecentEntry entry = {0};
     CHECK(mt_editor_hub_inspect_project(dir, &entry) == MT_SUCCESS);
     CHECK(entry.health_flags == MT_HUB_HEALTH_OK);
-    CHECK(entry.scene_node_count >= 1U && entry.preview_count >= 1U);
+    if (strcmp(kSampleTpls[i], "empty_2d") == 0) {
+      CHECK(entry.scene_node_count == 0U && entry.preview_count == 0U);
+      char mod_chk[256] = {0};
+      char sdk_chk[256] = {0};
+      char png_chk[256] = {0};
+      CHECK(join_pair((TestJoinSpec){.dst = mod_chk,
+                                     .cap = sizeof(mod_chk),
+                                     .prefix = dir,
+                                     .suffix = "/src/game_module.c"}));
+      CHECK(join_pair((TestJoinSpec){.dst = sdk_chk,
+                                     .cap = sizeof(sdk_chk),
+                                     .prefix = dir,
+                                     .suffix = "/include/mathot_sdk2d.h"}));
+      CHECK(join_pair((TestJoinSpec){.dst = png_chk,
+                                     .cap = sizeof(png_chk),
+                                     .prefix = dir,
+                                     .suffix = "/assets/player.png"}));
+#ifdef _WIN32
+      CHECK(open_u8(mod_chk, L"rb") == NULL);
+      CHECK(open_u8(sdk_chk, L"rb") == NULL);
+      CHECK(open_u8(png_chk, L"rb") == NULL);
+#else
+      CHECK(open_u8(mod_chk, "rb") == NULL);
+      CHECK(open_u8(sdk_chk, "rb") == NULL);
+      CHECK(open_u8(png_chk, "rb") == NULL);
+#endif
+    } else {
+      CHECK(entry.scene_node_count >= 1U && entry.preview_count >= 1U);
+    }
     rm_tree_shallow_hub(dir);
   }
+
+  /* Invalid editor_data_dir must fail BEFORE creating destination directory. */
+  const char *bad_data_dst = "hub_bad_data_dst";
+  rm_tree_shallow_hub(bad_data_dst);
+  MtEditorProject bad_out = {.format_version = 99};
+  CHECK(mt_editor_hub_create_from_template(
+            (MtHubCreateFromTemplateSpec){
+                .directory = bad_data_dst,
+                .name = "BadData",
+                .template_id = "minimal_showcase",
+                .editor_data_dir = "hub_missing_editor_data_xyz",
+            },
+            &bad_out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(bad_out.format_version == 99);
+  MtHubRecentEntry bad_entry = {0};
+  CHECK(mt_editor_hub_inspect_project(bad_data_dst, &bad_entry) == MT_SUCCESS);
+  CHECK((bad_entry.health_flags & MT_HUB_WARN_MISSING_PROJECT) != 0U);
 
   /* Negative template creation preserves sentinel and existing files. */
   const char *clash_dir = "hub_clash_dir";

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Starter project generator for Mathot 2.1 (15 genre templates).
+"""Starter project generator for Mathot 2.1 (Empty 2D, Showcase & genre templates).
 
 Generates a checksum-verified Mathot Studio project (`project.mtproj`,
 `scenes/main.mtscene`), starter PNG assets, single-header C23 gameplay SDK
 (`include/mathot_sdk2d.h`), template gameplay module (`src/game_module.c`),
-and pre-configured VS Code + clangd files.
+and pre-configured VS Code + clangd files when the template includes a module.
 """
 
 from __future__ import annotations
@@ -24,13 +24,15 @@ BLOCKED_POSIX_ROOTS = (Path("/dev"), Path("/proc"), Path("/sys"))
 STARTERS = Path(__file__).resolve().parent / "starters"
 
 
-def read_catalog() -> dict[str, dict]:
+def read_catalog(catalog_path: Path | None = None) -> dict[str, dict]:
     """Use the same world-space scene data and draw order as the Project Hub."""
+    source = STARTERS / "catalog.json" if catalog_path is None else catalog_path
     catalog = {}
-    for item in json.loads((STARTERS / "catalog.json").read_text(encoding="utf-8")):
+    for item in json.loads(source.read_text(encoding="utf-8")):
         key = item.pop("id")
         if key in catalog:
             raise ValueError(f"Duplicate starter ID: {key}")
+        item["include_module"] = bool(item.get("include_module", True))
         item["assets"] = list(dict.fromkeys(node[1] for node in item["nodes"]))
         item["nodes"] = [
             (i, 0, x, y, angle, w, h, visible, name, f"assets/{asset}")
@@ -115,22 +117,45 @@ def create_project(template: str, target_dir: Path, project_name: str | None = N
 
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     spec = TEMPLATES[template]
+    include_module = bool(spec.get("include_module", True))
 
-    module = build_game_module_c(template)
-    for asset in [*spec["assets"], "mathot_sdk2d.h"]:
+    required_assets = list(spec["assets"])
+    if include_module:
+        required_assets.append("mathot_sdk2d.h")
+    for asset in required_assets:
         if not (ASSETS_DIR / asset).is_file():
             raise FileNotFoundError(f"Missing starter asset: {asset}")
 
-    for sub in ("assets", "scenes", "include", "src", "scripts", "build", ".vscode"):
+    subdirs = ("assets", "scenes", "include", "src", "scripts", "build", ".vscode") if include_module else ("assets", "scenes")
+    for sub in subdirs:
         (target / sub).mkdir(parents=True, exist_ok=True)
 
     for asset_name in spec["assets"]:
         shutil.copy2(ASSETS_DIR / asset_name, target / "assets" / asset_name)
-    shutil.copy2(ASSETS_DIR / "mathot_sdk2d.h", target / "include" / "mathot_sdk2d.h")
 
     # Hash the exact bytes written, including LF on Windows.
     (target / "project.mtproj").write_bytes(build_project_text(name, version).encode("utf-8"))
     (target / "scenes" / "main.mtscene").write_bytes(build_scene_text(spec["nodes"]).encode("utf-8"))
+
+    if not include_module:
+        (target / "README.md").write_text(
+            f"# {name}\n\n"
+            f"Created with Mathot {version} (`{template}` template).\n\n"
+            "## Open in Mathot Studio\n\n"
+            "```bash\n"
+            "mathot-editor project.mtproj\n"
+            "```\n\n"
+            "## Run in Mathot Player\n\n"
+            "```bash\n"
+            "mathot-player --project .\n"
+            "```\n\n"
+            "This project starts completely empty with zero nodes, rules, HUD widgets, scripts, or demo assets.\n",
+            encoding="utf-8",
+        )
+        return target
+
+    module = build_game_module_c(template)
+    shutil.copy2(ASSETS_DIR / "mathot_sdk2d.h", target / "include" / "mathot_sdk2d.h")
     (target / "src" / "game_module.c").write_bytes(module.encode("utf-8"))
     (target / "scripts" / ".gitignore").write_text("game_module.so\ngame_module.dll\n*.hot.*\n", encoding="utf-8")
     (target / "compile_flags.txt").write_text("-std=c2x\n-Iinclude\n-Wall\n-Wextra\n", encoding="utf-8")
@@ -203,11 +228,11 @@ def create_project(template: str, target_dir: Path, project_name: str | None = N
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Create a starter Mathot 2D project from 15 genre templates.")
+    parser = argparse.ArgumentParser(description="Create a starter Mathot 2D project from built-in templates.")
     parser.add_argument("--list", action="store_true", help="List available starter templates.")
     parser.add_argument("--category", help="Filter listed templates by category.")
     parser.add_argument("--json", action="store_true", help="Print template list as JSON.")
-    parser.add_argument("template", nargs="?", help="Template ID (e.g. blank, platformer, metroidvania).")
+    parser.add_argument("template", nargs="?", help="Template ID (e.g. empty_2d, minimal_showcase, platformer).")
     parser.add_argument("target", nargs="?", help="Destination project directory.")
     parser.add_argument("--name", help="Display name stored in project.mtproj.")
     args = parser.parse_args(argv)
@@ -226,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
                     "category": cat,
                     "description": str(meta["description"]),
                     "features": list(meta["features"]),
+                    "include_module": bool(meta.get("include_module", True)),
                     "node_count": len(meta["nodes"]),
                 }
             )

@@ -61,20 +61,44 @@ static bool hub_template_matches_cat(const MtHubTemplateInfo *info, int cat) {
   return SDL_strcmp(info->category, kHubCategories[cat]) == 0;
 }
 
+static size_t hub_count_filtered(int cat) {
+  const size_t total = mt_editor_hub_template_count();
+  size_t count = 0U;
+  for (size_t i = 0U; i < total; ++i) {
+    if (hub_template_matches_cat(mt_editor_hub_template_at(i), cat))
+      ++count;
+  }
+  return count;
+}
+
 typedef struct {
   int cat;
+  size_t start;
   int *out_idx;
-} HubFilterQuery;
+  size_t max_out;
+} HubPageQuery;
 
-static int hub_collect_filtered(HubFilterQuery query) {
+static size_t hub_collect_page(HubPageQuery query) {
   const size_t total = mt_editor_hub_template_count();
-  int n = 0;
-  for (size_t i = 0; i < total && n < MT_HUB_TEMPLATE_MAX; ++i) {
-    const MtHubTemplateInfo *info = mt_editor_hub_template_at(i);
-    if (hub_template_matches_cat(info, query.cat))
-      query.out_idx[n++] = (int)i;
+  size_t seen = 0U;
+  size_t out = 0U;
+  for (size_t i = 0U; i < total && out < query.max_out; ++i) {
+    if (!hub_template_matches_cat(mt_editor_hub_template_at(i), query.cat))
+      continue;
+    if (seen >= query.start)
+      query.out_idx[out++] = (int)i;
+    ++seen;
   }
-  return n;
+  return out;
+}
+
+static int hub_first_filtered(int cat) {
+  const size_t total = mt_editor_hub_template_count();
+  for (size_t i = 0U; i < total; ++i) {
+    if (hub_template_matches_cat(mt_editor_hub_template_at(i), cat))
+      return (int)i;
+  }
+  return -1;
 }
 
 static void hub_editor_data_path(char *out_buf, size_t cap) {
@@ -341,43 +365,49 @@ static void hub_draw_template_grid(Studio *s, MtRect pane) {
   }
   fy += 36.0f;
 
-  int filtered[MT_HUB_TEMPLATE_MAX] = {0};
-  const int fcount = hub_collect_filtered(
-      (HubFilterQuery){.cat = s->edit->hub_cat_filter, .out_idx = filtered});
-  const int pages = fcount > 0 ? (fcount + HUB_TEMPLATES_PER_PAGE - 1) /
-                                     HUB_TEMPLATES_PER_PAGE
-                               : 1;
-  if (s->edit->hub_scroll >= pages)
-    s->edit->hub_scroll = pages - 1;
-  if (s->edit->hub_scroll < 0)
-    s->edit->hub_scroll = 0;
+  const size_t fcount = hub_count_filtered(s->edit->hub_cat_filter);
+  const size_t req_page =
+      s->edit->hub_scroll > 0 ? (size_t)s->edit->hub_scroll : 0U;
+  const MtHubPageWindow page =
+      mt_editor_hub_paginate(fcount, HUB_TEMPLATES_PER_PAGE, req_page);
+  s->edit->hub_scroll = (int)page.current_page;
 
-  bool sel_in_filter = false;
-  for (int i = 0; i < fcount; ++i) {
-    if (filtered[i] == s->edit->hub_selected_template) {
-      sel_in_filter = true;
-      break;
-    }
+  const MtHubTemplateInfo *cur_sel =
+      s->edit->hub_selected_template >= 0
+          ? mt_editor_hub_template_at((size_t)s->edit->hub_selected_template)
+          : NULL;
+  if (!hub_template_matches_cat(cur_sel, s->edit->hub_cat_filter)) {
+    const int first = hub_first_filtered(s->edit->hub_cat_filter);
+    s->edit->hub_selected_template = first >= 0 ? first : 0;
   }
-  if (!sel_in_filter && fcount > 0)
-    s->edit->hub_selected_template = filtered[0];
 
-  const int start = s->edit->hub_scroll * HUB_TEMPLATES_PER_PAGE;
+  int page_idx[HUB_TEMPLATES_PER_PAGE] = {0};
+  const size_t shown = hub_collect_page((HubPageQuery){
+      .cat = s->edit->hub_cat_filter,
+      .start = page.start_index,
+      .out_idx = page_idx,
+      .max_out = HUB_TEMPLATES_PER_PAGE,
+  });
   const float col_gap = 10.0f;
   const float row_gap = 10.0f;
   const float card_w = floorf((pane.width - col_gap) * 0.5f);
   const float card_h = 98.0f;
 
-  for (int slot = 0; slot < HUB_TEMPLATES_PER_PAGE; ++slot) {
-    const int fi = start + slot;
-    if (fi >= fcount)
-      break;
-    const int tidx = filtered[fi];
+  if (shown == 0U) {
+    studio_ui_rounded_framed(s, studio_ui_area(fx, fy, pane.width, 72.0f),
+                             th->radius_card, th->surface, th->border);
+    studio_ui_label(s, fx + 14.0f, fy + 36.0f, 0, th->text_secondary,
+                    "No templates available in this category.",
+                    pane.width - 28.0f);
+  }
+
+  for (size_t slot = 0U; slot < shown; ++slot) {
+    const int tidx = page_idx[slot];
     const MtHubTemplateInfo *info = mt_editor_hub_template_at((size_t)tidx);
     if (info == NULL)
       continue;
-    const int col = slot % 2;
-    const int row = slot / 2;
+    const int col = (int)(slot % 2U);
+    const int row = (int)(slot / 2U);
     const MtRect card =
         studio_ui_area(fx + (float)col * (card_w + col_gap),
                        fy + (float)row * (card_h + row_gap), card_w, card_h);
@@ -397,7 +427,11 @@ static void hub_draw_template_grid(Studio *s, MtRect pane) {
                     info->summary, card.width - 24.0f);
 
     char fbuf[64] = {0};
-    SDL_snprintf(fbuf, sizeof(fbuf), "%zu nodes", info->node_count);
+    if (info->node_count == 0U && !info->has_module) {
+      SDL_strlcpy(fbuf, "0 nodes · Empty", sizeof(fbuf));
+    } else {
+      SDL_snprintf(fbuf, sizeof(fbuf), "%zu nodes", info->node_count);
+    }
     if ((info->features & MT_TPL_FEAT_PHYSICS) != 0U)
       SDL_strlcat(fbuf, " · Phys", sizeof(fbuf));
     if ((info->features & MT_TPL_FEAT_TILEMAP) != 0U)
@@ -418,7 +452,9 @@ static void hub_draw_template_grid(Studio *s, MtRect pane) {
       studio_ui_area(fx, pane.y + pane.height - 76.0f, pane.width, 76.0f);
   studio_ui_rounded_framed(s, foot, th->radius_card, th->surface, th->border);
   const MtHubTemplateInfo *sel =
-      mt_editor_hub_template_at((size_t)s->edit->hub_selected_template);
+      fcount > 0U
+          ? mt_editor_hub_template_at((size_t)s->edit->hub_selected_template)
+          : NULL;
   if (sel != NULL) {
     studio_ui_left_accent_bar(s, foot, sel->accent_rgb);
     studio_ui_label_ui(s, foot.x + 14.0f, foot.y + 24.0f, 1, th->text_primary,
@@ -428,12 +464,13 @@ static void hub_draw_template_grid(Studio *s, MtRect pane) {
   }
 
   char pbuf[24] = {0};
-  SDL_snprintf(pbuf, sizeof(pbuf), "%d/%d", s->edit->hub_scroll + 1, pages);
+  SDL_snprintf(pbuf, sizeof(pbuf), "%zu/%zu", page.current_page + 1U,
+               page.page_count);
   const float rx = foot.x + foot.width - 14.0f;
   studio_ui_ui_button(
       s, studio_ui_area(rx - 132.0f, foot.y + 12.0f, 132.0f, 28.0f),
       HUB_CREATE_TEMPLATE, s->edit->hub_selected_template, -1, "Create Project",
-      true, false, BTN_PRIMARY);
+      sel != NULL, false, BTN_PRIMARY);
   studio_ui_button(s, studio_ui_area(rx - 132.0f, foot.y + 44.0f, 40.0f, 22.0f),
                    HUB_PAGE, -1, -1, "<", false);
   studio_ui_label(s, rx - 80.0f, foot.y + 55.0f, 0, th->text_secondary, pbuf,
@@ -658,14 +695,12 @@ bool studio_hub_activate(Studio *s, Hit h) {
     }
     return true;
   case HUB_PAGE: {
-    int filtered[MT_HUB_TEMPLATE_MAX] = {0};
-    const int fcount = hub_collect_filtered(
-        (HubFilterQuery){.cat = s->edit->hub_cat_filter, .out_idx = filtered});
-    const int pages = fcount > 0 ? (fcount + HUB_TEMPLATES_PER_PAGE - 1) /
-                                       HUB_TEMPLATES_PER_PAGE
-                                 : 1;
-    const int next = s->edit->hub_scroll + h.index;
-    if (next >= 0 && next < pages) {
+    const size_t fcount = hub_count_filtered(s->edit->hub_cat_filter);
+    const MtHubPageWindow cur = mt_editor_hub_paginate(
+        fcount, HUB_TEMPLATES_PER_PAGE,
+        s->edit->hub_scroll > 0 ? (size_t)s->edit->hub_scroll : 0U);
+    const int next = (int)cur.current_page + h.index;
+    if (next >= 0 && (size_t)next < cur.page_count) {
       s->edit->hub_scroll = next;
       s->edit->hub_status_error = false;
     }
@@ -861,16 +896,22 @@ bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact) {
   char old_dir[1024] = {0};
   char deleted_dir[1024] = {0};
   char new_mv_dir[1024] = {0};
+  char new_empty_dir[1024] = {0};
   char missing_dir[1024] = {0};
   char recent_file[1024] = {0};
   SDL_snprintf(healthy_dir, sizeof(healthy_dir), "%s/healthy_plat", tmp_dir);
   SDL_snprintf(old_dir, sizeof(old_dir), "%s/outdated_proj", tmp_dir);
   SDL_snprintf(deleted_dir, sizeof(deleted_dir), "%s/deleted_recent", tmp_dir);
   SDL_snprintf(new_mv_dir, sizeof(new_mv_dir), "%s/new_mv", tmp_dir);
+  SDL_snprintf(new_empty_dir, sizeof(new_empty_dir), "%s/new_empty_2d",
+               tmp_dir);
   SDL_snprintf(missing_dir, sizeof(missing_dir), "%s/missing_project", tmp_dir);
   SDL_snprintf(recent_file, sizeof(recent_file), "%s/hub_recent.txt", tmp_dir);
+  const int empty_idx = hub_find_template_index("empty_2d");
+  const int showcase_idx = hub_find_template_index("minimal_showcase");
   const int mv_idx = hub_find_template_index("metroidvania");
-  if (mv_idx < 0)
+  const int last_idx = (int)mt_editor_hub_template_count() - 1;
+  if (empty_idx < 0 || showcase_idx < 0 || mv_idx < 0 || last_idx < 16)
     return false;
 
   switch (step) {
@@ -1094,13 +1135,59 @@ bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact) {
     if (!s->hub_open || !s->edit->hub_drawn || s->edit->workspace_drawn ||
         s->has_project || s->app.scene.count != 0U || s->ui_clipped_count != 0)
       return false;
+    /* D17.2: Verify 17+ template pagination across all 3 pages and Empty 2D. */
+    s->edit->hub_cat_filter = 0;
+    s->edit->hub_scroll = 0;
+    return studio_test_click(s, HUB_TAB, 0);
+  case 18:
+    if (s->edit->hub_tab != 0 || s->edit->hub_cat_filter != 0 ||
+        s->edit->hub_scroll != 0 || s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_PAGE, 1);
+  case 19:
+    if (s->edit->hub_scroll != 1 || s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_PAGE, 1);
+  case 20:
+    /* Page 3/3 shows templates beyond index 15 (17th template selectable). */
+    if (s->edit->hub_scroll != 2 || s->ui_clipped_count != 0)
+      return false;
+    return studio_test_click(s, HUB_SELECT_TEMPLATE, last_idx);
+  case 21:
+    if (s->edit->hub_selected_template != last_idx || s->ui_clipped_count != 0)
+      return false;
+    /* Switch to Core category: includes Empty 2D + Minimal Technical Showcase
+     * and auto-selects Empty 2D (index 0). */
+    return studio_test_click(s, HUB_CAT_FILTER, 1);
+  case 22:
+    if (s->edit->hub_cat_filter != 1 || s->edit->hub_scroll != 0 ||
+        s->edit->hub_selected_template != empty_idx || s->ui_clipped_count != 0)
+      return false;
+    SDL_strlcpy(s->edit->hub_target_dir, new_empty_dir,
+                sizeof(s->edit->hub_target_dir));
+    return studio_test_click(s, HUB_CREATE_TEMPLATE, empty_idx);
+  case 23: {
+    char empty_mod[1150] = {0};
+    char empty_sdk[1150] = {0};
+    SDL_snprintf(empty_mod, sizeof(empty_mod), "%s/src/game_module.c",
+                 new_empty_dir);
+    SDL_snprintf(empty_sdk, sizeof(empty_sdk), "%s/include/mathot_sdk2d.h",
+                 new_empty_dir);
+    if (!s->has_project || s->hub_open || !s->edit->workspace_drawn ||
+        s->sample_scene_loaded || s->app.scene.count != 0U ||
+        s->var_store.count != 0U || s->studio_rule_count != 0 ||
+        s->game_ui.count != 0 || SDL_GetPathInfo(empty_mod, NULL) ||
+        SDL_GetPathInfo(empty_sdk, NULL) || s->ui_clipped_count != 0)
+      return false;
     printf("HUB_TEST_OK compact=%d templates=%zu recent=%zu warnings=1 "
-           "created=metroidvania empty_start=1 esc_blocked=1 missing_recent=1 "
-           "close_guard=1 sample_explicit=1 clipped=0\n",
+           "created=metroidvania empty_2d=1 pages_17=1 empty_start=1 "
+           "esc_blocked=1 missing_recent=1 close_guard=1 sample_explicit=1 "
+           "clipped=0\n",
            compact ? 1 : 0, mt_editor_hub_template_count(),
            s->edit->hub_recent.count);
     fflush(stdout);
     return true;
+  }
   default:
     return false;
   }

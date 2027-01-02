@@ -75,6 +75,7 @@ typedef struct {
 
 typedef struct {
   MtHubTemplateInfo info;
+  bool include_module;
   const char *assets[MT_HUB_MAX_ASSETS_PER_TEMPLATE];
   size_t asset_count;
   HubNodeDef nodes[MT_HUB_MAX_NODES_PER_TEMPLATE];
@@ -82,10 +83,6 @@ typedef struct {
 } HubTemplateDef;
 
 #include "mathot_starters.inc"
-
-enum {
-  MT_HUB_TEMPLATE_COUNT = sizeof(kTemplates) / sizeof(kTemplates[0]),
-};
 
 static bool copy_str(HubStrCopy spec) {
   if (spec.dst == NULL || spec.cap == 0 || spec.src == NULL)
@@ -796,6 +793,35 @@ const MtHubTemplateInfo *mt_editor_hub_template_find(const char *template_id) {
   return NULL;
 }
 
+MtHubPageWindow mt_editor_hub_paginate(size_t total_items, size_t per_page,
+                                       size_t requested_page) {
+  const size_t step = per_page > 0U ? per_page : 1U;
+  if (total_items == 0U) {
+    return (MtHubPageWindow){
+        .total_items = 0U,
+        .per_page = step,
+        .requested_page = requested_page,
+        .page_count = 1U,
+        .current_page = 0U,
+        .start_index = 0U,
+        .item_count = 0U,
+    };
+  }
+  const size_t pages = ((total_items - 1U) / step) + 1U;
+  const size_t cur = requested_page < pages ? requested_page : (pages - 1U);
+  const size_t start = cur * step;
+  const size_t remain = total_items - start;
+  return (MtHubPageWindow){
+      .total_items = total_items,
+      .per_page = step,
+      .requested_page = requested_page,
+      .page_count = pages,
+      .current_page = cur,
+      .start_index = start,
+      .item_count = remain < step ? remain : step,
+  };
+}
+
 MtResult mt_editor_hub_create_from_template(MtHubCreateFromTemplateSpec spec,
                                             MtEditorProject *out) {
   if (spec.directory == NULL || spec.directory[0] == '\0' ||
@@ -814,6 +840,13 @@ MtResult mt_editor_hub_create_from_template(MtHubCreateFromTemplateSpec spec,
   if (tpl == NULL)
     return MT_ERROR_INVALID_ARGUMENT;
 
+  const bool needs_data = tpl->include_module || tpl->asset_count > 0U;
+  if (needs_data && spec.editor_data_dir != NULL &&
+      spec.editor_data_dir[0] != '\0' &&
+      !path_exists_dir(spec.editor_data_dir)) {
+    return MT_ERROR_INVALID_ARGUMENT;
+  }
+
   const char *proj_name = (spec.name != NULL && spec.name[0] != '\0')
                               ? spec.name
                               : path_basename(spec.directory);
@@ -825,30 +858,36 @@ MtResult mt_editor_hub_create_from_template(MtHubCreateFromTemplateSpec spec,
     return res;
 
   char *inc_dir =
-      join_path((HubPathPair){.src = spec.directory, .dst = "include"});
-  char *src_dir = join_path((HubPathPair){.src = spec.directory, .dst = "src"});
+      tpl->include_module
+          ? join_path((HubPathPair){.src = spec.directory, .dst = "include"})
+          : NULL;
+  char *src_dir =
+      tpl->include_module
+          ? join_path((HubPathPair){.src = spec.directory, .dst = "src"})
+          : NULL;
   char *assets_dir =
       join_path((HubPathPair){.src = spec.directory, .dst = "assets"});
   char *scene_path = join_path(
       (HubPathPair){.src = spec.directory, .dst = created.main_scene});
-  char *mod_path = join_path(
-      (HubPathPair){.src = spec.directory, .dst = "src/game_module.c"});
-  if (inc_dir == NULL || src_dir == NULL || assets_dir == NULL ||
-      scene_path == NULL || mod_path == NULL) {
+  char *mod_path = tpl->include_module
+                       ? join_path((HubPathPair){.src = spec.directory,
+                                                 .dst = "src/game_module.c"})
+                       : NULL;
+  if (assets_dir == NULL || scene_path == NULL ||
+      (tpl->include_module &&
+       (inc_dir == NULL || src_dir == NULL || mod_path == NULL))) {
     res = MT_ERROR_OUT_OF_MEMORY;
   } else {
-    res = ensure_subdir(inc_dir);
-    if (res == MT_SUCCESS)
+    res = ensure_subdir(assets_dir);
+    if (res == MT_SUCCESS && tpl->include_module)
+      res = ensure_subdir(inc_dir);
+    if (res == MT_SUCCESS && tpl->include_module)
       res = ensure_subdir(src_dir);
-    if (res == MT_SUCCESS)
-      res = ensure_subdir(assets_dir);
   }
 
-  if (res == MT_SUCCESS && spec.editor_data_dir != NULL &&
+  if (res == MT_SUCCESS && needs_data && spec.editor_data_dir != NULL &&
       spec.editor_data_dir[0] != '\0') {
-    if (!path_exists_dir(spec.editor_data_dir)) {
-      res = MT_ERROR_INVALID_ARGUMENT;
-    } else {
+    if (tpl->include_module) {
       char *sdk_src = join_path(
           (HubPathPair){.src = spec.editor_data_dir, .dst = "mathot_sdk2d.h"});
       char *sdk_dst =
@@ -859,18 +898,18 @@ MtResult mt_editor_hub_create_from_template(MtHubCreateFromTemplateSpec spec,
         res = copy_file_safe((HubPathPair){.src = sdk_src, .dst = sdk_dst});
       free(sdk_src);
       free(sdk_dst);
-      for (size_t i = 0; res == MT_SUCCESS && i < tpl->asset_count; ++i) {
-        char *asrc = join_path(
-            (HubPathPair){.src = spec.editor_data_dir, .dst = tpl->assets[i]});
-        char *adst =
-            join_path((HubPathPair){.src = assets_dir, .dst = tpl->assets[i]});
-        if (asrc == NULL || adst == NULL)
-          res = MT_ERROR_OUT_OF_MEMORY;
-        else if (path_exists_file(asrc))
-          res = copy_file_safe((HubPathPair){.src = asrc, .dst = adst});
-        free(asrc);
-        free(adst);
-      }
+    }
+    for (size_t i = 0; res == MT_SUCCESS && i < tpl->asset_count; ++i) {
+      char *asrc = join_path(
+          (HubPathPair){.src = spec.editor_data_dir, .dst = tpl->assets[i]});
+      char *adst =
+          join_path((HubPathPair){.src = assets_dir, .dst = tpl->assets[i]});
+      if (asrc == NULL || adst == NULL)
+        res = MT_ERROR_OUT_OF_MEMORY;
+      else if (path_exists_file(asrc))
+        res = copy_file_safe((HubPathPair){.src = asrc, .dst = adst});
+      free(asrc);
+      free(adst);
     }
   }
 
@@ -903,7 +942,7 @@ MtResult mt_editor_hub_create_from_template(MtHubCreateFromTemplateSpec spec,
     mt_editor_scene_free(&scene);
   }
 
-  if (res == MT_SUCCESS)
+  if (res == MT_SUCCESS && tpl->include_module)
     res = write_game_module(mod_path, tpl);
 
   free(inc_dir);
@@ -1056,11 +1095,23 @@ MtResult mt_editor_hub_inspect_project(const char *directory,
 
   char *sdk_path = join_path(
       (HubPathPair){.src = directory, .dst = "include/mathot_sdk2d.h"});
-  if (sdk_path == NULL)
+  char *mod_path =
+      join_path((HubPathPair){.src = directory, .dst = "src/game_module.c"});
+  char *sc_dir =
+      join_path((HubPathPair){.src = directory, .dst = "showcase_src"});
+  if (sdk_path == NULL || mod_path == NULL || sc_dir == NULL) {
+    free(sdk_path);
+    free(mod_path);
+    free(sc_dir);
     return MT_ERROR_OUT_OF_MEMORY;
-  if (!path_exists_file(sdk_path))
+  }
+  const bool expects_sdk =
+      path_exists_file(mod_path) || path_exists_dir(sc_dir);
+  if (expects_sdk && !path_exists_file(sdk_path))
     entry.health_flags |= MT_HUB_WARN_MISSING_SDK;
   free(sdk_path);
+  free(mod_path);
+  free(sc_dir);
 
   if (pres == MT_SUCCESS) {
     char *scene_path =

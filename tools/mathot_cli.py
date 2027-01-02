@@ -186,7 +186,7 @@ def _run_hub_suite(args: list[str]) -> int:
                 env=env,
             )
             output = result.stdout + result.stderr
-            expected = f"HUB_TEST_OK compact={1 if mode == 'compact' else 0} templates=15 "
+            expected = f"HUB_TEST_OK compact={1 if mode == 'compact' else 0} templates=17 "
             if (
                 result.returncode != 0
                 or expected not in result.stdout
@@ -219,7 +219,7 @@ def _run_hub_suite(args: list[str]) -> int:
             if expect_mode == "fallback" and missing_proj.exists():
                 sys.stderr.write("--test-hub-open fallback unexpectedly created missing project dir\n")
                 return 1
-    print("hub_ok modes=2 templates=15 warnings=1 created=metroidvania direct_open=1 clipped=0")
+    print("hub_ok modes=2 templates=17 warnings=1 created=metroidvania empty_2d=1 direct_open=1 clipped=0")
     return 0
 
 
