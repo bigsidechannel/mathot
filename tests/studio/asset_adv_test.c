@@ -369,14 +369,20 @@ static bool aa_reopen(Studio *s, char **args) {
             deps.broken_refs);
     return false;
   }
+  const Media *moved_m = studio_find(s, "assets/chars/hero_disk_moved.png");
   const Media *extra_m = studio_find(s, "assets/extra.png");
+  MtTextureMipInfo moved_mip = {0};
   MtTextureMipInfo extra_mip = {0};
-  if (!extra_m ||
+  if (!moved_m ||
+      !mt_texture_get_mip_info(s->renderer, moved_m->texture, &moved_mip) ||
+      moved_mip.mip_mode != MT_TEX_MIPS_ON || moved_mip.mip_levels <= 1U ||
+      moved_mip.view_level_count != moved_mip.mip_levels || !extra_m ||
       !mt_texture_get_mip_info(s->renderer, extra_m->texture, &extra_mip) ||
-      extra_mip.mip_mode != MT_TEX_MIPS_ON || extra_mip.mip_levels <= 1U ||
-      extra_mip.view_level_count != extra_mip.mip_levels) {
-    fprintf(stderr, "asset_adv reopen: D16.2 extra.png mip chain invalid\n");
-    s->layout.viewport = saved_vp;
+      extra_mip.mip_mode != MT_TEX_MIPS_OFF || extra_mip.mip_levels != 1U ||
+      extra_mip.view_level_count != 1U ||
+      extra_mip.color_space != MT_TEX_COLOR_LINEAR ||
+      extra_mip.alpha_mode != MT_TEX_ALPHA_PREMULTIPLIED) {
+    fprintf(stderr, "asset_adv reopen: D16.2 GPU mip metadata mismatch\n");
     return false;
   }
   printf("ASSET_ADV_RENAME_OK hero_id=%llu sfx_id=%llu refs=%d "
