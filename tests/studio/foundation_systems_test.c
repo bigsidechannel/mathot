@@ -1472,9 +1472,56 @@ static bool check_empty_boot_and_hub_d151(void) {
          s->game_ui.count == 0 && s->game_ui.bindings.count == 0U &&
          !s->sample_scene_loaded && !s->sky && !studio_hub_can_close(s);
   }
+  if (ok) {
+    /* D17.1: CLI startup mode resolution (arg-less, --hub, direct dir,
+     * .mtproj, --project, --new-project). */
+    char *const argv_empty[] = {"mathot-editor"};
+    char *const argv_hub[] = {"mathot-editor", "--hub"};
+    char *const argv_compact[] = {"mathot-editor", "--compact"};
+    char *const argv_dir[] = {"mathot-editor", "/tmp/my_game"};
+    char *const argv_mtproj[] = {"mathot-editor",
+                                 "/tmp/my_game/project.mtproj"};
+    char *const argv_flag[] = {"mathot-editor", "--project", "/tmp/my_game"};
+    char *const argv_new[] = {"mathot-editor", "--new-project", "/tmp/new_g",
+                              "NewGame"};
+    StudioStartupCli cli = {0};
+    studio_parse_startup_cli(1, argv_empty, &cli);
+    ok = cli.hub_open && cli.interactive && !cli.open_proj_cli && !cli.compact;
+    studio_parse_startup_cli(2, argv_hub, &cli);
+    ok = ok && cli.hub_open && cli.interactive && !cli.open_proj_cli;
+    studio_parse_startup_cli(2, argv_compact, &cli);
+    ok = ok && cli.hub_open && cli.compact && cli.interactive;
+    studio_parse_startup_cli(2, argv_dir, &cli);
+    ok = ok && !cli.hub_open && cli.open_proj_cli && cli.interactive &&
+         cli.project_path && SDL_strcmp(cli.project_path, "/tmp/my_game") == 0;
+    studio_parse_startup_cli(2, argv_mtproj, &cli);
+    ok = ok && !cli.hub_open && cli.open_proj_cli && cli.project_path &&
+         SDL_strcmp(cli.project_path, "/tmp/my_game/project.mtproj") == 0;
+    studio_parse_startup_cli(3, argv_flag, &cli);
+    ok = ok && !cli.hub_open && cli.open_proj_cli && cli.project_path &&
+         SDL_strcmp(cli.project_path, "/tmp/my_game") == 0;
+    studio_parse_startup_cli(4, argv_new, &cli);
+    ok = ok && !cli.hub_open && cli.new_proj_cli && cli.project_path &&
+         cli.project_name && SDL_strcmp(cli.project_name, "NewGame") == 0;
+  }
+  if (ok) {
+    /* D17.1: Missing recent project click in standalone Hub keeps Hub open with
+     * error status, and Close Project returns cleanly to standalone Hub. */
+    const char *missing = "/tmp/mathot_d151_nonexistent_project";
+    s->edit->hub_recent = (MtHubRecentList){0};
+    ok = mt_editor_hub_recent_record(&s->edit->hub_recent, missing, 10ULL) ==
+             MT_SUCCESS &&
+         studio_hub_activate(s, (Hit){.action = HUB_OPEN_RECENT, .index = 0}) &&
+         s->hub_open && s->edit->hub_status_error && !s->has_project &&
+         s->app.scene.count == 0U && !SDL_GetPathInfo(missing, NULL);
+    ok = ok && studio_hub_activate(s, (Hit){.action = HUB_LOAD_SAMPLE}) &&
+         !s->hub_open && s->sample_scene_loaded && studio_close_project(s) &&
+         s->hub_open && !s->has_project && !s->sample_scene_loaded &&
+         s->app.scene.count == 0U && !studio_hub_can_close(s);
+  }
   if (ok)
     puts("STUDIO_EMPTY_BOOT_D151_OK empty=1 esc_blocked=1 sample_explicit=1 "
-         "missing_safe=1");
+         "missing_safe=1 standalone_hub_d171=1");
   mt_editor_app_shutdown(&s->app);
   studio_edit_free(s);
   studio_runtime_shutdown(s);

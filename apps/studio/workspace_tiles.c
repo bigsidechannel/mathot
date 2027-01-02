@@ -457,9 +457,23 @@ void editor_execute_pending(Studio *s) {
     }
     break;
   case PENDING_OPEN_PROJECT:
-    if (path[0])
-      studio_open_project(s, path);
-    else {
+    if (path[0]) {
+      if (!studio_open_project(s, path) && s->hub_open) {
+        s->edit->hub_status_error = true;
+        for (size_t i = 0; i < s->edit->hub_recent.count; ++i) {
+          if (SDL_strcmp(s->edit->hub_recent.entries[i].path, path) == 0) {
+            const uint64_t ts = s->edit->hub_recent.entries[i].last_opened_sec;
+            MtHubRecentEntry refreshed = {0};
+            if (mt_editor_hub_inspect_project(path, &refreshed) == MT_SUCCESS) {
+              refreshed.last_opened_sec = ts;
+              s->edit->hub_recent.entries[i] = refreshed;
+            }
+            break;
+          }
+        }
+        studio_status(s, "Could not open project (missing or invalid).");
+      }
+    } else {
       static const SDL_DialogFileFilter filters[] = {
           {"mathot Project", "mtproj"}};
       SDL_ShowOpenFileDialog(on_dialog_path, (void *)(intptr_t)2, s->window,
@@ -467,6 +481,9 @@ void editor_execute_pending(Studio *s) {
                              false);
       studio_status(s, "Select a project.mtproj file to open.");
     }
+    break;
+  case PENDING_CLOSE_PROJECT:
+    (void)studio_close_project(s);
     break;
   case PENDING_NEW_SCENE:
     (void)editor_create_project_scene(s);

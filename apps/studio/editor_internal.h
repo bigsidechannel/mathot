@@ -21,6 +21,7 @@ void editor_frame_selection(Studio *s);
 void editor_mark_prefab_override(Studio *s, uint64_t node_id, unsigned mask);
 bool editor_empty_scene(Studio *s);
 bool editor_load_sample_scene(Studio *s);
+bool studio_close_project(Studio *s);
 void editor_record(Studio *s);
 bool editor_ends_with_mtproj(const char *path);
 bool editor_create_project_scene(Studio *s);
@@ -112,7 +113,19 @@ bool editor_event(Studio *s, SDL_Event ev);
 bool editor_preview_input(Studio *s, uint64_t elapsed_ns, bool test_right);
 
 /* hub_ui.c */
-enum { STUDIO_HUB_TEST_STEPS = 11 };
+enum { STUDIO_HUB_TEST_STEPS = 18 };
+typedef struct {
+  bool hub_open;
+  bool compact;
+  bool interactive;
+  bool script_cli;
+  bool new_proj_cli;
+  bool open_proj_cli;
+  const char *project_path;
+  const char *project_name;
+} StudioStartupCli;
+void studio_parse_startup_cli(int argc, char *const *argv,
+                              StudioStartupCli *out);
 void studio_hub_init(Studio *s);
 void studio_hub_open(Studio *s);
 bool studio_hub_can_close(const Studio *s);
@@ -121,7 +134,9 @@ void studio_hub_record_recent(Studio *s);
 void studio_hub_draw(Studio *s);
 bool studio_hub_activate(Studio *s, Hit h);
 bool studio_hub_key(Studio *s, SDL_Keycode code, SDL_Keymod mod);
+void studio_hub_wheel(Studio *s, int delta);
 bool studio_check_hub(Studio *s, int step, const char *tmp_dir, bool compact);
+bool studio_check_hub_open(Studio *s, bool expect_open, const char *path);
 
 /* script_ui.c */
 void studio_script_init(Studio *s);

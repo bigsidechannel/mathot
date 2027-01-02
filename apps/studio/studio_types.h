@@ -534,6 +534,7 @@ typedef enum {
   PARENT_CLEAR,
   PROJECT_NEW,
   PROJECT_OPEN,
+  PROJECT_CLOSE,
   PROMPT_SAVE,
   PROMPT_DISCARD,
   PROMPT_CANCEL,
@@ -884,7 +885,8 @@ typedef enum {
   PENDING_SWITCH_SCENE = 6,
   PENDING_OPEN_SCENE = 7,
   PENDING_DUPLICATE_SCENE = 8,
-  PENDING_DELETE_SCENE = 9
+  PENDING_DELETE_SCENE = 9,
+  PENDING_CLOSE_PROJECT = 10
 } PendingAction;
 typedef struct {
   StudioRule items[STUDIO_RULES_MAX];
@@ -975,6 +977,8 @@ struct StudioEditData {
   int hub_scroll;
   bool hub_drawn;
   bool hub_warning_badge_drawn;
+  bool hub_status_error;
+  bool workspace_drawn;
   MtScriptDoc script_doc;
   MtScriptSession script_sess;
   bool script_inited;

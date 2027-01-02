@@ -213,6 +213,9 @@ void editor_activate(Studio *s, Hit h) {
   case PROJECT_OPEN:
     editor_request_guard(s, PENDING_OPEN_PROJECT, NULL, NULL);
     break;
+  case PROJECT_CLOSE:
+    editor_request_guard(s, PENDING_CLOSE_PROJECT, NULL, NULL);
+    break;
   case PROMPT_SAVE:
     if (s->edit->pending != PENDING_NONE) {
       if (editor_save_current(s)) {

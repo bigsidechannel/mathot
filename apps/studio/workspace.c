@@ -195,6 +195,37 @@ bool editor_empty_scene(Studio *s) {
   return mt_editor_history_push(a->history, &a->scene, 0) == MT_SUCCESS;
 }
 
+bool studio_close_project(Studio *s) {
+  if (!s || !s->edit || s->app.playing)
+    return false;
+  if (s->has_project) {
+    studio_audio_stop_all(s);
+    for (int i = s->builtin_count; i < s->count; ++i) {
+      if (s->media[i].texture.id && s->renderer)
+        (void)mt_texture_release(s->renderer, s->media[i].texture);
+    }
+    s->count = s->builtin_count;
+    studio_asset_reg_free(&s->asset_registry);
+    studio_asset_reg_init(&s->asset_registry);
+  }
+  if (!editor_empty_scene(s))
+    return false;
+  s->shell_menu = 0;
+  s->palette_open = false;
+  s->script_open = false;
+  s->hub_open = true;
+  s->edit->hub_status_error = false;
+  if (s->edit->hub_recent_path[0] != '\0') {
+    MtHubRecentList loaded = {0};
+    if (mt_editor_hub_recent_load(s->edit->hub_recent_path, &loaded) ==
+        MT_SUCCESS) {
+      s->edit->hub_recent = loaded;
+    }
+  }
+  studio_status(s, "Project closed. Returned to Project Hub.");
+  return true;
+}
+
 static bool setup_sample_scene_data(Studio *s) {
   if (!s)
     return false;

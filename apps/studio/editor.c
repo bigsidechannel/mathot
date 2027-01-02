@@ -424,8 +424,8 @@ int main(int argc, char **argv) {
                              : delivery_missing ? 2
                                                 : 3;
   const bool parity = argc == 5 && strcmp(argv[1], "--parity-preview") == 0;
-  const bool hub_cli = argc == 2 && strcmp(argv[1], "--hub") == 0;
-  const bool script_cli = argc == 2 && strcmp(argv[1], "--script-editor") == 0;
+  StudioStartupCli cli = {0};
+  studio_parse_startup_cli(argc, argv, &cli);
   const bool map_reopen = argc == 4 && argv[2][0] && argv[3][0] &&
                           !strcmp(argv[1], "--test-map-reopen");
   const bool map_import_test =
@@ -442,10 +442,12 @@ int main(int argc, char **argv) {
       argc == 4 && argv[2][0] && strcmp(argv[1], "--test-hub") == 0 &&
       (!strcmp(argv[3], "normal") || !strcmp(argv[3], "compact"));
   const bool hub_compact = hub_test && !strcmp(argv[3], "compact");
-  const bool new_proj_cli =
-      (argc == 3 || argc == 4) && strcmp(argv[1], "--new-project") == 0;
-  const bool open_proj_cli = (argc == 3 && strcmp(argv[1], "--project") == 0) ||
-                             (argc == 2 && editor_ends_with_mtproj(argv[1]));
+  const bool hub_open_test =
+      argc == 4 && argv[2][0] && strcmp(argv[1], "--test-hub-open") == 0 &&
+      (!strcmp(argv[3], "ok") || !strcmp(argv[3], "fallback"));
+  const bool hub_open_expect_ok = hub_open_test && !strcmp(argv[3], "ok");
+  const bool new_proj_cli = cli.new_proj_cli;
+  const bool open_proj_cli = cli.open_proj_cli;
   const bool media = argc == 4 && strcmp(argv[1], "--test-media") == 0;
   const bool test = media || (argc == 2 && strcmp(argv[1], "--test") == 0);
   const bool test_mode =
@@ -463,8 +465,8 @@ int main(int argc, char **argv) {
       drawer_test || panels160_test || ergonomy_test || gizmo_test || za_test ||
       delivery_test || frame_perf_test || render2d_test || map_world_test ||
       anim_adv_test || audio_adv_test || input_ui_test || asset_adv_test ||
-      logic_adv_test || hub_test || script_palette_test || map_import_test ||
-      test;
+      logic_adv_test || hub_test || hub_open_test || script_palette_test ||
+      map_import_test || test;
   if (argc > 1 && strncmp(argv[1], "--test", 6) == 0 && !test_mode &&
       !open_proj_cli) {
     fprintf(stderr, "Invalid editor test or arguments: %s\n", argv[1]);
@@ -479,20 +481,17 @@ int main(int argc, char **argv) {
       anim_save_compact || sprite_anim_save_compact || rules_compact ||
       shell_compact || theme_compact || drawer_compact || panels160_compact ||
       ergonomy_compact || gizmo_compact || za_compact ||
-      delivery_build_compact || frame_perf_compact ||
-      (argc == 2 && strcmp(argv[1], "--compact") == 0) || layout_mode == 2 ||
-      layout_mode == 3;
+      delivery_build_compact || frame_perf_compact || cli.compact ||
+      layout_mode == 2 || layout_mode == 3;
   const uint32_t width = compact ? 960 : 1360, height = compact ? 660 : 824;
   MtWindow *window = NULL;
-  const bool interactive = argc == 1 || hub_cli || script_cli ||
-                           open_proj_cli || new_proj_cli ||
-                           (argc == 2 && strcmp(argv[1], "--compact") == 0);
-  const bool legacy_sample_boot = (test_mode && !hub_test) || parity;
+  const bool interactive = cli.interactive;
+  const bool legacy_sample_boot =
+      (test_mode && !hub_test && !hub_open_test) || parity;
   Studio s = {.drag_asset = -1,
               .hide_bottom = interactive || shell_test,
-              .hub_open = argc == 1 || hub_cli || hub_test ||
-                          (argc == 2 && strcmp(argv[1], "--compact") == 0),
-              .script_open = script_cli,
+              .hub_open = cli.hub_open || hub_test,
+              .script_open = cli.script_cli,
               .selected_asset = -1,
               .selected_atlas = -1,
               .field = -1,
@@ -537,22 +536,34 @@ int main(int argc, char **argv) {
         studio_palette_init(&s);
       }
     }
-    if (ok && (new_proj_cli || nocode_build))
-      ok = studio_new_project(&s, argv[2],
-                              nocode_build ? "Kodsuz Örnek"
-                              : argc == 4  ? argv[3]
-                                           : NULL);
-    if (ok &&
-        (open_proj_cli || nocode_play || guard_reopen || export_game_test ||
-         multi_scene_reopen || duplicate_reopen || reorder_reopen ||
-         quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
-         marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
-         ergonomy_reopen || gizmo_reopen || za_reopen || delivery_reopen ||
-         delivery_parity || delivery_missing || delivery_save_fail ||
-         keyboard_reopen || diag_kb_reopen || cp_reopen || cp_play ||
-         frame_perf_edit || frame_perf_play || map_world_reopen || map_reopen ||
-         anim_adv_reopen || audio_adv_reopen || input_ui_reopen ||
-         asset_adv_reopen || logic_adv_reopen))
+    if (ok && nocode_build)
+      ok = studio_new_project(&s, argv[2], "Kodsuz Örnek");
+    else if (ok && new_proj_cli) {
+      if (!studio_new_project(&s, cli.project_path, cli.project_name)) {
+        s.hub_open = true;
+        s.edit->hub_status_error = true;
+        studio_status(&s, "Could not create project. Returned to Project Hub.");
+      }
+    }
+    if (ok && (open_proj_cli || hub_open_test)) {
+      const char *target = hub_open_test ? argv[2] : cli.project_path;
+      if (!studio_open_project(&s, target)) {
+        s.hub_open = true;
+        s.edit->hub_status_error = true;
+        studio_status(&s, "Could not open project. Returned to Project Hub.");
+      }
+    } else if (ok &&
+               (nocode_play || guard_reopen || export_game_test ||
+                multi_scene_reopen || duplicate_reopen || reorder_reopen ||
+                quick_keys_reopen || rebind_reopen || multi_ops_reopen ||
+                marquee_align_reopen || prefab_ui_reopen || lock_node_reopen ||
+                ergonomy_reopen || gizmo_reopen || za_reopen ||
+                delivery_reopen || delivery_parity || delivery_missing ||
+                delivery_save_fail || keyboard_reopen || diag_kb_reopen ||
+                cp_reopen || cp_play || frame_perf_edit || frame_perf_play ||
+                map_world_reopen || map_reopen || anim_adv_reopen ||
+                audio_adv_reopen || input_ui_reopen || asset_adv_reopen ||
+                logic_adv_reopen))
       ok = studio_open_project(&s, argc == 2 ? argv[1] : argv[2]);
     if (ok && proj_reopen)
       ok = studio_open_project(&s, argv[2]);
@@ -910,6 +921,13 @@ int main(int argc, char **argv) {
       if (++frames == STUDIO_HUB_TEST_STEPS)
         break;
     }
+    if (hub_open_test && ok) {
+      ok = studio_check_hub_open(&s, hub_open_expect_ok, argv[2]);
+      if (!ok)
+        SDL_SetError("Project Hub doğrudan açılış kontrolü başarısız");
+      if (++frames == 1)
+        break;
+    }
     if (script_palette_test && ok) {
       ok = studio_check_script_palette(&s, frames, argv[2],
                                        script_palette_compact);
@@ -1247,7 +1265,7 @@ int main(int argc, char **argv) {
       (shelf_test && frames < 5) ||
       (keyboard_test && frames < keyboard_limit) ||
       (hub_test && frames < STUDIO_HUB_TEST_STEPS) ||
-      (script_palette_test && frames < 9) ||
+      (hub_open_test && frames < 1) || (script_palette_test && frames < 9) ||
       (diag_kb_test && frames < diag_kb_limit) ||
       (cp_test && frames < cp_limit) ||
       (multi_test && frames < (multi_reload ? 3 : 8)) ||

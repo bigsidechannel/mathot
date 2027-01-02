@@ -297,8 +297,15 @@ static void shell_dropdown(Studio *s) {
         (MenuItem){"Project Hub...", "Ctrl+Shift+H", HUB_OPEN, 0, false, false};
     items[count++] =
         (MenuItem){"New Project...", "", PROJECT_NEW, 0, false, false};
-    items[count++] =
-        (MenuItem){"Open Project...", "", PROJECT_OPEN, 0, false, true};
+    items[count++] = (MenuItem){"Open Project...",
+                                "",
+                                PROJECT_OPEN,
+                                0,
+                                false,
+                                !(s->has_project || s->sample_scene_loaded)};
+    if (s->has_project || s->sample_scene_loaded)
+      items[count++] =
+          (MenuItem){"Close Project", "", PROJECT_CLOSE, 0, false, true};
     items[count++] = (MenuItem){"Save Scene",       "S",   COMMAND,
                                 MT_ECMD_SAVE_SCENE, false, false};
     items[count++] =
@@ -521,6 +528,8 @@ static void prompt_dialog(Studio *s) {
                      "Unsaved changes", cw - 40);
   const char *detail = s->edit->pending == PENDING_QUIT
                            ? "Save changes before closing the editor?"
+                       : s->edit->pending == PENDING_CLOSE_PROJECT
+                           ? "Save changes before closing the project?"
                        : s->edit->pending == PENDING_LOAD
                            ? "Save changes before reloading the scene?"
                            : "Save changes before switching projects?";
@@ -640,6 +649,8 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
     return "Create a new project in an empty folder";
   case PROJECT_OPEN:
     return "Open a project (.mtproj)";
+  case PROJECT_CLOSE:
+    return "Close current project and return to Project Hub";
   case HUB_OPEN:
     return "Open Project Hub  ·  Ctrl+Shift+H";
   case HUB_CLOSE:
@@ -898,10 +909,17 @@ bool studio_draw(Studio *s) {
   s->rule_trace_drawn = false;
   s->edit->hub_drawn = false;
   s->edit->hub_warning_badge_drawn = false;
+  s->edit->workspace_drawn = false;
   s->edit->script_drawn = false;
   s->edit->palette_drawn = false;
   s->ui_clipped_count = 0;
   s->ok = true;
+  if (s->hub_open) {
+    studio_hub_draw(s);
+    prompt_dialog(s);
+    return s->ok;
+  }
+  s->edit->workspace_drawn = true;
   MtEditorScene *scene =
       s->app.playing ? &s->app.preview.runtime : &s->app.scene;
   if (s->script_open) {
@@ -1117,8 +1135,6 @@ bool studio_draw(Studio *s) {
   if (s->drag_asset >= 0)
     panel_thumbnail(s, &s->media[s->drag_asset],
                     studio_ui_area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));
-  if (s->hub_open)
-    studio_hub_draw(s);
   if (s->palette_open)
     studio_palette_draw(s);
   shell_dropdown(s);

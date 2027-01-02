@@ -679,6 +679,8 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     }
     return true;
   }
+  if (s->hub_open)
+    return studio_hub_key(s, code, mods);
   if (code == SDLK_K && (mods & SDL_KMOD_CTRL) &&
       !(mods & (SDL_KMOD_ALT | SDL_KMOD_SHIFT))) {
     studio_palette_toggle(s);
@@ -1157,8 +1159,10 @@ bool editor_event(Studio *s, SDL_Event ev) {
       studio_palette_wheel(s, ev.wheel.y < 0 ? 1 : -1);
       break;
     }
-    if (s->hub_open)
+    if (s->hub_open) {
+      studio_hub_wheel(s, ev.wheel.y < 0 ? 1 : -1);
       break;
+    }
     if (s->script_open && studio_inside(s->layout.viewport, s->mouse)) {
       studio_script_wheel(s, ev.wheel.y < 0 ? 1 : -1);
       break;

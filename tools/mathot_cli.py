@@ -194,7 +194,32 @@ def _run_hub_suite(args: list[str]) -> int:
             ):
                 sys.stderr.write(f"--test-hub {mode} failed ({result.returncode})\n{output}\n")
                 return 1
-    print("hub_ok modes=2 templates=15 warnings=1 created=metroidvania clipped=0")
+        direct_proj = Path(tmp) / "normal" / "healthy_plat"
+        missing_proj = Path(tmp) / "does_not_exist_d171"
+        for label, target, expect_mode, token in (
+            ("direct_dir", str(direct_proj), "ok", "HUB_OPEN_TEST_OK opened=1 hub=0"),
+            ("direct_mtproj", str(direct_proj / "project.mtproj"), "ok", "HUB_OPEN_TEST_OK opened=1 hub=0"),
+            ("missing_fallback", str(missing_proj), "fallback", "HUB_OPEN_TEST_OK opened=0 hub=1 fallback=1"),
+        ):
+            res = subprocess.run(
+                [str(editor), "--test-hub-open", target, expect_mode],
+                capture_output=True,
+                text=True,
+                timeout=45,
+                env=env,
+            )
+            out = res.stdout + res.stderr
+            if (
+                res.returncode != 0
+                or token not in res.stdout
+                or re.search(r"VUID-|Validation Error|SYNC-HAZARD", out)
+            ):
+                sys.stderr.write(f"--test-hub-open {label} failed ({res.returncode})\n{out}\n")
+                return 1
+            if expect_mode == "fallback" and missing_proj.exists():
+                sys.stderr.write("--test-hub-open fallback unexpectedly created missing project dir\n")
+                return 1
+    print("hub_ok modes=2 templates=15 warnings=1 created=metroidvania direct_open=1 clipped=0")
     return 0
 
 
