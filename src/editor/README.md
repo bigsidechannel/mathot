@@ -173,11 +173,13 @@ bağımlılığı olmadan tek olay-koşul-eylem görsel kural modelini
   ayrıştırma, biçimlendirme, koşul/olay değerlendirme, güvenlik reddi ve dışa
   aktarmayı grafik olmadan sınar.
 
-## Değişken deposu · D15.2
+## Değişken deposu ve kalıcılık · D15.2 / D15.8
 
-[`editor_vars.h`](include/mathot/editor_vars.h) ve [`vars.c`](vars.c), yığın
-tahsisi, SDL3 veya Vulkan bağımlılığı olmadan kimliği sabit, tür ve kapsam
-denetimli değişken deposu (`MtVarStore`, `MT_VAR_STORE_MAX = 64`) sağlar:
+[`editor_vars.h`](include/mathot/editor_vars.h), [`vars.c`](vars.c) ve
+[`vars_codec.c`](vars_codec.c), yığın tahsisi, SDL3 veya Vulkan bağımlılığı
+olmadan kimliği sabit, tür ve kapsam denetimli değişken deposu (`MtVarStore`,
+`MT_VAR_STORE_MAX = 64`) ile kalıcı değişken anlık görüntüsü/serileştirmesi
+sağlar:
 
 - Sabit kimlikler: `mt_var_define` her değişkene monoton artan `uint64_t id`
   atar; `mt_var_rename` kimliği ve ID tabanlı bağları korur, `mt_var_remove`
@@ -187,13 +189,22 @@ denetimli değişken deposu (`MtVarStore`, `MT_VAR_STORE_MAX = 64`) sağlar:
   için `owner_node_id == 0`, `NODE` için `owner_node_id != 0` zorunludur.
   Adlar `(scope, owner_node_id)` içinde benzersiz ASCII tanımlayıcılardır.
 - Değişim ve sıfırlama: `change_counter` yalnız gerçek değer değişiminde
-  artar; `mt_var_reset_scope` kalıcı (`persistent`) değişkenleri koruyan veya
-  tümünü sıfırlayan iki kip sunar; `mt_var_store_hash` deterministik 64-bit
+  artar; `mt_var_reset_scope` ve `mt_var_reset_all` kalıcı (`persistent`)
+  değişkenleri koruyan veya tümünü sıfırlayan iki kip sunar;
+  `mt_var_store_hash` ve `mt_var_store_persistent_hash` deterministik 64-bit
   FNV-1a durum özeti üretir.
+- Kalıcı değişken kodlayıcıları (`D15.8`): `mt_var_persist_capture`,
+  `mt_var_persist_apply` (iki geçişli atomik doğrulama, kalıcı olmayanların
+  sıfırlanması ve yeniden adlandırmaya dayanıklı ID eşleşmesi),
+  `mt_var_persist_format_record`/`parse_record`, `mathot-vars-save-v1` ve
+  sahne yan dosyası `mathot-vars-v1` (`.vars`, FNV-1a sağlama toplamlı)
+  64'e kadar tüm kalıcı değişkenleri 4 türün tamamıyla (`FLOAT` IEEE-754 hex,
+  `STRING` UTF-8 hex) kayıpsız taşır.
 - Atomik hata koruması: tür uyuşmazlığı, kapasite aşımı, geçersiz/yinelenen ad,
-  eksik kimlik, `NaN`/`Inf` veya kapsam/sahip uyumsuzluğunda depo bayt
-  düzeyinde değişmez. [Çekirdek testi](../../tests/editor_vars.c) başarı ve
-  tüm hata yollarını grafik olmadan doğrular.
+  eksik kimlik, kapsam/sahip uyumsuzluğu, `NaN`/`Inf`, bozuk sağlama toplamı
+  veya kesik girişte depo bayt düzeyinde değişmez.
+  [Çekirdek testi](../../tests/editor_vars.c) başarı ve tüm hata yollarını
+  grafik olmadan doğrular.
 
 ## Sıralı olay kuyruğu · D15.3
 
