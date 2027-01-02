@@ -238,13 +238,13 @@ void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
   /* Row 1: 8 compact 2D Workbench sub-tabs (keeping legacy indices 0..6
    * intact while placing Vars next to HUD for authoring workflow). */
   static const struct {
-    int page_id;
     const char *label;
+    int page_id;
     float width;
   } kSysTabs[8] = {
-      {0, "Input", 44.0f}, {7, "Vars", 42.0f},  {1, "HUD", 42.0f},
-      {2, "Audio", 46.0f}, {3, "Cam", 40.0f},   {4, "AI/Feel", 54.0f},
-      {5, "C23", 38.0f},   {6, "Debug", 48.0f},
+      {"Input", 0, 44.0f}, {"Vars", 7, 42.0f},  {"HUD", 1, 42.0f},
+      {"Audio", 2, 46.0f}, {"Cam", 3, 40.0f},   {"AI/Feel", 4, 54.0f},
+      {"C23", 5, 38.0f},   {"Debug", 6, 48.0f},
   };
   FlowRow tabs = {.left = rx + 8.0f,
                   .right = rx + rw - 8.0f,
