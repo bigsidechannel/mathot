@@ -278,6 +278,7 @@ void studio_layout_reset(Studio *s) {
   s->panel_left_w = 0.0f;
   s->panel_right_w = 0.0f;
   s->panel_bottom_h = 0.0f;
+  s->inspector_scroll = 0.0f;
   studio_apply_layout(s);
 }
 
