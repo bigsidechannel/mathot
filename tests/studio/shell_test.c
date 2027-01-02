@@ -177,8 +177,11 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
         !studio_test_hit(s, INSPECTOR_CARD, 1, NULL) ||
         !studio_test_hit(s, INSPECTOR_CARD, 2, NULL) ||
         !studio_test_hit(s, INSPECTOR_CARD, 3, NULL) ||
-        !studio_test_hit(s, BOTTOM_TAB, 0, NULL) ||
-        !studio_test_hit(s, BOTTOM_TAB, 1, NULL) ||
+        !studio_test_hit(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ASSETS, NULL) ||
+        !studio_test_hit(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES, NULL) ||
+        !studio_test_hit(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION, NULL) ||
+        !studio_test_hit(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS, NULL) ||
+        !studio_test_hit(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_CONSOLE, NULL) ||
         studio_test_hit(s, EXPORT_GAME, 0, NULL) ||
         studio_test_hit(s, COMMAND, MT_ECMD_EXPORT_MANIFEST, NULL))
       return false;

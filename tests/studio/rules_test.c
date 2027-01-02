@@ -108,7 +108,7 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
     studio_import(s, "tone2.wav");
     return studio_find(s, "assets/tone.wav") != NULL &&
            studio_find(s, "assets/tone2.wav") != NULL &&
-           studio_test_click(s, FILTER, 6);
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   }
   case 1:
     return s->filter == 6 && s->app.selected == 6 && rules_tab_ui_ok(s) &&
@@ -277,7 +277,8 @@ bool studio_check_rules(Studio *s, int step, const char *wav_path, bool compact,
   case 16:
     return !s->app.playing && studio_test_click(s, BOTTOM_TAB, 0);
   case 17:
-    return !s->show_log && studio_test_click(s, FILTER, 6);
+    return !s->show_log &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   case 18:
     return s->filter == 6 && rules_tab_ui_ok(s) && s->non_color_error_drawn &&
            s->studio_rules[0].source_id == 9999 &&

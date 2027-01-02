@@ -1,3 +1,4 @@
+#include "drawer_layout.h"
 #include "editor_internal.h"
 #include "panels.h"
 #include "pixel_snap.h"
@@ -731,10 +732,23 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case INSPECTOR_ANIM_EDIT:
     return "Open Animations in Content Drawer";
   case BOTTOM_TAB:
-    if (!s->hide_bottom && h.index == (int)s->show_log)
+    if (!s->hide_bottom &&
+        (StudioBottomTab)h.index == studio_bottom_active_tab(s))
       return "Collapse bottom panel";
-    return h.index == 0 ? "Switch to Content Drawer  ·  F11"
-                        : "Switch to Console  ·  F7";
+    switch ((StudioBottomTab)h.index) {
+    case STUDIO_BOTTOM_TAB_ASSETS:
+      return "Switch to Assets  ·  Alt+1";
+    case STUDIO_BOTTOM_TAB_RULES:
+      return "Switch to Rules  ·  Alt+2";
+    case STUDIO_BOTTOM_TAB_ANIMATION:
+      return "Switch to Animation  ·  Alt+3";
+    case STUDIO_BOTTOM_TAB_SYSTEMS:
+      return "Switch to Systems  ·  Alt+4";
+    case STUDIO_BOTTOM_TAB_CONSOLE:
+      return "Switch to Console  ·  Alt+5 / F7";
+    default:
+      return "Switch bottom drawer tab";
+    }
   case CONSOLE_VIEW:
     return "Show console status log";
   case FOLDER_SELECT:
@@ -1027,6 +1041,7 @@ bool studio_draw(Studio *s) {
   s->edit->palette_drawn = false;
   s->edit->outliner_hover_tooltip[0] = '\0';
   s->edit->outliner_hover_rect = (MtRect){0};
+  s->edit->assets_layout_drawn = false;
   s->ui_clipped_count = 0;
   s->ok = true;
   if (s->hub_open) {

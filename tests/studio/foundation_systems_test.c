@@ -1,6 +1,7 @@
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif
+#include "drawer_layout.h"
 #include "editor_internal.h"
 #include "inspector_scope.h"
 #include "outliner.h"
@@ -3528,6 +3529,172 @@ static bool check_inspector_scope_d175(void) {
   return ok;
 }
 
+static bool rect_disjoint_d176(MtRect a, MtRect b) {
+  return a.x + a.width <= b.x + 0.5f || b.x + b.width <= a.x + 0.5f ||
+         a.y + a.height <= b.y + 0.5f || b.y + b.height <= a.y + 0.5f;
+}
+
+static bool rect_inside_d176(MtRect inner, MtRect outer) {
+  return inner.x >= outer.x - 0.5f && inner.y >= outer.y - 0.5f &&
+         inner.x + inner.width <= outer.x + outer.width + 0.5f &&
+         inner.y + inner.height <= outer.y + outer.height + 0.5f;
+}
+
+static bool check_drawer_tabs_and_assets_layout_d176(void) {
+  /* 1) Positive layout verification across normal (1040px), compact (708px),
+   *    and minimum (608px) drawer widths with and without search/paging. */
+  static const struct {
+    float w;
+    float h;
+    float nav_w;
+    bool search;
+    bool scroll;
+  } kCases[5] = {
+      {1040.0f, 240.0f, 196.0f, false, false},
+      {1040.0f, 240.0f, 196.0f, true, true},
+      {708.0f, 220.0f, 176.0f, false, false},
+      {708.0f, 220.0f, 176.0f, true, true},
+      {608.0f, 154.0f, 176.0f, true, true},
+  };
+  bool ok = true;
+  for (size_t c = 0; ok && c < SDL_arraysize(kCases); ++c) {
+    const MtRect panel = {0.0f, 400.0f, kCases[c].w, kCases[c].h};
+    const StudioDrawerAssetsSpec spec = {
+        .panel_rect = panel,
+        .tab_bar_h = 30.0f,
+        .folder_nav_w = kCases[c].nav_w,
+        .toolbar_h = 30.0f,
+        .has_search_text = kCases[c].search,
+        .scrollable = kCases[c].scroll,
+        .filter_widths = {36.0f, 58.0f, 50.0f}};
+    StudioDrawerAssetsGeom g = {0};
+    ok = studio_drawer_assets_layout(spec, &g) &&
+         rect_inside_d176(g.folder_pane, panel) &&
+         rect_inside_d176(g.toolbar_rect, panel) &&
+         rect_inside_d176(g.file_area_rect, panel) &&
+         rect_inside_d176(g.type_filter_rect, g.toolbar_rect) &&
+         rect_inside_d176(g.search_rect, g.toolbar_rect) &&
+         rect_disjoint_d176(g.folder_pane, g.toolbar_rect) &&
+         rect_disjoint_d176(g.folder_pane, g.file_area_rect) &&
+         rect_disjoint_d176(g.toolbar_rect, g.file_area_rect) &&
+         rect_disjoint_d176(g.type_filter_rect, g.search_rect) &&
+         rect_disjoint_d176(g.type_btn_rects[0], g.type_btn_rects[1]) &&
+         rect_disjoint_d176(g.type_btn_rects[1], g.type_btn_rects[2]);
+    if (ok && kCases[c].search)
+      ok = g.search_clear_rect.width > 0.0f &&
+           rect_inside_d176(g.search_clear_rect, g.toolbar_rect) &&
+           rect_disjoint_d176(g.search_rect, g.search_clear_rect);
+    if (ok && kCases[c].scroll)
+      ok = g.page_prev_rect.width > 0.0f && g.page_next_rect.width > 0.0f &&
+           rect_disjoint_d176(g.page_prev_rect, g.page_next_rect) &&
+           rect_disjoint_d176(g.search_rect, g.page_prev_rect);
+    if (ok && g.hint_rect.width > 0.0f)
+      ok = rect_disjoint_d176(g.search_rect, g.hint_rect) &&
+           (!kCases[c].scroll ||
+            rect_disjoint_d176(g.hint_rect, g.page_prev_rect));
+  }
+
+  /* 2) Negative layout checks leave output untouched. */
+  if (ok) {
+    StudioDrawerAssetsGeom sentinel = {
+        .folder_pane = {9.0f, 9.0f, 99.0f, 99.0f}};
+    StudioDrawerAssetsGeom copy = sentinel;
+    ok =
+        !studio_drawer_assets_layout((StudioDrawerAssetsSpec){0}, nullptr) &&
+        !studio_drawer_assets_layout(
+            (StudioDrawerAssetsSpec){.panel_rect = {0.0f, 0.0f, 200.0f, 200.0f},
+                                     .tab_bar_h = 30.0f,
+                                     .folder_nav_w = 176.0f,
+                                     .toolbar_h = 30.0f},
+            &copy) &&
+        copy.folder_pane.width == 99.0f &&
+        !studio_drawer_assets_layout(
+            (StudioDrawerAssetsSpec){.panel_rect = {NAN, 0.0f, 708.0f, 220.0f},
+                                     .tab_bar_h = 30.0f,
+                                     .folder_nav_w = 176.0f,
+                                     .toolbar_h = 30.0f},
+            &copy) &&
+        copy.folder_pane.width == 99.0f;
+  }
+
+  /* 3) Independent 5-tab switching, Assets type filter retention, Alt+1..5,
+   *    collapse-on-reclick, and invalid tab index rejection. */
+  if (ok) {
+    Studio *s = calloc(1, sizeof *s);
+    ok = s != nullptr && studio_edit_init(s) &&
+         mt_editor_app_init_empty(&s->app, 960U, 660U) == MT_SUCCESS;
+    if (ok) {
+      s->drag_asset = -1;
+      s->selected_asset = -1;
+      s->selected_atlas = -1;
+      s->field = -1;
+      s->edit_field = -1;
+      s->active_layer_filter = -1;
+      s->hide_bottom = true;
+      studio_apply_layout(s);
+
+      /* Negative tab indices rejected safely. */
+      ok = !studio_drawer_tab_activate(s, -1) &&
+           !studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_COUNT) &&
+           !studio_drawer_tab_select(s, (StudioBottomTab)99) && s->hide_bottom;
+
+      /* Open Assets and pick Audio filter (2), switch through Rules, Animation,
+       * Systems, Console, then return to Assets -> Audio filter preserved! */
+      ok = ok && studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_ASSETS) &&
+           !s->hide_bottom &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_ASSETS;
+      editor_activate(s, (Hit){.action = FILTER, .index = 2});
+      ok = ok && s->filter == 2 && s->edit->asset_type_filter == 2 &&
+           studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_RULES) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_RULES &&
+           s->filter == 6 && !s->show_log &&
+           studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_ANIMATION) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_ANIMATION &&
+           s->filter == 4 && !s->show_log &&
+           studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_SYSTEMS) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_SYSTEMS &&
+           s->filter == 5 && !s->show_log &&
+           studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_CONSOLE) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_CONSOLE &&
+           s->show_log &&
+           studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_ASSETS) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_ASSETS &&
+           s->filter == 2 && !s->show_log;
+
+      /* Clicking active tab again collapses bottom panel. */
+      ok = ok && studio_drawer_tab_activate(s, STUDIO_BOTTOM_TAB_ASSETS) &&
+           s->hide_bottom;
+
+      /* Alt+1..5 direct keyboard tab selection opens and switches cleanly. */
+      ok = ok && editor_key(s, SDLK_2, SDL_KMOD_ALT) && !s->hide_bottom &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_RULES &&
+           editor_key(s, SDLK_3, SDL_KMOD_ALT) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_ANIMATION &&
+           editor_key(s, SDLK_4, SDL_KMOD_ALT) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_SYSTEMS &&
+           editor_key(s, SDLK_5, SDL_KMOD_ALT) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_CONSOLE &&
+           editor_key(s, SDLK_1, SDL_KMOD_ALT) &&
+           studio_bottom_active_tab(s) == STUDIO_BOTTOM_TAB_ASSETS &&
+           s->filter == 2;
+    }
+    if (s) {
+      mt_editor_app_shutdown(&s->app);
+      studio_edit_free(s);
+      studio_runtime_shutdown(s);
+      SDL_free(s->tree_workspace);
+      SDL_free(s->multi_sel);
+      SDL_free(s->tree_collapsed);
+      SDL_free(s->locked_ids);
+      free(s);
+    }
+  }
+  if (ok)
+    puts("STUDIO_DRAWER_TABS_D176_OK tabs=5 assets_split=1 alt_keys=5 "
+         "filter_retain=1 negative=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -3541,5 +3708,6 @@ bool studio_foundation_test_systems(void) {
          check_legacy_migration_zero_write_rollback_d157() &&
          check_persistent_vars_save_parity_d158() &&
          check_asset_import_meta_d161() && check_theme_metrics_layout_d173() &&
-         check_outliner_row_layout_d174() && check_inspector_scope_d175();
+         check_outliner_row_layout_d174() && check_inspector_scope_d175() &&
+         check_drawer_tabs_and_assets_layout_d176();
 }

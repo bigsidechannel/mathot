@@ -1,3 +1,4 @@
+#include "drawer_layout.h"
 #include "editor_internal.h"
 #include <math.h>
 #include <stdio.h>
@@ -952,7 +953,16 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
       editor_command(s, MT_ECMD_ADD_RULE);
     break;
   case SDLK_F:
-    if (mods & SDL_KMOD_CTRL) {
+    if ((mods & SDL_KMOD_CTRL) && (mods & SDL_KMOD_SHIFT)) {
+      if (studio_drawer_tab_select(s, STUDIO_BOTTOM_TAB_ASSETS)) {
+        editor_finish_edit(s, true);
+        s->searching_tree = false;
+        s->searching_assets = true;
+        (void)SDL_StartTextInput(s->window);
+        studio_status(s,
+                      "Search assets. Press Esc to clear or Enter to confirm.");
+      }
+    } else if (mods & SDL_KMOD_CTRL) {
       if (s->hide_left) {
         s->hide_left = false;
         studio_apply_layout(s);
@@ -1096,7 +1106,24 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
   case SDLK_1:
   case SDLK_2:
   case SDLK_3:
-    editor_set_studio_tool(s, (MtEditorTool)(code - SDLK_1));
+  case SDLK_4:
+  case SDLK_5:
+    if (mods & SDL_KMOD_ALT) {
+      static const StudioBottomTab kAltTabs[5] = {
+          STUDIO_BOTTOM_TAB_ASSETS, STUDIO_BOTTOM_TAB_RULES,
+          STUDIO_BOTTOM_TAB_ANIMATION, STUDIO_BOTTOM_TAB_SYSTEMS,
+          STUDIO_BOTTOM_TAB_CONSOLE};
+      static const char *const kAltMsgs[5] = {
+          "Switched to Assets.", "Switched to Rules.", "Switched to Animation.",
+          "Switched to Systems.", "Switched to Console."};
+      const int idx = (int)(code - SDLK_1);
+      if (studio_drawer_tab_select(s, kAltTabs[idx])) {
+        (void)editor_save_layout_cfg(s);
+        studio_status(s, kAltMsgs[idx]);
+      }
+    } else if (code >= SDLK_1 && code <= SDLK_3) {
+      editor_set_studio_tool(s, (MtEditorTool)(code - SDLK_1));
+    }
     break;
   case PENDING_NEW_SCENE:
     (void)editor_create_project_scene(s);
@@ -1213,15 +1240,16 @@ bool editor_event(Studio *s, SDL_Event ev) {
              s->mouse.y < s->layout.statusbar.y) {
       const float bw =
           s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
+      const StudioBottomTab btab = studio_bottom_active_tab(s);
       const float nav_w = studio_drawer_nav_width(bw);
       const int dir = ev.wheel.y < 0 ? 1 : -1;
       if (diagnostics_have_focus(s)) {
         editor_step_diag_selection(s, dir);
-      } else if (!s->show_log && s->mouse.x < nav_w) {
+      } else if (btab == STUDIO_BOTTOM_TAB_ASSETS && s->mouse.x < nav_w) {
         s->edit->folder_scroll = SDL_max(0, s->edit->folder_scroll + dir);
-      } else if (!s->show_log && s->filter == 4) {
+      } else if (btab == STUDIO_BOTTOM_TAB_ANIMATION) {
         s->anim_scroll = SDL_max(0, s->anim_scroll + dir);
-      } else if (!s->show_log && s->filter < 3) {
+      } else if (btab == STUDIO_BOTTOM_TAB_ASSETS) {
         const int step = SDL_max(1, s->drawer_grid_cols);
         s->offset = SDL_max(0, s->offset + dir * step);
       } else {

@@ -1,3 +1,4 @@
+#include "drawer_layout.h"
 #include "panels.h"
 #include "widgets.h"
 #include <math.h>
@@ -272,17 +273,24 @@ static void rule_browser(Studio *s, float rx, float ry, float rw, float rh,
   }
 }
 
-/** @brief Alt panel başlığına taşınan kural düğmesi bayrakları. */
+/** @brief Flags for controls placed into the top bottom-panel header strip. */
 typedef struct {
-  bool utils;  /**< Clear/Undo/Trace/-> Script başlıkta mı. */
-  bool script; /**< + Script düğmesi başlıkta mı. */
+  bool utils;          /**< Clear/Undo/Trace/-> Script rendered in header. */
+  bool script;         /**< + Script rendered in header. */
+  bool systems_in_bar; /**< Systems sub-tabs rendered in header strip. */
+  bool anim_in_bar;    /**< Animation sub-tabs rendered in header strip. */
 } RuleHeaderFlags;
 
-/** Alt panel üstündeki gerçek iki sekme (Content Drawer | Console) şeridi. */
+static float bottom_tab_width(Studio *s, const char *label) {
+  const float tw = studio_ui_text_width(s, 0, label);
+  return floorf(fmaxf(58.0f, tw + 26.0f));
+}
+
+/** @brief Renders the 5 independent bottom drawer tabs and contextual bar. */
 static float bottom_panel_header_ex(Studio *s, float y, float w,
                                     RuleHeaderFlags *out_flags) {
   if (out_flags)
-    *out_flags = (RuleHeaderFlags){false, false};
+    *out_flags = (RuleHeaderFlags){false, false, false, false};
   const StudioTheme *th = studio_theme_current();
   const StudioMetrics *m = studio_metrics_current(s);
   const float hh = m->tab_bar_h;
@@ -290,31 +298,57 @@ static float bottom_panel_header_ex(Studio *s, float y, float w,
   studio_ui_box(s, studio_ui_area(0.0f, y, w, 1.0f), th->separator);
   studio_ui_box(s, studio_ui_area(0.0f, y + hh - 1.0f, w, 1.0f), th->separator);
 
-  const bool console_active = s->show_log;
-  studio_ui_ui_button(s, studio_ui_area(8.0f, y + 4.0f, 136.0f, 22.0f),
-                      BOTTOM_TAB, 0, 6, "Content Drawer",
-                      !s->hide_bottom && !console_active, false, BTN_TAB);
-  studio_ui_ui_button(s, studio_ui_area(148.0f, y + 4.0f, 90.0f, 22.0f),
-                      BOTTOM_TAB, 1, 15, "Console",
-                      !s->hide_bottom && console_active, false, BTN_TAB);
-  float next_x = 242.0f;
-  if (!console_active && s->edit->diag_count > 0 && w >= 420.0f) {
-    char dtxt[32];
-    SDL_snprintf(dtxt, sizeof(dtxt), "Diagnostics %d", s->edit->diag_count);
-    const float dw = fmaxf(98.0f, studio_ui_text_width(s, 1, dtxt) + 14.0f);
-    const MtRect dr = studio_ui_area(next_x, y + 4.0f, dw, 22.0f);
-    const bool hov = studio_ui_hot(s, dr, FILTER, 3);
-    if (hov)
-      studio_ui_rounded_box_alpha(s, dr, th->radius_control, th->hover, 1);
-    studio_ui_box(s, studio_ui_area(dr.x, dr.y + 8, 4, 6), th->stop);
-    studio_ui_label_ui(s, dr.x + 8.0f, dr.y + 11.0f, 1, th->text_primary, dtxt,
-                       dr.width - 12.0f);
-    next_x += dw + 6.0f;
+  static const struct {
+    StudioBottomTab tab;
+    int glyph;
+    const char *label;
+  } kTabs[STUDIO_BOTTOM_TAB_COUNT] = {
+      {STUDIO_BOTTOM_TAB_ASSETS, 6, "Assets"},
+      {STUDIO_BOTTOM_TAB_RULES, 19, "Rules"},
+      {STUDIO_BOTTOM_TAB_ANIMATION, 4, "Animation"},
+      {STUDIO_BOTTOM_TAB_SYSTEMS, 11, "Systems"},
+      {STUDIO_BOTTOM_TAB_CONSOLE, 15, "Console"},
+  };
+
+  const StudioBottomTab active_tab = studio_bottom_active_tab(s);
+  float next_x = 8.0f;
+  for (int t = 0; t < STUDIO_BOTTOM_TAB_COUNT; ++t) {
+    const float tw = bottom_tab_width(s, kTabs[t].label);
+    const bool is_active = !s->hide_bottom && active_tab == kTabs[t].tab;
+    studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, tw, 22.0f),
+                        BOTTOM_TAB, (int)kTabs[t].tab, kTabs[t].glyph,
+                        kTabs[t].label, is_active, false, BTN_TAB);
+    next_x += tw + 4.0f;
   }
-  studio_ui_box(s, studio_ui_area(next_x, y + 6.0f, 1.0f, 18.0f),
-                th->separator);
-  next_x += 6.0f;
-  if (!console_active && s->filter == 4 && w >= 420.0f) {
+
+  if (active_tab != STUDIO_BOTTOM_TAB_CONSOLE && s->edit->diag_count > 0 &&
+      w - next_x >= 120.0f) {
+    char dtxt[32];
+    SDL_snprintf(dtxt, sizeof(dtxt), "Diag %d", s->edit->diag_count);
+    const float dw = fmaxf(62.0f, studio_ui_text_width(s, 1, dtxt) + 14.0f);
+    if (next_x + dw + 12.0f <= w - 8.0f) {
+      const MtRect dr = studio_ui_area(next_x, y + 4.0f, dw, 22.0f);
+      const bool hov = studio_ui_hot(s, dr, FILTER, 3);
+      if (hov)
+        studio_ui_rounded_box_alpha(s, dr, th->radius_control, th->hover, 1);
+      studio_ui_box(s, studio_ui_area(dr.x, dr.y + 8, 4, 6), th->stop);
+      studio_ui_label_ui(s, dr.x + 8.0f, dr.y + 11.0f, 1, th->text_primary,
+                         dtxt, dr.width - 12.0f);
+      next_x += dw + 6.0f;
+    }
+  }
+
+  if (next_x + 8.0f < w) {
+    studio_ui_box(s, studio_ui_area(next_x, y + 6.0f, 1.0f, 18.0f),
+                  th->separator);
+    next_x += 6.0f;
+  }
+
+  if (s->hide_bottom)
+    return next_x;
+
+  if (active_tab == STUDIO_BOTTOM_TAB_ANIMATION &&
+      next_x + 132.0f <= w - 8.0f) {
     studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, 60.0f, 22.0f),
                         ANIM_VIEW_MODE, 0, -1, "Frames", s->anim_view_mode == 0,
                         false, BTN_TAB);
@@ -323,22 +357,27 @@ static float bottom_panel_header_ex(Studio *s, float y, float w,
                         ANIM_VIEW_MODE, 1, -1, "Timeline",
                         s->anim_view_mode == 1, false, BTN_TAB);
     next_x += 138.0f;
-  } else if (!console_active && s->filter == 5 && w >= 420.0f) {
-    studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, 62.0f, 22.0f),
+    if (out_flags)
+      out_flags->anim_in_bar = true;
+  } else if (active_tab == STUDIO_BOTTOM_TAB_SYSTEMS &&
+             next_x + 264.0f <= w - 8.0f) {
+    studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, 58.0f, 22.0f),
                         FX_VIEW_MODE, 0, -1, "Effects", s->fx_subtab == 0,
                         false, BTN_TAB);
     studio_ui_ui_button(
-        s, studio_ui_area(next_x + 66.0f, y + 4.0f, 68.0f, 22.0f), FX_VIEW_MODE,
+        s, studio_ui_area(next_x + 62.0f, y + 4.0f, 64.0f, 22.0f), FX_VIEW_MODE,
         1, -1, "Lighting", s->fx_subtab == 1, false, BTN_TAB);
     studio_ui_ui_button(
-        s, studio_ui_area(next_x + 138.0f, y + 4.0f, 70.0f, 22.0f),
+        s, studio_ui_area(next_x + 130.0f, y + 4.0f, 66.0f, 22.0f),
         FX_VIEW_MODE, 2, -1, "Particles", s->fx_subtab == 2, false, BTN_TAB);
     studio_ui_ui_button(
-        s, studio_ui_area(next_x + 212.0f, y + 4.0f, 68.0f, 22.0f),
+        s, studio_ui_area(next_x + 200.0f, y + 4.0f, 64.0f, 22.0f),
         FX_VIEW_MODE, 3, -1, "Systems", s->fx_subtab == 3, false, BTN_TAB);
-    next_x += 286.0f;
-  } else if (!console_active && !s->hide_bottom && s->filter == 6 &&
-             w >= 560.0f && next_x + 214.0f <= w - 70.0f) {
+    next_x += 268.0f;
+    if (out_flags)
+      out_flags->systems_in_bar = true;
+  } else if (active_tab == STUDIO_BOTTOM_TAB_RULES &&
+             next_x + 214.0f <= w - 70.0f) {
     studio_ui_button(s, studio_ui_area(next_x, y + 4.0f, 44.0f, 22.0f),
                      RULE_CLEAR, 0, -1, "Clear", false);
     next_x += 48.0f;
@@ -380,55 +419,16 @@ static bool folder_is_visible_in_tree(const Studio *s, int idx) {
   return true;
 }
 
-/** Content Drawer sol sütunu: 6 kategori + gerçek klasör ağacı. */
-static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
+/** @brief Renders the dedicated Assets Folder Tree pane (separated from search,
+ *         type filters, and file cards). */
+static void drawer_folder_tree(Studio *s, MtRect pane, MtRect sep) {
   const StudioTheme *th = studio_theme_current();
-  const StudioMetrics *m = studio_metrics_current(s);
-  const float top = y + m->tab_bar_h;
-  const float body_h = fmaxf(40.0f, sh - m->tab_bar_h);
-  studio_ui_box(s, studio_ui_area(0.0f, top, nav_w, body_h), th->panel);
-  studio_ui_box(s, studio_ui_area(nav_w, top, 1.0f, body_h), th->separator);
+  studio_ui_box(s, pane, th->panel);
+  studio_ui_box(s, sep, th->separator);
 
-  static const char *const kCatNames[6] = {"All",        "Sprites", "Audio",
-                                           "Animations", "Effects", "Rules"};
-  static const int kCatIds[6] = {0, 1, 2, 4, 5, 6};
-  const float pad = 6.0f;
-  const float gap = 4.0f;
-  const float cell_w = floorf((nav_w - pad * 2.0f - gap) * 0.5f);
-  const float cell_h = 18.0f;
-  const float cell_gap_y = 3.0f;
-  const int cat_font = cell_w >= 86.0f ? 1 : 0;
-
-  for (int c = 0; c < 6; ++c) {
-    const int row = c / 2;
-    const int col = c % 2;
-    const float cx = pad + (float)col * (cell_w + gap);
-    const float cy = top + 4.0f + (float)row * (cell_h + cell_gap_y);
-    const MtRect r = studio_ui_area(cx, cy, cell_w, cell_h);
-    const bool active = !s->show_log && s->filter == kCatIds[c];
-    const bool hov = studio_ui_hot(s, r, FILTER, kCatIds[c]);
-    const uint32_t bg = active ? (hov ? th->focus_hover : th->focus_tint)
-                        : hov  ? th->hover
-                               : th->surface;
-    const uint32_t edge = active ? th->focus : th->border;
-    studio_ui_rounded_framed(s, r, th->radius_control, bg, edge);
-    if (active)
-      studio_ui_left_accent_bar(s, r, th->focus);
-    const float tw = studio_ui_text_width(s, cat_font, kCatNames[c]);
-    const float lx = fmaxf(r.x + (active ? 6.0f : 3.0f),
-                           floorf(r.x + (r.width - tw) * 0.5f));
-    studio_ui_label_ui(s, lx, r.y + r.height * 0.5f, cat_font,
-                       active || hov ? th->text_primary : th->text_secondary,
-                       kCatNames[c], fmaxf(0.0f, r.x + r.width - lx - 2.0f));
-  }
-
-  const float sep_y = top + 67.0f;
-  studio_ui_box(s, studio_ui_area(6.0f, sep_y, nav_w - 12.0f, 1.0f),
-                th->separator);
-
-  const float hdr_y = sep_y + 3.0f;
-  studio_ui_label_ui(s, 8.0f, hdr_y + 7.5f, 0, th->text_muted, "Folders",
-                     56.0f);
+  const float hdr_y = pane.y + 6.0f;
+  studio_ui_label_ui(s, pane.x + 8.0f, hdr_y + 8.0f, 1, th->text_secondary,
+                     "Folders", fmaxf(44.0f, pane.width - 56.0f));
 
   int vis_ids[STUDIO_FOLDERS_MAX + 1];
   int vis_n = 0;
@@ -437,31 +437,38 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
     if (folder_is_visible_in_tree(s, i))
       vis_ids[vis_n++] = i;
 
-  const float tree_top = hdr_y + 16.0f;
-  const float row_h = body_h >= 170.0f ? 20.0f : 18.0f;
-  const float tree_h = fmaxf(row_h, (top + body_h) - tree_top - 2.0f);
+  const float sep_y = pane.y + 28.0f;
+  studio_ui_box(s,
+                studio_ui_area(pane.x + 6.0f, sep_y, pane.width - 12.0f, 1.0f),
+                th->separator);
+
+  const float tree_top = sep_y + 4.0f;
+  const float row_h = pane.height >= 170.0f ? 22.0f : 20.0f;
+  const float tree_h = fmaxf(row_h, (pane.y + pane.height) - tree_top - 4.0f);
   const int max_rows = SDL_max(1, (int)(tree_h / row_h));
   const int max_scroll = SDL_max(0, vis_n - max_rows);
   s->edit->folder_scroll = SDL_clamp(s->edit->folder_scroll, 0, max_scroll);
 
   if (max_scroll > 0) {
-    studio_ui_ui_button(s, studio_ui_area(nav_w - 40.0f, hdr_y, 16.0f, 15.0f),
-                        FOLDER_SCROLL, -1, ARROW_UP, NULL, false,
-                        s->edit->folder_scroll <= 0, BTN_DEFAULT);
-    studio_ui_ui_button(s, studio_ui_area(nav_w - 22.0f, hdr_y, 16.0f, 15.0f),
-                        FOLDER_SCROLL, 1, ARROW_DOWN, NULL, false,
-                        s->edit->folder_scroll >= max_scroll, BTN_DEFAULT);
+    studio_ui_ui_button(
+        s, studio_ui_area(pane.x + pane.width - 42.0f, hdr_y, 17.0f, 16.0f),
+        FOLDER_SCROLL, -1, ARROW_UP, NULL, false, s->edit->folder_scroll <= 0,
+        BTN_DEFAULT);
+    studio_ui_ui_button(
+        s, studio_ui_area(pane.x + pane.width - 23.0f, hdr_y, 17.0f, 16.0f),
+        FOLDER_SCROLL, 1, ARROW_DOWN, NULL, false,
+        s->edit->folder_scroll >= max_scroll, BTN_DEFAULT);
   }
 
-  const bool asset_mode = !s->show_log && s->filter < 3;
   for (int r = 0; r < max_rows && r + s->edit->folder_scroll < vis_n; ++r) {
     const int fid = vis_ids[r + s->edit->folder_scroll];
     const float ry = tree_top + (float)r * row_h;
-    const MtRect item = studio_ui_area(6.0f, ry, nav_w - 12.0f, row_h - 1.0f);
+    const MtRect item =
+        studio_ui_area(pane.x + 6.0f, ry, pane.width - 12.0f, row_h - 2.0f);
     const bool selected =
-        asset_mode && (fid < 0 ? s->asset_folder[0] == '\0'
-                               : SDL_strcmp(s->asset_folder,
-                                            s->edit->folders[fid].path) == 0);
+        (fid < 0
+             ? s->asset_folder[0] == '\0'
+             : SDL_strcmp(s->asset_folder, s->edit->folders[fid].path) == 0);
     if (fid < 0) {
       const bool hov = studio_ui_hot(s, item, FOLDER_SELECT, fid);
       if (selected) {
@@ -511,7 +518,7 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
             selected ? th->focus : th->separator);
       }
       if (f->has_children) {
-        studio_ui_chevron_icon(s, tog.x + 2.0f, tog.y + 3.0f, !f->collapsed,
+        studio_ui_chevron_icon(s, tog.x + 2.0f, tog.y + 4.0f, !f->collapsed,
                                thov || selected ? th->text_primary
                                                 : th->text_secondary);
         tx += 13.0f;
@@ -530,6 +537,8 @@ void panel_browser(Studio *s) {
   const StudioMetrics *m = studio_metrics_current(s);
   s->browser_hint_visible = false;
   s->browser_hint_rect = studio_ui_area(0, 0, 0, 0);
+  s->edit->assets_layout_drawn = false;
+
   float sh = s->layout.statusbar.y -
              (s->layout.viewport.y + s->layout.viewport.height);
   if (sh < m->bottom_min_h - 1.0f)
@@ -538,31 +547,75 @@ void panel_browser(Studio *s) {
   const float y = s->layout.statusbar.y - sh;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, sh), th->panel);
 
-  RuleHeaderFlags rules_header = {false, false};
-  const float hdr_right_x = bottom_panel_header_ex(s, y, w, &rules_header);
-  const float nav_w = studio_drawer_nav_width(w);
-  drawer_sidebar(s, y, sh, nav_w);
+  RuleHeaderFlags hdr_flags = {false, false, false, false};
+  (void)bottom_panel_header_ex(s, y, w, &hdr_flags);
 
-  const float rx = nav_w + 1.0f;
-  const float ry = y + m->tab_bar_h;
-  const float rw = fmaxf(120.0f, w - rx);
-  const float rh = fmaxf(40.0f, sh - m->tab_bar_h);
+  const StudioBottomTab active_tab = studio_bottom_active_tab(s);
+  const float full_x = 0.0f;
+  const float full_y = y + m->tab_bar_h;
+  const float full_w = fmaxf(120.0f, w);
+  const float full_h = fmaxf(40.0f, sh - m->tab_bar_h);
 
-  if (s->filter == 6) {
-    rule_browser(s, rx, ry, rw, rh, rules_header.utils, rules_header.script);
+  /* Independent full-width tabs: Rules, Animation, Systems (no asset folder
+   * tree clutter). */
+  if (active_tab == STUDIO_BOTTOM_TAB_RULES) {
+    rule_browser(s, full_x, full_y, full_w, full_h, hdr_flags.utils,
+                 hdr_flags.script);
     return;
   }
-  if (s->filter == 5) {
+  if (active_tab == STUDIO_BOTTOM_TAB_ANIMATION) {
+    float ay = full_y;
+    float ah = full_h;
+    if (!hdr_flags.anim_in_bar) {
+      studio_ui_box(s, studio_ui_area(full_x, ay, full_w, 26.0f), th->surface);
+      studio_ui_box(s, studio_ui_area(full_x, ay + 25.0f, full_w, 1.0f),
+                    th->separator);
+      studio_ui_ui_button(
+          s, studio_ui_area(full_x + 8.0f, ay + 2.0f, 60.0f, 22.0f),
+          ANIM_VIEW_MODE, 0, -1, "Frames", s->anim_view_mode == 0, false,
+          BTN_TAB);
+      studio_ui_ui_button(
+          s, studio_ui_area(full_x + 72.0f, ay + 2.0f, 68.0f, 22.0f),
+          ANIM_VIEW_MODE, 1, -1, "Timeline", s->anim_view_mode == 1, false,
+          BTN_TAB);
+      ay += 26.0f;
+      ah = fmaxf(40.0f, ah - 26.0f);
+    }
+    drawer_anim_browser(s, full_x, ay, full_w, ah);
+    return;
+  }
+  if (active_tab == STUDIO_BOTTOM_TAB_SYSTEMS) {
+    float sy = full_y;
+    float smh = full_h;
+    if (!hdr_flags.systems_in_bar) {
+      studio_ui_box(s, studio_ui_area(full_x, sy, full_w, 26.0f), th->surface);
+      studio_ui_box(s, studio_ui_area(full_x, sy + 25.0f, full_w, 1.0f),
+                    th->separator);
+      studio_ui_ui_button(
+          s, studio_ui_area(full_x + 8.0f, sy + 2.0f, 60.0f, 22.0f),
+          FX_VIEW_MODE, 0, -1, "Effects", s->fx_subtab == 0, false, BTN_TAB);
+      studio_ui_ui_button(
+          s, studio_ui_area(full_x + 72.0f, sy + 2.0f, 66.0f, 22.0f),
+          FX_VIEW_MODE, 1, -1, "Lighting", s->fx_subtab == 1, false, BTN_TAB);
+      studio_ui_ui_button(
+          s, studio_ui_area(full_x + 142.0f, sy + 2.0f, 68.0f, 22.0f),
+          FX_VIEW_MODE, 2, -1, "Particles", s->fx_subtab == 2, false, BTN_TAB);
+      studio_ui_ui_button(
+          s, studio_ui_area(full_x + 214.0f, sy + 2.0f, 66.0f, 22.0f),
+          FX_VIEW_MODE, 3, -1, "Systems", s->fx_subtab == 3, false, BTN_TAB);
+      sy += 26.0f;
+      smh = fmaxf(40.0f, smh - 26.0f);
+    }
     if (s->fx_subtab == 1) {
-      drawer_lighting_browser(s, rx, ry, rw, rh);
+      drawer_lighting_browser(s, full_x, sy, full_w, smh);
       return;
     }
     if (s->fx_subtab == 2) {
-      drawer_particles_browser(s, rx, ry, rw, rh);
+      drawer_particles_browser(s, full_x, sy, full_w, smh);
       return;
     }
     if (s->fx_subtab == 3) {
-      drawer_systems_browser(s, rx, ry, rw, rh);
+      drawer_systems_browser(s, full_x, sy, full_w, smh);
       return;
     }
     static const char *const kAlignH[3] = {"Left", "Center", "Right"};
@@ -573,43 +626,39 @@ void panel_browser(Studio *s) {
                  (int)roundf(s->fx.audio_volume * 100.0f));
     SDL_snprintf(t3, sizeof(t3), "HUD H: %s", kAlignH[s->fx.hud_h]);
     SDL_snprintf(t4, sizeof(t4), "HUD V: %s", kAlignV[s->fx.hud_v]);
-    const float fx = rx + 12.0f;
-    studio_ui_label(s, fx, ry + 24.0f, 0, th->text_primary, t1, 130.0f);
-    studio_ui_button(s, studio_ui_area(fx + 136.0f, ry + 12.0f, 34.0f, 24.0f),
+    const float fx = full_x + 12.0f;
+    studio_ui_label(s, fx, sy + 24.0f, 0, th->text_primary, t1, 130.0f);
+    studio_ui_button(s, studio_ui_area(fx + 136.0f, sy + 12.0f, 34.0f, 24.0f),
                      FX_LIFE_DEC, 0, -1, "-", false);
-    studio_ui_button(s, studio_ui_area(fx + 174.0f, ry + 12.0f, 34.0f, 24.0f),
+    studio_ui_button(s, studio_ui_area(fx + 174.0f, sy + 12.0f, 34.0f, 24.0f),
                      FX_LIFE_INC, 0, -1, "+", false);
-    studio_ui_button(s, studio_ui_area(fx + 216.0f, ry + 12.0f, 68.0f, 24.0f),
+    studio_ui_button(s, studio_ui_area(fx + 216.0f, sy + 12.0f, 68.0f, 24.0f),
                      FX_BURST, 0, -1, "Burst", false);
-    studio_ui_label(s, fx, ry + 58.0f, 0, th->text_primary, t2, 130.0f);
-    studio_ui_button(s, studio_ui_area(fx + 136.0f, ry + 46.0f, 34.0f, 24.0f),
+    studio_ui_label(s, fx, sy + 58.0f, 0, th->text_primary, t2, 130.0f);
+    studio_ui_button(s, studio_ui_area(fx + 136.0f, sy + 46.0f, 34.0f, 24.0f),
                      FX_VOL_DEC, 0, -1, "-", false);
-    studio_ui_button(s, studio_ui_area(fx + 174.0f, ry + 46.0f, 34.0f, 24.0f),
+    studio_ui_button(s, studio_ui_area(fx + 174.0f, sy + 46.0f, 34.0f, 24.0f),
                      FX_VOL_INC, 0, -1, "+", false);
-    const float hud_w = rw >= 390.0f ? 136.0f : 118.0f;
-    const float hud_gap = rw >= 390.0f ? 8.0f : 6.0f;
-    const float rst_w = rw >= 390.0f ? 72.0f : 64.0f;
-    studio_ui_button(s, studio_ui_area(fx, ry + 84.0f, hud_w, 26.0f), FX_HUD_H,
+    const float hud_w = full_w >= 390.0f ? 136.0f : 118.0f;
+    const float hud_gap = full_w >= 390.0f ? 8.0f : 6.0f;
+    const float rst_w = full_w >= 390.0f ? 72.0f : 64.0f;
+    studio_ui_button(s, studio_ui_area(fx, sy + 84.0f, hud_w, 26.0f), FX_HUD_H,
                      0, -1, t3, false);
     studio_ui_button(
-        s, studio_ui_area(fx + hud_w + hud_gap, ry + 84.0f, hud_w, 26.0f),
+        s, studio_ui_area(fx + hud_w + hud_gap, sy + 84.0f, hud_w, 26.0f),
         FX_HUD_V, 0, -1, t4, false);
     if (!s->app.playing)
       studio_ui_button(s,
-                       studio_ui_area(fx + (hud_w + hud_gap) * 2.0f, ry + 84.0f,
+                       studio_ui_area(fx + (hud_w + hud_gap) * 2.0f, sy + 84.0f,
                                       rst_w, 26.0f),
                        FX_RESET, 0, -1, "Reset", false);
     return;
   }
-  if (s->filter == 4) {
-    drawer_anim_browser(s, rx, ry, rw, rh);
-    return;
-  }
 
-  /* All / Sprites / Audio + Klasör + Arama -> Düzenli Çok Satırlı Kart Grid.
-   * Proje açıkken gerçek proje varlıkları demo sprite'lardan önce listelenir.
-   */
+  /* Assets tab: structurally separated Folder Tree (left), Type Filters +
+   * Search toolbar (top-right), and File Grid area (bottom-right). */
   const bool has_af = s->asset_filter[0] != '\0';
+  const int asset_filter = (s->filter >= 0 && s->filter <= 2) ? s->filter : 0;
   int indices[LIB_MAX], count = 0;
   for (int pass = 0; pass < 2; ++pass) {
     const int begin = s->has_project ? (pass == 0 ? s->builtin_count : 0)
@@ -617,7 +666,7 @@ void panel_browser(Studio *s) {
     const int end =
         s->has_project ? (pass == 0 ? s->count : s->builtin_count) : s->count;
     for (int i = begin; i < end; ++i) {
-      if (s->filter && s->filter != (s->media[i].audio ? 2 : 1))
+      if (asset_filter && asset_filter != (s->media[i].audio ? 2 : 1))
         continue;
       if (!studio_asset_in_folder(s->media[i].path, s->asset_folder))
         continue;
@@ -628,87 +677,127 @@ void panel_browser(Studio *s) {
     }
   }
 
+  static const char *const kTypeNames[3] = {"All", "Sprites", "Audio"};
+  const float nav_w = studio_drawer_nav_width(w);
+  const float toolbar_h = 30.0f;
+  StudioDrawerAssetsSpec spec = {
+      .panel_rect = studio_ui_area(0.0f, y, w, sh),
+      .tab_bar_h = m->tab_bar_h,
+      .folder_nav_w = nav_w,
+      .toolbar_h = toolbar_h,
+      .has_search_text = has_af,
+      .scrollable = false,
+      .filter_widths = {
+          fmaxf(34.0f,
+                ceilf(studio_ui_text_width(s, 0, kTypeNames[0])) + 16.0f),
+          fmaxf(56.0f,
+                ceilf(studio_ui_text_width(s, 0, kTypeNames[1])) + 16.0f),
+          fmaxf(48.0f,
+                ceilf(studio_ui_text_width(s, 0, kTypeNames[2])) + 16.0f),
+      }};
+  StudioDrawerAssetsGeom g = {0};
+  if (!studio_drawer_assets_layout(spec, &g))
+    return;
+
   const float pad = 8.0f;
   const float gap = 6.0f;
-  const float card_h = rh >= 116.0f ? 48.0f : 42.0f;
+  const float fh = g.file_area_rect.height;
+  const float fw = g.file_area_rect.width;
+  const float card_h = fh >= 104.0f ? 46.0f : 40.0f;
   const float row_step = card_h + gap;
-  const int vis_rows = SDL_max(1, (int)((rh - 14.0f + gap) / row_step));
-  int cols = SDL_max(1, (int)((rw - pad * 2.0f + gap) / 128.0f));
+  const int vis_rows = SDL_max(1, (int)((fh - 12.0f + gap) / row_step));
+  int cols = SDL_max(1, (int)((fw - pad * 2.0f + gap) / 128.0f));
   const int total_rows = count > 0 ? (count + cols - 1) / cols : 0;
   const bool scrollable = total_rows > vis_rows;
-  if (scrollable)
-    cols = SDL_max(1, (int)((rw - pad * 2.0f - 8.0f + gap) / 128.0f));
+  if (scrollable) {
+    spec.scrollable = true;
+    (void)studio_drawer_assets_layout(spec, &g);
+    cols = SDL_max(1, (int)((fw - pad * 2.0f - 8.0f + gap) / 128.0f));
+  }
   s->drawer_grid_cols = cols;
   const int eff_rows = count > 0 ? (count + cols - 1) / cols : 0;
   const int max_row = SDL_max(0, eff_rows - vis_rows);
   const int start_row = SDL_clamp(s->offset / cols, 0, max_row);
   s->offset = start_row * cols;
 
-  /* Üst başlık çubuğunun sağında: Arama kutusu + Bırakma ipucu + Kaydırma */
-  float right_lim = w - 8.0f;
-  if (eff_rows > vis_rows) {
-    right_lim -= 26.0f;
-    studio_ui_ui_button(s, studio_ui_area(right_lim, y + 4.0f, 26.0f, 22.0f),
-                        BROWSER_NEXT, 0, ARROW_RIGHT, NULL, false,
-                        start_row >= max_row, BTN_DEFAULT);
-    right_lim -= 30.0f;
-    studio_ui_ui_button(s, studio_ui_area(right_lim, y + 4.0f, 26.0f, 22.0f),
-                        BROWSER_PREV, 0, ARROW_LEFT, NULL, false,
-                        start_row <= 0, BTN_DEFAULT);
-    right_lim -= 8.0f;
-  }
+  /* Record exact separated region geometry for layout/verification tests. */
+  s->edit->assets_folder_rect = g.folder_pane;
+  s->edit->assets_type_filter_rect = g.type_filter_rect;
+  s->edit->assets_search_rect = g.search_rect;
+  s->edit->assets_file_area_rect = g.file_area_rect;
+  s->edit->assets_layout_drawn = true;
 
-  const float search_x = fmaxf(hdr_right_x + 4.0f, rx + 8.0f);
-  const float avail_hdr = fmaxf(0.0f, right_lim - search_x);
-  const float search_w = avail_hdr >= 340.0f   ? 196.0f
-                         : avail_hdr >= 250.0f ? 156.0f
-                                               : fminf(140.0f, avail_hdr);
-  if (search_w >= 88.0f) {
-    const float sw = has_af ? search_w - 24.0f : search_w;
-    const MtRect sb = studio_ui_area(search_x, y + 4.0f, sw, 22.0f);
+  /* 1) Dedicated Folder Tree pane on the left. */
+  drawer_folder_tree(s, g.folder_pane, g.folder_sep);
+
+  /* 2) Dedicated Assets Toolbar strip (Type Filters | Search | Hint | Paging).
+   */
+  studio_ui_box(s, g.toolbar_rect, th->surface);
+  studio_ui_box(s, g.toolbar_sep, th->separator);
+  for (int f = 0; f < 3; ++f) {
+    const MtRect fr = g.type_btn_rects[f];
+    const bool active = asset_filter == f;
+    studio_ui_ui_button(s, fr, FILTER, f, -1, kTypeNames[f], active, false,
+                        BTN_DEFAULT);
+  }
+  studio_ui_box(s, g.filter_search_sep, th->separator);
+
+  if (g.search_rect.width >= 60.0f) {
+    const MtRect sb = g.search_rect;
     const bool shover = studio_ui_hot(s, sb, ASSET_SEARCH, 0);
-    if (s->searching_assets)
+    if (s->searching_assets) {
       studio_ui_focus_framed(s, sb, th->radius_control, th->background);
-    else
+      s->focus_rect = sb;
+      s->focus_visible = true;
+    } else {
       studio_ui_rounded_framed(s, sb, th->radius_control,
                                shover ? th->hover : th->background, th->border);
+    }
     studio_ui_search_icon(s, sb.x + 6.0f, sb.y + 4.0f,
                           (s->searching_assets || has_af) ? th->text_secondary
                                                           : th->text_muted);
-    studio_ui_label(s, sb.x + 24.0f, sb.y + 11.0f, 0,
+    studio_ui_label(s, sb.x + 24.0f, sb.y + sb.height * 0.5f, 0,
                     has_af ? th->text_primary : th->text_muted,
                     has_af ? s->asset_filter : "Search assets...",
                     fmaxf(20.0f, sb.width - 28.0f));
-    if (has_af)
-      studio_ui_button(
-          s, studio_ui_area(search_x + sw + 2.0f, y + 4.0f, 22.0f, 22.0f),
-          ASSET_SEARCH_CLEAR, 0, -1, "×", false);
+    if (has_af && g.search_clear_rect.width > 0.0f)
+      studio_ui_button(s, g.search_clear_rect, ASSET_SEARCH_CLEAR, 0, -1, "×",
+                       false);
   }
 
-  const float hint_x = search_x + search_w + 10.0f;
-  const float hint_avail = right_lim - hint_x;
-  if (hint_avail >= 112.0f) {
+  if (g.hint_rect.width >= 96.0f) {
     const char *hint = "Drop files";
-    if (hint_avail >=
+    if (g.hint_rect.width >=
         studio_ui_text_width(s, 0, "Drop PNG, WAV, LDtk, TMJ or TSX"))
       hint = "Drop PNG, WAV, LDtk, TMJ or TSX";
-    else if (hint_avail >=
+    else if (g.hint_rect.width >=
              studio_ui_text_width(s, 0, "Drop images, audio or maps"))
       hint = "Drop images, audio or maps";
-    studio_ui_label_ui(s, hint_x, y + 15.0f, 0, th->text_muted, hint,
-                       hint_avail);
-    s->browser_hint_rect = studio_ui_area(hint_x, y + 7.0f, hint_avail, 16.0f);
+    studio_ui_label_ui(s, g.hint_rect.x,
+                       g.hint_rect.y + g.hint_rect.height * 0.5f, 0,
+                       th->text_muted, hint, g.hint_rect.width);
+    s->browser_hint_rect = g.hint_rect;
     s->browser_hint_visible = true;
   }
 
-  const float grid_w = rw - pad * 2.0f - (eff_rows > vis_rows ? 8.0f : 0.0f);
+  if (eff_rows > vis_rows && g.page_prev_rect.width > 0.0f &&
+      g.page_next_rect.width > 0.0f) {
+    studio_ui_ui_button(s, g.page_prev_rect, BROWSER_PREV, 0, ARROW_LEFT, NULL,
+                        false, start_row <= 0, BTN_DEFAULT);
+    studio_ui_ui_button(s, g.page_next_rect, BROWSER_NEXT, 0, ARROW_RIGHT, NULL,
+                        false, start_row >= max_row, BTN_DEFAULT);
+  }
+
+  /* 3) Dedicated File Grid area below the toolbar. */
+  const float rx = g.file_area_rect.x;
+  const float grid_top = g.file_area_rect.y + 6.0f;
+  const float grid_w = fw - pad * 2.0f - (eff_rows > vis_rows ? 8.0f : 0.0f);
   const float card_w = floorf((grid_w - (float)(cols - 1) * gap) / (float)cols);
-  const float grid_top = ry + 8.0f;
 
   if (!count) {
-    studio_ui_label(s, rx + 14.0f, grid_top + 28.0f, 0, th->text_muted,
+    studio_ui_label(s, rx + 14.0f, grid_top + 20.0f, 0, th->text_muted,
                     "No assets match the active folder or filter.",
-                    fmaxf(120.0f, rw - 28.0f));
+                    fmaxf(120.0f, fw - 28.0f));
     return;
   }
 
@@ -719,35 +808,38 @@ void panel_browser(Studio *s) {
       if (idx_pos >= count)
         break;
       const int i = indices[idx_pos];
-      Media *m = &s->media[i];
+      Media *m_item = &s->media[i];
       bool dup_name = false;
       for (int k = 0; k < s->count; ++k) {
-        if (k != i && SDL_strcmp(s->media[k].name, m->name) == 0) {
+        if (k != i && SDL_strcmp(s->media[k].name, m_item->name) == 0) {
           dup_name = true;
           break;
         }
       }
-      const char *caption = m->name;
+      const char *caption = m_item->name;
       if (dup_name)
-        caption =
-            SDL_strncmp(m->path, "assets/", 7) == 0 ? m->path + 7 : m->path;
+        caption = SDL_strncmp(m_item->path, "assets/", 7) == 0
+                      ? m_item->path + 7
+                      : m_item->path;
       const float cx = rx + pad + (float)col * (card_w + gap);
       const float cy = grid_top + (float)row * row_step;
       const MtRect b = studio_ui_area(cx, cy, card_w, card_h);
       const bool hover = studio_ui_hot(s, b, ASSET, i);
       const bool selected =
           s->app.selected < s->app.scene.count &&
-          SDL_strcmp(s->app.scene.nodes[s->app.selected].asset, m->path) == 0;
-      const bool png_picked = !m->audio && !m->broken && s->selected_asset == i;
+          SDL_strcmp(s->app.scene.nodes[s->app.selected].asset, m_item->path) ==
+              0;
+      const bool png_picked =
+          !m_item->audio && !m_item->broken && s->selected_asset == i;
       studio_ui_rounded_framed(s, b, th->radius_card,
                                selected
                                    ? (hover ? th->focus_hover : th->focus_tint)
                                : hover ? th->hover
                                        : th->surface,
-                               selected     ? th->focus
-                               : png_picked ? th->pause
-                               : m->broken  ? th->stop
-                                            : th->border);
+                               selected         ? th->focus
+                               : png_picked     ? th->pause
+                               : m_item->broken ? th->stop
+                                                : th->border);
       if (selected || png_picked)
         studio_ui_left_accent_bar(s, b, selected ? th->focus : th->pause);
       const MtRect tb =
@@ -756,48 +848,49 @@ void panel_browser(Studio *s) {
                                selected     ? th->focus
                                : png_picked ? th->pause
                                             : th->border);
-      panel_thumbnail(s, m,
+      panel_thumbnail(s, m_item,
                       studio_ui_area(tb.x + 3.0f, tb.y + 3.0f, thumb_sz - 6.0f,
                                      thumb_sz - 6.0f));
       const float tx = tb.x + tb.width + 7.0f;
       const float tw_lim = fmaxf(24.0f, b.x + b.width - tx - 6.0f);
       studio_ui_label(s, tx, cy + card_h * 0.36f, selected ? 1 : 0,
-                      (m->broken || m->stale_preview) ? th->stop
-                                                      : th->text_primary,
+                      (m_item->broken || m_item->stale_preview)
+                          ? th->stop
+                          : th->text_primary,
                       caption, tw_lim);
       char meta[64];
-      const char *slash = SDL_strrchr(m->path, '/');
-      if (m->broken) {
+      const char *slash = SDL_strrchr(m_item->path, '/');
+      if (m_item->broken) {
         SDL_strlcpy(meta, "Broken", sizeof(meta));
-      } else if (m->stale_preview) {
+      } else if (m_item->stale_preview) {
         SDL_strlcpy(meta, "Stale · Reimport err", sizeof(meta));
-      } else if (m->audio) {
+      } else if (m_item->audio) {
         SDL_strlcpy(meta, "Audio · WAV", sizeof(meta));
-      } else if (slash && slash > m->path) {
+      } else if (slash && slash > m_item->path) {
         const size_t dlen =
-            SDL_min((size_t)(slash - m->path), sizeof(meta) - 1U);
-        SDL_memcpy(meta, m->path, dlen);
+            SDL_min((size_t)(slash - m_item->path), sizeof(meta) - 1U);
+        SDL_memcpy(meta, m_item->path, dlen);
         meta[dlen] = '\0';
       } else {
         SDL_strlcpy(meta, "Sprite", sizeof(meta));
       }
-      studio_ui_label(s, tx, cy + card_h * 0.72f, 0,
-                      (m->broken || m->stale_preview) ? th->stop
-                                                      : th->text_muted,
-                      meta, tw_lim);
+      studio_ui_label(
+          s, tx, cy + card_h * 0.72f, 0,
+          (m_item->broken || m_item->stale_preview) ? th->stop : th->text_muted,
+          meta, tw_lim);
     }
   }
 
   if (eff_rows > vis_rows) {
-    const float track_h = fmaxf(20.0f, rh - 16.0f);
+    const float track_h = fmaxf(20.0f, fh - 12.0f);
     const float thumb_h =
         fmaxf(18.0f, track_h * ((float)vis_rows / (float)eff_rows));
     const float ratio =
         max_row > 0 ? ((float)start_row / (float)max_row) : 0.0f;
     const float thumb_y = grid_top + (track_h - thumb_h) * ratio;
-    studio_ui_box(s, studio_ui_area(rx + rw - 6.0f, grid_top, 3.0f, track_h),
+    studio_ui_box(s, studio_ui_area(rx + fw - 6.0f, grid_top, 3.0f, track_h),
                   th->background);
-    studio_ui_box(s, studio_ui_area(rx + rw - 6.0f, thumb_y, 3.0f, thumb_h),
+    studio_ui_box(s, studio_ui_area(rx + fw - 6.0f, thumb_y, 3.0f, thumb_h),
                   th->border);
   }
 }
@@ -818,14 +911,26 @@ void panel_output_log(Studio *s) {
 
   const float hdr_x = bottom_panel_header(s, y, w);
   const bool show_diag = s->filter == 3;
-  studio_ui_ui_button(s, studio_ui_area(hdr_x, y + 4.0f, 64.0f, 22.0f),
-                      CONSOLE_VIEW, 0, -1, "Output", !show_diag, false,
-                      BTN_DEFAULT);
   char diag_lbl[32];
   SDL_snprintf(diag_lbl, sizeof(diag_lbl), "Diagnostics %d",
                s->edit->diag_count);
-  const float dw = fmaxf(108.0f, studio_ui_text_width(s, 1, diag_lbl) + 14.0f);
-  const MtRect dr = studio_ui_area(hdr_x + 68.0f, y + 4.0f, dw, 22.0f);
+  const float out_w = 56.0f;
+  const float dw = fmaxf(98.0f, studio_ui_text_width(s, 1, diag_lbl) + 14.0f);
+  const bool controls_in_header = (hdr_x + out_w + 4.0f + dw <= w - 8.0f);
+  const float ctrl_y =
+      controls_in_header ? (y + 4.0f) : (y + m->tab_bar_h + 4.0f);
+  const float ctrl_x = controls_in_header ? hdr_x : 12.0f;
+  if (!controls_in_header) {
+    studio_ui_box(s, studio_ui_area(0.0f, y + m->tab_bar_h, w, 30.0f),
+                  th->surface);
+    studio_ui_box(s, studio_ui_area(0.0f, y + m->tab_bar_h + 29.0f, w, 1.0f),
+                  th->separator);
+  }
+
+  studio_ui_ui_button(s, studio_ui_area(ctrl_x, ctrl_y, out_w, 22.0f),
+                      CONSOLE_VIEW, 0, -1, "Output", !show_diag, false,
+                      BTN_DEFAULT);
+  const MtRect dr = studio_ui_area(ctrl_x + out_w + 4.0f, ctrl_y, dw, 22.0f);
   const bool dhov = studio_ui_hot(s, dr, FILTER, 3);
   const uint32_t dbg =
       show_diag ? (s->edit->diag_count > 0 ? th->stop_tint : th->focus_tint)
@@ -848,24 +953,26 @@ void panel_output_log(Studio *s) {
                      diag_lbl, dr.width - 10.0f);
 
   float info_x = dr.x + dr.width + 8.0f;
+  const float right_pad = 70.0f;
   if (show_diag && s->edit->diag_count > 0 && !s->app.playing &&
-      dr.x + dr.width + 92.0f <= w - 70.0f) {
+      dr.x + dr.width + 92.0f <= w - right_pad) {
     studio_ui_ui_button(
-        s, studio_ui_area(dr.x + dr.width + 6.0f, y + 4.0f, 82.0f, 22.0f),
+        s, studio_ui_area(dr.x + dr.width + 6.0f, ctrl_y, 82.0f, 22.0f),
         DIAG_REPAIR_ALL, 0, -1, "Repair All", false, false, BTN_DEFAULT);
     info_x = dr.x + dr.width + 94.0f;
   }
-  if (show_diag && info_x + 110.0f <= w - 70.0f) {
+  if (show_diag && info_x + 110.0f <= w - right_pad) {
     const StudioAssetDepSummary deps = studio_asset_collect_deps(s);
     char dep_lbl[64];
     SDL_snprintf(dep_lbl, sizeof dep_lbl, "Refs:%d  Broken:%d", deps.total_refs,
                  deps.broken_refs);
-    studio_ui_label(s, info_x, y + 15.0f, 0,
+    studio_ui_label(s, info_x, ctrl_y + 11.0f, 0,
                     deps.broken_refs > 0 ? th->stop : th->text_muted, dep_lbl,
                     fmaxf(40.0f, w - 72.0f - info_x));
   }
-  const float body_y = y + 36.0f;
-  const float body_h = fmaxf(32.0f, sh - 40.0f);
+  const float body_y =
+      controls_in_header ? (y + 36.0f) : (y + m->tab_bar_h + 36.0f);
+  const float body_h = fmaxf(32.0f, (y + sh) - body_y - 4.0f);
   if (show_diag) {
     if (!s->edit->diag_count) {
       studio_ui_label(s, 14.0f, body_y + 20.0f, 0, th->text_muted,

@@ -855,6 +855,17 @@ typedef enum {
   PALETTE_SELECT
 } Action;
 
+/** @brief Top-level independent bottom drawer tabs (D17.6). */
+typedef enum {
+  STUDIO_BOTTOM_TAB_ASSETS = 0,    /**< Project assets & folder tree. */
+  STUDIO_BOTTOM_TAB_CONSOLE = 1,   /**< Output log & preview diagnostics. */
+  STUDIO_BOTTOM_TAB_RULES = 2,     /**< Visual rules editor. */
+  STUDIO_BOTTOM_TAB_ANIMATION = 3, /**< Sprite frames & keyframe timeline. */
+  STUDIO_BOTTOM_TAB_SYSTEMS = 4,   /**< Effects, lighting, particles, systems.
+                                    */
+  STUDIO_BOTTOM_TAB_COUNT = 5
+} StudioBottomTab;
+
 /** @brief Sahne çizim sırası (Z-Order) değiştirme işlemi. */
 typedef enum {
   STUDIO_ZORDER_BACK = 0,     /**< En arkaya al (dizin 0). */
@@ -1023,6 +1034,14 @@ struct StudioEditData {
   bool inspector_project_scope_drawn;
   /** True when Inspector rendered object component cards. */
   bool inspector_object_cards_drawn;
+  /** Remembered Assets type filter (0=All, 1=Sprites, 2=Audio) across tabs. */
+  int asset_type_filter;
+  /** Last drawn Assets tab regions for layout/separation verification. */
+  MtRect assets_folder_rect;
+  MtRect assets_type_filter_rect;
+  MtRect assets_search_rect;
+  MtRect assets_file_area_rect;
+  bool assets_layout_drawn;
 };
 #endif
 

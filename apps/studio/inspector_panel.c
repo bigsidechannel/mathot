@@ -426,8 +426,8 @@ static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
     if (insp_fits(ry, 24.0f, content_top, content_bottom)) {
       const float half_w = floorf((iw - 4.0f) * 0.5f);
       const float right_w = iw - 4.0f - half_w;
-      studio_ui_ui_button(s, studio_ui_area(ix, ry, half_w, 24.0f), FILTER, 6,
-                          -1, "Rules",
+      studio_ui_ui_button(s, studio_ui_area(ix, ry, half_w, 24.0f), BOTTOM_TAB,
+                          STUDIO_BOTTOM_TAB_RULES, -1, "Rules",
                           !s->hide_bottom && !s->show_log && s->filter == 6,
                           false, BTN_DEFAULT);
       studio_ui_ui_button(

@@ -354,7 +354,7 @@ bool studio_check_multi_scene(Studio *s, int step, char **args, bool reload) {
     if (studio_dirty(s) || s->app.scene.count != 1 ||
         !SDL_strstr(s->scene_path, "main.mtscene"))
       return false;
-    return studio_test_click(s, FILTER, 6);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   case 8:
     return s->filter == 6 && studio_test_click(s, RULE_ADD_TIMER_SCENE, 0);
   case 9:

@@ -141,7 +141,8 @@ bool studio_check_nocode(Studio *s, int step, char **args, NocodeTest *test) {
   }
   case 7:
     return a->tool == MT_ETOOL_SELECT && example_scene(s) &&
-           studio_test_click(s, SELECT, 0) && studio_test_click(s, FILTER, 6);
+           studio_test_click(s, SELECT, 0) &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   case 8:
     return a->selected == 0 && s->filter == 6 &&
            studio_test_click(s, RULE_ADD_MOVE, 0) &&

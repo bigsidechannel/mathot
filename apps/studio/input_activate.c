@@ -70,6 +70,8 @@ void editor_activate(Studio *s, Hit h) {
     break;
   case FILTER:
     s->filter = i;
+    if (i >= 0 && i <= 2)
+      s->edit->asset_type_filter = i;
     s->offset = 0;
     s->anim_scroll = 0;
     if (i == 3) {

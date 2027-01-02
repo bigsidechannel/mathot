@@ -347,7 +347,8 @@ static bool check_delivery_build(Studio *s, int step, bool compact,
            studio_test_edit(s, RENAME, 0, "Prop");
   case 18:
     return SDL_strcmp(s->app.scene.nodes[2].name, "Prop") == 0 &&
-           studio_test_click(s, SELECT, 0) && studio_test_click(s, FILTER, 4);
+           studio_test_click(s, SELECT, 0) &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   case 19:
     if (s->app.selected != 0 || s->filter != 4)
       return false;
@@ -417,7 +418,8 @@ static bool check_delivery_build(Studio *s, int step, bool compact,
         SDL_strcmp(bc->sources[1].data.atlas.frame_id, "pose_b") != 0)
       return false;
     /* Hero'yu seç ve Rules sekmesine geç. */
-    return studio_test_click(s, SELECT, 0) && studio_test_click(s, FILTER, 6);
+    return studio_test_click(s, SELECT, 0) &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   }
   case 28:
     if (s->app.selected != 0 || s->filter != 6)

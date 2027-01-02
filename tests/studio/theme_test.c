@@ -1,3 +1,4 @@
+#include "drawer_layout.h"
 #include "inspector_scope.h"
 #include "studio.h"
 #include <math.h>
@@ -525,6 +526,43 @@ static bool check_inspector_scope_ui_d175(Studio *s) {
   return ok;
 }
 
+static bool check_drawer_tabs_and_assets_ui_d176(const Studio *s) {
+  if (!s || !s->edit || !s->edit->assets_layout_drawn)
+    return false;
+  /* Verify all 5 bottom tabs in left-to-right visual order:
+   * Assets | Rules | Animation | Systems | Console. */
+  static const int kOrder[STUDIO_BOTTOM_TAB_COUNT] = {
+      STUDIO_BOTTOM_TAB_ASSETS, STUDIO_BOTTOM_TAB_RULES,
+      STUDIO_BOTTOM_TAB_ANIMATION, STUDIO_BOTTOM_TAB_SYSTEMS,
+      STUDIO_BOTTOM_TAB_CONSOLE};
+  MtRect tab_r[STUDIO_BOTTOM_TAB_COUNT] = {0};
+  for (int i = 0; i < STUDIO_BOTTOM_TAB_COUNT; ++i) {
+    if (!find_hit_rect(s, BOTTOM_TAB, kOrder[i], &tab_r[i]))
+      return false;
+    if (i > 0 && tab_r[i - 1].x + tab_r[i - 1].width > tab_r[i].x + 0.5f)
+      return false;
+  }
+  /* Verify Assets tab separates Folder Tree, Type Filters, Search, and File
+   * Grid with zero pairwise overlap. */
+  const MtRect parts[4] = {
+      s->edit->assets_folder_rect, s->edit->assets_type_filter_rect,
+      s->edit->assets_search_rect, s->edit->assets_file_area_rect};
+  for (int i = 0; i < 4; ++i) {
+    if (parts[i].width <= 0.0f || parts[i].height <= 0.0f)
+      return false;
+    for (int j = i + 1; j < 4; ++j)
+      if (rects_overlap(parts[i], parts[j]))
+        return false;
+  }
+  /* Folder tree sits strictly to the left; Type Filters & Search sit strictly
+   * above File Grid. */
+  return (parts[0].x + parts[0].width <= parts[1].x + 0.5f) &&
+         (parts[0].x + parts[0].width <= parts[3].x + 0.5f) &&
+         (parts[1].x + parts[1].width <= parts[2].x + 0.5f) &&
+         (parts[1].y + parts[1].height <= parts[3].y + 0.5f) &&
+         (parts[2].y + parts[2].height <= parts[3].y + 0.5f);
+}
+
 bool studio_check_theme(Studio *s, int step, bool compact) {
   const StudioTheme *th = studio_theme_current();
   if (!studio_theme_validate(th))
@@ -534,7 +572,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
 
   switch (step) {
   case 0: {
-    /* 5 üst menü, 2 alt sekme, 6 Content Drawer kategorisi, klasör ağacı,
+    /* 5 üst menü, 5 alt sekme (Assets/Rules/Animation/Systems/Console),
+     * 3 Assets tür filtresi, ayrılmış klasör ağacı/arama/dosya alanı,
      * 4 Inspector kartı, tek yüzer kapsül ve sade Status Bar. */
     static const Action kMenuActs[1] = {SHELL_MENU};
     static const Action kBottomTabs[1] = {BOTTOM_TAB};
@@ -544,10 +583,11 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
     const float tb_bot = s->layout.toolbar.y + s->layout.toolbar.height;
     if (fabsf(s->layout.viewport.y - tb_bot) > 1.0f ||
         !check_no_overlap_for(s, kMenuActs, 1, 5) ||
-        !check_no_overlap_for(s, kBottomTabs, 1, 2) ||
-        !check_no_overlap_for(s, kCatActs, 1, 6) ||
+        !check_no_overlap_for(s, kBottomTabs, 1, STUDIO_BOTTOM_TAB_COUNT) ||
+        !check_no_overlap_for(s, kCatActs, 1, 3) ||
         !check_no_overlap_for(s, kCardActs, 1, 4) ||
         !studio_test_hit(s, FOLDER_SELECT, -1, NULL) ||
+        !check_drawer_tabs_and_assets_ui_d176(s) ||
         !find_hit_rect(s, RENAME, 0, &rename_r) ||
         !find_hit_rect(s, DUPLICATE_NODE, 0, &dup_r) ||
         !find_hit_rect(s, COMMAND, MT_ECMD_DELETE_NODE, &del_r) ||
@@ -602,21 +642,25 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
   case 9:
     if (s->show_log || s->filter != 0)
       return false;
-    return studio_test_click(s, FILTER, 4);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   case 10: {
     static const Action kAnimRow1[3] = {ANIM_ADD_PNG, ANIM_BIND_PNG,
                                         ANIM_NEXT_PNG};
     static const Action kAnimRow2[5] = {ANIM_ADD_ATLAS, ANIM_BIND_ATLAS,
                                         ANIM_NEXT_ATLAS, ANIM_NEXT_ATLAS_FRAME,
                                         ANIM_RELOAD_ATLAS};
-    if (s->filter != 4 || !check_no_overlap_for(s, kAnimRow1, 3, 3) ||
+    if (s->filter != 4 || s->edit->assets_layout_drawn ||
+        studio_test_hit(s, FOLDER_SELECT, -1, NULL) ||
+        !check_no_overlap_for(s, kAnimRow1, 3, 3) ||
         !check_no_overlap_for(s, kAnimRow2, 5, 5) ||
         !check_inspector_anim_counts(s))
       return false;
-    return studio_test_click(s, FILTER, 5);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS);
   }
   case 11:
-    return s->filter == 5 && studio_test_click(s, FILTER, 6);
+    return s->filter == 5 && !s->edit->assets_layout_drawn &&
+           !studio_test_hit(s, FOLDER_SELECT, -1, NULL) &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   case 12: {
     static const Action kRuleBtns[7] = {RULE_ADD_MOVE,
                                         RULE_ADD_COLLIDE_AUDIO,
@@ -625,7 +669,9 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
                                         RULE_CLEAR,
                                         RULE_UNDO,
                                         RULE_TRACE_TOGGLE};
-    if (s->filter != 6 || !check_no_overlap_for(s, kRuleBtns, 7, 7))
+    if (s->filter != 6 || s->edit->assets_layout_drawn ||
+        studio_test_hit(s, FOLDER_SELECT, -1, NULL) ||
+        !check_no_overlap_for(s, kRuleBtns, 7, 7))
       return false;
     return studio_test_key(SDLK_F7);
   }
@@ -647,10 +693,10 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED ||
         !check_metrics_and_scales_d173(s, compact))
       return false;
-    printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=2 cats=6 "
+    printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=5 cats=3 "
            "clipped=%d tokens_ok=1 metrics_d173=1 draw_hit_parity=1 "
            "toolbar_groups_d174=1 outliner_narrow_d174=1 "
-           "inspector_scope_d175=1\n",
+           "inspector_scope_d175=1 drawer_tabs_d176=1\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
     fflush(stdout);
     return true;
@@ -694,12 +740,13 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
     return studio_test_key(SDLK_N);
   }
   case 1: {
-    /* Çok satırlı kart gridini ve klasör ağacını doğrula, ekran görüntüsü al.
-     */
+    /* Çok satırlı kart gridini ve ayrılmış klasör ağacını doğrula, ekran
+     * görüntüsü al. */
     assets_idx = find_folder_index(s, "assets");
     chars_idx = find_folder_index(s, "assets/chars");
     if (s->app.scene.count != 1 || assets_idx < 0 || chars_idx < 0 ||
-        !s->edit->folders[assets_idx].has_children)
+        !s->edit->folders[assets_idx].has_children ||
+        !check_drawer_tabs_and_assets_ui_d176(s))
       return false;
     float row_ys[8] = {0};
     int row_n = 0;
@@ -812,7 +859,7 @@ bool studio_check_drawer(Studio *s, int step, bool compact, char **args) {
         SDL_strcmp(s->app.scene.nodes[1].asset, "assets/chars/hero.png") != 0)
       return false;
     return studio_test_click(s, ASSET_SEARCH_CLEAR, 0) &&
-           studio_test_click(s, FILTER, 4);
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   case 11: {
     static const Action kAllAnim[8] = {
         ANIM_ADD_PNG,          ANIM_BIND_PNG,    ANIM_NEXT_PNG,

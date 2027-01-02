@@ -172,8 +172,8 @@ static bool check_shelf_no_overlap(const Studio *s) {
     if (shelf_n < 64)
       shelf[shelf_n++] = r;
   }
-  return tab_count == 2 && cat_count == 6 && folder_count >= 1 &&
-         check_hits_in_bounds(s);
+  return tab_count == STUDIO_BOTTOM_TAB_COUNT && cat_count == 3 &&
+         folder_count >= 1 && check_hits_in_bounds(s);
 }
 
 bool studio_check_shelf(Studio *s, int step, int scale, char **args) {
@@ -197,25 +197,25 @@ bool studio_check_shelf(Studio *s, int step, int scale, char **args) {
     if (!studio_find(s, "assets/red.png") ||
         !studio_find(s, "assets/tone.wav") || !check_shelf_no_overlap(s))
       return false;
-    return studio_test_click(s, FILTER, 5);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS);
   }
   if (step == 2) {
     MtVec2 pt;
     if (s->filter != 5 || !studio_test_hit(s, FX_LIFE_INC, 0, &pt))
       return false;
-    return studio_test_click(s, FILTER, 6);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   }
   if (step == 3) {
     MtVec2 pt;
     if (s->filter != 6 || !studio_test_hit(s, RULE_ADD_MOVE, 0, &pt))
       return false;
-    return studio_test_click(s, FILTER, 0);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ASSETS);
   }
   if (step == 4) {
     if (s->filter != 0 || !check_shelf_no_overlap(s))
       return false;
-    printf("shelf_ok scale=%d size=%ux%u hint=%.0f,%.0f,%.0fx%.0f tabs=2 "
-           "cats=6 overlap=0\n",
+    printf("shelf_ok scale=%d size=%ux%u hint=%.0f,%.0f,%.0fx%.0f tabs=5 "
+           "cats=3 overlap=0\n",
            scale, s->app.width, s->app.height, (double)s->browser_hint_rect.x,
            (double)s->browser_hint_rect.y, (double)s->browser_hint_rect.width,
            (double)s->browser_hint_rect.height);

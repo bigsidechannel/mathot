@@ -163,7 +163,8 @@ bool studio_check_anim(Studio *s, int step, bool reload, const char *before_png,
   switch (step) {
   case 0:
     saved_del_pos = (MtVec2){0};
-    return find_hit(s, FILTER, 4, &p) && push_click(p);
+    return find_hit(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION, &p) &&
+           push_click(p);
   case 1:
     /* Boş çizelgede Sil gizli olmalı; 2 kare ekle (0, 1) */
     return s->filter == 4 && s->timeline.count == 0 &&

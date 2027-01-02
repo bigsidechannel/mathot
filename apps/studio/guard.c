@@ -53,7 +53,8 @@ static bool guard_settings(Studio *s, int step, const char *a, const char *b) {
     return SDL_strcmp(s->project.name, "Proje A") == 0 && !studio_dirty(s) &&
            SDL_RemovePath(anim) && SDL_RemovePath(fx) && push_drop(b);
   case 1:
-    return !studio_dirty(s) && studio_test_click(s, FILTER, 4);
+    return !studio_dirty(s) &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   case 2:
     return studio_test_click(s, ANIM_ADD, 0) &&
            studio_test_click(s, ANIM_ADD, 0) && push_close();
@@ -86,7 +87,8 @@ static bool guard_settings(Studio *s, int step, const char *a, const char *b) {
     return s->edit->pending == PENDING_QUIT &&
            studio_test_click(s, PROMPT_CANCEL, 0) && studio_test_key(SDLK_S);
   case 10:
-    return !s->quit_now && !studio_dirty(s) && studio_test_click(s, FILTER, 5);
+    return !s->quit_now && !studio_dirty(s) &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS);
   case 11:
     return !studio_dirty(s) && studio_test_click(s, FX_BURST, 0) &&
            studio_test_click(s, FX_LIFE_INC, 0) &&
@@ -127,7 +129,7 @@ static bool guard_settings(Studio *s, int step, const char *a, const char *b) {
                            "mathot-anim-v1\nmode=0\ncount=1\nframe 0 "
                            "18446744073709551616\n") &&
            reject_settings(s, a, fx, "mathot-fx-v1\nlife_ms=900\n") &&
-           studio_test_click(s, FILTER, 5);
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS);
   case 20:
     return studio_test_click(s, FX_VOL_INC, 0) && push_drop(a);
   case 21:
@@ -187,14 +189,15 @@ static bool guard_bundle(Studio *s, int step) {
     return s->app.scene.count == 2 &&
            (!s->tile_erase || studio_test_click(s, TILE_ERASE, 0));
   case 2:
-    return !s->tile_erase && click_cell(s) && studio_test_click(s, FILTER, 6);
+    return !s->tile_erase && click_cell(s) &&
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
   case 3:
     return s->tiles.col[cell] &&
            studio_test_click(s, RULE_ADD_TIMER_SCENE, 0) &&
-           studio_test_click(s, FILTER, 4);
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   case 4:
     return s->studio_rule_count == 2 && studio_test_click(s, ANIM_ADD, 0) &&
-           studio_test_click(s, FILTER, 5);
+           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS);
   case 5:
     return s->timeline.count == 1 && studio_test_click(s, FX_LIFE_INC, 0) &&
            SDL_CreateDirectory(p_fx_tmp) && push_close();

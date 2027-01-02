@@ -144,7 +144,8 @@ bool studio_check_fx(Studio *s, int step, bool reload) {
 
   switch (step) {
   case 0:
-    return find_hit(s, FILTER, 5, &p) && push_click(p);
+    return find_hit(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_SYSTEMS, &p) &&
+           push_click(p);
   case 1:
     /* Ömür: 500 -> 800 ms */
     return s->filter == 5 && find_hit(s, FX_LIFE_INC, 0, &p) && push_click(p) &&

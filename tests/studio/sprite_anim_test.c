@@ -242,7 +242,7 @@ static bool check_atlas_save_ui(Studio *s, int step, char **args) {
     s->home_zoom =
         fminf((float)s->app.width / 16.0f, (float)s->app.height / 9.0f);
     s->app.camera = (MtCamera2){.zoom = s->home_zoom};
-    return studio_test_click(s, FILTER, 4);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   }
   case 1: {
     int atlas_vis = 0;
@@ -1041,7 +1041,7 @@ static bool check_save_ui(Studio *s, int step, char **args) {
     s->home_zoom =
         fminf((float)s->app.width / 16.0f, (float)s->app.height / 9.0f);
     s->app.camera = (MtCamera2){.zoom = s->home_zoom};
-    return studio_test_click(s, FILTER, 4);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   }
   case 1: {
     bool overlap = false;
@@ -1408,7 +1408,7 @@ static bool check_empty_clip(Studio *s, int step, char **args) {
     if (!studio_open_project(s, args[2]))
       return false;
     s->app.selected = 0;
-    return studio_test_click(s, FILTER, 4);
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_ANIMATION);
   case 1:
     return s->filter == 4 && studio_test_click(s, ANIM_DELETE, 0);
   case 2:

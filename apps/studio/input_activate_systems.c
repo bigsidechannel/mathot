@@ -1,3 +1,4 @@
+#include "drawer_layout.h"
 #include "editor_internal.h"
 #include <math.h>
 #include <stdio.h>
@@ -1757,37 +1758,22 @@ bool editor_activate_systems(Studio *s, Hit h) {
     }
     studio_status(s, "Opened Animations in Content Drawer.");
     break;
-  case BOTTOM_TAB:
-    s->edit->diag_focus = false;
-    if (!s->hide_bottom && i == (int)s->show_log) {
-      s->hide_bottom = true;
-      s->show_log = false;
-      studio_apply_layout(s);
-      if (editor_save_layout_cfg(s))
-        studio_status(s, "Bottom panel collapsed.");
-      editor_update_cursor(s);
+  case BOTTOM_TAB: {
+    if (!studio_drawer_tab_activate(s, i))
       break;
-    }
-    if (i == 0) {
-      s->show_log = false;
-      if (s->filter == 3)
-        s->filter = 0;
+    if (editor_save_layout_cfg(s)) {
       if (s->hide_bottom) {
-        s->hide_bottom = false;
-        studio_apply_layout(s);
+        studio_status(s, "Bottom panel collapsed.");
+      } else {
+        static const char *const kTabMsgs[STUDIO_BOTTOM_TAB_COUNT] = {
+            "Switched to Assets.", "Switched to Console.", "Switched to Rules.",
+            "Switched to Animation.", "Switched to Systems."};
+        studio_status(s, kTabMsgs[i]);
       }
-      if (editor_save_layout_cfg(s))
-        studio_status(s, "Switched to Content Drawer.");
-    } else if (i == 1) {
-      s->show_log = true;
-      if (s->hide_bottom) {
-        s->hide_bottom = false;
-        studio_apply_layout(s);
-      }
-      if (editor_save_layout_cfg(s))
-        studio_status(s, "Switched to Console.");
     }
+    editor_update_cursor(s);
     break;
+  }
   case CONSOLE_VIEW:
     s->edit->diag_focus = false;
     s->show_log = true;
