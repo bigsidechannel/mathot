@@ -463,18 +463,22 @@ static bool any_other_gamepad_holds_axis(const MtInput *input,
   return false;
 }
 
-static MtResult check_queue_for_batch(const MtInput *input, uint64_t time_ns,
-                                      unsigned needed) {
-  if (needed == 0U)
+typedef struct {
+  uint64_t time_ns;
+  unsigned needed;
+} QueueBatch;
+
+static MtResult check_queue_for_batch(const MtInput *input, QueueBatch batch) {
+  if (batch.needed == 0U)
     return MT_SUCCESS;
   if (input->count > 0U) {
     const unsigned last =
         (input->head + input->count - 1U) % (unsigned)MT_INPUT_EVENTS;
-    if (input->events[last].time_ns > time_ns)
+    if (input->events[last].time_ns > batch.time_ns)
       return MT_FAIL(nullptr, MT_ERROR_INVALID_ARGUMENT, "input", "push",
                      "Events out of order");
   }
-  if (input->count + needed > (unsigned)MT_INPUT_EVENTS)
+  if (input->count + batch.needed > (unsigned)MT_INPUT_EVENTS)
     return MT_FAIL(nullptr, MT_ERROR_OUT_OF_MEMORY, "input", "push",
                    "Event queue full");
   return MT_SUCCESS;
@@ -493,7 +497,8 @@ static MtResult push_internal(MtInput *input, MtKeyEvent event) {
                    "Invalid key or input");
   if (!find_key(input, event.key))
     return MT_SUCCESS;
-  const MtResult check = check_queue_for_batch(input, event.time_ns, 1U);
+  const MtResult check = check_queue_for_batch(
+      input, (QueueBatch){.time_ns = event.time_ns, .needed = 1U});
   if (check != MT_SUCCESS)
     return check;
   enqueue_unchecked(input, event);
@@ -611,7 +616,8 @@ MtResult mt_input_push_gamepad_axis(MtInput *input, MtGamepadAxisEvent event) {
   }
 
   const unsigned total = release_count + press_count;
-  const MtResult check = check_queue_for_batch(input, event.time_ns, total);
+  const MtResult check = check_queue_for_batch(
+      input, (QueueBatch){.time_ns = event.time_ns, .needed = total});
   if (check != MT_SUCCESS)
     return check;
 
@@ -666,8 +672,8 @@ MtResult mt_input_gamepad_disconnect(MtInput *input,
     }
   }
 
-  const MtResult check =
-      check_queue_for_batch(input, event.time_ns, release_count);
+  const MtResult check = check_queue_for_batch(
+      input, (QueueBatch){.time_ns = event.time_ns, .needed = release_count});
   if (check != MT_SUCCESS)
     return check;
 
