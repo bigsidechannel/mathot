@@ -27,7 +27,10 @@ const StudioMetrics *studio_metrics_current(const Studio *s) {
 void studio_set_ui_scale(Studio *s, float ui_scale) {
   if (!s)
     return;
-  s->ui_scale = studio_ui_scale_sanitize(ui_scale);
+  const float next = studio_ui_scale_sanitize(ui_scale);
+  if (s->ui_scale != next)
+    s->reveal_tree_selection = true;
+  s->ui_scale = next;
   studio_apply_layout(s);
 }
 

@@ -320,7 +320,9 @@ bool studio_check_dpi(Studio *s, int step) {
   const float scale = (float)percent[step] / 100.0f;
   studio_set_ui_scale(s, scale);
   if (s->metrics.ui_scale != scale || !studio_draw(s) ||
-      !editor_key(s, SDLK_TAB, SDL_KMOD_CTRL) || !dpi_frame(s))
+      !studio_test_hit(s, SELECT, (int)s->app.selected, nullptr) ||
+      !s->focus_visible || !editor_key(s, SDLK_TAB, SDL_KMOD_CTRL) ||
+      !dpi_frame(s))
     return false;
   const int first = s->edit->focus_slot;
   if (s->edit->focus_action != SHELL_MENU || s->edit->focus_index != 1 ||
