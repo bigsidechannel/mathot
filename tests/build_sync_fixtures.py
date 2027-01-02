@@ -35,8 +35,8 @@ PROD_HASHES = {
     "cmake.zip": "eb4ebf5155dbb05436d675706b2a08189430df58904257ae5e91bcba4c86933c",
 }
 EXPECTED_GPU_TESTS = sorted([
-    "renderer.device", "renderer.texture", "renderer.shader", "renderer.sprites",
-    "renderer.render_target", "renderer.lines", "renderer.curves", "ui.ui_text",
+    "renderer.device", "renderer.window_config", "renderer.texture",
+    "renderer.shader", "renderer.sprites", "renderer.render_target", "renderer.lines", "renderer.curves", "ui.ui_text",
     "renderer.resize", "renderer.present", "example.sprites", "scene.pixels",
     "resources.pixels", "example.media", "example.scenes",
 ])
