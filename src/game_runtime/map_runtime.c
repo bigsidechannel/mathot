@@ -1,6 +1,18 @@
 #include "atlas_pad.h"
 #include "draw.h"
 #include "library_internal.h"
+#include "pixel_snap.h"
+
+static MtPixelAlignProfile
+map_pixel_profile_from_meta(const MtAssetImportMeta *meta) {
+  if (!meta)
+    return MT_PIXEL_PROFILE_LEGACY;
+  if (meta->profile == MT_ASSET_PROFILE_SMOOTH_2D)
+    return MT_PIXEL_PROFILE_SMOOTH_2D;
+  if (meta->profile == MT_ASSET_PROFILE_PIXEL_ART)
+    return MT_PIXEL_PROFILE_PIXEL_ART;
+  return MT_PIXEL_PROFILE_LEGACY;
+}
 
 /* Texture uploads and ownership changes happen before rendering. The
  * per-frame renderer only reads the snapshot and a bounded sprite batch. */
@@ -540,6 +552,12 @@ void studio_map_draw(Studio *s, MtRect viewport, MtVec2 origin, float zoom) {
   const bool pixel_snap = s->camera2d.pixel_perfect && s->app.playing;
   const MtMap2D *map = s->world->map;
   const MapView view = {origin, viewport, zoom};
+  const MtPixelAlignOrigin map_origin = {
+      .smooth_x = origin.x,
+      .smooth_y = origin.y,
+      .snapped_x = roundf(origin.x),
+      .snapped_y = roundf(origin.y),
+  };
   const MtAabb2 visible = visible_area(view);
   MtSpriteRegion batch[128];
   size_t count = 0;
@@ -550,7 +568,22 @@ void studio_map_draw(Studio *s, MtRect viewport, MtVec2 origin, float zoom) {
     for (uint32_t j = mt_map_next_tile(map, layer, visible, layer->first_tile);
          j != UINT32_MAX; j = mt_map_next_tile(map, layer, visible, j + 1)) {
       const MtMapTile *tile = &map->tiles[j];
-      const MtRect r = screen_rect(view, tile->rect);
+      const MtPixelAlignProfile prof =
+          tile->image < map->file_count
+              ? map_pixel_profile_from_meta(
+                    &s->world->sheets[tile->image].import_meta)
+              : MT_PIXEL_PROFILE_LEGACY;
+      const MtPixelTileRect aligned = mt_pixel_align_tile_rect(
+          map_origin, (MtPixelTileInput){
+                          .world_x = tile->rect.x,
+                          .world_y = tile->rect.y,
+                          .world_w = tile->rect.width,
+                          .world_h = tile->rect.height,
+                          .zoom = zoom,
+                          .profile = prof,
+                          .game_pixel_perfect = pixel_snap,
+                      });
+      const MtRect r = {aligned.x, aligned.y, aligned.width, aligned.height};
       if (!tile->opacity || !on_screen(r, viewport))
         continue;
       batch[count++] = sprite(s->world, r, tile, layer->opacity, pixel_snap);

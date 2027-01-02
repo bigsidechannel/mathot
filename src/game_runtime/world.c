@@ -1,6 +1,18 @@
 #include "draw.h"
+#include "pixel_snap.h"
 #include <math.h>
 #include <string.h>
+
+static MtPixelAlignProfile
+pixel_profile_from_meta(const MtAssetImportMeta *meta) {
+  if (!meta)
+    return MT_PIXEL_PROFILE_LEGACY;
+  if (meta->profile == MT_ASSET_PROFILE_SMOOTH_2D)
+    return MT_PIXEL_PROFILE_SMOOTH_2D;
+  if (meta->profile == MT_ASSET_PROFILE_PIXEL_ART)
+    return MT_PIXEL_PROFILE_PIXEL_ART;
+  return MT_PIXEL_PROFILE_LEGACY;
+}
 
 static MtColor lerp_hex_alpha(uint32_t c0, uint32_t c1, float t, float alpha) {
   const float r0 = (float)((c0 >> 16) & 0xFFU) / 255.0f;
@@ -592,12 +604,17 @@ static void render_parallax_pass(Studio *s, ParallaxPass pass) {
         count_y = 16;
     }
     const bool textured = pm && !pm->audio && !pm->broken && pm->texture.id;
+    const MtPixelAlignProfile par_profile =
+        textured ? pixel_profile_from_meta(&pm->import_meta)
+                 : MT_PIXEL_PROFILE_LEGACY;
     for (int ty = 0; ty < count_y; ++ty) {
       for (int tx = 0; tx < count_x; ++tx) {
         const float raw_x = base_x + (float)tx * pw;
         const float raw_y = base_y - (float)ty * ph;
-        const float px = pass.pixel_snap ? roundf(raw_x) : raw_x;
-        const float py = pass.pixel_snap ? roundf(raw_y) : raw_y;
+        float px = raw_x;
+        float py = raw_y;
+        mt_pixel_align_parallax_pos(raw_x, raw_y, par_profile, pass.pixel_snap,
+                                    &px, &py);
         if (!textured) {
           if (tx != 0 || ty != 0)
             continue;
@@ -715,14 +732,20 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
   const bool draw_sky = s->sky && s->valley.id != 0U;
   if (draw_grid_and_sel && !a->playing && !draw_sky)
     studio_ui_box(s, v, th->background);
-  float cx = v.x + v.width / 2, cy = v.y + v.height / 2, z = a->camera.zoom;
-  const bool pixel_snap = s->camera2d.pixel_perfect && a->playing;
-  if (pixel_snap && s->camera2d.base_width > 0 && s->camera2d.base_height > 0) {
-    const int iscale = studio_camera2d_integer_scale(
-        (int)v.width, (int)v.height, s->camera2d.base_width,
-        s->camera2d.base_height);
-    z = fmaxf(8.0f, (float)iscale * 12.0f);
-  }
+  const float cx = v.x + v.width / 2, cy = v.y + v.height / 2;
+  const MtViewScaleResult view_scale = mt_view_resolve_scale((MtViewScaleQuery){
+      .mode = a->playing ? MT_VIEW_SCALE_GAME : MT_VIEW_SCALE_EDIT,
+      .view_w = v.width,
+      .view_h = v.height,
+      .edit_zoom = a->camera.zoom,
+      .edit_home_zoom = s->home_zoom,
+      .game_zoom = s->camera2d.zoom,
+      .game_pixel_perfect = s->camera2d.pixel_perfect,
+      .base_width = s->camera2d.base_width,
+      .base_height = s->camera2d.base_height,
+  });
+  const float z = view_scale.effective_zoom;
+  const bool pixel_snap = view_scale.game_pixel_perfect;
   if (draw_sky) {
     float w = fmaxf(v.width, v.height * 4 / 3);
     studio_ui_image(s, s->valley,
@@ -738,15 +761,15 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       s->camera2d.follow_node_id != 0 || s->camera2d.shake_trauma > 0.0001f ||
       s->camera2d.use_bounds || s->camera2d.zone_count > 0;
   const MtVec2 cam_pos =
-      (pixel_snap && cam2d_active)
+      (a->playing && cam2d_active)
           ? (MtVec2){s->camera2d.pos.x + s->camera2d.shake_offset.x,
                      s->camera2d.pos.y + s->camera2d.shake_offset.y}
           : a->camera.position;
-  const float ox =
-      pixel_snap ? roundf(cx - cam_pos.x * z) : (cx - a->camera.position.x * z);
-  const float oy =
-      pixel_snap ? roundf(cy + cam_pos.y * z) : (cy + a->camera.position.y * z);
-  studio_map_draw(s, v, (MtVec2){ox, oy}, z);
+  const MtPixelAlignOrigin cam_origin =
+      mt_pixel_align_origin(cx, cy, cam_pos.x, cam_pos.y, z);
+  const float ox = pixel_snap ? cam_origin.snapped_x : cam_origin.smooth_x;
+  const float oy = pixel_snap ? cam_origin.snapped_y : cam_origin.smooth_y;
+  studio_map_draw(s, v, (MtVec2){cam_origin.smooth_x, cam_origin.smooth_y}, z);
   if (draw_grid_and_sel && s->grid && !a->playing) {
     const MtColor faint = studio_theme_color(th->text_primary, th->grid_alpha);
     float d = z * a->grid_size;
@@ -787,6 +810,9 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
        s->atlases[tile_ai].frame_count > 0)
           ? &s->atlases[tile_ai]
           : NULL;
+  const MtPixelAlignProfile tile_profile =
+      tile_atlas ? pixel_profile_from_meta(&tile_atlas->import_meta)
+                 : MT_PIXEL_PROFILE_LEGACY;
   {
     /* Stage 13: Chunk-culled background tilemap pass. */
     MtLine2 tbatch[128];
@@ -805,8 +831,21 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
             const uint8_t tid = s->tiles.bg[i];
             if (!tid)
               continue;
-            const float x = ox + (float)(col - MT_EDITOR_TILE_COLS / 2) * z;
-            const float y = oy - (float)(row - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+            const MtPixelTileRect tr = mt_pixel_align_tile_rect(
+                cam_origin,
+                (MtPixelTileInput){
+                    .world_x = (float)(col - MT_EDITOR_TILE_COLS / 2),
+                    .world_y = (float)(row - MT_EDITOR_TILE_ROWS / 2),
+                    .world_w = 1.0f,
+                    .world_h = 1.0f,
+                    .zoom = z,
+                    .profile = tile_profile,
+                    .game_pixel_perfect = pixel_snap,
+                });
+            const float x = tr.x;
+            const float y = tr.y;
+            const float tw = tr.width;
+            const float th_t = tr.height;
             if (tile_atlas) {
               const StudioAtlasFrame *af =
                   &tile_atlas->frames[(tid - 1) % tile_atlas->frame_count];
@@ -819,8 +858,8 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
               }
               sbatch[scount++] = (MtSpriteRegion){
                   .texture = tile_atlas->sheet_texture,
-                  .center = {x + z * 0.5f, y + z * 0.5f},
-                  .size = {z, z},
+                  .center = {x + tw * 0.5f, y + th_t * 0.5f},
+                  .size = {tw, th_t},
                   .uv_min = af->uv_min,
                   .uv_max = af->uv_max,
                   .tint = studio_tint_for_import_meta(
@@ -837,8 +876,9 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                 tcount = 0;
               }
               const uint32_t hex = studio_tile_palette_color(tid);
-              tbatch[tcount++] = studio_ui_rect_line(
-                  studio_ui_area(x, y, z, z), studio_theme_color(hex, 0.65f));
+              tbatch[tcount++] =
+                  studio_ui_rect_line(studio_ui_area(x, y, tw, th_t),
+                                      studio_theme_color(hex, 0.65f));
             }
           }
         }
@@ -906,20 +946,28 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
       continue;
     }
     const MtTransform2 t = n->transform;
-    MtVec2 size = {fabsf(t.scale.x) * z, fabsf(t.scale.y) * z};
-    if (size.x <= 0 || size.y <= 0) {
+    if (fabsf(t.scale.x) * z <= 0.0f || fabsf(t.scale.y) * z <= 0.0f) {
       s->last_culled_nodes++;
       continue;
     }
-    MtVec2 center = {ox + t.translation.x * z, oy - t.translation.y * z};
-    if (pixel_snap) {
-      size.x = fmaxf(1.0f, roundf(size.x));
-      size.y = fmaxf(1.0f, roundf(size.y));
-      const float odd_x = (((int)size.x & 1) != 0) ? 0.5f : 0.0f;
-      const float odd_y = (((int)size.y & 1) != 0) ? 0.5f : 0.0f;
-      center.x = ox + roundf(t.translation.x * z) + odd_x;
-      center.y = oy - roundf(t.translation.y * z) + odd_y;
-    }
+    StudioAnimResolved resolved = {0};
+    const bool has_resolved = studio_anim_resolve_node(s, n, &resolved) &&
+                              resolved.valid && resolved.texture.id;
+    const MtPixelAlignProfile sp_profile =
+        has_resolved ? pixel_profile_from_meta(&resolved.import_meta)
+                     : MT_PIXEL_PROFILE_LEGACY;
+    const MtPixelSpritePlacement pl =
+        mt_pixel_align_sprite(cam_origin, (MtPixelSpriteInput){
+                                              .world_x = t.translation.x,
+                                              .world_y = t.translation.y,
+                                              .scale_x = t.scale.x,
+                                              .scale_y = t.scale.y,
+                                              .zoom = z,
+                                              .profile = sp_profile,
+                                              .game_pixel_perfect = pixel_snap,
+                                          });
+    const MtVec2 size = {pl.size_w, pl.size_h};
+    const MtVec2 center = {pl.center_x, pl.center_y};
     const float cull_r = 0.5f * hypotf(size.x, size.y) + 2.0f;
     if (center.x + cull_r < v.x || center.x - cull_r > v.x + v.width ||
         center.y + cull_r < v.y || center.y - cull_r > v.y + v.height) {
@@ -933,9 +981,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                                         s->lighting.shader_preset,
                                         s->lighting.shader_strength)
             : (MtColor){1.0f, 1.0f, 1.0f, 1.0f};
-    StudioAnimResolved resolved = {0};
-    if (studio_anim_resolve_node(s, n, &resolved) && resolved.valid &&
-        resolved.texture.id) {
+    if (has_resolved) {
       if (rcount == 64) {
         if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
                                        rbatch, rcount) != MT_SUCCESS)
@@ -999,8 +1045,21 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
             const bool has_col = s->tiles.col[i] != 0 || a->tiles[i] == 2;
             if (!fg_id && !has_col)
               continue;
-            const float x = ox + (float)(col - MT_EDITOR_TILE_COLS / 2) * z;
-            const float y = oy - (float)(row - MT_EDITOR_TILE_ROWS / 2 + 1) * z;
+            const MtPixelTileRect tr = mt_pixel_align_tile_rect(
+                cam_origin,
+                (MtPixelTileInput){
+                    .world_x = (float)(col - MT_EDITOR_TILE_COLS / 2),
+                    .world_y = (float)(row - MT_EDITOR_TILE_ROWS / 2),
+                    .world_w = 1.0f,
+                    .world_h = 1.0f,
+                    .zoom = z,
+                    .profile = tile_profile,
+                    .game_pixel_perfect = pixel_snap,
+                });
+            const float x = tr.x;
+            const float y = tr.y;
+            const float tw = tr.width;
+            const float th_t = tr.height;
             if (fg_id) {
               if (tile_atlas) {
                 const StudioAtlasFrame *af =
@@ -1014,8 +1073,8 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                 }
                 sbatch[scount++] = (MtSpriteRegion){
                     .texture = tile_atlas->sheet_texture,
-                    .center = {x + z * 0.5f, y + z * 0.5f},
-                    .size = {z, z},
+                    .center = {x + tw * 0.5f, y + th_t * 0.5f},
+                    .size = {tw, th_t},
                     .uv_min = af->uv_min,
                     .uv_max = af->uv_max,
                     .tint = studio_tint_for_import_meta(
@@ -1032,8 +1091,9 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                   tcount = 0;
                 }
                 const uint32_t hex = studio_tile_palette_color(fg_id);
-                tbatch[tcount++] = studio_ui_rect_line(
-                    studio_ui_area(x, y, z, z), studio_theme_color(hex, 0.85f));
+                tbatch[tcount++] =
+                    studio_ui_rect_line(studio_ui_area(x, y, tw, th_t),
+                                        studio_theme_color(hex, 0.85f));
                 const uint8_t mask4 =
                     studio_autotile_mask4(s->tiles.fg, MT_EDITOR_TILE_COLS,
                                           MT_EDITOR_TILE_ROWS, col, row, fg_id);
@@ -1042,16 +1102,16 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                 const MtColor lo = {0.0f, 0.0f, 0.0f, 0.26f};
                 if ((mask4 & 4U) == 0U)
                   tbatch[tcount++] =
-                      studio_ui_rect_line(studio_ui_area(x, y, z, bevel), hi);
+                      studio_ui_rect_line(studio_ui_area(x, y, tw, bevel), hi);
                 if ((mask4 & 1U) == 0U)
                   tbatch[tcount++] = studio_ui_rect_line(
-                      studio_ui_area(x, y + z - bevel, z, bevel), lo);
+                      studio_ui_area(x, y + th_t - bevel, tw, bevel), lo);
                 if ((mask4 & 8U) == 0U)
-                  tbatch[tcount++] =
-                      studio_ui_rect_line(studio_ui_area(x, y, bevel, z), lo);
+                  tbatch[tcount++] = studio_ui_rect_line(
+                      studio_ui_area(x, y, bevel, th_t), lo);
                 if ((mask4 & 2U) == 0U)
                   tbatch[tcount++] = studio_ui_rect_line(
-                      studio_ui_area(x + z - bevel, y, bevel, z), lo);
+                      studio_ui_area(x + tw - bevel, y, bevel, th_t), lo);
               }
             }
             if (has_col) {
@@ -1060,7 +1120,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                 tcount = 0;
               }
               tbatch[tcount++] =
-                  studio_ui_rect_line(studio_ui_area(x, y, z, z), red);
+                  studio_ui_rect_line(studio_ui_area(x, y, tw, th_t), red);
             }
           }
         }

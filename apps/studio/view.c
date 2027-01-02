@@ -1,5 +1,6 @@
 #include "editor_internal.h"
 #include "panels.h"
+#include "pixel_snap.h"
 #include "widgets.h"
 #include <math.h>
 
@@ -957,10 +958,29 @@ bool studio_draw(Studio *s) {
   }
 
   char right_summary[128];
-  const int zoom_pct =
-      s->home_zoom > 0.0f
-          ? (int)roundf(s->app.camera.zoom / s->home_zoom * 100.0f)
-          : 100;
+  const MtViewScaleResult vs = mt_view_resolve_scale((MtViewScaleQuery){
+      .mode = s->app.playing ? MT_VIEW_SCALE_GAME : MT_VIEW_SCALE_EDIT,
+      .view_w = s->layout.viewport.width,
+      .view_h = s->layout.viewport.height,
+      .edit_zoom = s->app.camera.zoom,
+      .edit_home_zoom = s->home_zoom,
+      .game_zoom = s->camera2d.zoom,
+      .game_pixel_perfect = s->camera2d.pixel_perfect,
+      .base_width = s->camera2d.base_width,
+      .base_height = s->camera2d.base_height,
+  });
+  char scale_label[32];
+  if (s->app.playing) {
+    if (vs.uses_integer_scale)
+      SDL_snprintf(scale_label, sizeof(scale_label), "Game %dx",
+                   vs.integer_scale);
+    else
+      SDL_snprintf(scale_label, sizeof(scale_label), "Game %d%%",
+                   (int)roundf(vs.game_zoom_ratio * 100.0f));
+  } else {
+    SDL_snprintf(scale_label, sizeof(scale_label), "Zoom %d%%",
+                 (int)roundf(vs.edit_zoom_ratio * 100.0f));
+  }
   if (studio_inside(s->layout.viewport, s->mouse) &&
       s->layout.viewport.width > 0.0f && s->layout.viewport.height > 0.0f) {
     MtVec2 wpt = {0};
@@ -971,13 +991,13 @@ bool studio_draw(Studio *s) {
                                         s->mouse.y - s->layout.viewport.y},
                                &wpt);
     SDL_snprintf(right_summary, sizeof(right_summary),
-                 "Mouse %.2f, %.2f  ·  Zoom %d%%  ·  Grid %.2f", (double)wpt.x,
-                 (double)wpt.y, zoom_pct, (double)s->app.grid_size);
+                 "Mouse %.2f, %.2f  ·  %s  ·  Grid %.2f", (double)wpt.x,
+                 (double)wpt.y, scale_label, (double)s->app.grid_size);
   } else {
     SDL_snprintf(right_summary, sizeof(right_summary),
-                 "Camera %.2f, %.2f  ·  Zoom %d%%  ·  Grid %.2f",
+                 "Camera %.2f, %.2f  ·  %s  ·  Grid %.2f",
                  (double)s->app.camera.position.x,
-                 (double)s->app.camera.position.y, zoom_pct,
+                 (double)s->app.camera.position.y, scale_label,
                  (double)s->app.grid_size);
   }
   const float right_w = fminf(bar.width * 0.48f,

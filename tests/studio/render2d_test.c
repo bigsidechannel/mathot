@@ -1,5 +1,6 @@
 #include "atlas_pad.h"
 #include "editor_internal.h"
+#include "pixel_snap.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -462,15 +463,15 @@ static bool check_mixed_profiles_sprites_and_map_d165(Studio *s,
         return false;
       }
     }
-    /* In normal mode (mode == 0), subpixel shift flips Pixel Art white<->black
-     * while Smooth 2D stays stable. */
-    if (mode == 0 &&
-        (sp_px[0][0] == sp_px[1][0] || tl_px[0][0] == tl_px[1][0])) {
-      fprintf(
-          stderr,
-          "d165 pixel art subpixel flip expected mode=0 sp=%u/%u tl=%u/%u\n",
-          (unsigned)sp_px[0][0], (unsigned)sp_px[1][0], (unsigned)tl_px[0][0],
-          (unsigned)tl_px[1][0]);
+    /* D16.6: Pixel Art is profile-snapped to integer pixels in both camera
+     * modes, so subpixel shifts (0.125px vs 0.375px) stay locked without
+     * shimmering while Smooth 2D stays uniform trilinear gray. */
+    if (sp_px[0][0] != sp_px[1][0] || tl_px[0][0] != tl_px[1][0]) {
+      fprintf(stderr,
+              "d165 pixel art unexpected subpixel shimmer mode=%d sp=%u/%u "
+              "tl=%u/%u\n",
+              mode, (unsigned)sp_px[0][0], (unsigned)sp_px[1][0],
+              (unsigned)tl_px[0][0], (unsigned)tl_px[1][0]);
       return false;
     }
 
@@ -485,6 +486,361 @@ static bool check_mixed_profiles_sprites_and_map_d165(Studio *s,
   }
   printf("RENDER2D_MIXED_PROFILES_D165_OK sprites=2 atlas_pad=4 map_sheets=2 "
          "live_flip=1 reopen=1 modes=2\n");
+  return true;
+}
+
+static bool write_rgba_png_size(const char *path, int w, int h, uint8_t r,
+                                uint8_t g, uint8_t b, uint8_t a) {
+  uint8_t *px = (uint8_t *)SDL_calloc((size_t)w * (size_t)h * 4U, 1U);
+  if (!px)
+    return false;
+  for (size_t i = 0U; i < (size_t)w * (size_t)h; ++i) {
+    px[i * 4U + 0U] = r;
+    px[i * 4U + 1U] = g;
+    px[i * 4U + 2U] = b;
+    px[i * 4U + 3U] = a;
+  }
+  SDL_Surface *surf =
+      SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, px, w * 4);
+  const bool ok = surf && SDL_SavePNG(surf, path);
+  SDL_DestroySurface(surf);
+  SDL_free(px);
+  return ok;
+}
+
+static bool write_smooth_cyan_bordered_png(const char *path) {
+  /* 64x64 with 32x32 opaque cyan center and transparent border so subpixel
+   * edge blending shifts smoothly when Smooth 2D moves by < 1 pixel. */
+  uint8_t *px = (uint8_t *)SDL_calloc(64U * 64U * 4U, 1U);
+  if (!px)
+    return false;
+  for (int y = 16; y < 48; ++y) {
+    for (int x = 16; x < 48; ++x) {
+      uint8_t *p = px + ((size_t)y * 64U + (size_t)x) * 4U;
+      p[1] = 255U;
+      p[2] = 255U;
+      p[3] = 255U;
+    }
+  }
+  SDL_Surface *surf =
+      SDL_CreateSurfaceFrom(64, 64, SDL_PIXELFORMAT_RGBA32, px, 64 * 4);
+  const bool ok = surf && SDL_SavePNG(surf, path);
+  SDL_DestroySurface(surf);
+  SDL_free(px);
+  return ok;
+}
+
+static bool find_cyan_centroid(const MtImage *img, float *out_cx, int *out_x0,
+                               int *out_w) {
+  double wsum = 0.0, xsum = 0.0;
+  int x0 = (int)img->width, x1 = -1;
+  for (uint32_t y = 0U; y < img->height; ++y) {
+    for (uint32_t x = 0U; x < img->width; ++x) {
+      const uint8_t *p = img->rgba + ((size_t)y * img->width + x) * 4U;
+      if (p[0] < 40U && p[1] > 40U && p[2] > 40U) {
+        const double wt = (double)p[1] + (double)p[2];
+        wsum += wt;
+        xsum += wt * (double)x;
+        if ((int)x < x0)
+          x0 = (int)x;
+        if ((int)x > x1)
+          x1 = (int)x;
+      }
+    }
+  }
+  if (wsum <= 0.0 || x1 < x0)
+    return false;
+  *out_cx = (float)(xsum / wsum);
+  if (out_x0)
+    *out_x0 = x0;
+  if (out_w)
+    *out_w = x1 - x0 + 1;
+  return true;
+}
+
+static bool check_fractional_zoom_and_scale_d166(Studio *s,
+                                                 const char *base_dir) {
+  char d166_dir[1024], adir[1100], p_red[1180], p_grn[1180], p_cyn[1180],
+      p_yel[1180], p_tmj[1180];
+  if (SDL_snprintf(d166_dir, sizeof d166_dir, "%s_d166", base_dir) >=
+          (int)sizeof d166_dir ||
+      !studio_new_project(s, d166_dir, "FractionalZoomD166"))
+    return false;
+  if (SDL_snprintf(adir, sizeof adir, "%s/assets", d166_dir) >=
+          (int)sizeof adir ||
+      SDL_snprintf(p_red, sizeof p_red, "%s/px_red.png", adir) >=
+          (int)sizeof p_red ||
+      SDL_snprintf(p_grn, sizeof p_grn, "%s/px_grn.png", adir) >=
+          (int)sizeof p_grn ||
+      SDL_snprintf(p_cyn, sizeof p_cyn, "%s/sm_cyan.png", adir) >=
+          (int)sizeof p_cyn ||
+      SDL_snprintf(p_yel, sizeof p_yel, "%s/px_tile.png", adir) >=
+          (int)sizeof p_yel ||
+      SDL_snprintf(p_tmj, sizeof p_tmj, "%s/row.tmj", adir) >=
+          (int)sizeof p_tmj)
+    return false;
+  (void)SDL_CreateDirectory(adir);
+
+  if (!write_rgba_png_size(p_red, 32, 32, 255, 0, 0, 255) ||
+      !write_rgba_png_size(p_grn, 32, 32, 0, 255, 0, 255) ||
+      !write_smooth_cyan_bordered_png(p_cyn) ||
+      !write_rgba_png_size(p_yel, 32, 32, 255, 255, 0, 255))
+    return false;
+
+  /* 3 adjacent Pixel Art yellow tiles along x = [-2, 1], y = [1, 2]. */
+  static const char kTmj[] =
+      "{\n"
+      "  \"type\": \"map\", \"orientation\": \"orthogonal\",\n"
+      "  \"renderorder\": \"right-down\", \"infinite\": true,\n"
+      "  \"tilewidth\": 32, \"tileheight\": 32,\n"
+      "  \"tilesets\": [{\n"
+      "    \"firstgid\": 1, \"name\": \"yel\", \"image\": \"px_tile.png\",\n"
+      "    \"imagewidth\": 32, \"imageheight\": 32,\n"
+      "    \"tilewidth\": 32, \"tileheight\": 32, \"columns\": 1,\n"
+      "    \"tilecount\": 1\n"
+      "  }],\n"
+      "  \"layers\": [{\n"
+      "    \"id\": 1, \"name\": \"Row\", \"type\": \"tilelayer\",\n"
+      "    \"visible\": true, \"opacity\": 1,\n"
+      "    \"chunks\": [{\"x\": -2, \"y\": -2, \"width\": 3, \"height\": 1,\n"
+      "                 \"data\": [1, 1, 1]}]\n"
+      "  }]\n"
+      "}\n";
+  if (!SDL_SaveFile(p_tmj, kTmj, sizeof kTmj - 1U))
+    return false;
+
+  studio_reload_assets(s);
+  (void)studio_asset_sync_registry(s);
+  const MtAssetImportMeta meta_px =
+      mt_asset_import_meta_for_profile(MT_ASSET_PROFILE_PIXEL_ART);
+  const MtAssetImportMeta meta_sm =
+      mt_asset_import_meta_for_profile(MT_ASSET_PROFILE_SMOOTH_2D);
+  if (!studio_set_asset_import_meta(s, "assets/px_red.png", meta_px) ||
+      !studio_set_asset_import_meta(s, "assets/px_grn.png", meta_px) ||
+      !studio_set_asset_import_meta(s, "assets/px_tile.png", meta_px) ||
+      !studio_set_asset_import_meta(s, "assets/sm_cyan.png", meta_sm) ||
+      !editor_map_import(s, p_tmj)) {
+    fprintf(stderr, "d166 asset/map setup failed\n");
+    return false;
+  }
+
+  s->app.scene.count = 0;
+  s->studio_rule_count = 0;
+  s->sky = false;
+  studio_camera2d_init(&s->camera2d);
+  s->home_zoom = 40.0f;
+  if (!add_sprite_node(s, 601U, "PxRed", "assets/px_red.png",
+                       (MtVec2){-2.37f, -0.73f}, (MtVec2){1.0f, 1.0f}) ||
+      !add_sprite_node(s, 602U, "PxGrn", "assets/px_grn.png",
+                       (MtVec2){0.42f, -0.73f}, (MtVec2){0.73f, 0.73f}) ||
+      !add_sprite_node(s, 603U, "SmCyan", "assets/sm_cyan.png",
+                       (MtVec2){2.60f, -0.73f}, (MtVec2){2.0f, 2.0f}))
+    return false;
+
+  const MtRect full = {0.0f, 0.0f, (float)s->app.width, (float)s->app.height};
+
+  /* 1. All 7 zoom factors (25/50/58/75/100/150/200%): verify zero inter-tile
+   *    seams across adjacent Pixel Art external map tiles at fractional zoom.
+   */
+  static const float kZoomFactors[7] = {0.25f, 0.50f, 0.58f, 0.75f,
+                                        1.00f, 1.50f, 2.00f};
+  if (!studio_runtime_start_play(s))
+    return false;
+  s->camera2d.pixel_perfect = false;
+  s->camera2d.base_width = 0;
+  s->camera2d.base_height = 0;
+  for (size_t zi = 0U; zi < 7U; ++zi) {
+    const float z = s->home_zoom * kZoomFactors[zi];
+    s->app.camera = (MtCamera2){.position = {0.137f, -0.219f}, .zoom = z};
+    MtImage cap = {0};
+    if (!capture_scene_frame(s, &s->app.preview.runtime, full, &cap))
+      return false;
+    /* Find yellow tile strip bounding box and confirm ZERO interior dark gaps
+     * along its center row. */
+    int y_x0 = (int)cap.width, y_x1 = -1, y_y0 = (int)cap.height, y_y1 = -1;
+    for (uint32_t y = 0U; y < cap.height; ++y) {
+      for (uint32_t x = 0U; x < cap.width; ++x) {
+        const uint8_t *p = cap.rgba + ((size_t)y * cap.width + x) * 4U;
+        if (p[0] > 200U && p[1] > 200U && p[2] < 40U) {
+          if ((int)x < y_x0)
+            y_x0 = (int)x;
+          if ((int)x > y_x1)
+            y_x1 = (int)x;
+          if ((int)y < y_y0)
+            y_y0 = (int)y;
+          if ((int)y > y_y1)
+            y_y1 = (int)y;
+        }
+      }
+    }
+    const int mid_y = (y_y0 + y_y1) / 2;
+    int seam_holes = 0;
+    if (y_x1 > y_x0 + 4 && mid_y >= 0 && (uint32_t)mid_y < cap.height) {
+      for (int x = y_x0; x <= y_x1; ++x) {
+        const uint8_t *p =
+            cap.rgba + ((size_t)mid_y * cap.width + (size_t)x) * 4U;
+        if (p[0] < 180U || p[1] < 180U)
+          ++seam_holes;
+      }
+    } else {
+      seam_holes = 999;
+    }
+    mt_image_free(&cap);
+    if (seam_holes != 0) {
+      fprintf(stderr, "d166 tile seam detected at zoom=%.2f holes=%d\n",
+              (double)kZoomFactors[zi], seam_holes);
+      return false;
+    }
+  }
+
+  /* 2. Moving fractional camera pan at 58% zoom (pixel_perfect = false):
+   *    Pixel Art sprites stay 100% jitter-free (0 width/height jitter, 0
+   *    relative drift, 0 subpixel error). */
+  enum { PAN_FRAMES = 16 };
+  const float z58 = s->home_zoom * 0.58f;
+  MtVec2 pos_a[PAN_FRAMES], pos_b[PAN_FRAMES];
+  int wa[PAN_FRAMES], ha[PAN_FRAMES], wb[PAN_FRAMES], hb[PAN_FRAMES];
+  for (int f = 0; f < PAN_FRAMES; ++f) {
+    s->app.camera = (MtCamera2){
+        .position = {(float)f * 0.037f, -(float)f * 0.019f},
+        .zoom = z58,
+    };
+    MtImage cap = {0};
+    if (!capture_scene_frame(s, &s->app.preview.runtime, full, &cap))
+      return false;
+    int ax = 0, ay = 0, bx = 0, by = 0;
+    const bool got_a = find_bbox(&cap, true, &ax, &ay, &wa[f], &ha[f]);
+    const bool got_b = find_bbox(&cap, false, &bx, &by, &wb[f], &hb[f]);
+    mt_image_free(&cap);
+    if (!got_a || !got_b) {
+      fprintf(stderr, "d166 pan bbox missing at frame %d\n", f);
+      return false;
+    }
+    pos_a[f] = (MtVec2){(float)ax, (float)ay};
+    pos_b[f] = (MtVec2){(float)bx, (float)by};
+  }
+  StudioPixelJitterReport rep_a, rep_b;
+  studio_camera2d_measure_jitter(pos_a, pos_b, wa, ha, PAN_FRAMES, &rep_a);
+  studio_camera2d_measure_jitter(pos_b, NULL, wb, hb, PAN_FRAMES, &rep_b);
+  if (rep_a.width_jitter_px != 0 || rep_a.height_jitter_px != 0 ||
+      rep_b.width_jitter_px != 0 || rep_b.height_jitter_px != 0 ||
+      rep_a.max_rel_drift_px != 0.0f || rep_a.reversals != 0 ||
+      rep_a.max_subpixel_err != 0.0f) {
+    fprintf(stderr,
+            "d166 fractional pan pixel-art jitter: a=(w=%d h=%d rel=%.3f "
+            "rev=%d) b=(w=%d h=%d)\n",
+            rep_a.width_jitter_px, rep_a.height_jitter_px,
+            (double)rep_a.max_rel_drift_px, rep_a.reversals,
+            rep_b.width_jitter_px, rep_b.height_jitter_px);
+    return false;
+  }
+
+  /* 3. Mixed sub-pixel separation even with camera2d.pixel_perfect == true:
+   *    shifting camera by 0.35px keeps Pixel Art locked while Smooth 2D
+   *    centroid glides smoothly by ~0.35px! */
+  s->camera2d.pixel_perfect = true;
+  s->camera2d.base_width = 0;
+  s->camera2d.base_height = 0;
+  int rx[2] = {0}, ry[2] = {0}, rw[2] = {0}, rh[2] = {0};
+  float cyn_cx[2] = {0.0f, 0.0f};
+  for (int ph = 0; ph < 2; ++ph) {
+    const float shift_px = ph == 0 ? 0.05f : 0.40f;
+    s->app.camera =
+        (MtCamera2){.position = {-shift_px / z58, 0.0f}, .zoom = z58};
+    MtImage cap = {0};
+    if (!capture_scene_frame(s, &s->app.preview.runtime, full, &cap))
+      return false;
+    const bool ok_r = find_bbox(&cap, true, &rx[ph], &ry[ph], &rw[ph], &rh[ph]);
+    const bool ok_c = find_cyan_centroid(&cap, &cyn_cx[ph], NULL, NULL);
+    mt_image_free(&cap);
+    if (!ok_r || !ok_c) {
+      fprintf(stderr, "d166 subpixel probe missing ph=%d\n", ph);
+      return false;
+    }
+  }
+  const float cyn_shift = cyn_cx[1] - cyn_cx[0];
+  if (rx[0] != rx[1] || rw[0] != rw[1] || cyn_shift < 0.15f ||
+      cyn_shift > 0.60f) {
+    fprintf(
+        stderr,
+        "d166 subpixel separation failed rx=%d/%d rw=%d/%d cyn_shift=%.3f\n",
+        rx[0], rx[1], rw[0], rw[1], (double)cyn_shift);
+    return false;
+  }
+
+  /* 4. Edit scale vs Game scale separation:
+   *    Edit zoom = 175% (70 px/unit), while Game camera has pixel_perfect=true
+   *    320x180 -> integer_scale=2 -> 24 px/unit on 640x360! */
+  (void)mt_editor_preview_stop(&s->app.preview);
+  s->app.playing = false;
+  s->app.camera = (MtCamera2){.position = {0.0f, 0.0f}, .zoom = 70.0f};
+  s->camera2d.pixel_perfect = true;
+  s->camera2d.base_width = 320;
+  s->camera2d.base_height = 180;
+  s->camera2d.zoom = 0.58f;
+
+  int edit_x = 0, edit_y = 0, edit_w = 0, edit_h = 0;
+  {
+    MtImage cap = {0};
+    if (!capture_scene_frame(s, &s->app.scene, full, &cap) ||
+        !find_bbox(&cap, true, &edit_x, &edit_y, &edit_w, &edit_h)) {
+      mt_image_free(&cap);
+      fprintf(stderr, "d166 edit scale capture failed\n");
+      return false;
+    }
+    mt_image_free(&cap);
+  }
+  if (!studio_runtime_start_play(s))
+    return false;
+  int game_int_x = 0, game_int_y = 0, game_int_w = 0, game_int_h = 0;
+  {
+    MtImage cap = {0};
+    if (!capture_scene_frame(s, &s->app.preview.runtime, full, &cap) ||
+        !find_bbox(&cap, true, &game_int_x, &game_int_y, &game_int_w,
+                   &game_int_h)) {
+      mt_image_free(&cap);
+      fprintf(stderr, "d166 game integer scale capture failed\n");
+      return false;
+    }
+    mt_image_free(&cap);
+  }
+  s->camera2d.pixel_perfect = false;
+  int game_frac_x = 0, game_frac_y = 0, game_frac_w = 0, game_frac_h = 0;
+  {
+    MtImage cap = {0};
+    if (!capture_scene_frame(s, &s->app.preview.runtime, full, &cap) ||
+        !find_bbox(&cap, true, &game_frac_x, &game_frac_y, &game_frac_w,
+                   &game_frac_h)) {
+      mt_image_free(&cap);
+      fprintf(stderr, "d166 game fractional scale capture failed\n");
+      return false;
+    }
+    mt_image_free(&cap);
+  }
+  (void)mt_editor_preview_stop(&s->app.preview);
+  s->app.playing = false;
+
+  const int iscale_expect = studio_camera2d_integer_scale(
+      (int)s->app.width, (int)s->app.height, 320, 180);
+  const int expect_int_w =
+      (int)roundf(fmaxf(8.0f, (float)iscale_expect * 12.0f));
+  const float tex_scale_58 =
+      mt_view_texture_scale_ratio((float)game_frac_w, 32U);
+  if (edit_w < 68 || edit_w > 72 || game_int_w < expect_int_w - 2 ||
+      game_int_w > expect_int_w + 2 || game_int_w == edit_w ||
+      game_frac_w < 39 || game_frac_w > 43 ||
+      fabsf(tex_scale_58 - ((float)game_frac_w / 32.0f)) > 1e-4f) {
+    fprintf(stderr,
+            "d166 edit vs game scale failed edit_w=%d game_int_w=%d "
+            "(expect=%d) game_frac_w=%d\n",
+            edit_w, game_int_w, expect_int_w, game_frac_w);
+    return false;
+  }
+
+  if (!studio_open_project(s, base_dir))
+    return false;
+  printf("RENDER2D_SCALE_SNAP_D166_OK zooms=7 pan_px_jitter=0 "
+         "smooth_subpixel=1 tile_seam=0 edit_vs_game=1\n");
   return true;
 }
 
@@ -706,6 +1062,11 @@ bool studio_check_render2d(Studio *s, const char *project_dir) {
   /* 2.5. D16.5: Pixel Art ve Smooth 2D profilleri aynı sahnede (sprite,
    *      kenar genişletmeli atlas ve dış harita karoları). */
   if (!check_mixed_profiles_sprites_and_map_d165(s, project_dir))
+    return false;
+
+  /* 2.6. D16.6: Kesirli zoom (%25..%200), kamera kaydırmasında profile göre
+   *      piksel hizalama ve düzenleme/oyun ölçeği ayrımı. */
+  if (!check_fractional_zoom_and_scale_d166(s, project_dir))
     return false;
 
   /* 3. Farklı pencere oranlarında saydam katman projesi (04.08) */

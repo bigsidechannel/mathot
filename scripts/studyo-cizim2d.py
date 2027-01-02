@@ -64,8 +64,10 @@ def main() -> None:
             raise RuntimeError(f"Beklenen RENDER2D_BUDGET_OK satırı yok:\n{ed_out}")
         if "RENDER2D_MIXED_PROFILES_D165_OK sprites=2 atlas_pad=4 map_sheets=2 live_flip=1 reopen=1 modes=2" not in ed_out:
             raise RuntimeError(f"Beklenen RENDER2D_MIXED_PROFILES_D165_OK satırı yok:\n{ed_out}")
+        if "RENDER2D_SCALE_SNAP_D166_OK zooms=7 pan_px_jitter=0 smooth_subpixel=1 tile_seam=0 edit_vs_game=1" not in ed_out:
+            raise RuntimeError(f"Beklenen RENDER2D_SCALE_SNAP_D166_OK satırı yok:\n{ed_out}")
         for line in ed_out.splitlines():
-            if line.startswith(("RENDER2D_PIXELCAM_OK", "RENDER2D_BUDGET_OK", "RENDER2D_MIXED_PROFILES_D165_OK")):
+            if line.startswith(("RENDER2D_PIXELCAM_OK", "RENDER2D_BUDGET_OK", "RENDER2D_MIXED_PROFILES_D165_OK", "RENDER2D_SCALE_SNAP_D166_OK")):
                 print(line)
 
         ref_rgb: tuple[int, int, int] | None = None

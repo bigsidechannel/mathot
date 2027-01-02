@@ -1,6 +1,8 @@
 #include "atlas_pad.h"
 #include "check.h"
 #include "mipmap.h"
+#include "pixel_snap.h"
+#include <math.h>
 #include <string.h>
 
 static void test_level_counts_and_extents(void) {
@@ -620,6 +622,199 @@ static void test_atlas_bleed_and_padding_d164(void) {
   free(src);
 }
 
+static void test_pixel_snap_and_scale_d166(void) {
+  /* 1. Edit scale vs Game scale separation. */
+  const MtViewScaleResult edit_res = mt_view_resolve_scale((MtViewScaleQuery){
+      .mode = MT_VIEW_SCALE_EDIT,
+      .view_w = 640.0f,
+      .view_h = 360.0f,
+      .edit_zoom = 70.0f,
+      .edit_home_zoom = 40.0f,
+      .game_zoom = 0.58f,
+      .game_pixel_perfect = true,
+      .base_width = 320,
+      .base_height = 180,
+  });
+  CHECK(edit_res.mode == MT_VIEW_SCALE_EDIT);
+  CHECK(fabsf(edit_res.effective_zoom - 70.0f) < 1e-4f);
+  CHECK(fabsf(edit_res.edit_zoom_ratio - 1.75f) < 1e-4f);
+  CHECK(!edit_res.uses_integer_scale && edit_res.integer_scale == 0);
+  CHECK(!edit_res.game_pixel_perfect);
+
+  const MtViewScaleResult game_int = mt_view_resolve_scale((MtViewScaleQuery){
+      .mode = MT_VIEW_SCALE_GAME,
+      .view_w = 640.0f,
+      .view_h = 360.0f,
+      .edit_zoom = 70.0f,
+      .edit_home_zoom = 40.0f,
+      .game_zoom = 0.58f,
+      .game_pixel_perfect = true,
+      .base_width = 320,
+      .base_height = 180,
+  });
+  CHECK(game_int.mode == MT_VIEW_SCALE_GAME);
+  CHECK(game_int.uses_integer_scale && game_int.integer_scale == 2);
+  CHECK(fabsf(game_int.effective_zoom - 24.0f) < 1e-4f);
+  CHECK(game_int.game_pixel_perfect);
+  CHECK(fabsf(game_int.edit_zoom_ratio - 1.75f) < 1e-4f);
+  CHECK(fabsf(game_int.game_zoom_ratio - 0.60f) < 1e-4f);
+
+  const MtViewScaleResult game_frac = mt_view_resolve_scale((MtViewScaleQuery){
+      .mode = MT_VIEW_SCALE_GAME,
+      .view_w = 640.0f,
+      .view_h = 360.0f,
+      .edit_zoom = 40.0f,
+      .edit_home_zoom = 40.0f,
+      .game_zoom = 0.58f,
+      .game_pixel_perfect = false,
+      .base_width = 320,
+      .base_height = 180,
+  });
+  CHECK(!game_frac.uses_integer_scale && !game_frac.game_pixel_perfect);
+  CHECK(fabsf(game_frac.effective_zoom - 23.2f) < 1e-4f);
+  CHECK(fabsf(game_frac.game_zoom_ratio - 0.58f) < 1e-4f);
+
+  /* Viewport zoom (58%) vs texture scale ratio (23.2 / 32 = 0.725). */
+  const float tex_ratio = mt_view_texture_scale_ratio(23.2f, 32U);
+  CHECK(fabsf(tex_ratio - 0.725f) < 1e-4f);
+  CHECK(mt_view_texture_scale_ratio(0.0f, 32U) == 0.0f);
+  CHECK(mt_view_texture_scale_ratio(23.2f, 0U) == 0.0f);
+  CHECK(mt_view_texture_scale_ratio(NAN, 32U) == 0.0f);
+
+  /* Invalid / NaN scale inputs degrade safely without UB. */
+  const MtViewScaleResult bad_scale = mt_view_resolve_scale((MtViewScaleQuery){
+      .mode = MT_VIEW_SCALE_GAME,
+      .view_w = NAN,
+      .view_h = -5.0f,
+      .edit_zoom = -10.0f,
+      .edit_home_zoom = NAN,
+      .game_zoom = INFINITY,
+      .game_pixel_perfect = false,
+      .base_width = 0,
+      .base_height = 0,
+  });
+  CHECK(isfinite(bad_scale.effective_zoom) && bad_scale.effective_zoom > 0.0f);
+
+  /* 2. Profile snap truth table. */
+  CHECK(!mt_pixel_should_snap(MT_PIXEL_PROFILE_SMOOTH_2D, false));
+  CHECK(!mt_pixel_should_snap(MT_PIXEL_PROFILE_SMOOTH_2D, true));
+  CHECK(mt_pixel_should_snap(MT_PIXEL_PROFILE_PIXEL_ART, false));
+  CHECK(mt_pixel_should_snap(MT_PIXEL_PROFILE_PIXEL_ART, true));
+  CHECK(!mt_pixel_should_snap(MT_PIXEL_PROFILE_LEGACY, false));
+  CHECK(mt_pixel_should_snap(MT_PIXEL_PROFILE_LEGACY, true));
+
+  /* 3. Fractional zooms (25/50/58/75/100/150/200%) & moving camera pan. */
+  static const float kZooms[7] = {0.25f, 0.50f, 0.58f, 0.75f,
+                                  1.00f, 1.50f, 2.00f};
+  for (size_t zi = 0U; zi < 7U; ++zi) {
+    const float z = 40.0f * kZooms[zi];
+    float prev_px_w = -1.0f, prev_px_h = -1.0f;
+    float prev_rel_x = 0.0f, prev_rel_y = 0.0f;
+    float prev_tile_w[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
+    bool smooth_had_subpixel = false;
+
+    for (int f = 0; f < 40; ++f) {
+      const float cam_x = (float)f * 0.037f + 0.113f;
+      const float cam_y = -(float)f * 0.019f + 0.071f;
+      const MtPixelAlignOrigin orig =
+          mt_pixel_align_origin(320.0f, 180.0f, cam_x, cam_y, z);
+
+      /* Pixel Art pair: 0 width/height jitter, 0 subpixel edge error, 0 drift.
+       */
+      const MtPixelSpritePlacement a = mt_pixel_align_sprite(
+          orig, (MtPixelSpriteInput){.world_x = -1.37f,
+                                     .world_y = 0.23f,
+                                     .scale_x = 1.0f,
+                                     .scale_y = 1.0f,
+                                     .zoom = z,
+                                     .profile = MT_PIXEL_PROFILE_PIXEL_ART,
+                                     .game_pixel_perfect = false});
+      const MtPixelSpritePlacement b = mt_pixel_align_sprite(
+          orig, (MtPixelSpriteInput){.world_x = 1.84f,
+                                     .world_y = -0.41f,
+                                     .scale_x = 0.73f,
+                                     .scale_y = 0.73f,
+                                     .zoom = z,
+                                     .profile = MT_PIXEL_PROFILE_PIXEL_ART,
+                                     .game_pixel_perfect = false});
+      CHECK(a.snapped && b.snapped);
+      const float left_a = a.center_x - a.size_w * 0.5f;
+      const float top_a = a.center_y - a.size_h * 0.5f;
+      const float left_b = b.center_x - b.size_w * 0.5f;
+      const float top_b = b.center_y - b.size_h * 0.5f;
+      CHECK(fabsf(left_a - roundf(left_a)) < 1e-4f);
+      CHECK(fabsf(top_a - roundf(top_a)) < 1e-4f);
+      CHECK(fabsf(left_b - roundf(left_b)) < 1e-4f);
+      CHECK(fabsf(top_b - roundf(top_b)) < 1e-4f);
+      if (f == 0) {
+        prev_px_w = a.size_w;
+        prev_px_h = a.size_h;
+        prev_rel_x = b.center_x - a.center_x;
+        prev_rel_y = b.center_y - a.center_y;
+      } else {
+        CHECK(a.size_w == prev_px_w && a.size_h == prev_px_h);
+        CHECK(fabsf((b.center_x - a.center_x) - prev_rel_x) < 1e-4f);
+        CHECK(fabsf((b.center_y - a.center_y) - prev_rel_y) < 1e-4f);
+      }
+
+      /* Smooth 2D stays continuous even when game_pixel_perfect == true. */
+      const MtPixelSpritePlacement sm = mt_pixel_align_sprite(
+          orig, (MtPixelSpriteInput){.world_x = 0.5f,
+                                     .world_y = 0.5f,
+                                     .scale_x = 1.0f,
+                                     .scale_y = 1.0f,
+                                     .zoom = z,
+                                     .profile = MT_PIXEL_PROFILE_SMOOTH_2D,
+                                     .game_pixel_perfect = true});
+      CHECK(!sm.snapped);
+      CHECK(fabsf(sm.center_x - (orig.smooth_x + 0.5f * z)) < 1e-4f);
+      CHECK(fabsf(sm.size_w - z) < 1e-4f);
+      if (fabsf(sm.center_x - roundf(sm.center_x)) > 0.05f)
+        smooth_had_subpixel = true;
+
+      /* Pixel Art 4-tile row: 0 gaps, 0 overlaps, 0 width jitter across pan. */
+      MtPixelTileRect row[4];
+      for (int c = 0; c < 4; ++c) {
+        row[c] = mt_pixel_align_tile_rect(
+            orig, (MtPixelTileInput){.world_x = (float)(c - 2),
+                                     .world_y = 0.0f,
+                                     .world_w = 1.0f,
+                                     .world_h = 1.0f,
+                                     .zoom = z,
+                                     .profile = MT_PIXEL_PROFILE_PIXEL_ART,
+                                     .game_pixel_perfect = false});
+        CHECK(row[c].snapped);
+        CHECK(fabsf(row[c].x - roundf(row[c].x)) < 1e-4f);
+        CHECK(fabsf(row[c].y - roundf(row[c].y)) < 1e-4f);
+        CHECK(fabsf(row[c].width - roundf(row[c].width)) < 1e-4f);
+        CHECK(fabsf(row[c].height - roundf(row[c].height)) < 1e-4f);
+        if (f == 0)
+          prev_tile_w[c] = row[c].width;
+        else
+          CHECK(row[c].width == prev_tile_w[c]);
+        if (c > 0)
+          CHECK(fabsf((row[c - 1].x + row[c - 1].width) - row[c].x) < 1e-4f);
+      }
+    }
+    CHECK(smooth_had_subpixel);
+  }
+
+  /* 4. Parallax alignment respects profile. */
+  float px = 0.0f, py = 0.0f;
+  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_SMOOTH_2D, true,
+                              &px, &py);
+  CHECK(fabsf(px - 12.35f) < 1e-4f && fabsf(py - 44.65f) < 1e-4f);
+  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_PIXEL_ART, false,
+                              &px, &py);
+  CHECK(px == 12.0f && py == 45.0f);
+  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_LEGACY, false,
+                              &px, &py);
+  CHECK(fabsf(px - 12.35f) < 1e-4f && fabsf(py - 44.65f) < 1e-4f);
+  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_LEGACY, true,
+                              &px, &py);
+  CHECK(px == 12.0f && py == 45.0f);
+}
+
 int main(void) {
   test_level_counts_and_extents();
   test_chain_bytes_and_policy();
@@ -627,8 +822,10 @@ int main(void) {
   test_color_space_and_alpha_awareness();
   test_odd_npot_and_1d_chains();
   test_atlas_bleed_and_padding_d164();
+  test_pixel_snap_and_scale_d166();
   test_negative_guards();
   puts("RENDERER_MIPMAP_CPU_OK shapes=1D+NPOT color=sRGB+Linear "
-       "alpha=Straight+Premul sampler_lod=1 atlas_pad=1 negative=1");
+       "alpha=Straight+Premul sampler_lod=1 atlas_pad=1 pixel_snap=1 "
+       "negative=1");
   return 0;
 }
