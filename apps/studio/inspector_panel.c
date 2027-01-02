@@ -124,43 +124,64 @@ static float inspector_total_height(const Studio *s, bool is_prefab_inst,
   return h + 4.0f;
 }
 
-static void inspector_card_header(Studio *s, MtRect cr, int card, int glyph,
-                                  const char *title, const char *badge,
-                                  uint32_t badge_color, bool expanded) {
+typedef struct {
+  MtRect cr;
+  int card;
+  int glyph;
+  const char *title;
+  const char *badge;
+  uint32_t badge_color;
+  bool expanded;
+} InspectorCardHeaderSpec;
+
+static void inspector_card_header(Studio *s, InspectorCardHeaderSpec spec) {
   const StudioTheme *th = studio_theme_current();
+  const MtRect cr = spec.cr;
   const MtRect hdr = studio_ui_area(cr.x, cr.y, cr.width, 24.0f);
-  const bool hov = studio_ui_hot(s, hdr, INSPECTOR_CARD, card);
+  const bool hov = studio_ui_hot(s, hdr, INSPECTOR_CARD, spec.card);
   if (hov)
     studio_ui_rounded_box_alpha(s, hdr, th->radius_control, th->hover, 1.0f);
-  studio_ui_chevron_icon(s, hdr.x + 5.0f, hdr.y + 8.0f, expanded,
+  studio_ui_chevron_icon(s, hdr.x + 5.0f, hdr.y + 8.0f, spec.expanded,
                          hov ? th->text_primary : th->text_secondary);
-  studio_ui_icon_sm(s, glyph, hdr.x + 16.0f, hdr.y + 5.0f,
+  studio_ui_icon_sm(s, spec.glyph, hdr.x + 16.0f, hdr.y + 5.0f,
                     hov ? th->text_primary : th->text_secondary);
   const float title_x = hdr.x + 34.0f;
   const float right_pad = 6.0f;
   const float avail = fmaxf(0.0f, hdr.width - 34.0f - right_pad);
-  const bool has_badge = badge && badge[0];
-  const float title_need = studio_ui_text_width(s, 1, title);
+  const bool has_badge = spec.badge && spec.badge[0];
+  const float title_need = studio_ui_text_width(s, 1, spec.title);
   const float title_limit = has_badge ? fminf(title_need, avail) : avail;
-  studio_ui_label_ui(s, title_x, hdr.y + 12.0f, 1, th->text_primary, title,
+  studio_ui_label_ui(s, title_x, hdr.y + 12.0f, 1, th->text_primary, spec.title,
                      title_limit);
   if (has_badge) {
     const float badge_limit = fmaxf(0.0f, avail - title_limit - 4.0f);
     studio_ui_label_right_ui(s, hdr.x + hdr.width - right_pad, hdr.y + 12.0f, 0,
-                             badge_color, badge, badge_limit);
+                             spec.badge_color, spec.badge, badge_limit);
   }
 }
 
-static void inspector_draw_hot_state_card(Studio *s, float x, float w,
-                                          float lbl_w, float cur_y,
-                                          float content_top,
-                                          float content_bottom,
+typedef struct {
+  float x;
+  float w;
+  float lbl_w;
+  float cur_y;
+  float content_top;
+  float content_bottom;
+} InspectorHotCardGeom;
+
+static void inspector_draw_hot_state_card(Studio *s, InspectorHotCardGeom geom,
                                           const StudioInspectorScopeSummary *sc,
                                           bool is_prefab_inst) {
   const StudioTheme *th = studio_theme_current();
   const MtSdkStateSchema *schema = inspector_hot_schema(s);
   if (!schema || schema->field_count == 0)
     return;
+  const float x = geom.x;
+  const float w = geom.w;
+  const float lbl_w = geom.lbl_w;
+  const float cur_y = geom.cur_y;
+  const float content_top = geom.content_top;
+  const float content_bottom = geom.content_bottom;
   const bool open = !s->inspector_collapsed[5];
   const float ch = inspector_card_height(s, 5, is_prefab_inst, sc);
   const MtRect cr = studio_ui_area(x, cur_y, w, ch);
@@ -171,7 +192,13 @@ static void inspector_draw_hot_state_card(Studio *s, float x, float w,
   char badge[24];
   SDL_snprintf(badge, sizeof(badge), "%zu", schema->field_count);
   if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
-    inspector_card_header(s, cr, 5, 19, "Game State", badge, th->focus, open);
+    inspector_card_header(s, (InspectorCardHeaderSpec){.cr = cr,
+                                                       .card = 5,
+                                                       .glyph = 19,
+                                                       .title = "Game State",
+                                                       .badge = badge,
+                                                       .badge_color = th->focus,
+                                                       .expanded = open});
   if (!open)
     return;
   const float ix = x + 8.0f;
@@ -454,9 +481,15 @@ static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
 
   /* Optional C23 Game State card (project-scoped runtime state). */
   if (hot_h > 0.0f) {
-    inspector_draw_hot_state_card(s, x, w, lbl_w, cur_y, content_top,
-                                  content_bottom, sc, false);
-    cur_y += hot_h + 6.0f;
+    inspector_draw_hot_state_card(
+        s,
+        (InspectorHotCardGeom){.x = x,
+                               .w = w,
+                               .lbl_w = lbl_w,
+                               .cur_y = cur_y,
+                               .content_top = content_top,
+                               .content_bottom = content_bottom},
+        sc, false);
   }
 
   if (scrollable) {
@@ -706,8 +739,8 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
       for (int k = 0; k < 6; ++k)
         studio_ui_ghost_button(
             s,
-            studio_ui_area(x + cell * (float)k + (k >= 3 ? 8 : 0), cur_y + 26,
-                           cell, 24),
+            studio_ui_area(x + cell * (float)k + (k >= 3 ? 8.0f : 0.0f),
+                           cur_y + 26.0f, cell, 24.0f),
             ALIGN_NODES, ops[k], -1, NULL, false);
     }
     cur_y += ah + 6.0f;
@@ -726,8 +759,14 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
-      inspector_card_header(s, cr, 0, 12, "Transform", z_badge,
-                            th->text_secondary, open);
+      inspector_card_header(
+          s, (InspectorCardHeaderSpec){.cr = cr,
+                                       .card = 0,
+                                       .glyph = 12,
+                                       .title = "Transform",
+                                       .badge = z_badge,
+                                       .badge_color = th->text_secondary,
+                                       .expanded = open});
     if (open) {
       static const char *const kNames[3] = {"Position", "Scale", "Rotation"};
       const float vals[5] = {t.translation.x, t.translation.y, t.scale.x,
@@ -796,8 +835,14 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           missing_asset ? th->stop : th->separator);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
       inspector_card_header(
-          s, cr, 1, 13, "Sprite", missing_asset ? "[!]" : NULL,
-          missing_asset ? th->stop : th->text_secondary, open);
+          s, (InspectorCardHeaderSpec){
+                 .cr = cr,
+                 .card = 1,
+                 .glyph = 13,
+                 .title = "Sprite",
+                 .badge = missing_asset ? "[!]" : NULL,
+                 .badge_color = missing_asset ? th->stop : th->text_secondary,
+                 .expanded = open});
     if (open) {
       const float by = cur_y + 30.0f;
       if (insp_fits(by, 46.0f, content_top, content_bottom)) {
@@ -854,8 +899,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
-      inspector_card_header(s, cr, 2, 4, "Animation", badge,
-                            fcount > 0 ? th->focus : th->text_muted, open);
+      inspector_card_header(
+          s, (InspectorCardHeaderSpec){
+                 .cr = cr,
+                 .card = 2,
+                 .glyph = 4,
+                 .title = "Animation",
+                 .badge = badge,
+                 .badge_color = fcount > 0 ? th->focus : th->text_muted,
+                 .expanded = open});
     if (open) {
       const float ix = x + 8.0f;
       const float iw = w - 16.0f;
@@ -916,8 +968,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
-      inspector_card_header(s, cr, 3, 19, "Rules", badge,
-                            bound_total > 0 ? th->focus : th->text_muted, open);
+      inspector_card_header(
+          s, (InspectorCardHeaderSpec){
+                 .cr = cr,
+                 .card = 3,
+                 .glyph = 19,
+                 .title = "Rules",
+                 .badge = badge,
+                 .badge_color = bound_total > 0 ? th->focus : th->text_muted,
+                 .expanded = open});
     if (open) {
       const float ix = x + 8.0f;
       const float iw = w - 16.0f;
@@ -1061,7 +1120,14 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom))
-      inspector_card_header(s, cr, 4, 11, "Physics", pbadge, pbadge_col, open);
+      inspector_card_header(s,
+                            (InspectorCardHeaderSpec){.cr = cr,
+                                                      .card = 4,
+                                                      .glyph = 11,
+                                                      .title = "Physics",
+                                                      .badge = pbadge,
+                                                      .badge_color = pbadge_col,
+                                                      .expanded = open});
     if (open) {
       const float ix = x + 8.0f;
       const float iw = w - 16.0f;
@@ -1352,8 +1418,15 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   }
 
   /* Kart 5: C23 Game State (yansıtılan alanlar) */
-  inspector_draw_hot_state_card(s, x, w, lbl_w, cur_y, content_top,
-                                content_bottom, &scope, is_prefab_inst);
+  inspector_draw_hot_state_card(
+      s,
+      (InspectorHotCardGeom){.x = x,
+                             .w = w,
+                             .lbl_w = lbl_w,
+                             .cur_y = cur_y,
+                             .content_top = content_top,
+                             .content_bottom = content_bottom},
+      &scope, is_prefab_inst);
 
   if (scrollable) {
     const float track_h = fmaxf(20.0f, body_h - 8.0f);

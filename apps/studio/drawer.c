@@ -282,8 +282,8 @@ typedef struct {
 } RuleHeaderFlags;
 
 static float bottom_tab_width(Studio *s, const char *label) {
-  const float tw = studio_ui_text_width(s, 0, label);
-  return floorf(fmaxf(58.0f, tw + 26.0f));
+  const float tw = studio_ui_text_width(s, 1, label);
+  return ceilf(fmaxf(64.0f, tw + 34.0f));
 }
 
 /** @brief Renders the 5 independent bottom drawer tabs and contextual bar. */
@@ -360,20 +360,20 @@ static float bottom_panel_header_ex(Studio *s, float y, float w,
     if (out_flags)
       out_flags->anim_in_bar = true;
   } else if (active_tab == STUDIO_BOTTOM_TAB_SYSTEMS &&
-             next_x + 264.0f <= w - 8.0f) {
-    studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, 58.0f, 22.0f),
+             next_x + 280.0f <= w - 8.0f) {
+    studio_ui_ui_button(s, studio_ui_area(next_x, y + 4.0f, 62.0f, 22.0f),
                         FX_VIEW_MODE, 0, -1, "Effects", s->fx_subtab == 0,
                         false, BTN_TAB);
     studio_ui_ui_button(
-        s, studio_ui_area(next_x + 62.0f, y + 4.0f, 64.0f, 22.0f), FX_VIEW_MODE,
+        s, studio_ui_area(next_x + 66.0f, y + 4.0f, 68.0f, 22.0f), FX_VIEW_MODE,
         1, -1, "Lighting", s->fx_subtab == 1, false, BTN_TAB);
     studio_ui_ui_button(
-        s, studio_ui_area(next_x + 130.0f, y + 4.0f, 66.0f, 22.0f),
+        s, studio_ui_area(next_x + 138.0f, y + 4.0f, 70.0f, 22.0f),
         FX_VIEW_MODE, 2, -1, "Particles", s->fx_subtab == 2, false, BTN_TAB);
     studio_ui_ui_button(
-        s, studio_ui_area(next_x + 200.0f, y + 4.0f, 64.0f, 22.0f),
+        s, studio_ui_area(next_x + 212.0f, y + 4.0f, 68.0f, 22.0f),
         FX_VIEW_MODE, 3, -1, "Systems", s->fx_subtab == 3, false, BTN_TAB);
-    next_x += 268.0f;
+    next_x += 284.0f;
     if (out_flags)
       out_flags->systems_in_bar = true;
   } else if (active_tab == STUDIO_BOTTOM_TAB_RULES &&
@@ -592,16 +592,16 @@ void panel_browser(Studio *s) {
       studio_ui_box(s, studio_ui_area(full_x, sy + 25.0f, full_w, 1.0f),
                     th->separator);
       studio_ui_ui_button(
-          s, studio_ui_area(full_x + 8.0f, sy + 2.0f, 60.0f, 22.0f),
+          s, studio_ui_area(full_x + 8.0f, sy + 2.0f, 62.0f, 22.0f),
           FX_VIEW_MODE, 0, -1, "Effects", s->fx_subtab == 0, false, BTN_TAB);
       studio_ui_ui_button(
-          s, studio_ui_area(full_x + 72.0f, sy + 2.0f, 66.0f, 22.0f),
+          s, studio_ui_area(full_x + 74.0f, sy + 2.0f, 68.0f, 22.0f),
           FX_VIEW_MODE, 1, -1, "Lighting", s->fx_subtab == 1, false, BTN_TAB);
       studio_ui_ui_button(
-          s, studio_ui_area(full_x + 142.0f, sy + 2.0f, 68.0f, 22.0f),
+          s, studio_ui_area(full_x + 146.0f, sy + 2.0f, 70.0f, 22.0f),
           FX_VIEW_MODE, 2, -1, "Particles", s->fx_subtab == 2, false, BTN_TAB);
       studio_ui_ui_button(
-          s, studio_ui_area(full_x + 214.0f, sy + 2.0f, 66.0f, 22.0f),
+          s, studio_ui_area(full_x + 220.0f, sy + 2.0f, 68.0f, 22.0f),
           FX_VIEW_MODE, 3, -1, "Systems", s->fx_subtab == 3, false, BTN_TAB);
       sy += 26.0f;
       smh = fmaxf(40.0f, smh - 26.0f);
@@ -688,12 +688,12 @@ void panel_browser(Studio *s) {
       .has_search_text = has_af,
       .scrollable = false,
       .filter_widths = {
-          fmaxf(34.0f,
-                ceilf(studio_ui_text_width(s, 0, kTypeNames[0])) + 16.0f),
-          fmaxf(56.0f,
-                ceilf(studio_ui_text_width(s, 0, kTypeNames[1])) + 16.0f),
-          fmaxf(48.0f,
-                ceilf(studio_ui_text_width(s, 0, kTypeNames[2])) + 16.0f),
+          fmaxf(38.0f,
+                ceilf(studio_ui_text_width(s, 1, kTypeNames[0])) + 16.0f),
+          fmaxf(62.0f,
+                ceilf(studio_ui_text_width(s, 1, kTypeNames[1])) + 16.0f),
+          fmaxf(54.0f,
+                ceilf(studio_ui_text_width(s, 1, kTypeNames[2])) + 16.0f),
       }};
   StudioDrawerAssetsGeom g = {0};
   if (!studio_drawer_assets_layout(spec, &g))
@@ -914,8 +914,8 @@ void panel_output_log(Studio *s) {
   char diag_lbl[32];
   SDL_snprintf(diag_lbl, sizeof(diag_lbl), "Diagnostics %d",
                s->edit->diag_count);
-  const float out_w = 56.0f;
-  const float dw = fmaxf(98.0f, studio_ui_text_width(s, 1, diag_lbl) + 14.0f);
+  const float out_w = 64.0f;
+  const float dw = fmaxf(108.0f, studio_ui_text_width(s, 1, diag_lbl) + 14.0f);
   const bool controls_in_header = (hdr_x + out_w + 4.0f + dw <= w - 8.0f);
   const float ctrl_y =
       controls_in_header ? (y + 4.0f) : (y + m->tab_bar_h + 4.0f);
