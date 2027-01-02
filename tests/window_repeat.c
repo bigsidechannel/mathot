@@ -598,6 +598,127 @@ static void check_window_config_validation(void) {
   CHECK(out == sentinel);
 }
 
+static void check_mt_key_sdl_roundtrip(void) {
+  static_assert((uint32_t)MT_KEY_UNKNOWN == (uint32_t)SDL_SCANCODE_UNKNOWN,
+                "MT_KEY_UNKNOWN matches SDL_SCANCODE_UNKNOWN");
+  static_assert((uint32_t)MT_KEY_COUNT == (uint32_t)SDL_SCANCODE_COUNT,
+                "MT_KEY_COUNT matches SDL_SCANCODE_COUNT");
+
+  static const struct {
+    SDL_Scancode sdl;
+    MtKey mt;
+  } pairs[] = {
+      {SDL_SCANCODE_A, MT_KEY_A},
+      {SDL_SCANCODE_Z, MT_KEY_Z},
+      {SDL_SCANCODE_1, MT_KEY_1},
+      {SDL_SCANCODE_0, MT_KEY_0},
+      {SDL_SCANCODE_RETURN, MT_KEY_RETURN},
+      {SDL_SCANCODE_ESCAPE, MT_KEY_ESCAPE},
+      {SDL_SCANCODE_BACKSPACE, MT_KEY_BACKSPACE},
+      {SDL_SCANCODE_TAB, MT_KEY_TAB},
+      {SDL_SCANCODE_SPACE, MT_KEY_SPACE},
+      {SDL_SCANCODE_MINUS, MT_KEY_MINUS},
+      {SDL_SCANCODE_EQUALS, MT_KEY_EQUALS},
+      {SDL_SCANCODE_LEFTBRACKET, MT_KEY_LEFT_BRACKET},
+      {SDL_SCANCODE_RIGHTBRACKET, MT_KEY_RIGHT_BRACKET},
+      {SDL_SCANCODE_BACKSLASH, MT_KEY_BACKSLASH},
+      {SDL_SCANCODE_NONUSHASH, MT_KEY_NON_US_HASH},
+      {SDL_SCANCODE_SEMICOLON, MT_KEY_SEMICOLON},
+      {SDL_SCANCODE_APOSTROPHE, MT_KEY_APOSTROPHE},
+      {SDL_SCANCODE_GRAVE, MT_KEY_GRAVE},
+      {SDL_SCANCODE_COMMA, MT_KEY_COMMA},
+      {SDL_SCANCODE_PERIOD, MT_KEY_PERIOD},
+      {SDL_SCANCODE_SLASH, MT_KEY_SLASH},
+      {SDL_SCANCODE_CAPSLOCK, MT_KEY_CAPS_LOCK},
+      {SDL_SCANCODE_F1, MT_KEY_F1},
+      {SDL_SCANCODE_F12, MT_KEY_F12},
+      {SDL_SCANCODE_PRINTSCREEN, MT_KEY_PRINT_SCREEN},
+      {SDL_SCANCODE_SCROLLLOCK, MT_KEY_SCROLL_LOCK},
+      {SDL_SCANCODE_PAUSE, MT_KEY_PAUSE},
+      {SDL_SCANCODE_INSERT, MT_KEY_INSERT},
+      {SDL_SCANCODE_HOME, MT_KEY_HOME},
+      {SDL_SCANCODE_PAGEUP, MT_KEY_PAGE_UP},
+      {SDL_SCANCODE_DELETE, MT_KEY_DELETE},
+      {SDL_SCANCODE_END, MT_KEY_END},
+      {SDL_SCANCODE_PAGEDOWN, MT_KEY_PAGE_DOWN},
+      {SDL_SCANCODE_RIGHT, MT_KEY_RIGHT},
+      {SDL_SCANCODE_LEFT, MT_KEY_LEFT},
+      {SDL_SCANCODE_DOWN, MT_KEY_DOWN},
+      {SDL_SCANCODE_UP, MT_KEY_UP},
+      {SDL_SCANCODE_NUMLOCKCLEAR, MT_KEY_NUM_LOCK},
+      {SDL_SCANCODE_KP_DIVIDE, MT_KEY_KP_DIVIDE},
+      {SDL_SCANCODE_KP_ENTER, MT_KEY_KP_ENTER},
+      {SDL_SCANCODE_KP_0, MT_KEY_KP_0},
+      {SDL_SCANCODE_KP_PERIOD, MT_KEY_KP_PERIOD},
+      {SDL_SCANCODE_NONUSBACKSLASH, MT_KEY_NON_US_BACKSLASH},
+      {SDL_SCANCODE_APPLICATION, MT_KEY_APPLICATION},
+      {SDL_SCANCODE_F13, MT_KEY_F13},
+      {SDL_SCANCODE_F24, MT_KEY_F24},
+      {SDL_SCANCODE_MUTE, MT_KEY_MUTE},
+      {SDL_SCANCODE_VOLUMEUP, MT_KEY_VOLUME_UP},
+      {SDL_SCANCODE_VOLUMEDOWN, MT_KEY_VOLUME_DOWN},
+      {SDL_SCANCODE_KP_COMMA, MT_KEY_KP_COMMA},
+      {SDL_SCANCODE_INTERNATIONAL1, MT_KEY_INTERNATIONAL_1},
+      {SDL_SCANCODE_LANG1, MT_KEY_LANG_1},
+      {SDL_SCANCODE_FRONT, MT_KEY_FRONT},
+      {SDL_SCANCODE_KP_00, MT_KEY_KP_00},
+      {SDL_SCANCODE_KP_HEXADECIMAL, MT_KEY_KP_HEXADECIMAL},
+      {SDL_SCANCODE_LCTRL, MT_KEY_LEFT_CTRL},
+      {SDL_SCANCODE_LSHIFT, MT_KEY_LEFT_SHIFT},
+      {SDL_SCANCODE_LALT, MT_KEY_LEFT_ALT},
+      {SDL_SCANCODE_LGUI, MT_KEY_LEFT_GUI},
+      {SDL_SCANCODE_RCTRL, MT_KEY_RIGHT_CTRL},
+      {SDL_SCANCODE_RSHIFT, MT_KEY_RIGHT_SHIFT},
+      {SDL_SCANCODE_RALT, MT_KEY_RIGHT_ALT},
+      {SDL_SCANCODE_RGUI, MT_KEY_RIGHT_GUI},
+      {SDL_SCANCODE_MODE, MT_KEY_MODE},
+      {SDL_SCANCODE_SLEEP, MT_KEY_SLEEP},
+      {SDL_SCANCODE_MEDIA_PLAY, MT_KEY_MEDIA_PLAY},
+      {SDL_SCANCODE_MEDIA_PLAY_PAUSE, MT_KEY_MEDIA_PLAY_PAUSE},
+      {SDL_SCANCODE_AC_NEW, MT_KEY_AC_NEW},
+      {SDL_SCANCODE_AC_BOOKMARKS, MT_KEY_AC_BOOKMARKS},
+      {SDL_SCANCODE_SOFTLEFT, MT_KEY_SOFT_LEFT},
+      {SDL_SCANCODE_ENDCALL, MT_KEY_END_CALL},
+  };
+  for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); ++i) {
+    const uint32_t sc = (uint32_t)pairs[i].sdl;
+    CHECK(mt_key_from_scancode(sc) == pairs[i].mt);
+    CHECK(mt_key_to_scancode(pairs[i].mt) == sc);
+    CHECK(mt_key_valid(pairs[i].mt));
+  }
+  /* Every SDL scancode with a non-empty SDL name must map and round-trip. */
+  for (int sc = 0; sc < (int)SDL_SCANCODE_COUNT; ++sc) {
+    const char *sdl_name = SDL_GetScancodeName((SDL_Scancode)sc);
+    if (sdl_name != nullptr && sdl_name[0] != '\0') {
+      const MtKey mapped = mt_key_from_scancode((uint32_t)sc);
+      CHECK(mapped != MT_KEY_UNKNOWN);
+      CHECK(mt_key_to_scancode(mapped) == (uint32_t)sc);
+    }
+  }
+  /* Known undefined/reserved SDL scancode gaps map to MT_KEY_UNKNOWN. */
+  static const uint32_t sdl_gaps[] = {
+      (uint32_t)SDL_SCANCODE_UNKNOWN,
+      1U,
+      2U,
+      3U,
+      130U,
+      131U,
+      132U,
+      166U,
+      175U,
+      222U,
+      223U,
+      232U,
+      256U,
+      291U,
+      (uint32_t)SDL_SCANCODE_RESERVED,
+      (uint32_t)SDL_SCANCODE_COUNT,
+      UINT32_MAX,
+  };
+  for (size_t i = 0; i < sizeof(sdl_gaps) / sizeof(sdl_gaps[0]); ++i)
+    CHECK(mt_key_from_scancode(sdl_gaps[i]) == MT_KEY_UNKNOWN);
+}
+
 int main(void) {
   CHECK(SDL_Init(SDL_INIT_EVENTS));
   // Olay süzme yalnız pencere kimliğine bakar. Vulkan yüzeyi gerekmez.
@@ -626,6 +747,7 @@ int main(void) {
   check_gamepad_events(&window);
   check_unknown_and_overflow(&window);
   check_window_config_validation();
+  check_mt_key_sdl_roundtrip();
   SDL_Quit();
   return 0;
 }

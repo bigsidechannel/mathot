@@ -78,7 +78,7 @@ static Binding *find_key(MtInput *input, uint32_t key) {
   return NULL;
 }
 
-MtResult mt_input_bind(MtInput *input, uint32_t key, unsigned action) {
+static MtResult bind_internal(MtInput *input, uint32_t key, unsigned action) {
   if (!input || !key || action >= MT_ACTIONS)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "bind",
                    "Invalid key or action");
@@ -95,12 +95,26 @@ MtResult mt_input_bind(MtInput *input, uint32_t key, unsigned action) {
   return MT_SUCCESS;
 }
 
+MtResult mt_input_bind(MtInput *input, uint32_t key, unsigned action) {
+  if (!input || !key || key >= MT_GAMEPAD_KEY_BASE || action >= MT_ACTIONS)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "bind",
+                   "Invalid key or action");
+  return bind_internal(input, key, action);
+}
+
+MtResult mt_input_bind_key(MtInput *input, MtKey key, unsigned action) {
+  if (!input || !mt_key_valid(key) || action >= MT_ACTIONS)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "bind_key",
+                   "Invalid key or action");
+  return bind_internal(input, mt_key_to_scancode(key), action);
+}
+
 MtResult mt_input_bind_gamepad(MtInput *input, MtGamepadButton button,
                                unsigned action) {
   if (!input || !gamepad_button_valid(button) || action >= MT_ACTIONS)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "bind_gamepad",
                    "Invalid gamepad button or action");
-  return mt_input_bind(input, gamepad_key_code(button), action);
+  return bind_internal(input, gamepad_key_code(button), action);
 }
 
 MtResult mt_input_gamepad_connect(MtInput *input, uint32_t device_id) {
@@ -137,7 +151,7 @@ static bool any_other_gamepad_holds(const MtInput *input, uint32_t ignore_id,
   return false;
 }
 
-MtResult mt_input_push(MtInput *input, MtKeyEvent event) {
+static MtResult push_internal(MtInput *input, MtKeyEvent event) {
   if (!input || !event.key)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "push",
                    "Invalid key or input");
@@ -155,6 +169,23 @@ MtResult mt_input_push(MtInput *input, MtKeyEvent event) {
   input->events[tail] = event;
   input->count++;
   return MT_SUCCESS;
+}
+
+MtResult mt_input_push(MtInput *input, MtKeyEvent event) {
+  if (!input || !event.key || event.key >= MT_GAMEPAD_KEY_BASE)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "push",
+                   "Invalid key or input");
+  return push_internal(input, event);
+}
+
+MtResult mt_input_push_key(MtInput *input, uint64_t time_ns, MtKey key,
+                           bool down) {
+  if (!input || !mt_key_valid(key))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "input", "push_key",
+                   "Invalid key or input");
+  return push_internal(input, (MtKeyEvent){.time_ns = time_ns,
+                                           .key = mt_key_to_scancode(key),
+                                           .down = down});
 }
 
 MtResult mt_input_push_gamepad(MtInput *input, MtGamepadEvent event) {
@@ -177,7 +208,7 @@ MtResult mt_input_push_gamepad(MtInput *input, MtGamepadEvent event) {
         .key = gamepad_key_code(event.button),
         .down = event.down,
     };
-    const MtResult res = mt_input_push(input, mapped);
+    const MtResult res = push_internal(input, mapped);
     if (res != MT_SUCCESS)
       return res;
   }
@@ -208,7 +239,7 @@ MtResult mt_input_gamepad_disconnect(MtInput *input,
           .key = gamepad_key_code(button),
           .down = false,
       };
-      const MtResult res = mt_input_push(input, release);
+      const MtResult res = push_internal(input, release);
       if (res != MT_SUCCESS)
         return res;
     }

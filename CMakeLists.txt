@@ -31,7 +31,7 @@ function(mathot_module name)
 endfunction()
 
 mathot_module(animation src/animation/animation.c)
-mathot_module(input src/input/input.c)
+mathot_module(input src/input/input.c src/input/keys.c)
 mathot_module(save src/save/save.c)
 add_library(mathot_editor_core STATIC
   src/editor/project.c src/editor/hub.c src/editor/scene.c src/editor/tools.c
