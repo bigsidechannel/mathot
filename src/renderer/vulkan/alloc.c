@@ -117,14 +117,14 @@ MtResult mt_vk_alloc_buffer(MtRenderer *r, const VkBufferCreateInfo *ci,
 void mt_vk_destroy_buffer(MtRenderer *r, VkBuffer buffer, MtVkAlloc *alloc) {
   if (!r || !r->device)
     return;
+  if (buffer)
+    vkDestroyBuffer(r->device, buffer, NULL);
   if (alloc && alloc->memory) {
     if (alloc->mapped)
       vkUnmapMemory(r->device, alloc->memory);
     vkFreeMemory(r->device, alloc->memory, NULL);
     *alloc = (MtVkAlloc){0};
   }
-  if (buffer)
-    vkDestroyBuffer(r->device, buffer, NULL);
 }
 
 MtResult mt_vk_alloc_image(MtRenderer *r, const VkImageCreateInfo *ci,

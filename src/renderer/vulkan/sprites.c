@@ -610,7 +610,11 @@ MtResult mt_vk_prepare_frame_sprites(MtRenderer *r, MtFrame *frame,
     return result;
   const size_t size = sizeof(Instance) * frame->count;
   if (size > r->instances.size) {
-    size_t alloc_size = size;
+    /* Start with at least 64 instances to avoid early reallocation churn and
+     * ensure the vertex buffer always exceeds the 6-vertex quad draw stride
+     * even under older Vulkan validation layer sync trackers. */
+    const size_t min_alloc = sizeof(Instance) * 64U;
+    size_t alloc_size = size < min_alloc ? min_alloc : size;
     if (r->instances.size > 0 && r->instances.size <= SIZE_MAX / 2 &&
         r->instances.size * 2 > alloc_size)
       alloc_size = (size_t)r->instances.size * 2;
