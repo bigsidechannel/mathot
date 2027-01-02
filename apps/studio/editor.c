@@ -6,6 +6,7 @@
 #include <string.h>
 
 int main(int argc, char **argv) {
+  enum { SHELL_FRAMES = 25 };
   if (argc == 2 && strcmp(argv[1], "--test-foundation") == 0)
     return studio_foundation_test() ? EXIT_SUCCESS : EXIT_FAILURE;
   if (argc == 2 && strcmp(argv[1], "--test-lighting-gpu") == 0) {
@@ -1154,7 +1155,7 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Kabuk adımı %d başarısız (%s)", frames,
                      shell_compact ? "kompakt" : "normal");
-      if (++frames == 24)
+      if (++frames == SHELL_FRAMES)
         break;
     }
     if (theme_test && ok) {
@@ -1290,7 +1291,7 @@ int main(int argc, char **argv) {
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (overlap_pick_test && frames < 10) || (grid_step_test && frames < 9) ||
-      (shell_test && frames < 25) || (theme_test && frames < 23) ||
+      (shell_test && frames < SHELL_FRAMES) || (theme_test && frames < 23) ||
       (drawer_test && frames < 15) || (panels160_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
       (gizmo_test && frames < (gizmo_reopen ? 1 : 39)) ||
