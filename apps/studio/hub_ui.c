@@ -26,6 +26,7 @@ typedef struct {
   const char *title;
   const char *genre;
   const char *summary;
+  const char *lab_url;
   uint32_t accent_rgb;
 } HubShowcaseSpec;
 
@@ -35,6 +36,8 @@ static const HubShowcaseSpec kShowcases[3] = {
         .title = "Star Courier",
         .genre = "Top-Down Action + WASM",
         .summary = "Fast delivery loop with enemies, soft2d and web export.",
+        .lab_url = "https://github.com/bigsidechannel/yorunge-lab/tree/main/"
+                   "showcase/star_courier",
         .accent_rgb = 0x2D7FF9U,
     },
     {
@@ -42,6 +45,8 @@ static const HubShowcaseSpec kShowcases[3] = {
         .title = "Sky Jumper",
         .genre = "2D Platformer",
         .summary = "Swept CCD, one-way ledges, coyote time and jump buffer.",
+        .lab_url = "https://github.com/bigsidechannel/yorunge-lab/tree/main/"
+                   "showcase/sky_jumper",
         .accent_rgb = 0x2EA043U,
     },
     {
@@ -49,6 +54,8 @@ static const HubShowcaseSpec kShowcases[3] = {
         .title = "Nova Swarm",
         .genre = "Bullet-Hell Arena",
         .summary = "Spatial hash broad-phase, steering waves and particles.",
+        .lab_url = "https://github.com/bigsidechannel/yorunge-lab/tree/main/"
+                   "showcase/nova_swarm",
         .accent_rgb = 0xEC4899U,
     },
 };
@@ -501,8 +508,8 @@ static void hub_draw_showcases(Studio *s, MtRect pane) {
     studio_ui_ui_button(s,
                         studio_ui_area(card.x + card.width - 144.0f,
                                        card.y + 36.0f, 128.0f, 30.0f),
-                        HUB_COPY_SHOWCASE, i, -1, "Clone Showcase", false,
-                        false, BTN_PRIMARY);
+                        HUB_COPY_SHOWCASE, i, -1, "Open in Lab", false, false,
+                        BTN_PRIMARY);
   }
 }
 
@@ -790,42 +797,13 @@ bool studio_hub_activate(Studio *s, Hit h) {
     return true;
   case HUB_COPY_SHOWCASE:
     if (h.index >= 0 && h.index < 3) {
-      hub_find_showcase_root(s);
-      if (s->edit->hub_showcase_root[0] == '\0') {
-        s->edit->hub_status_error = true;
-        studio_status(s, "Showcase directory not found.");
-        return true;
-      }
-      char src[1150] = {0};
-      char target[1024] = {0};
-      SDL_snprintf(src, sizeof(src), "%s/%s", s->edit->hub_showcase_root,
-                   kShowcases[h.index].dir_name);
-      if (s->edit->hub_target_dir[0] != '\0') {
-        SDL_strlcpy(target, s->edit->hub_target_dir, sizeof(target));
-        s->edit->hub_target_dir[0] = '\0';
-      } else if (!hub_pick_default_dir(kShowcases[h.index].dir_name, target,
-                                       sizeof(target))) {
-        s->edit->hub_status_error = true;
-        studio_status(s, "Could not pick a showcase target directory.");
-        return true;
-      }
-      char data_dir[1024] = {0};
-      hub_editor_data_path(data_dir, sizeof(data_dir));
-      MtEditorProject created = {0};
-      if (mt_editor_hub_copy_showcase(
-              (MtHubCopyShowcaseSpec){
-                  .showcase_dir = src,
-                  .target_dir = target,
-                  .project_name = kShowcases[h.index].title,
-                  .editor_data_dir = data_dir[0] != '\0' ? data_dir : NULL,
-              },
-              &created) == MT_SUCCESS &&
-          studio_open_project(s, target)) {
-        s->hub_open = false;
+      const char *url = kShowcases[h.index].lab_url;
+      if (url != NULL && SDL_OpenURL(url)) {
         s->edit->hub_status_error = false;
+        studio_status(s, "Opened the showcase in Yörünge Lab.");
       } else {
         s->edit->hub_status_error = true;
-        studio_status(s, "Failed to clone showcase project.");
+        studio_status(s, url != NULL ? url : "Showcase link is missing.");
       }
     }
     return true;

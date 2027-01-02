@@ -102,5 +102,5 @@ For Windows use `--target windows`, the Windows Player executable and `--sdl-dll
 ## 6. Next Steps
 
 - **Write custom C23 gameplay logic:** Follow the [C23 SDK & VS Code Guide](C23_SDK_VSCODE.md) to edit `src/game_module.c` with hot-reload.
-- **Study full showcase games:** Explore [`showcase/star_courier/`](../showcase/star_courier/README.md) (top-down + WebAssembly), [`showcase/sky_jumper/`](../showcase/sky_jumper/README.md) (platformer), and [`showcase/nova_swarm/`](../showcase/nova_swarm/README.md) (bullet-hell).
+- **Study full showcase games:** Explore [Star Courier](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/star_courier) (top-down + WebAssembly), [Sky Jumper](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/sky_jumper) (platformer), and [Nova Swarm](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/nova_swarm) (bullet-hell) in Yörünge Lab.
 - **Explore the full C23 API:** See [`docs/API.md`](en/API.md) or the online documentation site.

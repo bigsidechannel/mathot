@@ -811,7 +811,7 @@ const char *studio_tooltip_for_hit(const Studio *s, Hit h) {
   case HUB_CREATE_TEMPLATE:
     return "Create a new project from the selected template";
   case HUB_COPY_SHOWCASE:
-    return "Clone showcase source into a new Studio project";
+    return "Open this showcase in Yörünge Lab";
   case SCRIPT_OPEN:
     return "Open Script 2.0 Editor  ·  Ctrl+Shift+S";
   case SCRIPT_CLOSE:

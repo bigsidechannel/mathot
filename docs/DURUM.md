@@ -16,10 +16,10 @@
   `physics2.h`, `graphics2_adv.h` -> `graphics2.h` olarak birleştirildi. Tüm
   ortak oyun/simülasyon runtime kaynakları `src/game_runtime/` altında
   toplanarak `apps/studio` ve `apps/player` tarafından paylaşılır.
-- **3 Türde 2D Vitrin Oyunu:** `showcase/star_courier/` (top-down + WASM),
-  `showcase/sky_jumper/` (2D platformer: CCD + tek yönlü platform + coyote/jump
-  buffer) ve `showcase/nova_swarm/` (2D bullet-hell: spatial hash + steering +
-  parçacık).
+- **3 Türde 2D Vitrin Oyunu:** Star Courier, Sky Jumper ve Nova Swarm
+  Yörünge Lab `showcase/` altındadır (Lab `9cb5f59`). Motor deposunda
+  dizin kalmadı. Hub kartları Lab bağlantısını açar. WASM derleme kontrolü
+  motor iş akışında durur; Itch.io paketi Lab akışındadır ve yayınlanmaz.
 - **Ürün dizinleri:** Stüdyo `apps/studio/`, oyuncu `apps/player/`, 39+
   stüdyo testi `tests/studio/` altına taşındı; `mathot_sdk2d.h` yalnızca
   `assets/editor/mathot_sdk2d.h` konumunda tek kaynak olarak tutuluyor.
@@ -125,12 +125,14 @@ Colab `mathot-work` üzerinde `4716084` için CPU Debug ve ASan+UBSan 6/6 geçti
 
 D18.1 (`GH-13.10`, Lab `855aa86`, mathot `47a7cb6`) ile Yörünge Lab bağımlılığı `mathot 2.0.0` oldu. Yerel motorlu Debug derlemesi CTest 5/5 ve `--smoke` (llvmpipe, fiziksel GPU değil) geçti. Public SDK ve `VERSION` (`2.0.0`) değişmedi.
 
+D18.2 (`GH-13.10`, Lab `9cb5f59`) ile üç vitrin oyunu Lab'a taşındı ve motor deposundan kaldırıldı. Lab CTest 8/8 ve üç açılış satırı geçti. Hub ile README yalnız bu üç oyunun bağlantısını Lab'a çevirir. WASM derleme kontrolü durur. Itch.io akışı yayınlanmadı. Public SDK ve `VERSION` (`2.0.0`) değişmedi.
+
 D17.10 (`GH-07.11`, `71f9b8d`/`6de7306`/`0d4e4b8`/`02a01da`) ile **Faz 3** kapandı. `tools/product_shots/capture.py` gerçek Studio'dan bağımsız Hub, Empty 2D (`empty_2d`, 0 düğüm), gömülü örnek sahne (7 düğüm) ve HUD bağlama akışını `1360×824` ile `960×660` pencerede `ui_scale=1.0` ve `clipped=0` olarak kaydetti. Görseller `docs/product-shots/` altındadır. `product-shots.json` Mathot `2.0.0`, kaynak commit `02a01da` ve örnek sahneyi (Hub'dan yüklenen 7 düğüm, 1 değişken, 1 HUD bağ, canlı önizleme `Score 30`) yazar. Colab `mathot-work` tam 6 profili `02a01da` üzerinde geçti: CPU 99/99, 99/99, 99/99 ve GCC 13 Release 98/98; `build-gpu` ve `build-gpu-asan` 135/135; `0` VUID, `0` SYNC-HAZARD, `0` sanitizer; çekimler iki profilde bayt bayt aynı; `PLAYER_EDITOR_SYMS=0`; API belgesi `419` işlev. Çizici `llvmpipe` (LLVM 20.1.2, Vulkan 1.4.318). Fiziksel GPU sınanmadı. Public SDK ve `VERSION` (`2.0.0`) değişmedi.
 
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. **Faz 1 (D15.1–D15.8), Faz 2 (D16.1–D16.7), Faz 2.5 (D19.1–D19.7) ve Faz 3 (D17.1–D17.11) tamamlandı.** Faz 4'te D18.1 kapandı. Sırada **D18.2** var.
+ayrı izleniyor. **Faz 1 (D15.1–D15.8), Faz 2 (D16.1–D16.7), Faz 2.5 (D19.1–D19.7) ve Faz 3 (D17.1–D17.11) tamamlandı.** Faz 4'te D18.1 ve D18.2 kapandı. Sırada **D18.3** var.
 Önce [mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D19 kuyruğunu](DALGA_KUYRUGU.md) oku.
 D15 oyun mantığı, D16 çizim, D19 (Faz 2.5) public C23 SDK ve font, D17 Studio, D18 dağıtım ve İngilizce ürün dili işlerini kapsar.
 Dış denetim bulguları bu kuyruğa işlendi, [bölüm 8](kararlar/006-profesyonel-studio.md#8--dış-kullanıcı-denetimi-bulguları) hangi bulgunun hangi pakette olduğunu gösterir.

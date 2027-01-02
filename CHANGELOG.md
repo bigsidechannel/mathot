@@ -43,7 +43,7 @@
     İngilizce hibrit belge politikasına geçirildi.
   - WebAssembly / Itch.io HTML5 paketleme (`tools/package_wasm.py`,
     `.github/workflows/wasm.yml`), macOS (`macos-14`) CI iş akışı ve
-    [`showcase/star_courier/`](showcase/star_courier/README.md) oynanabilir
+    [`showcase/star_courier/`](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/star_courier) oynanabilir
     2D vitrin oyunu eklendi.
 - **D8.34** · [Tanı listesinden](apps/studio/README.md) `Shift+F7`
   ve `Enter` ile sorunlu nesneye, `F2` ve `F3` ile ad ve dönüşüm

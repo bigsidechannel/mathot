@@ -1,4 +1,4 @@
-name: WebAssembly (Itch.io)
+name: WebAssembly
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  wasm-itch:
+  wasm:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -17,23 +17,9 @@ jobs:
           version: 3.1.73
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - name: Configure & Build WebAssembly Core + Showcase
+      - name: Configure and build the engine for WebAssembly
         run: |
           emcmake cmake -S . -B build-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DMATHOT_GRAPHICS=OFF -DMATHOT_FILES=OFF -DMATHOT_AUDIO=OFF \
-            -DMATHOT_BUILD_EXAMPLES=OFF -DMATHOT_BUILD_SHOWCASE=ON -DBUILD_TESTING=OFF
+            -DMATHOT_BUILD_EXAMPLES=OFF -DMATHOT_BUILD_SHOWCASE=OFF -DBUILD_TESTING=OFF
           cmake --build build-wasm -j1
-      - name: Package Itch.io HTML5 Zip
-        run: |
-          python3 tools/mathot_cli.py package wasm \
-            --build-dir build-wasm/showcase/star_courier \
-            --app star_courier \
-            --title "Star Courier" \
-            --out dist/wasm
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mathot-star-courier-wasm-itch
-          path: |
-            dist/wasm/star_courier-*-wasm-itch.zip
-            dist/wasm/star_courier-*-wasm-itch.zip.sha256
-          if-no-files-found: error

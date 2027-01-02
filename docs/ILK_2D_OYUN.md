@@ -103,5 +103,5 @@ Windows için `--target windows`, Windows Player ikilisi ve `--sdl-dll` ile `SDL
 ## 6. Sonraki Adımlar
 
 - **Özel C23 oyun mantığı yazın:** Sıcak yüklemeyle `src/game_module.c` dosyasını düzenlemek için [C23 SDK ve VS Code Rehberi](C23_SDK_VSCODE_TR.md) belgesini izleyin.
-- **Tam örnek oyunları inceleyin:** [`showcase/star_courier/`](../showcase/star_courier/README.md) (yukarıdan görünüm + WebAssembly), [`showcase/sky_jumper/`](../showcase/sky_jumper/README.md) (platformer) ve [`showcase/nova_swarm/`](../showcase/nova_swarm/README.md) (bullet-hell).
+- **Tam örnek oyunları inceleyin:** [Star Courier](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/star_courier) (yukarıdan görünüm + WebAssembly), [Sky Jumper](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/sky_jumper) (platformer) ve [Nova Swarm](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/nova_swarm) (bullet-hell) Yörünge Lab'da.
 - **Tüm C23 API'sini keşfedin:** [`docs/API.md`](API.md) belgesine veya çevrimiçi belge sitesine bakın.

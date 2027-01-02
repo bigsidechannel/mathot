@@ -731,9 +731,8 @@ endif()
 include(cmake/Debug.cmake)
 
 if(MATHOT_BUILD_SHOWCASE)
-  add_subdirectory(showcase/star_courier)
-  add_subdirectory(showcase/sky_jumper)
-  add_subdirectory(showcase/nova_swarm)
+  message(STATUS
+    "Showcase games live in yorunge-lab; MATHOT_BUILD_SHOWCASE adds no targets")
 endif()
 
 if(MATHOT_BUILD_PLAYGROUND)

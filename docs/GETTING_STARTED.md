@@ -72,7 +72,7 @@ Workstation. The Hub creates new template projects under
 
 ## 5. Unified CLI (`tools/mathot_cli.py`)
 
-Run these examples separately from the repository root. The keyboard suite needs a graphical session. Web packaging needs a WebAssembly build of [Star Courier](../showcase/star_courier/README.md).
+Run these examples separately from the repository root. The keyboard suite needs a graphical session. Web packaging of [Star Courier](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/star_courier) now lives in Yörünge Lab.
 
 ```bash
 python3 tools/mathot_cli.py check docs

@@ -52,7 +52,7 @@ cmake --build build-gpu -j1
 
 ## 5. Komut satırı araçları
 
-Aşağıdaki örnekleri depo kökünde ayrı ayrı çalıştırabilirsiniz. `studio keyboard` için çalışan bir grafik ortamı gerekir. Web paketleme adımı [Star Courier](../showcase/star_courier/README.md) örneğinin WebAssembly derlemesini kullanır.
+Aşağıdaki örnekleri depo kökünde ayrı ayrı çalıştırabilirsiniz. `studio keyboard` için çalışan bir grafik ortamı gerekir. Web paketleme adımı [Star Courier](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/star_courier) örneğiyle Yörünge Lab'da durur.
 
 ```bash
 python3 tools/mathot_cli.py check docs

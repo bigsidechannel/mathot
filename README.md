@@ -48,7 +48,7 @@ explains how to keep changes linked and save a portable copy.
 | `apps/studio/` | Visual 2D editor UI (`mathot-editor`) built on top of `src/editor/` and `src/game_runtime/` |
 | `apps/player/` | Standalone 2D game player (`mathot-player`) sharing `src/game_runtime/` |
 | `assets/editor/` | Editor assets and [C23 gameplay SDK](docs/C23_SDK_VSCODE.md) with ABI v1 support, v2 state migration and Inspector fields |
-| `showcase/` | 3 playable 2D showcase games across genres (`star_courier` top-down + WASM, `sky_jumper` platformer, `nova_swarm` bullet-hell) |
+| `showcase/` | [Star Courier](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/star_courier), [Sky Jumper](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/sky_jumper) and [Nova Swarm](https://github.com/bigsidechannel/yorunge-lab/tree/main/showcase/nova_swarm) live in [Yörünge Lab](https://github.com/bigsidechannel/yorunge-lab) |
 | `examples/` | Small focused C23 SDK examples (`version`, `log`, `sprites`, `arcade`, `consumer`) |
 | `tests/` | Core C23 tests, Python tooling tests, and isolated studio tests (`tests/studio/`) |
 | `tools/mathot_cli.py` | Unified English CLI (`check`, `studio`, `package`, `atlas`, `colab`, `task`) |
