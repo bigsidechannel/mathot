@@ -81,8 +81,10 @@ static void check_responsive_panel(MtRenderer *r) {
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot ui text", 400, 300}, &w) ==
-        MT_SUCCESS);
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot ui text",
+                                          .width = 400,
+                                          .height = 300},
+                         &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
 
   // 1. Türkçe diakritik piksel doğrulaması (scale = 2, karakter adımı = 12).

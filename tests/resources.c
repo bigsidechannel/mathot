@@ -45,7 +45,9 @@ int main(int argc, char **argv) {
   MtWindow *window = NULL;
   MtRenderer *renderer = NULL;
   if (argc == 3) {
-    CHECK(mt_window_create((MtWindowConfig){"mathot reload", 320, 200},
+    CHECK(mt_window_create((MtWindowConfig){.title = "mathot reload",
+                                            .width = 320,
+                                            .height = 200},
                            &window) == MT_SUCCESS);
     CHECK(mt_renderer_create(window, &renderer) == MT_SUCCESS);
   }

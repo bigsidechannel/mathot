@@ -84,7 +84,9 @@ int main(int argc, char **argv) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
   MtTexture id = {0};
-  bool ok = mt_window_create((MtWindowConfig){"mathot | Orbit", 960, 540},
+  bool ok = mt_window_create((MtWindowConfig){.title = "mathot | Orbit",
+                                              .width = 960,
+                                              .height = 540},
                              &w) == MT_SUCCESS &&
             mt_renderer_create(w, &r) == MT_SUCCESS &&
             disk(r, &id) == MT_SUCCESS;

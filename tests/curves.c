@@ -25,8 +25,10 @@ static MtImage render_parabola(MtRenderer *r, MtCamera2 camera) {
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot curves", 320, 240}, &w) ==
-        MT_SUCCESS);
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot curves",
+                                          .width = 320,
+                                          .height = 240},
+                         &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
 
   const MtCamera2 camera = {.zoom = 1};

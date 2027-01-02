@@ -8,6 +8,9 @@ struct MtWindow {
   SDL_WindowID id;
   bool wayland_minimize_pending;
   bool gamepad_initialized;
+  MtVsyncMode vsync;
+  int min_width;
+  int min_height;
   unsigned suppress_restore;
   unsigned suppress_minimize;
   SDL_Gamepad *gamepads[MT_GAMEPADS];

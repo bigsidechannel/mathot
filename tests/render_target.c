@@ -320,8 +320,9 @@ static void check_post_process(MtRenderer *r) {
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot rt", 320, 240}, &w) ==
-        MT_SUCCESS);
+  CHECK(mt_window_create(
+            (MtWindowConfig){.title = "mathot rt", .width = 320, .height = 240},
+            &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
   check_ambient(r);
   check_blend_modes(r);

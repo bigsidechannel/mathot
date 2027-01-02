@@ -1,5 +1,6 @@
 #ifndef MATHOT_WINDOW_H
 #define MATHOT_WINDOW_H
+#include <mathot/image.h>
 #include <mathot/input.h>
 #include <mathot/log.h>
 #include <stdbool.h>
@@ -18,11 +19,32 @@ enum {
 /** @brief Application window holding an SDL video reference. */
 typedef struct MtWindow MtWindow;
 
-/** @brief Initial window title and size in window units. */
+/** @brief Swapchain vertical synchronization mode. */
+typedef enum {
+  MT_VSYNC_DEFAULT = 0, /**< Default vertical sync (FIFO, always supported). */
+  MT_VSYNC_ON = 1,      /**< Vertical sync enabled (FIFO). */
+  MT_VSYNC_OFF = 2,     /**< Vertical sync disabled (IMMEDIATE). */
+  MT_VSYNC_MAILBOX = 3, /**< Low-latency triple-buffered sync (MAILBOX). */
+  MT_VSYNC_ADAPTIVE = 4 /**< Adaptive vertical sync (FIFO_RELAXED). */
+} MtVsyncMode;
+
+/**
+ * @brief Window creation parameters.
+ *
+ * Zero-initializing all fields beyond @c title, @c width, and @c height
+ * preserves legacy defaults (windowed, default VSync, standard DPI,
+ * unconstrained minimum size, no custom icon).
+ */
 typedef struct {
   const char *title; /**< Borrowed UTF-8 window title for the call. */
   int width;         /**< Initial width in window units (must be > 0). */
   int height;        /**< Initial height in window units (must be > 0). */
+  bool fullscreen;   /**< Start in desktop fullscreen mode when true. */
+  MtVsyncMode vsync; /**< Swapchain vertical sync mode (0 = default FIFO). */
+  bool high_dpi;     /**< Request high-pixel-density (HiDPI) surface. */
+  int min_width;     /**< Minimum width in window units (0 = no limit). */
+  int min_height;    /**< Minimum height in window units (0 = no limit). */
+  MtImage icon;      /**< Optional RGBA8 window icon ({0} = none). */
 } MtWindowConfig;
 
 /** @brief Standard mouse button identifiers. */
@@ -180,6 +202,27 @@ MtResult mt_window_minimize(MtWindow *window, bool minimized);
  * @return True if minimized.
  */
 bool mt_window_minimized(const MtWindow *window);
+
+/**
+ * @brief Reports whether the window is currently in fullscreen mode.
+ * @param window Application window (NULL returns false).
+ * @return True if fullscreen.
+ */
+bool mt_window_fullscreen(const MtWindow *window);
+
+/**
+ * @brief Reports whether the window was created with HiDPI enabled.
+ * @param window Application window (NULL returns false).
+ * @return True if high-pixel-density mode is active.
+ */
+bool mt_window_high_dpi(const MtWindow *window);
+
+/**
+ * @brief Returns the configured vertical synchronization mode for the window.
+ * @param window Application window (NULL returns MT_VSYNC_DEFAULT).
+ * @return Configured MtVsyncMode.
+ */
+MtVsyncMode mt_window_vsync(const MtWindow *window);
 
 /** @brief Elapsed monotonic time in nanoseconds on the SDL clock. */
 uint64_t mt_time_ns(void);

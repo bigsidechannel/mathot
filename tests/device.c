@@ -26,8 +26,10 @@ int main(int argc, char **argv) {
   CHECK(argc == 1 || (argc == 2 && strcmp(argv[1], "--hardware") == 0));
   MtWindow *window = NULL;
   MtRenderer *renderer = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot | GPU", 320, 240}, &window) ==
-        MT_SUCCESS);
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot | GPU",
+                                          .width = 320,
+                                          .height = 240},
+                         &window) == MT_SUCCESS);
   CHECK(mt_renderer_create(window, &renderer) == MT_SUCCESS);
 
   // İlk listelenen aygıt, sunuma uygun olan aygıttan farklı olabilir.

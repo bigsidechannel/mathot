@@ -32,7 +32,9 @@ int main(int argc, char **argv) {
   MtParticlePool2 *particles = NULL;
 
   bool ok =
-      mt_window_create((MtWindowConfig){"mathot | Star Hopper 2D", 960, 540},
+      mt_window_create((MtWindowConfig){.title = "mathot | Star Hopper 2D",
+                                        .width = 960,
+                                        .height = 540},
                        &win) == MT_SUCCESS &&
       mt_renderer_create(win, &ren) == MT_SUCCESS &&
       mt_particles2_create((MtParticleConfig){128U, 42U}, &particles) ==

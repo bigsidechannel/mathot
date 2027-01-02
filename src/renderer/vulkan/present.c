@@ -26,6 +26,66 @@ void mt_vk_drop_swapchain(MtRenderer *r) {
   r->swapchain = VK_NULL_HANDLE;
 }
 
+static MtResult desired_present_mode(MtVsyncMode mode, VkPresentModeKHR *out) {
+  switch (mode) {
+  case MT_VSYNC_DEFAULT:
+  case MT_VSYNC_ON:
+    *out = VK_PRESENT_MODE_FIFO_KHR;
+    return MT_SUCCESS;
+  case MT_VSYNC_OFF:
+    *out = VK_PRESENT_MODE_IMMEDIATE_KHR;
+    return MT_SUCCESS;
+  case MT_VSYNC_MAILBOX:
+    *out = VK_PRESENT_MODE_MAILBOX_KHR;
+    return MT_SUCCESS;
+  case MT_VSYNC_ADAPTIVE:
+    *out = VK_PRESENT_MODE_FIFO_RELAXED_KHR;
+    return MT_SUCCESS;
+  default:
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "present_mode",
+                      "Invalid VSync mode");
+  }
+}
+
+MtResult mt_vk_select_present_mode(MtRenderer *r, VkPresentModeKHR *out) {
+  if (!r || !r->window || !out)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "present_mode",
+                      "Missing renderer or window");
+  VkPresentModeKHR wanted = VK_PRESENT_MODE_FIFO_KHR;
+  MtResult result = desired_present_mode(r->window->vsync, &wanted);
+  if (result != MT_SUCCESS)
+    return result;
+  uint32_t count = 0;
+  MT_VK_TRY(vkGetPhysicalDeviceSurfacePresentModesKHR(r->physical, r->surface,
+                                                      &count, NULL));
+  if (!count)
+    return MT_VK_FAIL(MT_ERROR_UNSUPPORTED, "present_mode",
+                      "No surface present modes");
+  VkPresentModeKHR *modes = calloc(count, sizeof(*modes));
+  if (!modes)
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "present_mode",
+                      "Present mode list allocation failed");
+  VkResult status = vkGetPhysicalDeviceSurfacePresentModesKHR(
+      r->physical, r->surface, &count, modes);
+  bool supported = false;
+  if (status == VK_SUCCESS) {
+    for (uint32_t i = 0; i < count; ++i) {
+      if (modes[i] == wanted) {
+        supported = true;
+        break;
+      }
+    }
+  }
+  free(modes);
+  if (status != VK_SUCCESS)
+    return mt_vk_error("vkGetPhysicalDeviceSurfacePresentModesKHR", status);
+  if (!supported)
+    return MT_VK_FAIL(MT_ERROR_UNSUPPORTED, "present_mode",
+                      "Requested VSync mode is not supported by this surface");
+  *out = wanted;
+  return MT_SUCCESS;
+}
+
 static MtResult surface_format(MtRenderer *r, VkSurfaceFormatKHR *out) {
   uint32_t count = 0;
   MT_VK_TRY(vkGetPhysicalDeviceSurfaceFormatsKHR(r->physical, r->surface,
@@ -117,6 +177,10 @@ static MtResult rebuild(MtRenderer *r, VkExtent2D extent) {
   MtResult result = surface_format(r, &format);
   if (result != MT_SUCCESS)
     return result;
+  VkPresentModeKHR present_mode = VK_PRESENT_MODE_FIFO_KHR;
+  result = mt_vk_select_present_mode(r, &present_mode);
+  if (result != MT_SUCCESS)
+    return result;
   uint32_t count = caps.minImageCount + 1;
   if (caps.maxImageCount && count > caps.maxImageCount)
     count = caps.maxImageCount;
@@ -151,7 +215,7 @@ static MtResult rebuild(MtRenderer *r, VkExtent2D extent) {
       .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
       .preTransform = caps.currentTransform,
       .compositeAlpha = (VkCompositeAlphaFlagBitsKHR)(alpha & (~alpha + 1u)),
-      .presentMode = VK_PRESENT_MODE_FIFO_KHR,
+      .presentMode = present_mode,
       .clipped = VK_FALSE};
   MT_VK_TRY(vkDeviceWaitIdle(r->device));
   mt_vk_drop_swapchain(r);

@@ -98,7 +98,9 @@ int main(int argc, char **argv) {
   MtWindow *window = NULL;
   MtImage before = {0};
   if (argc == 3) {
-    CHECK(mt_window_create((MtWindowConfig){"mathot | Scene test", 320, 200},
+    CHECK(mt_window_create((MtWindowConfig){.title = "mathot | Scene test",
+                                            .width = 320,
+                                            .height = 200},
                            &window) == MT_SUCCESS);
     CHECK(mt_renderer_create(window, &a.renderer) == MT_SUCCESS);
     b.renderer = a.renderer;

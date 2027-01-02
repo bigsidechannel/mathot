@@ -348,7 +348,9 @@ static int run_project_mode(const char *project_dir, int smoke_frames,
               .sky = true,
               .fx = studio_default_effects};
   player_init(&s, width, height);
-  if (mt_window_create((MtWindowConfig){"mathot   ·   Oyun", width, height},
+  if (mt_window_create((MtWindowConfig){.title = "mathot   ·   Oyun",
+                                        .width = width,
+                                        .height = height},
                        &window) != MT_SUCCESS ||
       mt_renderer_create(window, &s.renderer) != MT_SUCCESS) {
     fprintf(stderr,
@@ -1026,9 +1028,10 @@ int main(int argc, char **argv) {
               .edit_field = -1,
               .sky = true};
   player_init(&s, width, height);
-  if (mt_window_create(
-          (MtWindowConfig){"mathot   ·   Bağımsız Oyuncu", w_i, h_i},
-          &window) != MT_SUCCESS ||
+  if (mt_window_create((MtWindowConfig){.title = "mathot   ·   Bağımsız Oyuncu",
+                                        .width = w_i,
+                                        .height = h_i},
+                       &window) != MT_SUCCESS ||
       mt_renderer_create(window, &s.renderer) != MT_SUCCESS) {
     fprintf(stderr,
             "Hata: Pencere veya Vulkan cizici baslatilamadi.\n"

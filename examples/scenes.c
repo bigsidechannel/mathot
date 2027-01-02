@@ -261,7 +261,9 @@ int main(int argc, char **argv) {
   uint8_t white[4] = {255, 255, 255, 255};
   bool ok = mt_vfs_open(v.external ? argv[arg] : ".", &files) == MT_SUCCESS &&
             mt_resources_create(files, &v.resources) == MT_SUCCESS &&
-            mt_window_create((MtWindowConfig){"mathot | Scenes", 960, 540},
+            mt_window_create((MtWindowConfig){.title = "mathot | Scenes",
+                                              .width = 960,
+                                              .height = 540},
                              &window) == MT_SUCCESS &&
             mt_renderer_create(window, &v.canvas.renderer) == MT_SUCCESS &&
             mt_texture_create(v.canvas.renderer, (MtImage){1, 1, white},

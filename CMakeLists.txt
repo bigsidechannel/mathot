@@ -380,6 +380,8 @@ if(MATHOT_GRAPHICS)
     if(MATHOT_GPU_TESTS)
       mathot_test(renderer device)
       target_link_libraries(mathot_device_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
+      mathot_test(renderer window_config)
+      target_link_libraries(mathot_window_config_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
       mathot_test(renderer texture)
       target_compile_definitions(mathot_renderer PRIVATE MT_MEASURE_UPLOAD)
       target_sources(mathot_texture_test PRIVATE tests/texture_reuse.c tests/texture_mipmaps.c)
@@ -390,7 +392,7 @@ if(MATHOT_GRAPHICS)
       mathot_test(renderer lines)
       mathot_test(renderer curves)
       mathot_test(ui ui_text)
-      set_tests_properties(renderer.device renderer.texture renderer.shader renderer.sprites
+      set_tests_properties(renderer.device renderer.window_config renderer.texture renderer.shader renderer.sprites
         renderer.render_target renderer.lines renderer.curves ui.ui_text PROPERTIES TIMEOUT 30 LABELS gpu
         FAIL_REGULAR_EXPRESSION "VUID-|Validation Error|SYNC-HAZARD")
     endif()

@@ -341,15 +341,43 @@ static bool translate_event(MtWindow *window, const SDL_Event *event,
   return true;
 }
 
+static MtResult validate_window_config(MtWindowConfig config) {
+  if (!config.title || config.width <= 0 || config.height <= 0)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "create",
+                   "Invalid window parameters");
+  if (config.min_width < 0 || config.min_height < 0)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "create",
+                   "Minimum window dimensions must be non-negative");
+  if ((config.min_width > 0 && config.min_width > config.width) ||
+      (config.min_height > 0 && config.min_height > config.height))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "create",
+                   "Minimum window dimensions exceed initial window size");
+  if ((int)config.vsync < (int)MT_VSYNC_DEFAULT ||
+      (int)config.vsync > (int)MT_VSYNC_ADAPTIVE)
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "create",
+                   "Invalid VSync mode");
+  const bool has_icon = config.icon.width != 0U || config.icon.height != 0U ||
+                        config.icon.rgba != nullptr;
+  if (has_icon && (config.icon.width == 0U || config.icon.height == 0U ||
+                   !config.icon.rgba || config.icon.width > 1024U ||
+                   config.icon.height > 1024U))
+    return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "create",
+                   "Invalid window icon dimensions or pixel buffer");
+  return MT_SUCCESS;
+}
+
 MtResult mt_window_create(MtWindowConfig config, MtWindow **out) {
   return mt_window_create_internal(config, false, out);
 }
 
 MtResult mt_window_create_internal(MtWindowConfig config, bool high_density,
                                    MtWindow **out) {
-  if (!out || !config.title || config.width <= 0 || config.height <= 0)
+  if (!out)
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "create",
-                   "Invalid window parameters");
+                   "Missing window output");
+  MtResult valid = validate_window_config(config);
+  if (valid != MT_SUCCESS)
+    return valid;
   MtWindow *w = calloc(1, sizeof(*w));
   if (!w)
     return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "platform", "create",
@@ -358,10 +386,17 @@ MtResult mt_window_create_internal(MtWindowConfig config, bool high_density,
     free(w);
     return video_failure("SDL_InitSubSystem");
   }
+  const bool use_high_dpi = config.high_dpi || high_density;
+  SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN;
+  if (use_high_dpi)
+    flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+  if (config.fullscreen)
+    flags |= SDL_WINDOW_FULLSCREEN;
+  w->vsync = config.vsync;
+  w->min_width = config.min_width;
+  w->min_height = config.min_height;
   w->handle =
-      SDL_CreateWindow(config.title, config.width, config.height,
-                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN |
-                           (high_density ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
+      SDL_CreateWindow(config.title, config.width, config.height, flags);
   if (w->handle)
     w->id = SDL_GetWindowID(w->handle);
   if (!w->id) {
@@ -369,6 +404,50 @@ MtResult mt_window_create_internal(MtWindowConfig config, bool high_density,
         video_failure(w->handle ? "SDL_GetWindowID" : "SDL_CreateWindow");
     mt_window_destroy(w);
     return error;
+  }
+  if ((config.min_width > 0 || config.min_height > 0) &&
+      !SDL_SetWindowMinimumSize(w->handle, config.min_width,
+                                config.min_height)) {
+    MtResult error = video_failure("SDL_SetWindowMinimumSize");
+    mt_window_destroy(w);
+    return error;
+  }
+  if (config.icon.rgba) {
+    SDL_Surface *surface = SDL_CreateSurfaceFrom(
+        (int)config.icon.width, (int)config.icon.height, SDL_PIXELFORMAT_RGBA32,
+        config.icon.rgba, (int)(config.icon.width * 4U));
+    if (!surface) {
+      MtResult error = video_failure("SDL_CreateSurfaceFrom");
+      mt_window_destroy(w);
+      return error;
+    }
+    const bool icon_ok = SDL_SetWindowIcon(w->handle, surface);
+    SDL_DestroySurface(surface);
+    if (!icon_ok) {
+      MtResult error = MT_FAIL(NULL, MT_ERROR_UNSUPPORTED, "platform", "icon",
+                               SDL_GetError());
+      mt_window_destroy(w);
+      return error;
+    }
+  }
+  if (config.fullscreen) {
+    (void)SDL_SyncWindow(w->handle);
+    if ((SDL_GetWindowFlags(w->handle) & SDL_WINDOW_FULLSCREEN) == 0) {
+      if (!SDL_SetWindowFullscreen(w->handle, true)) {
+        MtResult error = MT_FAIL(NULL, MT_ERROR_UNSUPPORTED, "platform",
+                                 "fullscreen", SDL_GetError());
+        mt_window_destroy(w);
+        return error;
+      }
+      (void)SDL_SyncWindow(w->handle);
+      if ((SDL_GetWindowFlags(w->handle) & SDL_WINDOW_FULLSCREEN) == 0) {
+        MtResult error =
+            MT_FAIL(NULL, MT_ERROR_UNSUPPORTED, "platform", "fullscreen",
+                    "Fullscreen mode is not supported by this display");
+        mt_window_destroy(w);
+        return error;
+      }
+    }
   }
   w->gamepad_initialized = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
   if (w->gamepad_initialized)
@@ -427,7 +506,9 @@ bool mt_window_text_input_active(const MtWindow *window) {
 }
 
 MtResult mt_window_resize(MtWindow *window, int width, int height) {
-  if (!window || !window->handle || width <= 0 || height <= 0)
+  if (!window || !window->handle || width <= 0 || height <= 0 ||
+      (window->min_width > 0 && width < window->min_width) ||
+      (window->min_height > 0 && height < window->min_height))
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "platform", "resize",
                    "Invalid window size");
   return SDL_SetWindowSize(window->handle, width, height)
@@ -482,6 +563,21 @@ MtResult mt_window_minimize(MtWindow *window, bool minimized) {
 bool mt_window_minimized(const MtWindow *window) {
   return window && window->handle &&
          (SDL_GetWindowFlags(window->handle) & SDL_WINDOW_MINIMIZED) != 0;
+}
+
+bool mt_window_fullscreen(const MtWindow *window) {
+  return window && window->handle &&
+         (SDL_GetWindowFlags(window->handle) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
+bool mt_window_high_dpi(const MtWindow *window) {
+  return window && window->handle &&
+         (SDL_GetWindowFlags(window->handle) & SDL_WINDOW_HIGH_PIXEL_DENSITY) !=
+             0;
+}
+
+MtVsyncMode mt_window_vsync(const MtWindow *window) {
+  return window ? window->vsync : MT_VSYNC_DEFAULT;
 }
 
 uint64_t mt_time_ns(void) { return SDL_GetTicksNS(); }

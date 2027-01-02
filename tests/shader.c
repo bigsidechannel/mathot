@@ -25,7 +25,9 @@ static void write_source(const char *source) {
 int main(void) {
   MtWindow *window = NULL;
   MtRenderer *r = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot shader", 320, 200},
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot shader",
+                                          .width = 320,
+                                          .height = 200},
                          &window) == MT_SUCCESS);
   CHECK(mt_renderer_create(window, &r) == MT_SUCCESS);
   CHECK(mt_renderer_effect(r, true) == MT_SUCCESS);

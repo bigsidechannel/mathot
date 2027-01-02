@@ -12,10 +12,10 @@ int main(int argc, char **argv) {
   CHECK(argc == 1 || measure || d167_report_dir != NULL);
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
-  CHECK(
-      mt_window_create((MtWindowConfig){"mathot texture", measure ? 1200 : 320,
-                                        measure ? 760 : 200},
-                       &w) == MT_SUCCESS);
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot texture",
+                                          .width = measure ? 1200 : 320,
+                                          .height = measure ? 760 : 200},
+                         &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
   if (d167_report_dir) {
     test_texture_mipmaps(r, d167_report_dir);

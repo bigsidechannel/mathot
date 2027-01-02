@@ -65,7 +65,9 @@ int main(int argc, char **argv) {
   MtWindow *window = NULL;
   MtRenderer *renderer = NULL;
   const bool resize_only = argc == 2 && strcmp(argv[1], "--resize") == 0;
-  bool ok = mt_window_create((MtWindowConfig){"mathot | Vulkan", 640, 480},
+  bool ok = mt_window_create((MtWindowConfig){.title = "mathot | Vulkan",
+                                              .width = 640,
+                                              .height = 480},
                              &window) == MT_SUCCESS &&
             mt_renderer_create(window, &renderer) == MT_SUCCESS &&
             run(window, renderer,

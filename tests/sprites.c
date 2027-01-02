@@ -411,8 +411,9 @@ static void check_transparent_aspect_ratios(void) {
   for (size_t s = 0; s < 4; ++s) {
     MtWindow *w = NULL;
     MtRenderer *r = NULL;
-    CHECK(mt_window_create((MtWindowConfig){"mathot aspect", (int)sizes[s][0],
-                                            (int)sizes[s][1]},
+    CHECK(mt_window_create((MtWindowConfig){.title = "mathot aspect",
+                                            .width = (int)sizes[s][0],
+                                            .height = (int)sizes[s][1]},
                            &w) == MT_SUCCESS);
     CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
     MtTexture tex[2] = {0};
@@ -585,8 +586,10 @@ static void check_transparent_aspect_ratios(void) {
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot sprites", 320, 240}, &w) ==
-        MT_SUCCESS);
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot sprites",
+                                          .width = 320,
+                                          .height = 240},
+                         &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
   uint8_t white[] = {255, 255, 255, 255};
   MtTexture textures[2];
@@ -631,8 +634,10 @@ int main(void) {
   check_pixel_perfect_camera_jitter(r);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
-  CHECK(mt_window_create((MtWindowConfig){"mathot portrait", 240, 320}, &w) ==
-        MT_SUCCESS);
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot portrait",
+                                          .width = 240,
+                                          .height = 320},
+                         &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
   CHECK(mt_texture_create(r, (MtImage){1, 1, white}, &textures[0]) ==
         MT_SUCCESS);

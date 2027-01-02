@@ -485,6 +485,119 @@ static void check_unknown_and_overflow(MtWindow *window) {
   CHECK(!mt_window_poll(window, &ev));
 }
 
+static void check_window_config_validation(void) {
+  /* Zero-initialized legacy config must preserve old defaults. */
+  const MtWindowConfig legacy = {
+      .title = "legacy", .width = 640, .height = 480};
+  CHECK(!legacy.fullscreen);
+  CHECK(legacy.vsync == MT_VSYNC_DEFAULT);
+  CHECK(!legacy.high_dpi);
+  CHECK(legacy.min_width == 0 && legacy.min_height == 0);
+  CHECK(legacy.icon.width == 0U && legacy.icon.height == 0U &&
+        legacy.icon.rgba == nullptr);
+
+  /* Null getters must stay safe. */
+  CHECK(!mt_window_fullscreen(nullptr));
+  CHECK(!mt_window_high_dpi(nullptr));
+  CHECK(mt_window_vsync(nullptr) == MT_VSYNC_DEFAULT);
+
+  MtWindow *sentinel = (MtWindow *)(uintptr_t)0x1234U;
+  MtWindow *out = sentinel;
+  uint8_t icon_px[16] = {255, 0, 0,   255, 0,   255, 0,   255,
+                         0,   0, 255, 255, 255, 255, 255, 255};
+
+  /* NULL out or title, non-positive size. */
+  CHECK(mt_window_create(legacy, nullptr) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_create(
+            (MtWindowConfig){.title = nullptr, .width = 320, .height = 240},
+            &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(out == sentinel);
+  CHECK(mt_window_create(
+            (MtWindowConfig){.title = "bad", .width = 0, .height = 240},
+            &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_create(
+            (MtWindowConfig){.title = "bad", .width = 320, .height = -10},
+            &out) == MT_ERROR_INVALID_ARGUMENT);
+
+  /* Invalid minimum dimensions (negative or larger than initial size). */
+  CHECK(mt_window_create((MtWindowConfig){.title = "bad_min",
+                                          .width = 320,
+                                          .height = 240,
+                                          .min_width = -1},
+                         &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_create((MtWindowConfig){.title = "bad_min",
+                                          .width = 320,
+                                          .height = 240,
+                                          .min_height = -5},
+                         &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_create((MtWindowConfig){.title = "bad_min",
+                                          .width = 320,
+                                          .height = 240,
+                                          .min_width = 400},
+                         &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_create((MtWindowConfig){.title = "bad_min",
+                                          .width = 320,
+                                          .height = 240,
+                                          .min_height = 300},
+                         &out) == MT_ERROR_INVALID_ARGUMENT);
+
+  /* Corrupt / incomplete / oversized window icons. */
+  CHECK(
+      mt_window_create(
+          (MtWindowConfig){.title = "bad_icon",
+                           .width = 320,
+                           .height = 240,
+                           .icon = {.width = 2, .height = 2, .rgba = nullptr}},
+          &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(
+      mt_window_create(
+          (MtWindowConfig){.title = "bad_icon",
+                           .width = 320,
+                           .height = 240,
+                           .icon = {.width = 0, .height = 2, .rgba = icon_px}},
+          &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(
+      mt_window_create(
+          (MtWindowConfig){.title = "bad_icon",
+                           .width = 320,
+                           .height = 240,
+                           .icon = {.width = 2, .height = 0, .rgba = icon_px}},
+          &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(
+      mt_window_create(
+          (MtWindowConfig){.title = "bad_icon",
+                           .width = 320,
+                           .height = 240,
+                           .icon = {.width = 0, .height = 0, .rgba = icon_px}},
+          &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_create(
+            (MtWindowConfig){
+                .title = "bad_icon",
+                .width = 320,
+                .height = 240,
+                .icon = {.width = 2048, .height = 2, .rgba = icon_px}},
+            &out) == MT_ERROR_INVALID_ARGUMENT);
+
+  /* Invalid VSync mode enum values. */
+  CHECK(mt_window_create(
+            (MtWindowConfig){
+                .title = "bad_vsync",
+                .width = 320,
+                .height = 240,
+                // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+                .vsync = (MtVsyncMode)-1},
+            &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_window_create(
+            (MtWindowConfig){
+                .title = "bad_vsync",
+                .width = 320,
+                .height = 240,
+                // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+                .vsync = (MtVsyncMode)99},
+            &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(out == sentinel);
+}
+
 int main(void) {
   CHECK(SDL_Init(SDL_INIT_EVENTS));
   // Olay süzme yalnız pencere kimliğine bakar. Vulkan yüzeyi gerekmez.
@@ -512,6 +625,7 @@ int main(void) {
   check_text_input_events(&window);
   check_gamepad_events(&window);
   check_unknown_and_overflow(&window);
+  check_window_config_validation();
   SDL_Quit();
   return 0;
 }

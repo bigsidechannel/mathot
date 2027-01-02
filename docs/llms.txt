@@ -508,16 +508,21 @@ Types: MtAlign, MtMenu, MtUiEvent, MtUiFocus, MtUiTextLayout, MtUiTextWrapSpec, 
 - `MtResult mt_ui_text_wrapped(MtRenderer *renderer, MtRect bounds, float scale, const char *utf8, MtColor color)` - Geçerli UTF-8 Türkçe metni verilen sınır kutusu içinde sararak çizer. Sığmayan satırlar "..." (çok dar kutuda ".") ile kırpılır.
 
 ### mathot/window.h
-Types: MtEvent, MtEventType, MtWindow, MtWindowConfig
-- `MtResult mt_window_create(MtWindowConfig config, MtWindow **out)` - Grafik penceresi ve olayları. Tüm işlemler ana iş parçacığındadır.
-- `void mt_window_destroy(MtWindow *window)` - Önce çiziciyi bırak. Pencereyi ve video başvurusunu bırakır. NULL etkisizdir.
-- `bool mt_window_poll(MtWindow *window, MtEvent *out)` - Sıradaki olayı beklemeden kopyalar. Otomatik tuş tekrarlarını süzer. Olay yoksa veya NULL girdide false döner, çıktı korunur.
-- `bool mt_window_poll_with_repeat(MtWindow *window, MtEvent *out, bool *repeated)` - Ana iş parçacığında aynı kuyruktan otomatik tekrarları da okur.
-- `MtResult mt_window_resize(MtWindow *window, int width, int height)` - Geçerli pencere için pozitif pencere birimleriyle boyut ister. MT_SUCCESS isteğin kabulüdür. Sonuç eşzamansızdır. Geçersiz girdi veya platform hatasında hata kodu döner.
-- `MtResult mt_window_minimize(MtWindow *window, bool minimized)` - true ile küçültme, false ile geri açma isteği yollar. MT_SUCCESS kabul edilen istektir. Wayland oturumunda küçültülmüş pencereyi programatik geri açma desteklenmediğinden MT_ERROR_UNSUPPORTED döner. NULL veya platform hatasında hata döner.
-- `bool mt_window_minimized(const MtWindow *window)` - Etkin pencere küçültülmüşse true döner. NULL için false döner.
-- `uint64_t mt_time_ns(void)` - SDL zaman tabanında geçen nanosaniye. Pencere açıkken kullan.
-- `void mt_delay_ms(uint32_t milliseconds)` - Çağıran iş parçacığını belirtilen milisaniye kadar bekletir.
+Types: MtEvent, MtEventType, MtGamepadAxis, MtMouseButton, MtVsyncMode, MtWindow, MtWindowConfig
+- `MtResult mt_window_create(MtWindowConfig config, MtWindow **out)` - Graphics window lifecycle and event polling. All calls run on the main thread.
+- `void mt_window_destroy(MtWindow *window)` - Releases the window and its video subsystem reference. Destroy any attached renderer first. NULL is a no-op.
+- `bool mt_window_poll(MtWindow *window, MtEvent *out)` - Polls the next event without blocking, filtering key auto-repeats.
+- `bool mt_window_poll_with_repeat(MtWindow *window, MtEvent *out, bool *repeated)` - Polls the next event on the main thread, optionally reporting repeats.
+- `MtResult mt_window_set_text_input(MtWindow *window, bool enabled)` - Enables or disables Unicode text input events for the window.
+- `bool mt_window_text_input_active(const MtWindow *window)` - Reports whether Unicode text input is active for the window.
+- `MtResult mt_window_resize(MtWindow *window, int width, int height)` - Requests a positive size in window units for the window. MT_SUCCESS means the request was accepted; the resize completes asynchronously.
+- `MtResult mt_window_minimize(MtWindow *window, bool minimized)` - Requests minimizing (true) or restoring (false) the window. On Wayland, programmatic restore from minimized is unsupported and returns MT_ERROR_UNSUPPORTED.
+- `bool mt_window_minimized(const MtWindow *window)` - Reports whether the window is currently minimized.
+- `bool mt_window_fullscreen(const MtWindow *window)` - Reports whether the window is currently in fullscreen mode.
+- `bool mt_window_high_dpi(const MtWindow *window)` - Reports whether the window was created with HiDPI enabled.
+- `MtVsyncMode mt_window_vsync(const MtWindow *window)` - Returns the configured vertical synchronization mode for the window.
+- `uint64_t mt_time_ns(void)` - Elapsed monotonic time in nanoseconds on the SDL clock.
+- `void mt_delay_ms(uint32_t milliseconds)` - Suspends the calling thread for the given number of milliseconds.
 
 ### mathot/world2d.h
 Types: MtCameraZone2, MtCameraZoneRig2, MtCameraZoneStep2, MtDataCellWrite, MtDataLayer2, MtDataLayerKind, MtDataLayerSpec, MtFlowDir, MtHeatStamp, MtParallaxLayer2, MtParallaxPlane, MtParallaxTileSpan2, MtParallaxView2, MtSurfaceMaterial

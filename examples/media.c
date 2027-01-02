@@ -59,8 +59,10 @@ int main(int argc, char **argv) {
   int status = 1;
   if (mt_vfs_open(argv[1], &folder) == MT_SUCCESS &&
       mt_vfs_open_package(argv[2], &pak) == MT_SUCCESS &&
-      mt_window_create((MtWindowConfig){"mathot media", 320, 200}, &window) ==
-          MT_SUCCESS &&
+      mt_window_create((MtWindowConfig){.title = "mathot media",
+                                        .width = 320,
+                                        .height = 200},
+                       &window) == MT_SUCCESS &&
       mt_renderer_create(window, &renderer) == MT_SUCCESS &&
       sample(folder, renderer, &a) && sample(pak, renderer, &b) &&
       a.image.width == b.image.width && a.image.height == b.image.height &&

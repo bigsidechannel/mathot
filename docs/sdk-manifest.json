@@ -2680,6 +2680,9 @@
       "types": [
         "MtEvent",
         "MtEventType",
+        "MtGamepadAxis",
+        "MtMouseButton",
+        "MtVsyncMode",
         "MtWindow",
         "MtWindowConfig"
       ],
@@ -2688,55 +2691,85 @@
           "name": "mt_window_create",
           "returns": "MtResult",
           "params": "MtWindowConfig config, MtWindow **out",
-          "brief": "Grafik penceresi ve olayları. Tüm işlemler ana iş parçacığındadır."
+          "brief": "Graphics window lifecycle and event polling. All calls run on the main thread."
         },
         {
           "name": "mt_window_destroy",
           "returns": "void",
           "params": "MtWindow *window",
-          "brief": "Önce çiziciyi bırak. Pencereyi ve video başvurusunu bırakır. NULL etkisizdir."
+          "brief": "Releases the window and its video subsystem reference. Destroy any attached renderer first. NULL is a no-op."
         },
         {
           "name": "mt_window_poll",
           "returns": "bool",
           "params": "MtWindow *window, MtEvent *out",
-          "brief": "Sıradaki olayı beklemeden kopyalar. Otomatik tuş tekrarlarını süzer. Olay yoksa veya NULL girdide false döner, çıktı korunur."
+          "brief": "Polls the next event without blocking, filtering key auto-repeats."
         },
         {
           "name": "mt_window_poll_with_repeat",
           "returns": "bool",
           "params": "MtWindow *window, MtEvent *out, bool *repeated",
-          "brief": "Ana iş parçacığında aynı kuyruktan otomatik tekrarları da okur."
+          "brief": "Polls the next event on the main thread, optionally reporting repeats."
+        },
+        {
+          "name": "mt_window_set_text_input",
+          "returns": "MtResult",
+          "params": "MtWindow *window, bool enabled",
+          "brief": "Enables or disables Unicode text input events for the window."
+        },
+        {
+          "name": "mt_window_text_input_active",
+          "returns": "bool",
+          "params": "const MtWindow *window",
+          "brief": "Reports whether Unicode text input is active for the window."
         },
         {
           "name": "mt_window_resize",
           "returns": "MtResult",
           "params": "MtWindow *window, int width, int height",
-          "brief": "Geçerli pencere için pozitif pencere birimleriyle boyut ister. MT_SUCCESS isteğin kabulüdür. Sonuç eşzamansızdır. Geçersiz girdi veya platform hatasında hata kodu döner."
+          "brief": "Requests a positive size in window units for the window. MT_SUCCESS means the request was accepted; the resize completes asynchronously."
         },
         {
           "name": "mt_window_minimize",
           "returns": "MtResult",
           "params": "MtWindow *window, bool minimized",
-          "brief": "true ile küçültme, false ile geri açma isteği yollar. MT_SUCCESS kabul edilen istektir. Wayland oturumunda küçültülmüş pencereyi programatik geri açma desteklenmediğinden MT_ERROR_UNSUPPORTED döner. NULL veya platform hatasında hata döner."
+          "brief": "Requests minimizing (true) or restoring (false) the window. On Wayland, programmatic restore from minimized is unsupported and returns MT_ERROR_UNSUPPORTED."
         },
         {
           "name": "mt_window_minimized",
           "returns": "bool",
           "params": "const MtWindow *window",
-          "brief": "Etkin pencere küçültülmüşse true döner. NULL için false döner."
+          "brief": "Reports whether the window is currently minimized."
+        },
+        {
+          "name": "mt_window_fullscreen",
+          "returns": "bool",
+          "params": "const MtWindow *window",
+          "brief": "Reports whether the window is currently in fullscreen mode."
+        },
+        {
+          "name": "mt_window_high_dpi",
+          "returns": "bool",
+          "params": "const MtWindow *window",
+          "brief": "Reports whether the window was created with HiDPI enabled."
+        },
+        {
+          "name": "mt_window_vsync",
+          "returns": "MtVsyncMode",
+          "params": "const MtWindow *window",
+          "brief": "Returns the configured vertical synchronization mode for the window."
         },
         {
           "name": "mt_time_ns",
           "returns": "uint64_t",
           "params": "void",
-          "brief": "SDL zaman tabanında geçen nanosaniye. Pencere açıkken kullan."
+          "brief": "Elapsed monotonic time in nanoseconds on the SDL clock."
         },
         {
           "name": "mt_delay_ms",
           "returns": "void",
           "params": "uint32_t milliseconds",
-          "brief": "Çağıran iş parçacığını belirtilen milisaniye kadar bekletir."
+          "brief": "Suspends the calling thread for the given number of milliseconds."
         }
       ]
     },

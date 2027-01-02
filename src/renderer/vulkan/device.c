@@ -145,6 +145,10 @@ static MtResult initialize(MtRenderer *r) {
   MtResult result = choose_device(r);
   if (result != MT_SUCCESS)
     return result;
+  VkPresentModeKHR present_mode = VK_PRESENT_MODE_FIFO_KHR;
+  result = mt_vk_select_present_mode(r, &present_mode);
+  if (result != MT_SUCCESS)
+    return result;
 
   const float priority = 1.0f;
   const VkDeviceQueueCreateInfo queue = {

@@ -18,7 +18,9 @@ int main(int argc, char **argv) {
                 .sky = true,
                 .fx = studio_default_effects};
     bool ok = studio_edit_init(&s) &&
-              mt_window_create((MtWindowConfig){"mathot light test", 640, 400},
+              mt_window_create((MtWindowConfig){.title = "mathot light test",
+                                                .width = 640,
+                                                .height = 400},
                                &win) == MT_SUCCESS &&
               mt_renderer_create(win, &s.renderer) == MT_SUCCESS;
     if (ok) {
@@ -504,7 +506,9 @@ int main(int argc, char **argv) {
             mt_particles2_create((MtParticleConfig){.capacity = 64, .seed = 42},
                                  &s.particles) == MT_SUCCESS &&
             mt_window_create_internal(
-                (MtWindowConfig){"mathot   ·   2D Editor", width, height},
+                (MtWindowConfig){.title = "mathot   ·   2D Editor",
+                                 .width = width,
+                                 .height = height},
                 placement || a11y_test || shelf_test, &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
   if (ok) {

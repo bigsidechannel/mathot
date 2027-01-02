@@ -44,8 +44,10 @@ static MtImage render_world(MtRenderer *r, MtCamera2 camera) {
 int main(void) {
   MtWindow *w = NULL;
   MtRenderer *r = NULL;
-  CHECK(mt_window_create((MtWindowConfig){"mathot lines", 320, 240}, &w) ==
-        MT_SUCCESS);
+  CHECK(mt_window_create((MtWindowConfig){.title = "mathot lines",
+                                          .width = 320,
+                                          .height = 240},
+                         &w) == MT_SUCCESS);
   CHECK(mt_renderer_create(w, &r) == MT_SUCCESS);
 
   const MtCamera2 camera = {.zoom = 1};
