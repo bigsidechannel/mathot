@@ -4,6 +4,13 @@
 #include "widgets.h"
 #include <math.h>
 
+/* Fixed-height rows reserve 18 px before the label, including the gap. */
+static void inspector_row_icon(Studio *s, int icon, float x, float y,
+                               uint32_t tint) {
+  const float size = fminf(studio_metrics_current(s)->icon_sm, 14.0f);
+  studio_ui_image(s, s->icons[icon], studio_ui_area(x, y, size, size), tint);
+}
+
 static bool insp_fits(float y, float h, float top, float bottom) {
   return y >= top - 0.5f && y + h <= bottom + 0.5f;
 }
@@ -454,7 +461,7 @@ static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
           s, studio_ui_area(cr.x, cr.y + cr.height - 1.0f, cr.width, 1.0f),
           th->separator);
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
-      studio_ui_icon_sm(s, 6, cr.x + 6.0f, cur_y + 5.0f, th->text_secondary);
+      inspector_row_icon(s, 6, cr.x + 6.0f, cur_y + 5.0f, th->text_secondary);
       studio_ui_label_ui(s, cr.x + 24.0f, cur_y + 12.0f, 1, th->text_primary,
                          "Scene", fmaxf(40.0f, cr.width - 80.0f));
       studio_ui_label_right_ui(
@@ -509,7 +516,7 @@ static void inspector_draw_project_scope(Studio *s, const MtEditorScene *scene,
     if (insp_fits(cur_y, 24.0f, content_top, content_bottom)) {
       char rbadge[24];
       SDL_snprintf(rbadge, sizeof(rbadge), "%d", sc->rules.total_project_rules);
-      studio_ui_icon_sm(s, 19, cr.x + 6.0f, cur_y + 5.0f, th->text_secondary);
+      inspector_row_icon(s, 19, cr.x + 6.0f, cur_y + 5.0f, th->text_secondary);
       studio_ui_label_ui(s, cr.x + 24.0f, cur_y + 12.0f, 1, th->text_primary,
                          "Scene Rules", fmaxf(56.0f, cr.width - 54.0f));
       studio_ui_label_right_ui(
@@ -705,7 +712,7 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
     } else
       studio_ui_rounded_framed(s, field, th->radius_control,
                                hover ? th->hover : th->background, th->border);
-    studio_ui_icon_sm(s, 22, x + 6.0f, cur_y + 6.0f, th->focus);
+    inspector_row_icon(s, 22, x + 6.0f, cur_y + 6.0f, th->focus);
     studio_ui_label(s, x + 24.0f, cur_y + 13.0f, 1, th->text_primary,
                     renaming ? s->input : n->name,
                     fmaxf(16.0f, field.width - 28.0f));

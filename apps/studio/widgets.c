@@ -326,7 +326,8 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
     return;
   const float raw_isz =
       r.height >= (m->control_compact_h + 2.0f) ? m->icon_md : m->icon_sm;
-  const float isz = fminf(fmaxf(8.0f, r.height - 4.0f), raw_isz);
+  const float isz =
+      fminf(fmaxf(8.0f, fminf(r.width, r.height) - 4.0f), raw_isz);
   const float mid = r.y + r.height * 0.5f;
   uint32_t bg = th->surface;
   uint32_t edge = th->border;

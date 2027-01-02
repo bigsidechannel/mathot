@@ -5,6 +5,12 @@
 #include "widgets.h"
 #include <math.h>
 
+static bool zoom_capsule_visible(const Studio *s) {
+  return !s->app.playing && !s->script_open &&
+         s->layout.viewport.width >= STUDIO_VIEWPORT_MIN_W &&
+         s->layout.viewport.height >= 40.0f;
+}
+
 static void viewport(Studio *s, MtEditorScene *scene) {
   const StudioTheme *th = studio_theme_current();
   MtEditorApp *a = &s->app;
@@ -96,7 +102,7 @@ static void viewport(Studio *s, MtEditorScene *scene) {
     }
     s->rule_trace_drawn = true;
   }
-  if (!a->playing && v.width >= STUDIO_VIEWPORT_MIN_W && v.height >= 40) {
+  if (zoom_capsule_visible(s)) {
     /* Single-row viewport capsule with a single zoom readout (no 1x/100%
      * ambiguity; camera pan speed lives under the View menu). */
     const bool select = a->tool == MT_ETOOL_SELECT;
@@ -1150,15 +1156,17 @@ bool studio_draw(Studio *s) {
   char scale_label[32];
   if (s->app.playing) {
     if (vs.uses_integer_scale)
-      SDL_snprintf(scale_label, sizeof(scale_label), "Game %dx",
+      SDL_snprintf(scale_label, sizeof(scale_label), "  ·  Game %dx",
                    vs.integer_scale);
     else
-      SDL_snprintf(scale_label, sizeof(scale_label), "Game %d%%",
+      SDL_snprintf(scale_label, sizeof(scale_label), "  ·  Game %d%%",
                    (int)roundf(vs.game_zoom_ratio * 100.0f));
   } else {
-    SDL_snprintf(scale_label, sizeof(scale_label), "Zoom %d%%",
+    SDL_snprintf(scale_label, sizeof(scale_label), "  ·  Zoom %d%%",
                  (int)roundf(vs.edit_zoom_ratio * 100.0f));
   }
+  if (zoom_capsule_visible(s))
+    scale_label[0] = 0;
   if (studio_inside(s->layout.viewport, s->mouse) &&
       s->layout.viewport.width > 0.0f && s->layout.viewport.height > 0.0f) {
     MtVec2 wpt = {0};
@@ -1169,11 +1177,11 @@ bool studio_draw(Studio *s) {
                                         s->mouse.y - s->layout.viewport.y},
                                &wpt);
     SDL_snprintf(right_summary, sizeof(right_summary),
-                 "Mouse %.2f, %.2f  ·  %s  ·  Grid %.2f", (double)wpt.x,
+                 "Mouse %.2f, %.2f%s  ·  Grid %.2f", (double)wpt.x,
                  (double)wpt.y, scale_label, (double)s->app.grid_size);
   } else {
     SDL_snprintf(right_summary, sizeof(right_summary),
-                 "Camera %.2f, %.2f  ·  %s  ·  Grid %.2f",
+                 "Camera %.2f, %.2f%s  ·  Grid %.2f",
                  (double)s->app.camera.position.x,
                  (double)s->app.camera.position.y, scale_label,
                  (double)s->app.grid_size);
