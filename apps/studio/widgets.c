@@ -2,40 +2,41 @@
 #include <math.h>
 
 static MtRect inset_rect(MtRect r, float d) {
-  return (MtRect){r.x + d, r.y + d, fmaxf(0.0f, r.width - 2.0f * d),
-                  fmaxf(0.0f, r.height - 2.0f * d)};
+  return studio_metric_inset_rect(r, d);
 }
 
 bool studio_inside(MtRect r, MtVec2 p) {
-  return p.x >= r.x && p.x < r.x + r.width && p.y >= r.y &&
-         p.y < r.y + r.height;
+  return studio_metric_rect_contains(r, p);
 }
 
 static void border(Studio *s, MtRect r, uint32_t rgb) {
-  const float bw = studio_theme_current()->border_width;
-  if (r.width <= 0.0f || r.height <= 0.0f || bw <= 0.0f)
+  const float bw = studio_metrics_current(s)->border_width;
+  const MtRect sn = studio_metric_snap_rect(r);
+  if (sn.width <= 0.0f || sn.height <= 0.0f || bw <= 0.0f)
     return;
   const MtColor c = studio_theme_color(rgb, 1.0f);
   const MtLine2 edges[4] = {
-      studio_ui_rect_line(studio_ui_area(r.x, r.y, r.width, bw), c),
-      studio_ui_rect_line(studio_ui_area(r.x, r.y + r.height - bw, r.width, bw),
-                          c),
-      studio_ui_rect_line(studio_ui_area(r.x, r.y, bw, r.height), c),
-      studio_ui_rect_line(studio_ui_area(r.x + r.width - bw, r.y, bw, r.height),
-                          c)};
+      studio_ui_rect_line(studio_ui_area(sn.x, sn.y, sn.width, bw), c),
+      studio_ui_rect_line(
+          studio_ui_area(sn.x, sn.y + sn.height - bw, sn.width, bw), c),
+      studio_ui_rect_line(studio_ui_area(sn.x, sn.y, bw, sn.height), c),
+      studio_ui_rect_line(
+          studio_ui_area(sn.x + sn.width - bw, sn.y, bw, sn.height), c)};
   studio_ui_submit_lines(s, edges, 4);
 }
 
 void studio_ui_rounded_framed_alpha(Studio *s, MtRect r, float radius,
                                     uint32_t bg, uint32_t edge,
                                     float bg_alpha) {
-  if (r.width <= 2.0f || r.height <= 2.0f) {
-    studio_ui_box_alpha(s, r, bg, bg_alpha);
+  const MtRect sn = studio_metric_snap_rect(r);
+  const float bw = studio_metrics_current(s)->border_width;
+  if (sn.width <= 2.0f * bw || sn.height <= 2.0f * bw) {
+    studio_ui_box_alpha(s, sn, bg, bg_alpha);
     return;
   }
-  studio_ui_rounded_box_alpha(s, r, radius, edge, bg_alpha);
-  studio_ui_rounded_box_alpha(s, inset_rect(r, 1.0f),
-                              fmaxf(0.0f, radius - 1.0f), bg, bg_alpha);
+  studio_ui_rounded_box_alpha(s, sn, radius, edge, bg_alpha);
+  studio_ui_rounded_box_alpha(s, inset_rect(sn, bw), fmaxf(0.0f, radius - bw),
+                              bg, bg_alpha);
 }
 
 void studio_ui_rounded_framed(Studio *s, MtRect r, float radius, uint32_t bg,
@@ -45,18 +46,24 @@ void studio_ui_rounded_framed(Studio *s, MtRect r, float radius, uint32_t bg,
 
 void studio_ui_focus_framed(Studio *s, MtRect r, float radius, uint32_t bg) {
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *m = studio_metrics_current(s);
+  const MtRect sn = studio_metric_snap_rect(r);
+  const float ring = fmaxf(1.0f, m->focus_ring_width - m->border_width);
   const MtRect outer =
-      studio_ui_area(r.x - 1.0f, r.y - 1.0f, r.width + 2.0f, r.height + 2.0f);
-  studio_ui_rounded_box_alpha(s, outer, radius + 1.0f, th->focus, 1.0f);
-  studio_ui_rounded_framed(s, r, radius, bg, th->focus);
+      studio_ui_area(sn.x - ring, sn.y - ring, sn.width + 2.0f * ring,
+                     sn.height + 2.0f * ring);
+  studio_ui_rounded_box_alpha(s, outer, radius + ring, th->focus, 1.0f);
+  studio_ui_rounded_framed(s, sn, radius, bg, th->focus);
 }
 
 void studio_ui_left_accent_bar(Studio *s, MtRect r, uint32_t rgb) {
-  const StudioTheme *th = studio_theme_current();
-  const float pad = r.height >= 16.0f ? 2.0f : 1.0f;
+  const StudioMetrics *m = studio_metrics_current(s);
+  const MtRect sn = studio_metric_snap_rect(r);
+  const float pad = sn.height >= m->icon_md ? m->accent_bar_width : 1.0f;
   studio_ui_box(s,
-                studio_ui_area(r.x + 1.0f, r.y + pad, th->accent_bar_width,
-                               r.height - 2 * pad),
+                studio_ui_area(sn.x + m->border_width, sn.y + pad,
+                               m->accent_bar_width,
+                               fmaxf(0.0f, sn.height - 2.0f * pad)),
                 rgb);
 }
 
@@ -67,12 +74,12 @@ static void icon_sized(Studio *s, int i, float x, float y, float size,
 }
 
 void studio_ui_icon_md(Studio *s, int i, float x, float y, uint32_t tint) {
-  const float sz = studio_theme_current()->icon_md;
+  const float sz = studio_metrics_current(s)->icon_md;
   icon_sized(s, i, x, y, sz, tint);
 }
 
 void studio_ui_icon_sm(Studio *s, int i, float x, float y, uint32_t tint) {
-  const float sz = studio_theme_current()->icon_sm;
+  const float sz = studio_metrics_current(s)->icon_sm;
   icon_sized(s, i, x, y, sz, tint);
 }
 
@@ -256,9 +263,13 @@ void studio_ui_stroke(Studio *s, MtVec2 from, MtVec2 to, float thickness,
 }
 
 bool studio_ui_hot(Studio *s, MtRect r, Action a, int i) {
+  const MtRect snapped = studio_metric_snap_rect(r);
+  if (snapped.width <= 0.0f || snapped.height <= 0.0f)
+    return false;
   if (s->hit_count < HIT_MAX)
-    s->edit->hits[s->hit_count++] = (Hit){r, a, i};
-  return studio_inside(r, s->mouse);
+    s->edit->hits[s->hit_count++] =
+        (Hit){.area = snapped, .draw_area = snapped, .action = a, .index = i};
+  return studio_inside(snapped, s->mouse);
 }
 
 static void transform_icon(Studio *s, int mode, float x, float y, uint32_t fg) {
@@ -293,7 +304,12 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
                          const char *name, bool active, bool disabled,
                          ButtonVariant variant) {
   const StudioTheme *th = studio_theme_current();
-  const float isz = r.height >= 26.0f ? th->icon_md : th->icon_sm;
+  const StudioMetrics *m = studio_metrics_current(s);
+  r = studio_metric_snap_rect(r);
+  if (r.width <= 0.0f || r.height <= 0.0f)
+    return;
+  const float isz =
+      r.height >= (m->control_compact_h + 2.0f) ? m->icon_md : m->icon_sm;
   const float mid = r.y + r.height * 0.5f;
   uint32_t bg = th->surface;
   uint32_t edge = th->border;
@@ -302,6 +318,7 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
   bool draw_edge = false;
   bool accent_bar = false;
   bool bottom_bar = false;
+  int hit_idx = -1;
 
   if (disabled) {
     bg = th->disabled;
@@ -309,7 +326,10 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
     fg = th->text_muted;
     draw_bg = (variant != BTN_GHOST && variant != BTN_TAB);
   } else {
+    const int before = s->hit_count;
     const bool hover = studio_ui_hot(s, r, a, i);
+    if (s->hit_count > before)
+      hit_idx = before;
     const bool pressed = hover && s->mouse_down;
     switch (variant) {
     case BTN_PLAY:
@@ -378,19 +398,23 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
     }
   }
 
+  if (hit_idx >= 0)
+    s->edit->hits[hit_idx].draw_area = r;
   if (draw_bg) {
     if (draw_edge)
-      studio_ui_rounded_framed(s, r, th->radius_control, bg, edge);
+      studio_ui_rounded_framed(s, r, m->radius_control, bg, edge);
     else
-      studio_ui_rounded_box_alpha(s, r, th->radius_control, bg, 1.0f);
+      studio_ui_rounded_box_alpha(s, r, m->radius_control, bg, 1.0f);
   }
   if (accent_bar && !disabled)
     studio_ui_left_accent_bar(s, r, th->focus);
   if (bottom_bar && !disabled)
     studio_ui_box(
         s,
-        studio_ui_area(r.x + 2.0f, r.y + r.height - th->accent_bar_width,
-                       fmaxf(0.0f, r.width - 4.0f), th->accent_bar_width),
+        studio_ui_area(r.x + m->accent_bar_width,
+                       r.y + r.height - m->accent_bar_width,
+                       fmaxf(0.0f, r.width - 2.0f * m->accent_bar_width),
+                       m->accent_bar_width),
         th->focus);
 
   const float cx = floorf(r.x + r.width * 0.5f);

@@ -115,17 +115,14 @@ void editor_press(Studio *s) {
     const int split = studio_splitter_hit(s, s->mouse);
     if (split != 0) {
       if (!s->layout_custom) {
-        MtEditorLayout def_l = {0};
-        (void)mt_editor_app_layout(s->app.width, s->app.height, &def_l);
-        const float def_bh =
-            def_l.statusbar.y - (def_l.viewport.y + def_l.viewport.height);
+        const StudioMetrics *m = studio_metrics_current(s);
         s->panel_left_w =
-            s->hide_left ? def_l.hierarchy.width : s->layout.hierarchy.width;
+            s->hide_left ? m->outliner_default_w : s->layout.hierarchy.width;
         s->panel_right_w =
-            s->hide_right ? def_l.inspector.width : s->layout.inspector.width;
+            s->hide_right ? m->inspector_default_w : s->layout.inspector.width;
         s->panel_bottom_h =
             s->hide_bottom
-                ? def_bh
+                ? m->bottom_default_h
                 : (s->layout.statusbar.y -
                    (s->layout.viewport.y + s->layout.viewport.height));
         s->layout_custom = true;

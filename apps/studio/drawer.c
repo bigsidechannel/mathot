@@ -284,7 +284,8 @@ static float bottom_panel_header_ex(Studio *s, float y, float w,
   if (out_flags)
     *out_flags = (RuleHeaderFlags){false, false};
   const StudioTheme *th = studio_theme_current();
-  const float hh = STUDIO_TAB_HEIGHT;
+  const StudioMetrics *m = studio_metrics_current(s);
+  const float hh = m->tab_bar_h;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, hh), th->surface);
   studio_ui_box(s, studio_ui_area(0.0f, y, w, 1.0f), th->separator);
   studio_ui_box(s, studio_ui_area(0.0f, y + hh - 1.0f, w, 1.0f), th->separator);
@@ -382,8 +383,9 @@ static bool folder_is_visible_in_tree(const Studio *s, int idx) {
 /** Content Drawer sol sütunu: 6 kategori + gerçek klasör ağacı. */
 static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
   const StudioTheme *th = studio_theme_current();
-  const float top = y + 30.0f;
-  const float body_h = fmaxf(40.0f, sh - 30.0f);
+  const StudioMetrics *m = studio_metrics_current(s);
+  const float top = y + m->tab_bar_h;
+  const float body_h = fmaxf(40.0f, sh - m->tab_bar_h);
   studio_ui_box(s, studio_ui_area(0.0f, top, nav_w, body_h), th->panel);
   studio_ui_box(s, studio_ui_area(nav_w, top, 1.0f, body_h), th->separator);
 
@@ -525,12 +527,13 @@ static void drawer_sidebar(Studio *s, float y, float sh, float nav_w) {
 
 void panel_browser(Studio *s) {
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *m = studio_metrics_current(s);
   s->browser_hint_visible = false;
   s->browser_hint_rect = studio_ui_area(0, 0, 0, 0);
   float sh = s->layout.statusbar.y -
              (s->layout.viewport.y + s->layout.viewport.height);
-  if (sh < (float)STUDIO_BOTTOM_MIN_H - 1.0f)
-    sh = 172.0f;
+  if (sh < m->bottom_min_h - 1.0f)
+    sh = m->bottom_default_h;
   const float w = s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
   const float y = s->layout.statusbar.y - sh;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, sh), th->panel);
@@ -541,9 +544,9 @@ void panel_browser(Studio *s) {
   drawer_sidebar(s, y, sh, nav_w);
 
   const float rx = nav_w + 1.0f;
-  const float ry = y + 30.0f;
+  const float ry = y + m->tab_bar_h;
   const float rw = fmaxf(120.0f, w - rx);
-  const float rh = fmaxf(40.0f, sh - 30.0f);
+  const float rh = fmaxf(40.0f, sh - m->tab_bar_h);
 
   if (s->filter == 6) {
     rule_browser(s, rx, ry, rw, rh, rules_header.utils, rules_header.script);
@@ -802,12 +805,13 @@ void panel_browser(Studio *s) {
 /** Alt panelde Console (Output + Diagnostics) görünümünü çizer. */
 void panel_output_log(Studio *s) {
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *m = studio_metrics_current(s);
   s->browser_hint_visible = false;
   s->browser_hint_rect = studio_ui_area(0, 0, 0, 0);
   float sh = s->layout.statusbar.y -
              (s->layout.viewport.y + s->layout.viewport.height);
-  if (sh < (float)STUDIO_BOTTOM_MIN_H - 1.0f)
-    sh = 172.0f;
+  if (sh < m->bottom_min_h - 1.0f)
+    sh = m->bottom_default_h;
   const float w = s->swap_sides ? s->layout.hierarchy.x : s->layout.inspector.x;
   const float y = s->layout.statusbar.y - sh;
   studio_ui_box(s, studio_ui_area(0.0f, y, w, sh), th->panel);

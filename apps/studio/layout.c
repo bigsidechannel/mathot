@@ -12,9 +12,26 @@ float studio_drawer_nav_width(float bottom_w) {
   return bottom_w >= 680.0f ? 196.0f : 176.0f;
 }
 
-static float layout_bottom_max_h(float body_h) {
-  const float min_bh = (float)STUDIO_BOTTOM_MIN_H;
-  const float by_vp = body_h - (float)STUDIO_VIEWPORT_MIN_H;
+const StudioMetrics *studio_metrics_current(const Studio *s) {
+  if (s && s->metrics.ui_scale >= 1.0f && s->metrics.toolbar_h > 0.0f)
+    return &s->metrics;
+  static StudioMetrics fallback = {0};
+  if (fallback.ui_scale < 1.0f)
+    (void)studio_metrics_resolve(studio_theme_current(), 1.0f, 1360U, 824U,
+                                 &fallback);
+  return &fallback;
+}
+
+void studio_set_ui_scale(Studio *s, float ui_scale) {
+  if (!s)
+    return;
+  s->ui_scale = studio_ui_scale_sanitize(ui_scale);
+  studio_apply_layout(s);
+}
+
+static float layout_bottom_max_h(const StudioMetrics *m, float body_h) {
+  const float min_bh = m->bottom_min_h;
+  const float by_vp = body_h - m->viewport_min_h;
   const float by_ratio = body_h * 0.62f;
   return fmaxf(min_bh, floorf(fminf(by_vp, by_ratio)));
 }
@@ -30,6 +47,7 @@ void studio_layout_drag_bounds(const Studio *s, int split, float *out_min,
       *out_max = hi;
     return;
   }
+  const StudioMetrics *m = studio_metrics_current(s);
   const float w = (float)s->app.width;
   const float top = s->layout.toolbar.y + s->layout.toolbar.height;
   const float body_h = fmaxf(0.0f, s->layout.statusbar.y - top);
@@ -38,20 +56,20 @@ void studio_layout_drag_bounds(const Studio *s, int split, float *out_min,
   const float ratio_max_w = floorf(w * 0.45f);
 
   if (split == 1) {
-    lo = (float)STUDIO_LEFT_MIN_W;
-    float cap = fminf(ratio_max_w, w - eff_rw - (float)STUDIO_VIEWPORT_MIN_W);
+    lo = m->outliner_min_w;
+    float cap = fminf(ratio_max_w, w - eff_rw - m->viewport_min_w);
     if (s->swap_sides && !s->hide_bottom)
-      cap = fminf(cap, w - (float)STUDIO_BOTTOM_MIN_W);
+      cap = fminf(cap, w - m->bottom_min_w);
     hi = fmaxf(lo, floorf(cap));
   } else if (split == 2) {
-    lo = (float)STUDIO_RIGHT_MIN_W;
-    float cap = fminf(ratio_max_w, w - eff_lw - (float)STUDIO_VIEWPORT_MIN_W);
+    lo = m->inspector_min_w;
+    float cap = fminf(ratio_max_w, w - eff_lw - m->viewport_min_w);
     if (!s->swap_sides && !s->hide_bottom)
-      cap = fminf(cap, w - (float)STUDIO_BOTTOM_MIN_W);
+      cap = fminf(cap, w - m->bottom_min_w);
     hi = fmaxf(lo, floorf(cap));
   } else if (split == 3) {
-    lo = (float)STUDIO_BOTTOM_MIN_H;
-    hi = layout_bottom_max_h(body_h);
+    lo = m->bottom_min_h;
+    hi = layout_bottom_max_h(m, body_h);
   }
   if (out_min)
     *out_min = lo;
@@ -62,37 +80,44 @@ void studio_layout_drag_bounds(const Studio *s, int split, float *out_min,
 void studio_apply_layout(Studio *s) {
   if (!s)
     return;
+  const float req_scale = s->ui_scale > 0.0f ? s->ui_scale : 1.0f;
+  if (!studio_metrics_resolve(studio_theme_current(), req_scale, s->app.width,
+                              s->app.height, &s->metrics))
+    return;
+  s->ui_scale = s->metrics.ui_scale;
+  const StudioMetrics *m = &s->metrics;
+
   mt_editor_app_layout(s->app.width, s->app.height, &s->layout);
-  /* Studio tek sıra kullanır. Genel yerleşim API'sinin ölçüleri korunur. */
-  const float gain = s->layout.toolbar.height - STUDIO_TOOLBAR_HEIGHT;
-  s->layout.toolbar.height = STUDIO_TOOLBAR_HEIGHT;
-  MtRect *panels[] = {&s->layout.viewport, &s->layout.hierarchy,
-                      &s->layout.inspector};
-  for (int i = 0; i < 3; ++i) {
-    panels[i]->y -= gain;
-    panels[i]->height += gain;
-  }
-  s->layout_overflow = false;
   const float w = (float)s->app.width;
+  const float h = (float)s->app.height;
+  s->layout.toolbar =
+      studio_metric_snap_rect((MtRect){0.0f, 0.0f, w, m->toolbar_h});
+  s->layout.statusbar = studio_metric_snap_rect(
+      (MtRect){0.0f, h - m->statusbar_h, w, m->statusbar_h});
+  s->layout_overflow = false;
+
   const float top = s->layout.toolbar.y + s->layout.toolbar.height;
-  const float body_h = s->layout.statusbar.y - top;
-  const float default_bh = s->layout.statusbar.y -
-                           (s->layout.viewport.y + s->layout.viewport.height);
+  const float body_h = fmaxf(0.0f, s->layout.statusbar.y - top);
+  const float def_lw = m->outliner_default_w;
+  const float def_rw = m->inspector_default_w;
+  const float default_bh = m->bottom_default_h;
+  const float min_lw = m->outliner_min_w;
+  const float min_rw = m->inspector_min_w;
+  const float min_bh = m->bottom_min_h;
+  const float max_bh = layout_bottom_max_h(m, body_h);
+  const float max_side = fmaxf(min_rw, floorf(w * 0.45f));
+
   if (!s->layout_custom && !s->hide_left && !s->hide_right && !s->hide_bottom &&
       !s->swap_sides) {
-    /* İkinci üst şerit kaldırıldı; viewport doğrudan tek araç çubuğu altından
-     * başlar. */
-    s->layout.viewport.y = top;
-    s->layout.viewport.height = fmaxf(0.0f, body_h - default_bh);
+    const float vp_h = fmaxf(0.0f, body_h - default_bh);
+    s->layout.hierarchy =
+        studio_metric_snap_rect((MtRect){0.0f, top, def_lw, vp_h});
+    s->layout.viewport = studio_metric_snap_rect(
+        (MtRect){def_lw, top, fmaxf(0.0f, w - def_lw - def_rw), vp_h});
+    s->layout.inspector =
+        studio_metric_snap_rect((MtRect){w - def_rw, top, def_rw, body_h});
     return;
   }
-  const float def_lw = s->layout.hierarchy.width;
-  const float def_rw = s->layout.inspector.width;
-  const float min_lw = (float)STUDIO_LEFT_MIN_W;
-  const float min_rw = (float)STUDIO_RIGHT_MIN_W;
-  const float min_bh = (float)STUDIO_BOTTOM_MIN_H;
-  const float max_bh = layout_bottom_max_h(body_h);
-  const float max_side = fmaxf(min_rw, floorf(w * 0.45f));
 
   float lw = s->layout_custom ? s->panel_left_w : def_lw;
   float rw = s->layout_custom ? s->panel_right_w : def_rw;
@@ -102,18 +127,17 @@ void studio_apply_layout(Studio *s) {
     const bool finite_ok = isfinite(lw) && isfinite(rw) && isfinite(bh);
     const float raw_eff_lw = s->hide_left ? 0.0f : lw;
     const float raw_eff_rw = s->hide_right ? 0.0f : rw;
-    const float raw_eff_bh = s->hide_bottom ? STUDIO_TAB_HEIGHT : bh;
+    const float raw_eff_bh = s->hide_bottom ? m->tab_bar_h : bh;
     const float raw_adj = s->swap_sides ? raw_eff_lw : raw_eff_rw;
     const bool min_bad =
         (!s->hide_left && lw < min_lw) || (!s->hide_right && rw < min_rw) ||
         (!s->hide_bottom && bh < min_bh) || (s->hide_left && lw < 0.0f) ||
         (s->hide_right && rw < 0.0f) || (s->hide_bottom && bh < 0.0f);
     const bool max_bad =
-        (raw_eff_lw + raw_eff_rw + (float)STUDIO_VIEWPORT_MIN_W > w + 0.5f) ||
-        (!s->hide_bottom &&
-         (raw_eff_bh > max_bh + 0.5f ||
-          raw_eff_bh + (float)STUDIO_VIEWPORT_MIN_H > body_h + 0.5f ||
-          w - raw_adj < (float)STUDIO_BOTTOM_MIN_W - 0.5f));
+        (raw_eff_lw + raw_eff_rw + m->viewport_min_w > w + 0.5f) ||
+        (!s->hide_bottom && (raw_eff_bh > max_bh + 0.5f ||
+                             raw_eff_bh + m->viewport_min_h > body_h + 0.5f ||
+                             w - raw_adj < m->bottom_min_w - 0.5f));
     if (!finite_ok || min_bad || max_bad)
       s->layout_overflow = true;
   }
@@ -129,14 +153,14 @@ void studio_apply_layout(Studio *s) {
 
   if (!s->hide_bottom) {
     const float max_adj =
-        fmaxf(s->swap_sides ? min_lw : min_rw, w - (float)STUDIO_BOTTOM_MIN_W);
+        fmaxf(s->swap_sides ? min_lw : min_rw, w - m->bottom_min_w);
     if (!s->swap_sides && !s->hide_right && rw > max_adj)
       rw = max_adj;
     if (s->swap_sides && !s->hide_left && lw > max_adj)
       lw = max_adj;
   }
 
-  const float avail_sides = fmaxf(0.0f, w - (float)STUDIO_VIEWPORT_MIN_W);
+  const float avail_sides = fmaxf(0.0f, w - m->viewport_min_w);
   if (!s->hide_left && !s->hide_right && lw + rw > avail_sides) {
     const float min_sum = min_lw + min_rw;
     if (avail_sides <= min_sum) {
@@ -159,19 +183,25 @@ void studio_apply_layout(Studio *s) {
     rw = fmaxf(min_rw, avail_sides);
   }
 
-  const float eff_lw = s->hide_left ? 0.0f : lw;
-  const float eff_rw = s->hide_right ? 0.0f : rw;
-  const float eff_bh = s->hide_bottom ? STUDIO_TAB_HEIGHT : bh;
+  const float eff_lw = s->hide_left ? 0.0f : floorf(lw);
+  const float eff_rw = s->hide_right ? 0.0f : floorf(rw);
+  const float eff_bh = s->hide_bottom ? m->tab_bar_h : floorf(bh);
   const float vp_y = top;
   const float vp_h = fmaxf(0.0f, body_h - eff_bh);
   if (s->swap_sides) {
-    s->layout.inspector = (MtRect){0.0f, top, eff_rw, body_h - eff_bh};
-    s->layout.viewport = (MtRect){eff_rw, vp_y, w - eff_lw - eff_rw, vp_h};
-    s->layout.hierarchy = (MtRect){w - eff_lw, top, eff_lw, body_h};
+    s->layout.inspector =
+        studio_metric_snap_rect((MtRect){0.0f, top, eff_rw, vp_h});
+    s->layout.viewport = studio_metric_snap_rect(
+        (MtRect){eff_rw, vp_y, fmaxf(0.0f, w - eff_lw - eff_rw), vp_h});
+    s->layout.hierarchy =
+        studio_metric_snap_rect((MtRect){w - eff_lw, top, eff_lw, body_h});
   } else {
-    s->layout.hierarchy = (MtRect){0.0f, top, eff_lw, body_h - eff_bh};
-    s->layout.viewport = (MtRect){eff_lw, vp_y, w - eff_lw - eff_rw, vp_h};
-    s->layout.inspector = (MtRect){w - eff_rw, top, eff_rw, body_h};
+    s->layout.hierarchy =
+        studio_metric_snap_rect((MtRect){0.0f, top, eff_lw, vp_h});
+    s->layout.viewport = studio_metric_snap_rect(
+        (MtRect){eff_lw, vp_y, fmaxf(0.0f, w - eff_lw - eff_rw), vp_h});
+    s->layout.inspector =
+        studio_metric_snap_rect((MtRect){w - eff_rw, top, eff_rw, body_h});
   }
 }
 

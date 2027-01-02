@@ -125,6 +125,13 @@ if(PROJECT_IS_TOP_LEVEL)
     mathot_editor_test(editor_events)
     mathot_editor_test(editor_hud)
     mathot_editor_test(editor_assets)
+    add_executable(mathot_studio_theme_metrics_test
+      tests/studio_theme_metrics.c src/game_runtime/theme.c)
+    target_compile_features(mathot_studio_theme_metrics_test PRIVATE c_std_23)
+    target_include_directories(mathot_studio_theme_metrics_test PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio")
+    target_link_libraries(mathot_studio_theme_metrics_test PRIVATE mathot::mathot)
+    add_test(NAME editor.studio_theme_metrics COMMAND mathot_studio_theme_metrics_test)
     mathot_test(ui menu)
     mathot_test(ui ui_layout)
     mathot_test(ui ui_focus)

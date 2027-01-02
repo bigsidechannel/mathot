@@ -43,12 +43,11 @@ void studio_ui_submit_sprites(Studio *s, const MtSprite *sprites,
 
 void studio_ui_rounded_box_alpha(Studio *s, MtRect r, float radius,
                                  uint32_t rgb, float alpha) {
-  if (r.width <= 0.0f || r.height <= 0.0f)
-    return;
-  const float x = floorf(r.x);
-  const float y = floorf(r.y);
-  const float w = floorf(r.width);
-  const float h = floorf(r.height);
+  const MtRect snapped = studio_metric_snap_rect(r);
+  const float x = snapped.x;
+  const float y = snapped.y;
+  const float w = snapped.width;
+  const float h = snapped.height;
   if (w <= 0.0f || h <= 0.0f)
     return;
   const int rad = (int)roundf(fminf(radius, fminf(w, h) * 0.5f));

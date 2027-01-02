@@ -25,7 +25,8 @@ enum {
   STUDIO_RIGHT_MIN_W = 204,
   STUDIO_BOTTOM_MIN_H = 154,
   STUDIO_TAB_HEIGHT = 30,
-  STUDIO_TOOLBAR_HEIGHT = 40,
+  STUDIO_TOOLBAR_HEIGHT = 44,
+  STUDIO_STATUSBAR_HEIGHT = 24,
   STUDIO_VIEWPORT_MIN_W = 320,
   STUDIO_VIEWPORT_MIN_H = 180,
   STUDIO_BOTTOM_MIN_W = 608,
@@ -894,7 +895,8 @@ typedef struct {
 } RuleSnap;
 
 typedef struct {
-  MtRect area;
+  MtRect area;      /**< Canonical hit-test rectangle in surface pixels. */
+  MtRect draw_area; /**< Canonical drawn rectangle matching area. */
   Action action;
   int index;
 } Hit;
@@ -999,6 +1001,14 @@ struct StudioEditData {
   int palette_selected;
   int palette_scroll;
   bool palette_drawn;
+  /** Resolved horizontal positions and widths of the 5 top shell menus. */
+  float menu_x[5];
+  float menu_w[5];
+  /** Last hovered Outliner row tooltip text (empty when none). */
+  char outliner_hover_tooltip[160];
+  /** Screen rect of the hovered truncated Outliner row (width > 0 if active).
+   */
+  MtRect outliner_hover_rect;
 };
 #endif
 

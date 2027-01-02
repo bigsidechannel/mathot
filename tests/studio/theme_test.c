@@ -14,11 +14,64 @@ static bool hits_in_bounds(const Studio *s) {
   const float h = (float)s->app.height;
   for (int i = 0; i < s->hit_count; ++i) {
     const MtRect r = s->edit->hits[i].area;
+    const MtRect d = s->edit->hits[i].draw_area;
     if (r.width <= 0.0f || r.height <= 0.0f || r.x < -1.0f || r.y < -1.0f ||
         r.x + r.width > w + 1.0f || r.y + r.height > h + 1.0f)
       return false;
+    /* D17.3: Draw and hit-test rects must match pixel-for-pixel and be
+     * integer-snapped. */
+    if (!studio_metric_rects_equal(r, d) ||
+        !studio_metric_rects_equal(r, studio_metric_snap_rect(r)))
+      return false;
+    /* Boundary check: interior corners hit, half-open outer edges miss. */
+    if (!studio_inside(r, (MtVec2){r.x, r.y}) ||
+        !studio_inside(r,
+                       (MtVec2){r.x + r.width - 0.5f, r.y + r.height - 0.5f}) ||
+        studio_inside(r, (MtVec2){r.x - 0.5f, r.y}) ||
+        studio_inside(r, (MtVec2){r.x + r.width, r.y}) ||
+        studio_inside(r, (MtVec2){r.x, r.y - 0.5f}) ||
+        studio_inside(r, (MtVec2){r.x, r.y + r.height}))
+      return false;
   }
   return true;
+}
+
+static bool check_metrics_and_scales_d173(Studio *s, bool compact) {
+  const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *m = studio_metrics_current(s);
+  if (m->ui_scale != 1.0f || m->compact != compact ||
+      m->toolbar_h != th->toolbar_height ||
+      m->statusbar_h != th->statusbar_height ||
+      m->section_header_h != th->section_header_height ||
+      m->control_h !=
+          (compact ? th->control_height_compact : th->control_height) ||
+      s->layout.toolbar.height != m->toolbar_h ||
+      s->layout.statusbar.height != m->statusbar_h)
+    return false;
+
+  /* Verify positive scale transitions and negative/invalid scale rejection. */
+  const float scales[4] = {1.0f, 1.25f, 1.5f, 2.0f};
+  for (size_t i = 0; i < SDL_arraysize(scales); ++i) {
+    studio_set_ui_scale(s, scales[i]);
+    if (s->metrics.ui_scale != scales[i] ||
+        s->layout.toolbar.height != s->metrics.toolbar_h ||
+        s->layout.statusbar.height != s->metrics.statusbar_h ||
+        s->layout.viewport.width < s->metrics.viewport_min_w - 0.5f ||
+        s->layout.viewport.height < s->metrics.viewport_min_h - 0.5f)
+      return false;
+  }
+  studio_set_ui_scale(s, NAN);
+  if (s->metrics.ui_scale != 1.0f)
+    return false;
+  studio_set_ui_scale(s, -2.0f);
+  if (s->metrics.ui_scale != 1.0f)
+    return false;
+  studio_set_ui_scale(s, 9.0f);
+  if (s->metrics.ui_scale != 2.0f)
+    return false;
+  studio_set_ui_scale(s, 1.0f);
+  return s->metrics.ui_scale == 1.0f &&
+         s->layout.toolbar.height == th->toolbar_height;
 }
 
 static bool check_no_overlap_for(const Studio *s, const Action *acts,
@@ -298,10 +351,11 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
       return false;
     return studio_test_click(s, PREVIEW_PAUSE, 0);
   case 16:
-    if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED)
+    if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED ||
+        !check_metrics_and_scales_d173(s, compact))
       return false;
     printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=2 cats=6 "
-           "clipped=%d tokens_ok=1\n",
+           "clipped=%d tokens_ok=1 metrics_d173=1 draw_hit_parity=1\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
     fflush(stdout);
     return true;

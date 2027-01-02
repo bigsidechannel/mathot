@@ -691,6 +691,19 @@ bool studio_check_recovery(Studio *s, int step, char **args, int mode);
 bool studio_check_perf(Studio *s, int step, const char *proj_dir, int count);
 void studio_apply_layout(Studio *s);
 /**
+ * @brief Set the Studio UI scale factor (sanitized to [1.0, 2.0]) and
+ * recompute resolved metrics and shell panel layout.
+ * @param s Active Studio context.
+ * @param ui_scale Desired scale factor (1.0, 1.25, 1.5, 2.0).
+ */
+void studio_set_ui_scale(Studio *s, float ui_scale);
+/**
+ * @brief Return the active resolved StudioMetrics for a Studio context.
+ * @param s Active Studio context (NULL falls back to default 100% metrics).
+ * @return Read-only pointer to resolved StudioMetrics.
+ */
+const StudioMetrics *studio_metrics_current(const Studio *s);
+/**
  * @brief Content Drawer sol kategori ve klasör sütununun güvenli genişliğini
  *        döndürür.
  * @param bottom_w Alt panelin toplam genişliği (piksel).

@@ -88,6 +88,8 @@ typedef struct {
   float space_sm;
   /** Panel ve grup boşluğu (12 px). */
   float space_md;
+  /** Large section spacing scale at 100% (16 px). */
+  float space_lg;
 
   /** Düğme ve girdi köşe yarıçapı (4 px). */
   float radius_control;
@@ -106,6 +108,49 @@ typedef struct {
   /** Odak halkası kalınlığı (2 px). */
   float focus_ring_width;
 
+  /** Top toolbar height at 100% scale (44 px). */
+  float toolbar_height;
+  /** Bottom status bar height at 100% scale (24 px). */
+  float statusbar_height;
+  /** Panel and section header height at 100% scale (32 px). */
+  float section_header_height;
+  /** Bottom panel tab bar height at 100% scale (30 px). */
+  float tab_bar_height;
+  /** Standard interactive control height at 100% scale (28 px). */
+  float control_height;
+  /** Compact interactive control height at 100% scale (24 px). */
+  float control_height_compact;
+  /** Standard list/tree item row height at 100% scale (30 px). */
+  float row_height;
+  /** Vertical step between consecutive list/tree rows at 100% scale (32 px). */
+  float row_pitch;
+
+  /** Body UI font line height at 100% scale (14 px). */
+  float font_height_body;
+  /** Label/control UI font line height at 100% scale (16 px). */
+  float font_height_label;
+  /** Title/header UI font line height at 100% scale (20 px). */
+  float font_height_title;
+
+  /** Default Outliner panel width at 100% scale (240 px). */
+  float outliner_default_w;
+  /** Default Inspector panel width at 100% scale (320 px). */
+  float inspector_default_w;
+  /** Default bottom drawer height at 100% scale (240 px). */
+  float bottom_default_h;
+  /** Minimum Outliner panel width at 100% scale (152 px). */
+  float outliner_min_w;
+  /** Minimum Inspector panel width at 100% scale (204 px). */
+  float inspector_min_w;
+  /** Minimum bottom drawer height at 100% scale (154 px). */
+  float bottom_min_h;
+  /** Minimum viewport width at 100% scale (320 px). */
+  float viewport_min_w;
+  /** Minimum viewport height at 100% scale (180 px). */
+  float viewport_min_h;
+  /** Minimum bottom drawer width at 100% scale (608 px). */
+  float bottom_min_w;
+
   /** Tuval üstü yüzer kapsül arka plan saydamlığı. */
   float overlay_alpha;
   /** İletişim kutusu arka plan perde saydamlığı. */
@@ -113,6 +158,70 @@ typedef struct {
   /** Tuval düzenleme ızgarası çizgi saydamlığı. */
   float grid_alpha;
 } StudioTheme;
+
+/**
+ * @brief Resolved, pixel-snapped Studio UI metrics for an active scale and
+ * window size.
+ *
+ * Serves as the single source of truth for chrome heights, spacing, padding,
+ * typography line heights, corner radii, row/control geometry, and panel bounds
+ * across layout, drawing, and hit-testing.
+ */
+typedef struct {
+  /** Active clamped UI scale factor in [1.0, 2.0]. */
+  float ui_scale;
+  /** True when the logical window fits compact density thresholds. */
+  bool compact;
+
+  /** Resolved spacing scale (xs, sm, md, lg) in surface pixels. */
+  float space_xs;
+  float space_sm;
+  float space_md;
+  float space_lg;
+
+  /** Resolved corner radii and stroke thicknesses in surface pixels. */
+  float radius_control;
+  float radius_card;
+  float border_width;
+  float accent_bar_width;
+  float focus_ring_width;
+
+  /** Resolved icon sizes in surface pixels. */
+  float icon_md;
+  float icon_sm;
+
+  /** Resolved typography line heights in surface pixels. */
+  float font_body_h;
+  float font_label_h;
+  float font_title_h;
+
+  /** Resolved chrome and control heights in surface pixels. */
+  float toolbar_h;
+  float statusbar_h;
+  float section_header_h;
+  float tab_bar_h;
+  float control_std_h;
+  float control_compact_h;
+  float control_h;
+  float row_h;
+  float row_pitch;
+
+  /** Resolved inner padding and sibling gap for common controls. */
+  float control_pad_x;
+  float control_pad_y;
+  float control_gap;
+
+  /** Resolved panel defaults and minimums for the current viewport size. */
+  float outliner_default_w;
+  float inspector_default_w;
+  float bottom_default_h;
+  float outliner_min_w;
+  float inspector_min_w;
+  float bottom_min_h;
+  float viewport_min_w;
+  float viewport_min_h;
+  float bottom_min_w;
+} StudioMetrics;
 
 /** @brief Varsayılan Obsidian Dark tema örneği. */
 extern const StudioTheme studio_theme_obsidian_dark;
@@ -138,5 +247,100 @@ MtColor studio_theme_color(uint32_t rgb, float alpha);
  * @return Tüm renk, boşluk, köşe yarıçapı ve ikon ölçüleri geçerliyse true.
  */
 bool studio_theme_validate(const StudioTheme *theme);
+
+/**
+ * @brief Check whether a raw UI scale value is finite and within [1.0, 2.0].
+ * @param raw_scale Candidate scale factor.
+ * @return True if raw_scale is finite and within [1.0, 2.0].
+ */
+bool studio_ui_scale_valid(float raw_scale);
+
+/**
+ * @brief Sanitize a raw UI scale factor into the supported [1.0, 2.0] range.
+ * @param raw_scale Candidate scale factor; non-finite or <= 0 falls back to
+ * 1.0.
+ * @return Clamped finite UI scale factor in [1.0, 2.0].
+ */
+float studio_ui_scale_sanitize(float raw_scale);
+
+/**
+ * @brief Resolve all Studio chrome, spacing, control, and panel metrics from
+ * the central theme, scale factor, and surface dimensions.
+ * @param theme Validated StudioTheme pointer.
+ * @param ui_scale Desired UI scale factor (sanitized into [1.0, 2.0]).
+ * @param width Surface width in pixels (must be >= 320).
+ * @param height Surface height in pixels (must be >= 240).
+ * @param out Destination StudioMetrics struct (unchanged on failure).
+ * @return True on success, false on invalid arguments or invalid theme.
+ */
+bool studio_metrics_resolve(const StudioTheme *theme, float ui_scale,
+                            uint32_t width, uint32_t height,
+                            StudioMetrics *out);
+
+/**
+ * @brief Snap a rectangle to exact pixel boundaries shared by drawing and
+ * hit-testing.
+ * @param r Candidate rectangle.
+ * @return Pixel-snapped rectangle with non-negative dimensions, or zero rect if
+ * non-finite.
+ */
+MtRect studio_metric_snap_rect(MtRect r);
+
+/**
+ * @brief Inset a rectangle uniformly on all four sides and snap to pixels.
+ * @param r Source rectangle.
+ * @param inset Non-negative inset amount in pixels.
+ * @return Pixel-snapped inset rectangle.
+ */
+MtRect studio_metric_inset_rect(MtRect r, float inset);
+
+/**
+ * @brief Build a pixel-snapped common control rectangle using StudioMetrics.
+ * @param x Left coordinate in surface pixels.
+ * @param y Top coordinate in surface pixels.
+ * @param width Control width in surface pixels.
+ * @param m Resolved metrics (uses default 100% metrics if NULL).
+ * @param force_compact When true, selects control_compact_h; otherwise
+ * control_h.
+ * @return Canonical pixel-snapped rectangle for both rendering and hit-testing.
+ */
+MtRect studio_metric_control_rect(float x, float y, float width,
+                                  const StudioMetrics *m, bool force_compact);
+
+/**
+ * @brief Build a pixel-snapped list/tree item row rectangle using
+ * StudioMetrics.
+ * @param x Left coordinate in surface pixels.
+ * @param y Top coordinate in surface pixels.
+ * @param width Row width in surface pixels.
+ * @param m Resolved metrics (uses default 100% metrics if NULL).
+ * @return Canonical pixel-snapped row rectangle.
+ */
+MtRect studio_metric_row_rect(float x, float y, float width,
+                              const StudioMetrics *m);
+
+/**
+ * @brief Perform half-open point-in-rectangle hit testing with NaN/Inf safety.
+ * @param r Canonical rectangle.
+ * @param p Query point in surface pixels.
+ * @return True if r has positive finite size and p lies in [x, x+w) x [y, y+h).
+ */
+bool studio_metric_rect_contains(MtRect r, MtVec2 p);
+
+/**
+ * @brief Compare two rectangles for exact equality (draw vs hit-test parity).
+ * @param a First rectangle.
+ * @param b Second rectangle.
+ * @return True if all four components are finite and identical.
+ */
+bool studio_metric_rects_equal(MtRect a, MtRect b);
+
+/**
+ * @brief Test whether two rectangles have positive-area overlap.
+ * @param a First rectangle.
+ * @param b Second rectangle.
+ * @return True if the open interiors of a and b intersect.
+ */
+bool studio_metric_rects_overlap(MtRect a, MtRect b);
 
 #endif

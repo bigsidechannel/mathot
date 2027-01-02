@@ -164,6 +164,10 @@ typedef struct Studio {
   char switched_scene[MT_SCENE_ASSET_PATH_MAX];
   bool runtime_scene_switched;
   int expected_density;
+  /** Active Studio UI scale factor in [1.0, 2.0] (0 defaults to 1.0). */
+  float ui_scale;
+  /** Single-source-of-truth resolved metrics for the active window & scale. */
+  StudioMetrics metrics;
   float panel_left_w, panel_right_w, panel_bottom_h;
   bool layout_custom, layout_overflow;
   bool hide_left, hide_right, hide_bottom, swap_sides;

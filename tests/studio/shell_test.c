@@ -166,7 +166,10 @@ bool studio_check_shell(Studio *s, int step, bool compact) {
     /* Tek araç çubuğu + yüzer kapsül + 4 Inspector kartı + Export yok. */
     if (!studio_test_hit(s, COMMAND, MT_ECMD_TOGGLE_SNAP, &snap_pt) ||
         !studio_test_hit(s, GRID, 1, NULL) ||
-        s->layout.toolbar.height != 40.0f ||
+        s->layout.toolbar.height != s->metrics.toolbar_h ||
+        s->metrics.toolbar_h != studio_theme_current()->toolbar_height ||
+        s->layout.statusbar.height != s->metrics.statusbar_h ||
+        s->metrics.statusbar_h != studio_theme_current()->statusbar_height ||
         !studio_test_hit(s, SHELL_MENU, 4, NULL) ||
         !studio_test_hit(s, SHELL_MENU, 5, NULL) ||
         !shell_capsule_single_row(s) ||

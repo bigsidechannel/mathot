@@ -113,10 +113,13 @@ static void inspector_card_header(Studio *s, MtRect cr, int card, int glyph,
 
 void panel_inspector(Studio *s, MtEditorScene *scene) {
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *sm = studio_metrics_current(s);
   const MtRect r = s->layout.inspector;
   const float bx = s->swap_sides ? r.x : r.x + 1.0f;
   const float bw_bar = r.width - 1.0f;
-  const float hdr_h = 34.0f;
+  const float hdr_h = sm->section_header_h;
+  const float hdr_mid = r.y + floorf(hdr_h * 0.5f);
+  const float hdr_icon_y = r.y + floorf((hdr_h - sm->icon_md) * 0.5f);
   const float content_top = r.y + hdr_h;
   const float content_bottom = r.y + r.height;
   const float body_h = fmaxf(1.0f, content_bottom - content_top);
@@ -137,8 +140,8 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
   if (s->app.selected >= scene->count) {
     s->inspector_scroll = 0.0f;
     s->inspector_max_scroll = 0.0f;
-    studio_ui_icon_md(s, 15, x, r.y + 9.0f, th->text_secondary);
-    studio_ui_label_ui(s, x + 22.0f, r.y + 17.0f, 1, th->text_primary,
+    studio_ui_icon_md(s, 15, x, hdr_icon_y, th->text_secondary);
+    studio_ui_label_ui(s, x + sm->icon_md + 6.0f, hdr_mid, 1, th->text_primary,
                        "Inspector", fmaxf(44.0f, r.width - 42.0f));
     const float w = r.width - pad_x * 2.0f;
     studio_ui_label(s, x, content_top + 28.0f, 0, th->text_muted,
@@ -187,17 +190,18 @@ void panel_inspector(Studio *s, MtEditorScene *scene) {
       SDL_clamp(s->inspector_scroll, 0.0f, s->inspector_max_scroll);
   const bool scrollable = s->inspector_max_scroll > 0.5f;
 
-  studio_ui_icon_md(s, 15, x, r.y + 9.0f, th->text_secondary);
-  studio_ui_label_ui(s, x + 22.0f, r.y + 17.0f, 1, th->text_primary,
+  studio_ui_icon_md(s, 15, x, hdr_icon_y, th->text_secondary);
+  studio_ui_label_ui(s, x + sm->icon_md + 6.0f, hdr_mid, 1, th->text_primary,
                      "Inspector",
                      fmaxf(44.0f, r.width - (scrollable ? 88.0f : 42.0f)));
   if (scrollable) {
+    const float sc_y = r.y + floorf((hdr_h - 20.0f) * 0.5f);
     studio_ui_ui_button(
-        s, studio_ui_area(r.x + r.width - 50.0f, r.y + 7.0f, 20.0f, 20.0f),
+        s, studio_ui_area(r.x + r.width - 50.0f, sc_y, 20.0f, 20.0f),
         INSPECTOR_SCROLL, -1, ARROW_UP, NULL, false,
         s->inspector_scroll <= 0.5f, BTN_DEFAULT);
     studio_ui_ui_button(
-        s, studio_ui_area(r.x + r.width - 26.0f, r.y + 7.0f, 20.0f, 20.0f),
+        s, studio_ui_area(r.x + r.width - 26.0f, sc_y, 20.0f, 20.0f),
         INSPECTOR_SCROLL, 1, ARROW_DOWN, NULL, false,
         s->inspector_scroll >= s->inspector_max_scroll - 0.5f, BTN_DEFAULT);
   }

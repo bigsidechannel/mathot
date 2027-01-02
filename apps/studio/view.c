@@ -1020,7 +1020,9 @@ bool studio_draw(Studio *s) {
   }
   const float right_w = fminf(bar.width * 0.48f,
                               studio_ui_text_width(s, 0, right_summary) + 4.0f);
-  studio_ui_label_right_ui(s, bar.x + bar.width - 12.0f, bar.y + 14.0f, 0,
+  const float bar_mid_y = floorf(bar.y + bar.height * 0.5f);
+  const StudioMetrics *m = studio_metrics_current(s);
+  studio_ui_label_right_ui(s, bar.x + bar.width - m->space_md, bar_mid_y, 0,
                            th->text_secondary, right_summary, right_w);
 
   char left_text[320];
@@ -1051,8 +1053,9 @@ bool studio_draw(Studio *s) {
     SDL_strlcpy(left_text, "Right-drag: Pan  ·  Wheel: Zoom",
                 sizeof(left_text));
   }
-  const float left_limit = fmaxf(40.0f, bar.width - right_w - 36.0f);
-  studio_ui_label(s, bar.x + 12.0f, bar.y + 14.0f, 0,
+  const float left_limit =
+      fmaxf(40.0f, bar.width - right_w - 3.0f * m->space_md);
+  studio_ui_label(s, bar.x + m->space_md, bar_mid_y, 0,
                   (hover_hint || has_gizmo_hint) ? th->text_primary
                                                  : th->text_secondary,
                   left_text, left_limit);

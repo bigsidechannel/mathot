@@ -3,6 +3,7 @@
 #endif
 #include "editor_internal.h"
 #include "outliner.h"
+#include "widgets.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -3153,6 +3154,99 @@ static bool check_asset_import_meta_d161(void) {
   return ok;
 }
 
+static bool check_theme_metrics_layout_d173(void) {
+  Studio *s = calloc(1, sizeof *s);
+  if (!s)
+    return false;
+  bool ok = studio_edit_init(s) &&
+            mt_editor_app_init_empty(&s->app, 1360U, 824U) == MT_SUCCESS;
+  const StudioTheme *th = studio_theme_current();
+  ok = ok && studio_theme_validate(th);
+
+  const uint32_t widths[4] = {960U, 1360U, 1920U, 2560U};
+  const uint32_t heights[4] = {660U, 824U, 1080U, 1440U};
+  const float scales[4] = {1.0f, 1.25f, 1.5f, 2.0f};
+  for (size_t wi = 0; ok && wi < SDL_arraysize(widths); ++wi) {
+    for (size_t si = 0; ok && si < SDL_arraysize(scales); ++si) {
+      s->app.width = widths[wi];
+      s->app.height = heights[wi];
+      studio_set_ui_scale(s, scales[si]);
+      const StudioMetrics *m = studio_metrics_current(s);
+      const float tb_bot = s->layout.toolbar.y + s->layout.toolbar.height;
+      ok = ok && m->ui_scale == scales[si] &&
+           s->layout.toolbar.height == m->toolbar_h &&
+           s->layout.statusbar.height == m->statusbar_h &&
+           fabsf(s->layout.viewport.y - tb_bot) < 0.5f &&
+           s->layout.viewport.width >= m->viewport_min_w - 0.5f &&
+           s->layout.viewport.height >= m->viewport_min_h - 0.5f &&
+           studio_metric_rects_equal(
+               s->layout.toolbar, studio_metric_snap_rect(s->layout.toolbar)) &&
+           studio_metric_rects_equal(
+               s->layout.hierarchy,
+               studio_metric_snap_rect(s->layout.hierarchy)) &&
+           studio_metric_rects_equal(
+               s->layout.viewport,
+               studio_metric_snap_rect(s->layout.viewport)) &&
+           studio_metric_rects_equal(
+               s->layout.inspector,
+               studio_metric_snap_rect(s->layout.inspector)) &&
+           studio_metric_rects_equal(
+               s->layout.statusbar,
+               studio_metric_snap_rect(s->layout.statusbar));
+      if (widths[wi] == 1360U && scales[si] == 1.0f) {
+        ok = ok && !m->compact && m->toolbar_h == 44.0f &&
+             m->statusbar_h == 24.0f && m->section_header_h == 32.0f &&
+             m->control_h == 28.0f && m->outliner_default_w == 240.0f &&
+             m->inspector_default_w == 320.0f && m->bottom_default_h == 240.0f;
+      }
+      if (widths[wi] == 960U && scales[si] == 1.0f) {
+        ok = ok && m->compact && m->control_h == 24.0f &&
+             s->layout.hierarchy.width >= m->outliner_min_w &&
+             s->layout.inspector.width >= m->inspector_min_w;
+      }
+    }
+  }
+
+  /* Negative / invalid scale and hit-rect boundary checks. */
+  if (ok) {
+    s->app.width = 1360U;
+    s->app.height = 824U;
+    studio_set_ui_scale(s, NAN);
+    ok = ok && s->metrics.ui_scale == 1.0f;
+    studio_set_ui_scale(s, INFINITY);
+    ok = ok && s->metrics.ui_scale == 1.0f;
+    studio_set_ui_scale(s, -5.0f);
+    ok = ok && s->metrics.ui_scale == 1.0f;
+    studio_set_ui_scale(s, 4.0f);
+    ok = ok && s->metrics.ui_scale == 2.0f;
+    studio_set_ui_scale(s, 1.0f);
+
+    const MtRect frac = {12.7f, 24.9f, 80.6f, 28.4f};
+    const MtRect snap = studio_metric_snap_rect(frac);
+    s->hit_count = 0;
+    s->mouse = (MtVec2){snap.x, snap.y};
+    ok = ok && studio_ui_hot(s, frac, COMMAND, MT_ECMD_SAVE_SCENE) &&
+         s->hit_count == 1 &&
+         studio_metric_rects_equal(s->edit->hits[0].area, snap) &&
+         studio_metric_rects_equal(s->edit->hits[0].draw_area, snap);
+    s->mouse = (MtVec2){snap.x + snap.width, snap.y};
+    ok = ok && !studio_ui_hot(s, frac, COMMAND, MT_ECMD_UNDO);
+    ok = ok && !studio_ui_hot(s, (MtRect){0.0f, 0.0f, 0.0f, 24.0f}, COMMAND,
+                              MT_ECMD_REDO);
+    ok = ok && !studio_ui_hot(s, (MtRect){NAN, 0.0f, 20.0f, 24.0f}, COMMAND,
+                              MT_ECMD_REDO);
+  }
+
+  mt_editor_app_shutdown(&s->app);
+  studio_edit_free(s);
+  studio_runtime_shutdown(s);
+  free(s);
+  if (ok)
+    puts("STUDIO_THEME_METRICS_D173_OK sizes=4 scales=4 draw_hit_parity=1 "
+         "negative=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -3165,5 +3259,5 @@ bool studio_foundation_test_systems(void) {
          check_sample_data_driven_d156() &&
          check_legacy_migration_zero_write_rollback_d157() &&
          check_persistent_vars_save_parity_d158() &&
-         check_asset_import_meta_d161();
+         check_asset_import_meta_d161() && check_theme_metrics_layout_d173();
 }
