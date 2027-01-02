@@ -717,7 +717,13 @@ static void test_pixel_snap_and_scale_d166(void) {
       const float cam_x = (float)f * 0.037f + 0.113f;
       const float cam_y = -(float)f * 0.019f + 0.071f;
       const MtPixelAlignOrigin orig =
-          mt_pixel_align_origin(320.0f, 180.0f, cam_x, cam_y, z);
+          mt_pixel_align_origin((MtPixelOriginQuery){
+              .view_cx = 320.0f,
+              .view_cy = 180.0f,
+              .cam_x = cam_x,
+              .cam_y = cam_y,
+              .zoom = z,
+          });
 
       /* Pixel Art pair: 0 width/height jitter, 0 subpixel edge error, 0 drift.
        */
@@ -800,19 +806,34 @@ static void test_pixel_snap_and_scale_d166(void) {
   }
 
   /* 4. Parallax alignment respects profile. */
-  float px = 0.0f, py = 0.0f;
-  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_SMOOTH_2D, true,
-                              &px, &py);
-  CHECK(fabsf(px - 12.35f) < 1e-4f && fabsf(py - 44.65f) < 1e-4f);
-  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_PIXEL_ART, false,
-                              &px, &py);
-  CHECK(px == 12.0f && py == 45.0f);
-  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_LEGACY, false,
-                              &px, &py);
-  CHECK(fabsf(px - 12.35f) < 1e-4f && fabsf(py - 44.65f) < 1e-4f);
-  mt_pixel_align_parallax_pos(12.35f, 44.65f, MT_PIXEL_PROFILE_LEGACY, true,
-                              &px, &py);
-  CHECK(px == 12.0f && py == 45.0f);
+  MtPixelParallaxPos ppos = mt_pixel_align_parallax_pos((MtPixelParallaxInput){
+      .raw_x = 12.35f,
+      .raw_y = 44.65f,
+      .profile = MT_PIXEL_PROFILE_SMOOTH_2D,
+      .game_pixel_perfect = true,
+  });
+  CHECK(fabsf(ppos.x - 12.35f) < 1e-4f && fabsf(ppos.y - 44.65f) < 1e-4f);
+  ppos = mt_pixel_align_parallax_pos((MtPixelParallaxInput){
+      .raw_x = 12.35f,
+      .raw_y = 44.65f,
+      .profile = MT_PIXEL_PROFILE_PIXEL_ART,
+      .game_pixel_perfect = false,
+  });
+  CHECK(ppos.x == 12.0f && ppos.y == 45.0f);
+  ppos = mt_pixel_align_parallax_pos((MtPixelParallaxInput){
+      .raw_x = 12.35f,
+      .raw_y = 44.65f,
+      .profile = MT_PIXEL_PROFILE_LEGACY,
+      .game_pixel_perfect = false,
+  });
+  CHECK(fabsf(ppos.x - 12.35f) < 1e-4f && fabsf(ppos.y - 44.65f) < 1e-4f);
+  ppos = mt_pixel_align_parallax_pos((MtPixelParallaxInput){
+      .raw_x = 12.35f,
+      .raw_y = 44.65f,
+      .profile = MT_PIXEL_PROFILE_LEGACY,
+      .game_pixel_perfect = true,
+  });
+  CHECK(ppos.x == 12.0f && ppos.y == 45.0f);
 }
 
 int main(void) {

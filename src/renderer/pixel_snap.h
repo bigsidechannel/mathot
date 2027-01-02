@@ -52,6 +52,15 @@ typedef struct {
   bool game_pixel_perfect; /**< True only in Game mode with pixel_perfect. */
 } MtViewScaleResult;
 
+/** @brief Inputs for computing continuous and pixel-snapped screen origins. */
+typedef struct {
+  float view_cx; /**< Viewport center X in screen pixels. */
+  float view_cy; /**< Viewport center Y in screen pixels. */
+  float cam_x;   /**< Camera world X. */
+  float cam_y;   /**< Camera world Y. */
+  float zoom;    /**< Effective pixels per world unit. */
+} MtPixelOriginQuery;
+
 /** @brief Dual continuous and pixel-snapped world origin in screen pixels. */
 typedef struct {
   float smooth_x;  /**< Continuous unrounded screen X of world origin. */
@@ -59,6 +68,20 @@ typedef struct {
   float snapped_x; /**< Integer-rounded screen X of world origin. */
   float snapped_y; /**< Integer-rounded screen Y of world origin. */
 } MtPixelAlignOrigin;
+
+/** @brief Inputs for profile-aware parallax screen-position alignment. */
+typedef struct {
+  float raw_x;                 /**< Continuous unrounded screen X. */
+  float raw_y;                 /**< Continuous unrounded screen Y. */
+  MtPixelAlignProfile profile; /**< Asset alignment profile. */
+  bool game_pixel_perfect;     /**< Game camera pixel-perfect state. */
+} MtPixelParallaxInput;
+
+/** @brief Resolved parallax layer screen position. */
+typedef struct {
+  float x; /**< Aligned screen X. */
+  float y; /**< Aligned screen Y. */
+} MtPixelParallaxPos;
 
 /** @brief Sprite alignment query in world units. */
 typedef struct {
@@ -127,10 +150,8 @@ typedef struct {
                                         bool game_pixel_perfect);
 
 /** @brief Computes both continuous and pixel-snapped screen origins. */
-[[nodiscard]] MtPixelAlignOrigin mt_pixel_align_origin(float view_cx,
-                                                       float view_cy,
-                                                       float cam_x, float cam_y,
-                                                       float zoom);
+[[nodiscard]] MtPixelAlignOrigin
+mt_pixel_align_origin(MtPixelOriginQuery query);
 
 /** @brief Aligns a sprite center and size according to its asset profile. */
 [[nodiscard]] MtPixelSpritePlacement
@@ -146,9 +167,7 @@ mt_pixel_align_sprite(MtPixelAlignOrigin origin, MtPixelSpriteInput input);
 mt_pixel_align_tile_rect(MtPixelAlignOrigin origin, MtPixelTileInput input);
 
 /** @brief Aligns a parallax layer screen position according to its profile. */
-void mt_pixel_align_parallax_pos(float raw_x, float raw_y,
-                                 MtPixelAlignProfile profile,
-                                 bool game_pixel_perfect, float *out_x,
-                                 float *out_y);
+[[nodiscard]] MtPixelParallaxPos
+mt_pixel_align_parallax_pos(MtPixelParallaxInput input);
 
 #endif

@@ -81,13 +81,12 @@ bool mt_pixel_should_snap(MtPixelAlignProfile profile,
   return game_pixel_perfect;
 }
 
-MtPixelAlignOrigin mt_pixel_align_origin(float view_cx, float view_cy,
-                                         float cam_x, float cam_y, float zoom) {
-  const float cx = safe_finite(view_cx, 0.0f);
-  const float cy = safe_finite(view_cy, 0.0f);
-  const float px = safe_finite(cam_x, 0.0f);
-  const float py = safe_finite(cam_y, 0.0f);
-  const float z = safe_positive(zoom, 1.0f);
+MtPixelAlignOrigin mt_pixel_align_origin(MtPixelOriginQuery query) {
+  const float cx = safe_finite(query.view_cx, 0.0f);
+  const float cy = safe_finite(query.view_cy, 0.0f);
+  const float px = safe_finite(query.cam_x, 0.0f);
+  const float py = safe_finite(query.cam_y, 0.0f);
+  const float z = safe_positive(query.zoom, 1.0f);
   const float sx = cx - px * z;
   const float sy = cy + py * z;
   return (MtPixelAlignOrigin){
@@ -164,15 +163,13 @@ MtPixelTileRect mt_pixel_align_tile_rect(MtPixelAlignOrigin origin,
   };
 }
 
-void mt_pixel_align_parallax_pos(float raw_x, float raw_y,
-                                 MtPixelAlignProfile profile,
-                                 bool game_pixel_perfect, float *out_x,
-                                 float *out_y) {
-  const float rx = safe_finite(raw_x, 0.0f);
-  const float ry = safe_finite(raw_y, 0.0f);
-  const bool snap = mt_pixel_should_snap(profile, game_pixel_perfect);
-  if (out_x)
-    *out_x = snap ? roundf(rx) : rx;
-  if (out_y)
-    *out_y = snap ? roundf(ry) : ry;
+MtPixelParallaxPos mt_pixel_align_parallax_pos(MtPixelParallaxInput input) {
+  const float rx = safe_finite(input.raw_x, 0.0f);
+  const float ry = safe_finite(input.raw_y, 0.0f);
+  const bool snap =
+      mt_pixel_should_snap(input.profile, input.game_pixel_perfect);
+  return (MtPixelParallaxPos){
+      .x = snap ? roundf(rx) : rx,
+      .y = snap ? roundf(ry) : ry,
+  };
 }

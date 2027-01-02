@@ -611,10 +611,15 @@ static void render_parallax_pass(Studio *s, ParallaxPass pass) {
       for (int tx = 0; tx < count_x; ++tx) {
         const float raw_x = base_x + (float)tx * pw;
         const float raw_y = base_y - (float)ty * ph;
-        float px = raw_x;
-        float py = raw_y;
-        mt_pixel_align_parallax_pos(raw_x, raw_y, par_profile, pass.pixel_snap,
-                                    &px, &py);
+        const MtPixelParallaxPos ppos =
+            mt_pixel_align_parallax_pos((MtPixelParallaxInput){
+                .raw_x = raw_x,
+                .raw_y = raw_y,
+                .profile = par_profile,
+                .game_pixel_perfect = pass.pixel_snap,
+            });
+        const float px = ppos.x;
+        const float py = ppos.y;
         if (!textured) {
           if (tx != 0 || ty != 0)
             continue;
@@ -766,7 +771,13 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                      s->camera2d.pos.y + s->camera2d.shake_offset.y}
           : a->camera.position;
   const MtPixelAlignOrigin cam_origin =
-      mt_pixel_align_origin(cx, cy, cam_pos.x, cam_pos.y, z);
+      mt_pixel_align_origin((MtPixelOriginQuery){
+          .view_cx = cx,
+          .view_cy = cy,
+          .cam_x = cam_pos.x,
+          .cam_y = cam_pos.y,
+          .zoom = z,
+      });
   const float ox = pixel_snap ? cam_origin.snapped_x : cam_origin.smooth_x;
   const float oy = pixel_snap ? cam_origin.snapped_y : cam_origin.smooth_y;
   studio_map_draw(s, v, (MtVec2){cam_origin.smooth_x, cam_origin.smooth_y}, z);
