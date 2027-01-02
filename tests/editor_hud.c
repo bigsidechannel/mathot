@@ -463,7 +463,8 @@ static int test_negative_paths_and_capacity(void) {
   CHECK(mt_hud_bank_find(&full, 900U, MT_HUD_BIND_BAR) == nullptr);
   CHECK(mt_hud_bank_find(&full, 900U, MT_HUD_BIND_TEXT) == nullptr);
   CHECK(mt_hud_bank_hash(&full, 14695981039346656037ULL) == hash_63);
-  /* Invalid legacy bind var name & invalid legacy kind leave bank untouched. */
+  /* Invalid legacy bind var name, widget_id=0, & out-of-range kind leave bank
+   * untouched. */
   CHECK(mt_hud_bank_upgrade_legacy(
             &full,
             (MtHudLegacySpec){.widget_id = 901U,
@@ -472,10 +473,18 @@ static int test_negative_paths_and_capacity(void) {
             &store) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_hud_bank_upgrade_legacy(
             &full,
-            (MtHudLegacySpec){.widget_id = 902U,
-                              .widget_kind = (MtHudLegacyWidgetKind)99,
+            (MtHudLegacySpec){.widget_id = 0U,
+                              .widget_kind = MT_HUD_LEGACY_LABEL,
                               .action = "bind:score"},
             &store) == MT_ERROR_INVALID_ARGUMENT);
+  MtHudLegacySpec bad_kind_spec = {.widget_id = 902U,
+                                   .widget_kind = MT_HUD_LEGACY_LABEL,
+                                   .action = "bind:score"};
+  const int raw_bad_kind = 99;
+  memcpy(&bad_kind_spec.widget_kind, &raw_bad_kind,
+         sizeof(bad_kind_spec.widget_kind));
+  CHECK(mt_hud_bank_upgrade_legacy(&full, bad_kind_spec, &store) ==
+        MT_ERROR_INVALID_ARGUMENT);
   CHECK(mt_hud_bank_hash(&full, 14695981039346656037ULL) == hash_63);
 
   /* 5. Malformed bind= lines rejected without mutating output struct. */
