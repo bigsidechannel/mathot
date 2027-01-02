@@ -857,12 +857,13 @@ static void check_atlas_pad_and_no_dark_halo_gpu(MtRenderer *r) {
           min_rg = p[1];
       }
     }
-    CHECK(yellow_hits >= 48U && min_rg >= 242U);
+    CHECK(yellow_hits >= 48U && min_rg >= 250U);
     mt_image_free(&cap_clean);
   }
 
   /* Negative control: unbled straight-alpha L0 texture at 100% subpixel shift
-   * dips significantly below 220 due to interpolating with (0,0,0,0). */
+   * blends src=(0.5,0.5,0,0.5) over white (1,1,1), yielding linear 0.75 ->
+   * sRGB ~225 (a ~30-unit dark halo vs ~255 on the alpha-bled texture). */
   MtImage cap_unbled = {0};
   capture_region_image(r,
                        (MtSpriteRegion){
@@ -888,7 +889,7 @@ static void check_atlas_pad_and_no_dark_halo_gpu(MtRenderer *r) {
         unbled_min_rg = p[1];
     }
   }
-  CHECK(unbled_min_rg <= 220U);
+  CHECK(unbled_min_rg <= 230U);
   mt_image_free(&cap_unbled);
 
   CHECK(mt_texture_release(r, raw_tex) == MT_SUCCESS);
