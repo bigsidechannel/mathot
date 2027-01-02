@@ -294,7 +294,7 @@ if(MATHOT_GRAPHICS)
       apps/studio/panels.c apps/studio/hierarchy_panel.c
       apps/studio/inspector_panel.c apps/studio/inspector_scope.c
       apps/studio/drawer.c apps/studio/drawer_layout.c
-      apps/studio/rule_authoring.c
+      apps/studio/rule_authoring.c apps/studio/vars_hud_panel.c
       apps/studio/drawer_tabs.c
       apps/studio/drawer_tabs_fx.c
       apps/studio/widgets.c apps/studio/selection.c apps/studio/hub_ui.c

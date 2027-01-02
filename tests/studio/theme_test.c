@@ -660,8 +660,73 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
   case 11:
     return s->filter == 5 && !s->edit->assets_layout_drawn &&
            !studio_test_hit(s, FOLDER_SELECT, -1, NULL) &&
-           studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
+           studio_test_click(s, FX_VIEW_MODE, 3);
   case 12: {
+    static const Action kSysTabs[1] = {SYS_PAGE};
+    if (s->filter != 5 || s->fx_subtab != 3 || s->ui_clipped_count != 0 ||
+        !check_no_overlap_for(s, kSysTabs, 1, 8))
+      return false;
+    return studio_test_click(s, SYS_PAGE, 7);
+  }
+  case 13: {
+    static const Action kVarBtns[9] = {
+        VAR_DRAFT_TYPE, VAR_DRAFT_SCOPE, VAR_DRAFT_PERSIST,  VAR_ADD,
+        VAR_VAL_DEC,    VAR_VAL_INC,     VAR_TOGGLE_PERSIST, VAR_CHANGE_SCOPE,
+        VAR_DELETE};
+    if (s->sys_page != 7 || !s->edit->vars_panel_drawn ||
+        s->ui_clipped_count != 0 || !check_no_overlap_for(s, kVarBtns, 9, 9))
+      return false;
+    const size_t before_vars = s->var_store.count;
+    if (!studio_test_click(s, VAR_DRAFT_PERSIST, 0) ||
+        !studio_test_click(s, VAR_ADD, 0) ||
+        !studio_test_click(s, VAR_VAL_INC, 0))
+      return false;
+    (void)before_vars;
+    return studio_test_click(s, SYS_PAGE, 1);
+  }
+  case 14: {
+    static const Action kHudBtns[8] = {
+        SYS_UI_PREVIEW, SYS_UI_ADD,   SYS_UI_SELECT,   SYS_UI_ANCHOR,
+        HUD_BIND_KIND,  HUD_BIND_VAR, HUD_BIND_FORMAT, HUD_BIND_REMOVE};
+    if (s->sys_page != 1 || !s->edit->hud_panel_drawn ||
+        s->ui_clipped_count != 0 || s->var_store.count < 2U ||
+        !check_no_overlap_for(s, kHudBtns, 8, 8))
+      return false;
+    return studio_test_click(s, SYS_UI_ADD, 0) &&
+           studio_test_click(s, SYS_UI_SELECT, 0) &&
+           studio_test_click(s, HUD_BIND_KIND, 0) &&
+           studio_test_click(s, HUD_BIND_VAR, 0);
+  }
+  case 15: {
+    if (s->sys_page != 1 || !s->edit->hud_panel_drawn ||
+        s->ui_clipped_count != 0 || s->edit->hud_broken_diag_count != 0 ||
+        SDL_strstr(s->edit->hud_live_preview_text, "Bar:") == NULL ||
+        s->game_ui.bindings.count == 0U)
+      return false;
+    /* Break the last HUD binding (missing var ID) to test non-color diagnostic
+     * banner + Fix Bind flow on both normal (1360x824) and compact (960x660).
+     */
+    MtHudBinding broken =
+        s->game_ui.bindings.items[s->game_ui.bindings.count - 1U];
+    broken.var_id = 9999U;
+    SDL_strlcpy(broken.var_name, "deleted_hp", sizeof(broken.var_name));
+    return mt_hud_bank_set(&s->game_ui.bindings, &broken) == MT_SUCCESS;
+  }
+  case 16:
+    if (s->sys_page != 1 || !s->edit->hud_panel_drawn ||
+        s->ui_clipped_count != 0 || !s->non_color_error_drawn ||
+        s->edit->hud_broken_diag_count < 1 ||
+        SDL_strstr(s->edit->hud_live_preview_text, "[!] Broken HUD bind") ==
+            NULL ||
+        !studio_test_hit(s, HUD_BIND_REPAIR, 0, NULL))
+      return false;
+    return studio_test_click(s, HUD_BIND_REPAIR, 0);
+  case 17:
+    if (s->sys_page != 1 || !s->edit->hud_panel_drawn ||
+        s->ui_clipped_count != 0 || s->edit->hud_broken_diag_count != 0)
+      return false;
+    return studio_test_click(s, BOTTOM_TAB, STUDIO_BOTTOM_TAB_RULES);
+  case 18: {
     static const Action kRuleBtns[7] = {RULE_ADD_MOVE,
                                         RULE_ADD_COLLIDE_AUDIO,
                                         RULE_ADD_COLLIDE_SCORE,
@@ -675,28 +740,28 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
       return false;
     return studio_test_key(SDLK_F7);
   }
-  case 13:
+  case 19:
     if (!s->show_log || s->hide_bottom)
       return false;
     return studio_test_key(SDLK_F7) && studio_test_key(SDLK_F2);
-  case 14:
+  case 20:
     if (s->show_log || !s->editing || s->edit_field != -1)
       return false;
     return studio_test_key(SDLK_ESCAPE) &&
            studio_test_click(s, COMMAND, MT_ECMD_TOGGLE_PLAY);
-  case 15:
+  case 21:
     if (!s->app.playing || !studio_test_hit(s, PREVIEW_PAUSE, 0, NULL) ||
         !studio_test_hit(s, PREVIEW_STEP, 0, NULL))
       return false;
     return studio_test_click(s, PREVIEW_PAUSE, 0);
-  case 16:
+  case 22:
     if (!s->app.playing || s->app.preview.mode != MT_PREVIEW_PAUSED ||
         !check_metrics_and_scales_d173(s, compact))
       return false;
     printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=5 cats=3 "
            "clipped=%d tokens_ok=1 metrics_d173=1 draw_hit_parity=1 "
            "toolbar_groups_d174=1 outliner_narrow_d174=1 "
-           "inspector_scope_d175=1 drawer_tabs_d176=1\n",
+           "inspector_scope_d175=1 drawer_tabs_d176=1 vars_hud_d178=1\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
     fflush(stdout);
     return true;

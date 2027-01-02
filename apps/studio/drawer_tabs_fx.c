@@ -1,4 +1,5 @@
 #include "panels.h"
+#include "vars_hud_panel.h"
 #include "widgets.h"
 #include <math.h>
 
@@ -227,14 +228,24 @@ void drawer_particles_browser(Studio *s, float rx, float ry, float rw,
 void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
   const StudioTheme *th = studio_theme_current();
   const bool editable = !s->app.playing;
-  const int page = SDL_clamp(s->sys_page, 0, 6);
+  const int page = SDL_clamp(s->sys_page, 0, 7);
   s->sys_page = page;
+  if (s->edit) {
+    s->edit->vars_panel_drawn = false;
+    s->edit->hud_panel_drawn = false;
+  }
 
-  /* Satır 1: 7 kompakt 2D Workbench alt-sekmesi. */
-  static const char *const kTabLabels[7] = {"Input",   "HUD", "Audio", "Cam",
-                                            "AI/Feel", "C23", "Debug"};
-  static const float kTabWidths[7] = {48.0f, 44.0f, 50.0f, 44.0f,
-                                      58.0f, 40.0f, 52.0f};
+  /* Row 1: 8 compact 2D Workbench sub-tabs (keeping legacy indices 0..6
+   * intact while placing Vars next to HUD for authoring workflow). */
+  static const struct {
+    int page_id;
+    const char *label;
+    float width;
+  } kSysTabs[8] = {
+      {0, "Input", 44.0f}, {7, "Vars", 42.0f},  {1, "HUD", 42.0f},
+      {2, "Audio", 46.0f}, {3, "Cam", 40.0f},   {4, "AI/Feel", 54.0f},
+      {5, "C23", 38.0f},   {6, "Debug", 48.0f},
+  };
   FlowRow tabs = {.left = rx + 8.0f,
                   .right = rx + rw - 8.0f,
                   .x = rx + 8.0f,
@@ -242,9 +253,21 @@ void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
                   .row_h = 20.0f,
                   .gap_x = 4.0f,
                   .gap_y = 2.0f};
-  for (int t = 0; t < 7; ++t) {
-    studio_ui_ui_button(s, flow_next(&tabs, kTabWidths[t]), SYS_PAGE, t, -1,
-                        kTabLabels[t], page == t, false, BTN_TAB);
+  for (int t = 0; t < 8; ++t) {
+    studio_ui_ui_button(s, flow_next(&tabs, kSysTabs[t].width), SYS_PAGE,
+                        kSysTabs[t].page_id, -1, kSysTabs[t].label,
+                        page == kSysTabs[t].page_id, false, BTN_TAB);
+  }
+
+  const float sub_y = tabs.y + tabs.row_h + 2.0f;
+  const float sub_h = fmaxf(36.0f, (ry + rh) - sub_y);
+  if (page == 7) {
+    studio_vars_panel_draw(s, rx, sub_y, rw, sub_h);
+    return;
+  }
+  if (page == 1) {
+    studio_hud_panel_draw(s, rx, sub_y, rw, sub_h);
+    return;
   }
 
   /* Satır 2: Seçili sayfa kontrolleri. */

@@ -875,7 +875,45 @@ typedef enum {
   /** @brief Komut Paletini kapat. */
   PALETTE_CLOSE,
   /** @brief Komut Paletinden bir satırı çalıştır. */
-  PALETTE_SELECT
+  PALETTE_SELECT,
+  /** @brief Cycle new variable draft type (Bool/Int/Float/String). */
+  VAR_DRAFT_TYPE,
+  /** @brief Cycle new variable draft scope (Project/Scene/Node). */
+  VAR_DRAFT_SCOPE,
+  /** @brief Toggle new variable draft persistence flag. */
+  VAR_DRAFT_PERSIST,
+  /** @brief Create a new variable in MtVarStore. */
+  VAR_ADD,
+  /** @brief Select a variable row in the Variables panel. */
+  VAR_SELECT,
+  /** @brief Scroll the variable list. */
+  VAR_SCROLL,
+  /** @brief Decrement or toggle selected variable value. */
+  VAR_VAL_DEC,
+  /** @brief Increment or toggle selected variable value. */
+  VAR_VAL_INC,
+  /** @brief Toggle selected variable persistence flag. */
+  VAR_TOGGLE_PERSIST,
+  /** @brief Migrate selected variable scope (Project/Scene/Node). */
+  VAR_CHANGE_SCOPE,
+  /** @brief Rename selected variable while preserving its stable ID. */
+  VAR_RENAME,
+  /** @brief Delete selected variable from MtVarStore. */
+  VAR_DELETE,
+  /** @brief Cycle HUD binding kind (Text / Bar / Visible). */
+  HUD_BIND_KIND,
+  /** @brief Bind or cycle target MtVarStore variable for selected widget. */
+  HUD_BIND_VAR,
+  /** @brief Cycle `{value}` format template for Text binding. */
+  HUD_BIND_FORMAT,
+  /** @brief Cycle numeric range for Bar binding. */
+  HUD_BIND_RANGE,
+  /** @brief Cycle visibility evaluation mode for Visible binding. */
+  HUD_BIND_VIS_MODE,
+  /** @brief Remove active HUD binding from selected widget. */
+  HUD_BIND_REMOVE,
+  /** @brief One-click repair for broken/type-mismatched HUD bindings. */
+  HUD_BIND_REPAIR
 } Action;
 
 /** @brief Top-level independent bottom drawer tabs (D17.6). */
@@ -1076,6 +1114,20 @@ struct StudioEditData {
   bool rule_editor_drawn;
   /** Number of invalid/broken rules flagged during the last Rules draw. */
   int rule_invalid_count;
+  /** Draft variable creation type (`MtVarType`), scope (`MtVarScope`), save. */
+  int var_draft_type;
+  int var_draft_scope;
+  bool var_draft_persist;
+  /** Selected variable index and list scroll offset in Variables panel. */
+  int selected_var_idx;
+  int var_scroll;
+  /** Active HUD binding kind (`MtHudBindKind`) in HUD Bindings panel. */
+  int hud_bind_kind;
+  /** Draw telemetry for Variables and HUD Bindings panels. */
+  bool vars_panel_drawn;
+  bool hud_panel_drawn;
+  int hud_broken_diag_count;
+  char hud_live_preview_text[128];
 };
 #endif
 

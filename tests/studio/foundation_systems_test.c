@@ -6,6 +6,7 @@
 #include "inspector_scope.h"
 #include "outliner.h"
 #include "rule_authoring.h"
+#include "vars_hud_panel.h"
 #include "widgets.h"
 #include <math.h>
 #include <stdio.h>
@@ -3844,6 +3845,183 @@ static bool check_rule_authoring_d177(void) {
   return ok;
 }
 
+static bool check_vars_and_hud_bindings_d178(void) {
+  Studio *s = calloc(1, sizeof *s);
+  bool ok = s != nullptr && studio_edit_init(s) &&
+            mt_editor_app_init_empty(&s->app, 1360U, 824U) == MT_SUCCESS;
+  if (ok) {
+    s->drag_asset = -1;
+    s->selected_asset = -1;
+    s->selected_atlas = -1;
+    s->field = -1;
+    s->edit_field = -1;
+    s->active_layer_filter = -1;
+    studio_apply_layout(s);
+    studio_sys_hist_reset(s);
+    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0);
+
+    /* 1) Negative: NODE-scoped variable rejected cleanly when no node selected.
+     */
+    s->edit->var_draft_type = (int)MT_VAR_INT64;
+    s->edit->var_draft_scope = (int)MT_VAR_SCOPE_NODE;
+    s->edit->var_draft_persist = true;
+    ok = !studio_vars_panel_add(s, NULL) && s->var_store.count == 0U;
+
+    /* Add a scene node so NODE scope succeeds too. */
+    const uint64_t hero_id = 11U;
+    MtEditorNode hero = {
+        .id = hero_id, .name = "Hero", .transform = {.scale = {1.0f, 1.0f}}};
+    ok = ok && mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS;
+    s->app.selected = 0U;
+    studio_sys_hist_reset(s);
+    (void)mt_editor_history_push(s->app.history, &s->app.scene, 0);
+
+    /* 2) Create all 4 types (BOOL, INT64, FLOAT, STRING) across all 3 scopes
+     *    (PROJECT, SCENE, NODE) with persistent + session-only flags. */
+    uint64_t id_bool = 0U, id_int = 0U, id_float = 0U, id_str = 0U;
+    s->edit->var_draft_type = (int)MT_VAR_BOOL;
+    s->edit->var_draft_scope = (int)MT_VAR_SCOPE_PROJECT;
+    s->edit->var_draft_persist = true;
+    ok = ok && studio_vars_panel_add(s, &id_bool);
+
+    s->edit->var_draft_type = (int)MT_VAR_INT64;
+    s->edit->var_draft_scope = (int)MT_VAR_SCOPE_SCENE;
+    s->edit->var_draft_persist = true;
+    ok = ok && studio_vars_panel_add(s, &id_int);
+
+    s->edit->var_draft_type = (int)MT_VAR_FLOAT;
+    s->edit->var_draft_scope = (int)MT_VAR_SCOPE_NODE;
+    s->edit->var_draft_persist = false;
+    ok = ok && studio_vars_panel_add(s, &id_float);
+
+    s->edit->var_draft_type = (int)MT_VAR_STRING;
+    s->edit->var_draft_scope = (int)MT_VAR_SCOPE_PROJECT;
+    s->edit->var_draft_persist = true;
+    ok = ok && studio_vars_panel_add(s, &id_str);
+
+    const MtVarEntry *vb = mt_var_get(&s->var_store, id_bool);
+    const MtVarEntry *vi = mt_var_get(&s->var_store, id_int);
+    const MtVarEntry *vf = mt_var_get(&s->var_store, id_float);
+    const MtVarEntry *vs = mt_var_get(&s->var_store, id_str);
+    ok = ok && s->var_store.count == 4U && vb && vb->type == MT_VAR_BOOL &&
+         vb->scope == MT_VAR_SCOPE_PROJECT && vb->persistent && vi &&
+         vi->type == MT_VAR_INT64 && vi->scope == MT_VAR_SCOPE_SCENE &&
+         vi->persistent && vf && vf->type == MT_VAR_FLOAT &&
+         vf->scope == MT_VAR_SCOPE_NODE && vf->owner_node_id == hero_id &&
+         !vf->persistent && vs && vs->type == MT_VAR_STRING &&
+         vs->scope == MT_VAR_SCOPE_PROJECT && vs->persistent;
+
+    /* 3) Value edit, persistence toggle, rename (ID preserved), Ctrl+Z/Y. */
+    s->edit->selected_var_idx = 1; /* INT64 var */
+    ok = ok && studio_vars_hud_activate(s, (Hit){.action = VAR_VAL_INC}) &&
+         mt_var_get(&s->var_store, id_int)->current_value.as_int64 == 20 &&
+         studio_vars_hud_activate(s, (Hit){.action = VAR_RENAME}) &&
+         mt_var_get(&s->var_store, id_int) != NULL &&
+         SDL_strstr(mt_var_get(&s->var_store, id_int)->name, "_r1") != NULL &&
+         editor_key(s, SDLK_Z, SDL_KMOD_CTRL) &&
+         SDL_strstr(mt_var_get(&s->var_store, id_int)->name, "_r1") == NULL &&
+         editor_key(s, SDLK_Y, SDL_KMOD_CTRL) &&
+         SDL_strstr(mt_var_get(&s->var_store, id_int)->name, "_r1") != NULL;
+
+    /* 4) HUD Bindings: Text ({value}), Bar (min..max), Visible (BOOL) live
+     *    preview + mathot-vars-v1 / mathot-ui-v2 persistence round-trip. */
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 0}); /* Bar id=1 */
+    editor_activate(s, (Hit){.action = SYS_UI_ADD, .index = 3}); /* Lbl id=2 */
+    ok = ok && s->game_ui.count == 2;
+    const uint32_t bar_id = s->game_ui.items[0].id;
+    const uint32_t lbl_id = s->game_ui.items[1].id;
+
+    MtHudBinding b_text = {.widget_id = lbl_id,
+                           .kind = MT_HUD_BIND_TEXT,
+                           .var_id = id_int,
+                           .format = "HP: {value}"};
+    MtHudBinding b_bar = {
+        .widget_id = bar_id,
+        .kind = MT_HUD_BIND_BAR,
+        .var_id = id_int,
+        .bar_range = {.min_value = 0.0f, .max_value = 100.0f}};
+    MtHudBinding b_vis = {.widget_id = bar_id,
+                          .kind = MT_HUD_BIND_VISIBLE,
+                          .var_id = id_bool,
+                          .vis_mode = MT_HUD_VIS_BOOL};
+    ok = ok && mt_hud_bank_set(&s->game_ui.bindings, &b_text) == MT_SUCCESS &&
+         mt_hud_bank_set(&s->game_ui.bindings, &b_bar) == MT_SUCCESS &&
+         mt_hud_bank_set(&s->game_ui.bindings, &b_vis) == MT_SUCCESS;
+    studio_sync_hud_bindings(s);
+    ok = ok && SDL_strcmp(s->game_ui.items[1].text, "HP: 20") == 0 &&
+         fabsf(s->game_ui.items[0].value - 20.0f) < 0.01f &&
+         s->game_ui.items[0].visible;
+
+    /* Flip BOOL variable -> bar visibility updates immediately to false! */
+    s->edit->selected_var_idx = 0; /* BOOL var */
+    ok = ok && studio_vars_hud_activate(s, (Hit){.action = VAR_VAL_INC}) &&
+         !mt_var_get(&s->var_store, id_bool)->current_value.as_bool &&
+         !s->game_ui.items[0].visible;
+
+    /* Save & reload mathot-vars-v1 (.vars) and mathot-ui-v2 (.ui). */
+    {
+      const char *base = "mathot_d178_vars_hud_tmp.mtscene";
+      MtVarStore reloaded_vars;
+      mt_var_store_init(&reloaded_vars);
+      StudioGameUiBank reloaded_ui;
+      studio_game_ui_init(&reloaded_ui);
+      const bool saved =
+          studio_vars_save(&s->var_store, base) &&
+          studio_game_ui_save(&s->game_ui, base) &&
+          studio_vars_load(&reloaded_vars, base) == 1 &&
+          studio_game_ui_load(&reloaded_ui, base) == 1 &&
+          reloaded_vars.count == 4U && reloaded_ui.format_version == 2U &&
+          reloaded_ui.bindings.count == 3U &&
+          studio_game_ui_eval_bindings(&reloaded_ui, &reloaded_vars) == 3U &&
+          SDL_strcmp(reloaded_ui.items[1].text, "HP: 20") == 0 &&
+          !reloaded_ui.items[0].visible;
+      studio_game_ui_free(&reloaded_ui);
+      (void)remove("mathot_d178_vars_hud_tmp.mtscene.vars");
+      (void)remove("mathot_d178_vars_hud_tmp.mtscene.ui");
+      ok = ok && saved;
+    }
+
+    /* 5) Negative: Type-mismatched Bar binding (STRING -> BAR) & broken missing
+     *    var ID trigger diagnostics, and one-click repair fixes both cleanly!
+     */
+    MtHudBinding bad_type = b_bar;
+    bad_type.var_id = id_str;
+    SDL_strlcpy(bad_type.var_name, mt_var_get(&s->var_store, id_str)->name,
+                sizeof(bad_type.var_name));
+    MtHudEvalOut ev = {0};
+    MtHudDiag dg = {0};
+    ok = ok && mt_hud_bank_set(&s->game_ui.bindings, &bad_type) == MT_SUCCESS &&
+         mt_hud_eval_binding(&bad_type, &s->var_store, NULL, &ev, &dg) !=
+             MT_SUCCESS &&
+         dg.diag_kind == MT_HUD_DIAG_TYPE_MISMATCH;
+    editor_diagnose_scene(s);
+    ok = ok && s->edit->diag_count >= 1 && studio_hud_panel_repair(s) &&
+         s->game_ui.bindings.diag_count == 0U;
+
+    /* Missing variable after deleting bound variable -> diagnosed + repaired.
+     */
+    s->edit->selected_var_idx = 1; /* INT64 var */
+    ok = ok && studio_vars_hud_activate(s, (Hit){.action = VAR_DELETE}) &&
+         mt_var_get(&s->var_store, id_int) == NULL &&
+         s->game_ui.bindings.diag_count == 2U && studio_hud_panel_repair(s) &&
+         studio_hud_panel_repair(s) && s->game_ui.bindings.diag_count == 0U;
+  }
+  if (s) {
+    mt_editor_app_shutdown(&s->app);
+    studio_edit_free(s);
+    studio_runtime_shutdown(s);
+    SDL_free(s->tree_workspace);
+    SDL_free(s->multi_sel);
+    SDL_free(s->tree_collapsed);
+    SDL_free(s->locked_ids);
+    free(s);
+  }
+  if (ok)
+    puts("STUDIO_VARS_HUD_D178_OK types=4 scopes=3 persist=1 live_preview=1 "
+         "v1_v2_io=1 broken_diag=2 repair=1 undo_redo=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -3859,5 +4037,5 @@ bool studio_foundation_test_systems(void) {
          check_asset_import_meta_d161() && check_theme_metrics_layout_d173() &&
          check_outliner_row_layout_d174() && check_inspector_scope_d175() &&
          check_drawer_tabs_and_assets_layout_d176() &&
-         check_rule_authoring_d177();
+         check_rule_authoring_d177() && check_vars_and_hud_bindings_d178();
 }

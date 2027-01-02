@@ -359,6 +359,8 @@ bool studio_edit_init(Studio *s) {
   s->lighting = studio_lighting_defaults();
   s->edit->diag_selected = -1;
   s->edit->selected_rule = -1;
+  s->edit->var_draft_type = (int)MT_VAR_INT64;
+  s->edit->var_draft_scope = (int)MT_VAR_SCOPE_SCENE;
   s->selected_light = -1;
   s->atlas_slice_w = 32;
   s->atlas_slice_h = 32;

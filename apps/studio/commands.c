@@ -1,6 +1,7 @@
 #include "editor_internal.h"
 #include "outliner.h"
 #include "rule_authoring.h"
+#include "vars_hud_panel.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -224,11 +225,7 @@ void editor_diagnose_scene(Studio *s) {
       editor_cmd_push_diag(s, 0, msg);
     }
   }
-  for (size_t bd = 0U; bd < s->game_ui.bindings.diag_count; ++bd) {
-    const MtHudDiag *d = &s->game_ui.bindings.diags[bd];
-    if (d->diag_kind != MT_HUD_DIAG_NONE && d->detail[0] != '\0')
-      editor_cmd_push_diag(s, 0, d->detail);
-  }
+  studio_diagnose_hud_bindings(s);
   if (s->edit->diag_count <= 0)
     s->edit->diag_selected = -1;
   else if (s->edit->diag_selected < 0 ||

@@ -1,6 +1,7 @@
 #include "drawer_layout.h"
 #include "editor_internal.h"
 #include "rule_authoring.h"
+#include "vars_hud_panel.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1207,6 +1208,7 @@ bool editor_activate_systems(Studio *s, Hit h) {
                                 .fallback_label = "@menu.score"},
               &s->var_store);
         }
+        studio_sync_hud_bindings(s);
         editor_record(s);
         studio_status(s, "Added score-bound HUD label.");
       }
@@ -1311,7 +1313,7 @@ bool editor_activate_systems(Studio *s, Hit h) {
     studio_status(s, "Opened 2D Engine Systems panel.");
     break;
   case SYS_PAGE:
-    s->sys_page = SDL_clamp(i, 0, 6);
+    s->sys_page = SDL_clamp(i, 0, 7);
     s->rebind_action_idx = -1;
     break;
   case SYS_INPUT_REBIND:
@@ -1421,6 +1423,7 @@ bool editor_activate_systems(Studio *s, Hit h) {
                                             .max_value = w->max_value}},
             &s->var_store);
       }
+      studio_sync_hud_bindings(s);
       editor_record(s);
       studio_status(s, w->action[0] ? "HUD widget bound to score."
                                     : "HUD score binding cleared.");
@@ -1860,6 +1863,8 @@ bool editor_activate_systems(Studio *s, Hit h) {
     s->anim_scroll = SDL_max(0, s->anim_scroll + i);
     break;
   default:
+    if (studio_vars_hud_activate(s, h))
+      return true;
     return false;
   }
   return true;

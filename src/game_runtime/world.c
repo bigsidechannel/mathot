@@ -1614,7 +1614,7 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
     }
   } else if (s->hud_edit_preview ||
              (!s->hide_bottom && !s->show_log && s->filter == 5 &&
-              s->fx_subtab == 3 && s->sys_page == 1)) {
+              s->fx_subtab == 3 && (s->sys_page == 1 || s->sys_page == 7))) {
     draw_game_ui_widgets(s, v, true);
   }
 }

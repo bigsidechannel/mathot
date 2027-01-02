@@ -1158,7 +1158,7 @@ int main(int argc, char **argv) {
       if (!ok)
         SDL_SetError("Tema adımı %d başarısız (%s)", frames,
                      theme_compact ? "kompakt" : "normal");
-      if (++frames == 17)
+      if (++frames == 23)
         break;
     }
     if (drawer_test && ok) {
@@ -1286,7 +1286,7 @@ int main(int argc, char **argv) {
       (perf_hud_test && frames < 6) || (rule_trace_ui_test && frames < 8) ||
       (prefab_ui_test && frames < (prefab_ui_reopen ? 5 : 12)) ||
       (overlap_pick_test && frames < 10) || (grid_step_test && frames < 9) ||
-      (shell_test && frames < 24) || (theme_test && frames < 17) ||
+      (shell_test && frames < 24) || (theme_test && frames < 23) ||
       (drawer_test && frames < 15) || (panels160_test && frames < 15) ||
       (ergonomy_test && frames < (ergonomy_reopen ? 1 : 38)) ||
       (gizmo_test && frames < (gizmo_reopen ? 1 : 39)) ||
