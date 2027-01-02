@@ -50,3 +50,18 @@ altering the active project or disk state. A successful change of project
 directory discards the previous registry and texture previews. A failed open
 keeps the active project intact. See the [persistence regression](../../scripts/studyo-kalici.py)
 and [asset pipeline regression](../../scripts/studyo-varlik-ileri.py).
+
+### Mixed Pixel Art & Smooth 2D profiles (D16.4 / D16.5)
+
+Shared helpers (`studio_filter_for_import_meta`, `studio_blend_for_import_meta`,
+`studio_tint_for_import_meta`) propagate per-asset `MtAssetImportMeta` across
+sprites, animated PNG/atlas clips (`sim_anim.c`, `atlas.c`, `world.c`), and
+external LDtk/TMJ/TSX map tilesheets (`map_runtime.c`). `Pixel Art` assets
+always sample with `MT_FILTER_NEAREST` (`mipLevels = 1`, `maxLod = 0`), while
+`Smooth 2D` assets sample with `MT_FILTER_LINEAR`/trilinear and build
+mip-aligned edge-padded atlas/tilesheet textures (`pad = 4`, `align = 8`) with
+straight-alpha edge color dilation. `Legacy` assets retain backward-compatible
+defaults. Updating metadata via `studio_set_asset_import_meta` refreshes live
+GPU textures, atlases, and loaded map sheets (`studio_map_refresh_profiles`)
+identically in Studio and standalone `mathot-player`. See
+[render2d regression](../../scripts/studyo-cizim2d.py).

@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 27/180 (%15,0) · 153 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 28/180 (%15,6) · 152 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -194,12 +194,12 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-13.09 | Konsol Donanım Soyutlama Katmanı (MtPlatformHal) | — | Planlandı |
 | GH-13.10 | Her masaüstü sistemi için tek motor dağıtımı | D18.1, D18.2, D18.3, D18.4, D18.5, D18.6, D18.10, D18.13 | Planlandı |
 
-## 14 · Varlık Boru Hattı (Asset Pipeline 2.0), Sıkıştırılmış `.pak v2` ve Modlama Desteği (0/8)
+## 14 · Varlık Boru Hattı (Asset Pipeline 2.0), Sıkıştırılmış `.pak v2` ve Modlama Desteği (1/8)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
 | GH-14.01 | İçerik Adresli Artımlı Varlık Pişirici (MtAssetCooker) | — | Planlandı |
-| GH-14.02 | Otomatik Atlas Paketleme, Şeffaf Kenar Kırpma ve Piksel Kanaması (Pixel Extrusion) | D16.4 | Planlandı |
+| GH-14.02 | Otomatik Atlas Paketleme, Şeffaf Kenar Kırpma ve Piksel Kanaması (Pixel Extrusion) | D16.4 | Teslim var |
 | GH-14.03 | .pak v2 Blok Sıkıştırmalı ve Bellek Eşlemeli Arşiv Biçimi | — | Planlandı |
 | GH-14.04 | Katmanlı Sanal Dosya Sistemi (VFS — Yama, DLC ve Mod Önceliği) | — | Planlandı |
 | GH-14.05 | Ed25519 Paket Bütünlük İmzası ve Bozulma Koruması | — | Planlandı |

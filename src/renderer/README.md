@@ -249,3 +249,21 @@ sınar (`ctest --test-dir build-gfx -R sprites -V`).
 - Doğrulama: başsız CPU `renderer.mipmap` (`tests/mipmap.c`) ve gerçek Vulkan
   çiziminde renk kodlu mip seviyeleri + küçültülmüş yüksek frekanslı dama
   karşılaştırması (`tests/texture_mipmaps.c`, `renderer.texture`).
+
+## Atlas Kenar Genişletme ve Alfa Duyarlı Filtreleme (D16.4)
+
+- Dahili `src/renderer/atlas_pad.h` / `atlas_pad.c` modülü (yığın tahsissiz,
+  SDL3/Vulkan bağımsız) `mt_atlas_bleed_alpha_subrect_rgba8`,
+  `mt_atlas_bleed_alpha_rgba8`, `mt_atlas_pad_plan` ve
+  `mt_atlas_pad_build_rgba8` işlevlerini sağlar.
+- `Smooth 2D` / `mip_mode == ON` sprite atlasları ve dış harita karo sayfaları
+  her kare için mip sınırına hizalı (`pad=4`, `align=8`) kenar/köşe genişletmesi
+  ve komşu kareden yalıtılmış doğrusal-ışık `Straight` alfa renk yayılımı ile
+  yüklenir; %58/%50/%25 küçültmede komşu kare rengi sızması oluşmaz.
+- `mt_mipmap_build_chain_rgba8` seviye 0 ve tüm alt mip seviyelerinde yerinde
+  8-komşulu `Straight` alfa renk yayılımı uygular (`alpha == 0` korunur,
+  `alpha > 0` piksellere dokunulmaz); saydam kenarlarda koyu hale (`dark halo`)
+  oluşmaz.
+- Doğrulama: başsız CPU `renderer.mipmap` (`tests/mipmap.c`) ve gerçek Vulkan
+  GPU `renderer.texture` (`tests/texture_mipmaps.c`,
+  `VULKAN_ATLAS_PAD_D164_OK`).
