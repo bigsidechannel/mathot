@@ -1948,14 +1948,14 @@ static bool check_asset_pipeline(void) {
   };
   const uint64_t id_leg = studio_asset_reg_register(
       &reg, "assets/legacy.png", STUDIO_ASSET_IMAGE, 0xCCDDULL, 4500LL);
-  ok =
-      ok && id_leg != 0ULL &&
-      studio_asset_reg_set_import_meta(&reg, "assets/hero_v2.png", hero_meta) &&
-      !studio_asset_reg_set_import_meta(&reg, "assets/jump.wav", hero_meta);
+  ok = ok && id_leg != 0ULL &&
+       studio_asset_reg_set_import_meta(&reg, "sprites/hero_v2.png",
+                                        hero_meta) &&
+       !studio_asset_reg_set_import_meta(&reg, "assets/jump.wav", hero_meta);
   MtAssetImportMeta bad_enum = hero_meta;
   bad_enum.profile = (MtAssetProfile)99U;
   ok = ok &&
-       !studio_asset_reg_set_import_meta(&reg, "assets/hero_v2.png", bad_enum);
+       !studio_asset_reg_set_import_meta(&reg, "sprites/hero_v2.png", bad_enum);
 
   StudioAssetRegistry re;
   studio_asset_reg_init(&re);
@@ -1964,7 +1964,7 @@ static bool check_asset_pipeline(void) {
   ok = ok && studio_asset_reg_save(&reg, f_ok) &&
        studio_asset_reg_load(&re, f_ok) == 1 && re.count == 3 &&
        studio_asset_reg_find_id(&re, id1) >= 0 &&
-       studio_asset_reg_get_import_meta(&re, "assets/hero_v2.png", &re_hero) &&
+       studio_asset_reg_get_import_meta(&re, "sprites/hero_v2.png", &re_hero) &&
        mt_asset_import_meta_equal(
            (MtAssetImportMetaPair){&re_hero, &hero_meta}) &&
        studio_asset_reg_get_import_meta(&re, "assets/legacy.png", &re_leg) &&
