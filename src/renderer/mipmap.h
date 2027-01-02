@@ -62,8 +62,8 @@ typedef struct {
 
 /** @brief Sampler filter, mipmap mode, and LOD bounds for a texture. */
 typedef struct {
-  bool linear_filter;     /**< True for linear min/mag, false for nearest. */
-  bool trilinear;         /**< True for linear mipmap mode, false for nearest. */
+  bool linear_filter; /**< True for linear min/mag, false for nearest. */
+  bool trilinear;     /**< True for linear mipmap mode, false for nearest. */
   uint32_t max_lod_level; /**< Integer max mip index (`0 .. effective - 1`). */
   float min_lod;          /**< Minimum LOD clamp (always 0.0f). */
   float max_lod;          /**< Maximum LOD clamp (`(float)max_lod_level`). */

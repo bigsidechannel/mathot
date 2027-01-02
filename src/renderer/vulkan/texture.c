@@ -724,9 +724,10 @@ MtResult mt_vk_create_texture_spec(MtRenderer *r, MtImage image,
 MtResult mt_vk_upload_mip_chain_raw(MtRenderer *r,
                                     const MtVkRawMipChainSpec *spec,
                                     MtTexture *out) {
-  if (!r || !spec || !out || !spec->chain_rgba || spec->base_extent.width == 0U ||
-      spec->base_extent.height == 0U || spec->mip_levels == 0U ||
-      spec->mip_levels > MT_MIP_MAX_LEVELS || !next_texture ||
+  if (!r || !spec || !out || !spec->chain_rgba ||
+      spec->base_extent.width == 0U || spec->base_extent.height == 0U ||
+      spec->mip_levels == 0U || spec->mip_levels > MT_MIP_MAX_LEVELS ||
+      !next_texture ||
       (spec->color_space != MT_TEX_COLOR_SRGB &&
        spec->color_space != MT_TEX_COLOR_LINEAR))
     return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "upload_mip_chain_raw",
@@ -833,18 +834,16 @@ bool mt_texture_get_mip_info(const MtRenderer *r, MtTexture texture,
       .alpha_mode = item->options.alpha_mode,
       .mip_mode = item->options.mip_mode,
       .mip_path = item->mip_path,
-      .linear_sampler =
-          mt_mipmap_sampler_spec((MtTextureSamplerQuery){
-              .mip_levels = item->mip_levels,
-              .view_level_count = item->view_level_count,
-              .nearest = false,
-          }),
-      .nearest_sampler =
-          mt_mipmap_sampler_spec((MtTextureSamplerQuery){
-              .mip_levels = item->mip_levels,
-              .view_level_count = item->view_level_count,
-              .nearest = true,
-          }),
+      .linear_sampler = mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+          .mip_levels = item->mip_levels,
+          .view_level_count = item->view_level_count,
+          .nearest = false,
+      }),
+      .nearest_sampler = mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+          .mip_levels = item->mip_levels,
+          .view_level_count = item->view_level_count,
+          .nearest = true,
+      }),
   };
   return true;
 }
