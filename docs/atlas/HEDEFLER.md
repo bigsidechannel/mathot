@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 36/180 (%20,0) · 144 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 37/180 (%20,6) · 143 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -259,7 +259,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-18.07 | 1.x / Diğer 2D Motorlardan Göç Kılavuzları | — | Planlandı |
 | GH-18.08 | Her Belge Kod Örneğinin CI'da Otomatik Derlenmesi (Doctest Disiplini) | D11.2, D18.8, D18.14 | Teslim var |
 
-## 19 · Ekosistem, Paket Yöneticisi, Açık Standart Köprüleri ve Topluluk Altyapısı (0/8)
+## 19 · Ekosistem, Paket Yöneticisi, Açık Standart Köprüleri ve Topluluk Altyapısı (1/8)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -270,7 +270,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-19.05 | Harici Dil Bağlamaları İçin Kararlı Saf C ABI (libmathot_capi) | — | Planlandı |
 | GH-19.06 | Game Jam Hızlı Başlatma ve Tek Tıkla Teslim Modu (mathot_cli.py jam) | — | Planlandı |
 | GH-19.07 | Canlı Dokümantasyon ve Örnek Vitrin Barındırma Otomasyonu | D18.8 | Planlandı |
-| GH-19.08 | İngilizce ürün yüzeyi ve tek belge sitesi | D18.7, D18.8, D18.9, D18.10, D18.11, D18.12, D18.13, D18.14, D18.15, D18.16 | Planlandı |
+| GH-19.08 | İngilizce ürün yüzeyi ve tek belge sitesi | D18.7, D18.8, D18.9, D18.10, D18.11, D18.12, D18.13, D18.14, D18.15, D18.16 | Teslim var |
 
 ## 20 · Mathot 3.0 Ufku — 2.5D Hibrit Derinlik (HD-2D), Yüksek Frekanslı Sunum ve Ticari Ölçek (1/9)
 

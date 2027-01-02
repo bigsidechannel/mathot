@@ -251,7 +251,7 @@ D19 numarası, D15–D18 sıralaması bozulmasın diye sonradan verildi. Faz ola
 - [ ] D18.13 `GH-13.10` `GH-19.08` · `CMakePresets.json` içine tek komutla ekrana görüntü çıkaran `studio` ön ayarı ekle (`desktop` takma adı isteğe bağlı). README Quick Start yalnız başsız `ctest` değil, Studio'yu açan bu akışı göstersin. Ön ayar eksik SDL3 veya `glslc` durumunda anlaşılır hata versin.
 - [ ] D18.14 `GH-19.08` `GH-18.08` · README örnek listesini `examples/` dizinindeki tüm örneklerle eşitle. `world2d` ve `runtime2d` üst seviye akışını gösteren temiz bir örnek ekle. Bir test liste ile dizinin ayrışmasını reddetsin.
 - [ ] D18.15 `GH-19.08` · `apps/studio/README.md` dosyasını gerçek son kullanıcı rehberine çevir. `build-night-normal` gibi kişisel derleme yollarını ve iç `.c` dosya envanterini kaldır. Belge örnek testi kalan komutları çalıştırsın.
-- [ ] D18.16 `GH-19.08` · `include/mathot/*.h` içindeki tüm public API yorumlarını İngilizceye çevir. Bir denetim Türkçe yorumu reddetsin. C23 SDK'yı ana betik yolu olarak belgele. Eski `script_vm.h` bayt kodu VM'in kapsamını ve sınırlarını açıkça yaz.
+- [x] D18.16 `GH-19.08` · `include/mathot/*.h` public yorumları İngilizce (`a6895c3`, merge `1a18cde`). Bildirimler, türler ve imzalar değişmedi. `script_vm.h` C23 SDK'yı ana betik yolu olarak yazar; eski bayt kodu VM yalnız 64-bit tamsayı ifadelerini kapsar ve tipli değer, coroutine, kota veya hata ayıklayıcı adımını kapsamaz. `tests/public_api_lang.py`: `public header comments contain no Turkish-specific letters`. `VERSION` `2.0.0` kalır.
 
 ## BLOCKED_HUMAN
 

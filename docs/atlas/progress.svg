@@ -677,7 +677,7 @@
 <text x="560" y="870" font-size="13" font-weight="400" fill="#b1bfd0" text-anchor="start">20.12</text>
 <text x="1034" y="870" font-size="13" font-weight="400" fill="#b1bfd0" text-anchor="end">30.12</text>
 <text x="30" y="910" font-size="17" font-weight="700" fill="#eef5ff" text-anchor="start">Geliştirme paketleri</text>
-<text x="1050" y="910" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="end">145/157   ·   Hedef oranına dahil edilmez</text>
+<text x="1050" y="910" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="end">146/157   ·   Hedef oranına dahil edilmez</text>
 <rect x="30.0" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <rect x="36.496815286624205" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <rect x="42.99363057324841" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
@@ -834,6 +834,6 @@
 <rect x="1024.0127388535034" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
 <rect x="1030.5095541401274" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
 <rect x="1037.0063694267517" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
-<rect x="1043.503184713376" y="924" width="5.327388535031847" height="14" rx="1" fill="#65748a"/>
+<rect x="1043.503184713376" y="924" width="5.327388535031847" height="14" rx="1" fill="#42d392"/>
 <text x="30" y="970" font-size="16" font-weight="400" fill="#b1bfd0" text-anchor="start">Her numaralı kare bir kabul ölçütü. Alan ve kare numarası birlikte kayıt kodunu verir (ör. 06.05).</text>
 </g></svg>

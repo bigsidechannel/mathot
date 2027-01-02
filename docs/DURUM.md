@@ -131,12 +131,14 @@ D18.3 (`GH-13.10`) ile tek Windows x64 motor paketi `mathot-2.0.0-Apps-Windows-x
 
 D18.4 (`GH-13.10`) ile tek Linux x64 motor paketi `mathot-2.0.0-Apps-Linux-x86_64.tar.gz` (SHA-256 `779adc151c931eb0e5e4f5505d27f5c8f6e7c1d872ffbe7ec355c6e722365c90`) üretildi. Paket kaynak ağacından ayrı kuruldu; Studio kaynak dışı `/content/mathot-games/Deneme` oyununu üretti, Player duman testi ve SDK tüketicisi (`mathot 2.0.0`, `graphics`) geçti. Ekran Xvfb + `llvmpipe`. Fiziksel GPU, tam 6 profil ve `studio-dev --update` bu pakette yok. `VERSION` `2.0.0` kalır.
 
+D18.16 (`GH-19.08`, `a6895c3`, merge `1a18cde`) ile `include/mathot/*.h` public yorumları İngilizceye alındı. Bildirimler ve imzalar değişmedi. `script_vm.h` C23 SDK'yı ana betik yolu olarak belgeler ve eski bayt kodu VM'in sınırını yazar. `tests/public_api_lang.py` Türkçeye özgü harf bırakmadı. `VERSION` `2.0.0` kalır.
+
 D17.10 (`GH-07.11`, `71f9b8d`/`6de7306`/`0d4e4b8`/`02a01da`) ile **Faz 3** kapandı. `tools/product_shots/capture.py` gerçek Studio'dan bağımsız Hub, Empty 2D (`empty_2d`, 0 düğüm), gömülü örnek sahne (7 düğüm) ve HUD bağlama akışını `1360×824` ile `960×660` pencerede `ui_scale=1.0` ve `clipped=0` olarak kaydetti. Görseller `docs/product-shots/` altındadır. `product-shots.json` Mathot `2.0.0`, kaynak commit `02a01da` ve örnek sahneyi (Hub'dan yüklenen 7 düğüm, 1 değişken, 1 HUD bağ, canlı önizleme `Score 30`) yazar. Colab `mathot-work` tam 6 profili `02a01da` üzerinde geçti: CPU 99/99, 99/99, 99/99 ve GCC 13 Release 98/98; `build-gpu` ve `build-gpu-asan` 135/135; `0` VUID, `0` SYNC-HAZARD, `0` sanitizer; çekimler iki profilde bayt bayt aynı; `PLAYER_EDITOR_SYMS=0`; API belgesi `419` işlev. Çizici `llvmpipe` (LLVM 20.1.2, Vulkan 1.4.318). Fiziksel GPU sınanmadı. Public SDK ve `VERSION` (`2.0.0`) değişmedi.
 
 ## Sıradaki iş
 
 [#96 İlk kullanıcı akışı](https://github.com/melihbaha/mathot/issues/96)
-ayrı izleniyor. **Faz 1 (D15.1–D15.8), Faz 2 (D16.1–D16.7), Faz 2.5 (D19.1–D19.7) ve Faz 3 (D17.1–D17.11) tamamlandı.** Faz 4'te D18.1, D18.2, D18.3 ve D18.4 kapandı. Sırada **D18.5** var.
+ayrı izleniyor. **Faz 1 (D15.1–D15.8), Faz 2 (D16.1–D16.7), Faz 2.5 (D19.1–D19.7) ve Faz 3 (D17.1–D17.11) tamamlandı.** Faz 4'te D18.1, D18.2, D18.3, D18.4 ve D18.16 kapandı. Sırada **D18.5** var.
 Önce [mimari kararları](kararlar/006-profesyonel-studio.md) ve [D15–D19 kuyruğunu](DALGA_KUYRUGU.md) oku.
 D15 oyun mantığı, D16 çizim, D19 (Faz 2.5) public C23 SDK ve font, D17 Studio, D18 dağıtım ve İngilizce ürün dili işlerini kapsar.
 Dış denetim bulguları bu kuyruğa işlendi, [bölüm 8](kararlar/006-profesyonel-studio.md#8--dış-kullanıcı-denetimi-bulguları) hangi bulgunun hangi pakette olduğunu gösterir.
