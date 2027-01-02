@@ -1,4 +1,5 @@
 #include "editor_internal.h"
+#include "mipmap.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -368,6 +369,16 @@ static bool aa_reopen(Studio *s, char **args) {
             deps.broken_refs);
     return false;
   }
+  const Media *extra_m = studio_find(s, "assets/extra.png");
+  MtTextureMipInfo extra_mip = {0};
+  if (!extra_m ||
+      !mt_texture_get_mip_info(s->renderer, extra_m->texture, &extra_mip) ||
+      extra_mip.mip_mode != MT_TEX_MIPS_ON || extra_mip.mip_levels <= 1U ||
+      extra_mip.view_level_count != extra_mip.mip_levels) {
+    fprintf(stderr, "asset_adv reopen: D16.2 extra.png mip chain invalid\n");
+    s->layout.viewport = saved_vp;
+    return false;
+  }
   printf("ASSET_ADV_RENAME_OK hero_id=%llu sfx_id=%llu refs=%d "
          "bad_meta_rejected=10 import_meta=1\n",
          (unsigned long long)hero_id, (unsigned long long)sfx_id,
@@ -595,6 +606,20 @@ static bool aa_reopen(Studio *s, char **args) {
       !mt_asset_import_meta_equal(
           (MtAssetImportMetaPair){&moved_meta, &hero_final_meta})) {
     fprintf(stderr, "asset_adv reopen: D16.1 set_import_meta failed\n");
+    s->layout.viewport = saved_vp;
+    return false;
+  }
+
+  const Media *hero_final_m =
+      studio_find(s, "assets/chars/hero_disk_moved.png");
+  MtTextureMipInfo hero_mip = {0};
+  if (!hero_final_m ||
+      !mt_texture_get_mip_info(s->renderer, hero_final_m->texture, &hero_mip) ||
+      hero_mip.mip_mode != MT_TEX_MIPS_OFF || hero_mip.mip_levels != 1U ||
+      hero_mip.view_level_count != 1U ||
+      hero_mip.alpha_mode != MT_TEX_ALPHA_PREMULTIPLIED) {
+    fprintf(stderr,
+            "asset_adv reopen: D16.2 hero_final_meta GPU mip update failed\n");
     s->layout.viewport = saved_vp;
     return false;
   }

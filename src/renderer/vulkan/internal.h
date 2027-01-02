@@ -1,6 +1,7 @@
 #ifndef MT_VULKAN_INTERNAL_H
 #define MT_VULKAN_INTERNAL_H
 #include <mathot/renderer.h>
+#include "../mipmap.h"
 #include "../../platform/window.h"
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
@@ -33,6 +34,13 @@ typedef struct MtGpuTexture {
   VkImageView view;
   MtVkAlloc allocation;
   VkExtent2D size;
+  VkFormat format;
+  uint32_t mip_levels;
+  uint32_t view_level_count;
+  MtTextureCreateOptions options;
+  MtTextureMipPath mip_path;
+  bool supports_linear_blit;
+  bool supports_transfer_src;
   VkDescriptorSet descriptor;
   MtDescriptorChunk *descriptor_chunk;
   VkDescriptorSet descriptor_nearest;
@@ -193,6 +201,16 @@ MtResult mt_vk_alloc_write(MtRenderer *r, MtVkAlloc *alloc, const void *src,
 MtResult mt_vk_alloc_read(MtRenderer *r, MtVkAlloc *alloc, void *dst,
                           VkDeviceSize size);
 void mt_vk_free_buffer(MtRenderer *r, MtGpuBuffer *buffer);
+typedef struct {
+  MtTextureCreateOptions options;
+  VkFormat format_override;
+  bool force_no_linear_blit;
+} MtVkTextureSpec;
+
+MtResult mt_vk_create_texture_spec(MtRenderer *r, MtImage image,
+                                   MtVkTextureSpec spec, MtTexture *out);
+MtResult mt_vk_readback_mip(MtRenderer *r, MtTexture texture,
+                            uint32_t mip_level, MtImage *out);
 void mt_vk_free_textures(MtRenderer *r);
 MtResult mt_vk_upload_image(MtRenderer *r, MtImage image, MtGpuTexture *item);
 MtGpuTexture *mt_vk_texture(MtRenderer *r, MtTexture texture);

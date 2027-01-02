@@ -254,12 +254,33 @@ static SDL_Surface *read_png(const char *path) {
   return rgba;
 }
 
-bool studio_lib_upload(Studio *s, SDL_Surface *src, MtTexture *out) {
-  return src && src->pitch == src->w * 4 &&
-         mt_texture_create(
+MtTextureCreateOptions
+studio_lib_texture_options(const MtAssetImportMeta *meta) {
+  if (!meta)
+    return mt_texture_options_default();
+  return (MtTextureCreateOptions){
+      .color_space = meta->color_space == MT_ASSET_COLOR_LINEAR
+                         ? MT_TEX_COLOR_LINEAR
+                         : MT_TEX_COLOR_SRGB,
+      .alpha_mode = meta->alpha_mode == MT_ASSET_ALPHA_PREMULTIPLIED
+                        ? MT_TEX_ALPHA_PREMULTIPLIED
+                        : MT_TEX_ALPHA_STRAIGHT,
+      .mip_mode =
+          meta->mip_mode == MT_ASSET_MIPS_ON ? MT_TEX_MIPS_ON : MT_TEX_MIPS_OFF,
+  };
+}
+
+bool studio_lib_upload_ex(Studio *s, SDL_Surface *src,
+                          MtTextureCreateOptions options, MtTexture *out) {
+  return s && s->renderer && src && src->pitch == src->w * 4 &&
+         mt_texture_create_ex(
              s->renderer,
              (MtImage){(unsigned)src->w, (unsigned)src->h, src->pixels},
-             out) == MT_SUCCESS;
+             options, out) == MT_SUCCESS;
+}
+
+bool studio_lib_upload(Studio *s, SDL_Surface *src, MtTexture *out) {
+  return studio_lib_upload_ex(s, src, mt_texture_options_default(), out);
 }
 
 SDL_Surface *studio_lib_builtin(const char *name) {
@@ -325,7 +346,9 @@ bool studio_lib_decode(Studio *s, Media *m, const char *path) {
     return ok;
   }
   SDL_Surface *image = read_png(path);
-  bool ok = studio_lib_upload(s, image, &m->texture);
+  const MtTextureCreateOptions opts =
+      studio_lib_texture_options(&m->import_meta);
+  bool ok = studio_lib_upload_ex(s, image, opts, &m->texture);
   if (ok)
     m->aspect = (float)image->w / (float)image->h;
   SDL_DestroySurface(image);
@@ -379,6 +402,11 @@ bool studio_lib_add_file_meta(Studio *s, const char *file, const char *src,
   if (studio_find(s, m.path)) {
     studio_status(s, "Asset name is already in use.");
     return false;
+  }
+  if (!explicit_meta && !src && !m.audio) {
+    MtAssetImportMeta reg_meta = mt_asset_import_meta_legacy();
+    if (studio_asset_reg_get_import_meta(&s->asset_registry, m.path, &reg_meta))
+      m.import_meta = reg_meta;
   }
   char dst[1280];
   char dir[1280];

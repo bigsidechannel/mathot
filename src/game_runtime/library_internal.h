@@ -1,6 +1,7 @@
 #ifndef MATHOT_STUDIO_LIBRARY_INTERNAL_H
 #define MATHOT_STUDIO_LIBRARY_INTERNAL_H
 
+#include "mipmap.h"
 #include "studio.h"
 #include <errno.h>
 #include <math.h>
@@ -15,6 +16,10 @@ typedef struct {
   int depth;
 } AssetScanCtx;
 
+MtTextureCreateOptions
+studio_lib_texture_options(const MtAssetImportMeta *meta);
+bool studio_lib_upload_ex(Studio *s, SDL_Surface *src,
+                          MtTextureCreateOptions options, MtTexture *out);
 bool studio_lib_upload(Studio *s, SDL_Surface *src, MtTexture *out);
 SDL_Surface *studio_lib_builtin(const char *name);
 bool studio_lib_sheet(Studio *s, bool icons);

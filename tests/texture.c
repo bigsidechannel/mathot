@@ -3,6 +3,7 @@
 #include <string.h>
 
 void test_texture_reuse(MtRenderer *renderer, bool measure);
+void test_texture_mipmaps(MtRenderer *renderer);
 
 int main(int argc, char **argv) {
   const bool measure = argc == 2 && strcmp(argv[1], "--measure") == 0;
@@ -54,6 +55,8 @@ int main(int argc, char **argv) {
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(mt_renderer_stats(r).textures_destroyed == 3);
   test_texture_reuse(r, measure);
+  if (!measure)
+    test_texture_mipmaps(r);
   mt_renderer_destroy(r);
   mt_window_destroy(w);
   return 0;

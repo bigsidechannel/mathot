@@ -59,6 +59,7 @@ mathot_module(ai_physics2 src/ai_physics2/ai_physics2.c)
 mathot_module(script src/script/script_vm.c src/script/script_compiler.c src/script/script_vm2.c src/script/script2_compiler.c)
 include(cmake/ScriptAot.cmake)
 mathot_module(soft2d src/renderer/soft2d/soft2d.c)
+mathot_module(mipmap src/renderer/mipmap.c)
 mathot_module(net src/net/net_replay.c)
 mathot_module(audio_dsp src/audio_dsp/audio_dsp.c)
 mathot_module(i18n src/i18n/i18n.c)
@@ -147,6 +148,8 @@ if(PROJECT_IS_TOP_LEVEL)
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests/aot")
     endif()
     mathot_test(soft2d soft2d)
+    mathot_test(renderer mipmap)
+    target_include_directories(mathot_mipmap_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/renderer")
     mathot_test(product product)
     mathot_test(tween tween)
     mathot_test(noise noise)
@@ -258,6 +261,7 @@ if(MATHOT_GRAPHICS)
       src/game_runtime/export_pak.c)
     target_include_directories(mathot_studio_runtime PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}/src/game_runtime"
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/renderer"
       "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
     target_link_libraries(mathot_studio_runtime PRIVATE mathot_editor_core mathot::mathot SDL3::SDL3)
@@ -315,6 +319,7 @@ if(MATHOT_GRAPHICS)
     set_target_properties(mathot_editor_app PROPERTIES OUTPUT_NAME mathot-editor)
     target_include_directories(mathot_editor_app PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}/src/game_runtime"
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/renderer"
       "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
     target_link_libraries(mathot_editor_app PRIVATE mathot_studio_runtime mathot_editor_core mathot::mathot SDL3::SDL3)
@@ -326,6 +331,7 @@ if(MATHOT_GRAPHICS)
     set_target_properties(mathot_player PROPERTIES OUTPUT_NAME mathot-player)
     target_include_directories(mathot_player PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}/src/game_runtime"
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/renderer"
       "${CMAKE_CURRENT_SOURCE_DIR}/apps/studio"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/editor")
     target_link_libraries(mathot_player PRIVATE mathot_studio_runtime mathot_editor_core mathot::mathot SDL3::SDL3)
@@ -376,7 +382,7 @@ if(MATHOT_GRAPHICS)
       target_link_libraries(mathot_device_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
       mathot_test(renderer texture)
       target_compile_definitions(mathot_renderer PRIVATE MT_MEASURE_UPLOAD)
-      target_sources(mathot_texture_test PRIVATE tests/texture_reuse.c)
+      target_sources(mathot_texture_test PRIVATE tests/texture_reuse.c tests/texture_mipmaps.c)
       target_link_libraries(mathot_texture_test PRIVATE SDL3::SDL3 Vulkan::Vulkan)
       mathot_test(renderer shader)
       mathot_test(renderer sprites)

@@ -688,7 +688,7 @@ bool studio_reimport_asset(Studio *s, StudioAssetReimport spec) {
     studio_status(s, "Reimport rejected; previous preview preserved.");
     return false;
   }
-  Media cand = {.audio = want_wav};
+  Media cand = {.audio = want_wav, .import_meta = existing->import_meta};
   if (!studio_lib_decode(s, &cand, spec.src_path)) {
     if (cand.texture.id && s->renderer)
       (void)mt_texture_release(s->renderer, cand.texture);
@@ -792,12 +792,29 @@ bool studio_set_asset_import_meta(Studio *s, const char *rel_path,
       s->asset_registry.items[reg_idx].import_meta;
   const MtAssetImportMeta prev_media = m->import_meta;
   meta.has_explicit = true;
+  Media rebuilt = {.audio = false, .import_meta = meta};
+  bool has_rebuilt = false;
+  if (s->renderer && !m->broken && !m->stale_preview && m->texture.id) {
+    char disk_path[1280];
+    if (studio_lib_full_path(s, rel_path, disk_path, sizeof disk_path) &&
+        studio_lib_decode(s, &rebuilt, disk_path)) {
+      has_rebuilt = true;
+    }
+  }
   s->asset_registry.items[reg_idx].import_meta = meta;
   m->import_meta = meta;
   if (!studio_asset_reg_save(&s->asset_registry, meta_path)) {
+    if (has_rebuilt && rebuilt.texture.id)
+      (void)mt_texture_release(s->renderer, rebuilt.texture);
     s->asset_registry.items[reg_idx].import_meta = prev_reg;
     m->import_meta = prev_media;
     return false;
+  }
+  if (has_rebuilt) {
+    if (m->texture.id)
+      (void)mt_texture_release(s->renderer, m->texture);
+    m->texture = rebuilt.texture;
+    m->aspect = rebuilt.aspect;
   }
   return true;
 }
@@ -1022,6 +1039,24 @@ static int studio_asset_sync_registry_impl(Studio *s, bool explicit_sync) {
       m->import_meta = resolved;
     } else if (!m->import_meta.has_explicit) {
       m->import_meta = mt_asset_import_meta_legacy();
+    }
+    if (s->renderer && !m->broken && !m->stale_preview && m->texture.id) {
+      const MtTextureCreateOptions want_opts =
+          studio_lib_texture_options(&m->import_meta);
+      MtTextureMipInfo cur_info = {0};
+      if (mt_texture_get_mip_info(s->renderer, m->texture, &cur_info) &&
+          (cur_info.color_space != want_opts.color_space ||
+           cur_info.alpha_mode != want_opts.alpha_mode ||
+           cur_info.mip_mode != want_opts.mip_mode)) {
+        char disk_path[1280];
+        Media cand = {.audio = false, .import_meta = m->import_meta};
+        if (studio_lib_full_path(s, m->path, disk_path, sizeof disk_path) &&
+            studio_lib_decode(s, &cand, disk_path)) {
+          (void)mt_texture_release(s->renderer, m->texture);
+          m->texture = cand.texture;
+          m->aspect = cand.aspect;
+        }
+      }
     }
   }
 

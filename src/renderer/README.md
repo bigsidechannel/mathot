@@ -207,3 +207,26 @@ sınar (`ctest --test-dir build-gfx -R sprites -V`).
   çizim bütçesi, 32 karelik tam piksel kamera hareketi (2×2 doğrusal filtre
   negatif kontrolüyle) ve dört pencere oranında (`320x180`, `320x240`,
   `240x240`, `180x320`) saydam katman/karışım eşliğini doğrular.
+
+## Tam Vulkan Mip Zinciri, Bariyer Geçişleri ve Görünüm Aralığı (D16.2)
+
+- Dahili `src/renderer/mipmap.h` / `mipmap.c` modülü (yığın tahsissiz,
+  SDL3/Vulkan bağımsız) `mt_mipmap_calc_levels`, `mt_mipmap_level_extent`,
+  `mt_mipmap_chain_bytes`, `mt_mipmap_choose_path` ve sürekli kutu örtüşmeli
+  renk uzayı (`sRGB`/`Linear`) + alfa (`Straight`/`Premultiplied`) duyarlı
+  RGBA8 küçültmeyi sağlar.
+- `mt_texture_create_ex` (ve Studio/Player `library.c` / `library_assets.c`
+  üzerinden `MtAssetImportMeta`) `mip_mode == OFF` veya `1×1` için tek seviye
+  (`mipLevels = 1`), `mip_mode == ON` için tam `floor(log2(max(w, h))) + 1`
+  zinciri üretir ve `VkImageView` görünüm aralığını `subresourceRange.levelCount
+  = mipLevels` olarak bağlar.
+- Opak veya önceden çarpılmış dokularda aygıt `vkGetPhysicalDeviceFormatProperties`
+  doğrusal blit destekliyorsa her seviye için `TRANSFER_DST_OPTIMAL` →
+  `TRANSFER_SRC_OPTIMAL` → `SHADER_READ_ONLY_OPTIMAL` bariyerleriyle GPU
+  `vkCmdBlitImage` zinciri yürütülür. Saydam kenarlı `Straight` alfa dokularda
+  koyu haleyi önlemek ve doğrusal blit desteklemeyen biçimlerde güvenli yedek
+  sağlamak için CPU doğrusal-ışık/alfa-ağırlıklı mip zinciri tek bir paketli
+  aktarımla yüklenir; desteklenmeyen biçimler `VkImage`/`VkDeviceMemory`
+  sızdırmadan `MT_ERROR_UNSUPPORTED` döndürür.
+- Doğrulama: başsız CPU `renderer.mipmap` (`tests/mipmap.c`) ve Vulkan GPU
+  `renderer.texture` (`tests/texture.c`, `tests/texture_mipmaps.c`).
