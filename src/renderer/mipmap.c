@@ -1,6 +1,5 @@
 #include "mipmap.h"
 #include <math.h>
-#include <string.h>
 
 enum : uint32_t {
   MT_MIP_MAX_LEVELS = 32U,
@@ -262,7 +261,8 @@ bool mt_mipmap_build_chain_rgba8(const MtMipChainSpec *spec, uint8_t *dst_chain,
 
   const size_t base_bytes =
       (size_t)spec->base_extent.width * (size_t)spec->base_extent.height * 4U;
-  memcpy(dst_chain, spec->base_rgba, base_bytes);
+  for (size_t i = 0U; i < base_bytes; ++i)
+    dst_chain[i] = spec->base_rgba[i];
 
   size_t prev_offset = 0U;
   MtMipExtent prev_ext = spec->base_extent;
