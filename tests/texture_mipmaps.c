@@ -30,12 +30,10 @@ static void render_and_present_sprite(MtRenderer *r, MtTexture tex) {
 
 static VkFormat find_unsupported_format(MtRenderer *r) {
   static const VkFormat kCandidates[] = {
-      VK_FORMAT_PVRTC1_2BPP_SRGB_BLOCK_IMG,
-      VK_FORMAT_PVRTC2_4BPP_UNORM_BLOCK_IMG,
-      VK_FORMAT_ASTC_12x12_SRGB_BLOCK,
-      VK_FORMAT_R64G64B64A64_SFLOAT,
-      VK_FORMAT_G16_B16_R16_3PLANE_420_UNORM,
-      VK_FORMAT_R10X6G10X6B10X6A10X6_UNORM_4PACK16,
+      VK_FORMAT_R64G64B64A64_SFLOAT,   VK_FORMAT_R64G64B64_SFLOAT,
+      VK_FORMAT_R64G64_SFLOAT,         VK_FORMAT_R64_SFLOAT,
+      VK_FORMAT_ASTC_12x12_SRGB_BLOCK, VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK,
+      VK_FORMAT_EAC_R11_UNORM_BLOCK,
   };
   const VkFormatFeatureFlags required =
       (VkFormatFeatureFlags)VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
