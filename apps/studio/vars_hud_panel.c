@@ -14,6 +14,12 @@ typedef struct {
   float gap_y;
 } VhFlowRow;
 
+static float vh_btn_w(Studio *s, const char *label, float min_w) {
+  if (!s || !label)
+    return min_w;
+  return fmaxf(min_w, ceilf(studio_ui_text_width(s, 1, label)) + 16.0f);
+}
+
 static MtRect vh_flow_next(VhFlowRow *f, float bw) {
   const float max_w = fmaxf(20.0f, f->right - f->left);
   const float clamped_w = fminf(bw, max_w);
@@ -679,33 +685,41 @@ void studio_vars_panel_draw(Studio *s, float rx, float ry, float rw, float rh) {
                     .row_h = 21.0f,
                     .gap_x = 4.0f,
                     .gap_y = 3.0f};
-  studio_ui_ui_button(s, vh_flow_next(&flow, 68.0f), VAR_DRAFT_TYPE, 0, -1,
-                      type_lbl, false, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 70.0f), VAR_DRAFT_SCOPE, 0, -1,
-                      scope_lbl, false, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 58.0f), VAR_DRAFT_PERSIST, 0, -1,
-                      s->edit->var_draft_persist ? "Save:Y" : "Save:N",
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, type_lbl, 68.0f)),
+                      VAR_DRAFT_TYPE, 0, -1, type_lbl, false, !editable,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, scope_lbl, 70.0f)),
+                      VAR_DRAFT_SCOPE, 0, -1, scope_lbl, false, !editable,
+                      BTN_DEFAULT);
+  const char *save_lbl = s->edit->var_draft_persist ? "Save:Y" : "Save:N";
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, save_lbl, 58.0f)),
+                      VAR_DRAFT_PERSIST, 0, -1, save_lbl,
                       s->edit->var_draft_persist, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 48.0f), VAR_ADD, 0, -1, "+ Var",
-                      false, !editable || count >= MT_VAR_STORE_MAX, BTN_PLAY);
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, "+ Var", 48.0f)),
+                      VAR_ADD, 0, -1, "+ Var", false,
+                      !editable || count >= MT_VAR_STORE_MAX, BTN_PLAY);
 
   const bool has_sel = count > 0U;
   const MtVarEntry *sel =
       has_sel ? mt_var_at(&s->var_store, (size_t)s->edit->selected_var_idx)
               : NULL;
-  studio_ui_ui_button(s, vh_flow_next(&flow, 24.0f), VAR_VAL_DEC, 0, -1, "-",
+  studio_ui_ui_button(s, vh_flow_next(&flow, 26.0f), VAR_VAL_DEC, 0, -1, "-",
                       false, !editable || !has_sel, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 24.0f), VAR_VAL_INC, 0, -1, "+",
+  studio_ui_ui_button(s, vh_flow_next(&flow, 26.0f), VAR_VAL_INC, 0, -1, "+",
                       false, !editable || !has_sel, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 54.0f), VAR_TOGGLE_PERSIST, 0, -1,
-                      "Persist", sel && sel->persistent, !editable || !has_sel,
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, "Persist", 56.0f)),
+                      VAR_TOGGLE_PERSIST, 0, -1, "Persist",
+                      sel && sel->persistent, !editable || !has_sel,
                       BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 54.0f), VAR_CHANGE_SCOPE, 0, -1,
-                      "Scope>", false, !editable || !has_sel, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 54.0f), VAR_RENAME, 0, -1,
-                      "Rename", false, !editable || !has_sel, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&flow, 36.0f), VAR_DELETE, 0, -1, "Del",
-                      false, !editable || !has_sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, "Scope>", 56.0f)),
+                      VAR_CHANGE_SCOPE, 0, -1, "Scope>", false,
+                      !editable || !has_sel, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, "Rename", 56.0f)),
+                      VAR_RENAME, 0, -1, "Rename", false, !editable || !has_sel,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&flow, vh_btn_w(s, "Del", 38.0f)),
+                      VAR_DELETE, 0, -1, "Del", false, !editable || !has_sel,
+                      BTN_DEFAULT);
 
   const float list_top = flow.y + flow.row_h + 5.0f;
   const float list_h = fmaxf(20.0f, (ry + rh) - list_top - 4.0f);
@@ -790,38 +804,47 @@ void studio_hud_panel_draw(Studio *s, float rx, float ry, float rw, float rh) {
                   .row_h = 21.0f,
                   .gap_x = 4.0f,
                   .gap_y = 3.0f};
-  studio_ui_ui_button(s, vh_flow_next(&r1, 56.0f), SYS_UI_PREVIEW, 0, -1,
-                      "Preview", s->hud_edit_preview, false, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 48.0f), SYS_UI_ADD, 0, -1, "+ Bar",
-                      false, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 48.0f), SYS_UI_ADD, 1, -1, "+ Btn",
-                      false, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 48.0f), SYS_UI_ADD, 3, -1, "+ Lbl",
-                      false, !editable, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 42.0f), SYS_UI_SELECT, 0, -1, "Next",
-                      false, s->game_ui.count <= 0, BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 52.0f), SYS_UI_ANCHOR, 0, -1,
-                      "Anchor", false, !editable || s->game_ui.count <= 0,
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "Preview", 58.0f)),
+                      SYS_UI_PREVIEW, 0, -1, "Preview", s->hud_edit_preview,
+                      false, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "+ Bar", 50.0f)),
+                      SYS_UI_ADD, 0, -1, "+ Bar", false, !editable,
                       BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 68.0f), SYS_UI_BIND_SCORE, 0, -1,
-                      "Bind Score", false, !editable || s->game_ui.count <= 0,
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "+ Btn", 50.0f)),
+                      SYS_UI_ADD, 1, -1, "+ Btn", false, !editable,
                       BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 44.0f), SYS_UI_ADD, 2, -1, "Clear",
-                      false, !editable || s->game_ui.count <= 0, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "+ Lbl", 50.0f)),
+                      SYS_UI_ADD, 3, -1, "+ Lbl", false, !editable,
+                      BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "Next", 44.0f)),
+                      SYS_UI_SELECT, 0, -1, "Next", false,
+                      s->game_ui.count <= 0, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "Anchor", 56.0f)),
+                      SYS_UI_ANCHOR, 0, -1, "Anchor", false,
+                      !editable || s->game_ui.count <= 0, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "Bind Score", 72.0f)),
+                      SYS_UI_BIND_SCORE, 0, -1, "Bind Score", false,
+                      !editable || s->game_ui.count <= 0, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, "Clear", 48.0f)),
+                      SYS_UI_ADD, 2, -1, "Clear", false,
+                      !editable || s->game_ui.count <= 0, BTN_DEFAULT);
   const bool is_tr = SDL_strcmp(s->game_ui.i18n.active_locale, "tr") == 0;
-  studio_ui_ui_button(s, vh_flow_next(&r1, 32.0f), SYS_UI_LOCALE, 0, -1,
-                      is_tr ? "TR" : "EN", is_tr, !editable, BTN_DEFAULT);
+  const char *loc_lbl = is_tr ? "TR" : "EN";
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, loc_lbl, 34.0f)),
+                      SYS_UI_LOCALE, 0, -1, loc_lbl, is_tr, !editable,
+                      BTN_DEFAULT);
   char ts_lbl[12];
   SDL_snprintf(
       ts_lbl, sizeof ts_lbl, "%.2gx",
       (double)(s->game_ui.text_scale > 0.1f ? s->game_ui.text_scale : 1.0f));
-  studio_ui_ui_button(s, vh_flow_next(&r1, 40.0f), SYS_UI_TEXT_SCALE, 0, -1,
-                      ts_lbl, s->game_ui.text_scale > 1.05f, !editable,
-                      BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, ts_lbl, 42.0f)),
+                      SYS_UI_TEXT_SCALE, 0, -1, ts_lbl,
+                      s->game_ui.text_scale > 1.05f, !editable, BTN_DEFAULT);
   static const char *const kAspects[4] = {"Auto", "16:9", "4:3", "9:16"};
   const int asp = SDL_clamp(s->hud_preview_aspect, 0, 3);
-  studio_ui_ui_button(s, vh_flow_next(&r1, 42.0f), SYS_UI_ASPECT, 0, -1,
-                      kAspects[asp], asp != 0, false, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r1, vh_btn_w(s, kAspects[asp], 44.0f)),
+                      SYS_UI_ASPECT, 0, -1, kAspects[asp], asp != 0, false,
+                      BTN_DEFAULT);
 
   /* Evaluate bank diagnostics cleanly without mutating saved state. */
   int broken_count = 0;
@@ -871,35 +894,41 @@ void studio_hud_panel_draw(Studio *s, float rx, float ry, float rw, float rh) {
                   .row_h = 21.0f,
                   .gap_x = 4.0f,
                   .gap_y = 3.0f};
-  studio_ui_ui_button(s, vh_flow_next(&r2, 66.0f), HUD_BIND_KIND, 0, -1,
-                      kKindLbls[bkind], cur_b != NULL, !editable || !sel_w,
-                      BTN_DEFAULT);
-  studio_ui_ui_button(s, vh_flow_next(&r2, 92.0f), HUD_BIND_VAR, 0, -1, var_lbl,
-                      cur_b != NULL, !editable || !sel_w, BTN_DEFAULT);
+  studio_ui_ui_button(
+      s, vh_flow_next(&r2, vh_btn_w(s, kKindLbls[bkind], 68.0f)), HUD_BIND_KIND,
+      0, -1, kKindLbls[bkind], cur_b != NULL, !editable || !sel_w, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r2, vh_btn_w(s, var_lbl, 86.0f)),
+                      HUD_BIND_VAR, 0, -1, var_lbl, cur_b != NULL,
+                      !editable || !sel_w, BTN_DEFAULT);
   if (bkind == MT_HUD_BIND_TEXT) {
-    studio_ui_ui_button(s, vh_flow_next(&r2, 68.0f), HUD_BIND_FORMAT, 0, -1,
-                        "Template", false, !editable || !sel_w, BTN_DEFAULT);
+    studio_ui_ui_button(s, vh_flow_next(&r2, vh_btn_w(s, "Template", 68.0f)),
+                        HUD_BIND_FORMAT, 0, -1, "Template", false,
+                        !editable || !sel_w, BTN_DEFAULT);
   } else if (bkind == MT_HUD_BIND_BAR) {
     char rng_lbl[24] = "Rng:0..100";
     if (cur_b)
       SDL_snprintf(rng_lbl, sizeof(rng_lbl), "0..%.0f",
                    (double)cur_b->bar_range.max_value);
-    studio_ui_ui_button(s, vh_flow_next(&r2, 72.0f), HUD_BIND_RANGE, 0, -1,
-                        rng_lbl, false, !editable || !sel_w, BTN_DEFAULT);
+    studio_ui_ui_button(s, vh_flow_next(&r2, vh_btn_w(s, rng_lbl, 68.0f)),
+                        HUD_BIND_RANGE, 0, -1, rng_lbl, false,
+                        !editable || !sel_w, BTN_DEFAULT);
   } else {
     const char *vmode =
         !cur_b ? "Vis:Mode"
         : cur_b->vis_mode == MT_HUD_VIS_BOOL
             ? (cur_b->invert_bool ? "Vis:!Bool" : "Vis:Bool")
             : (cur_b->cmp_op == MT_RULE_CMP_GE ? "Vis:>=1" : "Vis:>0");
-    studio_ui_ui_button(s, vh_flow_next(&r2, 68.0f), HUD_BIND_VIS_MODE, 0, -1,
-                        vmode, false, !editable || !sel_w, BTN_DEFAULT);
+    studio_ui_ui_button(s, vh_flow_next(&r2, vh_btn_w(s, vmode, 68.0f)),
+                        HUD_BIND_VIS_MODE, 0, -1, vmode, false,
+                        !editable || !sel_w, BTN_DEFAULT);
   }
-  studio_ui_ui_button(s, vh_flow_next(&r2, 50.0f), HUD_BIND_REMOVE, 0, -1,
-                      "Unbind", false, !editable || !cur_b, BTN_DEFAULT);
+  studio_ui_ui_button(s, vh_flow_next(&r2, vh_btn_w(s, "Unbind", 54.0f)),
+                      HUD_BIND_REMOVE, 0, -1, "Unbind", false,
+                      !editable || !cur_b, BTN_DEFAULT);
   if (broken_count > 0) {
-    studio_ui_ui_button(s, vh_flow_next(&r2, 64.0f), HUD_BIND_REPAIR, 0, -1,
-                        "Fix Bind", false, !editable, BTN_PLAY);
+    studio_ui_ui_button(s, vh_flow_next(&r2, vh_btn_w(s, "Fix Bind", 66.0f)),
+                        HUD_BIND_REPAIR, 0, -1, "Fix Bind", false, !editable,
+                        BTN_PLAY);
   }
 
   /* Row 3: Live Evaluated Preview & Broken-Binding Diagnostic card. */

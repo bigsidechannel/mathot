@@ -293,16 +293,30 @@ void drawer_systems_browser(Studio *s, float rx, float ry, float rw, float rh) {
         kname = "-";
       char lbl[24];
       SDL_snprintf(lbl, sizeof lbl, "%.5s:%.5s", act->name, kname);
-      studio_ui_ui_button(s, flow_next(&flow, 72.0f), SYS_INPUT_REBIND, a_i, -1,
+      const float aw =
+          fmaxf(72.0f, ceilf(studio_ui_text_width(s, 1, lbl)) + 16.0f);
+      studio_ui_ui_button(s, flow_next(&flow, aw), SYS_INPUT_REBIND, a_i, -1,
                           lbl, s->rebind_action_idx == a_i, !editable,
                           BTN_DEFAULT);
     }
-    studio_ui_ui_button(s, flow_next(&flow, 48.0f), SYS_INPUT_ADD, 0, -1,
-                        "+ Act", false, !editable, BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 66.0f), SYS_INPUT_DEADZONE, 0, -1,
-                        "Deadzone", false, !editable, BTN_DEFAULT);
-    studio_ui_ui_button(s, flow_next(&flow, 52.0f), SYS_INPUT_RESET, 0, -1,
-                        "Reset", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(
+        s,
+        flow_next(
+            &flow,
+            fmaxf(48.0f, ceilf(studio_ui_text_width(s, 1, "+ Act")) + 16.0f)),
+        SYS_INPUT_ADD, 0, -1, "+ Act", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(
+        s,
+        flow_next(&flow,
+                  fmaxf(66.0f,
+                        ceilf(studio_ui_text_width(s, 1, "Deadzone")) + 16.0f)),
+        SYS_INPUT_DEADZONE, 0, -1, "Deadzone", false, !editable, BTN_DEFAULT);
+    studio_ui_ui_button(
+        s,
+        flow_next(
+            &flow,
+            fmaxf(52.0f, ceilf(studio_ui_text_width(s, 1, "Reset")) + 16.0f)),
+        SYS_INPUT_RESET, 0, -1, "Reset", false, !editable, BTN_DEFAULT);
     const float dz =
         s->input_map.count > 0 ? s->input_map.items[0].deadzone : 0.2f;
     SDL_snprintf(
