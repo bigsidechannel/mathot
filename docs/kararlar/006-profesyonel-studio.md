@@ -182,6 +182,30 @@ fonta bağlıdır.
   font yedek olarak kalır. Grafiksiz derleme font API'sini açık hatayla reddeder.
   Taslak onaylanmadan D19.6 başlamaz.
 
+**D19.5 · Özel font API ve bağımlılık kararı.**
+
+| Seçenek | Artılar | Eksiler | Karar |
+|---|---|---|---|
+| `stb_truetype.h` 1.28 (TrueType `.ttf`) | Tek başlık C, `stb_image.h` ile aynı sabit commit (`1da9ade1`), MIT/Public Domain lisanslı (`third_party/licenses/stb_truetype.txt`), harici paylaşımlı kütüphane yok, her piksel boyutunda dinamik rasterleştirme, UTF-8 ve kerning desteği | Güvenilmeyen TTF ofsetlerini kendi başına doğrulamaz (Mathot yükleme öncesi sıkı SFNT/tablo/glif sınır doğrulayıcısı uygular) | **Seçildi** (yalnız `MATHOT_GRAPHICS=ON` altında `mathot_download` + SHA-256) |
+| Yalnız hazır bitmap atlas (BMFont/PNG) | Çalışma zamanı rasterleştirme maliyeti yok | Her yazı tipi, boyut ve alfabe için çevrimdışı araç gerektirir; doğrudan `.ttf` yüklemez | **Yedek yol** (gömülü 5×11 font mevcut `mt_ui_text*` ve `font == NULL` yedeği olarak korunur) |
+| FreeType | Tam OpenType/hinting/CFF kapsamı | Ağır çok-dosyalı derleme grafiği, statik C23 SDK ve çapraz paketleme karmaşıklığı | **Reddedildi** |
+
+- **Public C23 API (`include/mathot/ui.h`, İngilizce Doxygen):**
+  - Sabitler: `MT_FONT_MAX_BYTES = 32 * 1024 * 1024` (32 MiB), `MT_FONT_MAX_PIXEL_HEIGHT = 256` (1..256 px).
+  - Türler: opak `MtFont`, değer yapısı `MtFontMetrics` (`pixel_height`, `ascent`, `descent`, `line_gap`, `line_height`).
+  - Yaşam döngüsü ve sorgular (başlıkta her zaman tanımlı):
+    - `mt_font_load_file(const char *path, float pixel_height, MtFont **out)`
+    - `mt_font_load_memory(const void *data, size_t bytes, float pixel_height, MtFont **out)`
+    - `mt_font_destroy(MtFont *font)`
+    - `mt_font_metrics(const MtFont *font, MtFontMetrics *out)`
+    - `mt_font_measure(const MtFont *font, float scale, const char *utf8, MtVec2 *out)`
+    - `mt_font_has_glyph(const MtFont *font, uint32_t codepoint)`
+  - Grafik çizimi (`#ifdef MATHOT_HAS_GRAPHICS`):
+    - `mt_ui_draw_text(MtRenderer *renderer, MtFont *font, MtVec2 position, float scale, const char *utf8, MtColor color)`
+    - `mt_ui_draw_text_wrapped(MtRenderer *renderer, MtFont *font, MtRect bounds, float scale, const char *utf8, MtColor color)`
+- **Glif önbelleği ve ömür güvenliği:** `MtFont` tembel (on-demand) raf-paketli (shelf-packed) RGBA8 glif atlası (`512×512` → `1024×1024` → `2048×2048`, glif çevresi `1 px` saydam-beyaz `(255,255,255,0)` boşluk) tutar. Tüm pikseller beyaz RGB + kapsama alfası taşıdığından `MT_BLEND_ALPHA` + `MT_FILTER_LINEAR` altında koyu hale oluşmaz ve tüm dizge tek `mt_renderer_sprite_regions` çizim çağrısında birleşir. `MtRenderer` kapanış kancası ile `MtFont` ve `MtRenderer` herhangi bir sırada sızıntısız/UAF'sız yok edilir.
+- **UTF-8, eksik glif ve gömülü yedek:** Geçersiz UTF-8 (`overlong`, vekil kod, kesik dizi) `MT_ERROR_INVALID_ARGUMENT` döner ve çıktıyı/kuyruğu korur. Eksik glif sırası: `U+FFFD` → `.notdef` (glif 0, boş değilse) → `'?'` → sentetik yedek kutu. Grafikli derlemede `font == NULL` gömülü 5×11 fonta düşer; grafiksiz (`MATHOT_GRAPHICS=OFF`) derlemede tüm `mt_font_*` işlevleri çıktıyı değiştirmeden `MT_ERROR_UNSUPPORTED` (ve `mt_font_has_glyph` `false`) döner; başsız metin ölçümü mevcut `mt_ui_text_measure` / `mt_ui_text_wrap` üzerinden devam eder.
+
 **Kabul.** Her yeni olay türü ve seçenek için başarı yolu ile geçersiz girdi,
 kuyruk taşması, bilinmeyen SDL olayı ve bellek yetersizliği yolu sınanır.
 `examples/consumer` ve ABI uyumluluk testi eski tüketiciyi değişmeden derler.

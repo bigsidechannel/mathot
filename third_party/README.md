@@ -80,6 +80,18 @@ Bildirimi kopyalarda koru. CMake `MATHOT_DEPS_DIR/stb/stb_image.h` içeriğini
 SHA-256 ile doğrular. Yalnız PNG ve JPEG bellekten çözülür. Linux ve
 Windows'ta aynı küçük [test verileri](../tests/fixtures/README.md) kullanılır.
 
+## stb_truetype 1.28
+
+[1da9ade1](https://github.com/nothings/stb/blob/1da9ade1e66195252114f5da497f244704a6c58d/stb_truetype.h)
+sabitlendi (`stb_image.h` ile aynı commit). İki lisans seçeneğinden
+[MIT](licenses/stb_truetype.txt) kullanılır. Bildirimi kopyalarda koru.
+`MATHOT_GRAPHICS` açıkken CMake `MATHOT_DEPS_DIR/stb/stb_truetype.h`
+içeriğini `428cfe93520f2aed5e413a220b0db5bba5b17e2ebe5a64e4a8efa9eeeb67ec5f`
+SHA-256 özetiyle doğrular. Grafiksiz (`MATHOT_GRAPHICS=OFF`) derleme bu
+dosyayı indirmez ve gerektirmez. `stb_truetype.h` güvenilmeyen dosyalarda
+sınır denetimi yapmadığından, Mathot yükleme öncesi tüm SFNT/TrueType tablo
+ve glif ofsetlerini sıkı sınır doğrulayıcısından geçirir.
+
 ## miniaudio 0.11.26
 
 [David Reid, 0.11.26](https://github.com/mackron/miniaudio/releases/tag/0.11.26)

@@ -78,7 +78,7 @@ def test_windows_packager(tmp: Path) -> None:
     (syn_root / "assets" / "editor" / "icon.bin").write_bytes(b"ICON")
     (syn_root / "assets" / "editor" / "OFL.txt").write_text("OFL\n", encoding="utf-8")
     (syn_root / "third_party" / "README.md").write_text("# Third Party\n", encoding="utf-8")
-    for lf in ("tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "Tracy.txt"):
+    for lf in ("tomlc17.txt", "stb_image.txt", "stb_truetype.txt", "miniaudio.txt", "SDL3.txt", "Tracy.txt"):
         (syn_root / "third_party" / "licenses" / lf).write_text(f"{lf} license\n", encoding="utf-8")
     (syn_root / "LICENSE").write_text("MIT\n", encoding="utf-8")
 
@@ -130,6 +130,7 @@ def test_windows_packager(tmp: Path) -> None:
             "LICENSES/third_party.md",
             "LICENSES/licenses/tomlc17.txt",
             "LICENSES/licenses/stb_image.txt",
+            "LICENSES/licenses/stb_truetype.txt",
             "LICENSES/licenses/miniaudio.txt",
             "LICENSES/licenses/SDL3.txt",
             "LICENSES/licenses/OFL.txt",
@@ -316,6 +317,7 @@ def test_linux_packager(tmp: Path) -> None:
             "LICENSES/third_party.md",
             "LICENSES/licenses/tomlc17.txt",
             "LICENSES/licenses/stb_image.txt",
+            "LICENSES/licenses/stb_truetype.txt",
             "LICENSES/licenses/miniaudio.txt",
         ):
             key = f"{pkg_name}/{rel}"

@@ -272,6 +272,8 @@ def _sdk_names(files: dict[str, Entry]) -> list[str]:
     names = []
     if "MATHOT_HAS_FILES" in flags:
         names.extend(("tomlc17.txt", "stb_image.txt"))
+    if "MATHOT_HAS_GRAPHICS" in flags:
+        names.append("stb_truetype.txt")
     if "MATHOT_HAS_AUDIO" in flags:
         if "MATHOT_HAS_FILES" not in flags:
             raise ValueError("Ses modülü dosya modülünü gerektirir.")

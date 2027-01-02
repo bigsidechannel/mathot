@@ -261,7 +261,7 @@ def check_packager(root: Path, valid_proj: Path) -> None:
     for rel in (
         "oyna.sh", "mathot-player", "VERSION.txt", "LICENSES/third_party.md",
         "LICENSES/licenses/tomlc17.txt",
-        "LICENSES/licenses/stb_image.txt", "LICENSES/licenses/miniaudio.txt",
+        "LICENSES/licenses/stb_image.txt", "LICENSES/licenses/stb_truetype.txt", "LICENSES/licenses/miniaudio.txt",
         "editor-data/font.ttf", "project/project.mtproj", "project/scenes/main.mtscene",
         "project/scenes/level2.mtscene", "project/assets/keep.mtscene.selection",
     ):
@@ -298,7 +298,7 @@ def check_packager(root: Path, valid_proj: Path) -> None:
     for rel in (
         "oyna.bat", "mathot-player.exe", "SDL3.dll", "VERSION.txt", "LICENSES/third_party.md",
         "LICENSES/licenses/tomlc17.txt",
-        "LICENSES/licenses/stb_image.txt", "LICENSES/licenses/miniaudio.txt",
+        "LICENSES/licenses/stb_image.txt", "LICENSES/licenses/stb_truetype.txt", "LICENSES/licenses/miniaudio.txt",
         "LICENSES/licenses/SDL3.txt",
         "editor-data/font.ttf", "project/project.mtproj", "project/scenes/main.mtscene",
         "project/scenes/level2.mtscene", "project/assets/keep.mtscene.selection",

@@ -136,7 +136,7 @@ def test_sdk_packages(tmp: Path, lics: dict[str, bytes]) -> None:
         ("core", "", b"libcore", []),
         ("files", "MATHOT_HAS_FILES", b"libfiles", ["tomlc17.txt", "stb_image.txt"]),
         ("audio", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO", b"libaudio", ["tomlc17.txt", "stb_image.txt", "miniaudio.txt"]),
-        ("gfx", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO;MATHOT_HAS_GRAPHICS", b"libgfx", ["tomlc17.txt", "stb_image.txt", "miniaudio.txt"]),
+        ("gfx", "MATHOT_HAS_FILES;MATHOT_HAS_AUDIO;MATHOT_HAS_GRAPHICS", b"libgfx", ["tomlc17.txt", "stb_image.txt", "stb_truetype.txt", "miniaudio.txt"]),
         ("tracy", "MATHOT_HAS_FILES;MATHOT_HAS_DEBUG", b"a" * 65533 + b"___tracy_emit", ["tomlc17.txt", "stb_image.txt", "Tracy.txt"]),
     ]
     for name, defs, lib_data, expected in configs:
@@ -256,7 +256,7 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
     (inner / "LICENSES/licenses/SDL3.txt").write_bytes(lics["SDL3.txt"])
     run_fail([sys.executable, str(AUDIT), "--package", str(inner)], "stale license index")
     (inner / "LICENSES/third_party.md").write_bytes(make_index([
-        "tomlc17.txt", "stb_image.txt", "miniaudio.txt", "SDL3.txt", "OFL.txt"]))
+        "tomlc17.txt", "stb_image.txt", "stb_truetype.txt", "miniaudio.txt", "SDL3.txt", "OFL.txt"]))
     run_ok([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "game dir with SDL3")
     (inner / "LICENSES/licenses/link.txt").symlink_to(sdl_dll)
     run_fail([sys.executable, str(AUDIT), "--package", str(inner), "--kind", "game"], "symlink inside package dir")
@@ -268,6 +268,7 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
         "SDL3.dll": make_pe_bytes(b"sdl"),
         "licenses/tomlc17.txt": lics["tomlc17.txt"],
         "licenses/stb_image.txt": lics["stb_image.txt"],
+        "licenses/stb_truetype.txt": lics["stb_truetype.txt"],
         "licenses/miniaudio.txt": lics["miniaudio.txt"],
         "licenses/SDL3.txt": lics["SDL3.txt"],
         "licenses/LLVM.txt": b"LLVM\n",

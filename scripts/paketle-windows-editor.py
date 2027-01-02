@@ -22,6 +22,7 @@ REQUIRED_ENTRIES = (
     "LICENSES/third_party.md",
     "LICENSES/licenses/tomlc17.txt",
     "LICENSES/licenses/stb_image.txt",
+    "LICENSES/licenses/stb_truetype.txt",
     "LICENSES/licenses/miniaudio.txt",
     "LICENSES/licenses/SDL3.txt",
 )

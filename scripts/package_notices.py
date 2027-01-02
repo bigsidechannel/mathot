@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 from typing import BinaryIO, Iterable
 
-RUNTIME = ("tomlc17.txt", "stb_image.txt", "miniaudio.txt")
+RUNTIME = ("tomlc17.txt", "stb_image.txt", "stb_truetype.txt", "miniaudio.txt")
 TRACY_MARKERS = (b"___tracy_emit", b"TracyClient")
 CHUNK = 64 * 1024
 MAX_NOTICE = 1024 * 1024
