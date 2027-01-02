@@ -274,7 +274,8 @@ static void check_text_input_events(MtWindow *window) {
   static const char utf8_sample[] = "Mathot \xC5\x9E"
                                     "eker \xE2\x82\xAC";
   char long_utf8[80];
-  memset(long_utf8, 'a', 62);
+  for (size_t i = 0; i < 62; ++i)
+    long_utf8[i] = 'a';
   /* Place a 3-byte UTF-8 euro sign starting at offset 62 (bytes 62, 63, 64),
    * crossing the 63-byte payload boundary of MT_EVENT_TEXT_MAX == 64. */
   long_utf8[62] = '\xE2';
@@ -387,7 +388,7 @@ static void check_gamepad_events(MtWindow *window) {
   MtEvent event;
   CHECK(mt_window_poll(window, &event));
   CHECK(event.type == MT_EVENT_GAMEPAD_CONNECTED && event.gamepad_id == 11 &&
-        event.gamepad_button == (MtGamepadButton)0 &&
+        (int)event.gamepad_button == 0 &&
         event.gamepad_axis == MT_GAMEPAD_AXIS_UNKNOWN);
   CHECK(mt_input_gamepad_connect(input, event.gamepad_id) == MT_SUCCESS);
 
@@ -431,10 +432,9 @@ static void check_gamepad_events(MtWindow *window) {
 
 static void check_unknown_and_overflow(MtWindow *window) {
   // Unknown / unsupported SDL event types must be skipped without mutating out.
-  const SDL_EventType unknown_types[] = {
-      SDL_EVENT_USER,         (SDL_EventType)(SDL_EVENT_USER + 77),
-      SDL_EVENT_FINGER_DOWN,  SDL_EVENT_DROP_FILE,
-      SDL_EVENT_WINDOW_SHOWN, (SDL_EventType)0x7FFFU};
+  const Uint32 unknown_types[] = {SDL_EVENT_USER,         SDL_EVENT_USER + 77U,
+                                  SDL_EVENT_FINGER_DOWN,  SDL_EVENT_DROP_FILE,
+                                  SDL_EVENT_WINDOW_SHOWN, 0x7FFFU};
   for (size_t i = 0; i < sizeof(unknown_types) / sizeof(unknown_types[0]);
        ++i) {
     SDL_Event ev = {.common = {.type = unknown_types[i], .timestamp = 600 + i}};

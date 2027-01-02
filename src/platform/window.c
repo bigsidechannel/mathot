@@ -97,8 +97,8 @@ static uint32_t map_mouse_button_mask(SDL_MouseButtonFlags state) {
   return mask;
 }
 
-static MtGamepadButton map_gamepad_button(Uint8 button) {
-  static const MtGamepadButton map[] = {
+static bool map_gamepad_button(Uint8 button, MtGamepadButton *out) {
+  static const int map[] = {
       [SDL_GAMEPAD_BUTTON_SOUTH] = MT_PAD_SOUTH,
       [SDL_GAMEPAD_BUTTON_EAST] = MT_PAD_EAST,
       [SDL_GAMEPAD_BUTTON_WEST] = MT_PAD_WEST,
@@ -111,9 +111,10 @@ static MtGamepadButton map_gamepad_button(Uint8 button) {
       [SDL_GAMEPAD_BUTTON_DPAD_DOWN] = MT_PAD_DPAD_DOWN,
       [SDL_GAMEPAD_BUTTON_DPAD_LEFT] = MT_PAD_DPAD_LEFT,
       [SDL_GAMEPAD_BUTTON_DPAD_RIGHT] = MT_PAD_DPAD_RIGHT};
-  if (button >= SDL_arraysize(map))
-    return (MtGamepadButton)0;
-  return map[button];
+  if (button >= SDL_arraysize(map) || map[button] == 0)
+    return false;
+  *out = (MtGamepadButton)map[button];
+  return true;
 }
 
 static MtGamepadAxis map_gamepad_axis(Uint8 axis) {
@@ -135,7 +136,9 @@ static MtGamepadAxis map_gamepad_axis(Uint8 axis) {
   }
 }
 
-static float normalize_gamepad_axis(MtGamepadAxis axis, Sint16 raw) {
+static float normalize_gamepad_axis(const SDL_GamepadAxisEvent *ev,
+                                    MtGamepadAxis axis) {
+  const Sint16 raw = ev->value;
   float value = raw < 0 ? (float)raw / 32768.0f : (float)raw / 32767.0f;
   if (axis == MT_GAMEPAD_AXIS_LEFT_TRIGGER ||
       axis == MT_GAMEPAD_AXIS_RIGHT_TRIGGER) {
@@ -272,8 +275,9 @@ static bool translate_event(MtWindow *window, const SDL_Event *event,
     break;
   case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
   case SDL_EVENT_GAMEPAD_BUTTON_UP: {
-    const MtGamepadButton btn = map_gamepad_button(event->gbutton.button);
-    if (!event->gbutton.which || (int)btn == 0)
+    MtGamepadButton btn = MT_PAD_SOUTH;
+    if (!event->gbutton.which ||
+        !map_gamepad_button(event->gbutton.button, &btn))
       return false;
     next.type = event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
                     ? MT_EVENT_GAMEPAD_BUTTON_DOWN
@@ -289,8 +293,7 @@ static bool translate_event(MtWindow *window, const SDL_Event *event,
     next.type = MT_EVENT_GAMEPAD_AXIS;
     next.gamepad_id = (uint32_t)event->gaxis.which;
     next.gamepad_axis = axis;
-    next.axis_value =
-        clean_zero(normalize_gamepad_axis(axis, event->gaxis.value));
+    next.axis_value = clean_zero(normalize_gamepad_axis(&event->gaxis, axis));
     break;
   }
   case SDL_EVENT_WINDOW_CLOSE_REQUESTED:

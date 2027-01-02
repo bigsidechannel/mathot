@@ -7,8 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
-static bool surface_has_mode(const VkPresentModeKHR *modes, uint32_t count,
-                             VkPresentModeKHR wanted) {
+static bool surface_has_mode(VkPresentModeKHR wanted,
+                             const VkPresentModeKHR *modes, uint32_t count) {
   for (uint32_t i = 0; i < count; ++i) {
     if (modes[i] == wanted)
       return true;
@@ -139,7 +139,7 @@ int main(void) {
   unsigned vsync_unsupported_count = 0;
   for (size_t i = 0; i < sizeof(vsync_cases) / sizeof(vsync_cases[0]); ++i) {
     const bool expected_ok =
-        surface_has_mode(modes, mode_count, vsync_cases[i].vk);
+        surface_has_mode(vsync_cases[i].vk, modes, mode_count);
     CHECK(mt_window_create((MtWindowConfig){.title = "mathot | D19.2 vsync",
                                             .width = 320,
                                             .height = 240,
