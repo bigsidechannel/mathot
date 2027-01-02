@@ -234,6 +234,150 @@ static int find_folder_index(const Studio *s, const char *path) {
   return -1;
 }
 
+static bool check_toolbar_groups_d174(const Studio *s) {
+  MtRect help_r = {0}, save_r = {0}, undo_r = {0}, redo_r = {0}, add_r = {0};
+  MtRect sel_r = {0}, tile_r = {0}, col_r = {0}, play_r = {0};
+  MtRect grid_r = {0}, snap_r = {0}, sky_r = {0};
+  if (!find_hit_rect(s, SHELL_MENU, 5, &help_r) ||
+      !find_hit_rect(s, COMMAND, MT_ECMD_SAVE_SCENE, &save_r) ||
+      !find_hit_rect(s, COMMAND, MT_ECMD_UNDO, &undo_r) ||
+      !find_hit_rect(s, COMMAND, MT_ECMD_REDO, &redo_r) ||
+      !find_hit_rect(s, COMMAND, MT_ECMD_ADD_NODE, &add_r) ||
+      !find_hit_rect(s, TOOL, 0, &sel_r) ||
+      !find_hit_rect(s, TOOL, 1, &tile_r) ||
+      !find_hit_rect(s, TOOL, 2, &col_r) ||
+      !find_hit_rect(s, COMMAND, MT_ECMD_TOGGLE_PLAY, &play_r) ||
+      !find_hit_rect(s, GRID, 0, &grid_r) ||
+      !find_hit_rect(s, COMMAND, MT_ECMD_TOGGLE_SNAP, &snap_r) ||
+      !find_hit_rect(s, BACKDROP, 0, &sky_r))
+    return false;
+  /* Strict left-to-right visual group ordering with divider separation. */
+  const float tb_h = s->layout.toolbar.height;
+  const MtRect all[12] = {help_r, save_r, undo_r, redo_r, add_r,  sel_r,
+                          tile_r, col_r,  play_r, grid_r, snap_r, sky_r};
+  for (size_t i = 0; i < SDL_arraysize(all); ++i) {
+    if (all[i].y < 0.0f || all[i].y + all[i].height > tb_h + 0.5f)
+      return false;
+    if (i > 0 && all[i - 1].x + all[i - 1].width > all[i].x + 0.5f)
+      return false;
+  }
+  /* Group dividers create wider separation (>= 10 px) between action groups. */
+  return (save_r.x - (help_r.x + help_r.width) >= 10.0f) &&
+         (undo_r.x - (save_r.x + save_r.width) >= 10.0f) &&
+         (sel_r.x - (add_r.x + add_r.width) >= 10.0f) &&
+         (play_r.x - (col_r.x + col_r.width) >= 10.0f) &&
+         (grid_r.x - (play_r.x + play_r.width) >= 10.0f);
+}
+
+static bool check_outliner_long_names_and_search_d174(Studio *s) {
+  const MtColor clear_bg =
+      studio_theme_color(studio_theme_current()->background, 1.0f);
+  const bool saved_custom = s->layout_custom;
+  const float saved_lw = s->panel_left_w;
+  const float saved_rw = s->panel_right_w;
+  const float saved_bh = s->panel_bottom_h;
+  const size_t saved_sel = s->app.selected;
+  const MtVec2 saved_mouse = s->mouse;
+  const size_t orig_count = s->app.scene.count;
+
+  /* Add nested parent/child chain ending in a 58-char long node name. */
+  static const char *const kLongName =
+      "VeryLongBossControllerNodeWithDetailedSuffix_Stage04_Final";
+  const uint64_t p0_id = s->app.next_id++;
+  const uint64_t p1_id = s->app.next_id++;
+  const uint64_t leaf_id = s->app.next_id++;
+  MtEditorNode p0 = {.id = p0_id,
+                     .parent_id = 0U,
+                     .visible = true,
+                     .transform = {.scale = {1.0f, 1.0f}}};
+  MtEditorNode p1 = {.id = p1_id,
+                     .parent_id = p0_id,
+                     .visible = true,
+                     .transform = {.scale = {1.0f, 1.0f}}};
+  MtEditorNode leaf = {.id = leaf_id,
+                       .parent_id = p1_id,
+                       .visible = true,
+                       .transform = {.scale = {1.0f, 1.0f}}};
+  SDL_strlcpy(p0.name, "GroupRootD174", sizeof(p0.name));
+  SDL_strlcpy(p1.name, "SubBranchD174", sizeof(p1.name));
+  SDL_strlcpy(leaf.name, kLongName, sizeof(leaf.name));
+  SDL_strlcpy(p0.asset, "sprites/box.png", sizeof(p0.asset));
+  SDL_strlcpy(p1.asset, "sprites/box.png", sizeof(p1.asset));
+  SDL_strlcpy(leaf.asset, "sprites/box.png", sizeof(leaf.asset));
+
+  bool ok = mt_editor_scene_add(&s->app.scene, p0) == MT_SUCCESS &&
+            mt_editor_scene_add(&s->app.scene, p1) == MT_SUCCESS &&
+            mt_editor_scene_add(&s->app.scene, leaf) == MT_SUCCESS;
+  const int leaf_idx = (int)(s->app.scene.count - 1U);
+
+  /* Test narrowest min-width Outliner (152 px) + nested long node name. */
+  if (ok) {
+    s->layout_custom = true;
+    s->panel_left_w = (float)STUDIO_LEFT_MIN_W;
+    s->panel_right_w = s->layout.inspector.width;
+    s->panel_bottom_h = s->metrics.bottom_default_h;
+    studio_apply_layout(s);
+    s->app.selected = (size_t)leaf_idx;
+    s->reveal_tree_selection = true;
+    ok = studio_draw(s) &&
+         mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+         hits_in_bounds(s) && s->ui_clipped_count == 0;
+  }
+
+  /* Verify non-overlapping row controls & hover full-name tooltip. */
+  MtRect sel_r = {0}, lock_r = {0}, vis_r = {0};
+  if (ok) {
+    ok = find_hit_rect(s, SELECT, leaf_idx, &sel_r) &&
+         find_hit_rect(s, LOCK_NODE, leaf_idx, &lock_r) &&
+         find_hit_rect(s, VISIBLE, leaf_idx, &vis_r) &&
+         !rects_overlap(lock_r, vis_r) && lock_r.x >= sel_r.x &&
+         vis_r.x + vis_r.width <= sel_r.x + sel_r.width;
+  }
+  if (ok) {
+    s->mouse = (MtVec2){sel_r.x + 12.0f, sel_r.y + sel_r.height * 0.5f};
+    ok = studio_draw(s) &&
+         mt_renderer_present(s->renderer, clear_bg) == MT_SUCCESS &&
+         hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+         SDL_strcmp(s->edit->outliner_hover_tooltip, kLongName) == 0 &&
+         s->edit->outliner_hover_rect.width > 0.0f;
+  }
+
+  /* Positive search match + negative 0-match query + clear restore. */
+  if (ok) {
+    SDL_strlcpy(s->tree_filter, "Stage04_Final", sizeof(s->tree_filter));
+    s->row = 0;
+    ok = studio_draw(s) && hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+         find_hit_rect(s, SELECT, leaf_idx, NULL) &&
+         find_hit_rect(s, TREE_SEARCH_CLEAR, 0, NULL);
+  }
+  if (ok) {
+    SDL_strlcpy(s->tree_filter, "zzz_no_match_d174", sizeof(s->tree_filter));
+    s->row = 0;
+    ok = studio_draw(s) && hits_in_bounds(s) && s->ui_clipped_count == 0 &&
+         !find_hit_rect(s, SELECT, leaf_idx, NULL) &&
+         find_hit_rect(s, TREE_SEARCH_CLEAR, 0, NULL);
+  }
+  if (ok) {
+    s->tree_filter[0] = '\0';
+    s->active_layer_filter = -1;
+    s->row = 0;
+  }
+
+  /* Restore scene and layout to keep subsequent theme_test steps untouched. */
+  s->app.scene.count = orig_count;
+  s->app.selected = saved_sel;
+  s->mouse = saved_mouse;
+  s->layout_custom = saved_custom;
+  s->panel_left_w = saved_lw;
+  s->panel_right_w = saved_rw;
+  s->panel_bottom_h = saved_bh;
+  studio_apply_layout(s);
+  if (!studio_draw(s) ||
+      mt_renderer_present(s->renderer, clear_bg) != MT_SUCCESS)
+    return false;
+  return ok;
+}
+
 bool studio_check_theme(Studio *s, int step, bool compact) {
   const StudioTheme *th = studio_theme_current();
   if (!studio_theme_validate(th))
@@ -274,7 +418,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
         !studio_test_hit(s, SHELL_SPEED, 0, NULL) ||
         !studio_test_hit(s, CENTER, 1, NULL) ||
         !studio_test_hit(s, SHELL_GIZMO, 0, NULL) ||
-        !studio_test_hit(s, GRID, 1, NULL))
+        !studio_test_hit(s, GRID, 1, NULL) || !check_toolbar_groups_d174(s) ||
+        !check_outliner_long_names_and_search_d174(s))
       return false;
     return studio_test_click(s, SHELL_MENU, 1);
   }
@@ -355,7 +500,8 @@ bool studio_check_theme(Studio *s, int step, bool compact) {
         !check_metrics_and_scales_d173(s, compact))
       return false;
     printf("THEME_TEST_OK compact=%d size=%ux%u menus=5 bottom_tabs=2 cats=6 "
-           "clipped=%d tokens_ok=1 metrics_d173=1 draw_hit_parity=1\n",
+           "clipped=%d tokens_ok=1 metrics_d173=1 draw_hit_parity=1 "
+           "toolbar_groups_d174=1 outliner_narrow_d174=1\n",
            compact ? 1 : 0, s->app.width, s->app.height, s->ui_clipped_count);
     fflush(stdout);
     return true;

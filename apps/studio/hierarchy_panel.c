@@ -5,21 +5,21 @@
 
 void panel_tree(Studio *s, MtEditorScene *scene) {
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *m = studio_metrics_current(s);
   const MtRect r = s->layout.hierarchy;
   const float x = r.x;
   const bool narrow = r.width < 168.0f;
+  const float hdr_h = m->section_header_h;
+  const float hdr_mid = r.y + floorf(hdr_h * 0.5f);
+  const float hdr_icon_y = r.y + floorf((hdr_h - m->icon_md) * 0.5f);
+  const float pad_x = m->space_sm;
+
   studio_ui_box(s, r, th->panel);
-  studio_ui_box(s, studio_ui_area(x, r.y, r.width, 34), th->panel);
-  studio_ui_box(s, studio_ui_area(x, r.y, r.width, 1),
+  studio_ui_box(s, studio_ui_area(x, r.y, r.width, hdr_h), th->panel);
+  studio_ui_box(s, studio_ui_area(x, r.y, r.width, 1.0f),
                 s->picking_parent ? th->focus : th->separator);
-  studio_ui_box(s, studio_ui_area(x, r.y + 34, r.width, 1), th->separator);
-  const float hdr_ix = narrow ? x + 8.0f : x + 12.0f;
-  const float hdr_tx = narrow ? x + 26.0f : x + 34.0f;
-  studio_ui_icon_md(s, 7, hdr_ix, r.y + 9,
-                    s->picking_parent ? th->focus : th->text_secondary);
-  studio_ui_label_ui(s, hdr_tx, r.y + 17, 1, th->text_primary,
-                     s->picking_parent ? "Pick Parent" : "Outliner",
-                     fmaxf(44.0f, r.width - (hdr_tx - x) - 44.0f));
+  studio_ui_box(s, studio_ui_area(x, r.y + hdr_h, r.width, 1.0f),
+                th->separator);
 
   const int total = studio_tree_rows(s, scene);
   if (total < 0) {
@@ -28,27 +28,8 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
     return;
   }
   TreeWorkspace *order = s->tree_workspace;
-  const bool has_filter =
-      s->tree_filter[0] != '\0' || s->active_layer_filter >= 0;
-  const float search_w = has_filter ? r.width - 42.0f : r.width - 16.0f;
-  const MtRect search_box = studio_ui_area(x + 8, r.y + 40, search_w, 24);
-  const bool search_hover = studio_ui_hot(s, search_box, TREE_SEARCH, 0);
-  if (s->searching_tree)
-    studio_ui_focus_framed(s, search_box, th->radius_control, th->background);
-  else
-    studio_ui_rounded_framed(s, search_box, th->radius_control,
-                             search_hover ? th->hover : th->background,
-                             th->border);
-  studio_ui_search_icon(s, search_box.x + 6.0f, search_box.y + 5.0f,
-                        (s->searching_tree || has_filter) ? th->text_secondary
-                                                          : th->text_muted);
-  studio_ui_label(s, search_box.x + 24.0f, search_box.y + 12.0f, 0,
-                  has_filter ? th->text_primary : th->text_muted,
-                  has_filter ? s->tree_filter : "Search...",
-                  fmaxf(20.0f, search_box.width - 28.0f));
-  if (has_filter)
-    studio_ui_button(s, studio_ui_area(x + r.width - 30, r.y + 40, 22, 24),
-                     TREE_SEARCH_CLEAR, 0, -1, "×", false);
+  const bool has_text_filter = s->tree_filter[0] != '\0';
+  const bool has_filter = has_text_filter || s->active_layer_filter >= 0;
 
   char number[32];
   if (s->multi_sel_count > 1)
@@ -58,11 +39,57 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
     SDL_snprintf(number, sizeof(number), "%d/%zu", total, scene->count);
   else
     SDL_snprintf(number, sizeof(number), "%zu", scene->count);
-  studio_ui_label_numeric(s, x + r.width - 10.0f, r.y + 17, 1,
+
+  const float count_w =
+      fminf(54.0f, fmaxf(24.0f, studio_ui_text_width(s, 1, number) + 6.0f));
+  const float hdr_ix = narrow ? x + pad_x : x + m->space_md;
+  const float hdr_tx = hdr_ix + m->icon_md + (narrow ? 4.0f : 6.0f);
+  const float title_lim =
+      fmaxf(36.0f, (x + r.width - pad_x - count_w - 4.0f) - hdr_tx);
+  studio_ui_icon_md(s, 7, hdr_ix, hdr_icon_y,
+                    s->picking_parent ? th->focus : th->text_secondary);
+  studio_ui_label_ui(s, hdr_tx, hdr_mid, 1, th->text_primary,
+                     s->picking_parent ? "Pick Parent" : "Outliner", title_lim);
+  studio_ui_label_numeric(s, x + r.width - pad_x, hdr_mid, 1,
                           (has_filter || s->multi_sel_count > 1)
                               ? th->text_primary
                               : th->text_secondary,
-                          number, 42.0f);
+                          number, count_w);
+
+  const float search_y = r.y + hdr_h + m->space_xs + 2.0f;
+  const float search_h = m->control_compact_h;
+  const float clear_w = 22.0f;
+  const float search_w =
+      has_filter ? fmaxf(48.0f, r.width - pad_x * 2.0f - clear_w - m->space_xs)
+                 : fmaxf(48.0f, r.width - pad_x * 2.0f);
+  const MtRect search_box = studio_metric_snap_rect(
+      (MtRect){x + pad_x, search_y, search_w, search_h});
+  const bool search_hover = studio_ui_hot(s, search_box, TREE_SEARCH, 0);
+  if (s->searching_tree) {
+    studio_ui_focus_framed(s, search_box, m->radius_control, th->background);
+    s->focus_rect = search_box;
+    s->focus_visible = true;
+  } else {
+    studio_ui_rounded_framed(s, search_box, m->radius_control,
+                             search_hover ? th->hover : th->background,
+                             has_filter ? th->focus : th->border);
+  }
+  studio_ui_search_icon(
+      s, search_box.x + 6.0f,
+      search_box.y + floorf((search_box.height - 14.0f) * 0.5f),
+      (s->searching_tree || has_filter) ? th->text_secondary : th->text_muted);
+  const char *search_placeholder =
+      search_box.width >= 156.0f ? "Search... (Ctrl+F)" : "Search...";
+  studio_ui_label(s, search_box.x + 24.0f,
+                  search_box.y + floorf(search_box.height * 0.5f), 0,
+                  has_text_filter ? th->text_primary : th->text_muted,
+                  has_text_filter ? s->tree_filter : search_placeholder,
+                  fmaxf(20.0f, search_box.width - 28.0f));
+  if (has_filter) {
+    const MtRect clear_r = studio_metric_snap_rect(
+        (MtRect){x + r.width - pad_x - clear_w, search_y, clear_w, search_h});
+    studio_ui_button(s, clear_r, TREE_SEARCH_CLEAR, 0, -1, "×", false);
+  }
 
   const bool show_tile_bar = s->app.tool != MT_ETOOL_SELECT;
   const bool show_tile_extra =
@@ -76,8 +103,9 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
   const float footer_h =
       show_tile_bar
           ? (base_tile_h + (show_tile_extra ? 78.0f : 0.0f))
-          : (show_zorder_bar ? (stacked_zorder ? 62.0f : 36.0f) : 8.0f);
+          : (show_zorder_bar ? (stacked_zorder ? 62.0f : 36.0f) : pad_x);
   const bool show_layer_strip = s->layer_count > 0;
+  float cursor_y = search_box.y + search_box.height + m->space_xs;
   if (show_layer_strip) {
     const int li = s->active_layer_filter >= 0 ? s->active_layer_filter : 0;
     const StudioLayer *aly = &s->layers[li];
@@ -86,28 +114,33 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
       SDL_snprintf(lbuf, sizeof lbuf, "L:%.10s", aly->name);
     else
       SDL_strlcpy(lbuf, "L:All", sizeof lbuf);
-    const float sy = r.y + 68.0f;
-    const float avail = fmaxf(96.0f, r.width - 16.0f);
+    const float sy = cursor_y;
+    const float strip_h = fminf(m->control_compact_h, 22.0f);
+    const float avail = fmaxf(96.0f, r.width - pad_x * 2.0f);
     const float btn_w = 24.0f;
     const float gap = 3.0f;
     const float chip_w = fmaxf(28.0f, avail - 3.0f * (btn_w + gap));
-    studio_ui_ui_button(s, studio_ui_area(x + 8.0f, sy, chip_w, 22.0f),
+    studio_ui_ui_button(s, studio_ui_area(x + pad_x, sy, chip_w, strip_h),
                         LAYER_FILTER, 0, -1, lbuf, s->active_layer_filter >= 0,
                         false, BTN_DEFAULT);
-    float bx = x + 8.0f + chip_w + gap;
-    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, 22.0f), LAYER_LOCK, 0,
-                        -1, "Lk", aly->locked, s->app.playing, BTN_DEFAULT);
+    float bx = x + pad_x + chip_w + gap;
+    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, strip_h), LAYER_LOCK,
+                        0, -1, "Lk", aly->locked, s->app.playing, BTN_DEFAULT);
     bx += btn_w + gap;
-    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, 22.0f), LAYER_VIS, 0,
+    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, strip_h), LAYER_VIS, 0,
                         -1, "V", aly->visible, false, BTN_DEFAULT);
     bx += btn_w + gap;
-    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, 22.0f), LAYER_SOLO, 0,
-                        -1, "S", s->solo_active, false, BTN_DEFAULT);
+    studio_ui_ui_button(s, studio_ui_area(bx, sy, btn_w, strip_h), LAYER_SOLO,
+                        0, -1, "S", s->solo_active, false, BTN_DEFAULT);
+    cursor_y = sy + strip_h + m->space_xs + 2.0f;
+  } else {
+    cursor_y += 2.0f;
   }
-  const float top_off = show_layer_strip ? 96.0f : 70.0f;
-  const float list_top = r.y + top_off;
-  const float list_h = fmaxf(32.0f, r.height - top_off - footer_h);
-  const int rows = SDL_max(1, (int)(list_h / 32.0f));
+
+  const float list_top = cursor_y;
+  const float row_pitch = m->row_pitch;
+  const float list_h = fmaxf(row_pitch, (r.y + r.height - footer_h) - list_top);
+  const int rows = SDL_max(1, (int)(list_h / row_pitch));
   if (s->reveal_tree_selection) {
     s->reveal_tree_selection = false;
     for (int i = 0; i < total; ++i) {
@@ -119,93 +152,143 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
   }
   s->row = SDL_clamp(s->row, 0, SDL_max(0, total - rows));
   const bool scrollable = total > rows;
-  const float right_pad = scrollable ? 12.0f : 8.0f;
+  const float right_pad = scrollable ? 12.0f : pad_x;
+
+  if (total == 0) {
+    const char *empty_msg =
+        has_filter ? "No matching objects" : "No objects in scene";
+    studio_ui_label(s, x + pad_x + 4.0f, list_top + 16.0f, 0, th->text_muted,
+                    empty_msg, fmaxf(32.0f, r.width - pad_x * 2.0f - 8.0f));
+    if (has_filter && list_h >= 44.0f) {
+      studio_ui_label(s, x + pad_x + 4.0f, list_top + 34.0f, 0, th->text_muted,
+                      "Press Esc or × to clear",
+                      fmaxf(32.0f, r.width - pad_x * 2.0f - 8.0f));
+    }
+  }
 
   for (int j = 0; j < rows && s->row + j < total; ++j) {
     const TreeRow tr = order[s->row + j].row;
     const int i = tr.index;
     const int depth = has_filter ? 0 : SDL_min(tr.depth, 4);
-    const float indent = (float)depth * 14.0f;
     const MtEditorNode *n = &scene->nodes[i];
-    const float y = list_top + (float)j * 32.0f;
-    const MtRect item =
-        studio_ui_area(x + 8.0f, y, r.width - 8.0f - right_pad, 30.0f);
-    bool hover = studio_ui_hot(s, item, SELECT, i);
+    const float y = list_top + (float)j * row_pitch;
+    const MtRect item = studio_metric_row_rect(
+        x + pad_x, y, fmaxf(96.0f, r.width - pad_x - right_pad), m);
+    StudioOutlinerRowGeom g = {0};
+    if (!studio_outliner_row_layout(item, depth, tr.has_children, has_filter, m,
+                                    &g))
+      continue;
+
+    const bool hover = studio_ui_hot(s, g.row, SELECT, i);
     const bool primary = (size_t)i == s->app.selected;
     const bool multi = studio_is_selected(s, n->id);
     const bool selected = primary || multi;
     if (selected) {
-      studio_ui_rounded_box_alpha(s, item, th->radius_control,
+      studio_ui_rounded_box_alpha(s, g.row, m->radius_control,
                                   hover ? th->focus_hover : th->focus_tint,
                                   1.0f);
-      studio_ui_left_accent_bar(s, item, th->focus);
+      studio_ui_left_accent_bar(s, g.row, th->focus);
     } else if (hover) {
-      studio_ui_rounded_box_alpha(s, item, th->radius_control, th->hover, 1.0f);
+      studio_ui_rounded_box_alpha(s, g.row, m->radius_control, th->hover, 1.0f);
     }
-    if (primary) {
-      s->focus_rect = item;
+    if (primary && !s->searching_tree) {
+      s->focus_rect = g.row;
       s->focus_visible = true;
     }
-    if (!has_filter && depth > 0) {
+    if (!has_filter && depth > 0 && g.indent_step >= 3.0f) {
       const uint32_t branch = selected ? th->focus : th->separator;
+      const float base_gx = g.row.x + (g.row.width < 156.0f ? 6.0f : 8.0f);
+      const float mid_row = floorf(g.row.y + g.row.height * 0.5f);
       for (int d = 1; d < depth; ++d) {
         if (tr.ancestor_mask & (uint8_t)(1U << d)) {
-          const float gx = item.x + 10.0f + (float)(d - 1) * 14.0f;
-          studio_ui_box(s, studio_ui_area(gx, y, 1.0f, 30.0f), th->separator);
+          const float gx = base_gx + (float)(d - 1) * g.indent_step + 2.0f;
+          if (gx < g.thumb.x - 2.0f)
+            studio_ui_box(s, studio_ui_area(gx, g.row.y, 1.0f, g.row.height),
+                          th->separator);
         }
       }
-      const float gx = item.x + 10.0f + (float)(depth - 1) * 14.0f;
-      studio_ui_box(s, studio_ui_area(gx, y, 1.0f, tr.is_last ? 16.0f : 30.0f),
-                    branch);
-      studio_ui_box(s, studio_ui_area(gx, y + 15.0f, 9.0f, 1.0f), branch);
+      const float gx = base_gx + (float)(depth - 1) * g.indent_step + 2.0f;
+      if (gx < g.thumb.x - 2.0f) {
+        const float stem_h =
+            tr.is_last ? (mid_row - g.row.y + 1.0f) : g.row.height;
+        studio_ui_box(s, studio_ui_area(gx, g.row.y, 1.0f, stem_h), branch);
+        const float arm_w =
+            fmaxf(2.0f, fminf(g.indent_step - 2.0f,
+                              (g.show_chevron ? g.chevron.x : g.thumb.x) - gx -
+                                  1.0f));
+        studio_ui_box(s, studio_ui_area(gx, mid_row, arm_w, 1.0f), branch);
+      }
     }
-    float cx = item.x + 9.0f + indent;
-    if (tr.has_children && !has_filter) {
-      const MtRect tog = studio_ui_area(cx - 2.0f, y + 6.0f, 14.0f, 18.0f);
-      const bool thov = studio_ui_hot(s, tog, TREE_TOGGLE, i);
+    if (g.show_chevron) {
+      const bool thov = studio_ui_hot(s, g.chevron, TREE_TOGGLE, i);
       const bool expanded = !studio_tree_is_collapsed(s, n->id);
-      studio_ui_chevron_icon(s, tog.x + 2.0f, tog.y + 5.0f, expanded,
-                             thov || selected ? th->text_primary
-                                              : th->text_secondary);
-      cx += 13.0f;
-    } else {
-      cx += 6.0f;
+      studio_ui_chevron_icon(
+          s, g.chevron.x + floorf((g.chevron.width - 8.0f) * 0.5f),
+          g.chevron.y + floorf((g.chevron.height - 8.0f) * 0.5f), expanded,
+          thov || selected ? th->text_primary : th->text_secondary);
     }
     const bool is_prefab = studio_prefab_ref_find_const(s, n->id) != NULL;
-    Media *m = studio_find(s, n->asset);
-    studio_ui_rounded_framed(s, studio_ui_area(cx, y + 4.0f, 22.0f, 22.0f),
-                             3.0f, th->background,
+    Media *media = studio_find(s, n->asset);
+    studio_ui_rounded_framed(s, g.thumb, 3.0f, th->background,
                              is_prefab ? th->focus : th->border);
-    panel_thumbnail(s, m, studio_ui_area(cx + 2.0f, y + 6.0f, 18.0f, 18.0f));
-    const float lock_x = item.x + item.width - 48.0f;
-    const float vis_x = item.x + item.width - 25.0f;
-    const float name_x = cx + 27.0f;
-    studio_ui_label(s, name_x, y + 15.0f, selected ? 1 : 0,
+    panel_thumbnail(s, media, studio_metric_inset_rect(g.thumb, 2.0f));
+
+    const int name_font = selected ? 1 : 0;
+    const float full_name_w = studio_ui_text_width(s, name_font, n->name);
+    const bool name_truncated = full_name_w > g.name.width + 0.5f;
+    studio_ui_label(s, g.name.x, g.name.y + floorf(g.name.height * 0.5f),
+                    name_font,
                     selected     ? th->text_primary
                     : n->visible ? th->text_primary
                                  : th->text_muted,
-                    n->name, fmaxf(16.0f, lock_x - name_x - 4.0f));
+                    n->name, g.name.width);
+
     const bool locked =
         studio_is_locked(s, n->id) || studio_node_layer_locked(s, n->id);
-    const MtRect lock_r = studio_ui_area(lock_x, y + 3.0f, 22.0f, 24.0f);
-    const bool lhover = studio_ui_hot(s, lock_r, LOCK_NODE, i);
+    const bool lhover = studio_ui_hot(s, g.lock_btn, LOCK_NODE, i);
     if (lhover)
-      studio_ui_rounded_box_alpha(s, lock_r, th->radius_control,
+      studio_ui_rounded_box_alpha(s, g.lock_btn, m->radius_control,
                                   selected ? th->focus_hover : th->hover, 1.0f);
-    studio_ui_lock_icon(s, lock_r.x + 4.0f, lock_r.y + 5.0f, locked,
-                        locked     ? th->pause
-                        : lhover   ? th->text_primary
-                        : selected ? th->text_secondary
-                                   : th->text_muted);
-    const MtRect vis_r = studio_ui_area(vis_x, y + 3.0f, 24.0f, 24.0f);
-    hover = studio_ui_hot(s, vis_r, VISIBLE, i);
-    if (hover)
-      studio_ui_rounded_box_alpha(s, vis_r, th->radius_control,
+    studio_ui_lock_icon(
+        s, g.lock_btn.x + floorf((g.lock_btn.width - 14.0f) * 0.5f),
+        g.lock_btn.y + floorf((g.lock_btn.height - 14.0f) * 0.5f), locked,
+        locked     ? th->pause
+        : lhover   ? th->text_primary
+        : selected ? th->text_secondary
+                   : th->text_muted);
+
+    const bool vhover = studio_ui_hot(s, g.vis_btn, VISIBLE, i);
+    if (vhover)
+      studio_ui_rounded_box_alpha(s, g.vis_btn, m->radius_control,
                                   selected ? th->focus_hover : th->hover, 1.0f);
-    studio_ui_icon_sm(s, n->visible ? 8 : 23, vis_r.x + 5.0f, vis_r.y + 5.0f,
-                      hover        ? th->text_primary
-                      : n->visible ? th->text_secondary
-                                   : th->text_muted);
+    studio_ui_icon_sm(
+        s, n->visible ? 8 : 23,
+        g.vis_btn.x + floorf((g.vis_btn.width - m->icon_sm) * 0.5f),
+        g.vis_btn.y + floorf((g.vis_btn.height - m->icon_sm) * 0.5f),
+        vhover       ? th->text_primary
+        : n->visible ? th->text_secondary
+                     : th->text_muted);
+
+    if (hover && !lhover && !vhover &&
+        (!g.show_chevron || !studio_inside(g.chevron, s->mouse))) {
+      if (locked && !n->visible)
+        SDL_snprintf(s->edit->outliner_hover_tooltip,
+                     sizeof(s->edit->outliner_hover_tooltip),
+                     "%s (Hidden, Locked)", n->name);
+      else if (locked)
+        SDL_snprintf(s->edit->outliner_hover_tooltip,
+                     sizeof(s->edit->outliner_hover_tooltip), "%s (Locked)",
+                     n->name);
+      else if (!n->visible)
+        SDL_snprintf(s->edit->outliner_hover_tooltip,
+                     sizeof(s->edit->outliner_hover_tooltip), "%s (Hidden)",
+                     n->name);
+      else
+        SDL_strlcpy(s->edit->outliner_hover_tooltip, n->name,
+                    sizeof(s->edit->outliner_hover_tooltip));
+      if (name_truncated)
+        s->edit->outliner_hover_rect = g.row;
+    }
   }
 
   if (scrollable) {

@@ -279,10 +279,12 @@ bool editor_activate_systems(Studio *s, Hit h) {
     break;
   case TREE_SEARCH_CLEAR:
     s->tree_filter[0] = '\0';
+    s->active_layer_filter = -1;
     s->searching_tree = false;
     if (!s->editing && !s->searching_assets)
       (void)SDL_StopTextInput(s->window);
     s->row = 0;
+    s->reveal_tree_selection = true;
     studio_status(s, "Outliner filter cleared.");
     break;
   case ASSET_SEARCH:

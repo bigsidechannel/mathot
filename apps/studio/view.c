@@ -131,40 +131,189 @@ static void viewport(Studio *s, MtEditorScene *scene) {
   }
 }
 
-/** İnce üst menü (File/Edit/View/Tools/Help) ve tek 33px araç şeridini çizer.
+/** Draw the metrics-driven top toolbar split into clear visual action groups.
  */
-static const float kMenuX[5] = {40, 90, 142, 198, 260};
+static void toolbar_divider(Studio *s, float x, float tb_h) {
+  const StudioTheme *th = studio_theme_current();
+  const float div_h = fmaxf(14.0f, tb_h - 20.0f);
+  const float div_y = floorf((tb_h - div_h) * 0.5f);
+  studio_ui_box(s, studio_ui_area(floorf(x), div_y, 1.0f, div_h),
+                th->separator);
+}
 
 static void top(Studio *s) {
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *m = studio_metrics_current(s);
   const MtEditorLayout l = s->layout;
   const float tw = l.toolbar.width;
-  studio_ui_box(s, l.toolbar, th->panel);
-  studio_ui_box(s, studio_ui_area(0, l.toolbar.height - 1, tw, 1),
-                th->separator);
+  const float tb_h = l.toolbar.height;
+  const float mid_y = floorf(tb_h * 0.5f);
+  const float btn_h = fminf(tb_h - 12.0f, m->control_h);
+  const float btn_y = floorf((tb_h - btn_h) * 0.5f);
+  const float icon_btn_w = fmaxf(28.0f, btn_h);
+  const float gap = 2.0f;
+  const float grp_pad = 6.0f;
 
-  const MtVec2 mark[] = {{12, 27}, {16, 13}, {21, 22}, {26, 13}, {30, 27}};
+  studio_ui_box(s, l.toolbar, th->panel);
+  studio_ui_box(s, studio_ui_area(0.0f, tb_h - 1.0f, tw, 1.0f), th->separator);
+
+  /* Group 0: Brand mark + Shell Menus (File / Edit / View / Tools / Help). */
+  const float mark_y0 = mid_y + 7.0f;
+  const float mark_y1 = mid_y - 7.0f;
+  const MtVec2 mark[] = {{10.0f, mark_y0},
+                         {14.0f, mark_y1},
+                         {19.0f, mid_y + 2.0f},
+                         {24.0f, mark_y1},
+                         {28.0f, mark_y0}};
   for (int i = 0; i < 4; ++i)
     studio_ui_stroke(s, mark[i], mark[i + 1], 2.5f, th->focus);
+
   static const char *const kMenus[5] = {"File", "Edit", "View", "Tools",
                                         "Help"};
-  static const float kMenuW[5] = {46.0f, 48.0f, 52.0f, 58.0f, 52.0f};
+  float cur_x = 34.0f;
   for (int i = 0; i < 5; ++i) {
-    const MtRect mr = studio_ui_area(kMenuX[i], 6, kMenuW[i], 28);
+    const float label_w = studio_ui_text_width(s, 1, kMenus[i]);
+    const float mw = fmaxf(38.0f, floorf(label_w + 14.0f));
+    s->edit->menu_x[i] = cur_x;
+    s->edit->menu_w[i] = mw;
+    const MtRect mr =
+        studio_metric_snap_rect((MtRect){cur_x, btn_y, mw, btn_h});
     const bool open = s->shell_menu == i + 1;
     const bool hov = studio_ui_hot(s, mr, SHELL_MENU, i + 1);
     if (open)
-      studio_ui_rounded_box_alpha(s, mr, th->radius_control, th->surface, 1.0f);
+      studio_ui_rounded_box_alpha(s, mr, m->radius_control, th->surface, 1.0f);
     else if (hov)
-      studio_ui_rounded_box_alpha(s, mr, th->radius_control, th->hover, 1.0f);
-    const float mw = studio_ui_text_width(s, open ? 1 : 0, kMenus[i]);
-    studio_ui_label_ui(s, floorf(mr.x + (mr.width - mw) * 0.5f), 20.0f,
+      studio_ui_rounded_box_alpha(s, mr, m->radius_control, th->hover, 1.0f);
+    const float tw_m = studio_ui_text_width(s, open ? 1 : 0, kMenus[i]);
+    studio_ui_label_ui(s, floorf(mr.x + (mr.width - tw_m) * 0.5f), mid_y,
                        open ? 1 : 0,
                        open || hov ? th->text_primary : th->text_secondary,
                        kMenus[i], mr.width - 8.0f);
+    cur_x += mw + gap;
   }
 
-  /* İnce menü çubuğunun sağında aktif proje/sahne bağlamı (çift şerit yok). */
+  /* Group 1: File / Project action (Save). */
+  cur_x += grp_pad - gap;
+  toolbar_divider(s, cur_x, tb_h);
+  cur_x += grp_pad + 1.0f;
+  studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, icon_btn_w, btn_h),
+                         COMMAND, MT_ECMD_SAVE_SCENE, 5, NULL, false);
+  cur_x += icon_btn_w + grp_pad;
+
+  /* Group 2: Edit actions (Undo, Redo, Add Object). */
+  toolbar_divider(s, cur_x, tb_h);
+  cur_x += grp_pad + 1.0f;
+  studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, icon_btn_w, btn_h),
+                         COMMAND, MT_ECMD_UNDO, 1, NULL, false);
+  cur_x += icon_btn_w + gap;
+  studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, icon_btn_w, btn_h),
+                         COMMAND, MT_ECMD_REDO, 2, NULL, false);
+  cur_x += icon_btn_w + m->space_xs;
+  const float obj_w =
+      fmaxf(72.0f, floorf(m->icon_sm + 6.0f +
+                          studio_ui_text_width(s, 1, "Object") + 14.0f));
+  studio_ui_ghost_button(s, studio_ui_area(cur_x, btn_y, obj_w, btn_h), COMMAND,
+                         MT_ECMD_ADD_NODE, 0, "Object", false);
+  cur_x += obj_w + grp_pad;
+
+  /* Group 3: Viewport Tools (Select, Tile Brush, Collision Brush). */
+  toolbar_divider(s, cur_x, tb_h);
+  cur_x += grp_pad + 1.0f;
+  const float tools_w = icon_btn_w * 3.0f + gap * 2.0f + 6.0f;
+  const MtRect tools_pill = studio_metric_snap_rect(
+      (MtRect){cur_x, btn_y - 2.0f, tools_w, btn_h + 4.0f});
+  studio_ui_rounded_framed(s, tools_pill, m->radius_control, th->background,
+                           th->border);
+  for (int i = 0; i < 3; ++i) {
+    studio_ui_ghost_button(
+        s,
+        studio_ui_area(tools_pill.x + 3.0f + (float)i * (icon_btn_w + gap),
+                       btn_y, icon_btn_w, btn_h),
+        TOOL, i, i + 9, NULL, s->app.tool == (MtEditorTool)i);
+  }
+  cur_x = tools_pill.x + tools_pill.width + grp_pad;
+
+  /* Group 4: Transport (Play, Pause, Stop, [Step]). */
+  const bool playing = s->app.playing;
+  const bool paused = playing && s->app.preview.mode == MT_PREVIEW_PAUSED;
+  const float play_w = 34.0f;
+  const float pause_w = 32.0f;
+  const float stop_w = 34.0f;
+  const float step_w = 50.0f;
+  const float t_gap = 4.0f;
+  const float core_w = play_w + t_gap + pause_w + t_gap + stop_w;
+  const float transport_inner_w = playing ? (core_w + t_gap + step_w) : core_w;
+  const float pill_pad = 3.0f;
+  const float transport_w = transport_inner_w + pill_pad * 2.0f;
+
+  /* Group 5 (right-aligned): View / Grid toggles (Grid, Snap, Backdrop). */
+  const float snap_w =
+      fmaxf(48.0f, floorf(studio_ui_text_width(s, 1, "Snap") + 14.0f));
+  const float right_edge = tw - m->space_sm;
+  const float backdrop_x = right_edge - icon_btn_w;
+  const float snap_x = backdrop_x - m->space_xs - snap_w;
+  const float grid_x = snap_x - m->space_xs - icon_btn_w;
+  const float view_div_x = grid_x - grp_pad - 1.0f;
+
+  const float tx_min = cur_x + grp_pad + 1.0f;
+  const float tx_max = fmaxf(tx_min, view_div_x - grp_pad - transport_w);
+  const float tx =
+      fminf(tx_max, fmaxf(tx_min, floorf((tw - transport_w) * 0.5f)));
+  toolbar_divider(s, tx - grp_pad - 1.0f, tb_h);
+
+  const MtRect trans_pill = studio_metric_snap_rect(
+      (MtRect){tx, btn_y - 2.0f, transport_w, btn_h + 4.0f});
+  studio_ui_rounded_framed(s, trans_pill, m->radius_control, th->background,
+                           playing ? th->play : th->border);
+  const float tb_x = trans_pill.x + pill_pad;
+  if (!playing) {
+    studio_ui_ui_button(s, studio_ui_area(tb_x, btn_y, play_w, btn_h), COMMAND,
+                        MT_ECMD_TOGGLE_PLAY, 4, NULL, false, false, BTN_PLAY);
+    studio_ui_ui_button(
+        s, studio_ui_area(tb_x + play_w + t_gap, btn_y, pause_w, btn_h),
+        PREVIEW_PAUSE, 0, 20, NULL, false, true, BTN_PAUSE);
+    studio_ui_ui_button(s,
+                        studio_ui_area(tb_x + play_w + pause_w + t_gap * 2.0f,
+                                       btn_y, stop_w, btn_h),
+                        COMMAND, MT_ECMD_TOGGLE_PLAY, 18, NULL, false, true,
+                        BTN_STOP);
+  } else {
+    if (paused) {
+      studio_ui_ui_button(s, studio_ui_area(tb_x, btn_y, play_w, btn_h),
+                          PREVIEW_PAUSE, 0, 4, NULL, false, false, BTN_PLAY);
+    } else {
+      studio_ui_rounded_framed(s, studio_ui_area(tb_x, btn_y, play_w, btn_h),
+                               m->radius_control, th->play_tint, th->play);
+      studio_ui_icon_md(s, 4, tb_x + (play_w - m->icon_md) * 0.5f,
+                        btn_y + (btn_h - m->icon_md) * 0.5f, th->play);
+    }
+    studio_ui_ui_button(
+        s, studio_ui_area(tb_x + play_w + t_gap, btn_y, pause_w, btn_h),
+        PREVIEW_PAUSE, 0, 20, NULL, paused, false, BTN_PAUSE);
+    studio_ui_ui_button(s,
+                        studio_ui_area(tb_x + play_w + pause_w + t_gap * 2.0f,
+                                       btn_y, stop_w, btn_h),
+                        COMMAND, MT_ECMD_TOGGLE_PLAY, 18, NULL, true, false,
+                        BTN_STOP);
+    studio_ui_ui_button(
+        s, studio_ui_area(tb_x + core_w + t_gap, btn_y, step_w, btn_h),
+        PREVIEW_STEP, 0, -1, "Step", false, false, BTN_DEFAULT);
+  }
+  const float trans_div_x = trans_pill.x + trans_pill.width + grp_pad;
+  toolbar_divider(s, trans_div_x, tb_h);
+
+  /* Render View / Grid Group on the right. */
+  toolbar_divider(s, view_div_x, tb_h);
+  studio_ui_ghost_button(s, studio_ui_area(grid_x, btn_y, icon_btn_w, btn_h),
+                         GRID, 0, 3, NULL, s->grid);
+  studio_ui_ghost_button(s, studio_ui_area(snap_x, btn_y, snap_w, btn_h),
+                         COMMAND, MT_ECMD_TOGGLE_SNAP, -1, "Snap",
+                         s->app.grid_snap);
+  studio_ui_ghost_button(s,
+                         studio_ui_area(backdrop_x, btn_y, icon_btn_w, btn_h),
+                         BACKDROP, 0, 13, NULL, s->sky);
+
+  /* Scene context between Transport and View/Grid groups. */
   char title_buf[160];
   const char *scene_base = SDL_strrchr(s->scene_path, '/');
   scene_base = scene_base ? scene_base + 1 : s->scene_path;
@@ -188,91 +337,47 @@ static void top(Studio *s) {
   } else {
     SDL_strlcpy(title_buf, base_title, sizeof(title_buf));
   }
-  const float ty = 7, th_h = 26;
-  studio_ui_box(s, studio_ui_area(316, 10, 1, 20), th->border);
-  const int cmds[] = {MT_ECMD_SAVE_SCENE, MT_ECMD_UNDO, MT_ECMD_REDO};
-  const int icons[] = {5, 1, 2};
-  for (int i = 0; i < 3; ++i) {
-    studio_ui_ghost_button(s, studio_ui_area(324 + (float)i * 30, ty, 28, th_h),
-                           COMMAND, cmds[i], icons[i], NULL, false);
-    studio_ui_ghost_button(s, studio_ui_area(424 + (float)i * 30, ty, 28, th_h),
-                           TOOL, i, i + 9, NULL,
-                           s->app.tool == (MtEditorTool)i);
-  }
-  studio_ui_box(s, studio_ui_area(417, 10, 1, 20), th->border);
-  studio_ui_ghost_button(s, studio_ui_area(516, ty, 80, th_h), COMMAND,
-                         MT_ECMD_ADD_NODE, 0, "Object", false);
 
-  const bool playing = s->app.playing;
-  const bool paused = playing && s->app.preview.mode == MT_PREVIEW_PAUSED;
-  const float core_w = 108.0f;
-  const float transport_w = playing ? 164.0f : core_w;
-  const float tx = fmaxf(610, floorf((tw - core_w) * 0.5f));
-  studio_ui_box(s, studio_ui_area(tx - 7.0f, 9.0f, 1.0f, 22.0f), th->separator);
-  if (!playing) {
-    studio_ui_ui_button(s, studio_ui_area(tx, ty, 34.0f, th_h), COMMAND,
-                        MT_ECMD_TOGGLE_PLAY, 4, NULL, false, false, BTN_PLAY);
-    studio_ui_ui_button(s, studio_ui_area(tx + 38.0f, ty, 32.0f, th_h),
-                        PREVIEW_PAUSE, 0, 20, NULL, false, true, BTN_PAUSE);
-    studio_ui_ui_button(s, studio_ui_area(tx + 74.0f, ty, 34.0f, th_h), COMMAND,
-                        MT_ECMD_TOGGLE_PLAY, 18, NULL, false, true, BTN_STOP);
-  } else {
-    if (paused) {
-      studio_ui_ui_button(s, studio_ui_area(tx, ty, 34.0f, th_h), PREVIEW_PAUSE,
-                          0, 4, NULL, false, false, BTN_PLAY);
-    } else {
-      studio_ui_rounded_framed(s, studio_ui_area(tx, ty, 34.0f, th_h),
-                               th->radius_control, th->play_tint, th->play);
-      studio_ui_icon_md(s, 4, tx + (34.0f - th->icon_md) * 0.5f,
-                        ty + (th_h - th->icon_md) * 0.5f, th->play);
-    }
-    studio_ui_ui_button(s, studio_ui_area(tx + 38.0f, ty, 32.0f, th_h),
-                        PREVIEW_PAUSE, 0, 20, NULL, paused, false, BTN_PAUSE);
-    studio_ui_ui_button(s, studio_ui_area(tx + 74.0f, ty, 34.0f, th_h), COMMAND,
-                        MT_ECMD_TOGGLE_PLAY, 18, NULL, true, false, BTN_STOP);
-    studio_ui_ui_button(s, studio_ui_area(tx + 112.0f, ty, 52.0f, th_h),
-                        PREVIEW_STEP, 0, -1, "Step", false, false, BTN_DEFAULT);
-  }
-  studio_ui_box(s, studio_ui_area(tx + transport_w + 6.0f, 9.0f, 1.0f, 22.0f),
-                th->separator);
-
-  const float right_min = tx + transport_w + 12.0f;
-  studio_ui_ghost_button(s, studio_ui_area(tw - 36, ty, 28, th_h), BACKDROP, 0,
-                         13, NULL, s->sky);
-  studio_ui_ghost_button(s, studio_ui_area(tw - 94, ty, 52, th_h), COMMAND,
-                         MT_ECMD_TOGGLE_SNAP, -1, "Snap", s->app.grid_snap);
+  const float right_min = trans_div_x + grp_pad + 1.0f;
   const bool scene_tools = s->has_project && !playing;
-  float right = tw - 102;
-  if (scene_tools) {
-    right -= 32;
-    studio_ui_ghost_button(s, studio_ui_area(right, ty, 28, th_h), SCENE_NEW, 0,
-                           0, NULL, false);
+  float right = view_div_x - grp_pad;
+  if (scene_tools && right - right_min >= icon_btn_w + 36.0f) {
+    right -= icon_btn_w;
+    studio_ui_ghost_button(s, studio_ui_area(right, btn_y, icon_btn_w, btn_h),
+                           SCENE_NEW, 0, 0, NULL, false);
+    right -= m->space_xs;
   }
-  const float room = right - right_min;
-  if (scene_tools && scene_short[0] &&
-      studio_ui_text_width(s, 0, title_buf) + 30 > room)
-    SDL_snprintf(title_buf, sizeof(title_buf), "%s%s", dirty ? "* " : "",
-                 scene_short);
-  const bool next = scene_tools && s->edit->project_scene_count > 1;
-  const float title_w =
-      fminf(room, studio_ui_text_width(s, 0, title_buf) + (next ? 28 : 12));
-  if (next) {
-    const MtRect tab = studio_ui_area(right - title_w, ty, title_w, th_h);
-    if (studio_ui_hot(s, tab, SCENE_NEXT, 0))
-      studio_ui_rounded_box_alpha(s, tab, th->radius_control, th->hover, 1);
-    studio_ui_chevron_icon(s, right - 14, 16, false, th->text_secondary);
+  const float room = fmaxf(0.0f, right - right_min);
+  if (room >= 24.0f) {
+    if (scene_tools && scene_short[0] &&
+        studio_ui_text_width(s, 0, title_buf) + 30.0f > room)
+      SDL_snprintf(title_buf, sizeof(title_buf), "%s%s", dirty ? "* " : "",
+                   scene_short);
+    const bool next = scene_tools && s->edit->project_scene_count > 1;
+    const float title_w = fminf(room, studio_ui_text_width(s, 0, title_buf) +
+                                          (next ? 28.0f : 12.0f));
+    if (next) {
+      const MtRect tab = studio_metric_snap_rect(
+          (MtRect){right - title_w, btn_y, title_w, btn_h});
+      if (studio_ui_hot(s, tab, SCENE_NEXT, 0))
+        studio_ui_rounded_box_alpha(s, tab, m->radius_control, th->hover, 1.0f);
+      studio_ui_chevron_icon(s, right - 14.0f, mid_y - 4.0f, false,
+                             th->text_secondary);
+    }
+    studio_ui_label_right(s, right - (next ? 20.0f : 6.0f), mid_y, 0,
+                          playing ? th->play
+                          : dirty ? th->pause
+                                  : th->text_secondary,
+                          title_buf,
+                          fmaxf(12.0f, title_w - (next ? 26.0f : 10.0f)));
   }
-  studio_ui_label_right(s, right - (next ? 20 : 6), 20, 0,
-                        playing ? th->play
-                        : dirty ? th->pause
-                                : th->text_secondary,
-                        title_buf, title_w - (next ? 26 : 10));
 }
 
 static void shell_dropdown(Studio *s) {
   if (s->shell_menu < 1 || s->shell_menu > 5)
     return;
   const StudioTheme *th = studio_theme_current();
+  const StudioMetrics *m = studio_metrics_current(s);
   int kept = 0;
   for (int i = 0; i < s->hit_count; ++i) {
     if (s->edit->hits[i].action == SHELL_MENU)
@@ -290,7 +395,11 @@ static void shell_dropdown(Studio *s) {
   } MenuItem;
   MenuItem items[16];
   int count = 0;
-  const float mx = kMenuX[s->shell_menu - 1];
+  const float mw = 252.0f;
+  const float raw_mx = s->edit->menu_x[s->shell_menu - 1];
+  const float mx =
+      fminf(fmaxf(m->space_xs, raw_mx > 0.0f ? raw_mx : 34.0f),
+            fmaxf(m->space_xs, (float)s->app.width - mw - m->space_sm));
 
   if (s->shell_menu == 1) {
     items[count++] =
@@ -442,7 +551,6 @@ static void shell_dropdown(Studio *s) {
         (MenuItem){"About mathot", "", SHELL_HELP, 2, false, false};
   }
 
-  const float mw = 252.0f;
   float mh = 8.0f;
   for (int i = 0; i < count; ++i)
     mh += 26.0f + (items[i].separator ? 5.0f : 0.0f);
@@ -610,7 +718,11 @@ static const char *tooltip_for_hit(const Studio *s, Hit h) {
   case TREE_SEARCH_CLEAR:
     return "Clear Outliner filter  ·  Esc";
   case TREE_TOGGLE:
-    return "Expand or collapse hierarchy branch";
+    return "Expand or collapse hierarchy branch  ·  Left / Right";
+  case SELECT:
+    if (s->edit->outliner_hover_tooltip[0] != '\0')
+      return s->edit->outliner_hover_tooltip;
+    return "Select object  ·  Ctrl/Shift+Click multi-select";
   case INSPECTOR_CARD:
     return "Expand or collapse Inspector card";
   case INSPECTOR_SCROLL:
@@ -912,6 +1024,8 @@ bool studio_draw(Studio *s) {
   s->edit->workspace_drawn = false;
   s->edit->script_drawn = false;
   s->edit->palette_drawn = false;
+  s->edit->outliner_hover_tooltip[0] = '\0';
+  s->edit->outliner_hover_rect = (MtRect){0};
   s->ui_clipped_count = 0;
   s->ok = true;
   if (s->hub_open) {
@@ -1138,6 +1252,33 @@ bool studio_draw(Studio *s) {
   if (s->drag_asset >= 0)
     panel_thumbnail(s, &s->media[s->drag_asset],
                     studio_ui_area(s->mouse.x - 30, s->mouse.y - 30, 60, 60));
+  if (s->edit->outliner_hover_rect.width > 0.0f &&
+      s->edit->outliner_hover_tooltip[0] != '\0' && s->shell_menu == 0 &&
+      s->edit->pending == PENDING_NONE && !s->palette_open &&
+      s->drag_asset < 0) {
+    const MtRect hr = s->edit->outliner_hover_rect;
+    const float max_tw = fmaxf(80.0f, (float)s->app.width - 24.0f);
+    const float tip_w = fminf(
+        max_tw,
+        studio_ui_text_width(s, 0, s->edit->outliner_hover_tooltip) + 20.0f);
+    const float tip_h = m->control_compact_h;
+    float tip_x = s->swap_sides ? (hr.x - tip_w - m->space_xs)
+                                : (hr.x + hr.width + m->space_xs);
+    tip_x =
+        fminf(fmaxf(m->space_xs, tip_x),
+              fmaxf(m->space_xs, (float)s->app.width - tip_w - m->space_xs));
+    float tip_y = floorf(hr.y + (hr.height - tip_h) * 0.5f);
+    tip_y = fminf(fmaxf(s->layout.toolbar.height + m->space_xs, tip_y),
+                  fmaxf(s->layout.toolbar.height + m->space_xs,
+                        s->layout.statusbar.y - tip_h - m->space_xs));
+    const MtRect tip_r =
+        studio_metric_snap_rect((MtRect){tip_x, tip_y, tip_w, tip_h});
+    studio_ui_rounded_framed_alpha(s, tip_r, m->radius_control, th->panel,
+                                   th->focus, th->overlay_alpha);
+    studio_ui_label(s, tip_r.x + 10.0f, tip_r.y + floorf(tip_r.height * 0.5f),
+                    0, th->text_primary, s->edit->outliner_hover_tooltip,
+                    fmaxf(20.0f, tip_r.width - 20.0f));
+  }
   if (s->palette_open)
     studio_palette_draw(s);
   shell_dropdown(s);

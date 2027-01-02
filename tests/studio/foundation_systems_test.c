@@ -3247,6 +3247,117 @@ static bool check_theme_metrics_layout_d173(void) {
   return ok;
 }
 
+static bool check_outliner_row_layout_d174(void) {
+  StudioMetrics m_norm = {0}, m_comp = {0};
+  bool ok =
+      studio_metrics_resolve(studio_theme_current(), 1.0f, 1360U, 824U,
+                             &m_norm) &&
+      studio_metrics_resolve(studio_theme_current(), 1.0f, 960U, 660U, &m_comp);
+  const float widths[4] = {224.0f, 184.0f, 136.0f, 112.0f};
+  for (size_t wi = 0; ok && wi < SDL_arraysize(widths); ++wi) {
+    const StudioMetrics *m = wi < 2 ? &m_norm : &m_comp;
+    const MtRect row = studio_metric_row_rect(8.0f, 96.0f, widths[wi], m);
+    for (int depth = 0; ok && depth <= 4; ++depth) {
+      for (int hc = 0; ok && hc <= 1; ++hc) {
+        for (int filt = 0; ok && filt <= 1; ++filt) {
+          StudioOutlinerRowGeom g = {0};
+          ok = ok && studio_outliner_row_layout(row, depth, hc != 0, filt != 0,
+                                                m, &g);
+          ok = ok && studio_metric_rects_equal(g.row, row) &&
+               g.name.width >= 16.0f && g.thumb.width >= 14.0f &&
+               g.lock_btn.width >= 18.0f && g.vis_btn.width >= 18.0f;
+          /* Strict containment inside row and zero pairwise overlap. */
+          ok = ok && g.thumb.x >= g.row.x &&
+               g.thumb.x + g.thumb.width <= g.name.x &&
+               g.name.x + g.name.width <= g.lock_btn.x &&
+               g.lock_btn.x + g.lock_btn.width <= g.vis_btn.x &&
+               g.vis_btn.x + g.vis_btn.width <= g.row.x + g.row.width &&
+               !studio_metric_rects_overlap(g.thumb, g.name) &&
+               !studio_metric_rects_overlap(g.name, g.lock_btn) &&
+               !studio_metric_rects_overlap(g.lock_btn, g.vis_btn);
+          if (g.show_chevron) {
+            ok = ok && g.chevron.x >= g.row.x &&
+                 g.chevron.x + g.chevron.width <= g.thumb.x &&
+                 !studio_metric_rects_overlap(g.chevron, g.thumb);
+          }
+        }
+      }
+    }
+  }
+
+  /* Negative / invalid inputs must fail without mutating out. */
+  if (ok) {
+    StudioOutlinerRowGeom sentinel = {.indent_px = 42.0f};
+    StudioOutlinerRowGeom copy = sentinel;
+    ok = ok &&
+         !studio_outliner_row_layout((MtRect){0.0f, 0.0f, 200.0f, 30.0f}, 0,
+                                     false, false, &m_norm, nullptr) &&
+         !studio_outliner_row_layout((MtRect){0.0f, 0.0f, 80.0f, 30.0f}, 0,
+                                     false, false, &m_norm, &copy) &&
+         SDL_memcmp(&copy, &sentinel, sizeof(copy)) == 0 &&
+         !studio_outliner_row_layout((MtRect){0.0f, 0.0f, 200.0f, 10.0f}, 0,
+                                     false, false, &m_norm, &copy) &&
+         SDL_memcmp(&copy, &sentinel, sizeof(copy)) == 0 &&
+         !studio_outliner_row_layout((MtRect){NAN, 0.0f, 200.0f, 30.0f}, 0,
+                                     false, false, &m_norm, &copy) &&
+         SDL_memcmp(&copy, &sentinel, sizeof(copy)) == 0;
+  }
+  /* Keyboard Left/Right collapse-expand, Ctrl+F unhide, layer+text clear. */
+  if (ok) {
+    Studio *s = calloc(1, sizeof *s);
+    ok = s != nullptr && studio_edit_init(s) &&
+         mt_editor_app_init_empty(&s->app, 960U, 660U) == MT_SUCCESS;
+    if (ok) {
+      studio_apply_layout(s);
+      MtEditorNode a = {.id = 10U, .parent_id = 0U, .visible = true};
+      MtEditorNode b = {.id = 11U, .parent_id = 10U, .visible = true};
+      MtEditorNode c = {.id = 12U, .parent_id = 0U, .visible = true};
+      SDL_strlcpy(a.name, "RootParentNode_D174", sizeof(a.name));
+      SDL_strlcpy(b.name, "DeeplyNestedChildWithVeryLongName_Stage04_Final",
+                  sizeof(b.name));
+      SDL_strlcpy(c.name, "SiblingNode_D174", sizeof(c.name));
+      ok = mt_editor_scene_add(&s->app.scene, a) == MT_SUCCESS &&
+           mt_editor_scene_add(&s->app.scene, b) == MT_SUCCESS &&
+           mt_editor_scene_add(&s->app.scene, c) == MT_SUCCESS;
+      s->app.selected = 0U;
+      /* Plain Left collapses parent, Right expands it, Left on child jumps to
+       * parent. */
+      ok = ok && !studio_tree_is_collapsed(s, 10U) &&
+           editor_key(s, SDLK_LEFT, 0) && studio_tree_is_collapsed(s, 10U) &&
+           studio_tree_rows(s, &s->app.scene) == 2 &&
+           editor_key(s, SDLK_RIGHT, 0) && !studio_tree_is_collapsed(s, 10U) &&
+           studio_tree_rows(s, &s->app.scene) == 3;
+      s->app.selected = 1U;
+      ok = ok && editor_key(s, SDLK_LEFT, 0) && s->app.selected == 0U;
+      /* Ctrl+F reveals hidden Outliner and activates search. */
+      s->hide_left = true;
+      studio_apply_layout(s);
+      ok = ok && s->hide_left && editor_key(s, SDLK_F, SDL_KMOD_CTRL) &&
+           !s->hide_left && s->searching_tree;
+      /* TREE_SEARCH_CLEAR clears both text filter and layer filter. */
+      SDL_strlcpy(s->tree_filter, "Stage04", sizeof(s->tree_filter));
+      s->active_layer_filter = 0;
+      editor_activate(s, (Hit){.action = TREE_SEARCH_CLEAR, .index = 0});
+      ok = ok && s->tree_filter[0] == '\0' && s->active_layer_filter == -1 &&
+           !s->searching_tree;
+    }
+    if (s) {
+      mt_editor_app_shutdown(&s->app);
+      studio_edit_free(s);
+      studio_runtime_shutdown(s);
+      SDL_free(s->tree_workspace);
+      SDL_free(s->multi_sel);
+      SDL_free(s->tree_collapsed);
+      SDL_free(s->locked_ids);
+      free(s);
+    }
+  }
+  if (ok)
+    puts("STUDIO_OUTLINER_LAYOUT_D174_OK widths=4 depths=5 non_overlap=1 "
+         "kb_tree=1 negative=1");
+  return ok;
+}
+
 bool studio_foundation_test_systems(void) {
   return check_live_systems_integration() && check_undo_and_play_restore() &&
          check_c23_sdk_live_compile_reload() &&
@@ -3259,5 +3370,6 @@ bool studio_foundation_test_systems(void) {
          check_sample_data_driven_d156() &&
          check_legacy_migration_zero_write_rollback_d157() &&
          check_persistent_vars_save_parity_d158() &&
-         check_asset_import_meta_d161() && check_theme_metrics_layout_d173();
+         check_asset_import_meta_d161() && check_theme_metrics_layout_d173() &&
+         check_outliner_row_layout_d174();
 }

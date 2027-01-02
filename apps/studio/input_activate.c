@@ -108,7 +108,7 @@ void editor_activate(Studio *s, Hit h) {
         } else {
           studio_status(s, "Parent rejected: cycle or invalid selection.");
         }
-      } else if (SDL_GetModState() & SDL_KMOD_SHIFT) {
+      } else if (SDL_GetModState() & (SDL_KMOD_SHIFT | SDL_KMOD_CTRL)) {
         editor_toggle_select_index(s, (size_t)i);
       } else {
         studio_sel_clear(s);

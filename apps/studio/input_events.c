@@ -953,6 +953,10 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     break;
   case SDLK_F:
     if (mods & SDL_KMOD_CTRL) {
+      if (s->hide_left) {
+        s->hide_left = false;
+        studio_apply_layout(s);
+      }
       s->searching_tree = true;
       (void)SDL_StartTextInput(s->window);
       studio_status(s,
@@ -964,12 +968,41 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
     }
     break;
   case SDLK_LEFT:
-    if (mods & SDL_KMOD_SHIFT)
+    if (mods & SDL_KMOD_SHIFT) {
       editor_nudge_selected(s, -1.0f, 0.0f);
+    } else if (!s->app.playing && !(mods & (SDL_KMOD_CTRL | SDL_KMOD_ALT)) &&
+               s->app.selected < s->app.scene.count) {
+      const MtEditorNode *sel = &s->app.scene.nodes[s->app.selected];
+      bool has_child = false;
+      for (size_t k = 0; k < s->app.scene.count; ++k) {
+        if (s->app.scene.nodes[k].parent_id == sel->id) {
+          has_child = true;
+          break;
+        }
+      }
+      if (has_child && !studio_tree_is_collapsed(s, sel->id)) {
+        studio_tree_toggle_collapse(s, sel->id);
+      } else if (sel->parent_id != 0U) {
+        for (size_t k = 0; k < s->app.scene.count; ++k) {
+          if (s->app.scene.nodes[k].id == sel->parent_id) {
+            studio_sel_clear(s);
+            s->app.selected = k;
+            s->reveal_tree_selection = true;
+            break;
+          }
+        }
+      }
+    }
     break;
   case SDLK_RIGHT:
-    if (mods & SDL_KMOD_SHIFT)
+    if (mods & SDL_KMOD_SHIFT) {
       editor_nudge_selected(s, 1.0f, 0.0f);
+    } else if (!s->app.playing && !(mods & (SDL_KMOD_CTRL | SDL_KMOD_ALT)) &&
+               s->app.selected < s->app.scene.count) {
+      const MtEditorNode *sel = &s->app.scene.nodes[s->app.selected];
+      if (studio_tree_is_collapsed(s, sel->id))
+        studio_tree_toggle_collapse(s, sel->id);
+    }
     break;
   case SDLK_DOWN:
     if (mods & SDL_KMOD_ALT) {
