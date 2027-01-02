@@ -1,6 +1,6 @@
 # Mathot 2.1 → 3.0+ hedef kapsamı
 
-01.01.2027 · 20 alan · 32/180 (%17,8) · 148 hedefte tamamlanmış paket kaydı yok.
+01.01.2027 · 20 alan · 33/180 (%18,3) · 147 hedefte tamamlanmış paket kaydı yok.
 
 [Hedef tanımları](../GELECEK_HEDEFLERI.md) · [Paket kanıtları](../DALGA_KUYRUGU.md) · [Hesap yöntemi](README.md)
 
@@ -93,7 +93,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-06.10 | Oyundan bağımsız değişken, olay ve kural modeli | D15.1, D15.2, D15.3, D15.4, D15.5, D15.6, D15.7, D15.8, D17.7 | Teslim var |
 | GH-06.11 | Public C23 SDK pencere, girdi ve eylem ergonomisi | D19.1, D19.2, D19.3, D19.4, D19.7 | Teslim var |
 
-## 07 · Mathot Studio 3.0 — Profesyonel Üretim Ortamı ve Kullanıcı Deneyimi (2/11)
+## 07 · Mathot Studio 3.0 — Profesyonel Üretim Ortamı ve Kullanıcı Deneyimi (3/11)
 
 | Kimlik | Hedef | Paket | Durum |
 |---|---|---|---|
@@ -106,7 +106,7 @@ Paket sütunu tüm bağlantıları içerir. Kapsam için en az bir tamamlanmış
 | GH-07.07 | C23 Studio Eklenti (Plugin) Mimarisi (MtStudioPluginApi) | — | Planlandı |
 | GH-07.08 | Git Dostu Sahne Birleştirme (scene-diff / scene-merge) ve WAL Çökme Kurtarma | — | Planlandı |
 | GH-07.09 | Etkileşimli Editör İçi Öğretici Turlar (Interactive Tours) | — | Planlandı |
-| GH-07.10 | Sahne yüklemeden çalışan Hub ve boş şablon | D17.1, D17.2 | Planlandı |
+| GH-07.10 | Sahne yüklemeden çalışan Hub ve boş şablon | D17.1, D17.2 | Teslim var |
 | GH-07.11 | Studio panel düzeni ve kural düzenleme | D17.3, D17.4, D17.5, D17.6, D17.7, D17.8, D17.9, D17.10, D17.11 | Planlandı |
 
 ## 08 · Etkileşimli Ses Motoru, Müzik Durum Sistemi ve Saf C23 DSP (0/9)
