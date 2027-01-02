@@ -692,11 +692,12 @@ const Hit *editor_focused_hit(const Studio *s) {
 
 /* Traverse the current visible controls. A modal replaces the hit list.
  * Disabled buttons stay readable, but never dispatch their action. */
-static bool control_key(Studio *s, SDL_Keycode code, SDL_Keymod mods) {
+static bool control_key(Studio *s, SDL_KeyboardEvent key) {
+  const SDL_Keycode code = key.key;
   StudioEditData *ed = s->edit;
   const Hit *current = editor_focused_hit(s);
   if (code == SDLK_TAB) {
-    const int dir = (mods & SDL_KMOD_SHIFT) ? -1 : 1;
+    const int dir = (key.mod & SDL_KMOD_SHIFT) ? -1 : 1;
     int pos = current ? ed->focus_slot - 1 : (dir > 0 ? -1 : 0);
     if (!current && !s->hub_open && !s->shell_menu &&
         ed->pending == PENDING_NONE) {
@@ -767,7 +768,7 @@ bool editor_key(Studio *s, SDL_Keycode code, SDL_Keymod mod) {
                  !diagnostics_have_focus(s) && !s->gizmo.active &&
                  !s->box_selecting && !s->app.dragging && s->drag_asset < 0 &&
                  s->field < 0 && !s->drag_split && !s->mouse_down)) &&
-      control_key(s, code, mods))
+      control_key(s, (SDL_KeyboardEvent){.key = code, .mod = mods}))
     return !s->quit_now;
   if (s->edit->pending != PENDING_NONE) {
     if (code == SDLK_ESCAPE) {

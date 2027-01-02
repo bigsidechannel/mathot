@@ -338,9 +338,8 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
   const float isz =
       fminf(fmaxf(8.0f, fminf(r.width, r.height) - 4.0f), raw_isz);
   const float mid = r.y + r.height * 0.5f;
-  uint32_t bg = th->surface;
+  uint32_t bg, fg;
   uint32_t edge = th->border;
-  uint32_t fg = th->text_primary;
   bool draw_bg = true;
   bool draw_edge = false;
   bool accent_bar = false;
@@ -460,7 +459,7 @@ void studio_ui_ui_button(Studio *s, MtRect r, Action a, int i, int glyph,
     transform_icon(s, i, cx, mid, fg);
   } else if (a == ALIGN_NODES) {
     const bool vertical = i == 1 || i == 3 || i == 5;
-    const float edge_pos = i >= 4 ? 0 : i >= 2 ? 6 : -6;
+    const float edge_pos = i >= 4 ? 0.0f : i >= 2 ? 6.0f : -6.0f;
     for (int n = 0; n < 2; ++n) {
       const float len = n == 0 ? 11 : 7;
       const float pos = edge_pos == 0 ? -len / 2 : edge_pos > 0 ? 5 - len : -5;

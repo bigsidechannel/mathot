@@ -293,7 +293,7 @@ static bool dpi_frame(Studio *s) {
   const MtColor bg = studio_theme_color(studio_theme_current()->background, 1);
   if (!studio_draw(s) || mt_renderer_present(s->renderer, bg) != MT_SUCCESS ||
       !hits_in_bounds(s) || s->ui_clipped_count || s->layout_overflow) {
-    fprintf(stderr, "DPI bounds=%d clipped=%d overflow=%d\n", hits_in_bounds(s),
+    SDL_Log("DPI bounds=%d clipped=%d overflow=%d", hits_in_bounds(s),
             s->ui_clipped_count, s->layout_overflow);
     return false;
   }
@@ -303,8 +303,7 @@ static bool dpi_frame(Studio *s) {
       continue;
     for (int j = i + 1; j < s->hit_count; ++j)
       if (rects_overlap(a->area, s->edit->hits[j].area)) {
-        fprintf(stderr, "DPI overlap %d and %d\n", a->action,
-                s->edit->hits[j].action);
+        SDL_Log("DPI overlap %d and %d", a->action, s->edit->hits[j].action);
         return false;
       }
   }
@@ -349,8 +348,7 @@ bool studio_check_dpi(Studio *s, int step) {
 static bool keyboard_activate(Studio *s, Action action, int index) {
   if (!studio_draw(s) || !tab_to(s, action, index) || !dpi_frame(s) ||
       editor_focused_hit(s)->disabled || !editor_key(s, SDLK_RETURN, 0)) {
-    fprintf(stderr, "Keyboard action %d/%d failed: %s\n", action, index,
-            s->app.status);
+    SDL_Log("Keyboard action %d/%d failed: %s", action, index, s->app.status);
     return false;
   }
   return true;

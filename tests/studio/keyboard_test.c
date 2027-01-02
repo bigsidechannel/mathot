@@ -57,7 +57,7 @@ static bool setup(Studio *s, const char *project) {
       .name = "Overlay", .order = 2, .visible = true, .locked = true};
   for (int i = 0; i < NODE_COUNT; ++i) {
     MtEditorNode node = {
-        .id = (uint64_t)(101 + i),
+        .id = UINT64_C(101) + (uint64_t)i,
         .parent_id = i == 2   ? 101
                      : i == 8 ? 104
                               : 0,
@@ -116,7 +116,7 @@ static bool positions_match(const Studio *s, int aligned_x) {
   for (int i = 0; i < NODE_COUNT; ++i) {
     const MtEditorNode *node = &s->app.scene.nodes[i];
     const bool moved = aligned_x && (i == 1 || i == 2 || i == 7);
-    if (node->id != (uint64_t)(101 + i) || node->visible != (i != 4) ||
+    if (node->id != UINT64_C(101) + (uint64_t)i || node->visible != (i != 4) ||
         node->parent_id != (uint64_t)(i == 2   ? 101
                                       : i == 8 ? 104
                                                : 0) ||

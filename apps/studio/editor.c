@@ -44,7 +44,7 @@ int main(int argc, char **argv) {
   const bool placement = argc >= 2 && strcmp(argv[1], "--test-placement") == 0;
   int scale = 0;
   if (placement) {
-    if (argc != 3 || (strcmp(argv[2], "1") && strcmp(argv[2], "2")))
+    if (argc != 3 || (strcmp(argv[2], "1") != 0 && strcmp(argv[2], "2") != 0))
       return EXIT_FAILURE;
     scale = argv[2][0] - '0';
   }
@@ -274,7 +274,7 @@ int main(int argc, char **argv) {
                {"2560x1440", 2560, 1440}};
   size_t dpi = 0;
   if (argc == 3 && !strcmp(argv[1], "--test-dpi")) {
-    while (dpi < SDL_arraysize(sizes) && strcmp(argv[2], sizes[dpi].name))
+    while (dpi < SDL_arraysize(sizes) && strcmp(argv[2], sizes[dpi].name) != 0)
       ++dpi;
   } else {
     dpi = SDL_arraysize(sizes);
@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
   const bool shelf_test =
       shelf_compact || (argc == 6 && strcmp(argv[1], "--test-shelf") == 0);
   if (a11y_test || shelf_test) {
-    if (strcmp(argv[2], "1") && strcmp(argv[2], "2"))
+    if (strcmp(argv[2], "1") != 0 && strcmp(argv[2], "2") != 0)
       return EXIT_FAILURE;
     scale = argv[2][0] - '0';
   }
@@ -532,8 +532,8 @@ int main(int argc, char **argv) {
                                  &s.particles) == MT_SUCCESS &&
             mt_window_create_internal(
                 (MtWindowConfig){.title = "mathot   ·   2D Editor",
-                                 .width = width,
-                                 .height = height},
+                                 .width = (int)width,
+                                 .height = (int)height},
                 placement || a11y_test || shelf_test, &window) == MT_SUCCESS &&
             mt_renderer_create(window, &s.renderer) == MT_SUCCESS;
   if (ok) {
@@ -542,7 +542,7 @@ int main(int argc, char **argv) {
     SDL_Window **windows = SDL_GetWindows(&count);
     if (count == 1)
       s.window = windows[0];
-    SDL_free(windows);
+    SDL_free((void *)windows);
     ok = s.window && SDL_SetWindowMinimumSize(s.window, 960, 660) &&
          mt_editor_app_layout(s.app.width, s.app.height, &s.layout) ==
              MT_SUCCESS;
