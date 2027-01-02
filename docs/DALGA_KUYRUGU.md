@@ -206,7 +206,7 @@ Aşağıdaki satırlar tek durum kaynağıdır. Paket numarasındaki ilk sayı d
 - [ ] D16.4 `GH-01.10` `GH-14.02` · Atlas kenarlarını genişlet ve alfa duyarlı filtrele. Küçültmede komşu kare rengi ve koyu hale oluşmasın.
 - [ ] D16.5 `GH-01.10` · Pixel Art ve Smooth 2D profilleri aynı sahnede, sprite ve dış harita karolarında çalışsın.
 - [ ] D16.6 `GH-01.10` `GH-01.09` · Kesirli zoom ve kamera kaydırmasında piksel hizasını profile göre uygula. Oyun ve düzenleme ölçeklerini ayırt et.
-- [ ] D16.7 `GH-01.10` `GH-16.03` · Referans görüntüleri, VRAM ve kare süresi farklarını kaydet. Yazılım ve fiziksel GPU sonuçlarını ayır.
+- [ ] D16.7 `GH-01.10` `GH-16.03` · Referans görüntüleri, VRAM ve kare süresi farklarını kaydet. Yazılım ve fiziksel GPU sonuçlarını ayır. `src/renderer/vulkan/present.c` swapchain `SYNC-HAZARD-PRESENT-AFTER-WRITE` uyarısını gider (`VK_LAYER_VALIDATE_SYNC=1` altında 0 uyarı).
 
 ## Dalga 19 · Faz 2.5 · Public C23 SDK ergonomisi ve font desteği · P1
 
