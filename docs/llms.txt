@@ -155,20 +155,38 @@ Types: MtI18n, MtI18nBinding, MtI18nEntry, MtI18nPluralQuery
 Types: MtImage
 
 ### mathot/input.h
-Types: MtAction, MtGamepadButton, MtGamepadDisconnect, MtGamepadEvent, MtInput, MtKeyBinding, MtKeyEvent, MtKeyRebind, MtStep
-- `MtResult mt_input_create(uint64_t interval_ns, MtInput **out)` - Zaman damgalı tuşları sabit fizik adımlarına dağıtır.
-- `void mt_input_destroy(MtInput *input)` - Sahip olunan eşleyiciyi ve olaylarını bırakır. NULL etkisizdir.
-- `MtResult mt_input_bind(MtInput *input, uint32_t key, unsigned action)` - Fiziksel tuşu uygulamanın seçtiği eyleme bağlar.
-- `MtResult mt_input_push(MtInput *input, MtKeyEvent event)` - Bağlı tuş değişimini kopyalar. Bağsız tuşu yok sayar.
-- `bool mt_input_step(MtInput *input, uint64_t elapsed_ns, MtStep *out)` - Hazırsa bir fizik adımı tüketir. Her görüntü karesinde false alınana dek çağır. Önce karedeki tüm olayları zaman sırasıyla ilet.
-- `MtResult mt_input_bind_gamepad(MtInput *input, MtGamepadButton button, unsigned action)` - Kumanda düğmesini seçilen eyleme bağlar. Klavye tuşlarıyla aynı eylemi paylaşabilir.
-- `MtResult mt_input_gamepad_connect(MtInput *input, uint32_t device_id)` - Pozitif kimlikli oyun kumandasını bağlı olarak kaydeder.
-- `MtResult mt_input_gamepad_disconnect(MtInput *input, MtGamepadDisconnect event)` - Bağlı oyun kumandasını ayırır ve basılı bıraktığı düğmeler için verilen zamanda bırakma olayları üretir.
-- `bool mt_input_gamepad_connected(const MtInput *input, uint32_t device_id)` - Verilen kumanda kimliğinin bağlı olup olmadığını döndürür.
-- `MtResult mt_input_push_gamepad(MtInput *input, MtGamepadEvent event)` - Bağlı kumandadan gelen düğme olayını zaman sırasıyla kuyruğa ekler.
-- `MtResult mt_input_unbind(MtInput *input, uint32_t key)` - Klavye tuşu ile eylem dizini arasındaki bağ kaydı.
-- `MtResult mt_input_rebind(MtInput *input, MtKeyRebind spec)` - Bir eylemin klavye bağını çakışmadan ve takılı tuş bırakmadan değiştirir. Yeni tuş başka bir eyleme bağlıysa o eylemden devralınır.
-- `size_t mt_input_get_bindings(const MtInput *input, MtKeyBinding *out, size_t capacity)` - Eşleyicideki tüm klavye bağlarını listeler.
+Types: MtAction, MtActionBinding, MtActionRebind, MtAxisDirection, MtBindingKind, MtGamepadAxis, MtGamepadAxisEvent, MtGamepadButton, MtGamepadDisconnect, MtGamepadEvent, MtInput, MtInputBinding, MtKey, MtKeyBinding, MtKeyEvent, MtKeyRebind, MtMouseButton, MtMouseButtonEvent, MtStep
+- `MtKey mt_key_from_scancode(uint32_t scancode)` - Timestamped input mapping onto fixed-timestep actions.
+- `uint32_t mt_key_to_scancode(MtKey key)` - Converts a readable MtKey into its raw SDL/USB HID scancode.
+- `bool mt_key_valid(MtKey key)` - Reports whether @p key is a recognized non-unknown MtKey enumerator.
+- `const char mt_key_name(MtKey key)` - Returns a stable English display name for a key.
+- `MtResult mt_input_create(uint64_t interval_ns, MtInput **out)` - Creates an action mapper starting at timestamp zero.
+- `void mt_input_destroy(MtInput *input)` - Destroys an owned action mapper and its queued events. NULL no-op.
+- `MtInputBinding mt_binding_key(MtKey key)` - Constructs a keyboard key binding descriptor.
+- `MtInputBinding mt_binding_mouse(MtMouseButton button)` - Constructs a mouse button binding descriptor.
+- `MtInputBinding mt_binding_gamepad_button(MtGamepadButton button)` - Constructs a gamepad button binding descriptor.
+- `MtInputBinding mt_binding_gamepad_axis(MtGamepadAxis axis, MtAxisDirection direction, float threshold)` - Constructs a gamepad analog axis binding descriptor.
+- `MtResult mt_input_bind_action(MtInput *input, unsigned action, MtInputBinding binding)` - Binds a keyboard key, mouse button, gamepad button, or gamepad axis to an application action index.
+- `MtResult mt_input_unbind_action(MtInput *input, MtInputBinding binding)` - Removes a multi-device binding from the mapper, balancing held counts if the source is currently pressed. Valid unbound sources succeed as a no-op.
+- `MtResult mt_input_rebind_action(MtInput *input, MtActionRebind spec)` - Atomically replaces or adds a multi-device action binding without leaving stuck held counts. If @p spec.new_binding is bound to another action, it is transferred cleanly.
+- `size_t mt_input_list_bindings(const MtInput *input, MtActionBinding *out, size_t capacity)` - Lists all structured multi-device bindings in the mapper.
+- `MtResult mt_input_bind_mouse(MtInput *input, MtMouseButton button, unsigned action)` - Binds a mouse button to an action index.
+- `MtResult mt_input_bind_gamepad_axis(MtInput *input, MtGamepadAxis axis, MtAxisDirection direction, float threshold, unsigned action)` - Binds a gamepad analog axis direction and threshold to an action.
+- `MtResult mt_input_push_mouse(MtInput *input, MtMouseButtonEvent event)` - Queues a timestamped mouse button event. Unbound buttons are ignored.
+- `MtResult mt_input_push_gamepad_axis(MtInput *input, MtGamepadAxisEvent event)` - Queues a timestamped gamepad analog axis sample, emitting action transitions whenever bound thresholds are crossed.
+- `MtResult mt_input_bind_key(MtInput *input, MtKey key, unsigned action)` - Binds a readable MtKey to an application action index.
+- `MtResult mt_input_push_key(MtInput *input, uint64_t time_ns, MtKey key, bool down)` - Queues a readable MtKey transition. Unbound valid keys are ignored.
+- `MtResult mt_input_bind(MtInput *input, uint32_t key, unsigned action)` - Legacy raw-scancode key binding function.
+- `MtResult mt_input_push(MtInput *input, MtKeyEvent event)` - Legacy raw-scancode key event push function.
+- `bool mt_input_step(MtInput *input, uint64_t elapsed_ns, MtStep *out)` - Consumes one fixed physics step when enough elapsed time is ready. Push all events for the current frame in timestamp order, then call in a loop until false.
+- `MtResult mt_input_bind_gamepad(MtInput *input, MtGamepadButton button, unsigned action)` - Binds a gamepad button to an action index. May share an action with keyboard keys and other devices.
+- `MtResult mt_input_gamepad_connect(MtInput *input, uint32_t device_id)` - Registers a positive gamepad device identifier as connected.
+- `MtResult mt_input_gamepad_disconnect(MtInput *input, MtGamepadDisconnect event)` - Disconnects a connected gamepad and synthesizes release events for any buttons it held at @p event.time_ns.
+- `bool mt_input_gamepad_connected(const MtInput *input, uint32_t device_id)` - Reports whether @p device_id is currently connected.
+- `MtResult mt_input_push_gamepad(MtInput *input, MtGamepadEvent event)` - Queues a timestamped button event from a connected gamepad.
+- `MtResult mt_input_unbind(MtInput *input, uint32_t key)` - Legacy raw-scancode keyboard binding record.
+- `MtResult mt_input_rebind(MtInput *input, MtKeyRebind spec)` - Legacy raw-scancode keyboard rebind function.
+- `size_t mt_input_get_bindings(const MtInput *input, MtKeyBinding *out, size_t capacity)` - Legacy listing of raw-scancode keyboard bindings.
 
 ### mathot/jobs.h
 Types: MtJobQueue
@@ -508,7 +526,7 @@ Types: MtAlign, MtMenu, MtUiEvent, MtUiFocus, MtUiTextLayout, MtUiTextWrapSpec, 
 - `MtResult mt_ui_text_wrapped(MtRenderer *renderer, MtRect bounds, float scale, const char *utf8, MtColor color)` - Geçerli UTF-8 Türkçe metni verilen sınır kutusu içinde sararak çizer. Sığmayan satırlar "..." (çok dar kutuda ".") ile kırpılır.
 
 ### mathot/window.h
-Types: MtEvent, MtEventType, MtGamepadAxis, MtMouseButton, MtVsyncMode, MtWindow, MtWindowConfig
+Types: MtEvent, MtEventType, MtVsyncMode, MtWindow, MtWindowConfig
 - `MtResult mt_window_create(MtWindowConfig config, MtWindow **out)` - Graphics window lifecycle and event polling. All calls run on the main thread.
 - `void mt_window_destroy(MtWindow *window)` - Releases the window and its video subsystem reference. Destroy any attached renderer first. NULL is a no-op.
 - `bool mt_window_poll(MtWindow *window, MtEvent *out)` - Polls the next event without blocking, filtering key auto-repeats.
@@ -521,6 +539,7 @@ Types: MtEvent, MtEventType, MtGamepadAxis, MtMouseButton, MtVsyncMode, MtWindow
 - `bool mt_window_fullscreen(const MtWindow *window)` - Reports whether the window is currently in fullscreen mode.
 - `bool mt_window_high_dpi(const MtWindow *window)` - Reports whether the window was created with HiDPI enabled.
 - `MtVsyncMode mt_window_vsync(const MtWindow *window)` - Returns the configured vertical synchronization mode for the window.
+- `MtResult mt_input_push_window_event(MtInput *input, uint64_t origin_ns, MtEvent event)` - Feeds a polled window input event into an action mapper. Translates key, mouse button, and gamepad connect/disconnect/button/axis events using timestamps relative to @p origin_ns (clamping earlier timestamps to 0). Non-action events (close, resize, minimize, restore, mouse move, wheel, text) are ignored and return MT_SUCCESS.
 - `uint64_t mt_time_ns(void)` - Elapsed monotonic time in nanoseconds on the SDL clock.
 - `void mt_delay_ms(uint32_t milliseconds)` - Suspends the calling thread for the given number of milliseconds.
 

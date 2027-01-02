@@ -296,6 +296,16 @@ typedef enum {
   MT_KEY_COUNT = 512 /**< Exclusive upper bound matching SDL_SCANCODE_COUNT. */
 } MtKey;
 
+/** @brief Standard mouse button identifiers. */
+typedef enum {
+  MT_MOUSE_BUTTON_UNKNOWN = 0, /**< Unrecognized or unset mouse button. */
+  MT_MOUSE_BUTTON_LEFT = 1,    /**< Primary (left) mouse button. */
+  MT_MOUSE_BUTTON_MIDDLE = 2,  /**< Middle (wheel) mouse button. */
+  MT_MOUSE_BUTTON_RIGHT = 3,   /**< Secondary (right) mouse button. */
+  MT_MOUSE_BUTTON_X1 = 4,      /**< First extra side button. */
+  MT_MOUSE_BUTTON_X2 = 5       /**< Second extra side button. */
+} MtMouseButton;
+
 /** @brief Standard gamepad button identifiers. */
 typedef enum {
   MT_PAD_SOUTH = 1,          /**< Bottom face button (A / Cross). */
@@ -311,6 +321,76 @@ typedef enum {
   MT_PAD_DPAD_LEFT = 11,     /**< Directional pad left. */
   MT_PAD_DPAD_RIGHT = 12,    /**< Directional pad right. */
 } MtGamepadButton;
+
+/** @brief Standard gamepad analog axis identifiers. */
+typedef enum {
+  MT_GAMEPAD_AXIS_UNKNOWN = 0,      /**< Unrecognized or unset axis. */
+  MT_GAMEPAD_AXIS_LEFT_X = 1,       /**< Left thumbstick horizontal axis. */
+  MT_GAMEPAD_AXIS_LEFT_Y = 2,       /**< Left thumbstick vertical axis. */
+  MT_GAMEPAD_AXIS_RIGHT_X = 3,      /**< Right thumbstick horizontal axis. */
+  MT_GAMEPAD_AXIS_RIGHT_Y = 4,      /**< Right thumbstick vertical axis. */
+  MT_GAMEPAD_AXIS_LEFT_TRIGGER = 5, /**< Left analog trigger axis. */
+  MT_GAMEPAD_AXIS_RIGHT_TRIGGER = 6 /**< Right analog trigger axis. */
+} MtGamepadAxis;
+
+/** @brief Input source kind for an ergonomic multi-device action binding. */
+typedef enum {
+  MT_BINDING_NONE = 0,           /**< Empty or uninitialized binding. */
+  MT_BINDING_KEY = 1,            /**< Keyboard key (MtKey). */
+  MT_BINDING_MOUSE_BUTTON = 2,   /**< Mouse button (MtMouseButton). */
+  MT_BINDING_GAMEPAD_BUTTON = 3, /**< Gamepad button (MtGamepadButton). */
+  MT_BINDING_GAMEPAD_AXIS = 4 /**< Gamepad axis with direction & threshold. */
+} MtBindingKind;
+
+/** @brief Polarity direction for an analog gamepad axis action binding. */
+typedef enum {
+  MT_AXIS_POSITIVE = 1, /**< Active when axis value >= threshold. */
+  MT_AXIS_NEGATIVE = -1 /**< Active when axis value <= -threshold. */
+} MtAxisDirection;
+
+/**
+ * @brief Multi-device input source descriptor for ergonomic action bindings.
+ *
+ * Construct with mt_binding_key(), mt_binding_mouse(),
+ * mt_binding_gamepad_button(), or mt_binding_gamepad_axis().
+ */
+typedef struct {
+  MtBindingKind kind;         /**< Binding device kind. */
+  MtKey key;                  /**< Valid key for MT_BINDING_KEY. */
+  MtMouseButton mouse_button; /**< Valid button for MT_BINDING_MOUSE_BUTTON. */
+  MtGamepadButton gamepad_button; /**< Valid button for GAMEPAD_BUTTON. */
+  MtGamepadAxis gamepad_axis;     /**< Valid axis for GAMEPAD_AXIS. */
+  MtAxisDirection axis_direction; /**< Polarity for GAMEPAD_AXIS. */
+  float axis_threshold;           /**< Threshold in (0, 1] for GAMEPAD_AXIS. */
+} MtInputBinding;
+
+/** @brief Association between a multi-device binding and an action index. */
+typedef struct {
+  MtInputBinding binding; /**< Bound input source descriptor. */
+  unsigned action;        /**< Action index in [0, MT_ACTIONS). */
+} MtActionBinding;
+
+/** @brief Safe multi-device rebind specification. */
+typedef struct {
+  MtInputBinding old_binding; /**< Existing source to replace ({0} to add). */
+  MtInputBinding new_binding; /**< Non-empty valid replacement source. */
+  unsigned action;            /**< Target action index in [0, MT_ACTIONS). */
+} MtActionRebind;
+
+/** @brief Timestamped mouse button transition. */
+typedef struct {
+  uint64_t time_ns;     /**< Timestamp relative to origin in nanoseconds. */
+  MtMouseButton button; /**< Valid mouse button (not unknown). */
+  bool down;            /**< True on press, false on release. */
+} MtMouseButtonEvent;
+
+/** @brief Timestamped gamepad analog axis motion sample. */
+typedef struct {
+  uint64_t time_ns;   /**< Timestamp relative to origin in nanoseconds. */
+  uint32_t device_id; /**< Positive connected gamepad identifier. */
+  MtGamepadAxis axis; /**< Valid gamepad axis (not unknown). */
+  float value;        /**< Normalized value in [-1, 1] (triggers [0, 1]). */
+} MtGamepadAxisEvent;
 
 /** @brief Gamepad disconnection event. */
 typedef struct {
@@ -393,6 +473,131 @@ MtResult mt_input_create(uint64_t interval_ns, MtInput **out);
 
 /** @brief Destroys an owned action mapper and its queued events. NULL no-op. */
 void mt_input_destroy(MtInput *input);
+
+/**
+ * @brief Constructs a keyboard key binding descriptor.
+ * @param key Readable MtKey enumerator.
+ * @return MtInputBinding tagged as MT_BINDING_KEY.
+ */
+MtInputBinding mt_binding_key(MtKey key);
+
+/**
+ * @brief Constructs a mouse button binding descriptor.
+ * @param button Mouse button enumerator.
+ * @return MtInputBinding tagged as MT_BINDING_MOUSE_BUTTON.
+ */
+MtInputBinding mt_binding_mouse(MtMouseButton button);
+
+/**
+ * @brief Constructs a gamepad button binding descriptor.
+ * @param button Gamepad button enumerator.
+ * @return MtInputBinding tagged as MT_BINDING_GAMEPAD_BUTTON.
+ */
+MtInputBinding mt_binding_gamepad_button(MtGamepadButton button);
+
+/**
+ * @brief Constructs a gamepad analog axis binding descriptor.
+ * @param axis Gamepad axis enumerator.
+ * @param direction Trigger polarity (MT_AXIS_POSITIVE or MT_AXIS_NEGATIVE).
+ * @param threshold Activation threshold in (0, 1].
+ * @return MtInputBinding tagged as MT_BINDING_GAMEPAD_AXIS.
+ */
+MtInputBinding mt_binding_gamepad_axis(MtGamepadAxis axis,
+                                       MtAxisDirection direction,
+                                       float threshold);
+
+/**
+ * @brief Binds a keyboard key, mouse button, gamepad button, or gamepad axis
+ * to an application action index.
+ * @param input Active action mapper.
+ * @param action Action index in [0, MT_ACTIONS).
+ * @param binding Non-empty, valid multi-device binding descriptor.
+ * @return MT_SUCCESS (including exact idempotent re-bind),
+ * MT_ERROR_INVALID_ARGUMENT on empty/invalid binding or conflict, or
+ * MT_ERROR_OUT_OF_MEMORY when the binding table is full. Existing bindings are
+ * preserved on error.
+ */
+MtResult mt_input_bind_action(MtInput *input, unsigned action,
+                              MtInputBinding binding);
+
+/**
+ * @brief Removes a multi-device binding from the mapper, balancing held counts
+ * if the source is currently pressed. Valid unbound sources succeed as a no-op.
+ * @param input Active action mapper.
+ * @param binding Non-empty, valid multi-device binding descriptor.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid/empty binding.
+ * Existing bindings are preserved on error.
+ */
+MtResult mt_input_unbind_action(MtInput *input, MtInputBinding binding);
+
+/**
+ * @brief Atomically replaces or adds a multi-device action binding without
+ * leaving stuck held counts. If @p spec.new_binding is bound to another action,
+ * it is transferred cleanly.
+ * @param input Active action mapper.
+ * @param spec Old binding ({0} to add only), new binding, and target action.
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on invalid/empty/mismatched
+ * bindings, or MT_ERROR_OUT_OF_MEMORY when full. Existing bindings are
+ * preserved on error.
+ */
+MtResult mt_input_rebind_action(MtInput *input, MtActionRebind spec);
+
+/**
+ * @brief Lists all structured multi-device bindings in the mapper.
+ * @param input Read-only action mapper (NULL returns 0).
+ * @param out Caller buffer to receive bindings (NULL to query count only).
+ * @param capacity Element capacity of @p out.
+ * @return Total multi-device binding count.
+ */
+size_t mt_input_list_bindings(const MtInput *input, MtActionBinding *out,
+                              size_t capacity);
+
+/**
+ * @brief Binds a mouse button to an action index.
+ * @param input Active action mapper.
+ * @param button Valid mouse button.
+ * @param action Action index in [0, MT_ACTIONS).
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on conflict/invalid input, or
+ * MT_ERROR_OUT_OF_MEMORY when full.
+ */
+MtResult mt_input_bind_mouse(MtInput *input, MtMouseButton button,
+                             unsigned action);
+
+/**
+ * @brief Binds a gamepad analog axis direction and threshold to an action.
+ * @param input Active action mapper.
+ * @param axis Valid gamepad axis.
+ * @param direction MT_AXIS_POSITIVE or MT_AXIS_NEGATIVE (triggers require
+ * MT_AXIS_POSITIVE).
+ * @param threshold Finite activation threshold in (0, 1].
+ * @param action Action index in [0, MT_ACTIONS).
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on conflict/invalid input, or
+ * MT_ERROR_OUT_OF_MEMORY when full.
+ */
+MtResult mt_input_bind_gamepad_axis(MtInput *input, MtGamepadAxis axis,
+                                    MtAxisDirection direction, float threshold,
+                                    unsigned action);
+
+/**
+ * @brief Queues a timestamped mouse button event. Unbound buttons are ignored.
+ * @param input Active action mapper.
+ * @param event Valid mouse button event with non-decreasing timestamp.
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on invalid input/order, or
+ * MT_ERROR_OUT_OF_MEMORY when the event queue is full.
+ */
+MtResult mt_input_push_mouse(MtInput *input, MtMouseButtonEvent event);
+
+/**
+ * @brief Queues a timestamped gamepad analog axis sample, emitting action
+ * transitions whenever bound thresholds are crossed.
+ * @param input Active action mapper.
+ * @param event Valid axis event from a connected gamepad.
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on invalid/unconnected device,
+ * out-of-range/non-finite value, or out-of-order timestamp, or
+ * MT_ERROR_OUT_OF_MEMORY when the queue is full. Existing state is preserved
+ * on error.
+ */
+MtResult mt_input_push_gamepad_axis(MtInput *input, MtGamepadAxisEvent event);
 
 /**
  * @brief Binds a readable MtKey to an application action index.

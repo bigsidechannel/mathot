@@ -661,93 +661,211 @@
       "header": "mathot/input.h",
       "types": [
         "MtAction",
+        "MtActionBinding",
+        "MtActionRebind",
+        "MtAxisDirection",
+        "MtBindingKind",
+        "MtGamepadAxis",
+        "MtGamepadAxisEvent",
         "MtGamepadButton",
         "MtGamepadDisconnect",
         "MtGamepadEvent",
         "MtInput",
+        "MtInputBinding",
+        "MtKey",
         "MtKeyBinding",
         "MtKeyEvent",
         "MtKeyRebind",
+        "MtMouseButton",
+        "MtMouseButtonEvent",
         "MtStep"
       ],
       "functions": [
         {
+          "name": "mt_key_from_scancode",
+          "returns": "MtKey",
+          "params": "uint32_t scancode",
+          "brief": "Timestamped input mapping onto fixed-timestep actions."
+        },
+        {
+          "name": "mt_key_to_scancode",
+          "returns": "uint32_t",
+          "params": "MtKey key",
+          "brief": "Converts a readable MtKey into its raw SDL/USB HID scancode."
+        },
+        {
+          "name": "mt_key_valid",
+          "returns": "bool",
+          "params": "MtKey key",
+          "brief": "Reports whether @p key is a recognized non-unknown MtKey enumerator."
+        },
+        {
+          "name": "mt_key_name",
+          "returns": "const char",
+          "params": "MtKey key",
+          "brief": "Returns a stable English display name for a key."
+        },
+        {
           "name": "mt_input_create",
           "returns": "MtResult",
           "params": "uint64_t interval_ns, MtInput **out",
-          "brief": "Zaman damgalı tuşları sabit fizik adımlarına dağıtır."
+          "brief": "Creates an action mapper starting at timestamp zero."
         },
         {
           "name": "mt_input_destroy",
           "returns": "void",
           "params": "MtInput *input",
-          "brief": "Sahip olunan eşleyiciyi ve olaylarını bırakır. NULL etkisizdir."
+          "brief": "Destroys an owned action mapper and its queued events. NULL no-op."
+        },
+        {
+          "name": "mt_binding_key",
+          "returns": "MtInputBinding",
+          "params": "MtKey key",
+          "brief": "Constructs a keyboard key binding descriptor."
+        },
+        {
+          "name": "mt_binding_mouse",
+          "returns": "MtInputBinding",
+          "params": "MtMouseButton button",
+          "brief": "Constructs a mouse button binding descriptor."
+        },
+        {
+          "name": "mt_binding_gamepad_button",
+          "returns": "MtInputBinding",
+          "params": "MtGamepadButton button",
+          "brief": "Constructs a gamepad button binding descriptor."
+        },
+        {
+          "name": "mt_binding_gamepad_axis",
+          "returns": "MtInputBinding",
+          "params": "MtGamepadAxis axis, MtAxisDirection direction, float threshold",
+          "brief": "Constructs a gamepad analog axis binding descriptor."
+        },
+        {
+          "name": "mt_input_bind_action",
+          "returns": "MtResult",
+          "params": "MtInput *input, unsigned action, MtInputBinding binding",
+          "brief": "Binds a keyboard key, mouse button, gamepad button, or gamepad axis to an application action index."
+        },
+        {
+          "name": "mt_input_unbind_action",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtInputBinding binding",
+          "brief": "Removes a multi-device binding from the mapper, balancing held counts if the source is currently pressed. Valid unbound sources succeed as a no-op."
+        },
+        {
+          "name": "mt_input_rebind_action",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtActionRebind spec",
+          "brief": "Atomically replaces or adds a multi-device action binding without leaving stuck held counts. If @p spec.new_binding is bound to another action, it is transferred cleanly."
+        },
+        {
+          "name": "mt_input_list_bindings",
+          "returns": "size_t",
+          "params": "const MtInput *input, MtActionBinding *out, size_t capacity",
+          "brief": "Lists all structured multi-device bindings in the mapper."
+        },
+        {
+          "name": "mt_input_bind_mouse",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtMouseButton button, unsigned action",
+          "brief": "Binds a mouse button to an action index."
+        },
+        {
+          "name": "mt_input_bind_gamepad_axis",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtGamepadAxis axis, MtAxisDirection direction, float threshold, unsigned action",
+          "brief": "Binds a gamepad analog axis direction and threshold to an action."
+        },
+        {
+          "name": "mt_input_push_mouse",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtMouseButtonEvent event",
+          "brief": "Queues a timestamped mouse button event. Unbound buttons are ignored."
+        },
+        {
+          "name": "mt_input_push_gamepad_axis",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtGamepadAxisEvent event",
+          "brief": "Queues a timestamped gamepad analog axis sample, emitting action transitions whenever bound thresholds are crossed."
+        },
+        {
+          "name": "mt_input_bind_key",
+          "returns": "MtResult",
+          "params": "MtInput *input, MtKey key, unsigned action",
+          "brief": "Binds a readable MtKey to an application action index."
+        },
+        {
+          "name": "mt_input_push_key",
+          "returns": "MtResult",
+          "params": "MtInput *input, uint64_t time_ns, MtKey key, bool down",
+          "brief": "Queues a readable MtKey transition. Unbound valid keys are ignored."
         },
         {
           "name": "mt_input_bind",
           "returns": "MtResult",
           "params": "MtInput *input, uint32_t key, unsigned action",
-          "brief": "Fiziksel tuşu uygulamanın seçtiği eyleme bağlar."
+          "brief": "Legacy raw-scancode key binding function."
         },
         {
           "name": "mt_input_push",
           "returns": "MtResult",
           "params": "MtInput *input, MtKeyEvent event",
-          "brief": "Bağlı tuş değişimini kopyalar. Bağsız tuşu yok sayar."
+          "brief": "Legacy raw-scancode key event push function."
         },
         {
           "name": "mt_input_step",
           "returns": "bool",
           "params": "MtInput *input, uint64_t elapsed_ns, MtStep *out",
-          "brief": "Hazırsa bir fizik adımı tüketir. Her görüntü karesinde false alınana dek çağır. Önce karedeki tüm olayları zaman sırasıyla ilet."
+          "brief": "Consumes one fixed physics step when enough elapsed time is ready. Push all events for the current frame in timestamp order, then call in a loop until false."
         },
         {
           "name": "mt_input_bind_gamepad",
           "returns": "MtResult",
           "params": "MtInput *input, MtGamepadButton button, unsigned action",
-          "brief": "Kumanda düğmesini seçilen eyleme bağlar. Klavye tuşlarıyla aynı eylemi paylaşabilir."
+          "brief": "Binds a gamepad button to an action index. May share an action with keyboard keys and other devices."
         },
         {
           "name": "mt_input_gamepad_connect",
           "returns": "MtResult",
           "params": "MtInput *input, uint32_t device_id",
-          "brief": "Pozitif kimlikli oyun kumandasını bağlı olarak kaydeder."
+          "brief": "Registers a positive gamepad device identifier as connected."
         },
         {
           "name": "mt_input_gamepad_disconnect",
           "returns": "MtResult",
           "params": "MtInput *input, MtGamepadDisconnect event",
-          "brief": "Bağlı oyun kumandasını ayırır ve basılı bıraktığı düğmeler için verilen zamanda bırakma olayları üretir."
+          "brief": "Disconnects a connected gamepad and synthesizes release events for any buttons it held at @p event.time_ns."
         },
         {
           "name": "mt_input_gamepad_connected",
           "returns": "bool",
           "params": "const MtInput *input, uint32_t device_id",
-          "brief": "Verilen kumanda kimliğinin bağlı olup olmadığını döndürür."
+          "brief": "Reports whether @p device_id is currently connected."
         },
         {
           "name": "mt_input_push_gamepad",
           "returns": "MtResult",
           "params": "MtInput *input, MtGamepadEvent event",
-          "brief": "Bağlı kumandadan gelen düğme olayını zaman sırasıyla kuyruğa ekler."
+          "brief": "Queues a timestamped button event from a connected gamepad."
         },
         {
           "name": "mt_input_unbind",
           "returns": "MtResult",
           "params": "MtInput *input, uint32_t key",
-          "brief": "Klavye tuşu ile eylem dizini arasındaki bağ kaydı."
+          "brief": "Legacy raw-scancode keyboard binding record."
         },
         {
           "name": "mt_input_rebind",
           "returns": "MtResult",
           "params": "MtInput *input, MtKeyRebind spec",
-          "brief": "Bir eylemin klavye bağını çakışmadan ve takılı tuş bırakmadan değiştirir. Yeni tuş başka bir eyleme bağlıysa o eylemden devralınır."
+          "brief": "Legacy raw-scancode keyboard rebind function."
         },
         {
           "name": "mt_input_get_bindings",
           "returns": "size_t",
           "params": "const MtInput *input, MtKeyBinding *out, size_t capacity",
-          "brief": "Eşleyicideki tüm klavye bağlarını listeler."
+          "brief": "Legacy listing of raw-scancode keyboard bindings."
         }
       ]
     },
@@ -2680,8 +2798,6 @@
       "types": [
         "MtEvent",
         "MtEventType",
-        "MtGamepadAxis",
-        "MtMouseButton",
         "MtVsyncMode",
         "MtWindow",
         "MtWindowConfig"
@@ -2758,6 +2874,12 @@
           "returns": "MtVsyncMode",
           "params": "const MtWindow *window",
           "brief": "Returns the configured vertical synchronization mode for the window."
+        },
+        {
+          "name": "mt_input_push_window_event",
+          "returns": "MtResult",
+          "params": "MtInput *input, uint64_t origin_ns, MtEvent event",
+          "brief": "Feeds a polled window input event into an action mapper. Translates key, mouse button, and gamepad connect/disconnect/button/axis events using timestamps relative to @p origin_ns (clamping earlier timestamps to 0). Non-action events (close, resize, minimize, restore, mouse move, wheel, text) are ignored and return MT_SUCCESS."
         },
         {
           "name": "mt_time_ns",

@@ -47,27 +47,6 @@ typedef struct {
   MtImage icon;      /**< Optional RGBA8 window icon ({0} = none). */
 } MtWindowConfig;
 
-/** @brief Standard mouse button identifiers. */
-typedef enum {
-  MT_MOUSE_BUTTON_UNKNOWN = 0, /**< Unrecognized or unset mouse button. */
-  MT_MOUSE_BUTTON_LEFT = 1,    /**< Primary (left) mouse button. */
-  MT_MOUSE_BUTTON_MIDDLE = 2,  /**< Middle (wheel) mouse button. */
-  MT_MOUSE_BUTTON_RIGHT = 3,   /**< Secondary (right) mouse button. */
-  MT_MOUSE_BUTTON_X1 = 4,      /**< First extra side button. */
-  MT_MOUSE_BUTTON_X2 = 5       /**< Second extra side button. */
-} MtMouseButton;
-
-/** @brief Standard gamepad analog axis identifiers. */
-typedef enum {
-  MT_GAMEPAD_AXIS_UNKNOWN = 0,      /**< Unrecognized or unset axis. */
-  MT_GAMEPAD_AXIS_LEFT_X = 1,       /**< Left thumbstick horizontal axis. */
-  MT_GAMEPAD_AXIS_LEFT_Y = 2,       /**< Left thumbstick vertical axis. */
-  MT_GAMEPAD_AXIS_RIGHT_X = 3,      /**< Right thumbstick horizontal axis. */
-  MT_GAMEPAD_AXIS_RIGHT_Y = 4,      /**< Right thumbstick vertical axis. */
-  MT_GAMEPAD_AXIS_LEFT_TRIGGER = 5, /**< Left analog trigger axis. */
-  MT_GAMEPAD_AXIS_RIGHT_TRIGGER = 6 /**< Right analog trigger axis. */
-} MtGamepadAxis;
-
 /**
  * @brief Events emitted by the application's single window and input devices.
  *
@@ -223,6 +202,21 @@ bool mt_window_high_dpi(const MtWindow *window);
  * @return Configured MtVsyncMode.
  */
 MtVsyncMode mt_window_vsync(const MtWindow *window);
+
+/**
+ * @brief Feeds a polled window input event into an action mapper.
+ *
+ * Translates key, mouse button, and gamepad connect/disconnect/button/axis
+ * events using timestamps relative to @p origin_ns (clamping earlier
+ * timestamps to 0). Non-action events (close, resize, minimize, restore, mouse
+ * move, wheel, text) are ignored and return MT_SUCCESS.
+ * @param input Active action mapper.
+ * @param origin_ns Monotonic origin timestamp subtracted from event.time_ns.
+ * @param event Polled window event.
+ * @return MT_SUCCESS or an error from the underlying MtInput operation.
+ */
+MtResult mt_input_push_window_event(MtInput *input, uint64_t origin_ns,
+                                    MtEvent event);
 
 /** @brief Elapsed monotonic time in nanoseconds on the SDL clock. */
 uint64_t mt_time_ns(void);

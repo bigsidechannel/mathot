@@ -1,5 +1,6 @@
 #include <mathot/mathot.h>
 #include "check.h"
+#include <math.h>
 #include <string.h>
 
 enum { JUMP, SPACE = 44, ENTER = 40 };
@@ -379,6 +380,243 @@ static void check_mt_key_roundtrip_and_bounds(void) {
   mt_input_destroy(in);
 }
 
+static void check_multidevice_bindings_and_errors(void) {
+  enum { FIRE = 0, MOVE_R = 1, MOVE_L = 2, BOOST = 3 };
+  MtInput *in = nullptr;
+  CHECK(mt_input_create(10, &in) == MT_SUCCESS);
+
+  /* Bind key, mouse, gamepad button, and gamepad axes (pos/neg/trigger). */
+  const MtInputBinding b_key = mt_binding_key(MT_KEY_SPACE);
+  const MtInputBinding b_mouse = mt_binding_mouse(MT_MOUSE_BUTTON_LEFT);
+  const MtInputBinding b_pad = mt_binding_gamepad_button(MT_PAD_SOUTH);
+  const MtInputBinding b_axis_pos =
+      mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_X, MT_AXIS_POSITIVE, 0.5f);
+  const MtInputBinding b_axis_neg =
+      mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_X, MT_AXIS_NEGATIVE, 0.5f);
+  const MtInputBinding b_trig = mt_binding_gamepad_axis(
+      MT_GAMEPAD_AXIS_RIGHT_TRIGGER, MT_AXIS_POSITIVE, 0.4f);
+
+  CHECK(mt_input_bind_action(in, FIRE, b_key) == MT_SUCCESS);
+  CHECK(mt_input_bind_action(in, FIRE, b_mouse) == MT_SUCCESS);
+  CHECK(mt_input_bind_action(in, FIRE, b_pad) == MT_SUCCESS);
+  CHECK(mt_input_bind_action(in, MOVE_R, b_axis_pos) == MT_SUCCESS);
+  CHECK(mt_input_bind_action(in, MOVE_L, b_axis_neg) == MT_SUCCESS);
+  CHECK(mt_input_bind_action(in, BOOST, b_trig) == MT_SUCCESS);
+  /* Idempotent bind succeeds. */
+  CHECK(mt_input_bind_action(in, MOVE_R, b_axis_pos) == MT_SUCCESS);
+  CHECK(mt_input_list_bindings(in, nullptr, 0) == 6U);
+
+  /* Negative paths: empty binding, invalid inputs, conflicts must preserve
+   * existing bindings intact. */
+  const MtInputBinding empty = {0};
+  CHECK(mt_input_bind_action(nullptr, FIRE, b_key) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, MT_ACTIONS, b_key) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, FIRE, empty) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, FIRE, mt_binding_key(MT_KEY_UNKNOWN)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, FIRE,
+                             mt_binding_mouse(MT_MOUSE_BUTTON_UNKNOWN)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+  CHECK(mt_input_bind_action(in, FIRE,
+                             mt_binding_gamepad_button((MtGamepadButton)99)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, FIRE,
+                             mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_UNKNOWN,
+                                                     MT_AXIS_POSITIVE, 0.5f)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* Triggers cannot bind MT_AXIS_NEGATIVE. */
+  CHECK(mt_input_bind_action(
+            in, FIRE,
+            mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_RIGHT_TRIGGER,
+                                    MT_AXIS_NEGATIVE, 0.5f)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* Invalid axis thresholds: 0, negative, >1, NaN, Inf. */
+  CHECK(mt_input_bind_action(in, FIRE,
+                             mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_Y,
+                                                     MT_AXIS_POSITIVE, 0.0f)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(
+            in, FIRE,
+            mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_Y, MT_AXIS_POSITIVE,
+                                    -0.2f)) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, FIRE,
+                             mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_Y,
+                                                     MT_AXIS_POSITIVE, 1.1f)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, FIRE,
+                             mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_Y,
+                                                     MT_AXIS_POSITIVE, NAN)) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(
+            in, FIRE,
+            mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_Y, MT_AXIS_POSITIVE,
+                                    INFINITY)) == MT_ERROR_INVALID_ARGUMENT);
+  /* Conflicts: bound source to another action or different axis threshold. */
+  CHECK(mt_input_bind_action(in, MOVE_R, b_mouse) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(in, MOVE_L, b_axis_pos) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_action(
+            in, MOVE_R,
+            mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_X, MT_AXIS_POSITIVE,
+                                    0.75f)) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_mouse(in, MT_MOUSE_BUTTON_LEFT, MOVE_R) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_bind_gamepad_axis(in, MT_GAMEPAD_AXIS_LEFT_X, MT_AXIS_POSITIVE,
+                                   0.5f, MOVE_L) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_list_bindings(in, nullptr, 0) == 6U);
+
+  /* Shared action across keyboard + mouse + gamepad button + axis events. */
+  CHECK(mt_input_gamepad_connect(in, 1U) == MT_SUCCESS);
+  CHECK(mt_input_push_mouse(
+            nullptr, (MtMouseButtonEvent){1, MT_MOUSE_BUTTON_LEFT, true}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_push_mouse(
+            in, (MtMouseButtonEvent){1, MT_MOUSE_BUTTON_UNKNOWN, true}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* Unbound mouse button succeeds as no-op. */
+  CHECK(mt_input_push_mouse(in, (MtMouseButtonEvent){1, MT_MOUSE_BUTTON_RIGHT,
+                                                     true}) == MT_SUCCESS);
+  CHECK(mt_input_push_mouse(in, (MtMouseButtonEvent){2, MT_MOUSE_BUTTON_LEFT,
+                                                     true}) == MT_SUCCESS);
+  CHECK(mt_input_push_key(in, 3, MT_KEY_SPACE, true) == MT_SUCCESS);
+  CHECK(mt_input_push_gamepad(
+            in, (MtGamepadEvent){4, 1U, MT_PAD_SOUTH, true}) == MT_SUCCESS);
+  /* Axis negative/invalid value rejections. */
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){5, 99U, MT_GAMEPAD_AXIS_LEFT_X, 0.8f}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){5, 1U, MT_GAMEPAD_AXIS_LEFT_X, NAN}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){5, 1U, MT_GAMEPAD_AXIS_LEFT_X, 1.5f}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){5, 1U, MT_GAMEPAD_AXIS_RIGHT_TRIGGER,
+                                     -0.1f}) == MT_ERROR_INVALID_ARGUMENT);
+  /* Below threshold stays inactive, crossing >= 0.5 activates MOVE_R. */
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){5, 1U, MT_GAMEPAD_AXIS_LEFT_X, 0.49f}) ==
+        MT_SUCCESS);
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){6, 1U, MT_GAMEPAD_AXIS_LEFT_X, 0.60f}) ==
+        MT_SUCCESS);
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){7, 1U, MT_GAMEPAD_AXIS_RIGHT_TRIGGER,
+                                     0.80f}) == MT_SUCCESS);
+
+  MtStep step = {0};
+  CHECK(mt_input_step(in, 10, &step));
+  CHECK(step.actions[FIRE].presses == 1U && step.actions[FIRE].held);
+  CHECK(step.actions[MOVE_R].presses == 1U && step.actions[MOVE_R].held);
+  CHECK(step.actions[MOVE_L].presses == 0U && !step.actions[MOVE_L].held);
+  CHECK(step.actions[BOOST].presses == 1U && step.actions[BOOST].held);
+
+  /* Direct polarity flip +0.60 -> -0.70 releases MOVE_R and presses MOVE_L. */
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){15, 1U, MT_GAMEPAD_AXIS_LEFT_X, -0.70f}) ==
+        MT_SUCCESS);
+  CHECK(mt_input_step(in, 20, &step));
+  CHECK(!step.actions[MOVE_R].held && step.actions[MOVE_L].presses == 1U &&
+        step.actions[MOVE_L].held);
+
+  /* Disconnect releases held gamepad button AND active axes (MOVE_L & BOOST),
+   * while FIRE remains held by keyboard + mouse. */
+  CHECK(mt_input_gamepad_disconnect(
+            in, (MtGamepadDisconnect){.device_id = 1U, .time_ns = 25U}) ==
+        MT_SUCCESS);
+  CHECK(mt_input_step(in, 30, &step));
+  CHECK(step.actions[FIRE].held);
+  CHECK(!step.actions[MOVE_L].held && !step.actions[BOOST].held);
+
+  /* Rebind errors must not corrupt existing bindings. */
+  CHECK(mt_input_unbind_action(in, empty) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_rebind_action(in, (MtActionRebind){b_mouse, empty, FIRE}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_rebind_action(in, (MtActionRebind){empty, empty, FIRE}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* old_binding bound to wrong action (b_axis_pos is on MOVE_R, not FIRE). */
+  CHECK(mt_input_rebind_action(
+            in, (MtActionRebind){b_axis_pos,
+                                 mt_binding_mouse(MT_MOUSE_BUTTON_X1), FIRE}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  /* old_binding not bound at all. */
+  CHECK(mt_input_rebind_action(
+            in, (MtActionRebind){mt_binding_key(MT_KEY_Q),
+                                 mt_binding_mouse(MT_MOUSE_BUTTON_X1), FIRE}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_input_list_bindings(in, nullptr, 0) == 6U);
+
+  /* Valid rebind: move held mouse left to mouse right + update axis threshold
+   * in place + cross-device rebind (key -> gamepad button). */
+  CHECK(
+      mt_input_rebind_action(
+          in, (MtActionRebind){b_mouse, mt_binding_mouse(MT_MOUSE_BUTTON_RIGHT),
+                               FIRE}) == MT_SUCCESS);
+  CHECK(mt_input_rebind_action(in, (MtActionRebind){b_axis_pos,
+                                                    mt_binding_gamepad_axis(
+                                                        MT_GAMEPAD_AXIS_LEFT_X,
+                                                        MT_AXIS_POSITIVE, 0.8f),
+                                                    MOVE_R}) == MT_SUCCESS);
+  CHECK(mt_input_unbind_action(in, b_key) == MT_SUCCESS);
+  CHECK(mt_input_step(in, 40, &step));
+  /* Both held sources on FIRE (b_mouse and b_key) were replaced/unbound. */
+  CHECK(!step.actions[FIRE].held);
+
+  /* Verify updated axis threshold 0.8f ignores 0.7f and triggers at 0.85f. */
+  CHECK(mt_input_gamepad_connect(in, 2U) == MT_SUCCESS);
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){42, 2U, MT_GAMEPAD_AXIS_LEFT_X, 0.70f}) ==
+        MT_SUCCESS);
+  CHECK(mt_input_step(in, 50, &step));
+  CHECK(!step.actions[MOVE_R].held && step.actions[MOVE_R].presses == 0U);
+  CHECK(mt_input_push_gamepad_axis(
+            in, (MtGamepadAxisEvent){52, 2U, MT_GAMEPAD_AXIS_LEFT_X, 0.85f}) ==
+        MT_SUCCESS);
+  CHECK(mt_input_step(in, 60, &step));
+  CHECK(step.actions[MOVE_R].held && step.actions[MOVE_R].presses == 1U);
+
+  /* List all multi-device bindings and verify exact reload into fresh mapper.
+   */
+  MtActionBinding listed[MT_BINDINGS];
+  const size_t n_listed = mt_input_list_bindings(in, listed, MT_BINDINGS);
+  CHECK(n_listed == 5U);
+  MtInput *copy = nullptr;
+  CHECK(mt_input_create(10, &copy) == MT_SUCCESS);
+  for (size_t i = 0; i < n_listed; ++i)
+    CHECK(mt_input_bind_action(copy, listed[i].action, listed[i].binding) ==
+          MT_SUCCESS);
+  CHECK(mt_input_list_bindings(copy, nullptr, 0) == n_listed);
+  mt_input_destroy(copy);
+
+  /* Capacity limit (MT_BINDINGS == 64): add fails with OOM, in-place rebind
+   * succeeds cleanly without losing bindings. */
+  size_t cur = mt_input_list_bindings(in, nullptr, 0);
+  for (uint32_t sc = (uint32_t)MT_KEY_A; cur < MT_BINDINGS; ++sc) {
+    const MtKey k = mt_key_from_scancode(sc);
+    if (k == MT_KEY_UNKNOWN)
+      continue;
+    if (mt_input_bind_action(in, 5U, mt_binding_key(k)) == MT_SUCCESS)
+      ++cur;
+  }
+  CHECK(mt_input_list_bindings(in, nullptr, 0) == MT_BINDINGS);
+  CHECK(mt_input_bind_action(in, 6U, mt_binding_key(MT_KEY_F12)) ==
+        MT_ERROR_OUT_OF_MEMORY);
+  CHECK(mt_input_rebind_action(
+            in, (MtActionRebind){empty, mt_binding_key(MT_KEY_F12), 6U}) ==
+        MT_ERROR_OUT_OF_MEMORY);
+  /* In-place replace at full capacity succeeds. */
+  CHECK(mt_input_rebind_action(
+            in, (MtActionRebind){mt_binding_mouse(MT_MOUSE_BUTTON_RIGHT),
+                                 mt_binding_key(MT_KEY_F12), FIRE}) ==
+        MT_SUCCESS);
+  CHECK(mt_input_list_bindings(in, nullptr, 0) == MT_BINDINGS);
+  mt_input_destroy(in);
+}
+
 int main(void) {
   MtInput *input = make_input();
   CHECK(mt_input_create(0, &input) == MT_ERROR_INVALID_ARGUMENT);
@@ -475,5 +713,6 @@ int main(void) {
   CHECK(!step.actions[JUMP].held);
   mt_input_destroy(reloaded);
   check_mt_key_roundtrip_and_bounds();
+  check_multidevice_bindings_and_errors();
   return 0;
 }

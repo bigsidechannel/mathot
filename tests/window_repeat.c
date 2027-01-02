@@ -719,6 +719,98 @@ static void check_mt_key_sdl_roundtrip(void) {
     CHECK(mt_key_from_scancode(sdl_gaps[i]) == MT_KEY_UNKNOWN);
 }
 
+static void check_window_event_to_input_bridge(MtWindow *window) {
+  enum { ACTION_FIRE = 0, ACTION_RIGHT = 1 };
+  MtInput *input = nullptr;
+  CHECK(mt_input_create(interval_ns, &input) == MT_SUCCESS);
+  CHECK(mt_input_bind_action(input, ACTION_FIRE,
+                             mt_binding_key(MT_KEY_SPACE)) == MT_SUCCESS);
+  CHECK(mt_input_bind_action(input, ACTION_FIRE,
+                             mt_binding_mouse(MT_MOUSE_BUTTON_LEFT)) ==
+        MT_SUCCESS);
+  CHECK(mt_input_bind_action(input, ACTION_FIRE,
+                             mt_binding_gamepad_button(MT_PAD_SOUTH)) ==
+        MT_SUCCESS);
+  CHECK(mt_input_bind_action(input, ACTION_RIGHT,
+                             mt_binding_gamepad_axis(MT_GAMEPAD_AXIS_LEFT_X,
+                                                     MT_AXIS_POSITIVE, 0.5f)) ==
+        MT_SUCCESS);
+
+  /* Invalid NULL input rejected. */
+  CHECK(mt_input_push_window_event(nullptr, 0U, (MtEvent){0}) ==
+        MT_ERROR_INVALID_ARGUMENT);
+
+  const uint64_t origin = 100000000ULL;
+  /* Push keyboard, mouse, gamepad connect/button/axis/disconnect via SDL. */
+  SDL_Event ev = {0};
+  ev.key = (SDL_KeyboardEvent){.type = SDL_EVENT_KEY_DOWN,
+                               .timestamp = origin + 1000000ULL,
+                               .windowID = window->id,
+                               .scancode = SDL_SCANCODE_SPACE,
+                               .down = true};
+  CHECK(SDL_PushEvent(&ev));
+  ev.key.type = SDL_EVENT_KEY_UP;
+  ev.key.timestamp = origin + 2000000ULL;
+  ev.key.down = false;
+  CHECK(SDL_PushEvent(&ev));
+
+  ev = (SDL_Event){0};
+  ev.button = (SDL_MouseButtonEvent){.type = SDL_EVENT_MOUSE_BUTTON_DOWN,
+                                     .timestamp = origin + 3000000ULL,
+                                     .windowID = window->id,
+                                     .button = SDL_BUTTON_LEFT,
+                                     .down = true,
+                                     .clicks = 1};
+  CHECK(SDL_PushEvent(&ev));
+  ev.button.type = SDL_EVENT_MOUSE_BUTTON_UP;
+  ev.button.timestamp = origin + 4000000ULL;
+  ev.button.down = false;
+  CHECK(SDL_PushEvent(&ev));
+
+  ev = (SDL_Event){0};
+  ev.gdevice = (SDL_GamepadDeviceEvent){.type = SDL_EVENT_GAMEPAD_ADDED,
+                                        .timestamp = origin + 5000000ULL,
+                                        .which = 42};
+  CHECK(SDL_PushEvent(&ev));
+  ev = (SDL_Event){0};
+  ev.gbutton = (SDL_GamepadButtonEvent){.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                                        .timestamp = origin + 6000000ULL,
+                                        .which = 42,
+                                        .button = SDL_GAMEPAD_BUTTON_SOUTH,
+                                        .down = true};
+  CHECK(SDL_PushEvent(&ev));
+  ev = (SDL_Event){0};
+  ev.gaxis = (SDL_GamepadAxisEvent){.type = SDL_EVENT_GAMEPAD_AXIS_MOTION,
+                                    .timestamp = origin + 7000000ULL,
+                                    .which = 42,
+                                    .axis = SDL_GAMEPAD_AXIS_LEFTX,
+                                    .value = 26000};
+  CHECK(SDL_PushEvent(&ev));
+  ev = (SDL_Event){0};
+  ev.gdevice = (SDL_GamepadDeviceEvent){.type = SDL_EVENT_GAMEPAD_REMOVED,
+                                        .timestamp = origin + 15000000ULL,
+                                        .which = 42};
+  CHECK(SDL_PushEvent(&ev));
+
+  MtEvent polled = {0};
+  unsigned polled_count = 0;
+  while (mt_window_poll(window, &polled)) {
+    CHECK(mt_input_push_window_event(input, origin, polled) == MT_SUCCESS);
+    ++polled_count;
+  }
+  CHECK(polled_count == 8U);
+
+  MtStep step = {0};
+  CHECK(mt_input_step(input, interval_ns, &step));
+  CHECK(step.actions[ACTION_FIRE].presses == 3U &&
+        step.actions[ACTION_FIRE].held);
+  CHECK(step.actions[ACTION_RIGHT].presses == 1U &&
+        step.actions[ACTION_RIGHT].held);
+  CHECK(mt_input_step(input, 2U * interval_ns, &step));
+  CHECK(!step.actions[ACTION_FIRE].held && !step.actions[ACTION_RIGHT].held);
+  mt_input_destroy(input);
+}
+
 int main(void) {
   CHECK(SDL_Init(SDL_INIT_EVENTS));
   // Olay süzme yalnız pencere kimliğine bakar. Vulkan yüzeyi gerekmez.
@@ -748,6 +840,7 @@ int main(void) {
   check_unknown_and_overflow(&window);
   check_window_config_validation();
   check_mt_key_sdl_roundtrip();
+  check_window_event_to_input_bridge(&window);
   SDL_Quit();
   return 0;
 }

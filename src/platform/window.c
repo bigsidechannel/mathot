@@ -583,5 +583,68 @@ MtVsyncMode mt_window_vsync(const MtWindow *window) {
   return window ? window->vsync : MT_VSYNC_DEFAULT;
 }
 
+MtResult mt_input_push_window_event(MtInput *input, uint64_t origin_ns,
+                                    MtEvent event) {
+  if (!input)
+    return MT_FAIL(nullptr, MT_ERROR_INVALID_ARGUMENT, "platform",
+                   "push_window_event", "Missing input mapper");
+  const uint64_t rel_ns =
+      event.time_ns > origin_ns ? event.time_ns - origin_ns : 0U;
+  switch (event.type) {
+  case MT_EVENT_KEY_DOWN:
+  case MT_EVENT_KEY_UP: {
+    const bool down = event.type == MT_EVENT_KEY_DOWN;
+    const MtKey key = mt_key_from_scancode(event.key);
+    if (key != MT_KEY_UNKNOWN)
+      return mt_input_push_key(input, rel_ns, key, down);
+    if (event.key != 0U && event.key < 0x80000000U)
+      return mt_input_push(
+          input,
+          (MtKeyEvent){.time_ns = rel_ns, .key = event.key, .down = down});
+    return MT_SUCCESS;
+  }
+  case MT_EVENT_MOUSE_BUTTON_DOWN:
+  case MT_EVENT_MOUSE_BUTTON_UP:
+    return mt_input_push_mouse(
+        input,
+        (MtMouseButtonEvent){.time_ns = rel_ns,
+                             .button = event.mouse_button,
+                             .down = event.type == MT_EVENT_MOUSE_BUTTON_DOWN});
+  case MT_EVENT_GAMEPAD_CONNECTED:
+    return mt_input_gamepad_connect(input, event.gamepad_id);
+  case MT_EVENT_GAMEPAD_DISCONNECTED:
+    if (!mt_input_gamepad_connected(input, event.gamepad_id))
+      return MT_SUCCESS;
+    return mt_input_gamepad_disconnect(
+        input, (MtGamepadDisconnect){.device_id = event.gamepad_id,
+                                     .time_ns = rel_ns});
+  case MT_EVENT_GAMEPAD_BUTTON_DOWN:
+  case MT_EVENT_GAMEPAD_BUTTON_UP:
+    return mt_input_push_gamepad(
+        input,
+        (MtGamepadEvent){.time_ns = rel_ns,
+                         .device_id = event.gamepad_id,
+                         .button = event.gamepad_button,
+                         .down = event.type == MT_EVENT_GAMEPAD_BUTTON_DOWN});
+  case MT_EVENT_GAMEPAD_AXIS:
+    return mt_input_push_gamepad_axis(
+        input, (MtGamepadAxisEvent){.time_ns = rel_ns,
+                                    .device_id = event.gamepad_id,
+                                    .axis = event.gamepad_axis,
+                                    .value = event.axis_value});
+  case MT_EVENT_CLOSE:
+  case MT_EVENT_RESIZE:
+  case MT_EVENT_MINIMIZE:
+  case MT_EVENT_RESTORE:
+  case MT_EVENT_MOUSE_MOVE:
+  case MT_EVENT_MOUSE_WHEEL:
+  case MT_EVENT_TEXT_INPUT:
+    return MT_SUCCESS;
+  default:
+    return MT_FAIL(nullptr, MT_ERROR_INVALID_ARGUMENT, "platform",
+                   "push_window_event", "Unknown event type");
+  }
+}
+
 uint64_t mt_time_ns(void) { return SDL_GetTicksNS(); }
 void mt_delay_ms(uint32_t milliseconds) { SDL_Delay(milliseconds); }
