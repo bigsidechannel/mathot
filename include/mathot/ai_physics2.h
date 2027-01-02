@@ -11,121 +11,126 @@
 #include <stdint.h>
 
 /** @file ai_physics2.h
- * @brief 2D ışın izleme, OBB çarpışma (SAT), A* yol bulma ve AI yapıları.
+ * @brief 2D ray casting, OBB collision (SAT), A* pathfinding, and AI
+ * structures.
  */
 
-/** @brief Başlangıç noktası, yön ve azami uzunluklu 2D ışın. */
+/** @brief 2D ray with an origin, direction, and maximum length. */
 typedef struct {
-  MtVec2 origin;    /**< Başlangıç noktası. */
-  MtVec2 direction; /**< Sıfırdan farklı yön vektörü. */
-  float max_dist;   /**< Pozitif azami mesafe. */
+  MtVec2 origin;    /**< Origin point. */
+  MtVec2 direction; /**< Non-zero direction vector. */
+  float max_dist;   /**< Positive maximum distance. */
 } MtRay2;
 
-/** @brief 2D ışın çarpışma sonucu. */
+/** @brief 2D ray collision result. */
 typedef struct {
-  bool hit;       /**< Çarpışma oldu mu? */
-  float distance; /**< Başlangıçtan mesafe. */
-  MtVec2 point;   /**< Çarpma noktası. */
-  MtVec2 normal;  /**< Yüzey normali. */
+  bool hit;       /**< Whether a collision occurred. */
+  float distance; /**< Distance from the origin. */
+  MtVec2 point;   /**< Impact point. */
+  MtVec2 normal;  /**< Surface normal. */
 } MtRayHit2;
 
-/** @brief Katman filtreli 2D ışın sorgusu hedefi. */
+/** @brief Layer-filtered 2D ray query target. */
 typedef struct {
-  MtAabb2 bounds;       /**< Hedefin AABB sınırları (min <= max). */
-  MtLayerFilter filter; /**< Hedefin çarpışma katmanı ve etkileşim maskesi. */
-  uint32_t id;          /**< Çağıranın atadığı hedef kimliği. */
+  MtAabb2 bounds;       /**< Target AABB bounds (min <= max). */
+  MtLayerFilter filter; /**< Target collision layer and interaction mask. */
+  uint32_t id;          /**< Caller-assigned target identifier. */
 } MtRayTarget2;
 
-/** @brief Katman filtreli 2D ışın çarpışma sonucu. */
+/** @brief Layer-filtered 2D ray collision result. */
 typedef struct {
-  MtRayHit2 hit; /**< En yakın eşleşen çarpışma bilgisi. */
-  size_t index;  /**< Eşleşen hedefin dizi dizini (çarpışma yoksa 0). */
-  uint32_t id;   /**< Eşleşen hedefin kimliği (çarpışma yoksa 0). */
+  MtRayHit2 hit; /**< Nearest matching collision information. */
+  size_t index;  /**< Array index of the matching target (0 if no hit). */
+  uint32_t id;   /**< Identifier of the matching target (0 if no hit). */
 } MtRayLayerHit2;
 
-/** @brief Döndürülmüş 2D kutu (OBB). */
+/** @brief Rotated 2D box (OBB). */
 typedef struct {
-  MtVec2 center;       /**< Merkez konumu. */
-  MtVec2 half_extents; /**< Pozitif yarı boyutlar. */
-  float radians;       /**< Dönüş açısı (radyan). */
+  MtVec2 center;       /**< Center position. */
+  MtVec2 half_extents; /**< Positive half extents. */
+  float radians;       /**< Rotation angle (radians). */
 } MtObb2;
 
-/** @brief A* yol bulma başlangıç ve hedef hücreleri. */
+/** @brief A* pathfinding start and goal cells. */
 typedef struct {
-  MtTileCoord start; /**< Başlangıç hücresi. */
-  MtTileCoord goal;  /**< Hedef hücresi. */
+  MtTileCoord start; /**< Start cell. */
+  MtTileCoord goal;  /**< Goal cell. */
 } MtPathQuery;
 
-/** @brief Davranış ağacı düğüm dönüş durumu. */
+/** @brief Behavior tree node return status. */
 typedef enum {
-  MT_BT_SUCCESS = 0, /**< Başarılı. */
-  MT_BT_FAILURE = 1, /**< Başarısız. */
-  MT_BT_RUNNING = 2, /**< Sürüyor. */
+  MT_BT_SUCCESS = 0, /**< Success. */
+  MT_BT_FAILURE = 1, /**< Failure. */
+  MT_BT_RUNNING = 2, /**< Running. */
 } MtBtStatus;
 
-/** @brief Işının eksen hizalı kutuyla en yakın kesişimini hesaplar. */
+/** @brief Computes the nearest intersection of a ray with an axis-aligned
+ * box. */
 MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out);
 
-/** @brief Işının 2D daire ile en yakın kesişimini hesaplar. */
+/** @brief Computes the nearest intersection of a ray with a 2D circle. */
 MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out);
 
 /**
- * @brief Işını karşılıklı katman/maske eşleşen AABB hedefleriyle sınar ve en
- * yakın kesişimi döndürür.
- * Eşit uzaklıkta daha düşük dizi dizinli hedef seçilir.
- * @param ray Geçerli 2D ışın (sonlu, sıfırdan farklı yön, max_dist > 0).
- * @param ray_filter Işının katman ve kabul maskesi.
- * @param targets Sınanacak hedef dizisi. target_count == 0 ise NULL olabilir.
- * @param target_count Hedef sayısı.
- * @param out En yakın eşleşen sonucu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Tests a ray against AABB targets with mutually matching layer/mask
+ * and returns the nearest intersection.
+ * On equal distance, the target with the lower array index is chosen.
+ * @param ray Valid 2D ray (finite, non-zero direction, max_dist > 0).
+ * @param ray_filter Ray layer and acceptance mask.
+ * @param targets Target array to test. May be NULL when target_count == 0.
+ * @param target_count Number of targets.
+ * @param out Memory receiving the nearest matching result. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or NULL
+ * output.
  */
 MtResult mt_raycast_aabb2_filtered(MtRay2 ray, MtLayerFilter ray_filter,
                                    const MtRayTarget2 *targets,
                                    size_t target_count, MtRayLayerHit2 *out);
 
-/** @brief İki döndürülmüş 2D kutunun (OBB) SAT çarpışma testini yapar. */
+/** @brief Performs the SAT collision test of two rotated 2D boxes (OBB). */
 MtResult mt_collide_obb2(MtObb2 a, MtObb2 b, bool *out_hit);
 
 /**
- * @brief Karo haritasında boş (tile == 0) hücreler üzerinden 4-komşulu A*
- * en kısa yolunu bulur.
+ * @brief Finds the 4-neighbor A* shortest path through empty (tile == 0)
+ * cells of a tilemap.
  */
 MtResult mt_astar_tilemap(MtTilemap2 map, MtPathQuery query,
                           MtTileCoord *out_path, size_t max_steps,
                           size_t *out_len);
 
-/** @brief Ağırlıklı A* yol bulma için tehlike/maliyet katmanı ayarları. */
+/** @brief Danger/cost layer settings for weighted A* pathfinding. */
 typedef struct {
-  const MtDataLayer2 *danger_layer; /**< İsteğe bağlı tehlike/maliyet katmanı
-                                       (NULL olabilir). */
-  uint32_t danger_weight; /**< Hücre değeri başına ek maliyet çarpanı. */
-  uint16_t impassable_threshold; /**< Bu değer ve üstü geçilmez (0 = yalnız
-                                    karo haritası). */
+  const MtDataLayer2 *danger_layer; /**< Optional danger/cost layer (may be
+                                       NULL). */
+  uint32_t danger_weight; /**< Extra cost multiplier per cell value. */
+  uint16_t impassable_threshold; /**< This value and above are impassable
+                                    (0 = tilemap only). */
 } MtPathCostOptions;
 
 /**
- * @brief Opsiyonel tehlike/maliyet veri katmanıyla 4-komşulu ağırlıklı A*
- * en kısa yolunu bulur.
- * @param map Geçerli karo haritası (0 = açık, sıfır dışı = duvar).
- * @param query Başlangıç ve hedef hücre koordinatları.
- * @param options Opsiyonel tehlike katmanı, ağırlık ve geçilmezlik eşiği.
- * @param out_path Yolu alan çağıran dizisi (max_steps == 0 ise NULL olabilir).
- * @param max_steps out_path kapasitesi.
- * @param out_len Başarıda yol uzunluğunu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS, MT_ERROR_OUT_OF_MEMORY veya geçersiz girdide
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Finds the 4-neighbor weighted A* shortest path with an optional
+ * danger/cost data layer.
+ * @param map Valid tilemap (0 = open, non-zero = wall).
+ * @param query Start and goal cell coordinates.
+ * @param options Optional danger layer, weight, and impassability threshold.
+ * @param out_path Caller array receiving the path (may be NULL when
+ * max_steps == 0).
+ * @param max_steps Capacity of out_path.
+ * @param out_len Memory receiving the path length on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS, MT_ERROR_OUT_OF_MEMORY, or MT_ERROR_INVALID_ARGUMENT on
+ * invalid input.
  */
 MtResult mt_astar_tilemap_weighted(MtTilemap2 map, MtPathQuery query,
                                    MtPathCostOptions options,
                                    MtTileCoord *out_path, size_t max_steps,
                                    size_t *out_len);
 
-/** @brief Sıralı davranış ağacı (Sequence): tümü başarılıysa SUCCESS. */
+/** @brief Sequence behavior tree node: SUCCESS if all children succeed. */
 MtBtStatus mt_bt_sequence(const MtBtStatus *children, size_t count);
 
-/** @brief Seçici davranış ağacı (Selector): biri başarılıysa SUCCESS. */
+/** @brief Selector behavior tree node: SUCCESS if any child succeeds. */
 MtBtStatus mt_bt_selector(const MtBtStatus *children, size_t count);
 
 #endif

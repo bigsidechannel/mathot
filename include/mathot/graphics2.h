@@ -8,63 +8,64 @@
 #include <stdint.h>
 
 /** @file graphics2.h
- * @brief 2D ışık/gölge görüş hattı, 2D iskelet animasyonu ve zengin metin.
+ * @brief 2D light/shadow line of sight, 2D skeletal animation, and rich text.
  */
 
-/** @brief 2D noktasal ışık kaynağı. */
+/** @brief 2D point light source. */
 typedef struct {
-  MtVec2 position; /**< Dünya konumu. */
-  float radius;    /**< Pozitif etki yarıçapı. */
-  float intensity; /**< Negatif olmayan parlaklık. */
+  MtVec2 position; /**< World position. */
+  float radius;    /**< Positive influence radius. */
+  float intensity; /**< Non-negative brightness. */
 } MtLight2;
 
-/** @brief Gölge oluşturan 2D engel doğru parçası. */
+/** @brief Shadow-casting 2D occluder line segment. */
 typedef struct {
-  MtVec2 a; /**< Başlangıç ucu. */
-  MtVec2 b; /**< Bitiş ucu. */
+  MtVec2 a; /**< Start endpoint. */
+  MtVec2 b; /**< End endpoint. */
 } MtOccluder2;
 
-/** @brief 2D iskelet hiyerarşisindeki tek bir kemik. */
+/** @brief Single bone in a 2D skeleton hierarchy. */
 typedef struct {
-  int32_t parent;     /**< Üst kemik dizini (-1 = kök). */
-  MtTransform2 local; /**< Yerel dönüşüm. */
+  int32_t parent;     /**< Parent bone index (-1 = root). */
+  MtTransform2 local; /**< Local transform. */
 } MtBone2;
 
-/** @brief Zengin metin satır kırma sonucu. */
+/** @brief Rich text line wrapping result. */
 typedef struct {
-  size_t line_count;  /**< Toplam satır sayısı. */
-  float max_width;    /**< En geniş satır (piksel). */
-  float total_height; /**< Toplam yükseklik (piksel). */
+  size_t line_count;  /**< Total line count. */
+  float max_width;    /**< Widest line (pixels). */
+  float total_height; /**< Total height (pixels). */
 } MtRichTextMetrics;
 
-/** @brief Noktadaki ışık şiddetini engel gölgelerini de hesaba katarak ölçer.
+/** @brief Samples light intensity at a point, accounting for occluder
+ * shadows.
  */
 MtResult mt_light2_sample(MtLight2 light, MtVec2 point,
                           const MtOccluder2 *occluders, size_t occluder_count,
                           float *out_level);
 
-/** @brief 2D kemik hiyerarşisinin dünya dönüşümlerini hesaplar. */
+/** @brief Computes world transforms of a 2D bone hierarchy. */
 MtResult mt_skeleton2_solve(const MtBone2 *bones, size_t count,
                             MtTransform2 *out_world);
 
-/** @brief İskelet poz karışımı girdisi. */
+/** @brief Skeleton pose blend input. */
 typedef struct {
-  const MtBone2 *pose_a; /**< Başlangıç pozu. */
-  const MtBone2 *pose_b; /**< Hedef pozu. */
-  size_t count;          /**< Kemik sayısı. */
-  float weight;          /**< Karışım ağırlığı [0, 1]. */
+  const MtBone2 *pose_a; /**< Start pose. */
+  const MtBone2 *pose_b; /**< Target pose. */
+  size_t count;          /**< Bone count. */
+  float weight;          /**< Blend weight [0, 1]. */
 } MtSkeletonBlendSpec;
 
-/** @brief Zengin metin satır kırma düzeni. */
+/** @brief Rich text line wrapping layout. */
 typedef struct {
-  float scale;     /**< Pozitif yazı ölçeği. */
-  float max_width; /**< Pozitif azami satır genişliği. */
+  float scale;     /**< Positive font scale. */
+  float max_width; /**< Positive maximum line width. */
 } MtRichTextLayout;
 
-/** @brief İki 2D iskelet pozu arasında t in [0,1] oranında ara değerler. */
+/** @brief Interpolates between two 2D skeleton poses at ratio t in [0,1]. */
 MtResult mt_skeleton2_blend(MtSkeletonBlendSpec spec, MtBone2 *out_pose);
 
-/** @brief Renk etiketlerini ([color=...], [/color]) ayıklayıp metni kırar. */
+/** @brief Strips color tags ([color=...], [/color]) and wraps the text. */
 MtResult mt_richtext_wrap(const char *utf8, MtRichTextLayout layout,
                           MtRichTextMetrics *out);
 

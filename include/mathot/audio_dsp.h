@@ -8,132 +8,133 @@
 #include <stdint.h>
 
 /** @file audio_dsp.h
- * @brief 2D uzamsal ses zayıflama/panning, mikser veri yolu kazancı ve
- * tek kutuplu alçak geçiren (low-pass) DSP filtresi.
+ * @brief 2D spatial audio attenuation/panning, mixer bus gain, and
+ * single-pole low-pass DSP filter.
  */
 
-/** @brief Mikser ses veri yolu kimlikleri. */
+/** @brief Mixer audio bus identifiers. */
 typedef enum {
-  MT_AUDIO_BUS_MUSIC = 0, /**< Müzik kanalı. */
-  MT_AUDIO_BUS_SFX = 1,   /**< Ses efektleri kanalı. */
-  MT_AUDIO_BUS_VOICE = 2  /**< Konuşma/diyalog kanalı. */
+  MT_AUDIO_BUS_MUSIC = 0, /**< Music channel. */
+  MT_AUDIO_BUS_SFX = 1,   /**< Sound effects channel. */
+  MT_AUDIO_BUS_VOICE = 2  /**< Speech/dialogue channel. */
 } MtAudioBus;
 
-/** @brief 2D dinleyici konumu ve sağ eksen yönü. */
+/** @brief 2D listener position and right-axis direction. */
 typedef struct {
-  MtVec2 position; /**< Dinleyici konumu. */
-  MtVec2 right;    /**< Dinleyicinin sağ yön vektörü. */
+  MtVec2 position; /**< Listener position. */
+  MtVec2 right;    /**< Listener right direction vector. */
 } MtSpatialListener;
 
-/** @brief Uzamsal ses kaynağı parametreleri. */
+/** @brief Spatial audio source parameters. */
 typedef struct {
-  MtVec2 position; /**< Kaynak konumu. */
-  float ref_dist;  /**< Tam ses uzaklığı (> 0). */
-  float max_dist;  /**< En fazla duyulma uzaklığı (> ref_dist). */
-  float rolloff;   /**< Mesafe zayıflama katsayısı (>= 0). */
+  MtVec2 position; /**< Source position. */
+  float ref_dist;  /**< Full-volume distance (> 0). */
+  float max_dist;  /**< Maximum audible distance (> ref_dist). */
+  float rolloff;   /**< Distance attenuation coefficient (>= 0). */
 } MtSpatialSource;
 
-/** @brief Hesaplanmış stereo sol/sağ kazanç ve mesafe zayıflaması. */
+/** @brief Computed stereo left/right gain and distance attenuation. */
 typedef struct {
-  float left;        /**< Sol kanal kazancı [0..1]. */
-  float right;       /**< Sağ kanal kazancı [0..1]. */
-  float attenuation; /**< Mesafe zayıflama faktörü [0..1]. */
+  float left;        /**< Left channel gain [0..1]. */
+  float right;       /**< Right channel gain [0..1]. */
+  float attenuation; /**< Distance attenuation factor [0..1]. */
 } MtStereoGains;
 
-/** @brief Ana ve alt kanal ses düzeylerini tutan mikser durumu. */
+/** @brief Mixer state holding master and sub-channel audio levels. */
 typedef struct {
-  float master; /**< Ana kazanç [0..1]. */
-  float music;  /**< Müzik kanalı [0..1]. */
-  float sfx;    /**< Efekt kanalı [0..1]. */
-  float voice;  /**< Konuşma kanalı [0..1]. */
-  bool muted;   /**< Tüm sesler kapalı mı? */
+  float master; /**< Master gain [0..1]. */
+  float music;  /**< Music channel [0..1]. */
+  float sfx;    /**< Effects channel [0..1]. */
+  float voice;  /**< Speech channel [0..1]. */
+  bool muted;   /**< Whether all audio is muted. */
 } MtAudioMixer;
 
-/** @brief Tek kutuplu alçak geçiren filtre kurulum parametreleri. */
+/** @brief Single-pole low-pass filter setup parameters. */
 typedef struct {
-  float cutoff_hz;      /**< Kesim frekansı (Hz, > 0). */
-  float sample_rate_hz; /**< Örnekleme hızı (Hz, > 0). */
+  float cutoff_hz;      /**< Cutoff frequency (Hz, > 0). */
+  float sample_rate_hz; /**< Sample rate (Hz, > 0). */
 } MtLowpassSpec;
 
-/** @brief Tek kutuplu alçak geçiren DSP filtresi durumu. */
+/** @brief Single-pole low-pass DSP filter state. */
 typedef struct {
-  float alpha; /**< Yumuşatma katsayısı (0..1]. */
-  float state; /**< Önceki örnek değeri. */
+  float alpha; /**< Smoothing coefficient (0..1]. */
+  float state; /**< Previous sample value. */
 } MtLowpassFilter;
 
 /**
- * @brief Dinleyici ve kaynak konumuna göre stereo kazançları hesaplar.
- * @param listener Dinleyici tanımı.
- * @param source Kaynak tanımı.
- * @param out Hesaplanan sol/sağ kazançlar.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes stereo gains from listener and source positions.
+ * @param listener Listener definition.
+ * @param source Source definition.
+ * @param out Computed left/right gains.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_audio_spatial_gains(const MtSpatialListener *listener,
                                 const MtSpatialSource *source,
                                 MtStereoGains *out);
 
 /**
- * @brief Belirtilen mikser kanalının etkin doğrusal kazancını hesaplar.
- * @param mixer Mikser durumu.
- * @param bus Hedef kanal.
- * @param out_gain Etkin kazanç [0..1].
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes the effective linear gain of the specified mixer channel.
+ * @param mixer Mixer state.
+ * @param bus Target channel.
+ * @param out_gain Effective gain [0..1].
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_audio_mixer_gain(const MtAudioMixer *mixer, MtAudioBus bus,
                              float *out_gain);
 
 /**
- * @brief Tek kutuplu alçak geçiren DSP filtresini başlatır.
- * @param spec Kesim frekansı ve örnekleme hızı.
- * @param out Başlatılacak filtre.
- * @return MT_SUCCESS veya geçersiz frekansta MT_ERROR_INVALID_ARGUMENT.
+ * @brief Initializes the single-pole low-pass DSP filter.
+ * @param spec Cutoff frequency and sample rate.
+ * @param out Filter to initialize.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid frequency.
  */
 MtResult mt_dsp_lowpass_init(MtLowpassSpec spec, MtLowpassFilter *out);
 
 /**
- * @brief Mono kayan noktalı örnek dizisine yerinde alçak geçiren filtre
- * uygular.
- * @param filter Etkin filtre durumu.
- * @param samples İşlenecek örnek dizisi.
- * @param count Örnek sayısı.
- * @return MT_SUCCESS veya NULL girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Applies the low-pass filter in place to a mono floating-point sample
+ * array.
+ * @param filter Active filter state.
+ * @param samples Sample array to process.
+ * @param count Number of samples.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on NULL input.
  */
 MtResult mt_dsp_lowpass_apply(MtLowpassFilter *filter, float *samples,
                               size_t count);
 
-/** @brief Çoklu veri yolu mikserinde desteklenen kanal sayısı. */
+/** @brief Number of channels supported by the multi-bus mixer. */
 enum { MT_AUDIO_BUS_COUNT = 3 };
 
-/** @brief Tek bir mikser veri yolunun seviye, susturma ve solo durumu. */
+/** @brief Level, mute, and solo state of a single mixer bus. */
 typedef struct {
-  float volume; /**< Kanal ses düzeyi [0..1]. */
-  bool muted;   /**< Kanal susturulmuş mu? */
-  bool solo;    /**< Kanal solo olarak dinleniyor mu? */
+  float volume; /**< Channel volume [0..1]. */
+  bool muted;   /**< Whether the channel is muted. */
+  bool solo;    /**< Whether the channel is soloed. */
 } MtAudioBusState;
 
-/** @brief Solo ve susturma destekli çoklu veri yolu ses mikseri durumu. */
+/** @brief Multi-bus audio mixer state with solo and mute support. */
 typedef struct {
-  float master; /**< Ana kazanç [0..1]. */
-  bool muted;   /**< Tüm kanallar susturulmuş mu? */
+  float master; /**< Master gain [0..1]. */
+  bool muted;   /**< Whether all channels are muted. */
   MtAudioBusState
-      buses[MT_AUDIO_BUS_COUNT]; /**< MT_AUDIO_BUS_* dizinli kanal durumları. */
+      buses[MT_AUDIO_BUS_COUNT]; /**< Channel states indexed by MT_AUDIO_BUS_*. */
 } MtAudioBusMixer;
 
 /**
- * @brief Varsayılan açık çoklu veri yolu ses mikserini döndürür.
- * @return Ana ve tüm alt kanalları 1.0, susturma ve solo kapalı mikser.
+ * @brief Returns the default unmuted multi-bus audio mixer.
+ * @return Mixer with master and all sub-channels at 1.0, mute and solo off.
  */
 MtAudioBusMixer mt_audio_bus_mixer_default(void);
 
 /**
- * @brief Susturma ve solo kurallarıyla belirtilen kanalın etkin doğrusal
- * kazancını hesaplar.
- * Herhangi bir kanalda solo etkinse solo olmayan kanallar sıfır kazanç alır.
- * @param mixer Mikser durumu.
- * @param bus Hedef veri yolu kimliği.
- * @param out_gain Başarıda etkin doğrusal kazanç [0..1]. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi ya da sonlu olmayan düzeyde
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes the effective linear gain of the specified channel under
+ * mute and solo rules.
+ * If any channel is soloed, non-solo channels receive zero gain.
+ * @param mixer Mixer state.
+ * @param bus Target bus identifier.
+ * @param out_gain Effective linear gain [0..1] on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or
+ * non-finite level.
  */
 MtResult mt_audio_bus_mixer_gain(const MtAudioBusMixer *mixer, MtAudioBus bus,
                                  float *out_gain);

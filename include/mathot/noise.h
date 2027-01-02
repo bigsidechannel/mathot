@@ -7,84 +7,86 @@
 #include <stdint.h>
 
 /** @file noise.h
- * @brief Deterministik 2D değer gürültüsü, fBm (Fractal Brownian Motion) ve
- * prosedürel RGBA8 doku üreticileri (dama tahtası ve gürültü haritası).
+ * @brief Deterministic 2D value noise, fBm (Fractal Brownian Motion), and
+ * procedural RGBA8 texture generators (checkerboard and noise map).
  */
 
-/** @brief 8-bit kanallı RGBA renk değeri. */
+/** @brief RGBA color value with 8-bit channels. */
 typedef struct {
-  uint8_t r; /**< Kırmızı kanal [0..255]. */
-  uint8_t g; /**< Yeşil kanal [0..255]. */
-  uint8_t b; /**< Mavi kanal [0..255]. */
-  uint8_t a; /**< Saydamlık kanalı [0..255]. */
+  uint8_t r; /**< Red channel [0..255]. */
+  uint8_t g; /**< Green channel [0..255]. */
+  uint8_t b; /**< Blue channel [0..255]. */
+  uint8_t a; /**< Alpha channel [0..255]. */
 } MtRgba8;
 
-/** @brief 2D değer gürültüsü örnekleme girdisi. */
+/** @brief 2D value noise sampling input. */
 typedef struct {
-  uint32_t seed; /**< Deterministik tohum değeri. */
-  MtVec2 pos;    /**< Sonlu 2D örnekleme konumu. */
+  uint32_t seed; /**< Deterministic seed value. */
+  MtVec2 pos;    /**< Finite 2D sampling position. */
 } MtNoise2Spec;
 
-/** @brief 2D Fractal Brownian Motion (fBm) örnekleme girdisi. */
+/** @brief 2D Fractal Brownian Motion (fBm) sampling input. */
 typedef struct {
-  uint32_t seed;    /**< Deterministik tohum değeri. */
-  MtVec2 pos;       /**< Sonlu 2D örnekleme konumu. */
-  uint32_t octaves; /**< Katman sayısı [1..12]. */
-  float lacunarity; /**< Oktav başına frekans çarpanı (> 0). */
-  float gain;       /**< Oktav başına genlik çarpanı (0..1]. */
+  uint32_t seed;    /**< Deterministic seed value. */
+  MtVec2 pos;       /**< Finite 2D sampling position. */
+  uint32_t octaves; /**< Octave count [1..12]. */
+  float lacunarity; /**< Frequency multiplier per octave (> 0). */
+  float gain;       /**< Amplitude multiplier per octave (0..1]. */
 } MtFbm2Spec;
 
-/** @brief Çağıranın sağladığı RGBA8 doku hedef tamponu. */
+/** @brief RGBA8 texture target buffer provided by the caller. */
 typedef struct {
-  uint32_t width;    /**< Piksel genişliği (> 0). */
-  uint32_t height;   /**< Piksel yüksekliği (> 0). */
-  uint8_t *rgba_out; /**< En az width * height * 4 bayt tampon. */
-  size_t rgba_size;  /**< Hedef tamponun bayt boyutu. */
+  uint32_t width;    /**< Pixel width (> 0). */
+  uint32_t height;   /**< Pixel height (> 0). */
+  uint8_t *rgba_out; /**< Buffer of at least width * height * 4 bytes. */
+  size_t rgba_size;  /**< Byte size of the target buffer. */
 } MtProcTexDesc;
 
-/** @brief Prosedürel dama tahtası doku parametreleri. */
+/** @brief Procedural checkerboard texture parameters. */
 typedef struct {
-  uint32_t cell_size; /**< Hücre kenarı (piksel, > 0). */
-  MtRgba8 color_a;    /**< Çift hücre rengi. */
-  MtRgba8 color_b;    /**< Tek hücre rengi. */
+  uint32_t cell_size; /**< Cell edge (pixels, > 0). */
+  MtRgba8 color_a;    /**< Even cell color. */
+  MtRgba8 color_b;    /**< Odd cell color. */
 } MtCheckerSpec;
 
-/** @brief Prosedürel fBm gürültü dokusu parametreleri. */
+/** @brief Procedural fBm noise texture parameters. */
 typedef struct {
-  uint32_t seed;    /**< Deterministik tohum değeri. */
-  float scale;      /**< Uzaysal frekans ölçeği (> 0). */
-  uint32_t octaves; /**< fBm katman sayısı [1..12]. */
-  MtRgba8 low;      /**< 0.0 değerine karşılık gelen renk. */
-  MtRgba8 high;     /**< 1.0 değerine karşılık gelen renk. */
+  uint32_t seed;    /**< Deterministic seed value. */
+  float scale;      /**< Spatial frequency scale (> 0). */
+  uint32_t octaves; /**< fBm octave count [1..12]. */
+  MtRgba8 low;      /**< Color corresponding to value 0.0. */
+  MtRgba8 high;     /**< Color corresponding to value 1.0. */
 } MtNoiseTexSpec;
 
 /**
- * @brief Deterministik yumuşak 2D değer gürültüsü üretir.
- * @param spec Tohum ve 2D konum.
- * @return [0..1] aralığında gürültü değeri (sonlu olmayan konumda 0.0F).
+ * @brief Produces deterministic smooth 2D value noise.
+ * @param spec Seed and 2D position.
+ * @return Noise value in [0..1] (0.0F for a non-finite position).
  */
 float mt_noise_value2(MtNoise2Spec spec);
 
 /**
- * @brief Çok katmanlı 2D fBm gürültüsü üretir.
- * @param spec Tohum, konum, oktav, lacunarity ve gain ayarları.
- * @return [0..1] aralığında normalize fBm değeri (geçersiz girdide 0.0F).
+ * @brief Produces multi-octave 2D fBm noise.
+ * @param spec Seed, position, octave, lacunarity, and gain settings.
+ * @return Normalized fBm value in [0..1] (0.0F on invalid input).
  */
 float mt_noise_fbm2(MtFbm2Spec spec);
 
 /**
- * @brief Çağıranın RGBA8 tamponuna prosedürel dama tahtası dokusu yazar.
- * @param desc Hedef boyut ve RGBA8 tamponu.
- * @param spec Hücre boyutu ve iki renk.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Writes a procedural checkerboard texture into the caller's RGBA8
+ * buffer.
+ * @param desc Target dimensions and RGBA8 buffer.
+ * @param spec Cell size and two colors.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_proc_tex_checker(MtProcTexDesc desc, MtCheckerSpec spec);
 
 /**
- * @brief Çağıranın RGBA8 tamponuna prosedürel fBm gürültü dokusu yazar.
- * @param desc Hedef boyut ve RGBA8 tamponu.
- * @param spec Tohum, ölçek, oktav ve renk aralığı.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Writes a procedural fBm noise texture into the caller's RGBA8
+ * buffer.
+ * @param desc Target dimensions and RGBA8 buffer.
+ * @param spec Seed, scale, octaves, and color range.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_proc_tex_noise(MtProcTexDesc desc, MtNoiseTexSpec spec);
 

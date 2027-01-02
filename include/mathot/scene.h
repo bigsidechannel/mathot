@@ -4,70 +4,73 @@
 #include <mathot/resources.h>
 
 /** @file scene.h
- * @brief Tek etkin sahne, sabit adım iletimi ve sahneye bağlı sahiplik.
+ * @brief Single active scene, fixed-step delivery, and scene-bound ownership.
  */
 
-/** @brief Ana iş parçacığından kullanılan sahne yöneticisi. */
+/** @brief Scene manager used from the main thread. */
 typedef struct MtScenes MtScenes;
-/** @brief Yalnız enter çağrısında geçerli yükleme bağlamı. */
+/** @brief Loading context valid only during the enter call. */
 typedef struct MtSceneScope MtSceneScope;
 
-/** @brief Uygulamanın tanımladığı sahne. Geri çağrılar yöneticiye
- * yeniden giriş yapmaz. Her sahne kendi değişebilir durumunu tutar.
+/** @brief Scene defined by the application. Callbacks do not re-enter the
+ * manager. Each scene keeps its own mutable state.
  */
 typedef struct {
-  const char *name; /**< Benzersiz ve boş olmayan UTF-8 ad. */
-  void *user; /**< Uygulamanın yönettiği ve geri çağrılara iletilen veri. */
-  /** @brief İsteğe bağlı hazırlık. Başarıda MT_SUCCESS, hatada nedenini verir.
+  const char *name; /**< Unique, non-empty UTF-8 name. */
+  void *user; /**< Application-managed data passed to callbacks. */
+  /** @brief Optional preparation. Returns MT_SUCCESS on success, or the
+   * reason on error.
    */
   MtResult (*enter)(MtSceneScope *scope, void *user);
-  /** @brief Bir adım için çağrılır. step yalnız çağrı boyunca geçerlidir. */
+  /** @brief Called for one step. step is valid only for the call. */
   void (*step)(void *user, const MtStep *step);
-  /** @brief Kısmi hazırlıkta da çalışır. Uygulamanın kaynaklarını bırakır.
-   * Sahneye bağlı varlıklar bu çağrıdan sonra yönetici tarafından bırakılır.
+  /** @brief Also runs on partial preparation. Releases application resources.
+   * Scene-bound assets are released by the manager after this call.
    */
   void (*leave)(void *user);
 } MtScene;
 
-/** @brief Etkin sahnesi olmayan yönetici oluşturur.
- * @param resources Yöneticiden uzun yaşayan varlık deposu.
- * @param scenes Adları, verileri ve işlevleriyle birlikte yönetici ömrünce
- * geçerli, değişmeyen tanım dizisi. Yalnız step işlevi zorunludur.
- * @param count Pozitif sahne sayısı.
- * @param out Başarıda yöneticiyi alır. mt_scenes_destroy ile bırak.
- * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT veya MT_ERROR_OUT_OF_MEMORY.
- * Hata çıktıyı değiştirmez.
+/** @brief Creates a manager with no active scene.
+ * @param resources Asset store that outlives the manager.
+ * @param scenes Immutable definition array valid for the manager's lifetime,
+ * with names, data, and functions. Only the step function is required.
+ * @param count Positive scene count.
+ * @param out Takes the manager on success. Released with mt_scenes_destroy.
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT, or MT_ERROR_OUT_OF_MEMORY.
+ * On error the output is unchanged.
  */
 MtResult mt_scenes_create(MtResources *resources, const MtScene *scenes,
                           size_t count, MtScenes **out);
-/** @brief Etkin sahneden çıkar, varlıkları ve yöneticiyi bırakır.
- * NULL ve geri çağrı içindeki istekler etkisizdir.
+/** @brief Leaves the active scene and releases assets and the manager.
+ * NULL and requests from inside a callback are no-ops.
  */
 void mt_scenes_destroy(MtScenes *scenes);
-/** @brief Etkin sahnenin tanımdaki adını ödünç verir.
- * Yönetici veya etkin sahne yoksa NULL döner.
+/** @brief Borrows the name of the active scene from its definition.
+ * Returns NULL if there is no manager or active scene.
  */
 const char *mt_scenes_active(const MtScenes *scenes);
-/** @brief Çağrı boyunca geçerli adla sahneyi seçer. Aynı ad etkisizdir.
- * Önce yeni sahneyi hazırlar. Geçersiz ad, yeniden giriş veya hazırlık
- * hatasında önceki sahne etkin kalır. Başarı MT_SUCCESS döndürür.
+/** @brief Selects the scene by name valid for the call. The same name is a
+ * no-op.
+ * Prepares the new scene first. On an invalid name, re-entry, or preparation
+ * error the previous scene stays active. Success returns MT_SUCCESS.
  */
 MtResult mt_scenes_switch(MtScenes *scenes, const char *name);
-/** @brief Tek bir girdi adımını yalnız etkin sahneye iletir.
- * @param scenes Geri çağrı dışında, etkin sahnesi bulunan yönetici.
- * @param step Çağrıda ödünç alınan adım. Bitiş zamanı nanosaniye cinsinden
- * pozitiftir ve geçişler boyunca kesin artar.
- * @return MT_SUCCESS veya geçersiz durumda MT_ERROR_INVALID_ARGUMENT.
- * Hatalı adım sahneye iletilmez, zaman ilerlemez.
+/** @brief Delivers a single input step only to the active scene.
+ * @param scenes Manager with an active scene, outside a callback.
+ * @param step Step borrowed for the call. Its end time is positive in
+ * nanoseconds and strictly increases across transitions.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid state. An
+ * invalid step is not delivered to the scene and time does not advance.
  */
 MtResult mt_scenes_step(MtScenes *scenes, const MtStep *step);
-/** @brief Sahne için varlık edinir. Sahibi yöneticidir.
- * @param scope enter çağrısında verilen bağlam.
- * @param path Yükleme sırasında geçerli mantıksal UTF-8 yol.
- * @param kind İkili içerik veya görsel.
- * @param out Başarıda leave sonuna kadar ödünç kimlik. Elle bırakma.
- * @return MT_SUCCESS veya girdi, tahsis, okuma ya da çözme hatası.
- * Hata önceki edinimleri ve çıktıyı korur.
+/** @brief Acquires an asset for the scene. The manager owns it.
+ * @param scope Context passed in the enter call.
+ * @param path Logical UTF-8 path valid during loading.
+ * @param kind Binary content or image.
+ * @param out Borrowed identifier on success until the end of leave. Do not
+ * release manually.
+ * @return MT_SUCCESS or an input, allocation, read, or decode error. An error
+ * preserves previous acquisitions and the output.
  */
 MtResult mt_scene_acquire(MtSceneScope *scope, const char *path,
                           MtAssetKind kind, MtAsset *out);

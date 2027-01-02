@@ -8,197 +8,209 @@
 #include <stdint.h>
 
 /** @file physics2.h
- * @brief Temel 2D çarpışma sorguları ve sabit adımlı deterministik hareket.
+ * @brief Basic 2D collision queries and fixed-step deterministic motion.
  */
 
-/** @brief Eksenlere hizalı 2D sınırlayıcı kutu (min <= max). */
+/** @brief Axis-aligned 2D bounding box (min <= max). */
 typedef struct {
-  MtVec2 min; /**< Alt sol köşe (dünya birimi). */
-  MtVec2 max; /**< Üst sağ köşe (dünya birimi). */
+  MtVec2 min; /**< Bottom-left corner (world units). */
+  MtVec2 max; /**< Top-right corner (world units). */
 } MtAabb2;
 
-/** @brief Merkez ve negatif olmayan yarıçaplı 2D daire. */
+/** @brief 2D circle with center and non-negative radius. */
 typedef struct {
-  MtVec2 center; /**< Merkez konumu (dünya birimi). */
-  float radius;  /**< Negatif olmayan yarıçap. */
+  MtVec2 center; /**< Center position (world units). */
+  float radius;  /**< Non-negative radius. */
 } MtCircle2;
 
-/** @brief İki şekil arasındaki temas veya kesişme sonucu. */
+/** @brief Contact or intersection result between two shapes. */
 typedef struct {
-  bool hit;      /**< Kesişim veya temas var mı? */
-  bool touching; /**< Yalnızca sınır teması mı? */
-  MtVec2 normal; /**< Birinci şekli ikinciden ayıran birim yön. */
-  float depth;   /**< İç içe geçme derinliği (temasta 0). */
+  bool hit;      /**< Whether there is an intersection or contact. */
+  bool touching; /**< Whether it is boundary contact only. */
+  MtVec2 normal; /**< Unit direction separating the first shape from the
+                    second. */
+  float depth;   /**< Penetration depth (0 on contact). */
 } MtHit2;
 
-/** @brief AABB çarpıştırıcılı 2D hareketli gövde. */
+/** @brief 2D moving body with an AABB collider. */
 typedef struct {
-  MtVec2 position;     /**< Merkez konumu (dünya birimi). */
-  MtVec2 velocity;     /**< Hız (dünya birimi / saniye). */
-  MtVec2 acceleration; /**< Sabit ivme (dünya birimi / saniye²). */
-  MtVec2 half_extents; /**< Negatif olmayan yarı boyutlar. */
+  MtVec2 position;     /**< Center position (world units). */
+  MtVec2 velocity;     /**< Velocity (world units / second). */
+  MtVec2 acceleration; /**< Constant acceleration (world units / second²). */
+  MtVec2 half_extents; /**< Non-negative half extents. */
 } MtBody2;
 
-/** @brief Nanosaniye tabanlı sabit fizik adımı biriktiricisi. */
+/** @brief Nanosecond-based fixed physics step accumulator. */
 typedef struct {
-  uint64_t fixed_step_ns;  /**< Pozitif sabit adım süresi (ns). */
-  uint64_t accumulator_ns; /**< Kalan birikmiş süre (ns). */
-  uint64_t step_count;     /**< Tamamlanan toplam adım sayısı. */
+  uint64_t fixed_step_ns;  /**< Positive fixed step duration (ns). */
+  uint64_t accumulator_ns; /**< Remaining accumulated time (ns). */
+  uint64_t step_count;     /**< Total completed step count. */
 } MtStepper2;
 
 /**
- * @brief İki eksen hizalı kutunun ayrık, temas veya kesişim durumunu hesaplar.
- * @param a Geçerli birinci kutu (sonlu, min <= max).
- * @param b Geçerli ikinci kutu (sonlu, min <= max).
- * @param out Başarıda çarpışma sonucunu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz kutu ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes the separated, touching, or intersecting state of two
+ * axis-aligned boxes.
+ * @param a Valid first box (finite, min <= max).
+ * @param b Valid second box (finite, min <= max).
+ * @param out Memory receiving the collision result on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid box or NULL
+ * output.
  */
 MtResult mt_collide_aabb2(MtAabb2 a, MtAabb2 b, MtHit2 *out);
 
 /**
- * @brief İki dairenin ayrık, temas veya kesişim durumunu hesaplar.
- * @param a Geçerli birinci daire (sonlu, radius >= 0).
- * @param b Geçerli ikinci daire (sonlu, radius >= 0).
- * @param out Başarıda çarpışma sonucunu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz daire ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes the separated, touching, or intersecting state of two
+ * circles.
+ * @param a Valid first circle (finite, radius >= 0).
+ * @param b Valid second circle (finite, radius >= 0).
+ * @param out Memory receiving the collision result on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid circle or
+ * NULL output.
  */
 MtResult mt_collide_circle2(MtCircle2 a, MtCircle2 b, MtHit2 *out);
 
 /**
- * @brief Kutu ile dairenin ayrık, temas veya kesişim durumunu hesaplar.
- * Normal vektörü kutuyu daireden ayıran yöndedir.
- * @param box Geçerli kutu (sonlu, min <= max).
- * @param circle Geçerli daire (sonlu, radius >= 0).
- * @param out Başarıda çarpışma sonucunu alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz şekil ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Computes the separated, touching, or intersecting state of a box and
+ * a circle.
+ * The normal vector points in the direction separating the box from the
+ * circle.
+ * @param box Valid box (finite, min <= max).
+ * @param circle Valid circle (finite, radius >= 0).
+ * @param out Memory receiving the collision result on success. Unchanged on
+ * error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid shape or NULL
+ * output.
  */
 MtResult mt_collide_aabb2_circle2(MtAabb2 box, MtCircle2 circle, MtHit2 *out);
 
 /**
- * @brief Sabit adımlı fizik biriktiricisini sıfır durumda başlatır.
- * @param fixed_step_ns Pozitif sabit adım süresi (nanosaniye).
- * @param out Başarıda biriktiriciyi alan bellek. Hatada değişmez.
- * @return MT_SUCCESS veya sıfır süre ya da NULL çıktıda
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Initializes the fixed-step physics accumulator in a zero state.
+ * @param fixed_step_ns Positive fixed step duration (nanoseconds).
+ * @param out Memory receiving the accumulator on success. Unchanged on error.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on zero duration or NULL
+ * output.
  */
 MtResult mt_stepper2_init(uint64_t fixed_step_ns, MtStepper2 *out);
 
 /**
- * @brief Gövdeyi tek bir sabit adımda ilerletir ve statik engelleri çözer.
- * @param body Geçerli hareketli gövde. Hatada değişmez.
- * @param step_ns Pozitif adım süresi (nanosaniye).
- * @param obstacles Statik AABB engelleri. obstacle_count == 0 ise NULL
- * olabilir.
- * @param obstacle_count Engel sayısı.
- * @param out_collided İsteğe bağlı çarpışma bayrağı. NULL olabilir.
- * @return MT_SUCCESS veya geçersiz girdi ya da sayısal taşmada
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Advances the body by a single fixed step and resolves static
+ * obstacles.
+ * @param body Valid moving body. Unchanged on error.
+ * @param step_ns Positive step duration (nanoseconds).
+ * @param obstacles Static AABB obstacles. May be NULL when obstacle_count == 0.
+ * @param obstacle_count Number of obstacles.
+ * @param out_collided Optional collision flag. May be NULL.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or numeric
+ * overflow.
  */
 MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns,
                        const MtAabb2 *obstacles, size_t obstacle_count,
                        bool *out_collided);
 
 /**
- * @brief Değişken kare süresini sabit adımlara bölerek gövdeyi ilerletir.
- * Aynı toplam süre farklı kare aralıklarıyla verildiğinde aynı adım sayısını
- * ve aynı gövde durumunu üretir.
- * @param stepper Geçerli sabit adım biriktiricisi. Hatada değişmez.
- * @param delta_ns Geçen kare süresi (nanosaniye). Sıfır etkisizdir.
- * @param body Geçerli hareketli gövde. Hatada değişmez.
- * @param obstacles Statik AABB engelleri. obstacle_count == 0 ise NULL
- * olabilir.
- * @param obstacle_count Engel sayısı.
- * @param out_steps İsteğe bağlı bu çağrıda işlenen adım sayısı. NULL olabilir.
- * @param out_collided İsteğe bağlı çarpışma bayrağı. NULL olabilir.
- * @return MT_SUCCESS veya geçersiz girdi ya da taşmada
- * MT_ERROR_INVALID_ARGUMENT.
+ * @brief Advances the body by splitting a variable frame duration into fixed
+ * steps.
+ * The same total duration given in different frame intervals produces the
+ * same step count and the same body state.
+ * @param stepper Valid fixed step accumulator. Unchanged on error.
+ * @param delta_ns Elapsed frame duration (nanoseconds). Zero has no effect.
+ * @param body Valid moving body. Unchanged on error.
+ * @param obstacles Static AABB obstacles. May be NULL when obstacle_count == 0.
+ * @param obstacle_count Number of obstacles.
+ * @param out_steps Optional number of steps processed in this call. May be
+ * NULL.
+ * @param out_collided Optional collision flag. May be NULL.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input or
+ * overflow.
  */
 MtResult mt_body2_advance(MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body,
                           const MtAabb2 *obstacles, size_t obstacle_count,
                           size_t *out_steps, bool *out_collided);
 
 /**
- * @brief Yatay platformun üst yüzeyindeki normal ve sürtünme itkisini uygular.
- * Serbest adımdan sonra çağır. Platform o andaki kutudur. Gövdenin alt
- * kenarı kutu yüksekliği içinde, merkezi üst yüzeyde veya yukarıda olmalı.
- * Pozitif yatay örtüşme yoksa veya gövde yükseliyorsa işlem etkisizdir.
- * @param body Geçerli gövde. Hatada korunur.
- * @param platform Sonlu ve pozitif boyutlu platform.
- * @param speed_x Yatay yüzey hızı (birim/s).
- * @param friction Sonlu ve negatif olmayan sürtünme katsayısı.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Applies the normal and friction impulse on the top surface of a
+ * horizontal platform.
+ * Call after the free step. The platform is the box at that moment. The
+ * body's bottom edge must be within the box height, with its center on or
+ * above the top surface. If there is no positive horizontal overlap or the
+ * body is rising, the operation has no effect.
+ * @param body Valid body. Preserved on error.
+ * @param platform Finite platform with positive dimensions.
+ * @param speed_x Horizontal surface speed (units/s).
+ * @param friction Finite, non-negative friction coefficient.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_body2_resolve_platform(MtBody2 *body, MtAabb2 platform,
                                    float speed_x, float friction);
 
 /**
- * @brief Eşit kütleli iki gövdenin merkez uzaklığını sabitler.
- * Adımdan sonra merkezleri simetrik düzeltir, bağ boyunca göreli hızı
- * kaldırır. Çakışık merkezlerde yön belirsizdir ve işlem reddedilir.
- * @param a Birinci gövde. Hatada korunur.
- * @param b Ayrı ikinci gövde. Hatada korunur.
- * @param length Pozitif sonlu hedef uzaklık (dünya birimi).
- * @return MT_SUCCESS veya geçersiz girdi, temsil edilemeyen sonuç
- * ya da çakışık merkezlerde MT_ERROR_INVALID_ARGUMENT.
+ * @brief Constrains the center distance of two equal-mass bodies.
+ * After the step, corrects the centers symmetrically and removes relative
+ * velocity along the link. With coincident centers the direction is
+ * ambiguous and the operation is rejected.
+ * @param a First body. Preserved on error.
+ * @param b Separate second body. Preserved on error.
+ * @param length Positive finite target distance (world units).
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input,
+ * unrepresentable result, or coincident centers.
  */
 MtResult mt_body2_constrain_distance(MtBody2 *a, MtBody2 *b, float length);
 
-/** @brief 32-bit çarpışma katmanı ve etkileşim maskesi. */
+/** @brief 32-bit collision layer and interaction mask. */
 typedef struct {
-  uint32_t layer; /**< Nesnenin bulunduğu katman bitleri. */
-  uint32_t mask;  /**< Nesnenin çarpışabileceği hedef katman bitleri. */
+  uint32_t layer; /**< Layer bits the object belongs to. */
+  uint32_t mask;  /**< Target layer bits the object can collide with. */
 } MtLayerFilter;
 
-/** @brief Karşılıklı katman/maske eşleşmesi için iki filtre çifti. */
+/** @brief Pair of filters for mutual layer/mask matching. */
 typedef struct {
-  MtLayerFilter a; /**< Birinci nesnenin katman ve maskesi. */
-  MtLayerFilter b; /**< İkinci nesnenin katman ve maskesi. */
+  MtLayerFilter a; /**< Layer and mask of the first object. */
+  MtLayerFilter b; /**< Layer and mask of the second object. */
 } MtLayerPair;
 
-/** @brief Tetikleyici bölge durum geçişi. */
+/** @brief Trigger zone state transition. */
 typedef enum {
-  MT_TRIGGER_NONE = 0,  /**< Bölge dışında kalmaya devam ediyor. */
-  MT_TRIGGER_ENTER = 1, /**< Bu adımda bölgeye yeni girdi. */
-  MT_TRIGGER_STAY = 2,  /**< Bölge içinde kalmaya devam ediyor. */
-  MT_TRIGGER_EXIT = 3   /**< Bu adımda bölgeden çıktı. */
+  MT_TRIGGER_NONE = 0,  /**< Remains outside the zone. */
+  MT_TRIGGER_ENTER = 1, /**< Newly entered the zone in this step. */
+  MT_TRIGGER_STAY = 2,  /**< Remains inside the zone. */
+  MT_TRIGGER_EXIT = 3   /**< Left the zone in this step. */
 } MtTriggerState;
 
-/** @brief Katman filtreli 2D AABB tetikleyici bölgesi. */
+/** @brief Layer-filtered 2D AABB trigger zone. */
 typedef struct {
-  MtAabb2 bounds;       /**< Tetikleyici alanı (min <= max). */
-  MtLayerFilter filter; /**< Bölgenin katman ve kabul maskesi. */
-  bool inside;          /**< Bir önceki adımda içeride miydi? */
+  MtAabb2 bounds;       /**< Trigger area (min <= max). */
+  MtLayerFilter filter; /**< Zone layer and acceptance mask. */
+  bool inside;          /**< Whether it was inside in the previous step. */
 } MtTriggerZone2;
 
-/** @brief Tetikleyici bölgeye karşı sınanan aktör bilgisi. */
+/** @brief Actor information tested against a trigger zone. */
 typedef struct {
-  MtAabb2 actor_bounds;       /**< Aktörün AABB sınırları. */
-  MtLayerFilter actor_filter; /**< Aktörün katman ve maskesi. */
+  MtAabb2 actor_bounds;       /**< Actor AABB bounds. */
+  MtLayerFilter actor_filter; /**< Actor layer and mask. */
 } MtTriggerProbe2;
 
-/** @brief İki uç nokta ile tanımlı 2D doğru parçası. */
+/** @brief 2D line segment defined by two endpoints. */
 typedef struct {
-  MtVec2 start; /**< Başlangıç noktası (dünya birimi). */
-  MtVec2 end;   /**< Bitiş noktası (dünya birimi). */
+  MtVec2 start; /**< Start point (world units). */
+  MtVec2 end;   /**< End point (world units). */
 } MtSegment2;
 
-/** @brief İki nesnenin katman/maske filtrelerinin karşılıklı eşleşip
- * eşleşmediğini döndürür. */
+/** @brief Returns whether the layer/mask filters of two objects match each
+ * other. */
 bool mt_layers_match(MtLayerPair pair);
 
-/** @brief 2D AABB tetikleyici bölgesini başlatır. */
+/** @brief Initializes a 2D AABB trigger zone. */
 MtResult mt_trigger2_init(MtAabb2 bounds, MtLayerFilter filter,
                           MtTriggerZone2 *out);
 
-/** @brief Tetikleyici bölgeyi verilen aktörle günceller ve durum geçişini
- * döndürür. */
+/** @brief Updates the trigger zone with the given actor and returns the state
+ * transition. */
 MtResult mt_trigger2_update(MtTriggerZone2 *zone, MtTriggerProbe2 probe,
                             MtTriggerState *out_state);
 
-/** @brief 2D daire ile doğru parçası arasındaki çarpışmayı hesaplar. */
+/** @brief Computes the collision between a 2D circle and a line segment. */
 MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment,
                                     MtHit2 *out);
 

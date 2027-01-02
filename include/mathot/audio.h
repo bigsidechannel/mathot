@@ -4,128 +4,135 @@
 #include <mathot/resources.h>
 
 /** @file audio.h
- * @brief 48 kHz stereo ses çıkışı veya aygıtsız PCM üretimi.
+ * @brief 48 kHz stereo audio output or device-less PCM generation.
  */
 
-/** @brief Uygulamanın tek iş parçacığından yönettiği ses motoru. */
+/** @brief Audio engine managed from the application's single thread. */
 typedef struct MtAudio MtAudio;
-/** @brief Tek oynatım kimliği. Sıfır geçersizdir. */
+/** @brief Single playback identifier. Zero is invalid. */
 typedef struct {
-  uint64_t id; /**< Oynatım kimliği, sıfır geçersiz. */
+  uint64_t id; /**< Playback identifier, zero is invalid. */
 } MtVoice;
-/** @brief Doğrusal [0,1] ses düzeyi ve sona gelince tekrar seçimi. */
+/** @brief Linear [0,1] volume and restart-on-end choice. */
 typedef struct {
-  float volume; /**< Doğrusal ses düzeyi [0,1]. */
-  bool loop;    /**< Sonda yeniden başlatma seçimi. */
+  float volume; /**< Linear volume [0,1]. */
+  bool loop;    /**< Restart at the end choice. */
 } MtPlayback;
-/** @brief Varsayılan sistem çıkışı veya belleğe karıştırma. */
+/** @brief Default system output or mixing into memory. */
 typedef enum { MT_AUDIO_DEVICE, MT_AUDIO_OFFLINE } MtAudioMode;
 
-/** @brief Depoyu ödünç alan motoru oluşturur. Önce ses motorunu bırak.
- * Başarıda out sahipliği alır. Geçersiz parametre, tahsis veya aygıt
- * hatasında çıktı korunur.
+/** @brief Creates an engine that borrows the store. Release the audio engine
+ * first. On success out takes ownership. On invalid parameter, allocation, or
+ * device error the output is preserved.
  */
 MtResult mt_audio_create(MtResources *resources, MtAudioMode mode,
                          MtAudio **out);
-/** @brief Tüm oynatımları durdurur, varlıkları ve motoru bırakır. NULL etkisiz.
+/** @brief Stops all playbacks and releases assets and the engine. NULL is a
+ * no-op.
  */
 void mt_audio_destroy(MtAudio *audio);
-/** @brief WAV, FLAC veya MP3 ikili varlığından bağımsız oynatım başlatır.
- * @param audio Yaşayan ses motoru.
- * @param asset Aynı depodaki MT_ASSET_BYTES sahibi. Başarıdan sonra
- * bırakılabilir.
- * @param playback Doğrusal ses düzeyi ve döngü ayarı.
- * @param out Başarıda yeni kimlik. mt_audio_stop veya mt_audio_collect ile
- * bırakılır.
- * @return Başarı veya geçersiz girdi, tahsis, çözücü ya da oynatım hatası.
- * Hatada çıktı ve diğer oynatımlar korunur.
+/** @brief Starts an independent playback from a WAV, FLAC, or MP3 binary
+ * asset.
+ * @param audio Live audio engine.
+ * @param asset MT_ASSET_BYTES owner in the same store. May be released after
+ * success.
+ * @param playback Linear volume and loop settings.
+ * @param out New identifier on success. Released with mt_audio_stop or
+ * mt_audio_collect.
+ * @return Success or an invalid input, allocation, decoder, or playback
+ * error. On error the output and other playbacks are preserved.
  */
 MtResult mt_audio_play(MtAudio *audio, MtAsset asset, MtPlayback playback,
                        MtVoice *out);
-/** @brief Geçerli oynatımın düzeyini [0,1] aralığında değiştirir.
- * Hatalı kimlik veya değer MT_ERROR_INVALID_ARGUMENT döndürür, düzeyi korur.
+/** @brief Changes the level of a valid playback within [0,1].
+ * An invalid identifier or value returns MT_ERROR_INVALID_ARGUMENT and
+ * preserves the level.
  */
 MtResult mt_audio_volume(MtAudio *audio, MtVoice voice, float volume);
-/** @brief Belirtilen oynatımı ve varlık başvurusunu bırakır. Geçersiz
- * kimlik MT_ERROR_INVALID_ARGUMENT verir.
+/** @brief Releases the specified playback and asset reference. An invalid
+ * identifier returns MT_ERROR_INVALID_ARGUMENT.
  */
 MtResult mt_audio_stop(MtAudio *audio, MtVoice voice);
-/** @brief Geçerli kimlik çalıyorsa true, bitmiş veya geçersizse false. */
+/** @brief True if a valid identifier is playing, false if finished or
+ * invalid. */
 bool mt_audio_playing(const MtAudio *audio, MtVoice voice);
-/** @brief Doğal olarak biten oynatımları ve varlıklarını bırakır. NULL etkisiz.
+/** @brief Releases playbacks that ended naturally and their assets. NULL is a
+ * no-op.
  */
 void mt_audio_collect(MtAudio *audio);
-/** @brief Aygıtsız motorun karışımını çağıran belleğine yazar.
- * @param audio Yaşayan MT_AUDIO_OFFLINE motoru.
- * @param stereo En az 2 × frames float, sol ve sağ dönüşümlü.
- * @param frames Pozitif PCM kare sayısı. Hız 48000 kare/sn.
- * @return MT_SUCCESS veya geçersiz parametre ya da karıştırıcı hatası.
- * Karıştırıcı hatasında çıktı kısmi olabilir.
+/** @brief Writes the device-less engine's mix into caller memory.
+ * @param audio Live MT_AUDIO_OFFLINE engine.
+ * @param stereo At least 2 × frames floats, left and right interleaved.
+ * @param frames Positive PCM frame count. Rate is 48000 frames/s.
+ * @return MT_SUCCESS or an invalid parameter or mixer error. On a mixer error
+ * the output may be partial.
  */
 MtResult mt_audio_mix(MtAudio *audio, float *stereo, uint32_t frames);
 
-/** @brief Veri yolu, doğrusal ses düzeyi, stereo konum ve döngü ayarları. */
+/** @brief Bus, linear volume, stereo position, and loop settings. */
 typedef struct {
-  MtAudioBus bus; /**< Hedef mikser veri yolu. */
-  float volume;   /**< Doğrusal ses düzeyi [0,1]. */
-  float pan;      /**< Stereo denge konumu [-1 sol, 0 merkez, +1 sağ]. */
-  bool loop;      /**< Sonda yeniden başlatma seçimi. */
+  MtAudioBus bus; /**< Target mixer bus. */
+  float volume;   /**< Linear volume [0,1]. */
+  float pan;      /**< Stereo balance position [-1 left, 0 center, +1 right]. */
+  bool loop;      /**< Restart at the end choice. */
 } MtVoiceSpec;
 
-/** @brief WAV, FLAC veya MP3 varlığını belirtilen veri yolu ve konumda oynatır.
- * @param audio Yaşayan ses motoru.
- * @param asset Aynı depodaki MT_ASSET_BYTES sahibi. Başarıdan sonra
- * bırakılabilir.
- * @param spec Veri yolu, ses düzeyi, stereo konum ve döngü ayarları.
- * @param out Başarıda yeni oynatım kimliği. Hatada değişmez.
- * @return MT_SUCCESS veya geçersiz girdi, tahsis, çözücü ya da oynatım hatası.
+/** @brief Plays a WAV, FLAC, or MP3 asset on the specified bus and position.
+ * @param audio Live audio engine.
+ * @param asset MT_ASSET_BYTES owner in the same store. May be released after
+ * success.
+ * @param spec Bus, volume, stereo position, and loop settings.
+ * @param out New playback identifier on success. Unchanged on error.
+ * @return MT_SUCCESS or an invalid input, allocation, decoder, or playback
+ * error.
  */
 MtResult mt_audio_play_bus(MtAudio *audio, MtAsset asset, MtVoiceSpec spec,
                            MtVoice *out);
-/** @brief Geçerli oynatımın stereo denge konumunu [-1,1] aralığında günceller.
- * @param audio Yaşayan ses motoru.
- * @param voice Etkin oynatım kimliği.
- * @param pan Stereo denge konumu [-1 sol, 0 merkez, +1 sağ].
- * @return MT_SUCCESS veya geçersiz kimlik ya da aralık dışında
- * MT_ERROR_INVALID_ARGUMENT.
+/** @brief Updates the stereo balance position of a valid playback within
+ * [-1,1].
+ * @param audio Live audio engine.
+ * @param voice Active playback identifier.
+ * @param pan Stereo balance position [-1 left, 0 center, +1 right].
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid identifier or
+ * out-of-range value.
  */
 MtResult mt_audio_pan(MtAudio *audio, MtVoice voice, float pan);
-/** @brief Dinleyici ve kaynak konumuna göre oynatımın zayıflama ve stereo
- * konumunu günceller.
- * @param audio Yaşayan ses motoru.
- * @param voice Etkin oynatım kimliği.
- * @param listener Dinleyici konumu ve sağ eksen yönü.
- * @param source Kaynak konumu ve mesafe parametreleri.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT. Hatada
- * oynatım korunur.
+/** @brief Updates the playback's attenuation and stereo position from the
+ * listener and source positions.
+ * @param audio Live audio engine.
+ * @param voice Active playback identifier.
+ * @param listener Listener position and right-axis direction.
+ * @param source Source position and distance parameters.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input. On error
+ * the playback is preserved.
  */
 MtResult mt_audio_set_spatial(MtAudio *audio, MtVoice voice,
                               const MtSpatialListener *listener,
                               const MtSpatialSource *source);
-/** @brief Motorun çoklu veri yolu mikser durumunu günceller ve tüm etkin
- * oynatımlara uygular.
- * @param audio Yaşayan ses motoru.
- * @param mixer Geçerli düzeylere sahip mikser durumu.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT. Hatada
- * mevcut mikser korunur.
+/** @brief Updates the engine's multi-bus mixer state and applies it to all
+ * active playbacks.
+ * @param audio Live audio engine.
+ * @param mixer Mixer state with valid levels.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input. On error
+ * the current mixer is preserved.
  */
 MtResult mt_audio_set_mixer(MtAudio *audio, const MtAudioBusMixer *mixer);
-/** @brief Belirtilen veri yolundaki tüm etkin oynatımları durdurur ve varlık
- * başvurularını bırakır.
- * @param audio Yaşayan ses motoru.
- * @param bus Durdurulacak veri yolu kimliği.
- * @return MT_SUCCESS veya geçersiz motor ya da veri yolunda
- * MT_ERROR_INVALID_ARGUMENT.
+/** @brief Stops all active playbacks on the specified bus and releases their
+ * asset references.
+ * @param audio Live audio engine.
+ * @param bus Bus identifier to stop.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on an invalid engine or
+ * bus.
  */
 MtResult mt_audio_stop_bus(MtAudio *audio, MtAudioBus bus);
-/** @brief Tüm etkin oynatımları durdurur ve varlık başvurularını bırakır.
- * NULL etkisizdir.
- * @param audio Ses motoru veya NULL.
+/** @brief Stops all active playbacks and releases their asset references.
+ * NULL is a no-op.
+ * @param audio Audio engine or NULL.
  */
 void mt_audio_stop_all(MtAudio *audio);
-/** @brief Halen canlı olan oynatım sayısını döndürür. NULL için 0.
- * @param audio Ses motoru veya NULL.
- * @return Bağlı listedeki oynatım sayısı.
+/** @brief Returns the number of playbacks still alive. 0 for NULL.
+ * @param audio Audio engine or NULL.
+ * @return Number of playbacks in the linked list.
  */
 size_t mt_audio_voice_count(const MtAudio *audio);
 #endif

@@ -3,15 +3,15 @@
 #include <stdint.h>
 
 /** @file image.h
- * @brief Sol üstten satır sırasıyla sıkı RGBA8 sRGB piksel dizisi.
+ * @brief Tight RGBA8 sRGB pixel array in row order from the top left.
  */
 
-/** @brief Pozitif piksel boyutları ve satır başına 4 × width bayt.
- * Sahipliği veriyi sağlayan işlev tanımlar.
+/** @brief Positive pixel dimensions and 4 × width bytes per row.
+ * The function providing the data defines ownership.
  */
 typedef struct {
-  unsigned width;  /**< Piksel genişliği. */
-  unsigned height; /**< Piksel yüksekliği. */
-  uint8_t *rgba;   /**< Sıkı RGBA8 piksel belleği. */
+  unsigned width;  /**< Pixel width. */
+  unsigned height; /**< Pixel height. */
+  uint8_t *rgba;   /**< Tight RGBA8 pixel memory. */
 } MtImage;
 #endif

@@ -6,105 +6,106 @@
 #include <stdint.h>
 
 /** @file timers.h
- * @brief Sabit kapasiteli deterministik zamanlayıcı çizelgeleyici
- * (MtTimerScheduler) ve yetenek/eylem bekleme süresi yöneticisi (MtCooldown).
+ * @brief Fixed-capacity deterministic timer scheduler (MtTimerScheduler) and
+ * ability/action cooldown manager (MtCooldown).
  */
 
-/** @brief Çizelgeleyicide aynı anda etkin olabilecek en fazla zamanlayıcı. */
+/** @brief Maximum number of timers that can be active at once in the
+ * scheduler. */
 #define MT_SCHEDULER_MAX_TIMERS 64U
 
-/** @brief Zamanlayıcı tetiklendiğinde çağrılan geri çağrı işlevi. */
+/** @brief Callback function invoked when a timer fires. */
 typedef void (*MtTimerCallback)(uint32_t timer_id, void *user_data);
 
-/** @brief Yeni zamanlayıcı ekleme parametreleri. */
+/** @brief Parameters for adding a new timer. */
 typedef struct {
-  uint32_t id;              /**< Sıfırdan farklı zamanlayıcı kimliği. */
-  float duration;           /**< Pozitif tetiklenme süresi (saniye). */
-  bool repeating;           /**< Yinelemeli olarak tekrarlansın mı? */
-  MtTimerCallback callback; /**< Tetiklendiğinde çağrılacak işlev. */
-  void *user_data;          /**< İşleve iletilen kullanıcı bağlamı. */
+  uint32_t id;              /**< Non-zero timer identifier. */
+  float duration;           /**< Positive trigger duration (seconds). */
+  bool repeating;           /**< Whether to repeat periodically. */
+  MtTimerCallback callback; /**< Function called when triggered. */
+  void *user_data;          /**< User context passed to the function. */
 } MtTimerSpec;
 
-/** @brief Çizelgeleyici içindeki tekil zamanlayıcı yuvası. */
+/** @brief Single timer slot inside the scheduler. */
 typedef struct {
-  MtTimerSpec spec; /**< Zamanlayıcı tanımı. */
-  float remaining;  /**< Kalan süre (saniye). */
-  bool active;      /**< Yuva etkin mi? */
+  MtTimerSpec spec; /**< Timer definition. */
+  float remaining;  /**< Remaining time (seconds). */
+  bool active;      /**< Whether the slot is active. */
 } MtTimerSlot;
 
-/** @brief Dinamik bellek ayırmayan deterministik zamanlayıcı çizelgeleyici. */
+/** @brief Deterministic timer scheduler without dynamic allocation. */
 typedef struct {
-  /** Zamanlayıcı yuvaları. */
+  /** Timer slots. */
   MtTimerSlot slots[MT_SCHEDULER_MAX_TIMERS];
-  uint32_t active_count; /**< Etkin zamanlayıcı sayısı. */
+  uint32_t active_count; /**< Number of active timers. */
 } MtTimerScheduler;
 
-/** @brief Tekil eylem/yetenek bekleme süresi (cooldown) sayacı. */
+/** @brief Single action/ability cooldown counter. */
 typedef struct {
-  float duration;  /**< Pozitif bekleme süresi (saniye). */
-  float remaining; /**< Kalan bekleme süresi (0 ise hazır). */
+  float duration;  /**< Positive cooldown duration (seconds). */
+  float remaining; /**< Remaining cooldown time (0 means ready). */
 } MtCooldown;
 
 /**
- * @brief Zamanlayıcı çizelgeleyiciyi boş durumda başlatır.
- * @param sched Başlatılacak çizelgeleyici. NULL ise etkisizdir.
+ * @brief Initializes the timer scheduler in an empty state.
+ * @param sched Scheduler to initialize. NULL is a no-op.
  */
 void mt_timer_scheduler_init(MtTimerScheduler *sched);
 
 /**
- * @brief Çizelgeleyiciye tek seferlik veya yinelemeli zamanlayıcı ekler.
- * @param sched Etkin çizelgeleyici.
- * @param spec Kimlik (> 0), pozitif süre ve geri çağrı.
- * @return MT_SUCCESS, geçersiz girdide MT_ERROR_INVALID_ARGUMENT veya
- * kapasite doluysa MT_ERROR_OUT_OF_MEMORY.
+ * @brief Adds a one-shot or repeating timer to the scheduler.
+ * @param sched Active scheduler.
+ * @param spec Identifier (> 0), positive duration, and callback.
+ * @return MT_SUCCESS, MT_ERROR_INVALID_ARGUMENT on invalid input, or
+ * MT_ERROR_OUT_OF_MEMORY if capacity is full.
  */
 MtResult mt_timer_scheduler_add(MtTimerScheduler *sched, MtTimerSpec spec);
 
 /**
- * @brief Verilen kimliğe sahip tüm etkin zamanlayıcıları iptal eder.
- * @param sched Etkin çizelgeleyici.
- * @param timer_id İptal edilecek kimlik (> 0).
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Cancels all active timers with the given identifier.
+ * @param sched Active scheduler.
+ * @param timer_id Identifier to cancel (> 0).
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_timer_scheduler_cancel(MtTimerScheduler *sched, uint32_t timer_id);
 
 /**
- * @brief Çizelgeleyiciyi dt saniye ilerletip süresi dolanları tetikler.
- * @param sched Etkin çizelgeleyici.
- * @param dt Negatif olmayan sonlu zaman adımı (saniye).
- * @param out_fired İsteğe bağlı bu adımda tetiklenen toplam çağrı sayısı.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Advances the scheduler by dt seconds and triggers expired timers.
+ * @param sched Active scheduler.
+ * @param dt Non-negative finite time step (seconds).
+ * @param out_fired Optional total number of calls triggered in this step.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_timer_scheduler_step(MtTimerScheduler *sched, float dt,
                                  uint32_t *out_fired);
 
 /**
- * @brief Bekleme süresi (cooldown) sayacını hazır durumda başlatır.
- * @param duration Pozitif bekleme süresi (saniye).
- * @param out Başlatılacak sayaç.
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Initializes the cooldown counter in the ready state.
+ * @param duration Positive cooldown duration (seconds).
+ * @param out Counter to initialize.
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_cooldown_init(float duration, MtCooldown *out);
 
 /**
- * @brief Bekleme süresinin dolup dolmadığını döndürür.
- * @param cd Denetlenecek sayaç.
- * @return Hazırsa true.
+ * @brief Returns whether the cooldown has elapsed.
+ * @param cd Counter to check.
+ * @return True if ready.
  */
 bool mt_cooldown_ready(const MtCooldown *cd);
 
 /**
- * @brief Sayaç hazırsa bekleme süresini başlatır ve true döndürür.
- * @param cd Etkin sayaç.
- * @return Tetiklendiyse true, hâlâ beklemedeyse veya NULL ise false.
+ * @brief If the counter is ready, starts the cooldown and returns true.
+ * @param cd Active counter.
+ * @return True if triggered, false if still waiting or NULL.
  */
 bool mt_cooldown_trigger(MtCooldown *cd);
 
 /**
- * @brief Bekleme süresini dt saniye azaltır (0 altına inmez).
- * @param cd Etkin sayaç.
- * @param dt Negatif olmayan sonlu zaman adımı (saniye).
- * @return MT_SUCCESS veya geçersiz girdide MT_ERROR_INVALID_ARGUMENT.
+ * @brief Reduces the cooldown by dt seconds (does not go below 0).
+ * @param cd Active counter.
+ * @param dt Non-negative finite time step (seconds).
+ * @return MT_SUCCESS or MT_ERROR_INVALID_ARGUMENT on invalid input.
  */
 MtResult mt_cooldown_step(MtCooldown *cd, float dt);
 

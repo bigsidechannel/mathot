@@ -4,133 +4,142 @@
 #include <mathot/image.h>
 
 /** @file resources.h
- * @brief Eşzamanlı ve asenkron varlık deposu.
+ * @brief Synchronous and asynchronous asset store.
  */
 
-/** @brief Yüklenen içerik ve sahip kayıtlarını tutar. */
+/** @brief Holds loaded content and ownership records. */
 typedef struct MtResources MtResources;
-/** @brief Tek sahiplik hakkı. Değer kopyası yeni sahip oluşturmaz. */
+/** @brief Single ownership right. A value copy does not create a new owner. */
 typedef struct {
-  uint64_t id; /**< Sahip kimliği, sıfır geçersiz. */
+  uint64_t id; /**< Owner identifier, zero is invalid. */
 } MtAsset;
-/** @brief Arka planda çalışan yükleme işi. Sıfır geçersizdir. */
+/** @brief Background loading job. Zero is invalid. */
 typedef struct {
-  uint64_t id; /**< İş kimliği, sıfır geçersiz. */
+  uint64_t id; /**< Job identifier, zero is invalid. */
 } MtAssetJob;
-/** @brief Aynı yolun ikili ve çözülmüş biçimleri ayrı kaynaklardır. */
+/** @brief Binary and decoded forms of the same path are separate resources. */
 typedef enum { MT_ASSET_BYTES, MT_ASSET_IMAGE } MtAssetKind;
-/** @brief Asenkron yükleme işinin durumu. */
+/** @brief State of an asynchronous loading job. */
 typedef enum {
-  MT_JOB_PENDING = 0,   /**< Arka planda sürüyor. */
-  MT_JOB_READY = 1,     /**< Tamamlandı, varlık hazır. */
-  MT_JOB_FAILED = 2,    /**< Okuma veya çözme başarısız. */
-  MT_JOB_CANCELLED = 3, /**< İptal edildi. */
+  MT_JOB_PENDING = 0,   /**< Running in the background. */
+  MT_JOB_READY = 1,     /**< Completed, asset ready. */
+  MT_JOB_FAILED = 2,    /**< Read or decode failed. */
+  MT_JOB_CANCELLED = 3, /**< Cancelled. */
 } MtJobState;
-/** @brief Yükleme, bırakma, yenileme ve CPU bellek sayaçları. */
+/** @brief Load, release, reload, and CPU memory counters. */
 typedef struct {
-  uint64_t loaded;      /**< İlk yükleme sayısı. */
-  uint64_t released;    /**< Son sahip bırakma sayısı. */
-  uint64_t reloaded;    /**< Başarılı yenileme sayısı. */
-  size_t current_bytes; /**< Depodaki etkin bayt toplamı. */
-  size_t peak_bytes;    /**< En yüksek depolanan bayt. */
+  uint64_t loaded;      /**< Initial load count. */
+  uint64_t released;    /**< Last-owner release count. */
+  uint64_t reloaded;    /**< Successful reload count. */
+  size_t current_bytes; /**< Total active bytes in the store. */
+  size_t peak_bytes;    /**< Peak stored bytes. */
 } MtResourceStats;
 
-/** @brief Yaşayan dosya kökünü ödünç alır. Başarıda out yeni depoyu alır.
- * NULL veya tahsis hatası çıktıyı değiştirmez. mt_resources_destroy ile bırak.
+/** @brief Borrows a live file root. On success out takes a new store.
+ * NULL or allocation failure leaves the output unchanged. Release with
+ * mt_resources_destroy.
  */
 MtResult mt_resources_create(const MtVfs *files, MtResources **out);
-/** @brief Depoyu ve tüm sahipleri bırakır. Önce bağlı oynatıcıları kapat.
- * NULL etkisizdir.
+/** @brief Releases the store and all owners. Close attached players first.
+ * NULL is a no-op.
  */
 void mt_resources_destroy(MtResources *resources);
-/** @brief Mantıksal yolu ve türü eşleşen veriyi paylaşır.
- * @param resources Yaşayan depo.
- * @param path Çağrı sırasında geçerli mantıksal UTF-8 yol.
- * @param kind İkili içerik veya PNG/JPEG.
- * @param out Başarıda ayrı sahip kimliği. mt_asset_release ile bırak.
- * @return MT_SUCCESS veya girdi, tahsis, okuma ya da çözme hatası.
- * Başarısızlıkta önceki veri ve çıktı korunur.
+/** @brief Shares data matching the logical path and kind.
+ * @param resources Live store.
+ * @param path Logical UTF-8 path valid for the call.
+ * @param kind Binary content or PNG/JPEG.
+ * @param out Separate owner identifier on success. Release with
+ * mt_asset_release.
+ * @return MT_SUCCESS or an input, allocation, read, or decode error. On
+ * failure the previous data and output are preserved.
  */
 MtResult mt_asset_acquire(MtResources *resources, const char *path,
                           MtAssetKind kind, MtAsset *out);
-/** @brief Geçerli sahipten yeni sahip oluşturur. Hata çıktıyı korur.
- * Başarıda out kimliğini ayrı bırakmak gerekir.
+/** @brief Creates a new owner from a valid owner. An error preserves the
+ * output. On success the out identifier must be released separately.
  */
 MtResult mt_asset_retain(MtResources *resources, MtAsset asset, MtAsset *out);
-/** @brief Sahibi düşürür. Son sahipte veri bırakılır. Geçersiz kimlik
- * MT_ERROR_INVALID_ARGUMENT verir.
+/** @brief Drops the owner. Data is released with the last owner. An invalid
+ * identifier returns MT_ERROR_INVALID_ARGUMENT.
  */
 MtResult mt_asset_release(MtResources *resources, MtAsset asset);
-/** @brief Geçerli görseli salt okunur ödünç verir. Hatalı tür veya kimlik
- * için NULL. Piksel ömrü başarılı yenileme veya sahip bırakmayla biter.
+/** @brief Borrows a valid image read-only. NULL for a wrong type or
+ * identifier. Pixel lifetime ends with a successful reload or owner release.
  */
 const MtImage *mt_asset_image(const MtResources *resources, MtAsset asset);
-/** @brief Geçerli ikili içeriği sahip yaşadıkça salt okunur ödünç verir.
- * Geçersiz tür veya kimlik için NULL.
+/** @brief Borrows valid binary content read-only for as long as the owner
+ * lives. NULL for an invalid type or identifier.
  */
 const MtBlob *mt_asset_bytes(const MtResources *resources, MtAsset asset);
-/** @brief Tüm görsellerde değişiklikleri denetler. Yeni görüntü çözülmeden
- * eskiyi bırakmaz. Başarılı dosyaları günceller, ilk hatayı veya MT_SUCCESS
- * döndürür. İkili varlıklar değişmez.
+/** @brief Checks all images for changes. Does not release the old image
+ * before decoding the new one. Updates successful files and returns the first
+ * error or MT_SUCCESS. Binary assets are unchanged.
  */
 MtResult mt_resources_refresh(MtResources *resources);
-/** @brief Yüklü varlıkların mantıksal yolunu taşıma isteği. */
+/** @brief Request to relocate the logical path of loaded assets. */
 typedef struct {
-  const char *old_path; /**< Mevcut mantıksal UTF-8 yol. */
-  const char *new_path; /**< Yeni mantıksal UTF-8 yol. */
+  const char *old_path; /**< Existing logical UTF-8 path. */
+  const char *new_path; /**< New logical UTF-8 path. */
 } MtAssetRelocate;
 
-/** @brief Mantıksal yolu değişen yüklü varlıkların kimliklerini koruyarak
- * yollarını atomik olarak günceller. Aynı yol için no-op MT_SUCCESS döner.
- * Boş/NULL yol, eksik old_path veya çakışan new_path MT_ERROR_INVALID_ARGUMENT
- * döndürür ve mevcut yolları korur.
+/** @brief Atomically updates the paths of loaded assets whose logical path
+ * changed while preserving their identifiers. Returns MT_SUCCESS as a no-op
+ * for the same path. An empty/NULL path, missing old_path, or conflicting
+ * new_path returns MT_ERROR_INVALID_ARGUMENT and preserves the current paths.
  */
 MtResult mt_resources_relocate(MtResources *resources, MtAssetRelocate spec);
-/** @brief Yaşayan varlık sahibinin güncel mantıksal UTF-8 yolunu döndürür.
- * Geçersiz veya bırakılmış kimlikte NULL verir. Ömrü sahip/taşıma ile sınırlı.
+/** @brief Returns the current logical UTF-8 path of a live asset owner.
+ * Returns NULL for an invalid or released identifier. Lifetime is limited to
+ * the owner/relocation.
  */
 const char *mt_asset_path(const MtResources *resources, MtAsset asset);
-/** @brief Verilen yol ve türde depoda canlı önbellek kaydı olup olmadığını
- * döndürür. NULL veya geçersiz girdide false verir.
+/** @brief Returns whether there is a live cache entry in the store for the
+ * given path and kind. Returns false on NULL or invalid input.
  */
 bool mt_resources_is_cached(const MtResources *resources, const char *path,
                             MtAssetKind kind);
-/** @brief Sayaç kopyası. NULL için tümü sıfır. */
+/** @brief Copy of the counters. All zero for NULL. */
 MtResourceStats mt_resources_stats(const MtResources *resources);
 
-/** @brief Varlığı arka plan iş parçacığında okumaya ve çözmeye başlar.
- * @param resources Yaşayan depo.
- * @param path Çağrı sırasında geçerli mantıksal UTF-8 yol (kopyalanır).
- * @param kind İkili içerik veya PNG/JPEG/KTX2.
- * @param out Başarıda yeni iş kimliği. poll, wait veya cancel ile kapat.
- * @return MT_SUCCESS veya geçersiz girdi, tahsis ya da iş parçacığı hatası.
+/** @brief Starts reading and decoding the asset on a background thread.
+ * @param resources Live store.
+ * @param path Logical UTF-8 path valid for the call (copied).
+ * @param kind Binary content or PNG/JPEG/KTX2.
+ * @param out New job identifier on success. Close with poll, wait, or cancel.
+ * @return MT_SUCCESS or an invalid input, allocation, or thread error.
  */
 MtResult mt_asset_acquire_async(MtResources *resources, const char *path,
                                 MtAssetKind kind, MtAssetJob *out);
 
-/** @brief Asenkron işin durumunu beklemeden denetler.
- * İş tamamlandıysa sonucu ana depoya aktarır ve iş kaydını kapatır.
- * @param resources Yaşayan depo.
- * @param job Canlı iş kimliği.
- * @param state Başarıda güncel iş durumu.
- * @param out İş hazır olduğunda yeni sahip kimliği (diğer durumlarda değişmez).
- * @return MT_SUCCESS (PENDING veya READY), işin hata kodu (FAILED) veya
- * geçersiz girdi hatası.
+/** @brief Checks the asynchronous job state without waiting.
+ * If the job is complete, transfers the result to the main store and closes
+ * the job record.
+ * @param resources Live store.
+ * @param job Live job identifier.
+ * @param state Current job state on success.
+ * @param out New owner identifier when the job is ready (unchanged
+ * otherwise).
+ * @return MT_SUCCESS (PENDING or READY), the job's error code (FAILED), or an
+ * invalid input error.
  */
 MtResult mt_asset_job_poll(MtResources *resources, MtAssetJob job,
                            MtJobState *state, MtAsset *out);
 
-/** @brief Asenkron iş bitene kadar bekler ve sonucu ana depoya aktarır.
- * @param resources Yaşayan depo.
- * @param job Canlı iş kimliği. Çağrı sonunda iş kaydı kapatılır.
- * @param out Başarıda yeni sahip kimliği. Hata çıktıyı korur.
- * @return MT_SUCCESS veya okuma/çözme/geçersiz girdi hatası.
+/** @brief Waits until the asynchronous job finishes and transfers the result
+ * to the main store.
+ * @param resources Live store.
+ * @param job Live job identifier. The job record is closed at the end of the
+ * call.
+ * @param out New owner identifier on success. An error preserves the output.
+ * @return MT_SUCCESS or a read/decode/invalid input error.
  */
 MtResult mt_asset_job_wait(MtResources *resources, MtAssetJob job,
                            MtAsset *out);
 
-/** @brief Asenkron işi iptal eder, işçiyi bekler ve geçici veriyi bırakır.
- * Depoya yeni varlık eklenmez. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir.
+/** @brief Cancels the asynchronous job, waits for the worker, and releases
+ * temporary data.
+ * No new asset is added to the store. An invalid identifier returns
+ * MT_ERROR_INVALID_ARGUMENT.
  */
 MtResult mt_asset_job_cancel(MtResources *resources, MtAssetJob job);
 #endif

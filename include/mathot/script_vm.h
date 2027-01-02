@@ -9,6 +9,23 @@
 /** @file script_vm.h
  * @brief Sandboxed C23 bytecode VM, Mathot Script compiler, host C bindings,
  * and content-based hot reload.
+ *
+ * The C23 SDK is the primary scripting path: embedders compile and run
+ * Mathot Script 2.0 through the C23 API declared in this header
+ * (mt_script2_compile, mt_script2_eval, mt_vm2_call, and the mt_vm2_*
+ * runtime), with typed values, capability-gated host bindings, sandbox
+ * quotas, coroutines, snapshots, and debugger metadata.
+ *
+ * The legacy stack-based bytecode VM (MtVmOp, MtVmProgram, mt_vm_run,
+ * mt_vm_run_ctx, mt_script_compile, mt_script_eval) is kept for compatibility
+ * and covers only 64-bit integer expressions and statements: arithmetic,
+ * comparisons, logical operators, jumps, variable slots, internal subroutine
+ * calls, and host C callbacks with fixed arity. It does not cover typed
+ * values, fixed-point numbers, arrays, structs, strings, user functions with
+ * parameters, coroutines, waits or events, capability-gated host access,
+ * sandbox quotas, snapshots, or debugger stepping. mt_hotreload_check only
+ * compares a file's FNV-1a content stamp and does not compile or reload
+ * scripts.
  */
 
 /** @brief VM and compiler capacity limits. */
