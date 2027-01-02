@@ -721,6 +721,87 @@ MtResult mt_vk_create_texture_spec(MtRenderer *r, MtImage image,
   return MT_SUCCESS;
 }
 
+MtResult mt_vk_upload_mip_chain_raw(MtRenderer *r,
+                                    const MtVkRawMipChainSpec *spec,
+                                    MtTexture *out) {
+  if (!r || !spec || !out || !spec->chain_rgba || spec->base_extent.width == 0U ||
+      spec->base_extent.height == 0U || spec->mip_levels == 0U ||
+      spec->mip_levels > MT_MIP_MAX_LEVELS || !next_texture ||
+      (spec->color_space != MT_TEX_COLOR_SRGB &&
+       spec->color_space != MT_TEX_COLOR_LINEAR))
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "upload_mip_chain_raw",
+                      "Invalid raw mip chain specification");
+  const MtTextureMipMode mode =
+      spec->mip_levels > 1U ? MT_TEX_MIPS_ON : MT_TEX_MIPS_OFF;
+  const uint32_t expected_levels =
+      mt_mipmap_calc_levels(spec->base_extent, mode);
+  if (spec->mip_levels != expected_levels)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "upload_mip_chain_raw",
+                      "Mip level count does not match full or single chain");
+  size_t expected_bytes = 0U;
+  if (!mt_mipmap_chain_bytes(spec->base_extent, spec->mip_levels,
+                             &expected_bytes) ||
+      spec->chain_bytes != expected_bytes)
+    return MT_VK_FAIL(MT_ERROR_INVALID_ARGUMENT, "upload_mip_chain_raw",
+                      "Raw mip chain byte length mismatch");
+  VkPhysicalDeviceProperties properties;
+  vkGetPhysicalDeviceProperties(r->physical, &properties);
+  if (spec->base_extent.width > properties.limits.maxImageDimension2D ||
+      spec->base_extent.height > properties.limits.maxImageDimension2D)
+    return MT_VK_FAIL(MT_ERROR_UNSUPPORTED, "upload_mip_chain_raw",
+                      "Texture exceeds device dimensions");
+  const VkFormat format = vk_format_for_color_space(spec->color_space);
+  MtVkFormatSupport support = {0};
+  MtResult fmt_ok = query_texture_format_support(
+      r, format, spec->base_extent, spec->mip_levels, false, &support);
+  if (fmt_ok != MT_SUCCESS)
+    return fmt_ok;
+  MtResult result = mt_renderer_wait(r);
+  if (result != MT_SUCCESS)
+    return result;
+  MtGpuTexture *item = calloc(1, sizeof(*item));
+  if (!item)
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "upload_mip_chain_raw",
+                      "Texture allocation failed");
+  item->format = format;
+  item->mip_levels = spec->mip_levels;
+  item->options = (MtTextureCreateOptions){
+      .color_space = spec->color_space,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+      .mip_mode = mode,
+  };
+  item->supports_linear_blit = support.supports_linear_blit;
+  item->supports_transfer_src = support.supports_transfer_src;
+  MtGpuBuffer staging = {0};
+  result = mt_vk_buffer(r, (VkDeviceSize)spec->chain_bytes,
+                        VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &staging);
+  if (result == MT_SUCCESS) {
+    const MtTextureMipPath path = spec->mip_levels > 1U
+                                      ? MT_TEX_MIP_PATH_CPU_FALLBACK
+                                      : MT_TEX_MIP_PATH_SINGLE;
+    result = upload_cpu_chain(
+        r, item, staging, spec->chain_rgba,
+        (MtImage){spec->base_extent.width, spec->base_extent.height, nullptr},
+        (MtVkUploadPlan){.usage = support.usage, .path = path});
+  }
+  mt_vk_free_buffer(r, &staging);
+  if (result != MT_SUCCESS) {
+    destroy_texture(r, item);
+    return result;
+  }
+  item->handle.id = next_texture++;
+  if (!tex_table_insert(r, item)) {
+    destroy_texture(r, item);
+    return MT_VK_FAIL(MT_ERROR_OUT_OF_MEMORY, "upload_mip_chain_raw",
+                      "Texture table allocation failed");
+  }
+  item->references = 1U;
+  item->next = r->textures;
+  r->textures = item;
+  *out = item->handle;
+  return MT_SUCCESS;
+}
+
 MtResult mt_texture_create_ex(MtRenderer *r, MtImage image,
                               MtTextureCreateOptions options, MtTexture *out) {
   return mt_vk_create_texture_spec(r, image,
@@ -752,6 +833,18 @@ bool mt_texture_get_mip_info(const MtRenderer *r, MtTexture texture,
       .alpha_mode = item->options.alpha_mode,
       .mip_mode = item->options.mip_mode,
       .mip_path = item->mip_path,
+      .linear_sampler =
+          mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+              .mip_levels = item->mip_levels,
+              .view_level_count = item->view_level_count,
+              .nearest = false,
+          }),
+      .nearest_sampler =
+          mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+              .mip_levels = item->mip_levels,
+              .view_level_count = item->view_level_count,
+              .nearest = true,
+          }),
   };
   return true;
 }

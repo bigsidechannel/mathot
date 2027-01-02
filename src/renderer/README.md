@@ -230,3 +230,22 @@ sınar (`ctest --test-dir build-gfx -R sprites -V`).
   sızdırmadan `MT_ERROR_UNSUPPORTED` döndürür.
 - Doğrulama: başsız CPU `renderer.mipmap` (`tests/mipmap.c`) ve Vulkan GPU
   `renderer.texture` (`tests/texture.c`, `tests/texture_mipmaps.c`).
+
+## Trilinear Örnekleme ve Gerçek `maxLod` Bağlaması (D16.3)
+
+- `mt_mipmap_sampler_spec` (yığın tahsissiz, SDL3/Vulkan bağımsız) her doku
+  için gerçek `mipLevels` ve `VkImageView` `levelCount` alt sınırına göre
+  örnekleyici kipi ve LOD aralığını hesaplar.
+- Smooth 2D çok seviyeli dokular (`mipLevels > 1` ve doğrusal filtre)
+  trilinear örnekleyici (`VK_FILTER_LINEAR` + `VK_SAMPLER_MIPMAP_MODE_LINEAR`,
+  `minLod = 0.0f`, `maxLod = (float)(effective_levels - 1)`) kullanır; sabit
+  `VK_LOD_CLAMP_NONE` veya seviye dışı örnekleme yapılmaz.
+- Tek seviyeli dokular (`mipLevels == 1`: eski/legacy, `mip_mode == OFF`,
+  `1×1`, ekran dışı hedef, `post_scene`) ile Pixel Art (`MT_FILTER_NEAREST` /
+  `VK_SAMPLER_MIPMAP_MODE_NEAREST`) her zaman `minLod = 0.0f`, `maxLod = 0.0f`
+  sınırında kalır. Örnekleyiciler `MtRenderer` içinde en fazla 32 doğrusal LOD
+  yuvası + 1 en-yakın yuvasında tembel önbelleklenir ve kapanışta serbest
+  bırakılır.
+- Doğrulama: başsız CPU `renderer.mipmap` (`tests/mipmap.c`) ve gerçek Vulkan
+  çiziminde renk kodlu mip seviyeleri + küçültülmüş yüksek frekanslı dama
+  karşılaştırması (`tests/texture_mipmaps.c`, `renderer.texture`).

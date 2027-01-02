@@ -15,6 +15,11 @@
  * C23 SDK (`include/mathot/`).
  */
 
+/** @brief Maximum mip levels supported for 2D textures (`2^31`). */
+enum : uint32_t {
+  MT_MIP_MAX_LEVELS = 32U,
+};
+
 /** @brief Texture color space encoding for GPU format and mip filtering. */
 typedef enum : uint32_t {
   MT_TEX_COLOR_SRGB = 0U,  /**< sRGB-encoded color texture (R8G8B8A8_SRGB). */
@@ -48,16 +53,34 @@ typedef struct {
   MtTextureMipMode mip_mode;       /**< Mip chain mode. */
 } MtTextureCreateOptions;
 
+/** @brief Inputs to deterministic sampler filter and LOD bound selection. */
+typedef struct {
+  uint32_t mip_levels;       /**< Allocated VkImage mipLevels (>= 1). */
+  uint32_t view_level_count; /**< VkImageView subresource levelCount (>= 1). */
+  bool nearest;              /**< True for Pixel Art / nearest filtering. */
+} MtTextureSamplerQuery;
+
+/** @brief Sampler filter, mipmap mode, and LOD bounds for a texture. */
+typedef struct {
+  bool linear_filter;     /**< True for linear min/mag, false for nearest. */
+  bool trilinear;         /**< True for linear mipmap mode, false for nearest. */
+  uint32_t max_lod_level; /**< Integer max mip index (`0 .. effective - 1`). */
+  float min_lod;          /**< Minimum LOD clamp (always 0.0f). */
+  float max_lod;          /**< Maximum LOD clamp (`(float)max_lod_level`). */
+} MtTextureSamplerSpec;
+
 /** @brief Inspectable mip metadata recorded on a live GPU texture. */
 typedef struct {
-  uint32_t width;                  /**< Base mip 0 width in pixels. */
-  uint32_t height;                 /**< Base mip 0 height in pixels. */
-  uint32_t mip_levels;             /**< Allocated VkImage mipLevels. */
-  uint32_t view_level_count;       /**< VkImageView subresource levelCount. */
-  MtTextureColorSpace color_space; /**< Active color space. */
-  MtTextureAlphaMode alpha_mode;   /**< Active alpha mode. */
-  MtTextureMipMode mip_mode;       /**< Requested mip mode. */
-  MtTextureMipPath mip_path;       /**< Generation path used on upload. */
+  uint32_t width;                       /**< Base mip 0 width in pixels. */
+  uint32_t height;                      /**< Base mip 0 height in pixels. */
+  uint32_t mip_levels;                  /**< Allocated VkImage mipLevels. */
+  uint32_t view_level_count;            /**< VkImageView levelCount. */
+  MtTextureColorSpace color_space;      /**< Active color space. */
+  MtTextureAlphaMode alpha_mode;        /**< Active alpha mode. */
+  MtTextureMipMode mip_mode;            /**< Requested mip mode. */
+  MtTextureMipPath mip_path;            /**< Generation path used on upload. */
+  MtTextureSamplerSpec linear_sampler;  /**< Linear/trilinear sampler spec. */
+  MtTextureSamplerSpec nearest_sampler; /**< Nearest/Pixel Art sampler spec. */
 } MtTextureMipInfo;
 
 /** @brief Positive 2D pixel dimensions for mipmap helpers. */
@@ -124,6 +147,17 @@ typedef struct {
 
 /** @brief Deterministically selects GPU blit vs CPU mip generation path. */
 [[nodiscard]] MtTextureMipPath mt_mipmap_choose_path(MtMipPathQuery query);
+
+/** @brief Computes exact sampler filter, mipmap mode, and LOD bounds.
+ *
+ * Clamps `mip_levels` against `view_level_count` and `MT_MIP_MAX_LEVELS`.
+ * Single-level textures (`<= 1`) and `nearest == true` always clamp
+ * `min_lod = 0.0f`, `max_lod = 0.0f`, `trilinear = false`.
+ * Multi-level linear textures (`> 1`, `nearest == false`) enable trilinear
+ * filtering with `min_lod = 0.0f` and `max_lod = (float)(effective - 1)`.
+ */
+[[nodiscard]] MtTextureSamplerSpec
+mt_mipmap_sampler_spec(MtTextureSamplerQuery query);
 
 /** @brief Downsamples one RGBA8 mip level using continuous box coverage.
  *

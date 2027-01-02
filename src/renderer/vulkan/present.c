@@ -276,6 +276,9 @@ static MtResult ensure_post_scene(MtRenderer *r) {
   if (alloc_res != MT_SUCCESS)
     return alloc_res;
   r->post_scene.size = r->extent;
+  r->post_scene.format = r->format;
+  r->post_scene.mip_levels = 1U;
+  r->post_scene.view_level_count = 1U;
   const VkImageViewCreateInfo view = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
       .image = r->post_scene.image,

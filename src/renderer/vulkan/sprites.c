@@ -325,37 +325,69 @@ static Instance project(const MtSpriteJob *job, VkExtent2D extent) {
                     .v1 = job->uv_max.y};
 }
 
+static MtResult ensure_sampler(MtRenderer *r, const MtGpuTexture *tex,
+                               bool nearest, VkSampler *out_sampler) {
+  const MtTextureSamplerSpec spec =
+      mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+          .mip_levels = tex ? tex->mip_levels : 1U,
+          .view_level_count = tex ? tex->view_level_count : 1U,
+          .nearest = nearest,
+      });
+  VkSampler *slot = nullptr;
+  if (!spec.linear_filter) {
+    slot = &r->nearest_sampler;
+  } else {
+    const uint32_t idx = spec.max_lod_level < MT_MIP_MAX_LEVELS
+                             ? spec.max_lod_level
+                             : (MT_MIP_MAX_LEVELS - 1U);
+    slot = &r->linear_samplers[idx];
+  }
+  if (!*slot) {
+    const VkFilter filter =
+        spec.linear_filter ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+    const VkSamplerMipmapMode mipmap_mode =
+        spec.trilinear ? VK_SAMPLER_MIPMAP_MODE_LINEAR
+                       : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    const VkSamplerCreateInfo ci = {
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .magFilter = filter,
+        .minFilter = filter,
+        .mipmapMode = mipmap_mode,
+        .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .mipLodBias = 0.0f,
+        .anisotropyEnable = VK_FALSE,
+        .maxAnisotropy = 1.0f,
+        .compareEnable = VK_FALSE,
+        .compareOp = VK_COMPARE_OP_ALWAYS,
+        .minLod = spec.min_lod,
+        .maxLod = spec.max_lod,
+        .borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,
+        .unnormalizedCoordinates = VK_FALSE,
+    };
+    MT_VK_TRY(vkCreateSampler(r->device, &ci, nullptr, slot));
+  }
+  *out_sampler = *slot;
+  return MT_SUCCESS;
+}
+
 MtResult mt_vk_ensure_sprite_layout(MtRenderer *r) {
   if (r->sprite_layout)
     return MT_SUCCESS;
-  const VkSamplerCreateInfo sampler = {
-      .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-      .magFilter = VK_FILTER_LINEAR,
-      .minFilter = VK_FILTER_LINEAR,
-      .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-      .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-      .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
-  MT_VK_TRY(vkCreateSampler(r->device, &sampler, NULL, &r->sampler));
-  const VkSamplerCreateInfo nearest_sampler = {
-      .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-      .magFilter = VK_FILTER_NEAREST,
-      .minFilter = VK_FILTER_NEAREST,
-      .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-      .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-      .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
-  MT_VK_TRY(
-      vkCreateSampler(r->device, &nearest_sampler, NULL, &r->nearest_sampler));
-  const VkDescriptorSetLayoutBinding binding = {
-      .binding = 0,
-      .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-      .descriptorCount = 1,
-      .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT};
-  const VkDescriptorSetLayoutCreateInfo descriptors = {
-      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-      .bindingCount = 1,
-      .pBindings = &binding};
-  MT_VK_TRY(vkCreateDescriptorSetLayout(r->device, &descriptors, NULL,
-                                        &r->descriptor_layout));
+  if (!r->descriptor_layout) {
+    const VkDescriptorSetLayoutBinding binding = {
+        .binding = 0,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .descriptorCount = 1,
+        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT};
+    const VkDescriptorSetLayoutCreateInfo descriptors = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .bindingCount = 1,
+        .pBindings = &binding};
+    MT_VK_TRY(vkCreateDescriptorSetLayout(r->device, &descriptors, NULL,
+                                          &r->descriptor_layout));
+  }
   const VkPushConstantRange push_range = {
       .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT, .offset = 0, .size = 128};
   const VkPipelineLayoutCreateInfo layout = {
@@ -455,6 +487,10 @@ MtResult mt_vk_ensure_descriptor(MtRenderer *r, MtGpuTexture *tex,
       nearest ? &tex->descriptor_nearest_chunk : &tex->descriptor_chunk;
   if (*slot)
     return MT_SUCCESS;
+  VkSampler sampler = VK_NULL_HANDLE;
+  MtResult samp_res = ensure_sampler(r, tex, nearest, &sampler);
+  if (samp_res != MT_SUCCESS)
+    return samp_res;
   enum { CHUNK_CAPACITY = 256 };
   MtDescriptorChunk *chunk = r->descriptor_chunks;
   while (chunk && chunk->used >= chunk->capacity)
@@ -490,7 +526,7 @@ MtResult mt_vk_ensure_descriptor(MtRenderer *r, MtGpuTexture *tex,
   VkDescriptorSet set = VK_NULL_HANDLE;
   MT_VK_TRY(vkAllocateDescriptorSets(r->device, &alloc, &set));
   const VkDescriptorImageInfo image = {
-      .sampler = nearest ? r->nearest_sampler : r->sampler,
+      .sampler = sampler,
       .imageView = tex->view,
       .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
   const VkWriteDescriptorSet write = {
@@ -502,6 +538,10 @@ MtResult mt_vk_ensure_descriptor(MtRenderer *r, MtGpuTexture *tex,
   vkUpdateDescriptorSets(r->device, 1, &write, 0, NULL);
   *slot = set;
   *chunk_slot = chunk;
+  if (nearest)
+    tex->bound_nearest_sampler = sampler;
+  else
+    tex->bound_linear_sampler = sampler;
   ++chunk->used;
   return MT_SUCCESS;
 }
@@ -518,6 +558,7 @@ void mt_vk_release_descriptor(MtRenderer *r, MtGpuTexture *item) {
       --item->descriptor_chunk->used;
     item->descriptor = VK_NULL_HANDLE;
     item->descriptor_chunk = NULL;
+    item->bound_linear_sampler = VK_NULL_HANDLE;
   }
   if (item->descriptor_nearest && item->descriptor_nearest_chunk) {
     if (r->device && item->descriptor_nearest_chunk->pool) {
@@ -528,6 +569,7 @@ void mt_vk_release_descriptor(MtRenderer *r, MtGpuTexture *item) {
       --item->descriptor_nearest_chunk->used;
     item->descriptor_nearest = VK_NULL_HANDLE;
     item->descriptor_nearest_chunk = NULL;
+    item->bound_nearest_sampler = VK_NULL_HANDLE;
   }
 }
 
@@ -851,8 +893,15 @@ void mt_vk_drop_sprites(MtRenderer *r) {
     free(chunk);
   }
   vkDestroyDescriptorSetLayout(r->device, r->descriptor_layout, NULL);
+  r->descriptor_layout = VK_NULL_HANDLE;
   vkDestroySampler(r->device, r->nearest_sampler, NULL);
-  vkDestroySampler(r->device, r->sampler, NULL);
+  r->nearest_sampler = VK_NULL_HANDLE;
+  for (uint32_t i = 0U; i < MT_MIP_MAX_LEVELS; ++i) {
+    if (r->linear_samplers[i]) {
+      vkDestroySampler(r->device, r->linear_samplers[i], NULL);
+      r->linear_samplers[i] = VK_NULL_HANDLE;
+    }
+  }
   mt_vk_free_buffer(r, &r->instances);
   if (r->white_texture.view)
     vkDestroyImageView(r->device, r->white_texture.view, NULL);

@@ -328,13 +328,93 @@ static void test_negative_guards(void) {
   CHECK(memcmp(dst, sentinel, sizeof dst) == 0);
 }
 
+static void test_sampler_spec_policy(void) {
+  /* Nearest / Pixel Art always clamps LOD to 0 and disables trilinear. */
+  const uint32_t nearest_cases[4][2] = {
+      {0U, 0U},
+      {1U, 1U},
+      {7U, 7U},
+      {99U, 99U},
+  };
+  for (size_t i = 0U; i < 4U; ++i) {
+    const MtTextureSamplerSpec s =
+        mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+            .mip_levels = nearest_cases[i][0],
+            .view_level_count = nearest_cases[i][1],
+            .nearest = true,
+        });
+    CHECK(!s.linear_filter && !s.trilinear && s.max_lod_level == 0U &&
+          s.min_lod == 0.0f && s.max_lod == 0.0f);
+  }
+
+  /* Single-level or zero/mismatched view_level_count stays safely at maxLod 0.
+   */
+  const uint32_t single_cases[5][2] = {
+      {0U, 0U}, {1U, 1U}, {5U, 0U}, {0U, 5U}, {5U, 1U},
+  };
+  for (size_t i = 0U; i < 5U; ++i) {
+    const MtTextureSamplerSpec s =
+        mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+            .mip_levels = single_cases[i][0],
+            .view_level_count = single_cases[i][1],
+            .nearest = false,
+        });
+    CHECK(s.linear_filter && !s.trilinear && s.max_lod_level == 0U &&
+          s.min_lod == 0.0f && s.max_lod == 0.0f);
+  }
+
+  /* Multi-level linear textures enable trilinear with exact maxLod = levels-1.
+   */
+  const MtTextureSamplerSpec s2 =
+      mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+          .mip_levels = 2U,
+          .view_level_count = 2U,
+          .nearest = false,
+      });
+  CHECK(s2.linear_filter && s2.trilinear && s2.max_lod_level == 1U &&
+        s2.min_lod == 0.0f && s2.max_lod == 1.0f);
+
+  const MtTextureSamplerSpec s7 =
+      mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+          .mip_levels = 7U,
+          .view_level_count = 7U,
+          .nearest = false,
+      });
+  CHECK(s7.linear_filter && s7.trilinear && s7.max_lod_level == 6U &&
+        s7.min_lod == 0.0f && s7.max_lod == 6.0f);
+
+  /* Smaller VkImageView levelCount clamps maxLod so sampling stays in-view. */
+  const MtTextureSamplerSpec clamped =
+      mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+          .mip_levels = 7U,
+          .view_level_count = 4U,
+          .nearest = false,
+      });
+  CHECK(clamped.linear_filter && clamped.trilinear &&
+        clamped.max_lod_level == 3U && clamped.min_lod == 0.0f &&
+        clamped.max_lod == 3.0f);
+
+  /* Upper bound clamp at MT_MIP_MAX_LEVELS (32 -> maxLod = 31.0f). */
+  const MtTextureSamplerSpec capped =
+      mt_mipmap_sampler_spec((MtTextureSamplerQuery){
+          .mip_levels = 99U,
+          .view_level_count = 99U,
+          .nearest = false,
+      });
+  CHECK(capped.linear_filter && capped.trilinear &&
+        capped.max_lod_level == MT_MIP_MAX_LEVELS - 1U &&
+        capped.min_lod == 0.0f &&
+        capped.max_lod == (float)(MT_MIP_MAX_LEVELS - 1U));
+}
+
 int main(void) {
   test_level_counts_and_extents();
   test_chain_bytes_and_policy();
+  test_sampler_spec_policy();
   test_color_space_and_alpha_awareness();
   test_odd_npot_and_1d_chains();
   test_negative_guards();
   puts("RENDERER_MIPMAP_CPU_OK shapes=1D+NPOT color=sRGB+Linear "
-       "alpha=Straight+Premul negative=1");
+       "alpha=Straight+Premul sampler_lod=1 negative=1");
   return 0;
 }

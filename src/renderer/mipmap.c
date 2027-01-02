@@ -1,10 +1,6 @@
 #include "mipmap.h"
 #include <math.h>
 
-enum : uint32_t {
-  MT_MIP_MAX_LEVELS = 32U,
-};
-
 static double mip_srgb_u8_to_linear(uint8_t value) {
   const double c = (double)value * (1.0 / 255.0);
   if (c <= 0.04045)
@@ -127,6 +123,40 @@ MtTextureMipPath mt_mipmap_choose_path(MtMipPathQuery query) {
   if (!query.device_supports_linear_blit)
     return MT_TEX_MIP_PATH_CPU_FALLBACK;
   return MT_TEX_MIP_PATH_GPU_BLIT;
+}
+
+MtTextureSamplerSpec mt_mipmap_sampler_spec(MtTextureSamplerQuery query) {
+  if (query.nearest) {
+    return (MtTextureSamplerSpec){
+        .linear_filter = false,
+        .trilinear = false,
+        .max_lod_level = 0U,
+        .min_lod = 0.0f,
+        .max_lod = 0.0f,
+    };
+  }
+  uint32_t levels = query.mip_levels;
+  if (query.view_level_count < levels)
+    levels = query.view_level_count;
+  if (levels <= 1U) {
+    return (MtTextureSamplerSpec){
+        .linear_filter = true,
+        .trilinear = false,
+        .max_lod_level = 0U,
+        .min_lod = 0.0f,
+        .max_lod = 0.0f,
+    };
+  }
+  if (levels > MT_MIP_MAX_LEVELS)
+    levels = MT_MIP_MAX_LEVELS;
+  const uint32_t max_level = levels - 1U;
+  return (MtTextureSamplerSpec){
+      .linear_filter = true,
+      .trilinear = true,
+      .max_lod_level = max_level,
+      .min_lod = 0.0f,
+      .max_lod = (float)max_level,
+  };
 }
 
 bool mt_mipmap_downsample_rgba8(const MtMipDownsampleSpec *spec,

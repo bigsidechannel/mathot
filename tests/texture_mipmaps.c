@@ -1,6 +1,7 @@
 /** @file texture_mipmaps.c
- * @brief D16.2 Vulkan mip chain, layout barrier, VkImageView levelCount,
- *        1D/NPOT, color-space/alpha awareness, and unsupported format tests.
+ * @brief D16.2 / D16.3 Vulkan mip chain, layout barrier, VkImageView
+ *        levelCount, 1D/NPOT, color-space/alpha awareness, unsupported format,
+ *        trilinear sampling, and real maxLod binding tests.
  */
 #include "../src/renderer/vulkan/internal.h"
 #include "check.h"
@@ -333,15 +334,358 @@ static void check_fallback_unsupported_and_reupload(MtRenderer *r) {
   free(px_green);
 }
 
+static void capture_sprite_pixel(MtRenderer *r, MtTexture tex, MtVec2 center,
+                                 float size_px, MtFilterMode filter,
+                                 uint8_t out_rgba[4]) {
+  const MtSpriteRegion reg = {
+      .texture = tex,
+      .center = center,
+      .size = {size_px, size_px},
+      .uv_min = {0.0f, 0.0f},
+      .uv_max = {1.0f, 1.0f},
+      .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+      .screen_space = true,
+      .filter = filter,
+      .blend = MT_BLEND_ALPHA,
+  };
+  CHECK(mt_renderer_sprite_regions(r, (MtCamera2){.zoom = 1.0f}, &reg, 1U) ==
+        MT_SUCCESS);
+  MtImage cap = {0};
+  CHECK(mt_renderer_capture(r, (MtColor){0.0f, 0.0f, 0.0f, 1.0f}, &cap) ==
+        MT_SUCCESS);
+  CHECK(cap.rgba && cap.width >= 320U && cap.height >= 200U);
+  const size_t idx = ((size_t)100U * cap.width + 160U) * 4U;
+  for (size_t c = 0U; c < 4U; ++c)
+    out_rgba[c] = cap.rgba[idx + c];
+  mt_image_free(&cap);
+}
+
+static void check_sampler_lod_binding(MtRenderer *r) {
+  const uint8_t teal[4] = {40U, 200U, 180U, 255U};
+  uint8_t *px1 = alloc_solid(1U, 1U, teal);
+  uint8_t *px4 = alloc_solid(4U, 4U, teal);
+  uint8_t *px16 = alloc_solid(16U, 16U, teal);
+  uint8_t *px32 = alloc_solid(32U, 32U, teal);
+  uint8_t *px35 = alloc_solid(35U, 35U, teal);
+
+  const MtTextureCreateOptions mips_on = {
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+      .mip_mode = MT_TEX_MIPS_ON,
+  };
+  const MtTextureCreateOptions mips_off = {
+      .color_space = MT_TEX_COLOR_SRGB,
+      .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+      .mip_mode = MT_TEX_MIPS_OFF,
+  };
+
+  MtTexture tex_legacy = {0}, tex_1x1 = {0}, tex_off = {0};
+  MtTexture tex_4x4 = {0}, tex_16a = {0}, tex_16b = {0}, tex_35 = {0};
+  CHECK(mt_texture_create(r, (MtImage){16U, 16U, px16}, &tex_legacy) ==
+        MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){1U, 1U, px1}, mips_on, &tex_1x1) ==
+        MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){32U, 32U, px32}, mips_off,
+                             &tex_off) == MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){4U, 4U, px4}, mips_on, &tex_4x4) ==
+        MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){16U, 16U, px16}, mips_on, &tex_16a) ==
+        MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){16U, 16U, px16}, mips_on, &tex_16b) ==
+        MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){35U, 35U, px35}, mips_on, &tex_35) ==
+        MT_SUCCESS);
+
+  MtRenderTarget rt = {0};
+  CHECK(mt_render_target_create(r, 16U, 16U, &rt) == MT_SUCCESS);
+  const MtTexture rt_tex = mt_render_target_texture(r, rt);
+  CHECK(rt_tex.id != 0U);
+
+  const MtTexture all[8] = {tex_legacy, tex_1x1, tex_off, rt_tex,
+                            tex_4x4,    tex_16a, tex_16b, tex_35};
+  const uint32_t expected_max_lod[8] = {0U, 0U, 0U, 0U, 2U, 4U, 4U, 5U};
+
+  /* Bind both linear/trilinear and nearest descriptors via real draw calls. */
+  MtSpriteRegion regs[16] = {0};
+  for (size_t i = 0U; i < 8U; ++i) {
+    MtTextureMipInfo mi = {0};
+    CHECK(mt_texture_get_mip_info(r, all[i], &mi));
+    CHECK(mi.view_level_count == mi.mip_levels);
+    CHECK(mi.linear_sampler.linear_filter);
+    CHECK(mi.linear_sampler.trilinear == (expected_max_lod[i] > 0U));
+    CHECK(mi.linear_sampler.max_lod_level == expected_max_lod[i]);
+    CHECK(mi.linear_sampler.min_lod == 0.0f &&
+          mi.linear_sampler.max_lod == (float)expected_max_lod[i]);
+    CHECK(!mi.nearest_sampler.linear_filter && !mi.nearest_sampler.trilinear &&
+          mi.nearest_sampler.max_lod_level == 0U &&
+          mi.nearest_sampler.min_lod == 0.0f &&
+          mi.nearest_sampler.max_lod == 0.0f);
+
+    regs[i * 2U] = (MtSpriteRegion){
+        .texture = all[i],
+        .center = {20.0f + (float)i * 24.0f, 40.0f},
+        .size = {16.0f, 16.0f},
+        .uv_min = {0.0f, 0.0f},
+        .uv_max = {1.0f, 1.0f},
+        .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+        .screen_space = true,
+        .filter = MT_FILTER_LINEAR,
+        .blend = MT_BLEND_ALPHA,
+    };
+    regs[i * 2U + 1U] = regs[i * 2U];
+    regs[i * 2U + 1U].center.y = 80.0f;
+    regs[i * 2U + 1U].filter = MT_FILTER_NEAREST;
+  }
+  CHECK(mt_renderer_sprite_regions(r, (MtCamera2){.zoom = 1.0f}, regs, 16U) ==
+        MT_SUCCESS);
+  CHECK(mt_renderer_present(r, (MtColor){0.0f, 0.0f, 0.0f, 1.0f}) ==
+        MT_SUCCESS);
+  CHECK(mt_renderer_wait(r) == MT_SUCCESS);
+
+  /* Verify exact VkSampler cache binding and handle reuse/separation. */
+  CHECK(r->nearest_sampler != VK_NULL_HANDLE);
+  for (size_t i = 0U; i < 8U; ++i) {
+    const MtGpuTexture *gt = mt_vk_texture(r, all[i]);
+    CHECK(gt != nullptr);
+    const VkSampler want_lin = r->linear_samplers[expected_max_lod[i]];
+    CHECK(want_lin != VK_NULL_HANDLE);
+    CHECK(gt->bound_linear_sampler == want_lin);
+    CHECK(gt->bound_nearest_sampler == r->nearest_sampler);
+    CHECK(gt->bound_linear_sampler != gt->bound_nearest_sampler);
+  }
+  CHECK(r->linear_samplers[0] != r->linear_samplers[2]);
+  CHECK(r->linear_samplers[2] != r->linear_samplers[4]);
+  CHECK(r->linear_samplers[4] != r->linear_samplers[5]);
+  CHECK(mt_vk_texture(r, tex_16a)->bound_linear_sampler ==
+        mt_vk_texture(r, tex_16b)->bound_linear_sampler);
+
+  CHECK(mt_render_target_release(r, rt) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_legacy) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_1x1) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_off) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_4x4) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_16a) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_16b) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, tex_35) == MT_SUCCESS);
+  free(px1);
+  free(px4);
+  free(px16);
+  free(px32);
+  free(px35);
+}
+
+static void check_color_coded_trilinear_and_lod(MtRenderer *r) {
+  /* Build a 64x64 7-level linear texture where each mip level has a distinct
+   * solid color so GPU minification directly proves mip level selection and
+   * trilinear interpolation between adjacent levels. */
+  static const uint8_t kLevelColors[7][4] = {
+      {255U, 0U, 0U, 255U},     /* L0 (64x64): Red */
+      {0U, 255U, 0U, 255U},     /* L1 (32x32): Green */
+      {0U, 0U, 255U, 255U},     /* L2 (16x16): Blue */
+      {255U, 255U, 0U, 255U},   /* L3 (8x8):   Yellow */
+      {0U, 255U, 255U, 255U},   /* L4 (4x4):   Cyan */
+      {255U, 0U, 255U, 255U},   /* L5 (2x2):   Magenta */
+      {255U, 255U, 255U, 255U}, /* L6 (1x1):   White */
+  };
+  const MtMipExtent base = {64U, 64U};
+  size_t chain_bytes = 0U;
+  CHECK(mt_mipmap_chain_bytes(base, 7U, &chain_bytes));
+  uint8_t *chain = malloc(chain_bytes);
+  CHECK(chain != nullptr);
+  size_t off = 0U;
+  for (uint32_t lv = 0U; lv < 7U; ++lv) {
+    const MtMipExtent ext = mt_mipmap_level_extent(base, lv);
+    const size_t pixels = (size_t)ext.width * (size_t)ext.height;
+    for (size_t p = 0U; p < pixels; ++p) {
+      for (size_t c = 0U; c < 4U; ++c)
+        chain[off + p * 4U + c] = kLevelColors[lv][c];
+    }
+    off += pixels * 4U;
+  }
+  CHECK(off == chain_bytes);
+
+  /* Negative raw mip upload guards preserve sentinel handle. */
+  MtTexture sentinel = {.id = UINT64_C(0xCAFEBABE)};
+  CHECK(mt_vk_upload_mip_chain_raw(r,
+                                   &(MtVkRawMipChainSpec){
+                                       .base_extent = base,
+                                       .mip_levels = 4U,
+                                       .color_space = MT_TEX_COLOR_LINEAR,
+                                       .chain_rgba = chain,
+                                       .chain_bytes = chain_bytes,
+                                   },
+                                   &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_vk_upload_mip_chain_raw(r,
+                                   &(MtVkRawMipChainSpec){
+                                       .base_extent = base,
+                                       .mip_levels = 7U,
+                                       .color_space = MT_TEX_COLOR_LINEAR,
+                                       .chain_rgba = chain,
+                                       .chain_bytes = chain_bytes - 4U,
+                                   },
+                                   &sentinel) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(sentinel.id == UINT64_C(0xCAFEBABE));
+
+  MtTexture mip_tex = {0};
+  CHECK(mt_vk_upload_mip_chain_raw(r,
+                                   &(MtVkRawMipChainSpec){
+                                       .base_extent = base,
+                                       .mip_levels = 7U,
+                                       .color_space = MT_TEX_COLOR_LINEAR,
+                                       .chain_rgba = chain,
+                                       .chain_bytes = chain_bytes,
+                                   },
+                                   &mip_tex) == MT_SUCCESS);
+  MtTexture single_tex = {0};
+  CHECK(mt_texture_create_ex(r, (MtImage){64U, 64U, chain},
+                             (MtTextureCreateOptions){
+                                 .color_space = MT_TEX_COLOR_LINEAR,
+                                 .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+                                 .mip_mode = MT_TEX_MIPS_OFF,
+                             },
+                             &single_tex) == MT_SUCCESS);
+
+  uint8_t px[4] = {0};
+  const MtVec2 even_c = {160.0f, 100.0f};
+  const MtVec2 odd_c = {160.5f, 100.5f};
+
+  /* Integer LODs: 100% -> L0 Red, 50% -> L1 Green, 25% -> L2 Blue,
+   * 12.5% -> L3 Yellow, 6.25% -> L4 Cyan, 3.125% -> L5 Magenta,
+   * 1.56% (maxLod = 6.0) -> L6 White. */
+  capture_sprite_pixel(r, mip_tex, even_c, 64.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] <= 10U);
+  capture_sprite_pixel(r, mip_tex, even_c, 32.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] <= 10U && px[1] >= 245U && px[2] <= 10U);
+  capture_sprite_pixel(r, mip_tex, even_c, 16.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] <= 10U && px[1] <= 10U && px[2] >= 245U);
+  capture_sprite_pixel(r, mip_tex, even_c, 8.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 245U && px[1] >= 245U && px[2] <= 10U);
+  capture_sprite_pixel(r, mip_tex, even_c, 4.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] <= 10U && px[1] >= 245U && px[2] >= 245U);
+  capture_sprite_pixel(r, mip_tex, even_c, 2.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] >= 245U);
+  capture_sprite_pixel(r, mip_tex, odd_c, 1.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 245U && px[1] >= 245U && px[2] >= 245U);
+
+  /* Fractional LODs prove TRUE trilinear (VK_SAMPLER_MIPMAP_MODE_LINEAR):
+   * 45px -> LOD ~0.51 blends L0 Red + L1 Green (both R and G strongly lit);
+   * 22px -> LOD ~1.54 blends L1 Green + L2 Blue (both G and B strongly lit). */
+  capture_sprite_pixel(r, mip_tex, odd_c, 45.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 120U && px[1] >= 120U && px[2] <= 10U);
+  capture_sprite_pixel(r, mip_tex, even_c, 22.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] <= 10U && px[1] >= 120U && px[2] >= 120U);
+
+  /* Pixel Art / MT_FILTER_NEAREST stays locked to L0 Red even on multi-mip. */
+  capture_sprite_pixel(r, mip_tex, even_c, 32.0f, MT_FILTER_NEAREST, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] <= 10U);
+  capture_sprite_pixel(r, mip_tex, even_c, 16.0f, MT_FILTER_NEAREST, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] <= 10U);
+  capture_sprite_pixel(r, mip_tex, even_c, 2.0f, MT_FILTER_NEAREST, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] <= 10U);
+
+  /* Single-level texture (mipLevels == 1, maxLod == 0.0f) stays safely at L0
+   * Red at 50%, 25%, and extreme 1x1 minification with zero validation errors.
+   */
+  capture_sprite_pixel(r, single_tex, even_c, 32.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] <= 10U);
+  capture_sprite_pixel(r, single_tex, even_c, 16.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] <= 10U);
+  capture_sprite_pixel(r, single_tex, odd_c, 1.0f, MT_FILTER_LINEAR, px);
+  CHECK(px[0] >= 245U && px[1] <= 10U && px[2] <= 10U);
+
+  CHECK(mt_texture_release(r, mip_tex) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, single_tex) == MT_SUCCESS);
+  free(chain);
+}
+
+static void check_real_checkerboard_minification(MtRenderer *r) {
+  /* Real 64x64 1px sRGB checkerboard: compare MT_TEX_MIPS_ON (trilinear) vs
+   * MT_TEX_MIPS_OFF (single-level) at 25% scale (16x16) across subpixel shift.
+   */
+  uint8_t *checker = malloc(64U * 64U * 4U);
+  CHECK(checker != nullptr);
+  for (uint32_t y = 0U; y < 64U; ++y) {
+    for (uint32_t x = 0U; x < 64U; ++x) {
+      const uint8_t v = ((x + y) & 1U) == 0U ? 255U : 0U;
+      uint8_t *p = checker + ((size_t)y * 64U + (size_t)x) * 4U;
+      p[0] = v;
+      p[1] = v;
+      p[2] = v;
+      p[3] = 255U;
+    }
+  }
+  MtTexture smooth_tex = {0}, single_tex = {0};
+  CHECK(mt_texture_create_ex(r, (MtImage){64U, 64U, checker},
+                             (MtTextureCreateOptions){
+                                 .color_space = MT_TEX_COLOR_SRGB,
+                                 .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+                                 .mip_mode = MT_TEX_MIPS_ON,
+                             },
+                             &smooth_tex) == MT_SUCCESS);
+  CHECK(mt_texture_create_ex(r, (MtImage){64U, 64U, checker},
+                             (MtTextureCreateOptions){
+                                 .color_space = MT_TEX_COLOR_SRGB,
+                                 .alpha_mode = MT_TEX_ALPHA_STRAIGHT,
+                                 .mip_mode = MT_TEX_MIPS_OFF,
+                             },
+                             &single_tex) == MT_SUCCESS);
+
+  /* At 25% (16x16 -> 4 texels/px), shifting sprite center by 0.25 px moves
+   * texel sample centers from odd+odd (even sum = white 255) to even+odd
+   * (odd sum = black 0) on level 0, whereas trilinear mips remain stable gray.
+   */
+  const MtVec2 shift_a = {160.125f, 100.125f};
+  const MtVec2 shift_b = {160.375f, 100.125f};
+  uint8_t trilin_a[4] = {0}, trilin_b[4] = {0};
+  uint8_t single_a[4] = {0}, single_b[4] = {0};
+  uint8_t near_a[4] = {0}, near_b[4] = {0};
+
+  capture_sprite_pixel(r, smooth_tex, shift_a, 16.0f, MT_FILTER_LINEAR,
+                       trilin_a);
+  capture_sprite_pixel(r, smooth_tex, shift_b, 16.0f, MT_FILTER_LINEAR,
+                       trilin_b);
+  capture_sprite_pixel(r, single_tex, shift_a, 16.0f, MT_FILTER_LINEAR,
+                       single_a);
+  capture_sprite_pixel(r, single_tex, shift_b, 16.0f, MT_FILTER_LINEAR,
+                       single_b);
+  capture_sprite_pixel(r, smooth_tex, shift_a, 16.0f, MT_FILTER_NEAREST,
+                       near_a);
+  capture_sprite_pixel(r, smooth_tex, shift_b, 16.0f, MT_FILTER_NEAREST,
+                       near_b);
+
+  /* Trilinear multi-mip stays uniform linear-light sRGB gray (~188) on both
+   * phases with negligible shimmer. */
+  CHECK(trilin_a[0] >= 175U && trilin_a[0] <= 200U);
+  CHECK(trilin_b[0] >= 175U && trilin_b[0] <= 200U);
+  const unsigned trilin_diff = trilin_a[0] >= trilin_b[0]
+                                   ? (unsigned)(trilin_a[0] - trilin_b[0])
+                                   : (unsigned)(trilin_b[0] - trilin_a[0]);
+  CHECK(trilin_diff <= 8U);
+
+  /* Single-level (L0 only) and MT_FILTER_NEAREST sample L0 texels directly:
+   * shift_a hits white (>=245), shift_b hits black (<=10). */
+  CHECK(single_a[0] >= 245U && single_b[0] <= 10U);
+  CHECK(near_a[0] >= 245U && near_b[0] <= 10U);
+
+  CHECK(mt_texture_release(r, smooth_tex) == MT_SUCCESS);
+  CHECK(mt_texture_release(r, single_tex) == MT_SUCCESS);
+  free(checker);
+}
+
 void test_texture_mipmaps(MtRenderer *r) {
   const uint64_t destroyed_before = mt_renderer_stats(r).textures_destroyed;
   const uint32_t live_before = r->tex_live;
   check_mip_off_and_1d_npot(r);
   check_color_space_and_alpha_gpu(r);
   check_fallback_unsupported_and_reupload(r);
+  check_sampler_lod_binding(r);
+  check_color_coded_trilinear_and_lod(r);
+  check_real_checkerboard_minification(r);
   CHECK(mt_renderer_wait(r) == MT_SUCCESS);
   CHECK(r->tex_live == live_before);
-  CHECK(mt_renderer_stats(r).textures_destroyed == destroyed_before + 13U);
+  CHECK(mt_renderer_stats(r).textures_destroyed == destroyed_before + 25U);
   puts("VULKAN_MIPMAP_D162_OK off=1 shapes_1d_npot=6 srgb_linear=1 "
        "straight_premul=1 cpu_fallback=1 unsupported_rejected=1 reupload=1");
+  puts("VULKAN_TRILINEAR_D163_OK sampler_cache=1 lod_levels=7 trilinear=2 "
+       "nearest_l0=1 single_l0=1 checker_shimmer_fix=1");
 }

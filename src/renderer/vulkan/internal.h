@@ -43,8 +43,10 @@ typedef struct MtGpuTexture {
   bool supports_transfer_src;
   VkDescriptorSet descriptor;
   MtDescriptorChunk *descriptor_chunk;
+  VkSampler bound_linear_sampler;
   VkDescriptorSet descriptor_nearest;
   MtDescriptorChunk *descriptor_nearest_chunk;
+  VkSampler bound_nearest_sampler;
   bool is_render_target;
   VkImageLayout current_layout;
   struct MtGpuTexture *next;
@@ -98,7 +100,7 @@ struct MtRenderer {
   VkPipeline rt_sprite_pipelines[4];
   VkDescriptorSetLayout descriptor_layout;
   MtDescriptorChunk *descriptor_chunks;
-  VkSampler sampler;
+  VkSampler linear_samplers[MT_MIP_MAX_LEVELS];
   VkSampler nearest_sampler;
   MtGpuBuffer instances;
   MtGpuTexture white_texture;
@@ -207,8 +209,19 @@ typedef struct {
   bool force_no_linear_blit;
 } MtVkTextureSpec;
 
+typedef struct {
+  MtMipExtent base_extent;
+  uint32_t mip_levels;
+  MtTextureColorSpace color_space;
+  const uint8_t *chain_rgba;
+  size_t chain_bytes;
+} MtVkRawMipChainSpec;
+
 MtResult mt_vk_create_texture_spec(MtRenderer *r, MtImage image,
                                    MtVkTextureSpec spec, MtTexture *out);
+MtResult mt_vk_upload_mip_chain_raw(MtRenderer *r,
+                                    const MtVkRawMipChainSpec *spec,
+                                    MtTexture *out);
 MtResult mt_vk_readback_mip(MtRenderer *r, MtTexture texture,
                             uint32_t mip_level, MtImage *out);
 void mt_vk_free_textures(MtRenderer *r);
