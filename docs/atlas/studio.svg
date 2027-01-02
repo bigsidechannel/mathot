@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 305" width="1080" height="305" role="img">
-<title>Mathot 2.1 · 30/49 packages verified</title>
+<title>Mathot 2.1 · 32/49 packages verified</title>
 <rect width="1080" height="305" rx="14" fill="#0d1117"/>
 <g font-family="DejaVu Sans,sans-serif" font-size="20" fill="#eef5ff">
 <text x="32" y="46" font-size="25" font-weight="bold">Mathot 2.1   /   Implementation plan</text>
-<text x="1048" y="46" text-anchor="end" fill="#42d392">30/49 verified</text>
+<text x="1048" y="46" text-anchor="end" fill="#42d392">32/49 verified</text>
 <text x="32" y="91" fill="#a8b8ce">01</text>
 <text x="85" y="91">Engine neutrality</text>
 <rect x="358.0" y="76" width="67.5" height="16" rx="3" fill="#42d392"/>
@@ -45,10 +45,10 @@
 <rect x="621.6" y="211" width="47.7" height="16" rx="3" fill="#42d392"/>
 <rect x="674.4" y="211" width="47.7" height="16" rx="3" fill="#42d392"/>
 <rect x="727.1" y="211" width="47.7" height="16" rx="3" fill="#42d392"/>
-<rect x="779.8" y="211" width="47.7" height="16" rx="3" fill="#34445b"/>
-<rect x="832.5" y="211" width="47.7" height="16" rx="3" fill="#34445b"/>
+<rect x="779.8" y="211" width="47.7" height="16" rx="3" fill="#42d392"/>
+<rect x="832.5" y="211" width="47.7" height="16" rx="3" fill="#42d392"/>
 <rect x="885.3" y="211" width="47.7" height="16" rx="3" fill="#34445b"/>
-<text x="1048" y="226" text-anchor="end">8/11</text>
+<text x="1048" y="226" text-anchor="end">10/11</text>
 <text x="32" y="271" fill="#a8b8ce">05</text>
 <text x="85" y="271">Distribution and docs</text>
 <rect x="358.0" y="256" width="31.2" height="16" rx="3" fill="#34445b"/>
