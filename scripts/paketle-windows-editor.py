@@ -1,4 +1,8 @@
-"""Windows için SDK ve GPU testlerinden ayrı hazır editör uygulaması arşivi üret."""
+"""Windows x64 için tek motor paketi: Studio, Player ve SDK.
+
+GPU test kiti bu arşive girmez. SDK, çapraz derleme dizinindeki sdk/
+kurulumundan veya --sdk-prefix ile verilen ön ekten alınır.
+"""
 import argparse
 import hashlib
 import os
@@ -10,6 +14,12 @@ import sys
 import tempfile
 import zipfile
 
+from engine_package_list import (
+    SDK_LIBRARIES,
+    assert_staged_package,
+    resolve_sdk_prefix,
+    stage_sdk,
+)
 from package_notices import stage_notices
 
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9._-]+)?$")
@@ -25,6 +35,15 @@ REQUIRED_ENTRIES = (
     "LICENSES/licenses/stb_truetype.txt",
     "LICENSES/licenses/miniaudio.txt",
     "LICENSES/licenses/SDL3.txt",
+    "README.txt",
+    "sdk/include/mathot/mathot.h",
+    "sdk/lib/cmake/mathot/mathotTargets.cmake",
+    "sdk/lib/cmake/mathot/mathotConfig.cmake",
+    "sdk/lib/cmake/mathot/mathotConfigVersion.cmake",
+    "sdk/share/mathot/VERSION",
+    "sdk/share/mathot/third_party.md",
+    "sdk/share/mathot/consumer/CMakeLists.txt",
+    "sdk/share/mathot/consumer/main.c",
 )
 EDITOR_BAT = (
     "@echo off\r\n"
@@ -91,12 +110,23 @@ def _validate_regular_nonempty_file(path: Path, label: str) -> None:
         raise ValueError(f"{label} eksik, boş veya normal dosya değil: {path}")
 
 
+def _readme(version: str) -> str:
+    return (
+        f"Mathot {version} engine package (Windows x64)\n"
+        "- editor.bat: Studio. Keep editor-data beside the executables.\n"
+        "- mathot-player.exe --project <project>: play a saved project.\n"
+        "- sdk/: C23 SDK. Point CMAKE_PREFIX_PATH at this sdk directory.\n"
+        "The GPU test kit is not included.\n"
+    )
+
+
 def package_windows_editor(
     cross_dir: Path | str,
     sdl_dll: Path | str,
     out_dir: Path | str,
     *,
     root: Path | str | None = None,
+    sdk_prefix: Path | str | None = None,
 ) -> Path:
     if root is None:
         root_path = Path(__file__).resolve().parents[1]
@@ -133,6 +163,7 @@ def package_windows_editor(
     validate_pe_binary(editor_exe, "mathot-editor.exe")
     validate_pe_binary(player_exe, "mathot-player.exe")
     validate_pe_binary(sdl_path, "SDL3.dll")
+    sdk_root = resolve_sdk_prefix(sdk_prefix, cross_path / "sdk")
     input_paths = {editor_exe.resolve(), player_exe.resolve(), sdl_path.resolve()}
     if len(input_paths) != 3:
         raise ValueError("mathot-editor.exe, mathot-player.exe ve SDL3.dll birbirinden farklı dosyalar olmalı.")
@@ -168,6 +199,7 @@ def package_windows_editor(
             shutil.copy2(player_exe, stage / "mathot-player.exe")
             shutil.copy2(sdl_path, stage / "SDL3.dll")
             shutil.copytree(assets_dir, stage / "editor-data")
+            stage_sdk(sdk_root, stage / "sdk")
 
             stage_notices(root_path, stage)
 
@@ -178,6 +210,8 @@ def package_windows_editor(
             )
             with (stage / "editor.bat").open("w", encoding="utf-8", newline="") as fp:
                 fp.write(EDITOR_BAT)
+            (stage / "README.txt").write_text(_readme(version), encoding="utf-8", newline="\n")
+            assert_staged_package(stage, "windows")
 
             with tempfile.NamedTemporaryFile(
                 prefix=f".{archive.name}.tmp.", dir=out_resolved, delete=False
@@ -197,8 +231,27 @@ def package_windows_editor(
                     raise ValueError(f"Üretilen ZIP arşivi bozuk: {bad_entry}")
                 names = set(zf.namelist())
                 missing = [rel for rel in REQUIRED_ENTRIES if f"{pkg_name}/{rel}" not in names]
-                if missing:
-                    raise ValueError(f"Üretilen ZIP arşivinde eksik öğeler: {', '.join(missing)}")
+                libs = [rel for rel in SDK_LIBRARIES if f"{pkg_name}/sdk/{rel}" in names]
+                if len(libs) != 1:
+                    missing.append("sdk/lib/(tek mathot kitaplığı)")
+                leaked = [
+                    name
+                    for name in names
+                    if name.rsplit("/", 1)[-1]
+                    in {
+                        "mathot-arcade",
+                        "mathot-arcade.exe",
+                        "gpu-test.cmd",
+                        "CTestTestfile.cmake",
+                        "mathot-windows-gpu.zip",
+                        "mathot_device_test.exe",
+                    }
+                ]
+                if missing or leaked:
+                    raise ValueError(
+                        "Üretilen ZIP arşivinde eksik veya yasak öğeler: "
+                        f"eksik={', '.join(missing) or 'yok'} yasak={', '.join(leaked) or 'yok'}"
+                    )
 
             digest = sha256_file(tmp_zip)
             with tempfile.NamedTemporaryFile(
@@ -236,9 +289,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sdl-dll", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--root", default=None)
+    parser.add_argument("--sdk-prefix", default=None)
     args = parser.parse_args(argv)
     try:
-        package_windows_editor(args.cross_dir, args.sdl_dll, args.out, root=args.root)
+        package_windows_editor(
+            args.cross_dir,
+            args.sdl_dll,
+            args.out,
+            root=args.root,
+            sdk_prefix=args.sdk_prefix,
+        )
     except (ValueError, OSError) as exc:
         sys.stderr.write(f"Hata: {exc}\n")
         return 1

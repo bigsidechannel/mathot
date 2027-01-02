@@ -15,6 +15,8 @@ import zipfile
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+from engine_package_list import write_sdk_fixture  # noqa: E402
 AUDIT = REPO / "scripts" / "lisans-kontrol.py"
 GAME_PACK = REPO / "scripts" / "oyun-paketle.py"
 LINUX_PACK = REPO / "scripts" / "paketle-uygulamalar.sh"
@@ -192,6 +194,7 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
     (lbuild / "editor-data").mkdir()
     (lbuild / "editor-data/OFL.txt").write_bytes(ofl)
     (lbuild / "editor-data/type.png").write_bytes(b"png")
+    write_sdk_fixture(lbuild / "sdk")
     ldist = tmp / "ldist"
     run_ok(["bash", str(LINUX_PACK), str(lbuild), str(ldist)], "linux apps pack")
     l_tar = next(ldist.glob("*.tar.gz"))
@@ -210,6 +213,7 @@ def test_real_packagers(tmp: Path, lics: dict[str, bytes], ofl: bytes) -> None:
     cross.mkdir()
     (cross / "mathot-editor.exe").write_bytes(make_pe_bytes(b"ed"))
     (cross / "mathot-player.exe").write_bytes(make_pe_bytes(b"pl"))
+    write_sdk_fixture(cross / "sdk")
     sdl_dll = tmp / "vc/lib/x64/SDL3.dll"
     sdl_dll.parent.mkdir(parents=True)
     (tmp / "vc/LICENSE.txt").write_bytes(b"unrelated license")

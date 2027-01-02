@@ -14,6 +14,8 @@ import zipfile
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+from engine_package_list import write_sdk_fixture  # noqa: E402
 WIN_PACK = REPO / "scripts" / "paketle-windows-editor.py"
 LINUX_PACK = REPO / "scripts" / "paketle-uygulamalar.sh"
 TRACY_CHECK = REPO / "scripts" / "tracy-kontrol.py"
@@ -86,6 +88,7 @@ def test_windows_packager(tmp: Path) -> None:
     cross.mkdir()
     (cross / "mathot-editor.exe").write_bytes(make_pe_bytes(b"editor"))
     (cross / "mathot-player.exe").write_bytes(make_pe_bytes(b"player"))
+    write_sdk_fixture(cross / "sdk")
     sdl_dll = tmp / "SDL3.dll"
     sdl_dll.write_bytes(make_pe_bytes(b"sdl3"))
 
@@ -136,11 +139,19 @@ def test_windows_packager(tmp: Path) -> None:
             "LICENSES/licenses/OFL.txt",
             "LICENSES/LICENSE",
             "editor-data/icon.bin",
+            "README.txt",
+            "sdk/include/mathot/mathot.h",
+            "sdk/lib/libmathot.a",
+            "sdk/lib/cmake/mathot/mathotTargets.cmake",
+            "sdk/share/mathot/consumer/main.c",
         ):
             if f"{pkg_name}/{rel}" not in names:
                 raise AssertionError(f"ZIP içinde eksik öğe: {rel}")
         if f"{pkg_name}/LICENSES/licenses/Tracy.txt" in names:
             raise AssertionError("Release Windows ZIP içinde Tracy.txt olmamalı.")
+        leaked = [name for name in names if name.rsplit("/", 1)[-1] in {"mathot-arcade.exe", "gpu-test.cmd", "CTestTestfile.cmake"}]
+        if leaked:
+            raise AssertionError(f"Windows ZIP içine yasak öğe girmiş: {leaked}")
         bat = zf.read(f"{pkg_name}/editor.bat")
         if b"\r\r\n" in bat or b"\n" in bat.replace(b"\r\n", b""):
             raise AssertionError(f"editor.bat CRLF biçimi bozuk: {bat!r}")
@@ -293,6 +304,7 @@ def test_linux_packager(tmp: Path) -> None:
         write_exec(real_build / app, make_elf_bytes(app.encode("utf-8")))
     (real_build / "editor-data").mkdir()
     (real_build / "editor-data" / "font.bin").write_bytes(b"FONT")
+    write_sdk_fixture(real_build / "sdk")
 
     dist = tmp / "linux_dist"
     pkg_name = f"mathot-{REPO_VERSION}-Apps-Linux-x86_64"
@@ -339,6 +351,7 @@ def test_linux_packager(tmp: Path) -> None:
         (sym_build / app).symlink_to(real_build / app)
     write_exec(sym_build / "mathot-player", make_elf_bytes(b"player"))
     (sym_build / "editor-data").symlink_to(real_build / "editor-data")
+    (sym_build / "sdk").symlink_to(real_build / "sdk")
 
     sym_dist = tmp / "linux_sym_dist"
     subprocess.run(["bash", str(LINUX_PACK), str(sym_build), str(sym_dist)], check=True, timeout=20)

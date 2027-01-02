@@ -36,6 +36,7 @@ RESERVED_WIN_NAMES = (
     | {f"LPT{i}" for i in range(1, 10)}
 )
 LINUX_APPS = ("mathot-editor", "mathot-player", "mathot-arcade")
+SDK_LIB_NAMES = ("lib/libmathot.a", "lib/mathot.lib", "lib/libmathot.lib")
 SHOT_NAMES = (
     "delivery-editor-1360x824.png",
     "delivery-editor-960x660.png",
@@ -641,7 +642,18 @@ def _validate_windows_apps_zip(win_zip: Path, win_prefix: str, version: str) -> 
                 raise RuntimeError(f"Windows editör arşivinde eksik: {rel}")
         if not any(name.startswith(pref + "editor-data/") for name in file_names):
             raise RuntimeError("Windows editör arşivinde editor-data klasörü eksik.")
-        for forbidden in ("include", "libmathot.a", "CTestTestfile.cmake"):
+        for rel in (
+            "README.txt",
+            "sdk/include/mathot/mathot.h",
+            "sdk/lib/cmake/mathot/mathotTargets.cmake",
+            "sdk/share/mathot/consumer/main.c",
+        ):
+            if pref + rel not in file_names:
+                raise RuntimeError(f"Windows motor paketinde eksik: {rel}")
+        sdk_libs = [name for name in SDK_LIB_NAMES if pref + "sdk/" + name in file_names]
+        if len(sdk_libs) != 1:
+            raise RuntimeError(f"Windows motor paketinde tek SDK kitaplığı yok: {sdk_libs}")
+        for forbidden in ("include", "libmathot.a", "CTestTestfile.cmake", "gpu-test.cmd", "mathot-arcade.exe"):
             if (
                 pref + forbidden in seen
                 or any(name.startswith(pref + forbidden + "/") for name in seen)

@@ -16,7 +16,19 @@ jobs:
       - name: Windows editör ve oyuncu ikililerini paketle
         run: |
           python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-gpu.zip --kind windows-gpu
-          python3 scripts/paketle-windows-editor.py --cross-dir build-windows-gpu/cross --sdl-dll build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll --out build-windows-gpu/dist
+          cmake --install build-windows-gpu/cross --prefix build-windows-gpu/cross/sdk
+          python3 scripts/paketle-windows-editor.py --cross-dir build-windows-gpu/cross --sdl-dll build-windows-gpu/SDL3-3.4.22/lib/x64/SDL3.dll --sdk-prefix build-windows-gpu/cross/sdk --out build-windows-gpu/dist
+          python3 - <<'PYSDK'
+          from zipfile import ZipFile
+          archive = next(__import__("pathlib").Path("build-windows-gpu/dist").glob("mathot-*-Apps-Windows-x86_64.zip"))
+          names = ZipFile(archive).namelist()
+          leaked = [name for name in names if name.rsplit("/", 1)[-1] in {
+              "gpu-test.cmd", "CTestTestfile.cmake", "mathot-windows-gpu.zip",
+              "mathot_device_test.exe", "mathot-arcade.exe"}]
+          if leaked or not any(name.endswith("sdk/include/mathot/mathot.h") for name in names):
+              raise SystemExit(f"Windows motor paketi SDK/GPU sınırı bozuk: {leaked}")
+          print("WIN_ENGINE_PACKAGE_BOUNDARY_OK")
+          PYSDK
           cp build-windows-gpu/dist/mathot-*-Apps-Windows-x86_64.zip build-windows-gpu/mathot-windows-editor-app.zip
           python3 scripts/lisans-kontrol.py --package build-windows-gpu/mathot-windows-editor-app.zip --kind windows-apps
           python3 - <<'PYKIT'

@@ -16,6 +16,8 @@ import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from engine_package_list import write_sdk_fixture  # noqa: E402
 TESLIM_PY = ROOT / "scripts/studyo-teslim.py"
 COKLU_PY = ROOT / "scripts/studyo-coklu-sahne.py"
 IKI_PY = ROOT / "scripts/studyo-iki-sahne.py"
@@ -128,6 +130,7 @@ def make_synthetic_repo(base: Path) -> Path:
     shutil.copy2(PACK_WIN_ED_PY, repo / "scripts/paketle-windows-editor.py")
     shutil.copy2(PACK_GAME_PY, repo / "scripts/oyun-paketle.py")
     shutil.copy2(ROOT / "scripts/package_notices.py", repo / "scripts/package_notices.py")
+    shutil.copy2(ROOT / "scripts/engine_package_list.py", repo / "scripts/engine_package_list.py")
     (repo / "scripts/studyo-olcek.py").write_text(
         "import os, sys\n"
         "if os.environ.get('FAKE_SCALE_MODE') == 'fail':\n"
@@ -660,6 +663,9 @@ def populate_build_dir(build_dir: Path, wrapper: Path) -> None:
         (build_dir / app).chmod(0o755)
     (build_dir / "editor-data").mkdir(parents=True, exist_ok=True)
     (build_dir / "editor-data/sample.dat").write_bytes(b"ed")
+    sdk = build_dir / "sdk"
+    if not sdk.exists():
+        write_sdk_fixture(sdk)
 
 
 def test_studyo_teslim(tmp: Path, wrapper: Path) -> None:
@@ -676,6 +682,7 @@ def test_studyo_teslim(tmp: Path, wrapper: Path) -> None:
     cross.mkdir()
     (cross / "mathot-editor.exe").write_bytes(make_pe_bytes(payload=b"ed"))
     (cross / "mathot-player.exe").write_bytes(make_pe_bytes(payload=b"pl"))
+    write_sdk_fixture(cross / "sdk")
     win_sdl = base / "SDL3.dll"
     win_sdl.write_bytes(make_pe_bytes(payload=b"sdl"))
 
