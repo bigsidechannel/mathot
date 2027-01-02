@@ -4,7 +4,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
+
+typedef struct {
+  int16_t x0;
+  int16_t y0;
+  int16_t x1;
+  int16_t y1;
+} TtfGlyphRect;
 
 typedef struct {
   uint8_t *data;
@@ -57,21 +63,21 @@ static bool ttf_put_u32(TtfTestBuf *b, uint32_t v) {
 static bool ttf_put_bytes(TtfTestBuf *b, const uint8_t *src, size_t n) {
   if (!ttf_buf_reserve(b, n))
     return false;
-  if (n > 0u)
-    memcpy(b->data + b->len, src, n);
+  for (size_t i = 0u; i < n; ++i)
+    b->data[b->len + i] = src[i];
   b->len += n;
   return true;
 }
 
-static bool ttf_append_rect_glyph(TtfTestBuf *glyf, int16_t x0, int16_t y0,
-                                  int16_t x1, int16_t y1) {
+static bool ttf_append_rect_glyph(TtfTestBuf *glyf, TtfGlyphRect r) {
   // Simple TrueType glyph with 1 rectangular contour (4 on-curve points,
   // clockwise winding for filled exterior).
-  const int16_t dx[4] = {x0, 0, (int16_t)(x1 - x0), 0};
-  const int16_t dy[4] = {y0, (int16_t)(y1 - y0), 0, (int16_t)(y0 - y1)};
-  bool ok = ttf_put_i16(glyf, 1) && ttf_put_i16(glyf, x0) &&
-            ttf_put_i16(glyf, y0) && ttf_put_i16(glyf, x1) &&
-            ttf_put_i16(glyf, y1) && ttf_put_u16(glyf, 3u) &&
+  const int16_t dx[4] = {r.x0, 0, (int16_t)(r.x1 - r.x0), 0};
+  const int16_t dy[4] = {r.y0, (int16_t)(r.y1 - r.y0), 0,
+                         (int16_t)(r.y0 - r.y1)};
+  bool ok = ttf_put_i16(glyf, 1) && ttf_put_i16(glyf, r.x0) &&
+            ttf_put_i16(glyf, r.y0) && ttf_put_i16(glyf, r.x1) &&
+            ttf_put_i16(glyf, r.y1) && ttf_put_u16(glyf, 3u) &&
             ttf_put_u16(glyf, 0u);
   // 4 on-curve flags: bit0=1 (on-curve), 16-bit deltas (bits 1,2,4,5 = 0).
   for (int i = 0; i < 4 && ok; ++i)
@@ -138,7 +144,7 @@ static bool ttf_build_test_font(TtfTestBuf *out, bool full_set) {
   // Glyph 0 (.notdef): visible box in full_set, empty in minimal set.
   ok = ok && ttf_put_u16(&loca, (uint16_t)(glyf.len / 2u));
   if (full_set)
-    ok = ok && ttf_append_rect_glyph(&glyf, 100, 0, 500, 700);
+    ok = ok && ttf_append_rect_glyph(&glyf, (TtfGlyphRect){100, 0, 500, 700});
   ok = ok && ttf_put_u16(&hmtx, 600u) && ttf_put_i16(&hmtx, 100);
 
   for (size_t i = 0u; i < cp_count && ok; ++i) {
@@ -149,7 +155,8 @@ static bool ttf_build_test_font(TtfTestBuf *out, bool full_set) {
     } else {
       const int16_t w = (c == 'W' || c == 'M') ? 700 : 480;
       const int16_t top = (c >= 'a' && c <= 'z') ? 550 : 720;
-      ok = ok && ttf_append_rect_glyph(&glyf, 60, 0, (int16_t)(60 + w), top);
+      ok = ok && ttf_append_rect_glyph(
+                     &glyf, (TtfGlyphRect){60, 0, (int16_t)(60 + w), top});
       ok = ok && ttf_put_u16(&hmtx, (uint16_t)(w + 140)) &&
            ttf_put_i16(&hmtx, 60);
     }

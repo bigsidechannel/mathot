@@ -2712,6 +2712,7 @@
       "types": [
         "MtAlign",
         "MtFont",
+        "MtFontConfig",
         "MtFontMetrics",
         "MtMenu",
         "MtUiEvent",
@@ -2772,13 +2773,13 @@
         {
           "name": "mt_font_load_file",
           "returns": "MtResult",
-          "params": "const char *path, float pixel_height, MtFont **out",
+          "params": "const char *path, MtFontConfig config, MtFont **out",
           "brief": "Resource limits for custom TrueType font loading."
         },
         {
           "name": "mt_font_load_memory",
           "returns": "MtResult",
-          "params": "const void *data, size_t bytes, float pixel_height, MtFont **out",
+          "params": "const void *data, size_t bytes, MtFontConfig config, MtFont **out",
           "brief": "Loads a TrueType (.ttf) font from an in-memory byte buffer. The input bytes are validated and copied; callers may free @p data after this function returns. In headless builds (without @c MATHOT_HAS_GRAPHICS), returns @c MT_ERROR_UNSUPPORTED without modifying @p out."
         },
         {

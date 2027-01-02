@@ -138,7 +138,7 @@ typedef struct {
 
 /** @brief UTF-8 metin sarma çıktısının yerleşim ve taşma özeti. */
 typedef struct {
-  size_t line_count;   /**< Üretilen satır sayısı (boş metinde 0). */
+  size_t line_count; /**< Üretilen satır sayısı (boş metinde 0). */
   size_t bytes_needed; /**< Sıfır sonlandırıcı hariç gereken bayt sayısı. */
   MtVec2 bounds;       /**< Sarılmış metnin ölçülen piksel boyutu. */
   bool truncated;      /**< max_lines nedeniyle kısaltma yapıldı mı? */
@@ -183,6 +183,12 @@ enum {
 /** @brief Loaded custom font owning glyph metrics and raster cache. */
 typedef struct MtFont MtFont;
 
+/** @brief Custom font creation parameters. */
+typedef struct {
+  float pixel_height; /**< Requested font height in pixels, in [1,
+                         MT_FONT_MAX_PIXEL_HEIGHT]. */
+} MtFontConfig;
+
 /** @brief Vertical typography metrics for a font in screen pixels. */
 typedef struct {
   float pixel_height; /**< Requested font height in pixels. */
@@ -199,15 +205,15 @@ typedef struct {
  * @c MT_ERROR_UNSUPPORTED without modifying @p out.
  *
  * @param path Non-empty UTF-8 filesystem path to a TrueType font file.
- * @param pixel_height Requested font height in pixels, in [1,
- * MT_FONT_MAX_PIXEL_HEIGHT].
+ * @param config Font configuration (pixel_height in [1,
+ * MT_FONT_MAX_PIXEL_HEIGHT]).
  * @param out Receives the newly allocated font on success; release with
  * mt_font_destroy(). Unchanged on error.
  * @return MT_SUCCESS, MT_ERROR_UNSUPPORTED in headless builds, MT_ERROR_IO if
  * the file cannot be read, MT_ERROR_INVALID_ARGUMENT for invalid parameters or
  * corrupt/oversized font data, or MT_ERROR_OUT_OF_MEMORY on allocation failure.
  */
-MtResult mt_font_load_file(const char *path, float pixel_height, MtFont **out);
+MtResult mt_font_load_file(const char *path, MtFontConfig config, MtFont **out);
 
 /**
  * @brief Loads a TrueType (.ttf) font from an in-memory byte buffer.
@@ -218,16 +224,16 @@ MtResult mt_font_load_file(const char *path, float pixel_height, MtFont **out);
  *
  * @param data Pointer to TrueType font bytes.
  * @param bytes Buffer size in bytes, in [1, MT_FONT_MAX_BYTES].
- * @param pixel_height Requested font height in pixels, in [1,
- * MT_FONT_MAX_PIXEL_HEIGHT].
+ * @param config Font configuration (pixel_height in [1,
+ * MT_FONT_MAX_PIXEL_HEIGHT]).
  * @param out Receives the newly allocated font on success; release with
  * mt_font_destroy(). Unchanged on error.
  * @return MT_SUCCESS, MT_ERROR_UNSUPPORTED in headless builds,
  * MT_ERROR_INVALID_ARGUMENT for invalid parameters or corrupt/oversized font
  * data, or MT_ERROR_OUT_OF_MEMORY on allocation failure.
  */
-MtResult mt_font_load_memory(const void *data, size_t bytes, float pixel_height,
-                             MtFont **out);
+MtResult mt_font_load_memory(const void *data, size_t bytes,
+                             MtFontConfig config, MtFont **out);
 
 /**
  * @brief Destroys a custom font and releases its CPU and GPU glyph caches.

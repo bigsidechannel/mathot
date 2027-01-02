@@ -5,9 +5,14 @@
 #include <stdio.h>
 #include <string.h>
 
-static const uint8_t *font_px(const MtImage *img, unsigned x, unsigned y) {
-  CHECK(x < img->width && y < img->height);
-  return img->rgba + ((size_t)y * img->width + x) * 4u;
+typedef struct {
+  unsigned x;
+  unsigned y;
+} PxCoord;
+
+static const uint8_t *font_px(const MtImage *img, PxCoord pt) {
+  CHECK(pt.x < img->width && pt.y < img->height);
+  return img->rgba + ((size_t)pt.y * img->width + pt.x) * 4u;
 }
 
 static bool font_px_lit(const uint8_t *px) {
@@ -20,7 +25,7 @@ static unsigned count_lit_in_box(const MtImage *img, MtRect box,
   unsigned outside = 0u;
   for (unsigned y = 0u; y < img->height; ++y) {
     for (unsigned x = 0u; x < img->width; ++x) {
-      if (!font_px_lit(font_px(img, x, y)))
+      if (!font_px_lit(font_px(img, (PxCoord){x, y})))
         continue;
       if ((float)x >= box.x - 2.0f && (float)x <= box.x + box.width + 2.0f &&
           (float)y >= box.y - 2.0f && (float)y <= box.y + box.height + 2.0f)
@@ -41,8 +46,9 @@ void mt_test_ui_font_gpu(MtRenderer *r) {
   CHECK(ttf_build_test_font(&min_ttf, false));
 
   MtFont *font = NULL;
-  CHECK(mt_font_load_memory(full_ttf.data, full_ttf.len, 24.0f, &font) ==
-        MT_SUCCESS);
+  CHECK(mt_font_load_memory(full_ttf.data, full_ttf.len,
+                            (MtFontConfig){.pixel_height = 24.0f},
+                            &font) == MT_SUCCESS);
   CHECK(font != NULL);
 
   // 1. Custom TTF draw (ASCII + Turkish UTF-8 + multi-line), batched in 1 draw.
@@ -75,8 +81,9 @@ void mt_test_ui_font_gpu(MtRenderer *r) {
   // 2. Missing glyph fallback: both .notdef glyph (full_ttf) and synthetic box
   // (min_ttf with empty .notdef and no '?').
   MtFont *min_font = NULL;
-  CHECK(mt_font_load_memory(min_ttf.data, min_ttf.len, 24.0f, &min_font) ==
-        MT_SUCCESS);
+  CHECK(mt_font_load_memory(min_ttf.data, min_ttf.len,
+                            (MtFontConfig){.pixel_height = 24.0f},
+                            &min_font) == MT_SUCCESS);
   CHECK(!mt_font_has_glyph(font, 0x2603u));
   CHECK(!mt_font_has_glyph(min_font, 0x2603u));
 
@@ -132,7 +139,8 @@ void mt_test_ui_font_gpu(MtRenderer *r) {
   bool sys_tested = false;
   for (size_t i = 0u; i < sizeof(sys_fonts) / sizeof(sys_fonts[0]); ++i) {
     MtFont *sys_font = NULL;
-    if (mt_font_load_file(sys_fonts[i], 22.0f, &sys_font) == MT_SUCCESS) {
+    if (mt_font_load_file(sys_fonts[i], (MtFontConfig){.pixel_height = 22.0f},
+                          &sys_font) == MT_SUCCESS) {
       CHECK(mt_ui_draw_text(r, sys_font, (MtVec2){16.0f, 20.0f}, 1.0f,
                             "Mathot C23 Şehir",
                             (MtColor){1, 1, 1, 1}) == MT_SUCCESS);
@@ -161,8 +169,9 @@ void mt_test_ui_font_gpu(MtRenderer *r) {
                          &w2) == MT_SUCCESS);
   CHECK(mt_renderer_create(w2, &r2) == MT_SUCCESS);
   MtFont *late_font = NULL;
-  CHECK(mt_font_load_memory(full_ttf.data, full_ttf.len, 20.0f, &late_font) ==
-        MT_SUCCESS);
+  CHECK(mt_font_load_memory(full_ttf.data, full_ttf.len,
+                            (MtFontConfig){.pixel_height = 20.0f},
+                            &late_font) == MT_SUCCESS);
   CHECK(mt_ui_draw_text(r2, late_font, (MtVec2){12.0f, 12.0f}, 1.0f, "Detach",
                         (MtColor){1, 1, 1, 1}) == MT_SUCCESS);
   CHECK(mt_renderer_present(r2, (MtColor){0, 0, 0, 1}) == MT_SUCCESS);

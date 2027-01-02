@@ -192,10 +192,10 @@ fonta bağlıdır.
 
 - **Public C23 API (`include/mathot/ui.h`, İngilizce Doxygen):**
   - Sabitler: `MT_FONT_MAX_BYTES = 32 * 1024 * 1024` (32 MiB), `MT_FONT_MAX_PIXEL_HEIGHT = 256` (1..256 px).
-  - Türler: opak `MtFont`, değer yapısı `MtFontMetrics` (`pixel_height`, `ascent`, `descent`, `line_gap`, `line_height`).
+  - Türler: opak `MtFont`, değer yapıları `MtFontConfig` (`pixel_height`) ve `MtFontMetrics` (`pixel_height`, `ascent`, `descent`, `line_gap`, `line_height`).
   - Yaşam döngüsü ve sorgular (başlıkta her zaman tanımlı):
-    - `mt_font_load_file(const char *path, float pixel_height, MtFont **out)`
-    - `mt_font_load_memory(const void *data, size_t bytes, float pixel_height, MtFont **out)`
+    - `mt_font_load_file(const char *path, MtFontConfig config, MtFont **out)`
+    - `mt_font_load_memory(const void *data, size_t bytes, MtFontConfig config, MtFont **out)`
     - `mt_font_destroy(MtFont *font)`
     - `mt_font_metrics(const MtFont *font, MtFontMetrics *out)`
     - `mt_font_measure(const MtFont *font, float scale, const char *utf8, MtVec2 *out)`

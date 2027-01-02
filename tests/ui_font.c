@@ -5,7 +5,11 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+
+static void copy_u8(uint8_t *dst, const uint8_t *src, size_t n) {
+  for (size_t i = 0u; i < n; ++i)
+    dst[i] = src[i];
+}
 
 static void patch_u32(uint8_t *p, uint32_t v) {
   p[0] = (uint8_t)(v >> 24u);
@@ -19,9 +23,10 @@ static void patch_u16(uint8_t *p, uint16_t v) {
   p[1] = (uint8_t)(v & 0xFFu);
 }
 
-static size_t find_table_off(const uint8_t *ttf, size_t len, uint32_t tag) {
-  if (len < 12u)
+static size_t find_table_off(const TtfTestBuf *buf, uint32_t tag) {
+  if (!buf || buf->len < 12u)
     return 0u;
+  const uint8_t *ttf = buf->data;
   const uint16_t n = (uint16_t)(((unsigned)ttf[4] << 8u) | (unsigned)ttf[5]);
   for (uint16_t i = 0u; i < n; ++i) {
     const size_t rec = 12u + (size_t)i * 16u;
@@ -51,60 +56,60 @@ static void test_ttf_validator(const TtfTestBuf *valid) {
   CHECK(mut != NULL);
 
   // 1. Bad SFNT magic (OTTO / garbage).
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u32(mut, 0x4F54544Fu);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
   // 2. Zero tables & excessive tables.
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u16(mut + 4u, 0u);
   CHECK(!mt_ttf_validate(mut, valid->len));
   patch_u16(mut + 4u, 65u);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
   // 3. Table offset past EOF & overflow.
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u32(mut + 12u + 8u, 0xFFFFFFF0u);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
   // 4. Bad head magic, zero unitsPerEm, invalid indexToLocFormat.
-  const size_t head_off = find_table_off(valid->data, valid->len, 0x68656164u);
+  const size_t head_off = find_table_off(valid, 0x68656164u);
   CHECK(head_off > 0u);
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u32(mut + head_off + 12u, 0xDEADBEEFu);
   CHECK(!mt_ttf_validate(mut, valid->len));
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u16(mut + head_off + 18u, 0u);
   CHECK(!mt_ttf_validate(mut, valid->len));
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u16(mut + head_off + 50u, 2u);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
   // 5. Non-monotonic loca offset.
-  const size_t loca_off = find_table_off(valid->data, valid->len, 0x6C6F6361u);
+  const size_t loca_off = find_table_off(valid, 0x6C6F6361u);
   CHECK(loca_off > 0u);
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u16(mut + loca_off, 500u);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
   // 6. Out-of-bounds cmap subtable offset.
-  const size_t cmap_off = find_table_off(valid->data, valid->len, 0x636D6170u);
+  const size_t cmap_off = find_table_off(valid, 0x636D6170u);
   CHECK(cmap_off > 0u);
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u32(mut + cmap_off + 8u, 999999u);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
   // 7. Corrupt glyf endPtsOfContours past point count / glyph length.
-  const size_t glyf_off = find_table_off(valid->data, valid->len, 0x676C7966u);
+  const size_t glyf_off = find_table_off(valid, 0x676C7966u);
   CHECK(glyf_off > 0u);
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u16(mut + glyf_off + 10u, 999u);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
   // 8. Corrupt kern pair count overflow.
-  const size_t kern_off = find_table_off(valid->data, valid->len, 0x6B65726Eu);
+  const size_t kern_off = find_table_off(valid, 0x6B65726Eu);
   CHECK(kern_off > 0u);
-  memcpy(mut, valid->data, valid->len);
+  copy_u8(mut, valid->data, valid->len);
   patch_u16(mut + kern_off + 10u, 5000u);
   CHECK(!mt_ttf_validate(mut, valid->len));
 
@@ -126,10 +131,11 @@ int main(void) {
   // preserves all caller outputs.
   MtFont *sentinel_font = (MtFont *)(uintptr_t)0x1234u;
   MtFont *font_out = sentinel_font;
-  CHECK(mt_font_load_file("missing.ttf", 24.0f, &font_out) ==
+  const MtFontConfig cfg24 = {.pixel_height = 24.0f};
+  CHECK(mt_font_load_file("missing.ttf", cfg24, &font_out) ==
         MT_ERROR_UNSUPPORTED);
   CHECK(font_out == sentinel_font);
-  CHECK(mt_font_load_memory(valid.data, valid.len, 24.0f, &font_out) ==
+  CHECK(mt_font_load_memory(valid.data, valid.len, cfg24, &font_out) ==
         MT_ERROR_UNSUPPORTED);
   CHECK(font_out == sentinel_font);
 
@@ -150,35 +156,41 @@ int main(void) {
   MtFont *sentinel_font = (MtFont *)(uintptr_t)0x1234u;
   MtFont *out = sentinel_font;
 
+  const MtFontConfig cfg24 = {.pixel_height = 24.0f};
   // Invalid memory load arguments preserve output.
-  CHECK(mt_font_load_memory(NULL, valid.len, 24.0f, &out) ==
+  CHECK(mt_font_load_memory(NULL, valid.len, cfg24, &out) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(out == sentinel_font);
-  CHECK(mt_font_load_memory(valid.data, 0u, 24.0f, &out) ==
-        MT_ERROR_INVALID_ARGUMENT);
-  CHECK(out == sentinel_font);
-  CHECK(mt_font_load_memory(valid.data, valid.len, 0.0f, &out) ==
-        MT_ERROR_INVALID_ARGUMENT);
-  CHECK(out == sentinel_font);
-  CHECK(mt_font_load_memory(valid.data, valid.len, -4.0f, &out) ==
-        MT_ERROR_INVALID_ARGUMENT);
-  CHECK(out == sentinel_font);
-  CHECK(mt_font_load_memory(valid.data, valid.len, NAN, &out) ==
+  CHECK(mt_font_load_memory(valid.data, 0u, cfg24, &out) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(out == sentinel_font);
   CHECK(mt_font_load_memory(valid.data, valid.len,
-                            (float)MT_FONT_MAX_PIXEL_HEIGHT + 1.0f,
+                            (MtFontConfig){.pixel_height = 0.0f},
                             &out) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(out == sentinel_font);
-  CHECK(mt_font_load_memory("not a ttf", 9u, 24.0f, &out) ==
+  CHECK(mt_font_load_memory(valid.data, valid.len,
+                            (MtFontConfig){.pixel_height = -4.0f},
+                            &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(out == sentinel_font);
+  CHECK(mt_font_load_memory(valid.data, valid.len,
+                            (MtFontConfig){.pixel_height = NAN},
+                            &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(out == sentinel_font);
+  CHECK(mt_font_load_memory(
+            valid.data, valid.len,
+            (MtFontConfig){.pixel_height =
+                               (float)MT_FONT_MAX_PIXEL_HEIGHT + 1.0f},
+            &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(out == sentinel_font);
+  CHECK(mt_font_load_memory("not a ttf", 9u, cfg24, &out) ==
         MT_ERROR_INVALID_ARGUMENT);
   CHECK(out == sentinel_font);
-  CHECK(mt_font_load_memory(valid.data, valid.len, 24.0f, NULL) ==
+  CHECK(mt_font_load_memory(valid.data, valid.len, cfg24, NULL) ==
         MT_ERROR_INVALID_ARGUMENT);
 
   // Valid memory load + metrics + glyph coverage + measurement.
   MtFont *font = NULL;
-  CHECK(mt_font_load_memory(valid.data, valid.len, 24.0f, &font) == MT_SUCCESS);
+  CHECK(mt_font_load_memory(valid.data, valid.len, cfg24, &font) == MT_SUCCESS);
   CHECK(font != NULL);
 
   MtFontMetrics metrics = {0};
@@ -242,9 +254,9 @@ int main(void) {
 
   // File load: missing file, invalid path, corrupt file, and valid file.
   out = sentinel_font;
-  CHECK(mt_font_load_file("", 24.0f, &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_font_load_file("", cfg24, &out) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(out == sentinel_font);
-  CHECK(mt_font_load_file("definitely_missing_mathot_font.ttf", 24.0f, &out) ==
+  CHECK(mt_font_load_file("definitely_missing_mathot_font.ttf", cfg24, &out) ==
         MT_ERROR_IO);
   CHECK(out == sentinel_font);
 
@@ -261,11 +273,11 @@ int main(void) {
   fclose(fp);
 
   out = sentinel_font;
-  CHECK(mt_font_load_file(tmp_bad, 24.0f, &out) == MT_ERROR_INVALID_ARGUMENT);
+  CHECK(mt_font_load_file(tmp_bad, cfg24, &out) == MT_ERROR_INVALID_ARGUMENT);
   CHECK(out == sentinel_font);
 
   MtFont *file_font = NULL;
-  CHECK(mt_font_load_file(tmp_good, 24.0f, &file_font) == MT_SUCCESS);
+  CHECK(mt_font_load_file(tmp_good, cfg24, &file_font) == MT_SUCCESS);
   CHECK(file_font != NULL);
   MtVec2 sz_file = {0};
   CHECK(mt_font_measure(file_font, 1.0f, "Merhaba Şehir", &sz_file) ==

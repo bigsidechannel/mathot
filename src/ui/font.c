@@ -9,19 +9,20 @@
 
 #ifndef MATHOT_HAS_GRAPHICS
 
-MtResult mt_font_load_file(const char *path, float pixel_height, MtFont **out) {
+MtResult mt_font_load_file(const char *path, MtFontConfig config,
+                           MtFont **out) {
   (void)path;
-  (void)pixel_height;
+  (void)config;
   (void)out;
   return MT_FAIL(NULL, MT_ERROR_UNSUPPORTED, "ui", "font_load_file",
                  "Custom font loading requires MATHOT_GRAPHICS");
 }
 
-MtResult mt_font_load_memory(const void *data, size_t bytes, float pixel_height,
-                             MtFont **out) {
+MtResult mt_font_load_memory(const void *data, size_t bytes,
+                             MtFontConfig config, MtFont **out) {
   (void)data;
   (void)bytes;
-  (void)pixel_height;
+  (void)config;
   (void)out;
   return MT_FAIL(NULL, MT_ERROR_UNSUPPORTED, "ui", "font_load_memory",
                  "Custom font loading requires MATHOT_GRAPHICS");
@@ -55,7 +56,16 @@ bool mt_font_has_glyph(const MtFont *font, uint32_t codepoint) {
 #else
 
 #include "../renderer/renderer_hooks.h"
-#include <string.h>
+
+static void copy_u8(uint8_t *dst, const uint8_t *src, size_t n) {
+  for (size_t i = 0u; i < n; ++i)
+    dst[i] = src[i];
+}
+
+static void copy_chars(char *dst, const char *src, size_t n) {
+  for (size_t i = 0u; i < n; ++i)
+    dst[i] = src[i];
+}
 
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -262,8 +272,8 @@ static bool atlas_grow(MtFont *font) {
   for (uint32_t y = 0; y < font->atlas_h; ++y) {
     const size_t src_off = (size_t)y * (size_t)font->atlas_w * 4u;
     const size_t dst_off = (size_t)y * (size_t)new_w * 4u;
-    memcpy(buf + dst_off, font->atlas_rgba + src_off,
-           (size_t)font->atlas_w * 4u);
+    copy_u8(buf + dst_off, font->atlas_rgba + src_off,
+            (size_t)font->atlas_w * 4u);
   }
   free(font->atlas_rgba);
   font->atlas_rgba = buf;
@@ -525,8 +535,9 @@ static MtResult font_sync_atlas_texture(MtRenderer *renderer, MtFont *font) {
   return MT_SUCCESS;
 }
 
-MtResult mt_font_load_memory(const void *data, size_t bytes, float pixel_height,
-                             MtFont **out) {
+MtResult mt_font_load_memory(const void *data, size_t bytes,
+                             MtFontConfig config, MtFont **out) {
+  const float pixel_height = config.pixel_height;
   if (!data || !out || bytes == 0u || bytes > (size_t)MT_FONT_MAX_BYTES ||
       !valid_pixel_height(pixel_height))
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "font_load_memory",
@@ -545,7 +556,7 @@ MtResult mt_font_load_memory(const void *data, size_t bytes, float pixel_height,
     return MT_FAIL(NULL, MT_ERROR_OUT_OF_MEMORY, "ui", "font_load_memory",
                    "Cannot copy TrueType font bytes");
   }
-  memcpy(font->ttf_bytes, data, bytes);
+  copy_u8(font->ttf_bytes, (const uint8_t *)data, bytes);
   font->ttf_size = bytes;
 
   if (!stbtt_InitFont(&font->info, font->ttf_bytes, 0)) {
@@ -591,8 +602,9 @@ MtResult mt_font_load_memory(const void *data, size_t bytes, float pixel_height,
   return MT_SUCCESS;
 }
 
-MtResult mt_font_load_file(const char *path, float pixel_height, MtFont **out) {
-  if (!path || !*path || !out || !valid_pixel_height(pixel_height))
+MtResult mt_font_load_file(const char *path, MtFontConfig config,
+                           MtFont **out) {
+  if (!path || !*path || !out || !valid_pixel_height(config.pixel_height))
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "font_load_file",
                    "Invalid font path, pixel height or output");
 
@@ -630,7 +642,7 @@ MtResult mt_font_load_file(const char *path, float pixel_height, MtFont **out) {
         buf = grown;
         cap = next;
       }
-      memcpy(buf + len, chunk, got);
+      copy_u8(buf + len, chunk, got);
       len += got;
     }
     if (got < sizeof(chunk)) {
@@ -650,7 +662,7 @@ MtResult mt_font_load_file(const char *path, float pixel_height, MtFont **out) {
     return MT_FAIL(NULL, MT_ERROR_INVALID_ARGUMENT, "ui", "font_load_file",
                    "Font file is empty");
   }
-  const MtResult res = mt_font_load_memory(buf, len, pixel_height, out);
+  const MtResult res = mt_font_load_memory(buf, len, config, out);
   free(buf);
   return res;
 }
@@ -865,7 +877,7 @@ static bool font_wrap_append(FontWrapBuf *b, const char *src, size_t n) {
     b->data = grown;
     b->cap = next;
   }
-  memcpy(b->data + b->len, src, n);
+  copy_chars(b->data + b->len, src, n);
   b->len += n;
   b->data[b->len] = '\0';
   return true;
