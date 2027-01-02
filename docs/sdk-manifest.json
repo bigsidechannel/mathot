@@ -16,37 +16,37 @@
           "name": "mt_accessibility_default",
           "returns": "MtAccessibility",
           "params": "void",
-          "brief": "Metin ölçekleme, azaltılmış hareket, yüksek karşıtlık ve renk körlüğü uyarlama profili."
+          "brief": "Text scaling, reduced motion, high contrast, and colorblind adaptation profile."
         },
         {
           "name": "mt_accessibility_scale_font",
           "returns": "MtResult",
           "params": "const MtAccessibility *profile, float base_px, float *out_px",
-          "brief": "Temel yazı boyutunu erişilebilirlik profiliyle ölçekler."
+          "brief": "Scales a base font size using the accessibility profile."
         },
         {
           "name": "mt_color_accessibility",
           "returns": "MtColor",
           "params": "MtColor color, MtColorblindMode mode, bool high_contrast",
-          "brief": "Doğrusal RGBA rengini seçilen renk körlüğü ve yüksek karşıtlık kipine göre dönüştürür."
+          "brief": "Transforms a linear RGBA color according to the selected colorblind and high contrast mode."
         },
         {
           "name": "mt_color_luminance",
           "returns": "float",
           "params": "MtColor color",
-          "brief": "Ön plan ve arka plan renk çifti (karşıtlık ölçümü için)."
+          "brief": "Foreground and background color pair (for contrast measurement)."
         },
         {
           "name": "mt_color_contrast_ratio",
           "returns": "float",
           "params": "MtColorPair pair",
-          "brief": "İki doğrusal renk arasındaki WCAG göreli karşıtlık oranını hesaplar."
+          "brief": "Computes the WCAG relative contrast ratio between two linear colors."
         },
         {
           "name": "mt_color_grayscale",
           "returns": "MtColor",
           "params": "MtColor color",
-          "brief": "Doğrusal RGBA rengini saydamlık kanalını koruyarak gri tonlamaya dönüştürür."
+          "brief": "Converts a linear RGBA color to grayscale while preserving the alpha channel."
         }
       ]
     },
@@ -67,49 +67,49 @@
           "name": "mt_raycast_aabb2",
           "returns": "MtResult",
           "params": "MtRay2 ray, MtAabb2 box, MtRayHit2 *out",
-          "brief": "2D ışın izleme, OBB çarpışma (SAT), A* yol bulma ve AI yapıları."
+          "brief": "2D ray casting, OBB collision (SAT), A* pathfinding, and AI structures."
         },
         {
           "name": "mt_raycast_circle2",
           "returns": "MtResult",
           "params": "MtRay2 ray, MtCircle2 circle, MtRayHit2 *out",
-          "brief": "Işının 2D daire ile en yakın kesişimini hesaplar."
+          "brief": "Computes the nearest intersection of a ray with a 2D circle."
         },
         {
           "name": "mt_raycast_aabb2_filtered",
           "returns": "MtResult",
           "params": "MtRay2 ray, MtLayerFilter ray_filter, const MtRayTarget2 *targets, size_t target_count, MtRayLayerHit2 *out",
-          "brief": "Işını karşılıklı katman/maske eşleşen AABB hedefleriyle sınar ve en yakın kesişimi döndürür. Eşit uzaklıkta daha düşük dizi dizinli hedef seçilir."
+          "brief": "Tests a ray against AABB targets with mutually matching layer/mask and returns the nearest intersection. On equal distance, the target with the lower array index is chosen."
         },
         {
           "name": "mt_collide_obb2",
           "returns": "MtResult",
           "params": "MtObb2 a, MtObb2 b, bool *out_hit",
-          "brief": "İki döndürülmüş 2D kutunun (OBB) SAT çarpışma testini yapar."
+          "brief": "Performs the SAT collision test of two rotated 2D boxes (OBB)."
         },
         {
           "name": "mt_astar_tilemap",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtPathQuery query, MtTileCoord *out_path, size_t max_steps, size_t *out_len",
-          "brief": "Karo haritasında boş (tile == 0) hücreler üzerinden 4-komşulu A* en kısa yolunu bulur."
+          "brief": "Finds the 4-neighbor A* shortest path through empty (tile == 0) cells of a tilemap."
         },
         {
           "name": "mt_astar_tilemap_weighted",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtPathQuery query, MtPathCostOptions options, MtTileCoord *out_path, size_t max_steps, size_t *out_len",
-          "brief": "Ağırlıklı A* yol bulma için tehlike/maliyet katmanı ayarları."
+          "brief": "Danger/cost layer settings for weighted A* pathfinding."
         },
         {
           "name": "mt_bt_sequence",
           "returns": "MtBtStatus",
           "params": "const MtBtStatus *children, size_t count",
-          "brief": "Sıralı davranış ağacı (Sequence): tümü başarılıysa SUCCESS."
+          "brief": "Sequence behavior tree node: SUCCESS if all children succeed."
         },
         {
           "name": "mt_bt_selector",
           "returns": "MtBtStatus",
           "params": "const MtBtStatus *children, size_t count",
-          "brief": "Seçici davranış ağacı (Selector): biri başarılıysa SUCCESS."
+          "brief": "Selector behavior tree node: SUCCESS if any child succeeds."
         }
       ]
     },
@@ -130,55 +130,55 @@
           "name": "mt_anim_validate",
           "returns": "MtResult",
           "params": "MtAnimClip clip, uint64_t *total_duration_ns",
-          "brief": "Deterministik sprite animasyon zamanlaması ve durum geçişleri."
+          "brief": "Deterministic sprite animation timing and state transitions."
         },
         {
           "name": "mt_anim_init",
           "returns": "MtResult",
           "params": "MtAnimClip clip, MtAnimState *out",
-          "brief": "Klibi doğrulayıp animasyon durumunu ilk karede başlatır."
+          "brief": "Validates the clip and initializes the animation state at the first frame."
         },
         {
           "name": "mt_anim_restart",
           "returns": "MtResult",
           "params": "MtAnimClip clip, MtAnimState *state",
-          "brief": "Oynatmayı ilk kareye ve sıfır zamana döndürüp yeniden başlatır."
+          "brief": "Rewinds playback to the first frame and zero time, then restarts."
         },
         {
           "name": "mt_anim_pause",
           "returns": "MtResult",
           "params": "MtAnimState *state",
-          "brief": "Oynatmayı mevcut kare ve zamanda duraklatır."
+          "brief": "Pauses playback at the current frame and time."
         },
         {
           "name": "mt_anim_resume",
           "returns": "MtResult",
           "params": "MtAnimState *state",
-          "brief": "Duraklatılmış ve tamamlanmamış oynatmayı kaldığı yerden sürdürür. Tamamlanmış tek seferlik klip mt_anim_restart ile yeniden başlatılır."
+          "brief": "Resumes a paused, unfinished playback from where it stopped. A finished one-shot clip is restarted with mt_anim_restart."
         },
         {
           "name": "mt_anim_step",
           "returns": "MtResult",
           "params": "MtAnimClip clip, MtAnimState *state, uint64_t delta_ns",
-          "brief": "Animasyon durumunu nanosaniye cinsinden verilen aralıkla ilerletir. Aynı toplam süre farklı pozitif aralıklarla bölündüğünde aynı kare ve kare içi zamana ulaşır. Duraklatılmış veya tamamlanmış durumda değişmez."
+          "brief": "Advances the animation state by the given interval in nanoseconds. Splitting the same total duration into different positive intervals reaches the same frame and in-frame time. A paused or finished state is unchanged."
         },
         {
           "name": "mt_anim_current_frame",
           "returns": "MtResult",
           "params": "MtAnimClip clip, const MtAnimState *state, uint32_t *out_frame_index",
-          "brief": "Tek bir geçişte tek seferlik izlenen en fazla olay kimliği."
+          "brief": "Maximum number of event IDs tracked once per transition."
         },
         {
           "name": "mt_anim_transition_begin",
           "returns": "MtResult",
           "params": "MtAnimClip from_clip, const MtAnimState *from_state, MtAnimClip to_clip, uint64_t duration_ns, MtAnimTransition *out",
-          "brief": "Çıkan klipten giren klibe deterministik bir geçiş başlatır. Süre sıfırsa geçiş doğrudan tamamlanmış olarak giren klibe devredilir."
+          "brief": "Starts a deterministic transition from the outgoing clip to the incoming clip. If the duration is zero, the transition is immediately completed and handed over to the incoming clip."
         },
         {
           "name": "mt_anim_transition_step",
           "returns": "MtResult",
           "params": "MtAnimTransition *transition, MtAnimTransitionStep step, MtAnimTransitionOut *out",
-          "brief": "Animasyon geçişini ilerletir ve olayları geçiş başına bir kez döndürür. Aynı olay kimliği çıkan ve giren klipte birlikte bulunsa bile aktif geçiş boyunca yalnızca bir kez üretilir. Çıktı tamponu dolsa da count toplam tetiklenen sayıyı bildirir; kapasite dışındaki kimlikler yazılmaz."
+          "brief": "Advances the animation transition and returns events once per transition. Even when the same event ID exists in both the outgoing and incoming clip, it is emitted only once during the active transition. Even if the output buffer fills up, count reports the total triggered count; IDs beyond the capacity are not written."
         }
       ]
     },
@@ -195,91 +195,91 @@
           "name": "mt_audio_create",
           "returns": "MtResult",
           "params": "MtResources *resources, MtAudioMode mode, MtAudio **out",
-          "brief": "48 kHz stereo ses çıkışı veya aygıtsız PCM üretimi."
+          "brief": "48 kHz stereo audio output or device-less PCM generation."
         },
         {
           "name": "mt_audio_destroy",
           "returns": "void",
           "params": "MtAudio *audio",
-          "brief": "Tüm oynatımları durdurur, varlıkları ve motoru bırakır. NULL etkisiz."
+          "brief": "Stops all playbacks and releases assets and the engine. NULL is a no-op."
         },
         {
           "name": "mt_audio_play",
           "returns": "MtResult",
           "params": "MtAudio *audio, MtAsset asset, MtPlayback playback, MtVoice *out",
-          "brief": "WAV, FLAC veya MP3 ikili varlığından bağımsız oynatım başlatır."
+          "brief": "Starts an independent playback from a WAV, FLAC, or MP3 binary asset."
         },
         {
           "name": "mt_audio_volume",
           "returns": "MtResult",
           "params": "MtAudio *audio, MtVoice voice, float volume",
-          "brief": "Geçerli oynatımın düzeyini [0,1] aralığında değiştirir. Hatalı kimlik veya değer MT_ERROR_INVALID_ARGUMENT döndürür, düzeyi korur."
+          "brief": "Changes the level of a valid playback within [0,1]. An invalid identifier or value returns MT_ERROR_INVALID_ARGUMENT and preserves the level."
         },
         {
           "name": "mt_audio_stop",
           "returns": "MtResult",
           "params": "MtAudio *audio, MtVoice voice",
-          "brief": "Belirtilen oynatımı ve varlık başvurusunu bırakır. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir."
+          "brief": "Releases the specified playback and asset reference. An invalid identifier returns MT_ERROR_INVALID_ARGUMENT."
         },
         {
           "name": "mt_audio_playing",
           "returns": "bool",
           "params": "const MtAudio *audio, MtVoice voice",
-          "brief": "Geçerli kimlik çalıyorsa true, bitmiş veya geçersizse false."
+          "brief": "True if a valid identifier is playing, false if finished or invalid."
         },
         {
           "name": "mt_audio_collect",
           "returns": "void",
           "params": "MtAudio *audio",
-          "brief": "Doğal olarak biten oynatımları ve varlıklarını bırakır. NULL etkisiz."
+          "brief": "Releases playbacks that ended naturally and their assets. NULL is a no-op."
         },
         {
           "name": "mt_audio_mix",
           "returns": "MtResult",
           "params": "MtAudio *audio, float *stereo, uint32_t frames",
-          "brief": "Aygıtsız motorun karışımını çağıran belleğine yazar."
+          "brief": "Writes the device-less engine's mix into caller memory."
         },
         {
           "name": "mt_audio_play_bus",
           "returns": "MtResult",
           "params": "MtAudio *audio, MtAsset asset, MtVoiceSpec spec, MtVoice *out",
-          "brief": "Veri yolu, doğrusal ses düzeyi, stereo konum ve döngü ayarları."
+          "brief": "Bus, linear volume, stereo position, and loop settings."
         },
         {
           "name": "mt_audio_pan",
           "returns": "MtResult",
           "params": "MtAudio *audio, MtVoice voice, float pan",
-          "brief": "Geçerli oynatımın stereo denge konumunu [-1,1] aralığında günceller."
+          "brief": "Updates the stereo balance position of a valid playback within [-1,1]."
         },
         {
           "name": "mt_audio_set_spatial",
           "returns": "MtResult",
           "params": "MtAudio *audio, MtVoice voice, const MtSpatialListener *listener, const MtSpatialSource *source",
-          "brief": "Dinleyici ve kaynak konumuna göre oynatımın zayıflama ve stereo konumunu günceller."
+          "brief": "Updates the playback's attenuation and stereo position from the listener and source positions."
         },
         {
           "name": "mt_audio_set_mixer",
           "returns": "MtResult",
           "params": "MtAudio *audio, const MtAudioBusMixer *mixer",
-          "brief": "Motorun çoklu veri yolu mikser durumunu günceller ve tüm etkin oynatımlara uygular."
+          "brief": "Updates the engine's multi-bus mixer state and applies it to all active playbacks."
         },
         {
           "name": "mt_audio_stop_bus",
           "returns": "MtResult",
           "params": "MtAudio *audio, MtAudioBus bus",
-          "brief": "Belirtilen veri yolundaki tüm etkin oynatımları durdurur ve varlık başvurularını bırakır."
+          "brief": "Stops all active playbacks on the specified bus and releases their asset references."
         },
         {
           "name": "mt_audio_stop_all",
           "returns": "void",
           "params": "MtAudio *audio",
-          "brief": "Tüm etkin oynatımları durdurur ve varlık başvurularını bırakır. NULL etkisizdir."
+          "brief": "Stops all active playbacks and releases their asset references. NULL is a no-op."
         },
         {
           "name": "mt_audio_voice_count",
           "returns": "size_t",
           "params": "const MtAudio *audio",
-          "brief": "Halen canlı olan oynatım sayısını döndürür. NULL için 0."
+          "brief": "Returns the number of playbacks still alive. 0 for NULL."
         }
       ]
     },
@@ -301,37 +301,37 @@
           "name": "mt_audio_spatial_gains",
           "returns": "MtResult",
           "params": "const MtSpatialListener *listener, const MtSpatialSource *source, MtStereoGains *out",
-          "brief": "2D uzamsal ses zayıflama/panning, mikser veri yolu kazancı ve tek kutuplu alçak geçiren (low-pass) DSP filtresi."
+          "brief": "2D spatial audio attenuation/panning, mixer bus gain, and single-pole low-pass DSP filter."
         },
         {
           "name": "mt_audio_mixer_gain",
           "returns": "MtResult",
           "params": "const MtAudioMixer *mixer, MtAudioBus bus, float *out_gain",
-          "brief": "Belirtilen mikser kanalının etkin doğrusal kazancını hesaplar."
+          "brief": "Computes the effective linear gain of the specified mixer channel."
         },
         {
           "name": "mt_dsp_lowpass_init",
           "returns": "MtResult",
           "params": "MtLowpassSpec spec, MtLowpassFilter *out",
-          "brief": "Tek kutuplu alçak geçiren DSP filtresini başlatır."
+          "brief": "Initializes the single-pole low-pass DSP filter."
         },
         {
           "name": "mt_dsp_lowpass_apply",
           "returns": "MtResult",
           "params": "MtLowpassFilter *filter, float *samples, size_t count",
-          "brief": "Mono kayan noktalı örnek dizisine yerinde alçak geçiren filtre uygular."
+          "brief": "Applies the low-pass filter in place to a mono floating-point sample array."
         },
         {
           "name": "mt_audio_bus_mixer_default",
           "returns": "MtAudioBusMixer",
           "params": "void",
-          "brief": "Çoklu veri yolu mikserinde desteklenen kanal sayısı."
+          "brief": "Number of channels supported by the multi-bus mixer."
         },
         {
           "name": "mt_audio_bus_mixer_gain",
           "returns": "MtResult",
           "params": "const MtAudioBusMixer *mixer, MtAudioBus bus, float *out_gain",
-          "brief": "Susturma ve solo kurallarıyla belirtilen kanalın etkin doğrusal kazancını hesaplar. Herhangi bir kanalda solo etkinse solo olmayan kanallar sıfır kazanç alır."
+          "brief": "Computes the effective linear gain of the specified channel under mute and solo rules. If any channel is soloed, non-solo channels receive zero gain."
         }
       ]
     },
@@ -348,37 +348,37 @@
           "name": "mt_bt_init",
           "returns": "void",
           "params": "MtBtTree *tree",
-          "brief": "Sabit kapasiteli, dinamik bellek ayırmayan yapay zekâ davranış ağacı (Behavior Tree: Leaf, Sequence, Selector, Inverter)."
+          "brief": "Fixed-capacity, allocation-free artificial intelligence behavior tree (Behavior Tree: Leaf, Sequence, Selector, Inverter)."
         },
         {
           "name": "mt_bt_add_leaf",
           "returns": "MtResult",
           "params": "MtBtTree *tree, MtBtLeafFn fn, uint16_t *out_id",
-          "brief": "Ağaca yeni bir yaprak düğüm ekler."
+          "brief": "Adds a new leaf node to the tree."
         },
         {
           "name": "mt_bt_add_composite",
           "returns": "MtResult",
           "params": "MtBtTree *tree, MtBtNodeKind kind, uint16_t *out_id",
-          "brief": "Ağaca bileşik (Sequence, Selector, Inverter) düğüm ekler."
+          "brief": "Adds a composite (Sequence, Selector, Inverter) node to the tree."
         },
         {
           "name": "mt_bt_attach",
           "returns": "MtResult",
           "params": "MtBtTree *tree, MtBtLinkSpec link",
-          "brief": "Bir alt düğümü bileşik üst düğüme bağlar."
+          "brief": "Attaches a child node to a composite parent node."
         },
         {
           "name": "mt_bt_set_root",
           "returns": "MtResult",
           "params": "MtBtTree *tree, uint16_t root_id",
-          "brief": "Ağacın kök düğümünü belirler."
+          "brief": "Sets the root node of the tree."
         },
         {
           "name": "mt_bt_tick",
           "returns": "MtResult",
           "params": "const MtBtTree *tree, void *blackboard, MtBtStatus *out_status",
-          "brief": "Davranış ağacını kök düğümden başlayarak bir adım yürütür."
+          "brief": "Executes one step of the behavior tree starting from the root node."
         }
       ]
     },
@@ -395,67 +395,67 @@
           "name": "mt_console_create",
           "returns": "MtResult",
           "params": "MtConsoleActions actions, MtConsole **out",
-          "brief": "Debug ve RelWithDebInfo derlemeleri için geliştirici konsolu."
+          "brief": "Developer console for Debug and RelWithDebInfo builds."
         },
         {
           "name": "mt_console_destroy",
           "returns": "void",
           "params": "MtConsole *console",
-          "brief": "Açık ölçümü iptal edip konsolu bırakır. NULL etkisizdir."
+          "brief": "Cancels an open measurement and releases the console. NULL is a no-op."
         },
         {
           "name": "mt_console_command",
           "returns": "MtResult",
           "params": "MtConsole *console, const char *command",
-          "brief": "Tek komut çalıştırır. Komut çağrıda geçerli, sıfır sonlu ASCII. fps ve log görünümü açıp kapatır. scene AD ve reload kayıtlı işlemleri çağırır. AD 1–63 harf, rakam, alt çizgi veya tire içerir. Başarı MT_SUCCESS, tanımsız komut veya eksik veri MT_ERROR_INVALID_ARGUMENT, uygulama hatası kendi kodunu döndürür. Hata geçmişe yazılır."
+          "brief": "Runs a single command. The command is valid for the call, NUL-terminated ASCII. Toggles the fps and log views. scene NAME and reload invoke the registered operations. NAME contains 1–63 letters, digits, underscores, or hyphens. Success returns MT_SUCCESS, an unknown command or missing data returns MT_ERROR_INVALID_ARGUMENT, an application error returns its own code. Errors are written to the history."
         },
         {
           "name": "mt_console_fps_visible",
           "returns": "bool",
           "params": "const MtConsole *console",
-          "brief": "FPS görünümü açık mı? NULL için false."
+          "brief": "Whether the FPS view is open. False for NULL."
         },
         {
           "name": "mt_console_log_visible",
           "returns": "bool",
           "params": "const MtConsole *console",
-          "brief": "Günlük görünümü açık mı? NULL için false."
+          "brief": "Whether the log view is open. False for NULL."
         },
         {
           "name": "mt_console_logger",
           "returns": "MtLogger",
           "params": "MtConsole *console",
-          "brief": "Konsol ömrü boyunca geçerli günlük alıcısı döndürür. NULL için sessiz alıcı. Kayıt metnini kopyalar."
+          "brief": "Returns a log sink valid for the console's lifetime. A silent sink for NULL. Copies the record text."
         },
         {
           "name": "mt_console_line",
           "returns": "const char",
           "params": "const MtConsole *console, unsigned index",
-          "brief": "En yenisi 0 olmak üzere son 16 satırdan birini ödünç verir. Sonraki kayda veya kapanışa kadar geçerlidir. Eksikse NULL döner."
+          "brief": "Borrows one of the last 16 lines, with the newest at index 0. Valid until the next record or closing. Returns NULL if missing."
         },
         {
           "name": "mt_console_begin_frame",
           "returns": "MtResult",
           "params": "MtConsole *console, uint64_t time_ns",
-          "brief": "Artan zaman kaynağından nanosaniye cinsinden başlangıç kaydeder. Açık ölçüm veya NULL durumunda MT_ERROR_INVALID_ARGUMENT, aksi halde MT_SUCCESS döner. Hata önceki durumu korur."
+          "brief": "Records the start in nanoseconds from an increasing time source. Returns MT_ERROR_INVALID_ARGUMENT for an open measurement or NULL state, otherwise MT_SUCCESS. An error preserves the previous state."
         },
         {
           "name": "mt_console_end_frame",
           "returns": "MtResult",
           "params": "MtConsole *console, MtFrameEnd end",
-          "brief": "Ölçümü bitirir. Aynı kaynaktan başlangıçtan büyük bitiş zamanı (ns) ve karedeki çizim çağrısı sayısını alır. Başarıda MT_SUCCESS, geçersiz durumda MT_ERROR_INVALID_ARGUMENT döner. Hata açık ölçümü ve son tamamlanan değerleri korur."
+          "brief": "Ends the measurement. Takes an end time (ns) greater than the start from the same source and the frame's draw call count. Returns MT_SUCCESS on success, MT_ERROR_INVALID_ARGUMENT on invalid state. An error preserves the open measurement and the last completed values."
         },
         {
           "name": "mt_console_cancel_frame",
           "returns": "void",
           "params": "MtConsole *console",
-          "brief": "Açık ölçümü sayaçları değiştirmeden bırakır. NULL etkisiz."
+          "brief": "Discards the open measurement without changing counters. NULL is a no-op."
         },
         {
           "name": "mt_console_metrics",
           "returns": "MtMetrics",
           "params": "const MtConsole *console",
-          "brief": "Son ölçüm kopyası. İlk bitişten önce ve NULL için sıfırlar."
+          "brief": "Copy of the last measurement. Zero before the first end and for NULL."
         }
       ]
     },
@@ -473,43 +473,43 @@
           "name": "mt_event_bus_init",
           "returns": "void",
           "params": "MtEventBus *bus",
-          "brief": "Sabit kapasiteli, dinamik bellek ayırmayan tür güvenli olay veri yolu (pub/sub FIFO kuyruğu) ve deterministik sonlu durum makinesi (FSM)."
+          "brief": "Fixed-capacity, allocation-free type-safe event bus (pub/sub FIFO queue) and deterministic finite state machine (FSM)."
         },
         {
           "name": "mt_event_bus_subscribe",
           "returns": "MtResult",
           "params": "MtEventBus *bus, MtEventSubSpec spec",
-          "brief": "Olay veri yoluna yeni bir abone ekler."
+          "brief": "Adds a new subscriber to the event bus."
         },
         {
           "name": "mt_event_bus_publish",
           "returns": "MtResult",
           "params": "MtEventBus *bus, MtBusEvent event",
-          "brief": "Olayı FIFO kuyruğunun sonuna ekler."
+          "brief": "Appends the event to the end of the FIFO queue."
         },
         {
           "name": "mt_event_bus_dispatch",
           "returns": "MtResult",
           "params": "MtEventBus *bus, size_t *out_dispatched",
-          "brief": "Kuyruktaki bekleyen tüm olayları FIFO sırayla abonelere dağıtır. Dağıtım sırasında yeni yayınlanan olaylar bir sonraki dispatch çağrısına bırakılır."
+          "brief": "Dispatches all pending events in the queue to subscribers in FIFO order. Events published during dispatch are deferred to the next dispatch call."
         },
         {
           "name": "mt_fsm_init",
           "returns": "MtResult",
           "params": "uint32_t initial_state, MtFsm *out",
-          "brief": "Sonlu durum makinesini başlangıç durumuyla kurar."
+          "brief": "Sets up the finite state machine with an initial state."
         },
         {
           "name": "mt_fsm_add_transition",
           "returns": "MtResult",
           "params": "MtFsm *fsm, MtFsmTransition transition",
-          "brief": "Durum makinesine deterministik bir geçiş kuralı ekler."
+          "brief": "Adds a deterministic transition rule to the state machine."
         },
         {
           "name": "mt_fsm_trigger",
           "returns": "MtResult",
           "params": "MtFsm *fsm, uint32_t trigger, bool *out_changed",
-          "brief": "Verilen tetikleyiciyi güncel duruma uygular."
+          "brief": "Applies the given trigger to the current state."
         }
       ]
     },
@@ -526,49 +526,49 @@
           "name": "mt_vfs_open",
           "returns": "MtResult",
           "params": "const char *root, MtVfs **out",
-          "brief": "Klasör ve paket tabanlı mantıksal yollar ve TOML değerleri."
+          "brief": "Folder- and package-based logical paths and TOML values."
         },
         {
           "name": "mt_vfs_open_package",
           "returns": "MtResult",
           "params": "const char *path, MtVfs **out",
-          "brief": "Yerel UTF-8 yoldan küçük bir .pak v1 arşivini belleğe alır. Başarıda out çağırana ait kökü alır. mt_vfs_close ile bırakılır. Geçersiz girdi, tahsis, eksik veya bozuk paket hatası çıktıyı korur."
+          "brief": "Loads a small .pak v1 archive from a local UTF-8 path into memory. On success out takes a caller-owned root. Released with mt_vfs_close. Invalid input, allocation, missing, or corrupt package errors preserve the output."
         },
         {
           "name": "mt_vfs_close",
           "returns": "void",
           "params": "MtVfs *files",
-          "brief": "Dosya kökünü bırakır. NULL etkisizdir."
+          "brief": "Releases the file root. NULL is a no-op."
         },
         {
           "name": "mt_vfs_read",
           "returns": "MtResult",
           "params": "const MtVfs *files, const char *path, MtBlob *out",
-          "brief": "Bağıl UTF-8 yolu okur. Ayraç eğik çizgidir."
+          "brief": "Reads a relative UTF-8 path. The separator is a forward slash."
         },
         {
           "name": "mt_blob_free",
           "returns": "void",
           "params": "MtBlob *blob",
-          "brief": "Çağıranın verisini bırakıp alanları sıfırlar. NULL etkisizdir."
+          "brief": "Releases the caller's data and zeroes the fields. NULL is a no-op."
         },
         {
           "name": "mt_settings_load",
           "returns": "MtResult",
           "params": "const MtVfs *files, const char *path, MtSettings **out",
-          "brief": "Yaşayan kökten UTF-8 mantıksal yoldaki TOML verisini ayrıştırır. Başarıda out bağımsız nesneyi alır, mt_settings_destroy ile bırakır. Hatalı TOML, geçersiz girdi, tahsis veya G/Ç hatası çıktıyı korur."
+          "brief": "Parses TOML data at a UTF-8 logical path from a live root. On success out takes an independent object, released with mt_settings_destroy. Invalid TOML, invalid input, allocation, or I/O errors preserve the output."
         },
         {
           "name": "mt_settings_destroy",
           "returns": "void",
           "params": "MtSettings *settings",
-          "brief": "Ayarları ve ödünç metinleri bırakır. NULL etkisizdir."
+          "brief": "Releases the settings and borrowed text. NULL is a no-op."
         },
         {
           "name": "mt_settings_get",
           "returns": "MtResult",
           "params": "const MtSettings *settings, const char *key, MtValueType type, MtValue *out",
-          "brief": "Noktayla ayrılmış 1–255 baytlık anahtarı seçilen türde okur."
+          "brief": "Reads a dot-separated 1–255 byte key as the selected type."
         }
       ]
     },
@@ -587,25 +587,25 @@
           "name": "mt_light2_sample",
           "returns": "MtResult",
           "params": "MtLight2 light, MtVec2 point, const MtOccluder2 *occluders, size_t occluder_count, float *out_level",
-          "brief": "2D ışık/gölge görüş hattı, 2D iskelet animasyonu ve zengin metin."
+          "brief": "2D light/shadow line of sight, 2D skeletal animation, and rich text."
         },
         {
           "name": "mt_skeleton2_solve",
           "returns": "MtResult",
           "params": "const MtBone2 *bones, size_t count, MtTransform2 *out_world",
-          "brief": "2D kemik hiyerarşisinin dünya dönüşümlerini hesaplar."
+          "brief": "Computes world transforms of a 2D bone hierarchy."
         },
         {
           "name": "mt_skeleton2_blend",
           "returns": "MtResult",
           "params": "MtSkeletonBlendSpec spec, MtBone2 *out_pose",
-          "brief": "İskelet poz karışımı girdisi."
+          "brief": "Skeleton pose blend input."
         },
         {
           "name": "mt_richtext_wrap",
           "returns": "MtResult",
           "params": "const char *utf8, MtRichTextLayout layout, MtRichTextMetrics *out",
-          "brief": "Renk etiketlerini ([color=...], [/color]) ayıklayıp metni kırar."
+          "brief": "Strips color tags ([color=...], [/color]) and wraps the text."
         }
       ]
     },
@@ -622,31 +622,31 @@
           "name": "mt_i18n_init",
           "returns": "MtResult",
           "params": "MtI18n *table, const char *default_locale",
-          "brief": "UTF-8 destekli anahtar-değer yerelleştirme tablosu, çalışma zamanı dil değişimi ve tekil/çoğul seçim yardımcısı."
+          "brief": "UTF-8-capable key-value localization table, runtime language switching, and singular/plural selection helper."
         },
         {
           "name": "mt_i18n_set_locale",
           "returns": "MtResult",
           "params": "MtI18n *table, const char *locale",
-          "brief": "Çalışma zamanında etkin dili değiştirir."
+          "brief": "Changes the active language at runtime."
         },
         {
           "name": "mt_i18n_add",
           "returns": "MtResult",
           "params": "MtI18n *table, MtI18nBinding binding",
-          "brief": "Tabloya yeni çeviri ekler veya aynı dil+anahtar varsa günceller."
+          "brief": "Adds a new translation to the table or updates an existing locale+key entry."
         },
         {
           "name": "mt_i18n_get",
           "returns": "const char",
           "params": "const MtI18n *table, const char *key",
-          "brief": "Etkin dilde anahtara karşılık gelen UTF-8 metni döndürür. Bulunamazsa anahtarın kendisini geri dönüş olarak döndürür."
+          "brief": "Returns the UTF-8 text for the key in the active language. If not found, returns the key itself as a fallback."
         },
         {
           "name": "mt_i18n_plural",
           "returns": "const char",
           "params": "const MtI18n *table, MtI18nPluralQuery query",
-          "brief": "Sayıya göre tekil veya çoğul anahtarın çevirisini döndürür."
+          "brief": "Returns the translation of the singular or plural key based on the count."
         }
       ]
     },
@@ -879,25 +879,25 @@
           "name": "mt_job_queue_create",
           "returns": "MtResult",
           "params": "size_t capacity, MtJobQueue **out",
-          "brief": "Tek işçili, sınırlı ve kabul sırasını koruyan iş kuyruğu."
+          "brief": "Single-worker, bounded job queue that preserves acceptance order."
         },
         {
           "name": "mt_job_queue_submit",
           "returns": "MtResult",
           "params": "MtJobQueue *queue, MtJobFn run, void *context",
-          "brief": "Yer açılmasını beklemeden iş gönderir. Çoklu üreticiye uygundur."
+          "brief": "Submits a job without waiting for space to free up. Suitable for multiple producers."
         },
         {
           "name": "mt_job_queue_close",
           "returns": "MtResult",
           "params": "MtJobQueue *queue",
-          "brief": "Yeni gönderimleri durdurur. Kabul edilen işler tamamlanana dek işçi çalışır. Bu çağrı işlerin bitmesini beklemez. Tekrarlanabilir."
+          "brief": "Stops new submissions. The worker runs until accepted jobs complete. This call does not wait for jobs to finish. Repeatable."
         },
         {
           "name": "mt_job_queue_destroy",
           "returns": "MtResult",
           "params": "MtJobQueue *queue",
-          "brief": "Kuyruğu kapatır, tüm işleri bekler ve kuyruğu serbest bırakır."
+          "brief": "Closes the queue, waits for all jobs, and frees the queue."
         }
       ]
     },
@@ -949,43 +949,43 @@
           "name": "mt_vec2_add",
           "returns": "MtVec2",
           "params": "MtVec2 a, MtVec2 b",
-          "brief": "İki boyutta sağa X, yukarı Y. Değer türleri tahsis gerektirmez."
+          "brief": "Two dimensions with X to the right and Y up. Value types require no allocation."
         },
         {
           "name": "mt_vec2_sub",
           "returns": "MtVec2",
           "params": "MtVec2 a, MtVec2 b",
-          "brief": "a - b farkını aynı birimde döndürür. Sonuç sonlu olmalı."
+          "brief": "Returns the difference a - b in the same unit. The result must be finite."
         },
         {
           "name": "mt_vec2_normalize",
           "returns": "MtResult",
           "params": "MtVec2 value, MtVec2 *out",
-          "brief": "Aynı yönde birim vektör üretir."
+          "brief": "Produces a unit vector in the same direction."
         },
         {
           "name": "mt_transform2_identity",
           "returns": "MtTransform2",
           "params": "void",
-          "brief": "Noktaları değiştirmeyen birim dönüşümü değer olarak döndürür."
+          "brief": "Returns the identity transform that leaves points unchanged, as a value."
         },
         {
           "name": "mt_transform2_point",
           "returns": "MtVec2",
           "params": "MtTransform2 transform, MtVec2 point",
-          "brief": "Yerel noktayı önce ölçekleyip döndürür, sonra öteler."
+          "brief": "Scales the local point, then rotates it, then translates it."
         },
         {
           "name": "mt_camera2_world_to_screen",
           "returns": "MtResult",
           "params": "MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 world, MtVec2 *out",
-          "brief": "Ortografik kamera. Konum dünya biriminde, açı radyan, yakınlık dünya birimi başına pozitif piksel sayısıdır."
+          "brief": "Orthographic camera. Position is in world units, angle in radians, and zoom is positive pixels per world unit."
         },
         {
           "name": "mt_camera2_screen_to_world",
           "returns": "MtResult",
           "params": "MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 screen, MtVec2 *out",
-          "brief": "Ekran pikselini dünya noktasına taşır. Yüzey dışını da kabul eder."
+          "brief": "Maps a screen pixel to a world point. Accepts points outside the surface too."
         }
       ]
     },
@@ -997,7 +997,7 @@
           "name": "mt_version",
           "returns": "const char",
           "params": "void",
-          "brief": "mathot kütüphanesinin genel C23 arayüzü."
+          "brief": "General C23 interface of the mathot library."
         }
       ]
     },
@@ -1015,85 +1015,85 @@
           "name": "mt_replay_init",
           "returns": "void",
           "params": "MtReplayLog *log, uint64_t seed",
-          "brief": "Deterministik girdi tekrar oynatma ve kayıplı/gecikmeli ağ eşitleme."
+          "brief": "Deterministic input replay and lossy/latent network synchronization."
         },
         {
           "name": "mt_replay_free",
           "returns": "void",
           "params": "MtReplayLog *log",
-          "brief": "Günlük belleğini serbest bırakır. NULL etkisiz."
+          "brief": "Frees the log memory. NULL is a no-op."
         },
         {
           "name": "mt_replay_push",
           "returns": "MtResult",
           "params": "MtReplayLog *log, MtKeyEvent event",
-          "brief": "Zaman sırasıyla girdi olayı kaydeder."
+          "brief": "Records an input event in time order."
         },
         {
           "name": "mt_replay_save",
           "returns": "MtResult",
           "params": "const MtReplayLog *log, const char *path",
-          "brief": "Günlüğü sürümlü metin dosyasına yazar."
+          "brief": "Writes the log to a versioned text file."
         },
         {
           "name": "mt_replay_load",
           "returns": "MtResult",
           "params": "const char *path, MtReplayLog *out",
-          "brief": "Sürümlü günlük dosyasını okuyup doğrular."
+          "brief": "Reads and validates a versioned log file."
         },
         {
           "name": "mt_replay_hash",
           "returns": "uint64_t",
           "params": "const MtReplayLog *log",
-          "brief": "Tekrar oynatma günlüğünü zaman sırasıyla MtInput'a besleyen imleç."
+          "brief": "Cursor that feeds the replay log into MtInput in time order."
         },
         {
           "name": "mt_replay_player_init",
           "returns": "MtResult",
           "params": "MtReplayPlayer *player, const MtReplayLog *log",
-          "brief": "Tekrar oynatıcı imlecini verilen günlükle başlatır."
+          "brief": "Initializes the replay player cursor with the given log."
         },
         {
           "name": "mt_replay_player_feed",
           "returns": "MtResult",
           "params": "MtReplayPlayer *player, MtInput *input, uint64_t up_to_ns, size_t *out_pushed",
-          "brief": "Verilen zaman sınırına kadar olan olayları MtInput kuyruğuna iletir."
+          "brief": "Delivers events up to the given time bound to the MtInput queue."
         },
         {
           "name": "mt_replay_player_done",
           "returns": "bool",
           "params": "const MtReplayPlayer *player",
-          "brief": "Günlükteki tüm olayların iletilip iletilmediğini bildirir."
+          "brief": "Reports whether all events in the log have been delivered."
         },
         {
           "name": "mt_net_interpolate",
           "returns": "MtResult",
           "params": "MtNetSnapshot a, MtNetSnapshot b, float alpha, MtVec2 *out_pos",
-          "brief": "İki anlık görüntü arasında t in [0,1] oranında konum ara değerler."
+          "brief": "Interpolates position between two snapshots at ratio t in [0,1]."
         },
         {
           "name": "mt_netsim_create",
           "returns": "MtResult",
           "params": "MtNetSimConfig config, MtNetSim **out",
-          "brief": "Deterministik ağ simülatörü oluşturur."
+          "brief": "Creates a deterministic network simulator."
         },
         {
           "name": "mt_netsim_destroy",
           "returns": "void",
           "params": "MtNetSim *sim",
-          "brief": "Ağ simülatörünü serbest bırakır. NULL etkisiz."
+          "brief": "Frees the network simulator. NULL is a no-op."
         },
         {
           "name": "mt_netsim_send",
           "returns": "MtResult",
           "params": "MtNetSim *sim, uint64_t send_time_ns, MtNetSnapshot snap",
-          "brief": "Anlık görüntüyü verilen gönderim zamanında kuyruğa koyar."
+          "brief": "Queues a snapshot at the given send time."
         },
         {
           "name": "mt_netsim_recv",
           "returns": "bool",
           "params": "MtNetSim *sim, uint64_t now_ns, MtNetSnapshot *out",
-          "brief": "Teslim zamanı gelmiş bir sonraki anlık görüntüyü okur."
+          "brief": "Reads the next snapshot whose delivery time has arrived."
         }
       ]
     },
@@ -1112,25 +1112,25 @@
           "name": "mt_noise_value2",
           "returns": "float",
           "params": "MtNoise2Spec spec",
-          "brief": "Deterministik 2D değer gürültüsü, fBm (Fractal Brownian Motion) ve prosedürel RGBA8 doku üreticileri (dama tahtası ve gürültü haritası)."
+          "brief": "Deterministic 2D value noise, fBm (Fractal Brownian Motion), and procedural RGBA8 texture generators (checkerboard and noise map)."
         },
         {
           "name": "mt_noise_fbm2",
           "returns": "float",
           "params": "MtFbm2Spec spec",
-          "brief": "Çok katmanlı 2D fBm gürültüsü üretir."
+          "brief": "Produces multi-octave 2D fBm noise."
         },
         {
           "name": "mt_proc_tex_checker",
           "returns": "MtResult",
           "params": "MtProcTexDesc desc, MtCheckerSpec spec",
-          "brief": "Çağıranın RGBA8 tamponuna prosedürel dama tahtası dokusu yazar."
+          "brief": "Writes a procedural checkerboard texture into the caller's RGBA8 buffer."
         },
         {
           "name": "mt_proc_tex_noise",
           "returns": "MtResult",
           "params": "MtProcTexDesc desc, MtNoiseTexSpec spec",
-          "brief": "Çağıranın RGBA8 tamponuna prosedürel fBm gürültü dokusu yazar."
+          "brief": "Writes a procedural fBm noise texture into the caller's RGBA8 buffer."
         }
       ]
     },
@@ -1148,49 +1148,49 @@
           "name": "mt_particles2_create",
           "returns": "MtResult",
           "params": "MtParticleConfig config, MtParticlePool2 **out",
-          "brief": "Sabit kapasiteli, deterministik 2D parçacık havuzu ve yaşam döngüsü."
+          "brief": "Fixed-capacity, deterministic 2D particle pool and lifecycle."
         },
         {
           "name": "mt_particles2_destroy",
           "returns": "void",
           "params": "MtParticlePool2 *pool",
-          "brief": "Havuzu ve tüm parçacık belleğini serbest bırakır. NULL etkisiz."
+          "brief": "Frees the pool and all particle memory. NULL is a no-op."
         },
         {
           "name": "mt_particles2_clear",
           "returns": "void",
           "params": "MtParticlePool2 *pool",
-          "brief": "Tüm etkin parçacıkları temizler, sabit belleği korur. NULL etkisiz."
+          "brief": "Clears all active particles, preserving the fixed memory. NULL is a no-op."
         },
         {
           "name": "mt_particles2_burst",
           "returns": "MtResult",
           "params": "MtParticlePool2 *pool, MtEmitter2 emitter, size_t count, size_t *out_spawned",
-          "brief": "Verilen yayıcı ile anlık parçacık patlaması üretir. Kapasite dolduğunda kalan istekler dropped sayacına eklenir."
+          "brief": "Emits an instantaneous burst of particles with the given emitter. When capacity fills up, remaining requests are added to the dropped counter."
         },
         {
           "name": "mt_particles2_step",
           "returns": "MtResult",
           "params": "MtParticlePool2 *pool, const MtEmitter2 *emitter, uint64_t delta_ns",
-          "brief": "Etkin parçacıkları ilerletir, ömrü bitenleri kaldırır ve isteğe bağlı sürekli yayıcıdan yeni parçacık üretir."
+          "brief": "Advances active particles, removes expired ones, and optionally spawns new particles from a continuous emitter."
         },
         {
           "name": "mt_particles2_stats",
           "returns": "MtParticleStats",
           "params": "const MtParticlePool2 *pool",
-          "brief": "Havuz istatistiklerinin kopyasını döndürür. NULL için sıfırdır."
+          "brief": "Returns a copy of the pool statistics. Zero for NULL."
         },
         {
           "name": "mt_particles2_items",
           "returns": "const MtParticle2",
           "params": "const MtParticlePool2 *pool, size_t *out_count",
-          "brief": "Etkin parçacıkların salt okunur dizisine işaretçi döndürür. İşaretçi bir sonraki güncelleme veya havuz yok edilene kadar geçerlidir."
+          "brief": "Returns a pointer to the read-only array of active particles. The pointer is valid until the next update or until the pool is destroyed."
         },
         {
           "name": "mt_particles2_live_bytes",
           "returns": "size_t",
           "params": "void",
-          "brief": "Tüm açık parçacık havuzlarının toplam bellek kullanımını (bayt) döndürür. Tüm havuzlar bırakıldığında sıfırdır."
+          "brief": "Returns the total memory usage (bytes) of all open particle pools. Zero when all pools have been released."
         }
       ]
     },
@@ -1216,73 +1216,73 @@
           "name": "mt_collide_aabb2",
           "returns": "MtResult",
           "params": "MtAabb2 a, MtAabb2 b, MtHit2 *out",
-          "brief": "Temel 2D çarpışma sorguları ve sabit adımlı deterministik hareket."
+          "brief": "Basic 2D collision queries and fixed-step deterministic motion."
         },
         {
           "name": "mt_collide_circle2",
           "returns": "MtResult",
           "params": "MtCircle2 a, MtCircle2 b, MtHit2 *out",
-          "brief": "İki dairenin ayrık, temas veya kesişim durumunu hesaplar."
+          "brief": "Computes the separated, touching, or intersecting state of two circles."
         },
         {
           "name": "mt_collide_aabb2_circle2",
           "returns": "MtResult",
           "params": "MtAabb2 box, MtCircle2 circle, MtHit2 *out",
-          "brief": "Kutu ile dairenin ayrık, temas veya kesişim durumunu hesaplar. Normal vektörü kutuyu daireden ayıran yöndedir."
+          "brief": "Computes the separated, touching, or intersecting state of a box and a circle. The normal vector points in the direction separating the box from the circle."
         },
         {
           "name": "mt_stepper2_init",
           "returns": "MtResult",
           "params": "uint64_t fixed_step_ns, MtStepper2 *out",
-          "brief": "Sabit adımlı fizik biriktiricisini sıfır durumda başlatır."
+          "brief": "Initializes the fixed-step physics accumulator in a zero state."
         },
         {
           "name": "mt_body2_step",
           "returns": "MtResult",
           "params": "MtBody2 *body, uint64_t step_ns, const MtAabb2 *obstacles, size_t obstacle_count, bool *out_collided",
-          "brief": "Gövdeyi tek bir sabit adımda ilerletir ve statik engelleri çözer."
+          "brief": "Advances the body by a single fixed step and resolves static obstacles."
         },
         {
           "name": "mt_body2_advance",
           "returns": "MtResult",
           "params": "MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body, const MtAabb2 *obstacles, size_t obstacle_count, size_t *out_steps, bool *out_collided",
-          "brief": "Değişken kare süresini sabit adımlara bölerek gövdeyi ilerletir. Aynı toplam süre farklı kare aralıklarıyla verildiğinde aynı adım sayısını ve aynı gövde durumunu üretir."
+          "brief": "Advances the body by splitting a variable frame duration into fixed steps. The same total duration given in different frame intervals produces the same step count and the same body state."
         },
         {
           "name": "mt_body2_resolve_platform",
           "returns": "MtResult",
           "params": "MtBody2 *body, MtAabb2 platform, float speed_x, float friction",
-          "brief": "Yatay platformun üst yüzeyindeki normal ve sürtünme itkisini uygular. Serbest adımdan sonra çağır. Platform o andaki kutudur. Gövdenin alt kenarı kutu yüksekliği içinde, merkezi üst yüzeyde veya yukarıda olmalı. Pozitif yatay örtüşme yoksa veya gövde yükseliyorsa işlem etkisizdir."
+          "brief": "Applies the normal and friction impulse on the top surface of a horizontal platform. Call after the free step. The platform is the box at that moment. The body's bottom edge must be within the box height, with its center on or above the top surface. If there is no positive horizontal overlap or the body is rising, the operation has no effect."
         },
         {
           "name": "mt_body2_constrain_distance",
           "returns": "MtResult",
           "params": "MtBody2 *a, MtBody2 *b, float length",
-          "brief": "Eşit kütleli iki gövdenin merkez uzaklığını sabitler. Adımdan sonra merkezleri simetrik düzeltir, bağ boyunca göreli hızı kaldırır. Çakışık merkezlerde yön belirsizdir ve işlem reddedilir."
+          "brief": "Constrains the center distance of two equal-mass bodies. After the step, corrects the centers symmetrically and removes relative velocity along the link. With coincident centers the direction is ambiguous and the operation is rejected."
         },
         {
           "name": "mt_layers_match",
           "returns": "bool",
           "params": "MtLayerPair pair",
-          "brief": "32-bit çarpışma katmanı ve etkileşim maskesi."
+          "brief": "32-bit collision layer and interaction mask."
         },
         {
           "name": "mt_trigger2_init",
           "returns": "MtResult",
           "params": "MtAabb2 bounds, MtLayerFilter filter, MtTriggerZone2 *out",
-          "brief": "2D AABB tetikleyici bölgesini başlatır."
+          "brief": "Initializes a 2D AABB trigger zone."
         },
         {
           "name": "mt_trigger2_update",
           "returns": "MtResult",
           "params": "MtTriggerZone2 *zone, MtTriggerProbe2 probe, MtTriggerState *out_state",
-          "brief": "Tetikleyici bölgeyi verilen aktörle günceller ve durum geçişini döndürür."
+          "brief": "Updates the trigger zone with the given actor and returns the state transition."
         },
         {
           "name": "mt_collide_circle_segment2",
           "returns": "MtResult",
           "params": "MtCircle2 circle, MtSegment2 segment, MtHit2 *out",
-          "brief": "2D daire ile doğru parçası arasındaki çarpışmayı hesaplar."
+          "brief": "Computes the collision between a 2D circle and a line segment."
         },
         {
           "name": "mt_sweep_aabb2",
@@ -1330,43 +1330,43 @@
           "name": "mt_handle_pool_init",
           "returns": "MtResult",
           "params": "uint16_t capacity, MtHandlePool *out",
-          "brief": "Kuşaklı (generational) tutamaç havuzu (MtHandlePool) ve sabit tamponlu hizalı doğrusal arena tahsisçisi (MtArena)."
+          "brief": "Generational handle pool (MtHandlePool) and fixed-buffer aligned linear arena allocator (MtArena)."
         },
         {
           "name": "mt_handle_pool_alloc",
           "returns": "MtResult",
           "params": "MtHandlePool *pool, MtHandle *out_handle",
-          "brief": "Havuzdan yeni bir kuşaklı tutamaç tahsis eder."
+          "brief": "Allocates a new generational handle from the pool."
         },
         {
           "name": "mt_handle_pool_valid",
           "returns": "bool",
           "params": "const MtHandlePool *pool, MtHandle handle",
-          "brief": "Tutamacın havuzda hâlâ canlı ve aynı kuşakta olup olmadığını sınar."
+          "brief": "Tests whether the handle is still live in the pool and in the same generation."
         },
         {
           "name": "mt_handle_pool_free",
           "returns": "MtResult",
           "params": "MtHandlePool *pool, MtHandle handle",
-          "brief": "Geçerli bir tutamacı serbest bırakır ve yuvanın kuşağını artırır."
+          "brief": "Frees a valid handle and increments the slot generation."
         },
         {
           "name": "mt_arena_init",
           "returns": "MtResult",
           "params": "MtArenaSpec spec, MtArena *out",
-          "brief": "Çağıran tamponu üzerinde doğrusal arena başlatır."
+          "brief": "Initializes a linear arena over the caller's buffer."
         },
         {
           "name": "mt_arena_alloc",
           "returns": "void",
           "params": "MtArena *arena, MtArenaAllocSpec spec",
-          "brief": "Arenadan hizalı bir bellek dilimi ayırır."
+          "brief": "Allocates an aligned memory slice from the arena."
         },
         {
           "name": "mt_arena_reset",
           "returns": "void",
           "params": "MtArena *arena",
-          "brief": "Arena konumunu başa sararak tüm tahsisleri tek adımda serbest bırakır."
+          "brief": "Rewinds the arena to the start, freeing all allocations in one step."
         }
       ]
     },
@@ -1444,187 +1444,187 @@
           "name": "mt_renderer_create",
           "returns": "MtResult",
           "params": "MtWindow *window, MtRenderer **out",
-          "brief": "Tek pencereli çizim arayüzü. Ana iş parçacığında kullanılır."
+          "brief": "Single-window drawing interface. Used on the main thread."
         },
         {
           "name": "mt_renderer_destroy",
           "returns": "void",
           "params": "MtRenderer *renderer",
-          "brief": "GPU'yu bekler ve çiziciyi bırakır. NULL etkisizdir."
+          "brief": "Waits for the GPU and releases the renderer. NULL is a no-op."
         },
         {
           "name": "mt_renderer_present",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtColor clear",
-          "brief": "Açık çizicide doğrusal arka plan rengiyle bir kare sunar. Küçültülmüş veya geçici olarak hazır olmayan yüzeyde kareyi atlar. MT_SUCCESS durumunda sunumu mt_renderer_stats ile ayırt et. Geçersiz girdiyi düzeltip yeniden dene. Sürücü hatasında çiziciyi bırak."
+          "brief": "Presents a frame with a linear background color on an open renderer. Skips the frame on a minimized or temporarily unavailable surface. In the MT_SUCCESS case, distinguish presentation with mt_renderer_stats. Fix invalid input and retry. On a driver error release the renderer."
         },
         {
           "name": "mt_renderer_stats",
           "returns": "MtFrameStats",
           "params": "const MtRenderer *renderer",
-          "brief": "Son sayaçların kopyasını verir. NULL için tümü sıfırdır."
+          "brief": "Returns a copy of the last counters. All zero for NULL."
         },
         {
           "name": "mt_texture_create",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtImage image, MtTexture *out",
-          "brief": "Çiziciye özel doku kimliği. Sıfır geçersizdir."
+          "brief": "Renderer-specific texture identifier. Zero is invalid."
         },
         {
           "name": "mt_texture_release",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtTexture texture",
-          "brief": "Canlı kimliği hemen geçersiz kılar. Bekleyen işler kaynağı korur. Başarı MT_SUCCESS, geçersiz kimlik MT_ERROR_INVALID_ARGUMENT döndürür."
+          "brief": "Immediately invalidates a live identifier. Pending work keeps the resource alive. Success returns MT_SUCCESS, an invalid identifier returns MT_ERROR_INVALID_ARGUMENT."
         },
         {
           "name": "mt_renderer_background",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtTexture texture",
-          "brief": "Sonraki karede pencereyi dolduran dokuyu seçer. En son istek geçerlidir. Geçersiz kimlik önceki isteği korur ve hata döndürür."
+          "brief": "Selects the texture filling the window on the next frame. The last request wins. An invalid identifier preserves the previous request and returns an error."
         },
         {
           "name": "mt_renderer_cancel",
           "returns": "void",
           "params": "MtRenderer *renderer",
-          "brief": "Gönderilmemiş kareyi ve tutulan kaynaklarını bırakır. NULL etkisiz."
+          "brief": "Releases the unsubmitted frame and its retained resources. NULL is a no-op."
         },
         {
           "name": "mt_renderer_wait",
           "returns": "MtResult",
           "params": "MtRenderer *renderer",
-          "brief": "Gönderilmiş kareyi bekler ve işi biten kaynakları toplar. Geçersiz çizicide veya sürücü hatasında hata kodu verir."
+          "brief": "Waits for the submitted frame and collects resources whose work is done. Returns an error code on an invalid renderer or driver error."
         },
         {
           "name": "mt_renderer_capture",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtColor clear, MtImage *out",
-          "brief": "Bir kare sunup GPU görüntüsünü kopyalar. Renk aralığı [0,1]. Başarıda out sahipliği alır. Atlanan karede boş görsel döner. Hata çıktıyı korur. mt_image_free ile bırak."
+          "brief": "Presents a frame and copies the GPU image. Color range is [0,1]. On success out takes ownership. Returns an empty image on a skipped frame. On error the output is preserved. Release with mt_image_free."
         },
         {
           "name": "mt_image_free",
           "returns": "void",
           "params": "MtImage *image",
-          "brief": "Yakalanmış görselin belleğini bırakıp alanları sıfırlar. NULL etkisiz."
+          "brief": "Releases the captured image memory and zeroes the fields. NULL is a no-op."
         },
         {
           "name": "mt_renderer_effect",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, bool enabled",
-          "brief": "Tam ekran efektini etkinleştirir. Gömülü SPIR-V kullanır. NULL çizicide MT_ERROR_INVALID_ARGUMENT, başarıda MT_SUCCESS döner."
+          "brief": "Enables the full-screen effect. Uses embedded SPIR-V. Returns MT_ERROR_INVALID_ARGUMENT on a NULL renderer, MT_SUCCESS on success."
         },
         {
           "name": "mt_renderer_sprite_regions",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtCamera2 camera, const MtSpriteRegion *regions, size_t count",
-          "brief": "Merkez, pozitif boyut, saat yönünün tersine radyan ve RGBA çarpanı. screen_space açıksa konum sol üstten sağa ve aşağı piksel olarak ölçülür. Aksi halde merkez ve boyut dünya birimindedir."
+          "brief": "Center, positive size, counter-clockwise radians, and RGBA multiplier. If screen_space is on, position is measured in pixels from the top left to the right and down. Otherwise center and size are in world units."
         },
         {
           "name": "mt_renderer_sprites",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtCamera2 camera, const MtSprite *sprites, size_t count",
-          "brief": "Çağrı dönmeden tüm komutları ve kamerayı kopyalayıp doku başvurularını tutar. İptal veya GPU tamamlanmasıyla bırakır."
+          "brief": "Copies all commands and the camera and retains texture references before the call returns. Releases them on cancel or GPU completion."
         },
         {
           "name": "mt_renderer_lines",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtCamera2 camera, const MtLine2 *lines, size_t count",
-          "brief": "İki nokta arasında pozitif kalınlıklı 2D çizgi parçası. screen_space açıksa uç noktalar ve kalınlık sol üstten sağa ve aşağı piksel cinsindendir. Aksi halde dünya birimindedir."
+          "brief": "2D line segment between two points with positive thickness. If screen_space is on, endpoints and thickness are in pixels from the top left to the right and down. Otherwise they are in world units."
         },
         {
           "name": "mt_renderer_polyline",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtCamera2 camera, MtPolyline2 polyline",
-          "brief": "Ardışık noktaları birleştiren 2D çoklu doğru. screen_space açıksa noktalar ve kalınlık sol üstten sağa ve aşağı piksel cinsindendir. Aksi halde dünya birimindedir."
+          "brief": "2D polyline connecting consecutive points. If screen_space is on, points and thickness are in pixels from the top left to the right and down. Otherwise they are in world units."
         },
         {
           "name": "mt_renderer_curve",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtCamera2 camera, MtCurve2 curve",
-          "brief": "Kuadratik Bézier 2D eğrisi (B(t) = (1-t)²P0 + 2(1-t)tP1 + t²P2). screen_space açıksa noktalar ve kalınlık ekran pikseli, aksi halde dünya birimindedir."
+          "brief": "Quadratic Bézier 2D curve (B(t) = (1-t)²P0 + 2(1-t)tP1 + t²P2). If screen_space is on, points and thickness are in screen pixels; otherwise they are in world units."
         },
         {
           "name": "mt_renderer_batching",
           "returns": "void",
           "params": "MtRenderer *renderer, bool enabled",
-          "brief": "Sonraki sunumlarda ardışık uyumlu komutları birleştirir. Başlangıçta açık. NULL işlem yapmaz."
+          "brief": "Merges consecutive compatible commands in later presentations. Enabled initially. NULL does nothing."
         },
         {
           "name": "mt_renderer_draw_budget",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, unsigned max_draw_calls",
-          "brief": "Kare başına azami çizim çağrısı (draw call) bütçesini ayarlar. 0 değeri bütçe denetimini kapatır. Sunulan bir karede çizim sayısı bu sınırı aşarsa aşım sayacı artar ve MT_LOG_WARN günlüğü yazılır; kare yine de çizilir."
+          "brief": "Sets the maximum draw call budget per frame. A value of 0 disables budget checking. If the draw call count in a presented frame exceeds this limit, the exceeded counter increments and an MT_LOG_WARN log is written; the frame is still drawn."
         },
         {
           "name": "mt_renderer_draw_budget_limit",
           "returns": "unsigned",
           "params": "const MtRenderer *renderer",
-          "brief": "Etkin çizim çağrısı bütçesini döndürür. NULL veya kapalıysa 0."
+          "brief": "Returns the active draw call budget. 0 for NULL or when disabled."
         },
         {
           "name": "mt_renderer_draw_budget_exceeded",
           "returns": "uint64_t",
           "params": "const MtRenderer *renderer",
-          "brief": "Bütçeyi aşan toplam sunulan kare sayısını döndürür. NULL için 0."
+          "brief": "Returns the total number of presented frames exceeding the budget. 0 for NULL."
         },
         {
           "name": "mt_renderer_draw_budget_reset",
           "returns": "void",
           "params": "MtRenderer *renderer",
-          "brief": "Bütçe aşım sayacını sıfırlar. Sınırı değiştirmez; NULL etkisiz."
+          "brief": "Resets the budget exceeded counter. Does not change the limit; NULL is a no-op."
         },
         {
           "name": "mt_render_target_create",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, uint32_t width, uint32_t height, MtRenderTarget *out",
-          "brief": "Ekran dışı 2D çizim hedefi kimliği. Sıfır geçersizdir."
+          "brief": "Off-screen 2D render target identifier. Zero is invalid."
         },
         {
           "name": "mt_render_target_release",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtRenderTarget target",
-          "brief": "Ekran dışı çizim hedefini geçersiz kılar ve GPU işleri bitince siler. Etkin (begin/end arasındaki) hedef bırakılamaz."
+          "brief": "Invalidates the off-screen render target and deletes it once GPU work completes. An active (between begin/end) target cannot be released."
         },
         {
           "name": "mt_render_target_texture",
           "returns": "MtTexture",
           "params": "const MtRenderer *renderer, MtRenderTarget target",
-          "brief": "Çizim hedefinin örneklenebilir doku kimliğini döndürür. Dönen kimlik mt_texture_release ile bırakılamaz; sahip MtRenderTarget'tır."
+          "brief": "Returns the sampleable texture identifier of the render target. The returned identifier cannot be released with mt_texture_release; it is owned by MtRenderTarget."
         },
         {
           "name": "mt_renderer_begin_target",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtRenderTarget target, MtColor clear",
-          "brief": "Sonraki 2D çizim komutlarını ekran dışı hedefe yönlendirir. Ana sahne kuyruğu korunur; hedef mt_renderer_end_target ile işlenir."
+          "brief": "Directs subsequent 2D draw commands to the off-screen target. The main scene queue is preserved; the target is processed with mt_renderer_end_target."
         },
         {
           "name": "mt_renderer_end_target",
           "returns": "MtResult",
           "params": "MtRenderer *renderer",
-          "brief": "Etkin ekran dışı çizim hedefini işler ve kuyruğu ana sahneye döndürür. Hedef kendi içinde örneklenemez."
+          "brief": "Processes the active off-screen render target and returns the queue to the main scene. The target cannot be sampled within itself."
         },
         {
           "name": "mt_renderer_post_process",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtPostProcess2 config",
-          "brief": "GPU 2D tam ekran veya bölge içi post-process efekt türü."
+          "brief": "GPU 2D full-screen or region post-process effect type."
         },
         {
           "name": "mt_renderer_post_shader",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, const uint32_t *spirv, size_t bytes",
-          "brief": "Post-process geçişi için özel Vulkan 1.3 fragment SPIR-V yükler. spirv == NULL ve bytes == 0 gömülü post2d.frag gölgelendiricisine döner. Derleme başarısız olursa önceki çalışan işlem hattı korunur."
+          "brief": "Loads a custom Vulkan 1.3 fragment SPIR-V for the post-process pass. spirv == NULL and bytes == 0 returns to the embedded post2d.frag shader. If compilation fails, the previous working pipeline is preserved."
         },
         {
           "name": "mt_renderer_set_lighting2d",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, const MtLighting2D *lighting",
-          "brief": "GPU 2D nokta ışığı tanımı (normalize ekran [-1, 1] koordinatları)."
+          "brief": "GPU 2D point light definition (normalized screen [-1, 1] coordinates)."
         },
         {
           "name": "mt_renderer_watch_fragment",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, const char *path",
-          "brief": "Geliştirme derlemesinde güvenilen GLSL fragment kaynağını izler."
+          "brief": "Watches a trusted GLSL fragment source in a development build."
         }
       ]
     },
@@ -1643,97 +1643,97 @@
           "name": "mt_resources_create",
           "returns": "MtResult",
           "params": "const MtVfs *files, MtResources **out",
-          "brief": "Eşzamanlı ve asenkron varlık deposu."
+          "brief": "Synchronous and asynchronous asset store."
         },
         {
           "name": "mt_resources_destroy",
           "returns": "void",
           "params": "MtResources *resources",
-          "brief": "Depoyu ve tüm sahipleri bırakır. Önce bağlı oynatıcıları kapat. NULL etkisizdir."
+          "brief": "Releases the store and all owners. Close attached players first. NULL is a no-op."
         },
         {
           "name": "mt_asset_acquire",
           "returns": "MtResult",
           "params": "MtResources *resources, const char *path, MtAssetKind kind, MtAsset *out",
-          "brief": "Mantıksal yolu ve türü eşleşen veriyi paylaşır."
+          "brief": "Shares data matching the logical path and kind."
         },
         {
           "name": "mt_asset_retain",
           "returns": "MtResult",
           "params": "MtResources *resources, MtAsset asset, MtAsset *out",
-          "brief": "Geçerli sahipten yeni sahip oluşturur. Hata çıktıyı korur. Başarıda out kimliğini ayrı bırakmak gerekir."
+          "brief": "Creates a new owner from a valid owner. An error preserves the output. On success the out identifier must be released separately."
         },
         {
           "name": "mt_asset_release",
           "returns": "MtResult",
           "params": "MtResources *resources, MtAsset asset",
-          "brief": "Sahibi düşürür. Son sahipte veri bırakılır. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir."
+          "brief": "Drops the owner. Data is released with the last owner. An invalid identifier returns MT_ERROR_INVALID_ARGUMENT."
         },
         {
           "name": "mt_asset_image",
           "returns": "const MtImage",
           "params": "const MtResources *resources, MtAsset asset",
-          "brief": "Geçerli görseli salt okunur ödünç verir. Hatalı tür veya kimlik için NULL. Piksel ömrü başarılı yenileme veya sahip bırakmayla biter."
+          "brief": "Borrows a valid image read-only. NULL for a wrong type or identifier. Pixel lifetime ends with a successful reload or owner release."
         },
         {
           "name": "mt_asset_bytes",
           "returns": "const MtBlob",
           "params": "const MtResources *resources, MtAsset asset",
-          "brief": "Geçerli ikili içeriği sahip yaşadıkça salt okunur ödünç verir. Geçersiz tür veya kimlik için NULL."
+          "brief": "Borrows valid binary content read-only for as long as the owner lives. NULL for an invalid type or identifier."
         },
         {
           "name": "mt_resources_refresh",
           "returns": "MtResult",
           "params": "MtResources *resources",
-          "brief": "Tüm görsellerde değişiklikleri denetler. Yeni görüntü çözülmeden eskiyi bırakmaz. Başarılı dosyaları günceller, ilk hatayı veya MT_SUCCESS döndürür. İkili varlıklar değişmez."
+          "brief": "Checks all images for changes. Does not release the old image before decoding the new one. Updates successful files and returns the first error or MT_SUCCESS. Binary assets are unchanged."
         },
         {
           "name": "mt_resources_relocate",
           "returns": "MtResult",
           "params": "MtResources *resources, MtAssetRelocate spec",
-          "brief": "Yüklü varlıkların mantıksal yolunu taşıma isteği."
+          "brief": "Request to relocate the logical path of loaded assets."
         },
         {
           "name": "mt_asset_path",
           "returns": "const char",
           "params": "const MtResources *resources, MtAsset asset",
-          "brief": "Yaşayan varlık sahibinin güncel mantıksal UTF-8 yolunu döndürür. Geçersiz veya bırakılmış kimlikte NULL verir. Ömrü sahip/taşıma ile sınırlı."
+          "brief": "Returns the current logical UTF-8 path of a live asset owner. Returns NULL for an invalid or released identifier. Lifetime is limited to the owner/relocation."
         },
         {
           "name": "mt_resources_is_cached",
           "returns": "bool",
           "params": "const MtResources *resources, const char *path, MtAssetKind kind",
-          "brief": "Verilen yol ve türde depoda canlı önbellek kaydı olup olmadığını döndürür. NULL veya geçersiz girdide false verir."
+          "brief": "Returns whether there is a live cache entry in the store for the given path and kind. Returns false on NULL or invalid input."
         },
         {
           "name": "mt_resources_stats",
           "returns": "MtResourceStats",
           "params": "const MtResources *resources",
-          "brief": "Sayaç kopyası. NULL için tümü sıfır."
+          "brief": "Copy of the counters. All zero for NULL."
         },
         {
           "name": "mt_asset_acquire_async",
           "returns": "MtResult",
           "params": "MtResources *resources, const char *path, MtAssetKind kind, MtAssetJob *out",
-          "brief": "Varlığı arka plan iş parçacığında okumaya ve çözmeye başlar."
+          "brief": "Starts reading and decoding the asset on a background thread."
         },
         {
           "name": "mt_asset_job_poll",
           "returns": "MtResult",
           "params": "MtResources *resources, MtAssetJob job, MtJobState *state, MtAsset *out",
-          "brief": "Asenkron işin durumunu beklemeden denetler. İş tamamlandıysa sonucu ana depoya aktarır ve iş kaydını kapatır."
+          "brief": "Checks the asynchronous job state without waiting. If the job is complete, transfers the result to the main store and closes the job record."
         },
         {
           "name": "mt_asset_job_wait",
           "returns": "MtResult",
           "params": "MtResources *resources, MtAssetJob job, MtAsset *out",
-          "brief": "Asenkron iş bitene kadar bekler ve sonucu ana depoya aktarır."
+          "brief": "Waits until the asynchronous job finishes and transfers the result to the main store."
         },
         {
           "name": "mt_asset_job_cancel",
           "returns": "MtResult",
           "params": "MtResources *resources, MtAssetJob job",
-          "brief": "Asenkron işi iptal eder, işçiyi bekler ve geçici veriyi bırakır. Depoya yeni varlık eklenmez. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir."
+          "brief": "Cancels the asynchronous job, waits for the worker, and releases temporary data. No new asset is added to the store. An invalid identifier returns MT_ERROR_INVALID_ARGUMENT."
         }
       ]
     },
@@ -1752,43 +1752,43 @@
           "name": "mt_rng_seed",
           "returns": "void",
           "params": "MtRng *rng, MtRngSeed seed",
-          "brief": "PCG32 tabanlı deterministik rastgele sayı üreteci, aralık örnekleme, ağırlıklı seçim ve Fisher-Yates karıştırma yardımcıları."
+          "brief": "PCG32-based deterministic random number generator, range sampling, weighted selection, and Fisher-Yates shuffle helpers."
         },
         {
           "name": "mt_rng_u32",
           "returns": "uint32_t",
           "params": "MtRng *rng",
-          "brief": "Bir sonraki 32-bit işaretsiz rastgele sayıyı üretir."
+          "brief": "Produces the next 32-bit unsigned random number."
         },
         {
           "name": "mt_rng_unit",
           "returns": "float",
           "params": "MtRng *rng",
-          "brief": "[0.0F, 1.0F) aralığında düzgün dağılımlı float üretir."
+          "brief": "Produces a uniformly distributed float in [0.0F, 1.0F)."
         },
         {
           "name": "mt_rng_range_i32",
           "returns": "int32_t",
           "params": "MtRng *rng, MtRangeI32 range",
-          "brief": "[min..max] kapalı aralığında yansız tam sayı üretir."
+          "brief": "Produces an unbiased integer in the closed range [min..max]."
         },
         {
           "name": "mt_rng_range_f32",
           "returns": "float",
           "params": "MtRng *rng, MtRangeF32 range",
-          "brief": "[min..max] aralığında kayan noktalı değer üretir."
+          "brief": "Produces a floating-point value in the range [min..max]."
         },
         {
           "name": "mt_rng_weighted_index",
           "returns": "MtResult",
           "params": "MtRng *rng, MtWeightedTable table, size_t *out_index",
-          "brief": "Ağırlık tablosuna göre deterministik indis seçer."
+          "brief": "Deterministically selects an index according to the weight table."
         },
         {
           "name": "mt_rng_shuffle_u32",
           "returns": "MtResult",
           "params": "MtRng *rng, MtShuffleSlice slice",
-          "brief": "Verilen uint32_t dizisini yerinde Fisher-Yates ile karıştırır."
+          "brief": "Shuffles the given uint32_t array in place with Fisher-Yates."
         }
       ]
     },
@@ -1902,91 +1902,91 @@
           "name": "mt_save_create",
           "returns": "MtResult",
           "params": "MtSave **out",
-          "brief": "Sürümlü ve bütünlük doğrulamalı kayıt ile ayar deposu."
+          "brief": "Versioned and integrity-checked save and settings store."
         },
         {
           "name": "mt_save_destroy",
           "returns": "void",
           "params": "MtSave *save",
-          "brief": "Kayıt nesnesini ve tüm kopyalanmış metinleri bırakır. NULL etkisiz."
+          "brief": "Releases the save object and all copied text. NULL is a no-op."
         },
         {
           "name": "mt_save_count",
           "returns": "size_t",
           "params": "const MtSave *save",
-          "brief": "Kayıtlı anahtar sayısını döndürür. NULL için 0 döner."
+          "brief": "Returns the number of stored keys. Returns 0 for NULL."
         },
         {
           "name": "mt_save_set",
           "returns": "MtResult",
           "params": "MtSave *save, const char *key, MtSaveValue value",
-          "brief": "Desteklenen kayıt/ayar değer türleri."
+          "brief": "Supported save/settings value types."
         },
         {
           "name": "mt_save_get_int",
           "returns": "MtResult",
           "params": "const MtSave *save, const char *key, int64_t *out",
-          "brief": "Anahtara ait tam sayı değerini okur."
+          "brief": "Reads the integer value of the key."
         },
         {
           "name": "mt_save_get_number",
           "returns": "MtResult",
           "params": "const MtSave *save, const char *key, double *out",
-          "brief": "Anahtara ait ondalık sayıyı okur."
+          "brief": "Reads the decimal number of the key."
         },
         {
           "name": "mt_save_get_bool",
           "returns": "MtResult",
           "params": "const MtSave *save, const char *key, bool *out",
-          "brief": "Anahtara ait mantıksal değeri okur."
+          "brief": "Reads the boolean value of the key."
         },
         {
           "name": "mt_save_get_string",
           "returns": "MtResult",
           "params": "const MtSave *save, const char *key, const char **out",
-          "brief": "Anahtara ait metni ödünç işaretçi olarak okur. Döndürülen metin kayıt nesnesi değiştirilene veya bırakılana kadar geçerlidir."
+          "brief": "Reads the text of the key as a borrowed pointer. The returned text is valid until the save object is modified or released."
         },
         {
           "name": "mt_save_write_file",
           "returns": "MtResult",
           "params": "const MtSave *save, const char *path",
-          "brief": "Kayıt nesnesini sürümlü ve bütünlük sağlama toplamlı metin dosyasına yazar."
+          "brief": "Writes the save object to a versioned text file with an integrity checksum."
         },
         {
           "name": "mt_save_read_file",
           "returns": "MtResult",
           "params": "const char *path, MtSave **out",
-          "brief": "Sürümlü kayıt dosyasını okuyup bütünlüğünü ve tüm alanlarını doğrular. Eksik dosya MT_ERROR_IO, bozuk sağlama toplamı, desteklenmeyen sürüm veya hatalı satır MT_ERROR_INVALID_ARGUMENT döndürür ve out değişmez."
+          "brief": "Reads the versioned save file and validates its integrity and all fields. A missing file returns MT_ERROR_IO; a corrupt checksum, unsupported version, or bad line returns MT_ERROR_INVALID_ARGUMENT and leaves out unchanged."
         },
         {
           "name": "mt_save_version",
           "returns": "uint32_t",
           "params": "const MtSave *save",
-          "brief": "Kayıt sürümü yükseltme geri çağrısına iletilen sürüm bilgisi."
+          "brief": "Version information passed to the save version upgrade callback."
         },
         {
           "name": "mt_save_remove",
           "returns": "MtResult",
           "params": "MtSave *save, const char *key",
-          "brief": "Kayıt nesnesinden belirtilen anahtarı siler."
+          "brief": "Removes the specified key from the save object."
         },
         {
           "name": "mt_save_write_versioned",
           "returns": "MtResult",
           "params": "const MtSave *save, uint32_t version, const char *path",
-          "brief": "Kayıt nesnesini belirtilen sürüm başlığıyla atomik olarak dosyaya yazar."
+          "brief": "Atomically writes the save object to a file with the specified version header."
         },
         {
           "name": "mt_save_read_migrated",
           "returns": "MtResult",
           "params": "const char *path, MtSaveReadOptions options, MtSave **out, uint32_t *out_source_version",
-          "brief": "Sürümlü kayıt dosyasını doğrular, gerekirse göç geri çağrısıyla hedef sürüme yükseltir."
+          "brief": "Validates the versioned save file and, if needed, upgrades it to the target version with a migration callback."
         },
         {
           "name": "mt_save_equal",
           "returns": "bool",
           "params": "MtSavePair pair",
-          "brief": "İki kayıt nesnesinin aynı anahtarlara ve bit düzeyinde aynı değerlere sahip olup olmadığını denetler."
+          "brief": "Checks whether two save objects have the same keys and bit-identical values."
         }
       ]
     },
@@ -2002,37 +2002,37 @@
           "name": "mt_scenes_create",
           "returns": "MtResult",
           "params": "MtResources *resources, const MtScene *scenes, size_t count, MtScenes **out",
-          "brief": "Tek etkin sahne, sabit adım iletimi ve sahneye bağlı sahiplik."
+          "brief": "Single active scene, fixed-step delivery, and scene-bound ownership."
         },
         {
           "name": "mt_scenes_destroy",
           "returns": "void",
           "params": "MtScenes *scenes",
-          "brief": "Etkin sahneden çıkar, varlıkları ve yöneticiyi bırakır. NULL ve geri çağrı içindeki istekler etkisizdir."
+          "brief": "Leaves the active scene and releases assets and the manager. NULL and requests from inside a callback are no-ops."
         },
         {
           "name": "mt_scenes_active",
           "returns": "const char",
           "params": "const MtScenes *scenes",
-          "brief": "Etkin sahnenin tanımdaki adını ödünç verir. Yönetici veya etkin sahne yoksa NULL döner."
+          "brief": "Borrows the name of the active scene from its definition. Returns NULL if there is no manager or active scene."
         },
         {
           "name": "mt_scenes_switch",
           "returns": "MtResult",
           "params": "MtScenes *scenes, const char *name",
-          "brief": "Çağrı boyunca geçerli adla sahneyi seçer. Aynı ad etkisizdir. Önce yeni sahneyi hazırlar. Geçersiz ad, yeniden giriş veya hazırlık hatasında önceki sahne etkin kalır. Başarı MT_SUCCESS döndürür."
+          "brief": "Selects the scene by name valid for the call. The same name is a no-op. Prepares the new scene first. On an invalid name, re-entry, or preparation error the previous scene stays active. Success returns MT_SUCCESS."
         },
         {
           "name": "mt_scenes_step",
           "returns": "MtResult",
           "params": "MtScenes *scenes, const MtStep *step",
-          "brief": "Tek bir girdi adımını yalnız etkin sahneye iletir."
+          "brief": "Delivers a single input step only to the active scene."
         },
         {
           "name": "mt_scene_acquire",
           "returns": "MtResult",
           "params": "MtSceneScope *scope, const char *path, MtAssetKind kind, MtAsset *out",
-          "brief": "Sahne için varlık edinir. Sahibi yöneticidir."
+          "brief": "Acquires an asset for the scene. The manager owns it."
         }
       ]
     },
@@ -2078,7 +2078,7 @@
           "name": "mt_vm_run",
           "returns": "MtResult",
           "params": "MtVmProgram program, MtVmResult *out",
-          "brief": "Sandboxed C23 bytecode VM, Mathot Script compiler, host C bindings, and content-based hot reload."
+          "brief": "Sandboxed C23 bytecode VM, Mathot Script compiler, host C bindings, and content-based hot reload. The C23 SDK is the primary scripting path: embedders compile and run Mathot Script 2.0 through the C23 API declared in this header (mt_script2_compile, mt_script2_eval, mt_vm2_call, and the mt_vm2_* runtime), with typed values, capability-gated host bindings, sandbox quotas, coroutines, snapshots, and debugger metadata. The legacy stack-based bytecode VM (MtVmOp, MtVmProgram, mt_vm_run, mt_vm_run_ctx, mt_script_compile, mt_script_eval) is kept for compatibility and covers only 64-bit integer expressions and statements: arithmetic, comparisons, logical operators, jumps, variable slots, internal subroutine calls, and host C callbacks with fixed arity. It does not cover typed values, fixed-point numbers, arrays, structs, strings, user functions with parameters, coroutines, waits or events, capability-gated host access, sandbox quotas, snapshots, or debugger stepping. mt_hotreload_check only compares a file's FNV-1a content stamp and does not compile or reload scripts."
         },
         {
           "name": "mt_vm_run_ctx",
@@ -2358,25 +2358,25 @@
           "name": "mt_spatial2_init",
           "returns": "MtResult",
           "params": "float cell_size, MtSpatialGrid2 *out",
-          "brief": "Sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası (broad-phase komşuluk ve alan sorguları)."
+          "brief": "Fixed-capacity, allocation-free 2D spatial hash grid (broad-phase neighborhood and area queries)."
         },
         {
           "name": "mt_spatial2_clear",
           "returns": "void",
           "params": "MtSpatialGrid2 *grid",
-          "brief": "Izgaradaki tüm öğe ve hücre bağlantılarını sıfırlar."
+          "brief": "Resets all items and cell links in the grid."
         },
         {
           "name": "mt_spatial2_insert",
           "returns": "MtResult",
           "params": "MtSpatialGrid2 *grid, MtSpatialItem2 item",
-          "brief": "Izgaraya yeni bir AABB öğesi ekler."
+          "brief": "Adds a new AABB item to the grid."
         },
         {
           "name": "mt_spatial2_query",
           "returns": "MtResult",
           "params": "const MtSpatialGrid2 *grid, MtSpatialQuery2 query, size_t *out_count",
-          "brief": "Verilen AABB alanıyla kesişen benzersiz öğe kimliklerini toplar."
+          "brief": "Collects unique item identifiers intersecting the given AABB area."
         }
       ]
     },
@@ -2394,31 +2394,31 @@
           "name": "mt_bezier2_eval",
           "returns": "MtVec2",
           "params": "MtCubicBezier2 curve, float t",
-          "brief": "Kübik Bézier, 2D Catmull-Rom eğrileri ve sabit hızlı yay uzunluğu parametreli 2D yol takipçisi (MtPath2)."
+          "brief": "Cubic Bézier, 2D Catmull-Rom curves, and constant-speed arc-length-parameterized 2D path follower (MtPath2)."
         },
         {
           "name": "mt_bezier2_tangent",
           "returns": "MtVec2",
           "params": "MtCubicBezier2 curve, float t",
-          "brief": "2D kübik Bézier eğrisinin t in [0..1] noktasındaki türevini döndürür."
+          "brief": "Returns the derivative of a 2D cubic Bézier curve at t in [0..1]."
         },
         {
           "name": "mt_catmull_rom2_eval",
           "returns": "MtVec2",
           "params": "MtCatmullRom2 seg, float t",
-          "brief": "2D Catmull-Rom segmentini t in [0..1] için (p1..p2 arası) hesaplar."
+          "brief": "Evaluates a 2D Catmull-Rom segment (between p1..p2) for t in [0..1]."
         },
         {
           "name": "mt_path2_init",
           "returns": "MtResult",
           "params": "MtPath2Spec spec, MtPath2 *out",
-          "brief": "Kontrol noktalarından yay uzunluğu önbellekli 2D yol kurar."
+          "brief": "Builds a 2D path with an arc-length cache from control points."
         },
         {
           "name": "mt_path2_sample_distance",
           "returns": "MtResult",
           "params": "const MtPath2 *path, float distance, MtPathSample2 *out_sample",
-          "brief": "Yol üzerinde verilen mesafedeki konum ve birim teğeti hesaplar. Kapalı yollarda mesafe toplam uzunluğa göre modüler sarılır; açık yollarda [0..total_length] aralığına kırpılır."
+          "brief": "Computes the position and unit tangent at the given distance along the path. On closed paths the distance wraps modulo the total length; on open paths it is clamped to [0..total_length]."
         }
       ]
     },
@@ -2434,31 +2434,31 @@
           "name": "mt_steer2_seek",
           "returns": "MtResult",
           "params": "MtSteerAgent2 agent, MtVec2 target, MtVec2 *out_force",
-          "brief": "2D özerk ajan yönlendirme davranışları (Seek, Flee, Arrive, Separation ve hız sınırlı entegrasyon)."
+          "brief": "2D autonomous agent steering behaviors (Seek, Flee, Arrive, Separation, and speed-limited integration)."
         },
         {
           "name": "mt_steer2_flee",
           "returns": "MtResult",
           "params": "MtSteerAgent2 agent, MtVec2 threat, MtVec2 *out_force",
-          "brief": "Ajanı tehditten uzaklaştıran Flee kuvvetini hesaplar."
+          "brief": "Computes the Flee force steering the agent away from the threat."
         },
         {
           "name": "mt_steer2_arrive",
           "returns": "MtResult",
           "params": "MtSteerAgent2 agent, MtSteerTarget2 spec, MtVec2 *out_force",
-          "brief": "Hedefe yaklaşırken yumuşak yavaşlayarak duran Arrive kuvvetini hesaplar."
+          "brief": "Computes the Arrive force that smoothly slows down while approaching the target."
         },
         {
           "name": "mt_steer2_separation",
           "returns": "MtResult",
           "params": "MtSteerAgent2 agent, MtSteerNeighbors2 neighbors, MtVec2 *out_force",
-          "brief": "Yakın komşulardan itici ayrışma (Separation) kuvvetini hesaplar."
+          "brief": "Computes the repulsive Separation force from nearby neighbors."
         },
         {
           "name": "mt_steer2_integrate",
           "returns": "MtResult",
           "params": "MtSteerAgent2 *agent, MtVec2 steering_force, float dt",
-          "brief": "Yönlendirme kuvvetini ajana dt saniye boyunca uygular. Hız büyüklüğü agent->max_speed ile sınırlandırılır. Sıfır sürede durum korunur. Konum taşarsa MT_ERROR_INVALID_ARGUMENT döner ve ajan değişmez."
+          "brief": "Applies the steering force to the agent for dt seconds. Velocity magnitude is limited by agent->max_speed. With zero duration the state is preserved. If the position overflows, returns MT_ERROR_INVALID_ARGUMENT and leaves the agent unchanged."
         }
       ]
     },
@@ -2481,43 +2481,43 @@
           "name": "mt_tilemap_validate",
           "returns": "MtResult",
           "params": "MtTilemap2 map",
-          "brief": "Dünya koordinatlı 2D karo haritası dönüşümleri ve görünürlük seçimi."
+          "brief": "World-coordinate 2D tilemap transforms and visibility selection."
         },
         {
           "name": "mt_tilemap_world_to_cell",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtVec2 world, MtTileCoord *out",
-          "brief": "Dünya koordinatını kapsayan işaretli hücre dizinine çevirir. Alt ve sol sınırlar hücreye dahildir (floor tabanlı)."
+          "brief": "Converts a world coordinate to the signed cell index containing it. Bottom and left boundaries are included in the cell (floor-based)."
         },
         {
           "name": "mt_tilemap_cell_to_world",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtTileCoord cell, MtVec2 *out_center",
-          "brief": "Hücre koordinatının dünya merkez noktasını hesaplar."
+          "brief": "Computes the world center point of a cell coordinate."
         },
         {
           "name": "mt_tilemap_cell_bounds",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtTileCoord cell, MtAabb2 *out_bounds",
-          "brief": "Hücrenin dünya koordinatlarındaki eksen hizalı sınır kutusunu verir."
+          "brief": "Returns the axis-aligned bounding box of the cell in world coordinates."
         },
         {
           "name": "mt_tilemap_get",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtTileCoord cell, uint32_t *out_tile",
-          "brief": "Belirtilen hücredeki karo kimliğini okur. Harita dışı hücreler 0 (boş) döndürür."
+          "brief": "Reads the tile ID in the specified cell. Cells outside the map return 0 (empty)."
         },
         {
           "name": "mt_tilemap_visible_bounds",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtTileBounds *out",
-          "brief": "Verilen kamera ve yüzey boyutunda görünen harita hücre aralığını hesaplar. Kamera tamamen harita dışındaysa boş aralık (min == max) döner."
+          "brief": "Computes the visible map cell range for the given camera and surface size. If the camera is completely outside the map, returns an empty range (min == max)."
         },
         {
           "name": "mt_tilemap_clamp_camera",
           "returns": "MtResult",
           "params": "MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtCamera2 *out",
-          "brief": "Kamerayı verilen yüzey boyutunda harita dünya sınırları içinde tutacak şekilde kırpar. Görünüm haritadan büyükse ilgili eksende harita merkezine sabitler."
+          "brief": "Clamps the camera within the map world bounds for the given surface size. If the view is larger than the map, it is fixed to the map center on that axis."
         },
         {
           "name": "mt_tilemap_autotile_mask4",
@@ -2595,7 +2595,7 @@
           "name": "mt_renderer_tilemap",
           "returns": "MtResult",
           "params": "MtRenderer *renderer, MtCamera2 camera, uint32_t width, uint32_t height, MtTilemap2 map, const MtTexture *palette, size_t palette_count, MtColor tint",
-          "brief": "Görünen boş olmayan karoları verilen paletle çizim kuyruğuna ekler. Karo kimliği k >= 1 için palette[k - 1] dokusu kullanılır."
+          "brief": "Adds visible non-empty tiles to the draw queue using the given palette. For tile ID k >= 1, the palette[k - 1] texture is used."
         }
       ]
     },
@@ -2612,49 +2612,49 @@
           "name": "mt_timer_scheduler_init",
           "returns": "void",
           "params": "MtTimerScheduler *sched",
-          "brief": "Sabit kapasiteli deterministik zamanlayıcı çizelgeleyici (MtTimerScheduler) ve yetenek/eylem bekleme süresi yöneticisi (MtCooldown)."
+          "brief": "Fixed-capacity deterministic timer scheduler (MtTimerScheduler) and ability/action cooldown manager (MtCooldown)."
         },
         {
           "name": "mt_timer_scheduler_add",
           "returns": "MtResult",
           "params": "MtTimerScheduler *sched, MtTimerSpec spec",
-          "brief": "Çizelgeleyiciye tek seferlik veya yinelemeli zamanlayıcı ekler."
+          "brief": "Adds a one-shot or repeating timer to the scheduler."
         },
         {
           "name": "mt_timer_scheduler_cancel",
           "returns": "MtResult",
           "params": "MtTimerScheduler *sched, uint32_t timer_id",
-          "brief": "Verilen kimliğe sahip tüm etkin zamanlayıcıları iptal eder."
+          "brief": "Cancels all active timers with the given identifier."
         },
         {
           "name": "mt_timer_scheduler_step",
           "returns": "MtResult",
           "params": "MtTimerScheduler *sched, float dt, uint32_t *out_fired",
-          "brief": "Çizelgeleyiciyi dt saniye ilerletip süresi dolanları tetikler."
+          "brief": "Advances the scheduler by dt seconds and triggers expired timers."
         },
         {
           "name": "mt_cooldown_init",
           "returns": "MtResult",
           "params": "float duration, MtCooldown *out",
-          "brief": "Bekleme süresi (cooldown) sayacını hazır durumda başlatır."
+          "brief": "Initializes the cooldown counter in the ready state."
         },
         {
           "name": "mt_cooldown_ready",
           "returns": "bool",
           "params": "const MtCooldown *cd",
-          "brief": "Bekleme süresinin dolup dolmadığını döndürür."
+          "brief": "Returns whether the cooldown has elapsed."
         },
         {
           "name": "mt_cooldown_trigger",
           "returns": "bool",
           "params": "MtCooldown *cd",
-          "brief": "Sayaç hazırsa bekleme süresini başlatır ve true döndürür."
+          "brief": "If the counter is ready, starts the cooldown and returns true."
         },
         {
           "name": "mt_cooldown_step",
           "returns": "MtResult",
           "params": "MtCooldown *cd, float dt",
-          "brief": "Bekleme süresini dt saniye azaltır (0 altına inmez)."
+          "brief": "Reduces the cooldown by dt seconds (does not go below 0)."
         }
       ]
     },
@@ -2673,37 +2673,37 @@
           "name": "mt_ease",
           "returns": "float",
           "params": "MtEaseInput input",
-          "brief": "12 standart yumuşatma (easing) eğrisi, deterministik tween motoru ve yumuşak takipli / sarsıntılı 2D kamera kontrolörü (MtCameraRig2)."
+          "brief": "12 standard easing curves, deterministic tween engine, and smooth follow / shake 2D camera controller (MtCameraRig2)."
         },
         {
           "name": "mt_tween_init",
           "returns": "MtResult",
           "params": "MtTweenSpec spec, MtTween *out",
-          "brief": "Verilen parametrelerle yeni tween başlatır."
+          "brief": "Starts a new tween with the given parameters."
         },
         {
           "name": "mt_tween_step",
           "returns": "MtResult",
           "params": "MtTween *tween, float dt, float *out_value",
-          "brief": "Tween animasyonunu dt saniye ilerletip güncel değeri üretir."
+          "brief": "Advances the tween animation by dt seconds and produces the current value."
         },
         {
           "name": "mt_camera_rig2_init",
           "returns": "MtResult",
           "params": "MtCamera2 base, MtCameraRig2 *out",
-          "brief": "2D kamera takip ve sarsıntı kontrolörünü başlatır."
+          "brief": "Initializes the 2D camera follow and shake controller."
         },
         {
           "name": "mt_camera_rig2_shake",
           "returns": "MtResult",
           "params": "MtCameraRig2 *rig, float trauma",
-          "brief": "Kamera kontrolörüne [0..1] aralığında sarsıntı travması ekler."
+          "brief": "Adds shake trauma in [0..1] to the camera controller."
         },
         {
           "name": "mt_camera_rig2_step",
           "returns": "MtResult",
           "params": "MtCameraRig2 *rig, MtCameraFollowSpec spec, MtCamera2 *out_camera",
-          "brief": "Kamerayı hedefe yumuşak yaklaştırır ve sarsıntılı çıktıyı üretir."
+          "brief": "Smoothly approaches the camera toward the target and produces the shaken output."
         }
       ]
     },
@@ -2738,7 +2738,7 @@
           "name": "mt_ui_text_measure",
           "returns": "MtResult",
           "params": "const char *utf8, float scale, MtVec2 *out",
-          "brief": "Measures pixel width and height of valid UTF-8 text using the embedded 5x11 font. Supports ASCII, Turkish letters (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), degree (°), and multi-line @c '\\\\n'. Empty text produces {0, 0}."
+          "brief": "Measures pixel width and height of valid UTF-8 text using the embedded 5x11 font. Supports ASCII, Turkish letters (C/G/S with cedilla or breve, O/U with diaeresis, and dotted/dotless I in upper and lower case), degree (°), and multi-line @c '\\\\n'. Empty text produces {0, 0}."
         },
         {
           "name": "mt_ui_focus_step",
@@ -2969,103 +2969,103 @@
           "name": "mt_data_layer_required_bytes",
           "returns": "size_t",
           "params": "MtDataLayerSpec spec",
-          "brief": "Veri katmanları, çok katmanlı paralaks ve kamera bölgesi tetikleyicileri."
+          "brief": "Data layers, multi-layer parallax, and camera zone triggers."
         },
         {
           "name": "mt_data_layer_validate",
           "returns": "MtResult",
           "params": "const MtDataLayer2 *layer",
-          "brief": "Katman görünümünün tanım, bellek ve kapasite tutarlılığını denetler."
+          "brief": "Checks the consistency of the layer view's definition, memory, and capacity."
         },
         {
           "name": "mt_data_layer_init",
           "returns": "MtResult",
           "params": "MtDataLayer2 *layer, MtDataLayerSpec spec, uint8_t *storage, size_t storage_bytes",
-          "brief": "Katmanı çağıranın belleği üzerinde sıfırlayarak başlatır. Hata durumunda layer ve storage değişmez."
+          "brief": "Initializes the layer on the caller's memory by zeroing it. On error layer and storage are unchanged."
         },
         {
           "name": "mt_data_layer_set",
           "returns": "MtResult",
           "params": "MtDataLayer2 *layer, MtDataCellWrite write",
-          "brief": "Tek hücreye bit paketli değer yazar."
+          "brief": "Writes a bit-packed value to a single cell."
         },
         {
           "name": "mt_data_layer_get",
           "returns": "MtResult",
           "params": "const MtDataLayer2 *layer, MtTileCoord cell, uint16_t *out_value",
-          "brief": "Hücredeki bit paketli değeri okur. Harita dışı hücre 0 döndürür."
+          "brief": "Reads the bit-packed value in a cell. Cells outside the map return 0."
         },
         {
           "name": "mt_data_layer_sample_world",
           "returns": "MtResult",
           "params": "const MtDataLayer2 *layer, MtVec2 world, uint16_t *out_value",
-          "brief": "Dünya koordinatını kapsayan hücrenin değerini okur (floor tabanlı)."
+          "brief": "Reads the value of the cell containing the world coordinate (floor-based)."
         },
         {
           "name": "mt_data_layer_fill",
           "returns": "MtResult",
           "params": "MtDataLayer2 *layer, MtTileBounds region, uint16_t value",
-          "brief": "Yarım açık [min, max) bölgeyi harita sınırlarına kırparak doldurur."
+          "brief": "Fills a half-open [min, max) region clamped to the map bounds."
         },
         {
           "name": "mt_data_layer_stamp_heat",
           "returns": "MtResult",
           "params": "MtDataLayer2 *layer, MtHeatStamp stamp",
-          "brief": "Radyal azalan ısı damgasını doygun toplamayla uygular. Merkez harita dışındaysa hiçbir hücre değişmez ve MT_SUCCESS döner."
+          "brief": "Applies a radially decreasing heat stamp with saturating addition. If the center is outside the map, no cell changes and MT_SUCCESS is returned."
         },
         {
           "name": "mt_data_layer_flow_vector",
           "returns": "MtResult",
           "params": "uint16_t flow_code, MtVec2 *out_dir",
-          "brief": "Akış kodunu birim yön vektörüne çevirir."
+          "brief": "Converts a flow code to a unit direction vector."
         },
         {
           "name": "mt_data_layer_hash",
           "returns": "MtResult",
           "params": "const MtDataLayer2 *layer, uint64_t *out_hash",
-          "brief": "Katman tanımı ve bit paketli içerik için 64 bit FNV-1a özeti üretir. Kullanılmayan yüksek bitler özete katılmaz."
+          "brief": "Produces a 64-bit FNV-1a digest of the layer definition and bit-packed content. Unused high bits are not included in the digest."
         },
         {
           "name": "mt_parallax_validate",
           "returns": "MtResult",
           "params": "MtParallaxLayer2 layer",
-          "brief": "Paralaks katmanının kamera arkasında mı önünde mi çizileceği."
+          "brief": "Whether the parallax layer is drawn behind or in front of the camera."
         },
         {
           "name": "mt_parallax_compute_span",
           "returns": "MtResult",
           "params": "MtParallaxLayer2 layer, MtParallaxView2 view, MtParallaxTileSpan2 *out",
-          "brief": "Görünümü tam kaplayan döşeme aralığını çift duyarlıkla hesaplar."
+          "brief": "Computes the tile range covering the view in double precision."
         },
         {
           "name": "mt_parallax_sort_order",
           "returns": "MtResult",
           "params": "const MtParallaxLayer2 *layers, size_t count, size_t *out_indices",
-          "brief": "Katmanları arkadan öne kararlı biçimde sıralar. Arka düzlem önce gelir, eşit düzlemde artan z_order; eşitlikte girdi sırası korunur."
+          "brief": "Stably sorts layers from back to front. Background planes come first, then increasing z_order within the same plane; ties preserve input order."
         },
         {
           "name": "mt_camera_zone_validate",
           "returns": "MtResult",
           "params": "MtCameraZone2 zone",
-          "brief": "Metroidvania kamera bölgesi tetikleyicisi."
+          "brief": "Metroidvania camera zone trigger."
         },
         {
           "name": "mt_camera_zone_pick",
           "returns": "MtResult",
           "params": "const MtCameraZone2 *zones, size_t count, MtVec2 point, size_t *out_index",
-          "brief": "Noktayı kapsayan en yüksek öncelikli bölgeyi seçer. Eşit öncelikte en küçük dizin kazanır; eşleşme yoksa SIZE_MAX döner."
+          "brief": "Selects the highest-priority zone containing the point. On equal priority the smallest index wins; returns SIZE_MAX if no match."
         },
         {
           "name": "mt_camera_zone_rig_init",
           "returns": "MtResult",
           "params": "MtCameraZoneRig2 *rig, MtVec2 initial_pos, float initial_zoom",
-          "brief": "Kamera takip durumunu başlangıç konumu ve yakınlığıyla sıfırlar."
+          "brief": "Resets the camera follow state with the initial position and zoom."
         },
         {
           "name": "mt_camera_zone_rig_step",
           "returns": "MtResult",
           "params": "MtCameraZoneRig2 *rig, const MtCameraZone2 *zones, size_t zone_count, MtCameraZoneStep2 step",
-          "brief": "Kamera takip durumunu tek adım ilerletir. Hata durumunda *rig değişmez."
+          "brief": "Advances the camera follow state by one step. On error *rig is unchanged."
         }
       ]
     }

@@ -35,121 +35,121 @@ Include: `#include <mathot/mathot.h>`. Build with `-std=c23 -Wall -Wextra -Wpeda
 
 ### mathot/accessibility.h
 Types: MtAccessibility, MtColorPair, MtColorblindMode
-- `MtAccessibility mt_accessibility_default(void)` - Metin ölçekleme, azaltılmış hareket, yüksek karşıtlık ve renk körlüğü uyarlama profili.
-- `MtResult mt_accessibility_scale_font(const MtAccessibility *profile, float base_px, float *out_px)` - Temel yazı boyutunu erişilebilirlik profiliyle ölçekler.
-- `MtColor mt_color_accessibility(MtColor color, MtColorblindMode mode, bool high_contrast)` - Doğrusal RGBA rengini seçilen renk körlüğü ve yüksek karşıtlık kipine göre dönüştürür.
-- `float mt_color_luminance(MtColor color)` - Ön plan ve arka plan renk çifti (karşıtlık ölçümü için).
-- `float mt_color_contrast_ratio(MtColorPair pair)` - İki doğrusal renk arasındaki WCAG göreli karşıtlık oranını hesaplar.
-- `MtColor mt_color_grayscale(MtColor color)` - Doğrusal RGBA rengini saydamlık kanalını koruyarak gri tonlamaya dönüştürür.
+- `MtAccessibility mt_accessibility_default(void)` - Text scaling, reduced motion, high contrast, and colorblind adaptation profile.
+- `MtResult mt_accessibility_scale_font(const MtAccessibility *profile, float base_px, float *out_px)` - Scales a base font size using the accessibility profile.
+- `MtColor mt_color_accessibility(MtColor color, MtColorblindMode mode, bool high_contrast)` - Transforms a linear RGBA color according to the selected colorblind and high contrast mode.
+- `float mt_color_luminance(MtColor color)` - Foreground and background color pair (for contrast measurement).
+- `float mt_color_contrast_ratio(MtColorPair pair)` - Computes the WCAG relative contrast ratio between two linear colors.
+- `MtColor mt_color_grayscale(MtColor color)` - Converts a linear RGBA color to grayscale while preserving the alpha channel.
 
 ### mathot/ai_physics2.h
 Types: MtBtStatus, MtObb2, MtPathCostOptions, MtPathQuery, MtRay2, MtRayHit2, MtRayLayerHit2, MtRayTarget2
-- `MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out)` - 2D ışın izleme, OBB çarpışma (SAT), A* yol bulma ve AI yapıları.
-- `MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out)` - Işının 2D daire ile en yakın kesişimini hesaplar.
-- `MtResult mt_raycast_aabb2_filtered(MtRay2 ray, MtLayerFilter ray_filter, const MtRayTarget2 *targets, size_t target_count, MtRayLayerHit2 *out)` - Işını karşılıklı katman/maske eşleşen AABB hedefleriyle sınar ve en yakın kesişimi döndürür. Eşit uzaklıkta daha düşük dizi dizinli hedef seçilir.
-- `MtResult mt_collide_obb2(MtObb2 a, MtObb2 b, bool *out_hit)` - İki döndürülmüş 2D kutunun (OBB) SAT çarpışma testini yapar.
-- `MtResult mt_astar_tilemap(MtTilemap2 map, MtPathQuery query, MtTileCoord *out_path, size_t max_steps, size_t *out_len)` - Karo haritasında boş (tile == 0) hücreler üzerinden 4-komşulu A* en kısa yolunu bulur.
-- `MtResult mt_astar_tilemap_weighted(MtTilemap2 map, MtPathQuery query, MtPathCostOptions options, MtTileCoord *out_path, size_t max_steps, size_t *out_len)` - Ağırlıklı A* yol bulma için tehlike/maliyet katmanı ayarları.
-- `MtBtStatus mt_bt_sequence(const MtBtStatus *children, size_t count)` - Sıralı davranış ağacı (Sequence): tümü başarılıysa SUCCESS.
-- `MtBtStatus mt_bt_selector(const MtBtStatus *children, size_t count)` - Seçici davranış ağacı (Selector): biri başarılıysa SUCCESS.
+- `MtResult mt_raycast_aabb2(MtRay2 ray, MtAabb2 box, MtRayHit2 *out)` - 2D ray casting, OBB collision (SAT), A* pathfinding, and AI structures.
+- `MtResult mt_raycast_circle2(MtRay2 ray, MtCircle2 circle, MtRayHit2 *out)` - Computes the nearest intersection of a ray with a 2D circle.
+- `MtResult mt_raycast_aabb2_filtered(MtRay2 ray, MtLayerFilter ray_filter, const MtRayTarget2 *targets, size_t target_count, MtRayLayerHit2 *out)` - Tests a ray against AABB targets with mutually matching layer/mask and returns the nearest intersection. On equal distance, the target with the lower array index is chosen.
+- `MtResult mt_collide_obb2(MtObb2 a, MtObb2 b, bool *out_hit)` - Performs the SAT collision test of two rotated 2D boxes (OBB).
+- `MtResult mt_astar_tilemap(MtTilemap2 map, MtPathQuery query, MtTileCoord *out_path, size_t max_steps, size_t *out_len)` - Finds the 4-neighbor A* shortest path through empty (tile == 0) cells of a tilemap.
+- `MtResult mt_astar_tilemap_weighted(MtTilemap2 map, MtPathQuery query, MtPathCostOptions options, MtTileCoord *out_path, size_t max_steps, size_t *out_len)` - Danger/cost layer settings for weighted A* pathfinding.
+- `MtBtStatus mt_bt_sequence(const MtBtStatus *children, size_t count)` - Sequence behavior tree node: SUCCESS if all children succeed.
+- `MtBtStatus mt_bt_selector(const MtBtStatus *children, size_t count)` - Selector behavior tree node: SUCCESS if any child succeeds.
 
 ### mathot/animation.h
 Types: MtAnimClip, MtAnimEvent, MtAnimFrame, MtAnimMode, MtAnimState, MtAnimTransition, MtAnimTransitionOut, MtAnimTransitionStep
-- `MtResult mt_anim_validate(MtAnimClip clip, uint64_t *total_duration_ns)` - Deterministik sprite animasyon zamanlaması ve durum geçişleri.
-- `MtResult mt_anim_init(MtAnimClip clip, MtAnimState *out)` - Klibi doğrulayıp animasyon durumunu ilk karede başlatır.
-- `MtResult mt_anim_restart(MtAnimClip clip, MtAnimState *state)` - Oynatmayı ilk kareye ve sıfır zamana döndürüp yeniden başlatır.
-- `MtResult mt_anim_pause(MtAnimState *state)` - Oynatmayı mevcut kare ve zamanda duraklatır.
-- `MtResult mt_anim_resume(MtAnimState *state)` - Duraklatılmış ve tamamlanmamış oynatmayı kaldığı yerden sürdürür. Tamamlanmış tek seferlik klip mt_anim_restart ile yeniden başlatılır.
-- `MtResult mt_anim_step(MtAnimClip clip, MtAnimState *state, uint64_t delta_ns)` - Animasyon durumunu nanosaniye cinsinden verilen aralıkla ilerletir. Aynı toplam süre farklı pozitif aralıklarla bölündüğünde aynı kare ve kare içi zamana ulaşır. Duraklatılmış veya tamamlanmış durumda değişmez.
-- `MtResult mt_anim_current_frame(MtAnimClip clip, const MtAnimState *state, uint32_t *out_frame_index)` - Tek bir geçişte tek seferlik izlenen en fazla olay kimliği.
-- `MtResult mt_anim_transition_begin(MtAnimClip from_clip, const MtAnimState *from_state, MtAnimClip to_clip, uint64_t duration_ns, MtAnimTransition *out)` - Çıkan klipten giren klibe deterministik bir geçiş başlatır. Süre sıfırsa geçiş doğrudan tamamlanmış olarak giren klibe devredilir.
-- `MtResult mt_anim_transition_step(MtAnimTransition *transition, MtAnimTransitionStep step, MtAnimTransitionOut *out)` - Animasyon geçişini ilerletir ve olayları geçiş başına bir kez döndürür. Aynı olay kimliği çıkan ve giren klipte birlikte bulunsa bile aktif geçiş boyunca yalnızca bir kez üretilir. Çıktı tamponu dolsa da count toplam tetiklenen sayıyı bildirir; kapasite dışındaki kimlikler yazılmaz.
+- `MtResult mt_anim_validate(MtAnimClip clip, uint64_t *total_duration_ns)` - Deterministic sprite animation timing and state transitions.
+- `MtResult mt_anim_init(MtAnimClip clip, MtAnimState *out)` - Validates the clip and initializes the animation state at the first frame.
+- `MtResult mt_anim_restart(MtAnimClip clip, MtAnimState *state)` - Rewinds playback to the first frame and zero time, then restarts.
+- `MtResult mt_anim_pause(MtAnimState *state)` - Pauses playback at the current frame and time.
+- `MtResult mt_anim_resume(MtAnimState *state)` - Resumes a paused, unfinished playback from where it stopped. A finished one-shot clip is restarted with mt_anim_restart.
+- `MtResult mt_anim_step(MtAnimClip clip, MtAnimState *state, uint64_t delta_ns)` - Advances the animation state by the given interval in nanoseconds. Splitting the same total duration into different positive intervals reaches the same frame and in-frame time. A paused or finished state is unchanged.
+- `MtResult mt_anim_current_frame(MtAnimClip clip, const MtAnimState *state, uint32_t *out_frame_index)` - Maximum number of event IDs tracked once per transition.
+- `MtResult mt_anim_transition_begin(MtAnimClip from_clip, const MtAnimState *from_state, MtAnimClip to_clip, uint64_t duration_ns, MtAnimTransition *out)` - Starts a deterministic transition from the outgoing clip to the incoming clip. If the duration is zero, the transition is immediately completed and handed over to the incoming clip.
+- `MtResult mt_anim_transition_step(MtAnimTransition *transition, MtAnimTransitionStep step, MtAnimTransitionOut *out)` - Advances the animation transition and returns events once per transition. Even when the same event ID exists in both the outgoing and incoming clip, it is emitted only once during the active transition. Even if the output buffer fills up, count reports the total triggered count; IDs beyond the capacity are not written.
 
 ### mathot/audio.h
 Types: MtAudio, MtPlayback, MtVoice, MtVoiceSpec
-- `MtResult mt_audio_create(MtResources *resources, MtAudioMode mode, MtAudio **out)` - 48 kHz stereo ses çıkışı veya aygıtsız PCM üretimi.
-- `void mt_audio_destroy(MtAudio *audio)` - Tüm oynatımları durdurur, varlıkları ve motoru bırakır. NULL etkisiz.
-- `MtResult mt_audio_play(MtAudio *audio, MtAsset asset, MtPlayback playback, MtVoice *out)` - WAV, FLAC veya MP3 ikili varlığından bağımsız oynatım başlatır.
-- `MtResult mt_audio_volume(MtAudio *audio, MtVoice voice, float volume)` - Geçerli oynatımın düzeyini [0,1] aralığında değiştirir. Hatalı kimlik veya değer MT_ERROR_INVALID_ARGUMENT döndürür, düzeyi korur.
-- `MtResult mt_audio_stop(MtAudio *audio, MtVoice voice)` - Belirtilen oynatımı ve varlık başvurusunu bırakır. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir.
-- `bool mt_audio_playing(const MtAudio *audio, MtVoice voice)` - Geçerli kimlik çalıyorsa true, bitmiş veya geçersizse false.
-- `void mt_audio_collect(MtAudio *audio)` - Doğal olarak biten oynatımları ve varlıklarını bırakır. NULL etkisiz.
-- `MtResult mt_audio_mix(MtAudio *audio, float *stereo, uint32_t frames)` - Aygıtsız motorun karışımını çağıran belleğine yazar.
-- `MtResult mt_audio_play_bus(MtAudio *audio, MtAsset asset, MtVoiceSpec spec, MtVoice *out)` - Veri yolu, doğrusal ses düzeyi, stereo konum ve döngü ayarları.
-- `MtResult mt_audio_pan(MtAudio *audio, MtVoice voice, float pan)` - Geçerli oynatımın stereo denge konumunu [-1,1] aralığında günceller.
-- `MtResult mt_audio_set_spatial(MtAudio *audio, MtVoice voice, const MtSpatialListener *listener, const MtSpatialSource *source)` - Dinleyici ve kaynak konumuna göre oynatımın zayıflama ve stereo konumunu günceller.
-- `MtResult mt_audio_set_mixer(MtAudio *audio, const MtAudioBusMixer *mixer)` - Motorun çoklu veri yolu mikser durumunu günceller ve tüm etkin oynatımlara uygular.
-- `MtResult mt_audio_stop_bus(MtAudio *audio, MtAudioBus bus)` - Belirtilen veri yolundaki tüm etkin oynatımları durdurur ve varlık başvurularını bırakır.
-- `void mt_audio_stop_all(MtAudio *audio)` - Tüm etkin oynatımları durdurur ve varlık başvurularını bırakır. NULL etkisizdir.
-- `size_t mt_audio_voice_count(const MtAudio *audio)` - Halen canlı olan oynatım sayısını döndürür. NULL için 0.
+- `MtResult mt_audio_create(MtResources *resources, MtAudioMode mode, MtAudio **out)` - 48 kHz stereo audio output or device-less PCM generation.
+- `void mt_audio_destroy(MtAudio *audio)` - Stops all playbacks and releases assets and the engine. NULL is a no-op.
+- `MtResult mt_audio_play(MtAudio *audio, MtAsset asset, MtPlayback playback, MtVoice *out)` - Starts an independent playback from a WAV, FLAC, or MP3 binary asset.
+- `MtResult mt_audio_volume(MtAudio *audio, MtVoice voice, float volume)` - Changes the level of a valid playback within [0,1]. An invalid identifier or value returns MT_ERROR_INVALID_ARGUMENT and preserves the level.
+- `MtResult mt_audio_stop(MtAudio *audio, MtVoice voice)` - Releases the specified playback and asset reference. An invalid identifier returns MT_ERROR_INVALID_ARGUMENT.
+- `bool mt_audio_playing(const MtAudio *audio, MtVoice voice)` - True if a valid identifier is playing, false if finished or invalid.
+- `void mt_audio_collect(MtAudio *audio)` - Releases playbacks that ended naturally and their assets. NULL is a no-op.
+- `MtResult mt_audio_mix(MtAudio *audio, float *stereo, uint32_t frames)` - Writes the device-less engine's mix into caller memory.
+- `MtResult mt_audio_play_bus(MtAudio *audio, MtAsset asset, MtVoiceSpec spec, MtVoice *out)` - Bus, linear volume, stereo position, and loop settings.
+- `MtResult mt_audio_pan(MtAudio *audio, MtVoice voice, float pan)` - Updates the stereo balance position of a valid playback within [-1,1].
+- `MtResult mt_audio_set_spatial(MtAudio *audio, MtVoice voice, const MtSpatialListener *listener, const MtSpatialSource *source)` - Updates the playback's attenuation and stereo position from the listener and source positions.
+- `MtResult mt_audio_set_mixer(MtAudio *audio, const MtAudioBusMixer *mixer)` - Updates the engine's multi-bus mixer state and applies it to all active playbacks.
+- `MtResult mt_audio_stop_bus(MtAudio *audio, MtAudioBus bus)` - Stops all active playbacks on the specified bus and releases their asset references.
+- `void mt_audio_stop_all(MtAudio *audio)` - Stops all active playbacks and releases their asset references. NULL is a no-op.
+- `size_t mt_audio_voice_count(const MtAudio *audio)` - Returns the number of playbacks still alive. 0 for NULL.
 
 ### mathot/audio_dsp.h
 Types: MtAudioBus, MtAudioBusMixer, MtAudioBusState, MtAudioMixer, MtLowpassFilter, MtLowpassSpec, MtSpatialListener, MtSpatialSource, MtStereoGains
-- `MtResult mt_audio_spatial_gains(const MtSpatialListener *listener, const MtSpatialSource *source, MtStereoGains *out)` - 2D uzamsal ses zayıflama/panning, mikser veri yolu kazancı ve tek kutuplu alçak geçiren (low-pass) DSP filtresi.
-- `MtResult mt_audio_mixer_gain(const MtAudioMixer *mixer, MtAudioBus bus, float *out_gain)` - Belirtilen mikser kanalının etkin doğrusal kazancını hesaplar.
-- `MtResult mt_dsp_lowpass_init(MtLowpassSpec spec, MtLowpassFilter *out)` - Tek kutuplu alçak geçiren DSP filtresini başlatır.
-- `MtResult mt_dsp_lowpass_apply(MtLowpassFilter *filter, float *samples, size_t count)` - Mono kayan noktalı örnek dizisine yerinde alçak geçiren filtre uygular.
-- `MtAudioBusMixer mt_audio_bus_mixer_default(void)` - Çoklu veri yolu mikserinde desteklenen kanal sayısı.
-- `MtResult mt_audio_bus_mixer_gain(const MtAudioBusMixer *mixer, MtAudioBus bus, float *out_gain)` - Susturma ve solo kurallarıyla belirtilen kanalın etkin doğrusal kazancını hesaplar. Herhangi bir kanalda solo etkinse solo olmayan kanallar sıfır kazanç alır.
+- `MtResult mt_audio_spatial_gains(const MtSpatialListener *listener, const MtSpatialSource *source, MtStereoGains *out)` - 2D spatial audio attenuation/panning, mixer bus gain, and single-pole low-pass DSP filter.
+- `MtResult mt_audio_mixer_gain(const MtAudioMixer *mixer, MtAudioBus bus, float *out_gain)` - Computes the effective linear gain of the specified mixer channel.
+- `MtResult mt_dsp_lowpass_init(MtLowpassSpec spec, MtLowpassFilter *out)` - Initializes the single-pole low-pass DSP filter.
+- `MtResult mt_dsp_lowpass_apply(MtLowpassFilter *filter, float *samples, size_t count)` - Applies the low-pass filter in place to a mono floating-point sample array.
+- `MtAudioBusMixer mt_audio_bus_mixer_default(void)` - Number of channels supported by the multi-bus mixer.
+- `MtResult mt_audio_bus_mixer_gain(const MtAudioBusMixer *mixer, MtAudioBus bus, float *out_gain)` - Computes the effective linear gain of the specified channel under mute and solo rules. If any channel is soloed, non-solo channels receive zero gain.
 
 ### mathot/behavior.h
 Types: MtBtLinkSpec, MtBtNode, MtBtNodeKind, MtBtTree
-- `void mt_bt_init(MtBtTree *tree)` - Sabit kapasiteli, dinamik bellek ayırmayan yapay zekâ davranış ağacı (Behavior Tree: Leaf, Sequence, Selector, Inverter).
-- `MtResult mt_bt_add_leaf(MtBtTree *tree, MtBtLeafFn fn, uint16_t *out_id)` - Ağaca yeni bir yaprak düğüm ekler.
-- `MtResult mt_bt_add_composite(MtBtTree *tree, MtBtNodeKind kind, uint16_t *out_id)` - Ağaca bileşik (Sequence, Selector, Inverter) düğüm ekler.
-- `MtResult mt_bt_attach(MtBtTree *tree, MtBtLinkSpec link)` - Bir alt düğümü bileşik üst düğüme bağlar.
-- `MtResult mt_bt_set_root(MtBtTree *tree, uint16_t root_id)` - Ağacın kök düğümünü belirler.
-- `MtResult mt_bt_tick(const MtBtTree *tree, void *blackboard, MtBtStatus *out_status)` - Davranış ağacını kök düğümden başlayarak bir adım yürütür.
+- `void mt_bt_init(MtBtTree *tree)` - Fixed-capacity, allocation-free artificial intelligence behavior tree (Behavior Tree: Leaf, Sequence, Selector, Inverter).
+- `MtResult mt_bt_add_leaf(MtBtTree *tree, MtBtLeafFn fn, uint16_t *out_id)` - Adds a new leaf node to the tree.
+- `MtResult mt_bt_add_composite(MtBtTree *tree, MtBtNodeKind kind, uint16_t *out_id)` - Adds a composite (Sequence, Selector, Inverter) node to the tree.
+- `MtResult mt_bt_attach(MtBtTree *tree, MtBtLinkSpec link)` - Attaches a child node to a composite parent node.
+- `MtResult mt_bt_set_root(MtBtTree *tree, uint16_t root_id)` - Sets the root node of the tree.
+- `MtResult mt_bt_tick(const MtBtTree *tree, void *blackboard, MtBtStatus *out_status)` - Executes one step of the behavior tree starting from the root node.
 
 ### mathot/debug.h
 Types: MtConsole, MtConsoleActions, MtFrameEnd, MtMetrics
-- `MtResult mt_console_create(MtConsoleActions actions, MtConsole **out)` - Debug ve RelWithDebInfo derlemeleri için geliştirici konsolu.
-- `void mt_console_destroy(MtConsole *console)` - Açık ölçümü iptal edip konsolu bırakır. NULL etkisizdir.
-- `MtResult mt_console_command(MtConsole *console, const char *command)` - Tek komut çalıştırır. Komut çağrıda geçerli, sıfır sonlu ASCII. fps ve log görünümü açıp kapatır. scene AD ve reload kayıtlı işlemleri çağırır. AD 1–63 harf, rakam, alt çizgi veya tire içerir. Başarı MT_SUCCESS, tanımsız komut veya eksik veri MT_ERROR_INVALID_ARGUMENT, uygulama hatası kendi kodunu döndürür. Hata geçmişe yazılır.
-- `bool mt_console_fps_visible(const MtConsole *console)` - FPS görünümü açık mı? NULL için false.
-- `bool mt_console_log_visible(const MtConsole *console)` - Günlük görünümü açık mı? NULL için false.
-- `MtLogger mt_console_logger(MtConsole *console)` - Konsol ömrü boyunca geçerli günlük alıcısı döndürür. NULL için sessiz alıcı. Kayıt metnini kopyalar.
-- `const char mt_console_line(const MtConsole *console, unsigned index)` - En yenisi 0 olmak üzere son 16 satırdan birini ödünç verir. Sonraki kayda veya kapanışa kadar geçerlidir. Eksikse NULL döner.
-- `MtResult mt_console_begin_frame(MtConsole *console, uint64_t time_ns)` - Artan zaman kaynağından nanosaniye cinsinden başlangıç kaydeder. Açık ölçüm veya NULL durumunda MT_ERROR_INVALID_ARGUMENT, aksi halde MT_SUCCESS döner. Hata önceki durumu korur.
-- `MtResult mt_console_end_frame(MtConsole *console, MtFrameEnd end)` - Ölçümü bitirir. Aynı kaynaktan başlangıçtan büyük bitiş zamanı (ns) ve karedeki çizim çağrısı sayısını alır. Başarıda MT_SUCCESS, geçersiz durumda MT_ERROR_INVALID_ARGUMENT döner. Hata açık ölçümü ve son tamamlanan değerleri korur.
-- `void mt_console_cancel_frame(MtConsole *console)` - Açık ölçümü sayaçları değiştirmeden bırakır. NULL etkisiz.
-- `MtMetrics mt_console_metrics(const MtConsole *console)` - Son ölçüm kopyası. İlk bitişten önce ve NULL için sıfırlar.
+- `MtResult mt_console_create(MtConsoleActions actions, MtConsole **out)` - Developer console for Debug and RelWithDebInfo builds.
+- `void mt_console_destroy(MtConsole *console)` - Cancels an open measurement and releases the console. NULL is a no-op.
+- `MtResult mt_console_command(MtConsole *console, const char *command)` - Runs a single command. The command is valid for the call, NUL-terminated ASCII. Toggles the fps and log views. scene NAME and reload invoke the registered operations. NAME contains 1–63 letters, digits, underscores, or hyphens. Success returns MT_SUCCESS, an unknown command or missing data returns MT_ERROR_INVALID_ARGUMENT, an application error returns its own code. Errors are written to the history.
+- `bool mt_console_fps_visible(const MtConsole *console)` - Whether the FPS view is open. False for NULL.
+- `bool mt_console_log_visible(const MtConsole *console)` - Whether the log view is open. False for NULL.
+- `MtLogger mt_console_logger(MtConsole *console)` - Returns a log sink valid for the console's lifetime. A silent sink for NULL. Copies the record text.
+- `const char mt_console_line(const MtConsole *console, unsigned index)` - Borrows one of the last 16 lines, with the newest at index 0. Valid until the next record or closing. Returns NULL if missing.
+- `MtResult mt_console_begin_frame(MtConsole *console, uint64_t time_ns)` - Records the start in nanoseconds from an increasing time source. Returns MT_ERROR_INVALID_ARGUMENT for an open measurement or NULL state, otherwise MT_SUCCESS. An error preserves the previous state.
+- `MtResult mt_console_end_frame(MtConsole *console, MtFrameEnd end)` - Ends the measurement. Takes an end time (ns) greater than the start from the same source and the frame's draw call count. Returns MT_SUCCESS on success, MT_ERROR_INVALID_ARGUMENT on invalid state. An error preserves the open measurement and the last completed values.
+- `void mt_console_cancel_frame(MtConsole *console)` - Discards the open measurement without changing counters. NULL is a no-op.
+- `MtMetrics mt_console_metrics(const MtConsole *console)` - Copy of the last measurement. Zero before the first end and for NULL.
 
 ### mathot/events.h
 Types: MtBusEvent, MtEventBus, MtEventSubSpec, MtFsm, MtFsmTransition
-- `void mt_event_bus_init(MtEventBus *bus)` - Sabit kapasiteli, dinamik bellek ayırmayan tür güvenli olay veri yolu (pub/sub FIFO kuyruğu) ve deterministik sonlu durum makinesi (FSM).
-- `MtResult mt_event_bus_subscribe(MtEventBus *bus, MtEventSubSpec spec)` - Olay veri yoluna yeni bir abone ekler.
-- `MtResult mt_event_bus_publish(MtEventBus *bus, MtBusEvent event)` - Olayı FIFO kuyruğunun sonuna ekler.
-- `MtResult mt_event_bus_dispatch(MtEventBus *bus, size_t *out_dispatched)` - Kuyruktaki bekleyen tüm olayları FIFO sırayla abonelere dağıtır. Dağıtım sırasında yeni yayınlanan olaylar bir sonraki dispatch çağrısına bırakılır.
-- `MtResult mt_fsm_init(uint32_t initial_state, MtFsm *out)` - Sonlu durum makinesini başlangıç durumuyla kurar.
-- `MtResult mt_fsm_add_transition(MtFsm *fsm, MtFsmTransition transition)` - Durum makinesine deterministik bir geçiş kuralı ekler.
-- `MtResult mt_fsm_trigger(MtFsm *fsm, uint32_t trigger, bool *out_changed)` - Verilen tetikleyiciyi güncel duruma uygular.
+- `void mt_event_bus_init(MtEventBus *bus)` - Fixed-capacity, allocation-free type-safe event bus (pub/sub FIFO queue) and deterministic finite state machine (FSM).
+- `MtResult mt_event_bus_subscribe(MtEventBus *bus, MtEventSubSpec spec)` - Adds a new subscriber to the event bus.
+- `MtResult mt_event_bus_publish(MtEventBus *bus, MtBusEvent event)` - Appends the event to the end of the FIFO queue.
+- `MtResult mt_event_bus_dispatch(MtEventBus *bus, size_t *out_dispatched)` - Dispatches all pending events in the queue to subscribers in FIFO order. Events published during dispatch are deferred to the next dispatch call.
+- `MtResult mt_fsm_init(uint32_t initial_state, MtFsm *out)` - Sets up the finite state machine with an initial state.
+- `MtResult mt_fsm_add_transition(MtFsm *fsm, MtFsmTransition transition)` - Adds a deterministic transition rule to the state machine.
+- `MtResult mt_fsm_trigger(MtFsm *fsm, uint32_t trigger, bool *out_changed)` - Applies the given trigger to the current state.
 
 ### mathot/files.h
 Types: MtBlob, MtSettings, MtValue, MtVfs
-- `MtResult mt_vfs_open(const char *root, MtVfs **out)` - Klasör ve paket tabanlı mantıksal yollar ve TOML değerleri.
-- `MtResult mt_vfs_open_package(const char *path, MtVfs **out)` - Yerel UTF-8 yoldan küçük bir .pak v1 arşivini belleğe alır. Başarıda out çağırana ait kökü alır. mt_vfs_close ile bırakılır. Geçersiz girdi, tahsis, eksik veya bozuk paket hatası çıktıyı korur.
-- `void mt_vfs_close(MtVfs *files)` - Dosya kökünü bırakır. NULL etkisizdir.
-- `MtResult mt_vfs_read(const MtVfs *files, const char *path, MtBlob *out)` - Bağıl UTF-8 yolu okur. Ayraç eğik çizgidir.
-- `void mt_blob_free(MtBlob *blob)` - Çağıranın verisini bırakıp alanları sıfırlar. NULL etkisizdir.
-- `MtResult mt_settings_load(const MtVfs *files, const char *path, MtSettings **out)` - Yaşayan kökten UTF-8 mantıksal yoldaki TOML verisini ayrıştırır. Başarıda out bağımsız nesneyi alır, mt_settings_destroy ile bırakır. Hatalı TOML, geçersiz girdi, tahsis veya G/Ç hatası çıktıyı korur.
-- `void mt_settings_destroy(MtSettings *settings)` - Ayarları ve ödünç metinleri bırakır. NULL etkisizdir.
-- `MtResult mt_settings_get(const MtSettings *settings, const char *key, MtValueType type, MtValue *out)` - Noktayla ayrılmış 1–255 baytlık anahtarı seçilen türde okur.
+- `MtResult mt_vfs_open(const char *root, MtVfs **out)` - Folder- and package-based logical paths and TOML values.
+- `MtResult mt_vfs_open_package(const char *path, MtVfs **out)` - Loads a small .pak v1 archive from a local UTF-8 path into memory. On success out takes a caller-owned root. Released with mt_vfs_close. Invalid input, allocation, missing, or corrupt package errors preserve the output.
+- `void mt_vfs_close(MtVfs *files)` - Releases the file root. NULL is a no-op.
+- `MtResult mt_vfs_read(const MtVfs *files, const char *path, MtBlob *out)` - Reads a relative UTF-8 path. The separator is a forward slash.
+- `void mt_blob_free(MtBlob *blob)` - Releases the caller's data and zeroes the fields. NULL is a no-op.
+- `MtResult mt_settings_load(const MtVfs *files, const char *path, MtSettings **out)` - Parses TOML data at a UTF-8 logical path from a live root. On success out takes an independent object, released with mt_settings_destroy. Invalid TOML, invalid input, allocation, or I/O errors preserve the output.
+- `void mt_settings_destroy(MtSettings *settings)` - Releases the settings and borrowed text. NULL is a no-op.
+- `MtResult mt_settings_get(const MtSettings *settings, const char *key, MtValueType type, MtValue *out)` - Reads a dot-separated 1–255 byte key as the selected type.
 
 ### mathot/graphics2.h
 Types: MtBone2, MtLight2, MtOccluder2, MtRichTextLayout, MtRichTextMetrics, MtSkeletonBlendSpec
-- `MtResult mt_light2_sample(MtLight2 light, MtVec2 point, const MtOccluder2 *occluders, size_t occluder_count, float *out_level)` - 2D ışık/gölge görüş hattı, 2D iskelet animasyonu ve zengin metin.
-- `MtResult mt_skeleton2_solve(const MtBone2 *bones, size_t count, MtTransform2 *out_world)` - 2D kemik hiyerarşisinin dünya dönüşümlerini hesaplar.
-- `MtResult mt_skeleton2_blend(MtSkeletonBlendSpec spec, MtBone2 *out_pose)` - İskelet poz karışımı girdisi.
-- `MtResult mt_richtext_wrap(const char *utf8, MtRichTextLayout layout, MtRichTextMetrics *out)` - Renk etiketlerini ([color=...], [/color]) ayıklayıp metni kırar.
+- `MtResult mt_light2_sample(MtLight2 light, MtVec2 point, const MtOccluder2 *occluders, size_t occluder_count, float *out_level)` - 2D light/shadow line of sight, 2D skeletal animation, and rich text.
+- `MtResult mt_skeleton2_solve(const MtBone2 *bones, size_t count, MtTransform2 *out_world)` - Computes world transforms of a 2D bone hierarchy.
+- `MtResult mt_skeleton2_blend(MtSkeletonBlendSpec spec, MtBone2 *out_pose)` - Skeleton pose blend input.
+- `MtResult mt_richtext_wrap(const char *utf8, MtRichTextLayout layout, MtRichTextMetrics *out)` - Strips color tags ([color=...], [/color]) and wraps the text.
 
 ### mathot/i18n.h
 Types: MtI18n, MtI18nBinding, MtI18nEntry, MtI18nPluralQuery
-- `MtResult mt_i18n_init(MtI18n *table, const char *default_locale)` - UTF-8 destekli anahtar-değer yerelleştirme tablosu, çalışma zamanı dil değişimi ve tekil/çoğul seçim yardımcısı.
-- `MtResult mt_i18n_set_locale(MtI18n *table, const char *locale)` - Çalışma zamanında etkin dili değiştirir.
-- `MtResult mt_i18n_add(MtI18n *table, MtI18nBinding binding)` - Tabloya yeni çeviri ekler veya aynı dil+anahtar varsa günceller.
-- `const char mt_i18n_get(const MtI18n *table, const char *key)` - Etkin dilde anahtara karşılık gelen UTF-8 metni döndürür. Bulunamazsa anahtarın kendisini geri dönüş olarak döndürür.
-- `const char mt_i18n_plural(const MtI18n *table, MtI18nPluralQuery query)` - Sayıya göre tekil veya çoğul anahtarın çevirisini döndürür.
+- `MtResult mt_i18n_init(MtI18n *table, const char *default_locale)` - UTF-8-capable key-value localization table, runtime language switching, and singular/plural selection helper.
+- `MtResult mt_i18n_set_locale(MtI18n *table, const char *locale)` - Changes the active language at runtime.
+- `MtResult mt_i18n_add(MtI18n *table, MtI18nBinding binding)` - Adds a new translation to the table or updates an existing locale+key entry.
+- `const char mt_i18n_get(const MtI18n *table, const char *key)` - Returns the UTF-8 text for the key in the active language. If not found, returns the key itself as a fallback.
+- `const char mt_i18n_plural(const MtI18n *table, MtI18nPluralQuery query)` - Returns the translation of the singular or plural key based on the count.
 
 ### mathot/image.h
 Types: MtImage
@@ -190,10 +190,10 @@ Types: MtAction, MtActionBinding, MtActionRebind, MtAxisDirection, MtBindingKind
 
 ### mathot/jobs.h
 Types: MtJobQueue
-- `MtResult mt_job_queue_create(size_t capacity, MtJobQueue **out)` - Tek işçili, sınırlı ve kabul sırasını koruyan iş kuyruğu.
-- `MtResult mt_job_queue_submit(MtJobQueue *queue, MtJobFn run, void *context)` - Yer açılmasını beklemeden iş gönderir. Çoklu üreticiye uygundur.
-- `MtResult mt_job_queue_close(MtJobQueue *queue)` - Yeni gönderimleri durdurur. Kabul edilen işler tamamlanana dek işçi çalışır. Bu çağrı işlerin bitmesini beklemez. Tekrarlanabilir.
-- `MtResult mt_job_queue_destroy(MtJobQueue *queue)` - Kuyruğu kapatır, tüm işleri bekler ve kuyruğu serbest bırakır.
+- `MtResult mt_job_queue_create(size_t capacity, MtJobQueue **out)` - Single-worker, bounded job queue that preserves acceptance order.
+- `MtResult mt_job_queue_submit(MtJobQueue *queue, MtJobFn run, void *context)` - Submits a job without waiting for space to free up. Suitable for multiple producers.
+- `MtResult mt_job_queue_close(MtJobQueue *queue)` - Stops new submissions. The worker runs until accepted jobs complete. This call does not wait for jobs to finish. Repeatable.
+- `MtResult mt_job_queue_destroy(MtJobQueue *queue)` - Closes the queue, waits for all jobs, and frees the queue.
 
 ### mathot/log.h
 Types: MtLogEvent, MtLogLevel, MtLogger, MtResult
@@ -204,66 +204,66 @@ Types: MtLogEvent, MtLogLevel, MtLogger, MtResult
 
 ### mathot/math2.h
 Types: MtCamera2, MtRect, MtTransform2, MtVec2
-- `MtVec2 mt_vec2_add(MtVec2 a, MtVec2 b)` - İki boyutta sağa X, yukarı Y. Değer türleri tahsis gerektirmez.
-- `MtVec2 mt_vec2_sub(MtVec2 a, MtVec2 b)` - a - b farkını aynı birimde döndürür. Sonuç sonlu olmalı.
-- `MtResult mt_vec2_normalize(MtVec2 value, MtVec2 *out)` - Aynı yönde birim vektör üretir.
-- `MtTransform2 mt_transform2_identity(void)` - Noktaları değiştirmeyen birim dönüşümü değer olarak döndürür.
-- `MtVec2 mt_transform2_point(MtTransform2 transform, MtVec2 point)` - Yerel noktayı önce ölçekleyip döndürür, sonra öteler.
-- `MtResult mt_camera2_world_to_screen(MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 world, MtVec2 *out)` - Ortografik kamera. Konum dünya biriminde, açı radyan, yakınlık dünya birimi başına pozitif piksel sayısıdır.
-- `MtResult mt_camera2_screen_to_world(MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 screen, MtVec2 *out)` - Ekran pikselini dünya noktasına taşır. Yüzey dışını da kabul eder.
+- `MtVec2 mt_vec2_add(MtVec2 a, MtVec2 b)` - Two dimensions with X to the right and Y up. Value types require no allocation.
+- `MtVec2 mt_vec2_sub(MtVec2 a, MtVec2 b)` - Returns the difference a - b in the same unit. The result must be finite.
+- `MtResult mt_vec2_normalize(MtVec2 value, MtVec2 *out)` - Produces a unit vector in the same direction.
+- `MtTransform2 mt_transform2_identity(void)` - Returns the identity transform that leaves points unchanged, as a value.
+- `MtVec2 mt_transform2_point(MtTransform2 transform, MtVec2 point)` - Scales the local point, then rotates it, then translates it.
+- `MtResult mt_camera2_world_to_screen(MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 world, MtVec2 *out)` - Orthographic camera. Position is in world units, angle in radians, and zoom is positive pixels per world unit.
+- `MtResult mt_camera2_screen_to_world(MtCamera2 camera, uint32_t width, uint32_t height, MtVec2 screen, MtVec2 *out)` - Maps a screen pixel to a world point. Accepts points outside the surface too.
 
 ### mathot/mathot.h
-- `const char mt_version(void)` - mathot kütüphanesinin genel C23 arayüzü.
+- `const char mt_version(void)` - General C23 interface of the mathot library.
 
 ### mathot/net_replay.h
 Types: MtNetSim, MtNetSimConfig, MtNetSnapshot, MtReplayLog, MtReplayPlayer
-- `void mt_replay_init(MtReplayLog *log, uint64_t seed)` - Deterministik girdi tekrar oynatma ve kayıplı/gecikmeli ağ eşitleme.
-- `void mt_replay_free(MtReplayLog *log)` - Günlük belleğini serbest bırakır. NULL etkisiz.
-- `MtResult mt_replay_push(MtReplayLog *log, MtKeyEvent event)` - Zaman sırasıyla girdi olayı kaydeder.
-- `MtResult mt_replay_save(const MtReplayLog *log, const char *path)` - Günlüğü sürümlü metin dosyasına yazar.
-- `MtResult mt_replay_load(const char *path, MtReplayLog *out)` - Sürümlü günlük dosyasını okuyup doğrular.
-- `uint64_t mt_replay_hash(const MtReplayLog *log)` - Tekrar oynatma günlüğünü zaman sırasıyla MtInput'a besleyen imleç.
-- `MtResult mt_replay_player_init(MtReplayPlayer *player, const MtReplayLog *log)` - Tekrar oynatıcı imlecini verilen günlükle başlatır.
-- `MtResult mt_replay_player_feed(MtReplayPlayer *player, MtInput *input, uint64_t up_to_ns, size_t *out_pushed)` - Verilen zaman sınırına kadar olan olayları MtInput kuyruğuna iletir.
-- `bool mt_replay_player_done(const MtReplayPlayer *player)` - Günlükteki tüm olayların iletilip iletilmediğini bildirir.
-- `MtResult mt_net_interpolate(MtNetSnapshot a, MtNetSnapshot b, float alpha, MtVec2 *out_pos)` - İki anlık görüntü arasında t in [0,1] oranında konum ara değerler.
-- `MtResult mt_netsim_create(MtNetSimConfig config, MtNetSim **out)` - Deterministik ağ simülatörü oluşturur.
-- `void mt_netsim_destroy(MtNetSim *sim)` - Ağ simülatörünü serbest bırakır. NULL etkisiz.
-- `MtResult mt_netsim_send(MtNetSim *sim, uint64_t send_time_ns, MtNetSnapshot snap)` - Anlık görüntüyü verilen gönderim zamanında kuyruğa koyar.
-- `bool mt_netsim_recv(MtNetSim *sim, uint64_t now_ns, MtNetSnapshot *out)` - Teslim zamanı gelmiş bir sonraki anlık görüntüyü okur.
+- `void mt_replay_init(MtReplayLog *log, uint64_t seed)` - Deterministic input replay and lossy/latent network synchronization.
+- `void mt_replay_free(MtReplayLog *log)` - Frees the log memory. NULL is a no-op.
+- `MtResult mt_replay_push(MtReplayLog *log, MtKeyEvent event)` - Records an input event in time order.
+- `MtResult mt_replay_save(const MtReplayLog *log, const char *path)` - Writes the log to a versioned text file.
+- `MtResult mt_replay_load(const char *path, MtReplayLog *out)` - Reads and validates a versioned log file.
+- `uint64_t mt_replay_hash(const MtReplayLog *log)` - Cursor that feeds the replay log into MtInput in time order.
+- `MtResult mt_replay_player_init(MtReplayPlayer *player, const MtReplayLog *log)` - Initializes the replay player cursor with the given log.
+- `MtResult mt_replay_player_feed(MtReplayPlayer *player, MtInput *input, uint64_t up_to_ns, size_t *out_pushed)` - Delivers events up to the given time bound to the MtInput queue.
+- `bool mt_replay_player_done(const MtReplayPlayer *player)` - Reports whether all events in the log have been delivered.
+- `MtResult mt_net_interpolate(MtNetSnapshot a, MtNetSnapshot b, float alpha, MtVec2 *out_pos)` - Interpolates position between two snapshots at ratio t in [0,1].
+- `MtResult mt_netsim_create(MtNetSimConfig config, MtNetSim **out)` - Creates a deterministic network simulator.
+- `void mt_netsim_destroy(MtNetSim *sim)` - Frees the network simulator. NULL is a no-op.
+- `MtResult mt_netsim_send(MtNetSim *sim, uint64_t send_time_ns, MtNetSnapshot snap)` - Queues a snapshot at the given send time.
+- `bool mt_netsim_recv(MtNetSim *sim, uint64_t now_ns, MtNetSnapshot *out)` - Reads the next snapshot whose delivery time has arrived.
 
 ### mathot/noise.h
 Types: MtCheckerSpec, MtFbm2Spec, MtNoise2Spec, MtNoiseTexSpec, MtProcTexDesc, MtRgba8
-- `float mt_noise_value2(MtNoise2Spec spec)` - Deterministik 2D değer gürültüsü, fBm (Fractal Brownian Motion) ve prosedürel RGBA8 doku üreticileri (dama tahtası ve gürültü haritası).
-- `float mt_noise_fbm2(MtFbm2Spec spec)` - Çok katmanlı 2D fBm gürültüsü üretir.
-- `MtResult mt_proc_tex_checker(MtProcTexDesc desc, MtCheckerSpec spec)` - Çağıranın RGBA8 tamponuna prosedürel dama tahtası dokusu yazar.
-- `MtResult mt_proc_tex_noise(MtProcTexDesc desc, MtNoiseTexSpec spec)` - Çağıranın RGBA8 tamponuna prosedürel fBm gürültü dokusu yazar.
+- `float mt_noise_value2(MtNoise2Spec spec)` - Deterministic 2D value noise, fBm (Fractal Brownian Motion), and procedural RGBA8 texture generators (checkerboard and noise map).
+- `float mt_noise_fbm2(MtFbm2Spec spec)` - Produces multi-octave 2D fBm noise.
+- `MtResult mt_proc_tex_checker(MtProcTexDesc desc, MtCheckerSpec spec)` - Writes a procedural checkerboard texture into the caller's RGBA8 buffer.
+- `MtResult mt_proc_tex_noise(MtProcTexDesc desc, MtNoiseTexSpec spec)` - Writes a procedural fBm noise texture into the caller's RGBA8 buffer.
 
 ### mathot/particles2.h
 Types: MtEmitter2, MtParticle2, MtParticleConfig, MtParticlePool2, MtParticleStats
-- `MtResult mt_particles2_create(MtParticleConfig config, MtParticlePool2 **out)` - Sabit kapasiteli, deterministik 2D parçacık havuzu ve yaşam döngüsü.
-- `void mt_particles2_destroy(MtParticlePool2 *pool)` - Havuzu ve tüm parçacık belleğini serbest bırakır. NULL etkisiz.
-- `void mt_particles2_clear(MtParticlePool2 *pool)` - Tüm etkin parçacıkları temizler, sabit belleği korur. NULL etkisiz.
-- `MtResult mt_particles2_burst(MtParticlePool2 *pool, MtEmitter2 emitter, size_t count, size_t *out_spawned)` - Verilen yayıcı ile anlık parçacık patlaması üretir. Kapasite dolduğunda kalan istekler dropped sayacına eklenir.
-- `MtResult mt_particles2_step(MtParticlePool2 *pool, const MtEmitter2 *emitter, uint64_t delta_ns)` - Etkin parçacıkları ilerletir, ömrü bitenleri kaldırır ve isteğe bağlı sürekli yayıcıdan yeni parçacık üretir.
-- `MtParticleStats mt_particles2_stats(const MtParticlePool2 *pool)` - Havuz istatistiklerinin kopyasını döndürür. NULL için sıfırdır.
-- `const MtParticle2 mt_particles2_items(const MtParticlePool2 *pool, size_t *out_count)` - Etkin parçacıkların salt okunur dizisine işaretçi döndürür. İşaretçi bir sonraki güncelleme veya havuz yok edilene kadar geçerlidir.
-- `size_t mt_particles2_live_bytes(void)` - Tüm açık parçacık havuzlarının toplam bellek kullanımını (bayt) döndürür. Tüm havuzlar bırakıldığında sıfırdır.
+- `MtResult mt_particles2_create(MtParticleConfig config, MtParticlePool2 **out)` - Fixed-capacity, deterministic 2D particle pool and lifecycle.
+- `void mt_particles2_destroy(MtParticlePool2 *pool)` - Frees the pool and all particle memory. NULL is a no-op.
+- `void mt_particles2_clear(MtParticlePool2 *pool)` - Clears all active particles, preserving the fixed memory. NULL is a no-op.
+- `MtResult mt_particles2_burst(MtParticlePool2 *pool, MtEmitter2 emitter, size_t count, size_t *out_spawned)` - Emits an instantaneous burst of particles with the given emitter. When capacity fills up, remaining requests are added to the dropped counter.
+- `MtResult mt_particles2_step(MtParticlePool2 *pool, const MtEmitter2 *emitter, uint64_t delta_ns)` - Advances active particles, removes expired ones, and optionally spawns new particles from a continuous emitter.
+- `MtParticleStats mt_particles2_stats(const MtParticlePool2 *pool)` - Returns a copy of the pool statistics. Zero for NULL.
+- `const MtParticle2 mt_particles2_items(const MtParticlePool2 *pool, size_t *out_count)` - Returns a pointer to the read-only array of active particles. The pointer is valid until the next update or until the pool is destroyed.
+- `size_t mt_particles2_live_bytes(void)` - Returns the total memory usage (bytes) of all open particle pools. Zero when all pools have been released.
 
 ### mathot/physics2.h
 Types: MtAabb2, MtBody2, MtCircle2, MtHit2, MtLayerFilter, MtLayerPair, MtPoly2, MtSegment2, MtStepper2, MtSweepHit2, MtTriggerProbe2, MtTriggerState, MtTriggerZone2
-- `MtResult mt_collide_aabb2(MtAabb2 a, MtAabb2 b, MtHit2 *out)` - Temel 2D çarpışma sorguları ve sabit adımlı deterministik hareket.
-- `MtResult mt_collide_circle2(MtCircle2 a, MtCircle2 b, MtHit2 *out)` - İki dairenin ayrık, temas veya kesişim durumunu hesaplar.
-- `MtResult mt_collide_aabb2_circle2(MtAabb2 box, MtCircle2 circle, MtHit2 *out)` - Kutu ile dairenin ayrık, temas veya kesişim durumunu hesaplar. Normal vektörü kutuyu daireden ayıran yöndedir.
-- `MtResult mt_stepper2_init(uint64_t fixed_step_ns, MtStepper2 *out)` - Sabit adımlı fizik biriktiricisini sıfır durumda başlatır.
-- `MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns, const MtAabb2 *obstacles, size_t obstacle_count, bool *out_collided)` - Gövdeyi tek bir sabit adımda ilerletir ve statik engelleri çözer.
-- `MtResult mt_body2_advance(MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body, const MtAabb2 *obstacles, size_t obstacle_count, size_t *out_steps, bool *out_collided)` - Değişken kare süresini sabit adımlara bölerek gövdeyi ilerletir. Aynı toplam süre farklı kare aralıklarıyla verildiğinde aynı adım sayısını ve aynı gövde durumunu üretir.
-- `MtResult mt_body2_resolve_platform(MtBody2 *body, MtAabb2 platform, float speed_x, float friction)` - Yatay platformun üst yüzeyindeki normal ve sürtünme itkisini uygular. Serbest adımdan sonra çağır. Platform o andaki kutudur. Gövdenin alt kenarı kutu yüksekliği içinde, merkezi üst yüzeyde veya yukarıda olmalı. Pozitif yatay örtüşme yoksa veya gövde yükseliyorsa işlem etkisizdir.
-- `MtResult mt_body2_constrain_distance(MtBody2 *a, MtBody2 *b, float length)` - Eşit kütleli iki gövdenin merkez uzaklığını sabitler. Adımdan sonra merkezleri simetrik düzeltir, bağ boyunca göreli hızı kaldırır. Çakışık merkezlerde yön belirsizdir ve işlem reddedilir.
-- `bool mt_layers_match(MtLayerPair pair)` - 32-bit çarpışma katmanı ve etkileşim maskesi.
-- `MtResult mt_trigger2_init(MtAabb2 bounds, MtLayerFilter filter, MtTriggerZone2 *out)` - 2D AABB tetikleyici bölgesini başlatır.
-- `MtResult mt_trigger2_update(MtTriggerZone2 *zone, MtTriggerProbe2 probe, MtTriggerState *out_state)` - Tetikleyici bölgeyi verilen aktörle günceller ve durum geçişini döndürür.
-- `MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment, MtHit2 *out)` - 2D daire ile doğru parçası arasındaki çarpışmayı hesaplar.
+- `MtResult mt_collide_aabb2(MtAabb2 a, MtAabb2 b, MtHit2 *out)` - Basic 2D collision queries and fixed-step deterministic motion.
+- `MtResult mt_collide_circle2(MtCircle2 a, MtCircle2 b, MtHit2 *out)` - Computes the separated, touching, or intersecting state of two circles.
+- `MtResult mt_collide_aabb2_circle2(MtAabb2 box, MtCircle2 circle, MtHit2 *out)` - Computes the separated, touching, or intersecting state of a box and a circle. The normal vector points in the direction separating the box from the circle.
+- `MtResult mt_stepper2_init(uint64_t fixed_step_ns, MtStepper2 *out)` - Initializes the fixed-step physics accumulator in a zero state.
+- `MtResult mt_body2_step(MtBody2 *body, uint64_t step_ns, const MtAabb2 *obstacles, size_t obstacle_count, bool *out_collided)` - Advances the body by a single fixed step and resolves static obstacles.
+- `MtResult mt_body2_advance(MtStepper2 *stepper, uint64_t delta_ns, MtBody2 *body, const MtAabb2 *obstacles, size_t obstacle_count, size_t *out_steps, bool *out_collided)` - Advances the body by splitting a variable frame duration into fixed steps. The same total duration given in different frame intervals produces the same step count and the same body state.
+- `MtResult mt_body2_resolve_platform(MtBody2 *body, MtAabb2 platform, float speed_x, float friction)` - Applies the normal and friction impulse on the top surface of a horizontal platform. Call after the free step. The platform is the box at that moment. The body's bottom edge must be within the box height, with its center on or above the top surface. If there is no positive horizontal overlap or the body is rising, the operation has no effect.
+- `MtResult mt_body2_constrain_distance(MtBody2 *a, MtBody2 *b, float length)` - Constrains the center distance of two equal-mass bodies. After the step, corrects the centers symmetrically and removes relative velocity along the link. With coincident centers the direction is ambiguous and the operation is rejected.
+- `bool mt_layers_match(MtLayerPair pair)` - 32-bit collision layer and interaction mask.
+- `MtResult mt_trigger2_init(MtAabb2 bounds, MtLayerFilter filter, MtTriggerZone2 *out)` - Initializes a 2D AABB trigger zone.
+- `MtResult mt_trigger2_update(MtTriggerZone2 *zone, MtTriggerProbe2 probe, MtTriggerState *out_state)` - Updates the trigger zone with the given actor and returns the state transition.
+- `MtResult mt_collide_circle_segment2(MtCircle2 circle, MtSegment2 segment, MtHit2 *out)` - Computes the collision between a 2D circle and a line segment.
 - `MtResult mt_sweep_aabb2(MtAabb2 moving, MtVec2 delta, MtAabb2 target, MtSweepHit2 *out)` - Swept AABB continuous collision detection (CCD) hit result.
 - `MtResult mt_body2_step_ccd(MtBody2 *body, uint64_t step_ns, const MtAabb2 *obstacles, size_t obstacle_count, bool *out_collided)` - Step a 2D body with swept AABB CCD against static obstacles.
 - `MtResult mt_collide_poly2(const MtPoly2 *a, const MtPoly2 *b, MtHit2 *out)` - Convex polygon vs convex polygon SAT collision test.
@@ -272,13 +272,13 @@ Types: MtAabb2, MtBody2, MtCircle2, MtHit2, MtLayerFilter, MtLayerPair, MtPoly2,
 
 ### mathot/pool.h
 Types: MtArena, MtArenaAllocSpec, MtArenaSpec, MtHandle, MtHandlePool
-- `MtResult mt_handle_pool_init(uint16_t capacity, MtHandlePool *out)` - Kuşaklı (generational) tutamaç havuzu (MtHandlePool) ve sabit tamponlu hizalı doğrusal arena tahsisçisi (MtArena).
-- `MtResult mt_handle_pool_alloc(MtHandlePool *pool, MtHandle *out_handle)` - Havuzdan yeni bir kuşaklı tutamaç tahsis eder.
-- `bool mt_handle_pool_valid(const MtHandlePool *pool, MtHandle handle)` - Tutamacın havuzda hâlâ canlı ve aynı kuşakta olup olmadığını sınar.
-- `MtResult mt_handle_pool_free(MtHandlePool *pool, MtHandle handle)` - Geçerli bir tutamacı serbest bırakır ve yuvanın kuşağını artırır.
-- `MtResult mt_arena_init(MtArenaSpec spec, MtArena *out)` - Çağıran tamponu üzerinde doğrusal arena başlatır.
-- `void mt_arena_alloc(MtArena *arena, MtArenaAllocSpec spec)` - Arenadan hizalı bir bellek dilimi ayırır.
-- `void mt_arena_reset(MtArena *arena)` - Arena konumunu başa sararak tüm tahsisleri tek adımda serbest bırakır.
+- `MtResult mt_handle_pool_init(uint16_t capacity, MtHandlePool *out)` - Generational handle pool (MtHandlePool) and fixed-buffer aligned linear arena allocator (MtArena).
+- `MtResult mt_handle_pool_alloc(MtHandlePool *pool, MtHandle *out_handle)` - Allocates a new generational handle from the pool.
+- `bool mt_handle_pool_valid(const MtHandlePool *pool, MtHandle handle)` - Tests whether the handle is still live in the pool and in the same generation.
+- `MtResult mt_handle_pool_free(MtHandlePool *pool, MtHandle handle)` - Frees a valid handle and increments the slot generation.
+- `MtResult mt_arena_init(MtArenaSpec spec, MtArena *out)` - Initializes a linear arena over the caller's buffer.
+- `void mt_arena_alloc(MtArena *arena, MtArenaAllocSpec spec)` - Allocates an aligned memory slice from the arena.
+- `void mt_arena_reset(MtArena *arena)` - Rewinds the arena to the start, freeing all allocations in one step.
 
 ### mathot/procgen2d.h
 Types: MtCaveSpec, MtDungeon, MtDungeonSpec, MtPoissonSpec, MtProcGen2D, MtProcGrid, MtProcSamples, MtRoomEdge, MtRoomTree, MtWfcCell, MtWfcRule, MtWfcSpec
@@ -290,66 +290,66 @@ Types: MtCaveSpec, MtDungeon, MtDungeonSpec, MtPoissonSpec, MtProcGen2D, MtProcG
 
 ### mathot/renderer.h
 Types: MtBlendMode, MtColor, MtCurve2, MtFilterMode, MtFrameStats, MtLighting2D, MtLine2, MtPointLight2D, MtPolyline2, MtPostEffect, MtPostProcess2, MtRenderTarget, MtRenderer, MtSprite, MtSpriteRegion, MtTexture
-- `MtResult mt_renderer_create(MtWindow *window, MtRenderer **out)` - Tek pencereli çizim arayüzü. Ana iş parçacığında kullanılır.
-- `void mt_renderer_destroy(MtRenderer *renderer)` - GPU'yu bekler ve çiziciyi bırakır. NULL etkisizdir.
-- `MtResult mt_renderer_present(MtRenderer *renderer, MtColor clear)` - Açık çizicide doğrusal arka plan rengiyle bir kare sunar. Küçültülmüş veya geçici olarak hazır olmayan yüzeyde kareyi atlar. MT_SUCCESS durumunda sunumu mt_renderer_stats ile ayırt et. Geçersiz girdiyi düzeltip yeniden dene. Sürücü hatasında çiziciyi bırak.
-- `MtFrameStats mt_renderer_stats(const MtRenderer *renderer)` - Son sayaçların kopyasını verir. NULL için tümü sıfırdır.
-- `MtResult mt_texture_create(MtRenderer *renderer, MtImage image, MtTexture *out)` - Çiziciye özel doku kimliği. Sıfır geçersizdir.
-- `MtResult mt_texture_release(MtRenderer *renderer, MtTexture texture)` - Canlı kimliği hemen geçersiz kılar. Bekleyen işler kaynağı korur. Başarı MT_SUCCESS, geçersiz kimlik MT_ERROR_INVALID_ARGUMENT döndürür.
-- `MtResult mt_renderer_background(MtRenderer *renderer, MtTexture texture)` - Sonraki karede pencereyi dolduran dokuyu seçer. En son istek geçerlidir. Geçersiz kimlik önceki isteği korur ve hata döndürür.
-- `void mt_renderer_cancel(MtRenderer *renderer)` - Gönderilmemiş kareyi ve tutulan kaynaklarını bırakır. NULL etkisiz.
-- `MtResult mt_renderer_wait(MtRenderer *renderer)` - Gönderilmiş kareyi bekler ve işi biten kaynakları toplar. Geçersiz çizicide veya sürücü hatasında hata kodu verir.
-- `MtResult mt_renderer_capture(MtRenderer *renderer, MtColor clear, MtImage *out)` - Bir kare sunup GPU görüntüsünü kopyalar. Renk aralığı [0,1]. Başarıda out sahipliği alır. Atlanan karede boş görsel döner. Hata çıktıyı korur. mt_image_free ile bırak.
-- `void mt_image_free(MtImage *image)` - Yakalanmış görselin belleğini bırakıp alanları sıfırlar. NULL etkisiz.
-- `MtResult mt_renderer_effect(MtRenderer *renderer, bool enabled)` - Tam ekran efektini etkinleştirir. Gömülü SPIR-V kullanır. NULL çizicide MT_ERROR_INVALID_ARGUMENT, başarıda MT_SUCCESS döner.
-- `MtResult mt_renderer_sprite_regions(MtRenderer *renderer, MtCamera2 camera, const MtSpriteRegion *regions, size_t count)` - Merkez, pozitif boyut, saat yönünün tersine radyan ve RGBA çarpanı. screen_space açıksa konum sol üstten sağa ve aşağı piksel olarak ölçülür. Aksi halde merkez ve boyut dünya birimindedir.
-- `MtResult mt_renderer_sprites(MtRenderer *renderer, MtCamera2 camera, const MtSprite *sprites, size_t count)` - Çağrı dönmeden tüm komutları ve kamerayı kopyalayıp doku başvurularını tutar. İptal veya GPU tamamlanmasıyla bırakır.
-- `MtResult mt_renderer_lines(MtRenderer *renderer, MtCamera2 camera, const MtLine2 *lines, size_t count)` - İki nokta arasında pozitif kalınlıklı 2D çizgi parçası. screen_space açıksa uç noktalar ve kalınlık sol üstten sağa ve aşağı piksel cinsindendir. Aksi halde dünya birimindedir.
-- `MtResult mt_renderer_polyline(MtRenderer *renderer, MtCamera2 camera, MtPolyline2 polyline)` - Ardışık noktaları birleştiren 2D çoklu doğru. screen_space açıksa noktalar ve kalınlık sol üstten sağa ve aşağı piksel cinsindendir. Aksi halde dünya birimindedir.
-- `MtResult mt_renderer_curve(MtRenderer *renderer, MtCamera2 camera, MtCurve2 curve)` - Kuadratik Bézier 2D eğrisi (B(t) = (1-t)²P0 + 2(1-t)tP1 + t²P2). screen_space açıksa noktalar ve kalınlık ekran pikseli, aksi halde dünya birimindedir.
-- `void mt_renderer_batching(MtRenderer *renderer, bool enabled)` - Sonraki sunumlarda ardışık uyumlu komutları birleştirir. Başlangıçta açık. NULL işlem yapmaz.
-- `MtResult mt_renderer_draw_budget(MtRenderer *renderer, unsigned max_draw_calls)` - Kare başına azami çizim çağrısı (draw call) bütçesini ayarlar. 0 değeri bütçe denetimini kapatır. Sunulan bir karede çizim sayısı bu sınırı aşarsa aşım sayacı artar ve MT_LOG_WARN günlüğü yazılır; kare yine de çizilir.
-- `unsigned mt_renderer_draw_budget_limit(const MtRenderer *renderer)` - Etkin çizim çağrısı bütçesini döndürür. NULL veya kapalıysa 0.
-- `uint64_t mt_renderer_draw_budget_exceeded(const MtRenderer *renderer)` - Bütçeyi aşan toplam sunulan kare sayısını döndürür. NULL için 0.
-- `void mt_renderer_draw_budget_reset(MtRenderer *renderer)` - Bütçe aşım sayacını sıfırlar. Sınırı değiştirmez; NULL etkisiz.
-- `MtResult mt_render_target_create(MtRenderer *renderer, uint32_t width, uint32_t height, MtRenderTarget *out)` - Ekran dışı 2D çizim hedefi kimliği. Sıfır geçersizdir.
-- `MtResult mt_render_target_release(MtRenderer *renderer, MtRenderTarget target)` - Ekran dışı çizim hedefini geçersiz kılar ve GPU işleri bitince siler. Etkin (begin/end arasındaki) hedef bırakılamaz.
-- `MtTexture mt_render_target_texture(const MtRenderer *renderer, MtRenderTarget target)` - Çizim hedefinin örneklenebilir doku kimliğini döndürür. Dönen kimlik mt_texture_release ile bırakılamaz; sahip MtRenderTarget'tır.
-- `MtResult mt_renderer_begin_target(MtRenderer *renderer, MtRenderTarget target, MtColor clear)` - Sonraki 2D çizim komutlarını ekran dışı hedefe yönlendirir. Ana sahne kuyruğu korunur; hedef mt_renderer_end_target ile işlenir.
-- `MtResult mt_renderer_end_target(MtRenderer *renderer)` - Etkin ekran dışı çizim hedefini işler ve kuyruğu ana sahneye döndürür. Hedef kendi içinde örneklenemez.
-- `MtResult mt_renderer_post_process(MtRenderer *renderer, MtPostProcess2 config)` - GPU 2D tam ekran veya bölge içi post-process efekt türü.
-- `MtResult mt_renderer_post_shader(MtRenderer *renderer, const uint32_t *spirv, size_t bytes)` - Post-process geçişi için özel Vulkan 1.3 fragment SPIR-V yükler. spirv == NULL ve bytes == 0 gömülü post2d.frag gölgelendiricisine döner. Derleme başarısız olursa önceki çalışan işlem hattı korunur.
-- `MtResult mt_renderer_set_lighting2d(MtRenderer *renderer, const MtLighting2D *lighting)` - GPU 2D nokta ışığı tanımı (normalize ekran [-1, 1] koordinatları).
-- `MtResult mt_renderer_watch_fragment(MtRenderer *renderer, const char *path)` - Geliştirme derlemesinde güvenilen GLSL fragment kaynağını izler.
+- `MtResult mt_renderer_create(MtWindow *window, MtRenderer **out)` - Single-window drawing interface. Used on the main thread.
+- `void mt_renderer_destroy(MtRenderer *renderer)` - Waits for the GPU and releases the renderer. NULL is a no-op.
+- `MtResult mt_renderer_present(MtRenderer *renderer, MtColor clear)` - Presents a frame with a linear background color on an open renderer. Skips the frame on a minimized or temporarily unavailable surface. In the MT_SUCCESS case, distinguish presentation with mt_renderer_stats. Fix invalid input and retry. On a driver error release the renderer.
+- `MtFrameStats mt_renderer_stats(const MtRenderer *renderer)` - Returns a copy of the last counters. All zero for NULL.
+- `MtResult mt_texture_create(MtRenderer *renderer, MtImage image, MtTexture *out)` - Renderer-specific texture identifier. Zero is invalid.
+- `MtResult mt_texture_release(MtRenderer *renderer, MtTexture texture)` - Immediately invalidates a live identifier. Pending work keeps the resource alive. Success returns MT_SUCCESS, an invalid identifier returns MT_ERROR_INVALID_ARGUMENT.
+- `MtResult mt_renderer_background(MtRenderer *renderer, MtTexture texture)` - Selects the texture filling the window on the next frame. The last request wins. An invalid identifier preserves the previous request and returns an error.
+- `void mt_renderer_cancel(MtRenderer *renderer)` - Releases the unsubmitted frame and its retained resources. NULL is a no-op.
+- `MtResult mt_renderer_wait(MtRenderer *renderer)` - Waits for the submitted frame and collects resources whose work is done. Returns an error code on an invalid renderer or driver error.
+- `MtResult mt_renderer_capture(MtRenderer *renderer, MtColor clear, MtImage *out)` - Presents a frame and copies the GPU image. Color range is [0,1]. On success out takes ownership. Returns an empty image on a skipped frame. On error the output is preserved. Release with mt_image_free.
+- `void mt_image_free(MtImage *image)` - Releases the captured image memory and zeroes the fields. NULL is a no-op.
+- `MtResult mt_renderer_effect(MtRenderer *renderer, bool enabled)` - Enables the full-screen effect. Uses embedded SPIR-V. Returns MT_ERROR_INVALID_ARGUMENT on a NULL renderer, MT_SUCCESS on success.
+- `MtResult mt_renderer_sprite_regions(MtRenderer *renderer, MtCamera2 camera, const MtSpriteRegion *regions, size_t count)` - Center, positive size, counter-clockwise radians, and RGBA multiplier. If screen_space is on, position is measured in pixels from the top left to the right and down. Otherwise center and size are in world units.
+- `MtResult mt_renderer_sprites(MtRenderer *renderer, MtCamera2 camera, const MtSprite *sprites, size_t count)` - Copies all commands and the camera and retains texture references before the call returns. Releases them on cancel or GPU completion.
+- `MtResult mt_renderer_lines(MtRenderer *renderer, MtCamera2 camera, const MtLine2 *lines, size_t count)` - 2D line segment between two points with positive thickness. If screen_space is on, endpoints and thickness are in pixels from the top left to the right and down. Otherwise they are in world units.
+- `MtResult mt_renderer_polyline(MtRenderer *renderer, MtCamera2 camera, MtPolyline2 polyline)` - 2D polyline connecting consecutive points. If screen_space is on, points and thickness are in pixels from the top left to the right and down. Otherwise they are in world units.
+- `MtResult mt_renderer_curve(MtRenderer *renderer, MtCamera2 camera, MtCurve2 curve)` - Quadratic Bézier 2D curve (B(t) = (1-t)²P0 + 2(1-t)tP1 + t²P2). If screen_space is on, points and thickness are in screen pixels; otherwise they are in world units.
+- `void mt_renderer_batching(MtRenderer *renderer, bool enabled)` - Merges consecutive compatible commands in later presentations. Enabled initially. NULL does nothing.
+- `MtResult mt_renderer_draw_budget(MtRenderer *renderer, unsigned max_draw_calls)` - Sets the maximum draw call budget per frame. A value of 0 disables budget checking. If the draw call count in a presented frame exceeds this limit, the exceeded counter increments and an MT_LOG_WARN log is written; the frame is still drawn.
+- `unsigned mt_renderer_draw_budget_limit(const MtRenderer *renderer)` - Returns the active draw call budget. 0 for NULL or when disabled.
+- `uint64_t mt_renderer_draw_budget_exceeded(const MtRenderer *renderer)` - Returns the total number of presented frames exceeding the budget. 0 for NULL.
+- `void mt_renderer_draw_budget_reset(MtRenderer *renderer)` - Resets the budget exceeded counter. Does not change the limit; NULL is a no-op.
+- `MtResult mt_render_target_create(MtRenderer *renderer, uint32_t width, uint32_t height, MtRenderTarget *out)` - Off-screen 2D render target identifier. Zero is invalid.
+- `MtResult mt_render_target_release(MtRenderer *renderer, MtRenderTarget target)` - Invalidates the off-screen render target and deletes it once GPU work completes. An active (between begin/end) target cannot be released.
+- `MtTexture mt_render_target_texture(const MtRenderer *renderer, MtRenderTarget target)` - Returns the sampleable texture identifier of the render target. The returned identifier cannot be released with mt_texture_release; it is owned by MtRenderTarget.
+- `MtResult mt_renderer_begin_target(MtRenderer *renderer, MtRenderTarget target, MtColor clear)` - Directs subsequent 2D draw commands to the off-screen target. The main scene queue is preserved; the target is processed with mt_renderer_end_target.
+- `MtResult mt_renderer_end_target(MtRenderer *renderer)` - Processes the active off-screen render target and returns the queue to the main scene. The target cannot be sampled within itself.
+- `MtResult mt_renderer_post_process(MtRenderer *renderer, MtPostProcess2 config)` - GPU 2D full-screen or region post-process effect type.
+- `MtResult mt_renderer_post_shader(MtRenderer *renderer, const uint32_t *spirv, size_t bytes)` - Loads a custom Vulkan 1.3 fragment SPIR-V for the post-process pass. spirv == NULL and bytes == 0 returns to the embedded post2d.frag shader. If compilation fails, the previous working pipeline is preserved.
+- `MtResult mt_renderer_set_lighting2d(MtRenderer *renderer, const MtLighting2D *lighting)` - GPU 2D point light definition (normalized screen [-1, 1] coordinates).
+- `MtResult mt_renderer_watch_fragment(MtRenderer *renderer, const char *path)` - Watches a trusted GLSL fragment source in a development build.
 
 ### mathot/resources.h
 Types: MtAsset, MtAssetJob, MtAssetRelocate, MtJobState, MtResourceStats, MtResources
-- `MtResult mt_resources_create(const MtVfs *files, MtResources **out)` - Eşzamanlı ve asenkron varlık deposu.
-- `void mt_resources_destroy(MtResources *resources)` - Depoyu ve tüm sahipleri bırakır. Önce bağlı oynatıcıları kapat. NULL etkisizdir.
-- `MtResult mt_asset_acquire(MtResources *resources, const char *path, MtAssetKind kind, MtAsset *out)` - Mantıksal yolu ve türü eşleşen veriyi paylaşır.
-- `MtResult mt_asset_retain(MtResources *resources, MtAsset asset, MtAsset *out)` - Geçerli sahipten yeni sahip oluşturur. Hata çıktıyı korur. Başarıda out kimliğini ayrı bırakmak gerekir.
-- `MtResult mt_asset_release(MtResources *resources, MtAsset asset)` - Sahibi düşürür. Son sahipte veri bırakılır. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir.
-- `const MtImage mt_asset_image(const MtResources *resources, MtAsset asset)` - Geçerli görseli salt okunur ödünç verir. Hatalı tür veya kimlik için NULL. Piksel ömrü başarılı yenileme veya sahip bırakmayla biter.
-- `const MtBlob mt_asset_bytes(const MtResources *resources, MtAsset asset)` - Geçerli ikili içeriği sahip yaşadıkça salt okunur ödünç verir. Geçersiz tür veya kimlik için NULL.
-- `MtResult mt_resources_refresh(MtResources *resources)` - Tüm görsellerde değişiklikleri denetler. Yeni görüntü çözülmeden eskiyi bırakmaz. Başarılı dosyaları günceller, ilk hatayı veya MT_SUCCESS döndürür. İkili varlıklar değişmez.
-- `MtResult mt_resources_relocate(MtResources *resources, MtAssetRelocate spec)` - Yüklü varlıkların mantıksal yolunu taşıma isteği.
-- `const char mt_asset_path(const MtResources *resources, MtAsset asset)` - Yaşayan varlık sahibinin güncel mantıksal UTF-8 yolunu döndürür. Geçersiz veya bırakılmış kimlikte NULL verir. Ömrü sahip/taşıma ile sınırlı.
-- `bool mt_resources_is_cached(const MtResources *resources, const char *path, MtAssetKind kind)` - Verilen yol ve türde depoda canlı önbellek kaydı olup olmadığını döndürür. NULL veya geçersiz girdide false verir.
-- `MtResourceStats mt_resources_stats(const MtResources *resources)` - Sayaç kopyası. NULL için tümü sıfır.
-- `MtResult mt_asset_acquire_async(MtResources *resources, const char *path, MtAssetKind kind, MtAssetJob *out)` - Varlığı arka plan iş parçacığında okumaya ve çözmeye başlar.
-- `MtResult mt_asset_job_poll(MtResources *resources, MtAssetJob job, MtJobState *state, MtAsset *out)` - Asenkron işin durumunu beklemeden denetler. İş tamamlandıysa sonucu ana depoya aktarır ve iş kaydını kapatır.
-- `MtResult mt_asset_job_wait(MtResources *resources, MtAssetJob job, MtAsset *out)` - Asenkron iş bitene kadar bekler ve sonucu ana depoya aktarır.
-- `MtResult mt_asset_job_cancel(MtResources *resources, MtAssetJob job)` - Asenkron işi iptal eder, işçiyi bekler ve geçici veriyi bırakır. Depoya yeni varlık eklenmez. Geçersiz kimlik MT_ERROR_INVALID_ARGUMENT verir.
+- `MtResult mt_resources_create(const MtVfs *files, MtResources **out)` - Synchronous and asynchronous asset store.
+- `void mt_resources_destroy(MtResources *resources)` - Releases the store and all owners. Close attached players first. NULL is a no-op.
+- `MtResult mt_asset_acquire(MtResources *resources, const char *path, MtAssetKind kind, MtAsset *out)` - Shares data matching the logical path and kind.
+- `MtResult mt_asset_retain(MtResources *resources, MtAsset asset, MtAsset *out)` - Creates a new owner from a valid owner. An error preserves the output. On success the out identifier must be released separately.
+- `MtResult mt_asset_release(MtResources *resources, MtAsset asset)` - Drops the owner. Data is released with the last owner. An invalid identifier returns MT_ERROR_INVALID_ARGUMENT.
+- `const MtImage mt_asset_image(const MtResources *resources, MtAsset asset)` - Borrows a valid image read-only. NULL for a wrong type or identifier. Pixel lifetime ends with a successful reload or owner release.
+- `const MtBlob mt_asset_bytes(const MtResources *resources, MtAsset asset)` - Borrows valid binary content read-only for as long as the owner lives. NULL for an invalid type or identifier.
+- `MtResult mt_resources_refresh(MtResources *resources)` - Checks all images for changes. Does not release the old image before decoding the new one. Updates successful files and returns the first error or MT_SUCCESS. Binary assets are unchanged.
+- `MtResult mt_resources_relocate(MtResources *resources, MtAssetRelocate spec)` - Request to relocate the logical path of loaded assets.
+- `const char mt_asset_path(const MtResources *resources, MtAsset asset)` - Returns the current logical UTF-8 path of a live asset owner. Returns NULL for an invalid or released identifier. Lifetime is limited to the owner/relocation.
+- `bool mt_resources_is_cached(const MtResources *resources, const char *path, MtAssetKind kind)` - Returns whether there is a live cache entry in the store for the given path and kind. Returns false on NULL or invalid input.
+- `MtResourceStats mt_resources_stats(const MtResources *resources)` - Copy of the counters. All zero for NULL.
+- `MtResult mt_asset_acquire_async(MtResources *resources, const char *path, MtAssetKind kind, MtAssetJob *out)` - Starts reading and decoding the asset on a background thread.
+- `MtResult mt_asset_job_poll(MtResources *resources, MtAssetJob job, MtJobState *state, MtAsset *out)` - Checks the asynchronous job state without waiting. If the job is complete, transfers the result to the main store and closes the job record.
+- `MtResult mt_asset_job_wait(MtResources *resources, MtAssetJob job, MtAsset *out)` - Waits until the asynchronous job finishes and transfers the result to the main store.
+- `MtResult mt_asset_job_cancel(MtResources *resources, MtAssetJob job)` - Cancels the asynchronous job, waits for the worker, and releases temporary data. No new asset is added to the store. An invalid identifier returns MT_ERROR_INVALID_ARGUMENT.
 
 ### mathot/rng.h
 Types: MtRangeF32, MtRangeI32, MtRng, MtRngSeed, MtShuffleSlice, MtWeightedTable
-- `void mt_rng_seed(MtRng *rng, MtRngSeed seed)` - PCG32 tabanlı deterministik rastgele sayı üreteci, aralık örnekleme, ağırlıklı seçim ve Fisher-Yates karıştırma yardımcıları.
-- `uint32_t mt_rng_u32(MtRng *rng)` - Bir sonraki 32-bit işaretsiz rastgele sayıyı üretir.
-- `float mt_rng_unit(MtRng *rng)` - [0.0F, 1.0F) aralığında düzgün dağılımlı float üretir.
-- `int32_t mt_rng_range_i32(MtRng *rng, MtRangeI32 range)` - [min..max] kapalı aralığında yansız tam sayı üretir.
-- `float mt_rng_range_f32(MtRng *rng, MtRangeF32 range)` - [min..max] aralığında kayan noktalı değer üretir.
-- `MtResult mt_rng_weighted_index(MtRng *rng, MtWeightedTable table, size_t *out_index)` - Ağırlık tablosuna göre deterministik indis seçer.
-- `MtResult mt_rng_shuffle_u32(MtRng *rng, MtShuffleSlice slice)` - Verilen uint32_t dizisini yerinde Fisher-Yates ile karıştırır.
+- `void mt_rng_seed(MtRng *rng, MtRngSeed seed)` - PCG32-based deterministic random number generator, range sampling, weighted selection, and Fisher-Yates shuffle helpers.
+- `uint32_t mt_rng_u32(MtRng *rng)` - Produces the next 32-bit unsigned random number.
+- `float mt_rng_unit(MtRng *rng)` - Produces a uniformly distributed float in [0.0F, 1.0F).
+- `int32_t mt_rng_range_i32(MtRng *rng, MtRangeI32 range)` - Produces an unbiased integer in the closed range [min..max].
+- `float mt_rng_range_f32(MtRng *rng, MtRangeF32 range)` - Produces a floating-point value in the range [min..max].
+- `MtResult mt_rng_weighted_index(MtRng *rng, MtWeightedTable table, size_t *out_index)` - Deterministically selects an index according to the weight table.
+- `MtResult mt_rng_shuffle_u32(MtRng *rng, MtShuffleSlice slice)` - Shuffles the given uint32_t array in place with Fisher-Yates.
 
 ### mathot/runtime2d.h
 Types: MtCamera2D, MtCooldownBank2D, MtFade2D, MtFixedLoop2D
@@ -370,34 +370,34 @@ Types: MtCamera2D, MtCooldownBank2D, MtFade2D, MtFixedLoop2D
 
 ### mathot/save.h
 Types: MtSave, MtSaveMigrateInfo, MtSavePair, MtSaveReadOptions, MtSaveType, MtSaveValue
-- `MtResult mt_save_create(MtSave **out)` - Sürümlü ve bütünlük doğrulamalı kayıt ile ayar deposu.
-- `void mt_save_destroy(MtSave *save)` - Kayıt nesnesini ve tüm kopyalanmış metinleri bırakır. NULL etkisiz.
-- `size_t mt_save_count(const MtSave *save)` - Kayıtlı anahtar sayısını döndürür. NULL için 0 döner.
-- `MtResult mt_save_set(MtSave *save, const char *key, MtSaveValue value)` - Desteklenen kayıt/ayar değer türleri.
-- `MtResult mt_save_get_int(const MtSave *save, const char *key, int64_t *out)` - Anahtara ait tam sayı değerini okur.
-- `MtResult mt_save_get_number(const MtSave *save, const char *key, double *out)` - Anahtara ait ondalık sayıyı okur.
-- `MtResult mt_save_get_bool(const MtSave *save, const char *key, bool *out)` - Anahtara ait mantıksal değeri okur.
-- `MtResult mt_save_get_string(const MtSave *save, const char *key, const char **out)` - Anahtara ait metni ödünç işaretçi olarak okur. Döndürülen metin kayıt nesnesi değiştirilene veya bırakılana kadar geçerlidir.
-- `MtResult mt_save_write_file(const MtSave *save, const char *path)` - Kayıt nesnesini sürümlü ve bütünlük sağlama toplamlı metin dosyasına yazar.
-- `MtResult mt_save_read_file(const char *path, MtSave **out)` - Sürümlü kayıt dosyasını okuyup bütünlüğünü ve tüm alanlarını doğrular. Eksik dosya MT_ERROR_IO, bozuk sağlama toplamı, desteklenmeyen sürüm veya hatalı satır MT_ERROR_INVALID_ARGUMENT döndürür ve out değişmez.
-- `uint32_t mt_save_version(const MtSave *save)` - Kayıt sürümü yükseltme geri çağrısına iletilen sürüm bilgisi.
-- `MtResult mt_save_remove(MtSave *save, const char *key)` - Kayıt nesnesinden belirtilen anahtarı siler.
-- `MtResult mt_save_write_versioned(const MtSave *save, uint32_t version, const char *path)` - Kayıt nesnesini belirtilen sürüm başlığıyla atomik olarak dosyaya yazar.
-- `MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options, MtSave **out, uint32_t *out_source_version)` - Sürümlü kayıt dosyasını doğrular, gerekirse göç geri çağrısıyla hedef sürüme yükseltir.
-- `bool mt_save_equal(MtSavePair pair)` - İki kayıt nesnesinin aynı anahtarlara ve bit düzeyinde aynı değerlere sahip olup olmadığını denetler.
+- `MtResult mt_save_create(MtSave **out)` - Versioned and integrity-checked save and settings store.
+- `void mt_save_destroy(MtSave *save)` - Releases the save object and all copied text. NULL is a no-op.
+- `size_t mt_save_count(const MtSave *save)` - Returns the number of stored keys. Returns 0 for NULL.
+- `MtResult mt_save_set(MtSave *save, const char *key, MtSaveValue value)` - Supported save/settings value types.
+- `MtResult mt_save_get_int(const MtSave *save, const char *key, int64_t *out)` - Reads the integer value of the key.
+- `MtResult mt_save_get_number(const MtSave *save, const char *key, double *out)` - Reads the decimal number of the key.
+- `MtResult mt_save_get_bool(const MtSave *save, const char *key, bool *out)` - Reads the boolean value of the key.
+- `MtResult mt_save_get_string(const MtSave *save, const char *key, const char **out)` - Reads the text of the key as a borrowed pointer. The returned text is valid until the save object is modified or released.
+- `MtResult mt_save_write_file(const MtSave *save, const char *path)` - Writes the save object to a versioned text file with an integrity checksum.
+- `MtResult mt_save_read_file(const char *path, MtSave **out)` - Reads the versioned save file and validates its integrity and all fields. A missing file returns MT_ERROR_IO; a corrupt checksum, unsupported version, or bad line returns MT_ERROR_INVALID_ARGUMENT and leaves out unchanged.
+- `uint32_t mt_save_version(const MtSave *save)` - Version information passed to the save version upgrade callback.
+- `MtResult mt_save_remove(MtSave *save, const char *key)` - Removes the specified key from the save object.
+- `MtResult mt_save_write_versioned(const MtSave *save, uint32_t version, const char *path)` - Atomically writes the save object to a file with the specified version header.
+- `MtResult mt_save_read_migrated(const char *path, MtSaveReadOptions options, MtSave **out, uint32_t *out_source_version)` - Validates the versioned save file and, if needed, upgrades it to the target version with a migration callback.
+- `bool mt_save_equal(MtSavePair pair)` - Checks whether two save objects have the same keys and bit-identical values.
 
 ### mathot/scene.h
 Types: MtScene, MtSceneScope, MtScenes
-- `MtResult mt_scenes_create(MtResources *resources, const MtScene *scenes, size_t count, MtScenes **out)` - Tek etkin sahne, sabit adım iletimi ve sahneye bağlı sahiplik.
-- `void mt_scenes_destroy(MtScenes *scenes)` - Etkin sahneden çıkar, varlıkları ve yöneticiyi bırakır. NULL ve geri çağrı içindeki istekler etkisizdir.
-- `const char mt_scenes_active(const MtScenes *scenes)` - Etkin sahnenin tanımdaki adını ödünç verir. Yönetici veya etkin sahne yoksa NULL döner.
-- `MtResult mt_scenes_switch(MtScenes *scenes, const char *name)` - Çağrı boyunca geçerli adla sahneyi seçer. Aynı ad etkisizdir. Önce yeni sahneyi hazırlar. Geçersiz ad, yeniden giriş veya hazırlık hatasında önceki sahne etkin kalır. Başarı MT_SUCCESS döndürür.
-- `MtResult mt_scenes_step(MtScenes *scenes, const MtStep *step)` - Tek bir girdi adımını yalnız etkin sahneye iletir.
-- `MtResult mt_scene_acquire(MtSceneScope *scope, const char *path, MtAssetKind kind, MtAsset *out)` - Sahne için varlık edinir. Sahibi yöneticidir.
+- `MtResult mt_scenes_create(MtResources *resources, const MtScene *scenes, size_t count, MtScenes **out)` - Single active scene, fixed-step delivery, and scene-bound ownership.
+- `void mt_scenes_destroy(MtScenes *scenes)` - Leaves the active scene and releases assets and the manager. NULL and requests from inside a callback are no-ops.
+- `const char mt_scenes_active(const MtScenes *scenes)` - Borrows the name of the active scene from its definition. Returns NULL if there is no manager or active scene.
+- `MtResult mt_scenes_switch(MtScenes *scenes, const char *name)` - Selects the scene by name valid for the call. The same name is a no-op. Prepares the new scene first. On an invalid name, re-entry, or preparation error the previous scene stays active. Success returns MT_SUCCESS.
+- `MtResult mt_scenes_step(MtScenes *scenes, const MtStep *step)` - Delivers a single input step only to the active scene.
+- `MtResult mt_scene_acquire(MtSceneScope *scope, const char *path, MtAssetKind kind, MtAsset *out)` - Acquires an asset for the scene. The manager owns it.
 
 ### mathot/script_vm.h
 Types: MtFileStamp, MtScript2Error, MtScriptBytecode, MtVm2ArrayDesc, MtVm2CallFrame, MtVm2CallSpec, MtVm2Context, MtVm2DebugSpec, MtVm2DebugStop, MtVm2Event, MtVm2Fault, MtVm2FuncInfo, MtVm2HostBinding, MtVm2InstrAbc, MtVm2InstrAbx, MtVm2LocalInfo, MtVm2Op, MtVm2Program, MtVm2Sandbox, MtVm2StackFrame, MtVm2State, MtVm2Status, MtVm2StepMode, MtVm2TickInput, MtVm2Type, MtVm2VarInfo, MtVm2VarWatch, MtVmContext, MtVmHostBinding, MtVmInstr, MtVmOp, MtVmProgram, MtVmResult
-- `MtResult mt_vm_run(MtVmProgram program, MtVmResult *out)` - Sandboxed C23 bytecode VM, Mathot Script compiler, host C bindings, and content-based hot reload.
+- `MtResult mt_vm_run(MtVmProgram program, MtVmResult *out)` - Sandboxed C23 bytecode VM, Mathot Script compiler, host C bindings, and content-based hot reload. The C23 SDK is the primary scripting path: embedders compile and run Mathot Script 2.0 through the C23 API declared in this header (mt_script2_compile, mt_script2_eval, mt_vm2_call, and the mt_vm2_* runtime), with typed values, capability-gated host bindings, sandbox quotas, coroutines, snapshots, and debugger metadata. The legacy stack-based bytecode VM (MtVmOp, MtVmProgram, mt_vm_run, mt_vm_run_ctx, mt_script_compile, mt_script_eval) is kept for compatibility and covers only 64-bit integer expressions and statements: arithmetic, comparisons, logical operators, jumps, variable slots, internal subroutine calls, and host C callbacks with fixed arity. It does not cover typed values, fixed-point numbers, arrays, structs, strings, user functions with parameters, coroutines, waits or events, capability-gated host access, sandbox quotas, snapshots, or debugger stepping. mt_hotreload_check only compares a file's FNV-1a content stamp and does not compile or reload scripts.
 - `MtResult mt_vm_run_ctx(MtVmProgram program, const MtVmContext *ctx, MtVmResult *out)` - Run bytecode program with optional host callbacks and initial vars.
 - `MtResult mt_script_compile(const char *source, const MtVmHostBinding *hosts, size_t host_count, MtScriptBytecode *out)` - Compile Mathot Script source text into VM bytecode.
 - `int mt_script_find_var(const MtScriptBytecode *bc, const char *name)` - Look up a variable slot index by name in compiled bytecode (-1 if absent).
@@ -446,36 +446,36 @@ Types: MtSoft2D, MtSoft2DBlend, MtSoft2DBlit, MtSoft2DColor
 
 ### mathot/spatial2.h
 Types: MtSpatialGrid2, MtSpatialItem2, MtSpatialLink2, MtSpatialQuery2
-- `MtResult mt_spatial2_init(float cell_size, MtSpatialGrid2 *out)` - Sabit kapasiteli, dinamik bellek ayırmayan 2D uzamsal hash ızgarası (broad-phase komşuluk ve alan sorguları).
-- `void mt_spatial2_clear(MtSpatialGrid2 *grid)` - Izgaradaki tüm öğe ve hücre bağlantılarını sıfırlar.
-- `MtResult mt_spatial2_insert(MtSpatialGrid2 *grid, MtSpatialItem2 item)` - Izgaraya yeni bir AABB öğesi ekler.
-- `MtResult mt_spatial2_query(const MtSpatialGrid2 *grid, MtSpatialQuery2 query, size_t *out_count)` - Verilen AABB alanıyla kesişen benzersiz öğe kimliklerini toplar.
+- `MtResult mt_spatial2_init(float cell_size, MtSpatialGrid2 *out)` - Fixed-capacity, allocation-free 2D spatial hash grid (broad-phase neighborhood and area queries).
+- `void mt_spatial2_clear(MtSpatialGrid2 *grid)` - Resets all items and cell links in the grid.
+- `MtResult mt_spatial2_insert(MtSpatialGrid2 *grid, MtSpatialItem2 item)` - Adds a new AABB item to the grid.
+- `MtResult mt_spatial2_query(const MtSpatialGrid2 *grid, MtSpatialQuery2 query, size_t *out_count)` - Collects unique item identifiers intersecting the given AABB area.
 
 ### mathot/spline.h
 Types: MtCatmullRom2, MtCubicBezier2, MtPath2, MtPath2Spec, MtPathSample2
-- `MtVec2 mt_bezier2_eval(MtCubicBezier2 curve, float t)` - Kübik Bézier, 2D Catmull-Rom eğrileri ve sabit hızlı yay uzunluğu parametreli 2D yol takipçisi (MtPath2).
-- `MtVec2 mt_bezier2_tangent(MtCubicBezier2 curve, float t)` - 2D kübik Bézier eğrisinin t in [0..1] noktasındaki türevini döndürür.
-- `MtVec2 mt_catmull_rom2_eval(MtCatmullRom2 seg, float t)` - 2D Catmull-Rom segmentini t in [0..1] için (p1..p2 arası) hesaplar.
-- `MtResult mt_path2_init(MtPath2Spec spec, MtPath2 *out)` - Kontrol noktalarından yay uzunluğu önbellekli 2D yol kurar.
-- `MtResult mt_path2_sample_distance(const MtPath2 *path, float distance, MtPathSample2 *out_sample)` - Yol üzerinde verilen mesafedeki konum ve birim teğeti hesaplar. Kapalı yollarda mesafe toplam uzunluğa göre modüler sarılır; açık yollarda [0..total_length] aralığına kırpılır.
+- `MtVec2 mt_bezier2_eval(MtCubicBezier2 curve, float t)` - Cubic Bézier, 2D Catmull-Rom curves, and constant-speed arc-length-parameterized 2D path follower (MtPath2).
+- `MtVec2 mt_bezier2_tangent(MtCubicBezier2 curve, float t)` - Returns the derivative of a 2D cubic Bézier curve at t in [0..1].
+- `MtVec2 mt_catmull_rom2_eval(MtCatmullRom2 seg, float t)` - Evaluates a 2D Catmull-Rom segment (between p1..p2) for t in [0..1].
+- `MtResult mt_path2_init(MtPath2Spec spec, MtPath2 *out)` - Builds a 2D path with an arc-length cache from control points.
+- `MtResult mt_path2_sample_distance(const MtPath2 *path, float distance, MtPathSample2 *out_sample)` - Computes the position and unit tangent at the given distance along the path. On closed paths the distance wraps modulo the total length; on open paths it is clamped to [0..total_length].
 
 ### mathot/steering.h
 Types: MtSteerAgent2, MtSteerNeighbors2, MtSteerTarget2
-- `MtResult mt_steer2_seek(MtSteerAgent2 agent, MtVec2 target, MtVec2 *out_force)` - 2D özerk ajan yönlendirme davranışları (Seek, Flee, Arrive, Separation ve hız sınırlı entegrasyon).
-- `MtResult mt_steer2_flee(MtSteerAgent2 agent, MtVec2 threat, MtVec2 *out_force)` - Ajanı tehditten uzaklaştıran Flee kuvvetini hesaplar.
-- `MtResult mt_steer2_arrive(MtSteerAgent2 agent, MtSteerTarget2 spec, MtVec2 *out_force)` - Hedefe yaklaşırken yumuşak yavaşlayarak duran Arrive kuvvetini hesaplar.
-- `MtResult mt_steer2_separation(MtSteerAgent2 agent, MtSteerNeighbors2 neighbors, MtVec2 *out_force)` - Yakın komşulardan itici ayrışma (Separation) kuvvetini hesaplar.
-- `MtResult mt_steer2_integrate(MtSteerAgent2 *agent, MtVec2 steering_force, float dt)` - Yönlendirme kuvvetini ajana dt saniye boyunca uygular. Hız büyüklüğü agent->max_speed ile sınırlandırılır. Sıfır sürede durum korunur. Konum taşarsa MT_ERROR_INVALID_ARGUMENT döner ve ajan değişmez.
+- `MtResult mt_steer2_seek(MtSteerAgent2 agent, MtVec2 target, MtVec2 *out_force)` - 2D autonomous agent steering behaviors (Seek, Flee, Arrive, Separation, and speed-limited integration).
+- `MtResult mt_steer2_flee(MtSteerAgent2 agent, MtVec2 threat, MtVec2 *out_force)` - Computes the Flee force steering the agent away from the threat.
+- `MtResult mt_steer2_arrive(MtSteerAgent2 agent, MtSteerTarget2 spec, MtVec2 *out_force)` - Computes the Arrive force that smoothly slows down while approaching the target.
+- `MtResult mt_steer2_separation(MtSteerAgent2 agent, MtSteerNeighbors2 neighbors, MtVec2 *out_force)` - Computes the repulsive Separation force from nearby neighbors.
+- `MtResult mt_steer2_integrate(MtSteerAgent2 *agent, MtVec2 steering_force, float dt)` - Applies the steering force to the agent for dt seconds. Velocity magnitude is limited by agent->max_speed. With zero duration the state is preserved. If the position overflows, returns MT_ERROR_INVALID_ARGUMENT and leaves the agent unchanged.
 
 ### mathot/tilemap.h
 Types: MtAutoTileEdgePolicy, MtAutoTileMode, MtAutoTileRule, MtGrid2, MtGridTopology, MtTileBounds, MtTileCoord, MtTileMergeOptions, MtTilePair, MtTilemap2
-- `MtResult mt_tilemap_validate(MtTilemap2 map)` - Dünya koordinatlı 2D karo haritası dönüşümleri ve görünürlük seçimi.
-- `MtResult mt_tilemap_world_to_cell(MtTilemap2 map, MtVec2 world, MtTileCoord *out)` - Dünya koordinatını kapsayan işaretli hücre dizinine çevirir. Alt ve sol sınırlar hücreye dahildir (floor tabanlı).
-- `MtResult mt_tilemap_cell_to_world(MtTilemap2 map, MtTileCoord cell, MtVec2 *out_center)` - Hücre koordinatının dünya merkez noktasını hesaplar.
-- `MtResult mt_tilemap_cell_bounds(MtTilemap2 map, MtTileCoord cell, MtAabb2 *out_bounds)` - Hücrenin dünya koordinatlarındaki eksen hizalı sınır kutusunu verir.
-- `MtResult mt_tilemap_get(MtTilemap2 map, MtTileCoord cell, uint32_t *out_tile)` - Belirtilen hücredeki karo kimliğini okur. Harita dışı hücreler 0 (boş) döndürür.
-- `MtResult mt_tilemap_visible_bounds(MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtTileBounds *out)` - Verilen kamera ve yüzey boyutunda görünen harita hücre aralığını hesaplar. Kamera tamamen harita dışındaysa boş aralık (min == max) döner.
-- `MtResult mt_tilemap_clamp_camera(MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtCamera2 *out)` - Kamerayı verilen yüzey boyutunda harita dünya sınırları içinde tutacak şekilde kırpar. Görünüm haritadan büyükse ilgili eksende harita merkezine sabitler.
+- `MtResult mt_tilemap_validate(MtTilemap2 map)` - World-coordinate 2D tilemap transforms and visibility selection.
+- `MtResult mt_tilemap_world_to_cell(MtTilemap2 map, MtVec2 world, MtTileCoord *out)` - Converts a world coordinate to the signed cell index containing it. Bottom and left boundaries are included in the cell (floor-based).
+- `MtResult mt_tilemap_cell_to_world(MtTilemap2 map, MtTileCoord cell, MtVec2 *out_center)` - Computes the world center point of a cell coordinate.
+- `MtResult mt_tilemap_cell_bounds(MtTilemap2 map, MtTileCoord cell, MtAabb2 *out_bounds)` - Returns the axis-aligned bounding box of the cell in world coordinates.
+- `MtResult mt_tilemap_get(MtTilemap2 map, MtTileCoord cell, uint32_t *out_tile)` - Reads the tile ID in the specified cell. Cells outside the map return 0 (empty).
+- `MtResult mt_tilemap_visible_bounds(MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtTileBounds *out)` - Computes the visible map cell range for the given camera and surface size. If the camera is completely outside the map, returns an empty range (min == max).
+- `MtResult mt_tilemap_clamp_camera(MtTilemap2 map, MtCamera2 camera, uint32_t width, uint32_t height, MtCamera2 *out)` - Clamps the camera within the map world bounds for the given surface size. If the view is larger than the map, it is fixed to the map center on that axis.
 - `MtResult mt_tilemap_autotile_mask4(MtTilemap2 map, MtTileCoord cell, MtAutoTileRule rule, uint8_t *out_mask)` - Bit flags and state counts for 4-bit and 47-state blob auto-tiling.
 - `MtResult mt_tilemap_autotile_mask8(MtTilemap2 map, MtTileCoord cell, MtAutoTileRule rule, uint8_t *out_mask)` - Computes the corner-gated 8-neighbor blob mask for a cell. Diagonal bits are cleared unless both adjacent cardinal bits are set.
 - `MtResult mt_tilemap_autotile_blob47_index(uint8_t mask8, uint8_t *out_index)` - Maps an 8-neighbor mask to its canonical 47-state blob index [0, 46]. Corner bits are gated before lookup.
@@ -488,33 +488,33 @@ Types: MtAutoTileEdgePolicy, MtAutoTileMode, MtAutoTileRule, MtGrid2, MtGridTopo
 - `MtResult mt_grid2_sort_key(MtGrid2 grid, MtTileCoord cell, float elevation, float *out_key)` - Computes a deterministic painter's-order Y-sort key for a cell. Larger keys should be drawn later (closer to the camera).
 - `size_t mt_tilemap_merge_scratch_bytes(MtTilemap2 map)` - Caller-provided scratch buffer and filter for greedy collider merging.
 - `MtResult mt_tilemap_merge_colliders(MtTilemap2 map, MtTileMergeOptions options, MtAabb2 *out_colliders, size_t capacity, size_t *out_count)` - Merges contiguous matching tiles into maximal axis-aligned colliders using greedy rectangle meshing with zero heap allocations. Pass out_colliders = NULL and capacity = 0 to query the rectangle count.
-- `MtResult mt_renderer_tilemap(MtRenderer *renderer, MtCamera2 camera, uint32_t width, uint32_t height, MtTilemap2 map, const MtTexture *palette, size_t palette_count, MtColor tint)` - Görünen boş olmayan karoları verilen paletle çizim kuyruğuna ekler. Karo kimliği k >= 1 için palette[k - 1] dokusu kullanılır.
+- `MtResult mt_renderer_tilemap(MtRenderer *renderer, MtCamera2 camera, uint32_t width, uint32_t height, MtTilemap2 map, const MtTexture *palette, size_t palette_count, MtColor tint)` - Adds visible non-empty tiles to the draw queue using the given palette. For tile ID k >= 1, the palette[k - 1] texture is used.
 
 ### mathot/timers.h
 Types: MtCooldown, MtTimerScheduler, MtTimerSlot, MtTimerSpec
-- `void mt_timer_scheduler_init(MtTimerScheduler *sched)` - Sabit kapasiteli deterministik zamanlayıcı çizelgeleyici (MtTimerScheduler) ve yetenek/eylem bekleme süresi yöneticisi (MtCooldown).
-- `MtResult mt_timer_scheduler_add(MtTimerScheduler *sched, MtTimerSpec spec)` - Çizelgeleyiciye tek seferlik veya yinelemeli zamanlayıcı ekler.
-- `MtResult mt_timer_scheduler_cancel(MtTimerScheduler *sched, uint32_t timer_id)` - Verilen kimliğe sahip tüm etkin zamanlayıcıları iptal eder.
-- `MtResult mt_timer_scheduler_step(MtTimerScheduler *sched, float dt, uint32_t *out_fired)` - Çizelgeleyiciyi dt saniye ilerletip süresi dolanları tetikler.
-- `MtResult mt_cooldown_init(float duration, MtCooldown *out)` - Bekleme süresi (cooldown) sayacını hazır durumda başlatır.
-- `bool mt_cooldown_ready(const MtCooldown *cd)` - Bekleme süresinin dolup dolmadığını döndürür.
-- `bool mt_cooldown_trigger(MtCooldown *cd)` - Sayaç hazırsa bekleme süresini başlatır ve true döndürür.
-- `MtResult mt_cooldown_step(MtCooldown *cd, float dt)` - Bekleme süresini dt saniye azaltır (0 altına inmez).
+- `void mt_timer_scheduler_init(MtTimerScheduler *sched)` - Fixed-capacity deterministic timer scheduler (MtTimerScheduler) and ability/action cooldown manager (MtCooldown).
+- `MtResult mt_timer_scheduler_add(MtTimerScheduler *sched, MtTimerSpec spec)` - Adds a one-shot or repeating timer to the scheduler.
+- `MtResult mt_timer_scheduler_cancel(MtTimerScheduler *sched, uint32_t timer_id)` - Cancels all active timers with the given identifier.
+- `MtResult mt_timer_scheduler_step(MtTimerScheduler *sched, float dt, uint32_t *out_fired)` - Advances the scheduler by dt seconds and triggers expired timers.
+- `MtResult mt_cooldown_init(float duration, MtCooldown *out)` - Initializes the cooldown counter in the ready state.
+- `bool mt_cooldown_ready(const MtCooldown *cd)` - Returns whether the cooldown has elapsed.
+- `bool mt_cooldown_trigger(MtCooldown *cd)` - If the counter is ready, starts the cooldown and returns true.
+- `MtResult mt_cooldown_step(MtCooldown *cd, float dt)` - Reduces the cooldown by dt seconds (does not go below 0).
 
 ### mathot/tween.h
 Types: MtCameraFollowSpec, MtCameraRig2, MtEaseInput, MtEaseKind, MtTween, MtTweenSpec
-- `float mt_ease(MtEaseInput input)` - 12 standart yumuşatma (easing) eğrisi, deterministik tween motoru ve yumuşak takipli / sarsıntılı 2D kamera kontrolörü (MtCameraRig2).
-- `MtResult mt_tween_init(MtTweenSpec spec, MtTween *out)` - Verilen parametrelerle yeni tween başlatır.
-- `MtResult mt_tween_step(MtTween *tween, float dt, float *out_value)` - Tween animasyonunu dt saniye ilerletip güncel değeri üretir.
-- `MtResult mt_camera_rig2_init(MtCamera2 base, MtCameraRig2 *out)` - 2D kamera takip ve sarsıntı kontrolörünü başlatır.
-- `MtResult mt_camera_rig2_shake(MtCameraRig2 *rig, float trauma)` - Kamera kontrolörüne [0..1] aralığında sarsıntı travması ekler.
-- `MtResult mt_camera_rig2_step(MtCameraRig2 *rig, MtCameraFollowSpec spec, MtCamera2 *out_camera)` - Kamerayı hedefe yumuşak yaklaştırır ve sarsıntılı çıktıyı üretir.
+- `float mt_ease(MtEaseInput input)` - 12 standard easing curves, deterministic tween engine, and smooth follow / shake 2D camera controller (MtCameraRig2).
+- `MtResult mt_tween_init(MtTweenSpec spec, MtTween *out)` - Starts a new tween with the given parameters.
+- `MtResult mt_tween_step(MtTween *tween, float dt, float *out_value)` - Advances the tween animation by dt seconds and produces the current value.
+- `MtResult mt_camera_rig2_init(MtCamera2 base, MtCameraRig2 *out)` - Initializes the 2D camera follow and shake controller.
+- `MtResult mt_camera_rig2_shake(MtCameraRig2 *rig, float trauma)` - Adds shake trauma in [0..1] to the camera controller.
+- `MtResult mt_camera_rig2_step(MtCameraRig2 *rig, MtCameraFollowSpec spec, MtCamera2 *out_camera)` - Smoothly approaches the camera toward the target and produces the shaken output.
 
 ### mathot/ui.h
 Types: MtAlign, MtFont, MtFontConfig, MtFontMetrics, MtMenu, MtUiEvent, MtUiFocus, MtUiTextLayout, MtUiTextWrapSpec, MtUiWidget
 - `MtResult mt_ui_menu_step(MtMenu *menu, const MtStep *step, bool *confirmed)` - Fixed-step menu, anchored panels, UTF-8 text layout, and custom fonts.
 - `MtResult mt_ui_anchor_rect(MtRect viewport, MtVec2 size, MtAlign horizontal, MtAlign vertical, MtVec2 margin, MtRect *out)` - Horizontal or vertical alignment mode.
-- `MtResult mt_ui_text_measure(const char *utf8, float scale, MtVec2 *out)` - Measures pixel width and height of valid UTF-8 text using the embedded 5x11 font. Supports ASCII, Turkish letters (Ç, Ğ, İ, Ö, Ş, Ü, ç, ğ, ı, ö, ş, ü), degree (°), and multi-line @c '\\n'. Empty text produces {0, 0}.
+- `MtResult mt_ui_text_measure(const char *utf8, float scale, MtVec2 *out)` - Measures pixel width and height of valid UTF-8 text using the embedded 5x11 font. Supports ASCII, Turkish letters (C/G/S with cedilla or breve, O/U with diaeresis, and dotted/dotless I in upper and lower case), degree (°), and multi-line @c '\\n'. Empty text produces {0, 0}.
 - `MtResult mt_ui_focus_step(MtUiFocus *focus, const MtUiWidget *widgets, size_t count, const MtStep *step, MtUiEvent *out)` - Sentinel index indicating no widget is currently focused.
 - `MtResult mt_ui_pointer_hit(const MtUiWidget *widgets, size_t count, MtVec2 pointer, bool pressed, MtUiFocus *focus, MtUiEvent *out)` - Evaluates pointer hit-testing and click activation over enabled widgets. Disabled widgets never match.
 - `MtResult mt_ui_pointer_hover(const MtUiWidget *widgets, size_t count, MtVec2 pointer, MtUiFocus *focus, MtUiEvent *out)` - Evaluates pointer hover over enabled widgets without activating them. Preserves existing keyboard focus when the pointer leaves widgets or hovers a disabled widget.
@@ -553,20 +553,20 @@ Types: MtEvent, MtEventType, MtVsyncMode, MtWindow, MtWindowConfig
 
 ### mathot/world2d.h
 Types: MtCameraZone2, MtCameraZoneRig2, MtCameraZoneStep2, MtDataCellWrite, MtDataLayer2, MtDataLayerKind, MtDataLayerSpec, MtFlowDir, MtHeatStamp, MtParallaxLayer2, MtParallaxPlane, MtParallaxTileSpan2, MtParallaxView2, MtSurfaceMaterial
-- `size_t mt_data_layer_required_bytes(MtDataLayerSpec spec)` - Veri katmanları, çok katmanlı paralaks ve kamera bölgesi tetikleyicileri.
-- `MtResult mt_data_layer_validate(const MtDataLayer2 *layer)` - Katman görünümünün tanım, bellek ve kapasite tutarlılığını denetler.
-- `MtResult mt_data_layer_init(MtDataLayer2 *layer, MtDataLayerSpec spec, uint8_t *storage, size_t storage_bytes)` - Katmanı çağıranın belleği üzerinde sıfırlayarak başlatır. Hata durumunda layer ve storage değişmez.
-- `MtResult mt_data_layer_set(MtDataLayer2 *layer, MtDataCellWrite write)` - Tek hücreye bit paketli değer yazar.
-- `MtResult mt_data_layer_get(const MtDataLayer2 *layer, MtTileCoord cell, uint16_t *out_value)` - Hücredeki bit paketli değeri okur. Harita dışı hücre 0 döndürür.
-- `MtResult mt_data_layer_sample_world(const MtDataLayer2 *layer, MtVec2 world, uint16_t *out_value)` - Dünya koordinatını kapsayan hücrenin değerini okur (floor tabanlı).
-- `MtResult mt_data_layer_fill(MtDataLayer2 *layer, MtTileBounds region, uint16_t value)` - Yarım açık [min, max) bölgeyi harita sınırlarına kırparak doldurur.
-- `MtResult mt_data_layer_stamp_heat(MtDataLayer2 *layer, MtHeatStamp stamp)` - Radyal azalan ısı damgasını doygun toplamayla uygular. Merkez harita dışındaysa hiçbir hücre değişmez ve MT_SUCCESS döner.
-- `MtResult mt_data_layer_flow_vector(uint16_t flow_code, MtVec2 *out_dir)` - Akış kodunu birim yön vektörüne çevirir.
-- `MtResult mt_data_layer_hash(const MtDataLayer2 *layer, uint64_t *out_hash)` - Katman tanımı ve bit paketli içerik için 64 bit FNV-1a özeti üretir. Kullanılmayan yüksek bitler özete katılmaz.
-- `MtResult mt_parallax_validate(MtParallaxLayer2 layer)` - Paralaks katmanının kamera arkasında mı önünde mi çizileceği.
-- `MtResult mt_parallax_compute_span(MtParallaxLayer2 layer, MtParallaxView2 view, MtParallaxTileSpan2 *out)` - Görünümü tam kaplayan döşeme aralığını çift duyarlıkla hesaplar.
-- `MtResult mt_parallax_sort_order(const MtParallaxLayer2 *layers, size_t count, size_t *out_indices)` - Katmanları arkadan öne kararlı biçimde sıralar. Arka düzlem önce gelir, eşit düzlemde artan z_order; eşitlikte girdi sırası korunur.
-- `MtResult mt_camera_zone_validate(MtCameraZone2 zone)` - Metroidvania kamera bölgesi tetikleyicisi.
-- `MtResult mt_camera_zone_pick(const MtCameraZone2 *zones, size_t count, MtVec2 point, size_t *out_index)` - Noktayı kapsayan en yüksek öncelikli bölgeyi seçer. Eşit öncelikte en küçük dizin kazanır; eşleşme yoksa SIZE_MAX döner.
-- `MtResult mt_camera_zone_rig_init(MtCameraZoneRig2 *rig, MtVec2 initial_pos, float initial_zoom)` - Kamera takip durumunu başlangıç konumu ve yakınlığıyla sıfırlar.
-- `MtResult mt_camera_zone_rig_step(MtCameraZoneRig2 *rig, const MtCameraZone2 *zones, size_t zone_count, MtCameraZoneStep2 step)` - Kamera takip durumunu tek adım ilerletir. Hata durumunda *rig değişmez.
+- `size_t mt_data_layer_required_bytes(MtDataLayerSpec spec)` - Data layers, multi-layer parallax, and camera zone triggers.
+- `MtResult mt_data_layer_validate(const MtDataLayer2 *layer)` - Checks the consistency of the layer view's definition, memory, and capacity.
+- `MtResult mt_data_layer_init(MtDataLayer2 *layer, MtDataLayerSpec spec, uint8_t *storage, size_t storage_bytes)` - Initializes the layer on the caller's memory by zeroing it. On error layer and storage are unchanged.
+- `MtResult mt_data_layer_set(MtDataLayer2 *layer, MtDataCellWrite write)` - Writes a bit-packed value to a single cell.
+- `MtResult mt_data_layer_get(const MtDataLayer2 *layer, MtTileCoord cell, uint16_t *out_value)` - Reads the bit-packed value in a cell. Cells outside the map return 0.
+- `MtResult mt_data_layer_sample_world(const MtDataLayer2 *layer, MtVec2 world, uint16_t *out_value)` - Reads the value of the cell containing the world coordinate (floor-based).
+- `MtResult mt_data_layer_fill(MtDataLayer2 *layer, MtTileBounds region, uint16_t value)` - Fills a half-open [min, max) region clamped to the map bounds.
+- `MtResult mt_data_layer_stamp_heat(MtDataLayer2 *layer, MtHeatStamp stamp)` - Applies a radially decreasing heat stamp with saturating addition. If the center is outside the map, no cell changes and MT_SUCCESS is returned.
+- `MtResult mt_data_layer_flow_vector(uint16_t flow_code, MtVec2 *out_dir)` - Converts a flow code to a unit direction vector.
+- `MtResult mt_data_layer_hash(const MtDataLayer2 *layer, uint64_t *out_hash)` - Produces a 64-bit FNV-1a digest of the layer definition and bit-packed content. Unused high bits are not included in the digest.
+- `MtResult mt_parallax_validate(MtParallaxLayer2 layer)` - Whether the parallax layer is drawn behind or in front of the camera.
+- `MtResult mt_parallax_compute_span(MtParallaxLayer2 layer, MtParallaxView2 view, MtParallaxTileSpan2 *out)` - Computes the tile range covering the view in double precision.
+- `MtResult mt_parallax_sort_order(const MtParallaxLayer2 *layers, size_t count, size_t *out_indices)` - Stably sorts layers from back to front. Background planes come first, then increasing z_order within the same plane; ties preserve input order.
+- `MtResult mt_camera_zone_validate(MtCameraZone2 zone)` - Metroidvania camera zone trigger.
+- `MtResult mt_camera_zone_pick(const MtCameraZone2 *zones, size_t count, MtVec2 point, size_t *out_index)` - Selects the highest-priority zone containing the point. On equal priority the smallest index wins; returns SIZE_MAX if no match.
+- `MtResult mt_camera_zone_rig_init(MtCameraZoneRig2 *rig, MtVec2 initial_pos, float initial_zoom)` - Resets the camera follow state with the initial position and zoom.
+- `MtResult mt_camera_zone_rig_step(MtCameraZoneRig2 *rig, const MtCameraZone2 *zones, size_t zone_count, MtCameraZoneStep2 step)` - Advances the camera follow state by one step. On error *rig is unchanged.
