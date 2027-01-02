@@ -28,6 +28,10 @@ void studio_map_caption(MtMapSpan input, char *out, size_t size);
 bool studio_nav_blocked(const Studio *s, int index);
 bool studio_map_solid_at(const MtMap2D *map, MtVec2 point);
 void studio_map_swap(Studio *s, StudioMap **other);
+void studio_map_refresh_profiles(Studio *s);
+bool studio_map_get_sheet_info(const Studio *s, uint32_t file_index,
+                               MtAssetImportMeta *out_meta, int *out_pad_px,
+                               MtTexture *out_texture);
 void studio_map_draw(Studio *s, MtRect viewport, MtVec2 origin, float zoom);
 void studio_map_guides(Studio *s, MtRect viewport, MtVec2 origin, float zoom);
 void studio_gamepad_start(Studio *s);
@@ -98,6 +102,15 @@ bool studio_set_asset_import_meta(Studio *s, const char *rel_path,
 /** @brief Reads resolved import metadata for an image asset. */
 bool studio_get_asset_import_meta(const Studio *s, const char *rel_path,
                                   MtAssetImportMeta *out_meta);
+/** @brief Selects GPU texture filter for an asset profile and camera mode. */
+MtFilterMode studio_filter_for_import_meta(const MtAssetImportMeta *meta,
+                                           bool pixel_snap,
+                                           MtFilterMode legacy_default);
+/** @brief Selects GPU blend mode for an asset's alpha association mode. */
+MtBlendMode studio_blend_for_import_meta(const MtAssetImportMeta *meta);
+/** @brief Adjusts sprite/tile tint for straight vs premultiplied alpha. */
+MtColor studio_tint_for_import_meta(MtColor tint,
+                                    const MtAssetImportMeta *meta);
 bool studio_listen(Studio *s, const Media *m);
 bool studio_play_spatial_cue(Studio *s, const char *event_name, MtVec2 pos,
                              bool spatial);

@@ -561,6 +561,7 @@ void studio_reload_assets(Studio *s) {
   }
   (void)studio_asset_sync_registry_impl(s, false);
   studio_atlases_reload(s);
+  studio_map_refresh_profiles(s);
   studio_refresh_folders(s);
 }
 
@@ -825,6 +826,7 @@ bool studio_set_asset_import_meta(Studio *s, const char *rel_path,
   }
   if (reload_atlases)
     studio_atlases_reload(s);
+  studio_map_refresh_profiles(s);
   return true;
 }
 

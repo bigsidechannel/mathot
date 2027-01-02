@@ -767,6 +767,7 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
   if (!out)
     return false;
   SDL_memset(out, 0, sizeof(*out));
+  out->import_meta = mt_asset_import_meta_legacy();
   if (!s || !node)
     return false;
   const StudioAnimFrameSource *src = active_node_anim_source(s, node);
@@ -778,6 +779,7 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
         out->uv_min = (MtVec2){0.0f, 0.0f};
         out->uv_max = (MtVec2){1.0f, 1.0f};
         out->aspect = m->aspect;
+        out->import_meta = m->import_meta;
         out->is_atlas = false;
         out->valid = true;
         return true;
@@ -785,6 +787,7 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
       return false;
     }
     if (src->kind == STUDIO_ANIM_SRC_ATLAS_ID) {
+      const StudioAtlas *at = studio_atlas_find(s, src->data.atlas.atlas_path);
       const StudioAtlasFrame *af = studio_atlas_find_frame(
           s, src->data.atlas.atlas_path, src->data.atlas.frame_id);
       if (af && af->texture.id) {
@@ -796,6 +799,7 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
         out->uv_min = af->uv_min;
         out->uv_max = af->uv_max;
         out->aspect = af->aspect;
+        out->import_meta = at ? at->import_meta : mt_asset_import_meta_legacy();
         out->is_atlas = true;
         out->valid = true;
         return true;
@@ -810,6 +814,7 @@ bool studio_anim_resolve_node(const Studio *s, const MtEditorNode *node,
     out->uv_min = (MtVec2){0.0f, 0.0f};
     out->uv_max = (MtVec2){1.0f, 1.0f};
     out->aspect = m->aspect;
+    out->import_meta = m->import_meta;
     out->is_atlas = false;
     out->valid = true;
     return true;

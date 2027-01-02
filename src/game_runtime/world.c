@@ -322,11 +322,30 @@ static void draw_game_ui_widgets(Studio *s, MtRect v, bool edit_ghost) {
       }
     } else if (w->kind == STUDIO_UI_IMAGE) {
       Media *m = w->text[0] ? studio_find(s, w->text) : NULL;
-      if (m && !m->audio && !m->broken && m->texture.id)
-        studio_ui_image(s, m->texture, r, 0xFFFFFFU);
-      else
+      if (m && !m->audio && !m->broken && m->texture.id) {
+        if (m->import_meta.has_explicit) {
+          const MtSpriteRegion ui_reg = {
+              .texture = m->texture,
+              .center = {r.x + r.width * 0.5f, r.y + r.height * 0.5f},
+              .size = {r.width, r.height},
+              .uv_min = {0.0f, 0.0f},
+              .uv_max = {1.0f, 1.0f},
+              .tint = studio_tint_for_import_meta((MtColor){1, 1, 1, alpha_mul},
+                                                  &m->import_meta),
+              .screen_space = true,
+              .filter = studio_filter_for_import_meta(&m->import_meta, false,
+                                                      MT_FILTER_LINEAR),
+              .blend = studio_blend_for_import_meta(&m->import_meta)};
+          if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
+                                         &ui_reg, 1) != MT_SUCCESS)
+            s->ok = false;
+        } else {
+          studio_ui_image(s, m->texture, r, 0xFFFFFFU);
+        }
+      } else {
         draw_game_ui_frame(s, r, 4.0f, w->bg_hex, border_hex,
                            0.85f * alpha_mul);
+      }
     } else {
       if (disp[0]) {
         const bool multi = r.height >= 30.0f || SDL_strchr(disp, '\n') != NULL;
@@ -592,7 +611,7 @@ static void render_parallax_pass(Studio *s, ParallaxPass pass) {
           continue;
         }
         const MtRect area = studio_ui_area(px, py, pw, ph);
-        if (opacity >= 0.999f) {
+        if (opacity >= 0.999f && !pm->import_meta.has_explicit) {
           studio_ui_image(s, pm->texture, area, 0xFFFFFFU);
           continue;
         }
@@ -602,10 +621,12 @@ static void render_parallax_pass(Studio *s, ParallaxPass pass) {
             .size = {area.width, area.height},
             .uv_min = {0.0f, 0.0f},
             .uv_max = {1.0f, 1.0f},
-            .tint = {1.0f, 1.0f, 1.0f, opacity},
+            .tint = studio_tint_for_import_meta(
+                (MtColor){1.0f, 1.0f, 1.0f, opacity}, &pm->import_meta),
             .screen_space = true,
-            .filter = pass.pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
-            .blend = MT_BLEND_ALPHA};
+            .filter = studio_filter_for_import_meta(
+                &pm->import_meta, pass.pixel_snap, MT_FILTER_LINEAR),
+            .blend = studio_blend_for_import_meta(&pm->import_meta)};
         if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
                                        &region, 1) != MT_SUCCESS)
           s->ok = false;
@@ -802,10 +823,14 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                   .size = {z, z},
                   .uv_min = af->uv_min,
                   .uv_max = af->uv_max,
-                  .tint = {0.72f, 0.72f, 0.78f, 0.85f},
+                  .tint = studio_tint_for_import_meta(
+                      (MtColor){0.72f, 0.72f, 0.78f, 0.85f},
+                      &tile_atlas->import_meta),
                   .screen_space = true,
-                  .filter = pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
-                  .blend = MT_BLEND_ALPHA};
+                  .filter = studio_filter_for_import_meta(
+                      &tile_atlas->import_meta, pixel_snap, MT_FILTER_LINEAR),
+                  .blend =
+                      studio_blend_for_import_meta(&tile_atlas->import_meta)};
             } else {
               if (tcount == 128) {
                 studio_ui_submit_lines(s, tbatch, tcount);
@@ -925,9 +950,11 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
           .uv_max = resolved.uv_max,
           .radians = t.radians,
           .screen_space = true,
-          .tint = sprite_tint,
-          .filter = pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
-          .blend = MT_BLEND_ALPHA};
+          .tint =
+              studio_tint_for_import_meta(sprite_tint, &resolved.import_meta),
+          .filter = studio_filter_for_import_meta(&resolved.import_meta,
+                                                  pixel_snap, MT_FILTER_LINEAR),
+          .blend = studio_blend_for_import_meta(&resolved.import_meta)};
     } else {
       if (rcount > 0) {
         if (mt_renderer_sprite_regions(s->renderer, (MtCamera2){.zoom = 1},
@@ -991,10 +1018,14 @@ void studio_render_world(Studio *s, MtEditorScene *scene, MtRect v,
                     .size = {z, z},
                     .uv_min = af->uv_min,
                     .uv_max = af->uv_max,
-                    .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+                    .tint = studio_tint_for_import_meta(
+                        (MtColor){1.0f, 1.0f, 1.0f, 1.0f},
+                        &tile_atlas->import_meta),
                     .screen_space = true,
-                    .filter = pixel_snap ? MT_FILTER_NEAREST : MT_FILTER_LINEAR,
-                    .blend = MT_BLEND_ALPHA};
+                    .filter = studio_filter_for_import_meta(
+                        &tile_atlas->import_meta, pixel_snap, MT_FILTER_LINEAR),
+                    .blend =
+                        studio_blend_for_import_meta(&tile_atlas->import_meta)};
               } else {
                 if (tcount >= 122) {
                   studio_ui_submit_lines(s, tbatch, tcount);

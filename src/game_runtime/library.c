@@ -270,6 +270,32 @@ studio_lib_texture_options(const MtAssetImportMeta *meta) {
   };
 }
 
+MtFilterMode studio_filter_for_import_meta(const MtAssetImportMeta *meta,
+                                           bool pixel_snap,
+                                           MtFilterMode legacy_default) {
+  if (!meta || meta->profile == MT_ASSET_PROFILE_LEGACY)
+    return pixel_snap ? MT_FILTER_NEAREST : legacy_default;
+  if (meta->profile == MT_ASSET_PROFILE_PIXEL_ART)
+    return MT_FILTER_NEAREST;
+  if (meta->profile == MT_ASSET_PROFILE_SMOOTH_2D)
+    return MT_FILTER_LINEAR;
+  return pixel_snap ? MT_FILTER_NEAREST : legacy_default;
+}
+
+MtBlendMode studio_blend_for_import_meta(const MtAssetImportMeta *meta) {
+  if (meta && meta->alpha_mode == MT_ASSET_ALPHA_PREMULTIPLIED)
+    return MT_BLEND_PREMULTIPLIED;
+  return MT_BLEND_ALPHA;
+}
+
+MtColor studio_tint_for_import_meta(MtColor tint,
+                                    const MtAssetImportMeta *meta) {
+  if (meta && meta->alpha_mode == MT_ASSET_ALPHA_PREMULTIPLIED) {
+    return (MtColor){tint.r * tint.a, tint.g * tint.a, tint.b * tint.a, tint.a};
+  }
+  return tint;
+}
+
 bool studio_lib_upload_ex(Studio *s, SDL_Surface *src,
                           MtTextureCreateOptions options, MtTexture *out) {
   return s && s->renderer && src && src->pitch == src->w * 4 &&

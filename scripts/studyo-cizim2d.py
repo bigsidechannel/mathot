@@ -62,8 +62,10 @@ def main() -> None:
             raise RuntimeError(f"Beklenen RENDER2D_PIXELCAM_OK satırı yok:\n{ed_out}")
         if "RENDER2D_BUDGET_OK" not in ed_out or "within_exceeded=0" not in ed_out or "tight_exceeded=2" not in ed_out:
             raise RuntimeError(f"Beklenen RENDER2D_BUDGET_OK satırı yok:\n{ed_out}")
+        if "RENDER2D_MIXED_PROFILES_D165_OK sprites=2 atlas_pad=4 map_sheets=2 live_flip=1 reopen=1 modes=2" not in ed_out:
+            raise RuntimeError(f"Beklenen RENDER2D_MIXED_PROFILES_D165_OK satırı yok:\n{ed_out}")
         for line in ed_out.splitlines():
-            if line.startswith(("RENDER2D_PIXELCAM_OK", "RENDER2D_BUDGET_OK")):
+            if line.startswith(("RENDER2D_PIXELCAM_OK", "RENDER2D_BUDGET_OK", "RENDER2D_MIXED_PROFILES_D165_OK")):
                 print(line)
 
         ref_rgb: tuple[int, int, int] | None = None
@@ -128,6 +130,52 @@ def main() -> None:
         assert ref_shot is not None
         if load_rgba(ref_shot, (640, 360)) != load_rgba(pak_shot, (640, 360)):
             raise RuntimeError("player --project ve --pak 640x360 piksel çıktısı farklı")
+
+        # D16.5: Mixed Pixel Art + Smooth 2D sprites, padded atlas, and external map tiles
+        # must render identically between standalone player --project and --pak.
+        d165_proj = root / "proj_d165"
+        if not (d165_proj / "project.mtproj").is_file():
+            raise RuntimeError(f"D16.5 proje dizini eksik: {d165_proj}")
+        d165_pak = root / "d165.pak"
+        run_cmd([str(editor), "--pack-pak", str(d165_proj), str(d165_pak)], "pack-pak d165")
+        d165_proj_shot = root / "d165_proj.png"
+        d165_pak_shot = root / "d165_pak.png"
+        d165_p_out = run_cmd(
+            [
+                str(player),
+                "--project",
+                str(d165_proj),
+                "--smoke-frames",
+                "5",
+                "--width",
+                "640",
+                "--height",
+                "360",
+                "--shot",
+                str(d165_proj_shot),
+            ],
+            "player d165 project",
+        )
+        d165_k_out = run_cmd(
+            [
+                str(player),
+                "--pak",
+                str(d165_pak),
+                "--smoke-frames",
+                "5",
+                "--width",
+                "640",
+                "--height",
+                "360",
+                "--shot",
+                str(d165_pak_shot),
+            ],
+            "player d165 pak",
+        )
+        if "PLAYER_PROJECT_OK" not in d165_p_out or "PLAYER_PROJECT_OK" not in d165_k_out:
+            raise RuntimeError("player D16.5 proje/pak smoke testi başarısız")
+        if load_rgba(d165_proj_shot, (640, 360)) != load_rgba(d165_pak_shot, (640, 360)):
+            raise RuntimeError("player D16.5 --project ve --pak piksel çıktısı farklı")
 
         env = {**os.environ, "SDL_AUDIO_DRIVER": "dummy"}
         neg = subprocess.run(

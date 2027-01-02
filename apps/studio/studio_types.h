@@ -392,6 +392,8 @@ typedef struct {
   MtVec2 uv_max;
   /** @brief Görsel en-boy oranı. */
   float aspect;
+  /** @brief Çözümlenmiş görsel içe aktarma üstverisi. */
+  MtAssetImportMeta import_meta;
   /** @brief Atlas karesi ise true. */
   bool is_atlas;
   /** @brief Geçerli doku varsa true. */
