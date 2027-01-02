@@ -51,16 +51,16 @@ static bool atlas_cell_in_bounds(MtAtlasCellRect cell, MtMipExtent ext) {
 
 static bool atlas_is_pow2(uint32_t v) { return v > 0U && (v & (v - 1U)) == 0U; }
 
-static uint32_t atlas_resolve_align(uint32_t pad_px, uint32_t req_align) {
-  if (req_align > 0U) {
-    if (!atlas_is_pow2(req_align) || req_align > MT_ATLAS_MAX_ALIGN_PX)
+static uint32_t atlas_resolve_align(MtAtlasPadSpec spec) {
+  if (spec.align_px > 0U) {
+    if (!atlas_is_pow2(spec.align_px) || spec.align_px > MT_ATLAS_MAX_ALIGN_PX)
       return 0U;
-    return req_align;
+    return spec.align_px;
   }
-  if (pad_px == 0U)
+  if (spec.pad_px == 0U)
     return 1U;
   uint32_t a = 1U;
-  const uint32_t min_a = pad_px * 2U;
+  const uint32_t min_a = spec.pad_px * 2U;
   while (a < min_a && a < MT_ATLAS_MAX_ALIGN_PX)
     a <<= 1U;
   return a;
@@ -170,32 +170,38 @@ bool mt_atlas_bleed_alpha_rgba8(uint8_t *rgba, MtMipExtent extent,
       color_space);
 }
 
-static bool atlas_simulate_shelf(const MtAtlasCellRect *cells,
-                                 size_t cell_count, uint32_t pad_px,
-                                 uint32_t align, uint32_t target_w,
-                                 uint32_t max_dim, uint32_t *out_used_w,
-                                 uint32_t *out_used_h) {
+typedef struct {
+  const MtAtlasCellRect *cells;
+  size_t cell_count;
+  uint32_t pad_px;
+  uint32_t align;
+  uint32_t target_w;
+  uint32_t max_dim;
+} AtlasShelfQuery;
+
+static bool atlas_simulate_shelf(const AtlasShelfQuery *q,
+                                 MtMipExtent *out_used) {
   uint32_t cx = 0U;
   uint32_t cy = 0U;
   uint32_t shelf_h = 0U;
   uint32_t used_w = 0U;
 
-  for (size_t i = 0U; i < cell_count; ++i) {
+  for (size_t i = 0U; i < q->cell_count; ++i) {
     uint32_t sw = 0U;
     uint32_t sh = 0U;
-    if (!atlas_round_up(cells[i].w + pad_px * 2U, align, &sw) ||
-        !atlas_round_up(cells[i].h + pad_px * 2U, align, &sh))
+    if (!atlas_round_up(q->cells[i].w + q->pad_px * 2U, q->align, &sw) ||
+        !atlas_round_up(q->cells[i].h + q->pad_px * 2U, q->align, &sh))
       return false;
-    if (sw > target_w || sh > max_dim)
+    if (sw > q->target_w || sh > q->max_dim)
       return false;
-    if (cx > 0U && cx + sw > target_w) {
-      if (cy > max_dim - shelf_h)
+    if (cx > 0U && cx + sw > q->target_w) {
+      if (cy > q->max_dim - shelf_h)
         return false;
       cy += shelf_h;
       cx = 0U;
       shelf_h = 0U;
     }
-    if (cy > max_dim - sh)
+    if (cy > q->max_dim - sh)
       return false;
     cx += sw;
     if (cx > used_w)
@@ -203,13 +209,13 @@ static bool atlas_simulate_shelf(const MtAtlasCellRect *cells,
     if (sh > shelf_h)
       shelf_h = sh;
   }
-  if (cy > max_dim - shelf_h)
+  if (cy > q->max_dim - shelf_h)
     return false;
   const uint32_t used_h = cy + shelf_h;
-  if (used_w == 0U || used_h == 0U || used_w > max_dim || used_h > max_dim)
+  if (used_w == 0U || used_h == 0U || used_w > q->max_dim ||
+      used_h > q->max_dim)
     return false;
-  *out_used_w = used_w;
-  *out_used_h = used_h;
+  *out_used = (MtMipExtent){used_w, used_h};
   return true;
 }
 
@@ -229,7 +235,7 @@ bool mt_atlas_pad_plan(const MtAtlasCellRect *cells, size_t cell_count,
       }))
     return false;
 
-  const uint32_t align = atlas_resolve_align(spec.pad_px, spec.align_px);
+  const uint32_t align = atlas_resolve_align(spec);
   if (align == 0U)
     return false;
   const uint32_t max_dim =
@@ -276,12 +282,18 @@ bool mt_atlas_pad_plan(const MtAtlasCellRect *cells, size_t cell_count,
   if (target_w < max_sw)
     return false;
 
-  uint32_t sheet_w = 0U;
-  uint32_t sheet_h = 0U;
+  MtMipExtent used_ext = {0U, 0U};
   bool packed = false;
   for (;;) {
-    if (atlas_simulate_shelf(cells, cell_count, spec.pad_px, align, target_w,
-                             max_dim, &sheet_w, &sheet_h)) {
+    const AtlasShelfQuery query = {
+        .cells = cells,
+        .cell_count = cell_count,
+        .pad_px = spec.pad_px,
+        .align = align,
+        .target_w = target_w,
+        .max_dim = max_dim,
+    };
+    if (atlas_simulate_shelf(&query, &used_ext)) {
       packed = true;
       break;
     }
@@ -300,9 +312,9 @@ bool mt_atlas_pad_plan(const MtAtlasCellRect *cells, size_t cell_count,
 
   uint32_t aligned_w = 0U;
   uint32_t aligned_h = 0U;
-  if (!atlas_round_up(sheet_w, align, &aligned_w) ||
-      !atlas_round_up(sheet_h, align, &aligned_h) || aligned_w > max_dim ||
-      aligned_h > max_dim)
+  if (!atlas_round_up(used_ext.width, align, &aligned_w) ||
+      !atlas_round_up(used_ext.height, align, &aligned_h) ||
+      aligned_w > max_dim || aligned_h > max_dim)
     return false;
 
   size_t sheet_bytes = 0U;

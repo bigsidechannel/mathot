@@ -733,48 +733,53 @@ static void check_atlas_pad_and_no_dark_halo_gpu(MtRenderer *r) {
             r, (MtImage){pad_layout.sheet_w, pad_layout.sheet_h, pad_atlas},
             smooth_opts, &pad_tex) == MT_SUCCESS);
 
-  /* Render Red frame at 58% (18.56px), 50% (16px), and 25% (8px) with a small
-   * subpixel shift that pulls UV close to the right boundary. */
+  /* Render Red frame at 58% (18.56px), 50% (16px), and 25% (8px) with both
+   * left and right subpixel shifts (159.75 pulls rightmost pixel center 0.25
+   * texels past the last Red texel center into the neighbor border). */
   static const float kScales[3] = {18.56f, 16.0f, 8.0f};
+  static const float kCentersX[2] = {159.75f, 160.25f};
   for (size_t si = 0U; si < 3U; ++si) {
     const float sz = kScales[si];
-    MtImage cap_pad = {0};
-    capture_region_image(r,
-                         (MtSpriteRegion){
-                             .texture = pad_tex,
-                             .center = {160.25f, 100.0f},
-                             .size = {sz, sz},
-                             .uv_min = {placed[0].u0, placed[0].v0},
-                             .uv_max = {placed[0].u1, placed[0].v1},
-                             .tint = {1.0f, 1.0f, 1.0f, 1.0f},
-                             .screen_space = true,
-                             .filter = MT_FILTER_LINEAR,
-                             .blend = MT_BLEND_ALPHA,
-                         },
-                         (MtColor){0.0f, 0.0f, 0.0f, 1.0f}, &cap_pad);
-    uint8_t max_blue = 0U;
-    uint32_t red_hits = 0U;
-    for (uint32_t y = 85U; y <= 115U; ++y) {
-      for (uint32_t x = 145U; x <= 175U; ++x) {
-        const uint8_t *p = cap_pad.rgba + ((size_t)y * cap_pad.width + x) * 4U;
-        if (p[0] > 120U) {
-          ++red_hits;
-          if (p[2] > max_blue)
-            max_blue = p[2];
+    for (size_t ci = 0U; ci < 2U; ++ci) {
+      MtImage cap_pad = {0};
+      capture_region_image(r,
+                           (MtSpriteRegion){
+                               .texture = pad_tex,
+                               .center = {kCentersX[ci], 100.0f},
+                               .size = {sz, sz},
+                               .uv_min = {placed[0].u0, placed[0].v0},
+                               .uv_max = {placed[0].u1, placed[0].v1},
+                               .tint = {1.0f, 1.0f, 1.0f, 1.0f},
+                               .screen_space = true,
+                               .filter = MT_FILTER_LINEAR,
+                               .blend = MT_BLEND_ALPHA,
+                           },
+                           (MtColor){0.0f, 0.0f, 0.0f, 1.0f}, &cap_pad);
+      uint8_t max_blue = 0U;
+      uint32_t red_hits = 0U;
+      for (uint32_t y = 85U; y <= 115U; ++y) {
+        for (uint32_t x = 145U; x <= 175U; ++x) {
+          const uint8_t *p =
+              cap_pad.rgba + ((size_t)y * cap_pad.width + x) * 4U;
+          if (p[0] > 120U) {
+            ++red_hits;
+            if (p[2] > max_blue)
+              max_blue = p[2];
+          }
         }
       }
+      CHECK(red_hits >= 36U && max_blue <= 2U);
+      mt_image_free(&cap_pad);
     }
-    CHECK(red_hits >= 36U && max_blue <= 2U);
-    mt_image_free(&cap_pad);
   }
 
-  /* Negative control: unpadded atlas at 25% (8x8) with slight subpixel shift
-   * bleeds Blue (>25) into the rightmost edge of the Red frame. */
+  /* Negative control: unpadded atlas at 25% (8x8) shifted to 159.75 puts the
+   * rightmost pixel at texel 7.75, pulling neighbor Blue (>25) into Red. */
   MtImage cap_raw = {0};
   capture_region_image(r,
                        (MtSpriteRegion){
                            .texture = raw_tex,
-                           .center = {160.25f, 100.0f},
+                           .center = {159.75f, 100.0f},
                            .size = {8.0f, 8.0f},
                            .uv_min = {0.0f, 0.0f},
                            .uv_max = {0.5f, 1.0f},

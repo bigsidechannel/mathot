@@ -132,6 +132,11 @@ static bool build_scene(Studio *s, const char *root) {
   SDL_strlcpy(hero.name, "Hero", sizeof hero.name);
   SDL_strlcpy(hero.asset, "sprites/player.png", sizeof hero.asset);
   VERIFY(mt_editor_scene_add(&s->app.scene, hero) == MT_SUCCESS);
+  s->studio_rules[0] = (StudioRule){.trigger = SR_TRIG_INPUT,
+                                    .effect = SR_ACT_MOVE,
+                                    .source_id = 10,
+                                    .speed = 4.5f};
+  s->studio_rule_count = 1;
   s->tiles.bg[0] = 4;
   studio_tiles_sync(s);
   VERIFY(editor_save_current(s) && !studio_dirty(s));
