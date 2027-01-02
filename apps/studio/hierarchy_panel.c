@@ -195,7 +195,7 @@ void panel_tree(Studio *s, MtEditorScene *scene) {
     } else if (hover) {
       studio_ui_rounded_box_alpha(s, g.row, m->radius_control, th->hover, 1.0f);
     }
-    if (primary && !s->searching_tree) {
+    if (primary) {
       s->focus_rect = g.row;
       s->focus_visible = true;
     }

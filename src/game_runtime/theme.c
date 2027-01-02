@@ -102,13 +102,13 @@ const StudioTheme *studio_theme_current(void) {
   return &studio_theme_obsidian_dark;
 }
 
-MtColor studio_theme_color(
-    uint32_t rgb,
-    float alpha) { /* NOLINT(bugprone-easily-swappable-parameters) */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
+MtColor studio_theme_color(uint32_t rgb, float alpha) {
   const float a = alpha < 0.0f ? 0.0f : (alpha > 1.0f ? 1.0f : alpha);
   return (MtColor){srgb_to_linear(rgb >> 16), srgb_to_linear(rgb >> 8),
                    srgb_to_linear(rgb), a};
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 bool studio_theme_validate(const StudioTheme *t) {
   if (!t)
